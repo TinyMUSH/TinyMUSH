@@ -2,7 +2,7 @@ name: Server Tests
 
 # What the regression configs cannot check: malformed input, passwords, closed
 # connections, shutdown, --load-flatfile... Then all the regression configs again,
-# through the api module: regression-test-ubuntu-latest.yml runs them through Telnet.
+# through the api module: regression-telnet.yml runs them through Telnet, each week.
 # Everything runs on three builds, named "<build> (<database>)":
 #   AddressSanitizer (LMDB)  finds memory errors, with the default database
 #   Release (LMDB)           optimized, like a server in production
@@ -13,6 +13,11 @@ on:
     branches: [ master ]
   pull_request:
     branches: [ master ]
+
+# A new push to a pull request cancels the checks of the previous one
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

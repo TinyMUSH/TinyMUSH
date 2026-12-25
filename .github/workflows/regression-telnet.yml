@@ -1,0 +1,35 @@
+name: Regression Tests (Telnet)
+
+# The regression configs through Telnet, like a player. This is slow, because the
+# test program waits after each command. server-tests.yml runs the same configs
+# through the api module, for each pull request.
+
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression-telnet:
+    name: Release (LMDB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.12'
+    - name: dependencies
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -qy libcrypt-dev libgdbm-dev liblmdb-dev libpcre2-dev
+        pip install -r scripts/requirements.txt
+    - name: build
+      run: |
+        cmake -DCMAKE_BUILD_TYPE=Release -S . -B build
+        cmake --build build --target install -j "$(nproc)"
+    - name: regression tests
+      run: python3 scripts/server_tests.py game --only regression --telnet --jobs 16

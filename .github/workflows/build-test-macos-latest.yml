@@ -2,7 +2,7 @@ name: Build (MacOS)
 
 # Manual only for now: GitHub often has no macOS runner available, and the jobs
 # fail without having started. To enable it again, restore the push and
-# pull_request triggers used in build-test-ubuntu-latest.yml.
+# pull_request triggers used in server-tests.yml.
 on:
   workflow_dispatch:
 

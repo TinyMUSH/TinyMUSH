@@ -154,6 +154,16 @@ These tests run on copies of the `game` directory, which is not modified.
 
 The regression tests use the [api module](src/modules/api/README.md), and take a few seconds. Add `--telnet` to run them through Telnet, like a player: this takes several minutes, and needs `telnetlib3` (run `./setup_venv.sh` once, then `source venv/bin/activate`).
 
+### Checks on GitHub
+
+| Workflow | Runs on | What it does |
+|---|---|---|
+| `server-tests.yml` | pull requests, `master` | builds three variants (AddressSanitizer, Release, GDBM), then runs the installation, server and regression tests on each |
+| `update-codeql.yml` | pull requests, `master`, each week | security analysis |
+| `update-doxygen.yml` | pull requests, `master` | builds the documentation, and publishes it from `master` |
+| `regression-telnet.yml` | each week, by hand | runs the regression tests through Telnet |
+| `build-test-macos-latest.yml` | by hand | builds on macOS |
+
 ## Code Guidelines
 
 ### General Principles
