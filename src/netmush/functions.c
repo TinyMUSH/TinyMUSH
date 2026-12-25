@@ -382,7 +382,7 @@ void helper_list_funcaccess(dbref player, FUN *fp)
                 }
             }
 
-            listset_nametab(player, access_nametab, fp->perms, true, buff);
+            listset_nametab(player, access_nametab, fp->perms, true, "%s", buff);
         }
 
         fp++;
@@ -430,7 +430,7 @@ void list_funcaccess(dbref player)
                 header = true;
             }
             char *buff = XASPRINTF("s", "%14s:", ufp->name);
-            listset_nametab(player, access_nametab, ufp->perms, true, buff);
+            listset_nametab(player, access_nametab, ufp->perms, true, "%s", buff);
             XFREE(buff);
         }
     }

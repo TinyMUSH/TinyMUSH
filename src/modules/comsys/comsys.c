@@ -440,7 +440,7 @@ static void com_message(CHANNEL *chp, char *msg, dbref cause)
 
                     if (mushconf.have_pueblo != 1)
                     {
-                        raw_notify(wp->player, msg_ns);
+                        raw_notify(wp->player, "%s", msg_ns);
                     }
                     else
                     {
@@ -456,11 +456,11 @@ static void com_message(CHANNEL *chp, char *msg, dbref cause)
                                 }
                             }
 
-                            raw_notify(wp->player, mh_ns);
+                            raw_notify(wp->player, "%s", mh_ns);
                         }
                         else
                         {
-                            raw_notify(wp->player, msg_ns);
+                            raw_notify(wp->player, "%s", msg_ns);
                         }
                     }
                 }
@@ -468,7 +468,7 @@ static void com_message(CHANNEL *chp, char *msg, dbref cause)
                 {
                     if (mushconf.have_pueblo != 1)
                     {
-                        raw_notify(wp->player, msg);
+                        raw_notify(wp->player, "%s", msg);
                     }
                     else
                     {
@@ -484,11 +484,11 @@ static void com_message(CHANNEL *chp, char *msg, dbref cause)
                                 }
                             }
 
-                            raw_notify(wp->player, mh);
+                            raw_notify(wp->player, "%s", mh);
                         }
                         else
                         {
-                            raw_notify(wp->player, msg);
+                            raw_notify(wp->player, "%s", msg);
                         }
                     }
                 }

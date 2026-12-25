@@ -834,7 +834,7 @@ void _notify_check_va(dbref target, dbref sender, int key, const char *format, v
 
 		if (s)
 		{
-			XSTRNCPY(msg, s, LBUF_SIZE);
+			XSTRNCPY(msg, s, LBUF_SIZE - 1);
 		}
 		else
 		{
@@ -1382,7 +1382,7 @@ void notify_except(dbref loc, dbref player, dbref exception, int flags, const ch
 	{
 		if ((s = va_arg(ap, char *)) != NULL)
 		{
-			XSTRNCPY(msg, s, LBUF_SIZE);
+			XSTRNCPY(msg, s, LBUF_SIZE - 1);
 		}
 		else
 		{
@@ -1424,7 +1424,7 @@ void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, 
 	{
 		if ((s = va_arg(ap, char *)) != NULL)
 		{
-			XSTRNCPY(msg, s, LBUF_SIZE);
+			XSTRNCPY(msg, s, LBUF_SIZE - 1);
 		}
 		else
 		{
