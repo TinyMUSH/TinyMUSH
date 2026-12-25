@@ -825,11 +825,28 @@ extern pid_t isrunning(char *pidfile);
 extern int fileexist(char *file);
 extern void handlestartupflatfiles(int flag);
 extern int tailfind(char *file, char *key);
-extern void do_dump(dbref player, dbref cause, int key);
 extern void do_hashresize(dbref player, dbref cause, int key);
-extern int regexp_match(char *pattern, char *str, int case_opt, char *args[], int nargs);
-extern int atr_match1(dbref thing, dbref parent, dbref player, char type, char *str, char *raw_str, int check_exclude, int hash_insert);
-extern int atr_match(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parents);
+extern void report_timecheck(dbref player, int yes_screen, int yes_log, int yes_clear);
+extern void do_timecheck(dbref player, dbref cause, int key);
+extern pid_t write_pidfile(char *fn);
+extern FILE *fmkstemp(char *template);
+extern void write_status_file(dbref player, char *message);
+extern void do_shutdown(dbref player, dbref cause, int key, char *message);
+extern void do_logwrite(dbref player, dbref cause, int key, char *msgtype, char *message);
+extern void do_readcache(dbref player, dbref cause, int key);
+extern void process_preload(void);
+extern void usage_dbconvert(void);
+#ifdef USE_GDBM
+extern void usage_dbrecover(void);
+extern void gdbm_panic(const char *mesg);
+extern int dbrecover(int argc, char *argv[]);
+#endif
+extern void usage(char *prog, int which);
+extern int dbconvert(int argc, char *argv[]);
+extern int main(int argc, char *argv[]);
+extern void init_rlimit(void);
+
+/* notify.c */
 extern int check_filter(dbref object, dbref player, int filter, const char *msg);
 extern char *add_prefix(dbref object, dbref player, int prefix, const char *msg, const char *dflt);
 extern char *dflt_from_msg(dbref sender, dbref sendloc);
@@ -838,8 +855,15 @@ extern void _notify_check_va(dbref target, dbref sender, int key, const char *fo
 extern void notify_check(dbref target, dbref sender, int key, const char *format, ...) PRINTF_FORMAT(4, 5);
 extern void notify_except(dbref loc, dbref player, dbref exception, int flags, const char *format, ...) PRINTF_FORMAT(5, 6);
 extern void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, const char *format, ...) PRINTF_FORMAT(6, 7);
-extern void report_timecheck(dbref player, int yes_screen, int yes_log, int yes_clear);
-extern void do_timecheck(dbref player, dbref cause, int key);
+
+/* attr_match.c */
+extern int regexp_match(char *pattern, char *str, int case_opt, char *args[], int nargs);
+extern int atr_match1(dbref thing, dbref parent, dbref player, char type, char *str, char *raw_str, int check_exclude, int hash_insert);
+extern int atr_match(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parents);
+extern int list_check(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parent, int *stop_status);
+extern int Hearer(dbref thing);
+
+/* backup.c */
 extern char **add_array(char **b, char *s, int *i);
 extern char **add_array_with_cap(char **b, char *s, int *i, int *cap);
 extern int backup_copy(char *src, char *dst, int flag);
@@ -848,34 +872,20 @@ extern void do_backup_mush(dbref player, dbref cause, int key);
 extern int backup_mush(dbref player, dbref cause, int key);
 extern void fork_and_backup(void);
 extern int copy_file(char *src, char *dst, int flag);
-extern pid_t write_pidfile(char *fn);
-extern FILE *fmkstemp(char *template);
-extern void write_status_file(dbref player, char *message);
-extern void do_shutdown(dbref player, dbref cause, int key, char *message);
+
+/* dump.c */
+extern void do_dump(dbref player, dbref cause, int key);
 extern void dump_database_internal(int dump_type);
 extern void dump_database(void);
 extern void fork_and_dump(dbref player, dbref cause, int key);
 extern void call_all_modules_nocache(char *xfn);
 extern int load_game(void);
-extern int list_check(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parent, int *stop_status);
-extern int Hearer(dbref thing);
-extern void do_logwrite(dbref player, dbref cause, int key, char *msgtype, char *message);
-extern void do_readcache(dbref player, dbref cause, int key);
-extern void process_preload(void);
+
+/* dbconvert.c */
 extern void info(int fmt, int flags, int ver);
-extern void usage_dbconvert(void);
-#ifdef USE_GDBM
-extern void usage_dbrecover(void);
-extern void gdbm_panic(const char *mesg);
-extern int dbrecover(int argc, char *argv[]);
-#endif
-extern void usage(char *prog, int which);
 extern void recover_flatfile(char *flat);
 extern void dbconvert_remove(char *path);
 extern bool dbconvert_read(char *name, char *path, int *format, int *version, int *flags);
-extern int dbconvert(int argc, char *argv[]);
-extern int main(int argc, char *argv[]);
-extern void init_rlimit(void);
 
 /* help.c */
 extern int helpmkindx_dump_entries(FILE *wfp, long pos, help_indx_list *entries);

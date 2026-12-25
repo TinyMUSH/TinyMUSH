@@ -35,7 +35,7 @@ Mis à jour le 25 décembre 2026, après la v4.0.0.877.
 
 ## État
 
-`src/netmush` contient 130 fichiers `.c` et environ 99 300 lignes. 24 fichiers dépassent 1000 lignes.
+`src/netmush` contient 135 fichiers `.c` et environ 99 500 lignes. 24 fichiers dépassent 1000 lignes.
 
 **Terminé :**
 - Fonctions : `funstring`, `funstring_format`, `funmath`, `funmisc`, `funiter`, `funlist`, `funlist_advanced`
@@ -45,16 +45,9 @@ Mis à jour le 25 décembre 2026, après la v4.0.0.877.
 
 ## Étape 1 : les fichiers qui mélangent plusieurs rôles
 
-### 1. game.c (4060 lignes)
+### 1. game.c : terminé
 
-| Nouveau fichier | Contenu |
-|-----------------|---------|
-| `notify.c` | `check_filter`, `add_prefix`, `dflt_from_msg`, `html_escape`, `notify_*` |
-| `attr_match.c` | `regexp_match`, `atr_match`, `atr_match1`, `list_check`, `Hearer` |
-| `backup.c` | `do_backup_mush`, `fork_and_backup`, `backup_mush`, `backup_copy`, `copy_file`, `add_array` |
-| `dump.c` | `do_dump`, `dump_database*`, `fork_and_dump`, `load_game` |
-| `dbconvert.c` | `info`, `usage`, `dbconvert_*`, `recover_flatfile` |
-| `game.c` | `main`, démarrage, arrêt, fichier pid |
+`game.c` (4060 lignes) est réparti entre `notify.c`, `attr_match.c`, `backup.c`, `dump.c`, `dbconvert.c` et `game.c`. Ce dernier a encore 1550 lignes, dont 710 pour `main` (voir l'étape 3).
 
 ### 2. netcommon.c (3399 lignes)
 
@@ -89,8 +82,8 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 | `perform_align` | `funstring_align.c` | 610 |
 | `handle_ucall` | `funvars_registers.c` | 590 |
 | `db_read_flatfile` | `db_flatfile.c` | 580 |
-| `_notify_check_va` | `game.c` | 540 |
-| `backup_mush` | `game.c` | 480 |
+| `_notify_check_va` | `notify.c` | 540 |
+| `backup_mush` | `backup.c` | 480 |
 | `do_examine` | `look_scan.c` | 470 |
 | `search_setup` | `walkdb.c` | 450 |
 
