@@ -12,7 +12,7 @@ module api
 
 | Directive | Default | Meaning |
 |-----------|---------|---------|
-| `api_socket` | `netmush.sock` | Unix socket. A relative path starts from the game directory. |
+| `api_socket` | `netmush.sock` | Unix socket. A relative path starts from the game directory. The name must end with `.sock`. An existing file with this name is replaced. |
 | `api_max_sessions` | `16` | Sessions open at the same time |
 
 Restart the server after adding the module.

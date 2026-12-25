@@ -1194,6 +1194,16 @@ def test_api(new_server, checks):
     def texts(client, timeout=0.5):
         return [e.get("text", e["event"]) for e in client.events(timeout)]
 
+    # A mistake in the name never removes another file
+    wrong = new_server("wrong", start=False)
+    important = os.path.join(wrong.dir, "important.db")
+    write_file(important, "data")
+    write_file(wrong.config, read_file(wrong.config) + "\nmodule api\napi_socket important.db\n")
+    wrong.start()
+    checks.check("api_socket that is another file", read_file(important) == "data")
+    checks.check("error in the log", "must end with .sock" in read_file(os.path.join(wrong.dir, "output.log")))
+    wrong.stop()
+
     god_api, joe = TinyMUSH(path, TIMEOUT), TinyMUSH(path, TIMEOUT)
     checks.check("hello", joe.hello["protocol"] == 1 and joe.hello["game"], str(joe.hello))
     checks.check("ping", joe.request("ping")["ok"])

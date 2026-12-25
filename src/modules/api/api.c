@@ -32,6 +32,7 @@
 #include <unistd.h>
 
 #define API_PROTOCOL 1                        /*!< Changes if old clients would fail */
+#define API_SOCKET_END ".sock"                /*!< End of the name of the socket */
 #define API_LINE_MAX (4 * LBUF_SIZE)          /*!< Longest request */
 #define API_ID_MAX 64                         /*!< Longest id */
 #define API_OUTPUT_MAX (1024 * 1024)          /*!< Longest output of a command */
@@ -621,28 +622,27 @@ void mod_api_init(void)
 void mod_api_cleanup_startup(void)
 {
     struct sockaddr_un address;
-    struct stat info;
     mode_t mask = 0;
     int fd = -1, bound = -1;
     char *path = (mod_api_config.socket[0] == '/') ? XSTRDUP(mod_api_config.socket, "path") : XASPRINTF("path", "%s/%s", mushconf.game_home, mod_api_config.socket);
 
+    size_t len = strlen(path), end = sizeof(API_SOCKET_END) - 1;
+
     memset(&address, 0, sizeof(address));
     address.sun_family = AF_UNIX;
 
-    if (!mod_api_config.socket[0] || strlen(path) >= sizeof(address.sun_path))
+    /* The name must end this way because the file is removed below: a mistake must not cost the database */
+    if (len >= sizeof(address.sun_path) || len <= end || strcmp(path + len - end, API_SOCKET_END))
     {
-        log_write(LOG_ALWAYS, "API", "FAIL", "api_socket is empty or longer than %d characters: %s", (int)sizeof(address.sun_path) - 1, path);
+        log_write(LOG_ALWAYS, "API", "FAIL", "api_socket must end with " API_SOCKET_END " and have at most %d characters: %s", (int)sizeof(address.sun_path) - 1, path);
         XFREE(path);
         return;
     }
 
-    memcpy(address.sun_path, path, strlen(path) + 1);
+    memcpy(address.sun_path, path, len + 1);
 
-    /* Left by a server that did not stop normally. Never remove another file. */
-    if (lstat(path, &info) == 0 && S_ISSOCK(info.st_mode))
-    {
-        unlink(path);
-    }
+    /* Left by a server that did not stop normally */
+    unlink(path);
 
     if ((fd = socket(AF_UNIX, SOCK_STREAM, 0)) >= 0)
     {
