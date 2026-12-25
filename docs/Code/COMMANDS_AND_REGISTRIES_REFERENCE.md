@@ -16,8 +16,8 @@ This reference consolidates how TinyMUSH registers and resolves commands, functi
 
 ### Commands
 - Table: `CMDENT command_table[]`
-- Where: [netmush/nametabs.c](netmush/nametabs.c#L621)
-- Loader: `init_cmdtab()` builds `mushstate.command_htab` and adds `__` aliases. See [netmush/command.c](netmush/command.c#L48).
+- Where: [netmush/nametabs.c](../../src/netmush/nametabs.c)
+- Loader: `init_cmdtab()` builds `mushstate.command_htab` and adds `__` aliases. See [netmush/command_core.c](../../src/netmush/command_core.c).
 - Dynamic: `@addcommand` stores entries in linked lists (`ADDENT`) and attaches to `CMDENT.info.added`.
 
 CMD entries define name, switches, permissions (`CA_*`), extra data, call sequence (`CS_*`), optional hooks, and a handler pointer.
@@ -37,8 +37,8 @@ Call sequence flags (`CS_*`) determine the handler signature and pre/post proces
 
 ### Functions
 - Table: `FUN flist[]`
-- Where: [netmush/functions.c](netmush/functions.c#L497)
-- Loader: `init_functab()` inserts into `mushstate.func_htab`. See [netmush/functions.c](netmush/functions.c#L38).
+- Where: [netmush/functions.c](../../src/netmush/functions.c)
+- Loader: `init_functab()` inserts into `mushstate.func_htab`. See [netmush/functions.c](../../src/netmush/functions.c).
 - User-defined: Managed via `@function` (`do_function`), tracked by `UFUN` list and `mushstate.ufunc_htab`.
 
 Example (excerpt):
@@ -56,25 +56,25 @@ Function flags (e.g., `FN_VARARGS`, `FN_NO_EVAL`) and permission bits (`CA_*`) c
 
 ### Flags
 - Table: `FLAGENT gen_flags[]`
-- Where: [netmush/flags.c](netmush/flags.c#L362)
-- Loader: `init_flagtab()` → `mushstate.flags_htab`. See [netmush/flags.c](netmush/flags.c#L459).
-- Also see `OBJENT object_types[]` for type metadata in [netmush/flags.c](netmush/flags.c#L444).
+- Where: [netmush/flags.c](../../src/netmush/flags.c)
+- Loader: `init_flagtab()` → `mushstate.flags_htab`. See [netmush/flags.c](../../src/netmush/flags.c).
+- Also see `OBJENT object_types[]` for type metadata in [netmush/flags.c](../../src/netmush/flags.c).
 
 ### Powers
 - Table: `POWERENT gen_powers[]`
-- Where: [netmush/powers.c](netmush/powers.c#L171)
-- Loader: `init_powertab()` → `mushstate.powers_htab`. See [netmush/powers.c](netmush/powers.c#L219).
+- Where: [netmush/powers.c](../../src/netmush/powers.c)
+- Loader: `init_powertab()` → `mushstate.powers_htab`. See [netmush/powers.c](../../src/netmush/powers.c).
 
 ### Attributes
 - Table: `ATTR attr[]`
-- Where: [netmush/nametabs.c](netmush/nametabs.c#L1063)
+- Where: [netmush/nametabs.c](../../src/netmush/nametabs.c)
 - Note: Attributes with `!(AF_NOCMD)` get auto-exposed as `@<AttrName>` commands inside `init_cmdtab()`.
 
 ## Switch Tables (NAMETAB)
 
 Switch tables define per-command switches and decode into bitmasks or constants passed via `CMDENT.extra`. Common fields: name (lowercase), min abbrev length, permission, and value.
 
-Representative tables (all in [netmush/nametabs.c](netmush/nametabs.c)):
+Representative tables (all in [netmush/nametabs.c](../../src/netmush/nametabs.c)):
 - `addcmd_sw` [L27], `attrib_sw` [L31], `boot_sw` [L40], `clone_sw` [L50]
 - `emit_sw` [L99], `end_sw` [L107], `examine_sw` [L121]
 - `function_sw` [L163], `lock_sw` [L214], `switch_sw` [L548]
@@ -90,21 +90,21 @@ Representative tables (all in [netmush/nametabs.c](netmush/nametabs.c)):
 ## Config Keywords
 
 - Table: `CONF conftable[]`
-- Where: [netmush/nametabs.c](netmush/nametabs.c#L765)
+- Where: [netmush/nametabs.c](../../src/netmush/nametabs.c)
 - Purpose: Maps `mush.cnf` keys to handlers and backing fields. Many entries reference nametabs to parse bitmasks (e.g., `access_nametab`).
 
 ## Initialization Summary
 
-- Commands: `init_cmdtab()` → [netmush/command.c](netmush/command.c#L48)
-- Functions: `init_functab()` → [netmush/functions.c](netmush/functions.c#L38)
-- Flags: `init_flagtab()` → [netmush/flags.c](netmush/flags.c#L459)
-- Powers: `init_powertab()` → [netmush/powers.c](netmush/powers.c#L219)
+- Commands: `init_cmdtab()` → [netmush/command_core.c](../../src/netmush/command_core.c)
+- Functions: `init_functab()` → [netmush/functions.c](../../src/netmush/functions.c)
+- Flags: `init_flagtab()` → [netmush/flags.c](../../src/netmush/flags.c)
+- Powers: `init_powertab()` → [netmush/powers.c](../../src/netmush/powers.c)
 
 These populate the `mushstate` hash tables used at runtime.
 
 ## Handler Signatures (by CS_* flags)
 
-Common patterns (see `CS_*` in [netmush/constants.h](netmush/constants.h)):
+Common patterns (see `CS_*` in [netmush/constants.h](../../src/netmush/constants.h)):
 
 - `CS_NO_ARGS`: `void cmd(dbref player, dbref cause, int key)`
 - `CS_ONE_ARG`: `void cmd(dbref player, dbref cause, int key, char *arg1)`
@@ -135,7 +135,7 @@ Common patterns (see `CS_*` in [netmush/constants.h](netmush/constants.h)):
 
 ### Add a Builtin Command
 1. Implement handler (match signature to intended `CS_*`).
-2. Add an entry to `command_table[]` in [netmush/nametabs.c](netmush/nametabs.c#L621): name (lowercase for words, special for lead-ins), switches (or `NULL`), `CA_*` perms, `extra`, `CS_*`, hooks (or `NULL`), handler in `info.handler`.
+2. Add an entry to `command_table[]` in [netmush/nametabs.c](../../src/netmush/nametabs.c): name (lowercase for words, special for lead-ins), switches (or `NULL`), `CA_*` perms, `extra`, `CS_*`, hooks (or `NULL`), handler in `info.handler`.
 3. Optionally define a `NAMETAB` for switches in the same file and reference it from the command entry.
 4. Build and verify the dispatcher resolves it (`@list commands` can help).
 
@@ -144,17 +144,17 @@ Use `@addcommand` at runtime to create content-level commands attached to object
 
 ### Add a Builtin Function
 1. Implement the function handler (`fun_*` prototype) respecting evaluation flags and varargs usage.
-2. Add it to `FUN flist[]` in [netmush/functions.c](netmush/functions.c#L497) with argument count, function flags (e.g., `FN_VARARGS`, `FN_NO_EVAL`), and `CA_*`.
+2. Add it to `FUN flist[]` in [netmush/functions.c](../../src/netmush/functions.c) with argument count, function flags (e.g., `FN_VARARGS`, `FN_NO_EVAL`), and `CA_*`.
 3. If you need an extension-only permission, ensure appropriate `CA_*` exists and is surfaced in `access_nametab[]`.
 
 ### Add a Flag
 1. Add a constant in `constants.h` and integrate with flag word (FLAG_WORD1/2/3).
-2. Add an entry to `FLAGENT gen_flags[]` in [netmush/flags.c](netmush/flags.c#L362) with a setter policy (e.g., `fh_wiz`, `fh_god`).
+2. Add an entry to `FLAGENT gen_flags[]` in [netmush/flags.c](../../src/netmush/flags.c) with a setter policy (e.g., `fh_wiz`, `fh_god`).
 3. If needed, add aliases via the `flag_alias` config.
 
 ### Add a Power
 1. Add a constant in `constants.h` and specify main vs extended word (`POWER_EXT`).
-2. Add an entry to `POWERENT gen_powers[]` in [netmush/powers.c](netmush/powers.c#L171) with a policy (`ph_wiz`, `ph_god`, etc.).
+2. Add an entry to `POWERENT gen_powers[]` in [netmush/powers.c](../../src/netmush/powers.c) with a policy (`ph_wiz`, `ph_god`, etc.).
 3. Use `power_alias` for aliases.
 
 ## Practical Checks
@@ -183,9 +183,9 @@ Handlers like `do_comment()` and `do_eval()` are intentionally minimal or no-op 
 
 ## Related Source Pointers
 
-- Commands table and switches: [netmush/nametabs.c](netmush/nametabs.c)
-- Dispatcher and init: [netmush/command.c](netmush/command.c)
-- Functions registry: [netmush/functions.c](netmush/functions.c)
-- Flags: [netmush/flags.c](netmush/flags.c)
-- Powers: [netmush/powers.c](netmush/powers.c)
-- Attributes: [netmush/nametabs.c](netmush/nametabs.c#L1063)
+- Commands table and switches: [netmush/nametabs.c](../../src/netmush/nametabs.c)
+- Dispatcher and init: [netmush/command_core.c](../../src/netmush/command_core.c)
+- Functions registry: [netmush/functions.c](../../src/netmush/functions.c)
+- Flags: [netmush/flags.c](../../src/netmush/flags.c)
+- Powers: [netmush/powers.c](../../src/netmush/powers.c)
+- Attributes: [netmush/nametabs.c](../../src/netmush/nametabs.c)

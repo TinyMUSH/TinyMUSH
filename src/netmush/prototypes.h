@@ -115,7 +115,7 @@ extern void session_close(DESC *d, int reason);
 extern void session_update_all(void);
 extern void session_close_all(int reason);
 
-/* command.c */
+/* command_core.c, command_access.c, command_hooks.c, command_admin.c */
 extern void init_cmdtab(void);
 extern void reset_prefix_cmds(void);
 extern bool check_access(dbref player, int mask);
