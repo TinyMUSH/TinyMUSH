@@ -536,7 +536,7 @@ def test_limit(new_server, checks):
 
 
 def test_flatfile(new_server, checks):
-    query = "think <s=[stats()] n=[get(num(Item2)/NOTE)] p=[parent(num(Item3))] z=[pmatch(Zoe)]>"
+    query = "think <s=[stats()] n=[get(num(Item2)/NOTE)] p=[parent(num(Item3))] z=[pmatch(Zoe)] l=[lock(num(Item1))]>"
 
     def content(server, command=query):
         client = god(server)
@@ -553,8 +553,10 @@ def test_flatfile(new_server, checks):
 
     client.run("&NOTE Item2=hello world")
     client.run("@parent Item3=Item2")
+    client.run("&_KEY me=gold")
+    client.run("@lock Item1=_KEY:gold")
     expected = re.search(r"<s=.*?>", client.run(query)).group(0)
-    checks.check("reference content", "n=hello world" in expected and "z=#2" in expected, expected)
+    checks.check("reference content", "n=hello world" in expected and "z=#2 l=_KEY:gold" in expected, expected)
     text = dump_flatfile(source, client)
     files = {"missing": None, "invalid": "this is not a database\n", "truncated": text[:len(text) * 2 // 3]}
     good = os.path.join(source.dir, "good.flat")
@@ -803,6 +805,9 @@ def damaged_files(new_server, checks, module, text, works):
     """The server must start with a damaged file of a module, and keep a copy."""
     cuts = {f"cut at {i}/8": text[:len(text) * i // 8] for i in range(1, 8)}
 
+    if "\n+V" in text:
+        cuts["cut in the first alias"] = text[:text.index("\n+V") + 7]
+
     for name, data in {**cuts, "empty": "", "not a database": "hello\n"}.items():
         server = new_server(re.sub(r"\W", "", module + name))
         server.stop()
@@ -943,6 +948,9 @@ def test_channels(new_server, checks):
     wizard.run("@channel/desc Other=Some text")
     wizard.run("@channel/header Other=<O>")
     wizard.run("@channel/lock/join Other=*Joe|*Ann")
+    wizard.run("&_KEY me=gold")
+    wizard.run("@channel/lock/transmit Other=!_KEY:silver")
+    wizard.run("@channel/lock/receive Other=!_KEY/silver")
     joe.run("addcom o=Other,The")
     ann.run("addcom o=Other")
     ann.run("delcom o")
@@ -969,6 +977,8 @@ def test_channels(new_server, checks):
     wizard.run("think ready")
     joe.run("think ready")
     after = [re.search("<.*>", wizard.run(query)).group(0), joe.run("comlist"), wizard.run("@clist Other")]
+    found = wizard.run("@clist/full Other")
+    checks.check("channel locks", all(t in found for t in ("Join Lock: Joe", "Lock: !_KEY:silver", "Lock: !_KEY/silver")), found)
 
     def lines(texts):
         return [sorted(re.sub(r"<done.*|[<>]|Pc?\)", "", t).split()) for t in texts]
@@ -994,6 +1004,103 @@ def test_channels(new_server, checks):
         client.close()
 
     damaged_files(new_server, checks, "comsys", text, works)
+
+
+def test_old_formats(new_server, checks):
+    """dbconvert reads the flatfiles of TinyMUSH 2.2 and TinyMUX."""
+    # From constants.h
+    zone, link, parent, extflags, moreflags, powers, quoted, quotas = (1 << n for n in (8, 9, 13, 16, 18, 17, 19, 20))
+    server = new_server("old", start=False)
+
+    def flatfile(letter, version, objects, header=()):
+        """An object is (name, zone, flags, flags2, lock, {attribute: text})"""
+        lines = [f"+{letter}{version}", f"+S{len(objects)}", "+N258", *header, "-R1"]
+
+        for i, (name, zoned, flags, flags2, lock, attributes) in enumerate(objects):
+            is_quoted = '"%s"' if version & quoted else "%s"
+            lines += [f"!{i}", is_quoted % name, "-1" if not i else "0", str(zoned), "-1", "-1", "-1", "-1", lock,
+                      "1", "-1", "10", str(flags), str(flags2)]
+            lines += ["0"] * (bool(version & moreflags) + 2 * bool(version & powers))
+
+            for number, text in attributes.items():
+                lines += [f">{number}", is_quoted % text]
+
+            lines.append("<")
+
+        return "\n".join(lines) + "\n***END OF DUMP***\n"
+
+    def convert(data):
+        """Return {number: (zone, flags, flags2, flags3, lock, {attribute: text})}, and the messages"""
+        result = subprocess.run(["./dbconvert", "-d", "db", "-g", "db/unused"], cwd=server.dir, input=data.encode("latin-1"),
+                                capture_output=True, timeout=TIMEOUT)
+        found = {}
+
+        for number, body in re.findall(r"(?ms)^!(\d+)\n(.*?)^<$", result.stdout.decode("latin-1")):
+            text = dict(re.findall(r'(?m)^>(\d+)\n"(.*)"$', body))
+            # name, location, zone, contents, exits, link, next, lock (1 line or more), owner, parent, pennies, flags,
+            # flags2, flags3, powers, powers2, and 3 dates
+            fields = re.split(r"(?m)^>", body)[0].rstrip("\n").split("\n")
+            flags = [int(x) for x in fields[-8:-5]]
+            flags[2] &= ~(1 << 4)  # DIRTY, only used by the server
+            found[int(number)] = (int(fields[2]), *flags, "".join(fields[7:-11]), {int(n): t for n, t in text.items()})
+
+        return result.returncode, found, result.stderr.decode("latin-1")
+
+    everything = zone | link | parent | extflags
+    room, thing, player = 0, 1, 3
+    things = {
+        # flags, flags2 of TinyMUSH 2.2 -> the same in this version
+        "royalty": ((1 << 29, 0), (0, 1 << 22)),
+        "has commands": ((0, 1 << 19), (0, 1 << 15)),
+        "auditorium": ((0, 1 << 8), (0, 1 << 13)),
+        "ansi": ((0, 1 << 9), (0, 1 << 20)),
+        "head": ((0, 1 << 10), (0, 1 << 19)),
+        "fixed": ((0, 1 << 11), (0, 1 << 21)),
+        "staff": ((0, 1 << 16), (0, 1 << 26)),
+        "staff and light": ((0, 1 << 16 | 1 << 4), (0, 1 << 26 | 1 << 4)),
+        "has daily": ((0, 1 << 17), (0, 0)),
+        "gagged": ((0, 1 << 18), (0, 1 << 9)),
+        "floating": ((0, 1 << 2), (0, 0)),
+    }
+    locks = {lock: lock.replace("\n", "") for lock in (
+        "", "1", "(!1)", "(1&(0|2))", "(=1)", "(+1)", "(@1)", "($1)", "COLOR:red", "COLOR/red\n", "(COLOR:red&(!1))", "_KEY:gold", "(1|_KEY/gold\n)")}
+    locks.update({"256:red": "COLOR:red", "-1": ""})
+    objects = [("Limbo", -1, room, 0, "", {}), ("Wizard", -1, player | 1 << 4, 0, "", {49: "20", 38: "5"})]
+    objects += [(name.title(), -1, thing | flags[0], flags[1], "", {}) for name, (flags, _) in things.items()]
+    first_lock = len(objects)
+    objects += [("Lock", -1, thing, 0, lock, {}) for lock in locks]
+    numbers = len(objects)
+    objects += [("Numbers", -1, thing, 0, "", {208: "a", 209: "b", 210: "c", 211: "d", 256: "red"})]
+    status, found, errors = convert(flatfile("V", 3 | everything, objects, ("+A256", "COLOR", "+A257", "_KEY")))
+    checks.check("TinyMUSH 2.2: converted", status == 0 and len(found) == len(objects), errors[-300:])
+
+    for i, (name, (_, expected)) in enumerate(things.items(), 2):
+        got = found.get(i, (None,) * 7)
+        checks.check(f"TinyMUSH 2.2: {name}", got[1:3] == (thing | expected[0], expected[1]), str(got))
+
+    for i, (lock, expected) in enumerate(locks.items(), first_lock):
+        got = found.get(i, (None, None))[-2]
+        checks.check(f"TinyMUSH 2.2: lock {lock!r}", got == expected, repr(got))
+
+    if found:
+        checks.check("TinyMUSH 2.2: attribute numbers", found[numbers][-1] == {213: "a", 214: "b", 215: "c", 210: "d", 256: "red"}, str(found[numbers]))
+        checks.check("TinyMUSH 2.2: quotas", found[1][-1] == {49: "20 20 20 20 20", 38: "5 5 5 5 5"}, str(found[1]))
+
+    objects = [("Limbo", -1, room, 0, "", {}), ("Wizard", -1, player | 1 << 4 | 1 << 15, 0, "", {}),
+               ("Quiet", -1, thing, 1 << 13, "", {}), ("Zoned", 4, thing, 0, "", {}), ("Zone", -1, thing, 1 << 29, "", {59: "#1"})]
+    status, found, errors = convert(flatfile("X", 2 | everything | moreflags | powers | quoted, objects))
+    checks.check("TinyMUX: converted", status == 0 and len(found) == len(objects), errors[-300:])
+
+    if found:
+        checks.check("TinyMUX: MONITOR players see the logins", found[1][2] == 1 << 19 | 1 << 29, str(found[1]))
+        checks.check("TinyMUX: NO_COMMAND", found[2][2] == 0, str(found[2]))
+        checks.check("TinyMUX: others check commands", found[3][2] == 1 << 19 | 1 << 22, str(found[3]))
+        checks.check("TinyMUX: zone lock", found[4][2] == 1 << 19 and found[4][-1] == {59: "#1", 99: "#1"}, str(found[4]))
+
+    objects = [("Limbo", -1, room, 0, "", {}), ("Wizard", -1, player | 1 << 4, 1 << 9, "", {49: "1 2 3 4 5"})]
+    status, found, errors = convert(flatfile("T", 1 | everything | moreflags | powers | quoted | quotas, objects))
+    checks.check("TinyMUSH 3: nothing changed", status == 0 and found.get(1) == (-1, player | 1 << 4, 1 << 9, 0, "", {49: "1 2 3 4 5"}),
+                 f"{found} {errors[-300:]}")
 
 
 def test_dbconvert(new_server, checks):
@@ -1868,6 +1975,7 @@ TESTS = {
     "mail": test_mail,
     "channels": test_channels,
     "dbconvert": test_dbconvert,
+    "oldformats": test_old_formats,
     "commands": test_commands,
     "program": test_program,
     "api": test_api,

@@ -225,7 +225,7 @@ BOOLEXP *getboolexp1(FILE *f)
 				b->thing = b->thing * 10 + c - '0';
 			}
 		}
-		else if (isalpha(c))
+		else if (isalpha(c) || c == '_') /* As in ok_attr_name() */
 		{
 			buff = XMALLOC(LBUF_SIZE, "buff");
 			for (s = buff; ((c = getc(f)) != EOF) && (c != '\n') && (c != ':') && (c != '/'); *s++ = c)
@@ -635,7 +635,7 @@ void upgrade_flags(FLAG *flags1, FLAG *flags2, FLAG *flags3, dbref thing, int db
 
 		if (newf2 & STAFF)
 		{
-			newf2 &= STAFF;
+			newf2 &= ~STAFF;
 			newf2 |= HTML;
 		}
 
