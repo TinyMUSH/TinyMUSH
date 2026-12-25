@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   list-tests:
+    name: List the tests
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
@@ -20,7 +21,7 @@ jobs:
       - id: set-matrix
         run: echo "matrix=$(ls scripts/*.conf | jq -R -s -c 'split("\n")[:-1]')" >> $GITHUB_OUTPUT
   regression-test:
-    name: Regression
+    name: LMDB
     needs: list-tests
     runs-on: ubuntu-latest
     permissions:
