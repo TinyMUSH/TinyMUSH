@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 25, 2026, for v4.0.0.853.
+Last review: December 25, 2026, for v4.0.0.857.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -20,10 +20,6 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** After `kill -9`, one small System V message queue remains until the system restarts. Versions before v4.0.0.843 also leave one after SIGTERM, a restart or a crash.
 - **Workaround:** With the server stopped, `ipcs -q -p` lists the queues with the processes that used them. Remove those of the old server with `ipcrm -q <msqid>`. Other programs can have queues too: check the process number in the server log before you remove one.
 
-### No error status when the port is already in use
-- **Impact:** The server writes `Cannot create listening socket` to its log and stops, but its exit status is 0. Scripts and service managers see a normal stop.
-- **Workaround:** Check the log, or test the port after the start.
-
 ### Recovery after a crash is not guaranteed
 - **Impact:** After a fatal signal, the server saves a `.CRASH` file and restarts itself. This work is done inside the signal handler, so the server can hang there instead of restarting if its memory is damaged.
 - **Workaround:** Use `kill -9`, then start the server again.
@@ -40,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.857 (December 25, 2026)
+- After a crash, the old process could go on after the new one had started. It used freed memory, and could write to the same database. It now stops at once.
+- When its port is already in use, the server stops with an error status, before it opens the database. It used to report a success.
+- The backup examples of INSTALL.md are corrected: the cron one did not work, and the `@daily` one stopped the server.
 
 ### v4.0.0.853 (December 25, 2026)
 - **Security**: a connected player could crash the server with `floordiv()`, `modulo()` or `remainder()` of the smallest integer by -1, or with `@malias/add` and the number of an object that does not exist.

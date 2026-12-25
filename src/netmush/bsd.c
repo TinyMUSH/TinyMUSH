@@ -84,8 +84,8 @@ extern void bsd_conn_shutdown(DESC *d, int reason);
  * @note Performance: Optimized for low-latency response to network events and commands
  *
  * Server startup sequence:
- * 1. Create listening socket (if not restarting)
- * 2. Check for socket creation errors and shutdown if failed
+ * 1. Listen on the socket that main() opened, or that a restart kept
+ * 2. Exit with an error if it is not possible
  * 3. Initialize System V message queue for DNS resolver communication
  * 4. Start DNS resolver background thread
  * 5. Enter main event loop processing network and game events
@@ -109,21 +109,18 @@ void bsd_main_event_loop(int port)
 
 	mushstate.debug_cmd = (char *)DBG_SHOVECHARS;
 
-	if (!mushstate.restarting)
+	/* main() or the previous process opened the socket: accept connections now that the game is ready */
+	if (listen(sock, 5) < 0)
 	{
-		sock = bsd_socket_create(port);
+		log_perror("NET", "FAIL", NULL, "listen on socket");
+		log_write(LOG_ALWAYS, "NET", "FATAL", "Cannot listen on port %d, server cannot start", port);
+		dddb_close();
+		exit(EXIT_FAILURE);
 	}
 
 	if (!mushstate.restarting)
 	{
 		maxd = sock + 1;
-	}
-
-	/* Check if socket creation failed */
-	if (!mushstate.restarting && sock == -1)
-	{
-		log_write(LOG_STARTUP, "NET", "FATAL", "Cannot create listening socket, server cannot start");
-		mushstate.shutdown_flag = 1;
 	}
 
 	safe_gettimeofday(&last_slice);

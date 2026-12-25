@@ -402,17 +402,21 @@ tar xzf backups/db-<timestamp>.tar.gz
 
 ### Automated Backups
 
-Set up `@daily` in-game on God (#1):
+Each backup is a `backups/netmush_<date>.txz` archive with the databases, configuration and text files. The game may freeze while it is created. Old archives are not deleted.
+
+Set up `@daily` in-game on God (#1). It runs at the hour of `events_daily_hour` (7 by default):
 
 ```
-@daily me = @dump/flatfile; @wait 5={@shutdown}
+@daily me = @backup
 ```
 
-Or use cron:
+Or use cron, which asks the running server for a backup:
 
 ```bash
-0 3 * * * cd /path/to/game && ./netmush @dump/flatfile
+0 3 * * * cd /path/to/game && kill -INT $(cat netmush.pid)
 ```
+
+To write only a flatfile, `backups/netmush.db.FLAT`, use `@dump/flatfile` or `kill -USR2` instead.
 
 ## Upgrading
 

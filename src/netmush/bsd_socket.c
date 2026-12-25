@@ -25,11 +25,11 @@
 #include <unistd.h>
 
 /**
- * @brief Create and configure a TCP listening socket
+ * @brief Create the TCP socket of the server and reserve its port
  *
- * Creates an IPv4 TCP socket, configures it for address reuse, binds it to the
- * specified port on all available interfaces, and sets it to listen for incoming
- * connections. This socket serves as the main game server port for accepting
+ * Creates an IPv4 TCP socket, configures it for address reuse, and binds it to the
+ * specified port on all available interfaces. The main loop then listens on it, once
+ * the game is ready. This socket serves as the main game server port for accepting
  * player connections.
  *
  * @param port The port number to bind to (1-65535). Should be a valid, unused port.
@@ -38,7 +38,6 @@
  * @note The socket is configured with SO_REUSEADDR to allow quick restarts
  * @note During server restart (mushstate.restarting), binding is skipped to
  *       allow the existing socket to remain active
- * @note Listen backlog is set to 5 connections (reasonable for a game server)
  * @note On failure, the function returns -1 instead of exiting to allow
  *       graceful error handling by the caller
  *
@@ -46,7 +45,6 @@
  * - Socket creation fails: Returns -1, logs error
  * - setsockopt fails: Returns -1, logs error, closes socket
  * - bind fails: Returns -1, logs error, closes socket
- * - listen fails: Returns -1, logs error, closes socket
  *
  * @warning This function may return -1, caller must check return value
  */
@@ -87,14 +85,6 @@ static int _bsd_socket_create(int port)
 			close(sock_fd);
 			return -1;
 		}
-	}
-
-	/* Set socket to listen for incoming connections */
-	if (listen(sock_fd, 5) < 0)
-	{
-		log_perror("NET", "FAIL", NULL, "listen on socket");
-		close(sock_fd);
-		return -1;
 	}
 
 	return sock_fd;
