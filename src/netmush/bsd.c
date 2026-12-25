@@ -233,8 +233,10 @@ void bsd_main_event_loop(int port)
 				 * is and get rid of it. */
 				log_perror("NET", "FAIL", "checking for activity", "select");
 
-				for (d = descriptor_list; (d); d = (d)->next)
+				for (d = descriptor_list; d; d = dnext)
 				{
+					dnext = d->next;
+
 					if (fstat(d->descriptor, &fstatbuf) < 0)
 					{
 						/* It's a player. Just toss the connection. */

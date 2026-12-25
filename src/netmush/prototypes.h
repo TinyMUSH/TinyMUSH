@@ -1037,6 +1037,7 @@ extern void init_logout_cmdtab(void);
 extern void failconn(const char *logcode, const char *logtype, const char *logreason, DESC *d, int disconnect_reason, dbref player, int filecache, char *motd_msg, char *command, char *user, char *password);
 extern int check_connect(DESC *d, char *msg);
 extern void logged_out_internal(DESC *d, int key, char *arg);
+extern bool desc_is_active(const DESC *d);
 extern void do_command(DESC *d, char *command, int first);
 extern void logged_out(dbref player, dbref cause, int key, char *arg);
 extern void process_commands(void);

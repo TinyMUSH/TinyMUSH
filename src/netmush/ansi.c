@@ -2902,14 +2902,10 @@ int ansi_map_states_colorstate(const char *s, ColorState **states, char **stripp
     p = s;
     while (*p && n < map_cap && n < strip_cap)
     {
-        if (*p == C_ANSI_ESC)
+        // Parse ANSI sequence and update current_state
+        if (*p != C_ANSI_ESC || !parse_and_apply_ansi_sequence(&p, &current_state))
         {
-            // Parse ANSI sequence and update current_state
-            parse_and_apply_ansi_sequence(&p, &current_state);
-        }
-        else
-        {
-            // Record color state for this character
+            // Record color state for this character, or for an ESC that starts no valid sequence
             color_states[n] = current_state;
             text[n++] = *p++;
         }
@@ -2918,11 +2914,7 @@ int ansi_map_states_colorstate(const char *s, ColorState **states, char **stripp
     // Skip any trailing ANSI sequences
     while (*p)
     {
-        if (*p == C_ANSI_ESC)
-        {
-            parse_and_apply_ansi_sequence(&p, &current_state);
-        }
-        else
+        if (*p != C_ANSI_ESC || !parse_and_apply_ansi_sequence(&p, &current_state))
         {
             ++p;
         }
@@ -3007,6 +2999,9 @@ char *ansi_states_to_sequence(ColorState *states, int count, ColorType type)
  * 
  * @param ansi_ptr Pointer to string pointer, will be advanced past the parsed sequence
  * @return ColorState Parsed color state
+ *
+ * @attention If there is no valid sequence, the pointer is left unchanged. Callers that
+ *            loop over a string must check for this and advance by themselves.
  */
 ColorState ansi_parse_sequence(const char **ansi_ptr)
 {
@@ -3316,7 +3311,15 @@ void level_ansi_stream(const char *s, bool ansi, bool xterm, bool truecolors,
             }
             else
             {
+                const char *seq_start = s;
                 ColorState attr = ansi_parse_sequence(&s);
+
+                if (s == seq_start)
+                {
+                    /* Not a color sequence, nothing was consumed: drop the ESC and move on. */
+                    s++;
+                    continue;
+                }
 
                 LevelAnsiStreamContext stream_ctx = {buf, &p, end, flush_threshold, flush_fn, ctx};
                 convert_color_to_sequence(&attr, ansi, xterm, NULL, level_ansi_stream_write, &stream_ctx);
@@ -3368,6 +3371,12 @@ char *normal_to_white(const char *raw)
 
             const char *seq_start = s;
             ColorState state = ansi_parse_sequence(&s);
+
+            if (s == seq_start)
+            {
+                /* Not a color sequence, nothing was consumed: copy the ESC as is and move on. */
+                s++;
+            }
 
             if (state.reset == ColorStatusReset)
             {

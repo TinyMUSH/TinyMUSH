@@ -3168,7 +3168,17 @@ void recover_flatfile(char *flat)
 
 	db_lock();
 	f = fopen(flat, "r");
-	db_read_flatfile(f, &db_format, &db_ver, &db_flags);
+
+	/*
+	 * Stop before anything is written, or we would replace the current
+	 * database with an incomplete one.
+	 */
+	if (f == NULL || db_read_flatfile(f, &db_format, &db_ver, &db_flags) < 0)
+	{
+		log_write(LOG_ALWAYS, "INI", "FATAL", "Couldn't read flatfile: %s", flat);
+		exit(EXIT_FAILURE);
+	}
+
 	fclose(f);
 	/*
 	 * Call modules to load their flatfiles
@@ -3603,6 +3613,33 @@ int main(int argc, char *argv[])
 	mushconf.exec_path = XSTRDUP(argv[0], "argv");
 	fcache_init();
 	helpindex_init();
+
+	/*
+	 * Convert the flatfile first, then start as usual from the resulting
+	 * database. Check the file before touching anything.
+	 */
+	if (load_flatfile != NULL)
+	{
+		if (!fileexist(load_flatfile))
+		{
+			log_write(LOG_ALWAYS, "INI", "FATAL", "Flatfile does not exist: %s", load_flatfile);
+			exit(EXIT_FAILURE);
+		}
+
+		if (!tailfind(load_flatfile, "***END OF DUMP***\n") && !tailfind(load_flatfile, "***END OF DUMP***"))
+		{
+			log_write(LOG_ALWAYS, "INI", "FATAL", "Flatfile is incomplete or not a flatfile: %s", load_flatfile);
+			exit(EXIT_FAILURE);
+		}
+
+		log_write(LOG_ALWAYS, "INI", "LOAD", "Loading flatfile from: %s", load_flatfile);
+		recover_flatfile(load_flatfile);
+		log_write(LOG_ALWAYS, "INI", "DONE", "Flatfile successfully loaded and written to database");
+		XFREE(load_flatfile);
+		load_flatfile = NULL;
+		mindb = 0; /* The flatfile already replaced the database */
+	}
+
 	/*
 	 * If after doing all that stuff, there is still no db, create a minimal one.
 	 */
@@ -3667,20 +3704,6 @@ int main(int argc, char *argv[])
 	{
 		db_make_minimal();
 		call_all_modules_nocache("make_minimal");
-	}
-	else if (load_flatfile != NULL)
-	{
-		log_write(LOG_ALWAYS, "INI", "LOAD", "Loading flatfile from: %s", load_flatfile);
-		if (!fileexist(load_flatfile))
-		{
-			log_write(LOG_ALWAYS, "INI", "FATAL", "Flatfile does not exist: %s", load_flatfile);
-			exit(EXIT_FAILURE);
-		}
-		recover_flatfile(load_flatfile);
-		log_write(LOG_ALWAYS, "INI", "DONE", "Flatfile successfully loaded and written to database");
-		log_write(LOG_ALWAYS, "INI", "DONE", "Database is ready. Starting server.");
-		XFREE(load_flatfile);
-		/* Continue to server startup instead of exiting */
 	}
 	else if (load_game() < 0)
 	{

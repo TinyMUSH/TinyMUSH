@@ -324,7 +324,7 @@ Load in debug mode (no fork):
   cp -r game/db/netmush.db.lmdb game/db/netmush.db.lmdb.backup
   ```
 - Flatfile must be in TinyMUSH standard format (typically `*.FLAT` files)
-- If flatfile doesn't exist, server exits with error message
+- If the flatfile doesn't exist or is incomplete, server exits with error message and the current database is left untouched
 - Loading overwrites the current LMDB/GDBM database
 - All changes are preserved when server shuts down normally
 

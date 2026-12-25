@@ -21,9 +21,6 @@
 #include <ctype.h>
 #include <string.h>
 #include <unistd.h>
-#if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
-#include <crypt.h>
-#endif
 
 /* Forward declaration from player.c for modern password hashing */
 extern char *hash_password(const char *password);
@@ -441,10 +438,6 @@ void do_newpassword(dbref player, dbref cause, int key, char *name, char *passwo
 {
 	dbref victim;
 	char *pname, *vname;
-#if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
-	struct crypt_data cdata;
-#endif
-	char *crypt_result;
 
 	if ((victim = lookup_player(player, name, 0)) == NOTHING)
 	{
@@ -485,27 +478,13 @@ void do_newpassword(dbref player, dbref cause, int key, char *name, char *passwo
 	 * it's ok, do it
 	 */
 	char *new_hash = hash_password(password);
-	if (new_hash)
+	if (!new_hash)
 	{
-		s_Pass(victim, new_hash);
-		XFREE(new_hash);
+		notify_quiet(player, "Password encryption failed.");
+		return;
 	}
-	else
-	{
-		/* Fallback to legacy DES if modern hashing fails */
-#if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
-		cdata.initialized = 0;
-		crypt_result = crypt_r((const char *)password, "XX", &cdata);
-#else
-		crypt_result = crypt((const char *)password, "XX");
-#endif
-		if (!crypt_result)
-		{
-			notify_quiet(player, "Password encryption failed.");
-			return;
-		}
-		s_Pass(victim, crypt_result);
-	}
+	s_Pass(victim, new_hash);
+	XFREE(new_hash);
 	notify_quiet(player, "Password changed.");
 	notify_check(victim, victim, MSG_PUP_ALWAYS | MSG_ME, "Your password has been changed by %s.", Name(player));
 }

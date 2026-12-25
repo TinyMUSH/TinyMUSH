@@ -2632,8 +2632,31 @@ void logged_out_internal(DESC *d, int key, char *arg)
 	}
 }
 
+/**
+ * @brief Tell if a descriptor is still open.
+ *
+ * Running a command can close any connection (QUIT, @boot...), which frees its
+ * descriptor. Call this before using a descriptor again after a command.
+ *
+ * @param d Descriptor to look for, only its address is used
+ * @return true if it is still in the descriptor list
+ */
+bool desc_is_active(const DESC *d)
+{
+	for (const DESC *dtemp = descriptor_list; dtemp; dtemp = dtemp->next)
+	{
+		if (dtemp == d)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
 void do_command(DESC *d, char *command, int first)
 {
+	dbref player = d->player;
 	NAMETAB *cp = NULL;
 	long begin_time = 0L, used_time = 0L;
 	char *arg = NULL, *cmdsave = NULL, *log_cmdbuf = NULL, *pname = NULL, *lname = NULL;
@@ -2718,11 +2741,11 @@ void do_command(DESC *d, char *command, int first)
 
 			if (used_time >= mushconf.max_cmdsecs)
 			{
-				pname = log_getname(d->player);
+				pname = log_getname(player);
 
-				if ((mushconf.log_info & LOGOPT_LOC) && Has_location(d->player))
+				if ((mushconf.log_info & LOGOPT_LOC) && Has_location(player))
 				{
-					lname = log_getname(Location(d->player));
+					lname = log_getname(Location(player));
 					log_write(LOG_PROBLEMS, "CMD", "CPU", "%s in %s entered command taking %ld secs: %s", pname, lname, used_time, log_cmdbuf);
 					XFREE(lname);
 				}
@@ -2738,7 +2761,7 @@ void do_command(DESC *d, char *command, int first)
 
 		mushstate.curr_cmd = (char *)"";
 
-		if (d->output_suffix)
+		if (desc_is_active(d) && d->output_suffix)
 		{
 			queue_string(d, NULL, d->output_suffix);
 			queue_write(d, "\r\n", 2);
@@ -2880,8 +2903,10 @@ void process_commands(void)
 	do
 	{
 		nprocessed = 0;
-		for (d = descriptor_list, dnext = ((d != NULL) ? d->next : NULL); d; d = dnext, dnext = ((dnext != NULL) ? dnext->next : NULL))
+		for (d = descriptor_list; d; d = dnext)
 		{
+			dnext = d->next;
+
 			if (d->quota > 0 && (t = d->input_head))
 			{
 				d->quota--;
@@ -2914,6 +2939,20 @@ void process_commands(void)
 				}
 
 				XFREE(t);
+
+				/*
+				 * The command may have closed this connection, or
+				 * * the next one. If both are gone, stop here: the
+				 * * outer loop starts again from the first one.
+				 */
+				if (desc_is_active(d))
+				{
+					dnext = d->next;
+				}
+				else if (!desc_is_active(dnext))
+				{
+					dnext = NULL;
+				}
 			}
 		}
 	} while (nprocessed > 0);
