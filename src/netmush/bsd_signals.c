@@ -19,6 +19,7 @@
 #include "prototypes.h"
 
 #include <errno.h>
+#include <pthread.h>
 #include <signal.h>
 #include <unistd.h>
 #include <sys/wait.h>
@@ -30,6 +31,9 @@
  *
  */
 extern int maxd;
+
+/** @brief Thread of the main loop. Only this one handles signals. */
+static pthread_t main_thread;
 
 /* Forward declarations for internal functions */
 static void _bsd_signal_disable(void);
@@ -59,6 +63,14 @@ static void _bsd_signal_handler(int sig)
 	pid_t child = 0;
 	int saved_errno = errno;
 	int stat = 0;
+
+	/* The DNS thread keeps the signals of a crash enabled. The main thread must not go on while they are handled. */
+	if (!pthread_equal(pthread_self(), main_thread))
+	{
+		pthread_kill(main_thread, sig);
+		errno = saved_errno;
+		return;
+	}
 
 	switch (sig)
 	{
@@ -141,13 +153,16 @@ static void _bsd_signal_handler(int sig)
 			if (fork() > 0)
 			{
 				_bsd_signal_disable();
-				/* In the parent process (easier to follow with gdb), we're about to return from this signal handler
-				 * and hope that a second signal is delivered. Meanwhile let's close all our files to avoid corrupting
-				 * the child process. */
+				/* In the parent process (easier to follow with gdb), close all our files to avoid corrupting the
+				 * child process, then die of the same signal. It is blocked until we return from this handler, so the
+				 * core shows where the crash occurred. Without it, a signal sent by another process would let this
+				 * process go on with freed memory, and write to the database that the child now uses. */
 				for (i = 0; i < maxd; i++)
 				{
 					close(i);
 				}
+
+				raise(sig);
 
 				return;
 			}
@@ -193,6 +208,9 @@ void _bsd_signal_setup(void)
 {
 	sigset_t sigs;
 	struct sigaction sa;
+
+	main_thread = pthread_self();
+
 	/* We have to reset our signal mask, because of the possibility that we triggered a restart on a SIGUSR1.
 	 * If we did so, then the signal became blocked, and stays blocked, since control never returns to the
 	 * caller; i.e., further attempts to send a SIGUSR1 would fail. */
