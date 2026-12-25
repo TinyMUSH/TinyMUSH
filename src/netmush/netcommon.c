@@ -2086,6 +2086,7 @@ void do_colormap(dbref player, dbref cause, int key, char *fstr, char *tstr)
 				if (!x)
 				{
 					XFREE(d->colormap);
+					d->colormap = NULL;
 					notify(player, "Colors restored to standard.");
 				}
 				else
