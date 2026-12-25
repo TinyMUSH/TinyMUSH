@@ -226,6 +226,25 @@ void logfile_move(char *oldfn, char *newfn)
 }
 
 /**
+ * @brief Type of log entry for a command of this player.
+ *
+ * The commands of a SUSPECT player are of the type suspect_commands. If this type is
+ * not logged, they are of the type all_commands, like those of the other players.
+ *
+ * @param player Player or object that runs the command
+ * @return LOG_SUSPECTCMDS or LOG_ALLCOMMANDS
+ */
+int log_command_key(dbref player)
+{
+	if (Suspect(player) && (mushconf.log_options & LOG_SUSPECTCMDS))
+	{
+		return LOG_SUSPECTCMDS;
+	}
+
+	return LOG_ALLCOMMANDS;
+}
+
+/**
  * @brief Initialize and begin a new log entry with proper routing and formatting.
  *
  * This function is the entry point for all structured logging in TinyMUSH. It determines

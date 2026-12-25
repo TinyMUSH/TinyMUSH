@@ -934,6 +934,7 @@ extern int cf_ntab_access(int *vp, char *str, long extra, dbref player, char *cm
 /* log.c */
 extern char *logfile_init(char *filename);
 extern void logfile_move(char *oldfn, char *newfn);
+extern int log_command_key(dbref player);
 extern int start_log(const char *primary, const char *secondary, int key);
 extern void end_log(void);
 extern void _log_perror(const char *file, int line, const char *primary, const char *secondary, const char *extra, const char *failing_object);

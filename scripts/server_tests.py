@@ -25,6 +25,7 @@ Tests:
     mcp          the MCP server for AI assistants
     sites        permit_site, forbid_site and the other site rules
     notify       messages that leave an object, with and without @filter
+    commandlog   the commands that the log records
     attributes   long attributes, with a flag, a lock or another owner
     owners       names, aliases, locks, owners and zones
     network      colors, announcements, WHO, @boot/port, idle players
@@ -1828,6 +1829,42 @@ def test_notify(new_server, checks):
     server.stop()
 
 
+def test_command_log(new_server, checks):
+    """log all_commands and log suspect_commands, for typed commands and for requests to the api module."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nmodule api\n")
+    server.start()
+    wizard, joe, eve = players(server, "Joe", "Eve")
+    wizard.run("@set *Eve=SUSPECT")
+    api = {name: TinyMUSH(os.path.join(server.dir, "netmush.sock")) for name in ("Joe", "Eve")}
+
+    for name, session in api.items():
+        session.login(name, "Same12-pass")
+
+    logged = (("nothing", "!all_commands !suspect_commands", ""), ("suspect_commands", "suspect_commands", "Eve"),
+              ("both", "all_commands", "Joe Eve"), ("all_commands", "!suspect_commands", "Joe Eve"))
+
+    for step, (title, options, names) in enumerate(logged):
+        wizard.run(f"@admin log={options}")
+
+        for name, client in (("Joe", joe), ("Eve", eve)):
+            client.run(f"think typed-{name}-{step}")
+            api[name].eval(f"request-{name}-{step}")
+
+        log = read_file(os.path.join(server.dir, "logs", "netmush.log"))
+
+        for name in ("Joe", "Eve"):
+            for kind in ("typed", "request"):
+                expected = 1 if name in names.split() else 0
+                found = len(re.findall(rf"entered: .*{kind}-{name}-{step}", log))
+                checks.check(f"{title}: {kind} by {name}", found == expected, f"{found} times in the log, expected {expected}")
+
+    for client in (wizard, joe, eve, *api.values()):
+        client.close()
+
+    server.stop()
+
+
 def test_attributes(new_server, checks):
     """The commands that write attributes must keep the whole text, and the memory of their caller."""
     server = new_server("main")
@@ -2131,6 +2168,7 @@ TESTS = {
     "mcp": test_mcp,
     "sites": test_sites,
     "notify": test_notify,
+    "commandlog": test_command_log,
     "attributes": test_attributes,
     "owners": test_owners,
     "network": test_network,
