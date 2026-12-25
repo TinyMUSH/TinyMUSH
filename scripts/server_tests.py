@@ -24,6 +24,7 @@ Tests:
     mcp          the MCP server for AI assistants
     sites        permit_site, forbid_site and the other site rules
     notify       messages that leave an object, with and without @filter
+    network      colors, announcements, WHO, @boot/port, idle players
     backup       @backup: an archive with the database and the configuration
     regression   all the scripts/*.conf files, through the api module
 
@@ -1717,6 +1718,89 @@ def test_notify(new_server, checks):
     server.stop()
 
 
+def test_network(new_server, checks):
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nidle_interval 1\nforbid_site 10.0.0.0/8\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def expect(name, command, *texts, client=wizard):
+        output = client.run(command)
+        checks.check(name, all(text in output for text in texts), repr(output))
+
+    # The same text, for each kind of terminal
+    text = "think %xrred%xn plain %xh%xgbright%xn %x<#ff8000>orange%xn %X<200>back%xn %xufin"
+
+    for flag, expected in (
+            ("!ANSI", "red plain bright orange back fin\r\n"),
+            ("ANSI", "\x1b[31mred\x1b[0m plain \x1b[1m\x1b[92;1mbright\x1b[0m \x1b[91morange\x1b[0m \x1b[95;1mback\x1b[0m \x1b[4mfin\x1b[0m\r\n"),
+            ("COLOR256", "\x1b[38;5;88mred\x1b[0m plain \x1b[1m\x1b[38;5;46;1mbright\x1b[0m \x1b[38;5;208morange\x1b[0m "
+                           "\x1b[38;5;200;1mback\x1b[0m \x1b[4mfin\x1b[0m\r\n"),
+            ("COLOR24BIT", "\x1b[38;2;128;0;0mred\x1b[0m plain \x1b[1m\x1b[1;38;2;0;255;0mbright\x1b[0m \x1b[38;2;255;128;0morange\x1b[0m "
+                             "\x1b[1;38;2;255;0;215mback\x1b[0m \x1b[4mfin\x1b[0;39;49m\r\n")):
+        wizard.run(f"@set me={flag}")
+        found = wizard.run(text)
+        checks.check(f"colors with {flag}", found.startswith(expected), repr(found))
+
+    wizard.run("@set me=!COLOR24BIT")
+    wizard.run("@set me=!COLOR256")
+    expect("@colormap", "@colormap r=g", "Color remapped.")
+    expect("color changed", "think %xrred", "\x1b[32mred")
+    expect("@colormap back", "@colormap r=r", "Colors restored to standard.")
+    expect("color restored", "think %xrred", "\x1b[31mred")
+    expect("@colormap refused", "@colormap z=r", "not a valid color")
+    wizard.run("@set me=!ANSI")
+
+    # Connections and disconnections
+    wizard.run("@aconnect *Joe=@pemit #1=Hello <%n> <%0> <%1>")
+    wizard.run("@adisconnect *Joe=@pemit #1=Bye <%0>")
+    second = Client(server, ("Joe", "Same12-pass"))
+    second.run("think ready")
+    heard = wizard.read_until(b"Hello <Joe> <connect> <2>")
+    checks.check("reconnected", b"Joe has reconnected." in heard, repr(heard))
+    expect("functions", "think <[words(ports(*Joe))] [lwho()] [conn(*Joe)]>", "<2 #2 #2 #1 ")
+    expect("@doing", "@doing Busy", "Set.", client=joe)
+    expect("doing()", "think <[doing(*Joe)]>", "<Busy>")
+    listed = wizard.run("DOING J")
+    checks.check("DOING J", listed.count("Busy\r\n") == 2 and "Wizard" not in listed and "3 Players logged in" in listed, repr(listed))
+    listed = wizard.run("SESSION")
+    checks.check("SESSION", len(re.findall(r"(?m)^Joe +00:0\d +\d+s +\d+ ", listed)) == 2, repr(listed))
+    second.send("QUIT")
+    heard = wizard.read_until(b"Bye <quit>")
+    checks.check("partially disconnected", b"Joe has partially disconnected." in heard, repr(heard))
+    second.close()
+
+    # Messages to everybody
+    expect("@wall", "@wall Hear me", 'Announcement: Wizard shouts, "Hear me"')
+    checks.check("@wall received", b"Announcement: Wizard shouts" in joe.read_until(b'"Hear me"'))
+
+    found = wizard.run("@list site_information")
+    checks.check("site list", re.search(r"10\.0\.0\.0 +/8 +Forbidden", found), repr(found))
+
+    # @boot/port
+    port = re.search(r"port=(\d+)", wizard.run("think port=[ports(*Joe)]")).group(1)
+    expect("@boot/port", f"@boot/port {port}", "Joe has disconnected.", "1 connection closed.")
+    joe.read_until(b"Wizard gently shows you the door.\r\n*** TinyMUSH Disconnected ***\r\n")
+
+    # Before login
+    client = Client(server)
+    client.send("PUEBLOCLIENT 2.01")
+    client.read_until(b"</UL>")
+    client.send("INFO")
+    info = client.read_until(b"### End INFO")
+    checks.check("INFO", b"### Begin INFO 1\r\nName: " in info and b"Connected: 1\r\n" in info, repr(info))
+    client.send("connect Joe wrong")
+    client.read_until(b"Either that player does not exist, or has a different password.\r\n")
+    client.close()
+
+    # A player who does nothing is disconnected
+    wizard.run("@timeout *Joe=1")
+    joe = Client(server, ("Joe", "Same12-pass"))
+    joe.read_until(b"*** Inactivity Timeout ***")
+    checks.check("others not disturbed", "v=yes" in wizard.run("think v=yes"))
+    server.stop()
+
+
 def test_backup(new_server, checks):
     server = new_server("main")
     client = god(server)
@@ -1787,6 +1871,7 @@ TESTS = {
     "mcp": test_mcp,
     "sites": test_sites,
     "notify": test_notify,
+    "network": test_network,
     "backup": test_backup,
 }
 
