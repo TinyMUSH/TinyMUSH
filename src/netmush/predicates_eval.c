@@ -21,7 +21,6 @@
 #include <stdbool.h>
 #include <ctype.h>
 #include <errno.h>
-#include <limits.h>
 #include <string.h>
 #include <unistd.h>
 #include <dlfcn.h>
@@ -636,55 +635,42 @@ void did_it(dbref player, dbref thing, int what, const char *def, int owhat, con
 	{
 		act = atr_pget(thing, awhat, &aowner, &aflags, &alen);
 
-		if (!act)
+		/* Without an action, there is nothing to queue and no charge to use */
+		if (!act || !*act)
 		{
-			log_write(LOG_ALWAYS, "TRIG", "TRACE", "did_it: !act, return");
+			XFREE(act);
 			return;
 		}
 
-		if (*act)
-		{
-			charges = atr_pget(thing, A_CHARGES, &aowner, &aflags, &alen);
-			char *runout = NULL;
+		/* A charge pays for the action. When none is left, @runout replaces it */
+		charges = atr_pget(thing, A_CHARGES, &aowner, &aflags, &alen);
 
-			if (charges && *charges)
+		if (charges && *charges)
+		{
+			num = (int)strtol(charges, (char **)NULL, 10);
+
+			if (num > 0)
 			{
-				errno = 0;
-				long temp_charges = strtol(charges, (char **)NULL, 10);
-				if (errno == ERANGE || temp_charges > INT_MAX || temp_charges < INT_MIN)
-				{
-					/* Invalid charge value, skip */
-					XFREE(charges);
-					XFREE(act);
-					return;
-				}
-				num = (int)temp_charges;
 				buff = XMALLOC(LBUF_SIZE, "buff");
 				XSPRINTF(buff, "%d", num - 1);
 				atr_add_raw(thing, A_CHARGES, buff);
 				XFREE(buff);
 			}
-			else if ((runout = atr_pget(thing, A_RUNOUT, &aowner, &aflags, &alen)) && *runout)
+			else
 			{
 				XFREE(act);
-				act = runout;
-				runout = NULL;
-			}
-			       else
-			       {
-				       /* On ne retourne plus ici : on laisse act tel quel pour exécution */
-			       }
+				act = atr_pget(thing, A_RUNOUT, &aowner, &aflags, &alen);
 
-			if (runout)
-			{
-				XFREE(runout);
+				if (!act || !*act)
+				{
+					XFREE(act);
+					XFREE(charges);
+					return;
+				}
 			}
 		}
 
-		if (charges)
-		{
-			XFREE(charges);
-		}
+		XFREE(charges);
 
 		/*
 		 * Skip any leading $<command>: or ^<monitor>: pattern.

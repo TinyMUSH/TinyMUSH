@@ -394,7 +394,8 @@ void match_home(void)
         return;
     }
 
-    if (md.string && !string_compare(md.string, "home") && Good_obj(HOME))
+    /* HOME is a special value, not an object: Good_obj() refuses it */
+    if (md.string && !string_compare(md.string, "home"))
     {
         promote_match(HOME, CON_TOKEN);
     }

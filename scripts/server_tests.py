@@ -28,6 +28,8 @@ Tests:
     commandlog   the commands that the log records
     attributes   long attributes, with a flag, a lock or another owner
     owners       names, aliases, locks, owners and zones
+    charges      @charges and @runout
+    linkhome     exits and droptos that lead to HOME
     network      colors, announcements, WHO, @boot/port, idle players
     backup       @backup: an archive with the database and the configuration
     regression   all the scripts/regression/*.conf files, through the api module
@@ -2010,6 +2012,100 @@ def test_owners(new_server, checks):
     run(wizard, "@unlink me", "You can't unlink that!")
 
 
+def test_linkhome(new_server, checks):
+    """Exits and droptos that lead to HOME."""
+    server = new_server("main")
+    wizard, joe = players(server, "Joe")
+
+    def run(client, command, *texts):
+        found = client.run(command)
+        checks.check(command, all(text in found for text in texts), repr(found[-300:]))
+
+    run(wizard, "@tel *Joe=#0")
+    run(joe, "@dig/teleport Hall", "Hall created")
+    run(joe, "@open back;b=home", "Opened.", "Linked.")
+    run(joe, "@open side", "Opened.")
+    run(joe, "@link side=HOME", "Linked.")
+    run(joe, "think <[loc(back)]|[loc(side)]>", "<#-3|#-3>")
+    run(joe, "@create Box", "Box created")
+    run(joe, "@create Ball", "Ball created")
+    run(wizard, "@set #0=abode", "Set.")
+    run(joe, "@link Box=#0", "Home set.")
+    run(joe, "@link Ball=me", "Home set.")
+    run(joe, "@link here=home", "Dropto set.")
+    run(joe, "think <[loc(here)]>", "<#-3>")
+    run(joe, "drop Box", "Dropped.")
+    run(joe, "drop Ball", "Dropped.")
+    run(joe, "think <[words(lcon(here))]|[loc(Ball)]>", "<1|#2>")
+    run(wizard, "think <[strmatch(iter(lcon(#0),name(##)),*Box*)]>", "<1>")
+    run(joe, "@link me=#0", "Home set.")
+    run(joe, "back")
+    run(joe, "think <[loc(me)]>", "<#0>")
+
+    # The word is not an object for the other commands
+    run(joe, "@parent me=home", "I don't see that here.")
+    run(joe, "@link me=home", "I don't see that here.")
+
+    log = read_file(os.path.join(server.dir, "logs", "netmush.log"))
+    checks.check("no error in the log", "BUG" not in log, repr([line for line in log.splitlines() if "BUG" in line][:3]))
+
+    for client in (wizard, joe):
+        client.close()
+
+    server.stop()
+
+
+def test_charges(new_server, checks):
+    """@charges and @runout, and what an absent action costs."""
+    server = new_server("main")
+    wizard, joe = players(server, "Joe")
+    joe.run("@create Box")
+    time.sleep(1.5)
+
+    def trigger(title, expected, charges, command="@trigger/now Box/GO", times=1):
+        joe.run("&LOG Box=")
+
+        for _ in range(times):
+            joe.run(command)
+
+        found = joe.run("think <[get(Box/LOG)]|[get(Box/CHARGES)]>")
+        checks.check(title, f"<{expected}|{charges}>" in found, repr(found))
+
+    joe.run("&GO Box=&LOG me=[get(me/LOG)]a")
+    joe.run("@ause Box=&LOG me=[get(me/LOG)]u")
+    trigger("no charges, no runout", "aa", "", times=2)
+    joe.run("@runout Box=&LOG me=[get(me/LOG)]r")
+    trigger("a runout, but no charges", "aa", "", times=2)
+    joe.run("@charges Box=2")
+    trigger("two charges, then the runout", "aarr", "0", times=4)
+    joe.run("@runout Box=")
+    trigger("no charge left, and no runout", "", "0", times=2)
+    joe.run("@charges Box=-3")
+    trigger("negative charges", "", "-3")
+    joe.run("@charges Box=1")
+    joe.run("@trigger/now Box/NONE")
+    trigger("an attribute that does not exist uses no charge", "a", "0")
+    joe.run("@charges Box=1")
+    joe.run("&LOG Box=")
+    joe.run("use Box")
+    joe.run("use Box")
+    time.sleep(1.5)
+    found = joe.run("think <[get(Box/LOG)]|[get(Box/CHARGES)]>")
+    checks.check("use, through the queue", "<u|0>" in found, repr(found))
+
+    # An object without actions queues nothing when it moves: no deposit to pay
+    joe.run("@create Ball")
+    time.sleep(1.5)
+    before = wizard.run("think <[money(*Joe)]>")
+    joe.run("drop Ball")
+    after = wizard.run("think <[money(*Joe)]>")
+    checks.check("no deposit without an action", before.split()[-3:-2] == after.split()[-3:-2], f"{before!r}, then {after!r}")
+
+    wizard.close()
+    joe.close()
+    server.stop()
+
+
 def test_network(new_server, checks):
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\nidle_interval 1\nforbid_site 10.0.0.0/8\n")
@@ -2171,6 +2267,8 @@ TESTS = {
     "commandlog": test_command_log,
     "attributes": test_attributes,
     "owners": test_owners,
+    "linkhome": test_linkhome,
+    "charges": test_charges,
     "network": test_network,
     "backup": test_backup,
 }

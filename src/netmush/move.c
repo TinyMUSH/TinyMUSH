@@ -239,7 +239,7 @@ void send_dropto(dbref thing, dbref player)
     {
         loc = Location(thing);
         dest = Dropto(loc);
-        if (!Good_obj(dest))
+        if ((dest != HOME) && !Good_obj(dest))
         {
             log_write(LOG_PROBLEMS, "BUG", "MOVE", "send_dropto: Invalid dropto destination #%d from object #%d at location #%d", dest, thing, loc);
             dest = HOME;
