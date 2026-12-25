@@ -213,11 +213,15 @@ extern void cque_do_queue(dbref player, dbref cause, int key, char *arg);
 /* create.c */
 extern void create_do_open(dbref player, dbref cause, int key, char *direction, char *links[], int nlinks);
 extern void create_do_link(dbref player, dbref cause, int key, char *what, char *where);
-extern void create_do_parent(dbref player, dbref cause, int key, char *tname, char *pname);
 extern void create_do_dig(dbref player, dbref cause, int key, char *name, char *args[], int nargs);
-extern void create_do_create(dbref player, dbref cause, int key, char *name, char *coststr);
 extern void create_do_clone(dbref player, dbref cause, int key, char *name, char *arg2);
+
+/* create_object.c */
+extern void create_do_parent(dbref player, dbref cause, int key, char *tname, char *pname);
+extern void create_do_create(dbref player, dbref cause, int key, char *name, char *coststr);
 extern void create_do_pcreate(dbref player, dbref cause, int key, char *name, char *pass);
+
+/* create_destroy.c */
 extern bool create_destroyable(dbref victim);
 extern void create_do_destroy(dbref player, dbref cause, int key, char *what);
 

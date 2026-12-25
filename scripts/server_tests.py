@@ -29,6 +29,7 @@ Tests:
     attributes   long attributes, with a flag, a lock or another owner
     owners       names, aliases, locks, owners and zones
     charges      @charges and @runout
+    building     creation, copy, links and destruction of objects
     linkhome     exits and droptos that lead to HOME
     network      colors, announcements, WHO, @boot/port, idle players
     backup       @backup: an archive with the database and the configuration
@@ -2106,6 +2107,191 @@ def test_charges(new_server, checks):
     server.stop()
 
 
+def test_building(new_server, checks):
+    """@dig, @open, @link, @parent, @create, @clone, @pcreate, @robot and @destroy."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_max 100000\ninstant_recycle no\nplayer_quota 100\n"
+               "dig_cost 10\nopen_cost 2\nlink_cost 1\ncreate_min_cost 10\ncreate_max_cost 505\nfind_money_chance 0\nsacrifice_adjust 0\nsacrifice_factor 1\n")
+    server.start()
+    wizard, joe, ann = players(server, "Joe", "Ann")
+
+    def run(client, command, *texts):
+        found = client.run(command)
+        checks.check(command, all(text in found for text in texts), repr(found[-300:]))
+
+    def equal(command, expected, client=wizard):
+        run(client, f"think <[{command}]>", f"<{expected}>")
+
+    def costs(client, name, command, amount, *texts):
+        """Run a command, and check what the player paid."""
+        before = int(re.search(r"<(\d+)>", wizard.run(f"think <[money(*{name})]>")).group(1))
+        run(client, command, *texts)
+        equal(f"money(*{name})", before - amount)
+
+    for name in ("Joe", "Ann"):
+        run(wizard, f"give *{name}=10000")
+
+    # Rooms and exits
+    run(joe, "@dig", "Dig what?")
+    costs(joe, "Joe", "@dig Attic", 10, "Attic created with room number 4.")
+    run(joe, "@dig Cellar=down;d,up;u", "Cellar created with room number 5.", "Permission denied.", "Opened.")
+    run(joe, "@dig/teleport Hall", "Hall created", "Hall(#7")
+    costs(joe, "Joe", "@dig Garden=out;o,in", 10 + 2 * (2 + 1), "Garden created with room number 8.", "Opened.", "Linked.")
+    equal("loc(#9)]|[loc(#10)]|[home(#9)]|[lexits(#7)]|[lexits(#8)", "#8|#7|#7|#9|#10")
+    run(joe, "@open", "Open where?")
+    costs(joe, "Joe", "@open window", 2, "Opened.")
+    equal("loc(#11)", "#-1")
+    costs(joe, "Joe", "@open door=#8,back", 2 * (2 + 1), "Opened.", "Linked.")
+    equal("loc(#12)]|[loc(#13)]|[lexits(#8)", "#8|#7|#13 #10")
+    run(joe, "@open bad=nowhere", "Opened.", "That's not a valid object.")
+    run(joe, "@open closed=#0", "Opened.", "You can't link to that.")
+    run(joe, "@open/inventory pocket=home", "Opened.", "Linked.")
+    equal("lexits(*Joe)]|[loc(#16)", "#16|#-3")
+    run(ann, "@tel me=#7")
+    run(wizard, "@tel *Ann=#7")
+    run(ann, "@open hole", "Permission denied.")
+
+    # Links
+    run(joe, "@link nothing=here", "I don't see that here.")
+    run(joe, "@link window=#0", "You can't link to that.")
+    costs(joe, "Joe", "@link window=#8", 1, "Linked.")
+    run(ann, "@link window=home", "Permission denied.")
+    run(joe, "@link window=variable", "Permission denied.")
+    run(wizard, "@tel me=#7")
+    run(wizard, "@link bad=variable", "Linked.")
+    equal("loc(#14)", "#-2")
+    run(joe, "@link window=", "Unlinked.")
+    run(joe, "@set here=link_ok", "Set.")
+    joe_money = int(re.search(r"<(\d+)>", wizard.run("think <[money(*Joe)]>")).group(1))
+    costs(ann, "Ann", "@link window=here", 1 + 2, "Linked.")
+    equal("name(owner(#11))]|[hasflag(#11,halt)]|[money(*Joe)", f"Ann|1|{joe_money + 2}")
+    run(joe, "@link here=home", "Dropto set.")
+    equal("loc(#7)", "#-3")
+    run(joe, "@link here=#8", "Dropto set.")
+    equal("loc(#7)", "#8")
+    run(joe, "@create Chair", "Chair created as object #17")
+    run(joe, "@link here=Chair", "That is not a room!")
+    run(ann, "@link here=home", "Permission denied.")
+    run(joe, "@link Chair=#0", "Permission denied.")
+    run(joe, "@link Chair=#12", "Can't link to an exit.")
+    run(joe, "@link Chair=#8", "Home set.")
+    equal("home(Chair)", "#8", joe)
+    run(ann, "@link *Joe=here", "Permission denied.")
+    run(joe, "@lock/link here=me", "Locked.")
+    run(ann, "@create Bag", "Bag created")
+    run(ann, "@link Bag=here", "Permission denied.")
+
+    run(joe, "@link here=", "Dropto removed.")
+
+    # Things
+    run(joe, "@create", "Create what?")
+    costs(joe, "Joe", "@create Cheap=1", 10, "Cheap created")
+    costs(joe, "Joe", "@create Dear=200", 200, "Dear created")
+    for cost, answer in (("ten", "Invalid cost value."), ("10x", "Invalid cost value."), ("99999999999999999999", "Invalid cost value."),
+                         ("4294967297", "Invalid cost value."), ("-5", "You can't create an object for less than nothing!")):
+        run(joe, f"@create Wrong={cost}", answer)
+    equal("loc(Dear)]|[name(home(Dear))", "#2|Hall", joe)
+
+    # Parents
+    run(joe, "&COLOR Dear=red", "Set.")
+    run(joe, "@parent Cheap=Dear", "Parent set.")
+    equal("get(Cheap/COLOR)]|[eq(parent(Cheap),num(Dear))", "red|1", joe)
+    run(joe, "@parent Dear=Cheap", "You can't have yourself as a parent!")
+    run(joe, "@parent Dear=Dear", "You can't have yourself as a parent!")
+    run(joe, "@parent Dear=nothing", "I don't see that here.")
+    run(ann, "@parent Bag=*Joe", "Permission denied.")
+    run(ann, "@parent here=Bag", "Permission denied.")
+    run(joe, "@parent Cheap=", "Parent cleared.")
+    equal("parent(Cheap)", "#-1", joe)
+
+    # Copies
+    run(joe, "@parent Dear=Cheap", "Parent set.")
+    dear, cheap = (re.search(r"<(#\d+)>", joe.run(f"think <[num({name})]>")).group(1) for name in ("Dear", "Cheap"))
+    run(joe, "@aclone Dear=&BORN me=by %n", "Set.")
+    run(joe, "@set Dear=safe", "Set.")
+    run(joe, "@clone/inventory Dear=Twin", "Dear cloned as Twin, new copy is object #")
+    equal("get(Twin/COLOR)]|[eq(parent(Twin),num(Cheap))]|[hasflag(Twin,safe)]|[loc(Twin)]|[get(Twin/BORN)", "red|1|1|#2|by Joe", joe)
+    run(joe, f"@clone {dear}", "Dear cloned, new copy is object #")
+    equal("strmatch(iter(lcon(here),name(##)),*Dear*)", 1, joe)
+    costs(joe, "Joe", f"@clone/cost/inventory {dear}=300", 300, "Dear cloned, new copy")
+    costs(joe, "Joe", f"@clone/cost {cheap}=-300", 10, "Cheap cloned, new copy")
+    run(joe, f"@clone/cost {cheap}=ten", "Invalid cost value.")
+    run(joe, "@clone/parent/inventory Twin=Child", "Twin cloned as Child")
+    equal("eq(parent(Child),num(Twin))]|[get(Child/COLOR)]|[lattr(Child)", "1|red|BORN", joe)
+    run(joe, "@clone me", "You cannot clone players!")
+    run(ann, "@clone *Joe", "Permission denied.")
+    run(joe, "drop Child", "Dropped.")
+    run(ann, "@clone Child", "Permission denied.")
+    run(joe, "@set Child=visual", "Set.")
+    run(ann, "@clone/parent/preserve/inventory Child=Mine", "You don't control Child, ignoring /parent.",
+        "You don't control the owner of Child, ignoring /preserve.", "Child cloned as Mine")
+    equal("name(owner(Mine))]|[hasflag(Mine,halt)]|[parent(Mine)", "Ann|1|#-1", ann)
+    run(joe, "@clone here", "Hall cloned, new copy is object #")
+    run(joe, "@link #4=home", "Dropto set.")
+    run(joe, "@clone #4=Loft", "Attic cloned as Loft, new copy is object #", "Linked.")
+    run(joe, "@clone door=gate", "door cloned as gate, new copy is object #", "Linked.")
+    equal("loc(gate)", "#8", joe)
+    run(ann, "@clone door", "Permission denied.")
+    run(wizard, "@set Child=wizard", "Set.")
+    run(wizard, "@clone/preserve/inventory Child=Kept", "Child cloned as Kept")
+    equal("name(owner(Kept))]|[hasflag(Kept,wizard)", "Joe|0")
+    run(wizard, "@clone/nostrip/inventory Child=Full", "Child cloned as Full")
+    equal("hasflag(Full,wizard)]|[name(owner(Full))", "1|Wizard")
+
+    # Players and robots
+    run(wizard, "@pcreate Bob=Same12-pass", "New player 'Bob' (#", "created with password 'Same12-pass'")
+    run(wizard, "@pcreate Bob=Same12-pass", "Failure creating 'Bob'")
+    equal("loc(*Bob)]|[eq(owner(*Bob),num(*Bob))", "#0|1")
+    run(joe, "@pcreate Eve=Same12-pass", "Permission denied.")
+    run(wizard, "give *Joe=5000")
+    run(joe, "@robot Robby=Same12-pass", "New robot 'Robby' (#", "Your robot has arrived.")
+    equal("loc(*Robby)]|[hasflag(*Robby,robot)]|[name(owner(*Robby))", "#7|1|Joe")
+
+    # Destruction, at the next database check
+    run(joe, "@destroy nothing", "I don't see that here.")
+    run(joe, "@destroy Twin", "Sorry, that object is protected.  Use @destroy/override to destroy it.")
+    run(joe, "@destroy/override Twin", "The thing shakes and begins to crumble.", "You will be rewarded shortly for Twin(#")
+    run(joe, "@destroy/override Twin", "That thing has already been destroyed.")
+    equal("hasflag(Twin,going)", 1, joe)
+    run(wizard, "@dbck", "Done")
+    equal("locate(me,Twin,i)", "#-1", joe)
+    run(joe, "@destroy #0", "I don't see that here.")
+    run(wizard, "@destroy #0", "You can't destroy that!")
+    run(wizard, "@destroy/override me", "You can't destroy that!")
+    run(joe, "@destroy/override me", "Sorry, no suicide allowed.")
+    run(wizard, "@set *Ann=wizard", "Set.")
+    run(wizard, "@destroy/override *Ann", "Even you can't do that!")
+    run(wizard, "@set *Ann=!wizard", "Cleared.")
+    run(wizard, "@destroy/override *Bob", "The player shakes and begins to crumble.")
+    run(wizard, "@destroy/instant/override *Bob")
+    equal("pmatch(Bob)", "#-1")
+    run(joe, "@destroy back", "I don't see that here.")
+    run(joe, "@destroy #13", "You cannot destroy exits in another room.")
+    run(joe, "@destroy window", "The exit shakes and begins to crumble.", "Destroyed. Ann's window(#11)")
+    run(joe, "@destroy/instant door")
+    equal("type(#12)", "#-1 NO MATCH")
+    run(joe, "@create Rock", "Rock created")
+    run(joe, "@create Gift", "Gift created")
+    run(joe, "@set Gift=destroy_ok", "Set.")
+
+    for name in ("Rock", "Gift"):
+        run(joe, f"drop {name}", "Dropped.")
+        run(ann, f"get {name}", "Taken.")
+
+    run(ann, "@destroy Rock", "Permission denied.")
+    run(ann, "@destroy Gift", "The thing shakes and begins to crumble.", "Destroyed. Joe's Gift(#")
+    run(joe, "@destroy #8", "You will be rewarded shortly for Garden(#8).")
+    run(joe, "@destroy/instant #5")
+    equal("type(#5)", "#-1 NO MATCH")
+    run(wizard, "@dbck", "Done")
+    equal("type(#8)]|[type(#13)", "#-1 NO MATCH|#-1 NO MATCH")
+
+    for client in (wizard, joe, ann):
+        client.close()
+
+    server.stop()
+
+
 def test_network(new_server, checks):
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\nidle_interval 1\nforbid_site 10.0.0.0/8\n")
@@ -2268,6 +2454,7 @@ TESTS = {
     "attributes": test_attributes,
     "owners": test_owners,
     "linkhome": test_linkhome,
+    "building": test_building,
     "charges": test_charges,
     "network": test_network,
     "backup": test_backup,
