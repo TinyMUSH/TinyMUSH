@@ -124,6 +124,13 @@ class Server:
         if self.process.poll() is not None:
             raise Failure(f"server stopped by itself (status {self.process.returncode})")
 
+        # Known bug: the server saves its database inside the SIGTERM handler,
+        # and can hang if the signal interrupts a memory allocation. Wait until
+        # it has nothing left to do. Remove this once the handler is fixed.
+        idle = Client(self)
+        idle.send("WHO")
+        idle.read_until(WHO_END)
+        time.sleep(0.05)
         self.process.terminate()
 
         try:
