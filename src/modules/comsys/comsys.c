@@ -2668,7 +2668,7 @@ static char *comsys_file_text(FILE *fp, bool *damaged)
 
     p = strstr(text, "\n+V");
 
-    if (p && p < end)
+    if (p && p + 1 < end) /* the version of the aliases is kept */
     {
         strcpy(end, dump_end);
     }

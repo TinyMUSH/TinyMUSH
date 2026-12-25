@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 25, 2026, for v4.0.0.888.
+Last review: December 25, 2026, for v4.0.0.897.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.888, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.897, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -36,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.897
+- **Security**: the server stopped when it read, from a file, a lock on an attribute whose name starts with `_`, such as `@lock box=_KEY:gold`. Any player could so make the flatfile of a game impossible to load, and the owner of a channel could prevent the server from starting again. The files that were already written can now be read.
+- With a channel file truncated inside its first alias, the server did not start.
+- Conversion of a TinyMUSH 2.2 flatfile: an object with the STAFF flag lost the other flags of the same group.
 
 ### v4.0.0.888
 - **Security**: after a player put back the last color that they had changed with `@colormap`, the server went on using freed memory. This could corrupt other data, or stop the server.
