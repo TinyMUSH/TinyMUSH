@@ -1250,29 +1250,37 @@ extern void do_give(dbref player, dbref cause, int key, char *who, char *amnt);
 extern dbref match_controlled(dbref player, const char *name);
 extern dbref match_controlled_quiet(dbref player, const char *name);
 extern dbref match_affected(dbref player, const char *name);
-extern void do_chzone(dbref player, dbref cause, int key, const char *name, const char *newobj);
-extern void do_name(dbref player, dbref cause, int key, const char *name, char *newname);
-extern void set_player_aliases(dbref player, dbref target, char *oldalias, char *list, int aflags);
-extern void do_alias(dbref player, dbref cause, int key, char *name, char *alias);
-extern void do_lock(dbref player, dbref cause, int key, char *name, char *keytext);
-extern void do_unlock(dbref player, dbref cause, int key, char *name);
 extern void do_unlink(dbref player, dbref cause, int key, char *name);
-extern void do_chown(dbref player, dbref cause, int key, char *name, char *newown);
-extern void set_attr_internal(dbref player, dbref thing, int attrnum, char *attrtext, int key, char *buff, char **bufc);
 extern void do_set(dbref player, dbref cause, int key, char *name, char *flag);
 extern void do_power(dbref player, dbref cause, int key, char *name, char *flag);
+extern void edit_string_ansi(char *src, char **dst, char **returnstr, char *from, char *to, dbref player, dbref cause);
+extern void do_trigger(dbref player, dbref cause, int key, char *object, char *argv[], int nargs);
+extern void do_use(dbref player, dbref cause, int key, char *object);
+
+/* set_attr.c */
+extern void set_attr_internal(dbref player, dbref thing, int attrnum, char *attrtext, int key, char *buff, char **bufc);
 extern void do_setattr(dbref player, dbref cause, int attrnum, char *name, char *attrtext);
 extern void do_cpattr(dbref player, dbref cause, int key, char *oldpair, char *newpair[], int nargs);
 extern void do_mvattr(dbref player, dbref cause, int key, char *what, char *args[], int nargs);
 extern int parse_attrib(dbref player, char *str, dbref *thing, int *atr, int ok_structs);
 extern void find_wild_attrs(dbref player, dbref thing, char *str, int check_exclude, int hash_insert, int get_locks, int ok_structs);
 extern int parse_attrib_wild(dbref player, char *str, dbref *thing, int check_parents, int get_locks, int df_star, int ok_structs);
-extern void edit_string_ansi(char *src, char **dst, char **returnstr, char *from, char *to, dbref player, dbref cause);
 extern void do_edit(dbref player, dbref cause, int key, char *it, char *args[], int nargs);
 extern void do_wipe(dbref player, dbref cause, int key, char *it);
-extern void do_trigger(dbref player, dbref cause, int key, char *object, char *argv[], int nargs);
-extern void do_use(dbref player, dbref cause, int key, char *object);
 extern void do_setvattr(dbref player, dbref cause, int key, char *arg1, char *arg2);
+
+/* set_name.c */
+extern void do_name(dbref player, dbref cause, int key, const char *name, char *newname);
+extern void set_player_aliases(dbref player, dbref target, char *oldalias, char *list, int aflags);
+extern void do_alias(dbref player, dbref cause, int key, char *name, char *alias);
+
+/* set_owner.c */
+extern void do_chzone(dbref player, dbref cause, int key, const char *name, const char *newobj);
+extern void do_chown(dbref player, dbref cause, int key, char *name, char *newown);
+
+/* set_lock.c */
+extern void do_lock(dbref player, dbref cause, int key, char *name, char *keytext);
+extern void do_unlock(dbref player, dbref cause, int key, char *name);
 
 /* speech.c */
 extern int sp_ok(dbref player);

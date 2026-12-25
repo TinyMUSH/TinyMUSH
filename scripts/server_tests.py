@@ -1877,6 +1877,99 @@ def test_attributes(new_server, checks):
     equal("long text after @chown of the attribute", "get(Box/LONG)", text, wizard)
 
 
+def test_owners(new_server, checks):
+    """Names, aliases, locks, flags, owners and zones."""
+    server = new_server("main")
+    wizard, joe, ann = players(server, "Joe", "Ann")
+
+    def run(client, command, *texts):
+        found = client.run(command)
+        checks.check(command, all(text in found for text in texts), repr(found[-300:]))
+
+    def equal(command, expected):
+        run(wizard, f"think <[{command}]>", f"<{expected}>")
+
+    run(joe, "@name me=Ann", "That name is already in use.")
+    run(joe, "@name me=", "Give it what new name?")
+    run(joe, "@name me=joe", "Name set.")
+    run(joe, "@name me=Joe", "Name set.")
+    run(joe, "@alias me= Jo ; Joey ", "Alias set.")
+    equal("pmatch(Jo)]|[pmatch(Joey)]|[get(*Joe/ALIAS)", "#2|#2|Jo;Joey")
+    run(joe, "@alias me=Jo;Ann", "The name 'Ann' is already in use.", "Alias cleared due to error.")
+    equal("get(*Joe/ALIAS)", "")
+    run(joe, "@alias me=Jo;jo", "You have duplicated 'Jo'")
+    run(joe, "@alias me=Jo", "Alias set.")
+    run(joe, "@alias me=", "Alias removed.")
+    run(joe, "@create Box", "Box created")
+    run(joe, "@name Box=Case;c", "Name set.")
+    run(joe, "@name *Ann=Bob", "Permission denied.")
+
+    # Locks of objects and attributes
+    run(joe, "@lock Case=nobody", "I don't see nobody here.", "I don't understand that key.")
+    run(joe, "@lock nothing=me", "I don't see what you want to lock!")
+    run(joe, "@lock Case=*Ann", "Locked.")
+    run(joe, "drop Case", "Dropped.")
+    equal("lock(Case)]|[elock(Case,*Ann)]|[elock(Case,*Joe)", "*Ann|1|0")
+    run(ann, "@unlock Case", "Permission denied.")
+    run(joe, "@unlock Case", "Unlocked.")
+    run(joe, "&NOTE Case=text", "Set.")
+    run(joe, "@lock Case/NOTE", "Attribute locked.")
+    equal("flags(Case/NOTE)", "+")
+    run(joe, "@lock Case/NONE", "I don't see what you want to lock!")
+    run(joe, "@unlock Case/NOTE")
+    equal("flags(Case/NOTE)", "")
+    run(ann, "@lock Case/NOTE", "I don't see what you want to lock!")
+
+    # Flags of objects and attributes, attributes by @set
+    run(joe, "@set Case=chown_ok", "Set.")
+    run(joe, "@set Case=OTHER:some text", "Set.")
+    run(joe, "@set Case=COPY:_Case/OTHER", "Set.")
+    equal("get(Case/COPY)", "some text")
+    run(joe, "@set Case=COPY:_Case/NONE", "No match.")
+    run(joe, "@set Case/COPY=no_command", "Set.")
+    run(joe, "@set Case/COPY=!no_command", "Cleared.")
+    run(joe, "@set Case/COPY=nothing", "You can't set that!")
+    run(ann, "@set Case=dark", "Permission denied.")
+    run(joe, "@power me=builder", "Permission denied.")
+    run(wizard, "@power *Joe=builder", "Set.")
+    run(joe, "@wipe Case/COPY", "Wiped.")
+    run(joe, "@wipe Case/COPY", "No matching attributes.")
+
+    # Owners: the object loses its WIZARD flag
+    run(wizard, "@set Case=wizard", "Set.")
+    run(ann, "@chown Case=me", "You don't have that!")
+    run(ann, "get Case", "Taken.")
+    run(ann, "@chown Case=me", "Owner changed.")
+    equal("name(owner(locate(*Ann,Case,i)))]|[hasflag(locate(*Ann,Case,i),wizard)", "Ann|0")
+    run(joe, "@chown Case=me", "You don't have that!")
+    run(ann, "@chown Case/NOTE=*Joe", "Permission denied.")
+    run(ann, "@chown Case/NOTE=me", "Attribute owner changed.")
+    run(ann, "@chown me=*Joe", "Players always own themselves.")
+
+    # Zones
+    run(ann, "@create Zone", "Zone created")
+    run(ann, "@chzone Case=Zone", "Zone changed.")
+    run(ann, "think <[name(zone(Case))]>", "<Zone>")
+    run(ann, "@chzone Case=none", "Zone changed.")
+    run(ann, "@chzone Case=*Joe")
+    run(ann, "@chzone here=Zone", "You don't have the power to shift reality.")
+    run(ann, "think <[zone(Case)]>", "<#-1>")
+
+    # use, @trigger, @unlink
+    run(ann, "use Case", "You can't figure out how to use that.")
+    run(ann, "@use Case=It works.", "Set.")
+    run(ann, "@set Case=!halt")
+    run(ann, "use Case", "It works.")
+    run(ann, "&GO Case=think %0 is here", "Set.")
+    run(ann, "@trigger Case/GO=Somebody", "Triggered.")
+    run(ann, "@trigger Case/NONE", "No match.")
+    run(wizard, "@open Way=here", "Opened.")
+    run(joe, "@unlink Way", "Permission denied.")
+    run(wizard, "@unlink Way", "Unlinked.")
+    run(wizard, "@unlink here", "Dropto removed.")
+    run(wizard, "@unlink me", "You can't unlink that!")
+
+
 def test_network(new_server, checks):
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\nidle_interval 1\nforbid_site 10.0.0.0/8\n")
@@ -2036,6 +2129,7 @@ TESTS = {
     "sites": test_sites,
     "notify": test_notify,
     "attributes": test_attributes,
+    "owners": test_owners,
     "network": test_network,
     "backup": test_backup,
 }
