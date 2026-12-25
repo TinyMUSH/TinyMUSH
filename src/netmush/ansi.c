@@ -1645,21 +1645,23 @@ bool ansi_parse_ansi_to_sequences(const char *input, ColorSequence *sequences)
 
     while (i < input_len)
     {
-        if (input[i] == C_ANSI_ESC && i + 1 < input_len && input[i + 1] == C_ANSI_CSI)
-        {
-            // Find the end of the sequence
-            size_t start = i;
-            i += 2;
-            while (i < input_len && input[i] != 'm')
-                i++;
-            if (i < input_len)
-                i++; // skip 'm'
+        const char *code_end = NULL;
 
-            // Extract code
-            size_t code_len = i - start - 3; // between [ and m
+        if (input[i] == C_ANSI_ESC && input[i + 1] == C_ANSI_CSI)
+        {
+            code_end = strchr(input + i + 2, 'm');
+        }
+
+        // Without a final 'm', this is not a color sequence: keep it as text
+        if (code_end)
+        {
+            // Extract code, between [ and m
+            const char *code_start = input + i + 2;
+            size_t code_len = code_end - code_start;
             char *code = XMALLOC(code_len + 1, "code");
-            memcpy(code, input + start + 2, code_len);
+            memcpy(code, code_start, code_len);
             code[code_len] = 0;
+            i += code_len + 3; // skip ESC, [ and m
 
             // Parse code
             ColorState new_color = current_color;
