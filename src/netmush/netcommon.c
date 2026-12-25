@@ -2960,7 +2960,11 @@ void process_commands(void)
 				{
 					d->last_time = mushstate.now;
 
-					if (d->program_data != NULL)
+					if (session_run_command(d, t->cmd))
+					{
+						/* The module of this session did it */
+					}
+					else if (d->program_data != NULL)
 					{
 						handle_prog(d, t->cmd);
 					}

@@ -236,6 +236,7 @@ The server calls the functions of the `SESSION_HANDLER`. Only `name`, `input` an
 | `input(d)` | There is something to read on `d->descriptor`. Return false if the client is gone. |
 | `output(d, data, len)` | The game sends text to this session. Lines end with `\r\n`, but a call can have a part of a line, or several. |
 | `command_begin(d)`, `command_end(d)` | Around each command of this session. What `output()` gets in between was sent while the command ran. `command_end()` is not called if the command closed the session. |
+| `command(d, command)` | Before the game runs a command of this session. Return true if your module did it itself. Use it with `session_command()` for operations that are not commands, so that they follow the same order, quota and limits. The softcode that you run can close the session: check `desc_is_active(d)` before you use `d` again. |
 | `flush(d)` | At each turn of the main loop, before it waits. Send here what `output()` kept, such as a prompt without end of line. |
 | `closed(d, reason)` | Last call. You can still write a goodbye. Free `d->session_data` here and set it to NULL: `output()` can be called once more. |
 

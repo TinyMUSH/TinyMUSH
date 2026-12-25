@@ -22,6 +22,7 @@
 #include "prototypes.h"
 
 #include "api_json.h"
+#include "api_requests.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -35,6 +36,7 @@
 #define API_SOCKET_END ".sock"                /*!< End of the name of the socket */
 #define API_LINE_MAX (4 * LBUF_SIZE)          /*!< Longest request */
 #define API_ID_MAX 64                         /*!< Longest id */
+#define API_INPUT_MAX (1024 * 1024)           /*!< Requests that wait for the previous ones */
 #define API_OUTPUT_MAX (1024 * 1024)          /*!< Longest output of a command */
 #define API_EVENT_MAX (2 * LBUF_SIZE)         /*!< Longest line in an event */
 
@@ -62,7 +64,8 @@ typedef enum api_wait
 {
     WAIT_NOTHING, /*!< Ready for the next request */
     WAIT_COMMAND, /*!< A command is queued or running */
-    WAIT_LOGIN    /*!< The same, for a login */
+    WAIT_LOGIN,   /*!< The same, for a login */
+    WAIT_REQUEST  /*!< The same, for another operation */
 } API_WAIT;
 
 typedef struct api_session
@@ -71,6 +74,10 @@ typedef struct api_session
     TEXT output;             /*!< Output of the command */
     TEXT event;              /*!< Line of an event, until its end */
     char id[API_ID_MAX + 1]; /*!< Id of the request, as received */
+    JSON_OBJECT request;     /*!< Request that waits, with WAIT_REQUEST */
+    const API_OPERATION *operation;
+    TEXT reply;              /*!< Its result */
+    bool failed;             /*!< The result is an error */
     API_WAIT wait;           /*!< What the current request waits for */
     bool running;            /*!< The output is the one of the command */
     bool truncated;          /*!< The command has too much output */
@@ -105,20 +112,12 @@ static void _api_start_response(TEXT *message, const char *id, bool ok)
     text_puts(message, ok ? ",\"ok\":true" : ",\"ok\":false");
 }
 
-static void _api_add_error(TEXT *message, const char *error, const char *detail)
-{
-    text_puts(message, ",\"error\":\"");
-    text_puts(message, error);
-    text_puts(message, "\",\"message\":");
-    json_add_string(message, detail, strlen(detail));
-}
-
 static void _api_error(DESC *d, const char *id, const char *error, const char *detail)
 {
     TEXT message = {0};
 
     _api_start_response(&message, id, false);
-    _api_add_error(&message, error, detail);
+    api_add_error(&message, error, detail);
     _api_send(d, &message);
 }
 
@@ -223,22 +222,6 @@ static const JSON_FIELD *_api_get_string(DESC *d, const char *id, const JSON_OBJ
     return field;
 }
 
-/** @brief Tell if a text has only the characters that Telnet accepts too */
-static bool _api_is_plain(const JSON_FIELD *field, bool controls)
-{
-    for (size_t i = 0; i < field->len; i++)
-    {
-        unsigned char c = (unsigned char)field->value[i];
-
-        if ((c < 0x20 || c > 0x7E) && !(controls && (c == '\t' || c == '\a' || c == 0x1B)))
-        {
-            return false;
-        }
-    }
-
-    return true;
-}
-
 static void _api_command(DESC *d, API_SESSION *s, const JSON_OBJECT *request)
 {
     const JSON_FIELD *text = _api_get_string(d, s->id, request, "text");
@@ -252,7 +235,7 @@ static void _api_command(DESC *d, API_SESSION *s, const JSON_OBJECT *request)
     {
         _api_error(d, s->id, "not_logged_in", "Use the 'login' operation first.");
     }
-    else if (!_api_is_plain(text, true))
+    else if (!api_is_plain(text, "\t\a\033"))
     {
         _api_error(d, s->id, "invalid_text", "A command is one line of ASCII characters.");
     }
@@ -286,7 +269,7 @@ static void _api_login(DESC *d, API_SESSION *s, const JSON_OBJECT *request)
      * This becomes a 'connect' command, like the one of a player. Refuse what
      * would change its meaning.
      */
-    if (name->len == 0 || password->len == 0 || !_api_is_plain(name, false) || !_api_is_plain(password, false) || strchr(name->value, '"') || strchr(password->value, ' ') ||
+    if (name->len == 0 || password->len == 0 || !api_is_plain(name, "") || !api_is_plain(password, "") || strchr(name->value, '"') || strchr(password->value, ' ') ||
         password->value[0] == '"' || (!mushconf.name_spaces && strchr(name->value, ' ')) || name->len + password->len + 16 > MBUF_SIZE)
     {
         _api_error(d, s->id, "login_failed", "This name or password is not valid.");
@@ -299,8 +282,35 @@ static void _api_login(DESC *d, API_SESSION *s, const JSON_OBJECT *request)
     s->wait = WAIT_LOGIN;
 }
 
+/** @brief Queue an operation like a command, for the same quota and order. Takes the request. */
+static void _api_operation(DESC *d, API_SESSION *s, const API_OPERATION *operation, JSON_OBJECT *request)
+{
+    const char *missing = api_missing_field(operation, request);
+    char *command = NULL;
+
+    if (missing)
+    {
+        _api_get_string(d, s->id, request, missing);
+    }
+    else if (!(d->flags & DS_CONNECTED))
+    {
+        _api_error(d, s->id, "not_logged_in", "Use the 'login' operation first.");
+    }
+    else
+    {
+        command = api_describe(operation, request);
+        session_command(d, command);
+        XFREE(command);
+        s->operation = operation;
+        s->request = *request;
+        memset(request, 0, sizeof(*request));
+        s->wait = WAIT_REQUEST;
+    }
+}
+
 static void _api_request(DESC *d, API_SESSION *s, const char *line, size_t len)
 {
+    const API_OPERATION *operation = NULL;
     JSON_OBJECT request;
     const JSON_FIELD *id = NULL, *op = NULL;
     TEXT message = {0};
@@ -352,9 +362,13 @@ static void _api_request(DESC *d, API_SESSION *s, const char *line, size_t len)
             _api_send(d, &message);
             session_close(d, R_QUIT);
         }
+        else if ((operation = api_find_operation(op->value)) != NULL)
+        {
+            _api_operation(d, s, operation, &request);
+        }
         else
         {
-            _api_error(d, s->id, "unknown_op", "The operations are: login, command, ping, quit.");
+            _api_error(d, s->id, "unknown_op", "The operations are: login, command, eval, get, set, examine, who, ping, quit.");
         }
     }
 
@@ -398,18 +412,23 @@ static void _api_handle_input(DESC *d, API_SESSION *s)
     }
 }
 
-/** @brief Answer a login or a command */
+/** @brief Answer a login, a command or another operation */
 static void _api_respond(DESC *d, API_SESSION *s)
 {
     TEXT message = {0};
     bool logged_in = (d->flags & DS_CONNECTED) != 0;
-    bool ok = (s->wait == WAIT_COMMAND) || logged_in;
+    bool ok = (s->wait == WAIT_COMMAND) || (s->wait == WAIT_REQUEST && !s->failed) || (s->wait == WAIT_LOGIN && logged_in);
 
     _api_start_response(&message, s->id, ok);
 
-    if (!ok)
+    if (s->wait == WAIT_REQUEST)
     {
-        _api_add_error(&message, "login_failed", "The game refused this login.");
+        text_add(&message, s->reply.data, s->reply.len);
+        text_free(&s->reply);
+    }
+    else if (!ok)
+    {
+        api_add_error(&message, "login_failed", "The game refused this login.");
     }
     else if (s->wait == WAIT_LOGIN)
     {
@@ -445,7 +464,7 @@ static bool _api_input(DESC *d)
     text_add(&s->input, buffer, (size_t)got);
     _api_handle_input(d, s);
 
-    if (s->wait == WAIT_NOTHING && s->input.len > API_LINE_MAX)
+    if (s->input.len > ((s->wait == WAIT_NOTHING) ? API_LINE_MAX : API_INPUT_MAX))
     {
         _api_error(d, "null", "too_long", "The request is too long.");
         session_close(d, R_QUIT);
@@ -512,6 +531,41 @@ static void _api_command_begin(DESC *d)
     s->running = true;
 }
 
+/** @brief Run the operation of this session, if it waits for one */
+static bool _api_run(DESC *d, const char *command)
+{
+    API_SESSION *s = (API_SESSION *)d->session_data;
+    JSON_OBJECT request;
+    TEXT reply = {0};
+    bool ok = false;
+
+    if (s->wait != WAIT_REQUEST)
+    {
+        return false;
+    }
+
+    /* The softcode that runs can close this session, and free s */
+    request = s->request;
+    memset(&s->request, 0, sizeof(s->request));
+    s->failed = true;
+    text_puts(&s->reply, ",\"error\":\"closed\",\"message\":\"The session was closed by this request.\"");
+    ok = api_run_operation(s->operation, d->player, &request, &reply);
+    json_free(&request);
+
+    if (desc_is_active(d))
+    {
+        text_free(&s->reply);
+        s->reply = reply;
+        s->failed = !ok;
+    }
+    else
+    {
+        text_free(&reply);
+    }
+
+    return true;
+}
+
 static void _api_command_end(DESC *d)
 {
     API_SESSION *s = (API_SESSION *)d->session_data;
@@ -553,6 +607,8 @@ static void _api_closed(DESC *d, int reason)
     text_free(&s->input);
     text_free(&s->output);
     text_free(&s->event);
+    text_free(&s->reply);
+    json_free(&s->request);
     XFREE(s);
     d->session_data = NULL;
     sessions--;
@@ -563,6 +619,7 @@ static const SESSION_HANDLER api_handler = {
     .input = _api_input,
     .output = _api_output,
     .command_begin = _api_command_begin,
+    .command = _api_run,
     .command_end = _api_command_end,
     .flush = _api_flush,
     .closed = _api_closed,

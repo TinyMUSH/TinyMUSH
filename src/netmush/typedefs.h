@@ -625,6 +625,7 @@ typedef struct session_handler
     bool (*input)(struct descriptor_data *d);                                     /*!< The descriptor can be read. Returns false if the client is gone */
     void (*output)(struct descriptor_data *d, const char *data, size_t len);      /*!< Text for the player */
     void (*command_begin)(struct descriptor_data *d);                             /*!< Before a command of this session, can be NULL */
+    bool (*command)(struct descriptor_data *d, const char *command);              /*!< Runs it instead of the game if it returns true, can be NULL */
     void (*command_end)(struct descriptor_data *d);                               /*!< After it, unless it closed the session, can be NULL */
     void (*flush)(struct descriptor_data *d);                                     /*!< Before the server waits, can be NULL */
     void (*closed)(struct descriptor_data *d, int reason);                        /*!< Last call: free session_data here, can be NULL */

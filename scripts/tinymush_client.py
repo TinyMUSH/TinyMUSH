@@ -118,6 +118,31 @@ class TinyMUSH:
         lines = self.request("command", text=text)["output"]
         return lines if color else [ANSI.sub("", line) for line in lines]
 
+    def eval(self, text, color=False):
+        """Evaluate a text, like 'think', and return its value."""
+        value = self.request("eval", text=text)["value"]
+        return value if color else ANSI.sub("", value)
+
+    def get(self, thing, attribute):
+        """The value of an attribute, None if it is not set or not visible."""
+        return self.request("get", object=thing, attribute=attribute)["value"]
+
+    def set(self, thing, attribute, value):
+        """Set an attribute, without evaluating the value. An empty value clears it."""
+        self.request("set", object=thing, attribute=attribute, value=value)
+
+    def examine(self, thing):
+        """Describe an object: {"object": "#12", "type": "thing", "name": ...}."""
+        return self._result("examine", object=thing)
+
+    def who(self):
+        """The players online: [{"player": "#12", "name": ..., "idle": 3}, ...]."""
+        return self.request("who")["players"]
+
+    def _result(self, op, **fields):
+        response = self.request(op, **fields)
+        return {name: value for name, value in response.items() if name not in ("id", "ok", "output")}
+
     def events(self, timeout=0):
         """The events received until now, and during the next seconds."""
         end = time.monotonic() + timeout

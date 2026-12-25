@@ -33,6 +33,12 @@ with TinyMUSH("game/netmush.sock") as game:
     game.login("Joe", "password")
     print(game.command("look"))            # ['Limbo', 'You see nothing special.']
 
+    print(game.eval("[name(here)]"))       # Limbo
+    game.set("me", "NOTE", "100% [raw]")   # nothing is evaluated
+    print(game.get("me", "NOTE"))          # 100% [raw]
+    print(game.examine("here")["exits"])   # ['#12', '#15']
+    print([player["name"] for player in game.who()])
+
     for event in game.events(timeout=10):  # what happens in the next 10 seconds
         print(event)                       # {'event': 'text', 'text': 'Ann says "Hi"'}
 ```
@@ -59,13 +65,19 @@ Both sides send JSON objects encoded in UTF-8, one by line. The server starts wi
 |---------|--------|
 | `{"id":1,"op":"login","name":"Joe","password":"..."}` | Log in. A name such as `#12` works too. |
 | `{"id":2,"op":"command","text":"look"}` | Run a command |
+| `{"id":5,"op":"eval","text":"[name(here)]"}` | Evaluate a text, like `think` |
+| `{"id":6,"op":"get","object":"me","attribute":"NOTE"}` | Read an attribute |
+| `{"id":7,"op":"set","object":"me","attribute":"NOTE","value":"..."}` | Change an attribute, or clear it with an empty value |
+| `{"id":8,"op":"examine","object":"#12"}` | Describe an object |
+| `{"id":9,"op":"who"}` | List the players online |
 | `{"id":3,"op":"ping"}` | Do nothing, but answer |
 | `{"id":4,"op":"quit"}` | Close the session |
 
 - `id` is optional: a number or a string, at most 64 characters. The response repeats it.
 - Requests are handled in order. You can send several without waiting for the responses.
 - A request has no objects or arrays inside, and at most 65536 bytes.
-- The text of a command is a single line of ASCII characters, like on Telnet.
+- The text of a command is a single line of ASCII characters, like on Telnet. So is the text of `eval`. The value of `set` can have several lines.
+- At most 1 MiB of requests can wait for the previous ones.
 
 ### Responses
 
@@ -77,7 +89,7 @@ Each request gets one response:
 {"id":2,"ok":false,"error":"not_logged_in","message":"Use the 'login' operation first."}
 ```
 
-- `ok` tells that the game ran the command, not that the command succeeded: read `output` for that.
+- For `command`, `ok` tells that the game ran the command, not that the command succeeded: read `output` for that.
 - `output` has the lines sent while the command ran, with their ANSI colors. What the command puts in the queue (`@wait`, `@dolist`, `$commands`...) runs later, and arrives as events.
 - `"truncated":true` appears if the output is longer than 1 MiB.
 - `message` is for people. Programs should test `error`:
@@ -89,7 +101,38 @@ Each request gets one response:
 | `too_long` | The command or request is too long. After a request that is too long, the session closes. |
 | `not_logged_in`, `already_logged_in` | The operation does not fit the state of the session |
 | `login_failed` | Wrong name or password, or the game refuses this login |
-| `closed` | The session was closed before this request ran |
+| `closed` | The session was closed before this request ran, or by it |
+| `not_found` | No object matches this name, or several do |
+| `invalid_attribute` | This cannot be the name of an attribute |
+| `no_permission` | The player cannot do this |
+
+### Structured Operations
+
+`eval`, `get`, `set`, `examine` and `who` give values instead of text to parse. They work like the commands of the game:
+
+- They count in the command quota, and appear in the command log.
+- Each one needs access to the matching command: `think` for `eval`, `examine` for `get` and `examine`, `&` for `set`, `WHO` for `who`. The `access` directive of `netmush.conf` applies to both. The hooks of `@hook` that run before or after a command do not run.
+- `object` is a name, `me`, `here`, `#12` or `*Joe`, as in a command.
+- Lines are separated by `\n` in values. Objects are strings such as `"#12"`, or `null` if there is none.
+- `output` has the messages sent while the operation ran, usually none.
+
+They add these fields to the response:
+
+| Operation | Fields |
+|-----------|--------|
+| `eval` | `value`. It can have ANSI colors. |
+| `get` | `object`, `value`. The value is not evaluated. It is `null` if the attribute is not set, or if the player cannot see it. It can come from the parent of the object. |
+| `set` | `object` |
+| `examine` | `object`, `type` (`room`, `thing`, `exit` or `player`), `owner`, `examinable`, `attributes` (the names that this player can read), and `name` if the player can see it |
+| `who` | `players`: for each connection `player`, `name`, `connected` and `idle` in seconds, `doing`. With the `see_hidden` power, `hidden` too. With the `expanded_who` power, or for wizards and royalty, `location`, `commands` and `host` too. |
+
+If `examinable` is true, `examine` also gives `flags`, `parent`, `zone`, `money`, `created` and `modified` (Unix times), and:
+
+- for a room: `dropto`, `contents`, `exits`
+- for a thing or player: `location`, `home`, `contents`, `exits`
+- for an exit: `source`, `destination`
+
+Otherwise, it gives `location` if the player can find the object.
 
 ### Events
 
