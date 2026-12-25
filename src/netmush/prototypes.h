@@ -102,6 +102,18 @@ extern void *bsd_dns_resolver_thread_main(void *args);
 extern void bsd_dns_start(void);
 extern void bsd_dns_queue_remove(void);
 
+/* session.c */
+extern bool fd_watch_add(int fd, void (*ready)(int fd, void *data), void *data);
+extern void fd_watch_remove(int fd);
+extern void fd_watch_prepare(fd_set *input_set);
+extern void fd_watch_dispatch(fd_set *input_set);
+extern DESC *session_open(int fd, const char *addr, const SESSION_HANDLER *handler, void *data);
+extern bool session_command(DESC *d, const char *command);
+extern bool session_write(DESC *d, const char *data, size_t len);
+extern void session_close(DESC *d, int reason);
+extern void session_update_all(void);
+extern void session_close_all(int reason);
+
 /* command.c */
 extern void init_cmdtab(void);
 extern void reset_prefix_cmds(void);
@@ -1012,6 +1024,7 @@ extern void raw_notify_newline(dbref player);
 extern void raw_broadcast(int inflags, char *template, ...) PRINTF_FORMAT(2, 3);
 extern void clearstrings(DESC *d);
 extern void queue_write(DESC *d, const char *b, int n);
+extern void queue_raw(DESC *d, const char *b, int n);
 extern void queue_string(DESC *d, const char *format, ...) PRINTF_FORMAT(2, 3);
 extern void queue_rawstring(DESC *d, const char *format, ...) PRINTF_FORMAT(2, 3);
 extern void freeqs(DESC *d);

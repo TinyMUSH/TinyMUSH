@@ -1431,6 +1431,12 @@ void dump_restart_db(void)
     fprintf(f, "%d\n", (int)mushstate.record_players);
     for (d = descriptor_list; (d); d = (d)->next)
     {
+        if (d->handler)
+        {
+            /* The state of its module is lost, and its descriptor is closed */
+            continue;
+        }
+
         fprintf(f, "%d\n", d->descriptor);
         fprintf(f, "%d\n", d->flags);
         fprintf(f, "%ld\n", d->connected_at);
@@ -1604,6 +1610,9 @@ void load_restart_db(void)
         d->quota = mushconf.cmd_quota_max;
         d->program_data = NULL;
         d->hashnext = NULL;
+        d->handler = NULL;
+        d->session_data = NULL;
+        d->close_reason = 0;
 
         /**
          * Note that d->address is NOT INITIALIZED, and it DOES get used later, particularly when checking logout.

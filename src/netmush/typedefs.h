@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <time.h>
+#include <sys/select.h>
 #include <sys/time.h>
 #include <netinet/in.h>
 
@@ -611,6 +612,24 @@ typedef struct prog_data
     GDATA *wait_data;
 } PROG;
 
+struct descriptor_data;
+
+/**
+ * @brief Protocol of a session, given by a module to session_open()
+ *
+ * None of these functions may free the session: use session_close().
+ */
+typedef struct session_handler
+{
+    const char *name;                                                             /*!< For the logs */
+    bool (*input)(struct descriptor_data *d);                                     /*!< The descriptor can be read. Returns false if the client is gone */
+    void (*output)(struct descriptor_data *d, const char *data, size_t len);      /*!< Text for the player */
+    void (*command_begin)(struct descriptor_data *d);                             /*!< Before a command of this session, can be NULL */
+    void (*command_end)(struct descriptor_data *d);                               /*!< After it, unless it closed the session, can be NULL */
+    void (*flush)(struct descriptor_data *d);                                     /*!< Before the server waits, can be NULL */
+    void (*closed)(struct descriptor_data *d, int reason);                        /*!< Last call: free session_data here, can be NULL */
+} SESSION_HANDLER;
+
 typedef struct descriptor_data
 {
     int descriptor;
@@ -643,6 +662,9 @@ typedef struct descriptor_data
     int quota;
     PROG *program_data;
     struct sockaddr_in address;
+    const SESSION_HANDLER *handler; /*!< Protocol of a module, NULL for Telnet */
+    void *session_data;             /*!< Data of this module */
+    int close_reason;               /*!< Session to close by the main loop, 0 if not */
     struct descriptor_data *hashnext;
     struct descriptor_data *next;
     struct descriptor_data **prev;

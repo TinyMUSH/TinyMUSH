@@ -24,6 +24,13 @@ backup_extension    txz
 module		mail
 module		comsys
 #
+# -- API for programs on this computer: see src/modules/api/README.md.
+#    Only the account of the server can use its socket.
+#
+# module		api
+# api_socket		netmush.sock
+# api_max_sessions	16
+#
 # -- Other basic defaults
 #
 port		6250

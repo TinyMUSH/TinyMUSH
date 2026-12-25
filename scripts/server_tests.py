@@ -19,6 +19,7 @@ Tests:
     dbconvert    exports, imports, and flatfiles which must be refused
     commands     commands and functions which crashed or skipped a permission
     program      @program and @quitprogram
+    api          the api module and its Python client, hostile requests
     regression   all the scripts/*.conf files (needs telnetlib3)
 
 A test also fails if the server stops, hangs, or if AddressSanitizer reports an
@@ -32,6 +33,7 @@ Usage:
 
 import argparse
 import glob
+import json
 import os
 import random
 import re
@@ -39,12 +41,15 @@ import resource
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+
+from tinymush_client import ApiError, TinyMUSH
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 GOD_PASSWORD = "potrzebie"
@@ -1142,6 +1147,187 @@ def test_program(new_server, checks):
     server.stop()
 
 
+def api_exchange(path, data, pieces=1):
+    """Send raw requests, then return all the messages until the game closes."""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+        sock.settimeout(TIMEOUT)
+        sock.connect(path)
+        size = max(1, len(data) // pieces)
+
+        for i in range(0, len(data), size):
+            sock.sendall(data[i:i + size])
+
+        sock.shutdown(socket.SHUT_WR)
+        received = b""
+
+        while True:
+            try:
+                more = sock.recv(65536)
+            except ConnectionResetError:
+                more = b""
+
+            if not more:
+                return [json.loads(line) for line in received.splitlines()]
+
+            received += more
+
+
+def test_api(new_server, checks):
+    server = new_server("main", start=False)
+    path = os.path.join(server.dir, "netmush.sock")
+    server.start()
+    checks.check("no socket without the module", not os.path.exists(path))
+    players(server, "Joe", "Ann")
+    server.stop()
+    write_file(server.config, read_file(server.config) + "\nmodule api\napi_max_sessions 4\nplayer_queue_limit 2000\nqueue_active_chunk 100\n")
+    server.start()
+    checks.check("socket only for its owner", stat.S_IMODE(os.stat(path).st_mode) == 0o600)
+
+    def refused(client, code, op, **fields):
+        try:
+            found = client.request(op, **fields)
+        except ApiError as error:
+            found = error.code
+
+        checks.check(f"{op} {str(fields)[:60]}: {code}", found == code, str(found))
+
+    def texts(client, timeout=0.5):
+        return [e.get("text", e["event"]) for e in client.events(timeout)]
+
+    god_api, joe = TinyMUSH(path, TIMEOUT), TinyMUSH(path, TIMEOUT)
+    checks.check("hello", joe.hello["protocol"] == 1 and joe.hello["game"], str(joe.hello))
+    checks.check("ping", joe.request("ping")["ok"])
+    refused(joe, "not_logged_in", "command", text="look")
+    refused(joe, "not_logged_in", "command", text="create Eve secret-Pass1")
+    refused(joe, "login_failed", "login", name="Joe", password="wrong")
+    refused(joe, "login_failed", "login", name='Joe" Same12-pass x', password="x")
+    refused(joe, "login_failed", "login", name="Joe", password="Same12-pass\nthink x")
+    refused(joe, "login_failed", "login", name="", password="")
+    refused(joe, "missing_field", "login", name="Joe")
+    refused(joe, "missing_field", "login", name=12, password="x")
+    refused(joe, "unknown_op", "shutdown")
+    checks.check("login", joe.login("Joe", "Same12-pass")["name"] == "Joe")
+    refused(joe, "already_logged_in", "login", name="Ann", password="Same12-pass")
+    checks.check("login as God", god_api.login("#1", GOD_PASSWORD)["player"] == "#1")
+
+    checks.check("command", joe.command("think one%rtwo") == ["one", "two"])
+    checks.check("no output", joe.command("think") == [""] and joe.command("@@ nothing") == [])
+    checks.check("special characters", joe.command('think "a\\\\b"%t<%%>') == ['"a\\b"\t<%>'], str(joe.command('think "a\\\\b"%t<%%>')))
+    refused(joe, "invalid_text", "command", text="think a\nthink b")
+    refused(joe, "invalid_text", "command", text="think \u00e9")
+    refused(joe, "invalid_text", "command", text="think a\0b")
+    refused(joe, "too_long", "command", text="think " + "a" * 17000)
+    checks.check("same permissions", "Permission denied." in joe.command("@shutdown"))
+    checks.check("long output", len(joe.command("think [repeat(abcdefgh,900)]")[0]) == 7200)
+
+    # The output of others is never mixed with the one of a command
+    texts(joe), texts(god_api)
+    joe.command("say Hello")
+    checks.check("event", texts(god_api) == ['Joe says "Hello"'])
+    joe.command("@wait 0=think later")
+    checks.check("later output is an event", texts(joe, 1.5) == ["later"])
+
+    # Telnet and the API are in the same game
+    telnet = Client(server, ("Ann", "Same12-pass"))
+    telnet.run("say From Telnet")
+    checks.check("event from Telnet", 'Ann says "From Telnet"' in texts(joe))
+    joe.command("say From the API")
+    checks.check("Telnet hears the API", 'Joe says "From the API"' in telnet.run("think x"))
+    god_api.command("&PROG me=think got %0")
+    checks.check("prompt", god_api.command("@program me=me/PROG") == ["> "])
+    checks.check("answer", "got it" in god_api.command("it") + texts(god_api, 1.5))
+
+    checks.check("LOGOUT", joe.command("LOGOUT") is not None and "logout" in texts(joe))
+    checks.check("login again", joe.login("Ann", "Same12-pass")["name"] == "Ann")
+    joe.command("QUIT")
+    checks.check("QUIT", texts(joe)[-1:] == ["closed"])
+    joe.close()
+
+    # Requests sent together, or byte by byte, are handled in order
+    login = json.dumps({"id": "in", "op": "login", "name": "Joe", "password": "Same12-pass"})
+    batch = "\r\n\n".join([login] + [json.dumps({"id": i, "op": "command", "text": f"think n={i}"}) for i in range(20)]) + "\n"
+
+    for pieces in (1, len(batch)):
+        found = [m for m in api_exchange(path, batch.encode(), pieces) if "id" in m]
+        checks.check(f"batch in {pieces} pieces", [m["id"] for m in found] == ["in"] + list(range(20)) and
+                     all(m["output"] == [f"n={m['id']}"] for m in found[1:]), str(found)[-300:])
+
+    for line, code in (("hello", "invalid_json"), ("[1]", "invalid_json"), ('{"op":"ping"', "invalid_json"), ('{"op":"ping"} x', "invalid_json"),
+                       ('{"op":"ping","op":"quit"}', "invalid_json"), ('{"op":{}}', "invalid_json"), ('{"op":"\\ud800"}', "invalid_json"),
+                       ('{"op":"\\x"}', "invalid_json"), ('{"id":01,"op":"ping"}', "invalid_json"), ('{"id":true,"op":"ping"}', "invalid_id"),
+                       ('{"id":"' + "a" * 100 + '","op":"ping"}', "invalid_id"), ("{}", "missing_field"), ('{"op":3}', "missing_field"),
+                       ("{" + ",".join(f'"f{i}":{i}' for i in range(20)) + "}", "invalid_json"), ("a" * 100000, "too_long"),
+                       (' { "op" : "p\\u0069ng" , "id" : -1.5e3 , "x" : null } ', None), ('{"id":"\\ud83d\\ude00","op":"ping"}', None)):
+        found = [m for m in api_exchange(path, line.encode() + b"\n") if "id" in m]
+        checks.check(f"request {line[:40]}", len(found) >= 1 and found[0].get("error") == code, str(found)[:300])
+
+    rng = random.Random(7)
+    pieces = [b"{", b"}", b'"', b"\\", b"\\u", b"d83d", b":", b",", b'"op"', b'"command"', b'"login"', b'"text"', b'"id"', b"1", b"-", b"e", b"null",
+              b"\n", b"\xc3", b"\xff", b"\x00", b"[", b" ", login.encode() + b"\n", b'{"op":"command","text":"think [repeat(a,3000)]"}\n']
+
+    for i in range(300):
+        api_exchange(path, b"".join(rng.choice(pieces) for _ in range(rng.randrange(60))))
+
+    checks.check("works after random requests", god_api.command("think here") == ["here"])
+
+    # The limit of sessions, and a client that does not read
+    others = [TinyMUSH(path, TIMEOUT) for _ in range(3)]
+
+    try:
+        TinyMUSH(path, TIMEOUT)
+        checks.check("too many sessions", False)
+    except ConnectionError as error:
+        checks.check("too many sessions", "full" in str(error), str(error))
+
+    others[0].login("Ann", "Same12-pass")
+    god_api.command("@dolist lnum(900)=@pemit *Ann=[repeat(x,8000)]")
+    checks.check("client that does not read", wait_for(lambda: "does not read its output" in read_file(os.path.join(server.dir, "output.log"))))
+    checks.check("others not disturbed", "here" in god_api.command("think here"))
+
+    for other in others:
+        other.close()
+
+    def free_session():
+        try:
+            TinyMUSH(path, TIMEOUT).close()
+            return True
+        except ConnectionError:
+            return False
+
+    checks.check("sessions free again", wait_for(free_session))
+    time.sleep(0.5)
+
+    # A restart or a crash closes the sessions, then the socket is back
+    joe = TinyMUSH(path, TIMEOUT)
+    joe.login("Joe", "Same12-pass")
+    god_api.command("@dump")
+    time.sleep(1)
+
+    for name, restart in (("@restart", lambda: god_api.sock.sendall(b'{"id":1,"op":"command","text":"@restart"}\n')),
+                          ("crash", lambda: os.kill(server.pid(), signal.SIGSEGV))):
+        restart()
+        # Only a restart can say it, but the client always notices
+        checks.check(f"{name}: closed event", ("closed" in texts(joe, 3)) == (name == "@restart"))
+
+        try:
+            joe.request("ping")
+            checks.check(f"{name}: session closed", False)
+        except ConnectionError:
+            checks.check(f"{name}: session closed", True)
+
+        telnet.read_until(b"Restart finished.")
+        checks.check(f"{name}: Telnet still works", "v=here" in telnet.run("think v=here"))
+        checks.check(f"{name}: player disconnected", "v=0" in telnet.run("think v=[hasflag(*Joe,connected)]"))
+        god_api, joe = TinyMUSH(path, TIMEOUT), TinyMUSH(path, TIMEOUT)
+        joe.login("Joe", "Same12-pass")
+        god_api.login("#1", GOD_PASSWORD)
+        checks.check(f"{name}: API works again", god_api.command("think here") == ["here"])
+        time.sleep(1)
+
+    god_api.command("@shutdown")
+    checks.check("@shutdown", wait_for(lambda: not os.path.exists(path)))
+
+
 def regression_test(config):
     def test(new_server, checks):
         server = new_server("main")
@@ -1177,6 +1363,7 @@ TESTS = {
     "dbconvert": test_dbconvert,
     "commands": test_commands,
     "program": test_program,
+    "api": test_api,
 }
 
 

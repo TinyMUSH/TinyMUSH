@@ -52,6 +52,7 @@ void do_restart(dbref player, dbref cause, int key)
 	name = log_getname(player);
 	log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Restart by %s", name);
 	XFREE(name);
+	session_close_all(R_GOING_DOWN);
 	/*
 	 * Do a dbck first so we don't end up with an inconsistent state.
 	 * * Otherwise, since we don't write out GOING objects, the initial
@@ -72,6 +73,8 @@ void do_restart(dbref player, dbref cause, int key)
 	alarm(0);
 	bsd_dns_queue_remove();
 	dump_restart_db();
+
+	call_all_modules_nocache("shutdown");
 
 	for (mp = mushstate.modules_list; mp != NULL; mp = mp->next)
 	{

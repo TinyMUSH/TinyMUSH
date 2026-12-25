@@ -1,0 +1,314 @@
+/**
+ * @file session.c
+ * @author TinyMUSH development team (https://github.com/TinyMUSH)
+ * @brief Connections managed by modules, with other protocols than Telnet
+ * @version 4.0
+ *
+ * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ *            You may distribute under the terms the Artistic License,
+ *            as specified in the COPYING file.
+ *
+ * A module can ask the main loop to watch a descriptor, and open sessions. A
+ * session is an ordinary connection: same logins, permissions, quotas and
+ * timeouts. Only the way its input is read and its output is sent changes.
+ *
+ * See docs/Code/MODULES_DEVELOPMENT.md.
+ */
+
+#include "config.h"
+
+#include "constants.h"
+#include "typedefs.h"
+#include "macros.h"
+#include "externs.h"
+#include "prototypes.h"
+
+#include <fcntl.h>
+#include <string.h>
+#include <sys/select.h>
+
+/** @brief Output waiting for a client that does not read it, before we give up */
+#define SESSION_OUTPUT_LIMIT (4 * 1024 * 1024)
+
+/** @brief A descriptor watched for a module */
+typedef struct fd_watch
+{
+	int fd;
+	void (*ready)(int fd, void *data);
+	void *data;
+	struct fd_watch *next;
+} FD_WATCH;
+
+static FD_WATCH *watches = NULL;
+
+/** @brief Prepare a descriptor: the children of the server must not get it */
+static bool _session_fd_prepare(int fd)
+{
+	int flags = 0;
+
+	/* select() cannot watch a higher descriptor */
+	if (fd < 0 || fd >= FD_SETSIZE)
+	{
+		return false;
+	}
+
+	if ((flags = fcntl(fd, F_GETFL)) < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0 || fcntl(fd, F_SETFD, FD_CLOEXEC) < 0)
+	{
+		log_perror("NET", "FAIL", "_session_fd_prepare", "fcntl");
+		return false;
+	}
+
+	if (fd >= maxd)
+	{
+		maxd = fd + 1;
+	}
+
+	return true;
+}
+
+/**
+ * @brief Call a function each time a descriptor can be read.
+ *
+ * The descriptor becomes non-blocking and is closed by a restart.
+ *
+ * @param fd    Descriptor to watch
+ * @param ready Function to call, from the main loop
+ * @param data  Passed to the function
+ * @return false if this descriptor cannot be watched
+ */
+bool fd_watch_add(int fd, void (*ready)(int fd, void *data), void *data)
+{
+	FD_WATCH *watch = NULL;
+
+	if (!ready || !_session_fd_prepare(fd))
+	{
+		return false;
+	}
+
+	fd_watch_remove(fd);
+	watch = XMALLOC(sizeof(FD_WATCH), "watch");
+	watch->fd = fd;
+	watch->ready = ready;
+	watch->data = data;
+	watch->next = watches;
+	watches = watch;
+	return true;
+}
+
+/**
+ * @brief Stop watching a descriptor. Call it before closing the descriptor.
+ *
+ * @param fd Descriptor
+ */
+void fd_watch_remove(int fd)
+{
+	for (FD_WATCH **link = &watches; *link; link = &(*link)->next)
+	{
+		if ((*link)->fd == fd)
+		{
+			FD_WATCH *watch = *link;
+			*link = watch->next;
+			XFREE(watch);
+			return;
+		}
+	}
+}
+
+/** @brief Main loop: add the watched descriptors to the set for select() */
+void fd_watch_prepare(fd_set *input_set)
+{
+	for (FD_WATCH *watch = watches; watch; watch = watch->next)
+	{
+		FD_SET(watch->fd, input_set);
+
+		/* The main loop resets maxd when it starts */
+		if (watch->fd >= maxd)
+		{
+			maxd = watch->fd + 1;
+		}
+	}
+}
+
+/** @brief Main loop: call the functions of the descriptors that are ready */
+void fd_watch_dispatch(fd_set *input_set)
+{
+	FD_WATCH *watch = watches;
+
+	while (watch)
+	{
+		int fd = watch->fd;
+
+		if (FD_ISSET(fd, input_set))
+		{
+			FD_CLR(fd, input_set);
+			watch->ready(fd, watch->data);
+			watch = watches; /* The list may have changed */
+		}
+		else
+		{
+			watch = watch->next;
+		}
+	}
+}
+
+/**
+ * @brief Open a session on a connected descriptor.
+ *
+ * It starts logged out. From here on the server closes the descriptor.
+ *
+ * @param fd      Descriptor of the client
+ * @param addr    Origin, shown to wizards by WHO and in the logs
+ * @param handler Functions of the module, must stay valid
+ * @param data    Data of the module, in d->session_data
+ * @return The session, or NULL if it is refused: then the caller closes fd
+ */
+DESC *session_open(int fd, const char *addr, const SESSION_HANDLER *handler, void *data)
+{
+	DESC *d = NULL;
+
+	if (!handler || !handler->input || !handler->output || ndescriptors >= FD_SETSIZE - 32 || !_session_fd_prepare(fd))
+	{
+		return NULL;
+	}
+
+	ndescriptors++;
+	d = XMALLOC(sizeof(DESC), "d");
+	d->descriptor = fd;
+	d->handler = handler;
+	d->session_data = data;
+	d->connected_at = time(NULL);
+	d->retries_left = mushconf.retry_limit;
+	d->timeout = mushconf.idle_timeout;
+	d->quota = mushconf.cmd_quota_max;
+	d->address.sin_family = AF_INET;
+	XSTRNCPY(d->addr, addr, sizeof(d->addr) - 1);
+
+	if (descriptor_list)
+	{
+		descriptor_list->prev = &d->next;
+	}
+
+	d->next = descriptor_list;
+	d->prev = &descriptor_list;
+	descriptor_list = d;
+	log_write(LOG_NET, "NET", "CONN", "[%d/%s] %s session opened", d->descriptor, d->addr, handler->name);
+	return d;
+}
+
+/**
+ * @brief Queue a command, as if it was typed on this connection.
+ *
+ * It runs from the main loop, between command_begin() and command_end().
+ *
+ * @param d       Session
+ * @param command One line, without its end
+ * @return false if the command is too long
+ */
+bool session_command(DESC *d, const char *command)
+{
+	size_t len = strlen(command);
+	CBLK *block = NULL;
+
+	if (len >= sizeof(block->cmd))
+	{
+		return false;
+	}
+
+	block = XMALLOC(LBUF_SIZE, "block");
+	XMEMCPY(block->cmd, command, len + 1);
+	d->input_size += len + 1;
+	d->input_tot += len + 1;
+	save_command(d, block);
+	return true;
+}
+
+/**
+ * @brief Send data to the client, as is.
+ *
+ * All or nothing: if the client does not read its output, the session is
+ * closed instead of losing a part of it.
+ *
+ * @param d    Session
+ * @param data Data
+ * @param len  Length
+ * @return false if the data was not sent
+ */
+bool session_write(DESC *d, const char *data, size_t len)
+{
+	if (d->close_reason)
+	{
+		return false;
+	}
+
+	if (len > SESSION_OUTPUT_LIMIT || (size_t)d->output_size + len > SESSION_OUTPUT_LIMIT)
+	{
+		log_write(LOG_PROBLEMS, "NET", "WRITE", "[%d/%s] The client does not read its output, closing", d->descriptor, d->addr);
+		session_close(d, R_SOCKDIED);
+		return false;
+	}
+
+	queue_raw(d, data, (int)len);
+	return true;
+}
+
+/**
+ * @brief Close a session, at the next turn of the main loop.
+ *
+ * So it is safe from any function of the module.
+ *
+ * @param d      Session
+ * @param reason R_QUIT, R_SOCKDIED...
+ */
+void session_close(DESC *d, int reason)
+{
+	if (!d->close_reason)
+	{
+		d->close_reason = reason;
+	}
+}
+
+/** @brief Main loop: close what must be, and send what waits for a line end */
+void session_update_all(void)
+{
+	for (DESC *d = descriptor_list, *dnext = NULL; d; d = dnext)
+	{
+		dnext = d->next;
+
+		if (d->close_reason)
+		{
+			int reason = d->close_reason;
+
+			d->close_reason = 0; /* The module can still say goodbye */
+			bsd_conn_shutdown(d, reason);
+
+			/* Announcing it can close others */
+			if (dnext && !desc_is_active(dnext))
+			{
+				dnext = descriptor_list;
+			}
+		}
+		else if (d->handler && d->handler->flush)
+		{
+			d->handler->flush(d);
+		}
+	}
+}
+
+/** @brief Close all the sessions: a restart cannot keep the state of a module */
+void session_close_all(int reason)
+{
+	DESC *d = descriptor_list;
+
+	while (d)
+	{
+		if (d->handler)
+		{
+			bsd_conn_shutdown(d, reason);
+			d = descriptor_list;
+		}
+		else
+		{
+			d = d->next;
+		}
+	}
+}
