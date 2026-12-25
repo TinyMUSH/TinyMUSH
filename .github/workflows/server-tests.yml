@@ -42,7 +42,7 @@ jobs:
           - name: Release (LMDB)
             options: -DCMAKE_BUILD_TYPE=Release
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: dependencies
       run: |
         sudo apt-get update -q
