@@ -1,0 +1,895 @@
+/**
+ * @file net_login.c
+ * @author TinyMUSH development team (https://github.com/TinyMUSH)
+ * @brief Login screen, and announcements of connections and disconnections
+ * @version 4.0
+ *
+ * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ *            You may distribute under the terms the Artistic License,
+ *            as specified in the COPYING file.
+ *
+ */
+
+#include "config.h"
+
+#include "constants.h"
+#include "typedefs.h"
+#include "macros.h"
+#include "externs.h"
+#include "prototypes.h"
+
+#include <stdbool.h>
+#include <ctype.h>
+#include <string.h>
+#include <arpa/inet.h>
+
+void welcome_user(DESC *d)
+{
+
+	if (mushconf.have_pueblo == 1)
+	{
+		queue_rawstring(d, "%s\r\n\r\n", mushconf.pueblo_version);
+	}
+
+	if (d->host_info & H_REGISTRATION)
+	{
+		fcache_dump(d, FC_CONN_REG);
+	}
+	else
+	{
+		fcache_dump(d, FC_CONN);
+	}
+}
+
+void parse_connect(const char *msg, char *command, char *user, char *pass)
+{
+	char *p;
+
+	if (strlen(msg) > MBUF_SIZE)
+	{
+		*command = '\0';
+		*user = '\0';
+		*pass = '\0';
+		return;
+	}
+
+	while (*msg && isascii(*msg) && isspace(*msg))
+	{
+		msg++;
+	}
+
+	p = command;
+
+	while (*msg && isascii(*msg) && !isspace(*msg))
+	{
+		*p++ = *msg++;
+	}
+
+	*p = '\0';
+
+	while (*msg && isascii(*msg) && isspace(*msg))
+	{
+		msg++;
+	}
+
+	p = user;
+	char *user_end = user + LBUF_SIZE - 1;
+
+	if (mushconf.name_spaces && (*msg == '\"'))
+	{
+		for (; *msg && (*msg == '\"' || isspace(*msg)); msg++)
+			;
+
+		while (*msg && *msg != '\"' && p < user_end)
+		{
+			while (*msg && !isspace(*msg) && (*msg != '\"') && p < user_end)
+			{
+				*p++ = *msg++;
+			}
+
+			if (*msg == '\"')
+			{
+				break;
+			}
+
+			while (*msg && isspace(*msg))
+			{
+				msg++;
+			}
+
+			if (*msg && (*msg != '\"') && p < user_end)
+			{
+				*p++ = ' ';
+			}
+		}
+
+		for (; *msg && *msg == '\"'; msg++)
+			;
+	}
+	else
+		while (*msg && isascii(*msg) && !isspace(*msg) && p < user_end)
+		{
+			*p++ = *msg++;
+		}
+
+	*p = '\0';
+
+	while (*msg && isascii(*msg) && isspace(*msg))
+	{
+		msg++;
+	}
+
+	p = pass;
+	char *pass_end = pass + LBUF_SIZE - 1;
+
+	while (*msg && isascii(*msg) && !isspace(*msg) && p < pass_end)
+	{
+		*p++ = *msg++;
+	}
+
+	*p = '\0';
+}
+
+void announce_connattr(DESC *d, dbref player, dbref loc, const char *reason, int num, int attr)
+{
+	dbref aowner, obj, zone;
+	int aflags, alen, argn;
+	char *buf;
+	char *argv[7];
+	/*
+	 * Pass session information on the stack:
+	 * *   %0 - reason message
+	 * *   %1 - current number of connections
+	 * *   %2 - connect time
+	 * *   %3 - last input
+	 * *   %4 - number of commands entered
+	 * *   %5 - bytes input
+	 * *   %6 - bytes output
+	 */
+	argv[0] = (char *)reason;
+	argv[1] = XMALLOC(SBUF_SIZE, "argv[1]");
+	XSPRINTF(argv[1], "%d", num);
+
+	if (attr == A_ADISCONNECT)
+	{
+		argn = 7;
+		argv[2] = XMALLOC(SBUF_SIZE, "argv[2]");
+		argv[3] = XMALLOC(SBUF_SIZE, "argv[3]");
+		argv[4] = XMALLOC(SBUF_SIZE, "argv[4]");
+		argv[5] = XMALLOC(SBUF_SIZE, "argv[5]");
+		argv[6] = XMALLOC(SBUF_SIZE, "argv[6]");
+		XSPRINTF(argv[2], "%ld", (long)d->connected_at);
+		XSPRINTF(argv[3], "%ld", (long)d->last_time);
+		XSPRINTF(argv[4], "%d", d->command_count);
+		XSPRINTF(argv[5], "%d", d->input_tot);
+		XSPRINTF(argv[6], "%d", d->output_tot);
+	}
+	else
+	{
+		argn = 2;
+	}
+
+	buf = atr_pget(player, attr, &aowner, &aflags, &alen);
+
+	if (*buf)
+	{
+		cque_wait_que(player, player, 0, NOTHING, 0, buf, argv, argn, NULL);
+	}
+
+	XFREE(buf);
+
+	if (Good_obj(mushconf.master_room) && mushconf.use_global_aconn)
+	{
+		buf = atr_pget(mushconf.master_room, attr, &aowner, &aflags, &alen);
+
+		if (*buf)
+			cque_wait_que(mushconf.master_room, player, 0, NOTHING, 0, buf, argv, argn, NULL);
+
+		XFREE(buf);
+		dbref master_contents = Contents(mushconf.master_room);
+		if (!Good_obj(master_contents))
+		{
+			master_contents = NOTHING;
+		}
+		for (obj = master_contents; (obj != NOTHING) && (Next(obj) != obj); obj = Next(obj))
+		{
+			if (!mushconf.global_aconn_uselocks || could_doit(player, obj, A_LUSE))
+			{
+				buf = atr_pget(obj, attr, &aowner, &aflags, &alen);
+
+				if (*buf)
+				{
+					cque_wait_que(obj, player, 0, NOTHING, 0, buf, argv, argn, NULL);
+				}
+
+				XFREE(buf);
+			}
+		}
+	}
+
+	/*
+	 * do the zone of the player's location's possible a(dis)connect
+	 */
+	if (mushconf.have_zones && ((zone = Zone(loc)) != NOTHING) && Good_obj(zone))
+	{
+		dbref zone_contents = NOTHING;
+		switch (Typeof(zone))
+		{
+		case TYPE_THING:
+			buf = atr_pget(zone, attr, &aowner, &aflags, &alen);
+
+			if (*buf)
+			{
+				cque_wait_que(zone, player, 0, NOTHING, 0, buf, argv, argn, NULL);
+			}
+
+			XFREE(buf);
+			break;
+
+		case TYPE_ROOM:
+			/*
+			 * check every object in the room for a (dis)connect
+			 * * action
+			 */
+			zone_contents = Contents(zone);
+
+			if (!Good_obj(zone_contents))
+			{
+				zone_contents = NOTHING;
+			}
+
+			for (obj = zone_contents; (obj != NOTHING) && (Next(obj) != obj); obj = Next(obj))
+			{
+				buf = atr_pget(obj, attr, &aowner, &aflags, &alen);
+
+				if (*buf)
+				{
+					cque_wait_que(obj, player, 0, NOTHING, 0, buf, argv, argn, NULL);
+				}
+
+				XFREE(buf);
+			}
+			break;
+
+		default:
+			buf = log_getname(player);
+			log_write(LOG_PROBLEMS, "OBJ", "DAMAG", "Invalid zone #%d for %s has bad type %d", zone, buf, Typeof(zone));
+			XFREE(buf);
+		}
+	}
+
+	XFREE(argv[1]);
+
+	if (attr == A_ADISCONNECT)
+	{
+		XFREE(argv[2]);
+		XFREE(argv[3]);
+		XFREE(argv[4]);
+		XFREE(argv[5]);
+		XFREE(argv[6]);
+	}
+}
+
+void announce_connect(dbref player, DESC *d, const char *reason)
+{
+	dbref loc = NOTHING, aowner = NOTHING, temp = NOTHING;
+	int aflags = 0, alen = 0, num = 0, key = 0, count = 0;
+	char *buf = NULL, *time_str = NULL;
+	DESC *dtemp = NULL, *dtemp_next = NULL;
+	desc_addhash(d);
+
+	for (dtemp = descriptor_list, dtemp_next = ((dtemp != NULL) ? dtemp->next : NULL); dtemp; dtemp = dtemp_next, dtemp_next = ((dtemp_next != NULL) ? dtemp_next->next : NULL))
+		if (dtemp->flags & DS_CONNECTED)
+		{
+			count++;
+		}
+
+	if (mushstate.record_players < count)
+	{
+		mushstate.record_players = count;
+	}
+
+	buf = atr_pget(player, A_TIMEOUT, &aowner, &aflags, &alen);
+	d->timeout = (int)strtol(buf, (char **)NULL, 10);
+
+	if (d->timeout <= 0)
+	{
+		d->timeout = mushconf.idle_timeout;
+	}
+
+	XFREE(buf);
+	loc = Location(player);
+	s_Connected(player);
+
+	if (mushconf.have_pueblo == 1)
+	{
+		if (d->flags & DS_PUEBLOCLIENT)
+		{
+			s_Html(player);
+		}
+	}
+
+	if (mushconf.motd_msg)
+	{
+		if (mushconf.ansi_colors)
+		{
+			raw_notify(player, "\r\n%sMOTD:%s %s\r\n", C_ANSI_BOLD_SEQ, C_ANSI_NORMAL_SEQ, mushconf.motd_msg);
+		}
+		else
+		{
+			raw_notify(player, "\r\nMOTD: %s\r\n", mushconf.motd_msg);
+		}
+	}
+
+	if (Wizard(player))
+	{
+		if (mushconf.wizmotd_msg)
+		{
+			if (mushconf.ansi_colors)
+			{
+				raw_notify(player, "\r\n%sWIZMOTD:%s %s\r\n", C_ANSI_BOLD_SEQ, C_ANSI_NORMAL_SEQ, mushconf.wizmotd_msg);
+			}
+			else
+			{
+				raw_notify(player, "\r\nWIZMOTD: %s\r\n", mushconf.wizmotd_msg);
+			}
+		}
+
+		if (!(mushconf.control_flags & CF_LOGIN))
+		{
+			raw_notify(player, NULL, "*** Logins are disabled.");
+		}
+	}
+
+	buf = atr_get(player, A_LPAGE, &aowner, &aflags, &alen);
+
+	if (*buf)
+	{
+		raw_notify(player, NULL, "REMINDER: Your PAGE LOCK is set. You may be unable to receive some pages.");
+	}
+
+	if (Dark(player))
+	{
+		raw_notify(player, NULL, "REMINDER: You are set DARK.");
+	}
+
+	num = 0;
+	for (dtemp = (DESC *)nhashfind((int)player, &mushstate.desc_htab); dtemp; dtemp = dtemp->hashnext)
+	{
+		num++;
+	}
+	/*
+	 * Reset vacation flag
+	 */
+	s_Flags2(player, Flags2(player) & ~VACATION);
+
+	if (num < 2)
+	{
+		XSPRINTF(buf, "%s has connected.", Name(player));
+
+		if (Hidden(player))
+		{
+			raw_broadcast(WATCHER | FLAG_WORD2, (char *)"GAME: %s has DARK-connected.", Name(player));
+		}
+		else
+		{
+			raw_broadcast(WATCHER | FLAG_WORD2, (char *)"GAME: %s has connected.", Name(player));
+		}
+	}
+	else
+	{
+		XSPRINTF(buf, "%s has reconnected.", Name(player));
+		raw_broadcast(WATCHER | FLAG_WORD2, (char *)"GAME: %s has reconnected.", Name(player));
+	}
+
+	key = MSG_INV;
+
+	if ((loc != NOTHING) && !(Hidden(player) && Can_Hide(player)))
+	{
+		key |= (MSG_NBR | MSG_NBR_EXITS | MSG_LOC | MSG_FWDLIST);
+	}
+
+	temp = mushstate.curr_enactor;
+	mushstate.curr_enactor = player;
+	notify_check(player, player, key, NULL, buf);
+	XFREE(buf);
+
+	for (MODULE *cam__mp = mushstate.modules_list; cam__mp != NULL; cam__mp = cam__mp->next)
+	{
+		if (cam__mp->announce_connect)
+		{
+			(*(cam__mp->announce_connect))(player, reason, num);
+		}
+	}
+
+	if (Suspect(player))
+	{
+		raw_broadcast(WIZARD, (char *)"[Suspect] %s has connected.", Name(player));
+	}
+
+	if (d->host_info & H_SUSPECT)
+	{
+		raw_broadcast(WIZARD, (char *)"[Suspect site: %s] %s has connected.", d->addr, Name(player));
+	}
+
+	announce_connattr(d, player, loc, reason, num, A_ACONNECT);
+	char conn_time_buf[26];
+	struct tm conn_time_tm;
+	localtime_r(&mushstate.now, &conn_time_tm);
+	strftime(conn_time_buf, sizeof(conn_time_buf), "%a %b %d %H:%M:%S %Y", &conn_time_tm);
+	record_login(player, 1, conn_time_buf, d->addr, d->username);
+
+	dbref player_loc = Location(player);
+	if (!Good_obj(player_loc))
+	{
+		player_loc = mushconf.start_room;
+	}
+
+	if (mushconf.have_pueblo == 1)
+	{
+		look_in(player, player_loc, (LK_SHOWEXIT | LK_OBEYTERSE | LK_SHOWVRML));
+	}
+	else
+	{
+		look_in(player, player_loc, (LK_SHOWEXIT | LK_OBEYTERSE));
+	}
+
+	mushstate.curr_enactor = temp;
+}
+
+void announce_disconnect(dbref player, DESC *d, const char *reason)
+{
+	dbref loc, temp;
+	int num, key;
+	char *buf;
+	DESC *dtemp;
+
+	if (Suspect(player))
+	{
+		raw_broadcast(WIZARD, (char *)"[Suspect] %s has disconnected.", Name(player));
+	}
+
+	if (d->host_info & H_SUSPECT)
+	{
+		raw_broadcast(WIZARD, (char *)"[Suspect site: %s] %s has disconnected.", d->addr, Name(d->player));
+	}
+
+	loc = Location(player);
+	num = -1;
+	for (dtemp = (DESC *)nhashfind((int)player, &mushstate.desc_htab); dtemp; dtemp = dtemp->hashnext)
+	{
+		num++;
+	}
+	temp = mushstate.curr_enactor;
+	mushstate.curr_enactor = player;
+
+	if (num < 1)
+	{
+		buf = XMALLOC(MBUF_SIZE, "buf");
+		XSPRINTF(buf, "%s has disconnected.", Name(player));
+		key = MSG_INV;
+
+		if ((loc != NOTHING) && !(Hidden(player) && Can_Hide(player)))
+			key |= (MSG_NBR | MSG_NBR_EXITS | MSG_LOC | MSG_FWDLIST);
+
+		notify_check(player, player, key, NULL, buf);
+		XFREE(buf);
+		raw_broadcast(WATCHER | FLAG_WORD2, (char *)"GAME: %s has disconnected.", Name(player));
+		/*
+		 * Must reset flags before we do module stuff.
+		 */
+		c_Connected(player);
+
+		if (mushconf.have_pueblo == 1)
+		{
+			c_Html(player);
+		}
+	}
+	else
+	{
+		buf = XMALLOC(MBUF_SIZE, "buf");
+		XSPRINTF(buf, "%s has partially disconnected.", Name(player));
+		key = MSG_INV;
+
+		if ((loc != NOTHING) && !(Hidden(player) && Can_Hide(player)))
+			key |= (MSG_NBR | MSG_NBR_EXITS | MSG_LOC | MSG_FWDLIST);
+
+		notify_check(player, player, key, NULL, buf);
+		raw_broadcast(WATCHER | FLAG_WORD2, (char *)"GAME: %s has partially disconnected.", Name(player));
+		XFREE(buf);
+	}
+
+	for (MODULE *cam__mp = mushstate.modules_list; cam__mp != NULL; cam__mp = cam__mp->next)
+	{
+		if (cam__mp->announce_disconnect)
+		{
+			(*(cam__mp->announce_disconnect))(player, reason, num);
+		}
+	}
+
+	announce_connattr(d, player, loc, reason, num, A_ADISCONNECT);
+
+	if (num < 1)
+	{
+		if (d->flags & DS_AUTODARK)
+		{
+			s_Flags(d->player, Flags(d->player) & ~DARK);
+			d->flags &= ~DS_AUTODARK;
+		}
+
+		if (Guest(player))
+		{
+			s_Flags(player, Flags(player) | DARK);
+		}
+	}
+
+	mushstate.curr_enactor = temp;
+	desc_delhash(d);
+}
+
+int boot_off(dbref player, char *message)
+{
+	DESC *d = NULL, *dnext = NULL;
+	int count = 0;
+
+	if (!Good_obj(player))
+	{
+		return 0;
+	}
+
+	for (d = (DESC *)nhashfind((int)player, &mushstate.desc_htab), dnext = ((d != NULL) ? d->hashnext : NULL); d; d = dnext, dnext = ((dnext != NULL) ? dnext->hashnext : NULL))
+	{
+		if (message && *message)
+		{
+			queue_rawstring(d, NULL, message);
+			queue_write(d, "\r\n", 2);
+		}
+
+		bsd_conn_shutdown(d, R_BOOT);
+		count++;
+	}
+	return count;
+}
+
+int boot_by_port(int port, int no_god, char *message)
+{
+	DESC *d, *dnext;
+	int count;
+	count = 0;
+
+	for (d = descriptor_list, dnext = ((d != NULL) ? d->next : NULL); d; d = dnext, dnext = ((dnext != NULL) ? dnext->next : NULL))
+	{
+		if ((d->descriptor == port) && (!no_god || !God(d->player)))
+		{
+			if (message && *message)
+			{
+				queue_rawstring(d, NULL, message);
+				queue_write(d, "\r\n", 2);
+			}
+
+			bsd_conn_shutdown(d, R_BOOT);
+			count++;
+		}
+	}
+	return count;
+}
+
+void failconn(const char *logcode, const char *logtype, const char *logreason, DESC *d, int disconnect_reason, dbref player, int filecache, char *motd_msg, char *command, char *user, char *password)
+{
+	char *name;
+
+	if (player != NOTHING)
+	{
+		name = log_getname(player);
+		log_write(LOG_LOGIN | LOG_SECURITY, logcode, "RJCT", "[%d/%s] %s rejected to %s (%s)", d->descriptor, d->addr, logtype, name, logreason);
+		XFREE(name);
+	}
+	else
+	{
+		log_write(LOG_LOGIN | LOG_SECURITY, logcode, "RJCT", "[%d/%s] %s rejected to %s (%s)", d->descriptor, d->addr, logtype, user, logreason);
+	}
+
+	fcache_dump(d, filecache);
+
+	if (*motd_msg)
+	{
+		queue_string(d, NULL, motd_msg);
+		queue_write(d, "\r\n", 2);
+	}
+
+	XFREE(command);
+	XFREE(user);
+	XFREE(password);
+	bsd_conn_shutdown(d, disconnect_reason);
+}
+
+const char *connect_fail = "Either that player does not exist, or has a different password.\r\n";
+const char *create_fail = "Either there is already a player with that name, or that name is illegal.\r\n";
+
+int check_connect(DESC *d, char *msg)
+{
+	char *command, *user, *password, *buff, *cmdsave, *name;
+	dbref player, aowner;
+	int aflags, alen, nplayers, reason;
+	DESC *d2;
+	char *p, *lname, *pname;
+	cmdsave = mushstate.debug_cmd;
+	mushstate.debug_cmd = (char *)"< check_connect >";
+	/*
+	 * Hide the password length from SESSION
+	 */
+	d->input_tot -= (strlen(msg) + 1);
+	/*
+	 * Crack the command apart
+	 */
+	command = XMALLOC(LBUF_SIZE, "command");
+	user = XMALLOC(LBUF_SIZE, "user");
+	password = XMALLOC(LBUF_SIZE, "password");
+	parse_connect(msg, command, user, password);
+
+	if (!strncmp(command, "co", 2) || !strncmp(command, "cd", 2))
+	{
+		if ((string_prefix(user, mushconf.guest_basename)) && Good_obj(mushconf.guest_char) && (mushconf.control_flags & CF_LOGIN))
+		{
+			if ((p = make_guest(d)) == NULL)
+			{
+				queue_string(d, NULL, "All guests are tied up, please try again later.\r\n");
+				XFREE(command);
+				XFREE(user);
+				XFREE(password);
+				XFREE(mushstate.debug_cmd);
+				mushstate.debug_cmd = cmdsave;
+				return 0;
+			}
+
+			XSTRCPY(user, p);
+			XSTRCPY(password, mushconf.guest_password);
+		}
+
+		/*
+		 * See if this connection would exceed the max #players
+		 */
+
+		if (mushconf.max_players < 0)
+		{
+			nplayers = mushconf.max_players - 1;
+		}
+		else
+		{
+			nplayers = 0;
+			DESC *d2next;
+
+			for (d2 = descriptor_list, d2next = ((d2 != NULL) ? d2->next : NULL); d2; d2 = d2next, d2next = ((d2next != NULL) ? d2next->next : NULL))
+				if (d2->flags & DS_CONNECTED)
+					nplayers++;
+		}
+
+		char login_addr[INET_ADDRSTRLEN];
+		inet_ntop(AF_INET, &(d->address).sin_addr, login_addr, sizeof(login_addr));
+		player = connect_player(user, password, d->addr, d->username, login_addr);
+
+		if (player == NOTHING)
+		{
+			/*
+			 * Not a player, or wrong password
+			 */
+			queue_rawstring(d, NULL, connect_fail);
+			log_write(LOG_LOGIN | LOG_SECURITY, "CON", "BAD", "[%d/%s] Failed connect to '%s'", d->descriptor, d->addr, user);
+			user[3800] = '\0';
+
+			if (--(d->retries_left) <= 0)
+			{
+				XFREE(command);
+				XFREE(user);
+				XFREE(password);
+				bsd_conn_shutdown(d, R_BADLOGIN);
+				XFREE(mushstate.debug_cmd);
+				mushstate.debug_cmd = cmdsave;
+				return 0;
+			}
+		}
+		else if (((mushconf.control_flags & CF_LOGIN) && (nplayers < mushconf.max_players)) || WizRoy(player) || God(player))
+		{
+			if (Guest(player))
+			{
+				reason = R_GUEST;
+			}
+			else if (!strncmp(command, "cd", 2) && (Wizard(player) || God(player)))
+			{
+				s_Flags(player, Flags(player) | DARK);
+				reason = R_DARK;
+			}
+			else
+			{
+				reason = R_CONNECT;
+			}
+
+			/*
+			 * First make sure we don't have a guest from a bad host.
+			 */
+
+			if (Guest(player) && (d->host_info & H_GUEST))
+			{
+				failconn("CON", "Connect", "Guest Site Forbidden", d, R_GAMEDOWN, player, FC_CONN_SITE, mushconf.downmotd_msg, command, user, password);
+				XFREE(mushstate.debug_cmd);
+				mushstate.debug_cmd = cmdsave;
+				return 0;
+			}
+
+			/*
+			 * Logins are enabled, or wiz or god
+			 */
+			pname = log_getname(player);
+
+			if ((mushconf.log_info & LOGOPT_LOC) && Has_location(player))
+			{
+				lname = log_getname(Location(player));
+				log_write(LOG_LOGIN, "CON", "LOGIN", "[%d/%s] %s in %s %s %s", d->descriptor, d->addr, pname, lname, bsd_conn_reason_string(reason), user);
+				XFREE(lname);
+			}
+			else
+			{
+				log_write(LOG_LOGIN, "CON", "LOGIN", "[%d/%s] %s %s %s", d->descriptor, d->addr, pname, bsd_conn_reason_string(reason), user);
+			}
+
+			XFREE(pname);
+			d->flags |= DS_CONNECTED;
+			d->connected_at = time(NULL);
+			d->player = player;
+			/*
+			 * Check to see if the player is currently running
+			 * * an @program. If so, drop the new descriptor into
+			 * * it.
+			 */
+			for (d2 = (DESC *)nhashfind((int)player, &mushstate.desc_htab); d2; d2 = d2->hashnext)
+			{
+				if (d2->program_data != NULL)
+				{
+					d->program_data = d2->program_data;
+					break;
+				}
+			}
+
+			/*
+			 * Give the player the MOTD file and the settable
+			 * * MOTD message(s). Use raw notifies so the
+			 * * player doesn't try to match on the text.
+			 */
+
+			if (Guest(player))
+			{
+				fcache_dump(d, FC_CONN_GUEST);
+			}
+			else
+			{
+				buff = atr_get(player, A_LAST, &aowner, &aflags, &alen);
+
+				if (!*buff)
+				{
+					fcache_dump(d, FC_CREA_NEW);
+				}
+				else
+				{
+					fcache_dump(d, FC_MOTD);
+				}
+
+				if (Wizard(player))
+				{
+					fcache_dump(d, FC_WIZMOTD);
+				}
+
+				XFREE(buff);
+			}
+
+			announce_connect(player, d, bsd_conn_message_string(reason));
+
+			/*
+			 * If stuck in an @prog, show the prompt
+			 */
+
+			if (d->program_data != NULL)
+			{
+				queue_rawstring(d, NULL, "> \377\371");
+			}
+		}
+		else if (!(mushconf.control_flags & CF_LOGIN))
+		{
+			failconn("CON", "Connect", "Logins Disabled", d, R_GAMEDOWN, player, FC_CONN_DOWN, mushconf.downmotd_msg, command, user, password);
+			XFREE(mushstate.debug_cmd);
+			mushstate.debug_cmd = cmdsave;
+			return 0;
+		}
+		else
+		{
+			failconn("CON", "Connect", "Game Full", d, R_GAMEFULL, player, FC_CONN_FULL, mushconf.fullmotd_msg, command, user, password);
+			XFREE(mushstate.debug_cmd);
+			mushstate.debug_cmd = cmdsave;
+			return 0;
+		}
+	}
+	else if (!strncmp(command, "cr", 2))
+	{
+		reason = R_CREATE;
+
+		/*
+		 * Enforce game down
+		 */
+
+		if (!(mushconf.control_flags & CF_LOGIN))
+		{
+			failconn("CRE", "Create", "Logins Disabled", d, R_GAMEDOWN, NOTHING, FC_CONN_DOWN, mushconf.downmotd_msg, command, user, password);
+			XFREE(mushstate.debug_cmd);
+			mushstate.debug_cmd = cmdsave;
+			return 0;
+		}
+
+		/*
+		 * Enforce max #players
+		 */
+
+		if (mushconf.max_players < 0)
+		{
+			nplayers = mushconf.max_players;
+		}
+		else
+		{
+			nplayers = 0;
+			DESC *d2next;
+
+			for (d2 = descriptor_list, d2next = ((d2 != NULL) ? d2->next : NULL); d2; d2 = d2next, d2next = ((d2next != NULL) ? d2next->next : NULL))
+				if (d2->flags & DS_CONNECTED)
+					nplayers++;
+		}
+
+		if (nplayers > mushconf.max_players)
+		{
+			/*
+			 * Too many players on, reject the attempt
+			 */
+			failconn("CRE", "Create", "Game Full", d, R_GAMEFULL, NOTHING, FC_CONN_FULL, mushconf.fullmotd_msg, command, user, password);
+			XFREE(mushstate.debug_cmd);
+			mushstate.debug_cmd = cmdsave;
+			return 0;
+		}
+
+		if (d->host_info & H_REGISTRATION)
+		{
+			fcache_dump(d, FC_CREA_REG);
+		}
+		else
+		{
+			player = create_player(user, password, NOTHING, 0, 0);
+
+			if (player == NOTHING)
+			{
+				queue_rawstring(d, NULL, create_fail);
+				log_write(LOG_SECURITY | LOG_PCREATES, "CON", "BAD", "[%d/%s] Create of '%s' failed", d->descriptor, d->addr, user);
+			}
+			else
+			{
+				name = log_getname(player);
+				log_write(LOG_LOGIN | LOG_PCREATES, "CON", "CREA", "[%d/%s] %s %s", d->descriptor, d->addr, bsd_conn_reason_string(reason), name);
+				XFREE(name);
+				move_object(player, (Good_loc(mushconf.start_room) ? mushconf.start_room : 0));
+				d->flags |= DS_CONNECTED;
+				d->connected_at = time(NULL);
+				d->player = player;
+				fcache_dump(d, FC_CREA_NEW);
+				announce_connect(player, d, bsd_conn_message_string(R_CREATE));
+			}
+		}
+	}
+	else
+	{
+		welcome_user(d);
+		log_write(LOG_LOGIN | LOG_SECURITY, "CON", "BAD", "[%d/%s] Failed connect: '%s'", d->descriptor, d->addr, msg);
+		msg[150] = '\0';
+	}
+
+	XFREE(command);
+	XFREE(user);
+	XFREE(password);
+	XFREE(mushstate.debug_cmd);
+	mushstate.debug_cmd = cmdsave;
+	return 1;
+}

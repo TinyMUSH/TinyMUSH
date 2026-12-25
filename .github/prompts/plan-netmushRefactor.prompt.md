@@ -35,7 +35,7 @@ Mis à jour le 25 décembre 2026, après la v4.0.0.877.
 
 ## État
 
-`src/netmush` contient 135 fichiers `.c` et environ 99 500 lignes. 24 fichiers dépassent 1000 lignes.
+`src/netmush` contient 139 fichiers `.c` et environ 99 600 lignes. 23 fichiers dépassent 1000 lignes.
 
 **Terminé :**
 - Fonctions : `funstring`, `funstring_format`, `funmath`, `funmisc`, `funiter`, `funlist`, `funlist_advanced`
@@ -49,15 +49,9 @@ Mis à jour le 25 décembre 2026, après la v4.0.0.877.
 
 `game.c` (4060 lignes) est réparti entre `notify.c`, `attr_match.c`, `backup.c`, `dump.c`, `dbconvert.c` et `game.c`. Ce dernier a encore 1550 lignes, dont 710 pour `main` (voir l'étape 3).
 
-### 2. netcommon.c (3399 lignes)
+### 2. netcommon.c : terminé
 
-| Nouveau fichier | Contenu |
-|-----------------|---------|
-| `net_output.c` | `queue_*`, `postprocess_*`, `raw_notify*`, `raw_broadcast` |
-| `net_login.c` | `parse_connect`, `check_connect`, `failconn`, `announce_*`, `welcome_user` |
-| `net_who.c` | `dump_users`, `dump_info`, `do_doing`, `make_*list`, `make_sessioninfo` |
-| `net_site.c` | `site_check`, `list_sites`, `list_siteinfo`, `mask_to_prefix`, `stat_string` |
-| `netcommon.c` | descripteurs, quotas, `do_command`, `process_commands` |
+`netcommon.c` (3399 lignes) est réparti entre `net_output.c`, `net_login.c`, `net_who.c`, `net_site.c` et `netcommon.c`.
 
 ### 3. db_flatfile.c (2422 lignes)
 

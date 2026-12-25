@@ -1,0 +1,768 @@
+/**
+ * @file net_who.c
+ * @author TinyMUSH development team (https://github.com/TinyMUSH)
+ * @brief Who is online: WHO, DOING, SESSION, INFO and the matching functions
+ * @version 4.0
+ *
+ * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ *            You may distribute under the terms the Artistic License,
+ *            as specified in the COPYING file.
+ *
+ */
+
+#include "config.h"
+
+#include "constants.h"
+#include "typedefs.h"
+#include "macros.h"
+#include "externs.h"
+#include "prototypes.h"
+#include "ansi.h"
+
+#include <stdbool.h>
+#include <ctype.h>
+#include <string.h>
+
+char *time_format_1(time_t dt)
+{
+	// Removed: register struct tm *delta;
+	char *buf = XMALLOC(MBUF_SIZE, "buf");
+
+	if (dt < 0)
+	{
+		dt = 0;
+	}
+
+	struct tm delta;
+	gmtime_r(&dt, &delta);
+
+	if (delta.tm_yday > 0)
+	{
+		XSPRINTF(buf, "%dd %02d:%02d", delta.tm_yday, delta.tm_hour, delta.tm_min);
+	}
+	else
+	{
+		XSPRINTF(buf, "%02d:%02d", delta.tm_hour, delta.tm_min);
+	}
+
+	return buf;
+}
+
+char *time_format_2(time_t dt)
+{
+	char *buf = XMALLOC(MBUF_SIZE, "buf");
+
+	if (dt < 0)
+	{
+		dt = 0;
+	}
+
+	struct tm delta;
+	gmtime_r(&dt, &delta);
+
+	if (delta.tm_yday > 0)
+	{
+		XSPRINTF(buf, "%dd", delta.tm_yday);
+	}
+	else if (delta.tm_hour > 0)
+	{
+		XSPRINTF(buf, "%dh", delta.tm_hour);
+	}
+	else if (delta.tm_min > 0)
+	{
+		XSPRINTF(buf, "%dm", delta.tm_min);
+	}
+	else
+	{
+		XSPRINTF(buf, "%ds", delta.tm_sec);
+	}
+
+	return buf;
+}
+
+/* ---------------------------------------------------------------------------
+ * fetch_idle, fetch_connect: Return smallest idle time/largest connect time
+ * for a player (or -1 if not logged in)
+ */
+
+int fetch_idle(dbref target, int port_num)
+{
+	DESC *d;
+	int result, idletime;
+	result = -1;
+
+	if (port_num < 0)
+	{
+		for (d = (DESC *)nhashfind((int)target, &mushstate.desc_htab); d; d = d->hashnext)
+		{
+			idletime = (mushstate.now - d->last_time);
+
+			if ((result == -1) || (idletime < result))
+			{
+				result = idletime;
+			}
+		}
+	}
+	else
+	{
+		DESC *dnext;
+		for (d = descriptor_list, dnext = ((d != NULL) ? d->next : NULL); d; d = dnext, dnext = ((dnext != NULL) ? dnext->next : NULL))
+			if (d->flags & DS_CONNECTED)
+			{
+				if (d->descriptor == port_num)
+				{
+					idletime = (mushstate.now - d->last_time);
+
+					if ((result == -1) || (idletime < result))
+					{
+						result = idletime;
+					}
+
+					return result;
+				}
+			}
+	}
+
+	return result;
+}
+
+int fetch_connect(dbref target, int port_num)
+{
+	DESC *d;
+	int result, conntime;
+	result = -1;
+
+	if (port_num < 0)
+	{
+		for (d = (DESC *)nhashfind((int)target, &mushstate.desc_htab); d; d = d->hashnext)
+		{
+			conntime = (mushstate.now - d->connected_at);
+
+			if (conntime > result)
+			{
+				result = conntime;
+			}
+		}
+	}
+	else
+	{
+		DESC *dnext;
+		for (d = descriptor_list, dnext = ((d != NULL) ? d->next : NULL); d; d = dnext, dnext = ((dnext != NULL) ? dnext->next : NULL))
+			if (d->flags & DS_CONNECTED)
+			{
+				if (d->descriptor == port_num)
+				{
+					conntime = (mushstate.now - d->connected_at);
+
+					if (conntime > result)
+					{
+						result = conntime;
+					}
+
+					return result;
+				}
+			}
+	}
+
+	return result;
+}
+
+char *trimmed_name(dbref player)
+{
+	const int NAME_TRIM_LEN = 16;
+	char *cbuff = XMALLOC(MBUF_SIZE, "cbuff");
+	XSTRNCPY(cbuff, Name(player), NAME_TRIM_LEN);
+	cbuff[NAME_TRIM_LEN] = '\0';
+	return cbuff;
+}
+
+char *trimmed_site(char *name)
+{
+	char *buff = XMALLOC(MBUF_SIZE, "buff");
+	int max_chars = (mushconf.site_chars < MBUF_SIZE - 1) ? mushconf.site_chars : MBUF_SIZE - 1;
+	XSTRNCPY(buff, name, max_chars);
+	buff[max_chars] = '\0';
+	return buff;
+}
+
+char *strip_mush_codes(char *input)
+{
+	char *output = XMALLOC(MBUF_SIZE, "output");
+	char *out = output;
+	char *p = input;
+	while (*p)
+	{
+		if (*p == '%' && tolower(*(p+1)) == 'x')
+		{
+			p += 2;
+			ColorState dummy;
+			bool dummy_highlight;
+			ansi_parse_single_x_code((char **)&p, &dummy, &dummy_highlight);
+		}
+		else
+		{
+			if (out < output + MBUF_SIZE - 1)
+			{
+				*out++ = *p++;
+			}
+			else
+			{
+				p++;
+			}
+		}
+	}
+	*out = '\0';
+	return output;
+}
+
+void dump_users(DESC *e, char *match, int key)
+{
+	DESC *d;
+	int count;
+	char *buf, *fp, *sp;
+	char *flist = XMALLOC(4, "flist");
+	char *slist = XMALLOC(4, "slist");
+	char *s;
+	dbref room_it;
+
+	while (match && *match && isspace(*match))
+	{
+		match++;
+	}
+
+	if (!match || !*match)
+	{
+		match = NULL;
+	}
+
+	if (mushconf.have_pueblo == 1)
+	{
+		if ((e->flags & DS_PUEBLOCLIENT) && (Html(e->player)))
+		{
+			queue_string(e, NULL, "<pre>");
+		}
+	}
+
+	buf = XMALLOC(MBUF_SIZE, "buf");
+
+	if (key == CMD_SESSION)
+	{
+		queue_rawstring(e, NULL, "                               ");
+		queue_rawstring(e, NULL, "     Characters Input----  Characters Output---\r\n");
+	}
+
+	queue_rawstring(e, NULL, "Player Name        On For Idle ");
+
+	if (key == CMD_SESSION)
+	{
+		queue_rawstring(e, NULL, "Port Pend  Lost     Total  Pend  Lost     Total\r\n");
+	}
+	else if ((e->flags & DS_CONNECTED) && (Wizard_Who(e->player)) && (key == CMD_WHO))
+	{
+		queue_rawstring(e, NULL, "  Room    Cmds   Host\r\n");
+	}
+	else
+	{
+		if (Wizard_Who(e->player) || See_Hidden(e->player))
+		{
+			queue_string(e, NULL, "  ");
+		}
+		else
+		{
+			queue_string(e, NULL, " ");
+		}
+
+		queue_string(e, NULL, mushstate.doing_hdr);
+		queue_string(e, NULL, "\r\n");
+	}
+
+	count = 0;
+	DESC *dnext;
+
+	for (d = descriptor_list, dnext = ((d != NULL) ? d->next : NULL); d; d = dnext, dnext = ((dnext != NULL) ? dnext->next : NULL))
+		if (d->flags & DS_CONNECTED)
+		{
+			if (!Hidden(d->player) || ((e->flags & DS_CONNECTED) && See_Hidden(e->player)))
+			{
+				count++;
+
+				if (match && !(string_prefix(Name(d->player), match)))
+				{
+					continue;
+				}
+
+				if ((key == CMD_SESSION) && !(Wizard_Who(e->player) && (e->flags & DS_CONNECTED)) && (d->player != e->player))
+				{
+					continue;
+				}
+
+				/*
+				 * Get choice flags for wizards
+				 */
+				fp = flist;
+				sp = slist;
+
+				if ((e->flags & DS_CONNECTED) && Wizard_Who(e->player))
+				{
+					if (Hidden(d->player))
+					{
+						if (d->flags & DS_AUTODARK)
+						{
+							*fp++ = 'd';
+						}
+						else
+						{
+							*fp++ = 'D';
+						}
+					}
+
+					if (!Findable(d->player))
+					{
+						*fp++ = 'U';
+					}
+					else
+					{
+						room_it = where_room(d->player);
+
+						if (Good_obj(room_it))
+						{
+							if (Hideout(room_it))
+							{
+								*fp++ = 'u';
+							}
+						}
+						else
+						{
+							*fp++ = 'u';
+						}
+					}
+
+					if (Suspect(d->player))
+					{
+						*fp++ = '+';
+					}
+
+					if (d->host_info & H_FORBIDDEN)
+					{
+						*sp++ = 'F';
+					}
+
+					if (d->host_info & H_REGISTRATION)
+					{
+						*sp++ = 'R';
+					}
+
+					if (d->host_info & H_SUSPECT)
+					{
+						*sp++ = '+';
+					}
+
+					if (d->host_info & H_GUEST)
+					{
+						*sp++ = 'G';
+					}
+				}
+				else if ((e->flags & DS_CONNECTED) && See_Hidden(e->player))
+				{
+					if (Hidden(d->player))
+					{
+						if (d->flags & DS_AUTODARK)
+						{
+							*fp++ = 'd';
+						}
+						else
+						{
+							*fp++ = 'D';
+						}
+					}
+				}
+
+				*fp = '\0';
+				*sp = '\0';
+
+				if ((e->flags & DS_CONNECTED) && Wizard_Who(e->player) && (key == CMD_WHO))
+				{
+					s = XASPRINTF("s", "%s@%s", d->username, d->addr);
+					char *trs = trimmed_site(((d->username[0] != '\0') ? s : d->addr));
+					char *trn = trimmed_name(d->player);
+					char *tf1 = time_format_1(mushstate.now - d->connected_at);
+					char *tf2 = time_format_2(mushstate.now - d->last_time);
+					XSPRINTF(buf, "%-16s%9s %4s%-3s#%-6d%5d%3s%-25s\r\n", trn, tf1, tf2, flist, Location(d->player), d->command_count, slist, trs);
+					XFREE(s);
+					XFREE(tf2);
+					XFREE(tf1);
+					XFREE(trn);
+					XFREE(trs);
+				}
+				else if (key == CMD_SESSION)
+				{
+					char *trn = trimmed_name(d->player);
+					char *tf1 = time_format_1(mushstate.now - d->connected_at);
+					char *tf2 = time_format_2(mushstate.now - d->last_time);
+					XSPRINTF(buf, "%-16s%9s %4s%5d%5d%6d%10d%6d%6d%10d\r\n", trn, tf1, tf2, d->descriptor, d->input_size, d->input_lost, d->input_tot, d->output_size, d->output_lost, d->output_tot);
+					XFREE(tf1);
+					XFREE(tf2);
+					XFREE(trn);
+				}
+				else if (Wizard_Who(e->player) || See_Hidden(e->player))
+				{
+					char *trn = trimmed_name(d->player);
+					char *tf1 = time_format_1(mushstate.now - d->connected_at);
+					char *tf2 = time_format_2(mushstate.now - d->last_time);
+					char *doing_str = NULL;
+					ColorType ct = resolve_color_type(e->player, e->player);
+					if(d->doing != NULL) {
+						doing_str = convert_mush_to_ansi(d->doing, ct);
+					}
+					XSPRINTF(buf, "%-16s%9s %4s%-3s%s\r\n", trn, tf1, tf2, flist, doing_str != NULL ? doing_str : "");
+					XFREE(tf1);
+					XFREE(tf2);
+					XFREE(trn);
+					XFREE(doing_str);
+				}
+				else
+				{
+					char *trn = trimmed_name(d->player);
+					char *tf1 = time_format_1(mushstate.now - d->connected_at);
+					char *tf2 = time_format_2(mushstate.now - d->last_time);
+					char *doing_str = NULL;
+					ColorType ct = resolve_color_type(e->player, e->player);
+					if(d->doing != NULL) {
+						doing_str = convert_mush_to_ansi(d->doing, ct);
+					}
+					XSPRINTF(buf, "%-16s%9s %4s  %s\r\n", trn, tf1, tf2, doing_str != NULL ? doing_str : "");
+					XFREE(tf1);
+					XFREE(tf2);
+					XFREE(trn);
+					XFREE(doing_str);
+				}
+
+				queue_string(e, NULL, buf);
+			}
+		}
+	/*
+	 * sometimes I like the ternary operator....
+	 */
+	s = XASPRINTF("s", "%d", mushconf.max_players);
+	XSPRINTF(buf, "%d Player%slogged in, %d record, %s maximum.\r\n", count, (count == 1) ? " " : "s ", mushstate.record_players, (mushconf.max_players == -1) ? "no" : s);
+	XFREE(s);
+	queue_rawstring(e, NULL, buf);
+
+	if (mushconf.have_pueblo == 1)
+	{
+		if ((e->flags & DS_PUEBLOCLIENT) && (Html(e->player)))
+		{
+			queue_string(e, NULL, "</pre>");
+		}
+	}
+
+	XFREE(slist);
+	XFREE(flist);
+	XFREE(buf);
+}
+
+void dump_info(DESC *call_by)
+{
+	DESC *d;
+	char *temp;
+	LINKEDLIST *llp;
+	int count = 0;
+	queue_rawstring(call_by, NULL, "### Begin INFO 1\r\n");
+	queue_rawstring(call_by, "Name: %s\r\n", mushconf.mush_name);
+	char uptime_buf[26];
+	struct tm tm_buf;
+	localtime_r(&mushstate.start_time, &tm_buf);
+	strftime(uptime_buf, sizeof(uptime_buf), "%a %b %d %H:%M:%S %Y", &tm_buf);
+	queue_rawstring(call_by, "Uptime: %s\r\n", uptime_buf);
+
+	DESC *dnext;
+	for (d = descriptor_list, dnext = ((d != NULL) ? d->next : NULL); d; d = dnext, dnext = ((dnext != NULL) ? dnext->next : NULL))
+		if (d->flags & DS_CONNECTED)
+		{
+			if (!Hidden(d->player) || ((call_by->flags & DS_CONNECTED) && See_Hidden(call_by->player)))
+			{
+				count++;
+			}
+		}
+	queue_rawstring(call_by, "Connected: %d\r\n", count);
+	queue_rawstring(call_by, "Size: %d\r\n", mushstate.db_top);
+	queue_rawstring(call_by, "Version: %d.%d.%d.%d-%d\r\n", mushstate.version.major, mushstate.version.minor, mushstate.version.patch, mushstate.version.tweak, mushstate.version.status);
+
+	for (llp = mushconf.infotext_list; llp != NULL; llp = llp->next)
+	{
+		queue_rawstring(call_by, "%s: %s\r\n", llp->name, llp->value);
+	}
+
+	queue_rawstring(call_by, NULL, "### End INFO\r\n");
+}
+
+/**
+ * @brief Sanitize a doing string for display in WHO reports.
+ *
+ * This function processes a doing string by converting ANSI escape sequences
+ * to MUSH codes, replacing non-printable characters with spaces, collapsing
+ * multiple consecutive spaces into a single space, and trimming leading and
+ * trailing spaces. This ensures the string is safe and clean for display.
+ *
+ * Idea from R'nice\@TinyTIM.
+ *
+ * @param arg The input doing string to sanitize. Can be NULL.
+ * @param name The name tag used for memory allocation with XSTRDUP.
+ * @return A newly allocated sanitized string. The caller is responsible for freeing it.
+ */
+char *sane_doing(char *arg, char *name)
+{
+	char *result;
+
+	if (arg == NULL) {
+		return XSTRDUP("", name);
+	}
+
+	// First, convert ANSI escape sequences to MUSH codes
+	char *mush_str = ansi_to_mushcode(arg);
+
+	// Replace non-printable characters with spaces
+	char *p = mush_str;
+	while (*p) {
+		if (!isprint(*p)) {
+			*p = ' ';
+		}
+		p++;
+	}
+
+	// Collapse multiple spaces and trim leading/trailing spaces
+	char *cleaned = XMALLOC(MBUF_SIZE, "cleaned");
+	char *out = cleaned;
+	int in_space = 0;
+
+	p = mush_str;
+	// Skip leading spaces
+	while (*p && *p == ' ') p++;
+
+	while (*p) {
+		if (*p == ' ') {
+			if (!in_space) {
+				*out++ = ' ';
+				in_space = 1;
+			}
+		} else {
+			*out++ = *p;
+			in_space = 0;
+		}
+		p++;
+	}
+
+	// Remove trailing space
+	if (out > cleaned && *(out - 1) == ' ') {
+		out--;
+	}
+	*out = '\0';
+
+	XFREE(mush_str);
+	result = XSTRDUP(cleaned, name);
+	XFREE(cleaned);
+
+	return result;
+}
+
+void do_doing(dbref player, dbref cause, int key, char *arg)
+{
+	DESC *d;
+	int foundany, over;
+	over = 0;
+
+	if (key & DOING_HEADER)
+	{
+		if (!(Can_Poll(player)))
+		{
+			notify(player, NOPERM_MESSAGE);
+			return;
+		}
+
+		if (mushstate.doing_hdr != NULL)
+		{
+			XFREE(mushstate.doing_hdr);
+		}
+
+		if (!arg || !*arg)
+		{
+			mushstate.doing_hdr = sane_doing("Doing", "mushstate.doing_hdr");
+		}
+		else
+		{
+			mushstate.doing_hdr = sane_doing(arg, "mushstate.doing_hdr");
+		}
+
+		if (over)
+		{
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Warning: %d characters lost.", over);
+		}
+
+		if (!Quiet(player) && !(key & DOING_QUIET))
+		{
+			notify(player, "Set.");
+		}
+	}
+	else if (key & DOING_POLL)
+	{
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Poll: %s", mushstate.doing_hdr);
+	}
+	else
+	{
+		foundany = 0;
+		for (d = (DESC *)nhashfind((int)player, &mushstate.desc_htab); d; d = d->hashnext)
+		{
+			if (d->doing != NULL)
+			{
+				XFREE(d->doing);
+			}
+
+			d->doing = sane_doing(arg, "doing");
+			foundany = 1;
+		}
+
+		if (foundany)
+		{
+			if (over)
+			{
+				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Warning: %d characters lost.", over);
+			}
+
+			if (!Quiet(player) && !(key & DOING_QUIET))
+			{
+				notify(player, "Set.");
+			}
+		}
+		else
+		{
+			notify(player, "Not connected.");
+		}
+	}
+}
+
+/* ---------------------------------------------------------------------------
+ * make_ulist: Make a list of connected user numbers for the LWHO function.
+ */
+
+void make_ulist(dbref player, char *buff, char **bufc)
+{
+	char *cp;
+	DESC *d, *dnext;
+	cp = *bufc;
+
+	for (d = descriptor_list, dnext = ((d != NULL) ? d->next : NULL); d; d = dnext, dnext = ((dnext != NULL) ? dnext->next : NULL))
+		if (d->flags & DS_CONNECTED)
+		{
+			if (!See_Hidden(player) && Hidden(d->player))
+			{
+				continue;
+			}
+
+			if (cp != *bufc)
+			{
+				XSAFELBCHR(' ', buff, bufc);
+			}
+
+			XSAFELBCHR('#', buff, bufc);
+			XSAFELTOS(buff, bufc, d->player, LBUF_SIZE);
+		}
+}
+
+/* ---------------------------------------------------------------------------
+ * make_portlist: Make a list of ports for PORTS().
+ */
+
+void make_portlist(dbref player, dbref target, char *buff, char **bufc)
+{
+	DESC *d, *dnext;
+	char *s = XMALLOC(MBUF_SIZE, "s");
+	int i = 0;
+
+	for (d = descriptor_list, dnext = ((d != NULL) ? d->next : NULL); d; d = dnext, dnext = ((dnext != NULL) ? dnext->next : NULL))
+		if (d->flags & DS_CONNECTED)
+		{
+			if ((target == NOTHING) || (d->player == target))
+			{
+				XSNPRINTF(s, MBUF_SIZE, "%d ", d->descriptor);
+				XSAFELBSTR(s, buff, bufc);
+				i = 1;
+			}
+		}
+
+	if (i)
+	{
+		(*bufc)--;
+	}
+
+	**bufc = '\0';
+	XFREE(s);
+}
+
+/* ---------------------------------------------------------------------------
+ * make_sessioninfo: Return information about a port, for SESSION().
+ * List of numbers: command_count input_tot output_tot
+ */
+
+void make_sessioninfo(dbref player, dbref target, int port_num, char *buff, char **bufc)
+{
+	DESC *d, *dnext;
+	char *s = XMALLOC(MBUF_SIZE, "s");
+
+	for (d = descriptor_list, dnext = ((d != NULL) ? d->next : NULL); d; d = dnext, dnext = ((dnext != NULL) ? dnext->next : NULL))
+		if (d->flags & DS_CONNECTED)
+		{
+			if ((d->descriptor == port_num) || (d->player == target))
+			{
+				if (Wizard_Who(player) || Controls(player, d->player))
+				{
+					XSNPRINTF(s, MBUF_SIZE, "%d %d %d", d->command_count, d->input_tot, d->output_tot);
+					XSAFELBSTR(s, buff, bufc);
+					XFREE(s);
+					return;
+				}
+				else
+				{
+					notify_quiet(player, NOPERM_MESSAGE);
+					XSAFELBSTR((char *)"-1 -1 -1", buff, bufc);
+					XFREE(s);
+					return;
+				}
+			}
+		}
+	/*
+	 * Not found, return error.
+	 */
+	XSAFELBSTR((char *)"-1 -1 -1", buff, bufc);
+	XFREE(s);
+}
+
+/* ---------------------------------------------------------------------------
+ * get_doing: Return the DOING string of a player.
+ */
+
+char *get_doing(dbref target, int port_num)
+{
+	DESC *d;
+
+	if (port_num < 0)
+	{
+		for (d = (DESC *)nhashfind((int)target, &mushstate.desc_htab); d; d = d->hashnext)
+		{
+			return d->doing;
+		}
+	}
+	else
+	{
+		DESC *dnext;
+		for (d = descriptor_list, dnext = ((d != NULL) ? d->next : NULL); d; d = dnext, dnext = ((dnext != NULL) ? dnext->next : NULL))
+			if (d->flags & DS_CONNECTED)
+			{
+				if (d->descriptor == port_num)
+				{
+					return d->doing;
+				}
+			}
+	}
+
+	return NULL;
+}
