@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 25, 2026, for v4.0.0.852.
+Last review: December 25, 2026, for v4.0.0.853.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.852, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.853, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -41,7 +41,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### v4.0.0.852 (December 25, 2026)
+### v4.0.0.853 (December 25, 2026)
 - **Security**: a connected player could crash the server with `floordiv()`, `modulo()` or `remainder()` of the smallest integer by -1, or with `@malias/add` and the number of an object that does not exist.
 - **Security**: `@wipe` erased locked attributes, and attributes reserved for wizards, on the objects that a player controls.
 - `@mail/reply` and `@mail/replyall` failed, or sent the reply to the wrong player.

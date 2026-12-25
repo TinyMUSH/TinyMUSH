@@ -59,6 +59,8 @@ jobs:
       shell: bash
       run: |
         cd game
+        # The artifact does not contain the empty directories
+        mkdir -p backups db logs
         chmod +x netmush
         ./netmush -m
         $GITHUB_WORKSPACE/scripts/regression_test.py --auto-shutdown
