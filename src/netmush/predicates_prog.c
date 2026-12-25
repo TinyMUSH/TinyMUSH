@@ -90,6 +90,15 @@ void handle_prog(DESC *d, char *message)
 		return;
 	}
 
+	/*
+	 * Run the program with the input as %0. This copies the registers, which
+	 * are freed below. Its owner may have been destroyed in the meantime.
+	 */
+	if (Good_obj(all->program_data->wait_cause))
+	{
+		cque_wait_que(all->program_data->wait_cause, d->player, 0, NOTHING, 0, cmd, &message, 1, all->program_data->wait_data);
+	}
+
 	if (all->program_data->wait_data)
 	{
 		for (int z = 0; z < all->program_data->wait_data->q_alloc; z++)
