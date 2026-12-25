@@ -1,0 +1,477 @@
+/**
+ * @file db_records.c
+ * @author TinyMUSH development team (https://github.com/TinyMUSH)
+ * @brief Objects and attribute names in the database: reading and writing their records
+ * @version 4.0
+ *
+ * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ *            You may distribute under the terms the Artistic License,
+ *            as specified in the COPYING file.
+ *
+ */
+
+#include "config.h"
+
+#include "constants.h"
+#include "typedefs.h"
+#include "macros.h"
+#include "externs.h"
+#include "prototypes.h"
+
+#include <stdbool.h>
+#include <string.h>
+
+/**
+ * @brief Read a DB
+ *
+ * @return int
+ */
+int db_read(void)
+{
+	UDB_DATA key, data;
+	int *c = NULL, vattr_flags = 0, i = 0, j = 0, blksize = 0, num = 0;
+	char *s = NULL;
+	struct timeval obj_time;
+
+	/**
+	 * Fetch the database info
+	 *
+	 */
+	key.dptr = "TM3";
+	key.dsize = strlen("TM3") + 1;
+	data = db_get(key, DBTYPE_DBINFO);
+
+	if (!data.dptr)
+	{
+		log_write(LOG_ALWAYS, "DBR", "LOAD", "Could not open main record");
+		return -1;
+	}
+
+	/**
+	 * Unroll the data returned
+	 *
+	 */
+	c = data.dptr;
+	XMEMCPY((void *)&mushstate.min_size, (void *)c, sizeof(int));
+	c++;
+	XMEMCPY((void *)&mushstate.attr_next, (void *)c, sizeof(int));
+	c++;
+	XMEMCPY((void *)&mushstate.record_players, (void *)c, sizeof(int));
+	c++;
+	XMEMCPY((void *)&mushstate.moduletype_top, (void *)c, sizeof(int));
+	XFREE(data.dptr);
+
+	/**
+	 * Load the attribute numbers
+	 *
+	 */
+	blksize = ATRNUM_BLOCK_SIZE;
+
+	for (i = 0; i <= ENTRY_NUM_BLOCKS(mushstate.attr_next, blksize); i++)
+	{
+		key.dptr = &i;
+		key.dsize = sizeof(int);
+		data = db_get(key, DBTYPE_ATRNUM);
+
+		if (data.dptr)
+		{
+			/**
+			 * Unroll the data into flags and name
+			 *
+			 */
+			s = data.dptr;
+
+			while ((s - (char *)data.dptr) < data.dsize)
+			{
+				XMEMCPY((void *)&j, (void *)s, sizeof(int));
+				s += sizeof(int);
+				XMEMCPY((void *)&vattr_flags, (void *)s, sizeof(int));
+				s += sizeof(int);
+				vattr_define(s, j, vattr_flags);
+				s = strchr((const char *)s, '\0');
+
+				if (!s)
+				{
+
+					/**
+					 * Houston, we have a problem
+					 *
+					 */
+					log_write(LOG_ALWAYS, "DBR", "LOAD", "Error reading attribute number %d", j + ENTRY_BLOCK_STARTS(i, blksize));
+				}
+
+				s++;
+			}
+
+			XFREE(data.dptr);
+		}
+	}
+
+	/**
+	 * Load the object structures
+	 *
+	 */
+	if (mushstate.standalone)
+	{
+		log_write(LOG_ALWAYS, "DBR", "LOAD", "Reading ");
+	}
+
+	blksize = OBJECT_BLOCK_SIZE;
+
+	for (i = 0; i <= ENTRY_NUM_BLOCKS(mushstate.min_size, blksize); i++)
+	{
+		key.dptr = &i;
+		key.dsize = sizeof(int);
+		data = db_get(key, DBTYPE_OBJECT);
+
+		if (data.dptr)
+		{
+
+			/**
+			 * Unroll the data into objnum and object
+			 *
+			 */
+			s = data.dptr;
+
+			while ((s - (char *)data.dptr) < data.dsize)
+			{
+				XMEMCPY((void *)&num, (void *)s, sizeof(int));
+				s += sizeof(int);
+				db_grow(num + 1);
+
+				if (mushstate.standalone && !(num % 100))
+				{
+					log_write_raw(1, ".");
+				}
+
+				/**
+				 * We read the entire object structure in and copy it into place
+				 *
+				 */
+				XMEMCPY((void *)&(db[num]), (void *)s, sizeof(DUMPOBJ));
+				s += sizeof(DUMPOBJ);
+
+				if (mushconf.lag_check_clk)
+				{
+					obj_time.tv_sec = obj_time.tv_usec = 0;
+					db[num].cpu_time_used.tv_sec = obj_time.tv_sec;
+					db[num].cpu_time_used.tv_usec = obj_time.tv_usec;
+				}
+
+				s_StackCount(num, 0);
+				s_VarsCount(num, 0);
+				s_StructCount(num, 0);
+				s_InstanceCount(num, 0);
+				/**
+				 * Check to see if it's a player
+				 *
+				 */
+				if (Typeof(num) == TYPE_PLAYER)
+				{
+					c_Connected(num);
+				}
+
+				s_Clean(num);
+			}
+
+			XFREE(data.dptr);
+		}
+	}
+
+	if (!mushstate.standalone)
+	{
+		load_player_names();
+	}
+
+	if (mushstate.standalone)
+	{
+		log_write_raw(1, "\n");
+	}
+
+	return (0);
+}
+
+/**
+ * @brief Write DB to file
+ *
+ * @return dbref
+ */
+dbref db_write(void)
+{
+	VATTR *vp = NULL;
+	UDB_DATA key, data;
+	int *c = NULL, blksize = 0, num = 0, i = 0, j = 0, k = 0, dirty = 0, len = 0;
+	char *s = NULL;
+
+	al_store();
+
+	if (mushstate.standalone)
+	{
+		log_write_raw(1, "Writing ");
+	}
+
+	/**
+	 * Lock the database
+	 *
+	 */
+	db_lock();
+
+	/**
+	 * Write database information
+	 *
+	 */
+	i = mushstate.attr_next;
+
+	/**
+	 * Roll up various paramaters needed for startup into one record.
+	 * This should be the only data record of its type
+	 *
+	 */
+	c = data.dptr = (int *)XMALLOC(4 * sizeof(int), "c");
+	XMEMCPY((void *)c, (void *)&mushstate.db_top, sizeof(int));
+	c++;
+	XMEMCPY((void *)c, (void *)&i, sizeof(int));
+	c++;
+	XMEMCPY((void *)c, (void *)&mushstate.record_players, sizeof(int));
+	c++;
+	XMEMCPY((void *)c, (void *)&mushstate.moduletype_top, sizeof(int));
+
+	/**
+	 * "TM3" is our unique key
+	 *
+	 */
+	key.dptr = "TM3";
+	key.dsize = strlen("TM3") + 1;
+	data.dsize = 4 * sizeof(int);
+	db_put(key, data, DBTYPE_DBINFO);
+	XFREE(data.dptr);
+
+	/**
+	 * Dump user-named attribute info
+	 *
+	 * First, calculate the number of attribute entries we can fit in a
+	 * block, allowing for some minor DBM key overhead. This should not
+	 * change unless the size of VNAME_SIZE or LBUF_SIZE changes, in
+	 * which case you'd have to reload anyway
+	 *
+	 */
+	blksize = ATRNUM_BLOCK_SIZE;
+
+	/**
+	 * Step through the attribute number array, writing stuff in 'num'
+	 * sized chunks
+	 *
+	 */
+	data.dptr = (char *)XMALLOC(ATRNUM_BLOCK_BYTES, "data.dptr");
+
+	for (i = 0; i <= ENTRY_NUM_BLOCKS(mushstate.attr_next, blksize); i++)
+	{
+		dirty = 0;
+		num = 0;
+		s = data.dptr;
+
+		for (j = ENTRY_BLOCK_STARTS(i, blksize); (j <= ENTRY_BLOCK_ENDS(i, blksize)) && (j < mushstate.attr_next); j++)
+		{
+			if (j < A_USER_START)
+			{
+				continue;
+			}
+
+			vp = (VATTR *)anum_table[j];
+
+			if (vp && !(vp->flags & AF_DELETED))
+			{
+				if (!mushstate.standalone)
+				{
+					if (vp->flags & AF_DIRTY)
+					{
+						/**
+						 * Only write the dirty attribute numbers and clear the flag
+						 *
+						 */
+						vp->flags &= ~AF_DIRTY;
+						dirty = 1;
+					}
+				}
+				else
+				{
+					dirty = 1;
+				}
+
+				num++;
+			}
+		}
+
+		if (!num)
+		{
+			/**
+			 * No valid attributes in this block, delete it
+			 *
+			 */
+			key.dptr = &i;
+			key.dsize = sizeof(int);
+			db_del(key, DBTYPE_ATRNUM);
+		}
+
+		if (dirty)
+		{
+			/**
+			 * Something is dirty in this block, write all of the
+			 * attribute numbers in this block
+			 *
+			 */
+			for (j = 0; (j < blksize) && ((ENTRY_BLOCK_STARTS(i, blksize) + j) < mushstate.attr_next); j++)
+			{
+				/**
+				 * j is an offset of attribute numbers into
+				 * the current block
+				 *
+				 */
+				if ((ENTRY_BLOCK_STARTS(i, blksize) + j) < A_USER_START)
+				{
+					continue;
+				}
+
+				vp = (VATTR *)anum_table[ENTRY_BLOCK_STARTS(i, blksize) + j];
+
+				if (vp && !(vp->flags & AF_DELETED))
+				{
+					len = strlen(vp->name) + 1;
+					XMEMCPY((void *)s, (void *)&vp->number, sizeof(int));
+					s += sizeof(int);
+					XMEMCPY((void *)s, (void *)&vp->flags, sizeof(int));
+					s += sizeof(int);
+					XMEMCPY((void *)s, (void *)vp->name, len);
+					s += len;
+				}
+			}
+
+			/**
+			 * Write the block: Block number is our key
+			 *
+			 */
+			key.dptr = &i;
+			key.dsize = sizeof(int);
+			data.dsize = s - (char *)data.dptr;
+			db_put(key, data, DBTYPE_ATRNUM);
+		}
+	}
+
+	XFREE(data.dptr);
+
+	/**
+	 * Dump object structures using the same block-based method we use to
+	 * dump attribute numbers
+	 *
+	 */
+	blksize = OBJECT_BLOCK_SIZE;
+
+	/**
+	 * Step through the object structure array, writing stuff in 'num'
+	 * sized chunks
+	 *
+	 */
+	data.dptr = (char *)XMALLOC(OBJECT_BLOCK_BYTES, "data.dptr");
+
+	for (i = 0; i <= ENTRY_NUM_BLOCKS(mushstate.db_top, blksize); i++)
+	{
+		dirty = 0;
+		num = 0;
+		s = data.dptr;
+
+		for (j = ENTRY_BLOCK_STARTS(i, blksize); (j <= ENTRY_BLOCK_ENDS(i, blksize)) && (j < mushstate.db_top); j++)
+		{
+			if (mushstate.standalone && !(j % 100))
+			{
+				log_write_raw(1, ".");
+			}
+
+			/**
+			 * We assume you always do a dbck before dump, and
+			 * Going objects are really destroyed!
+			 *
+			 */
+			if (!Going(j))
+			{
+				if (!mushstate.standalone)
+				{
+					if (Flags3(j) & DIRTY)
+					{
+						/**
+						 * Only write the dirty objects and clear the flag
+						 *
+						 */
+						s_Clean(j);
+						dirty = 1;
+					}
+				}
+				else
+				{
+					dirty = 1;
+				}
+
+				num++;
+			}
+		}
+
+		if (!num)
+		{
+			/**
+			 * No valid objects in this block, delete it
+			 *
+			 */
+			key.dptr = &i;
+			key.dsize = sizeof(int);
+			db_del(key, DBTYPE_OBJECT);
+		}
+
+		if (dirty)
+		{
+			/**
+			 * Something is dirty in this block, write all of the
+			 * objects in this block
+			 *
+			 */
+			for (j = 0; (j < blksize) && ((ENTRY_BLOCK_STARTS(i, blksize) + j) < mushstate.db_top); j++)
+			{
+				/**
+				 * j is an offset of object numbers into the current block
+				 *
+				 */
+				k = ENTRY_BLOCK_STARTS(i, blksize) + j;
+
+				if (!Going(k))
+				{
+					XMEMCPY((void *)s, (void *)&k, sizeof(int));
+					s += sizeof(int);
+					XMEMCPY((void *)s, (void *)&(db[k]), sizeof(DUMPOBJ));
+					s += sizeof(DUMPOBJ);
+				}
+			}
+
+			/**
+			 * Write the block: Block number is our key
+			 *
+			 */
+			key.dptr = &i;
+			key.dsize = sizeof(int);
+			data.dsize = s - (char *)data.dptr;
+			db_put(key, data, DBTYPE_OBJECT);
+		}
+	}
+
+	XFREE(data.dptr);
+
+	/**
+	 * Unlock the database
+	 *
+	 */
+	db_unlock();
+
+	if (mushstate.standalone)
+	{
+		log_write_raw(1, "\n");
+	}
+
+	return (mushstate.db_top);
+}
