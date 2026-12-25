@@ -43,7 +43,6 @@ extern MODVER mod_skeleton_version;
  */
 
 void mod_skeleton_init(void);
-void mod_skeleton_cleanup(void);
 void mod_do_skeleton_command(dbref, dbref, int, char *);
 void mod_do_skeleton_function(char *, char **, dbref, dbref, dbref, char *[], int, char *[], int ncargs);
 

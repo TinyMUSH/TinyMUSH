@@ -3,18 +3,17 @@
  * @brief Skeleton module - complete template for new modules
  * @version 1.0
  *
- * This is a fully functional skeleton module with all essential patterns:
- * initialization, configuration, commands, functions, hash tables, and cleanup.
+ * A working module with a configuration parameter, a command, a function and a
+ * hash table.
  *
  * To use as a template:
  * 1. cp -r src/modules/skeleton src/modules/mymodule
  * 2. Rename skeleton files to your module name
- * 3. sed -i 's/skeleton/mymodule/g' mymodule.h mymodule.c
- * 4. Implement your logic in commands/functions
+ * 3. sed -i 's/skeleton/mymodule/g; s/SKELETON/MYMODULE/g' mymodule.h mymodule.c CMakeLists.txt
+ * 4. Add the directory to modules.cmake, then build and install
  * 5. Add "module mymodule" to netmush.conf
- * 6. Build: cmake .. && make
  *
- * See README.md and QUICK_REFERENCE.md for detailed documentation.
+ * See README.md, and docs/Code/MODULES_DEVELOPMENT.md for the complete guide.
  */
 
 #include "config.h"
@@ -63,9 +62,10 @@ HASHTAB mod_skeleton_data_htab;
 
 /**
  * Module hash table list.
- * Declares all hash tables used by this module for initialization.
+ * The server finds this table by its name: mod_<name>_hashtable for the tables
+ * whose keys are strings, mod_<name>_nhashtable when they are numbers.
  */
-MODHASHES mod_skeleton_nhashtable[] = {
+MODHASHES mod_skeleton_hashtable[] = {
     {"Skeleton data", &mod_skeleton_data_htab, 100, 8},
     {NULL, NULL, 0, 0}};
 
@@ -167,7 +167,7 @@ void mod_do_skeleton_function(char *buff, char **bufc, dbref player, dbref calle
     if (nfargs > 0)
     {
         XSAFELBSTR(", fargs:", buff, bufc);
-        for (int i = 1; i < nfargs; i++)
+        for (int i = 0; i < nfargs; i++)
         {
             XSAFELBCHR(' ', buff, bufc);
             XSAFELBSTR(fargs[i], buff, bufc);
@@ -177,7 +177,7 @@ void mod_do_skeleton_function(char *buff, char **bufc, dbref player, dbref calle
     if (ncargs > 0)
     {
         XSAFELBSTR(", cargs:", buff, bufc);
-        for (int i = 1; i < ncargs; i++)
+        for (int i = 0; i < ncargs; i++)
         {
             XSAFELBCHR(' ', buff, bufc);
             XSAFELBSTR(cargs[i], buff, bufc);
@@ -207,7 +207,7 @@ void mod_skeleton_init(void)
     mod_skeleton_config.enabled = 1;
 
     /* Initialize hash tables */
-    hashinit(&mod_skeleton_data_htab, 100, HT_KEYREF | HT_STR);
+    register_hashtables(mod_skeleton_hashtable, NULL);
 
     /* Register commands and functions */
     register_commands(mod_skeleton_cmdtable);
@@ -241,7 +241,7 @@ int *mod_skeleton_get_data(char *key)
 CF_Result mod_skeleton_set_data(char *key, int *data)
 {
     if (!key || !data)
-        return 0;
+        return CF_Failure;
 
     return hashadd(key, data, &mod_skeleton_data_htab, 0);
 }
@@ -292,26 +292,6 @@ void mod_skeleton_reset_defaults(void)
     mod_skeleton_config.enabled = 1;
 
     log_write(LOG_ALWAYS, "MOD", "SKEL", "Configuration reset to defaults");
-}
-
-/**
- * Cleanup function - called when module unloads (if supported).
- * Frees all allocated memory and cleans up hash tables.
- */
-void mod_skeleton_cleanup(void)
-{
-    HASHENT *hp;
-
-    log_write(LOG_ALWAYS, "MOD", "SKEL", "Cleaning up module resources");
-
-    /* Clear and free hash table entries */
-    for (hp = (HASHENT *)hash_firstentry(&mod_skeleton_data_htab); hp; hp = (HASHENT *)hash_nextentry(&mod_skeleton_data_htab))
-    {
-        if (hp->data)
-            XFREE(hp->data);
-    }
-
-    log_write(LOG_ALWAYS, "MOD", "SKEL", "Module cleanup complete");
 }
 
 /* ============================================================================
