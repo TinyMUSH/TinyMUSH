@@ -1848,6 +1848,8 @@ void do_wipe(dbref player, dbref cause, int key, char *it)
 
 		if (ap)
 		{
+			atr_get_info(thing, ap->number, &aowner, &aflags);
+
 			if (Set_attr(player, thing, ap, aflags))
 			{
 				atr_clr(thing, ap->number);

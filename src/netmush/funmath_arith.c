@@ -18,6 +18,7 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <limits.h>
 #include <stdbool.h>
 #include <string.h>
 #include <math.h>
@@ -112,11 +113,6 @@ void fun_div(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
  */
 void fun_floordiv(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-    /**
-     * The C '/' operator is only fully specified for non-negative
-     * operands, so we try not to give it negative operands here
-     *
-     */
     long long top = strtoll(fargs[0], (char **)NULL, 10);
     long long bot = strtoll(fargs[1], (char **)NULL, 10);
     long long res = 0;
@@ -127,36 +123,18 @@ void fun_floordiv(char *buff, char **bufc, dbref player, dbref caller, dbref cau
         return;
     }
 
-    if (top < 0)
+    if (bot == -1)
     {
-        if (bot < 0)
-        {
-            res = (-top) / (-bot);
-        }
-        else
-        {
-            res = -((-top) / bot);
-
-            if (top % bot)
-            {
-                res--;
-            }
-        }
+        /* The smallest integer has no opposite: the division itself crashes */
+        res = (top == LLONG_MIN) ? LLONG_MAX : -top;
     }
     else
     {
-        if (bot < 0)
-        {
-            res = -(top / (-bot));
+        res = top / bot;
 
-            if (top % bot)
-            {
-                res--;
-            }
-        }
-        else
+        if ((top % bot) && ((top < 0) != (bot < 0)))
         {
-            res = top / bot;
+            res--;
         }
     }
 
@@ -215,8 +193,9 @@ void fun_modulo(char *buff, char **bufc, dbref player, dbref caller, dbref cause
      * operands, so we try not to give it negative operands here
      *
      */
-    if (bot == 0)
+    if (bot == 0 || bot == -1)
     {
+        /* Same result, but dividing the smallest integer by -1 crashes */
         bot = 1;
     }
 
@@ -271,8 +250,9 @@ void fun_remainder(char *buff, char **bufc, dbref player, dbref caller, dbref ca
      * operands, so we try not to give it negative operands here
      *
      */
-    if (bot == 0)
+    if (bot == 0 || bot == -1)
     {
+        /* Same result, but dividing the smallest integer by -1 crashes */
         bot = 1;
     }
 
