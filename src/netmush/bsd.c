@@ -24,7 +24,7 @@
 #include <sys/select.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#include <pthread.h>
+#include <signal.h>
 #include <sys/msg.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -42,7 +42,7 @@ DESC *descriptor_list = NULL; /*!< Descriptor list */
  * @brief Message queue related globals
  *
  */
-int msgq_Id = 0;	/*!< Message Queue ID (cached globally) */
+int msgq_Id = -1;	/*!< Message Queue ID (cached globally) */
 
 /**
  * @brief Static debug labels
@@ -105,9 +105,6 @@ void bsd_main_event_loop(int port)
 	DESC *d = NULL, *dnext = NULL, *newd = NULL;
 	int avail_descriptors = 0, maxfds = 0;
 	struct stat fstatbuf;
-	pthread_t thread_Dns = 0;
-	int msgq_Id_local = 0;
-	char *msgq_Path = NULL;
 	MSGQ_DNSRESOLVER msgq_Dns;
 
 	mushstate.debug_cmd = (char *)DBG_SHOVECHARS;
@@ -135,17 +132,8 @@ void bsd_main_event_loop(int port)
 
 	avail_descriptors = maxfds - 7;
 
-	/* Start the message queue. */
-
-	msgq_Path = XASPRINTF("s", "/tmp/%sXXXXXX", mushconf.mush_shortname);
-	msgq_Path = mkdtemp(msgq_Path);
-	key_t msgq_key_local = ftok(msgq_Path, 0x32);
-	msgq_Id_local = msgget(msgq_key_local, 0666 | IPC_CREAT);
-	msgq_Id = msgq_Id_local;
+	bsd_dns_start();
 	memset(&msgq_Dns, 0, sizeof(msgq_Dns));
-
-	/* Start the DNS resolver thread */
-	pthread_create(&thread_Dns, NULL, bsd_dns_resolver_thread_main, &msgq_Id_local);
 
 	/* This is the main loop of the MUSH, everything derive from here... */
 	while (mushstate.shutdown_flag == 0)
@@ -158,6 +146,19 @@ void bsd_main_event_loop(int port)
 		if (mushstate.shutdown_flag)
 		{
 			break;
+		}
+		/* We've gotten a signal to restart */
+		if (mushstate.restart_flag && !mushstate.dumping)
+		{
+			mushstate.restart_flag = 0;
+			bsd_signal_log("SIGUSR1");
+			do_restart(GOD, GOD, 0);
+		}
+		/* We've gotten a signal to dump the database: dispatch() will do it */
+		if (mushstate.dump_signal_flag)
+		{
+			mushstate.dump_signal_flag = 0;
+			bsd_signal_log("SIGHUP");
 		}
 		/* We've gotten a signal to dump flatfiles */
 		if (mushstate.flatfile_flag && !mushstate.dumping)
@@ -275,7 +276,7 @@ void bsd_main_event_loop(int port)
 		}
 
 		/* Check if we have something from the DNS Resolver. */
-		if (msgrcv(msgq_Id_local, &msgq_Dns, sizeof(msgq_Dns.payload), MSGQ_DEST_REPLY - MSGQ_DEST_DNSRESOLVER, IPC_NOWAIT) > 0)
+		if (msgrcv(msgq_Id, &msgq_Dns, sizeof(msgq_Dns.payload), MSGQ_DEST_REPLY - MSGQ_DEST_DNSRESOLVER, IPC_NOWAIT) > 0)
 		{
 			if (mushconf.use_hostname)
 			{
@@ -306,6 +307,9 @@ void bsd_main_event_loop(int port)
 					d->addr[50] = '\0';
 				}
 			}
+
+			free(msgq_Dns.payload.hostname); /* strdup() of the DNS thread */
+			msgq_Dns.payload.hostname = NULL;
 		}
 
 		/* Check for new connection requests */
@@ -360,17 +364,18 @@ void bsd_main_event_loop(int port)
 		}
 	}
 
-	/* Stop the DNS message queue. */
-	memset(&msgq_Dns, 0, sizeof(msgq_Dns));
-	msgq_Dns.destination = MSGQ_DEST_DNSRESOLVER;
-	msgq_Dns.payload.addrf = AF_UNSPEC;
-	msgsnd(msgq_Id_local, &msgq_Dns, sizeof(msgq_Dns.payload), 0);
+	bsd_dns_queue_remove();
 
-	/* Wait for the thread to end. */
-	pthread_join(thread_Dns, NULL);
+	if (mushstate.shutdown_signal)
+	{
+		const char *signame = (mushstate.shutdown_signal == SIGTERM) ? "SIGTERM" : "SIGXCPU";
+		char *status = XASPRINTF("status", "Caught signal %s", signame);
 
-	rmdir(msgq_Path);
-	XFREE(msgq_Path);
+		bsd_signal_log(signame);
+		raw_broadcast(0, "GAME: Caught signal %s, shutting down gracefully.", signame);
+		write_status_file(NOTHING, status);
+		XFREE(status);
+	}
 }
 
 /**

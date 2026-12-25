@@ -751,7 +751,7 @@ void do_mail_review(dbref player, char *name, char *msglist)
         /* no specific list of messages to review -- either see all to
          * one player, or all sent
          */
-        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%.*s   MAIL: %s   %.*s", (63 - strlen(Name(target))) >> 1, "--------------------------------", Name(target), (64 - strlen(Name(target))) >> 1, "--------------------------------");
+        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%.*s   MAIL: %s   %.*s", (int)(63 - strlen(Name(target))) >> 1, "--------------------------------", Name(target), (int)(64 - strlen(Name(target))) >> 1, "--------------------------------");
 
         if (all)
         {
@@ -764,7 +764,7 @@ void do_mail_review(dbref player, char *name, char *msglist)
                     /*
                      * list it
                      */
-                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) To: %-*s Sub: %.25s", status_chars(mp), i, strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, Name(mp->to), mp->subject);
+                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) To: %-*s Sub: %.25s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, Name(mp->to), mp->subject);
                 }
             }
         }
@@ -779,7 +779,7 @@ void do_mail_review(dbref player, char *name, char *msglist)
                     /*
                      * list it
                      */
-                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) To: %-*s Sub: %.25s", status_chars(mp), i, strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, Name(mp->to), mp->subject);
+                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) To: %-*s Sub: %.25s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, Name(mp->to), mp->subject);
                 }
             }
         }
@@ -920,9 +920,9 @@ void do_mail_list(dbref player, char *msglist, int sub)
                 time = mail_list_time(mp->time);
 
                 if (sub)
-                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) From: %-*s Sub: %.25s", status_chars(mp), i, strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, Name(mp->from), mp->subject);
+                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) From: %-*s Sub: %.25s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, Name(mp->from), mp->subject);
                 else
-                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) From: %-*s At: %s %s", status_chars(mp), i, strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, Name(mp->from), time, ((Connected(mp->from) && (!Hidden(mp->from) || See_Hidden(player))) ? "Conn" : " "));
+                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) From: %-*s At: %s %s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, Name(mp->from), time, ((Connected(mp->from) && (!Hidden(mp->from) || See_Hidden(player))) ? "Conn" : " "));
 
                 XFREE(time);
             }
@@ -3899,7 +3899,7 @@ void do_prepend(dbref player, dbref cause __attribute__((unused)), int key __att
 
         XFREE(oldmsg);
         attr = atr_get_raw(player, A_MAILMSG);
-        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%d/%d characters prepended.", attr ? strlen(attr) : 0, LBUF_SIZE);
+        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%d/%d characters prepended.", attr ? (int)strlen(attr) : 0, LBUF_SIZE);
     }
     else
     {
@@ -3938,7 +3938,7 @@ void do_postpend(dbref player, dbref cause __attribute__((unused)), int key __at
 
         XFREE(oldmsg);
         attr = atr_get_raw(player, A_MAILMSG);
-        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%d/%d characters added.", attr ? strlen(attr) : 0, LBUF_SIZE);
+        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%d/%d characters added.", attr ? (int)strlen(attr) : 0, LBUF_SIZE);
     }
     else
     {

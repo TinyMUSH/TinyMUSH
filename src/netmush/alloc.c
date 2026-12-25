@@ -103,6 +103,27 @@ static inline void *__xalloc_aligned(size_t size)
 }
 
 /**
+ * @brief Write the end marker of a tracked buffer.
+ *
+ * The marker directly follows the buffer, so its address is not aligned.
+ */
+static inline void __xmagic_set(MEMTRACK *mtrk)
+{
+	const uint64_t magic = XMAGIC;
+	memcpy(mtrk->magic, &magic, sizeof(magic));
+}
+
+/**
+ * @brief Tell if the end marker of a tracked buffer is intact.
+ */
+static inline bool __xmagic_ok(const MEMTRACK *mtrk)
+{
+	uint64_t magic;
+	memcpy(&magic, mtrk->magic, sizeof(magic));
+	return magic == XMAGIC;
+}
+
+/**
  * Allocation functions
  *
  */
@@ -151,9 +172,9 @@ void *__xmalloc(size_t size, const char *file, int line, const char *function, c
 				mtrk->function = function;
 				mtrk->var = var;
 				mtrk->next = mushstate.raw_allocs;
-				mtrk->magic = (uint64_t *)((char *)mtrk->bptr + size);
+				mtrk->magic = (char *)mtrk->bptr + size;
 				mushstate.raw_allocs = mtrk;
-				*(mtrk->magic) = XMAGIC;
+				__xmagic_set(mtrk);
 				xlogalloc(LOG_MALLOC, "MEM", "TRACE", "%s[%d]%s:%s Alloc %ld bytes", mtrk->file, mtrk->line, mtrk->function, mtrk->var, mtrk->size);
 				return mtrk->bptr;
 			}
@@ -333,7 +354,7 @@ int __xcheck(void *ptr)
 			{
 				if ((ptr >= (void *)curr->bptr) && (ptr < (void *)curr->magic))
 				{
-					if (*(curr->magic) == XMAGIC)
+					if (__xmagic_ok(curr))
 					{
 						return 1;
 					}
@@ -373,7 +394,7 @@ int __xfree(void *ptr)
 		{
 			if ((ptr >= (void *)curr->bptr) && (ptr < (void *)curr->magic))
 			{
-				if (*curr->magic != XMAGIC)
+				if (!__xmagic_ok(curr))
 				{
 					overrun = 1;
 				}
@@ -1322,13 +1343,13 @@ void list_rawmemory(dbref player)
 				{
 					raw_notify(player, "%-63.63s %6ld %8ld", s1, c_tags, c_total);
 				}
-				else if (c_total < 1048756)
+				else if (c_total < 1048576)
 				{
 					raw_notify(player, "%-63.63s %6ld %7.2fK", s1, c_tags, (float)c_total / 1024.0);
 				}
 				else
 				{
-					raw_notify(player, "%-63.63s %6ld %7.2fM", s1, c_tags, (float)c_total / 1048756.0);
+					raw_notify(player, "%-63.63s %6ld %7.2fM", s1, c_tags, (float)c_total / 1048576.0);
 				}
 				free(s1);
 			}
@@ -1343,13 +1364,13 @@ void list_rawmemory(dbref player)
 			{
 				raw_notify(player, "%-63.63s %6ld %8ld", s1, n_tags, total);
 			}
-			else if (total < 1048756)
+			else if (total < 1048576)
 			{
 				raw_notify(player, "%-63.63s %6ld %7.2fK", s1, n_tags, (float)total / 1024.0);
 			}
 			else
 			{
-				raw_notify(player, "%-63.63s %6ld %7.2fM", s1, n_tags, (float)total / 1048756.0);
+				raw_notify(player, "%-63.63s %6ld %7.2fM", s1, n_tags, (float)total / 1048576.0);
 			}
 			free(s1);
 		}
@@ -1360,13 +1381,13 @@ void list_rawmemory(dbref player)
 	{
 		raw_notify(player, "Total: %ld raw allocations in %ld unique tags, %ld bytes used.", n_tags, u_tags, total);
 	}
-	else if (total < 1048756)
+	else if (total < 1048576)
 	{
 		raw_notify(player, "Total: %ld raw allocations in %ld unique tags, %0.2fK bytes used.", n_tags, u_tags, (float)total / 1024.0);
 	}
 	else
 	{
-		raw_notify(player, "Total: %ld raw allocations in %ld unique tags, %0.2fM bytes used.", n_tags, u_tags, total, (float)total / 1048756.0);
+		raw_notify(player, "Total: %ld raw allocations in %ld unique tags, %0.2fM bytes used.", n_tags, u_tags, (float)total / 1048576.0);
 	}
 }
 

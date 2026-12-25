@@ -40,7 +40,7 @@ typedef struct tracemem_header
     int line;
     const char *function;
     const char *var;
-    uint64_t *magic;
+    char *magic; /* Not aligned: only read and write it with memcpy() */
     struct tracemem_header *next;
 } __attribute__((aligned(MEMTRACK_ALIGNMENT))) MEMTRACK;
 
@@ -1169,6 +1169,9 @@ typedef struct statedata
     time_t mstats_counter;               /*!< Countdown to next mstats snapshot */
     time_t events_counter;               /*!< Countdown to next events check */
     int shutdown_flag;                   /*!< Should interface be shut down? */
+    int shutdown_signal;                 /*!< Signal that asked for the shutdown, or 0 */
+    int restart_flag;                    /*!< Restart when we have the chance */
+    int dump_signal_flag;                /*!< A signal asked for a dump, it is not logged yet */
     int flatfile_flag;                   /*!< Dump a flatfile when we have the chance */
     int backup_flag;                     /*!< Force a live backup when we have the chance */
     time_t start_time;                   /*!< When was MUSH started */

@@ -279,7 +279,7 @@ void mod_skeleton_list_data(dbref player)
         count++;
     }
 
-    notify(player, "Total entries: %d", count);
+    raw_notify(player, "Total entries: %d", count);
     log_write(LOG_ALWAYS, "MOD", "SKEL", "Listed %d hash table entries\n", count);
 }
 

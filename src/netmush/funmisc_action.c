@@ -761,11 +761,11 @@ void fun_ps(char *buff, char **bufc, dbref player, dbref caller, dbref cause, ch
 
 		if ((qptr->waittime > 0) && (Good_obj(qptr->sem)))
 		{
-			XSAFESPRINTF(buff, bufc, "#%d:#%d/%d %s", qptr->player, qptr->sem, qptr->waittime - mushstate.now, qptr->comm);
+			XSAFESPRINTF(buff, bufc, "#%d:#%d/%d %s", qptr->player, qptr->sem, (int)(qptr->waittime - mushstate.now), qptr->comm);
 		}
 		else if (qptr->waittime > 0)
 		{
-			XSAFESPRINTF(buff, bufc, "#%d:%d %s", qptr->player, qptr->waittime - mushstate.now, qptr->comm);
+			XSAFESPRINTF(buff, bufc, "#%d:%d %s", qptr->player, (int)(qptr->waittime - mushstate.now), qptr->comm);
 		}
 		else if (Good_obj(qptr->sem))
 		{

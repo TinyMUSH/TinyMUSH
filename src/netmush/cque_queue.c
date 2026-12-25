@@ -123,12 +123,12 @@ void cque_show_que(dbref player, int key, BQUE *queue, int *qtot, int *qent, int
 		if ((tmp->waittime > 0) && Good_obj(tmp->sem))
 		{
 			/* Timed wait on semaphore */
-			notify_check(player, player, msg_flags, "[#%d/%d] %d:%s:%s", tmp->sem, tmp->waittime - mushstate.now, tmp->pid, bufp, tmp->comm);
+			notify_check(player, player, msg_flags, "[#%d/%d] %d:%s:%s", tmp->sem, (int)(tmp->waittime - mushstate.now), tmp->pid, bufp, tmp->comm);
 		}
 		else if (tmp->waittime > 0)
 		{
 			/* Timed wait without semaphore */
-			notify_check(player, player, msg_flags, "[%d] %d:%s:%s", tmp->waittime - mushstate.now, tmp->pid, bufp, tmp->comm);
+			notify_check(player, player, msg_flags, "[%d] %d:%s:%s", (int)(tmp->waittime - mushstate.now), tmp->pid, bufp, tmp->comm);
 		}
 		else if (Good_obj(tmp->sem))
 		{

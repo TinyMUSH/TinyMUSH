@@ -109,7 +109,10 @@ endif()
 
 # Compiler-specific optimizations
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    # Extra arguments are normal: notify() passes a NULL format and a message.
     add_compile_options(
+        -Wformat
+        -Wno-format-extra-args
         $<$<CONFIG:Release>:-O3>
         $<$<CONFIG:Release>:-march=native>
         $<$<CONFIG:Debug>:-Og>

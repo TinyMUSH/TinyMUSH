@@ -70,6 +70,7 @@ void do_restart(dbref player, dbref cause, int key)
 
 	logfile_close();
 	alarm(0);
+	bsd_dns_queue_remove();
 	dump_restart_db();
 
 	for (mp = mushstate.modules_list; mp != NULL; mp = mp->next)

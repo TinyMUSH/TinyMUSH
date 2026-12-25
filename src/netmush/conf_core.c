@@ -313,6 +313,9 @@ void cf_init(void)
 	mushstate.curr_enactor = NOTHING;
 	mushstate.curr_cmd = (char *)"< none >";
 	mushstate.shutdown_flag = 0;
+	mushstate.shutdown_signal = 0;
+	mushstate.restart_flag = 0;
+	mushstate.dump_signal_flag = 0;
 	mushstate.flatfile_flag = 0;
 	mushstate.backup_flag = 0;
 	mushstate.attr_next = A_USER_START;
