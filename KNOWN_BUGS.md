@@ -207,6 +207,6 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** Crash in list ops corrected; regression suite added to prevent recurrence.
 
 ## Test Coverage Notes
-- The 44 regression configs in `scripts/*.conf` and the server tests in `scripts/server_tests.py` pass. GitHub runs them for each pull request with AddressSanitizer, GDBM and Release builds.
+- The regression tests in `scripts/regression/` and the server tests in `scripts/server_tests.py` pass. GitHub runs them for each pull request with AddressSanitizer, GDBM and Release builds.
 - `regparse()` and `regparsei()` with capture groups are not in the regression configs, because of the parentheses in the config format. They work in the game.
 - The `db_sql` module has no test.
