@@ -327,21 +327,29 @@ extern void dump_restart_db(void);
 extern void load_restart_db(void);
 
 /* db_flatfile.c */
+extern bool get_list(FILE *f, dbref i, int new_strings);
+extern dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags);
+extern int db_write_object_out(FILE *f, dbref i, int db_format, int flags, int *n_atrt);
+extern dbref db_write_flatfile(FILE *f, int format, int version);
+
+/* db_boolexp.c */
 extern BOOLEXP *getboolexp1(FILE *f);
 extern BOOLEXP *getboolexp(FILE *f);
-extern int unscramble_attrnum(int attrnum);
-extern bool get_list(FILE *f, dbref i, int new_strings);
 extern void putbool_subexp(FILE *f, BOOLEXP *b);
 extern void putboolexp(FILE *f, BOOLEXP *b);
+
+/* db_upgrade.c */
+extern int unscramble_attrnum(int attrnum);
 extern void upgrade_flags(FLAG *flags1, FLAG *flags2, FLAG *flags3, dbref thing, int db_format, int db_version);
 extern void efo_convert(void);
 extern void fix_mux_zones(void);
 extern void fix_typed_quotas(void);
-extern dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags);
+
+/* db_records.c */
 extern int db_read(void);
-extern int db_write_object_out(FILE *f, dbref i, int db_format, int flags, int *n_atrt);
-extern dbref db_write_flatfile(FILE *f, int format, int version);
 extern dbref db_write(void);
+
+/* db_module.c */
 extern FILE *db_module_flatfile(char *filename, bool wrflag);
 extern void db_module_keep_damaged(const char *modname);
 extern void db_module_write(MODULE *mp, void (*writer)(FILE *));

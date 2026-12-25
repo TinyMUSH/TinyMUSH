@@ -35,7 +35,7 @@ Mis à jour le 25 décembre 2026, après la v4.0.0.877.
 
 ## État
 
-`src/netmush` contient 139 fichiers `.c` et environ 99 600 lignes. 23 fichiers dépassent 1000 lignes.
+`src/netmush` contient 143 fichiers `.c` et environ 99 600 lignes. 23 fichiers dépassent 1000 lignes.
 
 **Terminé :**
 - Fonctions : `funstring`, `funstring_format`, `funmath`, `funmisc`, `funiter`, `funlist`, `funlist_advanced`
@@ -53,9 +53,9 @@ Mis à jour le 25 décembre 2026, après la v4.0.0.877.
 
 `netcommon.c` (3399 lignes) est réparti entre `net_output.c`, `net_login.c`, `net_who.c`, `net_site.c` et `netcommon.c`.
 
-### 3. db_flatfile.c (2422 lignes)
+### 3. db_flatfile.c : terminé
 
-Séparer la lecture, l'écriture, les expressions booléennes et les conversions d'anciens formats (`upgrade_flags`, `efo_convert`, `fix_mux_zones`, `fix_typed_quotas`).
+`db_flatfile.c` (2422 lignes) est réparti entre `db_boolexp.c` (verrous), `db_upgrade.c` (anciens formats), `db_records.c` (enregistrements de la base), `db_module.c` (fichiers des modules) et `db_flatfile.c`. `efo_convert()` n'est appelée nulle part : à retirer dans un commit à part.
 
 ## Étape 2 : les autres gros fichiers
 
