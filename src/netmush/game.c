@@ -4020,6 +4020,7 @@ int main(int argc, char *argv[])
 	bsd_main_event_loop(mushconf.port);
 	log_write(LOG_STARTUP, "INI", "SHDN", "Going down.");
 	bsd_conn_all_close(0, (char *)"Going down - Bye");
+	call_all_modules_nocache("shutdown");
 	dump_database();
 	db_sync_attributes();
 	dddb_close();

@@ -198,6 +198,7 @@ void bsd_main_event_loop(int port)
 		}
 		/* test for events */
 		dispatch();
+		session_update_all();
 
 		/* any queued robot commands waiting? */
 		timeout.tv_sec = cque_que_next();
@@ -226,6 +227,8 @@ void bsd_main_event_loop(int port)
 				FD_SET(d->descriptor, &output_set);
 			}
 		}
+		fd_watch_prepare(&input_set);
+
 		/* Wait for something to happen */
 		found = select(maxd, &input_set, &output_set, (fd_set *)NULL, &timeout);
 
@@ -339,6 +342,9 @@ void bsd_main_event_loop(int port)
 				}
 			}
 		}
+		/* Check for activity on the descriptors of modules */
+		fd_watch_dispatch(&input_set);
+
 		/* Check for activity on user sockets */
 		for (d = descriptor_list, dnext = ((d != NULL) ? d->next : NULL); d; d = dnext, dnext = ((dnext != NULL) ? dnext->next : NULL))
 		{
@@ -352,7 +358,7 @@ void bsd_main_event_loop(int port)
 					s_Flags(d->player, Flags(d->player) & ~DARK);
 				}
 				/* Process received data */
-				if (!bsd_io_input_process(d))
+				if (d->handler ? !d->handler->input(d) : !bsd_io_input_process(d))
 				{
 					bsd_conn_shutdown(d, R_SOCKDIED);
 					continue;

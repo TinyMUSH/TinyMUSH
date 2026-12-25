@@ -352,7 +352,7 @@ void _bsd_conn_shutdown(DESC *d, int reason)
 	DESC *dtemp = NULL;
 	int conn_time = 0;
 
-	if ((reason == R_LOGOUT) && (site_check((d->address).sin_addr, mushstate.access_list) & H_FORBIDDEN))
+	if ((reason == R_LOGOUT) && !d->handler && (site_check((d->address).sin_addr, mushstate.access_list) & H_FORBIDDEN))
 	{
 		reason = R_QUIT;
 	}
@@ -397,6 +397,12 @@ void _bsd_conn_shutdown(DESC *d, int reason)
 	}
 
 	XFREE(buff);
+
+	if (d->handler && d->handler->closed && reason != R_LOGOUT)
+	{
+		d->handler->closed(d, reason);
+	}
+
 	bsd_io_output_process(d);
 	clearstrings(d);
 
@@ -489,10 +495,14 @@ void _bsd_conn_shutdown(DESC *d, int reason)
 
 		d->quota = mushconf.cmd_quota_max;
 		d->last_time = 0;
-		d->host_info = site_check((d->address).sin_addr, mushstate.access_list) | site_check((d->address).sin_addr, mushstate.suspect_list);
 		d->input_tot = d->input_size;
 		d->output_tot = 0;
-		welcome_user(d);
+
+		if (!d->handler)
+		{
+			d->host_info = site_check((d->address).sin_addr, mushstate.access_list) | site_check((d->address).sin_addr, mushstate.suspect_list);
+			welcome_user(d);
+		}
 	}
 	else
 	{

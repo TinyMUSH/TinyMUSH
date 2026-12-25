@@ -244,12 +244,13 @@ Located in [docs/Code/](docs/Code/):
 
 ### Included Modules
 
-TinyMUSH 4 includes the following modules enabled by default:
+TinyMUSH 4 includes the following modules. `mail` and `comsys` are enabled by default:
 
 | Module | Description |
 |--------|-------------|
 | [mail](src/modules/mail/) | Internal mail system with PennMUSH-compatible syntax |
 | [comsys](src/modules/comsys/) | Communication channels for multi-user chat |
+| [api](src/modules/api/) | Lets local programs use the game without Telnet ([README](src/modules/api/README.md)) |
 | [skeleton](src/modules/skeleton/) | Template for creating new modules ([README](src/modules/skeleton/README.md)) |
 
 See [INSTALL.md](INSTALL.md) for module configuration and [docs/Code/MODULES_DEVELOPMENT.md](docs/Code/MODULES_DEVELOPMENT.md) for creating custom modules.

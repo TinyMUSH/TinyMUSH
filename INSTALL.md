@@ -168,6 +168,7 @@ Modules are enabled/disabled in `modules.cmake`:
 # List modules here; enable by leaving uncommented, disable by prefixing with '#'
 add_subdirectory(src/modules/mail)
 add_subdirectory(src/modules/comsys)
+add_subdirectory(src/modules/api)
 #add_subdirectory(src/modules/skeleton)
 ```
 
@@ -184,6 +185,8 @@ To load modules at runtime, add to `game/configs/netmush.conf`:
 module mail
 module comsys
 ```
+
+The [api module](src/modules/api/README.md) is compiled but not loaded by default. It lets local programs use the game without Telnet.
 
 See [docs/Code/MODULES_DEVELOPMENT.md](docs/Code/MODULES_DEVELOPMENT.md) for module development.
 
@@ -349,6 +352,7 @@ TinyMUSH/
 │   ├── modules/           Loadable modules
 │   │   ├── mail/          Mail system module
 │   │   ├── comsys/        Communication channels
+│   │   ├── api/           API for local programs
 │   │   └── skeleton/      Template for new modules
 │   ├── configs/           Configuration templates
 │   ├── scripts/           Maintenance scripts

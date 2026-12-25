@@ -334,6 +334,29 @@ void clearstrings(DESC *d)
 
 void queue_write(DESC *d, const char *b, int n)
 {
+	if (n <= 0)
+	{
+		return;
+	}
+
+	if (d->handler)
+	{
+		/* The module turns the text into messages of its protocol */
+		d->handler->output(d, b, (size_t)n);
+	}
+	else
+	{
+		queue_raw(d, b, n);
+	}
+}
+
+/* ---------------------------------------------------------------------------
+ * queue_raw: Add data to the output queue, without going through the module
+ * of a session. session_write() already limits the size of theirs.
+ */
+
+void queue_raw(DESC *d, const char *b, int n)
+{
 	int left;
 	char *name;
 	TBLOCK *tp;
@@ -343,14 +366,14 @@ void queue_write(DESC *d, const char *b, int n)
 		return;
 	}
 
-	if (d->output_size + n > mushconf.output_limit)
+	if (!d->handler && d->output_size + n > mushconf.output_limit)
 	{
 		bsd_io_output_process(d);
 	}
 
 	left = mushconf.output_limit - d->output_size - n;
 
-	if (left < 0)
+	if (left < 0 && !d->handler)
 	{
 		tp = d->output_head;
 
@@ -2928,6 +2951,11 @@ void process_commands(void)
 				/*
 				 * ignore the IDLE psuedo-command
 				 */
+				if (d->handler && d->handler->command_begin)
+				{
+					d->handler->command_begin(d);
+				}
+
 				if (strcmp(t->cmd, (char *)"IDLE"))
 				{
 					d->last_time = mushstate.now;
@@ -2951,6 +2979,11 @@ void process_commands(void)
 				 */
 				if (desc_is_active(d))
 				{
+					if (d->handler && d->handler->command_end)
+					{
+						d->handler->command_end(d);
+					}
+
 					dnext = d->next;
 				}
 				else if (!desc_is_active(dnext))

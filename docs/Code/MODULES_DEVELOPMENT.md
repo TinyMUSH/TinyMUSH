@@ -10,6 +10,7 @@ TinyMUSH 4.0 provides a module system that allows developers to extend server fu
 - [Module Structure](\#module-structure)
 - [Module Initialization](\#module-initialization)
 - [Configuration Management](\#configuration-management)
+- [Network Modules](\#network-modules)
 - [Example Modules](\#example-modules)
 - [Best Practices](\#best-practices)
 
@@ -187,6 +188,173 @@ void mod_<name>_init(void)
  &mod_mymodule_version.version, (long)"1.0.0"}
 ```
 
+### Startup and Shutdown Hooks
+
+The server calls these functions if the module has them:
+
+| Function | When |
+|----------|------|
+| `mod_<name>_init()` | The module is loaded, before the rest of the configuration is read. Set the default values here. |
+| `mod_<name>_cleanup_startup()` | The configuration and database are loaded, also after a restart. Open sockets here. |
+| `mod_<name>_shutdown()` | The server stops or restarts, once all the connections (stop) or sessions (restart) are closed. Close sockets here. It is not called after a crash. |
+
+## Network Modules
+
+A module can listen on its own socket and speak its own protocol, without threads: the main loop calls it when there is something to read. The [api module](../../src/modules/api/README.md) works this way.
+
+### Watching a Descriptor
+
+```c
+bool fd_watch_add(int fd, void (*ready)(int fd, void *data), void *data);
+void fd_watch_remove(int fd);
+```
+
+The server calls `ready()` each time `fd` can be read. It makes the descriptor non-blocking and closes it in child processes. Call `fd_watch_remove()` before you close it. This works for any descriptor: a listening socket, a pipe, or a connection to another service.
+
+### Sessions
+
+A session is a connection of the game that belongs to a module. Logins, permissions, quotas, idle timeout, `WHO` and `@boot` work as they do for Telnet. The module only decides how to read the input and send the output:
+
+```c
+DESC *session_open(int fd, const char *addr, const SESSION_HANDLER *handler, void *data);
+bool session_command(DESC *d, const char *command);
+bool session_write(DESC *d, const char *data, size_t len);
+void session_close(DESC *d, int reason);
+```
+
+| Function | Effect |
+|----------|--------|
+| `session_open()` | Turns a connected socket into a session, logged out. The server closes the socket at the end. Returns NULL if it refuses: then you close it. |
+| `session_command()` | Queues a line, as if the player typed it. The first one is usually `connect <name> <password>`. |
+| `session_write()` | Sends bytes to the client. If more than 4 MiB wait for the client, the session is closed. |
+| `session_close()` | Closes the session at the next turn of the main loop, so it is safe anywhere. `reason` is one of the `R_` constants, such as `R_QUIT`. |
+
+The server calls the functions of the `SESSION_HANDLER`. Only `name`, `input` and `output` are required:
+
+| Member | Called |
+|--------|--------|
+| `input(d)` | There is something to read on `d->descriptor`. Return false if the client is gone. |
+| `output(d, data, len)` | The game sends text to this session. Lines end with `\r\n`, but a call can have a part of a line, or several. |
+| `command_begin(d)`, `command_end(d)` | Around each command of this session. What `output()` gets in between was sent while the command ran. `command_end()` is not called if the command closed the session. |
+| `flush(d)` | At each turn of the main loop, before it waits. Send here what `output()` kept, such as a prompt without end of line. |
+| `closed(d, reason)` | Last call. You can still write a goodbye. Free `d->session_data` here and set it to NULL: `output()` can be called once more. |
+
+Your data is in `d->session_data`. A session does not survive `@restart`.
+
+### Example
+
+This complete module gives a plain text access on the Unix socket `line.sock`:
+
+```c
+#include "config.h"
+
+#include "constants.h"
+#include "typedefs.h"
+#include "macros.h"
+#include "externs.h"
+#include "prototypes.h"
+
+#include <errno.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include <unistd.h>
+
+typedef struct line_session
+{
+    char line[MBUF_SIZE];
+    size_t len;
+} LINE_SESSION;
+
+static int listener = -1;
+
+static bool line_input(DESC *d)
+{
+    LINE_SESSION *s = (LINE_SESSION *)d->session_data;
+    char c = 0;
+    ssize_t got = 0;
+
+    while ((got = read(d->descriptor, &c, 1)) == 1)
+    {
+        if (c == '\n')
+        {
+            s->line[s->len] = '\0';
+            s->len = 0;
+            session_command(d, s->line);
+        }
+        else if (c >= ' ' && c <= '~' && s->len < sizeof(s->line) - 1)
+        {
+            s->line[s->len++] = c;
+        }
+    }
+
+    return got < 0 && (errno == EAGAIN || errno == EINTR);
+}
+
+static void line_output(DESC *d, const char *data, size_t len)
+{
+    session_write(d, data, len);
+}
+
+static void line_closed(DESC *d, int reason)
+{
+    XFREE(d->session_data);
+    d->session_data = NULL;
+}
+
+static const SESSION_HANDLER line_handler = {
+    .name = "Line",
+    .input = line_input,
+    .output = line_output,
+    .closed = line_closed,
+};
+
+static void line_accept(int fd, void *data)
+{
+    int client = accept(fd, NULL, NULL);
+    LINE_SESSION *s = NULL;
+
+    if (client < 0)
+    {
+        return;
+    }
+
+    s = XMALLOC(sizeof(LINE_SESSION), "s");
+
+    if (!session_open(client, "line", &line_handler, s))
+    {
+        XFREE(s);
+        close(client);
+    }
+}
+
+void mod_line_cleanup_startup(void)
+{
+    struct sockaddr_un address = {.sun_family = AF_UNIX, .sun_path = "line.sock"};
+    mode_t mask = umask(0177); /* Only for the account of the server */
+
+    unlink(address.sun_path);
+    listener = socket(AF_UNIX, SOCK_STREAM, 0);
+
+    if (listener < 0 || bind(listener, (struct sockaddr *)&address, sizeof(address)) < 0 || listen(listener, 5) < 0 || !fd_watch_add(listener, line_accept, NULL))
+    {
+        log_perror("LINE", "FAIL", NULL, "Cannot open line.sock");
+    }
+
+    umask(mask);
+}
+
+void mod_line_shutdown(void)
+{
+    fd_watch_remove(listener);
+    close(listener);
+    unlink("line.sock");
+}
+```
+
+**Security:** a socket on the network does not go through `forbid_site` and the other site rules, which only know Telnet connections. Prefer a Unix socket.
+
 ## Example Modules
 
 ### Mail Module
@@ -232,6 +400,8 @@ XMALLOC()  /* Allocate tracked memory */
 XSTRDUP()  /* Duplicate string */
 XFREE()    /* Free tracked memory */
 ```
+
+`XSTRCPY()` fills the rest of the allocated block with zeros. Do not use it on a member in the middle of a structure: it clears the members that follow.
 
 ### 2. Error Handling
 
