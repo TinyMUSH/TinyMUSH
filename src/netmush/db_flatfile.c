@@ -25,6 +25,8 @@
 #include <stdlib.h>
 #include <errno.h>
 #include <limits.h>
+#include <time.h>
+#include <unistd.h>
 
 extern struct object *db;
 int g_version;
@@ -366,8 +368,9 @@ int unscramble_attrnum(int attrnum)
  * @param f				File
  * @param i				DBref
  * @param new_strings	New string
+ * @return false if the file ends before the list
  */
-void get_list(FILE *f, dbref i, int new_strings)
+bool get_list(FILE *f, dbref i, int new_strings)
 {
 	dbref atr = NOTHING;
 	int c = 0;
@@ -434,6 +437,11 @@ void get_list(FILE *f, dbref i, int new_strings)
 			}
 			loopend = true;
 			break;
+
+		case EOF:
+			log_write_raw(1, "\nUnexpected end of file in the attributes of object #%d\n", i);
+			return false;
+
 		default:
 			/**
 			 * We've found a bad spot.  I hope things aren't too bad.
@@ -444,6 +452,8 @@ void get_list(FILE *f, dbref i, int new_strings)
 			XFREE(getstring(f, new_strings));
 		}
 	}
+
+	return true;
 }
 
 /**
@@ -1346,9 +1356,10 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 			 * ATTRIBUTES
 			 *
 			 */
-			if (read_attribs)
+			if (read_attribs && !get_list(f, i, read_new_strings))
 			{
-				get_list(f, i, read_new_strings);
+				XFREE(tstr);
+				return -1;
 			}
 
 			/**
@@ -1919,7 +1930,7 @@ dbref db_write_flatfile(FILE *f, int format, int version)
 		 * we've renumbered.
 		 *
 		 */
-		for (anxt = A_USER_START; ((anxt == used_attrs_table[anxt]) && (anxt < mushstate.attr_next)); anxt++)
+		for (anxt = A_USER_START; ((anxt < mushstate.attr_next) && (anxt == used_attrs_table[anxt])); anxt++)
 			;
 	}
 	else
@@ -2331,4 +2342,81 @@ FILE *db_module_flatfile(char *filename, bool wrflag)
 		log_perror("DMP", "FAIL", "Opening flatfile", filename);
 		return NULL;
 	}
+}
+
+/**
+ * @brief Write the file of a module. The previous file is only replaced once
+ *        the new one is complete: a server stopped in the middle of the write
+ *        must not leave a truncated file.
+ *
+ * @param mp     Module
+ * @param writer Function of the module which writes the file
+ */
+void db_module_write(MODULE *mp, void (*writer)(FILE *))
+{
+	char *filename = XASPRINTF("filename", "%s/%s_mod_%s.db", mushconf.dbhome, mushconf.mush_shortname, mp->modname);
+	char *newname = XASPRINTF("newname", "%s.new", filename);
+	FILE *f = db_module_flatfile(newname, true);
+
+	if (f != NULL)
+	{
+		bool ok = false;
+
+		(*writer)(f);
+		ok = (fflush(f) == 0) && !ferror(f) && (fsync(fileno(f)) == 0);
+		tf_fclose(f);
+
+		if (!ok || rename(newname, filename) < 0)
+		{
+			log_perror("DMP", "FAIL", "Writing module file", filename);
+			unlink(newname);
+		}
+	}
+
+	XFREE(newname);
+	XFREE(filename);
+}
+
+/**
+ * @brief Keep a copy of the damaged file of a module, because the next dump
+ *        replaces it with what could be read.
+ *
+ * @param modname Name of the module
+ */
+void db_module_keep_damaged(const char *modname)
+{
+	char *filename = XASPRINTF("filename", "%s/%s_mod_%s.db", mushconf.dbhome, mushconf.mush_shortname, modname);
+	char *copyname = XASPRINTF("copyname", "%s.damaged.%ld", filename, (long)time(NULL));
+	char *buff = XMALLOC(LBUF_SIZE, "buff");
+	FILE *in = fopen(filename, "r"), *out = in ? fopen(copyname, "w") : NULL;
+	size_t got = 0;
+	bool ok = (out != NULL);
+
+	while (ok && (got = fread(buff, 1, LBUF_SIZE, in)) > 0)
+	{
+		ok = (fwrite(buff, 1, got, out) == got);
+	}
+
+	if (out != NULL && fclose(out) != 0)
+	{
+		ok = false;
+	}
+
+	if (in != NULL)
+	{
+		fclose(in);
+	}
+
+	if (ok)
+	{
+		log_write(LOG_ALWAYS, "INI", "DAMAG", "%s is damaged: what could be read is loaded, and the file is kept as %s", filename, copyname);
+	}
+	else
+	{
+		log_perror("INI", "FAIL", "Keeping a copy of damaged file", filename);
+	}
+
+	XFREE(buff);
+	XFREE(copyname);
+	XFREE(filename);
 }

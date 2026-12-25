@@ -99,9 +99,9 @@ struct mail_entry
 
 extern void set_player_folder(dbref, int);
 extern struct malias *get_malias(dbref, char *);
-extern void load_malias(FILE *);
+extern bool load_malias(FILE *);
 extern void save_malias(FILE *);
-extern void malias_read(FILE *);
+extern bool malias_read(FILE *);
 extern void malias_write(FILE *);
 extern void do_malias_chown(dbref, char *, char *);
 extern void do_malias_desc(dbref, char *, char *);

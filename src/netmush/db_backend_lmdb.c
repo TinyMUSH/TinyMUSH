@@ -549,7 +549,8 @@ int dbconvert(int argc, char *argv[])
     char *opt_conf = (char *)DEFAULT_CONFIG_FILE;
     char *opt_datadir = (char *)DEFAULT_DATABASE_HOME;
     char *opt_dbfile = (char *)DEFAULT_CONFIG_FILE;
-    char *s, *s1;
+    char *s, *s1, *path;
+    bool created;
     FILE *f;
     MODULE *mp;
     void (*modfunc)(FILE *);
@@ -593,7 +594,7 @@ int dbconvert(int argc, char *argv[])
     setflags = 0;
     clrflags = 0;
 
-    while ((c = getopt_long(argc, argv, "f:Cd:D:q:GgKkLlMmNHPpWwXxZzo:?", long_options, &option_index)) != -1)
+    while ((c = getopt_long(argc, argv, "f:Cd:D:qGgKkLlMmNHPpWwXxZzo:?", long_options, &option_index)) != -1)
     {
         switch (c)
         {
@@ -725,20 +726,8 @@ int dbconvert(int argc, char *argv[])
 
     vattr_init();
 
-    if (init_database(argv[optind]) < 0)
-    {
-        log_write_raw(1, "Can't open database file\n");
-        exit(EXIT_FAILURE);
-    }
-
-    db_lock();
-
-    /* Read from current LMDB database */
-    db_read();
-    call_all_modules_nocache("db_read");
-    db_format = F_TINYMUSH;
-    db_ver = OUTPUT_VERSION;
-    db_flags = OUTPUT_FLAGS;
+    path = XASPRINTF("path", "%s.lmdb", argv[optind]);
+    created = dbconvert_read(argv[optind], path, &db_format, &db_ver, &db_flags);
 
     /* Apply conversion flags from command line */
     db_flags = (db_flags & ~clrflags) | setflags;
@@ -808,6 +797,14 @@ int dbconvert(int argc, char *argv[])
     db_unlock();
     db_sync_attributes();
     dddb_close();
+
+    if (created && (!do_write || !do_output_lmdb))
+    {
+        /* Only used to convert a flatfile to another one */
+        dbconvert_remove(path);
+    }
+
+    XFREE(path);
     exit(EXIT_SUCCESS);
 }
 

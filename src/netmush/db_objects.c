@@ -1280,7 +1280,11 @@ int init_database(char *dbfile)
     }
 
     dddb_setfile(dbfile);
-    dddb_init();
+
+    if (dddb_init() != 0)
+    {
+        return -1;
+    }
     
     /*
      * Log database backend and location
@@ -1410,6 +1414,14 @@ void dump_restart_db(void)
     dbf = XASPRINTF("dbf", "%s/%s.db.RESTART", mushconf.dbhome, mushconf.mush_shortname);
     log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Restart DB: %s", dbf);
     f = fopen(dbf, "w");
+
+    if (f == NULL)
+    {
+        log_perror("WIZ", "RSTRT", "Writing restart DB", dbf);
+        XFREE(dbf);
+        return;
+    }
+
     XFREE(dbf);
     fprintf(f, "+V%d\n", version);
     fprintf(f, "%d\n", (int)sock);
