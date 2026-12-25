@@ -18,6 +18,7 @@ Tests:
     channels     channels, their members, damaged channel files
     dbconvert    exports, imports, and flatfiles which must be refused
     commands     commands and functions which crashed or skipped a permission
+    program      @program and @quitprogram
     regression   all the scripts/*.conf files (needs telnetlib3)
 
 A test also fails if the server stops, hangs, or if AddressSanitizer reports an
@@ -1081,6 +1082,66 @@ def test_commands(new_server, checks):
     checks.check("@wipe by God", "<>" in found, found)
 
 
+def test_program(new_server, checks):
+    server = new_server("program")
+    wizard, joe = players(server, "Joe")
+
+    def start(command, client=joe):
+        """Start a program, then wait for its prompt."""
+        wizard.run(command)
+        client.read_until(b"> \xff\xf9")
+
+    def answer(line, expected, client=joe, end=b"\n"):
+        client.send(line)
+        checks.check(f"{line}: {expected}", expected.encode() in client.read_until(end))
+
+    def normal(name, client=joe):
+        checks.check(f"{name}: not in a program", "normal" in client.run("think normal"))
+
+    wizard.run("&ONE me=@pemit %#=<%0> by %N, run by %!")
+    start("@program *Joe=me/ONE")
+    answer("some words, [add(1,2)] %#", "<some words, [add(1,2)] %#> by Joe, run by #1")
+    normal("after the answer")
+
+    # The attribute is the one of the start, and '|' runs a normal command
+    start("@program *Joe=me/ONE:Question")
+    wizard.run("&ONE me=@pemit %#=changed <%0>")
+    answer("|think piped", "piped", end=b"> \xff\xf9")
+    answer("first", "<first> by Joe")
+
+    # Programs can follow each other, and keep the registers
+    wizard.run("&START me=think setq(0,kept)[setq(name,too)];@program *Joe=me/TWO")
+    wizard.run("&TWO me=@pemit %#=<%q0 %q<name> %0>;@program %#=me/ONE")
+    start("@trigger me/START")
+    answer("a", "<kept too a>", end=b"> \xff\xf9")
+    answer("b", "changed <b>")
+    normal("after two programs")
+
+    start("@program *Joe=me/ONE")
+    joe.send("|@quitprogram")
+    normal("after @quitprogram")
+
+    # All the connections of a player are in the same program
+    second = Client(server, ("Joe", "Same12-pass"))
+    second.run("think ready")
+    start("@program *Joe=me/ONE")
+    second.read_until(b"> \xff\xf9")
+    answer("c", "changed <c>", second)
+    normal("first connection")
+    normal("second connection", second)
+
+    # The object that waits for the answer no longer exists
+    wizard.run("@create Quiz")
+    wizard.run("@set Quiz=wizard")
+    wizard.run("&ONE Quiz=@pemit %#=never")
+    start("@force Quiz=@program *Joe=me/ONE")
+    wizard.run("@destroy/instant Quiz")
+    wizard.run("@dbck")
+    joe.send("d")
+    normal("without its object")
+    server.stop()
+
+
 def regression_test(config):
     def test(new_server, checks):
         server = new_server("main")
@@ -1115,6 +1176,7 @@ TESTS = {
     "channels": test_channels,
     "dbconvert": test_dbconvert,
     "commands": test_commands,
+    "program": test_program,
 }
 
 
