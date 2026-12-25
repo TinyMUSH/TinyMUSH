@@ -103,6 +103,27 @@ static inline void *__xalloc_aligned(size_t size)
 }
 
 /**
+ * @brief Write the end marker of a tracked buffer.
+ *
+ * The marker directly follows the buffer, so its address is not aligned.
+ */
+static inline void __xmagic_set(MEMTRACK *mtrk)
+{
+	const uint64_t magic = XMAGIC;
+	memcpy(mtrk->magic, &magic, sizeof(magic));
+}
+
+/**
+ * @brief Tell if the end marker of a tracked buffer is intact.
+ */
+static inline bool __xmagic_ok(const MEMTRACK *mtrk)
+{
+	uint64_t magic;
+	memcpy(&magic, mtrk->magic, sizeof(magic));
+	return magic == XMAGIC;
+}
+
+/**
  * Allocation functions
  *
  */
@@ -151,9 +172,9 @@ void *__xmalloc(size_t size, const char *file, int line, const char *function, c
 				mtrk->function = function;
 				mtrk->var = var;
 				mtrk->next = mushstate.raw_allocs;
-				mtrk->magic = (uint64_t *)((char *)mtrk->bptr + size);
+				mtrk->magic = (char *)mtrk->bptr + size;
 				mushstate.raw_allocs = mtrk;
-				*(mtrk->magic) = XMAGIC;
+				__xmagic_set(mtrk);
 				xlogalloc(LOG_MALLOC, "MEM", "TRACE", "%s[%d]%s:%s Alloc %ld bytes", mtrk->file, mtrk->line, mtrk->function, mtrk->var, mtrk->size);
 				return mtrk->bptr;
 			}
@@ -333,7 +354,7 @@ int __xcheck(void *ptr)
 			{
 				if ((ptr >= (void *)curr->bptr) && (ptr < (void *)curr->magic))
 				{
-					if (*(curr->magic) == XMAGIC)
+					if (__xmagic_ok(curr))
 					{
 						return 1;
 					}
@@ -373,7 +394,7 @@ int __xfree(void *ptr)
 		{
 			if ((ptr >= (void *)curr->bptr) && (ptr < (void *)curr->magic))
 			{
-				if (*curr->magic != XMAGIC)
+				if (!__xmagic_ok(curr))
 				{
 					overrun = 1;
 				}

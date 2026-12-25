@@ -99,6 +99,8 @@ extern void bsd_socket_nonblocking_set(int s);
 extern void bsd_dns_status_check(dbref player, dbref cause, int key);
 extern MSGQ_DNSRESOLVER bsd_dns_message_create_request(const char *addr);
 extern void *bsd_dns_resolver_thread_main(void *args);
+extern void bsd_dns_start(void);
+extern void bsd_dns_queue_remove(void);
 
 /* command.c */
 extern void init_cmdtab(void);

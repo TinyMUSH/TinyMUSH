@@ -18,6 +18,7 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <errno.h>
 #include <signal.h>
 #include <unistd.h>
 #include <sys/wait.h>
@@ -48,21 +49,21 @@ static inline void _bsd_signal_log(const char *signame);
  * @note Modifies global state through mushstate flags
  * @note Some signals trigger coordinated shutdown or restart
  * @note Called automatically by signal handling system
- * @note Thread safety: Conforms to async-signal-safe requirements
+ * @note Signals can interrupt any code, even malloc(). Except for fatal signals,
+ *       this handler only sets flags. The main loop does the work.
  */
 static void _bsd_signal_handler(int sig)
 {
 	const char *signames[] = {"SIGZERO", "SIGHUP", "SIGINT", "SIGQUIT", "SIGILL", "SIGTRAP", "SIGABRT", "SIGEMT", "SIGFPE", "SIGKILL", "SIGBUS", "SIGSEGV", "SIGSYS", "SIGPIPE", "SIGALRM", "SIGTERM", "SIGURG", "SIGSTOP", "SIGTSTP", "SIGCONT", "SIGCHLD", "SIGTTIN", "SIGTTOU", "SIGIO", "SIGXCPU", "SIGXFSZ", "SIGVTALRM", "SIGPROF", "SIGWINCH", "SIGLOST", "SIGUSR1", "SIGUSR2"};
 	int i = 0;
 	pid_t child = 0;
-	char *s = NULL;
+	int saved_errno = errno;
 	int stat = 0;
 
 	switch (sig)
 	{
-	case SIGUSR1: /* Normal restart now */
-		_bsd_signal_log(signames[sig]);
-		do_restart(GOD, GOD, 0);
+	case SIGUSR1: /* Normal restart soon */
+		mushstate.restart_flag = 1;
 		break;
 
 	case SIGUSR2: /* Dump a flatfile soon */
@@ -86,7 +87,7 @@ static void _bsd_signal_handler(int sig)
 		break;
 
 	case SIGHUP: /* Dump database soon */
-		_bsd_signal_log(signames[sig]);
+		mushstate.dump_signal_flag = 1;
 		mushstate.dump_counter = 0;
 		break;
 
@@ -98,19 +99,12 @@ static void _bsd_signal_handler(int sig)
 		mushstate.shutdown_flag = 1;
 		break;
 
-	case SIGTERM: /* Graceful shutdown with full database dump */
+	case SIGTERM: /* Graceful shutdown with full database dump, soon */
 #ifdef SIGXCPU
 	case SIGXCPU:
 #endif
-		_bsd_signal_panic_check(sig);
-		_bsd_signal_log(signames[sig]);
-		raw_broadcast(0, "GAME: Caught signal %s, shutting down gracefully.", signames[sig]);
-		al_store();								/* Persist any in-memory attribute list before exit */
-		dump_database_internal(DUMP_DB_NORMAL); /* Use normal dump for graceful shutdown */
-		s = XASPRINTF("s", "Caught signal %s", signames[sig]);
-		write_status_file(NOTHING, s);
-		XFREE(s);
-		exit(EXIT_SUCCESS);
+		mushstate.shutdown_signal = sig;
+		mushstate.shutdown_flag = 1;
 		break;
 
 	case SIGILL: /* Panic save + restart now, or coredump now */
@@ -130,6 +124,7 @@ static void _bsd_signal_handler(int sig)
 	case SIGSYS:
 #endif
 		_bsd_signal_panic_check(sig);
+		bsd_dns_queue_remove();
 		_bsd_signal_log(signames[sig]);
 		bsd_status_report();
 
@@ -172,6 +167,7 @@ static void _bsd_signal_handler(int sig)
 
 	case SIGABRT: /* Coredump now */
 		_bsd_signal_panic_check(sig);
+		bsd_dns_queue_remove();
 		_bsd_signal_log(signames[sig]);
 		bsd_status_report();
 		_bsd_signal_disable();
@@ -182,6 +178,7 @@ static void _bsd_signal_handler(int sig)
 
 	/* Signal handler is persistent with sigaction(), no need to re-register */
 	mushstate.panicking = 0;
+	errno = saved_errno;
 	return;
 }
 

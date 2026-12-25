@@ -1,7 +1,7 @@
 name: Server Tests
 
 # What the regression configs cannot check: malformed input, passwords, closed
-# connections and --load-flatfile, with AddressSanitizer and every build option.
+# connections, shutdown and --load-flatfile, with AddressSanitizer and every build option.
 
 on:
   push:

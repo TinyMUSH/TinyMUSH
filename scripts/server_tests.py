@@ -11,6 +11,7 @@ Tests:
     passwords    old password formats, conversion, password changes
     connections  connections closed by QUIT, @boot or a piped command
     flatfile     --load-flatfile with good, missing, invalid and truncated files
+    shutdown     SIGTERM, restarts and crashes: nothing lost, nothing left behind
     regression   all the scripts/*.conf files (needs telnetlib3)
 
 A test also fails if the server stops, hangs, or if AddressSanitizer reports an
@@ -124,13 +125,6 @@ class Server:
         if self.process.poll() is not None:
             raise Failure(f"server stopped by itself (status {self.process.returncode})")
 
-        # Known bug: the server saves its database inside the SIGTERM handler,
-        # and can hang if the signal interrupts a memory allocation. Wait until
-        # it has nothing left to do. Remove this once the handler is fixed.
-        idle = Client(self)
-        idle.send("WHO")
-        idle.read_until(WHO_END)
-        time.sleep(0.05)
         self.process.terminate()
 
         try:
@@ -155,6 +149,11 @@ class Server:
                 os.kill(pid, signal.SIGKILL)
         except (OSError, ValueError):
             pass
+
+    def pid(self):
+        """The current process: it changes when the server restarts itself."""
+        with open(os.path.join(self.dir, "netmush.pid"), encoding="ascii") as f:
+            return int(f.read())
 
     def sanitizer_errors(self):
         errors = set()
@@ -282,6 +281,15 @@ def test_escapes(new_server, checks):
             checks.check(f"say with {flag} {bad!r}", True)
 
         client.close()
+
+    client = god(server)
+
+    for command in ("&NOTE me=", "@doing "):
+        for bad in BAD_ESCAPES:
+            client.run(f"{command}ab{bad}")
+            checks.check(f"{command} {bad!r}", True)
+
+    client.close()
 
     for function in FUNCTIONS:
         client = god(server)
@@ -561,6 +569,84 @@ def test_flatfile(new_server, checks):
         server.stop()
 
 
+def wait_for(condition):
+    """Wait until condition() is true. Returns false if it never is."""
+    end = time.time() + TIMEOUT
+
+    while time.time() < end:
+        try:
+            if condition():
+                return True
+        except (OSError, ValueError):
+            pass
+
+        time.sleep(0.05)
+
+    return False
+
+
+def message_queues(pid):
+    """Permissions of the System V message queues used by a process (Linux only)."""
+    with open("/proc/sysvipc/msg", encoding="ascii") as f:
+        rows = [line.split() for line in f][1:]
+
+    return [row[2] for row in rows if str(pid) in row[5:7]]
+
+
+def test_shutdown(new_server, checks):
+    server = new_server("main")
+
+    # Stop the server while it handles a disconnection: it must neither hang
+    # nor lose the last change.
+    for i in range(20):
+        client = god(server)
+        queues = message_queues(server.process.pid)
+        client.run(f"&NOTE me=change {i}")
+        client.close()
+        time.sleep(i % 5 / 1000)
+        server.stop()
+        checks.check("one private message queue", queues == ["600"], str(queues))
+        checks.check("queue removed after SIGTERM", not message_queues(server.process.pid))
+        server.start()
+        client = god(server)
+        checks.check("last change saved", f"v=change {i}" in client.run("think v=[get(me/NOTE)]"))
+        client.close()
+
+    # Connections survive a restart, but the server gets a new process.
+    client = god(server)
+
+    for name, restart in (("SIGUSR1", lambda: os.kill(server.pid(), signal.SIGUSR1)),
+                          ("@restart", lambda: client.send("@restart"))):
+        client.run(f"&NOTE me=before {name}")
+        old = server.pid()
+        restart()
+        client.read_until(b"Restart finished.")
+        checks.check(f"{name}: change saved", f"v=before {name}" in client.run("think v=[get(me/NOTE)]"))
+        checks.check(f"{name}: old queue removed", not message_queues(old))
+        god(server).close()
+        queues = message_queues(server.pid())
+        checks.check(f"{name}: new queue", queues == ["600"], str(queues))
+
+    old = server.pid()
+    os.kill(old, signal.SIGHUP)
+    checks.check("SIGHUP", "v=here" in client.run("think v=here"))
+    client.send("@shutdown")
+    checks.check("@shutdown", wait_for(lambda: not os.path.exists(f"/proc/{old}")))
+    checks.check("queue removed after @shutdown", not message_queues(old))
+
+    # After a crash, the server starts again by itself.
+    server.start()
+    god(server).close()
+    old = server.pid()
+    checks.check("queue before the crash", message_queues(old) == ["600"])
+    os.kill(old, signal.SIGSEGV)
+    checks.check("restart after a crash", wait_for(lambda: server.pid() != old))
+    server.process.wait(TIMEOUT)
+    client = god(server)
+    checks.check("queue removed after a crash", not message_queues(old))
+    client.close()
+
+
 def regression_test(config):
     def test(new_server, checks):
         server = new_server("main")
@@ -588,6 +674,7 @@ TESTS = {
     "passwords": test_passwords,
     "connections": test_connections,
     "flatfile": test_flatfile,
+    "shutdown": test_shutdown,
 }
 
 

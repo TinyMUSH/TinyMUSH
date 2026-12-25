@@ -19,6 +19,10 @@
 #include "prototypes.h"
 
 #include <errno.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdlib.h>
+#include <unistd.h>
 #include <string.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -102,15 +106,8 @@ MSGQ_DNSRESOLVER bsd_dns_message_create_request(const char *addr)
  */
 void *bsd_dns_resolver_thread_main(void *args)
 {
-	int msgq_id = *((int *)args);
+	int msgq_id = msgq_Id;
 	MSGQ_DNSRESOLVER request_msg;
-
-	/* Verify the message queue is valid */
-	if (msgq_id <= 0)
-	{
-		log_perror("DNS", "FAIL", "bsd_dns_resolver_thread_main", "Invalid message queue ID");
-		return NULL;
-	}
 
 	/* Main processing loop */
 	while(true)
@@ -176,11 +173,70 @@ void *bsd_dns_resolver_thread_main(void *args)
 		}
 	}
 
-	/* Cleanup: Remove the message queue */
-	msgctl(msgq_id, IPC_RMID, NULL);
-	log_write(LOG_STARTUP, "DNS", "STOP", "DNS resolver thread exiting");
-
 	return NULL;
+}
+
+/** @brief Process that owns the message queue. Children must not remove it. */
+static pid_t msgq_owner = 0;
+
+/**
+ * @brief Create the message queue and start the DNS resolver thread.
+ *
+ * Without them the server still runs, but hostnames are not resolved.
+ */
+void bsd_dns_start(void)
+{
+	pthread_t thread;
+	sigset_t blocked, previous;
+	int err;
+
+	/* Only this process uses the queue: it needs no key, and no other access. */
+	msgq_Id = msgget(IPC_PRIVATE, 0600 | IPC_CREAT);
+
+	if (msgq_Id == -1)
+	{
+		log_perror("DNS", "FAIL", "bsd_dns_start", "msgget");
+		return;
+	}
+
+	msgq_owner = getpid();
+
+	/* Signals are for the main thread, they must wake up its select(). Those of
+	 * a crash stay enabled: they concern the thread that caused them. */
+	sigfillset(&blocked);
+	sigdelset(&blocked, SIGSEGV);
+	sigdelset(&blocked, SIGBUS);
+	sigdelset(&blocked, SIGILL);
+	sigdelset(&blocked, SIGFPE);
+	sigdelset(&blocked, SIGABRT);
+	pthread_sigmask(SIG_SETMASK, &blocked, &previous);
+	err = pthread_create(&thread, NULL, bsd_dns_resolver_thread_main, NULL);
+	pthread_sigmask(SIG_SETMASK, &previous, NULL);
+
+	if (err)
+	{
+		log_write(LOG_ALWAYS, "DNS", "FAIL", "Cannot start the DNS resolver thread: %s", strerror(err));
+		bsd_dns_queue_remove();
+		return;
+	}
+
+	/* A lookup can take a long time: nothing waits for the end of the thread. */
+	pthread_detach(thread);
+}
+
+/**
+ * @brief Remove the message queue, which also ends the DNS resolver thread.
+ *
+ * The system keeps the queue after the end of the process, so this must be
+ * called before each exit or restart. Safe to call from a signal handler.
+ */
+void bsd_dns_queue_remove(void)
+{
+	if (msgq_Id != -1 && msgq_owner == getpid())
+	{
+		msgctl(msgq_Id, IPC_RMID, NULL);
+		msgq_Id = -1;
+	}
 }
 
 /**
