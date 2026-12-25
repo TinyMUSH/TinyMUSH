@@ -3598,6 +3598,21 @@ int main(int argc, char *argv[])
 		exit(EXIT_FAILURE);
 	}
 
+	/*
+	 * Reserve the port before touching the database, and while we can still
+	 * return an error. After a restart, the socket is already open.
+	 */
+	if (!mushstate.restarting)
+	{
+		sock = bsd_socket_create(mushconf.port);
+
+		if (sock < 0)
+		{
+			log_write(LOG_ALWAYS, "INI", "FATAL", "Cannot open port %d. Is another server using it?", mushconf.port);
+			exit(EXIT_FAILURE);
+		}
+	}
+
 	handlestartupflatfiles(HANDLE_FLAT_KILL);
 	handlestartupflatfiles(HANDLE_FLAT_CRASH);
 
