@@ -694,11 +694,11 @@ void al_destroy(dbref thing)
  * @param owner DBref of owner
  * @param flags Flags
  * @param atr   Attribute numbrer
- * @return char*
+ * @return char* iattr itself if there is nothing to encode, or a new string
  */
 char *atr_encode(char *iattr, dbref thing, dbref owner, int flags, int atr)
 {
-    char *attr = XMALLOC(MBUF_SIZE, "attr");
+    char *attr = NULL;
 
     /**
      * If using the default owner and flags (almost all attributes will),
@@ -719,7 +719,8 @@ char *atr_encode(char *iattr, dbref thing, dbref owner, int flags, int atr)
         owner = Owner(thing);
     }
 
-    XSNPRINTF(attr, MBUF_SIZE, "%c%d:%d:%s", ATR_INFO_CHAR, owner, flags, iattr);
+    attr = XMALLOC(LBUF_SIZE, "attr");
+    XSNPRINTF(attr, LBUF_SIZE, "%c%d:%d:%s", ATR_INFO_CHAR, owner, flags, iattr);
     return (attr);
 }
 
@@ -1126,7 +1127,12 @@ void atr_add(dbref thing, int atr, char *buff, dbref owner, int flags)
     {
         tbuff = atr_encode(buff, thing, owner, flags, atr);
         atr_add_raw(thing, atr, tbuff);
-        XFREE(tbuff);
+
+        /* Without owner and flags, this is the buffer of the caller */
+        if (tbuff != buff)
+        {
+            XFREE(tbuff);
+        }
     }
 }
 

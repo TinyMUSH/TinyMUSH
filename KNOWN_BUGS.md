@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 25, 2026, for v4.0.0.897.
+Last review: December 25, 2026, for v4.0.0.901.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.897, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.901, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -36,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.901
+- **Long attributes were cut to about 500 characters** when they had a flag, or another owner than their object: after `@set me/NOTE=no_command`, `@lock me/NOTE` or `&NOTE player=text` by a wizard, for example. The text that was cut before the upgrade cannot be recovered, except from a backup.
+- **Security**: `@edit`, `@clone` and `@mvattr` used the text of an attribute after its memory was freed. `@edit` showed a wrong text, the second copy made by `@mvattr me=a,b,c` was wrong, and a player who can build could corrupt the memory of the server with `@clone`.
+- The server lost a little memory each time an attribute was set.
 
 ### v4.0.0.897
 - **Security**: the server stopped when it read, from a file, a lock on an attribute whose name starts with `_`, such as `@lock box=_KEY:gold`. Any player could so make the flatfile of a game impossible to load, and the owner of a channel could prevent the server from starting again. The files that were already written can now be read.
