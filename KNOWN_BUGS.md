@@ -37,6 +37,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
+### Next version
+- **`home` was refused as a destination** since December 2025: `@link exit=home`, `@link room=home` and `@open exit=home` answered "That's not a valid object." The old links to home still worked.
+- A room with its dropto set to home wrote a false "BUG" line in the log for each object dropped there.
+
 ### v4.0.0.910
 - **`log suspect_commands` recorded the commands of all the players**, and not only of those set SUSPECT. `log all_commands` recorded nothing. Each one now does what the help says.
 - If you used `log suspect_commands`, the old log files contain the commands of everybody, including the passwords typed with `@password`. Delete those that you do not need.
