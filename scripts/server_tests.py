@@ -29,6 +29,7 @@ Tests:
     attributes   long attributes, with a flag, a lock or another owner
     owners       names, aliases, locks, owners and zones
     charges      @charges and @runout
+    inheritance  names, inheritance and lists of attributes
     building     creation, copy, links and destruction of objects
     linkhome     exits and droptos that lead to HOME
     network      colors, announcements, WHO, @boot/port, idle players
@@ -2292,6 +2293,147 @@ def test_building(new_server, checks):
     server.stop()
 
 
+def test_inheritance(new_server, checks):
+    """Attributes in the database: names, inheritance, lists of attributes, and after a restart."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_max 100000\nparent_recursion_limit 3\npropdir_limit 2\n"
+               "attr_type _SEE_* visual\nattr_type _KEEP_* no_inherit\n")
+    server.start()
+    wizard, joe, ann = players(server, "Joe", "Ann")
+
+    def run(client, command, *texts):
+        found = client.run(command)
+        checks.check(command[:80], all(text in found for text in texts), repr(found[-300:]))
+
+    def equal(command, expected, client=joe):
+        run(client, f"think <[{command}]>", f"<{expected}>")
+
+    def says(client, command, text):
+        """Run a command of an object: its answer comes from the queue, about one second later."""
+        found = client.run(command)
+
+        for _ in range(30):
+            if text in found:
+                return True
+
+            time.sleep(0.1)
+            found += client.run("think waiting")
+
+        return False
+
+    for name in ("Base", "Middle", "Leaf", "Deep", "Dir1", "Dir2", "Dir3", "Case"):
+        run(joe, f"@create {name}", f"{name} created")
+
+    # Names: upper case, limited length, flags of the matching pattern
+    run(joe, "&mixedCase Base=one", "Set.")
+    equal("get(Base/MIXEDCASE)]|[lattr(Base)", "one|MIXEDCASE")
+    long_name = "N" * 60
+    joe.run(f"&{long_name} Case=long")
+    joe.run(f"&{long_name}X Case=longer")
+    found = joe.run("think <[lattr(Case)]>")
+    checks.check("long names", "<N" in found, repr(found))
+    joe.run("@wipe Case")
+    run(joe, "&_SEE_ME Base=shown", "Set.")
+    run(joe, "drop Base", "Dropped.")
+    wizard.run("@tel *Ann=[loc(*Joe)]")
+    equal("get(Base/_SEE_ME)", "shown", ann)
+    equal("get(Base/MIXEDCASE)", "", ann)
+    run(joe, "get Base", "Taken.")
+
+    # Inheritance: parents, private attributes, limit of levels
+    for child, parent in (("Middle", "Base"), ("Leaf", "Middle"), ("Deep", "Leaf")):
+        run(joe, f"@parent {child}={parent}", "Parent set.")
+
+    run(joe, "&_KEEP_ME Base=private", "Set.")
+    run(joe, "&HIDE Base=hidden", "Set.")
+    run(joe, "@set Base/HIDE=no_inherit", "Set.")
+    equal("get(Leaf/MIXEDCASE)]|[get(Leaf/HIDE)]|[get(Leaf/_KEEP_ME)]|[get(Base/HIDE)", "one|||hidden")
+    equal("get(Deep/MIXEDCASE)", "")
+    equal("hasattr(Leaf,MIXEDCASE)]|[hasattrp(Leaf,MIXEDCASE)]|[hasattrp(Leaf,HIDE)", "0|1|0")
+    run(joe, "&MIXEDCASE Middle=two", "Set.")
+    equal("get(Leaf/MIXEDCASE)]|[xget(Base,MIXEDCASE)", "two|one")
+    run(joe, "&MIXEDCASE Middle=", "Set.")
+    equal("get(Leaf/MIXEDCASE)", "one")
+
+    # Property directories: after the parents, in order, two at most
+    for number in (1, 2, 3):
+        run(joe, f"&P{number} Dir{number}=from {number}", "Set.")
+        run(joe, f"&PALL Dir{number}=first {number}", "Set.")
+
+    directories = {name: re.search(r"<(#\d+)>", joe.run(f"think <[num({name})]>")).group(1) for name in ("Dir1", "Dir2", "Dir3", "Middle")}
+    run(joe, f"@propdir Leaf={directories['Dir1']} {directories['Dir2']} {directories['Dir3']}", "Propdir limit exceeded.", "Set.")
+    equal("get(Leaf/P1)]|[get(Leaf/P2)]|[get(Leaf/P3)]|[get(Leaf/PALL)", "from 1|from 2||first 1")
+    equal("hasattrp(Leaf,P2)]|[hasattrp(Leaf,P3)", "1|0")
+    run(joe, "&PALL Base=parent first", "Set.")
+    equal("get(Leaf/PALL)", "parent first")
+    run(joe, "@propdir Leaf=", "Set.")
+    equal("get(Leaf/P1)", "")
+
+    # A long list of attributes, whose numbers take two bytes
+    count = 300
+
+    for number in range(count):
+        joe.run(f"&LIST_{number} Case=value {number}")
+
+    equal("words(lattr(Case))]|[get(Case/LIST_0)]|[get(Case/LIST_299)", f"{count}|value 0|value 299")
+
+    for number in range(0, count, 3):
+        joe.run(f"&LIST_{number} Case=")
+
+    equal("words(lattr(Case))]|[get(Case/LIST_0)]|[get(Case/LIST_298)", "200||value 298")
+    run(joe, "@set Case/LIST_1=visual", "Set.")
+    run(joe, "@clone/inventory Case=Copy", "cloned as Copy")
+    equal("words(lattr(Copy))]|[get(Copy/LIST_298)]|[flags(Copy/LIST_1)", "200|value 298|V")
+
+    # Owners of the attributes when the object changes owner
+    run(joe, "&LOCKED Copy=mine", "Set.")
+    run(joe, "&FREE Copy=yours", "Set.")
+    run(joe, "@lock Copy/LOCKED", "Attribute locked.")
+    wizard.run("@chown [locate(*Joe,Copy,i)]=*Ann")
+    wizard.run("@tel [locate(*Joe,Copy,i)]=*Ann")
+    equal("name(owner(Copy/LOCKED))]|[name(owner(Copy/FREE))]|[get(Copy/LIST_298)", "Joe|Ann|value 298", ann)
+    run(ann, "@wipe Copy", "Wiped")
+    equal("lattr(Copy)", "LOCKED", ann)
+
+    # Flags that follow an attribute
+    for name, flag in (("startup", "has_startup"), ("daily", "has_daily"), ("listen", "has_listen"), ("speechformat", "speechmod"),
+                       ("forwardlist", "has_forwardlist"), ("propdir", "has_propdir")):
+        value = directories["Dir1"] if name in ("forwardlist", "propdir") else "text"
+        joe.run(f"@{name} Middle={value}")
+        equal(f"hasflag({directories['Middle']},{flag})", 1, wizard)
+        joe.run(f"@{name} Middle=")
+        equal(f"hasflag({directories['Middle']},{flag})", 0, wizard)
+
+    # A command on an object, and the attributes that are not commands
+    run(joe, "&CMD Leaf=$greet *:@pemit %#=Hello %0", "Set.")
+    run(joe, "@set Leaf=commands", "Set.")
+    run(joe, "@set Leaf=!halt")
+    checks.check("command", says(joe, "greet you", "Hello you"), "no answer")
+    run(joe, "@set Leaf/CMD=no_command", "Set.")
+    run(joe, "greet you", "Huh?")
+
+    # Everything again, after a restart
+    def everything(title):
+        found = joe.run("think <[words(lattr(Case))]|[get(Case/LIST_298)]|[get(Leaf/MIXEDCASE)]|[get(Base/HIDE)]|[flags(Case/LIST_1)]>")
+        checks.check(title, "<200|value 298|one|hidden|V>" in found, repr(found))
+
+    everything("before")
+    joe.run("&AFTER Case=new")
+    joe.run("&AFTER Case=")
+    everything("after a new attribute")
+
+    for client in (wizard, joe, ann):
+        client.close()
+
+    server.stop()
+    server.start()
+    joe = Client(server, ("Joe", "Same12-pass"))
+    joe.run("think ready")
+    everything("after a restart")
+    joe.close()
+    server.stop()
+
+
 def test_network(new_server, checks):
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\nidle_interval 1\nforbid_site 10.0.0.0/8\n")
@@ -2455,6 +2597,7 @@ TESTS = {
     "owners": test_owners,
     "linkhome": test_linkhome,
     "building": test_building,
+    "inheritance": test_inheritance,
     "charges": test_charges,
     "network": test_network,
     "backup": test_backup,
