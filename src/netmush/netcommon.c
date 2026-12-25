@@ -3004,18 +3004,39 @@ void process_commands(void)
 
 /* ---------------------------------------------------------------------------
  * site_check: Check for site flags in a site list.
+ *
+ * The first entry that matches decides if the site is permitted, needs a
+ * registration or is forbidden (or for the other list, if it is suspect).
+ * guest_site is another question: it is added to the answer, unless a
+ * permit_site matched before it.
  */
 
 int site_check(struct in_addr host, SITE *site_list)
 {
 	SITE *this;
 	int flag = 0;
+	bool decided = false;
 
 	for (this = site_list; this; this = this->next)
 	{
-		if ((host.s_addr & this->mask.s_addr) == this->address.s_addr)
+		if ((host.s_addr & this->mask.s_addr) != this->address.s_addr)
+		{
+			continue;
+		}
+
+		if (this->flag == H_GUEST)
+		{
+			flag |= H_GUEST;
+		}
+		else if (!decided)
 		{
 			flag |= this->flag;
+			decided = true;
+
+			if (this->flag == 0)
+			{
+				break;
+			}
 		}
 	}
 

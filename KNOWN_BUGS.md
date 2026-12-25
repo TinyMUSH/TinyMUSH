@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 25, 2026, for v4.0.0.863.
+Last review: December 25, 2026, for v4.0.0.873.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.873
+- `permit_site` and `trust_site` had no effect: a `forbid_site` for everyone also refused the permitted sites. As the help says, the first line that matches now decides. `guest_site` still applies in addition to the others, unless a `permit_site` that matches comes before it.
+- **Check the order of these lines in `netmush.conf` before you upgrade.** A `permit_site` or `register_site` placed before a `forbid_site` for the same addresses now lets them in. The same goes for a `trust_site` before a `suspect_site`.
 
 ### v4.0.0.863
 - `@program` showed its prompt, but never ran the program when the player answered.
