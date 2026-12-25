@@ -1,5 +1,8 @@
 name: Regression Test (Ubuntu)
 
+# Runs the regression configs through Telnet, like a player.
+# server-tests.yml runs them through the api module.
+
 on:
   workflow_call:
     inputs:
