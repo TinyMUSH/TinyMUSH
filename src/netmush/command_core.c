@@ -676,7 +676,7 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 
 	if (!command)
 	{
-		log_write_raw(1, "ABORT! command.c, null command in process_command().\n");
+		log_write_raw(1, "ABORT! command_core.c, null command in process_command().\n");
 		abort();
 	}
 
