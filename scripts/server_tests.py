@@ -1638,10 +1638,10 @@ guest_site 127.246.7.0/24
 register_site 127.3.17.1/32
 guest_site 127.3.17.0/24
 guest_site 127.9.0.0/16
+register_site 127.5.6.7/16
 forbid_site 0.0.0.0/0
 trust_site 127.246.5.1/32
 suspect_site 127.246.5.0/24
-forbid_site 10.1.2.3/8
 """)
     server.start()
     wizard, *_ = players(server, "Joe")
@@ -1674,15 +1674,18 @@ forbid_site 10.1.2.3/8
 
     for address, expected in (("127.0.0.1", ""), ("127.246.4.40", "R"), ("127.246.4.41", None), ("127.246.8.1", ""), ("127.3.17.1", "RG"),
                               ("127.3.17.2", None), ("127.9.1.1", None), ("127.8.1.1", None), ("127.246.6.1", "G"), ("127.246.7.1", ""),
-                              ("127.246.5.1", ""), ("127.246.5.2", "+")):
+                              ("127.246.5.1", ""), ("127.246.5.2", "+"), ("127.5.1.1", "R"), ("127.6.6.7", None)):
         expect(address, expected)
 
-    # Only the rule that can never match gets a warning
-    warnings = [line for line in read_file(os.path.join(server.dir, "output.log")).splitlines() if "never matches" in line]
-    checks.check("warning in the log", len(warnings) == 1 and "forbid_site: Warning: 10.1.2.3 with mask 255.0.0.0" in warnings[0]
-                 and "Use 10.0.0.0 " in warnings[0], repr(warnings))
-    checks.check("warning for @admin", "Use 127.8.0.0 " in wizard.run("@admin forbid_site=127.8.1.1 255.255.0.0"))
-    checks.check("no warning", "never matches" not in wizard.run("@admin forbid_site=127.8.0.0/16"))
+    # The mask applies to the address of the rule too, with a warning
+    warnings = [line for line in read_file(os.path.join(server.dir, "output.log")).splitlines() if "applies to the whole network" in line]
+    checks.check("warning in the log", len(warnings) == 1 and "register_site: Warning: 127.5.6.7 with mask 255.255.0.0" in warnings[0]
+                 and "network 127.5.0.0." in warnings[0], repr(warnings))
+    expect("127.7.2.2", None)
+    checks.check("warning for @admin", "network 127.7.0.0." in wizard.run("@admin permit_site=127.7.1.1 255.255.0.0"))
+    expect("127.7.2.2", "")
+    checks.check("no warning", "Warning" not in wizard.run("@admin forbid_site=127.7.0.0/16"))
+    expect("127.7.2.2", None)
 
     # What @admin adds comes first
     wizard.run("@admin permit_site=127.8.1.1/32")

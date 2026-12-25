@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 25, 2026, for v4.0.0.874.
+Last review: December 25, 2026, for v4.0.0.875.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -37,10 +37,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### v4.0.0.874
+### v4.0.0.875
 - `permit_site` and `trust_site` had no effect: a `forbid_site` for everyone also refused the permitted sites. As the help says, the first line that matches now decides. `guest_site` still applies in addition to the others, unless a `permit_site` that matches comes before it.
 - **Check the order of these lines in `netmush.conf` before you upgrade.** A `permit_site` or `register_site` placed before a `forbid_site` for the same addresses now lets them in. The same goes for a `trust_site` before a `suspect_site`.
-- A site rule that can never match, such as `forbid_site 10.1.2.3/8` instead of `10.0.0.0/8`, now gives a warning in the log or to the wizard who adds it. The rule itself still has no effect, although `wizhelp site lists` says that the mask also applies to its address.
+- A site rule whose address goes beyond its mask, such as `forbid_site 10.1.2.3/8`, never matched any site. As the help says, the mask now also applies to the address of the rule: this one covers the whole network 10.0.0.0. A warning in the log, or to the wizard who adds the rule, says so. **Check these rules too before you upgrade**, above all `permit_site` and `trust_site`.
 
 ### v4.0.0.863
 - `@program` showed its prompt, but never ran the program when the player answered.
