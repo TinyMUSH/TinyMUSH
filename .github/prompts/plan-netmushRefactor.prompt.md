@@ -1,169 +1,100 @@
-## Plan: Refactorisation incrementale de src/netmush (analyse complete)
+## Plan : refactorisation incrémentale de src/netmush
 
-Ce plan est base sur une analyse de tous les sources declares dans NETMUSH_SOURCES.
+Mis à jour le 25 décembre 2026, après la v4.0.0.877.
 
-- Total sources C analyses: 124
-- Sources > 1000 lignes: 26
-- Plus gros modules individuels: game.c (3915), ansi.c (3818), netcommon.c (3298), db_flatfile.c (2334), set.c (2020), command_admin.c (1996), create.c (1782), db_attributes.c (1713), walkdb.c (1703), db_objects.c (1657), alloc.c (1548)
-- Familles les plus volumineuses (somme par prefixe): a recalculer en continu apres chaque lot de refactor.
+**Objectif :** des fichiers qui ont chacun un rôle précis, sans changement de comportement visible. La taille est un indice, pas un but : environ 1000 lignes par fichier, sauf si le contenu est une table ou forme un tout.
 
-Objectif: modulariser sans changement de comportement observable, en priorisant la reduction des gros fichiers et la baisse du couplage progressif.
+## Règles
 
-## Etat d avancement (2026-03-22) - MIS A JOUR
+1. **Déplacer sans modifier.** Un commit qui déplace du code ne fait rien d'autre. Un nettoyage, un renommage ou un correctif va dans un autre commit.
+2. **Une branche et une PR par fichier découpé.**
+3. **Garder les fonctions publiques** : même nom, mêmes paramètres, déclaration dans `prototypes.h`, sous le nom du nouveau fichier.
+4. **Garder `static` ce qui l'est.** Une fonction interne suit celles qui l'utilisent. Si deux nouveaux fichiers en ont besoin, revoir d'abord le découpage.
+5. **Supprimer l'ancienne copie dans le même commit.** `command.c` est resté 11 mois à côté de ses quatre remplaçants, sans être compilé, avec des failles corrigées seulement dans les nouveaux.
+6. **Un bogue trouvé en chemin** est noté, puis corrigé à part, avec un test.
+7. Ajouter chaque nouveau fichier à `NETMUSH_SOURCES` dans `src/netmush/CMakeLists.txt`. Nom : `module_composant.c`.
 
-- Validation branches: toutes les branches locales restantes (hors master et gh-pages) sont deja incluses dans origin/master.
-- Revalidation technique complete: ./rebuild.sh OK (build + redemarrage), avec un warning preexistant dans create.c sur const char * -> char *.
-- Phase 1 avancee:
-  - funstring.c est sous 1000 lignes (971) avec modules funstring_check.c, funstring_search.c, funstring_format.c.
-  - funmath.c est passe sous 1000 lignes (811) via funmath_compare.c, funmath_arith.c, funmath_bitwise.c.
-  - funmisc.c est sous 1000 lignes (906).
-  - funstring_format.c est passe sous 1000 lignes (596) via extraction de funstring_border.c (382) et funstring_align.c (760).
-  - funiter.c est passe sous 1000 lignes (611) via extraction de funiter_apply.c (559) et funiter_compose.c (460).
-  - funlist.c est passe sous 1000 lignes (978) via extraction de funlist_utils.c (218): autodetect_list, get_list_type, validate_list_args, dbnum.
-  - funlist_advanced.c est passe sous 1000 lignes (815) via extraction de funlist_filter.c (482): fun_elements, fun_exclude.
-- Phase 2 avancee:
-  - object.c est sous 1000 lignes (851), avec object_utils.c (202) et object_check.c (1120).
-  - predicates.c est sous 1000 lignes (642), avec predicates_eval.c (1352) et predicates_*.c.
-  - look.c est passe sous 1000 lignes (936) avec look_pretty.c (485).
-  - look_content.c est passe sous 1000 lignes (562) via extraction de look_sweep.c (313) et look_decomp.c (281).
-- Evaluation:
-  - eval.c est passe sous 1000 lignes (714) via extraction de eval_subst.c (536): _eval_expand_percent() (handler de substitution %-).
-  - eval est maintenant totalement module: eval_parse.c, eval_regs.c, eval_tcache.c, eval_gender.c, eval_subst.c.
+## Vérification de chaque étape
 
-Prochaine etape naturelle:
-1. Traiter set.c (2020) et create.c (1782) (Phase 2).
-2. Traiter db_flatfile.c (2334), db_attributes.c (1713), db_objects.c (1657), walkdb.c (1703) (Phase 3).
-3. Traiter game.c (3915), ansi.c (3818), netcommon.c (3298), command_admin.c (1996), command.c (4186) (Phase 4).
-4. Traiter les modules moyens restants: alloc.c (1548), log.c (1434), funvars_registers.c (1399), command_core.c (1386), flags.c (1367), speech.c (1355), predicates_eval.c (1352), htab.c (1349), nametabs.c (1237), move.c (1135), object_check.c (1120), wild.c (1062), conf_core.c (1041).
+1. Aucun nouvel avertissement à la compilation. Il en existe un, connu, dans `create.c`.
+2. Tous les tests passent sur les trois variantes de `.github/workflows/server-tests.yml` (AddressSanitizer, GDBM, Release) :
 
-Contraintes:
-1. Refactor strictement structurel: deplacement de code, extraction de helpers, renommage minimal, ajustement d API interne si necessaire.
-2. Maintenir les points d entree publics existants autant que possible.
-3. Mettre a jour CMakeLists.txt a chaque ajout de source.
-4. Garder prototypes.h comme point central des declarations publiques.
-5. Toute etape est bloquante tant que la compilation n est pas propre.
+   ```bash
+   python3 scripts/server_tests.py game
+   python3 scripts/server_tests.py game --only regression
+   ```
 
-## Phases mises a jour
+3. Le code déplacé est identique : `git diff --color-moved=dimmed-zebra` ne montre que les en-têtes et les `#include`.
+4. Tous les fichiers `.c` du dossier sont compilés. Cette commande ne doit rien afficher :
 
-### Phase 0 - Baseline et garde-fous (obligatoire)
-1. Geler une baseline: taille des fichiers, nombre de fonctions publiques, nombre de helpers statiques par fichier cible.
-2. Definir les familles de modules prioritaires par risque et volume.
-3. Valider les commandes de verification (build + demarrage minimal).
+   ```bash
+   cd src/netmush && for f in *.c; do grep -qwF "$f" CMakeLists.txt || echo "$f"; done
+   ```
 
-### Phase 1 - Cibles a fort ROI et risque modere
-Ordre recommande:
-1. ~~funstring_format.c (1694)~~ DONE → funstring_format.c (596) + funstring_border.c (394) + funstring_align.c (760)
-2. ~~funiter.c (1579)~~ DONE → funiter.c (611) + funiter_apply.c (559) + funiter_compose.c (460)
-3. ~~funlist.c (1174)~~ DONE → funlist.c (978) + funlist_utils.c (218)
-4. ~~funlist_advanced.c (1253)~~ DONE → funlist_advanced.c (815) + funlist_filter.c (482)
+5. Si les tests ne couvrent pas une partie déplacée, ajouter le test **avant** le déplacement.
 
-Strategie:
-- Extraire par sous-domaines stables (validation, formatage, recherche, operations ANSI, operations numeriques, etc.).
-- Conserver un coordinateur mince dans le fichier principal.
-- Deplacer les helpers statiques avec leur sous-domaine.
+## État
 
-### Phase 2 - Couche objets et etat
-Ordre recommande:
-1. ~~look_content.c (1115)~~ DONE → look_content.c (562) + look_sweep.c (318) + look_decomp.c (281)
-2. set.c (2020)
-3. create.c (1782)
-4. move.c (1135)
-5. predicates_eval.c (1352)
-6. object_check.c (1120)
+`src/netmush` contient 130 fichiers `.c` et environ 99 300 lignes. 24 fichiers dépassent 1000 lignes.
 
-Strategie:
-- Decoupage par responsabilite metier (resolution, permissions, mutation, presentation).
-- Stabiliser les APIs utilitaires utilisees transversalement.
+**Terminé :**
+- Fonctions : `funstring`, `funstring_format`, `funmath`, `funmisc`, `funiter`, `funlist`, `funlist_advanced`
+- Objets : `object`, `predicates`, `look`, `look_content`
+- Évaluateur : `eval`, avec `eval_parse`, `eval_regs`, `eval_tcache`, `eval_gender` et `eval_subst`
+- Commandes : `command.c` remplacé par `command_core`, `command_access`, `command_hooks` et `command_admin`, puis supprimé
 
-### Phase 3 - Stockage et attributs
-Ordre recommande:
-1. db_flatfile.c (2334)
-2. db_attributes.c (1713)
-3. db_objects.c (1657)
-4. walkdb.c (1703)
+## Étape 1 : les fichiers qui mélangent plusieurs rôles
 
-Strategie:
-- Separer lecture/ecriture, serialisation, indexation, migration.
-- Encapsuler les details de stockage derriere des interfaces internes claires.
+### 1. game.c (4060 lignes)
 
-### Phase 4 - Runtime, commandes et reseau
-Ordre recommande:
-1. game.c (3915)
-2. netcommon.c (3298)
-3. command_admin.c (1996)
-4. command_core.c (1386)
-5. ansi.c (3818)
+| Nouveau fichier | Contenu |
+|-----------------|---------|
+| `notify.c` | `check_filter`, `add_prefix`, `dflt_from_msg`, `html_escape`, `notify_*` |
+| `attr_match.c` | `regexp_match`, `atr_match`, `atr_match1`, `list_check`, `Hearer` |
+| `backup.c` | `do_backup_mush`, `fork_and_backup`, `backup_mush`, `backup_copy`, `copy_file`, `add_array` |
+| `dump.c` | `do_dump`, `dump_database*`, `fork_and_dump`, `load_game` |
+| `dbconvert.c` | `info`, `usage`, `dbconvert_*`, `recover_flatfile` |
+| `game.c` | `main`, démarrage, arrêt, fichier pid |
 
-Strategie:
-- Isoler startup/shutdown, dump/persistence, notification/runtime, utilitaires reseau.
-- Eviter les dependances circulaires vers eval et predicates.
+### 2. netcommon.c (3399 lignes)
 
-### Phase 5 - Noyau d evaluation (dernier)
-Ordre recommande:
-1. ~~eval.c (1174)~~ DONE → eval.c (714) + eval_subst.c (536)
-   eval est maintenant totalement module: eval_parse.c, eval_regs.c, eval_tcache.c, eval_gender.c, eval_subst.c.
+| Nouveau fichier | Contenu |
+|-----------------|---------|
+| `net_output.c` | `queue_*`, `postprocess_*`, `raw_notify*`, `raw_broadcast` |
+| `net_login.c` | `parse_connect`, `check_connect`, `failconn`, `announce_*`, `welcome_user` |
+| `net_who.c` | `dump_users`, `dump_info`, `do_doing`, `make_*list`, `make_sessioninfo` |
+| `net_site.c` | `site_check`, `list_sites`, `list_siteinfo`, `mask_to_prefix`, `stat_string` |
+| `netcommon.c` | descripteurs, quotas, `do_command`, `process_commands` |
 
-Strategie:
-- Cartographie explicite des dependances avant extraction.
-- Decoupage cible: parsing/scan, evaluation coeur, substitutions, registres/trace.
-- Preservation stricte des points d entree publics et des effets de bord existants.
+### 3. db_flatfile.c (2422 lignes)
 
-### Phase 6 - Harmonisation transversale
-1. Normaliser les noms de fichiers selon le pattern module_component.c.
-2. Verifier la coherence prototypes.h / externs.h.
-3. Repasser sur les coordinateurs pour eviter la re-monolithisation.
+Séparer la lecture, l'écriture, les expressions booléennes et les conversions d'anciens formats (`upgrade_flags`, `efo_convert`, `fix_mux_zones`, `fix_typed_quotas`).
 
-## Verification (a chaque extraction)
-1. Build: compiler et corriger immediatement toute erreur ou warning regressif.
-2. Lien: verifier l absence de symboles dupliques ou manquants.
-3. Taille: verifier que le fichier source d origine diminue et que les nouveaux fichiers restent lisibles.
-4. Runtime minimal: demarrer le serveur depuis game/ et verifier le demarrage sans regression evidente.
-5. Validation ciblee selon phase:
-- Phases 1-2: fonctions de base MUSH et commandes critiques
-- Phase 3: lecture/ecriture attributs et persistence
-- Phase 4: startup/shutdown, dump, notifications
-- Phase 5: evaluation d expressions, substitutions, registres
+## Étape 2 : les autres gros fichiers
 
-## Cibles prioritaires (etat actuel)
+Décider du découpage après lecture, dans cet ordre :
 
-Top modules > 1000 lignes a traiter en priorite:
-1. src/netmush/command.c (4186)
-2. src/netmush/game.c (3915)
-3. src/netmush/ansi.c (3818)
-4. src/netmush/netcommon.c (3298)
-5. src/netmush/db_flatfile.c (2334)
-6. src/netmush/set.c (2020)
-7. src/netmush/command_admin.c (1996)
-8. src/netmush/create.c (1782)
-9. src/netmush/db_attributes.c (1713)
-10. src/netmush/walkdb.c (1703)
-11. src/netmush/db_objects.c (1657)
-12. src/netmush/alloc.c (1548)
-13. src/netmush/log.c (1434)
-14. src/netmush/funvars_registers.c (1399)
-15. src/netmush/command_core.c (1386)
-16. src/netmush/flags.c (1367)
-17. src/netmush/speech.c (1355)
-18. src/netmush/predicates_eval.c (1352)
-19. src/netmush/htab.c (1349)
-20. src/netmush/nametabs.c (1237)
-21. src/netmush/move.c (1135)
-22. src/netmush/object_check.c (1120)
-23. src/netmush/wild.c (1062)
-24. src/netmush/db_backend_gdbm.c (1056)
-25. src/netmush/conf_core.c (1041)
+1. `set.c` (2022), `create.c` (1782)
+2. `db_attributes.c` (1713), `walkdb.c` (1703), `db_objects.c` (1681)
+3. `command_admin.c` (1996)
+4. `ansi.c` (3829) : ajouter des tests avant, car une erreur de couleur se voit peu dans les tests actuels.
 
-Modules recemment reduits (< 1000 lignes):
-- funstring_format.c: 1694 → 596 (+ funstring_border.c 382, funstring_align.c 760)
-- look_content.c: 1115 → 562 (+ look_sweep.c 313, look_decomp.c 281)
-- funiter.c: 1579 → 611 (+ funiter_apply.c 559, funiter_compose.c 460)
-- funmath.c: 1333 → 811 (+ funmath_compare.c 174, funmath_arith.c 305, funmath_bitwise.c 122)
-- funlist.c: 1174 → 978 (+ funlist_utils.c 218)
-- funlist_advanced.c: 1253 → 815 (+ funlist_filter.c 482)
-- eval.c: 1174 → 714 (+ eval_subst.c 536)
+## Étape 3 : les fonctions trop longues
 
-## Decisions
-- Prioriser par volume ET couplage, pas par taille seule.
-- Appliquer un cycle court: extraire -> compiler -> verifier -> continuer.
-- Reporter toute extraction a risque eleve (eval, game) apres stabilisation des patterns sur les phases 1-4.
-- Ne pas introduire de changement fonctionnel dans ce chantier.
+Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail change le code : une fonction par PR, après le découpage de son fichier.
+
+| Fonction | Fichier | Lignes environ |
+|----------|---------|----------------|
+| `main` | `game.c` | 710 |
+| `perform_align` | `funstring_align.c` | 610 |
+| `handle_ucall` | `funvars_registers.c` | 590 |
+| `db_read_flatfile` | `db_flatfile.c` | 580 |
+| `_notify_check_va` | `game.c` | 540 |
+| `backup_mush` | `game.c` | 480 |
+| `do_examine` | `look_scan.c` | 470 |
+| `search_setup` | `walkdb.c` | 450 |
+
+## À laisser tel quel, sauf besoin précis
+
+- `nametabs.c` : surtout des tables.
+- Les autres fichiers entre 1000 et 1600 lignes. Les découper n'est utile que si l'on y travaille déjà.
