@@ -1825,6 +1825,58 @@ def test_notify(new_server, checks):
     server.stop()
 
 
+def test_attributes(new_server, checks):
+    """The commands that write attributes must keep the whole text, and the memory of their caller."""
+    server = new_server("main")
+    wizard, joe = players(server, "Joe")
+
+    def equal(name, command, expected, client=joe):
+        found = client.run(f"think <[{command}]>")
+        checks.check(name, f"<{expected}>" in found, repr(found[:300]))
+
+    joe.run("&A me=hello")
+
+    for old, new, expected in (("l", "L", "heLLo"), ("$", "!", "heLLo!"), ("^", "-", "-heLLo!"), ("nothing", "x", "-heLLo!"), ("-", "", "heLLo!")):
+        found = joe.run(f"@edit me/A={old},{new}")
+        checks.check(f"@edit {old!r}: message", f"Set - A: {expected}\r\n" in found, repr(found))
+        equal(f"@edit {old!r}", "get(me/A)", expected)
+
+    joe.run("&B me=hello")
+    found = joe.run("@edit me/*=h,H")
+    checks.check("@edit several attributes", "A: HeLLo!" in found and "B: Hello" in found, repr(found))
+    joe.run("@mvattr me=B,C,D,E")
+    equal("@mvattr to several attributes", "get(me/B)]|[get(me/C)]|[get(me/D)]|[get(me/E)", "|Hello|Hello|Hello")
+    joe.run("@cpattr me/C=me/F,me/G")
+    equal("@cpattr to several attributes", "get(me/F)]|[get(me/G)", "Hello|Hello")
+    joe.run("@create Box")
+    joe.run("&A Box=one")
+    joe.run("&B Box=two")
+    joe.run("&C Box=three")
+    joe.run("@set Box/B=visual")
+    joe.run("@clone Box=Copy")
+    equal("@clone", "get(Copy/A)]|[get(Copy/B)]|[get(Copy/C)", "one|two|three")
+
+    # Longer than the small buffers
+    text = "".join(f"{i:04}" for i in range(1500))
+    joe.run(f"&LONG me={text}")
+    equal("long text", "get(me/LONG)", text)
+    joe.run("@set me/LONG=no_command")
+    equal("long text with a flag", "get(me/LONG)", text)
+    joe.run("@lock me/LONG")
+    equal("long text, locked", "get(me/LONG)", text)
+    joe.run("@unlock me/LONG")
+    joe.run("@edit me/LONG=0000,start")
+    equal("long text with a flag, edited", "get(me/LONG)", "start" + text[4:])
+    wizard.run(f"&LONG *Joe={text}")
+    equal("long text of another owner", "get(*Joe/LONG)", text, wizard)
+    joe.run(f"&LONG Box={text}")
+    joe.run("drop Box")
+    wizard.run("@chown Box=me")
+    equal("long text after @chown", "get(Box/LONG)", text, wizard)
+    wizard.run("@chown Box/LONG=*Joe")
+    equal("long text after @chown of the attribute", "get(Box/LONG)", text, wizard)
+
+
 def test_network(new_server, checks):
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\nidle_interval 1\nforbid_site 10.0.0.0/8\n")
@@ -1983,6 +2035,7 @@ TESTS = {
     "mcp": test_mcp,
     "sites": test_sites,
     "notify": test_notify,
+    "attributes": test_attributes,
     "network": test_network,
     "backup": test_backup,
 }
