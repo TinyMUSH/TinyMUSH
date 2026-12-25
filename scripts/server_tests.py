@@ -23,6 +23,8 @@ Tests:
     requests     operations of the api module on attributes, objects and players
     mcp          the MCP server for AI assistants
     sites        permit_site, forbid_site and the other site rules
+    notify       messages that leave an object, with and without @filter
+    backup       @backup: an archive with the database and the configuration
     regression   all the scripts/*.conf files, through the api module
 
 A test also fails if the server stops, hangs, or if AddressSanitizer reports an
@@ -1699,6 +1701,48 @@ suspect_site 127.246.5.0/24
     server.stop()
 
 
+def test_notify(new_server, checks):
+    server = new_server("main")
+    client = god(server)
+
+    # @filter stops a message that would leave the object
+    for command in ("@create Box", "drop Box", "@set Box=ENTER_OK", "@set Box=AUDIBLE", "@create Voice", "@tel Voice=Box",
+                    "@force #3=say first", "@filter Box=*quiet*", "@force #3=say quiet please", "@force #3=say last"):
+        client.send(command)
+
+    heard = client.read_until(b'says "last"')
+    checks.check("without @filter", b'says "first"' in heard, repr(heard))
+    checks.check("@filter", b"quiet please" not in heard, repr(heard))
+    client.close()
+    server.stop()
+
+
+def test_backup(new_server, checks):
+    server = new_server("main")
+    client = god(server)
+    folder = os.path.join(server.dir, "backups")
+
+    # The server also makes a backup when it starts
+    for name in os.listdir(folder):
+        os.unlink(os.path.join(folder, name))
+
+    client.run("&NOTE me=in the backup")
+    client.run("@backup")
+    # tar works in the background: wait until the archive can be read
+    wait_for(lambda: any(subprocess.run(["tar", "tf", os.path.join(folder, name)], capture_output=True, check=False).returncode == 0
+                         for name in os.listdir(folder)))
+    archives = os.listdir(folder)
+    checks.check("one archive", len(archives) == 1, repr(archives))
+    names = subprocess.run(["tar", "tf", os.path.join(folder, archives[0])], capture_output=True, text=True, check=True).stdout.split()
+
+    for name in ("netmush.db.FLAT", "netmush.conf", "alias.conf", "motd.txt"):
+        checks.check(name, any(os.path.basename(member) == name for member in names), repr(names))
+
+    checks.check("others not disturbed", "in the backup" in client.run("think [v(NOTE)]"))
+    client.close()
+    server.stop()
+
+
 def regression_test(config, telnet=False):
     def test(new_server, checks):
         server = new_server("main", start=False)
@@ -1742,6 +1786,8 @@ TESTS = {
     "requests": test_requests,
     "mcp": test_mcp,
     "sites": test_sites,
+    "notify": test_notify,
+    "backup": test_backup,
 }
 
 
