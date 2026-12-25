@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 25, 2026, for v4.0.0.901.
+Last review: December 25, 2026, for v4.0.0.910.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.910
+- **`log suspect_commands` recorded the commands of all the players**, and not only of those set SUSPECT. `log all_commands` recorded nothing. Each one now does what the help says.
+- If you used `log suspect_commands`, the old log files contain the commands of everybody, including the passwords typed with `@password`. Delete those that you do not need.
 
 ### v4.0.0.901
 - **Long attributes were cut to about 500 characters** when they had a flag, or another owner than their object: after `@set me/NOTE=no_command`, `@lock me/NOTE` or `&NOTE player=text` by a wizard, for example. The text that was cut before the upgrade cannot be recovered, except from a backup.

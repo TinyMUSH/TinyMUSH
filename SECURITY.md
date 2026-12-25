@@ -104,7 +104,7 @@ connect #1 potrzebie
 **Wizard Access:**
 - Limit the number of wizard characters
 - Audit wizard actions regularly
-- `log suspect_commands` in netmush.conf records commands in the log. It then also contains the passwords typed with `@password`: protect it
+- `log suspect_commands` in netmush.conf records the commands of the characters set SUSPECT, and `log all_commands` those of everybody. The log then also contains the passwords typed with `@password`: protect it
 
 **Guest Access:**
 - There are no guests unless `guest_char_num` and `number_guests` are set in netmush.conf

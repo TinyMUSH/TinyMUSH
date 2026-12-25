@@ -697,31 +697,15 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 
 	pname = log_getname(player);
 
-	if (Suspect(player))
+	if ((mushconf.log_info & LOGOPT_LOC) && Has_location(player))
 	{
-		if ((mushconf.log_info & LOGOPT_LOC) && Has_location(player))
-		{
-			lname = log_getname(Location(player));
-			log_write(LOG_SUSPECTCMDS, "CMD", "SUSP", "%s in %s entered: %s", pname, lname, command);
-			XFREE(lname);
-		}
-		else
-		{
-			log_write(LOG_SUSPECTCMDS, "CMD", "SUSP", "%s entered: %s", pname, command);
-		}
+		lname = log_getname(Location(player));
+		log_write(log_command_key(player), "CMD", Suspect(player) ? "SUSP" : "ALL", "%s in %s entered: %s", pname, lname, command);
+		XFREE(lname);
 	}
 	else
 	{
-		if ((mushconf.log_info & LOGOPT_LOC) && Has_location(player))
-		{
-			lname = log_getname(Location(player));
-			log_write(LOG_SUSPECTCMDS, "CMD", "ALL", "%s in %s entered: %s", pname, lname, command);
-			XFREE(lname);
-		}
-		else
-		{
-			log_write(LOG_SUSPECTCMDS, "CMD", "ALL", "%s entered: %s", pname, command);
-		}
+		log_write(log_command_key(player), "CMD", Suspect(player) ? "SUSP" : "ALL", "%s entered: %s", pname, command);
 	}
 
 	XFREE(pname);
