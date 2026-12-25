@@ -1641,6 +1641,7 @@ guest_site 127.9.0.0/16
 forbid_site 0.0.0.0/0
 trust_site 127.246.5.1/32
 suspect_site 127.246.5.0/24
+forbid_site 10.1.2.3/8
 """)
     server.start()
     wizard, *_ = players(server, "Joe")
@@ -1675,6 +1676,13 @@ suspect_site 127.246.5.0/24
                               ("127.3.17.2", None), ("127.9.1.1", None), ("127.8.1.1", None), ("127.246.6.1", "G"), ("127.246.7.1", ""),
                               ("127.246.5.1", ""), ("127.246.5.2", "+")):
         expect(address, expected)
+
+    # Only the rule that can never match gets a warning
+    warnings = [line for line in read_file(os.path.join(server.dir, "output.log")).splitlines() if "never matches" in line]
+    checks.check("warning in the log", len(warnings) == 1 and "forbid_site: Warning: 10.1.2.3 with mask 255.0.0.0" in warnings[0]
+                 and "Use 10.0.0.0 " in warnings[0], repr(warnings))
+    checks.check("warning for @admin", "Use 127.8.0.0 " in wizard.run("@admin forbid_site=127.8.1.1 255.255.0.0"))
+    checks.check("no warning", "never matches" not in wizard.run("@admin forbid_site=127.8.0.0/16"))
 
     # What @admin adds comes first
     wizard.run("@admin permit_site=127.8.1.1/32")
