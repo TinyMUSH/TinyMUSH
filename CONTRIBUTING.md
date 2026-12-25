@@ -141,18 +141,18 @@ ninja
 ### Running Tests
 
 ```bash
-# Setup Python virtual environment (only needed once)
-./setup_venv.sh
-
 # Build and install
-cd build
-cmake --build . --target install-upgrade
+cmake -S . -B build
+cmake --build build --target install-upgrade
 
-# Run regression tests
-cd ../scripts
-source ../venv/bin/activate
-TINY_USER="#1" TINY_PASS="potrzebie" python3 regression_test.py
+# Server tests, then all the regression tests (only needs Python 3)
+python3 scripts/server_tests.py game
+python3 scripts/server_tests.py game --only regression
 ```
+
+These tests run on copies of the `game` directory, which is not modified.
+
+The regression tests use the [api module](src/modules/api/README.md), and take a few seconds. Add `--telnet` to run them through Telnet, like a player: this takes several minutes, and needs `telnetlib3` (run `./setup_venv.sh` once, then `source venv/bin/activate`).
 
 ## Code Guidelines
 
@@ -280,8 +280,10 @@ Add tests for new functions and commands:
 scripts/functions_<category>.conf
 scripts/commands_<category>.conf
 
-# Run specific test
-python3 regression_test.py --filter function_name
+# Run one file on a test game that is running, with the api module or through Telnet.
+# The commands run as #1 and change the game: do not use a game that matters.
+python3 scripts/regression_test.py --socket game/netmush.sock -c scripts/functions_math.conf
+python3 scripts/regression_test.py -c scripts/functions_math.conf
 ```
 
 ### Manual Testing
@@ -324,8 +326,8 @@ valgrind --leak-check=full --show-leak-kinds=all \
 
 2. **Run tests:**
    ```bash
-   cd scripts
-   python3 regression_test.py
+   python3 scripts/server_tests.py game
+   python3 scripts/server_tests.py game --only regression
    ```
 
 3. **Check for memory leaks** (if applicable)

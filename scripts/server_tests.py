@@ -23,7 +23,7 @@ Tests:
     requests     operations of the api module on attributes, objects and players
     mcp          the MCP server for AI assistants
     sites        permit_site, forbid_site and the other site rules
-    regression   all the scripts/*.conf files (needs telnetlib3)
+    regression   all the scripts/*.conf files, through the api module
 
 A test also fails if the server stops, hangs, or if AddressSanitizer reports an
 error (when the server is built with -fsanitize=address).
@@ -32,6 +32,7 @@ Usage:
     python3 scripts/server_tests.py game
     python3 scripts/server_tests.py game --only escapes passwords
     python3 scripts/server_tests.py game --only regression --jobs 8
+    python3 scripts/server_tests.py game --only regression --telnet  (needs telnetlib3)
 """
 
 import argparse
@@ -1698,10 +1699,14 @@ suspect_site 127.246.5.0/24
     server.stop()
 
 
-def regression_test(config):
+def regression_test(config, telnet=False):
     def test(new_server, checks):
-        server = new_server("main")
-        env = dict(os.environ, TINY_HOST="127.0.0.1", TINY_PORT=str(server.port), TINY_USER="#1", TINY_PASS=GOD_PASSWORD)
+        server = new_server("main", start=False)
+        # Without this quota, each session would run one command a second after the first 100
+        write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_max 1000000\n")
+        server.start()
+        env = dict(os.environ, TINY_HOST="127.0.0.1", TINY_PORT=str(server.port), TINY_USER="#1", TINY_PASS=GOD_PASSWORD,
+                   TINY_SOCKET="" if telnet else os.path.join(server.dir, "netmush.sock"))
         result = subprocess.run([sys.executable, os.path.join(SCRIPTS, "regression_test.py"), "-c", config],
                                 env=env, capture_output=True, text=True, timeout=600, check=False)
         summary = re.search(r"Summary: (\d+) OK, (\d+) failed", result.stdout)
@@ -1773,6 +1778,7 @@ def main():
     parser.add_argument("--only", nargs="+", choices=[*TESTS, "regression"], default=list(TESTS),
                         help="tests to run (default: all but regression)")
     parser.add_argument("--jobs", type=int, default=5, help="tests to run at the same time (default: 5)")
+    parser.add_argument("--telnet", action="store_true", help="run the regression tests through Telnet (needs telnetlib3)")
     parser.add_argument("--port", type=int, default=20000, help="first port to use (default: 20000)")
     parser.add_argument("--keep", action="store_true", help="keep the server directories, to read their logs")
     args = parser.parse_args()
@@ -1785,7 +1791,7 @@ def main():
 
     if "regression" in args.only:
         configs = sorted(glob.glob(os.path.join(SCRIPTS, "*.conf")), key=os.path.getsize, reverse=True)
-        tests.update({os.path.basename(c)[:-5]: regression_test(c) for c in configs})
+        tests.update({os.path.basename(c)[:-5]: regression_test(c, args.telnet) for c in configs})
 
     workdir = tempfile.mkdtemp(prefix="tinymush-tests-")
     failed = 0
