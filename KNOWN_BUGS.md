@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 25, 2026, for v4.0.0.859.
+Last review: December 25, 2026, for v4.0.0.861.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.853, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.861, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -36,6 +36,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.861
+- **Security**: about 1000 simultaneous connections, even without an account, froze the server. A limit of 1024 open files did not prevent it. The server now stops accepting connections before this limit.
+- A connection whose host name was already known could receive the host name of another player.
 
 ### v4.0.0.859
 - A new server that crashed or was killed before its first database dump could not start again, because its database was still empty. The new database is now saved during the first start.

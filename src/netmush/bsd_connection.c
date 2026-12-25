@@ -23,6 +23,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <sys/msg.h>
+#include <sys/select.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -94,6 +95,14 @@ static DESC *_bsd_conn_new(int sock)
 	if (newsock < 0)
 	{
 		return 0;
+	}
+
+	if (newsock >= FD_SETSIZE)
+	{
+		/* select() cannot watch it */
+		close(newsock);
+		errno = EMFILE;
+		return NULL;
 	}
 
 	/* Convert client IP address to string for logging */

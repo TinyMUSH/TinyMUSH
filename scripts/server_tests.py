@@ -10,6 +10,7 @@ Tests:
     malformed    random network input from many short connections
     passwords    old password formats, conversion, password changes
     connections  connections closed by QUIT, @boot or a piped command
+    limit        more connections than the server can handle
     flatfile     --load-flatfile with good, missing, invalid and truncated files
     formats      text with printf() conversions, on channels and elsewhere
     shutdown     SIGTERM, restarts and crashes: nothing lost, nothing left behind
@@ -33,6 +34,7 @@ import glob
 import os
 import random
 import re
+import resource
 import shutil
 import signal
 import socket
@@ -492,6 +494,32 @@ def test_connections(new_server, checks):
     checks.check("center()", "123451234abc12345123" in client.run("think center(abc,20,12345)"))
     server.stop()
     del before, after
+
+
+def test_limit(new_server, checks):
+    # select() cannot watch more than 1024 descriptors: beyond, it froze the server
+    hard = resource.getrlimit(resource.RLIMIT_NOFILE)[1]
+    resource.setrlimit(resource.RLIMIT_NOFILE, (4096 if hard == resource.RLIM_INFINITY else min(4096, hard), hard))
+    server = new_server("main")
+    client = god(server)
+    others = []
+
+    try:
+        while len(others) < 1100:
+            others.append(socket.create_connection(("127.0.0.1", server.port), TIMEOUT))
+            others[-1].settimeout(3)
+            others[-1].recv(100)
+    except socket.timeout:
+        pass
+
+    checks.check("connections limited", 100 < len(others) < 1024, str(len(others)))
+    checks.check("still answers at the limit", "v=here" in client.run("think v=here"))
+
+    for other in others:
+        other.close()
+
+    checks.check("accepts connections again", "v=here" in god(server).run("think v=here"))
+    server.stop()
 
 
 def test_flatfile(new_server, checks):
@@ -1079,6 +1107,7 @@ TESTS = {
     "malformed": test_malformed,
     "passwords": test_passwords,
     "connections": test_connections,
+    "limit": test_limit,
     "flatfile": test_flatfile,
     "formats": test_formats,
     "shutdown": test_shutdown,
