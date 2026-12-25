@@ -407,7 +407,7 @@ void queue_write(DESC *d, const char *b, int n)
 		 * See if there is enough space in the buffer to hold the
 		 * * string.  If so, copy it and update the pointers..
 		 */
-		left = mushconf.output_block_size - (tp->hdr.end - (char *)tp + 1);
+		left = (int)(mushconf.output_block_size - sizeof(TBLKHDR)) - (int)(tp->hdr.end - tp->data);
 
 		if (n <= left)
 		{
