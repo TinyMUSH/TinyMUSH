@@ -22,6 +22,7 @@ Tests:
     api          the api module and its Python client, hostile requests
     requests     operations of the api module on attributes, objects and players
     mcp          the MCP server for AI assistants
+    sites        permit_site, forbid_site and the other site rules
     regression   all the scripts/*.conf files (needs telnetlib3)
 
 A test also fails if the server stops, hangs, or if AddressSanitizer reports an
@@ -1624,6 +1625,79 @@ def test_mcp(new_server, checks):
         checks.check("game not started", "ERROR Cannot log in" in robot.tool("who"))
 
 
+def test_sites(new_server, checks):
+    server = new_server("main", start=False)
+    # The example of 'wizhelp site lists3', moved to 127.0.0.0/8
+    write_file(server.config, read_file(server.config) + """
+permit_site 127.0.0.1/32
+guest_site 127.246.6.0/24
+register_site 127.246.4.40 255.255.255.255
+forbid_site 127.246.4.0 255.255.255.0
+permit_site 127.246.0.0 255.255.0.0
+guest_site 127.246.7.0/24
+register_site 127.3.17.1/32
+guest_site 127.3.17.0/24
+guest_site 127.9.0.0/16
+register_site 127.5.6.7/16
+forbid_site 0.0.0.0/0
+trust_site 127.246.5.1/32
+suspect_site 127.246.5.0/24
+""")
+    server.start()
+    wizard, *_ = players(server, "Joe")
+
+    def flags(address):
+        """What the server knows of a site: letters of WHO, or None if it is refused."""
+        with socket.create_connection(("127.0.0.1", server.port), TIMEOUT, source_address=(address, 0)) as sock:
+            sock.sendall(b"connect Visitor Same12-pass\nthink ready\n")
+            received = b""
+
+            while b"ready" not in received:
+                try:
+                    more = sock.recv(65536)
+                except ConnectionResetError:
+                    more = b""
+
+                if not more:
+                    return None
+
+                received += more
+
+            line = next(line for line in wizard.run("WHO").splitlines() if line.startswith("Visitor  "))
+            return line[45:48].strip()
+
+    def expect(address, expected):
+        found = flags(address)
+        checks.check(f"{address}: {expected}", found == expected, repr(found))
+
+    wizard.run("@pcreate Visitor=Same12-pass")
+
+    for address, expected in (("127.0.0.1", ""), ("127.246.4.40", "R"), ("127.246.4.41", None), ("127.246.8.1", ""), ("127.3.17.1", "RG"),
+                              ("127.3.17.2", None), ("127.9.1.1", None), ("127.8.1.1", None), ("127.246.6.1", "G"), ("127.246.7.1", ""),
+                              ("127.246.5.1", ""), ("127.246.5.2", "+"), ("127.5.1.1", "R"), ("127.6.6.7", None)):
+        expect(address, expected)
+
+    # The mask applies to the address of the rule too, with a warning
+    warnings = [line for line in read_file(os.path.join(server.dir, "output.log")).splitlines() if "applies to the whole network" in line]
+    checks.check("warning in the log", len(warnings) == 1 and "register_site: Warning: 127.5.6.7 with mask 255.255.0.0" in warnings[0]
+                 and "network 127.5.0.0." in warnings[0], repr(warnings))
+    expect("127.7.2.2", None)
+    checks.check("warning for @admin", "network 127.7.0.0." in wizard.run("@admin permit_site=127.7.1.1 255.255.0.0"))
+    expect("127.7.2.2", "")
+    checks.check("no warning", "Warning" not in wizard.run("@admin forbid_site=127.7.0.0/16"))
+    expect("127.7.2.2", None)
+
+    # What @admin adds comes first
+    wizard.run("@admin permit_site=127.8.1.1/32")
+    expect("127.8.1.1", "")
+    expect("127.8.1.2", None)
+    wizard.run("@admin forbid_site=127.246.8.0/24")
+    expect("127.246.8.1", None)
+    expect("127.246.9.1", "")
+    checks.check("others not disturbed", "v=yes" in wizard.run("think v=yes"))
+    server.stop()
+
+
 def regression_test(config):
     def test(new_server, checks):
         server = new_server("main")
@@ -1662,6 +1736,7 @@ TESTS = {
     "api": test_api,
     "requests": test_requests,
     "mcp": test_mcp,
+    "sites": test_sites,
 }
 
 

@@ -3723,7 +3723,9 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
  
   The parameters are applied in the order specified in the configuration file,
   and the first one that matches is used.  Therefore, you should put
-  the more-specific parameters before the more general ones.
+  the more-specific parameters before the more general ones. The guest_site
+  parameter is separate: it applies in addition to the others, unless a
+  permit_site that matches comes before it.
   Additions made to the lists after startup with the @admin command are put
   at the front of the list, and are checked before entries from the config
   file and previous entries made by the @admin command.

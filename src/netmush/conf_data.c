@@ -388,9 +388,6 @@ CF_Result cf_site(int *vp, char *str, long extra, dbref player, char *cmd)
 	struct in_addr addr_num, mask_num;
 	int mask_bits = 0;
 
-	(void)player;
-	(void)cmd;
-
 	if (str == NULL)
 	{
 		cf_log(player, "CNF", "SYNTX", cmd, "Missing site address and mask.");
@@ -463,6 +460,18 @@ CF_Result cf_site(int *vp, char *str, long extra, dbref player, char *cmd)
 			cf_log(player, "CNF", "SYNTX", cmd, "Malformed host address: %s", addr_txt);
 			return CF_Failure;
 		}
+	}
+
+	// The mask applies to this address too: say so when the rule covers more than what was typed
+	if ((addr_num.s_addr & ~mask_num.s_addr) != 0)
+	{
+		char addr_buf[INET_ADDRSTRLEN], mask_buf[INET_ADDRSTRLEN], network_buf[INET_ADDRSTRLEN];
+
+		inet_ntop(AF_INET, &addr_num, addr_buf, sizeof(addr_buf));
+		inet_ntop(AF_INET, &mask_num, mask_buf, sizeof(mask_buf));
+		addr_num.s_addr &= mask_num.s_addr;
+		inet_ntop(AF_INET, &addr_num, network_buf, sizeof(network_buf));
+		cf_log(player, "CNF", "SITE", cmd, "Warning: %s with mask %s applies to the whole network %s. For this address only, use mask 255.255.255.255.", addr_buf, mask_buf, network_buf);
 	}
 
 	head = *site_list;
