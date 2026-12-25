@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 25, 2026, for v4.0.0.857.
+Last review: December 25, 2026, for v4.0.0.859.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.859
+- A new server that crashed or was killed before its first database dump could not start again, because its database was still empty. The new database is now saved during the first start.
 
 ### v4.0.0.857 (December 25, 2026)
 - After a crash, the old process could go on after the new one had started. It used freed memory, and could write to the same database. It now stops at once.

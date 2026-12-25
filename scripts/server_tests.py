@@ -637,6 +637,14 @@ def message_queues(pid):
     return [row[2] for row in rows if str(pid) in row[5:7]]
 
 
+def accepts(server):
+    try:
+        socket.create_connection(("127.0.0.1", server.port), 1).close()
+        return True
+    except OSError:
+        return False
+
+
 def test_shutdown(new_server, checks):
     server = new_server("main")
 
@@ -691,6 +699,19 @@ def test_shutdown(new_server, checks):
     checks.check("crashed process killed", status == -signal.SIGSEGV, str(status))
     client = god(server)
     checks.check("queue removed after a crash", not message_queues(old))
+
+    # A new server must start again, even if it never saved its database
+    for number, name in ((signal.SIGSEGV, "crash"), (signal.SIGKILL, "kill -9")):
+        new = new_server("new" + str(int(number)))
+        old = new.pid()
+        os.kill(old, number)
+        new.process.wait(TIMEOUT)
+
+        if number == signal.SIGKILL:
+            new.start()
+
+        checks.check(f"new database: restart after a {name}", wait_for(lambda s=new, o=old: s.pid() != o))
+        checks.check(f"new database: login after a {name}", wait_for(lambda s=new: accepts(s)) and can_login(new, "#1", GOD_PASSWORD))
 
     # A second server must not start on the same port, nor touch its database
     second = new_server("second")
