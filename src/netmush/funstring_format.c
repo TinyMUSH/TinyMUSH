@@ -374,8 +374,6 @@ void fun_center(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 				tp += i;
 			}
 		}
-
-		XFREE(fillchars);
 	}
 	else
 	{
@@ -447,6 +445,7 @@ void fun_center(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		tp += trail_chrs;
 	}
 
+	XFREE(fillchars);
 	*tp = '\0';
 	*bufc = tp;
 }

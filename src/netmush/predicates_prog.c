@@ -34,7 +34,7 @@
 
 void handle_prog(DESC *d, char *message)
 {
-	DESC *all, *dsave;
+	DESC *all;
 	char *cmd;
 	dbref aowner;
 	int aflags, alen;
@@ -46,10 +46,9 @@ void handle_prog(DESC *d, char *message)
 
 	if (*message == '|')
 	{
-		dsave = d;
 		do_command(d, message + 1, 1);
 
-		if (dsave == d)
+		if (desc_is_active(d))
 		{
 			/*
 			 * We MUST check if we still have a descriptor, and it's
@@ -65,9 +64,9 @@ void handle_prog(DESC *d, char *message)
 			{
 				queue_rawstring(d, NULL, "> \377\371");
 			}
-
-			return;
 		}
+
+		return;
 	}
 
 	cmd = atr_get(d->player, A_PROGCMD, &aowner, &aflags, &alen);

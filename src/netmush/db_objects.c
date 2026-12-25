@@ -1443,7 +1443,7 @@ void dump_restart_db(void)
  */
 void load_restart_db(void)
 {
-    DESC *d = NULL;
+    DESC *d = NULL, *dnext = NULL;
     DESC *p = NULL;
     struct stat fstatbuf;
     int val = 0, version = 0, new_strings = 0;
@@ -1630,8 +1630,10 @@ void load_restart_db(void)
      * In case we've had anything bizarre happen...
      *
      */
-    for (d = descriptor_list; (d); d = (d)->next)
+    for (d = descriptor_list; d; d = dnext)
     {
+        dnext = d->next;
+
         if (fstat(d->descriptor, &fstatbuf) < 0)
         {
             log_write(LOG_PROBLEMS, "ERR", "RESTART", "Bad descriptor %d", d->descriptor);
@@ -1639,14 +1641,15 @@ void load_restart_db(void)
         }
     }
 
-    for (d = descriptor_list; (d); d = (d)->next)
-        if ((d)->flags & DS_CONNECTED)
+    for (d = descriptor_list; d; d = dnext)
+    {
+        dnext = d->next;
+
+        if ((d->flags & DS_CONNECTED) && !isPlayer(d->player))
         {
-            if (!isPlayer(d->player))
-            {
-                bsd_conn_shutdown(d, R_QUIT);
-            }
+            bsd_conn_shutdown(d, R_QUIT);
         }
+    }
 
     log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Restart DB read successfully.");
 
