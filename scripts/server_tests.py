@@ -683,12 +683,29 @@ def test_shutdown(new_server, checks):
     god(server).close()
     old = server.pid()
     checks.check("queue before the crash", message_queues(old) == ["600"])
+    time.sleep(0.5)  # recovery is only reliable when the server is idle, see KNOWN_BUGS.md
     os.kill(old, signal.SIGSEGV)
     checks.check("restart after a crash", wait_for(lambda: server.pid() != old))
-    server.process.wait(TIMEOUT)
+    # The old process must not go on, the new one uses the database
+    status = server.process.wait(TIMEOUT)
+    checks.check("crashed process killed", status == -signal.SIGSEGV, str(status))
     client = god(server)
     checks.check("queue removed after a crash", not message_queues(old))
+
+    # A second server must not start on the same port, nor touch its database
+    second = new_server("second")
+    second.stop()
+    config = read_file(second.config)
+    write_file(second.config, re.sub(r"(?m)^port\s.*", f"port {server.port}", config))
+    before = {path: os.stat(path).st_mtime_ns for path in glob.glob(second.dir + "/db/**", recursive=True)}
+    checks.check("port in use: error status", second.refuses_to_start([]))
+    after = {path: os.stat(path).st_mtime_ns for path in glob.glob(second.dir + "/db/**", recursive=True)}
+    checks.check("port in use: database not modified", before == after)
+    checks.check("port in use: first server not disturbed", "v=here" in client.run("think v=here"))
     client.close()
+    write_file(second.config, config)
+    second.start()
+    checks.check("start once the port is free", "v=here" in god(second).run("think v=here"))
 
 
 def players(server, *names):
