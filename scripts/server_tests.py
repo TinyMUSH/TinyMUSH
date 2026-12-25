@@ -1748,6 +1748,10 @@ def test_network(new_server, checks):
     expect("color changed", "think %xrred", "\x1b[32mred")
     expect("@colormap back", "@colormap r=r", "Colors restored to standard.")
     expect("color restored", "think %xrred", "\x1b[31mred")
+    expect("no colormap left", "@colormap r=r", "No color change.")
+    expect("@colormap again", "@colormap r=b", "Color remapped.")
+    expect("color changed again", "think %xrred", "\x1b[34mred")
+    wizard.run("@colormap r=r")
     expect("@colormap refused", "@colormap z=r", "not a valid color")
     wizard.run("@set me=!ANSI")
 

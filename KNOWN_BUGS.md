@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 25, 2026, for v4.0.0.877.
+Last review: December 25, 2026, for v4.0.0.888.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.861, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.888, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -36,6 +36,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.888
+- **Security**: after a player put back the last color that they had changed with `@colormap`, the server went on using freed memory. This could corrupt other data, or stop the server.
 
 ### v4.0.0.877
 - **Each installation replaced `netmush.conf`, `alias.conf` and `compat.conf` with the default ones, without a backup**, although INSTALL.md says the opposite. An upgrade could so remove the `forbid_site` rules and the other settings of a game. These files are now kept, and all the `.conf` files are copied to `backups/upgrade-<timestamp>/`.
