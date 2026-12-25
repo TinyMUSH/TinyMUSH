@@ -413,7 +413,7 @@ void do_attribute(dbref player, dbref cause, int key, char *aname, char *value)
         {
             tbuf = XMALLOC(LBUF_SIZE, "tbuf");
             XSPRINTF(tbuf, "%s(%d):", va->name, va->number);
-            listset_nametab(player, attraccess_nametab, va->flags, true, tbuf);
+            listset_nametab(player, attraccess_nametab, va->flags, true, "%s", tbuf);
             XFREE(tbuf);
         }
         else

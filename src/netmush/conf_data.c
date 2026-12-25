@@ -654,7 +654,7 @@ void list_cf_read_access(dbref player)
 		if (God(player) || check_access(player, tp->rperms))
 		{
 			XSNPRINTF(buff, SBUF_SIZE, "%-30.30s ", tp->pname);
-			listset_nametab(player, access_nametab, tp->rperms, true, buff);
+			listset_nametab(player, access_nametab, tp->rperms, true, "%s", buff);
 		}
 	}
 
@@ -668,7 +668,7 @@ void list_cf_read_access(dbref player)
 				if (God(player) || check_access(player, tp->rperms))
 				{
 					XSNPRINTF(buff, SBUF_SIZE, "%-30.30s ", tp->pname);
-					listset_nametab(player, access_nametab, tp->rperms, true, buff);
+					listset_nametab(player, access_nametab, tp->rperms, true, "%s", buff);
 				}
 			}
 		}

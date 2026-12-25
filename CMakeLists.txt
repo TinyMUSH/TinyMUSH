@@ -113,6 +113,8 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options(
         -Wformat
         -Wno-format-extra-args
+        # A text from a player must never be a format: use "%s".
+        -Werror=format-security
         $<$<CONFIG:Release>:-O3>
         $<$<CONFIG:Release>:-march=native>
         $<$<CONFIG:Debug>:-Og>

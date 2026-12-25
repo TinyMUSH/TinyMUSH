@@ -49,7 +49,7 @@ void list_cmdtable(dbref player)
 	/* Players get the list of logged-out cmds too */
 	if (isPlayer(player))
 	{
-		display_nametab(player, logout_cmdtable, true, buf);
+		display_nametab(player, logout_cmdtable, true, "%s", buf);
 	}
 	else
 	{
@@ -241,7 +241,7 @@ void list_cmdaccess(dbref player)
 		if (!(cmdp->perms & CF_DARK))
 		{
 			XSPRINTF(buff, "%-26.26s ", cmdp->cmdname);
-			listset_nametab(player, access_nametab, cmdp->perms, true, buff);
+			listset_nametab(player, access_nametab, cmdp->perms, true, "%s", buff);
 		}
 	}
 
@@ -376,7 +376,7 @@ void list_attrtypes(dbref player)
 
 		/* Format the pattern name once, avoiding heap churn per entry */
 		XSNPRINTF(buff, sizeof(buff), "%-26.26s ", kp->name);
-		listset_nametab(player, attraccess_nametab, kp->data, true, buff);
+		listset_nametab(player, attraccess_nametab, kp->data, true, "%s", buff);
 	}
 
 	notify(player, "-------------------------------------------------------------------------------");
@@ -1094,7 +1094,7 @@ void list_hashstat(dbref player, const char *tab_name, HASHTAB *htab)
 	}
 
 	/* Send the summary; raw_notify() appends CRLF automatically. */
-	raw_notify(player, buff);
+	raw_notify(player, "%s", buff);
 
 	/* Free the heap buffer provided by hashinfo(). */
 	XFREE(buff);

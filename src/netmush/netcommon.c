@@ -111,7 +111,7 @@ void raw_notify_html(dbref player, const char *format, ...)
 	{
 		if ((s = va_arg(ap, char *)) != NULL)
 		{
-			XSTRNCPY(msg, s, LBUF_SIZE);
+			XSTRNCPY(msg, s, LBUF_SIZE - 1);
 		}
 		else
 		{
@@ -168,7 +168,7 @@ void raw_notify(dbref player, const char *format, ...)
 	{
 		if ((s = va_arg(ap, char *)) != NULL)
 		{
-			XSTRNCPY(msg, s, LBUF_SIZE);
+			XSTRNCPY(msg, s, LBUF_SIZE - 1);
 		}
 		else
 		{
@@ -686,7 +686,7 @@ void queue_string(DESC *d, const char *format, ...)
 	{
 		if ((s = va_arg(ap, char *)) != NULL)
 		{
-			XSTRNCPY(msg, s, LBUF_SIZE);
+			XSTRNCPY(msg, s, LBUF_SIZE - 1);
 		}
 		else
 		{
@@ -754,7 +754,7 @@ void queue_rawstring(DESC *d, const char *format, ...)
 	{
 		if ((s = va_arg(ap, char *)) != NULL)
 		{
-			XSTRNCPY(msg, s, LBUF_SIZE);
+			XSTRNCPY(msg, s, LBUF_SIZE - 1);
 		}
 		else
 		{

@@ -11,6 +11,7 @@ Tests:
     passwords    old password formats, conversion, password changes
     connections  connections closed by QUIT, @boot or a piped command
     flatfile     --load-flatfile with good, missing, invalid and truncated files
+    formats      text with printf() conversions, on channels and elsewhere
     shutdown     SIGTERM, restarts and crashes: nothing lost, nothing left behind
     regression   all the scripts/*.conf files (needs telnetlib3)
 
@@ -569,6 +570,45 @@ def test_flatfile(new_server, checks):
         server.stop()
 
 
+def test_formats(new_server, checks):
+    """A text from a player must never be used as a printf() format."""
+    server = new_server("main")
+    client = god(server)
+    client.run("@pcreate Joe=Same12-pass")
+    client.run("@set me=NOSPOOF")
+    client.run("@create Ear")
+    client.run("@set Ear=PUPPET")
+    client.run("drop Ear")
+    client.run("@force Ear=addcom p=Public")
+    client.run("addcom p=Public")
+    player = Client(server, ("Joe", "Same12-pass"))
+    player.run("think ready")
+    text = "100%d %s %s %s %s %p %x %n %n"
+    escaped = text.replace("%", "%%")
+
+    for command in ("pub " + text, "pub :" + text, "comtitle pub=" + text, "pub hello", "allcom " + text, "say " + escaped,
+                    ":" + escaped, "page Wizard=" + escaped, "@doing " + text, "whisper Wizard=" + escaped, "@emit " + escaped,
+                    "&NOTE me=" + text, "@mail Wizard=" + text, "-" + text, "--"):
+        player.run(command)
+
+        for name, connection in (("sender", player), ("other", client)):
+            seen = connection.run("think done")
+
+            if name == "other" and command.startswith(("pub", "say", ":", "page", "@emit", "whisper", "allcom")):
+                checks.check(f"{command!r} seen by others", text in seen, repr(seen[-300:]))
+
+    long = "%n" * 8000
+    player.run("pub " + long)
+    checks.check("long message", long[:1000] in client.run("think done"))
+
+    for command in ("@channel/header Public=" + escaped, "@cemit Public=" + text, "@cemit/noheader Public=" + text, "think [cemit(Public,lit(" + text + "))]",
+                    "@attribute/access NOTE=visual", "@list attributes", "@list user_attributes", "@list functions", "@list commands"):
+        client.run(command)
+        checks.check(command, "x" in player.run("think x"))
+
+    checks.check("header", text[:30] in client.run("@clist/header"))
+
+
 def wait_for(condition):
     """Wait until condition() is true. Returns false if it never is."""
     end = time.time() + TIMEOUT
@@ -674,6 +714,7 @@ TESTS = {
     "passwords": test_passwords,
     "connections": test_connections,
     "flatfile": test_flatfile,
+    "formats": test_formats,
     "shutdown": test_shutdown,
 }
 
