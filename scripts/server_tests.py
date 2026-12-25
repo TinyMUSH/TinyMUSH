@@ -20,6 +20,7 @@ Tests:
     commands     commands and functions which crashed or skipped a permission
     program      @program and @quitprogram
     api          the api module and its Python client, hostile requests
+    requests     operations of the api module on attributes, objects and players
     regression   all the scripts/*.conf files (needs telnetlib3)
 
 A test also fails if the server stops, hangs, or if AddressSanitizer reports an
@@ -1338,6 +1339,151 @@ def test_api(new_server, checks):
     checks.check("@shutdown", wait_for(lambda: not os.path.exists(path)))
 
 
+def test_requests(new_server, checks):
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_increment 50\n")
+    server.start()
+    path = os.path.join(server.dir, "netmush.sock")
+    players(server, "Joe", "Ann")
+    wizard, joe, ann = (TinyMUSH(path, TIMEOUT) for _ in range(3))
+
+    def refused(client, code, op, **fields):
+        try:
+            found = client.request(op, **fields)
+        except ApiError as error:
+            found = error.code
+
+        checks.check(f"{op} {str(fields)[:60]}: {code}", found == code, str(found)[:200])
+
+    def equal(name, found, expected):
+        checks.check(name, found == expected, repr(found)[:300])
+
+    for op, fields in (("eval", {"text": "x"}), ("get", {"object": "me", "attribute": "x"}), ("who", {}), ("examine", {"object": "#1"}),
+                       ("set", {"object": "me", "attribute": "x", "value": "y"})):
+        refused(joe, "not_logged_in", op, **fields)
+
+    refused(joe, "missing_field", "set", object="me", attribute="x")
+    refused(joe, "missing_field", "eval", text=3)
+    wizard.login("#1", GOD_PASSWORD)
+    joe_number = joe.login("Joe", "Same12-pass")["player"]
+    ann_number = ann.login("Ann", "Same12-pass")["player"]
+
+    equal("eval", joe.eval("%# [add(1,2)]%r  two  %%"), f"{joe_number} 3\n two %")
+    equal("eval keeps no register", (joe.eval("[setq(0,kept)]%q0"), joe.eval("<%q0>")), ("kept", "<>"))
+    joe.command("@set me=ansi")
+    checks.check("eval with colors", "\x1b[" in joe.eval("[ansi(r,red)]", color=True) and joe.eval("[ansi(r,red)]") == "red")
+    equal("output of a function", joe.request("eval", text="[pemit(me,hello)]x"), {"id": joe.last_id, "ok": True, "value": "x", "output": ["hello"]})
+    refused(joe, "invalid_text", "eval", text="a\nb")
+    refused(joe, "too_long", "eval", text="a" * 17000)
+    checks.check("function limits", "INVOCATION LIMIT" in wizard.eval("[edit(iter(lnum(3000),[strlen(add(1,1))]),1,)]"))
+
+    joe.command("@create Box")
+    box = joe.eval("num(Box)")
+
+    # The value is stored as is: nothing is evaluated, nothing is escaped
+    for value in ("simple", "[add(1,2)] %# %% \\\\ {a;b} $cmd *:=x", "  spaces  ", "two\nlines\n", "tab\there", "x" * 16000):
+        joe.set("Box", "note", value)
+        equal(f"set and get {value[:20]!r}", joe.get(box, "NOTE"), value)
+
+    joe.set(box, "NOTE", "")
+    equal("an empty value clears", joe.get(box, "note"), None)
+    equal("missing attribute", joe.get("me", "NOSUCH"), None)
+    refused(joe, "not_found", "get", object="Nothing", attribute="x")
+    refused(joe, "not_found", "get", object="", attribute="x")
+    refused(joe, "not_found", "get", object="#99999", attribute="x")
+    refused(joe, "not_found", "get", object="#-1", attribute="x")
+    refused(joe, "not_found", "examine", object="x" * 9000)
+    refused(joe, "invalid_attribute", "get", object="me", attribute="")
+    refused(joe, "invalid_attribute", "set", object="me", attribute="a b", value="x")
+    refused(joe, "invalid_attribute", "set", object="me", attribute="a" * 200, value="x")
+    refused(joe, "invalid_text", "set", object="me", attribute="a", value="a\0b")
+    refused(joe, "invalid_text", "set", object="me", attribute="a", value="\u00e9")
+    refused(joe, "too_long", "set", object="me", attribute="a", value="x" * 16384)
+    refused(joe, "too_long", "set", object="me", attribute="a", value="\n" * 9000)
+
+    # The same permissions as the commands
+    joe.set(box, "SECRET", "hidden")
+    joe.set(box, "PUBLIC", "seen")
+    joe.command("@set Box/PUBLIC=visual")
+    equal("private attribute", ann.get(box, "SECRET"), None)
+    equal("visual attribute", ann.get(box, "PUBLIC"), "seen")
+    refused(ann, "no_permission", "set", object=box, attribute="PUBLIC", value="changed")
+    refused(ann, "no_permission", "set", object=joe_number, attribute="DESC", value="changed")
+    refused(joe, "no_permission", "set", object="#1", attribute="DESC", value="changed")
+    refused(joe, "invalid_attribute", "set", object="me", attribute="*Password", value="changed")
+    refused(joe, "no_permission", "set", object="me", attribute="Enterlock", value="#1")
+    equal("password not readable", (joe.get("me", "*Password"), wizard.get(joe_number, "*Password")), (None, None))
+    joe.command("@lock Box/PUBLIC")
+    refused(joe, "no_permission", "set", object=box, attribute="PUBLIC", value="changed")
+    wizard.set(box, "WIZ", "x")
+    wizard.command(f"@set {box}/WIZ=wizard")
+    refused(joe, "no_permission", "set", object=box, attribute="WIZ", value="changed")
+
+    seen = joe.examine("Box")
+    equal("examine", {n: seen[n] for n in ("object", "type", "owner", "name", "examinable", "location", "parent")},
+          {"object": box, "type": "thing", "owner": joe_number, "name": "Box", "examinable": True, "location": joe_number, "parent": None})
+    checks.check("examine attributes", {"SECRET", "PUBLIC", "WIZ"} <= set(seen["attributes"]), str(seen))
+    checks.check("examine contents", joe.examine("me")["contents"] == [box])
+    seen = ann.examine(box)
+    checks.check("examine by another player", seen["attributes"] == ["PUBLIC"] and not seen["examinable"] and seen["owner"] == joe_number and
+                 not {"flags", "contents", "money", "home"} & set(seen), str(seen))
+    room = wizard.examine("here")
+    checks.check("examine a room", room["type"] == "room" and {joe_number, ann_number, "#1"} <= set(room["contents"]) and room["dropto"] is None, str(room))
+    wizard.command("@open Out;out=#0")
+    checks.check("examine an exit", wizard.examine("out")["destination"] == "#0" and wizard.examine("out")["source"] == "#0")
+
+    ann.command("@doing Testing")
+    names = {p["name"]: p for p in joe.who()}
+    checks.check("who", set(names) >= {"Joe", "Ann", "Wizard"} and names["Ann"]["doing"] == "Testing" and names["Ann"]["player"] == ann_number and
+                 not {"host", "location", "hidden"} & set(names["Ann"]), str(names))
+    names = {p["name"]: p for p in wizard.who()}
+    checks.check("who by a wizard", names["Joe"]["location"] == "#0" and names["Joe"]["host"] == "api", str(names))
+    wizard.command("@set me=dark")
+    checks.check("hidden player", "Wizard" not in {p["name"] for p in joe.who()} and "Wizard" in {p["name"] for p in wizard.who()})
+
+    # The access to the commands counts too
+    for command, op, fields in (("think", "eval", {"text": "x"}), ("&", "set", {"object": "me", "attribute": "x", "value": "y"}),
+                                ("who", "who", {}), ("examine", "examine", {"object": "me"}), ("examine", "get", {"object": "me", "attribute": "x"})):
+        wizard.command(f"@admin access={command} wizard")
+        refused(joe, "no_permission", op, **fields)
+        wizard.command(f"@admin access={command} !wizard")
+        wizard.command(f"@admin access={command} public")
+
+    checks.check("access given back", joe.eval("ok") == "ok")
+
+    # Requests keep their order and quota, also in a program
+    joe.sock.sendall(b"".join(json.dumps({"id": i, "op": "eval" if i % 2 else "command", "text": f"n={i}" if i % 2 else f"think n={i}"}).encode() + b"\n"
+                              for i in range(1000, 1150)))
+    found = []
+    joe.timeout = 30
+
+    while len(found) < 150:
+        message = joe._read(time.monotonic() + TIMEOUT)  # pylint: disable=protected-access
+
+        if "id" in message:
+            found.append((message["id"], message.get("value") or message["output"][0]))
+
+    equal("order", found, [(i, f"n={i}") for i in range(1000, 1150)])
+    wizard.command("&ASK me=@pemit %#=answer <%0>")
+    wizard.command("@program *Joe=me/ASK")
+    equal("eval in a program", joe.eval("still"), "still")
+    joe.command("yes")
+    checks.check("program not disturbed", "answer <yes>" in [e.get("text") for e in joe.events(1.5)])
+
+    # Requests that close their own session
+    victim = TinyMUSH(path, TIMEOUT)
+    victim.login("#1", GOD_PASSWORD)
+
+    try:
+        found = victim.request("eval", text="[command(@boot,me)][iter(lnum(50),repeat(x,100))]")
+        checks.check("eval that closes its session", True)
+    except ApiError as error:
+        checks.check("eval that closes its session", error.code == "closed", str(error))
+
+    checks.check("server still works", Client(server, ("Ann", "Same12-pass")).run("think yes") is not None)
+    server.stop()
+
+
 def regression_test(config):
     def test(new_server, checks):
         server = new_server("main")
@@ -1374,6 +1520,7 @@ TESTS = {
     "commands": test_commands,
     "program": test_program,
     "api": test_api,
+    "requests": test_requests,
 }
 
 

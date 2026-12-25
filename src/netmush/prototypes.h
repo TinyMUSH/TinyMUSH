@@ -109,6 +109,7 @@ extern void fd_watch_prepare(fd_set *input_set);
 extern void fd_watch_dispatch(fd_set *input_set);
 extern DESC *session_open(int fd, const char *addr, const SESSION_HANDLER *handler, void *data);
 extern bool session_command(DESC *d, const char *command);
+extern bool session_run_command(DESC *d, const char *command);
 extern bool session_write(DESC *d, const char *data, size_t len);
 extern void session_close(DESC *d, int reason);
 extern void session_update_all(void);

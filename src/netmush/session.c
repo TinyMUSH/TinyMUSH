@@ -223,6 +223,63 @@ bool session_command(DESC *d, const char *command)
 }
 
 /**
+ * @brief Let the module run a command that it queued, instead of the game.
+ *
+ * The limits on functions and processor time are the ones of a command.
+ *
+ * @param d       Session, or an ordinary connection
+ * @param command Command
+ * @return false if the game must run it
+ */
+bool session_run_command(DESC *d, const char *command)
+{
+	bool done = false;
+	char *cmdsave = mushstate.debug_cmd, *name = NULL;
+	dbref player = d->player;
+
+	if (!d->handler || !d->handler->command)
+	{
+		return false;
+	}
+
+	restore_global_regs("session_run_command", NULL);
+	mushstate.debug_cmd = (char *)"< session_run_command >";
+	mushstate.curr_cmd = (char *)command;
+	mushstate.curr_player = player;
+	mushstate.curr_enactor = player;
+	mushstate.cmd_invk_ctr = 0;
+	mushstate.func_nest_lev = 0;
+	mushstate.func_invk_ctr = 0;
+	mushstate.f_limitmask = 0;
+	mushstate.ntfy_nest_lev = 0;
+	mushstate.lock_nest_lev = 0;
+
+	if (mushconf.func_cpu_lim > 0)
+	{
+		mushstate.cputime_base = clock();
+	}
+
+	/* The command can close the session */
+	done = d->handler->command(d, command);
+
+	if (done)
+	{
+		if (desc_is_active(d))
+		{
+			d->command_count++;
+		}
+
+		name = log_getname(player);
+		log_write(LOG_SUSPECTCMDS, "CMD", Suspect(player) ? "SUSP" : "ALL", "%s entered: %s", name, command);
+		XFREE(name);
+	}
+
+	mushstate.curr_cmd = (char *)"";
+	mushstate.debug_cmd = cmdsave;
+	return done;
+}
+
+/**
  * @brief Send data to the client, as is.
  *
  * All or nothing: if the client does not read its output, the session is

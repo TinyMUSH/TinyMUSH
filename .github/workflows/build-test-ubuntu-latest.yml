@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    name: Build
+    name: Build (LMDB)
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4

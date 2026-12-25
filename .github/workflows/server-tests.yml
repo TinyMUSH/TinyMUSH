@@ -1,7 +1,11 @@
 name: Server Tests
 
 # What the regression configs cannot check: malformed input, passwords, closed
-# connections, shutdown and --load-flatfile, with AddressSanitizer and every build option.
+# connections, shutdown, --load-flatfile... Then all the regression configs again.
+# Everything runs on three builds, named "<build> (<database>)":
+#   AddressSanitizer (LMDB)  finds memory errors, with the default database
+#   Release (LMDB)           optimized, like a server in production
+#   Debug (GDBM)             the other database
 
 on:
   push:
@@ -21,15 +25,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: AddressSanitizer
+          - name: AddressSanitizer (LMDB)
             options: >-
               -DCMAKE_BUILD_TYPE=Debug
               -DCMAKE_C_FLAGS='-O1 -fsanitize=address -fno-omit-frame-pointer'
               -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address
               -DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=address
-          - name: GDBM
+          - name: Debug (GDBM)
             options: -DCMAKE_BUILD_TYPE=Debug -DUSE_LMDB=OFF -DUSE_GDBM=ON
-          - name: Release
+          - name: Release (LMDB)
             options: -DCMAKE_BUILD_TYPE=Release
     steps:
     - uses: actions/checkout@v4
@@ -46,7 +50,7 @@ jobs:
         cmake --build build --target install -j "$(nproc)"
     - name: server tests
       run: python3 scripts/server_tests.py game
-    - name: regression
+    - name: regression tests
       if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       run: |
         "$RUNNER_TEMP/venv/bin/python" scripts/server_tests.py game --only regression --jobs 12
