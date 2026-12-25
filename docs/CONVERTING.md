@@ -1,145 +1,76 @@
+# Converting an Old Database
 
-# <center>WARNING<br><br>THIS FILE IS OUTDATED AND WILL BE UPDATED IN THE FUTURE</center>
+This page is for games that run TinyMUX 1.x or TinyMUSH 2.2. For a game that already runs TinyMUSH 3 or 4, export a flatfile and [load it](../INSTALL.md#loading-from-flatfile): no conversion is needed.
 
-# Converting from TinyMUX 1.0
+- [Procedure](#procedure)
+- [Differences with TinyMUX 1.x](#differences-with-tinymux-1x)
+- [Differences with TinyMUSH 2.2](#differences-with-tinymush-22)
 
-If you are converting your game from TinyMUX 1.x, upgrading to TinyMUSH
-3.1 is just like doing a MUX version upgrade, with some additional
-steps. You will need to do the following:
+## Procedure
 
-- Flatfile your database using the dbconvert utility from TinyMUX
-  (the db_unload script will work -- this is just like doing a normal
-  backup of your database).
+1. With the old server, export the database to a flatfile, for example with its `db_unload` script. Keep a copy of the whole old game.
 
-- Copy that flatfile to some safe place, and save it.
+2. [Install](../INSTALL.md) TinyMUSH 4. Compare your old configuration file with `game/configs/netmush.conf`, and copy the values that you want to keep. The names of the files and directories changed: leave the new ones as they are.
 
-- Edit mush.config and make sure it's correct (it should basically be
-  like your old mux.config file).
+3. Convert the functions that changed their name. In the `game` directory, for TinyMUX:
 
-- If the GAMENAME parameter in your mush.config file is not 'netmush',
-  edit your GAMENAME.conf file (substitute whatever you set GAMENAME to
-  for GAMENAME).
+   ```bash
+   perl scripts/cvtmux.pl < old.flat > new.flat
+   ```
 
-- Compare your GAMENAME.conf file to the default netmush.conf file.
-  You'll note that there are some new parameters and some changes to
-  old defaults. Update your conf file to reflect these changes. Two
-  things that you'll definitely want to add are:
+   For TinyMUSH 2.2:
 
-	helpfile news text/news
-	raw_helpfile man text/mushman
+   ```bash
+   perl scripts/cvt22.pl < old.flat > new.flat
+   ```
 
-  - If you have the following parameters set, simply remove them:
-    cache_depth
-    cache_width
-    input_database
-    output_database
-    mail_database
-    comsys_database
-    have_comsys
-    have_mailer
-    format_exits
-    format_contents
+   Without Perl, use `sed -f scripts/cvtmux.sed` or `sed -f scripts/cvt22.sed`. They also change the names of the objects if they contain one of these functions.
 
-  - If you were using the built-in comsys, add this line:
-    module comsys
+4. Load the result. The server then runs normally:
 
-  - If you were using the built-in mailer, add this line:
-    module mail
+   ```bash
+   ./netmush --load-flatfile new.flat
+   ```
 
-  - If you had your database files in the data directory, add this line:
-    database_home data
-    (If you have your database files in another directory, substitute that
-    in instead. Pathnames are relative to the ~/3.1/game directory.)
+   It stops with an error, and leaves the current database untouched, if it cannot read the file.
 
-  - If you have the gdbm_database parameter in your conf file, edit it
-    to take away any prepending path. For instance, if your conf file reads:
-    gdbm_database data/netmush.gdbm
-    change it to read:
-    gdbm_database netmush.gdbm
+5. For TinyMUX, the channels and the mail are in other files. Stop the server, then:
 
-  - If you have the crash_database parameter in your conf file, edit it
-    to take away any prepending path. For instance, if your conf file reads:
-    crash_database data/netmush.db.CRASH
-    change it to read:
-    crash_database netmush.db.CRASH
+   ```bash
+   perl scripts/convert_comsys.pl < comsys.db > db/netmush_mod_comsys.db
+   cp mail.db db/netmush_mod_mail.db
+   ```
 
-  You should also look at the "Compatibility Notes" section below, for
-  any other configuration parameters you'll need to add or change.
+   Start the server again, and read `logs/netmush.log`: it reports a file that it could not read.
 
-- Assuming that your flatfile is in the 'game' directory, go into the
-  'game' directory ('cd game').
+6. Check a few objects, passwords, locks and channels before you open the game. Old passwords longer than 8 characters need [a special step](../KNOWN_BUGS.md).
 
-  If you have perl installed on your system, type:
+## Differences with TinyMUX 1.x
 
-      ./cvtmux.pl < mygame.flat > NEW.flatfile
-
-  If you do not have perl installed on your system, type:
-
-      sed -f cvtmux.sed mygame.flat > NEW.flatfile 
-
-  (Substitute the name of your flatfile for 'mygame.flat'.)
-  This will take care of converting function calls to backwards-compatible
-  versions, and the '%c' substitution to the '%x' substitution.
-
-- From the game directory, type:  ./Restore NEW.flatfile
-  This will unflatfile (load) your database into TinyMUSH 3.1 format.
-
-- From the game directory, type:  ./Backup
-  This will back up your datbase in TinyMUSH 3.1 format.
-  (This step is not necessary and can be skipped, but it's worthwhile
-  doing anyway.)
-
-- Convert your comsys database. You must have perl installed on your
-  system. From the game directory, type:
-
-      cp comsys.db comsys.db.save
-      ./convert_comsys.pl < comsys.db.save > mod_comsys.db
-
-  Make sure to keep comsys.db.save someplace safe, in case something goes
-  wrong in the conversion process.
-
-  If you do not have perl installed on your system, you will not be able
-  to import your comsys database. (You could give a copy of the database,
-  and the script, to a friend with perl on his system, and have him do
-  it for you, though.)  If you can't find a way to convert your comsys
-  database, type:  mv comsys.db comsys.db.save
-
-- Rename your mail database to the new 3.1 name:
-  mv mail.db mod_mail.db  
-
-- From the game directory, type:  ./Startmush
-  This will start the game.
-
------------------------------------------------------------------------------
-
-Compatibility Notes
-
+### Parameters for Compatibility
 
 You will want the following parameters in your conf file, for maximum
 TinyMUX compatibility:
 
-	global_aconn_uselocks no
-	lattr_default_oldstyle no
-	addcommands_match_blindly yes
-	addcommands_obey_stop no
-	helpfile +help text/plushelp
-	helpfile wiznews text/wiznews
-	access wiznews wizard
+    global_aconn_uselocks no
+    lattr_default_oldstyle no
+    addcommands_match_blindly yes
+    addcommands_obey_stop no
+    helpfile +help plushelp
+    helpfile wiznews wiznews
+    access wiznews wizard
 
-Also, the default netmush.conf file has 'raw_helpfile news text/news' in
+Also, the default netmush.conf file has 'raw_helpfile news news' in
 it. If you want the old MUX behavior of 'news', where percent-substitutions
 and ANSI are evaluated in the news file, you will need to change that
-line to 'helpfile news text/news' instead.
+line to 'helpfile news news' instead.
 
 Note that unless you explicitly need the legacy behavior of @addcommand'd
 commands (you want no Huh? message generated if an @addcommand is missed,
 and you match multiple @addcommands at once), you should probably set
 the last parameters to the opposite of their MUX-compatibility defaults.
 
------------------------------------------------------------------------------
-
-Altered Behavior
-
+### Changed Behavior
 
 The following are important changes in behavior between MUX and 3.0:
 
@@ -200,12 +131,9 @@ Other changes to be aware of:
   implementation didn't reflect the help. The implementation now works
   the way help says it does.
 
------------------------------------------------------------------------------
+### New Compared to TinyMUX 1.6
 
-The following is a list of features/functions that were in TinyMUSH 2.2.5,
-but were not in TinyMUX 1.6, and which have become part of 3.0.
-
-For a more general look at TinyMUSH 3.0 changes, see the CHANGES file.
+This list dates from TinyMUSH 3.0.
 
 - Quotas by object type supported.
 
@@ -335,88 +263,17 @@ For a more general look at TinyMUSH 3.0 changes, see the CHANGES file.
 - elements(), filter(), map(), munge(), setunion(), setinter(), setdiff(),
   shuffle(), sort(), sortby(), splice() take output delimiters.
 
-# Converting from TinyMUSH 2.2
+## Differences with TinyMUSH 2.2
 
-If you are converting your game from TinyMUSH 2.2, upgrading to TinyMUSH
-3.1 is similar to doing a normal upgrade, with a couple of additional
-steps. You will need to do the following:
-
-- Flatfile your database using the dbconvert utility from TinyMUSH 2.2
-  (the db_unload script will work -- this is just like doing a normal
-  backup of your database).
-
-- Copy that flatfile to some safe place, and save it.
-
-- The file directory structure has been altered. All game files now
-  go into the 'game' directory. You'll want to move your database
-  files into the 'data' directory, and your text files into the
-  'text' directory.
-
-- Edit mush.config and make sure that it's correct; it's basically like
-  the old mush.config file from TinyMUSH 2.2, with some additional things.
-
-- If the GAMENAME parameter in your mush.config file is not 'netmush',
-  edit your GAMENAME.conf file (substitute whatever you set GAMENAME to
-  for GAMENAME). 
-
-- Compare your GAMENAME.conf file to the default netmush.conf file.
-  You'll note that there are some new parameters and some changes to
-  old defaults. Update your conf file to reflect these changes. The
-  important ones are:
-
-	raw_helpfile news text/news
-	raw_helpfile man text/mushman
-	database_home data
-
-  If you have them set, delete the input_database and output_database
-  parameters.
-
-  If you would like to use in the built-in comsys and mailer, add:
-
-	module comsys
-	module mail
-
-  You should also look at the "Compatibility Notes" section below, for
-  any other configuration parameters you'll need to add or change.
-
-- Assuming that your flatfile is in the 'game' directory, go into the
-  'game' directory ('cd game').
-
-  If you have perl installed on your system, type:
-
-      ./cvt22.pl < mygame.flat > NEW.flatfile
-
-  If you do not have perl installed on your system, type:
-
-      sed -f cvt22.sed mygame.flat > NEW.flatfile 
-
-  (Substitute the name of your flatfile for 'mygame.flat'.)
-  This will take care of converting function calls to backwards-compatible
-  versions.
-
-- From the game directory, type:  ./Restore NEW.flatfile
-  This will unflatfile (load) your database into TinyMUSH 3.1 format.
-
-- From the game directory, type:  ./Backup
-  This will back up your datbase in TinyMUSH 3.1 format.
-  (This step is not necessary and can be skipped, but it's worthwhile
-  doing anyway.)
-
-- From the game directory, type:  ./Startmush
-  This will start the game.
-
------------------------------------------------------------------------------
-
-Compatibility Notes
-
+### Parameters for Compatibility
 
 You will want the following parameters in your conf file, for maximum
 2.2 compatibility:
 
-	global_aconn_uselocks yes
-	lattr_default_oldstyle yes
-	addcommands_match_blindly no
-	addcommands_obey_stop yes
+    global_aconn_uselocks yes
+    lattr_default_oldstyle yes
+    addcommands_match_blindly no
+    addcommands_obey_stop yes
 
 
 Virtually everything can be tweaked, disabled, or otherwise altered to
@@ -448,23 +305,20 @@ called it).
 
 - I don't want side-effect functions.
   Put the following in your conf file:
-	function_access command disabled
-	function_access create disabled
-	function_access force disabled
-	function_access link disabled
-	function_access set disabled
-	function_access tel disabled
-	function_access trigger disabled
-	function_access wait disabled
-	function_access wipe disabled
+    function_access command disabled
+    function_access create disabled
+    function_access force disabled
+    function_access link disabled
+    function_access set disabled
+    function_access tel disabled
+    function_access trigger disabled
+    function_access wait disabled
+    function_access wipe disabled
   If you want to be really draconian, also add to the conf file:
-	function_access pemit disabled
-	function_access remit disabled
+    function_access pemit disabled
+    function_access remit disabled
 
------------------------------------------------------------------------------
-
-Altered Behavior
-
+### Changed Behavior
 
 The following are important changes in behavior between 2.2 and 3.0:
 
@@ -483,12 +337,9 @@ The following are important changes in behavior between 2.2 and 3.0:
   get the data; if you used extract() or another function that depended
   upon list position, you will need to modify your code.
 
------------------------------------------------------------------------------
+### New Compared to TinyMUSH 2.2.5
 
-The following is a list of features/functions that were in TinyMUX 1.6,
-but were not in TinyMUSH 2.2.5, and which have become part of 3.0.
-
-For a more general look at TinyMUSH 3.0 changes, see the CHANGES file.
+This list dates from TinyMUSH 3.0.
 
 - The TinyMUX powers system has been added.
 
@@ -600,4 +451,3 @@ For a more general look at TinyMUSH 3.0 changes, see the CHANGES file.
 - Note that side-effect functions that fail now generally return #-1
   NOT a null string (MUX behavior). If you want to guarantee a null
   return, wrap the call in a null().
-

@@ -130,7 +130,7 @@ See [INSTALL.md](INSTALL.md) for comprehensive installation instructions and bac
 - **Module System**: Load custom C modules dynamically at runtime (mail and comsys included by default)
 - **Regression Testing**: Comprehensive test suites for functions and commands
 - **Memory Debugging**: Built-in allocation tracking and leak detection
-- **Safe String API**: Prevent buffer overflows with XSAFE* macros
+- **Safe String API**: Macros that limit what they write
 - **API Documentation**: Auto-generated Doxygen docs at https://tinymush.github.io/TinyMUSH/
 
 ### Administration
@@ -146,7 +146,7 @@ TinyMUSH 4 is guided by four core principles:
 
 ### 1. **Future-Proofing**
 - Modernize codebase to ensure long-term viability
-- Align with current C standards (C11+)
+- Align with current C standards (C17)
 - Replace deprecated APIs and unsafe functions
 - Support contemporary build tools and platforms
 
@@ -223,6 +223,8 @@ cd ../game && ./netmush
 |----------|-------------|
 | [README.md](README.md) | This document - project overview and quick start |
 | [INSTALL.md](INSTALL.md) | Comprehensive installation guide |
+| [docs/FAQ.md](docs/FAQ.md) | Backups, lost password, guests, marker flags and other questions |
+| [docs/CONVERTING.md](docs/CONVERTING.md) | Conversion of a TinyMUX or TinyMUSH 2.2 database |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute to TinyMUSH |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community guidelines and code of conduct |
 | [SECURITY.md](SECURITY.md) | Security policy and vulnerability reporting |
@@ -256,17 +258,9 @@ See [INSTALL.md](INSTALL.md) for module configuration and [docs/Code/MODULES_DEV
 
 ## Historical Documentation
 
-**Note:** Historical documents are preserved for reference but may not reflect current TinyMUSH 4 practices.
-
-Located in [docs/Historical/](docs/Historical/):
-
 | Document | Description |
 |----------|-------------|
-| [ChangeLog.md](docs/ChangeLog.md) | TinyMUSH 3 version history |
-| [ChangeLog.History.md](docs/Historical/ChangeLog.History.md) | TinyMUSH 2.x and TinyMUX 1.0 history |
-| [FAQ.md](docs/Historical/FAQ.md) | Frequently asked questions (TinyMUSH 3 era) |
-| [MODULES.md](docs/Historical/MODULES.md) | Legacy module documentation |
-| [CONVERTING.md](docs/Historical/CONVERTING.md) | Database conversion guide |
+| [ChangeLog.History.md](docs/Historical/ChangeLog.History.md) | Changes of TinyMUSH 2.x and 3.x, and of TinyMUX 1.x |
 
 
 ## API Documentation

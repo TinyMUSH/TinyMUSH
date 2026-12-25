@@ -22,7 +22,7 @@ Security vulnerabilities should be reported privately to allow time for fixes be
 
 ### How to Report
 
-Send a detailed report to: **tinymush@googlegroups.com**
+[Report it on GitHub](https://github.com/TinyMUSH/TinyMUSH/security/advisories/new): only the maintainers see it.
 
 Include:
 - **Description**: Clear explanation of the vulnerability
@@ -104,10 +104,10 @@ connect #1 potrzebie
 **Wizard Access:**
 - Limit the number of wizard characters
 - Audit wizard actions regularly
-- Use `@log wizard` to track wizard commands
+- `log suspect_commands` in netmush.conf records commands in the log. It then also contains the passwords typed with `@password`: protect it
 
 **Guest Access:**
-- Disable guest access if not needed: `guests_disabled yes` in netmush.conf
+- There are no guests unless `guest_char_num` and `number_guests` are set in netmush.conf
 - If enabled, restrict guest permissions appropriately
 - Monitor guest activity
 
@@ -150,13 +150,13 @@ module comsys
 
 ```bash
 # Automated daily backup
-0 3 * * * cd /path/to/game && tar czf backups/db-$(date +\%Y\%m\%d).tar.gz db/
+0 3 * * * cd /path/to/game && kill -INT $(cat netmush.pid)
 ```
 
 **Database Integrity:**
 - Monitor database size for unexpected growth
 - Check logs for unusual patterns
-- Use `@dbcheck` regularly to verify database integrity
+- Use `@dbck` to check the database
 
 ### Server Security Updates
 
@@ -194,11 +194,9 @@ module comsys
 
 TinyMUSH 4 includes significant security improvements:
 
-- **Stack-safe string operations**: Eliminated buffer overflow risks with XSAFE* macros
-- **Memory tracking**: Prevents memory leaks and use-after-free vulnerabilities
-- **Input validation**: Enhanced bounds checking throughout
-- **Crash prevention**: Fixed multiple critical crashes (structure operations, sandbox, list operations)
-- **Safe defaults**: More secure default configuration
+- **String operations**: macros that limit what they write replace most of the unsafe C functions
+- **Memory tracking**: detects writes past the end of a block, and helps to find leaks
+- **Tests**: each change is tested with AddressSanitizer, including with hostile input and damaged files
 
 See [KNOWN_BUGS.md](KNOWN_BUGS.md) for recently fixed security-relevant issues.
 
@@ -223,7 +221,7 @@ See [KNOWN_BUGS.md](KNOWN_BUGS.md) for recently fixed security-relevant issues.
 
 ## Contact
 
-For security concerns: **tinymush@googlegroups.com**
+For security concerns: [report privately on GitHub](https://github.com/TinyMUSH/TinyMUSH/security/advisories/new)
 
 For general support: Open an issue on [GitHub](https://github.com/TinyMUSH/TinyMUSH/issues)
 

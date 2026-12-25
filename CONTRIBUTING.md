@@ -43,7 +43,7 @@ Before creating a bug report:
 3. Test with the latest version if possible
 
 When filing a bug report, include:
-- **TinyMUSH version**: Output of `@version` command
+- **TinyMUSH version**: Output of the `version` command
 - **Operating system**: Distribution and version (e.g., Ubuntu 22.04, macOS 14)
 - **Build configuration**: Debug or Release, any custom CMake flags
 - **Steps to reproduce**: Clear, numbered steps to reproduce the issue
@@ -55,7 +55,7 @@ When filing a bug report, include:
 **Example:**
 
 ```
-**TinyMUSH Version:** 4.0.0-alpha (commit abc1234)
+**TinyMUSH Version:** 4.0.0.901
 **OS:** Ubuntu 22.04 LTS
 **Build:** Debug build with default CMake options
 
@@ -94,12 +94,12 @@ Install required dependencies:
 
 **Ubuntu/Debian:**
 ```bash
-apt install build-essential cmake libcrypt-dev libgdbm-dev libpcre2-dev git
+apt install build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev git
 ```
 
 **macOS:**
 ```bash
-brew install cmake gdbm pcre2 git
+brew install cmake lmdb gdbm pcre2 git
 ```
 
 **Optional but recommended:**
@@ -108,7 +108,7 @@ brew install cmake gdbm pcre2 git
 apt install ccache ninja-build
 
 # For debugging
-apt install gdb valgrind
+apt install gdb
 ```
 
 ### Fork and Clone
@@ -128,14 +128,17 @@ git remote add upstream https://github.com/TinyMUSH/TinyMUSH.git
 ### Build for Development
 
 ```bash
-# Create debug build
-mkdir -p build && cd build
-cmake -DCMAKE_BUILD_TYPE=Debug ..
-make -j$(nproc)
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --target install-upgrade
+```
 
-# Or use Ninja for faster builds
-cmake -GNinja -DCMAKE_BUILD_TYPE=Debug ..
-ninja
+The game is installed in `game/`. Use a separate copy of the sources if this directory holds a game that matters.
+
+To run the server in a debugger:
+
+```bash
+cd game
+gdb --args ./netmush -d
 ```
 
 ### Running Tests
@@ -152,7 +155,7 @@ python3 scripts/server_tests.py game --only regression
 
 These tests run on copies of the `game` directory, which is not modified.
 
-The regression tests use the [api module](src/modules/api/README.md), and take a few seconds. Add `--telnet` to run them through Telnet, like a player: this takes several minutes, and needs `telnetlib3` (run `./setup_venv.sh` once, then `source venv/bin/activate`).
+The regression tests use the [api module](src/modules/api/README.md), and take a few seconds. Add `--telnet` to run them through Telnet, like a player: this takes several minutes, and needs `telnetlib3`: `python3 -m venv venv`, then `source venv/bin/activate` and `pip install -r scripts/requirements.txt`.
 
 ### Checks on GitHub
 
@@ -166,163 +169,85 @@ The regression tests use the [api module](src/modules/api/README.md), and take a
 
 ## Code Guidelines
 
-### General Principles
+The code is C17. It compiles without a new warning.
 
-1. **Safety First**: Always use safe string functions
-2. **Memory Management**: Track all allocations, no leaks
-3. **Error Handling**: Check return values, handle edge cases
-4. **Documentation**: Document public APIs and complex logic
-5. **Consistency**: Follow existing code style and patterns
+### Files and Functions
 
-### String Operations
+- Give each file one role. Around 1000 lines, look for a way to split it, unless it is a table.
+- Name the files `<module>_<component>.c`, such as `eval_parse.c`, and add them to `src/netmush/CMakeLists.txt`.
+- Use `snake_case` for functions and variables, `UPPER_CASE` for macros. The functions of commands start with `do_`, those of softcode functions with `fun_`.
+- Declare the public functions in `prototypes.h`, the global variables in `externs.h`, the types in `typedefs.h`, the constants in `constants.h` and the macros in `macros.h`. Make everything else `static`.
+- Headers use `#pragma once`.
+- Remove code that is no longer used: Git keeps it.
 
-**ALWAYS use safe string functions:**
+### Style
 
-```c
-// CORRECT - Safe operations
-XSAFESTRNCPY(dest, src, dest, sizeof(dest), "function_name");
-xstrncpy(dest, src, sizeof(dest));
-XSAFESTRCAT(dest, src, dest, sizeof(dest), "function_name");
-XSAFESPRINTF(buff, bufc, "format %s", arg);
-
-// NEVER use these - Buffer overflow risks!
-strcpy(dest, src);      // FORBIDDEN
-strcat(dest, src);      // FORBIDDEN
-sprintf(dest, ...);     // FORBIDDEN
-```
-
-### Memory Management
-
-All dynamic allocations must be tracked:
-
-```c
-// Allocate
-void *ptr = XMALLOC(size, "function_name");
-char *str = XSTRDUP("text", "function_name");
-
-// Always free with matching function
-XFREE(ptr, "function_name");
-XFREE(str, "function_name");
-
-// Never use raw malloc/free
-malloc(size);   // FORBIDDEN
-free(ptr);      // FORBIDDEN
-```
-
-### Naming Conventions
-
-```c
-// Module functions and variables
-mod_<modulename>_function_name()
-mod_<modulename>_variable_name
-
-// Module constants and macros
-MOD_<MODULENAME>_CONSTANT_NAME
-
-// Core server functions (lowercase with underscores)
-do_something_useful()
-get_player_name()
-```
-
-### Code Style
-
-- **Indentation**: 4 spaces (no tabs)
-- **Braces**: K&R style for functions, separate line for control structures
-- **Line length**: Aim for 80-100 characters, hard limit at 120
-- **Comments**: Use `/* */` for multi-line, `//` for single-line
-- **Documentation**: Doxygen format for public APIs
-
-**Example:**
+- Keep the indentation of the file that you change. Most files use tabs, some use 4 spaces.
+- Put braces on their own line, also around a single statement.
+- Write comments with `/* */`. Explain why the code does something, when it is not obvious.
+- Document the public functions with Doxygen.
 
 ```c
 /**
- * @brief Get player name by dbref
- * @param player The dbref of the player
- * @return Pointer to player name string, or NULL if invalid
+ * @brief Tell a player who owns an object
+ *
+ * @param player Player to notify
+ * @param thing  Object, can be invalid
  */
-char *get_player_name(dbref player)
+void show_owner(dbref player, dbref thing)
 {
-    if (!Good_obj(player))
-    {
-        return NULL;
-    }
+	if (!Good_obj(thing))
+	{
+		notify(player, "There is no such object.");
+		return;
+	}
 
-    return Name(player);
+	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "Owner: %s", Name(Owner(thing)));
 }
 ```
 
-### Error Checking
+### Safety
 
-Always validate inputs and check return values:
+Everything that comes from the network, from a player or from a file can be wrong or hostile.
 
-```c
-// Check function parameters
-if (!player || !arg || !*arg)
-{
-    return;
-}
+- Allocate and write strings with the macros described in [Memory and Strings](docs/Code/ALLOC_DOCUMENTATION.md), not with `malloc()`, `free()`, `strcpy()`, `strcat()` or `sprintf()`.
+- Never use a text that comes from a player as a format: write `"%s", text`.
+- Check an object with `Good_obj()` before you use it, and the permissions of the player before you act.
+- Any softcode that you run can destroy an object or close a connection. Check them again after it.
+- Check the result of the system calls. `log_perror()` logs their errors, `log_write()` the other messages.
 
-// Check allocations
-char *buffer = XMALLOC(BUFFER_SIZE, "function");
-if (!buffer)
-{
-    log_write(LOG_ALWAYS, "ERR", "MEM", "Failed to allocate buffer");
-    return;
-}
+### Documents for Developers
 
-// Check file operations
-FILE *fp = fopen(path, "r");
-if (!fp)
-{
-    log_write(LOG_ALWAYS, "ERR", "FILE", "Cannot open %s: %s", path, strerror(errno));
-    return;
-}
-```
+| Document | Content |
+|---|---|
+| [Memory and Strings](docs/Code/ALLOC_DOCUMENTATION.md) | allocation, strings, how to find memory errors |
+| [Commands and Registries](docs/Code/COMMANDS_AND_REGISTRIES_REFERENCE.md) | how to add a command, function, flag, power or attribute |
+| [Module Development Guide](docs/Code/MODULES_DEVELOPMENT.md) | how to extend the server without changing it |
 
 ## Testing
 
-### Regression Tests
+Each fix and each feature needs a test. There are two kinds:
 
-Add tests for new functions and commands:
+- **Regression tests**, for softcode functions and simple commands: one command per line, with a text that its output must contain. They are in `scripts/regression/`, by subject.
+- **Server tests**, for everything else: several players, restarts, damaged files, hostile input. They are functions of `scripts/server_tests.py`.
 
-```bash
-# Test file location
-scripts/functions_<category>.conf
-scripts/commands_<category>.conf
-
-# Run one file on a test game that is running, with the api module or through Telnet.
-# The commands run as #1 and change the game: do not use a game that matters.
-python3 scripts/regression_test.py --socket game/netmush.sock -c scripts/functions_math.conf
-python3 scripts/regression_test.py -c scripts/functions_math.conf
+```
+# scripts/regression/functions_math.conf
+think add(1,2) | 3
 ```
 
-### Manual Testing
-
-1. Build in debug mode
-2. Start server with `-d` flag (foreground)
-3. Test your changes thoroughly
-4. Check logs for errors or warnings
-5. Use valgrind to check for memory leaks:
+[Running Tests](#running-tests) explains how to run them all. To run one file on a test game that is running, with the api module or through Telnet:
 
 ```bash
-valgrind --leak-check=full --track-origins=yes ./game/netmush -d
+python3 scripts/regression_test.py --socket game/netmush.sock -c scripts/regression/functions_math.conf
+python3 scripts/regression_test.py -c scripts/regression/functions_math.conf
 ```
 
-### Memory Leak Detection
+The commands run as #1 and change the game: do not use a game that matters.
 
-```bash
-# Build with debug symbols
-cmake -DCMAKE_BUILD_TYPE=Debug ..
-make
+For a change in memory management or in the network code, also run the server tests on a build with [AddressSanitizer](docs/Code/ALLOC_DOCUMENTATION.md#find-a-problem). GitHub does it for each pull request.
 
-# Run with valgrind
-valgrind --leak-check=full --show-leak-kinds=all \
-         --track-origins=yes --log-file=valgrind.log \
-         ./game/netmush -d
-
-# Test your feature, then shutdown
-# Review valgrind.log for leaks
-```
+`scripts/telnet_decoder.py` shows the Telnet negotiation of a server.
 
 ## Pull Request Process
 
@@ -340,12 +265,7 @@ valgrind --leak-check=full --show-leak-kinds=all \
    python3 scripts/server_tests.py game --only regression
    ```
 
-3. **Check for memory leaks** (if applicable)
-
-4. **Update documentation:**
-   - Add/update function documentation in code
-   - Update relevant README files
-   - Add KNOWN_BUGS.md entry if fixing a bug
+3. **Update the documentation**, and add the bugs that you fix to [KNOWN_BUGS.md](KNOWN_BUGS.md)
 
 ### Creating the Pull Request
 
@@ -358,21 +278,13 @@ valgrind --leak-check=full --show-leak-kinds=all \
 
 3. **Commit with clear messages:**
    ```bash
-   git commit -m "type: brief description
+   git commit -m "Brief description
 
-   Detailed explanation of what changed and why.
+   What changed and why.
    Reference any related issues.
 
    Fixes #123"
    ```
-
-   Commit types:
-   - `feat:` New feature
-   - `fix:` Bug fix
-   - `docs:` Documentation changes
-   - `refactor:` Code refactoring
-   - `test:` Adding or updating tests
-   - `chore:` Maintenance tasks
 
 4. **Push to your fork:**
    ```bash
@@ -395,64 +307,7 @@ valgrind --leak-check=full --show-leak-kinds=all \
 
 ## Module Development
 
-Creating custom modules is encouraged!
-
-### Quick Start
-
-```bash
-# Copy skeleton template
-cp -r src/modules/skeleton src/modules/mymodule
-cd src/modules/mymodule
-
-# Rename files
-mv skeleton.c mymodule.c
-mv skeleton.h mymodule.h
-
-# Replace all references
-sed -i 's/skeleton/mymodule/g' *.c *.h CMakeLists.txt
-
-# Edit mymodule.c and mymodule.h with your logic
-```
-
-### Module Structure
-
-Every module needs:
-
-1. **Header file** (`mymodule.h`):
-   - Configuration structure
-   - Function prototypes
-   - External declarations
-
-2. **Source file** (`mymodule.c`):
-   - MODVER metadata
-   - CONF table
-   - Command/function tables
-   - `mod_mymodule_init()` function
-   - Implementation
-
-3. **CMakeLists.txt**:
-   ```cmake
-   add_library(mymodule MODULE mymodule.c)
-   add_dependencies(mymodule netmush)
-   target_link_libraries(mymodule netmush)
-   install(TARGETS mymodule DESTINATION modules)
-   ```
-
-### Module Guidelines
-
-- Use `mod_<name>_` prefix for all functions
-- Initialize all config values in `mod_<name>_init()`
-- Register commands/functions in init
-- Initialize hash tables with appropriate flags
-- Provide cleanup function if needed
-- Document configuration parameters
-
-### Resources
-
-- [Module Development Guide](docs/Code/MODULES_DEVELOPMENT.md)
-- [Skeleton Module README](src/modules/skeleton/README.md)
-- [Skeleton Quick Reference](src/modules/skeleton/QUICK_REFERENCE.md)
-- Existing modules: [mail](src/modules/mail/), [comsys](src/modules/comsys/)
+The [skeleton module](src/modules/skeleton/README.md) is there to be copied. The [Module Development Guide](docs/Code/MODULES_DEVELOPMENT.md) explains the rest.
 
 ## Getting Help
 

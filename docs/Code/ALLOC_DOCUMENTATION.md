@@ -1,662 +1,143 @@
-# TinyMUSH Memory Management Subsystem (`alloc.c`)
+# Memory and Strings
 
-## Overview
+The server allocates memory and writes strings through the macros of `src/netmush/macros.h`. The code behind them is in `src/netmush/alloc.c`. They record each block, detect writes past its end, and limit what the string functions write.
 
-`alloc.c` implements a comprehensive, tracked memory management system for TinyMUSH. It provides safety-critical wrappers around standard C memory functions with built-in bounds checking, overflow detection, and detailed memory tracking capabilities.
+## Summary
 
-**Key Features:**
-- Tracked memory allocation with overflow detection via magic numbers
-- Protection against integer overflow in size calculations
-- Buffer overflow prevention with automatic bounds checking
-- Comprehensive logging and memory statistics
-- Safe versions of string operations (sprintf, strcat, strcpy, etc.)
-- Support for aligned memory allocation (cache-line optimization)
+| To | Use |
+|----|-----|
+| Allocate, always filled with zeros | `XMALLOC(size, "name")`, `XCALLOC(count, size, "name")` |
+| Resize | `ptr = XREALLOC(ptr, size, "name")` |
+| Free | `XFREE(ptr)` |
+| Copy a string to a new block | `XSTRDUP(s, "name")` |
+| Format to a new block | `XASPRINTF("name", "format", ...)` |
+| Format to an existing block | `XSNPRINTF(s, size, "format", ...)` |
+| Build the result of a function | `XSAFELBSTR()`, `XSAFELBCHR()`, `XSAFESPRINTF()` |
 
----
+`"name"` is the name of the variable that receives the pointer. `@list raw_memory` shows it.
 
-## Architecture
+Do not use `malloc()`, `free()`, `strcpy()`, `strcat()` and `sprintf()`.
 
-### Memory Tracking Structure (MEMTRACK)
-
-Each allocation is tracked with a `MEMTRACK` structure containing:
+## Allocate and Free
 
 ```c
-struct {
-    void *bptr;              // Pointer to user's memory block
-    size_t size;             // Size of allocated memory
-    const char *file;        // Source file where allocation occurred
-    int line;                // Line number in source file
-    const char *function;    // Function name
-    const char *var;         // Variable name
-    struct memtrack *next;   // Linked list pointer
-    uint64_t *magic;         // Magic number for overflow detection
+char *buff = XMALLOC(LBUF_SIZE, "buff");
+int *list = XCALLOC(count, sizeof(int), "list");
+
+/* ... */
+
+XFREE(list);
+XFREE(buff);
+```
+
+- A size of 0 returns NULL. `XREALLOC(ptr, 0, "name")` frees the block and returns NULL.
+- `XCALLOC()` returns NULL if `count * size` is too large for a `size_t`. `XMALLOC(count * size, ...)` has no such protection.
+- Use `XREALLOC()` only on a block that comes from these macros. The size of any other block is unknown, so the copy could read past its end.
+- `XFREE()` does nothing with NULL. It does not set the pointer to NULL: do it yourself if the pointer remains visible.
+
+**The macros whose name starts with `XN`** (`XNMALLOC`, `XNSTRDUP`, `XNASPRINTF` and so on) allocate blocks that are not recorded. Free these with `free()`: `XFREE()` does not find them, and leaves them allocated without a message.
+
+## Standard Sizes
+
+| Constant | Bytes | Use |
+|----------|-------|-----|
+| `LBUF_SIZE` | 16384 | Text of an attribute, output of a command or function |
+| `MBUF_SIZE` | 512 | Messages, short strings |
+| `SBUF_SIZE` | 64 | Names |
+
+The text of an attribute can fill a whole `LBUF_SIZE`. Do not copy it to a smaller buffer.
+
+## Strings
+
+### New Strings
+
+`XASPRINTF()` and `XAVSPRINTF()` (with a `va_list`) allocate exactly what the text needs. **They return NULL if the resulting text is empty.** `XSTRDUP()` returns NULL if the source is NULL.
+
+```c
+char *path = XASPRINTF("path", "%s/%s.db", mushconf.dbhome, name);
+/* ... */
+XFREE(path);
+```
+
+### Existing Buffers
+
+These macros look for the block of the destination, and stop at its end:
+
+- `XSTRCPY(dest, src)`, `XSTRNCPY(dest, src, n)`
+- `XSTRCAT(dest, src)`, `XSTRNCAT(dest, src, n)`, `XSTRCCAT(dest, c)`
+- `XSPRINTF(dest, format, ...)`, `XSPRINTFCAT(dest, format, ...)`, `XSNPRINTF(dest, size, format, ...)`
+- `XMEMCPY(dest, src, n)`, `XMEMMOVE(dest, src, n)`, `XMEMSET(dest, c, n)`
+
+**They only protect recorded blocks.** For an array on the stack or in a structure, they cannot know the size: use a macro with a size, and give the right one.
+
+`XSTRCPY()` also fills the rest of the block with zeros. Do not use it on a member in the middle of a structure: it clears the members that follow.
+
+### Results Built Piece by Piece
+
+Softcode functions receive a buffer of `LBUF_SIZE` bytes, `buff`, and a pointer to the current position, `bufc`. These macros write at this position, move it, and drop what does not fit:
+
+```c
+void fun_example(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    XSAFELBSTR("You are ", buff, bufc);
+    XSAFELBSTR(Name(player), buff, bufc);
+    XSAFELBCHR(' ', buff, bufc);
+    XSAFESPRINTF(buff, bufc, "(#%d)", player);
 }
 ```
 
-### Memory Layout
-
-```
-[MEMTRACK Header (variable)]
-[Aligned allocation marker]
-[User Data (size bytes)]
-[Magic Number (uint64_t)]
-^bptr points here         ^magic points here
-```
-
-The magic number (`0xDEADBEEFCAFEBABE`) is placed after the user data to detect buffer overruns.
-
----
-
-## Core Functions
-
-### Memory Allocation
-
-#### `__xmalloc(size_t size, const char *file, int line, const char *function, const char *var)`
-
-**Purpose:** Tracked malloc replacement with zero-initialization
-
-**Usage:**
-```c
-// Macro wrapper (recommended):
-char *buffer = XMALLOC(1024, "buffer");
-
-// Direct call (not recommended):
-char *buffer = __xmalloc(1024, __FILE__, __LINE__, __func__, "buffer");
-```
-
-**Features:**
-- Aligned allocation using C11 `aligned_alloc`, POSIX `posix_memalign`, or standard `malloc`
-- Automatic zero-initialization of allocated memory
-- Magic number placement for overflow detection
-- Logging support via `mushconf.malloc_logger`
-
-**Returns:** Pointer to allocated memory, or NULL on failure
-
----
-
-#### `__xcalloc(size_t nmemb, size_t size, const char *file, int line, const char *function, const char *var)`
-
-**Purpose:** Tracked calloc replacement with overflow protection
-
-**Usage:**
-```c
-// Allocate array of 100 elements, 16 bytes each
-int *array = XCALLOC(100, sizeof(int), "array");
-```
-
-**Features:**
-- **Integer overflow protection:** Checks if `nmemb * size > SIZE_MAX` before allocation
-- Returns NULL if overflow would occur (no abort/crash)
-- Delegates to `__xmalloc` for actual allocation
-
-**Critical:** Always check for integer overflow when multiplying user-controlled dimensions:
-```c
-// Safe:
-int *matrix = XCALLOC(rows, sizeof(int*), "matrix");
-
-// NOT safe if rows comes from user input without validation:
-// Could overflow if rows * sizeof(int*) > SIZE_MAX
-```
-
----
-
-#### `__xrealloc(void *ptr, size_t size, const char *file, int line, const char *function, const char *var)`
-
-**Purpose:** Tracked realloc with safe resizing
-
-**Behavior:**
-- If `ptr` is NULL: equivalent to malloc
-- If `size` is 0 and `ptr` is not NULL: equivalent to free
-- Otherwise: allocates new block, copies min(old_size, new_size) bytes, frees old block
-
-**Usage:**
-```c
-buffer = XREALLOC(buffer, 2048, "buffer");  // Grow
-buffer = XREALLOC(buffer, 512, "buffer");   // Shrink
-buffer = XREALLOC(buffer, 0, "buffer");     // Free
-```
-
----
-
-### Memory Deallocation
-
-#### `__xfree(void *ptr)`
-
-**Purpose:** Tracked free with overflow detection
-
-**Usage:**
-```c
-XFREE(buffer);  // Macro wrapper
-
-// or direct call:
-int overrun = __xfree(buffer);
-```
-
-**Return Value:**
-- `0`: Buffer was valid and not overrun
-- `1`: Buffer was valid but **OVERRUN DETECTED** (magic number corrupted)
-- (Function always succeeds; overrun is logged)
-
-**Critical:** Always check for overruns in debugging:
-```c
-if (XFREE(buffer)) {
-    log_write(LOG_ALWAYS, "MEM", "ERROR", "Buffer overrun detected!");
-}
-```
-
----
-
-### Memory Inspection
-
-#### `__xfind(void *ptr)`
-
-**Purpose:** Find MEMTRACK entry for any pointer in allocated block
-
-**Usage:**
-```c
-MEMTRACK *info = __xfind(buffer);
-if (info) {
-    printf("Allocated at %s:%d in %s\n", 
-           info->file, info->line, info->function);
-}
-```
-
-**Returns:** Pointer to MEMTRACK structure, or NULL if not found
-
----
-
-#### `__xcheck(void *ptr)`
-
-**Purpose:** Verify buffer integrity without freeing
-
-**Return Values:**
-- `1`: Buffer is valid and not overrun
-- `0`: Buffer is valid but **OVERRUN DETECTED**
-- `2`: Buffer is not tracked (unknown allocation)
-
-**Usage:**
-```c
-int status = __xcheck(buffer);
-if (status == 0) {
-    // ALERT: Buffer overrun!
-}
-```
-
----
-
-## String Functions
-
-### Dynamic String Creation
-
-#### `__xasprintf(const char *file, int line, const char *function, const char *var, const char *format, ...)`
-
-**Purpose:** Printf-style dynamic string allocation
-
-**Usage:**
-```c
-char *name = XASPRINTF("player_name", "Hello %s!", "World");
-// Returns: "Hello World!"
-// Must be freed with XFREE(name)
-```
-
-**Features:**
-- Calculates exact size needed (no buffer overflow possible)
-- Returns NULL on formatting error
-- Memory is tracked like all other X* allocations
-
----
-
-#### `__xavsprintf(const char *file, int line, const char *function, const char *var, const char *format, va_list va)`
-
-**Purpose:** va_list version of asprintf
-
-**Usage:** In functions that receive variadic arguments:
-```c
-void log_message(const char *format, ...) {
-    va_list ap;
-    va_start(ap, format);
-    char *msg = __xavsprintf(__FILE__, __LINE__, __func__, "msg", format, ap);
-    va_end(ap);
-    // Use msg...
-    XFREE(msg);
-}
-```
-
----
-
-### Safe String Operations
-
-All safe string functions perform automatic bounds checking against the tracked buffer size.
-
-#### `__xstrcpy(char *dest, const char *src)`
-- Copies src to dest with buffer overflow protection
-- If dest is tracked: copies at most `buffer_size - 1` bytes
-- If dest is untracked: performs regular strcpy (less safe)
-
-#### `__xstrncpy(char *dest, const char *src, size_t n)`
-- Copies at most n bytes with bounds checking
-- Automatically limits to buffer size if tracked
-
-#### `__xstrcat(char *dest, const char *src)`
-- Appends src to dest with overflow protection
-- Calculates remaining space in buffer
-
-#### `__xstrncat(char *dest, const char *src, size_t n)`
-- Appends at most n bytes with bounds checking
-
-#### `__xstrccat(char *dest, char c)` / `__xstrnccat(char *dest, char c, size_t n)`
-- Appends single character to string
-- Ensures null termination
-
-#### `__xstrdup(const char *s, const char *file, int line, const char *function, const char *var)`
-- Duplicates string with tracking
-- Usage: `char *copy = XSTRDUP(original, "copy");`
-
-#### `__xstrndup(const char *s, size_t n, ...)`
-- Duplicates at most n bytes of string
-
----
-
-### Printf Variants
-
-#### `__xsprintf(char *str, const char *format, ...)`
-- Printf to buffer with overflow protection
-- If buffer is tracked: output limited to buffer size
-- Returns bytes written
-
-#### `__xsnprintf(char *str, size_t size, const char *format, ...)`
-- Printf with explicit size limit and overflow protection
-
-#### `__xsprintfcat(char *str, const char *format, ...)`
-- Printf-append: appends formatted output to end of string
-
-#### `__xsafesprintf(char *buff, char **bufp, const char *format, ...)`
-- Printf to tracked buffer with pointer advancement
-- **Usage pattern:**
-```c
-char *buffer = XMALLOC(LBUF_SIZE, "buffer");
-char *bp = buffer;
-
-SAFE_SPRINTF(buffer, &bp, "Line 1\n");
-SAFE_SPRINTF(buffer, &bp, "Line 2\n");
-SAFE_SPRINTF(buffer, &bp, "Line 3\n");
-
-notify(player, buffer);
-XFREE(buffer);
-```
-
----
-
-### Memory Operations
-
-#### `__xmemmove(void *dest, const void *src, size_t n)`
-- Overlapping-safe memory copy with bounds checking
-
-#### `__xmempcpy(void *dest, const void *src, size_t n)`
-- Memory copy that returns pointer to end of copied region
-
-#### `__xmemccpy(void *dest, const void *src, int c, size_t n)`
-- Copy until character c is found, with bounds checking
-
-#### `__xmemset(void *s, int c, size_t n)`
-- Fill memory with character, respecting buffer bounds
-
----
-
-## Safe Buffer Operations
-
-### `__xsafestrncpy(char *dest, char **destp, const char *src, size_t n, size_t size)`
-
-**Purpose:** Copy with pointer tracking and overflow prevention
-
-**Parameters:**
-- `dest`: Destination buffer
-- `destp`: Pointer-to-pointer tracking current position
-- `src`: Source string
-- `n`: Maximum bytes to copy
-- `size`: Buffer size (if untracked)
-
-**Returns:** Number of bytes from src that didn't fit
-
-**Typical Usage:**
-```c
-char *buffer = XMALLOC(LBUF_SIZE, "buffer");
-char *bp = buffer;
-
-__xsafestrncpy(buffer, &bp, "Hello ", 6, LBUF_SIZE);
-__xsafestrncpy(buffer, &bp, "World!", 6, LBUF_SIZE);
-// buffer now contains: "Hello World!"
-// bp points to end position
-XFREE(buffer);
-```
-
----
-
-### `__xsafestrncat(char *dest, char **destp, const char *src, size_t n, size_t size)`
-
-**Purpose:** Append with pointer tracking and bounds checking
-
-**Returns:** Number of bytes from src that didn't fit
-
----
-
-### `__xsafestrcatchr(char *dest, char **destp, char c, size_t size)`
-
-**Purpose:** Append single character with pointer tracking
-
-**Parameters:**
-- `dest`: Destination buffer
-- `destp`: Pointer-to-pointer tracking position
-- `c`: Character to append
-- `size`: Buffer size (if untracked)
-
-**Returns:** 0 on success, 1 if buffer full
-
----
-
-## Statistics and Debugging
-
-### `list_rawmemory(dbref player)`
-
-**Purpose:** Display memory allocation statistics to player
-
-**Output Format:**
-```
-File              Line Function            Variable             Allocs    Bytes
---------------- ------ ------------------- -------------------- ------ --------
-predicates.c     2156   do_prog             program              1       512
-commands.c       897    do_command          cmd_line             4       2.5K
-...
-Total: 234 raw allocations in 45 unique tags, 512.3K bytes used.
-```
-
-**Usage:**
-```
-@list raw_memory      (In-game command)
-```
-
-**Caution:** Can cause lag on large muds with many allocations.
-
----
-
-### `total_rawmemory(void)`
-
-**Purpose:** Calculate total bytes currently allocated
-
-**Returns:** Total memory in bytes across all tracked allocations
-
----
-
-## Macro Wrappers
-
-### Standard Allocation Macros
-
-All X* functions have macro wrappers that automatically provide `__FILE__`, `__LINE__`, and `__func__`:
+The same macros serve for a buffer of your own:
 
 ```c
-XMALLOC(size, "variable_name")
-XCALLOC(nmemb, size, "variable_name")
-XREALLOC(ptr, size, "variable_name")
-XFREE(ptr)
+char *buff = XMALLOC(LBUF_SIZE, "buff");
+char *bp = buff;
 
-XSTRDUP(str, "variable_name")
-XSTRNDUP(str, n, "variable_name")
-
-XASPRINTF("variable_name", "format", ...)
-XAVSPRINTF("variable_name", "format", va_list)
-
-XSPRINTF(str, "format", ...)
-XSNPRINTF(str, size, "format", ...)
-XSPRINTFCAT(str, "format", ...)
+XSAFELBSTR("Contents:", buff, &bp);
+notify(player, buff);
+XFREE(buff);
 ```
 
-### Safe Buffer Macros
+| Macro | Writes |
+|-------|--------|
+| `XSAFELBSTR(s, buff, bufc)`, `XSAFELBCHR(c, buff, bufc)` | A string or a character, in `LBUF_SIZE` |
+| `XSAFEMBSTR`, `XSAFEMBCHR`, `XSAFESBSTR`, `XSAFESBCHR` | The same, in `MBUF_SIZE` or `SBUF_SIZE` |
+| `XSAFESPRINTF(buff, bufc, format, ...)` | Formatted text |
+| `XSAFELTOS(buff, bufc, n, size)` | A number |
+| `XSAFENOPERM(buff, bufc)`, `XSAFENOMATCH`, `XSAFENOTHING` | `#-1 PERMISSION DENIED`, `#-1 NO MATCH`, `#-1` |
 
-Used for safe pointer-advancing buffer operations:
+The size only matters for a buffer that is not recorded. For a recorded block, its real size counts. `XSAFESPRINTF()` has no size: use it only with a recorded block, such as the buffer that a function receives.
 
-```c
-SAFE_STRNCPY(dest, destp, src, n, size)
-SAFE_STRNCAT(dest, destp, src, n, size)
-SAFE_SPRINTF(dest, destp, "format", ...)
+**Never use a text that comes from a player as a format.** Write `notify_check(player, player, key, "%s", text)`, not `notify_check(player, player, key, text)`.
+
+## How It Works
+
+Each recorded block has a header in front of it (`MEMTRACK`, in `typedefs.h`) with its size, file, line, function and variable name, and a marker of 8 bytes after it (`XMAGIC`):
+
+```
+[header][data: size bytes][marker]
+        ^ pointer that you receive
 ```
 
----
+All the headers form a linked list. A macro that checks a buffer goes through this list, so its cost grows with the number of blocks. Avoid it in a loop on each character: write through a pointer, and check the size yourself.
 
-## Common Patterns
+A changed marker proves that something wrote past the end. The check happens after the fact: it helps to find a bug, it does not prevent it.
 
-### Pattern 1: Dynamic String Building
+- `__xcheck(ptr)` returns 1 if the block is intact, 0 if its marker changed, 2 if it is not recorded.
+- `XFREE(ptr)` returns 1 if the marker changed, otherwise 0.
 
-```c
-char *buffer = XMALLOC(LBUF_SIZE, "buffer");
-char *bp = buffer;
+## Find a Problem
 
-SAFE_SPRINTF(buffer, &bp, "Name: %s\n", player_name);
-SAFE_SPRINTF(buffer, &bp, "Level: %d\n", player_level);
-SAFE_SPRINTF(buffer, &bp, "Status: %s\n", player_status);
+**AddressSanitizer** finds most errors at the exact line, including the use of freed memory. The tests on GitHub use it:
 
-notify(player, buffer);
-XFREE(buffer);
-```
-
-### Pattern 2: Array Allocation with Overflow Check
-
-```c
-if (count > SIZE_MAX / sizeof(OBJECT*)) {
-    notify(player, "Count too large!");
-    return;
-}
-
-OBJECT **array = XCALLOC(count, sizeof(OBJECT*), "object_array");
-if (!array) {
-    notify(player, "Memory allocation failed!");
-    return;
-}
-
-// Use array...
-
-XFREE(array);
-```
-
-### Pattern 3: Safe String Duplication
-
-```c
-char *original = "Important Data";
-char *copy = XSTRDUP(original, "copy");
-
-if (!copy) {
-    notify(player, "Memory allocation failed!");
-    return;
-}
-
-// Modify copy without affecting original...
-
-XFREE(copy);
-```
-
-### Pattern 4: Buffer Overflow Detection
-
-```c
-// During debug/testing
-int status = __xcheck(buffer);
-if (status == 0) {
-    // CRITICAL: Buffer was overrun!
-    log_write(LOG_ALWAYS, "BUG", "OVERRUN", 
-              "Buffer overflow detected at %p", buffer);
-}
-```
-
----
-
-## Configuration
-
-### Memory Logging
-
-Enable memory allocation logging via configuration:
-
-```c
-mushconf.malloc_logger = 1;  // Enable logging
-mushconf.malloc_logger = 0;  // Disable logging
-```
-
-When enabled, allocations/deallocations are logged to:
-```
-LOG_MALLOC facility with format:
-Alloc: file[line]function:variable Alloc N bytes
-Free:  file[line]function:variable Free N bytes
-```
-
----
-
-## Performance Considerations
-
-### Overhead
-
-- **Per-allocation overhead:** `sizeof(MEMTRACK) + 8 bytes` (magic number)
-  - Typically 64-80 bytes on 64-bit systems
-- **Lookup time:** O(n) where n = number of active allocations
-  - For buffer bounds checking on every sprintf/strcpy call
-  - Cache-friendly due to linked list traversal
-
-### Optimization Tips
-
-1. **Minimize realloc() calls:** Pre-allocate with expected size
-2. **Batch operations:** Combine multiple sprintf calls before notify
-3. **Reuse buffers:** When possible, reuse allocated buffers instead of freeing/reallocating
-4. **Profile:** Use `@list raw_memory` to identify hot allocation sites
-
----
-
-## Error Handling
-
-### Allocation Failures
-
-All X* functions return NULL on failure. Always check:
-
-```c
-char *buffer = XMALLOC(size, "buffer");
-if (!buffer) {
-    log_write(LOG_ALWAYS, "MEM", "ERROR", 
-              "Failed to allocate %zu bytes", size);
-    return; // or error handling
-}
-```
-
-### Buffer Overruns
-
-Detected at free time via magic number. Action:
-
-```c
-if (__xfree(buffer)) {
-    // Buffer was overrun - investigate caller
-    log_write(LOG_ALWAYS, "MEM", "OVERRUN",
-              "Stack trace: %s", stack_trace());
-}
-```
-
-### Integer Overflow
-
-Only in `__xcalloc`. Always handle:
-
-```c
-void *result = XCALLOC(user_rows, user_cols, "matrix");
-if (!result) {
-    // Could be overflow or true OOM
-    log_write(LOG_ALWAYS, "MEM", "ERROR",
-              "XCALLOC(%zu, %zu) failed - possible overflow",
-              user_rows, user_cols);
-    return;
-}
-```
-
----
-
-## Security Implications
-
-### Buffer Overflow Protection
-
-The magic number system detects overwrites **after** they occur, not during. Never rely on this for security:
-
-```c
-// BAD - exploitable:
-char *buffer = XMALLOC(10, "buffer");
-strcpy(buffer, user_input);  // User input > 10 bytes?
-
-// GOOD - safe:
-char *buffer = XMALLOC(MAX_USER_INPUT, "buffer");
-strncpy(buffer, user_input, MAX_USER_INPUT - 1);
-buffer[MAX_USER_INPUT - 1] = '\0';
-```
-
-### Integer Overflow Protection
-
-Only `XCALLOC` checks for overflow. Manual calculations must be validated:
-
-```c
-// BAD:
-size_t total = rows * cols;  // Could overflow
-char *matrix = XMALLOC(total, "matrix");
-
-// GOOD:
-if (rows > SIZE_MAX / cols) {
-    notify(player, "Size too large!");
-    return;
-}
-char *matrix = XCALLOC(rows, cols, "matrix");
-```
-
----
-
-## Debugging Tips
-
-### Find Allocation Source
-
-```c
-MEMTRACK *info = __xfind(pointer);
-if (info) {
-    printf("Allocated: %s:%d %s() var=%s size=%zu\n",
-           info->file, info->line, info->function, 
-           info->var, info->size);
-}
-```
-
-### Trace All Allocations
-
-Enable malloc_logger and grep logs:
 ```bash
-grep "MEM.*TRACE" game.log | grep "allocation_site"
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug \
+      "-DCMAKE_C_FLAGS=-O1 -fsanitize=address -fno-omit-frame-pointer" \
+      -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address \
+      -DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=address
+cmake --build build --target install-upgrade
+python3 scripts/server_tests.py game
 ```
 
-### Memory Leak Detection
+**`@list raw_memory`** (wizards) shows the blocks in use, grouped by file, line and variable. If a line grows each time you repeat an operation, that operation forgets to free something. The command is slow on a large game.
 
-```c
-list_rawmemory(player);
-// Check if size grows unexpectedly over time
-// Compare @list raw_memory output periodically
-```
-
----
-
-## API Reference Summary
-
-| Function | Purpose | Safe? |
-|----------|---------|-------|
-| `XMALLOC` | Allocate & zero | Yes |
-| `XCALLOC` | Array allocate with overflow check | Yes |
-| `XREALLOC` | Resize allocation | Yes |
-| `XFREE` | Free with overrun detection | Yes |
-| `XSTRDUP` | Duplicate string | Yes |
-| `XASPRINTF` | Formatted string allocation | Yes |
-| `XSPRINTF` | Printf to buffer (bounded) | Yes |
-| `XSTRCAT` | Append string (bounded) | Yes |
-| `SAFE_SPRINTF` | Printf with pointer tracking | Yes |
-| `SAFE_STRNCPY` | Copy with pointer tracking | Yes |
-
----
-
-## Version Information
-
-- **File:** `netmush/alloc.c`
-- **Version:** Part of TinyMUSH 4.x
-- **License:** Artistic License (see COPYING)
-- **Compiled:** With C11 support when available
-
+**`malloc_logger yes`** in `netmush.conf` writes each allocation to the log. A freed block is only logged if its marker changed. This makes the log very large.

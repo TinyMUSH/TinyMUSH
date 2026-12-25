@@ -1,202 +1,291 @@
 # Module Development Guide
 
-TinyMUSH 4.0 provides a module system that allows developers to extend server functionality through dynamically loadable modules. This document covers module development, architecture, and best practices.
+A module is a shared library that the server loads when it starts. It can add commands, functions, configuration parameters, data and even network protocols, without a change to the server.
+
+A module has access to everything in the server. An error in a module can crash the game or damage its database: test it on a separate game first.
 
 ## Table of Contents
 
-- [Overview](\#overview)
-- [Module Architecture](\#module-architecture)
-- [Building a Module](\#building-a-module)
-- [Module Structure](\#module-structure)
-- [Module Initialization](\#module-initialization)
-- [Configuration Management](\#configuration-management)
-- [Network Modules](\#network-modules)
-- [Example Modules](\#example-modules)
-- [Best Practices](\#best-practices)
+- [Create a Module](#create-a-module)
+- [Names](#names)
+- [Initialization](#initialization)
+- [Configuration](#configuration)
+- [Commands](#commands)
+- [Functions](#functions)
+- [Hash Tables](#hash-tables)
+- [Hooks](#hooks)
+- [Data](#data)
+- [Calls Between Modules](#calls-between-modules)
+- [Network Modules](#network-modules)
+- [Tests](#tests)
+- [Included Modules](#included-modules)
 
-## Overview
+## Create a Module
 
-Modules are compiled C code that extends TinyMUSH without modifying the core server. This approach allows:
-
-- **Upgradability**: Core updates don't affect module code
-- **Modularity**: Features can be toggled on/off via configuration
-- **Performance**: Hardcoded functionality vs. softcode
-- **Extensibility**: Add new commands, functions, and behaviors
-
-### Module Safety Considerations
-
-Modules have direct access to server internals and operate without the safety guarantees of softcode. Therefore:
-
-- **Stability**: Buggy modules can crash or corrupt the database
-- **Responsibility**: Module authors must thoroughly test their code
-- **Documentation**: Ensure clear documentation of module behavior and dependencies
-
-## Module Architecture
-
-Each module consists of:
-
-1. **Source code** - C implementation in `src/modules/<name>/`
-2. **Header files** - Interface definitions
-3. **Build configuration** - `configure.in` and `Makefile.inc.in`
-4. **Compiled artifact** - `.so` file loaded at startup
-
-### Module Entry Points
-
-Every module must define:
-
-- **Initialization function**: `void mod_<name>_init()` - called at server startup
-- **Configuration table**: `CONF mod_<name>_conftable[]` - defines config parameters
-- **Version info**: `MODVER mod_<name>_version` - version metadata
-
-## Building a Module
-
-### 1. Directory Structure (CMake-only)
+Copy the [skeleton module](../../src/modules/skeleton/README.md): its page has the commands. A module is a directory of `src/modules` with this minimum:
 
 ```
 src/modules/<name>/
 ├── CMakeLists.txt
-├── <name>.c
-└── <name>.h
+└── <name>.c
 ```
 
-Start from the provided skeleton template:
-
-```bash
-cp -r src/modules/skeleton src/modules/mymodule
-cd src/modules/mymodule
-mv skeleton.c mymodule.c
-mv skeleton.h mymodule.h
-sed -i 's/skeleton/mymodule/g' mymodule.c mymodule.h CMakeLists.txt
+```cmake
+add_library(<name> MODULE <name>.c)
+add_dependencies(<name> netmush)
+target_link_libraries(<name> netmush)
+install(TARGETS <name> DESTINATION modules)
 ```
 
-### 2. Build and Install
+Two files decide what happens to it:
 
-```bash
-cd /home/eddy/source/TinyMUSH
-mkdir -p build && cd build
-cmake ..
-make
-```
+- `modules.cmake`, in the root of the sources, lists the modules to compile.
+- `game/configs/netmush.conf` lists the modules to load, with a line `module <name>` for each. The parameters of a module must come after this line.
 
-Artifacts land in `build/modules/`; `make install` or the `install-upgrade` target copies them to `game/modules/`.
+A module is loaded when the server starts, and also after `@restart`. After a change, build with the `install-upgrade` target, then restart.
 
-### 3. Enable/Disable Modules
-
-- Add or remove module subdirectories in `modules.cmake` (leave uncommented to build, comment out to skip).
-- In `game/configs/netmush.conf`, list modules to load at runtime:
-
-```
-module mymodule
-```
-
-Modules load on server start; restart after changing the list.
-
-## Module Structure
-
-### Header Template
-
-Include the standard server headers plus your own module header:
+The source file starts with the headers of the server:
 
 ```c
 #include "config.h"
+
 #include "constants.h"
 #include "typedefs.h"
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
-#include "mymodule.h"
 ```
 
-### Namespace Conventions
+Then read [Memory and Strings](ALLOC_DOCUMENTATION.md): modules follow the same rules as the server.
 
-Avoid symbol collisions by prefixing:
+## Names
 
-- **Functions**: `mod_<name>_<function_name>()`
-- **Variables**: `mod_<name>_<variable_name>`
-- **Macros**: `MOD_<NAME>_<CONSTANT_NAME>`
-- **Structures**: `struct mod_<name>_<structure_name>`
+The server finds the tables and the hooks of a module by their name, `mod_<name>_<something>`. They must not be `static`. Give the same prefix to all the other public functions and variables, and `MOD_<NAME>_` to the macros, so that they do not conflict with the server or with another module. Make the rest `static`.
 
-Example:
+| Symbol | Type | Content |
+|--------|------|---------|
+| `mod_<name>_version` | `MODVER` | What `version` shows to the players |
+| `mod_<name>_conftable` | `CONF[]` | Configuration parameters |
+| `mod_<name>_cmdtable` | `CMDENT[]` | Commands |
+| `mod_<name>_functable` | `FUN[]` | Softcode functions |
+| `mod_<name>_hashtable` | `MODHASHES[]` | Hash tables with string keys |
+| `mod_<name>_nhashtable` | `MODHASHES[]` | Hash tables with number keys |
 
-```c
-int mod_mail_send_message(dbref player, const char *recipient);
-struct mod_mail_confstorage mod_mail_config;
-#define MOD_MAIL_MAX_MSG_SIZE 4096
-```
-
-## Module Initialization
-
-### Configuration Storage
-
-Skeleton baseline:
+All of them are optional. Each table ends with an empty entry.
 
 ```c
-struct mod_<name>_confstorage {
-    int enabled;
-} mod_<name>_config;
-```
-
-### Configuration Table
-
-Map config directives to fields:
-
-```c
-CONF mod_<name>_conftable[] = {
-    {(char *)"<name>_enabled", cf_bool, CA_GOD, CA_PUBLIC,
-     &mod_<name>_config.enabled, (long)"Enable module"},
-    {NULL, NULL, 0, 0, NULL, 0}
+MODVER mod_hello_version = {
+    .version = "1.0",
+    .author = "Your name",
+    .email = "you@example.com",
+    .url = "https://example.com/",
+    .description = "Says hello",
+    .copyright = "Copyright (C) 2026 Your name",
 };
 ```
 
-### Initialization Function
+## Initialization
 
-Called at server startup; register tables and init hashes:
+`mod_<name>_init()` runs as soon as the module is loaded. The rest of the configuration is not read yet, and the database is not open. Set the default values, and register the tables:
 
 ```c
-void mod_<name>_init(void)
+void mod_hello_init(void)
 {
-    mod_<name>_config.enabled = 1;
+    mod_hello_config.enabled = 1;
 
-    hashinit(&mod_<name>_data_htab, 100, HT_KEYREF | HT_STR);
-
-    register_commands(mod_<name>_cmdtable);
-    register_functions(mod_<name>_functable);
-
-    log_write(LOG_ALWAYS, "MOD", "XXXX", "Module <NAME> initialized");
+    register_hashtables(mod_hello_hashtable, NULL);
+    register_commands(mod_hello_cmdtable);
+    register_functions(mod_hello_functable);
 }
 ```
 
-## Configuration Management
+`dbconvert` also loads the modules, but does not call `init()`.
 
-### Boolean Parameters
-
-```c
-{(char *)"mymodule_enabled", cf_bool, CA_GOD, CA_PUBLIC,
- &mod_mymodule_config.enabled, (long)"Enable module"}
-```
-
-### Integer / String / Const Patterns
+## Configuration
 
 ```c
-{(char *)"mymodule_limit", cf_int, CA_GOD, CA_PUBLIC,
- &mod_mymodule_config.limit, 1000}
+struct mod_hello_confstorage
+{
+    int enabled;
+    int limit;
+    char *greeting;
+} mod_hello_config;
 
-{(char *)"mymodule_label", cf_string, CA_GOD, CA_PUBLIC,
- (int *)&mod_mymodule_config.label, 128}
-
-{(char *)"mymodule_version", cf_const, CA_STATIC, CA_PUBLIC,
- &mod_mymodule_version.version, (long)"1.0.0"}
+CONF mod_hello_conftable[] = {
+    {(char *)"hello_enabled", cf_bool, CA_GOD, CA_PUBLIC, &mod_hello_config.enabled, (long)"Hello is enabled"},
+    {(char *)"hello_limit", cf_int, CA_GOD, CA_PUBLIC, &mod_hello_config.limit, 1000},
+    {(char *)"hello_greeting", cf_string, CA_GOD, CA_PUBLIC, (int *)&mod_hello_config.greeting, 128},
+    {NULL, NULL, 0, 0, NULL, 0}};
 ```
 
-### Startup and Shutdown Hooks
+The fields are the name of the parameter, its type, who can change it with `@admin`, who can read it, the variable, and a value that depends on the type:
 
-The server calls these functions if the module has them:
+| Type | Parameter | Last field |
+|------|-----------|------------|
+| `cf_bool` | yes or no, in an `int` | Description |
+| `cf_int` | Number | Maximum, or 0 for none |
+| `cf_string` | Text. Give the default value with `XSTRDUP()` | Maximum length |
+| `cf_dbref` | Object | Value used if the object is not valid |
+| `cf_option` | One word of a list | Its `NAMETAB` |
+| `cf_modify_bits` | Several words of a list | Its `NAMETAB` |
+| `cf_const` | Read-only value, with `CA_STATIC` | Value |
+
+`CA_STATIC` means that only the configuration file can change the parameter.
+
+## Commands
+
+```c
+static void hello_command(dbref player, dbref cause, int key, char *arg1)
+{
+    if (!*arg1)
+    {
+        notify(player, "Usage: hello <message>");
+        return;
+    }
+
+    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%s: %s", mod_hello_config.greeting, arg1);
+}
+
+CMDENT mod_hello_cmdtable[] = {
+    {(char *)"hello", NULL, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {hello_command}},
+    {(char *)NULL, NULL, 0, 0, 0, NULL, NULL, NULL, {NULL}}};
+```
+
+The name must be in lowercase. The [commands reference](COMMANDS_AND_REGISTRIES_REFERENCE.md#commands) lists the permissions, the call types, the parameters that each type gives to the function, and the switches.
+
+For a command of one character stuck to its argument, such as `-text`, add `CS_LEADIN` to `CS_ONE_ARG`, then call `register_prefix_cmds("-")` after `register_commands()`. The mail module does this.
+
+## Functions
+
+```c
+static void hello_function(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    XSAFESPRINTF(buff, bufc, "%s, %s", mod_hello_config.greeting, fargs[0]);
+}
+
+FUN mod_hello_functable[] = {
+    {"HELLO", hello_function, 1, 0, CA_PUBLIC, NULL},
+    {NULL, NULL, 0, 0, 0, NULL}};
+```
+
+The name must be in uppercase. The third field is the number of arguments. With `FN_VARARGS` in the fourth one, this number is not checked: look at `nfargs`.
+
+## Hash Tables
+
+```c
+HASHTAB mod_hello_names_htab;
+
+MODHASHES mod_hello_hashtable[] = {
+    {"Hello names", &mod_hello_names_htab, 100, 8},
+    {NULL, NULL, 0, 0}};
+```
+
+The two numbers are the initial size and the minimum size, which must be a power of 2. After `register_hashtables()`:
+
+```c
+hashadd("key", (int *)data, &mod_hello_names_htab, 0);
+data = (MYDATA *)hashfind("key", &mod_hello_names_htab);
+hashdelete("key", &mod_hello_names_htab);
+```
+
+The table keeps a copy of the key, but only the pointer to the data: you allocate it and free it. `@list hashstats` shows the tables of the modules too. For keys that are numbers, use `mod_<name>_nhashtable` and the functions `nhashadd()`, `nhashfind()` and `nhashdelete()`.
+
+## Hooks
+
+The server calls these functions if the module has them.
+
+### Life of the Server
 
 | Function | When |
 |----------|------|
-| `mod_<name>_init()` | The module is loaded, before the rest of the configuration is read. Set the default values here. |
-| `mod_<name>_cleanup_startup()` | The configuration and database are loaded, also after a restart. Open sockets here. |
-| `mod_<name>_shutdown()` | The server stops or restarts, once all the connections (stop) or sessions (restart) are closed. Close sockets here. It is not called after a crash. |
+| `void mod_<name>_init(void)` | The module is loaded, before the rest of the configuration is read |
+| `void mod_<name>_make_minimal(void)` | The server creates a new database |
+| `void mod_<name>_cleanup_startup(void)` | The configuration and database are loaded, also after a restart, before the `@startup` attributes run. Open sockets here |
+| `void mod_<name>_do_second(void)` | Every second |
+| `void mod_<name>_shutdown(void)` | The server stops or restarts, once all the connections (stop) or sessions (restart) are closed. Close sockets here. It is not called after a crash |
+
+### Objects and Players
+
+| Function | When |
+|----------|------|
+| `void mod_<name>_create_obj(dbref player, dbref obj)` | An object was created |
+| `void mod_<name>_destroy_obj(dbref player, dbref obj)` | An object is about to be destroyed. `player` can be `NOTHING` |
+| `void mod_<name>_create_player(dbref creator, dbref player, int isrobot, int isguest)` | A player was created, after `create_obj()` |
+| `void mod_<name>_destroy_player(dbref player, dbref victim)` | A player is destroyed, before `destroy_obj()` |
+| `void mod_<name>_announce_connect(dbref player, const char *reason, int num)` | A player connected. `num` is the number of their connections |
+| `void mod_<name>_announce_disconnect(dbref player, const char *reason, int num)` | A player disconnected |
+| `void mod_<name>_examine(dbref player, dbref cause, dbref thing, int control, int key)` | `examine` showed the object, but not its attributes yet. `control` is 1 if the player can examine it |
+
+### Commands and Actions
+
+These three functions return an `int`. The server asks each module in turn, until one returns something other than 0.
+
+```c
+int mod_<name>_process_command(dbref player, dbref cause, int interactive, char *command, char *args[], int nargs);
+```
+
+Called for each command, before the server looks for it. Return a positive number if your module ran it, 0 to let the search go on, and a negative number to stop asking the modules but let the server look for it. Do not modify `command`. `interactive` is 1 for a command that a player typed, `args` holds `%0` to `%9`.
+
+```c
+int mod_<name>_process_no_match(dbref player, dbref cause, int interactive, char *eval_cmd, char *raw_cmd, char *args[], int nargs);
+```
+
+Called when nothing matches a command, just before the `Huh?` message. Return something other than 0 if your module took care of it. `raw_cmd` is what was typed, `eval_cmd` is the same after evaluation.
+
+```c
+int mod_<name>_did_it(dbref player, dbref thing, dbref master, int what, const char *def, int owhat, const char *odef, int awhat, int ctrl_flags, char *args[], int nargs, int msg_key);
+```
+
+Called for each action that shows the messages of an object: look, move, get, use and so on. `player` acts on `thing`. `what`, `owhat` and `awhat` are the numbers of the attributes for the player, the others and the action, such as `A_MOVE`, `A_OMOVE` and `A_AMOVE`. A positive number replaces the messages and the action of the server, a negative one keeps them.
+
+## Data
+
+### A File for the Module
+
+This is the simplest way, and that of the mail and comsys modules. The server opens the file and gives it to the module:
+
+```c
+void mod_<name>_load_database(FILE *f); /* When the server starts */
+void mod_<name>_dump_database(FILE *f); /* At each dump, and when the server stops */
+```
+
+The file is `db/netmush_mod_<name>.db`, where `netmush` is the `mud_shortname` of the game. It is not in the flatfile of the game, but `@backup` includes it. Do not open or close it yourself.
+
+Start it with the number of the version of your format. Do not trust its content when you read it: a file can be truncated, or name players who no longer exist.
+
+### Records in the Database
+
+A module can also keep records in the database of the game, one by one. This suits large data, and works with LMDB and GDBM alike.
+
+```c
+unsigned int type = register_dbtype("<name>");
+UDB_DATA key = {.dptr = name, .dsize = strlen(name) + 1};
+UDB_DATA data = {.dptr = buffer, .dsize = size};
+
+db_put(key, data, type);   /* 0 if it worked */
+data = db_get(key, type);  /* data.dptr is NULL if there is no such record */
+XFREE(data.dptr);          /* This copy is yours */
+db_del(key, type);
+```
+
+Call `register_dbtype()` once the database is open, for example in `cleanup_startup()`, but not in `init()`. It returns 0 if it fails. A record can hold any bytes.
+
+These functions can read and write the records, with the flatfiles of `dbconvert`:
+
+```c
+void mod_<name>_db_read(void);                  /* After the database is loaded */
+void mod_<name>_db_write(void);                 /* At each dump */
+void mod_<name>_db_write_flatfile(FILE *f);     /* Export */
+void mod_<name>_db_read_flatfile(FILE *f);      /* Import */
+```
+
+`dbconvert` does not call `init()` nor `cleanup_startup()`: call `register_dbtype()` in these four functions as well.
+
+`mod_<name>_cache_put_notify(UDB_DATA key, unsigned int type)` and `mod_<name>_cache_del_notify(UDB_DATA key, unsigned int type)` tell a module that an attribute was written or deleted.
+
+## Calls Between Modules
+
+A module can offer functions to the others. It lists them with `register_api("<module>", "<api>", table)`, where `table` is an array of `API_FUNCTION` that ends with an empty entry. The function `greet` of the table is `mod_<module>_greet()`. Another module finds it with `request_api_function("<api>", "greet")`, which returns NULL if nobody offers it.
 
 ## Network Modules
 
@@ -356,158 +445,26 @@ void mod_line_shutdown(void)
 
 **Security:** a socket on the network does not go through `forbid_site` and the other site rules, which only know Telnet connections. Prefer a Unix socket.
 
-## Example Modules
+## Tests
 
-### Mail Module
+Compile with `-DCMAKE_BUILD_TYPE=Debug` and [AddressSanitizer](ALLOC_DOCUMENTATION.md#find-a-problem), and test on a separate game. Try at least:
 
-Location: `src/modules/mail/`
+- the commands and functions without argument, with too many, and with very long ones;
+- a player without rights, a guest, and an object that was destroyed;
+- `@restart`, then a stop and a start: is all the data there?
+- a data file cut in the middle.
 
-**Features**:
-- In-game mail delivery system
-- Mailbox management
-- Mail aliases
-- PennMUSH-compatible syntax
+`scripts/server_tests.py` runs servers for this kind of test: `test_mail` and `test_channels` are examples.
 
-**Configuration**:
-- `mail_expiration`: Days before mail is deleted
-- `mail_database`: Database file location
+If the module does not load, `game/logs/netmush.log` gives the reason in a line `CNF/MOD`.
 
-**Key Functions**:
-- `@mail` - Send and manage messages
-- `@malias` - Create mail aliases
+## Included Modules
 
-### Comsys Module
+| Module | A good example of |
+|--------|-------------------|
+| [skeleton](../../src/modules/skeleton/README.md) | The minimum, to copy |
+| [mail](../../src/modules/mail/) | Commands with switches, prefix commands, number keys, a data file |
+| [comsys](../../src/modules/comsys/) | `process_command()`, string keys, connection hooks, a data file |
+| [api](../../src/modules/api/README.md) | Sockets and sessions |
 
-Location: `src/modules/comsys/`
-
-**Features**:
-- Communication channels
-- Channel management
-- Moderated channels
-- History storage
-
-**Key Commands**:
-- `@channel` - Manage channels
-- `+channel` or `+ch` - Communicate on channels
-
-## Best Practices
-
-### 1. Memory Management
-
-Always use server allocation macros:
-
-```c
-XMALLOC()  /* Allocate tracked memory */
-XSTRDUP()  /* Duplicate string */
-XFREE()    /* Free tracked memory */
-```
-
-`XSTRCPY()` fills the rest of the allocated block with zeros. Do not use it on a member in the middle of a structure: it clears the members that follow.
-
-### 2. Error Handling
-
-Check all return values and validate input:
-
-```c
-if (!notify(player, "error message"))
-{
-    return;
-}
-```
-
-### 3. Hash Tables
-
-Initialize and use hash tables for efficient lookups:
-
-```c
-hashinit(&mod_<name>_htab, 100);
-hashfind(key, &mod_<name>_htab);
-hashadd(key, data, &mod_<name>_htab, "source");
-```
-
-### 4. Database Integrity
-
-Protect modifications to the database:
-
-```c
-db_touch(player);  /* Mark database as modified */
-```
-
-### 5. Testing
-
-Test modules thoroughly:
-
-- Unit tests for critical functions
-- Integration tests with server
-- Database corruption scenarios
-- Memory leak detection
-
-### 6. Documentation
-
-Document your module:
-
-- Configuration parameters
-- Command syntax
-- Function behavior
-- Known limitations
-
-### 7. Version Management
-
-Define version information:
-
-```c
-MODVER mod_<name>_version = {
-    "module_name",
-    1,  /* major */
-    0,  /* minor */
-    0,  /* revision */
-};
-```
-
-## Debugging Modules
-
-### Compilation Errors
-
-Check:
-1. `api.h` is included
-2. All symbols are declared or extern
-3. Spelling and case sensitivity
-
-### Runtime Errors
-
-- Use `notify()` to log debug messages
-- Check server logs for crash dumps
-- Verify configuration parameters are correct
-
-### Module Reload
-
-Modules load at server start. After changes:
-
-1. Rebuild (`cmake --build build --target install-upgrade`)
-2. Restart the server to pick up the new `.so`
-
-## Limitations and Constraints
-
-- Modules cannot be reloaded without server restart
-- Module symbols must not conflict with core or other modules
-- Only one backup of old `.so` files is kept
-- Modules have full access to database and server state
-
-## References
-
-- Mail module: `src/modules/mail/mail.c`, `src/modules/mail/mail.h`
-- Comsys module: `src/modules/comsys/comsys.c`
-- Server API: `src/netmush/api.h`
-
-## Support and Contributions
-
-For questions or to contribute module improvements:
-
-1. Review existing module code
-2. Follow the naming and coding conventions
-3. Test thoroughly before publishing
-4. Submit pull requests with documentation
-
----
-
-**Note**: This guide applies to TinyMUSH 4.0 and later. Module API may change between versions.
+The `db_sql` module is not compatible with TinyMUSH 4.

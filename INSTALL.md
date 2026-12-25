@@ -232,7 +232,7 @@ After first start:
 
 1. Connect as God: `telnet localhost 6250`
 2. Login: `connect #1 potrzebie`
-3. Change password: `@password old=potrzebie, new=<new_password>`
+3. Change the password: `@password potrzebie=<new password>`
 4. Set up basic configuration via `@admin` commands
 
 ## Configuration Files
@@ -266,7 +266,7 @@ cmake ..
 
 **Port already in use:**
 - Change `port` in `netmush.conf`
-- Or: `killall netmush` to stop existing instance
+- Or stop the other server: `kill $(cat netmush.pid)` in its `game` directory
 
 **Database corruption:**
 ```bash
@@ -356,13 +356,16 @@ TinyMUSH/
 │   │   ├── api/           API for local programs
 │   │   └── skeleton/      Template for new modules
 │   ├── configs/           Configuration templates
-│   ├── scripts/           Maintenance scripts
-│   ├── docs/              Documentation sources
+│   ├── scripts/           Converters for old databases
+│   ├── docs/              Help files and texts of the game
 │   └── systemd/           systemd service templates
 ├── docs/
+│   ├── FAQ.md             Questions of game administrators
+│   ├── CONVERTING.md      Conversion from TinyMUX and TinyMUSH 2.2
 │   ├── Code/              Development documentation
-│   └── Historical/        Legacy documentation
-└── scripts/               Regression test suites
+│   └── Historical/        History of the old versions
+└── scripts/               Tests, and clients of the api module
+    └── regression/        Regression tests
 ```
 
 ### Game Directory Layout (after install)
@@ -380,7 +383,7 @@ game/
 ├── docs/                   Installed documentation
 ├── logs/                   Server logs
 ├── modules/                Compiled module .so files
-├── scripts/                Helper scripts
+├── scripts/                Converters for old databases
 └── systemd/                systemd service file
 ```
 
@@ -427,7 +430,7 @@ To write only a flatfile, `backups/netmush.db.FLAT`, use `@dump/flatfile` or `ki
 
 ### From Previous Version
 
-1. Stop the server: `killall netmush`
+1. Stop the server: `kill $(cat game/netmush.pid)`
 2. Backup database: `tar czf db-backup.tar.gz game/db/`
 3. Pull latest code: `git pull`
 4. Rebuild: `cd build && cmake .. && make install-upgrade`
@@ -445,25 +448,7 @@ diff game/backups/upgrade-*/netmush.conf game/configs/netmush.conf
 
 ## Development Setup
 
-For active development:
-
-```bash
-# Debug build
-mkdir -p build && cd build
-cmake -DCMAKE_BUILD_TYPE=Debug ..
-make -j$(nproc)
-
-# Quick rebuild script
-cat > ../rebuild.sh << 'EOF'
-#!/bin/bash
-killall -9 netmush 2>/dev/null
-cd build
-cmake --build . --target install-upgrade -j$(nproc)
-cd ../game
-./netmush
-EOF
-chmod +x ../rebuild.sh
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
 
 ## Additional Resources
 
@@ -471,6 +456,8 @@ chmod +x ../rebuild.sh
 - **Module Development**: [docs/Code/MODULES_DEVELOPMENT.md](docs/Code/MODULES_DEVELOPMENT.md)
 - **Skeleton Module**: [src/modules/skeleton/README.md](src/modules/skeleton/README.md)
 - **Known Issues**: [KNOWN_BUGS.md](KNOWN_BUGS.md)
+- **Questions**: [docs/FAQ.md](docs/FAQ.md)
+- **Conversion from TinyMUX or TinyMUSH 2.2**: [docs/CONVERTING.md](docs/CONVERTING.md)
 - **Security**: [SECURITY.md](SECURITY.md)
 
 ## Support

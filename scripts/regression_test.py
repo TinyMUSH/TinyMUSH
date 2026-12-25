@@ -12,7 +12,7 @@ must contain. There are two ways to talk to the game:
 
 Dependencies:
 - the api module in the game, for --socket (see src/modules/api/README.md)
-- telnetlib3, for Telnet only (install with: pip install telnetlib3)
+- telnetlib3, for Telnet only (install with: pip install -r scripts/requirements.txt)
 
 Env vars:
     TINY_SOCKET (optional, same as --socket)
@@ -21,11 +21,11 @@ Env vars:
     TINY_USER   (default: #1)
     TINY_PASS   (default: potrzebie)
     TINY_TIMEOUT (optional, seconds, default: 7)
-    TINY_CONFIG_FILE (optional, path to config file; default: scripts/commands_messaging.conf)
+    TINY_CONFIG_FILE (optional, path to config file; default: scripts/regression/commands_messaging.conf)
 
 Usage:
-    python3 scripts/regression_test.py --socket game/netmush.sock -c scripts/functions_math.conf
-    python3 scripts/regression_test.py --config scripts/commands_messaging.conf
+    python3 scripts/regression_test.py --socket game/netmush.sock -c scripts/regression/functions_math.conf
+    python3 scripts/regression_test.py --config scripts/regression/commands_messaging.conf
 
 Config file format:
     - One command per line.
@@ -55,7 +55,7 @@ USER = os.getenv("TINY_USER", "#1")
 PASS = os.getenv("TINY_PASS", "potrzebie")
 # Increase default timeout to reduce occasional read races; override with TINY_TIMEOUT.
 TIMEOUT = float(os.getenv("TINY_TIMEOUT", "7"))
-DEFAULT_CONFIG = os.getenv("TINY_CONFIG_FILE", "scripts/commands_messaging.conf")
+DEFAULT_CONFIG = os.getenv("TINY_CONFIG_FILE", "scripts/regression/commands_messaging.conf")
 
 DISCONNECTING = {
     "quit",
@@ -114,7 +114,7 @@ class TelnetSession:
             from telnetlib3 import Telnet  # pylint: disable=import-outside-toplevel
         except ImportError:
             sys.exit("telnetlib3 is required for Telnet, but not installed.\n"
-                     "Install it in a virtual environment with ./setup_venv.sh, or use --socket.")
+                     "Install it with: pip install -r scripts/requirements.txt, or use --socket.")
 
         self.name = f"{HOST}:{PORT}"
         self.delay = delay

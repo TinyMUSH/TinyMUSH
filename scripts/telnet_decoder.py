@@ -6,9 +6,9 @@ This script connects to a MUSH server and decodes all Telnet options negotiation
 messages exchanged during the connection establishment. It logs both the raw
 bytes and human-readable descriptions of the negotiation process.
 
-Usage: python3 telnet_decoder.py <host> <port>
+Usage: python3 scripts/telnet_decoder.py <host> <port>
 
-Example: python3 telnet_decoder.py example.com 4201
+Example: python3 scripts/telnet_decoder.py example.com 4201
 """
 
 import socket
@@ -255,7 +255,7 @@ def send_subnegotiation(sock, option, sub_data):
 
 def main():
     if len(sys.argv) != 3:
-        print("Usage: python3 telnet_decoder.py <host> <port>")
+        print("Usage: python3 scripts/telnet_decoder.py <host> <port>")
         sys.exit(1)
 
     host = sys.argv[1]
