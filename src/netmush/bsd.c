@@ -127,7 +127,14 @@ void bsd_main_event_loop(int port)
 
 	maxfds = getdtablesize();
 
-	avail_descriptors = maxfds - 7;
+	/* select() cannot watch a higher descriptor: FD_SET() would write outside of the set */
+	if (maxfds > FD_SETSIZE)
+	{
+		maxfds = FD_SETSIZE;
+	}
+
+	/* Keep some for the database, logs, backups... */
+	avail_descriptors = maxfds - 32;
 
 	bsd_dns_start();
 	memset(&msgq_Dns, 0, sizeof(msgq_Dns));
@@ -280,8 +287,9 @@ void bsd_main_event_loop(int port)
 				for (DESC *d = descriptor_list; d; d = d->next)
 				{
 					struct in_addr daddr;
-					inet_pton(AF_INET, d->addr, &daddr);
-					if (msgq_Dns.payload.ip.v4.s_addr != daddr.s_addr)
+
+					/* Once resolved, addr is a name: it must not get the name of another host */
+					if (inet_pton(AF_INET, d->addr, &daddr) != 1 || msgq_Dns.payload.ip.v4.s_addr != daddr.s_addr)
 					{
 						continue;
 					}
