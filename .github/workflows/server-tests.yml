@@ -48,6 +48,8 @@ jobs:
       run: |
         cmake ${{ matrix.options }} -S . -B build
         cmake --build build --target install -j "$(nproc)"
+    - name: installation test
+      run: scripts/install_test.sh
     - name: server tests
       run: python3 scripts/server_tests.py game
     - name: regression tests

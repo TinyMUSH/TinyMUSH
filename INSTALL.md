@@ -78,6 +78,7 @@ cmake --build . --target install-upgrade
 - Installs to `../game/`
 - Preserves existing configuration files
 - Backs up configs to `game/backups/upgrade-<timestamp>/`
+- Replaces everything else that comes with the sources, such as the texts in `game/docs/`. If you changed `connect.txt` or `motd.txt`, copy them first
 
 **Fresh Install (Clean Slate)**
 

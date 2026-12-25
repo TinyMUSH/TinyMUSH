@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 25, 2026, for v4.0.0.875.
+Last review: December 25, 2026, for v4.0.0.877.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.877
+- **Each installation replaced `netmush.conf`, `alias.conf` and `compat.conf` with the default ones, without a backup**, although INSTALL.md says the opposite. An upgrade could so remove the `forbid_site` rules and the other settings of a game. These files are now kept, and all the `.conf` files are copied to `backups/upgrade-<timestamp>/`.
+- With another installation directory, `recover` and `dbconvert` were links to a missing file. The installation failed if its path had a space.
 
 ### v4.0.0.875
 - `permit_site` and `trust_site` had no effect: a `forbid_site` for everyone also refused the permitted sites. As the help says, the first line that matches now decides. `guest_site` still applies in addition to the others, unless a `permit_site` that matches comes before it.
