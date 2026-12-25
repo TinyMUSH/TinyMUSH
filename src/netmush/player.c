@@ -185,102 +185,221 @@ void record_login(dbref player, int isgood, char *ldate, char *lhost, char *luse
 }
 
 /* ---------------------------------------------------------------------------
- * hash_password: Generate a secure password hash using the best available method.
- * Prefers bcrypt ($2b$) if available, falls back to SHA-512 ($6$).
+ * Password hashing.
+ *
+ * bcrypt cost: the server is single threaded, so everybody waits while a
+ * password is being hashed. 10 takes about 50 ms, 12 more than 200 ms.
  */
 
+#define BCRYPT_PREFIX "$2b$10$"
+#define SHA512_PREFIX "$6$rounds=5000$"
+#define SHA512_OLD_SALT SHA512_PREFIX "saltsaltsaltsalt$"
+
+/**
+ * @brief Hash a password with crypt(), using the given setting.
+ *
+ * @param password Password to hash
+ * @param setting  Salt, or an existing hash to verify against
+ * @return char*   Hash (must be freed with XFREE), or NULL if crypt() failed
+ */
+static char *crypt_password(const char *password, const char *setting)
+{
+    const char *hashed = NULL;
+    char *result = NULL;
+
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
+    struct crypt_data *cdata = (struct crypt_data *)XCALLOC(1, sizeof(struct crypt_data), "cdata");
+    hashed = crypt_r(password, setting, cdata);
+#else
+    hashed = crypt(password, setting);
+#endif
+
+    /* On error, crypt() returns NULL or a string that begins with '*' */
+    if (hashed && *hashed && *hashed != '*')
+    {
+        result = XSTRDUP(hashed, "result");
+    }
+
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
+    XFREE(cdata);
+#endif
+    return result;
+}
+
+/**
+ * @brief Write random salt characters, valid for DES, bcrypt and SHA-512.
+ *
+ * @param salt Destination, at least len + 1 bytes
+ * @param len  Number of characters to generate (at most 32)
+ * @return true on success, false if no random data is available
+ */
+static bool random_salt(char *salt, size_t len)
+{
+    static const char itoa64[] = "./ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    unsigned char rnd[32];
+    FILE *f = NULL;
+    size_t got = 0;
+
+    if (len > sizeof(rnd) || (f = fopen("/dev/urandom", "rb")) == NULL)
+    {
+        return false;
+    }
+
+    setvbuf(f, NULL, _IONBF, 0);
+    got = fread(rnd, 1, len, f);
+    fclose(f);
+
+    if (got != len)
+    {
+        return false;
+    }
+
+    for (size_t i = 0; i < len; i++)
+    {
+        salt[i] = itoa64[rnd[i] & 0x3f];
+    }
+
+    salt[len] = '\0';
+    return true;
+}
+
+/**
+ * @brief Tell if crypt() supports more than DES on this system.
+ */
+static bool have_modern_crypt(void)
+{
+    static int modern = -1;
+
+    if (modern < 0)
+    {
+        /* Where only DES is known, as on macOS, the result is 13 characters long */
+        char *bcrypt = crypt_password("test", "$2b$04$......................");
+        char *sha512 = crypt_password("test", "$6$test$");
+        modern = (bcrypt && strlen(bcrypt) == 60) || (sha512 && !strncmp(sha512, "$6$test$", 8));
+        XFREE(bcrypt);
+        XFREE(sha512);
+    }
+
+    return modern == 1;
+}
+
+/**
+ * @brief Generate a password hash using the best available method.
+ *
+ * Prefers bcrypt, then SHA-512, then DES where crypt() knows nothing else.
+ *
+ * @param password Password to hash
+ * @return char*   Hash (must be freed with XFREE), or NULL on failure
+ */
 char *hash_password(const char *password)
 {
+    char salt[33], setting[64];
     char *result = NULL;
-    
-#if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
-    struct crypt_data cdata;
-    cdata.initialized = 0;
-    
-    /* Try bcrypt first (rounds=12, good balance of security and speed) */
-    const char *hashed = crypt_r(password, "$2b$12$" "abcdefghijklmnopqrst", &cdata);
-    
-    /* If bcrypt not available, fall back to SHA-512 */
-    if (!hashed || hashed[0] != '$' || hashed[1] != '2')
+
+    if (!random_salt(salt, 22))
     {
-        hashed = crypt_r(password, "$6$rounds=5000$" "saltsaltsaltsalt", &cdata);
+        log_write(LOG_ALWAYS, "PWD", "FAIL", "No random data available to hash a password");
+        return NULL;
     }
-    
-    if (hashed)
+
+    if (have_modern_crypt())
     {
-        result = XSTRDUP(hashed, "hash_password");
+        /* The last character of a bcrypt salt only carries two bits */
+        salt[21] = ".Oeu"[salt[21] & 0x03];
+        snprintf(setting, sizeof(setting), "%s%s", BCRYPT_PREFIX, salt);
+        result = crypt_password(password, setting);
+
+        if (result && strlen(result) == 60 && !strncmp(result, BCRYPT_PREFIX, strlen(BCRYPT_PREFIX)))
+        {
+            return result;
+        }
+
+        XFREE(result);
+        salt[16] = '\0';
+        snprintf(setting, sizeof(setting), "%s%s", SHA512_PREFIX, salt);
+        result = crypt_password(password, setting);
+
+        if (result && !strncmp(result, SHA512_PREFIX, strlen(SHA512_PREFIX)))
+        {
+            return result;
+        }
+
+        XFREE(result);
     }
-#else
-    const char *hashed = crypt(password, "$2b$12$" "abcdefghijklmnopqrst");
-    
-    if (!hashed || hashed[0] != '$' || hashed[1] != '2')
+
+    salt[2] = '\0';
+    return crypt_password(password, salt);
+}
+
+/**
+ * @brief Tell if a stored password looks like the output of crypt().
+ */
+static bool is_password_hash(const char *stored)
+{
+    size_t len = strlen(stored);
+
+    if (*stored == '$')
     {
-        hashed = crypt(password, "$6$rounds=5000$" "saltsaltsaltsalt");
+        /* $id$..., or a 13 characters DES hash whose salt is "$2" (written on macOS) */
+        const char *s = stored + 1;
+
+        while (isalnum((unsigned char)*s))
+        {
+            s++;
+        }
+
+        return (s > stored + 1 && *s == '$') || (len == 13 && stored[1] == '2');
     }
-    
-    if (hashed)
-    {
-        result = XSTRDUP(hashed, "hash_password");
-    }
-#endif
-    
-    return result;
+
+    return len == 13 && strspn(stored, "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") == 13;
 }
 
 /* ---------------------------------------------------------------------------
  * check_pass: Test a password to see if it is correct.
- * Returns: 0 = failed, 1 = success, 2 = success with legacy hash (needs upgrade)
+ * Returns: 0 = incorrect, 1 = correct, 2 = correct but needs to be hashed again
  */
 
 int check_pass(dbref player, const char *password)
 {
     dbref aowner;
-    int aflags, alen;
-    char *target;
-    target = atr_get(player, A_PASS, &aowner, &aflags, &alen);
+    int aflags, alen, result = 0;
+    char *target = atr_get(player, A_PASS, &aowner, &aflags, &alen);
 
-    size_t pwlen = strlen(password);
-    size_t stored_len = strlen(target);
-    bool legacy_des = (stored_len == 13 && target[0] != '$');
-    bool needs_upgrade = legacy_des;
-
-    /* Reject extra characters when legacy DES hashes are in use (only first 8 chars matter). */
-    if (legacy_des && pwlen > 8)
+    if (!*target)
     {
-        XFREE(target);
-        return 0;
+        /* No password set */
+        result = 1;
     }
-
-    if (*target)
+    else if (*target == '*')
     {
-#if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
-        struct crypt_data cdata;
-        cdata.initialized = 0;
-        const char *hashed = crypt_r(password, target, &cdata);
-#else
-        const char *hashed = crypt(password, target);
-#endif
-        if (strcmp(target, password) != 0 && (!hashed || strcmp(hashed, target) != 0))
+        /* Failed crypt() stored by an older version: nothing matches it */
+        result = 0;
+    }
+    else if (is_password_hash(target))
+    {
+        bool legacy_des = (strlen(target) == 13);
+
+        /* DES only looks at the first 8 characters: refuse the extra ones, unless DES is all we have. */
+        if (!(legacy_des && target[0] != '$' && strlen(password) > 8 && have_modern_crypt()))
         {
-            XFREE(target);
-            return 0;
+            char *hashed = crypt_password(password, target);
+
+            if (hashed && !strcmp(hashed, target))
+            {
+                result = ((legacy_des && have_modern_crypt()) || !strncmp(target, SHA512_OLD_SALT, strlen(SHA512_OLD_SALT))) ? 2 : 1;
+            }
+
+            XFREE(hashed);
         }
+    }
+    else if (!strcmp(target, password))
+    {
+        /* Plaintext password from an old database: accept it, so that it gets hashed */
+        result = 2;
     }
 
     XFREE(target);
-
-    /*
-     * This is needed to prevent entering the raw encrypted password from
-     * * working.  Do it better if you like, but it's needed.
-     */
-
-    if ((strlen(password) == 13) && (password[0] == 'X') && (password[1] == 'X'))
-    {
-        return 0;
-    }
-
-    /* Return 2 if password is correct but uses legacy hash (needs upgrade) */
-    return needs_upgrade ? 2 : 1;
+    return result;
 }
 
 /* ---------------------------------------------------------------------------
@@ -408,22 +527,9 @@ dbref create_player(char *name, char *password, dbref creator, int isrobot, int 
     }
 
     char *new_hash = hash_password(pbuf);
-    if (new_hash)
-    {
-        s_Pass(player, new_hash);
-        XFREE(new_hash);
-    }
-    else
-    {
-        /* Fallback to legacy DES if modern hashing fails */
-#if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
-        struct crypt_data cdata;
-        cdata.initialized = 0;
-        s_Pass(player, crypt_r(pbuf, "XX", &cdata));
-#else
-        s_Pass(player, crypt(pbuf, "XX"));
-#endif
-    }
+    /* Never leave the password empty, it would let anybody in. "*" matches nothing. */
+    s_Pass(player, new_hash ? new_hash : "*");
+    XFREE(new_hash);
     s_Home(player, (Good_home(mushconf.start_home) ? mushconf.start_home : (Good_home(mushconf.start_room) ? mushconf.start_room : 0)));
     XFREE(pbuf);
     return player;
@@ -453,6 +559,7 @@ void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpas
     else
     {
         char *new_hash = hash_password(newpass);
+
         if (new_hash)
         {
             atr_add_raw(player, A_PASS, new_hash);
@@ -461,15 +568,7 @@ void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpas
         }
         else
         {
-            /* Fallback to legacy DES if modern hashing fails */
-#if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
-            struct crypt_data cdata;
-            cdata.initialized = 0;
-            atr_add_raw(player, A_PASS, crypt_r(newpass, "XX", &cdata));
-#else
-            atr_add_raw(player, A_PASS, crypt(newpass, "XX"));
-#endif
-            notify(player, "Password changed.");
+            notify(player, "Password encryption failed.");
         }
     }
 
