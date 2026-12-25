@@ -1,10 +1,7 @@
 # ----- netmush.conf - TinyMUSH configuration file
-#KE_SOURCE_DIR
 # See 'wizhelp config parameters' for more information. 
 #
-# -- Default filenames and path for the server. These are now 
-#    define in here and mush.config is simply a shell script
-#    able to read them from here:
+# -- Directories and tools used by the server.
 #
 backup_home         ${TINYMUSH_ROOT_DIRECTORY}/backups
 binary_home         ${TINYMUSH_ROOT_DIRECTORY}

@@ -17,6 +17,7 @@ Tests:
     mail         @mail and @malias, destroyed players, damaged mail files
     channels     channels, their members, damaged channel files
     dbconvert    exports, imports, and flatfiles which must be refused
+    oldformats   flatfiles of TinyMUSH 2.2 and TinyMUX
     commands     commands and functions which crashed or skipped a permission
     program      @program and @quitprogram
     api          the api module and its Python client, hostile requests
@@ -24,9 +25,11 @@ Tests:
     mcp          the MCP server for AI assistants
     sites        permit_site, forbid_site and the other site rules
     notify       messages that leave an object, with and without @filter
+    attributes   long attributes, with a flag, a lock or another owner
+    owners       names, aliases, locks, owners and zones
     network      colors, announcements, WHO, @boot/port, idle players
     backup       @backup: an archive with the database and the configuration
-    regression   all the scripts/*.conf files, through the api module
+    regression   all the scripts/regression/*.conf files, through the api module
 
 A test also fails if the server stops, hangs, or if AddressSanitizer reports an
 error (when the server is built with -fsanitize=address).
@@ -2180,7 +2183,7 @@ def main():
     tests = {name: TESTS[name] for name in args.only if name in TESTS}
 
     if "regression" in args.only:
-        configs = sorted(glob.glob(os.path.join(SCRIPTS, "*.conf")), key=os.path.getsize, reverse=True)
+        configs = sorted(glob.glob(os.path.join(SCRIPTS, "regression", "*.conf")), key=os.path.getsize, reverse=True)
         tests.update({os.path.basename(c)[:-5]: regression_test(c, args.telnet) for c in configs})
 
     workdir = tempfile.mkdtemp(prefix="tinymush-tests-")
