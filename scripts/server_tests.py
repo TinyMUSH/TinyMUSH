@@ -28,6 +28,7 @@ Tests:
     commandlog   the commands that the log records
     attributes   long attributes, with a flag, a lock or another owner
     owners       names, aliases, locks, owners and zones
+    charges      @charges and @runout
     linkhome     exits and droptos that lead to HOME
     network      colors, announcements, WHO, @boot/port, idle players
     backup       @backup: an archive with the database and the configuration
@@ -2054,6 +2055,57 @@ def test_linkhome(new_server, checks):
     server.stop()
 
 
+def test_charges(new_server, checks):
+    """@charges and @runout, and what an absent action costs."""
+    server = new_server("main")
+    wizard, joe = players(server, "Joe")
+    joe.run("@create Box")
+    time.sleep(1.5)
+
+    def trigger(title, expected, charges, command="@trigger/now Box/GO", times=1):
+        joe.run("&LOG Box=")
+
+        for _ in range(times):
+            joe.run(command)
+
+        found = joe.run("think <[get(Box/LOG)]|[get(Box/CHARGES)]>")
+        checks.check(title, f"<{expected}|{charges}>" in found, repr(found))
+
+    joe.run("&GO Box=&LOG me=[get(me/LOG)]a")
+    joe.run("@ause Box=&LOG me=[get(me/LOG)]u")
+    trigger("no charges, no runout", "aa", "", times=2)
+    joe.run("@runout Box=&LOG me=[get(me/LOG)]r")
+    trigger("a runout, but no charges", "aa", "", times=2)
+    joe.run("@charges Box=2")
+    trigger("two charges, then the runout", "aarr", "0", times=4)
+    joe.run("@runout Box=")
+    trigger("no charge left, and no runout", "", "0", times=2)
+    joe.run("@charges Box=-3")
+    trigger("negative charges", "", "-3")
+    joe.run("@charges Box=1")
+    joe.run("@trigger/now Box/NONE")
+    trigger("an attribute that does not exist uses no charge", "a", "0")
+    joe.run("@charges Box=1")
+    joe.run("&LOG Box=")
+    joe.run("use Box")
+    joe.run("use Box")
+    time.sleep(1.5)
+    found = joe.run("think <[get(Box/LOG)]|[get(Box/CHARGES)]>")
+    checks.check("use, through the queue", "<u|0>" in found, repr(found))
+
+    # An object without actions queues nothing when it moves: no deposit to pay
+    joe.run("@create Ball")
+    time.sleep(1.5)
+    before = wizard.run("think <[money(*Joe)]>")
+    joe.run("drop Ball")
+    after = wizard.run("think <[money(*Joe)]>")
+    checks.check("no deposit without an action", before.split()[-3:-2] == after.split()[-3:-2], f"{before!r}, then {after!r}")
+
+    wizard.close()
+    joe.close()
+    server.stop()
+
+
 def test_network(new_server, checks):
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\nidle_interval 1\nforbid_site 10.0.0.0/8\n")
@@ -2216,6 +2268,7 @@ TESTS = {
     "attributes": test_attributes,
     "owners": test_owners,
     "linkhome": test_linkhome,
+    "charges": test_charges,
     "network": test_network,
     "backup": test_backup,
 }

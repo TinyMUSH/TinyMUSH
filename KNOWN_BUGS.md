@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 25, 2026, for v4.0.0.910.
+Last review: December 25, 2026, for v4.0.0.913.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -37,9 +37,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### Next version
+### v4.0.0.913
 - **`home` was refused as a destination** since December 2025: `@link exit=home`, `@link room=home` and `@open exit=home` answered "That's not a valid object." The old links to home still worked.
 - A room with its dropto set to home wrote a false "BUG" line in the log for each object dropped there.
+- **`@charges` and `@runout` did not follow the help** since December 2025. An object without charges left still ran its action, and `@runout` replaced the action of an object that has no `@charges`.
+- Each action attribute that an object did not have still queued an empty command. A player who moved or dropped something paid the deposit of these commands, about one second before it was returned.
 
 ### v4.0.0.910
 - **`log suspect_commands` recorded the commands of all the players**, and not only of those set SUSPECT. `log all_commands` recorded nothing. Each one now does what the help says.
