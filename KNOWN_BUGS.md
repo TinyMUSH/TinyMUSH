@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 25, 2026, for v4.0.0.848.
+Last review: December 25, 2026, for v4.0.0.852.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.848, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.852, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -41,8 +41,21 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
+### v4.0.0.852 (December 25, 2026)
+- **Security**: a connected player could crash the server with `floordiv()`, `modulo()` or `remainder()` of the smallest integer by -1, or with `@malias/add` and the number of an object that does not exist.
+- **Security**: `@wipe` erased locked attributes, and attributes reserved for wizards, on the objects that a player controls.
+- `@mail/reply` and `@mail/replyall` failed, or sent the reply to the wrong player.
+- After `@mail/retract` of the only message of a mailbox, new messages to this player were lost until a restart.
+- A new player who received the number of a destroyed player also received the mail of the other folders, the sent messages and the mail aliases.
+- `@mail/folder` used freed memory, and could confuse the names of two folders.
+- The server did not start, and used all the memory, when `netmush_mod_comsys.db` was truncated. It also crashed on mail or channel files that name missing players, or on a mail file that it did not recognize. It now loads what it can read, and keeps a copy of the damaged file as `<file>.damaged.<time>`.
+- The files of the modules are now replaced only once the new file is complete, so an interrupted dump does not truncate them.
+- `@cwho` still listed players who had disconnected.
+- `dbconvert` ignored the flatfile to import, created an empty database and reported a success. The export of a database that does not exist did the same. Both now work or stop with an error.
+- A truncated flatfile made `dbconvert` and `--load-flatfile` loop forever if its last line was present.
+
 ### v4.0.0.848 (December 25, 2026)
-- **Security**: a connected player could crash the server, display memory addresses and possibly run code, with a channel message that contains `printf()` conversions such as `%n`. Affects all versions of 4.0 before v4.0.0.848, and 3.3 since v3.3.0.5. See the [security advisories](https://github.com/TinyMUSH/TinyMUSH/security/advisories).
+- **Security**: a connected player could crash the server, display memory addresses and possibly run code, with a channel message that contains `printf()` conversions such as `%n`. Affects all versions of 4.0 before v4.0.0.848, and 3.3 since v3.3.0.5. See [GHSA-r45g-c9h6-6jf8](https://github.com/TinyMUSH/TinyMUSH/security/advisories/GHSA-r45g-c9h6-6jf8).
 
 ### v4.0.0.843 (December 25, 2026)
 - The server could hang when it was stopped with SIGTERM or restarted with SIGUSR1.
@@ -163,4 +176,4 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 ## Test Coverage Notes
 - The 44 regression configs in `scripts/*.conf` and the server tests in `scripts/server_tests.py` pass. GitHub runs them for each pull request with AddressSanitizer, GDBM and Release builds.
 - `regparse()` and `regparsei()` with capture groups are not in the regression configs, because of the parentheses in the config format. They work in the game.
-- The mail and comsys modules and `--dbconvert` have few tests.
+- The `db_sql` module has no test.
