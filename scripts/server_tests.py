@@ -21,6 +21,7 @@ Tests:
     program      @program and @quitprogram
     api          the api module and its Python client, hostile requests
     requests     operations of the api module on attributes, objects and players
+    mcp          the MCP server for AI assistants
     regression   all the scripts/*.conf files (needs telnetlib3)
 
 A test also fails if the server stops, hangs, or if AddressSanitizer reports an
@@ -1484,6 +1485,145 @@ def test_requests(new_server, checks):
     server.stop()
 
 
+class McpClient:
+    """Talk to the MCP server like an AI assistant does."""
+
+    def __init__(self, path, name, password, *options, modern=True):
+        self.modern = modern
+        self.last_id = 0
+        self.process = subprocess.Popen([sys.executable, os.path.join(SCRIPTS, "tinymush_mcp.py"), "--name", name, *options, path],
+                                        env={**os.environ, "TINYMUSH_PASSWORD": password}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.process.stdin.close()
+
+        try:
+            self.process.wait(TIMEOUT)
+        finally:
+            self.process.kill()
+            self.process.stdout.close()
+
+    def raw(self, line):
+        self.process.stdin.write(line + "\n")
+        self.process.stdin.flush()
+        return json.loads(self.process.stdout.readline())
+
+    def request(self, method, **params):
+        self.last_id += 1
+
+        if self.modern:
+            params["_meta"] = {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+
+        return self.raw(json.dumps({"jsonrpc": "2.0", "id": self.last_id, "method": method, "params": params}))
+
+    def tool(self, name, **arguments):
+        """Return the text of the tool, after "ERROR " if it failed."""
+        result = self.request("tools/call", name=name, arguments=arguments)["result"]
+        return ("ERROR " if result["isError"] else "") + result["content"][0]["text"]
+
+
+def test_mcp(new_server, checks):
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nmodule api\n")
+    server.start()
+    path = os.path.join(server.dir, "netmush.sock")
+    wizard, ann = players(server, "Ann")
+    wizard.run("@pcreate Robot=Same12-pass")
+
+    with McpClient(path, "Robot", "Same12-pass") as robot:
+        found = robot.request("server/discover")["result"]
+        checks.check("server/discover", found["resultType"] == "complete" and "2026-07-28" in found["supportedVersions"] and found["ttlMs"] >= 0, str(found))
+        found = robot.request("tools/list")["result"]
+        checks.check("tools/list", {t["name"] for t in found["tools"]} == {"command", "events", "eval", "examine", "get", "set", "who"} and
+                     found["resultType"] == "complete" and found["cacheScope"] == "public", str(found)[:300])
+
+        checks.check("command", robot.tool("command", text="think Hello").startswith("Hello"))
+        ann.run("say Hi robot")
+        checks.check("events", 'Ann says "Hi robot"' in robot.tool("events", wait=5))
+        checks.check("no event", robot.tool("events") == "(nothing happened)")
+        ann.run("say Again")
+        time.sleep(0.3)
+        found = robot.tool("command", text="say Hello Ann")
+        checks.check("events with a command", found.startswith('You say "Hello Ann"') and 'Meanwhile:\nAnn says "Again"' in found, found)
+        checks.check("heard by others", 'Robot says "Hello Ann"' in ann.run("think x"))
+        checks.check("eval", robot.tool("eval", text="[add(1,2)]") == "3")
+        checks.check("set and get", robot.tool("set", object="me", attribute="NOTE", value="a [b]\nc") == "Set." and
+                     robot.tool("get", object="me", attribute="NOTE") == "a [b]\nc")
+        checks.check("get nothing", robot.tool("get", object="me", attribute="NOSUCH") == "(not set, or not visible)")
+        checks.check("examine", json.loads(robot.tool("examine", object="me"))["name"] == "Robot")
+        checks.check("who", {"Ann", "Robot"} <= {p["name"] for p in json.loads(robot.tool("who"))})
+        checks.check("long text", "more characters not shown" in robot.tool("command", text="@dolist/now lnum(10)=think [repeat(x,4000)]"))
+
+        for name, arguments, error in (("get", {"object": "Nothing", "attribute": "x"}, "ERROR not_found"), ("get", {"object": "me"}, "ERROR The argument"),
+                                       ("command", {"text": "a\nb"}, "ERROR invalid_text"), ("command", {"text": 3}, "ERROR The argument"),
+                                       ("events", {"wait": 1000}, "ERROR The argument"), ("events", {"wait": True}, "ERROR The argument"),
+                                       ("who", {"close": "x"}, "ERROR There is no argument"),
+                                       ("set", {"object": "#1", "attribute": "DESC", "value": "x"}, "ERROR no_permission")):
+            found = robot.tool(name, **arguments)
+            checks.check(f"{name} {arguments}", found.startswith(error), found)
+
+        for line, code in (("hello", -32700), ("[]", -32600), ('{"id":1}', -32600), ('{"id":1,"method":"tools/call","params":{"name":"close"}}', -32602),
+                           ('{"id":1,"method":"tools/call","params":[1]}', -32602), ('{"id":1,"method":"resources/list"}', -32601),
+                           ('{"id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"1900-01-01"}}}', -32022)):
+            checks.check(f"error for {line[:60]}", robot.raw(line)["error"]["code"] == code)
+
+        # It logs in again when the session ends
+        wizard.run("@boot *Robot")
+        checks.check("after @boot", wait_for(lambda: robot.tool("eval", text="again") == "again"))
+        checks.check("after QUIT", "session ended" in robot.tool("command", text="QUIT") and robot.tool("eval", text="again") == "again")
+        checks.check("after LOGOUT", robot.tool("command", text="LOGOUT") is not None and robot.tool("eval", text="again") == "again")
+        wizard.send("@restart")
+        wizard.read_until(b"Restart finished.")
+        checks.check("after @restart", wait_for(lambda: robot.tool("eval", text="again") == "again"))
+
+    checks.check("disconnected at the end", wait_for(lambda: "v=0" in wizard.run("think v=[hasflag(*Robot,connected)]")))
+
+    # The older protocol
+    with McpClient(path, "Robot", "Same12-pass", modern=False) as robot:
+        found = robot.request("server/discover")
+        checks.check("discover without a version", found["error"]["code"] == -32601)
+        found = robot.request("initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name": "x", "version": "1"})["result"]
+        checks.check("initialize", found["protocolVersion"] == "2025-06-18" and found["serverInfo"]["name"] == "tinymush")
+        robot.process.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
+        checks.check("ping", robot.request("ping")["result"] == {})
+        checks.check("older tools/list", "resultType" not in robot.request("tools/list")["result"])
+        checks.check("older tools/call", robot.tool("eval", text="x") == "x")
+
+    # Powerful characters are refused, unless asked for
+    wizard.run("@set *Ann=wizard")
+
+    for name, password in (("#1", GOD_PASSWORD), ("Ann", "Same12-pass")):
+        with McpClient(path, name, password) as robot:
+            checks.check(f"{name} refused", robot.tool("who").startswith("ERROR This character is a wizard"))
+
+    with McpClient(path, "Ann", "Same12-pass", "--allow-wizard") as robot:
+        checks.check("--allow-wizard", robot.tool("eval", text="x") == "x")
+
+    with McpClient(path, "Robot", "wrong") as robot:
+        checks.check("wrong password", "ERROR Cannot log in" in robot.tool("who"))
+
+    secret = os.path.join(server.dir, "secret")
+    write_file(secret, "Same12-pass\n")
+    os.chmod(secret, 0o644)
+
+    with McpClient(path, "Robot", "", "--password-file", secret) as robot:
+        checks.check("password file that others can read", robot.process.wait(TIMEOUT) == 1)
+
+    os.chmod(secret, 0o600)
+
+    with McpClient(path, "Robot", "", "--password-file", secret) as robot:
+        checks.check("password file", robot.tool("eval", text="x") == "x")
+
+    wizard.send("@shutdown")
+    checks.check("@shutdown", wait_for(lambda: not os.path.exists(path)))
+
+    with McpClient(path, "Robot", "Same12-pass") as robot:
+        checks.check("game not started", "ERROR Cannot log in" in robot.tool("who"))
+
+
 def regression_test(config):
     def test(new_server, checks):
         server = new_server("main")
@@ -1521,6 +1661,7 @@ TESTS = {
     "program": test_program,
     "api": test_api,
     "requests": test_requests,
+    "mcp": test_mcp,
 }
 
 

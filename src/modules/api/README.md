@@ -49,6 +49,38 @@ From a shell. The password is asked, or read from `TINYMUSH_PASSWORD`:
 scripts/tinymush_client.py --name Joe game/netmush.sock look "say Hello"
 ```
 
+## AI Assistants
+
+[scripts/tinymush_mcp.py](../../../scripts/tinymush_mcp.py) is an MCP server: it lets an AI assistant such as Claude play a character. It only needs Python 3, on the same computer and with the same account as the game.
+
+1. Load the api module, then create an ordinary character for the assistant: `@pcreate Robot=<password>`
+2. Put the password in a file that only you can read:
+
+   ```bash
+   install -m 600 /dev/null ~/.tinymush-robot
+   nano ~/.tinymush-robot
+   ```
+
+3. Add the server to the configuration of the assistant. For Claude Code, in the file `.mcp.json` of your project:
+
+   ```json
+   {
+     "mcpServers": {
+       "tinymush": {
+         "command": "/path/to/TinyMUSH/scripts/tinymush_mcp.py",
+         "args": ["--name", "Robot", "--password-file", "~/.tinymush-robot", "/path/to/TinyMUSH/game/netmush.sock"]
+       }
+     }
+   }
+   ```
+
+The assistant gets the tools `command`, `events`, `eval`, `examine`, `get`, `set` and `who`. It logs in at the first use of a tool, and logs out when the assistant closes.
+
+**Security:**
+- The assistant can do all that the character can do. Wizards, royalty and `#1` are refused, unless you add `--allow-wizard`.
+- The assistant reads what players write, and some could try to give it instructions. Take care if it also has access to your files or other tools.
+- Tell your players that an AI plays this character.
+
 ## Protocol
 
 Both sides send JSON objects encoded in UTF-8, one by line. The server starts with:
