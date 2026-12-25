@@ -3332,6 +3332,7 @@ void recover_flatfile(char *flat)
 int main(int argc, char *argv[])
 {
 	int mindb = 0;
+	bool new_database = false;
 	CMDENT *cmdp;
 	int i, c;
 	int errflg = 0;
@@ -3792,6 +3793,7 @@ int main(int argc, char *argv[])
 	{
 		log_write(LOG_ALWAYS, "INI", "LOAD", "No database exist, creating a new database.");
 		mindb = 1;
+		new_database = true;
 	}
 
 	if (mindb)
@@ -3833,6 +3835,17 @@ int main(int argc, char *argv[])
 	}
 
 	do_dbck(NOTHING, NOTHING, 0);
+
+	/*
+	 * Save a new database now: until its first dump it is empty, and the
+	 * server could not start again after a crash. With --mindb, an existing
+	 * one is only replaced at the first dump, after the startup backup.
+	 */
+	if (new_database)
+	{
+		dump_database();
+	}
+
 	/*
 	 * Reset all the hash stats
 	 */
