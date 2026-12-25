@@ -1029,60 +1029,68 @@ extern struct timeval timeval_sub(struct timeval now, struct timeval then);
 extern int msec_diff(struct timeval now, struct timeval then);
 extern struct timeval msec_add(struct timeval t, int x);
 extern struct timeval update_quotas(struct timeval last, struct timeval current);
-extern void raw_notify_html(dbref player, const char *format, ...) PRINTF_FORMAT(2, 3);
-extern void raw_notify(dbref player, const char *format, ...) PRINTF_FORMAT(2, 3);
-extern void raw_notify_newline(dbref player);
-extern void raw_broadcast(int inflags, char *template, ...) PRINTF_FORMAT(2, 3);
 extern void clearstrings(DESC *d);
-extern void queue_write(DESC *d, const char *b, int n);
-extern void queue_raw(DESC *d, const char *b, int n);
-extern void queue_string(DESC *d, const char *format, ...) PRINTF_FORMAT(2, 3);
-extern void queue_rawstring(DESC *d, const char *format, ...) PRINTF_FORMAT(2, 3);
-extern void freeqs(DESC *d);
 extern void desc_addhash(DESC *d);
 extern void desc_delhash(DESC *d);
-extern void welcome_user(DESC *d);
 extern void save_command(DESC *d, CBLK *command);
 extern void set_userstring(char **userstring, const char *command);
-extern void parse_connect(const char *msg, char *command, char *user, char *pass);
-extern char *time_format_1(time_t dt);
-extern char *time_format_2(time_t dt);
-extern void announce_connattr(DESC *d, dbref player, dbref loc, const char *reason, int num, int attr);
-extern void announce_connect(dbref player, DESC *d, const char *reason);
-extern void announce_disconnect(dbref player, DESC *d, const char *reason);
-extern int boot_off(dbref player, char *message);
-extern int boot_by_port(int port, int no_god, char *message);
 extern void desc_reload(dbref player);
-extern int fetch_idle(dbref target, int port_num);
-extern int fetch_connect(dbref target, int port_num);
 extern void check_idle(void);
-extern char *trimmed_name(dbref player);
-extern char *trimmed_site(char *name);
-extern void dump_users(DESC *e, char *match, int key);
-extern void dump_info(DESC *call_by);
-extern void do_colormap(dbref player, dbref cause, int key, char *fstr, char *tstr);
-extern char *sane_doing(char *arg, char *name);
-extern void do_doing(dbref player, dbref cause, int key, char *arg);
 extern void init_logout_cmdtab(void);
-extern void failconn(const char *logcode, const char *logtype, const char *logreason, DESC *d, int disconnect_reason, dbref player, int filecache, char *motd_msg, char *command, char *user, char *password);
-extern int check_connect(DESC *d, char *msg);
 extern void logged_out_internal(DESC *d, int key, char *arg);
 extern bool desc_is_active(const DESC *d);
 extern void do_command(DESC *d, char *command, int first);
 extern void logged_out(dbref player, dbref cause, int key, char *arg);
 extern void process_commands(void);
+extern dbref get_programmer(dbref target);
+extern dbref find_connected_name(dbref player, char *name);
+extern dbref find_connected_ambiguous(dbref player, char *name);
+
+/* net_output.c */
+extern void raw_notify_html(dbref player, const char *format, ...) PRINTF_FORMAT(2, 3);
+extern void raw_notify(dbref player, const char *format, ...) PRINTF_FORMAT(2, 3);
+extern void raw_notify_newline(dbref player);
+extern void raw_broadcast(int inflags, char *template, ...) PRINTF_FORMAT(2, 3);
+extern void queue_write(DESC *d, const char *b, int n);
+extern void queue_raw(DESC *d, const char *b, int n);
+extern void queue_string(DESC *d, const char *format, ...) PRINTF_FORMAT(2, 3);
+extern void queue_rawstring(DESC *d, const char *format, ...) PRINTF_FORMAT(2, 3);
+extern void freeqs(DESC *d);
+extern void do_colormap(dbref player, dbref cause, int key, char *fstr, char *tstr);
+
+/* net_login.c */
+extern void welcome_user(DESC *d);
+extern void parse_connect(const char *msg, char *command, char *user, char *pass);
+extern void announce_connattr(DESC *d, dbref player, dbref loc, const char *reason, int num, int attr);
+extern void announce_connect(dbref player, DESC *d, const char *reason);
+extern void announce_disconnect(dbref player, DESC *d, const char *reason);
+extern int boot_off(dbref player, char *message);
+extern int boot_by_port(int port, int no_god, char *message);
+extern void failconn(const char *logcode, const char *logtype, const char *logreason, DESC *d, int disconnect_reason, dbref player, int filecache, char *motd_msg, char *command, char *user, char *password);
+extern int check_connect(DESC *d, char *msg);
+
+/* net_who.c */
+extern char *time_format_1(time_t dt);
+extern char *time_format_2(time_t dt);
+extern int fetch_idle(dbref target, int port_num);
+extern int fetch_connect(dbref target, int port_num);
+extern char *trimmed_name(dbref player);
+extern char *trimmed_site(char *name);
+extern void dump_users(DESC *e, char *match, int key);
+extern void dump_info(DESC *call_by);
+extern char *sane_doing(char *arg, char *name);
+extern void do_doing(dbref player, dbref cause, int key, char *arg);
+extern void make_ulist(dbref player, char *buff, char **bufc);
+extern void make_portlist(dbref player, dbref target, char *buff, char **bufc);
+extern void make_sessioninfo(dbref player, dbref target, int port_num, char *buff, char **bufc);
+extern char *get_doing(dbref target, int port_num);
+
+/* net_site.c */
 extern int site_check(struct in_addr host, SITE *site_list);
 extern const char *stat_string(int strtype, int flag);
 extern unsigned int mask_to_prefix(unsigned int mask_num);
 extern void list_sites(dbref player, SITE *site_list, const char *header_txt, int stat_type, bool header, bool footer);
 extern void list_siteinfo(dbref player);
-extern void make_ulist(dbref player, char *buff, char **bufc);
-extern void make_portlist(dbref player, dbref target, char *buff, char **bufc);
-extern void make_sessioninfo(dbref player, dbref target, int port_num, char *buff, char **bufc);
-extern char *get_doing(dbref target, int port_num);
-extern dbref get_programmer(dbref target);
-extern dbref find_connected_name(dbref player, char *name);
-extern dbref find_connected_ambiguous(dbref player, char *name);
 
 /* object.c */
 extern void Log_pointer_err(dbref prior, dbref obj, dbref loc, dbref ref, const char *reftype, const char *errtype);
