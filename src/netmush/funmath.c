@@ -426,7 +426,7 @@ void fun_rand(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     }
     else
     {
-        XSAFESPRINTF(buff, bufc, "%ld", random_range(0, (num)-1));
+        XSAFESPRINTF(buff, bufc, "%u", random_range(0, (num)-1));
     }
 }
 

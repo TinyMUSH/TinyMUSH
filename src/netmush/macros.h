@@ -27,6 +27,16 @@
 #define XFREE(p) __xfree((void *)(p))
 #define XHEADER(p) (MEMTRACK *)((char *)(p) - sizeof(MEMTRACK));
 
+/**
+ * Let the compiler check the arguments of functions that work like printf()
+ *
+ */
+#if defined(__GNUC__) || defined(__clang__)
+#define PRINTF_FORMAT(fmt, first) __attribute__((format(printf, fmt, first)))
+#else
+#define PRINTF_FORMAT(fmt, first)
+#endif
+
 // String Functions
 #define XASPRINTF(v, f, ...) __xasprintf(__FILE__, __LINE__, __func__, v, (const char *)(f), ##__VA_ARGS__)
 #define XAVSPRINTF(v, f, a) __xavsprintf(__FILE__, __LINE__, __func__, v, (const char *)(f), a)

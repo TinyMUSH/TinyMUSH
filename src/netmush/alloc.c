@@ -1343,13 +1343,13 @@ void list_rawmemory(dbref player)
 				{
 					raw_notify(player, "%-63.63s %6ld %8ld", s1, c_tags, c_total);
 				}
-				else if (c_total < 1048756)
+				else if (c_total < 1048576)
 				{
 					raw_notify(player, "%-63.63s %6ld %7.2fK", s1, c_tags, (float)c_total / 1024.0);
 				}
 				else
 				{
-					raw_notify(player, "%-63.63s %6ld %7.2fM", s1, c_tags, (float)c_total / 1048756.0);
+					raw_notify(player, "%-63.63s %6ld %7.2fM", s1, c_tags, (float)c_total / 1048576.0);
 				}
 				free(s1);
 			}
@@ -1364,13 +1364,13 @@ void list_rawmemory(dbref player)
 			{
 				raw_notify(player, "%-63.63s %6ld %8ld", s1, n_tags, total);
 			}
-			else if (total < 1048756)
+			else if (total < 1048576)
 			{
 				raw_notify(player, "%-63.63s %6ld %7.2fK", s1, n_tags, (float)total / 1024.0);
 			}
 			else
 			{
-				raw_notify(player, "%-63.63s %6ld %7.2fM", s1, n_tags, (float)total / 1048756.0);
+				raw_notify(player, "%-63.63s %6ld %7.2fM", s1, n_tags, (float)total / 1048576.0);
 			}
 			free(s1);
 		}
@@ -1381,13 +1381,13 @@ void list_rawmemory(dbref player)
 	{
 		raw_notify(player, "Total: %ld raw allocations in %ld unique tags, %ld bytes used.", n_tags, u_tags, total);
 	}
-	else if (total < 1048756)
+	else if (total < 1048576)
 	{
 		raw_notify(player, "Total: %ld raw allocations in %ld unique tags, %0.2fK bytes used.", n_tags, u_tags, (float)total / 1024.0);
 	}
 	else
 	{
-		raw_notify(player, "Total: %ld raw allocations in %ld unique tags, %0.2fM bytes used.", n_tags, u_tags, total, (float)total / 1048756.0);
+		raw_notify(player, "Total: %ld raw allocations in %ld unique tags, %0.2fM bytes used.", n_tags, u_tags, (float)total / 1048576.0);
 	}
 }
 

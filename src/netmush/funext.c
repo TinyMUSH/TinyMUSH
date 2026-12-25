@@ -439,7 +439,7 @@ void fun_url_escape(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	{
 		if (escaped_chars(*msg_orig))
 		{
-			XSPRINTF(tbuf, "%%02X", (unsigned char)*msg_orig);
+			XSPRINTF(tbuf, "%%%02X", (unsigned char)*msg_orig);
 			ret = XSAFELBSTR(tbuf, buff, bufc);
 		}
 		else if (*msg_orig == ' ')
