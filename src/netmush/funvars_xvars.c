@@ -331,7 +331,7 @@ void fun_store(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 
 void fun_xvars(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-    char **xvar_names, **elems;
+    char **xvar_names, **elems = NULL;
     int n_xvars, n_elems;
     char *varlist, *elemlist;
     int i;
@@ -396,7 +396,7 @@ void fun_xvars(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 
 void fun_let(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-    char **xvar_names, **elems;
+    char **xvar_names, **elems = NULL;
     char *old_xvars[LBUF_SIZE / 2];
     int n_xvars, n_elems;
     char *varlist, *elemlist;

@@ -522,45 +522,30 @@ static void remove_from_channel(dbref player, CHANNEL *chp, int is_quiet)
     if ((chp->num_who == 0) || !chp->who)
         return;
 
-    /* If we only had one person, we can just nuke stuff. */
-
-    if (chp->num_who == 1)
+    for (wp = chp->who, prev = NULL; wp != NULL && wp->player != player; wp = wp->next)
     {
-        chp->num_who = 0;
-        XFREE(chp->who);
-        chp->who = NULL;
-        chp->num_connected = 0;
-        XFREE(chp->connect_who);
-        chp->connect_who = NULL;
+        prev = wp;
+    }
+
+    if (!wp)
+    {
         return;
     }
 
-    for (wp = chp->who, prev = NULL; wp != NULL; wp = wp->next)
+    if (prev)
     {
-        if (wp->player == player)
-        {
-            if (prev)
-            {
-                prev->next = wp->next;
-            }
-            else
-            {
-                chp->who = wp->next;
-            }
-
-            XFREE(wp);
-            break;
-        }
-        else
-        {
-            prev = wp;
-        }
+        prev->next = wp->next;
+    }
+    else
+    {
+        chp->who = wp->next;
     }
 
+    XFREE(wp);
     chp->num_who--;
     update_comwho(chp);
 
-    if (!is_quiet &&
+    if (!is_quiet && Good_obj(player) &&
         (!isPlayer(player) || (Connected(player) && !Hidden(player))))
     {
         s = XMALLOC(LBUF_SIZE, "remove_from_channel.s");
@@ -972,7 +957,7 @@ void join_channel(dbref player, char *chan_name, char *alias_str, char *title_st
             }
         }
 
-        if (title_str)
+        if (cap->title)
         {
             notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Channel '%s' added with alias '%s' and title '%s'.", chp->name, alias_str, cap->title);
         }
@@ -983,7 +968,7 @@ void join_channel(dbref player, char *chan_name, char *alias_str, char *title_st
     }
     else
     {
-        if (title_str)
+        if (cap->title)
         {
             notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Alias '%s' with title '%s' added for channel '%s'.", alias_str, cap->title, chp->name);
         }
@@ -1123,9 +1108,10 @@ void mod_comsys_announce_disconnect(dbref player, const char *reason __attribute
                     com_message(chp, s, player);
                     XFREE(s);
                 }
-
-                update_comwho(chp);
             }
+
+            /* The player may not be connected anymore */
+            update_comwho(chp);
         }
     }
 }
@@ -1226,6 +1212,33 @@ void do_ccreate(dbref player, dbref cause __attribute__((unused)), int key __att
     notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Channel %s created.", name);
 }
 
+static void free_channel(CHANNEL *chp)
+{
+    CHANWHO *wp, *next;
+
+    for (wp = chp->who; wp != NULL; wp = next)
+    {
+        next = wp->next;
+        XFREE(wp);
+    }
+
+    XFREE(chp->connect_who);
+    XFREE(chp->name);
+    XFREE(chp->descrip);
+    XFREE(chp->header);
+
+    if (chp->join_lock)
+        boolexp_free(chp->join_lock);
+
+    if (chp->trans_lock)
+        boolexp_free(chp->trans_lock);
+
+    if (chp->recv_lock)
+        boolexp_free(chp->recv_lock);
+
+    XFREE(chp);
+}
+
 void do_cdestroy(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *name)
 {
     CHANNEL *chp;
@@ -1259,23 +1272,6 @@ void do_cdestroy(dbref player, dbref cause __attribute__((unused)), int key __at
         notify(player, "Out of memory - cannot clean up channel aliases.");
         XFREE(alias_array);
         XFREE(name_array);
-        /* Still destroy the channel itself even if we can't clean aliases */
-        XFREE(chp->name);
-        if (chp->who)
-            XFREE(chp->who);
-        if (chp->connect_who)
-            XFREE(chp->connect_who);
-        if (chp->descrip)
-            XFREE(chp->descrip);
-        XFREE(chp->header);
-        if (chp->join_lock)
-            boolexp_free(chp->join_lock);
-        if (chp->trans_lock)
-            boolexp_free(chp->trans_lock);
-        if (chp->recv_lock)
-            boolexp_free(chp->recv_lock);
-        XFREE(chp);
-        hashdelete(name, &mod_comsys_comsys_htab);
         return;
     }
     count = 0;
@@ -1315,30 +1311,8 @@ void do_cdestroy(dbref player, dbref cause __attribute__((unused)), int key __at
     XFREE(name_array);
     XFREE(alias_array);
     /* Zap the channel itself. */
-    XFREE(chp->name);
-
-    if (chp->who)
-        XFREE(chp->who);
-
-    if (chp->connect_who)
-        XFREE(chp->connect_who);
-
-    if (chp->descrip)
-        XFREE(chp->descrip);
-
-    XFREE(chp->header);
-
-    if (chp->join_lock)
-        boolexp_free(chp->join_lock);
-
-    if (chp->trans_lock)
-        boolexp_free(chp->trans_lock);
-
-    if (chp->recv_lock)
-        boolexp_free(chp->recv_lock);
-
-    XFREE(chp);
     hashdelete(name, &mod_comsys_comsys_htab);
+    free_channel(chp);
     notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Channel %s destroyed.", name);
 }
 
@@ -2226,12 +2200,12 @@ static void read_comsys(FILE *fp, int com_ver)
     COMALIAS *cap;
     COMLIST *clist;
     CHANWHO *wp;
-    char c, *s, *s1, buf[LBUF_SIZE];
-    int done;
+    char *s, *s1, buf[LBUF_SIZE];
+    int c, done;
     done = 0;
     c = getc(fp);
 
-    if (c == '+') /* do we have any channels? */
+    if (c == '+' || c == EOF) /* do we have any channels? */
         done = 1;
 
     ungetc(c, fp);
@@ -2279,14 +2253,16 @@ static void read_comsys(FILE *fp, int com_ver)
             if (s && *s)
                 chp->descrip = s;
             else
+            {
+                XFREE(s);
                 chp->descrip = NULL;
+            }
 
             if (com_ver > 3)
             {
                 s = (char *)getstring(fp, 1);
 
-                if (s && *s)
-                    chp->header = s;
+                chp->header = s; /* may be empty */
             }
 
             if (com_ver == 2)
@@ -2396,7 +2372,7 @@ static void read_comsys(FILE *fp, int com_ver)
                 XFREE(chp);
                 XFREE(getstring(fp, 0));
                 c = getc(fp);
-                if (c == '+')
+                if (c == '+' || c == EOF)
                     done = 1;
                 ungetc(c, fp);
                 continue;
@@ -2411,7 +2387,7 @@ static void read_comsys(FILE *fp, int com_ver)
         XFREE(getstring(fp, 0)); /* discard the < */
         c = getc(fp);
 
-        if (c == '+') /* look ahead for the end of the channels */
+        if (c == '+' || c == EOF) /* look ahead for the end of the channels */
             done = 1;
 
         ungetc(c, fp);
@@ -2421,7 +2397,7 @@ static void read_comsys(FILE *fp, int com_ver)
     done = 0;
     c = getc(fp);
 
-    if (c == '*') /* do we have any aliases? */
+    if (c == '*' || c == EOF) /* do we have any aliases? */
         done = 1;
 
     ungetc(c, fp);
@@ -2456,7 +2432,7 @@ static void read_comsys(FILE *fp, int com_ver)
             XFREE(getstring(fp, 0)); /* < marker */
             XFREE(cap);
             c = getc(fp);
-            if (c == '*')
+            if (c == '*' || c == EOF)
                 done = 1;
             ungetc(c, fp);
             continue;
@@ -2473,7 +2449,10 @@ static void read_comsys(FILE *fp, int com_ver)
         if (s && *s)
             cap->title = s;
         else
+        {
+            XFREE(s);
             cap->title = NULL;
+        }
 
         s1 = XMALLOC(LBUF_SIZE, "s1");
         if (!s1)
@@ -2526,7 +2505,7 @@ static void read_comsys(FILE *fp, int com_ver)
                 getref(fp); /* consume is_listening */
                 XFREE(getstring(fp, 0));
                 c = getc(fp);
-                if (c == '*')
+                if (c == '*' || c == EOF)
                     done = 1;
                 ungetc(c, fp);
                 continue;
@@ -2555,7 +2534,7 @@ static void read_comsys(FILE *fp, int com_ver)
         XFREE(getstring(fp, 0)); /* discard the < */
         c = getc(fp);
 
-        if (c == '*') /* look ahead for the end of the aliases */
+        if (c == '*' || c == EOF) /* look ahead for the end of the aliases */
             done = 1;
 
         ungetc(c, fp);
@@ -2639,32 +2618,104 @@ void mod_comsys_make_minimal(void)
     }
 }
 
+/* Reads the whole file, up to its last complete record. Each channel and each
+ * alias ends with a line containing only '<'. What is missing at the end is
+ * added, so that a truncated file gives everything that can be saved.
+ */
+static char *comsys_file_text(FILE *fp, bool *damaged)
+{
+    static const char dump_end[] = "*** END OF DUMP ***\n";
+    size_t size = 0, used = 0, got;
+    char *text = NULL, *bigger, *end, *p;
+
+    do
+    {
+        if (size - used < LBUF_SIZE)
+        {
+            size += 8 * LBUF_SIZE;
+            bigger = XREALLOC(text, size, "text");
+            text = bigger;
+        }
+
+        got = fread(text + used, 1, size - used - LBUF_SIZE / 2, fp);
+        used += got;
+    } while (got > 0);
+
+    text[used] = '\0';
+    *damaged = false;
+
+    if (strlen(text) == used && used >= sizeof(dump_end) - 1 && !strcmp(text + used - (sizeof(dump_end) - 1), dump_end))
+    {
+        return text;
+    }
+
+    *damaged = true;
+
+    /* Keep the version, then the complete records */
+    end = strchr(text, '\n');
+
+    if (strncmp(text, "+V", 2) || !end)
+    {
+        return text;
+    }
+
+    end++;
+
+    for (p = end; (p = strstr(p, "\n<\n")) != NULL; p += 2)
+    {
+        end = p + 3;
+    }
+
+    p = strstr(text, "\n+V");
+
+    if (p && p < end)
+    {
+        strcpy(end, dump_end);
+    }
+    else
+    {
+        strcpy(end, "+V1\n");
+        strcat(end, dump_end);
+    }
+
+    return text;
+}
+
 void mod_comsys_load_database(FILE *fp)
 {
-    char buffer[2 * MBUF_SIZE + 8]; /* depends on max length of params */
+    char *text, *endptr;
+    long version;
+    bool damaged;
+    FILE *tfp;
 
-    if (fgets(buffer, sizeof(buffer), fp) != NULL)
+    text = comsys_file_text(fp, &damaged);
+
+    if (damaged)
     {
-        if (!strncmp(buffer, (char *)"+V", 2))
-        {
-            char *endptr;
-            long version;
+        log_write(LOG_ALWAYS, "INI", "COM", "The channel file is damaged or incomplete.");
+        db_module_keep_damaged("comsys");
+    }
 
-            errno = 0;
-            version = strtol(buffer + 2, &endptr, 10);
+    errno = 0;
+    version = strncmp(text, "+V", 2) ? -1 : strtol(text + 2, &endptr, 10);
 
-            if (errno == 0 && version >= 0 && version <= INT_MAX)
-                read_comsys(fp, (int)version);
-            else
-                log_write(LOG_STARTUP, "INI", "COM", "Invalid comsys version.");
+    if (errno == 0 && version >= 0 && version <= INT_MAX && strchr(text, '\n') && (tfp = fmemopen(text, strlen(text), "r")) != NULL)
+    {
+        XFREE(getstring(tfp, 0)); /* discard the version */
+        read_comsys(tfp, (int)version);
+        fclose(tfp);
+        sanitize_comsys();
+    }
+    else
+    {
+        log_write(LOG_ALWAYS, "INI", "COM", "Unrecognized comsys format.");
+    }
 
-            sanitize_comsys();
-        }
-        else
-        {
-            log_write(LOG_STARTUP, "INI", "COM", "Unrecognized comsys format.");
-            mod_comsys_make_minimal();
-        }
+    XFREE(text);
+
+    if (damaged && mod_comsys_comsys_htab.entries == 0)
+    {
+        mod_comsys_make_minimal();
     }
 }
 

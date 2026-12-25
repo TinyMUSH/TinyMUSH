@@ -1386,6 +1386,7 @@ void notify_except(dbref loc, dbref player, dbref exception, int flags, const ch
 		}
 		else
 		{
+			va_end(ap);
 			XFREE(msg);
 			return;
 		}
@@ -1428,6 +1429,7 @@ void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, 
 		}
 		else
 		{
+			va_end(ap);
 			XFREE(msg);
 			return;
 		}
@@ -2176,6 +2178,7 @@ int copy_file(char *src, char *dst, int flag)
 
 	if ((fsrc = fopen(src, "r")) == NULL)
 	{
+		XFREE(buff);
 		return (-1);
 	}
 
@@ -2183,6 +2186,8 @@ int copy_file(char *src, char *dst, int flag)
 
 	if ((fdst = fopen(dst, "w")) == NULL)
 	{
+		fclose(fsrc);
+		XFREE(buff);
 		return (-1);
 	}
 
@@ -2375,7 +2380,6 @@ void do_shutdown(dbref player, dbref cause, int key, char *message)
 void dump_database_internal(int dump_type)
 {
 	char *tmpfile = XMALLOC(MAXPATHLEN, "tmpfile");
-	char *s;
 	/* *c; */
 	FILE *f = NULL;
 	MODULE *mp;
@@ -2424,31 +2428,15 @@ void dump_database_internal(int dump_type)
 		 */
 		for (mp = mushstate.modules_list; mp != NULL; mp = mp->next)
 		{
-			s = XASPRINTF("s", "%s/%s_mod_%s.db", mushconf.dbhome, mushconf.mush_shortname, mp->modname);
-
 			if (mp->db_write_flatfile)
 			{
-				f = db_module_flatfile(s, 1);
-
-				if (f)
-				{
-					(*(mp->db_write_flatfile))(f);
-					tf_fclose(f);
-				}
+				db_module_write(mp, mp->db_write_flatfile);
 			}
 
 			if (mp->dump_database)
 			{
-				f = db_module_flatfile(s, 1);
-
-				if (f)
-				{
-					(*(mp->dump_database))(f);
-					tf_fclose(f);
-				}
+				db_module_write(mp, mp->dump_database);
 			}
-
-			XFREE(s);
 		}
 
 		/*
@@ -2499,31 +2487,15 @@ void dump_database_internal(int dump_type)
 		 */
 		for (mp = mushstate.modules_list; mp != NULL; mp = mp->next)
 		{
-			s = XASPRINTF("s", "%s/%s_mod_%s.db", mushconf.dbhome, mushconf.mush_shortname, mp->modname);
-
 			if (mp->db_write_flatfile)
 			{
-				f = db_module_flatfile(s, 1);
-
-				if (f)
-				{
-					(*(mp->db_write_flatfile))(f);
-					tf_fclose(f);
-				}
+				db_module_write(mp, mp->db_write_flatfile);
 			}
 
 			if (mp->dump_database)
 			{
-				f = db_module_flatfile(s, 1);
-
-				if (f)
-				{
-					(*(mp->dump_database))(f);
-					tf_fclose(f);
-				}
+				db_module_write(mp, mp->dump_database);
 			}
-
-			XFREE(s);
 		}
 	}
 	XFREE(tmpfile);
@@ -3141,6 +3113,127 @@ void usage(char *prog, int which)
 	}
 
 	fprintf(stderr, "\nDefault configuration file : %s\n\n", DEFAULT_CONFIG_FILE);
+}
+
+/**
+ * @brief dbconvert: remove a database created for a conversion
+ */
+void dbconvert_remove(char *path)
+{
+#ifdef USE_LMDB
+	static const char *names[] = {"data.mdb", "lock.mdb", NULL};
+
+	for (int i = 0; names[i] != NULL; i++)
+	{
+		char *file = XASPRINTF("file", "%s/%s", path, names[i]);
+		unlink(file);
+		XFREE(file);
+	}
+
+	rmdir(path);
+#else
+	unlink(path);
+#endif
+}
+
+/**
+ * @brief dbconvert: read the database, or a flatfile from the standard input
+ *        if this database does not exist yet.
+ *
+ * @param name     Name of the database
+ * @param path     File or directory of this database
+ * @param format   Format of what was read
+ * @param version  Version of what was read
+ * @param flags    Flags of what was read
+ * @return true if the database was created
+ */
+bool dbconvert_read(char *name, char *path, int *format, int *version, int *flags)
+{
+	static const char dump_end[] = "***END OF DUMP***";
+	char buff[LBUF_SIZE + 1], tail[sizeof(dump_end) + 1];
+	struct stat st;
+	bool create = (stat(path, &st) != 0);
+	size_t got = 0;
+	FILE *input = NULL;
+
+	if (create)
+	{
+		/*
+		 * Check the flatfile before anything is created. An empty database
+		 * must not be mistaken for a successful conversion.
+		 */
+		log_write_raw(1, "Database %s does not exist, reading a flatfile from the standard input.\n", path);
+
+		if (isatty(fileno(stdin)) || (input = tmpfile()) == NULL)
+		{
+			log_write_raw(1, "No flatfile to read.\n");
+			exit(EXIT_FAILURE);
+		}
+
+		while ((got = fread(buff, 1, LBUF_SIZE, stdin)) > 0)
+		{
+			if (fwrite(buff, 1, got, input) != got)
+			{
+				log_write_raw(1, "Can't copy the flatfile.\n");
+				exit(EXIT_FAILURE);
+			}
+		}
+
+		/* The last line, with or without its end */
+		got = 0;
+
+		if (fseek(input, 0, SEEK_END) == 0 && ftell(input) >= (long)sizeof(dump_end))
+		{
+			fseek(input, -(long)sizeof(dump_end), SEEK_END);
+			got = fread(tail, 1, sizeof(dump_end), input);
+		}
+
+		tail[got] = '\0';
+
+		if (strstr(tail, dump_end) == NULL)
+		{
+			log_write_raw(1, "The flatfile is incomplete or not a flatfile.\n");
+			exit(EXIT_FAILURE);
+		}
+
+		rewind(input);
+	}
+
+	if (init_database(name) < 0)
+	{
+		log_write_raw(1, "Can't open database file\n");
+		exit(EXIT_FAILURE);
+	}
+
+	db_lock();
+
+	if (create)
+	{
+		if (db_read_flatfile(input, format, version, flags) < 0)
+		{
+			log_write_raw(1, "Can't read the flatfile.\n");
+			dddb_close();
+			dbconvert_remove(path);
+			exit(EXIT_FAILURE);
+		}
+
+		fclose(input);
+	}
+	else
+	{
+		if (db_read() < 0)
+		{
+			log_write_raw(1, "Can't read the database %s.\n", path);
+			exit(EXIT_FAILURE);
+		}
+
+		call_all_modules_nocache("db_read");
+		*format = F_TINYMUSH;
+		*version = OUTPUT_VERSION;
+		*flags = OUTPUT_FLAGS;
+	}
+
+	return create;
 }
 
 void recover_flatfile(char *flat)

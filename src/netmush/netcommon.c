@@ -115,6 +115,7 @@ void raw_notify_html(dbref player, const char *format, ...)
 		}
 		else
 		{
+			va_end(ap);
 			XFREE(msg);
 			return;
 		}
@@ -172,6 +173,7 @@ void raw_notify(dbref player, const char *format, ...)
 		}
 		else
 		{
+			va_end(ap);
 			XFREE(msg);
 			return;
 		}
@@ -690,6 +692,7 @@ void queue_string(DESC *d, const char *format, ...)
 		}
 		else
 		{
+			va_end(ap);
 			XFREE(msg);
 			return;
 		}
@@ -758,6 +761,7 @@ void queue_rawstring(DESC *d, const char *format, ...)
 		}
 		else
 		{
+			va_end(ap);
 			XFREE(msg);
 			return;
 		}

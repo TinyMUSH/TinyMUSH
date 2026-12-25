@@ -633,7 +633,7 @@ void fun_modules(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		{
 			if (nfargs >= 1)
 			{
-				if (fargs[0] || *fargs[0])
+				if (fargs[0] && *fargs[0])
 				{
 					XSAFELBSTR(fargs[0], buff, bufc);
 				}

@@ -73,7 +73,7 @@ cmake --build . --target install-upgrade
 ```bash
 # 2. Export flatfile with GDBM backend
 cd ../game
-./netmush --dbconvert < game/db/netmush.db > migration.flat
+./dbconvert -g -d db db/netmush.db > ../migration.flat
 ```
 
 ```bash

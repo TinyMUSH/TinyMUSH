@@ -13,6 +13,10 @@ Tests:
     flatfile     --load-flatfile with good, missing, invalid and truncated files
     formats      text with printf() conversions, on channels and elsewhere
     shutdown     SIGTERM, restarts and crashes: nothing lost, nothing left behind
+    mail         @mail and @malias, destroyed players, damaged mail files
+    channels     channels, their members, damaged channel files
+    dbconvert    exports, imports, and flatfiles which must be refused
+    commands     commands and functions which crashed or skipped a permission
     regression   all the scripts/*.conf files (needs telnetlib3)
 
 A test also fails if the server stops, hangs, or if AddressSanitizer reports an
@@ -687,6 +691,330 @@ def test_shutdown(new_server, checks):
     client.close()
 
 
+def players(server, *names):
+    """Create these players, and return God's client followed by theirs."""
+    clients = [god(server)]
+
+    for name in names:
+        clients[0].run(f"@pcreate {name}=Same12-pass")
+
+    for name in names:
+        client = Client(server, (name, "Same12-pass"))
+        client.run("think ready")
+        clients.append(client)
+
+    return clients
+
+
+def module_file(server, module):
+    return os.path.join(server.dir, "db", f"netmush_mod_{module}.db")
+
+
+def read_file(path):
+    with open(path, encoding="latin-1", newline="") as f:
+        return f.read()
+
+
+def write_file(path, text):
+    with open(path, "w", encoding="latin-1", newline="") as f:
+        f.write(text)
+
+
+def damaged_files(new_server, checks, module, text, works):
+    """The server must start with a damaged file of a module, and keep a copy."""
+    cuts = {f"cut at {i}/8": text[:len(text) * i // 8] for i in range(1, 8)}
+
+    for name, data in {**cuts, "empty": "", "not a database": "hello\n"}.items():
+        server = new_server(re.sub(r"\W", "", module + name))
+        server.stop()
+        write_file(module_file(server, module), data)
+        server.start()
+        works(server, f"{name}: server works")
+        copies = glob.glob(module_file(server, module) + ".damaged.*")
+        checks.check(f"{name}: copy kept", len(copies) == 1 and read_file(copies[0]) == data, str(copies))
+        server.stop()
+
+
+def test_mail(new_server, checks):
+    server = new_server("mail")
+    wizard, joe, ann, bob = players(server, "Joe", "Ann", "Bob")
+
+    def sent(client, to, subject):
+        return client.run(f"@mail/quick {to}/{subject}=Text of {subject}")
+
+    # The only message of a mailbox used to break it when retracted
+    sent(joe, "Ann", "First")
+    checks.check("retract", "Mail retracted" in joe.run("@mail/retract Ann=1"))
+    checks.check("retracted", "First" not in ann.run("@mail"))
+    sent(joe, "Ann", "Second")
+    checks.check("mail after a retract", "Second" in ann.run("@mail"))
+
+    # The number of the sender used to be taken for the number of a message
+    sent(bob, "Ann", "Third")
+    reply = ann.run("@mail/reply 1")
+    checks.check("reply to the sender", "sending mail to 'Joe'" in reply, reply)
+    ann.run("-An answer")
+    ann.run("--")
+    checks.check("reply received", "Re: Second" in joe.run("@mail"))
+    checks.check("reply to nobody else", "Re: Second" not in bob.run("@mail"))
+    joe.run("@mail Ann Bob=Group")
+    joe.run("-Hello")
+    joe.run("--")
+    reply = bob.run("@mail/replyall 1")
+    checks.check("reply to all", "to 'Joe', carbon-copied to 'Ann, Bob'" in reply, reply)
+    bob.run("@mail/abort")
+
+    for command, expected in (("1=Foo", "'FOO'"), ("Foo", "set to 1 [FOO]"), ("11=Eleven", "'ELEVEN'"), ("1=Bar", "'BAR'"),
+                              ("Foo", "What folder"), ("Eleven", "set to 11 [ELEVEN]"), ("0", "set to 0"), ("Bar", "set to 1 [BAR]"), ("0", "set to 0")):
+        found = joe.run(f"@mail/folder {command}")
+        checks.check(f"folder {command}", expected in found, found)
+
+    joe.run("@malias *team=Ann Bob")
+
+    for command, expected in (("/add *team=#99999", "do not see"), ("/add *team=#-7", "do not see"), ("/add *team=#0", "do not see"),
+                              ("/remove *team=Joe", "not on the list"), ("/remove *team=Bob", "removed"), ("/add *team=Bob", "added"),
+                              (" *a%rb=Ann", "Bad alias"), (" *=Ann", "Bad alias"), ("/desc *team=one%r1 90000%rtwo", "changed"),
+                              (" *team", "Bob Ann"), (" *old=Ann", "defined"), ("/delete *old", "Deleted"), ("/delete *old", "Not a valid")):
+        found = joe.run("@malias" + command)
+        checks.check(f"@malias{command}", expected in found, found)
+
+    for command in ("@malias *many{}=Ann", "@malias/delete *many{}"):
+        for i in range(5):
+            joe.run(command.format(i))
+
+    joe.run("@mail *team=Alias")
+    joe.run("-Hello")
+    found = joe.run("--")
+    checks.check("mail to an alias", "to Ann" in found and "to Bob" in found, found)
+
+    # A new player may get the number of a destroyed one
+    number = re.search(r"#(\d+)", wizard.run("think num(*Bob)")).group(1)
+    sent(ann, "Bob", "Secret")
+    bob.run("@mail/folder 2")
+    bob.run("@mail/file 1=2")
+    sent(bob, "Ann", "Farewell")
+    bob.close()
+    wizard.run("@destroy/override *Bob")
+    wizard.run("@dbck")
+    wizard.run("@dbck")
+    wizard.run("@pcreate Newbie=Same12-pass")
+    found = wizard.run("think <[num(*Newbie)]>")
+    checks.check("number given again", f"<#{number}>" in found, f"#{number} {found}")
+    newbie = Client(server, ("Newbie", "Same12-pass"))
+    found = "".join(newbie.run(c) for c in ("@mail", "@mail/folder", "@mail/folder 2", "@mail", "@mail/review", "@malias"))
+    checks.check("nothing inherited", not re.search("Secret|Group|Alias |Farewell|team", found), found)
+    found = ann.run("@mail")
+    checks.check("mail of a destroyed player", re.search(r"UNKNOWN\S* +Sub: Farewell", found), found)
+    found = joe.run("@malias *team")
+    checks.check("destroyed player not in the alias", "*team: Ann " in found, found)
+    before = ann.run("@mail 1") + ann.run("@mail")
+
+    for client in (wizard, joe, ann, newbie):
+        client.close()
+
+    server.stop()
+    text = read_file(module_file(server, "mail"))
+    server.start()
+    ann = Client(server, ("Ann", "Same12-pass"))
+    ann.run("think ready")
+    after = ann.run("@mail 1") + ann.run("@mail")
+    pattern = r"Sub(?:ject)?: \S+|Text of \S+"
+    checks.check("same mail after a restart", re.findall(pattern, after) == re.findall(pattern, before), after)
+    joe = Client(server, ("Joe", "Same12-pass"))
+    joe.run("think ready")
+    found = joe.run("@malias")
+    checks.check("aliases after a restart", "one 1 90000 two" in re.sub(" +", " ", found), found)
+    joe.close()
+    ann.close()
+
+    # Senders and members which are not in the database anymore
+    server.stop()
+    write_file(module_file(server, "mail"), re.sub(r'\n3\n2\n(\d+\n")', r'\n3\n90000000\n\1', text))
+    server.start()
+    ann = Client(server, ("Ann", "Same12-pass"))
+    found = "".join(ann.run(c) for c in ("think ready", "@mail", "@mail 1", "@mail/reply 1"))
+    checks.check("unknown sender", "UNKNOWN" in found and "does not exist anymore" in found, found)
+    ann.close()
+    server.stop()
+
+    def works(damaged, name):
+        client = god(damaged)
+        client.run("@mail/quick me/New=Text")
+        checks.check(name, "Sub: New" in client.run("@mail"))
+        client.close()
+
+    damaged_files(new_server, checks, "mail", text, works)
+
+
+def test_channels(new_server, checks):
+    server = new_server("channels")
+    wizard, joe, ann = players(server, "Joe", "Ann")
+    found = joe.run("addcom x=Public,")
+    checks.check("empty title", "null" not in found and "Alias 'x' added" in found, found)
+    ann.run("pub off")
+    ann.run("pub on")
+    joe.run("x hello")
+    checks.check("message", 'Joe says, "hello"' in ann.run("think ready"))
+    joe.close()
+    checks.check("disconnected player", wait_for(lambda: "Joe" not in wizard.run("@cwho Public")))
+    joe = Client(server, ("Joe", "Same12-pass"))
+    joe.run("think ready")
+    checks.check("connected again", "Joe" in wizard.run("@cwho Public"))
+    wizard.run("@ccreate Other")
+    wizard.run("@channel/desc Other=Some text")
+    wizard.run("@channel/header Other=<O>")
+    wizard.run("@channel/lock/join Other=*Joe|*Ann")
+    joe.run("addcom o=Other,The")
+    ann.run("addcom o=Other")
+    ann.run("delcom o")
+    ann.run("addcom o=Other")
+    wizard.run("@ccreate Gone")
+
+    for client in (joe, ann, wizard):
+        client.run("addcom g=Gone")
+
+    checks.check("destroy a channel", "destroyed" in wizard.run("@cdestroy Gone"))
+    joe.run("think ready")
+    checks.check("alias of a destroyed channel", "Gone" not in joe.run("comlist"))
+    wizard.run("think ready")
+    query = "think <[cwhoall(Other)] [comdesc(Other)] [comheader(Other)]>"
+    before = [re.search("<.*>", wizard.run(query)).group(0), joe.run("comlist"), wizard.run("@clist Other")]
+
+    for client in (wizard, joe, ann):
+        client.close()
+
+    server.stop()
+    text = read_file(module_file(server, "comsys"))
+    server.start()
+    wizard, joe = god(server), Client(server, ("Joe", "Same12-pass"))
+    wizard.run("think ready")
+    joe.run("think ready")
+    after = [re.search("<.*>", wizard.run(query)).group(0), joe.run("comlist"), wizard.run("@clist Other")]
+
+    def lines(texts):
+        return [sorted(re.sub(r"<done.*|[<>]|Pc?\)", "", t).split()) for t in texts]
+
+    checks.check("same channels after a restart", lines(before) == lines(after), f"{before}\n{after}")
+    wizard.close()
+    joe.close()
+    server.stop()
+
+    # Members which are not in the database
+    write_file(module_file(server, "comsys"), re.sub(r'\n[23]\n"', '\n90000000\n"', text))
+    server.start()
+    wizard = god(server)
+    found = wizard.run("think <[cwhoall(Other)]>") + wizard.run("@cwho/all Public")
+    checks.check("unknown members", "<>" in found, found)
+    wizard.close()
+    server.stop()
+
+    def works(damaged, name):
+        client = god(damaged)
+        client.run("addcom new=Public")
+        checks.check(name, 'says, "hello"' in client.run("new hello"))
+        client.close()
+
+    damaged_files(new_server, checks, "comsys", text, works)
+
+
+def test_dbconvert(new_server, checks):
+    query = "think <s=[stats()] n=[get(num(Box)/NOTE)] z=[pmatch(Zoe)]>"
+
+    def content(server):
+        client = god(server)
+        found = re.search(r"<s=.*?>", client.run(query)).group(0)
+        client.close()
+        return found
+
+    def convert(*args, data=""):
+        try:
+            result = subprocess.run(["./dbconvert", "-d", "db", *args], cwd=server.dir, input=data.encode("latin-1"),
+                                    capture_output=True, timeout=TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return None, "", "no answer"
+
+        return result.returncode, result.stdout.decode("latin-1"), result.stderr.decode("latin-1")
+
+    def databases():
+        return sorted(name for name in os.listdir(os.path.join(server.dir, "db")) if "_mod_" not in name)
+
+    server = new_server("dbconvert")
+    client = god(server)
+    client.run("@pcreate Zoe=Same12-pass")
+    client.run("@create Box")
+    client.run("&NOTE Box=hello world")
+    client.close()
+    expected = content(server)
+    checks.check("reference content", "n=hello world" in expected and "z=#2" in expected, expected)
+    server.stop()
+    existing = databases()
+
+    status, flat, errors = convert("-g", "db/netmush.db")
+    checks.check("export", status == 0 and flat.endswith("***END OF DUMP***\n") and "hello world" in flat, errors)
+    status, output, errors = convert("-g", "db/wrong")
+    checks.check("export of a missing database refused", status != 0 and not output, errors)
+    checks.check("nothing created by an export", databases() == existing, str(databases()))
+
+    cuts = {f"cut at {i}/8": flat[:len(flat) * i // 8] for i in range(1, 8)}
+    # Complete at first sight, but not inside
+    middle = {"missing middle": flat[:len(flat) // 2] + "\n***END OF DUMP***\n"}
+
+    for name, data in {**cuts, **middle, "empty": "", "not a flatfile": "hello\n"}.items():
+        status, output, errors = convert("-G", "db/bad", data=data)
+        checks.check(f"{name}: import refused", status not in (0, None), errors)
+        checks.check(f"{name}: nothing created", databases() == existing, str(databases()))
+
+    status, output, errors = convert("-G", "db/copy", data=flat)
+    checks.check("import", status == 0 and len(databases()) == len(existing) + 1, errors)
+    status, again, errors = convert("-g", "db/copy")
+    checks.check("export of the copy", status == 0 and again == flat, errors)
+    status, output, errors = convert("-g", "db/unused", data=flat)
+    checks.check("flatfile to flatfile", status == 0 and output == flat, errors)
+    checks.check("no other database left", len(databases()) == len(existing) + 1, str(databases()))
+
+    # Run the game on the imported copy
+    suffix = ".lmdb" if os.path.isdir(os.path.join(server.dir, "db", "copy.lmdb")) else ""
+    os.rename(os.path.join(server.dir, "db", "netmush.db" + suffix), os.path.join(server.dir, "original"))
+    os.rename(os.path.join(server.dir, "db", "copy" + suffix), os.path.join(server.dir, "db", "netmush.db" + suffix))
+    server.start()
+    found = content(server)
+    checks.check("content of the copy", found == expected, found)
+    checks.check("player can connect to the copy", can_login(server, "Zoe", "Same12-pass"))
+
+
+def test_commands(new_server, checks):
+    server = new_server("commands")
+    wizard, joe = players(server, "Joe")
+    smallest = "-9223372036854775808"
+
+    for args, expected in ((f"{smallest},-1", "9223372036854775807"), ("7,-1", "-7"), ("7,2", "3"), ("-7,2", "-4"), ("7,-2", "-4"),
+                           ("-7,-2", "3"), ("-6,2", "-3"), ("7,0", "#-1 DIVIDE BY ZERO")):
+        found = joe.run(f"think <[floordiv({args})]>")
+        checks.check(f"floordiv({args})", f"<{expected}>" in found, found)
+
+    for function in ("div", "modulo", "remainder", "fdiv", "shl", "shr", "abs", "inc", "dec", "sub", "mul", "round", "trunc"):
+        calls = (f"[{function}({args})]" for args in (f"{smallest},-1", f"{smallest},0", f"{smallest},{smallest}", smallest))
+        joe.run("think " + " ".join(calls))
+
+    checks.check("modulo and remainder by -1", "<0 0>" in joe.run(f"think <[modulo({smallest},-1)] [remainder(7,-1)]>"))
+
+    checks.check("let() without values", "<x>" in joe.run("think <[let(a,,x)]>"))
+    joe.run("@create Box")
+
+    for name in ("FREE", "LOCKED", "WIZ"):
+        joe.run(f"&{name} Box=value")
+
+    number = re.search(r"#\d+", joe.run("think num(Box)")).group(0)
+    joe.run("@lock Box/LOCKED")
+    wizard.run(f"@set {number}/WIZ=wizard")
+    joe.run("@wipe Box")
+    found = joe.run("think <[lattr(Box)]>")
+    checks.check("@wipe keeps protected attributes", "FREE" not in found and "LOCKED" in found and "WIZ" in found, found)
+    wizard.run(f"@wipe {number}")
+    found = wizard.run(f"think <[lattr({number})]>")
+    checks.check("@wipe by God", "<>" in found, found)
+
+
 def regression_test(config):
     def test(new_server, checks):
         server = new_server("main")
@@ -716,6 +1044,10 @@ TESTS = {
     "flatfile": test_flatfile,
     "formats": test_formats,
     "shutdown": test_shutdown,
+    "mail": test_mail,
+    "channels": test_channels,
+    "dbconvert": test_dbconvert,
+    "commands": test_commands,
 }
 
 

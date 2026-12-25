@@ -111,7 +111,7 @@ To migrate from GDBM to LMDB (or vice versa):
 1. Export flatfile with current backend:
    ```bash
    # With GDBM backend
-   ./netmush --dbconvert < game/db/netmush.db > migration.flat
+   ./dbconvert -g -d db db/netmush.db > ../migration.flat
    ```
 
 2. Rebuild with new backend:

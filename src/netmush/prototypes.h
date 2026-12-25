@@ -317,7 +317,7 @@ extern void load_restart_db(void);
 extern BOOLEXP *getboolexp1(FILE *f);
 extern BOOLEXP *getboolexp(FILE *f);
 extern int unscramble_attrnum(int attrnum);
-extern void get_list(FILE *f, dbref i, int new_strings);
+extern bool get_list(FILE *f, dbref i, int new_strings);
 extern void putbool_subexp(FILE *f, BOOLEXP *b);
 extern void putboolexp(FILE *f, BOOLEXP *b);
 extern void upgrade_flags(FLAG *flags1, FLAG *flags2, FLAG *flags3, dbref thing, int db_format, int db_version);
@@ -330,6 +330,8 @@ extern int db_write_object_out(FILE *f, dbref i, int db_format, int flags, int *
 extern dbref db_write_flatfile(FILE *f, int format, int version);
 extern dbref db_write(void);
 extern FILE *db_module_flatfile(char *filename, bool wrflag);
+extern void db_module_keep_damaged(const char *modname);
+extern void db_module_write(MODULE *mp, void (*writer)(FILE *));
 
 /* eval.c */
 extern char *parse_to(char **dstr, char delim, int eval);
@@ -856,6 +858,8 @@ extern int dbrecover(int argc, char *argv[]);
 #endif
 extern void usage(char *prog, int which);
 extern void recover_flatfile(char *flat);
+extern void dbconvert_remove(char *path);
+extern bool dbconvert_read(char *name, char *path, int *format, int *version, int *flags);
 extern int dbconvert(int argc, char *argv[]);
 extern int main(int argc, char *argv[]);
 extern void init_rlimit(void);

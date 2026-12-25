@@ -125,6 +125,9 @@ struct mail *mail_fetch(dbref, int);
 
 #define MALIAS_LEN 100
 
+/* Highest message number accepted from the mail file */
+#define MAIL_MAX_NUMBER 0xFFFFFF
+
 struct malias
 {
     int owner;
@@ -138,6 +141,23 @@ int ma_size = 0;
 int ma_top = 0;
 
 struct malias **malias;
+
+static const char mail_missing[] = "MAIL: This mail message does not exist in the database. Please alert your admin.";
+
+/*
+ * mail_name - name of a player found in a message or an alias. The player may
+ * not exist anymore: the mail file and the database are separate files.
+ */
+
+static char *mail_name(dbref who)
+{
+    return Good_dbref(who) ? Name(who) : (char *)"*UNKNOWN*";
+}
+
+static bool mail_connected(dbref who, dbref viewer)
+{
+    return Good_dbref(who) && Connected(who) && (!Hidden(who) || See_Hidden(viewer));
+}
 
 /*
  * Handling functions for the database of mail messages.
@@ -332,17 +352,56 @@ static void delete_mail_message(int number)
 
 char *get_mail_message(int number)
 {
-    static char err[] = "MAIL: This mail message does not exist in the database. Please alert your admin.";
-
-    if (mod_mail_config.mail_list[number].message != NULL)
+    if (number < 0 || number >= mod_mail_config.mail_db_top || mod_mail_config.mail_list[number].message == NULL)
     {
-        return mod_mail_config.mail_list[number].message;
+        return (char *)mail_missing;
+    }
+
+    return mod_mail_config.mail_list[number].message;
+}
+
+/*
+ * free_mail - frees a message which is not in a list
+ */
+
+static void free_mail(struct mail *mp)
+{
+    XFREE(mp->subject);
+    XFREE(mp->time);
+    XFREE(mp->tolist);
+    XFREE(mp->cclist);
+    XFREE(mp->bcclist);
+    XFREE(mp);
+}
+
+/*
+ * remove_mail - removes a message from the mailbox of its recipient. The
+ * recipient must not keep an empty entry in the hash table: new messages could
+ * not be added anymore.
+ */
+
+static void remove_mail(struct mail *mp)
+{
+    if (mp->prev != NULL)
+    {
+        mp->prev->next = mp->next;
+    }
+    else if (mp->next != NULL)
+    {
+        nhashrepl((int)mp->to, (int *)mp->next, &mod_mail_msg_htab);
     }
     else
     {
-        delete_mail_message(number);
-        return err;
+        nhashdelete((int)mp->to, &mod_mail_msg_htab);
     }
+
+    if (mp->next != NULL)
+    {
+        mp->next->prev = mp->prev;
+    }
+
+    delete_mail_message(mp->number);
+    free_mail(mp);
 }
 
 /*-------------------------------------------------------------------------*
@@ -401,7 +460,7 @@ void do_mail_change_folder(dbref player, char *fld, char *newname)
 
         for (p = newname; p && *p; p++)
         {
-            if (!isalnum(*p))
+            if (!isalnum((unsigned char)*p))
             {
                 notify(player, "MAIL: Illegal folder name");
                 return;
@@ -606,7 +665,7 @@ void do_mail_read(dbref player, char *msglist)
                 status = status_string(mp);
                 names = make_namelist(player, (char *)mp->tolist);
                 ccnames = make_namelist(player, (char *)mp->cclist);
-                notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-3d         From:  %-*s  At: %-25s  %s\r\nFldr   : %-2d Status: %s\r\nTo     : %-65s", i, mushconf.player_name_length - 6, Name(mp->from), mp->time, (Connected(mp->from) && (!Hidden(mp->from) || See_Hidden(player))) ? " (Conn)" : "      ", folder, status, names);
+                notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-3d         From:  %-*s  At: %-25s  %s\r\nFldr   : %-2d Status: %s\r\nTo     : %-65s", i, mushconf.player_name_length - 6, mail_name(mp->from), mp->time, mail_connected(mp->from, player) ? " (Conn)" : "      ", folder, status, names);
 
                 if (*ccnames)
                     notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cc     : %-65s", ccnames);
@@ -672,27 +731,8 @@ void do_mail_retract(dbref player, char *name, char *msglist)
 
                 if (Unread(mp))
                 {
-                    if (mp->prev == NULL)
-                        nhashrepl((int)target,
-                                  (int *)mp->next,
-                                  &mod_mail_msg_htab);
-                    else if (mp->next == NULL)
-                        mp->prev->next = NULL;
-
-                    if (mp->prev != NULL)
-                        mp->prev->next = mp->next;
-
-                    if (mp->next != NULL)
-                        mp->next->prev = mp->prev;
-
                     nextp = mp->next;
-                    XFREE(mp->subject);
-                    delete_mail_message(mp->number);
-                    XFREE(mp->time);
-                    XFREE(mp->tolist);
-                    XFREE(mp->cclist);
-                    XFREE(mp->bcclist);
-                    XFREE(mp);
+                    remove_mail(mp);
                     notify(player, "MAIL: Mail retracted.");
                 }
                 else
@@ -816,7 +856,7 @@ void do_mail_review(dbref player, char *name, char *msglist)
                         ccnames = make_namelist(player, (char *)mp->cclist);
                         bccnames = make_namelist(player, (char *)mp->bcclist);
                         notify(player, DASH_LINE);
-                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-3d         From:  %-*s  At: %-25s\r\nFldr   : %-2d Status: %s\r\nTo     : %-65s", i, mushconf.player_name_length - 6, Name(mp->from), mp->time, 0, status, names);
+                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-3d         From:  %-*s  At: %-25s\r\nFldr   : %-2d Status: %s\r\nTo     : %-65s", i, mushconf.player_name_length - 6, mail_name(mp->from), mp->time, 0, status, names);
 
                         if (*ccnames)
                             notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cc     : %-65s", ccnames);
@@ -858,7 +898,7 @@ void do_mail_review(dbref player, char *name, char *msglist)
                         ccnames = make_namelist(player, (char *)mp->cclist);
                         bccnames = make_namelist(player, (char *)mp->bcclist);
                         notify(player, DASH_LINE);
-                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-3d         From:  %-*s  At: %-25s\r\nFldr   : %-2d Status: %s\r\nTo     : %-65s", i, mushconf.player_name_length - 6, Name(mp->from), mp->time, 0, status, names);
+                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-3d         From:  %-*s  At: %-25s\r\nFldr   : %-2d Status: %s\r\nTo     : %-65s", i, mushconf.player_name_length - 6, mail_name(mp->from), mp->time, 0, status, names);
 
                         if (*ccnames)
                             notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cc     : %-65s", ccnames);
@@ -920,9 +960,9 @@ void do_mail_list(dbref player, char *msglist, int sub)
                 time = mail_list_time(mp->time);
 
                 if (sub)
-                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) From: %-*s Sub: %.25s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, Name(mp->from), mp->subject);
+                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) From: %-*s Sub: %.25s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, mail_name(mp->from), mp->subject);
                 else
-                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) From: %-*s At: %s %s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, Name(mp->from), time, ((Connected(mp->from) && (!Hidden(mp->from) || See_Hidden(player))) ? "Conn" : " "));
+                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) From: %-*s At: %s %s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, mail_name(mp->from), time, (mail_connected(mp->from, player) ? "Conn" : " "));
 
                 XFREE(time);
             }
@@ -986,45 +1026,8 @@ void do_mail_purge(dbref player)
     {
         if (Cleared(mp))
         {
-            /*
-             * Delete this one
-             */
-            /*
-             * head and tail of the list are special
-             */
-            if (mp->prev == NULL)
-            {
-                if (mp->next == NULL)
-                    nhashdelete((int)player, &mod_mail_msg_htab);
-                else
-                    nhashrepl((int)player, (int *)mp->next, &mod_mail_msg_htab);
-            }
-            else if (mp->next == NULL)
-                mp->prev->next = NULL;
-
-            /*
-             * relink the list
-             */
-            if (mp->prev != NULL)
-                mp->prev->next = mp->next;
-
-            if (mp->next != NULL)
-                mp->next->prev = mp->prev;
-
-            /*
-             * save the pointer
-             */
             nextp = mp->next;
-            /*
-             * then wipe
-             */
-            XFREE(mp->subject);
-            delete_mail_message(mp->number);
-            XFREE(mp->time);
-            XFREE(mp->tolist);
-            XFREE(mp->cclist);
-            XFREE(mp->bcclist);
-            XFREE(mp);
+            remove_mail(mp);
         }
         else
         {
@@ -1076,7 +1079,7 @@ void do_mail_fwd(dbref player, char *msg, char *tolist)
     }
 
     s = XMALLOC(LBUF_SIZE, "s");
-    XSNPRINTF(s, LBUF_SIZE, "%s (fwd from %s)", mp->subject, Name(mp->from));
+    XSNPRINTF(s, LBUF_SIZE, "%s (fwd from %s)", mp->subject, mail_name(mp->from));
     mail_ok = do_expmail_start(player, tolist, NULL, s);
     XFREE(s);
 
@@ -1148,20 +1151,27 @@ void do_mail_reply(dbref player, char *msg, int all, int key)
 
             if (*p == '*')
             {
-                XSAFELBSTR(p, ccnames, &bp);
+                /* The alias may belong to the sender only */
+                if (get_malias(player, p))
+                {
+                    XSAFELBSTR(p, ccnames, &bp);
+                }
+                else
+                {
+                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "MAIL: You cannot use the alias '%s', its members will not receive the reply.", p);
+                }
             }
-            else if (atoi(p) != mp->from)
+            else if (atoi(p) != mp->from && Good_obj(atoi(p)) && isPlayer(atoi(p)))
             {
-                XSAFELBCHR('"', ccnames, &bp);
-                safe_name(atoi(p), ccnames, &bp);
-                XSAFELBCHR('"', ccnames, &bp);
+                XSAFESPRINTF(ccnames, &bp, "#%d", atoi(p));
             }
         }
 
         XFREE(oldlist);
     }
 
-    XSNPRINTF(tolist_buf, LBUF_SIZE, "%d", mp->from);
+    /* In a list of recipients, a number is a message: its sender gets the reply */
+    XSNPRINTF(tolist_buf, LBUF_SIZE, "%d", num);
     s = XMALLOC(LBUF_SIZE, "s");
 
     if (strncmp(mp->subject, "Re:", 3))
@@ -1179,7 +1189,7 @@ void do_mail_reply(dbref player, char *msg, int all, int key)
     {
         if (key & MAIL_QUOTE)
         {
-            XSNPRINTF(s, LBUF_SIZE, "On %s, %s wrote:\r\n\r\n%s\r\n\r\n********** End of included message from %s\r\n", mp->time, Name(mp->from), get_mail_message(mp->number), Name(mp->from));
+            XSNPRINTF(s, LBUF_SIZE, "On %s, %s wrote:\r\n\r\n%s\r\n\r\n********** End of included message from %s\r\n", mp->time, mail_name(mp->from), get_mail_message(mp->number), mail_name(mp->from));
             atr_add_raw(player, A_MAILMSG, s);
         }
 
@@ -1283,10 +1293,9 @@ static void send_mail(dbref player, dbref target, char *tolist, char *cclist, ch
     time_t tt;
     char tbuf1[30];
 
-    if (Typeof(target) != TYPE_PLAYER)
+    if (!Good_obj(target) || !isPlayer(target))
     {
         notify(player, "MAIL: You cannot send mail to non-existent people.");
-        delete_mail_message(number);
         return;
     }
 
@@ -1382,18 +1391,10 @@ void do_mail_nuke(dbref player)
              mp != NULL; mp = nextp)
         {
             nextp = mp->next;
-            delete_mail_message(mp->number);
-            XFREE(mp->subject);
-            XFREE(mp->tolist);
-            XFREE(mp->cclist);
-            XFREE(mp->bcclist);
-            XFREE(mp->time);
-            XFREE(mp);
+            remove_mail(mp);
         }
-
-        nhashdelete((int)thing, &mod_mail_msg_htab);
     }
-    log_write(LOG_ALWAYS, "WIZ", "MNUKE", "** MAIL PURGE ** done by ");
+    log_write(LOG_ALWAYS, "WIZ", "MNUKE", "** MAIL PURGE ** done by %s(#%d)", Name(player), player);
     notify(player, "You annihilate the post office. All messages cleared.");
 }
 
@@ -1449,45 +1450,8 @@ void do_mail_debug(dbref player, char *action, char *victim)
             {
                 notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Fixing mail for #%d.", mp->to);
 
-                /*
-                 * Delete this one
-                 */
-                /*
-                 * head and tail of the list are special
-                 */
-                if (mp->prev == NULL)
-                {
-                    if (mp->next == NULL)
-                        nhashdelete((int)thing, &mod_mail_msg_htab);
-                    else
-                        nhashrepl((int)thing, (int *)mp->next, &mod_mail_msg_htab);
-                }
-                else if (mp->next == NULL)
-                    mp->prev->next = NULL;
-
-                /*
-                 * relink the list
-                 */
-                if (mp->prev != NULL)
-                    mp->prev->next = mp->next;
-
-                if (mp->next != NULL)
-                    mp->next->prev = mp->prev;
-
-                /*
-                 * save the pointer
-                 */
                 nextp = mp->next;
-                /*
-                 * then wipe
-                 */
-                XFREE(mp->subject);
-                delete_mail_message(mp->number);
-                XFREE(mp->time);
-                XFREE(mp->tolist);
-                XFREE(mp->cclist);
-                XFREE(mp->bcclist);
-                XFREE(mp);
+                remove_mail(mp);
             }
             else
                 nextp = mp->next;
@@ -1664,7 +1628,7 @@ void do_mail_stats(dbref player, char *name, int full)
         {
             if (!tr && !tu)
             {
-                XSTRCPY(last, mp->time);
+                XSNPRINTF(last, sizeof(last), "%s", mp->time);
             }
 
             if (Cleared(mp))
@@ -1958,8 +1922,7 @@ void mod_mail_dump_database(FILE *fp)
 void mod_mail_load_database(FILE *fp)
 {
     char nbuf1[SBUF_SIZE];
-    char *s;
-    int mail_top = 0;
+    char *text = NULL;
     int new = 0;
     int pennsub = 0;
     int read_tolist = 0;
@@ -1967,6 +1930,8 @@ void mod_mail_load_database(FILE *fp)
     int read_newdb = 0;
     int read_new_strings = 0;
     int number = 0;
+    int dropped = 0;
+    bool damaged = false, truncated = false, bad_number;
     struct mail *mp, *mptr;
 
     /*
@@ -1974,6 +1939,8 @@ void mod_mail_load_database(FILE *fp)
      */
     if (fgets(nbuf1, sizeof(nbuf1), fp) == NULL)
     {
+        log_write(LOG_ALWAYS, "INI", "MAIL", "The mail file is empty.");
+        db_module_keep_damaged("mail");
         return;
     }
 
@@ -2017,8 +1984,8 @@ void mod_mail_load_database(FILE *fp)
     }
     else
     {
-        /* Version number mangled */
-        fclose(fp);
+        log_write(LOG_ALWAYS, "INI", "MAIL", "Unrecognized mail format.");
+        db_module_keep_damaged("mail");
         return;
     }
 
@@ -2031,59 +1998,47 @@ void mod_mail_load_database(FILE *fp)
         }
     }
 
+    mail_db_grow(1);
+
     if (read_newdb)
     {
-        mail_top = getref(fp);
-        mail_db_grow(mail_top + 1);
-    }
-    else
-    {
-        mail_db_grow(1);
+        /* The size is a hint: the table grows with the messages */
+        (void)getref(fp);
     }
 
-    if (fgets(nbuf1, sizeof(nbuf1), fp) == NULL)
+    /*
+     * The headers of the messages. A message with something missing is
+     * dropped, the file ends there.
+     */
+    while (!truncated)
     {
-        return;
-    }
+        if (fgets(nbuf1, sizeof(nbuf1), fp) == NULL)
+        {
+            truncated = true;
+            break;
+        }
 
-    while (strncmp(nbuf1, "*** END OF DUMP ***", 19))
-    {
-        mp = (struct mail *)XMALLOC(sizeof(struct mail), "mp");
+        if (!strncmp(nbuf1, "*** END OF DUMP ***", 19))
+        {
+            break;
+        }
+
+        mp = (struct mail *)XCALLOC(1, sizeof(struct mail), "mp");
         mp->to = atoi(nbuf1);
-
-        if (!nhashfind((int)mp->to, &mod_mail_msg_htab))
-        {
-            nhashadd((int)mp->to, (int *)mp, &mod_mail_msg_htab);
-            mp->prev = NULL;
-            mp->next = NULL;
-        }
-        else
-        {
-            for (mptr = (struct mail *)nhashfind((int)mp->to, &mod_mail_msg_htab);
-                 mptr->next != NULL; mptr = mptr->next)
-                ;
-
-            mptr->next = mp;
-            mp->prev = mptr;
-            mp->next = NULL;
-        }
-
         mp->from = getref(fp);
 
         if (read_newdb)
         {
             mp->number = getref(fp);
-            add_count(mp->number);
         }
 
         if (read_tolist)
+        {
             mp->tolist = getstring(fp, read_new_strings);
+        }
         else
         {
-            s = XMALLOC(LBUF_SIZE, "s");
-            XSNPRINTF(s, LBUF_SIZE, "%d", mp->to);
-            mp->tolist = XSTRDUP(s, "mp->tolist");
-            XFREE(s);
+            mp->tolist = XASPRINTF("mp->tolist", "%d", mp->to);
         }
 
         if (read_cclist)
@@ -2100,207 +2055,233 @@ void mod_mail_load_database(FILE *fp)
         mp->time = getstring(fp, read_new_strings);
 
         if (pennsub)
+        {
             mp->subject = getstring(fp, read_new_strings);
-        else if (!new)
-            mp->subject = XSTRDUP("No subject", "mp->subject");
+        }
 
         if (!read_newdb)
         {
-            char *gs = getstring(fp, read_new_strings);
-            number = add_mail_message_nosig(gs);
-            XFREE(gs);
-            add_count(number);
-            mp->number = number;
+            text = getstring(fp, read_new_strings);
         }
 
         if (new)
+        {
             mp->subject = getstring(fp, read_new_strings);
+        }
         else if (!pennsub)
+        {
             mp->subject = XSTRDUP("No subject", "mp->subject");
+        }
 
         mp->read = getref(fp);
+        truncated = feof(fp);
+        bad_number = read_newdb && (mp->number < 0 || mp->number > MAIL_MAX_NUMBER);
+        damaged |= bad_number;
 
-        if (fgets(nbuf1, sizeof(nbuf1), fp) == NULL)
+        if (truncated || bad_number || !Good_obj(mp->to) || !isPlayer(mp->to))
         {
-            return;
+            /* The mail file and the database may come from different backups */
+            dropped++;
+            free_mail(mp);
+        }
+        else
+        {
+            if (!read_newdb)
+            {
+                mp->number = add_mail_message_nosig(text);
+            }
+
+            mail_db_grow(mp->number + 1);
+            add_count(mp->number);
+            mptr = (struct mail *)nhashfind((int)mp->to, &mod_mail_msg_htab);
+
+            if (mptr == NULL)
+            {
+                nhashadd((int)mp->to, (int *)mp, &mod_mail_msg_htab);
+            }
+            else
+            {
+                while (mptr->next != NULL)
+                {
+                    mptr = mptr->next;
+                }
+
+                mptr->next = mp;
+                mp->prev = mptr;
+            }
+        }
+
+        if (!read_newdb)
+        {
+            XFREE(text);
         }
     }
 
-    if (read_newdb)
+    /*
+     * The texts of the messages
+     */
+    while (read_newdb && !truncated)
     {
         if (fgets(nbuf1, sizeof(nbuf1), fp) == NULL)
         {
-            return;
+            truncated = true;
+            break;
         }
 
-        while (strncmp(nbuf1, "+++ END OF DUMP +++", 19))
+        if (!strncmp(nbuf1, "+++ END OF DUMP +++", 19))
         {
-            char *gs = getstring(fp, read_new_strings);
-            number = atoi(nbuf1);
-            new_mail_message(gs, number);
-            XFREE(gs);
+            break;
+        }
 
-            if (fgets(nbuf1, sizeof(nbuf1), fp) == NULL)
-            {
-                return;
-            }
+        number = atoi(nbuf1);
+        text = getstring(fp, read_new_strings);
+        truncated = feof(fp);
+
+        /* Only keep the texts used by a message */
+        if (!truncated && number >= 0 && number < mod_mail_config.mail_db_top && mod_mail_config.mail_list[number].count > 0)
+        {
+            XFREE(mod_mail_config.mail_list[number].message);
+            new_mail_message(text, number);
+        }
+
+        XFREE(text);
+    }
+
+    /*
+     * The number of a message without its text would be given to the next
+     * message, which could then be read by somebody else.
+     */
+    for (number = 0; number < mod_mail_config.mail_db_top; number++)
+    {
+        if (mod_mail_config.mail_list[number].count > 0 && mod_mail_config.mail_list[number].message == NULL)
+        {
+            new_mail_message((char *)mail_missing, number);
         }
     }
 
-    load_malias(fp);
+    if (dropped)
+    {
+        log_write(LOG_ALWAYS, "INI", "MAIL", "%d mail messages ignored: incomplete, or without a valid recipient.", dropped);
+    }
+
+    if (truncated || !load_malias(fp))
+    {
+        damaged = true;
+    }
+
+    if (damaged)
+    {
+        log_write(LOG_ALWAYS, "INI", "MAIL", "The mail file is damaged or incomplete.");
+        db_module_keep_damaged("mail");
+    }
+}
+
+/*
+ * next_folder - reads one "number:NAME:number" word of the list of folders, and
+ * returns what follows it, or NULL at the end of the list.
+ */
+
+static char *next_folder(char *list, char **word, int *len, int *number, char **name, int *namelen)
+{
+    char *end;
+
+    while (isspace((unsigned char)*list))
+    {
+        list++;
+    }
+
+    if (!*list)
+    {
+        return NULL;
+    }
+
+    *word = list;
+    *len = strcspn(list, " \t\r\n");
+    *number = (int)strtol(list, &end, 10);
+    *name = NULL;
+    *namelen = 0;
+
+    if (end != list && *end == ':')
+    {
+        *name = end + 1;
+        *namelen = strcspn(*name, ": \t\r\n");
+    }
+
+    return list + *len;
 }
 
 static int get_folder_number(dbref player, char *name)
 {
-    int aflags, alen;
-    dbref aowner;
-    char *atrstr;
-    char *str, *pat, *res, *p, *bp;
     /* Look up a folder name and return the appropriate number */
+    int aflags, alen, len, number, namelen, found = -1;
+    dbref aowner;
+    char *atrstr, *p, *word, *fname;
+
     atrstr = atr_get(player, A_MAILFOLDERS, &aowner, &aflags, &alen);
 
-    if (!*atrstr)
+    for (p = atrstr; found < 0 && (p = next_folder(p, &word, &len, &number, &fname, &namelen)) != NULL;)
     {
-        XFREE(atrstr);
-        return -1;
+        if (fname && namelen == (int)strlen(name) && !strncasecmp(fname, name, namelen) && number >= 0 && number <= MAX_FOLDERS)
+        {
+            found = number;
+        }
     }
 
-    str = XMALLOC(LBUF_SIZE, "str");
-    bp = pat = XMALLOC(LBUF_SIZE, "pat");
-    if (!str || !pat)
-    {
-        XFREE(str);
-        XFREE(pat);
-        XFREE(atrstr);
-        return -1;
-    }
-    XSTRNCPY(str, atrstr, LBUF_SIZE - 1);
-    XSAFESPRINTF(pat, &bp, ":%s:", upcasestr(name));
-    res = (char *)strstr(str, pat);
-
-    if (!res)
-    {
-        XFREE(str);
-        XFREE(pat);
-        XFREE(atrstr);
-        return -1;
-    }
-
-    res += 2 + strlen(name);
-    p = res;
-
-    while (!isspace(*p))
-        p++;
-
-    *p = '\0';
     XFREE(atrstr);
-    XFREE(str);
-    XFREE(pat);
-    return atoi(res);
+    return found;
 }
 
 static char *get_folder_name(dbref player, int fld)
 {
+    /* Get the name of the folder, or "unnamed" */
     static char str[LBUF_SIZE];
-    char *pat;
-    static char *old;
-    char *r, *atrstr;
-    int flags, len, alen;
-    /*
-     * Get the name of the folder, or "nameless"
-     */
-    pat = XMALLOC(LBUF_SIZE, "pat");
-    XSNPRINTF(pat, LBUF_SIZE, "%d:", fld);
-    old = NULL;
-    atrstr = atr_get(player, A_MAILFOLDERS, &player, &flags, &alen);
+    int aflags, alen, len, number, namelen;
+    dbref aowner;
+    char *atrstr, *p, *word, *fname;
 
-    if (!*atrstr)
+    XSTRCPY(str, "unnamed");
+    atrstr = atr_get(player, A_MAILFOLDERS, &aowner, &aflags, &alen);
+
+    for (p = atrstr; (p = next_folder(p, &word, &len, &number, &fname, &namelen)) != NULL;)
     {
-        XSTRCPY(str, "unnamed");
-        XFREE(pat);
-        XFREE(atrstr);
-        return str;
+        if (fname && number == fld)
+        {
+            XSNPRINTF(str, LBUF_SIZE, "%.*s", namelen, fname);
+            break;
+        }
     }
 
-    XSTRCPY(str, atrstr);
-    old = (char *)string_match(str, pat);
     XFREE(atrstr);
-
-    if (old)
-    {
-        r = old + strlen(pat);
-
-        while (*r != ':')
-            r++;
-
-        *r = '\0';
-        len = strlen(pat);
-        XFREE(pat);
-        return old + len;
-    }
-    else
-    {
-        XSTRCPY(str, "unnamed");
-        XFREE(pat);
-        return str;
-    }
+    return str;
 }
 
 void add_folder_name(dbref player, int fld, char *name)
 {
-    char *old, *res, *r, *atrstr;
-    char *new, *pat, *str, *tbuf;
-    int aflags, alen;
     /*
      * Muck with the player's MAILFOLDERS attrib to add a string of the
      * form: number:name:number to it, replacing any such string with a
      * matching number.
      */
-    new = XMALLOC(LBUF_SIZE, "new");
-    pat = XMALLOC(LBUF_SIZE, "pat");
-    str = XMALLOC(LBUF_SIZE, "str");
-    tbuf = XMALLOC(LBUF_SIZE, "tbuf");
-    XSNPRINTF(new, LBUF_SIZE, "%d:%s:%d ", fld, upcasestr(name), fld);
-    XSNPRINTF(pat, LBUF_SIZE, "%d:", fld);
-    /* get the attrib and the old string, if any */
-    old = NULL;
-    atrstr = atr_get(player, A_MAILFOLDERS, &player, &aflags, &alen);
+    int aflags, alen, len, number, namelen;
+    dbref aowner;
+    char *atrstr, *res, *bp, *p, *word, *fname;
 
-    if (*atrstr)
+    bp = res = XMALLOC(LBUF_SIZE, "res");
+    atrstr = atr_get(player, A_MAILFOLDERS, &aowner, &aflags, &alen);
+
+    for (p = atrstr; (p = next_folder(p, &word, &len, &number, &fname, &namelen)) != NULL;)
     {
-        XSTRCPY(str, atrstr);
-        old = (char *)string_match(str, pat);
+        if (fname && number != fld)
+        {
+            XSAFESPRINTF(res, &bp, "%.*s ", len, word);
+        }
     }
 
-    if (old && *old)
-    {
-        XSTRCPY(tbuf, str);
-        r = old;
-
-        while (!isspace(*r))
-            r++;
-
-        *r = '\0';
-        res = (char *)replace_string(old, new, tbuf);
-    }
-    else
-    {
-        r = res = XMALLOC(LBUF_SIZE, "res");
-
-        if (*atrstr)
-            XSAFELBSTR(str, res, &r);
-
-        XSAFELBSTR(new, res, &r);
-        *r = '\0';
-    }
+    XSAFESPRINTF(res, &bp, "%d:%s:%d ", fld, upcasestr(name), fld);
 
     /* put the attrib back */
     atr_add(player, A_MAILFOLDERS, res, player,
             AF_MDARK | AF_WIZARD | AF_NOPROG | AF_LOCK);
-    XFREE(str);
-    XFREE(pat);
-    XFREE(new);
-    XFREE(tbuf);
     XFREE(atrstr);
     XFREE(res);
 }
@@ -2755,7 +2736,7 @@ void check_mail_expiration(void)
     struct mail *mp, *nextp;
     struct tm then_tm;
     time_t then, now = time(0);
-    time_t expire_secs = mod_mail_config.mail_expiration * 86400;
+    time_t expire_secs = (time_t)mod_mail_config.mail_expiration * 86400;
     dbref thing;
 
     /*
@@ -2772,45 +2753,8 @@ void check_mail_expiration(void)
 
             if (((now - then) > expire_secs) && !(M_Safe(mp)))
             {
-                /*
-                 * Delete this one
-                 */
-                /*
-                 * head and tail of the list are special
-                 */
-                if (mp->prev == NULL)
-                {
-                    if (mp->next == NULL)
-                        nhashdelete((int)mp->to, &mod_mail_msg_htab);
-                    else
-                        nhashrepl((int)mp->to, (int *)mp->next, &mod_mail_msg_htab);
-                }
-                else if (mp->next == NULL)
-                    mp->prev->next = NULL;
-
-                /*
-                 * relink the list
-                 */
-                if (mp->prev != NULL)
-                    mp->prev->next = mp->next;
-
-                if (mp->next != NULL)
-                    mp->next->prev = mp->prev;
-
-                /*
-                 * save the pointer
-                 */
                 nextp = mp->next;
-                /*
-                 * then wipe
-                 */
-                XFREE(mp->subject);
-                delete_mail_message(mp->number);
-                XFREE(mp->tolist);
-                XFREE(mp->cclist);
-                XFREE(mp->bcclist);
-                XFREE(mp->time);
-                XFREE(mp);
+                remove_mail(mp);
             }
             else
                 nextp = mp->next;
@@ -3024,11 +2968,63 @@ struct malias *get_malias(dbref player, char *alias)
     return NULL;
 }
 
+/*
+ * ok_malias_name - an alias is one word: the lists of recipients are separated
+ * by spaces, and the mail file has one name by line.
+ */
+
+static bool ok_malias_name(const char *name)
+{
+    const char *p;
+
+    for (p = name; *p; p++)
+    {
+        if (isspace((unsigned char)*p) || iscntrl((unsigned char)*p) || *p == '"')
+        {
+            return false;
+        }
+    }
+
+    return p != name;
+}
+
+/*
+ * malias_grow - makes room for one more alias
+ */
+
+static void malias_grow(void)
+{
+    struct malias **nm;
+    int i;
+
+    if (ma_top < ma_size)
+    {
+        return;
+    }
+
+    ma_size += MA_INC;
+    nm = (struct malias **)XMALLOC(sizeof(struct malias *) * ma_size, "nm");
+
+    for (i = 0; i < ma_top; i++)
+    {
+        nm[i] = malias[i];
+    }
+
+    XFREE(malias);
+    malias = nm;
+}
+
+static void free_malias(struct malias *m)
+{
+    XFREE(m->name);
+    XFREE(m->desc);
+    XFREE(m);
+}
+
 void do_malias_create(dbref player, char *alias, char *tolist)
 {
     char *head, *tail, spot;
     struct malias *m;
-    struct malias **nm;
     char *na, *buff;
     int i = 0;
     dbref target;
@@ -3057,6 +3053,12 @@ void do_malias_create(dbref player, char *alias, char *tolist)
         alias[31] = '\0';
     }
 
+    if (!ok_malias_name(alias + 1))
+    {
+        notify(player, "MAIL: Bad alias.");
+        return;
+    }
+
     m = get_malias(player, alias);
 
     if (m)
@@ -3065,23 +3067,7 @@ void do_malias_create(dbref player, char *alias, char *tolist)
         return;
     }
 
-    if (!ma_size)
-    {
-        ma_size = MA_INC;
-        malias = (struct malias **)XMALLOC(sizeof(struct malias *) * ma_size, "malias");
-    }
-    else if (ma_top >= ma_size)
-    {
-        ma_size += MA_INC;
-        nm = (struct malias **)XMALLOC(sizeof(struct malias *) * ma_size, "nm");
-
-        for (i = 0; i < ma_top; i++)
-            nm[i] = malias[i];
-
-        XFREE(malias);
-        malias = nm;
-    }
-
+    malias_grow();
     malias[ma_top] = (struct malias *)XMALLOC(sizeof(struct malias), "malias[ma_top]");
     i = 0;
     /* Parse the player list */
@@ -3193,7 +3179,7 @@ void do_malias_list(dbref player, char *alias)
 
     for (i = m->numrecep - 1; i > -1; i--)
     {
-        safe_name(m->list[i], buff, &bp);
+        XSAFELBSTR(mail_name(m->list[i]), buff, &bp);
         XSAFELBCHR(' ', buff, &bp);
     }
 
@@ -3220,28 +3206,41 @@ void do_malias_list_all(dbref player)
                 notified++;
             }
 
-            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-12.12s %-35.35s %-15.15s", m->name, m->desc, Name(m->owner));
+            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-12.12s %-35.35s %-15.15s", m->name, m->desc, mail_name(m->owner));
         }
     }
 
     notify(player, "*****  End of Mail Aliases *****");
 }
 
-void load_malias(FILE *fp)
-{
-    char buffer[200];
+/*
+ * malias_line - reads one whole line, without its end
+ */
 
-    //(void)getref(fp);
-    if (fscanf(fp, "*** Begin %s ***\n", buffer) == 1 &&
-        !strcmp(buffer, "MALIAS"))
+static bool malias_line(FILE *fp, char *buffer)
+{
+    char *end;
+
+    if (fgets(buffer, LBUF_SIZE, fp) == NULL || (end = strchr(buffer, '\n')) == NULL)
     {
-        malias_read(fp);
+        return false;
     }
-    else
+
+    *end = '\0';
+    return true;
+}
+
+bool load_malias(FILE *fp)
+{
+    char buffer[LBUF_SIZE];
+
+    if (!malias_line(fp, buffer) || strcmp(buffer, "*** Begin MALIAS ***"))
     {
         log_write_raw(1, "ERROR: Couldn't find Begin MALIAS.\n");
-        return;
+        return false;
     }
+
+    return malias_read(fp);
 }
 
 void save_malias(FILE *fp)
@@ -3250,62 +3249,67 @@ void save_malias(FILE *fp)
     malias_write(fp);
 }
 
-void malias_read(FILE *fp)
+bool malias_read(FILE *fp)
 {
-    int i, j;
-    char buffer[1000];
+    int i, j, total, owner, count;
+    char name[LBUF_SIZE], desc[LBUF_SIZE];
+    dbref who;
     struct malias *m;
 
-    if (fscanf(fp, "%d\n", &ma_top) == EOF)
+    ma_top = ma_size = 0;
+    malias = NULL;
+
+    if (!malias_line(fp, name) || sscanf(name, "%d", &total) != 1)
     {
-        return;
+        return false;
     }
 
-    ma_size = ma_top;
-
-    if (ma_top > 0)
-        malias = (struct malias **)XMALLOC(sizeof(struct malias *) * ma_size, "malias");
-    else
-        malias = NULL;
-
-    for (i = 0; i < ma_top; i++)
+    for (i = 0; i < total; i++)
     {
-        malias[i] = (struct malias *)XMALLOC(sizeof(struct malias), "malias[i]");
-        m = (struct malias *)malias[i];
-
-        if (fscanf(fp, "%d %d\n", &(m->owner), &(m->numrecep)) == EOF)
+        if (!malias_line(fp, name) || sscanf(name, "%d %d", &owner, &count) != 2)
         {
-            return;
+            return false;
         }
 
-        if (fscanf(fp, "%[^\n]\n", buffer) == EOF)
+        if (!malias_line(fp, name) || strncmp(name, "N:", 2) || !malias_line(fp, desc) || strncmp(desc, "D:", 2))
         {
-            return;
+            return false;
         }
 
-        m->name = (char *)XMALLOC(sizeof(char) * (strlen(buffer) - 1), "m->name");
-        XSTRCPY(m->name, buffer + 2);
+        m = (struct malias *)XMALLOC(sizeof(struct malias), "m");
+        m->owner = owner;
+        m->name = XSTRDUP(name + 2, "m->name");
+        m->desc = XSTRDUP(desc + 2, "m->desc");
+        m->numrecep = 0;
 
-        if (fscanf(fp, "%[^\n]\n", buffer) == EOF)
+        for (j = 0; j < count; j++)
         {
-            return;
-        }
-
-        m->desc = (char *)XMALLOC(sizeof(char) * (strlen(buffer) - 1), "m->desc");
-        XSTRCPY(m->desc, buffer + 2);
-
-        if (m->numrecep > 0)
-        {
-            for (j = 0; j < m->numrecep; j++)
+            if (!malias_line(fp, name))
             {
-                m->list[j] = getref(fp);
+                free_malias(m);
+                return false;
+            }
+
+            who = atoi(name);
+
+            if (Good_obj(who) && isPlayer(who) && m->numrecep < MALIAS_LEN - 1)
+            {
+                m->list[m->numrecep++] = who;
             }
         }
-        else
+
+        if (!Good_obj(owner) || !isPlayer(owner))
         {
-            m->list[0] = 0;
+            log_write(LOG_ALWAYS, "INI", "MAIL", "Mail alias %s ignored: its owner #%d is not a player.", m->name, owner);
+            free_malias(m);
+            continue;
         }
+
+        malias_grow();
+        malias[ma_top++] = m;
     }
+
+    return true;
 }
 
 void malias_write(FILE *fp)
@@ -3357,10 +3361,11 @@ static int do_expmail_start(dbref player, char *arg, char *arg2, char *subject)
     names = make_namelist(player, tolist);
     XFREE(tolist);
 
-    if (arg2)
+    if (arg2 && *arg2)
     {
         if (!(cclist = make_numlist(player, arg2)))
         {
+            XFREE(names);
             return 0;
         }
 
@@ -3492,7 +3497,7 @@ static char *make_namelist(dbref player __attribute__((unused)), char *arg)
         }
         else
         {
-            safe_name(atoi(p), names, &bp);
+            XSAFELBSTR(mail_name(atoi(p)), names, &bp);
         }
     }
 
@@ -3548,11 +3553,19 @@ static char *make_numlist(dbref player, char *arg)
         if (strlen(head) == 0)
             continue;
 
-        num = atoi(head);
+        /* A name may begin with digits: only a whole number is a message */
+        num = (strspn(head, "0123456789") == strlen(head)) ? atoi(head) : 0;
 
         if (num)
         {
             temp = mail_fetch(player, num);
+
+            if (temp && (!Good_obj(temp->from) || !isPlayer(temp->from)))
+            {
+                notify(player, "MAIL: The sender of that message does not exist anymore.");
+                XFREE(numbuf);
+                return NULL;
+            }
 
             if (!temp)
             {
@@ -3670,7 +3683,7 @@ void mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char 
     char *head, *tail, spot, *list, *bp, *s;
     struct malias *m;
     dbref target;
-    int number, i, j, n_recips, max_recips, *recip_array, *tmp;
+    int number, errnum, i, j, n_recips, max_recips, *recip_array, *tmp;
 
     if (!tolist || !*tolist)
     {
@@ -3693,6 +3706,7 @@ void mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char 
     }
 
     number = add_mail_message(player, message);
+    add_count(number); /* keep the text until everything is sent */
     n_recips = 0;
     max_recips = SBUF_SIZE;
     recip_array = (int *)XCALLOC(max_recips, sizeof(int), "recip_array");
@@ -3734,6 +3748,8 @@ void mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char 
 
             if (!m)
             {
+                notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "MAIL: Alias '%s' does not exist. Message not sent.", head);
+                delete_mail_message(number);
                 XFREE(list);
                 XFREE(recip_array);
                 return;
@@ -3741,7 +3757,7 @@ void mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char 
 
             for (i = 0; i < m->numrecep; i++)
             {
-                if (isPlayer(m->list[i]) && !Going(m->list[i]))
+                if (Good_obj(m->list[i]) && isPlayer(m->list[i]) && !Going(m->list[i]))
                 {
                     if (n_recips >= max_recips)
                     {
@@ -3750,6 +3766,7 @@ void mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char 
 
                         if (!tmp)
                         {
+                            delete_mail_message(number);
                             XFREE(list);
                             XFREE(recip_array);
                             return;
@@ -3765,7 +3782,10 @@ void mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char 
                 {
                     s = XMALLOC(LBUF_SIZE, "s");
                     XSNPRINTF(s, LBUF_SIZE, "Alias Error: Bad Player %d for %s", m->list[i], head);
-                    send_mail(GOD, GOD, tolist, NULL, NULL, subject, add_mail_message(player, s), flags, silent);
+                    errnum = add_mail_message(player, s);
+                    add_count(errnum);
+                    send_mail(GOD, GOD, tolist, NULL, NULL, subject, errnum, flags, silent);
+                    delete_mail_message(errnum);
                     XFREE(s);
                 }
             }
@@ -3783,6 +3803,7 @@ void mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char 
 
                     if (!tmp)
                     {
+                        delete_mail_message(number);
                         XFREE(list);
                         XFREE(recip_array);
                         return;
@@ -3818,22 +3839,29 @@ void mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char 
                 recip_array[i] = NOTHING;
         }
 
-        if (Typeof(recip_array[i]) != TYPE_PLAYER)
+        if (recip_array[i] != NOTHING && !isPlayer(recip_array[i]))
             recip_array[i] = NOTHING;
     }
 
     /* Send it. */
 
-    for (i = 0; i < n_recips; i++)
+    for (i = 0, j = 0; i < n_recips; i++)
     {
         if (recip_array[i] != NOTHING)
         {
+            j++;
             send_mail(player, recip_array[i], tolist, cclist, bcclist, subject, number,
                       flags, silent);
         }
     }
 
+    if (!j)
+    {
+        notify(player, "MAIL: None of the recipients exist. Message not sent.");
+    }
+
     /* Clean up. */
+    delete_mail_message(number);
     XFREE(list);
     XFREE(recip_array);
 }
@@ -4036,6 +4064,16 @@ void do_malias_desc(dbref player, char *alias, char *desc)
 
         m->desc = (char *)XMALLOC(sizeof(char) * (strlen(desc) + 1), "m->desc");
         XSTRCPY(m->desc, desc);
+
+        /* The mail file has one description by line */
+        for (desc = m->desc; *desc; desc++)
+        {
+            if (*desc == '\r' || *desc == '\n')
+            {
+                *desc = ' ';
+            }
+        }
+
         notify(player, "MAIL: Description changed.");
     }
     else
@@ -4088,23 +4126,17 @@ void do_malias_add(dbref player, char *alias, char *person)
         return;
     }
 
-    if (*person == '#')
-    {
-        thing = parse_dbref(person + 1);
+    thing = lookup_player(player, person, 1);
 
-        if (!isPlayer(thing))
-        {
-            notify(player, "MAIL: Only players may be added.");
-            return;
-        }
-    }
-
-    if (thing == NOTHING)
-        thing = lookup_player(player, person, 1);
-
-    if (thing == NOTHING)
+    if (!Good_obj(thing))
     {
         notify(player, "MAIL: I do not see that person here.");
+        return;
+    }
+
+    if (!isPlayer(thing))
+    {
+        notify(player, "MAIL: Only players may be added.");
         return;
     }
 
@@ -4176,10 +4208,14 @@ void do_malias_remove(dbref player, char *alias, char *person)
         }
     }
 
-    if (ok)
-        m->numrecep--;
+    if (!ok)
+    {
+        notify(player, "MAIL: That person is not on the list.");
+        return;
+    }
 
-    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "MAIL: %s removed from alias %s.", Name(thing), alias);
+    m->numrecep--;
+    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "MAIL: %s removed from alias %s.", mail_name(thing), alias);
 }
 
 void do_malias_rename(dbref player, char *alias, char *newname)
@@ -4210,6 +4246,12 @@ void do_malias_rename(dbref player, char *alias, char *newname)
         newname[31] = '\0';
     }
 
+    if (!ok_malias_name(newname + 1))
+    {
+        notify(player, "MAIL: Bad alias.");
+        return;
+    }
+
     if (get_malias(player, newname) != NULL)
     {
         notify(player, "MAIL: That name already exists!");
@@ -4222,10 +4264,20 @@ void do_malias_rename(dbref player, char *alias, char *newname)
     notify(player, "MAIL: Mailing Alias renamed.");
 }
 
+static void remove_malias(int which)
+{
+    free_malias(malias[which]);
+    ma_top--;
+
+    for (; which < ma_top; which++)
+    {
+        malias[which] = malias[which + 1];
+    }
+}
+
 void do_malias_delete(dbref player, char *alias)
 {
     int i = 0;
-    int done = 0;
     struct malias *m;
     m = get_malias(player, alias);
 
@@ -4235,26 +4287,21 @@ void do_malias_delete(dbref player, char *alias)
         return;
     }
 
-    for (i = 0; i < ma_top; i++)
+    if ((m->owner != player) && !ExpMail(player))
     {
-        if (done)
-            malias[i] = malias[i + 1];
-        else
-        {
-            if ((m->owner == player) || ExpMail(player))
-                if (m == malias[i])
-                {
-                    done = 1;
-                    notify(player, "MAIL: Alias Deleted.");
-                    malias[i] = malias[i + 1];
-                }
-        }
+        notify(player, "MAIL: Alias not found.");
+        return;
     }
 
-    if (!done)
-        notify(player, "MAIL: Alias not found.");
-    else
-        ma_top--;
+    for (i = 0; i < ma_top; i++)
+    {
+        if (malias[i] == m)
+        {
+            remove_malias(i);
+            notify(player, "MAIL: Alias Deleted.");
+            return;
+        }
+    }
 }
 
 void do_malias_adminlist(dbref player)
@@ -4273,7 +4320,7 @@ void do_malias_adminlist(dbref player)
     for (i = 0; i < ma_top; i++)
     {
         m = malias[i];
-        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-4d %-10.10s %-40.40s %-11.11s", i, m->name, m->desc, Name(m->owner));
+        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-4d %-10.10s %-40.40s %-11.11s", i, m->name, m->desc, mail_name(m->owner));
     }
 
     notify(player, "***** End of Mail Aliases *****");
@@ -4524,8 +4571,45 @@ void mod_mail_announce_disconnect(dbref player, char *reason __attribute__((unus
 
 void mod_mail_destroy_player(dbref player __attribute__((unused)), dbref victim)
 {
-    do_mail_clear(victim, NULL);
-    do_mail_purge(victim);
+    struct mail *mp;
+    dbref thing;
+    int i, j, k;
+
+    /*
+     * The number of the victim can be given to a new player, who must not
+     * inherit the mailbox, the sent messages nor the aliases.
+     */
+    while ((mp = (struct mail *)nhashfind((int)victim, &mod_mail_msg_htab)) != NULL)
+    {
+        remove_mail(mp);
+    }
+
+    MAIL_ITER_ALL(mp, thing)
+    {
+        if (mp->from == victim)
+        {
+            mp->from = NOTHING;
+        }
+    }
+
+    for (i = ma_top - 1; i >= 0; i--)
+    {
+        if (malias[i]->owner == victim)
+        {
+            remove_malias(i);
+            continue;
+        }
+
+        for (j = k = 0; j < malias[i]->numrecep; j++)
+        {
+            if (malias[i]->list[j] != victim)
+            {
+                malias[i]->list[k++] = malias[i]->list[j];
+            }
+        }
+
+        malias[i]->numrecep = k;
+    }
 }
 
 void mod_mail_cleanup_startup(void)

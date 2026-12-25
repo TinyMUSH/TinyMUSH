@@ -284,7 +284,7 @@ void do_dbclean(dbref player, dbref cause, int key)
      * * renumbered.
      */
 
-    for (end = A_USER_START; ((end == used_table[end]) && (end < mushstate.attr_next)); end++)
+    for (end = A_USER_START; ((end < mushstate.attr_next) && (end == used_table[end])); end++)
         ;
 
     mushstate.attr_next = end;

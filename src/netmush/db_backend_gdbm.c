@@ -351,7 +351,8 @@ int dbconvert(int argc, char *argv[])
     char *opt_conf = (char *)DEFAULT_CONFIG_FILE;
     char *opt_datadir = (char *)DEFAULT_DATABASE_HOME;
     char *opt_dbfile = (char *)DEFAULT_CONFIG_FILE;
-    char *s, *s1;
+    char *s, *s1, *path;
+    bool created;
     FILE *f;
     MODULE *mp;
     void (*modfunc)(FILE *);
@@ -395,7 +396,7 @@ int dbconvert(int argc, char *argv[])
     setflags = 0;
     clrflags = 0;
 
-    while ((c = getopt_long(argc, argv, "f:Cd:D:q:gGKkLlMmNHPpWwXxZzo:?", long_options, &option_index)) != -1)
+    while ((c = getopt_long(argc, argv, "f:Cd:D:qgGKkLlMmNHPpWwXxZzo:?", long_options, &option_index)) != -1)
     {
         switch (c)
         {
@@ -527,53 +528,8 @@ int dbconvert(int argc, char *argv[])
 
     vattr_init();
 
-    if (init_database(argv[optind]) < 0)
-    {
-        log_write_raw(1, "Can't open database file\n");
-        exit(EXIT_FAILURE);
-    }
-
-    db_lock();
-
-    /* Determine input format based on flags or default behavior */
-    /* Try reading as GDBM first */
-    if (fileexist(argv[optind]))
-    {
-        db_read();
-        call_all_modules_nocache("db_read");
-        db_format = F_TINYMUSH;
-        db_ver = OUTPUT_VERSION;
-        db_flags = OUTPUT_FLAGS;
-    }
-    else
-    {
-        /* Fall back to reading from stdin as flatfile */
-        db_read_flatfile(stdin, &db_format, &db_ver, &db_flags);
-
-        /* Call modules to load their flatfiles */
-        s1 = XMALLOC(MBUF_SIZE, "s1");
-
-        for (mp = mushstate.modules_list; mp != NULL; mp = mp->next)
-        {
-            XSNPRINTF(s1, MBUF_SIZE, "mod_%s_%s", mp->modname, "db_read_flatfile");
-
-            if ((modfunc = (void (*)(FILE *))dlsym(mp->handle, s1)) != NULL)
-            {
-                s = XASPRINTF("s", "%s/%s_mod_%s.db", mushconf.dbhome, mushconf.mush_shortname, mp->modname);
-                f = db_module_flatfile(s, 0);
-
-                if (f)
-                {
-                    (*modfunc)(f);
-                    tf_fclose(f);
-                }
-
-                XFREE(s);
-            }
-        }
-
-        XFREE(s1);
-    }
+    path = XASPRINTF("path", "%s", argv[optind]);
+    created = dbconvert_read(argv[optind], path, &db_format, &db_ver, &db_flags);
 
     /* Apply conversion flags from command line */
     db_flags = (db_flags & ~clrflags) | setflags;
@@ -643,6 +599,14 @@ int dbconvert(int argc, char *argv[])
     db_unlock();
     db_sync_attributes();
     dddb_close();
+
+    if (created && (!do_write || !do_output_gdbm))
+    {
+        /* Only used to convert a flatfile to another one */
+        dbconvert_remove(path);
+    }
+
+    XFREE(path);
     exit(EXIT_SUCCESS);
 }
 
