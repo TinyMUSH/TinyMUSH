@@ -1,6 +1,6 @@
 ## Plan : refactorisation incrémentale de src/netmush
 
-Mis à jour le 26 décembre 2026, après la v4.0.0.959.
+Mis à jour le 26 décembre 2026, après la v4.0.0.1029.
 
 **Objectif :** des fichiers qui ont chacun un rôle précis, sans changement de comportement visible. La taille est un indice, pas un but : environ 1000 lignes par fichier, sauf si le contenu est une table ou forme un tout.
 
@@ -35,7 +35,7 @@ Mis à jour le 26 décembre 2026, après la v4.0.0.959.
 
 ## État
 
-`src/netmush` contient 165 fichiers `.c` et environ 100 000 lignes. 16 fichiers dépassent 1000 lignes.
+`src/netmush` contient 165 fichiers `.c` et environ 99 000 lignes. 15 fichiers dépassent 1000 lignes.
 
 **Terminé :**
 - Fonctions : `funstring`, `funstring_format`, `funmath`, `funmisc`, `funiter`, `funlist`, `funlist_advanced`
@@ -44,8 +44,9 @@ Mis à jour le 26 décembre 2026, après la v4.0.0.959.
 - Commandes : `command.c` remplacé par `command_core`, `command_access`, `command_hooks` et `command_admin`, puis supprimé
 - Étape 1 au complet : `game`, `netcommon`, `db_flatfile`
 - Étape 2 au complet : `set`, `create`, `db_attributes`, `walkdb`, `db_objects`, `command_admin`, `ansi`
+- Étape 3 au complet : les douze fonctions trop longues
 
-**En cours :** l'étape 3.
+**En cours :** l'étape 4, la vérification des fonctions du jeu.
 
 ## Étape 1 : les fichiers qui mélangent plusieurs rôles
 
@@ -94,11 +95,46 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 | `process_cmdent` | `command_core.c` | 440 | terminé : 43 lignes, 13 petites fonctions et une structure `CMDRUN`, tests `commandforms` et `wildcards` |
 | `list_memory` | `command_stats.c` | 440 | terminé : 22 lignes, une table des lignes affichées et 30 très petites fonctions, test `memorylist` |
 
+## Étape 4 : vérifier chaque fonction du jeu
+
+Le découpage est fini. Il reste à s'assurer que les 431 fonctions que les joueurs peuvent appeler répondent comme avant, et qu'aucune ne met le serveur en danger.
+
+### Méthode
+
+1. **Comparer avec TinyMUSH 3.2** : les mêmes appels au hasard sur les deux serveurs. Une différence est un bogue, sauf si l'aide ou une décision l'explique. TinyMUSH 3.2 ne tourne que dans un réseau isolé.
+2. **Exécuter les exemples de l'aide** et comparer les réponses.
+3. **Appeler toutes les fonctions au hasard**, imbriquées, avec AddressSanitizer : textes longs, couleurs, arguments vides, nombres extrêmes. Chercher les erreurs de mémoire, les blocages et la mémoire qui grossit.
+4. Chaque défaut est corrigé avec un test qui échoue sur l'ancien serveur.
+
+### Avancement
+
+| Partie | État |
+|--------|------|
+| Fonctions communes à la 3.2, appels au hasard | première passe faite, environ 780 000 appels |
+| Exemples de l'aide | première passe faite, 534 exemples |
+| Appels imbriqués avec AddressSanitizer | en cours |
+| Fonctions qui changent le jeu (`create()`, `set()`, `tel()`, `force()`...) | à faire |
+| Fonctions qui dépendent de l'heure, du hasard ou des connexions | à faire |
+| Fonctions absentes de la 3.2 et fonctions des modules `mail` et `comsys` | à faire |
+| Commandes | à faire |
+
+### Défauts trouvés
+
+Corrigés dans la branche `fix/functions`, tests `functionlimits` et `asbefore` :
+
+- `table()` : nombre de colonnes nul ou énorme.
+- Séparateur de 128 caractères, un de trop, dans les fonctions qui en acceptent un.
+- `div()` arrondissait au lieu de tronquer.
+- `and()`, `or()`, `xor()`, `not()`, `cand()`, `cor()`, `land()` et `lor()` prenaient un nombre négatif pour faux.
+- `before()` rendait un texte vide si le texte cherché était plus long que l'autre.
+- `stripchars()` exigeait son troisième argument, qui est facultatif.
+- `secure()`, `escape()` et `esc()` abîmaient les textes en couleur.
+- Après une fonction inconnue, la fin de l'appel s'affichait.
+- `pi()`, `e()` et la trigonométrie en degrés n'avaient que la précision d'un `double` : `asind(1)` donnait 90.0000000000000035.
+
 ## Trouvé en chemin, à corriger à part
 
-Terminé : le code inutilisé est retiré, et `wizhelp.txt` décrit les réglages qui existent, et seulement ceux-là.
-
-Les trois réglages qui ne marchaient pas (`max_player_name_length`, `dbref_flag_sep`, `structure_delimiter_string`) et `examine`, qui coupait les textes à 1024 caractères, sont corrigés dans la v4.0.0.1029.
+Terminé : le code inutilisé est retiré, `wizhelp.txt` décrit les réglages qui existent, et les réglages qui ne marchaient pas sont corrigés (v4.0.0.1029).
 
 ## À laisser tel quel, sauf besoin précis
 
