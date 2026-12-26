@@ -709,7 +709,11 @@ void fun_qsub(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
         if (nextp)
         {
             strp = split_token(&nextp, &edelim);
-            read_register(strp, buff, bufc);
+
+            if (*strp)
+            {
+                read_register(strp, buff, bufc);
+            }
         }
     }
 }

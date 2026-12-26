@@ -23,10 +23,6 @@
 #include <ctype.h>
 #include <string.h>
 
-static const ColorState color_normal = {
-	.foreground = {.is_set = ColorStatusReset},
-	.background = {.is_set = ColorStatusReset}};
-
 static const ColorState color_none = {0};
 
 /**
@@ -581,56 +577,30 @@ void fun_merge(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 
 void fun_reverse(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	int n, i, num_transitions;
-	ColorState *color_states;
-	char *stripped;
-	char escape_buffer[256];
-	size_t escape_offset;
-	ColorType color_type = ColorTypeNone;
-	dbref color_target = (cause != NOTHING) ? cause : player;
+	ColorState *states = NULL;
+	char *stripped = NULL;
 
 	if (!fargs[0] || !*fargs[0])
 	{
 		return;
 	}
 
-	// Determine color type for output
-	// Always process colors at highest fidelity: they get converted to player-appropriate level at send time.
-	color_type = ColorTypeTrueColor;
+	int len = ansi_map_states_colorstate(fargs[0], &states, &stripped);
 
-	n = ansi_map_states_colorstate(fargs[0], &color_states, &stripped);
-	num_transitions = 0;
-
-	// Reverse iteration through characters
-	for (i = n - 1; i >= 0; i--)
+	// Each character moves with its color
+	for (int i = 0, j = len - 1; i < j; i++, j--)
 	{
-		// Output color transition if state changed
-		ColorState before = (i < n - 1) ? color_states[i + 1] : (ColorState){0};
-		if (memcmp(&before, &color_states[i], sizeof(ColorState)) != 0)
-		{
-			num_transitions++;
-			escape_offset = 0;
-			to_ansi_escape_sequence(escape_buffer, sizeof(escape_buffer), &escape_offset, &color_states[i], color_type);
-			if (escape_offset > 0)
-			{
-				XSAFELBSTR(escape_buffer, buff, bufc);
-			}
-		}
+		ColorState state = states[i];
+		char c = stripped[i];
 
-		// Output the reversed character
-		XSAFELBCHR(stripped[i], buff, bufc);
+		states[i] = states[j];
+		stripped[i] = stripped[j];
+		states[j] = state;
+		stripped[j] = c;
 	}
 
-	// Reset to normal at the end, if required
-	escape_offset = 0;
-	ColorState reset_state = (ColorState){.reset = ColorStatusReset};
-	to_ansi_escape_sequence(escape_buffer, sizeof(escape_buffer), &escape_offset, &reset_state, color_type);
-	if (escape_offset > 0 && num_transitions > 0)
-	{
-		XSAFELBSTR(escape_buffer, buff, bufc);
-	}
-
-	XFREE(color_states);
+	emit_colored_range(stripped, states, 0, len, color_normal, color_normal, ColorTypeTrueColor, buff, bufc);
+	XFREE(states);
 	XFREE(stripped);
 }
 

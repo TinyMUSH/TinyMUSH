@@ -2010,8 +2010,7 @@ int mod_comsys_process_command(dbref player, dbref cause __attribute__((unused))
         return 0; /* Input too long, cannot process */
     }
 
-    /* Use XSTRNCPY for tracked string copying */
-    XSTRNCPY(cmd, in_cmd, LBUF_SIZE - 1);
+    strcpy(cmd, in_cmd);
     arg = cmd;
 
     while (*arg && !isspace(*arg))

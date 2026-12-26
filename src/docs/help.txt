@@ -6190,6 +6190,10 @@ See also: @link, @open.
     3-2 ... 3-3
    
 & PUEBLO FUNCTIONS
+& HTML_ESCAPE()
+& HTML_UNESCAPE()
+& URL_ESCAPE()
+& URL_UNESCAPE()
   Topic: Pueblo Functions
  
   The functions html_escape(), html_unescape(), url_escape(), and 
@@ -7406,7 +7410,7 @@ performed and the walk down the list stops.
      > say bound(0,1,10)
      You say, "1"
      > say bound(15,1,10)
-     You say, "15"
+     You say, "10"
      > say [bound(10,1)] ... [bound(10,1, )] ... [bound(10,1,%b)]
      You say, "10 ... 10 ... 10"
      > say [bound(-1,0,10)] ... [bound(-1, ,10)] ... [bound(-1,%b,10)]
@@ -7440,7 +7444,7 @@ performed and the walk down the list stops.
     > say min(2,4)
     You say, "2"
     > say min(-100,50,0,25)
-    You say, "-10"
+    You say, "-100"
  
   See also: max(), lmin()
 
@@ -7662,7 +7666,7 @@ performed and the walk down the list stops.
   as boolean true or false.
  
   Examples:
-    > think [vor(1 0 1, 0 1 0)] / [vand(1 0 1, 0 1 0)] / [vand(1 0 1, 0 1 0)]
+    > think [vor(1 0 1, 0 1 0)] / [vand(1 0 1, 0 1 0)] / [vxor(1 0 1, 0 1 0)]
     1 1 1 / 0 0 0 / 1 1 1
    > think [vor(foo #-1 5, 0 0 0)]
    1 0 1
@@ -7794,7 +7798,7 @@ performed and the walk down the list stops.
   Obtains the largest number out of a list of numbers (i.e., the maximum).
  
   Example:
-    > say [lmax(3.2, 1 , 5)]
+    > say [lmax(3.2 1 5)]
     You say, "5"
  
   See also: max().
@@ -7865,7 +7869,7 @@ performed and the walk down the list stops.
   Example:
     > say first(This is a test)
     You say, "This"
-    > say first(Would you like coffee, or perhaps tea)
+    > say first(Would you like coffee%, or perhaps tea)
     You say, "Would"
     > say first(List&with&nonstandard&delimiters,&)
     You say, "List"
@@ -7883,7 +7887,7 @@ performed and the walk down the list stops.
   Example:
     > say rest(This is a test) 
     You say, "is a test"
-    > say rest(Would you like coffee, or perhaps tea) 
+    > say rest(Would you like coffee%, or perhaps tea) 
     You say, "you like coffee, or perhaps tea"
     > say rest(List!with!different!delimiters,!)
     You say, "with!different!delimiters"
@@ -8929,7 +8933,7 @@ performed and the walk down the list stops.
     > say member(This is a member test, *e*)   
     You say, "0"
     > say member(This is a member test, is a)
-    You say, "#-1 CAN ONLY TEST ONE ELEMENT"
+    You say, "0"
  
   See also: LISTS, match(), strmatch().
 
@@ -9228,6 +9232,7 @@ performed and the walk down the list stops.
   See also: @entrances, @link, link(), children(), lexits().
 
 & SECURE()
+& NSECURE()
   Function: secure(<string>)
             nsecure(<string>)
  
@@ -9689,7 +9694,7 @@ performed and the walk down the list stops.
   <delim> may be used to specify a delimiter other than a space.
  
   Examples:
-    > say revwords(This is a test, Really...)
+    > say revwords(This is a test%, Really...)
     You say, "Really... test, a is This"
     > say revwords(Was it a cat I saw?)
     You say, "saw? I cat a it Was"
@@ -9879,6 +9884,7 @@ performed and the walk down the list stops.
 	    map(), DELIMITERS.
  
 & LIST()
+& LIST2()
   Function: list(<list>, <eval>[, <delim>])
   Function: list2(<list>, <list2>, <eval>[, <delim>])
  
@@ -9912,6 +9918,7 @@ performed and the walk down the list stops.
   See also: itext(), inum(), ibreak().
  
 & ITEXT()
+& ITEXT2()
   Function: itext(<level>)
   Function: itext2(<level>)
  
@@ -10030,8 +10037,9 @@ performed and the walk down the list stops.
   See also: filterbool(), istrue(), iter(), filter(), ibreak().
  
 & WHENTRUE()
+& WHENTRUE2()
   Function: whentrue(<list>, <eval>[, <delim>[, <output delim>]])
-  Function2: whentrue2(<list>, <list2>, <eval>[, <delim>[, <output delim>]])
+  Function: whentrue2(<list>, <list2>, <eval>[, <delim>[, <output delim>]])
  
   This function is basically 'iter() as long as the results are
   boolean true'. <list> is processed element by element, and <eval>
@@ -10051,6 +10059,7 @@ performed and the walk down the list stops.
   See also: iter(), ibreak(), BOOLEAN VALUES.
  
 & WHENFALSE()
+& WHENFALSE2()
   Function: whenfalse(<list>, <eval>[, <delim>[, <output delim>]])
   Function: whenfalse2(<list>, <list2>, <eval>[, <delim>[, <output delim>]])
  
@@ -11135,28 +11144,28 @@ performed and the walk down the list stops.
   Function: pi([<precision>])
  
   Returns the value of the trigonometric constant pi to <precision> decimal places.
-  If precision is not specified, it default to 11 digits.
+  If precision is not specified, it defaults to 17 digits.
  
   Example:
     > say pi()
-    You say, "3.141592654"
+    You say, "3.14159265358979324"
     
-    > say pi(42)
-    You say "3.141592653589793115997963468544185161590576"
+    > say pi(4)
+    You say, "3.1416"
  
   See also: acos(), asin(), atan(), cos(), sin(), tan().
 
 & E()
   Function: e([<precision>])
   Returns the value of the numeric constant e to <precision> decimal places.
-  If precision is not specified, it default to 11 digits.
+  If precision is not specified, it defaults to 17 digits.
  
   Example:
     > say e()
-    You say, "2.718281828"
+    You say, "2.71828182845904524"
     
-    > say e(42)
-    You say "2.718281828459045090795598298427648842334747"
+    > say e(4)
+    You say, "2.7183"
   See also: exp(), ln(), log(), power().
 
 & SIN()
@@ -11334,7 +11343,7 @@ performed and the walk down the list stops.
     You say, "5"
     > say round(5.123,1)
     You say, "5.1"
-    > say round(9.8765,3)
+    > say round(9.8767,3)
     You say, "9.877"
     > say round(5.5,0)
     You say, "6"
@@ -13081,7 +13090,7 @@ performed and the walk down the list stops.
 & MOVES()
   Functions:  hears(<object>, <actor>)
               knows(<object>, <actor>)
-              moves(<object>, <actor))
+              moves(<object>, <actor>)
  
   These functions return 1 if <object> can detect <actor> doing something,
   and 0 if not. If either <object> or <actor> is not a valid object, 0 is

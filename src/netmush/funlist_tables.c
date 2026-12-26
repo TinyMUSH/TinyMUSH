@@ -22,7 +22,6 @@
 #include <string.h>
 
 
-static const ColorState color_normal = {.foreground = {.is_set = ColorStatusReset}, .background = {.is_set = ColorStatusReset}};
 static const ColorState color_none = {0};
 
 /**
@@ -202,7 +201,7 @@ void fun_columns(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 			}
 		}
 
-		if (memcmp(&ansi_state, &color_none, sizeof(ColorState)) != 0)
+		if (!colorstate_equal(&ansi_state, &color_none))
 		{
 			char *reset_seq = ansi_transition_colorstate(ansi_state, color_none, ColorTypeTrueColor, false);
 			size_t reset_len = strlen(reset_seq);
@@ -763,6 +762,21 @@ void fun_table(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	}
 
 	n_columns = (int)(line_length / (field_width + field_sep_width));
+
+	/**
+	 * A long separator can leave no room for a column: without this, the list
+	 * would never end. There cannot be more words than LBUF_SIZE / 2 either.
+	 *
+	 */
+	if (n_columns < 1)
+	{
+		n_columns = 1;
+	}
+	else if (n_columns > LBUF_SIZE / 2)
+	{
+		n_columns = LBUF_SIZE / 2;
+	}
+
 	col_widths = (int *)XCALLOC(n_columns, sizeof(int), "col_widths");
 
 	for (i = 0; i < n_columns; i++)

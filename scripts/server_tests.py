@@ -155,6 +155,16 @@ class Server:
 
         raise Failure("server does not accept connections")
 
+    def start_api(self):
+        """Run the server and wait for the socket of the api module too: it opens just after the port."""
+        self.start()
+        path = os.path.join(self.dir, "netmush.sock")
+
+        if not wait_for(lambda: os.path.exists(path)):
+            raise Failure("the api module does not open its socket")
+
+        return path
+
     def refuses_to_start(self, args):
         """True if the server exits with an error instead of starting."""
         self.launch(args)
@@ -1259,6 +1269,188 @@ def test_small_settings(new_server, checks):
         server.stop()
 
 
+def test_function_limits(new_server, checks):
+    """Arguments that made table() endless, or wrote after the end of a separator."""
+    server = new_server("limits", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    for call, expected in (("table(a b c,10,5,,@@)", "a\nb\nc"), ("table(abc de,1,2,,%b|%b)", "a\nd"), ("table(a b c,1,2147483647,,|)", "a|b|c"),
+                           ("table(a b c,,2147483647,,|)", "a|b|c")):
+        found = joe.run(f"think <[{call}]>").rsplit("<done", 1)[0].replace("\r", "").strip("\n")
+        found = "\n".join(line.rstrip() for line in found.strip("<>").split("\n"))
+        checks.check(call, found == expected, repr(found[:200]))
+
+    # The longest separator has 127 characters
+    for call in ("insert(a b,1,x,{})", "table(a b,1,9,,{})", "iter(a b,##,,{})", "splice(a b,c d,a,{})", "setunion(a b,c d,,{})"):
+        for size in (126, 127, 128, 129, 5000):
+            found = joe.run(f"think <[{call.format('s' * size)}]>")
+            checks.check(f"{call[:12]} separator of {size}", ("SEPARATOR TOO LONG" in found or "ONE CHARACTER" in found) == (size > 127), repr(found[:120]))
+
+    # Dates too far away for the calendar, or for the text
+    for call, expected in (("convsecs(9223372036854775807)", "#-1 INVALID TIME"), ("convsecs(-9223372036854775807)", "#-1 INVALID TIME"),
+                           ("strlen(convsecs(67767976233500000))", "30"), ("strlen(convsecs(709395750))", "24"),
+                           ("timefmt($Y,9223372036854775807)", "#-1 INVALID TIME"), ("timefmt($Y,709395750)", "1992"), ("timefmt($Y,-1)", "#-1 INVALID TIME")):
+        found = joe.run(f"think <[{call}]>").split("\r")[0]
+        checks.check(call, found == f"<{expected}>", repr(found))
+
+    # The longest command that the queue can hold, without a space
+    for size in (16381, 16382, 16383, 17000):
+        joe.run(f"think wait(0,[repeat(x,{size})])")
+        joe.run("think wait(0,[repeat(%xrx,4000)])")
+        time.sleep(0.2)
+
+    checks.check("still the same server", server.process.poll() is None)
+    wizard.close()
+    joe.close()
+    server.stop()
+
+
+def test_functions_as_before(new_server, checks):
+    """Functions that did not answer what the help says, nor what TinyMUSH 3 did."""
+    server = new_server("asbefore", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+    client.run("&RED me=%xrab%xn")
+    client.run("&CODE me=%xr\\[a\\]%xn;b")
+
+    for call, expected in (
+            ("div(17,3)", "5"), ("div(-17,3)", "-5"), ("div(17,-3)", "-5"), ("div(2,3)", "0"), ("div(-1,3)", "0"), ("div(-7,-2)", "3"), ("div(7,0.5)", "14"),
+            ("and(1,-1)", "1"), ("and(-1,0)", "0"), ("or(0,-1)", "1"), ("xor(-1,0)", "1"), ("xor(-1,-1)", "0"), ("not(-1)", "0"), ("not(0)", "1"), ("not(abc)", "1"),
+            ("land(2 -1 4)", "1"), ("lor(0 -1)", "1"), ("cand(-1,1)", "1"), ("cor(0,-1)", "1"),
+            ("before(ab,abc)", "ab"), ("before(ab,b)", "a"), ("before(,x)", ""), ("before(a b)", "a"),
+            ("stripchars(a.b?c,.?)", "abc"), ("stripchars(a.b,.,-)", "a-b"), ("stripchars(a.b,.,)", "a b"),
+            ("stripansi(secure(u(red)))-", "ab-"), ("strlen(secure(u(red)))", "2"), ("stripansi(secure(u(code)))-", " a  b-"),
+            ("stripansi(escape(u(red)))-", "\\ab-"), ("stripansi(esc(u(red)))-", "ab-"), ("stripansi(esc(u(code)))-", "\\[a\\];b-"),
+            ("qsub(a b c,c)", "a b "), ("qsub(a $$ b)", "a  b"), ("ansipos(abc,7)", "n"), ("ansipos(abc,-1)", "n"), ("ansipos(,0)", "n"), ("ansipos(a%xrb%xn,1)", "r"),
+            ("nosuch(a)b", "#-1 FUNCTION (NOSUCH) NOT FOUND"), ("strcat(nosuch(x),y)", "#-1 FUNCTION (NOSUCH) NOT FOUNDy"),
+            ("pi()", "3.14159265358979324"), ("e(4)", "2.7183"), ("asind(1)", "90"), ("acosd(0.5)", "60"), ("atand(1)", "45")):
+        found = client.run(f"think <[{call}]>").rsplit("<done", 1)[0].replace("\r", "").strip("\n")
+        checks.check(call, found == f"<{expected}>", repr(found[:200]))
+
+    client.close()
+    server.stop()
+
+
+def test_other_functions(new_server, checks):
+    """Functions about objects, escapes, channels and mail that no other test calls."""
+    server = new_server("others", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+    dbref = {}
+
+    for name, command in (("box", "@create Box"), ("ball", "@create Ball"), ("room", "@dig Room"), ("exit", "@open north;n=here")):
+        wizard.run(command)
+        dbref[name] = found = wizard.run(f"think lastcreate(me,{dict(room='r', exit='e').get(name, 't')})").split()[0]
+        checks.check(f"lastcreate() {name}", re.fullmatch(r"#\d+", found) is not None, found)
+
+    for command in ("drop Box", "@parent Box=Ball", "&sum me=[add(1,2)]", "@set Box=dark", "&up me=[ucstr(%0)]", "&one me=[add(%0,1)]", "&box_only Ball=x",
+                    "addcom pub=Public", "comtitle pub=Boss", "@channel/desc Public=Talk here", "@channel/header Public=<P>", "@mail/quick Joe/Hello=Some text"):
+        wizard.run(command)
+
+    joe.run("addcom p=Public")
+
+    for call, expected in (
+            ("lastcreate(me,p)", "#2"), ("children(ball)", dbref["box"]), ("children(box)", ""), ("lparent(box)", f"{dbref['box']} {dbref['ball']}"),
+            ("hasflags(box,dark)", "1"), ("hasflags(box,dark opaque)", "0"), ("hasflags(box,opaque,dark !opaque)", "1"), ("haspower(me,nosuch)", "0"),
+            ("knows(me,box)", "1"), ("moves(me,box)", "1"), ("nearby(me,box)", "1"), (f"nearby(me,{dbref['room']})", "0"), ("programmer(me)", "#-1"),
+            ("elockstr(box,me,me)", "1"), ("elockstr(box,ball,=me)", "0"), ("get_eval(me/sum)", "3"), ("foreach(up,abc)", "ABC"),
+            ("foreach(one,12<34>56,<,>)", "124556"), ("gt(objmem(me),0)", "1"), ("gte(playmem(me),objmem(me))", "1"), ("lte(creation(box),secs())", "1"),
+            ("words(xcon(here,1,2))", "2"), ("xcon(here,0,1)", ""), ("strmatch(first(lcon(here)),xcon(here,1,1))", "1"),
+            ('html_escape(<a>&"x")', "&lt;a&gt;&amp;&quot;x&quot;"), ("html_unescape(&lt;a&gt;&amp;)", "<a>&"), ("url_escape(a b&c/%%)", "a+b%26c%2F%25"),
+            ("url_unescape(a%%20b+c%%2F)", "a b c/"), ("nsecure([add(1,2)])", " add 1 2  "),
+            ("iter2(a b,1 2,##-#+)", "a-1 b-2"), ("iter2(a b,1 2,itext2(0))", "1 2"), ("whentrue2(1 2 3,1 0 1,#+)", "1 0"), ("whenfalse2(1 2 3,0 1 0,#+)", "0 1"),
+            ("comlist(|)", "Public|Guests"), ("cominfo(me,pub)", "Public"), ("cominfo(me,nosuch)", "#-1 NO SUCH ALIAS"), ("comalias(me)", "pub"), ("comtitle(me,pub)", "Boss"),
+            ("comowner(Public)", "#1"), ("comdesc(Public)", "Talk here"), ("comheader(Public)", "<P>"), ("words(cwho(Public))", "2"), ("comowner(Nosuch)", "#-1 CHANNEL NOT FOUND"),
+            ("mail(*Joe)", "0 1 0"), ("mailfrom(*Joe,1)", "#1"), ("mailfrom(*Joe,2)", "#-1 NO SUCH MESSAGE"), ("trim(mail(*Joe,1))", "Some text")):
+        found = wizard.run(f"think <[{call}]>").rsplit("<done", 1)[0].replace("\r", "").strip("\n")
+        checks.check(call, found == f"<{expected}>", repr(found))
+
+    # list2() writes its lines to the player
+    found = wizard.run("think list2(a b,1 2,##=#+)")
+    checks.check("list2()", "a=1\r\nb=2\r\n" in found, repr(found))
+
+    # Each of these functions has a help topic
+    for name in ("html_escape", "html_unescape", "url_escape", "url_unescape", "itext2", "list2", "whentrue2", "whenfalse2", "nsecure"):
+        found = wizard.run(f"help {name}()")
+        checks.check(f"help {name}()", f"{name}(" in found.split("<done")[0], repr(found[:100]))
+
+    wizard.close()
+    joe.close()
+    server.stop()
+
+
+def test_plain_functions(new_server, checks):
+    """A text without color stays a text without color: a hidden code would make it different from itself."""
+    server = new_server("plain", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+    client.run("&foo me=ok")
+    client.run("@set me=ANSI")
+
+    for call, expected in (("comp(left(abc,1),a)", "0"), ("strmatch(left(abc,1),a)", "1"), ("switch(left(abc,1),a,yes,no)", "yes"), ("case(mid(abc,0,1),a,yes,no)", "yes"),
+                           ("get(me/[left(fooxx,3)])", "ok"), ("v(delete(fxoo,1,1))", "ok"), ("streq(before(a b),a)", "1"), ("member(a b c,strtrunc(bx,1))", "2"),
+                           ("setunion(a b,left(ax,1))", "a b"), ("isnum(left(12,1))", "1"), ("t(left(0a,1))", "0"), ("strmatch(right(abc,1),c)", "1"),
+                           ("strmatch(reverse(abc),cba)", "1"), ("strmatch(mid(%xra%xnbc,1,1),b)", "1"), ("strmatch(after(%xra%xn b),b)", "1"),
+                           ("strmatch(rest(%xra%xn b),b)", "1"), ("strmatch(extract(%xra%xn b c,2,1),b)", "1"), ("strmatch(left(%xnabc,1),a)", "1")):
+        found = client.run(f"think <[{call}]>").split("\r")[0]
+        checks.check(call, found == f"<{expected}>", repr(found))
+
+    # Every function, with plain arguments. ansi() is made to add colors.
+    names = re.findall(r"[A-Z@][A-Z0-9_@]*", client.run("@list functions").split(":", 1)[1].split("<done")[0])
+    checks.check("list of functions", len(names) > 400, len(names))
+
+    for arguments in ("a b c", "a b c,1", "a b c,1,1", "a b c,1,2", "a b c,b", "a b c,b,x", "a b c,9", "a b c,9,-", "9,a b c", "1,a b c,b", "a b c,b c d,|"):
+        for part in range(0, len(names), 40):
+            client.run("&calls me=" + "%r".join(f"{name}\\([{name.lower()}({arguments})]" for name in names[part:part + 40] if name not in ("ANSI", "BENCHMARK")))
+            found = client.run("think [u(me/calls)]")
+            checks.check(f"({arguments}) {names[part]}...", "\x1b" not in found, [line for line in found.split("\r\n") if "\x1b" in line][:4])
+
+    client.close()
+    server.stop()
+
+
+def test_colored_functions(new_server, checks):
+    """Long colored texts: they must stay whole, and must not take the time of the other players."""
+    server = new_server("colored", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+
+    # A code before every character would fill the buffer
+    for text in ("%xhbold %xgb%xn c", "%xra", "a%xhb%xn", "%xb%xWa%xnb"):
+        for call in ("reverse({}[repeat(b,8000)])", "ansi(u,{}[repeat(b,8000)])", "mid({}[repeat(b,8000)],0,9000)", "edit({}[repeat(b,8000)],c,d)",
+                     "scramble({}[repeat(b,8000)])", "ljust({}[repeat(b,8000)],9000)", "border({}[repeat(b,8000)],9000)"):
+            found = client.run(f"think {call.format(text)}").count("b")
+            checks.check(call.format(text), found >= 8000, f"{found} b")
+
+    # The bold b must not make the a bold
+    client.run("@set me=ANSI")
+    normal, bold = client.run("think <%xga%xn%xg%xhb%xn>"), client.run("think <[reverse(%xga%xhb)]>")
+    checks.check("colors of reverse()", "\x1b[32ma" in normal and re.search(r"\x1b\[0(;|m\x1b\[)32ma", bold), repr(bold))
+    checks.check("reverse() twice", client.run("think <[translate(reverse(reverse(a%xrb%xhc%xnd%xBe%xn)),p)]>").split("\r")[0]
+                 == client.run("think <[translate(mid(a%xrb%xhc%xnd%xBe%xn,0,9),p)]>").split("\r")[0])
+    client.run("@set me=!ANSI")
+
+    def cpu_time():
+        return sum(int(n) for n in read_file(f"/proc/{server.process.pid}/stat").split()[13:15]) / os.sysconf("SC_CLK_TCK")
+
+    start = cpu_time()
+
+    for _ in range(8):
+        client.run("think strlen(iter(lnum(2000),%xh%xbB%xn))")
+
+    duration = cpu_time() - start
+    checks.check("time for many colors", duration < 4, f"{duration:.2f} s")
+
+    client.close()
+    server.stop()
+
+
 def test_long_attributes(new_server, checks):
     """examine shows the whole text of an attribute."""
     server = new_server("longattrs")
@@ -1452,7 +1644,7 @@ def test_colors(new_server, checks):
     # Read the colors of a text, as letters or substitutions
     for color, letters, substitutions in (("r", "r", "%xr"), ("hrB", "hrB", "%xh%xr%xB"), ("frB", "frB", "%xr%xB%xf"), ("u", "u", "%xu"), ("n", "n", "%xn")):
         found = joe.run(f"think <[ansipos(ansi({color},abc),1)]><[ansipos(ansi({color},abc),1,p)]><[translate(ansi({color},a),p)]>")
-        translated = "%xna" if color == "n" else f"%xn{substitutions}a%xn"
+        translated = "a" if color == "n" else f"%xn{substitutions}a%xn"
         checks.check(f"ansipos and translate {color}", f"<{letters}><{substitutions}><{translated}>" in found, repr(found))
 
     joe.run("@set me=COLOR24BIT")
@@ -1542,7 +1734,7 @@ def test_align(new_server, checks):
     # Each line has its own colors, and the filler has none
     client.run("@set me=ANSI")
     text = client.run("think <[translate(align(7,ansi(r,one two three) four,.),1)]>")
-    checks.check("colors", "<%xrone two%xn%r%xrthree%xn..%r%xnfour%xn...>" in text.replace("%xn%xr", "%xr").replace("%xn%xn", "%xn"), repr(text))
+    checks.check("colors", "<%xrone two%xn%r%xrthree%xn..%rfour...>" in text.replace("%xn%xr", "%xr").replace("%xn%xn", "%xn"), repr(text))
     text = client.run("think <[strlen(align(100,repeat(word%b,1500),,,-))]>")
     checks.check("long text", "<7574>" in text, repr(text))
     client.close()
@@ -3523,8 +3715,7 @@ def test_api(new_server, checks):
 def test_requests(new_server, checks):
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_increment 50\n")
-    server.start()
-    path = os.path.join(server.dir, "netmush.sock")
+    path = server.start_api()
     players(server, "Joe", "Ann")
     wizard, joe, ann = (TinyMUSH(path, TIMEOUT) for _ in range(3))
 
@@ -3708,8 +3899,7 @@ class McpClient:
 def test_mcp(new_server, checks):
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\nmodule api\n")
-    server.start()
-    path = os.path.join(server.dir, "netmush.sock")
+    path = server.start_api()
     wizard, ann = players(server, "Ann")
     wizard.run("@pcreate Robot=Same12-pass")
 
@@ -5430,9 +5620,9 @@ def regression_test(config, telnet=False):
         server = new_server("main", start=False)
         # Without this quota, each session would run one command a second after the first 100
         write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_max 1000000\n")
-        server.start()
+        path = server.start_api()
         env = dict(os.environ, TINY_HOST="127.0.0.1", TINY_PORT=str(server.port), TINY_USER="#1", TINY_PASS=GOD_PASSWORD,
-                   TINY_SOCKET="" if telnet else os.path.join(server.dir, "netmush.sock"))
+                   TINY_SOCKET="" if telnet else path)
         result = subprocess.run([sys.executable, os.path.join(SCRIPTS, "regression_test.py"), "-c", config],
                                 env=env, capture_output=True, text=True, timeout=600, check=False)
         summary = re.search(r"Summary: (\d+) OK, (\d+) failed", result.stdout)
@@ -5468,6 +5658,11 @@ TESTS = {
     "setcopy": test_set_copy,
     "smallsettings": test_small_settings,
     "longattributes": test_long_attributes,
+    "functionlimits": test_function_limits,
+    "asbefore": test_functions_as_before,
+    "otherfunctions": test_other_functions,
+    "plainfunctions": test_plain_functions,
+    "coloredfunctions": test_colored_functions,
     "substitutions": test_substitutions,
     "percentcolors": test_percent_colors,
     "align": test_align,

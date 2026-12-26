@@ -124,6 +124,115 @@ static inline bool __xmagic_ok(const MEMTRACK *mtrk)
 }
 
 /**
+ * All the tracked blocks, sorted by address, to find the one of a pointer without reading them all:
+ * a game has hundreds of thousands of them, and most functions look for some.
+ *
+ * It is a treap: a binary search tree that stays balanced because each parent has a higher priority
+ * than its children, and priorities look random. The list of mushstate.raw_allocs has the same blocks.
+ */
+static MEMTRACK *__xtree = NULL;
+
+/** @brief Priority of a block: its address, well mixed. */
+static inline uint64_t __xpriority(const MEMTRACK *mtrk)
+{
+	uint64_t x = (uint64_t)(uintptr_t)mtrk;
+
+	x = (x ^ (x >> 31)) * 0x9E3779B97F4A7C15ULL;
+	x = (x ^ (x >> 29)) * 0xBF58476D1CE4E5B9ULL;
+	return x ^ (x >> 32);
+}
+
+/** @brief Add a block to the list and to the tree. */
+static void __xtrack(MEMTRACK *mtrk)
+{
+	MEMTRACK **link = &__xtree, **smaller = &mtrk->left, **greater = &mtrk->right, *node = NULL;
+	uint64_t priority = __xpriority(mtrk);
+
+	mtrk->prev = NULL;
+	mtrk->next = mushstate.raw_allocs;
+
+	if (mtrk->next)
+	{
+		mtrk->next->prev = mtrk;
+	}
+
+	mushstate.raw_allocs = mtrk;
+
+	// Go down to the place of the block
+	while (*link && __xpriority(*link) >= priority)
+	{
+		link = ((uintptr_t)mtrk < (uintptr_t)*link) ? &(*link)->left : &(*link)->right;
+	}
+
+	// Share out what was there between its two sides
+	node = *link;
+	*link = mtrk;
+
+	while (node)
+	{
+		if ((uintptr_t)node < (uintptr_t)mtrk)
+		{
+			*smaller = node;
+			smaller = &node->right;
+			node = node->right;
+		}
+		else
+		{
+			*greater = node;
+			greater = &node->left;
+			node = node->left;
+		}
+	}
+
+	*smaller = NULL;
+	*greater = NULL;
+}
+
+/** @brief Remove a block from the list and from the tree. */
+static void __xuntrack(MEMTRACK *mtrk)
+{
+	MEMTRACK **link = &__xtree, *left = mtrk->left, *right = mtrk->right;
+
+	if (mtrk->prev)
+	{
+		mtrk->prev->next = mtrk->next;
+	}
+	else
+	{
+		mushstate.raw_allocs = mtrk->next;
+	}
+
+	if (mtrk->next)
+	{
+		mtrk->next->prev = mtrk->prev;
+	}
+
+	while (*link != mtrk)
+	{
+		link = ((uintptr_t)mtrk < (uintptr_t)*link) ? &(*link)->left : &(*link)->right;
+	}
+
+	// Put its two sides together in its place
+	while (left && right)
+	{
+		if (__xpriority(left) >= __xpriority(right))
+		{
+			*link = left;
+			link = &left->right;
+			left = left->right;
+		}
+		else
+		{
+			*link = right;
+			link = &right->left;
+			right = right->left;
+		}
+	}
+
+	*link = left ? left : right;
+}
+
+/**
  * Allocation functions
  *
  */
@@ -171,9 +280,8 @@ void *__xmalloc(size_t size, const char *file, int line, const char *function, c
 				mtrk->line = line;
 				mtrk->function = function;
 				mtrk->var = var;
-				mtrk->next = mushstate.raw_allocs;
 				mtrk->magic = (char *)mtrk->bptr + size;
-				mushstate.raw_allocs = mtrk;
+				__xtrack(mtrk);
 				__xmagic_set(mtrk);
 				xlogalloc(LOG_MALLOC, "MEM", "TRACE", "%s[%d]%s:%s Alloc %ld bytes", mtrk->file, mtrk->line, mtrk->function, mtrk->var, mtrk->size);
 				return mtrk->bptr;
@@ -304,7 +412,7 @@ void *__xrealloc(void *ptr, size_t size, const char *file, int line, const char 
 /**
  * @brief Search the tracking list for a pointer and return it's information.
  *
- * __xfind will search thru all allocated blocks for the address pointed by ptr,
+ * __xfind searches the tree of allocated blocks for the address pointed by ptr,
  * if this address is within the start and end of the allocaed block, it will return
  * the MEMTRACK information about that block.
  *
@@ -316,23 +424,23 @@ void *__xrealloc(void *ptr, size_t size, const char *file, int line, const char 
  */
 MEMTRACK *__xfind(void *ptr)
 {
-	if (ptr)
-	{
-		if (mushstate.raw_allocs)
-		{
-			MEMTRACK *curr = mushstate.raw_allocs;
+	MEMTRACK *node = __xtree, *found = NULL;
 
-			while (curr)
-			{
-				if (((uintptr_t)ptr >= (uintptr_t)curr->bptr) && ((uintptr_t)ptr < (uintptr_t)curr->magic))
-				{
-					return curr;
-				}
-				curr = curr->next;
-			}
+	// The last block that starts before the pointer is the only one that can hold it
+	while (node)
+	{
+		if ((uintptr_t)node->bptr <= (uintptr_t)ptr)
+		{
+			found = node;
+			node = node->right;
+		}
+		else
+		{
+			node = node->left;
 		}
 	}
-	return NULL;
+
+	return (found && ((uintptr_t)ptr < (uintptr_t)found->magic)) ? found : NULL;
 }
 
 /**
@@ -344,27 +452,9 @@ MEMTRACK *__xfind(void *ptr)
  */
 int __xcheck(void *ptr)
 {
-	if (ptr)
-	{
-		if (mushstate.raw_allocs)
-		{
-			MEMTRACK *curr = mushstate.raw_allocs;
+	MEMTRACK *mtrk = __xfind(ptr);
 
-			while (curr)
-			{
-				if ((ptr >= (void *)curr->bptr) && (ptr < (void *)curr->magic))
-				{
-					if (__xmagic_ok(curr))
-					{
-						return 1;
-					}
-					return 0;
-				}
-				curr = curr->next;
-			}
-		}
-	}
-	return 2;
+	return mtrk ? __xmagic_ok(mtrk) : 2;
 }
 
 /**
@@ -383,43 +473,21 @@ int __xcheck(void *ptr)
  */
 int __xfree(void *ptr)
 {
+	MEMTRACK *mtrk = __xfind(ptr);
 	int overrun = 0;
 
-	if (ptr)
+	if (mtrk)
 	{
-		MEMTRACK *prev = NULL;
-		MEMTRACK *curr = mushstate.raw_allocs;
-
-		while (curr)
+		if (!__xmagic_ok(mtrk))
 		{
-			if ((ptr >= (void *)curr->bptr) && (ptr < (void *)curr->magic))
-			{
-				if (!__xmagic_ok(curr))
-				{
-					overrun = 1;
-				}
-				if (overrun)
-				{
-				xlogalloc(LOG_MALLOC, "MEM", "TRACE", "%s[%d]%s:%s Free %ld bytes", curr->file, curr->line, curr->function, curr->var, curr->size);
-					xlogalloc(LOG_MALLOC, "MEM", "TRACE", "%s[%d]%s:%s Free %ld bytes -- OVERRUN ---", curr->file, curr->line, curr->function, curr->var, curr->size);
-				}
-				if (mushstate.raw_allocs == curr)
-				{
-					mushstate.raw_allocs = curr->next;
-				}
-				else
-				{
-					prev->next = curr->next;
-				}
-
-				free(curr);
-				ptr = NULL;
-				break;
-			}
-			prev = curr;
-			curr = curr->next;
+			overrun = 1;
+			xlogalloc(LOG_MALLOC, "MEM", "TRACE", "%s[%d]%s:%s Free %ld bytes -- OVERRUN ---", mtrk->file, mtrk->line, mtrk->function, mtrk->var, mtrk->size);
 		}
+
+		__xuntrack(mtrk);
+		free(mtrk);
 	}
+
 	return overrun;
 }
 

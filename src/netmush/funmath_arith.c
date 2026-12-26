@@ -94,7 +94,7 @@ void fun_div(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
         }
     }
 
-    fval(buff, bufc, top, 0);
+    fval(buff, bufc, truncl(top), 0);
 }
 
 /**

@@ -34,17 +34,34 @@
  * return: ColorType The resolved color type
  */
 /**
- * @brief Check if two ColorState structures are equal.
+ * @brief Check if two colors look the same. A color that was reset looks like one never set.
+ */
+static bool _colorinfo_equal(const ColorInfo *a, const ColorInfo *b)
+{
+	if (a->is_set != ColorStatusSet || b->is_set != ColorStatusSet)
+	{
+		return (a->is_set == ColorStatusSet) == (b->is_set == ColorStatusSet);
+	}
+
+	return a->ansi_index == b->ansi_index && a->xterm_index == b->xterm_index &&
+		   a->truecolor.r == b->truecolor.r && a->truecolor.g == b->truecolor.g && a->truecolor.b == b->truecolor.b;
+}
+
+/**
+ * @brief Check if texts with these two states look the same.
  *
- * Compares the memory of two ColorState structs for equality.
+ * The state after %xn and the one of a text without any color are equal: functions
+ * would otherwise add codes to a plain text, which is then different from itself.
  *
  * @param a Pointer to first ColorState
  * @param b Pointer to second ColorState
  * @return bool True if equal, false otherwise
  */
-inline bool colorstate_equal(const ColorState *a, const ColorState *b)
+bool colorstate_equal(const ColorState *a, const ColorState *b)
 {
-return memcmp(a, b, sizeof(ColorState)) == 0;
+	return _colorinfo_equal(&a->foreground, &b->foreground) && _colorinfo_equal(&a->background, &b->background) &&
+		   (a->flash == ColorStatusSet) == (b->flash == ColorStatusSet) && (a->highlight == ColorStatusSet) == (b->highlight == ColorStatusSet) &&
+		   (a->underline == ColorStatusSet) == (b->underline == ColorStatusSet) && (a->inverse == ColorStatusSet) == (b->inverse == ColorStatusSet);
 }
 
 /**

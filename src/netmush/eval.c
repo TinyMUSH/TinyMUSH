@@ -358,6 +358,8 @@ if (eval & EV_FMAND)
 {
 *bufc = oldp;
 XSAFESPRINTF(buff, bufc, "#-1 FUNCTION (%s) NOT FOUND", xtbuf);
+/* What follows is the end of the call, not a text to show */
+alldone = 1;
 }
 else
 {

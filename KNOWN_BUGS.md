@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.1029.
+Last review: December 26, 2026, for v4.0.0.1040.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,19 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1040
+- **Any player could block the server forever with `table()`**, when the separator of the columns left no room for a column.
+- **Any player could write or read after the end of a buffer**: with a separator of exactly 128 characters, in all the functions that accept one; with a queued command of the maximum length and no space, when the comsys module is loaded; and with `convsecs()` and a date too far away, which now gives `#-1 INVALID TIME`.
+- **`left()`, `mid()`, `before()`, `after()`, `delete()` and `strtrunc()` could add an invisible color code to a text without color.** The text looked right, but was different from itself: `switch(left(abc,1),a,yes,no)` gave `no`, and `strmatch()`, `comp()`, `member()`, `setunion()` or `v()` failed the same way. If your softcode has `stripansi()` only to avoid this, it still works.
+- **`div()` rounded its result**: `div(17,3)` gave 6. It now gives 5, as the help says and as TinyMUSH 3 did. Check the softcode written for TinyMUSH 4 that counted on the rounded result.
+- **`and()`, `or()`, `xor()`, `not()` and the functions like them took negative numbers as false.** Only 0 is false.
+- `reverse()` and `scramble()` cut long texts that had a color, and made some characters bold.
+- `secure()`, `escape()` and `esc()` damaged texts with colors.
+- `before()` gave an empty text when the text to find was longer than the other one. `stripchars()` needs its third argument no more. `qsub()` gives nothing for an empty name, instead of an error or nothing by chance. `ansipos()` gives `n` outside of the text.
+- After a function that does not exist, the rest of the call was shown after the error.
+- `pi()`, `e()` and the trigonometry in degrees now use all their digits: `sind(30)` is 0.5.
+- **Many functions became slower as the database grew**, because the server read the list of all its blocks of memory to find one. Texts with many colors were very slow too: `iter()` on 2000 words with colors took about one second, and now takes 0.05.
 
 ### v4.0.0.1029
 - **`max_player_name_length` was ignored.** Names and aliases of players could have 99 characters, because they were compared with `max_command_arguments`. The limit is now the one of this parameter, 22 by default. Players who already have a longer name keep it. To accept longer names, raise the parameter in `netmush.conf`.
