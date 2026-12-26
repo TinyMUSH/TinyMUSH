@@ -268,12 +268,18 @@ cmake ..
 - Change `port` in `netmush.conf`
 - Or stop the other server: `kill $(cat netmush.pid)` in its `game` directory
 
-**Database corruption:**
+**Database damaged by a write error (GDBM):**
+
+After a write error, such as a full disk, the server stops and then refuses to open its database: `Database needs recovery`. The log explains what to do. Correct the cause, then load the last backup:
+
 ```bash
 cd game
-cp db/*.db backups/
-./netmush  # Will attempt recovery
+mv db/netmush.db db/netmush.db.damaged
+tar xf backups/netmush_<date>.txz netmush.db.FLAT
+./netmush --load-flatfile netmush.db.FLAT
 ```
+
+The changes made after this backup are lost. Mail and channels have their own files in `db/`: do not remove them.
 
 **Module fails to load:**
 - Check `module <name>` is in `netmush.conf`
@@ -335,7 +341,6 @@ Load in debug mode (no fork):
 **Related Commands:**
 
 - Database conversion: `netmush --dbconvert`
-- Database recovery (GDBM): `netmush --recover`
 - Minimal database: `netmush -m`
 
 ## Directory Structure
