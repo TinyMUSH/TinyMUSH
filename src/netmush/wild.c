@@ -35,7 +35,7 @@ int numargs; /* argument return size */
 
 int check_literals(char *tstr, char *dstr)
 {
-	char pattern[LBUF_SIZE], data[LBUF_SIZE], *p, *dp, *ep, *xp;
+	char pattern[LBUF_SIZE], data[LBUF_SIZE], *dp, *ep;
 	int len;
 
 	/*
@@ -74,146 +74,68 @@ int check_literals(char *tstr, char *dstr)
 
 	while (*dstr && (ep - data < LBUF_SIZE - 1))
 	{
-		*ep = tolower(*dstr);
-		ep++;
-		dstr++;
+		*ep++ = tolower(*dstr++);
 	}
 
 	*ep = '\0';
-	/* If dstr was truncated, fail (data too long) */
+
 	if (*dstr)
 	{
-		return 0;
-	}
-	/*
-	 * Fast match the end of the string.
-	 * * When we're done with this, we'll also have established a better
-	 * * end point for the remainder of the literals match.
-	 * * ep will point to the null terminator at the end of the data string
-	 * * we need to worry about (i.e., that which has not already been
-	 * * taken care of by our backwards match).
-	 * * xp will point to the last character of the pattern string we need
-	 * * to worry about.
-	 */
-	ep--;
-	/* Validate ep is still in bounds and pattern is not empty */
-	if (ep < data)
-	{
-		return 0; /* Data pointer underflow from ep-- */
-	}
-	if (!*tstr)
-	{
-		return 1; /* Empty pattern - match succeeds */
-	}
-	int tstr_len = strlen(tstr);
-	xp = tstr + tstr_len - 1;
-
-	while ((ep >= data) && (xp >= tstr) && (*xp != '*') && (*xp != '?'))
-	{
-		/* Handle escape: if xp is escape, check next char (xp-1) */
-		if (*xp == '\\')
-		{
-			if (xp > tstr)
-			{
-				xp--; /* Move to escaped char */
-				if ((*ep != *xp) && (tolower(*ep) != tolower(*xp)))
-				{
-					return 0;
-				}
-			}
-			else
-			{
-				return 0; /* Escape at start of pattern is invalid */
-			}
-		}
-		else if ((*ep != *xp) && (tolower(*ep) != tolower(*xp)))
-		{
-			return 0;
-		}
-
-		ep--;
-		xp--;
+		return 0; /* Data too long */
 	}
 
-	ep++;
-	/* Validate ep is still in bounds after increment */
-	if (ep < data || ep > data + LBUF_SIZE - 1)
-	{
-		return 0;
-	}
-	if (ep <= data)
-	{
-		return 0; /* No valid data range */
-	}
-	*ep = '\0';
 	/*
 	 * Walk the pattern string. Use the wildcard characters as delimiters,
-	 * * to extract the literal strings that we need to match sequentially.
+	 * to extract the literal strings that we need to match sequentially.
+	 * The data may be empty here: a '*' matches nothing as well.
 	 */
 	dp = data;
 
-	while (*tstr && (tstr <= xp))
+	while (*tstr)
 	{
 		while ((*tstr == '*') || (*tstr == '?'))
 		{
 			tstr++;
 		}
 
-		if (!*tstr || (tstr > xp))
-		{
-			return 1;
-		}
-
-		p = pattern;
 		len = 0;
 
-		while (*tstr && (*tstr != '*') && (*tstr != '?') && (tstr <= xp))
+		while (*tstr && (*tstr != '*') && (*tstr != '?'))
 		{
 			if (*tstr == '\\')
 			{
 				tstr++;
-				/* Validate we didn't go past end of pattern */
-				if (!*tstr || tstr > xp)
+
+				if (!*tstr)
 				{
-					return 0; /* Invalid escape at end */
+					return 0; /* Escape at pattern end */
 				}
 			}
 
-			/* Bounds check: prevent pattern overflow */
-			if (p - pattern >= LBUF_SIZE - 1)
+			if (len >= LBUF_SIZE - 1)
 			{
 				return 0; /* Pattern literal too long */
 			}
 
-			*p = tolower(*tstr);
-			p++;
-			tstr++;
-			len++;
-
-			/* Exit if we've exceeded pattern bounds */
-			if (tstr > xp)
-			{
-				break;
-			}
+			pattern[len++] = tolower(*tstr++);
 		}
 
-		*p = '\0';
+		pattern[len] = '\0';
 
-		if (len)
+		if (!*tstr)
 		{
-			if ((dp = strstr(dp, pattern)) == NULL)
-			{
-				return 0;
-			}
-
-			dp += len;
+			/*
+			 * The last literal has to be at the end of the data.
+			 */
+			return ((ep - dp) >= len) && !strcmp(ep - len, pattern);
 		}
 
-		/* Ensure dp hasn't gone past valid data boundary */
-		if (dp > ep)
+		if ((dp = strstr(dp, pattern)) == NULL)
 		{
-			return 1;
+			return 0;
 		}
+
+		dp += len;
 	}
 
 	return 1;
@@ -331,12 +253,8 @@ int real_quick_wild(char *tstr, char *dstr)
 	if (*tstr == '\\')
 	{
 		tstr++;
-		/* Only skip escaped character if pattern continues */
-		if (*tstr)
-		{
-			tstr++; /* Skip the escaped character */
-		}
-		else
+
+		if (!*tstr)
 		{
 			return 0; /* Escape at pattern end is invalid */
 		}
@@ -412,12 +330,6 @@ int real_wild1(char *tstr, char *dstr, int arg)
 	}
 
 	if (mushstate.wild_times_lev > mushconf.wild_times_lim)
-	{
-		return -1;
-	}
-
-	/* Guard: prevent excessive recursion depth (additional safeguard) */
-	if (mushstate.wild_times_lev > 100)
 	{
 		return -1;
 	}
@@ -612,6 +524,11 @@ int real_wild1(char *tstr, char *dstr, int arg)
 	if (*tstr == '\\')
 	{
 		tstr++;
+
+		if (!*tstr)
+		{
+			return 0; /* Escape at pattern end is invalid */
+		}
 	}
 
 	/*
@@ -951,11 +868,13 @@ int register_match(char *tstr, char *dstr, char *args[], int nargs)
 
 		if ((*dstr != *tstr) && (tolower(*dstr) != tolower(*tstr)))
 		{
+			XFREE(q_names);
 			return 0;
 		}
 
 		if (!*dstr)
 		{
+			XFREE(q_names);
 			return 1;
 		}
 
@@ -971,57 +890,45 @@ int register_match(char *tstr, char *dstr, char *args[], int nargs)
 	buff = XMALLOC(LBUF_SIZE, "buff");
 	if (!buff)
 	{
+		XFREE(q_names);
 		return 0; /* Allocation failed */
 	}
 	p = buff;
 
 	while (*scan)
 	{
-		*p++ = *scan;
+		char c = *scan++;
 
-		switch (*scan)
+		*p++ = c;
+
+		if ((c == '\\') && *scan)
 		{
-		case '?':
-
+			*p++ = *scan++; /* Not a wildcard */
+		}
+		else if ((c == '*') || (c == '?'))
+		{
 			/*
-			 * FALLTHRU
+			 * The wildcards beyond nargs match, but are not remembered.
 			 */
-		case '*':
-			if (i >= nargs)
+			if (i < nargs)
 			{
-				break; /* Skip allocations beyond nargs */
+				args[i] = XMALLOC(LBUF_SIZE, "args[i]");
 			}
 
-			args[i] = XMALLOC(LBUF_SIZE, "args[i]");
-			if (!args[i])
+			if ((*scan == '{') && ((end = strchr(scan + 1, '}')) != NULL))
 			{
-				XFREE(q_names);
-				XFREE(buff);
-				return 0; /* Allocation failed */
-			}
-
-			scan++;
-
-			if (*scan == '{')
-			{
-				if ((end = strchr(scan + 1, '}')) != NULL)
+				if ((i < nargs) && (end > scan + 1))
 				{
-					*end = '\0';
-
-					if (*(scan + 1))
-					{
-						q_names[i] = XSTRDUP(scan + 1, "q_names[i]");
-					}
-
-					scan = end + 1;
+					size_t len = end - scan - 1;
+					q_names[i] = XMALLOC(len + 1, "q_names[i]");
+					XMEMCPY(q_names[i], scan + 1, len);
+					q_names[i][len] = '\0';
 				}
+
+				scan = end + 1;
 			}
 
 			i++;
-			break;
-
-		default:
-			scan++;
 		}
 	}
 

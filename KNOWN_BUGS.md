@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.1008.
+Last review: December 26, 2026, for v4.0.0.1010.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1010
+- **Any player could crash the server** with an attribute that had the `rmatch` flag and more than 10 wildcards in its `$` pattern.
+- **A `*` in a pattern did not match an empty text**, although it did in TinyMUSH 3: `strmatch(ab,a*b)` gave 0, and `$+who*` did not answer to `+who`. This changed every use of patterns: `$` commands, `@listen`, `@switch`, `grab()`, `examine <object>/<pattern>`...
+- A pattern with an escaped character after a `*` (`*\*x`) could match a wrong text, and a pattern tried at more than 100 places of a long text did not match.
 
 ### v4.0.0.1008
 - **A command made by `@addcommand` whose softcode deletes this same command crashed the server.** The game then restarted with the last saved database. Only #1 can write such a softcode, but any player who typed the command triggered the crash.
