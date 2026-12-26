@@ -211,6 +211,532 @@ void html_escape(const char *src, char *dest, char **destp)
 }
 
 /**
+ * @brief A message that is being delivered to an object, and those around it
+ */
+typedef struct
+{
+	dbref target;		/*!< Object that receives the message */
+	dbref sender;		/*!< Object that sends it */
+	int key;			/*!< Flags MSG_* */
+	int herekey;		/*!< Those of the flags that tell its kind: speech, movement, presence */
+	char *msg;			/*!< Message */
+	char *msg_ns;		/*!< Message with the NOSPOOF header, NULL without MSG_ME */
+	dbref targetloc;	/*!< Place where the target is */
+	bool will_send;		/*!< Can the target perceive the sender? */
+	bool has_neighbors; /*!< Does the target have a location? */
+	bool is_audible;	/*!< Is the target AUDIBLE? */
+} NOTICE;
+
+/**
+ * @brief Tell if an object can perceive the sender of a message
+ *
+ * @param notice	Message
+ * @param listener	Object
+ * @return bool
+ */
+static bool can_perceive(const NOTICE *notice, dbref listener)
+{
+	int key = notice->key, herekey = notice->herekey; /* Used by the macro */
+
+	return OK_To_Send(notice->sender, listener);
+}
+
+/**
+ * @brief Make the text of a message
+ *
+ * @param format	Printf-style format string (NULL means first vararg is message)
+ * @param ap		Variable argument list
+ * @return char*	Text, to be freed by the caller, or NULL if there is none
+ */
+static char *format_message(const char *format, va_list ap)
+{
+	char *msg = NULL;
+	va_list ap_copy;
+
+	va_copy(ap_copy, ap);
+
+	if (format && *format)
+	{
+		msg = XMALLOC(LBUF_SIZE, "msg");
+		XVSNPRINTF(msg, LBUF_SIZE, format, ap_copy);
+	}
+	else
+	{
+		char *s = va_arg(ap_copy, char *);
+
+		if (s)
+		{
+			msg = XMALLOC(LBUF_SIZE, "msg");
+			XSTRNCPY(msg, s, LBUF_SIZE - 1);
+		}
+	}
+
+	va_end(ap_copy);
+	return msg;
+}
+
+/**
+ * @brief Add the NOSPOOF header to a message, if the target wants it
+ *
+ * @param target	Object that receives the message
+ * @param sender	Object that sends it
+ * @param msg		Message
+ * @return char*	Message with its header, to be freed by the caller
+ */
+static char *add_nospoof(dbref target, dbref sender, const char *msg)
+{
+	char *buff = XMALLOC(LBUF_SIZE, "msg_ns"), *bp = buff;
+
+	if (Nospoof(target) && (target != sender) && (target != mushstate.curr_enactor) && (target != mushstate.curr_player))
+	{
+		if (sender != Owner(sender))
+		{
+			if (sender != mushstate.curr_enactor)
+			{
+				XSAFESPRINTF(buff, &bp, "[%s(#%d){%s}<-(#%d)] ", Name(sender), sender, Name(Owner(sender)), mushstate.curr_enactor);
+			}
+			else
+			{
+				XSAFESPRINTF(buff, &bp, "[%s(#%d){%s}] ", Name(sender), sender, Name(Owner(sender)));
+			}
+		}
+		else if (sender != mushstate.curr_enactor)
+		{
+			XSAFESPRINTF(buff, &bp, "[%s(#%d)<-(#%d)] ", Name(sender), sender, mushstate.curr_enactor);
+		}
+		else
+		{
+			XSAFESPRINTF(buff, &bp, "[%s(#%d)] ", Name(sender), sender);
+		}
+	}
+
+	XSAFELBSTR((char *)msg, buff, &bp);
+	return buff;
+}
+
+/**
+ * @brief Send a message to the connections of a player
+ *
+ * @param notice Message
+ */
+static void send_to_player(const NOTICE *notice)
+{
+	dbref player = notice->target;
+
+	if (mushconf.have_pueblo && (notice->key & MSG_HTML))
+	{
+		raw_notify_html(player, NULL, notice->msg_ns);
+	}
+	else if (mushconf.have_pueblo && Html(player))
+	{
+		char *escaped = XMALLOC(LBUF_SIZE, "escaped");
+
+		html_escape(notice->msg_ns, escaped, 0);
+		raw_notify(player, NULL, escaped);
+		XFREE(escaped);
+	}
+	else
+	{
+		raw_notify(player, NULL, notice->msg_ns);
+	}
+}
+
+/**
+ * @brief Send the message heard by a puppet to its owner
+ *
+ * The owner does not see it when they are in the same place, unless the key has
+ * MSG_PUP_ALWAYS. The criteria for a redirection are the normal conditions for
+ * hearing, not conditions based on who the target of the redirection is. Use of
+ * raw_notify() means that recursion is avoided.
+ *
+ * @param notice Message
+ */
+static void send_to_puppet_owner(const NOTICE *notice)
+{
+	dbref puppet = notice->target, owner = Owner(puppet);
+	char *buff = NULL, *bp = NULL;
+
+	if (!Puppet(puppet) || (puppet == owner))
+	{
+		return;
+	}
+
+	if (!(notice->key & MSG_PUP_ALWAYS) && ((notice->targetloc == Location(owner)) || (notice->targetloc == owner)))
+	{
+		return;
+	}
+
+	buff = bp = XMALLOC(LBUF_SIZE, "buff");
+	safe_name(puppet, buff, &bp);
+	XSAFESTRNCAT(buff, &bp, "> ", 2, LBUF_SIZE);
+	XSAFELBSTR(notice->msg_ns, buff, &bp);
+
+	if (H_Redirect(puppet))
+	{
+		NUMBERTAB *np = (NUMBERTAB *)nhashfind(puppet, &mushstate.redir_htab);
+
+		if (np && Good_obj(np->num))
+		{
+			raw_notify(Owner(np->num), NULL, buff);
+		}
+	}
+	else
+	{
+		raw_notify(owner, NULL, buff);
+	}
+
+	XFREE(buff);
+}
+
+/**
+ * @brief Compare a message with the \@listen of the target
+ *
+ * @param notice	Message
+ * @param args		Texts matched, to be freed by the caller if there is a match
+ * @return bool
+ */
+static bool match_listen(const NOTICE *notice, char *args[])
+{
+	dbref aowner = NOTHING;
+	int aflags = 0, alen = 0, matched = 0;
+	char *pattern = atr_get(notice->target, A_LISTEN, &aowner, &aflags, &alen);
+
+	if (*pattern)
+	{
+		if (aflags & AF_REGEXP)
+		{
+			matched = regexp_match(pattern, notice->msg, (aflags & AF_CASE) ? 0 : PCRE2_CASELESS, args, NUM_ENV_VARS);
+		}
+		else
+		{
+			matched = wild(pattern, notice->msg, args, NUM_ENV_VARS);
+		}
+	}
+
+	XFREE(pattern);
+	return matched != 0;
+}
+
+/**
+ * @brief Run the actions of an object that hears a message: \@ahear, \@amhear,
+ *        \@aahear and the ^-listens
+ *
+ * @param notice Message
+ * @return true if the message matches the \@listen of the object
+ */
+static bool hear_message(const NOTICE *notice)
+{
+	dbref target = notice->target, sender = notice->sender;
+	char *args[NUM_ENV_VARS];
+	bool matched = false;
+
+	if (!notice->will_send || !(notice->key & (MSG_ME | MSG_INV_L)) || Halted(target) || (isPlayer(target) && !mushconf.player_listen))
+	{
+		return false;
+	}
+
+	matched = H_Listen(target) && match_listen(notice, args);
+
+	if ((notice->key & MSG_ME) && (matched || Monitor(target)) && could_doit(sender, target, A_LUSE))
+	{
+		if (matched)
+		{
+			int nargs = NUM_ENV_VARS;
+
+			while (nargs && (!args[nargs - 1] || !*args[nargs - 1]))
+			{
+				nargs--;
+			}
+
+			did_it(sender, target, A_NULL, NULL, A_NULL, NULL, (sender != target) ? A_AHEAR : A_AMHEAR, 0, args, nargs, 0);
+			did_it(sender, target, A_NULL, NULL, A_NULL, NULL, A_AAHEAR, 0, args, nargs, 0);
+		}
+
+		if ((sender != target) && Monitor(target))
+		{
+			(void)atr_match(target, sender, AMATCH_LISTEN, notice->msg, notice->msg, 0);
+		}
+	}
+
+	if (matched)
+	{
+		for (int i = 0; i < NUM_ENV_VARS; i++)
+		{
+			XFREE(args[i]);
+		}
+	}
+
+	return matched;
+}
+
+/**
+ * @brief Tell if the target lets a message out: its \@filter does not match
+ *
+ * @param notice Message
+ * @return bool
+ */
+static bool passes_filter(const NOTICE *notice)
+{
+	return check_filter(notice->target, notice->sender, A_FILTER, notice->msg);
+}
+
+/**
+ * @brief Add the \@prefix of the target to a message that leaves it
+ *
+ * @param notice	Message
+ * @param named		Without a \@prefix, tell where the message comes from?
+ * @return char*	Message with its prefix, to be freed by the caller
+ */
+static char *add_exit_prefix(const NOTICE *notice, bool named)
+{
+	char *dflt = named ? dflt_from_msg(notice->sender, notice->target) : NULL;
+	char *buff = add_prefix(notice->target, notice->sender, A_PREFIX, notice->msg, named ? dflt : "");
+
+	XFREE(dflt);
+	return buff;
+}
+
+/**
+ * @brief Deliver a message to the members of the \@forwardlist
+ *
+ * No presence control is done on forwarders; if the target can get it, so can they.
+ *
+ * @param notice Message
+ */
+static void send_to_forwardlist(const NOTICE *notice)
+{
+	FWDLIST *fp = NULL;
+	char *buff = NULL;
+
+	if (!Audible(notice->target) || !H_Fwdlist(notice->target) || !passes_filter(notice))
+	{
+		return;
+	}
+
+	buff = add_exit_prefix(notice, true);
+	fp = fwdlist_get(notice->target);
+
+	if (fp && (fp->count > 0))
+	{
+		/* The softcode of those who receive the message can change the list */
+		int count = fp->count;
+		int *recips = XMALLOC(count * sizeof(int), "recips");
+
+		XMEMCPY(recips, fp->data, count * sizeof(int));
+
+		for (int i = 0; i < count; i++)
+		{
+			if (Good_obj(recips[i]) && (recips[i] != notice->target))
+			{
+				notify_check(recips[i], notice->sender, MSG_ME | MSG_F_UP | MSG_F_CONTENTS | MSG_S_INSIDE, NULL, buff);
+			}
+		}
+
+		XFREE(recips);
+	}
+
+	XFREE(buff);
+}
+
+/**
+ * @brief Deliver a message through an exit
+ *
+ * If the exit can get it, we don't do further checking for whatever is beyond it.
+ * Otherwise we have to continue checking.
+ *
+ * @param notice	Message
+ * @param exit		Exit
+ * @param msg		Message, with the prefix of the target if it needs one
+ */
+static void send_through_exit(const NOTICE *notice, dbref exit, const char *msg)
+{
+	char *buff = add_prefix(exit, notice->target, A_PREFIX, msg, "From a distance,");
+
+	notify_check(Location(exit), notice->sender, MSG_ME | MSG_F_UP | MSG_F_CONTENTS | MSG_S_INSIDE | (can_perceive(notice, exit) ? 0 : notice->herekey), NULL, buff);
+	XFREE(buff);
+}
+
+/**
+ * @brief Deliver a message through the audible exits of the target
+ *
+ * @param notice Message
+ */
+static void send_to_exits(const NOTICE *notice)
+{
+	for (dbref exit = Exits(notice->target); (exit != NOTHING) && (Next(exit) != exit); exit = Next(exit))
+	{
+		if (Audible(exit) && (Location(exit) != notice->target) && check_filter(exit, notice->sender, A_FILTER, notice->msg))
+		{
+			send_through_exit(notice, exit, notice->msg);
+		}
+	}
+}
+
+/**
+ * @brief Deliver a message through the audible exits next to the target
+ *
+ * The target doesn't have to hear the message in order for us to do this.
+ *
+ * @param notice Message
+ */
+static void send_to_neighbor_exits(const NOTICE *notice)
+{
+	/* From inside, we have to add the prefix string of the container */
+	char *prefixed = (notice->key & MSG_S_INSIDE) ? add_exit_prefix(notice, true) : NULL;
+
+	for (dbref exit = Exits(Location(notice->target)); (exit != NOTHING) && (Next(exit) != exit); exit = Next(exit))
+	{
+		dbref recip = Location(exit);
+
+		if (Good_obj(recip) && Audible(exit) && (recip != notice->targetloc) && (recip != notice->target) && check_filter(exit, notice->sender, A_FILTER, notice->msg))
+		{
+			send_through_exit(notice, exit, prefixed ? prefixed : notice->msg);
+		}
+	}
+
+	XFREE(prefixed);
+}
+
+/**
+ * @brief Deliver a message to the objects of a list, except the target and its location
+ *
+ * @param notice	Message
+ * @param first		First object of the list
+ * @param flags		Flags to add
+ * @param msg		Message, with its prefix
+ */
+static void send_to_list(const NOTICE *notice, dbref first, int flags, const char *msg)
+{
+	for (dbref obj = first; (obj != NOTHING) && (Next(obj) != obj); obj = Next(obj))
+	{
+		if ((obj != notice->target) && (obj != notice->targetloc))
+		{
+			notify_check(obj, notice->sender, MSG_ME | MSG_F_DOWN | MSG_S_OUTSIDE | flags | notice->herekey, NULL, msg);
+		}
+	}
+}
+
+/**
+ * @brief Deliver a message to the contents of the target
+ *
+ * @param notice Message
+ */
+static void send_to_contents(const NOTICE *notice)
+{
+	/* No prefix if the message doesn't come from outside */
+	char *prefixed = (notice->key & MSG_S_OUTSIDE) ? add_prefix(notice->target, notice->sender, A_INPREFIX, notice->msg, "") : NULL;
+
+	send_to_list(notice, Contents(notice->target), mushconf.have_pueblo ? (notice->key & MSG_HTML) : 0, prefixed ? prefixed : notice->msg);
+	XFREE(prefixed);
+}
+
+/**
+ * @brief Deliver a message to the neighbors of the target
+ *
+ * @param notice Message
+ */
+static void send_to_neighbors(const NOTICE *notice)
+{
+	char *prefixed = (notice->key & MSG_S_INSIDE) ? add_exit_prefix(notice, false) : NULL;
+
+	send_to_list(notice, Contents(notice->targetloc), 0, prefixed ? prefixed : notice->msg);
+	XFREE(prefixed);
+}
+
+/**
+ * @brief Deliver a message to the container of the target
+ *
+ * @param notice Message
+ */
+static void send_to_container(const NOTICE *notice)
+{
+	char *prefixed = (notice->key & MSG_S_INSIDE) ? add_exit_prefix(notice, true) : NULL;
+
+	notify_check(notice->targetloc, notice->sender, MSG_ME | MSG_F_UP | MSG_S_INSIDE | notice->herekey, NULL, prefixed ? prefixed : notice->msg);
+	XFREE(prefixed);
+}
+
+/**
+ * @brief Deliver a message to the target, then to those who hear it through the target
+ *
+ * @param notice Message
+ */
+static void deliver_message(NOTICE *notice)
+{
+	dbref target = notice->target;
+	int key = notice->key;
+	bool listens = false;
+
+	if (notice->will_send && (key & MSG_ME) && isPlayer(target))
+	{
+		send_to_player(notice);
+	}
+
+	if (!isPlayer(target) && !isThing(target) && !isRoom(target))
+	{
+		return;
+	}
+
+	/* In a pipe, the other objects receive the message too */
+	if (notice->will_send && mushstate.inpipe && !isPlayer(target))
+	{
+		raw_notify(target, NULL, notice->msg_ns);
+	}
+
+	notice->has_neighbors = Has_location(target);
+	notice->targetloc = where_is(target);
+	notice->is_audible = Audible(target);
+
+	if (notice->will_send && (key & MSG_ME))
+	{
+		send_to_puppet_owner(notice);
+	}
+
+	/*
+	 * The evaluations below start with an empty set of global registers. A call to
+	 * save_global_regs() would not empty them.
+	 */
+	GDATA *preserve = mushstate.rdata;
+
+	mushstate.rdata = NULL;
+	listens = hear_message(notice);
+
+	if (notice->will_send && (key & MSG_FWDLIST))
+	{
+		send_to_forwardlist(notice);
+	}
+
+	if (notice->will_send && (key & MSG_INV_EXITS))
+	{
+		send_to_exits(notice);
+	}
+
+	if (notice->has_neighbors && ((key & MSG_NBR_EXITS) || ((key & MSG_NBR_EXITS_A) && notice->is_audible)))
+	{
+		send_to_neighbor_exits(notice);
+	}
+
+	if (notice->will_send && ((key & MSG_INV) || ((key & MSG_INV_L) && (listens || Bouncer(target)) && check_filter(target, notice->sender, A_INFILTER, notice->msg))))
+	{
+		send_to_contents(notice);
+	}
+
+	if (notice->has_neighbors && ((key & MSG_NBR) || ((key & MSG_NBR_A) && notice->is_audible && passes_filter(notice))))
+	{
+		send_to_neighbors(notice);
+	}
+
+	if (notice->has_neighbors && ((key & MSG_LOC) || ((key & MSG_LOC_A) && notice->is_audible && passes_filter(notice))))
+	{
+		send_to_container(notice);
+	}
+
+	/* It should be empty, but empty it just in case */
+	free_gdata(mushstate.rdata);
+	mushstate.rdata = preserve;
+}
+
+/**
  * @brief Internal notification with va_list parameter
  *
  * Delivers messages to objects with optional nospoof, forwarding, listening,
@@ -228,552 +754,30 @@ void html_escape(const char *src, char *dest, char **destp)
  */
 void _notify_check_va(dbref target, dbref sender, int key, const char *format, va_list ap)
 {
-	char *msg = XMALLOC(LBUF_SIZE, "msg");
-	char *msg_ns, *mp, *tbuff, *tp, *buff;
-	char *args[NUM_ENV_VARS];
-	dbref aowner, targetloc, recip, obj;
-	int i, nargs, aflags, alen, has_neighbors, pass_listen, herekey;
-	int check_listens, pass_uselock, is_audible, will_send;
-	FWDLIST *fp;
-	NUMBERTAB *np;
-	GDATA *preserve;
+	NOTICE notice = {.target = target, .sender = sender, .key = key, .herekey = key & (MSG_SPEECH | MSG_MOVE | MSG_PRESENCE), .targetloc = NOTHING};
 
-	/*
-	 * Allow callers to pass a NULL format string and supply the message as the
-	 * first vararg (matches raw_notify()/notify_except behavior). Previously we
-	 * returned early, dropping all such notifications (e.g., the notify() macro
-	 * which passes format=NULL), so help/listcommands output never reached the
-	 * client.
-	 */
-	if (!format || !(*format))
+	if (!Good_obj(target) || !(notice.msg = format_message(format, ap)))
 	{
-		va_list ap_copy;
-		va_copy(ap_copy, ap);
-		char *s = va_arg(ap_copy, char *);
-		va_end(ap_copy);
-
-		if (s)
-		{
-			XSTRNCPY(msg, s, LBUF_SIZE - 1);
-		}
-		else
-		{
-			XFREE(msg);
-			return;
-		}
-	}
-	else
-	{
-		va_list ap_copy;
-		va_copy(ap_copy, ap);
-		XVSNPRINTF(msg, LBUF_SIZE, format, ap_copy);
-		va_end(ap_copy);
-	}
-
-	/*
-	 * If speaker is invalid or message is empty, just exit
-	 */
-
-	if (!Good_obj(target) || !msg)
-	{
-		XFREE(msg);
 		return;
 	}
 
-	/*
-	 * Enforce a recursion limit
-	 */
 	mushstate.ntfy_nest_lev++;
 
-	if (mushstate.ntfy_nest_lev >= mushconf.ntfy_nest_lim)
+	if (mushstate.ntfy_nest_lev < mushconf.ntfy_nest_lim)
 	{
-		mushstate.ntfy_nest_lev--;
-		XFREE(msg);
-		return;
+		if (key & MSG_ME)
+		{
+			notice.msg_ns = add_nospoof(target, sender, notice.msg);
+		}
+
+		s_Accessed(target);
+		notice.will_send = can_perceive(&notice, target);
+		deliver_message(&notice);
+		XFREE(notice.msg_ns);
 	}
-
-	/*
-	 * If we want NOSPOOF output, generate it.  It is only needed if we
-	 * are sending the message to the target object
-	 */
-
-	if (key & MSG_ME)
-	{
-		mp = msg_ns = XMALLOC(LBUF_SIZE, "msg_ns");
-
-		if (Nospoof(target) && (target != sender) && (target != mushstate.curr_enactor) && (target != mushstate.curr_player))
-		{
-			if (sender != Owner(sender))
-			{
-				if (sender != mushstate.curr_enactor)
-				{
-					XSAFESPRINTF(msg_ns, &mp, "[%s(#%d){%s}<-(#%d)] ", Name(sender), sender, Name(Owner(sender)), mushstate.curr_enactor);
-				}
-				else
-				{
-					XSAFESPRINTF(msg_ns, &mp, "[%s(#%d){%s}] ", Name(sender), sender, Name(Owner(sender)));
-				}
-			}
-			else if (sender != mushstate.curr_enactor)
-			{
-				XSAFESPRINTF(msg_ns, &mp, "[%s(#%d)<-(#%d)] ", Name(sender), sender, mushstate.curr_enactor);
-			}
-			else
-			{
-				XSAFESPRINTF(msg_ns, &mp, "[%s(#%d)] ", Name(sender), sender);
-			}
-		}
-
-		XSAFELBSTR(msg, msg_ns, &mp);
-	}
-	else
-	{
-		msg_ns = NULL;
-	}
-
-	/*
-	 * msg contains the raw message, msg_ns contains the NOSPOOFed msg
-	 */
-	s_Accessed(target);
-	check_listens = Halted(target) ? 0 : 1;
-	herekey = key & (MSG_SPEECH | MSG_MOVE | MSG_PRESENCE);
-	will_send = OK_To_Send(sender, target);
-
-	switch (Typeof(target))
-	{
-	case TYPE_PLAYER:
-		if (will_send)
-		{
-			if (!mushconf.have_pueblo)
-			{
-				if (key & MSG_ME)
-				{
-					raw_notify(target, NULL, msg_ns);
-				}
-			}
-			else
-			{
-				if (key & MSG_ME)
-				{
-					if (key & MSG_HTML)
-					{
-						raw_notify_html(target, NULL, msg_ns);
-					}
-					else
-					{
-						if (Html(target))
-						{
-							char *msg_ns_escaped;
-							msg_ns_escaped = XMALLOC(LBUF_SIZE, "msg_ns_escaped");
-							html_escape(msg_ns, msg_ns_escaped, 0);
-							raw_notify(target, NULL, msg_ns_escaped);
-							XFREE(msg_ns_escaped);
-						}
-						else
-						{
-							raw_notify(target, NULL, msg_ns);
-						}
-					}
-				}
-			}
-
-			if (!mushconf.player_listen)
-			{
-				check_listens = 0;
-			}
-		}
-		//[[fallthrough]];
-		__attribute__((fallthrough));
-	case TYPE_THING:
-	case TYPE_ROOM:
-
-		/*
-		 * If we're in a pipe, objects can receive raw_notify if
-		 * they're not a player (players were already notified
-		 * above).
-		 */
-		if (mushstate.inpipe && !isPlayer(target) && will_send)
-		{
-			raw_notify(target, NULL, msg_ns);
-		}
-
-		/*
-		 * Forward puppet message if it is for me
-		 */
-		has_neighbors = Has_location(target);
-		targetloc = where_is(target);
-		is_audible = Audible(target);
-
-		if (will_send && (key & MSG_ME) && Puppet(target) && (target != Owner(target)) && ((key & MSG_PUP_ALWAYS) || ((targetloc != Location(Owner(target))) && (targetloc != Owner(target)))))
-		{
-			tp = tbuff = XMALLOC(LBUF_SIZE, "tbuff");
-			safe_name(target, tbuff, &tp);
-			XSAFESTRNCAT(tbuff, &tp, (char *)"> ", 2, LBUF_SIZE);
-			XSAFELBSTR(msg_ns, tbuff, &tp);
-
-			/*
-			 * Criteria for redirection of a puppet is based on
-			 * the "normal" conditions for hearing and not
-			 * conditions based on who the target of the
-			 * redirection. Use of raw_notify() means that
-			 * recursion is avoided.
-			 */
-			if (H_Redirect(target))
-			{
-				np = (NUMBERTAB *)nhashfind(target, &mushstate.redir_htab);
-
-				if (np && Good_obj(np->num))
-				{
-					raw_notify(Owner(np->num), NULL, tbuff);
-				}
-			}
-			else
-			{
-				raw_notify(Owner(target), NULL, tbuff);
-			}
-
-			XFREE(tbuff);
-		}
-
-		/*
-		 * Make sure that we're passing an empty set of global
-		 * registers to the evaluations we are going to run. We are
-		 * specifically not calling a save, since that doesn't empty
-		 * the registers.
-		 */
-		preserve = mushstate.rdata;
-		mushstate.rdata = NULL;
-		/*
-		 * Check for @Listen match if it will be useful
-		 */
-		pass_listen = 0;
-		nargs = 0;
-
-		if (will_send && check_listens && (key & (MSG_ME | MSG_INV_L)) && H_Listen(target))
-		{
-			tp = atr_get(target, A_LISTEN, &aowner, &aflags, &alen);
-
-			if (*tp && ((!(aflags & AF_REGEXP) && wild(tp, msg, args, NUM_ENV_VARS)) || ((aflags & AF_REGEXP) && regexp_match(tp, msg, ((aflags & AF_CASE) ? 0 : PCRE2_CASELESS), args, NUM_ENV_VARS))))
-			{
-				for (nargs = NUM_ENV_VARS; nargs && (!args[nargs - 1] || !(*args[nargs - 1])); nargs--)
-					;
-
-				pass_listen = 1;
-			}
-
-			XFREE(tp);
-		}
-
-		/*
-		 * If we matched the @listen or are monitoring, check the * *
-		 * USE lock
-		 */
-		pass_uselock = 0;
-
-		if (will_send && (key & MSG_ME) && check_listens && (pass_listen || Monitor(target)))
-		{
-			pass_uselock = could_doit(sender, target, A_LUSE);
-		}
-
-		/*
-		 * Process AxHEAR if we pass LISTEN, USElock and it's for me
-		 */
-
-		if (will_send && (key & MSG_ME) && pass_listen && pass_uselock)
-		{
-			if (sender != target)
-				did_it(sender, target, A_NULL, NULL, A_NULL, NULL, A_AHEAR, 0, args, nargs, 0);
-			else
-				did_it(sender, target, A_NULL, NULL, A_NULL, NULL, A_AMHEAR, 0, args, nargs, 0);
-
-			did_it(sender, target, A_NULL, NULL, A_NULL, NULL, A_AAHEAR, 0, args, nargs, 0);
-		}
-
-		/*
-		 * Get rid of match arguments. We don't need them any more
-		 */
-
-		if (pass_listen)
-		{
-			/* Not only nargs: it does not count the empty ones at the end */
-			for (i = 0; i < NUM_ENV_VARS; i++)
-			{
-				XFREE(args[i]);
-			}
-		}
-
-		/*
-		 * Process ^-listens if for me, MONITOR, and we pass UseLock
-		 */
-
-		if (will_send && (key & MSG_ME) && pass_uselock && (sender != target) && Monitor(target))
-		{
-			(void)atr_match(target, sender, AMATCH_LISTEN, msg, msg, 0);
-		}
-
-		/*
-		 * Deliver message to forwardlist members. No presence
-		 * control is done on forwarders; if the target can get it,
-		 * so can they.
-		 */
-
-		if (will_send && (key & MSG_FWDLIST) && Audible(target) && H_Fwdlist(target) && check_filter(target, sender, A_FILTER, msg))
-		{
-			tbuff = dflt_from_msg(sender, target);
-			buff = add_prefix(target, sender, A_PREFIX, msg, tbuff);
-			XFREE(tbuff);
-			fp = fwdlist_get(target);
-
-			if (fp && (fp->count > 0))
-			{
-				/* The softcode of those who receive the message can change the list */
-				int count = fp->count;
-				int *recips = XMALLOC(count * sizeof(int), "recips");
-
-				XMEMCPY(recips, fp->data, count * sizeof(int));
-
-				for (i = 0; i < count; i++)
-				{
-					recip = recips[i];
-
-					if (!Good_obj(recip) || (recip == target))
-					{
-						continue;
-					}
-
-					notify_check(recip, sender, (MSG_ME | MSG_F_UP | MSG_F_CONTENTS | MSG_S_INSIDE), NULL, buff);
-				}
-
-				XFREE(recips);
-			}
-
-			XFREE(buff);
-		}
-
-		/*
-		 * Deliver message through audible exits. If the exit can get
-		 * it, we don't do further checking for whatever is beyond
-		 * it. Otherwise we have to continue checking.
-		 */
-
-		if (will_send && (key & MSG_INV_EXITS))
-		{
-			for (obj = Exits(target); (obj != NOTHING) && (Next(obj) != obj); obj = Next(obj))
-			{
-				recip = Location(obj);
-
-				if (Audible(obj) && ((recip != target) && check_filter(obj, sender, A_FILTER, msg)))
-				{
-					buff = add_prefix(obj, target, A_PREFIX, msg, "From a distance,");
-					notify_check(recip, sender, MSG_ME | MSG_F_UP | MSG_F_CONTENTS | MSG_S_INSIDE | (OK_To_Send(sender, obj) ? 0 : herekey), NULL, buff);
-					XFREE(buff);
-				}
-			}
-		}
-
-		/*
-		 * Deliver message through neighboring audible exits. Note
-		 * that the target doesn't have to hear it in order for us to
-		 * do this check. If the exit can get it, we don't do further
-		 * checking for whatever is beyond it. Otherwise we have to
-		 * continue checking.
-		 */
-
-		if (has_neighbors && ((key & MSG_NBR_EXITS) || ((key & MSG_NBR_EXITS_A) && is_audible)))
-		{
-			/*
-			 * If from inside, we have to add the prefix string
-			 * of the container.
-			 */
-			if (key & MSG_S_INSIDE)
-			{
-				tbuff = dflt_from_msg(sender, target);
-				buff = add_prefix(target, sender, A_PREFIX, msg, tbuff);
-				XFREE(tbuff);
-			}
-			else
-			{
-				buff = msg;
-			}
-
-			for (obj = Exits(Location(target)); (obj != NOTHING) && (Next(obj) != obj); obj = Next(obj))
-			{
-				recip = Location(obj);
-
-				if (Good_obj(recip) && Audible(obj) && (recip != targetloc) && (recip != target) && check_filter(obj, sender, A_FILTER, msg))
-				{
-					tbuff = add_prefix(obj, target, A_PREFIX, buff, "From a distance,");
-					notify_check(recip, sender, MSG_ME | MSG_F_UP | MSG_F_CONTENTS | MSG_S_INSIDE | (OK_To_Send(sender, obj) ? 0 : herekey), NULL, tbuff);
-					XFREE(tbuff);
-				}
-			}
-
-			if (key & MSG_S_INSIDE)
-			{
-				XFREE(buff);
-			}
-		}
-
-		if (Bouncer(target))
-		{
-			pass_listen = 1;
-		}
-
-		/*
-		 * Deliver message to contents only if target passes check.
-		 * But things within it must still pass the check.
-		 */
-
-		if (will_send && ((key & MSG_INV) || ((key & MSG_INV_L) && pass_listen && check_filter(target, sender, A_INFILTER, msg))))
-		{
-			/*
-			 * Don't prefix the message if we were given the
-			 * MSG_NOPREFIX key.
-			 */
-			if (key & MSG_S_OUTSIDE)
-			{
-				buff = add_prefix(target, sender, A_INPREFIX, msg, "");
-			}
-			else
-			{
-				buff = msg;
-			}
-
-			for (obj = Contents(target); (obj != NOTHING) && (Next(obj) != obj); obj = Next(obj))
-			{
-				if (obj != target)
-				{
-					if (mushconf.have_pueblo == 1)
-					{
-						notify_check(obj, sender, MSG_ME | MSG_F_DOWN | MSG_S_OUTSIDE | (key & MSG_HTML) | herekey, NULL, buff);
-					}
-					else
-					{
-						notify_check(obj, sender, MSG_ME | MSG_F_DOWN | MSG_S_OUTSIDE | herekey, NULL, buff);
-					}
-				}
-			}
-
-			if (key & MSG_S_OUTSIDE)
-			{
-				XFREE(buff);
-			}
-		}
-
-		/*
-		 * Deliver message to neighbors
-		 */
-
-		if (has_neighbors && ((key & MSG_NBR) || ((key & MSG_NBR_A) && is_audible && check_filter(target, sender, A_FILTER, msg))))
-		{
-			if (key & MSG_S_INSIDE)
-			{
-				buff = add_prefix(target, sender, A_PREFIX, msg, "");
-			}
-			else
-			{
-				buff = msg;
-			}
-
-			for (obj = Contents(targetloc); (obj != NOTHING) && (Next(obj) != obj); obj = Next(obj))
-			{
-				if ((obj != target) && (obj != targetloc))
-				{
-					notify_check(obj, sender, MSG_ME | MSG_F_DOWN | MSG_S_OUTSIDE | herekey, NULL, buff);
-				}
-			}
-
-			if (key & MSG_S_INSIDE)
-			{
-				XFREE(buff);
-			}
-		}
-
-		/*
-		 * Deliver message to container
-		 */
-
-		if (has_neighbors && ((key & MSG_LOC) || ((key & MSG_LOC_A) && is_audible && check_filter(target, sender, A_FILTER, msg))))
-		{
-			if (key & MSG_S_INSIDE)
-			{
-				tbuff = dflt_from_msg(sender, target);
-				buff = add_prefix(target, sender, A_PREFIX, msg, tbuff);
-				XFREE(tbuff);
-			}
-			else
-			{
-				buff = msg;
-			}
-
-			notify_check(targetloc, sender, MSG_ME | MSG_F_UP | MSG_S_INSIDE | herekey, NULL, buff);
-
-			if (key & MSG_S_INSIDE)
-			{
-				XFREE(buff);
-			}
-		}
-
-		/*
-		 * mushstate.rdata should be empty, but empty it just in case
-		 */
-
-		if (mushstate.rdata)
-		{
-			for (int z = 0; z < mushstate.rdata->q_alloc; z++)
-			{
-				if (mushstate.rdata->q_regs[z])
-					XFREE(mushstate.rdata->q_regs[z]);
-			}
-
-			for (int z = 0; z < mushstate.rdata->xr_alloc; z++)
-			{
-				if (mushstate.rdata->x_names[z])
-					XFREE(mushstate.rdata->x_names[z]);
-
-				if (mushstate.rdata->x_regs[z])
-					XFREE(mushstate.rdata->x_regs[z]);
-			}
-
-			if (mushstate.rdata->q_regs)
-			{
-				XFREE(mushstate.rdata->q_regs);
-			}
-
-			if (mushstate.rdata->q_lens)
-			{
-				XFREE(mushstate.rdata->q_lens);
-			}
-
-			if (mushstate.rdata->x_names)
-			{
-				XFREE(mushstate.rdata->x_names);
-			}
-
-			if (mushstate.rdata->x_regs)
-			{
-				XFREE(mushstate.rdata->x_regs);
-			}
-
-			if (mushstate.rdata->x_lens)
-			{
-				XFREE(mushstate.rdata->x_lens);
-			}
-
-			XFREE(mushstate.rdata);
-		}
-
-		mushstate.rdata = preserve;
-	}
-
-	if (msg_ns)
-	{
-		XFREE(msg_ns);
-	}
-
-	XFREE(msg);
 
 	mushstate.ntfy_nest_lev--;
+	XFREE(notice.msg);
 }
 
 /**

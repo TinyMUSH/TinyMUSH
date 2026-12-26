@@ -2902,6 +2902,123 @@ suspect_site 127.246.5.0/24
     server.stop()
 
 
+def test_delivery(new_server, checks):
+    """Who hears a message, and with which prefix: places, exits, puppets, filters, nospoof."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 1000000\n")
+    server.start()
+    wizard, joe, ann = players(server, "Joe", "Ann")  # 2 and 3
+
+    def expect(name, command, joe_hears, ann_hears, client=wizard):
+        joe.run("@@ nothing")
+        ann.run("@@ nothing")
+        own = client.run(command)
+
+        for who, listener, expected in (("Joe", joe, joe_hears), ("Ann", ann, ann_hears)):
+            found = ((own if listener is client else "") + listener.run("@@ nothing")).replace("\r", "")
+            found = re.sub(r"<done \d+>\n", "", found).strip("\n").split("\n")
+            checks.check(f"{name}: {who}", found == ([expected] if isinstance(expected, str) else expected), repr(found))
+
+    for command in ("@dig Hall", "@create Box", "@create Pet", "drop Box", "@chown Pet=*Joe", "drop Pet",  # 4, 5, 6
+                    "@open north=#4", "@tel me=#4", "@open south=#0", "@tel me=#0",  # 7, 8
+                    "@set Box=ENTER_OK", "@tel *Ann=#4"):
+        wizard.run(command)
+
+    # Exits, from one room to the other
+    expect("room", "@emit one", "one", "")
+    wizard.run("@set north=AUDIBLE")
+    wizard.run("@set here=AUDIBLE")
+    expect("audible exit and room", "@emit three", "three", "From a distance, three")
+    wizard.run("@prefix north=From %n in [name(#0)]:")
+    expect("@prefix of an exit", "@emit four", "four", "From Limbo in Limbo: four")
+    wizard.run("@filter north=*secret*,*quiet*")
+    expect("@filter of an exit", "@emit a quiet word", "a quiet word", "")
+    wizard.run("@filter north=")
+    wizard.run("@set north=!AUDIBLE")
+
+    # In an object, and out of it
+    wizard.run("@tel *Ann=Box")
+    expect("closed box", "@emit five", "five", "")
+    wizard.run("@listen Box=*")
+    expect("@listen", "@emit six", "six", "six")
+    wizard.run("@inprefix Box=Outside,")
+    expect("@inprefix", "@emit seven", "seven", "Outside, seven")
+    wizard.run("@infilter Box=*eight*")
+    expect("@infilter", "@emit eight", "eight", "")
+    wizard.run("@infilter Box=")
+    wizard.run("@listen Box=")
+    wizard.run("@set Box=BOUNCE")
+    expect("BOUNCE", "@emit nine", "nine", "Outside, nine")
+    wizard.run("@set Box=!BOUNCE")
+    expect("inside", "@emit ten", "", "ten", ann)
+    wizard.run("@set Box=AUDIBLE")
+    expect("inside an audible object", "@emit eleven", "eleven", "eleven", ann)
+    wizard.run("@prefix Box=Through the wall,")
+    expect("@prefix", "@emit twelve", "Through the wall, twelve", "twelve", ann)
+    wizard.run("@filter Box=t*n")
+    expect("@filter", "@emit thirteen", "", "thirteen", ann)
+    wizard.run("@set Box/FILTER=regexp")
+    wizard.run("@filter Box=^f.*teen$")
+    expect("@filter, regexp", "@emit fourteen", "", "fourteen", ann)
+    expect("@filter, regexp that does not match", "@emit a fourteen", "Through the wall, a fourteen", "a fourteen", ann)
+    wizard.run("@filter Box=")
+
+    # A list of others
+    wizard.run("@tel *Ann=#4")
+    wizard.run("@set Box=MONITOR")
+    wizard.run("@forwardlist Box=#3")
+    expect("@forwardlist", "@pemit Box=fifteen", "", "Through the wall, fifteen")
+    wizard.run("@forwardlist Box=")
+
+    # Puppets
+    wizard.run("@set Pet=!HALT")
+    wizard.run("@set Pet=PUPPET")
+    expect("puppet, same room", "@emit sixteen", "sixteen", "")
+    expect("puppet, for itself", "@pemit Pet=seventeen", "Pet> seventeen", "")
+    wizard.run("@tel Pet=#4")
+    expect("puppet, other room", "@emit eighteen", "Pet> eighteen", "eighteen", ann)
+
+    # The origin of the messages
+    wizard.run("@set *Ann=NOSPOOF")
+    expect("nospoof", "@pemit *Ann=nineteen", "", "[Wizard(#1)] nineteen")
+    expect("nospoof, object", "@force/now Box=@pemit #3=twenty", "", "[Box(#5){Wizard}<-(#1)] twenty")
+    expect("nospoof, oneself", "@pemit me=mine", "", "mine", ann)
+
+    # @listen, ^-listens, and their conditions
+    for command in ("@tel Box=#0", "@ahear Box=@pemit #2=a %#: %1", "@amhear Box=@pemit #2=m %1",
+                    "@aahear Box=@pemit #2=aa %1", "&HELLO Box=^*hello*:@pemit #2=monitor <%0|%1>"):
+        wizard.run(command)
+
+    def hears(name, command, expected):
+        joe.run("@@ nothing")
+        wizard.run(command)
+        end = time.time() + 10
+        found = []
+
+        # The commands of objects wait for the next second
+        while time.time() < end and len(found) < len(expected):
+            found += [line for line in joe.run("@@ nothing").replace("\r", "").split("\n") if re.match(r"a |m |aa |monitor", line)]
+            time.sleep(0.05)
+
+        time.sleep(0 if expected else 1.2)
+        found += [line for line in joe.run("@@ nothing").replace("\r", "").split("\n") if re.match(r"a |m |aa |monitor", line)]
+        checks.check(name, sorted(found) == sorted(expected), repr(found))
+
+    wizard.run('@listen Box=* says "*"')
+    hears("@ahear, @aahear and ^", "say hello all", ["a #1: hello all", "aa hello all", 'monitor <Wizard says "| all">'])
+    hears("@amhear", "@force/now Box=@emit x says \"one more\"", ["m one more", "aa one more"])
+    wizard.run("@lock/use Box=#3")
+    hears("use lock", "say hello again", [])
+    wizard.run("@unlock/use Box")
+    wizard.run("@set Box=HALT")
+    hears("halted", "say hello again", [])
+
+    for client in (wizard, joe, ann):
+        client.close()
+
+    server.stop()
+
+
 def test_listening(new_server, checks):
     """Pueblo clients, the memory of @listen, and a @forwardlist that changes while it is used."""
     server = new_server("main", start=False)
@@ -4325,6 +4442,7 @@ TESTS = {
     "mcp": test_mcp,
     "sites": test_sites,
     "notify": test_notify,
+    "delivery": test_delivery,
     "listening": test_listening,
     "commandlog": test_command_log,
     "attributes": test_attributes,
