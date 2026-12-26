@@ -983,6 +983,67 @@ def test_memorylist(new_server, checks):
     server.stop()
 
 
+def test_grids(new_server, checks):
+    """The functions on grids: cells filled and emptied, lists of cells, sizes refused, memory."""
+    server = new_server("grids", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def equal(call, expected, client=joe):
+        found = client.run(f"think {call}").rsplit("<done", 1)[0].replace("\r", "").strip("\n")
+        checks.check(call[:90], found == expected, repr(found[:300]))
+
+    equal("[gridsize()] [grid(1,1)]", "0 0 #-1 NO GRID")
+    equal("[gridset(1,1,x)]", "#-1 NO GRID")
+    equal("<[gridmake(2,3,a b c|d e,,|)][gridsize()][grid(,,/,;)]>", "<2 3a/b/c;d/e/>")
+    equal("[gridset(2,3,f)][grid(2,3)][grid(2 1,3 1,/,;)]", "ff/d;c/a")
+    equal("[gridset(3,1,x)] [gridset(1 3,1 4,x)]", "#-1 GOT 1 OUT OF RANGE ERRORS #-1 GOT 2 OUT OF RANGE ERRORS")
+
+    # An emptied cell stays empty, whatever the server stores afterwards
+    long = "z" * 60
+
+    for number, (rows, columns, cells) in enumerate((("1", "1", 1), ("1 2", "1 3", 4), ("1", "", 3), ("", "2", 2), ("", "", 6))):
+        joe.run("think [gridmake(2,3)]")
+        joe.run(f"think [gridset({rows},{columns},{long})]")
+        checks.check(f"cells filled ({rows};{columns})", joe.run("think [grid(,,/,;)]").count(long) == cells)
+        joe.run(f"think [gridset({rows},{columns},)]")
+
+        for name in "abcdefgh":
+            wizard.run(f"think [setx({name}{number},{'Q' * 60})]")
+
+        equal(f"<[grid(,,/,;)]>[null({rows};{columns})]", "<//;//>")
+        equal(f"[gridset({rows},{columns},new)][words(grid())]", str(cells))
+
+    found = wizard.run("think " + "".join(f"%_<{name}{number}>" for number in range(5) for name in "abcdefgh"))
+    checks.check("variables of the other player", found.count("Q" * 60) == 40, repr(found[:300]))
+
+    # Sizes
+    for rows, columns in (("-2", "-3"), ("-1", "5"), ("1001", "1"), ("1", "1001"), ("3", "1431655766"), ("65536", "65537"), ("2147483647", "2147483647")):
+        equal(f"[gridmake({rows},{columns})]", "#-1 INVALID GRID SIZE")
+
+    equal("[gridmake(10,100)][gridsize()]", "10 100")
+    equal("[gridmake(1,1,a b,,|)] [gridmake(1,1,a|b,,|)] [gridsize()]", "#-1 ROW 0 HAS TOO MANY ELEMS #-1 TOO MANY DATA ROWS 0 0")
+    equal("[gridmake(1,2)][gridmake(0,5)][gridsize()]", "0 0")
+
+    def allocations():
+        return int(re.search(r"Total: (\d+) raw allocations", wizard.run("@list raw_memory")).group(1))
+
+    calls = ("[gridmake(2,2,a b|c d,,|)][gridset(1 2,1 2,x)][gridset(1 2,1 2,)][grid(1 2,1 2)][gridmake(1,1,a b,,|)][gridmake(1,1,a|b,,|)][gridset(1,1,x)]"
+             "[gridmake(2,2)][gridset(%b,%b,x)][grid(%b,%b)][gridmake(0,0)]")
+    joe.run(f"think {calls}")
+    before = allocations()
+
+    for _ in range(10):
+        joe.run(f"think {calls}")
+
+    checks.check("memory", allocations() - before < 10, f"{allocations() - before} blocks lost by 10 series of calls")
+    checks.check("same server", server.process.poll() is None)
+    wizard.close()
+    joe.close()
+    server.stop()
+
+
 def test_substitutions(new_server, checks):
     """Every %-substitution, complete and cut short."""
     server = new_server("subst", start=False)
@@ -5157,6 +5218,7 @@ TESTS = {
     "commandforms": test_command_forms,
     "wildcards": test_wildcards,
     "memorylist": test_memorylist,
+    "grids": test_grids,
     "substitutions": test_substitutions,
     "percentcolors": test_percent_colors,
     "align": test_align,

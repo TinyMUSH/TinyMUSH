@@ -22,6 +22,15 @@
 #include <string.h>
 #include <pcre2.h>
 
+/**
+ * @brief Put a text in a cell of a grid. An empty text empties the cell.
+ */
+static void grid_put(OBJGRID *ogp, int row, int col, const char *text)
+{
+    XFREE(ogp->data[row][col]);
+    ogp->data[row][col] = (text && *text) ? XSTRDUP(text, "gp->data[gr][gc]") : NULL;
+}
+
 void grid_free(dbref thing, OBJGRID *ogp)
 {
     int r, c;
@@ -42,6 +51,7 @@ void grid_free(dbref thing, OBJGRID *ogp)
         }
 
         nhashdelete(thing, &mushstate.objgrid_htab);
+        XFREE(ogp->data);
         XFREE(ogp);
     }
 }
@@ -49,7 +59,7 @@ void grid_free(dbref thing, OBJGRID *ogp)
 void fun_gridmake(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     OBJGRID *ogp;
-    int rows, cols, dimension, r, c, status, data_rows, data_elems;
+    int rows, cols, r, c, status, data_rows, data_elems;
     char *rbuf, *pname;
     char **row_text, **elem_text;
     Delim csep, rsep;
@@ -71,9 +81,11 @@ void fun_gridmake(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 
     rows = (int)strtol(fargs[0], (char **)NULL, 10);
     cols = (int)strtol(fargs[1], (char **)NULL, 10);
-    dimension = rows * cols;
 
-    if ((dimension > mushconf.max_grid_size) || (dimension < 0))
+    /*
+     * Check without a multiplication that may overflow.
+     */
+    if ((rows < 0) || (cols < 0) || (rows && (cols > mushconf.max_grid_size / rows)))
     {
         XSAFELBSTR("#-1 INVALID GRID SIZE", buff, bufc);
         return;
@@ -86,7 +98,7 @@ void fun_gridmake(char *buff, char **bufc, dbref player, dbref caller, dbref cau
         grid_free(player, ogp);
     }
 
-    if (dimension == 0)
+    if ((rows == 0) || (cols == 0))
     {
         return;
     }
@@ -133,6 +145,7 @@ void fun_gridmake(char *buff, char **bufc, dbref player, dbref caller, dbref cau
     if (data_rows > rows)
     {
         XSAFELBSTR("#-1 TOO MANY DATA ROWS", buff, bufc);
+        XFREE(row_text);
         XFREE(rbuf);
         grid_free(player, ogp);
         return;
@@ -145,6 +158,8 @@ void fun_gridmake(char *buff, char **bufc, dbref player, dbref caller, dbref cau
         if (data_elems > cols)
         {
             XSAFESPRINTF(buff, bufc, "#-1 ROW %d HAS TOO MANY ELEMS", r);
+            XFREE(elem_text);
+            XFREE(row_text);
             XFREE(rbuf);
             grid_free(player, ogp);
             return;
@@ -152,17 +167,13 @@ void fun_gridmake(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 
         for (c = 0; c < data_elems; c++)
         {
-            if (ogp->data[r][c] != NULL)
-            {
-                XFREE(ogp->data[r][c]);
-            }
-            if (*elem_text[c])
-            {
-                ogp->data[r][c] = XSTRDUP(elem_text[c], "gp->data[gr][gc]");
-            }
+            grid_put(ogp, r, c, elem_text[c]);
         }
+
+        XFREE(elem_text);
     }
 
+    XFREE(row_text);
     XFREE(rbuf);
 }
 
@@ -222,14 +233,7 @@ void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref caus
         }
         else
         {
-            if (ogp->data[r][c] != NULL)
-            {
-                XFREE(ogp->data[r][c]);
-            }
-            if (*fargs[2])
-            {
-                ogp->data[r][c] = XSTRDUP(fargs[2], "gp->data[gr][gc]");
-            }
+            grid_put(ogp, r, c, fargs[2]);
         }
 
         if (errs)
@@ -252,6 +256,7 @@ void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
         if ((n_y == 1) && !*y_elems[0])
         {
+            XFREE(y_elems);
             XFREE(ylist);
             n_y = -1;
         }
@@ -269,6 +274,7 @@ void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
         if ((n_x == 1) && !*x_elems[0])
         {
+            XFREE(x_elems);
             XFREE(xlist);
             n_x = -1;
         }
@@ -288,14 +294,7 @@ void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref caus
             {
                 for (c = 0; c < ogp->cols; c++)
                 {
-                    if (ogp->data[r][c] != NULL)
-                    {
-                        XFREE(ogp->data[r][c]);
-                    }
-                    if (*fargs[2])
-                    {
-                        ogp->data[r][c] = XSTRDUP(fargs[2], "gp->data[gr][gc]");
-                    }
+                    grid_put(ogp, r, c, fargs[2]);
                 }
             }
             else
@@ -309,14 +308,7 @@ void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref caus
                     }
                     else
                     {
-                        if (ogp->data[r][c] != NULL)
-                        {
-                            XFREE(ogp->data[r][c]);
-                        }
-                        if (*fargs[2])
-                        {
-                            ogp->data[r][c] = XSTRDUP(fargs[2], "gp->data[gr][gc]");
-                        }
+                        grid_put(ogp, r, c, fargs[2]);
                     }
                 }
             }
@@ -344,14 +336,7 @@ void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref caus
                         }
                         else
                         {
-                            if (ogp->data[r][c] != NULL)
-                            {
-                                XFREE(ogp->data[r][c]);
-                            }
-                            if (*fargs[2])
-                            {
-                                ogp->data[r][c] = XSTRDUP(fargs[2], "gp->data[gr][gc]");
-                            }
+                            grid_put(ogp, r, c, fargs[2]);
                         }
                     }
                 }
@@ -366,14 +351,7 @@ void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref caus
                         }
                         else
                         {
-                            if (ogp->data[r][c] != NULL)
-                            {
-                                XFREE(ogp->data[r][c]);
-                            }
-                            if (*fargs[2])
-                            {
-                                ogp->data[r][c] = XSTRDUP(fargs[2], "gp->data[gr][gc]");
-                            }
+                            grid_put(ogp, r, c, fargs[2]);
                         }
                     }
                 }
@@ -383,11 +361,13 @@ void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
     if (n_x > 0)
     {
+        XFREE(x_elems);
         XFREE(xlist);
     }
 
     if (n_y > 0)
     {
+        XFREE(y_elems);
         XFREE(ylist);
     }
 
@@ -461,6 +441,7 @@ void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 
         if ((n_y == 1) && !*y_elems[0])
         {
+            XFREE(y_elems);
             XFREE(ylist);
             n_y = -1;
         }
@@ -478,6 +459,7 @@ void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 
         if ((n_x == 1) && !*x_elems[0])
         {
+            XFREE(x_elems);
             XFREE(xlist);
             n_x = -1;
         }
@@ -571,11 +553,13 @@ void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 
     if (n_x > 0)
     {
+        XFREE(x_elems);
         XFREE(xlist);
     }
 
     if (n_y > 0)
     {
+        XFREE(y_elems);
         XFREE(ylist);
     }
 }

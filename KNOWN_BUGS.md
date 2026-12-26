@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.1014.
+Last review: December 26, 2026, for v4.0.0.1016.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1016
+- **A player could read the memory of the server with `grid()`**, and so texts of other players. When `gridset()` emptied a cell, its memory was freed but still used: `grid()` then showed what the server had stored there since.
+- **`gridmake()` with huge or negative sizes** passed the check of `max_grid_size` and could use all the memory of the computer.
+- The functions on grids lost memory each time they were given a list, and when a grid was replaced.
 
 ### v4.0.0.1014
 - **`@list memory` crashed the server** when a structure made by `structure()` had no default values. Any player can make such a structure, but only a wizard can use `@list memory`.
