@@ -371,6 +371,7 @@
 #define CS_FUNCTION 0x08000     /*!< Can call with command() */
 #define CS_ACTOR 0x10000        /*!< \@addcommand executed by player, not obj */
 #define CS_PRIVATE 0x20000      /*!< For hooks, use private global registers */
+#define CS_INTERP_RAW 0x40000   /*!< When typed by a player, interpret the argument but do not strip braces */
 
 /**
  * @brief Command permission flags

@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.978.
+Last review: December 26, 2026, for v4.0.0.980.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.946, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.980, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -36,6 +36,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.980
+- **Security: a player could run functions as an object that used `think` with their text**, for example `$note *:think %0`. In the queue, `think` evaluated its text twice, so that the text of the player was run with the powers of the object. It now evaluates it once, as when it is typed. All older versions are affected. TinyMUSH 3.3 has the same code, but we did not test it. If you cannot upgrade, use `@pemit me=` instead of `think` with a text that comes from players. Check the softcode that has more `\`, `%` or `escape()` than needed because of this.
 
 ### v4.0.0.978
 - **Each command of a list lost 16 KB of memory**, except the last one: `think a;think b;think c` lost 32 KB each time. The server grew and became slower with time, and any player could fill its memory. The commands before a pipe, and those of a halted object, had the same problem.

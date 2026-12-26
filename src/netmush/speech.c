@@ -69,12 +69,8 @@ const char *admin_msg = "Admin: ";
 
 void do_think(dbref player, dbref cause, int key, char *message)
 {
-	char *str, *buf, *bp;
-	buf = bp = XMALLOC(LBUF_SIZE, "bp");
-	str = message;
-	eval_expression_string(buf, &bp, player, cause, cause, EV_FCHECK | EV_EVAL | EV_TOP, &str, (char **)NULL, 0);
-	notify(player, buf);
-	XFREE(buf);
+	/* The text is already evaluated: never do it again, as it may come from another player */
+	notify(player, message);
 }
 
 int check_speechformat(dbref player, dbref speaker, dbref loc, dbref thing, char *message, int key)
