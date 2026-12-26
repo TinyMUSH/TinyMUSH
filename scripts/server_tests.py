@@ -1244,9 +1244,9 @@ def test_small_settings(new_server, checks):
     wizard.run("think [structure(many,[lnum(1,60)],[repeat(i%b,59)]i,[repeat(0%b,59)]0)][construct(full,many)][write(me/long,full)]")
     wizard.run(f"@admin structure_delimiter_string={'=' * 900}")
 
-    for command, least in (("examine me/long", 900), ("@decompile me/long", 14000)):
+    for command in ("examine me/long", "@decompile me/long"):
         found = wizard.run(command).count("=")
-        checks.check(f"{command} with a long delimiter", least < found < 16384, found)
+        checks.check(f"{command} with a long delimiter", 14000 < found < 16384, found)
 
     wizard.close()
     server.stop()
@@ -1257,6 +1257,35 @@ def test_small_settings(new_server, checks):
         checks.check(f"separator {value!r}", f"Box({number}{expected}0" in found, repr(found))
         wizard.close()
         server.stop()
+
+
+def test_long_attributes(new_server, checks):
+    """examine shows the whole text of an attribute."""
+    server = new_server("longattrs")
+    wizard, joe = players(server, "Joe")
+    text = "x" * 7000
+    wizard.run("@create Box")
+    wizard.run("@set Box=VISUAL")
+    wizard.run(f"&plain Box={text}")
+    wizard.run(f"&flagged Box={text}")
+    wizard.run("@set Box/flagged=no_command")
+    wizard.run(f"&given Box={text}")
+    wizard.run("@chown Box/given=*Joe")
+    wizard.run("drop Box")
+
+    for client, who in ((wizard, "owner"), (joe, "other player")):
+        for attribute in ("plain", "flagged", "given"):
+            found = client.run(f"examine Box/{attribute}")
+            checks.check(f"{attribute}, {who}", text in found, len(found))
+
+    # Almost as long as an attribute can be
+    joe.run("think [setq(0,[repeat(x,16300)])][set(me,full:%q0)]")
+    found = joe.run("examine me/full").count("x")
+    checks.check("full attribute", found == 16300, found)
+
+    wizard.close()
+    joe.close()
+    server.stop()
 
 
 def test_substitutions(new_server, checks):
@@ -5438,6 +5467,7 @@ TESTS = {
     "logpasswords": test_log_passwords,
     "setcopy": test_set_copy,
     "smallsettings": test_small_settings,
+    "longattributes": test_long_attributes,
     "substitutions": test_substitutions,
     "percentcolors": test_percent_colors,
     "align": test_align,

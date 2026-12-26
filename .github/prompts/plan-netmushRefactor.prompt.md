@@ -98,9 +98,7 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 
 Terminé : le code inutilisé est retiré, et `wizhelp.txt` décrit les réglages qui existent, et seulement ceux-là.
 
-Les trois réglages qui ne marchaient pas (`max_player_name_length`, `dbref_flag_sep`, `structure_delimiter_string`) sont corrigés dans la v4.0.0.1028.
-
-Reste à corriger : `examine` coupe le texte de chaque attribut à environ 1024 caractères (`view_atr()`, dans `look.c`).
+Les trois réglages qui ne marchaient pas (`max_player_name_length`, `dbref_flag_sep`, `structure_delimiter_string`) et `examine`, qui coupait les textes à 1024 caractères, sont corrigés dans la v4.0.0.1029.
 
 ## À laisser tel quel, sauf besoin précis
 
