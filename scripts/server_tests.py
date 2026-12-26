@@ -9,6 +9,7 @@ Tests:
     escapes      malformed ANSI escape sequences, before and after login
     colornumbers color numbers out of range, before and after login
     colors       colors for each type of terminal, in attributes and in WHO
+    align        columns of text: justification, merges, colors, errors
     longvalues   texts and numbers that do not fit in their buffer
     malformed    random network input from many short connections
     passwords    old password formats, conversion, password changes
@@ -498,6 +499,55 @@ def test_colors(new_server, checks):
     for client in (wizard, joe):
         client.close()
 
+    server.stop()
+
+
+def test_align(new_server, checks):
+    """The exact columns of align() and lalign()."""
+    server = new_server("main")
+    client = god(server)
+
+    for call, expected in (
+            # Justification, and words that do not fit
+            ("align(10 10,one two three four,five six seven,.,|)", "one two...|five six../three four|seven....."),
+            ("align(>10 -10,one two three four,five six seven,.,|)", "...one two|.five six./three four|...seven.."),
+            ("align(-5 -4 -5,ab,ab,abc,.,|)", ".ab..|.ab.|.abc."),
+            ("align(<5,abcdefghijklm,.)", "abcde/fghij/klm.."),
+            ("align(5,)", "     "),
+            # A column that repeats, or is merged on the left or on the right
+            ("align(5. 10,ab,one two three four five,.,|)", "ab...|one two.../ab...|three four/ab...|five......"),
+            ("align(5 5` 10,one two three four five six,ab,x,.,|)", "one..|ab...|x........./two three..|........../four five..|........../six........|.........."),
+            ("align(5 5' 10,one two three four five six,ab,one two three four five,.,|)",
+             "one..|ab...|one two.../two..|three four five./three|................/four.|................/five.|................/six..|................"),
+            ("align(4 4` 4`,a b c d e f g h i j k l m,x,y,.,|)", "a b.|x...|y.../c d e f g h i./j k l m......."),
+            # Spaces, newlines, tabs and characters that are not visible
+            ("align(6,%b%bone two%r%bthree%r%rfour)", "  one /two   / three/      /four  "),
+            ("align(6,a%tb,.)", "a b..."),
+            ("align(5,ab[beep()]cde f,.)", "ab\acde/f...."),
+            # Separators
+            ("align(3 3,a,b,.,<=>,//)", "a..<=>b.."),
+            ("align(3 3,a b c,d,.,,;)", "a b d..;c.. ..."),
+            ("lalign(5 5,a b|c d,|,.,:,;)", "a b..:c d.."),
+            ("lalign(>3 3,a b)", "  a b  "),
+            # Errors
+            ("align(0 5,a,b)", "#-1 INVALID COLUMN WIDTH"),
+            ("align(x,a)", "#-1 INVALID COLUMN WIDTH"),
+            ("align(5 5,a)", "#-1 NOT ENOUGH COLUMNS FOR ALIGN"),
+            ("align(5,a,b,c,d,e)", "#-1 TOO MANY COLUMNS FOR ALIGN"),
+            ("lalign(5 5,a)", "#-1 NOT ENOUGH COLUMNS FOR LALIGN"),
+            ("lalign(5,a b)", "#-1 TOO MANY COLUMNS FOR LALIGN")):
+        text = client.run(f"think <[{call}]>")
+        found = re.search(r"<(.*)>\r\n<done", text, re.S)
+        found = found.group(1).replace("\r\n", "/") if found else text
+        checks.check(call, found == expected, f"{found!r} instead of {expected!r}")
+
+    # Each line has its own colors, and the filler has none
+    client.run("@set me=ANSI")
+    text = client.run("think <[translate(align(7,ansi(r,one two three) four,.),1)]>")
+    checks.check("colors", "<%xrone two%xn%r%xrthree%xn..%r%xnfour%xn...>" in text.replace("%xn%xr", "%xr").replace("%xn%xn", "%xn"), repr(text))
+    text = client.run("think <[strlen(align(100,repeat(word%b,1500),,,-))]>")
+    checks.check("long text", "<7574>" in text, repr(text))
+    client.close()
     server.stop()
 
 
@@ -3603,6 +3653,7 @@ TESTS = {
     "escapes": test_escapes,
     "colornumbers": test_color_numbers,
     "colors": test_colors,
+    "align": test_align,
     "longvalues": test_long_values,
     "malformed": test_malformed,
     "passwords": test_passwords,
