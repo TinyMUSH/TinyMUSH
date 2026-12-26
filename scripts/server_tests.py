@@ -1324,12 +1324,62 @@ def test_functions_as_before(new_server, checks):
             ("stripchars(a.b?c,.?)", "abc"), ("stripchars(a.b,.,-)", "a-b"), ("stripchars(a.b,.,)", "a b"),
             ("stripansi(secure(u(red)))-", "ab-"), ("strlen(secure(u(red)))", "2"), ("stripansi(secure(u(code)))-", " a  b-"),
             ("stripansi(escape(u(red)))-", "\\ab-"), ("stripansi(esc(u(red)))-", "ab-"), ("stripansi(esc(u(code)))-", "\\[a\\];b-"),
+            ("qsub(a b c,c)", "a b "), ("qsub(a $$ b)", "a  b"), ("ansipos(abc,7)", "n"), ("ansipos(abc,-1)", "n"), ("ansipos(,0)", "n"), ("ansipos(a%xrb%xn,1)", "r"),
             ("nosuch(a)b", "#-1 FUNCTION (NOSUCH) NOT FOUND"), ("strcat(nosuch(x),y)", "#-1 FUNCTION (NOSUCH) NOT FOUNDy"),
             ("pi()", "3.14159265358979324"), ("e(4)", "2.7183"), ("asind(1)", "90"), ("acosd(0.5)", "60"), ("atand(1)", "45")):
         found = client.run(f"think <[{call}]>").rsplit("<done", 1)[0].replace("\r", "").strip("\n")
         checks.check(call, found == f"<{expected}>", repr(found[:200]))
 
     client.close()
+    server.stop()
+
+
+def test_other_functions(new_server, checks):
+    """Functions about objects, escapes, channels and mail that no other test calls."""
+    server = new_server("others", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+    dbref = {}
+
+    for name, command in (("box", "@create Box"), ("ball", "@create Ball"), ("room", "@dig Room"), ("exit", "@open north;n=here")):
+        wizard.run(command)
+        dbref[name] = found = wizard.run(f"think lastcreate(me,{dict(room='r', exit='e').get(name, 't')})").split()[0]
+        checks.check(f"lastcreate() {name}", re.fullmatch(r"#\d+", found) is not None, found)
+
+    for command in ("drop Box", "@parent Box=Ball", "&sum me=[add(1,2)]", "@set Box=dark", "&up me=[ucstr(%0)]", "&one me=[add(%0,1)]", "&box_only Ball=x",
+                    "addcom pub=Public", "comtitle pub=Boss", "@channel/desc Public=Talk here", "@channel/header Public=<P>", "@mail/quick Joe/Hello=Some text"):
+        wizard.run(command)
+
+    joe.run("addcom p=Public")
+
+    for call, expected in (
+            ("lastcreate(me,p)", "#2"), ("children(ball)", dbref["box"]), ("children(box)", ""), ("lparent(box)", f"{dbref['box']} {dbref['ball']}"),
+            ("hasflags(box,dark)", "1"), ("hasflags(box,dark opaque)", "0"), ("hasflags(box,opaque,dark !opaque)", "1"), ("haspower(me,nosuch)", "0"),
+            ("knows(me,box)", "1"), ("moves(me,box)", "1"), ("nearby(me,box)", "1"), (f"nearby(me,{dbref['room']})", "0"), ("programmer(me)", "#-1"),
+            ("elockstr(box,me,me)", "1"), ("elockstr(box,ball,=me)", "0"), ("get_eval(me/sum)", "3"), ("foreach(up,abc)", "ABC"),
+            ("foreach(one,12<34>56,<,>)", "124556"), ("gt(objmem(me),0)", "1"), ("gte(playmem(me),objmem(me))", "1"), ("lte(creation(box),secs())", "1"),
+            ("words(xcon(here,1,2))", "2"), ("xcon(here,0,1)", ""), ("strmatch(first(lcon(here)),xcon(here,1,1))", "1"),
+            ('html_escape(<a>&"x")', "&lt;a&gt;&amp;&quot;x&quot;"), ("html_unescape(&lt;a&gt;&amp;)", "<a>&"), ("url_escape(a b&c/%%)", "a+b%26c%2F%25"),
+            ("url_unescape(a%%20b+c%%2F)", "a b c/"), ("nsecure([add(1,2)])", " add 1 2  "),
+            ("iter2(a b,1 2,##-#+)", "a-1 b-2"), ("iter2(a b,1 2,itext2(0))", "1 2"), ("whentrue2(1 2 3,1 0 1,#+)", "1 0"), ("whenfalse2(1 2 3,0 1 0,#+)", "0 1"),
+            ("comlist(|)", "Public|Guests"), ("cominfo(me,pub)", "Public"), ("cominfo(me,nosuch)", "#-1 NO SUCH ALIAS"), ("comalias(me)", "pub"), ("comtitle(me,pub)", "Boss"),
+            ("comowner(Public)", "#1"), ("comdesc(Public)", "Talk here"), ("comheader(Public)", "<P>"), ("words(cwho(Public))", "2"), ("comowner(Nosuch)", "#-1 CHANNEL NOT FOUND"),
+            ("mail(*Joe)", "0 1 0"), ("mailfrom(*Joe,1)", "#1"), ("mailfrom(*Joe,2)", "#-1 NO SUCH MESSAGE"), ("trim(mail(*Joe,1))", "Some text")):
+        found = wizard.run(f"think <[{call}]>").rsplit("<done", 1)[0].replace("\r", "").strip("\n")
+        checks.check(call, found == f"<{expected}>", repr(found))
+
+    # list2() writes its lines to the player
+    found = wizard.run("think list2(a b,1 2,##=#+)")
+    checks.check("list2()", "a=1\r\nb=2\r\n" in found, repr(found))
+
+    # Each of these functions has a help topic
+    for name in ("html_escape", "html_unescape", "url_escape", "url_unescape", "itext2", "list2", "whentrue2", "whenfalse2", "nsecure"):
+        found = wizard.run(f"help {name}()")
+        checks.check(f"help {name}()", f"{name}(" in found.split("<done")[0], repr(found[:100]))
+
+    wizard.close()
+    joe.close()
     server.stop()
 
 
@@ -5610,6 +5660,7 @@ TESTS = {
     "longattributes": test_long_attributes,
     "functionlimits": test_function_limits,
     "asbefore": test_functions_as_before,
+    "otherfunctions": test_other_functions,
     "plainfunctions": test_plain_functions,
     "coloredfunctions": test_colored_functions,
     "substitutions": test_substitutions,
