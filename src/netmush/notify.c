@@ -598,18 +598,19 @@ static void send_to_neighbor_exits(const NOTICE *notice)
 }
 
 /**
- * @brief Deliver a message to the objects of a list, except the target and its location
+ * @brief Deliver a message to the objects of a list, except the target
  *
  * @param notice	Message
  * @param first		First object of the list
+ * @param except	Another object that does not receive it, or NOTHING
  * @param flags		Flags to add
  * @param msg		Message, with its prefix
  */
-static void send_to_list(const NOTICE *notice, dbref first, int flags, const char *msg)
+static void send_to_list(const NOTICE *notice, dbref first, dbref except, int flags, const char *msg)
 {
 	for (dbref obj = first; (obj != NOTHING) && (Next(obj) != obj); obj = Next(obj))
 	{
-		if ((obj != notice->target) && (obj != notice->targetloc))
+		if ((obj != notice->target) && (obj != except))
 		{
 			notify_check(obj, notice->sender, MSG_ME | MSG_F_DOWN | MSG_S_OUTSIDE | flags | notice->herekey, NULL, msg);
 		}
@@ -626,7 +627,7 @@ static void send_to_contents(const NOTICE *notice)
 	/* No prefix if the message doesn't come from outside */
 	char *prefixed = (notice->key & MSG_S_OUTSIDE) ? add_prefix(notice->target, notice->sender, A_INPREFIX, notice->msg, "") : NULL;
 
-	send_to_list(notice, Contents(notice->target), mushconf.have_pueblo ? (notice->key & MSG_HTML) : 0, prefixed ? prefixed : notice->msg);
+	send_to_list(notice, Contents(notice->target), NOTHING, mushconf.have_pueblo ? (notice->key & MSG_HTML) : 0, prefixed ? prefixed : notice->msg);
 	XFREE(prefixed);
 }
 
@@ -639,7 +640,7 @@ static void send_to_neighbors(const NOTICE *notice)
 {
 	char *prefixed = (notice->key & MSG_S_INSIDE) ? add_exit_prefix(notice, false) : NULL;
 
-	send_to_list(notice, Contents(notice->targetloc), 0, prefixed ? prefixed : notice->msg);
+	send_to_list(notice, Contents(notice->targetloc), notice->targetloc, 0, prefixed ? prefixed : notice->msg);
 	XFREE(prefixed);
 }
 

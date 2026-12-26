@@ -1428,6 +1428,63 @@ def test_grouped_commits(new_server, checks):
     server.stop()
 
 
+def test_command_answers(new_server, checks):
+    """Answers of commands that differed from those of TinyMUSH 3."""
+    server = new_server("answers", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def answer(command):
+        return wizard.run(command).rsplit("<done", 1)[0].replace("\r", "").strip("\n")
+
+    for command in ("@dig Empty", "@create Box", "@create Bag", "@dig Long", "drop Box", "@open south;s;sud=here", "@set south=puppet",
+                    "@desc [search(rooms=Long)]=" + "x" * 8000, "@teleport *Joe=[search(rooms=Long)]"):
+        wizard.run(command)
+
+    empty = answer("think search(rooms=Empty)")
+
+    # The name of an exit without its aliases
+    found = answer("@decompile south")
+    checks.check("@decompile of an exit", "@open south;s;sud" in found and "@set south=PUPPET" in found and "@set south;" not in found, repr(found))
+    found = answer("@sweep")
+    checks.check("@sweep with an exit", "  south is listening." in found, repr(found))
+
+    # A place without description
+    found = answer(f"@teleport me={empty}")
+    checks.check("a room without description", "Empty" in found and "nothing special" not in found, repr(found))
+    found = answer("look")
+    checks.check("look in a room without description", "Empty" in found and "nothing special" not in found, repr(found))
+    found = answer("look Bag")
+    checks.check("look at an object without description", "You see nothing special." in found, repr(found))
+
+    # Two objects that contain each other
+    wizard.run("@teleport me=Bag")
+    checks.check("the player is in the object that they carry", answer("think strmatch(loc(loc(me)),%#)") == "1")
+    found = answer("pose waves.")
+    checks.check("pose in an object that the player carries", found == "Wizard waves.", repr(found))
+    found = answer("@emit Text.")
+    checks.check("@emit in an object that the player carries", found == "Text.", repr(found))
+    wizard.run("@teleport me=#0")
+
+    # The description was not freed
+    def memory():
+        return int(read_file(f"/proc/{server.process.pid}/statm").split()[1]) * os.sysconf("SC_PAGE_SIZE") // 1048576
+
+    checks.check("the description of the room is long", len(joe.run("look")) > 8000)
+
+    if os.path.exists("/proc/self/statm") and "libasan" not in read_file(f"/proc/{server.process.pid}/maps"):
+        for _ in range(200):
+            joe.run("look")
+
+        before = memory()
+
+        for _ in range(3000):
+            joe.run("look")
+
+        checks.check("look frees the description", memory() - before < 10, f"{before} MB, then {memory()} MB")
+
+
 def test_other_functions(new_server, checks):
     """Functions about objects, escapes, channels and mail that no other test calls."""
     server = new_server("others", start=False)
@@ -5757,6 +5814,7 @@ TESTS = {
     "functionlimits": test_function_limits,
     "asbefore": test_functions_as_before,
     "groupedcommits": test_grouped_commits,
+    "commandanswers": test_command_answers,
     "otherfunctions": test_other_functions,
     "plainfunctions": test_plain_functions,
     "coloredfunctions": test_colored_functions,
