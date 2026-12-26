@@ -10,6 +10,7 @@ Tests:
     colornumbers color numbers out of range, before and after login
     colors       colors for each type of terminal, in attributes and in WHO
     align        columns of text: justification, merges, colors, errors
+    ucall        registers and restrictions of ucall() and sandbox()
     longvalues   texts and numbers that do not fit in their buffer
     malformed    random network input from many short connections
     passwords    old password formats, conversion, password changes
@@ -564,6 +565,62 @@ def test_align(new_server, checks):
     checks.check("colors", "<%xrone two%xn%r%xrthree%xn..%r%xnfour%xn...>" in text.replace("%xn%xr", "%xr").replace("%xn%xn", "%xn"), repr(text))
     text = client.run("think <[strlen(align(100,repeat(word%b,1500),,,-))]>")
     checks.check("long text", "<7574>" in text, repr(text))
+    client.close()
+    server.stop()
+
+
+def test_ucall(new_server, checks):
+    """Registers and restrictions of ucall(), sandbox() and the like."""
+    server = new_server("main")
+    client = players(server, "Joe")[1]
+    client.run("@va me=[ifelse(r(pass),pass,no-pass)][setq(0,new)][setq(call,called)]")
+    client.run("&SHOW me=0=%q0 1=%q1 n=%q<name> a=%0 b=%1")
+    both = "[setq(pass,yes,0,old)]"
+    three = "[setq(0,a,1,b,name,c)]"
+
+    def new(text):
+        return f"lit(#lambda/{text})"
+
+    for call, expected in (
+            # The examples of the help
+            (both + "[ucall( , ,VA)] 0:%q0 %q<call>", "no-pass 0:new called"),
+            (both + "[ucall( ,@_,VA)] 0:%q0 %q<call>", "no-pass 0:old called"),
+            (both + "[ucall(@_, ,VA)] 0:%q0 %q<call>", "pass 0:new called"),
+            (both + "[ucall(@_,@_,VA)] 0:%q0 %q<call>", "pass 0:old called"),
+            (both + "[ucall(@_ pass, ,VA)] 0:%q0 %q<call>", "no-pass 0:new called"),
+            (both + "[ucall(@_,call,VA)] 0:%q0 %q<call>.", "pass 0:new ."),
+            (both + "[ucall(@_,@_ call,VA)] 0:%q0 %q<call>", "pass 0:old called"),
+            (both + "[ucall(0, ,VA)] 0:%q0 %q<call>", "no-pass 0:new called"),
+            (both + "[ucall(@_,@_!,VA)] 0:%q0 %q<call>.", "pass 0:old ."),
+            (both + "[ucall(@_,@_! call,VA)] 0:%q0 %q<call>", "pass 0:old called"),
+            # Registers passed, by letter and by name
+            (three + "[ucall(@_,,SHOW,x,y)]", "0=a 1=b n=c a=x b=y"),
+            (three + "[ucall(,,SHOW,x)]", "0= 1= n= a=x b="),
+            (three + "[ucall(@_ 0 name,,SHOW)]", "0= 1=b n= a= b="),
+            (three + "[ucall(0 name,,SHOW)]", "0=a 1= n=c a= b="),
+            (three + "[sandbox(me,,1,,SHOW,x,y)]", "0= 1=b n= a=x b=y"),
+            # The registers of the caller come back, whatever was changed
+            ("[setq(0,old)][ucall(,@_!," + new("[setq(0,new)]") + ")]%q0", "old"),
+            ("[setq(0,old,1,b,2,c)][ucall(0,@_!," + new("[setq(1,x,2,y)]") + ")]%q0%q1%q2", "oldbc"),
+            ("[setq(0,old)][ulocal(" + new("[ucall(,,lit(#lambda/[setq(0,new)]))]") + ")]%q0", "old"),
+            ("[setq(0,old)][localize(ucall(,," + new("[setq(0,new)]") + "))]%q0", "old"),
+            ("[setq(0,old)][uprivate(" + new("[setq(0,new)]") + ")]%q0", "old"),
+            ("[ucall(,@_!," + new("[setq(0,new)]x") + ")]<%q0>", "x<>"),
+            # Without an attribute to call, nothing changes
+            (three + "<[ucall(,,NOSUCH)]>%q0%q1%q<name>", "<>abc"),
+            (three + "<[sandbox(me,dqovs,0,@_!,NOSUCH)]>%q0%q1%q<name>[wipe(me/NONE)]", "<>abc"),
+            (three + "<[ucall(,,#1/NOSUCH)]>%q0%q1%q<name>", "<>abc"),
+            # Restrictions, only during the call
+            ("[sandbox(me,d,@_,," + new("[wipe(me/NONE)]") + ")]<[wipe(me/NONE)]>", "#-1 PERMISSION DENIED<>"),
+            ("[sandbox(me,,@_,," + new("%0 and [add(%0,%1)]") + ",5,2)]", "5 and 7"),
+            ("[ucall(@_,," + new("%0 and [add(%0,%1)]") + ",5,2)]", "5 and 7"),
+            # Errors
+            ("[ucall(@_,VA)]", "#-1 TOO FEW ARGUMENTS"),
+            ("[sandbox(me,,@_,VA)]", "#-1 TOO FEW ARGUMENTS"),
+            ("[sandbox(me,x,@_,,VA)]", "#-1 INVALID LIMIT")):
+        text = client.run("think " + call).split("\r\n<done")[0]
+        checks.check(call, text.rsplit("\r\n", 1)[-1] == expected, repr(text[-200:]))
+
     client.close()
     server.stop()
 
@@ -3671,6 +3728,7 @@ TESTS = {
     "colornumbers": test_color_numbers,
     "colors": test_colors,
     "align": test_align,
+    "ucall": test_ucall,
     "longvalues": test_long_values,
     "malformed": test_malformed,
     "passwords": test_passwords,

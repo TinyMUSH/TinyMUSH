@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.964.
+Last review: December 26, 2026, for v4.0.0.966.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,12 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.966
+- **`ucall()` and `sandbox()` could change the registers of the caller**, even with `@_` or `@_!` as list of registers to restore. It happened when the called code changed as many registers as the caller did before. `localize()` and `ulocal()` were affected too when the code they run used `ucall()` or `sandbox()`.
+- When the attribute to call did not exist or was not visible, the caller lost its registers, and the restrictions of `sandbox()` stayed until the end of the command.
+- `sandbox()` did not run a `#lambda/`: it returned its text.
+- Each call with a list of registers lost a little memory.
 
 ### v4.0.0.964
 - **`align()` and `lalign()` shifted the columns** when a text ended with `%r`: the next line of its column was too short. Check the softcode that works around it, for example with extra spaces.
