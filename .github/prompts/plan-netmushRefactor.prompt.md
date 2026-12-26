@@ -1,6 +1,6 @@
 ## Plan : refactorisation incrémentale de src/netmush
 
-Mis à jour le 26 décembre 2026, après la v4.0.0.931.
+Mis à jour le 26 décembre 2026, après la v4.0.0.949.
 
 **Objectif :** des fichiers qui ont chacun un rôle précis, sans changement de comportement visible. La taille est un indice, pas un but : environ 1000 lignes par fichier, sauf si le contenu est une table ou forme un tout.
 
@@ -45,7 +45,7 @@ Mis à jour le 26 décembre 2026, après la v4.0.0.931.
 - Étape 1 au complet : `game`, `netcommon`, `db_flatfile`
 - Étape 2 au complet : `set`, `create`, `db_attributes`, `walkdb`, `db_objects`, `command_admin`, `ansi`
 
-**Prochaine étape :** retirer le code inutilisé (plus bas), puis l'étape 3.
+**En cours :** l'étape 3.
 
 ## Étape 1 : les fichiers qui mélangent plusieurs rôles
 
@@ -96,7 +96,9 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 
 ## Trouvé en chemin, à corriger à part
 
-Code inutilisé, à retirer dans un commit à part : `efo_convert()` (`db_upgrade.c`), `do_dbclean()` (`vattr.c`), `strip_mush_codes()` (`net_who.c`), `normal_to_white()` et `remap_colors()` (`ansi.c`), `ansi_char_to_sequence()`, `ansi_char_bright_to_sequence()` et `ansi_char_to_num()` (`ansi_mushcode.c`), `ansi_parse_x_to_sequence()` (`ansi_parse.c`), et `edit_string_ansi`, `list_nhashstat` et `ansi_apply_sequence_packed`, déclarées mais jamais définies.
+Le code inutilisé trouvé pendant les étapes 1 et 2 est retiré. Il reste des fonctions publiques que le serveur et ses modules n'appellent jamais, à examiner : `do_reverse()` (`fnhelper.c`), `tf_popen()` (`db_filehelpers.c`), `help_sw` (`nametabs.c`), `C_ANSI_RESET_SEQUENCE` (`ansi.c`), `bsd_sock_initialize()`, `bsd_dns_message_create_request()`, `bsd_io_chartable_init()`, `bsd_signal_disable()` et `bsd_signal_panic_check()`.
+
+`wizhelp.txt` parle encore de `@dbclean`, une commande qui n'existe plus.
 
 ## À laisser tel quel, sauf besoin précis
 

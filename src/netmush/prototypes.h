@@ -132,7 +132,6 @@ extern void process_cmdline(dbref player, dbref cause, char *cmdline, char *args
 extern void list_df_flags(dbref player);
 extern void list_costs(dbref player);
 extern void list_params(dbref player);
-extern void list_nhashstat(dbref player, const char *tab_name, HASHTAB *htab);
 extern void do_list(dbref player, dbref cause, int extra, char *arg);
 
 /* command_list.c */
@@ -365,7 +364,6 @@ extern void putboolexp(FILE *f, BOOLEXP *b);
 /* db_upgrade.c */
 extern int unscramble_attrnum(int attrnum);
 extern void upgrade_flags(FLAG *flags1, FLAG *flags2, FLAG *flags3, dbref thing, int db_format, int db_version);
-extern void efo_convert(void);
 extern void fix_mux_zones(void);
 extern void fix_typed_quotas(void);
 
@@ -1278,7 +1276,6 @@ extern dbref match_affected(dbref player, const char *name);
 extern void do_unlink(dbref player, dbref cause, int key, char *name);
 extern void do_set(dbref player, dbref cause, int key, char *name, char *flag);
 extern void do_power(dbref player, dbref cause, int key, char *name, char *flag);
-extern void edit_string_ansi(char *src, char **dst, char **returnstr, char *from, char *to, dbref player, dbref cause);
 extern void do_trigger(dbref player, dbref cause, int key, char *object, char *argv[], int nargs);
 extern void do_use(dbref player, dbref cause, int key, char *object);
 
@@ -1324,10 +1321,7 @@ extern void do_pemit(dbref player, dbref cause, int key, char *recipient, char *
 
 /* ansi.c */
 extern void level_ansi_stream(const char *s, bool ansi, bool xterm, bool truecolors, void (*flush_fn)(const char *, size_t, void *), void *ctx);
-extern char *normal_to_white(const char *raw);
 extern char *ansi_transition_colorstate(const ColorState from, const ColorState to, ColorType type, bool no_default_bg);
-extern char *remap_colors(const char *s, int *cmap);
-extern bool ansi_apply_sequence_packed(const char **ptr, int *packed_state);
 
 /* ansi_sequence.c */
 extern char *ansi_strip_ansi(const char *str);
@@ -1415,7 +1409,6 @@ extern VATTR *vattr_first(void);
 extern VATTR *vattr_next(VATTR *vp);
 extern void fixcase(char *name);
 extern char *store_string(char *str);
-extern void do_dbclean(dbref player, dbref cause, int key);
 
 /* version.c */
 extern void do_version(dbref player, dbref cause, int extra);
