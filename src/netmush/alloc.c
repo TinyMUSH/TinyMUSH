@@ -592,13 +592,22 @@ int __xvsprintf(char *str, const char *format, va_list ap)
 			MEMTRACK *mtrk = __xfind(str);
 			if (mtrk)
 			{
-				if ((str + size) < ((char *)mtrk->magic))
+				/* Return what is written, not what the text needs: callers move their pointer by this length */
+				ptrdiff_t space = (char *)mtrk->magic - str;
+
+				if (space <= 0)
 				{
-					size = vsnprintf(str, size, format, vp);
+					size = 0;
 				}
 				else
 				{
-					size = vsnprintf(str, (size_t)(((char *)mtrk->magic) - str), format, vp);
+					if (size > space)
+					{
+						size = (int)space;
+					}
+
+					vsnprintf(str, size, format, vp);
+					size--;
 				}
 			}
 			else

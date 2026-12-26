@@ -9,6 +9,7 @@ Tests:
     escapes      malformed ANSI escape sequences, before and after login
     colornumbers color numbers out of range, before and after login
     colors       colors for each type of terminal, in attributes and in WHO
+    longvalues   texts and numbers that do not fit in their buffer
     malformed    random network input from many short connections
     passwords    old password formats, conversion, password changes
     connections  connections closed by QUIT, @boot or a piped command
@@ -439,6 +440,47 @@ def test_colors(new_server, checks):
     # Without a color, the lines have the same width
     lines = joe.run("think [ljust(%x<#123456>ab%xn,5,.)]|%r[center(%xhab%xn,6,.)]|")
     checks.check("width of a colored text", re.sub(r"\x1b\[[0-9;]*m", "", lines).startswith("ab...|\r\n..ab..|"), repr(lines))
+
+    for client in (wizard, joe):
+        client.close()
+
+    server.stop()
+
+
+def test_long_values(new_server, checks):
+    """Texts and numbers that do not fit in their buffer."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def run(command, *texts):
+        found = joe.run(command)
+        checks.check(command[:80], all(text in found for text in texts), repr(found[-200:]))
+
+        if server.process.poll() is not None:
+            raise Failure(f"server crashed: {command[:80]}")
+
+    # Without the form object/attribute, @program used variables without a value
+    for value in ("", "=me", "=[repeat(1%b,70)]", "=[repeat(a,7000)]", "=text"):
+        run(f"@program me{value}", "No such attribute.")
+
+    for size in (511, 512, 600, 8000, 15000):
+        run("@doing " + "ab" * (size // 2) + "c" * (size % 2), "Set.")
+        run("WHO", "ab" * 200, "\r\nWizard ")
+
+    run("@doing  a   b  ", "Set.")
+    run("WHO", "  a b\r\n")
+
+    # The number of decimals is given by the player
+    for size in ("20000", "300000", "900000000", "2147483647"):
+        run(f"think <[round(1,{size})]>[strlen(round(3.25,{size}))]", "<1>")
+        run(f"think <[strlen(pi({size}))]>", "<")
+
+    for call in ("vadd(lnum(8000),lnum(8000))", "vmul(lnum(8000),1.5)", "vunit(repeat(1%b,7000))"):
+        run(f"think <[strlen({call})]>", "<16383>")
+
+    run("think [repeat(a,16380)][round(1.23456,5)]", "aaa1.2")
 
     for client in (wizard, joe):
         client.close()
@@ -3229,6 +3271,7 @@ TESTS = {
     "escapes": test_escapes,
     "colornumbers": test_color_numbers,
     "colors": test_colors,
+    "longvalues": test_long_values,
     "malformed": test_malformed,
     "passwords": test_passwords,
     "connections": test_connections,

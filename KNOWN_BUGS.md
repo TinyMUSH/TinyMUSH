@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.940.
+Last review: December 26, 2026, for v4.0.0.946.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.940, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.946, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -36,6 +36,13 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.946
+- **Security: any player could crash the server, and write outside of its buffers.** Three separate problems:
+  - `@doing` with more than 511 characters, since v4.0.0.530.
+  - A number with too many decimals, such as `round(1,900000000)`, or a long list of numbers in `vadd()`, `vsub()`, `vmul()` or `vunit()`, in all versions of 4.0.
+  - `@program` with a text that is not in the form object/attribute, in all versions of 4.0. The result depended on the content of the memory.
+- A line that is too long in `WHO` was joined to the next one.
 
 ### v4.0.0.940
 - **Security: anyone who can connect could crash the server**, without an account. The number of a 256-color sequence was not checked: one line sent to the login screen was enough. All versions since v4.0.0.530 are affected. There is no safe setting: upgrade.
