@@ -22,8 +22,6 @@
 #include <ctype.h>
 #include <string.h>
 #include <stdlib.h>
-#include <errno.h>
-#include <limits.h>
 #include <time.h>
 
 int g_version;
@@ -169,29 +167,450 @@ bool get_list(FILE *f, dbref i, int new_strings)
 }
 
 /**
+ * @brief What the header of a flatfile says about its content
+ *
+ * The defaults are those of the oldest format, which has no header.
+ */
+typedef struct
+{
+	bool header;		/*!< The version was read */
+	bool size;			/*!< The number of objects was read */
+	bool next_attr;		/*!< The next attribute number was read */
+	bool attribs;		/*!< The objects have their attributes */
+	bool name;			/*!< Name of the object */
+	bool zone;			/*!< Zone */
+	bool link;			/*!< Link */
+	bool key;			/*!< Lock */
+	bool parent;		/*!< Parent */
+	bool money;			/*!< Money */
+	bool flags2;		/*!< Second word of flags */
+	bool flags3;		/*!< Third word of flags */
+	bool powers;		/*!< Two words of powers */
+	bool timestamps;	/*!< Dates of last access and change */
+	bool createtime;	/*!< Date of creation */
+	bool quoted;		/*!< The texts are between quotes */
+	bool typed_quotas;	/*!< One quota by type of object */
+	bool visual_attrs;	/*!< The attributes have the flag visual, and not dark */
+} FLATFILE_CONTENT;
+
+/**
+ * @brief Skip a line of the header, with a message
+ *
+ * @param f		File
+ * @param what	What is there twice
+ * @param i		Current object
+ */
+static void skip_duplicate(FILE *f, const char *what, dbref i)
+{
+	if (mushstate.standalone)
+	{
+		log_write_raw(1, "\nDuplicate %s entry at object %d, ignored.\n", what, i);
+	}
+
+	XFREE(getstring(f, 0));
+}
+
+/**
+ * @brief Read the version of a flatfile, and what it contains
+ *
+ * @param f			File
+ * @param content	Receives the content
+ * @param letter	T for TinyMUSH 3 and 4, V for TinyMUSH 2, X for TinyMUX
+ */
+static void read_version(FILE *f, FLATFILE_CONTENT *content, char letter)
+{
+	int version = getref(f);
+
+	content->header = true;
+
+	if (version & V_GDBM)
+	{
+		content->attribs = false;
+		content->name = !(version & V_ATRNAME);
+	}
+
+	content->zone = version & V_ZONE;
+	content->link = version & V_LINK;
+	content->key = !(version & V_ATRKEY);
+	content->parent = version & V_PARENT;
+	content->money = !(version & V_ATRMONEY);
+	content->flags2 = version & V_XFLAGS;
+	content->typed_quotas = version & V_TQUOTAS;
+	content->timestamps = version & V_TIMESTAMPS;
+	content->visual_attrs = version & V_VISUALATTRS;
+	content->createtime = version & V_CREATETIME;
+
+	if (letter != 'V')
+	{
+		content->flags3 = version & V_3FLAGS;
+		content->powers = version & V_POWERS;
+		content->quoted = version & V_QUOTED;
+	}
+
+	g_format = (letter == 'T') ? F_TINYMUSH : (letter == 'V') ? F_MUSH : F_MUX;
+	g_flags = version & ~V_MASK;
+	g_version = version & V_MASK;
+}
+
+/**
+ * @brief Read the number of objects: only a hint, to allocate the database at once
+ *
+ * @param f File
+ */
+static void read_size(FILE *f)
+{
+	int size = getref(f);
+
+	if (valid_number(size, 0, 0))
+	{
+		mushstate.min_size = size;
+	}
+}
+
+/**
+ * @brief Read the number of the next attribute to define
+ *
+ * @param f File
+ */
+static void read_next_attribute(FILE *f)
+{
+	int next = getref(f);
+
+	if (valid_number(next, mushstate.attr_next, mushstate.attr_next))
+	{
+		mushstate.attr_next = next;
+	}
+	else
+	{
+		log_write_raw(1, "\nInvalid next attribute number %d, ignored.\n", next);
+	}
+}
+
+/**
+ * @brief Read the definition of an attribute: its number, then [flags:]name
+ *
+ * @param f			File
+ * @param content	Content of the file
+ * @return false if the number is invalid
+ */
+static bool read_attribute_definition(FILE *f, const FLATFILE_CONTENT *content)
+{
+	int number = getref(f), aflags = mushconf.vattr_flags;
+	char *text = getstring(f, content->quoted), *name = text;
+
+	if (!valid_attribute(number))
+	{
+		XFREE(text);
+		return false;
+	}
+
+	if (isdigit((unsigned char)*name))
+	{
+		aflags = (int)strtoul(name, &name, 10);
+
+		if (*name == ':')
+		{
+			name++;
+		}
+
+		if (!content->visual_attrs)
+		{
+			/**
+			 * If not AF_ODARK, is AF_VISUAL. Strip AF_ODARK.
+			 *
+			 */
+			if (aflags & AF_ODARK)
+			{
+				aflags &= ~AF_ODARK;
+			}
+			else
+			{
+				aflags |= AF_VISUAL;
+			}
+		}
+	}
+
+	vattr_define(name, number, aflags);
+	XFREE(text);
+	return true;
+}
+
+/**
+ * @brief Read an entry of the header, after its '+'
+ *
+ * @param f			File
+ * @param content	Content of the file
+ * @param i			Current object, for the messages
+ * @return false if the file must be refused
+ */
+static bool read_header(FILE *f, FLATFILE_CONTENT *content, dbref i)
+{
+	char letter = getc(f);
+
+	switch (letter)
+	{
+	case 'T':
+	case 'V':
+	case 'X':
+		if (content->header)
+		{
+			skip_duplicate(f, "MUSH version header", i);
+		}
+		else
+		{
+			read_version(f, content, letter);
+		}
+
+		break;
+
+	case 'S':
+		if (content->size)
+		{
+			skip_duplicate(f, "size", i);
+		}
+		else
+		{
+			read_size(f);
+		}
+
+		content->size = true;
+		break;
+
+	case 'A':
+		return read_attribute_definition(f, content);
+
+	case 'F':
+		/**
+		 * Free attribute number, not used anymore
+		 *
+		 */
+		getref(f);
+		break;
+
+	case 'N':
+		if (content->next_attr)
+		{
+			skip_duplicate(f, "next free vattr", i);
+		}
+		else
+		{
+			read_next_attribute(f);
+		}
+
+		content->next_attr = true;
+		break;
+
+	default:
+		if (mushstate.standalone)
+		{
+			log_write_raw(1, "\nUnexpected character '%c' in MUSH header near object #%d, ignored.\n", letter, i);
+		}
+
+		XFREE(getstring(f, 0));
+	}
+
+	return true;
+}
+
+/**
+ * @brief Read the flags and powers of an object
+ *
+ * @param f			File
+ * @param content	Content of the file
+ * @param i			Object
+ */
+static void read_flags(FILE *f, const FLATFILE_CONTENT *content, dbref i)
+{
+	int f1 = getref(f);
+	int f2 = content->flags2 ? getref(f) : 0;
+	int f3 = content->flags3 ? getref(f) : 0;
+
+	upgrade_flags(&f1, &f2, &f3, i, g_format, g_version);
+	s_Flags(i, f1);
+	s_Flags2(i, f2);
+	s_Flags3(i, f3);
+
+	if (content->powers)
+	{
+		f1 = getref(f);
+		f2 = getref(f);
+		s_Powers(i, f1);
+		s_Powers2(i, f2);
+	}
+}
+
+/**
+ * @brief Read the dates of an object, or set them to now
+ *
+ * @param f			File
+ * @param content	Content of the file
+ * @param i			Object
+ */
+static void read_dates(FILE *f, const FLATFILE_CONTENT *content, dbref i)
+{
+	time_t date = 0;
+
+	if (content->timestamps)
+	{
+		date = (time_t)getlong(f);
+		s_AccessTime(i, date);
+		date = (time_t)getlong(f);
+		s_ModTime(i, date);
+	}
+	else
+	{
+		AccessTime(i) = ModTime(i) = time(NULL);
+	}
+
+	date = content->createtime ? (time_t)getlong(f) : AccessTime(i);
+	s_CreateTime(i, date);
+}
+
+/**
+ * @brief Read an object, after its '!'
+ *
+ * @param f			File
+ * @param content	Content of the file
+ * @param object	Receives the number of the object
+ * @return false if the file must be refused
+ */
+static bool read_object(FILE *f, const FLATFILE_CONTENT *content, dbref *object)
+{
+	dbref i = getref(f), ref = NOTHING;
+
+	*object = i;
+
+	if (!valid_number(i, 0, mushstate.db_top))
+	{
+		log_write_raw(1, "\nInvalid object number %d\n", i);
+		return false;
+	}
+
+	db_grow(i + 1);
+
+	if (mushconf.lag_check_clk)
+	{
+		db[i].cpu_time_used.tv_sec = db[i].cpu_time_used.tv_usec = 0;
+	}
+
+	s_StackCount(i, 0);
+	s_VarsCount(i, 0);
+	s_StructCount(i, 0);
+	s_InstanceCount(i, 0);
+
+	if (content->name)
+	{
+		char *name = getstring(f, content->quoted);
+
+		s_Name(i, name);
+		XFREE(name);
+	}
+
+	ref = getref(f);
+	s_Location(i, ref);
+
+	if (content->zone)
+	{
+		ref = getref(f);
+		s_Zone(i, ref);
+	}
+
+	ref = getref(f);
+	s_Contents(i, ref);
+	ref = getref(f);
+	s_Exits(i, ref);
+	ref = content->link ? getref(f) : NOTHING;
+	s_Link(i, ref);
+	ref = getref(f);
+	s_Next(i, ref);
+
+	if (content->key)
+	{
+		BOOLEXP *lock = NULL;
+		char *text = NULL;
+
+		if (!getboolexp(f, &lock))
+		{
+			log_write_raw(1, "\nInvalid lock on object #%d\n", i);
+			return false;
+		}
+
+		text = unparse_boolexp_quiet(1, lock);
+		atr_add_raw(i, A_LOCK, text);
+		XFREE(text);
+		boolexp_free(lock);
+	}
+
+	ref = getref(f);
+	s_Owner(i, ref);
+	ref = content->parent ? getref(f) : NOTHING;
+	s_Parent(i, ref);
+
+	if (content->money)
+	{
+		int money = getref(f);
+
+		s_Pennies(i, money);
+	}
+
+	read_flags(f, content, i);
+	read_dates(f, content, i);
+
+	if (content->attribs && !get_list(f, i, content->quoted))
+	{
+		return false;
+	}
+
+	if (Typeof(i) == TYPE_PLAYER)
+	{
+		c_Connected(i);
+	}
+
+	return true;
+}
+
+/**
+ * @brief Check the last line of a flatfile, after its first '*'
+ *
+ * @param f File
+ * @param i Current object, for the message
+ * @return false if the line is wrong
+ */
+static bool read_end(FILE *f, dbref i)
+{
+	char *text = getstring(f, 0);
+	bool good = !strcmp(text, "**END OF DUMP***");
+
+	XFREE(text);
+
+	if (mushstate.standalone)
+	{
+		if (good)
+		{
+			log_write_raw(1, "\n");
+		}
+		else
+		{
+			log_write_raw(1, "\nBad EOF marker at object #%d\n", i);
+		}
+	}
+
+	return good;
+}
+
+/**
  * @brief Read a flatfile
  *
  * @param f				File
  * @param db_format		DB Format
  * @param db_version	DB Version
  * @param db_flags		DB Flags
- * @return dbref
+ * @return Number of objects, or -1 if the file must be refused
  */
 dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 {
-	dbref i = NOTHING, anum = NOTHING;
+	FLATFILE_CONTENT content = {.attribs = true, .name = true, .key = true, .money = true};
 	char ch = 0;
-	char *tstr = NULL, *s = NULL;
-	int header_gotten = 0, size_gotten = 0, nextattr_gotten = 0;
-	int read_attribs = 1, read_name = 1, read_zone = 0, read_link = 0, read_key = 1, read_parent = 0;
-	int read_extflags = 0, read_3flags = 0, read_money = 1, read_timestamps = 0, read_createtime = 0, read_new_strings = 0;
-	int read_powers = 0;
-	int has_typed_quotas = 0, has_visual_attrs = 0;
-	int deduce_version = 1, deduce_name = 1, deduce_zone = 1;
-	int aflags = 0, f1 = 0, f2 = 0, f3 = 0;
-	BOOLEXP *tempbool = NULL;
-	time_t tmptime = 0L;
-	struct timeval obj_time;
 
 	g_format = F_UNKNOWN;
 	g_version = 0;
@@ -204,7 +623,7 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 
 	db_free();
 
-	for (i = 0;; i++)
+	for (dbref i = 0;; i++)
 	{
 		if (mushstate.standalone && !(i % 100))
 		{
@@ -214,566 +633,60 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 		switch (ch = getc(f))
 		{
 		case '-':
-			/**
-			 * Misc tag
-			 *
-			 */
-			switch (ch = getc(f))
+			if (getc(f) == 'R')
 			{
-			case 'R':
-				/**
-				 * Record number of players
-				 *
-				 */
 				mushstate.record_players = getref(f);
-				break;
-
-			default:
+			}
+			else
+			{
 				XFREE(getstring(f, 0));
 			}
 
 			break;
 
 		case '+':
-			/**
-			 * MUX and MUSH header, 2nd char selects type
-			 *
-			 */
-			ch = getc(f);
-
-			if ((ch == 'V') || (ch == 'X') || (ch == 'T'))
+			if (!read_header(f, &content, i))
 			{
-				/**
-				 * The following things are common across 2.x, MUX, and 3.0.
-				 *
-				 */
-				if (header_gotten)
-				{
-					if (mushstate.standalone)
-					{
-						log_write_raw(1, "\nDuplicate MUSH version header entry at object %d, ignored.\n", i);
-					}
-
-					if (tstr)
-					{
-						XFREE(tstr);
-					}
-					tstr = getstring(f, 0);
-					break;
-				}
-
-				header_gotten = 1;
-				deduce_version = 0;
-				g_version = getref(f);
-
-				/**
-				 * Otherwise extract feature flags
-				 *
-				 */
-				if (g_version & V_GDBM)
-				{
-					read_attribs = 0;
-					read_name = !(g_version & V_ATRNAME);
-				}
-
-				read_zone = (g_version & V_ZONE);
-				read_link = (g_version & V_LINK);
-				read_key = !(g_version & V_ATRKEY);
-				read_parent = (g_version & V_PARENT);
-				read_money = !(g_version & V_ATRMONEY);
-				read_extflags = (g_version & V_XFLAGS);
-				has_typed_quotas = (g_version & V_TQUOTAS);
-				read_timestamps = (g_version & V_TIMESTAMPS);
-				has_visual_attrs = (g_version & V_VISUALATTRS);
-				read_createtime = (g_version & V_CREATETIME);
-				g_flags = g_version & ~V_MASK;
-				deduce_name = 0;
-				deduce_version = 0;
-				deduce_zone = 0;
-			}
-
-			/**
-			 * More generic switch.
-			 *
-			 */
-			switch (ch)
-			{
-			case 'T':
-				/**
-				 * 3.0 VERSION
-				 *
-				 */
-				g_format = F_TINYMUSH;
-				read_3flags = (g_version & V_3FLAGS);
-				read_powers = (g_version & V_POWERS);
-				read_new_strings = (g_version & V_QUOTED);
-				g_version &= V_MASK;
-				break;
-
-			case 'V':
-				/**
-				 * 2.0 VERSION
-				 *
-				 */
-				g_format = F_MUSH;
-				g_version &= V_MASK;
-				break;
-
-			case 'X':
-				/**
-				 * MUX VERSION
-				 *
-				 */
-				g_format = F_MUX;
-				read_3flags = (g_version & V_3FLAGS);
-				read_powers = (g_version & V_POWERS);
-				read_new_strings = (g_version & V_QUOTED);
-				g_version &= V_MASK;
-				break;
-
-			case 'S':
-				/**
-				 * SIZE
-				 *
-				 */
-				if (size_gotten)
-				{
-					if (mushstate.standalone)
-					{
-						log_write_raw(1, "\nDuplicate size entry at object %d, ignored.\n", i);
-					}
-
-					if (tstr)
-					{
-						XFREE(tstr);
-					}
-					tstr = getstring(f, 0);
-				}
-				else
-				{
-					/**
-					 * Only a hint, to allocate the database at once
-					 *
-					 */
-					anum = getref(f);
-
-					if (valid_number(anum, 0, 0))
-					{
-						mushstate.min_size = anum;
-					}
-				}
-
-				size_gotten = 1;
-				break;
-
-			case 'A':
-				/**
-				 * USER-NAMED ATTRIBUTE
-				 *
-				 */
-				anum = getref(f);
-
-				if (tstr)
-				{
-					XFREE(tstr);
-				}
-				tstr = getstring(f, read_new_strings);
-				s = tstr;
-
-				if (!valid_attribute(anum))
-				{
-					XFREE(tstr);
-					return -1;
-				}
-
-				if (isdigit((unsigned char)*s))
-				{
-					aflags = (int)strtoul(s, &s, 10);
-
-					if (*s == ':')
-					{
-						s++;
-					}
-
-					if (!has_visual_attrs)
-					{
-						/**
-						 * If not AF_ODARK, is AF_VISUAL. Strip AF_ODARK.
-						 *
-						 */
-						if (aflags & AF_ODARK)
-						{
-							aflags &= ~AF_ODARK;
-						}
-						else
-						{
-							aflags |= AF_VISUAL;
-						}
-					}
-				}
-				else
-				{
-					aflags = mushconf.vattr_flags;
-				}
-
-				vattr_define(s, anum, aflags);
-				break;
-
-			case 'F':
-				/**
-				 * OPEN USER ATTRIBUTE SLOT
-				 *
-				 */
-				anum = getref(f);
-				break;
-
-			case 'N':
-				/**
-				 * NEXT ATTR TO ALLOC WHEN NO FREELIST
-				 *
-				 */
-				if (nextattr_gotten)
-				{
-					if (mushstate.standalone)
-					{
-						log_write_raw(1, "\nDuplicate next free vattr entry at object %d, ignored.\n", i);
-					}
-
-					if (tstr)
-					{
-						XFREE(tstr);
-					}
-					tstr = getstring(f, 0);
-				}
-				else
-				{
-					anum = getref(f);
-					nextattr_gotten = 1;
-
-					if (valid_number(anum, mushstate.attr_next, mushstate.attr_next))
-					{
-						mushstate.attr_next = anum;
-					}
-					else
-					{
-						log_write_raw(1, "\nInvalid next attribute number %d, ignored.\n", anum);
-					}
-				}
-
-				break;
-
-			default:
-				if (mushstate.standalone)
-				{
-					log_write_raw(1, "\nUnexpected character '%c' in MUSH header near object #%d, ignored.\n", ch, i);
-				}
-
-				if (tstr)
-				{
-					XFREE(tstr);
-				}
-				tstr = getstring(f, 0);
+				return -1;
 			}
 
 			break;
 
 		case '!':
-			/**
-			 * MUX and MUSH entries
-			 *
-			 */
-			if (deduce_version)
+			if (g_format == F_UNKNOWN)
 			{
 				g_format = F_TINYMUSH;
 				g_version = 1;
-				deduce_name = 0;
-				deduce_zone = 0;
-				deduce_version = 0;
-			}
-			else if (deduce_zone)
-			{
-				deduce_zone = 0;
-				read_zone = 0;
 			}
 
-			i = getref(f);
-
-			if (!valid_number(i, 0, mushstate.db_top))
+			if (!read_object(f, &content, &i))
 			{
-				log_write_raw(1, "\nInvalid object number %d\n", i);
 				return -1;
-			}
-
-			db_grow(i + 1);
-
-			if (mushconf.lag_check_clk)
-			{
-				obj_time.tv_sec = obj_time.tv_usec = 0;
-				db[i].cpu_time_used.tv_sec = obj_time.tv_sec;
-				db[i].cpu_time_used.tv_usec = obj_time.tv_usec;
-			}
-
-			s_StackCount(i, 0);
-			s_VarsCount(i, 0);
-			s_StructCount(i, 0);
-			s_InstanceCount(i, 0);
-
-			if (read_name)
-			{
-				if (tstr)
-				{
-					XFREE(tstr);
-				}
-				tstr = getstring(f, read_new_strings);
-
-				if (deduce_name)
-				{
-					if (isdigit(*tstr))
-					{
-						char *endptr = NULL;
-						long val = 0;
-
-						read_name = 0;
-
-						errno = 0;
-						val = strtol(tstr, &endptr, 10);
-
-						if (errno == ERANGE || val > INT_MAX || val < INT_MIN || endptr == tstr || *endptr != '\0')
-						{
-							log_write_raw(1, "\nInvalid location of object #%d\n", i);
-							XFREE(tstr);
-							return -1;
-						}
-
-						s_Location(i, (int)val);
-					}
-					else
-					{
-						s_Name(i, (char *)tstr);
-						s_Location(i, getref(f));
-					}
-
-					deduce_name = 0;
-				}
-				else
-				{
-					s_Name(i, (char *)tstr);
-					s_Location(i, getref(f));
-				}
-			}
-			else
-			{
-				s_Location(i, getref(f));
-			}
-
-			if (read_zone)
-			{
-				s_Zone(i, getref(f));
-			}
-
-			/**
-			 * CONTENTS and EXITS
-			 *
-			 */
-			s_Contents(i, getref(f));
-
-			/**
-			 * EXITS
-			 *
-			 */
-			s_Exits(i, getref(f));
-
-			/**
-			 * LINK
-			 *
-			 */
-			if (read_link)
-			{
-				s_Link(i, getref(f));
-			}
-			else
-			{
-				s_Link(i, NOTHING);
-			}
-
-			/**
-			 * NEXT
-			 *
-			 */
-			s_Next(i, getref(f));
-
-			/**
-			 * LOCK
-			 *
-			 */
-			if (read_key)
-			{
-				if (!getboolexp(f, &tempbool))
-				{
-					log_write_raw(1, "\nInvalid lock on object #%d\n", i);
-					XFREE(tstr);
-					return -1;
-				}
-
-				s = unparse_boolexp_quiet(1, tempbool);
-				atr_add_raw(i, A_LOCK, s);
-				XFREE(s);
-				boolexp_free(tempbool);
-			}
-
-			/**
-			 * OWNER
-			 *
-			 */
-			s_Owner(i, getref(f));
-
-			/**
-			 * PARENT
-			 *
-			 */
-			if (read_parent)
-			{
-				s_Parent(i, getref(f));
-			}
-			else
-			{
-				s_Parent(i, NOTHING);
-			}
-
-			/**
-			 * PENNIES
-			 *
-			 */
-			if (read_money)
-			{
-				s_Pennies(i, getref(f));
-			}
-
-			/**
-			 * FLAGS
-			 *
-			 */
-			f1 = getref(f);
-
-			if (read_extflags)
-			{
-				f2 = getref(f);
-			}
-			else
-			{
-				f2 = 0;
-			}
-
-			if (read_3flags)
-			{
-				f3 = getref(f);
-			}
-			else
-			{
-				f3 = 0;
-			}
-
-			upgrade_flags(&f1, &f2, &f3, i, g_format, g_version);
-			s_Flags(i, f1);
-			s_Flags2(i, f2);
-			s_Flags3(i, f3);
-
-			if (read_powers)
-			{
-				f1 = getref(f);
-				f2 = getref(f);
-				s_Powers(i, f1);
-				s_Powers2(i, f2);
-			}
-
-			if (read_timestamps)
-			{
-				tmptime = (time_t)getlong(f);
-				s_AccessTime(i, tmptime);
-				tmptime = (time_t)getlong(f);
-				s_ModTime(i, tmptime);
-			}
-			else
-			{
-				AccessTime(i) = ModTime(i) = time(NULL);
-			}
-
-			if (read_createtime)
-			{
-				tmptime = (time_t)getlong(f);
-				s_CreateTime(i, tmptime);
-			}
-			else
-			{
-				s_CreateTime(i, AccessTime(i));
-			}
-
-			/**
-			 * ATTRIBUTES
-			 *
-			 */
-			if (read_attribs && !get_list(f, i, read_new_strings))
-			{
-				XFREE(tstr);
-				return -1;
-			}
-
-			/**
-			 * check to see if it's a player
-			 *
-			 */
-			if (Typeof(i) == TYPE_PLAYER)
-			{
-				c_Connected(i);
 			}
 
 			break;
 
 		case '*':
-			/**
-			 * EOF marker
-			 *
-			 */
-			if (tstr)
+			if (!read_end(f, i))
 			{
-				XFREE(tstr);
-			}
-			tstr = getstring(f, 0);
-
-			if (strcmp(tstr, "**END OF DUMP***"))
-			{
-				if (mushstate.standalone)
-				{
-					log_write_raw(1, "\nBad EOF marker at object #%d\n", i);
-				}
-
-				XFREE(tstr);
 				return -1;
 			}
-			else
+
+			*db_version = g_version;
+			*db_format = g_format;
+			*db_flags = g_flags;
+
+			if (!content.typed_quotas)
 			{
-				if (mushstate.standalone)
-				{
-					log_write_raw(1, "\n");
-				}
-
-				XFREE(tstr);
-				*db_version = g_version;
-				*db_format = g_format;
-				*db_flags = g_flags;
-
-				if (!has_typed_quotas)
-				{
-					fix_typed_quotas();
-				}
-
-				if (g_format == F_MUX)
-				{
-					fix_mux_zones();
-				}
-
-				return mushstate.db_top;
+				fix_typed_quotas();
 			}
+
+			if (g_format == F_MUX)
+			{
+				fix_mux_zones();
+			}
+
+			return mushstate.db_top;
 
 		default:
 			if (mushstate.standalone)
@@ -782,11 +695,6 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 			}
 
 			return -1;
-		}
-		if (tstr)
-		{
-			XFREE(tstr);
-			tstr = NULL;
 		}
 	}
 }
