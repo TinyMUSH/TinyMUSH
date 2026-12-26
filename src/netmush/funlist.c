@@ -103,7 +103,7 @@ void fun_lrand(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 
 		tmp = (unsigned int)random_range(0, (n_range)-1);
 
-		XSAFELTOS(buff, bufc, r_bot + tmp, LBUF_SIZE);
+		XSAFELTOS(buff, bufc, (long)r_bot + tmp, LBUF_SIZE);
 	}
 }
 

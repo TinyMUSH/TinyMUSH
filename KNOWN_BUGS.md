@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.1047.
+Last review: December 26, 2026, for v4.0.0.1052.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1052
+- Dates write the first nine days of a month with a space again, as in TinyMUSH 3: `convsecs()`, `time()`, `starttime()` and the dates of `examine` and of the last connections gave `Jan 01`, and now give `Jan  1`. `extract(time(),3,1)` is `1` again, not `01`.
+- `lrand()` with a negative bound gave numbers near 4294967295. TinyMUSH 3 has the same bug.
+- The old name of an object stayed in memory each time the object was renamed or destroyed.
 
 ### v4.0.0.1047
 - **Commands that change many attributes are much faster with LMDB**, the default database: the server waited for the disk after each change. Changes are now written together, at most 5 seconds after the first one, and also by `@dump`, `@restart` and `@shutdown`. A power failure or a `kill -9` can lose the changes of these 5 seconds, but does not damage the database. The new setting `db_commit_interval` changes this delay; with 0, each change is written at once, as before.

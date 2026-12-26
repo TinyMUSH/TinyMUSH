@@ -114,17 +114,20 @@ Le découpage est fini. Il reste à s'assurer que les 431 fonctions que les joue
 | Exemples de l'aide | fait : 534 exemples |
 | Appels imbriqués avec AddressSanitizer | fait : environ 4,4 millions d'appels par un joueur ordinaire, les 820 000 derniers sans erreur |
 | Fonctions sans aucun test, fonctions des modules `mail` et `comsys` | fait : test `otherfunctions` |
-| Fonctions qui changent le jeu, vues par un magicien (`create()`, `set()`, `tel()`, `force()`...) | à faire |
-| Fonctions qui dépendent de l'heure, du hasard ou des connexions | en partie |
+| Fonctions qui changent le jeu, vues par un magicien (`create()`, `set()`, `tel()`, `force()`...) | fait : environ 15 000 appels comparés avec la 3.2, par #1 et par un joueur, avec l'état du jeu après chaque appel |
+| Fonctions qui dépendent de l'heure, du hasard ou des connexions | fait : environ 1,8 million d'appels pour les dates, répartition des tirages, deux connexions du même joueur |
 | Commandes, appels au hasard avec AddressSanitizer | fait : environ 300 000 commandes par un joueur et un magicien, aucune erreur |
 | Commandes, comparaison avec la 3.2 | fait : environ 57 000 commandes par #1 et par un joueur, canaux et courrier compris |
+| Mode Pueblo (drapeau `HTML`, `PUEBLOCLIENT`), comparaison avec la 3.2 | fait : environ 19 000 commandes, aucun défaut |
 | Mémoire perdue par les commandes et les fonctions (`@list raw_memory`) | fait : environ 3 100 appels |
 
 ### Défauts trouvés
 
+Corrigés dans la v4.0.0.1052 (branche `fix/names-and-dates`), tests `renamememory` et `otherfunctions` : le jour du mois dans les dates (`Jan 01` au lieu de `Jan  1`), `lrand()` avec une borne négative (déjà dans la 3.2), et l'ancien nom d'un objet, qui n'était jamais libéré.
+
 Corrigés dans la v4.0.0.1047, tests `commandanswers`, `quotafix`, `channeladmin` et `functionmemory` : `@quota/fix`, `@cdestroy` sans aucun alias, le total de `@cwho/all`, le nom des sorties dans `@decompile` et `@sweep`, les pièces sans description, les messages dans un objet que l'on porte, et la mémoire perdue par `look`, le courrier et sept fonctions.
 
-Différences avec la 3.2 gardées : `@create`, `give`, `@notify`, `@kick`, `@quota` et `@channel/charge` refusent un nombre mal écrit ; `examine` ne montre la description qu'une fois ; `@mail/replyall` répond aussi quand l'expéditeur est le seul destinataire ; `@list` affiche des tableaux.
+Différences avec la 3.2 gardées : `think` n'évalue son texte qu'une fois dans la file (correctif de sécurité) ; `set()` copie un attribut que le joueur peut lire, comme `@set` ; `@create`, `give`, `@notify`, `@kick`, `@quota` et `@channel/charge` refusent un nombre mal écrit ; `examine` ne montre la description qu'une fois ; `@mail/replyall` répond aussi quand l'expéditeur est le seul destinataire ; `@list` affiche des tableaux.
 
 Corrigés dans la v4.0.0.1040 (branche `fix/functions`), tests `functionlimits`, `asbefore`, `plainfunctions`, `coloredfunctions` et `otherfunctions` :
 

@@ -416,7 +416,7 @@ dbref connect_player(char *name, char *password, char *host, char *username, cha
     struct tm tm_buf;
     time(&tt);
     localtime_r(&tt, &tm_buf);
-    strftime(time_str, sizeof(time_str), "%a %b %d %H:%M:%S %Y", &tm_buf);
+    strftime(time_str, sizeof(time_str), "%a %b %e %H:%M:%S %Y", &tm_buf);
 
     if ((player = lookup_player(NOTHING, name, 0)) == NOTHING)
     {
@@ -446,7 +446,7 @@ dbref connect_player(char *name, char *password, char *host, char *username, cha
     char time_str2[26];
     struct tm tm_buf2;
     localtime_r(&tt, &tm_buf2);
-    strftime(time_str2, sizeof(time_str2), "%a %b %d %H:%M:%S %Y", &tm_buf2);
+    strftime(time_str2, sizeof(time_str2), "%a %b %e %H:%M:%S %Y", &tm_buf2);
     /*
      * compare to last connect see if player gets salary
      */
