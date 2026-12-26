@@ -11,6 +11,7 @@ Tests:
     colors       colors for each type of terminal, in attributes and in WHO
     align        columns of text: justification, merges, colors, errors
     ucall        registers and restrictions of ucall() and sandbox()
+    nofx         functions stopped by nofx() and sandbox()
     longvalues   texts and numbers that do not fit in their buffer
     malformed    random network input from many short connections
     passwords    old password formats, conversion, password changes
@@ -620,6 +621,38 @@ def test_ucall(new_server, checks):
             ("[sandbox(me,x,@_,,VA)]", "#-1 INVALID LIMIT")):
         text = client.run("think " + call).split("\r\n<done")[0]
         checks.check(call, text.rsplit("\r\n", 1)[-1] == expected, repr(text[-200:]))
+
+    client.close()
+    server.stop()
+
+
+def test_nofx(new_server, checks):
+    """nofx() and sandbox() stop the functions that change the database or send a text."""
+    server = new_server("main")
+    client = god(server)
+    denied = "#-1 PERMISSION DENIED"
+    client.run("@ccreate Test")
+    client.run("addcom t=Test")
+    client.run("@create Box")
+
+    def think(text):
+        return client.run("think <" + text + ">").rsplit("<done", 1)[0]
+
+    for limit, others, call, state, before, after in (
+            ("d", "qovs", "set(me,NOTE:new)", "[v(NOTE)]", "", "new"),
+            ("d", "qovs", "set(me/NOTE,no_command)", "[hasflag(me/NOTE,no_command)]", "0", "1"),
+            ("d", "qovs", "tel(Box,here)", "[strmatch(loc(Box),loc(me))]", "0", "1"),
+            ("o", "dqvs", "cemit(Test,hello)", "", "", "")):
+        name = call.split("(")[0]
+
+        for text in (f"[nofx({limit},{call})]", f"[sandbox(me,{limit},@_,,lit(#lambda/[{call}]))]"):
+            reply = think(text)
+            checks.check(f"{name}: {text}", f"<{denied}>" in reply and "hello" not in reply, reply)
+            checks.check(f"{name}: nothing changed", f"<{before}>" in think(state))
+
+        reply = think(f"[nofx({others},{call})]")
+        checks.check(f"{name}: other limits", denied not in reply and (name != "cemit" or "hello" in reply), reply)
+        checks.check(f"{name}: done", f"<{after}>" in think(state), think(state))
 
     client.close()
     server.stop()
@@ -3729,6 +3762,7 @@ TESTS = {
     "colors": test_colors,
     "align": test_align,
     "ucall": test_ucall,
+    "nofx": test_nofx,
     "longvalues": test_long_values,
     "malformed": test_malformed,
     "passwords": test_passwords,
