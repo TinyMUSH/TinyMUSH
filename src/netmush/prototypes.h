@@ -1322,18 +1322,22 @@ extern void whisper_pose(dbref player, dbref target, char *message);
 extern void do_pemit_list(dbref player, char *list, const char *message, int do_contents);
 extern void do_pemit(dbref player, dbref cause, int key, char *recipient, char *message);
 
-/* ansi.c (ANSI/string helpers) */
+/* ansi.c */
 extern void level_ansi_stream(const char *s, bool ansi, bool xterm, bool truecolors, void (*flush_fn)(const char *, size_t, void *), void *ctx);
-extern char *ansi_strip_ansi(const char *str);
-extern int ansi_strip_ansi_len(const char *s);
 extern char *normal_to_white(const char *raw);
 extern char *ansi_transition_colorstate(const ColorState from, const ColorState to, ColorType type, bool no_default_bg);
+extern char *remap_colors(const char *s, int *cmap);
+extern bool ansi_apply_sequence_packed(const char **ptr, int *packed_state);
+
+/* ansi_sequence.c */
+extern char *ansi_strip_ansi(const char *str);
+extern int ansi_strip_ansi_len(const char *s);
 extern int ansi_map_states_colorstate(const char *s, ColorState **states, char **stripped);
 extern void skip_esccode(char **s);
-extern char *remap_colors(const char *s, int *cmap);
 extern char *translate_string_ansi(const char *str, int type);
 extern bool ansi_apply_sequence(const char **ptr, ColorState *state);
-extern bool ansi_apply_sequence_packed(const char **ptr, int *packed_state);
+
+/* ansi_mushcode.c, the other functions about colors are in ansi.h */
 extern int mushcode_to_sgr(int ch);
 
 /* string_util.c */
