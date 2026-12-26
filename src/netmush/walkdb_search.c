@@ -134,7 +134,7 @@ int search_setup(dbref player, char *searchfor, SEARCH *parm)
 	}
 	else if (pname[0] == '#')
 	{
-		parm->s_rst_owner = (int)strtol(&pname[1], (char **)NULL, 10);
+		parm->s_rst_owner = parse_dbref(&pname[1]);
 
 		if (!Good_obj(parm->s_rst_owner))
 		{

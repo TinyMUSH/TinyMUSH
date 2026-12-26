@@ -134,7 +134,7 @@ dbref parse_objid(const char *s, const char *p)
  */
 dbref parse_dbref(const char *s)
 {
-    int x;
+    long val = 0;
 
     /**
      * Either pure dbrefs or objids are okay
@@ -155,8 +155,15 @@ dbref parse_dbref(const char *s)
         }
     }
 
-    x = (int)strtol(s, (char **)NULL, 10);
-    return ((x >= 0) ? x : NOTHING);
+    errno = 0;
+    val = strtol(s, (char **)NULL, 10);
+
+    if (errno == ERANGE || val > INT_MAX)
+    {
+        return NOTHING;
+    }
+
+    return (dbref)val;
 }
 
 /**

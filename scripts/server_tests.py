@@ -2670,6 +2670,9 @@ def test_objects(new_server, checks):
 
     # Numbers, and numbers with the time of creation
     equal("num(#4)]|[num(#-5)]|[num(#1x)]|[num(#99999)", "#4|#-1|#-1|#-1")
+    equal("num(#4294967297)]|[num(#99999999999999999999)]|[num(#2147483648)", "#-1|#-1|#-1")
+    equal("pmatch(#2)]|[pmatch(#4294967298)", "#2|#-1")
+    run(wizard, "@search #4294967298 type=player", "No such player")
     equal("eq(strlen(objid(#4)),0)]|[num([objid(#4)])]|[isobjid(objid(#4))", "0|#4|1")
     equal("num(#4:12)]|[num(#4:x)]|[num(#4:)]|[num(#x:12)]|[num(#99999:12)", "#-1|#-1|#-1|#-1|#-1")
 
@@ -2678,6 +2681,12 @@ def test_objects(new_server, checks):
         joe.run(command)
 
     equal("controls(me,#4)", 0, ann)
+    # Refusals must not add up, up to the limit of nested zones: Free is in Gate, itself in Outer
+    for command in ("@chzone #8=#5", "@chzone #5=#7", "@set #8=control_ok", "@set #5=control_ok"):
+        joe.run(command)
+
+    found = [ann.run(f"think <[iter({'0 ' * number},controls(me,#4))]|[controls(me,#8)]>") for number in range(1, 21)]
+    checks.check("refusals through zones", all("|1>" in text for text in found), str([text for text in found if "|1>" not in text]))
     run(joe, "@set #6=control_ok", "Set.")
     equal("controls(me,#4)]|[controls(me,#6)]|[controls(me,#7)", "1|1|0", ann)
     run(ann, "@name #4=Mine", "Name set.")
@@ -2699,10 +2708,21 @@ def test_objects(new_server, checks):
     run(ann, "@chzone *Joe=none", "You don't have the power to shift reality.")
 
     # @fixdb
+    location = re.search(r"<(#\d+)>", joe.run("think <[loc(me)]>")).group(1)
     run(joe, "@fixdb/pennies me=1000000", "Permission denied.")
     run(wizard, "@fixdb/owner #5=*Ann", "Owner set to #3")
     equal("owner(#5)", "#3")
     run(wizard, "@fixdb/owner #5=*Joe", "Owner set to #2")
+
+    for value in ("nobodyhere", "home", "#-1", "", "#4"):
+        run(wizard, f"@fixdb/owner #5={value}", without=("set to",))
+
+    run(wizard, "@fixdb/next #5=nobodyhere", without=("set to",))
+    run(wizard, "@fixdb/location #5=home", without=("set to",))
+    equal("owner(#5)]|[loc(#5)]|[next(#5)", "#2|#2|#4")
+    run(wizard, "@fixdb/next #5=#-1", "Next set to #-1", without=("don't see",))
+    equal("next(#5)", "#-1")
+    run(wizard, "@fixdb/next #5=#4", "Next set to #4")
     run(wizard, "@fixdb/pennies #5=12", "Pennies set to 12")
     equal("money(#5)", 12, wizard)
 
@@ -2715,7 +2735,6 @@ def test_objects(new_server, checks):
     run(wizard, "@fixdb/rename *Ann=Anna", "Name set to Anna")
     equal("name(*Anna)]|[name(#5)", "Anna|Fence")
     wizard.run("@fixdb/rename *Anna=Ann")
-    location = re.search(r"<(#\d+)>", joe.run("think <[loc(me)]>")).group(1)
     run(wizard, "@fixdb/location #5=#0", "Location set to #0")
     equal("loc(#5)", "#0", wizard)
     run(wizard, "@fixdb/location #5=*Joe", "Location set to #2")
@@ -2743,6 +2762,16 @@ def test_objects(new_server, checks):
     run(wizard, "@attribute/info ZORK", "No such user-named attribute.")
     run(wizard, "@attribute/rename NOTE=desc", "An attribute with that name already exists.")
     run(joe, "&BRIEF Free=short", "Set.")
+    run(wizard, "@attribute/rename NOTE=MEMO", "Attribute renamed.")
+
+    # Other texts take the place of the command that gave the new name
+    for number in range(20):
+        wizard.run(f"think [repeat(z,{number})]")
+
+    equal("get(#5/MEMO)]|[lattr(#5)", "again|MEMO")
+    run(wizard, "@attribute/info NOTE", "No such user-named attribute.")
+    run(wizard, "@attribute/rename memo=note", "Attribute renamed.")
+    equal("get(#5/NOTE)", "again")
     run(wizard, "@attribute/delete BRIEF", "Attribute deleted.")
     run(wizard, "@attribute/info BRIEF", "No such user-named attribute.")
 

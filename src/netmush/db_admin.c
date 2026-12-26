@@ -226,9 +226,27 @@ void do_fixdb(dbref player, dbref cause, int key, char *arg1, char *arg2)
     case FIXDB_CON:
     case FIXDB_EXITS:
     case FIXDB_NEXT:
+        /* #-1 or nothing clears a pointer, but an object always has an owner */
+        if (key != FIXDB_OWNER && (!*arg2 || !strcmp(arg2, "#-1")))
+        {
+            break;
+        }
+
         init_match(player, arg2, NOTYPE);
         match_everything(0);
         res = noisy_match_result();
+
+        if (res == NOTHING)
+        {
+            return;
+        }
+
+        if (!Good_obj(res) || (key == FIXDB_OWNER && !isPlayer(res)))
+        {
+            notify_quiet(player, "Invalid object.");
+            return;
+        }
+
         break;
 
     case FIXDB_PENNIES:
@@ -297,7 +315,7 @@ void do_fixdb(dbref player, dbref cause, int key, char *arg1, char *arg2)
 
         if (!Quiet(player))
         {
-            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Exits set to #%d", res);
+            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Next set to #%d", res);
         }
 
         break;

@@ -19,6 +19,7 @@
 #include "prototypes.h"
 
 #include <ctype.h>
+#include <limits.h>
 #include <string.h>
 #include <unistd.h>
 #if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
@@ -755,12 +756,14 @@ dbref lookup_player(dbref doer, char *name, int check_who)
             return NOTHING;
         }
 
-        thing = (int)strtol(name, (char **)NULL, 10);
+        long val = strtol(name, (char **)NULL, 10);
 
-        if (!Good_obj(thing))
+        if (val < 0 || val > INT_MAX || !Good_obj(val))
         {
             return NOTHING;
         }
+
+        thing = (dbref)val;
 
         if (!((Typeof(thing) == TYPE_PLAYER) || God(doer)))
         {
