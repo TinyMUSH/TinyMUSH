@@ -25,58 +25,8 @@
 #include <unistd.h>
 #include <string.h>
 #include <netinet/in.h>
-#include <arpa/inet.h>
 #include <netdb.h>
 #include <sys/msg.h>
-
-
-/**
- * @brief Create a DNS resolver message queue entry from an IP address string
- *
- * Converts a textual IP address (IPv4 or IPv6) into a binary format suitable
- * for the DNS resolver message queue. This function validates the IP address
- * format and stores it in the appropriate union member based on the address family.
- *
- * @param addr Null-terminated string containing the IP address to convert.
- *             Can be NULL, in which case an empty/unset entry is returned.
- *
- * @return MSGQ_DNSRESOLVER structure with the converted IP address.
- *         - If addr is NULL or invalid: payload.addrf = AF_UNSPEC, payload.ip unset
- *         - If addr is valid IPv4: payload.addrf = AF_INET, payload.ip.v4 contains binary address
- *         - If addr is valid IPv6: payload.addrf = AF_INET6, payload.ip.v6 contains binary address
- *
- * @note This function performs format validation but does not perform DNS resolution.
- *       The returned structure is intended to be sent to the DNS resolver thread
- *       via the message queue for hostname lookup.
- *
- * @note Thread-safe: No global state is modified.
- */
-MSGQ_DNSRESOLVER bsd_dns_message_create_request(const char *addr)
-{
-	MSGQ_DNSRESOLVER h;
-
-	/* Initialize structure to zero */
-	memset(&h, 0, sizeof(h));
-	h.destination = MSGQ_DEST_DNSRESOLVER;
-	h.payload.addrf = AF_UNSPEC;
-
-	if (addr && *addr)
-	{
-		/* Try IPv4 first (most common case) */
-		if (inet_pton(AF_INET, addr, &h.payload.ip.v4) == 1)
-		{
-			h.payload.addrf = AF_INET;
-		}
-		/* If not IPv4, try IPv6 */
-		else if (inet_pton(AF_INET6, addr, &h.payload.ip.v6) == 1)
-		{
-			h.payload.addrf = AF_INET6;
-		}
-		/* Invalid address format - leave as AF_UNSPEC */
-	}
-
-	return h;
-}
 
 /**
  * @brief DNS resolver thread function for asynchronous hostname lookups
@@ -268,4 +218,3 @@ void bsd_dns_status_check(dbref player, dbref cause, int key)
 	/** @todo Implement DNS resolver status reporting */
 	notify(player, "This feature is not currently available.");
 }
-

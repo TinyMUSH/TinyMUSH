@@ -9556,9 +9556,7 @@ performed and the walk down the list stops.
   Function: mushname()
  
   Returns the name of the MUSH.  This is usually (but not necessarily) the name
-  that appears in the various mush lists, and is the name that the mush is
-  listed under in reports from RWHO servers (that is, if the mush sends its
-  WHO information to an RWHO server).
+  that appears in the various mush lists.
  
   Example:
     > say mushname()

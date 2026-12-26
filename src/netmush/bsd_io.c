@@ -480,11 +480,6 @@ static int _bsd_io_input_process(DESC *d)
 }
 
 /* Public exports for bsd_main.c */
-void bsd_io_chartable_init(void)
-{
-	_bsd_io_chartable_init();
-}
-
 int bsd_io_input_process(DESC *d)
 {
 	return _bsd_io_input_process(d);

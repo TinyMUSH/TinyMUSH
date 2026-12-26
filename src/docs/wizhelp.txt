@@ -347,11 +347,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
                     players.
     interpret     - Enables execution of commands that place commands
                     on the queue.
-    local_rwho    - Enables the RWHO command for querying a remote RWHO
-                    server.
     logins        - Allows nonwizard players to connect to their characters.
-    transmit_rwho - Enables transmission of player data to a remote RWHO
-                    server.
   These parameters are all enabled by default.
   See also: @enable, @list.
 
@@ -392,11 +388,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
                     players.
     interpret     - Enables execution of commands that place commands
                     on the queue.
-    local_rwho    - Enables the RWHO command for querying a remote RWHO
-                    server.
     logins        - Allows nonwizard players to connect to their characters.
-    transmit_rwho - Enables transmission of player data to a remote RWHO
-                    server.
   These parameters are all enabled by default.
   See also: @disable, @list.
 
@@ -493,8 +485,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   hash tables. Type '@list hash' before and after to see the changes.
  
   The size of the hash tables is determined automatically at startup time.
-  However, if something changes substantially -- you have done a @dbclean,
-  you have added a number of comsys channels, and so forth -- you may find
+  However, if something changes substantially -- you have added many new
+  attributes, a number of comsys channels, and so forth -- you may find
   that this command is useful. It's safe to make this a @daily thing; the
   resizing will only be done if it's useful.
  
@@ -812,17 +804,12 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & @list globals2
     interpret      - Indicates whether or not new commands may be added to
                      the queue.
-    local_rwho     - Indicates whether or not the RWHO command may be used
-                     to read data from the configured remote RWHO server.
     logins         - Indicates whether or not nonwizard players are allowed
                      to connect.
-    transmit_rwho  - Indicates whether or not user information is to be
-                     periodically sent to the configured remote RWHO server.
  
-  See also: RWHO, @dbck, @disable, @enable, @kick, @list permissions, @purge,
+  See also: @dbck, @disable, @enable, @kick, @list permissions, @purge,
             @timewarp, checkpoint, conn_timeout, dump_interval, dump_offset,
-            idle_interval, idle_timeout, rwho_data_port, rwho_dump_interval,
-            rwho_host, rwho_info_port, rwho_password, rwho_transmit.
+            idle_interval, idle_timeout.
 
 & @list hashstats
   Command: @list hashstats
@@ -1198,21 +1185,6 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   game to crash. Generally, the safest thing to do is to delete the
   old binary, then copy the new one into place.
 
-& @rwho
-  Command: @rwho[/<switches>]
-  Sets up or breaks the connection to the remote RWHO server over which
-  WHO data is transmitted.  Note that changes to many of the RWHO
-  configuration parameters only take effect when RWHO transmission is next
-  started.
- 
-  The following switches are supported:
-     /start - Opens the connection and transmits an 'I am alive' message.
-     /stop  - Transmits an 'I am going down' message and closes the
-              connection.
- 
-  See also: rwho_data_port, rwho_dump_interval, rwho_host, rwho_password,
-            rwho_transmit.
-
 & @shutdown
   Command: @shutdown[/abort] <text>
   Disconnects all connected players, saves the database to disk, and shuts
@@ -1263,8 +1235,6 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
                  becomes less than the current time are then ready for
                  execution. The contents of the object queue are also
                  appended to the player queue.
-     /rwho     - The time left until the WHO list is transmitted to the
-                 connected RWHO server (if any)
  
   Note: these flags may be specified together if desired.
   See also: @list options.
@@ -1392,61 +1362,80 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 	starting_player_quota	thing_quota		wait_cost
 
 & PARAM DATABASE
-	cache_size		cache_width		fork_dump
-	fork_vfork		garbage_chunk		initial_size
+  cache_size               cache_width              fork_dump
+  initial_size
 
 & PARAM FILES
-	badsite_file		binary_home		connect_file
-	comsys_database		connect_reg_file	crash_database
-	database_home		down_file		full_file
-	gdbm_database		guest_file		helpfile
-	html_connect_file	include			mail_database
-	module			motd_file		newuser_file
-	quit_file		raw_helpfile		register_create_file
-	text_home		wizard_motd_file
+  api_socket               backup_home              badsite_file
+  binary_home              connect_file             connect_reg_file
+  database_home            divert_log               down_file
+  full_file                guest_file               help_quick
+  help_users               help_wizards             helpfile
+  html_connect_file        include                  log_home
+  module                   modules_home             motd_file
+  newuser_file             pid_home                 quit_file
+  raw_helpfile             register_create_file     scripts_home
+  status_file              text_home                wizard_motd_file
 
 & PARAM LIMITS
-	building_limit			command_invocation_limit
-	command_recursion_limit		conn_timeout
-	earn_limit			forwardlist_limit
-	function_cpu_limit		function_invocation_limit
-	function_recursion_limit	idle_timeout
-	instance_limit			lag_maximum
-	lock_recursion_limit		max_players
-	notify_recursion_limit		number_guests
-	output_limit			player_aliases_limit
-	player_queue_limit		propdir_limit
-	register_limit			retry_limit
-	stack_limit			structure_limit
-	trace_output_limit		variables_limit
-	wildcard_match_limit		zone_recursion_limit
+  api_max_sessions                        building_limit
+  command_invocation_limit                command_recursion_limit
+  conn_timeout                            earn_limit
+  forwardlist_limit                       function_cpu_limit
+  function_invocation_limit               function_recursion_limit
+  gridsize_limit                          idle_timeout
+  instance_limit                          lag_maximum
+  lock_recursion_limit                    max_command_arguments
+  max_global_registers                    max_player_name_length
+  max_players                             notify_recursion_limit
+  number_guests                           output_limit
+  parent_recursion_limit                  parse_stack_limit
+  player_aliases_limit                    player_queue_limit
+  propdir_limit                           register_limit
+  retry_limit                             stack_limit
+  structure_limit                         trace_output_limit
+  variables_limit                         wildcard_match_limit
+  zone_recursion_limit
 
 & PARAM MESSAGES
-	down_motd_message	dump_message		fixed_home_message
-	fixed_tel_message	full_motd_message	huh_message
-	motd_message		postdump_message	pueblo_message
-	wizard_motd_message
+  down_motd_message        dump_message             fixed_home_message
+  fixed_tel_message        full_motd_message        huh_message
+  motd_message             postdump_message         pueblo_message
+  pueblo_version           wizard_motd_message
 
 & PARAM MISCELLANEOUS
-	flag_name		guest_basename		guest_password
-	guest_prefixes		guest_suffixes		guests_calias
-	guests_channel		info_text		log
-	log_options		money_name_plural	money_name_singular
-	mush_name		mush_shortname		port
-	public_calias		public_channel		queue_active_chunk
-	queue_idle_chunk	queue_max_size		site_chars
-	sql_database		sql_host		sql_password
-	sql_reconnect		sql_username		sql_port
+  backup_compress                         backup_extension
+  backup_extract                          backup_util
+  concentrator_port                       dbref_flag_sep
+  flag_name                               guest_basename
+  guest_password                          guest_prefixes
+  guest_suffixes                          guests_calias
+  guests_channel                          hash_factor
+  info_text                               log
+  log_options                             malloc_logger
+  money_name_plural                       money_name_singular
+  mush_name                               mush_owner
+  mush_shortname                          output_block_size
+  port                                    public_calias
+  public_channel                          queue_active_chunk
+  queue_idle_chunk                        queue_max_size
+  rng_seed                                site_chars
+  skeleton_enabled                        sql_database
+  sql_host                                sql_password
+  sql_port                                sql_reconnect
+  sql_socket                              sql_username
+  structure_delimiter_string
 
 & PARAM OBJECTS
-	default_home		exit_attr_defaults	exit_flags
-	exit_parent		exit_proto		guest_char_num
-	guest_nuker		guest_starting_room	player_attr_defaults
-	player_flags		player_parent		player_proto
-	player_starting_home	player_starting_room	robot_flags
-	room_attr_defaults	room_flags		room_parent
-	room_proto		stripped_flags		thing_attr_defaults
-	thing_flags		thing_parent		thing_proto
+  default_home             exit_attr_defaults       exit_flags
+  exit_parent              exit_proto               guest_char_num
+  guest_nuker              guest_starting_room      master_room
+  player_attr_defaults     player_flags             player_parent
+  player_proto             player_starting_home     player_starting_room
+  robot_flags              room_attr_defaults       room_flags
+  room_parent              room_proto               stripped_flags
+  thing_attr_defaults      thing_flags              thing_parent
+  thing_proto
 
 & PARAM PERMISSIONS
 	access			attr_access		attr_cmd_access
@@ -1466,28 +1455,39 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 	opt_frequency		timeslice
  
 & PARAM OPTIONS
-addcommands_match_blindly			addcommands_obey_stop
-addcommands_obey_uselocks			ansi_colors
-autozone		booleans_oldstyle	c_is_command
-clone_copies_cost	dark_actions		dark_sleepers		
-examine_flags		examine_public_attrs	exit_calls_move		
-fascist_teleport	global_aconn_uselocks	have_zones		
-hostnames		idle_wiz_dark		lattr_default_oldstyle	
-local_master_rooms	local_master_parents	look_obey_terse
-match_own_commands	move_match_more		no_ambiguous_match	
-objeval_requires_control			page_requires_equals
-paranoid_allocate	pemit_any_object	pemit_far_players
-player_listen		player_match_own_commands
-player_name_spaces	player_name_minlength	public_flags
-quiet_look		quiet_whisper		quotas			
-read_remote_desc	read_remote_name	recycling
-require_cmds_flag	robot_speech		rwho_transmit
-safer_passwords		say_uses_comma		say_uses_you		
-see_owned_dark		signal_action		space_compress		
-sweep_dark		switch_default_all	terse_shows_contents	
-terse_shows_exits	terse_shows_move_messages
-trace_topdown		typed_quotas		unowned_safe
-use_global_aconn	visible_wizards		wizard_obeys_linklock
+  addcommands_match_blindly               addcommands_obey_stop
+  addcommands_obey_uselocks               ansi_colors
+  autozone                                booleans_oldstyle
+  c_is_command                            clone_copies_cost
+  dark_actions                            dark_sleepers
+  examine_flags                           examine_public_attrs
+  exit_calls_move                         fascist_teleport
+  global_aconn_uselocks                   have_pueblo
+  have_zones                              hostnames
+  idle_wiz_dark                           indent_desc
+  instant_recycle                         lag_check
+  lag_check_clk                           lag_check_cpu
+  lattr_default_oldstyle                  local_master_parents
+  local_master_rooms                      look_obey_terse
+  match_own_commands                      move_match_more
+  no_ambiguous_match                      objeval_requires_control
+  page_requires_equals                    pemit_any_object
+  pemit_far_players                       player_listen
+  player_match_own_commands               player_name_minlength
+  player_name_spaces                      public_flags
+  quiet_look                              quiet_whisper
+  quotas                                  read_remote_desc
+  read_remote_name                        require_cmds_flag
+  robot_speech                            safer_passwords
+  say_uses_comma                          say_uses_you
+  see_owned_dark                          signal_action
+  space_compress                          sweep_dark
+  switch_default_all                      terse_shows_contents
+  terse_shows_exits                       terse_shows_move_messages
+  trace_topdown                           typed_quotas
+  unowned_safe                            use_global_aconn
+  visible_wizards                         wizard_obeys_linklock
+  wizard_obeys_openlock
 
 & access
   Config parameter: access <command> <permlist>
@@ -1532,6 +1532,25 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
  
   Specifies whether or not players are permitted to use ANSI colors
   in their text.
+ 
+& api_max_sessions
+  Config parameter: api_max_sessions <number>.  Default: 16
+ 
+  Specifies how many programs can use the api module at the same time. This
+  parameter only exists when the api module is loaded.
+ 
+  See also: api_socket, module.
+ 
+& api_socket
+  Config parameter: api_socket <path>.  Default: netmush.sock
+ 
+  Specifies the Unix socket through which programs on the same computer use
+  the api module. A relative path starts from the directory of the game. The
+  name must end with .sock. This parameter only exists when the api module is
+  loaded.
+  This parameter can only be set in the configuration file.
+ 
+  See also: api_max_sessions, module.
  
 & attr_access
   Config parameter: attr_access <attr> [!]<privilege> [[!]<privilege>]...
@@ -1584,6 +1603,44 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   part of the same zone that their creator is. Otherwise, newly-created
   objects do not have a zone.
   
+& backup_compress
+  Config parameter: backup_compress <options>.  Default: czvf
+ 
+  Specifies the options that @backup gives to the program named by
+  backup_util to create an archive. The configuration file that comes with
+  the game sets it to cJf.
+  This parameter can only be set in the configuration file.
+ 
+  See also: @backup, backup_extension, backup_util.
+ 
+& backup_extension
+  Config parameter: backup_extension <extension>.  Default: tbz
+ 
+  Specifies the extension of the archives that @backup writes. It should
+  match backup_compress. The configuration file that comes with the game sets
+  it to txz.
+  This parameter can only be set in the configuration file.
+ 
+  See also: @backup, backup_compress, backup_home.
+ 
+& backup_extract
+  Config parameter: backup_extract <options>.  Default: xzvf
+ 
+  Specifies the options that extract an archive written by @backup. The server
+  accepts this parameter, but does not use it.
+  This parameter can only be set in the configuration file.
+ 
+  See also: backup_compress, backup_util.
+ 
+& backup_util
+  Config parameter: backup_util <path>.
+  Default: the tar program found at compilation
+ 
+  Specifies the program that @backup uses to write its archives.
+  This parameter can only be set in the configuration file.
+ 
+  See also: @backup, backup_compress, backup_extension, backup_home.
+ 
 & bad_name
   Config parameter: bad_name <wildcarded-name>.
   Specifies that any name that matches <wildcarded-name> may not be used as a
@@ -1599,17 +1656,25 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   is closed immediately after the file is sent.
   See also: forbid_site, permit_site.
 
+& backup_home
+  Config parameter: backup_home <path>.  Default: <game>/backups
+  Specifies the directory in which @backup writes its archives, and in which
+  the server keeps the older copies of the database. You do not need to
+  follow this with a trailing slash (/).
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: @backup, database_home.
+ 
 & binary_home
-  Config parameter: binary_home <path>.  Default: ./bin
-  Specifies the directory in which binary files are stored. You do not
-  need to follow this with a trailing slash (/).
-  
-  Note: This parameter is depreciated and is only kept for backward 
-  compatibility. All path are now define in 'mush.config', if you set this 
-  value, make sure it match the value of 'BIN' in 'mush.config'
-  
-  See also: database_home, gdbm_database, crash_database, text_home.
-
+  Config parameter: binary_home <path>.  Default: <game>
+  Specifies the directory of the server. The server accepts this parameter,
+  but does not use it.
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: database_home, modules_home, scripts_home.
+ 
 & booleans_oldstyle
   Config parameter: booleans_oldstyle <yes/no>.  Default: No
  
@@ -1664,11 +1729,6 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   seconds.
   See also: check_interval, @dbck.
 
-& cache_steal_dirty
-  Config parameter: cache_steal_dirty <yes/no>.  Default: No
-  Specifies whether or not the cache manager may take a modified attribute
-  and write it out when trying to insert a new attribute into the cache.
-
 & clone_copies_cost
   Config parameter: clone_copies_cost <yes/no>.  Default: No
   Indicates whether or not @cloned objects inherit the cost of the original.
@@ -1714,11 +1774,13 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   example.
   See also: command_invocation_limit.
 
-& comsys_database
-  Config parameter: comsys_database <filename>.  Default: comsys.db
+& concentrator_port
+  Config parameter: concentrator_port <port>.  Default: 6251
  
-  Specifies the file that comsystem information is stored in.
-  This database is loaded at startup if the comsys module is installed.
+  The server accepts this parameter, but does not use it.
+  This parameter can only be set in the configuration file.
+ 
+  See also: port.
  
 & config_access
   Config parameter: config_access <param> [!]<privilege> [[!]<privilege>]...
@@ -1769,24 +1831,74 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   QUIT commands.
   See also: connect_file
 
+& dbref_flag_sep
+  Config parameter: dbref_flag_sep <character>.  Default: _
+ 
+  The character written between the number of an object and its flags when the
+  first flag is a marker flag, which could be read as a part of the number.
+  At present, setting this parameter removes the separator: do not set it.
+  This parameter can only be set in the configuration file.
+ 
+  See also: flag_name.
+ 
+& gridsize_limit
+  Config parameter: gridsize_limit <number>.  Default: 1000
+ 
+  Specifies the maximum number of cells in the grid of an object, which is its
+  number of rows multiplied by its number of columns.
+ 
+  See also: gridmake().
+ 
+& hash_factor
+  Config parameter: hash_factor <number>.  Default: 2
+ 
+  Multiplies the initial size of the hash tables of the server. A larger value
+  uses more memory. The minimum is 2.
+  This parameter can only be set in the configuration file.
+ 
+  See also: @hashresize, @list hashstats.
+ 
+& help_quick
+  Config parameter: help_quick <command> <path>.
+  Default: qhelp <text_home>/qhelp
+ 
+  Specifies the command that shows the short help, and the path to its file.
+  The path does not include the .txt extension. The text is shown as it is,
+  without evaluation.
+  This parameter can only be set in the configuration file.
+ 
+  See also: help_users, help_wizards, raw_helpfile, text_home.
+ 
+& help_users
+  Config parameter: help_users <command> <path>.
+  Default: help <text_home>/help
+ 
+  Specifies the command that shows the help for players, and the path to its
+  file.
+  The path does not include the .txt extension. The text is shown as it is,
+  without evaluation.
+  This parameter can only be set in the configuration file.
+ 
+  See also: help_quick, help_wizards, raw_helpfile, text_home.
+ 
+& help_wizards
+  Config parameter: help_wizards <command> <path>.
+  Default: wizhelp <text_home>/wizhelp
+ 
+  Specifies the command that shows the help for wizards, and the path to its
+  file.
+  The path does not include the .txt extension. The text is shown as it is,
+  without evaluation.
+  This parameter can only be set in the configuration file.
+ 
+  See also: help_quick, help_users, raw_helpfile, text_home.
+ 
 & html_connect_file
   Config parameter: html_connect_file <path>.  Default: text/htmlconn.txt
   Specifies the name of the file that a user sees when a PUEBLOCLIENT
   command is issued. Typically this is a file similar to connect_file,
   with HTML formatting.
   See also: connect_file
-
-& crash_database
-  Config parameter: crash_database <filename>.  Default: None
-  Specifies the name of the database file that should be written when mush
-  detects an internal error and is about to crash.  Note that the database
-  may contain corrupted links of the error occurs in the middle of moving
-  links about.
-  Dumping a crash database is currently not implemented.
-  
-  Note: This parameter is depreciated and is only kept for backward 
-  compatibility. All path are now define in 'mush.config', if you set this 
-  value, make sure it match the value of 'CRASH_DB' in 'mush.config'
 
 & create_max_cost
   Config directive: create_max_cost <amount>.  Default: 505
@@ -1816,15 +1928,14 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   using [next()] to follow the contents chain for the room.
  
 & database_home
-  Config parameter: database_home <path>.  Default: .
-  Specifies the directory in which database files will be stored. You do not
-  need to follow this with a trailing slash (/).
-  
-  Note: This parameter is depreciated and is only kept for backward 
-  compatibility. All path are now define in 'mush.config', if you set this 
-  value, make sure it match the value of 'DATA' in 'mush.config'
-  
-  See also: gdbm_database, crash_database, text_home, binary_home.
+  Config parameter: database_home <path>.  Default: <game>/db
+  Specifies the directory in which the database files are stored. You do not
+  need to follow this with a trailing slash (/). The names of the files come
+  from mush_shortname.
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: backup_home, mush_shortname, text_home.
  
 & default_home
   Config directive: default_home <location>.  Default (player_starting_home)
@@ -1861,7 +1972,7 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
 & dump_interval
   Config parameter: dump_interval <amount>.  Default: 3600
   Specifies the time in seconds between automatic database dumps.
-  See also: dump_offset, gdbm_database.
+  See also: dump_offset, database_home.
 
 & dump_message
   Config parameter: dump_message <message>.  Default: blank
@@ -2048,15 +2159,6 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   separate process to perform the dump.  While enabling this parameter reduces
   the amount of time needed to perform the dump, it requires that the system
   have enough free swap space to hold a second copy of the running game.
- 
-  See also: fork_vfork.
-
-& fork_vfork
-  Config parameter: fork_vfork <yes/no>.  Default: No
-  Indicates whether or not the vfork() system call should be used in place of
-  fork() when a database dump is to be performed.  This parameter is only
-  checked if the fork_dump parameter is set to yes.
-  See also: fork_dump.
 
 & forwardlist_limit
   Config directive: forwardlist_limit <num>.  Default: 100
@@ -2135,19 +2237,6 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   '#-1 FUNCTION RECURSION LIMIT EXCEEDED' is returned.  Normally this is not
   a problem, but the u() function can be used to cause infinite recursion
   (unless blocked by a recursion limit)
-
-& garbage_chunk
-  Config parameter: garbage_chunk <number>.  Default: 3
-
-& gdbm_database
-  Config parameter: gdbm_database <filename>.  Default: None.
-  Specifies the name of the file that stores the text portion of the
-  database.  The text strings are stored in a binary format optimized for
-  fast retrieval and storage rather than access with programs such as more.
-  
-  Note: This parameter is depreciated and is only kept for backward 
-  compatibility. All path are now define in 'mush.config', if you set this 
-  value, make sure it match the value of 'GDBM_DB' in 'mush.config'
 
 & global_aconn_uselocks
   Config parameter: global_aconn_uselocks <yes/no>.  Default: No
@@ -2345,6 +2434,14 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   Reads and processes configuration directives from the named file.
   This directive is only valid during startup.
 
+& indent_desc
+  Config parameter: indent_desc <yes/no>.  Default: No
+ 
+  Specifies whether or not a blank line is shown before and after the
+  description of a room.
+ 
+  See also: look.
+ 
 & info_text
   Config parameter: info_text <one-word field name> <value>
  
@@ -2358,6 +2455,15 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   around the number of objects on your game (your database size
   plus 100, or something like that). This is a minor bit of
   memory tuning. Don't worry about it too much.
+ 
+& instant_recycle
+  Config parameter: instant_recycle <yes/no>.  Default: Yes
+ 
+  Specifies whether or not @destroy destroys an object at once when the object
+  or its owner is set DESTROY_OK. Otherwise, the object is destroyed at the
+  next database check, as with other objects.
+ 
+  See also: @destroy, check_interval, DESTROY_OK.
  
 & kill_guarantee_cost
   Config parameter: kill_guarantee_cost <amount>.  Default: 100
@@ -2393,6 +2499,24 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   
   See also: lag_maximum
   
+& lag_check_clk
+  Config parameter: lag_check_clk <yes/no>.  Default: Yes
+ 
+  Specifies whether or not the server adds up the time used by the commands of
+  each object, which @timecheck shows. It has no effect if lag_check is No.
+  This parameter can only be set in the configuration file.
+ 
+  See also: @timecheck, lag_check, lag_check_cpu.
+ 
+& lag_check_cpu
+  Config parameter: lag_check_cpu <yes/no>.  Default: Yes
+ 
+  Specifies how the time used by each object is measured: with the processor
+  time of the server if Yes, with the clock if No.
+  This parameter can only be set in the configuration file.
+ 
+  See also: @timecheck, lag_check, lag_check_clk.
+ 
 & lag_maximum
   Config parameter: lag_maximum <number of seconds>.  Default: 120
   
@@ -2471,6 +2595,15 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
     wizard            - Record uses of dangerous commands like @toad.
   See also: log_options.
 
+& log_home
+  Config parameter: log_home <path>.  Default: <game>/logs
+  Specifies the directory in which the log is written. The name of the file
+  comes from mush_shortname.
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: log, mush_shortname.
+ 
 & log_options
   Config parameter: log_options [!]<option> [[!]<option>]...
  
@@ -2515,18 +2648,22 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   it interactively.  Each command run has a one in <number> chance of being
   charged one coin for machine overhead.
 
-& mail_database
-  Config parameter: mail_database <filename>.  Default: mail.db
- 
-  Sets the file that @mail information is to be stored in, for the
-  mail module.
- 
 & mail_expiration
   Config parameter: mail_expiration <number of days>.  Default: 14
  
   Sets the number of days that a @mail message should be kept before it is
   automatically deleted by the system. If this parameter is set to a
   negative number, mail expiration will be disabled. 
+ 
+& malloc_logger
+  Config parameter: malloc_logger <yes/no>.  Default: No
+ 
+  Specifies whether or not the server writes its memory allocations to the
+  log. This makes the log very large: only use it to look for a problem in
+  the server.
+  This parameter can only be set in the configuration file.
+ 
+  See also: @list memory, log.
  
 & match_own_commands
   Config parameter: match_own_commands <yes/no>.  Default: No
@@ -2542,6 +2679,32 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   an exit in the current room, and for $-command if a command does not match
   any $-commands that are available to the player in his current location.
 
+& max_command_arguments
+  Config parameter: max_command_arguments <number>.  Default: 100
+ 
+  Specifies the maximum number of arguments of a command that takes a list of
+  arguments separated by commas, such as @trigger. The minimum is 10.
+  This parameter can only be set in the configuration file.
+ 
+& max_global_registers
+  Config parameter: max_global_registers <number>.  Default: 36
+ 
+  Specifies the number of global registers that have a one-character name, from
+  %q0 to %qz. The value must be from 10 to 36, otherwise the server refuses to
+  start.
+  This parameter can only be set in the configuration file.
+ 
+  See also: register_limit, setq().
+ 
+& max_player_name_length
+  Config parameter: max_player_name_length <number>.  Default: 22
+ 
+  Specifies the width reserved for the names of players in the lists of @mail.
+  The minimum is 22. At present, the server does not refuse longer names.
+  This parameter can only be set in the configuration file.
+ 
+  See also: player_name_minlength.
+ 
 & max_players
   Config directive: max_players <num>.  Default: -1 (unlimited)
  
@@ -2568,6 +2731,15 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
  
   Refer to the MODULES file for more information.
 
+& modules_home
+  Config parameter: modules_home <path>.  Default: <game>/modules
+  Specifies the directory from which the modules are loaded. It must come
+  before the module parameters in the configuration file.
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: module.
+ 
 & money_name_plural
   Config parameter: money_name_plural <string>.  Default: pennies
   Specifies the string to use to describe the coin of the realm when they
@@ -2617,17 +2789,26 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
 & mush_name
   Config parameter: mush_name <string>.  Default: TinyMUSH
  
-  Specifies the MUSH's name, which is used to identify it in all cases,
-  including to remote RWHO servers when reporting information.
+  Specifies the MUSH's name, which is used to identify it.
  
-  See also: rwho_dump_interval, rwho_host, rwho_info_port, rwho_password,
-            rwho_transmit.
+  See also: mush_shortname.
+ 
+& mush_owner
+  Config parameter: mush_owner <text>.  Default: blank
+ 
+  Specifies the address of the administrator of the game. The server accepts
+  this parameter, but does not use it.
+  This parameter can only be set in the configuration file.
+ 
+  See also: mush_name.
  
 & mush_shortname
-  Config parameter: mush_shortname <string>.  Default: blank
+  Config parameter: mush_shortname <string>.  Default: netmush
  
-  Specifies the MUSH's name as it is used in its log files. (If this is
-  not specified, the mush_name parameter will be used in the log.)
+  Specifies the MUSH's name as it is used in its log files. It also gives
+  their names to the files of the game: with the default value, the log is
+  netmush.log and the database is netmush.db.lmdb, or netmush.db with GDBM.
+  Do not change it in an existing game without renaming these files.
  
   See also: mush_name.
  
@@ -2690,6 +2871,15 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   might want to optimize only once every N dumps, where N is the value of
   this parameter. This feature is disabled by default.
  
+& output_block_size
+  Config parameter: output_block_size <bytes>.  Default: 16384
+ 
+  Specifies the size of the blocks of memory that hold the text waiting to be
+  sent to a connection.
+  This parameter can only be set in the configuration file.
+ 
+  See also: output_limit.
+ 
 & output_limit
   Config parameter: output_limit <amount>.  Default: 16384
   Indicates the maximum number of characters that a connected player may have
@@ -2718,15 +2908,22 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   This is useful for preventing embarassing mispages caused by
   typing, for example, an '-' by accident instead of '='.
   
-& paranoid_allocate
-  Config parameter: paranoid_allocate <yes/no>.  Default: No
-
-  Controls whether or not the game performs a consistency check on the entire
-  set of xbuf buffers each time one is allocated or freed.  This check
-  involves making sure that nobody has written to the memory immediately before
-  and after each buffer.  Normally, only the buffer being allocated or freed
-  is checked.
-
+& parent_recursion_limit
+  Config parameter: parent_recursion_limit <number>.  Default: 10
+ 
+  Specifies the maximum number of levels of parents that are searched for an
+  attribute, a command or an exit.
+ 
+  See also: @parent, zone_recursion_limit.
+ 
+& parse_stack_limit
+  Config parameter: parse_stack_limit <number>.  Default: 64
+ 
+  Specifies how many brackets and parentheses can be open inside one another
+  when the server looks for the end of an argument.
+ 
+  See also: function_recursion_limit.
+ 
 & paycheck
   Config parameter: paycheck <amount>.  Default: 0
   Specifies the default amount of money that players receive each day they
@@ -2758,6 +2955,15 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   directive.  The default is all sites permitted, none forbidden.
  
   See also: badsite_file, forbid_site, register_site, SITE LISTS.
+ 
+& pid_home
+  Config parameter: pid_home <path>.  Default: <game>
+  Specifies the directory in which the server writes the file that holds its
+  process number. The name of the file comes from mush_shortname.
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: mush_shortname.
  
 & player_aliases_limit
   Config parameter: player_aliases_limit <number>.  Default: 10
@@ -2915,6 +3121,15 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   This is the message which is sent to Pueblo client users when they
   first send a PUEBLOCLIENT command.
  
+& pueblo_version
+  Config parameter: pueblo_version <string>.
+  Default: This world is Pueblo 1.0 enhanced
+ 
+  Specifies the line sent to each new connection to tell Pueblo clients that
+  the game supports them. It is only sent if have_pueblo is Yes.
+ 
+  See also: have_pueblo, pueblo_message.
+ 
 & queue_active_chunk
   Config parameter: queue_idle_chunk <num>.  Default: 0
   Specifies the number of commands to be run from the player queue when the
@@ -2954,12 +3169,6 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   but before the network connection is closed.
   See also: QUIT, @readcache.
 
-& quota_cost
-  Config parameter: quota_cost <amount>.  Default: 1
-  Indicates how much adding one object to the database charges against the
-  player's quota.
-  See also: @create, @destroy, @dig, @open, @quota, QUOTAS.
-
 & quotas
   Config parameter: quotas <yes/no>.  Default: No
  
@@ -2973,7 +3182,7 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   on the database), as well as quotas for each individual type, which
   restrict the number of objects of each type that a player may own.
  
-  See also: @create, @destroy, @dig, @open, @quota, QUOTAS, quota_cost.
+  See also: @create, @destroy, @dig, @open, @quota, QUOTAS.
  
 & raw_helpfile
   Config parameter: raw_helpfile <command> <path>.  Default: none
@@ -2998,11 +3207,6 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   function.
   See also: examine, get().
  
-& recycling
-  Config parameter: recycling <yes/no>.  Default: Yes
-  Indicates whether or not object destruction, recycling, reuse is enabled.
-  Don't change it.
-
 & register_create_file
   Config parameter: register_create_file <filename>.
   Default: text/create_reg.txt
@@ -3031,6 +3235,18 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   Specifies the number of times that a user is allowed to try to connect to
   an existing player before being disconnected.
   See also: conn_timeout.
+ 
+& rng_seed
+  Config parameter: rng_seed <number>.  Default: -1
+ 
+  Specifies the starting point of the random numbers. With the same value, the
+  game gives the same series of numbers after each start, which is only useful
+  for tests. With a negative value, the server uses the environment variable
+  TINYMUSH_RNG_SEED if it is set, and otherwise a different starting point
+  each time.
+  This parameter can only be set in the configuration file.
+ 
+  See also: rand().
  
 & robot_cost
   Config parameter: robot_cost <amount>.  Default: 1000
@@ -3089,47 +3305,6 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   remaining quota is increased when a room is @destroyed.
   See also: @quota, exit_quota, player_quota, thing_quota, QUOTAS.
 
-& rwho_data_port
-  Config parameter: rwho_data_port <number>.  Default: 0
-  Sets the port number that is used to retrieve RWHO information from the
-  remote RWHO server in response to a user entering the RWHO command.
-  If zero, the RWHO command is disabled.  Use of this parameter is *STRONGLY*
-  discouraged unless you are on the same local network as the RWHO server,
-  as network problems and delays will hang the MUSH, affecting all connected
-  users.  Support for the RWHO command is a compile-time option.
-  See also: RWHO, rwho_host.
-
-& rwho_dump_interval
-  Config parameter: rwho_dump_interval <secs>.  Default: 241
-  Sets the number of seconds between RWHO dumps, during which the MUSH sends
-  an 'I am alive' message and a list of all connected users to the remote RWHO
-  server.
-  See also: mush_name, rwho_host, rwho_info_port, rwho_password, rwho_transmit.
-
-& rwho_host
-  Config parameter: rwho_host <hostname/ip_address>.  Default: 36.21.0.69
-  Sets the host name or IP address of the remote RWHO server.
-  See also: mush_name, rwho_data_port, rwho_info_port, rwho_password,
-            rwho_transmit.
-
-& rwho_info_port
-  Config parameter: rwho_info_port <number>.  Default: 6888
-  Sets the port number to be used when sending data to the remote RWHO
-  server.
-  See also: mush_name, rwho_host, rwho_password, rwho_transmit.
-
-& rwho_password
-  Config parameter: rwho_password <string>.  Default: something wrong.
-  Sets the password that is used when sending data to a remote RWHO server.
-  You must receive the value for this parameter from the administrator
-  of the RWHO server that you are using.
-  See also: mush_name, rwho_host, rwho_info_port, rwho_transmit.
-
-& rwho_transmit
-  Config parameter: rwho_transmit <yes/no>.  Default: No
-  Indicates whether or not to transmit data to a remote RWHO server.
-  See also: @list, mush_name, rwho_host, rwho_info_port, rwho_password.
-
 & sacrifice_adjust
   Config parameter: sacrifice_adjust <amount>.  Default -1.
   This parameter is part of the formula that is used to determine an object's
@@ -3183,6 +3358,15 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   This is, however, inconvenient when one wishes to pass along logs of
   MUSH activities to others, and users may prefer the consistency.
  
+& scripts_home
+  Config parameter: scripts_home <path>.  Default: <game>/scripts
+  Specifies the directory of the scripts of the game. The server accepts this
+  parameter, but does not use it.
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: binary_home.
+ 
 & search_cost
   Config parameter: search_cost <amount>.  Default: 100
   Specifies how much commands that scan the entire database (such as @find,
@@ -3229,6 +3413,15 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   Specifies how many characters of a site name are displayed in WHO for
   Wizards and other privileged users.
  
+& skeleton_enabled
+  Config parameter: skeleton_enabled <yes/no>.  Default: Yes
+ 
+  Specifies whether or not the command and the function of the skeleton module
+  work. This module is an example for programmers. This parameter only exists
+  when the skeleton module is loaded.
+ 
+  See also: module.
+ 
 & space_compress
   Config parameter: space_compress <yes/no>.  Default: Yes
   Specifies whether or not extra spaces are to be removed from user input
@@ -3252,6 +3445,14 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   machine that the MUSH is running on), via a Unix domain socket. To
   connect to a database on the local host via a network socket, specify
   127.0.0.1 (which is the IP address of localhost) instead.
+ 
+& sql_socket
+  Config parameter: sql_socket <number>.  Default: -1
+ 
+  Used by the db_sql module to remember its connection. Do not set it.
+  This parameter can only be set in the configuration file.
+ 
+  See also: sql_host, sql_port.
  
 & sql_username
   Config parameter: sql_username <username>.  Default: netmush
@@ -3336,6 +3537,14 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
  
   See also: exit_flags, player_flags, robot_flags, room_flags, thing_flags.
  
+& structure_delimiter_string
+  Config parameter: structure_delimiter_string <string>.  Default: a new line
+ 
+  The text shown between the parts of a structure when an attribute that holds
+  one is examined or decompiled. At present, this parameter cannot be changed.
+ 
+  See also: @decompile, examine.
+ 
 & suspect_site
   Config parameter: suspect_site <site notation>
  
@@ -3387,16 +3596,15 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   See also: look_obey_terse, terse_shows_contents, terse_shows_exits.
  
 & text_home
-  Config parameter: database_home <path>.  Default: ./text
-  Specifies the directory in which text files are stored. You do not
-  need to follow this with a trailing slash (/).
-  
-  Note: This parameter is depreciated and is only kept for backward 
-  compatibility. All path are now define in 'mush.config', if you set this 
-  value, make sure it match the value of 'TEXT' in 'mush.config'
-  
-  See also: binary_home, database_home, gdbm_database, crash_database.
-
+  Config parameter: text_home <path>.  Default: <game>/docs
+  Specifies the directory in which the text files are stored, such as
+  connect.txt and help.txt. You do not need to follow this with a trailing
+  slash (/).
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: database_home, PARAM FILES.
+ 
 & thing_attr_defaults
  Config parameter: thing_attr_defaults <dbref>.  Default: Nothing
  
@@ -3788,6 +3996,14 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   Specifies the maximum number of variables that may be associated with
   a given object. Attempts to set more than this will fail silently.
   
+& wizard_obeys_openlock
+  Config parameter: wizard_obeys_openlock <yes/no>.  Default: No
+ 
+  Specifies whether or not the holders of the open_anywhere power must pass the
+  OpenLock of a location to open an exit from it.
+ 
+  See also: @open, wizard_obeys_linklock.
+ 
 & zone_recursion_limit
   Config directive: zone_recursion_limit <count>.  Default: 20
  

@@ -183,10 +183,6 @@ NAMETAB halt_sw[] = {
     {(char *)"pid", 1, CA_PUBLIC, HALT_PID},
     {NULL, 0, 0, 0}};
 
-NAMETAB help_sw[] = {
-    {(char *)"fine", 1, CA_PUBLIC, HELP_FIND},
-    {NULL, 0, 0, 0}};
-
 NAMETAB hook_sw[] = {
     {(char *)"before", 1, CA_GOD, HOOK_BEFORE},
     {(char *)"after", 1, CA_GOD, HOOK_AFTER},

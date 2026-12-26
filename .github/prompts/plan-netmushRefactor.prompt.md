@@ -96,9 +96,13 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 
 ## Trouvé en chemin, à corriger à part
 
-Le code inutilisé trouvé pendant les étapes 1 et 2 est retiré. Il reste des fonctions publiques que le serveur et ses modules n'appellent jamais, à examiner : `do_reverse()` (`fnhelper.c`), `tf_popen()` (`db_filehelpers.c`), `help_sw` (`nametabs.c`), `C_ANSI_RESET_SEQUENCE` (`ansi.c`), `bsd_sock_initialize()`, `bsd_dns_message_create_request()`, `bsd_io_chartable_init()`, `bsd_signal_disable()` et `bsd_signal_panic_check()`.
+Terminé : le code inutilisé est retiré, et `wizhelp.txt` décrit les réglages qui existent, et seulement ceux-là.
 
-`wizhelp.txt` parle encore de `@dbclean`, une commande qui n'existe plus.
+Défauts trouvés en écrivant ces rubriques, à corriger dans une autre branche, puis à retirer de l'aide (« At present ») :
+
+- `max_player_name_length` n'est pas appliqué : `ok_player_name()` et le nom des invités comparent la longueur à `max_command_arguments` (100) ;
+- `dbref_flag_sep` : sa taille permise est de 1, donc toute valeur est tronquée à vide ;
+- `structure_delimiter_string` : sa taille permise est de 0, donc toute valeur est refusée.
 
 ## À laisser tel quel, sauf besoin précis
 

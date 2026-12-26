@@ -697,24 +697,6 @@ bool xlate(char *arg)
 }
 
 /**
- * @brief Used by fun_reverse and fun_revwords to reverse things
- *
- * @param from Input
- * @param to Output
- */
-void do_reverse(char *from, char *to)
-{
-	char *tp;
-	tp = to + strlen(from);
-	*tp-- = '\0';
-
-	while (*from)
-	{
-		*tp-- = *from++;
-	}
-}
-
-/**
  * @brief Generate random number between low and high
  *
  * @param low Lowest value of random number

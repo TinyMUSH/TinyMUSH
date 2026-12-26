@@ -66,7 +66,6 @@ extern NAMETAB get_sw[];
 extern NAMETAB give_sw[];
 extern NAMETAB goto_sw[];
 extern NAMETAB halt_sw[];
-extern NAMETAB help_sw[];
 extern NAMETAB hook_sw[];
 extern NAMETAB leave_sw[];
 extern NAMETAB listmotd_sw[];
