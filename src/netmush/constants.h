@@ -481,6 +481,7 @@
  *
  */
 #define ATR_INFO_CHAR '\1'
+#define ATR_INFO_SIZE 32     /*!< Room for that character, the owner and the flags before the text of an attribute */
 
 /**
  * @brief Boolean expressions, for locks

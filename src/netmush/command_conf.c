@@ -19,6 +19,7 @@
 #include "prototypes.h"
 
 #include <ctype.h>
+#include <stdbool.h>
 #include <string.h>
 
 /**
@@ -190,6 +191,13 @@ int cf_attr_access(int *vp, char *str, long extra, dbref player, char *cmd)
 		return -1;
 	}
 
+	/* For these, atr_str() returns a copy: a change would be lost */
+	if (ap->number >= A_USER_START)
+	{
+		cf_log(player, "CNF", "NFND", cmd, "%s is not a built-in attribute, use attr_type or @attribute/access", ap->name);
+		return -1;
+	}
+
 	return cf_modify_bits(&(ap->flags), sp, extra, player, cmd);
 }
 
@@ -345,9 +353,17 @@ int cf_cmd_alias(int *vp, char *str, long extra, dbref player, char *cmd)
 
 		if (hashadd(cmd2->cmdname, (int *)cmd2, (HASHTAB *)vp, 0))
 		{
-			/* Insertion failed, drop the allocated alias entry. */
+			/* The name is already used, drop the allocated alias entry. */
+			CMDENT *other = (CMDENT *)hashfind(alias, (HASHTAB *)vp);
+			bool same = other && (other->info.handler == cmd2->info.handler) && (other->extra == cmd2->extra);
 			XFREE(cmd2->cmdname);
 			XFREE(cmd2);
+
+			if (!same)
+			{
+				cf_log(player, "CNF", "DUP", cmd, "Command %s already exists", alias);
+				return -1;
+			}
 		}
 	}
 	else
@@ -360,7 +376,11 @@ int cf_cmd_alias(int *vp, char *str, long extra, dbref player, char *cmd)
 			return -1;
 		}
 
-		hashadd(alias, hp, (HASHTAB *)vp, HASH_ALIAS);
+		if (hashadd(alias, hp, (HASHTAB *)vp, HASH_ALIAS) && (hashfind(alias, (HASHTAB *)vp) != hp))
+		{
+			cf_log(player, "CNF", "DUP", cmd, "Command %s already exists", alias);
+			return -1;
+		}
 	}
 
 	return 0;

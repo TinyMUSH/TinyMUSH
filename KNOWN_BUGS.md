@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.931.
+Last review: December 26, 2026, for v4.0.0.938.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,14 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.938
+- **Very long attributes lost their last characters**, a dozen at most: an attribute above about 16,370 characters was cut when it had a flag or another owner. The characters already lost do not come back.
+- **The help files were not loaded** when the full path of one of them was longer than 64 characters. The limit is now 512.
+- `alias` with a name that is already used answered "Set." and changed nothing. It now says that the command exists, also in the log at startup. `compat.conf` had such a line: `@unloc` was meant to be `@uunloc`. An installed `compat.conf` is not changed by an upgrade: correct that line by hand if you want the alias.
+- `attr_access` with an attribute created by a player answered "Set." and changed nothing. It is now refused, as the help says: use `attr_type` or `@attribute/access`.
+- `@list textfiles` read freed memory. Only wizards can use it.
+- `@list` showed wrong values: the quota of a thing in `costs`, the maximum memory in `process`, and one R too many in `default_flags`.
 
 ### v4.0.0.931
 - **`lnum()` lost its last number** since January 2021, up to 98: `lnum(3)` gave `0 1 ` instead of `0 1 2`, and `lnum(3,7)` stopped at 6. Check the softcode that works around it, for example with `lnum(add(<count>,1))`.

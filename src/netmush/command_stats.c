@@ -187,12 +187,13 @@ void list_textfiles(dbref player)
 		 * because some implementations may modify the input buffer. */
 		const char *path = mushstate.hfiletab[i];
 		const char *name = "(unknown)";
+		char *dup = NULL;
+
 		if (path && *path)
 		{
-			char *dup = XSTRDUP(path, "helpfile_basename");
+			dup = XSTRDUP(path, "helpfile_basename");
 			char *base = basename(dup);
 			name = base ? base : path;
-			XFREE(dup);
 		}
 
 		const HASHTAB *stats = &mushstate.hfile_hashes[i];
@@ -206,6 +207,12 @@ void list_textfiles(dbref player)
 				   stats->hits,
 				   stats->checks,
 				   stats->max_scan);
+
+		/* name may point inside dup */
+		if (dup)
+		{
+			XFREE(dup);
+		}
 	}
 
 	/* Footer separator for readability. */
@@ -223,9 +230,8 @@ void list_textfiles(dbref player)
  * Notes on portability and units:
  * - Most `struct rusage` fields are of type `long`; we cast and format them
  *   with width-stable specifiers to avoid UB from mismatched printf formats.
- * - `ru_maxrss` is platform-dependent (pages on some BSDs, kilobytes on Linux).
- *   We display both the raw value and an approximate byte size assuming pages;
- *   this approximation may overstate on Linux where the unit is kilobytes.
+ * - `ru_maxrss` is in bytes on macOS, and in kilobytes on Linux and the BSDs.
+ *   We display both the raw value and the size in bytes.
  *
  * @param player Database reference of the viewer
  */
@@ -256,10 +262,14 @@ void list_process(dbref player)
 	raw_notify(player, " Integral memory: %10ld shared %10ld private %10ld stack",
 			   (long)usage.ru_ixrss, (long)usage.ru_idrss, (long)usage.ru_isrss);
 
-	/* Resident set size: raw value and an approximate bytes figure. */
+	/* Resident set size: raw value and size in bytes. */
 	{
 		const long long maxrss_raw = (long long)usage.ru_maxrss;
-		const long long maxrss_bytes = maxrss_raw * (long long)psize; /* may be kB on Linux */
+#ifdef __APPLE__
+		const long long maxrss_bytes = maxrss_raw;
+#else
+		const long long maxrss_bytes = maxrss_raw * 1024;
+#endif
 		raw_notify(player, "  Max res memory: %10lld raw    %10lld bytes", maxrss_raw, maxrss_bytes);
 	}
 
