@@ -22,6 +22,18 @@
 #include <string.h>
 #include <pcre2.h>
 
+/**
+ * @brief Note that the registers changed
+ *
+ * restore_global_regs() does nothing if this number is the same as before. It must
+ * never be used twice, even when the registers were replaced by new ones.
+ */
+static void registers_changed(void)
+{
+    static unsigned int changes = 0;
+    mushstate.rdata->dirty = (int)++changes;
+}
+
 int set_register(const char *funcname, char *name, char *data)
 {
     /*
@@ -69,7 +81,7 @@ int set_register(const char *funcname, char *name, char *data)
                 XFREE(mushstate.rdata->q_regs[regnum]);
                 mushstate.rdata->q_regs[regnum] = NULL;
                 mushstate.rdata->q_lens[regnum] = 0;
-                mushstate.rdata->dirty++;
+                registers_changed();
             }
 
             return 0;
@@ -121,7 +133,7 @@ int set_register(const char *funcname, char *name, char *data)
         len = strlen(data);
         XMEMCPY(mushstate.rdata->q_regs[regnum], data, len + 1);
         mushstate.rdata->q_lens[regnum] = len;
-        mushstate.rdata->dirty++;
+        registers_changed();
         return len;
     }
 
@@ -153,7 +165,7 @@ int set_register(const char *funcname, char *name, char *data)
                     XFREE(mushstate.rdata->x_regs[i]);
                     mushstate.rdata->x_regs[i] = NULL;
                     mushstate.rdata->x_lens[i] = 0;
-                    mushstate.rdata->dirty++;
+                    registers_changed();
                     return 0;
                 }
                 else
@@ -222,7 +234,7 @@ int set_register(const char *funcname, char *name, char *data)
         mushstate.rdata->x_regs[0] = XMALLOC(LBUF_SIZE, "mushstate.rdata->x_regs[0]");
         XMEMCPY(mushstate.rdata->x_regs[0], data, len + 1);
         mushstate.rdata->x_lens[0] = len;
-        mushstate.rdata->dirty++;
+        registers_changed();
         return len;
     }
 
@@ -236,7 +248,7 @@ int set_register(const char *funcname, char *name, char *data)
         {
             XMEMCPY(mushstate.rdata->x_regs[i], data, len + 1);
             mushstate.rdata->x_lens[i] = len;
-            mushstate.rdata->dirty++;
+            registers_changed();
             return len;
         }
     }
@@ -257,7 +269,7 @@ int set_register(const char *funcname, char *name, char *data)
 
             XMEMCPY(mushstate.rdata->x_regs[i], data, len + 1);
             mushstate.rdata->x_lens[i] = len;
-            mushstate.rdata->dirty++;
+            registers_changed();
             return len;
         }
     }
@@ -297,7 +309,7 @@ int set_register(const char *funcname, char *name, char *data)
     mushstate.rdata->x_regs[regnum] = XMALLOC(LBUF_SIZE, "mushstate.rdata->x_regs[regnum]");
     XMEMCPY(mushstate.rdata->x_regs[regnum], data, len + 1);
     mushstate.rdata->x_lens[regnum] = len;
-    mushstate.rdata->dirty++;
+    registers_changed();
     return len;
 }
 
@@ -935,6 +947,7 @@ void handle_ucall(char *buff, char **bufc, dbref player, dbref caller, dbref cau
         }
 
         XFREE(call_list);
+        XFREE(cregs);
     }
     else
     {
@@ -996,6 +1009,7 @@ void handle_ucall(char *buff, char **bufc, dbref player, dbref caller, dbref cau
         }
 
         XFREE(call_list);
+        XFREE(cregs);
     }
 
     /*
@@ -1008,7 +1022,7 @@ void handle_ucall(char *buff, char **bufc, dbref player, dbref caller, dbref cau
         ap = NULL;
         atext = XMALLOC(LBUF_SIZE, "lambda.atext");
         alen = strlen(((Is_Func(UCALL_SANDBOX)) ? fargs[4] : fargs[2]) + 8);
-        __xstrcpy(atext, (Is_Func(UCALL_SANDBOX)) ? fargs[4] : fargs[2] + 8);
+        __xstrcpy(atext, ((Is_Func(UCALL_SANDBOX)) ? fargs[4] : fargs[2]) + 8);
         atext[alen] = '\0';
         aowner = player;
         aflags = 0;
@@ -1027,14 +1041,24 @@ void handle_ucall(char *buff, char **bufc, dbref player, dbref caller, dbref cau
             thing = player;
             ap = atr_str((Is_Func(UCALL_SANDBOX)) ? fargs[4] : fargs[2]);
         }
-        if (!ap)
+        if (ap)
         {
-            return;
+            atext = atr_pget(thing, ap->number, &aowner, &aflags, &alen);
         }
-        atext = atr_pget(thing, ap->number, &aowner, &aflags, &alen);
-        if (!*atext || !(See_attr(player, thing, ap, aowner, aflags)))
+        if (!ap || !*atext || !(See_attr(player, thing, ap, aowner, aflags)))
         {
-            XFREE(atext);
+            /*
+             * Nothing to call: leave everything as it was
+             */
+            if (atext)
+            {
+                XFREE(atext);
+            }
+            restore_global_regs("fun_ucall.restore", preserve);
+            if (Is_Func(UCALL_SANDBOX))
+            {
+                mushstate.f_limitmask = save_state;
+            }
             return;
         }
     }
@@ -1183,6 +1207,7 @@ void handle_ucall(char *buff, char **bufc, dbref player, dbref caller, dbref cau
             }
 
             XFREE(call_list);
+            XFREE(cregs);
 
             if (preserve)
             {
@@ -1282,6 +1307,7 @@ void handle_ucall(char *buff, char **bufc, dbref player, dbref caller, dbref cau
         if (call_list != NULL)
         {
             XFREE(call_list);
+            XFREE(cregs);
         }
 
         if (preserve)
@@ -1344,6 +1370,7 @@ void handle_ucall(char *buff, char **bufc, dbref player, dbref caller, dbref cau
         }
 
         XFREE(call_list);
+        XFREE(cregs);
 
         if (preserve)
         {
