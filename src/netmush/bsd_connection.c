@@ -527,11 +527,6 @@ DESC *bsd_conn_new(int sock)
 	return _bsd_conn_new(sock);
 }
 
-DESC *bsd_sock_initialize(int s, struct sockaddr_in *a)
-{
-	return _bsd_sock_initialize(s, a);
-}
-
 void bsd_conn_shutdown(DESC *d, int reason)
 {
 	_bsd_conn_shutdown(d, reason);

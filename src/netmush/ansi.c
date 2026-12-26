@@ -41,7 +41,6 @@ const char C_ANSI_NO_REVERSE[] = "27";
 const char C_ANSI_FOREGROUND_RESET[] = "39";
 const char C_ANSI_BACKGROUND_RESET[] = "49";
 const char C_ANSI_END[] = "m";
-const char C_ANSI_RESET_SEQUENCE[] = "\033[0m";
 const char C_ANSI_XTERM_PREFIX_FG[] = "38;5;";
 const char C_ANSI_XTERM_PREFIX_BG[] = "48;5;";
 const char C_ANSI_TRUECOLOR_PREFIX_FG[] = "38;2;";

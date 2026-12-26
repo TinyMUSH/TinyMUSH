@@ -32,7 +32,6 @@
 #include <unistd.h>
 
 FILE *t_fd;             /*!< Main BD file descriptor */
-bool t_is_pipe = false; /*!< Are we piping from stdin? */
 
 /**
  * @brief Close file/stream
@@ -43,14 +42,7 @@ void tf_xclose(FILE *fd)
 {
     if (fd)
     {
-        if (t_is_pipe)
-        {
-            pclose(fd);
-        }
-        else
-        {
-            fclose(fd);
-        }
+        fclose(fd);
     }
     else
     {
@@ -58,7 +50,6 @@ void tf_xclose(FILE *fd)
     }
 
     t_fd = NULL;
-    t_is_pipe = false;
 }
 
 /**
@@ -129,7 +120,6 @@ void tf_init(void)
     fclose(stdin);
     tf_xopen(DEV_NULL, O_RDONLY);
     t_fd = NULL;
-    t_is_pipe = false;
 }
 
 /**
@@ -186,24 +176,4 @@ void tf_fclose(FILE *fd)
 {
     tf_xclose(t_fd);
     tf_xopen(DEV_NULL, O_RDONLY);
-}
-
-/**
- * @brief Open file
- *
- * @param fname File
- * @param mode  File mode
- * @return FILE*
- */
-FILE *tf_popen(char *fname, int mode)
-{
-    tf_xclose(t_fd);
-    t_fd = popen(fname, mode_txt(mode));
-
-    if (t_fd != NULL)
-    {
-        t_is_pipe = true;
-    }
-
-    return t_fd;
 }

@@ -179,7 +179,6 @@ extern const char C_ANSI_NO_REVERSE[];
 extern const char C_ANSI_FOREGROUND_RESET[];
 extern const char C_ANSI_BACKGROUND_RESET[];
 extern const char C_ANSI_END[];
-extern const char C_ANSI_RESET_SEQUENCE[];
 extern const char C_ANSI_XTERM_PREFIX_FG[];
 extern const char C_ANSI_XTERM_PREFIX_BG[];
 extern const char C_ANSI_TRUECOLOR_PREFIX_FG[];

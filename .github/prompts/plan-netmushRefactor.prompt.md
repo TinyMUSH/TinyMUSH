@@ -96,9 +96,12 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 
 ## Trouvé en chemin, à corriger à part
 
-Le code inutilisé trouvé pendant les étapes 1 et 2 est retiré. Il reste des fonctions publiques que le serveur et ses modules n'appellent jamais, à examiner : `do_reverse()` (`fnhelper.c`), `tf_popen()` (`db_filehelpers.c`), `help_sw` (`nametabs.c`), `C_ANSI_RESET_SEQUENCE` (`ansi.c`), `bsd_sock_initialize()`, `bsd_dns_message_create_request()`, `bsd_io_chartable_init()`, `bsd_signal_disable()` et `bsd_signal_panic_check()`.
+Terminé : le code inutilisé est retiré, et `wizhelp.txt` ne parle plus de `@dbclean` ni de `mush.config`.
 
-`wizhelp.txt` parle encore de `@dbclean`, une commande qui n'existe plus.
+Reste à examiner dans `wizhelp.txt` :
+
+- des réglages décrits qui n'existent plus : `cache_steal_dirty`, `comsys_database`, `fork_vfork`, `garbage_chunk`, `mail_database`, `paranoid_allocate`, `quota_cost`, `recycling` et les six `rwho_*` ;
+- 31 réglages réels sans rubrique, dont `gridsize_limit`, `help_users`, `instant_recycle`, `lag_check_clk`, `max_player_name_length` et `parent_recursion_limit`.
 
 ## À laisser tel quel, sauf besoin précis
 

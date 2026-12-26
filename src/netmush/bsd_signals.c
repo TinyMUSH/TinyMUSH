@@ -330,16 +330,6 @@ void bsd_signal_enable(void)
 	_bsd_signal_setup();
 }
 
-void bsd_signal_disable(void)
-{
-	_bsd_signal_disable();
-}
-
-void bsd_signal_panic_check(int sig)
-{
-	_bsd_signal_panic_check(sig);
-}
-
 void bsd_signal_log(const char *signame)
 {
 	_bsd_signal_log(signame);

@@ -493,8 +493,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   hash tables. Type '@list hash' before and after to see the changes.
  
   The size of the hash tables is determined automatically at startup time.
-  However, if something changes substantially -- you have done a @dbclean,
-  you have added a number of comsys channels, and so forth -- you may find
+  However, if something changes substantially -- you have added many new
+  attributes, a number of comsys channels, and so forth -- you may find
   that this command is useful. It's safe to make this a @daily thing; the
   resizing will only be done if it's useful.
  
@@ -1396,13 +1396,14 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 	fork_vfork		garbage_chunk		initial_size
 
 & PARAM FILES
-	badsite_file		binary_home		connect_file
-	comsys_database		connect_reg_file	crash_database
+	backup_home		badsite_file		binary_home
+	comsys_database		connect_file		connect_reg_file
 	database_home		down_file		full_file
-	gdbm_database		guest_file		helpfile
-	html_connect_file	include			mail_database
-	module			motd_file		newuser_file
-	quit_file		raw_helpfile		register_create_file
+	guest_file		helpfile		html_connect_file
+	include			log_home		mail_database
+	module			modules_home		motd_file
+	newuser_file		pid_home		quit_file
+	raw_helpfile		register_create_file	scripts_home
 	text_home		wizard_motd_file
 
 & PARAM LIMITS
@@ -1599,17 +1600,25 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   is closed immediately after the file is sent.
   See also: forbid_site, permit_site.
 
+& backup_home
+  Config parameter: backup_home <path>.  Default: <game>/backups
+  Specifies the directory in which @backup writes its archives, and in which
+  the server keeps the older copies of the database. You do not need to
+  follow this with a trailing slash (/).
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: @backup, database_home.
+ 
 & binary_home
-  Config parameter: binary_home <path>.  Default: ./bin
-  Specifies the directory in which binary files are stored. You do not
-  need to follow this with a trailing slash (/).
-  
-  Note: This parameter is depreciated and is only kept for backward 
-  compatibility. All path are now define in 'mush.config', if you set this 
-  value, make sure it match the value of 'BIN' in 'mush.config'
-  
-  See also: database_home, gdbm_database, crash_database, text_home.
-
+  Config parameter: binary_home <path>.  Default: <game>
+  Specifies the directory of the server. The server accepts this parameter,
+  but does not use it.
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: database_home, modules_home, scripts_home.
+ 
 & booleans_oldstyle
   Config parameter: booleans_oldstyle <yes/no>.  Default: No
  
@@ -1776,18 +1785,6 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   with HTML formatting.
   See also: connect_file
 
-& crash_database
-  Config parameter: crash_database <filename>.  Default: None
-  Specifies the name of the database file that should be written when mush
-  detects an internal error and is about to crash.  Note that the database
-  may contain corrupted links of the error occurs in the middle of moving
-  links about.
-  Dumping a crash database is currently not implemented.
-  
-  Note: This parameter is depreciated and is only kept for backward 
-  compatibility. All path are now define in 'mush.config', if you set this 
-  value, make sure it match the value of 'CRASH_DB' in 'mush.config'
-
 & create_max_cost
   Config directive: create_max_cost <amount>.  Default: 505
   Specifies the maximum amount of money that is used in calculating the value
@@ -1816,15 +1813,14 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   using [next()] to follow the contents chain for the room.
  
 & database_home
-  Config parameter: database_home <path>.  Default: .
-  Specifies the directory in which database files will be stored. You do not
-  need to follow this with a trailing slash (/).
-  
-  Note: This parameter is depreciated and is only kept for backward 
-  compatibility. All path are now define in 'mush.config', if you set this 
-  value, make sure it match the value of 'DATA' in 'mush.config'
-  
-  See also: gdbm_database, crash_database, text_home, binary_home.
+  Config parameter: database_home <path>.  Default: <game>/db
+  Specifies the directory in which the database files are stored. You do not
+  need to follow this with a trailing slash (/). The names of the files come
+  from mush_shortname.
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: backup_home, mush_shortname, text_home.
  
 & default_home
   Config directive: default_home <location>.  Default (player_starting_home)
@@ -1861,7 +1857,7 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
 & dump_interval
   Config parameter: dump_interval <amount>.  Default: 3600
   Specifies the time in seconds between automatic database dumps.
-  See also: dump_offset, gdbm_database.
+  See also: dump_offset, database_home.
 
 & dump_message
   Config parameter: dump_message <message>.  Default: blank
@@ -2138,16 +2134,6 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
 
 & garbage_chunk
   Config parameter: garbage_chunk <number>.  Default: 3
-
-& gdbm_database
-  Config parameter: gdbm_database <filename>.  Default: None.
-  Specifies the name of the file that stores the text portion of the
-  database.  The text strings are stored in a binary format optimized for
-  fast retrieval and storage rather than access with programs such as more.
-  
-  Note: This parameter is depreciated and is only kept for backward 
-  compatibility. All path are now define in 'mush.config', if you set this 
-  value, make sure it match the value of 'GDBM_DB' in 'mush.config'
 
 & global_aconn_uselocks
   Config parameter: global_aconn_uselocks <yes/no>.  Default: No
@@ -2471,6 +2457,15 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
     wizard            - Record uses of dangerous commands like @toad.
   See also: log_options.
 
+& log_home
+  Config parameter: log_home <path>.  Default: <game>/logs
+  Specifies the directory in which the log is written. The name of the file
+  comes from mush_shortname.
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: log, mush_shortname.
+ 
 & log_options
   Config parameter: log_options [!]<option> [[!]<option>]...
  
@@ -2568,6 +2563,15 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
  
   Refer to the MODULES file for more information.
 
+& modules_home
+  Config parameter: modules_home <path>.  Default: <game>/modules
+  Specifies the directory from which the modules are loaded. It must come
+  before the module parameters in the configuration file.
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: module.
+ 
 & money_name_plural
   Config parameter: money_name_plural <string>.  Default: pennies
   Specifies the string to use to describe the coin of the realm when they
@@ -2624,10 +2628,12 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
             rwho_transmit.
  
 & mush_shortname
-  Config parameter: mush_shortname <string>.  Default: blank
+  Config parameter: mush_shortname <string>.  Default: netmush
  
-  Specifies the MUSH's name as it is used in its log files. (If this is
-  not specified, the mush_name parameter will be used in the log.)
+  Specifies the MUSH's name as it is used in its log files. It also gives
+  their names to the files of the game: with the default value, the log is
+  netmush.log and the database is netmush.db.lmdb, or netmush.db with GDBM.
+  Do not change it in an existing game without renaming these files.
  
   See also: mush_name.
  
@@ -2758,6 +2764,15 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   directive.  The default is all sites permitted, none forbidden.
  
   See also: badsite_file, forbid_site, register_site, SITE LISTS.
+ 
+& pid_home
+  Config parameter: pid_home <path>.  Default: <game>
+  Specifies the directory in which the server writes the file that holds its
+  process number. The name of the file comes from mush_shortname.
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: mush_shortname.
  
 & player_aliases_limit
   Config parameter: player_aliases_limit <number>.  Default: 10
@@ -3183,6 +3198,15 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   This is, however, inconvenient when one wishes to pass along logs of
   MUSH activities to others, and users may prefer the consistency.
  
+& scripts_home
+  Config parameter: scripts_home <path>.  Default: <game>/scripts
+  Specifies the directory of the scripts of the game. The server accepts this
+  parameter, but does not use it.
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: binary_home.
+ 
 & search_cost
   Config parameter: search_cost <amount>.  Default: 100
   Specifies how much commands that scan the entire database (such as @find,
@@ -3387,16 +3411,15 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   See also: look_obey_terse, terse_shows_contents, terse_shows_exits.
  
 & text_home
-  Config parameter: database_home <path>.  Default: ./text
-  Specifies the directory in which text files are stored. You do not
-  need to follow this with a trailing slash (/).
-  
-  Note: This parameter is depreciated and is only kept for backward 
-  compatibility. All path are now define in 'mush.config', if you set this 
-  value, make sure it match the value of 'TEXT' in 'mush.config'
-  
-  See also: binary_home, database_home, gdbm_database, crash_database.
-
+  Config parameter: text_home <path>.  Default: <game>/docs
+  Specifies the directory in which the text files are stored, such as
+  connect.txt and help.txt. You do not need to follow this with a trailing
+  slash (/).
+  <game> is the directory where the game is installed. This parameter can
+  only be set in the configuration file.
+ 
+  See also: database_home, PARAM FILES.
+ 
 & thing_attr_defaults
  Config parameter: thing_attr_defaults <dbref>.  Default: Nothing
  
