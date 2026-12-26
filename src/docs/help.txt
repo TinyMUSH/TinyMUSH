@@ -6190,6 +6190,10 @@ See also: @link, @open.
     3-2 ... 3-3
    
 & PUEBLO FUNCTIONS
+& HTML_ESCAPE()
+& HTML_UNESCAPE()
+& URL_ESCAPE()
+& URL_UNESCAPE()
   Topic: Pueblo Functions
  
   The functions html_escape(), html_unescape(), url_escape(), and 
@@ -9228,6 +9232,7 @@ performed and the walk down the list stops.
   See also: @entrances, @link, link(), children(), lexits().
 
 & SECURE()
+& NSECURE()
   Function: secure(<string>)
             nsecure(<string>)
  
@@ -9879,6 +9884,7 @@ performed and the walk down the list stops.
 	    map(), DELIMITERS.
  
 & LIST()
+& LIST2()
   Function: list(<list>, <eval>[, <delim>])
   Function: list2(<list>, <list2>, <eval>[, <delim>])
  
@@ -9912,6 +9918,7 @@ performed and the walk down the list stops.
   See also: itext(), inum(), ibreak().
  
 & ITEXT()
+& ITEXT2()
   Function: itext(<level>)
   Function: itext2(<level>)
  
@@ -10030,8 +10037,9 @@ performed and the walk down the list stops.
   See also: filterbool(), istrue(), iter(), filter(), ibreak().
  
 & WHENTRUE()
+& WHENTRUE2()
   Function: whentrue(<list>, <eval>[, <delim>[, <output delim>]])
-  Function2: whentrue2(<list>, <list2>, <eval>[, <delim>[, <output delim>]])
+  Function: whentrue2(<list>, <list2>, <eval>[, <delim>[, <output delim>]])
  
   This function is basically 'iter() as long as the results are
   boolean true'. <list> is processed element by element, and <eval>
@@ -10051,6 +10059,7 @@ performed and the walk down the list stops.
   See also: iter(), ibreak(), BOOLEAN VALUES.
  
 & WHENFALSE()
+& WHENFALSE2()
   Function: whenfalse(<list>, <eval>[, <delim>[, <output delim>]])
   Function: whenfalse2(<list>, <list2>, <eval>[, <delim>[, <output delim>]])
  
@@ -13081,7 +13090,7 @@ performed and the walk down the list stops.
 & MOVES()
   Functions:  hears(<object>, <actor>)
               knows(<object>, <actor>)
-              moves(<object>, <actor))
+              moves(<object>, <actor>)
  
   These functions return 1 if <object> can detect <actor> doing something,
   and 0 if not. If either <object> or <actor> is not a valid object, 0 is
