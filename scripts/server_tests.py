@@ -26,6 +26,7 @@ Tests:
     mail         @mail and @malias, destroyed players, damaged mail files
     channels     channels, their members, damaged channel files
     dbconvert    exports, imports, and flatfiles which must be refused
+    flatnumbers  flatfiles with wrong numbers of objects or attributes
     oldformats   flatfiles of TinyMUSH 2.2 and TinyMUX
     commands     commands and functions which crashed or skipped a permission
     program      @program and @quitprogram
@@ -1749,6 +1750,93 @@ def test_old_formats(new_server, checks):
     status, found, errors = convert(flatfile("T", 1 | everything | moreflags | powers | quoted | quotas, objects))
     checks.check("TinyMUSH 3: nothing changed", status == 0 and found.get(1) == (-1, player | 1 << 4, 1 << 9, 0, "", {49: "1 2 3 4 5"}),
                  f"{found} {errors[-300:]}")
+
+
+def test_flat_numbers(new_server, checks):
+    """A flatfile with a wrong number of object or attribute is refused, or loaded without damage."""
+    server = new_server("numbers")
+    client = god(server)
+    client.run("@create Box")
+    client.run("&NOTE Box=hello world")
+    client.close()
+    server.stop()
+
+    def convert(data):
+        result = subprocess.run(["./dbconvert", "-d", "db", "-g", "db/unused"], cwd=server.dir, input=data.encode("latin-1"),
+                                capture_output=True, timeout=TIMEOUT)
+        left = glob.glob(os.path.join(server.dir, "db", "unused*"))
+
+        for path in left:
+            shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+
+        return result.returncode, result.stdout.decode("latin-1"), result.stderr.decode("latin-1"), bool(left)
+
+    flat = subprocess.run(["./dbconvert", "-d", "db", "-g", "db/netmush.db"], cwd=server.dir, capture_output=True,
+                          timeout=TIMEOUT).stdout.decode("latin-1")
+    note, flags = re.search(r'(?m)^\+A(\d+)\n"(\d+):NOTE"$', flat).groups()
+    box = re.findall(r"(?m)^!\d+$", flat[:flat.index("hello world")])[-1]
+    definition = f'+A{note}\n"{flags}:NOTE"'
+    status, output, errors, _ = convert(flat)
+    checks.check("reference", status == 0 and output == flat, errors[-300:])
+
+    def change(old, new):
+        if flat.count(old + "\n") != 1:
+            raise Failure(f"{old!r} is not once in the flatfile")
+
+        return flat.replace(old + "\n", new + "\n")
+
+    for number in ("-1", "-2", "-1000", "x", "1500000", "2147483647"):
+        for name, data in ((f"object {number}", change(box, "!" + number)),
+                           (f"attribute {number}", change(definition, f'+A{number}\n"{flags}:NOTE"'))):
+            status, output, errors, left = convert(data)
+            checks.check(f"{name}: refused", status == 1 and not output and "Invalid" in errors, f"{status} {errors[-300:]}")
+            checks.check(f"{name}: nothing created", not left)
+
+    for number in ("1500000", "2147483647"):
+        status, output, errors, left = convert(re.sub(rf'(?m)^>{note}$', ">" + number, flat))
+        checks.check(f"attribute {number} of an object: refused", status == 1 and not output and "Invalid" in errors, f"{status} {errors[-300:]}")
+
+    status, output, errors, _ = convert(change(definition, f'+A0\n"{flags}:NOTE"'))
+    checks.check("attribute 0: refused", status == 1 and not output, errors[-300:])
+
+    for number in ("-5", "x", "1500000", "2147483647"):
+        status, output, errors, _ = convert(re.sub(r"(?m)^\+S\d+$", "+S" + number, flat))
+        checks.check(f"size {number}: ignored", status == 0 and output == flat, f"{status} {errors[-300:]}")
+
+    # The next number is above those in use, or a new attribute would get the number of another
+    for number in ("-1", "x", "256", "2147483647"):
+        status, output, errors, _ = convert(re.sub(r"(?m)^\+N\d+$", "+N" + number, flat))
+        found = re.search(r"(?m)^\+N(\d+)$", output)
+        checks.check(f"next attribute {number}", status == 0 and found and int(note) < int(found.group(1)) < 1000 and "hello world" in output,
+                     f"{status} {errors[-300:]}")
+
+    for text, expected in ((f"{flags}:NOTE", f"{flags}:NOTE"), (f"{flags}NOTE", f"{flags}:NOTE")):
+        status, output, errors, _ = convert(change(definition, f'+A{note}\n"{text}"'))
+        checks.check(f"definition {text}", status == 0 and f'"{expected}"' in output, f"{status} {errors[-300:]}")
+
+    status, output, errors, _ = convert(change(definition, f'+A{note}\n"{flags}"'))
+    checks.check("definition without a name", status == 0 and "hello world" in output, f"{status} {errors[-300:]}")
+
+    # Zones of TinyMUX, name and location come before
+    for zone in ("-2", "-3000", "7000", "100000000"):
+        data = re.sub(rf'(?m)^({box}\n".*"\n-?\d+\n)-?\d+$', rf"\g<1>{zone}", flat.replace("+T", "+X", 1))
+        status, output, errors, _ = convert(data)
+        checks.check(f"zone {zone} of TinyMUX", status == 0 and "hello world" in output, f"{status} {errors[-300:]}")
+
+    # A lock comes after the name, location, zone, contents, exits, link and next
+    for lock in ("(=1", "(1&", "(1|2", "&", "(1^2)", "1)", "99999999999", "99999999999:x", "x" * 20000 + ":y", "NOTE:" + "y" * 20000, "(" * 200000, "(!" * 200000):
+        data = re.sub(rf'(?m)^({box}\n".*"\n(?:-?\d+\n){{6}})', lambda m: m.group(1) + lock, flat)
+        status, output, errors, left = convert(data)
+        checks.check(f"lock {lock[:20]}: refused", data != flat and status == 1 and not output and not left and "Invalid lock" in errors, f"{status} {errors[-300:]}")
+
+    # The tables grow by more than their size
+    status, output, errors, _ = convert(change(box, "!40000"))
+    checks.check("object 40000", status == 0 and "hello world" in output and "\n!40000\n" in output, f"{status} {errors[-300:]}")
+
+    # The oldest format, without a header: name, location, contents, exits, next, lock, owner, money, flags
+    old = "!0\n12 monkeys\n-1\n-1\n-1\n-1\n\n1\n0\n0\n<\n!1\nWizard\n0\n-1\n-1\n-1\n(=1)\n1\n7\n3\n<\n***END OF DUMP***\n"
+    status, output, errors, _ = convert(old)
+    checks.check("no header", status == 0 and '!0\n"12 monkeys"\n-1\n' in output and '\n(=1)\n' in output, f"{status} {errors[-300:]} {output}")
 
 
 def test_dbconvert(new_server, checks):
@@ -3777,6 +3865,7 @@ TESTS = {
     "mail": test_mail,
     "channels": test_channels,
     "dbconvert": test_dbconvert,
+    "flatnumbers": test_flat_numbers,
     "oldformats": test_old_formats,
     "commands": test_commands,
     "program": test_program,

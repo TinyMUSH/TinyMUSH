@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.970.
+Last review: December 26, 2026, for v4.0.0.972.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.972
+- **A flatfile with a wrong number could crash the server or `dbconvert`**, which then left a partial database, or lose data without a message. `--load-flatfile` and `dbconvert` now refuse the file, and say which number of object or attribute is invalid.
+- When the next attribute number of a flatfile (`+N`) was too low, attributes were lost, or a new one could get the number of another. It is now corrected. A wrong number of objects (`+S`) is ignored.
+- A damaged lock in a flatfile, or a TinyMUX zone that does not exist, crashed the conversion. The file with the damaged lock is now refused.
 
 ### v4.0.0.970
 - **`nofx()` and `sandbox()` did not stop every function.** With the limit `d`, `set()` and `tel()` still changed the database. With the limit `o`, `cemit()` still sent its text to the channel. They now answer `#-1 PERMISSION DENIED`. Check the softcode that uses these functions under these limits.
