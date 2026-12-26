@@ -72,60 +72,40 @@ bool color_state_is_set(const ColorState *color)
  */
 char *color_state_to_mush_code(const ColorState *color)
 {
-    char buffer[128];
-    size_t len = 0;
-    char bright_codes[16] = "";
-    size_t bright_len = 0;
+    char codes[2][16] = {"", ""}; /* Foreground, background */
+    bool bright[2] = {false, false};
     bool highlight = (color->highlight == ColorStatusSet);
-
-    buffer[0] = '\0';
-
-    if (color->reset == ColorStatusReset)
-    {
-        len += snprintf(buffer + len, sizeof(buffer) - len, "%%xn");
-    }
 
     for (int is_background = 0; is_background < 2; is_background++)
     {
         const ColorInfo *info = is_background ? &color->background : &color->foreground;
-        bool bright = false;
 
         if (info->is_set != ColorStatusSet)
         {
             continue;
         }
 
-        char letter = color_letter(info, highlight, &bright);
+        char letter = color_letter(info, highlight, &bright[is_background]);
 
-        if (!letter)
+        if (letter)
         {
-            len += snprintf(buffer + len, sizeof(buffer) - len, "%%x<%s#%02x%02x%02x>", is_background ? "/" : "", info->truecolor.r, info->truecolor.g, info->truecolor.b);
-            continue;
-        }
-
-        if (is_background)
-        {
-            letter = (char)toupper((unsigned char)letter);
-        }
-
-        if (bright)
-        {
-            bright_len += snprintf(bright_codes + bright_len, sizeof(bright_codes) - bright_len, "%%x%c", letter);
+            snprintf(codes[is_background], sizeof(codes[is_background]), "%%x%c", is_background ? toupper((unsigned char)letter) : letter);
         }
         else
         {
-            len += snprintf(buffer + len, sizeof(buffer) - len, "%%x%c", letter);
+            snprintf(codes[is_background], sizeof(codes[is_background]), "%%x<%s#%02x%02x%02x>", is_background ? "/" : "", info->truecolor.r, info->truecolor.g, info->truecolor.b);
         }
     }
 
     /* %xh makes the colors that follow it bright, and only these */
-    snprintf(buffer + len, sizeof(buffer) - len, "%s%s%s%s%s",
-             highlight ? "%xh" : "", bright_codes,
-             color->underline == ColorStatusSet ? "%xu" : "",
-             color->flash == ColorStatusSet ? "%xf" : "",
-             color->inverse == ColorStatusSet ? "%xi" : "");
-
-    return XSTRDUP(buffer, "mush code");
+    return XASPRINTF("mush code", "%s%s%s%s%s%s%s%s%s",
+                     color->reset == ColorStatusReset ? "%xn" : "",
+                     bright[0] ? "" : codes[0], bright[1] ? "" : codes[1],
+                     highlight ? "%xh" : "",
+                     bright[0] ? codes[0] : "", bright[1] ? codes[1] : "",
+                     color->underline == ColorStatusSet ? "%xu" : "",
+                     color->flash == ColorStatusSet ? "%xf" : "",
+                     color->inverse == ColorStatusSet ? "%xi" : "");
 }
 
 /**

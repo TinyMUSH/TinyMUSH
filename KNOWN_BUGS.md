@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.948.
+Last review: December 26, 2026, for v4.0.0.949.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -37,7 +37,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### v4.0.0.948
+### v4.0.0.949
 - **Colors and effects were lost in attributes**, when a text with raw ANSI codes was stored: an underlined, hilited, flashing or inverse text became normal, and the 256 and 24-bit colors became one of the 16 basic colors. They are now stored as `%xu` or `%x<#ff8700>`. The basic colors are stored as letters: `%xr` instead of `%x<red>`.
 - `translate()` lost the bright, 256 and 24-bit colors.
 - `ansipos()` follows its help: `frB` instead of `#800000/#000080`, and `%xr` instead of `<red>`. Check the softcode that uses the old answers.
