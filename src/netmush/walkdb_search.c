@@ -43,104 +43,134 @@ static void add_line(dbref player, char *outbuf, char **bp, char *line)
 	XSAFELBSTR(line, outbuf, bp);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * do_search: Walk the db reporting various things (or setting/clearing
- * * mark bits)
- */
-
-int search_setup(dbref player, char *searchfor, SEARCH *parm)
+/** What the restriction of a class of search is */
+typedef enum
 {
-	char *pname, *searchtype, *t;
-	int err;
-	dbref thing, aowner;
-	int attrib, aflags, alen;
-	ATTR *attr;
-	/*
-	 * Crack arg into <pname> <type>=<targ>,<low>,<high>
-	 */
-	pname = parse_to(&searchfor, '=', EV_STRIP_TS);
+	SEARCH_NAME,   /*!< Start of a name */
+	SEARCH_EVAL,   /*!< Expression, with ## for the object */
+	SEARCH_UEVAL,  /*!< Object/attribute, with %0 for the object */
+	SEARCH_TYPE,   /*!< Type of object */
+	SEARCH_FLAGS,  /*!< Letters of flags */
+	SEARCH_POWER,  /*!< Power */
+	SEARCH_PARENT, /*!< Parent object */
+	SEARCH_ZONE    /*!< Zone object */
+} SEARCH_KIND;
 
-	if (!pname || !*pname)
+typedef struct
+{
+	const char *name;
+	SEARCH_KIND kind;
+	int type; /*!< Type of the objects to find, or NOTYPE */
+} SEARCH_CLASS;
+
+/**
+ * @brief The classes of search. A player may shorten a name: the first class
+ * that starts with what the player wrote is used, so the order matters.
+ */
+static const SEARCH_CLASS search_classes[] = {
+	{"exits", SEARCH_NAME, TYPE_EXIT},
+	{"evaluate", SEARCH_EVAL, NOTYPE},
+	{"eplayer", SEARCH_EVAL, TYPE_PLAYER},
+	{"eroom", SEARCH_EVAL, TYPE_ROOM},
+	{"eobject", SEARCH_EVAL, TYPE_THING},
+	{"ething", SEARCH_EVAL, TYPE_THING},
+	{"eexit", SEARCH_EVAL, TYPE_EXIT},
+	{"flags", SEARCH_FLAGS, NOTYPE},
+	{"name", SEARCH_NAME, NOTYPE},
+	{"objects", SEARCH_NAME, TYPE_THING},
+	{"players", SEARCH_NAME, TYPE_PLAYER},
+	{"parent", SEARCH_PARENT, NOTYPE},
+	{"power", SEARCH_POWER, NOTYPE},
+	{"rooms", SEARCH_NAME, TYPE_ROOM},
+	{"type", SEARCH_TYPE, NOTYPE},
+	{"things", SEARCH_NAME, TYPE_THING},
+	{"ueval", SEARCH_UEVAL, NOTYPE},
+	{"uplayer", SEARCH_UEVAL, TYPE_PLAYER},
+	{"uroom", SEARCH_UEVAL, TYPE_ROOM},
+	{"uobject", SEARCH_UEVAL, TYPE_THING},
+	{"uthing", SEARCH_UEVAL, TYPE_THING},
+	{"uexit", SEARCH_UEVAL, TYPE_EXIT},
+	{"zone", SEARCH_ZONE, NOTYPE},
+	{NULL, SEARCH_NAME, NOTYPE}};
+
+/** @brief The types of the class `type`. The order matters here too. */
+static const struct
+{
+	const char *name;
+	int type;
+} search_types[] = {
+	{"rooms", TYPE_ROOM},
+	{"exits", TYPE_EXIT},
+	{"objects", TYPE_THING},
+	{"things", TYPE_THING},
+	{"garbage", TYPE_GARBAGE},
+	{"players", TYPE_PLAYER},
+	{NULL, NOTYPE}};
+
+/**
+ * @brief Cut `[<player>] [<class>=<restriction>...]` in three parts.
+ *
+ * @param arg        Text to cut. On return, the restriction
+ * @param pname      Name of the player, or an empty text
+ * @param searchtype Name of the class, or an empty text
+ */
+static void _search_split(char **arg, char **pname, char **searchtype)
+{
+	*pname = parse_to(arg, '=', EV_STRIP_TS);
+	*searchtype = (char *)"";
+
+	if (!*pname || !**pname)
 	{
-		pname = (char *)"me";
+		*pname = (char *)"me";
 	}
 	else
-		for (t = pname; *t; t++)
-		{
-			if (isupper(*t))
-			{
-				*t = tolower(*t);
-			}
-		}
-
-	if (searchfor && *searchfor)
 	{
-		searchtype = strrchr(pname, ' ');
-
-		if (searchtype)
+		for (char *t = *pname; *t; t++)
 		{
-			*searchtype++ = '\0';
+			*t = tolower(*t);
+		}
+	}
+
+	if (*arg && **arg)
+	{
+		char *space = strrchr(*pname, ' ');
+
+		if (space)
+		{
+			*space = '\0';
+			*searchtype = space + 1;
 		}
 		else
 		{
-			searchtype = pname;
-			pname = (char *)"";
-		}
-	}
-	else
-	{
-		searchtype = (char *)"";
-	}
-
-	/*
-	 * If the player name is quoted, strip the quotes
-	 */
-
-	if (*pname == '\"')
-	{
-		err = strlen(pname) - 1;
-
-		if (err > 0 && pname[err] == '"')
-		{
-			pname[err] = '\0';
-			pname++;
+			*searchtype = *pname;
+			*pname = (char *)"";
 		}
 	}
 
-	/*
-	 * Strip any range arguments
-	 */
-	parse_range(&searchfor, &parm->low_bound, &parm->high_bound);
-	/* Clamp to valid db range. If low_bound is above high_bound, nothing is found. */
-	if (parm->low_bound < 0)
-	{
-		parm->low_bound = 0;
-	}
-	if (parm->high_bound >= mushstate.db_top)
-	{
-		parm->high_bound = mushstate.db_top - 1;
-	}
-	/*
-	 * set limits on who we search
-	 */
-	parm->s_owner = Owner(player);
-	parm->s_wizard = Search(player);
-	parm->s_rst_owner = NOTHING;
+	/* If the player name is quoted, strip the quotes */
+	size_t len = strlen(*pname);
 
+	if ((len > 1) && (**pname == '"') && ((*pname)[len - 1] == '"'))
+	{
+		(*pname)[len - 1] = '\0';
+		(*pname)++;
+	}
+}
+
+/** @brief Find the owner of the objects to search. */
+static bool _search_owner(dbref player, char *pname, SEARCH *parm)
+{
 	if (!*pname)
 	{
 		parm->s_rst_owner = parm->s_wizard ? ANY_OWNER : player;
+		return true;
 	}
-	else if (pname[0] == '#')
+
+	if (pname[0] == '#')
 	{
 		parm->s_rst_owner = parse_dbref(&pname[1]);
 
-		if (!Good_obj(parm->s_rst_owner))
-		{
-			parm->s_rst_owner = NOTHING;
-		}
-		else if (Typeof(parm->s_rst_owner) != TYPE_PLAYER)
+		if (!Good_obj(parm->s_rst_owner) || (Typeof(parm->s_rst_owner) != TYPE_PLAYER))
 		{
 			parm->s_rst_owner = NOTHING;
 		}
@@ -157,342 +187,206 @@ int search_setup(dbref player, char *searchfor, SEARCH *parm)
 	if (parm->s_rst_owner == NOTHING)
 	{
 		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%s: No such player", pname);
-		return 0;
+		return false;
 	}
 
-	/*
-	 * set limits on what we search for
-	 */
-	err = 0;
-	parm->s_rst_name = NULL;
-	parm->s_rst_eval = NULL;
-	parm->s_rst_ufuntxt = NULL;
-	parm->s_rst_type = NOTYPE;
-	parm->s_parent = NOTHING;
-	parm->s_zone = NOTHING;
-	parm->s_fset.word1 = 0;
-	parm->s_fset.word2 = 0;
-	parm->s_fset.word3 = 0;
-	parm->s_pset.word1 = 0;
-	parm->s_pset.word2 = 0;
+	return true;
+}
 
-	switch (searchtype[0])
+/** @brief Search a type of object: `type=<name>`. */
+static bool _search_type(dbref player, char *name, SEARCH *parm)
+{
+	if (!*name)
 	{
-	case '\0': /*
-				* the no class requested class  :)
-				*/
-		break;
-
-	case 'e':
-		if (string_prefix("exits", searchtype))
-		{
-			parm->s_rst_name = searchfor;
-			parm->s_rst_type = TYPE_EXIT;
-		}
-		else if (string_prefix("evaluate", searchtype))
-		{
-			parm->s_rst_eval = searchfor;
-		}
-		else if (string_prefix("eplayer", searchtype))
-		{
-			parm->s_rst_type = TYPE_PLAYER;
-			parm->s_rst_eval = searchfor;
-		}
-		else if (string_prefix("eroom", searchtype))
-		{
-			parm->s_rst_type = TYPE_ROOM;
-			parm->s_rst_eval = searchfor;
-		}
-		else if (string_prefix("eobject", searchtype))
-		{
-			parm->s_rst_type = TYPE_THING;
-			parm->s_rst_eval = searchfor;
-		}
-		else if (string_prefix("ething", searchtype))
-		{
-			parm->s_rst_type = TYPE_THING;
-			parm->s_rst_eval = searchfor;
-		}
-		else if (string_prefix("eexit", searchtype))
-		{
-			parm->s_rst_type = TYPE_EXIT;
-			parm->s_rst_eval = searchfor;
-		}
-		else
-		{
-			err = 1;
-		}
-
-		break;
-
-	case 'f':
-		if (string_prefix("flags", searchtype))
-		{
-			/*
-			 * convert_flags ignores previous values of flag_mask
-			 * * * * * and s_rst_type while setting them
-			 */
-			if (!convert_flags(player, searchfor, &parm->s_fset, &parm->s_rst_type))
-			{
-				return 0;
-			}
-		}
-		else
-		{
-			err = 1;
-		}
-
-		break;
-
-	case 'n':
-		if (string_prefix("name", searchtype))
-		{
-			parm->s_rst_name = searchfor;
-		}
-		else
-		{
-			err = 1;
-		}
-
-		break;
-
-	case 'o':
-		if (string_prefix("objects", searchtype))
-		{
-			parm->s_rst_name = searchfor;
-			parm->s_rst_type = TYPE_THING;
-		}
-		else
-		{
-			err = 1;
-		}
-
-		break;
-
-	case 'p':
-		if (string_prefix("players", searchtype))
-		{
-			parm->s_rst_name = searchfor;
-			parm->s_rst_type = TYPE_PLAYER;
-
-			if (!*pname)
-			{
-				parm->s_rst_owner = ANY_OWNER;
-			}
-		}
-		else if (string_prefix("parent", searchtype))
-		{
-			parm->s_parent = match_controlled(player, searchfor);
-
-			if (!Good_obj(parm->s_parent))
-			{
-				return 0;
-			}
-
-			if (!*pname)
-			{
-				parm->s_rst_owner = ANY_OWNER;
-			}
-		}
-		else if (string_prefix("power", searchtype))
-		{
-			if (!decode_power(player, searchfor, &parm->s_pset))
-			{
-				return 0;
-			}
-		}
-		else
-		{
-			err = 1;
-		}
-
-		break;
-
-	case 'r':
-		if (string_prefix("rooms", searchtype))
-		{
-			parm->s_rst_name = searchfor;
-			parm->s_rst_type = TYPE_ROOM;
-		}
-		else
-		{
-			err = 1;
-		}
-
-		break;
-
-	case 't':
-		if (string_prefix("type", searchtype))
-		{
-			if (searchfor[0] == '\0')
-			{
-				break;
-			}
-
-			if (string_prefix("rooms", searchfor))
-			{
-				parm->s_rst_type = TYPE_ROOM;
-			}
-			else if (string_prefix("exits", searchfor))
-			{
-				parm->s_rst_type = TYPE_EXIT;
-			}
-			else if (string_prefix("objects", searchfor))
-			{
-				parm->s_rst_type = TYPE_THING;
-			}
-			else if (string_prefix("things", searchfor))
-			{
-				parm->s_rst_type = TYPE_THING;
-			}
-			else if (string_prefix("garbage", searchfor))
-			{
-				parm->s_rst_type = TYPE_GARBAGE;
-			}
-			else if (string_prefix("players", searchfor))
-			{
-				parm->s_rst_type = TYPE_PLAYER;
-
-				if (!*pname)
-				{
-					parm->s_rst_owner = ANY_OWNER;
-				}
-			}
-			else
-			{
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%s: unknown type", searchfor);
-				return 0;
-			}
-		}
-		else if (string_prefix("things", searchtype))
-		{
-			parm->s_rst_name = searchfor;
-			parm->s_rst_type = TYPE_THING;
-		}
-		else
-		{
-			err = 1;
-		}
-
-		break;
-
-	case 'u':
-		t = NULL;
-
-		if (string_prefix("ueval", searchtype))
-		{
-			t = searchfor;
-		}
-		else if (string_prefix("uplayer", searchtype))
-		{
-			parm->s_rst_type = TYPE_PLAYER;
-			t = searchfor;
-		}
-		else if (string_prefix("uroom", searchtype))
-		{
-			parm->s_rst_type = TYPE_ROOM;
-			t = searchfor;
-		}
-		else if (string_prefix("uobject", searchtype))
-		{
-			parm->s_rst_type = TYPE_THING;
-			t = searchfor;
-		}
-		else if (string_prefix("uthing", searchtype))
-		{
-			parm->s_rst_type = TYPE_THING;
-			t = searchfor;
-		}
-		else if (string_prefix("uexit", searchtype))
-		{
-			parm->s_rst_type = TYPE_EXIT;
-			t = searchfor;
-		}
-		else
-		{
-			err = 1;
-		}
-
-		if (t)
-		{
-			if (!parse_attrib(player, t, &thing, &attrib, 0) || (attrib == NOTHING))
-			{
-				notify(player, "No match for u-function.");
-				return 0;
-			}
-
-			attr = atr_num(attrib);
-
-			if (!attr)
-			{
-				notify(player, "No match for u-function.");
-				return 0;
-			}
-
-			t = atr_pget(thing, attrib, &aowner, &aflags, &alen);
-
-			if (!*t)
-			{
-				XFREE(t);
-				notify(player, "No match for u-function.");
-				return 0;
-			}
-
-			parm->s_rst_ufuntxt = t;
-		}
-
-		break;
-
-	case 'z':
-		if (string_prefix("zone", searchtype))
-		{
-			parm->s_zone = match_controlled(player, searchfor);
-
-			if (!Good_obj(parm->s_zone))
-			{
-				return 0;
-			}
-
-			if (!*pname)
-			{
-				parm->s_rst_owner = ANY_OWNER;
-			}
-		}
-		else
-		{
-			err = 1;
-		}
-
-		break;
-
-	default:
-		err = 1;
+		return true;
 	}
 
-	if (err)
+	for (int i = 0; search_types[i].name; i++)
+	{
+		if (string_prefix(search_types[i].name, name))
+		{
+			parm->s_rst_type = search_types[i].type;
+			return true;
+		}
+	}
+
+	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%s: unknown type", name);
+	return false;
+}
+
+/** @brief Get the text of a u-function, `<object>/<attribute>`. */
+static bool _search_ufunction(dbref player, char *name, SEARCH *parm)
+{
+	dbref thing, aowner;
+	int attrib, aflags, alen;
+
+	if (parse_attrib(player, name, &thing, &attrib, 0) && (attrib != NOTHING) && atr_num(attrib))
+	{
+		char *text = atr_pget(thing, attrib, &aowner, &aflags, &alen);
+
+		if (*text)
+		{
+			parm->s_rst_ufuntxt = text;
+			return true;
+		}
+
+		XFREE(text);
+	}
+
+	notify(player, "No match for u-function.");
+	return false;
+}
+
+/**
+ * @brief Set what to search from the class and its restriction.
+ *
+ * @param player      DBref of the player
+ * @param searchtype  Name of the class, may be shortened. Empty: every object
+ * @param restriction What follows the `=`
+ * @param any_owner   The player did not write the name of an owner
+ * @param parm        Search to fill
+ * @return false if the search is wrong. The player is told why
+ */
+static bool _search_class(dbref player, char *searchtype, char *restriction, bool any_owner, SEARCH *parm)
+{
+	const SEARCH_CLASS *class = search_classes;
+
+	if (!*searchtype)
+	{
+		return true;
+	}
+
+	while (class->name && !string_prefix(class->name, searchtype))
+	{
+		class++;
+	}
+
+	if (!class->name)
 	{
 		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%s: unknown class", searchtype);
-		return 0;
+		return false;
 	}
 
-	/*
-	 * Make sure player is authorized to do the search
-	 */
+	parm->s_rst_type = class->type;
 
+	switch (class->kind)
+	{
+	case SEARCH_NAME:
+		parm->s_rst_name = restriction;
+		any_owner = any_owner && (class->type == TYPE_PLAYER);
+		break;
+
+	case SEARCH_EVAL:
+		parm->s_rst_eval = restriction;
+		return true;
+
+	case SEARCH_UEVAL:
+		return _search_ufunction(player, restriction, parm);
+
+	case SEARCH_FLAGS:
+		/* This may also set the type */
+		return convert_flags(player, restriction, &parm->s_fset, &parm->s_rst_type);
+
+	case SEARCH_POWER:
+		return decode_power(player, restriction, &parm->s_pset);
+
+	case SEARCH_TYPE:
+		if (!_search_type(player, restriction, parm))
+		{
+			return false;
+		}
+
+		any_owner = any_owner && (parm->s_rst_type == TYPE_PLAYER);
+		break;
+
+	case SEARCH_PARENT:
+		parm->s_parent = match_controlled(player, restriction);
+
+		if (!Good_obj(parm->s_parent))
+		{
+			return false;
+		}
+
+		break;
+
+	case SEARCH_ZONE:
+		parm->s_zone = match_controlled(player, restriction);
+
+		if (!Good_obj(parm->s_zone))
+		{
+			return false;
+		}
+
+		break;
+	}
+
+	/* Anyone may see the list of the players, and the children of their own objects */
+	if (any_owner)
+	{
+		parm->s_rst_owner = ANY_OWNER;
+	}
+
+	return true;
+}
+
+/** @brief Check that the player has the right to do the search, and the money. */
+static bool _search_allowed(dbref player, SEARCH *parm)
+{
 	if (!parm->s_wizard && (parm->s_rst_type != TYPE_PLAYER) && (parm->s_rst_owner != player) && (parm->s_rst_owner != ANY_OWNER))
 	{
 		notify(player, "You need a search warrant to do that!");
-		XFREE(parm->s_rst_ufuntxt);
-		return 0;
+		return false;
 	}
-
-	/*
-	 * make sure player has money to do the search
-	 */
 
 	if (!payfor(player, mushconf.searchcost))
 	{
 		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "You don't have enough %s to search. (You need %d)", mushconf.many_coins, mushconf.searchcost);
+		return false;
+	}
+
+	return true;
+}
+
+/**
+ * @brief Read the argument of @search, @mark and search().
+ *
+ * @param player    DBref of the player
+ * @param searchfor `[<player>] [<class>=<restriction>[,<low>[,<high>]]]`. It is changed, and
+ *                  the search uses it: it must stay until search_perform()
+ * @param parm      Search to fill. search_perform() frees it
+ * @return 1, or 0 if the search is wrong or refused. The player is told why
+ */
+int search_setup(dbref player, char *searchfor, SEARCH *parm)
+{
+	char *pname, *searchtype;
+
+	XMEMSET(parm, 0, sizeof(SEARCH));
+	parm->s_owner = Owner(player);
+	parm->s_wizard = Search(player);
+	parm->s_rst_type = NOTYPE;
+	parm->s_parent = NOTHING;
+	parm->s_zone = NOTHING;
+	_search_split(&searchfor, &pname, &searchtype);
+	parse_range(&searchfor, &parm->low_bound, &parm->high_bound);
+
+	/* Clamp to valid db range. If low_bound is above high_bound, nothing is found. */
+	if (parm->low_bound < 0)
+	{
+		parm->low_bound = 0;
+	}
+
+	if (parm->high_bound >= mushstate.db_top)
+	{
+		parm->high_bound = mushstate.db_top - 1;
+	}
+
+	if (!_search_owner(player, pname, parm) || !_search_class(player, searchtype, searchfor, !*pname, parm))
+	{
+		return 0;
+	}
+
+	if (!_search_allowed(player, parm))
+	{
 		XFREE(parm->s_rst_ufuntxt);
 		return 0;
 	}
