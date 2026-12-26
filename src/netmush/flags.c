@@ -963,6 +963,10 @@ char *unparse_object(dbref player, dbref target, int obey_myopic)
     {
         return XSTRDUP("*VARIABLE*", "buf");
     }
+    else if (!Good_dbref(target))
+    {
+        return XASPRINTF("buf", "*ILLEGAL*(#%d)", target);
+    }
     else if (isGarbage(target))
     {
         char *buf, *fp;

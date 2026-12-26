@@ -25,6 +25,17 @@
 #include <limits.h>
 
 /**
+ * @brief Tell if an expression is an object or an attribute, as needed after @, =, + and $
+ *
+ * @param b Expression
+ * @return bool
+ */
+static bool is_simple(const BOOLEXP *b)
+{
+	return b && ((b->type == BOOLEXP_CONST) || (b->type == BOOLEXP_ATR) || (b->type == BOOLEXP_EVAL));
+}
+
+/**
  * @brief Get boolean subexpression from file.
  *
  * @param f			File
@@ -73,7 +84,7 @@ static BOOLEXP *read_boolexp(FILE *f, bool *damaged, int depth)
 			{
 				d = getc(f);
 			}
-			if (d != ')')
+			if ((d != ')') || !is_simple(b->sub1))
 			{
 				goto error;
 			}
@@ -85,7 +96,7 @@ static BOOLEXP *read_boolexp(FILE *f, bool *damaged, int depth)
 			{
 				d = getc(f);
 			}
-			if (d != ')')
+			if ((d != ')') || !is_simple(b->sub1))
 			{
 				goto error;
 			}
@@ -97,7 +108,7 @@ static BOOLEXP *read_boolexp(FILE *f, bool *damaged, int depth)
 			{
 				d = getc(f);
 			}
-			if (d != ')')
+			if ((d != ')') || !is_simple(b->sub1))
 			{
 				goto error;
 			}
@@ -109,7 +120,7 @@ static BOOLEXP *read_boolexp(FILE *f, bool *damaged, int depth)
 			{
 				d = getc(f);
 			}
-			if (d != ')')
+			if ((d != ')') || !is_simple(b->sub1))
 			{
 				goto error;
 			}
@@ -290,23 +301,18 @@ error:
 }
 
 /**
- * @brief Read a boolean expression, without the end of its line. Stop the server if it is wrong.
+ * @brief Read a boolean expression, without the end of its line.
  *
  * @param f			File
- * @return BOOLEXP*
+ * @param lock		Receives the expression
+ * @return false if the expression is wrong
  */
-BOOLEXP *getboolexp1(FILE *f)
+bool getboolexp1(FILE *f, BOOLEXP **lock)
 {
 	bool damaged = false;
-	BOOLEXP *b = read_boolexp(f, &damaged, 0);
 
-	if (damaged)
-	{
-		log_write_raw(1, "ABORT! db_boolexp.c, invalid lock in getboolexp1().\n");
-		abort();
-	}
-
-	return b;
+	*lock = read_boolexp(f, &damaged, 0);
+	return !damaged;
 }
 
 /**
@@ -319,11 +325,8 @@ BOOLEXP *getboolexp1(FILE *f)
 bool getboolexp(FILE *f, BOOLEXP **lock)
 {
 	int c = 0;
-	bool damaged = false;
 
-	*lock = read_boolexp(f, &damaged, 0);
-
-	if (damaged || (getc(f) != '\n'))
+	if (!getboolexp1(f, lock) || (getc(f) != '\n'))
 	{
 		return false;
 	}
