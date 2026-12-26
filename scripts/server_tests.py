@@ -1141,6 +1141,7 @@ def test_log_passwords(new_server, checks):
         client.close()
 
     wizard.run("think end of the test")
+    wait_for(lambda: "Cmd: WHO" in read_file(log))
     text = read_file(log)
     checks.check("no password", "secret" not in text, repr([line[-90:] for line in text.splitlines() if "secret" in line][:6]))
 
