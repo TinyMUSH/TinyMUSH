@@ -96,12 +96,13 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 
 ## Trouvé en chemin, à corriger à part
 
-Terminé : le code inutilisé est retiré, et `wizhelp.txt` ne parle plus de `@dbclean` ni de `mush.config`.
+Terminé : le code inutilisé est retiré, et `wizhelp.txt` décrit les réglages qui existent, et seulement ceux-là.
 
-Reste à examiner dans `wizhelp.txt` :
+Défauts trouvés en écrivant ces rubriques, à corriger dans une autre branche, puis à retirer de l'aide (« At present ») :
 
-- des réglages décrits qui n'existent plus : `cache_steal_dirty`, `comsys_database`, `fork_vfork`, `garbage_chunk`, `mail_database`, `paranoid_allocate`, `quota_cost`, `recycling` et les six `rwho_*` ;
-- 31 réglages réels sans rubrique, dont `gridsize_limit`, `help_users`, `instant_recycle`, `lag_check_clk`, `max_player_name_length` et `parent_recursion_limit`.
+- `max_player_name_length` n'est pas appliqué : `ok_player_name()` et le nom des invités comparent la longueur à `max_command_arguments` (100) ;
+- `dbref_flag_sep` : sa taille permise est de 1, donc toute valeur est tronquée à vide ;
+- `structure_delimiter_string` : sa taille permise est de 0, donc toute valeur est refusée.
 
 ## À laisser tel quel, sauf besoin précis
 
