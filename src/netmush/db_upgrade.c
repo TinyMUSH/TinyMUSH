@@ -212,33 +212,6 @@ void upgrade_flags(FLAG *flags1, FLAG *flags2, FLAG *flags3, dbref thing, int db
 }
 
 /**
- * @brief Fix things up for Exits-From-Objects
- *
- */
-void efo_convert(void)
-{
-	int i = 0;
-	dbref link = NOTHING;
-
-	for (i = 0; i < mushstate.db_top; i++)
-	{
-		switch (Typeof(i))
-		{
-		case TYPE_PLAYER:
-		case TYPE_THING:
-			/**
-			 * swap Exits and Link
-			 *
-			 */
-			link = Link(i);
-			s_Link(i, Exits(i));
-			s_Exits(i, link);
-			break;
-		}
-	}
-}
-
-/**
  * @brief Convert MUX-style zones to 3.0-style zones.
  *
  */

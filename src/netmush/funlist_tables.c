@@ -26,27 +26,6 @@ static const ColorState color_normal = {.foreground = {.is_set = ColorStatusRese
 static const ColorState color_none = {0};
 
 /**
- * @brief Copy delimiter structure (osep = isep)
- *
- * @param dest Destination Delim structure
- * @param src Source Delim structure
- *
- * @details Safely copies the delimiter information from src to dest,
- * handling the variable-length string field.
- */
-static inline void copy_delim(Delim *dest, const Delim *src)
-{
-	if (!dest || !src)
-	{
-		return;
-	}
-
-	size_t copy_len = sizeof(Delim) - MAX_DELIM_LEN + 1 + src->len;
-	XMEMCPY(dest, src, copy_len);
-}
-
-
-/**
  * @brief Validate multiple delimiters for table functions
  *
  * @param buff Output buffer

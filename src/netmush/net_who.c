@@ -185,36 +185,6 @@ char *trimmed_site(char *name)
 	return buff;
 }
 
-char *strip_mush_codes(char *input)
-{
-	char *output = XMALLOC(MBUF_SIZE, "output");
-	char *out = output;
-	char *p = input;
-	while (*p)
-	{
-		if (*p == '%' && tolower(*(p+1)) == 'x')
-		{
-			p += 2;
-			ColorState dummy;
-			bool dummy_highlight;
-			ansi_parse_single_x_code((char **)&p, &dummy, &dummy_highlight);
-		}
-		else
-		{
-			if (out < output + MBUF_SIZE - 1)
-			{
-				*out++ = *p++;
-			}
-			else
-			{
-				p++;
-			}
-		}
-	}
-	*out = '\0';
-	return output;
-}
-
 void dump_users(DESC *e, char *match, int key)
 {
 	DESC *d;
