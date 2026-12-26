@@ -103,6 +103,27 @@ static char parse_etimefmt_flags(char **p, int *width, int *hidezero, int *hidee
 }
 
 /**
+ * @brief Write a date, as in "Wed Jun 24 10:22:54 1992".
+ *
+ * @param date Seconds since 1970
+ * @param text Buffer for the date. The text is empty if the date is too far away.
+ * @param size Size of the buffer
+ * @return true if the date was written
+ */
+bool format_date(time_t date, char *text, size_t size)
+{
+	struct tm tm;
+
+	if (!localtime_r(&date, &tm) || !strftime(text, size, "%a %b %d %H:%M:%S %Y", &tm))
+	{
+		*text = '\0';
+		return false;
+	}
+
+	return true;
+}
+
+/**
  * @brief Returns nicely-formatted time.
  *
  * @param buff Output buffer
@@ -158,11 +179,10 @@ void fun_secs(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 void fun_convsecs(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	time_t tt = strtol(fargs[0], (char **)NULL, 10);
-	char temp[26];
-	struct tm tm_buf;
-	localtime_r(&tt, &tm_buf);
-	strftime(temp, sizeof(temp), "%a %b %d %H:%M:%S %Y", &tm_buf);
-	XSAFELBSTR(temp, buff, bufc);
+	char temp[SBUF_SIZE];
+
+	const char *text = format_date(tt, temp, sizeof(temp)) ? temp : "#-1 INVALID TIME";
+	XSAFELBSTR(text, buff, bufc);
 }
 
 /**
@@ -546,9 +566,22 @@ void fun_timefmt(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	 *
 	 */
 	struct tm time_tm;
-	localtime_r(&tt, &time_tm);
-	strftime(str, LBUF_SIZE - 1, tbuf, &time_tm);
-	XSAFELBSTR(str, buff, bufc);
+
+	if (localtime_r(&tt, &time_tm))
+	{
+		/* The content of the buffer is undefined when the text is too long */
+		if (!strftime(str, LBUF_SIZE - 1, tbuf, &time_tm))
+		{
+			*str = '\0';
+		}
+
+		XSAFELBSTR(str, buff, bufc);
+	}
+	else
+	{
+		XSAFELBSTR("#-1 INVALID TIME", buff, bufc);
+	}
+
 	XFREE(str);
 	XFREE(tbuf);
 }

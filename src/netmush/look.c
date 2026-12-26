@@ -22,10 +22,6 @@
 #include <string.h>
 
 /* ColorState constants used by view_atr */
-static const ColorState color_normal = {
-    .foreground = { .is_set = ColorStatusReset },
-    .background = { .is_set = ColorStatusReset }
-};
 static const ColorState color_hilite = {.highlight = ColorStatusSet};
 
 void view_atr(dbref player, dbref thing, ATTR *ap, char *raw_text, dbref aowner, int aflags, int skip_tag, int is_special)

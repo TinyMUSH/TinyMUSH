@@ -51,6 +51,7 @@ void fun_secure(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 			{
 				XSAFELBCHR(*seq, buff, bufc);
 			}
+			continue;
 		case '%':
 		case '$':
 		case '\\':
@@ -112,6 +113,7 @@ void fun_escape(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 			{
 				XSAFELBCHR(*seq, buff, bufc);
 			}
+			continue;
 		case '%':
 		case '\\':
 		case '[':
@@ -169,6 +171,7 @@ void fun_esc(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 			{
 				XSAFELBCHR(*seq, buff, bufc);
 			}
+			continue;
 		case '%':
 		case '\\':
 		case '[':
@@ -213,7 +216,7 @@ void fun_stripchars(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	 * Output delimiter should default to null, not a space
 	 *
 	 */
-	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 3, 3, buff, bufc))
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 3, buff, bufc))
 	{
 		return;
 	}
@@ -350,64 +353,30 @@ void fun_decrypt(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 /* Borrowed from PennMUSH 1.50 */
 void fun_scramble(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	int n, i, j, num_transitions;
-	ColorState *color_states;
-	char *stripped, *seq_buf;
-	char escape_buffer[256];
-	size_t escape_offset;
-	ColorType color_type = ColorTypeNone;
-	dbref color_target = (cause != NOTHING) ? cause : player;
+	ColorState *states = NULL;
+	char *stripped = NULL;
 
 	if (!fargs[0] || !*fargs[0])
 	{
 		return;
 	}
 
-	// Always process colors at highest fidelity: they get converted to player-appropriate level at send time.
-	color_type = ColorTypeTrueColor;
+	int len = ansi_map_states_colorstate(fargs[0], &states, &stripped);
 
-	n = ansi_map_states_colorstate(fargs[0], &color_states, &stripped);
-	num_transitions = 0;
-
-	for (i = 0; i < n; i++)
+	// Each character moves with its color
+	for (int i = 0; i < len; i++)
 	{
-		j = random_range(i, n - 1);
+		int j = random_range(i, len - 1);
+		ColorState state = states[j];
+		char c = stripped[j];
 
-		// Output color transition if state changed
-		ColorState before = (i > 0) ? color_states[i - 1] : (ColorState){0};
-		if (memcmp(&before, &color_states[j], sizeof(ColorState)) != 0)
-		{
-			num_transitions++;
-			escape_offset = 0;
-			to_ansi_escape_sequence(escape_buffer, sizeof(escape_buffer), &escape_offset, &color_states[j], color_type);
-			if (escape_offset > 0)
-			{
-				XSAFELBSTR(escape_buffer, buff, bufc);
-			}
-		}
-
-		// Output the scrambled character
-		XSAFELBCHR(stripped[j], buff, bufc);
-
-		// Swap color states and characters
-		ColorState temp_state = color_states[j];
-		color_states[j] = color_states[i];
-		color_states[i] = temp_state;
-
-		char temp_char = stripped[j];
+		states[j] = states[i];
 		stripped[j] = stripped[i];
-		stripped[i] = temp_char;
+		states[i] = state;
+		stripped[i] = c;
 	}
 
-	// Reset to normal at the end, if required
-	escape_offset = 0;
-	ColorState reset_state = (ColorState){.reset = ColorStatusReset};
-	to_ansi_escape_sequence(escape_buffer, sizeof(escape_buffer), &escape_offset, &reset_state, color_type);
-	if (escape_offset > 0 && num_transitions > 0)
-	{
-		XSAFELBSTR(escape_buffer, buff, bufc);
-	}
-
-	XFREE(color_states);
+	emit_colored_range(stripped, states, 0, len, color_normal, color_normal, ColorTypeTrueColor, buff, bufc);
+	XFREE(states);
 	XFREE(stripped);
 }

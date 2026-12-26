@@ -39,7 +39,7 @@
  */
 void fun_not(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-    XSAFEBOOL(buff, bufc, strtoll(fargs[0], (char **)NULL, 10) > 0 ? false : true);
+    XSAFEBOOL(buff, bufc, strtoll(fargs[0], (char **)NULL, 10) != 0 ? false : true);
 }
 
 /**
@@ -92,7 +92,7 @@ bool cvtfun(int flag, char *str)
     {
         return (xlate(str));
     }
-    return strtoll(str, (char **)NULL, 10) > 0 ? true : false;
+    return strtoll(str, (char **)NULL, 10) != 0 ? true : false;
 }
 
 /**

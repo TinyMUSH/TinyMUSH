@@ -356,28 +356,19 @@ static void _examine_key(dbref player, dbref thing)
 	XFREE(text);
 }
 
-/** @brief Write a date. The text is empty if the date is wrong. */
-static bool _examine_date(time_t date, char *text, size_t size)
-{
-	struct tm tm;
-
-	*text = '\0';
-	return localtime_r(&date, &tm) && (strftime(text, size, "%a %b %d %H:%M:%S %Y", &tm) > 0);
-}
-
 /** @brief Show the dates of an object. */
 static void _examine_dates(dbref player, dbref thing, time_t access_time)
 {
 	char date[26], accessed[26];
 
-	if (_examine_date(CreateTime(thing), date, sizeof(date)))
+	if (format_date(CreateTime(thing), date, sizeof(date)))
 	{
 		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Created: %s", date);
 	}
 
-	_examine_date(access_time, accessed, sizeof(accessed));
+	format_date(access_time, accessed, sizeof(accessed));
 
-	if (_examine_date(ModTime(thing), date, sizeof(date)))
+	if (format_date(ModTime(thing), date, sizeof(date)))
 	{
 		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Accessed: %s    Modified: %s", accessed, date);
 	}
