@@ -9374,11 +9374,11 @@ performed and the walk down the list stops.
   You do not need to specify both the foreground and background values, if
   you only want to change the background, do it like this:
   
-  [ansi(/<##ff0000>,Red Background!)]
+  [ansi(/<#ff0000>,Red Background!)]
   
   or
   
-  %x/<##ff0000>Red Background!
+  %x/<#ff0000>Red Background!
   
   See also: ANSI, COLOR256, NOBLEED, stripansi().
  

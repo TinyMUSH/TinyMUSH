@@ -133,12 +133,6 @@ void _eval_expand_percent(char **dstr, char *buff, char **bufc,
 			break;
 		}
 
-		if (!mushconf.ansi_colors)
-		{
-			/* ANSI colors disabled - skip the code */
-			break;
-		}
-
 		/* Parse the color code using ansi_parse_single_x_code().
 		   This handles all formats: <color>, <fg/bg>, +<color>, simple letters, etc. */
 		{
@@ -154,7 +148,8 @@ void _eval_expand_percent(char **dstr, char *buff, char **bufc,
 				size_t ansi_offset = 0;
 				ColorStatus result = to_ansi_escape_sequence(ansi_buf, sizeof(ansi_buf), &ansi_offset, &color, color_type);
 
-				if (result != ColorStatusNone)
+				/* Without ANSI colors, the code is only skipped */
+				if (mushconf.ansi_colors && (result != ColorStatusNone))
 				{
 					XSAFELBSTR(ansi_buf, buff, bufc);
 					*ansi = (result == ColorStatusReset) ? 0 : 1;
@@ -164,7 +159,7 @@ void _eval_expand_percent(char **dstr, char *buff, char **bufc,
 				   compensate for the (*dstr)++ that will happen at the end of the switch */
 				(*dstr)--;
 			}
-			else
+			else if (mushconf.ansi_colors || (**dstr == '<'))
 			{
 				/* Failed to parse - copy the character literally.
 				   This maintains backward compatibility for invalid codes. */
@@ -441,6 +436,8 @@ void _eval_expand_percent(char **dstr, char *buff, char **bufc,
 		break;
 
 	case ':': /* Enactor's objID */
+		XSAFELBCHR('#', buff, bufc);
+		XSAFELTOS(buff, bufc, cause, LBUF_SIZE);
 		XSAFELBCHR(':', buff, bufc);
 		XSAFELTOS(buff, bufc, CreateTime(cause), LBUF_SIZE);
 		break;

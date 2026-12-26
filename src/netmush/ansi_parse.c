@@ -745,8 +745,9 @@ int ansi_parse_single_x_code(char **input_ptr, ColorState *color_out, bool *curr
     char *pos = start;
     size_t code_len = 0;
 
-    // Detect if bracketed (<...> or +<...>) or plain letter code
-    bool is_bracketed = (*pos == '<' || *pos == '+');
+    // Detect if bracketed (<...>, +<...>, or /<...> for the background only) or plain letter code
+    bool only_background = (*pos == '/' && (pos[1] == '<' || pos[1] == '+'));
+    bool is_bracketed = (*pos == '<' || *pos == '+' || only_background);
 
     if (is_bracketed)
     {
@@ -755,7 +756,7 @@ int ansi_parse_single_x_code(char **input_ptr, ColorState *color_out, bool *curr
         size_t bracket_depth = 0;
 
         // Find the end of the first bracketed part
-        while (*pos)
+        while (*pos && !only_background)
         {
             if (*pos == '<')
                 bracket_depth++;
