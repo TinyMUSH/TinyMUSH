@@ -76,6 +76,28 @@ static void align_rewind(ALIGN_COLUMN *column)
 }
 
 /**
+ * @brief Simplify the spaces of a text: a newline is only a line feed, tabs and lone carriage returns are spaces
+ *
+ * @param text Text to change. It never becomes longer.
+ */
+static void align_clean_text(char *text)
+{
+	char *out = text;
+
+	for (; *text; text++)
+	{
+		if (*text == '\r' && text[1] == '\n')
+		{
+			continue;
+		}
+
+		*out++ = (*text == '\r' || *text == '\t') ? ' ' : *text;
+	}
+
+	*out = '\0';
+}
+
+/**
  * @brief Read the width, justification and runout of a column, such as ">10."
  *
  * @param spec Text to read
@@ -103,12 +125,12 @@ static const char *align_parse_column(const char *spec, ALIGN_COLUMN *column)
 		break;
 	}
 
-	for (column->width = 0; isdigit((unsigned char)*spec); spec++)
+	for (column->width = 0; isdigit((unsigned char)*spec) && column->width < LBUF_SIZE; spec++)
 	{
 		column->width = column->width * 10 + (*spec - '0');
 	}
 
-	if (column->width < 1)
+	if (column->width < 1 || column->width >= LBUF_SIZE)
 	{
 		return "#-1 INVALID COLUMN WIDTH";
 	}
@@ -131,7 +153,7 @@ static const char *align_parse_column(const char *spec, ALIGN_COLUMN *column)
 		break;
 	}
 
-	return *spec ? "#1 INVALID ALIGN STRING" : NULL;
+	return *spec ? "#-1 INVALID ALIGN STRING" : NULL;
 }
 
 /**
@@ -166,7 +188,7 @@ static void align_finish_column(ALIGN_LAYOUT *layout, int i)
 {
 	ALIGN_COLUMN *column = &layout->columns[i];
 
-	/* A column that repeats comes here several times */
+	/* A column that repeats comes here each time it starts again */
 	if (!column->done)
 	{
 		layout->done++;
@@ -183,7 +205,12 @@ static void align_finish_column(ALIGN_LAYOUT *layout, int i)
 			left--;
 		}
 
-		layout->columns[left].width += column->width + layout->separator_len;
+		if (layout->columns[left].width > 0)
+		{
+			layout->columns[left].width += layout->separator_len;
+		}
+
+		layout->columns[left].width += column->width;
 		column->width = 0;
 	}
 	else if ((column->just & JUST_COARIGHT) && i + 1 < layout->count)
@@ -208,12 +235,6 @@ static void align_find_word_start(ALIGN_COLUMN *column)
 		case C_ANSI_ESC:
 			consume_ansi_sequence_state(&mark->text, &mark->color);
 			--mark->text;
-			continue;
-
-		case '\t':
-		case '\r':
-			*mark->text = ' ';
-			++mark->width;
 			continue;
 
 		case ' ':
@@ -246,11 +267,6 @@ static void align_find_word_end(ALIGN_COLUMN *column, int width)
 			--mark->text;
 			continue;
 
-		case '\r':
-		case '\t':
-			*mark->text = ' ';
-			return;
-
 		case ' ':
 		case '\n':
 			return;
@@ -271,22 +287,19 @@ static void align_find_word_end(ALIGN_COLUMN *column, int width)
 /**
  * @brief Find which words of a column fit on the next line, from line_start to line_end
  *
- * @param layout All the columns
- * @param i Number of the column
+ * @param column Column to read
  * @param width Width of the column on this line
  */
-static void align_find_line(ALIGN_LAYOUT *layout, int i, int width)
+static void align_find_line(ALIGN_COLUMN *column, int width)
 {
-	ALIGN_COLUMN *column = &layout->columns[i];
-
 	do
 	{
 		align_find_word_start(column);
 
 		if (!*column->word_start.text && column->line_start.text == NULL)
 		{
-			/* Nothing left to write */
-			align_finish_column(layout, i);
+			/* Nothing left to write: a blank line */
+			column->line_start = column->word_start;
 			break;
 		}
 
@@ -310,14 +323,31 @@ static void align_find_line(ALIGN_LAYOUT *layout, int i, int width)
 			break;
 		}
 
-		/* It fits: go on, unless the text or the line stops here */
+		/* It fits: look for another word */
 		column->line_end = column->word_end;
-	} while (*column->word_end.text && *column->word_end.text != '\n');
+	} while (*column->word_end.text);
 
 	if (column->line_end.text == NULL)
 	{
-		/* A blank line, or no word fits */
-		column->line_end = column->word_start;
+		/* A blank line, or no word fits: write the spaces that fit */
+		ALIGN_MARK *mark = &column->line_end;
+		*mark = column->line_start;
+
+		while (mark->text < column->word_start.text && mark->width - column->line_start.width < width)
+		{
+			if (*mark->text == C_ANSI_ESC)
+			{
+				consume_ansi_sequence_state(&mark->text, &mark->color);
+				continue;
+			}
+
+			if (*mark->text != BEEP_CHAR)
+			{
+				++mark->width;
+			}
+
+			++mark->text;
+		}
 	}
 }
 
@@ -370,8 +400,9 @@ static void align_next_line(ALIGN_LAYOUT *layout, int i)
 {
 	ALIGN_COLUMN *column = &layout->columns[i];
 
-	if (!*column->line_end.text)
+	if (!*column->line_end.text || !*column->word_start.text)
 	{
+		/* Nothing is left, or only spaces */
 		align_finish_column(layout, i);
 
 		if (column->just & JUST_REPEAT)
@@ -426,7 +457,7 @@ static void align_write_column(ALIGN_LAYOUT *layout, int i, char *buff, char **b
 		return;
 	}
 
-	align_find_line(layout, i, width);
+	align_find_line(column, width);
 	align_print_line(layout, i, width, buff, bufc);
 	align_next_line(layout, i);
 }
@@ -436,7 +467,7 @@ static void align_write_column(ALIGN_LAYOUT *layout, int i, char *buff, char **b
  *
  * @param n_cols Number of columns
  * @param raw_colstrs Width, justification and runout of each column
- * @param data Text of each column. Its tabs and carriage returns become spaces.
+ * @param data Text of each column, changed by align_clean_text()
  * @param fillc Character that fills the columns
  * @param col_sep Separator between columns
  * @param row_sep Separator between rows
@@ -461,6 +492,7 @@ void perform_align(int n_cols, char **raw_colstrs, char **data, char fillc, Deli
 			return;
 		}
 
+		align_clean_text(data[i]);
 		layout.columns[i].data = data[i];
 		align_rewind(&layout.columns[i]);
 	}
@@ -527,16 +559,19 @@ void fun_align(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 
 	if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, n_cols + 2, &filler, 0))
 	{
+		XFREE(raw_colstrs);
 		return;
 	}
 
 	if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, n_cols + 3, &(col_sep), DELIM_STRING | DELIM_NULL | DELIM_CRLF))
 	{
+		XFREE(raw_colstrs);
 		return;
 	}
 
 	if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, n_cols + 4, &(row_sep), DELIM_STRING | DELIM_NULL | DELIM_CRLF))
 	{
+		XFREE(raw_colstrs);
 		return;
 	}
 
@@ -564,6 +599,7 @@ void fun_lalign(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 
 	if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 3, &isep, DELIM_STRING))
 	{
+		XFREE(raw_colstrs);
 		return;
 	}
 
@@ -587,16 +623,22 @@ void fun_lalign(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 
 	if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &filler, 0))
 	{
+		XFREE(raw_colstrs);
+		XFREE(data);
 		return;
 	}
 
 	if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 5, &(col_sep), DELIM_STRING | DELIM_NULL | DELIM_CRLF))
 	{
+		XFREE(raw_colstrs);
+		XFREE(data);
 		return;
 	}
 
 	if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 6, &(row_sep), DELIM_STRING | DELIM_NULL | DELIM_CRLF))
 	{
+		XFREE(raw_colstrs);
+		XFREE(data);
 		return;
 	}
 

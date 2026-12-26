@@ -100,13 +100,6 @@ Le code inutilisé trouvé pendant les étapes 1 et 2 est retiré. Il reste des 
 
 `wizhelp.txt` parle encore de `@dbclean`, une commande qui n'existe plus.
 
-Trouvés en découpant `perform_align`, à corriger dans une autre branche, avec un test :
-
-- Une ligne qui suit un `%r` final est trop courte : les colonnes suivantes sont décalées.
-- Une colonne vide, ou qui finit par `%r`, n'est pas fusionnée avec sa voisine de droite (`'`), et compte deux fois le séparateur avec celle de gauche (`` ` ``).
-- Une ligne vide commence par une espace au lieu du caractère de remplissage.
-- Une largeur trop grande déborde d'un entier. Le message `#1 INVALID ALIGN STRING` devrait commencer par `#-1`. Un séparateur refusé laisse de la mémoire occupée.
-
 ## À laisser tel quel, sauf besoin précis
 
 - `nametabs.c` : surtout des tables.
