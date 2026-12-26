@@ -1416,6 +1416,25 @@ static void set_color_by_ansi_index(ColorState *state, int ansi_index, bool is_b
 }
 
 /**
+ * @brief Sets a color by XTerm index for foreground or background.
+ *
+ * @param state The color state to update.
+ * @param xterm_index The XTerm color index. It comes from the text of players: out of 0-255, it is ignored.
+ * @param is_background true for background, false for foreground.
+ */
+static void set_color_by_xterm_index(ColorState *state, int xterm_index, bool is_background)
+{
+    if (xterm_index < 0 || xterm_index > 255)
+        return;
+
+    ColorInfo *color_info = is_background ? &state->background : &state->foreground;
+    color_info->is_set = ColorStatusSet;
+    color_info->ansi_index = colorDefinitions[xterm_index].ansi_index;
+    color_info->xterm_index = colorDefinitions[xterm_index].xterm_index;
+    color_info->truecolor = colorDefinitions[xterm_index].truecolor;
+}
+
+/**
  * @brief Parses an ANSI escape code and updates the color state.
  *
  * @param state The color state to update.
@@ -1523,19 +1542,7 @@ static bool ansi_parse_ansi_code(ColorState *state, const char *code)
                     if (token)
                     {
                         int idx = atoi(token);
-                        state->foreground.is_set = true;
-                        state->foreground.xterm_index = idx;
-                        if (idx < 16)
-                        {
-                            state->foreground.ansi_index = idx;
-                            state->foreground.xterm_index = colorDefinitions[idx].xterm_index;
-                            state->foreground.truecolor = colorDefinitions[idx].truecolor;
-                        }
-                        else
-                        {
-                            state->foreground.truecolor = colorDefinitions[idx].truecolor;
-                            state->foreground.ansi_index = colorDefinitions[idx].ansi_index;
-                        }
+                        set_color_by_xterm_index(state, idx, false);
                         changed = true;
                     }
                 }
@@ -1570,19 +1577,7 @@ static bool ansi_parse_ansi_code(ColorState *state, const char *code)
                     if (token)
                     {
                         int idx = atoi(token);
-                        state->background.is_set = true;
-                        state->background.xterm_index = idx;
-                        if (idx < 16)
-                        {
-                            state->background.ansi_index = idx;
-                            state->background.xterm_index = colorDefinitions[idx].xterm_index;
-                            state->background.truecolor = colorDefinitions[idx].truecolor;
-                        }
-                        else
-                        {
-                            state->background.truecolor = colorDefinitions[idx].truecolor;
-                            state->background.ansi_index = colorDefinitions[idx].ansi_index;
-                        }
+                        set_color_by_xterm_index(state, idx, true);
                         changed = true;
                     }
                 }
