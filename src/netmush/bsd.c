@@ -198,6 +198,7 @@ void bsd_main_event_loop(int port)
 		}
 		/* No command is running: nothing uses the old names anymore */
 		free_old_names();
+		db_save_changes();
 		/* test for events */
 		dispatch();
 		session_update_all();

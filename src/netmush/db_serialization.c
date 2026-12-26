@@ -586,9 +586,20 @@ void attrib_sync(void)
             data.dsize = obj_siz(mushstate.objpipes[i]);
             key.dptr = &mushstate.objpipes[i]->name;
             key.dsize = sizeof(int);
-            db_put(key, data, DBTYPE_ATTRIBUTE);
+            mushstate.objpipes[i]->dirty = (db_put(key, data, DBTYPE_ATTRIBUTE) != 0);
             XFREE(data.dptr);
-            mushstate.objpipes[i]->dirty = 0;
+        }
+    }
+}
+
+/* The last writes were lost: write again the objects that are still in memory */
+void attrib_set_dirty(void)
+{
+    for (int i = 0; i < NUM_OBJPIPES; i++)
+    {
+        if (mushstate.objpipes[i])
+        {
+            mushstate.objpipes[i]->dirty = 1;
         }
     }
 }

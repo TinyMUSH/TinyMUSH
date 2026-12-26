@@ -192,6 +192,29 @@ int db_read(void)
 }
 
 /**
+ * @brief Consider that all the objects and names of attributes changed
+ *
+ * The write of some of them failed: they must be written again.
+ */
+static void db_set_dirty(void)
+{
+	for (dbref thing = 0; thing < mushstate.db_top; thing++)
+	{
+		db[thing].flags3 |= DIRTY;
+	}
+
+	for (int number = A_USER_START; number < mushstate.attr_next; number++)
+	{
+		VATTR *vp = (VATTR *)anum_table[number];
+
+		if (vp)
+		{
+			vp->flags |= AF_DIRTY;
+		}
+	}
+}
+
+/**
  * @brief Write DB to file
  *
  * @return dbref
@@ -202,6 +225,7 @@ dbref db_write(void)
 	UDB_DATA key, data;
 	int *c = NULL, blksize = 0, num = 0, i = 0, j = 0, k = 0, dirty = 0, len = 0;
 	char *s = NULL;
+	bool failed = false;
 
 	al_store();
 
@@ -243,7 +267,7 @@ dbref db_write(void)
 	key.dptr = "TM3";
 	key.dsize = strlen("TM3") + 1;
 	data.dsize = 4 * sizeof(int);
-	db_put(key, data, DBTYPE_DBINFO);
+	failed |= db_put(key, data, DBTYPE_DBINFO) != 0;
 	XFREE(data.dptr);
 
 	/**
@@ -353,7 +377,7 @@ dbref db_write(void)
 			key.dptr = &i;
 			key.dsize = sizeof(int);
 			data.dsize = s - (char *)data.dptr;
-			db_put(key, data, DBTYPE_ATRNUM);
+			failed |= db_put(key, data, DBTYPE_ATRNUM) != 0;
 		}
 	}
 
@@ -387,29 +411,18 @@ dbref db_write(void)
 			}
 
 			/**
-			 * We assume you always do a dbck before dump, and
-			 * Going objects are really destroyed!
+			 * Only write the dirty objects and clear the flag. An object
+			 * that was destroyed also changes its block.
 			 *
 			 */
-			if (!Going(j))
+			if (mushstate.standalone || (Flags3(j) & DIRTY))
 			{
-				if (!mushstate.standalone)
-				{
-					if (Flags3(j) & DIRTY)
-					{
-						/**
-						 * Only write the dirty objects and clear the flag
-						 *
-						 */
-						s_Clean(j);
-						dirty = 1;
-					}
-				}
-				else
-				{
-					dirty = 1;
-				}
+				s_Clean(j);
+				dirty = 1;
+			}
 
+			if (!isGarbage(j))
+			{
 				num++;
 			}
 		}
@@ -424,8 +437,7 @@ dbref db_write(void)
 			key.dsize = sizeof(int);
 			db_del(key, DBTYPE_OBJECT);
 		}
-
-		if (dirty)
+		else if (dirty)
 		{
 			/**
 			 * Something is dirty in this block, write all of the
@@ -440,7 +452,8 @@ dbref db_write(void)
 				 */
 				k = ENTRY_BLOCK_STARTS(i, blksize) + j;
 
-				if (!Going(k))
+				/* An object that waits for its destruction is still in the lists of others: the next dbck needs it */
+				if (!isGarbage(k))
 				{
 					XMEMCPY((void *)s, (void *)&k, sizeof(int));
 					s += sizeof(int);
@@ -456,7 +469,7 @@ dbref db_write(void)
 			key.dptr = &i;
 			key.dsize = sizeof(int);
 			data.dsize = s - (char *)data.dptr;
-			db_put(key, data, DBTYPE_OBJECT);
+			failed |= db_put(key, data, DBTYPE_OBJECT) != 0;
 		}
 	}
 
@@ -468,10 +481,81 @@ dbref db_write(void)
 	 */
 	db_unlock();
 
+	if (failed)
+	{
+		db_set_dirty();
+	}
+
 	if (mushstate.standalone)
 	{
 		log_write_raw(1, "\n");
 	}
 
 	return (mushstate.db_top);
+}
+
+/**
+ * @brief Tell if an object or the name of an attribute changed since db_write()
+ *
+ * @return bool
+ */
+static bool db_is_dirty(void)
+{
+	for (dbref thing = 0; thing < mushstate.db_top; thing++)
+	{
+		if (Flags3(thing) & DIRTY)
+		{
+			return true;
+		}
+	}
+
+	for (int number = A_USER_START; number < mushstate.attr_next; number++)
+	{
+		VATTR *vp = (VATTR *)anum_table[number];
+
+		if (vp && (vp->flags & AF_DIRTY))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * @brief Write the changes to the database every db_commit_interval seconds, or sooner after many writes.
+ * Called between two commands, and never during one.
+ *
+ * Objects, names of attributes and attributes are committed together: a server
+ * that is killed finds its database as it was at one moment.
+ */
+void db_save_changes(void)
+{
+	static time_t last = 0;
+	time_t now = time(NULL);
+
+	/* The clock can go back */
+	if (now >= last && now - last < mushconf.db_commit_interval && !dddb_is_full())
+	{
+		return;
+	}
+
+	last = now;
+	al_store();
+	db_lock();
+	attrib_sync();
+	db_unlock();
+
+	/* The process that dumps the database already writes them */
+	if (!mushstate.dumping && db_is_dirty())
+	{
+		db_write();
+	}
+
+	if (dddb_commit() != 0)
+	{
+		/* The names of the objects are attributes too */
+		attrib_set_dirty();
+		db_set_dirty();
+	}
 }

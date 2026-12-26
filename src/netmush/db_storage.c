@@ -56,13 +56,12 @@ int dddb_commit(void)
 }
 
 /**
- * @brief Let the backend commit its writes if they are old enough. Called each second.
+ * @brief Check if there are enough grouped writes to commit them now
+ * @return bool
  */
-void dddb_tick(void)
+bool dddb_is_full(void)
 {
-    if (current_backend && current_backend->tick) {
-        current_backend->tick();
-    }
+    return current_backend && current_backend->is_full && current_backend->is_full();
 }
 
 /**
