@@ -9404,6 +9404,9 @@ performed and the walk down the list stops.
     letters suitable for use with the ansi() function. This is the
     default.
 
+  A color without a letter is returned as a number: #rrggbb for ansi(),
+  %x<#rrggbb> for percent-substitution codes.
+
   Example:
     > say ansipos(%xr%xB%xfColor!%xn,3)
     You say, "frB"

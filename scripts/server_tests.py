@@ -424,11 +424,61 @@ def test_colors(new_server, checks):
         found = joe.run(f"think <{esc}{screen[0]}>")
         checks.check(f"no color {screen[0]!r}", "<ab" in found and esc not in found, repr(found))
 
-    # The colors are kept as substitutions in an attribute
-    for color, text in (("[1;31mab", "%x+<red>ab"), ("[31;42mab\x1b[0mc", "%x<red/green>ab%xnc"), ("[90mab", "%x<brightblack>ab")):
+    # The colors and effects are kept as substitutions in an attribute
+    notes = (
+        ("[1;31mab", "%xr%xhab"),
+        ("[31;42mab\x1b[0mc", "%xr%xGab%xnc"),
+        ("[0;31mab\x1b[mc", "%xn%xrab%xnc"),
+        ("[90mab", "%x<#808080>ab"),
+        ("[38;5;208;48;5;17mab", "%x<#ff8700>%x</#00005f>ab"),
+        ("[4mab\x1b[24mc", "%xuab%xnc"),
+        ("[7;5mab\x1b[27mc", "%xf%xiab%xn%xfc"),
+        ("[31;44mab\x1b[39mc\x1b[49md", "%xr%xBab%xn%xBc%xnd"),
+    )
+
+    for color, text in notes:
         joe.run(f"&NOTE me={esc}{color}")
         found = joe.run("think <[get(me/NOTE)]>")
         checks.check(f"attribute {color!r}", f"<{text}>" in found, repr(found))
+
+    # The end of a color or effect, and a color after a reset
+    ends = (
+        ("[1mab\x1b[22mc", "[1mab\x1b[22mc"),
+        ("[4;5;7mab\x1b[24mc\x1b[25md\x1b[27me", "[4;5;7mab\x1b[24mc\x1b[25md\x1b[27me"),
+        ("[31;42mab\x1b[39mc\x1b[49md", "[31;42mab\x1b[39mc\x1b[49md"),
+        ("[0;31mab\x1b[mc", "[0;31mab\x1b[0mc"),
+    )
+    joe.run("@set me=ANSI")
+
+    for flag in ("!NOBLEED", "NOBLEED"):
+        joe.run(f"@set me={flag}")
+
+        for sent, expected in ends:
+            if flag == "NOBLEED":
+                # A return to normal becomes white
+                expected = expected.replace("[0m", "[37m")
+
+            found = joe.run(f"think {esc}{sent}")
+            checks.check(f"{flag} {sent!r}", f"{esc}{expected}" in found, repr(found))
+
+    joe.run("@set me=!NOBLEED")
+
+    # Read the colors of a text, as letters or substitutions
+    for color, letters, substitutions in (("r", "r", "%xr"), ("hrB", "hrB", "%xh%xr%xB"), ("frB", "frB", "%xr%xB%xf"), ("u", "u", "%xu"), ("n", "n", "%xn")):
+        found = joe.run(f"think <[ansipos(ansi({color},abc),1)]><[ansipos(ansi({color},abc),1,p)]><[translate(ansi({color},a),p)]>")
+        translated = "%xna" if color == "n" else f"%xn{substitutions}a%xn"
+        checks.check(f"ansipos and translate {color}", f"<{letters}><{substitutions}><{translated}>" in found, repr(found))
+
+    joe.run("@set me=COLOR24BIT")
+
+    for color, letters, substitutions in (("#ff8700/#00005f", "#ff8700/#00005f", "%x<#ff8700>%x</#00005f>"), ("+<#ff5f00>", "+#ff5f00", "%x<#ff5f00>%xh"), ("#ff8700/B", "#ff8700/B", "%x<#ff8700>%xB")):
+        found = joe.run(f"think <[ansipos(ansi({color},abc),1)]><[ansipos(ansi({color},abc),1,p)]>")
+        checks.check(f"ansipos {color}", f"<{letters}><{substitutions}>" in found, repr(found))
+        found = joe.run(f"think <[ansi({color},abc)]>|<[ansi(ansipos(ansi({color},abc),1),abc)]>")
+        first, _, second = found.split("\r\n")[0].partition("|")
+        checks.check(f"ansi with the answer of ansipos {color}", first == second, repr(found))
+
+    joe.run("@set me=!COLOR24BIT")
 
     joe.run(f"@doing {esc}[31mred{esc}[0m-%xgleaf")
 

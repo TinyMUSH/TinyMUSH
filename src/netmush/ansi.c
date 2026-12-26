@@ -165,8 +165,8 @@ ColorStatus to_ansi_escape_sequence(char *buffer, size_t buffer_size, size_t *of
 
     if (buffer)
     {
-        bool has_bg = to->background.is_set == ColorStatusSet || to->background.is_set == ColorStatusReset;
-        bool has_fg = to->foreground.is_set == ColorStatusSet || to->foreground.is_set == ColorStatusReset;
+        bool has_bg = type != ColorTypeNone && to->background.is_set != ColorStatusNone;
+        bool has_fg = type != ColorTypeNone && to->foreground.is_set != ColorStatusNone;
         bool has_attr = to->reset == ColorStatusReset || to->highlight != ColorStatusNone || to->underline != ColorStatusNone || to->flash != ColorStatusNone || to->inverse != ColorStatusNone;
 
         if (has_bg || has_fg || has_attr)
@@ -396,166 +396,88 @@ char *ansi_states_to_sequence(ColorState *states, int count, ColorType type)
  */
 
 static void convert_color_to_sequence(const ColorState *attr, bool ansi, bool xterm,
-                                      void (*check_space_fn)(size_t needed, void *ctx),
                                       void (*write_fn)(const char *data, size_t len, void *ctx),
                                       void *ctx)
 {
     // If client does not need colors, nothing needs to be done - return early
-    if (!ansi && !xterm) return;
+    if (!ansi && !xterm)
+        return;
 
-    bool has_fg = (attr->foreground.is_set == ColorStatusSet);
-    bool has_bg = (attr->background.is_set == ColorStatusSet);
-    bool has_effect = (attr->flash == ColorStatusSet || attr->highlight == ColorStatusSet || attr->inverse == ColorStatusSet || attr->underline == ColorStatusSet);
-    bool has_reset = (attr->reset == ColorStatusReset);
-
-    // If no color change needs to be emitted, nothing needs to be done - return early
-    if (!has_fg && !has_bg && !has_effect && !has_reset) return;
-
-    // Now we know for sure that we do need an escape sequence.
-    if (check_space_fn)
-        check_space_fn(64, ctx);
-
+    const struct
+    {
+        ColorStatus status;
+        const char *start, *end;
+    } effects[] = {
+        {attr->highlight, C_ANSI_BOLD, C_ANSI_NORMAL_INTENSITY},
+        {attr->underline, C_ANSI_UNDERLINE, C_ANSI_NO_UNDERLINE},
+        {attr->flash, C_ANSI_BLINK, C_ANSI_NO_BLINK},
+        {attr->inverse, C_ANSI_REVERSE, C_ANSI_NO_REVERSE},
+    };
     char seq[64];
-    int seq_len = 0;
-    seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "%c[", C_ANSI_ESC);
+    int seq_len = XSNPRINTF(seq, sizeof(seq), "%c[", C_ANSI_ESC);
+    const int empty_len = seq_len;
 
-    bool is_first_code = true;
+    // The reset comes first: after them, it would remove the colors of the same sequence.
+    // It ends everything, no need to end each color and effect too.
+    const bool has_reset = (attr->reset == ColorStatusReset);
 
-    if (has_fg || has_bg) {
+    if (has_reset)
+    {
+        seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "%s", C_ANSI_RESET);
+    }
 
-        if (xterm)
+    for (int is_background = 0; is_background < 2; is_background++)
+    {
+        const ColorInfo *color = is_background ? &attr->background : &attr->foreground;
+        const char *separator = (seq_len > empty_len) ? ";" : "";
+
+        if (color->is_set == ColorStatusNone || (has_reset && color->is_set == ColorStatusReset))
         {
-            if (has_fg)
-            {
-                int xterm_fg;
-                if (attr->foreground.xterm_index >= 0 && attr->foreground.xterm_index <= 255)
-                    xterm_fg = attr->foreground.xterm_index;
-                else
-                {
-                    ColorCIELab lab = ansi_rgb_to_cielab(attr->foreground.truecolor);
-                    ColorEntry closest = ansi_find_closest_color_with_lab(lab, ColorTypeXTerm);
-                    xterm_fg = closest.xterm_index;
-                }
-
-                seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "38;5;%d", xterm_fg);
-                is_first_code = false;
-            }
-
-            if (has_bg)
-            {
-                int xterm_bg;
-                if (attr->background.xterm_index >= 0 && attr->background.xterm_index <= 255)
-                    xterm_bg = attr->background.xterm_index;
-                else
-                {
-                    ColorCIELab lab = ansi_rgb_to_cielab(attr->background.truecolor);
-                    ColorEntry closest = ansi_find_closest_color_with_lab(lab, ColorTypeXTerm);
-                    xterm_bg = closest.xterm_index;
-                }
-
-                if (is_first_code)
-                    seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "48;5;%d", xterm_bg);
-                else
-                    seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, ";48;5;%d", xterm_bg);
-                is_first_code = false;
-            }
-
+            continue;
         }
-        else if (ansi)
+
+        if (color->is_set == ColorStatusReset)
         {
-            if (has_fg)
+            seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "%s%s", separator, is_background ? C_ANSI_BACKGROUND_RESET : C_ANSI_FOREGROUND_RESET);
+        }
+        else if (xterm)
+        {
+            int index = color->xterm_index;
+
+            if (index < 0 || index > 255)
             {
-                int f;
-                if (attr->foreground.ansi_index >= 0 && attr->foreground.ansi_index <= 15)
-                {
-                    uint8_t idx = attr->foreground.ansi_index;
-                    f = (idx < 8) ? (30 + idx) : (90 + (idx - 8));
-                }
-                else
-                {
-                    ColorCIELab lab = ansi_rgb_to_cielab(attr->foreground.truecolor);
-                    ColorEntry closest = ansi_find_closest_color_with_lab(lab, ColorTypeAnsi);
-                    uint8_t a = closest.ansi_index;
-                    f = (a < 8) ? (30 + a) : (90 + (a - 8));
-                }
-                seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "%d", f);
-                is_first_code = false;
+                index = ansi_find_closest_color_with_lab(ansi_rgb_to_cielab(color->truecolor), ColorTypeXTerm).xterm_index;
             }
 
-            if (has_bg)
-            {
-                int b;
-                if (attr->background.ansi_index >= 0 && attr->background.ansi_index <= 15)
-                {
-                    uint8_t idx = attr->background.ansi_index;
-                    b = (idx < 8) ? (40 + idx) : (100 + (idx - 8));
-                }
-                else
-                {
-                    ColorCIELab lab = ansi_rgb_to_cielab(attr->background.truecolor);
-                    ColorEntry closest = ansi_find_closest_color_with_lab(lab, ColorTypeAnsi);
-                    uint8_t a = closest.ansi_index;
-                    b = (a < 8) ? (40 + a) : (100 + (a - 8));
-                }
+            seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "%s%s%d", separator, is_background ? C_ANSI_XTERM_PREFIX_BG : C_ANSI_XTERM_PREFIX_FG, index);
+        }
+        else
+        {
+            int index = color->ansi_index;
 
-                if (is_first_code)
-                    seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "%d", b);
-                else
-                    seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, ";%d", b);
-                is_first_code = false;
+            if (index < 0 || index > 15)
+            {
+                index = ansi_find_closest_color_with_lab(ansi_rgb_to_cielab(color->truecolor), ColorTypeAnsi).ansi_index;
             }
+
+            seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "%s%d", separator, ((index < 8) ? 30 + index : 90 + (index - 8)) + (is_background ? 10 : 0));
         }
     }
 
-    if (attr->highlight == ColorStatusSet)
+    for (size_t i = 0; i < sizeof(effects) / sizeof(effects[0]); i++)
     {
-        if (is_first_code)
-            seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "1");
-        else
-            seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, ";1");
-        is_first_code = false;
+        if (effects[i].status == ColorStatusSet || (effects[i].status == ColorStatusReset && !has_reset))
+        {
+            seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "%s%s", (seq_len > empty_len) ? ";" : "", (effects[i].status == ColorStatusSet) ? effects[i].start : effects[i].end);
+        }
     }
 
-    if (attr->underline == ColorStatusSet)
+    if (seq_len == empty_len)
     {
-        if (is_first_code)
-            seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "4");
-        else
-            seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, ";4");
-        is_first_code = false;
+        return;
     }
 
-    if (attr->flash == ColorStatusSet)
-    {
-        if (is_first_code)
-            seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "5");
-        else
-            seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, ";5");
-        is_first_code = false;
-    }
-
-    if (attr->inverse == ColorStatusSet)
-    {
-        if (is_first_code)
-            seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "7");
-        else
-            seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, ";7");
-        is_first_code = false;
-    }
-
-    // NOTE(aa): We currently don't handle `ColorStatusReset` for any of the above attributes.
-    // This is probably fine, since it's not possible to generate individual attribute resets with MUSHcode.
-
-    if (attr->reset == ColorStatusReset)
-    {
-        if (is_first_code)
-            seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "0");
-        else
-            seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, ";0");
-        is_first_code = false;
-    }
-
-    seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "m");
+    seq_len += XSNPRINTF(seq + seq_len, sizeof(seq) - seq_len, "%s", C_ANSI_END);
 
     write_fn(seq, seq_len, ctx);
 }
@@ -658,7 +580,7 @@ void level_ansi_stream(const char *s, bool ansi, bool xterm, bool truecolors,
                 }
 
                 LevelAnsiStreamContext stream_ctx = {buf, &p, end, flush_threshold, flush_fn, ctx};
-                convert_color_to_sequence(&attr, ansi, xterm, NULL, level_ansi_stream_write, &stream_ctx);
+                convert_color_to_sequence(&attr, ansi, xterm, level_ansi_stream_write, &stream_ctx);
 
                 p = *stream_ctx.p_ptr;
             }
