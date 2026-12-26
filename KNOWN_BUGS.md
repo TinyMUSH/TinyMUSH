@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.972.
+Last review: December 26, 2026, for v4.0.0.976.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.976
+- **A damaged lock in the channel file stopped the server at startup**, or was written after the end of a buffer when it was too long. The channel is now loaded without its locks, which gives no permission, a message in the log names it, and the file is kept as `netmush_mod_comsys.db.damaged.<time>`. Set the locks again with `@channel/lock`.
+- The lock of a channel could crash the server when it named an object that does not exist, after `$` or `@`, or when `@clist/full` showed it.
+- Each check of a lock with `@` lost a little memory.
 
 ### v4.0.0.972
 - **A flatfile with a wrong number could crash the server or `dbconvert`**, which then left a partial database, or lose data without a message. `--load-flatfile` and `dbconvert` now refuse the file, and say which number of object or attribute is invalid.

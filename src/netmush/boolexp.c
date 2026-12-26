@@ -199,7 +199,7 @@ bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b)
 			return false;
 		}
 
-		if ((b->sub1->type != BOOLEXP_CONST) || (b->sub1->thing < 0))
+		if ((b->sub1->type != BOOLEXP_CONST) || !Good_obj(b->sub1->thing))
 		{
 			pname = log_getname(player);
 			if ((mushconf.log_info & LOGOPT_LOC) && Has_location(player))
@@ -220,12 +220,6 @@ bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b)
 			return false;
 		}
 
-		key = atr_get(b->sub1->thing, A_LOCK, &lock_originator, &c, &c); 
-		/* Note: reusing c for aflags and alen, but actually need proper vars 
-		   Wait, this is wrong. atr_get takes &aowner, &aflags, &alen 
-		   In original: atr_get(b->sub1->thing, A_LOCK, &aowner, &aflags, &alen);
-		   But aowner etc not declared. In original, they are at top.
-		   Fix: declare dbref aowner = NOTHING; int aflags = 0, alen = 0; */
 		dbref aowner = NOTHING;
 		int aflags = 0, alen = 0;
 		key = atr_get(b->sub1->thing, A_LOCK, &aowner, &aflags, &alen);
@@ -358,7 +352,7 @@ bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b)
 		return _boolexp_check_attr_lock(b, player, from, true);
 
 	case BOOLEXP_OWNER:
-		return (Owner(b->sub1->thing) == Owner(player));
+		return Good_obj(b->sub1->thing) && (Owner(b->sub1->thing) == Owner(player));
 
 	default:
 		log_write(LOG_ALWAYS, "BUG", "BOOLEXP", "Unknown expression type in boolexp_eval()");

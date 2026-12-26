@@ -2194,8 +2194,63 @@ static void comsys_data_update(CHANNEL *chp, dbref obj)
     XFREE(key);
 }
 
-static void read_comsys(FILE *fp, int com_ver)
+/* Read a lock, and the end of its line. Since version 3, a line with only '-' follows. */
+static bool read_channel_lock(FILE *fp, BOOLEXP **lock, int com_ver)
 {
+    bool good;
+
+    if (com_ver == 2)
+        good = getboolexp1(fp, lock) && getc(fp) == '\n';
+    else
+        good = getboolexp(fp, lock) && getc(fp) == '-' && getc(fp) == '\n';
+
+    return good;
+}
+
+/* Read the three locks of a channel. If one is damaged or missing, they may
+ * all be shifted: none is kept, which gives no permission, and the file is
+ * read up to the line '<' that ends the channel.
+ */
+static bool read_channel_locks(FILE *fp, CHANNEL *chp, int com_ver)
+{
+    char line[SBUF_SIZE];
+    bool line_start = true;
+    long start = ftell(fp);
+
+    chp->join_lock = chp->trans_lock = chp->recv_lock = NULL;
+
+    if (read_channel_lock(fp, &chp->join_lock, com_ver) &&
+        read_channel_lock(fp, &chp->trans_lock, com_ver) &&
+        read_channel_lock(fp, &chp->recv_lock, com_ver))
+    {
+        return true;
+    }
+
+    boolexp_free(chp->join_lock);
+    boolexp_free(chp->trans_lock);
+    boolexp_free(chp->recv_lock);
+    chp->join_lock = chp->trans_lock = chp->recv_lock = NULL;
+    log_write(LOG_ALWAYS, "INI", "COM", "The locks of channel %s are damaged, and were removed. Set them again with @channel/lock.", chp->name);
+    fseek(fp, start, SEEK_SET);
+
+    while (start = ftell(fp), fgets(line, sizeof(line), fp))
+    {
+        if (line_start && !strcmp(line, "<\n"))
+        {
+            fseek(fp, start, SEEK_SET);
+            break;
+        }
+
+        line_start = strchr(line, '\n') != NULL;
+    }
+
+    return false;
+}
+
+/* Returns false if a part of the file is damaged */
+static bool read_comsys(FILE *fp, int com_ver)
+{
+    bool damaged = false;
     CHANNEL *chp;
     COMALIAS *cap;
     COMLIST *clist;
@@ -2218,14 +2273,14 @@ static void read_comsys(FILE *fp, int com_ver)
         if (!chp)
         {
             log_write(LOG_ALWAYS, "MEM", "COM", "Failed to allocate channel during database load");
-            return;
+            return false;
         }
         chp->name = getstring(fp, 1);
         if (!chp->name)
         {
             log_write(LOG_ALWAYS, "DB", "COM", "Failed to read channel name from database");
             XFREE(chp);
-            return;
+            return false;
         }
         chp->owner = getref(fp);
 
@@ -2265,92 +2320,7 @@ static void read_comsys(FILE *fp, int com_ver)
                 chp->header = s; /* may be empty */
             }
 
-            if (com_ver == 2)
-            {
-                /* Inherently broken behavior. Can't deal with eval locks,
-                 * among other things.
-                 */
-                chp->join_lock = getboolexp1(fp);
-                getc(fp); /* eat newline */
-                chp->trans_lock = getboolexp1(fp);
-                getc(fp); /* eat newline */
-                chp->recv_lock = getboolexp1(fp);
-                getc(fp); /* eat newline */
-            }
-            else
-            {
-                chp->join_lock = getboolexp1(fp);
-
-                if (getc(fp) != '\n')
-                {
-                    /* Uh oh. Format error. Trudge on valiantly... probably
-                     * won't work, but we can try.
-                     */
-                    log_write_raw(1, "Missing newline while reading join lock for channel %s\n", chp->name);
-                }
-
-                c = getc(fp);
-
-                if (c == '\n')
-                {
-                    getc(fp); /* eat the dash on the next line */
-                    getc(fp); /* eat the newline on the next line */
-                }
-                else if (c == '-')
-                {
-                    getc(fp); /* eat the next newline */
-                }
-                else
-                {
-                    log_write_raw(1, "Expected termination sequence while reading join lock for channel %s\n", chp->name);
-                }
-
-                chp->trans_lock = getboolexp1(fp);
-
-                if (getc(fp) != '\n')
-                {
-                    log_write_raw(1, "Missing newline while reading transmit lock for channel %s\n", chp->name);
-                }
-
-                c = getc(fp);
-
-                if (c == '\n')
-                {
-                    getc(fp); /* eat the dash on the next line */
-                    getc(fp); /* eat the newline on the next line */
-                }
-                else if (c == '-')
-                {
-                    getc(fp); /* eat the next newline */
-                }
-                else
-                {
-                    log_write_raw(1, "Expected termination sequence while reading transmit lock for channel %s\n", chp->name);
-                }
-
-                chp->recv_lock = getboolexp1(fp);
-
-                if (getc(fp) != '\n')
-                {
-                    log_write_raw(1, "Missing newline while reading receive lock for channel %s\n", chp->name);
-                }
-
-                c = getc(fp);
-
-                if (c == '\n')
-                {
-                    getc(fp); /* eat the dash on the next line */
-                    getc(fp); /* eat the newline on the next line */
-                }
-                else if (c == '-')
-                {
-                    getc(fp); /* eat the next newline */
-                }
-                else
-                {
-                    log_write_raw(1, "Expected termination sequence while reading receive lock for channel %s\n", chp->name);
-                }
-            }
+            damaged |= !read_channel_locks(fp, chp, com_ver);
         }
         if (!chp->header)
         {
@@ -2410,7 +2380,7 @@ static void read_comsys(FILE *fp, int com_ver)
         if (!cap)
         {
             log_write(LOG_ALWAYS, "MEM", "COM", "Failed to allocate channel alias during database load");
-            return;
+            return false;
         }
         cap->player = getref(fp);
         s = getstring(fp, 1);
@@ -2418,7 +2388,7 @@ static void read_comsys(FILE *fp, int com_ver)
         {
             log_write(LOG_ALWAYS, "DB", "COM", "Failed to read channel name for alias");
             XFREE(cap);
-            return;
+            return false;
         }
         cap->channel = lookup_channel(s);
         XFREE(s);
@@ -2442,7 +2412,7 @@ static void read_comsys(FILE *fp, int com_ver)
         {
             log_write(LOG_ALWAYS, "DB", "COM", "Failed to read alias string");
             XFREE(cap);
-            return;
+            return false;
         }
         s = getstring(fp, 1);
 
@@ -2462,7 +2432,7 @@ static void read_comsys(FILE *fp, int com_ver)
                 XFREE(cap->title);
             XFREE(cap->alias);
             XFREE(cap);
-            return;
+            return false;
         }
         XSNPRINTF(s1, LBUF_SIZE, "%d.%s", cap->player, cap->alias);
         hashadd(s1, (int *)cap, &mod_comsys_calias_htab, 0);
@@ -2484,7 +2454,7 @@ static void read_comsys(FILE *fp, int com_ver)
                 XFREE(cap->title);
             XFREE(cap->alias);
             XFREE(cap);
-            return;
+            return false;
         }
         clist->alias_ptr = cap;
         clist->next = lookup_clist(cap->player);
@@ -2547,6 +2517,8 @@ static void read_comsys(FILE *fp, int com_ver)
         log_write(LOG_STARTUP, "INI", "COM", "Aborted load on unexpected line: %s", s);
     }
     XFREE(s);
+
+    return !damaged;
 }
 
 static void sanitize_comsys(void)
@@ -2702,7 +2674,12 @@ void mod_comsys_load_database(FILE *fp)
     if (errno == 0 && version >= 0 && version <= INT_MAX && strchr(text, '\n') && (tfp = fmemopen(text, strlen(text), "r")) != NULL)
     {
         XFREE(getstring(tfp, 0)); /* discard the version */
-        read_comsys(tfp, (int)version);
+
+        if (!read_comsys(tfp, (int)version) && !damaged)
+        {
+            db_module_keep_damaged("comsys");
+        }
+
         fclose(tfp);
         sanitize_comsys();
     }

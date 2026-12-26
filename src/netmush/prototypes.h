@@ -356,7 +356,7 @@ extern int db_write_object_out(FILE *f, dbref i, int db_format, int flags, int *
 extern dbref db_write_flatfile(FILE *f, int format, int version);
 
 /* db_boolexp.c */
-extern BOOLEXP *getboolexp1(FILE *f);
+extern bool getboolexp1(FILE *f, BOOLEXP **lock);
 extern bool getboolexp(FILE *f, BOOLEXP **lock);
 extern void putbool_subexp(FILE *f, BOOLEXP *b);
 extern void putboolexp(FILE *f, BOOLEXP *b);

@@ -27,6 +27,7 @@ Tests:
     channels     channels, their members, damaged channel files
     dbconvert    exports, imports, and flatfiles which must be refused
     flatnumbers  flatfiles with wrong numbers of objects or attributes
+    channellocks damaged locks in the channel file
     oldformats   flatfiles of TinyMUSH 2.2 and TinyMUX
     commands     commands and functions which crashed or skipped a permission
     program      @program and @quitprogram
@@ -1653,6 +1654,57 @@ def test_channels(new_server, checks):
         client.close()
 
     damaged_files(new_server, checks, "comsys", text, works)
+
+
+def test_channel_locks(new_server, checks):
+    """A damaged lock in the channel file gives no permission, and the rest of the file is kept."""
+    server = new_server("locks")
+    client = players(server, "Joe", "Ann", "Eve")[0]
+    client.run("@ccreate Other")
+    client.run("@channel/desc Other=Some text")
+    client.run("@channel/set Other=!p_join")
+    client.run("@channel/set Other=!o_join")
+    client.run("&_KEY me=gold")
+    client.run("@channel/lock/join Other=*Joe|*Ann")
+    client.run("@channel/lock/transmit Other=!_KEY:silver")
+    client.run("@channel/lock/receive Other=!_KEY/silver")
+    client.close()
+    server.stop()
+    path = module_file(server, "comsys")
+    text = read_file(path)
+    log = os.path.join(server.dir, "logs", "netmush.log")
+    fields = text[text.index('"Some text"\n'):].split("\n-\n")
+    join, transmit = fields[0].split("\n", 2)[2] + "\n-\n", fields[1] + "\n-\n"
+    huge = "x" * 20000
+
+    for name, old, new, damaged in (
+            ("not closed", join, "(2|3\n-\n", True), ("empty", join, "", True), ("unknown character", join, "&\n-\n", True),
+            ("no end", join, join[:-2], True), ("nothing after =", join, "(=\n)\n-\n", True), ("complex after =", join, "(=(2|3))\n-\n", True),
+            ("long name", join, huge + ":y\n-\n", True), ("long text", join, "NAME:" + huge + "\n-\n", True),
+            ("deep", join, "(!" * 200000 + "\n-\n", True), ("large number", join, "99999999999\n-\n", True),
+            ("transmit", transmit, "(1&\n-\n", True), ("missing object", join, "($90000000)\n-\n", False),
+            ("missing object behind @", join, "(@90000000)\n-\n", False)):
+        checks.check(f"{name}: test", text.count(old) == 1)
+
+        for copy in glob.glob(path + ".damaged.*"):
+            os.remove(copy)
+
+        write_file(path, text.replace(old, new))
+        server.start()
+        client, eve = god(server), Client(server, ("Eve", "Same12-pass"))
+        found = client.run("@clist/full Other")
+        denied = eve.run("addcom q=Other")
+        copies = glob.glob(path + ".damaged.*")
+        checks.check(f"lock {name}: channel", "Other" in found and "Public" in client.run("@clist") and "Some text" in client.run("think comdesc(Other)"), found)
+        checks.check(f"lock {name}: no permission", "You cannot join that channel" in denied, denied)
+
+        if damaged:
+            checks.check(f"lock {name}: locks", "Joe" not in found and "_KEY" not in found, found)
+            checks.check(f"lock {name}: message and copy", "locks of channel Other are damaged" in read_file(log) and len(copies) == 1, str(copies))
+
+        client.close()
+        eve.close()
+        server.stop()
 
 
 def test_old_formats(new_server, checks):
@@ -3866,6 +3918,7 @@ TESTS = {
     "channels": test_channels,
     "dbconvert": test_dbconvert,
     "flatnumbers": test_flat_numbers,
+    "channellocks": test_channel_locks,
     "oldformats": test_old_formats,
     "commands": test_commands,
     "program": test_program,
