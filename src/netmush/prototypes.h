@@ -1377,6 +1377,8 @@ extern void attrib_sync(void);
 
 /* db_storage.c */
 extern void dddb_setsync(int flag);
+extern int dddb_commit(void);
+extern void dddb_tick(void);
 extern int dddb_optimize(void);
 extern int dddb_init(void);
 extern int dddb_setfile(char *fil);

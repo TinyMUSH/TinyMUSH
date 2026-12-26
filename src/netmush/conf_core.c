@@ -104,6 +104,7 @@ void cf_init(void)
 	mushconf.max_players = -1;
 	mushconf.dump_interval = 3600;
 	mushconf.check_interval = 600;
+	mushconf.db_commit_interval = 5;
 	mushconf.events_daily_hour = 7;
 	mushconf.dump_offset = 0;
 	mushconf.check_offset = 300;

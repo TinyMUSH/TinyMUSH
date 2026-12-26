@@ -935,6 +935,7 @@ typedef struct confdata
     int sig_action;            /*!< What to do with fatal signals */
     int max_players;           /*!< Max # of connected players */
     int dump_interval;         /*!< interval between checkpoint dumps in secs */
+    int db_commit_interval;    /*!< seconds between two commits of the attributes, 0 for each change (LMDB) */
     int check_interval;        /*!< interval between db check/cleans in secs */
     int events_daily_hour;     /*!< At what hour should @daily be executed? */
     int dump_offset;           /*!< when to take first checkpoint dump */

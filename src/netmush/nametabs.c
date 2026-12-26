@@ -802,6 +802,7 @@ CONF conftable[] = {
     {(char *)"dark_sleepers", cf_bool, CA_GOD, CA_WIZARD, &mushconf.dark_sleepers, (long)"Disconnected players not shown in room contents"},
     {(char *)"database_home", cf_string, CA_STATIC, CA_GOD, (int *)&mushconf.dbhome, MBUF_SIZE},
     {(char *)"default_home", cf_dbref, CA_GOD, CA_PUBLIC, &mushconf.default_home, NOTHING},
+    {(char *)"db_commit_interval", cf_int, CA_GOD, CA_WIZARD, &mushconf.db_commit_interval, 0},
     {(char *)"dbref_flag_sep", cf_string, CA_STATIC, CA_PUBLIC, (int *)&mushconf.flag_sep, 2},
     {(char *)"dig_cost", cf_int, CA_GOD, CA_PUBLIC, &mushconf.digcost, 0},
     {(char *)"divert_log", cf_divert_log, CA_STATIC, CA_DISABLED, &mushconf.log_diversion, (long)logoptions_nametab},

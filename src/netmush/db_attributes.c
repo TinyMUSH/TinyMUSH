@@ -297,6 +297,7 @@ int db_sync_attributes(void)
 
     db_lock();
     attrib_sync();
+    dddb_commit();
     db_unlock();
 
     if (mushstate.standalone || mushstate.restarting)

@@ -1334,6 +1334,100 @@ def test_functions_as_before(new_server, checks):
     server.stop()
 
 
+def test_grouped_commits(new_server, checks):
+    """LMDB: changes share a commit, and none is lost when the server stops, restarts, or is killed after the interval."""
+    server = new_server("commits", start=False)
+    config = read_file(server.config) + "\ncommand_quota_max 100000\n"
+    write_file(server.config, config)
+    server.start()
+
+    def commits():
+        """Number of the last transaction: LMDB writes it in one of the first two pages of the file."""
+        with open(data, "rb") as f:
+            head = f.read(8192)
+        return max(int.from_bytes(head[page + 144:page + 152], sys.byteorder) for page in (0, 4096))
+
+    files = glob.glob(os.path.join(server.dir, "db", "*.lmdb", "data.mdb"))
+
+    if not files:
+        checks.check("GDBM: nothing to test", True)
+        server.stop()
+        return
+
+    data = files[0]
+    client = god(server)
+    text = "x" * 3000
+
+    def value(name):
+        return client.run(f"think <[get(me/{name})]>").split("\r")[0]
+
+    before = commits()
+    client.run("think strlen(iter(lnum(200),create(Thing##,10)))")
+    client.run("think iter(lnum(200),set(me,a##:##))")
+    checks.check("commits for many changes", commits() - before <= 5, commits() - before)
+    checks.check("changes not committed yet can be read", value("a150") == "<150>", value("a150"))
+    client.run("&a150 me")
+    checks.check("removed", value("a150") == "<>", value("a150"))
+    before = commits()
+    checks.check("committed after the interval", wait_for(lambda: commits() > before))
+    time.sleep(1)
+    before = commits()
+    time.sleep(3)
+    checks.check("no commit without a change", commits() == before)
+
+    # More than what one transaction can hold
+    client.run(f"&long me={text}")
+
+    for start in range(0, 1500, 300):
+        client.run(f"think iter(lnum({start},{start + 299}),set(me,b##:[get(me/long)]##))")
+
+    checks.check("large changes", value("b1499") == f"<{text}1499>" and value("b0") == f"<{text}0>", (value("b0")[-20:], value("b1499")[-20:]))
+
+    # The names of new attributes are only written by @dump, in another file
+    client.run("&kept me=nothing")
+    client.run("@dump")
+    time.sleep(2)
+
+    for name, stop in (("kill -9 after the interval", "kill"), ("kill -9 after @dump", "dump"), ("SIGTERM", "term"), ("@restart", "restart")):
+        client.run(f"&kept me={name}")
+
+        if stop == "restart":
+            client.send("@restart")
+            client.read_until(b"Restart finished.")
+            client.close()
+        elif stop == "term":
+            server.stop()
+            server.start()
+        else:
+            if stop == "dump":
+                client.run("@dump")
+
+            time.sleep(1 if stop == "dump" else 7)
+
+            server.process.kill()
+            server.process.wait()
+            server.start()
+
+        client = god(server)
+        checks.check(name, value("kept") == f"<{name}>", value("kept"))
+        checks.check(f"{name}: older change", value("a7") == "<7>", value("a7"))
+
+    # The server has a new process since @restart
+    pid = server.pid()
+    client.send("@shutdown")
+    checks.check("@shutdown", wait_for(lambda: not os.path.exists(f"/proc/{pid}")))
+    client.close()
+
+    write_file(server.config, config + "db_commit_interval 0\n")
+    server.start()
+    client = god(server)
+    before = commits()
+    client.run("think iter(lnum(50),set(me,c##:##))")
+    checks.check("interval of 0", commits() - before >= 50, commits() - before)
+    client.close()
+    server.stop()
+
+
 def test_other_functions(new_server, checks):
     """Functions about objects, escapes, channels and mail that no other test calls."""
     server = new_server("others", start=False)
@@ -5662,6 +5756,7 @@ TESTS = {
     "longattributes": test_long_attributes,
     "functionlimits": test_function_limits,
     "asbefore": test_functions_as_before,
+    "groupedcommits": test_grouped_commits,
     "otherfunctions": test_other_functions,
     "plainfunctions": test_plain_functions,
     "coloredfunctions": test_colored_functions,

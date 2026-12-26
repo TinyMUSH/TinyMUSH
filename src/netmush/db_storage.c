@@ -47,6 +47,25 @@ void dddb_setsync(int flag)
 }
 
 /**
+ * @brief Commit the writes that the backend grouped
+ * @return 0 on success
+ */
+int dddb_commit(void)
+{
+    return (current_backend && current_backend->commit) ? current_backend->commit() : 0;
+}
+
+/**
+ * @brief Let the backend commit its writes if they are old enough. Called each second.
+ */
+void dddb_tick(void)
+{
+    if (current_backend && current_backend->tick) {
+        current_backend->tick();
+    }
+}
+
+/**
  * @brief Optimize/reorganize database
  * @return 0 on success, -1 on error
  */

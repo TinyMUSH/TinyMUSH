@@ -116,7 +116,8 @@ Le découpage est fini. Il reste à s'assurer que les 431 fonctions que les joue
 | Fonctions sans aucun test, fonctions des modules `mail` et `comsys` | fait : test `otherfunctions` |
 | Fonctions qui changent le jeu, vues par un magicien (`create()`, `set()`, `tel()`, `force()`...) | à faire |
 | Fonctions qui dépendent de l'heure, du hasard ou des connexions | en partie |
-| Commandes | à faire |
+| Commandes, appels au hasard avec AddressSanitizer | fait : environ 300 000 commandes par un joueur et un magicien, aucune erreur |
+| Commandes, comparaison avec la 3.2 | en cours |
 
 ### Défauts trouvés
 
@@ -141,9 +142,9 @@ Corrigés dans la v4.0.0.1040 (branche `fix/functions`), tests `functionlimits`,
 
 L'option `-ftrivial-auto-var-init=pattern` remplit les variables locales non initialisées : elle rend visibles des erreurs qui dépendaient du hasard. La CI l'utilise maintenant avec AddressSanitizer.
 
-### À décider
+### Écritures de LMDB
 
-- LMDB écrit sur le disque à chaque attribut, soit environ 12 ms pour créer un objet. C'est sûr, mais lent.
+Décidé et fait (v4.0.0.1042, test `groupedcommits`) : les écritures partagent une transaction, validée au bout de `db_commit_interval` secondes (5 par défaut), à chaque sauvegarde et avant chaque fermeture. `MDB_NOSYNC` a été écarté : une panne de courant pourrait abîmer toute la base. Si le serveur plante au milieu d'une écriture, la transaction est abandonnée.
 
 ## Trouvé en chemin, à corriger à part
 
