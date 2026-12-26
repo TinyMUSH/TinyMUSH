@@ -34,19 +34,6 @@
 #include <libgen.h>
 
 /**
- * @brief Command handler function pointers for various call sequences
- *
- */
-handler_cs_no_args_t handler_cs_no_args;													   /*!< Handler for no-arg commands */
-handler_cs_one_args_t handler_cs_one_args;											   /*!< Handler for one-arg commands */
-handler_cs_one_args_unparse_t handler_cs_one_args_unparse;												   /*!< Handler for one-arg unparsed commands */
-handler_cs_one_args_cmdargs_t handler_cs_one_args_cmdargs;					   /*!< Handler for one-arg commands with cmdargs */
-handler_cs_two_args_t handler_cs_two_args;									   /*!< Handler for two-arg commands */
-handler_cs_two_args_cmdargs_t handler_cs_two_args_cmdargs;			   /*!< Handler for two-arg commands with cmdargs */
-handler_cs_two_args_argv_t handler_cs_two_args_argv;						   /*!< Handler for two-arg commands with argv */
-handler_cs_two_args_cmdargs_argv_t handler_cs_two_args_cmdargs_argv; /*!< Handler for two-arg commands with cmdargs and argv */
-
-/**
  * @brief Command hash table and prefix command array
  */
 CMDENT *prefix_cmds[256];										 /*!< Builtin prefix commands */
@@ -232,17 +219,528 @@ static bool added_command_has(const char *name, dbref thing, int atr)
 	return false;
 }
 
+/**
+ * @brief A command being run by process_cmdent()
+ */
+typedef struct cmdrun
+{
+	CMDENT *cmdp;	   /*!< Command; the softcode of an added command may free it */
+	char *switchp;	   /*!< Switches, or NULL */
+	dbref player;	   /*!< Who runs the command */
+	dbref cause;	   /*!< Who caused it */
+	bool interactive;  /*!< Typed by a player, not run by a queue */
+	char *arg;		   /*!< Text of the arguments, modified by the parser */
+	char *unp_command; /*!< Command as it was entered */
+	char **cargs;	   /*!< %0 to %9 */
+	int ncargs;		   /*!< Number of cargs */
+	int key;		   /*!< Switches and flags given to the handler */
+	int interp;		   /*!< How the arguments are evaluated, EV_* */
+} CMDRUN;
+
+/**
+ * @brief Tell the player why they cannot run this command, if this is the case.
+ */
+static bool cmdent_allowed(const CMDRUN *run)
+{
+	CMDENT *cmdp = run->cmdp; /* Used by the macros below */
+	dbref player = run->player;
+
+	if (Invalid_Objtype(player))
+	{
+		notify(player, "Command incompatible with invoker type.");
+		return false;
+	}
+
+	if (!check_cmd_access(player, cmdp, run->cargs, run->ncargs))
+	{
+		notify(player, NOPERM_MESSAGE);
+		return false;
+	}
+
+	if (!Builder(player) && Protect(CA_GBL_BUILD) && !(mushconf.control_flags & CF_BUILD))
+	{
+		notify(player, "Sorry, building is not allowed now.");
+		return false;
+	}
+
+	if (Protect(CA_GBL_INTERP) && !(mushconf.control_flags & CF_INTERP))
+	{
+		notify(player, "Sorry, queueing and triggering are not allowed now.");
+		return false;
+	}
+
+	return true;
+}
+
+/**
+ * @brief Read the switches of a command into run->key.
+ *
+ * @return false if a switch is refused: the player was told
+ */
+static bool cmdent_switches(CMDRUN *run)
+{
+	CMDENT *cmdp = run->cmdp;
+	bool exclusive = (cmdp->extra & SW_GOT_UNIQUE) != 0; /* Seen a switch that cannot be combined */
+
+	run->key = cmdp->extra & ~(SW_MULTIPLE | SW_GOT_UNIQUE);
+
+	if (!run->switchp)
+	{
+		return true;
+	}
+
+	if (!cmdp->switches)
+	{
+		if (cmdp->callseq & CS_ADDED)
+		{
+			return true; /* The softcode will read them */
+		}
+
+		notify_check(run->player, run->player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Command %s does not take switches.", cmdp->cmdname);
+		return false;
+	}
+
+	for (char *next = NULL, *name = run->switchp; name; name = next)
+	{
+		next = strchr(name, '/');
+
+		if (next)
+		{
+			*next++ = '\0';
+		}
+
+		int xkey = search_nametab(run->player, cmdp->switches, name);
+
+		if (xkey == -1)
+		{
+			notify_check(run->player, run->player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Unrecognized switch '%s' for command '%s'.", name, cmdp->cmdname);
+			return false;
+		}
+
+		if (xkey == -2)
+		{
+			notify(run->player, NOPERM_MESSAGE);
+			return false;
+		}
+
+		if (!(xkey & SW_MULTIPLE))
+		{
+			if (exclusive)
+			{
+				notify(run->player, "Illegal combination of switches.");
+				return false;
+			}
+
+			exclusive = true;
+		}
+
+		run->key |= xkey & ~SW_MULTIPLE;
+	}
+
+	return true;
+}
+
+/**
+ * @brief Choose how the arguments are evaluated: the EV_* flags of run->interp.
+ *
+ * Without a flag of the command, they are evaluated only when the command does
+ * not come directly from a player.
+ */
+static void cmdent_interp(CMDRUN *run)
+{
+	int callseq = run->cmdp->callseq;
+
+	if ((callseq & CS_INTERP) && (run->key & SW_NOEVAL))
+	{
+		run->interp = EV_STRIP;
+		run->key &= ~SW_NOEVAL; /* Not for the handler */
+	}
+	else if ((callseq & CS_INTERP) || (!(callseq & CS_NOINTERP) && !run->interactive))
+	{
+		run->interp = EV_EVAL | EV_STRIP;
+	}
+	else if (callseq & CS_INTERP_RAW)
+	{
+		run->interp = EV_EVAL;
+	}
+	else if (callseq & CS_STRIP)
+	{
+		run->interp = EV_STRIP;
+	}
+	else if (callseq & CS_STRIP_AROUND)
+	{
+		run->interp = EV_STRIP_AROUND;
+	}
+	else
+	{
+		run->interp = 0;
+	}
+}
+
+/**
+ * @brief Evaluate an argument of a command.
+ *
+ * @return Result, to be freed by the caller
+ */
+static char *cmdent_eval(const CMDRUN *run, char *text, int flags)
+{
+	char *result = XMALLOC(LBUF_SIZE, "result"), *bp = result;
+
+	eval_expression_string(result, &bp, run->player, run->cause, run->cause, flags | EV_FCHECK | EV_TOP, &text, run->cargs, run->ncargs);
+	return result;
+}
+
+/**
+ * @brief Build the text that the patterns of an added command are compared to:
+ *        full name of the command, switches and arguments.
+ *
+ * @return Text, to be freed by the caller
+ */
+static char *added_command_text(const CMDRUN *run)
+{
+	bool leadin = (run->cmdp->callseq & CS_LEADIN) != 0;
+	char *text = XMALLOC(LBUF_SIZE, "text"), *bp = text;
+	const char *args = run->unp_command + (leadin ? 1 : strcspn(run->unp_command, " "));
+
+	const char *name = (leadin && !*args) ? run->unp_command : run->cmdp->cmdname;
+
+	XSAFELBSTR(name, text, &bp);
+
+	if (run->switchp)
+	{
+		XSAFELBCHR('/', text, &bp);
+		XSAFELBSTR(run->switchp, text, &bp);
+	}
+
+	if (*args)
+	{
+		if (!leadin)
+		{
+			XSAFELBCHR(' ', text, &bp);
+			args++;
+		}
+
+		XSAFELBSTR(args, text, &bp);
+	}
+
+	*bp = '\0';
+	return text;
+}
+
+/**
+ * @brief Cut the attribute of an added command, "$pattern:action", in two texts.
+ *
+ * @param text Attribute: ends after the pattern when this returns
+ * @return Action, or NULL if the attribute is not a command: it was changed or removed
+ */
+static char *added_command_action(char *text)
+{
+	char *s;
+
+	/* The pattern ends at the first ':' without a backslash */
+	for (s = text + (*text ? 1 : 0); *s && ((*s != ':') || (*(s - 1) == '\\')); s++)
+		;
+
+	if (!*s)
+	{
+		return NULL;
+	}
+
+	*s = '\0';
+	return s + 1;
+}
+
+/**
+ * @brief Run the action of an added command, if its pattern matches the text.
+ *
+ * @param player   Who typed the command
+ * @param thing	   Object that has the attribute
+ * @param as_actor Run the action as the player, not as the object
+ * @param pattern  Pattern, without the '$'
+ * @param aflags   Flags of the attribute
+ * @param action   Commands to run
+ * @param text	   Text to compare to the pattern
+ * @return true if the action was run
+ */
+static bool added_command_run(dbref player, dbref thing, bool as_actor, char *pattern, int aflags, char *action, char *text)
+{
+	bool matched, allowed;
+	char *args[NUM_ENV_VARS];
+
+	if (aflags & AF_REGEXP)
+	{
+		matched = regexp_match(pattern, text, (aflags & AF_CASE) ? 0 : PCRE2_CASELESS, args, NUM_ENV_VARS);
+	}
+	else
+	{
+		matched = wild(pattern, text, args, NUM_ENV_VARS);
+	}
+
+	if (!matched)
+	{
+		return false;
+	}
+
+	allowed = !mushconf.addcmd_obey_uselocks || could_doit(player, thing, A_LUSE);
+
+	if (allowed)
+	{
+		process_cmdline((!as_actor || God(player)) ? thing : player, player, action, args, NUM_ENV_VARS, NULL);
+	}
+
+	for (int i = 0; i < NUM_ENV_VARS; i++)
+	{
+		XFREE(args[i]);
+	}
+
+	return allowed;
+}
+
+/**
+ * @brief Tell the player that no attribute of an added command matches, and log it.
+ */
+static void added_command_unknown(dbref player, const char *text)
+{
+	char *pname = log_getname(player);
+
+	notify(player, mushconf.huh_msg);
+
+	if ((mushconf.log_info & LOGOPT_LOC) && Has_location(player))
+	{
+		char *lname = log_getname(Location(player));
+
+		log_write(LOG_BADCOMMANDS, "CMD", "BAD", "%s in %s entered: %s", pname, lname, text);
+		XFREE(lname);
+	}
+	else
+	{
+		log_write(LOG_BADCOMMANDS, "CMD", "BAD", "%s entered: %s", pname, text);
+	}
+
+	XFREE(pname);
+}
+
+/**
+ * @brief Run a command made by \@addcommand: every attribute that matches.
+ *
+ * The softcode may delete the command: once it has run, only the copies made
+ * here can be read, not run->cmdp.
+ */
+static void cmdent_added(const CMDRUN *run)
+{
+	GDATA *preserve = save_global_regs("process_cmdent_added");
+	char *text = added_command_text(run);
+	char *cmdname = XSTRDUP(run->cmdp->cmdname, "cmdname");
+	bool as_actor = (run->cmdp->callseq & CS_ACTOR) != 0, stop = false;
+	int nadded = 0, nrun = 0;
+
+	for (ADDENT *add = (ADDENT *)run->cmdp->info.added; add != NULL; add = add->next)
+	{
+		nadded++;
+	}
+
+	ADDENT *added = XCALLOC(nadded + 1, sizeof(ADDENT), "added");
+
+	nadded = 0;
+
+	for (ADDENT *add = (ADDENT *)run->cmdp->info.added; add != NULL; add = add->next)
+	{
+		added[nadded++] = *add;
+	}
+
+	for (int n = 0; (n < nadded) && !stop; n++)
+	{
+		dbref thing = added[n].thing, aowner = NOTHING;
+		int aflags = 0, alen = 0;
+
+		/* The softcode of an attribute before this one may have deleted it */
+		if ((n > 0) && !added_command_has(cmdname, thing, added[n].atr))
+		{
+			continue;
+		}
+
+		char *buff = atr_get(thing, added[n].atr, &aowner, &aflags, &alen);
+		char *action = added_command_action(buff);
+
+		if (action)
+		{
+			if (added_command_run(run->player, thing, as_actor, buff + 1, aflags, action, text))
+			{
+				nrun++;
+			}
+
+			stop = nrun && mushconf.addcmd_obey_stop && Stop_Match(thing);
+		}
+
+		XFREE(buff);
+	}
+
+	if (!nrun && !mushconf.addcmd_match_blindly)
+	{
+		added_command_unknown(run->player, text);
+	}
+
+	XFREE(added);
+	XFREE(cmdname);
+	XFREE(text);
+	restore_global_regs("process_cmdent", preserve);
+}
+
+/**
+ * @brief Run a command that takes one argument.
+ */
+static void cmdent_one_arg(CMDRUN *run)
+{
+	CMDENT *cmdp = run->cmdp;
+	bool evaluated = (run->interp & EV_EVAL) && !(cmdp->callseq & CS_ADDED);
+	char *arg;
+
+	if (cmdp->callseq & CS_UNPARSE)
+	{
+		((handler_cs_one_args_unparse_t)cmdp->info.handler)(run->player, run->unp_command);
+		return;
+	}
+
+	/* For an added command too: this may strip the spaces of unp_command, which is often the same text */
+	arg = evaluated ? cmdent_eval(run, run->arg, run->interp) : parse_to(&run->arg, '\0', run->interp | EV_TOP);
+
+	if (cmdp->callseq & CS_CMDARG)
+	{
+		((handler_cs_one_args_cmdargs_t)cmdp->info.handler)(run->player, run->cause, run->key, arg, run->cargs, run->ncargs);
+	}
+	else if (cmdp->callseq & CS_ADDED)
+	{
+		cmdent_added(run);
+	}
+	else
+	{
+		((handler_cs_one_args_t)cmdp->info.handler)(run->player, run->cause, run->key, arg);
+	}
+
+	if (evaluated)
+	{
+		XFREE(arg);
+	}
+}
+
+/**
+ * @brief Run a command that takes a list after the '='.
+ *
+ * @param run	Command; run->arg is the text of the list
+ * @param first Argument before the '='
+ */
+static void cmdent_arg_list(CMDRUN *run, char *first)
+{
+	CMDENT *cmdp = run->cmdp;
+	char *args[mushconf.max_command_args];
+	int nargs = 0;
+
+	parse_arglist(run->player, run->cause, run->cause, run->arg, '\0', run->interp | EV_STRIP_LS | EV_STRIP_TS, args, mushconf.max_command_args, run->cargs, run->ncargs);
+
+	while ((nargs < mushconf.max_command_args) && args[nargs])
+	{
+		nargs++;
+	}
+
+	if (cmdp->callseq & CS_CMDARG)
+	{
+		((handler_cs_two_args_cmdargs_argv_t)cmdp->info.handler)(run->player, run->cause, run->key, first, args, nargs, run->cargs, run->ncargs);
+	}
+	else
+	{
+		((handler_cs_two_args_argv_t)cmdp->info.handler)(run->player, run->cause, run->key, first, args, nargs);
+	}
+
+	for (int i = 0; i < nargs; i++)
+	{
+		XFREE(args[i]);
+	}
+}
+
+/**
+ * @brief Run a command that takes one text after the '='.
+ *
+ * @param run	Command; run->arg is the text after the '='
+ * @param first Argument before the '='
+ */
+static void cmdent_second_arg(CMDRUN *run, char *first)
+{
+	CMDENT *cmdp = run->cmdp;
+	char *second;
+
+	if (run->interp & EV_EVAL)
+	{
+		second = cmdent_eval(run, run->arg, run->interp);
+	}
+	else if (cmdp->callseq & CS_UNPARSE)
+	{
+		second = parse_to(&run->arg, '\0', run->interp | EV_TOP | EV_NO_COMPRESS);
+	}
+	else
+	{
+		second = parse_to(&run->arg, '\0', run->interp | EV_STRIP_LS | EV_STRIP_TS | EV_TOP);
+	}
+
+	if (cmdp->callseq & CS_CMDARG)
+	{
+		((handler_cs_two_args_cmdargs_t)cmdp->info.handler)(run->player, run->cause, run->key, first, second, run->cargs, run->ncargs);
+	}
+	else
+	{
+		((handler_cs_two_args_t)cmdp->info.handler)(run->player, run->cause, run->key, first, second);
+	}
+
+	if (run->interp & EV_EVAL)
+	{
+		XFREE(second);
+	}
+}
+
+/**
+ * @brief Run a command that takes two arguments, separated by '='.
+ */
+static void cmdent_two_args(CMDRUN *run)
+{
+	char empty[1] = "";
+	char *text = parse_to(&run->arg, '=', EV_STRIP_TS);
+
+	if (!run->arg || !*run->arg)
+	{
+		run->arg = empty;
+	}
+
+	char *first = cmdent_eval(run, text, EV_STRIP | EV_EVAL);
+
+	if (run->cmdp->callseq & CS_ARGV)
+	{
+		cmdent_arg_list(run, first);
+	}
+	else
+	{
+		cmdent_second_arg(run, first);
+	}
+
+	XFREE(first);
+}
+
+/**
+ * @brief Run a command found in the command table: check the access, read the
+ *        switches and the arguments, then call the hooks and the handler.
+ *
+ * @param cmdp		  Command
+ * @param switchp	  Switches, or NULL
+ * @param player	  Who runs the command
+ * @param cause		  Who caused it
+ * @param interactive Typed by a player, not run by a queue
+ * @param arg		  Text of the arguments, modified here
+ * @param unp_command Command as it was entered
+ * @param cargs		  %0 to %9
+ * @param ncargs	  Number of cargs
+ */
 void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool interactive, char *arg, char *unp_command, char *cargs[], int ncargs)
 {
-	int nargs = 0, i = 0, interp = 0, key = 0, xkey = 0, aflags = 0, alen = 0;
-	int cmd_matches = 0;
-	char *buf1 = NULL, *buf2 = NULL, *bp = NULL, *str = NULL, *buff = NULL;
-	char *s = NULL, *j = NULL, *new = NULL, *pname = NULL, *lname = NULL;
-	char *args[mushconf.max_command_args], *aargs[NUM_ENV_VARS];
-	char tchar = 0;
-	dbref aowner = NOTHING;
-	int callseq = 0;
-	GDATA *preserve = NULL;
+	CMDRUN run = {cmdp, switchp, player, cause, interactive, arg, unp_command, cargs, ncargs, 0, 0};
+	bool added = (cmdp->callseq & CS_ADDED) != 0; /* Has no hooks, and may be freed when it returns */
 
 	/* Validate argument count to prevent buffer overflow attacks */
 	if (ncargs < 0 || ncargs > NUM_ENV_VARS)
@@ -250,464 +748,36 @@ void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool
 		return;
 	}
 
-	callseq = cmdp->callseq;
-
-	/* Validate player object type compatibility */
-	if (Invalid_Objtype(player))
+	if (!cmdent_allowed(&run) || !cmdent_switches(&run))
 	{
-		notify(player, "Command incompatible with invoker type.");
 		return;
 	}
 
-	/* Perform comprehensive permission check (core/module/user-defined) */
-	if (!check_cmd_access(player, cmdp, cargs, ncargs))
-	{
-		notify(player, NOPERM_MESSAGE);
-		return;
-	}
-
-	/* Check global building restriction flag */
-	if (!Builder(player) && Protect(CA_GBL_BUILD) && !(mushconf.control_flags & CF_BUILD))
-	{
-		notify(player, "Sorry, building is not allowed now.");
-		return;
-	}
-
-	/* Check global queueing/triggering restriction flag */
-	if (Protect(CA_GBL_INTERP) && !(mushconf.control_flags & CF_INTERP))
-	{
-		notify(player, "Sorry, queueing and triggering are not allowed now.");
-		return;
-	}
-
-	/* Initialize key with command's extra flags, masking out SW_MULTIPLE */
-	key = cmdp->extra & ~SW_MULTIPLE;
-
-	/* Track whether we've seen a non-SW_MULTIPLE switch (for exclusivity checking) */
-	bool seen_exclusive_switch = (key & SW_GOT_UNIQUE) != 0;
-	if (seen_exclusive_switch)
-	{
-		key &= ~SW_GOT_UNIQUE; /* Remove marker bit from key */
-	}
-
-	/* Parse and validate command switches (e.g., /quiet/force) */
-	if (switchp && cmdp->switches)
-	{
-		do
-		{
-			/* Find next switch separator or end of string */
-			buf1 = strchr(switchp, '/');
-			if (buf1)
-			{
-				*buf1++ = '\0'; /* Terminate current switch, advance to next */
-			}
-
-			/* Look up switch in command's switch table */
-			xkey = search_nametab(player, cmdp->switches, switchp);
-
-			if (xkey == -1) /* Unrecognized switch */
-			{
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN,
-							 "Unrecognized switch '%s' for command '%s'.", switchp, cmdp->cmdname);
-				return;
-			}
-			else if (xkey == -2) /* Permission denied for this switch */
-			{
-				notify(player, NOPERM_MESSAGE);
-				return;
-			}
-			else if (!(xkey & SW_MULTIPLE)) /* Exclusive switch (cannot combine with others) */
-			{
-				if (seen_exclusive_switch)
-				{
-					notify(player, "Illegal combination of switches.");
-					return;
-				}
-				seen_exclusive_switch = true;
-			}
-			else /* SW_MULTIPLE flag set - strip it before ORing into key */
-			{
-				xkey &= ~SW_MULTIPLE;
-			}
-
-			key |= xkey;	/* Accumulate switch flags */
-			switchp = buf1; /* Move to next switch */
-		} while (buf1);
-	}
-	else if (switchp && !(cmdp->callseq & CS_ADDED))
-	{
-		/* Switches specified but command doesn't support them */
-		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN,
-					 "Command %s does not take switches.", cmdp->cmdname);
-		return;
-	}
-
-	/* Execute pre-command hook if registered (not for CS_ADDED commands) */
-	if (cmdp->pre_hook && !(cmdp->callseq & CS_ADDED))
+	if (!added && cmdp->pre_hook)
 	{
 		process_hook(cmdp->pre_hook, cmdp->callseq & (CS_PRESERVE | CS_PRIVATE), player, cause, cargs, ncargs);
 	}
 
-	/* Determine argument interpretation mode based on command flags and switches */
-	if ((cmdp->callseq & CS_INTERP) && (key & SW_NOEVAL))
-	{
-		/* Command normally evaluates, but /noeval switch specified */
-		interp = EV_STRIP;
-		key &= ~SW_NOEVAL; /* Remove switch from key (already processed) */
-	}
-	else if ((cmdp->callseq & CS_INTERP) || (!(cmdp->callseq & CS_NOINTERP) && !interactive))
-	{
-		/* If CS_INTERP is set, always interpret the arg. */
-		/* Else if CS_NOINTERP is set, never interpret the arg. */
-		/* If neither flag is set, interpret the arg in non-interactive mode only. */
-		/* Therefore: If CS_NOINTERP is NOT set, then we must check for interactivity, and only interpret if we're NOT interactive. */
-		interp = EV_EVAL | EV_STRIP;
-	}
-	else if (cmdp->callseq & CS_INTERP_RAW)
-	{
-		interp = EV_EVAL;
-	}
-	else if (cmdp->callseq & CS_STRIP)
-	{
-		/* Strip leading/trailing whitespace only */
-		interp = EV_STRIP;
-	}
-	else if (cmdp->callseq & CS_STRIP_AROUND)
-	{
-		/* Strip whitespace around delimiters */
-		interp = EV_STRIP_AROUND;
-	}
-	else
-	{
-		/* No interpretation - raw text */
-		interp = 0;
-	}
+	cmdent_interp(&run);
 
-	/* Dispatch command based on argument structure (calling sequence) */
 	switch (cmdp->callseq & CS_NARG_MASK)
 	{
-	case CS_NO_ARGS: /* Commands with no arguments (e.g., WHO, QUIT, INVENTORY) */
-	{
-		handler_cs_no_args = cmdp->info.handler;
-		(*handler_cs_no_args)(player, cause, key);
+	case CS_NO_ARGS:
+		((handler_cs_no_args_t)cmdp->info.handler)(player, cause, run.key);
+		break;
+
+	case CS_ONE_ARG:
+		cmdent_one_arg(&run);
+		break;
+
+	case CS_TWO_ARG:
+		cmdent_two_args(&run);
 		break;
 	}
 
-	case CS_ONE_ARG: /* Commands with single argument (e.g., LOOK <object>) */
-		/* Handle unparsed commands (raw text passed directly to handler) */
-		if (cmdp->callseq & CS_UNPARSE)
-		{
-			handler_cs_one_args_unparse = cmdp->info.handler;
-			(*handler_cs_one_args_unparse)(player, unp_command);
-			break;
-		}
-
-		/* Interpret/parse argument based on evaluation mode */
-		if ((interp & EV_EVAL) && !(cmdp->callseq & CS_ADDED))
-		{
-			/* Evaluate argument with full softcode interpretation */
-			buf1 = XMALLOC(LBUF_SIZE, "buf1");
-			bp = buf1;
-			str = arg;
-			eval_expression_string(buf1, &bp, player, cause, cause,
-								   interp | EV_FCHECK | EV_TOP, &str, cargs, ncargs);
-		}
-		else
-		{
-			/* Parse argument without evaluation (or CS_ADDED handles it separately) */
-			buf1 = parse_to(&arg, '\0', interp | EV_TOP);
-		}
-
-		/* Dispatch to handler based on CS_CMDARG and CS_ADDED flags */
-		if (cmdp->callseq & CS_CMDARG)
-		{
-			/* Pass original command arguments (%0-%9) to handler */
-			handler_cs_one_args_cmdargs = cmdp->info.handler;
-			(*handler_cs_one_args_cmdargs)(player, cause, key, buf1, cargs, ncargs);
-		}
-		else if (cmdp->callseq & CS_ADDED)
-		{
-			/* Handle dynamic softcode commands registered via \@addcommand */
-			preserve = save_global_regs("process_cmdent_added");
-
-			/* Determine where command arguments start (skip prefix/command name) */
-			if (cmdp->callseq & CS_LEADIN)
-			{
-				/* Single-character prefix command (e.g., ":", ";") - skip 1 char */
-				j = unp_command + 1;
-			}
-			else
-			{
-				/* Multi-character command - skip to first space or end */
-				for (j = unp_command; *j && (*j != ' '); j++)
-					;
-			}
-
-			/* Reconstruct command with switches for pattern matching */
-			new = XMALLOC(LBUF_SIZE, "new");
-			bp = new;
-
-			if (!*j) /* No arguments after command name */
-			{
-				/* Build: <cmdname>[/switches] */
-				char *cmdname_str = (cmdp->callseq & CS_LEADIN) ? unp_command : cmdp->cmdname;
-				XSAFELBSTR(cmdname_str, new, &bp);
-				if (switchp)
-				{
-					XSAFELBCHR('/', new, &bp);
-					XSAFELBSTR(switchp, new, &bp);
-				}
-			}
-			else /* Arguments present */
-			{
-				/* Build: <cmdname>[/switches] <args> */
-				if (!(cmdp->callseq & CS_LEADIN))
-				{
-					j++; /* Skip space separator */
-				}
-				XSAFELBSTR(cmdp->cmdname, new, &bp);
-				if (switchp)
-				{
-					XSAFELBCHR('/', new, &bp);
-					XSAFELBSTR(switchp, new, &bp);
-				}
-				if (!(cmdp->callseq & CS_LEADIN))
-				{
-					XSAFELBCHR(' ', new, &bp);
-				}
-				XSAFELBSTR(j, new, &bp);
-			}
-			*bp = '\0';
-
-			/*
-			 * Match command against registered attribute patterns. Their softcode may
-			 * delete the command: from here, use a copy of the list, and not cmdp.
-			 */
-			int nadded = 0;
-
-			for (ADDENT *add = (ADDENT *)cmdp->info.added; add != NULL; add = add->next)
-			{
-				nadded++;
-			}
-
-			ADDENT *added = XCALLOC(nadded + 1, sizeof(ADDENT), "added");
-			char *cmdname = XSTRDUP(cmdp->cmdname, "cmdname");
-
-			nadded = 0;
-
-			for (ADDENT *add = (ADDENT *)cmdp->info.added; add != NULL; add = add->next)
-			{
-				added[nadded++] = *add;
-			}
-
-			for (int n = 0; n < nadded; n++)
-			{
-				dbref thing = added[n].thing;
-
-				/* The softcode of an attribute before this one may have deleted it */
-				if ((n > 0) && !added_command_has(cmdname, thing, added[n].atr))
-				{
-					continue;
-				}
-
-				/* Retrieve attribute containing pattern:action */
-				buff = atr_get(thing, added[n].atr, &aowner, &aflags, &alen);
-
-				/* Skip '$' marker and find ':' separator (handle escaped colons) */
-				for (s = buff + (*buff ? 1 : 0); *s && ((*s != ':') || (*(s - 1) == '\\')); s++)
-					;
-
-				if (!*s) /* Not a command: the attribute was changed or removed */
-				{
-					XFREE(buff);
-					continue;
-				}
-
-				*s++ = '\0'; /* Terminate pattern, s now points to action code */
-
-				/* Match pattern against reconstructed command */
-				bool pattern_matches = false;
-				if (aflags & AF_REGEXP)
-				{
-					/* Regex matching with optional case-insensitivity */
-					pattern_matches = regexp_match(buff + 1, new,
-												   (aflags & AF_CASE) ? 0 : PCRE2_CASELESS,
-												   aargs, NUM_ENV_VARS);
-				}
-				else
-				{
-					/* Wildcard matching */
-					pattern_matches = wild(buff + 1, new, aargs, NUM_ENV_VARS);
-				}
-
-				if (pattern_matches)
-				{
-					/* Check uselock if configured */
-					if (!mushconf.addcmd_obey_uselocks || could_doit(player, thing, A_LUSE))
-					{
-						/* Execute action softcode with captured wildcard/regex groups */
-						dbref executor = (!(callseq & CS_ACTOR) || God(player)) ? thing : player;
-						process_cmdline(executor, player, s, aargs, NUM_ENV_VARS, NULL);
-						cmd_matches++;
-					}
-
-					/* Free captured argument strings */
-					for (i = 0; i < NUM_ENV_VARS; i++)
-					{
-						XFREE(aargs[i]);
-					}
-				}
-
-				XFREE(buff);
-
-				/* Stop processing if match found and STOP_MATCH flag set */
-				if (cmd_matches && mushconf.addcmd_obey_stop && Stop_Match(thing))
-				{
-					break;
-				}
-			}
-
-			XFREE(cmdname);
-			XFREE(added);
-
-			/* Handle no matches (if not configured to match blindly) */
-			if (!cmd_matches && !mushconf.addcmd_match_blindly)
-			{
-				notify(player, mushconf.huh_msg);
-
-				/* Log failed command attempt */
-				pname = log_getname(player);
-				if ((mushconf.log_info & LOGOPT_LOC) && Has_location(player))
-				{
-					lname = log_getname(Location(player));
-					log_write(LOG_BADCOMMANDS, "CMD", "BAD", "%s in %s entered: %s",
-							  pname, lname, new);
-					XFREE(lname);
-				}
-				else
-				{
-					log_write(LOG_BADCOMMANDS, "CMD", "BAD", "%s entered: %s", pname, new);
-				}
-				XFREE(pname);
-			}
-
-			XFREE(new);
-			restore_global_regs("process_cmdent", preserve);
-		}
-		else
-		{
-			/* Standard one-argument command handler */
-			handler_cs_one_args = cmdp->info.handler;
-			(*handler_cs_one_args)(player, cause, key, buf1);
-		}
-
-		/* Free allocated buffer if we performed evaluation */
-		if ((interp & EV_EVAL) && !(callseq & CS_ADDED))
-		{
-			XFREE(buf1);
-		}
-		break;
-
-	case CS_TWO_ARG: /* Commands with two arguments: cmd arg1=arg2 */
-		/* Parse and interpret first argument (before '=') */
-		buf2 = parse_to(&arg, '=', EV_STRIP_TS);
-
-		/* Handle missing '=' separator */
-		if (!arg || !*arg)
-		{
-			arg = &tchar;
-			*arg = '\0';
-		}
-
-		/* Evaluate first argument */
-		buf1 = XMALLOC(LBUF_SIZE, "buf1");
-		bp = buf1;
-		str = buf2;
-		eval_expression_string(buf1, &bp, player, cause, cause,
-							   EV_STRIP | EV_FCHECK | EV_EVAL | EV_TOP, &str, cargs, ncargs);
-
-		if (cmdp->callseq & CS_ARGV)
-		{
-			/* Second argument is ARGV-style (space-separated list) */
-			parse_arglist(player, cause, cause, arg, '\0',
-						  interp | EV_STRIP_LS | EV_STRIP_TS,
-						  args, mushconf.max_command_args, cargs, ncargs);
-
-			/* Count arguments */
-			for (nargs = 0; (nargs < mushconf.max_command_args) && args[nargs]; nargs++)
-				;
-
-			/* Dispatch to handler with or without cmdargs */
-			if (cmdp->callseq & CS_CMDARG)
-			{
-				handler_cs_two_args_cmdargs_argv = cmdp->info.handler;
-				(*handler_cs_two_args_cmdargs_argv)(player, cause, key, buf1, args, nargs,
-													cargs, ncargs);
-			}
-			else
-			{
-				handler_cs_two_args_argv = cmdp->info.handler;
-				(*handler_cs_two_args_argv)(player, cause, key, buf1, args, nargs);
-			}
-
-			/* Free ARGV argument buffers */
-			for (i = 0; i < nargs; i++)
-			{
-				XFREE(args[i]);
-			}
-		}
-		else
-		{
-			/* Second argument is normal style (single string) */
-			if (interp & EV_EVAL)
-			{
-				/* Evaluate second argument */
-				buf2 = XMALLOC(LBUF_SIZE, "buf2");
-				bp = buf2;
-				str = arg;
-				eval_expression_string(buf2, &bp, player, cause, cause,
-									   interp | EV_FCHECK | EV_TOP, &str, cargs, ncargs);
-			}
-			else if (cmdp->callseq & CS_UNPARSE)
-			{
-				/* Preserve whitespace for unparsed commands */
-				buf2 = parse_to(&arg, '\0', interp | EV_TOP | EV_NO_COMPRESS);
-			}
-			else
-			{
-				/* Strip whitespace from parsed argument */
-				buf2 = parse_to(&arg, '\0', interp | EV_STRIP_LS | EV_STRIP_TS | EV_TOP);
-			}
-
-			/* Dispatch to handler with or without cmdargs */
-			if (cmdp->callseq & CS_CMDARG)
-			{
-				handler_cs_two_args_cmdargs = cmdp->info.handler;
-				(*handler_cs_two_args_cmdargs)(player, cause, key, buf1, buf2, cargs, ncargs);
-			}
-			else
-			{
-				handler_cs_two_args = cmdp->info.handler;
-				(*handler_cs_two_args)(player, cause, key, buf1, buf2);
-			}
-
-			/* Free evaluated buffer if allocated */
-			if (interp & EV_EVAL)
-			{
-				XFREE(buf2);
-			}
-		}
-
-		/* Free first argument buffer (always allocated) */
-		XFREE(buf1);
-		break;
-	}
-
-	/* Execute post-command hook if registered (not for CS_ADDED commands) */
-	if (!(callseq & CS_ADDED) && cmdp->post_hook)
+	if (!added && cmdp->post_hook)
 	{
-		process_hook(cmdp->post_hook, cmdp->callseq & (CS_PRESERVE | CS_PRIVATE),
-					 player, cause, cargs, ncargs);
+		process_hook(cmdp->post_hook, cmdp->callseq & (CS_PRESERVE | CS_PRIVATE), player, cause, cargs, ncargs);
 	}
 }
 
