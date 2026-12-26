@@ -881,6 +881,12 @@ def test_wildcards(new_server, checks):
         found = client.run(command).rsplit("<done", 1)[0].replace("\r", "").strip("\n")
         checks.check(name, found == expected, repr(found[:300]))
 
+    def queued(name, command, expected):
+        """The answer of a $ command comes from the queue: wait for it."""
+        joe.send(command)
+        found = joe.read_until(b">\r\n").decode("latin-1").replace("\r", "").strip("\n")
+        checks.check(name, found == expected, repr(found[:300]))
+
     for text, pattern, expected in (
             ("", "*", 1), ("", "?", 0), ("", "**", 1), ("a", "a*", 1), ("a", "*a", 1), ("a", "a**", 1), ("a", "a?", 0), ("ab", "a*b", 1), ("ab", "*a*b*", 1),
             ("ab", "a*?b", 0), ("axb", "a*?b", 1), ("a", "a*a", 0), ("aa", "a*a", 1), ("ABC", "a*c", 1), ("abc", "a*b", 0), ("abcb", "a*b", 1), ("abab", "*ab", 1), ("aXbXc", "*x?x*", 1),
@@ -897,15 +903,15 @@ def test_wildcards(new_server, checks):
     joe.run("@set box=COMMANDS")
     joe.run("&c1 box=$+one*:@pemit %#=one <%0>")
     joe.run("&c2 box=$+two *=*:@pemit %#=two <%0> <%1>")
-    equal("command without a text", joe, "+one", "one <>")
-    equal("command with a text", joe, "+one/x y", "one </x y>")
-    equal("command, empty second part", joe, "+two a=", "two <a> <>")
-    equal("command, two parts", joe, "+two a=b", "two <a> <b>")
+    queued("command without a text", "+one", "one <>")
+    queued("command with a text", "+one/x y", "one </x y>")
+    queued("command, empty second part", "+two a=", "two <a> <>")
+    queued("command, two parts", "+two a=b", "two <a> <b>")
 
     # Registers from the names in the pattern
     joe.run("&c3 box=$+put *{thing} in ?{size}*:@pemit %#=<%q<thing>> <%q<size>> <%0> <%1> <%2>")
     joe.run("@set box/c3=rmatch")
-    equal("rmatch", joe, "+put a hat in xbox", "<a hat> <x> <a hat> <x> <box>")
+    queued("rmatch", "+put a hat in xbox", "<a hat> <x> <a hat> <x> <box>")
 
     for number in (9, 10, 11, 12, 40):
         joe.run(f"&c4 box=$+many {'?' * (number - 1)}*{{last}}:@pemit %#=<%0> <%9> <%q<last>>")
@@ -913,7 +919,7 @@ def test_wildcards(new_server, checks):
         text = "abcdefghijklmnopqrstuvwxyz" * 2
         last = text[number - 1:] if number <= 10 else ""
         tenth = "" if number < 10 else last if number == 10 else "j"
-        equal(f"rmatch, {number} wildcards", joe, f"+many {text}", f"<a> <{tenth}> <{last}>")
+        queued(f"rmatch, {number} wildcards", f"+many {text}", f"<a> <{tenth}> <{last}>")
 
     checks.check("still the same server", server.process.poll() is None)
     wizard.close()
