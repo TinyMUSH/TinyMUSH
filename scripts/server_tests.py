@@ -2492,6 +2492,12 @@ def test_walking(new_server, checks):
     run(joe, "@search type=thing,5", bag, without=(box,))
     run(joe, "@search type=thing,,4", box, without=(bag,))
     run(joe, "@search type=thing,#5,#5", bag, without=(box,))
+    run(joe, "@search type=thing,5,4", "Nothing found.")
+    run(joe, "@search type=exit,99999", "Nothing found.")
+    run(joe, "@search type=thing,0,-5", "Nothing found.")
+    run(joe, '@search "', "No such player")
+    run(joe, '@search " type=thing', "No such player")
+    run(joe, '@search "joe" type=thing', box, bag)
 
     for pattern, expected in (("", "#2 #4 #5 #6 #7 #8"), ('"joe" type=thing', "#4 #5"), ("me rooms=c", "#7"), ("type=exits", "#8"), ("objects=b", "#4 #5"), ("name=b", "#4 #5"),
                               ("flags=R", "#6 #7"), ("eobject=1", "#4 #5"),
@@ -2616,6 +2622,18 @@ def test_walking(new_server, checks):
     wizard = god(server)
     run(wizard, "@search joe things=bo", f"Objects...{count + 1} ")
     run(wizard, "@search joe type=thing,4100", f"Objects...{count + 10 - 4100} ")
+
+    # A long answer is sent in several parts, without cutting a line
+    name = "Long" + "x" * 50
+    wizard.run(f"@dig/teleport {name}")
+
+    for number in range(100):
+        wizard.run(f"@open {name}{number}=here")
+
+    room = rf"{name}\(#\d+R\)"
+    found = [line for line in wizard.run("@search type=exit").split("\r\n") if "Long" in line]
+    wrong = [line for line in found if not re.fullmatch(rf"{name}\d+\(#\d+E\) \[from {room} to {room}\]", line)]
+    checks.check("long answer", len(found) == 100 and not wrong, f"{len(found)} lines, {wrong[:3]}")
     wizard.close()
     server.stop()
 

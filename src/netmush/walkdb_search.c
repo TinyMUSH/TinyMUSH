@@ -32,6 +32,17 @@ static void flush_lines(dbref player, char *outbuf, char **bp)
 	}
 }
 
+/* Add a complete line to outbuf. If there is no room for it, send what is there first. */
+static void add_line(dbref player, char *outbuf, char **bp, char *line)
+{
+	if (strlen(line) >= (size_t)(LBUF_SIZE - 1 - (*bp - outbuf)))
+	{
+		flush_lines(player, outbuf, bp);
+	}
+
+	XSAFELBSTR(line, outbuf, bp);
+}
+
 /*
  * ---------------------------------------------------------------------------
  * * do_search: Walk the db reporting various things (or setting/clearing
@@ -90,7 +101,7 @@ int search_setup(dbref player, char *searchfor, SEARCH *parm)
 	{
 		err = strlen(pname) - 1;
 
-		if (pname[err] == '"')
+		if (err > 0 && pname[err] == '"')
 		{
 			pname[err] = '\0';
 			pname++;
@@ -101,14 +112,7 @@ int search_setup(dbref player, char *searchfor, SEARCH *parm)
 	 * Strip any range arguments
 	 */
 	parse_range(&searchfor, &parm->low_bound, &parm->high_bound);
-	/* Defensive: ensure low_bound <= high_bound */
-	if (parm->low_bound > parm->high_bound)
-	{
-		dbref tmp = parm->low_bound;
-		parm->low_bound = parm->high_bound;
-		parm->high_bound = tmp;
-	}
-	/* Clamp to valid db range */
+	/* Clamp to valid db range. If low_bound is above high_bound, nothing is found. */
 	if (parm->low_bound < 0)
 	{
 		parm->low_bound = 0;
@@ -714,7 +718,7 @@ void do_search(dbref player, dbref cause, int key, char *arg)
 {
 	int flag, destitute;
 	int rcount, ecount, tcount, pcount, gcount;
-	char *buff, *outbuf, *bp;
+	char *buff, *outbuf, *bp, *line, *lp;
 	dbref thing, from, to;
 	SEARCH searchparm;
 
@@ -745,6 +749,7 @@ void do_search(dbref player, dbref cause, int key, char *arg)
 	}
 
 	outbuf = XMALLOC(LBUF_SIZE, "outbuf");
+	line = XMALLOC(LBUF_SIZE, "line");
 	rcount = ecount = tcount = pcount = gcount = 0;
 
 	/*
@@ -769,14 +774,12 @@ void do_search(dbref player, dbref cause, int key, char *arg)
 				notify(player, "ROOMS:");
 			}
 
+			lp = line;
 			buff = unparse_object(player, thing, 0);
-			XSAFELBSTR(buff, outbuf, &bp);
-			XSAFELBSTR("\r\n", outbuf, &bp);
+			XSAFELBSTR(buff, line, &lp);
+			XSAFELBSTR("\r\n", line, &lp);
 			XFREE(buff);
-			if ((size_t)(LBUF_SIZE - (bp - outbuf)) < 64)
-			{
-				flush_lines(player, outbuf, &bp);
-			}
+			add_line(player, outbuf, &bp, line);
 			rcount++;
 		}
 		flush_lines(player, outbuf, &bp);
@@ -807,36 +810,34 @@ void do_search(dbref player, dbref cause, int key, char *arg)
 			from = Exits(thing);
 			to = Location(thing);
 
+			lp = line;
 			buff = unparse_object(player, thing, 0);
-			XSAFELBSTR(buff, outbuf, &bp);
+			XSAFELBSTR(buff, line, &lp);
 			XFREE(buff);
-			XSAFELBSTR((char *)" [from ", outbuf, &bp);
+			XSAFELBSTR((char *)" [from ", line, &lp);
 			if (from == NOTHING)
 			{
-				XSAFELBSTR((char *)"NOWHERE", outbuf, &bp);
+				XSAFELBSTR((char *)"NOWHERE", line, &lp);
 			}
 			else
 			{
 				buff = unparse_object(player, from, 0);
-				XSAFELBSTR(buff, outbuf, &bp);
+				XSAFELBSTR(buff, line, &lp);
 				XFREE(buff);
 			}
-			XSAFELBSTR((char *)" to ", outbuf, &bp);
+			XSAFELBSTR((char *)" to ", line, &lp);
 			if (to == NOTHING)
 			{
-				XSAFELBSTR((char *)"NOWHERE", outbuf, &bp);
+				XSAFELBSTR((char *)"NOWHERE", line, &lp);
 			}
 			else
 			{
 				buff = unparse_object(player, to, 0);
-				XSAFELBSTR(buff, outbuf, &bp);
+				XSAFELBSTR(buff, line, &lp);
 				XFREE(buff);
 			}
-			XSAFELBSTR("]\r\n", outbuf, &bp);
-			if ((size_t)(LBUF_SIZE - (bp - outbuf)) < 64)
-			{
-				flush_lines(player, outbuf, &bp);
-			}
+			XSAFELBSTR("]\r\n", line, &lp);
+			add_line(player, outbuf, &bp, line);
 			ecount++;
 		}
 		flush_lines(player, outbuf, &bp);
@@ -864,18 +865,16 @@ void do_search(dbref player, dbref cause, int key, char *arg)
 				notify(player, "OBJECTS:");
 			}
 
+			lp = line;
 			buff = unparse_object(player, thing, 0);
-			XSAFELBSTR(buff, outbuf, &bp);
+			XSAFELBSTR(buff, line, &lp);
 			XFREE(buff);
-			XSAFELBSTR((char *)" [owner: ", outbuf, &bp);
+			XSAFELBSTR((char *)" [owner: ", line, &lp);
 			buff = unparse_object(player, Owner(thing), 0);
-			XSAFELBSTR(buff, outbuf, &bp);
+			XSAFELBSTR(buff, line, &lp);
 			XFREE(buff);
-			XSAFELBSTR("]\r\n", outbuf, &bp);
-			if ((size_t)(LBUF_SIZE - (bp - outbuf)) < 64)
-			{
-				flush_lines(player, outbuf, &bp);
-			}
+			XSAFELBSTR("]\r\n", line, &lp);
+			add_line(player, outbuf, &bp, line);
 			tcount++;
 		}
 		flush_lines(player, outbuf, &bp);
@@ -903,18 +902,16 @@ void do_search(dbref player, dbref cause, int key, char *arg)
 				notify(player, "GARBAGE:");
 			}
 
+			lp = line;
 			buff = unparse_object(player, thing, 0);
-			XSAFELBSTR(buff, outbuf, &bp);
+			XSAFELBSTR(buff, line, &lp);
 			XFREE(buff);
-			XSAFELBSTR((char *)" [owner: ", outbuf, &bp);
+			XSAFELBSTR((char *)" [owner: ", line, &lp);
 			buff = unparse_object(player, Owner(thing), 0);
-			XSAFELBSTR(buff, outbuf, &bp);
+			XSAFELBSTR(buff, line, &lp);
 			XFREE(buff);
-			XSAFELBSTR("]\r\n", outbuf, &bp);
-			if ((size_t)(LBUF_SIZE - (bp - outbuf)) < 64)
-			{
-				flush_lines(player, outbuf, &bp);
-			}
+			XSAFELBSTR("]\r\n", line, &lp);
+			add_line(player, outbuf, &bp, line);
 			gcount++;
 		}
 		flush_lines(player, outbuf, &bp);
@@ -942,24 +939,22 @@ void do_search(dbref player, dbref cause, int key, char *arg)
 				notify(player, "PLAYERS:");
 			}
 
+			lp = line;
 			buff = unparse_object(player, thing, 0);
-			XSAFELBSTR(buff, outbuf, &bp);
+			XSAFELBSTR(buff, line, &lp);
 			XFREE(buff);
 
 			if (searchparm.s_wizard)
 			{
-				XSAFELBSTR((char *)" [location: ", outbuf, &bp);
+				XSAFELBSTR((char *)" [location: ", line, &lp);
 				buff = unparse_object(player, Location(thing), 0);
-				XSAFELBSTR(buff, outbuf, &bp);
+				XSAFELBSTR(buff, line, &lp);
 				XFREE(buff);
-				XSAFELBCHR(']', outbuf, &bp);
+				XSAFELBCHR(']', line, &lp);
 			}
 
-			XSAFELBSTR("\r\n", outbuf, &bp);
-			if ((size_t)(LBUF_SIZE - (bp - outbuf)) < 64)
-			{
-				flush_lines(player, outbuf, &bp);
-			}
+			XSAFELBSTR("\r\n", line, &lp);
+			add_line(player, outbuf, &bp, line);
 			pcount++;
 		}
 		flush_lines(player, outbuf, &bp);
@@ -979,6 +974,7 @@ void do_search(dbref player, dbref cause, int key, char *arg)
 		notify(player, outbuf);
 	}
 
+	XFREE(line);
 	XFREE(outbuf);
 	olist_pop();
 }
