@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.938.
+Last review: December 26, 2026, for v4.0.0.940.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.901, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.940, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -36,6 +36,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.940
+- **Security: anyone who can connect could crash the server**, without an account. The number of a 256-color sequence was not checked: one line sent to the login screen was enough. All versions since v4.0.0.530 are affected. There is no safe setting: upgrade.
 
 ### v4.0.0.938
 - **Very long attributes lost their last characters**, a dozen at most: an attribute above about 16,370 characters was cut when it had a flag or another owner. The characters already lost do not come back.

@@ -7,6 +7,7 @@ its own port. The original directory is never modified.
 
 Tests:
     escapes      malformed ANSI escape sequences, before and after login
+    colornumbers color numbers out of range, before and after login
     malformed    random network input from many short connections
     passwords    old password formats, conversion, password changes
     connections  connections closed by QUIT, @boot or a piped command
@@ -336,6 +337,52 @@ def test_escapes(new_server, checks):
             return
         finally:
             client.close()
+
+    server.stop()
+
+
+def test_color_numbers(new_server, checks):
+    """The number of a color comes from the text of players: out of 0-255, it is ignored."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    numbers = ("256", "300", "99999999", "-1", "-99999999", "2147483647", "99999999999999999999")
+
+    def alive(title):
+        checks.check(title, server.process.poll() is None)
+
+        if server.process.poll() is not None:
+            raise Failure(f"server crashed: {title}")
+
+    # Before the connection
+    for number in numbers:
+        client = Client(server)
+        client.send(f"OUTPUTPREFIX \x1b[38;5;{number}mabc")
+        client.send(f"connect \x1b[48;5;{number}mabc \x1b[38;5;{number}mabc")
+        client.send("WHO")
+        client.read_until(WHO_END)
+        client.close()
+        alive(f"login screen {number}")
+
+    wizard, joe = players(server, "Joe")
+
+    for flag, colors in (("ANSI", {"1": "31", "15": "97", "196": "91"}), ("COLOR256", {"1": "38;5;1", "15": "38;5;15", "196": "38;5;196", "255": "38;5;255"})):
+        joe.run(f"@set me={flag}")
+
+        for number, code in colors.items():
+            found = joe.run(f"think \x1b[38;5;{number}mabc")
+            checks.check(f"{flag} color {number}", f"\x1b[{code}mabc" in found, repr(found))
+
+        for number in numbers:
+            for kind in ("38", "48"):
+                for command in (f"think \x1b[{kind};5;{number}mabc", f"think regedit(ansi(r,abc),31,{kind}%;5%;{number})", f"think strlen(\x1b[{kind};5;{number}mabc)",
+                                f"say \x1b[{kind};5;{number}mabc", f"&NOTE me=\x1b[{kind};5;{number}mabc", "ex me/NOTE"):
+                    found = joe.run(command)
+                    checks.check(f"{flag} {command[:60]!r}", f"[{kind};5;{number}m" not in found, repr(found))
+                    alive(f"{flag} {command!r}")
+
+    for client in (wizard, joe):
+        client.close()
 
     server.stop()
 
@@ -3121,6 +3168,7 @@ def regression_test(config, telnet=False):
 
 TESTS = {
     "escapes": test_escapes,
+    "colornumbers": test_color_numbers,
     "malformed": test_malformed,
     "passwords": test_passwords,
     "connections": test_connections,
