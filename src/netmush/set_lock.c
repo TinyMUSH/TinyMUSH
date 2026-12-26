@@ -18,6 +18,8 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <string.h>
+
 /*
  * ---------------------------------------------------------------------------
  * * do_lock: Set a lock on an object or attribute.
@@ -28,7 +30,7 @@ void do_lock(dbref player, dbref cause, int key, char *name, char *keytext)
 	dbref thing, aowner;
 	int atr, aflags;
 	ATTR *ap;
-	struct boolexp *okey;
+	struct boolexp *okey, *stored;
 	char *s;
 
 	if (parse_attrib(player, name, &thing, &atr, 0))
@@ -91,26 +93,38 @@ void do_lock(dbref player, dbref cause, int key, char *name, char *keytext)
 	else
 	{
 		/*
-		 * everything ok, do it
+		 * What is stored must be readable: the names become numbers, which
+		 * can be longer, and a lock that cannot be read lets everyone pass.
 		 */
-		if (!key)
-		{
-			key = A_LOCK;
-		}
-
 		s = unparse_boolexp_quiet(player, okey);
-		atr_add_raw(thing, key, s);
+		stored = boolexp_parse(player, s, 1);
+
+		if ((stored == TRUE_BOOLEXP) || (strlen(s) >= LBUF_SIZE - 1))
+		{
+			notify_quiet(player, "That key is too long.");
+		}
+		else
+		{
+			if (!key)
+			{
+				key = A_LOCK;
+			}
+
+			atr_add_raw(thing, key, s);
+
+			if (key == A_LDARK)
+			{
+				s_Has_Darklock(thing);
+			}
+
+			if (!Quiet(player) && !Quiet(thing))
+			{
+				notify_quiet(player, "Locked.");
+			}
+		}
+
+		boolexp_free(stored);
 		XFREE(s);
-
-		if (key == A_LDARK)
-		{
-			s_Has_Darklock(thing);
-		}
-
-		if (!Quiet(player) && !Quiet(thing))
-		{
-			notify_quiet(player, "Locked.");
-		}
 	}
 
 	boolexp_free(okey);

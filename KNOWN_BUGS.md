@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.995.
+Last review: December 26, 2026, for v4.0.0.1000.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,13 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1000
+- **`examine_public_attrs no` now works: check your `compat.conf`.** This setting never had any effect, and `compat.conf`, which most games load, set it to `no`. With `no`, `examine` only shows the owner of an object that the player does not control; `examine/brief` and `examine/full` show the rest. The file now says `yes`, which is what games did until now. An upgrade keeps your own files: **to keep the current behavior, write `examine_public_attrs yes` in your `compat.conf`.**
+- **A long lock could be accepted, then let everyone pass.** `@lock` answered `Locked.`, but the text it stored was too complex, or cut at 16 KB, and could not be read again. Such a key is now refused, and the old lock stays. If you have locks with about a hundred names, check them with `examine`: a lock that is shown as text such as `(#12)|(#12)` instead of names is open.
+- Between two exits of the same name, the one whose lock refuses the player could be chosen. The lock of the first exit found was not checked.
+- Each lock with several parts lost memory each time it was used, and each `get` or move by an exit lost 16 KB.
+- `examine` showed twice the description of an object that you can examine but do not control, the second time with the flags of the attribute.
 
 ### v4.0.0.995
 - `%:`, the object ID of the enactor, only gave `:1798304421` instead of `#2:1798304421`: the number of the object was lost in 4.0. It is again the same as `objid(%#)`. **If a softcode uses `%#%:` to work around this, replace it with `%:`.**

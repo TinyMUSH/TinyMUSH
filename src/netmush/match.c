@@ -65,16 +65,12 @@ void promote_match(dbref what, int confidence)
         MSTATE save_md;
         save_match_state(&save_md);
 
-        /* Only proceed if state was saved successfully */
-        if (save_md.confidence >= 0)
+        if (Good_obj(md.player) && Good_obj(what) && could_doit(md.player, what, A_LOCK))
         {
-            if (Good_obj(md.player) && Good_obj(what) && could_doit(md.player, what, A_LOCK))
-            {
-                confidence |= CON_LOCK;
-            }
-
-            restore_match_state(&save_md);
+            confidence |= CON_LOCK;
         }
+
+        restore_match_state(&save_md);
     }
 
     /*
@@ -877,13 +873,10 @@ void save_match_state(MSTATE *m_state)
     if (md.string)
     {
         m_state->string = XMALLOC(LBUF_SIZE, "m_state->string");
-        if (!m_state->string)
+        if (m_state->string)
         {
-            /* Mark state as invalid on allocation failure */
-            m_state->confidence = -1;
-            return;
+            XSTRCPY(m_state->string, md.string);
         }
-        XSTRCPY(m_state->string, md.string);
     }
     else
     {
