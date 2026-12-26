@@ -1,6 +1,6 @@
 ## Plan : refactorisation incrémentale de src/netmush
 
-Mis à jour le 25 décembre 2026, après la v4.0.0.877.
+Mis à jour le 26 décembre 2026, après la v4.0.0.924.
 
 **Objectif :** des fichiers qui ont chacun un rôle précis, sans changement de comportement visible. La taille est un indice, pas un but : environ 1000 lignes par fichier, sauf si le contenu est une table ou forme un tout.
 
@@ -35,13 +35,17 @@ Mis à jour le 25 décembre 2026, après la v4.0.0.877.
 
 ## État
 
-`src/netmush` contient 154 fichiers `.c` et environ 99 900 lignes. 19 fichiers dépassent 1000 lignes.
+`src/netmush` contient 158 fichiers `.c` et environ 99 900 lignes. 18 fichiers dépassent 1000 lignes.
 
 **Terminé :**
 - Fonctions : `funstring`, `funstring_format`, `funmath`, `funmisc`, `funiter`, `funlist`, `funlist_advanced`
 - Objets : `object`, `predicates`, `look`, `look_content`
 - Évaluateur : `eval`, avec `eval_parse`, `eval_regs`, `eval_tcache`, `eval_gender` et `eval_subst`
 - Commandes : `command.c` remplacé par `command_core`, `command_access`, `command_hooks` et `command_admin`, puis supprimé
+- Étape 1 au complet : `game`, `netcommon`, `db_flatfile`
+- Étape 2, en partie : `set`, `create`, `db_attributes`, `walkdb`, `db_objects`
+
+**Prochain fichier :** `command_admin.c`, puis `ansi.c`. L'étape 3 vient ensuite.
 
 ## Étape 1 : les fichiers qui mélangent plusieurs rôles
 
@@ -55,16 +59,21 @@ Mis à jour le 25 décembre 2026, après la v4.0.0.877.
 
 ### 3. db_flatfile.c : terminé
 
-`db_flatfile.c` (2422 lignes) est réparti entre `db_boolexp.c` (verrous), `db_upgrade.c` (anciens formats), `db_records.c` (enregistrements de la base), `db_module.c` (fichiers des modules) et `db_flatfile.c`. `efo_convert()` n'est appelée nulle part : à retirer dans un commit à part.
+`db_flatfile.c` (2422 lignes) est réparti entre `db_boolexp.c` (verrous), `db_upgrade.c` (anciens formats), `db_records.c` (enregistrements de la base), `db_module.c` (fichiers des modules) et `db_flatfile.c`.
 
 ## Étape 2 : les autres gros fichiers
 
-Décider du découpage après lecture, dans cet ordre :
+Décider du découpage après lecture.
 
-1. `set.c` : terminé, réparti entre `set_attr.c`, `set_name.c`, `set_owner.c`, `set_lock.c` et `set.c`. `create.c` : terminé, réparti entre `create_object.c` (`@create`, `@pcreate`, `@robot`, `@parent`), `create_destroy.c` (`@destroy`) et `create.c` (`@dig`, `@open`, `@link`, `@clone`, qui partagent trois fonctions internes).
-2. `db_attributes.c` : terminé, réparti entre `db_attr_names.c` (noms et numéros), `db_attr_list.c` (listes d'attributs d'un objet) et `db_attributes.c` (lecture, écriture, héritage). `initialize_objects()` y reste : à déplacer avec `db_objects.c`, qui est seul à l'appeler. `do_dbclean()` (`vattr.c`) n'est appelée nulle part. `walkdb.c` : terminé, réparti entre `walkdb_search.c` (`@search`, `@mark`, `search()`), `walkdb_mark.c` (marques et `@floaters`), `olist.c` (listes d'objets) et `walkdb.c` (`@dolist`, `@find`, `@stats`, `@chownall`). Reste `db_objects.c` (1681).
-3. `command_admin.c` (1996)
-4. `ansi.c` (3829) : ajouter des tests avant, car une erreur de couleur se voit peu dans les tests actuels.
+| Fichier | Lignes avant | État | Réparti entre |
+|---------|--------------|------|---------------|
+| `set.c` | 2022 | terminé | `set_attr` (attributs), `set_name` (noms, alias), `set_owner` (propriétaire, zone), `set_lock` (verrous), `set` |
+| `create.c` | 1782 | terminé | `create_object` (`@create`, `@pcreate`, `@robot`, `@parent`), `create_destroy` (`@destroy`), `create` (`@dig`, `@open`, `@link`, `@clone`) |
+| `db_attributes.c` | 1713 | terminé | `db_attr_names` (noms et numéros), `db_attr_list` (listes d'attributs d'un objet), `db_attributes` (lecture, écriture, héritage) |
+| `walkdb.c` | 1703 | terminé | `walkdb_search` (`@search`, `@mark`, `search()`), `walkdb_mark` (marques, `@floaters`), `olist` (listes d'objets), `walkdb` (`@dolist`, `@find`, `@stats`, `@chownall`) |
+| `db_objects.c` | 1681 | terminé | `db_admin` (`@fixdb`, `@attribute`), `db_values` (numéros d'objets, valeurs des fichiers), `db_restart` (état gardé par `@restart`), `db_zone` (contrôle par la zone), `db_objects` (noms, taille de la base) |
+| `command_admin.c` | 1996 | à faire | |
+| `ansi.c` | 3829 | à faire | Ajouter des tests avant : une erreur de couleur se voit peu dans les tests actuels. |
 
 ## Étape 3 : les fonctions trop longues
 
@@ -76,10 +85,26 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 | `perform_align` | `funstring_align.c` | 610 |
 | `handle_ucall` | `funvars_registers.c` | 590 |
 | `db_read_flatfile` | `db_flatfile.c` | 580 |
+| `process_command` | `command_core.c` | 560 |
 | `_notify_check_va` | `notify.c` | 540 |
 | `backup_mush` | `backup.c` | 480 |
+| `_eval_expand_percent` | `eval_subst.c` | 480 |
 | `do_examine` | `look_scan.c` | 470 |
 | `search_setup` | `walkdb_search.c` | 450 |
+| `process_cmdent` | `command_core.c` | 440 |
+| `list_memory` | `command_admin.c` | 440 |
+
+## Trouvé en chemin, à corriger à part
+
+Bogues, chacun avec un test :
+
+- `vattr_rename()` (`vattr.c`) : `@attribute/rename` garde dans la table un pointeur vers le texte de la commande, libéré ensuite. Le serveur peut planter à la prochaine recherche d'un attribut.
+- `do_fixdb()` (`db_admin.c`) : `@fixdb/owner` avec un nom introuvable donne l'objet à `#-1`. `@fixdb/next` répond « Exits set to ».
+- `check_zone()` (`db_zone.c`) : le compteur de niveaux n'est pas remis à zéro quand une zone n'est pas `control_ok`. Après 19 refus de suite, un contrôle permis est refusé une fois.
+- `parse_dbref()` (`db_values.c`) : un numéro trop grand revient au début, `#4294967297` désigne `#1`.
+- `atr_encode()` (`db_attributes.c`) : à vérifier, un attribut près de la taille maximale perdrait ses derniers caractères quand il reçoit un drapeau.
+
+Code inutilisé, à retirer dans un commit à part : `efo_convert()` (`db_upgrade.c`), `do_dbclean()` (`vattr.c`), `strip_mush_codes()` (`net_who.c`), et `edit_string_ansi`, déclarée mais jamais définie.
 
 ## À laisser tel quel, sauf besoin précis
 
