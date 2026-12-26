@@ -189,6 +189,9 @@ extern const char C_ANSI_BOLD_SEQ[];
 
 extern ColorEntry colorDefinitions[];
 
+/** Text without color nor effect */
+extern const ColorState color_normal;
+
 // Function declarations
 ColorCIELab ansi_rgb_to_cielab(ColorRGB color);
 double ansi_ciede2000(ColorCIELab lab1, ColorCIELab lab2);

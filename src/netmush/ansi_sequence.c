@@ -324,7 +324,7 @@ bool ansi_parse_ansi_to_sequences(const char *input, ColorSequence *sequences)
             forget_ends(&new_color);
 
             // If a color or an effect changed, add sequence
-            if (memcmp(&current_color, &new_color, sizeof(ColorState)) != 0)
+            if (!colorstate_equal(&current_color, &new_color))
             {
                 sequences->data = XREALLOC(sequences->data, (sequences->count + 1) * sizeof(ColorSequenceData), "sequences array");
                 sequences->data[sequences->count].position = output_pos;
@@ -446,7 +446,7 @@ char *translate_string_ansi(const char *str, int type)
 
                 if (parse_and_apply_ansi_sequence(&cursor, &next))
                 {
-                    if (memcmp(&next, &current, sizeof(ColorState)) != 0)
+                    if (!colorstate_equal(&next, &current))
                     {
                         append_mush_from_state(&next, buff, &bp);
                         current = next;

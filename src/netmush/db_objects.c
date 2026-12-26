@@ -22,9 +22,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-// ColorState constant
-static const ColorState color_normal = {0};
-
 OBJ *db = NULL;         /*!< struct database */
 NAME *names = NULL;     /*!< Name buffer */
 NAME *purenames = NULL; /*!< Pure Name Buffer */
@@ -210,7 +207,7 @@ void safe_exit_name(dbref it, char *buff, char **bufc)
     *cursor = saved;
     *bufc = cursor;
 
-    if (memcmp(&final_state, &normal, sizeof(ColorState)) != 0)
+    if (!colorstate_equal(&final_state, &normal))
     {
         char *seq = ansi_transition_colorstate(final_state, normal, color_type, false);
 

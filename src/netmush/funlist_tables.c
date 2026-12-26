@@ -22,7 +22,6 @@
 #include <string.h>
 
 
-static const ColorState color_normal = {.foreground = {.is_set = ColorStatusReset}, .background = {.is_set = ColorStatusReset}};
 static const ColorState color_none = {0};
 
 /**
@@ -202,7 +201,7 @@ void fun_columns(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 			}
 		}
 
-		if (memcmp(&ansi_state, &color_none, sizeof(ColorState)) != 0)
+		if (!colorstate_equal(&ansi_state, &color_none))
 		{
 			char *reset_seq = ansi_transition_colorstate(ansi_state, color_none, ColorTypeTrueColor, false);
 			size_t reset_len = strlen(reset_seq);

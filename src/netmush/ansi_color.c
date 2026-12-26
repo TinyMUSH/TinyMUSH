@@ -23,6 +23,8 @@
 #include <stddef.h>
 #include <strings.h>
 
+const ColorState color_normal = {0};
+
 ColorEntry colorDefinitions[] = {
     {"black", ColorTypeAnsi, 120, 0, 0, {0, 0, 0}, {0.000000000000000, 0.000000000000000, 0.000000000000000}},
     {"red", ColorTypeAnsi, 114, 1, 1, {128, 0, 0}, {25.535530963463174, 48.045128262358347, 38.057349239387428}},
@@ -555,6 +557,21 @@ double ansi_ciede2000(ColorCIELab lab1, ColorCIELab lab2)
  */
 ColorEntry ansi_find_closest_color_with_lab(ColorCIELab lab, ColorType type)
 {
+    // Every color code of every text comes here, mostly with the same few colors: keep the last answers
+    static struct
+    {
+        bool used;
+        ColorCIELab lab;
+        ColorType type;
+        ColorEntry entry;
+    } cache[1024];
+    size_t slot = ((size_t)(int)(lab.L * 16) * 31 + (size_t)(int)(lab.a * 16) * 1009 + (size_t)(int)(lab.b * 16) * 9176 + (size_t)type) % 1024;
+
+    if (cache[slot].used && cache[slot].type == type && cache[slot].lab.L == lab.L && cache[slot].lab.a == lab.a && cache[slot].lab.b == lab.b)
+    {
+        return cache[slot].entry;
+    }
+
     ColorEntry closest_color;
     double min_distance = DBL_MAX, distance;
 
@@ -571,6 +588,11 @@ ColorEntry ansi_find_closest_color_with_lab(ColorCIELab lab, ColorType type)
             }
         }
     }
+
+    cache[slot].used = true;
+    cache[slot].lab = lab;
+    cache[slot].type = type;
+    cache[slot].entry = closest_color;
 
     return closest_color;
 }
