@@ -437,6 +437,15 @@ void dump_users(DESC *e, char *match, int key)
 					XFREE(doing_str);
 				}
 
+				/* A line that is too long was cut: keep its end of line */
+				size_t len = strlen(buf);
+
+				if ((len >= 2) && (buf[len - 1] != '\n'))
+				{
+					buf[len - 2] = '\r';
+					buf[len - 1] = '\n';
+				}
+
 				queue_string(e, NULL, buf);
 			}
 		}
@@ -531,7 +540,7 @@ char *sane_doing(char *arg, char *name)
 	}
 
 	// Collapse multiple spaces and trim leading/trailing spaces
-	char *cleaned = XMALLOC(MBUF_SIZE, "cleaned");
+	char *cleaned = XMALLOC(strlen(mush_str) + 1, "cleaned");
 	char *out = cleaned;
 	int in_space = 0;
 

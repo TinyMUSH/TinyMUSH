@@ -310,9 +310,8 @@ void do_prog(dbref player, dbref cause, int key, char *name, char *command)
 		notify(doer, msg);
 	}
 
-	parse_attrib(player, attrib, &thing, &atr, 0);
-
-	if (atr != NOTHING)
+	/* Without the form object/attribute, thing and atr are not set */
+	if (parse_attrib(player, attrib, &thing, &atr, 0) && (atr != NOTHING))
 	{
 		if (!atr_pget_info(thing, atr, &aowner, &aflags))
 		{

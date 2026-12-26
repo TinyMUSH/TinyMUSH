@@ -148,6 +148,11 @@ void fval(char *buff, char **bufc, long double result, int precision)
         break;
     }
 
+    if (precision > LBUF_SIZE)
+    {
+        precision = LBUF_SIZE;
+    }
+
     buf1 = *bufc;
     XSAFESPRINTF(buff, bufc, "%0.*Lf", precision, result);
     **bufc = '\0';
