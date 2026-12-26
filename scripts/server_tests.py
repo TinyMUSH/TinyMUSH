@@ -31,6 +31,7 @@ Tests:
     charges      @charges and @runout
     inheritance  names, inheritance and lists of attributes
     objects      names and numbers of objects, zones, @fixdb, @attribute, @restart
+    listings     @list, and the settings of commands and attributes
     walking      @search, @find, @stats, @mark, @floaters, @chownall, @dolist
     building     creation, copy, links and destruction of objects
     linkhome     exits and droptos that lead to HOME
@@ -2804,6 +2805,128 @@ def test_objects(new_server, checks):
         client.close()
 
 
+def test_listings(new_server, checks):
+    """@list, and the settings that change the permissions and aliases of commands and attributes."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nmodule api\nmodule mail\ncommand_quota_max 100000\nfind_money_chance 0\nattr_type _SEEN_* visual\n"
+               "alias census @stats/all\nalias numbers @stats\nkill_min_cost 20\nkill_max_cost 20\nkill_guarantee_cost 100\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def run(client, command, *texts, without=()):
+        found = client.run(command)
+        checks.check(command[:80], all(text in found for text in texts) and not any(text in found for text in without), repr(found[-300:]))
+
+    wizard.run("give/quiet *Joe=100000")
+    # Something to count in @list memory
+    run(wizard, "&NOTE me=x", "Set.")
+    wizard.run("think [setx(a,b)][push(me,x)][gridmake(2,2)][gridset(1,1,z)][structure(st,a b,i i,1 2)][construct(in,st)]")
+
+    everyone = {
+        "attr_types": ("_SEEN_*", "visual"),
+        "attributes": ("Attributes:", " Desc ", " Vz "),
+        "commands": ("Built-in commands:", " @create ", " look ", "Module mail commands: @mail @malias"),
+        "config_read_perms": ("Attribute ", "zone_recursion_limit"),
+        "costs": ("Digging Room", "Creating Thing", "Killing Player", "Chance of success: 20%", "All costs are in Pennies"),
+        "default_flags": ("Default flags", "Players", "Rooms", "Exits", "Things", "Robots", "Stripped"),
+        "flags": ("Flags:", "WIZARD(W)"),
+        "functions": ("Built-in functions:", " ADD ", "Module mail functions:", "User-defined functions:"),
+        "options": ("Global Options", "Description"),
+        "params": ("Function recursion", "Money", "Start Quotas", "Master Room", "Plural              Pennies"),
+        "switches": ("@stats           all me player", "@malias "),
+    }
+    wizards = {
+        "allocations": ("raw allocations",),
+        "attr_permissions": ("Desc    ", "default"),
+        "bad_names": ("Disallowed names:",),
+        "buffers": ("raw allocations",),
+        "cache": ("Object cache removed",),
+        "cache_attrs": ("Attribute cache removed",),
+        "config_permissions": ("Permission", "attr_access"),
+        "func_permissions": ("Build-in", "ABS"),
+        "globals": ("Global parameters", "building", "enabled"),
+        "hashstats": ("Hash Stats", "Commands   ", "Vattr names", "Module APIs"),
+        "logging": ("Events Logged", "Information Type"),
+        "memory": ("Object structures", "Name caches", "Command table", "Vattr name htab", "Object stacks", "Object grids", "X-Variables", "Struct var defs",
+                   "Struct var data", "Total  "),
+        "permissions": ("@create  ", "@mail    ", "@desc    "),
+        "powers": ("Powers:", " pass_locks "),
+        "process": ("Process ID:", "Time used:", "Descs available:"),
+        "raw_memory": ("raw allocations",),
+        "site_information": ("IP Prefix",),
+        "user_attributes": ("User-Defined Attributes", "NOTE  ", "1 attributes, next="),
+    }
+
+    for option, texts in everyone.items():
+        run(joe, f"@list {option}", *texts, without=("Permission denied.",))
+
+    for option, texts in wizards.items():
+        run(wizard, f"@list {option}", *texts)
+        run(joe, f"@list {option}", "Permission denied.")
+
+    run(wizard, "@list params", "Guest Char", "Freelist", "Timeslice", "Idle Check")
+    run(joe, "@list params", without=("Guest Char", "Freelist", "Timeslice"))
+    run(joe, "@list commands", without=(" @admin ",))
+    run(joe, "@list", "Unknown option.  Use one of: attr_types attributes", without=("memory",))
+    run(joe, "@list zork", "Unknown option.")
+
+    # Permissions of commands and switches
+    run(wizard, "@admin access=@create wizard", "Set.")
+    run(joe, "@create Box", "Permission denied.")
+    run(joe, "@list commands", without=(" @create ",))
+    run(wizard, "@admin access=@create !wizard", "Set.")
+    run(joe, "@create Box", "Box created")
+    run(wizard, "@admin access=@stats/all wizard", "Set.")
+    run(joe, "@stats/all", "Permission denied.")
+    run(joe, "@list switches", "@stats           me player")
+    run(wizard, "@admin access=@stats/all !wizard", "Set.")
+    run(joe, "@stats/all", "4 objects = ")
+
+    for value, answer in (("nope wizard", "Command nope not found"), ("@create zork", "Entry zork not found"), ("@stats/zork wizard", "Entry zork not found"),
+                          ("score/x wizard", "NULL nametab"), ("", "No command name provided")):
+        run(wizard, f"@admin access={value}", answer)
+
+    # Permissions of attributes
+    run(wizard, "@admin attr_cmd_access=wizard", "Set.")
+    run(joe, "@desc me=here", "Permission denied.")
+    run(wizard, "@admin attr_cmd_access=!wizard", "Set.")
+    run(joe, "@desc me=here", "Set.")
+    run(wizard, "@admin attr_cmd_access=zork", "Entry zork not found")
+    run(wizard, "@admin attr_access=Sex wizard", "Set.")
+    run(joe, "@sex me=x", "Permission denied.")
+    run(wizard, "@admin attr_access=Sex !wizard", "Set.")
+    run(joe, "@sex me=x", "Set.")
+    run(wizard, "@admin attr_access=zork wizard", "Attribute zork not found")
+    run(wizard, "@admin attr_type=_lock_* wizard", "Set.")
+    run(joe, "&_LOCK_X me=x", "Permission denied.")
+    run(joe, "@list attr_types", "_LOCK_*", "wizard")
+    run(wizard, "@admin attr_type=_X*", "No privilege string provided for _X*")
+    run(wizard, "@admin attr_type=_X* zork", "Entry zork not found")
+
+    # Aliases of commands and switches
+    run(joe, "census", "4 objects = ")
+    run(joe, "numbers", "The universe contains 4 objects")
+    run(joe, "numbers/me", "2 objects = ")
+    run(wizard, "@admin alias=mine @stats/me", "Set.")
+    run(joe, "mine", "2 objects = ")
+
+    for value, answer in (("", "No alias name provided"), ("one", "Invalid original for alias one"), ("one zork", "Entry zork not found"), ("one zork/x", "Command zork not found"),
+                          ("one @stats/zork", "Switch @stats/zork not found"), ("one score/x", "Switch score/x not found"), ("__one score", "would cause @addcommand conflict")):
+        run(wizard, f"@admin alias={value}", answer)
+
+    # The costs that depend on other settings
+    for setting, line in (("sacrifice_factor=1", "Creation Cost"), ("sacrifice_adjust=5", "Creation Cost + 5"), ("sacrifice_factor=3", "(Creation Cost / 3) + 5"),
+                          ("sacrifice_adjust=-5", "(Creation Cost / 3) - 5"), ("sacrifice_adjust=0", "Creation Cost / 3"), ("clone_copies_cost=yes", "Value Original Object"),
+                          ("kill_max_cost=50", "Guaranted Kill Success")):
+        wizard.run(f"@admin {setting}")
+        run(wizard, "@list costs", line)
+
+    for client in (wizard, joe):
+        client.close()
+
+    server.stop()
+
+
 def test_network(new_server, checks):
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\nidle_interval 1\nforbid_site 10.0.0.0/8\n")
@@ -2969,6 +3092,7 @@ TESTS = {
     "building": test_building,
     "inheritance": test_inheritance,
     "walking": test_walking,
+    "listings": test_listings,
     "objects": test_objects,
     "charges": test_charges,
     "network": test_network,

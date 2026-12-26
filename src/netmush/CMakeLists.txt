@@ -17,7 +17,7 @@ set(NETMUSH_SOURCES
     alloc.c ansi.c ansi.h api.c 
     boolexp.c boolexp_parse.c
     bsd_connection.c bsd_dns.c bsd_io.c bsd.c bsd_signals.c bsd_socket.c 
-    command_core.c command_access.c command_hooks.c command_admin.c 
+    command_core.c command_access.c command_hooks.c command_admin.c command_conf.c command_list.c command_stats.c 
     conf_core.c conf_data.c conf.c conf_modules.c constants.h 
     cque.c cque_entry.c cque_halt.c cque_notify.c cque_wait.c cque_exec.c cque_queue.c 
     create.c create_destroy.c create_object.c db_attributes.c db_attr_list.c db_attr_names.c db_filehelpers.c db_flatfile.c db_boolexp.c db_module.c db_records.c db_upgrade.c db_fwdlist.c 
