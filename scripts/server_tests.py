@@ -631,6 +631,94 @@ def test_examine_others(new_server, checks):
     server.stop()
 
 
+def test_search_classes(new_server, checks):
+    """search(): every class, their short names, the owners, the refusals and the memory."""
+    server = new_server("search", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\nhave_zones yes\nsearch_cost 0\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+    names = {}
+
+    def create(client, name, command):
+        client.run(command)
+        kind = {"@dig": "rooms", "@open": "exits", "@create": "things"}[command.split()[0]]
+        names[re.search(r"#\d+", client.run(f"think [search({kind}={name})]")).group(0)] = name
+
+    for name, command in (("Den", "@dig Den"), ("Zed", "@create Zed"), ("Way", "@open Way=#0")):
+        create(wizard, name, command)
+
+    for name, command in (("Box", "@create Box"), ("Bag", "@create Bag")):
+        create(joe, name, command)
+
+    names.update({"#0": "Limbo", "#1": "Wizard", re.search(r"#\d+", joe.run("think [num(me)]")).group(0): "Joe"})
+    zed, den = ([number for number, name in names.items() if name == wanted][0] for wanted in ("Zed", "Den"))
+    wizard.run(f"@chzone here={zed}")
+    wizard.run("@pcreate Bob Smith=Same12-pass")
+    names[re.search(r"#\d+", wizard.run("think [search(players=bob)]")).group(0)] = "Bob Smith"
+
+    for client in (wizard, joe):
+        for command in ("&T me=1", "&F me=[strmatch(name(%0),B*)]", "&EMPTY me=[]"):
+            client.run(command)
+
+    joe.run("@parent Box=Bag")
+    joe.run("@set Box=VISUAL")
+
+    def search(client, what):
+        """The names of what is found, or the message of the error."""
+        found = client.run(f"think <[search({what})]>").rsplit("<done", 1)[0].strip()
+
+        if "#-1 ERROR DURING SEARCH" in found:
+            return found.split("\r\n")[0]
+
+        return ", ".join(sorted(names.get(number, number) for number in re.search(r"<([^<>]*)>$", found).group(1).split()))
+
+    mine, all_things = "Bag, Box", "Bag, Box, Zed"
+    unknown, warrant, no_function = "{}: unknown class", "You need a search warrant to do that!", "No match for u-function."
+
+    for client, what, expected in (
+            (joe, "", "Bag, Box, Joe"), (joe, "me", "Bag, Box, Joe"), (joe, "joe", "Bag, Box, Joe"), (joe, '"joe"', "Bag, Box, Joe"), (joe, "=", "Bag, Box, Joe"),
+            (joe, "type=thing", mine), (joe, "type=things", mine), (joe, "type=o", mine), (joe, "TYPE=THING", mine), (joe, "ty=player", "Bob Smith, Joe, Wizard"),
+            (joe, "me type=player", "Joe"), (joe, "type=room", ""), (joe, "type=exit", ""), (joe, "type=garbage", ""), (joe, "type=zork", "zork: unknown type"), (joe, "type=,0,99", "Bag, Box, Joe"),
+            (joe, "name=b", mine), (joe, "n=bo", "Box"), (joe, "objects=b", mine), (joe, "th=ba", "Bag"), (joe, "rooms=l", ""), (joe, "exits=w", ""),
+            (joe, "players=j", "Joe"), (joe, "players=w", "Wizard"), (joe, "me players=w", ""),
+            (joe, "eval=1", "Bag, Box, Joe"), (joe, "ev=0", ""), (joe, "e=1", ""), (joe, "ething=1", mine), (joe, "eobject=1", mine), (joe, "eplayer=1", "Joe"), (joe, "eroom=1", ""), (joe, "eexit=1", ""),
+            (joe, "ueval=me/F", mine), (joe, "u=me/F", mine), (joe, "uthing=me/T", mine), (joe, "uobject=me/T", mine), (joe, "uplayer=me/T", "Joe"), (joe, "uroom=me/T", ""), (joe, "uexit=me/T", ""),
+            (joe, "ueval=me/EMPTY", ""), (joe, "ueval=me/NONE", no_function), (joe, "ueval=zork/T", no_function), (joe, "ueval=me", no_function),
+            (joe, "flags=P", "Joe"), (joe, "flags=V", "Box"), (joe, "power=see_all", ""), (joe, "power=zork", "zork: Power not found."),
+            (joe, "parent=bag", "Box"), (joe, "parent=zork", "I don't see that here."), (joe, "parent=#1", "Permission denied."), (joe, "zone=me", ""),
+            (joe, "wizard", warrant), (joe, "wizard type=thing", warrant), (joe, "wizard ueval=me/T", warrant), (joe, "bob smith type=thing", warrant), (joe, "wizard type=player", "Wizard"),
+            (joe, "zork type=thing", "zork: No such player"), (joe, "#99", "#99: No such player"), (joe, "type=", "type: No such player"), (joe, "x=1", unknown.format("x")),
+            (joe, "joe zork=1", unknown.format("zork")), (joe, "=x", unknown.format("me")),
+            (wizard, "", "Den, Limbo, Way, Wizard, Zed"), (wizard, "type=thing", all_things), (wizard, "type=room", "Den, Limbo"), (wizard, "type=exit", "Way"), (wizard, "rooms=d", "Den"),
+            (wizard, "exits=w", "Way"), (wizard, "eroom=1", "Den, Limbo"), (wizard, "eexit=1", "Way"), (wizard, "uroom=me/T", "Den, Limbo"), (wizard, "uexit=me/T", "Way"), (wizard, "ueval=me/F", "Bag, Bob Smith, Box"),
+            (wizard, "joe type=thing", mine), (wizard, '"bob smith"', "Bob Smith"), (wizard, "bob smith players=b", "Bob Smith"), (wizard, "flags=P", "Bob Smith, Joe, Wizard"),
+            (wizard, f"zone={zed}", "Limbo"), (wizard, f"parent={den}", ""), (wizard, f"type=room,{den}", "Den"), (wizard, f"type=room,0,{den}", "Den, Limbo"), (wizard, "type=room,0,0", "Limbo")):
+        found = search(client, what)
+        checks.check(f"{'Joe' if client is joe else 'Wizard'}: search({what})", found == expected, repr(found))
+
+    def allocations():
+        return int(re.search(r"Total: (\d+) raw allocations", wizard.run("@list raw_memory")).group(1))
+
+    def memory(name, command):
+        joe.run(command)
+        before = allocations()
+
+        for _ in range(20):
+            joe.run(command)
+
+        after = allocations()
+        checks.check(f"{name}: memory freed", after - before < 15, f"{after - before} blocks lost by 20 commands")
+
+    memory("found", "@search ueval=me/T")
+    memory("no right", "@search wizard ueval=me/T")
+    wizard.run("@admin search_cost=1000000")
+    checks.check("no money", "You don't have enough Pennies to search. (You need 1000000)" in joe.run("@search"), joe.run("@search"))
+    memory("no money", "@search ueval=me/T")
+    wizard.close()
+    joe.close()
+    server.stop()
+
+
 def test_substitutions(new_server, checks):
     """Every %-substitution, complete and cut short."""
     server = new_server("subst", start=False)
@@ -4801,6 +4889,7 @@ TESTS = {
     "samenameexits": test_same_name_exits,
     "examining": test_examine_command,
     "examineothers": test_examine_others,
+    "searchclasses": test_search_classes,
     "substitutions": test_substitutions,
     "percentcolors": test_percent_colors,
     "align": test_align,

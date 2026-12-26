@@ -482,6 +482,7 @@ int search_setup(dbref player, char *searchfor, SEARCH *parm)
 	if (!parm->s_wizard && (parm->s_rst_type != TYPE_PLAYER) && (parm->s_rst_owner != player) && (parm->s_rst_owner != ANY_OWNER))
 	{
 		notify(player, "You need a search warrant to do that!");
+		XFREE(parm->s_rst_ufuntxt);
 		return 0;
 	}
 
@@ -492,6 +493,7 @@ int search_setup(dbref player, char *searchfor, SEARCH *parm)
 	if (!payfor(player, mushconf.searchcost))
 	{
 		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "You don't have enough %s to search. (You need %d)", mushconf.many_coins, mushconf.searchcost);
+		XFREE(parm->s_rst_ufuntxt);
 		return 0;
 	}
 

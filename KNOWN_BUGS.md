@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.1000.
+Last review: December 26, 2026, for v4.0.0.1004.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1004
+- A search with a u-function (`@search ueval=...`, `search(uthing=...)`) lost up to 16 KB each time it was refused, because the player had no right to search or not enough money.
 
 ### v4.0.0.1000
 - **`examine_public_attrs no` now works: check your `compat.conf`.** This setting never had any effect, and `compat.conf`, which most games load, set it to `no`. With `no`, `examine` only shows the owner of an object that the player does not control; `examine/brief` and `examine/full` show the rest. The file now says `yes`, which is what games did until now. An upgrade keeps your own files: **to keep the current behavior, write `examine_public_attrs yes` in your `compat.conf`.**
