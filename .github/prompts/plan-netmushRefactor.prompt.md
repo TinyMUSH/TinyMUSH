@@ -91,7 +91,7 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 | `_eval_expand_percent` | `eval_subst.c` | 480 | terminé : 159 lignes (un `switch` simple) et 8 petites fonctions, tests `substitutions` et `percentcolors` |
 | `do_examine` | `look_scan.c` | 470 | terminé : 80 lignes et 13 petites fonctions, tests `examining` et `examineothers` |
 | `search_setup` | `walkdb_search.c` | 450 | terminé : 37 lignes, 6 petites fonctions et une table des classes, test `searchclasses` |
-| `process_cmdent` | `command_core.c` | 440 | à faire |
+| `process_cmdent` | `command_core.c` | 440 | terminé : 43 lignes, 13 petites fonctions et une structure `CMDRUN`, tests `commandforms` et `wildcards` |
 | `list_memory` | `command_stats.c` | 440 | à faire |
 
 ## Trouvé en chemin, à corriger à part

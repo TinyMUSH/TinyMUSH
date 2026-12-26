@@ -115,14 +115,6 @@ extern LOGFILETAB logfds_table[]; /*!< Logfile Tables */
 extern ATTR attr[];               /*!< List of built-in attributes*/
 
 /* Command subsystem global variables */
-extern handler_cs_no_args_t handler_cs_no_args;
-extern handler_cs_one_args_t handler_cs_one_args;
-extern handler_cs_one_args_unparse_t handler_cs_one_args_unparse;
-extern handler_cs_one_args_cmdargs_t handler_cs_one_args_cmdargs;
-extern handler_cs_two_args_t handler_cs_two_args;
-extern handler_cs_two_args_cmdargs_t handler_cs_two_args_cmdargs;
-extern handler_cs_two_args_argv_t handler_cs_two_args_argv;
-extern handler_cs_two_args_cmdargs_argv_t handler_cs_two_args_cmdargs_argv;
 extern CMDENT *prefix_cmds[256];
 extern CMDENT *goto_cmdp, *enter_cmdp, *leave_cmdp, *internalgoto_cmdp;
 
