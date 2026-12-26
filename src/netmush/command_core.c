@@ -805,20 +805,27 @@ typedef struct
  */
 static void log_command(int key, const char *type, dbref player, const char *command)
 {
+	if (!(mushconf.log_options & key))
+	{
+		return;
+	}
+
 	char *pname = log_getname(player);
+	char *text = log_command_text(command);
 
 	if ((mushconf.log_info & LOGOPT_LOC) && Has_location(player))
 	{
 		char *lname = log_getname(Location(player));
 
-		log_write(key, "CMD", type, "%s in %s entered: %s", pname, lname, command);
+		log_write(key, "CMD", type, "%s in %s entered: %s", pname, lname, text);
 		XFREE(lname);
 	}
 	else
 	{
-		log_write(key, "CMD", type, "%s entered: %s", pname, command);
+		log_write(key, "CMD", type, "%s entered: %s", pname, text);
 	}
 
+	XFREE(text);
 	XFREE(pname);
 }
 

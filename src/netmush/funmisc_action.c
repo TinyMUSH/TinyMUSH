@@ -529,6 +529,7 @@ void fun_set(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 			if (!fargs[1] || !*fargs[1])
 			{
 				XSAFELBSTR("#-1 UNSPECIFIED PARAMETER", buff, bufc);
+				return;
 			}
 
 			/**
@@ -651,14 +652,14 @@ void fun_set(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 		{
 			XSTRCPY(buff2, p + 1);
 
-			if (!parse_attrib(player, p + 1, &thing2, &atr2, 0) || (atr == NOTHING))
+			if (!parse_attrib(player, p + 1, &thing2, &atr2, 0) || (atr2 == NOTHING))
 			{
 				XFREE(buff2);
 				XSAFENOMATCH(buff, bufc);
 				return;
 			}
 
-			attr2 = atr_num(atr);
+			attr2 = atr_num(atr2);
 			p = buff2;
 			atr_pget_str(buff2, thing2, atr2, &aowner, &aflags, &alen);
 

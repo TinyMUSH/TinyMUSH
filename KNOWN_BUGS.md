@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.1016.
+Last review: December 26, 2026, for v4.0.0.1022.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1022
+- **A lock that named a destroyed object was open to everyone.** Now nobody can be or carry this object, and the rest of the lock still counts: `@lock box=key|me` lets you pass when the key is gone. Look for such locks with `examine`, which shows `*GARBAGE*`, and set them again.
+- **Passwords were written in the log.** This happened with the default configuration when the command to log in was misspelled, such as `Connect Bob <password>`, and for `connect`, `create`, `@password`, `@newpassword`, `@pcreate` and `@robot` when the log records the commands. They are now replaced by `***`. The logs already written may still contain passwords.
+- `set(<object>, <attribute>:_<object2>/<attribute2>)` emptied the attribute when the second one did not exist. It now gives `#-1 NO MATCH`, as `@set` does.
 
 ### v4.0.0.1016
 - **A player could read the memory of the server with `grid()`**, and so texts of other players. When `gridset()` emptied a cell, its memory was freed but still used: `grid()` then showed what the server had stored there since.

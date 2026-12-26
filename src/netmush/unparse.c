@@ -162,7 +162,7 @@ void unparse_boolexp1(dbref player, BOOLEXP *b, char outer_type, int format, cha
 				 * other MUSHes. *Name if player, Name if
 				 * thing, else #Num
 				 */
-				switch (Typeof(b->thing))
+				switch (Good_obj(b->thing) ? Typeof(b->thing) : NOTYPE)
 				{
 				case TYPE_PLAYER:
 					XSAFELBCHR('*', boolexp_buf, buftop);
@@ -186,7 +186,7 @@ void unparse_boolexp1(dbref player, BOOLEXP *b, char outer_type, int format, cha
 				 * Function output - must be usable by @lock
 				 * cmd.  *Name if player, else #Num
 				 */
-				switch (Typeof(b->thing))
+				switch (Good_obj(b->thing) ? Typeof(b->thing) : NOTYPE)
 				{
 				case TYPE_PLAYER:
 					XSAFELBCHR('*', boolexp_buf, buftop);

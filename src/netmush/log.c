@@ -20,6 +20,7 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <string.h>
 
@@ -242,6 +243,122 @@ int log_command_key(dbref player)
 	}
 
 	return LOG_ALLCOMMANDS;
+}
+
+/**
+ * @brief Tell if a word is the name or an alias of a command that takes passwords.
+ *
+ * @param word Start of the word, in any case
+ * @param len  Length of the word
+ * @return Number of passwords that the command takes
+ */
+static int count_passwords(const char *word, size_t len)
+{
+	char name[SBUF_SIZE];
+	CMDENT *cmdp;
+
+	/* __name is the command of the server when an added command has its name */
+	if ((len > 2) && (word[0] == '_') && (word[1] == '_'))
+	{
+		word += 2;
+		len -= 2;
+	}
+
+	if (!len || (len >= sizeof(name)))
+	{
+		return 0;
+	}
+
+	for (size_t i = 0; i < len; i++)
+	{
+		name[i] = tolower((unsigned char)word[i]);
+	}
+
+	name[len] = '\0';
+	cmdp = (CMDENT *)hashfind(name, &mushstate.command_htab);
+
+	if (cmdp && !(cmdp->callseq & CS_ADDED))
+	{
+		void (*handler)() = cmdp->info.handler;
+
+		if (handler == (void (*)())do_password)
+		{
+			return 2;
+		}
+
+		return ((handler == (void (*)())do_newpassword) || (handler == (void (*)())create_do_pcreate)) ? 1 : 0;
+	}
+
+	/* An added command may have taken the place of the one of the server */
+	if (!strcmp(name, "@password"))
+	{
+		return 2;
+	}
+
+	return (!strcmp(name, "@newpassword") || !strcmp(name, "@pcreate") || !strcmp(name, "@robot")) ? 1 : 0;
+}
+
+/**
+ * @brief Text of a command for the log, without its passwords.
+ *
+ * The commands that take a password are looked for in the whole text, as they
+ * may be in a list of commands or after \@force. The rest of the text is then
+ * replaced, except a name before the '='.
+ *
+ * @param command Command
+ * @return Text, to be freed by the caller
+ */
+char *log_command_text(const char *command)
+{
+	static const char separators[] = " \t\r\n/=;|{}[](),\\";
+	const char *word = command;
+
+	while (*(word += strspn(word, separators)))
+	{
+		size_t len = strcspn(word, separators);
+
+		int passwords = count_passwords(word, len);
+
+		if (passwords)
+		{
+			const char *args = word + len;
+			const char *equal = strchr(args, '=');
+
+			args += strcspn(args, " \t=");
+
+			if (equal && (passwords == 1)) /* Else there is a password before the '=' too */
+			{
+				args = equal;
+			}
+
+			return *args ? XASPRINTF("command", "%.*s%c***", (int)(args - command), command, *args) : XSTRDUP(command, "command");
+		}
+
+		word += len;
+	}
+
+	return XSTRDUP(command, "command");
+}
+
+/**
+ * @brief Text sent by someone who is not logged in, for the log, without its password.
+ *
+ * Only the first word is kept: the command may be misspelled, or the name forgotten.
+ *
+ * @param text Text, such as connect <name> <password>
+ * @return Text, to be freed by the caller
+ */
+char *log_login_text(const char *text)
+{
+	size_t start = strspn(text, " \t\r\n");
+	size_t end = start + strcspn(text + start, " \t\r\n");
+
+	if (text[end + strspn(text + end, " \t\r\n")])
+	{
+		return XASPRINTF("text", "%.*s ***", (int)end, text);
+	}
+
+	return XSTRDUP(text, "text");
 }
 
 /**

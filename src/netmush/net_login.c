@@ -882,7 +882,10 @@ int check_connect(DESC *d, char *msg)
 	else
 	{
 		welcome_user(d);
-		log_write(LOG_LOGIN | LOG_SECURITY, "CON", "BAD", "[%d/%s] Failed connect: '%s'", d->descriptor, d->addr, msg);
+		char *text = log_login_text(msg);
+
+		log_write(LOG_LOGIN | LOG_SECURITY, "CON", "BAD", "[%d/%s] Failed connect: '%s'", d->descriptor, d->addr, text);
+		XFREE(text);
 		msg[150] = '\0';
 	}
 

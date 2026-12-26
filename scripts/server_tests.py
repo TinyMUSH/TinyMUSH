@@ -1044,6 +1044,128 @@ def test_grids(new_server, checks):
     server.stop()
 
 
+def test_destroyed_keys(new_server, checks):
+    """The locks that name an object which was destroyed stay closed, also after a restart of the server."""
+    server = new_server("destroyedkeys", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+    number = {}
+
+    for name in ("Key", "Is", "Carry", "Owner", "Plain", "Not", "Or", "And", "Indirect"):
+        wizard.run(f"@create {name}")
+        number[name] = re.search(r"#\d+", wizard.run(f"think [num({name})]")).group(0)
+
+    locks = {"Plain": ("Key", 0), "Is": ("=Key", 0), "Carry": ("+Key", 0), "Owner": ("$Key", 0), "Not": ("!Key", 1), "Or": ("Key|*Joe", 1), "And": ("Key&*Joe", 0), "Indirect": ("@Key", 0)}
+
+    for name, (lock, _) in locks.items():
+        wizard.run(f"@lock {name}={lock}")
+
+    def passes(moment):
+        for name, (lock, expected) in locks.items():
+            found = wizard.run(f"think <[elock({number[name]},*Joe)]>")
+            checks.check(f"{lock}, {moment}", f"<{expected}>" in found, repr(found))
+
+    wizard.run("give *Joe=1")
+    wizard.run("@destroy/instant Key")
+    passes("destroyed")
+    found = wizard.run("examine Plain")
+    checks.check("examine", "UNLOCKED" not in found and number["Key"] in found, repr(found))
+    found = wizard.run("think <[lock(Plain)]> <[lock(Or)]>")
+    checks.check("lock()", f"<{number['Key']}>" in found and f"<{number['Key']}|*Joe>" in found, repr(found))
+    checks.check("@decompile", number["Key"] in wizard.run("@decompile Plain"))
+    wizard.run("@dbck")
+    passes("after @dbck")
+    joe.close()
+    wizard.close()
+    server.stop()
+    server.start()
+    wizard, joe = god(server), None
+    passes("after a restart")
+    wizard.run("@unlock Plain")
+    checks.check("@unlock", "<1>" in wizard.run(f"think <[elock({number['Plain']},*Joe)]>"))
+    wizard.close()
+    server.stop()
+
+
+def test_log_passwords(new_server, checks):
+    """No password in the log, whatever the way it is given."""
+    server = new_server("logpasswords", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\nlog all_commands bad_commands keyboard_commands suspect_commands\nalias pw @password\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+    log = os.path.join(server.dir, "logs", "netmush.log")
+    # Every password has the word secret in it
+    commands = {
+        "@pcreate Bob=secret1": "@pcreate Bob=***",
+        "@newpassword Bob=secret2": "@newpassword Bob=***",
+        "  @NewPassword   Bob = secret3": "  @NewPassword   Bob =***",
+        "__@newpassword Bob=secret4": "__@newpassword Bob=***",
+        "@newpassword Bob secret5": "@newpassword ***",
+        "@robot Robo=secret6": "@robot Robo=***",
+        "@force me=@newpassword Bob=secret7": "@force me=@newpassword Bob=***",
+        "@force me={think a;@newpassword Bob=secret8}": "@force me={think a;@newpassword Bob=***",
+        "@password secret1=secret9": "@password ***",
+        "pw secret1=secret9": "pw ***",
+        "think 1=@password": "think 1=@password",
+        "@pemit me=a=b": "@pemit me=a=b",
+        "@password": "@password",
+    }
+
+    for command in commands:
+        wizard.run(command)
+
+    joe.run("@password secret1=secret2")
+    joe.run("connect2 me")
+
+    for text in ("connect Bob secret1", "co Bob secret2", '  CONNECT "Bob" secret3', "create Newone secret4", "cd Bob secret5", "Connect Bob secret6", "xonnect Bob secret7", "WHO"):
+        client = Client(server)
+        client.send(text)
+        time.sleep(0.1)
+        client.close()
+
+    wizard.run("think end of the test")
+    text = read_file(log)
+    checks.check("no password", "secret" not in text, repr([line[-90:] for line in text.splitlines() if "secret" in line][:6]))
+
+    for command, expected in commands.items():
+        checks.check(f"in the log: {expected}", f"entered: {expected}\n" in text or f"Cmd: {expected}\n" in text)
+
+    for expected in ("Cmd: connect ***", "Cmd: co ***", "Cmd:   CONNECT ***", "Cmd: create ***", "Cmd: cd ***", "Failed connect: 'Connect ***'", "Failed connect: 'xonnect ***'", "Cmd: WHO", "entered: connect2 me", "entered: think end of the test"):
+        checks.check(f"in the log: {expected}", expected in text)
+
+    checks.check("the password works", "Either that player" not in wizard.run("think 1"))
+    wizard.close()
+    joe.close()
+    server.stop()
+
+
+def test_set_copy(new_server, checks):
+    """set() with the attribute of another object, and with the flags of an attribute."""
+    server = new_server("setcopy")
+    wizard, joe = players(server, "Joe")
+    wizard.run("@set me=VISUAL")
+    wizard.run("&open me=opened")
+    wizard.run("@set me/open=visual")
+    wizard.run("&closed me=hidden")
+    wizard.run("@set me/closed=hidden")
+    joe.run("&source me=copied")
+
+    for source, result, expected in (("me/source", "", "copied"), ("#1/open", "", "opened"), ("#1/closed", "#-1", "before"), ("me/nosuch", "#-1 NO MATCH", "before"),
+                                     ("nothere/x", "#-1 NO MATCH", "before"), ("#1/*Password", "#-1", "before")):
+        joe.run("&dest me=before")
+        found = joe.run(f"think <[set(me,dest:_{source})]>[xget(me,dest)]")
+        checks.check(f"set(me,dest:_{source})", f"<{result}" in found and f">{expected}" in found, repr(found))
+
+    for flag, expected in (("", "<#-1 UNSPECIFIED PARAMETER>"), ("!", "<#-1 CAN NOT SET>"), ("visual", "<>"), ("!visual", "<>")):
+        found = joe.run(f"think <[set(me/dest,{flag})]>")
+        checks.check(f"set(me/dest,{flag})", expected in found, repr(found))
+
+    wizard.close()
+    joe.close()
+    server.stop()
+
+
 def test_substitutions(new_server, checks):
     """Every %-substitution, complete and cut short."""
     server = new_server("subst", start=False)
@@ -5219,6 +5341,9 @@ TESTS = {
     "wildcards": test_wildcards,
     "memorylist": test_memorylist,
     "grids": test_grids,
+    "destroyedkeys": test_destroyed_keys,
+    "logpasswords": test_log_passwords,
+    "setcopy": test_set_copy,
     "substitutions": test_substitutions,
     "percentcolors": test_percent_colors,
     "align": test_align,
