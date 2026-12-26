@@ -22,10 +22,6 @@
 #include <ctype.h>
 #include <string.h>
 
-static const ColorState color_normal = {
-	.foreground = {.is_set = ColorStatusReset},
-	.background = {.is_set = ColorStatusReset}};
-
 /*
  * ---------------------------------------------------------------------------
  * fun_after, fun_before: Return substring after or before a specified

@@ -1333,6 +1333,74 @@ def test_functions_as_before(new_server, checks):
     server.stop()
 
 
+def test_plain_functions(new_server, checks):
+    """A text without color stays a text without color: a hidden code would make it different from itself."""
+    server = new_server("plain", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+    client.run("&foo me=ok")
+    client.run("@set me=ANSI")
+
+    for call, expected in (("comp(left(abc,1),a)", "0"), ("strmatch(left(abc,1),a)", "1"), ("switch(left(abc,1),a,yes,no)", "yes"), ("case(mid(abc,0,1),a,yes,no)", "yes"),
+                           ("get(me/[left(fooxx,3)])", "ok"), ("v(delete(fxoo,1,1))", "ok"), ("streq(before(a b),a)", "1"), ("member(a b c,strtrunc(bx,1))", "2"),
+                           ("setunion(a b,left(ax,1))", "a b"), ("isnum(left(12,1))", "1"), ("t(left(0a,1))", "0"), ("strmatch(right(abc,1),c)", "1"),
+                           ("strmatch(reverse(abc),cba)", "1"), ("strmatch(mid(%xra%xnbc,1,1),b)", "1"), ("strmatch(after(%xra%xn b),b)", "1"),
+                           ("strmatch(rest(%xra%xn b),b)", "1"), ("strmatch(extract(%xra%xn b c,2,1),b)", "1"), ("strmatch(left(%xnabc,1),a)", "1")):
+        found = client.run(f"think <[{call}]>").split("\r")[0]
+        checks.check(call, found == f"<{expected}>", repr(found))
+
+    # Every function, with plain arguments. ansi() is made to add colors.
+    names = re.findall(r"[A-Z@][A-Z0-9_@]*", client.run("@list functions").split(":", 1)[1].split("<done")[0])
+    checks.check("list of functions", len(names) > 400, len(names))
+
+    for arguments in ("a b c", "a b c,1", "a b c,1,1", "a b c,1,2", "a b c,b", "a b c,b,x", "a b c,9", "a b c,9,-", "9,a b c", "1,a b c,b", "a b c,b c d,|"):
+        for part in range(0, len(names), 40):
+            client.run("&calls me=" + "%r".join(f"{name}\\([{name.lower()}({arguments})]" for name in names[part:part + 40] if name not in ("ANSI", "BENCHMARK")))
+            found = client.run("think [u(me/calls)]")
+            checks.check(f"({arguments}) {names[part]}...", "\x1b" not in found, [line for line in found.split("\r\n") if "\x1b" in line][:4])
+
+    client.close()
+    server.stop()
+
+
+def test_colored_functions(new_server, checks):
+    """Long colored texts: they must stay whole, and must not take the time of the other players."""
+    server = new_server("colored", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+
+    # A code before every character would fill the buffer
+    for text in ("%xhbold %xgb%xn c", "%xra", "a%xhb%xn", "%xb%xWa%xnb"):
+        for call in ("reverse({}[repeat(b,8000)])", "ansi(u,{}[repeat(b,8000)])", "mid({}[repeat(b,8000)],0,9000)", "edit({}[repeat(b,8000)],c,d)",
+                     "scramble({}[repeat(b,8000)])", "ljust({}[repeat(b,8000)],9000)", "border({}[repeat(b,8000)],9000)"):
+            found = client.run(f"think {call.format(text)}").count("b")
+            checks.check(call.format(text), found >= 8000, f"{found} b")
+
+    # The bold b must not make the a bold
+    client.run("@set me=ANSI")
+    normal, bold = client.run("think <%xga%xn%xg%xhb%xn>"), client.run("think <[reverse(%xga%xhb)]>")
+    checks.check("colors of reverse()", "\x1b[32ma" in normal and re.search(r"\x1b\[0(;|m\x1b\[)32ma", bold), repr(bold))
+    checks.check("reverse() twice", client.run("think <[translate(reverse(reverse(a%xrb%xhc%xnd%xBe%xn)),p)]>").split("\r")[0]
+                 == client.run("think <[translate(mid(a%xrb%xhc%xnd%xBe%xn,0,9),p)]>").split("\r")[0])
+    client.run("@set me=!ANSI")
+
+    def cpu_time():
+        return sum(int(n) for n in read_file(f"/proc/{server.process.pid}/stat").split()[13:15]) / os.sysconf("SC_CLK_TCK")
+
+    start = cpu_time()
+
+    for _ in range(8):
+        client.run("think strlen(iter(lnum(2000),%xh%xbB%xn))")
+
+    duration = cpu_time() - start
+    checks.check("time for many colors", duration < 4, f"{duration:.2f} s")
+
+    client.close()
+    server.stop()
+
+
 def test_long_attributes(new_server, checks):
     """examine shows the whole text of an attribute."""
     server = new_server("longattrs")
@@ -1526,7 +1594,7 @@ def test_colors(new_server, checks):
     # Read the colors of a text, as letters or substitutions
     for color, letters, substitutions in (("r", "r", "%xr"), ("hrB", "hrB", "%xh%xr%xB"), ("frB", "frB", "%xr%xB%xf"), ("u", "u", "%xu"), ("n", "n", "%xn")):
         found = joe.run(f"think <[ansipos(ansi({color},abc),1)]><[ansipos(ansi({color},abc),1,p)]><[translate(ansi({color},a),p)]>")
-        translated = "%xna" if color == "n" else f"%xn{substitutions}a%xn"
+        translated = "a" if color == "n" else f"%xn{substitutions}a%xn"
         checks.check(f"ansipos and translate {color}", f"<{letters}><{substitutions}><{translated}>" in found, repr(found))
 
     joe.run("@set me=COLOR24BIT")
@@ -1616,7 +1684,7 @@ def test_align(new_server, checks):
     # Each line has its own colors, and the filler has none
     client.run("@set me=ANSI")
     text = client.run("think <[translate(align(7,ansi(r,one two three) four,.),1)]>")
-    checks.check("colors", "<%xrone two%xn%r%xrthree%xn..%r%xnfour%xn...>" in text.replace("%xn%xr", "%xr").replace("%xn%xn", "%xn"), repr(text))
+    checks.check("colors", "<%xrone two%xn%r%xrthree%xn..%rfour...>" in text.replace("%xn%xr", "%xr").replace("%xn%xn", "%xn"), repr(text))
     text = client.run("think <[strlen(align(100,repeat(word%b,1500),,,-))]>")
     checks.check("long text", "<7574>" in text, repr(text))
     client.close()
@@ -5542,6 +5610,8 @@ TESTS = {
     "longattributes": test_long_attributes,
     "functionlimits": test_function_limits,
     "asbefore": test_functions_as_before,
+    "plainfunctions": test_plain_functions,
+    "coloredfunctions": test_colored_functions,
     "substitutions": test_substitutions,
     "percentcolors": test_percent_colors,
     "align": test_align,

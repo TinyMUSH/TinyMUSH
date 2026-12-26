@@ -228,7 +228,7 @@ char *ansi_transition_colorstate(const ColorState from, const ColorState to, Col
     char *buffer = XMALLOC(SBUF_SIZE, "ansi_transition_colorstate");
     size_t offset = 0;
 
-    if (memcmp(&from, &to, sizeof(ColorState)) == 0)
+    if (colorstate_equal(&from, &to))
     {
         buffer[0] = '\0';
         return buffer;

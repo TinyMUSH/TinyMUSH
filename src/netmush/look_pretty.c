@@ -22,10 +22,6 @@
 #include <string.h>
 
 /* ColorState constants */
-static const ColorState color_normal = {
-    .foreground = { .is_set = ColorStatusReset },
-    .background = { .is_set = ColorStatusReset }
-};
 static const ColorState color_hilite = {.highlight = ColorStatusSet};
 static const ColorState color_red = {.foreground = {.is_set = ColorStatusSet, .ansi_index = 1, .xterm_index = 196, .truecolor = {255, 0, 0}}};
 static const ColorState color_magenta = {.foreground = {.is_set = ColorStatusSet, .ansi_index = 5, .xterm_index = 201, .truecolor = {255, 0, 255}}};
