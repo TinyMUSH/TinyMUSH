@@ -1088,6 +1088,58 @@ def test_destroyed_keys(new_server, checks):
     server.stop()
 
 
+def test_log_passwords(new_server, checks):
+    """No password in the log, whatever the way it is given."""
+    server = new_server("logpasswords", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\nlog all_commands bad_commands keyboard_commands suspect_commands\nalias pw @password\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+    log = os.path.join(server.dir, "logs", "netmush.log")
+    # Every password has the word secret in it
+    commands = {
+        "@pcreate Bob=secret1": "@pcreate Bob=***",
+        "@newpassword Bob=secret2": "@newpassword Bob=***",
+        "  @NewPassword   Bob = secret3": "  @NewPassword   Bob =***",
+        "__@newpassword Bob=secret4": "__@newpassword Bob=***",
+        "@newpassword Bob secret5": "@newpassword ***",
+        "@robot Robo=secret6": "@robot Robo=***",
+        "@force me=@newpassword Bob=secret7": "@force me=@newpassword Bob=***",
+        "@force me={think a;@newpassword Bob=secret8}": "@force me={think a;@newpassword Bob=***",
+        "@password secret1=secret9": "@password ***",
+        "pw secret1=secret9": "pw ***",
+        "think 1=@password": "think 1=@password",
+        "@pemit me=a=b": "@pemit me=a=b",
+        "@password": "@password",
+    }
+
+    for command in commands:
+        wizard.run(command)
+
+    joe.run("@password secret1=secret2")
+    joe.run("connect2 me")
+
+    for text in ("connect Bob secret1", "co Bob secret2", '  CONNECT "Bob" secret3', "create Newone secret4", "cd Bob secret5", "Connect Bob secret6", "xonnect Bob secret7", "WHO"):
+        client = Client(server)
+        client.send(text)
+        time.sleep(0.1)
+        client.close()
+
+    wizard.run("think end of the test")
+    text = read_file(log)
+    checks.check("no password", "secret" not in text, repr([line[-90:] for line in text.splitlines() if "secret" in line][:6]))
+
+    for command, expected in commands.items():
+        checks.check(f"in the log: {expected}", f"entered: {expected}\n" in text or f"Cmd: {expected}\n" in text)
+
+    for expected in ("Cmd: connect ***", "Cmd: co ***", "Cmd:   CONNECT ***", "Cmd: create ***", "Cmd: cd ***", "Failed connect: 'Connect ***'", "Failed connect: 'xonnect ***'", "Cmd: WHO", "entered: connect2 me", "entered: think end of the test"):
+        checks.check(f"in the log: {expected}", expected in text)
+
+    checks.check("the password works", "Either that player" not in wizard.run("think 1"))
+    wizard.close()
+    joe.close()
+    server.stop()
+
+
 def test_substitutions(new_server, checks):
     """Every %-substitution, complete and cut short."""
     server = new_server("subst", start=False)
@@ -5264,6 +5316,7 @@ TESTS = {
     "memorylist": test_memorylist,
     "grids": test_grids,
     "destroyedkeys": test_destroyed_keys,
+    "logpasswords": test_log_passwords,
     "substitutions": test_substitutions,
     "percentcolors": test_percent_colors,
     "align": test_align,

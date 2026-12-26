@@ -481,19 +481,22 @@ void do_command(DESC *d, char *command, int first)
 
 			if (used_time >= mushconf.max_cmdsecs)
 			{
+				char *text = log_command_text(log_cmdbuf);
+
 				pname = log_getname(player);
 
 				if ((mushconf.log_info & LOGOPT_LOC) && Has_location(player))
 				{
 					lname = log_getname(Location(player));
-					log_write(LOG_PROBLEMS, "CMD", "CPU", "%s in %s entered command taking %ld secs: %s", pname, lname, used_time, log_cmdbuf);
+					log_write(LOG_PROBLEMS, "CMD", "CPU", "%s in %s entered command taking %ld secs: %s", pname, lname, used_time, text);
 					XFREE(lname);
 				}
 				else
 				{
-					log_write(LOG_PROBLEMS, "CMD", "CPU", "%s entered command taking %ld secs: %s", pname, used_time, log_cmdbuf);
+					log_write(LOG_PROBLEMS, "CMD", "CPU", "%s entered command taking %ld secs: %s", pname, used_time, text);
 				}
 
+				XFREE(text);
 				XFREE(pname);
 			}
 		}
@@ -659,7 +662,14 @@ void process_commands(void)
 				}
 
 				d->input_size -= (strlen(t->cmd) + 1);
-				log_write(LOG_KBCOMMANDS, "CMD", "KBRD", "[%d/%s] Cmd: %s", d->descriptor, d->addr, t->cmd);
+
+				if (mushconf.log_options & LOG_KBCOMMANDS)
+				{
+					char *text = (d->flags & DS_CONNECTED) ? log_command_text(t->cmd) : log_login_text(t->cmd);
+
+					log_write(LOG_KBCOMMANDS, "CMD", "KBRD", "[%d/%s] Cmd: %s", d->descriptor, d->addr, text);
+					XFREE(text);
+				}
 
 				/*
 				 * ignore the IDLE psuedo-command

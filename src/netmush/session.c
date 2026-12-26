@@ -270,7 +270,9 @@ bool session_run_command(DESC *d, const char *command)
 		}
 
 		name = log_getname(player);
-		log_write(log_command_key(player), "CMD", Suspect(player) ? "SUSP" : "ALL", "%s entered: %s", name, command);
+		char *text = log_command_text(command);
+		log_write(log_command_key(player), "CMD", Suspect(player) ? "SUSP" : "ALL", "%s entered: %s", name, text);
+		XFREE(text);
 		XFREE(name);
 	}
 
