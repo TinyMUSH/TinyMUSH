@@ -926,14 +926,27 @@ static void init_subsystems(char *templog)
 }
 
 /**
- * @brief Check the limits of the configuration. Does not return if one makes no sense.
+ * @brief Exit before the real log is open. The messages were also sent to the terminal.
+ *
+ * @param templog Temporary log, removed
  */
-static void check_settings(void)
+static void refuse_to_start(const char *templog)
+{
+	unlink(templog);
+	exit(EXIT_FAILURE);
+}
+
+/**
+ * @brief Check the limits of the configuration. Does not return if one makes no sense.
+ *
+ * @param templog Log used until now
+ */
+static void check_settings(const char *templog)
 {
 	if ((mushconf.max_global_regs < 10) || (mushconf.max_global_regs > 36))
 	{
 		fprintf(stderr, "max_global_registers is configured to be less than 10 or more than 36. Please fix this error.\n");
-		exit(EXIT_FAILURE);
+		refuse_to_start(templog);
 	}
 
 	if (mushconf.hash_factor < 2)
@@ -1004,36 +1017,13 @@ static void archive_log(bool announce)
 }
 
 /**
- * @brief Open the real log. Does not return if the last run ended with a GDBM panic.
+ * @brief Open the real log, and keep the previous one
  *
  * @param templog Log used until now, moved to the real one
  */
 static void open_log(char *templog)
 {
 	mushconf.log_file = XASPRINTF("mushconf.log_file", "%s/%s.log", mushconf.log_home, mushconf.mush_shortname);
-
-	if (tailfind(mushconf.log_file, "GDBM panic: write error\n"))
-	{
-		log_write(LOG_ALWAYS, "INI", "FATAL", "Log indicate the last run ended with GDBM panic: write error");
-		fprintf(stderr, "\nYour log file indicates that the MUSH went down on a GDBM panic\n");
-		fprintf(stderr, "while trying to write to the database. This error normally\n");
-		fprintf(stderr, "occurs with an out-of-disk-space problem, though it might also\n");
-		fprintf(stderr, "be the result of disk-quota-exceeded, or an NFS server issue.\n");
-		fprintf(stderr, "Please check to make sure that this condition has been fixed,\n");
-		fprintf(stderr, "before restarting the MUSH.\n\n");
-		fprintf(stderr, "This error may also indicates that the issue prevented the MUSH\n");
-		fprintf(stderr, "from writing out the data it was trying to save to disk, which\n");
-		fprintf(stderr, "means that you may have suffered from some database corruption.\n");
-		fprintf(stderr, "Please type the following now, to ensure database integrity:\n\n");
-		fprintf(stderr, "    ./Reconstruct\n");
-		fprintf(stderr, "    ./Backup\n");
-		fprintf(stderr, "    mv -f %s %s.old\n\n", mushconf.log_file, mushconf.log_file);
-		fprintf(stderr, "If this is all successful, you may type ./Startmush again to\n");
-		fprintf(stderr, "restart the MUSH. If the recovery attempt fails, you will\n");
-		fprintf(stderr, "need to restore from a previous backup.\n\n");
-		exit(EXIT_FAILURE);
-	}
-
 	archive_log(true);
 	logfile_move(templog, mushconf.log_file);
 }
@@ -1058,21 +1048,31 @@ static void set_process_files(void)
 }
 
 /**
- * @brief Make sure that this game is not running yet, and reserve its port. Does not return if it cannot.
+ * @brief Make sure that this game is not running yet. Does not return if it is.
  *
- * This is done before touching the database, and while we can still return an error.
- * After a restart, the socket is already open.
+ * This is done before opening the real log, which belongs to the running game.
+ *
+ * @param templog Log used until now
  */
-static void reserve_port(void)
+static void check_not_running(const char *templog)
 {
 	pid_t pid = isrunning(mushconf.pid_file);
 
 	if (pid)
 	{
 		log_write(LOG_ALWAYS, "INI", "FATAL", "The MUSH already seems to be running at pid %ld.", (long)pid);
-		exit(EXIT_FAILURE);
+		refuse_to_start(templog);
 	}
+}
 
+/**
+ * @brief Reserve the port of this game. Does not return if it cannot.
+ *
+ * This is done before touching the database, and while we can still return an error.
+ * After a restart, the socket is already open.
+ */
+static void reserve_port(void)
+{
 	if (!mushstate.restarting)
 	{
 		sock = bsd_socket_create(mushconf.port);
@@ -1528,11 +1528,12 @@ int main(int argc, char *argv[])
 	cf_read(mushconf.config_file);
 	/* Seed global RNG after reading config so rng_seed takes effect */
 	rng_global_init();
-	check_settings();
+	check_settings(templog);
 	init_hash_tables();
+	set_process_files();
+	check_not_running(templog);
 	open_log(templog);
 	XFREE(templog);
-	set_process_files();
 	reserve_port();
 	handlestartupflatfiles(HANDLE_FLAT_KILL);
 	handlestartupflatfiles(HANDLE_FLAT_CRASH);

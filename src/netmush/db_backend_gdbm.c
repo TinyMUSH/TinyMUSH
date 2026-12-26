@@ -40,7 +40,7 @@ static GDBM_FILE gdbm_dbp = (GDBM_FILE)0;
 
 static void mushgdbm_error_handler(const char *msg)
 {
-    log_write(LOG_ALWAYS, "DB", "ERROR", "GDBM error: %s\n", msg);
+    log_write(LOG_ALWAYS, "DB", "ERROR", "GDBM error: %s", msg);
 }
 
 static void gdbm_setsync(int flag)
@@ -70,6 +70,25 @@ static int gdbm_optimize(void)
     return rc;
 }
 
+/**
+ * @brief Explain how to restore a database that GDBM refuses to open after a write error
+ *
+ * @param path Path of the database
+ */
+static void gdbm_explain_damage(const char *path)
+{
+    log_write(LOG_ALWAYS, "DB", "FATAL", "%s was damaged by a write error, for example a full disk.", path);
+
+    if (!mushstate.standalone)
+    {
+        log_write(LOG_ALWAYS, "DB", "FATAL", "1. Correct the cause: free disk space, disk quota or network drive.");
+        log_write(LOG_ALWAYS, "DB", "FATAL", "2. Set the damaged file aside: mv %s %s.damaged", path, path);
+        log_write(LOG_ALWAYS, "DB", "FATAL", "3. Extract %s.FLAT from the last archive of %s.", mushconf.db_file, mushconf.bakhome);
+        log_write(LOG_ALWAYS, "DB", "FATAL", "4. Start again: ./netmush --load-flatfile %s.FLAT", mushconf.db_file);
+        log_write(LOG_ALWAYS, "DB", "FATAL", "The changes made after this archive are lost.");
+    }
+}
+
 static int gdbm_init(void)
 {
     char *tmpfile;
@@ -89,6 +108,13 @@ static int gdbm_init(void)
     if ((gdbm_dbp = gdbm_open(tmpfile, mushstate.db_block_size, GDBM_WRCREAT | GDBM_SYNC | GDBM_NOLOCK, 0600, mushgdbm_error_handler)) == (GDBM_FILE)0)
     {
         log_write(LOG_ALWAYS, "DB", "WARN", "gdbm_init: cannot open %s. GDBM Error %s", tmpfile, gdbm_strerror(gdbm_errno));
+        XFREE(tmpfile);
+        return (1);
+    }
+
+    if (gdbm_needs_recovery(gdbm_dbp))
+    {
+        gdbm_explain_damage(tmpfile);
         XFREE(tmpfile);
         return (1);
     }

@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.949.
+Last review: December 26, 2026, for v4.0.0.957.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -20,6 +20,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** After `kill -9`, one small System V message queue remains until the system restarts. Versions before v4.0.0.843 also leave one after SIGTERM, a restart or a crash.
 - **Workaround:** With the server stopped, `ipcs -q -p` lists the queues with the processes that used them. Remove those of the old server with `ipcrm -q <msqid>`. Other programs can have queues too: check the process number in the server log before you remove one.
 
+### The recovery tool for GDBM recovers nothing
+- **Impact:** `recover` and `netmush --recover` answer `Recovery complete: 0 records` and create an empty database. They look for marks that only the modified GDBM of TinyMUSH 3 wrote. The original file is not changed.
+- **Workaround:** Load the flatfile of the last backup, as explained in [INSTALL.md](INSTALL.md#runtime-errors).
+
 ### Recovery after a crash is not guaranteed
 - **Impact:** After a fatal signal, the server saves a `.CRASH` file and restarts itself. This work is done inside the signal handler, so the server can hang there instead of restarting if its memory is damaged.
 - **Workaround:** Use `kill -9`, then start the server again.
@@ -36,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.957
+- **The log of a running game was lost** when `netmush` was started a second time in the same directory. The second server refused to start, but moved the log of the first one, which went on in a deleted file.
+- A server that refused to start because of its settings left a temporary log, `netmush.XXXXXX`, in the directory. These old files can be deleted when the server is stopped.
+- **After a write error of GDBM**, such as a full disk, the server only said that it could not load its database. It now explains how to restore the last backup. The old advice named scripts that no longer exist, and was never shown. LMDB, the default, is not affected.
 
 ### v4.0.0.949
 - **Colors and effects were lost in attributes**, when a text with raw ANSI codes was stored: an underlined, hilited, flashing or inverse text became normal, and the 256 and 24-bit colors became one of the 16 basic colors. They are now stored as `%xu` or `%x<#ff8700>`. The basic colors are stored as letters: `%xr` instead of `%x<red>`.

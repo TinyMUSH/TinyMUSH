@@ -100,11 +100,7 @@ Le code inutilisé trouvé pendant les étapes 1 et 2 est retiré. Il reste des 
 
 `wizhelp.txt` parle encore de `@dbclean`, une commande qui n'existe plus.
 
-Trouvés en découpant `main`, à corriger dans une autre branche, avec un test :
-
-- Lancer `netmush` dans le dossier d'un jeu en marche archive son journal avant de voir qu'il tourne déjà : la suite de ce journal est perdue. Vérifier le PID d'abord.
-- Un démarrage refusé (mauvais réglage, panique GDBM) laisse un journal temporaire `netmush.XXXXXX` dans le dossier.
-- Après une panique GDBM, le message conseille `./Reconstruct`, `./Backup` et `./Startmush`, des scripts qui ne sont plus fournis.
+Trouvé en découpant `main` : l'outil `recover` de GDBM ne récupère rien. Il cherche la marque `TM3S`, que seul le GDBM modifié de TinyMUSH 3 écrivait. La bibliothèque a maintenant `gdbm_recover()`.
 
 ## À laisser tel quel, sauf besoin précis
 

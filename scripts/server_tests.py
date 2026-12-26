@@ -17,6 +17,7 @@ Tests:
     flatfile     --load-flatfile with good, missing, invalid and truncated files
     formats      text with printf() conversions, on channels and elsewhere
     startup      options, wrong settings, files and logs when the server starts
+    fulldisk     a write error of GDBM, and what the server advises after it
     shutdown     SIGTERM, restarts and crashes: nothing lost, nothing left behind
     mail         @mail and @malias, destroyed players, damaged mail files
     channels     channels, their members, damaged channel files
@@ -904,12 +905,14 @@ def test_startup(new_server, checks):
     output = os.path.join(server.dir, "output.log")
     main_log = os.path.join(server.dir, "logs", "netmush.log")
 
-    def refused(name, message, args=(), log=False):
-        """The server must stop with this message, on its terminal or in its log."""
+    def refused(name, message, args=()):
+        """The server must stop with this message, and leave no temporary log."""
         write_file(output, "")
         checks.check(f"{name}: refused", server.refuses_to_start(args))
-        text = read_file(main_log if log else output)
+        text = read_file(output)
         checks.check(f"{name}: message", message in text, repr(text[-300:]))
+        leftovers = glob.glob(os.path.join(server.dir, "netmush.??????"))
+        checks.check(f"{name}: no temporary log left", not leftovers, str(leftovers))
 
     def in_directory(command):
         return subprocess.run(command, cwd=server.dir, capture_output=True, text=True, timeout=TIMEOUT, check=False)
@@ -969,13 +972,16 @@ def test_startup(new_server, checks):
 
     # A second server in the same directory
     first = server.process
-    refused("already running", f"already seems to be running at pid {first.pid}.", log=True)
+    logs = os.listdir(os.path.dirname(main_log))
+    refused("already running", f"already seems to be running at pid {first.pid}.")
+    client.run("@log TEST=after the second server")
+    checks.check("already running: same log", "after the second server" in read_file(main_log) and os.listdir(os.path.dirname(main_log)) == logs)
     checks.check("already running: not disturbed", "v=kept" in client.run("think v=[v(NOTE)]"))
     server.process = first
     client.close()
     server.stop()
 
-    # The log of a previous run is kept. After a GDBM panic, the server does not start.
+    # The log of a previous run is kept
     write_file(main_log, "previous run\n")
     time.sleep(1)
     server.start()
@@ -985,9 +991,6 @@ def test_startup(new_server, checks):
     client.close()
     server.stop()
     checks.check("previous log kept", any(read_file(path) == "previous run\n" for path in glob.glob(main_log + ".*")))
-    write_file(main_log, "GDBM panic: write error\n")
-    refused("GDBM panic", "the MUSH went down on a GDBM panic")
-    os.unlink(main_log)
 
     # In the background, as in a real game, with the default configuration
     write_file(output, "")
@@ -1015,6 +1018,66 @@ def test_startup(new_server, checks):
     client = god(server)
     checks.check("--mindb: new database", "v= n=2" in client.run("think v=[v(NOTE)] n=[first(stats())]"))
     checks.check("--mindb: backup", wait_for(lambda: set(os.listdir(os.path.join(server.dir, "backups"))) - before))
+    client.close()
+    server.stop()
+
+
+def test_full_disk(new_server, checks):
+    """After a write error of GDBM, the server says how to restore the database, and it works."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    path = os.path.join(server.dir, "db", "netmush.db")
+
+    if not os.path.isfile(path):
+        checks.check("LMDB: nothing to test", os.path.isdir(path + ".lmdb"))
+        return
+
+    client = god(server)
+    client.run("&NOTE me=kept")
+    client.run("@pcreate Zoe=Same12-pass")
+    client.close()
+    server.stop()
+    time.sleep(1)
+
+    # Files cannot become larger than this, as on a full disk
+    def limit():
+        signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (400000, 400000))
+
+    with open(os.path.join(server.dir, "output.log"), "ab") as out:
+        server.process = subprocess.Popen(["./netmush", "-d", server.config], cwd=server.dir, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
+                                          preexec_fn=limit, restore_signals=False)
+
+    checks.check("start with a limit", wait_for(lambda: accepts(server)))
+    client = god(server)
+
+    try:
+        for i in range(100):
+            client.run(f"think [set(me,A{i}:[repeat(abcdefgh,800)])]")
+    except Failure:
+        pass
+
+    checks.check("stopped by the write error", server.process.wait(TIMEOUT) != 0)
+    write_file(os.path.join(server.dir, "output.log"), "")
+    checks.check("damaged database refused", server.refuses_to_start([]))
+    text = read_file(os.path.join(server.dir, "output.log"))
+    checks.check("advice", "./netmush --load-flatfile netmush.db.FLAT" in text and os.path.join(server.dir, "backups") in text, repr(text[-900:]))
+
+    # Follow this advice
+    checks.check("advice: damaged file", f"mv {path} {path}.damaged" in text)
+    os.rename(path, path + ".damaged")
+    archives = sorted(glob.glob(os.path.join(server.dir, "backups", "*.txz")))
+    subprocess.run(["tar", "xf", archives[-1], "netmush.db.FLAT"], cwd=server.dir, check=True)
+    server.start(["--load-flatfile", "netmush.db.FLAT"])
+    client = god(server)
+    checks.check("database restored", "v=kept #" in client.run("think v=[v(NOTE)] [pmatch(Zoe)]"))
+    client.run("&NOTE me=later")
+    client.close()
+    server.stop()
+    server.start()
+    client = god(server)
+    checks.check("database works", "v=later" in client.run("think v=[v(NOTE)]"))
     client.close()
     server.stop()
 
@@ -3451,6 +3514,7 @@ TESTS = {
     "flatfile": test_flatfile,
     "formats": test_formats,
     "startup": test_startup,
+    "fulldisk": test_full_disk,
     "shutdown": test_shutdown,
     "mail": test_mail,
     "channels": test_channels,
