@@ -719,6 +719,154 @@ def test_search_classes(new_server, checks):
     server.stop()
 
 
+def test_command_forms(new_server, checks):
+    """How a command reads its switches and arguments, its hooks, and the commands made by @addcommand."""
+    server = new_server("forms", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\nlog bad_commands\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def run(client, command):
+        return client.run(command).rsplit("<done", 1)[0].replace("\r", "").strip("\n")
+
+    def equal(name, client, command, expected):
+        found = run(client, command)
+        checks.check(name, found == expected, repr(found))
+
+    # Switches
+    for command, expected in (("look/zork", "Unrecognized switch 'zork' for command 'look'."), ("think/zork x", "Command think does not take switches."),
+                              ("drop/quiet/zork x", "Unrecognized switch 'zork' for command 'drop'."), ("WHO/x", "Command who does not take switches."),
+                              ("examine/brief/full me", "Illegal combination of switches."), ("examine/debug me", "Permission denied."), ("@restart", "Permission denied.")):
+        equal(command, joe, command, expected)
+
+    # Arguments: evaluated or not, with braces, in two parts, in a list
+    joe.run("&n me=[add(1,1)]")
+    checks.check("attribute typed by a player", "N: [add(1,1)]" in run(joe, "examine me/n"), run(joe, "examine me/n"))
+    joe.run("@force/now me=&n me=\\[add(1,1)\\] [add(2,2)]")
+    checks.check("attribute set by @force", "N: 2 4" in run(joe, "examine me/n"), run(joe, "examine me/n"))
+    joe.run("&t me=&n me=[add(1,2)];think %0-%1;think {a;b}")
+    equal("arguments of @trigger", joe, "@trigger/now me/t=x y,{z,t}", "Set.\nx y-{z,t}\na;b\nTriggered.")
+    checks.check("attribute set by @trigger", "N: 3" in run(joe, "examine me/n"), run(joe, "examine me/n"))
+    equal("think", joe, "think  [add(1,2)]  {a  b}", "3 {a b}")
+    equal("@pemit", joe, "@pemit [lcstr(ME)]=[add(1,2)]=4", "3=4")
+    equal("@pemit without a text", joe, "@pemit me", "")
+    equal("say", joe, "say [add(1,2)]", 'You say "3"')
+    equal("say in @force", joe, "@force/now me=say [add(1,2)]", 'You say "3"')
+    equal("prefix", joe, '"hi  there', 'You say "hi there"')
+    equal("prefix pose", joe, ":waves", "Joe waves")
+
+    # Hooks
+    wizard.run("&before #1=[setq(0,changed)][pemit(%#,before %0)]")
+    wizard.run("&after #1=[pemit(%#,after %q0)]")
+    wizard.run("@hook/before @emit=#1/before")
+    wizard.run("@hook/after @emit=#1/after")
+    equal("hooks", joe, "@emit [setr(0,mine)] %q0", "before \nmine mine\nafter mine")
+    wizard.run("@hook/preserve @emit")
+    equal("hooks, registers kept", joe, "@emit [setr(0,mine)] %q0", "before \nmine mine\nafter mine")
+    wizard.run("@hook/private @emit")
+    equal("hooks, private registers", joe, "@emit [setr(0,mine)] %q0", "before \nmine mine\nafter ")
+    wizard.run("@hook/before @emit")
+    wizard.run("@hook/after @emit")
+    equal("hooks removed", joe, "@emit x", "x")
+
+    # Global restrictions
+    for flag, command, message in (("building", "@create Box", "Sorry, building is not allowed now."), ("interpret", "@wait 1=think x", "Sorry, queueing and triggering are not allowed now.")):
+        wizard.run(f"@disable {flag}")
+        equal(f"{flag} disabled", joe, command, message)
+        wizard.run(f"@enable {flag}")
+
+    # @addcommand
+    for name in ("One", "Two"):
+        wizard.run(f"@create {name}")
+        wizard.run(f"drop {name}")
+
+    one, two = (re.search(r"#\d+", wizard.run(f"think [num({name})]")).group(0) for name in ("One", "Two"))
+
+    def add(name, *attributes, switch=""):
+        """Make a command from (object, attribute, text)."""
+        wizard.run(f"@delcommand {name}")
+
+        for thing, attribute, text in attributes:
+            wizard.run(f"&{attribute} {thing}={text}")
+            wizard.run(f"@addcommand{switch} {name}={thing}/{attribute}")
+
+    add("foo", (one, "A", "$foo *:@pemit %#=A <%0> %!"), (two, "B", "$foo *:@pemit %#=B <%0> %!"))
+    both = f"B <a b> {two}\nA <a b> {one}"
+    joe.run("look")
+    equal("two attributes", joe, "foo a  b", both)
+    equal("not matched", joe, "foo", "")
+    equal("upper case", joe, "FOO x", f"B <x> {two}\nA <x> {one}")
+    wizard.run("@admin addcommands_match_blindly=no")
+    equal("not matched, told", joe, "foo", 'Huh?  (Type "help" for help.)')
+    checks.check("not matched, in the log", "Joe in Limbo entered: foo" in re.sub(r"\(#\d+\)", "", read_file(os.path.join(server.dir, "logs", "netmush.log"))))
+    wizard.run("@admin addcommands_match_blindly=yes")
+    wizard.run(f"@set {two}=STOP")
+    wizard.run("@admin addcommands_obey_stop=yes")
+    equal("STOP", joe, "foo x", f"B <x> {two}")
+    wizard.run("@admin addcommands_obey_stop=no")
+    equal("STOP not used", joe, "foo x", f"B <x> {two}\nA <x> {one}")
+    wizard.run("@admin addcommands_obey_stop=yes")
+    wizard.run(f"@lock/use {two}=#1")
+    wizard.run("@admin addcommands_obey_uselocks=no")
+    equal("UseLock not used", joe, "foo x", f"B <x> {two}")
+    wizard.run("@admin addcommands_obey_uselocks=yes")
+    equal("UseLock", joe, "foo x", f"A <x> {one}")
+
+    def allocations():
+        return int(re.search(r"Total: (\d+) raw allocations", wizard.run("@list raw_memory")).group(1))
+
+    before = allocations()
+
+    for _ in range(20):
+        joe.run("foo x")
+
+    checks.check("UseLock: memory freed", allocations() - before < 15, f"{allocations() - before} blocks lost by 20 commands")
+    wizard.run(f"@unlock/use {two}")
+    wizard.run(f"&B {two}")
+    equal("an attribute removed: the other one is run", joe, "foo x", f"A <x> {one}")
+    add("bar", (one, "C", "$bar*:@pemit %#=[setq(0,in)]C <%0> %!"), switch="/preserve")
+    joe_number = re.search(r"#\d+", joe.run("think [num(me)]")).group(0)
+    equal("/preserve", joe, "bar/sw/x y", f"C </sw/x y> {joe_number}")
+    equal("/preserve, for God", wizard, "bar x", f"C < x> {one}")
+    joe.run("&t me=think [setr(0,out)];bar x;think %q0")
+    equal("registers kept", joe, "@trigger/now me/t", f"out\nC < x> {joe_number}\nout\nTriggered.")
+    wizard.run(f"&R {one}=$^reg (\\d+) ([A-Z]+)$:@pemit %#=R <%0|%1|%2>")
+    wizard.run(f"@set {one}/R=regexp")
+    wizard.run(f"@addcommand reg={one}/R")
+    pattern = run(wizard, f"examine {one}/R")
+    equal("regexp", joe, "reg 12 ab", "R <reg 12 ab|12|ab>")
+    wizard.run(f"@set {one}/R=case")
+    equal("regexp, case", joe, "reg 12 ab", "")
+    equal("regexp, case matched", joe, "reg 12 AB", "R <reg 12 AB|12|AB>")
+    checks.check("pattern of the regexp", "\\d+" in pattern, pattern)
+
+    # In place of a command of the server
+    add("say", (one, "S", "$say *:@pemit %#=S <%0>"))
+    equal("say replaced", joe, "say hi", "S <hi>")
+    equal("__say", joe, "__say hi", 'You say "hi"')
+    wizard.run("@delcommand say")
+    equal("say again", joe, "say hi", 'You say "hi"')
+    add('"', (one, "Q", '$"*:@pemit %#=Q <%0>'))
+    equal("prefix replaced", joe, '"hi there', "Q <hi there>")
+    wizard.run('@delcommand "')
+    equal("prefix again", joe, '"hi there', 'You say "hi there"')
+
+    # A command whose softcode deletes it: only #1 can, so the attributes are on #1
+    for name, first, second, expected, after in (
+            ("itself", "$gone*:@delcommand gone;@pemit %#=gone <%0>", None, "gone < x>", 'Huh?  (Type "help" for help.)'),
+            ("all", "$gone*:@pemit %#=first", "$gone*:@delcommand gone;@pemit %#=second", "second", 'Huh?  (Type "help" for help.)'),
+            ("the next one", "$gone*:@pemit %#=first", "$gone*:@delcommand gone=#1/D1;@pemit %#=second", "second", "second"),
+            ("only itself", "$gone*:@pemit %#=first", "$gone*:@delcommand gone=#1/D2;@pemit %#=second", "second\nfirst", "first")):
+        add("gone", *[("#1", attribute, text) for attribute, text in (("D1", first), ("D2", second)) if text])
+        equal(f"deletes {name}", joe, "gone x", expected)
+        equal(f"deletes {name}: after", joe, "gone x", after)
+
+    checks.check("still the same server", server.process.poll() is None and "Restart finished" not in read_file(os.path.join(server.dir, "logs", "netmush.log")))
+    wizard.close()
+    joe.close()
+    server.stop()
+
+
 def test_substitutions(new_server, checks):
     """Every %-substitution, complete and cut short."""
     server = new_server("subst", start=False)
@@ -4890,6 +5038,7 @@ TESTS = {
     "examining": test_examine_command,
     "examineothers": test_examine_others,
     "searchclasses": test_search_classes,
+    "commandforms": test_command_forms,
     "substitutions": test_substitutions,
     "percentcolors": test_percent_colors,
     "align": test_align,
