@@ -8,6 +8,7 @@ its own port. The original directory is never modified.
 Tests:
     escapes      malformed ANSI escape sequences, before and after login
     colornumbers color numbers out of range, before and after login
+    colors       colors for each type of terminal, in attributes and in WHO
     malformed    random network input from many short connections
     passwords    old password formats, conversion, password changes
     connections  connections closed by QUIT, @boot or a piped command
@@ -380,6 +381,64 @@ def test_color_numbers(new_server, checks):
                     found = joe.run(command)
                     checks.check(f"{flag} {command[:60]!r}", f"[{kind};5;{number}m" not in found, repr(found))
                     alive(f"{flag} {command!r}")
+
+    for client in (wizard, joe):
+        client.close()
+
+    server.stop()
+
+
+def test_colors(new_server, checks):
+    """Color sequences that a client sends: on the screen of each type of terminal, in an attribute, and in WHO."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+    esc = "\x1b"
+    # Sent, with 16 colors, with 256 colors. With 24-bit colors, the text does not change.
+    screens = (
+        ("[1;31mab", "[31;1mab", "[38;5;1;1mab"),
+        ("[31;42mab\x1b[0mc", "[31;42mab\x1b[0mc", "[38;5;1;48;5;2mab\x1b[0mc"),
+        ("[97;107mab", "[97;107mab", "[38;5;15;48;5;15mab"),
+        ("[90mab", "[90mab", "[38;5;8mab"),
+        ("[4mab", "[4mab", "[4mab"),
+        ("[7;5mab", "[5;7mab", "[5;7mab"),
+        ("[38;2;10;200;30mab", "[92mab", "[38;5;40mab"),
+        ("[48;2;10;200;30mab", "[102mab", "[48;5;40mab"),
+        ("[38;5;208;48;5;17mab", "[91;44mab", "[38;5;208;48;5;17mab"),
+    )
+
+    for number, flag in enumerate(("ANSI", "COLOR256", "COLOR24BIT")):
+        joe.run(f"@set me={flag}")
+
+        for screen in screens:
+            expected = (screen[1], screen[2], screen[0])[number]
+            found = joe.run(f"think <{esc}{screen[0]}>")
+            checks.check(f"{flag} {screen[0]!r}", f"<{esc}{expected}>" in found, repr(found))
+
+    for flag in ("!COLOR24BIT", "!COLOR256", "!ANSI"):
+        joe.run(f"@set me={flag}")
+
+    for screen in screens:
+        found = joe.run(f"think <{esc}{screen[0]}>")
+        checks.check(f"no color {screen[0]!r}", "<ab" in found and esc not in found, repr(found))
+
+    # The colors are kept as substitutions in an attribute
+    for color, text in (("[1;31mab", "%x+<red>ab"), ("[31;42mab\x1b[0mc", "%x<red/green>ab%xnc"), ("[90mab", "%x<brightblack>ab")):
+        joe.run(f"&NOTE me={esc}{color}")
+        found = joe.run("think <[get(me/NOTE)]>")
+        checks.check(f"attribute {color!r}", f"<{text}>" in found, repr(found))
+
+    joe.run(f"@doing {esc}[31mred{esc}[0m-%xgleaf")
+
+    for flag, expected in (("!ANSI", "red-leaf"), ("ANSI", f"{esc}[31mred{esc}[0m-{esc}[32mleaf{esc}[0m"), ("COLOR24BIT", f"{esc}[38;2;128;0;0mred{esc}[0m-{esc}[38;2;0;128;0mleaf{esc}[0;39;49m")):
+        joe.run(f"@set me={flag}")
+        found = joe.run("WHO")
+        checks.check(f"@doing with {flag}", expected in found, repr(found))
+
+    # Without a color, the lines have the same width
+    lines = joe.run("think [ljust(%x<#123456>ab%xn,5,.)]|%r[center(%xhab%xn,6,.)]|")
+    checks.check("width of a colored text", re.sub(r"\x1b\[[0-9;]*m", "", lines).startswith("ab...|\r\n..ab..|"), repr(lines))
 
     for client in (wizard, joe):
         client.close()
@@ -3169,6 +3228,7 @@ def regression_test(config, telnet=False):
 TESTS = {
     "escapes": test_escapes,
     "colornumbers": test_color_numbers,
+    "colors": test_colors,
     "malformed": test_malformed,
     "passwords": test_passwords,
     "connections": test_connections,
