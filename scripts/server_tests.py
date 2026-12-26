@@ -2425,14 +2425,46 @@ def test_inheritance(new_server, checks):
     joe.run("&AFTER Case=")
     everything("after a new attribute")
 
-    for client in (wizard, joe, ann):
+    # The longest text keeps its last characters when it gets flags or another owner
+    for name in ("Big", "Bigger"):
+        run(joe, f"@create {name}", "created")
+        run(joe, f"think <[set({name},TEXT:[repeat(x,16384)])]>", "<>")
+
+    size = int(re.search(r"<(\d+)>", joe.run("think <[strlen(get(Big/TEXT))]>")).group(1))
+    checks.check("size of the longest text", size > 16370, str(size))
+    run(joe, "@set Big/TEXT=now", "Set.")
+    run(joe, "@set Big/TEXT=visual", "Set.")
+    run(joe, "@set Bigger/TEXT=no_name", "Set.")
+    run(joe, "@chown Bigger/TEXT=*Ann")
+
+    def longest(title):
+        found = joe.run("think <[strlen(get(Big/TEXT))]|[strlen(get(Bigger/TEXT))]>")
+        checks.check(f"longest text {title}", f"<{size}|{size}>" in found, repr(found))
+
+    longest("with flags")
+
+    for client in (joe, ann):
         client.close()
 
-    server.stop()
+    text = dump_flatfile(server, wizard)
     server.start()
     joe = Client(server, ("Joe", "Same12-pass"))
     joe.run("think ready")
     everything("after a restart")
+    longest("after a restart")
+    joe.close()
+    server.stop()
+
+    path = os.path.join(server.dir, "long.flat")
+
+    with open(path, "w", encoding="latin-1", newline="") as f:
+        f.write(text)
+
+    server.start(["--load-flatfile", path])
+    joe = Client(server, ("Joe", "Same12-pass"))
+    joe.run("think ready")
+    everything("after a flatfile")
+    longest("after a flatfile")
     joe.close()
     server.stop()
 
@@ -2807,10 +2839,11 @@ def test_objects(new_server, checks):
 
 def test_listings(new_server, checks):
     """@list, and the settings that change the permissions and aliases of commands and attributes."""
-    server = new_server("main", start=False)
+    server = new_server("main_with_a_long_directory_name_for_the_help_files_0123456789", start=False)
     write_file(server.config, read_file(server.config) + "\nmodule api\nmodule mail\ncommand_quota_max 100000\nfind_money_chance 0\nattr_type _SEEN_* visual\n"
                "alias census @stats/all\nalias numbers @stats\nkill_min_cost 20\nkill_max_cost 20\nkill_guarantee_cost 100\n")
     server.start()
+    checks.check("no duplicate in the installed aliases", "already exists" not in read_file(os.path.join(server.dir, "output.log")))
     wizard, joe = players(server, "Joe")
 
     def run(client, command, *texts, without=()):
@@ -2818,6 +2851,7 @@ def test_listings(new_server, checks):
         checks.check(command[:80], all(text in found for text in texts) and not any(text in found for text in without), repr(found[-300:]))
 
     wizard.run("give/quiet *Joe=100000")
+    run(joe, "help say", "See also: pose, @emit")
     # Something to count in @list memory
     run(wizard, "&NOTE me=x", "Set.")
     wizard.run("think [setx(a,b)][push(me,x)][gridmake(2,2)][gridset(1,1,z)][structure(st,a b,i i,1 2)][construct(in,st)]")
@@ -2854,6 +2888,7 @@ def test_listings(new_server, checks):
         "process": ("Process ID:", "Time used:", "Descs available:"),
         "raw_memory": ("raw allocations",),
         "site_information": ("IP Prefix",),
+        "textfiles": ("\nhelp  ", "\nwizhelp  ", "\nmushman  "),
         "user_attributes": ("User-Defined Attributes", "NOTE  ", "1 attributes, next="),
     }
 
@@ -2864,6 +2899,10 @@ def test_listings(new_server, checks):
         run(wizard, f"@list {option}", *texts)
         run(joe, f"@list {option}", "Permission denied.")
 
+    found = wizard.run("@list default_flags")
+    checks.check("default flags", re.search(r"(?m)^Rooms +R\r?$", found) and re.search(r"(?m)^Things *\r?$", found), repr(found))
+    raw, size = re.search(r"Max res memory: +(\d+) raw +(\d+) bytes", wizard.run("@list process")).groups()
+    checks.check("maximum memory", int(size) == int(raw) * (1 if sys.platform == "darwin" else 1024), f"{raw} {size}")
     run(wizard, "@list params", "Guest Char", "Freelist", "Timeslice", "Idle Check")
     run(joe, "@list params", without=("Guest Char", "Freelist", "Timeslice"))
     run(joe, "@list commands", without=(" @admin ",))
@@ -2897,6 +2936,7 @@ def test_listings(new_server, checks):
     run(wizard, "@admin attr_access=Sex !wizard", "Set.")
     run(joe, "@sex me=x", "Set.")
     run(wizard, "@admin attr_access=zork wizard", "Attribute zork not found")
+    run(wizard, "@admin attr_access=NOTE wizard", "NOTE is not a built-in attribute", without=("Set.",))
     run(wizard, "@admin attr_type=_lock_* wizard", "Set.")
     run(joe, "&_LOCK_X me=x", "Permission denied.")
     run(joe, "@list attr_types", "_LOCK_*", "wizard")
@@ -2914,7 +2954,21 @@ def test_listings(new_server, checks):
                           ("one @stats/zork", "Switch @stats/zork not found"), ("one score/x", "Switch score/x not found"), ("__one score", "would cause @addcommand conflict")):
         run(wizard, f"@admin alias={value}", answer)
 
+    # A name that is used keeps its command
+    for value in ("mine @stats/all", "mine score", "numbers score", "say pose", "say @stats/me"):
+        name = value.split()[0]
+        run(wizard, f"@admin alias={value}", f"Command {name} already exists", without=("Set.",))
+
+    run(wizard, "@admin alias=numbers @stats", "Set.")
+    run(wizard, "@admin alias=mine @stats/me", "Set.")
+    run(joe, "mine", "2 objects = ")
+    run(joe, "say hello", 'You say "hello"')
+
     # The costs that depend on other settings
+    wizard.run("@admin quotas=yes")
+    wizard.run("@admin thing_quota=7")
+    checks.check("quota of a thing", re.search(r"Creating Thing +\d+ +\d+ +7 ", wizard.run("@list costs")), repr(wizard.run("@list costs")[:900]))
+    wizard.run("@admin quotas=no")
     for setting, line in (("sacrifice_factor=1", "Creation Cost"), ("sacrifice_adjust=5", "Creation Cost + 5"), ("sacrifice_factor=3", "(Creation Cost / 3) + 5"),
                           ("sacrifice_adjust=-5", "(Creation Cost / 3) - 5"), ("sacrifice_adjust=0", "Creation Cost / 3"), ("clone_copies_cost=yes", "Value Original Object"),
                           ("kill_max_cost=50", "Guaranted Kill Success")):

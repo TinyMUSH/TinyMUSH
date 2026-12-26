@@ -70,9 +70,31 @@ char *atr_encode(char *iattr, dbref thing, dbref owner, int flags, int atr)
         owner = Owner(thing);
     }
 
-    attr = XMALLOC(LBUF_SIZE, "attr");
-    XSNPRINTF(attr, LBUF_SIZE, "%c%d:%d:%s", ATR_INFO_CHAR, owner, flags, iattr);
+    size_t size = strlen(iattr) + ATR_INFO_SIZE + 1;
+    attr = XMALLOC(size, "attr");
+    XSNPRINTF(attr, size, "%c%d:%d:%s", ATR_INFO_CHAR, owner, flags, iattr);
     return (attr);
+}
+
+/**
+ * @brief Copy the text of an attribute to a buffer of LBUF_SIZE
+ *
+ * @param dest Buffer
+ * @param text Text, that may come from a flatfile and be longer than the buffer
+ * @return int Length of the copy
+ */
+static int copy_text(char *dest, const char *text)
+{
+    size_t len = strlen(text);
+
+    if (len >= LBUF_SIZE)
+    {
+        len = LBUF_SIZE - 1;
+    }
+
+    XMEMCPY(dest, text, len);
+    dest[len] = '\0';
+    return (int)len;
 }
 
 /**
@@ -136,8 +158,7 @@ void atr_decode(char *iattr, char *oattr, dbref thing, dbref *owner, int *flags,
 
             if (oattr)
             {
-                *alen = strlen(iattr);
-                XMEMCPY(oattr, iattr, (size_t)(*alen) + 1);
+                *alen = copy_text(oattr, iattr);
             }
 
             return;
@@ -165,9 +186,10 @@ void atr_decode(char *iattr, char *oattr, dbref thing, dbref *owner, int *flags,
 
             if (oattr)
             {
-                *alen = strlen(iattr);
-                XMEMCPY(oattr, iattr, (size_t)(*alen) + 1);
+                *alen = copy_text(oattr, iattr);
             }
+
+            return;
         }
 
         /**
@@ -176,8 +198,7 @@ void atr_decode(char *iattr, char *oattr, dbref thing, dbref *owner, int *flags,
          */
         if (oattr)
         {
-            *alen = strlen(cp);
-            XMEMCPY(oattr, cp, (size_t)(*alen) + 1);
+            *alen = copy_text(oattr, cp);
         }
 
         if (*owner == NOTHING)
@@ -196,8 +217,7 @@ void atr_decode(char *iattr, char *oattr, dbref thing, dbref *owner, int *flags,
 
         if (oattr)
         {
-            *alen = strlen(iattr);
-            XMEMCPY(oattr, iattr, (size_t)(*alen) + 1);
+            *alen = copy_text(oattr, iattr);
         }
     }
 }

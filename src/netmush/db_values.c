@@ -229,7 +229,8 @@ void putlong(FILE *f, long l)
  */
 char *getstring(FILE *f, bool new_strings)
 {
-    char *buf = XMALLOC(LBUF_SIZE, "buf");
+    /* Room for the owner and flags that atr_encode() puts before a text */
+    char *buf = XMALLOC(LBUF_SIZE + ATR_INFO_SIZE, "buf");
     char *p = buf, *ret = NULL;
     int lastc = 0, c = fgetc(f);
 

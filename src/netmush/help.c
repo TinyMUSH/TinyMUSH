@@ -305,7 +305,7 @@ int helpindex_read(HASHTAB *htab, char *filename)
 void helpindex_load(dbref player)
 {
 	int i;
-	char *buf = XMALLOC(SBUF_SIZE + 8, "buf");
+	char *buf = XMALLOC(MBUF_SIZE + 8, "buf");
 
 	if (!mushstate.hfiletab)
 	{
@@ -470,7 +470,7 @@ void help_write(dbref player, char *topic, HASHTAB *htab, char *filename, int ev
 
 void help_helper(dbref player, int hf_num, int eval, char *topic, char *buff, char **bufc)
 {
-	char *tbuf = XMALLOC(SBUF_SIZE + 8, "tbuf");
+	char *tbuf = XMALLOC(MBUF_SIZE + 8, "tbuf");
 	char *tname = XMALLOC(LBUF_SIZE, "tname");
 	char *p, *q, *line, *result, *str, *bp;
 	struct help_entry *htab_entry;
@@ -595,7 +595,7 @@ void help_helper(dbref player, int hf_num, int eval, char *topic, char *buff, ch
 
 void do_help(dbref player, dbref cause, int key, char *message)
 {
-	char *tbuf = XMALLOC(SBUF_SIZE + 8, "tbuf");
+	char *tbuf = XMALLOC(MBUF_SIZE + 8, "tbuf");
 	int hf_num;
 	hf_num = key & ~HELP_RAWHELP;
 

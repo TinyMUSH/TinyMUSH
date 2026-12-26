@@ -96,16 +96,6 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 
 ## Trouvé en chemin, à corriger à part
 
-Bogues, chacun avec un test :
-
-- `list_textfiles()` (`command_stats.c`) : `@list textfiles` affiche le nom des fichiers d'aide à partir d'un texte déjà libéré.
-- `cf_attr_access()` (`command_conf.c`) : `attr_access` répond « Set. » pour un attribut créé par un joueur, mais modifie une copie : rien ne change.
-- `cf_cmd_alias()` (`command_conf.c`) : un alias qui existe déjà n'est pas remplacé, et la réponse est quand même « Set. ».
-- `list_costs()` (`command_admin.c`) : le quota affiché pour un objet est celui d'une sortie.
-- `list_process()` (`command_stats.c`) : la mémoire maximale est quatre fois trop grande en octets, car Linux la donne en Kio et non en pages.
-- `list_df_flags()` (`command_admin.c`) : un « R » de trop devant chaque liste de drapeaux par défaut.
-- `atr_encode()` (`db_attributes.c`) : un attribut de plus de 16 370 caractères environ perd les derniers, une douzaine au plus, quand il reçoit un drapeau ou un autre propriétaire. Vérifié.
-
 Code inutilisé, à retirer dans un commit à part : `efo_convert()` (`db_upgrade.c`), `do_dbclean()` (`vattr.c`), `strip_mush_codes()` (`net_who.c`), et `edit_string_ansi` et `list_nhashstat`, déclarées mais jamais définies.
 
 ## À laisser tel quel, sauf besoin précis

@@ -83,7 +83,7 @@ CF_Result cf_add_helpfile(dbref player, char *confcmd, char *str, bool is_raw)
 
 	fclose(fp);
 
-	if (strlen(fpath) > SBUF_SIZE)
+	if (strlen(fpath) > MBUF_SIZE)
 	{
 		cf_log(player, "CNF", "SYNTX", confcmd, "Helpfile %s filename too long", fcmd);
 		XFREE(newstr);

@@ -615,16 +615,10 @@ char *decode_flags(dbref player, FLAGSET flagset)
 {
     char *buf, *bp;
     FLAGENT *fp;
-    int flagtype;
     FLAG fv;
 
+    /* A flag set has no type: the caller writes its letter */
     buf = XMALLOC(SBUF_SIZE, "bp");
-    flagtype = (flagset.word1 & TYPE_MASK);
-
-    if (object_types[flagtype].lett != ' ')
-    {
-        XSTRCCAT(buf, object_types[flagtype].lett);
-    }
 
     for (fp = gen_flags; fp->flagname; fp++)
     {
