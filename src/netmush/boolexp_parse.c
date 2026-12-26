@@ -258,12 +258,10 @@ static inline BOOLEXP *_boolexp_parse_L(char **pBuf, dbref parse_player, bool pa
 
 				b->thing = (int)strtol(&buf[1], NULL, 10);
 
-				if (!Good_obj(b->thing))
-				{
-					XFREE(buf);
-					boolexp_free(b);
-					return TRUE_BOOLEXP;
-				}
+				/*
+				 * The object may have been destroyed. Keep its number: nobody
+				 * can be or carry it. Refusing it here would open the lock.
+				 */
 			}
 			else
 			{

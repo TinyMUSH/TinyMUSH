@@ -1044,6 +1044,50 @@ def test_grids(new_server, checks):
     server.stop()
 
 
+def test_destroyed_keys(new_server, checks):
+    """The locks that name an object which was destroyed stay closed, also after a restart of the server."""
+    server = new_server("destroyedkeys", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+    number = {}
+
+    for name in ("Key", "Is", "Carry", "Owner", "Plain", "Not", "Or", "And", "Indirect"):
+        wizard.run(f"@create {name}")
+        number[name] = re.search(r"#\d+", wizard.run(f"think [num({name})]")).group(0)
+
+    locks = {"Plain": ("Key", 0), "Is": ("=Key", 0), "Carry": ("+Key", 0), "Owner": ("$Key", 0), "Not": ("!Key", 1), "Or": ("Key|*Joe", 1), "And": ("Key&*Joe", 0), "Indirect": ("@Key", 0)}
+
+    for name, (lock, _) in locks.items():
+        wizard.run(f"@lock {name}={lock}")
+
+    def passes(moment):
+        for name, (lock, expected) in locks.items():
+            found = wizard.run(f"think <[elock({number[name]},*Joe)]>")
+            checks.check(f"{lock}, {moment}", f"<{expected}>" in found, repr(found))
+
+    wizard.run("give *Joe=1")
+    wizard.run("@destroy/instant Key")
+    passes("destroyed")
+    found = wizard.run("examine Plain")
+    checks.check("examine", "UNLOCKED" not in found and number["Key"] in found, repr(found))
+    found = wizard.run("think <[lock(Plain)]> <[lock(Or)]>")
+    checks.check("lock()", f"<{number['Key']}>" in found and f"<{number['Key']}|*Joe>" in found, repr(found))
+    checks.check("@decompile", number["Key"] in wizard.run("@decompile Plain"))
+    wizard.run("@dbck")
+    passes("after @dbck")
+    joe.close()
+    wizard.close()
+    server.stop()
+    server.start()
+    wizard, joe = god(server), None
+    passes("after a restart")
+    wizard.run("@unlock Plain")
+    checks.check("@unlock", "<1>" in wizard.run(f"think <[elock({number['Plain']},*Joe)]>"))
+    wizard.close()
+    server.stop()
+
+
 def test_substitutions(new_server, checks):
     """Every %-substitution, complete and cut short."""
     server = new_server("subst", start=False)
@@ -5219,6 +5263,7 @@ TESTS = {
     "wildcards": test_wildcards,
     "memorylist": test_memorylist,
     "grids": test_grids,
+    "destroyedkeys": test_destroyed_keys,
     "substitutions": test_substitutions,
     "percentcolors": test_percent_colors,
     "align": test_align,
