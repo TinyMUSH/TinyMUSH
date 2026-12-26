@@ -204,472 +204,362 @@ void exam_wildattrs(dbref player, dbref thing, int do_parent, int is_special)
 	}
 }
 
+/** @brief Show an object after a title, such as `Home: Limbo(#0R)`. */
+static void _examine_object(dbref player, const char *title, dbref thing)
+{
+	char *name = unparse_object(player, thing, 0);
+
+	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s: %s", title, name);
+	XFREE(name);
+}
+
+/** @brief Show a title, then the objects of a list. */
+static void _examine_list(dbref player, const char *title, dbref first)
+{
+	notify(player, title);
+
+	for (dbref thing = first; (thing != NOTHING) && (Next(thing) != thing); thing = Next(thing))
+	{
+		char *name = unparse_object(player, thing, 0);
+
+		notify(player, name);
+		XFREE(name);
+	}
+}
+
+/** @brief Show the exits of a room, a thing or a player. */
+static void _examine_exits(dbref player, dbref thing)
+{
+	if (Exits(thing) != NOTHING)
+	{
+		_examine_list(player, "Exits:", Exits(thing));
+	}
+	else
+	{
+		notify(player, "No exits.");
+	}
+}
+
+/** @brief Show who owns an object, for a player who cannot see more. */
+static void _examine_owner(dbref player, dbref thing)
+{
+	if (mushconf.read_rem_name)
+	{
+		/* Name() may use the same buffer for both names */
+		char *name = XSTRDUP(Name(thing), "name");
+
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s is owned by %s", name, Name(Owner(thing)));
+		XFREE(name);
+	}
+	else
+	{
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Owned by %s", Name(Owner(thing)));
+	}
+}
+
+/**
+ * @brief Find the object to examine. For `object/attribute`, show the attributes.
+ *
+ * @return The object, or NOTHING when there is nothing more to do
+ */
+static dbref _examine_find(dbref player, char *name, int do_parent, int is_special)
+{
+	dbref thing = NOTHING;
+
+	if (!name || !*name)
+	{
+		return Location(player);
+	}
+
+	olist_push();
+	bool attributes = parse_attrib_wild(player, name, &thing, do_parent, 1, 0, 1);
+
+	if (attributes)
+	{
+		exam_wildattrs(player, thing, do_parent, is_special);
+	}
+
+	olist_pop();
+
+	if (attributes)
+	{
+		return NOTHING;
+	}
+
+	init_match(player, name, NOTYPE);
+	match_everything(MAT_EXIT_PARENTS);
+	thing = noisy_match_result();
+	return Good_obj(thing) ? thing : NOTHING;
+}
+
+/** @brief Show the name, number and flags of an object. */
+static void _examine_header(dbref player, dbref thing)
+{
+	char *text = unparse_object(player, thing, 0);
+
+	notify(player, text);
+	XFREE(text);
+
+	if (mushconf.ex_flags)
+	{
+		text = flag_description(player, thing);
+		notify(player, text);
+		XFREE(text);
+	}
+}
+
+/** @brief Show the description of an object, if the player is near enough. */
+static void _examine_description(dbref player, dbref thing, int control, int is_special)
+{
+	dbref aowner = NOTHING;
+	int aflags = 0, alen = 0;
+
+	if (!control && !mushconf.read_rem_desc && !nearby(player, thing))
+	{
+		notify(player, "<Too far away to get a good look>");
+		return;
+	}
+
+	char *text = atr_get(thing, A_DESC, &aowner, &aflags, &alen);
+
+	if (*text)
+	{
+		if (Examinable(player, thing) || (aowner == Owner(player)))
+		{
+			view_atr(player, thing, atr_num(A_DESC), text, aowner, aflags, 1, is_special);
+		}
+		else
+		{
+			show_desc(player, thing, 0);
+		}
+	}
+
+	XFREE(text);
+}
+
+/** @brief Show the owner, the lock and the money of an object. */
+static void _examine_key(dbref player, dbref thing)
+{
+	dbref aowner = NOTHING;
+	int aflags = 0, alen = 0;
+	char *text = atr_get(thing, A_LOCK, &aowner, &aflags, &alen);
+	/* No lock gives TRUE_BOOLEXP, shown as *UNLOCKED* */
+	BOOLEXP *lock = boolexp_parse(player, text, 1);
+	char *key = unparse_boolexp(player, lock);
+	char *coins = XSTRDUP(mushconf.many_coins, "coins");
+
+	*coins = toupper(*coins);
+	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Owner: %s  Key: %s %s: %d", Name(Owner(thing)), key, coins, Pennies(thing));
+	XFREE(coins);
+	XFREE(key);
+	boolexp_free(lock);
+	XFREE(text);
+}
+
+/** @brief Write a date. The text is empty if the date is wrong. */
+static bool _examine_date(time_t date, char *text, size_t size)
+{
+	struct tm tm;
+
+	*text = '\0';
+	return localtime_r(&date, &tm) && (strftime(text, size, "%a %b %d %H:%M:%S %Y", &tm) > 0);
+}
+
+/** @brief Show the dates of an object. */
+static void _examine_dates(dbref player, dbref thing, time_t access_time)
+{
+	char date[26], accessed[26];
+
+	if (_examine_date(CreateTime(thing), date, sizeof(date)))
+	{
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Created: %s", date);
+	}
+
+	_examine_date(access_time, accessed, sizeof(accessed));
+
+	if (_examine_date(ModTime(thing), date, sizeof(date)))
+	{
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Accessed: %s    Modified: %s", accessed, date);
+	}
+}
+
+/** @brief Show the zone, the parent and the powers of an object. */
+static void _examine_relations(dbref player, dbref thing)
+{
+	if (mushconf.have_zones)
+	{
+		_examine_object(player, "Zone", Zone(thing));
+	}
+
+	if (Parent(thing) != NOTHING)
+	{
+		_examine_object(player, "Parent", Parent(thing));
+	}
+
+	char *powers = power_description(player, thing);
+
+	notify(player, powers);
+	XFREE(powers);
+}
+
+/** @brief Show what an object contains and where it leads, for a player who controls it. */
+static void _examine_places(dbref player, dbref thing)
+{
+	dbref loc = Location(thing);
+
+	if (Contents(thing) != NOTHING)
+	{
+		_examine_list(player, "Contents:", Contents(thing));
+	}
+
+	switch (Typeof(thing))
+	{
+	case TYPE_ROOM:
+		_examine_exits(player, thing);
+
+		if (Dropto(thing) != NOTHING)
+		{
+			_examine_object(player, "Dropped objects go to", Dropto(thing));
+		}
+
+		break;
+
+	case TYPE_THING:
+	case TYPE_PLAYER:
+		_examine_exits(player, thing);
+		_examine_object(player, "Home", Home(thing));
+
+		/* The location, if the player can link to it */
+		if ((loc != NOTHING) && (Examinable(player, loc) || Examinable(player, thing) || Linkable(player, loc)))
+		{
+			_examine_object(player, "Location", loc);
+		}
+
+		break;
+
+	case TYPE_EXIT:
+		_examine_object(player, "Source", Exits(thing));
+
+		if (loc == NOTHING)
+		{
+			notify(player, "Destination: *UNLINKED*");
+		}
+		else
+		{
+			_examine_object(player, "Destination", loc);
+		}
+
+		break;
+
+	default:
+		break;
+	}
+}
+
+/** @brief Show the contents and exits that a player who does not control the object can see. */
+static void _examine_visible_places(dbref player, dbref thing)
+{
+	if (Opaque(thing) || !nearby(player, thing))
+	{
+		return;
+	}
+
+	if (Has_contents(thing))
+	{
+		look_contents(player, thing, "Contents:", CONTENTS_REMOTE);
+	}
+
+	if (!isExit(thing))
+	{
+		look_exits(player, thing, "Obvious exits:");
+	}
+}
+
+/**
+ * @brief The examine command.
+ *
+ * @param player DBref of the player
+ * @param cause  DBref of the enactor
+ * @param key    Switches (EXAM_*)
+ * @param name   Object, or object/attributes. Without a name, the location of the player
+ */
 void do_examine(dbref player, dbref cause, int key, char *name)
 {
-	dbref thing = NOTHING, content = NOTHING, exit = NOTHING, aowner = NOTHING, loc = NOTHING;
-	char savec = '\0';
-	char *temp = NULL, *buf = NULL, *buf2 = NULL;
-	char *timebuf = NULL;
-	BOOLEXP *bexp = NULL;
-	int control = 0, aflags = 0, alen = 0, do_parent = 0, is_special = 0;
-	time_t save_access_time = 0;
-	char created_str[26] = {0}, accessed_str[26] = {0}, modified_str[26] = {0};
-	struct tm tm_created = {0}, tm_accessed = {0}, tm_modified = {0};
+	int do_parent = key & EXAM_PARENT;
+	int is_special = (key & EXAM_PAIRS) ? 2 : (key & EXAM_PRETTY) ? 1 : 0;
 
-	/*
-	 * This command is pointless if the player can't hear.
-	 */
-
+	/* This command is pointless if the player can't hear. */
 	if (!Hearer(player))
 	{
 		return;
 	}
 
-	timebuf = XMALLOC(32, "timebuf");
-	if (!timebuf)
+	dbref thing = _examine_find(player, name, do_parent, is_special);
+
+	if (thing == NOTHING)
 	{
 		return;
 	}
 
-	do_parent = key & EXAM_PARENT;
-	is_special = 0;
-
-	if (key & EXAM_PRETTY)
-	{
-		is_special = 1;
-	}
-
-	if (key & EXAM_PAIRS)
-	{
-		is_special = 2;
-	}
-
-	thing = NOTHING;
-
-	if (!name || !*name)
-	{
-		if ((thing = Location(player)) == NOTHING)
-		{
-			XFREE(timebuf);
-			return;
-		}
-	}
-	else
-	{
-		/*
-		 * Check for obj/attr first.
-		 */
-		olist_push();
-
-		if (parse_attrib_wild(player, name, &thing, do_parent, 1, 0, 1))
-		{
-			exam_wildattrs(player, thing, do_parent, is_special);
-			olist_pop();
-			XFREE(timebuf);
-			return;
-		}
-
-		olist_pop();
-		/*
-		 * Look it up
-		 */
-		init_match(player, name, NOTYPE);
-		match_everything(MAT_EXIT_PARENTS);
-		thing = noisy_match_result();
-
-		if (!Good_obj(thing))
-		{
-			XFREE(timebuf);
-			return;
-		}
-	}
-
-	/*
-	 * We have to save our access time, because the very act of
-	 * * trying to examine the object will have touched it.
-	 */
-	save_access_time = AccessTime(thing);
-
-	/*
-	 * Check for the /debug switch
-	 */
+	/* Examining the object changes its access time: keep the one before. */
+	time_t access_time = AccessTime(thing);
 
 	if (key & EXAM_DEBUG)
 	{
-		if (!Examinable(player, thing))
-		{
-			notify_quiet(player, NOPERM_MESSAGE);
-		}
-		else
+		if (Examinable(player, thing))
 		{
 			debug_examine(player, thing);
 		}
+		else
+		{
+			notify_quiet(player, NOPERM_MESSAGE);
+		}
 
-		XFREE(timebuf);
 		return;
 	}
 
-	control = (Examinable(player, thing) || Link_exit(player, thing));
+	int control = (Examinable(player, thing) || Link_exit(player, thing));
 
-	if (control && !(key & EXAM_OWNER))
+	if ((key & EXAM_OWNER) || (!control && !(key & (EXAM_BRIEF | EXAM_LONG)) && !mushconf.exam_public))
 	{
-		buf2 = unparse_object(player, thing, 0);
-		if (buf2)
-		{
-			notify(player, buf2);
-			XFREE(buf2);
-		}
-
-		if (mushconf.ex_flags)
-		{
-			buf2 = flag_description(player, thing);
-			if (buf2)
-			{
-				notify(player, buf2);
-				XFREE(buf2);
-			}
-		}
-	}
-	else
-	{
-		if ((key & EXAM_OWNER) || (!(key & (EXAM_BRIEF | EXAM_LONG)) && !mushconf.exam_public))
-		{
-			if (mushconf.read_rem_name)
-			{
-				buf2 = XMALLOC(LBUF_SIZE, "buf2");
-				if (buf2)
-				{
-					XSTRCPY(buf2, Name(thing));
-					notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s is owned by %s", buf2, Name(Owner(thing)));
-					XFREE(buf2);
-				}
-			}
-			else
-			{
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Owned by %s", Name(Owner(thing)));
-			}
-
-			XFREE(timebuf);
-			return;
-		}
-	}
-
-	temp = XMALLOC(LBUF_SIZE, "temp");
-	if (!temp)
-	{
-		XFREE(timebuf);
+		_examine_owner(player, thing);
 		return;
-	}
-
-	if (control || mushconf.read_rem_desc || nearby(player, thing))
-	{
-		temp = atr_get_str(temp, thing, A_DESC, &aowner, &aflags, &alen);
-
-		if (temp && *temp)
-		{
-			if (Examinable(player, thing) || (aowner == Owner(player)))
-			{
-				view_atr(player, thing, atr_num(A_DESC), temp, aowner, aflags, 1, is_special);
-			}
-			else
-			{
-				show_desc(player, thing, 0);
-			}
-		}
-	}
-	else
-	{
-		notify(player, "<Too far away to get a good look>");
 	}
 
 	if (control)
 	{
-		/*
-		 * print owner, key, and value
-		 */
-		savec = mushconf.many_coins[0];
-		mushconf.many_coins[0] = (islower(savec) ? toupper(savec) : savec);
-		buf2 = atr_get(thing, A_LOCK, &aowner, &aflags, &alen);
-		// An empty lock or NULL lock still constitutes a valid lock (meaning the thing is unlocked)
-		// The parser can handle these cases and correctly returns TRUE_BOOLEXP (aka NULL), thus no null check is required here.
-		bexp = boolexp_parse(player, buf2, 1);
-		// A NULL boolexp is a valid boolexp (meaning the thing has no lock); the unparser can safely handle those, thus no null check is required here.
-		buf = unparse_boolexp(player, bexp);
-		if (buf)
-		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Owner: %s  Key: %s %s: %d", Name(Owner(thing)), buf, mushconf.many_coins, Pennies(thing));
-			XFREE(buf);
-		}
-		boolexp_free(bexp);
-		XFREE(buf2);
-		mushconf.many_coins[0] = savec;
-		if (localtime_r(&CreateTime(thing), &tm_created) != NULL)
-		{
-			if (strftime(created_str, sizeof(created_str), "%a %b %d %H:%M:%S %Y", &tm_created) > 0)
-			{
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Created: %s", created_str);
-			}
-		}
-		if (localtime_r(&save_access_time, &tm_accessed) != NULL)
-		{
-			if (strftime(accessed_str, sizeof(accessed_str), "%a %b %d %H:%M:%S %Y", &tm_accessed) > 0)
-			{
-				if (timebuf)
-				{
-					XSTRCPY(timebuf, accessed_str);
-				}
-			}
-		}
-		if (localtime_r(&ModTime(thing), &tm_modified) != NULL)
-		{
-			if (strftime(modified_str, sizeof(modified_str), "%a %b %d %H:%M:%S %Y", &tm_modified) > 0)
-			{
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Accessed: %s    Modified: %s", timebuf, modified_str);
-			}
-		}
-
-		/*
-		 * Print the zone
-		 */
-
-		if (mushconf.have_zones)
-		{
-			buf2 = unparse_object(player, Zone(thing), 0);
-			if (buf2)
-			{
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Zone: %s", buf2);
-				XFREE(buf2);
-			}
-		}
-
-		/*
-		 * print parent
-		 */
-		loc = Parent(thing);
-
-		if (loc != NOTHING)
-		{
-			buf2 = unparse_object(player, loc, 0);
-			if (buf2)
-			{
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Parent: %s", buf2);
-				XFREE(buf2);
-			}
-		}
-
-		/*
-		 * Show the powers
-		 */
-		buf2 = power_description(player, thing);
-		if (buf2)
-		{
-			notify(player, buf2);
-			XFREE(buf2);
-		}
+		_examine_header(player, thing);
 	}
 
-	for (MODULE *cam__mp = mushstate.modules_list; cam__mp != NULL; cam__mp = cam__mp->next)
+	_examine_description(player, thing, control, is_special);
+
+	if (control)
 	{
-		if (cam__mp->examine)
+		_examine_key(player, thing);
+		_examine_dates(player, thing, access_time);
+		_examine_relations(player, thing);
+	}
+
+	for (MODULE *mp = mushstate.modules_list; mp != NULL; mp = mp->next)
+	{
+		if (mp->examine)
 		{
-			(*(cam__mp->examine))(player, cause, thing, control, key);
+			(*(mp->examine))(player, cause, thing, control, key);
 		}
 	}
 
-	if (!((key & EXAM_OWNER) || (key & EXAM_BRIEF)))
+	if (!(key & EXAM_BRIEF))
 	{
 		look_atrs(player, thing, do_parent, is_special);
 	}
 
-	/*
-	 * show him interesting stuff
-	 */
-
 	if (control)
 	{
-		/*
-		 * Contents
-		 */
-		if (Contents(thing) != NOTHING)
-		{
-			notify(player, "Contents:");
-			for (content = Contents(thing); (content != NOTHING) && (Next(content) != content); content = Next(content))
-			{
-				buf2 = unparse_object(player, content, 0);
-				if (buf2)
-				{
-					notify(player, buf2);
-					XFREE(buf2);
-				}
-			}
-		}
-
-		/*
-		 * Show stuff that depends on the object type
-		 */
-
-		switch (Typeof(thing))
-		{
-		case TYPE_ROOM:
-
-			/*
-			 * tell him about exits
-			 */
-			if (Exits(thing) != NOTHING)
-			{
-				notify(player, "Exits:");
-				for (exit = Exits(thing); (exit != NOTHING) && (Next(exit) != exit); exit = Next(exit))
-				{
-					buf2 = unparse_object(player, exit, 0);
-					if (buf2)
-					{
-						notify(player, buf2);
-						XFREE(buf2);
-					}
-				}
-			}
-			else
-			{
-				notify(player, "No exits.");
-			}
-
-			/*
-			 * print dropto if present
-			 */
-
-			if (Dropto(thing) != NOTHING)
-			{
-				buf2 = unparse_object(player, Dropto(thing), 0);
-				if (buf2)
-				{
-					notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Dropped objects go to: %s", buf2);
-					XFREE(buf2);
-				}
-			}
-
-			break;
-
-		case TYPE_THING:
-		case TYPE_PLAYER:
-
-			/*
-			 * tell him about exits
-			 */
-			if (Exits(thing) != NOTHING)
-			{
-				notify(player, "Exits:");
-				for (exit = Exits(thing); (exit != NOTHING) && (Next(exit) != exit); exit = Next(exit))
-				{
-					buf2 = unparse_object(player, exit, 0);
-					if (buf2)
-					{
-						notify(player, buf2);
-						XFREE(buf2);
-					}
-				}
-			}
-			else
-			{
-				notify(player, "No exits.");
-			}
-
-			/*
-			 * print home
-			 */
-			loc = Home(thing);
-			buf2 = unparse_object(player, loc, 0);
-			if (buf2)
-			{
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Home: %s", buf2);
-				XFREE(buf2);
-			}
-			/*
-			 * print location if player can link to it
-			 */
-			loc = Location(thing);
-
-			if ((Location(thing) != NOTHING) && (Examinable(player, loc) || Examinable(player, thing) || Linkable(player, loc)))
-			{
-				buf2 = unparse_object(player, loc, 0);
-				if (buf2)
-				{
-					notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Location: %s", buf2);
-					XFREE(buf2);
-				}
-			}
-
-			break;
-
-		case TYPE_EXIT:
-			buf2 = unparse_object(player, Exits(thing), 0);
-			if (buf2)
-			{
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Source: %s", buf2);
-				XFREE(buf2);
-			}
-
-			/*
-			 * print destination
-			 */
-
-			switch (Location(thing))
-			{
-			case NOTHING:
-				/*
-				 * Special case. unparse_object() normally
-				 * * returns -1 as '*NOTHING*'.
-				 */
-				notify(player, "Destination: *UNLINKED*");
-				break;
-
-			default:
-				buf2 = unparse_object(player, Location(thing), 0);
-				if (buf2)
-				{
-					notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Destination: %s", buf2);
-					XFREE(buf2);
-				}
-				break;
-			}
-
-			break;
-
-		default:
-			break;
-		}
+		_examine_places(player, thing);
 	}
-	else if (!Opaque(thing) && nearby(player, thing))
+	else
 	{
-		if (Has_contents(thing))
-		{
-			look_contents(player, thing, "Contents:", CONTENTS_REMOTE);
-		}
-
-		if (!isExit(thing))
-		{
-			look_exits(player, thing, "Obvious exits:");
-		}
+		_examine_visible_places(player, thing);
+		_examine_owner(player, thing);
 	}
-
-	XFREE(temp);
-
-	if (!control)
-	{
-		if (mushconf.read_rem_name)
-		{
-			buf2 = XMALLOC(LBUF_SIZE, "buf2");
-			if (buf2)
-			{
-				XSTRCPY(buf2, Name(thing));
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s is owned by %s", buf2, Name(Owner(thing)));
-				XFREE(buf2);
-			}
-		}
-		else
-		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Owned by %s", Name(Owner(thing)));
-		}
-	}
-	XFREE(timebuf);
 }
-
