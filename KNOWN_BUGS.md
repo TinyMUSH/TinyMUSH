@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.924.
+Last review: December 26, 2026, for v4.0.0.931.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,13 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.931
+- **`lnum()` lost its last number** since January 2021, up to 98: `lnum(3)` gave `0 1 ` instead of `0 1 2`, and `lnum(3,7)` stopped at 6. Check the softcode that works around it, for example with `lnum(add(<count>,1))`.
+- **`@attribute/rename` could crash the server**, and the renamed attribute could not be found any more. Only God can use this command.
+- `@fixdb/owner` with a name that does not exist gave the object to #-1. `@fixdb` now changes nothing when it does not find the value. For contents, exits, location and next, `#-1` still clears the pointer.
+- An object number that is too large designated another object: `#4294967297` was #1.
+- A player who controls an object through two nested zones or more could be refused once, after many refusals on other objects.
 
 ### v4.0.0.924
 - **`@search` could cut a line** in a long answer: the end of an object's line was missing, once for each 16 KB of text. The totals were right.
