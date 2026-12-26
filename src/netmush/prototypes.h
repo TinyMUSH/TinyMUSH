@@ -115,7 +115,7 @@ extern void session_close(DESC *d, int reason);
 extern void session_update_all(void);
 extern void session_close_all(int reason);
 
-/* command_core.c, command_access.c, command_hooks.c, command_admin.c */
+/* command_core.c, command_access.c, command_hooks.c */
 extern void init_cmdtab(void);
 extern void reset_prefix_cmds(void);
 extern bool check_access(dbref player, int mask);
@@ -127,6 +127,15 @@ extern bool check_cmd_access(dbref player, CMDENT *cmdp, char *cargs[], int ncar
 extern void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool interactive, char *arg, char *unp_command, char *cargs[], int ncargs);
 extern char *process_command(dbref player, dbref cause, int interactive, char *command, char *args[], int nargs);
 extern void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int nargs, BQUE *qent);
+
+/* command_admin.c */
+extern void list_df_flags(dbref player);
+extern void list_costs(dbref player);
+extern void list_params(dbref player);
+extern void list_nhashstat(dbref player, const char *tab_name, HASHTAB *htab);
+extern void do_list(dbref player, dbref cause, int extra, char *arg);
+
+/* command_list.c */
 extern void list_cmdtable(dbref player);
 extern void list_attrtable(dbref player);
 extern void helper_list_cmdaccess(dbref player, CMDENT *ctab);
@@ -134,23 +143,22 @@ extern void list_cmdaccess(dbref player);
 extern void list_cmdswitches(dbref player);
 extern void list_attraccess(dbref player);
 extern void list_attrtypes(dbref player);
+extern void list_vattrs(dbref player);
+
+/* command_conf.c */
 extern int cf_access(int *vp, char *str, long extra, dbref player, char *cmd);
 extern int cf_acmd_access(int *vp, char *str, long extra, dbref player, char *cmd);
 extern int cf_attr_access(int *vp, char *str, long extra, dbref player, char *cmd);
 extern int cf_attr_type(int *vp, char *str, long extra, dbref player, char *cmd);
 extern int cf_cmd_alias(int *vp, char *str, long extra, dbref player, char *cmd);
-extern void list_df_flags(dbref player);
-extern void list_costs(dbref player);
-extern void list_params(dbref player);
-extern void list_vattrs(dbref player);
+
+/* command_stats.c */
 extern void list_hashstat(dbref player, const char *tab_name, HASHTAB *htab);
-extern void list_nhashstat(dbref player, const char *tab_name, HASHTAB *htab);
 extern void list_hashstats(dbref player);
 extern void list_textfiles(dbref player);
 extern void list_process(dbref player);
 extern void print_memory(dbref player, const char *item, size_t size);
 extern void list_memory(dbref player);
-extern void do_list(dbref player, dbref cause, int extra, char *arg);
 
 /* conf modules */
 extern void cf_init(void);
