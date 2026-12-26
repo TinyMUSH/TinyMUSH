@@ -921,6 +921,68 @@ def test_wildcards(new_server, checks):
     server.stop()
 
 
+def test_memorylist(new_server, checks):
+    """@list memory: every kind of data it counts, and the size of each."""
+    server = new_server("memorylist", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+    units = {"B": 1, "KiB": 1024, "MiB": 1048576, "GiB": 1073741824}
+    always = ["Object structures", "mushconf/mushstate", "Object pipelines", "Name caches", "Raw Memory", "Command table", "Logout cmd htab", "Functions htab", "U-functions htab",
+              "Flags htab", "Powers htab", "Helpfiles htabs", "Vattr name htab", "Attr name htab", "Attr num table"]
+
+    def sizes():
+        found = wizard.run("@list memory")
+        return {name.strip(): float(size) * units[unit] for name, size, unit in re.findall(r"(?m)^(\S.{29}) ([\d.]+)([KMG]iB|B)\r?$", found)}
+
+    empty = sizes()
+    checks.check("lines without data", list(empty) == always + ["Total"], repr(list(empty)))
+
+    # Small values, in bytes: the text of each and its final zero are counted
+    joe.run("think [setx(a,1234)]")
+    one = sizes().get("X-Variables", 0)
+    joe.run("think [setx(a,123456789)]")
+    checks.check("X-Variables: a longer text", sizes().get("X-Variables", 0) - one == 5, repr(one))
+    joe.run("think [push(me,abc)]")
+    one = sizes().get("Object stacks", 0)
+    joe.run("think [push(me,abc)]")
+    checks.check("Object stacks", one > 4 and sizes().get("Object stacks", 0) == 2 * one, repr(one))
+    joe.run("think [gridmake(2,3)]")
+    one = sizes().get("Object grids", 0)
+    joe.run("think [gridset(1,2,wxyz)]")
+    checks.check("Object grids", one > 0 and sizes().get("Object grids", 0) == one + 5, repr(one))
+
+    # The default values of a structure are optional
+    joe.run("think [structure(st,a b,a a,,|,|)]")
+    without = sizes()
+    checks.check("structure without default values", without.get("Struct var defs", 0) > 0 and "Struct var data" not in without, repr(without))
+    joe.run("think [destructor(st)][unstructure(st)][structure(st,a b,a a,xy|z,|,|)]")
+    defaults = sizes()
+    checks.check("structure with default values", defaults.get("Struct var defs", 0) == without["Struct var defs"] + 5, repr(defaults))
+    joe.run("think [construct(in,st)]")
+    instance = sizes()
+    checks.check("instance", instance.get("Struct var defs", 0) > defaults["Struct var defs"] and instance.get("Struct var data", 0) == 2 * 8 + 5, repr(instance))
+
+    # Tables: more entries, more memory
+    small = sizes()
+
+    for command in ("@create Box", "&one box=$foo:think 1", "@function fone=box/one", "@addcommand foo=box/one"):
+        wizard.run(command)
+
+    large = sizes()
+
+    for name in ("Object structures", "Name caches", "U-functions htab", "Vattr name htab", "Raw Memory"):
+        checks.check(f"{name}: larger", large[name] > small[name], f"{small[name]} {large[name]}")
+
+    checks.check("order of the lines", list(large) == always + ["Object stacks", "Object grids", "X-Variables", "Struct var defs", "Struct var data", "Total"], repr(list(large)))
+    total = sum(value for name, value in large.items() if name != "Total")
+    checks.check("total", abs(total - large["Total"]) < 0.01 * 1048576, f"{total} {large['Total']}")
+    checks.check("same server", server.process.poll() is None and "SIGSEGV" not in read_file(os.path.join(server.dir, "logs", "netmush.log")))
+    wizard.close()
+    joe.close()
+    server.stop()
+
+
 def test_substitutions(new_server, checks):
     """Every %-substitution, complete and cut short."""
     server = new_server("subst", start=False)
@@ -5094,6 +5156,7 @@ TESTS = {
     "searchclasses": test_search_classes,
     "commandforms": test_command_forms,
     "wildcards": test_wildcards,
+    "memorylist": test_memorylist,
     "substitutions": test_substitutions,
     "percentcolors": test_percent_colors,
     "align": test_align,

@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.1010.
+Last review: December 26, 2026, for v4.0.0.1014.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1014
+- **`@list memory` crashed the server** when a structure made by `structure()` had no default values. Any player can make such a structure, but only a wizard can use `@list memory`.
+- `@list memory` counted only the first element of each object stack.
 
 ### v4.0.0.1010
 - **Any player could crash the server** with an attribute that had the `rmatch` flag and more than 10 wildcards in its `$` pattern.
