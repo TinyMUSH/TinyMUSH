@@ -1,0 +1,312 @@
+/**
+ * @file db_restart.c
+ * @author TinyMUSH development team (https://github.com/TinyMUSH)
+ * @brief What the server keeps during a restart
+ * @version 4.0
+ *
+ * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ *            You may distribute under the terms the Artistic License,
+ *            as specified in the COPYING file.
+ *
+ */
+
+#include "config.h"
+
+#include "constants.h"
+#include "typedefs.h"
+#include "macros.h"
+#include "externs.h"
+#include "prototypes.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+
+/**
+ * @brief Write a restart db.
+ *
+ */
+void dump_restart_db(void)
+{
+    FILE *f = NULL;
+    DESC *d = NULL;
+    int version = 0;
+    char *dbf = NULL;
+
+    /**
+     * We maintain a version number for the restart database,
+     * so we can restart even if the format of the restart db
+     * has been changed in the new executable.
+     *
+     */
+    version |= RS_RECORD_PLAYERS;
+    version |= RS_NEW_STRINGS;
+    version |= RS_COUNT_REBOOTS;
+    dbf = XASPRINTF("dbf", "%s/%s.db.RESTART", mushconf.dbhome, mushconf.mush_shortname);
+    log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Restart DB: %s", dbf);
+    f = fopen(dbf, "w");
+
+    if (f == NULL)
+    {
+        log_perror("WIZ", "RSTRT", "Writing restart DB", dbf);
+        XFREE(dbf);
+        return;
+    }
+
+    XFREE(dbf);
+    fprintf(f, "+V%d\n", version);
+    fprintf(f, "%d\n", (int)sock);
+    fprintf(f, "%ld\n", (long)mushstate.start_time);
+    fprintf(f, "%d\n", (int)mushstate.reboot_nums);
+    putstring(f, mushstate.doing_hdr);
+    fprintf(f, "%d\n", (int)mushstate.record_players);
+    for (d = descriptor_list; (d); d = (d)->next)
+    {
+        if (d->handler)
+        {
+            /* The state of its module is lost, and its descriptor is closed */
+            continue;
+        }
+
+        fprintf(f, "%d\n", d->descriptor);
+        fprintf(f, "%d\n", d->flags);
+        fprintf(f, "%ld\n", d->connected_at);
+        fprintf(f, "%d\n", d->command_count);
+        fprintf(f, "%d\n", d->timeout);
+        fprintf(f, "%d\n", d->host_info);
+        fprintf(f, "%d\n", d->player);
+        fprintf(f, "%ld\n", d->last_time);
+        putstring(f, d->output_prefix);
+        putstring(f, d->output_suffix);
+        putstring(f, d->addr);
+        putstring(f, d->doing);
+        putstring(f, d->username);
+    }
+    fprintf(f, "0\n");
+    fclose(f);
+}
+
+/**
+ * @brief Load a restart DB
+ *
+ */
+void load_restart_db(void)
+{
+    DESC *d = NULL, *dnext = NULL;
+    DESC *p = NULL;
+    struct stat fstatbuf;
+    int val = 0, version = 0, new_strings = 0;
+    char *temp = NULL, *buf = XMALLOC(SBUF_SIZE, "buf");
+    char *dbf = XASPRINTF("dbf", "%s/%s.db.RESTART", mushconf.dbhome, mushconf.mush_shortname);
+    FILE *f = fopen(dbf, "r");
+
+    if (!f)
+    {
+        log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Can't open restart DB %s", dbf);
+        mushstate.restarting = 0;
+        XFREE(temp);
+        XFREE(dbf);
+        return;
+    }
+
+    log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Reading restart DB %s", dbf);
+
+    if (fgets(buf, 3, f) != NULL)
+    {
+        if (strncmp(buf, "+V", 2))
+        {
+            log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Invalid restart DB: Version marker not found.");
+            abort();
+        }
+    }
+    else
+    {
+        log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Invalid restart DB: Cannot read.");
+        abort();
+    }
+
+    version = getref(f);
+    log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Restart DB version %d.", version);
+    log_write(LOG_ALWAYS, "WIZ", "RSTRT", "RS_NEW_STRINGS: %s", version & RS_NEW_STRINGS ? "true" : "false");
+    log_write(LOG_ALWAYS, "WIZ", "RSTRT", "RS_COUNT_REBOOTS: %s", version & RS_COUNT_REBOOTS ? "true" : "false");
+    log_write(LOG_ALWAYS, "WIZ", "RSTRT", "RS_CONCENTRATE: %s", version & RS_CONCENTRATE ? "true" : "false");
+    log_write(LOG_ALWAYS, "WIZ", "RSTRT", "RS_RECORD_PLAYERS: %s", version & RS_RECORD_PLAYERS ? "true" : "false");
+
+    sock = getref(f);
+
+    if (version & RS_NEW_STRINGS)
+    {
+        new_strings = 1;
+    }
+
+    maxd = sock + 1;
+    mushstate.start_time = (time_t)getlong(f);
+    log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Start time: %ld", mushstate.start_time);
+
+    if (version & RS_COUNT_REBOOTS)
+    {
+        mushstate.reboot_nums = getref(f) + 1;
+        log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Reboot count: %d", mushstate.reboot_nums);
+    }
+
+    mushstate.doing_hdr = getstring(f, new_strings);
+
+    if (version & RS_CONCENTRATE)
+    {
+        (void)getref(f);
+    }
+
+    if (version & RS_RECORD_PLAYERS)
+    {
+        mushstate.record_players = getref(f);
+        log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Record Player: %d", mushstate.record_players);
+    }
+
+    while ((val = getref(f)) != 0)
+    {
+        ndescriptors++;
+        d = XMALLOC(sizeof(DESC), "d");
+        d->descriptor = val;
+        d->flags = getref(f);
+        d->connected_at = (time_t)getlong(f);
+        d->retries_left = mushconf.retry_limit;
+        d->command_count = getref(f);
+        d->timeout = getref(f);
+        d->host_info = getref(f);
+        d->player = getref(f);
+        d->last_time = (time_t)getlong(f);
+
+        temp = getstring(f, new_strings);
+        if (*temp)
+        {
+            d->output_prefix = temp;
+        }
+        else
+        {
+            d->output_prefix = NULL;
+        }
+
+        temp = getstring(f, new_strings);
+        if (*temp)
+        {
+            d->output_suffix = temp;
+        }
+        else
+        {
+            d->output_suffix = NULL;
+            XFREE(temp);
+        }
+
+        temp = getstring(f, new_strings);
+        if (*temp)
+        {
+            XSTRNCPY(d->addr, temp, 50);
+        }
+        XFREE(temp);
+
+        temp = getstring(f, new_strings);
+        if (*temp)
+        {
+            d->doing = sane_doing(temp, "doing");
+        }
+        XFREE(temp);
+
+        temp = getstring(f, new_strings);
+        if (*temp)
+        {
+            XSTRNCPY(d->username, temp, 10);
+        }
+        XFREE(temp);
+
+        d->colormap = NULL;
+
+        if (version & RS_CONCENTRATE)
+        {
+            (void)getref(f);
+            (void)getref(f);
+        }
+
+        d->output_size = 0;
+        d->output_tot = 0;
+        d->output_lost = 0;
+        d->output_head = NULL;
+        d->output_tail = NULL;
+        d->input_head = NULL;
+        d->input_tail = NULL;
+        d->input_size = 0;
+        d->input_tot = 0;
+        d->input_lost = 0;
+        d->raw_input = NULL;
+        d->raw_input_at = NULL;
+        d->quota = mushconf.cmd_quota_max;
+        d->program_data = NULL;
+        d->hashnext = NULL;
+        d->handler = NULL;
+        d->session_data = NULL;
+        d->close_reason = 0;
+
+        /**
+         * Note that d->address is NOT INITIALIZED, and it DOES get used later, particularly when checking logout.
+         *
+         */
+        if (descriptor_list)
+        {
+            for (p = descriptor_list; p->next; p = p->next)
+                ;
+
+            d->prev = &p->next;
+            p->next = d;
+            d->next = NULL;
+        }
+        else
+        {
+            d->next = descriptor_list;
+            d->prev = &descriptor_list;
+            descriptor_list = d;
+        }
+
+        if (d->descriptor >= maxd)
+        {
+            maxd = d->descriptor + 1;
+        }
+
+        desc_addhash(d);
+
+        if (isPlayer(d->player))
+        {
+            s_Flags2(d->player, Flags2(d->player) | CONNECTED);
+        }
+    }
+
+    /**
+     * In case we've had anything bizarre happen...
+     *
+     */
+    for (d = descriptor_list; d; d = dnext)
+    {
+        dnext = d->next;
+
+        if (fstat(d->descriptor, &fstatbuf) < 0)
+        {
+            log_write(LOG_PROBLEMS, "ERR", "RESTART", "Bad descriptor %d", d->descriptor);
+            bsd_conn_shutdown(d, R_SOCKDIED);
+        }
+    }
+
+    for (d = descriptor_list; d; d = dnext)
+    {
+        dnext = d->next;
+
+        if ((d->flags & DS_CONNECTED) && !isPlayer(d->player))
+        {
+            bsd_conn_shutdown(d, R_QUIT);
+        }
+    }
+
+    log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Restart DB read successfully.");
+
+    fclose(f);
+    remove(dbf);
+    XFREE(dbf);
+    XFREE(buf);
+}

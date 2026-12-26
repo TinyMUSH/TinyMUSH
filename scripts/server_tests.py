@@ -30,6 +30,7 @@ Tests:
     owners       names, aliases, locks, owners and zones
     charges      @charges and @runout
     inheritance  names, inheritance and lists of attributes
+    objects      names and numbers of objects, zones, @fixdb, @attribute, @restart
     walking      @search, @find, @stats, @mark, @floaters, @chownall, @dolist
     building     creation, copy, links and destruction of objects
     linkhome     exits and droptos that lead to HOME
@@ -2638,6 +2639,142 @@ def test_walking(new_server, checks):
     server.stop()
 
 
+def test_objects(new_server, checks):
+    """Names and numbers of objects, control through a zone, @fixdb, @attribute, and what @restart keeps."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_max 100000\nfind_money_chance 0\n")
+    server.start()
+    wizard, joe, ann = players(server, "Joe", "Ann")
+
+    def run(client, command, *texts, without=()):
+        found = client.run(command)
+        checks.check(command[:80], all(text in found for text in texts) and not any(text in found for text in without), repr(found[-300:]))
+
+    def equal(command, expected, client=joe):
+        run(client, f"think <[{command}]>", f"<{expected}>")
+
+    # #4 to #8
+    for name in ("Box", "Gate", "Inner", "Outer", "Free"):
+        run(joe, f"@create {name}", f"{name} created")
+
+    # Names: with colors, without, and those of the exits
+    run(joe, "@name #4=[ansi(hr,Red)] box", "Name set.")
+    equal("stripansi(name(#4))]|[strlen(name(#4))", "Red box|7")
+    equal("num(Red box)", "#4")
+    run(joe, "@dig/teleport Hall", "Hall")
+    run(joe, "@open North;n;nor=here", "Opened.")
+    run(joe, "@open [ansi(g,South;s)]=here", "Opened.")
+    run(joe, "look", "Obvious exits:", "North", "South", without=(";n", ";s"))
+    run(joe, "nor", "Hall")
+    equal("name(num(n))]|[fullname(num(n))", "North|North;n;nor")
+
+    # Numbers, and numbers with the time of creation
+    equal("num(#4)]|[num(#-5)]|[num(#1x)]|[num(#99999)", "#4|#-1|#-1|#-1")
+    equal("eq(strlen(objid(#4)),0)]|[num([objid(#4)])]|[isobjid(objid(#4))", "0|#4|1")
+    equal("num(#4:12)]|[num(#4:x)]|[num(#4:)]|[num(#x:12)]|[num(#99999:12)", "#-1|#-1|#-1|#-1|#-1")
+
+    # Control through a zone: Box is in Inner, itself in Outer
+    for command in ("@chzone #4=#6", "@chzone #6=#7", "@set #4=control_ok", "@lock/control #7=*Ann"):
+        joe.run(command)
+
+    equal("controls(me,#4)", 0, ann)
+    run(joe, "@set #6=control_ok", "Set.")
+    equal("controls(me,#4)]|[controls(me,#6)]|[controls(me,#7)", "1|1|0", ann)
+    run(ann, "@name #4=Mine", "Name set.")
+    run(ann, "@name #7=Mine", "Permission denied.")
+    run(joe, "@lock/control #6==*Joe", "Locked.")
+    equal("controls(me,#4)", 1, ann)
+    run(joe, "@unlock/control #7", "Unlocked.")
+    equal("controls(me,#4)", 0, ann)
+    run(joe, "@set #7=control_ok", "Set.")
+    run(joe, "@chzone #7=#6", "Zone changed.")
+    equal("controls(me,#4)", 0, ann)
+    run(joe, "@chzone #7=none", "Zone changed.")
+    # A player may change the zone of a player whose zone they control
+    run(joe, "@chzone me=#6", "Zone changed.")
+    run(joe, "@lock/control #6==*Ann", "Locked.")
+    run(ann, "@chzone *Joe=none", "Zone changed.")
+    run(joe, "@chzone me=#6", "Zone changed.")
+    joe.run("@lock/control #6==*Joe")
+    run(ann, "@chzone *Joe=none", "You don't have the power to shift reality.")
+
+    # @fixdb
+    run(joe, "@fixdb/pennies me=1000000", "Permission denied.")
+    run(wizard, "@fixdb/owner #5=*Ann", "Owner set to #3")
+    equal("owner(#5)", "#3")
+    run(wizard, "@fixdb/owner #5=*Joe", "Owner set to #2")
+    run(wizard, "@fixdb/pennies #5=12", "Pennies set to 12")
+    equal("money(#5)", 12, wizard)
+
+    for value in ("a", "12a", "99999999999"):
+        run(wizard, f"@fixdb/pennies #5={value}", "Invalid pennies value.")
+
+    run(wizard, "@fixdb/rename #5=Fence", "Name set to Fence")
+    run(wizard, "@fixdb/rename *Ann=Joe", "That name is already in use.")
+    run(wizard, "@fixdb/rename *Ann=a=b", "That's not a good name")
+    run(wizard, "@fixdb/rename *Ann=Anna", "Name set to Anna")
+    equal("name(*Anna)]|[name(#5)", "Anna|Fence")
+    wizard.run("@fixdb/rename *Anna=Ann")
+    location = re.search(r"<(#\d+)>", joe.run("think <[loc(me)]>")).group(1)
+    run(wizard, "@fixdb/location #5=#0", "Location set to #0")
+    equal("loc(#5)", "#0", wizard)
+    run(wizard, "@fixdb/location #5=*Joe", "Location set to #2")
+    # Free is the first object that Joe carries, Outer the next one
+    run(wizard, "@fixdb/next #8=#6", "set to #6")
+    equal("lcon(me)", "#8 #6 #5 #4")
+    run(wizard, "@fixdb/next #8=#7", "set to #7")
+    run(wizard, "@fixdb/contents *Joe=#7", "Contents set to #7")
+    equal("lcon(me)", "#7 #6 #5 #4")
+    run(wizard, "@fixdb/contents *Joe=#8", "Contents set to #8")
+    equal("lcon(me)", "#8 #7 #6 #5 #4")
+    first = re.search(r"<(#\d+)", joe.run("think <[lexits(here)]>")).group(1)
+    run(wizard, f"@fixdb/exits {location}={first}", f"Exits set to {first}")
+
+    # @attribute
+    run(joe, "&NOTE #5=hello", "Set.")
+    run(joe, "@attribute/info NOTE", "Permission denied.")
+    run(wizard, "@attribute/info NOTE", "NOTE(")
+    run(wizard, "@attribute/access note=visual wizard zork", "Unknown permission: ZORK.", "Attribute access changed.")
+    run(wizard, "@attribute/info NOTE", "visual", "wizard")
+    run(joe, "&NOTE #5=again", "Permission denied.")
+    run(wizard, "@attribute/access NOTE=!wizard", "Attribute access changed.")
+    run(wizard, "@attribute/info NOTE", "visual", without=("wizard",))
+    run(joe, "&NOTE #5=again", "Set.")
+    run(wizard, "@attribute/info ZORK", "No such user-named attribute.")
+    run(wizard, "@attribute/rename NOTE=desc", "An attribute with that name already exists.")
+    run(joe, "&BRIEF Free=short", "Set.")
+    run(wizard, "@attribute/delete BRIEF", "Attribute deleted.")
+    run(wizard, "@attribute/info BRIEF", "No such user-named attribute.")
+
+    # What @restart keeps
+    title = 'a "quoted" \\\\ title'
+    wizard.run("@fixdb/pennies #5=12")
+    joe.run(f"@doing {title}")
+    joe.run("OUTPUTPREFIX <<")
+    joe.run("OUTPUTSUFFIX >>")
+    wizard.run("@doing/header Header %% \"x\"")
+    before = joe.run("DOING")
+    checks.check("DOING", "quoted" in before and "Header" in before, repr(before))
+    wizard.send("@restart")
+
+    for client in (wizard, joe, ann):
+        client.read_until(b"Restart finished.")
+
+    after = joe.run("DOING")
+    lines = [[line for line in text.split("\r\n") if "quoted" in line or "Header" in line] for text in (before, after)]
+    checks.check("DOING after a restart", [line.split(None, 3)[3:] for line in lines[0]] == [line.split(None, 3)[3:] for line in lines[1]] and len(lines[1]) == 2, str(lines))
+    checks.check("prefix and suffix", re.search(r"(?s)<<\r\n.*<text>.*>>\r\n", joe.run("think <text>")), repr(joe.run("think <text>")))
+    equal("name(me)]|[hasflag(me,connected)]|[money(#5)]|[name(#5)", "Joe|1|12|Fence")
+    equal("get(#5/NOTE)", "again", ann)
+    # The process is not the one that the test started
+    pid = server.pid()
+    wizard.send("@shutdown")
+    checks.check("@shutdown", wait_for(lambda: not os.path.exists(f"/proc/{pid}")))
+
+    for client in (wizard, joe, ann):
+        client.close()
+
+
 def test_network(new_server, checks):
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\nidle_interval 1\nforbid_site 10.0.0.0/8\n")
@@ -2803,6 +2940,7 @@ TESTS = {
     "building": test_building,
     "inheritance": test_inheritance,
     "walking": test_walking,
+    "objects": test_objects,
     "charges": test_charges,
     "network": test_network,
     "backup": test_backup,

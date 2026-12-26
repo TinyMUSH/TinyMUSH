@@ -819,29 +819,3 @@ int atr_pget_info(dbref thing, int atr, dbref *owner, int *flags)
     *flags = 0;
     return 0;
 }
-
-/**
- * @brief Initialize an object
- *
- * @param first DBref of first object to initialize
- * @param last DBref of last object to initialize
- */
-void initialize_objects(dbref first, dbref last)
-{
-    dbref thing = NOTHING;
-
-    for (thing = first; thing < last; thing++)
-    {
-        s_Owner(thing, GOD);
-        s_Flags(thing, (TYPE_GARBAGE | GOING));
-        s_Powers(thing, 0);
-        s_Powers2(thing, 0);
-        s_Location(thing, NOTHING);
-        s_Contents(thing, NOTHING);
-        s_Exits(thing, NOTHING);
-        s_Link(thing, NOTHING);
-        s_Next(thing, NOTHING);
-        s_Zone(thing, NOTHING);
-        s_Parent(thing, NOTHING);
-    }
-}
