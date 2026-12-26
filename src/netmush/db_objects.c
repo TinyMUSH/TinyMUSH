@@ -276,7 +276,7 @@ void initialize_objects(dbref first, dbref last)
 
 void db_grow(dbref newtop)
 {
-    int newsize = 0, marksize = 0, delta = 0;
+    int newsize = 0, oldsize = 0, marksize = 0, delta = 0;
     MARKBYTE *newmarkbuf = NULL;
     OBJ *newdb = NULL;
     NAME *newnames = NULL, *newpurenames = NULL;
@@ -366,7 +366,7 @@ void db_grow(dbref newtop)
          *
          */
         names -= 1;
-        XMEMCPY((char *)newnames, (char *)names, (newtop + 1) * sizeof(NAME));
+        XMEMCPY((char *)newnames, (char *)names, (mushstate.db_top + 1) * sizeof(NAME));
         cp = (char *)names;
         XFREE(cp);
     }
@@ -404,7 +404,7 @@ void db_grow(dbref newtop)
          *
          */
         purenames -= 1;
-        XMEMCPY((char *)newpurenames, (char *)purenames, (newtop + 1) * sizeof(NAME));
+        XMEMCPY((char *)newpurenames, (char *)purenames, (mushstate.db_top + 1) * sizeof(NAME));
         cp = (char *)purenames;
         XFREE(cp);
     }
@@ -502,6 +502,7 @@ void db_grow(dbref newtop)
 
     initialize_objects(mushstate.db_top, newtop);
     mushstate.db_top = newtop;
+    oldsize = mushstate.db_size;
     mushstate.db_size = newsize;
     /**
      * Grow the db mark buffer
@@ -513,7 +514,7 @@ void db_grow(dbref newtop)
 
     if (mushstate.markbits)
     {
-        marksize = (newtop + 7) >> 3;
+        marksize = (oldsize + 7) >> 3;
         XMEMCPY((char *)newmarkbuf, (char *)mushstate.markbits, marksize);
         cp = (char *)mushstate.markbits;
         XFREE(cp);

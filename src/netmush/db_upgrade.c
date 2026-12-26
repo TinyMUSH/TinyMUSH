@@ -230,7 +230,7 @@ void fix_mux_zones(void)
 	zmarks = (int *)XCALLOC(mushstate.db_top, sizeof(int), "zmarks");
 	for (int i = 0; i < mushstate.db_top; i++)
 	{
-		if (Zone(i) != NOTHING)
+		if (Zone(i) >= 0 && Zone(i) < mushstate.db_top)
 		{
 			s_Flags2(i, Flags2(i) | CONTROL_OK);
 			zmarks[Zone(i)] = 1;

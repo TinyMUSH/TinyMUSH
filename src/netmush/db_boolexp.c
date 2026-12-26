@@ -22,18 +22,26 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <limits.h>
 
 /**
  * @brief Get boolean subexpression from file.
  *
  * @param f			File
+ * @param damaged	Set to true if the expression is wrong: what was read is then lost
+ * @param depth		Number of expressions around this one
  * @return BOOLEXP*
  */
-BOOLEXP *getboolexp1(FILE *f)
+static BOOLEXP *read_boolexp(FILE *f, bool *damaged, int depth)
 {
 	BOOLEXP *b = NULL;
 	char *buff = NULL, *s = NULL;
 	int d = 0, anum = 0, c = getc(f);
+
+	if (depth > LBUF_SIZE)
+	{
+		goto error;
+	}
 
 	switch (c)
 	{
@@ -41,16 +49,14 @@ BOOLEXP *getboolexp1(FILE *f)
 		ungetc(c, f);
 		return TRUE_BOOLEXP;
 	case EOF:
-		log_write_raw(1, "ABORT! db_rw.c, unexpected EOF in boolexp in getboolexp1().\n");
-		abort();
-		break;
+		goto error;
 	case '(':
 		b = boolexp_alloc();
 		switch (c = getc(f))
 		{
 		case NOT_TOKEN:
 			b->type = BOOLEXP_NOT;
-			b->sub1 = getboolexp1(f);
+			b->sub1 = read_boolexp(f, damaged, depth + 1);
 			if ((d = getc(f)) == '\n')
 			{
 				d = getc(f);
@@ -62,7 +68,7 @@ BOOLEXP *getboolexp1(FILE *f)
 			return b;
 		case INDIR_TOKEN:
 			b->type = BOOLEXP_INDIR;
-			b->sub1 = getboolexp1(f);
+			b->sub1 = read_boolexp(f, damaged, depth + 1);
 			if ((d = getc(f)) == '\n')
 			{
 				d = getc(f);
@@ -74,7 +80,7 @@ BOOLEXP *getboolexp1(FILE *f)
 			return b;
 		case IS_TOKEN:
 			b->type = BOOLEXP_IS;
-			b->sub1 = getboolexp1(f);
+			b->sub1 = read_boolexp(f, damaged, depth + 1);
 			if ((d = getc(f)) == '\n')
 			{
 				d = getc(f);
@@ -86,7 +92,7 @@ BOOLEXP *getboolexp1(FILE *f)
 			return b;
 		case CARRY_TOKEN:
 			b->type = BOOLEXP_CARRY;
-			b->sub1 = getboolexp1(f);
+			b->sub1 = read_boolexp(f, damaged, depth + 1);
 			if ((d = getc(f)) == '\n')
 			{
 				d = getc(f);
@@ -98,7 +104,7 @@ BOOLEXP *getboolexp1(FILE *f)
 			return b;
 		case OWNER_TOKEN:
 			b->type = BOOLEXP_OWNER;
-			b->sub1 = getboolexp1(f);
+			b->sub1 = read_boolexp(f, damaged, depth + 1);
 			if ((d = getc(f)) == '\n')
 			{
 				d = getc(f);
@@ -110,7 +116,7 @@ BOOLEXP *getboolexp1(FILE *f)
 			return b;
 		default:
 			ungetc(c, f);
-			b->sub1 = getboolexp1(f);
+			b->sub1 = read_boolexp(f, damaged, depth + 1);
 			if ((c = getc(f)) == '\n')
 			{
 				c = getc(f);
@@ -126,7 +132,7 @@ BOOLEXP *getboolexp1(FILE *f)
 			default:
 				goto error;
 			}
-			b->sub2 = getboolexp1(f);
+			b->sub2 = read_boolexp(f, damaged, depth + 1);
 			if ((d = getc(f)) == '\n')
 			{
 				d = getc(f);
@@ -146,8 +152,7 @@ BOOLEXP *getboolexp1(FILE *f)
 		{
 			if (c == EOF)
 			{
-				log_write_raw(1, "ABORT! db_rw.c, unexpected EOF in getboolexp1().\n");
-				abort();
+				goto error;
 			}
 		}
 		ungetc(c, f);
@@ -210,15 +215,20 @@ BOOLEXP *getboolexp1(FILE *f)
 		{
 			while (isdigit(c = getc(f)))
 			{
+				if (b->thing > (INT_MAX - 9) / 10)
+				{
+					goto error;
+				}
+
 				b->thing = b->thing * 10 + c - '0';
 			}
 		}
 		else if (isalpha(c) || c == '_') /* As in ok_attr_name() */
 		{
 			buff = XMALLOC(LBUF_SIZE, "buff");
-			for (s = buff; ((c = getc(f)) != EOF) && (c != '\n') && (c != ':') && (c != '/'); *s++ = c)
+			for (s = buff; ((c = getc(f)) != EOF) && (c != '\n') && (c != ':') && (c != '/') && (s < buff + LBUF_SIZE - 1); *s++ = c)
 				;
-			if (c == EOF)
+			if ((c == EOF) || (s == buff + LBUF_SIZE - 1))
 			{
 				XFREE(buff);
 				boolexp_free(b);
@@ -261,9 +271,9 @@ BOOLEXP *getboolexp1(FILE *f)
 				b->type = BOOLEXP_ATR;
 			}
 			buff = XMALLOC(LBUF_SIZE, "buff");
-			for (s = buff; ((c = getc(f)) != EOF) && (c != '\n') && (c != ')') && (c != OR_TOKEN) && (c != AND_TOKEN); *s++ = c)
+			for (s = buff; ((c = getc(f)) != EOF) && (c != '\n') && (c != ')') && (c != OR_TOKEN) && (c != AND_TOKEN) && (s < buff + LBUF_SIZE - 1); *s++ = c)
 				;
-			if (c == EOF)
+			if ((c == EOF) || (s == buff + LBUF_SIZE - 1))
 			{
 				goto error;
 			}
@@ -275,34 +285,47 @@ BOOLEXP *getboolexp1(FILE *f)
 		return b;
 	}
 error:
-	log_write_raw(1, "ABORT! db_rw.c, reached error case in getboolexp1().\n");
-	/**
-	 * bomb out
-	 *
-	 */
-	abort();
+	*damaged = true;
 	return TRUE_BOOLEXP;
+}
+
+/**
+ * @brief Read a boolean expression, without the end of its line. Stop the server if it is wrong.
+ *
+ * @param f			File
+ * @return BOOLEXP*
+ */
+BOOLEXP *getboolexp1(FILE *f)
+{
+	bool damaged = false;
+	BOOLEXP *b = read_boolexp(f, &damaged, 0);
+
+	if (damaged)
+	{
+		log_write_raw(1, "ABORT! db_boolexp.c, invalid lock in getboolexp1().\n");
+		abort();
+	}
+
+	return b;
 }
 
 /**
  * @brief Read a boolean expression from the flat file.
  *
  * @param f			File
- * @return BOOLEXP*
+ * @param lock		Receives the expression
+ * @return false if the expression is wrong
  */
-BOOLEXP *getboolexp(FILE *f)
+bool getboolexp(FILE *f, BOOLEXP **lock)
 {
-	char c = 0;
-	BOOLEXP *b = getboolexp1(f);
+	int c = 0;
+	bool damaged = false;
 
-	if (getc(f) != '\n')
+	*lock = read_boolexp(f, &damaged, 0);
+
+	if (damaged || (getc(f) != '\n'))
 	{
-		/**
-		 * parse error, we lose
-		 *
-		 */
-		log_write_raw(1, "ABORT! db_rw.c, parse error in getboolexp().\n");
-		abort();
+		return false;
 	}
 
 	if ((c = getc(f)) != '\n')
@@ -310,7 +333,7 @@ BOOLEXP *getboolexp(FILE *f)
 		ungetc(c, f);
 	}
 
-	return b;
+	return true;
 }
 
 /**

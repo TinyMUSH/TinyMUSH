@@ -31,13 +31,51 @@ int g_format;
 int g_flags;
 int *used_attrs_table;
 
+/* A number of object or attribute that skips more than this many is damaged */
+#define MAX_NUMBER_GAP 1000000
+
+/**
+ * @brief Check a number of the flatfile, before a table grows to hold it
+ *
+ * @param number	Number read
+ * @param first		Lowest number allowed
+ * @param next		First number not used yet
+ * @return true if the number can be used
+ */
+static bool valid_number(int number, int first, int next)
+{
+	return number >= first && (long)number - next <= MAX_NUMBER_GAP;
+}
+
+/**
+ * @brief Check the number of an attribute, and keep the next free one above it
+ *
+ * @param number	Number read
+ * @return true if the number can be used
+ */
+static bool valid_attribute(int number)
+{
+	if (!valid_number(number, 1, mushstate.attr_next))
+	{
+		log_write_raw(1, "\nInvalid attribute number %d\n", number);
+		return false;
+	}
+
+	if (number >= mushstate.attr_next)
+	{
+		mushstate.attr_next = number + 1;
+	}
+
+	return true;
+}
+
 /**
  * @brief Read attribute list from flat file.
  *
  * @param f				File
  * @param i				DBref
  * @param new_strings	New string
- * @return false if the file ends before the list
+ * @return false if the file ends before the list, or if the number of an attribute is invalid
  */
 bool get_list(FILE *f, dbref i, int new_strings)
 {
@@ -66,6 +104,11 @@ bool get_list(FILE *f, dbref i, int new_strings)
 
 			if (atr > 0)
 			{
+				if (!valid_attribute(atr))
+				{
+					return false;
+				}
+
 				/**
 				 * Store the attr
 				 *
@@ -163,10 +206,6 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 
 	for (i = 0;; i++)
 	{
-		if (tstr)
-		{
-			XFREE(tstr);
-		}
 		if (mushstate.standalone && !(i % 100))
 		{
 			log_write_raw(1, ".");
@@ -312,7 +351,16 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 				}
 				else
 				{
-					mushstate.min_size = getref(f);
+					/**
+					 * Only a hint, to allocate the database at once
+					 *
+					 */
+					anum = getref(f);
+
+					if (valid_number(anum, 0, 0))
+					{
+						mushstate.min_size = anum;
+					}
 				}
 
 				size_gotten = 1;
@@ -330,15 +378,22 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 					XFREE(tstr);
 				}
 				tstr = getstring(f, read_new_strings);
+				s = tstr;
 
-				if (isdigit(*tstr))
+				if (!valid_attribute(anum))
 				{
-					aflags = 0;
+					XFREE(tstr);
+					return -1;
+				}
 
-					while (isdigit(*tstr))
-						aflags = (aflags * 10) + (*tstr++ - '0');
+				if (isdigit((unsigned char)*s))
+				{
+					aflags = (int)strtoul(s, &s, 10);
 
-					tstr++; /*!< skip ':' */
+					if (*s == ':')
+					{
+						s++;
+					}
 
 					if (!has_visual_attrs)
 					{
@@ -361,7 +416,7 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 					aflags = mushconf.vattr_flags;
 				}
 
-				vattr_define((char *)tstr, anum, aflags);
+				vattr_define(s, anum, aflags);
 				break;
 
 			case 'F':
@@ -392,8 +447,17 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 				}
 				else
 				{
-					mushstate.attr_next = getref(f);
+					anum = getref(f);
 					nextattr_gotten = 1;
+
+					if (valid_number(anum, mushstate.attr_next, mushstate.attr_next))
+					{
+						mushstate.attr_next = anum;
+					}
+					else
+					{
+						log_write_raw(1, "\nInvalid next attribute number %d, ignored.\n", anum);
+					}
 				}
 
 				break;
@@ -433,6 +497,13 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 			}
 
 			i = getref(f);
+
+			if (!valid_number(i, 0, mushstate.db_top))
+			{
+				log_write_raw(1, "\nInvalid object number %d\n", i);
+				return -1;
+			}
+
 			db_grow(i + 1);
 
 			if (mushconf.lag_check_clk)
@@ -469,8 +540,9 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 
 						if (errno == ERANGE || val > INT_MAX || val < INT_MIN || endptr == tstr || *endptr != '\0')
 						{
-							log_write_raw(1, "ABORT! db_rw.c, invalid location value in deduce_name.\n");
-							abort();
+							log_write_raw(1, "\nInvalid location of object #%d\n", i);
+							XFREE(tstr);
+							return -1;
 						}
 
 						s_Location(i, (int)val);
@@ -536,7 +608,13 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 			 */
 			if (read_key)
 			{
-				tempbool = getboolexp(f);
+				if (!getboolexp(f, &tempbool))
+				{
+					log_write_raw(1, "\nInvalid lock on object #%d\n", i);
+					XFREE(tstr);
+					return -1;
+				}
+
 				s = unparse_boolexp_quiet(1, tempbool);
 				atr_add_raw(i, A_LOCK, s);
 				XFREE(s);
@@ -669,6 +747,7 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 					log_write_raw(1, "\nBad EOF marker at object #%d\n", i);
 				}
 
+				XFREE(tstr);
 				return -1;
 			}
 			else
@@ -678,6 +757,7 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 					log_write_raw(1, "\n");
 				}
 
+				XFREE(tstr);
 				*db_version = g_version;
 				*db_format = g_format;
 				*db_flags = g_flags;
@@ -706,11 +786,8 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 		if (tstr)
 		{
 			XFREE(tstr);
+			tstr = NULL;
 		}
-	}
-	if (tstr)
-	{
-		XFREE(tstr);
 	}
 }
 
@@ -947,6 +1024,11 @@ dbref db_write_flatfile(FILE *f, int format, int version)
 	 */
 	if (mushstate.standalone && dbclean)
 	{
+		/**
+		 * The objects may have attributes that are not defined
+		 *
+		 */
+		anum_extend(mushstate.attr_next);
 		used_attrs_table = (int *)XCALLOC(mushstate.attr_next, sizeof(int), "used_attrs_table");
 		old_attrs_table = (int *)XCALLOC(mushstate.attr_next, sizeof(int), "old_attrs_table");
 		n_oldtotal = mushstate.attr_next;
