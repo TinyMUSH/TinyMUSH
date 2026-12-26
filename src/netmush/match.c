@@ -732,10 +732,12 @@ void match_zone_exit(void)
         return;
     }
 
-    if (Good_obj(md.player))
+    if (mushconf.have_zones && Good_obj(md.player) && Has_location(md.player) && Good_obj(Location(md.player)))
     {
-        dbref zone = Zone(md.player);
-        if (Good_obj(zone) && Has_exits(zone))
+        /* The zone of the place, not of the player: only a room can have a room as its zone */
+        dbref zone = Zone(Location(md.player));
+
+        if (Good_obj(zone) && isRoom(zone))
         {
             (void)match_exit_internal(zone, zone, 0);
         }

@@ -96,8 +96,6 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 
 ## Trouvé en chemin, à corriger à part
 
-Les sorties de zone, décrites dans `help goto`, ne sont jamais trouvées : `match_zone_exit()` (`match.c`) cherche dans la zone du joueur, alors que seule une salle peut avoir une salle pour zone. Il faudrait chercher dans la zone du lieu.
-
 Le code inutilisé trouvé pendant les étapes 1 et 2 est retiré. Il reste des fonctions publiques que le serveur et ses modules n'appellent jamais, à examiner : `do_reverse()` (`fnhelper.c`), `tf_popen()` (`db_filehelpers.c`), `help_sw` (`nametabs.c`), `C_ANSI_RESET_SEQUENCE` (`ansi.c`), `bsd_sock_initialize()`, `bsd_dns_message_create_request()`, `bsd_io_chartable_init()`, `bsd_signal_disable()` et `bsd_signal_panic_check()`.
 
 `wizhelp.txt` parle encore de `@dbclean`, une commande qui n'existe plus.

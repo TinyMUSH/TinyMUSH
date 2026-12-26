@@ -858,6 +858,81 @@ def test_matching(new_server, checks):
     server.stop()
 
 
+def test_zone_exits(new_server, checks):
+    """The exits of the zone of a room, which come after the local and global ones."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nhave_zones yes\nmove_match_more yes\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    for name in ("Hall", "Zone", "Master", "Far"):  # 3 to 6
+        wizard.run(f"@dig {name}")
+
+    for room, exits in (("#3", ("south=#0", "both=#0")), ("#4", ("zoned;z=#3", "both=#6", "global=#6", "locked=#3", "look=#6")), ("#5", ("global=#3",))):
+        wizard.run(f"@tel me={room}")
+
+        for exit in exits:
+            wizard.run(f"@open {exit}")
+
+    wizard.run("@tel me=#4")
+    wizard.run("@lock locked=#1")
+    wizard.run("@tel me=#0")
+    wizard.run("@admin master_room=5")
+
+    def where(start, command, room, name=None):
+        wizard.run(f"@tel *Joe={start}")
+        output = joe.run(command)
+        found = joe.run("think <[name(loc(me))]>")
+        checks.check(name or f"{command} from {start}", f"<{room}>" in found, output + found)
+
+    where("#0", "zoned", "Limbo", "no zone")
+    where("#0", "goto zoned", "Limbo", "goto, no zone")
+    wizard.run("@chzone #0=#4")
+    wizard.run("@chzone #3=#4")
+
+    for prefix in ("", "goto "):
+        where("#0", prefix + "zoned", "Hall")
+        where("#0", prefix + "z", "Hall")
+        where("#3", prefix + "both", "Limbo", prefix + "a local exit comes first")
+        where("#0", prefix + "both", "Far")
+        where("#0", prefix + "global", "Hall", prefix + "a global exit comes first")
+        where("#0", prefix + "locked", "Limbo")
+
+    where("#0", "look", "Limbo", "a command comes before the exits of the zone")
+    wizard.run("@admin move_match_more=no")
+    where("#0", "goto zoned", "Limbo", "goto, only local exits")
+    where("#0", "zoned", "Hall", "name, only local exits for goto")
+    wizard.run("@admin exit_calls_move=yes")
+    wizard.run("@admin move_match_more=yes")
+    where("#0", "zoned", "Hall", "exit_calls_move")
+
+    # The room that is its own zone, and an object as a zone
+    wizard.run("@chzone #4=#4")
+    where("#4", "zoned", "Hall", "the zone itself")
+    where("#4", "nothing", "Zone", "the zone itself, no match")
+    wizard.run("@create Thing")
+    wizard.run("@chzone #0=Thing")
+    where("#0", "zoned", "Limbo", "an object as a zone")
+    wizard.run("@chzone *Joe=Thing")
+    wizard.run("@chzone #0=#4")
+    where("#0", "zoned", "Hall", "a player in another zone")
+    joe.close()
+    wizard.close()
+    server.stop()
+
+    # The database keeps the zones when they are disabled
+    write_file(server.config, read_file(server.config) + "\nhave_zones no\nmaster_room 5\n")
+    server.start()
+    wizard = god(server)
+    joe = Client(server, ("Joe", "Same12-pass"))
+    where("#0", "zoned", "Limbo", "zones disabled")
+    where("#0", "goto zoned", "Limbo", "goto, zones disabled")
+    where("#0", "global", "Hall", "a global exit without zones")
+    joe.close()
+    wizard.close()
+    server.stop()
+
+
 def test_nofx(new_server, checks):
     """nofx() and sandbox() stop the functions that change the database or send a text."""
     server = new_server("main")
@@ -4135,6 +4210,7 @@ TESTS = {
     "commandmemory": test_command_memory,
     "think": test_think,
     "matching": test_matching,
+    "zoneexits": test_zone_exits,
     "nofx": test_nofx,
     "longvalues": test_long_values,
     "malformed": test_malformed,
