@@ -4382,6 +4382,74 @@ def test_backup(new_server, checks):
     server.stop()
 
 
+def test_backup_failures(new_server, checks):
+    """A backup that fails says so, and keeps the flatfiles; a backup asked by a signal has the last changes."""
+    flat = "netmush.db.FLAT"
+
+    def start(name, settings=""):
+        server = new_server(name, start=False)
+        write_file(server.config, read_file(server.config) + settings)
+        server.start()
+        return server, os.path.join(server.dir, "backups")
+
+    def clean(folder):
+        for name in os.listdir(folder):
+            os.unlink(os.path.join(folder, name))
+
+    def content(archive):
+        return subprocess.run(["tar", "xOf", archive, flat], capture_output=True, check=False).stdout.decode("latin-1")
+
+    # The command that makes the archive fails, or does not exist
+    for name, command, reason in (("fails", "/bin/false", "failed with exit code 1"), ("missing", "/nonexistent/tar", "failed with exit code 127")):
+        server, folder = start(name, f"\nbackup_util {command}\n")
+        checks.check(f"{name}: first backup", os.path.exists(os.path.join(folder, flat)), repr(os.listdir(folder)))
+        checks.check(f"{name}: in the log", "Unable to backup" in read_file(os.path.join(server.dir, "logs", "netmush.log")))
+        clean(folder)
+        client = god(server)
+        client.run("&NOTE me=kept")
+        found = client.run("@backup")
+        checks.check(f"{name}: message", reason in found and "Backup failed" in found and "Backup finished" not in found, found)
+        path = os.path.join(folder, flat)
+        checks.check(f"{name}: flatfile kept", os.path.exists(path) and "kept" in read_file(path) and "END OF DUMP" in read_file(path))
+        checks.check(f"{name}: temporary files removed", not any(entry.startswith("backup.") for entry in os.listdir(folder)), repr(os.listdir(folder)))
+        client.close()
+        server.stop()
+
+    # A file that cannot be copied is named, and the others are saved
+    server, folder = start("copy")
+    client = god(server)
+    clean(folder)
+    os.unlink(os.path.join(server.dir, "docs", "motd.txt"))
+    found = client.run("@backup")
+    checks.check("missing text: message", "Unable to copy file" in found and "motd.txt" in found and "Backup finished" in found, found)
+    archives = os.listdir(folder)
+    checks.check("missing text: archive", len(archives) == 1 and "END OF DUMP" in content(os.path.join(folder, archives[0])), repr(archives))
+
+    # A backup asked by a signal has the last changes, and the server goes on
+    clean(folder)
+    client.run("&NOTE me=just before")
+    server.process.send_signal(signal.SIGINT)
+    checks.check("signal: archive", wait_for(lambda: any("END OF DUMP" in content(os.path.join(folder, name)) for name in os.listdir(folder)
+                                                          if name.startswith("netmush_") and not name.endswith(".db"))), repr(os.listdir(folder)))
+    archives = [name for name in os.listdir(folder) if name.startswith("netmush_") and not name.endswith(".db")]
+    checks.check("signal: last changes", bool(archives) and "just before" in content(os.path.join(folder, archives[0])))
+    checks.check("signal: the server goes on", "just before" in client.run("think [v(NOTE)]"))
+
+    # The disk is full: every write to /dev/full fails
+    clean(folder)
+    os.symlink("/dev/full", os.path.join(folder, flat))
+    found = client.run("@backup")
+    checks.check("full disk", "Unable to write the flatfiles" in found and "Backup failed" in found and "Backup finished" not in found, found)
+    checks.check("full disk: no archive", not any(name.endswith("z") for name in os.listdir(folder)), repr(os.listdir(folder)))
+
+    # The directory disappears
+    shutil.rmtree(folder)
+    found = client.run("@backup")
+    checks.check("no directory", "Unable to write the flatfiles" in found and "Backup failed" in found and "Backup finished" not in found, found)
+    client.close()
+    server.stop()
+
+
 def regression_test(config, telnet=False):
     def test(new_server, checks):
         server = new_server("main", start=False)
@@ -4456,6 +4524,7 @@ TESTS = {
     "charges": test_charges,
     "network": test_network,
     "backup": test_backup,
+    "backupfailures": test_backup_failures,
 }
 
 
