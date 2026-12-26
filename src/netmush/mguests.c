@@ -106,7 +106,7 @@ dbref create_guest(int num)
         /* No generated name found, use basename */
         XSTRCPY(name, base);
     }
-    else if (strlen(name) >= (size_t)mushconf.max_command_args)
+    else if (strlen(name) > (size_t)mushconf.player_name_length)
     {
         /* Generated name too long, fall back to basename */
         XSTRCPY(name, base);

@@ -480,7 +480,7 @@ int ok_player_name(const char *name)
 	 * * minimum player name length, or we're sufficiently long.
 	 */
 
-	if (!ok_name(name) || (strlen(name) >= (size_t)mushconf.max_command_args) || (mushconf.player_name_min && (strlen(name) < (size_t)mushconf.player_name_min)))
+	if (!ok_name(name) || (strlen(name) > (size_t)mushconf.player_name_length) || (mushconf.player_name_min && (strlen(name) < (size_t)mushconf.player_name_min)))
 	{
 		return 0;
 	}

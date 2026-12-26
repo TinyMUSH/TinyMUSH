@@ -65,7 +65,7 @@ void view_atr(dbref player, dbref thing, ATTR *ap, char *raw_text, dbref aowner,
 		return;
 	}
 
-	s = XMALLOC(GBUF_SIZE, "s");
+	s = XMALLOC(LBUF_SIZE, "s");
 	if (!s)
 	{
 		XFREE(xbuf);

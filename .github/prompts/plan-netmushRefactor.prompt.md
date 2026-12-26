@@ -98,11 +98,7 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 
 Terminé : le code inutilisé est retiré, et `wizhelp.txt` décrit les réglages qui existent, et seulement ceux-là.
 
-Défauts trouvés en écrivant ces rubriques, à corriger dans une autre branche, puis à retirer de l'aide (« At present ») :
-
-- `max_player_name_length` n'est pas appliqué : `ok_player_name()` et le nom des invités comparent la longueur à `max_command_arguments` (100) ;
-- `dbref_flag_sep` : sa taille permise est de 1, donc toute valeur est tronquée à vide ;
-- `structure_delimiter_string` : sa taille permise est de 0, donc toute valeur est refusée.
+Les trois réglages qui ne marchaient pas (`max_player_name_length`, `dbref_flag_sep`, `structure_delimiter_string`) et `examine`, qui coupait les textes à 1024 caractères, sont corrigés dans la v4.0.0.1029.
 
 ## À laisser tel quel, sauf besoin précis
 

@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.1022.
+Last review: December 26, 2026, for v4.0.0.1029.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,12 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1029
+- **`max_player_name_length` was ignored.** Names and aliases of players could have 99 characters, because they were compared with `max_command_arguments`. The limit is now the one of this parameter, 22 by default. Players who already have a longer name keep it. To accept longer names, raise the parameter in `netmush.conf`.
+- `dbref_flag_sep` lost its value, so that setting it removed the separator.
+- `structure_delimiter_string` refused every value.
+- `examine` showed only the first 1024 characters of an attribute. The stored text was complete.
 
 ### v4.0.0.1022
 - **A lock that named a destroyed object was open to everyone.** Now nobody can be or carry this object, and the rest of the lock still counts: `@lock box=key|me` lets you pass when the key is gone. Look for such locks with `examine`, which shows `*GARBAGE*`, and set them again.
