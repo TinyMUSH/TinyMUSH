@@ -344,7 +344,7 @@ void _notify_check_va(dbref target, dbref sender, int key, const char *format, v
 	case TYPE_PLAYER:
 		if (will_send)
 		{
-			if (mushconf.have_pueblo == 1)
+			if (!mushconf.have_pueblo)
 			{
 				if (key & MSG_ME)
 				{
@@ -495,11 +495,11 @@ void _notify_check_va(dbref target, dbref sender, int key, const char *format, v
 
 		if (pass_listen)
 		{
-			for (i = 0; i < nargs; i++)
-				if (args[i] != NULL)
-				{
-					XFREE(args[i]);
-				}
+			/* Not only nargs: it does not count the empty ones at the end */
+			for (i = 0; i < NUM_ENV_VARS; i++)
+			{
+				XFREE(args[i]);
+			}
 		}
 
 		/*
@@ -524,11 +524,17 @@ void _notify_check_va(dbref target, dbref sender, int key, const char *format, v
 			XFREE(tbuff);
 			fp = fwdlist_get(target);
 
-			if (fp)
+			if (fp && (fp->count > 0))
 			{
-				for (i = 0; i < fp->count; i++)
+				/* The softcode of those who receive the message can change the list */
+				int count = fp->count;
+				int *recips = XMALLOC(count * sizeof(int), "recips");
+
+				XMEMCPY(recips, fp->data, count * sizeof(int));
+
+				for (i = 0; i < count; i++)
 				{
-					recip = fp->data[i];
+					recip = recips[i];
 
 					if (!Good_obj(recip) || (recip == target))
 					{
@@ -537,6 +543,8 @@ void _notify_check_va(dbref target, dbref sender, int key, const char *format, v
 
 					notify_check(recip, sender, (MSG_ME | MSG_F_UP | MSG_F_CONTENTS | MSG_S_INSIDE), NULL, buff);
 				}
+
+				XFREE(recips);
 			}
 
 			XFREE(buff);

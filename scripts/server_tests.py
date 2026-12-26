@@ -2902,6 +2902,95 @@ suspect_site 127.246.5.0/24
     server.stop()
 
 
+def test_listening(new_server, checks):
+    """Pueblo clients, the memory of @listen, and a @forwardlist that changes while it is used."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 1000000\n")
+    server.start()
+    wizard, joe, pueblo = players(server, "Joe", "Ann")
+
+    def ask(client, command):
+        """The marker of run() has characters that are escaped for Pueblo."""
+        client.send(command)
+        client.send("think end-of-answer")
+        return client.read_until(b"end-of-answer").decode("latin-1").replace("\r", "").split("end-of-answer")[0]
+
+    ask(pueblo, "PUEBLOCLIENT")
+    joe.run("think ready")
+
+    def says(name, command, seen, seen_by_pueblo):
+        wizard.run(command)
+
+        for client, expected in ((joe, seen), (pueblo, seen_by_pueblo)):
+            found = ask(client, "@@ nothing").strip("\n")
+            checks.check(f"{name}: {'Pueblo' if client is pueblo else 'other'} client", found == expected, repr(found))
+
+    # A Pueblo client receives HTML: the texts are escaped, except those that are HTML
+    says("text", '@emit a <b> & "c"', 'a <b> & "c"', "a &lt;b&gt; &amp; &quot;c&quot;")
+    says("HTML", "@emit/html <b>bold</b>", "", "<b>bold</b>")
+    checks.check("a text for oneself", "&lt;i&gt;x&lt;/i&gt;" in ask(pueblo, "think <i>x</i>"))
+    checks.check("the name of the room", "<center><h3>Limbo" in ask(pueblo, "look"), ask(pueblo, "look"))
+    wizard.run("@admin have_pueblo=no")
+    says("text, without Pueblo", "@emit a <b>", "a <b>", "a <b>")
+    wizard.run("@admin have_pueblo=yes")
+    pueblo.close()
+
+    # The texts matched by @listen are freed, the empty ones too
+    def memory():
+        with open(f"/proc/{server.process.pid}/status", encoding="ascii") as f:
+            return int(re.search(r"VmRSS:\s+(\d+)", f.read()).group(1))
+
+    # AddressSanitizer keeps the memory that is freed
+    with open(os.path.join(server.dir, "netmush"), "rb") as f:
+        sanitized = b"__asan_init" in f.read()
+
+    wizard.run("@create Ear")
+    wizard.run("drop Ear")
+
+    for name, pattern, option in (("wildcards", "*xyzzy*", "!regexp"), ("regexp", "(q*)xyzzy(z*)", "regexp")):
+        wizard.run(f"@listen Ear={pattern}")
+        wizard.run(f"@set Ear/LISTEN={option}")
+        wizard.run("@dolist/now [lnum(300)]=@emit xyzzy")
+        before = memory()
+
+        for _ in range(2):
+            wizard.run("@dolist/now [lnum(300)]=@emit xyzzy")
+
+        grown = memory() - before
+        checks.check(f"@listen with {name}: memory freed", sanitized or grown < 5000, f"{grown} KB for 600 messages")
+
+    wizard.run("@ahear Ear=@emit heard <%0>, <%1>, <%2>")
+    wizard.send("@emit qxyzzy")
+    wizard.send("@wait 0=think end of the queue")
+    found = wizard.read_until(b"end of the queue").decode("latin-1")
+    checks.check("@ahear: the texts matched", "heard <qxyzzy>, <q>, <>" in found, found)
+    wizard.run("@destroy/instant Ear")
+
+    # Those who receive a message can change the list that is being used
+    numbers = {}
+
+    for name in ("Sender", "First", "Last"):
+        wizard.run(f"@create {name}")
+        numbers[name] = wizard.run(f"think <[num({name})]>").split("<")[1].split(">")[0]
+        wizard.run(f"@set {name}=AUDIBLE")
+
+    both = f"{numbers['First']} {numbers['Last']}"
+    wizard.run(f"@forwardlist Sender={both} {both}")
+    wizard.run(f"@forwardlist First={numbers['Last']}")
+    wizard.run("&COUNT Sender=0")
+    change = "".join(f"[set({numbers['Sender']},FORWARDLIST:{value})]" for value in (numbers["Last"], both))
+    wizard.run(f"@filter First={change}[set({numbers['Sender']},COUNT:[add(get({numbers['Sender']}/COUNT),1)])]nothing")
+    wizard.run(f"@pemit {numbers['Sender']}=hello")
+    found = wizard.run("think <[get(Sender/COUNT)]>")
+    # Two deliveries, and two evaluations of the filter for each: neighbors, then location
+    checks.check("@forwardlist changed twice while it is used", "<4>" in found, found)
+    found = wizard.run("think <[get(Sender/FORWARDLIST)]>")
+    checks.check("@forwardlist: the last value", f"<{both}" in found, found)
+    joe.close()
+    wizard.close()
+    server.stop()
+
+
 def test_notify(new_server, checks):
     server = new_server("main")
     client = god(server)
@@ -4236,6 +4325,7 @@ TESTS = {
     "mcp": test_mcp,
     "sites": test_sites,
     "notify": test_notify,
+    "listening": test_listening,
     "commandlog": test_command_log,
     "attributes": test_attributes,
     "owners": test_owners,

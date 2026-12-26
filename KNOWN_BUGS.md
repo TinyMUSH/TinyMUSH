@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.985.
+Last review: December 26, 2026, for v4.0.0.987.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.980, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.987, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -36,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.987
+- **Security: the server could read freed memory** when a softcode run by a message, such as a `@filter`, changed the `@forwardlist` that was sending this message. Any player could write such objects. All versions of 4.0 are affected.
+- Each message matched by a `@listen` with the `regexp` option lost 16 KB of memory for each empty part of the match.
+- Pueblo clients received texts without HTML escapes, and HTML as text. The test of `have_pueblo` was reversed since Pueblo became a configuration parameter, in 2014.
 
 ### v4.0.0.985
 - **The exits of a zone could not be used.** `help goto` says that the server looks for an exit in the room, then in the master room, then in the zone, but it looked at the zone of the player instead of the zone of the room. If the zone of a room is another room, its exits now work from there, by their name, and with `goto` when `move_match_more` is enabled. Check the exits of these rooms before you upgrade: they start to work.
