@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.1004.
+Last review: December 26, 2026, for v4.0.0.1008.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1008
+- **A command made by `@addcommand` whose softcode deletes this same command crashed the server.** The game then restarted with the last saved database. Only #1 can write such a softcode, but any player who typed the command triggered the crash.
+- When an attribute of an `@addcommand` was removed, or its object destroyed, the other attributes of the same command were no longer run. They all are now, as `help @addcommand` says.
+- A command made by `@addcommand` lost memory each time a UseLock refused a player.
 
 ### v4.0.0.1004
 - A search with a u-function (`@search ueval=...`, `search(uthing=...)`) lost up to 16 KB each time it was refused, because the player had no right to search or not enough money.

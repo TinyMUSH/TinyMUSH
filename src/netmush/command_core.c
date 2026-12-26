@@ -209,6 +209,29 @@ void reset_prefix_cmds(void)
 	}
 }
 
+/**
+ * @brief Tell if an attribute still belongs to a command made by @addcommand.
+ *
+ * The softcode of a command may delete the command itself.
+ */
+static bool added_command_has(const char *name, dbref thing, int atr)
+{
+	CMDENT *cmdp = (CMDENT *)hashfind((char *)name, &mushstate.command_htab);
+
+	if (cmdp && (cmdp->callseq & CS_ADDED))
+	{
+		for (ADDENT *add = (ADDENT *)cmdp->info.added; add != NULL; add = add->next)
+		{
+			if ((add->thing == thing) && (add->atr == atr))
+			{
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
 void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool interactive, char *arg, char *unp_command, char *cargs[], int ncargs)
 {
 	int nargs = 0, i = 0, interp = 0, key = 0, xkey = 0, aflags = 0, alen = 0;
@@ -218,7 +241,7 @@ void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool
 	char *args[mushconf.max_command_args], *aargs[NUM_ENV_VARS];
 	char tchar = 0;
 	dbref aowner = NOTHING;
-	ADDENT *add = NULL;
+	int callseq = 0;
 	GDATA *preserve = NULL;
 
 	/* Validate argument count to prevent buffer overflow attacks */
@@ -226,6 +249,8 @@ void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool
 	{
 		return;
 	}
+
+	callseq = cmdp->callseq;
 
 	/* Validate player object type compatibility */
 	if (Invalid_Objtype(player))
@@ -454,20 +479,48 @@ void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool
 			}
 			*bp = '\0';
 
-			/* Match command against registered attribute patterns */
-			for (add = (ADDENT *)cmdp->info.added; add != NULL; add = add->next)
+			/*
+			 * Match command against registered attribute patterns. Their softcode may
+			 * delete the command: from here, use a copy of the list, and not cmdp.
+			 */
+			int nadded = 0;
+
+			for (ADDENT *add = (ADDENT *)cmdp->info.added; add != NULL; add = add->next)
 			{
+				nadded++;
+			}
+
+			ADDENT *added = XCALLOC(nadded + 1, sizeof(ADDENT), "added");
+			char *cmdname = XSTRDUP(cmdp->cmdname, "cmdname");
+
+			nadded = 0;
+
+			for (ADDENT *add = (ADDENT *)cmdp->info.added; add != NULL; add = add->next)
+			{
+				added[nadded++] = *add;
+			}
+
+			for (int n = 0; n < nadded; n++)
+			{
+				dbref thing = added[n].thing;
+
+				/* The softcode of an attribute before this one may have deleted it */
+				if ((n > 0) && !added_command_has(cmdname, thing, added[n].atr))
+				{
+					continue;
+				}
+
 				/* Retrieve attribute containing pattern:action */
-				buff = atr_get(add->thing, add->atr, &aowner, &aflags, &alen);
+				buff = atr_get(thing, added[n].atr, &aowner, &aflags, &alen);
 
 				/* Skip '$' marker and find ':' separator (handle escaped colons) */
-				for (s = buff + 2; *s && ((*s != ':') || (*(s - 1) == '\\')); s++)
+				for (s = buff + (*buff ? 1 : 0); *s && ((*s != ':') || (*(s - 1) == '\\')); s++)
 					;
 
-				if (!*s) /* Malformed attribute (no separator) */
+				if (!*s) /* Not a command: the attribute was changed or removed */
 				{
 					XFREE(buff);
-					break;
+					continue;
 				}
 
 				*s++ = '\0'; /* Terminate pattern, s now points to action code */
@@ -487,33 +540,35 @@ void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool
 					pattern_matches = wild(buff + 1, new, aargs, NUM_ENV_VARS);
 				}
 
-				/* Check uselock if configured */
-				bool has_permission = !mushconf.addcmd_obey_uselocks ||
-									  could_doit(player, add->thing, A_LUSE);
-
-				if (pattern_matches && has_permission)
+				if (pattern_matches)
 				{
-					/* Execute action softcode with captured wildcard/regex groups */
-					dbref executor = (!(cmdp->callseq & CS_ACTOR) || God(player)) ? add->thing : player;
-					process_cmdline(executor, player, s, aargs, NUM_ENV_VARS, NULL);
+					/* Check uselock if configured */
+					if (!mushconf.addcmd_obey_uselocks || could_doit(player, thing, A_LUSE))
+					{
+						/* Execute action softcode with captured wildcard/regex groups */
+						dbref executor = (!(callseq & CS_ACTOR) || God(player)) ? thing : player;
+						process_cmdline(executor, player, s, aargs, NUM_ENV_VARS, NULL);
+						cmd_matches++;
+					}
 
 					/* Free captured argument strings */
 					for (i = 0; i < NUM_ENV_VARS; i++)
 					{
 						XFREE(aargs[i]);
 					}
-
-					cmd_matches++;
 				}
 
 				XFREE(buff);
 
 				/* Stop processing if match found and STOP_MATCH flag set */
-				if (cmd_matches && mushconf.addcmd_obey_stop && Stop_Match(add->thing))
+				if (cmd_matches && mushconf.addcmd_obey_stop && Stop_Match(thing))
 				{
 					break;
 				}
 			}
+
+			XFREE(cmdname);
+			XFREE(added);
 
 			/* Handle no matches (if not configured to match blindly) */
 			if (!cmd_matches && !mushconf.addcmd_match_blindly)
@@ -547,7 +602,7 @@ void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool
 		}
 
 		/* Free allocated buffer if we performed evaluation */
-		if ((interp & EV_EVAL) && !(cmdp->callseq & CS_ADDED))
+		if ((interp & EV_EVAL) && !(callseq & CS_ADDED))
 		{
 			XFREE(buf1);
 		}
@@ -649,7 +704,7 @@ void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool
 	}
 
 	/* Execute post-command hook if registered (not for CS_ADDED commands) */
-	if (cmdp->post_hook && !(cmdp->callseq & CS_ADDED))
+	if (!(callseq & CS_ADDED) && cmdp->post_hook)
 	{
 		process_hook(cmdp->post_hook, cmdp->callseq & (CS_PRESERVE | CS_PRIVATE),
 					 player, cause, cargs, ncargs);

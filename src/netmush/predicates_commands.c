@@ -744,6 +744,7 @@ void do_delcommand(dbref player, dbref cause, int key, char *name, char *command
 
 							XFREE(old->cmdname);
 							XFREE(old);
+							XFREE(nextp);
 						}
 						else
 						{
