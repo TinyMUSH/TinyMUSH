@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.957.
+Last review: December 26, 2026, for v4.0.0.959.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -20,10 +20,6 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** After `kill -9`, one small System V message queue remains until the system restarts. Versions before v4.0.0.843 also leave one after SIGTERM, a restart or a crash.
 - **Workaround:** With the server stopped, `ipcs -q -p` lists the queues with the processes that used them. Remove those of the old server with `ipcrm -q <msqid>`. Other programs can have queues too: check the process number in the server log before you remove one.
 
-### The recovery tool for GDBM recovers nothing
-- **Impact:** `recover` and `netmush --recover` answer `Recovery complete: 0 records` and create an empty database. They look for marks that only the modified GDBM of TinyMUSH 3 wrote. The original file is not changed.
-- **Workaround:** Load the flatfile of the last backup, as explained in [INSTALL.md](INSTALL.md#runtime-errors).
-
 ### Recovery after a crash is not guaranteed
 - **Impact:** After a fatal signal, the server saves a `.CRASH` file and restarts itself. This work is done inside the signal handler, so the server can hang there instead of restarting if its memory is damaged.
 - **Workaround:** Use `kill -9`, then start the server again.
@@ -40,6 +36,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.959
+- **The recovery tool for GDBM recovered nothing**: `recover` and `netmush --recover` answered `Recovery complete: 0 records` and created an empty database. They only knew the marks written by the modified GDBM of TinyMUSH 3. They now use the recovery of the GDBM library, on a copy, and end with an error if there is nothing to recover. The output file must not exist.
+- After a write error, the server advises to try `recover` before the last backup.
 
 ### v4.0.0.957
 - **The log of a running game was lost** when `netmush` was started a second time in the same directory. The second server refused to start, but moved the log of the first one, which went on in a deleted file.

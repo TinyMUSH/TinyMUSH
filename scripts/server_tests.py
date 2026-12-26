@@ -18,6 +18,7 @@ Tests:
     formats      text with printf() conversions, on channels and elsewhere
     startup      options, wrong settings, files and logs when the server starts
     fulldisk     a write error of GDBM, and what the server advises after it
+    recover      the recovery tool of GDBM, on good, damaged and old files
     shutdown     SIGTERM, restarts and crashes: nothing lost, nothing left behind
     mail         @mail and @malias, destroyed players, damaged mail files
     channels     channels, their members, damaged channel files
@@ -65,6 +66,7 @@ import shutil
 import signal
 import socket
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -1062,24 +1064,119 @@ def test_full_disk(new_server, checks):
     write_file(os.path.join(server.dir, "output.log"), "")
     checks.check("damaged database refused", server.refuses_to_start([]))
     text = read_file(os.path.join(server.dir, "output.log"))
-    checks.check("advice", "./netmush --load-flatfile netmush.db.FLAT" in text and os.path.join(server.dir, "backups") in text, repr(text[-900:]))
+    damaged = path + ".damaged"
 
-    # Follow this advice
-    checks.check("advice: damaged file", f"mv {path} {path}.damaged" in text)
-    os.rename(path, path + ".damaged")
-    archives = sorted(glob.glob(os.path.join(server.dir, "backups", "*.txz")))
-    subprocess.run(["tar", "xf", archives[-1], "netmush.db.FLAT"], cwd=server.dir, check=True)
-    server.start(["--load-flatfile", "netmush.db.FLAT"])
+    for advice in (f"mv {path} {damaged}", f"./recover -i {damaged} -o {path}", "./netmush --load-flatfile netmush.db.FLAT", os.path.join(server.dir, "backups")):
+        checks.check(f"advice: {advice}", advice in text, repr(text[-900:]))
+
+    # Follow this advice: the recovery tool, then the last backup
+    os.rename(path, damaged)
+    content = read_file(damaged)
+    result = subprocess.run(["./recover", "-i", damaged, "-o", path], cwd=server.dir, capture_output=True, text=True, check=False)
+    checks.check("recover", result.returncode == 0 and re.search(r"Recovery complete: [1-9]", result.stderr), repr(result))
+    checks.check("recover: damaged file not changed", read_file(damaged) == content)
+
+    def works(name, args=()):
+        server.start(args)
+        client = god(server)
+        checks.check(f"{name}: database restored", "v=kept #" in client.run("think v=[v(NOTE)] [pmatch(Zoe)]"))
+        client.run("&LATER me=later")
+        client.close()
+        server.stop()
+        server.start()
+        client = god(server)
+        checks.check(f"{name}: database works", "v=later" in client.run("think v=[v(LATER)]"))
+        client.close()
+        server.stop()
+
+    archive = sorted(glob.glob(os.path.join(server.dir, "backups", "*.txz")))[-1]
+    works("recover")
+    os.unlink(path)
+    subprocess.run(["tar", "xf", archive, "netmush.db.FLAT"], cwd=server.dir, check=True)
+    works("backup", ["--load-flatfile", "netmush.db.FLAT"])
+
+
+def test_recover(new_server, checks):
+    """The recovery tool of GDBM, on good, damaged and old files."""
+    server = new_server("main")
+    path = os.path.join(server.dir, "db", "netmush.db")
+
+    if not os.path.isfile(path):
+        checks.check("LMDB: nothing to test", os.path.isdir(path + ".lmdb"))
+        return
+
     client = god(server)
-    checks.check("database restored", "v=kept #" in client.run("think v=[v(NOTE)] [pmatch(Zoe)]"))
-    client.run("&NOTE me=later")
+
+    for i in range(20):
+        client.run(f"@create Item{i}")
+        client.run(f"&NOTE Item{i}=note {i}")
+
     client.close()
     server.stop()
-    server.start()
-    client = god(server)
-    checks.check("database works", "v=later" in client.run("think v=[v(NOTE)]"))
-    client.close()
-    server.stop()
+    output = os.path.join(server.dir, "new.db")
+    source = os.path.join(server.dir, "old.db")
+
+    def recover(command, data):
+        with open(source, "wb") as f:
+            f.write(data)
+
+        result = subprocess.run([*command, "-i", source, "-o", output], cwd=server.dir, capture_output=True, text=True, timeout=TIMEOUT, check=False)
+        found = re.search(r"Recovery complete: (\d+) records", result.stderr)
+
+        with open(source, "rb") as f:
+            checks.check("source not changed", f.read() == data)
+
+        return result, int(found.group(1)) if found else 0
+
+    with open(path, "rb") as f:
+        good = f.read()
+
+    for command in (["./recover"], ["./netmush", "--recover"]):
+        result, count = recover(command, good)
+        checks.check(f"{command[-1]}: good file", result.returncode == 0 and count > 20, repr(result))
+        os.replace(output, path)
+        server.start()
+        client = god(server)
+        checks.check(f"{command[-1]}: content", "note 0 note 19" in client.run("think [get(num(Item0)/NOTE)] [get(num(Item19)/NOTE)]"))
+        client.close()
+        server.stop()
+
+    # A file that already exists is not replaced
+    write_file(output, "precious")
+    result, count = recover(["./recover"], good)
+    checks.check("existing output refused", result.returncode != 0 and read_file(output) == "precious", repr(result))
+    os.unlink(output)
+
+    # Nothing to recover: an error, and no empty database
+    rng = random.Random(1)
+
+    for name, data in (("text", b"this is not a database\n" * 500), ("short", b"hello\n"), ("empty", b""), ("zeros", bytes(65536)),
+                       ("no header", bytes(4096) + good[4096:]), ("random", rng.randbytes(65536))):
+        result, count = recover(["./recover"], data)
+        checks.check(f"{name}: refused", result.returncode > 0 and "nothing" in result.stderr.lower() + "nothing" * (name == "empty"), repr(result))
+        checks.check(f"{name}: no output", not os.path.exists(output))
+
+    # Damaged files: records, or an error. Never an empty database, nor a crash.
+    for i in range(12):
+        data = bytearray(good[:len(good) * rng.randrange(4, 9) // 8])
+
+        for _ in range(3):
+            start = rng.randrange(len(data))
+            data[start:start + 500] = rng.randbytes(min(500, len(data) - start))
+
+        result, count = recover(["./recover"], bytes(data))
+        checks.check(f"damaged {i}", count > 0 if result.returncode == 0 else result.returncode > 0 and not os.path.exists(output), repr(result))
+        checks.check(f"damaged {i}: no temporary file", not [name for name in os.listdir(server.dir) if name.startswith("new.db") and name != "new.db"],
+                     str(os.listdir(server.dir)))
+
+        if os.path.exists(output):
+            os.unlink(output)
+
+    # Records of the modified GDBM of TinyMUSH 3: the mark TM3S, hash, start of key, position, sizes
+    data = b"\0" * 64 + struct.pack("4si4sqii", b"TM3S", 1, b"key1", 200, 4, 5) + struct.pack("4si4sq", b"nope", 1, b"key2", 1)
+    data = data.ljust(200, b"\0") + b"key1hello" + b"\0" * 100
+    result, count = recover(["./recover"], data)
+    checks.check("TinyMUSH 3", result.returncode == 0 and count == 1, repr(result))
 
 
 def test_shutdown(new_server, checks):
@@ -3515,6 +3612,7 @@ TESTS = {
     "formats": test_formats,
     "startup": test_startup,
     "fulldisk": test_full_disk,
+    "recover": test_recover,
     "shutdown": test_shutdown,
     "mail": test_mail,
     "channels": test_channels,

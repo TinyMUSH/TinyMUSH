@@ -270,16 +270,23 @@ cmake ..
 
 **Database damaged by a write error (GDBM):**
 
-After a write error, such as a full disk, the server stops and then refuses to open its database: `Database needs recovery`. The log explains what to do. Correct the cause, then load the last backup:
+After a write error, such as a full disk, the server stops and then refuses to open its database. The log explains what to do. Correct the cause, then recover the database:
 
 ```bash
 cd game
 mv db/netmush.db db/netmush.db.damaged
+./recover -i db/netmush.db.damaged -o db/netmush.db
+./netmush
+```
+
+If `recover` fails, or if something is missing, load the last backup. The changes made after it are lost:
+
+```bash
 tar xf backups/netmush_<date>.txz netmush.db.FLAT
 ./netmush --load-flatfile netmush.db.FLAT
 ```
 
-The changes made after this backup are lost. Mail and channels have their own files in `db/`: do not remove them.
+Mail and channels have their own files in `db/`: do not remove them.
 
 **Module fails to load:**
 - Check `module <name>` is in `netmush.conf`
@@ -341,6 +348,7 @@ Load in debug mode (no fork):
 **Related Commands:**
 
 - Database conversion: `netmush --dbconvert`
+- Recovery of a damaged GDBM database: `recover`, or `netmush --recover`
 - Minimal database: `netmush -m`
 
 ## Directory Structure
