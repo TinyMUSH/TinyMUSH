@@ -1411,15 +1411,21 @@ extern int get_stats(dbref player, dbref who, STATS *info);
 extern void do_stats(dbref player, dbref cause, int key, char *name);
 extern int chown_all(dbref from_player, dbref to_player, dbref acting_player, int key);
 extern void do_chownall(dbref player, dbref cause, int key, char *from, char *to);
-extern void er_mark_disabled(dbref player);
+
+/* walkdb_search.c */
 extern int search_setup(dbref player, char *searchfor, SEARCH *parm);
 extern void search_perform(dbref player, dbref cause, SEARCH *parm);
 extern void search_mark(dbref player, int key);
 extern void do_search(dbref player, dbref cause, int key, char *arg);
+
+/* walkdb_mark.c */
+extern void er_mark_disabled(dbref player);
 extern void mark_place(dbref loc);
 extern void do_floaters(dbref player, dbref cause, int key, char *name);
 extern void do_markall(dbref player, dbref cause, int key);
 extern void do_apply_marked(dbref player, dbref cause, int key, char *command, char *cargs[], int ncargs);
+
+/* olist.c */
 extern void olist_push(void);
 extern void olist_pop(void);
 extern void olist_add(dbref item);

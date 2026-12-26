@@ -35,7 +35,7 @@ Mis à jour le 25 décembre 2026, après la v4.0.0.877.
 
 ## État
 
-`src/netmush` contient 151 fichiers `.c` et environ 99 800 lignes. 20 fichiers dépassent 1000 lignes.
+`src/netmush` contient 154 fichiers `.c` et environ 99 900 lignes. 19 fichiers dépassent 1000 lignes.
 
 **Terminé :**
 - Fonctions : `funstring`, `funstring_format`, `funmath`, `funmisc`, `funiter`, `funlist`, `funlist_advanced`
@@ -62,7 +62,7 @@ Mis à jour le 25 décembre 2026, après la v4.0.0.877.
 Décider du découpage après lecture, dans cet ordre :
 
 1. `set.c` : terminé, réparti entre `set_attr.c`, `set_name.c`, `set_owner.c`, `set_lock.c` et `set.c`. `create.c` : terminé, réparti entre `create_object.c` (`@create`, `@pcreate`, `@robot`, `@parent`), `create_destroy.c` (`@destroy`) et `create.c` (`@dig`, `@open`, `@link`, `@clone`, qui partagent trois fonctions internes).
-2. `db_attributes.c` : terminé, réparti entre `db_attr_names.c` (noms et numéros), `db_attr_list.c` (listes d'attributs d'un objet) et `db_attributes.c` (lecture, écriture, héritage). `initialize_objects()` y reste : à déplacer avec `db_objects.c`, qui est seul à l'appeler. `do_dbclean()` (`vattr.c`) n'est appelée nulle part. Restent `walkdb.c` (1703) et `db_objects.c` (1681).
+2. `db_attributes.c` : terminé, réparti entre `db_attr_names.c` (noms et numéros), `db_attr_list.c` (listes d'attributs d'un objet) et `db_attributes.c` (lecture, écriture, héritage). `initialize_objects()` y reste : à déplacer avec `db_objects.c`, qui est seul à l'appeler. `do_dbclean()` (`vattr.c`) n'est appelée nulle part. `walkdb.c` : terminé, réparti entre `walkdb_search.c` (`@search`, `@mark`, `search()`), `walkdb_mark.c` (marques et `@floaters`), `olist.c` (listes d'objets) et `walkdb.c` (`@dolist`, `@find`, `@stats`, `@chownall`). Reste `db_objects.c` (1681).
 3. `command_admin.c` (1996)
 4. `ansi.c` (3829) : ajouter des tests avant, car une erreur de couleur se voit peu dans les tests actuels.
 
@@ -79,7 +79,7 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 | `_notify_check_va` | `notify.c` | 540 |
 | `backup_mush` | `backup.c` | 480 |
 | `do_examine` | `look_scan.c` | 470 |
-| `search_setup` | `walkdb.c` | 450 |
+| `search_setup` | `walkdb_search.c` | 450 |
 
 ## À laisser tel quel, sauf besoin précis
 
