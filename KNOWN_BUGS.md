@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.980.
+Last review: December 26, 2026, for v4.0.0.985.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.985
+- **The exits of a zone could not be used.** `help goto` says that the server looks for an exit in the room, then in the master room, then in the zone, but it looked at the zone of the player instead of the zone of the room. If the zone of a room is another room, its exits now work from there, by their name, and with `goto` when `move_match_more` is enabled. Check the exits of these rooms before you upgrade: they start to work.
 
 ### v4.0.0.980
 - **Security: a player could run functions as an object that used `think` with their text**, for example `$note *:think %0`. In the queue, `think` evaluated its text twice, so that the text of the player was run with the powers of the object. It now evaluates it once, as when it is typed. All older versions are affected. TinyMUSH 3.3 has the same code, but we did not test it. If you cannot upgrade, use `@pemit me=` instead of `think` with a text that comes from players. Check the softcode that has more `\`, `%` or `escape()` than needed because of this.

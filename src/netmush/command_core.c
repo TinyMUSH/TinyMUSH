@@ -1091,9 +1091,6 @@ static int match_nearby(const COMMAND_CALL *call, char *text, int *stop)
  * @brief Try the zone of the location: its exits and the $-commands of its contents if
  *        it is a room, or its own $-commands
  *
- * @note match_zone_exit() looks at the zone of the player, which cannot be a room:
- *       for now, no exit is found.
- *
  * @param call	Command being executed
  * @param text	Command, evaluated
  * @param stop	Set to 1 if the object that matched has the flag STOP
@@ -1108,7 +1105,7 @@ static int match_location_zone(const COMMAND_CALL *call, char *text, int *stop)
 		return *stop ? 0 : match_object(call, text, zone, 1);
 	}
 
-	if (Location(player) == Zone(player))
+	if (Location(player) == zone)
 	{
 		return 0;
 	}
@@ -1121,7 +1118,7 @@ static int match_location_zone(const COMMAND_CALL *call, char *text, int *stop)
 		return 1;
 	}
 
-	return *stop ? 0 : match_contents(call, text, Zone(Location(player)), 1, stop);
+	return *stop ? 0 : match_contents(call, text, zone, 1, stop);
 }
 
 /**
