@@ -760,10 +760,6 @@ void process_preload(void)
 	XFREE(tbuf);
 }
 
-#ifdef USE_LMDB
-#endif  /* USE_LMDB */
-
-
 void usage(char *prog, int which)
 {
 	fprintf(stderr, "\n%s\n\n", mushstate.version.versioninfo);
@@ -807,36 +803,40 @@ void usage(char *prog, int which)
 	fprintf(stderr, "\nDefault configuration file : %s\n\n", DEFAULT_CONFIG_FILE);
 }
 
-#ifdef USE_LMDB
-#endif  /* USE_LMDB */
-
+/**
+ * @brief What the command line asks for
+ */
+typedef struct
+{
+	bool mindb;			 /*!< Replace the database with a minimal one */
+	char *load_flatfile; /*!< Flatfile to load in the database, or NULL */
+} STARTUP_OPTIONS;
 
 /**
- * \fn int main ( int argc, char *argv[] )
- * \brief main entry point for TinyMUSH
+ * @brief Use this configuration file and its directory
  *
- * \param argc Number of arguments from command line
- * \param argv Array of arguments from command line
- * \return 0 if everything went well, anything else indicate that an error occured.
+ * @param path Path of the file. If it does not exist, mushconf.config_file is NULL.
  */
-
-int main(int argc, char *argv[])
+static void set_config_file(const char *path)
 {
-	int mindb = 0;
-	bool new_database = false;
-	CMDENT *cmdp;
-	int i, c;
-	int errflg = 0;
-	pid_t pid;
-	char *s, *ts;
-	char *templog;
-	MODULE *mp;
-	char *bp;
-	struct stat;
-	MODHASHES *m_htab, *hp;
-	MODHASHES *m_ntab, *np;
-	int option_index = 0;
-	char *load_flatfile = NULL;
+	mushconf.config_file = realpath(path, NULL);
+	char *file = XSTRDUP(mushconf.config_file, "file");
+	mushconf.config_home = XSTRDUP(dirname(file), "mushconf.config_home");
+	XFREE(file);
+}
+
+/**
+ * @brief Read the command line. Does not return if it is wrong, or asks for a conversion.
+ *
+ * @param argc Number of arguments
+ * @param argv Arguments
+ * @return What the command line asks for
+ */
+static STARTUP_OPTIONS parse_command_line(int argc, char *argv[])
+{
+	STARTUP_OPTIONS options = {false, NULL};
+	bool valid = true;
+	int c;
 	struct option long_options[] = {
 		{"debug", no_argument, 0, 'd'},
 		{"mindb", no_argument, 0, 'm'},
@@ -845,47 +845,8 @@ int main(int argc, char *argv[])
 		{"load-flatfile", required_argument, 0, 1003},
 		{"help", no_argument, 0, '?'},
 		{0, 0, 0, 0}};
-	mushstate.initializing = 1;
-	mushstate.debug = 0;
-	mushstate.restarting = 0;
-	/*
-	 * Do this first, before anything gets a chance to allocate memory.
-	 */
-	mushstate.raw_allocs = NULL;
-	umask(077); /* Keep things to us by default */
-	init_version();
-	/*
-	 * If we are called with the name 'dbconvert', do a DB conversion and
-	 * exit
-	 */
-	s = basename(argv[0]);
 
-	if (s && *s && !strcmp(s, "dbconvert"))
-	{
-		dbconvert(argc, argv);
-	}
-
-#ifdef USE_GDBM
-	if (s && *s && !strcmp(s, "recover"))
-	{
-		dbrecover(argc, argv);
-	}
-#endif
-
-	/*
-	 * Configure the minimum default values we need to start.
-	 */
-	mushconf.mush_shortname = XSTRDUP(DEFAULT_SHORTNAME, "cf_string");
-	s = getcwd(NULL, 0);
-	mushconf.game_home = realpath(s, NULL);
-	XFREE(s);
-	mushconf.game_exec = realpath(argv[0], NULL);
-
-	/*
-	 * Parse options
-	 */
-	// while ( ( c = getopt ( argc, argv, "drmc?" ) ) != -1 ) {
-	while ((c = getopt_long(argc, argv, "dmcr?", long_options, &option_index)) != -1)
+	while ((c = getopt_long(argc, argv, "dmcr?", long_options, NULL)) != -1)
 	{
 		switch (c)
 		{
@@ -894,7 +855,7 @@ int main(int argc, char *argv[])
 			break;
 
 		case 'm': /* Force minimum db generation */
-			mindb = 1;
+			options.mindb = true;
 			break;
 
 		case 1001: /* dbconvert */
@@ -910,56 +871,40 @@ int main(int argc, char *argv[])
 #endif
 
 		case 1003: /* load-flatfile */
-			load_flatfile = XSTRDUP(optarg, "load_flatfile");
+			options.load_flatfile = XSTRDUP(optarg, "load_flatfile");
 			break;
 
 		default:
-			errflg++;
+			valid = false;
 			break;
 		}
 	}
 
-	if (optind < argc)
-	{
-		/*
-		 * The first non-option element is our config file.
-		 */
-		s = XSTRDUP(argv[optind++], "s");
-		mushconf.config_file = realpath(s, NULL);
-		XFREE(s);
-
-		s = XSTRDUP(mushconf.config_file, "s");
-		mushconf.config_home = XSTRDUP(dirname(s), "mushconf.config_home");
-		XFREE(s);
-	}
-	else
-	{
-		/*
-		 * If there was none, use the default value.
-		 */
-		s = XSTRDUP(DEFAULT_CONFIG_FILE, "s");
-		mushconf.config_file = realpath(s, NULL);
-		XFREE(s);
-
-		s = XSTRDUP(mushconf.config_file, "s");
-		mushconf.config_home = XSTRDUP(dirname(s), "mushconf.config_home");
-		XFREE(s);
-	}
-
-	/* Make sure we can read the config file */
+	/* The first argument that is not an option is the configuration file */
+	set_config_file(optind < argc ? argv[optind++] : DEFAULT_CONFIG_FILE);
 
 	if (!fileexist(mushconf.config_file))
 	{
 		fprintf(stderr, "Unable to read configuration file %s.\n", mushconf.config_file);
-		errflg++;
+		valid = false;
 	}
 
-	if (errflg)
+	if (!valid)
 	{
 		usage(basename(argv[0]), 0);
 		exit(EXIT_FAILURE);
 	}
 
+	return options;
+}
+
+/**
+ * @brief Initialize what the configuration file needs: log, commands, flags, functions, attributes
+ *
+ * @param templog Name of the log until the configuration is known. Its XXXXXX are replaced.
+ */
+static void init_subsystems(char *templog)
+{
 	tf_init();
 	time(&mushstate.start_time);
 	mushstate.restart_time = mushstate.start_time;
@@ -967,7 +912,6 @@ int main(int argc, char *argv[])
 	mundane_char_table_init();
 	tcache_init();
 	pcache_init();
-	templog = XSTRDUP("netmush.XXXXXX", "templog");
 	logfile_init(templog);
 	cf_init();
 	init_rlimit();
@@ -979,19 +923,13 @@ int main(int argc, char *argv[])
 	init_attrtab();
 	log_version();
 	init_mstate();
-	log_write(LOG_ALWAYS, "INI", "LOAD", "Full path and name of netmush : %s", mushconf.game_exec);
-	log_write(LOG_ALWAYS, "INI", "LOAD", "Full path of work directory : %s", mushconf.game_home);
-	log_write(LOG_ALWAYS, "INI", "LOAD", "Configuration file : %s", mushconf.config_file);
-	log_write(LOG_ALWAYS, "INI", "LOAD", "Configuration home : %s", mushconf.config_home);
-	cf_read(mushconf.config_file);
+}
 
-	/* Seed global RNG after reading config so rng_seed takes effect */
-	rng_global_init();
-
-	/*
-	 * Abort if someone tried to set the number of global registers to
-	 * something stupid. Also adjust the character table if we need to.
-	 */
+/**
+ * @brief Check the limits of the configuration. Does not return if one makes no sense.
+ */
+static void check_settings(void)
+{
 	if ((mushconf.max_global_regs < 10) || (mushconf.max_global_regs > 36))
 	{
 		fprintf(stderr, "max_global_registers is configured to be less than 10 or more than 36. Please fix this error.\n");
@@ -1015,7 +953,13 @@ int main(int argc, char *argv[])
 		mushconf.player_name_length = 22;
 		fprintf(stderr, "max_player_name_length increased to 22, fix your configuration to remove this warning.\n");
 	}
+}
 
+/**
+ * @brief Create the tables whose size depends on hash_factor
+ */
+static void init_hash_tables(void)
+{
 	hashinit(&mushstate.player_htab, 250 * mushconf.hash_factor, HT_STR);
 	hashinit(&mushstate.nref_htab, 5 * mushconf.hash_factor, HT_STR);
 	nhashinit(&mushstate.qpid_htab, 50 * mushconf.hash_factor);
@@ -1032,7 +976,40 @@ int main(int argc, char *argv[])
 	hashinit(&mushstate.instance_htab, 15 * mushconf.hash_factor, HT_STR);
 	hashinit(&mushstate.instdata_htab, 25 * mushconf.hash_factor, HT_STR);
 	hashinit(&mushstate.api_func_htab, 5 * mushconf.hash_factor, HT_STR);
+}
 
+/**
+ * @brief Keep a copy of the current log, with the date in its name
+ *
+ * @param announce Write the new name in the log
+ */
+static void archive_log(bool announce)
+{
+	if (!fileexist(mushconf.log_file))
+	{
+		return;
+	}
+
+	char *ts = mktimestamp();
+	char *s = XASPRINTF("s", "%s.%s", mushconf.log_file, ts);
+
+	if (announce)
+	{
+		log_write(LOG_STARTUP, "LOG", "CLN", "Renaming old logfile to %s", basename(s));
+	}
+
+	copy_file(mushconf.log_file, s, 1);
+	XFREE(s);
+	XFREE(ts);
+}
+
+/**
+ * @brief Open the real log. Does not return if the last run ended with a GDBM panic.
+ *
+ * @param templog Log used until now, moved to the real one
+ */
+static void open_log(char *templog)
+{
 	mushconf.log_file = XASPRINTF("mushconf.log_file", "%s/%s.log", mushconf.log_home, mushconf.mush_shortname);
 
 	if (tailfind(mushconf.log_file, "GDBM panic: write error\n"))
@@ -1057,23 +1034,19 @@ int main(int argc, char *argv[])
 		exit(EXIT_FAILURE);
 	}
 
-	if (fileexist(mushconf.log_file))
-	{
-		ts = mktimestamp();
-		s = XASPRINTF("s", "%s.%s", mushconf.log_file, ts);
-		log_write(LOG_STARTUP, "LOG", "CLN", "Renaming old logfile to %s", basename(s));
-		copy_file(mushconf.log_file, s, 1);
-		XFREE(s);
-		XFREE(ts);
-	}
-
+	archive_log(true);
 	logfile_move(templog, mushconf.log_file);
-	XFREE(templog);
+}
+
+/**
+ * @brief Name the files of this game, and detect a restart
+ */
+static void set_process_files(void)
+{
 	mushconf.pid_file = XASPRINTF("mushconf.pid_file", "%s/%s.pid", mushconf.pid_home, mushconf.mush_shortname);
 	mushconf.db_file = XASPRINTF("mushconf.db_file", "%s.db", mushconf.mush_shortname);
 	mushconf.status_file = XASPRINTF("mushconf.status_file", "%s/%s.SHUTDOWN", mushconf.log_home, mushconf.mush_shortname);
-
-	s = XASPRINTF("s", "%s/%s.db.RESTART", mushconf.dbhome, mushconf.mush_shortname);
+	char *s = XASPRINTF("s", "%s/%s.db.RESTART", mushconf.dbhome, mushconf.mush_shortname);
 
 	if (fileexist(s))
 	{
@@ -1082,7 +1055,17 @@ int main(int argc, char *argv[])
 	}
 
 	XFREE(s);
-	pid = isrunning(mushconf.pid_file);
+}
+
+/**
+ * @brief Make sure that this game is not running yet, and reserve its port. Does not return if it cannot.
+ *
+ * This is done before touching the database, and while we can still return an error.
+ * After a restart, the socket is already open.
+ */
+static void reserve_port(void)
+{
+	pid_t pid = isrunning(mushconf.pid_file);
 
 	if (pid)
 	{
@@ -1090,10 +1073,6 @@ int main(int argc, char *argv[])
 		exit(EXIT_FAILURE);
 	}
 
-	/*
-	 * Reserve the port before touching the database, and while we can still
-	 * return an error. After a restart, the socket is already open.
-	 */
 	if (!mushstate.restarting)
 	{
 		sock = bsd_socket_create(mushconf.port);
@@ -1104,103 +1083,62 @@ int main(int argc, char *argv[])
 			exit(EXIT_FAILURE);
 		}
 	}
+}
 
-	handlestartupflatfiles(HANDLE_FLAT_KILL);
-	handlestartupflatfiles(HANDLE_FLAT_CRASH);
-
-	if (mushconf.help_users == NULL)
+/**
+ * @brief Use a file of the text directory if the configuration does not give another one
+ *
+ * @param setting Setting of the configuration
+ * @param label Name of the setting, for the list of allocations
+ * @param command For a help file, its command and a space. Otherwise empty.
+ * @param name Name of the file
+ */
+static void default_text_file(char **setting, const char *label, const char *command, const char *name)
+{
+	if (*setting == NULL)
 	{
-		mushconf.help_users = XASPRINTF("mushconf.help_users", "help %s/help", mushconf.txthome);
+		*setting = XASPRINTF(label, "%s%s/%s", command, mushconf.txthome, name);
 	}
+}
 
-	if (mushconf.help_wizards == NULL)
-	{
-		mushconf.help_wizards = XASPRINTF("mushconf.help_wizards", "wizhelp %s/wizhelp", mushconf.txthome);
-	}
-
-	if (mushconf.help_quick == NULL)
-	{
-		mushconf.help_quick = XASPRINTF("mushconf.help_quick", "qhelp %s/qhelp", mushconf.txthome);
-	}
-
+/**
+ * @brief Complete the list of text files, and add the help commands
+ */
+static void init_text_files(void)
+{
+	default_text_file(&mushconf.help_users, "mushconf.help_users", "help ", "help");
+	default_text_file(&mushconf.help_wizards, "mushconf.help_wizards", "wizhelp ", "wizhelp");
+	default_text_file(&mushconf.help_quick, "mushconf.help_quick", "qhelp ", "qhelp");
 	cf_add_helpfile(GOD, (char *)"main:cf_add_helpfile", mushconf.help_users, 1);
 	cf_add_helpfile(GOD, (char *)"main:cf_add_helpfile", mushconf.help_wizards, 1);
 	cf_add_helpfile(GOD, (char *)"main:cf_add_helpfile", mushconf.help_quick, 1);
 
-	if (mushconf.guest_file == NULL)
-	{
-		mushconf.guest_file = XASPRINTF("mushconf.guest_file", "%s/guest.txt", mushconf.txthome);
-	}
-
-	if (mushconf.conn_file == NULL)
-	{
-		mushconf.conn_file = XASPRINTF("mushconf.conn_file", "%s/connect.txt", mushconf.txthome);
-	}
-
-	if (mushconf.creg_file == NULL)
-	{
-		mushconf.creg_file = XASPRINTF("mushconf.creg_file", "%s/register.txt", mushconf.txthome);
-	}
-
-	if (mushconf.regf_file == NULL)
-	{
-		mushconf.regf_file = XASPRINTF("mushconf.regf_file", "%s/create_reg.txt", mushconf.txthome);
-	}
-
-	if (mushconf.motd_file == NULL)
-	{
-		mushconf.motd_file = XASPRINTF("mushconf.motd_file", "%s/motd.txt", mushconf.txthome);
-	}
-
-	if (mushconf.wizmotd_file == NULL)
-	{
-		mushconf.wizmotd_file = XASPRINTF("mushconf.wizmotd_file", "%s/wizmotd.txt", mushconf.txthome);
-	}
-
-	if (mushconf.quit_file == NULL)
-	{
-		mushconf.quit_file = XASPRINTF("mushconf.quit_file", "%s/quit.txt", mushconf.txthome);
-	}
-
-	if (mushconf.down_file == NULL)
-	{
-		mushconf.down_file = XASPRINTF("mushconf.down_file", "%s/down.txt", mushconf.txthome);
-	}
-
-	if (mushconf.full_file == NULL)
-	{
-		mushconf.full_file = XASPRINTF("mushconf.full_file", "%s/full.txt", mushconf.txthome);
-	}
-
-	if (mushconf.site_file == NULL)
-	{
-		mushconf.site_file = XASPRINTF("mushconf.site_file", "%s/badsite.txt", mushconf.txthome);
-	}
-
-	if (mushconf.crea_file == NULL)
-	{
-		mushconf.crea_file = XASPRINTF("mushconf.crea_file", "%s/newuser.txt", mushconf.txthome);
-	}
+	default_text_file(&mushconf.guest_file, "mushconf.guest_file", "", "guest.txt");
+	default_text_file(&mushconf.conn_file, "mushconf.conn_file", "", "connect.txt");
+	default_text_file(&mushconf.creg_file, "mushconf.creg_file", "", "register.txt");
+	default_text_file(&mushconf.regf_file, "mushconf.regf_file", "", "create_reg.txt");
+	default_text_file(&mushconf.motd_file, "mushconf.motd_file", "", "motd.txt");
+	default_text_file(&mushconf.wizmotd_file, "mushconf.wizmotd_file", "", "wizmotd.txt");
+	default_text_file(&mushconf.quit_file, "mushconf.quit_file", "", "quit.txt");
+	default_text_file(&mushconf.down_file, "mushconf.down_file", "", "down.txt");
+	default_text_file(&mushconf.full_file, "mushconf.full_file", "", "full.txt");
+	default_text_file(&mushconf.site_file, "mushconf.site_file", "", "badsite.txt");
+	default_text_file(&mushconf.crea_file, "mushconf.crea_file", "", "newuser.txt");
 
 	if (mushconf.have_pueblo == 1)
 	{
-		if (mushconf.htmlconn_file == NULL)
-		{
-			mushconf.htmlconn_file = XASPRINTF("mushconf.htmlconn_file", "%s/htmlconn.txt", mushconf.txthome);
-		}
+		default_text_file(&mushconf.htmlconn_file, "mushconf.htmlconn_file", "", "htmlconn.txt");
 	}
+}
 
-	vattr_init();
-	cmdp = (CMDENT *)hashfind((char *)"wizhelp", &mushstate.command_htab);
+/**
+ * @brief Keep the names of the modules in mushstate.modloaded
+ */
+static void list_loaded_modules(void)
+{
+	char *bp = mushstate.modloaded;
 
-	if (cmdp)
-	{
-		cmdp->perms |= CA_WIZARD;
-	}
-
-	bp = mushstate.modloaded;
-
-	for (mp = mushstate.modules_list; mp != NULL; mp = mp->next)
+	for (MODULE *mp = mushstate.modules_list; mp != NULL; mp = mp->next)
 	{
 		if (bp != mushstate.modloaded)
 		{
@@ -1209,82 +1147,97 @@ int main(int argc, char *argv[])
 
 		XSAFEMBSTR(mp->modname, mushstate.modloaded, &bp);
 	}
+}
 
-	mushconf.exec_path = XSTRDUP(argv[0], "argv");
-	fcache_init();
-	helpindex_init();
-
-	/*
-	 * Convert the flatfile first, then start as usual from the resulting
-	 * database. Check the file before touching anything.
-	 */
-	if (load_flatfile != NULL)
+/**
+ * @brief Convert a flatfile to the database of this game. Does not return if it is not a complete flatfile.
+ *
+ * @param path Path of the flatfile
+ */
+static void load_flatfile(char *path)
+{
+	/* Check the file before touching anything */
+	if (!fileexist(path))
 	{
-		if (!fileexist(load_flatfile))
-		{
-			log_write(LOG_ALWAYS, "INI", "FATAL", "Flatfile does not exist: %s", load_flatfile);
-			exit(EXIT_FAILURE);
-		}
-
-		if (!tailfind(load_flatfile, "***END OF DUMP***\n") && !tailfind(load_flatfile, "***END OF DUMP***"))
-		{
-			log_write(LOG_ALWAYS, "INI", "FATAL", "Flatfile is incomplete or not a flatfile: %s", load_flatfile);
-			exit(EXIT_FAILURE);
-		}
-
-		log_write(LOG_ALWAYS, "INI", "LOAD", "Loading flatfile from: %s", load_flatfile);
-		recover_flatfile(load_flatfile);
-		log_write(LOG_ALWAYS, "INI", "DONE", "Flatfile successfully loaded and written to database");
-		XFREE(load_flatfile);
-		load_flatfile = NULL;
-		mindb = 0; /* The flatfile already replaced the database */
+		log_write(LOG_ALWAYS, "INI", "FATAL", "Flatfile does not exist: %s", path);
+		exit(EXIT_FAILURE);
 	}
 
-	/*
-	 * If after doing all that stuff, there is still no db, create a minimal one.
-	 */
-	/* Detect presence of an existing database. For LMDB, the environment is a directory
-	 * named <db_file>.lmdb containing data.mdb. For legacy flat/GDBM, we still check
-	 * the flat file name. If neither exists, we will bootstrap a minimal database. */
-	s = XASPRINTF("s", "%s/%s", mushconf.dbhome, mushconf.db_file);
-	int have_flat_db = fileexist(s);
-	XFREE(s);
+	if (!tailfind(path, "***END OF DUMP***\n") && !tailfind(path, "***END OF DUMP***"))
+	{
+		log_write(LOG_ALWAYS, "INI", "FATAL", "Flatfile is incomplete or not a flatfile: %s", path);
+		exit(EXIT_FAILURE);
+	}
 
-	int have_lmdb_db = 0;
+	log_write(LOG_ALWAYS, "INI", "LOAD", "Loading flatfile from: %s", path);
+	recover_flatfile(path);
+	log_write(LOG_ALWAYS, "INI", "DONE", "Flatfile successfully loaded and written to database");
+}
+
 #ifdef USE_LMDB
-	char *lmdb_dir = XASPRINTF("lmdb_dir", "%s/%s.lmdb", mushconf.dbhome, mushconf.db_file);
-	char *lmdb_data = XASPRINTF("lmdb_data", "%s/data.mdb", lmdb_dir);
-	if (fileexist(lmdb_dir) || fileexist(lmdb_data))
-	{
-		have_lmdb_db = 1;
-	}
-
-	/* Also check legacy LMDB path without the .db suffix (netmush.lmdb) to avoid
-	 * discarding existing data created before the path change. */
-	char *basename = XSTRDUP(mushconf.db_file, "lmdb_base");
-	char *dot = strrchr(basename, '.');
-	if (dot)
-	{
-		*dot = '\0';
-		char *lmdb_dir_legacy = XASPRINTF("lmdb_dir_legacy", "%s/%s.lmdb", mushconf.dbhome, basename);
-		char *lmdb_data_legacy = XASPRINTF("lmdb_data_legacy", "%s/data.mdb", lmdb_dir_legacy);
-		if (fileexist(lmdb_dir_legacy) || fileexist(lmdb_data_legacy))
-		{
-			have_lmdb_db = 1;
-		}
-		XFREE(lmdb_data_legacy);
-		XFREE(lmdb_dir_legacy);
-	}
-	XFREE(basename);
-	XFREE(lmdb_data);
-	XFREE(lmdb_dir);
+/**
+ * @brief Tell if there is a LMDB database, a directory that contains data.mdb
+ *
+ * @param name Name of the database, without its .lmdb extension
+ */
+static bool lmdb_exists(const char *name)
+{
+	char *dir = XASPRINTF("dir", "%s/%s.lmdb", mushconf.dbhome, name);
+	char *data = XASPRINTF("data", "%s/data.mdb", dir);
+	bool found = fileexist(dir) || fileexist(data);
+	XFREE(data);
+	XFREE(dir);
+	return found;
+}
 #endif
 
-	if (!have_flat_db && !have_lmdb_db)
+/**
+ * @brief Tell if this game has a database, in any format that the server can find
+ */
+static bool database_exists(void)
+{
+	char *s = XASPRINTF("s", "%s/%s", mushconf.dbhome, mushconf.db_file);
+	bool found = fileexist(s);
+	XFREE(s);
+
+#ifdef USE_LMDB
+	if (!found)
+	{
+		found = lmdb_exists(mushconf.db_file);
+	}
+
+	if (!found)
+	{
+		/* Old name, without .db: do not discard data created before it changed */
+		char *name = XSTRDUP(mushconf.db_file, "name");
+		char *dot = strrchr(name, '.');
+
+		if (dot)
+		{
+			*dot = '\0';
+			found = lmdb_exists(name);
+		}
+
+		XFREE(name);
+	}
+#endif
+
+	return found;
+}
+
+/**
+ * @brief Open the database and load its objects. Does not return if it cannot.
+ *
+ * @param mindb Replace the database with a minimal one. Also done if there is none.
+ */
+static void open_database(bool mindb)
+{
+	bool new_database = !database_exists();
+
+	if (new_database)
 	{
 		log_write(LOG_ALWAYS, "INI", "LOAD", "No database exist, creating a new database.");
-		mindb = 1;
-		new_database = true;
+		mindb = true;
 	}
 
 	if (mindb)
@@ -1318,7 +1271,6 @@ int main(int argc, char *argv[])
 	/*
 	 * Do a consistency check and set up the freelist
 	 */
-
 	if (!Good_obj(GOD) || !isPlayer(GOD))
 	{
 		log_write(LOG_ALWAYS, "CNF", "VRFY", "Fatal error: GOD object #%d is not a valid player.", GOD);
@@ -1336,10 +1288,13 @@ int main(int argc, char *argv[])
 	{
 		dump_database();
 	}
+}
 
-	/*
-	 * Reset all the hash stats
-	 */
+/**
+ * @brief Reset the statistics of all the hash tables, modules included
+ */
+static void reset_hash_stats(void)
+{
 	hashreset(&mushstate.command_htab);
 	hashreset(&mushstate.logout_cmd_htab);
 	hashreset(&mushstate.func_htab);
@@ -1364,47 +1319,44 @@ int main(int argc, char *argv[])
 	hashreset(&mushstate.instdata_htab);
 	hashreset(&mushstate.api_func_htab);
 
-	for (i = 0; i < mushstate.helpfiles; i++)
+	for (int i = 0; i < mushstate.helpfiles; i++)
 	{
 		hashreset(&mushstate.hfile_hashes[i]);
 	}
 
-	s = XMALLOC(MBUF_SIZE, "s");
+	char *s = XMALLOC(MBUF_SIZE, "s");
 
-	for (mp = mushstate.modules_list; mp != NULL; mp = mp->next)
+	for (MODULE *mp = mushstate.modules_list; mp != NULL; mp = mp->next)
 	{
 		XSNPRINTF(s, MBUF_SIZE, "mod_%s_%s", mp->modname, "hashtable");
-		m_htab = (MODHASHES *)dlsym(mp->handle, s);
 
-		if (m_htab)
+		for (MODHASHES *hp = (MODHASHES *)dlsym(mp->handle, s); hp && hp->tabname != NULL; hp++)
 		{
-			for (hp = m_htab; hp->tabname != NULL; hp++)
-			{
-				hashreset(hp->htab);
-			}
+			hashreset(hp->htab);
 		}
 
 		XSNPRINTF(s, MBUF_SIZE, "mod_%s_%s", mp->modname, "nhashtable");
-		m_ntab = (MODHASHES *)dlsym(mp->handle, s);
 
-		if (m_ntab)
+		for (MODHASHES *np = (MODHASHES *)dlsym(mp->handle, s); np && np->tabname != NULL; np++)
 		{
-			for (np = m_ntab; np->tabname != NULL; np++)
-			{
-				nhashreset(np->htab);
-			}
+			nhashreset(np->htab);
 		}
 	}
 
 	XFREE(s);
+}
+
+/**
+ * @brief Start the game: restart database, modules, STARTUP attributes, first backup
+ */
+static void run_startup(void)
+{
 	mushstate.now = time(NULL);
 	/*
 	 * Initialize PCRE tables for locale.
 	 */
 	mushstate.retabs = NULL;
-	/*
-	 * Go do restart things.
-	 */
+
 	if (mushstate.restarting)
 	{
 		load_restart_db();
@@ -1421,14 +1373,7 @@ int main(int argc, char *argv[])
 	 * will be hosed.
 	 */
 	process_preload();
-
-	/*
-	 * Startup is done.
-	 */
 	mushstate.initializing = 0;
-
-	/* Cache layer removed; nothing to reset here. */
-
 	/*
 	 * This must happen after startups are run, in order to get a really
 	 * good idea of what's actually out there.
@@ -1440,47 +1385,53 @@ int main(int argc, char *argv[])
 	{
 		raw_broadcast(0, "GAME: Restart finished.");
 	}
-
-	if (!mushstate.restarting)
+	else if (backup_mush(NOTHING, NOTHING, 0) != 0)
 	{
-		if (backup_mush(NOTHING, NOTHING, 0) != 0)
-		{
-			log_write(LOG_STARTUP, "INI", "FATAL", "Unable to backup");
-		}
+		log_write(LOG_STARTUP, "INI", "FATAL", "Unable to backup");
+	}
+}
+
+/**
+ * @brief Go on in the background, unless in debug mode. The first process exits here.
+ */
+static void run_in_background(void)
+{
+	if (getppid() == 1 || mushstate.debug)
+	{
+		return;
 	}
 
-	if (!(getppid() == 1) && !mushstate.debug)
+	int forkstatus = fork();
+
+	if (forkstatus < 0)
 	{
-		int forkstatus;
-		forkstatus = fork();
+		log_write(LOG_STARTUP, "INI", "FORK", "Unable to fork, %s", safe_strerror(errno));
+	}
+	else if (forkstatus > 0)
+	{
+		exit(EXIT_SUCCESS);
+	}
+	else
+	{
+		setsid();
 
-		if (forkstatus < 0)
+		if (chdir(mushconf.game_home) < 0)
 		{
-			log_write(LOG_STARTUP, "INI", "FORK", "Unable to fork, %s", safe_strerror(errno));
-		}
-		else if (forkstatus > 0)
-		{
-			exit(EXIT_SUCCESS);
-		}
-		else
-		{
-			setsid();
-
-			if (chdir(mushconf.game_home) < 0)
-			{
-				log_write(LOG_STARTUP, "INI", "FORK", "Unable to chdir to game directory, %s", safe_strerror(errno));
-			}
+			log_write(LOG_STARTUP, "INI", "FORK", "Unable to chdir to game directory, %s", safe_strerror(errno));
 		}
 	}
+}
 
-	log_write(LOG_STARTUP, "INI", "RUN", "Startup processing complete. (Process ID : %d)\n", write_pidfile(mushconf.pid_file));
-
+/**
+ * @brief Stop writing on the terminal, unless in debug mode
+ */
+static void close_terminal(void)
+{
 	if (!mushstate.restarting)
 	{
 		/*
 		 * Cosmetic, force a newline to stderr to clear console logs
 		 */
-
 		fflush(stderr);
 		fflush(stdout);
 		fprintf(stderr, "\n");
@@ -1499,32 +1450,130 @@ int main(int argc, char *argv[])
 		}
 	}
 
-	/*
-	 * go do it
-	 */
 	if (!mushstate.debug)
 	{
 		mushstate.logstderr = 0;
 	}
+}
 
-	init_timer();
-	bsd_main_event_loop(mushconf.port);
+/**
+ * @brief Disconnect everybody, save the database and the log
+ */
+static void stop_server(void)
+{
 	log_write(LOG_STARTUP, "INI", "SHDN", "Going down.");
 	bsd_conn_all_close(0, (char *)"Going down - Bye");
 	call_all_modules_nocache("shutdown");
 	dump_database();
 	db_sync_attributes();
 	dddb_close();
+	archive_log(false);
+}
 
-	if (fileexist(mushconf.log_file))
+/**
+ * @brief Main entry point of the server
+ *
+ * @param argc Number of arguments from command line
+ * @param argv Array of arguments from command line
+ * @return EXIT_SUCCESS after a normal shutdown
+ */
+int main(int argc, char *argv[])
+{
+	mushstate.initializing = 1;
+	mushstate.debug = 0;
+	mushstate.restarting = 0;
+	/*
+	 * Do this first, before anything gets a chance to allocate memory.
+	 */
+	mushstate.raw_allocs = NULL;
+	umask(077); /* Keep things to us by default */
+	init_version();
+	/*
+	 * If we are called with the name 'dbconvert', do a DB conversion and
+	 * exit
+	 */
+	char *s = basename(argv[0]);
+
+	if (s && *s && !strcmp(s, "dbconvert"))
 	{
-		ts = mktimestamp();
-		s = XASPRINTF("s", "%s.%s", mushconf.log_file, ts);
-		copy_file(mushconf.log_file, s, 1);
-		XFREE(s);
-		XFREE(ts);
+		dbconvert(argc, argv);
 	}
 
+#ifdef USE_GDBM
+	if (s && *s && !strcmp(s, "recover"))
+	{
+		dbrecover(argc, argv);
+	}
+#endif
+
+	/*
+	 * Configure the minimum default values we need to start.
+	 */
+	mushconf.mush_shortname = XSTRDUP(DEFAULT_SHORTNAME, "cf_string");
+	s = getcwd(NULL, 0);
+	mushconf.game_home = realpath(s, NULL);
+	XFREE(s);
+	mushconf.game_exec = realpath(argv[0], NULL);
+	STARTUP_OPTIONS options = parse_command_line(argc, argv);
+
+	/*
+	 * Read the configuration
+	 */
+	char *templog = XSTRDUP("netmush.XXXXXX", "templog");
+	init_subsystems(templog);
+	log_write(LOG_ALWAYS, "INI", "LOAD", "Full path and name of netmush : %s", mushconf.game_exec);
+	log_write(LOG_ALWAYS, "INI", "LOAD", "Full path of work directory : %s", mushconf.game_home);
+	log_write(LOG_ALWAYS, "INI", "LOAD", "Configuration file : %s", mushconf.config_file);
+	log_write(LOG_ALWAYS, "INI", "LOAD", "Configuration home : %s", mushconf.config_home);
+	cf_read(mushconf.config_file);
+	/* Seed global RNG after reading config so rng_seed takes effect */
+	rng_global_init();
+	check_settings();
+	init_hash_tables();
+	open_log(templog);
+	XFREE(templog);
+	set_process_files();
+	reserve_port();
+	handlestartupflatfiles(HANDLE_FLAT_KILL);
+	handlestartupflatfiles(HANDLE_FLAT_CRASH);
+	init_text_files();
+	vattr_init();
+	CMDENT *cmdp = (CMDENT *)hashfind((char *)"wizhelp", &mushstate.command_htab);
+
+	if (cmdp)
+	{
+		cmdp->perms |= CA_WIZARD;
+	}
+
+	list_loaded_modules();
+	mushconf.exec_path = XSTRDUP(argv[0], "argv");
+	fcache_init();
+	helpindex_init();
+
+	/*
+	 * Load the database. A flatfile is converted first, then we start as
+	 * usual from the resulting database.
+	 */
+	if (options.load_flatfile != NULL)
+	{
+		load_flatfile(options.load_flatfile);
+		XFREE(options.load_flatfile);
+		options.mindb = false; /* The flatfile already replaced the database */
+	}
+
+	open_database(options.mindb);
+	reset_hash_stats();
+
+	/*
+	 * Run the game
+	 */
+	run_startup();
+	run_in_background();
+	log_write(LOG_STARTUP, "INI", "RUN", "Startup processing complete. (Process ID : %d)\n", write_pidfile(mushconf.pid_file));
+	close_terminal();
+	init_timer();
+	bsd_main_event_loop(mushconf.port);
+	stop_server();
 	exit(EXIT_SUCCESS);
 }
 

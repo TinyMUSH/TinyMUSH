@@ -51,7 +51,7 @@ Mis à jour le 26 décembre 2026, après la v4.0.0.949.
 
 ### 1. game.c : terminé
 
-`game.c` (4060 lignes) est réparti entre `notify.c`, `attr_match.c`, `backup.c`, `dump.c`, `dbconvert.c` et `game.c`. Ce dernier a encore 1550 lignes, dont 710 pour `main` (voir l'étape 3).
+`game.c` (4060 lignes) est réparti entre `notify.c`, `attr_match.c`, `backup.c`, `dump.c`, `dbconvert.c` et `game.c`. Sa fonction `main` a été découpée à l'étape 3.
 
 ### 2. netcommon.c : terminé
 
@@ -79,26 +79,32 @@ Décider du découpage après lecture.
 
 Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail change le code : une fonction par PR, après le découpage de son fichier.
 
-| Fonction | Fichier | Lignes environ |
-|----------|---------|----------------|
-| `main` | `game.c` | 710 |
-| `perform_align` | `funstring_align.c` | 610 |
-| `handle_ucall` | `funvars_registers.c` | 590 |
-| `db_read_flatfile` | `db_flatfile.c` | 580 |
-| `process_command` | `command_core.c` | 560 |
-| `_notify_check_va` | `notify.c` | 540 |
-| `backup_mush` | `backup.c` | 480 |
-| `_eval_expand_percent` | `eval_subst.c` | 480 |
-| `do_examine` | `look_scan.c` | 470 |
-| `search_setup` | `walkdb_search.c` | 450 |
-| `process_cmdent` | `command_core.c` | 440 |
-| `list_memory` | `command_stats.c` | 440 |
+| Fonction | Fichier | Lignes environ | État |
+|----------|---------|----------------|------|
+| `main` | `game.c` | 710 | terminé : 100 lignes et 21 petites fonctions, test `startup` |
+| `perform_align` | `funstring_align.c` | 610 | à faire |
+| `handle_ucall` | `funvars_registers.c` | 590 | à faire |
+| `db_read_flatfile` | `db_flatfile.c` | 580 | à faire |
+| `process_command` | `command_core.c` | 560 | à faire |
+| `_notify_check_va` | `notify.c` | 540 | à faire |
+| `backup_mush` | `backup.c` | 480 | à faire |
+| `_eval_expand_percent` | `eval_subst.c` | 480 | à faire |
+| `do_examine` | `look_scan.c` | 470 | à faire |
+| `search_setup` | `walkdb_search.c` | 450 | à faire |
+| `process_cmdent` | `command_core.c` | 440 | à faire |
+| `list_memory` | `command_stats.c` | 440 | à faire |
 
 ## Trouvé en chemin, à corriger à part
 
 Le code inutilisé trouvé pendant les étapes 1 et 2 est retiré. Il reste des fonctions publiques que le serveur et ses modules n'appellent jamais, à examiner : `do_reverse()` (`fnhelper.c`), `tf_popen()` (`db_filehelpers.c`), `help_sw` (`nametabs.c`), `C_ANSI_RESET_SEQUENCE` (`ansi.c`), `bsd_sock_initialize()`, `bsd_dns_message_create_request()`, `bsd_io_chartable_init()`, `bsd_signal_disable()` et `bsd_signal_panic_check()`.
 
 `wizhelp.txt` parle encore de `@dbclean`, une commande qui n'existe plus.
+
+Trouvés en découpant `main`, à corriger dans une autre branche, avec un test :
+
+- Lancer `netmush` dans le dossier d'un jeu en marche archive son journal avant de voir qu'il tourne déjà : la suite de ce journal est perdue. Vérifier le PID d'abord.
+- Un démarrage refusé (mauvais réglage, panique GDBM) laisse un journal temporaire `netmush.XXXXXX` dans le dossier.
+- Après une panique GDBM, le message conseille `./Reconstruct`, `./Backup` et `./Startmush`, des scripts qui ne sont plus fournis.
 
 ## À laisser tel quel, sauf besoin précis
 

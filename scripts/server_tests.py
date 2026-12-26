@@ -16,6 +16,7 @@ Tests:
     limit        more connections than the server can handle
     flatfile     --load-flatfile with good, missing, invalid and truncated files
     formats      text with printf() conversions, on channels and elsewhere
+    startup      options, wrong settings, files and logs when the server starts
     shutdown     SIGTERM, restarts and crashes: nothing lost, nothing left behind
     mail         @mail and @malias, destroyed players, damaged mail files
     channels     channels, their members, damaged channel files
@@ -895,6 +896,127 @@ def accepts(server):
         return True
     except OSError:
         return False
+
+
+def test_startup(new_server, checks):
+    server = new_server("main", start=False)
+    config = read_file(server.config)
+    output = os.path.join(server.dir, "output.log")
+    main_log = os.path.join(server.dir, "logs", "netmush.log")
+
+    def refused(name, message, args=(), log=False):
+        """The server must stop with this message, on its terminal or in its log."""
+        write_file(output, "")
+        checks.check(f"{name}: refused", server.refuses_to_start(args))
+        text = read_file(main_log if log else output)
+        checks.check(f"{name}: message", message in text, repr(text[-300:]))
+
+    def in_directory(command):
+        return subprocess.run(command, cwd=server.dir, capture_output=True, text=True, timeout=TIMEOUT, check=False)
+
+    # Options and configuration
+    refused("unknown option", "Usage: netmush [options] [CONFIG-FILE]", ["--nothing"])
+    refused("--help", "Default configuration file : ", ["--help"])
+    result = in_directory(["./netmush", "-d", "missing.conf"])
+    checks.check("missing configuration", result.returncode == 1 and "Unable to read configuration file" in result.stderr, repr(result))
+    result = in_directory(["./dbconvert"])
+    checks.check("dbconvert by its name", "Usage: " in result.stderr and "dbconvert" in result.stderr, repr(result))
+    checks.check("nothing created", not os.listdir(os.path.join(server.dir, "db")) and not os.path.exists(main_log))
+
+    for value in (9, 37):
+        write_file(server.config, config + f"\nmax_global_registers {value}\n")
+        refused(f"{value} registers", "max_global_registers is configured to be less than 10 or more than 36")
+
+    # Settings that are too small are increased. The first start creates the database.
+    write_file(server.config, config + "\nhash_factor 1\nmax_command_arguments 5\nmax_player_name_length 10\n"
+               f"connect_file {server.dir}/welcome.txt\nmodule api\n")
+    write_file(os.path.join(server.dir, "welcome.txt"), "Our own welcome text\n")
+    write_file(output, "")
+    server.start()
+    text = read_file(output)
+
+    for name, value in (("hash_factor", 2), ("max_command_arguments", 10), ("max_player_name_length", 22)):
+        checks.check(f"{name} increased", f"{name} increased to {value}," in text, repr(text[-300:]))
+
+    visitor = Client(server)
+    checks.check("file from the configuration", b"Our own welcome text" in visitor.read_until(b"text"))
+    visitor.close()
+    client = god(server)
+    text = client.run("@version")
+    checks.check("modules", all(f"Module {name}" in text for name in ("mail", "comsys", "api")), text)
+    checks.check("help", "help" in client.run("help help").lower())
+    checks.check("qhelp", "No entry" not in client.run("qhelp"))
+    client.run("@pcreate Zoe=Same12-pass")
+    player = Client(server, ("Zoe", "Same12-pass"))
+    player.run("think ready")
+    checks.check("wizhelp for wizards", "@shutdown" in client.run("wizhelp @shutdown"))
+    checks.check("wizhelp for others", "Permission denied" in player.run("wizhelp @shutdown"))
+    player.close()
+    client.run("&NOTE me=kept")
+    text = read_file(main_log)
+
+    for message in ("Full path and name of netmush : " + os.path.join(server.dir, "netmush"), "Configuration home : " + os.path.dirname(server.config),
+                    "No database exist, creating a new database.", "Startup processing complete."):
+        checks.check(f"log: {message[:30]}", message in text)
+
+    client.close()
+    server.stop()
+    checks.check("log: end", any("Going down." in read_file(path) for path in glob.glob(main_log + ".*")))
+    # The names of old logs and backups change every second
+    time.sleep(1)
+    server.start()
+    client = god(server)
+
+    # A second server in the same directory
+    first = server.process
+    refused("already running", f"already seems to be running at pid {first.pid}.", log=True)
+    checks.check("already running: not disturbed", "v=kept" in client.run("think v=[v(NOTE)]"))
+    server.process = first
+    client.close()
+    server.stop()
+
+    # The log of a previous run is kept. After a GDBM panic, the server does not start.
+    write_file(main_log, "previous run\n")
+    time.sleep(1)
+    server.start()
+    time.sleep(1)
+    client = god(server)
+    checks.check("same database", "v=kept" in client.run("think v=[v(NOTE)]"))
+    client.close()
+    server.stop()
+    checks.check("previous log kept", any(read_file(path) == "previous run\n" for path in glob.glob(main_log + ".*")))
+    write_file(main_log, "GDBM panic: write error\n")
+    refused("GDBM panic", "the MUSH went down on a GDBM panic")
+    os.unlink(main_log)
+
+    # In the background, as in a real game, with the default configuration
+    write_file(output, "")
+    default = re.search(r"Default configuration file : (.*)", in_directory(["./netmush", "--nothing"]).stderr).group(1)
+    checks.check("default configuration", default.endswith("/configs/netmush.conf"), default)
+
+    with open(output, "ab") as out:
+        status = subprocess.run(["./netmush", server.config], cwd=server.dir, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
+                                timeout=TIMEOUT, check=False, env=dict(os.environ, ASAN_OPTIONS=f"detect_leaks=0:log_path={server.dir}/asan")).returncode
+
+    checks.check("background: status", status == 0, str(status))
+    checks.check("background: accepts connections", wait_for(lambda: accepts(server)))
+    client = god(server)
+    checks.check("background: same database", "v=kept" in client.run("think v=[v(NOTE)]"))
+    pid = server.pid()
+    checks.check("background: own session", os.getsid(pid) == pid)
+    checks.check("background: no terminal", os.readlink(f"/proc/{pid}/fd/2") == "/dev/null")
+    client.send("@shutdown")
+    checks.check("background: @shutdown", wait_for(lambda: not os.path.exists(f"/proc/{pid}")))
+
+    # --mindb replaces the database, after a backup
+    time.sleep(1)
+    before = set(os.listdir(os.path.join(server.dir, "backups")))
+    server.start(["--mindb"])
+    client = god(server)
+    checks.check("--mindb: new database", "v= n=2" in client.run("think v=[v(NOTE)] n=[first(stats())]"))
+    checks.check("--mindb: backup", wait_for(lambda: set(os.listdir(os.path.join(server.dir, "backups"))) - before))
+    client.close()
+    server.stop()
 
 
 def test_shutdown(new_server, checks):
@@ -3328,6 +3450,7 @@ TESTS = {
     "limit": test_limit,
     "flatfile": test_flatfile,
     "formats": test_formats,
+    "startup": test_startup,
     "shutdown": test_shutdown,
     "mail": test_mail,
     "channels": test_channels,
