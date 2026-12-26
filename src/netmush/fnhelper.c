@@ -561,6 +561,7 @@ int delim_check(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	if (nfargs < sep_arg)
 	{
 		sep->str[0] = ' ';
+		sep->str[1] = '\0';
 		sep->len = 1;
 		return 1;
 	}
@@ -584,7 +585,9 @@ int delim_check(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		tstr = fargs[sep_arg - 1];
 	}
 
+	// One character, unless there are more below. Functions compare separators as strings.
 	sep->len = 1;
+	sep->str[1] = '\0';
 
 	if (tlen == 0)
 	{

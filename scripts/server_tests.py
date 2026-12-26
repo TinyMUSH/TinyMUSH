@@ -1288,6 +1288,19 @@ def test_function_limits(new_server, checks):
             found = joe.run(f"think <[{call.format('s' * size)}]>")
             checks.check(f"{call[:12]} separator of {size}", ("SEPARATOR TOO LONG" in found or "ONE CHARACTER" in found) == (size > 127), repr(found[:120]))
 
+    # Dates too far away for the calendar, or for the text
+    for call, expected in (("convsecs(9223372036854775807)", "#-1 INVALID TIME"), ("convsecs(-9223372036854775807)", "#-1 INVALID TIME"),
+                           ("strlen(convsecs(67767976233500000))", "30"), ("strlen(convsecs(709395750))", "24"),
+                           ("timefmt($Y,9223372036854775807)", "#-1 INVALID TIME"), ("timefmt($Y,709395750)", "1992"), ("timefmt($Y,-1)", "#-1 INVALID TIME")):
+        found = joe.run(f"think <[{call}]>").split("\r")[0]
+        checks.check(call, found == f"<{expected}>", repr(found))
+
+    # The longest command that the queue can hold, without a space
+    for size in (16381, 16382, 16383, 17000):
+        joe.run(f"think wait(0,[repeat(x,{size})])")
+        joe.run("think wait(0,[repeat(%xrx,4000)])")
+        time.sleep(0.2)
+
     checks.check("still the same server", server.process.poll() is None)
     wizard.close()
     joe.close()
