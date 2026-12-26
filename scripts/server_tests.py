@@ -1485,6 +1485,45 @@ def test_command_answers(new_server, checks):
         checks.check("look frees the description", memory() - before < 10, f"{before} MB, then {memory()} MB")
 
 
+def test_channel_admin(new_server, checks):
+    """@cdestroy without any alias in the game, the total of @cwho/all, and the memory of @mail/reply."""
+    server = new_server("chanadmin", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard = god(server)
+
+    for command in ("clearcom", "@ccreate Alone"):
+        wizard.run(command)
+
+    checks.check("no alias in the game", "Total" not in wizard.run("comlist") and "pub" not in wizard.run("comlist"), wizard.run("comlist"))
+    found = wizard.run("@cdestroy Alone")
+    checks.check("@cdestroy without alias", "Channel Alone destroyed." in found, repr(found))
+    checks.check("the channel is gone", "Alone" not in wizard.run("@clist"))
+
+    for command in ("@ccreate Chat", "addcom ch=Chat"):
+        wizard.run(command)
+
+    for command in ("@cwho Chat", "@cwho/all Chat"):
+        found = wizard.run(command)
+        checks.check(command, "Counted 1 player and 0 objects on channel Chat." in found, repr(found))
+
+    found = wizard.run("@cdestroy Chat")
+    checks.check("@cdestroy with an alias", "Channel Chat destroyed." in found and "ch " not in wizard.run("comlist"), repr(found))
+
+    def copies():
+        found = [line.split() for line in wizard.run("@list raw_memory").splitlines() if "pipe_get_attrib" in line]
+        return int(found[0][-2]) if found else 0
+
+    wizard.run("@mail/quick me/Subject=Text")
+    before = copies()
+
+    for _ in range(20):
+        for command in ("@mail/reply 1", "-Some text", "~Some text", "@mail/proof", "@mail/abort", "@mail/forward 1=me", "@mail/abort"):
+            wizard.run(command)
+
+    checks.check("the commands of the mail free their texts", copies() - before < 10, f"{before} copies, then {copies()}")
+
+
 def test_quota_fix(new_server, checks):
     """@quota/fix computes the remaining quota from the total, or the total from the remaining quota."""
     server = new_server("quota")
@@ -5842,6 +5881,7 @@ TESTS = {
     "asbefore": test_functions_as_before,
     "groupedcommits": test_grouped_commits,
     "commandanswers": test_command_answers,
+    "channeladmin": test_channel_admin,
     "quotafix": test_quota_fix,
     "otherfunctions": test_other_functions,
     "plainfunctions": test_plain_functions,

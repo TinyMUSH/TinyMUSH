@@ -1265,8 +1265,9 @@ void do_cdestroy(dbref player, dbref cause __attribute__((unused)), int key __at
         XFREE(s);
     }
     htab = &mod_comsys_calias_htab;
-    alias_array = (COMALIAS **)XCALLOC(htab->entries, sizeof(COMALIAS *), "alias_array");
-    name_array = (char **)XCALLOC(htab->entries, sizeof(char *), "name_array");
+    /* One more, because an empty array is NULL */
+    alias_array = (COMALIAS **)XCALLOC(htab->entries + 1, sizeof(COMALIAS *), "alias_array");
+    name_array = (char **)XCALLOC(htab->entries + 1, sizeof(char *), "name_array");
     if (!alias_array || !name_array)
     {
         notify(player, "Out of memory - cannot clean up channel aliases.");
@@ -1683,9 +1684,9 @@ void do_cwho(dbref player, dbref cause __attribute__((unused)), int key, char *c
                 }
             }
         }
-
-        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Counted %d %s and %d %s on channel %s.", p_count, (p_count == 1) ? "player" : "players", o_count, (o_count == 1) ? "object" : "objects", chp->name);
     }
+
+    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Counted %d %s and %d %s on channel %s.", p_count, (p_count == 1) ? "player" : "players", o_count, (o_count == 1) ? "object" : "objects", chp->name);
 }
 
 /* --------------------------------------------------------------------------
