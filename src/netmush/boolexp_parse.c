@@ -65,16 +65,19 @@ void boolexp_free(BOOLEXP *b)
 	{
 	case BOOLEXP_AND:
 	case BOOLEXP_OR:
-		XFREE(b->sub1);
-		XFREE(b->sub2);
+		boolexp_free(b->sub1);
+		boolexp_free(b->sub2);
 		break;
 	case BOOLEXP_NOT:
 	case BOOLEXP_CARRY:
 	case BOOLEXP_IS:
 	case BOOLEXP_OWNER:
 	case BOOLEXP_INDIR:
+		boolexp_free(b->sub1);
+		break;
 	case BOOLEXP_ATR:
 	case BOOLEXP_EVAL:
+		/* Here, sub1 is a text */
 		XFREE(b->sub1);
 		break;
 	case BOOLEXP_CONST:

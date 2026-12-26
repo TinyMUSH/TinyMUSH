@@ -44,20 +44,20 @@ void view_atr(dbref player, dbref thing, ATTR *ap, char *raw_text, dbref aowner,
 		return;
 	}
 
-	xbuf = XMALLOC(16, "xbuf");
+	xbuf = XMALLOC(32, "xbuf");
 	if (!xbuf)
 	{
 		return;
 	}
 
-	gbuf = XMALLOC(16, "gbuf");
+	gbuf = XMALLOC(32, "gbuf");
 	if (!gbuf)
 	{
 		XFREE(xbuf);
 		return;
 	}
 
-	flag_buf = XMALLOC(34, "flag_buf");
+	flag_buf = XMALLOC(66, "flag_buf");
 	if (!flag_buf)
 	{
 		XFREE(xbuf);
@@ -78,36 +78,25 @@ void view_atr(dbref player, dbref thing, ATTR *ap, char *raw_text, dbref aowner,
 	ColorState normal_state = color_normal;
 	ColorState hilite_state = color_hilite;
 
+	/* The text to free at the end, when it is not raw_text */
+	char *new_text = NULL;
+
 	if (ap->flags & AF_IS_LOCK)
 	{
-		BOOLEXP *bexp = NULL;
 		bexp = boolexp_parse(player, raw_text, 1);
+
 		if (bexp)
 		{
-			text = unparse_boolexp(player, bexp);
+			new_text = unparse_boolexp(player, bexp);
 			boolexp_free(bexp);
-		}
-		else
-		{
-			text = raw_text;
 		}
 	}
 	else if (aflags & AF_STRUCTURE)
 	{
-		char *replaced = replace_string(GENERIC_STRUCT_STRDELIM, mushconf.struct_dstr, raw_text);
-		if (replaced)
-		{
-			text = replaced;
-		}
-		else
-		{
-			text = raw_text;
-		}
+		new_text = replace_string(GENERIC_STRUCT_STRDELIM, mushconf.struct_dstr, raw_text);
 	}
-	else
-	{
-		text = raw_text;
-	}
+
+	text = new_text ? new_text : raw_text;
 
 	/*
 	 * If we don't control the object or own the attribute, hide the
@@ -164,13 +153,14 @@ void view_atr(dbref player, dbref thing, ATTR *ap, char *raw_text, dbref aowner,
 				notify(player, buf);
 				XFREE(buf);
 			}
-
-			XFREE(s);
-			XFREE(xbuf);
-			XFREE(gbuf);
-			XFREE(flag_buf);
-			return;
 		}
+
+		XFREE(new_text);
+		XFREE(s);
+		XFREE(xbuf);
+		XFREE(gbuf);
+		XFREE(flag_buf);
+		return;
 	}
 
 	/*
@@ -267,12 +257,12 @@ void view_atr(dbref player, dbref thing, ATTR *ap, char *raw_text, dbref aowner,
 
 	if (*xbuf && *gbuf)
 	{
-		XSNPRINTF(flag_buf, 34, "%s(%s)", xbuf, gbuf);
+		XSNPRINTF(flag_buf, 66, "%s(%s)", xbuf, gbuf);
 		fbp = flag_buf;
 	}
 	else if (*gbuf)
 	{
-		XSNPRINTF(flag_buf, 34, "(%s)", gbuf);
+		XSNPRINTF(flag_buf, 66, "(%s)", gbuf);
 		fbp = flag_buf;
 	}
 
@@ -400,11 +390,7 @@ void view_atr(dbref player, dbref thing, ATTR *ap, char *raw_text, dbref aowner,
 		notify(player, s);
 	}
 
-	if (((aflags & AF_STRUCTURE) || (ap->flags & AF_IS_LOCK)) && text)
-	{
-		XFREE(text);
-	}
-
+	XFREE(new_text);
 	XFREE(s);
 	XFREE(xbuf);
 	XFREE(gbuf);

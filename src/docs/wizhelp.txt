@@ -1903,7 +1903,7 @@ use_global_aconn	visible_wizards		wizard_obeys_linklock
   attributes of the object by default when used by a player who does not
   control the object.  Regardless of the setting of this parameter, the
   short form is available with examine/brief and the long form with
-  examine/long.
+  examine/full.
   See also: examine.
 
 & exit_calls_move

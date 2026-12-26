@@ -400,6 +400,225 @@ def test_color_numbers(new_server, checks):
     server.stop()
 
 
+def test_lock_texts(new_server, checks):
+    """Locks: one that could not be read again is refused, and using them frees their memory."""
+    server = new_server("locks", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, client = players(server, "Joe")
+
+    for name in ["f%d" % n for n in range(10)] + ["x", "Box"]:
+        client.run(f"@create {name}")
+
+    def allocations():
+        return int(re.search(r"Total: (\d+) raw allocations", wizard.run("@list raw_memory")).group(1))
+
+    # A name in a lock becomes a number, which can be longer
+    part = "(" + "|".join(["x"] * 60) + ")"
+    long_part = "(" + "|".join(["x"] * 20) + ")"
+    row = "(" + "&".join([long_part] * 20) + ")"
+    client.run("@lock/enter Box=me")
+
+    for name, key in (("two parts", part + "|" + part), ("cut text", "&".join([row] * 9))):
+        found = client.run("@lock/enter Box=" + key)
+        checks.check(f"{name}: refused", "too long" in found and "Locked" not in found, found[:200])
+        found = client.run("think <[elock(Box/enterlock,#1)]>")
+        checks.check(f"{name}: the old lock stays", "<0>" in found, found)
+
+    for key in ("x", "me|x", "(me|#0)&!x", "sex:m*|=me", "@x", "$me&+x", "sex/1", part):
+        found = client.run("@lock/enter Box=" + key)
+        checks.check(f"{key[:20]}: accepted", "Locked." in found, found[:200])
+        checks.check(f"{key[:20]}: can be read", "UNLOCKED" not in client.run("examine Box/enterlock") and
+                     client.run("think <[strlen(lock(Box/enterlock))]>").count("<0>") == 0)
+
+    # Memory
+    client.run("@lock/enter Box=(me|#0)&!x&(sex:m|=me|+x|$me|@x|sex/1)")
+    client.run("@lock Box=(me|#0)&!x&(sex:m|=me|+x|$me|sex/1)")
+    client.run("@set Box=VISUAL")
+    client.run("drop Box")
+    client.run("&junk Box=junk")
+    wizard.run("@attribute/access junk=is_lock")
+
+    for name, who, command in (("examine", client, "examine Box"), ("examine by another player", wizard, "examine Box"), ("get", client, "get Box"),
+                               ("elock", client, "think [elock(Box/enterlock,me)][lock(Box/enterlock)]"), ("decompile", client, "@decompile Box"),
+                               ("@lock", client, "@lock/use Box=(me|#0)&!x"), ("wrong key", client, "@lock/use Box=(me|#0)&(!x|nothing here)")):
+        who.run(command)
+        before = allocations()
+
+        for _ in range(20):
+            who.run(command)
+
+        after = allocations()
+        checks.check(f"{name}: memory freed", after - before < 15, f"{after - before} blocks lost by 20 commands")
+
+    client.close()
+    wizard.close()
+    server.stop()
+
+
+def test_same_name_exits(new_server, checks):
+    """Between two exits of the same name, the one whose lock lets the player pass."""
+    server = new_server("exits", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, client = players(server, "Joe")
+    rooms = [re.search(r"room number (\d+)", wizard.run(f"@dig {name}")).group(1) for name in ("Open", "Closed")]
+
+    # The last exit created is the first one found: try both orders
+    for first, second in (("open", "closed"), ("closed", "open")):
+        exits = {}
+
+        for kind in (first, second):
+            wizard.run(f"@open way={'#' + rooms[kind == 'closed']}")
+            exits[kind] = wizard.run("think [first(lexits(here))]").split()[0]
+
+        wizard.run(f"@lock {exits['closed']}=#1")
+        places = set()
+
+        for _ in range(12):
+            wizard.run("@tel *Joe=#0")
+            client.run("way")
+            places.add(client.run("think [loc(me)]").split()[0])
+
+        checks.check(f"{first} exit created first", places == {"#" + rooms[0]}, str(places))
+
+        for exit_number in exits.values():
+            wizard.run(f"@destroy/instant {exit_number}")
+
+    for client in (wizard, client):
+        client.close()
+
+    server.stop()
+
+
+def test_examine_command(new_server, checks):
+    """Everything examine shows: types of objects, switches, and what each player may see."""
+    server = new_server("examine", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\nhave_zones yes\n")
+    server.start()
+    wizard, joe, ann = players(server, "Joe", "Ann")
+    date = r"\w{3} \w{3} [ \d]\d \d\d:\d\d:\d\d \d{4}"
+
+    def shown(client, command):
+        """The lines of an answer, with D in place of the dates."""
+        lines = client.run(command).split("<done")[0].replace("\r", "").strip("\n").split("\n")
+        return [re.sub(r"#\d+", "#N", re.sub(date, "D", line)) for line in lines]
+
+    def equal(name, client, command, expected):
+        found = shown(client, command)
+        checks.check(name, found == expected, "\n         ".join([""] + found))
+
+    for command in ("@dig Hall", "@open door;d=#0", "@create Zone", "@chzone here=Zone"):
+        wizard.run(command)
+
+    for command in ("@create Bag", "@create Coin", "@desc Bag=A bag", "&note Bag=(some (text))", "@create Mum", "&old Mum=from Mum", "@lock Bag=me&!#0", "drop Bag"):
+        joe.run(command)
+
+    wizard.run("@set Joe=JUMP_OK")
+    joe.run("@parent Bag=Mum")
+    coin = re.search(r"#\d+", joe.run("think [num(Coin)]")).group(0)
+    wizard.run(f"@tel {coin}=Bag")
+    # Forget the messages of the other players
+    for client in (wizard, joe, ann):
+        client.run("think")
+
+    head = ["Bag(#N)", "Type: THING Flags:", "Desc [($DV)]: A bag", "Owner: Joe  Key: Joe(#NPJc)&!Limbo Pennies: 1", "Created: D", "Accessed: D    Modified: D",
+            "Zone: *NOTHING*", "Parent: Mum(#N)", "Powers:"]
+    tail = ["Contents:", "Coin(#N)", "No exits.", "Home: Limbo", "Location: Limbo"]
+    equal("a thing", joe, "examine Bag", head + ["NOTE: (some (text))"] + tail)
+    equal("/full", joe, "examine/full Bag", head + ["NOTE: (some (text))"] + tail)
+    equal("/brief", joe, "examine/brief Bag", head + tail)
+    equal("/parent", joe, "examine/parent Bag", head + ["NOTE: (some (text))", "OLD: from Mum"] + tail)
+    equal("/pairs", joe, "examine/pairs Bag", head + ["NOTE: (some (text))"] + tail)
+    equal("/pretty", joe, "examine/pretty Bag", head[:3] + ["-"] + head[3:] + ["NOTE: (some (text))", "-"] + tail)
+    equal("/owner", joe, "examine/owner Bag", ["Bag is owned by Joe"])
+    equal("/debug, refused", joe, "examine/debug Bag", ["Permission denied."])
+    found = shown(wizard, "examine/debug Bag")
+    checks.check("/debug", found[0].startswith("Number  = ") and "Name    = Bag" in found and "Lock    = Joe(#NPJc)&!Limbo(#NR)" in found and
+                 any(line.startswith("Attr list: ") and "NOTE" in line for line in found), "\n".join(found))
+    equal("an attribute", joe, "examine Bag/note", ["NOTE: (some (text))"])
+    equal("no such attribute", joe, "examine Bag/zz*", ["No matching attributes found."])
+    equal("nothing of this name", joe, "examine nowhere", ["I don't see that here."])
+
+    # Not mine
+    found = shown(ann, "examine Bag")
+    checks.check("another player sees the description and the owner", "A bag" in found and found[-1] == "Bag is owned by Joe" and "NOTE: (some (text))" not in found and
+                 not any(line.startswith(("Owner:", "Created:", "Home:")) for line in found), "\n".join(found))
+    found = shown(ann, "examine")
+    checks.check("a room seen by a visitor", "Contents:" in found and "Obvious exits:" in found and found[-1] == "Limbo is owned by Wizard", "\n".join(found))
+    equal("the exit of another player", ann, "examine/owner door", ["door;d is owned by Wizard"] if "door;d" in ann.run("examine/owner door") else ["door is owned by Wizard"])
+    bag = re.search(r"#\d+", joe.run("think [num(Bag)]")).group(0)
+    hall = re.search(r"#\d+", wizard.run("think [search(rooms=Hall)]")).group(0)
+    wizard.run(f"@tel *Ann={hall}")
+    ann.run("think")
+    equal("too far", ann, f"examine {bag}", ["<Too far away to get a good look>", "Bag is owned by Joe"])
+    wizard.run("@admin read_remote_name=no")
+    equal("too far, without its name", ann, f"examine {bag}", ["<Too far away to get a good look>", "Owned by Joe"])
+    equal("/owner without the name", ann, f"examine/owner {bag}", ["Owned by Joe"])
+    wizard.run("@admin read_remote_name=yes")
+
+    # Other types, seen by God
+    found = shown(wizard, "examine here")
+    checks.check("a room", found[0] == "Limbo(#NR)" and "Zone: Zone(#N)" in found and "Contents:" in found and "Exits:" in found and found[-1] == "door;d(#NE)" and
+                 not any(line.startswith(("Home:", "Location:", "Dropped")) for line in found), "\n".join(found))
+    wizard.run(f"@link here={hall}")
+    checks.check("a drop-to", shown(wizard, "examine here")[-1] == "Dropped objects go to: Hall(#NR)", shown(wizard, "examine here")[-1])
+    checks.check("a room without exits", shown(wizard, f"examine {hall}")[-1] == "No exits.")
+    checks.check("an exit", shown(wizard, "examine door")[-2:] == ["Source: Limbo(#NR)", "Destination: Limbo(#NR)"], str(shown(wizard, "examine door")[-2:]))
+    wizard.run("@open lost")
+    checks.check("an unlinked exit", shown(wizard, "examine lost")[-2:] == ["Source: Limbo(#NR)", "Destination: *UNLINKED*"], str(shown(wizard, "examine lost")[-2:]))
+    found = shown(joe, "examine lost")
+    checks.check("an exit that can be linked", "Owner: Wizard  Key: *UNLOCKED* Pennies: 0" in found and found[-1] == "Destination: *UNLINKED*", "\n".join(found))
+    found = shown(wizard, "examine *Joe")
+    checks.check("a player", found[0].startswith("Joe(#NP") and found[-3:] == ["No exits.", "Home: Limbo(#NR)", "Location: Limbo(#NR)"], "\n".join(found))
+    wizard.run("@admin examine_flags=no")
+    checks.check("without the flags", shown(joe, "examine Bag")[1] == "Desc [($DV)]: A bag", str(shown(joe, "examine Bag")[:3]))
+
+    for name, expected in (("coins", "Coins: 1"), ("Marks", "Marks: 1")):
+        wizard.run(f"@admin money_name_plural={name}")
+        found = shown(joe, "examine Bag")[2]
+        checks.check(f"money named {name}", found.endswith(expected), found)
+
+    for client in (wizard, joe, ann):
+        client.close()
+
+    server.stop()
+
+
+def test_examine_others(new_server, checks):
+    """What examine shows of an object of another player."""
+    server = new_server("examine", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe, ann = players(server, "Joe", "Ann")
+
+    for command in ("@create Box", "@desc Box=A small box", "&note Box=text", "@set Box/note=VISUAL", "@lock/enter Box=me|#0", "@set Box=VISUAL", "drop Box"):
+        joe.run(command)
+
+    for name, command in (("examine", "examine Box"), ("examine/pretty", "examine/pretty Box"), ("examine/pairs", "examine/pairs Box")):
+        found = ann.run(command)
+        checks.check(f"{name}: the description once", found.count("A small box") == 1 and "Desc" not in found, found)
+        checks.check(f"{name}: no flags of the attributes", "($" not in found and "(V" not in found and "[V" not in found, found)
+
+    found = joe.run("examine Box")
+    checks.check("the owner sees the name and flags of the description", found.count("A small box") == 1 and "Desc [($DV)]: A small box" in found, found)
+    # All the letters at once
+    joe.run("&all Box=x")
+    joe.run("@lock Box/all")
+
+    for flag in ("case", "hidden", "wizard", "no_command", "no_inherit", "no_name", "no_parse", "now", "regexp", "rmatch", "structure", "trace", "visual", "html"):
+        wizard.run(f"@set Box/all={flag}")
+
+    wizard.run("@attribute/access all=const dark default god hidden locked no_clone no_command no_inherit visual wizard")
+    found = wizard.run("examine Box/all")
+    checks.check("all the flags of an attribute", re.search(r"ALL \[(#\d+)?\+\$CHIMNPQRSTVmw\(\+\$DIVcdgkmw\)\]: x", found, re.I), found)
+
+    for client in (wizard, joe, ann):
+        client.close()
+
+    server.stop()
+
+
 def test_substitutions(new_server, checks):
     """Every %-substitution, complete and cut short."""
     server = new_server("subst", start=False)
@@ -4566,6 +4785,10 @@ TESTS = {
     "escapes": test_escapes,
     "colornumbers": test_color_numbers,
     "colors": test_colors,
+    "locktexts": test_lock_texts,
+    "samenameexits": test_same_name_exits,
+    "examining": test_examine_command,
+    "examineothers": test_examine_others,
     "substitutions": test_substitutions,
     "percentcolors": test_percent_colors,
     "align": test_align,
