@@ -520,16 +520,8 @@ void fun_ansipos(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		return;
 	}
 
-	if (!fargs[0] || !*fargs[0])
-	{
-		return;
-	}
-
+	// There is no color before the text, nor after it
 	int charpos = (int)strtol(fargs[1], (char **)NULL, 10);
-	if (charpos < 0)
-	{
-		return;
-	}
 
 	// Parse the string for ANSI escape sequences
 	if (!ansi_parse_ansi_to_sequences(fargs[0], &sequences))
@@ -538,29 +530,13 @@ void fun_ansipos(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		return;
 	}
 
-	// Map charpos to position in stripped text
-	char *stripped = ansi_strip_ansi(fargs[0]);
-	int stripped_len = strlen(stripped);
-	if (charpos >= stripped_len)
-	{
-		XFREE(stripped);
-		// Clean up
-		if (sequences.text)
-			XFREE(sequences.text);
-		if (sequences.data)
-			XFREE(sequences.data);
-		return;
-	}
-	int stripped_pos = charpos; // 0-based
-	XFREE(stripped);
-
 	// Find the ColorSequence that applies at the given character position
 	ColorState color_state = {0};
 
 	for (size_t i = 0; i < sequences.count; i++)
 	{
-		if (stripped_pos >= sequences.data[i].position &&
-			(i + 1 >= sequences.count || stripped_pos < sequences.data[i + 1].position))
+		if (charpos >= sequences.data[i].position &&
+			(i + 1 >= sequences.count || charpos < sequences.data[i + 1].position))
 		{
 			color_state = sequences.data[i].color;
 			break;
