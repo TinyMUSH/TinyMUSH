@@ -1,6 +1,6 @@
 ## Plan : refactorisation incrémentale de src/netmush
 
-Mis à jour le 26 décembre 2026, après la v4.0.0.924.
+Mis à jour le 26 décembre 2026, après la v4.0.0.931.
 
 **Objectif :** des fichiers qui ont chacun un rôle précis, sans changement de comportement visible. La taille est un indice, pas un but : environ 1000 lignes par fichier, sauf si le contenu est une table ou forme un tout.
 
@@ -35,7 +35,7 @@ Mis à jour le 26 décembre 2026, après la v4.0.0.924.
 
 ## État
 
-`src/netmush` contient 158 fichiers `.c` et environ 99 900 lignes. 18 fichiers dépassent 1000 lignes.
+`src/netmush` contient 161 fichiers `.c` et environ 100 000 lignes. 17 fichiers dépassent 1000 lignes.
 
 **Terminé :**
 - Fonctions : `funstring`, `funstring_format`, `funmath`, `funmisc`, `funiter`, `funlist`, `funlist_advanced`
@@ -43,9 +43,9 @@ Mis à jour le 26 décembre 2026, après la v4.0.0.924.
 - Évaluateur : `eval`, avec `eval_parse`, `eval_regs`, `eval_tcache`, `eval_gender` et `eval_subst`
 - Commandes : `command.c` remplacé par `command_core`, `command_access`, `command_hooks` et `command_admin`, puis supprimé
 - Étape 1 au complet : `game`, `netcommon`, `db_flatfile`
-- Étape 2, en partie : `set`, `create`, `db_attributes`, `walkdb`, `db_objects`
+- Étape 2, en partie : `set`, `create`, `db_attributes`, `walkdb`, `db_objects`, `command_admin`
 
-**Prochain fichier :** `command_admin.c`, puis `ansi.c`. L'étape 3 vient ensuite.
+**Prochain fichier :** `ansi.c`, le dernier de l'étape 2. L'étape 3 vient ensuite.
 
 ## Étape 1 : les fichiers qui mélangent plusieurs rôles
 
@@ -72,7 +72,7 @@ Décider du découpage après lecture.
 | `db_attributes.c` | 1713 | terminé | `db_attr_names` (noms et numéros), `db_attr_list` (listes d'attributs d'un objet), `db_attributes` (lecture, écriture, héritage) |
 | `walkdb.c` | 1703 | terminé | `walkdb_search` (`@search`, `@mark`, `search()`), `walkdb_mark` (marques, `@floaters`), `olist` (listes d'objets), `walkdb` (`@dolist`, `@find`, `@stats`, `@chownall`) |
 | `db_objects.c` | 1681 | terminé | `db_admin` (`@fixdb`, `@attribute`), `db_values` (numéros d'objets, valeurs des fichiers), `db_restart` (état gardé par `@restart`), `db_zone` (contrôle par la zone), `db_objects` (noms, taille de la base) |
-| `command_admin.c` | 1996 | à faire | |
+| `command_admin.c` | 1996 | terminé | `command_list` (`@list` : commandes et attributs), `command_stats` (`@list` : tables, processus, mémoire), `command_conf` (permissions et alias dans la configuration), `command_admin` (`@list`, coûts, paramètres) |
 | `ansi.c` | 3829 | à faire | Ajouter des tests avant : une erreur de couleur se voit peu dans les tests actuels. |
 
 ## Étape 3 : les fonctions trop longues
@@ -92,15 +92,21 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 | `do_examine` | `look_scan.c` | 470 |
 | `search_setup` | `walkdb_search.c` | 450 |
 | `process_cmdent` | `command_core.c` | 440 |
-| `list_memory` | `command_admin.c` | 440 |
+| `list_memory` | `command_stats.c` | 440 |
 
 ## Trouvé en chemin, à corriger à part
 
-Bogue, avec un test :
+Bogues, chacun avec un test :
 
-- `atr_encode()` (`db_attributes.c`) : à vérifier, un attribut près de la taille maximale perdrait ses derniers caractères quand il reçoit un drapeau.
+- `list_textfiles()` (`command_stats.c`) : `@list textfiles` affiche le nom des fichiers d'aide à partir d'un texte déjà libéré.
+- `cf_attr_access()` (`command_conf.c`) : `attr_access` répond « Set. » pour un attribut créé par un joueur, mais modifie une copie : rien ne change.
+- `cf_cmd_alias()` (`command_conf.c`) : un alias qui existe déjà n'est pas remplacé, et la réponse est quand même « Set. ».
+- `list_costs()` (`command_admin.c`) : le quota affiché pour un objet est celui d'une sortie.
+- `list_process()` (`command_stats.c`) : la mémoire maximale est quatre fois trop grande en octets, car Linux la donne en Kio et non en pages.
+- `list_df_flags()` (`command_admin.c`) : un « R » de trop devant chaque liste de drapeaux par défaut.
+- `atr_encode()` (`db_attributes.c`) : un attribut de plus de 16 370 caractères environ perd les derniers, une douzaine au plus, quand il reçoit un drapeau ou un autre propriétaire. Vérifié.
 
-Code inutilisé, à retirer dans un commit à part : `efo_convert()` (`db_upgrade.c`), `do_dbclean()` (`vattr.c`), `strip_mush_codes()` (`net_who.c`), et `edit_string_ansi`, déclarée mais jamais définie.
+Code inutilisé, à retirer dans un commit à part : `efo_convert()` (`db_upgrade.c`), `do_dbclean()` (`vattr.c`), `strip_mush_codes()` (`net_who.c`), et `edit_string_ansi` et `list_nhashstat`, déclarées mais jamais définies.
 
 ## À laisser tel quel, sauf besoin précis
 
