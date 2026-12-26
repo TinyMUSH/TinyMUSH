@@ -114,7 +114,11 @@ void fork_and_backup(void)
 	pid_t child;
 	
 	raw_broadcast(0, "GAME: Backup in progress. Game may freeze for a few minutes.");
-	
+
+	/* Write the attributes now: the child must not write to the database of its parent */
+	al_store();
+	pcache_sync();
+	db_sync_attributes();
 	child = fork();
 	
 	if (child < 0)
@@ -135,12 +139,99 @@ void fork_and_backup(void)
 	}
 }
 
+/**
+ * @brief Tell if a file was written without error, and close it
+ *
+ * @param fp File opened by tf_fopen()
+ * @return bool
+ */
+static bool close_flatfile(FILE *fp)
+{
+	bool written = !fflush(fp) && !ferror(fp);
+
+	tf_fclose(fp);
+	return written;
+}
+
+/**
+ * @brief Run a command, and write its output in the log
+ *
+ * Our handler of SIGCHLD would take the status of the command before pclose().
+ *
+ * @param command	Command
+ * @return int		Status of the command, as given by waitpid(), or -1
+ */
+static int run_command(const char *command)
+{
+	struct sigaction dfl = {.sa_handler = SIG_DFL}, old;
+	char *buff = XMALLOC(MBUF_SIZE, "buff");
+	int status = -1;
+	FILE *fp = NULL;
+
+	sigemptyset(&dfl.sa_mask);
+	sigaction(SIGCHLD, &dfl, &old);
+	fp = popen(command, "r");
+
+	if (fp != NULL)
+	{
+		while (fgets(buff, MBUF_SIZE, fp) != NULL)
+		{
+			buff[strcspn(buff, "\r\n")] = '\0';
+			log_write(LOG_ALWAYS, "BCK", "RUN", "%s", buff);
+		}
+
+		status = pclose(fp);
+	}
+
+	sigaction(SIGCHLD, &old, NULL);
+	raise(SIGCHLD); /* For the other children that ended during this time */
+	XFREE(buff);
+	return status;
+}
+
+/**
+ * @brief Copy files to a directory, and forget those that cannot be copied
+ *
+ * @param player	Player to tell about them, or NOTHING
+ * @param files		Files, ends with NULL
+ * @param dir		Directory
+ * @return int		Number of files that could not be copied
+ */
+static int copy_files(dbref player, char **files, char *dir)
+{
+	int kept = 0, lost = 0;
+
+	for (int i = 0; files[i] != NULL; i++)
+	{
+		if (backup_copy(files[i], dir, 0) == 0)
+		{
+			files[kept++] = files[i];
+			continue;
+		}
+
+		log_write(LOG_ALWAYS, "BCK", "COPY", "Unable to copy file %s", files[i]);
+
+		if (player != NOTHING)
+		{
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Unable to copy file %s", files[i]);
+		}
+
+		XFREE(files[i]);
+		lost++;
+	}
+
+	files[kept] = NULL;
+	return lost;
+}
+
 int backup_mush(dbref player, dbref cause, int key)
 {
 	int i, txt_n = 0, cnf_n = 0, dbf_n = 0;
 	int txt_cap = 0, cnf_cap = 0, dbf_cap = 0;
 	char **txt = NULL, **cnf = NULL, **dbf = NULL;
-	char *tmpdir, *s, *buff, *tb, *cwd, *ts;
+	char *tmpdir, *s, *cwd, *ts, *archive;
+	int status = 0;
+	bool failed = false;
 	char *s1 = XMALLOC(MBUF_SIZE, "s1");
 	FILE *fp = NULL;
 	MODULE *mp;
@@ -215,7 +306,11 @@ int backup_mush(dbref player, dbref cause, int key)
 			{
 				dbf = add_array_with_cap(dbf, s, &dbf_n, &dbf_cap);
 				(*(mp->db_write_flatfile))(fp);
-				tf_fclose(fp);
+				failed |= !close_flatfile(fp);
+			}
+			else
+			{
+				failed = true;
 			}
 		}
 
@@ -227,7 +322,11 @@ int backup_mush(dbref player, dbref cause, int key)
 			{
 				dbf = add_array_with_cap(dbf, s, &dbf_n, &dbf_cap);
 				(*(mp->dump_database))(fp);
-				tf_fclose(fp);
+				failed |= !close_flatfile(fp);
+			}
+			else
+			{
+				failed = true;
 			}
 		}
 
@@ -245,20 +344,25 @@ int backup_mush(dbref player, dbref cause, int key)
 	{
 		dbf = add_array_with_cap(dbf, s, &dbf_n, &dbf_cap);
 		db_write_flatfile(fp, F_TINYMUSH, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
-		tf_fclose(fp);
+		failed |= !close_flatfile(fp);
 	}
 	else
 	{
-		log_write(LOG_ALWAYS, "BCK", "INFO", "Unable to create MUSH's flatfile");
-
-		if (player != NOTHING)
-		{
-			notify(player, "Unable to create MUSH's flatfile");
-			raw_broadcast(0, "GAME: Backup finished.");
-		}
+		failed = true;
 	}
 
 	XFREE(s);
+
+	if (failed)
+	{
+		log_write(LOG_ALWAYS, "BCK", "INFO", "Unable to write the flatfiles in %s", mushconf.bakhome);
+
+		if (player != NOTHING)
+		{
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Unable to write the flatfiles in %s", mushconf.bakhome);
+		}
+	}
+
 	/*
 	 * End our argument list
 	 */
@@ -277,18 +381,43 @@ int backup_mush(dbref player, dbref cause, int key)
 	/* We have everything we need to backup, create a temp directory */
 	tmpdir = XASPRINTF("tmpdir", "%s/backup.XXXXXX", mushconf.bakhome);
 
-	if ((mkdtemp(tmpdir)) == NULL)
+	if (failed || (mkdtemp(tmpdir)) == NULL)
 	{
-		log_write(LOG_ALWAYS, "BCK", "MKDIR", "Unable to create temp directory");
+		if (!failed)
+		{
+			log_write(LOG_ALWAYS, "BCK", "MKDIR", "Unable to create temp directory");
+
+			if (player != NOTHING)
+			{
+				notify(player, "Unable to create temp directory");
+			}
+		}
+
+		log_write(LOG_ALWAYS, "BCK", "INFO", "Backup failed");
 
 		if (player != NOTHING)
 		{
-			notify(player, "Backup abort, Unable to create temp directory");
-			raw_broadcast(0, "GAME: Backup finished.");
+			raw_broadcast(0, "GAME: Backup failed.");
 		}
 
 		XFREE(tmpdir);
 		XFREE(s1);
+
+		for (i = 0; txt[i] != NULL; i++)
+		{
+			XFREE(txt[i]);
+		}
+
+		for (i = 0; cnf[i] != NULL; i++)
+		{
+			XFREE(cnf[i]);
+		}
+
+		for (i = 0; dbf[i] != NULL; i++)
+		{
+			XFREE(dbf[i]);
+		}
+
 		XFREE(txt);
 		XFREE(cnf);
 		XFREE(dbf);
@@ -304,21 +433,11 @@ int backup_mush(dbref player, dbref cause, int key)
 
 	/* Copy files to our backup directory */
 
-	for (i = 0; txt[i] != NULL; i++)
-	{
-		backup_copy(txt[i], tmpdir, 0);
-	}
+	copy_files(player, txt, tmpdir);
+	copy_files(player, cnf, tmpdir);
 
-	for (i = 0; cnf[i] != NULL; i++)
-	{
-		backup_copy(cnf[i], tmpdir, 0);
-	}
-
-	/* We can move the flatfiles there */
-	for (i = 0; dbf[i] != NULL; i++)
-	{
-		backup_copy(dbf[i], tmpdir, 1);
-	}
+	/* A backup without the databases is useless */
+	failed = copy_files(player, dbf, tmpdir) > 0;
 
 	/* Create our backup config file */
 	s = XASPRINTF("s", "%s/netmush.backup", tmpdir);
@@ -375,144 +494,75 @@ int backup_mush(dbref player, dbref cause, int key)
 	XFREE(s);
 	/* Call our external utility to pack everything together */
 	ts = mktimestamp();
-	s = XASPRINTF("s", "%s %s %s/%s_%s.%s * 2>&1", mushconf.backup_exec, mushconf.backup_compress, mushconf.bakhome, mushconf.mush_shortname, ts, mushconf.backup_ext);
+	archive = XASPRINTF("archive", "%s/%s_%s.%s", mushconf.bakhome, mushconf.mush_shortname, ts, mushconf.backup_ext);
+	s = XASPRINTF("s", "%s %s %s * 2>&1", mushconf.backup_exec, mushconf.backup_compress, archive);
 	XFREE(ts);
-	cwd = getcwd(NULL, 0);
+	cwd = failed ? NULL : getcwd(NULL, 0);
 
-	if (cwd == NULL)
+	if (failed)
 	{
-		log_write(LOG_ALWAYS, "BCK", "GETCD", "Unable to get the current working directory");
-
-		if (player != NOTHING)
-		{
-			notify(player, "Unable to get the current working directory");
-			raw_broadcast(0, "GAME: Backup finished.");
-		}
-
-		XFREE(s);
-		XFREE(s1);
-		return -1;
+		/* The files that could not be copied are already named */
 	}
-
-	if (chdir(tmpdir) == -1)
+	else if ((cwd == NULL) || (chdir(tmpdir) == -1))
 	{
+		failed = true;
 		log_write(LOG_ALWAYS, "BCK", "SETCD", "Unable to set the working directory (%s)", tmpdir);
 
 		if (player != NOTHING)
 		{
 			notify(player, "Unable to set the working directory");
-			raw_broadcast(0, "GAME: Backup finished.");
-		}
-
-		XFREE(cwd);
-		XFREE(s);
-		XFREE(s1);
-		return -1;
-	}
-
-	buff = XMALLOC(MBUF_SIZE, "buff");
-	log_write(LOG_ALWAYS, "BCK", "RUN", "Executing external command %s", s);
-
-	if (player != NOTHING)
-	{
-		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Executing external command %s", s);
-	}
-
-	if ((fp = popen(s, "r")) != NULL)
-	{
-		int pclose_status;
-		char *nl;
-
-		while (fgets(buff, MBUF_SIZE, fp) != NULL)
-		{
-			/* Strip both \r and \n more efficiently */
-			nl = buff + strcspn(buff, "\r\n");
-			*nl = 0x00;
-
-			log_write(LOG_ALWAYS, "BCK", "RUN", "%s", buff);
-		}
-
-		pclose_status = pclose(fp);
-		if (pclose_status == -1)
-		{
-			/* pclose() can return -1 with ECHILD if SIGCHLD handler already reaped the child.
-			 * In this case, tar likely succeeded, so we only log actual errors. */
-			if (errno != ECHILD)
-			{
-				log_write(LOG_ALWAYS, "BCK", "RUN", "External command pclose() error: %s", safe_strerror(errno));
-
-				if (player != NOTHING)
-				{
-					notify(player, "External command pclose() error");
-				}
-			}
-			else
-			{
-				/* ECHILD means child was already reaped by signal handler; assume success */
-				log_write(LOG_ALWAYS, "BCK", "RUN", "External command done (SIGCHLD reaped)");
-
-				if (player != NOTHING)
-				{
-					notify(player, "External command done");
-				}
-			}
-		}
-		else if (WIFEXITED(pclose_status) && WEXITSTATUS(pclose_status) != 0)
-		{
-			log_write(LOG_ALWAYS, "BCK", "RUN", "External command failed with exit code %d", WEXITSTATUS(pclose_status));
-
-			if (player != NOTHING)
-			{
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "External command failed with exit code %d", WEXITSTATUS(pclose_status));
-			}
-		}
-		else if (WIFSIGNALED(pclose_status))
-		{
-			log_write(LOG_ALWAYS, "BCK", "RUN", "External command terminated by signal %d", WTERMSIG(pclose_status));
-
-			if (player != NOTHING)
-			{
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "External command terminated by signal %d", WTERMSIG(pclose_status));
-			}
-		}
-		else
-		{
-			log_write(LOG_ALWAYS, "BCK", "RUN", "External command done");
-
-			if (player != NOTHING)
-			{
-				notify(player, "External command done");
-			}
 		}
 	}
 	else
 	{
-		log_write(LOG_ALWAYS, "BCK", "RUN", "Unable to run external command");
+		log_write(LOG_ALWAYS, "BCK", "RUN", "Executing external command %s", s);
 
 		if (player != NOTHING)
 		{
-			notify(player, "Unable to run external command");
-		}
-	}
-
-	if (chdir(cwd) == -1)
-	{
-		log_write(LOG_ALWAYS, "BCK", "SETCD", "Unable to restore the working directory");
-
-		if (player != NOTHING)
-		{
-			notify(player, "Unable to restore the working directory");
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Executing external command %s", s);
 		}
 
-		XFREE(cwd);
-		XFREE(buff);
+		status = run_command(s);
 		XFREE(s);
-		XFREE(s1);
-		return -1;
+
+		if (status == -1)
+		{
+			s = XASPRINTF("s", "Unable to run external command");
+		}
+		else if (WIFSIGNALED(status))
+		{
+			s = XASPRINTF("s", "External command terminated by signal %d", WTERMSIG(status));
+		}
+		else if (WEXITSTATUS(status) != 0)
+		{
+			s = XASPRINTF("s", "External command failed with exit code %d. Do not trust %s", WEXITSTATUS(status), archive);
+		}
+		else
+		{
+			s = XASPRINTF("s", "External command done");
+		}
+
+		failed = status != 0;
+		log_write(LOG_ALWAYS, "BCK", "RUN", "%s", s);
+
+		if (player != NOTHING)
+		{
+			notify(player, s);
+		}
+
+		if (chdir(cwd) == -1)
+		{
+			log_write(LOG_ALWAYS, "BCK", "SETCD", "Unable to restore the working directory");
+
+			if (player != NOTHING)
+			{
+				notify(player, "Unable to restore the working directory");
+			}
+		}
 	}
 
-	XFREE(cwd);
-	XFREE(buff);
+	free(cwd);
+	XFREE(archive);
 	XFREE(s);
 	/* Cleanup */
 	log_write(LOG_ALWAYS, "BCK", "INFO", "Cleaning up");
@@ -576,6 +626,12 @@ int backup_mush(dbref player, dbref cause, int key)
 			}
 		}
 
+		/* Without an archive, the flatfiles are the only backup: keep them */
+		if (!failed)
+		{
+			unlink(dbf[i]);
+		}
+
 		XFREE(dbf[i]);
 		XFREE(s);
 	}
@@ -606,6 +662,21 @@ int backup_mush(dbref player, dbref cause, int key)
 	}
 
 	XFREE(tmpdir);
+	XFREE(s1);
+
+	if (failed)
+	{
+		log_write(LOG_ALWAYS, "BCK", "INFO", "Backup failed. The flatfiles are in %s", mushconf.bakhome);
+
+		if (player != NOTHING)
+		{
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "There is no complete archive. The flatfiles are in %s", mushconf.bakhome);
+			raw_broadcast(0, "GAME: Backup failed.");
+		}
+
+		return -1;
+	}
+
 	log_write(LOG_ALWAYS, "BCK", "INFO", "Backup done");
 
 	if (player != NOTHING)
@@ -613,14 +684,14 @@ int backup_mush(dbref player, dbref cause, int key)
 		raw_broadcast(0, "GAME: Backup finished.");
 	}
 
-	XFREE(s1);
 	return 0;
 }
 
 int copy_file(char *src, char *dst, int flag)
 {
 	FILE *fsrc, *fdst;
-	ssize_t size, wsize;
+	size_t size;
+	bool copied = true;
 	char *buff;
 	/*
 	 * Rename could work, but only within the same filesystem.
@@ -643,19 +714,27 @@ int copy_file(char *src, char *dst, int flag)
 		return (-1);
 	}
 
-	while ((size = fread(buff, sizeof(char), LBUF_SIZE, fsrc)) > 0)
+	while (copied && ((size = fread(buff, sizeof(char), LBUF_SIZE, fsrc)) > 0))
 	{
-		wsize = fwrite(buff, sizeof(char), size, fdst);
-
-		if (wsize != size)
-		{
-			break;
-		}
+		copied = fwrite(buff, sizeof(char), size, fdst) == size;
 	}
 
+	copied = copied && !ferror(fsrc);
 	fclose(fsrc);
-	fclose(fdst);
+
+	/* The last write is done here: the disk can be full */
+	if (fclose(fdst) != 0)
+	{
+		copied = false;
+	}
+
 	XFREE(buff);
+
+	if (!copied)
+	{
+		unlink(dst);
+		return (-1);
+	}
 
 	if (flag)
 	{

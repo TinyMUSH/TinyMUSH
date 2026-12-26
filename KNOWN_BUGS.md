@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.987.
+Last review: December 26, 2026, for v4.0.0.991.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.991
+- **A backup that failed was announced as finished.** When the command that makes the archive failed or did not exist, there was no archive and no message, and the flatfiles were removed. `@backup` and the log now say it, and the flatfiles stay in the backup directory. Check that your backups are there.
+- When the disk was full, a file could be copied in part, then its original removed: the flatfiles of a backup, and at startup the old database or the file saved after a crash. The original is now kept.
+- A backup asked by a signal (SIGINT) wrote the last changes to the database from another process, at the same time as the server. They are now written before.
 
 ### v4.0.0.987
 - **Security: the server could read freed memory** when a softcode run by a message, such as a `@filter`, changed the `@forwardlist` that was sending this message. Any player could write such objects. All versions of 4.0 are affected.
