@@ -818,37 +818,262 @@ char is_in_array(char *word, char **list, int list_length)
     return 0;
 }
 
+/**
+ * @brief Give registers the value they have in another set
+ *
+ * @param from  Set of registers, NULL to clear the registers
+ * @param names Names of the registers, separated by spaces
+ */
+static void copy_registers(GDATA *from, char *names)
+{
+    char *list = XMALLOC(LBUF_SIZE, "call_list");
+    char **regs = NULL;
+    int nregs = 0;
+
+    XSTRCPY(list, names);
+    nregs = list2arr(&regs, LBUF_SIZE / 2, list, &SPACE_DELIM);
+
+    for (int i = 0; i < nregs; i++)
+    {
+        set_register("fun_ucall", regs[i], get_register(from, regs[i]));
+    }
+
+    XFREE(list);
+    XFREE(regs);
+}
+
+/**
+ * @brief Keep only the registers to pass to the called code
+ *
+ * @param preserve Registers of the caller
+ * @param which    Empty for none, "@_" for all, "@_ names" for all but these, or the names
+ */
+static void ucall_pass_registers(GDATA *preserve, char *which)
+{
+    if (!strcmp(which, "@_"))
+    {
+        return;
+    }
+
+    if (!strncmp(which, "@_ ", 3) && which[3])
+    {
+        copy_registers(NULL, which + 3);
+        return;
+    }
+
+    free_gdata(mushstate.rdata);
+    mushstate.rdata = NULL;
+
+    if (*which)
+    {
+        copy_registers(preserve, which);
+    }
+}
+
+/**
+ * @brief Find the code to call
+ *
+ * @param player Object that calls
+ * @param what   [object/]attribute, or #lambda/code
+ * @param thing  Receives the object that has the code
+ * @param aflags Receives the flags of the attribute
+ * @return char* Code, to be freed, or NULL if there is none or it is not visible
+ */
+static char *ucall_find_text(dbref player, char *what, dbref *thing, int *aflags)
+{
+    dbref aowner = NOTHING;
+    ATTR *ap = NULL;
+    char *atext = NULL;
+    int anum = 0, alen = 0;
+
+    *aflags = 0;
+
+    if (string_prefix(what, "#lambda/"))
+    {
+        *thing = player;
+        atext = XMALLOC(LBUF_SIZE, "lambda.atext");
+        XSTRCPY(atext, what + 8);
+        return atext;
+    }
+
+    if (!parse_attrib(player, what, thing, &anum, 0))
+    {
+        *thing = player;
+        ap = atr_str(what);
+    }
+    else if ((anum != NOTHING) && Good_obj(*thing))
+    {
+        ap = atr_num(anum);
+    }
+
+    if (!ap)
+    {
+        return NULL;
+    }
+
+    atext = atr_pget(*thing, ap->number, &aowner, aflags, &alen);
+
+    if (!*atext || !See_attr(player, *thing, ap, aowner, *aflags))
+    {
+        XFREE(atext);
+        return NULL;
+    }
+
+    return atext;
+}
+
+/**
+ * @brief Put back the registers that had a value, except some of them
+ *
+ * The registers that had no value keep the one they have now.
+ *
+ * @param preserve Registers of the caller
+ * @param except   Names of the registers to leave, NULL for none
+ */
+static void ucall_restore_except(GDATA *preserve, char *except)
+{
+    char *list = NULL, **regs = NULL;
+    char qname[2] = "";
+    int nregs = 0;
+
+    if (!preserve)
+    {
+        return;
+    }
+
+    if (except)
+    {
+        list = XMALLOC(LBUF_SIZE, "call_list");
+        XSTRCPY(list, except);
+        nregs = list2arr(&regs, LBUF_SIZE / 2, list, &SPACE_DELIM);
+    }
+
+    for (int i = 0; i < preserve->q_alloc; i++)
+    {
+        qname[0] = qidx_str(i);
+
+        if (preserve->q_regs[i] && *preserve->q_regs[i] && !(except && is_in_array(qname, regs, nregs)))
+        {
+            set_register("fun_ucall", qname, preserve->q_regs[i]);
+        }
+    }
+
+    for (int i = 0; i < preserve->xr_alloc; i++)
+    {
+        char *name = preserve->x_names[i], *value = preserve->x_regs[i];
+
+        if (name && *name && value && *value && !(except && is_in_array(name, regs, nregs)))
+        {
+            set_register("fun_ucall", name, value);
+        }
+    }
+
+    if (except)
+    {
+        XFREE(list);
+        XFREE(regs);
+    }
+}
+
+/**
+ * @brief Restore the registers of the caller after the call
+ *
+ * @param preserve Registers of the caller, freed here
+ * @param which    Empty for none, "@_" for those that had a value, "@_ names" for the
+ *                 same but these, "@_!" for all, "@_! names" for all but these, or the names
+ */
+static void ucall_restore_registers(GDATA *preserve, char *which)
+{
+    if (!strcmp(which, "@_!"))
+    {
+        restore_global_regs("fun_ucall.restore", preserve);
+        return;
+    }
+
+    if (!strncmp(which, "@_! ", 4))
+    {
+        /*
+         * Go back to the original registers, then add the new values of those named
+         */
+        GDATA *changed = mushstate.rdata;
+
+        mushstate.rdata = preserve;
+        copy_registers(changed, which + 4);
+        free_gdata(changed);
+        return;
+    }
+
+    if (!strcmp(which, "@_"))
+    {
+        ucall_restore_except(preserve, NULL);
+    }
+    else if (!strncmp(which, "@_ ", 3))
+    {
+        ucall_restore_except(preserve, which + 3);
+    }
+    else if (*which)
+    {
+        copy_registers(preserve, which);
+    }
+
+    free_gdata(preserve);
+}
+
+/**
+ * @brief Evaluate the code, with the trace of its attribute
+ *
+ * @param obj    Object that runs the code
+ * @param aflags Flags of the attribute
+ * @param args   Arguments of the code
+ * @param nargs  Number of arguments
+ */
+static void ucall_run(char *buff, char **bufc, dbref obj, dbref player, dbref cause, char *atext, int aflags, char *args[], int nargs)
+{
+    bool trace = !Trace(obj) && (aflags & AF_TRACE);
+    char *str = atext;
+
+    if (trace)
+    {
+        s_Trace(obj);
+    }
+
+    eval_expression_string(buff, bufc, obj, player, cause, EV_FCHECK | EV_EVAL, &str, (nargs > 0) ? args : NULL, nargs);
+
+    if (trace)
+    {
+        c_Trace(obj);
+    }
+}
+
+/**
+ * @brief ucall() and sandbox(): call an attribute with a choice of registers
+ *
+ * ucall(<pass>, <restore>, <what>[, <args>])
+ * sandbox(<object>, <limits>, <pass>, <restore>, <what>[, <args>])
+ */
 void handle_ucall(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-    dbref aowner = NOTHING, thing = NOTHING, obj = NOTHING;
-    ATTR *ap = NULL;
-    GDATA *preserve = NULL, *tmp = NULL;
-    char *atext = NULL, *str = NULL, *callp = NULL, *call_list = NULL, *cbuf = NULL, **cregs = NULL;
-    int aflags = 0, alen = 0, anum = 0, trace_flag = 0, i = 0, ncregs = 0, lmask = 0, save_state = 0, extra_args = 0;
-
     /*
-     * Three arguments to ucall(), five to sandbox()
+     * sandbox() has two more arguments, before those of ucall(): the object and the limits
      */
+    bool sandbox = Is_Func(UCALL_SANDBOX);
+    int first = sandbox ? 2 : 0;
+    char **args = fargs + first;
+    int nargs = nfargs - first;
+    int save_state = mushstate.f_limitmask, aflags = 0;
+    dbref thing = NOTHING, obj = NOTHING;
+    GDATA *preserve = NULL;
+    char *atext = NULL;
 
-    if (nfargs < 3)
+    if (nargs < 3)
     {
         XSAFESTRNCAT(buff, bufc, "#-1 TOO FEW ARGUMENTS", 21, LBUF_SIZE);
         return;
     }
 
-    if (Is_Func(UCALL_SANDBOX) && (nfargs < 5))
+    if (sandbox)
     {
-        XSAFESTRNCAT(buff, bufc, "#-1 TOO FEW ARGUMENTS", 21, LBUF_SIZE);
-        return;
-    }
-
-    /*
-     * Figure our our limits
-     */
-
-    if (Is_Func(UCALL_SANDBOX))
-    {
-        lmask = calc_limitmask(fargs[1]);
+        int lmask = calc_limitmask(fargs[1]);
 
         if (lmask == -1)
         {
@@ -856,571 +1081,34 @@ void handle_ucall(char *buff, char **bufc, dbref player, dbref caller, dbref cau
             return;
         }
 
-        save_state = mushstate.f_limitmask;
         mushstate.f_limitmask |= lmask;
     }
 
-    /*
-     * Save everything to start with, then construct our pass-in
-     */
     preserve = save_global_regs("fun_ucall.save");
+    ucall_pass_registers(preserve, Eat_Spaces(args[0]));
+    atext = ucall_find_text(player, args[2], &thing, &aflags);
 
-    if (Is_Func(UCALL_SANDBOX))
+    if (atext)
     {
-        callp = Eat_Spaces(fargs[2]);
-    }
-    else
-    {
-        callp = Eat_Spaces(fargs[0]);
-    }
+        obj = sandbox ? match_thing(player, fargs[0]) : thing;
 
-    if (!*callp)
-    {
-        if (mushstate.rdata)
-        {
-            for (int z = 0; z < mushstate.rdata->q_alloc; z++)
-            {
-                if (mushstate.rdata->q_regs[z])
-                    XFREE(mushstate.rdata->q_regs[z]);
-            }
-
-            for (int z = 0; z < mushstate.rdata->xr_alloc; z++)
-            {
-                if (mushstate.rdata->x_names[z])
-                    XFREE(mushstate.rdata->x_names[z]);
-
-                if (mushstate.rdata->x_regs[z])
-                    XFREE(mushstate.rdata->x_regs[z]);
-            }
-
-            if (mushstate.rdata->q_regs)
-            {
-                XFREE(mushstate.rdata->q_regs);
-            }
-
-            if (mushstate.rdata->q_lens)
-            {
-                XFREE(mushstate.rdata->q_lens);
-            }
-
-            if (mushstate.rdata->x_names)
-            {
-                XFREE(mushstate.rdata->x_names);
-            }
-
-            if (mushstate.rdata->x_regs)
-            {
-                XFREE(mushstate.rdata->x_regs);
-            }
-
-            if (mushstate.rdata->x_lens)
-            {
-                XFREE(mushstate.rdata->x_lens);
-            }
-
-            XFREE(mushstate.rdata);
-        }
-
-        mushstate.rdata = NULL;
-    }
-    else if (!strcmp(callp, "@_"))
-    {
-        /*
-         * Pass everything in
-         */
-        /*
-         * EMPTY
-         */
-    }
-    else if (!strncmp(callp, "@_ ", 3) && callp[3])
-    {
-        /*
-         * Pass in everything EXCEPT the named registers
-         */
-        call_list = XMALLOC(LBUF_SIZE, "call_list");
-        XSTRCPY(call_list, callp + 3);
-        ncregs = list2arr(&cregs, LBUF_SIZE / 2, call_list, &SPACE_DELIM);
-
-        for (i = 0; i < ncregs; i++)
-        {
-            set_register("fun_ucall", cregs[i], NULL);
-        }
-
-        XFREE(call_list);
-        XFREE(cregs);
-    }
-    else
-    {
-        /*
-         * Pass in ONLY the named registers
-         */
-        if (mushstate.rdata)
-        {
-            for (int z = 0; z < mushstate.rdata->q_alloc; z++)
-            {
-                if (mushstate.rdata->q_regs[z])
-                    XFREE(mushstate.rdata->q_regs[z]);
-            }
-
-            for (int z = 0; z < mushstate.rdata->xr_alloc; z++)
-            {
-                if (mushstate.rdata->x_names[z])
-                    XFREE(mushstate.rdata->x_names[z]);
-
-                if (mushstate.rdata->x_regs[z])
-                    XFREE(mushstate.rdata->x_regs[z]);
-            }
-
-            if (mushstate.rdata->q_regs)
-            {
-                XFREE(mushstate.rdata->q_regs);
-            }
-
-            if (mushstate.rdata->q_lens)
-            {
-                XFREE(mushstate.rdata->q_lens);
-            }
-
-            if (mushstate.rdata->x_names)
-            {
-                XFREE(mushstate.rdata->x_names);
-            }
-
-            if (mushstate.rdata->x_regs)
-            {
-                XFREE(mushstate.rdata->x_regs);
-            }
-
-            if (mushstate.rdata->x_lens)
-            {
-                XFREE(mushstate.rdata->x_lens);
-            }
-
-            XFREE(mushstate.rdata);
-        }
-        mushstate.rdata = NULL;
-        call_list = XMALLOC(LBUF_SIZE, "call_list");
-        XSTRCPY(call_list, callp);
-        ncregs = list2arr(&cregs, LBUF_SIZE / 2, call_list, &SPACE_DELIM);
-
-        for (i = 0; i < ncregs; i++)
-        {
-            set_register("fun_ucall", cregs[i], get_register(preserve, cregs[i]));
-        }
-
-        XFREE(call_list);
-        XFREE(cregs);
-    }
-
-    /*
-     * What to call: <obj>/<attr> or <attr> or #lambda/<code>
-     */
-    if (string_prefix((Is_Func(UCALL_SANDBOX)) ? fargs[4] : fargs[2], "#lambda/"))
-    {
-        thing = player;
-        anum = NOTHING;
-        ap = NULL;
-        atext = XMALLOC(LBUF_SIZE, "lambda.atext");
-        alen = strlen(((Is_Func(UCALL_SANDBOX)) ? fargs[4] : fargs[2]) + 8);
-        __xstrcpy(atext, ((Is_Func(UCALL_SANDBOX)) ? fargs[4] : fargs[2]) + 8);
-        atext[alen] = '\0';
-        aowner = player;
-        aflags = 0;
-    }
-    else
-    {
-        if (parse_attrib(player, (Is_Func(UCALL_SANDBOX)) ? fargs[4] : fargs[2], &thing, &anum, 0))
-        {
-            if ((anum == NOTHING) || !(Good_obj(thing)))
-                ap = NULL;
-            else
-                ap = atr_num(anum);
-        }
-        else
-        {
-            thing = player;
-            ap = atr_str((Is_Func(UCALL_SANDBOX)) ? fargs[4] : fargs[2]);
-        }
-        if (ap)
-        {
-            atext = atr_pget(thing, ap->number, &aowner, &aflags, &alen);
-        }
-        if (!ap || !*atext || !(See_attr(player, thing, ap, aowner, aflags)))
-        {
-            /*
-             * Nothing to call: leave everything as it was
-             */
-            if (atext)
-            {
-                XFREE(atext);
-            }
-            restore_global_regs("fun_ucall.restore", preserve);
-            if (Is_Func(UCALL_SANDBOX))
-            {
-                mushstate.f_limitmask = save_state;
-            }
-            return;
-        }
-    }
-
-    /*
-     * Find our perspective
-     */
-
-    if (Is_Func(UCALL_SANDBOX))
-    {
-        obj = match_thing(player, fargs[0]);
-
-        if (Cannot_Objeval(player, obj))
+        if (sandbox && Cannot_Objeval(player, obj))
         {
             obj = player;
         }
-    }
-    else
-    {
-        obj = thing;
-    }
 
-    /*
-     * If the trace flag is on this attr, set the object Trace
-     */
-
-    if (!Trace(obj) && (aflags & AF_TRACE))
-    {
-        trace_flag = 1;
-        s_Trace(obj);
-    }
-    else
-    {
-        trace_flag = 0;
-    }
-
-    /*
-     * Evaluate it using the rest of the passed function args
-     */
-    str = atext;
-    extra_args = nfargs - ((Is_Func(UCALL_SANDBOX)) ? 5 : 3);
-    eval_expression_string(buff, bufc, obj, player, cause, EV_FCHECK | EV_EVAL, &str,
-                          (extra_args > 0) ? ((Is_Func(UCALL_SANDBOX)) ? &(fargs[5]) : &(fargs[3])) : NULL,
-                          extra_args);
-    XFREE(atext);
-
-    /*
-     * Reset the trace flag if we need to
-     */
-
-    if (trace_flag)
-    {
-        c_Trace(obj);
-    }
-
-    /*
-     * Restore / clean registers
-     */
-
-    if (Is_Func(UCALL_SANDBOX))
-    {
-        callp = Eat_Spaces(fargs[3]);
-    }
-    else
-    {
-        callp = Eat_Spaces(fargs[1]);
-    }
-
-    if (!*callp)
-    {
-        /*
-         * Restore nothing, so we keep our data as-is.
-         */
-        if (preserve)
-        {
-            for (int z = 0; z < preserve->q_alloc; z++)
-            {
-                if (preserve->q_regs[z])
-                    XFREE(preserve->q_regs[z]);
-            }
-
-            for (int z = 0; z < preserve->xr_alloc; z++)
-            {
-                if (preserve->x_names[z])
-                    XFREE(preserve->x_names[z]);
-
-                if (preserve->x_regs[z])
-                    XFREE(preserve->x_regs[z]);
-            }
-
-            if (preserve->q_regs)
-            {
-                XFREE(preserve->q_regs);
-            }
-
-            if (preserve->q_lens)
-            {
-                XFREE(preserve->q_lens);
-            }
-
-            if (preserve->x_names)
-            {
-                XFREE(preserve->x_names);
-            }
-
-            if (preserve->x_regs)
-            {
-                XFREE(preserve->x_regs);
-            }
-
-            if (preserve->x_lens)
-            {
-                XFREE(preserve->x_lens);
-            }
-
-            XFREE(preserve);
-        }
-    }
-    else if (!strncmp(callp, "@_!", 3) && ((callp[3] == '\0') || (callp[3] == ' ')))
-    {
-        if (callp[3] == '\0')
-        {
-            /*
-             * Clear out all data
-             */
-            restore_global_regs("fun_ucall.restore", preserve);
-        }
-        else
-        {
-            /*
-             * Go back to the original registers, but ADD BACK IN
-             * the new values of the registers on the list.
-             */
-            tmp = preserve;
-            preserve = mushstate.rdata; /* preserve is now the
-                                         * new vals */
-            mushstate.rdata = tmp;      /* this is now the original
-                                         * vals */
-            call_list = XMALLOC(LBUF_SIZE, "call_list");
-            XSTRCPY(call_list, callp + 4);
-            ncregs = list2arr(&cregs, LBUF_SIZE / 2, call_list, &SPACE_DELIM);
-
-            for (i = 0; i < ncregs; i++)
-            {
-                set_register("fun_ucall", cregs[i], get_register(preserve, cregs[i]));
-            }
-
-            XFREE(call_list);
-            XFREE(cregs);
-
-            if (preserve)
-            {
-                for (int z = 0; z < preserve->q_alloc; z++)
-                {
-                    if (preserve->q_regs[z])
-                        XFREE(preserve->q_regs[z]);
-                }
-
-                for (int z = 0; z < preserve->xr_alloc; z++)
-                {
-                    if (preserve->x_names[z])
-                        XFREE(preserve->x_names[z]);
-
-                    if (preserve->x_regs[z])
-                        XFREE(preserve->x_regs[z]);
-                }
-
-                if (preserve->q_regs)
-                {
-                    XFREE(preserve->q_regs);
-                }
-
-                if (preserve->q_lens)
-                {
-                    XFREE(preserve->q_lens);
-                }
-
-                if (preserve->x_names)
-                {
-                    XFREE(preserve->x_names);
-                }
-
-                if (preserve->x_regs)
-                {
-                    XFREE(preserve->x_regs);
-                }
-
-                if (preserve->x_lens)
-                {
-                    XFREE(preserve->x_lens);
-                }
-
-                XFREE(preserve);
-            }
-        }
-    }
-    else if (!strncmp(callp, "@_", 2) && ((callp[2] == '\0') || (callp[2] == ' ')))
-    {
-        if (callp[2] == '\0')
-        {
-            /*
-             * Restore all registers we had before
-             */
-            call_list = NULL;
-        }
-        else
-        {
-            /*
-             * Restore all registers EXCEPT the ones listed. We
-             * assume that this list is going to be pretty short,
-             * so we can do a crude, unsorted search.
-             */
-            call_list = XMALLOC(LBUF_SIZE, "call_list");
-            XSTRCPY(call_list, callp + 3);
-            ncregs = list2arr(&cregs, LBUF_SIZE / 2, call_list, &SPACE_DELIM);
-        }
-
-        if (preserve)
-        {
-            char cbuf[2];
-            for (i = 0; i < preserve->q_alloc; i++)
-            {
-                if (preserve->q_regs[i] && *(preserve->q_regs[i]))
-                {
-                    cbuf[0] = qidx_str(i);
-                    cbuf[1] = '\0';
-
-                    if (!call_list || !is_in_array(cbuf, cregs, ncregs))
-                        set_register("fun_ucall", cbuf, preserve->q_regs[i]);
-                }
-            }
-
-            for (i = 0; i < preserve->xr_alloc; i++)
-            {
-                if (preserve->x_names[i] && *(preserve->x_names[i]) && preserve->x_regs[i] && *(preserve->x_regs[i]))
-                {
-                    if (!call_list || !is_in_array(preserve->x_names[i], cregs, ncregs))
-                    {
-                        set_register("fun_ucall", preserve->x_names[i], preserve->x_regs[i]);
-                    }
-                }
-            }
-        }
-
-
-        if (call_list != NULL)
-        {
-            XFREE(call_list);
-            XFREE(cregs);
-        }
-
-        if (preserve)
-        {
-            for (int z = 0; z < preserve->q_alloc; z++)
-            {
-                if (preserve->q_regs[z])
-                    XFREE(preserve->q_regs[z]);
-            }
-
-            for (int z = 0; z < preserve->xr_alloc; z++)
-            {
-                if (preserve->x_names[z])
-                    XFREE(preserve->x_names[z]);
-
-                if (preserve->x_regs[z])
-                    XFREE(preserve->x_regs[z]);
-            }
-
-            if (preserve->q_regs)
-            {
-                XFREE(preserve->q_regs);
-            }
-
-            if (preserve->q_lens)
-            {
-                XFREE(preserve->q_lens);
-            }
-
-            if (preserve->x_names)
-            {
-                XFREE(preserve->x_names);
-            }
-
-            if (preserve->x_regs)
-            {
-                XFREE(preserve->x_regs);
-            }
-
-            if (preserve->x_lens)
-            {
-                XFREE(preserve->x_lens);
-            }
-
-            XFREE(preserve);
-        }
+        ucall_run(buff, bufc, obj, player, cause, atext, aflags, args + 3, nargs - 3);
+        XFREE(atext);
+        ucall_restore_registers(preserve, Eat_Spaces(args[1]));
     }
     else
     {
         /*
-         * Restore ONLY these named registers
+         * Nothing to call: leave everything as it was
          */
-        call_list = XMALLOC(LBUF_SIZE, "call_list");
-        XSTRCPY(call_list, callp);
-        ncregs = list2arr(&cregs, LBUF_SIZE / 2, call_list, &SPACE_DELIM);
-
-        for (i = 0; i < ncregs; i++)
-        {
-            set_register("fun_ucall", cregs[i], get_register(preserve, cregs[i]));
-        }
-
-        XFREE(call_list);
-        XFREE(cregs);
-
-        if (preserve)
-        {
-            for (int z = 0; z < preserve->q_alloc; z++)
-            {
-                if (preserve->q_regs[z])
-                    XFREE(preserve->q_regs[z]);
-            }
-
-            for (int z = 0; z < preserve->xr_alloc; z++)
-            {
-                if (preserve->x_names[z])
-                    XFREE(preserve->x_names[z]);
-
-                if (preserve->x_regs[z])
-                    XFREE(preserve->x_regs[z]);
-            }
-
-            if (preserve->q_regs)
-            {
-                XFREE(preserve->q_regs);
-            }
-
-            if (preserve->q_lens)
-            {
-                XFREE(preserve->q_lens);
-            }
-
-            if (preserve->x_names)
-            {
-                XFREE(preserve->x_names);
-            }
-
-            if (preserve->x_regs)
-            {
-                XFREE(preserve->x_regs);
-            }
-
-            if (preserve->x_lens)
-            {
-                XFREE(preserve->x_lens);
-            }
-
-            XFREE(preserve);
-        }
+        restore_global_regs("fun_ucall.restore", preserve);
     }
 
-    if (Is_Func(UCALL_SANDBOX))
-    {
-        mushstate.f_limitmask = save_state;
-    }
+    mushstate.f_limitmask = save_state;
 }
 
