@@ -30,6 +30,7 @@ Tests:
     owners       names, aliases, locks, owners and zones
     charges      @charges and @runout
     inheritance  names, inheritance and lists of attributes
+    walking      @search, @find, @stats, @mark, @floaters, @chownall, @dolist
     building     creation, copy, links and destruction of objects
     linkhome     exits and droptos that lead to HOME
     network      colors, announcements, WHO, @boot/port, idle players
@@ -2434,6 +2435,191 @@ def test_inheritance(new_server, checks):
     server.stop()
 
 
+def test_walking(new_server, checks):
+    """Commands that go through the database or a list."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_max 100000\nfind_money_chance 0\naccess @find !disabled\n")
+    server.start()
+    wizard, joe, ann = players(server, "Joe", "Ann")
+
+    def run(client, command, *texts, without=()):
+        found = client.run(command)
+        checks.check(command[:80], all(text in found for text in texts) and not any(text in found for text in without), repr(found[-300:]))
+
+    def equal(command, expected, client=joe):
+        run(client, f"think <[{command}]>", f"<{expected}>")
+
+    def later(client, command, *texts):
+        """Run a command whose results come from the queue."""
+        found = client.run(command)
+
+        for _ in range(30):
+            if all(text in found for text in texts):
+                break
+
+            time.sleep(0.1)
+            found += client.run("think waiting")
+
+        checks.check(command[:80], all(text in found for text in texts), repr(found[-300:]))
+
+    poor = "You don't have enough"
+
+    for name in ("Joe", "Ann"):
+        wizard.run(f"@quota/set *{name}=5000")
+        wizard.run(f"give/quiet *{name}=100000")
+
+    # #4 to #9: two things, two rooms, an exit, and an object that becomes garbage
+    for command in ("@create Box", "@create Bag", "@dig Attic", "@dig Cellar", "@tel #7", "@open Up=#6", "@create Dead"):
+        joe.run(command)
+
+    wizard.run("@destroy/instant/override #9")
+    equal("name(#4)] [name(#5)] [name(#6)] [name(#7)] [name(#8)", "Box Bag Attic Cellar Up")
+
+    # @search: classes, owners, limits
+    rooms, exits, box, bag = "Attic(#6R)", "Up(#8E) [from Cellar(#7R) to Attic(#6R)]", "Box(#4) [owner: Joe(#2Pc)]", "Bag(#5) [owner: Joe(#2Pc)]"
+    run(joe, "@search", "ROOMS:", rooms, "EXITS:", exits, "OBJECTS:", box, bag, "PLAYERS:", "Joe(#2Pc)",
+        "Found:  Rooms...2  Exits...1  Objects...2  Players...1  Garbage...0", without=("GARBAGE", "location", "Limbo"))
+    run(wizard, "@search type=garbage", "GARBAGE:", "#9", "Garbage...1")
+    run(wizard, "@search joe players=j", "Joe(#2Pc) [location: Cellar(#7R)]")
+    run(joe, "@search type=player", "Wizard", "Joe(#2Pc)", "Ann", "Players...3")
+    run(joe, "@search players=a", "Ann", without=("Joe",))
+    run(joe, "@search ann", "You need a search warrant to do that!")
+    run(joe, "@search bob", "bob: No such player")
+    run(joe, "@search #4", "#4: No such player")
+    run(joe, "@search zork=x", "zork: unknown class")
+    run(joe, "@search type=zork", "zork: unknown type")
+    run(joe, "@search things=nothing", "Nothing found.")
+    run(joe, "@search type=thing,5", bag, without=(box,))
+    run(joe, "@search type=thing,,4", box, without=(bag,))
+    run(joe, "@search type=thing,#5,#5", bag, without=(box,))
+
+    for pattern, expected in (("", "#2 #4 #5 #6 #7 #8"), ('"joe" type=thing', "#4 #5"), ("me rooms=c", "#7"), ("type=exits", "#8"), ("objects=b", "#4 #5"), ("name=b", "#4 #5"),
+                              ("flags=R", "#6 #7"), ("eobject=1", "#4 #5"),
+                              ("eexit=1", "#8"), ("joe eplayer=1", "#2"), ("exits=u", "#8")):
+        equal(f"search({pattern})", expected)
+
+    run(joe, "&TEST Box=strmatch(name(%0),B*)", "Set.")
+    run(joe, "&ALL Box=1", "Set.")
+
+    for pattern, expected in (("ueval=Box/TEST", "#4 #5"), ("uthing=Box/ALL", "#4 #5"), ("uobject=Box/ALL", "#4 #5"), ("uroom=Box/ALL", "#6 #7"), ("uexit=Box/ALL", "#8"), ("me uplayer=Box/ALL", "#2")):
+        equal(f"search({pattern})", expected)
+
+    run(joe, "@search ueval=Box/NOTHING", "No match for u-function.")
+    joe.run("@parent Bag=Box")
+    wizard.run("@set *Ann=staff")
+    wizard.run("@power *Ann=search")
+    equal("search(parent=Box)", "#5")
+    equal("search(joe type=room)", "#6 #7", ann)
+    equal("search(power=search)", "#3", ann)
+    run(joe, "@search power=zork", without=("Found:",))
+    run(joe, "@search parent=zork", without=("Found:",))
+    wizard.run("@power *Ann=!search")
+    run(ann, "@search joe type=room", "search warrant")
+    # An evaluation may contain a search of its own
+    for pattern, expected in (("eval=strmatch(name(##),B*)", "#4 #5"), ("ething=strmatch(name(##),*x)", "#4"), ("eroom=strmatch(name(##),*t*)", "#6"),
+                              ("eroom=strmatch(search(rooms=c),##)", "#7")):
+        run(joe, rf"think search({pattern.replace('=', '=' + chr(92) + '[', 1)}\])", f"{expected}\r\n<done")
+
+
+    # @find
+    run(joe, "@find b", "Box(#4)", "Bag(#5)", "***End of List***", without=("Attic", "Limbo"))
+    run(joe, "@find ,5,6", "Bag(#5)", "Attic(#6R)", without=("Box", "Cellar"))
+    run(joe, "@find ,6", "Attic(#6R)", "Cellar(#7R)", without=("Bag", "Up("))
+    run(joe, "@find ,6,5", "***End of List***", without=("Bag", "Attic"))
+
+    # @stats
+    run(joe, "@stats", "The universe contains 10 objects (next free is #10).")
+    run(joe, "@stats/all", "10 objects = 3 rooms, 1 exits, 2 things, 3 players. (0 unknown, 0 going, 1 garbage)")
+    run(joe, "@stats/me", "6 objects = 2 rooms, 1 exits, 2 things, 1 players.")
+    run(wizard, "@stats joe", "6 objects = 2 rooms")
+    run(joe, "@stats ann", "Permission denied.")
+    run(joe, "@stats nobody", "Not found.")
+    run(joe, "@stats/all/me", "Illegal combination of switches.")
+    equal("stats(joe)", "6 2 1 2 1 0 0 0")
+
+    # @floaters: Cellar leads to Attic, but nothing leads to them
+    run(joe, "@floaters", "Attic(#6R)", "Cellar(#7R)", "2 floating rooms found.")
+    run(joe, "@floaters/all", "Permission denied.")
+    run(joe, "@floaters ann", "Permission denied.")
+    run(joe, "@floaters nobody", "Not found.")
+    run(wizard, "@floaters", "0 floating rooms found.")
+    run(wizard, "@open Door=#6", "Opened.")
+    run(wizard, "@floaters/all", "Cellar(#7R)", "1 floating room found.", without=("Attic",))
+    run(wizard, "@open Hatch=#7", "Opened.")
+    run(wizard, "@floaters joe", "0 floating rooms found.")
+
+    # What it costs
+    before = joe.run("think <[money(me)]>")
+    joe.run("@find b")
+    joe.run("@search")
+    joe.run("@stats/me")
+    joe.run("@floaters")
+    checks.check("cost", int(re.search(r"<(\d+)>", before).group(1)) - int(re.search(r"<(\d+)>", joe.run("think <[money(me)]>")).group(1)) == 400, before)
+    wizard.run("give/quiet *Ann=[sub(50,money(*Ann))]")
+
+    for command in ("@search", "@find b", "@stats/me", "@floaters"):
+        run(ann, command, poor)
+
+    # Marks
+    run(joe, "@mark type=thing", "Permission denied.")
+
+    for command in ("@mark joe type=thing", "@mark_all", "@apply_marked think ##"):
+        run(wizard, command, "not allowed while DB cleaning is enabled")
+
+    wizard.run("@disable cleaning")
+    run(wizard, "@mark_all/clear", "Done")
+    run(wizard, "@mark joe type=thing", "2 objects marked")
+    run(wizard, "@mark joe type=thing", "0 objects marked")
+    run(wizard, "@mark/clear joe things=box", "1 objects unmarked")
+    run(wizard, "@mark joe type=room", "2 objects marked")
+    later(wizard, "@apply_marked @pemit %#=<##:#@>", "Done", "<#5:1>", "<#6:2>", "<#7:3>")
+    run(wizard, "@mark_all", "Done")
+    run(wizard, "@mark joe type=thing", "0 objects marked")
+
+    # @dolist
+    run(joe, "@dolist =think x", "what should I do with the list?")
+    run(joe, "@dolist/delimit ,, a,b=think x", "The delimiter must be a single character!")
+    run(joe, "@dolist/now a  b c=think <##:#@>", "<a:1>", "<b:2>", "<c:3>")
+    run(joe, "@dolist/now/delimit | a b||c=think <##:#@>", "<a b:1>", "<c:2>")
+    run(joe, "@iter a b=think <##>", "<a>", "<b>")
+    joe.run("@wait me=think <notified>")
+    later(joe, "@dolist/notify a b=think <##>", "<a>", "<b>", "<notified>")
+
+    # @chownall
+    run(joe, "@chownall *Ann=me", "Permission denied.")
+    run(wizard, "@chownall *Nobody", "I don't see that here.")
+    run(wizard, "@chownall *Joe=*Nobody", "I don't see that here.")
+    wizard.run("@set #4=wizard")
+    run(wizard, "@chownall/nostrip *Joe=*Ann", "5 objects @chowned.")
+    equal("stats(joe)] [stats(ann)] [hasflag(#4,wizard)] [hasflag(#4,halt)", "1 0 0 0 1 0 0 0 6 2 1 2 1 0 0 0 1 1", wizard)
+    run(wizard, "@chownall *Ann=*Joe", "5 objects @chowned.")
+    equal("stats(joe)] [stats(ann)] [hasflag(#4,wizard)", "6 2 1 2 1 0 0 0 1 0 0 0 1 0 0 0 0", wizard)
+
+    # A list longer than one block of 4094 objects: copies of Box, added to a flatfile
+    count = 4200
+    run(joe, "@search things=bo", "Objects...1 ")
+
+    for client in (joe, ann):
+        client.close()
+
+    text = dump_flatfile(server, wizard)
+    box = re.search(r"(?ms)^!4\n(.*?)^<\n", text).group(1)
+    box = re.sub(r'(?ms)^>.*', "", box)
+    copies = "".join(f"!{number}\n{box}<\n" for number in range(10, 10 + count))
+    text = re.sub(r"(?m)^\+S\d+$", f"+S{10 + count}", text, count=1).replace("***END OF DUMP***", copies + "***END OF DUMP***")
+    path = os.path.join(server.dir, "many.flat")
+
+    with open(path, "w", encoding="latin-1", newline="") as f:
+        f.write(text)
+
+    server.start(["--load-flatfile", path])
+    wizard = god(server)
+    run(wizard, "@search joe things=bo", f"Objects...{count + 1} ")
+    run(wizard, "@search joe type=thing,4100", f"Objects...{count + 10 - 4100} ")
+    wizard.close()
+    server.stop()
+
+
 def test_network(new_server, checks):
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\nidle_interval 1\nforbid_site 10.0.0.0/8\n")
@@ -2598,6 +2784,7 @@ TESTS = {
     "linkhome": test_linkhome,
     "building": test_building,
     "inheritance": test_inheritance,
+    "walking": test_walking,
     "charges": test_charges,
     "network": test_network,
     "backup": test_backup,
