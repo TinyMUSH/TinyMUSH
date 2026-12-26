@@ -260,12 +260,17 @@ extern char *PureName(dbref thing);
 extern void s_Name(dbref thing, char *s);
 extern void safe_exit_name(dbref it, char *buff, char **bufc);
 extern void s_Pass(dbref thing, const char *s);
-extern void do_attribute(dbref player, dbref cause, int key, char *aname, char *value);
-extern void do_fixdb(dbref player, dbref cause, int key, char *arg1, char *arg2);
 extern void initialize_objects(dbref first, dbref last);
 extern void db_grow(dbref newtop);
 extern void db_free(void);
 extern void db_make_minimal(void);
+extern int init_database(char *dbfile);
+
+/* db_admin.c */
+extern void do_attribute(dbref player, dbref cause, int key, char *aname, char *value);
+extern void do_fixdb(dbref player, dbref cause, int key, char *arg1, char *arg2);
+
+/* db_values.c */
 extern dbref parse_dbref_only(const char *s);
 extern dbref parse_objid(const char *s, const char *p);
 extern dbref parse_dbref(const char *s);
@@ -275,11 +280,14 @@ extern void putlong(FILE *f, long l);
 extern char *getstring(FILE *f, bool new_strings);
 extern dbref getref(FILE *f);
 extern long getlong(FILE *f);
-extern int init_database(char *dbfile);
-extern bool check_zone(dbref player, dbref thing);
-extern bool check_zone_for_player(dbref player, dbref thing);
+
+/* db_restart.c */
 extern void dump_restart_db(void);
 extern void load_restart_db(void);
+
+/* db_zone.c */
+extern bool check_zone(dbref player, dbref thing);
+extern bool check_zone_for_player(dbref player, dbref thing);
 
 /* db_attributes.c */
 extern void makekey(dbref thing, int atr, UDB_ANAME *abuff);
