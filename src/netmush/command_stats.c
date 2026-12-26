@@ -686,8 +686,11 @@ void list_memory(dbref player)
 
 	for (stack = (OBJSTACK *)hash_firstentry((HASHTAB *)&mushstate.objstack_htab); stack != NULL; stack = (OBJSTACK *)hash_nextentry((HASHTAB *)&mushstate.objstack_htab))
 	{
-		each += sizeof(OBJSTACK);
-		each += strlen(stack->data) + 1;
+		for (OBJSTACK *item = stack; item != NULL; item = item->next)
+		{
+			each += sizeof(OBJSTACK);
+			each += strlen(item->data) + 1;
+		}
 	}
 
 	if (each)
@@ -749,7 +752,11 @@ void list_memory(dbref player)
 		{
 			each += strlen(this_struct->c_names[i]) + 1;
 			each += sizeof(COMPONENT);
-			each += strlen(this_struct->c_array[i]->def_val) + 1;
+
+			if (this_struct->c_array[i]->def_val) /* A default value is optional */
+			{
+				each += strlen(this_struct->c_array[i]->def_val) + 1;
+			}
 		}
 	}
 
