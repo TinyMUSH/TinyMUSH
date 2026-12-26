@@ -3122,7 +3122,7 @@ def test_building(new_server, checks):
     """@dig, @open, @link, @parent, @create, @clone, @pcreate, @robot and @destroy."""
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_max 100000\ninstant_recycle no\nplayer_quota 100\n"
-               "dig_cost 10\nopen_cost 2\nlink_cost 1\ncreate_min_cost 10\ncreate_max_cost 505\nfind_money_chance 0\nsacrifice_adjust 0\nsacrifice_factor 1\n")
+               "machine_command_cost 2000000000\ndig_cost 10\nopen_cost 2\nlink_cost 1\ncreate_min_cost 10\ncreate_max_cost 505\nfind_money_chance 0\nsacrifice_adjust 0\nsacrifice_factor 1\n")
     server.start()
     wizard, joe, ann = players(server, "Joe", "Ann")
 
