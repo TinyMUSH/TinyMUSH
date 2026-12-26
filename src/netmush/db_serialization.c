@@ -80,9 +80,9 @@ UDB_OBJECT *unroll_obj(char *data)
     /*
      * Now get an array of Attrs
      */
-    a = o->atrs = (UDB_ATTRIB *)XMALLOC(i * sizeof(UDB_ATTRIB), "o->atrs");
+    a = o->atrs = i ? (UDB_ATTRIB *)XMALLOC(i * sizeof(UDB_ATTRIB), "o->atrs") : NULL;
 
-    if (!o->atrs)
+    if (i && !o->atrs)
     {
         XFREE(o);
         return (NULL);
@@ -426,6 +426,40 @@ void obj_del_attrib(int anam, UDB_OBJECT *obj)
  * the object which is being read or written to changes, we have to
  * dump the current object, and bring in the new one. */
 
+/* read_obj: read the attributes of an object, which can have none */
+
+static UDB_OBJECT *read_obj(unsigned int obj)
+{
+    UDB_DATA key, data;
+    UDB_OBJECT *object = NULL;
+
+    key.dptr = &obj;
+    key.dsize = sizeof(int);
+    data = db_get(key, DBTYPE_ATTRIBUTE);
+
+    if (data.dptr)
+    {
+        object = unroll_obj(data.dptr);
+        XFREE(data.dptr);
+
+        if (!object)
+        {
+            log_write(LOG_PROBLEMS, "ERR", "CACHE", "The attributes of object #%u are damaged, and ignored", obj);
+        }
+    }
+
+    if (!object)
+    {
+        object = (UDB_OBJECT *)XMALLOC(sizeof(UDB_OBJECT), "object");
+        object->name = obj;
+        object->at_count = 0;
+        object->atrs = NULL;
+    }
+
+    object->dirty = 0;
+    return object;
+}
+
 /* get_free_objpipe: return an object pipeline */
 
 UDB_OBJECT *get_free_objpipe(unsigned int obj)
@@ -455,34 +489,7 @@ UDB_OBJECT *get_free_objpipe(unsigned int obj)
     {
         if (!mushstate.objpipes[i])
         {
-            /*
-             * If there's no object there, read one in
-             */
-            key.dptr = &obj;
-            key.dsize = sizeof(int);
-            data = db_get(key, DBTYPE_ATTRIBUTE);
-
-            if (data.dptr)
-            {
-                mushstate.objpipes[i] = unroll_obj(data.dptr);
-                XFREE(data.dptr);
-            }
-            else
-            {
-                /*
-                 * New object
-                 */
-                if ((mushstate.objpipes[i] = (UDB_OBJECT *)XMALLOC(sizeof(UDB_OBJECT), "mushstate.objpipes[i]")) == NULL)
-                {
-                    return (NULL);
-                }
-
-                mushstate.objpipes[i]->name = obj;
-                mushstate.objpipes[i]->at_count = 0;
-                mushstate.objpipes[i]->dirty = 0;
-                mushstate.objpipes[i]->atrs = NULL;
-            }
-
+            mushstate.objpipes[i] = read_obj(obj);
             mushstate.objpipes[i]->counter = mushstate.objc;
             mushstate.objc++;
             return mushstate.objpipes[i];
@@ -512,40 +519,7 @@ UDB_OBJECT *get_free_objpipe(unsigned int obj)
     }
 
     objfree(mushstate.objpipes[j]);
-    /*
-     * Bring in the object from disk if it exists there
-     */
-    key.dptr = &obj;
-    key.dsize = sizeof(int);
-    data = db_get(key, DBTYPE_ATTRIBUTE);
-
-    if (data.dptr)
-    {
-        mushstate.objpipes[j] = unroll_obj(data.dptr);
-        XFREE(data.dptr);
-
-        if (mushstate.objpipes[j] == NULL)
-        {
-            log_write(LOG_PROBLEMS, "ERR", "CACHE", "Null returned on unroll of object #%d", j);
-            return (NULL);
-        }
-    }
-    else
-    {
-        /*
-         * New object
-         */
-        if ((mushstate.objpipes[j] = (UDB_OBJECT *)XMALLOC(sizeof(UDB_OBJECT), "mushstate.objpipes[j]")) == NULL)
-        {
-            return (NULL);
-        }
-
-        mushstate.objpipes[j]->name = obj;
-        mushstate.objpipes[j]->at_count = 0;
-        mushstate.objpipes[j]->dirty = 0;
-        mushstate.objpipes[j]->atrs = NULL;
-    }
-
+    mushstate.objpipes[j] = read_obj(obj);
     mushstate.objpipes[j]->counter = mushstate.objc;
     mushstate.objc++;
     return mushstate.objpipes[j];
