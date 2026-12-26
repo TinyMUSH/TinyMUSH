@@ -110,17 +110,17 @@ Le découpage est fini. Il reste à s'assurer que les 431 fonctions que les joue
 
 | Partie | État |
 |--------|------|
-| Fonctions communes à la 3.2, appels au hasard | première passe faite, environ 780 000 appels |
-| Exemples de l'aide | première passe faite, 534 exemples |
-| Appels imbriqués avec AddressSanitizer | en cours |
-| Fonctions qui changent le jeu (`create()`, `set()`, `tel()`, `force()`...) | à faire |
-| Fonctions qui dépendent de l'heure, du hasard ou des connexions | à faire |
-| Fonctions absentes de la 3.2 et fonctions des modules `mail` et `comsys` | à faire |
+| Fonctions communes à la 3.2, appels au hasard | fait : environ 780 000 appels, puis 1,2 million avec les couleurs affichées |
+| Exemples de l'aide | fait : 534 exemples |
+| Appels imbriqués avec AddressSanitizer | fait : environ 4,4 millions d'appels par un joueur ordinaire, les 820 000 derniers sans erreur |
+| Fonctions sans aucun test, fonctions des modules `mail` et `comsys` | fait : test `otherfunctions` |
+| Fonctions qui changent le jeu, vues par un magicien (`create()`, `set()`, `tel()`, `force()`...) | à faire |
+| Fonctions qui dépendent de l'heure, du hasard ou des connexions | en partie |
 | Commandes | à faire |
 
 ### Défauts trouvés
 
-Corrigés dans la branche `fix/functions`, tests `functionlimits` et `asbefore` :
+Corrigés dans la v4.0.0.1040 (branche `fix/functions`), tests `functionlimits`, `asbefore`, `plainfunctions`, `coloredfunctions` et `otherfunctions` :
 
 - `table()` : nombre de colonnes nul ou énorme.
 - Séparateur de 128 caractères, un de trop, dans les fonctions qui en acceptent un.
@@ -131,6 +131,19 @@ Corrigés dans la branche `fix/functions`, tests `functionlimits` et `asbefore` 
 - `secure()`, `escape()` et `esc()` abîmaient les textes en couleur.
 - Après une fonction inconnue, la fin de l'appel s'affichait.
 - `pi()`, `e()` et la trigonométrie en degrés n'avaient que la précision d'un `double` : `asind(1)` donnait 90.0000000000000035.
+- `left()`, `mid()`, `before()`, `delete()`, `strtrunc()` ajoutaient un code invisible à un texte sans couleur : `switch(left(abc,1),a,yes,no)` répondait `no`. La comparaison avec la 3.2 ne l'avait pas vu, car le joueur de test n'affichait pas les couleurs.
+- `reverse()` et `scramble()` coupaient les longs textes en couleur et laissaient du gras.
+- `comsys` : copie sans zéro final d'une commande de la longueur maximale.
+- `convsecs()` et `timefmt()` : dates hors du calendrier.
+- Séparateur d'un caractère sans zéro final, que `extract()` compare comme un texte.
+- `qsub()` avec un nom vide, `ansipos()` hors du texte.
+- Lenteur : `__xfind()` lisait la liste de tous les blocs de mémoire du serveur. Ils sont maintenant aussi dans un arbre trié par adresse. La recherche de la couleur la plus proche garde ses dernières réponses.
+
+L'option `-ftrivial-auto-var-init=pattern` remplit les variables locales non initialisées : elle rend visibles des erreurs qui dépendaient du hasard. La CI l'utilise maintenant avec AddressSanitizer.
+
+### À décider
+
+- LMDB écrit sur le disque à chaque attribut, soit environ 12 ms pour créer un objet. C'est sûr, mais lent.
 
 ## Trouvé en chemin, à corriger à part
 
