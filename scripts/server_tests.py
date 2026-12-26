@@ -400,6 +400,93 @@ def test_color_numbers(new_server, checks):
     server.stop()
 
 
+def test_substitutions(new_server, checks):
+    """Every %-substitution, complete and cut short."""
+    server = new_server("subst", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+    client.run("&foo me=foo val")
+    client.run("&va me=va val")
+    client.run("&vz me=%va")
+    client.run("&sex me=female")
+    client.run("&args me=%0,%1,%9,%+")
+    client.run("&caller me=%! %@ %#")
+    client.run("@create Teller")
+    setup = "[setq(0,zero,ab,named,z,last)][setx(a,xa)][setx(ab,xab)]"
+
+    def think(text):
+        return client.run(f"think {text}").split("\r\n<done")[0]
+
+    # Between < and >: a code cut short must not take more than itself
+    for text, shown in (
+            ("%b%t.%%.%\\\\", " \t.%.\\"), ("%r.%R.", "\r\n.\r\n."), ("%z%Z%-", "zZ-"), ("%Zebra", "Zebra"),
+            ("%0%9%+", "0"), ("[u(me/args,a,b)]", "a,b,,2"), ("[u(me/caller)]", "#1 #1 #1"),
+            ("%#%!%@", "#1#1#1"), ("%l %L", "#0 #0"), ("%n %N", "Wizard Wizard"),
+            ("%s %o %p %a", "she her her hers"), ("%S %O %P %A", "She Her Her Hers"),
+            ("%va", "va val"), ("%VA", "Va val"), ("%Va", "Va val"), ("%vz", "%va"), ("%vq", ""), ("%v1", ""),
+            ("%=<foo>", "foo val"), ("%=<FOO>", "foo val"), ("%=<nope>", ""), ("%=<>", ""), ("%=foo", "foo"), ("%=", ""),
+            ("%_a", "xa"), ("%_A", "xa"), ("%_<ab>", "xab"), ("%_<AB>", "xab"), ("%_b", ""), ("%_<nope>", ""), ("%_-", ""),
+            ("%q0", "zero"), ("%Q0", "Zero"), ("%qz", "last"), ("%qZ", "last"), ("%q1", ""), ("%q<ab>", "named"), ("%q<AB>", "named"), ("%Q<ab>", "Named"), ("%q<0>", ""), ("%q-", ""),
+            ("%i0%j0", ""), ("%i-9", ""), ("%i-", ""), ("[iter(a b,%i)]", ""), ("%|", ""),
+            ("[iter2(a b,c d,%i0%j0%i-0%j-0)]", "acac bdbd"), ("[iter2(a b,1 2,iter2(c d,3 4,%i0%i1%i2%j0%j1%i-0%i-1%i-2%j-0))]", "ca31ac1 da41ad1 cb32bc2 db42bd2"), ("[iter(a b,%I0)]", "A B")):
+        found = think(setup + "<" + text + ">")
+        # A code cut short by the end of the text takes the >
+        checks.check(text, found in (f"<{shown}>", f"<{shown}") and (found[-1] == ">" or text in ("%i-",)), repr(found))
+
+    # At the end of the text
+    for text in ("%", "%x", "%=", "%=<", "%_", "%_<", "%v", "%q", "%q<", "%i", "%i-", "%j"):
+        found = think(setup + "end" + text)
+        checks.check(f"{text} at the end", found == "end", repr(found))
+
+    for text, shown in (("%=<foo", "foo"), ("%_<ab", "ab"), ("%q<ab", "ab")):
+        found = think(setup + "end" + text)
+        checks.check(f"{text} without >", found in ("end" + shown, "end<" + shown), repr(found))
+
+    # Object ID, command, hidden attribute
+    checks.check("%: is objid(%#)", think("%:") == think("[objid(%#)]") and think("%:").startswith("#1:"), repr(think("%:")))
+    checks.check("%m", client.run("think <%m>").startswith("<think <%m>>"), client.run("think <%m>"))
+    checks.check("%c", client.run("think <%c>").startswith("<think <%c>>"), client.run("think <%c>"))
+    client.run("&show Teller=[u(#1/caller)]|%! %@ %#|%=<foo>")
+    found = think("[u(Teller/show)]")
+    checks.check("executor, caller, enactor", re.match(r"#1 #(\d+) #1\|#\1 #1 #1\|$", found), repr(found))
+    client.close()
+    server.stop()
+
+
+def test_percent_colors(new_server, checks):
+    """The %x codes: foreground, background, both, and without ansi_colors."""
+    codes = (("%xrA", "r"), ("%xRA", "/r"), ("%x<#ff0000>A", "<#ff0000>"), ("%x+<#ff0000>A", None), ("%x<#ff0000>/<#00ff00>A", "<#ff0000>/<#00ff00>"),
+             ("%x/<#ff0000>A", "/<#ff0000>"), ("%x/<#00ff00>A%xn/<B>", None), ("%x/<blue>A", None), ("%x/<#ff0000>%x<#00ff00>A", "<#00ff00>/<#ff0000>"))
+
+    for colors in ("yes", "no"):
+        server = new_server(colors, start=False)
+        write_file(server.config, read_file(server.config) + f"\nansi_colors {colors}\ncommand_quota_max 100000\n")
+        server.start()
+        client = god(server)
+        client.run("@set me=COLOR256")
+        client.run("@set me=ANSI")
+
+        def think(text):
+            return re.sub(r"\x1b\[[0-9;]*m", "", client.run(f"think {text}")).split("\r\n<done")[0]
+
+        for text, color in codes:
+            shown = re.sub(r"%xn|%x\+?(/?<[^>]*>)+|%x.", "", text)
+            checks.check(f"ansi_colors {colors}: {text}", think(f"[stripansi({text})]") == shown, think(f"[stripansi({text})]"))
+            checks.check(f"ansi_colors {colors}: {text}, without function", think(text) == shown, repr(think(text)))
+
+            if colors == "yes" and color and "#" in color:
+                found = think(f"[ansipos({text},0)]"), think(f"[ansipos(ansi({color},A),0)]")
+                checks.check(f"{text}: same as ansi()", found[0] == found[1] and found[0], repr(found))
+
+        # What is not a color is a text
+        for text, shown in (("%x<nope>e", "<nope>e"), ("a%x", "a")):
+            checks.check(f"ansi_colors {colors}: {text}", think(text) == shown, repr(think(text)))
+
+        client.close()
+        server.stop()
+
+
 def test_colors(new_server, checks):
     """Color sequences that a client sends: on the screen of each type of terminal, in an attribute, and in WHO."""
     server = new_server("main", start=False)
@@ -4479,6 +4566,8 @@ TESTS = {
     "escapes": test_escapes,
     "colornumbers": test_color_numbers,
     "colors": test_colors,
+    "substitutions": test_substitutions,
+    "percentcolors": test_percent_colors,
     "align": test_align,
     "ucall": test_ucall,
     "commandmemory": test_command_memory,

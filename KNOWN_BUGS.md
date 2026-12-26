@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.991.
+Last review: December 26, 2026, for v4.0.0.995.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.995
+- `%:`, the object ID of the enactor, only gave `:1798304421` instead of `#2:1798304421`: the number of the object was lost in 4.0. It is again the same as `objid(%#)`. **If a softcode uses `%#%:` to work around this, replace it with `%:`.**
+- `%x/<color>`, which only changes the background, showed its code as text. It works again as `help ansi4` says.
+- With `ansi_colors no`, the codes such as `%x<red>` showed a part of their text. They are now skipped, as `%xr` is.
 
 ### v4.0.0.991
 - **A backup that failed was announced as finished.** When the command that makes the archive failed or did not exist, there was no archive and no message, and the flatfiles were removed. `@backup` and the log now say it, and the flatfiles stay in the backup directory. Check that your backups are there.
