@@ -312,6 +312,7 @@ void helpindex_load(dbref player)
 		if ((player != NOTHING) && !Quiet(player))
 			notify(player, "No indexed files have been configured.");
 
+		XFREE(buf);
 		return;
 	}
 

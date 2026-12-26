@@ -24,8 +24,7 @@
 
 void fun_modify(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-    char *tbuf = XMALLOC(SBUF_SIZE, "tbuf");
-    char *cbuf = XMALLOC(SBUF_SIZE, "cbuf");
+    char *tbuf, *cbuf;
     char *endp, *p, *tp, *cp;
     INSTANCE *inst_ptr;
     COMPONENT *c_ptr;
@@ -43,6 +42,9 @@ void fun_modify(char *buff, char **bufc, dbref player, dbref caller, dbref cause
     {
         return;
     }
+
+    tbuf = XMALLOC(SBUF_SIZE, "tbuf");
+    cbuf = XMALLOC(SBUF_SIZE, "cbuf");
 
     /*
      * Find the instance first, since this is how we get our typechecker.

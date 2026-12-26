@@ -104,7 +104,7 @@ void load_restart_db(void)
     {
         log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Can't open restart DB %s", dbf);
         mushstate.restarting = 0;
-        XFREE(temp);
+        XFREE(buf);
         XFREE(dbf);
         return;
     }

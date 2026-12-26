@@ -1524,6 +1524,44 @@ def test_channel_admin(new_server, checks):
     checks.check("the commands of the mail free their texts", copies() - before < 10, f"{before} copies, then {copies()}")
 
 
+def test_function_memory(new_server, checks):
+    """Calls with bad arguments free the memory that they used."""
+    server = new_server("funmemory", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard = god(server)
+
+    def allocations():
+        found = {}
+
+        for line in wizard.run("@list raw_memory").splitlines():
+            words = line.split()
+
+            if len(words) > 5 and words[-2].isdigit():
+                found[tuple(words[:3])] = int(words[-2])
+
+        return found
+
+    wizard.run("&srt me=[sub(%0,%1)]")
+
+    for call in ("sortby(me)", "sortby(nosuch,1 2)", "sortby()", "sortby(srt,3 1 2)", "baseconv(12,a,b)", "baseconv(12,99,10)", "baseconv(*,10,2)", "baseconv(5,10,16)",
+                 "baseconv(255,10,16)", "lnum(1,2,3,4)", "lnum(0)", "lnum(5)", "lnum(-3,120)", "lnum(3,3)", "let(a)", "let(a,b,c,d,e)", "let(,b,c)", "let(a b,1,%qx)", "let(a,1,%_a)",
+                 "modify(a)", "modify(a,b,c)", "structure(a)", "structure(a,b,c,d,e,f,g)", "structure(a,b,x,d)", "construct(a)", "construct(a,b)", "construct(a,b,c)"):
+        before = allocations()
+
+        for _ in range(12):
+            wizard.run(f"think [{call}]")
+
+        left = [name for name, count in allocations().items() if count - before.get(name, 0) >= 12]
+        checks.check(call, not left, str(left))
+
+    for call, expected in (("sortby(srt,3 1 2)", "1 2 3"), ("baseconv(255,10,16)", "ff"), ("baseconv(5,10,16)", "5"), ("lnum(5)", "0 1 2 3 4"), ("lnum(-1,2)", "-1 0 1 2"),
+                           ("let(a,1,<%_a>)", "<1>"), ("structure(st,n v,i a,1|x,|)", "1"), ("construct(in,st)", "1"), ("modify(in,n,7)", "1"), ("z(in,n)-[z(in,v)]", "7-x"),
+                           ("destruct(in)", "1"), ("unstructure(st)", "1")):
+        found = wizard.run(f"think [{call}]").split("\r\n")[0]
+        checks.check(f"{call} works", found.lower() == expected, repr(found))
+
+
 def test_quota_fix(new_server, checks):
     """@quota/fix computes the remaining quota from the total, or the total from the remaining quota."""
     server = new_server("quota")
@@ -5882,6 +5920,7 @@ TESTS = {
     "groupedcommits": test_grouped_commits,
     "commandanswers": test_command_answers,
     "channeladmin": test_channel_admin,
+    "functionmemory": test_function_memory,
     "quotafix": test_quota_fix,
     "otherfunctions": test_other_functions,
     "plainfunctions": test_plain_functions,
