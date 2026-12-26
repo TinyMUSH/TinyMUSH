@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.1042.
+Last review: December 26, 2026, for v4.0.0.1047.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -37,9 +37,15 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### v4.0.0.1042
+### v4.0.0.1047
 - **Commands that change many attributes are much faster with LMDB**, the default database: the server waited for the disk after each change. Changes are now written together, at most 5 seconds after the first one, and also by `@dump`, `@restart` and `@shutdown`. A power failure or a `kill -9` can lose the changes of these 5 seconds, but does not damage the database. The new setting `db_commit_interval` changes this delay; with 0, each change is written at once, as before.
 - After a restart, the server did not always wait until the last changes were on the disk.
+- `@quota/fix` damaged the quota that it had to repair. It now computes the remaining quota from the total, or the total from the remaining quota with `/total`.
+- `@cdestroy` answered that there was no memory left, and kept the channel, when no player had a channel alias. `@cwho/all` shows its total again.
+- `@decompile` wrote `@set south;s=...` for an exit with aliases, which the server does not accept. It now writes `@set south=...`, as in TinyMUSH 3. `@sweep` also shows only the name.
+- A room without description no longer shows "You see nothing special.".
+- A player inside an object that they carry hears again what is said there.
+- Memory was lost by `look`, by each line written in a mail message, and by `sortby()`, `baseconv()`, `lnum()`, `let()`, `modify()`, `structure()` and `construct()`, mostly when their arguments were wrong.
 
 ### v4.0.0.1040
 - **Any player could block the server forever with `table()`**, when the separator of the columns left no room for a column.

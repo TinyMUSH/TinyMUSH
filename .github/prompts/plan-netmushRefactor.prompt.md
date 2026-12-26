@@ -117,9 +117,14 @@ Le découpage est fini. Il reste à s'assurer que les 431 fonctions que les joue
 | Fonctions qui changent le jeu, vues par un magicien (`create()`, `set()`, `tel()`, `force()`...) | à faire |
 | Fonctions qui dépendent de l'heure, du hasard ou des connexions | en partie |
 | Commandes, appels au hasard avec AddressSanitizer | fait : environ 300 000 commandes par un joueur et un magicien, aucune erreur |
-| Commandes, comparaison avec la 3.2 | en cours |
+| Commandes, comparaison avec la 3.2 | fait : environ 57 000 commandes par #1 et par un joueur, canaux et courrier compris |
+| Mémoire perdue par les commandes et les fonctions (`@list raw_memory`) | fait : environ 3 100 appels |
 
 ### Défauts trouvés
+
+Corrigés dans la v4.0.0.1047, tests `commandanswers`, `quotafix`, `channeladmin` et `functionmemory` : `@quota/fix`, `@cdestroy` sans aucun alias, le total de `@cwho/all`, le nom des sorties dans `@decompile` et `@sweep`, les pièces sans description, les messages dans un objet que l'on porte, et la mémoire perdue par `look`, le courrier et sept fonctions.
+
+Différences avec la 3.2 gardées : `@create`, `give`, `@notify`, `@kick`, `@quota` et `@channel/charge` refusent un nombre mal écrit ; `examine` ne montre la description qu'une fois ; `@mail/replyall` répond aussi quand l'expéditeur est le seul destinataire ; `@list` affiche des tableaux.
 
 Corrigés dans la v4.0.0.1040 (branche `fix/functions`), tests `functionlimits`, `asbefore`, `plainfunctions`, `coloredfunctions` et `otherfunctions` :
 
@@ -144,7 +149,7 @@ L'option `-ftrivial-auto-var-init=pattern` remplit les variables locales non ini
 
 ### Écritures de LMDB
 
-Décidé et fait (v4.0.0.1042, test `groupedcommits`) : les écritures partagent une transaction, validée au bout de `db_commit_interval` secondes (5 par défaut), à chaque sauvegarde et avant chaque fermeture. `MDB_NOSYNC` a été écarté : une panne de courant pourrait abîmer toute la base. Si le serveur plante au milieu d'une écriture, la transaction est abandonnée.
+Décidé et fait (v4.0.0.1047, test `groupedcommits`) : les écritures partagent une transaction, validée au bout de `db_commit_interval` secondes (5 par défaut), à chaque sauvegarde et avant chaque fermeture. `MDB_NOSYNC` a été écarté : une panne de courant pourrait abîmer toute la base. Si le serveur plante au milieu d'une écriture, la transaction est abandonnée.
 
 ## Trouvé en chemin, à corriger à part
 
