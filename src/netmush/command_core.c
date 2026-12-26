@@ -338,6 +338,10 @@ void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool
 		/* Therefore: If CS_NOINTERP is NOT set, then we must check for interactivity, and only interpret if we're NOT interactive. */
 		interp = EV_EVAL | EV_STRIP;
 	}
+	else if (cmdp->callseq & CS_INTERP_RAW)
+	{
+		interp = EV_EVAL;
+	}
 	else if (cmdp->callseq & CS_STRIP)
 	{
 		/* Strip leading/trailing whitespace only */

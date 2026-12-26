@@ -12,6 +12,7 @@ Tests:
     align        columns of text: justification, merges, colors, errors
     ucall        registers and restrictions of ucall() and sandbox()
     commandmemory memory and current command of the lists of commands
+    think        a text is evaluated once, whoever it comes from
     nofx         functions stopped by nofx() and sandbox()
     longvalues   texts and numbers that do not fit in their buffer
     malformed    random network input from many short connections
@@ -697,6 +698,40 @@ def test_command_memory(new_server, checks):
     checks.check("limit of commands", "b8" in found and "a11" not in found, found)
     checks.check("after the limit", "<again>" in think("again"))
     client.close()
+    server.stop()
+
+
+def test_think(new_server, checks):
+    """An object that thinks the text of a player does not run it."""
+    server = new_server("main")
+    wizard, client = players(server, "Joe")
+    wizard.run("@create Box")
+    wizard.run("@set Box=COMMANDS")
+    wizard.run("&ZAP Box=$zap *:think %0")
+    wizard.run("&ZIP Box=$zip *:@trigger/now me/SHOW=%0")
+    wizard.run("&SHOW Box=think Got %0")
+    wizard.run("drop Box")
+
+    for number, text in enumerate(("[set(me,STOLEN{}:x)]", "\\[set(me,STOLEN{}:x)\\]", "lit([set(me,STOLEN{}:x)])", "[lit([set(me,STOLEN{}:x)])]")):
+        for command in ("zap", "zip"):
+            client.run(f"{command} {text.format(number)}")
+            client.run("think ready")
+            found = wizard.run("think <[lattr(Box/STOLEN*)]>")
+            checks.check(f"{command} {text}", "<>" in found, found)
+
+    # The same answer when it is typed and when it comes from the queue
+    for text, expected in (("add(1,1)", "2"), ("a [add(1,1)]", "a 2"), ("[lit([add(1,1)])]", "[add(1,1)]"), ("%%r", "%r"),
+                           ("\\[add(1,1)\\]", "[add(1,1)]"), ("<[space(3)]>", "<   >")):
+        client.run(f"&TEXT me=think {text}")
+
+        for name, command in (("typed", f"think {text}"), ("triggered", "@trigger/now me/TEXT")):
+            found = client.run(command).replace("Triggered.\r\n", "").split("\r\n<done")[0]
+            checks.check(f"{name}: {text}", found == expected, repr(found))
+
+    client.run("&TEXT me=think %1-%0")
+    checks.check("arguments", "b-a" in client.run("@trigger/now me/TEXT=a,b"))
+    client.close()
+    wizard.close()
     server.stop()
 
 
@@ -3975,6 +4010,7 @@ TESTS = {
     "align": test_align,
     "ucall": test_ucall,
     "commandmemory": test_command_memory,
+    "think": test_think,
     "nofx": test_nofx,
     "longvalues": test_long_values,
     "malformed": test_malformed,

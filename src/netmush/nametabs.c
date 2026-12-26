@@ -736,7 +736,7 @@ CMDENT command_table[] = {
     {(char *)"say", noeval_sw, CA_LOCATION | CA_NO_SLAVE, SAY_SAY, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_say}},
     {(char *)"score", NULL, CA_PUBLIC, LOOK_SCORE, CS_NO_ARGS, NULL, NULL, NULL, {do_score}},
     {(char *)"slay", NULL, CA_WIZARD, KILL_SLAY, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_kill}},
-    {(char *)"think", NULL, CA_NO_SLAVE, 0, CS_ONE_ARG, NULL, NULL, NULL, {do_think}},
+    {(char *)"think", NULL, CA_NO_SLAVE, 0, CS_ONE_ARG | CS_INTERP_RAW, NULL, NULL, NULL, {do_think}},
     {(char *)"use", NULL, CA_NO_SLAVE | CA_GBL_INTERP, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_use}},
     {(char *)"version", NULL, CA_PUBLIC, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_version}},
     {(char *)"whisper", NULL, CA_LOCATION | CA_NO_SLAVE, PEMIT_WHISPER, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_pemit}},
