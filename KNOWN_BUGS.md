@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.959.
+Last review: December 26, 2026, for v4.0.0.964.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,13 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.964
+- **`align()` and `lalign()` shifted the columns** when a text ended with `%r`: the next line of its column was too short. Check the softcode that works around it, for example with extra spaces.
+- A column without text, or that ended with `%r`, was not merged with the column on its right (`'`), and made the column on its left (`` ` ``) too wide by one separator.
+- An empty line in a column started with a space instead of the fill character.
+- Spaces at the start of a line made it too long when there were more of them than the width of the column. Those at the end of a text could add an empty line.
+- A width of 16384 or more is refused with `#-1 INVALID COLUMN WIDTH`. The error for a wrong width such as `5x` starts with `#-1`, not `#1`.
 
 ### v4.0.0.959
 - **The recovery tool for GDBM recovered nothing**: `recover` and `netmush --recover` answered `Recovery complete: 0 records` and created an empty database. They only knew the marks written by the modified GDBM of TinyMUSH 3. They now use the recovery of the GDBM library, on a copy, and end with an error if there is nothing to recover. The output file must not exist.
