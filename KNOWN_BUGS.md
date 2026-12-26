@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 25, 2026, for v4.0.0.913.
+Last review: December 26, 2026, for v4.0.0.924.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.924
+- **`@search` could cut a line** in a long answer: the end of an object's line was missing, once for each 16 KB of text. The totals were right.
+- `@search type=thing,8,4` listed the objects from #4 to #8. A search that starts after its end now finds nothing, as `@find` does. The same applies to `search()` and `@mark`.
+- `@search "` read past the end of its text.
 
 ### v4.0.0.913
 - **`home` was refused as a destination** since December 2025: `@link exit=home`, `@link room=home` and `@open exit=home` answered "That's not a valid object." The old links to home still worked.
