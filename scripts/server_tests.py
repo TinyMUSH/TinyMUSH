@@ -3820,10 +3820,13 @@ def api_exchange(path, data, pieces=1):
         sock.connect(path)
         size = max(1, len(data) // pieces)
 
-        for i in range(0, len(data), size):
-            sock.sendall(data[i:i + size])
+        try:
+            for i in range(0, len(data), size):
+                sock.sendall(data[i:i + size])
 
-        sock.shutdown(socket.SHUT_WR)
+            sock.shutdown(socket.SHUT_WR)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # The game closes when a request is too long, but its answer is there
         received = b""
 
         while True:
