@@ -536,11 +536,6 @@ void show_a_desc(dbref player, dbref loc, const char *msg)
 	int aflags = 0, alen = 0, indent = 0;
 	char *raw_desc = NULL;
 
-	if (!msg)
-	{
-		msg = "You see nothing special.";
-	}
-
 	raw_desc = atr_get_raw(loc, A_DESC);
 	indent = (isRoom(loc) && mushconf.indent_desc && raw_desc && *raw_desc);
 
@@ -595,12 +590,10 @@ void show_desc(dbref player, dbref loc, int key)
 	dbref aowner = NOTHING;
 	int aflags = 0, alen = 0, indent = 0;
 	char *raw_desc = NULL;
-	const char *msg = NULL;
-
-	msg = "You see nothing special.";
 
 	raw_desc = atr_get_raw(loc, A_DESC);
 	indent = (isRoom(loc) && mushconf.indent_desc && raw_desc && *raw_desc);
+	XFREE(raw_desc);
 
 	if ((key & LK_OBEYTERSE) && Terse(player))
 		did_it(player, loc, A_NULL, NULL, A_ODESC, NULL, A_ADESC, 0, (char **)NULL, 0, MSG_PRESENCE);
@@ -628,11 +621,6 @@ void show_desc(dbref player, dbref loc, int key)
 				{
 					raw_notify_newline(player);
 				}
-			}
-
-			if (raw_desc)
-			{
-				XFREE(raw_desc);
 			}
 		}
 

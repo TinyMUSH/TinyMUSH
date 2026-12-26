@@ -1038,6 +1038,19 @@ void do_mail_purge(dbref player)
     notify(player, "MAIL: Mailbox purged.");
 }
 
+/** @brief Add flags to those of the message that a player writes. */
+static void add_mail_flags(dbref player, int flags)
+{
+    dbref aowner;
+    int aflags, alen;
+    char *text = atr_get(player, A_MAILFLAGS, &aowner, &aflags, &alen);
+
+    flags |= (int)strtol(text, NULL, 10);
+    XSNPRINTF(text, LBUF_SIZE, "%d", flags);
+    atr_add_raw(player, A_MAILFLAGS, text);
+    XFREE(text);
+}
+
 void do_mail_fwd(dbref player, char *msg, char *tolist)
 {
     struct mail *mp;
@@ -1086,10 +1099,7 @@ void do_mail_fwd(dbref player, char *msg, char *tolist)
     if (mail_ok)
     {
         atr_add_raw(player, A_MAILMSG, get_mail_message(mp->number));
-        s = XMALLOC(LBUF_SIZE, "s");
-        XSNPRINTF(s, LBUF_SIZE, "%d", atoi(atr_get_raw(player, A_MAILFLAGS)) | M_FORWARD);
-        atr_add_raw(player, A_MAILFLAGS, s);
-        XFREE(s);
+        add_mail_flags(player, M_FORWARD);
     }
 }
 
@@ -1193,8 +1203,7 @@ void do_mail_reply(dbref player, char *msg, int all, int key)
             atr_add_raw(player, A_MAILMSG, s);
         }
 
-        XSNPRINTF(s, LBUF_SIZE, "%d", (atoi(atr_get_raw(player, A_MAILFLAGS)) | M_REPLY));
-        atr_add_raw(player, A_MAILFLAGS, s);
+        add_mail_flags(player, M_REPLY);
     }
 
     XFREE(s);
@@ -3928,6 +3937,7 @@ void do_prepend(dbref player, dbref cause __attribute__((unused)), int key __att
         XFREE(oldmsg);
         attr = atr_get_raw(player, A_MAILMSG);
         notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%d/%d characters prepended.", attr ? (int)strlen(attr) : 0, LBUF_SIZE);
+        XFREE(attr);
     }
     else
     {
@@ -3967,6 +3977,7 @@ void do_postpend(dbref player, dbref cause __attribute__((unused)), int key __at
         XFREE(oldmsg);
         attr = atr_get_raw(player, A_MAILMSG);
         notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%d/%d characters added.", attr ? (int)strlen(attr) : 0, LBUF_SIZE);
+        XFREE(attr);
     }
     else
     {
@@ -3997,7 +4008,7 @@ static void do_edit_msg(dbref player, char *from, char *to)
 
 static void do_mail_proof(dbref player)
 {
-    char *mailto, *names, *ccnames, *bccnames, *message;
+    char *mailto, *names, *ccnames, *bccnames, *message, *subject;
     dbref aowner;
     int aflags, alen;
 
@@ -4012,8 +4023,10 @@ static void do_mail_proof(dbref player)
         mailto = atr_get(player, A_MAILBCC, &aowner, &aflags, &alen);
         bccnames = make_namelist(player, mailto);
         XFREE(mailto);
+        subject = atr_get(player, A_MAILSUB, &aowner, &aflags, &alen);
         notify(player, DASH_LINE);
-        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "From:  %-*s  Subject: %-35s\nTo: %s", mushconf.player_name_length - 6, Name(player), atr_get_raw(player, A_MAILSUB), names);
+        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "From:  %-*s  Subject: %-35s\nTo: %s", mushconf.player_name_length - 6, Name(player), subject, names);
+        XFREE(subject);
 
         if (*ccnames)
             notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cc: %s", ccnames);
@@ -4031,6 +4044,7 @@ static void do_mail_proof(dbref player)
         {
             notify(player, message);
             notify(player, DASH_LINE);
+            XFREE(message);
         }
 
         XFREE(names);

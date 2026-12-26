@@ -268,38 +268,29 @@ void mung_quotas(dbref player, int key, int value)
 	if (key & QUOTA_FIX)
 	{
 		/*
-		 * Get value of stuff owned and current quota value,
-		 * then adjust other quota values from that.
+		 * Get value of stuff owned and good value, set the other value from that.
 		 *
-		 * QUOTA_TOT: Increment relative quota by used amount (grant ownership)
-		 * Otherwise: Decrement absolute quota by used amount (charge for ownership)
+		 * QUOTA_TOT: the remaining quota is right, set the total quota
+		 * Otherwise: the total quota is right, set the remaining quota
 		 */
 		count_objquota(player, &xq, &rooms, &exits, &things, &players);
 
 		if (key & QUOTA_TOT)
 		{
 			load_quota(rq_list, player, A_RQUOTA);
-			/* Protect against overflow when adding used quota to relative */
-			if (rq_list[QTYPE_ALL] <= INT_MAX - xq)
-			{
-				rq_list[QTYPE_ALL] += xq;
-			}
-			else
-			{
-				rq_list[QTYPE_ALL] = INT_MAX; /* Cap at maximum */
-			}
-			save_quota(rq_list, player, A_RQUOTA);
+			/* Protect against overflow when adding used quota to remaining */
+			rq_list[QTYPE_ALL] = (rq_list[QTYPE_ALL] <= INT_MAX - xq) ? (rq_list[QTYPE_ALL] + xq) : INT_MAX;
+			save_quota(rq_list, player, A_QUOTA);
 		}
 		else
 		{
 			load_quota(q_list, player, A_QUOTA);
-			/* Subtract used quota, ensuring values don't go negative */
-			q_list[QTYPE_ALL] = (q_list[QTYPE_ALL] > xq) ? (q_list[QTYPE_ALL] - xq) : 0;
-			q_list[QTYPE_ROOM] = (q_list[QTYPE_ROOM] > rooms) ? (q_list[QTYPE_ROOM] - rooms) : 0;
-			q_list[QTYPE_EXIT] = (q_list[QTYPE_EXIT] > exits) ? (q_list[QTYPE_EXIT] - exits) : 0;
-			q_list[QTYPE_THING] = (q_list[QTYPE_THING] > things) ? (q_list[QTYPE_THING] - things) : 0;
-			q_list[QTYPE_PLAYER] = (q_list[QTYPE_PLAYER] > players) ? (q_list[QTYPE_PLAYER] - players) : 0;
-			save_quota(q_list, player, A_QUOTA);
+			q_list[QTYPE_ALL] -= xq;
+			q_list[QTYPE_ROOM] -= rooms;
+			q_list[QTYPE_EXIT] -= exits;
+			q_list[QTYPE_THING] -= things;
+			q_list[QTYPE_PLAYER] -= players;
+			save_quota(q_list, player, A_RQUOTA);
 		}
 
 		/* QUOTA_FIX is terminal, don't process other flags */

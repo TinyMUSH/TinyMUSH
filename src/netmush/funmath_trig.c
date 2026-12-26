@@ -258,7 +258,7 @@ void fun_baseconv(char *buff, char **bufc, dbref player, dbref caller, dbref cau
     long long n, m;
     int from, to, isneg;
     char *p, *nbp;
-    char *nbuf = XMALLOC(LBUF_SIZE, "nbuf");
+    char *nbuf;
 
     if (!is_integer(fargs[1]) || !is_integer(fargs[2]))
     {
@@ -334,7 +334,7 @@ void fun_baseconv(char *buff, char **bufc, dbref player, dbref caller, dbref cau
      * Build up the number backwards, then reverse it.
      *
      */
-    nbp = nbuf;
+    nbp = nbuf = XMALLOC(LBUF_SIZE, "nbuf");
 
     while (n > 0)
     {

@@ -650,7 +650,7 @@ loop:
 void fun_sortby(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *atext, **ptrs;
-	char *list = XMALLOC(LBUF_SIZE, "list");
+	char *list;
 	Delim isep, osep;
 	int nptrs, aflags, alen, anum;
 	dbref thing, aowner;
@@ -716,6 +716,7 @@ void fun_sortby(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		}
 	}
 
+	list = XMALLOC(LBUF_SIZE, "list");
 	XSTRCPY(list, fargs[1]);
 	nptrs = list2arr(&ptrs, LBUF_SIZE / 2, list, &isep);
 

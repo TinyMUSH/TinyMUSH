@@ -30,6 +30,8 @@ typedef struct db_backend {
     int (*setfile)(char *fil);                                          /**< Set database filename */
     bool (*close)(void);                                                /**< Close database */
     int (*optimize)(void);                                              /**< Optimize/reorganize database */
+    int (*commit)(void);                                                /**< Commit the grouped writes, NULL if there are none */
+    void (*tick)(void);                                                 /**< Called each second, or NULL */
     
     /* Core operations */
     UDB_DATA (*get)(UDB_DATA gamekey, unsigned int type);              /**< Fetch record */
@@ -55,6 +57,8 @@ extern db_backend_t lmdb_backend;
 /* Wrapper functions that delegate to current_backend */
 void dddb_setsync(int flag);
 int dddb_optimize(void);
+int dddb_commit(void);
+void dddb_tick(void);
 int dddb_init(void);
 int dddb_setfile(char *fil);
 bool dddb_close(void);

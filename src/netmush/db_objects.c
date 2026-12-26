@@ -184,7 +184,6 @@ void safe_exit_name(dbref it, char *buff, char **bufc)
 {
     char *start = *bufc;
     char *cursor = NULL;
-    char saved = '\0';
     ColorState *states = NULL;
     char *stripped = NULL;
     ColorState normal = color_normal;
@@ -198,13 +197,12 @@ void safe_exit_name(dbref it, char *buff, char **bufc)
         ++cursor;
     }
 
-    saved = *cursor;
+    /* The callers use the text: end it before the aliases */
     *cursor = '\0';
 
     int len = ansi_map_states_colorstate(start, &states, &stripped);
     ColorState final_state = (states && len >= 0) ? states[len] : normal;
 
-    *cursor = saved;
     *bufc = cursor;
 
     if (!colorstate_equal(&final_state, &normal))

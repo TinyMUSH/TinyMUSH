@@ -1334,6 +1334,261 @@ def test_functions_as_before(new_server, checks):
     server.stop()
 
 
+def test_grouped_commits(new_server, checks):
+    """LMDB: changes share a commit, and none is lost when the server stops, restarts, or is killed after the interval."""
+    server = new_server("commits", start=False)
+    config = read_file(server.config) + "\ncommand_quota_max 100000\n"
+    write_file(server.config, config)
+    server.start()
+
+    def commits():
+        """Number of the last transaction: LMDB writes it in one of the first two pages of the file."""
+        with open(data, "rb") as f:
+            head = f.read(8192)
+        return max(int.from_bytes(head[page + 144:page + 152], sys.byteorder) for page in (0, 4096))
+
+    files = glob.glob(os.path.join(server.dir, "db", "*.lmdb", "data.mdb"))
+
+    if not files:
+        checks.check("GDBM: nothing to test", True)
+        server.stop()
+        return
+
+    data = files[0]
+    client = god(server)
+    text = "x" * 3000
+
+    def value(name):
+        return client.run(f"think <[get(me/{name})]>").split("\r")[0]
+
+    before = commits()
+    client.run("think strlen(iter(lnum(200),create(Thing##,10)))")
+    client.run("think iter(lnum(200),set(me,a##:##))")
+    checks.check("commits for many changes", commits() - before <= 5, commits() - before)
+    checks.check("changes not committed yet can be read", value("a150") == "<150>", value("a150"))
+    client.run("&a150 me")
+    checks.check("removed", value("a150") == "<>", value("a150"))
+    before = commits()
+    checks.check("committed after the interval", wait_for(lambda: commits() > before))
+    time.sleep(1)
+    before = commits()
+    time.sleep(3)
+    checks.check("no commit without a change", commits() == before)
+
+    # More than what one transaction can hold
+    client.run(f"&long me={text}")
+
+    for start in range(0, 1500, 300):
+        client.run(f"think iter(lnum({start},{start + 299}),set(me,b##:[get(me/long)]##))")
+
+    checks.check("large changes", value("b1499") == f"<{text}1499>" and value("b0") == f"<{text}0>", (value("b0")[-20:], value("b1499")[-20:]))
+
+    # The names of new attributes are only written by @dump, in another file
+    client.run("&kept me=nothing")
+    client.run("@dump")
+    time.sleep(2)
+
+    for name, stop in (("kill -9 after the interval", "kill"), ("kill -9 after @dump", "dump"), ("SIGTERM", "term"), ("@restart", "restart")):
+        client.run(f"&kept me={name}")
+
+        if stop == "restart":
+            client.send("@restart")
+            client.read_until(b"Restart finished.")
+            client.close()
+        elif stop == "term":
+            server.stop()
+            server.start()
+        else:
+            if stop == "dump":
+                client.run("@dump")
+
+            time.sleep(1 if stop == "dump" else 7)
+
+            server.process.kill()
+            server.process.wait()
+            server.start()
+
+        client = god(server)
+        checks.check(name, value("kept") == f"<{name}>", value("kept"))
+        checks.check(f"{name}: older change", value("a7") == "<7>", value("a7"))
+
+    # The server has a new process since @restart
+    pid = server.pid()
+    client.send("@shutdown")
+    checks.check("@shutdown", wait_for(lambda: not os.path.exists(f"/proc/{pid}")))
+    client.close()
+
+    write_file(server.config, config + "db_commit_interval 0\n")
+    server.start()
+    client = god(server)
+    before = commits()
+    client.run("think iter(lnum(50),set(me,c##:##))")
+    checks.check("interval of 0", commits() - before >= 50, commits() - before)
+    client.close()
+    server.stop()
+
+
+def test_command_answers(new_server, checks):
+    """Answers of commands that differed from those of TinyMUSH 3."""
+    server = new_server("answers", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def answer(command):
+        return wizard.run(command).rsplit("<done", 1)[0].replace("\r", "").strip("\n")
+
+    for command in ("@dig Empty", "@create Box", "@create Bag", "@dig Long", "drop Box", "@open south;s;sud=here", "@set south=puppet",
+                    "@desc [search(rooms=Long)]=" + "x" * 8000, "@teleport *Joe=[search(rooms=Long)]"):
+        wizard.run(command)
+
+    empty = answer("think search(rooms=Empty)")
+
+    # The name of an exit without its aliases
+    found = answer("@decompile south")
+    checks.check("@decompile of an exit", "@open south;s;sud" in found and "@set south=PUPPET" in found and "@set south;" not in found, repr(found))
+    found = answer("@sweep")
+    checks.check("@sweep with an exit", "  south is listening." in found, repr(found))
+
+    # A place without description
+    found = answer(f"@teleport me={empty}")
+    checks.check("a room without description", "Empty" in found and "nothing special" not in found, repr(found))
+    found = answer("look")
+    checks.check("look in a room without description", "Empty" in found and "nothing special" not in found, repr(found))
+    found = answer("look Bag")
+    checks.check("look at an object without description", "You see nothing special." in found, repr(found))
+
+    # Two objects that contain each other
+    wizard.run("@teleport me=Bag")
+    checks.check("the player is in the object that they carry", answer("think strmatch(loc(loc(me)),%#)") == "1")
+    found = answer("pose waves.")
+    checks.check("pose in an object that the player carries", found == "Wizard waves.", repr(found))
+    found = answer("@emit Text.")
+    checks.check("@emit in an object that the player carries", found == "Text.", repr(found))
+    wizard.run("@teleport me=#0")
+
+    # The description was not freed
+    def memory():
+        return int(read_file(f"/proc/{server.process.pid}/statm").split()[1]) * os.sysconf("SC_PAGE_SIZE") // 1048576
+
+    checks.check("the description of the room is long", len(joe.run("look")) > 8000)
+
+    if os.path.exists("/proc/self/statm") and "libasan" not in read_file(f"/proc/{server.process.pid}/maps"):
+        for _ in range(200):
+            joe.run("look")
+
+        before = memory()
+
+        for _ in range(3000):
+            joe.run("look")
+
+        checks.check("look frees the description", memory() - before < 10, f"{before} MB, then {memory()} MB")
+
+
+def test_channel_admin(new_server, checks):
+    """@cdestroy without any alias in the game, the total of @cwho/all, and the memory of @mail/reply."""
+    server = new_server("chanadmin", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard = god(server)
+
+    for command in ("clearcom", "@ccreate Alone"):
+        wizard.run(command)
+
+    checks.check("no alias in the game", "Total" not in wizard.run("comlist") and "pub" not in wizard.run("comlist"), wizard.run("comlist"))
+    found = wizard.run("@cdestroy Alone")
+    checks.check("@cdestroy without alias", "Channel Alone destroyed." in found, repr(found))
+    checks.check("the channel is gone", "Alone" not in wizard.run("@clist"))
+
+    for command in ("@ccreate Chat", "addcom ch=Chat"):
+        wizard.run(command)
+
+    for command in ("@cwho Chat", "@cwho/all Chat"):
+        found = wizard.run(command)
+        checks.check(command, "Counted 1 player and 0 objects on channel Chat." in found, repr(found))
+
+    found = wizard.run("@cdestroy Chat")
+    checks.check("@cdestroy with an alias", "Channel Chat destroyed." in found and "ch " not in wizard.run("comlist"), repr(found))
+
+    def copies():
+        found = [line.split() for line in wizard.run("@list raw_memory").splitlines() if "pipe_get_attrib" in line]
+        return int(found[0][-2]) if found else 0
+
+    wizard.run("@mail/quick me/Subject=Text")
+    before = copies()
+
+    for _ in range(20):
+        for command in ("@mail/reply 1", "-Some text", "~Some text", "@mail/proof", "@mail/abort", "@mail/forward 1=me", "@mail/abort"):
+            wizard.run(command)
+
+    checks.check("the commands of the mail free their texts", copies() - before < 10, f"{before} copies, then {copies()}")
+
+
+def test_function_memory(new_server, checks):
+    """Calls with bad arguments free the memory that they used."""
+    server = new_server("funmemory", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard = god(server)
+
+    def allocations():
+        found = {}
+
+        for line in wizard.run("@list raw_memory").splitlines():
+            words = line.split()
+
+            if len(words) > 5 and words[-2].isdigit():
+                found[tuple(words[:3])] = int(words[-2])
+
+        return found
+
+    wizard.run("&srt me=[sub(%0,%1)]")
+
+    for call in ("sortby(me)", "sortby(nosuch,1 2)", "sortby()", "sortby(srt,3 1 2)", "baseconv(12,a,b)", "baseconv(12,99,10)", "baseconv(*,10,2)", "baseconv(5,10,16)",
+                 "baseconv(255,10,16)", "lnum(1,2,3,4)", "lnum(0)", "lnum(5)", "lnum(-3,120)", "lnum(3,3)", "let(a)", "let(a,b,c,d,e)", "let(,b,c)", "let(a b,1,%qx)", "let(a,1,%_a)",
+                 "modify(a)", "modify(a,b,c)", "structure(a)", "structure(a,b,c,d,e,f,g)", "structure(a,b,x,d)", "construct(a)", "construct(a,b)", "construct(a,b,c)"):
+        before = allocations()
+
+        for _ in range(12):
+            wizard.run(f"think [{call}]")
+
+        left = [name for name, count in allocations().items() if count - before.get(name, 0) >= 12]
+        checks.check(call, not left, str(left))
+
+    for call, expected in (("sortby(srt,3 1 2)", "1 2 3"), ("baseconv(255,10,16)", "ff"), ("baseconv(5,10,16)", "5"), ("lnum(5)", "0 1 2 3 4"), ("lnum(-1,2)", "-1 0 1 2"),
+                           ("let(a,1,<%_a>)", "<1>"), ("structure(st,n v,i a,1|x,|)", "1"), ("construct(in,st)", "1"), ("modify(in,n,7)", "1"), ("z(in,n)-[z(in,v)]", "7-x"),
+                           ("destruct(in)", "1"), ("unstructure(st)", "1")):
+        found = wizard.run(f"think [{call}]").split("\r\n")[0]
+        checks.check(f"{call} works", found.lower() == expected, repr(found))
+
+
+def test_quota_fix(new_server, checks):
+    """@quota/fix computes the remaining quota from the total, or the total from the remaining quota."""
+    server = new_server("quota")
+    wizard, joe = players(server, "Joe")
+
+    def quota(command):
+        found = re.search(r"Joe +: +(-?\d+) - +(-?\d+)", wizard.run(command))
+        return tuple(map(int, found.groups())) if found else None
+
+    wizard.run("@quota/set *Joe=20")
+    joe.run("@create One")
+    joe.run("@create Two")
+
+    # The quota used counts the two objects and the player
+    for command in ("@quota/fix *Joe", "@quota *Joe", "@quota/fix/total *Joe", "@quota/fix *Joe"):
+        found = quota(command)
+        checks.check(command, found == (3, 20), str(found))
+
+    found = quota("@quota/set/remaining *Joe=5")
+    checks.check("@quota/set/remaining", found == (3, 8), str(found))
+
+    # With less than what is used
+    wizard.run("@quota/set *Joe=1")
+    found = quota("@quota/fix *Joe")
+    checks.check("@quota/fix with a total that is too low", found == (3, 1), str(found))
+
+
 def test_other_functions(new_server, checks):
     """Functions about objects, escapes, channels and mail that no other test calls."""
     server = new_server("others", start=False)
@@ -5662,6 +5917,11 @@ TESTS = {
     "longattributes": test_long_attributes,
     "functionlimits": test_function_limits,
     "asbefore": test_functions_as_before,
+    "groupedcommits": test_grouped_commits,
+    "commandanswers": test_command_answers,
+    "channeladmin": test_channel_admin,
+    "functionmemory": test_function_memory,
+    "quotafix": test_quota_fix,
     "otherfunctions": test_other_functions,
     "plainfunctions": test_plain_functions,
     "coloredfunctions": test_colored_functions,

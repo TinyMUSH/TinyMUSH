@@ -26,8 +26,7 @@ void fun_structure(char *buff, char **bufc, dbref player, dbref caller, dbref ca
 {
     Delim isep; /* delim for default values */
     Delim osep; /* output delim for structure values */
-    char *tbuf = XMALLOC(SBUF_SIZE, "tbuf");
-    char *cbuf = XMALLOC(SBUF_SIZE, "cbuf");
+    char *tbuf, *cbuf;
     char *p, *tp, *cp;
     char *comp_names, *type_names, *default_vals;
     char **comp_array, **type_array, **def_array;
@@ -58,6 +57,9 @@ void fun_structure(char *buff, char **bufc, dbref player, dbref caller, dbref ca
             return;
         }
     }
+
+    tbuf = XMALLOC(SBUF_SIZE, "tbuf");
+    cbuf = XMALLOC(SBUF_SIZE, "cbuf");
 
     /*
      * Prevent null delimiters and line delimiters.
@@ -359,9 +361,7 @@ void fun_structure(char *buff, char **bufc, dbref player, dbref caller, dbref ca
 void fun_construct(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     Delim isep;
-    char *tbuf = XMALLOC(SBUF_SIZE, "tbuf");
-    char *ibuf = XMALLOC(SBUF_SIZE, "ibuf");
-    char *cbuf = XMALLOC(SBUF_SIZE, "cbuf");
+    char *tbuf, *ibuf, *cbuf;
     char *p, *tp, *ip, *cp;
     STRUCTDEF *this_struct;
     char *comp_names, *init_vals;
@@ -384,6 +384,10 @@ void fun_construct(char *buff, char **bufc, dbref player, dbref caller, dbref ca
     {
         return;
     }
+
+    tbuf = XMALLOC(SBUF_SIZE, "tbuf");
+    ibuf = XMALLOC(SBUF_SIZE, "ibuf");
+    cbuf = XMALLOC(SBUF_SIZE, "cbuf");
 
     if (nfargs == 3)
     {

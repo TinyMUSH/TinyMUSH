@@ -22,7 +22,11 @@
 #include <stdbool.h>
 #include <limits.h>
 #include <dlfcn.h>
+#include <errno.h>
 #include <getopt.h>
+#include <signal.h>
+#include <stdatomic.h>
+#include <stdbool.h>
 #include <lmdb.h>
 #include <libgen.h>
 #include <stdio.h>
@@ -30,6 +34,7 @@
 #include <sys/stat.h>
 #include <stdint.h>
 #include <stddef.h>
+#include <time.h>
 
 /* LMDB-specific state */
 static char *lmdb_dbfile = DEFAULT_DBMCHUNKFILE;
@@ -42,6 +47,44 @@ static MDB_dbi lmdb_dbi = 0;
 #define LMDB_MAX_MAPSIZE (16UL * 1024UL * 1024UL * 1024UL)
 #define LMDB_MAP_GROWTH_FACTOR 2UL
 static size_t lmdb_mapsize = LMDB_DEFAULT_MAPSIZE;
+
+/*
+ * Each commit waits for the disk, so writes share one transaction, committed after
+ * db_commit_interval seconds. After a power failure, the database is as it was at the last commit.
+ */
+static MDB_txn *lmdb_batch = NULL;    /* Transaction with the writes to commit, or NULL */
+static time_t lmdb_batch_start = 0;   /* Time of its first write */
+static size_t lmdb_batch_size = 0;    /* Estimated size of the pages that it changed */
+
+#define LMDB_BATCH_MAX (64UL * 1024UL * 1024UL) /* Commit when the changed pages reach this size */
+#define LMDB_WRITE_COST (64UL * 1024UL)         /* Pages of the tree that a write can change, at most */
+
+/*
+ * LMDB is working. A fatal signal can come at that moment, and its handler also uses the database:
+ * the transaction must then be left alone, because a commit could write half of a change.
+ */
+static volatile sig_atomic_t lmdb_busy = 0;
+
+static bool lmdb_enter(void)
+{
+    if (lmdb_busy)
+    {
+        return false;
+    }
+
+    lmdb_busy = 1;
+    atomic_signal_fence(memory_order_seq_cst);
+    return true;
+}
+
+static void lmdb_leave(void)
+{
+    atomic_signal_fence(memory_order_seq_cst);
+    lmdb_busy = 0;
+}
+
+static int lmdb_commit(void);
+static int lmdb_commit_batch(void);
 
 static void lmdb_setsync(int flag)
 {
@@ -66,6 +109,8 @@ static void lmdb_setsync(int flag)
         env_flags &= ~MDB_NOSYNC; /* Sync mode */
     }
     
+    lmdb_commit();
+
     /* Note: mdb_env_set_flags can only change certain flags after open */
     rc = mdb_env_set_flags(lmdb_env, MDB_NOSYNC, flag == 0);
     if (rc != 0) {
@@ -73,6 +118,12 @@ static void lmdb_setsync(int flag)
     } else {
         log_write(LOG_ALWAYS, "DB", "INFO", "LMDB: set sync mode to %s on %s.", 
                   flag ? "sync" : "async", lmdb_dbfile);
+
+        /* What was committed in async mode may not be on the disk yet */
+        if (flag && (rc = mdb_env_sync(lmdb_env, 1)) != 0)
+        {
+            log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_setsync: mdb_env_sync failed: %s", mdb_strerror(rc));
+        }
     }
 }
 
@@ -134,6 +185,116 @@ static int lmdb_grow_mapsize(size_t minimum)
     lmdb_mapsize = target;
     log_write(LOG_ALWAYS, "DB", "INFO", "LMDB: grew map to %zu bytes", target);
     return 0;
+}
+
+/* Commit the shared transaction, if there is one */
+static int lmdb_commit_batch(void)
+{
+    MDB_txn *txn = lmdb_batch;
+    int rc;
+
+    if (!txn)
+    {
+        return 0;
+    }
+
+    lmdb_batch = NULL;
+    lmdb_batch_size = 0;
+
+    if ((rc = mdb_txn_commit(txn)) != 0)
+    {
+        log_write(LOG_ALWAYS, "DB", "FAIL", "lmdb_commit: the last changes of attributes are lost: %s", mdb_strerror(rc));
+        return 1;
+    }
+
+    return 0;
+}
+
+static int lmdb_commit(void)
+{
+    int rc;
+
+    if (!lmdb_enter())
+    {
+        return 1;
+    }
+
+    rc = lmdb_commit_batch();
+    lmdb_leave();
+    return rc;
+}
+
+/*
+ * Get the shared transaction, ready for a write of this size. A transaction that fills the map
+ * is lost as a whole, so the map must grow before that. It can only grow between transactions.
+ */
+static MDB_txn *lmdb_write_begin(size_t size)
+{
+    MDB_envinfo info;
+    MDB_stat st;
+    int rc;
+
+    size += LMDB_WRITE_COST;
+
+    if (lmdb_batch && lmdb_batch_size + size > LMDB_BATCH_MAX)
+    {
+        lmdb_commit_batch();
+    }
+
+    if (!lmdb_batch)
+    {
+        if ((mdb_env_info(lmdb_env, &info) == 0) && (mdb_env_stat(lmdb_env, &st) == 0) &&
+            ((info.me_last_pgno + 1) * st.ms_psize + size + 2 * LMDB_BATCH_MAX > info.me_mapsize))
+        {
+            lmdb_grow_mapsize(info.me_mapsize * LMDB_MAP_GROWTH_FACTOR);
+        }
+
+        if ((rc = mdb_txn_begin(lmdb_env, NULL, 0, &lmdb_batch)) != 0)
+        {
+            log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_write_begin: mdb_txn_begin failed: %s", mdb_strerror(rc));
+            lmdb_batch = NULL;
+            return NULL;
+        }
+
+        lmdb_batch_start = time(NULL);
+    }
+
+    lmdb_batch_size += size;
+    return lmdb_batch;
+}
+
+/* End a write: commit it now if writes are not grouped, or if the transaction is old enough */
+static int lmdb_write_end(int rc, const char *what)
+{
+    if (rc != 0 && rc != MDB_NOTFOUND)
+    {
+        log_write(LOG_ALWAYS, "DB", "FAIL", "%s failed: %s", what, mdb_strerror(rc));
+
+        /* A wrong key or value leaves the transaction usable. After anything else, it can only be given up. */
+        if (rc != MDB_BAD_VALSIZE && rc != EINVAL)
+        {
+            log_write(LOG_ALWAYS, "DB", "FAIL", "The last changes of attributes are lost");
+            mdb_txn_abort(lmdb_batch);
+            lmdb_batch = NULL;
+            lmdb_batch_size = 0;
+        }
+
+        return 1;
+    }
+
+    return (!mushstate.standalone && mushconf.db_commit_interval <= 0) ? lmdb_commit_batch() : 0;
+}
+
+/* Called each second */
+static void lmdb_tick(void)
+{
+    time_t age = time(NULL) - lmdb_batch_start;
+
+    /* The clock can go back */
+    if (lmdb_batch && (age < 0 || age >= mushconf.db_commit_interval))
+    {
+        lmdb_commit();
+    }
 }
 
 static int lmdb_optimize(void)
@@ -297,9 +458,14 @@ static bool lmdb_close(void)
 {
     log_write(LOG_ALWAYS, "DB", "INFO", "LMDB: closing %s", lmdb_dbfile);
 
-    if (lmdb_env != NULL)
+    if (lmdb_busy)
     {
-        /* LMDB automatically syncs on close */
+        log_write(LOG_ALWAYS, "DB", "FAIL", "LMDB: crash during an operation, the last changes of attributes are lost");
+    }
+    else if (lmdb_env != NULL)
+    {
+        lmdb_commit();
+        mdb_env_sync(lmdb_env, 1); /* Closing does not do it */
         mdb_env_close(lmdb_env);
         lmdb_env = NULL;
     }
@@ -340,10 +506,16 @@ static UDB_DATA lmdb_get(UDB_DATA gamekey, unsigned int type)
     key.mv_data = keybuf;
     key.mv_size = keylen;
 
-    /* Start read-only transaction */
-    rc = mdb_txn_begin(lmdb_env, NULL, MDB_RDONLY, &txn);
-    if (rc != 0) {
+    if (!lmdb_enter())
+    {
+        XFREE(keybuf);
+        return gamedata;
+    }
+
+    /* The shared transaction sees the writes that are not committed yet */
+    if (!(txn = lmdb_batch) && (rc = mdb_txn_begin(lmdb_env, NULL, MDB_RDONLY, &txn)) != 0) {
         log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_get: mdb_txn_begin failed: %s", mdb_strerror(rc));
+        lmdb_leave();
         XFREE(keybuf);
         return gamedata;
     }
@@ -359,7 +531,11 @@ static UDB_DATA lmdb_get(UDB_DATA gamekey, unsigned int type)
         log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_get: mdb_get failed: %s", mdb_strerror(rc));
     }
 
-    mdb_txn_abort(txn);  /* Read-only, so abort is fine */
+    if (txn != lmdb_batch) {
+        mdb_txn_abort(txn);  /* Read-only, so abort is fine */
+    }
+
+    lmdb_leave();
     XFREE(keybuf);
     return gamedata;
 }
@@ -393,51 +569,17 @@ static int lmdb_put(UDB_DATA gamekey, UDB_DATA gamedata, unsigned int type)
     data.mv_data = gamedata.dptr;
     data.mv_size = gamedata.dsize;
 
-retry_put:
-    rc = mdb_txn_begin(lmdb_env, NULL, 0, &txn);
-    if (rc != 0) {
-        log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_put: mdb_txn_begin failed: %s", mdb_strerror(rc));
+    if (!lmdb_enter())
+    {
         XFREE(keybuf);
         return (1);
     }
 
-    rc = mdb_put(txn, lmdb_dbi, &key, &data, 0);
-    if (rc == MDB_MAP_FULL) {
-        mdb_txn_abort(txn);
-
-        if (lmdb_grow_mapsize(lmdb_mapsize * LMDB_MAP_GROWTH_FACTOR) == 0) {
-            goto retry_put;
-        }
-
-        XFREE(keybuf);
-        return (1);
-    }
-
-    if (rc != 0) {
-        log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_put: mdb_put failed: %s", mdb_strerror(rc));
-        mdb_txn_abort(txn);
-        XFREE(keybuf);
-        return (1);
-    }
-
-    rc = mdb_txn_commit(txn);
-    if (rc == MDB_MAP_FULL) {
-        if (lmdb_grow_mapsize(lmdb_mapsize * LMDB_MAP_GROWTH_FACTOR) == 0) {
-            goto retry_put;
-        }
-
-        XFREE(keybuf);
-        return (1);
-    }
-
-    if (rc != 0) {
-        log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_put: mdb_txn_commit failed: %s", mdb_strerror(rc));
-        XFREE(keybuf);
-        return (1);
-    }
-
+    txn = lmdb_write_begin(data.mv_size);
+    rc = txn ? lmdb_write_end(mdb_put(txn, lmdb_dbi, &key, &data, 0), "lmdb_put: mdb_put") : 1;
+    lmdb_leave();
     XFREE(keybuf);
-    return (0);
+    return rc;
 }
 
 static int lmdb_del(UDB_DATA gamekey, unsigned int type)
@@ -467,33 +609,17 @@ static int lmdb_del(UDB_DATA gamekey, unsigned int type)
     key.mv_data = keybuf;
     key.mv_size = keylen;
 
-    /* Start write transaction */
-    rc = mdb_txn_begin(lmdb_env, NULL, 0, &txn);
-    if (rc != 0) {
-        log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_del: mdb_txn_begin failed: %s", mdb_strerror(rc));
+    if (!lmdb_enter())
+    {
         XFREE(keybuf);
         return (1);
     }
 
-    /* Delete record */
-    rc = mdb_del(txn, lmdb_dbi, &key, NULL);
-    if (rc != 0 && rc != MDB_NOTFOUND) {
-        log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_del: mdb_del failed: %s", mdb_strerror(rc));
-        mdb_txn_abort(txn);
-        XFREE(keybuf);
-        return (1);
-    }
-
-    /* Commit transaction */
-    rc = mdb_txn_commit(txn);
-    if (rc != 0) {
-        log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_del: mdb_txn_commit failed: %s", mdb_strerror(rc));
-        XFREE(keybuf);
-        return (1);
-    }
-
+    txn = lmdb_write_begin(0);
+    rc = txn ? lmdb_write_end(mdb_del(txn, lmdb_dbi, &key, NULL), "lmdb_del: mdb_del") : 1;
+    lmdb_leave();
     XFREE(keybuf);
-    return (0);
+    return rc;
 }
 
 /* LMDB backend structure */
@@ -504,6 +630,8 @@ db_backend_t lmdb_backend = {
     .setfile = lmdb_setfile,
     .close = lmdb_close,
     .optimize = lmdb_optimize,
+    .commit = lmdb_commit,
+    .tick = lmdb_tick,
     .get = lmdb_get,
     .put = lmdb_put,
     .del = lmdb_del,

@@ -1450,9 +1450,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 
 & PARAM TIMERS
 	check_interval		check_offset		command_quota_increment
-	command_quota_max	dump_interval		dump_offset
-	events_daily_hour	idle_interval		mail_expiration
-	opt_frequency		timeslice
+	command_quota_max	db_commit_interval	dump_interval
+	dump_offset		events_daily_hour	idle_interval
+	mail_expiration		opt_frequency		timeslice
  
 & PARAM OPTIONS
   addcommands_match_blindly               addcommands_obey_stop
@@ -1830,6 +1830,16 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   wizards), how to connect to an existing character, as well as the WHO and
   QUIT commands.
   See also: connect_file
+
+& db_commit_interval
+  Config parameter: db_commit_interval <secs>.  Default: 5.
+  Changes of attributes are written together to the database at most this
+  many seconds after the first of them, and also at each @dump, @restart and
+  @shutdown.  A power failure or a 'kill -9' loses the changes that are not
+  written yet, but never damages the database.  With 0, each change is
+  written at once, and waits for the disk: this is much slower.
+  This only applies to the LMDB database, which is the default.
+  See also: dump_interval, @dump.
 
 & dbref_flag_sep
   Config parameter: dbref_flag_sep <character>.  Default: _

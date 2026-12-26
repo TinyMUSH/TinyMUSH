@@ -239,6 +239,7 @@ void fork_and_dump(dbref player, dbref cause, int key)
 	{
 		if (mushconf.fork_dump)
 		{
+			dddb_commit(); /* The child must not have a transaction of the parent */
 			mushstate.dumper = fork();
 		}
 		else

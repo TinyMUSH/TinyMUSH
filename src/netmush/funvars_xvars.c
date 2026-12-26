@@ -401,8 +401,7 @@ void fun_let(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
     int n_xvars, n_elems;
     char *varlist, *elemlist;
     char *str, *bp, *p, *tp;
-    char *pre = XMALLOC(SBUF_SIZE, "pre");
-    char *tbuf = XMALLOC(SBUF_SIZE, "tbuf");
+    char *pre, *tbuf;
     VARENT *xvar;
     int i;
     Delim isep;
@@ -419,10 +418,11 @@ void fun_let(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 
     if (!fargs[0] || !*fargs[0])
     {
-        XFREE(tbuf);
-        XFREE(pre);
         return;
     }
+
+    pre = XMALLOC(SBUF_SIZE, "pre");
+    tbuf = XMALLOC(SBUF_SIZE, "tbuf");
 
     varlist = bp = XMALLOC(LBUF_SIZE, "varlist");
     str = fargs[0];
