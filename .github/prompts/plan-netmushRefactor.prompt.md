@@ -83,7 +83,7 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 |----------|---------|----------------|------|
 | `main` | `game.c` | 710 | terminé : 100 lignes et 21 petites fonctions, test `startup` |
 | `perform_align` | `funstring_align.c` | 610 | terminé : 50 lignes et 10 petites fonctions, test `align` |
-| `handle_ucall` | `funvars_registers.c` | 590 | à faire |
+| `handle_ucall` | `funvars_registers.c` | 590 | terminé : 60 lignes et 6 petites fonctions, test `ucall` |
 | `db_read_flatfile` | `db_flatfile.c` | 580 | à faire |
 | `process_command` | `command_core.c` | 560 | à faire |
 | `_notify_check_va` | `notify.c` | 540 | à faire |

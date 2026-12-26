@@ -383,6 +383,7 @@ extern int get_gender(dbref player);
 extern void mundane_char_table_init(void);
 extern void tcache_init(void);
 extern void eval_expression_string(char *buff, char **bufc, dbref player, dbref caller, dbref cause, int eval, char **dstr, char *cargs[], int ncargs);
+extern void free_gdata(GDATA *gdata);
 extern GDATA *save_global_regs(const char *funcname);
 extern void restore_global_regs(const char *funcname, GDATA *preserve);
 

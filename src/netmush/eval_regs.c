@@ -16,8 +16,7 @@
  *  - save_global_regs()    – snapshot the current register state
  *  - restore_global_regs() – restore a previously snapshotted state
  *
- * The internal helper free_gdata() is used by both functions and is kept
- * static (private to this translation unit).
+ *  - free_gdata()          – free a set of registers
  */
 
 #include "config.h"
@@ -39,7 +38,7 @@
  *
  * @param gdata  Pointer to GDATA to free (can be NULL)
  */
-static void free_gdata(GDATA *gdata)
+void free_gdata(GDATA *gdata)
 {
 	if (!gdata)
 	{
