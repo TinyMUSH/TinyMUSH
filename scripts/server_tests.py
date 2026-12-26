@@ -557,6 +557,18 @@ def test_examine_command(new_server, checks):
     equal("/owner without the name", ann, f"examine/owner {bag}", ["Owned by Joe"])
     wizard.run("@admin read_remote_name=yes")
 
+    wizard.run("@admin examine_public_attrs=no")
+
+    for switch in ("", "/parent", "/pretty"):
+        equal(f"only the owner, examine{switch}", ann, f"examine{switch} {bag}", ["Bag is owned by Joe"])
+
+    for switch in ("/brief", "/full"):
+        equal(f"examine{switch} all the same", ann, f"examine{switch} {bag}", ["<Too far away to get a good look>", "Bag is owned by Joe"])
+
+    found = shown(joe, "examine Bag")
+    checks.check("my own things all the same", "Bag(#N)" in found and "Owner: Joe" in "".join(found) and found[-1] == "Location: Limbo", str(found))
+    wizard.run("@admin examine_public_attrs=yes")
+
     # Other types, seen by God
     found = shown(wizard, "examine here")
     checks.check("a room", found[0] == "Limbo(#NR)" and "Zone: Zone(#N)" in found and "Contents:" in found and "Exits:" in found and found[-1] == "door;d(#NE)" and

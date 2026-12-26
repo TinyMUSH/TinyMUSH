@@ -332,7 +332,7 @@ void do_examine(dbref player, dbref cause, int key, char *name)
 	}
 	else
 	{
-		if ((key & EXAM_OWNER) || ((key & EXAM_DEFAULT) && !mushconf.exam_public))
+		if ((key & EXAM_OWNER) || (!(key & (EXAM_BRIEF | EXAM_LONG)) && !mushconf.exam_public))
 		{
 			if (mushconf.read_rem_name)
 			{
