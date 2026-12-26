@@ -140,6 +140,141 @@ void fork_and_backup(void)
 }
 
 /**
+ * @brief Files of a backup. Each list ends with NULL
+ */
+typedef struct
+{
+	dbref player;	  /*!< Player to tell about the backup, or NOTHING */
+	char **texts;	  /*!< Text files */
+	char **configs;	  /*!< Configuration files */
+	char **databases; /*!< Flatfiles */
+} BACKUP;
+
+/**
+ * @brief Write a message in the log, and send it to the player who asked for the backup
+ *
+ * @param backup	Backup
+ * @param type		Secondary type of the message in the log
+ * @param format	Format
+ * @param ...		Arguments
+ */
+static void backup_tell(const BACKUP *backup, const char *type, const char *format, ...)
+{
+	char *msg = XMALLOC(LBUF_SIZE, "msg");
+	va_list ap;
+
+	va_start(ap, format);
+	XVSNPRINTF(msg, LBUF_SIZE, format, ap);
+	va_end(ap);
+	log_write(LOG_ALWAYS, "BCK", type, "%s", msg);
+
+	if (backup->player != NOTHING)
+	{
+		notify(backup->player, msg);
+	}
+
+	XFREE(msg);
+}
+
+/**
+ * @brief Tell everybody about a backup, if a player asked for it
+ *
+ * @param backup	Backup
+ * @param msg		Message
+ */
+static void backup_announce(const BACKUP *backup, const char *msg)
+{
+	if (backup->player != NOTHING)
+	{
+		raw_broadcast(0, "GAME: %s", msg);
+	}
+}
+
+/**
+ * @brief Count the files of a list
+ *
+ * @param files List, ends with NULL
+ * @return int
+ */
+static int count_files(char **files)
+{
+	int count = 0;
+
+	while (files[count] != NULL)
+	{
+		count++;
+	}
+
+	return count;
+}
+
+/**
+ * @brief Free a list of files
+ *
+ * @param files List, ends with NULL
+ */
+static void free_files(char **files)
+{
+	for (int i = 0; files[i] != NULL; i++)
+	{
+		XFREE(files[i]);
+	}
+
+	XFREE(files);
+}
+
+/**
+ * @brief List the text files: help, and those shown at the connection
+ *
+ * @return char** List, ends with NULL
+ */
+static char **list_texts(void)
+{
+	char *files[] = {mushconf.guest_file, mushconf.conn_file, mushconf.creg_file, mushconf.regf_file, mushconf.motd_file, mushconf.wizmotd_file,
+					 mushconf.quit_file, mushconf.down_file, mushconf.full_file, mushconf.site_file, mushconf.crea_file};
+	char **texts = NULL;
+	int count = 0, cap = 0;
+
+	for (int i = 0; i < mushstate.helpfiles; i++)
+	{
+		char *name = XASPRINTF("name", "%s.txt", mushstate.hfiletab[i]);
+
+		texts = add_array_with_cap(texts, name, &count, &cap);
+		XFREE(name);
+	}
+
+	for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++)
+	{
+		texts = add_array_with_cap(texts, files[i], &count, &cap);
+	}
+
+	if (mushconf.have_pueblo == 1)
+	{
+		texts = add_array_with_cap(texts, mushconf.htmlconn_file, &count, &cap);
+	}
+
+	return add_array_with_cap(texts, NULL, &count, &cap);
+}
+
+/**
+ * @brief List the configuration files
+ *
+ * @return char** List, ends with NULL
+ */
+static char **list_configs(void)
+{
+	char **configs = NULL;
+	int count = 0, cap = 0;
+
+	for (int i = 0; i < mushstate.configfiles; i++)
+	{
+		configs = add_array_with_cap(configs, mushstate.cfiletab[i], &count, &cap);
+	}
+
+	return add_array_with_cap(configs, NULL, &count, &cap);
+}
+
+/**
  * @brief Tell if a file was written without error, and close it
  *
  * @param fp File opened by tf_fopen()
@@ -151,6 +286,150 @@ static bool close_flatfile(FILE *fp)
 
 	tf_fclose(fp);
 	return written;
+}
+
+/**
+ * @brief Write the flatfile of a module
+ *
+ * @param path	File
+ * @param write	Function of the module, can be NULL
+ * @param files	List of files, where the file is added
+ * @param count	Number of files in the list
+ * @param cap	Capacity of the list
+ * @return true if there is nothing to write, or if everything is written
+ */
+static bool write_module(char *path, void (*write)(FILE *), char ***files, int *count, int *cap)
+{
+	FILE *fp = NULL;
+
+	if (!write)
+	{
+		return true;
+	}
+
+	fp = db_module_flatfile(path, 1);
+
+	if (!fp)
+	{
+		return false;
+	}
+
+	*files = add_array_with_cap(*files, path, count, cap);
+	(*write)(fp);
+	return close_flatfile(fp);
+}
+
+/**
+ * @brief Write the flatfiles of the modules and of the game
+ *
+ * @param backup Backup, where the list of databases is set
+ * @return true if everything is written
+ */
+static bool write_databases(BACKUP *backup)
+{
+	char *path = NULL, **files = NULL;
+	int count = 0, cap = 0;
+	bool written = true;
+	FILE *fp = NULL;
+
+	for (MODULE *mp = mushstate.modules_list; mp != NULL; mp = mp->next)
+	{
+		path = XASPRINTF("path", "%s/%s_mod_%s.db", mushconf.bakhome, mushconf.mush_shortname, mp->modname);
+		written = write_module(path, mp->db_write_flatfile, &files, &count, &cap) && written;
+		written = write_module(path, mp->dump_database, &files, &count, &cap) && written;
+		XFREE(path);
+	}
+
+	path = XASPRINTF("path", "%s/%s.FLAT", mushconf.bakhome, mushconf.db_file);
+	log_write(LOG_ALWAYS, "DMP", "DUMP", "Writing db: %s", path);
+	pcache_sync();
+	db_sync_attributes();
+	fp = tf_fopen(path, O_WRONLY | O_CREAT | O_TRUNC);
+
+	if (fp != NULL)
+	{
+		files = add_array_with_cap(files, path, &count, &cap);
+		db_write_flatfile(fp, F_TINYMUSH, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
+		written = close_flatfile(fp) && written;
+	}
+	else
+	{
+		written = false;
+	}
+
+	XFREE(path);
+	backup->databases = add_array_with_cap(files, NULL, &count, &cap);
+	return written;
+}
+
+/**
+ * @brief Copy files to a directory, and forget those that cannot be copied
+ *
+ * @param backup	Backup
+ * @param files		Files, ends with NULL
+ * @param dir		Directory
+ * @return true if all of them are copied
+ */
+static bool copy_files(const BACKUP *backup, char **files, char *dir)
+{
+	int kept = 0, count = count_files(files);
+
+	for (int i = 0; i < count; i++)
+	{
+		if (backup_copy(files[i], dir, 0) == 0)
+		{
+			files[kept++] = files[i];
+			continue;
+		}
+
+		backup_tell(backup, "COPY", "Unable to copy file %s", files[i]);
+		XFREE(files[i]);
+	}
+
+	files[kept] = NULL;
+	return kept == count;
+}
+
+/**
+ * @brief Write the names of files on a line of the list of a backup
+ *
+ * @param fp	List
+ * @param title	First word of the line
+ * @param files	Files, ends with NULL
+ */
+static void write_names(FILE *fp, const char *title, char **files)
+{
+	fprintf(fp, "%s\t", title);
+
+	for (int i = 0; files[i] != NULL; i++)
+	{
+		fprintf(fp, "%s%s", i ? " " : "", basename(files[i]));
+	}
+
+	fputc('\n', fp);
+}
+
+/**
+ * @brief Write the list of the files of a backup
+ *
+ * @param backup	Backup
+ * @param dir		Directory of the list
+ */
+static void write_list(const BACKUP *backup, const char *dir)
+{
+	char *path = XASPRINTF("path", "%s/netmush.backup", dir);
+	FILE *fp = fopen(path, "w");
+
+	if (fp != NULL)
+	{
+		fprintf(fp, "version\t%d\n", BACKUP_VERSION);
+		write_names(fp, "texts", backup->texts);
+		write_names(fp, "configs", backup->configs);
+		write_names(fp, "databases", backup->databases);
+		fclose(fp);
+	}
+
+	XFREE(path);
 }
 
 /**
@@ -190,501 +469,217 @@ static int run_command(const char *command)
 }
 
 /**
- * @brief Copy files to a directory, and forget those that cannot be copied
+ * @brief Run the external command that packs the current directory
  *
- * @param player	Player to tell about them, or NOTHING
- * @param files		Files, ends with NULL
- * @param dir		Directory
- * @return int		Number of files that could not be copied
+ * @param backup Backup
+ * @return true if it succeeds
  */
-static int copy_files(dbref player, char **files, char *dir)
+static bool pack_files(const BACKUP *backup)
 {
-	int kept = 0, lost = 0;
+	char *ts = mktimestamp();
+	char *archive = XASPRINTF("archive", "%s/%s_%s.%s", mushconf.bakhome, mushconf.mush_shortname, ts, mushconf.backup_ext);
+	char *command = XASPRINTF("command", "%s %s %s * 2>&1", mushconf.backup_exec, mushconf.backup_compress, archive);
+	int status = 0;
 
-	for (int i = 0; files[i] != NULL; i++)
+	backup_tell(backup, "RUN", "Executing external command %s", command);
+	status = run_command(command);
+
+	if (status == -1)
 	{
-		if (backup_copy(files[i], dir, 0) == 0)
-		{
-			files[kept++] = files[i];
-			continue;
-		}
-
-		log_write(LOG_ALWAYS, "BCK", "COPY", "Unable to copy file %s", files[i]);
-
-		if (player != NOTHING)
-		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Unable to copy file %s", files[i]);
-		}
-
-		XFREE(files[i]);
-		lost++;
+		backup_tell(backup, "RUN", "Unable to run external command");
+	}
+	else if (WIFSIGNALED(status))
+	{
+		backup_tell(backup, "RUN", "External command terminated by signal %d", WTERMSIG(status));
+	}
+	else if (WEXITSTATUS(status) != 0)
+	{
+		backup_tell(backup, "RUN", "External command failed with exit code %d. Do not trust %s", WEXITSTATUS(status), archive);
+	}
+	else
+	{
+		backup_tell(backup, "RUN", "External command done");
 	}
 
-	files[kept] = NULL;
-	return lost;
+	XFREE(ts);
+	XFREE(archive);
+	XFREE(command);
+	return status == 0;
 }
 
-int backup_mush(dbref player, dbref cause, int key)
+/**
+ * @brief Pack a directory in an archive
+ *
+ * @param backup	Backup
+ * @param dir		Directory
+ * @return true if the archive is complete
+ */
+static bool pack_directory(const BACKUP *backup, const char *dir)
 {
-	int i, txt_n = 0, cnf_n = 0, dbf_n = 0;
-	int txt_cap = 0, cnf_cap = 0, dbf_cap = 0;
-	char **txt = NULL, **cnf = NULL, **dbf = NULL;
-	char *tmpdir, *s, *cwd, *ts, *archive;
-	int status = 0;
-	bool failed = false;
-	char *s1 = XMALLOC(MBUF_SIZE, "s1");
-	FILE *fp = NULL;
-	MODULE *mp;
+	char *cwd = getcwd(NULL, 0);
+	bool packed = false;
 
-	if (player != NOTHING)
+	if ((cwd == NULL) || (chdir(dir) == -1))
 	{
-		raw_broadcast(0, "GAME: Backup in progress. Game may freeze for a few minutes.");
-	}
-
-	log_write(LOG_ALWAYS, "BCK", "INFO", "Getting list of files to backup");
-
-	if (player != NOTHING)
-	{
-		notify(player, "Getting list of files to backup");
-	}
-
-	/*
-	 * First, get a list of all our text files
-	 */
-
-	for (i = 0; i < mushstate.helpfiles; i++)
-	{
-		XSNPRINTF(s1, MBUF_SIZE, "%s.txt", mushstate.hfiletab[i]);
-		txt = add_array_with_cap(txt, s1, &txt_n, &txt_cap);
-	}
-
-	txt = add_array_with_cap(txt, mushconf.guest_file, &txt_n, &txt_cap);
-	txt = add_array_with_cap(txt, mushconf.conn_file, &txt_n, &txt_cap);
-	txt = add_array_with_cap(txt, mushconf.creg_file, &txt_n, &txt_cap);
-	txt = add_array_with_cap(txt, mushconf.regf_file, &txt_n, &txt_cap);
-	txt = add_array_with_cap(txt, mushconf.motd_file, &txt_n, &txt_cap);
-	txt = add_array_with_cap(txt, mushconf.wizmotd_file, &txt_n, &txt_cap);
-	txt = add_array_with_cap(txt, mushconf.quit_file, &txt_n, &txt_cap);
-	txt = add_array_with_cap(txt, mushconf.down_file, &txt_n, &txt_cap);
-	txt = add_array_with_cap(txt, mushconf.full_file, &txt_n, &txt_cap);
-	txt = add_array_with_cap(txt, mushconf.site_file, &txt_n, &txt_cap);
-	txt = add_array_with_cap(txt, mushconf.crea_file, &txt_n, &txt_cap);
-
-	if (mushconf.have_pueblo == 1)
-	{
-		txt = add_array_with_cap(txt, mushconf.htmlconn_file, &txt_n, &txt_cap);
-	}
-
-	/*
-	 * Next, get a list of all our config files
-	 */
-	for (i = 0; i < mushstate.configfiles; i++)
-	{
-		cnf = add_array_with_cap(cnf, mushstate.cfiletab[i], &cnf_n, &cnf_cap);
-	}
-
-	log_write(LOG_ALWAYS, "BCK", "INFO", "Making sure flatfiles are up to date");
-
-	if (player != NOTHING)
-	{
-		notify(player, "Making sure flatfiles are up to date");
-	}
-
-	/*
-	 * Next. get a list of all our module files
-	 */
-
-	for (mp = mushstate.modules_list; mp != NULL; mp = mp->next)
-	{
-		s = XASPRINTF("s", "%s/%s_mod_%s.db", mushconf.bakhome, mushconf.mush_shortname, mp->modname);
-
-		if (mp->db_write_flatfile)
-		{
-			fp = db_module_flatfile(s, 1);
-
-			if (fp)
-			{
-				dbf = add_array_with_cap(dbf, s, &dbf_n, &dbf_cap);
-				(*(mp->db_write_flatfile))(fp);
-				failed |= !close_flatfile(fp);
-			}
-			else
-			{
-				failed = true;
-			}
-		}
-
-		if (mp->dump_database)
-		{
-			fp = db_module_flatfile(s, 1);
-
-			if (fp)
-			{
-				dbf = add_array_with_cap(dbf, s, &dbf_n, &dbf_cap);
-				(*(mp->dump_database))(fp);
-				failed |= !close_flatfile(fp);
-			}
-			else
-			{
-				failed = true;
-			}
-		}
-
-		XFREE(s);
-	}
-
-	/* Finally Dump our flatfile */
-	s = XASPRINTF("s", "%s/%s.FLAT", mushconf.bakhome, mushconf.db_file);
-	log_write(LOG_ALWAYS, "DMP", "DUMP", "Writing db: %s", s);
-	pcache_sync();
-	db_sync_attributes();
-	fp = tf_fopen(s, O_WRONLY | O_CREAT | O_TRUNC);
-
-	if (fp != NULL)
-	{
-		dbf = add_array_with_cap(dbf, s, &dbf_n, &dbf_cap);
-		db_write_flatfile(fp, F_TINYMUSH, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
-		failed |= !close_flatfile(fp);
+		backup_tell(backup, "SETCD", "Unable to set the working directory (%s)", dir);
 	}
 	else
 	{
-		failed = true;
-	}
-
-	XFREE(s);
-
-	if (failed)
-	{
-		log_write(LOG_ALWAYS, "BCK", "INFO", "Unable to write the flatfiles in %s", mushconf.bakhome);
-
-		if (player != NOTHING)
-		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Unable to write the flatfiles in %s", mushconf.bakhome);
-		}
-	}
-
-	/*
-	 * End our argument list
-	 */
-	txt = add_array_with_cap(txt, NULL, &txt_n, &txt_cap);
-	cnf = add_array_with_cap(cnf, NULL, &cnf_n, &cnf_cap);
-	dbf = add_array_with_cap(dbf, NULL, &dbf_n, &dbf_cap);
-	log_write(LOG_ALWAYS, "BCK", "INFO", "Found %d text files to backup", txt_n - 1);
-	log_write(LOG_ALWAYS, "BCK", "INFO", "Found %d config files to backup", cnf_n - 1);
-	log_write(LOG_ALWAYS, "BCK", "INFO", "Found %d db files to backup", dbf_n - 1);
-
-	if (player != NOTHING)
-	{
-		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Found, %d text files, %d config files and %d db files to backup", txt_n - 1, cnf_n - 1, dbf_n - 1);
-	}
-
-	/* We have everything we need to backup, create a temp directory */
-	tmpdir = XASPRINTF("tmpdir", "%s/backup.XXXXXX", mushconf.bakhome);
-
-	if (failed || (mkdtemp(tmpdir)) == NULL)
-	{
-		if (!failed)
-		{
-			log_write(LOG_ALWAYS, "BCK", "MKDIR", "Unable to create temp directory");
-
-			if (player != NOTHING)
-			{
-				notify(player, "Unable to create temp directory");
-			}
-		}
-
-		log_write(LOG_ALWAYS, "BCK", "INFO", "Backup failed");
-
-		if (player != NOTHING)
-		{
-			raw_broadcast(0, "GAME: Backup failed.");
-		}
-
-		XFREE(tmpdir);
-		XFREE(s1);
-
-		for (i = 0; txt[i] != NULL; i++)
-		{
-			XFREE(txt[i]);
-		}
-
-		for (i = 0; cnf[i] != NULL; i++)
-		{
-			XFREE(cnf[i]);
-		}
-
-		for (i = 0; dbf[i] != NULL; i++)
-		{
-			XFREE(dbf[i]);
-		}
-
-		XFREE(txt);
-		XFREE(cnf);
-		XFREE(dbf);
-		return (-1);
-	}
-
-	log_write(LOG_ALWAYS, "BCK", "INFO", "Creating backup set");
-
-	if (player != NOTHING)
-	{
-		notify(player, "Creating backup set");
-	}
-
-	/* Copy files to our backup directory */
-
-	copy_files(player, txt, tmpdir);
-	copy_files(player, cnf, tmpdir);
-
-	/* A backup without the databases is useless */
-	failed = copy_files(player, dbf, tmpdir) > 0;
-
-	/* Create our backup config file */
-	s = XASPRINTF("s", "%s/netmush.backup", tmpdir);
-
-	if ((fp = fopen(s, "w")) != NULL)
-	{
-		fprintf(fp, "version\t%d\n", BACKUP_VERSION);
-		fprintf(fp, "texts\t");
-
-		for (i = 0; txt[i] != NULL; i++)
-		{
-			if (txt[i + 1] != NULL)
-			{
-				fprintf(fp, "%s ", basename(txt[i]));
-			}
-			else
-			{
-				fprintf(fp, "%s", basename(txt[i]));
-			}
-		}
-
-		fprintf(fp, "\nconfigs\t");
-
-		for (i = 0; cnf[i] != NULL; i++)
-		{
-			if (cnf[i + 1] != NULL)
-			{
-				fprintf(fp, "%s ", basename(cnf[i]));
-			}
-			else
-			{
-				fprintf(fp, "%s", basename(cnf[i]));
-			}
-		}
-
-		fprintf(fp, "\ndatabases\t");
-
-		for (i = 0; dbf[i] != NULL; i++)
-		{
-			if (dbf[i + 1] != NULL)
-			{
-				fprintf(fp, "%s ", basename(dbf[i]));
-			}
-			else
-			{
-				fprintf(fp, "%s", basename(dbf[i]));
-			}
-		}
-
-		fprintf(fp, "\n");
-		fclose(fp);
-	}
-
-	XFREE(s);
-	/* Call our external utility to pack everything together */
-	ts = mktimestamp();
-	archive = XASPRINTF("archive", "%s/%s_%s.%s", mushconf.bakhome, mushconf.mush_shortname, ts, mushconf.backup_ext);
-	s = XASPRINTF("s", "%s %s %s * 2>&1", mushconf.backup_exec, mushconf.backup_compress, archive);
-	XFREE(ts);
-	cwd = failed ? NULL : getcwd(NULL, 0);
-
-	if (failed)
-	{
-		/* The files that could not be copied are already named */
-	}
-	else if ((cwd == NULL) || (chdir(tmpdir) == -1))
-	{
-		failed = true;
-		log_write(LOG_ALWAYS, "BCK", "SETCD", "Unable to set the working directory (%s)", tmpdir);
-
-		if (player != NOTHING)
-		{
-			notify(player, "Unable to set the working directory");
-		}
-	}
-	else
-	{
-		log_write(LOG_ALWAYS, "BCK", "RUN", "Executing external command %s", s);
-
-		if (player != NOTHING)
-		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Executing external command %s", s);
-		}
-
-		status = run_command(s);
-		XFREE(s);
-
-		if (status == -1)
-		{
-			s = XASPRINTF("s", "Unable to run external command");
-		}
-		else if (WIFSIGNALED(status))
-		{
-			s = XASPRINTF("s", "External command terminated by signal %d", WTERMSIG(status));
-		}
-		else if (WEXITSTATUS(status) != 0)
-		{
-			s = XASPRINTF("s", "External command failed with exit code %d. Do not trust %s", WEXITSTATUS(status), archive);
-		}
-		else
-		{
-			s = XASPRINTF("s", "External command done");
-		}
-
-		failed = status != 0;
-		log_write(LOG_ALWAYS, "BCK", "RUN", "%s", s);
-
-		if (player != NOTHING)
-		{
-			notify(player, s);
-		}
+		packed = pack_files(backup);
 
 		if (chdir(cwd) == -1)
 		{
-			log_write(LOG_ALWAYS, "BCK", "SETCD", "Unable to restore the working directory");
-
-			if (player != NOTHING)
-			{
-				notify(player, "Unable to restore the working directory");
-			}
+			backup_tell(backup, "SETCD", "Unable to restore the working directory");
 		}
 	}
 
 	free(cwd);
-	XFREE(archive);
-	XFREE(s);
-	/* Cleanup */
-	log_write(LOG_ALWAYS, "BCK", "INFO", "Cleaning up");
+	return packed;
+}
 
-	if (player != NOTHING)
+/**
+ * @brief Remove a file from a directory
+ *
+ * @param backup	Backup
+ * @param dir		Directory
+ * @param name		Name of the file
+ */
+static void remove_file(const BACKUP *backup, const char *dir, const char *name)
+{
+	char *path = XASPRINTF("path", "%s/%s", dir, name);
+
+	if (unlink(path) == -1)
 	{
-		notify(player, "Cleaning up");
+		backup_tell(backup, "UNLK", "Unable to remove file %s", path);
 	}
 
-	for (i = 0; txt[i] != NULL; i++)
+	XFREE(path);
+}
+
+/**
+ * @brief Remove the directory where the files of a backup were copied
+ *
+ * @param backup	Backup
+ * @param dir		Directory
+ */
+static void remove_copies(const BACKUP *backup, const char *dir)
+{
+	char **lists[] = {backup->texts, backup->configs, backup->databases};
+
+	for (size_t i = 0; i < sizeof(lists) / sizeof(lists[0]); i++)
 	{
-		s = XASPRINTF("s", "%s/%s", tmpdir, basename(txt[i]));
-
-		if (unlink(s) == -1)
+		for (int j = 0; lists[i][j] != NULL; j++)
 		{
-			log_write(LOG_ALWAYS, "BCK", "UNLK", "Unable to remove file %s", s);
-
-			if (player != NOTHING)
-			{
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Unable to remove file %s", s);
-			}
-		}
-
-		XFREE(txt[i]);
-		XFREE(s);
-	}
-
-	XFREE(txt);
-
-	for (i = 0; cnf[i] != NULL; i++)
-	{
-		s = XASPRINTF("s", "%s/%s", tmpdir, basename(cnf[i]));
-
-		if (unlink(s) == -1)
-		{
-			log_write(LOG_ALWAYS, "BCK", "UNLK", "Unable to remove file %s", s);
-
-			if (player != NOTHING)
-			{
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Unable to remove file %s", s);
-			}
-		}
-
-		XFREE(cnf[i]);
-		XFREE(s);
-	}
-
-	XFREE(cnf);
-
-	for (i = 0; dbf[i] != NULL; i++)
-	{
-		s = XASPRINTF("s", "%s/%s", tmpdir, basename(dbf[i]));
-
-		if (unlink(s) == -1)
-		{
-			log_write(LOG_ALWAYS, "BCK", "UNLK", "Unable to remove file %s", s);
-
-			if (player != NOTHING)
-			{
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Unable to remove file %s", s);
-			}
-		}
-
-		/* Without an archive, the flatfiles are the only backup: keep them */
-		if (!failed)
-		{
-			unlink(dbf[i]);
-		}
-
-		XFREE(dbf[i]);
-		XFREE(s);
-	}
-
-	XFREE(dbf);
-	s = XASPRINTF("s", "%s/netmush.backup", tmpdir);
-
-	if (unlink(s) == -1)
-	{
-		log_write(LOG_ALWAYS, "BCK", "UNLK", "Unable to remove file %s", s);
-
-		if (player != NOTHING)
-		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Unable to remove file %s", s);
+			remove_file(backup, dir, basename(lists[i][j]));
 		}
 	}
 
-	XFREE(s);
+	remove_file(backup, dir, "netmush.backup");
 
-	if (rmdir(tmpdir) == -1)
+	if (rmdir(dir) == -1)
 	{
-		log_write(LOG_ALWAYS, "BCK", "RMDIR", "Unable to remove directory %s", tmpdir);
+		backup_tell(backup, "RMDIR", "Unable to remove directory %s", dir);
+	}
+}
 
-		if (player != NOTHING)
-		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Unable to remove directory %s", tmpdir);
-		}
+/**
+ * @brief Copy the files of a backup to a new directory, and pack it
+ *
+ * @param backup Backup
+ * @return true if the archive is complete
+ */
+static bool make_archive(const BACKUP *backup)
+{
+	char *dir = XASPRINTF("dir", "%s/backup.XXXXXX", mushconf.bakhome);
+	bool packed = false;
+
+	if (mkdtemp(dir) == NULL)
+	{
+		backup_tell(backup, "MKDIR", "Unable to create temp directory");
+		XFREE(dir);
+		return false;
 	}
 
-	XFREE(tmpdir);
-	XFREE(s1);
+	backup_tell(backup, "INFO", "Creating backup set");
+	copy_files(backup, backup->texts, dir);
+	copy_files(backup, backup->configs, dir);
 
-	if (failed)
+	/* A backup without the databases is useless */
+	packed = copy_files(backup, backup->databases, dir);
+	write_list(backup, dir);
+	packed = packed && pack_directory(backup, dir);
+
+	backup_tell(backup, "INFO", "Cleaning up");
+	remove_copies(backup, dir);
+	XFREE(dir);
+
+	if (!packed)
 	{
-		log_write(LOG_ALWAYS, "BCK", "INFO", "Backup failed. The flatfiles are in %s", mushconf.bakhome);
-
-		if (player != NOTHING)
-		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "There is no complete archive. The flatfiles are in %s", mushconf.bakhome);
-			raw_broadcast(0, "GAME: Backup failed.");
-		}
-
-		return -1;
+		backup_tell(backup, "INFO", "There is no complete archive. The flatfiles are in %s", mushconf.bakhome);
+		return false;
 	}
 
-	log_write(LOG_ALWAYS, "BCK", "INFO", "Backup done");
-
-	if (player != NOTHING)
+	/* Without an archive, they are the only backup */
+	for (int i = 0; backup->databases[i] != NULL; i++)
 	{
-		raw_broadcast(0, "GAME: Backup finished.");
+		unlink(backup->databases[i]);
 	}
 
-	return 0;
+	return true;
+}
+
+/**
+ * @brief Tell how many files a backup has
+ *
+ * @param backup Backup
+ */
+static void tell_counts(const BACKUP *backup)
+{
+	int texts = count_files(backup->texts), configs = count_files(backup->configs), databases = count_files(backup->databases);
+
+	log_write(LOG_ALWAYS, "BCK", "INFO", "Found %d text files to backup", texts);
+	log_write(LOG_ALWAYS, "BCK", "INFO", "Found %d config files to backup", configs);
+	log_write(LOG_ALWAYS, "BCK", "INFO", "Found %d db files to backup", databases);
+
+	if (backup->player != NOTHING)
+	{
+		notify_check(backup->player, backup->player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Found, %d text files, %d config files and %d db files to backup", texts, configs, databases);
+	}
+}
+
+/**
+ * @brief Make an archive of the texts, the configuration and the databases
+ *
+ * @param player	Player who asked for it, or NOTHING
+ * @param cause		Not used
+ * @param key		Not used
+ * @return int		0, or -1 if there is no complete archive
+ */
+int backup_mush(dbref player, dbref cause, int key)
+{
+	BACKUP backup = {.player = player};
+	bool done = false;
+
+	backup_announce(&backup, "Backup in progress. Game may freeze for a few minutes.");
+	backup_tell(&backup, "INFO", "Getting list of files to backup");
+	backup.texts = list_texts();
+	backup.configs = list_configs();
+	backup_tell(&backup, "INFO", "Making sure flatfiles are up to date");
+	done = write_databases(&backup);
+
+	if (!done)
+	{
+		backup_tell(&backup, "INFO", "Unable to write the flatfiles in %s", mushconf.bakhome);
+	}
+
+	tell_counts(&backup);
+	done = done && make_archive(&backup);
+	free_files(backup.texts);
+	free_files(backup.configs);
+	free_files(backup.databases);
+	log_write(LOG_ALWAYS, "BCK", "INFO", done ? "Backup done" : "Backup failed");
+	backup_announce(&backup, done ? "Backup finished." : "Backup failed.");
+	return done ? 0 : -1;
 }
 
 int copy_file(char *src, char *dst, int flag)
