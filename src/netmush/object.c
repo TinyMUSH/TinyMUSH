@@ -352,7 +352,7 @@ dbref create_obj(dbref player, int objtype, char *name, int cost)
 		char timebuf[26];
 		struct tm tm_buf;
 		localtime_r(&tt, &tm_buf);
-		strftime(timebuf, sizeof(timebuf), "%a %b %d %H:%M:%S %Y", &tm_buf);
+		strftime(timebuf, sizeof(timebuf), "%a %b %e %H:%M:%S %Y", &tm_buf);
 		atr_add_raw(obj, A_LAST, timebuf);
 		buff = XMALLOC(SBUF_SIZE, "buff");
 		XSPRINTF(buff, "%d %d %d %d %d", quota, mushconf.start_room_quota, mushconf.start_exit_quota, mushconf.start_thing_quota, mushconf.start_player_quota);

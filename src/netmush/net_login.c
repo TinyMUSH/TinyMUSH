@@ -416,7 +416,7 @@ void announce_connect(dbref player, DESC *d, const char *reason)
 	char conn_time_buf[26];
 	struct tm conn_time_tm;
 	localtime_r(&mushstate.now, &conn_time_tm);
-	strftime(conn_time_buf, sizeof(conn_time_buf), "%a %b %d %H:%M:%S %Y", &conn_time_tm);
+	strftime(conn_time_buf, sizeof(conn_time_buf), "%a %b %e %H:%M:%S %Y", &conn_time_tm);
 	record_login(player, 1, conn_time_buf, d->addr, d->username);
 
 	dbref player_loc = Location(player);

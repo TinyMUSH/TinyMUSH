@@ -114,7 +114,7 @@ bool format_date(time_t date, char *text, size_t size)
 {
 	struct tm tm;
 
-	if (!localtime_r(&date, &tm) || !strftime(text, size, "%a %b %d %H:%M:%S %Y", &tm))
+	if (!localtime_r(&date, &tm) || !strftime(text, size, "%a %b %e %H:%M:%S %Y", &tm))
 	{
 		*text = '\0';
 		return false;
@@ -141,7 +141,7 @@ void fun_time(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 	char temp[26];
 	struct tm tm_buf;
 	localtime_r(&mushstate.now, &tm_buf);
-	strftime(temp, sizeof(temp), "%a %b %d %H:%M:%S %Y", &tm_buf);
+	strftime(temp, sizeof(temp), "%a %b %e %H:%M:%S %Y", &tm_buf);
 	XSAFELBSTR(temp, buff, bufc);
 }
 
@@ -906,7 +906,7 @@ void fun_starttime(char *buff, char **bufc, dbref player, dbref caller, dbref ca
 	char temp[26];
 	struct tm tm_buf;
 	localtime_r(&mushstate.start_time, &tm_buf);
-	strftime(temp, sizeof(temp), "%a %b %d %H:%M:%S %Y", &tm_buf);
+	strftime(temp, sizeof(temp), "%a %b %e %H:%M:%S %Y", &tm_buf);
 	XSAFELBSTR(temp, buff, bufc);
 }
 
@@ -946,6 +946,6 @@ void fun_restarttime(char *buff, char **bufc, dbref player, dbref caller, dbref 
 	char temp[26];
 	struct tm tm_buf;
 	localtime_r(&mushstate.restart_time, &tm_buf);
-	strftime(temp, sizeof(temp), "%a %b %d %H:%M:%S %Y", &tm_buf);
+	strftime(temp, sizeof(temp), "%a %b %e %H:%M:%S %Y", &tm_buf);
 	XSAFELBSTR(temp, buff, bufc);
 }

@@ -451,7 +451,7 @@ void dump_info(DESC *call_by)
 	char uptime_buf[26];
 	struct tm tm_buf;
 	localtime_r(&mushstate.start_time, &tm_buf);
-	strftime(uptime_buf, sizeof(uptime_buf), "%a %b %d %H:%M:%S %Y", &tm_buf);
+	strftime(uptime_buf, sizeof(uptime_buf), "%a %b %e %H:%M:%S %Y", &tm_buf);
 	queue_rawstring(call_by, "Uptime: %s\r\n", uptime_buf);
 
 	DESC *dnext;
