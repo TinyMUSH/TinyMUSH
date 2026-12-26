@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.966.
+Last review: December 26, 2026, for v4.0.0.970.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.970
+- **`nofx()` and `sandbox()` did not stop every function.** With the limit `d`, `set()` and `tel()` still changed the database. With the limit `o`, `cemit()` still sent its text to the channel. They now answer `#-1 PERMISSION DENIED`. Check the softcode that uses these functions under these limits.
 
 ### v4.0.0.966
 - **`ucall()` and `sandbox()` could change the registers of the caller**, even with `@_` or `@_!` as list of registers to restore. It happened when the called code changed as many registers as the caller did before. `localize()` and `ulocal()` were affected too when the code they run used `ucall()` or `sandbox()`.

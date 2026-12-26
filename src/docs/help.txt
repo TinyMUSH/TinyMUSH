@@ -10768,7 +10768,7 @@ performed and the walk down the list stops.
   functions on the exclusion list. <exclusions list> is not evaluated. The
   exclusion types (which can be arbitrarily combined) are as follows:
  
-  D: Excludes functions that modify the database, such as create().
+  D: Excludes functions that modify the database, such as create() or set().
   Q: Excludes functions that queue commands, such as trigger().
   O: Excludes functions that have output side-effects, such as pemit().
   V: Excludes structure and variable functions. %_<var> will return nothing.

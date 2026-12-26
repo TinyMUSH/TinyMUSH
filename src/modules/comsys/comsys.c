@@ -2918,7 +2918,7 @@ void fun_cemit(char *buff, char **bufc, dbref player, dbref caller __attribute__
 }
 
 FUN mod_comsys_functable[] = {
-    {"CEMIT", fun_cemit, 2, 0, CA_PUBLIC, NULL},
+    {"CEMIT", fun_cemit, 2, FN_OUTFX, CA_PUBLIC, NULL},
     {"COMALIAS", fun_comalias, 1, 0, CA_PUBLIC, NULL},
     {"COMDESC", fun_comdesc, 1, 0, CA_PUBLIC, NULL},
     {"COMHEADER", fun_comheader, 1, 0, CA_PUBLIC, NULL},
