@@ -1036,15 +1036,7 @@ static void set_process_files(void)
 	mushconf.pid_file = XASPRINTF("mushconf.pid_file", "%s/%s.pid", mushconf.pid_home, mushconf.mush_shortname);
 	mushconf.db_file = XASPRINTF("mushconf.db_file", "%s.db", mushconf.mush_shortname);
 	mushconf.status_file = XASPRINTF("mushconf.status_file", "%s/%s.SHUTDOWN", mushconf.log_home, mushconf.mush_shortname);
-	char *s = XASPRINTF("s", "%s/%s.db.RESTART", mushconf.dbhome, mushconf.mush_shortname);
-
-	if (fileexist(s))
-	{
-		log_write(LOG_ALWAYS, "INI", "LOAD", "There is a restart database, %s, present. Restarting", s);
-		mushstate.restarting = 1;
-	}
-
-	XFREE(s);
+	mushstate.restarting = find_restart_db();
 }
 
 /**

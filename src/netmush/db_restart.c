@@ -21,6 +21,62 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
+
+/**
+ * @brief Let the new server start as usual, because it has no restart db
+ *
+ * It opens the port itself, and must not think that this server still runs.
+ */
+static void drop_connections(void)
+{
+    close(sock);
+
+    for (DESC *d = descriptor_list; d; d = d->next)
+    {
+        close(d->descriptor);
+    }
+
+    remove(mushconf.pid_file);
+}
+
+/**
+ * @brief Tell if there is a restart db that this process can use
+ *
+ * A file that is not complete, or that a dead server left, is removed: its
+ * first descriptor is not a socket of this process.
+ *
+ * @return bool
+ */
+bool find_restart_db(void)
+{
+    char *dbf = XASPRINTF("dbf", "%s/%s.db.RESTART", mushconf.dbhome, mushconf.mush_shortname);
+    FILE *f = fopen(dbf, "r");
+    struct stat info;
+    int version = 0, descriptor = -1;
+    char end[3] = "";
+    bool found = false;
+
+    if (f)
+    {
+        found = fscanf(f, "+V%d %d", &version, &descriptor) == 2 && !fstat(descriptor, &info) && S_ISSOCK(info.st_mode) &&
+                !fseek(f, -3, SEEK_END) && fread(end, 1, 3, f) == 3 && !strncmp(end, "\n0\n", 3);
+        fclose(f);
+
+        if (found)
+        {
+            log_write(LOG_ALWAYS, "INI", "LOAD", "There is a restart database, %s, present. Restarting", dbf);
+        }
+        else
+        {
+            log_write(LOG_ALWAYS, "INI", "LOAD", "The restart database %s cannot be used. Starting without it.", dbf);
+            remove(dbf);
+        }
+    }
+
+    XFREE(dbf);
+    return found;
+}
 
 /**
  * @brief Write a restart db.
@@ -31,7 +87,7 @@ void dump_restart_db(void)
     FILE *f = NULL;
     DESC *d = NULL;
     int version = 0;
-    char *dbf = NULL;
+    char *dbf = NULL, *newf = NULL;
 
     /**
      * We maintain a version number for the restart database,
@@ -44,16 +100,18 @@ void dump_restart_db(void)
     version |= RS_COUNT_REBOOTS;
     dbf = XASPRINTF("dbf", "%s/%s.db.RESTART", mushconf.dbhome, mushconf.mush_shortname);
     log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Restart DB: %s", dbf);
-    f = fopen(dbf, "w");
+    newf = XASPRINTF("newf", "%s.new", dbf);
+    f = fopen(newf, "w");
 
     if (f == NULL)
     {
-        log_perror("WIZ", "RSTRT", "Writing restart DB", dbf);
+        log_perror("WIZ", "RSTRT", "Writing restart DB", newf);
+        drop_connections();
+        XFREE(newf);
         XFREE(dbf);
         return;
     }
 
-    XFREE(dbf);
     fprintf(f, "+V%d\n", version);
     fprintf(f, "%d\n", (int)sock);
     fprintf(f, "%ld\n", (long)mushstate.start_time);
@@ -83,7 +141,17 @@ void dump_restart_db(void)
         putstring(f, d->username);
     }
     fprintf(f, "0\n");
-    fclose(f);
+
+    /* The new server only finds a complete file: without it, it starts as usual */
+    if (ferror(f) | fclose(f) || rename(newf, dbf))
+    {
+        log_perror("WIZ", "RSTRT", "Writing restart DB", newf);
+        remove(newf);
+        drop_connections();
+    }
+
+    XFREE(newf);
+    XFREE(dbf);
 }
 
 /**

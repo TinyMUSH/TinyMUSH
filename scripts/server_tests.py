@@ -2790,9 +2790,9 @@ def test_formats(new_server, checks):
     checks.check("header", text[:30] in client.run("@clist/header"))
 
 
-def wait_for(condition):
+def wait_for(condition, timeout=TIMEOUT):
     """Wait until condition() is true. Returns false if it never is."""
-    end = time.time() + TIMEOUT
+    end = time.time() + timeout
 
     while time.time() < end:
         try:
@@ -3184,6 +3184,44 @@ def test_shutdown(new_server, checks):
     write_file(second.config, config)
     second.start()
     checks.check("start once the port is free", "v=here" in god(second).run("think v=here"))
+
+
+def test_crash_restart(new_server, checks):
+    """A server that cannot save its connections, or finds a damaged file, starts again."""
+    # The file of the connections cannot be written
+    server = new_server("nofile")
+    client = god(server)
+    client.run("&NOTE me=kept")
+
+    for name in ("netmush.db.RESTART", "netmush.db.RESTART.new"):
+        os.mkdir(os.path.join(server.dir, "db", name))
+
+    client.send("@restart")
+
+    try:
+        client.read_until(b"Restart finished.")
+        closed = False
+    except Failure as failure:
+        closed = "connection closed" in str(failure)
+
+    checks.check("@restart without its file: connections closed", closed)
+    checks.check("@restart without its file: new server", wait_for(lambda: accepts(server)))
+    checks.check("@restart without its file: database", "v=kept" in god(server).run("think v=[get(me/NOTE)]"))
+    server.kill()
+
+    # What a server that lost its power can leave
+    for number, text in enumerate(("", "+V", "garbage\n", "+V7\n5\n", "+V7\n5\n1700000000\n3\n\"\"\n4\n9\n3\n", "+V7\n5\n1700000000\n3\n\"\"\n4\n0\n")):
+        server = new_server(f"left{number}", start=False)
+        write_file(os.path.join(server.dir, "db", "netmush.db.RESTART"), text)
+
+        try:
+            server.start()
+            found = "v=here" in god(server).run("think v=here")
+        except (Failure, OSError):
+            found = False
+
+        checks.check(f"start with a file left by another server: {text!r}", found)
+        server.kill()
 
 
 def players(server, *names):
@@ -3827,6 +3865,7 @@ def api_exchange(path, data, pieces=1):
             sock.shutdown(socket.SHUT_WR)
         except (BrokenPipeError, ConnectionResetError):
             pass  # The game closes when a request is too long, but its answer is there
+
         received = b""
 
         while True:
@@ -5984,6 +6023,7 @@ TESTS = {
     "fulldisk": test_full_disk,
     "recover": test_recover,
     "shutdown": test_shutdown,
+    "crashrestart": test_crash_restart,
     "mail": test_mail,
     "channels": test_channels,
     "dbconvert": test_dbconvert,
