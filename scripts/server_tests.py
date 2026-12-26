@@ -735,6 +735,129 @@ def test_think(new_server, checks):
     server.stop()
 
 
+def test_matching(new_server, checks):
+    """The order in which a command is looked for: exits, commands, aliases, $-commands."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nhave_zones yes\nlocal_masters yes\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+    numbers = {"JOE": "*Joe", "START": "#0"}
+
+    def run(command, client=wizard):
+        for name, number in numbers.items():
+            command = command.replace("{" + name + "}", number)
+
+        return client.run(command)
+
+    def expect(command, text, name=None):
+        found = run(command, joe)
+        checks.check(name or command, text in found, found)
+
+    def where(command, room, name=None):
+        run(command, joe)
+        found = joe.run("think <[name(loc(me))]>")
+        checks.check(name or command, f"<{room}>" in found, found)
+
+    for name in ("Hall", "Zone", "Master", "Parent"):
+        run(f"@dig {name}")
+        numbers[name.upper()] = "#" + run(f"think <[search(rooms={name})]>").split("#")[1].split(">")[0].split()[0]
+
+    for room, name, target in (("START", "north;n;look", "HALL"), ("HALL", "south;s", "START"), ("MASTER", "far", "HALL")):
+        run(f"@tel me={{{room}}}")
+        run(f"@open {name}={{{target}}}")
+
+    run("@tel me={START}")
+
+    for name, room in (("Near", "START"), ("Global", "MASTER"), ("Zoned", "ZONE"), ("Car", "START")):
+        run(f"@create {name}")
+        numbers[name.upper()] = run(f"think <[num({name})]>").split("<")[1].split(">")[0]
+        run(f"&ALL {name}=$all:@pemit %#=all {name}")
+        run(f"&ONE {name}=$to{name.lower()} *:@pemit %#={name} %0")
+        run(f"@set {name}=COMMANDS")
+        run(f"@tel {name}={{{room}}}")
+
+    run("&ALL {PARENT}=$all:@pemit %#=all Parent")
+    run("@create Tool")
+    run("&ONE Tool=$totool *:@pemit %#=Tool %0")
+    run("@set Tool=COMMANDS")
+    run("@tel Tool={PARENT}")
+    run("@set {PARENT}=ZONE")
+    run("@set {CAR}=ENTER_OK")
+    run("@ealias {CAR}=board;hop")
+    run("@lalias {CAR}=unboard")
+    run("@link {JOE}={HALL}")
+    run("@admin master_room=" + numbers["MASTER"][1:])
+
+    # Exits, and the commands of the same name
+    where("north", "Hall")
+    where("s", "Limbo")
+    where("look", "Hall", "an exit before a command")
+    where("home", "Hall", "home from home")
+    where("south", "Limbo")
+    where("HOME", "Hall")
+    where("s", "Limbo")
+    where("far", "Hall", "exit of the master room")
+    where("s", "Limbo")
+    run("@chzone {START}={ZONE}")
+    run("@set {JOE}=FIXED")
+    where("home", "Limbo", "fixed player")
+    run("@set {JOE}=!FIXED")
+
+    # Aliases
+    where("hop", "Car")
+    where("unboard", "Limbo")
+    where("[strcat(bo,ard)]", "Car", "evaluated alias")
+    where("leave", "Limbo")
+
+    # $-commands
+    expect("tonear a [add(1,1)]", "Near a 2")
+    expect("toglobal x", "Global x")
+    expect("tozoned x", "Zoned x")
+    expect("totool x", "Huh?", "parent, not yet")
+    run("@chzone {START}=none")
+    expect("tozoned x", "Huh?", "zone removed")
+    run("@parent {START}={PARENT}")
+    expect("totool x", "Tool x", "contents of a parent that is a zone")
+    run("@parent {START}")
+    found = run("all", joe)
+    checks.check("near before global", "all Near" in found and "all Car" in found and "Global" not in found, found)
+    run("@tel {CAR}={HALL}")
+    run("@tel {NEAR}={HALL}")
+    expect("all", "all Global", "only the global one")
+    run("@tel {CAR}={START}")
+    run("@tel {NEAR}={START}")
+    run("@set {NEAR}=STOP")
+    found = run("all", joe)
+    checks.check("STOP", "all Near" in found and "all Car" not in found, found)
+
+    # Builtin commands, prefixes, and hooks
+    expect('"hello', 'You say, "hello"' if "You say, " in joe.run("say x") else 'You say "hello"')
+    expect(":waves", "Joe waves")
+    expect("THINK a   b", "a b")
+    expect("think/foo x", "does not take switches")
+    expect("nothing  such", "Huh?")
+    expect("", "", "empty command")
+    run("&HOOK me=[pemit(%#,hook %!)]")
+
+    for command in ("goto", "enter", "leave"):
+        run(f"@hook/before {command}=me/HOOK")
+        run(f"@hook/after {command}=me/HOOK")
+
+    for command in ("hop", "unboard", "north", "s"):
+        found = run(command, joe)
+        checks.check(f"hooks: {command}", found.count("hook #1") == 2, found)
+
+    run("@admin exit_calls_move=yes")
+    found = run("north", joe)
+    checks.check("hooks: exit that calls goto", found.count("hook #1") == 2 and "Hall" in found, found)
+    run("@set {JOE}=HALT")
+    where("s", "Limbo", "halted player who types")
+    expect("@force/now me=think no", "Attempt to execute command by halted object", "halted player")
+    joe.close()
+    wizard.close()
+    server.stop()
+
+
 def test_nofx(new_server, checks):
     """nofx() and sandbox() stop the functions that change the database or send a text."""
     server = new_server("main")
@@ -2999,7 +3122,7 @@ def test_building(new_server, checks):
     """@dig, @open, @link, @parent, @create, @clone, @pcreate, @robot and @destroy."""
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_max 100000\ninstant_recycle no\nplayer_quota 100\n"
-               "dig_cost 10\nopen_cost 2\nlink_cost 1\ncreate_min_cost 10\ncreate_max_cost 505\nfind_money_chance 0\nsacrifice_adjust 0\nsacrifice_factor 1\n")
+               "machine_command_cost 2000000000\ndig_cost 10\nopen_cost 2\nlink_cost 1\ncreate_min_cost 10\ncreate_max_cost 505\nfind_money_chance 0\nsacrifice_adjust 0\nsacrifice_factor 1\n")
     server.start()
     wizard, joe, ann = players(server, "Joe", "Ann")
 
@@ -4011,6 +4134,7 @@ TESTS = {
     "ucall": test_ucall,
     "commandmemory": test_command_memory,
     "think": test_think,
+    "matching": test_matching,
     "nofx": test_nofx,
     "longvalues": test_long_values,
     "malformed": test_malformed,

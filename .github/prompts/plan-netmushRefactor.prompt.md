@@ -85,7 +85,7 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 | `perform_align` | `funstring_align.c` | 610 | terminé : 50 lignes et 10 petites fonctions, test `align` |
 | `handle_ucall` | `funvars_registers.c` | 590 | terminé : 60 lignes et 6 petites fonctions, test `ucall` |
 | `db_read_flatfile` | `db_flatfile.c` | 580 | terminé : 90 lignes et 10 petites fonctions, tests `oldformats` et `flatnumbers` |
-| `process_command` | `command_core.c` | 560 | à faire |
+| `process_command` | `command_core.c` | 560 | terminé : `execute_command()`, 50 lignes, et 20 petites fonctions, test `matching` |
 | `_notify_check_va` | `notify.c` | 540 | à faire |
 | `backup_mush` | `backup.c` | 480 | à faire |
 | `_eval_expand_percent` | `eval_subst.c` | 480 | à faire |
@@ -95,6 +95,8 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 | `list_memory` | `command_stats.c` | 440 | à faire |
 
 ## Trouvé en chemin, à corriger à part
+
+Les sorties de zone, décrites dans `help goto`, ne sont jamais trouvées : `match_zone_exit()` (`match.c`) cherche dans la zone du joueur, alors que seule une salle peut avoir une salle pour zone. Il faudrait chercher dans la zone du lieu.
 
 Le code inutilisé trouvé pendant les étapes 1 et 2 est retiré. Il reste des fonctions publiques que le serveur et ses modules n'appellent jamais, à examiner : `do_reverse()` (`fnhelper.c`), `tf_popen()` (`db_filehelpers.c`), `help_sw` (`nametabs.c`), `C_ANSI_RESET_SEQUENCE` (`ansi.c`), `bsd_sock_initialize()`, `bsd_dns_message_create_request()`, `bsd_io_chartable_init()`, `bsd_signal_disable()` et `bsd_signal_panic_check()`.
 

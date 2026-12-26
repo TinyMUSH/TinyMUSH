@@ -656,264 +656,261 @@ void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool
 	}
 }
 
-static void execute_command(dbref player, dbref cause, int interactive, char *command, char *preserve_cmd, char *args[], int nargs)
+/**
+ * @brief A command to execute, with what comes with it
+ */
+typedef struct
 {
-	dbref exit = NOTHING, aowner = NOTHING, parent = NOTHING;
-	CMDENT *cmdp = NULL;
-	MODULE *csm__mp = NULL;
-	NUMBERTAB *np = NULL;
-	int succ = 0, aflags = 0, alen = 0, i = 0, got_stop = 0, pcount = 0, retval = 0;
-	char *p = NULL, *q = NULL, *arg = NULL, *lcbuf = NULL, *slashp = NULL, *bp = NULL;
-	char *str = NULL, *evcmd = NULL, *gbuf = NULL, *gc = NULL, *pname = NULL, *lname = NULL;
+	dbref player;	   /*!< Object that executes the command */
+	dbref cause;	   /*!< Object that caused it */
+	int interactive;   /*!< Is the command typed by a player? */
+	char *command;	   /*!< Command, with its spaces compressed */
+	char *raw_command; /*!< Command as it was given */
+	char **args;	   /*!< Arguments */
+	int nargs;		   /*!< Number of arguments */
+} COMMAND_CALL;
 
-	if (!Good_obj(player))
-	{
-		log_write(LOG_BUGS, "CMD", "PLYR", "Bad player in process_command: %d", player);
-		return;
-	}
-
-	/* Make sure player isn't going or halted */
-	if (Going(player) || (Halted(player) && !((Typeof(player) == TYPE_PLAYER) && interactive)))
-	{
-		notify_check(Owner(player), Owner(player), MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Attempt to execute command by halted object #%d", player);
-		return;
-	}
-
-	pname = log_getname(player);
+/**
+ * @brief Log a command, with the name of the player and of the location
+ *
+ * @param key		Log key
+ * @param type		Secondary type of the message
+ * @param player	Object that executes the command
+ * @param command	Command
+ */
+static void log_command(int key, const char *type, dbref player, const char *command)
+{
+	char *pname = log_getname(player);
 
 	if ((mushconf.log_info & LOGOPT_LOC) && Has_location(player))
 	{
-		lname = log_getname(Location(player));
-		log_write(log_command_key(player), "CMD", Suspect(player) ? "SUSP" : "ALL", "%s in %s entered: %s", pname, lname, command);
+		char *lname = log_getname(Location(player));
+
+		log_write(key, "CMD", type, "%s in %s entered: %s", pname, lname, command);
 		XFREE(lname);
 	}
 	else
 	{
-		log_write(log_command_key(player), "CMD", Suspect(player) ? "SUSP" : "ALL", "%s entered: %s", pname, command);
+		log_write(key, "CMD", type, "%s entered: %s", pname, command);
 	}
 
 	XFREE(pname);
-	s_Accessed(player);
+}
 
-	/* Reset recursion and other limits. Baseline the CPU counter. */
-	mushstate.func_nest_lev = 0;
-	mushstate.func_invk_ctr = 0;
-	mushstate.f_limitmask = 0;
-	mushstate.ntfy_nest_lev = 0;
-	mushstate.lock_nest_lev = 0;
-
-	if (mushconf.func_cpu_lim > 0)
-	{
-		mushstate.cputime_base = clock();
-	}
-
+/**
+ * @brief Show a command to the owner of a VERBOSE object, and to God when it monitors
+ *
+ * @param player		Object that executes the command
+ * @param interactive	Is the command typed by a player?
+ * @param command		Command
+ */
+static void show_command(dbref player, int interactive, const char *command)
+{
 	if (Verbose(player))
 	{
+		dbref target = Owner(player);
+
 		if (H_Redirect(player))
 		{
-			np = (NUMBERTAB *)nhashfind(player, &mushstate.redir_htab);
+			NUMBERTAB *np = (NUMBERTAB *)nhashfind(player, &mushstate.redir_htab);
 
-			if (np)
-			{
-				notify_check(np->num, np->num, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s] %s", Name(player), command);
-			}
-			else
+			target = np ? np->num : NOTHING;
+
+			if (!np)
 			{
 				/* We have no pointer, we should have no flags. */
 				s_Flags3(player, Flags3(player) & ~HAS_REDIRECT);
 			}
 		}
-		else
+
+		if (target != NOTHING)
 		{
-			notify_check(Owner(player), Owner(player), MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s] %s", Name(player), command);
+			notify_check(target, target, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s] %s", Name(player), command);
 		}
 	}
 
 	/* NOTE THAT THIS WILL BREAK IF "GOD" IS NOT A DBREF. */
 	if (mushconf.control_flags & CF_GODMONITOR)
 	{
-		raw_notify(GOD, "%s(#%d)%c %s", Name(player), player, (interactive) ? '|' : ':', command);
+		raw_notify(GOD, "%s(#%d)%c %s", Name(player), player, interactive ? '|' : ':', command);
 	}
+}
 
-	/* Eat leading whitespace, and space-compress if configured */
-	command = (char *)skip_whitespace(command);
+/**
+ * @brief Replace each group of spaces by one space, and remove those at the end
+ *
+ * @param text Text to change
+ */
+static void compress_spaces(char *text)
+{
+	char *p = text, *q = text;
 
-	mushstate.debug_cmd = command;
-	mushstate.curr_cmd = preserve_cmd;
-
-	if (mushconf.space_compress)
+	while (*p)
 	{
-		p = q = command;
-
-		while (*p)
+		while (*p && !isspace(*p))
 		{
-			while (*p && !isspace(*p))
-			{
-				*q++ = *p++;
-			}
-
-			while (*p && isspace(*p))
-			{
-				p++;
-			}
-
-			if (*p)
-			{
-				*q++ = ' ';
-			}
+			*q++ = *p++;
 		}
 
-		*q = '\0';
-	}
-
-	/* Allow modules to intercept command strings. */
-	for (csm__mp = mushstate.modules_list, retval = 0; (csm__mp != NULL) && !retval; csm__mp = csm__mp->next)
-	{
-		if (csm__mp->process_command)
+		while (*p && isspace(*p))
 		{
-			retval = (*(csm__mp->process_command))(player, cause, interactive, command, args, nargs);
+			p++;
+		}
+
+		if (*p)
+		{
+			*q++ = ' ';
 		}
 	}
 
-	if (retval > 0)
+	*q = '\0';
+}
+
+/**
+ * @brief Run a hook of a command, if there is one
+ *
+ * @param call	Command being executed
+ * @param cmdp	Command that has the hook
+ * @param hook	Hook, can be NULL
+ */
+static void run_hook(const COMMAND_CALL *call, const CMDENT *cmdp, HOOKENT *hook)
+{
+	if (hook && !(cmdp->callseq & CS_ADDED))
 	{
-		return;
+		process_hook(hook, cmdp->callseq & (CS_PRESERVE | CS_PRIVATE), call->player, call->cause, call->args, call->nargs);
+	}
+}
+
+/**
+ * @brief Go through the exit that was just matched, if any
+ *
+ * @param call		Command being executed
+ * @param divest	Is it an exit of the master room or of a zone?
+ * @return true if there was an exit
+ */
+static bool use_matched_exit(const COMMAND_CALL *call, int divest)
+{
+	dbref exit = last_match_result();
+
+	if (exit == NOTHING)
+	{
+		return false;
 	}
 
-	/* Fast path: single-character lead-in commands */
-	int leadin_index = command[0] & 0xff;
-
-	if ((prefix_cmds[leadin_index] != NULL) && command[0])
+	if (mushconf.exit_calls_move)
 	{
-		process_cmdent(prefix_cmds[leadin_index], NULL, player, cause, interactive, command, command, args, nargs);
-		return;
-	}
+		CMDENT *cmdp = (CMDENT *)hashfind("goto", &mushstate.command_htab);
 
-	/* Check for the HOME command */
-	if (Has_location(player) && string_compare(command, "home") == 0)
-	{
-		if (((Fixed(player)) || (Fixed(Owner(player)))) && !(WizRoy(player)))
+		if (cmdp)
 		{
-			notify(player, mushconf.fixed_home_msg);
-			return;
-		}
+			char *buf = XMALLOC(LBUF_SIZE, "buf"), *bp = buf;
 
-		do_move(player, cause, 0, "home");
-		return;
+			XSAFELBSTR(cmdp->cmdname, buf, &bp);
+			XSAFELBCHR(' ', buf, &bp);
+			XSAFELBSTR(call->command, buf, &bp);
+			*bp = '\0';
+			process_cmdent(cmdp, NULL, call->player, call->cause, call->interactive, call->command, buf, call->args, call->nargs);
+			XFREE(buf);
+		}
+	}
+	else
+	{
+		run_hook(call, goto_cmdp, goto_cmdp->pre_hook);
+		move_exit(call->player, exit, divest, NOGO_MESSAGE, 0);
+		run_hook(call, goto_cmdp, goto_cmdp->post_hook);
 	}
 
+	return true;
+}
+
+/**
+ * @brief Try the command as "home"
+ *
+ * @param call Command being executed
+ * @return true if it is
+ */
+static bool try_home(const COMMAND_CALL *call)
+{
+	dbref player = call->player;
+
+	if (!Has_location(player) || string_compare(call->command, "home"))
+	{
+		return false;
+	}
+
+	if ((Fixed(player) || Fixed(Owner(player))) && !WizRoy(player))
+	{
+		notify(player, mushconf.fixed_home_msg);
+	}
+	else
+	{
+		do_move(player, call->cause, 0, "home");
+	}
+
+	return true;
+}
+
+/**
+ * @brief Try the command as an exit of the location, of its parents or of the master room
+ *
+ * @param call Command being executed
+ * @return true if it is
+ */
+static bool try_exits(const COMMAND_CALL *call)
+{
 	/* Only check for exits if we may use the goto command */
-	if (check_cmd_access(player, goto_cmdp, args, nargs))
+	if (!check_cmd_access(call->player, goto_cmdp, call->args, call->nargs))
 	{
-		/* Check for an exit name */
-		init_match_check_keys(player, command, TYPE_EXIT);
-		match_exit_with_parents();
-		exit = last_match_result();
-
-		if (exit != NOTHING)
-		{
-			if (mushconf.exit_calls_move)
-			{
-				cmdp = (CMDENT *)hashfind("goto", &mushstate.command_htab);
-
-				if (cmdp)
-				{
-					gbuf = XMALLOC(LBUF_SIZE, "gbuf");
-					gc = gbuf;
-					XSAFELBSTR(cmdp->cmdname, gbuf, &gc);
-					XSAFELBCHR(' ', gbuf, &gc);
-					XSAFELBSTR(command, gbuf, &gc);
-					*gc = '\0';
-					process_cmdent(cmdp, NULL, player, cause, interactive, command, gbuf, args, nargs);
-					XFREE(gbuf);
-				}
-			}
-			else
-			{
-				if ((goto_cmdp->pre_hook != NULL) && !(goto_cmdp->callseq & CS_ADDED))
-				{
-					process_hook(goto_cmdp->pre_hook, goto_cmdp->callseq & (CS_PRESERVE | CS_PRIVATE), player, cause, args, nargs);
-				}
-				move_exit(player, exit, 0, NOGO_MESSAGE, 0);
-				if ((goto_cmdp->post_hook != NULL) && !(goto_cmdp->callseq & CS_ADDED))
-				{
-					process_hook(goto_cmdp->post_hook, goto_cmdp->callseq & (CS_PRESERVE | CS_PRIVATE), player, cause, args, nargs);
-				}
-			}
-
-			return;
-		}
-
-		/* Check for an exit in the master room */
-		init_match_check_keys(player, command, TYPE_EXIT);
-		match_master_exit();
-		exit = last_match_result();
-
-		if (exit != NOTHING)
-		{
-			if (mushconf.exit_calls_move)
-			{
-				cmdp = (CMDENT *)hashfind("goto", &mushstate.command_htab);
-
-				if (cmdp)
-				{
-					gbuf = XMALLOC(LBUF_SIZE, "gbuf");
-					gc = gbuf;
-					XSAFELBSTR(cmdp->cmdname, gbuf, &gc);
-					XSAFELBCHR(' ', gbuf, &gc);
-					XSAFELBSTR(command, gbuf, &gc);
-					*gc = '\0';
-					process_cmdent(cmdp, NULL, player, cause, interactive, command, gbuf, args, nargs);
-					XFREE(gbuf);
-				}
-			}
-			else
-			{
-				if ((goto_cmdp->pre_hook != NULL) && !(goto_cmdp->callseq & CS_ADDED))
-				{
-					process_hook(goto_cmdp->pre_hook, goto_cmdp->callseq & (CS_PRESERVE | CS_PRIVATE), player, cause, args, nargs);
-				}
-				move_exit(player, exit, 1, NOGO_MESSAGE, 0);
-				if ((goto_cmdp->post_hook != NULL) && !(goto_cmdp->callseq & CS_ADDED))
-				{
-					process_hook(goto_cmdp->post_hook, goto_cmdp->callseq & (CS_PRESERVE | CS_PRIVATE), player, cause, args, nargs);
-				}
-			}
-
-			return;
-		}
+		return false;
 	}
 
-	/* Set up a lowercase command and an arg pointer for the hashed command check */
-	lcbuf = XMALLOC(LBUF_SIZE, "lcbuf");
+	init_match_check_keys(call->player, call->command, TYPE_EXIT);
+	match_exit_with_parents();
 
-	for (p = command, q = lcbuf; *p && !isspace(*p); p++, q++)
+	if (use_matched_exit(call, 0))
 	{
-		*q = tolower(*p);
+		return true;
 	}
 
-	*q++ = '\0';
+	init_match_check_keys(call->player, call->command, TYPE_EXIT);
+	match_master_exit();
+	return use_matched_exit(call, 1);
+}
 
-	p = (char *)skip_whitespace(p);
+/**
+ * @brief Try the command as a builtin command, or an alias of one
+ *
+ * @param call Command being executed
+ * @return true if it is
+ */
+static bool try_builtin(const COMMAND_CALL *call)
+{
+	char *name = XMALLOC(LBUF_SIZE, "name"), *arg = call->command, *q = name, *switches = NULL;
+	CMDENT *cmdp = NULL;
 
-	arg = p;
-
-	slashp = strchr(lcbuf, '/');
-
-	if (slashp)
+	while (*arg && !isspace(*arg))
 	{
-		*slashp++ = '\0';
+		*q++ = tolower(*arg++);
 	}
 
-	/* Check for a builtin command (or an alias of a builtin command) */
-	cmdp = (CMDENT *)hashfind(lcbuf, &mushstate.command_htab);
+	*q = '\0';
+	arg = (char *)skip_whitespace(arg);
+	switches = strchr(name, '/');
 
-	if (cmdp != NULL)
+	if (switches)
+	{
+		*switches++ = '\0';
+	}
+
+	cmdp = (CMDENT *)hashfind(name, &mushstate.command_htab);
+
+	if (cmdp)
 	{
 		if (mushconf.space_compress && (cmdp->callseq & CS_NOSQUISH))
 		{
-			XSTRCPY(command, preserve_cmd);
-			arg = command;
+			/* Take back the spaces of the argument */
+			XSTRCPY(call->command, call->raw_command);
+			arg = call->command;
 
 			while (*arg && !isspace(*arg))
 			{
@@ -926,267 +923,400 @@ static void execute_command(dbref player, dbref cause, int interactive, char *co
 			}
 		}
 
-		process_cmdent(cmdp, slashp, player, cause, interactive, arg, command, args, nargs);
-		XFREE(lcbuf);
-		return;
+		process_cmdent(cmdp, switches, call->player, call->cause, call->interactive, arg, call->command, call->args, call->nargs);
 	}
 
-	/* Check for enter and leave aliases, user-defined commands on the player, etc. */
-	str = evcmd = XMALLOC(LBUF_SIZE, "evcmd");
-	XSTRCPY(evcmd, command);
-	bp = lcbuf;
-	eval_expression_string(lcbuf, &bp, player, cause, cause, EV_EVAL | EV_FCHECK | EV_STRIP | EV_TOP, &str, args, nargs);
-	XFREE(evcmd);
-	succ = 0;
+	XFREE(name);
+	return cmdp != NULL;
+}
 
-	/* Idea for enter/leave aliases from R'nice\@TinyTIM */
-	if (Has_location(player) && Good_obj(Location(player)))
+/**
+ * @brief Tell if a text is one of the aliases in an attribute
+ *
+ * @param thing	Object that has the attribute
+ * @param attr	Attribute
+ * @param text	Text
+ * @return bool
+ */
+static bool is_alias(dbref thing, int attr, char *text)
+{
+	dbref aowner = NOTHING;
+	int aflags = 0, alen = 0;
+	char *aliases = atr_pget(thing, attr, &aowner, &aflags, &alen);
+	bool found = *aliases && matches_exit_from_list(text, aliases);
+
+	XFREE(aliases);
+	return found;
+}
+
+/**
+ * @brief Try the command as a leave alias of the location, or an enter alias of an object in it
+ *
+ * Idea from R'nice\@TinyTIM
+ *
+ * @param call Command being executed
+ * @param text Command, evaluated
+ * @return true if it is
+ */
+static bool try_move_aliases(const COMMAND_CALL *call, char *text)
+{
+	dbref player = call->player;
+
+	if (!Has_location(player) || !Good_obj(Location(player)))
 	{
-		/* Check for a leave alias, if permitted ('leave' command). */
-		if (check_cmd_access(player, leave_cmdp, args, nargs))
+		return false;
+	}
+
+	if (check_cmd_access(player, leave_cmdp, call->args, call->nargs) && is_alias(Location(player), A_LALIAS, text))
+	{
+		run_hook(call, leave_cmdp, leave_cmdp->pre_hook);
+		do_leave(player, player, 0);
+		run_hook(call, leave_cmdp, leave_cmdp->post_hook);
+		return true;
+	}
+
+	if (check_cmd_access(player, enter_cmdp, call->args, call->nargs))
+	{
+		for (dbref thing = Contents(Location(player)); (thing != NOTHING) && (Next(thing) != thing); thing = Next(thing))
 		{
-			p = atr_pget(Location(player), A_LALIAS, &aowner, &aflags, &alen);
-
-			if (*p)
+			if (is_alias(thing, A_EALIAS, text))
 			{
-				if (matches_exit_from_list(lcbuf, p))
-				{
-					XFREE(lcbuf);
-					XFREE(p);
-
-					if ((leave_cmdp->pre_hook != NULL) && !(leave_cmdp->callseq & CS_ADDED))
-					{
-						process_hook(leave_cmdp->pre_hook, leave_cmdp->callseq & (CS_PRESERVE | CS_PRIVATE), player, cause, args, nargs);
-					}
-
-					do_leave(player, player, 0);
-
-					if ((leave_cmdp->post_hook != NULL) && !(leave_cmdp->callseq & CS_ADDED))
-					{
-						process_hook(leave_cmdp->post_hook, leave_cmdp->callseq & (CS_PRESERVE | CS_PRIVATE), player, cause, args, nargs);
-					}
-
-					return;
-				}
-			}
-
-			XFREE(p);
-		}
-
-		/* Check for enter aliases, if permitted ('enter' command). */
-		if (check_cmd_access(player, enter_cmdp, args, nargs))
-		{
-			for (exit = Contents(Location(player)); (exit != NOTHING) && (Next(exit) != exit); exit = Next(exit))
-			{
-				p = atr_pget(exit, A_EALIAS, &aowner, &aflags, &alen);
-
-				if (*p)
-				{
-					if (matches_exit_from_list(lcbuf, p))
-					{
-						XFREE(lcbuf);
-						XFREE(p);
-						if ((enter_cmdp->pre_hook != NULL) && !(enter_cmdp->callseq & CS_ADDED))
-						{
-							process_hook(enter_cmdp->pre_hook, enter_cmdp->callseq & (CS_PRESERVE | CS_PRIVATE), player, cause, args, nargs);
-						}
-						do_enter_internal(player, exit, 0);
-						if ((enter_cmdp->post_hook != NULL) && !(enter_cmdp->callseq & CS_ADDED))
-						{
-							process_hook(enter_cmdp->post_hook, enter_cmdp->callseq & (CS_PRESERVE | CS_PRIVATE), player, cause, args, nargs);
-						}
-						return;
-					}
-				}
-
-				XFREE(p);
+				run_hook(call, enter_cmdp, enter_cmdp->pre_hook);
+				do_enter_internal(player, thing, 0);
+				run_hook(call, enter_cmdp, enter_cmdp->post_hook);
+				return true;
 			}
 		}
 	}
 
-	/* At each of the following stages, we check to make sure that we haven't hit a match on a STOP-set object. */
-	got_stop = 0;
+	return false;
+}
 
-	/* Check for $-command matches on me */
-	if (mushconf.match_mine)
+/**
+ * @brief Try the $-commands of an object
+ *
+ * @param call			Command being executed
+ * @param text			Command, evaluated
+ * @param thing			Object
+ * @param check_parent	Look at its parents too?
+ * @return Positive if a command matched
+ */
+static int match_object(const COMMAND_CALL *call, char *text, dbref thing, int check_parent)
+{
+	return atr_match(thing, call->player, AMATCH_CMD, text, call->raw_command, check_parent);
+}
+
+/**
+ * @brief Try the $-commands of the objects in another one
+ *
+ * @param call			Command being executed
+ * @param text			Command, evaluated
+ * @param container		Object that contains the others
+ * @param check_parent	Look at their parents too?
+ * @param stop			Set to 1 if the object that matched has the flag STOP
+ * @return 1 if a command matched
+ */
+static int match_contents(const COMMAND_CALL *call, char *text, dbref container, int check_parent, int *stop)
+{
+	return list_check(Contents(container), call->player, AMATCH_CMD, text, call->raw_command, check_parent, stop);
+}
+
+/**
+ * @brief Try the $-commands of the objects in the parents of an object that are zones
+ *
+ * @param call			Command being executed
+ * @param text			Command, evaluated
+ * @param thing			Object
+ * @param check_parent	Look at the parents of these objects too?
+ * @param stop			Set to 1 if the object that matched has the flag STOP
+ * @return 1 if a command matched
+ */
+static int match_parent_zones(const COMMAND_CALL *call, char *text, dbref thing, int check_parent, int *stop)
+{
+	dbref parent = Parent(thing);
+	int succ = 0;
+
+	for (int count = 0; !succ && !*stop && Good_obj(parent) && ParentZone(parent) && (count < mushconf.parent_nest_lim); count++)
 	{
-		if (((Typeof(player) != TYPE_PLAYER) || mushconf.match_mine_pl) && (atr_match(player, player, AMATCH_CMD, lcbuf, preserve_cmd, 1) > 0))
+		if (Has_contents(parent))
+		{
+			succ = match_contents(call, text, parent, check_parent, stop);
+		}
+
+		parent = Parent(parent);
+	}
+
+	return succ;
+}
+
+/**
+ * @brief Try the $-commands of the player, of what is around, and of the inventory
+ *
+ * @param call	Command being executed
+ * @param text	Command, evaluated
+ * @param stop	Set to 1 if the object that matched has the flag STOP
+ * @return Number of matches
+ */
+static int match_nearby(const COMMAND_CALL *call, char *text, int *stop)
+{
+	dbref player = call->player;
+	int succ = 0;
+
+	if (mushconf.match_mine && ((Typeof(player) != TYPE_PLAYER) || mushconf.match_mine_pl) && (match_object(call, text, player, 1) > 0))
+	{
+		succ++;
+		*stop = Stop_Match(player);
+	}
+
+	if (!*stop && Has_location(player))
+	{
+		succ += match_contents(call, text, Location(player), 1, stop);
+
+		if (!*stop && (match_object(call, text, Location(player), 1) > 0))
 		{
 			succ++;
-			got_stop = Stop_Match(player);
+			*stop = Stop_Match(Location(player));
 		}
 	}
 
-	/* Check for $-command matches on nearby things and on my room */
-	if (!got_stop && Has_location(player))
+	if (!*stop && Has_contents(player))
 	{
-		succ += list_check(Contents(Location(player)), player, AMATCH_CMD, lcbuf, preserve_cmd, 1, &got_stop);
-
-		if (!got_stop && atr_match(Location(player), player, AMATCH_CMD, lcbuf, preserve_cmd, 1) > 0)
-		{
-			succ++;
-			got_stop = Stop_Match(Location(player));
-		}
+		succ += match_contents(call, text, player, 1, stop);
 	}
 
-	/* Check for $-command matches in my inventory */
-	if (!got_stop && Has_contents(player))
-		succ += list_check(Contents(player), player, AMATCH_CMD, lcbuf, preserve_cmd, 1, &got_stop);
+	return succ;
+}
 
-	if (Has_location(player) && Good_obj(Location(player)))
+/**
+ * @brief Try the zone of the location: its exits and the $-commands of its contents if
+ *        it is a room, or its own $-commands
+ *
+ * @note match_zone_exit() looks at the zone of the player, which cannot be a room:
+ *       for now, no exit is found.
+ *
+ * @param call	Command being executed
+ * @param text	Command, evaluated
+ * @param stop	Set to 1 if the object that matched has the flag STOP
+ * @return Not 0 if something matched
+ */
+static int match_location_zone(const COMMAND_CALL *call, char *text, int *stop)
+{
+	dbref player = call->player, zone = Zone(Location(player));
+
+	if (Typeof(zone) != TYPE_ROOM)
+	{
+		return *stop ? 0 : match_object(call, text, zone, 1);
+	}
+
+	if (Location(player) == Zone(player))
+	{
+		return 0;
+	}
+
+	init_match_check_keys(player, call->command, TYPE_EXIT);
+	match_zone_exit();
+
+	if (use_matched_exit(call, 1))
+	{
+		return 1;
+	}
+
+	return *stop ? 0 : match_contents(call, text, Zone(Location(player)), 1, stop);
+}
+
+/**
+ * @brief Try the $-commands: nearby, then in the parents and zones, then in the master room
+ *
+ * After each match on an object that has the flag STOP, the search ends.
+ *
+ * @param call Command being executed
+ * @param text Command, evaluated
+ * @return true if something matched
+ */
+static bool try_softcode(const COMMAND_CALL *call, char *text)
+{
+	dbref player = call->player;
+	int stop = 0, succ = match_nearby(call, text, &stop);
+	bool located = Has_location(player) && Good_obj(Location(player));
+
+	if (located)
 	{
 		/* 2.2 style location */
 		if (!succ && mushconf.local_masters)
 		{
-			pcount = 0;
-			parent = Parent(Location(player));
-
-			while (!succ && !got_stop && Good_obj(parent) && ParentZone(parent) && (pcount < mushconf.parent_nest_lim))
-			{
-				if (Has_contents(parent))
-				{
-					succ += list_check(Contents(parent), player, AMATCH_CMD, lcbuf, preserve_cmd, mushconf.match_zone_parents, &got_stop);
-				}
-
-				parent = Parent(parent);
-				pcount++;
-			}
+			succ = match_parent_zones(call, text, Location(player), mushconf.match_zone_parents, &stop);
 		}
 
 		/* MUX style location */
-		if ((!succ) && mushconf.have_zones && (Zone(Location(player)) != NOTHING))
+		if (!succ && mushconf.have_zones && (Zone(Location(player)) != NOTHING))
 		{
-			if (Typeof(Zone(Location(player))) == TYPE_ROOM)
-			{
-				if (Location(player) != Zone(player))
-				{
-					init_match_check_keys(player, command, TYPE_EXIT);
-					match_zone_exit();
-					exit = last_match_result();
-
-					if (exit != NOTHING)
-					{
-						if (mushconf.exit_calls_move)
-						{
-							cmdp = (CMDENT *)hashfind("goto", &mushstate.command_htab);
-
-							if (cmdp)
-							{
-								gbuf = XMALLOC(LBUF_SIZE, "gbuf");
-								gc = gbuf;
-								XSAFELBSTR(cmdp->cmdname, gbuf, &gc);
-								XSAFELBCHR(' ', gbuf, &gc);
-								XSAFELBSTR(command, gbuf, &gc);
-								*gc = '\0';
-								process_cmdent(cmdp, NULL, player, cause, interactive, command, gbuf, args, nargs);
-								XFREE(gbuf);
-							}
-						}
-						else
-						{
-							if ((goto_cmdp->pre_hook != NULL) && !(goto_cmdp->callseq & CS_ADDED))
-							{
-								process_hook(goto_cmdp->pre_hook, goto_cmdp->callseq & (CS_PRESERVE | CS_PRIVATE), player, cause, args, nargs);
-							}
-							move_exit(player, exit, 1, NOGO_MESSAGE, 0);
-							if ((goto_cmdp->post_hook != NULL) && !(goto_cmdp->callseq & CS_ADDED))
-							{
-								process_hook(goto_cmdp->post_hook, goto_cmdp->callseq & (CS_PRESERVE | CS_PRIVATE), player, cause, args, nargs);
-							}
-						}
-
-						return;
-					}
-
-					if (!got_stop)
-					{
-						succ += list_check(Contents(Zone(Location(player))), player, AMATCH_CMD, lcbuf, preserve_cmd, 1, &got_stop);
-					}
-				}
-			}
-			else if (!got_stop && !succ && mushconf.have_zones && (Zone(Location(player)) != NOTHING))
-			{
-				succ += atr_match(Zone(Location(player)), player, AMATCH_CMD, lcbuf, preserve_cmd, 1);
-			}
+			succ = match_location_zone(call, text, &stop);
 		}
 	}
 
 	/* 2.2 style player */
-	if (!succ && mushconf.local_masters)
+	if (!succ && mushconf.local_masters && (!located || ((Parent(player) != Location(player)) && (Parent(player) != Parent(Location(player))))))
 	{
-		parent = Parent(player);
-
-		if (!Has_location(player) || !Good_obj(Location(player)) || ((parent != Location(player)) && (parent != Parent(Location(player)))))
-		{
-			pcount = 0;
-
-			while (!succ && !got_stop && Good_obj(parent) && ParentZone(parent) && (pcount < mushconf.parent_nest_lim))
-			{
-				if (Has_contents(parent))
-				{
-					succ += list_check(Contents(parent), player, AMATCH_CMD, lcbuf, preserve_cmd, 0, &got_stop);
-				}
-
-				parent = Parent(parent);
-				pcount++;
-			}
-		}
+		succ = match_parent_zones(call, text, player, 0, &stop);
 	}
 
 	/* MUX style player */
-	if (!got_stop && !succ && mushconf.have_zones && (Zone(player) != NOTHING) && (!Has_location(player) || !Good_obj(Location(player)) || (Zone(Location(player)) != Zone(player))))
+	if (!stop && !succ && mushconf.have_zones && (Zone(player) != NOTHING) && (!located || (Zone(Location(player)) != Zone(player))))
 	{
-		succ += atr_match(Zone(player), player, AMATCH_CMD, lcbuf, preserve_cmd, 1);
+		succ = match_object(call, text, Zone(player), 1);
 	}
 
 	/* If we didn't find anything, try in the master room */
-	if (!got_stop && !succ)
+	if (!stop && !succ && Good_loc(mushconf.master_room))
 	{
-		if (Good_loc(mushconf.master_room))
-		{
-			succ += list_check(Contents(mushconf.master_room), player, AMATCH_CMD, lcbuf, preserve_cmd, 0, &got_stop);
+		succ = match_contents(call, text, mushconf.master_room, 0, &stop);
 
-			if (!got_stop && atr_match(mushconf.master_room, player, AMATCH_CMD, lcbuf, preserve_cmd, 0) > 0)
-			{
-				succ++;
-			}
+		if (!stop && (match_object(call, text, mushconf.master_room, 0) > 0))
+		{
+			succ++;
 		}
 	}
 
-	/* Allow modules to intercept, if still no match. */
-	if (!succ)
+	return succ != 0;
+}
+
+/**
+ * @brief Let the modules look at a command before anything else
+ *
+ * @param call Command being executed
+ * @return true if one of them handled it
+ */
+static bool try_modules(const COMMAND_CALL *call)
+{
+	int handled = 0;
+
+	for (MODULE *mp = mushstate.modules_list; mp && !handled; mp = mp->next)
 	{
-		for (csm__mp = mushstate.modules_list, succ = 0; (csm__mp != NULL) && !succ; csm__mp = csm__mp->next)
+		if (mp->process_command)
 		{
-			if (csm__mp->process_no_match)
-			{
-				succ = (*(csm__mp->process_no_match))(player, cause, interactive, lcbuf, preserve_cmd, args, nargs);
-			}
+			handled = (*(mp->process_command))(call->player, call->cause, call->interactive, call->command, call->args, call->nargs);
 		}
 	}
 
-	XFREE(lcbuf);
+	return handled > 0;
+}
+
+/**
+ * @brief Let the modules handle a command that nothing matched
+ *
+ * @param call Command being executed
+ * @param text Command, evaluated
+ * @return true if one of them handled it
+ */
+static bool try_modules_no_match(const COMMAND_CALL *call, char *text)
+{
+	int handled = 0;
+
+	for (MODULE *mp = mushstate.modules_list; mp && !handled; mp = mp->next)
+	{
+		if (mp->process_no_match)
+		{
+			handled = (*(mp->process_no_match))(call->player, call->cause, call->interactive, text, call->raw_command, call->args, call->nargs);
+		}
+	}
+
+	return handled != 0;
+}
+
+/**
+ * @brief Try the evaluated command as an alias, a $-command, or a command of a module
+ *
+ * @param call Command being executed
+ * @return true if something matched
+ */
+static bool try_evaluated(const COMMAND_CALL *call)
+{
+	char *text = XMALLOC(LBUF_SIZE, "text"), *bp = text;
+	char *command = XMALLOC(LBUF_SIZE, "command"), *str = command;
+	bool found = false;
+
+	XSTRCPY(command, call->command);
+	eval_expression_string(text, &bp, call->player, call->cause, call->cause, EV_EVAL | EV_FCHECK | EV_STRIP | EV_TOP, &str, call->args, call->nargs);
+	XFREE(command);
+	found = try_move_aliases(call, text) || try_softcode(call, text) || try_modules_no_match(call, text);
+	XFREE(text);
+	return found;
+}
+
+/**
+ * @brief Reset the limits of recursion and time, for a new command
+ */
+static void reset_limits(void)
+{
+	mushstate.func_nest_lev = 0;
+	mushstate.func_invk_ctr = 0;
+	mushstate.f_limitmask = 0;
+	mushstate.ntfy_nest_lev = 0;
+	mushstate.lock_nest_lev = 0;
+
+	if (mushconf.func_cpu_lim > 0)
+	{
+		mushstate.cputime_base = clock();
+	}
+}
+
+/**
+ * @brief Execute a command
+ *
+ * @param call Command to execute
+ */
+static void execute_command(COMMAND_CALL *call)
+{
+	dbref player = call->player;
+
+	if (!Good_obj(player))
+	{
+		log_write(LOG_BUGS, "CMD", "PLYR", "Bad player in process_command: %d", player);
+		return;
+	}
+
+	/* Make sure player isn't going or halted */
+	if (Going(player) || (Halted(player) && !((Typeof(player) == TYPE_PLAYER) && call->interactive)))
+	{
+		notify_check(Owner(player), Owner(player), MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Attempt to execute command by halted object #%d", player);
+		return;
+	}
+
+	log_command(log_command_key(player), Suspect(player) ? "SUSP" : "ALL", player, call->command);
+	s_Accessed(player);
+	reset_limits();
+	show_command(player, call->interactive, call->command);
+
+	/* Eat leading whitespace, and space-compress if configured */
+	call->command = (char *)skip_whitespace(call->command);
+	mushstate.debug_cmd = call->command;
+	mushstate.curr_cmd = call->raw_command;
+
+	if (mushconf.space_compress)
+	{
+		compress_spaces(call->command);
+	}
+
+	if (try_modules(call))
+	{
+		return;
+	}
+
+	/* Fast path: single-character lead-in commands */
+	if (call->command[0] && prefix_cmds[call->command[0] & 0xff])
+	{
+		process_cmdent(prefix_cmds[call->command[0] & 0xff], NULL, player, call->cause, call->interactive, call->command, call->command, call->args, call->nargs);
+		return;
+	}
+
+	if (try_home(call) || try_exits(call) || try_builtin(call) || try_evaluated(call))
+	{
+		return;
+	}
 
 	/* If we still didn't find anything, tell how to get help. */
-	if (!succ)
-	{
-		notify(player, mushconf.huh_msg);
-		pname = log_getname(player);
-
-		if ((mushconf.log_info & LOGOPT_LOC) && Has_location(player))
-		{
-			lname = log_getname(Location(player));
-			log_write(LOG_BADCOMMANDS, "CMD", "BAD", "%s in %s entered: %s", pname, lname, command);
-			XFREE(lname);
-		}
-		else
-		{
-			log_write(LOG_BADCOMMANDS, "CMD", "BAD", "%s entered: %s", pname, command);
-		}
-
-		XFREE(pname);
-	}
-
+	notify(player, mushconf.huh_msg);
+	log_command(LOG_BADCOMMANDS, "BAD", player, call->command);
 }
 
 /**
@@ -1217,7 +1347,7 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 	{
 		mushstate.cmd_invk_ctr++;
 		mushstate.debug_cmd = (char *)"< process_command >";
-		execute_command(player, cause, interactive, command, preserve_cmd, args, nargs);
+		execute_command(&(COMMAND_CALL){player, cause, interactive, command, preserve_cmd, args, nargs});
 		mushstate.debug_cmd = debug_cmd;
 		mushstate.curr_cmd = curr_cmd;
 	}
