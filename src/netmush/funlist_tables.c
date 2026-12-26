@@ -763,6 +763,21 @@ void fun_table(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	}
 
 	n_columns = (int)(line_length / (field_width + field_sep_width));
+
+	/**
+	 * A long separator can leave no room for a column: without this, the list
+	 * would never end. There cannot be more words than LBUF_SIZE / 2 either.
+	 *
+	 */
+	if (n_columns < 1)
+	{
+		n_columns = 1;
+	}
+	else if (n_columns > LBUF_SIZE / 2)
+	{
+		n_columns = LBUF_SIZE / 2;
+	}
+
 	col_widths = (int *)XCALLOC(n_columns, sizeof(int), "col_widths");
 
 	for (i = 0; i < n_columns; i++)

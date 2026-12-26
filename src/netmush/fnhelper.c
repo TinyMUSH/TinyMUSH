@@ -606,7 +606,7 @@ int delim_check(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		}
 		else if (dflags & DELIM_STRING)
 		{
-			if (tlen > MAX_DELIM_LEN)
+			if (tlen >= MAX_DELIM_LEN)
 			{
 				XSAFELBSTR("#-1 SEPARATOR TOO LONG", buff, bufc);
 				sep->len = 0;

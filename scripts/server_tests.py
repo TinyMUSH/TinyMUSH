@@ -1269,6 +1269,31 @@ def test_small_settings(new_server, checks):
         server.stop()
 
 
+def test_function_limits(new_server, checks):
+    """Arguments that made table() endless, or wrote after the end of a separator."""
+    server = new_server("limits", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    for call, expected in (("table(a b c,10,5,,@@)", "a\nb\nc"), ("table(abc de,1,2,,%b|%b)", "a\nd"), ("table(a b c,1,2147483647,,|)", "a|b|c"),
+                           ("table(a b c,,2147483647,,|)", "a|b|c")):
+        found = joe.run(f"think <[{call}]>").rsplit("<done", 1)[0].replace("\r", "").strip("\n")
+        found = "\n".join(line.rstrip() for line in found.strip("<>").split("\n"))
+        checks.check(call, found == expected, repr(found[:200]))
+
+    # The longest separator has 127 characters
+    for call in ("insert(a b,1,x,{})", "table(a b,1,9,,{})", "iter(a b,##,,{})", "splice(a b,c d,a,{})", "setunion(a b,c d,,{})"):
+        for size in (126, 127, 128, 129, 5000):
+            found = joe.run(f"think <[{call.format('s' * size)}]>")
+            checks.check(f"{call[:12]} separator of {size}", ("SEPARATOR TOO LONG" in found or "ONE CHARACTER" in found) == (size > 127), repr(found[:120]))
+
+    checks.check("still the same server", server.process.poll() is None)
+    wizard.close()
+    joe.close()
+    server.stop()
+
+
 def test_long_attributes(new_server, checks):
     """examine shows the whole text of an attribute."""
     server = new_server("longattrs")
@@ -5476,6 +5501,7 @@ TESTS = {
     "setcopy": test_set_copy,
     "smallsettings": test_small_settings,
     "longattributes": test_long_attributes,
+    "functionlimits": test_function_limits,
     "substitutions": test_substitutions,
     "percentcolors": test_percent_colors,
     "align": test_align,
