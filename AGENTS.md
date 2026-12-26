@@ -37,7 +37,7 @@ python3 scripts/server_tests.py game --only regression
 These commands install to `game/`. To leave this directory alone, build in a copy of the source. [server-tests.yml](.github/workflows/server-tests.yml) has the options of the three builds to test: AddressSanitizer with LMDB, Release with LMDB, Debug with GDBM.
 
 - The tests run on copies of the game. **Never run commands on the game itself, delete its directory, or stop a `netmush` that you did not start.** It may be in use.
-- Two runs at the same time need different ports: `--port 21000`, `--port 22000`...
+- Each test uses 20 ports. Two runs at the same time need ranges that do not overlap: `--port 21000`, `--port 23000`...
 - A new test must be added to the `TESTS` table, under a name that is not already used.
 - The answer of a `$` command comes from the queue: wait for its text, not only for the end of the command.
 - Put builds and test files on a disk, not in a `/tmp` that is in memory. Try huge sizes only with a memory limit (`ulimit -v`, which does not work with AddressSanitizer).
@@ -48,8 +48,8 @@ The server runs from the `game/` directory. `./netmush` goes to the background, 
 
 Tests written by hand only find what their author thought of. These methods found most of the recent bugs:
 
-- **Compare two servers with random commands**: the old and the new one after a refactoring, or TinyMUSH 3 and this one. Keep the seed, so that you can repeat a run.
-- **Call functions at random on the AddressSanitizer build**, nested, with long texts, colors, empty arguments and extreme numbers. Look for memory errors, but also for a server that stops answering or uses too much memory.
+- **Compare two servers with random commands**: the old and the new one after a refactoring, or TinyMUSH 3 and this one. Keep the seed, so that you can repeat a run. Set the `ANSI` flag on both sides: a hidden color code makes a text different from itself.
+- **Call functions at random on the AddressSanitizer build**, nested, with long texts, colors, empty arguments and extreme numbers. Look for memory errors, but also for a server that stops answering or uses too much memory. `-ftrivial-auto-var-init=pattern` fills the local variables that are not initialized, so that these errors no longer depend on chance.
 - **Run the examples of the help** and compare the answers.
 
 Run TinyMUSH 3 only on an isolated network: it has known flaws and a default password.
