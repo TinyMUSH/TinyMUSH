@@ -26,620 +26,471 @@ static const ColorState color_normal = {
 	.foreground = {.is_set = ColorStatusReset},
 	.background = {.is_set = ColorStatusReset}};
 
+/**
+ * @brief A place in the text of a column
+ */
+typedef struct
+{
+	char *text;		  /*!< Pointer in the text, or NULL */
+	ColorState color; /*!< Color of the text there */
+	int width;		  /*!< Number of visible characters before it */
+} ALIGN_MARK;
+
+/**
+ * @brief A column, and how much of its text is already written
+ */
+typedef struct
+{
+	int width;			   /*!< Width, or 0 once merged with another column */
+	int just;			   /*!< JUST_* flags */
+	bool done;			   /*!< All the text was written at least once */
+	char *data;			   /*!< Whole text */
+	ALIGN_MARK line_start; /*!< Start of the current line */
+	ALIGN_MARK line_end;   /*!< End of the words that fit on this line */
+	ALIGN_MARK word_start; /*!< Start of the last word read */
+	ALIGN_MARK word_end;   /*!< End of the last word read */
+} ALIGN_COLUMN;
+
+/**
+ * @brief The columns of a call to align() or lalign()
+ */
+typedef struct
+{
+	ALIGN_COLUMN *columns;
+	int count;		   /*!< Number of columns */
+	int done;		   /*!< Number of columns whose text was all written */
+	int merge_right;   /*!< Width that the next column takes over from the previous one */
+	int separator_len; /*!< Length of the separator between columns */
+	char fill;		   /*!< Character that fills the columns */
+} ALIGN_LAYOUT;
+
+/**
+ * @brief Go back to the start of the text of a column
+ */
+static void align_rewind(ALIGN_COLUMN *column)
+{
+	const ALIGN_MARK nowhere = {NULL, color_normal, 0};
+
+	column->line_start = column->line_end = column->word_start = column->word_end = nowhere;
+	column->word_end.text = column->data;
+}
+
+/**
+ * @brief Read the width, justification and runout of a column, such as ">10."
+ *
+ * @param spec Text to read
+ * @param column Column to set up
+ * @return NULL, or the error message
+ */
+static const char *align_parse_column(const char *spec, ALIGN_COLUMN *column)
+{
+	column->just = JUST_LEFT;
+
+	switch (*spec)
+	{
+	case '>':
+		column->just = JUST_RIGHT;
+		spec++;
+		break;
+
+	case '-':
+		column->just = JUST_CENTER;
+		spec++;
+		break;
+
+	case '<':
+		spec++;
+		break;
+	}
+
+	for (column->width = 0; isdigit((unsigned char)*spec); spec++)
+	{
+		column->width = column->width * 10 + (*spec - '0');
+	}
+
+	if (column->width < 1)
+	{
+		return "#-1 INVALID COLUMN WIDTH";
+	}
+
+	switch (*spec)
+	{
+	case '.':
+		column->just |= JUST_REPEAT;
+		spec++;
+		break;
+
+	case '`':
+		column->just |= JUST_COALEFT;
+		spec++;
+		break;
+
+	case '\'':
+		column->just |= JUST_COARIGHT;
+		spec++;
+		break;
+	}
+
+	return *spec ? "#1 INVALID ALIGN STRING" : NULL;
+}
+
+/**
+ * @brief Write the fill character, within the limits of the buffer
+ *
+ * @param count How many times. Nothing is written if it is negative.
+ */
+static void align_fill(const ALIGN_LAYOUT *layout, int count, char *buff, char **bufc)
+{
+	int max = LBUF_SIZE - 1 - (*bufc - buff);
+
+	if (count > max)
+	{
+		count = max;
+	}
+
+	if (count > 0)
+	{
+		XMEMSET(*bufc, layout->fill, count);
+		*bufc += count;
+		**bufc = '\0';
+	}
+}
+
+/**
+ * @brief The text of a column is finished: merge it with another one if it asks for it
+ *
+ * @param layout All the columns
+ * @param i Number of the column
+ */
+static void align_finish_column(ALIGN_LAYOUT *layout, int i)
+{
+	ALIGN_COLUMN *column = &layout->columns[i];
+
+	/* A column that repeats comes here several times */
+	if (!column->done)
+	{
+		layout->done++;
+		column->done = true;
+	}
+
+	if ((column->just & JUST_COALEFT) && i > 0)
+	{
+		/* The column on the left may be merged too: find the next one */
+		int left = i - 1;
+
+		while (left > 0 && layout->columns[left].width == 0)
+		{
+			left--;
+		}
+
+		layout->columns[left].width += column->width + layout->separator_len;
+		column->width = 0;
+	}
+	else if ((column->just & JUST_COARIGHT) && i + 1 < layout->count)
+	{
+		/* The next column still has its own width on this line */
+		layout->merge_right = column->width;
+		column->width = 0;
+	}
+}
+
+/**
+ * @brief Move word_start to the first word after word_end, to a newline, or to the end of the text
+ */
+static void align_find_word_start(ALIGN_COLUMN *column)
+{
+	ALIGN_MARK *mark = &column->word_start;
+
+	for (*mark = column->word_end; *mark->text; ++mark->text)
+	{
+		switch (*mark->text)
+		{
+		case C_ANSI_ESC:
+			consume_ansi_sequence_state(&mark->text, &mark->color);
+			--mark->text;
+			continue;
+
+		case '\t':
+		case '\r':
+			*mark->text = ' ';
+			++mark->width;
+			continue;
+
+		case ' ':
+			++mark->width;
+			continue;
+
+		case BEEP_CHAR:
+			continue;
+		}
+
+		return;
+	}
+}
+
+/**
+ * @brief Move word_end to the end of the word at word_start. A word longer than the column is cut.
+ *
+ * @param width Width of the column on this line
+ */
+static void align_find_word_end(ALIGN_COLUMN *column, int width)
+{
+	ALIGN_MARK *mark = &column->word_end;
+
+	for (*mark = column->word_start; *mark->text; ++mark->text)
+	{
+		switch (*mark->text)
+		{
+		case C_ANSI_ESC:
+			consume_ansi_sequence_state(&mark->text, &mark->color);
+			--mark->text;
+			continue;
+
+		case '\r':
+		case '\t':
+			*mark->text = ' ';
+			return;
+
+		case ' ':
+		case '\n':
+			return;
+
+		case BEEP_CHAR:
+			continue;
+		}
+
+		if (mark->width - column->word_start.width == width)
+		{
+			return;
+		}
+
+		++mark->width;
+	}
+}
+
+/**
+ * @brief Find which words of a column fit on the next line, from line_start to line_end
+ *
+ * @param layout All the columns
+ * @param i Number of the column
+ * @param width Width of the column on this line
+ */
+static void align_find_line(ALIGN_LAYOUT *layout, int i, int width)
+{
+	ALIGN_COLUMN *column = &layout->columns[i];
+
+	do
+	{
+		align_find_word_start(column);
+
+		if (!*column->word_start.text && column->line_start.text == NULL)
+		{
+			/* Nothing left to write */
+			align_finish_column(layout, i);
+			break;
+		}
+
+		if (column->line_start.text == NULL)
+		{
+			/* Keep the spaces that start the text or follow a newline, not those where a line was cut */
+			bool indented = column->word_end.text == column->data || column->word_end.text[-1] == '\n';
+			column->line_start = indented ? column->word_end : column->word_start;
+		}
+
+		if (*column->word_start.text == '\n')
+		{
+			column->word_end = column->word_start;
+			break;
+		}
+
+		align_find_word_end(column, width);
+
+		if (column->word_end.width - column->line_start.width > width)
+		{
+			break;
+		}
+
+		/* It fits: go on, unless the text or the line stops here */
+		column->line_end = column->word_end;
+	} while (*column->word_end.text && *column->word_end.text != '\n');
+
+	if (column->line_end.text == NULL)
+	{
+		/* A blank line, or no word fits */
+		column->line_end = column->word_start;
+	}
+}
+
+/**
+ * @brief Write the current line of a column, with its colors and justification
+ *
+ * @param layout All the columns
+ * @param i Number of the column
+ * @param width Width of the column on this line
+ */
+static void align_print_line(const ALIGN_LAYOUT *layout, int i, int width, char *buff, char **bufc)
+{
+	const ALIGN_COLUMN *column = &layout->columns[i];
+	const ALIGN_MARK *start = &column->line_start, *end = &column->line_end;
+	int length = end->width - start->width;
+	int before = 0;
+
+	if (column->just & JUST_RIGHT)
+	{
+		before = width - length;
+	}
+	else if (column->just & JUST_CENTER)
+	{
+		before = (int)((width / 2) - (length / 2) + .5);
+	}
+
+	align_fill(layout, before, buff, bufc);
+
+	char *color = ansi_transition_colorstate(color_normal, start->color, ColorTypeTrueColor, false);
+	XSAFELBSTR(color, buff, bufc);
+	XFREE(color);
+	XSAFESTRNCAT(buff, bufc, start->text, end->text - start->text, LBUF_SIZE);
+	color = ansi_transition_colorstate(end->color, color_normal, ColorTypeTrueColor, false);
+	XSAFELBSTR(color, buff, bufc);
+	XFREE(color);
+
+	if (!(column->just & JUST_RIGHT))
+	{
+		align_fill(layout, width - before - length, buff, bufc);
+	}
+}
+
+/**
+ * @brief Prepare the line that follows the one just written
+ *
+ * @param layout All the columns
+ * @param i Number of the column
+ */
+static void align_next_line(ALIGN_LAYOUT *layout, int i)
+{
+	ALIGN_COLUMN *column = &layout->columns[i];
+
+	if (!*column->line_end.text)
+	{
+		align_finish_column(layout, i);
+
+		if (column->just & JUST_REPEAT)
+		{
+			align_rewind(column);
+		}
+	}
+	else if (*column->word_end.text == '\n' && column->word_start.text == column->word_end.text)
+	{
+		/* This newline is done, and there is no new word yet */
+		++column->word_end.text;
+		column->line_start.text = column->line_end.text = NULL;
+	}
+	else if (column->line_start.text == column->word_start.text)
+	{
+		/* No new word yet */
+		column->line_start.text = column->line_end.text = NULL;
+	}
+	else
+	{
+		/* The last word did not fit: it starts the next line */
+		column->line_start = column->word_start;
+		column->line_end = column->word_end;
+	}
+}
+
+/**
+ * @brief Write one line of a column
+ *
+ * @param layout All the columns
+ * @param i Number of the column, which must not be merged
+ */
+static void align_write_column(ALIGN_LAYOUT *layout, int i, char *buff, char **bufc)
+{
+	ALIGN_COLUMN *column = &layout->columns[i];
+	int width = column->width; /* On this line, even if a column is merged with it now */
+
+	if (layout->merge_right)
+	{
+		/* At the first column, there is nothing on its left: the last column of the previous row was the one merged */
+		if (i > 0)
+		{
+			column->width += layout->merge_right + layout->separator_len;
+		}
+
+		layout->merge_right = 0;
+	}
+
+	if (column->done && !(column->just & JUST_REPEAT))
+	{
+		align_fill(layout, width, buff, bufc);
+		return;
+	}
+
+	align_find_line(layout, i, width);
+	align_print_line(layout, i, width, buff, bufc);
+	align_next_line(layout, i);
+}
+
+/**
+ * @brief Write columns of text side by side, each one wrapped in its own width
+ *
+ * @param n_cols Number of columns
+ * @param raw_colstrs Width, justification and runout of each column
+ * @param data Text of each column. Its tabs and carriage returns become spaces.
+ * @param fillc Character that fills the columns
+ * @param col_sep Separator between columns
+ * @param row_sep Separator between rows
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ */
 void perform_align(int n_cols, char **raw_colstrs, char **data, char fillc, Delim col_sep, Delim row_sep, char *buff, char **bufc, dbref player, dbref cause)
 {
-	char *bb_p = NULL, *l_p = NULL, **xsl = NULL, **xel = NULL, **xsw = NULL, **xew = NULL;
-	char *p = NULL, *sl = NULL, *el = NULL, *sw = NULL, *ew = NULL, *buf = NULL;
-	ColorState *xsl_a = NULL, *xel_a = NULL, *xsw_a = NULL, *xew_a = NULL;
-	int *xsl_p = NULL, *xel_p = NULL, *xsw_p = NULL, *xew_p = NULL;
-	int *col_widths = NULL, *col_justs = NULL, *col_done = NULL;
-	int i = 0, n = 0;
-	ColorState sl_ansi_state = {0}, el_ansi_state = {0}, sw_ansi_state = {0}, ew_ansi_state = {0};
-	int sl_pos = 0, el_pos = 0, sw_pos = 0, ew_pos = 0;
-	int width = 0, just = 0, nleft = 0, max = 0, lead_chrs = 0;
-	int n_done = 0, pending_coaright = 0;
-	const ColorState ansi_normal = color_normal;
-	const ColorType color_type = ColorTypeTrueColor;
-	/*
-	 * Parse the column widths and justifications
-	 */
-	col_widths = (int *)XCALLOC(n_cols, sizeof(int), "col_widths");
-	col_justs = (int *)XCALLOC(n_cols, sizeof(int), "col_justs");
+	ALIGN_LAYOUT layout = {NULL, n_cols, 0, 0, col_sep.len, fillc};
+	char *start = *bufc;
 
-	for (i = 0; i < n_cols; i++)
+	layout.columns = (ALIGN_COLUMN *)XCALLOC(n_cols, sizeof(ALIGN_COLUMN), "layout.columns");
+
+	for (int i = 0; i < n_cols; i++)
 	{
-		p = raw_colstrs[i];
+		const char *error = align_parse_column(raw_colstrs[i], &layout.columns[i]);
 
-		switch (*p)
+		if (error)
 		{
-		case '<':
-			col_justs[i] = JUST_LEFT;
-			p++;
-			break;
-
-		case '>':
-			col_justs[i] = JUST_RIGHT;
-			p++;
-			break;
-
-		case '-':
-			col_justs[i] = JUST_CENTER;
-			p++;
-			break;
-
-		default:
-			col_justs[i] = JUST_LEFT;
-		}
-
-		for (n = 0; *p && isdigit((unsigned char)*p); p++)
-		{
-			n *= 10;
-			n += *p - '0';
-		}
-
-		if (n < 1)
-		{
-			XSAFELBSTR("#-1 INVALID COLUMN WIDTH", buff, bufc);
-			XFREE(col_widths);
-			XFREE(col_justs);
+			XSAFELBSTR(error, buff, bufc);
+			XFREE(layout.columns);
 			return;
 		}
 
-		col_widths[i] = n;
-
-		switch (*p)
-		{
-		case '.':
-			col_justs[i] |= JUST_REPEAT;
-			p++;
-			break;
-
-		case '`':
-			col_justs[i] |= JUST_COALEFT;
-			p++;
-			break;
-
-		case '\'':
-			col_justs[i] |= JUST_COARIGHT;
-			p++;
-			break;
-		}
-
-		if (*p)
-		{
-			XSAFELBSTR("#1 INVALID ALIGN STRING", buff, bufc);
-			XFREE(col_widths);
-			XFREE(col_justs);
-			return;
-		}
+		layout.columns[i].data = data[i];
+		align_rewind(&layout.columns[i]);
 	}
 
-	col_done = (int *)XCALLOC(n_cols, sizeof(int), "col_done");
-	xsl = (char **)XCALLOC(n_cols, sizeof(char *), "xsl");
-	xel = (char **)XCALLOC(n_cols, sizeof(char *), "xel");
-	xsw = (char **)XCALLOC(n_cols, sizeof(char *), "xsw");
-	xew = (char **)XCALLOC(n_cols, sizeof(char *), "xew");
-	xsl_a = (ColorState *)XCALLOC(n_cols, sizeof(ColorState), "xsl_a");
-	xel_a = (ColorState *)XCALLOC(n_cols, sizeof(ColorState), "xel_a");
-	xsw_a = (ColorState *)XCALLOC(n_cols, sizeof(ColorState), "xsw_a");
-	xew_a = (ColorState *)XCALLOC(n_cols, sizeof(ColorState), "xew_a");
-	xsl_p = (int *)XCALLOC(n_cols, sizeof(int), "xsl_p");
-	xel_p = (int *)XCALLOC(n_cols, sizeof(int), "xel_p");
-	xsw_p = (int *)XCALLOC(n_cols, sizeof(int), "xsw_p");
-	xew_p = (int *)XCALLOC(n_cols, sizeof(int), "xew_p");
-
-	/* XCALLOC() auto-initializes things to 0, so just do the other things */
-
-	for (i = 0; i < n_cols; i++)
+	while (layout.done < n_cols)
 	{
-		xew[i] = data[i];
-		xsl_a[i] = xel_a[i] = xsw_a[i] = xew_a[i] = ansi_normal;
-	}
-
-	bb_p = *bufc;
-	l_p = *bufc;
-
-	while (n_done < n_cols)
-	{
-		for (i = 0; i < n_cols; i++)
+		if (*bufc != start)
 		{
-			/*
-			 * If this is the first column, and it's not our
-			 * first line, output a row separator.
-			 */
-			if ((i == 0) && (*bufc != bb_p))
-			{
-				print_separator(&row_sep, buff, bufc);
-				l_p = *bufc;
-			}
+			print_separator(&row_sep, buff, bufc);
+		}
 
-			/*
-			 * If our column width is 0, we've coalesced and we
-			 * can safely continue.
-			 */
-			if (col_widths[i] == 0)
+		char *row = *bufc;
+
+		for (int i = 0; i < n_cols; i++)
+		{
+			if (layout.columns[i].width == 0)
 			{
 				continue;
 			}
 
-			/*
-			 * If this is not the first column of this line,
-			 * output a column separator.
-			 */
-			if (*bufc != l_p)
+			if (*bufc != row)
 			{
 				print_separator(&col_sep, buff, bufc);
 			}
 
-			/*
-			 * If we have a pending right-coalesce, we take care
-			 * of it now, though we save our previous width at
-			 * this stage, since we're going to output at that
-			 * width during this pass. We know we're not at width
-			 * 0 ourselves at this point, so we don't have to
-			 * worry about a cascading coalesce; it'll get taken
-			 * care of by the loop, automatically. If we have a
-			 * pending coalesce-right and we're at the first
-			 * column, we know that we overflowed and should just
-			 * clear it.
-			 */
-			width = col_widths[i];
-
-			if (pending_coaright)
-			{
-				if (i > 0)
-					col_widths[i] += pending_coaright + col_sep.len;
-
-				pending_coaright = 0;
-			}
-
-			/*
-			 * If we're done and our column width is not zero,
-			 * and we are not repeating, we must fill in spaces
-			 * before we continue.
-			 */
-
-			if (col_done[i] && !(col_justs[i] & JUST_REPEAT))
-			{
-				if (width > 0)
-				{
-					max = LBUF_SIZE - 1 - (*bufc - buff);
-					width = (width > max) ? max : width;
-					XMEMSET(*bufc, fillc, width);
-					*bufc += width;
-					**bufc = '\0';
-				}
-
-				continue;
-			}
-
-			/*
-			 * Restore our state variables
-			 */
-			sl = xsl[i];
-			el = xel[i];
-			sw = xsw[i];
-			ew = xew[i];
-			sl_ansi_state = xsl_a[i];
-			el_ansi_state = xel_a[i];
-			sw_ansi_state = xsw_a[i];
-			ew_ansi_state = xew_a[i];
-			sl_pos = xsl_p[i];
-			el_pos = xel_p[i];
-			sw_pos = xsw_p[i];
-			ew_pos = xew_p[i];
-			just = col_justs[i];
-
-			while (1)
-			{
-				/*
-				 * Locate the next start-of-word (SW)
-				 */
-				for (sw = ew, sw_ansi_state = ew_ansi_state, sw_pos = ew_pos; *sw; ++sw)
-				{
-					switch (*sw)
-					{
-					case C_ANSI_ESC:
-					{
-						consume_ansi_sequence_state(&sw, &sw_ansi_state);
-						--sw;
-						continue;
-					}
-
-					case '\t':
-					case '\r':
-						*sw = ' ';
-						++sw_pos;
-						continue;
-					case ' ':
-						++sw_pos;
-						continue;
-
-					case BEEP_CHAR:
-						continue;
-
-					default:
-						break;
-					}
-
-					break;
-				}
-
-				/*
-				 * Three ways out of that locator loop:
-				 * end-of-string (ES), end-of-line (EL), and
-				 * start-of-word (SW)
-				 */
-
-				if (!*sw && sl == NULL)
-				{
-					/*
-					 * ES, and nothing left
-					 * * to output
-					 */
-					/*
-					 * If we're coalescing left, we set
-					 * this column to 0 width, and
-					 * increase the width of the left
-					 * column. If we're coalescing right,
-					 * we can't widen that column yet,
-					 * because otherwise it'll throw off
-					 * its width for this pass, so we've
-					 * got to do that later. If we're
-					 * repeating, we reset our pointer
-					 * state, but we keep track of our
-					 * done-ness. Don't increment done
-					 * more than once, since we might
-					 * repeat several times.
-					 */
-					if (!col_done[i])
-					{
-						n_done++;
-						col_done[i] = 1;
-					}
-
-					if (i && (just & JUST_COALEFT))
-					{
-						/*
-						 * Find the next-left column
-						 * with a nonzero width,
-						 * since we can have
-						 * cascading coalescing.
-						 */
-						for (n = i - 1; (n > 0) && (col_widths[n] == 0); n--)
-							;
-
-						/*
-						 * We have to add not only
-						 * the width of the column,
-						 * but the column separator
-						 * length.
-						 */
-						col_widths[n] += col_widths[i] + col_sep.len;
-						col_widths[i] = 0;
-					}
-					else if ((just & JUST_COARIGHT) && (i + 1 < n_cols))
-					{
-						pending_coaright = col_widths[i];
-						col_widths[i] = 0;
-					}
-					else if (just & JUST_REPEAT)
-					{
-						xsl[i] = xel[i] = xsw[i] = NULL;
-						xew[i] = data[i];
-						xsl_a[i] = xel_a[i] = ansi_normal;
-						xsw_a[i] = xew_a[i] = ansi_normal;
-						xsl_p[i] = xel_p[i] = xsw_p[i] = xew_p[i] = 0;
-					}
-
-					break; /* get out of our infinite
-							* while */
-				}
-
-				/*
-				 * Decide where start-of-line (SL) was
-				 */
-				if (sl == NULL)
-				{
-					if (ew == data[i] || ew[-1] == '\n')
-					{
-						/*
-						 * Preserve indentation at SS
-						 * or after explicit EL
-						 */
-						sl = ew;
-						sl_ansi_state = ew_ansi_state;
-						sl_pos = ew_pos;
-					}
-					else
-					{
-						/*
-						 * Discard whitespace if
-						 * previous line wrapped
-						 */
-						sl = sw;
-						sl_ansi_state = sw_ansi_state;
-						sl_pos = sw_pos;
-					}
-				}
-
-				if (*sw == '\n')
-				{
-					/*
-					 * EL, so we have to
-					 * * output
-					 */
-					ew = sw;
-					ew_ansi_state = sw_ansi_state;
-					ew_pos = sw_pos;
-					break;
-				}
-				else
-				{
-					/*
-					 * Locate the next end-of-word (EW)
-					 */
-					for (ew = sw, ew_ansi_state = sw_ansi_state, ew_pos = sw_pos; *ew; ++ew)
-					{
-						switch (*ew)
-						{
-						case C_ANSI_ESC:
-						{
-							consume_ansi_sequence_state(&ew, &ew_ansi_state);
-							--ew;
-							continue;
-						}
-
-						case '\r':
-						case '\t':
-							*ew = ' ';
-							break;
-						case ' ':
-						case '\n':
-							break;
-
-						case BEEP_CHAR:
-							continue;
-
-						default:
-
-							/*
-							 * Break up long words
-							 */
-							if (ew_pos - sw_pos == width)
-							{
-								break;
-							}
-
-							++ew_pos;
-							continue;
-						}
-
-						break;
-					}
-
-					/*
-					 * Three ways out of that previous
-					 * for loop: ES, EL, EW
-					 */
-
-					/*
-					 * If it fits on the line, add it
-					 */
-					if (ew_pos - sl_pos <= width)
-					{
-						el = ew;
-						el_ansi_state = ew_ansi_state;
-						el_pos = ew_pos;
-					}
-
-					/*
-					 * If it's just EW, not ES or EL, and
-					 * the line isn't too long, keep
-					 * adding words to the line
-					 */
-					if (*ew && *ew != '\n' && (ew_pos - sl_pos <= width))
-					{
-						continue;
-					}
-
-					/*
-					 * So now we definitely need to
-					 * output a line
-					 */
-					break;
-				}
-			}
-
-			/*
-			 * Could be a blank line, no words fit
-			 */
-			if (el == NULL)
-			{
-				el = sw;
-				el_ansi_state = sw_ansi_state;
-				el_pos = sw_pos;
-			}
-
-			/*
-			 * Left space padding if needed
-			 */
-			if (just & JUST_RIGHT)
-			{
-				nleft = width - el_pos + sl_pos;
-
-				if (nleft > 0)
-				{
-					max = LBUF_SIZE - 1 - (*bufc - buff);
-					nleft = (nleft > max) ? max : nleft;
-					XMEMSET(*bufc, fillc, nleft);
-					*bufc += nleft;
-					**bufc = '\0';
-				}
-			}
-			else if (just & JUST_CENTER)
-			{
-				lead_chrs = (int)((width / 2) - ((el_pos - sl_pos) / 2) + .5);
-
-				if (lead_chrs > 0)
-				{
-					max = LBUF_SIZE - 1 - (*bufc - buff);
-					lead_chrs = (lead_chrs > max) ? max : lead_chrs;
-					XMEMSET(*bufc, fillc, lead_chrs);
-					*bufc += lead_chrs;
-					**bufc = '\0';
-				}
-			}
-
-			/*
-			 * Restore previous ansi state
-			 */
-			buf = ansi_transition_colorstate(ansi_normal, sl_ansi_state, color_type, false);
-			XSAFELBSTR(buf, buff, bufc);
-			XFREE(buf);
-			/*
-			 * Print the words
-			 */
-			XSAFESTRNCAT(buff, bufc, sl, el - sl, LBUF_SIZE);
-			/*
-			 * Back to ansi normal
-			 */
-			buf = ansi_transition_colorstate(el_ansi_state, ansi_normal, color_type, false);
-			XSAFELBSTR(buf, buff, bufc);
-			XFREE(buf);
-
-			/*
-			 * Right space padding if needed
-			 */
-			if (just & JUST_LEFT)
-			{
-				nleft = width - el_pos + sl_pos;
-
-				if (nleft > 0)
-				{
-					max = LBUF_SIZE - 1 - (*bufc - buff);
-					nleft = (nleft > max) ? max : nleft;
-					XMEMSET(*bufc, fillc, nleft);
-					*bufc += nleft;
-					**bufc = '\0';
-				}
-			}
-			else if (just & JUST_CENTER)
-			{
-				nleft = width - lead_chrs - el_pos + sl_pos;
-
-				if (nleft > 0)
-				{
-					max = LBUF_SIZE - 1 - (*bufc - buff);
-					nleft = (nleft > max) ? max : nleft;
-					XMEMSET(*bufc, fillc, nleft);
-					*bufc += nleft;
-					**bufc = '\0';
-				}
-			}
-
-			/*
-			 * Update pointers for the next line
-			 */
-
-			if (!*el)
-			{
-				/*
-				 * ES, and nothing left to output
-				 */
-				if (!col_done[i])
-				{
-					n_done++;
-					col_done[i] = 1;
-				}
-
-				if ((just & JUST_COALEFT) && (i - 1 >= 0))
-				{
-					for (n = i - 1; (n > 0) && (col_widths[n] == 0); n--)
-						;
-
-					col_widths[n] += col_widths[i] + col_sep.len;
-					col_widths[i] = 0;
-				}
-				else if ((just & JUST_COARIGHT) && (i + 1 < n_cols))
-				{
-					pending_coaright = col_widths[i];
-					col_widths[i] = 0;
-				}
-				else if (just & JUST_REPEAT)
-				{
-					xsl[i] = xel[i] = xsw[i] = NULL;
-					xew[i] = data[i];
-					xsl_a[i] = xel_a[i] = xsw_a[i] = xew_a[i] = ansi_normal;
-					xsl_p[i] = xel_p[i] = xsw_p[i] = xew_p[i] = 0;
-				}
-			}
-			else
-			{
-				if (*ew == '\n' && sw == ew)
-				{
-					/*
-					 * EL already handled on this line,
-					 * and no new word yet
-					 */
-					++ew;
-					sl = el = NULL;
-				}
-				else if (sl == sw)
-				{
-					/*
-					 * No new word yet
-					 */
-					sl = el = NULL;
-				}
-				else
-				{
-					/*
-					 * ES with more to output, EL for
-					 * next line, or just a full line
-					 */
-					sl = sw;
-					sl_ansi_state = sw_ansi_state;
-					sl_pos = sw_pos;
-					el = ew;
-					el_ansi_state = ew_ansi_state;
-					el_pos = ew_pos;
-				}
-
-				/*
-				 * Save state
-				 */
-				xsl[i] = sl;
-				xel[i] = el;
-				xsw[i] = sw;
-				xew[i] = ew;
-				xsl_a[i] = sl_ansi_state;
-				xel_a[i] = el_ansi_state;
-				xsw_a[i] = sw_ansi_state;
-				xew_a[i] = ew_ansi_state;
-				xsl_p[i] = sl_pos;
-				xel_p[i] = el_pos;
-				xsw_p[i] = sw_pos;
-				xew_p[i] = ew_pos;
-			}
+			align_write_column(&layout, i, buff, bufc);
 		}
 	}
 
-	XFREE(col_widths);
-	XFREE(col_justs);
-	XFREE(col_done);
-	XFREE(xsl);
-	XFREE(xel);
-	XFREE(xsw);
-	XFREE(xew);
-	XFREE(xsl_a);
-	XFREE(xel_a);
-	XFREE(xsw_a);
-	XFREE(xew_a);
-	XFREE(xsl_p);
-	XFREE(xel_p);
-	XFREE(xsw_p);
-	XFREE(xew_p);
+	XFREE(layout.columns);
 }
 
 void fun_align(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
