@@ -142,14 +142,14 @@ void handle_trig(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
     if ((flag & TRIG_DEG) && !(flag & TRIG_ARC))
     {
-        val = val * ((long double)M_PI / 180.0);
+        val = val * (PI_LONG / 180.0);
     }
 
     val = (trig_funcs[oper])((long double)val);
 
     if ((flag & TRIG_DEG) && (flag & TRIG_ARC))
     {
-        val = (val * 180.0) / (long double)M_PI;
+        val = (val * 180.0) / PI_LONG;
     }
 
     fval(buff, bufc, val, FPTS_DIG);

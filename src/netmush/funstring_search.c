@@ -229,7 +229,7 @@ void fun_before(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	int hay_len = ansi_map_states_colorstate(haystack, &hay_states, &hay_text);
 	int needle_len = ansi_map_states_colorstate(needle, &needle_states, &needle_text);
 
-	if (needle_len == 0 || hay_len < needle_len)
+	if (needle_len == 0)
 	{
 		goto cleanup_before;
 	}

@@ -1640,3 +1640,7 @@
  */
 
 #define FPTS_DIG LDBL_DIG - 1
+
+/* The constants of math.h only have the precision of a double */
+#define PI_LONG 3.14159265358979323846264338327950288L
+#define E_LONG 2.71828182845904523536028747135266250L
