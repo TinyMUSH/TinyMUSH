@@ -154,6 +154,12 @@ L'option `-ftrivial-auto-var-init=pattern` remplit les variables locales non ini
 
 Décidé et fait (v4.0.0.1047, test `groupedcommits`) : les écritures partagent une transaction, validée au bout de `db_commit_interval` secondes (5 par défaut), à chaque sauvegarde et avant chaque fermeture. `MDB_NOSYNC` a été écarté : une panne de courant pourrait abîmer toute la base. Si le serveur plante au milieu d'une écriture, la transaction est abandonnée.
 
+Étendu dans la v4.0.0.1063 (branche `fix/save-objects`), tests `savedobjects`, `wholecommands` et `fulldisk` : les objets, les flags et les noms d'attributs sont écrits avec les attributs. La validation se fait dans la boucle principale, entre deux commandes. Elle avait lieu avant dès 1 000 écritures, parfois au milieu d'une commande : un objet créé à moitié faisait planter le serveur quand son numéro resservait. Pour mesurer ces dégâts, ne pas compter les messages de `@dbck` après un `@destroy/instant` : il en donne aussi sans aucun arrêt brutal.
+
+### Format des flatfiles (idée, pas commencé)
+
+Un fichier par module et un meilleur format principal, avec la même enveloppe : en-tête `nom valeur`, taille et somme de contrôle. Le format de TinyMUSH 3 doit rester lisible. TinyMUSH 4 aura un jour un mode Legacy et un mode UTF-8 : l'en-tête doit donc nommer le jeu de caractères dès la première version.
+
 ## Trouvé en chemin, à corriger à part
 
 Terminé : le code inutilisé est retiré, `wizhelp.txt` décrit les réglages qui existent, et les réglages qui ne marchaient pas sont corrigés (v4.0.0.1029).
