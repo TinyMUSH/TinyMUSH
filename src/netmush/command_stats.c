@@ -20,6 +20,7 @@
 
 #include <dlfcn.h>
 #include <libgen.h>
+#include <stdbool.h>
 #include <string.h>
 #include <sys/resource.h>
 #include <sys/time.h>
@@ -336,6 +337,324 @@ void print_memory(dbref player, const char *item, size_t size)
 }
 
 /**
+ * @brief Size of a text with its final zero; 0 if there is none.
+ */
+static size_t text_size(const char *text)
+{
+	return text ? strlen(text) + 1 : 0;
+}
+
+/**
+ * @brief Size of a hash table and of its names.
+ *
+ * @param htab		Table, whose keys are texts
+ * @param data_size Gives the size of the data of an entry; an alias shares the
+ *					data of another entry, and is not asked
+ */
+static size_t htab_size(const HASHTAB *htab, size_t (*data_size)(const void *data))
+{
+	size_t size = sizeof(HASHENT *) * htab->hashsize;
+
+	for (int i = 0; i < htab->hashsize; i++)
+	{
+		for (const HASHENT *entry = htab->entry[i]; entry != NULL; entry = entry->next)
+		{
+			size += sizeof(HASHENT) + text_size(entry->target.s);
+
+			if (!(entry->flags & HASH_ALIAS))
+			{
+				size += data_size(entry->data);
+			}
+		}
+	}
+
+	return size;
+}
+
+/*
+ * Size of the data of an entry, for htab_size(). A name that is also the key
+ * of the entry is not counted again.
+ */
+
+static size_t command_size(const void *data)
+{
+	const CMDENT *cmd = data;
+	size_t size = sizeof(CMDENT) + text_size(cmd->cmdname);
+
+	for (const NAMETAB *name = cmd->switches; name && name->name; name++)
+	{
+		size += sizeof(NAMETAB) + text_size(name->name);
+	}
+
+	if (cmd->callseq & CS_ADDED)
+	{
+		for (const ADDENT *add = cmd->info.added; add != NULL; add = add->next)
+		{
+			size += sizeof(ADDENT) + text_size(add->name);
+		}
+	}
+
+	return size;
+}
+
+static size_t logout_command_size(const void *data)
+{
+	return sizeof(NAMETAB) + text_size(((const NAMETAB *)data)->name);
+}
+
+static size_t function_size(const void *data __attribute__((unused)))
+{
+	return sizeof(FUN);
+}
+
+static size_t ufunction_size(const void *data)
+{
+	size_t size = 0;
+
+	for (const UFUN *ufunc = data; ufunc != NULL; ufunc = ufunc->next)
+	{
+		size += sizeof(UFUN) + text_size(ufunc->name);
+	}
+
+	return size;
+}
+
+static size_t flag_size(const void *data __attribute__((unused)))
+{
+	return sizeof(FLAGENT);
+}
+
+static size_t power_size(const void *data __attribute__((unused)))
+{
+	return sizeof(POWERENT);
+}
+
+static size_t help_size(const void *data __attribute__((unused)))
+{
+	return sizeof(struct help_entry);
+}
+
+static size_t vattr_size(const void *data __attribute__((unused)))
+{
+	return sizeof(VATTR);
+}
+
+static size_t attr_size(const void *data)
+{
+	return sizeof(ATTR) + text_size(((const ATTR *)data)->name);
+}
+
+/*
+ * One function for each line of @list memory
+ */
+
+static size_t mem_objects(void)
+{
+	return mushstate.db_top * sizeof(OBJ);
+}
+
+static size_t mem_settings(void)
+{
+	return sizeof(CONFDATA) + sizeof(STATEDATA);
+}
+
+static size_t mem_pipelines(void)
+{
+	size_t size = 0;
+
+	for (int i = 0; i < NUM_OBJPIPES; i++)
+	{
+		if (mushstate.objpipes[i])
+		{
+			size += obj_siz(mushstate.objpipes[i]);
+		}
+	}
+
+	return size;
+}
+
+static size_t mem_names(void)
+{
+	size_t size = sizeof(NAME *) * mushstate.db_top * 2;
+
+	for (int i = 0; i < mushstate.db_top; i++)
+	{
+		size += text_size(purenames[i]) + text_size(names[i]);
+	}
+
+	return size;
+}
+
+static size_t mem_commands(void)
+{
+	return htab_size(&mushstate.command_htab, command_size);
+}
+
+static size_t mem_logout_commands(void)
+{
+	return htab_size(&mushstate.logout_cmd_htab, logout_command_size);
+}
+
+static size_t mem_functions(void)
+{
+	return htab_size(&mushstate.func_htab, function_size);
+}
+
+static size_t mem_ufunctions(void)
+{
+	return htab_size(&mushstate.ufunc_htab, ufunction_size);
+}
+
+static size_t mem_flags(void)
+{
+	return htab_size(&mushstate.flags_htab, flag_size);
+}
+
+static size_t mem_powers(void)
+{
+	return htab_size(&mushstate.powers_htab, power_size);
+}
+
+static size_t mem_helpfiles(void)
+{
+	size_t size = 0;
+
+	for (int i = 0; i < mushstate.helpfiles; i++)
+	{
+		size += htab_size(&mushstate.hfile_hashes[i], help_size);
+	}
+
+	return size;
+}
+
+static size_t mem_vattrs(void)
+{
+	return htab_size(&mushstate.vattr_name_htab, vattr_size);
+}
+
+static size_t mem_attrs(void)
+{
+	return htab_size(&mushstate.attr_name_htab, attr_size);
+}
+
+static size_t mem_attr_numbers(void)
+{
+	return sizeof(ATTR *) * anum_alc_top;
+}
+
+static size_t mem_stacks(void)
+{
+	size_t size = 0;
+
+	for (OBJSTACK *stack = (OBJSTACK *)hash_firstentry(&mushstate.objstack_htab); stack != NULL; stack = (OBJSTACK *)hash_nextentry(&mushstate.objstack_htab))
+	{
+		for (const OBJSTACK *item = stack; item != NULL; item = item->next)
+		{
+			size += sizeof(OBJSTACK) + text_size(item->data);
+		}
+	}
+
+	return size;
+}
+
+static size_t mem_grids(void)
+{
+	size_t size = 0;
+
+	for (OBJGRID *grid = (OBJGRID *)hash_firstentry(&mushstate.objgrid_htab); grid != NULL; grid = (OBJGRID *)hash_nextentry(&mushstate.objgrid_htab))
+	{
+		size += sizeof(OBJGRID) + sizeof(char **) * grid->rows * grid->cols;
+
+		for (int row = 0; row < grid->rows; row++)
+		{
+			for (int col = 0; col < grid->cols; col++)
+			{
+				size += text_size(grid->data[row][col]);
+			}
+		}
+	}
+
+	return size;
+}
+
+static size_t mem_xvars(void)
+{
+	size_t size = 0;
+
+	for (VARENT *xvar = (VARENT *)hash_firstentry(&mushstate.vars_htab); xvar != NULL; xvar = (VARENT *)hash_nextentry(&mushstate.vars_htab))
+	{
+		size += sizeof(VARENT) + text_size(xvar->text);
+	}
+
+	return size;
+}
+
+static size_t mem_structures(void)
+{
+	size_t size = 0;
+
+	for (STRUCTDEF *def = (STRUCTDEF *)hash_firstentry(&mushstate.structs_htab); def != NULL; def = (STRUCTDEF *)hash_nextentry(&mushstate.structs_htab))
+	{
+		size += sizeof(STRUCTDEF) + text_size(def->s_name);
+
+		for (int i = 0; i < def->c_count; i++)
+		{
+			size += text_size(def->c_names[i]) + sizeof(COMPONENT) + text_size(def->c_array[i]->def_val);
+		}
+	}
+
+	for (int *instance = hash_firstentry(&mushstate.instance_htab); instance != NULL; instance = hash_nextentry(&mushstate.instance_htab))
+	{
+		size += sizeof(INSTANCE);
+	}
+
+	return size;
+}
+
+static size_t mem_structure_data(void)
+{
+	size_t size = 0;
+
+	for (STRUCTDATA *data = (STRUCTDATA *)hash_firstentry(&mushstate.instdata_htab); data != NULL; data = (STRUCTDATA *)hash_nextentry(&mushstate.instdata_htab))
+	{
+		size += sizeof(STRUCTDATA) + text_size(data->text);
+	}
+
+	return size;
+}
+
+/**
+ * @brief Lines of \@list memory, in order
+ */
+static const struct
+{
+	const char *label;	  /*!< Name of the line */
+	size_t (*size)(void); /*!< Gives the size, in bytes */
+	bool always;		  /*!< Shown even if the size is zero */
+} memory_lines[] = {
+	{"Object structures", mem_objects, true},
+	{"mushconf/mushstate", mem_settings, true},
+	{"Object pipelines", mem_pipelines, true},
+	{"Name caches", mem_names, true},
+	{"Raw Memory", total_rawmemory, true},
+	{"Command table", mem_commands, true},
+	{"Logout cmd htab", mem_logout_commands, true},
+	{"Functions htab", mem_functions, true},
+	{"U-functions htab", mem_ufunctions, true},
+	{"Flags htab", mem_flags, true},
+	{"Powers htab", mem_powers, true},
+	{"Helpfiles htabs", mem_helpfiles, true},
+	{"Vattr name htab", mem_vattrs, true},
+	{"Attr name htab", mem_attrs, true},
+	{"Attr num table", mem_attr_numbers, true},
+	{"Object stacks", mem_stacks, false},
+	{"Object grids", mem_grids, false},
+	{"X-Variables", mem_xvars, false},
+	{"Struct var defs", mem_structures, false},
+	{"Struct var data", mem_structure_data, false},
+};
+
+/**
  * @brief Report a breakdown of in-memory structures used by the process.
  *
  * Walks key runtime data structures (objects, tables, caches, hash tables,
@@ -347,450 +666,23 @@ void print_memory(dbref player, const char *item, size_t size)
  */
 void list_memory(dbref player)
 {
-	double total = 0, each = 0;
-	int i = 0, j = 0;
-	CMDENT *cmd = NULL;
-	ADDENT *add = NULL;
-	NAMETAB *name = NULL;
-	ATTR *attr = NULL;
-	UFUN *ufunc = NULL;
-	HASHENT *htab = NULL;
-	OBJSTACK *stack = NULL;
-	OBJGRID *grid = NULL;
-	VARENT *xvar = NULL;
-	STRUCTDEF *this_struct = NULL;
-	INSTANCE *inst_ptr = NULL;
-	STRUCTDATA *data_ptr = NULL;
+	size_t total = 0;
 
-	/* Calculate size of object structures */
-	each = mushstate.db_top * sizeof(OBJ);
 	raw_notify(player, "Item                          Size");
 	raw_notify(player, "----------------------------- ------------------------------------------------");
-	print_memory(player, "Object structures", each);
-	total += each;
-	/* Calculate size of mushstate and mushconf structures */
-	each = sizeof(CONFDATA) + sizeof(STATEDATA);
-	print_memory(player, "mushconf/mushstate", each);
-	total += each;
-	/* Calculate size of object pipelines */
-	each = 0;
 
-	for (i = 0; i < NUM_OBJPIPES; i++)
+	for (size_t i = 0; i < sizeof(memory_lines) / sizeof(memory_lines[0]); i++)
 	{
-		if (mushstate.objpipes[i])
-		{
-			each += obj_siz(mushstate.objpipes[i]);
-		}
-	}
+		size_t size = memory_lines[i].size();
 
-	print_memory(player, "Object pipelines", each);
-	total += each;
-	/* Calculate size of name caches */
-	each = sizeof(NAME *) * mushstate.db_top * 2;
-
-	for (i = 0; i < mushstate.db_top; i++)
-	{
-		if (purenames[i])
+		if (size || memory_lines[i].always)
 		{
-			each += strlen(purenames[i]) + 1;
+			print_memory(player, memory_lines[i].label, size);
 		}
 
-		if (names[i])
-		{
-			each += strlen(names[i]) + 1;
-		}
+		total += size;
 	}
 
-	print_memory(player, "Name caches", each);
-	total += each;
-	/* Calculate size of Raw Memory allocations */
-	each = total_rawmemory();
-
-	print_memory(player, "Raw Memory", each);
-	total += each;
-	/* Calculate size of command hashtable */
-	each = 0;
-	each += sizeof(HASHENT *) * mushstate.command_htab.hashsize;
-
-	for (i = 0; i < mushstate.command_htab.hashsize; i++)
-	{
-		htab = mushstate.command_htab.entry[i];
-
-		while (htab != NULL)
-		{
-			each += sizeof(HASHENT);
-			each += strlen(htab->target.s) + 1; /* Use the current entry, not the bucket head. */
-
-			/* Add up all the little bits in the CMDENT. */
-
-			if (!(htab->flags & HASH_ALIAS))
-			{
-				each += sizeof(CMDENT);
-				cmd = (CMDENT *)htab->data;
-				each += strlen(cmd->cmdname) + 1;
-
-				if ((name = cmd->switches) != NULL)
-				{
-					for (j = 0; name[j].name != NULL; j++)
-					{
-						each += sizeof(NAMETAB);
-						each += strlen(name[j].name) + 1;
-					}
-				}
-
-				if (cmd->callseq & CS_ADDED)
-				{
-					add = cmd->info.added;
-
-					while (add != NULL)
-					{
-						each += sizeof(ADDENT);
-						each += strlen(add->name) + 1;
-						add = add->next;
-					}
-				}
-			}
-
-			htab = htab->next;
-		}
-	}
-
-	print_memory(player, "Command table", each);
-	total += each;
-	/* Calculate size of logged-out commands hashtable */
-	each = 0;
-	each += sizeof(HASHENT *) * mushstate.logout_cmd_htab.hashsize;
-
-	for (i = 0; i < mushstate.logout_cmd_htab.hashsize; i++)
-	{
-		htab = mushstate.logout_cmd_htab.entry[i];
-
-		while (htab != NULL)
-		{
-			each += sizeof(HASHENT);
-			each += strlen(htab->target.s) + 1;
-
-			if (!(htab->flags & HASH_ALIAS))
-			{
-				name = (NAMETAB *)htab->data;
-				each += sizeof(NAMETAB);
-				each += strlen(name->name) + 1;
-			}
-
-			htab = htab->next;
-		}
-	}
-
-	print_memory(player, "Logout cmd htab", each);
-	total += each;
-	/* Calculate size of functions hashtable */
-	each = 0;
-	each += sizeof(HASHENT *) * mushstate.func_htab.hashsize;
-
-	for (i = 0; i < mushstate.func_htab.hashsize; i++)
-	{
-		htab = mushstate.func_htab.entry[i];
-
-		while (htab != NULL)
-		{
-			each += sizeof(HASHENT);
-			each += strlen(htab->target.s) + 1;
-
-			if (!(htab->flags & HASH_ALIAS))
-			{
-				each += sizeof(FUN);
-			}
-
-			/*
-			 * We don't count func->name because we already got
-			 * it with htab->target.s
-			 *
-			 */
-			htab = htab->next;
-		}
-	}
-
-	print_memory(player, "Functions htab", each);
-	total += each;
-	/* Calculate size of user-defined functions hashtable */
-	each = 0;
-	each += sizeof(HASHENT *) * mushstate.ufunc_htab.hashsize;
-
-	for (i = 0; i < mushstate.ufunc_htab.hashsize; i++)
-	{
-		htab = mushstate.ufunc_htab.entry[i];
-
-		while (htab != NULL)
-		{
-			each += sizeof(HASHENT);
-			each += strlen(htab->target.s) + 1;
-
-			if (!(htab->flags & HASH_ALIAS))
-			{
-				ufunc = (UFUN *)htab->data;
-
-				while (ufunc != NULL)
-				{
-					each += sizeof(UFUN);
-					each += strlen(ufunc->name) + 1;
-					ufunc = ufunc->next;
-				}
-			}
-
-			htab = htab->next;
-		}
-	}
-
-	print_memory(player, "U-functions htab", each);
-	total += each;
-	/* Calculate size of flags hashtable */
-	each = 0;
-	each += sizeof(HASHENT *) * mushstate.flags_htab.hashsize;
-
-	for (i = 0; i < mushstate.flags_htab.hashsize; i++)
-	{
-		htab = mushstate.flags_htab.entry[i];
-
-		while (htab != NULL)
-		{
-			each += sizeof(HASHENT);
-			each += strlen(htab->target.s) + 1;
-
-			if (!(htab->flags & HASH_ALIAS))
-			{
-				each += sizeof(FLAGENT);
-			}
-
-			/*
-			 * We don't count flag->flagname because we already
-			 * got it with htab->target.s
-			 *
-			 */
-			htab = htab->next;
-		}
-	}
-
-	print_memory(player, "Flags htab", each);
-	total += each;
-	/* Calculate size of powers hashtable */
-	each = 0;
-	each += sizeof(HASHENT *) * mushstate.powers_htab.hashsize;
-
-	for (i = 0; i < mushstate.powers_htab.hashsize; i++)
-	{
-		htab = mushstate.powers_htab.entry[i];
-
-		while (htab != NULL)
-		{
-			each += sizeof(HASHENT);
-			each += strlen(htab->target.s) + 1;
-
-			if (!(htab->flags & HASH_ALIAS))
-			{
-				each += sizeof(POWERENT);
-			}
-
-			/*
-			 * We don't count power->powername because we already
-			 * got it with htab->target.s
-			 *
-			 */
-			htab = htab->next;
-		}
-	}
-
-	print_memory(player, "Powers htab", each);
-	total += each;
-	/* Calculate size of helpfile hashtables */
-	each = 0;
-
-	for (j = 0; j < mushstate.helpfiles; j++)
-	{
-		each += sizeof(HASHENT *) * mushstate.hfile_hashes[j].hashsize;
-
-		for (i = 0; i < mushstate.hfile_hashes[j].hashsize; i++)
-		{
-			htab = mushstate.hfile_hashes[j].entry[i];
-
-			while (htab != NULL)
-			{
-				each += sizeof(HASHENT);
-				each += strlen(htab->target.s) + 1;
-
-				if (!(htab->flags & HASH_ALIAS))
-				{
-					each += sizeof(struct help_entry);
-				}
-
-				htab = htab->next;
-			}
-		}
-	}
-
-	print_memory(player, "Helpfiles htabs", each);
-	total += each;
-	/* Calculate size of vattr name hashtable */
-	each = 0;
-	each += sizeof(HASHENT *) * mushstate.vattr_name_htab.hashsize;
-
-	for (i = 0; i < mushstate.vattr_name_htab.hashsize; i++)
-	{
-		htab = mushstate.vattr_name_htab.entry[i];
-
-		while (htab != NULL)
-		{
-			each += sizeof(HASHENT);
-			each += strlen(htab->target.s) + 1;
-			each += sizeof(VATTR);
-			htab = htab->next;
-		}
-	}
-
-	print_memory(player, "Vattr name htab", each);
-	total += each;
-	/* Calculate size of attr name hashtable */
-	each = 0;
-	each += sizeof(HASHENT *) * mushstate.attr_name_htab.hashsize;
-
-	for (i = 0; i < mushstate.attr_name_htab.hashsize; i++)
-	{
-		htab = mushstate.attr_name_htab.entry[i];
-
-		while (htab != NULL)
-		{
-			each += sizeof(HASHENT);
-			each += strlen(htab->target.s) + 1;
-
-			if (!(htab->flags & HASH_ALIAS))
-			{
-				attr = (ATTR *)htab->data;
-				each += sizeof(ATTR);
-				each += strlen(attr->name) + 1;
-			}
-
-			htab = htab->next;
-		}
-	}
-
-	print_memory(player, "Attr name htab", each);
-	total += each;
-	/* Calculate the size of anum_table */
-	each = sizeof(ATTR *) * anum_alc_top;
-	print_memory(player, "Attr num table", each);
-	total += each;
-
-	/* After this point, we only report if it's non-zero. */
-
-	/* Calculate size of object stacks */
-	each = 0;
-
-	for (stack = (OBJSTACK *)hash_firstentry((HASHTAB *)&mushstate.objstack_htab); stack != NULL; stack = (OBJSTACK *)hash_nextentry((HASHTAB *)&mushstate.objstack_htab))
-	{
-		for (OBJSTACK *item = stack; item != NULL; item = item->next)
-		{
-			each += sizeof(OBJSTACK);
-			each += strlen(item->data) + 1;
-		}
-	}
-
-	if (each)
-	{
-		print_memory(player, "Object stacks", each);
-	}
-
-	total += each;
-	/* Calculate the size of grids */
-	each = 0;
-
-	for (grid = (OBJGRID *)hash_firstentry((HASHTAB *)&mushstate.objgrid_htab); grid != NULL; grid = (OBJGRID *)hash_nextentry((HASHTAB *)&mushstate.objgrid_htab))
-	{
-		each += sizeof(OBJGRID);
-		each += sizeof(char **) * grid->rows * grid->cols;
-
-		for (i = 0; i < grid->rows; i++)
-		{
-			for (j = 0; j < grid->cols; j++)
-			{
-				if (grid->data[i][j] != NULL)
-				{
-					each += strlen(grid->data[i][j]) + 1;
-				}
-			}
-		}
-	}
-
-	if (each)
-	{
-		print_memory(player, "Object grids", each);
-	}
-
-	total += each;
-	/* Calculate the size of xvars. */
-	each = 0;
-
-	for (xvar = (VARENT *)hash_firstentry(&mushstate.vars_htab); xvar != NULL; xvar = (VARENT *)hash_nextentry(&mushstate.vars_htab))
-	{
-		each += sizeof(VARENT);
-		each += strlen(xvar->text) + 1;
-	}
-
-	if (each)
-	{
-		print_memory(player, "X-Variables", each);
-	}
-
-	total += each;
-	/* Calculate the size of overhead associated with structures. */
-	each = 0;
-
-	for (this_struct = (STRUCTDEF *)hash_firstentry(&mushstate.structs_htab); this_struct != NULL; this_struct = (STRUCTDEF *)hash_nextentry(&mushstate.structs_htab))
-	{
-		each += sizeof(STRUCTDEF);
-		each += strlen(this_struct->s_name) + 1;
-
-		for (i = 0; i < this_struct->c_count; i++)
-		{
-			each += strlen(this_struct->c_names[i]) + 1;
-			each += sizeof(COMPONENT);
-
-			if (this_struct->c_array[i]->def_val) /* A default value is optional */
-			{
-				each += strlen(this_struct->c_array[i]->def_val) + 1;
-			}
-		}
-	}
-
-	for (inst_ptr = (INSTANCE *)hash_firstentry(&mushstate.instance_htab); inst_ptr != NULL; inst_ptr = (INSTANCE *)hash_nextentry(&mushstate.instance_htab))
-	{
-		each += sizeof(INSTANCE);
-	}
-
-	if (each)
-	{
-		print_memory(player, "Struct var defs", each);
-	}
-
-	total += each;
-	/* Calculate the size of data associated with structures. */
-	each = 0;
-
-	for (data_ptr = (STRUCTDATA *)hash_firstentry(&mushstate.instdata_htab); data_ptr != NULL; data_ptr = (STRUCTDATA *)hash_nextentry(&mushstate.instdata_htab))
-	{
-		each += sizeof(STRUCTDATA);
-
-		if (data_ptr->text)
-		{
-			each += strlen(data_ptr->text) + 1;
-		}
-	}
-
-	if (each)
-	{
-		print_memory(player, "Struct var data", each);
-	}
-
-	total += each;
-	/* Report end total. */
 	raw_notify(player, "-------------------------------------------------------------------------------");
 	print_memory(player, "Total", total);
 }

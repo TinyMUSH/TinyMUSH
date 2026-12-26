@@ -92,7 +92,7 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 | `do_examine` | `look_scan.c` | 470 | terminé : 80 lignes et 13 petites fonctions, tests `examining` et `examineothers` |
 | `search_setup` | `walkdb_search.c` | 450 | terminé : 37 lignes, 6 petites fonctions et une table des classes, test `searchclasses` |
 | `process_cmdent` | `command_core.c` | 440 | terminé : 43 lignes, 13 petites fonctions et une structure `CMDRUN`, tests `commandforms` et `wildcards` |
-| `list_memory` | `command_stats.c` | 440 | à faire |
+| `list_memory` | `command_stats.c` | 440 | terminé : 22 lignes, une table des lignes affichées et 30 très petites fonctions, test `memorylist` |
 
 ## Trouvé en chemin, à corriger à part
 
