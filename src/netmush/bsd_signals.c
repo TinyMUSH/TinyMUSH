@@ -136,6 +136,7 @@ static void _bsd_signal_handler(int sig)
 	case SIGSYS:
 #endif
 		_bsd_signal_panic_check(sig);
+		__xtree_repair();
 		bsd_dns_queue_remove();
 		_bsd_signal_log(signames[sig]);
 		bsd_status_report();
@@ -182,6 +183,7 @@ static void _bsd_signal_handler(int sig)
 
 	case SIGABRT: /* Coredump now */
 		_bsd_signal_panic_check(sig);
+		__xtree_repair();
 		bsd_dns_queue_remove();
 		_bsd_signal_log(signames[sig]);
 		bsd_status_report();
