@@ -1140,6 +1140,32 @@ def test_log_passwords(new_server, checks):
     server.stop()
 
 
+def test_set_copy(new_server, checks):
+    """set() with the attribute of another object, and with the flags of an attribute."""
+    server = new_server("setcopy")
+    wizard, joe = players(server, "Joe")
+    wizard.run("@set me=VISUAL")
+    wizard.run("&open me=opened")
+    wizard.run("@set me/open=visual")
+    wizard.run("&closed me=hidden")
+    wizard.run("@set me/closed=hidden")
+    joe.run("&source me=copied")
+
+    for source, result, expected in (("me/source", "", "copied"), ("#1/open", "", "opened"), ("#1/closed", "#-1", "before"), ("me/nosuch", "#-1 NO MATCH", "before"),
+                                     ("nothere/x", "#-1 NO MATCH", "before"), ("#1/*Password", "#-1", "before")):
+        joe.run("&dest me=before")
+        found = joe.run(f"think <[set(me,dest:_{source})]>[xget(me,dest)]")
+        checks.check(f"set(me,dest:_{source})", f"<{result}" in found and f">{expected}" in found, repr(found))
+
+    for flag, expected in (("", "<#-1 UNSPECIFIED PARAMETER>"), ("!", "<#-1 CAN NOT SET>"), ("visual", "<>"), ("!visual", "<>")):
+        found = joe.run(f"think <[set(me/dest,{flag})]>")
+        checks.check(f"set(me/dest,{flag})", expected in found, repr(found))
+
+    wizard.close()
+    joe.close()
+    server.stop()
+
+
 def test_substitutions(new_server, checks):
     """Every %-substitution, complete and cut short."""
     server = new_server("subst", start=False)
@@ -5317,6 +5343,7 @@ TESTS = {
     "grids": test_grids,
     "destroyedkeys": test_destroyed_keys,
     "logpasswords": test_log_passwords,
+    "setcopy": test_set_copy,
     "substitutions": test_substitutions,
     "percentcolors": test_percent_colors,
     "align": test_align,

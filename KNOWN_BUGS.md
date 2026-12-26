@@ -40,6 +40,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 ### v4.0.0.1022
 - **A lock that named a destroyed object was open to everyone.** Now nobody can be or carry this object, and the rest of the lock still counts: `@lock box=key|me` lets you pass when the key is gone. Look for such locks with `examine`, which shows `*GARBAGE*`, and set them again.
 - **Passwords were written in the log.** This happened with the default configuration when the command to log in was misspelled, such as `Connect Bob <password>`, and for `connect`, `create`, `@password`, `@newpassword`, `@pcreate` and `@robot` when the log records the commands. They are now replaced by `***`. The logs already written may still contain passwords.
+- `set(<object>, <attribute>:_<object2>/<attribute2>)` emptied the attribute when the second one did not exist. It now gives `#-1 NO MATCH`, as `@set` does.
 
 ### v4.0.0.1016
 - **A player could read the memory of the server with `grid()`**, and so texts of other players. When `gridset()` emptied a cell, its memory was freed but still used: `grid()` then showed what the server had stored there since.
