@@ -19,8 +19,10 @@
 #include "prototypes.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <pthread.h>
 #include <signal.h>
+#include <stdio.h>
 #include <unistd.h>
 #include <sys/wait.h>
 #include <stdlib.h>
@@ -31,14 +33,26 @@
  *
  */
 extern int maxd;
+extern FILE *mainlog_fp;
 
 /** @brief Thread of the main loop. Only this one handles signals. */
 static pthread_t main_thread;
+
+/** @brief Seconds that the server has to save its data and restart after a crash */
+#define CRASH_TIMEOUT 30
+
+/** @brief Files of this process that a server restarted by _bsd_crash_timeout() must not read */
+static char crash_pid_file[PATH_MAX];
+static char crash_restart_file[PATH_MAX];
+
+/** @brief True if the server must stop after a crash, instead of restarting */
+static volatile sig_atomic_t crash_stop = 0;
 
 /* Forward declarations for internal functions */
 static void _bsd_signal_disable(void);
 static inline void _bsd_signal_panic_check(int sig);
 static inline void _bsd_signal_log(const char *signame);
+static void _bsd_crash_timer(bool stop);
 
 /**
  * @brief Signal handler function for system signals
@@ -136,6 +150,7 @@ static void _bsd_signal_handler(int sig)
 	case SIGSYS:
 #endif
 		_bsd_signal_panic_check(sig);
+		_bsd_crash_timer(mushconf.sig_action == SA_EXIT);
 		__xtree_repair();
 		bsd_dns_queue_remove();
 		_bsd_signal_log(signames[sig]);
@@ -163,13 +178,15 @@ static void _bsd_signal_handler(int sig)
 					close(i);
 				}
 
+				alarm(0);
 				raise(sig);
 
 				return;
 			}
 
-			alarm(0);
+			_bsd_crash_timer(false); /* A new process has no alarm */
 			dump_restart_db();
+			alarm(0);
 			execl(mushconf.game_exec, mushconf.game_exec, mushconf.config_file, (char *)NULL);
 			break;
 		}
@@ -183,6 +200,7 @@ static void _bsd_signal_handler(int sig)
 
 	case SIGABRT: /* Coredump now */
 		_bsd_signal_panic_check(sig);
+		_bsd_crash_timer(true);
 		__xtree_repair();
 		bsd_dns_queue_remove();
 		_bsd_signal_log(signames[sig]);
@@ -200,6 +218,68 @@ static void _bsd_signal_handler(int sig)
 }
 
 /**
+ * @brief Restart, or stop, a server that hangs while it handles its crash
+ *
+ * The crash can interrupt malloc(), which then waits forever for its own lock
+ * when the handler uses it. This function only makes calls that are safe in a
+ * signal handler: the changes since the last write to the database and the
+ * connections are lost.
+ *
+ * @param sig	SIGALRM
+ */
+static void _bsd_crash_timeout(int sig __attribute__((unused)))
+{
+	static const char stopping[] = "The server hangs after a crash: it stops.\n";
+	static const char restarting[] = "The server hangs after a crash: it restarts without saving.\n";
+	int log = mainlog_fp ? fileno(mainlog_fp) : STDERR_FILENO;
+	ssize_t written = 0;
+
+	if (crash_stop)
+	{
+		sigset_t sigs;
+
+		written = write(log, stopping, sizeof(stopping) - 1);
+		signal(SIGABRT, SIG_DFL);
+		sigemptyset(&sigs);
+		sigaddset(&sigs, SIGABRT);
+		sigprocmask(SIG_UNBLOCK, &sigs, NULL);
+		raise(SIGABRT);
+		_exit(EXIT_FAILURE);
+	}
+
+	written = write(log, restarting, sizeof(restarting) - 1);
+	(void)written;
+
+	/* The new server opens its own socket, and must not find the files of this one */
+	for (int i = STDERR_FILENO + 1; i < maxd; i++)
+	{
+		close(i);
+	}
+
+	unlink(crash_restart_file);
+	unlink(crash_pid_file);
+	execl(mushconf.game_exec, mushconf.game_exec, mushconf.config_file, (char *)NULL);
+	_exit(EXIT_FAILURE);
+}
+
+/**
+ * @brief Give the server CRASH_TIMEOUT seconds to handle its crash
+ *
+ * @param stop	Stop at the end of this time, instead of restarting
+ */
+static void _bsd_crash_timer(bool stop)
+{
+	struct sigaction sa;
+
+	crash_stop = stop;
+	alarm(CRASH_TIMEOUT); /* First: it cancels the timer of the game */
+	sa.sa_handler = _bsd_crash_timeout;
+	sigemptyset(&sa.sa_mask);
+	sa.sa_flags = 0;
+	sigaction(SIGALRM, &sa, NULL);
+}
+
+/**
  * @brief Install and configure signal handlers for the server
  *
  * Sets up comprehensive POSIX signal handling for the TinyMUSH server using sigaction().
@@ -212,6 +292,8 @@ void _bsd_signal_setup(void)
 	struct sigaction sa;
 
 	main_thread = pthread_self();
+	snprintf(crash_pid_file, sizeof(crash_pid_file), "%s", mushconf.pid_file);
+	snprintf(crash_restart_file, sizeof(crash_restart_file), "%s/%s.db.RESTART", mushconf.dbhome, mushconf.mush_shortname);
 
 	/* We have to reset our signal mask, because of the possibility that we triggered a restart on a SIGUSR1.
 	 * If we did so, then the signal became blocked, and stays blocked, since control never returns to the

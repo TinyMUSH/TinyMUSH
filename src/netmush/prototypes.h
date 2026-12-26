@@ -286,6 +286,7 @@ extern long getlong(FILE *f);
 
 /* db_restart.c */
 extern void dump_restart_db(void);
+extern bool find_restart_db(void);
 extern void load_restart_db(void);
 
 /* db_zone.c */
