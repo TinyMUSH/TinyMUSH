@@ -69,8 +69,12 @@ static void set_color_by_xterm_index(ColorState *state, int xterm_index, bool is
  */
 static bool ansi_parse_ansi_code(ColorState *state, const char *code)
 {
-    if (!code || !*code)
+    if (!code)
         return false;
+
+    /* ESC[m is the same as ESC[0m */
+    if (!*code)
+        code = "0";
 
     bool changed = false;
     state->reset = ColorStatusNone;
@@ -237,6 +241,34 @@ static bool ansi_parse_ansi_code(ColorState *state, const char *code)
 }
 
 /**
+ * @brief Make the colors and effects that ended the same as those that never started.
+ *
+ * @param state The color state to update.
+ */
+static void forget_ends(ColorState *state)
+{
+    ColorStatus *effects[] = {&state->flash, &state->highlight, &state->underline, &state->inverse};
+
+    for (size_t i = 0; i < sizeof(effects) / sizeof(effects[0]); i++)
+    {
+        if (*effects[i] == ColorStatusReset)
+        {
+            *effects[i] = ColorStatusNone;
+        }
+    }
+
+    if (state->foreground.is_set == ColorStatusReset)
+    {
+        state->foreground.is_set = ColorStatusNone;
+    }
+
+    if (state->background.is_set == ColorStatusReset)
+    {
+        state->background.is_set = ColorStatusNone;
+    }
+}
+
+/**
  * @brief Parses a string with ANSI escape sequences and converts it to a ColorSequence.
  *
  * This function scans the input string for ANSI escape sequences, interprets them to update the color state,
@@ -287,11 +319,12 @@ bool ansi_parse_ansi_to_sequences(const char *input, ColorSequence *sequences)
 
             // Parse code
             ColorState new_color = current_color;
-            bool changed = ansi_parse_ansi_code(&new_color, code);
+            ansi_parse_ansi_code(&new_color, code);
             XFREE(code);
+            forget_ends(&new_color);
 
-            // If color changed, add sequence
-            if (changed && memcmp(&current_color, &new_color, sizeof(ColorState)) != 0)
+            // If a color or an effect changed, add sequence
+            if (memcmp(&current_color, &new_color, sizeof(ColorState)) != 0)
             {
                 sequences->data = XREALLOC(sequences->data, (sequences->count + 1) * sizeof(ColorSequenceData), "sequences array");
                 sequences->data[sequences->count].position = output_pos;
@@ -311,74 +344,15 @@ bool ansi_parse_ansi_to_sequences(const char *input, ColorSequence *sequences)
     return true;
 }
 
-/*
- * ---------------------------------------------------------------------------
- * ANSI → MUSH conversion helpers
- */
-
-static char mushcode_for_index(int ansi_index)
-{
-    if (ansi_index < 0)
-        return '\0';
-
-    for (size_t i = 0; colorDefinitions[i].name != NULL; i++)
-    {
-        if (colorDefinitions[i].type == ColorTypeAnsi && colorDefinitions[i].ansi_index == ansi_index)
-        {
-            if (colorDefinitions[i].mush_code > 0 && colorDefinitions[i].mush_code < 256)
-            {
-                return (char)colorDefinitions[i].mush_code;
-            }
-        }
-    }
-
-    return '\0';
-}
-
 static void append_mush_from_state(const ColorState *state, char *buff, char **bp)
 {
     /* Always start from a known baseline. */
-    XSAFELBSTR("%xn", buff, bp);
+    ColorState color = *state;
+    color.reset = ColorStatusReset;
 
-    if (state->highlight == ColorStatusSet)
-    {
-        XSAFELBSTR("%xh", buff, bp);
-    }
-
-    if (state->underline == ColorStatusSet)
-    {
-        XSAFELBSTR("%xu", buff, bp);
-    }
-
-    if (state->flash == ColorStatusSet)
-    {
-        XSAFELBSTR("%xf", buff, bp);
-    }
-
-    if (state->inverse == ColorStatusSet)
-    {
-        XSAFELBSTR("%xi", buff, bp);
-    }
-
-    if (state->foreground.is_set == ColorStatusSet)
-    {
-        char mush = mushcode_for_index(state->foreground.ansi_index);
-        if (mush)
-        {
-            char seq[4] = {'%', 'x', mush, '\0'};
-            XSAFELBSTR(seq, buff, bp);
-        }
-    }
-
-    if (state->background.is_set == ColorStatusSet)
-    {
-        char mush = mushcode_for_index(state->background.ansi_index);
-        if (mush)
-        {
-            char seq[4] = {'%', 'x', (char)toupper(mush), '\0'};
-            XSAFELBSTR(seq, buff, bp);
-        }
-    }
+    char *mush = color_state_to_mush_code(&color);
+    XSAFELBSTR(mush, buff, bp);
+    XFREE(mush);
 }
 
 static bool parse_and_apply_ansi_sequence(const char **ptr, ColorState *state)
@@ -735,17 +709,14 @@ ColorState ansi_parse_sequence(const char **ansi_ptr)
         {
             // Extract the code between [ and m
             size_t code_len = *ansi_ptr - code_start;
-            if (code_len > 0)
-            {
-                char *code = XMALLOC(code_len + 1, "code");
-                memcpy(code, code_start, code_len);
-                code[code_len] = 0;
-                
-                // Parse the ANSI code using the existing function
-                ansi_parse_ansi_code(&state, code);
-                
-                XFREE(code);
-            }
+            char *code = XMALLOC(code_len + 1, "code");
+            memcpy(code, code_start, code_len);
+            code[code_len] = 0;
+            
+            // Parse the ANSI code using the existing function
+            ansi_parse_ansi_code(&state, code);
+            
+            XFREE(code);
             (*ansi_ptr)++; // skip 'm'
         }
         else

@@ -510,7 +510,7 @@ static void postprocess_emit_sequence(PostprocessStreamContext *ctx)
 
 	ColorState final_state = state;
 
-	if (ctx->apply_nobleed && state.reset == ColorStatusReset)
+	if (ctx->apply_nobleed && state.reset == ColorStatusReset && state.foreground.is_set != ColorStatusSet)
 	{
 		ColorState white_state = {0};
 		white_state.foreground.is_set = ColorStatusSet;

@@ -45,7 +45,7 @@ Mis à jour le 26 décembre 2026, après la v4.0.0.931.
 - Étape 1 au complet : `game`, `netcommon`, `db_flatfile`
 - Étape 2 au complet : `set`, `create`, `db_attributes`, `walkdb`, `db_objects`, `command_admin`, `ansi`
 
-**Prochaine étape :** corriger les bogues de couleur trouvés dans `ansi.c` (plus bas), puis l'étape 3.
+**Prochaine étape :** retirer le code inutilisé (plus bas), puis l'étape 3.
 
 ## Étape 1 : les fichiers qui mélangent plusieurs rôles
 
@@ -95,13 +95,6 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 | `list_memory` | `command_stats.c` | 440 |
 
 ## Trouvé en chemin, à corriger à part
-
-Bogues de couleur, chacun avec un test :
-
-- `translate_string_ansi()` (`ansi_sequence.c`) : `translate()` perd les couleurs vives et celles des 256 couleurs. `translate(ansi(hr,a),p)` donne `%xn%xha%xn`, sans le rouge.
-- `ansi_parse_ansi_to_sequences()` (`ansi_sequence.c`) : une séquence qui ne contient qu'un effet (gras, souligné, clignotant, inversé) est ignorée. Elle disparaît d'un attribut et de `ansipos()`.
-- `convert_color_to_sequence()` (`ansi.c`) : avec 16 ou 256 couleurs, la fin d'un effet ou d'une couleur (22, 24, 25, 27, 39, 49) n'est pas envoyée. Le texte qui suit reste coloré.
-- `ansipos()` (`funstring_search.c`) : l'aide annonce `frB` et `%xr`, le jeu donne `#800000` et `<red>`. Décider lequel des deux corriger.
 
 Code inutilisé, à retirer dans un commit à part : `efo_convert()` (`db_upgrade.c`), `do_dbclean()` (`vattr.c`), `strip_mush_codes()` (`net_who.c`), `normal_to_white()` et `remap_colors()` (`ansi.c`), `ansi_char_to_sequence()`, `ansi_char_bright_to_sequence()` et `ansi_char_to_num()` (`ansi_mushcode.c`), `ansi_parse_x_to_sequence()` (`ansi_parse.c`), et `edit_string_ansi`, `list_nhashstat` et `ansi_apply_sequence_packed`, déclarées mais jamais définies.
 

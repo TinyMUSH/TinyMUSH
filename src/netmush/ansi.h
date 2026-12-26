@@ -208,6 +208,7 @@ int ansi_parse_single_x_code(char **input_ptr, ColorState *color_out, bool *curr
 void xsafe_ansi_normal(char *buff, char **bufc);
 char *ansi_parse_x_to_sequence(char **ptr, ColorType type);
 char *color_state_to_mush_code(const ColorState *color);
+bool color_state_is_set(const ColorState *color);
 char *color_state_to_letters(const ColorState *color);
 char *color_state_to_escape(const ColorState *color, ColorType type);
 char *ansi_states_to_sequence(ColorState *states, int count, ColorType type);

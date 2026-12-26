@@ -560,7 +560,6 @@ void fun_ansipos(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
 	// Find the ColorSequence that applies at the given character position
 	ColorState color_state = {0};
-	bool found = false;
 
 	for (size_t i = 0; i < sequences.count; i++)
 	{
@@ -568,16 +567,12 @@ void fun_ansipos(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 			(i + 1 >= sequences.count || stripped_pos < sequences.data[i + 1].position))
 		{
 			color_state = sequences.data[i].color;
-			found = true;
 			break;
 		}
 	}
 
-	// If no sequence found, use default (no color)
-	if (!found)
-	{
-		color_state.reset = ColorStatusReset;
-	}
+	// Without color nor effect, this is a normal character
+	color_state.reset = color_state_is_set(&color_state) ? ColorStatusNone : ColorStatusReset;
 
 	// Determine output format
 	if (nfargs > 2 && (fargs[2][0] == 'e' || fargs[2][0] == '0'))

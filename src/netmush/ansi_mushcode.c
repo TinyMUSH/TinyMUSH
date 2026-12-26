@@ -25,191 +25,161 @@
 #include <string.h>
 
 /**
- * @brief Generates a mushcode string from a ColorState.
+ * @brief Find the letter of a color.
  *
- * @param color The color state.
- * @return A newly allocated string with the mushcode, or NULL on error.
+ * @param color The color.
+ * @param highlight true if the text is highlighted: the bright colors then have a letter too.
+ * @param bright Set to true for a bright color.
+ * @return The letter of the foreground color, or '\0' if this color has none.
  */
-char *color_state_to_mush_code(const ColorState *color)
+static char color_letter(const ColorInfo *color, bool highlight, bool *bright)
 {
-    if (color->reset == ColorStatusReset)
+    *bright = false;
+
+    for (int i = 0; i < (highlight ? 16 : 8); i++)
     {
-        return XSTRDUP("n", "mush code");
-    }
-
-    char buffer[256];
-    size_t len = 0;
-
-    if (color->highlight == true)
-        buffer[len++] = '+';
-
-    buffer[len++] = '<';
-
-    // Foreground
-    if (color->foreground.is_set == ColorStatusSet)
-    {
-        if (color->foreground.ansi_index >= 0 && color->foreground.ansi_index < 16)
+        if (memcmp(&color->truecolor, &colorDefinitions[i].truecolor, sizeof(ColorRGB)) == 0)
         {
-            // Find name
-            for (size_t i = 0; colorDefinitions[i].name != NULL; i++)
-            {
-                if (colorDefinitions[i].ansi_index == color->foreground.ansi_index)
-                {
-                    strcpy(buffer + len, colorDefinitions[i].name);
-                    len += strlen(colorDefinitions[i].name);
-                    break;
-                }
-            }
-        }
-        else if (color->foreground.xterm_index >= 0)
-        {
-            len += sprintf(buffer + len, "xterm%d", color->foreground.xterm_index);
-        }
-        else
-        {
-            len += sprintf(buffer + len, "#%02x%02x%02x", color->foreground.truecolor.r, color->foreground.truecolor.g, color->foreground.truecolor.b);
+            *bright = (i >= 8);
+            return (char)colorDefinitions[i % 8].mush_code;
         }
     }
 
-    // Background
-    if (color->background.is_set == ColorStatusSet)
-    {
-        buffer[len++] = '/';
-        if (color->background.ansi_index >= 0 && color->background.ansi_index < 16)
-        {
-            for (size_t i = 0; colorDefinitions[i].name != NULL; i++)
-            {
-                if (colorDefinitions[i].ansi_index == color->background.ansi_index)
-                {
-                    strcpy(buffer + len, colorDefinitions[i].name);
-                    len += strlen(colorDefinitions[i].name);
-                    break;
-                }
-            }
-        }
-        else if (color->background.xterm_index >= 0)
-        {
-            len += sprintf(buffer + len, "xterm%d", color->background.xterm_index);
-        }
-        else
-        {
-            len += sprintf(buffer + len, "#%02x%02x%02x", color->background.truecolor.r, color->background.truecolor.g, color->background.truecolor.b);
-        }
-    }
-
-    buffer[len++] = '>';
-    buffer[len] = 0;
-
-    char *result = XMALLOC(len + 1, "result");
-    if (result) {
-        strcpy(result, buffer);
-    }
-    return result;
+    return '\0';
 }
 
 /**
- * @brief Generates a letter code string from a ColorState.
+ * @brief Tell if a state has a color or an effect.
  *
  * @param color The color state.
- * @return A newly allocated string with the letter codes, or NULL on error.
+ * @return true if at least one is set.
+ */
+bool color_state_is_set(const ColorState *color)
+{
+    return color->foreground.is_set == ColorStatusSet || color->background.is_set == ColorStatusSet ||
+           color->highlight == ColorStatusSet || color->underline == ColorStatusSet ||
+           color->flash == ColorStatusSet || color->inverse == ColorStatusSet;
+}
+
+/**
+ * @brief Generates the percent substitutions of a ColorState, such as %xh%xr.
+ *
+ * A color without a letter is written %x<#rrggbb>. The substitutions apply to
+ * a normal text: they start with %xn if the state has a reset.
+ *
+ * @param color The color state.
+ * @return A newly allocated string with the substitutions.
+ */
+char *color_state_to_mush_code(const ColorState *color)
+{
+    char codes[2][16] = {"", ""}; /* Foreground, background */
+    bool bright[2] = {false, false};
+    bool highlight = (color->highlight == ColorStatusSet);
+
+    for (int is_background = 0; is_background < 2; is_background++)
+    {
+        const ColorInfo *info = is_background ? &color->background : &color->foreground;
+
+        if (info->is_set != ColorStatusSet)
+        {
+            continue;
+        }
+
+        char letter = color_letter(info, highlight, &bright[is_background]);
+
+        if (letter)
+        {
+            snprintf(codes[is_background], sizeof(codes[is_background]), "%%x%c", is_background ? toupper((unsigned char)letter) : letter);
+        }
+        else
+        {
+            snprintf(codes[is_background], sizeof(codes[is_background]), "%%x<%s#%02x%02x%02x>", is_background ? "/" : "", info->truecolor.r, info->truecolor.g, info->truecolor.b);
+        }
+    }
+
+    /* %xh makes the colors that follow it bright, and only these */
+    return XASPRINTF("mush code", "%s%s%s%s%s%s%s%s%s",
+                     color->reset == ColorStatusReset ? "%xn" : "",
+                     bright[0] ? "" : codes[0], bright[1] ? "" : codes[1],
+                     highlight ? "%xh" : "",
+                     bright[0] ? codes[0] : "", bright[1] ? codes[1] : "",
+                     color->underline == ColorStatusSet ? "%xu" : "",
+                     color->flash == ColorStatusSet ? "%xf" : "",
+                     color->inverse == ColorStatusSet ? "%xi" : "");
+}
+
+/**
+ * @brief Generates the codes of a ColorState for ansi(), such as hrB.
+ *
+ * A color without a letter is written #rrggbb, after a / for the background.
+ *
+ * @param color The color state.
+ * @return A newly allocated string with the codes.
  */
 char *color_state_to_letters(const ColorState *color)
 {
-    char buffer[256];
+    char foreground[16] = "", background[16] = "", effects[8] = "";
     size_t len = 0;
+    bool highlight = (color->highlight == ColorStatusSet);
+    bool numbers = false, bright = false;
 
-    // Reset if needed
     if (color->reset == ColorStatusReset)
     {
-        buffer[len++] = 'n';
+        effects[len++] = 'n';
     }
 
-    // Highlight
-    if (color->highlight == ColorStatusSet)
-    {
-        buffer[len++] = 'h';
-    }
-
-    // Underline
     if (color->underline == ColorStatusSet)
     {
-        buffer[len++] = 'u';
+        effects[len++] = 'u';
     }
 
-    // Flash/blink
     if (color->flash == ColorStatusSet)
     {
-        buffer[len++] = 'f';
+        effects[len++] = 'f';
     }
 
-    // Inverse
     if (color->inverse == ColorStatusSet)
     {
-        buffer[len++] = 'i';
+        effects[len++] = 'i';
     }
 
-    // Foreground color
+    effects[len] = '\0';
+
     if (color->foreground.is_set == ColorStatusSet)
     {
-        if (color->foreground.truecolor.r != 0 || color->foreground.truecolor.g != 0 || color->foreground.truecolor.b != 0)
+        const ColorRGB *rgb = &color->foreground.truecolor;
+        char letter = color_letter(&color->foreground, highlight, &bright);
+
+        if (letter)
         {
-            // Truecolor is set, use hex format
-            len += sprintf(buffer + len, "#%02x%02x%02x", color->foreground.truecolor.r, color->foreground.truecolor.g, color->foreground.truecolor.b);
+            foreground[0] = letter;
         }
-        else if (color->foreground.ansi_index >= 0 && color->foreground.ansi_index < 16)
+        else
         {
-            // Find the mush_code for this ANSI index
-            for (size_t i = 0; colorDefinitions[i].name != NULL; i++)
-            {
-                if (colorDefinitions[i].ansi_index == color->foreground.ansi_index && colorDefinitions[i].mush_code != -1)
-                {
-                    buffer[len++] = (char)tolower(colorDefinitions[i].mush_code);
-                    break;
-                }
-            }
-        }
-        else if (color->foreground.xterm_index >= 0)
-        {
-            // For XTerm colors, use 'x' followed by the index
-            len += sprintf(buffer + len, "x%d", color->foreground.xterm_index);
+            snprintf(foreground, sizeof(foreground), "#%02x%02x%02x", rgb->r, rgb->g, rgb->b);
+            numbers = true;
         }
     }
 
-    // Background color (if different from foreground)
+    /* ansi() accepts + before a number, not h */
+    const char *hilite = !highlight ? "" : (numbers && !len) ? "+" : "h";
+
     if (color->background.is_set == ColorStatusSet)
     {
-        buffer[len++] = '/';
-        if (color->background.truecolor.r != 0 || color->background.truecolor.g != 0 || color->background.truecolor.b != 0)
+        const ColorRGB *rgb = &color->background.truecolor;
+        char letter = color_letter(&color->background, highlight, &bright);
+
+        if (letter)
         {
-            // Truecolor is set, use hex format
-            len += sprintf(buffer + len, "#%02x%02x%02x", color->background.truecolor.r, color->background.truecolor.g, color->background.truecolor.b);
+            snprintf(background, sizeof(background), "%s%c", numbers ? "/" : "", toupper((unsigned char)letter));
         }
-        else if (color->background.ansi_index >= 0 && color->background.ansi_index < 16)
+        else
         {
-            // Find the mush_code for this ANSI index
-            for (size_t i = 0; colorDefinitions[i].name != NULL; i++)
-            {
-                if (colorDefinitions[i].ansi_index == color->background.ansi_index && colorDefinitions[i].mush_code != -1)
-                {
-                    buffer[len++] = (char)toupper(colorDefinitions[i].mush_code);
-                    break;
-                }
-            }
-        }
-        else if (color->background.xterm_index >= 0)
-        {
-            // For XTerm colors, use 'X' followed by the index
-            len += sprintf(buffer + len, "X%d", color->background.xterm_index);
+            snprintf(background, sizeof(background), "/#%02x%02x%02x", rgb->r, rgb->g, rgb->b);
         }
     }
 
-    buffer[len] = '\0';
-
-    char *result = XMALLOC(len + 1, "result");
-    if (result) {
-        strcpy(result, buffer);
-    }
-    return result;
+    return XASPRINTF("letters", "%s%s%s%s", hilite, effects, foreground, background);
 }
 
 /**
@@ -389,15 +359,20 @@ char *ansi_to_mushcode(const char *input)
             }
         }
 
-        // Insert `%x<code>`
-        char *mush = color_state_to_mush_code(&sequences.data[i].color);
+        // Insert the substitutions, that start again from a normal text
+        ColorState color = sequences.data[i].color;
+
+        if (i > 0 && color_state_is_set(&sequences.data[i - 1].color))
+        {
+            color.reset = ColorStatusReset;
+        }
+
+        char *mush = color_state_to_mush_code(&color);
         if (mush)
         {
             size_t mush_len = strlen(mush);
-            if (outp + 2 + mush_len < output + LBUF_SIZE - 1)
+            if (outp + mush_len < output + LBUF_SIZE - 1)
             {
-                *outp++ = '%';
-                *outp++ = 'x';
                 memcpy(outp, mush, mush_len);
                 outp += mush_len;
             }
