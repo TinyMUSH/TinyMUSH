@@ -1839,6 +1839,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   written yet, but never damages the database.  With 0, each change is
   written at once, and waits for the disk: this is much slower.
   This only applies to the LMDB database, which is the default.
+  New objects, new names of attributes and flags are only written by @dump,
+  @restart and @shutdown, with any database: see dump_interval.
   See also: dump_interval, @dump.
 
 & dbref_flag_sep

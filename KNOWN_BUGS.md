@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.1052.
+Last review: December 26, 2026, for v4.0.0.1057.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -21,8 +21,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** With the server stopped, `ipcs -q -p` lists the queues with the processes that used them. Remove those of the old server with `ipcrm -q <msqid>`. Other programs can have queues too: check the process number in the server log before you remove one.
 
 ### Recovery after a crash is not guaranteed
-- **Impact:** After a fatal signal, the server saves a `.CRASH` file and restarts itself. This work is done inside the signal handler, so the server can hang there instead of restarting if its memory is damaged.
-- **Workaround:** Use `kill -9`, then start the server again.
+- **Impact:** After a fatal signal, the server saves a `.CRASH` file and restarts itself. If its memory is damaged, this work can hang: after 30 seconds, the server then restarts without it. The connections and the `.CRASH` file can be lost. If the server crashes again during this work, it stops.
+- **What a crash always loses:** objects, attribute names and flags that are new since the last `@dump`, as with `kill -9`. The text of the attributes that already existed is kept, except for the last seconds.
+- **Workaround:** If the server stopped, start it again. To lose less, lower `dump_interval`, which is one hour by default.
 
 ### Long passwords from old databases are refused
 - **Impact:** Old versions only kept the first 8 characters of a password. A player who comes from such a database and types more than 8 characters is refused ([#86](https://github.com/TinyMUSH/TinyMUSH/issues/86)).
@@ -36,6 +37,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1057
+- **A crash could leave a server that never answered again.** This happened when the crash came while the server was using its memory: the restart waited forever. The server now restarts by itself after 30 seconds. After `abort()`, or with `signal_action exit`, it stops instead.
+- After `@restart` or a crash, the new server read its list of connections forever when this file was not complete, for example on a full disk, or refused to start when it was empty. It now starts without the old connections.
 
 ### v4.0.0.1052
 - Dates write the first nine days of a month with a space again, as in TinyMUSH 3: `convsecs()`, `time()`, `starttime()` and the dates of `examine` and of the last connections gave `Jan 01`, and now give `Jan  1`. `extract(time(),3,1)` is `1` again, not `01`.
