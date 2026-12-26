@@ -416,6 +416,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
      pennies      - Sets the value or wealth of <object> to <value>
      rename       - Renames <object> to <value>
 
+  For contents, exits, location and next, a <value> of #-1 clears the pointer.
+
 & @freelist
   Command: @freelist <dbref>
  

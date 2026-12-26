@@ -504,7 +504,8 @@ void fun_lnum(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 		}
 		else
 		{
-			endp = lnum_buff + (top + 1 < 10 ? 2 * top + 1 : (3 * top + 1) - 10) - 1;
+			/* The space before the number that follows top */
+			endp = lnum_buff + (top + 1 < 10 ? 2 * (top + 1) : 3 * (top + 1) - 10) - 1;
 			*endp = '\0';
 			XSAFELBSTR(startp, buff, bufc);
 			*endp = ' ';

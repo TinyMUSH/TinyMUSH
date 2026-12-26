@@ -96,12 +96,8 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 
 ## Trouvé en chemin, à corriger à part
 
-Bogues, chacun avec un test :
+Bogue, avec un test :
 
-- `vattr_rename()` (`vattr.c`) : `@attribute/rename` garde dans la table un pointeur vers le texte de la commande, libéré ensuite. Le serveur peut planter à la prochaine recherche d'un attribut.
-- `do_fixdb()` (`db_admin.c`) : `@fixdb/owner` avec un nom introuvable donne l'objet à `#-1`. `@fixdb/next` répond « Exits set to ».
-- `check_zone()` (`db_zone.c`) : le compteur de niveaux n'est pas remis à zéro quand une zone n'est pas `control_ok`. Après 19 refus de suite, un contrôle permis est refusé une fois.
-- `parse_dbref()` (`db_values.c`) : un numéro trop grand revient au début, `#4294967297` désigne `#1`.
 - `atr_encode()` (`db_attributes.c`) : à vérifier, un attribut près de la taille maximale perdrait ses derniers caractères quand il reçoit un drapeau.
 
 Code inutilisé, à retirer dans un commit à part : `efo_convert()` (`db_upgrade.c`), `do_dbclean()` (`vattr.c`), `strip_mush_codes()` (`net_who.c`), et `edit_string_ansi`, déclarée mais jamais définie.

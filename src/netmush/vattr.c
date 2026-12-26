@@ -447,7 +447,8 @@ VATTR *vattr_rename(char *name, char *newname)
     {
         vp->name = store_string(newname);
         hashdelete(name, &mushstate.vattr_name_htab);
-        hashadd(newname, (int *)vp, &mushstate.vattr_name_htab, 0);
+        /* The table keeps the pointer: newname belongs to the caller */
+        hashadd(vp->name, (int *)vp, &mushstate.vattr_name_htab, 0);
     }
 
     return (vp);

@@ -48,6 +48,7 @@ bool check_zone(dbref player, dbref thing)
      */
     if (!Control_ok(thing))
     {
+        mushstate.zone_nest_num = 0;
         return false;
     }
 
