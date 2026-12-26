@@ -1485,6 +1485,33 @@ def test_command_answers(new_server, checks):
         checks.check("look frees the description", memory() - before < 10, f"{before} MB, then {memory()} MB")
 
 
+def test_quota_fix(new_server, checks):
+    """@quota/fix computes the remaining quota from the total, or the total from the remaining quota."""
+    server = new_server("quota")
+    wizard, joe = players(server, "Joe")
+
+    def quota(command):
+        found = re.search(r"Joe +: +(-?\d+) - +(-?\d+)", wizard.run(command))
+        return tuple(map(int, found.groups())) if found else None
+
+    wizard.run("@quota/set *Joe=20")
+    joe.run("@create One")
+    joe.run("@create Two")
+
+    # The quota used counts the two objects and the player
+    for command in ("@quota/fix *Joe", "@quota *Joe", "@quota/fix/total *Joe", "@quota/fix *Joe"):
+        found = quota(command)
+        checks.check(command, found == (3, 20), str(found))
+
+    found = quota("@quota/set/remaining *Joe=5")
+    checks.check("@quota/set/remaining", found == (3, 8), str(found))
+
+    # With less than what is used
+    wizard.run("@quota/set *Joe=1")
+    found = quota("@quota/fix *Joe")
+    checks.check("@quota/fix with a total that is too low", found == (3, 1), str(found))
+
+
 def test_other_functions(new_server, checks):
     """Functions about objects, escapes, channels and mail that no other test calls."""
     server = new_server("others", start=False)
@@ -5815,6 +5842,7 @@ TESTS = {
     "asbefore": test_functions_as_before,
     "groupedcommits": test_grouped_commits,
     "commandanswers": test_command_answers,
+    "quotafix": test_quota_fix,
     "otherfunctions": test_other_functions,
     "plainfunctions": test_plain_functions,
     "coloredfunctions": test_colored_functions,
