@@ -3187,7 +3187,23 @@ def test_shutdown(new_server, checks):
 
 
 def test_crash_restart(new_server, checks):
-    """A server that cannot save its connections, or finds a damaged file, starts again."""
+    """A server that hangs during its crash, or that cannot save its connections, starts again."""
+    server = new_server("hang")
+    client = god(server)
+    client.run("&NOTE me=kept")
+    client.run("@dump")
+    old = server.pid()
+    path = os.path.join(server.dir, "db", "netmush.db.RESTART")
+
+    # Nobody reads these pipes: the server waits forever when it opens one of them
+    for name in (path, path + ".new"):
+        os.mkfifo(name)
+
+    os.kill(old, signal.SIGSEGV)
+    checks.check("restart after a hang", wait_for(lambda: server.pid() != old and accepts(server), 60))
+    checks.check("database after a hang", "v=kept" in god(server).run("think v=[get(me/NOTE)]"))
+    server.kill()
+
     # The file of the connections cannot be written
     server = new_server("nofile")
     client = god(server)
