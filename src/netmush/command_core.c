@@ -652,47 +652,27 @@ void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool
 	}
 }
 
-char *process_command(dbref player, dbref cause, int interactive, char *command, char *args[], int nargs)
+static void execute_command(dbref player, dbref cause, int interactive, char *command, char *preserve_cmd, char *args[], int nargs)
 {
 	dbref exit = NOTHING, aowner = NOTHING, parent = NOTHING;
 	CMDENT *cmdp = NULL;
 	MODULE *csm__mp = NULL;
 	NUMBERTAB *np = NULL;
 	int succ = 0, aflags = 0, alen = 0, i = 0, got_stop = 0, pcount = 0, retval = 0;
-	char *p = NULL, *q = NULL, *arg = NULL, *lcbuf = NULL, *slashp = NULL, *cmdsave = NULL, *bp = NULL;
+	char *p = NULL, *q = NULL, *arg = NULL, *lcbuf = NULL, *slashp = NULL, *bp = NULL;
 	char *str = NULL, *evcmd = NULL, *gbuf = NULL, *gc = NULL, *pname = NULL, *lname = NULL;
-	char *preserve_cmd = XMALLOC(LBUF_SIZE, "preserve_cmd");
-
-	if (mushstate.cmd_invk_ctr == mushconf.cmd_invk_lim)
-	{
-		return command;
-	}
-
-	mushstate.cmd_invk_ctr++;
-
-	/* Robustify player */
-	cmdsave = mushstate.debug_cmd;
-	mushstate.debug_cmd = XSTRDUP("< process_command >", "mushstate.debug_cmd");
-
-	if (!command)
-	{
-		log_write_raw(1, "ABORT! command_core.c, null command in process_command().\n");
-		abort();
-	}
 
 	if (!Good_obj(player))
 	{
 		log_write(LOG_BUGS, "CMD", "PLYR", "Bad player in process_command: %d", player);
-		mushstate.debug_cmd = cmdsave;
-		return command;
+		return;
 	}
 
 	/* Make sure player isn't going or halted */
 	if (Going(player) || (Halted(player) && !((Typeof(player) == TYPE_PLAYER) && interactive)))
 	{
 		notify_check(Owner(player), Owner(player), MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Attempt to execute command by halted object #%d", player);
-		mushstate.debug_cmd = cmdsave;
-		return command;
+		return;
 	}
 
 	pname = log_getname(player);
@@ -754,7 +734,6 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 	/* Eat leading whitespace, and space-compress if configured */
 	command = (char *)skip_whitespace(command);
 
-	XSTRCPY(preserve_cmd, command);
 	mushstate.debug_cmd = command;
 	mushstate.curr_cmd = preserve_cmd;
 
@@ -794,8 +773,7 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 
 	if (retval > 0)
 	{
-		mushstate.debug_cmd = cmdsave;
-		return preserve_cmd;
+		return;
 	}
 
 	/* Fast path: single-character lead-in commands */
@@ -804,8 +782,7 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 	if ((prefix_cmds[leadin_index] != NULL) && command[0])
 	{
 		process_cmdent(prefix_cmds[leadin_index], NULL, player, cause, interactive, command, command, args, nargs);
-		mushstate.debug_cmd = cmdsave;
-		return preserve_cmd;
+		return;
 	}
 
 	/* Check for the HOME command */
@@ -814,13 +791,11 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 		if (((Fixed(player)) || (Fixed(Owner(player)))) && !(WizRoy(player)))
 		{
 			notify(player, mushconf.fixed_home_msg);
-			mushstate.debug_cmd = cmdsave;
-			return preserve_cmd;
+			return;
 		}
 
 		do_move(player, cause, 0, "home");
-		mushstate.debug_cmd = cmdsave;
-		return preserve_cmd;
+		return;
 	}
 
 	/* Only check for exits if we may use the goto command */
@@ -862,8 +837,7 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 				}
 			}
 
-			mushstate.debug_cmd = cmdsave;
-			return preserve_cmd;
+			return;
 		}
 
 		/* Check for an exit in the master room */
@@ -902,8 +876,7 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 				}
 			}
 
-			mushstate.debug_cmd = cmdsave;
-			return preserve_cmd;
+			return;
 		}
 	}
 
@@ -951,8 +924,7 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 
 		process_cmdent(cmdp, slashp, player, cause, interactive, arg, command, args, nargs);
 		XFREE(lcbuf);
-		mushstate.debug_cmd = cmdsave;
-		return preserve_cmd;
+		return;
 	}
 
 	/* Check for enter and leave aliases, user-defined commands on the player, etc. */
@@ -990,7 +962,7 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 						process_hook(leave_cmdp->post_hook, leave_cmdp->callseq & (CS_PRESERVE | CS_PRIVATE), player, cause, args, nargs);
 					}
 
-					return preserve_cmd;
+					return;
 				}
 			}
 
@@ -1019,7 +991,7 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 						{
 							process_hook(enter_cmdp->post_hook, enter_cmdp->callseq & (CS_PRESERVE | CS_PRIVATE), player, cause, args, nargs);
 						}
-						return preserve_cmd;
+						return;
 					}
 				}
 
@@ -1119,8 +1091,7 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 							}
 						}
 
-						mushstate.debug_cmd = cmdsave;
-						return preserve_cmd;
+						return;
 					}
 
 					if (!got_stop)
@@ -1212,7 +1183,41 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 		XFREE(pname);
 	}
 
-	mushstate.debug_cmd = cmdsave;
+}
+
+/**
+ * @brief Execute a command, and restore the current command after it.
+ *
+ * @param player		DBref of player
+ * @param cause			DBref of cause
+ * @param interactive	Is the command typed by a player?
+ * @param command		Command, which may be modified
+ * @param args			Arguments
+ * @param nargs			Number of arguments
+ * @return char*		Copy of the command as it was given, to be freed by the caller
+ */
+char *process_command(dbref player, dbref cause, int interactive, char *command, char *args[], int nargs)
+{
+	char *preserve_cmd = NULL, *debug_cmd = mushstate.debug_cmd, *curr_cmd = mushstate.curr_cmd;
+
+	if (!command)
+	{
+		log_write_raw(1, "ABORT! command_core.c, null command in process_command().\n");
+		abort();
+	}
+
+	preserve_cmd = XMALLOC(LBUF_SIZE, "preserve_cmd");
+	XSTRCPY(preserve_cmd, skip_whitespace(command));
+
+	if (mushstate.cmd_invk_ctr != mushconf.cmd_invk_lim)
+	{
+		mushstate.cmd_invk_ctr++;
+		mushstate.debug_cmd = (char *)"< process_command >";
+		execute_command(player, cause, interactive, command, preserve_cmd, args, nargs);
+		mushstate.debug_cmd = debug_cmd;
+		mushstate.curr_cmd = curr_cmd;
+	}
+
 	return preserve_cmd;
 }
 
@@ -1260,7 +1265,8 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 				mushstate.poutbufc = mushstate.poutnew;
 				mushstate.poutobj = player;
 				mushstate.debug_cmd = cp;
-				process_command(player, cause, 0, cp, args, nargs);
+				log_cmdbuf = process_command(player, cause, 0, cp, args, nargs);
+				XFREE(log_cmdbuf);
 
 				if (mushstate.pout && mushstate.pout != save_pout)
 				{
@@ -1282,6 +1288,7 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 				if (mushstate.pout && mushstate.pout != save_pout)
 				{
 					XFREE(mushstate.pout);
+					mushstate.pout = save_pout;
 				}
 				break;
 			}
@@ -1355,6 +1362,8 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 					db[player].cpu_time_used.tv_usec = obj_time.tv_usec;
 				}
 			}
+
+			XFREE(log_cmdbuf);
 		}
 	}
 
@@ -1362,9 +1371,4 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 	mushstate.curr_enactor = save_enactor;
 	mushstate.curr_player = save_player;
 	mushstate.cmd_nest_lev--;
-
-	if (log_cmdbuf)
-	{
-		XFREE(log_cmdbuf);
-	}
 }
