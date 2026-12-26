@@ -127,7 +127,7 @@ access		@find	disabled
 # -- Separator between dbref and marker flags.
 # dbref_flag_sep	_
 #
-# -- Maximum lenght of a player name.
+# -- Maximum length of a player name.
 #
 # max_player_name_length 	22
 #

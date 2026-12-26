@@ -1836,7 +1836,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   The character written between the number of an object and its flags when the
   first flag is a marker flag, which could be read as a part of the number.
-  At present, setting this parameter removes the separator: do not set it.
+  Only the first character is kept.
   This parameter can only be set in the configuration file.
  
   See also: flag_name.
@@ -2699,8 +2699,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & max_player_name_length
   Config parameter: max_player_name_length <number>.  Default: 22
  
-  Specifies the width reserved for the names of players in the lists of @mail.
-  The minimum is 22. At present, the server does not refuse longer names.
+  Specifies the maximum length of the names and aliases of players. The players
+  who already have a longer name keep it. The minimum is 22.
   This parameter can only be set in the configuration file.
  
   See also: player_name_minlength.
@@ -3541,7 +3541,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Config parameter: structure_delimiter_string <string>.  Default: a new line
  
   The text shown between the parts of a structure when an attribute that holds
-  one is examined or decompiled. At present, this parameter cannot be changed.
+  one is examined or decompiled. The spaces and new lines at its ends are
+  removed, so that only a restart without this parameter brings the default
+  value back.
  
   See also: @decompile, examine.
  

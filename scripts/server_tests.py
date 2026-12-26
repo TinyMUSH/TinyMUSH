@@ -1172,6 +1172,93 @@ def test_set_copy(new_server, checks):
     server.stop()
 
 
+def test_small_settings(new_server, checks):
+    """max_player_name_length, dbref_flag_sep and structure_delimiter_string."""
+    server = new_server("settings", start=False)
+    config = read_file(server.config)
+
+    def restart(extra=""):
+        write_file(server.config, f"{config}\n{extra}\n")
+        server.start()
+        return god(server)
+
+    def created(client, name):
+        client.run(f"@pcreate {name}=Same12-pass")
+        return "#-1" not in client.run(f"think <[pmatch(*{name})]>")
+
+    # The length of the names, 22 by default
+    wizard = restart("max_player_name_length 40")
+    checks.check("first player", created(wizard, "Joe"))
+    checks.check("limit 40, name of 40", created(wizard, "L" * 40))
+    checks.check("limit 40, name of 41", not created(wizard, "M" * 41))
+    wizard.close()
+    server.stop()
+
+    wizard = restart("guest_char_num 2\nguest_prefixes Averyveryverylong\nguest_suffixes Guestname")
+    checks.check("name of 22", created(wizard, "N" * 22))
+    checks.check("name of 23", not created(wizard, "O" * 23))
+
+    for name, expected in (("P" * 22, "1"), ("P" * 23, "0")):
+        found = wizard.run(f"think <[valid(playername,{name})]>")
+        checks.check(f"valid() with {len(name)} characters", f"<{expected}>" in found, repr(found))
+
+    wizard.run(f"@name *Joe={'Q' * 23}")
+    wizard.run(f"@alias *Joe={'R' * 23}")
+    found = wizard.run("think <[name(*Joe)]> <[get(*Joe/alias)]>")
+    checks.check("@name and @alias with 23", "<Joe> <>" in found, repr(found))
+    wizard.run(f"@name *Joe={'Q' * 22}")
+    found = wizard.run("think <[name(#2)]>")
+    checks.check("@name with 22", f"<{'Q' * 22}>" in found, repr(found))
+
+    # A player who already has a longer name keeps it
+    old = Client(server, ("L" * 40, "Same12-pass"))
+    found = old.run("think <[name(me)]>")
+    checks.check("a longer name still connects", f"<{'L' * 40}>" in found, repr(found))
+    checks.check("a longer name in WHO", "LLLL" in wizard.run("WHO"))
+    old.close()
+
+    # A guest whose generated name is too long gets the simple one
+    guest = Client(server, ("guest", "guest"))
+    found = guest.run("think <[name(me)]>")
+    checks.check("guest", "<Guest1>" in found, repr(found))
+    guest.close()
+
+    # The separator between the number of an object and a marker flag
+    wizard.run("@create Box")
+    wizard.run("@set Box=MARKER0")
+    number = re.search(r"#\d+", wizard.run("think [num(Box)]")).group(0)
+    found = wizard.run("inventory")
+    checks.check("default separator", f"Box({number}_0" in found, repr(found))
+
+    # The text between the parts of a structure
+    wizard.run("think [structure(pair,a b,i i,0 0)][construct(one,pair,a b,1 2)][write(me/kept,one)]")
+    lines = wizard.run("examine me/kept").replace("\r", "").split("\n")
+    checks.check("default delimiter", any(line.endswith("1") for line in lines) and "2" in lines, repr(lines))
+
+    for value, expected in (("/", "1/2"), ("<->", "1<->2"), ("", "12")):
+        wizard.run(f"@admin structure_delimiter_string={value}")
+        found = wizard.run("examine me/kept")
+        checks.check(f"delimiter {value!r}", expected in found, repr(found))
+
+    # A long text, repeated many times, is cut at the end of the buffer
+    wizard.run("think [structure(many,[lnum(1,60)],[repeat(i%b,59)]i,[repeat(0%b,59)]0)][construct(full,many)][write(me/long,full)]")
+    wizard.run(f"@admin structure_delimiter_string={'=' * 900}")
+
+    for command, least in (("examine me/long", 900), ("@decompile me/long", 14000)):
+        found = wizard.run(command).count("=")
+        checks.check(f"{command} with a long delimiter", least < found < 16384, found)
+
+    wizard.close()
+    server.stop()
+
+    for value, expected in (("+", "+"), (":;", ":")):
+        wizard = restart(f"dbref_flag_sep {value}")
+        found = wizard.run("inventory")
+        checks.check(f"separator {value!r}", f"Box({number}{expected}0" in found, repr(found))
+        wizard.close()
+        server.stop()
+
+
 def test_substitutions(new_server, checks):
     """Every %-substitution, complete and cut short."""
     server = new_server("subst", start=False)
@@ -5350,6 +5437,7 @@ TESTS = {
     "destroyedkeys": test_destroyed_keys,
     "logpasswords": test_log_passwords,
     "setcopy": test_set_copy,
+    "smallsettings": test_small_settings,
     "substitutions": test_substitutions,
     "percentcolors": test_percent_colors,
     "align": test_align,
