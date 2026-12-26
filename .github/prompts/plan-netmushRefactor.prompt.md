@@ -35,7 +35,7 @@ Mis à jour le 25 décembre 2026, après la v4.0.0.877.
 
 ## État
 
-`src/netmush` contient 149 fichiers `.c` et environ 99 800 lignes. 21 fichiers dépassent 1000 lignes.
+`src/netmush` contient 151 fichiers `.c` et environ 99 800 lignes. 20 fichiers dépassent 1000 lignes.
 
 **Terminé :**
 - Fonctions : `funstring`, `funstring_format`, `funmath`, `funmisc`, `funiter`, `funlist`, `funlist_advanced`
@@ -62,7 +62,7 @@ Mis à jour le 25 décembre 2026, après la v4.0.0.877.
 Décider du découpage après lecture, dans cet ordre :
 
 1. `set.c` : terminé, réparti entre `set_attr.c`, `set_name.c`, `set_owner.c`, `set_lock.c` et `set.c`. `create.c` : terminé, réparti entre `create_object.c` (`@create`, `@pcreate`, `@robot`, `@parent`), `create_destroy.c` (`@destroy`) et `create.c` (`@dig`, `@open`, `@link`, `@clone`, qui partagent trois fonctions internes).
-2. `db_attributes.c` (1713), `walkdb.c` (1703), `db_objects.c` (1681)
+2. `db_attributes.c` : terminé, réparti entre `db_attr_names.c` (noms et numéros), `db_attr_list.c` (listes d'attributs d'un objet) et `db_attributes.c` (lecture, écriture, héritage). `initialize_objects()` y reste : à déplacer avec `db_objects.c`, qui est seul à l'appeler. `do_dbclean()` (`vattr.c`) n'est appelée nulle part. Restent `walkdb.c` (1703) et `db_objects.c` (1681).
 3. `command_admin.c` (1996)
 4. `ansi.c` (3829) : ajouter des tests avant, car une erreur de couleur se voit peu dans les tests actuels.
 

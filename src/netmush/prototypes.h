@@ -282,22 +282,7 @@ extern void dump_restart_db(void);
 extern void load_restart_db(void);
 
 /* db_attributes.c */
-extern void init_attrtab(void);
-extern ATTR *atr_str(char *s);
-extern void anum_extend(int newtop);
-extern ATTR *atr_num(int anum);
-extern int mkattr(char *buff);
-extern int al_decode(char **app);
-extern void al_code(char **app, int atrnum);
-extern bool Commer(dbref thing);
-extern void al_extend(char **buffer, int *bufsiz, int len, bool copy);
-extern int al_size(char *astr);
-extern void al_store(void);
-extern char *al_fetch(dbref thing);
-extern void al_add(dbref thing, int attrnum);
-extern void al_delete(dbref thing, int attrnum);
 extern void makekey(dbref thing, int atr, UDB_ANAME *abuff);
-extern void al_destroy(dbref thing);
 extern char *atr_encode(char *iattr, dbref thing, dbref owner, int flags, int atr);
 extern void atr_decode(char *iattr, char *oattr, dbref thing, dbref *owner, int *flags, int atr, int *alen);
 extern void atr_clr(dbref thing, int atr);
@@ -312,13 +297,6 @@ extern bool atr_get_info(dbref thing, int atr, dbref *owner, int *flags);
 extern char *atr_pget_str(char *s, dbref thing, int atr, dbref *owner, int *flags, int *alen);
 extern char *atr_pget(dbref thing, int atr, dbref *owner, int *flags, int *alen);
 extern int atr_pget_info(dbref thing, int atr, dbref *owner, int *flags);
-extern void atr_free(dbref thing);
-extern void atr_cpy(dbref player, dbref dest, dbref source);
-extern void atr_chown(dbref obj);
-extern int atr_next(char **attrp);
-extern void atr_push(void);
-extern void atr_pop(void);
-extern int atr_head(dbref thing, char **attrp);
 extern int db_sync_attributes(void);
 extern void putlong(FILE *f, long l);
 extern char *getstring(FILE *f, bool new_strings);
@@ -329,6 +307,32 @@ extern bool check_zone(dbref player, dbref thing);
 extern bool check_zone_for_player(dbref player, dbref thing);
 extern void dump_restart_db(void);
 extern void load_restart_db(void);
+
+/* db_attr_names.c */
+extern void init_attrtab(void);
+extern ATTR *atr_str(char *s);
+extern void anum_extend(int newtop);
+extern ATTR *atr_num(int anum);
+extern int mkattr(char *buff);
+
+/* db_attr_list.c */
+extern int al_decode(char **app);
+extern void al_code(char **app, int atrnum);
+extern bool Commer(dbref thing);
+extern void al_extend(char **buffer, int *bufsiz, int len, bool copy);
+extern int al_size(char *astr);
+extern void al_store(void);
+extern char *al_fetch(dbref thing);
+extern void al_add(dbref thing, int attrnum);
+extern void al_delete(dbref thing, int attrnum);
+extern void al_destroy(dbref thing);
+extern void atr_free(dbref thing);
+extern void atr_cpy(dbref player, dbref dest, dbref source);
+extern void atr_chown(dbref obj);
+extern int atr_next(char **attrp);
+extern void atr_push(void);
+extern void atr_pop(void);
+extern int atr_head(dbref thing, char **attrp);
 
 /* db_flatfile.c */
 extern bool get_list(FILE *f, dbref i, int new_strings);
