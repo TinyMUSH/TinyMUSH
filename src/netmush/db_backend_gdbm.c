@@ -21,11 +21,13 @@
 
 #include <stdbool.h>
 #include <limits.h>
+#include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
 #include <getopt.h>
 #include <gdbm.h>
 #include <libgen.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -83,9 +85,10 @@ static void gdbm_explain_damage(const char *path)
     {
         log_write(LOG_ALWAYS, "DB", "FATAL", "1. Correct the cause: free disk space, disk quota or network drive.");
         log_write(LOG_ALWAYS, "DB", "FATAL", "2. Set the damaged file aside: mv %s %s.damaged", path, path);
-        log_write(LOG_ALWAYS, "DB", "FATAL", "3. Extract %s.FLAT from the last archive of %s.", mushconf.db_file, mushconf.bakhome);
-        log_write(LOG_ALWAYS, "DB", "FATAL", "4. Start again: ./netmush --load-flatfile %s.FLAT", mushconf.db_file);
-        log_write(LOG_ALWAYS, "DB", "FATAL", "The changes made after this archive are lost.");
+        log_write(LOG_ALWAYS, "DB", "FATAL", "3. Recover it: ./recover -i %s.damaged -o %s", path, path);
+        log_write(LOG_ALWAYS, "DB", "FATAL", "4. Start again: ./netmush");
+        log_write(LOG_ALWAYS, "DB", "FATAL", "If something is missing, load the last backup. The changes made after it are lost.");
+        log_write(LOG_ALWAYS, "DB", "FATAL", "Extract %s.FLAT from the last archive of %s, then: ./netmush --load-flatfile %s.FLAT", mushconf.db_file, mushconf.bakhome, mushconf.db_file);
     }
 }
 
@@ -359,8 +362,8 @@ void usage_dbconvert(void)
 
 void usage_dbrecover(void)
 {
-    fprintf(stderr, "  -i, --input               dbm file to recover\n");
-    fprintf(stderr, "  -o, --output              recovered db file\n\n");
+    fprintf(stderr, "  -i, --input               dbm file to recover, it is not changed\n");
+    fprintf(stderr, "  -o, --output              recovered db file, it must not exist\n\n");
 }
 
 /*
@@ -668,6 +671,156 @@ void gdbm_panic(const char *mesg)
 	fprintf(stderr, "GDBM panic: %s\n", mesg);
 }
 
+static char *recover_directory = NULL; /* Temporary directory of recover_with_library() */
+
+/**
+ * @brief Remove the temporary directory. GDBM also leaves its own files there when it fails.
+ */
+static void recover_cleanup(void)
+{
+	DIR *dir = recover_directory ? opendir(recover_directory) : NULL;
+
+	if (dir)
+	{
+		struct dirent *entry;
+
+		while ((entry = readdir(dir)) != NULL)
+		{
+			unlinkat(dirfd(dir), entry->d_name, 0); /* Refuses . and .. */
+		}
+
+		closedir(dir);
+		rmdir(recover_directory);
+	}
+}
+
+/**
+ * @brief Tell that nothing was recovered, clean up and exit
+ *
+ * @param reason What failed
+ */
+static void recover_failed(const char *reason)
+{
+	fprintf(stderr, "Nothing could be recovered: %s.\n", reason);
+	recover_cleanup();
+	exit(EXIT_FAILURE);
+}
+
+/**
+ * @brief Report a record that gdbm_recover() cannot read
+ */
+static void recover_warning(void *data __attribute__((unused)), const char *fmt, ...)
+{
+	va_list ap;
+
+	fprintf(stderr, "Warning: ");
+	va_start(ap, fmt);
+	vfprintf(stderr, fmt, ap);
+	va_end(ap);
+	fprintf(stderr, "\n");
+}
+
+/**
+ * @brief Copy a file. Exits if it cannot.
+ */
+static void recover_copy(const char *infile, const char *outfile)
+{
+	char buffer[65536];
+	size_t size;
+	FILE *in = fopen(infile, "rb");
+	FILE *out = in ? fopen(outfile, "wb") : NULL;
+
+	if (!in || !out)
+	{
+		recover_failed(safe_strerror(errno));
+	}
+
+	while ((size = fread(buffer, 1, sizeof(buffer), in)) > 0)
+	{
+		if (fwrite(buffer, 1, size, out) != size)
+		{
+			recover_failed(safe_strerror(errno));
+		}
+	}
+
+	if (ferror(in) || fclose(out) != 0)
+	{
+		recover_failed(safe_strerror(errno));
+	}
+
+	fclose(in);
+}
+
+/**
+ * @brief Recover a database with the GDBM library, on a copy of it. Exits if nothing can be recovered.
+ *
+ * The work is done in a temporary directory: the output file only appears when it is complete.
+ *
+ * @param infile Damaged database, not changed
+ * @param outfile Recovered database
+ * @return Number of records recovered
+ */
+static unsigned long recover_with_library(const char *infile, const char *outfile)
+{
+	gdbm_recovery recovery = {0};
+	recovery.errfun = recover_warning;
+	recover_directory = XASPRINTF("recover_directory", "%s.XXXXXX", outfile);
+
+	if (!mkdtemp(recover_directory))
+	{
+		fprintf(stderr, "Fatal error: Cannot create %s: %s\n", recover_directory, safe_strerror(errno));
+		exit(EXIT_FAILURE);
+	}
+
+	char *copy = XASPRINTF("copy", "%s/copy.db", recover_directory);
+	recover_copy(infile, copy);
+
+	/* If the file is too damaged, GDBM calls recover_failed() */
+	GDBM_FILE dbp = gdbm_open(copy, 0, GDBM_WRITER, 0600, recover_failed);
+
+	if (!dbp)
+	{
+		recover_failed(gdbm_strerror(gdbm_errno));
+	}
+
+	if (gdbm_recover(dbp, &recovery, GDBM_RCVR_ERRFUN | GDBM_RCVR_FORCE) != 0)
+	{
+		recover_failed(gdbm_db_strerror(dbp));
+	}
+
+	if (recovery.recovered_keys == 0)
+	{
+		recover_failed("no readable record");
+	}
+
+	if (gdbm_close(dbp) != 0)
+	{
+		recover_failed(gdbm_strerror(gdbm_errno));
+	}
+
+	if (rename(copy, outfile) != 0)
+	{
+		recover_failed(safe_strerror(errno));
+	}
+
+	recover_cleanup();
+	XFREE(copy);
+	XFREE(recover_directory);
+
+	if (recovery.failed_keys || recovery.failed_buckets)
+	{
+		fprintf(stderr, "Warning: %lu records and %lu groups of records are lost.\n", (unsigned long)recovery.failed_keys, (unsigned long)recovery.failed_buckets);
+	}
+
+	return (unsigned long)recovery.recovered_keys;
+}
+
+/**
+ * @brief Recover the records of a damaged database in a new file
+ *
+ * The databases of TinyMUSH 3 come from a modified GDBM, which marks each
+ * record: they are searched first. The others are recovered by the library.
+ */
 int dbrecover(int argc, char *argv[])
 {
 	datum key, dat;
@@ -737,6 +890,12 @@ int dbrecover(int argc, char *argv[])
 	if (strcmp(infile, outfile) == 0)
 	{
 		fprintf(stderr, "Fatal error: Input and output files must be different.\n");
+		exit(EXIT_FAILURE);
+	}
+
+	if (access(outfile, F_OK) == 0)
+	{
+		fprintf(stderr, "Fatal error: Output file (%s) already exists.\n", outfile);
 		exit(EXIT_FAILURE);
 	}
 
@@ -1037,6 +1196,12 @@ int dbrecover(int argc, char *argv[])
 	}
 
 	gdbm_close(dbp);
+
+	if (records_recovered == 0)
+	{
+		unlink(outfile); /* Still empty */
+		records_recovered = recover_with_library(infile, outfile);
+	}
 
 	/* Print final summary */
 	fprintf(stderr, "Recovery complete: %lu records successfully recovered.\n", records_recovered);

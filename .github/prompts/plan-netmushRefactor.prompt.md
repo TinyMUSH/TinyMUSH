@@ -100,8 +100,6 @@ Le code inutilisé trouvé pendant les étapes 1 et 2 est retiré. Il reste des 
 
 `wizhelp.txt` parle encore de `@dbclean`, une commande qui n'existe plus.
 
-Trouvé en découpant `main` : l'outil `recover` de GDBM ne récupère rien. Il cherche la marque `TM3S`, que seul le GDBM modifié de TinyMUSH 3 écrivait. La bibliothèque a maintenant `gdbm_recover()`.
-
 ## À laisser tel quel, sauf besoin précis
 
 - `nametabs.c` : surtout des tables.
