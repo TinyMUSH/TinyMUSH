@@ -155,6 +155,16 @@ class Server:
 
         raise Failure("server does not accept connections")
 
+    def start_api(self):
+        """Run the server and wait for the socket of the api module too: it opens just after the port."""
+        self.start()
+        path = os.path.join(self.dir, "netmush.sock")
+
+        if not wait_for(lambda: os.path.exists(path)):
+            raise Failure("the api module does not open its socket")
+
+        return path
+
     def refuses_to_start(self, args):
         """True if the server exits with an error instead of starting."""
         self.launch(args)
@@ -2676,6 +2686,8 @@ def test_shutdown(new_server, checks):
     # A new server must start again, even if it never saved its database
     for number, name in ((signal.SIGSEGV, "crash"), (signal.SIGKILL, "kill -9")):
         new = new_server("new" + str(int(number)))
+        checks.check(f"new database: started before a {name}", wait_for(lambda s=new: "v=here" in god(s).run("think v=here")))
+        time.sleep(0.5)  # the same as above
         old = new.pid()
         os.kill(old, number)
         new.process.wait(TIMEOUT)
@@ -3523,8 +3535,7 @@ def test_api(new_server, checks):
 def test_requests(new_server, checks):
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_increment 50\n")
-    server.start()
-    path = os.path.join(server.dir, "netmush.sock")
+    path = server.start_api()
     players(server, "Joe", "Ann")
     wizard, joe, ann = (TinyMUSH(path, TIMEOUT) for _ in range(3))
 
@@ -3708,8 +3719,7 @@ class McpClient:
 def test_mcp(new_server, checks):
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\nmodule api\n")
-    server.start()
-    path = os.path.join(server.dir, "netmush.sock")
+    path = server.start_api()
     wizard, ann = players(server, "Ann")
     wizard.run("@pcreate Robot=Same12-pass")
 
@@ -5430,9 +5440,9 @@ def regression_test(config, telnet=False):
         server = new_server("main", start=False)
         # Without this quota, each session would run one command a second after the first 100
         write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_max 1000000\n")
-        server.start()
+        path = server.start_api()
         env = dict(os.environ, TINY_HOST="127.0.0.1", TINY_PORT=str(server.port), TINY_USER="#1", TINY_PASS=GOD_PASSWORD,
-                   TINY_SOCKET="" if telnet else os.path.join(server.dir, "netmush.sock"))
+                   TINY_SOCKET="" if telnet else path)
         result = subprocess.run([sys.executable, os.path.join(SCRIPTS, "regression_test.py"), "-c", config],
                                 env=env, capture_output=True, text=True, timeout=600, check=False)
         summary = re.search(r"Summary: (\d+) OK, (\d+) failed", result.stdout)
