@@ -260,6 +260,7 @@ extern void safe_name(dbref thing, char *outbuf, char **bufc);
 extern char *Name(dbref thing);
 extern char *PureName(dbref thing);
 extern void s_Name(dbref thing, char *s);
+extern void free_old_names(void);
 extern void safe_exit_name(dbref it, char *buff, char **bufc);
 extern void s_Pass(dbref thing, const char *s);
 extern void initialize_objects(dbref first, dbref last);

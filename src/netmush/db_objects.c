@@ -27,6 +27,17 @@ NAME *names = NULL;     /*!< Name buffer */
 NAME *purenames = NULL; /*!< Pure Name Buffer */
 
 /**
+ * @brief Name that was replaced, but that the current command may still use
+ */
+typedef struct old_name
+{
+    NAME text;             /*!< Name */
+    struct old_name *next; /*!< Next one */
+} OLDNAME;
+
+static OLDNAME *old_names = NULL; /*!< Names to free when no command is running */
+
+/**
  * @brief Sanitize a name
  *
  * @param thing Thing to check name
@@ -136,6 +147,44 @@ char *PureName(dbref thing)
 }
 
 /**
+ * @brief Keep a name that is being replaced until free_old_names()
+ *
+ * Name() and PureName() return the stored text, not a copy: the command that
+ * changes the name, or one that called it, can still hold this pointer.
+ *
+ * @param text  Name, or NULL
+ */
+static void keep_old_name(NAME text)
+{
+    OLDNAME *old = NULL;
+
+    if (!text)
+    {
+        return;
+    }
+
+    old = XMALLOC(sizeof(OLDNAME), "old");
+    old->text = text;
+    old->next = old_names;
+    old_names = old;
+}
+
+/**
+ * @brief Free the names that were replaced. Only call it when no command is running.
+ */
+void free_old_names(void)
+{
+    while (old_names)
+    {
+        OLDNAME *old = old_names;
+
+        old_names = old->next;
+        XFREE(old->text);
+        XFREE(old);
+    }
+}
+
+/**
  * @brief Set the name of the thing
  *
  * @param thing     DBref of thing
@@ -167,8 +216,10 @@ void s_Name(dbref thing, char *s)
 
     atr_add_raw(thing, A_NAME, (char *)s);
     s_NameLen(thing, len);
+    keep_old_name(names[thing]);
     names[thing] = XSTRDUP(s, "names[thing]");
     buf = ansi_strip_ansi(s);
+    keep_old_name(purenames[thing]);
     purenames[thing] = XSTRDUP(buf, "purenames[thing]");
     XFREE(buf);
 }

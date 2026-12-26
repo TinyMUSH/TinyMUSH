@@ -1562,6 +1562,39 @@ def test_function_memory(new_server, checks):
         checks.check(f"{call} works", found.lower() == expected, repr(found))
 
 
+def test_rename_memory(new_server, checks):
+    """The old name of an object is freed, but not while a command still uses it."""
+    server = new_server("rename", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def names():
+        found = re.findall(r"names\[thing\].*?(\d+)\s+\d+\s*$", wizard.run("@list raw_memory").replace("\r", ""), re.M)
+        return sum(map(int, found))
+
+    wizard.run("@create Box")
+    joe.run("&twice me=@name me=Bob;@pemit me=I am %n;@name me=Joe;@pemit me=I am %n again")
+    before = names()
+    checks.check("names are counted", before > 0, str(before))
+
+    for number in range(40):
+        wizard.run(f"@name Box=[ansi(r,Box)]{number}")
+        wizard.run("@name Box=Box")
+        joe.run("@name me=Bob")
+        joe.run("@name me=Joe")
+
+    joe.send("@trigger me/twice")
+    checks.check("two names in one command", b"I am Bob\r\n" in joe.read_until(b"I am Joe again"))
+    wizard.run("@create Rock")
+    wizard.run("@destroy/instant Rock")
+    after = names()
+    checks.check("renaming does not lose memory", after - before < 10, f"{before} then {after}")
+    checks.check("the last name stays", "Box Joe" in wizard.run("think name(box) [name(*Joe)]"))
+    wizard.close()
+    joe.close()
+
+
 def test_quota_fix(new_server, checks):
     """@quota/fix computes the remaining quota from the total, or the total from the remaining quota."""
     server = new_server("quota")
@@ -5923,6 +5956,7 @@ TESTS = {
     "commandanswers": test_command_answers,
     "channeladmin": test_channel_admin,
     "functionmemory": test_function_memory,
+    "renamememory": test_rename_memory,
     "quotafix": test_quota_fix,
     "otherfunctions": test_other_functions,
     "plainfunctions": test_plain_functions,
