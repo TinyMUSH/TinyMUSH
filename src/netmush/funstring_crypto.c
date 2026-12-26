@@ -51,6 +51,7 @@ void fun_secure(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 			{
 				XSAFELBCHR(*seq, buff, bufc);
 			}
+			continue;
 		case '%':
 		case '$':
 		case '\\':
@@ -112,6 +113,7 @@ void fun_escape(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 			{
 				XSAFELBCHR(*seq, buff, bufc);
 			}
+			continue;
 		case '%':
 		case '\\':
 		case '[':
@@ -169,6 +171,7 @@ void fun_esc(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 			{
 				XSAFELBCHR(*seq, buff, bufc);
 			}
+			continue;
 		case '%':
 		case '\\':
 		case '[':
@@ -213,7 +216,7 @@ void fun_stripchars(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	 * Output delimiter should default to null, not a space
 	 *
 	 */
-	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 3, 3, buff, bufc))
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 3, buff, bufc))
 	{
 		return;
 	}

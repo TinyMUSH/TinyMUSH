@@ -1294,6 +1294,32 @@ def test_function_limits(new_server, checks):
     server.stop()
 
 
+def test_functions_as_before(new_server, checks):
+    """Functions that did not answer what the help says, nor what TinyMUSH 3 did."""
+    server = new_server("asbefore", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+    client.run("&RED me=%xrab%xn")
+    client.run("&CODE me=%xr\\[a\\]%xn;b")
+
+    for call, expected in (
+            ("div(17,3)", "5"), ("div(-17,3)", "-5"), ("div(17,-3)", "-5"), ("div(2,3)", "0"), ("div(-1,3)", "0"), ("div(-7,-2)", "3"), ("div(7,0.5)", "14"),
+            ("and(1,-1)", "1"), ("and(-1,0)", "0"), ("or(0,-1)", "1"), ("xor(-1,0)", "1"), ("xor(-1,-1)", "0"), ("not(-1)", "0"), ("not(0)", "1"), ("not(abc)", "1"),
+            ("land(2 -1 4)", "1"), ("lor(0 -1)", "1"), ("cand(-1,1)", "1"), ("cor(0,-1)", "1"),
+            ("before(ab,abc)", "ab"), ("before(ab,b)", "a"), ("before(,x)", ""), ("before(a b)", "a"),
+            ("stripchars(a.b?c,.?)", "abc"), ("stripchars(a.b,.,-)", "a-b"), ("stripchars(a.b,.,)", "a b"),
+            ("stripansi(secure(u(red)))-", "ab-"), ("strlen(secure(u(red)))", "2"), ("stripansi(secure(u(code)))-", " a  b-"),
+            ("stripansi(escape(u(red)))-", "\\ab-"), ("stripansi(esc(u(red)))-", "ab-"), ("stripansi(esc(u(code)))-", "\\[a\\];b-"),
+            ("nosuch(a)b", "#-1 FUNCTION (NOSUCH) NOT FOUND"), ("strcat(nosuch(x),y)", "#-1 FUNCTION (NOSUCH) NOT FOUNDy"),
+            ("pi()", "3.14159265358979324"), ("e(4)", "2.7183"), ("asind(1)", "90"), ("acosd(0.5)", "60"), ("atand(1)", "45")):
+        found = client.run(f"think <[{call}]>").rsplit("<done", 1)[0].replace("\r", "").strip("\n")
+        checks.check(call, found == f"<{expected}>", repr(found[:200]))
+
+    client.close()
+    server.stop()
+
+
 def test_long_attributes(new_server, checks):
     """examine shows the whole text of an attribute."""
     server = new_server("longattrs")
@@ -5502,6 +5528,7 @@ TESTS = {
     "smallsettings": test_small_settings,
     "longattributes": test_long_attributes,
     "functionlimits": test_function_limits,
+    "asbefore": test_functions_as_before,
     "substitutions": test_substitutions,
     "percentcolors": test_percent_colors,
     "align": test_align,
