@@ -88,7 +88,7 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 | `process_command` | `command_core.c` | 560 | terminé : `execute_command()`, 50 lignes, et 20 petites fonctions, test `matching` |
 | `_notify_check_va` | `notify.c` | 540 | terminé : 30 lignes et 18 petites fonctions, tests `delivery` et `listening` |
 | `backup_mush` | `backup.c` | 480 | terminé : 30 lignes et 19 petites fonctions, tests `backup` et `backupfailures` |
-| `_eval_expand_percent` | `eval_subst.c` | 480 | à faire |
+| `_eval_expand_percent` | `eval_subst.c` | 480 | terminé : 159 lignes (un `switch` simple) et 8 petites fonctions, tests `substitutions` et `percentcolors` |
 | `do_examine` | `look_scan.c` | 470 | à faire |
 | `search_setup` | `walkdb_search.c` | 450 | à faire |
 | `process_cmdent` | `command_core.c` | 440 | à faire |
