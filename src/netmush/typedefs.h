@@ -43,6 +43,9 @@ typedef struct tracemem_header
     const char *var;
     char *magic; /* Not aligned: only read and write it with memcpy() */
     struct tracemem_header *next;
+    struct tracemem_header *prev;
+    struct tracemem_header *left;  /* Tree of the blocks, sorted by address */
+    struct tracemem_header *right;
 } __attribute__((aligned(MEMTRACK_ALIGNMENT))) MEMTRACK;
 
 typedef struct hookentry
