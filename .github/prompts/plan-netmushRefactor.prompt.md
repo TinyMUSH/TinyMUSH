@@ -1,6 +1,6 @@
 ## Plan : refactorisation incrémentale de src/netmush
 
-Mis à jour le 26 décembre 2026, après la v4.0.0.949.
+Mis à jour le 26 décembre 2026, après la v4.0.0.959.
 
 **Objectif :** des fichiers qui ont chacun un rôle précis, sans changement de comportement visible. La taille est un indice, pas un but : environ 1000 lignes par fichier, sauf si le contenu est une table ou forme un tout.
 
@@ -82,7 +82,7 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 | Fonction | Fichier | Lignes environ | État |
 |----------|---------|----------------|------|
 | `main` | `game.c` | 710 | terminé : 100 lignes et 21 petites fonctions, test `startup` |
-| `perform_align` | `funstring_align.c` | 610 | à faire |
+| `perform_align` | `funstring_align.c` | 610 | terminé : 50 lignes et 10 petites fonctions, test `align` |
 | `handle_ucall` | `funvars_registers.c` | 590 | à faire |
 | `db_read_flatfile` | `db_flatfile.c` | 580 | à faire |
 | `process_command` | `command_core.c` | 560 | à faire |
@@ -99,6 +99,13 @@ Déplacer une fonction de 600 lignes ne la rend pas plus claire. Ce travail chan
 Le code inutilisé trouvé pendant les étapes 1 et 2 est retiré. Il reste des fonctions publiques que le serveur et ses modules n'appellent jamais, à examiner : `do_reverse()` (`fnhelper.c`), `tf_popen()` (`db_filehelpers.c`), `help_sw` (`nametabs.c`), `C_ANSI_RESET_SEQUENCE` (`ansi.c`), `bsd_sock_initialize()`, `bsd_dns_message_create_request()`, `bsd_io_chartable_init()`, `bsd_signal_disable()` et `bsd_signal_panic_check()`.
 
 `wizhelp.txt` parle encore de `@dbclean`, une commande qui n'existe plus.
+
+Trouvés en découpant `perform_align`, à corriger dans une autre branche, avec un test :
+
+- Une ligne qui suit un `%r` final est trop courte : les colonnes suivantes sont décalées.
+- Une colonne vide, ou qui finit par `%r`, n'est pas fusionnée avec sa voisine de droite (`'`), et compte deux fois le séparateur avec celle de gauche (`` ` ``).
+- Une ligne vide commence par une espace au lieu du caractère de remplissage.
+- Une largeur trop grande déborde d'un entier. Le message `#1 INVALID ALIGN STRING` devrait commencer par `#-1`. Un séparateur refusé laisse de la mémoire occupée.
 
 ## À laisser tel quel, sauf besoin précis
 
