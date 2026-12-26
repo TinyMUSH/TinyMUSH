@@ -14,7 +14,7 @@ endif()
 
 # Base source files
 set(NETMUSH_SOURCES
-    alloc.c ansi.c ansi.h api.c 
+    alloc.c ansi.c ansi_color.c ansi_mushcode.c ansi_parse.c ansi_sequence.c ansi.h api.c 
     boolexp.c boolexp_parse.c
     bsd_connection.c bsd_dns.c bsd_io.c bsd.c bsd_signals.c bsd_socket.c 
     command_core.c command_access.c command_hooks.c command_admin.c command_conf.c command_list.c command_stats.c 

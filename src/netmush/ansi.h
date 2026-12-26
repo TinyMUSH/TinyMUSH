@@ -148,6 +148,15 @@ typedef struct ColorSequence
 } ColorSequence;
 
 /**
+ * @brief Mark a foreground or background color as reset.
+ */
+static inline void reset_color_data(ColorInfo *data)
+{
+    if (data)
+        *data = (ColorInfo){ColorStatusReset, 0, 0, {0, 0, 0}};
+}
+
+/**
  * @brief ANSI color code constants and definitions.
  */
 
