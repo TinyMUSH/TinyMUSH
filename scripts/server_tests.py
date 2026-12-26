@@ -11,6 +11,7 @@ Tests:
     colors       colors for each type of terminal, in attributes and in WHO
     align        columns of text: justification, merges, colors, errors
     ucall        registers and restrictions of ucall() and sandbox()
+    commandmemory memory and current command of the lists of commands
     nofx         functions stopped by nofx() and sandbox()
     longvalues   texts and numbers that do not fit in their buffer
     malformed    random network input from many short connections
@@ -624,6 +625,77 @@ def test_ucall(new_server, checks):
         text = client.run("think " + call).split("\r\n<done")[0]
         checks.check(call, text.rsplit("\r\n", 1)[-1] == expected, repr(text[-200:]))
 
+    client.close()
+    server.stop()
+
+
+def test_command_memory(new_server, checks):
+    """The commands of a list free their memory, and %m never reads the text of an old command."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ncommand_invocation_limit 5000\n")
+    server.start()
+    wizard, client = players(server, "Joe")
+
+    def memory():
+        """Resident memory, in KB"""
+        return int(re.search(r"VmRSS:\s+(\d+)", read_file(f"/proc/{server.process.pid}/status")).group(1))
+
+    def think(text):
+        return client.run("think <" + text + ">").rsplit("<done", 1)[0].replace("\r", "")
+
+    # AddressSanitizer keeps the memory that is freed
+    with open(os.path.join(server.dir, "netmush"), "rb") as f:
+        sanitized = b"__asan_init" in f.read()
+
+    for name, commands in (("list", "think;think;think"), ("pipe", "think x;|think x;|think"), ("halted object", "@force/now Box={think;think;think}")):
+        if name == "halted object":
+            client.run("@create Box")
+            client.run("@set Box=HALT")
+
+        for _ in range(4 if name == "halted object" else 1):
+            client.run(f"@dolist/now [lnum(200)]={{{commands}}}")
+
+        before = memory()
+
+        for _ in range(6):
+            client.run(f"@dolist/now [lnum(200)]={{{commands}}}")
+
+        grown = memory() - before
+        checks.check(f"{name}: memory freed", sanitized or grown < 6000, f"{grown} KB for 1200 lists")
+
+    # The current command, after others inside it or from the queue
+    wizard.run("&HOOK me=[pemit(#1,hook <%m>)]")
+    wizard.run("@hook/after @dolist=me/HOOK")
+    found = wizard.run("@dolist/now 1 2=think inner")
+    checks.check("%m after inner commands", "hook <@dolist/now 1 2=think inner>" in found, found)
+    wizard.run("@hook/after @dolist")
+    wizard.run("@desc here=room <%m>")
+    client.run("@wait 1=think queued")
+    client.read_until(b"queued")
+    late = Client(server, ("Joe", "Same12-pass"))
+    found = late.run("think ready")
+    checks.check("%m after the queue", "room <>" in found, found)
+    late.close()
+
+    # Pipes, and the end of a list
+    for commands, expected in (("think a;|think <%|>;think c", "<a\n>\nc"), ("think a;|think b%|;|think <%|>", "<ba\n\n>"),
+                               ("think a;@break 1;think c", "a"), ("@pemit me=1 %m;@pemit me=2 %m", "1 @pemit me=1 %m\n2 @pemit me=2 %m"),
+                               ("think a;|@trigger/now me/IN;think <%|>", "<>\n<>")):
+        client.run(f"&LIST me={commands}")
+        client.run("&IN me=think <>")
+        found = client.run("@trigger/now me/LIST").rsplit("<done", 1)[0].replace("\r", "").replace("Triggered.\n", "").strip()
+        checks.check(commands, found == expected, repr(found))
+
+    # Nothing is executed above the limit, and what comes next works
+    client.close()
+    wizard.close()
+    server.stop()
+    write_file(server.config, read_file(server.config) + "\ncommand_invocation_limit 20\n")
+    server.start()
+    client = Client(server, ("Joe", "Same12-pass"))
+    found = client.run("@dolist/now [lnum(60)]={think a##;think b##}")
+    checks.check("limit of commands", "b8" in found and "a11" not in found, found)
+    checks.check("after the limit", "<again>" in think("again"))
     client.close()
     server.stop()
 
@@ -3902,6 +3974,7 @@ TESTS = {
     "colors": test_colors,
     "align": test_align,
     "ucall": test_ucall,
+    "commandmemory": test_command_memory,
     "nofx": test_nofx,
     "longvalues": test_long_values,
     "malformed": test_malformed,

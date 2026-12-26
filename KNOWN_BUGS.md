@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.976.
+Last review: December 26, 2026, for v4.0.0.978.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.978
+- **Each command of a list lost 16 KB of memory**, except the last one: `think a;think b;think c` lost 32 KB each time. The server grew and became slower with time, and any player could fill its memory. The commands before a pipe, and those of a halted object, had the same problem.
+- `%m`, the current command, could read freed memory after a command of the queue, or after commands inside another one. It is now empty in the first case, and the command that contains the others in the second.
 
 ### v4.0.0.976
 - **A damaged lock in the channel file stopped the server at startup**, or was written after the end of a buffer when it was too long. The channel is now loaded without its locks, which gives no permission, a message in the log names it, and the file is kept as `netmush_mod_comsys.db.damaged.<time>`. Set the locks again with `@channel/lock`.
