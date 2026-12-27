@@ -8084,6 +8084,29 @@ def test_while_with_lambda(new_server, checks):
     client.close()
 
 
+def test_time_format_limits(new_server, checks):
+    """timefmt() and etimefmt(): long texts, large widths, a format cut at its end."""
+    server = new_server("timelimits")
+    client = god(server)
+
+    for name, expression, expected in (
+        ("signs", "timefmt($$ \\%\\% $M,0)", "$ %% 00"),
+        ("signs, many", "[gt(strlen(timefmt(repeat(\\%,16000),0)),8000)]", "1"),
+        ("unknown, many", "[gt(strlen(timefmt(repeat($n,8000),0)),8000)]", "1"),
+        ("long text", "strlen(timefmt(repeat(a,16000),0))", "16000"),
+        ("width", "\\<[etimefmt($5s,7)]\\>", "<    7>"),
+        ("no letter", "\\<[etimefmt(ab$c,-5)]\\>", "<ab$c>"),
+        ("width over an integer", "strlen(etimefmt($99999999999s,1))", "16383"),
+    ):
+        found = client.run(f"think {expression}")
+        checks.check(name, expected in found, found[:200])
+
+    start = time.monotonic()
+    client.run("think strlen(etimefmt(repeat($2000000000s,100),1))")
+    checks.check("time of large widths", time.monotonic() - start < 3, f"{time.monotonic() - start:.1f} s")
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -8140,6 +8163,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "timelimits": test_time_format_limits,
     "whilelambda": test_while_with_lambda,
     "userfunctions": test_user_functions,
     "exitstays": test_exit_teleported_to_its_place,
