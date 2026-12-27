@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.1066.
+Last review: December 26, 2026, for v4.0.0.1067.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -9,7 +9,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 ## Open Problems
 
 ### An export of `dbconvert` has no mail nor channels
-- **Impact:** `./netmush --dbconvert` only exports the objects and players. The flatfiles of versions before v4.0.0.1066 do not have mail nor channels either.
+- **Impact:** `./netmush --dbconvert` only exports the objects and players. The flatfiles of versions before v4.0.0.1067 do not have mail nor channels either.
 - **Workaround:** Use `@dump/flatfile` or `@backup`. For an old version, stop the server, then copy `netmush_mod_mail.db` and `netmush_mod_comsys.db` from the old `db/` directory to the new one before you load the flatfile.
 
 ### SIGTERM does not stop a server stuck in an endless loop
@@ -41,7 +41,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### v4.0.0.1066
+### v4.0.0.1067
 - **`--load-flatfile` also restores the mail and the channels.** `@dump/flatfile`, `kill -USR2` and `@backup` now write one more file per module, such as `netmush_mod_mail.FLAT`, next to `netmush.db.FLAT`. Each one has a header with its module, version and date, and a checksum. Keep these files together: a damaged file, or one from another dump, is refused before anything changes. See [INSTALL.md](INSTALL.md#loading-from-flatfile).
 
 ### v4.0.0.1063

@@ -217,20 +217,34 @@ static long long file_crc(FILE *f, long long size, uint32_t *crc)
  */
 static FILE *open_regular(const char *path)
 {
+	/* Without O_NONBLOCK, opening a pipe waits for its other end */
+	int fd = open(path, O_RDONLY | O_NONBLOCK);
 	struct stat st;
+	FILE *f = NULL;
 
-	if (stat(path, &st) != 0)
+	if (fd < 0)
 	{
 		return NULL;
 	}
 
-	if (!S_ISREG(st.st_mode))
+	if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode))
+	{
+		f = fdopen(fd, "rb");
+	}
+	else
 	{
 		errno = EINVAL;
-		return NULL;
 	}
 
-	return fopen(path, "rb");
+	if (f == NULL)
+	{
+		int error = errno;
+
+		close(fd);
+		errno = error;
+	}
+
+	return f;
 }
 
 /**

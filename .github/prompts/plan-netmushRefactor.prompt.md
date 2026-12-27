@@ -158,7 +158,7 @@ Décidé et fait (v4.0.0.1047, test `groupedcommits`) : les écritures partagent
 
 ### Format des flatfiles
 
-Première étape faite (v4.0.0.1066, branche `feature/module-flatfiles`, test `moduleflatfiles`) : un fichier par module, avec un en-tête `nom valeur`, une taille et une somme de contrôle. L'en-tête nomme le flatfile du jeu écrit en même temps. Le format est décrit dans `docs/Code/MODULES_DEVELOPMENT.md`.
+Première étape faite (v4.0.0.1067, branche `feature/module-flatfiles`, test `moduleflatfiles`) : un fichier par module, avec un en-tête `nom valeur`, une taille et une somme de contrôle. L'en-tête nomme le flatfile du jeu écrit en même temps. Le format est décrit dans `docs/Code/MODULES_DEVELOPMENT.md`.
 
 Reste à faire : un meilleur format principal avec la même enveloppe, des champs nommés, les flags et les attributs par leur nom. Le format de TinyMUSH 3 doit rester lisible, et `dbconvert` doit aussi exporter les modules. TinyMUSH 4 aura un jour un mode Legacy et un mode UTF-8 : l'en-tête doit donc nommer le jeu de caractères dès la première version.
 
