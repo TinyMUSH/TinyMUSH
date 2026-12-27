@@ -111,6 +111,7 @@ int cf_acmd_access(int *vp, char *str, long extra, dbref player, char *cmd)
 	}
 
 	char buff[SBUF_SIZE];
+	char *perms = XMALLOC(LBUF_SIZE, "perms");
 
 	for (ATTR *ap = attr; ap->name; ap++)
 	{
@@ -133,16 +134,22 @@ int cf_acmd_access(int *vp, char *str, long extra, dbref player, char *cmd)
 		}
 
 		int save = cmdp->perms;
-		int failure = cf_modify_bits(&(cmdp->perms), str, extra, player, cmd);
+
+		/* cf_modify_bits() cuts the text into words: give it a copy each time */
+		XSTRCPY(perms, str);
+
+		int failure = cf_modify_bits(&(cmdp->perms), perms, extra, player, cmd);
 
 		if (failure != 0)
 		{
 			/* Revert on first failure to avoid partial updates */
 			cmdp->perms = save;
+			XFREE(perms);
 			return -1;
 		}
 	}
 
+	XFREE(perms);
 	return 0;
 }
 
