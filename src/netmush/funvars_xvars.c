@@ -442,9 +442,12 @@ void fun_let(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
      * Lowercase our variable names.
      */
 
-    for (i = 0, p = xvar_names[i]; *p; p++)
+    for (i = 0; i < n_xvars; i++)
     {
-        *p = tolower(*p);
+        for (p = xvar_names[i]; *p; p++)
+        {
+            *p = tolower(*p);
+        }
     }
 
     /*

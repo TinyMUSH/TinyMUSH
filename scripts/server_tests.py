@@ -26,6 +26,7 @@ Tests:
     startup      options, wrong settings, files and logs when the server starts
     fulldisk     a write error of GDBM, and what the server advises after it
     recover      the recovery tool of GDBM, on good, damaged and old files
+    smalldefects names in let(), destroyed rooms, names of signals
     shutdown     SIGTERM, restarts and crashes: nothing lost, nothing left behind
     mail         @mail and @malias, destroyed players, damaged mail files
     channels     channels, their members, damaged channel files
@@ -1552,6 +1553,18 @@ def test_saved_modules(new_server, checks):
     server.start()
     time.sleep(2.5)
     checks.check("unknown file kept", read_file(paths[0]) == "this is not mail\n")
+
+
+def test_small_defects(new_server, checks):
+    """Names of variables in let(), destroyed rooms with exits, and names of signals in the log."""
+    server = new_server("defects")
+    client = god(server)
+
+    for call, expected in (("let(A B,1|2,[x(A)][x(B)][x(a)][x(b)],|)", "1212"), ("let(one TWO Three,1 2 3,%_<two>%_<three>)", "23"),
+                           ("setx(b,old)[let(A B,1 2,x(B))][x(B)]", "2old"), ("lvars()", "b")):
+        found = client.run(f"think <[{call}]>")
+        checks.check(f"{call}", f"<{expected}>" in found, found)
+    client.close()
 
 
 def test_whole_commands(new_server, checks):
@@ -6584,6 +6597,7 @@ TESTS = {
     "groupedcommits": test_grouped_commits,
     "savedobjects": test_saved_objects,
     "savedmodules": test_saved_modules,
+    "smalldefects": test_small_defects,
     "wholecommands": test_whole_commands,
     "commandanswers": test_command_answers,
     "channeladmin": test_channel_admin,
