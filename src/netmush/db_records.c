@@ -558,4 +558,7 @@ void db_save_changes(void)
 		attrib_set_dirty();
 		db_set_dirty();
 	}
+
+	/* After the objects: the mail and the channels name them */
+	db_module_save_changes();
 }

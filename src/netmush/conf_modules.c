@@ -77,6 +77,8 @@ CF_Result cf_module(int *vp, char *modname, long extra, dbref player, char *cmd)
 	mp = (MODULE *)XMALLOC(sizeof(MODULE), "mp");
 	mp->modname = XSTRDUP(name, "mp->modname");
 	mp->handle = handle;
+	mp->saved_known = mp->saved_once = false;
+	mp->saved_crc = 0;
 	mp->next = mushstate.modules_list;
 	mushstate.modules_list = mp;
 
