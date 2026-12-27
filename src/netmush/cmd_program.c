@@ -1,7 +1,7 @@
 /**
- * @file predicates_prog.c
+ * @file cmd_program.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Interactive programming (@prog) support
+ * @brief Interactive programs: @program, @quitprogram
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

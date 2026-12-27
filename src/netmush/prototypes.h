@@ -1224,21 +1224,6 @@ extern char *power_description(dbref player, dbref target);
 extern void decompile_powers(dbref player, dbref thing, char *thingname);
 extern int cf_power_access(int *vp, char *str, long extra, dbref player, char *cmd);
 
-/* predicates.c */
-extern void handle_prog(DESC *d, char *message);
-extern int ok_program(dbref player, dbref doer);
-extern void do_quitprog(dbref player, dbref cause, int key, char *name);
-extern void do_prog(dbref player, dbref cause, int key, char *name, char *command);
-extern dbref promote_dflt(dbref old, dbref new);
-extern dbref match_possessed(dbref player, dbref thing, char *target, dbref dflt, int check_enter);
-extern void parse_range(char **name, dbref *low_bound, dbref *high_bound);
-extern int parse_thing_slash(dbref player, char *thing, char **after, dbref *it);
-extern int get_obj_and_lock(dbref player, char *what, dbref *it, ATTR **attr, char *errmsg, char **bufc);
-extern dbref where_is(dbref what);
-extern dbref where_room(dbref what);
-extern int locatable(dbref player, dbref it, dbref cause);
-extern int nearby(dbref player, dbref thing);
-
 /* cmd_quota.c */
 extern void load_quota(int q_list[], dbref player, int qtype);
 extern void save_quota(int q_list[], dbref player, int qtype);
@@ -1417,6 +1402,17 @@ extern int ok_exit_name(const char *name);
 extern char *master_attr(dbref player, dbref thing, int what, char **sargs, int nsargs, int *f_ptr);
 extern void did_it(dbref player, dbref thing, int what, const char *def, int owhat, const char *odef, int awhat, int ctrl_flags, char *args[], int nargs, int msg_key);
 
+/* object_locate.c */
+extern dbref promote_dflt(dbref old, dbref new);
+extern dbref match_possessed(dbref player, dbref thing, char *target, dbref dflt, int check_enter);
+extern void parse_range(char **name, dbref *low_bound, dbref *high_bound);
+extern int parse_thing_slash(dbref player, char *thing, char **after, dbref *it);
+extern int get_obj_and_lock(dbref player, char *what, dbref *it, ATTR **attr, char *errmsg, char **bufc);
+extern dbref where_is(dbref what);
+extern dbref where_room(dbref what);
+extern int locatable(dbref player, dbref it, dbref cause);
+extern int nearby(dbref player, dbref thing);
+
 /* db_user_attributes.c */
 extern void vattr_init(void);
 extern VATTR *vattr_find(char *name);
@@ -1507,4 +1503,10 @@ extern void do_verb(dbref player, dbref cause, int key, char *victim_str, char *
 
 /* cmd_redirect.c */
 extern void do_redirect(dbref player, dbref cause, int key, char *from_name, char *to_name);
+
+/* cmd_program.c */
+extern void handle_prog(DESC *d, char *message);
+extern int ok_program(dbref player, dbref doer);
+extern void do_quitprog(dbref player, dbref cause, int key, char *name);
+extern void do_prog(dbref player, dbref cause, int key, char *name, char *command);
 
