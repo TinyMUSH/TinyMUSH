@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1146.
+Last review: December 27, 2026, for v4.0.0.1159.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,15 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. Three server tests skip a part there: macOS has only one local address, and cannot change the limits of another process.
 
 ## Fixed by Version
+
+### v4.0.0.1159
+- `@halt/pid` and `@wait/pid` work with a queue entry that is already ready to run: the first one stops it, the second one answers that it is not waiting. A semaphore keeps its count when an entry that it released is halted.
+- In a lock that uses the lock of another object, such as `@lock door=@guard`, `%@` is again the object with the first lock, as in TinyMUSH 3. It was the player.
+- `@timecheck` counted far too much processor time.
+- `attr_cmd_access` with several permissions only applied all of them to one attribute. The others only got the first one.
+- `@wait 1.5=<command>` works again, and waits for 1 second. A command that finds the queue full is no longer paid, and no longer counts in the limit of the player. `@kick` used by a queued command no longer makes the next one disappear.
+- `modulo()` and `remainder()` were wrong with the smallest integer, -9223372036854775808.
+- The functions called in softcode are 10 to 25% faster.
 
 ### v4.0.0.1146
 - `@list raw_memory` shows the whole names of the source files. They were cut at 15 characters.

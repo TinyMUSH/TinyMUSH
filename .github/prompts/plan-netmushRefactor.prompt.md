@@ -45,8 +45,10 @@ Updated on December 27, 2026, after v4.0.0.1121.
 - All of step 1: `game`, `netcommon`, `db_flatfile`
 - All of step 2: `set`, `create`, `db_attributes`, `walkdb`, `db_objects`, `command_admin`, `ansi`
 - All of step 3: the twelve functions that were too long
+- All of step 4: the check of the functions of the game
+- All of step 5: the names of the files, the split headers, the private functions
 
-**In progress:** step 4, the check of the functions of the game.
+**In progress:** step 6, the reading of the whole source.
 
 ## Step 1: the files that mix several roles
 
@@ -330,6 +332,28 @@ The files stay in one directory. The start of a name says to which group a file 
 | `walkdb_search.c` | `cmd_search.c` |
 | `wild.c` | `core_wildcard.c` |
 | `wiz.c` | `cmd_wizard.c` |
+
+## Step 6: read the whole source
+
+Read each function of `src/netmush` for bugs, errors and slow code. A function counts as read only when all its code was read. Each defect gets its own fix and its own test, which must fail on the old server. When the behavior is not clear, compare with TinyMUSH 3.2.
+
+| Phase | Files | Functions | Status |
+|---|---|---|---|
+| 0 | All: warnings of GCC, `-fanalyzer` and Cppcheck | | done |
+| 1 | `eval_`, `queue_`, `command_` | 156 | done |
+| 2 | `net_`, `conf_` | 160 | to do |
+| 3 | `core_`, `player_` | 270 | to do |
+| 4 | `object_`, `ansi_` | 211 | to do |
+| 5 | `cmd_` | 177 | to do |
+| 6 | `db_` | 283 | to do |
+| 7 | `functions_` | 442 | to do |
+
+What the first phases taught:
+
+- A list that a function cuts into words with `strtok_r()` can only be used once.
+- An entry of the queue can be in four lists: ready (players and objects), waiting, and semaphores. Check that it was found before you free it.
+- The same code to free the registers was in ten places: use `free_gdata()` and `copy_gdata()`.
+- `XTEXT()` allocates a text buffer without clearing all of it. Some functions read the byte that follows an empty text, so its first two bytes are always zero.
 
 ## Leave as it is, unless there is a need
 
