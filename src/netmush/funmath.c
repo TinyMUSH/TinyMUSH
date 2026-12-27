@@ -356,7 +356,16 @@ void fun_ceil(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
  */
 void fun_round(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-    fval(buff, bufc, strtold(fargs[0], (char **)NULL), strtol(fargs[1], (char **)NULL, 10));
+    long double number = strtold(fargs[0], (char **)NULL);
+    long places = strtol(fargs[1], (char **)NULL, 10);
+
+    /* A number that ends with a 5 is not exact: round it from a double, as TinyMUSH 3, unless this loses digits */
+    if (places <= 6 && fabsl(number) < 1e9L)
+    {
+        number = (double)number;
+    }
+
+    fval(buff, bufc, number, places);
 }
 
 /**

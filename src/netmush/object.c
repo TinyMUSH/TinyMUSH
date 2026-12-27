@@ -28,7 +28,7 @@
  * afford it.
  */
 
-dbref create_obj(dbref player, int objtype, char *name, int cost)
+dbref create_obj(dbref player, int objtype, const char *name, int cost)
 {
 	dbref obj, owner;
 	dbref parent = NOTHING;
@@ -322,7 +322,7 @@ dbref create_obj(dbref player, int objtype, char *name, int cost)
 	s_Owner(obj, (self_owned ? obj : owner));
 	s_Pennies(obj, value);
 	Unmark(obj);
-	buff = munge_space((char *)name);
+	buff = munge_space(name);
 	s_Name(obj, buff);
 	XFREE(buff);
 

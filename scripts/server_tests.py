@@ -1567,9 +1567,12 @@ def test_small_defects(new_server, checks):
     server = new_server("defects")
     log = os.path.join(server.dir, "logs", "netmush.log")
     client = god(server)
+    client.run("@set me=ansi")
 
     for call, expected in (("let(A B,1|2,[x(A)][x(B)][x(a)][x(b)],|)", "1212"), ("let(one TWO Three,1 2 3,%_<two>%_<three>)", "23"),
-                           ("setx(b,old)[let(A B,1 2,x(B))][x(B)]", "2old"), ("lvars()", "b")):
+                           ("setx(b,old)[let(A B,1 2,x(B))][x(B)]", "2old"), ("lvars()", "b"),
+                           ("round(9.8765,3)", "9.877"), ("round(127.45,1)", "127.5"), ("round(-1.3725,3)", "-1.373"), ("round(8.2775,3)", "8.277"),
+                           ("round(123456789012345678,0)", "123456789012345678"), ("translate(ansi(r,x)y,p)", "%xrx%xny"), ("translate(ansi(r,x[ansi(b,y)])z,p)", "%xrx%xn%xby%xnz")):
         found = client.run(f"think <[{call}]>")
         checks.check(f"{call}", f"<{expected}>" in found, found)
 
@@ -2309,7 +2312,7 @@ def test_colors(new_server, checks):
     # Read the colors of a text, as letters or substitutions
     for color, letters, substitutions in (("r", "r", "%xr"), ("hrB", "hrB", "%xh%xr%xB"), ("frB", "frB", "%xr%xB%xf"), ("u", "u", "%xu"), ("n", "n", "%xn")):
         found = joe.run(f"think <[ansipos(ansi({color},abc),1)]><[ansipos(ansi({color},abc),1,p)]><[translate(ansi({color},a),p)]>")
-        translated = "a" if color == "n" else f"%xn{substitutions}a%xn"
+        translated = "a" if color == "n" else f"{substitutions}a%xn"
         checks.check(f"ansipos and translate {color}", f"<{letters}><{substitutions}><{translated}>" in found, repr(found))
 
     joe.run("@set me=COLOR24BIT")

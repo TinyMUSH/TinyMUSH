@@ -178,6 +178,8 @@ Corrigé ensuite (v4.0.0.1089, branche `fix/signal-in-log`, test `signalinlog`) 
 
 Puis (v4.0.0.1093, branche `fix/dns-queue`, tests `slowdns` et `manyarrivals`) : le thread DNS utilise une liste protégée par un verrou au lieu d'une file System V, et la file des connexions en attente passe de 5 à `SOMAXCONN`.
 
+Ensuite (v4.0.0.1100, branche `fix/small-defects-3`, test `smalldefects`) : `round()` et `translate()` répondent comme la 3.2, l'aide de `dbconvert` est corrigée, et il n'y a plus d'avertissement du compilateur.
+
 ## À laisser tel quel, sauf besoin précis
 
 - `nametabs.c` : surtout des tables.

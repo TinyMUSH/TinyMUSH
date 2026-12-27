@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1093.
+Last review: December 27, 2026, for v4.0.0.1100.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.987, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.1093, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -37,8 +37,13 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
+### v4.0.0.1100
+- **`round()` gives the same result as in TinyMUSH 3** for the numbers that end with a 5: `round(9.8765,3)` is 9.877, not 9.876.
+- `translate()` no longer adds `%xn` before the first color, as in TinyMUSH 3. `@decompile` uses it for the names of objects too.
+- The help of `dbconvert` said the opposite of what `-q` does, and listed `-d`, which has no effect.
+
 ### v4.0.0.1093
-- **The lookups of host names no longer use a System V message queue.** The game does not wait for them, even when many connections come at once.
+- **Security: many connections could freeze the game when the DNS was slow**, about one second per connection ([GHSA-9997-grvg-3x39](https://github.com/TinyMUSH/TinyMUSH/security/advisories/GHSA-9997-grvg-3x39)). The lookups of host names no longer use a System V message queue, and the game does not wait for them.
 - `kill -9` no longer leaves a message queue in the system. To remove those of older versions, stop the server: `ipcs -q -p` lists the queues with the processes that used them, and `ipcrm -q <msqid>` removes one. Other programs can have queues too: check the process number in the server log first.
 - **Many players can connect at the same time**, for example after a network failure. Before, only five could wait while the server was busy: the others had to try again, one second later or more.
 

@@ -156,7 +156,7 @@ void update_newobjs(dbref player, dbref obj_num, int obj_type)
  * ok_exit_name: Make sure an exit name contains no blank components.
  */
 
-int ok_exit_name(char *name)
+int ok_exit_name(const char *name)
 {
 	char *p, *lastp, *s;
 	char *buff = XSTRDUP(name, "buff"); /* munchable buffer */
