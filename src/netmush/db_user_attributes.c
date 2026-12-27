@@ -1,0 +1,223 @@
+/**
+ * @file db_user_attributes.c
+ * @author TinyMUSH development team (https://github.com/TinyMUSH)
+ * @brief User-defined attribute registry: creation, lookup, persistence, and permissions
+ * @version 4.0
+ *
+ * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ *            You may distribute under the terms the Artistic License,
+ *            as specified in the COPYING file.
+ *
+ */
+
+#include "config.h"
+
+#include "constants.h"
+#include "typedefs.h"
+#include "macros.h"
+#include "externs.h"
+#include "prototypes.h"
+
+#include <ctype.h>
+#include <string.h>
+
+/*
+ * Current block we're putting stuff in
+ */
+
+char *stringblock = (char *)0;
+
+/*
+ * High water mark.
+ */
+
+int stringblock_hwm = 0;
+
+void vattr_init(void)
+{
+    hashinit(&mushstate.vattr_name_htab, VATTR_HASH_SIZE, HT_STR | HT_KEYREF);
+}
+
+VATTR *vattr_find(char *name)
+{
+    return (VATTR *)hashfind(name, &mushstate.vattr_name_htab);
+}
+
+VATTR *vattr_alloc(char *name, int flags)
+{
+    int number;
+
+    if (((number = mushstate.attr_next++) & 0x7f) == 0)
+    {
+        number = mushstate.attr_next++;
+    }
+
+    anum_extend(number);
+    flags |= AF_DIRTY;
+    return (vattr_define(name, number, flags));
+}
+
+VATTR *vattr_define(char *name, int number, int flags)
+{
+    VATTR *vp;
+
+    /*
+     * Be ruthless.
+     */
+
+    if (strlen(name) >= VNAME_SIZE)
+    {
+        name[VNAME_SIZE - 1] = '\0';
+    }
+
+    fixcase(name);
+
+    if (!ok_attr_name(name))
+    {
+        return (NULL);
+    }
+
+    if ((vp = vattr_find(name)) != NULL)
+    {
+        return (vp);
+    }
+
+    vp = (VATTR *)XMALLOC(sizeof(VATTR), "vp");
+    vp->name = store_string(name);
+    vp->flags = flags;
+    vp->number = number;
+    hashadd(vp->name, (int *)vp, &mushstate.vattr_name_htab, 0);
+    anum_extend(vp->number);
+    anum_set(vp->number, (ATTR *)vp);
+    return (vp);
+}
+
+void vattr_delete(char *name)
+{
+    VATTR *vp;
+    int number;
+    fixcase(name);
+
+    if (!ok_attr_name(name))
+    {
+        return;
+    }
+
+    number = 0;
+    vp = (VATTR *)hashfind(name, &mushstate.vattr_name_htab);
+
+    if (vp)
+    {
+        number = vp->number;
+        anum_set(number, NULL);
+        hashdelete(name, &mushstate.vattr_name_htab);
+        XFREE(vp);
+    }
+
+    return;
+}
+
+VATTR *vattr_rename(char *name, char *newname)
+{
+    VATTR *vp;
+    fixcase(name);
+
+    if (!ok_attr_name(name))
+    {
+        return (NULL);
+    }
+
+    /*
+     * Be ruthless.
+     */
+
+    if (strlen(newname) >= VNAME_SIZE)
+    {
+        newname[VNAME_SIZE - 1] = '\0';
+    }
+
+    fixcase(newname);
+
+    if (!ok_attr_name(newname))
+    {
+        return (NULL);
+    }
+
+    /*
+     * We must explicitly delete and add the name to the hashtable,
+     * * since we are changing the data.
+     */
+    vp = (VATTR *)hashfind(name, &mushstate.vattr_name_htab);
+
+    if (vp)
+    {
+        vp->name = store_string(newname);
+        hashdelete(name, &mushstate.vattr_name_htab);
+        /* The table keeps the pointer: newname belongs to the caller */
+        hashadd(vp->name, (int *)vp, &mushstate.vattr_name_htab, 0);
+    }
+
+    return (vp);
+}
+
+VATTR *vattr_first(void)
+{
+    return (VATTR *)hash_firstentry(&mushstate.vattr_name_htab);
+}
+
+VATTR *vattr_next(VATTR *vp)
+{
+    if (vp == NULL)
+    {
+        return (vattr_first());
+    }
+
+    return ((VATTR *)hash_nextentry(&mushstate.vattr_name_htab));
+}
+
+void fixcase(char *name)
+{
+    char *cp = name;
+
+    while (*cp)
+    {
+        *cp = (char)toupper((unsigned char)*cp);
+        cp++;
+    }
+
+    return;
+}
+
+/*
+ * Some goop for efficiently storing strings we expect to
+ * keep forever. There is no freeing mechanism.
+ */
+
+char *store_string(char *str)
+{
+    int len;
+    char *ret;
+    len = strlen(str);
+
+    /*
+     * If we have no block, or there's not enough room left in the
+     * current one, get a new one.
+     */
+
+    if (!stringblock || (STRINGBLOCK - stringblock_hwm) < (len + 1))
+    {
+        stringblock = (char *)XMALLOC(STRINGBLOCK, "stringblock");
+
+        if (!stringblock)
+        {
+            return ((char *)0);
+        }
+
+        stringblock_hwm = 0;
+    }
+
+    ret = stringblock + stringblock_hwm;
+    XSTRCPY(ret, str);
+    stringblock_hwm += (len + 1);
+    return (ret);
+}

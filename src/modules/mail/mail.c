@@ -405,7 +405,7 @@ static void remove_mail(struct mail *mp)
 }
 
 /*-------------------------------------------------------------------------*
- *   User mail functions (these are called from game.c)
+ *   User mail functions (these are called from core_main.c)
  *
  * do_mail - cases
  * do_mail_read - read messages

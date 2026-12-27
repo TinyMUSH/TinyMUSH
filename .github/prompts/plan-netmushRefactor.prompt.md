@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 27, 2026, after v4.0.0.1104.
+Updated on December 27, 2026, after v4.0.0.1121.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -12,7 +12,7 @@ Updated on December 27, 2026, after v4.0.0.1104.
 4. **Keep `static` what is static.** An internal function goes with those that use it. If two new files need it, think again about the split first.
 5. **Remove the old copy in the same commit.** `command.c` stayed for 11 months next to the four files that replaced it. It was not compiled, and some vulnerabilities were only fixed in the new files.
 6. **A bug found on the way** is noted, then fixed separately, with a test.
-7. Add each new file to `NETMUSH_SOURCES` in `src/netmush/CMakeLists.txt`. Name: `module_component.c`.
+7. Add each new file to `NETMUSH_SOURCES` in `src/netmush/CMakeLists.txt`. Name: `<prefix>_<component>.c`, with a prefix of the table in [CONTRIBUTING.md](../../CONTRIBUTING.md#files-and-functions).
 
 ## Checks for each step
 
@@ -186,6 +186,142 @@ Check of what happens before the login (v4.0.0.1104, branch `fix/before-login`, 
 Then (v4.0.0.1108, branch `feature/password-thread`, test `logins`): a thread hashes the passwords of the players who log in (`login_thread.c`). To do: `create`, `@password` and the guests still hash in the main loop.
 
 Review of `alloc.c` (branch `perf/alloc`, test `rawmemory`): the last block found is remembered, the string functions only write the text and its end, and a text that is too long always ends inside its block. 1.5 million random calls gave the same results as the old code, apart from these texts that did not end. Measured on ten kinds of commands: 25% less processor time.
+
+## Step 5: the organization of the files
+
+The files stay in one directory. The start of a name says to which group a file belongs, and no name has an obscure abbreviation.
+
+1. **Rename the files: done** (branch `refactor/file-names`). 122 files have a new name. The code did not change: the machine code of the 166 files is the same as before, in the Release and Debug builds. The rest of this plan, KNOWN_BUGS.md and the old change logs keep the names of their time. The table is below.
+2. **To do: the files that mix several roles.** `predicates*.c` and `walkdb.c` keep their name until their functions move to `cmd_`, `object_` and `core_` files. Some functions of `functions_object_*.c` are also in the wrong file, such as `money()` and `lcon()` in `functions_object_locks.c`.
+3. **To do: one header for each group** instead of the whole `prototypes.h`, which then only includes them.
+4. **To do: `static`** for the functions that only one file uses, and no module.
+
+`typedefs.h`, `constants.h` and `macros.h` stay as they are.
+
+| Old name | New name |
+|---|---|
+| `alloc.c` | `core_alloc.c` |
+| `ansi.c` | `ansi_terminal.c` |
+| `api.c` | `core_module_api.c` |
+| `attr_match.c` | `object_attr_match.c` |
+| `backup.c` | `core_backup.c` |
+| `boolexp.c` | `object_locks.c` |
+| `boolexp_parse.c` | `object_locks_parse.c` |
+| `bsd.c` | `net_loop.c` |
+| `bsd_connection.c` | `net_connection.c` |
+| `bsd_dns.c` | `net_dns.c` |
+| `bsd_io.c` | `net_io.c` |
+| `bsd_signals.c` | `core_signals.c` |
+| `bsd_socket.c` | `net_socket.c` |
+| `command_admin.c` | `command_list_settings.c` |
+| `command_list.c` | `command_list_names.c` |
+| `command_stats.c` | `command_list_server.c` |
+| `conf.c` | `conf_file.c` |
+| `conf_data.c` | `conf_directives.c` |
+| `cque.c` | `queue_main.c` |
+| `cque_entry.c` | `queue_entry.c` |
+| `cque_exec.c` | `queue_exec.c` |
+| `cque_halt.c` | `queue_halt.c` |
+| `cque_notify.c` | `queue_notify.c` |
+| `cque_queue.c` | `queue_list.c` |
+| `cque_wait.c` | `queue_wait.c` |
+| `create.c` | `cmd_create.c` |
+| `create_destroy.c` | `cmd_destroy.c` |
+| `create_object.c` | `cmd_create_object.c` |
+| `db_filehelpers.c` | `db_files.c` |
+| `db_flatfile.c` | `db_flatfile3.c` |
+| `dbconvert.c` | `db_convert.c` |
+| `dump.c` | `core_dump.c` |
+| `eval.c` | `eval_main.c` |
+| `file_c.c` | `core_text_cache.c` |
+| `flags.c` | `object_flags.c` |
+| `fnhelper.c` | `functions_helpers.c` |
+| `functions.c` | `functions_table.c` |
+| `funext.c` | `functions_external.c` |
+| `funiter.c` | `functions_iter.c` |
+| `funiter_apply.c` | `functions_iter_apply.c` |
+| `funiter_compose.c` | `functions_iter_compose.c` |
+| `funlist.c` | `functions_list.c` |
+| `funlist_advanced.c` | `functions_list_advanced.c` |
+| `funlist_edit.c` | `functions_list_edit.c` |
+| `funlist_filter.c` | `functions_list_filter.c` |
+| `funlist_sets.c` | `functions_list_sets.c` |
+| `funlist_sort.c` | `functions_list_sort.c` |
+| `funlist_tables.c` | `functions_list_tables.c` |
+| `funlist_utils.c` | `functions_list_utils.c` |
+| `funmath.c` | `functions_math.c` |
+| `funmath_arith.c` | `functions_math_arith.c` |
+| `funmath_bitwise.c` | `functions_math_bitwise.c` |
+| `funmath_compare.c` | `functions_math_compare.c` |
+| `funmath_logic.c` | `functions_math_logic.c` |
+| `funmath_trig.c` | `functions_math_trig.c` |
+| `funmath_vector.c` | `functions_math_vector.c` |
+| `funmisc.c` | `functions_misc.c` |
+| `funmisc_action.c` | `functions_misc_action.c` |
+| `funmisc_time.c` | `functions_misc_time.c` |
+| `funobj.c` | `functions_object.c` |
+| `funobj_attrs.c` | `functions_object_attrs.c` |
+| `funobj_flags.c` | `functions_object_flags.c` |
+| `funobj_locks.c` | `functions_object_locks.c` |
+| `funobj_search.c` | `functions_object_search.c` |
+| `funobj_speak.c` | `functions_object_speak.c` |
+| `funstring.c` | `functions_string.c` |
+| `funstring_align.c` | `functions_string_align.c` |
+| `funstring_ansi.c` | `functions_string_ansi.c` |
+| `funstring_border.c` | `functions_string_border.c` |
+| `funstring_check.c` | `functions_string_check.c` |
+| `funstring_crypto.c` | `functions_string_crypto.c` |
+| `funstring_format.c` | `functions_string_format.c` |
+| `funstring_search.c` | `functions_string_search.c` |
+| `funvars.c` | `functions_vars.c` |
+| `funvars_grids.c` | `functions_vars_grids.c` |
+| `funvars_regex.c` | `functions_vars_regex.c` |
+| `funvars_registers.c` | `functions_vars_registers.c` |
+| `funvars_stacks.c` | `functions_vars_stacks.c` |
+| `funvars_struct_core.c` | `functions_vars_struct_core.c` |
+| `funvars_struct_ops.c` | `functions_vars_struct_ops.c` |
+| `funvars_xvars.c` | `functions_vars_xvars.c` |
+| `game.c` | `core_main.c` |
+| `help.c` | `cmd_help.c` |
+| `htab.c` | `core_hashtable.c` |
+| `log.c` | `core_log.c` |
+| `login_thread.c` | `net_login_thread.c` |
+| `look.c` | `cmd_look.c` |
+| `look_content.c` | `cmd_look_content.c` |
+| `look_decomp.c` | `cmd_decompile.c` |
+| `look_pretty.c` | `cmd_look_pretty.c` |
+| `look_scan.c` | `cmd_examine.c` |
+| `look_sweep.c` | `cmd_sweep.c` |
+| `match.c` | `object_match.c` |
+| `mguests.c` | `net_guests.c` |
+| `move.c` | `cmd_move.c` |
+| `nametabs.c` | `conf_nametabs.c` |
+| `netcommon.c` | `net_descriptors.c` |
+| `notify.c` | `object_notify.c` |
+| `object.c` | `object_lifecycle.c` |
+| `object_check.c` | `db_check.c` |
+| `olist.c` | `core_object_lists.c` |
+| `player.c` | `player_main.c` |
+| `player_c.c` | `player_cache.c` |
+| `powers.c` | `object_powers.c` |
+| `quota.c` | `cmd_quota.c` |
+| `rob.c` | `cmd_money.c` |
+| `session.c` | `net_session.c` |
+| `set.c` | `cmd_set.c` |
+| `set_attr.c` | `cmd_set_attr.c` |
+| `set_lock.c` | `cmd_set_lock.c` |
+| `set_name.c` | `cmd_set_name.c` |
+| `set_owner.c` | `cmd_set_owner.c` |
+| `speech.c` | `cmd_speech.c` |
+| `string_util.c` | `core_strings.c` |
+| `timer.c` | `core_timer.c` |
+| `unparse.c` | `object_locks_unparse.c` |
+| `vattr.c` | `db_user_attributes.c` |
+| `version.c` | `core_version.c` |
+| `walkdb_mark.c` | `cmd_mark.c` |
+| `walkdb_search.c` | `cmd_search.c` |
+| `wild.c` | `core_wildcard.c` |
+| `wiz.c` | `cmd_wizard.c` |
 
 ## Leave as it is, unless there is a need
 

@@ -23,7 +23,7 @@
 #define XMAGIC 0x00deadbeefbaad00 /*!< __XMALLOC magic ID */
 
 /**
- * @brief Maximum iterations for list/exit traversal in match.c
+ * @brief Maximum iterations for list/exit traversal in object_match.c
  *
  * Prevents infinite loops when traversing potentially circular
  * linked lists in the database (contents, exits, parent chains).
@@ -1222,7 +1222,7 @@
  */
 
 /**
- * File caches.  These _must_ track the fcache array in file_c.c
+ * File caches.  These _must_ track the fcache array in core_text_cache.c
  *
  */
 #define FC_CONN 0

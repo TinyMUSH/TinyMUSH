@@ -83,4 +83,4 @@ To load a file that you changed by hand, replace this line with `+END` alone. Th
 
 The number of the first line only changes when an older server could misread the file. To add a field, increase it: older servers refuse a field that they do not know.
 
-The code is in `src/netmush/db_flatfile4.c`, the older formats in `db_flatfile.c`, and the test is `flatformat`. The [flatfiles of the modules](MODULES_DEVELOPMENT.md#data) use the same kind of header and last line.
+The code is in `src/netmush/db_flatfile4.c`, the older formats in `db_flatfile3.c`, and the test is `flatformat`. The [flatfiles of the modules](MODULES_DEVELOPMENT.md#data) use the same kind of header and last line.
