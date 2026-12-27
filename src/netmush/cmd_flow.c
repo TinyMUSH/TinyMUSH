@@ -20,8 +20,6 @@
 
 #include <string.h>
 
-/* for lack of better place the @switch code is here */
-
 void do_switch(dbref player, dbref cause, int key, char *expr, char *args[], int nargs, char *cargs[], int ncargs)
 {
 	int a, any, now;
