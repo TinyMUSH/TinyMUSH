@@ -8386,6 +8386,31 @@ def test_password_changes(new_server, checks):
     wizard.close()
 
 
+def test_mail_recipients(new_server, checks):
+    """A long list of recipients is sent to all of them, and to nobody else."""
+    server = new_server("mailrecipients")
+    wizard, dan = players(server, "Dan")
+    wizard.run("think [iter(lnum(120),create(Thing##,10))]")
+    wizard.run("@pcreate Zoe=Same12-pass")
+    zoe = Client(server, ("Zoe", "Same12-pass"))
+    found = zoe.run("think <[num(me)]>")
+    checks.check("a number of three digits", re.search(r"<#1\d\d>", found) is not None, found)
+
+    # The numbers of the three lists together used to be cut: #127 became #1
+    zoe.run("@mail " + "me " * 4000 + "=Long")
+    zoe.run("@mail/cc " + "me " * 95)
+    zoe.run("@mail/bcc Dan Zoe")
+    zoe.run("-Text")
+    found = zoe.run("--")
+    checks.check("sent to the recipients", "sent your message to Dan" in found and "sent your message to Zoe" in found, found)
+    checks.check("sent to nobody else", "Wizard" not in found and "Long" not in wizard.run("@mail"), found)
+
+    # The last numbers of one list that is too long used to be lost without a word
+    found = zoe.run("@mail " + "me " * 5000 + "=Too long")
+    checks.check("too many recipients", "Too many recipients" in found, found[:200])
+    checks.check("no message started", "No message in progress" in zoe.run("-Text"))
+
+
 def test_mail_folders(new_server, checks):
     """The mail of a robot does not change the folder of its owner."""
     server = new_server("mailfolders")
@@ -8489,6 +8514,7 @@ TESTS = {
     "restartrefused": test_restart_refused,
     "channelwalk": test_channel_walk,
     "mailfolders": test_mail_folders,
+    "mailrecipients": test_mail_recipients,
     "passwordchanges": test_password_changes,
     "functiondetails": test_function_details,
     "numberlimits": test_number_limits,
