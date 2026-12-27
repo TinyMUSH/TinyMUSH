@@ -293,6 +293,16 @@ def god(server):
     return client
 
 
+def is_running(pid):
+    """Works without /proc, which macOS does not have."""
+    try:
+        os.kill(int(pid), 0)
+    except ProcessLookupError:
+        return False
+
+    return True
+
+
 def can_login(server, name, password):
     client = Client(server, (name, password))
 
@@ -1362,7 +1372,9 @@ def test_grouped_commits(new_server, checks):
         """Number of the last transaction: LMDB writes it in one of the first two pages of the file."""
         with open(data, "rb") as f:
             head = f.read(8192)
-        return max(int.from_bytes(head[page + 144:page + 152], sys.byteorder) for page in (0, 4096))
+        # The header of a page is longer in LMDB 1.0
+        start = 152 if head[24:28] == (0xBEEFC0DE).to_bytes(4, sys.byteorder) else 144
+        return max(int.from_bytes(head[page + start:page + start + 8], sys.byteorder) for page in (0, 4096))
 
     files = glob.glob(os.path.join(server.dir, "db", "*.lmdb", "data.mdb"))
 
@@ -1427,7 +1439,7 @@ def test_grouped_commits(new_server, checks):
     # The server has a new process since @restart
     pid = server.pid()
     client.send("@shutdown")
-    checks.check("@shutdown", wait_for(lambda: not os.path.exists(f"/proc/{pid}")))
+    checks.check("@shutdown", wait_for(lambda: not is_running(pid)))
     client.close()
 
     write_file(server.config, config + "db_commit_interval 0\n")
@@ -1755,8 +1767,10 @@ def test_logins(new_server, checks):
     client.run("@pcreate Joe=Same12-pass")
     client.run("@pcreate Old=Same12-pass")
 
+    several = sys.platform.startswith("linux")  # Other systems only have 127.0.0.1
+
     def visitor(number=1):
-        sock = socket.create_connection(("127.0.0.1", server.port), TIMEOUT, (f"127.0.7.{number}", 0))
+        sock = socket.create_connection(("127.0.0.1", server.port), TIMEOUT, (f"127.0.7.{number}" if several else "127.0.0.1", 0))
         sock.settimeout(TIMEOUT)
         return sock
 
@@ -1860,13 +1874,15 @@ def test_logins(new_server, checks):
             time.sleep(0.03)
 
         checks.check("quick answers during many wrong passwords", sorted(times)[25] < 0.04, str(times))
-        size = log.stat().st_size
-        sock = visitor(3)
-        sock.sendall(b"connect Old Same12-pass\nthink I am [name(me)]\n")
-        found = answer(sock, b"I am Old")
-        before = refused_before(size)
-        checks.check("another address does not wait for all of them", b"I am Old" in found and before < 12, f"{before} {found!r}")
-        sock.close()
+
+        if several:
+            size = log.stat().st_size
+            sock = visitor(3)
+            sock.sendall(b"connect Old Same12-pass\nthink I am [name(me)]\n")
+            found = answer(sock, b"I am Old")
+            before = refused_before(size)
+            checks.check("another address does not wait for all of them", b"I am Old" in found and before < 12, f"{before} {found!r}")
+            sock.close()
     finally:
         stop.set()
 
@@ -3790,7 +3806,7 @@ def test_startup(new_server, checks):
     checks.check("background: own session", os.getsid(pid) == pid)
     checks.check("background: no terminal", os.readlink(f"/proc/{pid}/fd/2") == "/dev/null")
     client.send("@shutdown")
-    checks.check("background: @shutdown", wait_for(lambda: not os.path.exists(f"/proc/{pid}")))
+    checks.check("background: @shutdown", wait_for(lambda: not is_running(pid)))
 
     # --mindb replaces the database, after a backup
     time.sleep(1)
@@ -4028,7 +4044,7 @@ def test_shutdown(new_server, checks):
     os.kill(old, signal.SIGHUP)
     checks.check("SIGHUP", "v=here" in client.run("think v=here"))
     client.send("@shutdown")
-    checks.check("@shutdown", wait_for(lambda: not os.path.exists(f"/proc/{old}")))
+    checks.check("@shutdown", wait_for(lambda: not is_running(old)))
 
     # After a crash, the server starts again by itself.
     server.start()
@@ -6593,7 +6609,7 @@ def test_objects(new_server, checks):
     # The process is not the one that the test started
     pid = server.pid()
     wizard.send("@shutdown")
-    checks.check("@shutdown", wait_for(lambda: not os.path.exists(f"/proc/{pid}")))
+    checks.check("@shutdown", wait_for(lambda: not is_running(pid)))
 
     for client in (wizard, joe, ann):
         client.close()

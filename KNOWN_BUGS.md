@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1110.
+Last review: December 27, 2026, for v4.0.0.1112.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -25,16 +25,21 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Lower `db_commit_interval`.
 
 ### Long passwords from old databases are refused
-- **Impact:** Old versions only kept the first 8 characters of a password, and so did those before v4.0.0.1110 on macOS. A player who comes from such a database and types more than 8 characters is refused ([#86](https://github.com/TinyMUSH/TinyMUSH/issues/86)).
+- **Impact:** Old versions only kept the first 8 characters of a password, and so did those before v4.0.0.1112 on macOS. A player who comes from such a database and types more than 8 characters is refused ([#86](https://github.com/TinyMUSH/TinyMUSH/issues/86)).
 - **Workaround:** Type only the first 8 characters once, then choose a new password with `@password`. A wizard can also use `@newpassword`.
 
-### macOS is not tested
-- **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
+### LMDB 1.0 does not read the databases of LMDB 0.9
+- **Impact:** The server does not start, and its log says `MDB_INVALID: File is not an LMDB file`. This happens when you copy a database from a Linux with LMDB 0.9 to macOS, where Homebrew installs LMDB 1.0, or when a new version of the system brings LMDB 1.0. GDBM databases do not have this problem.
+- **Workaround:** Before the change, export the database with `./dbconvert --file <directory>/netmush.db.FLAT db/netmush.db`. Load it after the change with `./netmush --load-flatfile <directory>/netmush.db.FLAT`. The mail, the channels and the passwords come with it.
+
+### macOS is not tested for each version
+- **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. Some server tests only work on Linux, because they read `/proc` or use several local addresses.
 
 ## Fixed by Version
 
-### v4.0.0.1110
-- **On macOS, the passwords are as strong as on Linux.** The server now uses `libxcrypt` (`brew install libxcrypt`) instead of the `crypt()` of the system, which only looks at the first 8 characters. A database can move between the two systems. The game also goes on while the server checks a password. If your password has more than 8 characters, type only the first 8 once, then choose a new one with `@password`.
+### v4.0.0.1112
+- **On macOS, the passwords are as strong as on Linux.** The server now uses `libxcrypt` (`brew install libxcrypt`) instead of the `crypt()` of the system, which only looks at the first 8 characters. The game also goes on while the server checks a password. If your password has more than 8 characters, type only the first 8 once, then choose a new one with `@password`.
+- The server builds again on macOS with recent compilers. The Release build could not link its modules.
 
 ### v4.0.0.1108
 - **The game goes on while the server checks a password.** Each check takes about 50 milliseconds: many wrong passwords slowed down the game for everyone. The addresses take turns, so that one of them cannot delay the others. On macOS, the game still waits.
