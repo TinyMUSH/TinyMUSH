@@ -1475,6 +1475,69 @@ def test_saved_objects(new_server, checks):
     server.stop()
 
 
+def test_saved_modules(new_server, checks):
+    """A server that is killed keeps the mail and the channels, and only writes their files after a change."""
+    server = new_server("saved", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ndb_commit_interval 1\n")
+    folder = os.path.join(server.dir, "db")
+    paths = [os.path.join(folder, f"netmush_mod_{name}.db") for name in ("mail", "comsys")]
+    server.start()
+
+    def kill():
+        time.sleep(3)
+        server.process.kill()
+        server.process.wait()
+        checks.check("no temporary file", not [name for name in os.listdir(folder) if name.endswith((".save", ".new"))], repr(os.listdir(folder)))
+
+    def files():
+        return [(os.stat(path).st_ino, os.stat(path).st_mtime_ns) for path in paths]
+
+    client = god(server)
+
+    for command in ("@pcreate Joe=Same12-pass", "@mail/quick me/First=text one", "@malias *team=Joe", "@ccreate Kept", "@ccreate Gone", "addcom kk=Kept", "comtitle kk=Boss"):
+        client.run(command)
+
+    kill()
+    checks.check("not readable by others", all(os.stat(path).st_mode & 0o077 == 0 for path in paths))
+    server.start()
+    client = god(server)
+    checks.check("mail", "text one" in client.run("@mail 1"))
+    checks.check("alias of the mail", "team" in client.run("@malias"))
+    checks.check("channels", all(text in client.run("@clist") for text in ("Kept", "Gone")))
+    checks.check("title", "Boss" in client.run("comlist"), client.run("comlist"))
+
+    # Nothing changes, so nothing is written
+    time.sleep(2.5)
+    before = files()
+    client.run("say hello")
+    time.sleep(2.5)
+    checks.check("no change", files() == before)
+    client.run("@dump")
+    time.sleep(2.5)
+    before = files()
+    time.sleep(2.5)
+    checks.check("no change after @dump", files() == before)
+
+    # What is removed does not come back, even when a dump wrote it
+    client.run("@mail/clear 1")
+    client.run("@mail/purge")
+    client.run("@cdestroy Gone")
+    kill()
+    server.start()
+    client = god(server)
+    found = client.run("@mail 1") + client.run("@clist")
+    checks.check("removed", "text one" not in found and "Gone" not in found and "Kept" in found, found)
+    checks.check("log", "Writing db" not in read_file(os.path.join(server.dir, "logs", "netmush.log")).split("Startup processing complete")[-1])
+    client.close()
+    server.stop()
+
+    # A file that the server could not read is not replaced before a change
+    write_file(paths[0], "this is not mail\n")
+    server.start()
+    time.sleep(2.5)
+    checks.check("unknown file kept", read_file(paths[0]) == "this is not mail\n")
+
+
 def test_whole_commands(new_server, checks):
     """A server that is killed keeps all the changes of a command, or none of them."""
     server = new_server("whole", start=False)
@@ -6504,6 +6567,7 @@ TESTS = {
     "asbefore": test_functions_as_before,
     "groupedcommits": test_grouped_commits,
     "savedobjects": test_saved_objects,
+    "savedmodules": test_saved_modules,
     "wholecommands": test_whole_commands,
     "commandanswers": test_command_answers,
     "channeladmin": test_channel_admin,

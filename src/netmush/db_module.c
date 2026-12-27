@@ -76,6 +76,8 @@ void db_module_write(MODULE *mp, void (*writer)(FILE *))
 	char *newname = XASPRINTF("newname", "%s.new", filename);
 	FILE *f = db_module_flatfile(newname, true);
 
+	mp->saved_known = false; /* db_module_save_changes() does not know what is in this file */
+
 	if (f != NULL)
 	{
 		bool ok = false;
@@ -93,6 +95,123 @@ void db_module_write(MODULE *mp, void (*writer)(FILE *))
 
 	XFREE(newname);
 	XFREE(filename);
+}
+
+/**
+ * @brief Replace the file of a module, without a message in the log if it works
+ *
+ * @param mp   Module
+ * @param data Content of the file
+ * @param size Size of the content
+ * @return false after an error: the previous file is still there
+ */
+static bool replace_file(const MODULE *mp, const char *data, size_t size)
+{
+	char *filename = XASPRINTF("filename", "%s/%s_mod_%s.db", mushconf.dbhome, mushconf.mush_shortname, mp->modname);
+	char *newname = XASPRINTF("newname", "%s.save", filename);
+	int fd = open(newname, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	size_t done = 0;
+	bool ok = (fd >= 0);
+
+	while (ok && done < size)
+	{
+		ssize_t wrote = write(fd, data + done, size - done);
+
+		if (wrote > 0)
+		{
+			done += wrote;
+		}
+		else
+		{
+			ok = (wrote < 0 && errno == EINTR);
+		}
+	}
+
+	ok = ok && fsync(fd) == 0;
+
+	if (fd >= 0 && close(fd) != 0)
+	{
+		ok = false;
+	}
+
+	if (!ok || rename(newname, filename) != 0)
+	{
+		log_perror("DMP", "FAIL", "Writing module file", filename);
+		unlink(newname);
+		ok = false;
+	}
+
+	XFREE(newname);
+	XFREE(filename);
+	return ok;
+}
+
+/**
+ * @brief Write the files of the modules whose data changed. Called often, between two commands.
+ *
+ * The modules do not say when their data changes: the server asks for all of
+ * it, and compares its checksum. The time between two calls grows with the
+ * time that this takes, so that a big game does not wait for it more than 1%
+ * of the time.
+ */
+void db_module_save_changes(void)
+{
+	static double next = 0;
+	static int epoch = 0;
+	struct timespec clock;
+	double start = 0, wait = 0;
+	bool failed = false;
+
+	clock_gettime(CLOCK_MONOTONIC, &clock);
+	start = clock.tv_sec + clock.tv_nsec / 1e9;
+
+	/* A process that dumps the database writes the same files */
+	if (start < next || mushstate.dumping)
+	{
+		return;
+	}
+
+	for (MODULE *mp = mushstate.modules_list; mp != NULL; mp = mp->next)
+	{
+		char *data = NULL;
+		size_t size = 0;
+		FILE *f = mp->dump_database ? open_memstream(&data, &size) : NULL;
+		bool ok = false;
+		unsigned int crc = 0;
+
+		if (f == NULL)
+		{
+			continue;
+		}
+
+		(*mp->dump_database)(f);
+		ok = !ferror(f);
+		ok = (fclose(f) == 0) && ok;
+		crc = ok ? crc32_add(0, data, size) : 0;
+
+		if (ok && !mp->saved_once)
+		{
+			/* What was just loaded. If the file could not be read, it is not replaced before a change */
+			mp->saved_once = mp->saved_known = true;
+			mp->saved_crc = crc;
+		}
+		else if (ok && (!mp->saved_known || mp->saved_crc != crc || epoch != mushstate.epoch))
+		{
+			mp->saved_known = replace_file(mp, data, size);
+			mp->saved_crc = crc;
+			failed = failed || !mp->saved_known;
+		}
+
+		free(data);
+	}
+
+	epoch = mushstate.epoch;
+	clock_gettime(CLOCK_MONOTONIC, &clock);
+	next = clock.tv_sec + clock.tv_nsec / 1e9;
+	wait = (next - start) * 100;
+	wait = (wait > mushconf.db_commit_interval) ? wait : mushconf.db_commit_interval;
+	wait = (failed && wait < 60) ? 60 : wait;
+	next += (wait > 1) ? wait : 1;
 }
 
 /**

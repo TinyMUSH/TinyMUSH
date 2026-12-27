@@ -389,6 +389,7 @@ extern void dbconvert_find_modules(const char *name);
 extern bool dbconvert_write(char *file, int format, int version, bool modules);
 extern bool db_module_flat_load(const char *gamefile, bool force, bool install);
 extern void db_module_keep_damaged(const char *modname);
+extern void db_module_save_changes(void);
 extern void db_module_write(MODULE *mp, void (*writer)(FILE *));
 
 /* eval.c */

@@ -801,6 +801,9 @@ typedef struct module_linked_list
     void (*cache_del_notify)(UDB_DATA, unsigned int);
     MODVER(*version)
     (dbref, dbref, int);
+    bool saved_known;    /*!< saved_crc is that of the file in db/ */
+    bool saved_once;     /*!< The data was looked at since the server started */
+    unsigned int saved_crc; /*!< CRC-32 of the data in the file */
 } MODULE;
 
 typedef struct api_function_data
