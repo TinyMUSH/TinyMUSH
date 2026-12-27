@@ -22,34 +22,51 @@
 #include <stdbool.h>
 #include <string.h>
 
+/**
+ * @brief Write a message in a buffer of LBUF_SIZE bytes, without filling the rest of it.
+ *
+ * @param msg Buffer
+ * @param format Format, or NULL if the only argument is a text to copy as it is
+ * @param ap Arguments of the format
+ * @return false if there is no text
+ */
+static bool format_message(char *msg, const char *format, va_list *ap)
+{
+	if (format && *format)
+	{
+		XVSNPRINTF(msg, LBUF_SIZE, format, *ap);
+		return true;
+	}
+
+	const char *text = va_arg(*ap, char *);
+
+	if (!text)
+	{
+		return false;
+	}
+
+	size_t len = strnlen(text, LBUF_SIZE - 1);
+	XMEMCPY(msg, text, len);
+	msg[len] = '\0';
+	return true;
+}
+
 /* raw_notify_html() -- raw_notify() without the newline */
 void raw_notify_html(dbref player, const char *format, ...)
 {
 	DESC *d;
-	char *msg = XMALLOC(LBUF_SIZE, "msg");
-	char *s;
+	char *msg = XTEXT(LBUF_SIZE, "msg");
 	va_list ap;
 	va_start(ap, format);
 
-	if ((!format || !*format))
-	{
-		if ((s = va_arg(ap, char *)) != NULL)
-		{
-			XSTRNCPY(msg, s, LBUF_SIZE - 1);
-		}
-		else
-		{
-			va_end(ap);
-			XFREE(msg);
-			return;
-		}
-	}
-	else
-	{
-		XVSNPRINTF(msg, LBUF_SIZE, format, ap);
-	}
-
+	bool found = format_message(msg, format, &ap);
 	va_end(ap);
+
+	if (!found)
+	{
+		XFREE(msg);
+		return;
+	}
 
 	if (mushstate.inpipe && (player == mushstate.poutobj))
 	{
@@ -84,30 +101,18 @@ void raw_notify_html(dbref player, const char *format, ...)
 void raw_notify(dbref player, const char *format, ...)
 {
 	DESC *d;
-	char *msg = XMALLOC(LBUF_SIZE, "msg");
-	char *s;
+	char *msg = XTEXT(LBUF_SIZE, "msg");
 	va_list ap;
 	va_start(ap, format);
 
-	if ((!format || !*format))
-	{
-		if ((s = va_arg(ap, char *)) != NULL)
-		{
-			XSTRNCPY(msg, s, LBUF_SIZE - 1);
-		}
-		else
-		{
-			va_end(ap);
-			XFREE(msg);
-			return;
-		}
-	}
-	else
-	{
-		XVSNPRINTF(msg, LBUF_SIZE, format, ap);
-	}
-
+	bool found = format_message(msg, format, &ap);
 	va_end(ap);
+
+	if (!found)
+	{
+		XFREE(msg);
+		return;
+	}
 
 	if (mushstate.inpipe && (player == mushstate.poutobj))
 	{
@@ -158,7 +163,7 @@ void raw_notify_newline(dbref player)
 
 void raw_broadcast(int inflags, char *template, ...)
 {
-	char *buff = XMALLOC(LBUF_SIZE, "buff");
+	char *buff = XTEXT(LBUF_SIZE, "buff");
 	DESC *d;
 	int test_flag, which_flag, p_flag;
 	va_list ap;
@@ -336,7 +341,7 @@ void queue_raw(DESC *d, const char *b, int n)
 
 		if (n <= left)
 		{
-			XSTRNCPY(tp->hdr.end, b, n);
+			XMEMCPY(tp->hdr.end, b, n);
 			tp->hdr.end += n;
 			tp->hdr.nchars += n;
 			n = 0;
@@ -349,7 +354,7 @@ void queue_raw(DESC *d, const char *b, int n)
 			 */
 			if (left > 0)
 			{
-				XSTRNCPY(tp->hdr.end, b, left);
+				XMEMCPY(tp->hdr.end, b, left);
 				tp->hdr.end += left;
 				tp->hdr.nchars += left;
 				b += left;
@@ -603,29 +608,18 @@ static void postprocess_stream_finish(PostprocessStreamContext *ctx)
 void queue_string(DESC *d, const char *format, ...)
 {
 	va_list ap;
-	char *s = NULL, *msg = XMALLOC(LBUF_SIZE, "msg");
+	char *msg = XTEXT(LBUF_SIZE, "msg");
 
 	va_start(ap, format);
 
-	if ((!format || !*format))
-	{
-		if ((s = va_arg(ap, char *)) != NULL)
-		{
-			XSTRNCPY(msg, s, LBUF_SIZE - 1);
-		}
-		else
-		{
-			va_end(ap);
-			XFREE(msg);
-			return;
-		}
-	}
-	else
-	{
-		XVSNPRINTF(msg, LBUF_SIZE, format, ap);
-	}
-
+	bool found = format_message(msg, format, &ap);
 	va_end(ap);
+
+	if (!found)
+	{
+		XFREE(msg);
+		return;
+	}
 
 	if (msg)
 	{
@@ -671,30 +665,18 @@ void queue_string(DESC *d, const char *format, ...)
 
 void queue_rawstring(DESC *d, const char *format, ...)
 {
-	char *msg = XMALLOC(LBUF_SIZE, "msg");
-	char *s;
+	char *msg = XTEXT(LBUF_SIZE, "msg");
 	va_list ap;
 	va_start(ap, format);
 
-	if ((!format || !*format))
-	{
-		if ((s = va_arg(ap, char *)) != NULL)
-		{
-			XSTRNCPY(msg, s, LBUF_SIZE - 1);
-		}
-		else
-		{
-			va_end(ap);
-			XFREE(msg);
-			return;
-		}
-	}
-	else
-	{
-		XVSNPRINTF(msg, LBUF_SIZE, format, ap);
-	}
-
+	bool found = format_message(msg, format, &ap);
 	va_end(ap);
+
+	if (!found)
+	{
+		XFREE(msg);
+		return;
+	}
 	queue_write(d, msg, strlen(msg));
 	XFREE(msg);
 }
