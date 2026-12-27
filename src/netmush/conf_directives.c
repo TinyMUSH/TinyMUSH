@@ -177,6 +177,15 @@ CF_Result cf_alias(int *vp, char *str, long extra, dbref player, char *cmd)
 	{
 		p = alias_start;
 		alias_start = XSTRDUP(p, "alias");
+
+		if (hashadd(alias_start, cp, htab, HASH_ALIAS) != CF_Success)
+		{
+			/* The table did not keep this name */
+			XFREE(alias_start);
+			return CF_Failure;
+		}
+
+		return CF_Success;
 	}
 
 	return hashadd(alias_start, cp, htab, HASH_ALIAS);
@@ -345,18 +354,21 @@ CF_Result cf_divert_log(int *vp, char *str, long extra, dbref player, char *cmd)
 		if (fd == -1)
 		{
 			log_write(LOG_STARTUP, "CNF", "DIVT", "Cannot get fd for logfile: %s", file_str);
+			fclose(fptr);
 			return CF_Failure;
 		}
 #ifdef FNDELAY
 		if (fcntl(fd, F_SETFL, FNDELAY) == -1)
 		{
 			log_write(LOG_STARTUP, "CNF", "DIVT", "Cannot make nonblocking: %s", file_str);
+			fclose(fptr);
 			return CF_Failure;
 		}
 #else
 		if (fcntl(fd, F_SETFL, O_NDELAY) == -1)
 		{
 			log_write(LOG_STARTUP, "CNF", "DIVT", "Cannot make nonblocking: %s", file_str);
+			fclose(fptr);
 			return CF_Failure;
 		}
 #endif

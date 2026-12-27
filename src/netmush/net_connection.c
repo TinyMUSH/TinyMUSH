@@ -92,13 +92,15 @@ static DESC *_bsd_conn_new(int sock)
 
 	if (newsock < 0)
 	{
-		return 0;
+		mushstate.debug_cmd = cmdsave;
+		return NULL;
 	}
 
 	if (newsock >= FD_SETSIZE)
 	{
 		/* select() cannot watch it */
 		close(newsock);
+		mushstate.debug_cmd = cmdsave;
 		errno = EMFILE;
 		return NULL;
 	}
