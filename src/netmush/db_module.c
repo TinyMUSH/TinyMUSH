@@ -284,13 +284,39 @@ static void write_flat_header(FILE *f, MODULE *mp, long long game_size, uint32_t
 }
 
 /**
- * @brief Write the flatfile of a module, next to the flatfile of the game that was just written
+ * @brief Copy a whole file at the end of another
+ */
+static bool copy_content(const char *path, FILE *out)
+{
+	char *buff = XMALLOC(LBUF_SIZE, "buff");
+	FILE *in = open_regular(path);
+	size_t got = 0;
+	bool ok = (in != NULL);
+
+	while (ok && (got = fread(buff, 1, LBUF_SIZE, in)) > 0)
+	{
+		ok = fwrite(buff, 1, got, out) == got;
+	}
+
+	if (in != NULL)
+	{
+		ok = ok && !ferror(in);
+		fclose(in);
+	}
+
+	XFREE(buff);
+	return ok;
+}
+
+/**
+ * @brief Write the flatfile of a module
  *
  * @param mp       Module
  * @param gamefile Path of the flatfile of the game
+ * @param source   File of the module to copy, or NULL to ask the module for its data
  * @return Path of the file, or NULL after an error. The caller frees it.
  */
-char *db_module_flat_write(MODULE *mp, const char *gamefile)
+static char *write_flat(MODULE *mp, const char *gamefile, const char *source)
 {
 	char *path = flat_path(mp, gamefile);
 	char *newname = XASPRINTF("newname", "%s.new", path);
@@ -302,12 +328,25 @@ char *db_module_flat_write(MODULE *mp, const char *gamefile)
 	if (f != NULL)
 	{
 		write_flat_header(f, mp, game_size, game_crc);
-		(*mp->dump_database)(f);
 
-		if (fflush(f) == 0 && !ferror(f) && (size = path_crc(newname, &crc)) >= 0)
+		if (source)
+		{
+			ok = copy_content(source, f);
+		}
+		else
+		{
+			(*mp->dump_database)(f);
+			ok = true;
+		}
+
+		if (ok && fflush(f) == 0 && !ferror(f) && (size = path_crc(newname, &crc)) >= 0)
 		{
 			fprintf(f, "+END %lld %08x\n", size, (unsigned int)crc);
 			ok = (fflush(f) == 0) && !ferror(f) && (fsync(fileno(f)) == 0);
+		}
+		else
+		{
+			ok = false;
 		}
 
 		tf_fclose(f);
@@ -323,6 +362,95 @@ char *db_module_flat_write(MODULE *mp, const char *gamefile)
 
 	XFREE(newname);
 	return path;
+}
+
+/**
+ * @brief Write the flatfile of a module, next to the flatfile of the game that was just written
+ *
+ * @param mp       Module
+ * @param gamefile Path of the flatfile of the game
+ * @return Path of the file, or NULL after an error. The caller frees it.
+ */
+char *db_module_flat_write(MODULE *mp, const char *gamefile)
+{
+	return write_flat(mp, gamefile, NULL);
+}
+
+/**
+ * @brief Write the flatfiles of the modules from their files in db/: dbconvert loads the modules, but not their data
+ *
+ * @param gamefile Path of the flatfile of the game
+ * @return false after an error
+ */
+bool db_module_flat_export(const char *gamefile)
+{
+	bool ok = true;
+
+	for (MODULE *mp = mushstate.modules_list; mp != NULL; mp = mp->next)
+	{
+		char *source = NULL;
+
+		if (!mp->dump_database)
+		{
+			continue;
+		}
+
+		source = XASPRINTF("source", "%s/%s_mod_%s.db", mushconf.dbhome, mushconf.mush_shortname, mp->modname);
+
+		if (access(source, F_OK) != 0 && errno == ENOENT)
+		{
+			log_write_raw(1, "Module %s has no data: there is no %s\n", mp->modname, source);
+		}
+		else
+		{
+			char *path = write_flat(mp, gamefile, source);
+
+			ok = ok && path;
+
+			if (path)
+			{
+				log_write_raw(1, "Module %s is written to %s\n", mp->modname, path);
+				XFREE(path);
+			}
+		}
+
+		XFREE(source);
+	}
+
+	return ok;
+}
+
+/**
+ * @brief Find a flatfile that is already where the flatfiles of a game and its modules will be written
+ *
+ * @param gamefile Path of the flatfile of the game
+ * @return Path of this file, or NULL. The caller frees it.
+ */
+char *db_module_flat_exists(const char *gamefile)
+{
+	char *path = XSTRDUP(gamefile, "path");
+	struct stat st;
+
+	if (lstat(path, &st) == 0)
+	{
+		return path;
+	}
+
+	XFREE(path);
+
+	for (MODULE *mp = mushstate.modules_list; mp != NULL; mp = mp->next)
+	{
+		path = flat_path(mp, gamefile);
+
+		if (mp->dump_database && lstat(path, &st) == 0)
+		{
+			return path;
+		}
+
+		XFREE(path);
+	}
+
+	return NULL;
 }
 
 /**

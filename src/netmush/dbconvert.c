@@ -268,6 +268,77 @@ bool dbconvert_read(char *name, char *path, int *format, int *version, int *flag
 	return create;
 }
 
+/**
+ * @brief dbconvert: find the files of the modules, once the configuration is read
+ *
+ * They are in the directory of the database. The one of the configuration can belong to another game.
+ *
+ * @param name Name of the database, on the command line
+ */
+void dbconvert_find_modules(const char *name)
+{
+	const char *slash = strrchr(name, '/');
+
+	XFREE(mushconf.dbhome);
+	mushconf.dbhome = slash ? XASPRINTF("mushconf.dbhome", "%.*s", slash > name ? (int)(slash - name) : 1, name) : XSTRDUP(".", "mushconf.dbhome");
+
+	if (!mushconf.mush_shortname)
+	{
+		mushconf.mush_shortname = XSTRDUP(DEFAULT_SHORTNAME, "mushconf.mush_shortname");
+	}
+}
+
+/**
+ * @brief dbconvert: write a flatfile
+ *
+ * @param file    Path of the flatfile, or NULL for the standard output
+ * @param format  Format of the flatfile
+ * @param version Version and content of the flatfile
+ * @param modules The modules in db/ belong to this database
+ * @return false after an error
+ */
+bool dbconvert_write(char *file, int format, int version, bool modules)
+{
+	FILE *f = NULL;
+	bool ok = false;
+
+	if (!file)
+	{
+		db_write_flatfile(stdout, format, version);
+
+		for (MODULE *mp = mushstate.modules_list; modules && mp != NULL; mp = mp->next)
+		{
+			if (mp->dump_database)
+			{
+				log_write_raw(1, "The data of module %s is not in this flatfile. To write it too, use --file.\n", mp->modname);
+			}
+		}
+
+		return true;
+	}
+
+	/* It has passwords: not readable by others */
+	f = tf_fopen(file, O_WRONLY | O_CREAT | O_EXCL);
+
+	if (!f)
+	{
+		log_write_raw(1, "Can't write %s: %s\n", file, strerror(errno));
+		return false;
+	}
+
+	ok = db_write_flatfile(f, format, version) >= 0 && fflush(f) == 0 && !ferror(f) && fsync(fileno(f)) == 0;
+	tf_fclose(f);
+
+	if (!ok)
+	{
+		log_write_raw(1, "Can't write %s\n", file);
+		unlink(file);
+		return false;
+	}
+
+	return !modules || db_module_flat_export(file);
+}
+
 void recover_flatfile(char *flat)
 {
 	int db_ver, db_format, db_flags, setflags, clrflags;

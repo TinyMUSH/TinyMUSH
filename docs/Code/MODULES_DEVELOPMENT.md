@@ -251,7 +251,7 @@ void mod_<name>_dump_database(FILE *f); /* At each dump, and when the server sto
 
 The file is `db/netmush_mod_<name>.db`, where `netmush` is the `mud_shortname` of the game. Do not open or close it yourself.
 
-`mod_<name>_dump_database()` also gives the flatfile of the module, `netmush_mod_<name>.FLAT`, written by `@dump/flatfile` and `@backup`. The server adds a header and a checksum, checks them when it loads the file, and gives your content back to `mod_<name>_load_database()`. You have nothing to do. The header is in ASCII, with one `name value` per line:
+`mod_<name>_dump_database()` also gives the flatfile of the module, `netmush_mod_<name>.FLAT`, written by `@dump/flatfile`, `@backup` and `dbconvert --file`. `dbconvert` copies the file of the module as it is, and writes `unknown` for its version. The server adds a header and a checksum, checks them when it loads the file, and gives your content back to `mod_<name>_load_database()`. You have nothing to do. The header is in ASCII, with one `name value` per line:
 
 ```
 +TINYMUSH-MODULE 1
