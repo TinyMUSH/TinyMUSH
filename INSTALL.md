@@ -282,11 +282,12 @@ mv db/netmush.db db/netmush.db.damaged
 If `recover` fails, or if something is missing, load the last backup. The changes made after it are lost:
 
 ```bash
-tar xf backups/netmush_<date>.txz netmush.db.FLAT
-./netmush --load-flatfile netmush.db.FLAT
+mkdir restore
+tar xf backups/netmush_<date>.txz -C restore
+./netmush --load-flatfile restore/netmush.db.FLAT
 ```
 
-Mail and channels have their own files in `db/`: do not remove them.
+This also restores the mail and the channels of the backup. To keep those of `db/`, which can be more recent, add `--modules skip`.
 
 **Module fails to load:**
 - Check `module <name>` is in `netmush.conf`
@@ -334,11 +335,20 @@ Load in debug mode (no fork):
 4. Data is parsed and imported into active database
 5. **Server continues running normally** with the loaded database
 
+**Mail and Channels:**
+
+`@dump/flatfile` and `@backup` write one more flatfile for each module that has data, such as `netmush_mod_mail.FLAT` and `netmush_mod_comsys.FLAT`. The server loads those that are in the same directory as the flatfile of the game. The previous files of `db/` are kept with the extension `.old`.
+
+These files refer to objects by number, so they go with one flatfile of the game. If one of them is damaged, or if the flatfile of the game is not the one written with it, even after a small change by hand, the server refuses to start and changes nothing. You can then add:
+
+- `--modules skip`: load only the game, and keep the present mail and channels.
+- `--modules force`: load files from another dump. A damaged file is still refused.
+
 **Important Notes:**
 
 - Always backup current database before loading a flatfile:
   ```bash
-  cp -r game/db/netmush.db.lmdb game/db/netmush.db.lmdb.backup
+  cp -r game/db game/db.backup
   ```
 - Flatfile must be in TinyMUSH standard format (typically `*.FLAT` files)
 - If the flatfile doesn't exist or is incomplete, server exits with error message and the current database is left untouched
@@ -437,7 +447,7 @@ Or use cron, which asks the running server for a backup:
 0 3 * * * cd /path/to/game && kill -INT $(cat netmush.pid)
 ```
 
-To write only a flatfile, `backups/netmush.db.FLAT`, use `@dump/flatfile` or `kill -USR2` instead.
+To write only the flatfiles, `backups/netmush.db.FLAT` and those of the modules, use `@dump/flatfile` or `kill -USR2` instead.
 
 ## Upgrading
 

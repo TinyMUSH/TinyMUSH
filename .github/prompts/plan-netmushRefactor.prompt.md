@@ -156,9 +156,11 @@ Décidé et fait (v4.0.0.1047, test `groupedcommits`) : les écritures partagent
 
 Étendu dans la v4.0.0.1063 (branche `fix/save-objects`), tests `savedobjects`, `wholecommands` et `fulldisk` : les objets, les flags et les noms d'attributs sont écrits avec les attributs. La validation se fait dans la boucle principale, entre deux commandes. Elle avait lieu avant dès 1 000 écritures, parfois au milieu d'une commande : un objet créé à moitié faisait planter le serveur quand son numéro resservait. Pour mesurer ces dégâts, ne pas compter les messages de `@dbck` après un `@destroy/instant` : il en donne aussi sans aucun arrêt brutal.
 
-### Format des flatfiles (idée, pas commencé)
+### Format des flatfiles
 
-Un fichier par module et un meilleur format principal, avec la même enveloppe : en-tête `nom valeur`, taille et somme de contrôle. Le format de TinyMUSH 3 doit rester lisible. TinyMUSH 4 aura un jour un mode Legacy et un mode UTF-8 : l'en-tête doit donc nommer le jeu de caractères dès la première version.
+Première étape faite (v4.0.0.1066, branche `feature/module-flatfiles`, test `moduleflatfiles`) : un fichier par module, avec un en-tête `nom valeur`, une taille et une somme de contrôle. L'en-tête nomme le flatfile du jeu écrit en même temps. Le format est décrit dans `docs/Code/MODULES_DEVELOPMENT.md`.
+
+Reste à faire : un meilleur format principal avec la même enveloppe, des champs nommés, les flags et les attributs par leur nom. Le format de TinyMUSH 3 doit rester lisible, et `dbconvert` doit aussi exporter les modules. TinyMUSH 4 aura un jour un mode Legacy et un mode UTF-8 : l'en-tête doit donc nommer le jeu de caractères dès la première version.
 
 ## Trouvé en chemin, à corriger à part
 

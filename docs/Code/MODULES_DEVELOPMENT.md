@@ -249,9 +249,27 @@ void mod_<name>_load_database(FILE *f); /* When the server starts */
 void mod_<name>_dump_database(FILE *f); /* At each dump, and when the server stops */
 ```
 
-The file is `db/netmush_mod_<name>.db`, where `netmush` is the `mud_shortname` of the game. It is not in the flatfile of the game, but `@backup` includes it. Do not open or close it yourself.
+The file is `db/netmush_mod_<name>.db`, where `netmush` is the `mud_shortname` of the game. Do not open or close it yourself.
 
-Start it with the number of the version of your format. Do not trust its content when you read it: a file can be truncated, or name players who no longer exist.
+`mod_<name>_dump_database()` also gives the flatfile of the module, `netmush_mod_<name>.FLAT`, written by `@dump/flatfile` and `@backup`. The server adds a header and a checksum, checks them when it loads the file, and gives your content back to `mod_<name>_load_database()`. You have nothing to do. The header is in ASCII, with one `name value` per line:
+
+```
++TINYMUSH-MODULE 1
+module mail
+module-version <version of the module>
+server <version of the server>
+date 2026-12-26T19:05:17Z
+charset legacy
+objects 22
+game-flatfile <size> <CRC-32>
++DATA
+<content>
++END <size> <CRC-32>
+```
+
+`game-flatfile` is the flatfile of the game written at the same time. The last line covers all the bytes before it. `charset` is always `legacy`: bytes as they are. A reader must ignore the names that it does not know, and refuse another character set or another format number.
+
+Start your content with the number of the version of your format. Do not trust its content when you read it: a file can be truncated, or name players who no longer exist.
 
 ### Records in the Database
 
