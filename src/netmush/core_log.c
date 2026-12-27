@@ -20,11 +20,13 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <unistd.h>
 #include <ctype.h>
 #include <errno.h>
 #include <string.h>
 
 FILE *mainlog_fp = NULL; /*!< Pointer to the main log file */
+static int last_key = 0; /* Last type written in a file of divert_log */
 static FILE *log_fp = NULL;     /*!< Pointer to the facility's log file */
 
 static char *log_pos = NULL;
@@ -424,7 +426,6 @@ static int start_log(const char *primary, const char *secondary, int key)
      * In multi-threaded environments, this could cause race conditions.
      * Consider using thread-local storage if threading is enabled.
      */
-    static int last_key = 0;
 
     if (!primary)
     {
@@ -1190,6 +1191,119 @@ const char *log_gettype(dbref thing)
 }
 
 /**
+ * @brief Name of the copy of a log: its name and the date
+ *
+ * @param file Log
+ * @return Name that no file has yet, to free
+ */
+char *log_archive_name(const char *file)
+{
+    char *ts = mktimestamp();
+    char *path = XASPRINTF("path", "%s.%s", file, ts);
+
+    /* Two copies in the same second */
+    for (int i = 2; access(path, F_OK) == 0; i++)
+    {
+        XFREE(path);
+        path = XASPRINTF("path", "%s.%s-%d", file, ts, i);
+    }
+
+    XFREE(ts);
+    return path;
+}
+
+/**
+ * @brief Keep a copy of a log that is closed, with the date in its name
+ *
+ * @param file Log, removed
+ */
+static void log_archive(char *file)
+{
+    char *path = log_archive_name(file);
+
+    copy_file(file, path, 1);
+    XFREE(path);
+}
+
+/**
+ * @brief Close and keep the logs of divert_log. Several types can share one file.
+ *
+ * @param reopen Continue in new files
+ */
+static void archive_diverted_logs(bool reopen)
+{
+    for (LOGFILETAB *lp = logfds_table; lp->log_flag; lp++)
+    {
+        FILE *old = lp->fileptr, *new = NULL;
+
+        if (!lp->filename || !old)
+        {
+            continue;
+        }
+
+        /* A type before this one has already closed the file, and opened it again */
+        bool done = false;
+
+        for (LOGFILETAB *same = logfds_table; same != lp && !done; same++)
+        {
+            done = (same->fileptr == old);
+        }
+
+        if (done)
+        {
+            continue;
+        }
+
+        if (fclose(old) != 0)
+        {
+            fprintf(stderr, "Warning: cannot write the end of %s (errno=%d)\n", lp->filename, errno);
+        }
+
+        log_archive(lp->filename);
+
+        if (reopen)
+        {
+            new = fopen(lp->filename, "a");
+
+            if (new)
+            {
+                setbuf(new, NULL);
+            }
+            else
+            {
+                fprintf(stderr, "Error: Failed to reopen log file %s after rotation (errno=%d)\n", lp->filename, errno);
+            }
+        }
+
+        for (LOGFILETAB *same = lp; same->log_flag; same++)
+        {
+            if (same->fileptr == old)
+            {
+                same->fileptr = new;
+            }
+        }
+    }
+
+    /* start_log() chooses the file again */
+    log_fp = mainlog_fp;
+    last_key = 0;
+}
+
+/**
+ * @brief Close the main log and keep it
+ */
+static void archive_main_log(void)
+{
+    if (fclose(mainlog_fp) != 0)
+    {
+        fprintf(stderr, "Warning: cannot write the end of the main log (errno=%d)\n", errno);
+    }
+
+    mainlog_fp = NULL;
+    log_archive(mushconf.log_file);
+}
+
+/**
  * @brief Perform log file rotation by archiving current logs and creating fresh ones.
  *
  * This is a command handler function that implements the @logrotate administrative
@@ -1277,22 +1391,9 @@ const char *log_gettype(dbref thing)
  */
 void do_logrotate(dbref player, dbref cause, int key)
 {
-    LOGFILETAB *lp;           /* Pointer for iterating through facility log table */
-    char *ts;                 /* Timestamp string for archive filenames */
-    char *pname;              /* Player name for log entry */
-    char *s;                  /* Temporary buffer for constructing filenames */
-
     if (mushstate.logging > 0)
     {
         notify(player, "Error: Cannot rotate logs while logging is in progress.");
-        return;
-    }
-
-    ts = mktimestamp();
-
-    if (!ts)
-    {
-        notify(player, "Error: Failed to generate timestamp for log rotation.");
         return;
     }
 
@@ -1304,30 +1405,11 @@ void do_logrotate(dbref player, dbref cause, int key)
     }
     else
     {
-        /* Log the rotation before closing files */
-        pname = log_getname(player);
+        char *pname = log_getname(player);
+
         log_write(LOG_ALWAYS, "WIZ", "LOGROTATE", "%s: logfile rotation %d", pname, mushstate.mush_lognum);
         XFREE(pname);
-
-        /* Flush before closing to ensure all data is written */
-        if (fflush(mainlog_fp) != 0)
-        {
-            fprintf(stderr, "Warning: fflush() failed on main log before rotation (errno=%d)\n", errno);
-        }
- 
-        fclose(mainlog_fp);
-        mainlog_fp = NULL;
-        s = XASPRINTF("s", "%s.%s", mushconf.log_file, ts);
-
-        if (s)
-        {
-            copy_file(mushconf.log_file, s, 1);
-            XFREE(s);
-        }
-        else
-        {
-            fprintf(stderr, "Error: Failed to allocate memory for log rotation (errno=%d)\n", errno);
-        }
+        archive_main_log();
 
         if (logfile_init(mushconf.log_file) == NULL)
         {
@@ -1335,55 +1417,8 @@ void do_logrotate(dbref player, dbref cause, int key)
         }
     }
 
-    /*
-     * Rotate facility-specific log files
-     */
-
-    if (logfds_table[0].log_flag != 0)
-    {
-        for (lp = logfds_table; lp->log_flag; lp++)
-        {
-            if (lp->filename && lp->fileptr)
-            {
-                /* Reset log_fp if it points to this file */
-                if (log_fp == lp->fileptr)
-                {
-                    log_fp = mainlog_fp;
-                }
-
-                /* Flush before closing to ensure all data is written */
-                if (fflush(lp->fileptr) != 0)
-                {
-                    fprintf(stderr, "Warning: fflush() failed on %s before rotation (errno=%d)\n", lp->filename, errno);
-                }
- 
-                fclose(lp->fileptr);
-                s = XASPRINTF("s", "%s.%s", lp->filename, ts);
-
-                if (s)
-                {
-                    copy_file(lp->filename, s, 1);
-                    XFREE(s);
-                }
-
-                lp->fileptr = fopen(lp->filename, "a");
-
-                if (lp->fileptr)
-                {
-                    setbuf(lp->fileptr, NULL);
-                }
-                else
-                {
-                    fprintf(stderr, "Error: Failed to reopen log file %s after rotation (errno=%d)\n", lp->filename, errno);
-                }
-            }
-        }
-    }
-
-    /* Notify player after all rotation operations complete */
+    archive_diverted_logs(true);
     notify(player, "Logs rotated.");
- 
-    XFREE(ts);
 }
 
 /**
@@ -1468,103 +1503,16 @@ void do_logrotate(dbref player, dbref cause, int key)
  */
 void logfile_close(void)
 {
-    LOGFILETAB *lp;           /* Iterator for facility log table */
-    char *s;                  /* Temporary buffer for archive filenames */
-    char *ts;                 /* Timestamp string for archive naming */
-
     if (mushstate.logging > 0)
     {
         fprintf(stderr, "Warning: Closing log files while logging is in progress (count=%d)\n", mushstate.logging);
-        /* Continue anyway, we're shutting down */
-    }
-
-    ts = mktimestamp();
-
-    if (!ts)
-    {
-        fprintf(stderr, "Error: Failed to generate timestamp for log closure, skipping file archiving\n");
-        /* Still close files even if we can't archive them */
-        if (logfds_table[0].log_flag != 0)
-        {
-            for (lp = logfds_table; lp->log_flag; lp++)
-            {
-                if (lp->fileptr)
-                {
-                    if (log_fp == lp->fileptr)
-                    {
-                        log_fp = mainlog_fp;
-                    }
-
-                    if (fflush(lp->fileptr) != 0)
-                    {
-                        fprintf(stderr, "Warning: fflush() failed on %s during shutdown (errno=%d)\n", lp->filename, errno);
-                    }
-
-                    fclose(lp->fileptr);
-                    lp->fileptr = NULL;
-                }
-            }
-        }
-        if (mainlog_fp != stderr)
-        {
-            if (fflush(mainlog_fp) != 0)
-            {
-                fprintf(stderr, "Warning: fflush() failed on main log during shutdown (errno=%d)\n", errno);
-            }
-
-            fclose(mainlog_fp);
-            mainlog_fp = NULL;
-        }
-        return;
-    }
-
-    if (logfds_table[0].log_flag != 0)
-    {
-        for (lp = logfds_table; lp->log_flag; lp++)
-        {
-            if (lp->filename && lp->fileptr)
-            {
-                /* Reset log_fp if it points to this file */
-                if (log_fp == lp->fileptr)
-                {
-                    log_fp = mainlog_fp;
-                }
-
-                if (fflush(lp->fileptr) != 0)
-                {
-                    fprintf(stderr, "Warning: fflush() failed on %s during shutdown (errno=%d)\n", lp->filename, errno);
-                }
-
-                fclose(lp->fileptr);
-                lp->fileptr = NULL;
-                s = XASPRINTF("s", "%s.%s", lp->filename, ts);
-
-                if (s)
-                {
-                    copy_file(lp->filename, s, 1);
-                    XFREE(s);
-                }
-            }
-        }
+        /* Continue anyway - we need to shut down */
     }
 
     if (mainlog_fp != stderr)
     {
-        if (fflush(mainlog_fp) != 0)
-        {
-            fprintf(stderr, "Warning: fflush() failed on main log during shutdown (errno=%d)\n", errno);
-        }
-
-        fclose(mainlog_fp);
-        mainlog_fp = NULL;
-        s = XASPRINTF("s", "%s.%s", mushconf.log_file, ts);
-
-        if (s)
-        {
-            copy_file(mushconf.log_file, s, 1);
-            XFREE(s);
-        }
+        archive_main_log();
     }
 
-    XFREE(ts);
+    archive_diverted_logs(false);
 }

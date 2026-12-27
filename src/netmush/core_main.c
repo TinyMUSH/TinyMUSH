@@ -139,7 +139,8 @@ static void handlestartupflatfiles(int flag)
 		close(i);
 		
 		/* Check for LMDB directory first, then GDBM file */
-		char *db_lmdb = XASPRINTF("db_lmdb", "%s.lmdb", db);
+		/* The date of the directory does not change when the database is written */
+		char *db_lmdb = XASPRINTF("db_lmdb", "%s.lmdb/data.mdb", db);
 		bool db_exists = (stat(db_lmdb, &sb2) == 0 || stat(db, &sb2) == 0);
 		XFREE(db_lmdb);
 		
@@ -154,7 +155,7 @@ static void handlestartupflatfiles(int flag)
 		{
 			log_write(LOG_ALWAYS, "INI", "LOAD", "A non-corrupt %s file is present.", (flag == HANDLE_FLAT_CRASH ? "CRASH" : "KILL"));
 
-			if (difftime(sb1.st_mtime, sb2.st_mtime) > (double)0)
+			if (difftime(sb1.st_mtime, sb2.st_mtime) >= (double)0)
 			{
 				log_write(LOG_ALWAYS, "INI", "LOAD", "The %s file is newer than your current database.", (flag == HANDLE_FLAT_CRASH ? "CRASH" : "KILL"));
 
@@ -854,11 +855,12 @@ static STARTUP_OPTIONS parse_command_line(int argc, char *argv[])
 	}
 
 	/* The first argument that is not an option is the configuration file */
-	set_config_file(optind < argc ? argv[optind++] : DEFAULT_CONFIG_FILE);
+	const char *config = optind < argc ? argv[optind++] : DEFAULT_CONFIG_FILE;
+	set_config_file(config);
 
-	if (!fileexist(mushconf.config_file))
+	if (!mushconf.config_file || !fileexist(mushconf.config_file))
 	{
-		fprintf(stderr, "Unable to read configuration file %s.\n", mushconf.config_file);
+		fprintf(stderr, "Unable to read configuration file %s.\n", config);
 		valid = false;
 	}
 
@@ -982,8 +984,7 @@ static void archive_log(bool announce)
 		return;
 	}
 
-	char *ts = mktimestamp();
-	char *s = XASPRINTF("s", "%s.%s", mushconf.log_file, ts);
+	char *s = log_archive_name(mushconf.log_file);
 
 	if (announce)
 	{
@@ -992,7 +993,6 @@ static void archive_log(bool announce)
 
 	copy_file(mushconf.log_file, s, 1);
 	XFREE(s);
-	XFREE(ts);
 }
 
 /**

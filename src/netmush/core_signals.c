@@ -18,6 +18,8 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <errno.h>
 #include <limits.h>
 #include <pthread.h>
@@ -193,6 +195,11 @@ static void _bsd_signal_handler(int sig)
 			dump_database_internal(DUMP_DB_CRASH);
 			db_sync_attributes();
 			dddb_close();
+
+			/* The database was written after this file, which is more complete: the new server must take it */
+			char *crash = XASPRINTF("crash", "%s/%s.CRASH", mushconf.bakhome, mushconf.db_file);
+			utimensat(AT_FDCWD, crash, NULL, 0);
+			XFREE(crash);
 
 			/* Before fork(): on macOS, the child waits forever for the lock of the log, if the signal interrupted a line */
 			dump_restart_db();
