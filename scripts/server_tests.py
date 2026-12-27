@@ -8148,6 +8148,46 @@ def test_structure_limits(new_server, checks):
     client.close()
 
 
+def test_huge_slices(new_server, checks):
+    """Positions far after the list, large grids and tables: the same answers, quickly."""
+    server = new_server("slicelimits", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+    huge = 2147483647
+
+    def timed(name, expression, expected, limit=3):
+        start = time.monotonic()
+        found = client.run(f"think {expression}")
+        spent = time.monotonic() - start
+        checks.check(name, expected in found, found[:200])
+        checks.check(f"{name}: time", spent < limit, f"{spent:.1f} s")
+
+    for name, expression, expected in (
+        ("up", f"elements(a b c d e,1:{huge})", "a b c d e"),
+        ("up by two", f"elements(a b c d e,2:{huge}:2)", "b d"),
+        ("large step", f"elements(a b c d e,2:{huge}:{huge})", "b"),
+        ("down", f"elements(a b c d e,{huge}:1:-1)", "e d c b a"),
+        ("down by two", "elements(a b c d e,8:1:-2)", "d b"),
+        ("before the list", "elements(a b c d e,-7:5:3)", "b e"),
+        ("last ones", "elements(a b c d e,-1:-5:-2)", "e c a"),
+        ("without", f"exclude(a b c d e,2:{huge}:2)", "a c e"),
+        ("without, down", f"exclude(a b c d e,{huge}:4:-1)", "a b c"),
+    ):
+        timed(name, f"\\<[{expression}]\\>", f"<{expected}>")
+
+    timed("many slices", f"elements(a b c,repeat(1:{huge}%b,100))", "a b c")
+    timed("many slices down", f"exclude(a b c,repeat({huge}:1:-1%b,100))", "")
+
+    client.run("think setq(0,repeat(1%b,7000))[gridmake(20,20)]")
+    timed("grid positions", "[setq(0,trim(repeat(1%b,8000)))][gridset(%q0,%q0,x)][gridset(1 2 99,1 99,y)]", "GOT 3 OUT OF RANGE ERRORS")
+    timed("grid values", "\\<[grid(1,1)][grid(2,1)][grid(3,1)]\\>", "<yy>")
+    timed("grid lists", "[setq(0,trim(repeat(1%b,8000)))][strlen(grid(%q0,%q0))]", "16383")
+    client.run("think gridset(,,z)")
+    timed("all of the grid", "words(grid(,1,,%b))", "20")
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -8204,6 +8244,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "slicelimits": test_huge_slices,
     "structures": test_structure_limits,
     "timelimits": test_time_format_limits,
     "whilelambda": test_while_with_lambda,

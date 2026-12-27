@@ -493,7 +493,8 @@ static void perform_align(int n_cols, char **raw_colstrs, char **data, char fill
 		align_rewind(&layout.columns[i]);
 	}
 
-	while (layout.done < n_cols)
+	/* Nothing more can be shown when the buffer is full */
+	while (layout.done < n_cols && *bufc - buff < LBUF_SIZE - 1)
 	{
 		if (*bufc != start)
 		{

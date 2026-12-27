@@ -44,6 +44,45 @@ static inline void copy_delim(Delim *dest, const Delim *src)
 
 
 /**
+ * @brief Remove from a slice the positions that are before or after the list
+ *
+ * The slice still goes through the same words, but no longer through billions
+ * of positions where there is none.
+ *
+ * @param start First position, from 0
+ * @param end Position after the last one, or the last one if the step is negative
+ * @param step Step, not 0
+ * @param nwords Number of words of the list
+ */
+static void trim_slice(long *start, long *end, long step, int nwords)
+{
+	if (step > 0)
+	{
+		if (*start < 0)
+		{
+			*start += (step - 1 - *start) / step * step;
+		}
+
+		if (*end > nwords)
+		{
+			*end = nwords;
+		}
+	}
+	else
+	{
+		if (*start >= nwords)
+		{
+			*start += (*start - nwords - step) / -step * step;
+		}
+
+		if (*end < 0)
+		{
+			*end = 0;
+		}
+	}
+}
+
+/**
  * @brief given a list of numbers, get corresponding elements from the list.
  *
  * elements(ack bar eep foof yay,2 4) ==> bar foof The function takes
@@ -61,7 +100,8 @@ static inline void copy_delim(Delim *dest, const Delim *src)
  */
 void fun_elements(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	int nwords, cur, start, end, stepn;
+	int nwords;
+	long cur, start, end, stepn;
 	char **ptrs;
 	char *wordlist, *s, *r, *oldp;
 	char *end_p, *step_p;
@@ -200,6 +240,8 @@ void fun_elements(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 
 				if (start <= end)
 				{
+					trim_slice(&start, &end, stepn, nwords);
+
 					for (cur = start; cur < end; cur += stepn)
 					{
 						if ((cur >= 0) && (cur < nwords) && ptrs[cur])
@@ -246,6 +288,8 @@ void fun_elements(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 
 				if (start >= end)
 				{
+					trim_slice(&start, &end, stepn, nwords);
+
 					for (cur = start; cur >= end; cur += stepn)
 					{
 						if ((cur >= 0) && (cur < nwords) && ptrs[cur])
@@ -282,7 +326,8 @@ void fun_elements(char *buff, char **bufc, dbref player, dbref caller, dbref cau
  */
 void fun_exclude(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	int nwords, cur, start, end, stepn;
+	int nwords;
+	long cur, start, end, stepn;
 	char **ptrs;
 	char *wordlist, *s, *r, *oldp;
 	char *end_p, *step_p;
@@ -409,6 +454,8 @@ void fun_exclude(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
 				if (start <= end)
 				{
+					trim_slice(&start, &end, stepn, nwords);
+
 					for (cur = start; cur < end; cur += stepn)
 					{
 						if ((cur >= 0) && (cur < nwords))
@@ -451,6 +498,8 @@ void fun_exclude(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
 				if (start >= end)
 				{
+					trim_slice(&start, &end, stepn, nwords);
+
 					for (cur = start; cur >= end; cur += stepn)
 					{
 						if ((cur >= 0) && (cur < nwords))
