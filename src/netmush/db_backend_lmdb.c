@@ -31,6 +31,7 @@
 #include <libgen.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <stdint.h>
 #include <stddef.h>
@@ -302,6 +303,41 @@ static int lmdb_optimize(void)
     return 0;
 }
 
+/**
+ * @brief Say in the log if the database comes from LMDB 0.9 or 1.0, and this server uses the other one
+ *
+ * LMDB only says that it is not an LMDB file, as for a damaged database.
+ */
+static void explain_other_version(const char *tmpdir)
+{
+    /* The header of the first page got longer in LMDB 1.0. The magic number comes after it */
+    static const struct
+    {
+        size_t place;
+        uint32_t version;
+        const char *name;
+    } formats[] = {{16, 1, "0.9"}, {24, 3, "1.0"}};
+    const uint32_t magic = 0xBEEFC0DE;
+    const int ours = (MDB_VERSION_MAJOR > 0) ? 1 : 0;
+    unsigned char head[32];
+    char *path = XASPRINTF("path", "%s/data.mdb", tmpdir);
+    FILE *f = fopen(path, "rb");
+    size_t got = f ? fread(head, 1, sizeof(head), f) : 0;
+
+    if (f)
+    {
+        fclose(f);
+    }
+
+    XFREE(path);
+
+    if (got == sizeof(head) && !memcmp(head + formats[!ours].place, &magic, sizeof(magic)) && !memcmp(head + formats[!ours].place + sizeof(magic), &formats[!ours].version, sizeof(uint32_t)))
+    {
+        log_write(LOG_ALWAYS, "DB", "FAIL", "This database was written by LMDB %s, and this server uses LMDB %d.%d, which cannot read it. Nothing was changed.", formats[!ours].name, MDB_VERSION_MAJOR, MDB_VERSION_MINOR);
+        log_write(LOG_ALWAYS, "DB", "FAIL", "Export it to a flatfile with a server that uses LMDB %s, move %s to another place, then load the flatfile with --load-flatfile.", formats[!ours].name, tmpdir);
+    }
+}
+
 static int lmdb_init(void)
 {
     char *tmpfile;
@@ -377,6 +413,11 @@ static int lmdb_init(void)
     rc = mdb_env_open(lmdb_env, tmpdir, env_flags, 0600);
     if (rc != 0) {
         log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_init: mdb_env_open failed on %s: %s", tmpdir, mdb_strerror(rc));
+
+        if (rc == MDB_INVALID || rc == MDB_VERSION_MISMATCH) {
+            explain_other_version(tmpdir);
+        }
+
         mdb_env_close(lmdb_env);
         lmdb_env = NULL;
         XFREE(tmpfile);
