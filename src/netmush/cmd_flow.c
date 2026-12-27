@@ -18,6 +18,8 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <string.h>
+
 /* for lack of better place the @switch code is here */
 
 void do_switch(dbref player, dbref cause, int key, char *expr, char *args[], int nargs, char *cargs[], int ncargs)
@@ -232,4 +234,87 @@ void do_include(dbref player, dbref cause, int key, char *object, char *argv[], 
 	}
 
 	XFREE(act);
+}
+
+/*
+ * Bind occurances of the universal var in ACTION to ARG, then run ACTION.
+ * * Cmds run in low-prio Q after a 1 sec delay for the first one.
+ */
+
+void bind_and_queue(dbref player, dbref cause, char *action, char *argstr, char *cargs[], int ncargs, int number, int now)
+{
+	char *command, *command2; /* allocated by replace_string */
+	char *s = XASPRINTF("s", "%d", number);
+	command = replace_string(BOUND_VAR, argstr, action);
+	command2 = replace_string(LISTPLACE_VAR, s, command);
+	XFREE(s);
+
+	if (now)
+	{
+		process_cmdline(player, cause, command2, cargs, ncargs, NULL);
+	}
+	else
+		cque_wait_que(player, cause, 0, NOTHING, 0, command2, cargs, ncargs, mushstate.rdata);
+
+	XFREE(command);
+	XFREE(command2);
+}
+
+/*
+ * New @dolist.  i.e.:
+ * * @dolist #12 #34 #45 #123 #34644=@emit [name(##)]
+ * *
+ * * New switches added 12/92, /space (default) delimits list using spaces,
+ * * and /delimit allows specification of a delimiter.
+ */
+
+void do_dolist(dbref player, dbref cause, int key, char *list, char *command, char *cargs[], int ncargs)
+{
+	char *tbuf, *curr, *objstring, delimiter = ' ';
+	int number = 0, now;
+
+	if (!list || *list == '\0')
+	{
+		notify(player, "That's terrific, but what should I do with the list?");
+		return;
+	}
+
+	curr = list;
+	now = key & DOLIST_NOW;
+
+	if (key & DOLIST_DELIMIT)
+	{
+		char *tempstr;
+		tempstr = parse_to(&curr, ' ', EV_STRIP);
+		size_t dlen = strlen(tempstr);
+		if (dlen != 1)
+		{
+			notify(player, "The delimiter must be a single character!");
+			return;
+		}
+		delimiter = *tempstr;
+	}
+
+	while (curr && *curr)
+	{
+		while (*curr == delimiter)
+		{
+			curr++;
+		}
+
+		if (*curr)
+		{
+			number++;
+			objstring = parse_to(&curr, delimiter, EV_STRIP);
+			bind_and_queue(player, cause, command, objstring, cargs, ncargs, number, now);
+		}
+	}
+
+	if (key & DOLIST_NOTIFY)
+	{
+		tbuf = XMALLOC(LBUF_SIZE, "tbuf");
+		XSTRCPY(tbuf, (char *)"@notify me");
+		cque_wait_que(player, cause, 0, NOTHING, A_SEMAPHORE, tbuf, cargs, ncargs, mushstate.rdata);
+		XFREE(tbuf);
+	}
 }

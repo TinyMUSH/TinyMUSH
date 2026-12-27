@@ -1271,6 +1271,8 @@ extern void do_reference(dbref player, dbref cause, int key, char *ref_name, cha
 /* cmd_set_owner.c */
 extern void do_chzone(dbref player, dbref cause, int key, const char *name, const char *newobj);
 extern void do_chown(dbref player, dbref cause, int key, char *name, char *newown);
+extern int chown_all(dbref from_player, dbref to_player, dbref acting_player, int key);
+extern void do_chownall(dbref player, dbref cause, int key, char *from, char *to);
 
 /* cmd_set_lock.c */
 extern void do_lock(dbref player, dbref cause, int key, char *name, char *keytext);
@@ -1431,20 +1433,12 @@ extern void init_version(void);
 extern void log_version(void);
 extern void format_version(void);
 
-/* walkdb.c */
-extern void bind_and_queue(dbref player, dbref cause, char *action, char *argstr, char *cargs[], int ncargs, int number, int now);
-extern void do_dolist(dbref player, dbref cause, int key, char *list, char *command, char *cargs[], int ncargs);
-extern void do_find(dbref player, dbref cause, int key, char *name);
-extern int get_stats(dbref player, dbref who, STATS *info);
-extern void do_stats(dbref player, dbref cause, int key, char *name);
-extern int chown_all(dbref from_player, dbref to_player, dbref acting_player, int key);
-extern void do_chownall(dbref player, dbref cause, int key, char *from, char *to);
-
 /* cmd_search.c */
 extern int search_setup(dbref player, char *searchfor, SEARCH *parm);
 extern void search_perform(dbref player, dbref cause, SEARCH *parm);
 extern void search_mark(dbref player, int key);
 extern void do_search(dbref player, dbref cause, int key, char *arg);
+extern void do_find(dbref player, dbref cause, int key, char *name);
 
 /* cmd_mark.c */
 extern void er_mark_disabled(dbref player);
@@ -1489,6 +1483,8 @@ extern void do_end(dbref player, dbref cause, int key, char *condstr, char *cmds
 extern void do_comment(dbref player, dbref cause, int key);
 extern void do_eval(dbref player, dbref cause, int key, char *str);
 extern void do_include(dbref player, dbref cause, int key, char *object, char *argv[], int nargs, char *cargs[], int ncargs);
+extern void bind_and_queue(dbref player, dbref cause, char *action, char *argstr, char *cargs[], int ncargs, int number, int now);
+extern void do_dolist(dbref player, dbref cause, int key, char *list, char *command, char *cargs[], int ncargs);
 
 /* cmd_hook.c */
 extern void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target);
@@ -1509,4 +1505,8 @@ extern void handle_prog(DESC *d, char *message);
 extern int ok_program(dbref player, dbref doer);
 extern void do_quitprog(dbref player, dbref cause, int key, char *name);
 extern void do_prog(dbref player, dbref cause, int key, char *name, char *command);
+
+/* cmd_stats.c */
+extern int get_stats(dbref player, dbref who, STATS *info);
+extern void do_stats(dbref player, dbref cause, int key, char *name);
 
