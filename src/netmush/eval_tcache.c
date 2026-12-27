@@ -129,7 +129,7 @@ void _eval_tcache_add(char *orig, char *result)
 	if (tcache_count <= mushconf.trace_limit)
 	{
 		tcache_ent *xp = XMALLOC(sizeof(tcache_ent), "xp");
-		char *tp = XMALLOC(LBUF_SIZE, "tp");
+		char *tp = XTEXT(LBUF_SIZE, "tp");
 		XSTRCPY(tp, result);
 		xp->orig = orig;
 		xp->result = tp;

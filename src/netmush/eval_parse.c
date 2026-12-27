@@ -440,13 +440,13 @@ char *parse_arglist(dbref player, dbref caller, dbref cause, char *dstr, char de
 		/* Allocate and populate argument */
 		if (do_eval)
 		{
-			bp = fargs[arg] = XMALLOC(LBUF_SIZE, "fargs[arg]");
+			bp = fargs[arg] = XTEXT(LBUF_SIZE, "fargs[arg]");
 			str = tstr;
 			eval_expression_string(fargs[arg], &bp, player, caller, cause, eval | EV_FCHECK, &str, cargs, ncargs);
 		}
 		else
 		{
-			fargs[arg] = XMALLOC(LBUF_SIZE, "fargs[arg]");
+			fargs[arg] = XTEXT(LBUF_SIZE, "fargs[arg]");
 			XSTRCPY(fargs[arg], tstr);
 		}
 

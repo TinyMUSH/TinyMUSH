@@ -144,7 +144,7 @@ char **fargs = real_fargs + 1;
 char *tstr = NULL, *tbuf = NULL, *start = NULL, *oldp = NULL;
 char *savestr = NULL, *str = NULL, *mundane = NULL, *p = NULL, *xtp = NULL;
 char *realbuff = NULL, *realbp = NULL;
-char *xtbuf = XMALLOC(SBUF_SIZE, "xtbuf");
+char *xtbuf = XTEXT(SBUF_SIZE, "xtbuf");
 dbref aowner = NOTHING;
 int at_space = 1, nfargs = 0, gender = -1, i = 0, j = 0, alldone = 0, aflags = 0, alen = 0, feval = 0;
 int is_trace = Trace(player) && !(eval & EV_NOTRACE), is_top = 0, save_count = 0;
@@ -166,7 +166,7 @@ if (((*bufc) - buff) > (LBUF_SIZE - SBUF_SIZE))
 {
 realbuff = buff;
 realbp = *bufc;
-buff = (char *)XMALLOC(LBUF_SIZE, "buff");
+buff = XTEXT(LBUF_SIZE, "buff");
 *bufc = buff;
 }
 
@@ -178,7 +178,7 @@ savestr = NULL;
 if (is_trace)
 {
 is_top = _eval_tcache_empty();
-savestr = XMALLOC(LBUF_SIZE, "savestr");
+savestr = XTEXT(LBUF_SIZE, "savestr");
 XSTRCPY(savestr, *dstr);
 }
 

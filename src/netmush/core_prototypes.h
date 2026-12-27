@@ -25,6 +25,7 @@
 
 /* core_alloc.c */
 extern void *__xmalloc(size_t size, const char *file, int line, const char *function, const char *var);
+extern char *__xtext(size_t size, const char *file, int line, const char *function, const char *var);
 extern void *__xcalloc(size_t nmemb, size_t size, const char *file, int line, const char *function, const char *var);
 extern void *__xrealloc(void *ptr, size_t size, const char *file, int line, const char *function, const char *var);
 extern MEMTRACK *__xfind(void *ptr);

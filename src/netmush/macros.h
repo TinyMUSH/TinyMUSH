@@ -18,6 +18,7 @@
  */
 
 // Allocation Functions
+#define XTEXT(s, v) __xtext(s, __FILE__, __LINE__, __func__, v)
 #define XMALLOC(s, v) __xmalloc(s, __FILE__, __LINE__, __func__, v)
 #define XNMALLOC(s) __xmalloc(s, NULL, 0, NULL, NULL)
 #define XCALLOC(n, s, v) __xcalloc(n, s, __FILE__, __LINE__, __func__, v)

@@ -122,7 +122,7 @@ GDATA *copy_gdata(const GDATA *from, const char *funcname)
 	{
 		if (from->q_regs[z] && *from->q_regs[z])
 		{
-			copy->q_regs[z] = XMALLOC(LBUF_SIZE, funcname);
+			copy->q_regs[z] = XTEXT(LBUF_SIZE, funcname);
 			XMEMCPY(copy->q_regs[z], from->q_regs[z], from->q_lens[z] + 1);
 			copy->q_lens[z] = from->q_lens[z];
 		}
@@ -141,7 +141,7 @@ GDATA *copy_gdata(const GDATA *from, const char *funcname)
 		{
 			copy->x_names[z] = XMALLOC(SBUF_SIZE, "glob.x_name");
 			XSTRCPY(copy->x_names[z], from->x_names[z]);
-			copy->x_regs[z] = XMALLOC(LBUF_SIZE, "glob.x_reg");
+			copy->x_regs[z] = XTEXT(LBUF_SIZE, "glob.x_reg");
 			XMEMCPY(copy->x_regs[z], from->x_regs[z], from->x_lens[z] + 1);
 			copy->x_lens[z] = from->x_lens[z];
 		}

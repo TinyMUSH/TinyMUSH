@@ -1808,6 +1808,10 @@ def test_queue_edges(new_server, checks):
     text = wizard.read_until(b"<later>", TIMEOUT).decode(errors="replace")
     checks.check("@kick from the queue loses no command", sorted(re.findall(r"<ran (\w)>", text)) == list("abcdef"), text)
 
+    # An empty argument comes after longer ones in the same memory
+    text = wizard.run("think <[iter(repeat(abcdef%b,60),[strlen(repeat(##,2000))][r()][setq(,a)],,@@)]>")
+    checks.check("a register without a name", re.fullmatch(r"<((12000|0|16383)?#-1 INVALID GLOBAL REGISTER#-1 INVALID GLOBAL REGISTER)+>", text.split("\n")[0].strip()) is not None, text[:200])
+
     # The time of an object cannot be longer than the time of the server
     wizard.run("@timecheck/reset")
     wizard.run("think [iter(lnum(4000),sha1(##),,@@)]")

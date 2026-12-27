@@ -355,6 +355,29 @@ void *__xmalloc(size_t size, const char *file, int line, const char *function, c
 }
 
 /**
+ * @brief Allocate a buffer for a text, that contains an empty string.
+ *
+ * Only the first two bytes are set, because some functions look for a text of one character with
+ * text[1], even when the text is empty. Clearing the rest of a large buffer takes longer than most
+ * of the functions that write in it. Use XMALLOC() for anything else than a text.
+ *
+ * Do not call this directly, use the wrapper macro XTEXT(size_t size, const char *var).
+ *
+ * @param size     Size of memory to allocate.
+ * @param file     Filename where the allocation is done.
+ * @param line     Line number where the allocation is done.
+ * @param function Function where the allocation is done.
+ * @param var      Name of the variable that will receive the pointer (not the variable itself).
+ * @return char*   Pointer to the allocated buffer.
+ */
+char *__xtext(size_t size, const char *file, int line, const char *function, const char *var)
+{
+	char *ptr = __xalloc_raw(size, file, line, function, var);
+
+	return ptr ? memset(ptr, 0, size < 2 ? size : 2) : NULL;
+}
+
+/**
  * @brief Tracked version of calloc().
  *
  * The __xcalloc() function allocates memory for an array of nmemb elements of size bytes each and
