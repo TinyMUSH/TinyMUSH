@@ -31,8 +31,8 @@ XFREE(buff);
 ```
 
 - A size of 0 returns NULL. `XREALLOC(ptr, 0, "name")` frees the block and returns NULL.
-- `XCALLOC()` returns NULL if `count * size` is too large for a `size_t`. `XMALLOC(count * size, ...)` has no such protection.
-- Use `XREALLOC()` only on a block that comes from these macros. The size of any other block is unknown, so the copy could read past its end.
+- `XCALLOC()` returns NULL if `count * size` is too large for a `size_t`. `XMALLOC(count * size, ...)` cannot see that this product is too large.
+- `XREALLOC()` fills the added bytes with zeros. It returns NULL and keeps the block if there is not enough memory. A block that is not recorded stays so.
 - `XFREE()` does nothing with NULL. It does not set the pointer to NULL: do it yourself if the pointer remains visible.
 
 **The macros whose name starts with `XN`** (`XNMALLOC`, `XNSTRDUP`, `XNASPRINTF` and so on) allocate blocks that are not recorded. Free these with `free()`: `XFREE()` does not find them, and leaves them allocated without a message.
@@ -51,7 +51,7 @@ The text of an attribute can fill a whole `LBUF_SIZE`. Do not copy it to a small
 
 ### New Strings
 
-`XASPRINTF()` and `XAVSPRINTF()` (with a `va_list`) allocate exactly what the text needs. **They return NULL if the resulting text is empty.** `XSTRDUP()` returns NULL if the source is NULL.
+`XASPRINTF()` and `XAVSPRINTF()` (with a `va_list`) allocate exactly what the text needs. They return an empty text if the result is empty, and NULL if there is not enough memory. `XSTRDUP()` returns NULL if the source is NULL.
 
 ```c
 char *path = XASPRINTF("path", "%s/%s.db", mushconf.dbhome, name);
@@ -70,7 +70,9 @@ These macros look for the block of the destination, and stop at its end:
 
 **They only protect recorded blocks.** For an array on the stack or in a structure, they cannot know the size: use a macro with a size, and give the right one.
 
-`XSTRCPY()` also fills the rest of the block with zeros. Do not use it on a member in the middle of a structure: it clears the members that follow.
+On a member in the middle of a structure, they stop at the end of the whole block, not at the end of the member.
+
+A text that is too long is cut, and always ends inside the block. The macros only write the text and its final zero: what follows in the block does not change. `XSTRNCPY(dest, src, n)` works as `strncpy()`: if `src` has `n` characters or more, **it does not write the final zero**. The source and the destination can overlap.
 
 ### Results Built Piece by Piece
 
@@ -118,7 +120,7 @@ Each recorded block has a header in front of it (`MEMTRACK`, in `typedefs.h`) wi
         ^ pointer that you receive
 ```
 
-All the headers form a linked list. A macro that checks a buffer goes through this list, so its cost grows with the number of blocks. Avoid it in a loop on each character: write through a pointer, and check the size yourself.
+All the headers form a linked list, for `@list raw_memory`, and a balanced tree, to find the block of an address. The last block found is remembered: a series of `XSAFELBCHR()` in the same buffer does not search again. For an address that is not in a block, such as an array on the stack, each call searches in the tree.
 
 A changed marker proves that something wrote past the end. The check happens after the fact: it helps to find a bug, it does not prevent it.
 

@@ -26,6 +26,8 @@ Tests:
     startup      options, wrong settings, files and logs when the server starts
     fulldisk     a write error of GDBM, and what the server advises after it
     recover      the recovery tool of GDBM, on good, damaged and old files
+    fulloutput   a long output arrives whole
+    rawmemory    @list raw_memory: its order and its totals
     signalinlog  a crash while the server writes its log
     logins       many wrong passwords, order of the commands during a login
     visitors     short lines and Telnet options without end, before login
@@ -1696,6 +1698,40 @@ def test_small_defects(new_server, checks):
         server.process.wait(TIMEOUT)
         client.close()
         checks.check(f"{name} in the log", f"Caught signal {name}" in read_file(os.path.join(server.dir, "logs", "netmush.log")))
+
+
+def test_full_output(new_server, checks):
+    """A long output arrives whole: it fills the blocks of the server to their last byte."""
+    wizard = god(new_server("fulloutput"))
+
+    for size in (7, 100, 1000, 7999):
+        count = min(2000, 200000 // (size + 10))
+        wizard.sock.sendall(f"@dolist/now lnum({count})=think <##>[repeat(x,{size})]</##>\nthink <all sent>\n".encode())
+        text = wizard.read_until(b"<all sent>", TIMEOUT)
+        lines = re.findall(rb"<(\d+)>(.*?)</(\d+)>", text, re.S)
+        wrong = [line[0] for line in lines if line[0] != line[2] or line[1] != b"x" * size]
+        checks.check(f"the lines of {size} characters are whole", len(lines) == count and not wrong, f"{len(lines)} of {count}, wrong: {wrong[:5]}")
+        checks.check(f"no zero in the lines of {size} characters", b"\0" not in text, str(text.count(b"\0")))
+
+
+def test_raw_memory(new_server, checks):
+    """@list raw_memory has one line for each place in the code, in order, and the right totals."""
+    wizard = god(new_server("rawmemory"))
+
+    for number in range(30):
+        wizard.run(f"&MEMORY_{number} me=[repeat(x,{number * 50})]")
+
+    text = wizard.run("@list raw_memory").replace("\r", "")
+    lines = re.findall(r"^(.{15}) +(\d+) (.{19}) (.{20}) +(\d+) +([\d.]+)([KM]?)$", text, re.M)
+    places = [(file.rstrip(), int(line), function.rstrip(), name.rstrip()) for file, line, function, name, *_ in lines]
+    count, tags, size, unit = re.search(r"Total: (\d+) raw allocations in (\d+) unique tags, ([\d.]+)([KM]?) bytes", text).groups()
+    units = {"": 1, "K": 1024, "M": 1048576}
+    found = sum(float(line[5]) * units[line[6]] for line in lines)
+    checks.check("the list has many places", len(lines) > 50, text[:1000])
+    checks.check("each place has one line", len(set(places)) == len(places) == int(tags), f"{len(set(places))} {len(places)} {tags}")
+    checks.check("the places are in order", places == sorted(places), str(places)[:1000])
+    checks.check("the numbers of blocks add up", sum(int(line[4]) for line in lines) == int(count), count)
+    checks.check("the sizes add up", abs(found - float(size) * units[unit]) < 0.02 * found, f"{found} {size}{unit}")
 
 
 def test_signal_in_log(new_server, checks):
@@ -7117,6 +7153,8 @@ TESTS = {
     "logins": test_logins,
     "visitors": test_visitors,
     "manyarrivals": test_many_arrivals,
+    "fulloutput": test_full_output,
+    "rawmemory": test_raw_memory,
     "signalinlog": test_signal_in_log,
     "wholecommands": test_whole_commands,
     "commandanswers": test_command_answers,
