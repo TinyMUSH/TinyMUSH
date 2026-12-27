@@ -344,11 +344,11 @@ bool ansi_parse_ansi_to_sequences(const char *input, ColorSequence *sequences)
     return true;
 }
 
-static void append_mush_from_state(const ColorState *state, char *buff, char **bp)
+static void append_mush_from_state(const ColorState *state, bool plain, char *buff, char **bp)
 {
-    /* Always start from a known baseline. */
+    /* Go back to normal first, unless the text before has no color: "%xrred%xn", as in TinyMUSH 3 */
     ColorState color = *state;
-    color.reset = ColorStatusReset;
+    color.reset = plain ? ColorStatusNone : ColorStatusReset;
 
     char *mush = color_state_to_mush_code(&color);
     XSAFELBSTR(mush, buff, bp);
@@ -448,7 +448,7 @@ char *translate_string_ansi(const char *str, int type)
                 {
                     if (!colorstate_equal(&next, &current))
                     {
-                        append_mush_from_state(&next, buff, &bp);
+                        append_mush_from_state(&next, colorstate_equal(&current, &(ColorState){0}), buff, &bp);
                         current = next;
                     }
 
