@@ -180,6 +180,8 @@ Puis (v4.0.0.1093, branche `fix/dns-queue`, tests `slowdns` et `manyarrivals`) :
 
 Ensuite (v4.0.0.1100, branche `fix/small-defects-3`, test `smalldefects`) : `round()` et `translate()` répondent comme la 3.2, l'aide de `dbconvert` est corrigée, et il n'y a plus d'avertissement du compilateur.
 
+Examen de ce qui se passe avant la connexion à un personnage (v4.0.0.1104, branche `fix/before-login`, test `visitors`) : lignes en attente, options Telnet, adresses refusées, visiteurs nombreux ou lents.
+
 ## À laisser tel quel, sauf besoin précis
 
 - `nametabs.c` : surtout des tables.
