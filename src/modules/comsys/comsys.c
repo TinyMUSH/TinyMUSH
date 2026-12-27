@@ -1055,19 +1055,45 @@ void channel_clr(dbref player)
     XFREE(ch_array);
 }
 
+/**
+ * @brief List the channels
+ *
+ * hash_nextentry() has only one position for each table. A message can evaluate the softcode of a
+ * lock, which can call comlist() and move this position.
+ *
+ * @param count Number of channels
+ * @return List, to release with XFREE()
+ */
+static CHANNEL **list_channels(int *count)
+{
+    CHANNEL **list = (CHANNEL **)XCALLOC(mod_comsys_comsys_htab.entries + 1, sizeof(CHANNEL *), "list");
+
+    *count = 0;
+
+    for (CHANNEL *chp = (CHANNEL *)hash_firstentry(&mod_comsys_comsys_htab); chp != NULL && *count < mod_comsys_comsys_htab.entries; chp = (CHANNEL *)hash_nextentry(&mod_comsys_comsys_htab))
+    {
+        list[(*count)++] = chp;
+    }
+
+    return list;
+}
+
 void mod_comsys_announce_connect(dbref player, const char *reason __attribute__((unused)), int num __attribute__((unused)))
 {
-    CHANNEL *chp;
+    CHANNEL **channels, *chp;
+    int count = 0;
     char *s;
 
     /* It's slightly easier to just go through the channels and see
      * which ones the player is on, for announcement purposes.
      */
 
-    for (chp = (CHANNEL *)hash_firstentry(&mod_comsys_comsys_htab);
-         chp != NULL;
-         chp = (CHANNEL *)hash_nextentry(&mod_comsys_comsys_htab))
+    channels = list_channels(&count);
+
+    for (int i = 0; i < count; i++)
     {
+        chp = channels[i];
+
         if (is_onchannel(player, chp))
         {
             update_comwho(chp);
@@ -1085,17 +1111,22 @@ void mod_comsys_announce_connect(dbref player, const char *reason __attribute__(
             }
         }
     }
+
+    XFREE(channels);
 }
 
 void mod_comsys_announce_disconnect(dbref player, const char *reason __attribute__((unused)), int num __attribute__((unused)))
 {
-    CHANNEL *chp;
+    CHANNEL **channels, *chp;
+    int count = 0;
     char *s;
 
-    for (chp = (CHANNEL *)hash_firstentry(&mod_comsys_comsys_htab);
-         chp != NULL;
-         chp = (CHANNEL *)hash_nextentry(&mod_comsys_comsys_htab))
+    channels = list_channels(&count);
+
+    for (int i = 0; i < count; i++)
     {
+        chp = channels[i];
+
         if (is_onchannel(player, chp))
         {
             if ((chp->flags & CHAN_FLAG_LOUD) && !Hidden(player) &&
@@ -1114,6 +1145,8 @@ void mod_comsys_announce_disconnect(dbref player, const char *reason __attribute
             update_comwho(chp);
         }
     }
+
+    XFREE(channels);
 }
 
 void update_comwho_all(void)
@@ -1389,6 +1422,12 @@ void do_channel(dbref player, dbref cause __attribute__((unused)), int key, char
     }
     else if (key & CHANNEL_LOCK)
     {
+        if (!(key & (CHANNEL_JOIN | CHANNEL_RECV | CHANNEL_TRANS)))
+        {
+            notify(player, "You must specify a valid lock type.");
+            return;
+        }
+
         if (arg && *arg)
         {
             boolp = boolexp_parse(player, arg, 0);

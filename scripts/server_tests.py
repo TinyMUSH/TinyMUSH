@@ -8386,6 +8386,37 @@ def test_password_changes(new_server, checks):
     wizard.close()
 
 
+def test_channel_walk(new_server, checks):
+    """A lock that calls comlist() does not stop the announcements of the other channels."""
+    server = new_server("channelwalk")
+    wizard, joe = players(server, "Joe")
+    names = ("Zed", "Abc", "Mid", "Low")
+
+    # The locks are evaluated for the owner of the channel
+    wizard.run("&SEEN me=[setq(0,comlist())]1")
+
+    for name in names:
+        wizard.run(f"@ccreate {name}")
+        wizard.run(f"@channel/set {name}=loud")
+        joe.run(f"addcom x{name}={name}")
+        wizard.run(f"@channel/set {name}=!p_receive")
+        wizard.run(f"@channel/lock/receive {name}=SEEN/1")
+
+    joe.close()
+    checks.check("disconnected", wait_for(lambda: "<>" in wizard.run("think <[ports(*Joe)]>")))
+    wizard.run("think ready")
+    joe = Client(server, ("Joe", "Same12-pass"))
+    found = joe.run("think ready") + wizard.run("think ready")
+
+    for name in names:
+        checks.check(f"announced on {name}", f"[{name}] Joe has connected" in found, found)
+
+    # Without the type of the lock, nothing was done
+    found = wizard.run("@channel/lock Zed=")
+    checks.check("the type of the lock is needed", "valid lock type" in found and "unlocked" not in found, found)
+    checks.check("lock removed", "Channel unlocked" in wizard.run("@channel/lock/receive Zed="))
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -8442,6 +8473,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "channelwalk": test_channel_walk,
     "passwordchanges": test_password_changes,
     "functiondetails": test_function_details,
     "numberlimits": test_number_limits,
