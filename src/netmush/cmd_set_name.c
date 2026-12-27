@@ -1,7 +1,7 @@
 /**
  * @file cmd_set_name.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Names and aliases of objects and players: \@name, \@alias
+ * @brief Names, aliases and references of objects and players: \@name, \@alias, \@reference
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -19,6 +19,7 @@
 #include "prototypes.h"
 
 #include <string.h>
+#include <ctype.h>
 
 void do_name(dbref player, dbref cause, int key, const char *name, char *newname)
 {
@@ -370,4 +371,219 @@ void do_alias(dbref player, dbref cause, int key, char *name, char *alias)
 			}
 		}
 	}
+}
+
+/* ---------------------------------------------------------------------------
+ * do_reference: Manipulate nrefs.
+ */
+
+void do_reference(dbref player, dbref cause, int key, char *ref_name, char *obj_name)
+{
+	HASHENT *hptr;
+	HASHTAB *htab;
+	int i, len, total, is_global;
+	char *tbuf = XMALLOC(LBUF_SIZE, "tbuf");
+	char *outbuf = XMALLOC(LBUF_SIZE, "outbuf");
+	char *tp, *bp, *buff, *s;
+	dbref target, *np;
+
+	if (key & NREF_LIST)
+	{
+		htab = &mushstate.nref_htab;
+
+		if (!ref_name || !*ref_name)
+		{
+			/*
+			 * Global only.
+			 */
+			is_global = 1;
+			tbuf[0] = '_';
+			tbuf[1] = '\0';
+			len = 1;
+		}
+		else
+		{
+			is_global = 0;
+
+			if (!string_compare(ref_name, "me"))
+			{
+				target = player;
+			}
+			else
+			{
+				target = lookup_player(player, ref_name, 1);
+
+				if (target == NOTHING)
+				{
+					notify(player, "No such player.");
+					XFREE(outbuf);
+					XFREE(tbuf);
+					return;
+				}
+
+				if (!Controls(player, target))
+				{
+					notify(player, NOPERM_MESSAGE);
+					XFREE(outbuf);
+					XFREE(tbuf);
+					return;
+				}
+			}
+
+			tp = tbuf;
+			XSAFELTOS(tbuf, &tp, player, LBUF_SIZE);
+			XSAFELBCHR('.', tbuf, &tp);
+			*tp = '\0';
+			len = strlen(tbuf);
+		}
+
+		total = 0;
+
+		for (i = 0; i < htab->hashsize; i++)
+		{
+			int entry_count = 0;
+			for (hptr = htab->entry[i]; hptr != NULL && entry_count < mushstate.db_top; hptr = hptr->next, entry_count++)
+			{
+				if (!strncmp(tbuf, hptr->target.s, len))
+				{
+					total++;
+					bp = outbuf;
+					char *dot_pos = strchr(hptr->target.s, '.');
+					XSAFESPRINTF(outbuf, &bp, "%s:  ", ((is_global) ? hptr->target.s : (dot_pos ? dot_pos + 1 : hptr->target.s)));
+					buff = unparse_object(player, *(hptr->data), 0);
+					XSAFELBSTR(buff, outbuf, &bp);
+					XFREE(buff);
+
+					if (Owner(player) != Owner(*(hptr->data)))
+					{
+						XSAFELBSTR((char *)" [owner: ", outbuf, &bp);
+						buff = unparse_object(player, Owner(*(hptr->data)), 0);
+						XSAFELBSTR(buff, outbuf, &bp);
+						XFREE(buff);
+						XSAFELBCHR(']', outbuf, &bp);
+					}
+
+					*bp = '\0';
+					notify(player, outbuf);
+				}
+			}
+		}
+
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Total references: %d", total);
+		XFREE(outbuf);
+		XFREE(tbuf);
+		return;
+	}
+
+	/*
+	 * We can only reference objects that we can examine.
+	 */
+
+	if (obj_name && *obj_name)
+	{
+		target = match_thing(player, obj_name);
+
+		if (!Good_obj(target))
+		{
+			XFREE(outbuf);
+			XFREE(tbuf);
+			return;
+		}
+
+		if (!Examinable(player, target))
+		{
+			notify(player, NOPERM_MESSAGE);
+			XFREE(outbuf);
+			XFREE(tbuf);
+			return;
+		}
+	}
+	else
+	{
+		target = NOTHING; /* indicates clear */
+	}
+
+	/*
+	 * If the reference name starts with an underscore, it's global.
+	 * * Only wizards can do that.
+	 */
+	tp = tbuf;
+
+	if (*ref_name == '_')
+	{
+		if (!Wizard(player))
+		{
+			notify(player, NOPERM_MESSAGE);
+			XFREE(outbuf);
+			XFREE(tbuf);
+			return;
+		}
+	}
+	else
+	{
+		XSAFELTOS(tbuf, &tp, player, LBUF_SIZE);
+		XSAFELBCHR('.', tbuf, &tp);
+	}
+
+	for (s = ref_name; *s; s++)
+	{
+		XSAFELBCHR(tolower(*s), tbuf, &tp);
+	}
+
+	*tp = '\0';
+	/*
+	 * Does this reference name exist already?
+	 */
+	np = (dbref *)hashfind(tbuf, &mushstate.nref_htab);
+
+	if (np)
+	{
+		if (target == NOTHING)
+		{
+			XFREE(np);
+			hashdelete(tbuf, &mushstate.nref_htab);
+			notify(player, "Reference cleared.");
+		}
+		else if (*np == target)
+		{
+			/*
+			 * Already got it.
+			 */
+			notify(player, "That reference has already been made.");
+		}
+		else
+		{
+			/*
+			 * Replace it.
+			 */
+			XFREE(np);
+			np = (dbref *)XMALLOC(sizeof(dbref), "np");
+			*np = target;
+			hashrepl(tbuf, np, &mushstate.nref_htab);
+			notify(player, "Reference updated.");
+		}
+		XFREE(outbuf);
+		XFREE(tbuf);
+		return;
+	}
+
+	/*
+	 * Didn't find it. We've got a new one (or an error if we have no
+	 * * target but the reference didn't exist).
+	 */
+
+	if (target == NOTHING)
+	{
+		notify(player, "No such reference to clear.");
+		XFREE(outbuf);
+		XFREE(tbuf);
+		return;
+	}
+
+	np = (dbref *)XMALLOC(sizeof(dbref), "np");
+	*np = target;
+	hashadd(tbuf, np, &mushstate.nref_htab, 0);
+	notify(player, "Referenced.");
+	XFREE(outbuf);
+	XFREE(tbuf);
 }

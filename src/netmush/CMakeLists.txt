@@ -26,7 +26,8 @@ set(NETMUSH_SOURCES
     db_flatfile3.c db_flatfile4.c db_fwdlist.c db_module.c db_objects.c db_propdir.c db_records.c db_restart.c
     db_serialization.c db_storage.c db_upgrade.c db_user_attributes.c db_values.c db_zone.c
     object_attr_match.c object_costs.c object_flags.c object_lifecycle.c object_locks.c object_locks_parse.c
-    object_locks_unparse.c object_match.c object_names.c object_notify.c object_powers.c object_utils.c
+    object_locks_unparse.c object_match.c object_messages.c object_names.c object_notify.c object_powers.c
+    object_utils.c
     player_cache.c player_main.c
     eval_gender.c eval_main.c eval_parse.c eval_regs.c eval_subst.c eval_tcache.c
     functions_external.c functions_helpers.c functions_iter.c functions_iter_apply.c functions_iter_compose.c
@@ -43,10 +44,11 @@ set(NETMUSH_SOURCES
     queue_entry.c queue_exec.c queue_halt.c queue_list.c queue_main.c queue_notify.c queue_wait.c
     command_access.c command_conf.c command_core.c command_hooks.c command_list_names.c command_list_server.c
     command_list_settings.c
-    cmd_create.c cmd_create_object.c cmd_decompile.c cmd_destroy.c cmd_examine.c cmd_help.c cmd_look.c
-    cmd_look_content.c cmd_look_pretty.c cmd_mark.c cmd_money.c cmd_move.c cmd_quota.c cmd_search.c cmd_set.c
-    cmd_set_attr.c cmd_set_lock.c cmd_set_name.c cmd_set_owner.c cmd_speech.c cmd_sweep.c cmd_wizard.c
-    predicates_commands.c predicates_eval.c predicates_locate.c predicates_prog.c walkdb.c
+    cmd_addcommand.c cmd_create.c cmd_create_object.c cmd_decompile.c cmd_destroy.c cmd_examine.c cmd_flow.c
+    cmd_help.c cmd_hook.c cmd_look.c cmd_look_content.c cmd_look_pretty.c cmd_mark.c cmd_money.c cmd_move.c
+    cmd_quota.c cmd_redirect.c cmd_search.c cmd_set.c cmd_set_attr.c cmd_set_lock.c cmd_set_name.c
+    cmd_set_owner.c cmd_speech.c cmd_sweep.c cmd_verb.c cmd_wizard.c
+    predicates_locate.c predicates_prog.c walkdb.c
 )
 
 # Add backend-specific source files
