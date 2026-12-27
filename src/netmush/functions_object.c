@@ -594,3 +594,185 @@ void handle_pronoun(char *buff, char **bufc, dbref player, dbref caller, dbref c
  * @param cargs Not used
  * @param ncargs Not used
  */
+
+/**
+ * @brief Return an object's home
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller Not used
+ * @param cause Not used
+ * @param fargs Function's arguments
+ * @param nfargs Number of function's arguments
+ * @param cargs Not used
+ * @param ncargs Not used
+ */
+void fun_home(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	dbref it = match_thing(player, fargs[0]);
+
+	int exam = Good_obj(it) ? Examinable(player, it) : 0;
+	if (!exam)
+	{
+		XSAFENOTHING(buff, bufc);
+	}
+	else if (Has_home(it))
+	{
+		XSAFELBCHR('#', buff, bufc);
+		XSAFELTOS(buff, bufc, Link(it), LBUF_SIZE);
+	}
+	else if (Has_dropto(it))
+	{
+		XSAFELBCHR('#', buff, bufc);
+		XSAFELTOS(buff, bufc, Location(it), LBUF_SIZE);
+	}
+	else if (isExit(it))
+	{
+		XSAFELBCHR('#', buff, bufc);
+		XSAFELTOS(buff, bufc, where_is(it), LBUF_SIZE);
+	}
+	else
+	{
+		XSAFENOTHING(buff, bufc);
+	}
+
+	return;
+}
+
+/**
+ * @brief Return an object's value
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller Not used
+ * @param cause Not used
+ * @param fargs Function's arguments
+ * @param nfargs Number of function's arguments
+ * @param cargs Not used
+ * @param ncargs Not used
+ */
+void fun_money(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	dbref it = match_thing(player, fargs[0]);
+
+	int exam = Good_obj(it) ? Examinable(player, it) : 0;
+	if (!exam)
+	{
+		XSAFENOTHING(buff, bufc);
+	}
+	else
+	{
+		XSAFELTOS(buff, bufc, Pennies(it), LBUF_SIZE);
+	}
+}
+
+/**
+ * @brief Returns a string indicating the object type of &lt;object&gt;, either EXIT,
+ *        PLAYER, ROOM, or THING.
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller Not used
+ * @param cause Not used
+ * @param fargs Function's arguments
+ * @param nfargs Not used
+ * @param cargs Not used
+ * @param ncargs Not used
+ */
+void fun_type(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	dbref it;
+	it = match_thing(player, fargs[0]);
+
+	if (!Good_obj(it))
+	{
+		XSAFENOMATCH(buff, bufc);
+		return;
+	}
+
+	switch (Typeof(it))
+	{
+	case TYPE_ROOM:
+		XSAFESTRNCAT(buff, bufc, "ROOM", 4, LBUF_SIZE);
+		break;
+
+	case TYPE_EXIT:
+		XSAFESTRNCAT(buff, bufc, "EXIT", 4, LBUF_SIZE);
+		break;
+
+	case TYPE_PLAYER:
+		XSAFESTRNCAT(buff, bufc, "PLAYER", 6, LBUF_SIZE);
+		break;
+
+	case TYPE_THING:
+		XSAFESTRNCAT(buff, bufc, "THING", 5, LBUF_SIZE);
+		break;
+
+	default:
+		XSAFELBSTR("#-1 ILLEGAL TYPE", buff, bufc);
+	}
+
+	return;
+}
+
+/**
+ * @brief Returns 1 if &lt;object&gt; is of type &lt;type&gt;, and 0 otherwise. Valid
+ *        types are: ROOM, EXIT, THING, and PLAYER. If an invalid type is
+ *        given, the function returns #-1.
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller Not used
+ * @param cause Not used
+ * @param fargs Function's arguments
+ * @param nfargs Not used
+ * @param cargs Not used
+ * @param ncargs Not used
+ */
+void fun_hastype(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	dbref it = match_thing(player, fargs[0]);
+
+	if (!Good_obj(it))
+	{
+		XSAFENOMATCH(buff, bufc);
+		return;
+	}
+
+	if (!fargs[1] || !*fargs[1])
+	{
+		XSAFELBSTR("#-1 NO SUCH TYPE", buff, bufc);
+		return;
+	}
+
+	switch (*fargs[1])
+	{
+	case 'r':
+	case 'R':
+		XSAFEBOOL(buff, bufc, isRoom(it));
+		break;
+
+	case 'e':
+	case 'E':
+		XSAFEBOOL(buff, bufc, isExit(it));
+		break;
+
+	case 'p':
+	case 'P':
+		XSAFEBOOL(buff, bufc, isPlayer(it));
+		break;
+
+	case 't':
+	case 'T':
+		XSAFEBOOL(buff, bufc, isThing(it));
+		break;
+
+	default:
+		XSAFELBSTR("#-1 NO SUCH TYPE", buff, bufc);
+		break;
+	};
+}
