@@ -5170,7 +5170,7 @@ you kept typing 'leave' until you couldn't go any farther.
   each line of text the user sees and strip the ANSI from it. Thus, if
   a user can do it in-client, this is preferable.
  
-  See also: NOBLEED, COLOR256, ansi(), stripansi().
+  See also: NOBLEED, COLOR256, COLOR24BIT, ansi(), stripansi().
  
 & COLOR256
   Flag: COLOR256 (:)
@@ -5182,7 +5182,20 @@ you kept typing 'leave' until you couldn't go any farther.
   ignore the sequences. Turning it on even if your client doesn't
   support it save the server some processing work.
   
-  See also: NOBLEED, ANSI, ansi(), stripansi().
+  See also: NOBLEED, ANSI, COLOR24BIT, ansi(), stripansi().
+ 
+& COLOR24BIT
+  Flag: COLOR24BIT (;)
+ 
+  When set on a player, this flag will enable the player to see all the
+  colors that ansi() can give, such as <#ff8000>. Without it, the server
+  sends the closest of the 256 colors with COLOR256, or of the 16 colors
+  with ANSI.
+ 
+  Not all clients support these colors.
+ 
+  See also: NOBLEED, ANSI, COLOR256, ansi(), stripansi().
+ 
 & NOBLEED
   Flag: NOBLEED (-)
  
@@ -9385,7 +9398,7 @@ performed and the walk down the list stops.
   
   %x/<#ff0000>Red Background!
   
-  See also: ANSI, COLOR256, NOBLEED, stripansi().
+  See also: ANSI, COLOR256, COLOR24BIT, NOBLEED, stripansi().
  
 & STRIPANSI()
   Function: stripansi(<string>)
