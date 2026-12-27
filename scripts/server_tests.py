@@ -7853,6 +7853,38 @@ def test_cloned_lists(new_server, checks):
     client.close()
 
 
+def test_zone_loops(new_server, checks):
+    """zone_recursion_limit is the number of zones that are checked, also when the softcode of their locks checks other zones."""
+    server = new_server("zoneloops")
+    client = god(server)
+    client.run("@pcreate Joe=Same12-pass")
+
+    for name in ("Aa", "Bb", "Cc"):
+        client.run(f"@create {name}")
+        client.run(f"@set {name}=control_ok")
+
+    client.run("@chzone Aa=Bb")
+    client.run("@chzone Bb=Aa")
+
+    for name in ("Aa", "Bb"):
+        client.run(f"&test {name}=[setq(0,controls(%#,#5))][pemit(#1,try)]0")
+        client.run(f"@lock/controllock {name}=test/1")
+
+    found = client.run("think <[controls(*Joe,#3)]>")
+    checks.check("two zones that name each other", "<0>" in found and 1 < found.count("try") < 20, f"{found.count('try')} tries")
+
+    # A lock which asks for the control of its own zone
+    client.run("&test Aa=[setq(0,controls(%#,#3))]0")
+    checks.check("lock that uses itself", "<0>" in client.run("think <[controls(*Joe,#3)]>"))
+    client.run("&test Bb=1")
+    checks.check("allowed by the zone", "<1>" in client.run("think <[controls(*Joe,#3)]>"))
+    client.run("&test Aa=0")
+    client.run("&test Bb=0")
+    client.run("@admin zone_recursion_limit=0")
+    checks.check("limit 0", "<0>" in client.run("think <[controls(*Joe,#3)]>"))
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -7909,6 +7941,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "zoneloops": test_zone_loops,
     "clonedlists": test_cloned_lists,
     "flatfileerrors": test_flatfile_errors,
     "circularlists": test_circular_lists,
