@@ -7732,6 +7732,31 @@ def test_saved_attribute_names(new_server, checks):
     client.close()
 
 
+def test_next_attribute(new_server, checks):
+    """The number of the next attribute can be much higher than the attributes that exist."""
+    server = new_server("nextattribute")
+    client = god(server)
+    client.run("&note me=kept")
+    client.close()
+    server.stop()
+
+    def convert(*args, data=b""):
+        result = subprocess.run(["./dbconvert", "-d", "db", *args], cwd=server.dir, input=data, capture_output=True, timeout=TIMEOUT)
+        return result.returncode, result.stdout
+
+    for name, options, change in (("v4", (), ((rb"next-attribute \d+", b"next-attribute 900000"), (rb"\+END.*", b"+END"))),
+                                  ("v3", ("-3",), ((rb"\+N\d+", b"+N900000"),))):
+        status, flat = convert(*options, "-g", "db/netmush.db")
+
+        for old, new in change:
+            flat = re.sub(old, new, flat)
+
+        status, output = convert("-G", f"db/{name}", data=flat)
+        checks.check(f"{name}: import", status == 0, str(status))
+        status, output = convert("-g", f"db/{name}")
+        checks.check(f"{name}: export of the copy", status == 0 and b"kept" in output, str(status))
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -7788,6 +7813,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "nextattribute": test_next_attribute,
     "savednames": test_saved_attribute_names,
     "sharedlogs": test_shared_logs,
     "manyincludes": test_many_includes,

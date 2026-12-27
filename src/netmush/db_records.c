@@ -60,6 +60,7 @@ int db_read(void)
 	c++;
 	XMEMCPY((void *)&mushstate.moduletype_top, (void *)c, sizeof(int));
 	XFREE(data.dptr);
+	set_next_attribute(mushstate.attr_next);
 
 	/**
 	 * Load the attribute numbers

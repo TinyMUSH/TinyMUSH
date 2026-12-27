@@ -100,6 +100,7 @@ extern dbref db_write_flatfile(FILE *f, int format, int version);
 extern bool db_flatfile_complete(FILE *f);
 extern bool valid_number(int number, int first, int next);
 extern bool valid_attribute(int number);
+extern void set_next_attribute(int next);
 
 /* db_flatfile_v3.c */
 extern bool flat3_check(FILE *f);

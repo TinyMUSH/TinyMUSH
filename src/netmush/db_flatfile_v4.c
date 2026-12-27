@@ -488,7 +488,7 @@ static void put_object(WRITER *w, dbref i)
 	for (int number = atr_head(i, &list); number; number = atr_next(&list))
 	{
 		/* The name and the money are fields. The server ignores an attribute that it does not know */
-		if (number > 0 && number != A_NAME && number != A_MONEY && number != A_LIST && (mushstate.standalone || (number <= anum_alc_top && atr_num(number))))
+		if (number > 0 && number != A_NAME && number != A_MONEY && number != A_LIST && (mushstate.standalone ? number < mushstate.attr_next : (number <= anum_alc_top && atr_num(number))))
 		{
 			put_attribute(w, i, number);
 		}
@@ -1320,7 +1320,7 @@ static bool read_header(READER *r)
 		{
 			if (read_number(r->line + 15, 0, &number) && valid_number(number, mushstate.attr_next, mushstate.attr_next))
 			{
-				mushstate.attr_next = number;
+				set_next_attribute(number);
 			}
 		}
 		else if (!strncmp(r->line, "record-players ", 15))

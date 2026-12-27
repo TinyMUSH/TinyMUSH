@@ -242,7 +242,7 @@ static void read_next_attribute(FILE *f)
 
 	if (valid_number(next, mushstate.attr_next, mushstate.attr_next))
 	{
-		mushstate.attr_next = next;
+		set_next_attribute(next);
 	}
 	else
 	{
@@ -806,7 +806,8 @@ static int db_write_object_out(FILE *f, dbref i, int db_format, int flags, int *
 		}
 		else
 		{
-			j = ca;
+			/* The number of a damaged list is not in the table */
+			j = (used_attrs_table && ca >= mushstate.attr_next) ? -1 : ca;
 		}
 
 		if (j > 0)
