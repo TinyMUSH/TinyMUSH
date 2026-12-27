@@ -1570,7 +1570,8 @@ def test_small_defects(new_server, checks):
 
     for call, expected in (("let(A B,1|2,[x(A)][x(B)][x(a)][x(b)],|)", "1212"), ("let(one TWO Three,1 2 3,%_<two>%_<three>)", "23"),
                            ("setx(b,old)[let(A B,1 2,x(B))][x(B)]", "2old"), ("lvars()", "b"),
-                           ("translate(ansi(r,x)y,p)", "%xrx%xny"), ("translate(ansi(r,x[ansi(b,y)])z,p)", "%xrx%xn%xby%xnz")):
+                           ("round(9.8765,3)", "9.877"), ("round(127.45,1)", "127.5"), ("round(-1.3725,3)", "-1.373"), ("round(8.2775,3)", "8.277"),
+                           ("round(123456789012345678,0)", "123456789012345678"), ("translate(ansi(r,x)y,p)", "%xrx%xny"), ("translate(ansi(r,x[ansi(b,y)])z,p)", "%xrx%xn%xby%xnz")):
         found = client.run(f"think <[{call}]>")
         checks.check(f"{call}", f"<{expected}>" in found, found)
 
