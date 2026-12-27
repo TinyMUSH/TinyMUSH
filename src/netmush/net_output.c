@@ -743,6 +743,7 @@ void freeqs(DESC *d)
 
 	d->raw_input = NULL;
 	d->raw_input_at = NULL;
+	login_forget(d);
 }
 
 /* ---------------------------------------------------------------------------

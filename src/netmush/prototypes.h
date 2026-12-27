@@ -100,6 +100,9 @@ extern char *bsd_dns_answer(struct in_addr *ip);
 extern void bsd_dns_start(void);
 
 /* session.c */
+extern void login_thread_start(void);
+extern bool login_must_wait(DESC *d, const char *command);
+extern void login_forget(DESC *d);
 extern bool fd_watch_add(int fd, void (*ready)(int fd, void *data), void *data);
 extern void fd_watch_remove(int fd);
 extern void fd_watch_prepare(fd_set *input_set);
@@ -1174,8 +1177,9 @@ extern void decrypt_logindata(char *atrbuf, LDATA *info);
 extern void encrypt_logindata(char *atrbuf, LDATA *info);
 extern void record_login(dbref player, int isgood, char *ldate, char *lhost, char *lusername);
 extern char *hash_password(const char *password);
-extern int check_pass(dbref player, const char *password);
-extern dbref connect_player(char *name, char *password, char *host, char *username, char *ip_addr);
+extern bool is_password_hash(const char *stored);
+extern int check_pass(dbref player, const char *password, const char *setting, const char *hash);
+extern dbref connect_player(char *name, char *password, char *host, char *username, char *ip_addr, const char *setting, const char *hash);
 extern dbref create_player(char *name, char *password, dbref creator, int isrobot, int isguest);
 extern void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpass);
 extern void disp_from_on(dbref player, char *dtm_str, char *host_str);

@@ -27,6 +27,7 @@ Tests:
     fulldisk     a write error of GDBM, and what the server advises after it
     recover      the recovery tool of GDBM, on good, damaged and old files
     signalinlog  a crash while the server writes its log
+    logins       many wrong passwords, order of the commands during a login
     visitors     short lines and Telnet options without end, before login
     manyarrivals 100 connections while the server is busy
     slowdns      many connections while the DNS does not answer
@@ -1150,8 +1151,9 @@ def test_log_passwords(new_server, checks):
 
     for text in ("connect Bob secret1", "co Bob secret2", '  CONNECT "Bob" secret3', "create Newone secret4", "cd Bob secret5", "Connect Bob secret6", "xonnect Bob secret7", "WHO"):
         client = Client(server)
+        size = os.path.getsize(log)
         client.send(text)
-        time.sleep(0.1)
+        wait_for(lambda: "Cmd: " in Path(log).read_bytes()[size:].decode("latin-1"))
         client.close()
 
     wizard.run("think end of the test")
@@ -1741,6 +1743,136 @@ def test_visitors(new_server, checks):
     checks.check("option in several parts", b"Player Name" in second, repr(second[:300]))
     checks.check("answers to the first options only", 1 <= found.count(b"\xff\xfc\x01") <= 100, str(found.count(b"\xff\xfc\x01")))
     other.close()
+    server.stop()
+
+
+def test_logins(new_server, checks):
+    """Checking passwords takes time: the game goes on, and everyone gets a turn."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+    client.run("@pcreate Joe=Same12-pass")
+    client.run("@pcreate Old=Same12-pass")
+
+    def visitor(number=1):
+        sock = socket.create_connection(("127.0.0.1", server.port), TIMEOUT, (f"127.0.7.{number}", 0))
+        sock.settimeout(TIMEOUT)
+        return sock
+
+    def answer(sock, until):
+        found = b""
+
+        while until not in found:
+            data = sock.recv(65536)
+
+            if not data:
+                return found + b"<closed>"
+
+            found += data
+
+        return found
+
+    # The commands stay in order, and each password gets its own answer
+    sock = visitor()
+    sock.sendall(b"connect Joe wrong\nWHO\nconnect Joe Same12-pass\nthink I am [name(me)]\n")
+    found = answer(sock, b"I am Joe")
+    places = [found.find(text) for text in (b"has a different password", b"Player Name", b"I am Joe")]
+    checks.check("order of the commands", -1 not in places and places == sorted(places), repr(found))
+    sock.sendall(b"LOGOUT\nconnect Joe wrong\nthink I am [name(me)]\nQUIT\n")
+    found = answer(sock, b"no such text")
+    checks.check("wrong password after a good one", b"has a different password" in found and b"I am" not in found, repr(found))
+
+    # The password changes while the thread works on the old one
+    for old, new in (("Same12-pass", "Other12-pass"), ("Other12-pass", "Same12-pass")):
+        sock = visitor()
+        sock.sendall(f"connect Joe {old}\nQUIT\n".encode())
+        client.run(f"@newpassword Joe={new}")
+        answer(sock, b"no such text")  # Accepted or refused: the change can come first or last
+        sock.close()
+        sock = visitor()
+        sock.sendall(f"connect Joe {old}\nWHO\n".encode())
+        checks.check("old password refused", b"has a different password" in answer(sock, b"Player Name"))
+        sock.close()
+
+    # Visitors who leave before the answer
+    for number in range(20):
+        sock = visitor()
+        sock.sendall(b"connect Joe wrong\n")
+        sock.close()
+
+    checks.check("visitors who leave", "here" in client.run("think here"))
+    log = Path(server.dir, "logs", "netmush.log")
+
+    def refused_before(size):
+        """Count the passwords instead of the seconds, which depend on the load of the computer."""
+        return log.read_bytes()[size:].partition(b"Connected to Old")[0].count(b"Failed connect to")
+
+    # Those who left do not delay the others of their address
+    leaving = [visitor() for _ in range(100)]
+    size = log.stat().st_size
+
+    for sock in leaving:
+        answer(sock, b"WHO")
+        sock.sendall(b"connect Joe wrong\n")
+
+    for sock in leaving:
+        sock.close()
+
+    sock = visitor()
+    sock.sendall(b"connect Old Same12-pass\nthink I am [name(me)]\n")
+    found = answer(sock, b"I am Old")
+    before = refused_before(size)
+    checks.check("no turn for the visitors who left", b"I am Old" in found and before < 50, f"{before} {found!r}")
+    sock.close()
+
+    # A script can send its commands, close its side, and still get the answers
+    sock = visitor()
+    sock.sendall(b"connect Old Same12-pass\nthink I am [name(me)]\n")
+    sock.shutdown(socket.SHUT_WR)
+    checks.check("commands of a script", b"I am Old" in answer(sock, b"I am Old"))
+    sock.close()
+    stop = threading.Event()
+
+    def flood(number):
+        while not stop.is_set():
+            try:
+                sock = visitor(number)
+                sock.sendall(b"connect Joe wrong\n" * 3)
+                answer(sock, b"no such text")
+                sock.close()
+            except OSError:
+                pass
+
+    threads = [threading.Thread(target=flood, args=(number % 3 + 4,)) for number in range(30)]
+
+    for thread in threads:
+        thread.start()
+
+    try:
+        time.sleep(1)
+        times = []
+
+        for _ in range(30):
+            start = time.time()
+            client.run("think here")
+            times.append(time.time() - start)
+            time.sleep(0.03)
+
+        checks.check("quick answers during many wrong passwords", sorted(times)[25] < 0.04, str(times))
+        size = log.stat().st_size
+        sock = visitor(3)
+        sock.sendall(b"connect Old Same12-pass\nthink I am [name(me)]\n")
+        found = answer(sock, b"I am Old")
+        before = refused_before(size)
+        checks.check("another address does not wait for all of them", b"I am Old" in found and before < 12, f"{before} {found!r}")
+        sock.close()
+    finally:
+        stop.set()
+
+        for thread in threads:
+            thread.join()
+
     server.stop()
 
 
@@ -6842,6 +6974,7 @@ TESTS = {
     "savedmodules": test_saved_modules,
     "smalldefects": test_small_defects,
     "slowdns": test_slow_dns,
+    "logins": test_logins,
     "visitors": test_visitors,
     "manyarrivals": test_many_arrivals,
     "signalinlog": test_signal_in_log,

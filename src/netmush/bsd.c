@@ -134,6 +134,7 @@ void bsd_main_event_loop(int port)
 	avail_descriptors = maxfds - 32;
 
 	bsd_dns_start();
+	login_thread_start();
 
 	/* This is the main loop of the MUSH, everything derive from here... */
 	while (mushstate.shutdown_flag == 0)

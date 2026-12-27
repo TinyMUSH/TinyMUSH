@@ -677,7 +677,7 @@ void process_commands(void)
 		{
 			dnext = d->next;
 
-			if (d->quota > 0 && (t = d->input_head))
+			if (d->quota > 0 && (t = d->input_head) && !login_must_wait(d, t->cmd))
 			{
 				d->quota--;
 				nprocessed++;
@@ -734,6 +734,8 @@ void process_commands(void)
 				 */
 				if (desc_is_active(d))
 				{
+					login_forget(d);
+
 					if (d->handler && d->handler->command_end)
 					{
 						d->handler->command_end(d);
