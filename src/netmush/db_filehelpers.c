@@ -26,6 +26,7 @@
 #include <unistd.h>
 #include <stdlib.h>
 #include <errno.h>
+#include <stdint.h>
 
 #include <stdbool.h>
 #include <fcntl.h>
@@ -176,4 +177,41 @@ void tf_fclose(FILE *fd)
 {
     tf_xclose(t_fd);
     tf_xopen(DEV_NULL, O_RDONLY);
+}
+
+/**
+ * @brief Continue the CRC-32 of a file with the bytes that follow
+ *
+ * @param crc  CRC-32 of the previous bytes, 0 at the start
+ * @param data Bytes
+ * @param size Number of bytes
+ * @return CRC-32 of all the bytes
+ */
+uint32_t crc32_add(uint32_t crc, const char *data, size_t size)
+{
+    static uint32_t table[256];
+
+    if (!table[1])
+    {
+        for (uint32_t i = 0; i < 256; i++)
+        {
+            uint32_t c = i;
+
+            for (int bit = 0; bit < 8; bit++)
+            {
+                c = (c & 1) ? (c >> 1) ^ 0xedb88320U : c >> 1;
+            }
+
+            table[i] = c;
+        }
+    }
+
+    crc = ~crc;
+
+    for (size_t i = 0; i < size; i++)
+    {
+        crc = table[(crc ^ (unsigned char)data[i]) & 0xff] ^ (crc >> 8);
+    }
+
+    return ~crc;
 }

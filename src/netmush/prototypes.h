@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include <stdint.h>
 #include <stdlib.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -238,6 +239,7 @@ extern int tf_open(char *fname, int mode);
 extern void tf_close(int fdes);
 extern FILE *tf_fopen(char *fname, int mode);
 extern void tf_fclose(FILE *fd);
+extern uint32_t crc32_add(uint32_t crc, const char *data, size_t size);
 
 /* db_fwdlist.c */
 extern void fwdlist_set(dbref thing, FWDLIST *ifp);
