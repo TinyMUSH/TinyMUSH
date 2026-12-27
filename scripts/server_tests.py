@@ -30,6 +30,7 @@ Tests:
     mail         @mail and @malias, destroyed players, damaged mail files
     channels     channels, their members, damaged channel files
     dbconvert    exports, imports, and flatfiles which must be refused
+    dbconvertmodules  exports with the mail and the channels
     flatnumbers  flatfiles with wrong numbers of objects or attributes
     channellocks damaged locks in the channel file
     oldformats   flatfiles of TinyMUSH 2.2 and TinyMUX
@@ -4194,6 +4195,77 @@ def test_dbconvert(new_server, checks):
     checks.check("player can connect to the copy", can_login(server, "Zoe", "Same12-pass"))
 
 
+def test_dbconvert_modules(new_server, checks):
+    """dbconvert --file writes the flatfiles of the modules next to that of the game."""
+    names = ["netmush_mod_comsys.FLAT", "netmush_mod_mail.FLAT", "new.FLAT"]
+    source = new_server("source")
+    client = god(source)
+
+    for command in ("@ccreate Restored", "@mail/quick me/Greetings=Hello from the mail", "&KEY me=gold", "&UNUSED me=x", "&UNUSED me", "&NOTE me=text"):
+        client.run(command)
+
+    client.close()
+    source.stop()
+
+    def convert(*args, cwd=source.dir, **more):
+        result = subprocess.run(["./dbconvert", "-d", "db", *args], cwd=cwd, capture_output=True, timeout=TIMEOUT, **more)
+        return result.returncode, result.stdout, result.stderr.decode("latin-1")
+
+    def folder(name):
+        path = os.path.join(source.dir, name)
+        os.makedirs(path, exist_ok=True)
+        return path
+
+    def content(server):
+        client = god(server)
+        found = client.run("@mail 1") + client.run("@clist") + client.run("think [v(NOTE)]")
+        client.close()
+        return all(text in found for text in ("Hello from the mail", "Restored", "text"))
+
+    for name, args in (("new", ()), ("tm3", ("-3",)), ("not cleaned", ("-q",))):
+        path = os.path.join(folder(name), "new.FLAT")
+        status, output, errors = convert(*args, "--file", path, "db/netmush.db")
+        checks.check(f"{name}: the three files", status == 0 and not output and sorted(os.listdir(folder(name))) == names, f"{status} {os.listdir(folder(name))} {errors[-300:]}")
+        checks.check(f"{name}: not readable by others", all(os.stat(os.path.join(folder(name), file)).st_mode & 0o077 == 0 for file in os.listdir(folder(name))))
+        server = new_server("load-" + name.replace(" ", "-"), ["--load-flatfile", path])
+        checks.check(f"{name}: loaded", content(server))
+        server.stop()
+
+    text = Path(folder("tm3"), "new.FLAT").read_bytes()
+    checks.check("format of TinyMUSH 3", text.startswith(b"+T") and text.endswith(b"***END OF DUMP***\n"))
+    original, copy = (Path(source.dir, "db", "netmush_mod_mail.db").read_bytes(), Path(folder("new"), names[1]).read_bytes())
+    checks.check("content of the module", copy.split(b"+DATA\n", 1)[1].startswith(original + b"+END "))
+
+    # On the standard output, only the game
+    status, output, errors = convert("-g", "db/netmush.db")
+    checks.check("standard output", status == 0 and output.startswith(b"+TINYMUSH-DATABASE") and "module mail is not in this flatfile" in errors, errors[-300:])
+
+    # From another flatfile, the modules of db/ do not go with it
+    path = os.path.join(folder("other"), "new.FLAT")
+    status, _, errors = convert("--file", path, "db/unused", input=output)
+    checks.check("flatfile to flatfile", status == 0 and os.listdir(folder("other")) == ["new.FLAT"], f"{os.listdir(folder('other'))} {errors[-300:]}")
+    checks.check("no database left", not glob.glob(os.path.join(source.dir, "db", "unused*")))
+
+    # Nothing is replaced
+    for name in names:
+        path = os.path.join(folder("full" + name), name)
+        Path(path).write_text("precious")
+        status, _, errors = convert("--file", os.path.join(os.path.dirname(path), "new.FLAT"), "db/netmush.db")
+        checks.check(f"{name} exists: refused", status == 1 and "already exists" in errors and os.listdir(os.path.dirname(path)) == [name] and Path(path).read_text() == "precious", errors[-300:])
+
+    status, _, errors = convert("--file", "missing/new.FLAT", "db/netmush.db")
+    checks.check("missing directory", status == 1 and "Can't write" in errors, errors[-300:])
+
+    # A module without data, then one that cannot be read
+    mail = os.path.join(source.dir, "db", "netmush_mod_mail.db")
+    os.rename(mail, mail + ".away")
+    status, _, errors = convert("--file", os.path.join(folder("no mail"), "new.FLAT"), "db/netmush.db")
+    checks.check("no data", status == 0 and sorted(os.listdir(folder("no mail"))) == [names[0], names[2]] and "mail has no data" in errors, errors[-300:])
+    os.mkfifo(mail)
+    status, _, errors = convert("--file", os.path.join(folder("pipe"), "new.FLAT"), "db/netmush.db")
+    checks.check("pipe instead of a file", status == 1 and names[1] not in os.listdir(folder("pipe")), errors[-300:])
+
+
 def test_commands(new_server, checks):
     server = new_server("commands")
     wizard, joe = players(server, "Joe")
@@ -6467,6 +6539,7 @@ TESTS = {
     "mail": test_mail,
     "channels": test_channels,
     "dbconvert": test_dbconvert,
+    "dbconvertmodules": test_dbconvert_modules,
     "flatnumbers": test_flat_numbers,
     "channellocks": test_channel_locks,
     "oldformats": test_old_formats,

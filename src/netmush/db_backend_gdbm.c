@@ -341,7 +341,8 @@ void usage_dbconvert(void)
     fprintf(stderr, "  -q, --cleanattr           clean attribute table\n");
     fprintf(stderr, "  -G, --gdbm                write in GDBM format (default)\n");
     fprintf(stderr, "  -g, --flat                write in flat text format\n");
-    fprintf(stderr, "  -3, --tm3                 with --flat, write the format of TinyMUSH 3\n");
+    fprintf(stderr, "  -F, --file=<filename>     write a flatfile to this file, and the modules next to it\n");
+    fprintf(stderr, "  -3, --tm3                 with --flat or --file, write the format of TinyMUSH 3\n");
     fprintf(stderr, "  -K, --keyattr             store keys as object attributes\n");
     fprintf(stderr, "  -k, --keyhdr              store keys in object header\n");
     fprintf(stderr, "  -L, --links               include link information\n");
@@ -381,8 +382,8 @@ int dbconvert(int argc, char *argv[])
     char *opt_conf = (char *)DEFAULT_CONFIG_FILE;
     char *opt_datadir = (char *)DEFAULT_DATABASE_HOME;
     char *opt_dbfile = (char *)DEFAULT_CONFIG_FILE;
-    char *s, *s1, *path;
-    bool created;
+    char *s, *s1, *path, *opt_file = NULL;
+    bool created, written = true;
     FILE *f;
     MODULE *mp;
     void (*modfunc)(FILE *);
@@ -398,6 +399,7 @@ int dbconvert(int argc, char *argv[])
         {"gdbm", no_argument, 0, 'G'},
         {"flat", no_argument, 0, 'g'},
         {"tm3", no_argument, 0, '3'},
+        {"file", required_argument, 0, 'F'},
         {"keyattr", no_argument, 0, 'K'},
         {"keyhdr", no_argument, 0, 'k'},
         {"links", no_argument, 0, 'L'},
@@ -428,7 +430,7 @@ int dbconvert(int argc, char *argv[])
     setflags = 0;
     clrflags = 0;
 
-    while ((c = getopt_long(argc, argv, "f:Cd:D:q3gGKkLlMmNHPpWwXxZzo:?", long_options, &option_index)) != -1)
+    while ((c = getopt_long(argc, argv, "f:Cd:D:q3gGKkLlMmNHPpWwXxZzo:F:?", long_options, &option_index)) != -1)
     {
         switch (c)
         {
@@ -454,6 +456,11 @@ int dbconvert(int argc, char *argv[])
 
         case 'G':
             do_output_gdbm = 1;
+            break;
+
+        case 'F':
+            opt_file = optarg;
+            do_output_gdbm = 0;
             break;
 
         case '3':
@@ -561,6 +568,13 @@ int dbconvert(int argc, char *argv[])
     mushstate.standalone = 1;
     cf_read(opt_conf);
     mushstate.initializing = 0;
+    dbconvert_find_modules(argv[optind]);
+
+    if (opt_file && (path = db_module_flat_exists(opt_file)) != NULL)
+    {
+        log_write_raw(1, "%s already exists. Choose a directory without flatfiles.\n", path);
+        exit(EXIT_FAILURE);
+    }
 
     vattr_init();
 
@@ -604,7 +618,7 @@ int dbconvert(int argc, char *argv[])
         {
             /* Write to flat text file */
             info(flat_format, UNLOAD_OUTFLAGS, flat_format == F_TINYMUSH4 ? 1 : db_ver);
-            db_write_flatfile(stdout, flat_format, db_ver | UNLOAD_OUTFLAGS | dbclean);
+            written = dbconvert_write(opt_file, flat_format, db_ver | UNLOAD_OUTFLAGS | dbclean, !created);
 
             /* Call all modules to write to flatfile */
             s1 = XMALLOC(MBUF_SIZE, "s1");
@@ -643,7 +657,7 @@ int dbconvert(int argc, char *argv[])
     }
 
     XFREE(path);
-    exit(EXIT_SUCCESS);
+    exit(written ? EXIT_SUCCESS : EXIT_FAILURE);
 }
 
 /*
