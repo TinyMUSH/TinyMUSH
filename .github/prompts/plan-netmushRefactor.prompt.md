@@ -48,6 +48,7 @@ Updated on December 27, 2026, after v4.0.0.1208.
 - All of step 4: the check of the functions of the game
 - All of step 5: the names of the files, the split headers, the private functions
 - All of step 6: the reading of the whole source
+- After the steps: the passwords of `create`, `@password` and the guests are calculated in the thread of the logins, and the modules `mail`, `comsys` and `api` are read, as in step 6
 
 **In progress:** nothing. The six steps are finished.
 
@@ -55,7 +56,6 @@ Updated on December 27, 2026, after v4.0.0.1208.
 
 | Subject | State |
 |---|---|
-| Reading of the modules `mail`, `comsys` and `api`, as in step 6: about 9,500 lines | not started; they were only tested |
 | `db_sql` module, not updated for more than 15 years | a project of its own, later |
 | 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
 | `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change | only when there is a need |
