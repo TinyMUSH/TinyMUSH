@@ -8024,6 +8024,45 @@ def test_exit_teleported_to_its_place(new_server, checks):
     client.close()
 
 
+def test_user_functions(new_server, checks):
+    """@function: the functions that it makes can be called, with each switch."""
+    server = new_server("userfunctions")
+    wizard, joe = players(server, "Joe")
+    wizard.run("@create Box")
+    wizard.run("&FOO Box=Zero - %0, One - %1")
+    wizard.run("&BAR Box=Zero - [s(%0)]")
+    wizard.run("&REG Box=<%q0>[setq(0,new)]")
+    wizard.run("&WHO Box=%!")
+
+    for command in ("@function foo_eval=Box/FOO", "@function/noeval Foo_NoEval=Box/FOO", "@function/noeval BAR_NOEVAL=Box/BAR", "@function reg=Box/REG",
+            "@function/preserve regkept=Box/REG", "@function/private regnone=Box/REG", "@function asme=Box/WHO", "@function/privileged asbox=Box/WHO"):
+        found = wizard.run(command)
+        checks.check(command, "defined." in found, found)
+
+    box = wizard.run("think \\<[num(Box)]\\>").split("<")[1].split(">")[0]
+    for name, expression, expected in (
+        ("evaluated arguments", "foo_eval(add(1,2),sub(5,4))", "Zero - 3, One - 1"),
+        ("arguments as they are", "foo_noeval(add(1,2),sub(5,4))", "Zero - add(1,2), One - sub(5,4)"),
+        ("evaluated by s()", "bar_noeval([add(1,2)])", "Zero - 3"),
+        ("capital letters", "FOO_EVAL(a,b)", "Zero - a, One - b"),
+        ("registers", "[setq(0,old)][reg()]%q0", "<old>new"),
+        ("registers kept", "[setq(0,old)][regkept()]%q0", "<old>old"),
+        ("registers apart", "[setq(0,old)][regnone()]%q0", "<>old"),
+        ("privileged", "asbox()", box),
+    ):
+        found = wizard.run(f"think {expression}")
+        checks.check(name, expected in found, found)
+
+    checks.check("called by another player", "Zero - x, One - y" in joe.run("think foo_eval(x,y)"))
+    checks.check("as this player", box not in joe.run("think asme()") and "#" in joe.run("think asme()"))
+    checks.check("list", "BAR_NOEVAL: " + box + "/BAR" in wizard.run("@function/list bar_noeval"), wizard.run("@function/list bar_noeval"))
+    wizard.run("@function foo_eval=Box/WHO")
+    checks.check("defined again", "Zero" not in joe.run("think foo_eval(x,y)"))
+    checks.check("name of a built-in function", "already defined" in wizard.run("@function add=Box/FOO"))
+    wizard.close()
+    joe.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -8080,6 +8119,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "userfunctions": test_user_functions,
     "exitstays": test_exit_teleported_to_its_place,
     "replaceddatabase": test_replaced_database,
     "damagedrecord": test_damaged_record,

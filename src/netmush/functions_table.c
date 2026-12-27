@@ -52,6 +52,19 @@ void init_functab(void)
 }
 
 /**
+ * @brief Name of the attribute of a user function
+ *
+ * @param ufp User function
+ * @return Its name, also when the attribute no longer exists
+ */
+static const char *ufun_attr_name(UFUN *ufp)
+{
+    ATTR *ap = atr_num(ufp->atr);
+
+    return ap ? ap->name : "(deleted attribute)";
+}
+
+/**
  * @brief Add a function
  *
  * @param player DBref of player
@@ -78,19 +91,19 @@ void do_function(dbref player, dbref cause, int key, char *fname, char *target)
         {
             /**
              * Make it case-insensitive, and look it up.
-             * Note: UFUN names stored lowercase for consistent lookup.
+             * The evaluator looks for the names in capital letters.
              *
              */
             for (bp = fname; *bp; bp++)
             {
-                *bp = tolower(*bp);
+                *bp = toupper(*bp);
             }
 
             ufp = (UFUN *)hashfind(fname, &mushstate.ufunc_htab);
 
             if (ufp)
             {
-                notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s: #%d/%s", ufp->name, ufp->obj, ((ATTR *)atr_num(ufp->atr))->name);
+                notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s: #%d/%s", ufp->name, ufp->obj, ufun_attr_name(ufp));
             }
             else
             {
@@ -106,24 +119,21 @@ void do_function(dbref player, dbref cause, int key, char *fname, char *target)
          */
         for (ufp = (UFUN *)hash_firstentry(&mushstate.ufunc_htab); ufp != NULL; ufp = (UFUN *)hash_nextentry(&mushstate.ufunc_htab))
         {
-            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s: #%d/%s", ufp->name, ufp->obj, ((ATTR *)atr_num(ufp->atr))->name);
+            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s: #%d/%s", ufp->name, ufp->obj, ufun_attr_name(ufp));
         }
 
         return;
     }
 
     /**
-     * Make a local uppercase copy of the function name for builtin check
+     * Make a local uppercase copy of the function name
      *
      */
     bp = np = XMALLOC(SBUF_SIZE, "np");
     XSAFESBSTR(fname, np, &bp);
     *bp = '\0';
 
-    char *np_upper = XMALLOC(SBUF_SIZE, "np_upper");
-    XSTRCPY(np_upper, np);
-
-    for (bp = np_upper; *bp; bp++)
+    for (bp = np; *bp; bp++)
     {
         *bp = toupper(*bp);
     }
@@ -132,22 +142,11 @@ void do_function(dbref player, dbref cause, int key, char *fname, char *target)
      * Verify that the function doesn't exist in the builtin table
      *
      */
-    if (hashfind(np_upper, &mushstate.func_htab) != NULL)
+    if (hashfind(np, &mushstate.func_htab) != NULL)
     {
         notify_quiet(player, "Function already defined in builtin function table.");
-        XFREE(np_upper);
         XFREE(np);
         return;
-    }
-
-    XFREE(np_upper);
-
-    /**
-     * Normalize to lowercase for UFUN hash lookups
-     */
-    for (bp = np; *bp; bp++)
-    {
-        *bp = tolower(*bp);
     }
 
     /**
@@ -215,19 +214,19 @@ void do_function(dbref player, dbref cause, int key, char *fname, char *target)
     {
         ufp = (UFUN *)XMALLOC(sizeof(UFUN), "ufp");
         ufp->name = XSTRDUP(np, "ufp->name");
-
-        /**
-         * Store name in lowercase for case-insensitive lookup consistency.
-         */
-        for (bp = (char *)ufp->name; *bp; bp++)
-        {
-            *bp = tolower(*bp);
-        }
-
         ufp->obj = obj;
         ufp->atr = atr;
         ufp->perms = CA_PUBLIC;
         ufp->next = NULL;
+
+        if (hashadd(np, (int *)ufp, &mushstate.ufunc_htab, 0))
+        {
+            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "Function %s not defined.", fname);
+            XFREE(ufp->name);
+            XFREE(ufp);
+            XFREE(np);
+            return;
+        }
 
         /**
          * Append to tail for O(1) insertion.
@@ -241,18 +240,6 @@ void do_function(dbref player, dbref cause, int key, char *fname, char *target)
         {
             ufun_tail->next = ufp;
             ufun_tail = ufp;
-        }
-
-        /**
-         * Add to hash table (np already lowercase).
-         */
-        if (hashadd(np, (int *)ufp, &mushstate.ufunc_htab, 0))
-        {
-            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "Function %s not defined.", fname);
-            XFREE(ufp->name);
-            XFREE(ufp);
-            XFREE(np);
-            return;
         }
     }
 
@@ -354,7 +341,7 @@ void list_functable(dbref player)
  */
 static void helper_list_funcaccess(dbref player, FUN *fp)
 {
-    char *buff = XMALLOC(SBUF_SIZE, "list_funcaccess");
+    char *buff = XMALLOC(LBUF_SIZE, "list_funcaccess");
     char *bp = NULL;
 
     while (fp->name)
