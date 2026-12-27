@@ -476,7 +476,7 @@ void display_flagtab(dbref player)
 {
     char *buf;
     FLAGENT *fp;
-    buf = XMALLOC(LBUF_SIZE, "buf");
+    buf = XTEXT(LBUF_SIZE, "buf");
     XSTRCPY(buf, "Flags:");
 
     for (fp = gen_flags; fp->flagname; fp++)
@@ -618,7 +618,7 @@ char *decode_flags(dbref player, FLAGSET flagset)
     FLAG fv;
 
     /* A flag set has no type: the caller writes its letter */
-    buf = XMALLOC(SBUF_SIZE, "bp");
+    buf = XTEXT(MBUF_SIZE, "bp");
 
     for (fp = gen_flags; fp->flagname; fp++)
     {
@@ -675,7 +675,7 @@ char *unparse_flags(dbref player, dbref thing)
         return XSTRDUP("#-2 ERROR", "buf");
     }
 
-    buf = XMALLOC(SBUF_SIZE, "s");
+    buf = XTEXT(MBUF_SIZE, "s");
 
     flagword = Flags(thing);
     flag2word = Flags2(thing);
@@ -759,23 +759,23 @@ int has_flag(dbref player, dbref it, char *flagname)
     fp = find_flag(it, flagname);
 
     if (fp == NULL)
-    { /* find_flag() uppercases the string */
-        if (!strcmp(flagname, "PLAYER"))
+    {
+        if (!strcasecmp(flagname, "PLAYER"))
         {
             return isPlayer(it);
         }
 
-        if (!strcmp(flagname, "THING"))
+        if (!strcasecmp(flagname, "THING"))
         {
             return isThing(it);
         }
 
-        if (!strcmp(flagname, "ROOM"))
+        if (!strcasecmp(flagname, "ROOM"))
         {
             return isRoom(it);
         }
 
-        if (!strcmp(flagname, "EXIT"))
+        if (!strcasecmp(flagname, "EXIT"))
         {
             return isExit(it);
         }
@@ -842,7 +842,7 @@ char *flag_description(dbref player, dbref target)
     FLAG fv;
 
     otype = Typeof(target);
-    buff = XMALLOC(MBUF_SIZE, "buff");
+    buff = XTEXT(LBUF_SIZE, "buff");
 
     /**
      * Store the header strings and object type
@@ -1164,7 +1164,8 @@ int cf_flag_name(int *vp, char *str, long extra, dbref player, char *cmd)
             return -1;
         }
 
-        *cp = tolower(*cp);
+        /* The names in the table are in uppercase */
+        *cp = toupper(*cp);
     }
 
     if (hashfind(flagstr, &mushstate.flags_htab))
@@ -1172,11 +1173,6 @@ int cf_flag_name(int *vp, char *str, long extra, dbref player, char *cmd)
         XFREE(flagstr);
         cf_log(player, "CNF", "SYNTX", cmd, "Marker flag name in use: %s", namestr);
         return -1;
-    }
-
-    for (cp = flagstr; cp && *cp; cp++)
-    {
-        *cp = toupper(*cp);
     }
 
     /* remove old name binding, if any */

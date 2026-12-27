@@ -123,7 +123,7 @@ char *master_attr(dbref player, dbref thing, int what, char **sargs, int nsargs,
 	switch (what)
 	{
 	case A_LEXITS_FMT:
-		list = XMALLOC(LBUF_SIZE, "list");
+		list = XTEXT(LBUF_SIZE, "list");
 		bb_p = lp = list;
 		is_ok = Darkened(player, thing);
 
@@ -154,7 +154,7 @@ char *master_attr(dbref player, dbref thing, int what, char **sargs, int nsargs,
 		break;
 
 	case A_LCON_FMT:
-		list = XMALLOC(LBUF_SIZE, "list");
+		list = XTEXT(LBUF_SIZE, "list");
 		bb_p = lp = list;
 		is_ok = Sees_Always(player, thing);
 
@@ -186,7 +186,7 @@ char *master_attr(dbref player, dbref thing, int what, char **sargs, int nsargs,
 	 * Go do it.
 	 */
 	preserve = save_global_regs("master_attr_save");
-	buff = bp = XMALLOC(LBUF_SIZE, "bp");
+	buff = bp = XTEXT(LBUF_SIZE, "bp");
 
 	if (has_m)
 	{
@@ -195,7 +195,7 @@ char *master_attr(dbref player, dbref thing, int what, char **sargs, int nsargs,
 		if (has_d)
 		{
 			sp = d;
-			tbuf = tp = XMALLOC(LBUF_SIZE, "tp");
+			tbuf = tp = XTEXT(LBUF_SIZE, "tp");
 			eval_expression_string(tbuf, &tp, thing, player, player, EV_EVAL | EV_FIGNORE | EV_TOP, &sp, ((list == NULL) ? sargs : &list), is_ok);
 			eval_expression_string(buff, &bp, thing, player, player, EV_EVAL | EV_FIGNORE | EV_TOP, &str, &tbuf, 1);
 			XFREE(tbuf);
@@ -350,7 +350,7 @@ void did_it(dbref player, dbref thing, int what, const char *def, int owhat, con
 		{
 			need_pres = 1;
 			preserve = save_global_regs("did_it_save");
-			buff = bp = XMALLOC(LBUF_SIZE, "bp");
+			buff = bp = XTEXT(LBUF_SIZE, "bp");
 
 			if (has_m)
 			{
@@ -359,7 +359,7 @@ void did_it(dbref player, dbref thing, int what, const char *def, int owhat, con
 				if (has_d)
 				{
 					sp = d;
-					tbuf = tp = XMALLOC(LBUF_SIZE, "tp");
+					tbuf = tp = XTEXT(LBUF_SIZE, "tp");
 					eval_expression_string(tbuf, &tp, thing, player, player, EV_EVAL | EV_FIGNORE | EV_TOP, &sp, args, nargs);
 					eval_expression_string(buff, &bp, thing, player, player, EV_EVAL | EV_FIGNORE | EV_TOP, &str, &tbuf, 1);
 					XFREE(tbuf);
@@ -452,7 +452,7 @@ void did_it(dbref player, dbref thing, int what, const char *def, int owhat, con
 				preserve = save_global_regs("did_it_save");
 			}
 
-			buff = bp = XMALLOC(LBUF_SIZE, "bp");
+			buff = bp = XTEXT(LBUF_SIZE, "bp");
 
 			if (has_m)
 			{
@@ -461,7 +461,7 @@ void did_it(dbref player, dbref thing, int what, const char *def, int owhat, con
 				if (has_d)
 				{
 					sp = d;
-					tbuf = tp = XMALLOC(LBUF_SIZE, "tp");
+					tbuf = tp = XTEXT(LBUF_SIZE, "tp");
 					eval_expression_string(tbuf, &tp, thing, player, player, EV_EVAL | EV_FIGNORE | EV_TOP, &sp, args, nargs);
 					eval_expression_string(buff, &bp, thing, player, player, EV_EVAL | EV_FIGNORE | EV_TOP, &str, &tbuf, 1);
 					XFREE(tbuf);
@@ -564,7 +564,7 @@ void did_it(dbref player, dbref thing, int what, const char *def, int owhat, con
 
 			if (num > 0)
 			{
-				buff = XMALLOC(LBUF_SIZE, "buff");
+				buff = XTEXT(LBUF_SIZE, "buff");
 				XSPRINTF(buff, "%d", num - 1);
 				atr_add_raw(thing, A_CHARGES, buff);
 				XFREE(buff);

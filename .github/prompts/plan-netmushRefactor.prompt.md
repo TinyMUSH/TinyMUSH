@@ -343,7 +343,7 @@ Read each function of `src/netmush` for bugs, errors and slow code. A function c
 | 1 | `eval_`, `queue_`, `command_` | 156 | done |
 | 2 | `net_`, `conf_` | 161 | done |
 | 3 | `core_`, `player_` | 270 | done |
-| 4 | `object_`, `ansi_` | 211 | to do |
+| 4 | `object_`, `ansi_` | 211 | done |
 | 5 | `cmd_` | 177 | to do |
 | 6 | `db_` | 283 | to do |
 | 7 | `functions_` | 442 | to do |
@@ -358,6 +358,9 @@ What the first phases taught:
 - A number can come after the start of a name by chance: a player called `Guest1` may not be a guest.
 - A loop between two numbers typed by a player must stop at the limits of what it counts.
 - When a command does not find what the player asks for, it must stop there: `@crondel` went on with the whole object.
+- A limit of depth does not limit the work: a search that branches at each level needs a count of its steps too.
+- A list of terms is not a depth. Read it with a loop, or a limit of depth refuses long lists.
+- What a cache keeps for an object must be forgotten when the object is destroyed, because its number is used again.
 - `core_alloc.c` was read before this step (test `rawmemory`).
 
 ## Leave as it is, unless there is a need

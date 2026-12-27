@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1169.
+Last review: December 27, 2026, for v4.0.0.1175.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.1164, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.1169, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -37,8 +37,19 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
+### v4.0.0.1175
+- A lock can have as many terms as its text can hold, as in TinyMUSH 3. It was refused after about a hundred.
+- A lock follows at most 1000 indirections (`@<object>`), with those of the locks that it names. After that, it fails.
+- A name such as `Joe's bag's box` is searched in at most 200 containers.
+- In a place with more than 10,000 objects or exits, the oldest ones can be found by their name again.
+- `hasflag()` accepts the types in lowercase again, as in TinyMUSH 3: `hasflag(me, player)`.
+- An object with many flags shows them all, in `examine`, `flags()` and after its number. They were cut at 63 letters, and at 512 characters.
+- `flag_name` refuses a name that another marker has.
+- An object that took the number of a destroyed player could get the money of that player.
+- The usual commands use about 10% less processor time.
+
 ### v4.0.0.1169
-- `@cron` accepts any number in its times without a delay, and refuses a wrong day of the week.
+- **Security: any player could block the server** ([GHSA-wfjx-35jc-3hxj](https://github.com/TinyMUSH/TinyMUSH/security/advisories/GHSA-wfjx-35jc-3hxj)). `@cron` accepts any number in its times without a delay, and refuses a wrong day of the week.
 - `@crondel <object>` works with a name, as its help says. `@crondel <object>/<attribute>` with an unknown attribute no longer removes all the entries of the object.
 - After a crash with GDBM, the server takes the `.CRASH` file, as with LMDB. It took it for older than the database, and what was made since the last dump was lost.
 - `@logrotate` works when `divert_log` sends two types of events to the same file: the server crashed. Two copies of a log made in the same second are both kept.

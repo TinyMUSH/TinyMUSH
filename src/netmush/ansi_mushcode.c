@@ -252,7 +252,7 @@ char *ansi_to_mushcode(const char *input)
     }
 
     // Allocate output buffer
-    char *output = XMALLOC(LBUF_SIZE, "ansi_to_mushcode");
+    char *output = XTEXT(LBUF_SIZE, "ansi_to_mushcode");
     if (!output)
     {
         XFREE(sequences.text);
@@ -350,7 +350,7 @@ char *convert_mush_to_ansi(const char *input, ColorType type)
         return XSTRDUP(input, "convert_mush_to_ansi");
     }
 
-    char *output = XMALLOC(LBUF_SIZE, "convert_mush_to_ansi");
+    char *output = XTEXT(LBUF_SIZE, "convert_mush_to_ansi");
     if (!output)
     {
         XFREE(seq.text);

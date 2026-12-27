@@ -2587,6 +2587,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   using indirect locks.  If more than this many levels are used, the lock
   fails and the user gets an error message.
 
+  A lock also fails after 1000 indirections in all, including those of the
+  locks that it names.
+
 & log
   Config parameter: log [!]<logoption> [[!]<logoption>]...
   Specifies what types of events are to be logged to the logfile.

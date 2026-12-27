@@ -454,7 +454,7 @@ static void match_list(dbref first, int local)
         return;
     }
 
-    for (; (first != NOTHING) && (Next(first) != first) && (iteration_count < MAX_MATCH_ITERATIONS); first = Next(first), iteration_count++)
+    for (; (first != NOTHING) && (Next(first) != first) && (iteration_count <= mushstate.db_top); first = Next(first), iteration_count++)
     {
         if (first == md.absolute_form)
         {
@@ -485,9 +485,9 @@ static void match_list(dbref first, int local)
     }
 
     /* Log a warning if we hit the iteration cap, indicating a possible cycle/corruption */
-    if (iteration_count >= MAX_MATCH_ITERATIONS)
+    if (iteration_count > mushstate.db_top)
     {
-        log_write(LOG_PROBLEMS, "MAT", "WARN", "match_list reached MAX_MATCH_ITERATIONS at object #%d", first);
+        log_write(LOG_PROBLEMS, "MAT", "WARN", "match_list: the list of contents has a loop at object #%d", first);
     }
 }
 
@@ -565,7 +565,7 @@ static bool match_exit_internal(dbref loc, dbref baseloc, int local)
     {
         key |= VE_BASE_DARK;
     }
-    for (; (exit != NOTHING) && (Next(exit) != exit) && (iteration_count < MAX_MATCH_ITERATIONS); exit = Next(exit), iteration_count++)
+    for (; (exit != NOTHING) && (Next(exit) != exit) && (iteration_count <= mushstate.db_top); exit = Next(exit), iteration_count++)
     {
         if (exit == md.absolute_form)
         {
@@ -590,9 +590,9 @@ static bool match_exit_internal(dbref loc, dbref baseloc, int local)
     }
 
     /* Log a warning if we hit the iteration cap, indicating a possible cycle/corruption */
-    if (iteration_count >= MAX_MATCH_ITERATIONS)
+    if (iteration_count > mushstate.db_top)
     {
-        log_write(LOG_PROBLEMS, "MAT", "WARN", "match_exit_internal reached MAX_MATCH_ITERATIONS at location #%d", loc);
+        log_write(LOG_PROBLEMS, "MAT", "WARN", "match_exit_internal: the list of exits has a loop at location #%d", loc);
     }
     return result;
 }
@@ -872,7 +872,7 @@ void save_match_state(MSTATE *m_state)
 
     if (md.string)
     {
-        m_state->string = XMALLOC(LBUF_SIZE, "m_state->string");
+        m_state->string = XTEXT(LBUF_SIZE, "m_state->string");
         if (m_state->string)
         {
             XSTRCPY(m_state->string, md.string);

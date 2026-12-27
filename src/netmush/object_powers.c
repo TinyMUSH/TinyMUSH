@@ -220,7 +220,7 @@ void display_powertab(dbref player)
     POWERENT *fp;
     int is_wizard, is_god;
 
-    bp = buf = XMALLOC(LBUF_SIZE, "buf");
+    bp = buf = XTEXT(LBUF_SIZE, "buf");
     if (!buf)
     {
         return;

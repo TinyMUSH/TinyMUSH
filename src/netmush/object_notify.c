@@ -47,7 +47,7 @@ static int check_filter(dbref object, dbref player, int filter, const char *msg)
 	if (!(aflags & AF_NOPARSE))
 	{
 		preserve = save_global_regs("check_filter.save");
-		nbuf = dp = XMALLOC(LBUF_SIZE, "dp");
+		nbuf = dp = XTEXT(LBUF_SIZE, "dp");
 		str = buf;
 		eval_expression_string(nbuf, &dp, object, player, player, EV_FIGNORE | EV_EVAL | EV_TOP, &str, (char **)NULL, 0);
 		dp = nbuf;
@@ -124,7 +124,7 @@ static char *add_prefix(dbref object, dbref player, int prefix, const char *msg,
 	else
 	{
 		preserve = save_global_regs("add_prefix_save");
-		nbuf = cp = XMALLOC(LBUF_SIZE, "cp");
+		nbuf = cp = XTEXT(LBUF_SIZE, "cp");
 		str = buf;
 		eval_expression_string(nbuf, &cp, object, player, player, EV_FIGNORE | EV_EVAL | EV_TOP, &str, (char **)NULL, 0);
 		XFREE(buf);
@@ -144,7 +144,7 @@ static char *add_prefix(dbref object, dbref player, int prefix, const char *msg,
 static char *dflt_from_msg(dbref sender, dbref sendloc)
 {
 	char *tp, *tbuff;
-	tp = tbuff = XMALLOC(LBUF_SIZE, "tbuff");
+	tp = tbuff = XTEXT(LBUF_SIZE, "tbuff");
 	XSAFESTRNCAT(tbuff, &tp, (char *)"From ", 5, LBUF_SIZE);
 
 	if (Good_obj(sendloc))
@@ -257,7 +257,7 @@ static char *format_message(const char *format, va_list ap)
 
 	if (format && *format)
 	{
-		msg = XMALLOC(LBUF_SIZE, "msg");
+		msg = XTEXT(LBUF_SIZE, "msg");
 		XVSNPRINTF(msg, LBUF_SIZE, format, ap_copy);
 	}
 	else
@@ -266,7 +266,7 @@ static char *format_message(const char *format, va_list ap)
 
 		if (s)
 		{
-			msg = XMALLOC(LBUF_SIZE, "msg");
+			msg = XTEXT(LBUF_SIZE, "msg");
 			XSTRNCPY(msg, s, LBUF_SIZE - 1);
 		}
 	}
@@ -285,7 +285,7 @@ static char *format_message(const char *format, va_list ap)
  */
 static char *add_nospoof(dbref target, dbref sender, const char *msg)
 {
-	char *buff = XMALLOC(LBUF_SIZE, "msg_ns"), *bp = buff;
+	char *buff = XTEXT(LBUF_SIZE, "msg_ns"), *bp = buff;
 
 	if (Nospoof(target) && (target != sender) && (target != mushstate.curr_enactor) && (target != mushstate.curr_player))
 	{
@@ -329,7 +329,7 @@ static void send_to_player(const NOTICE *notice)
 	}
 	else if (mushconf.have_pueblo && Html(player))
 	{
-		char *escaped = XMALLOC(LBUF_SIZE, "escaped");
+		char *escaped = XTEXT(LBUF_SIZE, "escaped");
 
 		html_escape(notice->msg_ns, escaped, 0);
 		raw_notify(player, NULL, escaped);
@@ -366,7 +366,7 @@ static void send_to_puppet_owner(const NOTICE *notice)
 		return;
 	}
 
-	buff = bp = XMALLOC(LBUF_SIZE, "buff");
+	buff = bp = XTEXT(LBUF_SIZE, "buff");
 	safe_name(puppet, buff, &bp);
 	XSAFESTRNCAT(buff, &bp, "> ", 2, LBUF_SIZE);
 	XSAFELBSTR(notice->msg_ns, buff, &bp);
@@ -806,7 +806,7 @@ void notify_check(dbref target, dbref sender, int key, const char *format, ...)
 void notify_except(dbref loc, dbref player, dbref exception, int flags, const char *format, ...)
 {
 	dbref first;
-	char *msg = XMALLOC(LBUF_SIZE, "msg");
+	char *msg = XTEXT(LBUF_SIZE, "msg");
 	char *s;
 	va_list ap;
 	va_start(ap, format);
@@ -849,7 +849,7 @@ void notify_except(dbref loc, dbref player, dbref exception, int flags, const ch
 void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, const char *format, ...)
 {
 	dbref first;
-	char *msg = XMALLOC(LBUF_SIZE, "msg");
+	char *msg = XTEXT(LBUF_SIZE, "msg");
 	char *s;
 	va_list ap;
 	va_start(ap, format);
@@ -900,7 +900,7 @@ void handle_ears(dbref thing, int could_hear, int can_hear)
 
 	if (could_hear != can_hear)
 	{
-		bp = buff = XMALLOC(LBUF_SIZE, "buff");
+		bp = buff = XTEXT(LBUF_SIZE, "buff");
 
 		if (isExit(thing))
 		{

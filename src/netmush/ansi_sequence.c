@@ -424,7 +424,7 @@ char *translate_string_ansi(const char *str, int type)
 {
     char *buff, *bp;
 
-    bp = buff = XMALLOC(LBUF_SIZE, "buff");
+    bp = buff = XTEXT(LBUF_SIZE, "buff");
 
     if (!str)
     {
@@ -542,6 +542,19 @@ char *translate_string_ansi(const char *str, int type)
     return buff;
 }
 
+/** The text after the sequence of colors that starts here, or NULL if there is none. */
+static const char *sequence_end(const char *p)
+{
+    if (*p != C_ANSI_ESC || *(p + 1) != C_ANSI_CSI)
+    {
+        return NULL;
+    }
+
+    const char *end = strchr(p + 2, 'm');
+
+    return end ? end + 1 : NULL;
+}
+
 /**
  * @brief Remove ANSI escape codes using the ansi_terminal.c parser utilities.
  *
@@ -560,18 +573,15 @@ char *ansi_strip_ansi(const char *str)
     char *buf = XMALLOC(len + 1, "ansi_strip_ansi");
     char *bp = buf;
     const char *p = str;
-    ColorState discard = {0};
 
     while (*p)
     {
-        if (*p == C_ANSI_ESC && *(p + 1) == '[')
+        const char *end = sequence_end(p);
+
+        if (end)
         {
-            const char *cursor = p;
-            if (parse_and_apply_ansi_sequence(&cursor, &discard))
-            {
-                p = cursor;
-                continue;
-            }
+            p = end;
+            continue;
         }
 
         *bp++ = *p++;
@@ -593,18 +603,15 @@ int ansi_strip_ansi_len(const char *str)
 
     int len = 0;
     const char *p = str;
-    ColorState discard = {0};
 
     while (*p)
     {
-        if (*p == C_ANSI_ESC && *(p + 1) == '[')
+        const char *end = sequence_end(p);
+
+        if (end)
         {
-            const char *cursor = p;
-            if (parse_and_apply_ansi_sequence(&cursor, &discard))
-            {
-                p = cursor;
-                continue;
-            }
+            p = end;
+            continue;
         }
 
         ++len;
@@ -634,11 +641,11 @@ int ansi_map_states_colorstate(const char *s, ColorState **states, char **stripp
     const char *p;
     ColorState current_state = {0};
     int n = 0;
-    const int map_cap = HBUF_SIZE - 1;
     const int strip_cap = LBUF_SIZE - 1;
-    
-    color_states = (ColorState *)XCALLOC(HBUF_SIZE, sizeof(ColorState), "ansi_map_states_colorstate_states");
-    text = XMALLOC(LBUF_SIZE, "ansi_map_states_colorstate_stripped");
+
+    // One state for each character, and one for the end
+    color_states = (ColorState *)XCALLOC((s ? strnlen(s, strip_cap) : 0) + 1, sizeof(ColorState), "ansi_map_states_colorstate_states");
+    text = XTEXT(LBUF_SIZE, "ansi_map_states_colorstate_stripped");
     
     if (!s || !*s)
     {
@@ -650,7 +657,7 @@ int ansi_map_states_colorstate(const char *s, ColorState **states, char **stripp
     }
 
     p = s;
-    while (*p && n < map_cap && n < strip_cap)
+    while (*p && n < strip_cap)
     {
         // Parse ANSI sequence and update current_state
         if (*p != C_ANSI_ESC || !parse_and_apply_ansi_sequence(&p, &current_state))

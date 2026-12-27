@@ -488,7 +488,7 @@ void destroy_obj(dbref player, dbref obj)
 		{
 			if (owner == obj)
 			{
-				notify_check(owner, owner, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Destroyed. %s(#%d)", Name(obj), obj);
+				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Destroyed. %s(#%d)", Name(obj), obj);
 			}
 			else
 			{
@@ -504,6 +504,7 @@ void destroy_obj(dbref player, dbref obj)
 		}
 	}
 
+	pcache_forget(obj);
 	atr_free(obj);
 	s_Name(obj, NULL);
 	s_Flags(obj, (TYPE_GARBAGE | GOING));
