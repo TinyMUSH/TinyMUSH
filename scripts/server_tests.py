@@ -1452,6 +1452,49 @@ def test_grouped_commits(new_server, checks):
     server.stop()
 
 
+def test_other_lmdb(new_server, checks):
+    """A database of LMDB 0.9 for a server with LMDB 1.0, or the opposite: the log explains it."""
+    server = new_server("main")
+    client = god(server)
+    client.run("&note me=kept")
+    client.run("@dump/flatfile")
+    client.close()
+    server.stop()
+    files = glob.glob(os.path.join(server.dir, "db", "*.lmdb", "data.mdb"))
+
+    if not files:
+        checks.check("GDBM: nothing to test", True)
+        return
+
+    data = Path(files[0])
+    good = data.read_bytes()
+    magic = (0xBEEFC0DE).to_bytes(4, sys.byteorder)
+    recent = good[24:28] == magic  # The magic number and the version of the file are later in LMDB 1.0
+    place, version, name = (16, 1, "0.9") if recent else (24, 3, "1.0")
+    other = bytes(place) + magic + version.to_bytes(4, sys.byteorder) + bytes(16384 - place - 8)
+    explained = f"This database was written by LMDB {name}"
+
+    data.write_bytes(other)
+    checks.check("refused", server.refuses_to_start([]))
+    output = os.path.join(server.dir, "output.log")
+    checks.check("explained", read_file(output).count(explained) == 1)
+    checks.check("not changed", data.read_bytes() == other)
+
+    # Damaged, but not from another version
+    data.write_bytes(bytes(8192) + good[8192:])
+    checks.check("damaged: refused", server.refuses_to_start([]))
+    checks.check("damaged: no wrong reason", read_file(output).count("This database was written by") == 1)
+
+    # What the log says to do
+    data.write_bytes(other)
+    data.parent.rename(server.dir + "/old.lmdb")
+    server.start(["--load-flatfile", glob.glob(os.path.join(server.dir, "**", "netmush.db.FLAT"), recursive=True)[0]])
+    client = god(server)
+    checks.check("loaded from the flatfile", "<kept>" in client.run("think <[get(me/note)]>"))
+    client.close()
+    server.stop()
+
+
 def test_saved_objects(new_server, checks):
     """A server that is killed keeps the objects, the flags and the names of attributes, not only the attributes."""
     server = new_server("saved", start=False)
@@ -6986,6 +7029,7 @@ TESTS = {
     "functionlimits": test_function_limits,
     "asbefore": test_functions_as_before,
     "groupedcommits": test_grouped_commits,
+    "otherlmdb": test_other_lmdb,
     "savedobjects": test_saved_objects,
     "savedmodules": test_saved_modules,
     "smalldefects": test_small_defects,
