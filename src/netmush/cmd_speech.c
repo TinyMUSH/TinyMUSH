@@ -1017,6 +1017,7 @@ void do_pemit_list(dbref player, char *list, const char *message, int do_content
 	char *p, *tokst;
 	dbref who;
 	int ok_to_do;
+	int nseen = mushstate.db_top; /* The softcode run by a message may create objects */
 	char *seen;
 
 	if (!message || !*message || !list || !*list)
@@ -1024,7 +1025,7 @@ void do_pemit_list(dbref player, char *list, const char *message, int do_content
 		return;
 	}
 
-	seen = (char *)XCALLOC(mushstate.db_top + 1, sizeof(char), "pemit_seen");
+	seen = (char *)XCALLOC(nseen, sizeof(char), "pemit_seen");
 
 	for (p = strtok_r(list, " ", &tokst); p != NULL; p = strtok_r(NULL, " ", &tokst))
 	{
@@ -1048,9 +1049,15 @@ void do_pemit_list(dbref player, char *list, const char *message, int do_content
 				continue;
 			}
 
-			if ((who < 0) || (who > mushstate.db_top))
+			if (who >= nseen)
 			{
-				continue;
+				int n = mushstate.db_top;
+				char *larger = (char *)XCALLOC(n, sizeof(char), "pemit_seen");
+
+				XMEMCPY(larger, seen, nseen);
+				XFREE(seen);
+				seen = larger;
+				nseen = n;
 			}
 
 			/*

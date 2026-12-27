@@ -7583,6 +7583,23 @@ def test_crowded_room(new_server, checks):
     checks.check("the oldest object", re.search(r"<#\d+>", client.run("think <[num(First)]>")) is not None)
 
 
+def test_emit_to_new(new_server, checks):
+    """@pemit/list to objects that the softcode run by its first message created."""
+    server = new_server("emittonew")
+    client = god(server)
+    client.run("@create Radio")
+    client.run("@set Radio=audible")
+    client.run("drop Radio")
+    client.run("@filter Radio=[iter(lnum(300),create(Part,10))]nomatch")
+    top = int(re.search(r"contains (\d+)", client.run("@stats")).group(1))
+    targets = " ".join(f"#{n}" for n in range(top, top + 290))
+    checks.check("message", "hello" in client.run(f"@pemit/list/contents Radio {targets}=hello"))
+    count = int(re.search(r"contains (\d+)", client.run("@stats")).group(1))
+    checks.check("the objects were created", count >= top + 300, str(count))
+    answer = client.run("@pemit/list me me #1=once")
+    checks.check("each object hears once", answer.count("once") == 1, repr(answer[-100:]))
+
+
 TESTS = {
     "escapes": test_escapes,
     "colornumbers": test_color_numbers,
@@ -7622,6 +7639,7 @@ TESTS = {
     "flaglists": test_flag_lists,
     "reusednumbers": test_reused_numbers,
     "crowdedroom": test_crowded_room,
+    "emittonew": test_emit_to_new,
     "sharedlogs": test_shared_logs,
     "manyincludes": test_many_includes,
     "crashrecovery": test_crash_recovery,
