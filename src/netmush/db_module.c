@@ -1,7 +1,7 @@
 /**
  * @file db_module.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Files of the modules: opening, safe replacement, copy of a damaged file
+ * @brief Files of the modules: opening, safe replacement, copy of a damaged file, flatfiles
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -19,8 +19,13 @@
 #include "prototypes.h"
 
 #include <stdbool.h>
+#include <stdint.h>
+#include <dlfcn.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -132,4 +137,394 @@ void db_module_keep_damaged(const char *modname)
 	XFREE(buff);
 	XFREE(copyname);
 	XFREE(filename);
+}
+
+/*
+ * Flatfile of a module: a header in ASCII with one "name value" per line, the
+ * file of the module as it is in db/, and a last line with the size and the
+ * CRC-32 of all that precedes it. The header names the flatfile of the game
+ * written at the same time, because mail and channels contain object numbers.
+ *
+ * +TINYMUSH-MODULE 1
+ * module mail
+ * ...
+ * +DATA
+ * (content)
+ * +END 1234 89abcdef
+ */
+#define FLAT_MAGIC "+TINYMUSH-MODULE "
+#define FLAT_FORMAT 1
+#define FLAT_CHARSET "legacy" /* Bytes as they are. A future server can also write utf-8 */
+
+typedef struct
+{
+	long long start; /*!< First byte of the content */
+	long long end;	 /*!< First byte after it */
+	long long game_size;
+	uint32_t game_crc;
+} FLAT_INFO;
+
+/**
+ * @brief Compute the CRC-32 of the first bytes of a file
+ *
+ * @param f    File
+ * @param size Number of bytes, or -1 for the whole file
+ * @param crc  Result
+ * @return Number of bytes read, or -1 after an error
+ */
+static long long file_crc(FILE *f, long long size, uint32_t *crc)
+{
+	static uint32_t table[256];
+	char *buff = XMALLOC(LBUF_SIZE, "buff");
+	long long done = 0;
+	size_t got = 0;
+	uint32_t value = 0xffffffffU;
+
+	if (!table[1])
+	{
+		for (uint32_t i = 0; i < 256; i++)
+		{
+			uint32_t c = i;
+
+			for (int bit = 0; bit < 8; bit++)
+			{
+				c = (c & 1) ? (c >> 1) ^ 0xedb88320U : c >> 1;
+			}
+
+			table[i] = c;
+		}
+	}
+
+	rewind(f);
+
+	while ((size < 0 || done < size) && (got = fread(buff, 1, (size < 0 || size - done > LBUF_SIZE) ? LBUF_SIZE : (size_t)(size - done), f)) > 0)
+	{
+		for (size_t i = 0; i < got; i++)
+		{
+			value = table[(value ^ (unsigned char)buff[i]) & 0xff] ^ (value >> 8);
+		}
+
+		done += got;
+	}
+
+	*crc = value ^ 0xffffffffU;
+	XFREE(buff);
+	return ferror(f) ? -1 : done;
+}
+
+/**
+ * @brief Open a file to read it. A device or a pipe, which can have no end, is refused.
+ */
+static FILE *open_regular(const char *path)
+{
+	struct stat st;
+
+	if (stat(path, &st) != 0)
+	{
+		return NULL;
+	}
+
+	if (!S_ISREG(st.st_mode))
+	{
+		errno = EINVAL;
+		return NULL;
+	}
+
+	return fopen(path, "rb");
+}
+
+/**
+ * @brief Compute the size and the CRC-32 of a file
+ *
+ * @param path Path of the file
+ * @param crc  Result
+ * @return Size, or -1 if the file cannot be read
+ */
+static long long path_crc(const char *path, uint32_t *crc)
+{
+	FILE *f = open_regular(path);
+	long long size = -1;
+
+	if (f != NULL)
+	{
+		size = file_crc(f, -1, crc);
+		fclose(f);
+	}
+
+	return size;
+}
+
+/**
+ * @brief Path of the flatfile of a module, in the directory of the flatfile of the game
+ */
+static char *flat_path(const MODULE *mp, const char *gamefile)
+{
+	const char *slash = strrchr(gamefile, '/');
+	int len = slash ? (int)(slash - gamefile) : 1;
+
+	return XASPRINTF("path", "%.*s/%s_mod_%s.FLAT", len, slash ? gamefile : ".", mushconf.mush_shortname, mp->modname);
+}
+
+/**
+ * @brief Write the header of the flatfile of a module
+ */
+static void write_flat_header(FILE *f, MODULE *mp, long long game_size, uint32_t game_crc)
+{
+	char *symbol = XASPRINTF("symbol", "mod_%s_version", mp->modname);
+	MODVER *version = (MODVER *)dlsym(mp->handle, symbol);
+	char date[32];
+	time_t now = time(NULL);
+	struct tm utc;
+
+	gmtime_r(&now, &utc);
+	strftime(date, sizeof(date), "%Y-%m-%dT%H:%M:%SZ", &utc);
+	fprintf(f, "%s%d\n", FLAT_MAGIC, FLAT_FORMAT);
+	fprintf(f, "module %s\n", mp->modname);
+	fprintf(f, "module-version %s\n", (version && version->version) ? version->version : "unknown");
+	fprintf(f, "server %s\n", mushstate.version.versioninfo);
+	fprintf(f, "date %s\n", date);
+	fprintf(f, "charset %s\n", FLAT_CHARSET);
+	fprintf(f, "objects %d\n", mushstate.db_top);
+	fprintf(f, "game-flatfile %lld %08x\n", game_size, (unsigned int)game_crc);
+	fprintf(f, "+DATA\n");
+	XFREE(symbol);
+}
+
+/**
+ * @brief Write the flatfile of a module, next to the flatfile of the game that was just written
+ *
+ * @param mp       Module
+ * @param gamefile Path of the flatfile of the game
+ * @return Path of the file, or NULL after an error. The caller frees it.
+ */
+char *db_module_flat_write(MODULE *mp, const char *gamefile)
+{
+	char *path = flat_path(mp, gamefile);
+	char *newname = XASPRINTF("newname", "%s.new", path);
+	uint32_t crc = 0, game_crc = 0;
+	long long size = -1, game_size = path_crc(gamefile, &game_crc);
+	FILE *f = (game_size < 0) ? NULL : db_module_flatfile(newname, true);
+	bool ok = false;
+
+	if (f != NULL)
+	{
+		write_flat_header(f, mp, game_size, game_crc);
+		(*mp->dump_database)(f);
+
+		if (fflush(f) == 0 && !ferror(f) && (size = path_crc(newname, &crc)) >= 0)
+		{
+			fprintf(f, "+END %lld %08x\n", size, (unsigned int)crc);
+			ok = (fflush(f) == 0) && !ferror(f) && (fsync(fileno(f)) == 0);
+		}
+
+		tf_fclose(f);
+	}
+
+	if (!ok || rename(newname, path) < 0)
+	{
+		log_perror("DMP", "FAIL", "Writing module flatfile", path);
+		unlink(newname);
+		XFREE(path);
+		path = NULL;
+	}
+
+	XFREE(newname);
+	return path;
+}
+
+/**
+ * @brief Read the header of the flatfile of a module, and check the whole file
+ *
+ * @param f       File
+ * @param modname Name of the module
+ * @param info    What the file says
+ * @return NULL if the file is good, or what is wrong
+ */
+static const char *read_flat(FILE *f, const char *modname, FLAT_INFO *info)
+{
+	char line[SBUF_SIZE * 8], last[SBUF_SIZE], *end = NULL, *found = NULL;
+	bool module = false, charset = false, game = false, data = false;
+	unsigned int crc = 0, expected = 0;
+	uint32_t computed = 0;
+	long long size = 0, tail = 0;
+	size_t got = 0;
+
+	/* The last line */
+	if (fseeko(f, 0, SEEK_END) != 0 || (size = ftello(f)) < 0)
+	{
+		return "it cannot be read";
+	}
+
+	tail = (size > (long long)sizeof(last) - 1) ? size - (long long)sizeof(last) + 1 : 0;
+	fseeko(f, tail, SEEK_SET);
+	got = fread(last, 1, sizeof(last) - 1, f);
+	last[got] = '\0';
+
+	for (size_t i = 0; i + 5 <= got; i++)
+	{
+		if (!memcmp(last + i, "+END ", 5))
+		{
+			end = last + i;
+		}
+	}
+
+	if (!end || got == 0 || last[got - 1] != '\n' || sscanf(end, "+END %lld %8x", &info->end, &expected) != 2 || info->end != tail + (end - last))
+	{
+		return "it is not complete";
+	}
+
+	if (file_crc(f, info->end, &computed) != info->end || computed != expected)
+	{
+		return "its content is damaged";
+	}
+
+	/* The header */
+	rewind(f);
+
+	if (!fgets(line, sizeof(line), f) || strncmp(line, FLAT_MAGIC, strlen(FLAT_MAGIC)))
+	{
+		return "it is not the flatfile of a module";
+	}
+
+	if (atoi(line + strlen(FLAT_MAGIC)) != FLAT_FORMAT)
+	{
+		return "this server does not know this version of the format";
+	}
+
+	while (!data && fgets(line, sizeof(line), f) && (found = strchr(line, '\n')) != NULL)
+	{
+		*found = '\0';
+
+		if (!strcmp(line, "+DATA"))
+		{
+			data = true;
+		}
+		else if (!strncmp(line, "module ", 7))
+		{
+			module = !strcmp(line + 7, modname);
+		}
+		else if (!strncmp(line, "charset ", 8))
+		{
+			charset = !strcmp(line + 8, FLAT_CHARSET);
+		}
+		else if (!strncmp(line, "game-flatfile ", 14))
+		{
+			game = (sscanf(line + 14, "%lld %8x", &info->game_size, &crc) == 2);
+			info->game_crc = crc;
+		}
+	}
+
+	info->start = ftello(f);
+
+	if (!data || !game || info->start > info->end)
+	{
+		return "its header is not complete";
+	}
+
+	if (!module)
+	{
+		return "it belongs to another module";
+	}
+
+	return charset ? NULL : "this server does not know its character set";
+}
+
+/**
+ * @brief Put the content of the flatfile of a module in its file, in db/. The previous file is kept with .old
+ */
+static bool install_flat(MODULE *mp, FILE *in, const FLAT_INFO *info)
+{
+	char *filename = XASPRINTF("filename", "%s/%s_mod_%s.db", mushconf.dbhome, mushconf.mush_shortname, mp->modname);
+	char *newname = XASPRINTF("newname", "%s.new", filename);
+	char *oldname = XASPRINTF("oldname", "%s.old", filename);
+	char *buff = XMALLOC(LBUF_SIZE, "buff");
+	long long left = info->end - info->start;
+	FILE *out = db_module_flatfile(newname, true);
+	bool ok = (out != NULL) && fseeko(in, info->start, SEEK_SET) == 0;
+
+	while (ok && left > 0)
+	{
+		size_t want = (left > LBUF_SIZE) ? LBUF_SIZE : (size_t)left;
+
+		ok = fread(buff, 1, want, in) == want && fwrite(buff, 1, want, out) == want;
+		left -= want;
+	}
+
+	if (out != NULL)
+	{
+		ok = ok && (fflush(out) == 0) && (fsync(fileno(out)) == 0);
+		tf_fclose(out);
+	}
+
+	ok = ok && (rename(filename, oldname) == 0 || errno == ENOENT) && rename(newname, filename) == 0;
+
+	if (!ok)
+	{
+		log_perror("INI", "FAIL", "Writing module file", filename);
+		unlink(newname);
+	}
+
+	XFREE(buff);
+	XFREE(oldname);
+	XFREE(newname);
+	XFREE(filename);
+	return ok;
+}
+
+/**
+ * @brief Check or load the flatfiles of the modules that are next to the flatfile of the game
+ *
+ * @param gamefile Path of the flatfile of the game
+ * @param force    Accept the files written with another flatfile of the game
+ * @param install  Load them, instead of only checking them
+ * @return false if a file is refused
+ */
+bool db_module_flat_load(const char *gamefile, bool force, bool install)
+{
+	uint32_t game_crc = 0;
+	long long game_size = path_crc(gamefile, &game_crc);
+	bool ok = true;
+
+	for (MODULE *mp = mushstate.modules_list; mp != NULL; mp = mp->next)
+	{
+		FLAT_INFO info = {0};
+		const char *wrong = NULL;
+		char *path = mp->dump_database ? flat_path(mp, gamefile) : NULL;
+		FILE *f = path ? open_regular(path) : NULL;
+
+		if (f != NULL)
+		{
+			wrong = read_flat(f, mp->modname, &info);
+
+			if (!wrong && !force && !install && (info.game_size != game_size || info.game_crc != game_crc))
+			{
+				wrong = "it was not written with this flatfile of the game, so its object numbers can be wrong. To load it anyway, add --modules force";
+			}
+
+			if (wrong)
+			{
+				log_write(LOG_ALWAYS, "INI", "FATAL", "Refused module flatfile %s: %s", path, wrong);
+				ok = false;
+			}
+			else if (install)
+			{
+				ok = install_flat(mp, f, &info) && ok;
+			}
+
+			fclose(f);
+		}
+		else if (path && errno != ENOENT)
+		{
+			log_perror("INI", "FATAL", "Opening module flatfile", path);
+			ok = false;
+		}
+		else if (path && !install)
+		{
+			log_write(LOG_ALWAYS, "INI", "LOAD", "There is no %s: module %s keeps its present data", path, mp->modname);
+		}
+
+		XFREE(path);
+	}
+
+	return ok;
 }

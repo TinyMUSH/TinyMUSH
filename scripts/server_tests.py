@@ -20,6 +20,7 @@ Tests:
     connections  connections closed by QUIT, @boot or a piped command
     limit        more connections than the server can handle
     flatfile     --load-flatfile with good, missing, invalid and truncated files
+    moduleflatfiles  flatfiles of the mail and the channels
     formats      text with printf() conversions, on channels and elsewhere
     startup      options, wrong settings, files and logs when the server starts
     fulldisk     a write error of GDBM, and what the server advises after it
@@ -79,7 +80,9 @@ import sys
 import tempfile
 import threading
 import time
+import zlib
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from tinymush_client import ApiError, TinyMUSH
 
@@ -2850,6 +2853,137 @@ def test_flatfile(new_server, checks):
         checks.check(f"{name}: database intact", "v=precious" in client.run("think v=[get(num(Old7)/NOTE)]"))
         client.close()
         server.stop()
+
+
+def test_module_flatfiles(new_server, checks):
+    """The flatfiles of the mail and of the channels: written with that of the game, checked, then loaded with it."""
+    names = ("netmush.db.FLAT", "netmush_mod_mail.FLAT", "netmush_mod_comsys.FLAT")
+    ending = re.compile(rb"\+END \d+ [0-9a-f]{8}\n\Z")
+
+    def content(server):
+        client = god(server)
+        found = client.run("@mail 1") + client.run("@clist")
+        client.close()
+        return "Hello from the mail" in found, "Restored" in found, "Before" in found
+
+    def signed(data):
+        data = ending.sub(b"", data)
+        return data + b"+END %d %08x\n" % (len(data), zlib.crc32(data))
+
+    source = new_server("source")
+    client = god(source)
+    client.run("@ccreate Restored")
+    client.run("@mail/quick me/Greetings=Hello from the mail")
+    client.run("&NOTE me=text")
+    client.run("@dump/flatfile")
+    folder = os.path.join(source.dir, "backups")
+    wait_for(lambda: os.path.exists(os.path.join(folder, names[2])))
+    client.close()
+    source.stop()
+    checks.check("the three files", all(os.path.exists(os.path.join(folder, name)) for name in names), repr(os.listdir(folder)))
+
+    if len(checks.failed):
+        return
+
+    files = {name: Path(folder, name).read_bytes() for name in names}
+    mail = files[names[1]]
+    header = mail.split(b"+DATA\n")[0].decode("ascii").splitlines()
+    fields = dict(line.split(" ", 1) for line in header[1:])
+    checks.check("header", header[0] == "+TINYMUSH-MODULE 1" and fields["module"] == "mail" and fields["charset"] == "legacy" and fields["objects"] == "2"
+                 and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", fields["date"]) and "4.0" in fields["server"], repr(header))
+    checks.check("flatfile of the game named", fields["game-flatfile"] == f"{len(files[names[0]])} {zlib.crc32(files[names[0]]):08x}", repr(header))
+    checks.check("size and checksum", mail == signed(mail), repr(mail[-60:]))
+    checks.check("content", mail.split(b"+DATA\n", 1)[1].startswith(b"+V6\n"), repr(mail[:400]))
+    checks.check("not readable by others", all(os.stat(os.path.join(folder, name)).st_mode & 0o077 == 0 for name in names))
+
+    def put(name, changes=None):
+        path = os.path.join(source.dir, name)
+        os.mkdir(path)
+
+        for key, data in {**files, **(changes or {})}.items():
+            if data is not None:
+                Path(path, key).write_bytes(data)
+
+        return os.path.join(path, names[0])
+
+    # A game that has its own channels and mail
+    def existing(name):
+        server = new_server(name)
+        client = god(server)
+        client.run("@ccreate Before")
+        client.close()
+        server.stop()
+        return server
+
+    server = new_server("empty", ["--load-flatfile", put("good")])
+    checks.check("empty game", content(server) == (True, True, False), repr(content(server)))
+    server.stop()
+    server = existing("existing")
+    server.start(["--load-flatfile", os.path.join(source.dir, "good", names[0])])
+    checks.check("existing game", content(server) == (True, True, False), repr(content(server)))
+    server.stop()
+    checks.check("previous file kept", "Before" in read_file(os.path.join(server.dir, "db", "netmush_mod_comsys.db.old")))
+    server.start()
+    checks.check("after a restart", content(server) == (True, True, False), repr(content(server)))
+    server.stop()
+
+    # Files that must be refused, before anything changes
+    bad = {
+        "changed": {names[1]: mail.replace(b"Hello", b"Hullo")},
+        "cut": {names[1]: mail[:len(mail) // 2]},
+        "end cut": {names[1]: mail[:-1]},
+        "empty": {names[1]: b""},
+        "other module": {names[1]: files[names[2]]},
+        "other charset": {names[1]: signed(mail.replace(b"charset legacy", b"charset utf-8"))},
+        "other version": {names[1]: signed(mail.replace(b"MODULE 1", b"MODULE 2"))},
+        "no data": {names[1]: signed(b"+TINYMUSH-MODULE 1\nmodule mail\n")},
+        "other dump": {names[0]: files[names[0]].replace(b'"text"', b'"next"')},
+    }
+    server = existing("refused")
+
+    for name, changes in bad.items():
+        path = put(name, changes)
+        checks.check(f"{name}: refused", server.refuses_to_start(["--load-flatfile", path]))
+
+    server.start()
+    checks.check("nothing changed", content(server) == (False, False, True), repr(content(server)))
+    server.stop()
+
+    # The options
+    server = existing("skip")
+    server.start(["--load-flatfile", os.path.join(source.dir, "other dump", names[0]), "--modules", "skip"])
+    checks.check("--modules skip", content(server) == (False, False, True), repr(content(server)))
+    server.stop()
+    checks.check("--modules force: damaged file refused", server.refuses_to_start(["--load-flatfile", os.path.join(source.dir, "changed", names[0]), "--modules", "force"]))
+    checks.check("--modules with another word", server.refuses_to_start(["--load-flatfile", os.path.join(source.dir, "good", names[0]), "--modules", "all"]))
+    server.start(["--load-flatfile", os.path.join(source.dir, "other dump", names[0]), "--modules", "force"])
+    checks.check("--modules force", content(server) == (True, True, False), repr(content(server)))
+    server.stop()
+
+    # Without the files of the modules, they keep their data
+    server = existing("alone")
+    server.start(["--load-flatfile", put("alone", {names[1]: None, names[2]: None})])
+    checks.check("no file for the modules", content(server) == (False, False, True), repr(content(server)))
+
+    # An archive of @backup has them too
+    folder = os.path.join(server.dir, "backups")
+    client = god(server)
+    client.run("@mail/quick me/Greetings=Hello from the mail")
+    client.run("@ccreate Restored")
+
+    for name in os.listdir(folder):
+        os.unlink(os.path.join(folder, name))
+
+    client.run("@backup")
+    client.close()
+    server.stop()
+    archives = [name for name in os.listdir(folder) if name.startswith("netmush_") and "_mod_" not in name]
+    target = os.path.join(source.dir, "archive")
+    os.mkdir(target)
+    checks.check("archive", len(archives) == 1 and subprocess.run(["tar", "xf", os.path.join(folder, archives[0]), "-C", target], check=False).returncode == 0, repr(archives))
+    server = new_server("archive", ["--load-flatfile", os.path.join(target, names[0])])
+    checks.check("game from an archive", content(server) == (True, True, True), repr(content(server)))
+    server.stop()
 
 
 def test_formats(new_server, checks):
@@ -6171,6 +6305,7 @@ TESTS = {
     "connections": test_connections,
     "limit": test_limit,
     "flatfile": test_flatfile,
+    "moduleflatfiles": test_module_flatfiles,
     "formats": test_formats,
     "startup": test_startup,
     "fulldisk": test_full_disk,
