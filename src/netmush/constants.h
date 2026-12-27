@@ -28,7 +28,8 @@
  * Prevents infinite loops when traversing potentially circular
  * linked lists in the database (contents, exits, parent chains).
  */
-#define MAX_MATCH_ITERATIONS 10000
+#define LOCK_INDIRECTION_LIM 1000   /*!< Indirections in a lock and in the locks that it names */
+#define MAX_POSSESSIVE_TRIES 200    /*!< Containers tried for a name such as Joe's bag's box */
 
 /**
  * @brief Attributes constants

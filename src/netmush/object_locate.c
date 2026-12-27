@@ -55,7 +55,7 @@ static dbref promote_dflt(dbref old, dbref new)
 	return NOTHING;
 }
 
-dbref match_possessed(dbref player, dbref thing, char *target, dbref dflt, int check_enter)
+static dbref match_possessed_in(dbref player, dbref thing, char *target, dbref dflt, int check_enter, int *tries)
 {
 	dbref result, result1;
 	int control;
@@ -134,6 +134,15 @@ dbref match_possessed(dbref player, dbref thing, char *target, dbref dflt, int c
 		}
 
 		/*
+		 * With many 's in the name, and containers in containers, the ways
+		 * to cut the name are more than the server can try
+		 */
+		if (++*tries > MAX_POSSESSIVE_TRIES)
+		{
+			return dflt;
+		}
+
+		/*
 		 * Copy the container name to a new buffer so we can
 		 * * terminate it.
 		 */
@@ -200,7 +209,7 @@ dbref match_possessed(dbref player, dbref thing, char *target, dbref dflt, int c
 		/* Limit recursion depth to prevent stack overflow */
 		if (--check_enter >= -mushconf.parent_nest_lim)
 		{
-			result = match_possessed(player, result1, target, result, check_enter);
+			result = match_possessed_in(player, result1, target, result, check_enter, tries);
 		}
 
 		if (Good_obj(result))
@@ -212,6 +221,13 @@ dbref match_possessed(dbref player, dbref thing, char *target, dbref dflt, int c
 	}
 
 	return dflt;
+}
+
+dbref match_possessed(dbref player, dbref thing, char *target, dbref dflt, int check_enter)
+{
+	int tries = 0;
+
+	return match_possessed_in(player, thing, target, dflt, check_enter, &tries);
 }
 
 /* ---------------------------------------------------------------------------

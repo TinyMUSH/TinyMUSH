@@ -515,11 +515,16 @@ def test_lock_texts(new_server, checks):
     row = "(" + "&".join([long_part] * 20) + ")"
     client.run("@lock/enter Box=me")
 
-    for name, key in (("two parts", part + "|" + part), ("cut text", "&".join([row] * 9))):
-        found = client.run("@lock/enter Box=" + key)
-        checks.check(f"{name}: refused", "too long" in found and "Locked" not in found, found[:200])
-        found = client.run("think <[elock(Box/enterlock,#1)]>")
-        checks.check(f"{name}: the old lock stays", "<0>" in found, found)
+    found = client.run("@lock/enter Box=" + "&".join([row] * 9))
+    checks.check("cut text: refused", "too long" in found and "Locked" not in found, found[:200])
+    found = client.run("think <[elock(Box/enterlock,#1)]>")
+    checks.check("cut text: the old lock stays", "<0>" in found, found)
+
+    # The number of terms has no limit, only their depth
+    client.run("@lock/enter Box=" + part + "|" + part)
+    found = client.run("think <[words(lock(Box/enterlock),|)] [elock(Box/enterlock,x)][elock(Box/enterlock,#1)]>")
+    checks.check("120 terms: accepted", "<120 10>" in found, found)
+    client.run("@lock/enter Box=me")
 
     for key in ("x", "me|x", "(me|#0)&!x", "sex:m*|=me", "@x", "$me&+x", "sex/1", part):
         found = client.run("@lock/enter Box=" + key)
@@ -7434,6 +7439,101 @@ def regression_test(config, telnet=False):
     return test
 
 
+def test_lock_paths(new_server, checks):
+    """Locks that name each other several times, and locks with many terms."""
+    server = new_server("lockpaths")
+    client, ann = players(server, "Ann")
+    client.run("@set *Ann=!halt")
+    numbers = re.findall(r"#(\d+)", ann.run("think [iter(lnum(14),create(L##,10))]"))
+    checks.check("fourteen objects", len(numbers) == 14, repr(numbers))
+
+    # Each lock names the next one eight times: 8^13 ways, and none is open
+    ann.run(f"@lock #{numbers[-1]}=#0")
+
+    for this, following in zip(numbers, numbers[1:]):
+        ann.run(f"@lock #{this}={'|'.join([f'@#{following}'] * 8)}")
+
+    ann.sock.sendall(f"think <[elock(#{numbers[0]},me)]>\nthink lock done\n".encode())
+    found = ann.read_until(b"lock done").decode("latin-1")
+    checks.check("a tree of locks ends", "<0>" in found and "broken lock" in found, repr(found[-200:]))
+    checks.check("other players are served", "<alive>" in client.run("think <alive>"))
+
+    # An indirection is still followed, several times in the same lock too
+    ann.run(f"@lock #{numbers[1]}=me")
+    ann.run(f"@lock #{numbers[0]}={'&'.join([f'@#{numbers[1]}'] * 300)}")
+    found = ann.run(f"think <[elock(#{numbers[0]},me)][elock(#{numbers[0]},#{numbers[2]})]>")
+    checks.check("300 indirections", "<10>" in found, repr(found))
+
+    # The number of terms is not a depth
+    for sign in "|&":
+        terms = ["!#0" if sign == "&" else f"#{numbers[1 + place % 13]}" for place in range(800)]
+        text = sign.join(terms[:-1] + ["me"])
+        checks.check(f"@lock with 800 terms and {sign}", "Locked." in ann.run(f"@lock me={text}"))
+        found = ann.run("think <[words(lock(me),%s)]> <[elock(me,me)][elock(me,#%s)]>" % (sign, numbers[0]))
+        checks.check(f"lock with 800 terms and {sign}", "<800> <10>" in found, repr(found[-200:]))
+
+    for key, shown in (("me|#0&!#0|#0", "*Ann|#0&!#0|#0"), ("(me|#0)&(#0|me)&!(me&#0)", "(*Ann|#0)&(#0|*Ann)&!(*Ann&#0)"), ("me|(#0|me)", "*Ann|#0|*Ann")):
+        ann.run(f"@lock me={key}")
+        found = ann.run("think <[lock(me)]>")
+        checks.check(f"lock {key}", f"<{shown}>" in found, repr(found))
+
+    for key in ("me|", "|me", "me&", "me&&me", "me|&me", "(me|", "me|()", "!"):
+        checks.check(f"wrong lock {key}", "I don't understand that key." in ann.run(f"@lock me={key}"))
+
+
+def test_possessives(new_server, checks):
+    """look Joe's bag's box, and a name with many 's in containers of the same name."""
+    server = new_server("possessives")
+    client, ann = players(server, "Ann")
+
+    for name in ("Bag", "Box", "Joe's Coin"):
+        ann.run(f"@create {name}")
+
+    ann.run("@describe Joe's Coin=A gold coin.")
+    ann.run("@teleport Joe's Coin=Box")
+    ann.run("@teleport Box=Bag")
+    ann.run("drop Bag")
+    checks.check("two containers", "A gold coin." in ann.run("look bag's box's joe's coin"))
+    checks.check("nothing there", "I don't see that here." in ann.run("look bag's box's silver"))
+
+    name = "q's " * 160 + "q"
+    numbers = [re.search(r"#(\d+)", ann.run(f"@create Tmp{level}")).group(1) for level in range(10)]
+
+    for inside, outside in zip(numbers[1:], numbers):
+        ann.run(f"@teleport #{inside}=#{outside}")
+
+    for number in numbers:
+        ann.run(f"@name #{number}={name}")
+
+    more = "'s q" * 1400
+    ann.sock.sendall(f"look {name}{more} zzz\nthink look done\n".encode())
+    found = ann.read_until(b"look done").decode("latin-1")
+    checks.check("a long name ends", "I don't see that here." in found, repr(found[-200:]))
+    checks.check("other players are served", "<alive>" in client.run("think <alive>"))
+
+
+def test_crowded_room(new_server, checks):
+    """More than 10000 objects in the same place: the last ones are still found."""
+    server = new_server("crowdedroom", start=False)
+    write_file(server.config, read_file(server.config) + "\nfunction_invocation_limit 100000\ncreate_min_cost 0\n")
+    server.start()
+    client = god(server)
+
+    # The search does not depend on the database, and GDBM takes a minute for so many objects
+    if not glob.glob(os.path.join(server.dir, "db", "*.lmdb", "data.mdb")):
+        checks.check("GDBM: nothing to test", True)
+        return
+
+    client.run("@create First")
+
+    for _ in range(6):
+        client.run("think [strlen(iter(lnum(1900),create(Zed,10)))]")
+
+    count = int(re.search(r"<(\d+)", client.run("think <[stats()]>")).group(1))
+    checks.check("objects", count > 11000, repr(count))
+    checks.check("the oldest object", re.search(r"<#\d+>", client.run("think <[num(First)]>")) is not None)
+
+
 TESTS = {
     "escapes": test_escapes,
     "colornumbers": test_color_numbers,
@@ -7468,6 +7568,9 @@ TESTS = {
     "queueedges": test_queue_edges,
     "refusedlogins": test_refused_logins,
     "cronedges": test_cron_edges,
+    "lockpaths": test_lock_paths,
+    "possessives": test_possessives,
+    "crowdedroom": test_crowded_room,
     "sharedlogs": test_shared_logs,
     "manyincludes": test_many_includes,
     "crashrecovery": test_crash_recovery,

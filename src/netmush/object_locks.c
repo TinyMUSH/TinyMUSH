@@ -14,13 +14,16 @@
 
 #include <string.h>
 
+/** Indirections (@other) followed by the current lock, the locks that it names included. */
+static int lock_indirections = 0;
+
 /** The object whose lock uses the lock of another one (@other), for %@ in the attributes of an evaluation lock. */
 static dbref lock_originator = NOTHING;
 
 static bool boolexp_eval_atr(dbref player, dbref thing, dbref from, char *key);
 
 /* Forward declarations */
-extern int boolexp_parse_depth;
+
 static bool _boolexp_check_attr(dbref player, dbref lockobj, ATTR *attr, char *key);
 static bool _boolexp_check_attr_lock(BOOLEXP *b, dbref player, dbref from, bool check_inventory);
 
@@ -155,8 +158,21 @@ static bool _boolexp_check_attr_lock(BOOLEXP *b, dbref player, dbref from, bool 
  * @param b Pointer to the BOOLEXP structure to evaluate. If b is TRUE_BOOLEXP, returns true.
  * @return true if the player satisfies the boolean expression, false otherwise.
  */
-bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b)
+static bool eval_boolexp(dbref player, dbref thing, dbref from, BOOLEXP *b)
 {
+	/* A list of terms: the right side is the rest of the list */
+	while (b != TRUE_BOOLEXP && (b->type == BOOLEXP_AND || b->type == BOOLEXP_OR))
+	{
+		bool is_or = (b->type == BOOLEXP_OR);
+
+		if (eval_boolexp(player, thing, from, b->sub1) == is_or)
+		{
+			return is_or;
+		}
+
+		b = b->sub2;
+	}
+
 	if (b == TRUE_BOOLEXP)
 	{
 		return true;
@@ -164,14 +180,8 @@ bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b)
 
 	switch (b->type)
 	{
-	case BOOLEXP_AND:
-		return (boolexp_eval(player, thing, from, b->sub1) && boolexp_eval(player, thing, from, b->sub2));
-
-	case BOOLEXP_OR:
-		return (boolexp_eval(player, thing, from, b->sub1) || boolexp_eval(player, thing, from, b->sub2));
-
 	case BOOLEXP_NOT:
-		return !boolexp_eval(player, thing, from, b->sub1);
+		return !eval_boolexp(player, thing, from, b->sub1);
 
 	case BOOLEXP_INDIR:
 	{
@@ -180,6 +190,21 @@ bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b)
 		char *key = NULL;
 		dbref before = lock_originator;
 		int c = 0;
+
+		/* A few locks that name each other several times give billions of paths */
+		if (lock_indirections >= LOCK_INDIRECTION_LIM)
+		{
+			return false;
+		}
+
+		if (++lock_indirections == LOCK_INDIRECTION_LIM)
+		{
+			pname = log_getname(player);
+			log_write(LOG_BUGS, "BUG", "LOCK", "%s: Lock of #%d has too many indirections.", pname, thing);
+			XFREE(pname);
+			notify(player, "Sorry, broken lock!");
+			return false;
+		}
 
 		mushstate.lock_nest_lev++;
 
@@ -394,6 +419,17 @@ static bool boolexp_eval_atr(dbref player, dbref thing, dbref from, char *key)
 	bool result = boolexp_eval(player, thing, from, b);
 	boolexp_free(b);
 	return result;
+}
+
+bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b)
+{
+	/* The count is for the whole lock, with the locks that it names */
+	if (mushstate.lock_nest_lev == 0)
+	{
+		lock_indirections = 0;
+	}
+
+	return eval_boolexp(player, thing, from, b);
 }
 
 int could_doit(dbref player, dbref thing, int locknum)

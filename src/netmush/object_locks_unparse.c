@@ -77,9 +77,13 @@ static void unparse_boolexp1(dbref player, BOOLEXP *b, char outer_type, int form
 			XSAFELBCHR('(', boolexp_buf, buftop);
 		}
 
-		unparse_boolexp1(player, b->sub1, b->type, format, boolexp_buf, buftop);
-		XSAFELBCHR(AND_TOKEN, boolexp_buf, buftop);
-		unparse_boolexp1(player, b->sub2, b->type, format, boolexp_buf, buftop);
+		for (; b != TRUE_BOOLEXP && b->type == BOOLEXP_AND; b = b->sub2)
+		{
+			unparse_boolexp1(player, b->sub1, BOOLEXP_AND, format, boolexp_buf, buftop);
+			XSAFELBCHR(AND_TOKEN, boolexp_buf, buftop);
+		}
+
+		unparse_boolexp1(player, b, BOOLEXP_AND, format, boolexp_buf, buftop);
 
 		if (outer_type == BOOLEXP_NOT)
 		{
@@ -94,9 +98,13 @@ static void unparse_boolexp1(dbref player, BOOLEXP *b, char outer_type, int form
 			XSAFELBCHR('(', boolexp_buf, buftop);
 		}
 
-		unparse_boolexp1(player, b->sub1, b->type, format, boolexp_buf, buftop);
-		XSAFELBCHR(OR_TOKEN, boolexp_buf, buftop);
-		unparse_boolexp1(player, b->sub2, b->type, format, boolexp_buf, buftop);
+		for (; b != TRUE_BOOLEXP && b->type == BOOLEXP_OR; b = b->sub2)
+		{
+			unparse_boolexp1(player, b->sub1, BOOLEXP_OR, format, boolexp_buf, buftop);
+			XSAFELBCHR(OR_TOKEN, boolexp_buf, buftop);
+		}
+
+		unparse_boolexp1(player, b, BOOLEXP_OR, format, boolexp_buf, buftop);
 
 		if (outer_type == BOOLEXP_NOT || outer_type == BOOLEXP_AND)
 		{

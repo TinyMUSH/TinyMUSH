@@ -58,16 +58,21 @@ BOOLEXP *boolexp_alloc(void)
  */
 void boolexp_free(BOOLEXP *b)
 {
+	/* The right side of a list of terms is the rest of the list */
+	while (b != TRUE_BOOLEXP && (b->type == BOOLEXP_AND || b->type == BOOLEXP_OR))
+	{
+		BOOLEXP *rest = b->sub2;
+
+		boolexp_free(b->sub1);
+		XFREE(b);
+		b = rest;
+	}
+
 	if (b == TRUE_BOOLEXP)
 		return;
 
 	switch (b->type)
 	{
-	case BOOLEXP_AND:
-	case BOOLEXP_OR:
-		boolexp_free(b->sub1);
-		boolexp_free(b->sub2);
-		break;
 	case BOOLEXP_NOT:
 	case BOOLEXP_CARRY:
 	case BOOLEXP_IS:
@@ -454,7 +459,7 @@ static inline BOOLEXP *_boolexp_parse_F(char **pBuf, dbref parse_player, bool pa
  */
 static inline BOOLEXP *_boolexp_parse_T(char **pBuf, dbref parse_player, bool parsing_internal)
 {
-	BOOLEXP *b = NULL, *b2 = NULL;
+	BOOLEXP *top = NULL, **last = &top;
 
 	/* Check parse depth to prevent stack overflow */
 	if (++boolexp_parse_depth > MAX_BOOLEXP_PARSE_DEPTH)
@@ -464,40 +469,32 @@ static inline BOOLEXP *_boolexp_parse_T(char **pBuf, dbref parse_player, bool pa
 		return TRUE_BOOLEXP;
 	}
 
-	/* Parse the first factor */
-	b = _boolexp_parse_F(pBuf, parse_player, parsing_internal);
+	top = _boolexp_parse_F(pBuf, parse_player, parsing_internal);
 
-	if (b == TRUE_BOOLEXP)
+	/* A loop: the number of factors is not a depth */
+	while (*last != TRUE_BOOLEXP)
 	{
-		boolexp_parse_depth--;
-		return TRUE_BOOLEXP;
+		*pBuf = (char *)skip_whitespace(*pBuf);
+
+		if (**pBuf != AND_TOKEN)
+		{
+			boolexp_parse_depth--;
+			return top;
+		}
+
+		/* The last factor becomes the left side of a new node */
+		(*pBuf)++;
+		BOOLEXP *b = boolexp_alloc();
+		b->type = BOOLEXP_AND;
+		b->sub1 = *last;
+		*last = b;
+		last = &b->sub2;
+		*last = _boolexp_parse_F(pBuf, parse_player, parsing_internal);
 	}
 
-	/* Skip whitespace and check for AND operator */
-	*pBuf = (char *)skip_whitespace(*pBuf);
-
-	if (**pBuf != AND_TOKEN)
-	{
-		boolexp_parse_depth--;
-		return b;
-	}
-
-	/* Consume the AND token and parse the right-hand side */
-	(*pBuf)++;
-	b2 = boolexp_alloc();
-	b2->type = BOOLEXP_AND;
-	b2->sub1 = b;
-	b2->sub2 = _boolexp_parse_T(pBuf, parse_player, parsing_internal);
-
-	if (b2->sub2 == TRUE_BOOLEXP)
-	{
-		boolexp_free(b2);
-		boolexp_parse_depth--;
-		return TRUE_BOOLEXP;
-	}
-
+	boolexp_free(top);
 	boolexp_parse_depth--;
-	return b2;
+	return TRUE_BOOLEXP;
 }
 
 /**
@@ -517,7 +514,7 @@ static inline BOOLEXP *_boolexp_parse_T(char **pBuf, dbref parse_player, bool pa
  */
 static inline BOOLEXP *_boolexp_parse_E(char **pBuf, dbref parse_player, bool parsing_internal)
 {
-	BOOLEXP *b = NULL, *b2 = NULL;
+	BOOLEXP *top = NULL, **last = &top;
 
 	/* Check parse depth to prevent stack overflow */
 	if (++boolexp_parse_depth > MAX_BOOLEXP_PARSE_DEPTH)
@@ -527,40 +524,32 @@ static inline BOOLEXP *_boolexp_parse_E(char **pBuf, dbref parse_player, bool pa
 		return TRUE_BOOLEXP;
 	}
 
-	/* Parse the first term */
-	b = _boolexp_parse_T(pBuf, parse_player, parsing_internal);
+	top = _boolexp_parse_T(pBuf, parse_player, parsing_internal);
 
-	if (b == TRUE_BOOLEXP)
+	/* A loop: the number of terms is not a depth */
+	while (*last != TRUE_BOOLEXP)
 	{
-		boolexp_parse_depth--;
-		return TRUE_BOOLEXP;
+		*pBuf = (char *)skip_whitespace(*pBuf);
+
+		if (**pBuf != OR_TOKEN)
+		{
+			boolexp_parse_depth--;
+			return top;
+		}
+
+		/* The last term becomes the left side of a new node */
+		(*pBuf)++;
+		BOOLEXP *b = boolexp_alloc();
+		b->type = BOOLEXP_OR;
+		b->sub1 = *last;
+		*last = b;
+		last = &b->sub2;
+		*last = _boolexp_parse_T(pBuf, parse_player, parsing_internal);
 	}
 
-	/* Skip whitespace and check for OR operator */
-	*pBuf = (char *)skip_whitespace(*pBuf);
-
-	if (**pBuf != OR_TOKEN)
-	{
-		boolexp_parse_depth--;
-		return b;
-	}
-
-	/* Consume the OR token and parse the right-hand side */
-	(*pBuf)++;
-	b2 = boolexp_alloc();
-	b2->type = BOOLEXP_OR;
-	b2->sub1 = b;
-	b2->sub2 = _boolexp_parse_E(pBuf, parse_player, parsing_internal);
-
-	if (b2->sub2 == TRUE_BOOLEXP)
-	{
-		boolexp_free(b2);
-		boolexp_parse_depth--;
-		return TRUE_BOOLEXP;
-	}
-
+	boolexp_free(top);
 	boolexp_parse_depth--;
-	return b2;
+	return TRUE_BOOLEXP;
 }
 
 /**
