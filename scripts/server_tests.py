@@ -7512,6 +7512,35 @@ def test_possessives(new_server, checks):
     checks.check("other players are served", "<alive>" in client.run("think <alive>"))
 
 
+def test_flag_lists(new_server, checks):
+    """An object with all the flags, the types as flags, and the names of the markers."""
+    server = new_server("flaglists")
+    client = god(server)
+    client.run("@create Box")
+    flags = [(name, letter) for name, letter in re.findall(r" ([A-Z0-9_]+)\((.)\)", client.run("@list flags")) if name not in ("GOING", "CONNECTED")]
+    client.run("think " + "".join(f"[set(Box,{name})]" for name, _ in flags))
+    checks.check("all flags are set", re.search(r"<%d>" % len(flags), client.run(f"think <[ladd(iter({' '.join(name for name, _ in flags)},hasflag(Box,##)))]>")) is not None)
+    found = client.run("think <[strlen(flags(Box))]>")
+    checks.check("letters of the flags", f"<{len(flags)}>" in found, repr(found))
+    found = re.search(r"Flags: ([^\r\n]*)", client.run("examine Box"))
+    missing = {name for name, _ in flags} - set(found.group(1).split() if found else [])
+    checks.check("names of the flags", not missing, repr(missing))
+
+    for names in ("PLAYER WIZARD", "player wizard", "Player Wizard"):
+        checks.check(f"hasflag {names}", "<1 1>" in client.run(f"think <[iter({names},hasflag(me,##))]>"))
+
+    found = client.run("think <[hasflag(here,room)][hasflag(here,thing)][hasflag(Box,thing)][hasflag(Box,exit)][hasflag(me,nosuch)]>")
+    checks.check("types as flags", "<10100>" in found, repr(found))
+
+    client.run("@admin flag_name=0 first")
+    checks.check("name of a marker", "Set." in client.run("@set me=_FIRST") and "0" in client.run("think <[flags(me)]>"))
+    checks.check("name already used", "in use" in client.run("@admin flag_name=1 First"))
+    client.run("@admin flag_name=1 second")
+    checks.check("the first name is kept", "<10>" in client.run("think <[hasflag(me,_first)][hasflag(me,_second)]>"))
+    client.run("@admin flag_name=0 other")
+    checks.check("old name", "<01>" in client.run("think <[hasflag(me,_first)][hasflag(me,_other)]>"))
+
+
 def test_crowded_room(new_server, checks):
     """More than 10000 objects in the same place: the last ones are still found."""
     server = new_server("crowdedroom", start=False)
@@ -7570,6 +7599,7 @@ TESTS = {
     "cronedges": test_cron_edges,
     "lockpaths": test_lock_paths,
     "possessives": test_possessives,
+    "flaglists": test_flag_lists,
     "crowdedroom": test_crowded_room,
     "sharedlogs": test_shared_logs,
     "manyincludes": test_many_includes,
