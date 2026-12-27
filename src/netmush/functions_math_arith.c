@@ -188,38 +188,18 @@ void fun_modulo(char *buff, char **bufc, dbref player, dbref caller, dbref cause
     long long top = strtoll(fargs[0], (char **)NULL, 10);
     long long bot = strtoll(fargs[1], (char **)NULL, 10);
 
-    /**
-     * The C '%' operator is only fully specified for non-negative
-     * operands, so we try not to give it negative operands here
-     *
-     */
+    /* Same result with 1, but dividing the smallest integer by -1 crashes */
     if (bot == 0 || bot == -1)
     {
-        /* Same result, but dividing the smallest integer by -1 crashes */
         bot = 1;
     }
 
-    if (top < 0)
+    /* The result of % has the sign of top, and modulo() the sign of bot */
+    top %= bot;
+
+    if (top != 0 && (top < 0) != (bot < 0))
     {
-        if (bot < 0)
-        {
-            top = -((-top) % (-bot));
-        }
-        else
-        {
-            top = (bot - ((-top) % bot)) % bot;
-        }
-    }
-    else
-    {
-        if (bot < 0)
-        {
-            top = -(((-bot) - (top % (-bot))) % (-bot));
-        }
-        else
-        {
-            top = top % bot;
-        }
+        top += bot;
     }
 
     fval(buff, bufc, top, 0);
@@ -245,39 +225,13 @@ void fun_remainder(char *buff, char **bufc, dbref player, dbref caller, dbref ca
     long long top = strtoll(fargs[0], (char **)NULL, 10);
     long long bot = strtoll(fargs[1], (char **)NULL, 10);
 
-    /**
-     * The C '%' operator is only fully specified for non-negative
-     * operands, so we try not to give it negative operands here
-     *
-     */
+    /* Same result with 1, but dividing the smallest integer by -1 crashes */
     if (bot == 0 || bot == -1)
     {
-        /* Same result, but dividing the smallest integer by -1 crashes */
         bot = 1;
     }
 
-    if (top < 0)
-    {
-        if (bot < 0)
-        {
-            top = -((-top) % (-bot));
-        }
-        else
-        {
-            top = -((-top) % bot);
-        }
-    }
-    else
-    {
-        if (bot < 0)
-        {
-            top = top % (-bot);
-        }
-        else
-        {
-            top = top % bot;
-        }
-    }
+    top %= bot;
 
     fval(buff, bufc, top, 0);
 }

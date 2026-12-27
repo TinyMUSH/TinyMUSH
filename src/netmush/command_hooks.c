@@ -133,31 +133,7 @@ void process_hook(HOOKENT *hp, int save_globs, dbref player, dbref cause, char *
 	else if (save_globs & CS_PRIVATE)
 	{
 		/* Clean up private register allocations if hook created any */
-		if (mushstate.rdata)
-		{
-			/* Free all q-register contents (q0-q9 style registers) */
-			for (int z = 0; z < mushstate.rdata->q_alloc; z++)
-			{
-				XFREE(mushstate.rdata->q_regs[z]);
-			}
-
-			/* Free all x-register contents (named registers) */
-			for (int z = 0; z < mushstate.rdata->xr_alloc; z++)
-			{
-				XFREE(mushstate.rdata->x_names[z]); /* Register name strings */
-				XFREE(mushstate.rdata->x_regs[z]);	/* Register value strings */
-			}
-
-			/* Free register array structures */
-			XFREE(mushstate.rdata->q_regs);	 /* Q-register value array */
-			XFREE(mushstate.rdata->q_lens);	 /* Q-register length array */
-			XFREE(mushstate.rdata->x_names); /* X-register name array */
-			XFREE(mushstate.rdata->x_regs);	 /* X-register value array */
-			XFREE(mushstate.rdata->x_lens);	 /* X-register length array */
-
-			/* Free register context structure itself */
-			XFREE(mushstate.rdata);
-		}
+		free_gdata(mushstate.rdata);
 
 		/* Restore original register context */
 		mushstate.rdata = preserve;

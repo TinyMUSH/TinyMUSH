@@ -143,7 +143,7 @@ static unsigned int mask_to_prefix(unsigned int mask_num)
 
 static void list_sites(dbref player, SITE *site_list, const char *header_txt, int stat_type, bool header, bool footer)
 {
-	char *buff, *str, *maskaddr;
+	char *buff, *str;
 	SITE *this;
 	unsigned int bits;
 	buff = XMALLOC(MBUF_SIZE, "buff");

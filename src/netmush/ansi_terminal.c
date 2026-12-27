@@ -223,7 +223,6 @@ ColorStatus to_ansi_escape_sequence(char *buffer, size_t buffer_size, size_t *of
  */
 char *ansi_transition_colorstate(const ColorState from, const ColorState to, ColorType type, bool no_default_bg)
 {
-    static const ColorState kEmpty = {0};
 
     char *buffer = XMALLOC(SBUF_SIZE, "ansi_transition_colorstate");
     size_t offset = 0;
@@ -320,73 +319,6 @@ void xsafe_ansi_normal(char *buff, char **bufc)
     {
         XSAFESTRNCAT(buff, bufc, seq, offset, LBUF_SIZE);
     }
-}
-
-/**
- * @brief Generate ANSI escape sequence string from an array of ColorState.
- * 
- * Iterates through the array of ColorState, generating transition sequences
- * for state changes, and appends a final reset to normal.
- * 
- * Caller must free the returned string with XFREE().
- * 
- * @param states Array of ColorState structures
- * @param count Number of states in the array
- * @param type ColorType to use for sequence generation
- * @return Newly allocated string with ANSI sequences, or NULL on error
- */
-static char *ansi_states_to_sequence(ColorState *states, int count, ColorType type)
-{
-    if (!states || count <= 0)
-        return NULL;
-
-    char *buffer = XMALLOC(LBUF_SIZE, "ansi_states_to_sequence");
-    if (!buffer)
-        return NULL;
-
-    char *bp = buffer;
-    ColorState current = {0}; // Start with default state
-
-    for (int i = 0; i < count; i++)
-    {
-        char *seq = ansi_transition_colorstate(current, states[i], type, false);
-        if (seq)
-        {
-            size_t len = strlen(seq);
-            if (bp + len < buffer + LBUF_SIZE - 1)
-            {
-                XMEMCPY(bp, seq, len);
-                bp += len;
-            }
-            XFREE(seq);
-        }
-        current = states[i];
-    }
-
-    // Append reset to normal using transition function
-    ColorState reset_state = {
-        .foreground = {ColorStatusReset, 0, 0, {0, 0, 0}},
-        .background = {ColorStatusReset, 0, 0, {0, 0, 0}},
-        .reset = ColorStatusReset,
-        .flash = ColorStatusNone,
-        .highlight = ColorStatusNone,
-        .underline = ColorStatusNone,
-        .inverse = ColorStatusNone,
-    };
-    char *reset_seq = ansi_transition_colorstate(current, reset_state, type, false);
-    if (reset_seq)
-    {
-        size_t len = strlen(reset_seq);
-        if (bp + len < buffer + LBUF_SIZE - 1)
-        {
-            XMEMCPY(bp, reset_seq, len);
-            bp += len;
-        }
-        XFREE(reset_seq);
-    }
-
-    *bp = '\0';
-    return buffer;
 }
 
 /*

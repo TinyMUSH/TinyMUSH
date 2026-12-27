@@ -29,6 +29,7 @@ extern char *parse_arglist(dbref player, dbref caller, dbref cause, char *dstr, 
 
 /* eval_regs.c */
 extern void free_gdata(GDATA *gdata);
+extern GDATA *copy_gdata(const GDATA *from, const char *funcname);
 extern GDATA *save_global_regs(const char *funcname);
 extern void restore_global_regs(const char *funcname, GDATA *preserve);
 

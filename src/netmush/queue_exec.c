@@ -29,66 +29,6 @@
 /** @brief Next queue PID to allocate (internal optimization hint for qpid_next) */
 static int qpid_top = 1;
 
-/* Internal helper: free global register data */
-static void _cque_free_gdata(GDATA *gdata)
-{
-	if (!gdata)
-	{
-		return;
-	}
-
-	/* Free q-register contents */
-	for (int z = 0; z < gdata->q_alloc; z++)
-	{
-		if (gdata->q_regs[z])
-		{
-			XFREE(gdata->q_regs[z]);
-		}
-	}
-
-	/* Free x-register names and contents */
-	for (int z = 0; z < gdata->xr_alloc; z++)
-	{
-		if (gdata->x_names[z])
-		{
-			XFREE(gdata->x_names[z]);
-		}
-
-		if (gdata->x_regs[z])
-		{
-			XFREE(gdata->x_regs[z]);
-		}
-	}
-
-	/* Free register arrays */
-	if (gdata->q_regs)
-	{
-		XFREE(gdata->q_regs);
-	}
-
-	if (gdata->q_lens)
-	{
-		XFREE(gdata->q_lens);
-	}
-
-	if (gdata->x_names)
-	{
-		XFREE(gdata->x_names);
-	}
-
-	if (gdata->x_regs)
-	{
-		XFREE(gdata->x_regs);
-	}
-
-	if (gdata->x_lens)
-	{
-		XFREE(gdata->x_lens);
-	}
-
-	XFREE(gdata);
-}
-
 /**
  * @brief Allocate the next available queue process ID (PID) from the PID pool.
  *
@@ -416,7 +356,7 @@ int cque_do_top(int ncmds)
 {
 	BQUE *tmp = NULL;
 	dbref player = NOTHING;
-	int count = 0;
+	int count = 0, pid = 0;
 	char *cmdsave = NULL;
 
 	/* Early exit if command processing is disabled */
@@ -434,12 +374,13 @@ int cque_do_top(int ncmds)
 		if (!test_top())
 		{
 			mushstate.debug_cmd = cmdsave;
-			_cque_free_gdata(mushstate.rdata);
+			free_gdata(mushstate.rdata);
 			mushstate.rdata = NULL;
 			return count;
 		}
 
 		player = mushstate.qfirst->player;
+		pid = mushstate.qfirst->pid;
 
 		/* Process valid player commands */
 		if ((player >= 0) && !Going(player))
@@ -453,78 +394,16 @@ int cque_do_top(int ncmds)
 			if (!Halted(player))
 			{
 				/* Load scratch registers from queue entry */
-				if (mushstate.qfirst->gdata)
-				{
-					/* Clean up existing register data */
-					_cque_free_gdata(mushstate.rdata);
-
-					/* Allocate new register structure if needed */
-					if (mushstate.qfirst->gdata->q_alloc || mushstate.qfirst->gdata->xr_alloc)
-					{
-						mushstate.rdata = (GDATA *)XMALLOC(sizeof(GDATA), "do_top");
-						mushstate.rdata->q_alloc = mushstate.qfirst->gdata->q_alloc;
-						mushstate.rdata->q_regs = mushstate.qfirst->gdata->q_alloc ? XCALLOC(mushstate.qfirst->gdata->q_alloc, sizeof(char *), "q_regs") : NULL;
-						mushstate.rdata->q_lens = mushstate.qfirst->gdata->q_alloc ? XCALLOC(mushstate.qfirst->gdata->q_alloc, sizeof(int), "q_lens") : NULL;
-						mushstate.rdata->xr_alloc = mushstate.qfirst->gdata->xr_alloc;
-						mushstate.rdata->x_names = mushstate.qfirst->gdata->xr_alloc ? XCALLOC(mushstate.qfirst->gdata->xr_alloc, sizeof(char *), "x_names") : NULL;
-						mushstate.rdata->x_regs = mushstate.qfirst->gdata->xr_alloc ? XCALLOC(mushstate.qfirst->gdata->xr_alloc, sizeof(char *), "x_regs") : NULL;
-						mushstate.rdata->x_lens = mushstate.qfirst->gdata->xr_alloc ? XCALLOC(mushstate.qfirst->gdata->xr_alloc, sizeof(int), "x_lens") : NULL;
-						mushstate.rdata->dirty = 0;
-					}
-					else
-					{
-						mushstate.rdata = NULL;
-					}
-
-					/* Copy q-register contents */
-					if (mushstate.qfirst->gdata->q_alloc)
-					{
-						for (int z = 0; z < mushstate.qfirst->gdata->q_alloc; z++)
-						{
-							if (mushstate.qfirst->gdata->q_regs[z] && *(mushstate.qfirst->gdata->q_regs[z]))
-							{
-								mushstate.rdata->q_regs[z] = XMALLOC(LBUF_SIZE, "do_top");
-								XMEMCPY(mushstate.rdata->q_regs[z], mushstate.qfirst->gdata->q_regs[z], mushstate.qfirst->gdata->q_lens[z] + 1);
-								mushstate.rdata->q_lens[z] = mushstate.qfirst->gdata->q_lens[z];
-							}
-						}
-					}
-
-					/* Copy x-register contents */
-					if (mushstate.qfirst->gdata->xr_alloc)
-					{
-						for (int z = 0; z < mushstate.qfirst->gdata->xr_alloc; z++)
-						{
-							if (mushstate.qfirst->gdata->x_names[z] && *(mushstate.qfirst->gdata->x_names[z]) && mushstate.qfirst->gdata->x_regs[z] && *(mushstate.qfirst->gdata->x_regs[z]))
-							{
-								mushstate.rdata->x_names[z] = XMALLOC(SBUF_SIZE, "glob.x_name");
-								XSTRNCPY(mushstate.rdata->x_names[z], mushstate.qfirst->gdata->x_names[z], SBUF_SIZE);
-								mushstate.rdata->x_regs[z] = XMALLOC(LBUF_SIZE, "glob.x_reg");
-								XMEMCPY(mushstate.rdata->x_regs[z], mushstate.qfirst->gdata->x_regs[z], mushstate.qfirst->gdata->x_lens[z] + 1);
-								mushstate.rdata->x_lens[z] = mushstate.qfirst->gdata->x_lens[z];
-							}
-						}
-					}
-
-					if (mushstate.rdata)
-					{
-						mushstate.rdata->dirty = mushstate.qfirst->gdata->dirty;
-					}
-				}
-				else
-				{
-					/* No register data in queue entry - clean up existing */
-					_cque_free_gdata(mushstate.rdata);
-					mushstate.rdata = NULL;
-				}
+				free_gdata(mushstate.rdata);
+				mushstate.rdata = copy_gdata(mushstate.qfirst->gdata, "do_top");
 
 				mushstate.cmd_invk_ctr = 0;
 				process_cmdline(player, mushstate.qfirst->cause, mushstate.qfirst->comm, mushstate.qfirst->env, mushstate.qfirst->nargs, mushstate.qfirst);
 			}
 		}
 
-		/* Remove processed entry from queue */
-		if (mushstate.qfirst)
+		/* Remove processed entry from queue, unless its @kick has already done it */
+		if (mushstate.qfirst && (mushstate.qfirst->pid == pid))
 		{
 			tmp = mushstate.qfirst;
 			mushstate.qfirst = mushstate.qfirst->next;
@@ -538,7 +417,7 @@ int cque_do_top(int ncmds)
 	}
 
 	/* Final cleanup */
-	_cque_free_gdata(mushstate.rdata);
+	free_gdata(mushstate.rdata);
 	mushstate.rdata = NULL;
 	mushstate.debug_cmd = cmdsave;
 	return count;

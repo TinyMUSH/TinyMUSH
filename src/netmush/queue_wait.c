@@ -71,7 +71,7 @@ bool _cque_parse_pid_string(const char *pidstr, int *qpid);
  */
 void cque_wait_que(dbref player, dbref cause, int wait, dbref sem, int attr, char *command, char *args[], int nargs, GDATA *gargs)
 {
-	BQUE *tmp = NULL, *point = NULL, **pptr = NULL;
+	BQUE *tmp = NULL, **pptr = NULL;
 
 	if (!(mushconf.control_flags & CF_INTERP))
 	{
@@ -252,6 +252,13 @@ static void cque_do_wait_pid(dbref player, int key, char *pidstr, char *timestr)
 		return;
 	}
 
+	/* The wait queue is sorted by time: take the entry out, and put it back at its new place */
+	if ((qptr->sem == NOTHING) && !cque_remove_waitq(qptr))
+	{
+		notify(player, "That queue entry is not waiting.");
+		return;
+	}
+
 	/* Calculate new wait time based on mode */
 	if (key & WAIT_UNTIL)
 	{
@@ -278,11 +285,8 @@ static void cque_do_wait_pid(dbref player, int key, char *pidstr, char *timestr)
 		}
 	}
 
-	/* Re-thread wait queue entry if necessary (queue is sorted by waittime) */
 	if (qptr->sem == NOTHING)
 	{
-		cque_remove_waitq(qptr);
-
 		/* Use pointer-to-pointer technique for clean insertion */
 		pptr = &mushstate.qwait;
 		while (*pptr && (*pptr)->waittime <= qptr->waittime)
@@ -295,6 +299,37 @@ static void cque_do_wait_pid(dbref player, int key, char *pidstr, char *timestr)
 	}
 
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "Adjusted wait time for queue entry PID %d.", qpid);
+}
+
+/**
+ * @brief Read the time of @wait, in seconds from now.
+ *
+ * @param text Number: anything after its whole part is ignored
+ * @param key  WAIT_UNTIL when the time is a date
+ * @param secs Where to put the time
+ * @return false if the number is too large
+ */
+static bool _cque_wait_seconds(const char *text, int key, int *secs)
+{
+	long val = 0;
+
+	errno = 0;
+	val = strtol(text, NULL, 10);
+
+	if (errno == ERANGE || val > INT_MAX || val < INT_MIN)
+	{
+		return false;
+	}
+
+	if (key & WAIT_UNTIL)
+	{
+		long left = val - (long)time(NULL);
+
+		val = (left < 0) ? 0 : left;
+	}
+
+	*secs = (int)val;
+	return true;
 }
 
 /**
@@ -351,8 +386,7 @@ void cque_do_wait(dbref player, dbref cause, int key, char *event, char *cmd, ch
 {
 	dbref thing = NOTHING, aowner = NOTHING;
 	int howlong = 0, num = 0, attr = A_SEMAPHORE, aflags = 0;
-	char *what = NULL, *endptr = NULL;
-	long val = 0;
+	char *what = NULL;
 	ATTR *ap = NULL;
 
 	/* PID adjustment mode */
@@ -365,24 +399,10 @@ void cque_do_wait(dbref player, dbref cause, int key, char *event, char *cmd, ch
 	/* Numeric event: simple timed wait (no semaphore) */
 	if (is_number(event))
 	{
-		errno = 0;
-		val = strtol(event, &endptr, 10);
-
-		if (errno == ERANGE || val > INT_MAX || val < INT_MIN || endptr == event || *endptr != '\0')
+		if (!_cque_wait_seconds(event, key, &howlong))
 		{
 			notify(player, "Invalid wait time.");
 			return;
-		}
-
-		/* Calculate wait duration based on mode */
-		if (key & WAIT_UNTIL)
-		{
-			time_t now = time(NULL);
-			howlong = (val < (long)now) ? 0 : ((val - now > INT_MAX) ? INT_MAX : (int)(val - now));
-		}
-		else
-		{
-			howlong = (int)val;
 		}
 
 		cque_wait_que(player, cause, howlong, NOTHING, 0, cmd, cargs, ncargs, mushstate.rdata);
@@ -413,17 +433,11 @@ void cque_do_wait(dbref player, dbref cause, int key, char *event, char *cmd, ch
 		if (is_number(event))
 		{
 			/* Numeric: parse as timeout value */
-			errno = 0;
-			val = strtol(event, &endptr, 10);
-
-			if (errno == ERANGE || val > INT_MAX || val < INT_MIN || endptr == event || *endptr != '\0')
+			if (!_cque_wait_seconds(event, key, &howlong))
 			{
 				notify(player, "Invalid wait time.");
 				return;
 			}
-
-			/* Calculate wait duration based on mode */
-			howlong = (key & WAIT_UNTIL) ? ((val < (long)time(NULL)) ? 0 : ((val - time(NULL) > INT_MAX) ? INT_MAX : (int)(val - time(NULL)))) : (int)val;
 		}
 		else
 		{

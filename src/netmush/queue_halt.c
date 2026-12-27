@@ -256,6 +256,40 @@ bool _cque_parse_pid_string(const char *pidstr, int *qpid)
 }
 
 /**
+ * @brief Remove an entry from the semaphore queue, without freeing it.
+ *
+ * An entry that was notified keeps the number of its semaphore, but it is ready to run: it is in
+ * another queue, and the semaphore no longer counts it.
+ *
+ * @param qptr Queue entry
+ * @return true if the entry was in the semaphore queue
+ */
+static bool _cque_remove_semq(BQUE *qptr)
+{
+	BQUE **pptr = &mushstate.qsemfirst, *prev = NULL;
+
+	while (*pptr && *pptr != qptr)
+	{
+		prev = *pptr;
+		pptr = &((*pptr)->next);
+	}
+
+	if (!*pptr)
+	{
+		return false;
+	}
+
+	*pptr = qptr->next;
+
+	if (mushstate.qsemlast == qptr)
+	{
+		mushstate.qsemlast = prev;
+	}
+
+	return true;
+}
+
+/**
  * @brief Halt a specific queue entry identified by its process ID (PID).
  *
  * Validates and parses the PID string, locates the corresponding queue entry in the
@@ -314,39 +348,23 @@ static void cque_do_halt_pid(dbref player, dbref cause, int key, char *pidstr)
 		return;
 	}
 
-	/* Flag as halted and remove from wait/semaphore queues if needed */
 	victim = Owner(qptr->player);
-	qptr->player = NOTHING;
 
-	if (qptr->sem == NOTHING)
+	if (cque_remove_waitq(qptr))
 	{
-		cque_remove_waitq(qptr);
+		cque_delete_qentry(qptr);
+	}
+	else if (_cque_remove_semq(qptr))
+	{
+		cque_add_to(player, qptr->sem, -1, qptr->attr);
+		cque_delete_qentry(qptr);
 	}
 	else
 	{
-		/* Remove from semaphore queue using pointer-to-pointer technique */
-		BQUE **pptr = &mushstate.qsemfirst, *prev = NULL;
-		
-		while (*pptr && *pptr != qptr)
-		{
-			prev = *pptr;
-			pptr = &((*pptr)->next);
-		}
-
-		if (*pptr)
-		{
-			*pptr = qptr->next;
-
-			if (mushstate.qsemlast == qptr)
-			{
-				mushstate.qsemlast = prev;
-			}
-		}
-
-		cque_add_to(player, qptr->sem, -1, qptr->attr);
+		/* Ready to run: cque_do_top() deletes the entries without a player when their turn comes */
+		qptr->player = NOTHING;
 	}
 
-	cque_delete_qentry(qptr);
 	giveto(victim, mushconf.waitcost);
 	a_Queue(victim, -1);
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "Halted queue entry PID %d.", qpid);

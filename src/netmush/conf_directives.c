@@ -284,7 +284,7 @@ CF_Result cf_divert_log(int *vp, char *str, long extra, dbref player, char *cmd)
 	char *type_str = NULL, *file_str = NULL, *tokst = NULL;
 	int f = 0, fd = 0;
 	FILE *fptr = NULL;
-	LOGFILETAB *tp = NULL, *lp = NULL, *target = NULL;
+	LOGFILETAB *lp = NULL, *target = NULL;
 
 	(void)extra;
 	(void)player;

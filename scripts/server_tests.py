@@ -26,6 +26,9 @@ Tests:
     startup      options, wrong settings, files and logs when the server starts
     fulldisk     a write error of GDBM, and what the server advises after it
     recover      the recovery tool of GDBM, on good, damaged and old files
+    lockorigin   %@ in a lock that uses the lock of another object
+    readyentries @halt/pid and @wait/pid with entries that are ready to run
+    queueedges   a full queue, times with a fraction, @kick from the queue, @timecheck
     fulloutput   a long output arrives whole
     rawmemory    @list raw_memory: its order and its totals
     signalinlog  a crash while the server writes its log
@@ -1710,6 +1713,113 @@ def test_small_defects(new_server, checks):
         server.process.wait(TIMEOUT)
         client.close()
         checks.check(f"{name} in the log", f"Caught signal {name}" in read_file(os.path.join(server.dir, "logs", "netmush.log")))
+
+
+def test_lock_origin(new_server, checks):
+    """In a lock that uses the lock of another object, %@ is the object with the first lock."""
+    wizard = god(new_server("lockorigin"))
+    numbers = {}
+
+    for name in ("Door", "Guard", "Third"):
+        wizard.run(f"@create {name}")
+        numbers[name] = re.search(r"#\d+", wizard.run(f"think num({name})")).group(0)
+
+    door, guard, third = (numbers[name] for name in ("Door", "Guard", "Third"))
+    wizard.run("&SAY Guard=%@")
+
+    def opens(lock, number):
+        return re.search(r"<(\d)>", wizard.run(f"think <[elock({lock},me)]>")).group(1) == number
+
+    wizard.run(f"@lock Door=@{guard}")
+    wizard.run(f"@lock Guard=SAY/{door}")
+    checks.check("the first object", opens(door, "1"))
+    checks.check("not without the other object", opens(guard, "0"))
+    wizard.run("@lock Guard=SAY/#1")
+    checks.check("not the player", opens(door, "0"))
+    checks.check("the player, without the other object", opens(guard, "1"))
+    wizard.run("&SAY Third=%@")
+    wizard.run(f"@lock Third=@{door}|SAY/#1")
+    checks.check("the player again, after the other lock", opens(third, "1"))
+
+
+def test_ready_entries(new_server, checks):
+    """@halt/pid and @wait/pid with an entry of the queue that waits for nothing anymore."""
+    wizard = god(new_server("readyentries"))
+
+    def next_pid():
+        wizard.run("@wait 9999=think never")
+        pid = int(re.findall(r"(\d+):[^\n]*think never", wizard.run("@ps"))[-1])
+        wizard.run(f"@halt/pid {pid}")
+        return pid + 1
+
+    def count(attribute):
+        return re.search(r"<(-?\d*)>", wizard.run(f"think <[get(me/{attribute})]>")).group(1)
+
+    pid = next_pid()
+    wizard.sock.sendall(f"@dolist a b c={{think <ran ##>;@halt/pid {pid + 1}}}\n@wait 1=think <later>\n".encode())
+    text = wizard.read_until(b"<later>", TIMEOUT).decode(errors="replace")
+    checks.check("@halt/pid stops an entry that is ready", re.findall(r"<ran (\w)>", text) == ["a", "c"] and f"Halted queue entry PID {pid + 1}." in text, text)
+
+    pid = next_pid()
+    wizard.sock.sendall(f"@dolist a b c={{think <ran ##>;@wait/pid {pid + 1}=0}}\n@wait 1=think <later>\n".encode())
+    text = wizard.read_until(b"<later>", TIMEOUT).decode(errors="replace")
+    checks.check("@wait/pid leaves an entry that is ready", re.findall(r"<ran (\w)>", text) == ["a", "b", "c"], text)
+
+    # An entry that a semaphore has just released no longer counts in this semaphore
+    pid = next_pid()
+    wizard.run("@wait me=think <released>")
+    wizard.run("@wait me=think <still there>")
+    wizard.run("@wait me=think <still there>")
+    wizard.sock.sendall(f"@wait 0={{@notify me;@halt/pid {pid}}}\n@wait 1=think <later>\n".encode())
+    text = wizard.read_until(b"<later>", TIMEOUT).decode(errors="replace")
+    checks.check("@halt/pid stops an entry that a semaphore released", "<released>" not in text and f"Halted queue entry PID {pid}." in text, text)
+    checks.check("the semaphore keeps its count", count("semaphore") == "2", count("semaphore"))
+    wizard.run("@halt me")
+    checks.check("the queue is empty at the end", "Player...0/0" in wizard.run("@ps"), wizard.run("@ps"))
+
+
+def test_queue_edges(new_server, checks):
+    """The queue when it is full, times with a fraction, @kick from the queue, and the time that @timecheck counts."""
+    server = new_server("queueedges")
+    wizard = god(server)
+    wizard.run("@pcreate Quinn=Quinnpass1")
+    wizard.run("give Quinn=500")
+    quinn = Client(server, ("Quinn", "Quinnpass1"))
+
+    def money():
+        return int(re.search(r"<(\d+)>", wizard.run("think <[money(*Quinn)]>")).group(1))
+
+    wizard.run("@admin queue_max_size=2")
+    wizard.run("@wait 9999=think one")
+    wizard.run("@wait 9999=think two")
+    before = money()
+    texts = [quinn.run("@wait 0=think three") for _ in range(3)]
+    checks.check("the queue is full", all("queue is full" in text for text in texts), str(texts))
+    checks.check("a command that was not queued costs nothing", money() == before, f"{before} -> {money()}")
+    wizard.run("@halt me")
+    wizard.run("@admin queue_max_size=10000")
+
+    # Only the whole part counts, as in TinyMUSH 3
+    text = quinn.run("@wait 1.5=think <waited>")
+    checks.check("a time with a fraction", "Invalid" not in text and b"<waited>" in quinn.read_until(b"<waited>", TIMEOUT), text)
+    checks.check("a time that is too large", "Invalid wait time." in quinn.run("@wait 99999999999=think no"))
+
+    wizard.sock.sendall(b"@dolist a b c={think <ran ##>;@switch ##=a,@kick 1}\n@dolist d e f={think <ran ##>;@kick 1}\n@wait 2=think <later>\n")
+    text = wizard.read_until(b"<later>", TIMEOUT).decode(errors="replace")
+    checks.check("@kick from the queue loses no command", sorted(re.findall(r"<ran (\w)>", text)) == list("abcdef"), text)
+
+    # An empty argument comes after longer ones in the same memory
+    text = wizard.run("think <[iter(repeat(abcdef%b,60),[strlen(repeat(##,2000))][r()][setq(,a)],,@@)]>")
+    checks.check("a register without a name", re.fullmatch(r"<((12000|0|16383)?#-1 INVALID GLOBAL REGISTER#-1 INVALID GLOBAL REGISTER)+>", text.split("\n")[0].strip()) is not None, text[:200])
+
+    # The time of an object cannot be longer than the time of the server
+    wizard.run("@timecheck/reset")
+    wizard.run("think [iter(lnum(4000),sha1(##),,@@)]")
+    wizard.sock.sendall(b"@dolist lnum(80)=@@\n@wait 2=think <later>\n")
+    wizard.read_until(b"<later>", TIMEOUT)
+    text = wizard.run("@timecheck")
+    match = re.search(r"using (\d+) msecs", text)
+    checks.check("@timecheck counts each command once", match and int(match.group(1)) < 1500, text)
 
 
 def test_full_output(new_server, checks):
@@ -4933,6 +5043,10 @@ def test_commands(new_server, checks):
 
     checks.check("modulo and remainder by -1", "<0 0>" in joe.run(f"think <[modulo({smallest},-1)] [remainder(7,-1)]>"))
 
+    for args, modulo, remainder in ((f"{smallest},3", 1, -2), (f"{smallest},7", 6, -1), (f"5,{smallest}", -9223372036854775803, 5), ("7,-3", -2, 1), ("-7,3", 2, -1), ("-7,-3", -1, -1), ("6,-3", 0, 0)):
+        found = joe.run(f"think <[modulo({args})] [remainder({args})]>")
+        checks.check(f"modulo({args}) and remainder({args})", f"<{modulo} {remainder}>" in found, found)
+
     checks.check("let() without values", "<x>" in joe.run("think <[let(a,,x)]>"))
     joe.run("@create Box")
 
@@ -6879,6 +6993,12 @@ def test_listings(new_server, checks):
     run(wizard, "@admin attr_cmd_access=wizard", "Set.")
     run(joe, "@desc me=here", "Permission denied.")
     run(wizard, "@admin attr_cmd_access=!wizard", "Set.")
+
+    # Each permission of the list applies to the command of each attribute
+    run(wizard, "@admin attr_cmd_access=no_haven no_robot", "Set.")
+    lines = [line for line in wizard.run("@list permissions").splitlines() if "no_haven" in line]
+    checks.check("a list of permissions for all the attributes", len(lines) > 20 and all("no_robot" in line for line in lines), str(lines[:4]))
+    run(wizard, "@admin attr_cmd_access=!no_haven !no_robot", "Set.")
     run(joe, "@desc me=here", "Set.")
     run(wizard, "@admin attr_cmd_access=zork", "Entry zork not found")
     run(wizard, "@admin attr_access=Sex wizard", "Set.")
@@ -7166,6 +7286,9 @@ TESTS = {
     "logins": test_logins,
     "visitors": test_visitors,
     "manyarrivals": test_many_arrivals,
+    "lockorigin": test_lock_origin,
+    "readyentries": test_ready_entries,
+    "queueedges": test_queue_edges,
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
     "signalinlog": test_signal_in_log,

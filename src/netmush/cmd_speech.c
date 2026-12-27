@@ -519,7 +519,6 @@ static void page_return(dbref player, dbref target, const char *tag, int anum, c
 	char *str, *str2, *buf, *bp;
 	time_t t;
 	char *dflt = XMALLOC(LBUF_SIZE, "dflt");
-	char *s;
 	va_list ap;
 	va_start(ap, format);
 

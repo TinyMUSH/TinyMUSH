@@ -479,7 +479,6 @@ void fun_convtime(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 void fun_timefmt(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	time_t tt = 0L;
-	struct tm *ttm = NULL;
 	char *str = XMALLOC(LBUF_SIZE, "str");
 	char *tbuf = XMALLOC(LBUF_SIZE, "tbuf");
 	char *tp = NULL, *p = NULL;

@@ -99,50 +99,7 @@ void handle_prog(DESC *d, char *message)
 		cque_wait_que(all->program_data->wait_cause, d->player, 0, NOTHING, 0, cmd, &message, 1, all->program_data->wait_data);
 	}
 
-	if (all->program_data->wait_data)
-	{
-		for (int z = 0; z < all->program_data->wait_data->q_alloc; z++)
-		{
-			if (all->program_data->wait_data->q_regs[z])
-				XFREE(all->program_data->wait_data->q_regs[z]);
-		}
-
-		for (int z = 0; z < all->program_data->wait_data->xr_alloc; z++)
-		{
-			if (all->program_data->wait_data->x_names[z])
-				XFREE(all->program_data->wait_data->x_names[z]);
-
-			if (all->program_data->wait_data->x_regs[z])
-				XFREE(all->program_data->wait_data->x_regs[z]);
-		}
-
-		if (all->program_data->wait_data->q_regs)
-		{
-			XFREE(all->program_data->wait_data->q_regs);
-		}
-
-		if (all->program_data->wait_data->q_lens)
-		{
-			XFREE(all->program_data->wait_data->q_lens);
-		}
-
-		if (all->program_data->wait_data->x_names)
-		{
-			XFREE(all->program_data->wait_data->x_names);
-		}
-
-		if (all->program_data->wait_data->x_regs)
-		{
-			XFREE(all->program_data->wait_data->x_regs);
-		}
-
-		if (all->program_data->wait_data->x_lens)
-		{
-			XFREE(all->program_data->wait_data->x_lens);
-		}
-
-		XFREE(all->program_data->wait_data);
-	}
+	free_gdata(all->program_data->wait_data);
 
 	XFREE(all->program_data);
 	/*
@@ -227,45 +184,7 @@ void do_quitprog(dbref player, dbref cause, int key, char *name)
 		return;
 	}
 
-	if (d->program_data->wait_data)
-	{
-		for (int z = 0; z < d->program_data->wait_data->q_alloc; z++)
-		{
-			if (d->program_data->wait_data->q_regs[z])
-				XFREE(d->program_data->wait_data->q_regs[z]);
-		}
-
-		for (int z = 0; z < d->program_data->wait_data->xr_alloc; z++)
-		{
-			if (d->program_data->wait_data->x_names[z])
-				XFREE(d->program_data->wait_data->x_names[z]);
-
-			if (d->program_data->wait_data->x_regs[z])
-				XFREE(d->program_data->wait_data->x_regs[z]);
-		}
-
-		if (d->program_data->wait_data->q_regs)
-		{
-			XFREE(d->program_data->wait_data->q_regs);
-		}
-		if (d->program_data->wait_data->q_lens)
-		{
-			XFREE(d->program_data->wait_data->q_lens);
-		}
-		if (d->program_data->wait_data->x_names)
-		{
-			XFREE(d->program_data->wait_data->x_names);
-		}
-		if (d->program_data->wait_data->x_regs)
-		{
-			XFREE(d->program_data->wait_data->x_regs);
-		}
-		if (d->program_data->wait_data->x_lens)
-		{
-			XFREE(d->program_data->wait_data->x_lens);
-		}
-		XFREE(d->program_data->wait_data);
-	}
+	free_gdata(d->program_data->wait_data);
 
 	XFREE(d->program_data);
 	/*
@@ -386,96 +305,7 @@ void do_prog(dbref player, dbref cause, int key, char *name, char *command)
 	program = (PROG *)XMALLOC(sizeof(PROG), "program");
 	program->wait_cause = player;
 
-	if (mushstate.rdata)
-	{
-		/**
-		 * Alloc_RegData
-		 *
-		 */
-		if (mushstate.rdata && (mushstate.rdata->q_alloc || mushstate.rdata->xr_alloc))
-		{
-			program->wait_data = (GDATA *)XMALLOC(sizeof(GDATA), "do_prog.gdata");
-			program->wait_data->q_alloc = mushstate.rdata->q_alloc;
-
-			if (mushstate.rdata->q_alloc)
-			{
-				program->wait_data->q_regs = XCALLOC(mushstate.rdata->q_alloc, sizeof(char *), "q_regs");
-				program->wait_data->q_lens = XCALLOC(mushstate.rdata->q_alloc, sizeof(int), "q_lens");
-			}
-			else
-			{
-				program->wait_data->q_regs = NULL;
-				program->wait_data->q_lens = NULL;
-			}
-
-			program->wait_data->xr_alloc = mushstate.rdata->xr_alloc;
-
-			if (mushstate.rdata->xr_alloc)
-			{
-				program->wait_data->x_names = XCALLOC(mushstate.rdata->xr_alloc, sizeof(char *), "x_names");
-				program->wait_data->x_regs = XCALLOC(mushstate.rdata->xr_alloc, sizeof(char *), "x_regs");
-				program->wait_data->x_lens = XCALLOC(mushstate.rdata->xr_alloc, sizeof(int), "x_lens");
-			}
-			else
-			{
-				program->wait_data->x_names = NULL;
-				program->wait_data->x_regs = NULL;
-				program->wait_data->x_lens = NULL;
-			}
-
-			program->wait_data->dirty = 0;
-		}
-		else
-		{
-			program->wait_data = NULL;
-		}
-
-		/**
-		 * Copy_RegData
-		 *
-		 */
-		if (mushstate.rdata && mushstate.rdata->q_alloc)
-		{
-			for (int z = 0; z < mushstate.rdata->q_alloc; z++)
-			{
-				if (mushstate.rdata->q_regs[z] && *(mushstate.rdata->q_regs[z]))
-				{
-					program->wait_data->q_regs[z] = XMALLOC(LBUF_SIZE, "do_prog.regs");
-					XMEMCPY(program->wait_data->q_regs[z], mushstate.rdata->q_regs[z], mushstate.rdata->q_lens[z] + 1);
-					program->wait_data->q_lens[z] = mushstate.rdata->q_lens[z];
-				}
-			}
-		}
-
-		if (mushstate.rdata && mushstate.rdata->xr_alloc)
-		{
-			for (int z = 0; z < mushstate.rdata->xr_alloc; z++)
-			{
-				if (mushstate.rdata->x_names[z] && *(mushstate.rdata->x_names[z]) && mushstate.rdata->x_regs[z] && *(mushstate.rdata->x_regs[z]))
-				{
-					program->wait_data->x_names[z] = XMALLOC(SBUF_SIZE, "glob.x_name");
-					strncpy(program->wait_data->x_names[z], mushstate.rdata->x_names[z], SBUF_SIZE - 1);
-					program->wait_data->x_names[z][SBUF_SIZE - 1] = '\0';
-					program->wait_data->x_regs[z] = XMALLOC(LBUF_SIZE, "glob.x_reg");
-					XMEMCPY(program->wait_data->x_regs[z], mushstate.rdata->x_regs[z], mushstate.rdata->x_lens[z] + 1);
-					program->wait_data->x_lens[z] = mushstate.rdata->x_lens[z];
-				}
-			}
-		}
-
-		if (mushstate.rdata)
-		{
-			program->wait_data->dirty = mushstate.rdata->dirty;
-		}
-		else
-		{
-			program->wait_data->dirty = 0;
-		}
-	}
-	else
-	{
-		program->wait_data = NULL;
-	}
+	program->wait_data = copy_gdata(mushstate.rdata, "do_prog");
 
 	/*
 	 * Now, start waiting.

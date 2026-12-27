@@ -413,51 +413,7 @@ static void _bsd_conn_shutdown(DESC *d, int reason)
 		if (ncon == 0)
 		{
 			/* Free_RegData */
-			if (d->program_data->wait_data)
-			{
-				for (int z = 0; z < d->program_data->wait_data->q_alloc; z++)
-				{
-					if (d->program_data->wait_data->q_regs[z])
-						XFREE(d->program_data->wait_data->q_regs[z]);
-				}
-
-				for (int z = 0; z < d->program_data->wait_data->xr_alloc; z++)
-				{
-					if (d->program_data->wait_data->x_names[z])
-						XFREE(d->program_data->wait_data->x_names[z]);
-
-					if (d->program_data->wait_data->x_regs[z])
-						XFREE(d->program_data->wait_data->x_regs[z]);
-				}
-
-				/* Free_RegDataStruct */
-				if (d->program_data->wait_data->q_regs)
-				{
-					XFREE(d->program_data->wait_data->q_regs);
-				}
-
-				if (d->program_data->wait_data->q_lens)
-				{
-					XFREE(d->program_data->wait_data->q_lens);
-				}
-
-				if (d->program_data->wait_data->x_names)
-				{
-					XFREE(d->program_data->wait_data->x_names);
-				}
-
-				if (d->program_data->wait_data->x_regs)
-				{
-					XFREE(d->program_data->wait_data->x_regs);
-				}
-
-				if (d->program_data->wait_data->x_lens)
-				{
-					XFREE(d->program_data->wait_data->x_lens);
-				}
-
-				XFREE(d->program_data->wait_data);
-			}
+			free_gdata(d->program_data->wait_data);
 
 			XFREE(d->program_data);
 			atr_clr(d->player, A_PROGCMD);

@@ -162,7 +162,6 @@ void raw_broadcast(int inflags, char *template, ...)
 	DESC *d;
 	int test_flag, which_flag, p_flag;
 	va_list ap;
-	va_start(ap, template);
 
 	if (!template || !*template)
 	{
@@ -170,6 +169,7 @@ void raw_broadcast(int inflags, char *template, ...)
 		return;
 	}
 
+	va_start(ap, template);
 	XVSNPRINTF(buff, LBUF_SIZE, template, ap);
 	/*
 	 * Note that this use of the flagwords precludes testing for

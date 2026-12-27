@@ -39,58 +39,18 @@
  */
 void cque_delete_qentry(BQUE *qptr)
 {
-	GDATA *gdata = NULL;
-	int i = 0;
-
 	nhashdelete(qptr->pid, &mushstate.qpid_htab);
 	XFREE(qptr->text);
 
-	if ((gdata = qptr->gdata) != NULL)
+	if (qptr->gdata)
 	{
-		/* Free individual q-register strings */
-		for (i = 0; i < gdata->q_alloc; i++)
-		{
-			if (gdata->q_regs[i])
-			{
-				XFREE(gdata->q_regs[i]);
-			}
-		}
-
-		/* Free individual x-register names and values */
-		for (i = 0; i < gdata->xr_alloc; i++)
-		{
-			if (gdata->x_names[i])
-			{
-				XFREE(gdata->x_names[i]);
-			}
-			if (gdata->x_regs[i])
-			{
-				XFREE(gdata->x_regs[i]);
-			}
-		}
-
-		/* Free the register arrays themselves */
-		if (gdata->q_regs)
-		{
-			XFREE(gdata->q_regs);
-		}
-		if (gdata->q_lens)
-		{
-			XFREE(gdata->q_lens);
-		}
-		if (gdata->x_names)
-		{
-			XFREE(gdata->x_names);
-		}
-		if (gdata->x_regs)
-		{
-			XFREE(gdata->x_regs);
-		}
-		if (gdata->x_lens)
-		{
-			XFREE(gdata->x_lens);
-		}
-		XFREE(gdata);
+		/* Its strings are in the block of the text: see cque_setup_que() */
+		XFREE(qptr->gdata->q_regs);
+		XFREE(qptr->gdata->q_lens);
+		XFREE(qptr->gdata->x_names);
+		XFREE(qptr->gdata->x_regs);
+		XFREE(qptr->gdata->x_lens);
+		XFREE(qptr->gdata);
 	}
 
 	XFREE(qptr);
@@ -201,17 +161,17 @@ void cque_give_que(BQUE *tmp)
  * function only removes the entry from the linked list structure; the caller is
  * responsible for freeing the entry's memory if needed.
  *
- * @param qptr Queue entry to remove from wait queue
- *
  * @note Thread-safe: No (modifies global wait queue structure)
  * @note Does not free the entry - caller must call cque_delete_qentry() separately
- * @attention Entry must actually be in the wait queue or behavior is undefined
- * @attention If entry is not found, queue remains unchanged (silent failure)
+ * @attention An entry that is ready to run is in another queue: this one remains unchanged
+ *
+ * @param qptr Queue entry to remove from wait queue
+ * @return true if the entry was in the wait queue
  *
  * @see cque_wait_que() for adding entries to wait queue
  * @see cque_do_wait_pid() for wait time adjustment that uses this function
  */
-void cque_remove_waitq(BQUE *qptr)
+bool cque_remove_waitq(BQUE *qptr)
 {
 	BQUE **pptr = &mushstate.qwait;
 
@@ -220,23 +180,11 @@ void cque_remove_waitq(BQUE *qptr)
 		pptr = &((*pptr)->next);
 	}
 
-	if (*pptr)
+	if (!*pptr)
 	{
-		*pptr = qptr->next;
+		return false;
 	}
-}
 
-/**
- * @brief Clean up and free global register data (GDATA) structure.
- *
- * Frees all allocated memory in a GDATA structure including q-registers, x-registers,
- * and their associated length arrays. Handles NULL pointers gracefully at all levels.
- * Used during queue command execution to manage global register context cleanup.
- *
- * @param gdata Pointer to GDATA structure to free (may be NULL)
- *
- * @note Thread-safe: Yes (no side effects beyond deallocation)
- * @note Sets gdata pointer to NULL after cleanup (caller responsibility)
- * @attention Does not set input pointer to NULL - caller must handle
- */
-/* _cque_free_gdata moved to queue_exec.c as an internal helper */
+	*pptr = qptr->next;
+	return true;
+}

@@ -54,7 +54,6 @@ void pairs_print(dbref player, char *atext, char *buff, char **bufc)
 	ColorState normal = color_normal;
 	ColorState hilite_state = color_hilite;
 	ColorState red_state = color_red;
-	ColorState reverse_normal_state = {.inverse = ColorStatusSet};
 	ColorState reverse_hired_state = {.inverse = ColorStatusSet, .highlight = ColorStatusSet, .foreground = {.is_set = ColorStatusSet, .ansi_index = 1, .xterm_index = 196, .truecolor = {255, 0, 0}}}; /* red fg */
 
 	/* pair_color_states is now statically initialized */

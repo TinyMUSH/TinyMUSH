@@ -621,7 +621,7 @@ char *atr_get_str(char *s, dbref thing, int atr, dbref *owner, int *flags, int *
  */
 char *atr_get(dbref thing, int atr, dbref *owner, int *flags, int *alen)
 {
-    char *buff = XMALLOC(LBUF_SIZE, "buff");
+    char *buff = XTEXT(LBUF_SIZE, "buff");
 
     return atr_get_str(buff, thing, atr, owner, flags, alen);
 }
@@ -752,7 +752,7 @@ char *atr_pget_str(char *s, dbref thing, int atr, dbref *owner, int *flags, int 
  */
 char *atr_pget(dbref thing, int atr, dbref *owner, int *flags, int *alen)
 {
-    char *buff = XMALLOC(LBUF_SIZE, "buff");
+    char *buff = XTEXT(LBUF_SIZE, "buff");
 
     return atr_pget_str(buff, thing, atr, owner, flags, alen);
 }
