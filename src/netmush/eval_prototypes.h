@@ -1,0 +1,36 @@
+/**
+ * @file eval_prototypes.h
+ * @author TinyMUSH development team (https://github.com/TinyMUSH)
+ * @brief Functions of the files eval_*.c: evaluation of expressions
+ * @version 4.0
+ *
+ * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ *            You may distribute under the terms the Artistic License,
+ *            as specified in the COPYING file.
+ *
+ */
+
+#pragma once
+
+#include "constants.h"
+#include "typedefs.h"
+#include "macros.h"
+
+/* eval_gender.c */
+extern int get_gender(dbref player);
+
+/* eval_main.c */
+extern void mundane_char_table_init(void);
+extern void eval_expression_string(char *buff, char **bufc, dbref player, dbref caller, dbref cause, int eval, char **dstr, char *cargs[], int ncargs);
+
+/* eval_parse.c */
+extern char *parse_to(char **dstr, char delim, int eval);
+extern char *parse_arglist(dbref player, dbref caller, dbref cause, char *dstr, char delim, int eval, char *fargs[], int nfargs, char *cargs[], int ncargs);
+
+/* eval_regs.c */
+extern void free_gdata(GDATA *gdata);
+extern GDATA *save_global_regs(const char *funcname);
+extern void restore_global_regs(const char *funcname, GDATA *preserve);
+
+/* eval_tcache.c */
+extern void tcache_init(void);

@@ -17,7 +17,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it has the code guidelines, the t
 
 ## Rules
 
-- **Check that a macro or a function exists before you use it**, in `macros.h` and `prototypes.h`. Many plausible names do not exist.
+- **Check that a macro or a function exists before you use it**, in `macros.h` and the `*_prototypes.h` files. Many plausible names do not exist.
 - **Move code or change it, never both** in one commit. When you split a file, remove the old copy in the same commit.
 - **Keep the behavior** that players and softcode see, unless the change is about it. The help texts of `src/docs/` say what the server must do. When they are not clear, [TinyMUSH 3](https://github.com/TinyMUSH/Historical-TinyMUSH) shows what it did before.
 - **A test that fails is information.** Find out why: the code, the test or the computer. Never remove a test, or change what it expects, only to make it pass.
