@@ -14,6 +14,9 @@
 
 #include <string.h>
 
+/** The object whose lock uses the lock of another one (@other), for %@ in the attributes of an evaluation lock. */
+static dbref lock_originator = NOTHING;
+
 static bool boolexp_eval_atr(dbref player, dbref thing, dbref from, char *key);
 
 /* Forward declarations */
@@ -175,7 +178,7 @@ bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b)
 		/* BOOLEXP_INDIR (i.e. @) is a unary operation which is replaced at evaluation time by the lock of the object whose number is the argument of the operation. */
 		char *pname = NULL, *lname = NULL;
 		char *key = NULL;
-		dbref lock_originator = NOTHING;
+		dbref before = lock_originator;
 		int c = 0;
 
 		mushstate.lock_nest_lev++;
@@ -227,7 +230,7 @@ bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b)
 		key = atr_get(b->sub1->thing, A_LOCK, &aowner, &aflags, &alen);
 		lock_originator = thing;
 		c = boolexp_eval_atr(player, b->sub1->thing, from, key);
-		lock_originator = NOTHING;
+		lock_originator = before;
 		XFREE(key);
 		mushstate.lock_nest_lev--;
 		return (c);
@@ -275,7 +278,7 @@ bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b)
 	case BOOLEXP_EVAL:
 	{
 		ATTR *a = NULL;
-		dbref source = NOTHING, aowner = NOTHING, lock_originator = NOTHING;
+		dbref source = NOTHING, aowner = NOTHING;
 		int aflags = 0, alen = 0, checkit = 0;
 		char *buff = NULL, *buff2 = NULL, *bp = NULL, *str = NULL;
 		GDATA *preserve = NULL;
