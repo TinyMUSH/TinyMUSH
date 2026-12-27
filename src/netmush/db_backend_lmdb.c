@@ -91,27 +91,12 @@ static int lmdb_commit_batch(void);
 
 static void lmdb_setsync(int flag)
 {
-    unsigned int env_flags = 0;
     int rc;
-    
+
     if (!lmdb_env) {
         return;
     }
-    
-    /* Get current flags */
-    rc = mdb_env_get_flags(lmdb_env, &env_flags);
-    if (rc != 0) {
-        log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_setsync: cannot get env flags: %s", mdb_strerror(rc));
-        return;
-    }
-    
-    /* Toggle MDB_NOSYNC based on flag */
-    if (flag == 0) {
-        env_flags |= MDB_NOSYNC;  /* Async mode */
-    } else {
-        env_flags &= ~MDB_NOSYNC; /* Sync mode */
-    }
-    
+
     lmdb_commit();
 
     /* Note: mdb_env_set_flags can only change certain flags after open */

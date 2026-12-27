@@ -445,7 +445,7 @@ static void recover_cleanup(void)
  *
  * @param reason What failed
  */
-static void recover_failed(const char *reason)
+static _Noreturn void recover_failed(const char *reason)
 {
 	fprintf(stderr, "Nothing could be recovered: %s.\n", reason);
 	recover_cleanup();
