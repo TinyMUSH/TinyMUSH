@@ -483,7 +483,7 @@ ColorCIELab ansi_rgb_to_cielab(ColorRGB color)
  * @param lab2 The second CIELAB color.
  * @return The CIEDE2000 distance (smaller = more similar).
  */
-double ansi_ciede2000(ColorCIELab lab1, ColorCIELab lab2)
+static double ansi_ciede2000(ColorCIELab lab1, ColorCIELab lab2)
 {
     double L1 = lab1.L, a1 = lab1.a, b1 = lab1.b;
     double L2 = lab2.L, a2 = lab2.a, b2 = lab2.b;

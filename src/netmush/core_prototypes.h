@@ -41,7 +41,6 @@ extern int __xsprintfcat(char *str, const char *format, ...) PRINTF_FORMAT(2, 3)
 extern char *__xsafesprintf(char *buff, char **bufp, const char *format, ...) PRINTF_FORMAT(3, 4);
 extern char *__xstrdup(const char *s, const char *file, int line, const char *function, const char *var);
 extern char *__xstrndup(const char *s, size_t n, const char *file, int line, const char *function, const char *var);
-extern char *__xstpcpy(char *dest, const char *src);
 extern char *__xstrcat(char *dest, const char *src);
 extern char *__xstrncat(char *dest, const char *src, size_t n);
 extern char *__xstrccat(char *dest, const char src);
@@ -54,7 +53,6 @@ extern void *__xmemccpy(void *dest, const void *src, int c, size_t n);
 extern void *__xmemset(void *s, int c, size_t n);
 extern void list_bufstats(dbref player);
 extern void list_buftrace(dbref player);
-extern int __xsorttrace(const void *p1, const void *p2);
 extern void list_rawmemory(dbref player);
 extern size_t total_rawmemory(void);
 extern size_t __xsafestrncpy(char *dest, char **destp, const char *src, size_t n, size_t size);
@@ -65,8 +63,6 @@ extern char *__xrepeatchar(size_t size, char c);
 
 /* core_backup.c */
 extern char **add_array(char **b, char *s, int *i);
-extern char **add_array_with_cap(char **b, char *s, int *i, int *cap);
-extern int backup_copy(char *src, char *dst, int flag);
 extern char *mktimestamp(void);
 extern void do_backup_mush(dbref player, dbref cause, int key);
 extern int backup_mush(dbref player, dbref cause, int key);
@@ -82,8 +78,6 @@ extern void call_all_modules_nocache(char *xfn);
 extern int load_game(void);
 
 /* core_hashtable.c */
-extern int hashval(char *str, int hashmask);
-extern int get_hashmask(int *size);
 extern void hashinit(HASHTAB *htab, int size, int flags);
 extern void hashreset(HASHTAB *htab);
 extern int *hashfind_generic(HASHKEY key, HASHTAB *htab);
@@ -113,8 +107,6 @@ extern void logfile_move(char *oldfn, char *newfn);
 extern int log_command_key(dbref player);
 extern char *log_command_text(const char *command);
 extern char *log_login_text(const char *text);
-extern int start_log(const char *primary, const char *secondary, int key);
-extern void end_log(void);
 extern void _log_perror(const char *file, int line, const char *primary, const char *secondary, const char *extra, const char *failing_object);
 extern void _log_write_va(const char *file, int line, int key, const char *primary, const char *secondary, const char *format, va_list ap);
 extern void _log_write(const char *file, int line, int key, const char *primary, const char *secondary, const char *format, ...) PRINTF_FORMAT(6, 7);
@@ -125,22 +117,15 @@ extern void do_logrotate(dbref player, dbref cause, int key);
 extern void logfile_close(void);
 
 /* core_main.c */
-extern pid_t isrunning(char *pidfile);
-extern int fileexist(char *file);
-extern void handlestartupflatfiles(int flag);
 extern void do_hashresize(dbref player, dbref cause, int key);
-extern void report_timecheck(dbref player, int yes_screen, int yes_log, int yes_clear);
 extern void do_timecheck(dbref player, dbref cause, int key);
-extern pid_t write_pidfile(char *fn);
 extern FILE *fmkstemp(char *template);
 extern void write_status_file(dbref player, char *message);
 extern void do_shutdown(dbref player, dbref cause, int key, char *message);
 extern void do_logwrite(dbref player, dbref cause, int key, char *msgtype, char *message);
 extern void do_readcache(dbref player, dbref cause, int key);
-extern void process_preload(void);
 extern void usage(char *prog, int which);
 extern int main(int argc, char *argv[]);
-extern void init_rlimit(void);
 
 /* core_module_api.c */
 extern void register_api(char *module_name, char *api_name, API_FUNCTION *ftable);
@@ -185,8 +170,6 @@ extern int is_number(char *str);
 
 /* core_text_cache.c */
 extern void do_list_file(dbref player, dbref cause, int extra, char *arg);
-extern FBLOCK *fcache_fill(FBLOCK *fp, char ch);
-extern int fcache_read(FBLOCK **cp, char *filename);
 extern void fcache_rawdump(int fd, int num);
 extern void fcache_dump(DESC *d, int num);
 extern void fcache_send(dbref player, int num);
@@ -194,8 +177,6 @@ extern void fcache_load(dbref player);
 extern void fcache_init(void);
 
 /* core_timer.c */
-extern void check_cron(void);
-extern char *parse_cronlist(dbref player, unsigned char *bits, int low, int high, char *bufp);
 extern int call_cron(dbref player, dbref thing, int attrib, char *timestr);
 extern void do_cron(dbref player, dbref cause, int key, char *objstr, char *timestr);
 extern int cron_clr(dbref thing, int attr);
@@ -209,14 +190,9 @@ extern void do_timewarp(dbref player, dbref cause, int key, char *arg);
 extern void do_version(dbref player, dbref cause, int extra);
 extern void init_version(void);
 extern void log_version(void);
-extern void format_version(void);
 
 /* core_wildcard.c */
-extern int check_literals(char *tstr, char *dstr);
-extern int real_quick_wild(char *tstr, char *dstr);
 extern int quick_wild(char *tstr, char *dstr);
-extern int real_wild1(char *tstr, char *dstr, int arg);
-extern int wild1(char *tstr, char *dstr, int arg);
 extern int wild(char *tstr, char *dstr, char *args[], int nargs);
 extern int wild_match(char *tstr, char *dstr);
 extern int register_match(char *tstr, char *dstr, char *args[], int nargs);

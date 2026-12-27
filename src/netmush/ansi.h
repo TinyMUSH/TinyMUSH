@@ -194,12 +194,10 @@ extern const ColorState color_normal;
 
 // Function declarations
 ColorCIELab ansi_rgb_to_cielab(ColorRGB color);
-double ansi_ciede2000(ColorCIELab lab1, ColorCIELab lab2);
 ColorEntry ansi_find_closest_color_with_lab(ColorCIELab lab, ColorType type);
 void ansi_get_color_from_rgb(ColorState *color, ColorRGB rgb, bool is_background);
 void ansi_get_color_from_index(ColorState *color, int index, bool is_background);
 void ansi_get_color_from_name(ColorState *color, const char *name, bool is_background);
-bool ansi_get_color_from_text(ColorState *color, char *text, bool is_background);
 bool ansi_parse_color_from_string(ColorState *color, const char *color_str, bool is_background);
 ColorStatus to_ansi_escape_sequence(char *buffer, size_t buffer_size, size_t *offset, ColorState *to, ColorType type);
 bool ansi_parse_embedded_sequences(const char *input, ColorSequence *sequences);
@@ -212,7 +210,6 @@ char *color_state_to_mush_code(const ColorState *color);
 bool color_state_is_set(const ColorState *color);
 char *color_state_to_letters(const ColorState *color);
 char *color_state_to_escape(const ColorState *color, ColorType type);
-char *ansi_states_to_sequence(ColorState *states, int count, ColorType type);
 char *ansi_to_mushcode(const char *input);
 char *convert_mush_to_ansi(const char *input, ColorType type);
 ColorType resolve_color_type(dbref player, dbref cause);

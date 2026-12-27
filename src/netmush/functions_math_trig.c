@@ -162,7 +162,7 @@ void handle_trig(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  * @param base Base to convert from
  * @return int Value in decimal base.
  */
-int fromBaseX(char ch, int base)
+static int fromBaseX(char ch, int base)
 {
     int i = -1;
     if (ch == '+' || ch == '-')
@@ -199,7 +199,7 @@ int fromBaseX(char ch, int base)
  * @param base Base to convert to
  * @return char Character
  */
-char toBaseX(int i, int base)
+static char toBaseX(int i, int base)
 {
     char ch = 0;
     if (base > 36)

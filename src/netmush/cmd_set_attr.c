@@ -357,7 +357,7 @@ int parse_attrib(dbref player, char *str, dbref *thing, int *atr, int ok_structs
 	return 1;
 }
 
-void find_wild_attrs(dbref player, dbref thing, char *str, int check_exclude, int hash_insert, int get_locks, int ok_structs)
+static void find_wild_attrs(dbref player, dbref thing, char *str, int check_exclude, int hash_insert, int get_locks, int ok_structs)
 {
 	ATTR *attr;
 	char *as;

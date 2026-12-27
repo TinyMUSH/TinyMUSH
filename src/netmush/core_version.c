@@ -82,7 +82,7 @@ void do_version(dbref player, dbref cause, int extra)
     }
 }
 
-void format_version(void)
+static void format_version(void)
 {
     static char buf[MBUF_SIZE];
     XSNPRINTF(buf, MBUF_SIZE, "%d.%d %s", mushstate.version.major, mushstate.version.minor, mushstate.version.status == 0 ? "alpha" : mushstate.version.status == 1 ? "beta"

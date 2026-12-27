@@ -33,7 +33,6 @@ extern void fun_programmer(char *buff, char **bufc, dbref player, dbref caller, 
 extern void fun_helptext(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_html_escape(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_html_unescape(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern bool escaped_chars(unsigned char ch);
 extern void fun_url_escape(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_url_unescape(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
@@ -52,9 +51,6 @@ extern bool fn_range_check(const char *fname, int nfargs, int minargs, int maxar
 extern int delim_check(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs, int sep_arg, Delim *sep, int dflags);
 extern bool xlate(char *arg);
 extern uint32_t random_range(uint32_t low, uint32_t high);
-extern void pcg32_srandom_r(pcg32_random_t *rng, uint64_t initstate, uint64_t initseq);
-extern uint32_t pcg32_random_r(pcg32_random_t *rng);
-extern uint32_t pcg32_boundedrand_r(pcg32_random_t *rng, uint32_t bound);
 extern void rng_global_init(void);
 
 /* functions_iter.c */
@@ -93,7 +89,6 @@ extern void fun_lrand(char *buff, char **bufc, dbref player, dbref caller, dbref
 /* functions_list_advanced.c */
 extern void fun_grab(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_graball(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern void swap(char **p, char **q);
 extern void fun_shuffle(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_ledit(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_itemize(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -119,33 +114,21 @@ extern void fun_exclude(char *buff, char **bufc, dbref player, dbref caller, dbr
 extern void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
 /* functions_list_sort.c */
-extern int a_comp(const void *s1, const void *s2);
-extern int c_comp(const void *s1, const void *s2);
-extern int arec_comp(const void *s1, const void *s2);
-extern int crec_comp(const void *s1, const void *s2);
-extern int f_comp(const void *s1, const void *s2);
-extern int i_comp(const void *s1, const void *s2);
 extern int *do_asort(char *s[], int n, int sort_type, int listpos_only);
 extern void handle_sort(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern int u_comp(const void *s1, const void *s2, char *cbuff, dbref thing, dbref player, dbref cause);
-extern void sane_qsort(void *array[], int left, int right, int (*compare)(const void *, const void *, char *, dbref, dbref, dbref), char *cbuff, dbref thing, dbref player, dbref cause);
 extern void fun_sortby(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
 /* functions_list_tables.c */
 extern void fun_columns(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern void tables_helper(char *list, ColorState *last_state, int n_cols, int col_widths[], char *lead_str, char *trail_str, const Delim *list_sep, const Delim *field_sep, const Delim *pad_char, char *buff, char **bufc, int just);
-extern void perform_tables(dbref player, char *list, int n_cols, int col_widths[], char *lead_str, char *trail_str, const Delim *list_sep, const Delim *field_sep, const Delim *pad_char, char *buff, char **bufc, int just);
 extern void process_tables(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_table(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
 /* functions_list_utils.c */
-extern int autodetect_list(char *ptrs[], int nitems);
 extern int get_list_type(char *fargs[], int nfargs, int type_pos, char *ptrs[], int nitems);
 extern int validate_list_args(const char *func_name, char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs, int min_args, int max_args, int delim_pos, int delim_flags, Delim *isep);
 extern int dbnum(char *dbr);
 
 /* functions_math.c */
-extern unsigned int fp_check_weird(char *buff, char **bufc, long double result);
 extern void fval(char *buff, char **bufc, long double result, int precision);
 extern void fun_pi(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_e(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -196,7 +179,6 @@ extern void fun_ncomp(char *buff, char **bufc, dbref player, dbref caller, dbref
 extern void fun_not(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_notbool(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_t(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern bool cvtfun(int flag, char *str);
 extern void handle_logic(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void handle_listbool(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
@@ -205,8 +187,6 @@ extern void fun_sqrt(char *buff, char **bufc, dbref player, dbref caller, dbref 
 extern void fun_exp(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_ln(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void handle_trig(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern int fromBaseX(char ch, int base);
-extern char toBaseX(int i, int base);
 extern void fun_baseconv(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_power(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_log(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -237,7 +217,6 @@ extern void fun_s(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 extern void fun_subeval(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
 /* functions_misc_action.c */
-extern bool check_command(dbref player, char *name, char *buff, char **bufc, char *cargs[], int ncargs);
 extern void fun_link(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_tel(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_wipe(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -250,7 +229,6 @@ extern void fun_wait(char *buff, char **bufc, dbref player, dbref caller, dbref 
 extern void fun_command(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_create(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_set(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern void list_qpids(dbref player_targ, dbref obj_targ, BQUE *queue, char *buff, char **bufc, char *bb_p);
 extern void fun_ps(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
 /* functions_misc_time.c */
@@ -309,7 +287,6 @@ extern void fun_entrances(char *buff, char **bufc, dbref player, dbref caller, d
 /* functions_object_flags.c */
 extern void fun_flags(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void handle_flaglists(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern bool atr_has_flag(dbref player, dbref thing, ATTR *attr, int aowner, int aflags, char *flagname);
 extern void fun_hasflag(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_haspower(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_hasflags(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -337,14 +314,11 @@ extern void fun_locate(char *buff, char **bufc, dbref player, dbref caller, dbre
 extern void handle_lattr(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_search(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_stats(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern size_t mem_usage(dbref thing);
-extern size_t mem_usage_attr(dbref player, char *str);
 extern void fun_objmem(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_playmem(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_lastcreate(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
 /* functions_object_speak.c */
-extern void transform_say(dbref speaker, char *sname, char *str, int key, char *say_str, char *trans_str, char *empty_str, const Delim *open_sep, const Delim *close_sep, dbref player, dbref caller, dbref cause, char *buff, char **bufc);
 extern void fun_speak(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
 /* functions_string.c */
@@ -376,7 +350,6 @@ extern void fun_valid(char *buff, char **bufc, dbref player, dbref caller, dbref
 extern void fun_beep(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
 /* functions_string_align.c */
-extern void perform_align(int n_cols, char **raw_colstrs, char **data, char fillc, Delim col_sep, Delim row_sep, char *buff, char **bufc, dbref player, dbref cause);
 extern void fun_align(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_lalign(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
@@ -403,8 +376,6 @@ extern void fun_secure(char *buff, char **bufc, dbref player, dbref caller, dbre
 extern void fun_escape(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_esc(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_stripchars(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern void crunch_code(char *code);
-extern void crypt_code(char *buff, char **bufc, char *code, char *text, int type);
 extern void fun_encrypt(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_decrypt(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_scramble(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -431,7 +402,6 @@ extern void fun_ansipos(char *buff, char **bufc, dbref player, dbref caller, dbr
 extern void init_functab(void);
 extern void do_function(dbref player, dbref cause, int key, char *fname, char *target);
 extern void list_functable(dbref player);
-extern void helper_list_funcaccess(dbref player, FUN *fp);
 extern void list_funcaccess(dbref player);
 extern int cf_func_access(int *vp, char *str, long extra, dbref player, char *cmd);
 
@@ -440,7 +410,6 @@ extern char qidx_chartab(int ch);
 extern char qidx_str(int id);
 
 /* functions_vars_grids.c */
-extern void grid_free(dbref thing, OBJGRID *ogp);
 extern void fun_gridmake(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_gridsize(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -457,23 +426,18 @@ extern void perform_grep(char *buff, char **bufc, dbref player, dbref caller, db
 
 /* functions_vars_registers.c */
 extern int set_register(const char *funcname, char *name, char *data);
-extern char *get_register(GDATA *g, char *r);
 extern void fun_setq(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_setr(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern void read_register(char *regname, char *buff, char **bufc);
 extern void fun_r(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_lregs(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_wildmatch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_qvars(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_qsub(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern int calc_limitmask(char *lstr);
 extern void fun_nofx(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern char is_in_array(char *word, char **list, int list_length);
 extern void handle_ucall(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
 /* functions_vars_stacks.c */
 extern void stack_clr(dbref thing);
-extern int stack_set(dbref thing, OBJSTACK *sp);
 extern void fun_empty(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_items(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_push(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -486,7 +450,6 @@ extern void fun_lstack(char *buff, char **bufc, dbref player, dbref caller, dbre
 /* functions_vars_struct_core.c */
 extern void fun_structure(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_construct(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern void load_structure(dbref player, char *buff, char **bufc, char *inst_name, char *str_name, char *raw_text, char sep, int use_def_delim);
 extern void fun_load(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_read(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_delimit(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -494,7 +457,6 @@ extern void fun_z(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 
 /* functions_vars_struct_ops.c */
 extern void fun_modify(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern void unload_structure(dbref player, char *buff, char **bufc, char *inst_name, char sep, int use_def_delim);
 extern void fun_unload(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_write(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_destruct(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -506,7 +468,6 @@ extern void structure_clr(dbref thing);
 /* functions_vars_xvars.c */
 extern void print_htab_matches(dbref obj, HASHTAB *htab, char *buff, char **bufc);
 extern void set_xvar(dbref obj, char *name, char *data);
-extern void clear_xvars(dbref obj, char **xvar_names, int n_xvars);
 extern void xvars_clr(dbref player);
 extern void fun_x(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_setx(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);

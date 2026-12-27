@@ -157,7 +157,7 @@ void fun_graball(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  * @param p First points to strings
  * @param q Second points to strings
  */
-void swap(char **p, char **q)
+static void swap(char **p, char **q)
 {
 	char *temp;
 	temp = *p;

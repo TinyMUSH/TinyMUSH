@@ -353,7 +353,7 @@ void list_functable(dbref player)
  * @param player DBref of player
  * @param fp Function
  */
-void helper_list_funcaccess(dbref player, FUN *fp)
+static void helper_list_funcaccess(dbref player, FUN *fp)
 {
     char *buff = XMALLOC(SBUF_SIZE, "list_funcaccess");
     char *bp = NULL;

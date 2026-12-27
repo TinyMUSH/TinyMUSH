@@ -14,6 +14,8 @@
 
 #include <string.h>
 
+static bool boolexp_eval_atr(dbref player, dbref thing, dbref from, char *key);
+
 /* Forward declarations */
 extern int boolexp_parse_depth;
 static bool _boolexp_check_attr(dbref player, dbref lockobj, ATTR *attr, char *key);
@@ -377,7 +379,7 @@ bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b)
  * @param key The string containing the boolean expression to parse and evaluate.
  * @return true if the expression evaluates to true or parsing fails, false otherwise.
  */
-bool boolexp_eval_atr(dbref player, dbref thing, dbref from, char *key)
+static bool boolexp_eval_atr(dbref player, dbref thing, dbref from, char *key)
 {
 	BOOLEXP *b = boolexp_parse(player, key, 1);
 

@@ -892,7 +892,7 @@ char *__xstrndup(const char *s, size_t n, const char *file, int line, const char
  * @return Pointer to the end of the string dest (that is, the address of the
  *         terminating null byte) rather than the beginning.
  */
-char *__xstpcpy(char *dest, const char *src)
+static char *__xstpcpy(char *dest, const char *src)
 {
 	size_t size = 0, space = 0;
 
@@ -1261,7 +1261,7 @@ void list_buftrace(dbref player)
  * @param p2       Pointer to the second MEMTRACK struct to compare.
  * @return int     Result of the comparison (see man qsort()).
  */
-int __xsorttrace(const void *p1, const void *p2)
+static int __xsorttrace(const void *p1, const void *p2)
 {
 	const MEMTRACK *m1 = *(MEMTRACK *const *)p1, *m2 = *(MEMTRACK *const *)p2;
 	int r = strncmp(filename_only(m1->file), filename_only(m2->file), 28);

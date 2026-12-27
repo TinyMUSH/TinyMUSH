@@ -38,7 +38,7 @@
  * to alphanumeric. DBref detection is based on the first item starting with '#'
  * followed by digits.
  */
-int autodetect_list(char *ptrs[], int nitems)
+static int autodetect_list(char *ptrs[], int nitems)
 {
 	int sort_type, i;
 	char *p;

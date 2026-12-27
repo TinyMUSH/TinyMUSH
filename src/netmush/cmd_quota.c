@@ -96,7 +96,7 @@ void save_quota(int q_list[], dbref player, int qtype)
  * mung_quota, show_quota, do_quota: Manage quotas.
  */
 
-void count_objquota(dbref player, int *aq, int *rq, int *eq, int *tq, int *pq)
+static void count_objquota(dbref player, int *aq, int *rq, int *eq, int *tq, int *pq)
 {
 	int a = 0, r = 0, e = 0, t = 0, p = 0;
 
@@ -180,7 +180,7 @@ void count_objquota(dbref player, int *aq, int *rq, int *eq, int *tq, int *pq)
 	*pq = p;
 }
 
-void adjust_quota(dbref player, int qtype, int value, int key)
+static void adjust_quota(dbref player, int qtype, int value, int key)
 {
 	int aq, rq;
 	int q_list[5], rq_list[5];
@@ -255,7 +255,7 @@ void adjust_quota(dbref player, int qtype, int value, int key)
 	save_quota(rq_list, player, A_RQUOTA);
 }
 
-void mung_quotas(dbref player, int key, int value)
+static void mung_quotas(dbref player, int key, int value)
 {
 	int xq, rooms, exits, things, players;
 	int q_list[5], rq_list[5];
@@ -319,7 +319,7 @@ void mung_quotas(dbref player, int key, int value)
 	}
 }
 
-void show_quota(dbref player, dbref victim)
+static void show_quota(dbref player, dbref victim)
 {
 	int q_list[5], rq_list[5], dq_list[5], i;
 
@@ -374,7 +374,7 @@ void show_quota(dbref player, dbref victim)
 	}
 }
 
-void show_quota_header(dbref player)
+static void show_quota_header(dbref player)
 {
 	if (!Good_obj(player))
 	{

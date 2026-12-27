@@ -29,7 +29,7 @@
 /* ---------------------------------------------------------------------------
  */
 
-dbref promote_dflt(dbref old, dbref new)
+static dbref promote_dflt(dbref old, dbref new)
 {
 	switch (new)
 	{

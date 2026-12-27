@@ -345,7 +345,7 @@ bool getboolexp(FILE *f, BOOLEXP **lock)
  * @param f File
  * @param b Boolean sub-expression
  */
-void putbool_subexp(FILE *f, BOOLEXP *b)
+static void putbool_subexp(FILE *f, BOOLEXP *b)
 {
 	ATTR *va = NULL;
 

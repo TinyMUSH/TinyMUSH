@@ -122,7 +122,7 @@ void do_name(dbref player, dbref cause, int key, const char *name, char *newname
  * * do_alias: Make an alias for a player or object.
  */
 
-void set_player_aliases(dbref player, dbref target, char *oldalias, char *list, int aflags)
+static void set_player_aliases(dbref player, dbref target, char *oldalias, char *list, int aflags)
 {
 	int i, j, n_aliases, retcode;
 	char *tmp_buf, *cpa__p, *cpa__tokp, *p, *tokp, *alias_ptrs[LBUF_SIZE / 2];

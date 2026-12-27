@@ -416,7 +416,7 @@ char *log_login_text(const char *text)
  * @see _log_write()
  * @see log_write_raw()
  */
-int start_log(const char *primary, const char *secondary, int key)
+static int start_log(const char *primary, const char *secondary, int key)
 {
     time_t now;
     LOGFILETAB *lp;
@@ -603,7 +603,7 @@ int start_log(const char *primary, const char *secondary, int key)
  * @see _log_write()
  * @see log_write_raw()
  */
-void end_log(void)
+static void end_log(void)
 {
     log_write_raw(0, "\n");
 

@@ -30,7 +30,7 @@
  * @param atr   Attribute number
  * @param abuff Attribute buffer
  */
-void makekey(dbref thing, int atr, UDB_ANAME *abuff)
+static void makekey(dbref thing, int atr, UDB_ANAME *abuff)
 {
     abuff->object = thing;
     abuff->attrnum = atr;
@@ -47,7 +47,7 @@ void makekey(dbref thing, int atr, UDB_ANAME *abuff)
  * @param atr   Attribute numbrer
  * @return char* iattr itself if there is nothing to encode, or a new string
  */
-char *atr_encode(char *iattr, dbref thing, dbref owner, int flags, int atr)
+static char *atr_encode(char *iattr, dbref thing, dbref owner, int flags, int atr)
 {
     char *attr = NULL;
 
@@ -108,7 +108,7 @@ static int copy_text(char *dest, const char *text)
  * @param atr   Attribute number
  * @param alen  Attribute len
  */
-void atr_decode(char *iattr, char *oattr, dbref thing, dbref *owner, int *flags, int atr, int *alen)
+static void atr_decode(char *iattr, char *oattr, dbref thing, dbref *owner, int *flags, int atr, int *alen)
 {
     char *cp = NULL;
     int neg = 0;

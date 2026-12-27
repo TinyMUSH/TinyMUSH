@@ -384,7 +384,7 @@ void fun_html_unescape(char *buff, char **bufc, dbref player, dbref caller, dbre
  * @return true Convert to hex
  * @return false Keep as is.
  */
-bool escaped_chars(unsigned char ch)
+static bool escaped_chars(unsigned char ch)
 {
 	switch (ch)
 	{

@@ -23,6 +23,8 @@
 #include <sys/param.h>
 #include <unistd.h>
 
+static CF_Result cf_set(char *cp, char *ap, dbref player);
+
 CF_Result cf_add_helpfile(dbref player, char *confcmd, char *str, bool is_raw)
 {
 	CMDENT *cmdp = NULL;
@@ -364,7 +366,7 @@ static CF_Result _cf_set(char *cp, char *ap, dbref player, CONF *tp)
 	return result;
 }
 
-CF_Result cf_set(char *cp, char *ap, dbref player)
+static CF_Result cf_set(char *cp, char *ap, dbref player)
 {
 	CONF *tp = NULL, *ctab = NULL;
 	MODULE *mp = NULL;

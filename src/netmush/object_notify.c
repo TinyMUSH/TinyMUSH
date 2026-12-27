@@ -27,7 +27,7 @@
  * optionally notify the contents, neighbors, and location also.
  */
 
-int check_filter(dbref object, dbref player, int filter, const char *msg)
+static int check_filter(dbref object, dbref player, int filter, const char *msg)
 {
 	int aflags, alen;
 	dbref aowner;
@@ -108,7 +108,7 @@ int check_filter(dbref object, dbref player, int filter, const char *msg)
 	return (1);
 }
 
-char *add_prefix(dbref object, dbref player, int prefix, const char *msg, const char *dflt)
+static char *add_prefix(dbref object, dbref player, int prefix, const char *msg, const char *dflt)
 {
 	int aflags, alen;
 	dbref aowner;
@@ -141,7 +141,7 @@ char *add_prefix(dbref object, dbref player, int prefix, const char *msg, const 
 	return (buf);
 }
 
-char *dflt_from_msg(dbref sender, dbref sendloc)
+static char *dflt_from_msg(dbref sender, dbref sendloc)
 {
 	char *tp, *tbuff;
 	tp = tbuff = XMALLOC(LBUF_SIZE, "tbuff");

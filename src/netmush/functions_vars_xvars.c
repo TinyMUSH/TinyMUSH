@@ -181,7 +181,7 @@ void set_xvar(dbref obj, char *name, char *data)
     XFREE(tbuf);
 }
 
-void clear_xvars(dbref obj, char **xvar_names, int n_xvars)
+static void clear_xvars(dbref obj, char **xvar_names, int n_xvars)
 {
     /*
      * Clear out an array of variable names.

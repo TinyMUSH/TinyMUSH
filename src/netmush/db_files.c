@@ -39,7 +39,7 @@ FILE *t_fd;             /*!< Main BD file descriptor */
  *
  * @param fd
  */
-void tf_xclose(FILE *fd)
+static void tf_xclose(FILE *fd)
 {
     if (fd)
     {
@@ -59,7 +59,7 @@ void tf_xclose(FILE *fd)
  * @param tfd   Descriptor
  * @return int
  */
-int tf_fiddle(int tfd)
+static int tf_fiddle(int tfd)
 {
     if (tfd < 0)
     {
@@ -83,7 +83,7 @@ int tf_fiddle(int tfd)
  * @param mode  Mode
  * @return int
  */
-int tf_xopen(char *fname, int mode)
+static int tf_xopen(char *fname, int mode)
 {
     int fd = open(fname, mode, 0600);
 
@@ -98,7 +98,7 @@ int tf_xopen(char *fname, int mode)
  * @param mode
  * @return const char*
  */
-const char *mode_txt(int mode)
+static const char *mode_txt(int mode)
 {
     switch (mode & (O_RDONLY | O_WRONLY | O_RDWR))
     {

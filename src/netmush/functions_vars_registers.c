@@ -313,7 +313,7 @@ int set_register(const char *funcname, char *name, char *data)
     return len;
 }
 
-char *get_register(GDATA *g, char *r)
+static char *get_register(GDATA *g, char *r)
 {
     /*
      * Given a pointer to a register data structure, and the name of a
@@ -451,7 +451,7 @@ void fun_setr(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     }
 }
 
-void read_register(char *regname, char *buff, char **bufc)
+static void read_register(char *regname, char *buff, char **bufc)
 {
     int regnum;
     char *p;
@@ -722,7 +722,7 @@ void fun_qsub(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
  * fun_nofx: Prevent certain types of side-effects.
  */
 
-int calc_limitmask(char *lstr)
+static int calc_limitmask(char *lstr)
 {
     char *p;
     int lmask = 0;
@@ -809,7 +809,7 @@ void fun_nofx(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
  * return to original values, keeping new values on <list>
  */
 
-char is_in_array(char *word, char **list, int list_length)
+static char is_in_array(char *word, char **list, int list_length)
 {
     int n;
 

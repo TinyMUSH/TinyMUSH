@@ -282,7 +282,7 @@ bool _cque_parse_pid_string(const char *pidstr, int *qpid)
  * @see cque_remove_waitq() for wait queue removal
  * @see cque_delete_qentry() for resource cleanup
  */
-void cque_do_halt_pid(dbref player, dbref cause, int key, char *pidstr)
+static void cque_do_halt_pid(dbref player, dbref cause, int key, char *pidstr)
 {
 	dbref victim = NOTHING;
 	int qpid = 0;

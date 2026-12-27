@@ -20,7 +20,7 @@
 
 #include <string.h>
 
-dbref create_guest(int num)
+static dbref create_guest(int num)
 {
     dbref player, aowner;
     int found, is_alias_needed, aflags;
@@ -194,7 +194,7 @@ dbref create_guest(int num)
     return player;
 }
 
-void destroy_guest(dbref guest)
+static void destroy_guest(dbref guest)
 {
     char *s;
 

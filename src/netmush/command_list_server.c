@@ -38,7 +38,7 @@
  * @param tab_name Label used by `hashinfo()` to identify the table in output
  * @param htab     Pointer to the hash table to summarize
  */
-void list_hashstat(dbref player, const char *tab_name, HASHTAB *htab)
+static void list_hashstat(dbref player, const char *tab_name, HASHTAB *htab)
 {
 	/* Get a formatted summary line; ownership of the returned buffer is ours. */
 	char *buff = XASPRINTF("hashinfo", "%-15s%8d%8d%8d%8d%8d%8d%8d%8d", tab_name, htab->hashsize, htab->entries, htab->deletes, htab->nulls, htab->scans, htab->hits, htab->checks, htab->max_scan);
@@ -305,7 +305,7 @@ void list_process(dbref player)
  * @param item    Left-column label (padded/truncated to 30 characters)
  * @param size    Size in bytes to format
  */
-void print_memory(dbref player, const char *item, size_t size)
+static void print_memory(dbref player, const char *item, size_t size)
 {
 	/* Choose units and divisor thresholds using binary multiples. */
 	const char *unit;

@@ -28,6 +28,10 @@ static const ColorState color_none = {0};
 #include <stdbool.h>
 #include <string.h>
 #include <time.h>
+
+static uint32_t pcg32_boundedrand_r(pcg32_random_t *rng, uint32_t bound);
+static uint32_t pcg32_random_r(pcg32_random_t *rng);
+static void pcg32_srandom_r(pcg32_random_t *rng, uint64_t initstate, uint64_t initseq);
 /* Global PCG32 RNG state (file-scope) */
 static pcg32_random_t rng_global;
 static int rng_initialized = 0;
@@ -804,7 +808,7 @@ void rng_global_init(void)
  * @param initseq	Selects the output sequence for the RNG, you can pass any
  * 					64-bit value, although only the low 63 bits are significant
  */
-void pcg32_srandom_r(pcg32_random_t *rng, uint64_t initstate, uint64_t initseq)
+static void pcg32_srandom_r(pcg32_random_t *rng, uint64_t initstate, uint64_t initseq)
 {
 	rng->state = 0U;
 	rng->inc = (initseq << 1u) | 1u;
@@ -819,7 +823,7 @@ void pcg32_srandom_r(pcg32_random_t *rng, uint64_t initstate, uint64_t initseq)
  * @param rng		Address of a pcg32_random_t value previously declared
  * @return uint32_t	Uniformly distributed 32-bit random number
  */
-uint32_t pcg32_random_r(pcg32_random_t *rng)
+static uint32_t pcg32_random_r(pcg32_random_t *rng)
 {
 	uint64_t oldstate = rng->state;
 	rng->state = oldstate * 6364136223846793005ULL + rng->inc;
@@ -835,7 +839,7 @@ uint32_t pcg32_random_r(pcg32_random_t *rng)
  * @param bound		Upper limit for the generated number
  * @return uint32_t Uniformly distributed 32-bit random number
  */
-uint32_t pcg32_boundedrand_r(pcg32_random_t *rng, uint32_t bound)
+static uint32_t pcg32_boundedrand_r(pcg32_random_t *rng, uint32_t bound)
 {
 	// To avoid bias, we need to make the range of the RNG a multiple of
 	// bound, which we do by dropping output less than a threshold.

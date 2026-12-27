@@ -33,7 +33,7 @@
 /* Take a chunk of data which contains an object, and parse it into an
  * object structure. */
 
-UDB_OBJECT *unroll_obj(char *data)
+static UDB_OBJECT *unroll_obj(char *data)
 {
     int i, j;
     UDB_OBJECT *o;
@@ -172,7 +172,7 @@ bail:
 
 /* Rollup an object structure into a single buffer for a write to disk. */
 
-char *rollup_obj(UDB_OBJECT *o)
+static char *rollup_obj(UDB_OBJECT *o)
 {
     int i;
     UDB_ATTRIB *a;
@@ -264,7 +264,7 @@ int obj_siz(UDB_OBJECT *o)
 
 /* And something to free all the goo on an Obj, as well as the Obj.*/
 
-void objfree(UDB_OBJECT *o)
+static void objfree(UDB_OBJECT *o)
 {
     int i;
     UDB_ATTRIB *a;
@@ -330,7 +330,7 @@ static int find_attrib_slot(int anam, UDB_OBJECT *obj, int *insertion_point)
     return -1;
 }
 
-char *obj_get_attrib(int anam, UDB_OBJECT *obj)
+static char *obj_get_attrib(int anam, UDB_OBJECT *obj)
 {
     if (!obj->atrs || obj->at_count <= 0)
     {
@@ -341,7 +341,7 @@ char *obj_get_attrib(int anam, UDB_OBJECT *obj)
     return (idx >= 0) ? (char *)obj->atrs[idx].data : NULL;
 }
 
-void obj_set_attrib(int anam, UDB_OBJECT *obj, char *value)
+static void obj_set_attrib(int anam, UDB_OBJECT *obj, char *value)
 {
     int insert_at = 0;
     UDB_ATTRIB *a;
@@ -386,7 +386,7 @@ void obj_set_attrib(int anam, UDB_OBJECT *obj, char *value)
     obj->atrs = a;
 }
 
-void obj_del_attrib(int anam, UDB_OBJECT *obj)
+static void obj_del_attrib(int anam, UDB_OBJECT *obj)
 {
     if (!obj->at_count || !obj->atrs)
     {
@@ -462,7 +462,7 @@ static UDB_OBJECT *read_obj(unsigned int obj)
 
 /* get_free_objpipe: return an object pipeline */
 
-UDB_OBJECT *get_free_objpipe(unsigned int obj)
+static UDB_OBJECT *get_free_objpipe(unsigned int obj)
 {
     UDB_DATA key, data;
     int i, j = 0;

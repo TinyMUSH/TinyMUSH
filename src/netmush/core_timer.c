@@ -42,7 +42,7 @@ struct cron_entry
 
 CRONTAB *cron_head = NULL;
 
-void check_cron(void)
+static void check_cron(void)
 {
     // Removed: struct tm *ltime;
     int minute, hour, dom, month, dow;
@@ -81,7 +81,7 @@ void check_cron(void)
     }
 }
 
-char *parse_cronlist(dbref player, unsigned char *bits, int low, int high, char *bufp)
+static char *parse_cronlist(dbref player, unsigned char *bits, int low, int high, char *bufp)
 {
     int i, n_begin, n_end, step_size;
     const size_t bit_bytes = (size_t)(((high - low) >> 3) + 1);

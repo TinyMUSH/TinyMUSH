@@ -21,6 +21,9 @@
 #include <ctype.h>
 #include <string.h>
 
+static char *store_string(char *str);
+static void fixcase(char *name);
+
 /*
  * Current block we're putting stuff in
  */
@@ -175,7 +178,7 @@ VATTR *vattr_next(VATTR *vp)
     return ((VATTR *)hash_nextentry(&mushstate.vattr_name_htab));
 }
 
-void fixcase(char *name)
+static void fixcase(char *name)
 {
     char *cp = name;
 
@@ -193,7 +196,7 @@ void fixcase(char *name)
  * keep forever. There is no freeing mechanism.
  */
 
-char *store_string(char *str)
+static char *store_string(char *str)
 {
     int len;
     char *ret;

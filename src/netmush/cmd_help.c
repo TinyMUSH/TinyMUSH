@@ -26,7 +26,7 @@
 
 /* Functions used to build indexes */
 
-int helpmkindx_dump_entries(FILE *wfp, long pos, help_indx_list *entries)
+static int helpmkindx_dump_entries(FILE *wfp, long pos, help_indx_list *entries)
 {
 	int truepos;
 	int truelen;
@@ -219,7 +219,7 @@ int helpmkindx(dbref player, char *confcmd, char *helpfile)
 	XFREE(entries);
 	return 0;
 }
-int helpindex_read(HASHTAB *htab, char *filename)
+static int helpindex_read(HASHTAB *htab, char *filename)
 {
 	help_indx entry;
 	char *p;
@@ -338,7 +338,7 @@ void helpindex_init(void)
 	helpindex_load(NOTHING);
 }
 
-void help_write(dbref player, char *topic, HASHTAB *htab, char *filename, int eval)
+static void help_write(dbref player, char *topic, HASHTAB *htab, char *filename, int eval)
 {
 	FILE *fp;
 	char *p, *line, *result, *str, *bp;

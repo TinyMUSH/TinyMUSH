@@ -31,7 +31,7 @@
  *
  * @param player DBref of the viewer (used for decode_flags visibility)
  */
-void list_df_flags(dbref player)
+static void list_df_flags(dbref player)
 {
 	char *flags[6];
 
@@ -68,7 +68,7 @@ void list_df_flags(dbref player)
  *
  * @param player DBref of the viewer (used for decode/visibility)
  */
-void list_costs(dbref player)
+static void list_costs(dbref player)
 {
 	const bool show_quota = mushconf.quotas;
 
@@ -190,7 +190,7 @@ void list_costs(dbref player)
  *
  * @param player Database reference of the viewer (visibility gates wizard-only sections)
  */
-void list_params(dbref player)
+static void list_params(dbref player)
 {
 	time_t now = time(NULL); /* Capture current time once for timer deltas below. */
 

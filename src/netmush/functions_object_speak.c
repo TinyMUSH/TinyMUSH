@@ -66,7 +66,7 @@
  * @param buff Output buffer
  * @param bufc Output buffer tracker
  */
-void transform_say(dbref speaker, char *sname, char *str, int key, char *say_str, char *trans_str, char *empty_str, const Delim *open_sep, const Delim *close_sep, dbref player, dbref caller, dbref cause, char *buff, char **bufc)
+static void transform_say(dbref speaker, char *sname, char *str, int key, char *say_str, char *trans_str, char *empty_str, const Delim *open_sep, const Delim *close_sep, dbref player, dbref caller, dbref cause, char *buff, char **bufc)
 {
 	char *sp, *ep, *save, *tp, *bp;
 	char *result, *tstack[3], *estack[2];

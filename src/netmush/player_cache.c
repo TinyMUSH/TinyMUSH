@@ -28,7 +28,7 @@ void pcache_init(void)
     pcache_head = NULL;
 }
 
-void pcache_reload1(dbref player, PCACHE *pp)
+static void pcache_reload1(dbref player, PCACHE *pp)
 {
     char *cp;
     cp = atr_get_raw(player, A_MONEY);
@@ -68,7 +68,7 @@ void pcache_reload1(dbref player, PCACHE *pp)
     }
 }
 
-PCACHE *pcache_find(dbref player)
+static PCACHE *pcache_find(dbref player)
 {
     PCACHE *pp;
     pp = (PCACHE *)nhashfind(player, &pcache_htab);
@@ -101,7 +101,7 @@ void pcache_reload(dbref player)
     }
 }
 
-void pcache_save(PCACHE *pp)
+static void pcache_save(PCACHE *pp)
 {
     char *tbuf;
 

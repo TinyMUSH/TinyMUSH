@@ -335,7 +335,7 @@ void xsafe_ansi_normal(char *buff, char **bufc)
  * @param type ColorType to use for sequence generation
  * @return Newly allocated string with ANSI sequences, or NULL on error
  */
-char *ansi_states_to_sequence(ColorState *states, int count, ColorType type)
+static char *ansi_states_to_sequence(ColorState *states, int count, ColorType type)
 {
     if (!states || count <= 0)
         return NULL;

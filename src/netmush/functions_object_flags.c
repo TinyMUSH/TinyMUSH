@@ -239,7 +239,7 @@ void handle_flaglists(char *buff, char **bufc, dbref player, dbref caller, dbref
  * @return true Attribute found
  * @return false Attribute not found
  */
-bool atr_has_flag(dbref player, dbref thing, ATTR *attr, int aowner, int aflags, char *flagname)
+static bool atr_has_flag(dbref player, dbref thing, ATTR *attr, int aowner, int aflags, char *flagname)
 {
 	int flagval = 0;
 

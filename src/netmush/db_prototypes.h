@@ -26,16 +26,10 @@ extern void do_attribute(dbref player, dbref cause, int key, char *aname, char *
 extern void do_fixdb(dbref player, dbref cause, int key, char *arg1, char *arg2);
 
 /* db_attr_list.c */
-extern int al_decode(char **app);
-extern void al_code(char **app, int atrnum);
 extern bool Commer(dbref thing);
-extern void al_extend(char **buffer, int *bufsiz, int len, bool copy);
-extern int al_size(char *astr);
 extern void al_store(void);
-extern char *al_fetch(dbref thing);
 extern void al_add(dbref thing, int attrnum);
 extern void al_delete(dbref thing, int attrnum);
-extern void al_destroy(dbref thing);
 extern void atr_free(dbref thing);
 extern void atr_cpy(dbref player, dbref dest, dbref source);
 extern void atr_chown(dbref obj);
@@ -52,9 +46,6 @@ extern ATTR *atr_num(int anum);
 extern int mkattr(char *buff);
 
 /* db_attributes.c */
-extern void makekey(dbref thing, int atr, UDB_ANAME *abuff);
-extern char *atr_encode(char *iattr, dbref thing, dbref owner, int flags, int atr);
-extern void atr_decode(char *iattr, char *oattr, dbref thing, dbref *owner, int *flags, int atr, int *alen);
 extern void atr_clr(dbref thing, int atr);
 extern void atr_add_raw(dbref thing, int atr, char *buff);
 extern void atr_add(dbref thing, int atr, char *buff, dbref owner, int flags);
@@ -72,7 +63,6 @@ extern int db_sync_attributes(void);
 /* db_backend_gdbm.c */
 #ifdef USE_GDBM
 extern void usage_dbrecover(void);
-extern void gdbm_panic(const char *mesg);
 extern int dbrecover(int argc, char *argv[]);
 #endif
 
@@ -83,20 +73,11 @@ extern int dbconvert(int argc, char *argv[]);
 /* db_boolexp.c */
 extern bool getboolexp1(FILE *f, BOOLEXP **lock);
 extern bool getboolexp(FILE *f, BOOLEXP **lock);
-extern void putbool_subexp(FILE *f, BOOLEXP *b);
 extern void putboolexp(FILE *f, BOOLEXP *b);
 
 /* db_check.c */
-extern void Log_pointer_err(dbref prior, dbref obj, dbref loc, dbref ref, const char *reftype, const char *errtype);
 extern void Log_header_err(dbref obj, dbref loc, dbref val, int is_object, const char *valtype, const char *errtype);
 extern void Log_simple_err(dbref obj, dbref loc, const char *errtype);
-extern void check_pennies(dbref thing, int limit, const char *qual);
-extern void check_dead_refs(void);
-extern void check_loc_exits(dbref loc);
-extern void check_exit_chains(void);
-extern void check_misplaced_obj(dbref *obj, dbref back, dbref loc);
-extern void check_loc_contents(dbref loc);
-extern void check_contents_chains(void);
 extern void do_dbck(dbref player, dbref cause, int key);
 
 /* db_convert.c */
@@ -108,10 +89,6 @@ extern void dbconvert_remove(char *path);
 extern bool dbconvert_read(char *name, char *path, int *format, int *version, int *flags);
 
 /* db_files.c */
-extern void tf_xclose(FILE *fd);
-extern int tf_fiddle(int tfd);
-extern int tf_xopen(char *fname, int mode);
-extern const char *mode_txt(int mode);
 extern void tf_init(void);
 extern int tf_open(char *fname, int mode);
 extern void tf_close(int fdes);
@@ -163,7 +140,6 @@ extern void s_Name(dbref thing, char *s);
 extern void free_old_names(void);
 extern void safe_exit_name(dbref it, char *buff, char **bufc);
 extern void s_Pass(dbref thing, const char *s);
-extern void initialize_objects(dbref first, dbref last);
 extern void db_grow(dbref newtop);
 extern void db_free(void);
 extern void db_make_minimal(void);
@@ -188,14 +164,7 @@ extern bool find_restart_db(void);
 extern void load_restart_db(void);
 
 /* db_serialization.c */
-extern UDB_OBJECT *unroll_obj(char *data);
-extern char *rollup_obj(UDB_OBJECT *o);
 extern int obj_siz(UDB_OBJECT *o);
-extern void objfree(UDB_OBJECT *o);
-extern char *obj_get_attrib(int anam, UDB_OBJECT *obj);
-extern void obj_set_attrib(int anam, UDB_OBJECT *obj, char *value);
-extern void obj_del_attrib(int anam, UDB_OBJECT *obj);
-extern UDB_OBJECT *get_free_objpipe(unsigned int obj);
 extern char *pipe_get_attrib(int anum, unsigned int obj);
 extern void pipe_set_attrib(int anum, unsigned int obj, char *value);
 extern void pipe_del_attrib(int anum, unsigned int obj);
@@ -231,8 +200,6 @@ extern void vattr_delete(char *name);
 extern VATTR *vattr_rename(char *name, char *newname);
 extern VATTR *vattr_first(void);
 extern VATTR *vattr_next(VATTR *vp);
-extern void fixcase(char *name);
-extern char *store_string(char *str);
 
 /* db_values.c */
 extern dbref parse_dbref_only(const char *s);

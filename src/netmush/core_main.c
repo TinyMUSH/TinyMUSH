@@ -30,6 +30,8 @@
 #include <sys/resource.h>
 #include <signal.h>
 
+static void init_rlimit(void);
+
 extern LOGFILETAB logfds_table[];
 
 #ifdef NEED_EMPTY_LTPLSYM
@@ -43,7 +45,7 @@ const lt_dlsymlist lt_preloaded_symbols[] = {{0, (lt_ptr_t)0}};
  * PIDFILE(3), the world would be a better place!
  */
 
-pid_t isrunning(char *pidfile)
+static pid_t isrunning(char *pidfile)
 {
 	FILE *fp;
 	pid_t pid = 0;
@@ -86,7 +88,7 @@ pid_t isrunning(char *pidfile)
  * CHeck if a file exist
  */
 
-int fileexist(char *file)
+static int fileexist(char *file)
 {
 	int fp;
 	fp = open(file, O_RDONLY);
@@ -116,7 +118,7 @@ static bool complete_flatfile(const char *path)
 	return complete;
 }
 
-void handlestartupflatfiles(int flag)
+static void handlestartupflatfiles(int flag)
 {
 	char *db, *flat, *db_bak, *flat_bak;
 	char *ts;
@@ -278,7 +280,7 @@ void do_hashresize(dbref player, dbref cause, int key)
  * Reporting of CPU information.
  */
 
-void report_timecheck(dbref player, int yes_screen, int yes_log, int yes_clear)
+static void report_timecheck(dbref player, int yes_screen, int yes_log, int yes_clear)
 {
 	int thing, obj_counted;
 	long used_msecs, total_msecs;
@@ -393,7 +395,7 @@ void do_timecheck(dbref player, dbref cause, int key)
 	report_timecheck(player, yes_screen, yes_log, yes_clear);
 }
 
-pid_t write_pidfile(char *fn)
+static pid_t write_pidfile(char *fn)
 {
 	FILE *f;
 	pid_t pid;
@@ -613,7 +615,7 @@ void do_readcache(dbref player, dbref cause, int key)
 	fcache_load(player);
 }
 
-void process_preload(void)
+static void process_preload(void)
 {
 	dbref thing, parent, aowner;
 	int aflags, alen, lev;
@@ -1556,7 +1558,7 @@ int main(int argc, char *argv[])
 	exit(EXIT_SUCCESS);
 }
 
-void init_rlimit(void)
+static void init_rlimit(void)
 {
 	struct rlimit *rlp;
 	rlp = (struct rlimit *)XMALLOC(sizeof(struct rlimit), "rlp");

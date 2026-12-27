@@ -52,7 +52,7 @@ void stack_clr(dbref thing)
     }
 }
 
-int stack_set(dbref thing, OBJSTACK *sp)
+static int stack_set(dbref thing, OBJSTACK *sp)
 {
     OBJSTACK *xsp;
     char *tname;

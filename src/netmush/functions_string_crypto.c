@@ -254,7 +254,7 @@ void fun_stripchars(char *buff, char **bufc, dbref player, dbref caller, dbref c
  * encrypt() and decrypt(): From DarkZone.
  */
 
-void crunch_code(char *code)
+static void crunch_code(char *code)
 {
 	char *in, *out;
 	in = out = code;
@@ -278,7 +278,7 @@ void crunch_code(char *code)
 	*out = '\0';
 }
 
-void crypt_code(char *buff, char **bufc, char *code, char *text, int type)
+static void crypt_code(char *buff, char **bufc, char *code, char *text, int type)
 {
 	char *p, *q;
 
