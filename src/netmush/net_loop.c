@@ -96,7 +96,7 @@ extern void bsd_conn_shutdown(DESC *d, int reason);
 void bsd_main_event_loop(int port)
 {
 	fd_set input_set, output_set;
-	struct timeval last_slice, current_time, next_slice, timeout;
+	struct timeval last_slice, current_time, timeout;
 	int found = 0, check = 0;
 	DESC *d = NULL, *dnext = NULL, *newd = NULL;
 	int avail_descriptors = 0, maxfds = 0;
@@ -203,8 +203,6 @@ void bsd_main_event_loop(int port)
 		/* any queued robot commands waiting? */
 		timeout.tv_sec = cque_que_next();
 		timeout.tv_usec = 0;
-		next_slice = msec_add(last_slice, mushconf.timeslice);
-		timeval_sub(next_slice, current_time);
 		FD_ZERO(&input_set);
 		FD_ZERO(&output_set);
 

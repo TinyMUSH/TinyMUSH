@@ -2892,7 +2892,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Config parameter: output_block_size <bytes>.  Default: 16384
  
   Specifies the size of the blocks of memory that hold the text waiting to be
-  sent to a connection.
+  sent to a connection.  The minimum is 1024.
   This parameter can only be set in the configuration file.
  
   See also: output_limit.

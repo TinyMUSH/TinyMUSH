@@ -341,7 +341,7 @@ Read each function of `src/netmush` for bugs, errors and slow code. A function c
 |---|---|---|---|
 | 0 | All: warnings of GCC, `-fanalyzer` and Cppcheck | | done |
 | 1 | `eval_`, `queue_`, `command_` | 156 | done |
-| 2 | `net_`, `conf_` | 160 | to do |
+| 2 | `net_`, `conf_` | 161 | done |
 | 3 | `core_`, `player_` | 270 | to do |
 | 4 | `object_`, `ansi_` | 211 | to do |
 | 5 | `cmd_` | 177 | to do |
@@ -354,6 +354,9 @@ What the first phases taught:
 - An entry of the queue can be in four lists: ready (players and objects), waiting, and semaphores. Check that it was found before you free it.
 - The same code to free the registers was in ten places: use `free_gdata()` and `copy_gdata()`.
 - `XTEXT()` allocates a text buffer without clearing all of it. Some functions read the byte that follows an empty text, so its first two bytes are always zero.
+- A text setting without a default value is `NULL`: test it before you read it. A numeric setting can be negative, or too small to work.
+- A number can come after the start of a name by chance: a player called `Guest1` may not be a guest.
+- `strncpy()` fills the whole buffer with zeros, and does not end a text that is too long.
 
 ## Leave as it is, unless there is a need
 

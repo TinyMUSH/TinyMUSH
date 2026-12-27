@@ -104,13 +104,13 @@ CF_Result cf_module(int *vp, char *modname, long extra, dbref player, char *cmd)
 
 	if (!mushstate.standalone)
 	{
-		if ((initptr = (void (*)(void))dlsym_format(handle, "mod_%s_%s", modname, "init")) != NULL)
+		if ((initptr = (void (*)(void))dlsym_format(handle, "mod_%s_%s", name, "init")) != NULL)
 		{
 			(*initptr)();
 		}
 	}
 
-	log_write(LOG_STARTUP, "CNF", "MOD", "Loaded module: %s", modname);
+	log_write(LOG_STARTUP, "CNF", "MOD", "Loaded module: %s", name);
 	return CF_Success;
 }
 

@@ -928,6 +928,12 @@ static void check_settings(const char *templog)
 		fprintf(stderr, "hash_factor increased to 2, fix your configuration to remove this warning.\n");
 	}
 
+	if (mushconf.output_block_size < 1024)
+	{
+		mushconf.output_block_size = 1024;
+		fprintf(stderr, "output_block_size increased to 1024, fix your configuration to remove this warning.\n");
+	}
+
 	if (mushconf.max_command_args < 10)
 	{
 		mushconf.max_command_args = 10;

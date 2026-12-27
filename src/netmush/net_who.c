@@ -180,6 +180,12 @@ static char *trimmed_site(char *name)
 {
 	char *buff = XMALLOC(MBUF_SIZE, "buff");
 	int max_chars = (mushconf.site_chars < MBUF_SIZE - 1) ? mushconf.site_chars : MBUF_SIZE - 1;
+
+	if (max_chars < 0)
+	{
+		max_chars = 0;
+	}
+
 	XSTRNCPY(buff, name, max_chars);
 	buff[max_chars] = '\0';
 	return buff;
@@ -190,8 +196,8 @@ void dump_users(DESC *e, char *match, int key)
 	DESC *d;
 	int count;
 	char *buf, *fp, *sp;
-	char *flist = XMALLOC(4, "flist");
-	char *slist = XMALLOC(4, "slist");
+	char *flist = XMALLOC(8, "flist");
+	char *slist = XMALLOC(8, "slist");
 	char *s;
 	dbref room_it;
 
@@ -546,8 +552,7 @@ char *sane_doing(char *arg, char *name)
 void do_doing(dbref player, dbref cause, int key, char *arg)
 {
 	DESC *d;
-	int foundany, over;
-	over = 0;
+	int foundany;
 
 	if (key & DOING_HEADER)
 	{
@@ -569,11 +574,6 @@ void do_doing(dbref player, dbref cause, int key, char *arg)
 		else
 		{
 			mushstate.doing_hdr = sane_doing(arg, "mushstate.doing_hdr");
-		}
-
-		if (over)
-		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Warning: %d characters lost.", over);
 		}
 
 		if (!Quiet(player) && !(key & DOING_QUIET))
@@ -601,11 +601,6 @@ void do_doing(dbref player, dbref cause, int key, char *arg)
 
 		if (foundany)
 		{
-			if (over)
-			{
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Warning: %d characters lost.", over);
-			}
-
 			if (!Quiet(player) && !(key & DOING_QUIET))
 			{
 				notify(player, "Set.");

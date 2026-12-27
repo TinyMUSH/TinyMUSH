@@ -256,7 +256,7 @@ char *make_guest(DESC *d)
             slot = i;
             break;
         }
-        else if (!Connected(guest))
+        else if (Guest(guest) && !Connected(guest))
         {
             /* Guest exists but is disconnected, destroy it */
             destroy_guest(guest);
