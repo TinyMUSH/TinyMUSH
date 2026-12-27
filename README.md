@@ -240,6 +240,7 @@ Located in [docs/Code/](docs/Code/):
 | Document | Description |
 |----------|-------------|
 | [MODULES_DEVELOPMENT.md](docs/Code/MODULES_DEVELOPMENT.md) | Complete guide to module development |
+| [FLATFILE_FORMAT.md](docs/Code/FLATFILE_FORMAT.md) | Format of the flatfiles |
 | [ALLOC_DOCUMENTATION.md](docs/Code/ALLOC_DOCUMENTATION.md) | Memory management and safe string APIs |
 | [COMMANDS_AND_REGISTRIES_REFERENCE.md](docs/Code/COMMANDS_AND_REGISTRIES_REFERENCE.md) | Commands, functions, flags, powers, attributes |
 

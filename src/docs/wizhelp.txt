@@ -364,7 +364,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   The following options are available:
  
      flatfile   - Dump a flat file. This is a "hot backup". The mail and the
-                  channels have their own files next to it.
+                  channels have their own files next to it. These files are
+                  for this version or a later one: "dbconvert -3" writes the
+                  format of TinyMUSH 3.
      optimize   - Optimize the GDBM database store, reducing its disk usage.
                   This takes longer than a regular database save.
      structure  - Dump the structure portion of the database to a flat file

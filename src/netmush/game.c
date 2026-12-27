@@ -100,6 +100,22 @@ int fileexist(char *file)
 	return (1);
 }
 
+/**
+ * @brief Tell if a file is a flatfile, complete and not damaged
+ */
+static bool complete_flatfile(const char *path)
+{
+	FILE *f = fopen(path, "r");
+	bool complete = f && db_flatfile_complete(f);
+
+	if (f)
+	{
+		fclose(f);
+	}
+
+	return complete;
+}
+
 void handlestartupflatfiles(int flag)
 {
 	char *db, *flat, *db_bak, *flat_bak;
@@ -132,7 +148,7 @@ void handlestartupflatfiles(int flag)
 			log_write(LOG_ALWAYS, "INI", "LOAD", "No database exists, flatfile %s will be loaded if valid", flat);
 		}
 
-		if (tailfind(flat, "***END OF DUMP***\n"))
+		if (complete_flatfile(flat))
 		{
 			log_write(LOG_ALWAYS, "INI", "LOAD", "A non-corrupt %s file is present.", (flag == HANDLE_FLAT_CRASH ? "CRASH" : "KILL"));
 
@@ -192,62 +208,6 @@ void handlestartupflatfiles(int flag)
 	XFREE(flat);
 	XFREE(db_bak);
 	XFREE(flat_bak);
-}
-
-/*
- * Read the last line of a file and compare
- * with the given key. Return 1 of they
- * match.
- */
-
-int tailfind(char *file, char *key)
-{
-	int fp;
-	struct stat st;
-	ssize_t klen = (ssize_t)strlen(key);
-	char *s = XMALLOC(MBUF_SIZE, "s");
-	fp = open(file, O_RDONLY);
-
-	if (fp < 0)
-	{
-		XFREE(s);
-		return 0;
-	}
-
-	if (fstat(fp, &st) != 0)
-	{
-		close(fp);
-		XFREE(s);
-		return 0;
-	}
-
-	if (st.st_size < klen)
-	{
-		close(fp);
-		XFREE(s);
-		return 0;
-	}
-
-	if (lseek(fp, (off_t)(st.st_size - klen), SEEK_SET) == (off_t)-1)
-	{
-		close(fp);
-		XFREE(s);
-		return 0;
-	}
-
-	if (read(fp, s, (size_t)klen) == klen)
-	{
-		if (strncmp(s, key, (size_t)klen) == 0)
-		{
-			close(fp);
-			XFREE(s);
-			return 1;
-		}
-	}
-
-	close(fp);
-	XFREE(s);
-	return 0;
 }
 
 /*
@@ -1168,9 +1128,9 @@ static void load_flatfile(char *path, bool skip_modules, bool force_modules)
 		exit(EXIT_FAILURE);
 	}
 
-	if (!tailfind(path, "***END OF DUMP***\n") && !tailfind(path, "***END OF DUMP***"))
+	if (!complete_flatfile(path))
 	{
-		log_write(LOG_ALWAYS, "INI", "FATAL", "Flatfile is incomplete or not a flatfile: %s", path);
+		log_write(LOG_ALWAYS, "INI", "FATAL", "Flatfile is incomplete, damaged or not a flatfile: %s", path);
 		exit(EXIT_FAILURE);
 	}
 

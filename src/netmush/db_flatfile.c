@@ -40,7 +40,7 @@ int *used_attrs_table;
  * @param next		First number not used yet
  * @return true if the number can be used
  */
-static bool valid_number(int number, int first, int next)
+bool valid_number(int number, int first, int next)
 {
 	return number >= first && (long)number - next <= MAX_NUMBER_GAP;
 }
@@ -51,7 +51,7 @@ static bool valid_number(int number, int first, int next)
  * @param number	Number read
  * @return true if the number can be used
  */
-static bool valid_attribute(int number)
+bool valid_attribute(int number)
 {
 	if (!valid_number(number, 1, mushstate.attr_next))
 	{
@@ -599,6 +599,35 @@ static bool read_end(FILE *f, dbref i)
 }
 
 /**
+ * @brief Tell if a flatfile is complete, before anything is replaced by its content
+ *
+ * @param f File. The next read starts at its beginning.
+ * @return false if it is not complete, damaged, or not a flatfile
+ */
+bool db_flatfile_complete(FILE *f)
+{
+	static const char dump_end[] = "***END OF DUMP***";
+	char tail[sizeof(dump_end) + 1];
+	size_t got = 0;
+
+	if (flat4_detect(f))
+	{
+		return flat4_check(f);
+	}
+
+	/* The last line, with or without its end */
+	if (fseek(f, 0, SEEK_END) == 0 && ftell(f) >= (long)sizeof(dump_end))
+	{
+		fseek(f, -(long)sizeof(dump_end), SEEK_END);
+		got = fread(tail, 1, sizeof(dump_end), f);
+	}
+
+	tail[got] = '\0';
+	rewind(f);
+	return strstr(tail, dump_end) != NULL;
+}
+
+/**
  * @brief Read a flatfile
  *
  * @param f				File
@@ -622,6 +651,14 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 	}
 
 	db_free();
+
+	if (flat4_detect(f))
+	{
+		*db_format = g_format = F_TINYMUSH4;
+		*db_version = g_version = 1;
+		*db_flags = g_flags = UNLOAD_OUTFLAGS;
+		return flat4_read(f);
+	}
 
 	for (dbref i = 0;; i++)
 	{
@@ -890,175 +927,165 @@ int db_write_object_out(FILE *f, dbref i, int db_format, int flags, int *n_atrt)
 }
 
 /**
- * @brief Write a db to Flat File
- *
- * @param f			File
- * @param format	Format of the flatfile
- * @param version	Version of the flatfile
- * @return dbref
+ * @brief Result of the cleaning of the attributes
  */
-dbref db_write_flatfile(FILE *f, int format, int version)
+typedef struct
 {
-	dbref i = NOTHING;
-	int flags = 0;
+	int *old_table;	 /*!< Number in the database, for each number in the file */
+	int total;		 /*!< Attributes before the cleaning */
+	int deleted;	 /*!< Attributes that no object uses */
+	int renumbered;	 /*!< Attributes that take a free number */
+	int next;		 /*!< Next free number in the file */
+} CLEANING;
+
+/**
+ * @brief Find the attributes that no object has, and give their numbers to others. Sets used_attrs_table.
+ *
+ * @param c Result
+ */
+static void clean_attributes(CLEANING *c)
+{
 	VATTR *vp = NULL;
-	int n = 0, end = 0, ca = 0, n_oldtotal = 0, n_deleted = 0, n_renumbered = 0;
-	int n_objt = 0, n_atrt = 0, anxt = 0, dbclean = (version & V_DBCLEAN) ? 1 : 0;
-	int *old_attrs_table = NULL;
 	char *as = NULL;
+	int n = 0, end = 0, ca = 0;
 
-	al_store();
-	version &= ~V_DBCLEAN;
+	/**
+	 * The objects may have attributes that are not defined
+	 *
+	 */
+	anum_extend(mushstate.attr_next);
+	used_attrs_table = (int *)XCALLOC(mushstate.attr_next, sizeof(int), "used_attrs_table");
+	c->old_table = (int *)XCALLOC(mushstate.attr_next, sizeof(int), "old_table");
+	c->total = mushstate.attr_next;
+	c->deleted = c->renumbered = 0;
 
-	switch (format)
+	/**
+	 * Non-user defined attributes are always considered used.
+	 *
+	 */
+	for (n = 0; n < A_USER_START; n++)
 	{
-	case F_TINYMUSH:
-		flags = version;
-		break;
-
-	default:
-		log_write_raw(1, "Can only write TinyMUSH 3 format.\n");
-		return -1;
-	}
-
-	if (mushstate.standalone)
-	{
-		log_write_raw(1, "Writing ");
+		used_attrs_table[n] = n;
 	}
 
 	/**
-	 * Attribute cleaning, if standalone.
+	 * Walk the database. Mark all the attribute numbers in use.
 	 *
 	 */
-	if (mushstate.standalone && dbclean)
+	atr_push();
+	for (dbref i = 0; i < mushstate.db_top; i++)
 	{
-		/**
-		 * The objects may have attributes that are not defined
-		 *
-		 */
-		anum_extend(mushstate.attr_next);
-		used_attrs_table = (int *)XCALLOC(mushstate.attr_next, sizeof(int), "used_attrs_table");
-		old_attrs_table = (int *)XCALLOC(mushstate.attr_next, sizeof(int), "old_attrs_table");
-		n_oldtotal = mushstate.attr_next;
-		n_deleted = n_renumbered = n_objt = n_atrt = 0;
-
-		/**
-		 * Non-user defined attributes are always considered used.
-		 *
-		 */
-		for (n = 0; n < A_USER_START; n++)
+		for (ca = atr_head(i, &as); ca; ca = atr_next(&as))
 		{
-			used_attrs_table[n] = n;
+			used_attrs_table[ca] = c->old_table[ca] = ca;
 		}
-
-		/**
-		 * Walk the database. Mark all the attribute numbers in use.
-		 *
-		 */
-		atr_push();
-		for (i = 0; i < mushstate.db_top; i++)
-		{
-			for (ca = atr_head(i, &as); ca; ca = atr_next(&as))
-			{
-				used_attrs_table[ca] = old_attrs_table[ca] = ca;
-			}
-		}
-		atr_pop();
-
-		/**
-		 * Count up how many attributes we're deleting.
-		 *
-		 */
-		vp = vattr_first();
-
-		while (vp)
-		{
-			if (used_attrs_table[vp->number] == 0)
-			{
-				n_deleted++;
-			}
-
-			vp = vattr_next(vp);
-		}
-
-		/**
-		 * Walk the table we've created of used statuses. When we find
-		 * free slots, walk backwards to the first used slot at the end of the
-		 * table. Write the number of the free slot into that used slot. Keep
-		 * a mapping of what things used to be.
-		 *
-		 */
-		for (n = A_USER_START, end = mushstate.attr_next - 1; (n < mushstate.attr_next) && (n < end); n++)
-		{
-			if (used_attrs_table[n] == 0)
-			{
-				while ((end > n) && (used_attrs_table[end] == 0))
-				{
-					end--;
-				}
-
-				if (end > n)
-				{
-					old_attrs_table[n] = end;
-					used_attrs_table[end] = used_attrs_table[n] = n;
-					end--;
-				}
-			}
-		}
-
-		/**
-		 * Count up our renumbers.
-		 *
-		 */
-		for (n = A_USER_START; n < mushstate.attr_next; n++)
-		{
-			if ((used_attrs_table[n] != n) && (used_attrs_table[n] != 0))
-			{
-				vp = (VATTR *)anum_get(n);
-
-				if (vp)
-				{
-					n_renumbered++;
-				}
-			}
-		}
-
-		/**
-		 * The new end of the attribute table is the first thing
-		 * we've renumbered.
-		 *
-		 */
-		for (anxt = A_USER_START; ((anxt < mushstate.attr_next) && (anxt == used_attrs_table[anxt])); anxt++)
-			;
 	}
-	else
+	atr_pop();
+
+	/**
+	 * Count up how many attributes we're deleting.
+	 *
+	 */
+	vp = vattr_first();
+
+	while (vp)
 	{
-		used_attrs_table = NULL;
-		anxt = mushstate.attr_next;
+		if (used_attrs_table[vp->number] == 0)
+		{
+			c->deleted++;
+		}
+
+		vp = vattr_next(vp);
 	}
+
+	/**
+	 * Walk the table we've created of used statuses. When we find
+	 * free slots, walk backwards to the first used slot at the end of the
+	 * table. Write the number of the free slot into that used slot. Keep
+	 * a mapping of what things used to be.
+	 *
+	 */
+	for (n = A_USER_START, end = mushstate.attr_next - 1; (n < mushstate.attr_next) && (n < end); n++)
+	{
+		if (used_attrs_table[n] == 0)
+		{
+			while ((end > n) && (used_attrs_table[end] == 0))
+			{
+				end--;
+			}
+
+			if (end > n)
+			{
+				c->old_table[n] = end;
+				used_attrs_table[end] = used_attrs_table[n] = n;
+				end--;
+			}
+		}
+	}
+
+	/**
+	 * Count up our renumbers.
+	 *
+	 */
+	for (n = A_USER_START; n < mushstate.attr_next; n++)
+	{
+		if ((used_attrs_table[n] != n) && (used_attrs_table[n] != 0))
+		{
+			vp = (VATTR *)anum_get(n);
+
+			if (vp)
+			{
+				c->renumbered++;
+			}
+		}
+	}
+
+	/**
+	 * The new end of the attribute table is the first thing
+	 * we've renumbered.
+	 *
+	 */
+	for (c->next = A_USER_START; ((c->next < mushstate.attr_next) && (c->next == used_attrs_table[c->next])); c->next++)
+		;
+}
+
+/**
+ * @brief Write the database as a flatfile of TinyMUSH 3
+ *
+ * @param f			File
+ * @param flags		Content of the file
+ * @param cleaning	Numbers of the attributes
+ * @param n_atrt	Receives the number of attributes that changed their number
+ * @return Number of objects with such attributes
+ */
+static int write_flatfile3(FILE *f, int flags, const CLEANING *cleaning, int *n_atrt)
+{
+	VATTR *vp = NULL;
+	dbref i = NOTHING;
+	int n_objt = 0;
 
 	/**
 	 * Write database information. TinyMUSH 2 wrote '+V', MUX wrote '+X',
 	 * 3.0 writes '+T'.
 	 *
 	 */
-	fprintf(f, "+T%d\n+S%d\n+N%d\n", flags, mushstate.db_top, anxt);
+	fprintf(f, "+T%d\n+S%d\n+N%d\n", flags, mushstate.db_top, cleaning->next);
 	fprintf(f, "-R%d\n", mushstate.record_players);
 
 	/**
 	 * Dump user-named attribute info
 	 *
 	 */
-	if (mushstate.standalone && dbclean)
+	if (cleaning->old_table)
 	{
-		for (i = A_USER_START; i < anxt; i++)
+		for (i = A_USER_START; i < cleaning->next; i++)
 		{
 			if (used_attrs_table[i] == 0)
 			{
 				continue;
 			}
 
-			vp = (VATTR *)anum_get(old_attrs_table[i]);
+			vp = (VATTR *)anum_get(cleaning->old_table[i]);
 
 			if (vp)
 			{
@@ -1088,7 +1115,6 @@ dbref db_write_flatfile(FILE *f, int format, int version)
 	 * Dump object and attribute info
 	 *
 	 */
-	n_objt = n_atrt = 0;
 	for (i = 0; i < mushstate.db_top; i++)
 	{
 		if (mushstate.standalone && !(i % 100))
@@ -1096,9 +1122,69 @@ dbref db_write_flatfile(FILE *f, int format, int version)
 			log_write_raw(1, ".");
 		}
 
-		n_objt += db_write_object_out(f, i, format, flags, &n_atrt);
+		n_objt += db_write_object_out(f, i, F_TINYMUSH, flags, n_atrt);
 	}
 	fputs("***END OF DUMP***\n", f);
+	return n_objt;
+}
+
+/**
+ * @brief Write a db to Flat File
+ *
+ * @param f			File
+ * @param format	Format of the flatfile
+ * @param version	Version of the flatfile
+ * @return dbref
+ */
+dbref db_write_flatfile(FILE *f, int format, int version)
+{
+	int flags = 0;
+	CLEANING cleaning = {0};
+	int n_objt = 0, n_atrt = 0, dbclean = (version & V_DBCLEAN) ? 1 : 0;
+
+	al_store();
+	version &= ~V_DBCLEAN;
+
+	switch (format)
+	{
+	case F_TINYMUSH:
+	case F_TINYMUSH4:
+		flags = version;
+		break;
+
+	default:
+		log_write_raw(1, "Can only write the formats of TinyMUSH 3 and 4.\n");
+		return -1;
+	}
+
+	if (mushstate.standalone)
+	{
+		log_write_raw(1, "Writing ");
+	}
+
+	/**
+	 * Attribute cleaning, if standalone.
+	 *
+	 */
+	if (mushstate.standalone && dbclean)
+	{
+		clean_attributes(&cleaning);
+	}
+	else
+	{
+		used_attrs_table = NULL;
+		cleaning.next = mushstate.attr_next;
+	}
+
+	if (format == F_TINYMUSH4)
+	{
+		flat4_write(f, cleaning.next, cleaning.old_table);
+	}
+	else
+	{
+		n_objt = write_flatfile3(f, flags, &cleaning, &n_atrt);
+	}
+
 	fflush(f);
 
 	if (mushstate.standalone)
@@ -1109,15 +1195,15 @@ dbref db_write_flatfile(FILE *f, int format, int version)
 		{
 			if (n_objt)
 			{
-				log_write_raw(1, "Cleaned %d attributes (now %d): %d deleted, %d renumbered (%d objects and %d individual attrs touched).\n", n_oldtotal, anxt, n_deleted, n_renumbered, n_objt, n_atrt);
+				log_write_raw(1, "Cleaned %d attributes (now %d): %d deleted, %d renumbered (%d objects and %d individual attrs touched).\n", cleaning.total, cleaning.next, cleaning.deleted, cleaning.renumbered, n_objt, n_atrt);
 			}
-			else if (n_deleted || n_renumbered)
+			else if (cleaning.deleted || cleaning.renumbered)
 			{
-				log_write_raw(1, "Cleaned %d attributes (now %d): %d deleted, %d renumbered (no objects touched).\n", n_oldtotal, anxt, n_deleted, n_renumbered);
+				log_write_raw(1, "Cleaned %d attributes (now %d): %d deleted, %d renumbered%s.\n", cleaning.total, cleaning.next, cleaning.deleted, cleaning.renumbered, (format == F_TINYMUSH) ? " (no objects touched)" : "");
 			}
 
 			XFREE(used_attrs_table);
-			XFREE(old_attrs_table);
+			XFREE(cleaning.old_table);
 		}
 	}
 

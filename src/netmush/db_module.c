@@ -154,7 +154,6 @@ void db_module_keep_damaged(const char *modname)
  */
 #define FLAT_MAGIC "+TINYMUSH-MODULE "
 #define FLAT_FORMAT 1
-#define FLAT_CHARSET "legacy" /* Bytes as they are. A future server can also write utf-8 */
 
 typedef struct
 {
@@ -174,40 +173,20 @@ typedef struct
  */
 static long long file_crc(FILE *f, long long size, uint32_t *crc)
 {
-	static uint32_t table[256];
 	char *buff = XMALLOC(LBUF_SIZE, "buff");
 	long long done = 0;
 	size_t got = 0;
-	uint32_t value = 0xffffffffU;
-
-	if (!table[1])
-	{
-		for (uint32_t i = 0; i < 256; i++)
-		{
-			uint32_t c = i;
-
-			for (int bit = 0; bit < 8; bit++)
-			{
-				c = (c & 1) ? (c >> 1) ^ 0xedb88320U : c >> 1;
-			}
-
-			table[i] = c;
-		}
-	}
+	uint32_t value = 0;
 
 	rewind(f);
 
 	while ((size < 0 || done < size) && (got = fread(buff, 1, (size < 0 || size - done > LBUF_SIZE) ? LBUF_SIZE : (size_t)(size - done), f)) > 0)
 	{
-		for (size_t i = 0; i < got; i++)
-		{
-			value = table[(value ^ (unsigned char)buff[i]) & 0xff] ^ (value >> 8);
-		}
-
+		value = crc32_add(value, buff, got);
 		done += got;
 	}
 
-	*crc = value ^ 0xffffffffU;
+	*crc = value;
 	XFREE(buff);
 	return ferror(f) ? -1 : done;
 }

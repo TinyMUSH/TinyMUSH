@@ -88,7 +88,7 @@ void dump_database_internal(int dump_type)
 
 		if (f != NULL)
 		{
-			db_write_flatfile(f, F_TINYMUSH, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
+			db_write_flatfile(f, F_TINYMUSH4, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
 			tf_fclose(f);
 		}
 		else
@@ -128,7 +128,7 @@ void dump_database_internal(int dump_type)
 
 		if (f != NULL)
 		{
-			db_write_flatfile(f, F_TINYMUSH, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
+			db_write_flatfile(f, F_TINYMUSH4, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
 			tf_fclose(f);
 		}
 		else
@@ -162,7 +162,7 @@ void dump_database_internal(int dump_type)
 			/*
 			 * Write a flatfile
 			 */
-			db_write_flatfile(f, F_TINYMUSH, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
+			db_write_flatfile(f, F_TINYMUSH4, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
 			tf_fclose(f);
 		}
 		else

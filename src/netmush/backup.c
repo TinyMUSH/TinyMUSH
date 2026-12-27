@@ -348,7 +348,7 @@ static bool write_databases(BACKUP *backup)
 	if (fp != NULL)
 	{
 		files = add_array_with_cap(files, path, &count, &cap);
-		db_write_flatfile(fp, F_TINYMUSH, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
+		db_write_flatfile(fp, F_TINYMUSH4, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
 		written = close_flatfile(fp) && written;
 	}
 	else

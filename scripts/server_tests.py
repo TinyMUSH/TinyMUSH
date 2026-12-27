@@ -21,6 +21,7 @@ Tests:
     limit        more connections than the server can handle
     flatfile     --load-flatfile with good, missing, invalid and truncated files
     moduleflatfiles  flatfiles of the mail and the channels
+    flatformat   the format of the flatfiles: names, checksum, changes by hand
     formats      text with printf() conversions, on channels and elsewhere
     startup      options, wrong settings, files and logs when the server starts
     fulldisk     a write error of GDBM, and what the server advises after it
@@ -2619,17 +2620,22 @@ OLD_PASSWORDS = {
 }
 
 
+FLAT_END = re.compile(r"\n\+END \d+ [0-9a-f]{8}\n\Z")
+
+
 def dump_flatfile(server, client):
-    """Stop the server and return the content of an up to date flatfile."""
+    """Stop the server and return the content of an up to date flatfile, in the format of TinyMUSH 3."""
     path = os.path.join(server.dir, "backups", "netmush.db.FLAT")
     client.run("@dump/flatfile")
     client.close()
     server.stop()
 
-    with open(path, encoding="latin-1", newline="") as f:
-        text = f.read()
+    with open(path, "rb") as f:
+        result = subprocess.run(["./dbconvert", "-d", "db", "-q", "-3", "-g", "db/unused"], cwd=server.dir, stdin=f, capture_output=True, timeout=TIMEOUT)
 
-    if not text.endswith("***END OF DUMP***\n"):
+    text = result.stdout.decode("latin-1")
+
+    if result.returncode or not text.endswith("***END OF DUMP***\n"):
         raise Failure("the flatfile is incomplete")
 
     return text
@@ -2855,6 +2861,148 @@ def test_flatfile(new_server, checks):
         server.stop()
 
 
+def test_flat_format(new_server, checks):
+    """The flatfile of TinyMUSH 4: its fields, the way back to the format of TinyMUSH 3, and files changed by hand."""
+    def prepare(name):
+        """A game that gave another name to a marker"""
+        server = new_server(name, start=False)
+
+        with open(os.path.join(server.dir, "configs", "netmush.conf"), "a", encoding="latin-1") as f:
+            f.write("\nflag_name 3 special\n")
+
+        return server
+
+    source = prepare("source")
+    source.start()
+    client = god(source)
+
+    for command in ("@pcreate Zoe=Same12-pass", "@power *Zoe=see_all", "@power *Zoe=builder", "@create Gone", "&GONE Gone=x", "@create Box", "@destroy/instant Gone", "@set Box=ANSI", "@set Box=_SPECIAL",
+                    "&PLAIN Box=a text", '&QUOTES Box="a" \\\\\\\\ b', "think set(Box,LINES:one%r%ttwo)", "think set(Box,COLOR:[ansi(r,red)])", "think set(Box,LONG:[repeat(abcd,3000)])",
+                    "&RULE Box=$rule:say Hi", "@set Box/RULE=regexp", "@set Box/RULE=no_inherit", "&HERS Box=mine", "@chown Box/HERS=*Zoe",
+                    "@desc Box=A box", "@lock Box=PLAIN:a*", "&PLAIN me=mine"):
+        client.run(command)
+
+    query = "think <[iter(lattr(Box),##=[get(Box/##)]:[flags(Box/##)]:[owner(Box/##)],,|)] [flags(Box)] [lock(Box)] [haspower(*Zoe,see_all)] [haspower(*Zoe,builder)] [objid(Box)]>"
+
+    def content(server):
+        client = god(server)
+        found = re.search(r"(?s)<.*>(?=\s*<done)", client.run(query)).group(0)
+        client.close()
+        return found
+
+    expected = content(source)
+    checks.check("reference", all(text in expected for text in ("PLAIN=a text", "abcdabcd", "PLAIN:a*", "A box")), expected[:300])
+    client.close()
+    client = god(source)
+    client.run("@dump/flatfile")
+    path = os.path.join(source.dir, "backups", "netmush.db.FLAT")
+    checks.check("written", wait_for(lambda: os.path.exists(path) and FLAT_END.search(read_file(path))))
+    client.close()
+    source.stop()
+    good = Path(path).read_bytes()
+    text = good.decode("latin-1")
+    lines = text.split("\n")
+    box = text[text.index('\nname "Box"\n'):].split("\nend\n")[0].split("\n")
+    zoe = text[text.index('\nname "Zoe"\n'):].split("\nend\n")[0].split("\n")
+    body = good[:good.rindex(b"+END")]
+    checks.check("header", lines[0] == "+TINYMUSH-DATABASE 1" and lines[1].startswith("server ") and re.fullmatch(r"date \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", lines[2])
+                 and lines[3] == "charset legacy", repr(lines[:8]))
+    checks.check("size and checksum", good == body + b"+END %d %08x\n" % (len(body), zlib.crc32(body)), repr(good[-60:]))
+    checks.check("only simple characters", all(c == 10 or 32 <= c < 127 for c in good))
+    checks.check("no player connected", "CONNECTED" not in text)
+
+    for line in ("flags ANSI MARKER3", '&PLAIN "a text"', r'&LINES "one\r\n\ttwo"', '&Desc "A box"', '&DefaultLock "PLAIN:a*"', "&LONG \"" + "abcd" * 3000 + '"'):
+        checks.check(f"line {line[:30]}", line in box, repr(box)[:900])
+
+    checks.check("flags of an attribute", any(re.fullmatch(r'&RULE owner=1 flags=no_inherit,regexp "\$rule:say Hi"', line) for line in box), repr(box)[:900])
+    checks.check("owner of an attribute", any(re.fullmatch(r'&HERS owner=2 "mine"', line) for line in box), repr(box)[:900])
+    checks.check("type and powers", "powers builder see_all" in zoe and "\ntype player\nname \"Zoe\"" in text, repr(zoe))
+
+    def convert(data, *args):
+        result = subprocess.run(["./dbconvert", "-d", "db", "-q", *args, "-g", "db/unused"], cwd=source.dir, input=data, capture_output=True, timeout=TIMEOUT)
+        return result.returncode, result.stdout, result.stderr.decode("latin-1")
+
+    def same(data):
+        """What does not change when the file is written again"""
+        return re.sub(rb"(?m)^(server|date|\+END) .*\n", b"", data)
+
+    status, old, errors = convert(good, "-3")
+    checks.check("to TinyMUSH 3", status == 0 and old.startswith(b"+T") and old.endswith(b"***END OF DUMP***\n"), errors[-300:])
+    status, output, errors = convert(old)
+    # This format puts the lock before the other attributes
+    checks.check("from TinyMUSH 3", status == 0 and sorted(same(output).split(b"\n")) == sorted(same(good).split(b"\n")), errors[-300:])
+    status, output, errors = convert(good)
+    checks.check("to the same format", status == 0 and same(output) == same(good), errors[-300:])
+
+    def load(name, data, place="new.flat"):
+        server = prepare(name)
+        os.makedirs(os.path.join(server.dir, "backups"), exist_ok=True)
+        Path(server.dir, place).write_bytes(data)
+        server.start(["--load-flatfile", place] if place == "new.flat" else [])
+        return server, content(server)
+
+    for name, data, place in (("loaded", good, "new.flat"), ("old format loaded", old, "new.flat"), ("after SIGTERM", good, "backups/netmush.db.KILLED"),
+                              ("after a crash", good, "backups/netmush.db.CRASH")):
+        server, found = load(name.replace(" ", "-"), data, place)
+        checks.check(name, found == expected, f"{found[:700]!r} {expected[:700]!r}")
+        server.stop()
+
+    # Changed by hand
+    checked = lambda data: data + b"+END %d %08x\n" % (len(data), zlib.crc32(data))
+    changed = body.replace(b'"a text"', b'"another text"')
+    status, output, errors = convert(changed + good[len(body):])
+    checks.check("changed: refused", status == 1 and not output, errors[-300:])
+    server, found = load("changed", changed + b"+END\n")
+    checks.check("changed, without a checksum", found == expected.replace("a text", "another text"), found[:300])
+    server.stop()
+
+    for name, data in {"lines of Windows": good.replace(b"\n", b"\r\n").replace(good[len(body):-1], b"+END"), "no last line feed": good[:-1],
+                       "empty lines": body.replace(b"\nend\n", b"\n\nend\n\n") + b"+END",
+                       "fields in another order": checked(re.sub(rb"(?m)^(location .*\n)(zone .*\n)", rb"\2\1", body)),
+                       "number of an attribute": checked(re.sub(rb"&PLAIN ", b"&#" + re.search(rb'attribute (\d+) "PLAIN"', body).group(1) + b" ", body)),
+                       "wrong hints": checked(re.sub(rb"(?m)^(objects|next-attribute) \d+$", rb"\1 2147483647", body)),
+                       "bits without a name": checked(body.replace(b"flags ANSI MARKER3", b"flags word2:0x200 word3:0x2000000"))}.items():
+        status, output, errors = convert(data)
+        checks.check(name, status == 0 and same(output) == same(good), errors[-300:])
+
+    first, second = re.findall(rb"(?m)^attribute \d+ ", body)[:2]
+
+    # The flag that goes with an attribute, before or after the line of the flags
+    for name, data in (("before", body.replace(b"flags ANSI MARKER3\n", b'&Startup "x"\nflags ANSI MARKER3\n')), ("after", body.replace(b'&PLAIN "a text"', b'&Startup "x"'))):
+        status, output, errors = convert(data + b"+END\n")
+        checks.check(f"startup {name} the flags", status == 0 and b"\nflags ANSI HAS_STARTUP MARKER3\n" in output, errors[-300:])
+
+    def once(old, new):
+        if old not in body:
+            raise Failure(f"{old!r} is not in the flatfile")
+
+        return checked(body.replace(old, new, 1))
+
+    bad = {
+        "cut": (good[:len(good) // 2], ""), "nothing": (b"+TINYMUSH-DATABASE 1\n", ""), "after the end": (good + b"x\n", ""), "zero": (body.replace(b"a text", b"a\0text") + b"+END\n", ""),
+        "other version": (once(b"DATABASE 1", b"DATABASE 2"), "version of the format"), "charset": (once(b"charset legacy", b"charset utf-8"), "character set utf-8"),
+        "no charset": (once(b"charset legacy\n", b""), "character set is missing"), "no object": (checked(body[:body.index(b"object 0")]), "no object"),
+        "flag": (once(b" MARKER3", b" MARKER3 HAPPY"), "unknown flag HAPPY"), "power": (once(b"powers builder", b"powers bilder"), "unknown power bilder"),
+        "field": (once(b"\nzone ", b"\nzones "), "unknown field zones"), "type": (once(b"type player", b"type hero"), "unknown type hero"),
+        "no type": (once(b"type player\n", b""), "no type or no name"), "number": (once(b"location -1", b"location none"), "number is not valid"),
+        "huge number": (once(b"location -1", b"location 99999999999"), "number is not valid"), "date": (once(b"\ncreated ", b"\ncreated on "), "date is not valid"),
+        "attribute": (once(b"&PLAIN ", b"&PLANE "), "PLANE is not defined"), "attribute flag": (once(b"flags=no_inherit", b"flags=happy"), "happy"),
+        "quote": (once(b'"a text"', b'"a text'), "text of an attribute"), "escape": (once(b'"a text"', rb'"a \q text"'), "text of an attribute"),
+        "same object": (once(b"object 1\n", b"object 0\n"), "Invalid object number"), "object number": (once(b"object 1\n", b"object 1500000\n"), "Invalid object number"),
+        "attribute number": (once(first, b"attribute 2147483647 "), "Invalid attribute number"), "attribute of the server": (once(first, b"attribute 6 "), "Invalid attribute number"),
+        "same attribute number": (once(second, first), "same number"), "long line": (once(b'"a text"', b'"' + b"x" * 200000 + b'"'), "too long"),
+    }
+
+    for name, (data, message) in bad.items():
+        status, output, errors = convert(data)
+        checks.check(f"{name}: refused", status == 1 and not output, f"{status} {errors[-300:]}")
+
+        if message and data.endswith(b"\n") and "+END" in data.decode("latin-1") and name not in ("long line",):
+            checks.check(f"{name}: message", re.search(r"Flatfile refused, line \d+: .*" + re.escape(message), errors), errors[-300:])
+
+    checks.check("nothing left", not glob.glob(os.path.join(source.dir, "db", "unused*")))
+
+
 def test_module_flatfiles(new_server, checks):
     """The flatfiles of the mail and of the channels: written with that of the game, checked, then loaded with it."""
     names = ("netmush.db.FLAT", "netmush_mod_mail.FLAT", "netmush_mod_comsys.FLAT")
@@ -2937,7 +3085,7 @@ def test_module_flatfiles(new_server, checks):
         "other charset": {names[1]: signed(mail.replace(b"charset legacy", b"charset utf-8"))},
         "other version": {names[1]: signed(mail.replace(b"MODULE 1", b"MODULE 2"))},
         "no data": {names[1]: signed(b"+TINYMUSH-MODULE 1\nmodule mail\n")},
-        "other dump": {names[0]: files[names[0]].replace(b'"text"', b'"next"')},
+        "other dump": {names[0]: signed(files[names[0]].replace(b'"text"', b'"next"'))},
     }
     server = existing("refused")
 
@@ -3822,7 +3970,7 @@ def test_old_formats(new_server, checks):
 
     def convert(data):
         """Return {number: (zone, flags, flags2, flags3, lock, {attribute: text})}, and the messages"""
-        result = subprocess.run(["./dbconvert", "-d", "db", "-g", "db/unused"], cwd=server.dir, input=data.encode("latin-1"),
+        result = subprocess.run(["./dbconvert", "-d", "db", "-3", "-g", "db/unused"], cwd=server.dir, input=data.encode("latin-1"),
                                 capture_output=True, timeout=TIMEOUT)
         found = {}
 
@@ -3904,7 +4052,7 @@ def test_flat_numbers(new_server, checks):
     server.stop()
 
     def convert(data):
-        result = subprocess.run(["./dbconvert", "-d", "db", "-g", "db/unused"], cwd=server.dir, input=data.encode("latin-1"),
+        result = subprocess.run(["./dbconvert", "-d", "db", "-3", "-g", "db/unused"], cwd=server.dir, input=data.encode("latin-1"),
                                 capture_output=True, timeout=TIMEOUT)
         left = glob.glob(os.path.join(server.dir, "db", "unused*"))
 
@@ -3913,7 +4061,7 @@ def test_flat_numbers(new_server, checks):
 
         return result.returncode, result.stdout.decode("latin-1"), result.stderr.decode("latin-1"), bool(left)
 
-    flat = subprocess.run(["./dbconvert", "-d", "db", "-g", "db/netmush.db"], cwd=server.dir, capture_output=True,
+    flat = subprocess.run(["./dbconvert", "-d", "db", "-3", "-g", "db/netmush.db"], cwd=server.dir, capture_output=True,
                           timeout=TIMEOUT).stdout.decode("latin-1")
     note, flags = re.search(r'(?m)^\+A(\d+)\n"(\d+):NOTE"$', flat).groups()
     box = re.findall(r"(?m)^!\d+$", flat[:flat.index("hello world")])[-1]
@@ -3992,7 +4140,7 @@ def test_dbconvert(new_server, checks):
 
     def convert(*args, data=""):
         try:
-            result = subprocess.run(["./dbconvert", "-d", "db", *args], cwd=server.dir, input=data.encode("latin-1"),
+            result = subprocess.run(["./dbconvert", "-d", "db", "-3", *args], cwd=server.dir, input=data.encode("latin-1"),
                                     capture_output=True, timeout=TIMEOUT)
         except subprocess.TimeoutExpired:
             return None, "", "no answer"
@@ -6197,7 +6345,7 @@ def test_backup_failures(new_server, checks):
         found = client.run("@backup")
         checks.check(f"{name}: message", reason in found and "Backup failed" in found and "Backup finished" not in found, found)
         path = os.path.join(folder, flat)
-        checks.check(f"{name}: flatfile kept", os.path.exists(path) and "kept" in read_file(path) and "END OF DUMP" in read_file(path))
+        checks.check(f"{name}: flatfile kept", os.path.exists(path) and "kept" in read_file(path) and FLAT_END.search(read_file(path)))
         checks.check(f"{name}: temporary files removed", not any(entry.startswith("backup.") for entry in os.listdir(folder)), repr(os.listdir(folder)))
         client.close()
         server.stop()
@@ -6210,13 +6358,13 @@ def test_backup_failures(new_server, checks):
     found = client.run("@backup")
     checks.check("missing text: message", "Unable to copy file" in found and "motd.txt" in found and "Backup finished" in found, found)
     archives = os.listdir(folder)
-    checks.check("missing text: archive", len(archives) == 1 and "END OF DUMP" in content(os.path.join(folder, archives[0])), repr(archives))
+    checks.check("missing text: archive", len(archives) == 1 and FLAT_END.search(content(os.path.join(folder, archives[0]))), repr(archives))
 
     # A backup asked by a signal has the last changes, and the server goes on
     clean(folder)
     client.run("&NOTE me=just before")
     server.process.send_signal(signal.SIGINT)
-    checks.check("signal: archive", wait_for(lambda: any("END OF DUMP" in content(os.path.join(folder, name)) for name in os.listdir(folder)
+    checks.check("signal: archive", wait_for(lambda: any(FLAT_END.search(content(os.path.join(folder, name))) for name in os.listdir(folder)
                                                           if name.startswith("netmush_") and not name.endswith(".db"))), repr(os.listdir(folder)))
     archives = [name for name in os.listdir(folder) if name.startswith("netmush_") and not name.endswith(".db")]
     checks.check("signal: last changes", bool(archives) and "just before" in content(os.path.join(folder, archives[0])))
@@ -6309,6 +6457,7 @@ TESTS = {
     "limit": test_limit,
     "flatfile": test_flatfile,
     "moduleflatfiles": test_module_flatfiles,
+    "flatformat": test_flat_format,
     "formats": test_formats,
     "startup": test_startup,
     "fulldisk": test_full_disk,
