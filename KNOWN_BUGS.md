@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1100.
+Last review: December 27, 2026, for v4.0.0.1104.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1104
+- The lines that wait for their turn only take the memory that they need.
+- The server answers the first 64 Telnet options of a connection, and no longer writes the others in its log.
+- A Telnet option that comes in several parts no longer leaves a letter in the next command.
 
 ### v4.0.0.1100
 - **`round()` gives the same result as in TinyMUSH 3** for the numbers that end with a 5: `round(9.8765,3)` is 9.877, not 9.876.

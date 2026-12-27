@@ -207,18 +207,15 @@ DESC *session_open(int fd, const char *addr, const SESSION_HANDLER *handler, voi
 bool session_command(DESC *d, const char *command)
 {
 	size_t len = strlen(command);
-	CBLK *block = NULL;
 
-	if (len >= sizeof(block->cmd))
+	if (len >= sizeof(((CBLK *)NULL)->cmd))
 	{
 		return false;
 	}
 
-	block = XMALLOC(LBUF_SIZE, "block");
-	XMEMCPY(block->cmd, command, len + 1);
 	d->input_size += len + 1;
 	d->input_tot += len + 1;
-	save_command(d, block);
+	save_command(d, command);
 	return true;
 }
 

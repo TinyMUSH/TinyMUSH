@@ -185,8 +185,19 @@ void desc_delhash(DESC *d)
 	d->hashnext = NULL;
 }
 
-void save_command(DESC *d, CBLK *command)
+/**
+ * @brief Add a line to those that wait for their turn
+ *
+ * @param d    Connection
+ * @param text Line, without its end
+ */
+void save_command(DESC *d, const char *text)
 {
+	/* A block can hold the longest line: only take what this one needs, many can wait */
+	size_t size = strlen(text) + 1;
+	CBLK *command = (CBLK *)XMALLOC(sizeof(CBLKHDR) + size, "command");
+
+	XMEMCPY(command->cmd, text, size);
 	command->hdr.nxt = NULL;
 
 	if (d->input_tail == NULL)
@@ -634,6 +645,22 @@ void logged_out(dbref player, dbref cause, int key, char *arg)
 	}
 }
 
+/**
+ * @brief Give a waiting line the room of the longest one: the commands change their text in place
+ *
+ * @param command Line from save_command(), released
+ * @return The same line, to release with XFREE()
+ */
+static CBLK *full_command(CBLK *command)
+{
+	CBLK *block = (CBLK *)XMALLOC(sizeof(CBLK), "block");
+
+	block->hdr.nxt = NULL;
+	XMEMCPY(block->cmd, command->cmd, strlen(command->cmd) + 1);
+	XFREE(command);
+	return block;
+}
+
 void process_commands(void)
 {
 	int nprocessed;
@@ -662,6 +689,7 @@ void process_commands(void)
 				}
 
 				d->input_size -= (strlen(t->cmd) + 1);
+				t = full_command(t);
 
 				if (mushconf.log_options & LOG_KBCOMMANDS)
 				{

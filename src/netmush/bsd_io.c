@@ -29,6 +29,8 @@
 static const char *DBG_PROCESS_OUTPUT = "< bsd_io_output_process >";
 static const char *DBG_PROCESS_INPUT = "< bsd_io_input_process >";
 
+#define MAX_NEGOTIATIONS 64 /*!< Telnet options answered for each connection */
+
 /**
  * @brief Process and send pending output data to a client socket
  *
@@ -248,7 +250,7 @@ static void _bsd_io_chartable_init(void)
 static int _bsd_io_input_process(DESC *d)
 {
 	char *buf, *p, *pend, *q, *qend, *cmdsave;
-	int got, in, lost;
+	int got, in, lost, count;
 	unsigned char ch, cmd, option, response[3];
 
 	_bsd_io_chartable_init();
@@ -256,7 +258,7 @@ static int _bsd_io_input_process(DESC *d)
 	cmdsave = mushstate.debug_cmd;
 	mushstate.debug_cmd = (char *)DBG_PROCESS_INPUT;
 	buf = XMALLOC(LBUF_SIZE, "buf");
-	got = in = read(d->descriptor, buf, LBUF_SIZE);
+	got = in = read(d->descriptor, buf + d->telnet_size, LBUF_SIZE - d->telnet_size);
 
 	if (got <= 0)
 	{
@@ -264,6 +266,11 @@ static int _bsd_io_input_process(DESC *d)
 		XFREE(buf);
 		return 0;
 	}
+
+	/* The start of a Telnet command came with the previous bytes */
+	XMEMCPY(buf, d->telnet, d->telnet_size);
+	count = got + d->telnet_size;
+	d->telnet_size = 0;
 
 	/* Ensure raw_input buffer exists */
 	if (!d->raw_input)
@@ -279,7 +286,7 @@ static int _bsd_io_input_process(DESC *d)
 	/* Single-pass processing: IAC handling, filtering, and line assembly This eliminates two complete buffer passes from the original code */
 	int skip_next_lf = 0; /* Flag to skip LF after CR */
 
-	for (q = buf, qend = buf + got; q < qend; q++)
+	for (q = buf, qend = buf + count; q < qend; q++)
 	{
 		ch = (unsigned char)*q;
 
@@ -291,6 +298,14 @@ static int _bsd_io_input_process(DESC *d)
 			continue;
 		}
 		skip_next_lf = 0;
+
+		/* A Telnet command that is not complete: wait for the next bytes */
+		if (ch == 0xFF && (q + 1 == qend || (q + 2 == qend && (unsigned char)q[1] >= 0xFB && (unsigned char)q[1] <= 0xFE)))
+		{
+			d->telnet_size = qend - q;
+			XMEMCPY(d->telnet, q, d->telnet_size);
+			break;
+		}
 
 		/* Fast path: handle telnet IAC protocol sequences */
 		if (ch == 0xFF && q + 1 < qend)
@@ -305,9 +320,17 @@ static int _bsd_io_input_process(DESC *d)
 				ch = 0xFF;
 				/* Continue to normal processing below */
 			}
+			/* A client only needs a few: do not answer nor log the others */
+			else if ((cmd >= 0xFB && cmd <= 0xFE) && q + 2 < qend && d->negotiations >= MAX_NEGOTIATIONS)
+			{
+				q += 2;
+				in -= 2;
+				continue;
+			}
 			/* Three-byte IAC negotiation (DO, DONT, WILL, WONT) */
 			else if ((cmd >= 0xFB && cmd <= 0xFE) && q + 2 < qend)
 			{
+				d->negotiations++;
 				option = (unsigned char)q[2];
 
 				/* Log client telnet negotiation */
@@ -417,10 +440,8 @@ static int _bsd_io_input_process(DESC *d)
 
 			if (p > d->raw_input->cmd)
 			{
-				save_command(d, d->raw_input);
-				d->raw_input = (CBLK *)XMALLOC(LBUF_SIZE, "d->raw_input");
+				save_command(d, d->raw_input->cmd);
 				p = d->raw_input_at = d->raw_input->cmd;
-				pend = d->raw_input->cmd - sizeof(CBLKHDR) - 1 + LBUF_SIZE;
 			}
 			else
 			{

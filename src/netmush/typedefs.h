@@ -639,6 +639,9 @@ typedef struct descriptor_data
     int descriptor;
     int flags;
     int retries_left;
+    int negotiations; /*!< Telnet options that the client asked for */
+    int telnet_size;  /*!< Bytes of a Telnet command that is not complete yet */
+    char telnet[2];   /*!< Its first bytes */
     int command_count;
     int timeout;
     int host_info;
