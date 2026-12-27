@@ -821,12 +821,6 @@ typedef struct api_function_data
     void (*handler)(void *, void *);
 } API_FUNCTION;
 
-typedef union
-{
-    long double d;
-    unsigned int u[FP_SIZE];
-} fp_union_uint;
-
 /**
  * Runtime configurable parameters
  *

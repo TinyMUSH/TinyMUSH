@@ -8224,6 +8224,46 @@ def test_functions_free_memory(new_server, checks):
     client.close()
 
 
+def test_number_limits(new_server, checks):
+    """Numbers that are larger than an integer, and values that are not numbers."""
+    server = new_server("numberlimits")
+    client = god(server)
+    huge = 2147483647
+
+    for name, expression, expected in (
+        ("mid()", f"mid(abcdef,1,{huge})", "bcdef"),
+        ("delete()", f"delete(abcdef,1,{huge})", "a"),
+        ("delete(), inside", "delete(abcdef,1,2)", "adef"),
+        ("ljust()", "ljust(abc,-2147483648)", "abc"),
+        ("rjust()", "rjust(abc,-2147483648)", "abc"),
+        ("rjust(), wider", "rjust(abc,5)", "  abc"),
+        ("sort()", "sort(4294967296 5 7,n)", "5 7 4294967296"),
+        ("lunion()", "lunion(4294967296 5,4294967301 7,n)", "5 7 4294967296 4294967301"),
+        ("choose()", f"strmatch(choose(a b,{huge} {huge}),?)", "1"),
+        ("trunc()", "trunc(9007199254740993)", "9007199254740993"),
+        ("trunc(), negative", "trunc(-3.7)", "-3"),
+        ("no negative zero", "trunc(-0.5)", "0"),
+        ("die()", f"gt(die(100,{huge}),{huge})", "1"),
+        ("nonzero()", "nonzero(4294967296,yes,no)", "yes"),
+        ("land()", "land(1 4294967296)", "1"),
+        ("lor()", "lor(0 4294967296)", "1"),
+        ("infinity", "power(0,-1)", "Inf"),
+        ("lnum()", f"lnum(2147483645,{huge})", f"2147483645 2147483646 {huge}"),
+        ("lnum(), down", "lnum(-2147483647,-2147483648)", "-2147483647 -2147483648"),
+        ("baseconv()", "baseconv(101,2,10)", "5"),
+        ("baseconv(), digit of the base", "baseconv(2,2,10)", "#-1 MALFORMED NUMBER"),
+        ("baseconv(), largest", "baseconv(7fffffffffffffff,16,10)", "9223372036854775807"),
+        ("baseconv(), too large", "baseconv(8000000000000000,16,10)", "#-1 NUMBER TOO LARGE"),
+        ("diffpos(), same colors", "diffpos(ansi(r,abc),ansi(r,abc))", "-1"),
+        ("diffpos(), same colors at the end", "diffpos(%xrabc%xn,%xrabc%xn)", "-1"),
+        ("diffpos()", "diffpos(%xrabc%xn,%xrabd%xn)", "2"),
+    ):
+        found = client.run(f"think \\<[{expression}]\\>")
+        checks.check(name, f"<{expected}>" in found, found[:200])
+
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -8280,6 +8320,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "numberlimits": test_number_limits,
     "functionleaks": test_functions_free_memory,
     "slicelimits": test_huge_slices,
     "structures": test_structure_limits,

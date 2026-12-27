@@ -66,7 +66,7 @@ static inline void copy_delim(Delim *dest, const Delim *src)
  * @param fp2 Pointer to second float value (for FLOAT_LIST)
  * @return Comparison result: &lt;0, 0, or &gt;0
  */
-static int compare_items(const char *s1, const char *s2, int sort_type, int *ip1, int *ip2, double *fp1, double *fp2)
+static int compare_items(const char *s1, const char *s2, int sort_type, long *ip1, long *ip2, double *fp1, double *fp2)
 {
 	if (sort_type == ALPHANUM_LIST)
 	{
@@ -94,7 +94,7 @@ void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	char oldstr[LBUF_SIZE];
 	char **ptrs1, **ptrs2;
 	int i1, i2, n1, n2, val, sort_type;
-	int *ip1, *ip2;
+	long *ip1, *ip2;
 	double *fp1, *fp2;
 	oper = Func_Mask(SET_OPER);
 	type_arg = Func_Mask(SET_TYPE);
@@ -174,23 +174,23 @@ void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
 	if (sort_type == NUMERIC_LIST)
 	{
-		ip1 = (int *)XCALLOC(n1, sizeof(int), "ip1");
-		ip2 = (int *)XCALLOC(n2, sizeof(int), "ip2");
+		ip1 = (long *)XCALLOC(n1, sizeof(long), "ip1");
+		ip2 = (long *)XCALLOC(n2, sizeof(long), "ip2");
 
 		for (val = 0; val < n1; val++)
 		{
-			ip1[val] = (int)strtol(ptrs1[val], (char **)NULL, 10);
+			ip1[val] = strtol(ptrs1[val], (char **)NULL, 10);
 		}
 
 		for (val = 0; val < n2; val++)
 		{
-			ip2[val] = (int)strtol(ptrs2[val], (char **)NULL, 10);
+			ip2[val] = strtol(ptrs2[val], (char **)NULL, 10);
 		}
 	}
 	else if (sort_type == DBREF_LIST)
 	{
-		ip1 = (int *)XCALLOC(n1, sizeof(int), "ip1");
-		ip2 = (int *)XCALLOC(n2, sizeof(int), "ip2");
+		ip1 = (long *)XCALLOC(n1, sizeof(long), "ip1");
+		ip2 = (long *)XCALLOC(n2, sizeof(long), "ip2");
 
 		for (val = 0; val < n1; val++)
 		{

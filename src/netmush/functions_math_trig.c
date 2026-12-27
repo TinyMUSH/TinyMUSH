@@ -22,6 +22,7 @@
 #include <string.h>
 #include <math.h>
 #include <ctype.h>
+#include <limits.h>
 
 /**
  * @brief Validate math function arguments (range check only, no delimiter)
@@ -185,7 +186,7 @@ static int fromBaseX(char ch, int base)
     {
         i = base > 36 ? ch + 4 : ch - 48;
     }
-    if (i > base)
+    if (i >= base)
     {
         i = -1;
     }
@@ -300,18 +301,22 @@ void fun_baseconv(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 
         while (*p)
         {
-            n *= from;
+            int digit = fromBaseX((unsigned char)*p, from);
 
-            if (fromBaseX((unsigned char)*p, from) >= 0)
-            {
-                n += fromBaseX((unsigned char)*p, from);
-                p++;
-            }
-            else
+            if (digit < 0)
             {
                 XSAFELBSTR("#-1 MALFORMED NUMBER", buff, bufc);
                 return;
             }
+
+            if (n > (LLONG_MAX - digit) / from)
+            {
+                XSAFELBSTR("#-1 NUMBER TOO LARGE", buff, bufc);
+                return;
+            }
+
+            n = n * from + digit;
+            p++;
         }
 
         if (isneg)

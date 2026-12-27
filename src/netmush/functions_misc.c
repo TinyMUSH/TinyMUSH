@@ -255,7 +255,7 @@ void handle_ifelse(char *buff, char **bufc, dbref player, dbref caller, dbref ca
 	}
 	else
 	{
-		n = !(((int)strtol(mbuff, (char **)NULL, 10) == 0) && is_number(mbuff));
+		n = !((strtoll(mbuff, (char **)NULL, 10) == 0) && is_number(mbuff));
 	}
 
 	if (flag & IFELSE_FALSE)
@@ -344,7 +344,8 @@ void handle_ifelse(char *buff, char **bufc, dbref player, dbref caller, dbref ca
 void fun_lnum(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	Delim osep;
-	int bot = 0, top = 0, over = 0, i = 0;
+	long bot = 0, top = 0, i = 0;
+	int over = 0;
 	char *bb_p = NULL, *startp = NULL, *endp = NULL, *tbuf = NULL;
 	int lnum_init = 0;
 	char *lnum_buff = NULL;

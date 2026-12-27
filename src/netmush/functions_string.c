@@ -636,11 +636,7 @@ void fun_mid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 		goto cleanup_mid;
 	}
 
-	int end = start + nchars;
-	if (end > len)
-	{
-		end = len;
-	}
+	int end = (nchars > len - start) ? len : start + nchars;
 
 	emit_colored_range(stripped, states, start, end, normal, normal, color_type, buff, bufc);
 
@@ -774,7 +770,7 @@ void fun_delete(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	int start = (int)strtol(fargs[1], (char **)NULL, 10);
 	int nchars = (int)strtol(fargs[2], (char **)NULL, 10);
 
-	if ((nchars <= 0) || (start + nchars <= 0))
+	if ((nchars <= 0) || ((long)start + nchars <= 0))
 	{
 		XSAFELBSTR(fargs[0], buff, bufc);
 		return;
@@ -794,11 +790,7 @@ void fun_delete(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		delete_len = 0;
 	}
 
-	int end_idx = start_idx + delete_len;
-	if (end_idx > len)
-	{
-		end_idx = len;
-	}
+	int end_idx = (delete_len > len - start_idx) ? len : start_idx + delete_len;
 
 	emit_colored_range(stripped, states, 0, start_idx, normal, states ? states[start_idx] : normal, color_type, buff, bufc);
 	emit_colored_range(stripped, states, end_idx, len, states ? states[start_idx] : normal, normal, color_type, buff, bufc);

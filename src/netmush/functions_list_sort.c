@@ -249,7 +249,7 @@ int *do_asort(char *s[], int n, int sort_type, int listpos_only)
 		for (i = 0; i < n; i++)
 		{
 			ip[i].str = s[i];
-			ip[i].data = (int)strtol(s[i], (char **)NULL, 10);
+			ip[i].data = strtol(s[i], (char **)NULL, 10);
 			ip[i].pos = i + 1;
 		}
 

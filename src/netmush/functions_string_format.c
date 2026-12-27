@@ -97,7 +97,8 @@ void fun_ljust(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 		return;
 	}
 
-	spaces = (int)strtol(fargs[1], (char **)NULL, 10) - ansi_strip_ansi_len(fargs[0]);
+	spaces = (int)strtol(fargs[1], (char **)NULL, 10);
+	spaces = (spaces > 0) ? spaces - ansi_strip_ansi_len(fargs[0]) : 0;
 	XSAFELBSTR(fargs[0], buff, bufc);
 
 	/**
@@ -203,7 +204,8 @@ void fun_rjust(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 		return;
 	}
 
-	spaces = (int)strtol(fargs[1], (char **)NULL, 10) - ansi_strip_ansi_len(fargs[0]);
+	spaces = (int)strtol(fargs[1], (char **)NULL, 10);
+	spaces = (spaces > 0) ? spaces - ansi_strip_ansi_len(fargs[0]) : 0;
 
 	/**
 	 * Sanitize number of spaces

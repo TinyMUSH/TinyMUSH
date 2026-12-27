@@ -34,93 +34,27 @@ validate_math_args(const char *func_name, int nfargs, int min_args, int max_args
 }
 
 /**
- * @brief Fix weird math results
+ * @brief Write what is not a number, in the same way on all systems
  *
  * @param buff Output buffer
  * @param bufc Output buffer tracker
- * @param result Result to check
- * @return unsigned int Result of the check
+ * @param result Value to check
+ * @return true if something was written
  */
-static unsigned int fp_check_weird(char *buff, char **bufc, long double result)
+static bool write_weird_number(char *buff, char **bufc, long double result)
 {
-    fp_union_uint fp_sign_mask, fp_exp_mask, fp_mant_mask, fp_val;
-    const long double d_zero = 0.0;
-    unsigned int fp_sign = 0, fp_exp = 0, fp_mant = 0;
-
-    XMEMSET(fp_sign_mask.u, 0, sizeof(fp_sign_mask));
-    XMEMSET(fp_exp_mask.u, 0, sizeof(fp_exp_mask));
-    XMEMSET(fp_val.u, 0, sizeof(fp_val));
-    fp_exp_mask.d = 1.0 / d_zero;          /* = inf */
-    fp_sign_mask.d = -1.0 / fp_exp_mask.d; /* = -0.0~ */
-
-    for (size_t i = 0; i < FP_SIZE; i++)
+    if (isfinite(result))
     {
-        fp_mant_mask.u[i] = ~(fp_exp_mask.u[i] | fp_sign_mask.u[i]);
+        return false;
     }
 
-    fp_val.d = result;
-    fp_sign = fp_mant = 0;
-    fp_exp = FP_EXP_ZERO | FP_EXP_WEIRD;
-
-    for (size_t i = 0; (i < FP_SIZE) && fp_exp; i++)
+    if (signbit(result))
     {
-        if (fp_exp_mask.u[i])
-        {
-            unsigned int x = (fp_exp_mask.u[i] & fp_val.u[i]);
-
-            if (x == fp_exp_mask.u[i])
-            {
-                /**
-                 * these bits are all set. can't be zero
-                 * exponent, but could still be max (weird)
-                 * exponent.
-                 *
-                 */
-                fp_exp &= ~FP_EXP_ZERO;
-            }
-            else if (x == 0)
-            {
-                /**
-                 * none of these bits are set. can't be max
-                 * exponent, but could still be zero
-                 * exponent.
-                 *
-                 */
-                fp_exp &= ~FP_EXP_WEIRD;
-            }
-            else
-            {
-                /**
-                 * some bits were set but not others. can't
-                 * be either zero exponent or max exponent.
-                 *
-                 */
-                fp_exp = 0;
-            }
-        }
-
-        fp_sign |= (fp_sign_mask.u[i] & fp_val.u[i]);
-        fp_mant |= (fp_mant_mask.u[i] & fp_val.u[i]);
+        XSAFELBCHR('-', buff, bufc);
     }
 
-    if (fp_exp == FP_EXP_WEIRD)
-    {
-        if (fp_sign)
-        {
-            XSAFELBCHR('-', buff, bufc);
-        }
-
-        if (fp_mant)
-        {
-            XSAFESTRNCAT(buff, bufc, "NaN", 3, LBUF_SIZE);
-        }
-        else
-        {
-            XSAFESTRNCAT(buff, bufc, "Inf", 3, LBUF_SIZE);
-        }
-    }
-
-    return fp_exp;
+    XSAFELBSTR(isnan(result) ? "NaN" : "Inf", buff, bufc);
+    return true;
 }
 
 /**
@@ -135,17 +69,15 @@ void fval(char *buff, char **bufc, long double result, int precision)
 {
     char *p = NULL, *buf1 = NULL;
 
-    switch (fp_check_weird(buff, bufc, result))
+    if (write_weird_number(buff, bufc, result))
     {
-    case FP_EXP_WEIRD:
         return;
+    }
 
-    case FP_EXP_ZERO:
+    if (!isnormal(result))
+    {
+        /* Also -0, and what is too small for a normal number */
         result = 0.0;
-        break;
-
-    default:
-        break;
     }
 
     if (precision > LBUF_SIZE)
@@ -386,9 +318,7 @@ void fun_trunc(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     long double x;
 
     x = strtold(fargs[0], (char **)NULL);
-    x = (x >= 0) ? floor(x) : ceil(x);
-
-    fval(buff, bufc, x, FPTS_DIG);
+    fval(buff, bufc, truncl(x), FPTS_DIG);
 }
 
 /**
@@ -450,7 +380,7 @@ void fun_rand(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 void fun_die(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int n, die, count;
-    int total = 0;
+    long total = 0;
 
     if (!fargs[0] || !fargs[1])
     {
@@ -475,7 +405,7 @@ void fun_die(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 
     for (count = 0; count < n; count++)
     {
-        total += (int)random_range(1, die);
+        total += random_range(1, die);
     }
 
     XSAFELTOS(buff, bufc, total, LBUF_SIZE);
