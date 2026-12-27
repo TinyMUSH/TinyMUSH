@@ -27,6 +27,7 @@ Tests:
     fulldisk     a write error of GDBM, and what the server advises after it
     recover      the recovery tool of GDBM, on good, damaged and old files
     signalinlog  a crash while the server writes its log
+    visitors     short lines and Telnet options without end, before login
     manyarrivals 100 connections while the server is busy
     slowdns      many connections while the DNS does not answer
     smalldefects names in let(), destroyed rooms, names of signals
@@ -1679,6 +1680,55 @@ def test_many_arrivals(new_server, checks):
         other.close()
 
     checks.check("still answers", "v=here" in god(server).run("think v=here"))
+    server.stop()
+
+
+def test_visitors(new_server, checks):
+    """What visitors send before they log in: it must not fill the memory nor the disk."""
+    server = new_server("main")
+    client = god(server)
+    log = os.path.join(server.dir, "logs", "netmush.log")
+
+    def memory():
+        """Memory of the server, in MB (Linux only)."""
+        return int(re.search(r"VmRSS:\s+(\d+)", read_file(f"/proc/{server.process.pid}/status")).group(1)) / 1024
+
+    # Many short lines wait for their turn
+    before = memory()
+    others = [socket.create_connection(("127.0.0.1", server.port), TIMEOUT) for _ in range(5)]
+
+    for other in others:
+        other.sendall(b"a\n" * 8000)
+
+    time.sleep(1)
+    client.run("think here")
+    checks.check("memory for the lines that wait", memory() - before < 150, f"{before} MB, then {memory()} MB")
+
+    for other in others:
+        other.close()
+
+    # The lines are complete, in their order, and a command can still make its text longer
+    long = "b" * 15000
+    client.sock.sendall(f"think first\n&long me={long}\nthink [strlen(get(me/long))] [repeat(c,12)]\n".encode())
+    client.read_until(b"15000 cccccccccccc")
+    checks.check("lines in order", "last" in client.run("think last"))
+
+    # Telnet options, asked without end
+    before = os.path.getsize(log)
+    other = socket.create_connection(("127.0.0.1", server.port), TIMEOUT)
+    other.sendall(b"\xff\xfd\x01" * 20000)
+    time.sleep(1)
+    client.run("think here")
+    checks.check("log of the Telnet options", os.path.getsize(log) - before < 50000, str(os.path.getsize(log) - before))
+    other.sendall(b"WHO\r\n")
+    found = b""
+    other.settimeout(TIMEOUT)
+
+    while b"Player Name" not in found:
+        found += other.recv(65536)
+
+    checks.check("answers to the first options only", 1 <= found.count(b"\xff\xfc\x01") <= 100, str(found.count(b"\xff\xfc\x01")))
+    other.close()
     server.stop()
 
 
@@ -6780,6 +6830,7 @@ TESTS = {
     "savedmodules": test_saved_modules,
     "smalldefects": test_small_defects,
     "slowdns": test_slow_dns,
+    "visitors": test_visitors,
     "manyarrivals": test_many_arrivals,
     "signalinlog": test_signal_in_log,
     "wholecommands": test_whole_commands,

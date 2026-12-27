@@ -29,6 +29,8 @@
 static const char *DBG_PROCESS_OUTPUT = "< bsd_io_output_process >";
 static const char *DBG_PROCESS_INPUT = "< bsd_io_input_process >";
 
+#define MAX_NEGOTIATIONS 64 /*!< Telnet options answered for each connection */
+
 /**
  * @brief Process and send pending output data to a client socket
  *
@@ -305,9 +307,17 @@ static int _bsd_io_input_process(DESC *d)
 				ch = 0xFF;
 				/* Continue to normal processing below */
 			}
+			/* A client only needs a few: do not answer nor log the others */
+			else if ((cmd >= 0xFB && cmd <= 0xFE) && q + 2 < qend && d->negotiations >= MAX_NEGOTIATIONS)
+			{
+				q += 2;
+				in -= 2;
+				continue;
+			}
 			/* Three-byte IAC negotiation (DO, DONT, WILL, WONT) */
 			else if ((cmd >= 0xFB && cmd <= 0xFE) && q + 2 < qend)
 			{
+				d->negotiations++;
 				option = (unsigned char)q[2];
 
 				/* Log client telnet negotiation */
@@ -417,10 +427,8 @@ static int _bsd_io_input_process(DESC *d)
 
 			if (p > d->raw_input->cmd)
 			{
-				save_command(d, d->raw_input);
-				d->raw_input = (CBLK *)XMALLOC(LBUF_SIZE, "d->raw_input");
+				save_command(d, d->raw_input->cmd);
 				p = d->raw_input_at = d->raw_input->cmd;
-				pend = d->raw_input->cmd - sizeof(CBLKHDR) - 1 + LBUF_SIZE;
 			}
 			else
 			{

@@ -1081,7 +1081,7 @@ extern struct timeval update_quotas(struct timeval last, struct timeval current)
 extern void clearstrings(DESC *d);
 extern void desc_addhash(DESC *d);
 extern void desc_delhash(DESC *d);
-extern void save_command(DESC *d, CBLK *command);
+extern void save_command(DESC *d, const char *text);
 extern void set_userstring(char **userstring, const char *command);
 extern void desc_reload(dbref player);
 extern void check_idle(void);
