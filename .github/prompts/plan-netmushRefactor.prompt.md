@@ -8,7 +8,7 @@ Updated on December 27, 2026, after v4.0.0.1121.
 
 1. **Move without changing.** A commit that moves code does nothing else. A cleanup, a new name or a fix goes in another commit.
 2. **One branch and one pull request for each file that is split.**
-3. **Keep the public functions**: same name, same parameters, declared in `prototypes.h`, under the name of the new file.
+3. **Keep the public functions**: same name, same parameters, declared in the `<prefix>_prototypes.h` of their group, under the name of the new file.
 4. **Keep `static` what is static.** An internal function goes with those that use it. If two new files need it, think again about the split first.
 5. **Remove the old copy in the same commit.** `command.c` stayed for 11 months next to the four files that replaced it. It was not compiled, and some vulnerabilities were only fixed in the new files.
 6. **A bug found on the way** is noted, then fixed separately, with a test.
@@ -199,7 +199,7 @@ The files stay in one directory. The start of a name says to which group a file 
    - `predicates_locate.c` is now `object_locate.c`, and `predicates_prog.c` is `cmd_program.c`
    - `walkdb.c`: `cmd_stats.c`, and functions added to `cmd_flow.c` (`@dolist`), `cmd_search.c` (`@find`) and `cmd_set_owner.c` (`@chownall`)
    - `functions_object_locks.c` and `functions_object_search.c`: `functions_object_contents.c` (`lcon()`, `lexits()`, `entrances()`), and functions added to `functions_object.c` (`home()`, `money()`, `type()`, `hastype()`)
-3. **To do: one header for each group** instead of the whole `prototypes.h`, which then only includes them.
+3. **One header for each group: done** (branch `refactor/split-prototypes`). `prototypes.h` only includes the twelve `<prefix>_prototypes.h`, each of which can also be used alone. A short name such as `db.h` was avoided: Berkeley DB has the same. Each declaration is in the section of the file that has the function, checked with the compiled objects. 10 double declarations and 2 without a function are removed. The machine code does not change.
 4. **To do: `static`** for the functions that only one file uses, and no module.
 
 `typedefs.h`, `constants.h` and `macros.h` stay as they are.
