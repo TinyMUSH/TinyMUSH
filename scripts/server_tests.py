@@ -2424,6 +2424,16 @@ def test_whole_commands(new_server, checks):
         server.start()
         return god(server)
 
+    # What @dump saved cannot be lost
+    client = god(server)
+    client.run("@create Box")
+    client.run("&note Box=saved")
+    client.run("@dump")
+    client = restart()
+    found = client.run("think <[name(#2)]> <[get(#2/note)]>")
+    checks.check("kill -9 after @dump", "<Box> <saved>" in found, found)
+    client.close()
+
     # Many writes in one command: they are committed after it
     client = god(server)
 

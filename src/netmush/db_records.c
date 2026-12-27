@@ -535,6 +535,19 @@ static bool db_is_dirty(void)
 }
 
 /**
+ * @brief Commit what is written. If it fails, everything is written again later.
+ */
+void db_commit(void)
+{
+	if (dddb_commit() != 0)
+	{
+		/* The names of the objects are attributes too */
+		attrib_set_dirty();
+		db_set_dirty();
+	}
+}
+
+/**
  * @brief Write the changes to the database every db_commit_interval seconds, or sooner after many writes.
  * Called between two commands, and never during one.
  *
@@ -564,12 +577,7 @@ void db_save_changes(void)
 		db_write();
 	}
 
-	if (dddb_commit() != 0)
-	{
-		/* The names of the objects are attributes too */
-		attrib_set_dirty();
-		db_set_dirty();
-	}
+	db_commit();
 
 	/* After the objects: the mail and the channels name them */
 	db_module_save_changes();

@@ -156,6 +156,7 @@ extern PROPDIR *propdir_get(dbref thing);
 /* db_records.c */
 extern int db_read(void);
 extern dbref db_write(void);
+extern void db_commit(void);
 extern void db_save_changes(void);
 
 /* db_restart.c */

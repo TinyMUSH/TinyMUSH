@@ -87,6 +87,7 @@ void dump_database_internal(int dump_type)
 
 	case DUMP_DB_RESTART:
 		db_write();
+		db_commit();
 		break;
 
 	case DUMP_DB_FLATFILE:
@@ -135,6 +136,7 @@ void dump_database_internal(int dump_type)
 
 	default:
 		db_write();
+		db_commit();
 	}
 
 	if (dump_type != DUMP_DB_FLATFILE)
