@@ -95,9 +95,9 @@ extern void bsd_signal_log(const char *signame);
 extern int bsd_socket_create(int port);
 extern void bsd_socket_nonblocking_set(int s);
 extern void bsd_dns_status_check(dbref player, dbref cause, int key);
-extern void *bsd_dns_resolver_thread_main(void *args);
+extern void bsd_dns_request(struct in_addr ip);
+extern char *bsd_dns_answer(struct in_addr *ip);
 extern void bsd_dns_start(void);
-extern void bsd_dns_queue_remove(void);
 
 /* session.c */
 extern bool fd_watch_add(int fd, void (*ready)(int fd, void *data), void *data);

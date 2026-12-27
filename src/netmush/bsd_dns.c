@@ -18,138 +18,150 @@
 #include "externs.h"
 #include "prototypes.h"
 
-#include <errno.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdlib.h>
-#include <unistd.h>
 #include <string.h>
 #include <netinet/in.h>
 #include <netdb.h>
-#include <sys/msg.h>
+
+#define DNS_MAX_REQUESTS 512 /*!< Addresses that can wait. Beyond, they keep their number */
 
 /**
- * @brief DNS resolver thread function for asynchronous hostname lookups
- *
- * Background thread that processes DNS resolution requests from the main server thread.
- * Receives IP addresses via System V message queue, performs reverse DNS lookups using
- * getnameinfo(), and sends back the resolved hostnames. This allows non-blocking DNS
- * resolution without stalling the main game loop.
- *
- * @param args Pointer to key_t containing the message queue key for communication
- *
- * @return void* Always returns NULL (thread termination)
- *
- * @note This function runs in a separate POSIX thread created during server initialization
- * @note Message queue: Uses System V IPC for thread-safe communication with main thread
- * @note DNS resolution: Uses getnameinfo() for IPv4/IPv6 hostname resolution
- * @note Thread lifecycle: Runs indefinitely until receiving AF_UNSPEC message to terminate
- * @note Error handling: Logs failures but continues processing other requests
- * @note Performance: Processes requests sequentially, suitable for low-frequency lookups
- *
- * Thread communication protocol:
- * 1. Main thread sends MSGQ_DNSRESOLVER with IP address (addrf=AF_INET/AF_INET6)
- * 2. DNS thread receives, performs getnameinfo() lookup
- * 3. If successful, sends MSGQ_DNSRESOLVER response with hostname
- * 4. Main thread receives and processes the hostname
- * 5. Shutdown: Main thread sends message with addrf=AF_UNSPEC to terminate thread
+ * @brief An address to look up, then its name
  */
-void *bsd_dns_resolver_thread_main(void *args)
+typedef struct dns_entry
 {
-	int msgq_id = msgq_Id;
-	MSGQ_DNSRESOLVER request_msg;
+	struct dns_entry *next;
+	struct in_addr ip;
+	char *hostname;
+} DNS_ENTRY;
 
-	/* Main processing loop */
-	while(true)
+/* These lists are shared with the thread: use them with the lock, and never wait while you hold it */
+static pthread_mutex_t dns_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t dns_wakeup = PTHREAD_COND_INITIALIZER;
+static DNS_ENTRY *dns_requests = NULL; /*!< The first one is being looked up */
+static DNS_ENTRY *dns_answers = NULL;
+static bool dns_started = false;
+
+/**
+ * @brief Thread that looks up the names of the addresses, one after the other
+ *
+ * A lookup can take several seconds: the game goes on meanwhile. The memory comes from malloc(),
+ * because XMALLOC() is only for the main thread.
+ */
+static void *dns_thread(void *args)
+{
+	(void)args;
+
+	pthread_mutex_lock(&dns_lock);
+
+	while (true)
 	{
-		MSGQ_DNSRESOLVER response_msg;
-		int lookup_success = 0;
+		struct sockaddr_in address = {.sin_family = AF_INET};
 		char hostname[NI_MAXHOST];
+		DNS_ENTRY *entry = NULL;
+		bool found = false;
 
-		/* Receive next DNS resolution request */
-		memset(&request_msg, 0, sizeof(request_msg));
-		if (msgrcv(msgq_id, &request_msg, sizeof(request_msg.payload),
-				   MSGQ_DEST_DNSRESOLVER, 0) <= 0)
+		while (dns_requests == NULL)
 		{
-			/* Error receiving message or shutdown signal */
-			break;
+			pthread_cond_wait(&dns_wakeup, &dns_lock);
 		}
 
-		/* Check for shutdown signal (unspecified address family) */
-		if (request_msg.payload.addrf == AF_UNSPEC)
+		address.sin_addr = dns_requests->ip;
+		pthread_mutex_unlock(&dns_lock);
+		found = getnameinfo((struct sockaddr *)&address, sizeof(address), hostname, sizeof(hostname), NULL, 0, NI_NAMEREQD) == 0;
+		pthread_mutex_lock(&dns_lock);
+
+		entry = dns_requests;
+		dns_requests = entry->next;
+		entry->hostname = found ? strdup(hostname) : NULL;
+
+		if (entry->hostname != NULL)
 		{
-			break;
+			entry->next = dns_answers;
+			dns_answers = entry;
 		}
-
-		/* Prepare response message */
-		response_msg = request_msg;
-		response_msg.destination = MSGQ_DEST_REPLY - MSGQ_DEST_DNSRESOLVER;
-		response_msg.payload.hostname = NULL;
-
-		/* Perform reverse DNS lookup based on address family */
-		if (request_msg.payload.addrf == AF_INET)
+		else
 		{
-			/* IPv4 lookup */
-			struct sockaddr_in sa = {
-				.sin_family = AF_INET,
-				.sin_addr = request_msg.payload.ip.v4};
-
-			if (getnameinfo((struct sockaddr *)&sa, sizeof(sa), hostname, sizeof(hostname),
-							NULL, 0, NI_NAMEREQD) == 0)
-			{
-				response_msg.payload.hostname = strdup(hostname);
-				lookup_success = (response_msg.payload.hostname != NULL);
-			}
-		}
-		else if (request_msg.payload.addrf == AF_INET6)
-		{
-			/* IPv6 lookup */
-			struct sockaddr_in6 sa6 = {
-				.sin6_family = AF_INET6,
-				.sin6_addr = request_msg.payload.ip.v6};
-
-			if (getnameinfo((struct sockaddr *)&sa6, sizeof(sa6), hostname, sizeof(hostname),
-							NULL, 0, NI_NAMEREQD) == 0)
-			{
-				response_msg.payload.hostname = strdup(hostname);
-				lookup_success = (response_msg.payload.hostname != NULL);
-			}
-		}
-
-		/* Send response only if lookup was successful */
-		if (lookup_success)
-		{
-			msgsnd(msgq_id, &response_msg, sizeof(response_msg.payload), 0);
+			free(entry);
 		}
 	}
 
 	return NULL;
 }
 
-/** @brief Process that owns the message queue. Children must not remove it. */
-static pid_t msgq_owner = 0;
+/**
+ * @brief Ask for the name of an address. Never waits.
+ *
+ * bsd_dns_answer() gives the name later, if there is one.
+ */
+void bsd_dns_request(struct in_addr ip)
+{
+	DNS_ENTRY **last = &dns_requests;
+	int count = 0;
+
+	if (!dns_started)
+	{
+		return;
+	}
+
+	pthread_mutex_lock(&dns_lock);
+
+	/* One request is enough for all the connections of an address */
+	while (*last != NULL && (*last)->ip.s_addr != ip.s_addr)
+	{
+		last = &(*last)->next;
+		count++;
+	}
+
+	if (*last == NULL && count < DNS_MAX_REQUESTS && (*last = calloc(1, sizeof(DNS_ENTRY))) != NULL)
+	{
+		(*last)->ip = ip;
+		pthread_cond_signal(&dns_wakeup);
+	}
+
+	pthread_mutex_unlock(&dns_lock);
+}
 
 /**
- * @brief Create the message queue and start the DNS resolver thread.
+ * @brief Take the next name that was found. Never waits.
  *
- * Without them the server still runs, but hostnames are not resolved.
+ * @param ip Receives the address
+ * @return Its name, to release with free(), or NULL if there is no answer
+ */
+char *bsd_dns_answer(struct in_addr *ip)
+{
+	DNS_ENTRY *entry = NULL;
+	char *hostname = NULL;
+
+	pthread_mutex_lock(&dns_lock);
+
+	if ((entry = dns_answers) != NULL)
+	{
+		dns_answers = entry->next;
+	}
+
+	pthread_mutex_unlock(&dns_lock);
+
+	if (entry != NULL)
+	{
+		*ip = entry->ip;
+		hostname = entry->hostname;
+		free(entry);
+	}
+
+	return hostname;
+}
+
+/**
+ * @brief Start the thread. If it cannot start, the addresses keep their number.
  */
 void bsd_dns_start(void)
 {
 	pthread_t thread;
 	sigset_t blocked, previous;
 	int err;
-
-	/* Only this process uses the queue: it needs no key, and no other access. */
-	msgq_Id = msgget(IPC_PRIVATE, 0600 | IPC_CREAT);
-
-	if (msgq_Id == -1)
-	{
-		log_perror("DNS", "FAIL", "bsd_dns_start", "msgget");
-		return;
-	}
-
-	msgq_owner = getpid();
 
 	/* Signals are for the main thread, they must wake up its select(). Those of
 	 * a crash stay enabled: they concern the thread that caused them. */
@@ -160,33 +172,18 @@ void bsd_dns_start(void)
 	sigdelset(&blocked, SIGFPE);
 	sigdelset(&blocked, SIGABRT);
 	pthread_sigmask(SIG_SETMASK, &blocked, &previous);
-	err = pthread_create(&thread, NULL, bsd_dns_resolver_thread_main, NULL);
+	err = pthread_create(&thread, NULL, dns_thread, NULL);
 	pthread_sigmask(SIG_SETMASK, &previous, NULL);
 
 	if (err)
 	{
 		log_write(LOG_ALWAYS, "DNS", "FAIL", "Cannot start the DNS resolver thread: %s", strerror(err));
-		bsd_dns_queue_remove();
 		return;
 	}
 
 	/* A lookup can take a long time: nothing waits for the end of the thread. */
 	pthread_detach(thread);
-}
-
-/**
- * @brief Remove the message queue, which also ends the DNS resolver thread.
- *
- * The system keeps the queue after the end of the process, so this must be
- * called before each exit or restart. Safe to call from a signal handler.
- */
-void bsd_dns_queue_remove(void)
-{
-	if (msgq_Id != -1 && msgq_owner == getpid())
-	{
-		msgctl(msgq_Id, IPC_RMID, NULL);
-		msgq_Id = -1;
-	}
+	dns_started = true;
 }
 
 /**

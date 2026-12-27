@@ -176,6 +176,8 @@ Petits défauts corrigés (v4.0.0.1085, branche `fix/small-defects-2`, test `sma
 
 Corrigé ensuite (v4.0.0.1089, branche `fix/signal-in-log`, test `signalinlog`) : un plantage pendant l'écriture d'une ligne du journal y laisse maintenant le nom du signal, au lieu de `Recursive logging request`.
 
+Puis (v4.0.0.1093, branche `fix/dns-queue`, tests `slowdns` et `manyarrivals`) : le thread DNS utilise une liste protégée par un verrou au lieu d'une file System V, et la file des connexions en attente passe de 5 à `SOMAXCONN`.
+
 ## À laisser tel quel, sauf besoin précis
 
 - `nametabs.c` : surtout des tables.

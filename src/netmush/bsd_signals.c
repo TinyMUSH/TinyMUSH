@@ -182,7 +182,6 @@ static void _bsd_signal_handler(int sig)
 		_bsd_signal_panic_check(sig);
 		_bsd_crash_timer(mushconf.sig_action == SA_EXIT);
 		__xtree_repair();
-		bsd_dns_queue_remove();
 		_bsd_signal_log(signal_name(sig));
 		bsd_status_report();
 
@@ -232,7 +231,6 @@ static void _bsd_signal_handler(int sig)
 		_bsd_signal_panic_check(sig);
 		_bsd_crash_timer(true);
 		__xtree_repair();
-		bsd_dns_queue_remove();
 		_bsd_signal_log(signal_name(sig));
 		bsd_status_report();
 		_bsd_signal_disable();

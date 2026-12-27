@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1089.
+Last review: December 27, 2026, for v4.0.0.1093.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -15,10 +15,6 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 ### SIGTERM does not stop a server stuck in an endless loop
 - **Impact:** Since v4.0.0.843, the server saves its database and stops at the end of the current operation. If a bug makes that operation endless, SIGTERM has no effect.
 - **Workaround:** Use `kill -9`. The changes of the last seconds may be lost.
-
-### A killed server leaves a message queue behind
-- **Impact:** After `kill -9`, one small System V message queue remains until the system restarts. Versions before v4.0.0.843 also leave one after SIGTERM, a restart or a crash.
-- **Workaround:** With the server stopped, `ipcs -q -p` lists the queues with the processes that used them. Remove those of the old server with `ipcrm -q <msqid>`. Other programs can have queues too: check the process number in the server log before you remove one.
 
 ### Recovery after a crash is not guaranteed
 - **Impact:** After a fatal signal, the server saves a `.CRASH` file and restarts itself. If its memory is damaged, this work can hang: after 30 seconds, the server then restarts without it. The connections and the `.CRASH` file can be lost. If the server crashes again during this work, it stops.
@@ -40,6 +36,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1093
+- **The lookups of host names no longer use a System V message queue.** The game does not wait for them, even when many connections come at once.
+- `kill -9` no longer leaves a message queue in the system. To remove those of older versions, stop the server: `ipcs -q -p` lists the queues with the processes that used them, and `ipcrm -q <msqid>` removes one. Other programs can have queues too: check the process number in the server log first.
+- **Many players can connect at the same time**, for example after a network failure. Before, only five could wait while the server was busy: the others had to try again, one second later or more.
 
 ### v4.0.0.1089
 - **A crash while the server writes its log is now recorded**, with the name of the signal and what follows. Before, the log only had `Recursive logging request`.

@@ -22,10 +22,10 @@
 #include <string.h>
 #include <stdlib.h>
 #include <sys/select.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <signal.h>
-#include <sys/msg.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
@@ -42,7 +42,6 @@ DESC *descriptor_list = NULL; /*!< Descriptor list */
  * @brief Message queue related globals
  *
  */
-int msgq_Id = -1;	/*!< Message Queue ID (cached globally) */
 
 /**
  * @brief Static debug labels
@@ -79,17 +78,14 @@ extern void bsd_conn_shutdown(DESC *d, int reason);
  * @note This is the main server loop; the function does not return until shutdown
  * @note Threading: Spawns a DNS resolver background thread for hostname lookups
  * @note Blocking: Uses blocking select() calls with timeouts for event-driven operation
- * @note Memory: Allocates temporary message queue path and structures, cleaned up on exit
  * @note Error handling: Graceful shutdown on critical errors like socket creation failure
  * @note Performance: Optimized for low-latency response to network events and commands
  *
  * Server startup sequence:
  * 1. Listen on the socket that main() opened, or that a restart kept
  * 2. Exit with an error if it is not possible
- * 3. Initialize System V message queue for DNS resolver communication
- * 4. Start DNS resolver background thread
- * 5. Enter main event loop processing network and game events
- * 6. On shutdown: Signal DNS thread to stop, wait for thread completion, cleanup resources
+ * 3. Start DNS resolver background thread
+ * 4. Enter main event loop processing network and game events
  *
  * Event loop behavior:
  * - Monitors all active sockets (listening + player connections) for readability/writability
@@ -105,12 +101,13 @@ void bsd_main_event_loop(int port)
 	DESC *d = NULL, *dnext = NULL, *newd = NULL;
 	int avail_descriptors = 0, maxfds = 0;
 	struct stat fstatbuf;
-	MSGQ_DNSRESOLVER msgq_Dns;
+	struct in_addr dns_ip;
+	char *hostname = NULL;
 
 	mushstate.debug_cmd = (char *)DBG_SHOVECHARS;
 
 	/* main() or the previous process opened the socket: accept connections now that the game is ready */
-	if (listen(sock, 5) < 0)
+	if (listen(sock, SOMAXCONN) < 0)
 	{
 		log_perror("NET", "FAIL", NULL, "listen on socket");
 		log_write(LOG_ALWAYS, "NET", "FATAL", "Cannot listen on port %d, server cannot start", port);
@@ -137,7 +134,6 @@ void bsd_main_event_loop(int port)
 	avail_descriptors = maxfds - 32;
 
 	bsd_dns_start();
-	memset(&msgq_Dns, 0, sizeof(msgq_Dns));
 
 	/* This is the main loop of the MUSH, everything derive from here... */
 	while (mushstate.shutdown_flag == 0)
@@ -286,7 +282,7 @@ void bsd_main_event_loop(int port)
 		}
 
 		/* Check if we have something from the DNS Resolver. */
-		if (msgrcv(msgq_Id, &msgq_Dns, sizeof(msgq_Dns.payload), MSGQ_DEST_REPLY - MSGQ_DEST_DNSRESOLVER, IPC_NOWAIT) > 0)
+		while ((hostname = bsd_dns_answer(&dns_ip)) != NULL)
 		{
 			if (mushconf.use_hostname)
 			{
@@ -295,7 +291,7 @@ void bsd_main_event_loop(int port)
 					struct in_addr daddr;
 
 					/* Once resolved, addr is a name: it must not get the name of another host */
-					if (inet_pton(AF_INET, d->addr, &daddr) != 1 || msgq_Dns.payload.ip.v4.s_addr != daddr.s_addr)
+					if (inet_pton(AF_INET, d->addr, &daddr) != 1 || dns_ip.s_addr != daddr.s_addr)
 					{
 						continue;
 					}
@@ -304,23 +300,22 @@ void bsd_main_event_loop(int port)
 					{
 						if (d->username[0])
 						{
-							char *s = XASPRINTF("s", "%s@%s", d->username, msgq_Dns.payload.hostname);
+							char *s = XASPRINTF("s", "%s@%s", d->username, hostname);
 							atr_add_raw(d->player, A_LASTSITE, s);
 							XFREE(s);
 						}
 						else
 						{
-							atr_add_raw(d->player, A_LASTSITE, msgq_Dns.payload.hostname);
+							atr_add_raw(d->player, A_LASTSITE, hostname);
 						}
 					}
 
-					XSTRNCPY(d->addr, msgq_Dns.payload.hostname, 50);
+					XSTRNCPY(d->addr, hostname, 50);
 					d->addr[50] = '\0';
 				}
 			}
 
-			free(msgq_Dns.payload.hostname); /* strdup() of the DNS thread */
-			msgq_Dns.payload.hostname = NULL;
+			free(hostname); /* strdup() of the DNS thread */
 		}
 
 		/* Check for new connection requests */
@@ -377,8 +372,6 @@ void bsd_main_event_loop(int port)
 			}
 		}
 	}
-
-	bsd_dns_queue_remove();
 
 	if (mushstate.shutdown_signal)
 	{

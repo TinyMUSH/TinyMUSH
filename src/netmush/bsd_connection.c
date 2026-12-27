@@ -22,7 +22,6 @@
 #include <string.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
-#include <sys/msg.h>
 #include <sys/select.h>
 #include <time.h>
 #include <unistd.h>
@@ -59,7 +58,7 @@ static DESC *_bsd_sock_initialize(int s, struct sockaddr_in *a);
  * @note This function modifies global state through descriptor initialization
  * @note Blocking: Uses accept() which may block if no connections are pending
  * @note Access control: Checks H_FORBIDDEN flag from site access list
- * @note DNS: Asynchronously sends IP address to DNS resolver via message queue
+ * @note DNS: Asks the DNS thread for the name of the address, without waiting
  * @note Error handling: Returns NULL on failure, logs all connection events
  * @note Thread safety: Safe to call from main thread only (modifies global descriptor list)
  * @note Socket handling: Closes socket if connection is refused
@@ -70,7 +69,7 @@ static DESC *_bsd_sock_initialize(int s, struct sockaddr_in *a);
  * 3. Check access control list for forbidden hosts
  * 4. If forbidden: log denial, send rejection file, close socket, return NULL
  * 5. If allowed:
- *    - Send IP address to DNS resolver thread via message queue
+ *    - Ask the DNS thread for the name of the address
  *    - Log connection opening
  *    - Initialize descriptor via initializesock()
  *    - Return initialized descriptor
@@ -85,7 +84,6 @@ static DESC *_bsd_conn_new(int sock)
 	DESC *d = NULL;
 	struct sockaddr_in addr;
 	socklen_t addr_len;
-	MSGQ_DNSRESOLVER msgData;
 
 	cmdsave = mushstate.debug_cmd;
 	mushstate.debug_cmd = (char *)DBG_NEW_CONNECTION;
@@ -121,11 +119,7 @@ static DESC *_bsd_conn_new(int sock)
 	else
 	{
 		/* Ask DNS Resolver for hostname */
-		memset(&msgData, 0, sizeof(msgData));
-		msgData.destination = MSGQ_DEST_DNSRESOLVER;
-		msgData.payload.ip.v4 = addr.sin_addr;
-		msgData.payload.addrf = AF_INET;
-		msgsnd(msgq_Id, &msgData, sizeof(msgData.payload), 0);
+		bsd_dns_request(addr.sin_addr);
 
 		log_write(LOG_NET, "NET", "CONN", "[%d/%s] Connection opened (remote port %d)", newsock, conn_addr_str, ntohs(addr.sin_port));
 		d = _bsd_sock_initialize(newsock, &addr);

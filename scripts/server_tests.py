@@ -27,6 +27,8 @@ Tests:
     fulldisk     a write error of GDBM, and what the server advises after it
     recover      the recovery tool of GDBM, on good, damaged and old files
     signalinlog  a crash while the server writes its log
+    manyarrivals 100 connections while the server is busy
+    slowdns      many connections while the DNS does not answer
     smalldefects names in let(), destroyed rooms, names of signals
     shutdown     SIGTERM, restarts and crashes: nothing lost, nothing left behind
     mail         @mail and @malias, destroyed players, damaged mail files
@@ -113,6 +115,7 @@ class Server:
         self.name = name
         self.port = port
         self.process = None
+        self.env = {}
 
         with COPY_LOCK:
             shutil.copytree(game, self.dir, symlinks=True)
@@ -141,6 +144,7 @@ class Server:
         """Run the server in the foreground, without waiting for it."""
         env = dict(os.environ)
         env["ASAN_OPTIONS"] = f"detect_leaks=0:log_path={self.dir}/asan"
+        env.update(self.env)
 
         with COPY_LOCK, open(os.path.join(self.dir, "output.log"), "ab") as out:
             self.process = subprocess.Popen(
@@ -1648,6 +1652,96 @@ def test_signal_in_log(new_server, checks):
 
         server.kill()
         os.close(reader)
+
+
+def test_many_arrivals(new_server, checks):
+    """Many players who connect while the server is busy: nobody is sent away."""
+    server = new_server("main")
+    god(server).close()
+    others = []
+    server.process.send_signal(signal.SIGSTOP)
+
+    try:
+        for _ in range(100):
+            others.append(socket.create_connection(("127.0.0.1", server.port), 0.5))
+    except OSError:
+        pass
+    finally:
+        server.process.send_signal(signal.SIGCONT)
+
+    checks.check("connections accepted by the system", len(others) == 100, str(len(others)))
+    checks.check("welcome of each one", all(other.settimeout(TIMEOUT) or other.recv(100) for other in others))
+
+    for other in others:
+        other.close()
+
+    checks.check("still answers", "v=here" in god(server).run("think v=here"))
+    server.stop()
+
+
+def test_slow_dns(new_server, checks):
+    """The game goes on when many addresses wait for their name."""
+    server = new_server("dns", start=False)
+    source, library = (os.path.join(server.dir, name) for name in ("dns.c", "dns.so"))
+    write_file(source, """
+        #include <arpa/inet.h>
+        #include <netdb.h>
+        #include <stdio.h>
+        #include <unistd.h>
+        int getnameinfo(const struct sockaddr *address, socklen_t size, char *host, socklen_t length, char *service, socklen_t length2, int flags)
+        {
+            unsigned int ip = ntohl(((const struct sockaddr_in *)address)->sin_addr.s_addr);
+            if ((ip >> 8 & 255) > 1) sleep(60);
+            snprintf(host, length, "host-%u.example", ip & 255);
+            return 0;
+        }""")
+    compiler = shutil.which("cc") or shutil.which("gcc")
+
+    if not compiler or not sys.platform.startswith("linux"):
+        return
+
+    subprocess.run([compiler, "-shared", "-fPIC", "-o", library, source], check=True)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.env = {"LD_PRELOAD": library, "ASAN_OPTIONS": f"detect_leaks=0:verify_asan_link_order=0:log_path={server.dir}/asan"}
+    server.start()
+    client = god(server)
+
+    def connect(number):
+        other = socket.create_connection(("127.0.0.1", server.port), TIMEOUT, (f"127.0.{number // 250}.{number % 250 + 1}", 0))
+        other.recv(100)
+        return other
+
+    others = [connect(number) for number in (251, 252, 251)]
+    checks.check("name of the last site", wait_for(lambda: "host-1.example" in client.run("think [get(me/lastsite)]")))
+
+    for _ in range(10):
+        client.run("think next")  # The server takes the names while it works
+        time.sleep(0.05)
+
+    for other in others:
+        other.close()
+
+    client.run("think closed")
+    log = read_file(os.path.join(server.dir, "logs", "netmush.log"))
+    checks.check("names of the visitors", [len(re.findall(rf"/host-{number}\.example\] Connection closed", log)) for number in (2, 3)] == [2, 1], log[-900:])
+
+    # These names never come: more requests than any queue can hold
+    start = time.time()
+
+    for number in range(500, 1200):
+        if time.time() - start < TIMEOUT:
+            connect(number).close()
+
+    times = []
+
+    for number in range(1200, 1215):
+        start = time.time()
+        connect(number).close()
+        client.run("think here")
+        times.append(time.time() - start)
+
+    checks.check("quick answers while the names wait", sorted(times)[7] < 0.5, str(times))
+    server.stop()
 
 
 def test_whole_commands(new_server, checks):
@@ -3708,13 +3802,12 @@ def test_shutdown(new_server, checks):
     # nor lose the last change.
     for i in range(20):
         client = god(server)
-        queues = message_queues(server.process.pid)
+        queues = message_queues(server.process.pid)  # System V queues survive the server
         client.run(f"&NOTE me=change {i}")
         client.close()
         time.sleep(i % 5 / 1000)
         server.stop()
-        checks.check("one private message queue", queues == ["600"], str(queues))
-        checks.check("queue removed after SIGTERM", not message_queues(server.process.pid))
+        checks.check("no message queue", not queues and not message_queues(server.process.pid), str(queues))
         server.start()
         client = god(server)
         checks.check("last change saved", f"v=change {i}" in client.run("think v=[get(me/NOTE)]"))
@@ -3730,23 +3823,20 @@ def test_shutdown(new_server, checks):
         restart()
         client.read_until(b"Restart finished.")
         checks.check(f"{name}: change saved", f"v=before {name}" in client.run("think v=[get(me/NOTE)]"))
-        checks.check(f"{name}: old queue removed", not message_queues(old))
         god(server).close()
         queues = message_queues(server.pid())
-        checks.check(f"{name}: new queue", queues == ["600"], str(queues))
+        checks.check(f"{name}: no message queue", not queues and not message_queues(old), str(queues))
 
     old = server.pid()
     os.kill(old, signal.SIGHUP)
     checks.check("SIGHUP", "v=here" in client.run("think v=here"))
     client.send("@shutdown")
     checks.check("@shutdown", wait_for(lambda: not os.path.exists(f"/proc/{old}")))
-    checks.check("queue removed after @shutdown", not message_queues(old))
 
     # After a crash, the server starts again by itself.
     server.start()
     god(server).close()
     old = server.pid()
-    checks.check("queue before the crash", message_queues(old) == ["600"])
     time.sleep(0.5)  # recovery is only reliable when the server is idle, see KNOWN_BUGS.md
     os.kill(old, signal.SIGSEGV)
     checks.check("restart after a crash", wait_for(lambda: server.pid() != old))
@@ -3754,7 +3844,7 @@ def test_shutdown(new_server, checks):
     status = server.process.wait(TIMEOUT)
     checks.check("crashed process killed", status == -signal.SIGSEGV, str(status))
     client = god(server)
-    checks.check("queue removed after a crash", not message_queues(old))
+    checks.check("no message queue after a crash", not message_queues(old))
 
     # A new server must start again, even if it never saved its database
     for number, name in ((signal.SIGSEGV, "crash"), (signal.SIGKILL, "kill -9")):
@@ -6686,6 +6776,8 @@ TESTS = {
     "savedobjects": test_saved_objects,
     "savedmodules": test_saved_modules,
     "smalldefects": test_small_defects,
+    "slowdns": test_slow_dns,
+    "manyarrivals": test_many_arrivals,
     "signalinlog": test_signal_in_log,
     "wholecommands": test_whole_commands,
     "commandanswers": test_command_answers,
