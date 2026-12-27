@@ -342,7 +342,7 @@ Read each function of `src/netmush` for bugs, errors and slow code. A function c
 | 0 | All: warnings of GCC, `-fanalyzer` and Cppcheck | | done |
 | 1 | `eval_`, `queue_`, `command_` | 156 | done |
 | 2 | `net_`, `conf_` | 161 | done |
-| 3 | `core_`, `player_` | 270 | to do |
+| 3 | `core_`, `player_` | 270 | done |
 | 4 | `object_`, `ansi_` | 211 | to do |
 | 5 | `cmd_` | 177 | to do |
 | 6 | `db_` | 283 | to do |
@@ -356,7 +356,9 @@ What the first phases taught:
 - `XTEXT()` allocates a text buffer without clearing all of it. Some functions read the byte that follows an empty text, so its first two bytes are always zero.
 - A text setting without a default value is `NULL`: test it before you read it. A numeric setting can be negative, or too small to work.
 - A number can come after the start of a name by chance: a player called `Guest1` may not be a guest.
-- `strncpy()` fills the whole buffer with zeros, and does not end a text that is too long.
+- A loop between two numbers typed by a player must stop at the limits of what it counts.
+- When a command does not find what the player asks for, it must stop there: `@crondel` went on with the whole object.
+- `core_alloc.c` was read before this step (test `rawmemory`).
 
 ## Leave as it is, unless there is a need
 

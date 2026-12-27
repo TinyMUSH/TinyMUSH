@@ -112,6 +112,7 @@ extern char *log_getname(dbref target);
 extern const char *log_gettype(dbref thing);
 extern void do_logrotate(dbref player, dbref cause, int key);
 extern void logfile_close(void);
+extern char *log_archive_name(const char *file);
 
 /* core_main.c */
 extern void do_hashresize(dbref player, dbref cause, int key);

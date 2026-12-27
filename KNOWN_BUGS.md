@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1164.
+Last review: December 27, 2026, for v4.0.0.1169.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.1159, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.1164, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -37,8 +37,16 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
+### v4.0.0.1169
+- `@cron` accepts any number in its times without a delay, and refuses a wrong day of the week.
+- `@crondel <object>` works with a name, as its help says. `@crondel <object>/<attribute>` with an unknown attribute no longer removes all the entries of the object.
+- After a crash with GDBM, the server takes the `.CRASH` file, as with LMDB. It took it for older than the database, and what was made since the last dump was lost.
+- `@logrotate` works when `divert_log` sends two types of events to the same file: the server crashed. Two copies of a log made in the same second are both kept.
+- The configuration can have more than 16 files. The server could stop at startup.
+- The help describes the flag `COLOR24BIT`.
+
 ### v4.0.0.1164
-- The server no longer restarts when it refuses a login and `down_motd_message` or `full_motd_message` is not set.
+- **Security: a visitor without an account could crash the server** ([GHSA-qqm3-6gx4-gcqc](https://github.com/TinyMUSH/TinyMUSH/security/advisories/GHSA-qqm3-6gx4-gcqc)). It crashed when it refused a login and `down_motd_message` or `full_motd_message` was not set.
 - `create` follows `max_players` exactly, like `connect`. It accepted one player too many.
 - A player who has the name of a guest, such as `Guest1`, no longer prevents all the guests from connecting. The next number is used.
 - `function_access` can remove the same function of a module twice, `site_chars` can be negative, and `output_block_size` is at least 1024. These values crashed or stopped the server.

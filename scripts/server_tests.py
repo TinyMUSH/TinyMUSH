@@ -30,6 +30,10 @@ Tests:
     readyentries @halt/pid and @wait/pid with entries that are ready to run
     queueedges   a full queue, times with a fraction, @kick from the queue, @timecheck
     refusedlogins  a closed or full game, guests refused, and settings that make no sense
+    cronedges    @cron with huge numbers, @crondel with or without an attribute
+    sharedlogs   two types of divert_log in the same file, and @logrotate
+    manyincludes  more than 16 configuration files
+    crashrecovery  what was made since the last dump, after a crash
     fulloutput   a long output arrives whole
     rawmemory    @list raw_memory: its order and its totals
     signalinlog  a crash while the server writes its log
@@ -1897,6 +1901,102 @@ def test_refused_logins(new_server, checks):
 
     wizard = restart("output_block_size 1")
     checks.check("a block of output that is too small", "abc" in wizard.run("think abc"))
+
+
+def test_cron_edges(new_server, checks):
+    """@cron with huge numbers and wrong days, @crondel with or without an attribute."""
+    server = new_server("cronedges")
+    client = god(server)
+    client.run("@create Box")
+    client.run("&GO Box=think go")
+    client.run("&OTHER Box=think other")
+
+    def count():
+        return int(re.search(r"Matched (\d+) cron", client.run("@crontab Box")).group(1))
+
+    for times in ("0-2147483647 * * * *", "0-99999999999999999999 * * * *", "1-59/2147483647 * * * *", "*/99999999999999999999 * * * *", "99999999999 * * * *"):
+        checks.check(f"@cron {times}", "Cron entry added." in client.run(f"@cron Box/GO={times}"))
+
+    checks.check("@crondel with the name of an object", "Removed 5 cron entries." in client.run("@crondel Box") and count() == 0)
+
+    found = client.run("@cron Box/GO=1 1 1 1 friday")
+    checks.check("wrong day of the week", "Cron parse error" in found and "Syntax errors" in found and count() == 0, repr(found))
+
+    client.run("@cron Box/GO=0 * * * *")
+    client.run("@cron Box/OTHER=5 * * * *")
+    found = client.run("@crondel Box/NOSUCH")
+    checks.check("@crondel with an unknown attribute", "No match." in found and "Removed" not in found and count() == 2, repr(found))
+    checks.check("@crondel with an attribute", "Removed 1 cron" in client.run("@crondel Box/GO") and count() == 1)
+    number = re.search(r"#\d+", client.run("think [num(Box)]")).group(0)
+    checks.check("@crondel with a number", "Removed 1 cron" in client.run(f"@crondel {number}") and count() == 0)
+    checks.check("@crondel with an unknown object", "Removed" not in client.run("@crondel Nosuch"))
+
+    # The entries still run
+    client.run("&GO Box=@va Box=done")
+    client.run("@cron Box/GO=0-59/1 0-23 * * 0-7")
+    client.run("@timewarp/events 60")
+    checks.check("the entry runs", wait_for(lambda: "<done>" in client.run("think <[get(Box/va)]>")))
+
+
+def test_shared_logs(new_server, checks):
+    """Two types of events in the same file of divert_log, and @logrotate twice in a second."""
+    server = new_server("sharedlogs", start=False)
+    logs = os.path.join(server.dir, "logs")
+    write_file(server.config, f"{read_file(server.config)}\ndivert_log create {logs}/both.log\ndivert_log network {logs}/both.log\n")
+    server.start()
+    client = god(server)
+
+    def found(prefix, text):
+        return [name for name in sorted(os.listdir(logs)) if name.startswith(prefix) and text in read_file(os.path.join(logs, name))]
+
+    client.run("@pcreate Ann=Same12-pass")
+    client.run("@logrotate")
+    client.run("@pcreate Bob=Same12-pass")
+    client.run("@logrotate")
+    client.run("@pcreate Cid=Same12-pass")
+    checks.check("same server", server.process.poll() is None and not found("netmush.log", "Caught signal"))
+
+    for name in ("Ann", "Bob"):
+        checks.check(f"{name} in a copy", len(found("both.log.", f"{name}(#")) == 1, repr(os.listdir(logs)))
+
+    checks.check("Cid in the present file", found("both.log", "Cid(#") == ["both.log"], repr(os.listdir(logs)))
+    checks.check("both rotations in the main logs", len(found("netmush.log.", "logfile rotation")) == 2, repr(os.listdir(logs)))
+
+
+def test_many_includes(new_server, checks):
+    """More than 16 configuration files, and one that does not exist."""
+    server = new_server("manyincludes", start=False)
+    directory = os.path.dirname(server.config)
+    lines = []
+
+    for i in range(40):
+        write_file(os.path.join(directory, f"part{i}.conf"), f"function_alias alias{i} add\n")
+        lines.append(f"include {directory}/part{i}.conf\n")
+
+    write_file(server.config, read_file(server.config) + "\n" + "".join(lines))
+    server.start()
+    checks.check("the last file is read", "<3>" in god(server).run("think <[alias39(1,2)]>"))
+    server.stop()
+
+    result = subprocess.run(["./netmush", "-d", "configs/nosuch.conf"], cwd=server.dir, capture_output=True, timeout=TIMEOUT)
+    checks.check("the name of the missing file", result.returncode != 0 and b"configs/nosuch.conf" in result.stderr, repr(result.stderr[:300]))
+
+
+def test_crash_recovery(new_server, checks):
+    """What was made after the last dump is still there after a crash."""
+    server = new_server("crashrecovery")
+    client = god(server)
+    client.run("@create Old")
+    client.run("@dump")
+    time.sleep(1.1)
+    client.run("@create Box")
+    client.run("&NOTE Box=kept")
+    client.run("@name Old=Renamed")
+    # The connections are kept: wait for the answer of the new server
+    os.kill(server.process.pid, signal.SIGSEGV)
+    checks.check("restart", client.read_until(b"Restart finished", 40) is not None)
+    found = client.run("think <[name(num(Box))]> <[get(Box/NOTE)]> <[name(num(Renamed))]>")
+    checks.check("the new object", "<Box> <kept> <Renamed>" in found, repr(found))
 
 
 def test_full_output(new_server, checks):
@@ -7367,6 +7467,10 @@ TESTS = {
     "readyentries": test_ready_entries,
     "queueedges": test_queue_edges,
     "refusedlogins": test_refused_logins,
+    "cronedges": test_cron_edges,
+    "sharedlogs": test_shared_logs,
+    "manyincludes": test_many_includes,
+    "crashrecovery": test_crash_recovery,
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
     "signalinlog": test_signal_in_log,

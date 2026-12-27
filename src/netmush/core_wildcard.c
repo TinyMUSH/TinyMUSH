@@ -666,7 +666,7 @@ static int wild1(char *tstr, char *dstr, int arg)
  *
  * This routine will cause crashes if fed NULLs instead of strings.
  *
- * This function may crash if XMALLOC(LBUF_SIZE, ) fails.
+ * This function may crash if XTEXT(LBUF_SIZE, ) fails.
  *
  * Side Effect: this routine modifies the 'arglist' and 'numargs'
  * global variables.
@@ -733,7 +733,7 @@ int wild(char *tstr, char *dstr, char *args[], int nargs)
 		case '?':
 			if (i < nargs)
 			{
-				args[i] = XMALLOC(LBUF_SIZE, "args[i]");
+				args[i] = XTEXT(LBUF_SIZE, "args[i]");
 				if (!args[i])
 				{
 					return 0; /* Allocation failed */
@@ -745,7 +745,7 @@ int wild(char *tstr, char *dstr, char *args[], int nargs)
 		case '*':
 			if (i < nargs)
 			{
-				args[i] = XMALLOC(LBUF_SIZE, "args[i]");
+				args[i] = XTEXT(LBUF_SIZE, "args[i]");
 				if (!args[i])
 				{
 					return 0; /* Allocation failed */
@@ -887,7 +887,7 @@ int register_match(char *tstr, char *dstr, char *args[], int nargs)
 	 */
 	i = 0;
 	scan = tstr;
-	buff = XMALLOC(LBUF_SIZE, "buff");
+	buff = XTEXT(LBUF_SIZE, "buff");
 	if (!buff)
 	{
 		XFREE(q_names);
@@ -912,7 +912,7 @@ int register_match(char *tstr, char *dstr, char *args[], int nargs)
 			 */
 			if (i < nargs)
 			{
-				args[i] = XMALLOC(LBUF_SIZE, "args[i]");
+				args[i] = XTEXT(LBUF_SIZE, "args[i]");
 			}
 
 			if ((*scan == '{') && ((end = strchr(scan + 1, '}')) != NULL))

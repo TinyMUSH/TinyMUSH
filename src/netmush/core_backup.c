@@ -41,7 +41,8 @@ static char **add_array_with_cap(char **b, char *s, int *i, int *cap)
 	/* Growth strategy: allocate in chunks to avoid O(n²) reallocations */
 	if (*i >= capacity)
 	{
-		new_capacity = (capacity == 0) ? 16 : capacity * 2;
+		/* Without a known size, the array only grows by one */
+		new_capacity = !cap ? *i + 1 : (capacity == 0) ? 16 : capacity * 2;
 		b = (char **)XREALLOC(b, new_capacity * sizeof(char *), "b");
 		if (!b)
 		{

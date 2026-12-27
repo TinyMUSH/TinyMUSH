@@ -90,7 +90,7 @@ char *munge_space(const char *string)
 	char *buffer, *q;
 	const char *p = string;
 
-	buffer = XMALLOC(LBUF_SIZE, "buffer");
+	buffer = XTEXT(LBUF_SIZE, "buffer");
 	q = buffer;
 
 	while (p && *p && isspace((unsigned char)*p))
@@ -133,7 +133,7 @@ char *munge_space(const char *string)
 char *trim_spaces(char *string)
 {
 	char *buffer, *p, *q;
-	buffer = XMALLOC(LBUF_SIZE, "buffer");
+	buffer = XTEXT(LBUF_SIZE, "buffer");
 	p = string;
 	q = buffer;
 
@@ -364,7 +364,7 @@ char *replace_string(const char *old, const char *new, const char *string)
 {
 	char *result, *r, *s;
 	int olen;
-	r = result = XMALLOC(LBUF_SIZE, "result");
+	r = result = XTEXT(LBUF_SIZE, "result");
 
 	if (string != NULL)
 	{
@@ -477,7 +477,7 @@ void edit_string(char *src, char **dst, char *from, char *to, dbref player, dbre
 
 	tlen = p - to;
 	/* Do the substitution.  Idea for prefix/suffix from R'nice@TinyTIM */
-	cp = *dst = XMALLOC(LBUF_SIZE, "edit_string_cp");
+	cp = *dst = XTEXT(LBUF_SIZE, "edit_string_cp");
 
 	if (!strcmp(from, "^"))
 	{
@@ -783,7 +783,7 @@ char *ltos(long num)
 char *repeatchar(int count, char ch)
 {
 	char *str, *ptr;
-	ptr = str = XMALLOC(LBUF_SIZE, "repeatchar_ptr");
+	ptr = str = XTEXT(LBUF_SIZE, "repeatchar_ptr");
 
 	if (count < 0)
 	{

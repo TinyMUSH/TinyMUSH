@@ -83,7 +83,7 @@ static void check_cron(void)
 
 static char *parse_cronlist(dbref player, unsigned char *bits, int low, int high, char *bufp)
 {
-    int i, n_begin, n_end, step_size;
+    long i, n_begin, n_end, step_size;
     const size_t bit_bytes = (size_t)(((high - low) >> 3) + 1);
     memset(bits, 0, bit_bytes);
 
@@ -109,7 +109,7 @@ static char *parse_cronlist(dbref player, unsigned char *bits, int low, int high
         }
         else if (isdigit((unsigned char)*bufp))
         {
-            n_begin = (int)strtol(bufp, (char **)NULL, 10);
+            n_begin = strtol(bufp, (char **)NULL, 10);
 
             while (*bufp && isdigit((unsigned char)*bufp))
             {
@@ -129,7 +129,7 @@ static char *parse_cronlist(dbref player, unsigned char *bits, int low, int high
                  * Eat the dash, get the range.
                  */
                 bufp++;
-                n_end = (int)strtol(bufp, (char **)NULL, 10);
+                n_end = strtol(bufp, (char **)NULL, 10);
 
                 while (*bufp && isdigit((unsigned char)*bufp))
                 {
@@ -150,7 +150,7 @@ static char *parse_cronlist(dbref player, unsigned char *bits, int low, int high
         if (*bufp == '/')
         {
             bufp++; /* eat the slash */
-            step_size = (int)strtol(bufp, (char **)NULL, 10);
+            step_size = strtol(bufp, (char **)NULL, 10);
 
             if (step_size < 1)
             {
@@ -172,11 +172,11 @@ static char *parse_cronlist(dbref player, unsigned char *bits, int low, int high
          * Go set it.
          */
 
-        for (i = n_begin; i <= n_end; i += step_size)
+        for (i = n_begin; i <= n_end && i <= high; i += (step_size < high ? step_size : high + 1))
         {
             if ((i >= low) && (i <= high))
             {
-                const int offset = i - low;
+                const int offset = (int)(i - low);
                 bits[offset >> 3] |= (1 << (offset & 0x7));
             }
         }
@@ -304,7 +304,10 @@ int call_cron(dbref player, dbref thing, int attrib, char *timestr)
             crp->flags |= DOW_STAR;
         }
 
-        bufp = parse_cronlist(player, crp->dow, FIRST_DOW, LAST_DOW, bufp);
+        if (!parse_cronlist(player, crp->dow, FIRST_DOW, LAST_DOW, bufp))
+        {
+            errcode = 1;
+        }
     }
 
     /*
@@ -425,11 +428,24 @@ void do_crondel(dbref player, dbref cause, int key, char *objstr)
 
     attr = NOTHING;
 
-    if (!parse_attrib(player, objstr, &thing, &attr, 0) || (attr == NOTHING))
+    if (strchr(objstr, '/'))
     {
-        if ((*objstr != '#') || ((thing = parse_dbref(objstr + 1)) == NOTHING))
+        if (!parse_attrib(player, objstr, &thing, &attr, 0) || (attr == NOTHING))
         {
             notify(player, "No match.");
+            return;
+        }
+    }
+    else
+    {
+        init_match(player, objstr, NOTYPE);
+        match_everything(MAT_EXIT_PARENTS);
+        thing = match_result();
+
+        if (!Good_obj(thing))
+        {
+            notify(player, "No match.");
+            return;
         }
     }
 
@@ -526,8 +542,6 @@ void init_timer(void)
 void dispatch(void)
 {
     char *cmdsave;
-    cmdsave = mushstate.debug_cmd;
-    mushstate.debug_cmd = (char *)"< dispatch >";
 
     /*
      * This routine can be used to poll from interface.c
@@ -538,6 +552,8 @@ void dispatch(void)
         return;
     }
 
+    cmdsave = mushstate.debug_cmd;
+    mushstate.debug_cmd = (char *)"< dispatch >";
     mushstate.alarm_triggered = 0;
     mushstate.now = time(NULL);
     cque_do_second();
