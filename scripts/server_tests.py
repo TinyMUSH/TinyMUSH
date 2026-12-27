@@ -26,6 +26,7 @@ Tests:
     startup      options, wrong settings, files and logs when the server starts
     fulldisk     a write error of GDBM, and what the server advises after it
     recover      the recovery tool of GDBM, on good, damaged and old files
+    lockorigin   %@ in a lock that uses the lock of another object
     fulloutput   a long output arrives whole
     rawmemory    @list raw_memory: its order and its totals
     signalinlog  a crash while the server writes its log
@@ -1710,6 +1711,33 @@ def test_small_defects(new_server, checks):
         server.process.wait(TIMEOUT)
         client.close()
         checks.check(f"{name} in the log", f"Caught signal {name}" in read_file(os.path.join(server.dir, "logs", "netmush.log")))
+
+
+def test_lock_origin(new_server, checks):
+    """In a lock that uses the lock of another object, %@ is the object with the first lock."""
+    wizard = god(new_server("lockorigin"))
+    numbers = {}
+
+    for name in ("Door", "Guard", "Third"):
+        wizard.run(f"@create {name}")
+        numbers[name] = re.search(r"#\d+", wizard.run(f"think num({name})")).group(0)
+
+    door, guard, third = (numbers[name] for name in ("Door", "Guard", "Third"))
+    wizard.run("&SAY Guard=%@")
+
+    def opens(lock, number):
+        return re.search(r"<(\d)>", wizard.run(f"think <[elock({lock},me)]>")).group(1) == number
+
+    wizard.run(f"@lock Door=@{guard}")
+    wizard.run(f"@lock Guard=SAY/{door}")
+    checks.check("the first object", opens(door, "1"))
+    checks.check("not without the other object", opens(guard, "0"))
+    wizard.run("@lock Guard=SAY/#1")
+    checks.check("not the player", opens(door, "0"))
+    checks.check("the player, without the other object", opens(guard, "1"))
+    wizard.run("&SAY Third=%@")
+    wizard.run(f"@lock Third=@{door}|SAY/#1")
+    checks.check("the player again, after the other lock", opens(third, "1"))
 
 
 def test_full_output(new_server, checks):
@@ -4933,6 +4961,10 @@ def test_commands(new_server, checks):
 
     checks.check("modulo and remainder by -1", "<0 0>" in joe.run(f"think <[modulo({smallest},-1)] [remainder(7,-1)]>"))
 
+    for args, modulo, remainder in ((f"{smallest},3", 1, -2), (f"{smallest},7", 6, -1), (f"5,{smallest}", -9223372036854775803, 5), ("7,-3", -2, 1), ("-7,3", 2, -1), ("-7,-3", -1, -1), ("6,-3", 0, 0)):
+        found = joe.run(f"think <[modulo({args})] [remainder({args})]>")
+        checks.check(f"modulo({args}) and remainder({args})", f"<{modulo} {remainder}>" in found, found)
+
     checks.check("let() without values", "<x>" in joe.run("think <[let(a,,x)]>"))
     joe.run("@create Box")
 
@@ -7166,6 +7198,7 @@ TESTS = {
     "logins": test_logins,
     "visitors": test_visitors,
     "manyarrivals": test_many_arrivals,
+    "lockorigin": test_lock_origin,
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
     "signalinlog": test_signal_in_log,
