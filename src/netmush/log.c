@@ -528,7 +528,7 @@ int start_log(const char *primary, const char *secondary, int key)
         /*
          * Write the header to the log
          */
-        const char *mush_name = (*(mushconf.mush_shortname) ? (mushconf.mush_shortname) : (mushconf.mush_name));
+        const char *mush_name = (mushconf.mush_shortname && *(mushconf.mush_shortname) ? (mushconf.mush_shortname) : (mushconf.mush_name));
 
         if (!mush_name)
         {
