@@ -2301,9 +2301,10 @@ static int player_folder(dbref player)
      * Return the player's current folder number. If they don't have one,
      * set it to 0
      */
+    dbref aowner;
     int flags, number, alen;
     char *atrstr;
-    atrstr = atr_pget(player, A_MAILCURF, &player, &flags, &alen);
+    atrstr = atr_pget(player, A_MAILCURF, &aowner, &flags, &alen);
 
     if (!*atrstr)
     {

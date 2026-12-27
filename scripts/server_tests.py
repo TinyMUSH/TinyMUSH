@@ -8386,6 +8386,20 @@ def test_password_changes(new_server, checks):
     wizard.close()
 
 
+def test_mail_folders(new_server, checks):
+    """The mail of a robot does not change the folder of its owner."""
+    server = new_server("mailfolders")
+    wizard = god(server)
+    wizard.run("@robot Robby=Same12-pass")
+    wizard.run("@mail/folder 3")
+    robot = Client(server, ("Robby", "Same12-pass"))
+    robot.run("@mail")
+    found = wizard.run("@mail/folder")
+    checks.check("folder of the owner", "Current folder is 3" in found, found)
+    found = robot.run("@mail/folder")
+    checks.check("folder of the robot", "Current folder is 0" in found, found)
+
+
 def test_channel_walk(new_server, checks):
     """A lock that calls comlist() does not stop the announcements of the other channels."""
     server = new_server("channelwalk")
@@ -8474,6 +8488,7 @@ TESTS = {
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
     "channelwalk": test_channel_walk,
+    "mailfolders": test_mail_folders,
     "passwordchanges": test_password_changes,
     "functiondetails": test_function_details,
     "numberlimits": test_number_limits,
