@@ -335,7 +335,7 @@ char *hash_password(const char *password)
 /**
  * @brief Tell if a stored password looks like the output of crypt().
  */
-static bool is_password_hash(const char *stored)
+bool is_password_hash(const char *stored)
 {
     size_t len = strlen(stored);
 
@@ -360,7 +360,13 @@ static bool is_password_hash(const char *stored)
  * Returns: 0 = incorrect, 1 = correct, 2 = correct but needs to be hashed again
  */
 
-int check_pass(dbref player, const char *password)
+/**
+ * @param player   Player
+ * @param password Password that was typed
+ * @param setting  Hash that login_thread.c used as a setting, or NULL
+ * @param hash     Hash of the password with this setting, NULL if it failed
+ */
+int check_pass(dbref player, const char *password, const char *setting, const char *hash)
 {
     dbref aowner;
     int aflags, alen, result = 0;
@@ -383,7 +389,9 @@ int check_pass(dbref player, const char *password)
         /* DES only looks at the first 8 characters: refuse the extra ones, unless DES is all we have. */
         if (!(legacy_des && target[0] != '$' && strlen(password) > 8 && have_modern_crypt()))
         {
-            char *hashed = crypt_password(password, target);
+            /* The thread already did this work, unless the password changed since */
+            bool known = setting && !strcmp(setting, target);
+            char *hashed = known ? (hash ? XSTRDUP(hash, "hashed") : NULL) : crypt_password(password, target);
 
             if (hashed && !strcmp(hashed, target))
             {
@@ -407,7 +415,7 @@ int check_pass(dbref player, const char *password)
  * connect_player: Try to connect to an existing player.
  */
 
-dbref connect_player(char *name, char *password, char *host, char *username, char *ip_addr)
+dbref connect_player(char *name, char *password, char *host, char *username, char *ip_addr, const char *setting, const char *hash)
 {
     dbref player, aowner;
     int aflags, alen;
@@ -423,7 +431,7 @@ dbref connect_player(char *name, char *password, char *host, char *username, cha
         return NOTHING;
     }
 
-    int pass_result = check_pass(player, password);
+    int pass_result = check_pass(player, password, setting, hash);
     if (pass_result == 0)
     {
         record_login(player, 0, time_str, host, username);
@@ -547,7 +555,7 @@ void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpas
     char *target;
     target = atr_get(player, A_PASS, &aowner, &aflags, &alen);
 
-    if (!*target || !check_pass(player, oldpass))
+    if (!*target || !check_pass(player, oldpass, NULL, NULL))
     {
         notify(player, "Sorry.");
     }
