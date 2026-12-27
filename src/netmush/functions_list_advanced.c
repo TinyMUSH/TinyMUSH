@@ -19,6 +19,7 @@
 #include "prototypes.h"
 
 #include <ctype.h>
+#include <limits.h>
 #include <string.h>
 
 
@@ -465,6 +466,8 @@ void fun_choose(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		}
 		else
 		{
+			/* The sum stays in what random_range() can choose from */
+			num = (num > INT_MAX - sum) ? INT_MAX - sum : num;
 			sum += num;
 			ip[i] = sum;
 		}
@@ -811,5 +814,6 @@ void fun_tokens(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	if (atextbuf)
 	{
 		XFREE(atextbuf);
+		XFREE(atext);
 	}
 }

@@ -759,7 +759,7 @@ void fun_playmem(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  */
 void fun_lastcreate(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	int i = 0, aowner = 0, aflags = 0, alen = 0, obj_list[4], obj_type = 0;
+	int i = 0, aowner = 0, aflags = 0, alen = 0, obj_list[4] = {NOTHING, NOTHING, NOTHING, NOTHING}, obj_type = 0;
 	char *obj_str = NULL, *p = NULL, *tokst = NULL;
 	dbref obj = match_thing(player, fargs[0]);
 

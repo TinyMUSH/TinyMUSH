@@ -264,7 +264,7 @@ void handle_listbool(char *buff, char **bufc, dbref player, dbref caller, dbref 
         }
         else
         {
-            n = !((int)strtoll(tbuf, (char **)NULL, 10) == 0) && is_number(tbuf) ? true : false;
+            n = (strtoll(tbuf, (char **)NULL, 10) != 0) && is_number(tbuf) ? true : false;
         }
 
         if (flag & IFELSE_FALSE)

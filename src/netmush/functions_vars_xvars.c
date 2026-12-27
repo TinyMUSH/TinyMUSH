@@ -225,10 +225,10 @@ static void clear_xvars(dbref obj, char **xvar_names, int n_xvars)
 
             XFREE(xvar);
             hashdelete(tbuf, &mushstate.vars_htab);
+            s_VarsCount(obj, VarsCount(obj) - 1);
         }
     }
 
-    s_VarsCount(obj, VarsCount(obj) - n_xvars);
     XFREE(pre);
     XFREE(tbuf);
 }

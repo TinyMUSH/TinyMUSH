@@ -191,12 +191,69 @@ void fun_gridsize(char *buff, char **bufc, dbref player, dbref caller, dbref cau
     }
 }
 
+/**
+ * @brief Read a list of rows, or of columns
+ *
+ * @param text List of numbers from 1, or nothing for all of them
+ * @param sep Separator of the list
+ * @param limit Number of rows, or of columns, of the grid
+ * @param count Number of different positions that are in the grid
+ * @param good Number of words of the list that are in the grid
+ * @param bad Number of words of the list that are not in the grid
+ * @return Positions from 0, to free
+ */
+static int *grid_positions(const char *text, const Delim *sep, int limit, int *count, int *good, int *bad)
+{
+    int *positions = (int *)XCALLOC(limit, sizeof(int), "positions");
+    bool *seen = (bool *)XCALLOC(limit, sizeof(bool), "seen");
+    char *list = XMALLOC(LBUF_SIZE, "list"), **words = NULL;
+
+    XSTRCPY(list, text ? text : "");
+    int n_words = list2arr(&words, LBUF_SIZE / 2, list, sep);
+
+    *count = *good = *bad = 0;
+
+    if (n_words == 1 && !*words[0])
+    {
+        for (; *count < limit; ++*count)
+        {
+            positions[*count] = *count;
+        }
+
+        *good = limit;
+        n_words = 0;
+    }
+
+    for (int i = 0; i < n_words; i++)
+    {
+        long position = strtol(words[i], (char **)NULL, 10) - 1;
+
+        if (position < 0 || position >= limit)
+        {
+            ++*bad;
+            continue;
+        }
+
+        ++*good;
+
+        if (!seen[position])
+        {
+            seen[position] = true;
+            positions[(*count)++] = position;
+        }
+    }
+
+    XFREE(words);
+    XFREE(list);
+    XFREE(seen);
+    return positions;
+}
+
 void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     OBJGRID *ogp;
-    char *xlist, *ylist;
-    int n_x, n_y, r, c, i, j, errs = 0;
-    char **x_elems, **y_elems;
+    int *rows, *cols;
+    int n_rows, n_cols, good_rows, good_cols, bad_cols, r, c, errs = 0;
     Delim isep;
 
     if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 3, 4, buff, bufc))
@@ -245,131 +302,22 @@ void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref caus
     }
 
     /*
-     * Complex ranges
+     * Complex case: lists of rows and columns. The same position twice has no effect.
      */
+    rows = grid_positions(fargs[0], &isep, ogp->rows, &n_rows, &good_rows, &errs);
+    cols = grid_positions(fargs[1], &isep, ogp->cols, &n_cols, &good_cols, &bad_cols);
+    errs += good_rows * bad_cols;
 
-    if (fargs[0] && *fargs[0])
+    for (r = 0; r < n_rows; r++)
     {
-        ylist = XMALLOC(LBUF_SIZE, "ylist");
-        XSTRCPY(ylist, fargs[0]);
-        n_y = list2arr(&y_elems, LBUF_SIZE / 2, ylist, &isep);
-
-        if ((n_y == 1) && !*y_elems[0])
+        for (c = 0; c < n_cols; c++)
         {
-            XFREE(y_elems);
-            XFREE(ylist);
-            n_y = -1;
-        }
-    }
-    else
-    {
-        n_y = -1;
-    }
-
-    if (fargs[1] && *fargs[1])
-    {
-        xlist = XMALLOC(LBUF_SIZE, "xlist");
-        XSTRCPY(xlist, fargs[1]);
-        n_x = list2arr(&x_elems, LBUF_SIZE / 2, xlist, &isep);
-
-        if ((n_x == 1) && !*x_elems[0])
-        {
-            XFREE(x_elems);
-            XFREE(xlist);
-            n_x = -1;
-        }
-    }
-    else
-    {
-        n_x = -1;
-    }
-
-    errs = 0;
-
-    if (n_y == -1)
-    {
-        for (r = 0; r < ogp->rows; r++)
-        {
-            if (n_x == -1)
-            {
-                for (c = 0; c < ogp->cols; c++)
-                {
-                    grid_put(ogp, r, c, fargs[2]);
-                }
-            }
-            else
-            {
-                for (i = 0; i < n_x; i++)
-                {
-                    c = (int)strtol(x_elems[i], (char **)NULL, 10) - 1;
-                    if ((r < 0) || (c < 0) || (r >= ogp->rows) || (c >= ogp->cols))
-                    {
-                        errs++;
-                    }
-                    else
-                    {
-                        grid_put(ogp, r, c, fargs[2]);
-                    }
-                }
-            }
-        }
-    }
-    else
-    {
-        for (j = 0; j < n_y; j++)
-        {
-            r = (int)strtol(y_elems[j], (char **)NULL, 10) - 1;
-
-            if ((r < 0) || (r >= ogp->rows))
-            {
-                errs++;
-            }
-            else
-            {
-                if (n_x == -1)
-                {
-                    for (c = 0; c < ogp->cols; c++)
-                    {
-                        if ((r < 0) || (c < 0) || (r >= ogp->rows) || (c >= ogp->cols))
-                        {
-                            errs++;
-                        }
-                        else
-                        {
-                            grid_put(ogp, r, c, fargs[2]);
-                        }
-                    }
-                }
-                else
-                {
-                    for (i = 0; i < n_x; i++)
-                    {
-                        c = (int)strtol(x_elems[i], (char **)NULL, 10) - 1;
-                        if ((r < 0) || (c < 0) || (r >= ogp->rows) || (c >= ogp->cols))
-                        {
-                            errs++;
-                        }
-                        else
-                        {
-                            grid_put(ogp, r, c, fargs[2]);
-                        }
-                    }
-                }
-            }
+            grid_put(ogp, rows[r], cols[c], fargs[2]);
         }
     }
 
-    if (n_x > 0)
-    {
-        XFREE(x_elems);
-        XFREE(xlist);
-    }
-
-    if (n_y > 0)
-    {
-        XFREE(y_elems);
-        XFREE(ylist);
-    }
+    XFREE(rows);
+    XFREE(cols);
 
     if (errs)
     {
@@ -467,7 +415,7 @@ void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 
     if (n_y == -1)
     {
-        for (r = 0; r < ogp->rows; r++)
+        for (r = 0; r < ogp->rows && *bufc - buff < LBUF_SIZE - 1; r++)
         {
             if (r != 0)
             {
@@ -476,7 +424,7 @@ void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 
             if (n_x == -1)
             {
-                for (c = 0; c < ogp->cols; c++)
+                for (c = 0; c < ogp->cols && *bufc - buff < LBUF_SIZE - 1; c++)
                 {
                     if (c != 0)
                     {
@@ -490,7 +438,7 @@ void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
             }
             else
             {
-                for (i = 0; i < n_x; i++)
+                for (i = 0; i < n_x && *bufc - buff < LBUF_SIZE - 1; i++)
                 {
                     c = (int)strtol(x_elems[i], (char **)NULL, 10) - 1;
                     if (i != 0)
@@ -507,7 +455,7 @@ void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     }
     else
     {
-        for (j = 0; j < n_y; j++)
+        for (j = 0; j < n_y && *bufc - buff < LBUF_SIZE - 1; j++)
         {
             if (j != 0)
             {
@@ -520,7 +468,7 @@ void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
             {
                 if (n_x == -1)
                 {
-                    for (c = 0; c < ogp->cols; c++)
+                    for (c = 0; c < ogp->cols && *bufc - buff < LBUF_SIZE - 1; c++)
                     {
                         if (c != 0)
                         {
@@ -534,7 +482,7 @@ void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
                 }
                 else
                 {
-                    for (i = 0; i < n_x; i++)
+                    for (i = 0; i < n_x && *bufc - buff < LBUF_SIZE - 1; i++)
                     {
                         c = (int)strtol(x_elems[i], (char **)NULL, 10) - 1;
                         if (i != 0)

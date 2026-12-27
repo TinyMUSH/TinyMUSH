@@ -431,7 +431,7 @@ void fun_diffpos(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	int i;
 	char *s1, *s2;
 
-	for (i = 0, s1 = fargs[0], s2 = fargs[1]; *s1 && *s2; i++, s1++, s2++)
+	for (i = 0, s1 = fargs[0], s2 = fargs[1];; i++, s1++, s2++)
 	{
 		while (*s1 == C_ANSI_ESC)
 		{
@@ -441,6 +441,11 @@ void fun_diffpos(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		while (*s2 == C_ANSI_ESC)
 		{
 			skip_esccode(&s2);
+		}
+
+		if (!*s1 || !*s2)
+		{
+			break;
 		}
 
 		if (*s1 != *s2)

@@ -35,7 +35,7 @@ Updated on December 27, 2026, after v4.0.0.1121.
 
 ## Status
 
-`src/netmush` has 173 `.c` files and about 102,000 lines. 16 files have more than 1000 lines.
+`src/netmush` has 174 `.c` files and about 102,000 lines. 16 files have more than 1000 lines.
 
 **Done:**
 - Functions: `funstring`, `funstring_format`, `funmath`, `funmisc`, `funiter`, `funlist`, `funlist_advanced`
@@ -47,8 +47,9 @@ Updated on December 27, 2026, after v4.0.0.1121.
 - All of step 3: the twelve functions that were too long
 - All of step 4: the check of the functions of the game
 - All of step 5: the names of the files, the split headers, the private functions
+- All of step 6: the reading of the whole source
 
-**In progress:** step 6, the reading of the whole source.
+**In progress:** nothing.
 
 ## Step 1: the files that mix several roles
 
@@ -346,9 +347,9 @@ Read each function of `src/netmush` for bugs, errors and slow code. A function c
 | 4 | `object_`, `ansi_` | 211 | done |
 | 5 | `cmd_` | 177 | done |
 | 6 | `db_` | 283 | done |
-| 7 | `functions_` | 442 | to do |
+| 7 | `functions_` | 442 | done |
 
-What the first phases taught:
+What the phases taught:
 
 - A list that a function cuts into words with `strtok_r()` can only be used once.
 - An entry of the queue can be in four lists: ready (players and objects), waiting, and semaphores. Check that it was found before you free it.
@@ -370,6 +371,11 @@ What the first phases taught:
 - Count what a change writes on a real disk. A virtual machine whose disk answers at once hides the cost of GDBM.
 - After random commands, check that the lists of objects still end: that found an error which `@dbck` repaired without a word.
 - An Arm computer finds what Intel hides, such as another precision of `long double`.
+- An anonymous function (`#lambda`) has no `ATTR`: the pointer is `NULL`, as the answer of `atr_num()` for an attribute that was deleted.
+- Check that a feature works at all: no function made by `@function` could be called, and no test showed it.
+- Add huge numbers to the random calls: `start + length` and `position + step` overflow.
+- A function that returns early must free what it read, such as the text of an attribute. The total of `@list raw_memory` before and after twenty calls shows what is lost.
+- `hashdelete()` frees the name of the entry: do not read this name after it.
 
 ## Leave as it is, unless there is a need
 

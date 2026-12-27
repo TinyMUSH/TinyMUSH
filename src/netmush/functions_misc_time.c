@@ -72,6 +72,11 @@ static char parse_etimefmt_flags(char **p, int *width, int *hidezero, int *hidee
 	for (; *s && isdigit((unsigned char)*s); s++)
 	{
 		*width = (*width * 10) + (*s - '0');
+
+		if (*width > LBUF_SIZE)
+		{
+			*width = LBUF_SIZE;
+		}
 	}
 
 	for (; (*s == 'z') || (*s == 'Z') || (*s == 'x') || (*s == 'X') || (*s == 'c') || (*s == 'C'); s++)
@@ -482,7 +487,6 @@ void fun_timefmt(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	char *str = XMALLOC(LBUF_SIZE, "str");
 	char *tbuf = XMALLOC(LBUF_SIZE, "tbuf");
 	char *tp = NULL, *p = NULL;
-	int len = 0;
 
 	/**
 	 * Check number of arguments.
@@ -526,7 +530,7 @@ void fun_timefmt(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	 * '%n'), because some strftime()s use it to insert a newline.
 	 *
 	 */
-	for (tp = tbuf, p = fargs[0], len = 0; *p && (len < LBUF_SIZE - 2); tp++, p++)
+	for (tp = tbuf, p = fargs[0]; *p && (tp - tbuf < LBUF_SIZE - 4); tp++, p++)
 	{
 		if (*p == '%')
 		{
@@ -661,7 +665,7 @@ void fun_etimefmt(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 			{
 				char spec = parse_etimefmt_flags(&p, &width, &hidezero, &hideearly, &showsuffix, &clockfmt, &usecap);
 
-				if (clockfmt && (raw_secs < 0))
+				if (spec && clockfmt && (raw_secs < 0))
 				{
 					cdays = chours = cmins = 0;
 					csecs = raw_secs;

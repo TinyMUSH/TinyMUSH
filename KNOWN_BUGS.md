@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1198.
+Last review: December 27, 2026, for v4.0.0.1208.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.1182, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.1198, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -37,11 +37,24 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
+### v4.0.0.1208
+- The functions made by `@function` can be called. They answered `#-1 FUNCTION (...) NOT FOUND`.
+- `while()` takes anonymous functions (`#lambda`), and `timefmt()` and `etimefmt()` take long texts and large widths.
+- `elements()`, `exclude()`, `gridset()`, `grid()` and `lalign()` only go through the positions that exist, so they answer at once.
+- `modify()` checks each value with the type of its component. It compared the first value with all of them. The names of components can always be in capital letters.
+- The memory used by `while()`, `tokens()`, `speak()`, `until()` and by structures is given back.
+- `mid()`, `delete()`, `ljust()`, `rjust()`, `sort()`, `lunion()`, `choose()`, `die()`, `lnum()`, `trunc()`, `nonzero()`, `land()` and `lor()` work with numbers larger than an integer can hold.
+- `baseconv()` refuses a digit that the base does not have, such as `baseconv(2, 2, 10)`, and numbers that are too large. It gave a wrong number.
+- An infinite result is always written `Inf`. It was `inf` on some builds.
+- `sees()` works with an exit that leads home, and `@function/list` with a function whose attribute was deleted.
+- The functions on regular expressions stop at the limit of processor time.
+- Removing variables that do not exist with `xvars()` no longer changes the count of variables.
+
 ### v4.0.0.1198
+- **Security: any player who can build could block the server** ([GHSA-fcm7-8rm3-q58m](https://github.com/TinyMUSH/TinyMUSH/security/advisories/GHSA-fcm7-8rm3-q58m)), with an exit that is teleported to the room where it is. The other exits of this room were lost.
 - `--load-flatfile` replaces the whole database. The attributes that were written after the backup stayed on the restored objects, and a new object could get the description or the lock of an old one. `--mindb` had the same problem.
 - `@dump` commits what it wrote with LMDB. A server that was killed just after its answer lost the last objects.
 - `@attribute/rename` and `@attribute/delete` are saved: the old name was back after a restart. If an attribute was created again with the name of a deleted one, its new texts were lost.
-- An exit that is teleported to the room where it is no longer hides the other exits of this room.
 - `@dump/flatfile` keeps the last flatfile if the new one cannot be written, for example on a full disk, and the log says it. `dbconvert` ends with an error.
 - `@dbck` repairs contents lists that never end, or that name the objects of each other. It never ended, or crashed.
 - The forward list and the property directory of a clone work at once, and `@clone` checks the rights on their objects.

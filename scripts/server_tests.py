@@ -8024,6 +8024,265 @@ def test_exit_teleported_to_its_place(new_server, checks):
     client.close()
 
 
+def test_user_functions(new_server, checks):
+    """@function: the functions that it makes can be called, with each switch."""
+    server = new_server("userfunctions")
+    wizard, joe = players(server, "Joe")
+    wizard.run("@create Box")
+    wizard.run("&FOO Box=Zero - %0, One - %1")
+    wizard.run("&BAR Box=Zero - [s(%0)]")
+    wizard.run("&REG Box=<%q0>[setq(0,new)]")
+    wizard.run("&WHO Box=%!")
+
+    for command in ("@function foo_eval=Box/FOO", "@function/noeval Foo_NoEval=Box/FOO", "@function/noeval BAR_NOEVAL=Box/BAR", "@function reg=Box/REG",
+            "@function/preserve regkept=Box/REG", "@function/private regnone=Box/REG", "@function asme=Box/WHO", "@function/privileged asbox=Box/WHO"):
+        found = wizard.run(command)
+        checks.check(command, "defined." in found, found)
+
+    box = wizard.run("think \\<[num(Box)]\\>").split("<")[1].split(">")[0]
+    for name, expression, expected in (
+        ("evaluated arguments", "foo_eval(add(1,2),sub(5,4))", "Zero - 3, One - 1"),
+        ("arguments as they are", "foo_noeval(add(1,2),sub(5,4))", "Zero - add(1,2), One - sub(5,4)"),
+        ("evaluated by s()", "bar_noeval([add(1,2)])", "Zero - 3"),
+        ("capital letters", "FOO_EVAL(a,b)", "Zero - a, One - b"),
+        ("registers", "[setq(0,old)][reg()]%q0", "<old>new"),
+        ("registers kept", "[setq(0,old)][regkept()]%q0", "<old>old"),
+        ("registers apart", "[setq(0,old)][regnone()]%q0", "<>old"),
+        ("privileged", "asbox()", box),
+    ):
+        found = wizard.run(f"think {expression}")
+        checks.check(name, expected in found, found)
+
+    checks.check("called by another player", "Zero - x, One - y" in joe.run("think foo_eval(x,y)"))
+    checks.check("as this player", box not in joe.run("think asme()") and "#" in joe.run("think asme()"))
+    checks.check("list", "BAR_NOEVAL: " + box + "/BAR" in wizard.run("@function/list bar_noeval"), wizard.run("@function/list bar_noeval"))
+    wizard.run("@function foo_eval=Box/WHO")
+    checks.check("defined again", "Zero" not in joe.run("think foo_eval(x,y)"))
+    checks.check("name of a built-in function", "already defined" in wizard.run("@function add=Box/FOO"))
+    wizard.close()
+    joe.close()
+
+
+def test_while_with_lambda(new_server, checks):
+    """while() with an anonymous function, first, second or both, and with attributes."""
+    server = new_server("whilelambda")
+    client = god(server)
+    client.run("&BODY me=<%0>")
+    client.run("&STOP me=%0")
+
+    for name, body, stop in (
+        ("two attributes", "me/BODY", "me/STOP"),
+        ("body", "#lambda/<\\%0>", "me/STOP"),
+        ("condition", "me/BODY", "#lambda/\\%0"),
+        ("both", "#lambda/<\\%0>", "#lambda/\\%0"),
+    ):
+        found = client.run(f"think while({body},{stop},a b c d,c)")
+        checks.check(name, "<a> <b> <c>" in found and "<d>" not in found, found)
+
+    found = client.run("think while(#lambda/<\\%0>,#lambda/<\\%0>,a b c d,<b>)")
+    checks.check("the same twice", "<a> <b>" in found and "<c>" not in found, found)
+    client.close()
+
+
+def test_time_format_limits(new_server, checks):
+    """timefmt() and etimefmt(): long texts, large widths, a format cut at its end."""
+    server = new_server("timelimits")
+    client = god(server)
+
+    for name, expression, expected in (
+        ("signs", "timefmt($$ \\%\\% $M,0)", "$ %% 00"),
+        ("signs, many", "[gt(strlen(timefmt(repeat(\\%,16000),0)),8000)]", "1"),
+        ("unknown, many", "[gt(strlen(timefmt(repeat($n,8000),0)),8000)]", "1"),
+        ("long text", "strlen(timefmt(repeat(a,16000),0))", "16000"),
+        ("width", "\\<[etimefmt($5s,7)]\\>", "<    7>"),
+        ("no letter", "\\<[etimefmt(ab$c,-5)]\\>", "<ab$c>"),
+        ("width over an integer", "strlen(etimefmt($99999999999s,1))", "16383"),
+    ):
+        found = client.run(f"think {expression}")
+        checks.check(name, expected in found, found[:200])
+
+    start = time.monotonic()
+    client.run("think strlen(etimefmt(repeat($2000000000s,100),1))")
+    checks.check("time of large widths", time.monotonic() - start < 3, f"{time.monotonic() - start:.1f} s")
+    client.close()
+
+
+def test_structure_limits(new_server, checks):
+    """Structures: objects destroyed with them, memory, types and names of the components."""
+    server = new_server("structures", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+
+    def allocations():
+        return int(re.search(r"Total: (\d+) raw allocations", client.run("@list raw_memory")).group(1))
+
+    client.run("think structure(pair,Name b,i i,1 2)[construct(p,pair)]")
+    for name, expression, expected in (
+        ("wrong type", "modify(p,name b,5 foo) [z(p,name)] [z(p,b)]", "1 5 2"),
+        ("right types", "modify(p,name b,6 7) [z(p,name)] [z(p,b)]", "2 6 7"),
+        ("capital letters", "modify(p,NAME,8) [z(p,name)]", "1 8"),
+    ):
+        found = client.run(f"think {expression}")
+        checks.check(name, expected in found, found)
+
+    client.run("think structure(free,A,s,1)[construct(f,free)]")
+    found = client.run("think modify(f,A,9) [z(f,a)]")
+    checks.check("capital letters without type", "1 9" in found, found)
+
+    for name, components in (("one name", "a b"), ("the same name twice", "a a")):
+        command = f"think structure(tmp,{components},s s,1 2)[construct(t,tmp)][destruct(t)][unstructure(tmp)]"
+        client.run(command)
+        before = allocations()
+        found = "".join(client.run(command) for _ in range(20))
+        checks.check(f"{name}: functions", "1111" in found, found[:200])
+        checks.check(f"{name}: memory freed", allocations() - before < 15, f"{allocations() - before} blocks lost")
+
+    client.run("@create Holder")
+    found = client.run("think objeval(Holder,structure(one,a,s,1)[structure(two,b,s,1)][construct(x,one)][construct(y,two)])")
+    checks.check("structures of an object", "1111" in found, found)
+    client.run("@set Holder=safe")
+    client.run("@destroy/instant/override Holder")
+    client.run("@dbck")
+    checks.check("still an answer", "alive" in client.run("think alive"))
+    client.close()
+
+
+def test_huge_slices(new_server, checks):
+    """Positions far after the list, large grids and tables: the same answers, quickly."""
+    server = new_server("slicelimits", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+    huge = 2147483647
+
+    def timed(name, expression, expected, limit=3):
+        start = time.monotonic()
+        found = client.run(f"think {expression}")
+        spent = time.monotonic() - start
+        checks.check(name, expected in found, found[:200])
+        checks.check(f"{name}: time", spent < limit, f"{spent:.1f} s")
+
+    for name, expression, expected in (
+        ("up", f"elements(a b c d e,1:{huge})", "a b c d e"),
+        ("up by two", f"elements(a b c d e,2:{huge}:2)", "b d"),
+        ("large step", f"elements(a b c d e,2:{huge}:{huge})", "b"),
+        ("down", f"elements(a b c d e,{huge}:1:-1)", "e d c b a"),
+        ("down by two", "elements(a b c d e,8:1:-2)", "d b"),
+        ("before the list", "elements(a b c d e,-7:5:3)", "b e"),
+        ("last ones", "elements(a b c d e,-1:-5:-2)", "e c a"),
+        ("without", f"exclude(a b c d e,2:{huge}:2)", "a c e"),
+        ("without, down", f"exclude(a b c d e,{huge}:4:-1)", "a b c"),
+    ):
+        timed(name, f"\\<[{expression}]\\>", f"<{expected}>")
+
+    timed("many slices", f"elements(a b c,repeat(1:{huge}%b,100))", "a b c")
+    timed("many slices down", f"exclude(a b c,repeat({huge}:1:-1%b,100))", "")
+
+    client.run("think setq(0,repeat(1%b,7000))[gridmake(20,20)]")
+    timed("grid positions", "[setq(0,trim(repeat(1%b,8000)))][gridset(%q0,%q0,x)][gridset(1 2 99,1 99,y)]", "GOT 3 OUT OF RANGE ERRORS")
+    timed("grid values", "\\<[grid(1,1)][grid(2,1)][grid(3,1)]\\>", "<yy>")
+    timed("grid lists", "[setq(0,trim(repeat(1%b,8000)))][strlen(grid(%q0,%q0))]", "16383")
+    client.run("think gridset(,,z)")
+    timed("all of the grid", "words(grid(,1,,%b))", "20")
+    client.close()
+
+
+def test_functions_free_memory(new_server, checks):
+    """Functions that read attributes give back their memory."""
+    server = new_server("functionleaks", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+    client.run("&BODY me=<%0>")
+    client.run("&STOP me=%0")
+    client.run("@create Box")
+
+    def allocations():
+        return int(re.search(r"Total: (\d+) raw allocations", client.run("@list raw_memory")).group(1))
+
+    for name, expression, expected in (
+        ("while()", "while(BODY,STOP,a b c,b)", "<a> <b>"),
+        ("until()", "until(BODY,STOP,a b c,b,%b,%b)", "<a> <b>"),
+        ("until(), no attribute", "until(BODY,NOTHING,a b c,b,%b,%b)", ""),
+        ("until(), bad expression", "until(BODY,STOP,a b c,\\(,%b,%b)", ""),
+        ("tokens()", "tokens(a%bb,BODY)", ""),
+        ("tokens(), no attribute", "tokens(a%bb)", "a"),
+        ("speak()", "speak(Box,\"Hello)", 'Box says "Hello"'),
+        ("speak() with a pose", "speak(Box,:waves.,,BODY)", "Box waves."),
+        ("speak() with a transformation", "speak(Box,\"Hello,,BODY)", "Box says <Hello>"),
+        ("speak() with two", "speak(Box,:says \"Hello\".,,BODY,STOP)", "Box says <Hello>"),
+    ):
+        first = client.run(f"think {expression}")
+        checks.check(f"{name}: answer", expected in first, first)
+        before = allocations()
+        for _ in range(20):
+            client.run(f"think {expression}")
+        lost = allocations() - before
+        checks.check(f"{name}: memory freed", lost < 15, f"{lost} blocks lost by 20 commands")
+
+    client.close()
+
+
+def test_number_limits(new_server, checks):
+    """Numbers that are larger than an integer, and values that are not numbers."""
+    server = new_server("numberlimits")
+    client = god(server)
+    huge = 2147483647
+
+    for name, expression, expected in (
+        ("mid()", f"mid(abcdef,1,{huge})", "bcdef"),
+        ("delete()", f"delete(abcdef,1,{huge})", "a"),
+        ("delete(), inside", "delete(abcdef,1,2)", "adef"),
+        ("ljust()", "ljust(abc,-2147483648)", "abc"),
+        ("rjust()", "rjust(abc,-2147483648)", "abc"),
+        ("rjust(), wider", "rjust(abc,5)", "  abc"),
+        ("sort()", "sort(4294967296 5 7,n)", "5 7 4294967296"),
+        ("lunion()", "lunion(4294967296 5,4294967301 7,n)", "5 7 4294967296 4294967301"),
+        ("choose()", f"strmatch(choose(a b,{huge} {huge}),?)", "1"),
+        ("trunc()", "trunc(9007199254740993)", "9007199254740993"),
+        ("trunc(), negative", "trunc(-3.7)", "-3"),
+        ("no negative zero", "trunc(-0.5)", "0"),
+        ("die()", f"gt(die(100,{huge}),{huge})", "1"),
+        ("nonzero()", "nonzero(4294967296,yes,no)", "yes"),
+        ("land()", "land(1 4294967296)", "1"),
+        ("lor()", "lor(0 4294967296)", "1"),
+        ("infinity", "power(0,-1)", "Inf"),
+        ("lnum()", f"lnum(2147483645,{huge})", f"2147483645 2147483646 {huge}"),
+        ("lnum(), down", "lnum(-2147483647,-2147483648)", "-2147483647 -2147483648"),
+        ("baseconv()", "baseconv(101,2,10)", "5"),
+        ("baseconv(), digit of the base", "baseconv(2,2,10)", "#-1 MALFORMED NUMBER"),
+        ("baseconv(), largest", "baseconv(7fffffffffffffff,16,10)", "9223372036854775807"),
+        ("baseconv(), too large", "baseconv(8000000000000000,16,10)", "#-1 NUMBER TOO LARGE"),
+        ("diffpos(), same colors", "diffpos(ansi(r,abc),ansi(r,abc))", "-1"),
+        ("diffpos(), same colors at the end", "diffpos(%xrabc%xn,%xrabc%xn)", "-1"),
+        ("diffpos()", "diffpos(%xrabc%xn,%xrabd%xn)", "2"),
+    ):
+        found = client.run(f"think \\<[{expression}]\\>")
+        checks.check(name, f"<{expected}>" in found, found[:200])
+
+    client.close()
+
+
+def test_function_details(new_server, checks):
+    """Exits linked home, a text cut in a line, a user function without its attribute."""
+    server = new_server("functiondetails")
+    client = god(server)
+    client.run("@open Out=home")
+    checks.check("sees() with an exit linked home", "<1>" in client.run("think \\<[sees(me,Out)]\\>"))
+    found = client.run("think \\<[strlen(table(a[mid(%r,0,1)]))]\\>")
+    checks.check("table() of a text cut in a line", re.search(r"<\d+>", found), found)
+
+    client.run("&OLDFN me=body")
+    client.run("@function oldfn=me/OLDFN")
+    client.run("@attribute/delete OLDFN")
+    found = client.run("@function/list oldfn")
+    checks.check("user function without its attribute", "OLDFN: #1/" in found.upper(), found)
+    client.run("@function/list")
+    checks.check("still an answer", "alive" in client.run("think alive"))
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -8080,6 +8339,14 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "functiondetails": test_function_details,
+    "numberlimits": test_number_limits,
+    "functionleaks": test_functions_free_memory,
+    "slicelimits": test_huge_slices,
+    "structures": test_structure_limits,
+    "timelimits": test_time_format_limits,
+    "whilelambda": test_while_with_lambda,
+    "userfunctions": test_user_functions,
     "exitstays": test_exit_teleported_to_its_place,
     "replaceddatabase": test_replaced_database,
     "damagedrecord": test_damaged_record,

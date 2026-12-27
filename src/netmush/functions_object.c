@@ -424,7 +424,8 @@ void fun_sees(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 		return;
 	}
 
-	loc = Location(thing);
+	/* The place where it is: Location() of an exit is its destination */
+	loc = where_is(thing);
 	XSAFEBOOL(buff, bufc, (isExit(thing) ? Can_See_Exit(it, thing, Darkened(it, loc)) : Can_See(it, thing, Sees_Always(it, loc))));
 }
 

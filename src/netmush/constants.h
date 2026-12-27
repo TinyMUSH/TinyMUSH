@@ -1212,10 +1212,6 @@
 #define CONNINFO_IDLE 0x01   /*!< conninfo: idle() vs. conn() */
 #define UCALL_SANDBOX 0x01   /*!< ucall: sandbox() vs. ucall() */
 
-#define FP_SIZE ((sizeof(long double) + sizeof(unsigned int) - 1) / sizeof(unsigned int))
-#define FP_EXP_WEIRD 0x1
-#define FP_EXP_ZERO 0x2
-
 /**
  * @brief File cache constants
  *
