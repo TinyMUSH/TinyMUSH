@@ -144,20 +144,6 @@ static int ph_privileged(dbref target, dbref player, POWER power, int fpowers, i
     return (ph_any(target, player, power, fpowers, reset));
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * ph_inherit: only players may set or clear this bit.
- */
-
-int ph_inherit(dbref target, dbref player, POWER power, int fpowers, int reset)
-{
-    if (!Inherits(player))
-    {
-        return 0;
-    }
-
-    return (ph_any(target, player, power, fpowers, reset));
-}
 /* *INDENT-OFF* */
 
 /* All power names must be in lowercase!

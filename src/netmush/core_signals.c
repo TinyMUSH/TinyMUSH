@@ -440,12 +440,6 @@ static inline void _bsd_signal_log(const char *signame)
 	log_write(LOG_PROBLEMS, "SIG", "CATCH", "Caught signal %s", signame);
 }
 
-/* Public exports for bsd_main.c */
-void bsd_signal_handler(int sig)
-{
-	_bsd_signal_handler(sig);
-}
-
 void bsd_signal_enable(void)
 {
 	_bsd_signal_setup();

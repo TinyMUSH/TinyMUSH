@@ -40,7 +40,6 @@ extern int __xvsnprintf(char *str, size_t size, const char *format, va_list ap);
 extern int __xsprintfcat(char *str, const char *format, ...) PRINTF_FORMAT(2, 3);
 extern char *__xsafesprintf(char *buff, char **bufp, const char *format, ...) PRINTF_FORMAT(3, 4);
 extern char *__xstrdup(const char *s, const char *file, int line, const char *function, const char *var);
-extern char *__xstrndup(const char *s, size_t n, const char *file, int line, const char *function, const char *var);
 extern char *__xstrcat(char *dest, const char *src);
 extern char *__xstrncat(char *dest, const char *src, size_t n);
 extern char *__xstrccat(char *dest, const char src);
@@ -48,8 +47,6 @@ extern char *__xstrnccat(char *dest, const char src, size_t n);
 extern char *__xstrcpy(char *dest, const char *src);
 extern char *__xstrncpy(char *dest, const char *src, size_t n);
 extern void *__xmemmove(void *dest, const void *src, size_t n);
-extern void *__xmempcpy(void *dest, const void *src, size_t n);
-extern void *__xmemccpy(void *dest, const void *src, int c, size_t n);
 extern void *__xmemset(void *s, int c, size_t n);
 extern void list_bufstats(dbref player);
 extern void list_buftrace(dbref player);
@@ -59,7 +56,6 @@ extern size_t __xsafestrncpy(char *dest, char **destp, const char *src, size_t n
 extern int __xsafestrcatchr(char *dest, char **destp, char c, size_t size);
 extern size_t __xsafestrncat(char *dest, char **destp, const char *src, size_t n, size_t size);
 extern void __xsafeltos(char *dest, char **destp, long num, size_t size);
-extern char *__xrepeatchar(size_t size, char c);
 
 /* core_backup.c */
 extern char **add_array(char **b, char *s, int *i);
@@ -145,7 +141,6 @@ extern dbref olist_next(void);
 
 /* core_signals.c */
 extern void bsd_signal_enable(void);
-extern void bsd_signal_handler(int sig);
 extern void bsd_signal_log(const char *signame);
 
 /* core_strings.c */

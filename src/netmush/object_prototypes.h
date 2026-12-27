@@ -127,7 +127,6 @@ extern void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int 
 extern void handle_ears(dbref thing, int could_hear, int can_hear);
 
 /* object_powers.c */
-extern int ph_inherit(dbref target, dbref player, POWER power, int fpowers, int reset);
 extern void init_powertab(void);
 extern void display_powertab(dbref player);
 extern int decode_power(dbref player, char *powername, POWERSET *pset);
