@@ -66,10 +66,6 @@ extern void usage_dbrecover(void);
 extern int dbrecover(int argc, char *argv[]);
 #endif
 
-/* db_backend_gdbm.c, db_backend_lmdb.c */
-extern void usage_dbconvert(void);
-extern int dbconvert(int argc, char *argv[]);
-
 /* db_boolexp.c */
 extern bool getboolexp1(FILE *f, BOOLEXP **lock);
 extern bool getboolexp(FILE *f, BOOLEXP **lock);
@@ -81,6 +77,8 @@ extern void Log_simple_err(dbref obj, dbref loc, const char *errtype);
 extern void do_dbck(dbref player, dbref cause, int key);
 
 /* db_convert.c */
+extern void usage_dbconvert(void);
+extern int dbconvert(int argc, char *argv[]);
 extern void dbconvert_find_modules(const char *name);
 extern bool dbconvert_write(char *file, int format, int version, bool modules);
 extern void info(int fmt, int flags, int ver);
