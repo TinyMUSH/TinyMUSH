@@ -70,7 +70,6 @@ void do_restart(dbref player, dbref cause, int key)
 
 	logfile_close();
 	alarm(0);
-	bsd_dns_queue_remove();
 	dump_restart_db();
 
 	call_all_modules_nocache("shutdown");
