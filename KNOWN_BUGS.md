@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1079.
+Last review: December 27, 2026, for v4.0.0.1085.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,13 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1085
+- **`let()` ignores the case of all its names**, as `x()` and `setx()` do. Before, only the first name could have an uppercase letter.
+- **Destroying a room no longer writes false `DAMAG` alerts** in the log for its exits and its contents.
+- The log gives the right name of the signal that stopped the server. On Linux, `SIGBUS` was called `SIGEMT`.
+- A file that reaches the size limit of the system (`ulimit -f`) no longer kills the server at once: it is handled as a full disk.
+- `--load-flatfile` names in the log the flatfiles of the modules that are not loaded, and says how to load them.
 
 ### v4.0.0.1079
 - **The mail and the channels are now saved every few seconds**, as the objects are: see `db_commit_interval`. Before, they were only saved by `@dump`, one hour apart by default, so `kill -9` or a power failure lost them. Their files are only written after a change.
