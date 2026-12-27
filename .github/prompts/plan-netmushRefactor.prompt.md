@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 27, 2026, after v4.0.0.1121.
+Updated on December 27, 2026, after v4.0.0.1208.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -35,7 +35,7 @@ Updated on December 27, 2026, after v4.0.0.1121.
 
 ## Status
 
-`src/netmush` has 174 `.c` files and about 102,000 lines. 16 files have more than 1000 lines.
+`src/netmush` has 174 `.c` files and about 101,000 lines. 14 files have more than 1000 lines.
 
 **Done:**
 - Functions: `funstring`, `funstring_format`, `funmath`, `funmisc`, `funiter`, `funlist`, `funlist_advanced`
@@ -49,7 +49,19 @@ Updated on December 27, 2026, after v4.0.0.1121.
 - All of step 5: the names of the files, the split headers, the private functions
 - All of step 6: the reading of the whole source
 
-**In progress:** nothing.
+**In progress:** nothing. The six steps are finished.
+
+**Remaining:**
+
+| Subject | State |
+|---|---|
+| The passwords of `create`, `@password` and the guests are hashed in the main loop, and everybody waits | to do, small |
+| Reading of the modules `mail`, `comsys` and `api`, as in step 6: about 9,500 lines | not started; they were only tested |
+| `db_sql` module, not updated for more than 15 years | a project of its own, later |
+| 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
+| `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change | only when there is a need |
+| Legacy and UTF-8 modes, with the character set named in the database | later |
+| Native Windows version | later |
 
 ## Step 1: the files that mix several roles
 
@@ -379,5 +391,5 @@ What the phases taught:
 
 ## Leave as it is, unless there is a need
 
-- `nametabs.c`: mostly tables.
+- `conf_nametabs.c`: mostly tables.
 - The other files between 1000 and 1600 lines. Splitting them is only useful if you already work on them.
