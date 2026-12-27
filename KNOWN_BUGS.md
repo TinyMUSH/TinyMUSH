@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1075.
+Last review: December 27, 2026, for v4.0.0.1078.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -14,7 +14,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ### SIGTERM does not stop a server stuck in an endless loop
 - **Impact:** Since v4.0.0.843, the server saves its database and stops at the end of the current operation. If a bug makes that operation endless, SIGTERM has no effect.
-- **Workaround:** Use `kill -9`. The changes of the last seconds, and the mail and channels since the last database dump, may be lost.
+- **Workaround:** Use `kill -9`. The changes of the last seconds may be lost.
 
 ### A killed server leaves a message queue behind
 - **Impact:** After `kill -9`, one small System V message queue remains until the system restarts. Versions before v4.0.0.843 also leave one after SIGTERM, a restart or a crash.
@@ -25,8 +25,8 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** If the server stopped, start it again.
 
 ### The last seconds are lost when the server is killed
-- **Impact:** `kill -9`, a power failure, or the restart of a server that hangs during its crash loses the changes of the last seconds: 5 by default. The messages and channels of the mail and comsys modules are only saved by `@dump`, `@restart` and `@shutdown`.
-- **Workaround:** Lower `db_commit_interval` for the game, and `dump_interval`, which is one hour by default, for the mail and the channels.
+- **Impact:** `kill -9`, a power failure, or the restart of a server that hangs during its crash loses the changes of the last seconds: 5 by default. It can be more for the mail and the channels of a big game: they are saved less often when this takes long, for example about every 80 seconds with 100,000 messages.
+- **Workaround:** Lower `db_commit_interval`.
 
 ### Long passwords from old databases are refused
 - **Impact:** Old versions only kept the first 8 characters of a password. A player who comes from such a database and types more than 8 characters is refused ([#86](https://github.com/TinyMUSH/TinyMUSH/issues/86)).
@@ -40,6 +40,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1078
+- **The mail and the channels are now saved every few seconds**, as the objects are: see `db_commit_interval`. Before, they were only saved by `@dump`, one hour apart by default, so `kill -9` or a power failure lost them. Their files are only written after a change.
 
 ### v4.0.0.1075
 - **`dbconvert --file` also exports the mail and the channels**: it writes a flatfile, and those of the modules next to it. It never replaces a file. On the standard output, `dbconvert -g` still only writes the game, and now says so.
