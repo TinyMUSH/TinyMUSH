@@ -8063,6 +8063,27 @@ def test_user_functions(new_server, checks):
     joe.close()
 
 
+def test_while_with_lambda(new_server, checks):
+    """while() with an anonymous function, first, second or both, and with attributes."""
+    server = new_server("whilelambda")
+    client = god(server)
+    client.run("&BODY me=<%0>")
+    client.run("&STOP me=%0")
+
+    for name, body, stop in (
+        ("two attributes", "me/BODY", "me/STOP"),
+        ("body", "#lambda/<\\%0>", "me/STOP"),
+        ("condition", "me/BODY", "#lambda/\\%0"),
+        ("both", "#lambda/<\\%0>", "#lambda/\\%0"),
+    ):
+        found = client.run(f"think while({body},{stop},a b c d,c)")
+        checks.check(name, "<a> <b> <c>" in found and "<d>" not in found, found)
+
+    found = client.run("think while(#lambda/<\\%0>,#lambda/<\\%0>,a b c d,<b>)")
+    checks.check("the same twice", "<a> <b>" in found and "<c>" not in found, found)
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -8119,6 +8140,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "whilelambda": test_while_with_lambda,
     "userfunctions": test_user_functions,
     "exitstays": test_exit_teleported_to_its_place,
     "replaceddatabase": test_replaced_database,

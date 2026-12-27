@@ -305,7 +305,7 @@ void fun_while(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     Delim isep, osep;
     dbref aowner1 = NOTHING, thing1 = NOTHING, aowner2 = NOTHING, thing2 = NOTHING;
     int aflags1 = 0, aflags2 = 0, alen1 = 0, alen2 = 0, i = 0, tmp_num = 0;
-    int is_same = 0, is_exact_same = 0;
+    int is_same = 0;
     ATTR *ap = NULL, *ap2 = NULL;
     char *atext1 = NULL, *atext2 = NULL, *atextbuf = NULL, *condbuf = NULL;
     char *objs[2], *cp = NULL, *str = NULL, *dp = NULL, *savep = NULL, *bb_p = NULL, *op = NULL;
@@ -351,7 +351,7 @@ void fun_while(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
         return;
     }
 
-    tmp_num = ap->number;
+    tmp_num = ap ? ap->number : NOTHING;
 
     if (load_iter_attrib(player, fargs[1], &thing2, &ap2, &atext2, &aowner2, &aflags2, &alen2))
     {
@@ -366,32 +366,7 @@ void fun_while(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
      * text.
      *
      */
-    if ((thing1 == thing2) && (tmp_num == ap2->number))
-    {
-        is_same = 1;
-        is_exact_same = 1;
-    }
-    else
-    {
-        is_exact_same = 0;
-        atext2 = atr_pget(thing2, ap2->number, &aowner2, &aflags2, &alen2);
-
-        if (!*atext2 || !See_attr(player, thing2, ap2, aowner2, aflags2))
-        {
-            XFREE(atext1);
-            XFREE(atext2);
-            return;
-        }
-
-        if (!strcmp(atext1, atext2))
-        {
-            is_same = 1;
-        }
-        else
-        {
-            is_same = 0;
-        }
-    }
+    is_same = (ap2 && (thing1 == thing2) && (tmp_num == ap2->number)) || !strcmp(atext1, atext2);
 
     /**
      * Process the list one element at a time.
@@ -443,12 +418,7 @@ void fun_while(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     }
 
     XFREE(atext1);
-
-    if (!is_exact_same)
-    {
-        XFREE(atext2);
-    }
-
+    XFREE(atext2);
     XFREE(atextbuf);
 
     if (!is_same)
