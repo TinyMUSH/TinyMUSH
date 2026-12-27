@@ -7600,6 +7600,36 @@ def test_emit_to_new(new_server, checks):
     checks.check("each object hears once", answer.count("once") == 1, repr(answer[-100:]))
 
 
+def test_pairs_and_pretty(new_server, checks):
+    """The formats of examine/pairs and of examine/pretty."""
+    server = new_server("pairsandpretty")
+    client = god(server)
+    client.run("@set me=ansi")
+    red, end = "\x1b[91;1m", "\x1b[0m"
+
+    for text, shown in (("((a", f"({red}({end}a"), ("(a)(b", f"(a){red}({end}b"), ("x[y{z", f"x[y{red}{{{end}z"),
+                        ("a)b", f"a{red}){end}b"), ("a\\(b", "a\\(b"), ("(\\)", f"{red}({end}\\)")):
+        client.run(f"&text me={text}")
+        answer = client.run("examine/pairs me/text")
+        checks.check(f"pairs of {text}", shown + "\r\n" in answer, repr(answer[:80]))
+
+    client.run("&text me=(a[b]c)")
+    answer = client.run("examine/pairs me/text")
+    checks.check("pairs of a balanced text", red not in answer and answer.count(end) == 5 and answer.count("\x1b[") == 10, repr(answer[:120]))
+    client.run("&text me=@a {b;c}")
+    answer = client.run("examine/pretty me/text")
+    checks.check("pretty", "@a \r\n{\r\n  b;\r\n  c\r\n}\r\n" in answer, repr(answer[:120]))
+
+    # An indentation that grows with each brace must not be computed when nothing more is shown.
+    for n in range(20):
+        client.run(f"think [set(me,brace{n}:@[repeat(\\{{,7800)])]")
+
+    start = cpu_seconds(server.process.pid)
+    client.run("examine/pretty me/brace*")
+    used = cpu_seconds(server.process.pid) - start
+    checks.check("time of examine/pretty", used < 0.4, f"{used:.2f} s")
+
+
 def test_other_destinations(new_server, checks):
     """The location of an exit or of a room is a destination, which may be home."""
     server = new_server("destinations")
@@ -7656,6 +7686,7 @@ TESTS = {
     "reusednumbers": test_reused_numbers,
     "crowdedroom": test_crowded_room,
     "emittonew": test_emit_to_new,
+    "pairsandpretty": test_pairs_and_pretty,
     "destinations": test_other_destinations,
     "sharedlogs": test_shared_logs,
     "manyincludes": test_many_includes,

@@ -22,14 +22,11 @@
 #include <string.h>
 
 /* ColorState constants */
-static const ColorState color_hilite = {.highlight = ColorStatusSet};
-static const ColorState color_red = {.foreground = {.is_set = ColorStatusSet, .ansi_index = 1, .xterm_index = 196, .truecolor = {255, 0, 0}}};
 static const ColorState color_magenta = {.foreground = {.is_set = ColorStatusSet, .ansi_index = 5, .xterm_index = 201, .truecolor = {255, 0, 255}}};
 static const ColorState color_green = {.foreground = {.is_set = ColorStatusSet, .ansi_index = 2, .xterm_index = 46, .truecolor = {0, 255, 0}}};
 static const ColorState color_yellow = {.foreground = {.is_set = ColorStatusSet, .ansi_index = 3, .xterm_index = 226, .truecolor = {255, 255, 0}}};
 static const ColorState color_cyan = {.foreground = {.is_set = ColorStatusSet, .ansi_index = 6, .xterm_index = 51, .truecolor = {0, 255, 255}}};
 static const ColorState color_blue = {.foreground = {.is_set = ColorStatusSet, .ansi_index = 4, .xterm_index = 21, .truecolor = {0, 0, 255}}};
-
 
 static ColorState pair_color_states[5] = {
 	color_magenta,
@@ -38,236 +35,109 @@ static ColorState pair_color_states[5] = {
 	color_cyan,
 	color_blue};
 
-static ColorState pair_rev_color_states[5] = {
-	{.inverse = ColorStatusSet, .foreground = {.is_set = ColorStatusSet, .ansi_index = 5, .xterm_index = 201, .truecolor = {255, 0, 255}}}, /* magenta inverse */
-	{.inverse = ColorStatusSet, .foreground = {.is_set = ColorStatusSet, .ansi_index = 2, .xterm_index = 46, .truecolor = {0, 255, 0}}},	/* green inverse */
-	{.inverse = ColorStatusSet, .foreground = {.is_set = ColorStatusSet, .ansi_index = 3, .xterm_index = 226, .truecolor = {255, 255, 0}}}, /* yellow inverse */
-	{.inverse = ColorStatusSet, .foreground = {.is_set = ColorStatusSet, .ansi_index = 6, .xterm_index = 51, .truecolor = {0, 255, 255}}},	/* cyan inverse */
-	{.inverse = ColorStatusSet, .foreground = {.is_set = ColorStatusSet, .ansi_index = 4, .xterm_index = 21, .truecolor = {0, 0, 255}}}		/* blue inverse */
-};
+/* A parenthesis without its other half */
+static const ColorState pair_error_state = {.highlight = ColorStatusSet, .foreground = {.is_set = ColorStatusSet, .ansi_index = 1, .xterm_index = 196, .truecolor = {255, 0, 0}}};
 
+/**
+ * @brief Show the parentheses, brackets and braces of a text in colors, by depth
+ *
+ * The first one that has no other half is in red. When it is never closed, it
+ * is found from the end of the text, and what precedes it has no colors.
+ *
+ * @param player	Who sees the text
+ * @param atext		Text
+ * @param buff		Output buffer
+ * @param bufc		Output buffer tracker
+ */
 void pairs_print(dbref player, char *atext, char *buff, char **bufc)
 {
-	int pos, depth;
-	char *str, *strbuf, *parenlist, *endp;
-	ColorType color_type = ColorTypeTrueColor;
-	ColorState normal = color_normal;
-	ColorState hilite_state = color_hilite;
-	ColorState red_state = color_red;
-	ColorState reverse_hired_state = {.inverse = ColorStatusSet, .highlight = ColorStatusSet, .foreground = {.is_set = ColorStatusSet, .ansi_index = 1, .xterm_index = 196, .truecolor = {255, 0, 0}}}; /* red fg */
-
-	/* pair_color_states is now statically initialized */
+	const ColorState *color[LBUF_SIZE] = {NULL}; /* Color of each character, NULL for none */
+	char open[LBUF_SIZE];						 /* What is open, or closed when we go back */
+	int depth = 0, wrong = -1, pos = 0;
 
 	if (!atext || !buff || !bufc)
 	{
 		return;
 	}
 
-	str = ansi_strip_ansi(atext);
-	if (!str)
+	char *str = ansi_strip_ansi(atext);
+	int len = (int)strlen(str);
+
+	if (len > LBUF_SIZE - 1)
 	{
-		return;
+		len = LBUF_SIZE - 1;
 	}
 
-	strbuf = XMALLOC(LBUF_SIZE, "strbuf");
-	if (!strbuf)
+	for (pos = 0; (pos < len) && (wrong < 0); pos++)
 	{
-		XFREE(str);
-		return;
-	}
-
-	parenlist = XMALLOC(LBUF_SIZE, "parenlist");
-	if (!parenlist)
-	{
-		XFREE(strbuf);
-		XFREE(str);
-		return;
-	}
-
-	endp = strbuf;
-	parenlist[0] = 0;
-	depth = 0;
-
-	for (pos = 0; pos < (int)strlen(str); pos++)
-	{
-		switch (str[pos])
+		if (!strchr("([{)]}", str[pos]) || ((pos > 0) && (str[pos - 1] == '\\')))
 		{
-		case '(':
-		case '{':
-		case '[':
-			if (pos == 0 || str[pos - 1] != '\\')
-			{
-				depth++;
-				if (depth < LBUF_SIZE)
-				{
-					parenlist[depth] = str[pos];
-				}
-				else
-				{
-					depth--;
-					break;
-				}
-				append_color_transition(&normal, &pair_color_states[depth % 5], color_type, strbuf, &endp);
-				XSAFELBCHR(str[pos], strbuf, &endp);
-				append_color_transition(&pair_color_states[depth % 5], &normal, color_type, strbuf, &endp);
-			}
-			else
-			{
-				XSAFELBCHR(str[pos], strbuf, &endp);
-			}
+			continue;
+		}
 
-			break;
-
-		case ']':
-		case '}':
-		case ')':
-
-			/*
-			 * ASCII hack to check for matching parens.
-			 * Since parenlist[0] is 0, this also catches
-			 * the too many close parens bug.
-			 */
-			if (pos == 0 || str[pos - 1] != '\\')
-			{
-				if ((parenlist[depth] & 96) == (str[pos] & 96))
-				{
-					append_color_transition(&normal, &pair_color_states[depth % 5], color_type, strbuf, &endp);
-					XSAFELBCHR(str[pos], strbuf, &endp);
-					append_color_transition(&pair_color_states[depth % 5], &normal, color_type, strbuf, &endp);
-					depth--;
-				}
-				else
-				{
-					append_color_transition(&normal, &hilite_state, color_type, strbuf, &endp);
-					append_color_transition(&hilite_state, &red_state, color_type, strbuf, &endp);
-					XSAFELBCHR(str[pos], strbuf, &endp);
-					append_color_transition(&red_state, &normal, color_type, strbuf, &endp);
-					*endp = '\0';
-					XSAFELBSTR(strbuf, buff, bufc);
-					XSAFELBSTR(str + pos + 1, buff, bufc);
-					XFREE(str);
-					XFREE(strbuf);
-					XFREE(parenlist);
-					return;
-				}
-			}
-			else
-			{
-				XSAFELBCHR(str[pos], strbuf, &endp);
-			}
-
-			break;
-
-		default:
-			XSAFELBCHR(str[pos], strbuf, &endp);
-			break;
+		if (strchr("([{", str[pos]))
+		{
+			open[++depth] = str[pos];
+			color[pos] = &pair_color_states[depth % 5];
+		}
+		/* ASCII hack: the two halves of a pair have the same bits here */
+		else if ((depth > 0) && ((open[depth] & 96) == (str[pos] & 96)))
+		{
+			color[pos] = &pair_color_states[depth-- % 5];
+		}
+		else
+		{
+			wrong = pos;
+			color[pos] = &pair_error_state;
 		}
 	}
 
-	if (depth == 0)
+	if ((wrong < 0) && (depth > 0))
 	{
-		*endp = '\0';
-		XSAFELBSTR(strbuf, buff, bufc);
-		XFREE(str);
-		XFREE(strbuf);
-		XFREE(parenlist);
-		return;
-	}
+		/* Something is never closed: find it from the end */
+		memset(color, 0, sizeof(color));
+		depth = 0;
 
-	/*
-	 * If we reach this point there were too many left parens.
-	 * We've gotta go back.
-	 */
-	endp = strbuf;
-	parenlist[0] = 0;
-	depth = 0;
-
-	if (strlen(str) == 0)
-	{
-		*endp = '\0';
-		XSAFELBSTR(strbuf, buff, bufc);
-		XFREE(str);
-		XFREE(strbuf);
-		XFREE(parenlist);
-		return;
-	}
-
-	for (pos = (int)strlen(str) - 1; pos >= 0; pos--)
-	{
-		switch (str[pos])
+		for (pos = len - 1; (pos >= 0) && (wrong < 0); pos--)
 		{
-		case ']':
-		case '}':
-		case ')':
-			depth++;
-			if (depth < LBUF_SIZE)
+			if (!strchr("([{)]}", str[pos]) || ((pos > 0) && (str[pos - 1] == '\\')))
 			{
-				parenlist[depth] = str[pos];
+				continue;
 			}
-			append_color_transition(&normal, &pair_rev_color_states[depth % 5], color_type, strbuf, &endp);
-			XSAFELBCHR(str[pos], strbuf, &endp);
-			append_color_transition(&pair_rev_color_states[depth % 5], &normal, color_type, strbuf, &endp);
-			break;
 
-		case '(':
-		case '{':
-		case '[':
-
-			/*
-			 * ASCII hack to check for matching parens.
-			 * Since parenlist[0] is 0, this also catches
-			 * the too many close parens bug.
-			 */
-			if (depth > 0 && (parenlist[depth] & 96) == (str[pos] & 96))
+			if (strchr(")]}", str[pos]))
 			{
-				append_color_transition(&normal, &pair_rev_color_states[depth % 5], color_type, strbuf, &endp);
-				XSAFELBCHR(str[pos], strbuf, &endp);
-				append_color_transition(&pair_rev_color_states[depth % 5], &normal, color_type, strbuf, &endp);
-				depth--;
+				open[++depth] = str[pos];
+				color[pos] = &pair_color_states[depth % 5];
+			}
+			else if ((depth > 0) && ((open[depth] & 96) == (str[pos] & 96)))
+			{
+				color[pos] = &pair_color_states[depth-- % 5];
 			}
 			else
 			{
-				append_color_transition(&normal, &reverse_hired_state, color_type, strbuf, &endp);
-				XSAFELBCHR(str[pos], strbuf, &endp);
-				append_color_transition(&reverse_hired_state, &normal, color_type, strbuf, &endp);
-				str[pos] = '\0';
-				XSAFELBSTR(str, buff, bufc);
-
-				while (endp >= strbuf)
-				{
-					endp--;
-					XSAFELBCHR(*endp, buff, bufc);
-				}
-
-				**bufc = '\0';
-				XFREE(str);
-				XFREE(strbuf);
-				XFREE(parenlist);
-				return;
+				wrong = pos;
+				color[pos] = &pair_error_state;
 			}
-
-			break;
-
-		default:
-			XSAFELBCHR(str[pos], strbuf, &endp);
-			break;
 		}
 	}
 
-	/*
-	 * We won't get here, but what the hell.
-	 */
-
-	while (endp >= strbuf)
+	for (pos = 0; pos < len; pos++)
 	{
-		endp--;
-		XSAFELBCHR(*endp, buff, bufc);
+		if (color[pos])
+		{
+			append_color_transition(&color_normal, color[pos], ColorTypeTrueColor, buff, bufc);
+		}
+
+		XSAFELBCHR(str[pos], buff, bufc);
+
+		if (color[pos])
+		{
+			append_color_transition(color[pos], &color_normal, ColorTypeTrueColor, buff, bufc);
+		}
 	}
 
-	**bufc = '\0';
 	XFREE(str);
-	XFREE(strbuf);
-	XFREE(parenlist);
 }
 
 static void pretty_format(char *dest, char **cp, char *p)
@@ -279,7 +149,8 @@ static void pretty_format(char *dest, char **cp, char *p)
 	indent_lev = 0;
 	XSAFECRLF(dest, cp);
 
-	while (*p)
+	/* The indentation of a full buffer costs much and shows nothing */
+	while (*p && (*cp - dest < LBUF_SIZE - 3))
 	{
 		switch (*p)
 		{
