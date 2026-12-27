@@ -30,6 +30,19 @@
  * decrypt_logindata, encrypt_logindata: Decode and encode login info.
  */
 
+/**
+ * @brief Take the next number of the history of the logins
+ *
+ * @param text Rest of the history, moved after the number
+ * @return Number, 0 if there is nothing more
+ */
+static int grab_number(char **text)
+{
+    char *number = grabto(text, ';');
+
+    return number ? (int)strtol(number, (char **)NULL, 10) : 0;
+}
+
 static void decrypt_logindata(char *atrbuf, LDATA *info)
 {
     int i;
@@ -52,7 +65,7 @@ static void decrypt_logindata(char *atrbuf, LDATA *info)
     if (*atrbuf == '#')
     {
         atrbuf++;
-        info->tot_good = (int)strtol(grabto(&atrbuf, ';'), (char **)NULL, 10);
+        info->tot_good = grab_number(&atrbuf);
 
         for (i = 0; i < NUM_GOOD; i++)
         {
@@ -60,8 +73,8 @@ static void decrypt_logindata(char *atrbuf, LDATA *info)
             info->good[i].dtm = grabto(&atrbuf, ';');
         }
 
-        info->new_bad = (int)strtol(grabto(&atrbuf, ';'), (char **)NULL, 10);
-        info->tot_bad = (int)strtol(grabto(&atrbuf, ';'), (char **)NULL, 10);
+        info->new_bad = grab_number(&atrbuf);
+        info->tot_bad = grab_number(&atrbuf);
 
         for (i = 0; i < NUM_BAD; i++)
         {
@@ -107,7 +120,7 @@ static void encrypt_logindata(char *atrbuf, LDATA *info)
         }
     }
 
-    bp = XMALLOC(LBUF_SIZE, "bp");
+    bp = XTEXT(LBUF_SIZE, "bp");
     XSPRINTF(bp, "#%d;%s;%s;%s;%s;%s;%s;%s;%s;%d;%d;%s;%s;%s;%s;%s;%s;", info->tot_good, info->good[0].host, info->good[0].dtm, info->good[1].host, info->good[1].dtm, info->good[2].host, info->good[2].dtm, info->good[3].host, info->good[3].dtm, info->new_bad, info->tot_bad, info->bad[0].host, info->bad[0].dtm, info->bad[1].host, info->bad[1].dtm, info->bad[2].host, info->bad[2].dtm);
     XSTRCPY(atrbuf, bp);
     XFREE(bp);
@@ -659,7 +672,7 @@ int add_player_name(dbref player, char *name)
     /*
      * Convert to all lowercase
      */
-    tp = temp = XMALLOC(LBUF_SIZE, "tp");
+    tp = temp = XTEXT(LBUF_SIZE, "tp");
     XSAFELBSTR(name, temp, &tp);
 
     for (tp = temp; *tp; tp++)
@@ -715,7 +728,7 @@ int delete_player_name(dbref player, char *name)
 {
     dbref *p;
     char *temp, *tp;
-    tp = temp = XMALLOC(LBUF_SIZE, "temp");
+    tp = temp = XTEXT(LBUF_SIZE, "temp");
     XSAFELBSTR(name, temp, &tp);
 
     for (tp = temp; *tp; tp++)
@@ -781,7 +794,7 @@ dbref lookup_player(dbref doer, char *name, int check_who)
         return thing;
     }
 
-    tp = temp = XMALLOC(LBUF_SIZE, "temp");
+    tp = temp = XTEXT(LBUF_SIZE, "temp");
     XSAFELBSTR(name, temp, &tp);
 
     for (tp = temp; *tp; tp++)
@@ -834,7 +847,7 @@ void load_player_names(void)
         }
     }
 
-    alias = XMALLOC(LBUF_SIZE, "alias");
+    alias = XTEXT(LBUF_SIZE, "alias");
 
     for (dbref i = 0; i < mushstate.db_top; i++)
     {
@@ -925,7 +938,7 @@ void badname_list(dbref player, const char *prefix)
     /*
      * Construct an lbuf with all the names separated by spaces
      */
-    buff = bufp = XMALLOC(LBUF_SIZE, "bufp");
+    buff = bufp = XTEXT(LBUF_SIZE, "bufp");
     XSAFELBSTR((char *)prefix, buff, &bufp);
 
     for (bp = mushstate.badname_head; bp; bp = bp->next)
