@@ -1637,9 +1637,10 @@ def test_signal_in_log(new_server, checks):
 
         server.process.send_signal(getattr(signal, name))
         drain(lambda: server.process.poll() is not None)
-        text = read_file(log)[size:]
-        checks.check(f"{name}: named in the log", re.search(rf"(?m)^\d{{6}}\.\d{{6}} \S+ SIG/CATCH: .*Caught signal {name}$", text), text[:600])
-        checks.check(f"{name}: no line is lost", "Recursive logging" not in text, text[:600])
+        # A server that restarts gives another name to the log of the crash
+        text = "".join(read_file(path) for path in sorted(glob.glob(log + "*")))
+        checks.check(f"{name}: named in the log", re.search(rf"(?m)^\d{{6}}\.\d{{6}} \S+ SIG/CATCH: .*Caught signal {name}$", text), text[-600:])
+        checks.check(f"{name}: no line is lost", "Recursive logging" not in text, text[-600:])
 
         if action == "default":
             drain(accepts)

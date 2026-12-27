@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1088.
+Last review: December 27, 2026, for v4.0.0.1089.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -41,7 +41,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### v4.0.0.1088
+### v4.0.0.1089
 - **A crash while the server writes its log is now recorded**, with the name of the signal and what follows. Before, the log only had `Recursive logging request`.
 
 ### v4.0.0.1085
