@@ -27,6 +27,8 @@ Tests:
     fulldisk     a write error of GDBM, and what the server advises after it
     recover      the recovery tool of GDBM, on good, damaged and old files
     lockorigin   %@ in a lock that uses the lock of another object
+    readyentries @halt/pid and @wait/pid with entries that are ready to run
+    queueedges   a full queue, times with a fraction, @kick from the queue, @timecheck
     fulloutput   a long output arrives whole
     rawmemory    @list raw_memory: its order and its totals
     signalinlog  a crash while the server writes its log
@@ -1774,6 +1776,46 @@ def test_ready_entries(new_server, checks):
     checks.check("the semaphore keeps its count", count("semaphore") == "2", count("semaphore"))
     wizard.run("@halt me")
     checks.check("the queue is empty at the end", "Player...0/0" in wizard.run("@ps"), wizard.run("@ps"))
+
+
+def test_queue_edges(new_server, checks):
+    """The queue when it is full, times with a fraction, @kick from the queue, and the time that @timecheck counts."""
+    server = new_server("queueedges")
+    wizard = god(server)
+    wizard.run("@pcreate Quinn=Quinnpass1")
+    wizard.run("give Quinn=500")
+    quinn = Client(server, ("Quinn", "Quinnpass1"))
+
+    def money():
+        return int(re.search(r"<(\d+)>", wizard.run("think <[money(*Quinn)]>")).group(1))
+
+    wizard.run("@admin queue_max_size=2")
+    wizard.run("@wait 9999=think one")
+    wizard.run("@wait 9999=think two")
+    before = money()
+    texts = [quinn.run("@wait 0=think three") for _ in range(3)]
+    checks.check("the queue is full", all("queue is full" in text for text in texts), str(texts))
+    checks.check("a command that was not queued costs nothing", money() == before, f"{before} -> {money()}")
+    wizard.run("@halt me")
+    wizard.run("@admin queue_max_size=10000")
+
+    # Only the whole part counts, as in TinyMUSH 3
+    text = quinn.run("@wait 1.5=think <waited>")
+    checks.check("a time with a fraction", "Invalid" not in text and b"<waited>" in quinn.read_until(b"<waited>", TIMEOUT), text)
+    checks.check("a time that is too large", "Invalid wait time." in quinn.run("@wait 99999999999=think no"))
+
+    wizard.sock.sendall(b"@dolist a b c={think <ran ##>;@switch ##=a,@kick 1}\n@dolist d e f={think <ran ##>;@kick 1}\n@wait 2=think <later>\n")
+    text = wizard.read_until(b"<later>", TIMEOUT).decode(errors="replace")
+    checks.check("@kick from the queue loses no command", sorted(re.findall(r"<ran (\w)>", text)) == list("abcdef"), text)
+
+    # The time of an object cannot be longer than the time of the server
+    wizard.run("@timecheck/reset")
+    wizard.run("think [iter(lnum(4000),sha1(##),,@@)]")
+    wizard.sock.sendall(b"@dolist lnum(80)=@@\n@wait 2=think <later>\n")
+    wizard.read_until(b"<later>", TIMEOUT)
+    text = wizard.run("@timecheck")
+    match = re.search(r"using (\d+) msecs", text)
+    checks.check("@timecheck counts each command once", match and int(match.group(1)) < 1500, text)
 
 
 def test_full_output(new_server, checks):
@@ -6947,6 +6989,12 @@ def test_listings(new_server, checks):
     run(wizard, "@admin attr_cmd_access=wizard", "Set.")
     run(joe, "@desc me=here", "Permission denied.")
     run(wizard, "@admin attr_cmd_access=!wizard", "Set.")
+
+    # Each permission of the list applies to the command of each attribute
+    run(wizard, "@admin attr_cmd_access=no_haven no_robot", "Set.")
+    lines = [line for line in wizard.run("@list permissions").splitlines() if "no_haven" in line]
+    checks.check("a list of permissions for all the attributes", len(lines) > 20 and all("no_robot" in line for line in lines), str(lines[:4]))
+    run(wizard, "@admin attr_cmd_access=!no_haven !no_robot", "Set.")
     run(joe, "@desc me=here", "Set.")
     run(wizard, "@admin attr_cmd_access=zork", "Entry zork not found")
     run(wizard, "@admin attr_access=Sex wizard", "Set.")
@@ -7236,6 +7284,7 @@ TESTS = {
     "manyarrivals": test_many_arrivals,
     "lockorigin": test_lock_origin,
     "readyentries": test_ready_entries,
+    "queueedges": test_queue_edges,
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
     "signalinlog": test_signal_in_log,

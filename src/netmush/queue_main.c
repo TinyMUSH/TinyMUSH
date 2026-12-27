@@ -98,6 +98,15 @@ BQUE *cque_setup_que(dbref player, dbref cause, char *command, char *args[], int
 		return NULL;
 	}
 
+	/* Generate a PID */
+	qpid = cque_qpid_next();
+
+	if (qpid == 0)
+	{
+		notify(Owner(player), "Could not queue command. The queue is full.");
+		return NULL;
+	}
+
 	/* make sure player can afford to do it */
 	a = mushconf.waitcost;
 
@@ -121,15 +130,6 @@ BQUE *cque_setup_que(dbref player, dbref cause, char *command, char *args[], int
 		halt_que(Owner(player), NOTHING);
 		/* halt also means no command execution allowed */
 		s_Halted(player);
-		return NULL;
-	}
-
-	/* Generate a PID */
-	qpid = cque_qpid_next();
-
-	if (qpid == 0)
-	{
-		notify(Owner(player), "Could not queue command. The queue is full.");
 		return NULL;
 	}
 

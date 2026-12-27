@@ -356,7 +356,7 @@ int cque_do_top(int ncmds)
 {
 	BQUE *tmp = NULL;
 	dbref player = NOTHING;
-	int count = 0;
+	int count = 0, pid = 0;
 	char *cmdsave = NULL;
 
 	/* Early exit if command processing is disabled */
@@ -380,6 +380,7 @@ int cque_do_top(int ncmds)
 		}
 
 		player = mushstate.qfirst->player;
+		pid = mushstate.qfirst->pid;
 
 		/* Process valid player commands */
 		if ((player >= 0) && !Going(player))
@@ -401,8 +402,8 @@ int cque_do_top(int ncmds)
 			}
 		}
 
-		/* Remove processed entry from queue */
-		if (mushstate.qfirst)
+		/* Remove processed entry from queue, unless its @kick has already done it */
+		if (mushstate.qfirst && (mushstate.qfirst->pid == pid))
 		{
 			tmp = mushstate.qfirst;
 			mushstate.qfirst = mushstate.qfirst->next;
