@@ -26,6 +26,7 @@ Tests:
     startup      options, wrong settings, files and logs when the server starts
     fulldisk     a write error of GDBM, and what the server advises after it
     recover      the recovery tool of GDBM, on good, damaged and old files
+    signalinlog  a crash while the server writes its log
     smalldefects names in let(), destroyed rooms, names of signals
     shutdown     SIGTERM, restarts and crashes: nothing lost, nothing left behind
     mail         @mail and @malias, destroyed players, damaged mail files
@@ -67,12 +68,14 @@ Usage:
 """
 
 import argparse
+import fcntl
 import glob
 import json
 import os
 import random
 import re
 import resource
+import select
 import shutil
 import signal
 import socket
@@ -1589,6 +1592,62 @@ def test_small_defects(new_server, checks):
         server.process.wait(TIMEOUT)
         client.close()
         checks.check(f"{name} in the log", f"Caught signal {name}" in read_file(os.path.join(server.dir, "logs", "netmush.log")))
+
+
+def test_signal_in_log(new_server, checks):
+    """A crash while the server writes a line of its log: the log still names the signal."""
+    for name, action in (("SIGSEGV", "exit"), ("SIGBUS", "default"), ("SIGABRT", "exit")):
+        server = new_server(name, start=False)
+        write_file(server.config, read_file(server.config) + f"\nsignal_action {action}\n")
+        log = os.path.join(server.dir, "logs", "netmush.log")
+
+        # The server also writes its log to this pipe. Once it is full, it waits in the middle of a line
+        output = os.path.join(server.dir, "output.log")
+        os.mkfifo(output)
+        reader = os.open(output, os.O_RDONLY | os.O_NONBLOCK)
+
+        def drain(until):
+            end = time.time() + TIMEOUT
+
+            while time.time() < end and not until():
+                if select.select([reader], [], [], 0.05)[0]:
+                    os.read(reader, 65536)
+
+        def accepts():
+            try:
+                socket.create_connection(("127.0.0.1", server.port), 1).close()
+                return True
+            except OSError:
+                return False
+
+        server.launch()
+        drain(accepts)
+        drain(lambda: not select.select([reader], [], [], 0.3)[0])
+        fcntl.fcntl(reader, fcntl.F_SETPIPE_SZ, 4096)
+
+        # Each connection writes a few lines, until the log stops growing
+        size = -1
+
+        while size != os.path.getsize(log):
+            size = os.path.getsize(log)
+
+            for _ in range(5):
+                accepts()
+                time.sleep(0.1)
+
+        server.process.send_signal(getattr(signal, name))
+        drain(lambda: server.process.poll() is not None)
+        # A server that restarts gives another name to the log of the crash
+        text = "".join(read_file(path) for path in sorted(glob.glob(log + "*")))
+        checks.check(f"{name}: named in the log", re.search(rf"(?m)^\d{{6}}\.\d{{6}} \S+ SIG/CATCH: .*Caught signal {name}$", text), text[-600:])
+        checks.check(f"{name}: no line is lost", "Recursive logging" not in text, text[-600:])
+
+        if action == "default":
+            drain(accepts)
+            checks.check(f"{name}: the server restarts", accepts())
+
+        server.kill()
+        os.close(reader)
 
 
 def test_whole_commands(new_server, checks):
@@ -6627,6 +6686,7 @@ TESTS = {
     "savedobjects": test_saved_objects,
     "savedmodules": test_saved_modules,
     "smalldefects": test_small_defects,
+    "signalinlog": test_signal_in_log,
     "wholecommands": test_whole_commands,
     "commandanswers": test_command_answers,
     "channeladmin": test_channel_admin,

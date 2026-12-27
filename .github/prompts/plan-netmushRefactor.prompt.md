@@ -174,7 +174,7 @@ Terminé : le code inutilisé est retiré, `wizhelp.txt` décrit les réglages q
 
 Petits défauts corrigés (v4.0.0.1085, branche `fix/small-defects-2`, test `smalldefects`) : les noms de `let()`, les fausses alertes `DAMAG` à la destruction d'une pièce, le nom des signaux dans le journal, `SIGXFSZ`, les flatfiles des modules qui ne sont pas chargés.
 
-Reste à corriger : si le serveur plante pendant qu'il écrit une ligne du journal, le nom du signal n'y est pas (`Recursive logging request`).
+Corrigé ensuite (v4.0.0.1089, branche `fix/signal-in-log`, test `signalinlog`) : un plantage pendant l'écriture d'une ligne du journal y laisse maintenant le nom du signal, au lieu de `Recursive logging request`.
 
 ## À laisser tel quel, sauf besoin précis
 

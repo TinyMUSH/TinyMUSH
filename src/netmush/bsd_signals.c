@@ -431,6 +431,13 @@ static inline void _bsd_signal_panic_check(int sig)
  */
 static inline void _bsd_signal_log(const char *signame)
 {
+	if (mushstate.logging > 0)
+	{
+		/* The signal interrupted a line of the log. It will not be finished: end it, or this one is refused */
+		log_write_raw(0, "\n");
+		mushstate.logging = 0;
+	}
+
 	log_write(LOG_PROBLEMS, "SIG", "CATCH", "Caught signal %s", signame);
 }
 
