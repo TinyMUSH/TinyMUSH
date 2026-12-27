@@ -40,7 +40,7 @@ int *used_attrs_table;
  * @param next		First number not used yet
  * @return true if the number can be used
  */
-static bool valid_number(int number, int first, int next)
+bool valid_number(int number, int first, int next)
 {
 	return number >= first && (long)number - next <= MAX_NUMBER_GAP;
 }
@@ -51,7 +51,7 @@ static bool valid_number(int number, int first, int next)
  * @param number	Number read
  * @return true if the number can be used
  */
-static bool valid_attribute(int number)
+bool valid_attribute(int number)
 {
 	if (!valid_number(number, 1, mushstate.attr_next))
 	{
@@ -599,6 +599,35 @@ static bool read_end(FILE *f, dbref i)
 }
 
 /**
+ * @brief Tell if a flatfile is complete, before anything is replaced by its content
+ *
+ * @param f File. The next read starts at its beginning.
+ * @return false if it is not complete, damaged, or not a flatfile
+ */
+bool db_flatfile_complete(FILE *f)
+{
+	static const char dump_end[] = "***END OF DUMP***";
+	char tail[sizeof(dump_end) + 1];
+	size_t got = 0;
+
+	if (flat4_detect(f))
+	{
+		return flat4_check(f);
+	}
+
+	/* The last line, with or without its end */
+	if (fseek(f, 0, SEEK_END) == 0 && ftell(f) >= (long)sizeof(dump_end))
+	{
+		fseek(f, -(long)sizeof(dump_end), SEEK_END);
+		got = fread(tail, 1, sizeof(dump_end), f);
+	}
+
+	tail[got] = '\0';
+	rewind(f);
+	return strstr(tail, dump_end) != NULL;
+}
+
+/**
  * @brief Read a flatfile
  *
  * @param f				File
@@ -622,6 +651,14 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 	}
 
 	db_free();
+
+	if (flat4_detect(f))
+	{
+		*db_format = g_format = F_TINYMUSH4;
+		*db_version = g_version = 1;
+		*db_flags = g_flags = UNLOAD_OUTFLAGS;
+		return flat4_read(f);
+	}
 
 	for (dbref i = 0;; i++)
 	{
@@ -1013,76 +1050,42 @@ static void clean_attributes(CLEANING *c)
 }
 
 /**
- * @brief Write a db to Flat File
+ * @brief Write the database as a flatfile of TinyMUSH 3
  *
  * @param f			File
- * @param format	Format of the flatfile
- * @param version	Version of the flatfile
- * @return dbref
+ * @param flags		Content of the file
+ * @param cleaning	Numbers of the attributes
+ * @param n_atrt	Receives the number of attributes that changed their number
+ * @return Number of objects with such attributes
  */
-dbref db_write_flatfile(FILE *f, int format, int version)
+static int write_flatfile3(FILE *f, int flags, const CLEANING *cleaning, int *n_atrt)
 {
-	dbref i = NOTHING;
-	int flags = 0;
 	VATTR *vp = NULL;
-	CLEANING cleaning = {0};
-	int n_objt = 0, n_atrt = 0, dbclean = (version & V_DBCLEAN) ? 1 : 0;
-
-	al_store();
-	version &= ~V_DBCLEAN;
-
-	switch (format)
-	{
-	case F_TINYMUSH:
-		flags = version;
-		break;
-
-	default:
-		log_write_raw(1, "Can only write TinyMUSH 3 format.\n");
-		return -1;
-	}
-
-	if (mushstate.standalone)
-	{
-		log_write_raw(1, "Writing ");
-	}
-
-	/**
-	 * Attribute cleaning, if standalone.
-	 *
-	 */
-	if (mushstate.standalone && dbclean)
-	{
-		clean_attributes(&cleaning);
-	}
-	else
-	{
-		used_attrs_table = NULL;
-		cleaning.next = mushstate.attr_next;
-	}
+	dbref i = NOTHING;
+	int n_objt = 0;
 
 	/**
 	 * Write database information. TinyMUSH 2 wrote '+V', MUX wrote '+X',
 	 * 3.0 writes '+T'.
 	 *
 	 */
-	fprintf(f, "+T%d\n+S%d\n+N%d\n", flags, mushstate.db_top, cleaning.next);
+	fprintf(f, "+T%d\n+S%d\n+N%d\n", flags, mushstate.db_top, cleaning->next);
 	fprintf(f, "-R%d\n", mushstate.record_players);
 
 	/**
 	 * Dump user-named attribute info
 	 *
 	 */
-	if (mushstate.standalone && dbclean)
+	if (cleaning->old_table)
 	{
-		for (i = A_USER_START; i < cleaning.next; i++)
+		for (i = A_USER_START; i < cleaning->next; i++)
 		{
 			if (used_attrs_table[i] == 0)
 			{
 				continue;
 			}
 
-			vp = (VATTR *)anum_get(cleaning.old_table[i]);
+			vp = (VATTR *)anum_get(cleaning->old_table[i]);
 
 			if (vp)
 			{
@@ -1112,7 +1115,6 @@ dbref db_write_flatfile(FILE *f, int format, int version)
 	 * Dump object and attribute info
 	 *
 	 */
-	n_objt = n_atrt = 0;
 	for (i = 0; i < mushstate.db_top; i++)
 	{
 		if (mushstate.standalone && !(i % 100))
@@ -1120,9 +1122,69 @@ dbref db_write_flatfile(FILE *f, int format, int version)
 			log_write_raw(1, ".");
 		}
 
-		n_objt += db_write_object_out(f, i, format, flags, &n_atrt);
+		n_objt += db_write_object_out(f, i, F_TINYMUSH, flags, n_atrt);
 	}
 	fputs("***END OF DUMP***\n", f);
+	return n_objt;
+}
+
+/**
+ * @brief Write a db to Flat File
+ *
+ * @param f			File
+ * @param format	Format of the flatfile
+ * @param version	Version of the flatfile
+ * @return dbref
+ */
+dbref db_write_flatfile(FILE *f, int format, int version)
+{
+	int flags = 0;
+	CLEANING cleaning = {0};
+	int n_objt = 0, n_atrt = 0, dbclean = (version & V_DBCLEAN) ? 1 : 0;
+
+	al_store();
+	version &= ~V_DBCLEAN;
+
+	switch (format)
+	{
+	case F_TINYMUSH:
+	case F_TINYMUSH4:
+		flags = version;
+		break;
+
+	default:
+		log_write_raw(1, "Can only write the formats of TinyMUSH 3 and 4.\n");
+		return -1;
+	}
+
+	if (mushstate.standalone)
+	{
+		log_write_raw(1, "Writing ");
+	}
+
+	/**
+	 * Attribute cleaning, if standalone.
+	 *
+	 */
+	if (mushstate.standalone && dbclean)
+	{
+		clean_attributes(&cleaning);
+	}
+	else
+	{
+		used_attrs_table = NULL;
+		cleaning.next = mushstate.attr_next;
+	}
+
+	if (format == F_TINYMUSH4)
+	{
+		flat4_write(f, cleaning.next, cleaning.old_table);
+	}
+	else
+	{
+		n_objt = write_flatfile3(f, flags, &cleaning, &n_atrt);
+	}
+
 	fflush(f);
 
 	if (mushstate.standalone)
@@ -1137,7 +1199,7 @@ dbref db_write_flatfile(FILE *f, int format, int version)
 			}
 			else if (cleaning.deleted || cleaning.renumbered)
 			{
-				log_write_raw(1, "Cleaned %d attributes (now %d): %d deleted, %d renumbered (no objects touched).\n", cleaning.total, cleaning.next, cleaning.deleted, cleaning.renumbered);
+				log_write_raw(1, "Cleaned %d attributes (now %d): %d deleted, %d renumbered%s.\n", cleaning.total, cleaning.next, cleaning.deleted, cleaning.renumbered, (format == F_TINYMUSH) ? " (no objects touched)" : "");
 			}
 
 			XFREE(used_attrs_table);

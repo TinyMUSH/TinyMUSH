@@ -36,6 +36,10 @@ void info(int fmt, int flags, int ver)
 
 	switch (fmt)
 	{
+	case F_TINYMUSH4:
+		cp = "TinyMUSH-4";
+		break;
+
 	case F_TINYMUSH:
 		cp = "TinyMUSH-3";
 		break;
@@ -191,8 +195,7 @@ void dbconvert_remove(char *path)
  */
 bool dbconvert_read(char *name, char *path, int *format, int *version, int *flags)
 {
-	static const char dump_end[] = "***END OF DUMP***";
-	char buff[LBUF_SIZE + 1], tail[sizeof(dump_end) + 1];
+	char buff[LBUF_SIZE + 1];
 	struct stat st;
 	bool create = (stat(path, &st) != 0);
 	size_t got = 0;
@@ -221,24 +224,11 @@ bool dbconvert_read(char *name, char *path, int *format, int *version, int *flag
 			}
 		}
 
-		/* The last line, with or without its end */
-		got = 0;
-
-		if (fseek(input, 0, SEEK_END) == 0 && ftell(input) >= (long)sizeof(dump_end))
-		{
-			fseek(input, -(long)sizeof(dump_end), SEEK_END);
-			got = fread(tail, 1, sizeof(dump_end), input);
-		}
-
-		tail[got] = '\0';
-
-		if (strstr(tail, dump_end) == NULL)
+		if (!db_flatfile_complete(input))
 		{
 			log_write_raw(1, "The flatfile is incomplete or not a flatfile.\n");
 			exit(EXIT_FAILURE);
 		}
-
-		rewind(input);
 	}
 
 	if (init_database(name) < 0)

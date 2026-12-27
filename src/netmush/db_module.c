@@ -154,7 +154,6 @@ void db_module_keep_damaged(const char *modname)
  */
 #define FLAT_MAGIC "+TINYMUSH-MODULE "
 #define FLAT_FORMAT 1
-#define FLAT_CHARSET "legacy" /* Bytes as they are. A future server can also write utf-8 */
 
 typedef struct
 {

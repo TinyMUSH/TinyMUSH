@@ -519,6 +519,9 @@
 #define F_MUCK 4     /*!< TinyMUCK format */
 #define F_MUX 5      /*!< TinyMUX format */
 #define F_TINYMUSH 6 /*!< TinyMUSH 3.0 format */
+#define F_TINYMUSH4 7 /*!< TinyMUSH 4 format, with names */
+
+#define FLAT_CHARSET "legacy" /*!< Character set of the flatfiles: bytes as they are. A future server can also write utf-8 */
 
 #define V_MASK 0x000000ff        /*!< Database version */
 #define V_ZONE 0x00000100        /*!< ZONE/DOMAIN field */

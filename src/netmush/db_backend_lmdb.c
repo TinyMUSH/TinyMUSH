@@ -646,6 +646,7 @@ void usage_dbconvert(void)
     fprintf(stderr, "  -q, --cleanattr           clean attribute table\n");
     fprintf(stderr, "  -G, --lmdb                write in LMDB format (default)\n");
     fprintf(stderr, "  -g, --flat                write in flat text format\n");
+    fprintf(stderr, "  -3, --tm3                 with --flat, write the format of TinyMUSH 3\n");
     fprintf(stderr, "  -K, --keyattr             store keys as object attributes\n");
     fprintf(stderr, "  -k, --keyhdr              store keys in object header\n");
     fprintf(stderr, "  -L, --links               include link information\n");
@@ -669,7 +670,7 @@ int dbconvert(int argc, char *argv[])
 {
     int ver;
     int db_ver, db_format, db_flags, do_check, do_write;
-    int c, dbclean, errflg = 0;
+    int c, dbclean, flat_format, errflg = 0;
     int setflags, clrflags;
     char *opt_conf = (char *)DEFAULT_CONFIG_FILE;
     char *opt_datadir = (char *)DEFAULT_DATABASE_HOME;
@@ -690,6 +691,7 @@ int dbconvert(int argc, char *argv[])
         {"cleanattr", no_argument, 0, 'q'},
         {"lmdb", no_argument, 0, 'G'},
         {"flat", no_argument, 0, 'g'},
+        {"tm3", no_argument, 0, '3'},
         {"keyattr", no_argument, 0, 'K'},
         {"keyhdr", no_argument, 0, 'k'},
         {"links", no_argument, 0, 'L'},
@@ -715,11 +717,12 @@ int dbconvert(int argc, char *argv[])
     /* Initialize conversion parameters */
     ver = do_check = 0;
     do_write = 1;
+    flat_format = F_TINYMUSH4;
     dbclean = V_DBCLEAN;
     setflags = 0;
     clrflags = 0;
 
-    while ((c = getopt_long(argc, argv, "f:Cd:D:qGgKkLlMmNHPpWwXxZzo:?", long_options, &option_index)) != -1)
+    while ((c = getopt_long(argc, argv, "f:Cd:D:q3GgKkLlMmNHPpWwXxZzo:?", long_options, &option_index)) != -1)
     {
         switch (c)
         {
@@ -745,6 +748,10 @@ int dbconvert(int argc, char *argv[])
 
         case 'G':
             do_output_lmdb = 1;
+            break;
+
+        case '3':
+            flat_format = F_TINYMUSH;
             break;
 
         case 'g':
@@ -890,8 +897,8 @@ int dbconvert(int argc, char *argv[])
         else
         {
             /* Write to flat text file */
-            info(F_TINYMUSH, UNLOAD_OUTFLAGS, db_ver);
-            db_write_flatfile(stdout, F_TINYMUSH, db_ver | UNLOAD_OUTFLAGS | dbclean);
+            info(flat_format, UNLOAD_OUTFLAGS, flat_format == F_TINYMUSH4 ? 1 : db_ver);
+            db_write_flatfile(stdout, flat_format, db_ver | UNLOAD_OUTFLAGS | dbclean);
 			
             /* Call all modules to write to flatfile */
             s1 = XMALLOC(MBUF_SIZE, "s1");
