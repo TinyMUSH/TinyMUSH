@@ -20,7 +20,7 @@
 
 #include <stdbool.h>
 
-extern int g_format; /*!< Format of the flatfile, set by db_read_flatfile() */
+extern int g_format; /*!< Format of the flatfile, set by flat3_read() */
 
 /**
  * @brief Fix up attribute numbers from foreign muds
