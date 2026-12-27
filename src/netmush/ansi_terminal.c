@@ -223,7 +223,6 @@ ColorStatus to_ansi_escape_sequence(char *buffer, size_t buffer_size, size_t *of
  */
 char *ansi_transition_colorstate(const ColorState from, const ColorState to, ColorType type, bool no_default_bg)
 {
-    static const ColorState kEmpty = {0};
 
     char *buffer = XMALLOC(SBUF_SIZE, "ansi_transition_colorstate");
     size_t offset = 0;

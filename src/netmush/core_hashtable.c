@@ -923,7 +923,7 @@ HASHKEY hash_nextkey_generic(HASHTAB *htab)
 
 void hashresize(HASHTAB *htab, int min_size)
 {
-    int size, i, htype, hval;
+    int size, i, hval;
     HASHTAB new_htab;
     HASHENT *hent, *thent;
 
@@ -995,7 +995,6 @@ void hashresize(HASHTAB *htab, int min_size)
         return;
     }
 
-    htype = htab->flags & HT_TYPEMASK;
 
     for (i = 0; i < htab->hashsize; i++)
     {

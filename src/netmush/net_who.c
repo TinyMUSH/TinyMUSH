@@ -443,7 +443,6 @@ void dump_users(DESC *e, char *match, int key)
 void dump_info(DESC *call_by)
 {
 	DESC *d;
-	char *temp;
 	LINKEDLIST *llp;
 	int count = 0;
 	queue_rawstring(call_by, NULL, "### Begin INFO 1\r\n");

@@ -23,7 +23,6 @@
 #include <string.h>
 #include <dlfcn.h>
 
-extern int cf_parse_ext_access(int *, EXTFUNCS **, char *, NAMETAB *, dbref, char *);
 
 static UFUN *ufun_head;
 static UFUN *ufun_tail;
@@ -63,7 +62,7 @@ void init_functab(void)
  */
 void do_function(dbref player, dbref cause, int key, char *fname, char *target)
 {
-    UFUN *ufp, *ufp2;
+    UFUN *ufp;
     ATTR *ap;
     char *np, *bp;
     int atr, aflags;

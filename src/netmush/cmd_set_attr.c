@@ -510,7 +510,7 @@ void do_edit(dbref player, dbref cause, int key, char *it, char *args[], int nar
 	dbref thing, aowner;
 	int attr, got_one, aflags, alen, doit;
 	int could_hear;
-	char *from, *to, *result, *returnstr, *atext;
+	char *from, *to, *result, *atext;
 	ATTR *ap;
 
 	/*
@@ -613,7 +613,7 @@ void do_edit(dbref player, dbref cause, int key, char *it, char *args[], int nar
 void do_wipe(dbref player, dbref cause, int key, char *it)
 {
 	dbref thing, aowner;
-	int attr, got_one, aflags, alen;
+	int attr, got_one, aflags;
 	int could_hear;
 	ATTR *ap;
 	olist_push();

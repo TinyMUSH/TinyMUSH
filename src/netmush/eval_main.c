@@ -141,9 +141,8 @@ void eval_expression_string(char *buff, char **bufc, dbref player, dbref caller,
 {
 char *real_fargs[MAX_NFARGS + 1];
 char **fargs = real_fargs + 1;
-char *tstr = NULL, *tbuf = NULL, *savepos = NULL, *atr_gotten = NULL, *start = NULL, *oldp = NULL;
-char *savestr = NULL, *str = NULL, *xptr = NULL, *mundane = NULL, *p = NULL, *xtp = NULL;
-char savec = 0, ch = 0;
+char *tstr = NULL, *tbuf = NULL, *start = NULL, *oldp = NULL;
+char *savestr = NULL, *str = NULL, *mundane = NULL, *p = NULL, *xtp = NULL;
 char *realbuff = NULL, *realbp = NULL;
 char *xtbuf = XMALLOC(SBUF_SIZE, "xtbuf");
 dbref aowner = NOTHING;
@@ -153,8 +152,6 @@ int ansi = 0, nchar = 0, navail = 0;
 bool hilite_mode = false; /*!< Track hilite/bright mode for color codes */
 FUN *fp = NULL;
 UFUN *ufp = NULL;
-VARENT *xvar = NULL;
-ATTR *ap = NULL;
 GDATA *preserve = NULL;
 
 if (*dstr == NULL)

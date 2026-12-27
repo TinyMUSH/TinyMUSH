@@ -80,7 +80,6 @@ void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	sw_ansi_state = ew_ansi_state = color_normal;
 	sl_pos = el_pos = sw_pos = ew_pos = 0;
 	ColorType color_type = ColorTypeTrueColor;
-	const ColorState ansi_normal = color_normal;
 
 	while (1)
 	{

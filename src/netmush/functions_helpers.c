@@ -217,7 +217,6 @@ char *split_token(char **sp, const Delim *sep)
 char *next_token_colorstate(char *str, const Delim *sep, ColorState *state_ptr)
 {
 	ColorState state = *state_ptr;
-	char *p;
 
 	if (sep->len == 1)
 	{

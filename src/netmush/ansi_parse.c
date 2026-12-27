@@ -752,7 +752,6 @@ int ansi_parse_single_x_code(char **input_ptr, ColorState *color_out, bool *curr
     if (is_bracketed)
     {
         // Bracketed format: read until closing '>' or end
-        char *bracket_start = pos;
         size_t bracket_depth = 0;
 
         // Find the end of the first bracketed part

@@ -233,7 +233,6 @@ void perform_regparse(char *buff, char **bufc, dbref player, dbref caller, dbref
     pcre2_match_data *match_data;
     int errorcode;
     PCRE2_SIZE erroroffset;
-    PCRE2_SIZE *ovector;
     int subpatterns;
     case_option = Func_Mask(REG_CASELESS);
 
@@ -263,7 +262,6 @@ void perform_regparse(char *buff, char **bufc, dbref player, dbref caller, dbref
     }
 
     nqregs = list2arr(&qregs, NUM_ENV_VARS, fargs[2], &SPACE_DELIM);
-    ovector = pcre2_get_ovector_pointer(match_data);
 
     for (i = 0; i < nqregs; i++)
     {

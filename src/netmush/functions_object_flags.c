@@ -40,7 +40,7 @@ void fun_flags(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 {
 	dbref it, aowner;
 	int atr, aflags;
-	char *buff2, *xbuf, *xbufp;
+	char *buff2, *xbufp;
 
 	if (parse_attrib(player, fargs[0], &it, &atr, 1))
 	{

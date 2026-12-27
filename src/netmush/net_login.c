@@ -274,7 +274,7 @@ static void announce_connect(dbref player, DESC *d, const char *reason)
 {
 	dbref loc = NOTHING, aowner = NOTHING, temp = NOTHING;
 	int aflags = 0, alen = 0, num = 0, key = 0, count = 0;
-	char *buf = NULL, *time_str = NULL;
+	char *buf = NULL;
 	DESC *dtemp = NULL, *dtemp_next = NULL;
 	desc_addhash(d);
 
