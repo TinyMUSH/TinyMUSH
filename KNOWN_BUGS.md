@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1159.
+Last review: December 27, 2026, for v4.0.0.1164.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.1104, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.1159, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -37,8 +37,14 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
+### v4.0.0.1164
+- The server no longer restarts when it refuses a login and `down_motd_message` or `full_motd_message` is not set.
+- `create` follows `max_players` exactly, like `connect`. It accepted one player too many.
+- A player who has the name of a guest, such as `Guest1`, no longer prevents all the guests from connecting. The next number is used.
+- `function_access` can remove the same function of a module twice, `site_chars` can be negative, and `output_block_size` is at least 1024. These values crashed or stopped the server.
+
 ### v4.0.0.1159
-- `@halt/pid` and `@wait/pid` work with a queue entry that is already ready to run: the first one stops it, the second one answers that it is not waiting. A semaphore keeps its count when an entry that it released is halted.
+- **Security: any player could block the server** ([GHSA-3jv2-453c-j3wf](https://github.com/TinyMUSH/TinyMUSH/security/advisories/GHSA-3jv2-453c-j3wf)). `@halt/pid` and `@wait/pid` work with a queue entry that is already ready to run: the first one stops it, the second one answers that it is not waiting. A semaphore keeps its count when an entry that it released is halted.
 - In a lock that uses the lock of another object, such as `@lock door=@guard`, `%@` is again the object with the first lock, as in TinyMUSH 3. It was the player.
 - `@timecheck` counted far too much processor time.
 - `attr_cmd_access` with several permissions only applied all of them to one attribute. The others only got the first one.
