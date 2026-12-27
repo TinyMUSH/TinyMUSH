@@ -350,8 +350,10 @@ These files refer to objects by number, so they go with one flatfile of the game
   ```bash
   cp -r game/db game/db.backup
   ```
-- Flatfile must be in TinyMUSH standard format (typically `*.FLAT` files)
-- If the flatfile doesn't exist or is incomplete, server exits with error message and the current database is left untouched
+- The server reads its own flatfiles (typically `*.FLAT` files) and those of TinyMUSH 3. For TinyMUSH 2.2 and TinyMUX, see [CONVERTING.md](docs/CONVERTING.md)
+- A flatfile has a checksum. If you change it by hand, replace its last line with `+END` alone. See the [format](docs/Code/FLATFILE_FORMAT.md)
+- For TinyMUSH 3, or TinyMUSH 4 before v4.0.0.1072, write the older format: `./dbconvert -3 -q -g -d db db/netmush.db > old.flat`
+- If the flatfile doesn't exist, is incomplete or is damaged, server exits with error message and the current database is left untouched
 - Loading overwrites the current LMDB/GDBM database
 - All changes are preserved when server shuts down normally
 

@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.1067.
+Last review: December 27, 2026, for v4.0.0.1072.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1072
+- **New format of flatfile**, easier to read and to repair: each field, flag, power and attribute has its name, and a checksum finds a damaged file before anything changes. `@dump/flatfile`, `kill -USR2`, `@backup`, `dbconvert` and the files saved at a crash use it. See the [format](docs/Code/FLATFILE_FORMAT.md).
+- **The older flatfiles still load**: TinyMUSH 3, older versions of TinyMUSH 4, TinyMUSH 2.2 and TinyMUX. But older servers do not read the new ones: `dbconvert -3 -g` writes the format of TinyMUSH 3.
+- Scripts that change a flatfile must replace its last line with `+END`, or convert it with `dbconvert -3` first.
 
 ### v4.0.0.1067
 - **`--load-flatfile` also restores the mail and the channels.** `@dump/flatfile`, `kill -USR2` and `@backup` now write one more file per module, such as `netmush_mod_mail.FLAT`, next to `netmush.db.FLAT`. Each one has a header with its module, version and date, and a checksum. Keep these files together: a damaged file, or one from another dump, is refused before anything changes. See [INSTALL.md](INSTALL.md#loading-from-flatfile).

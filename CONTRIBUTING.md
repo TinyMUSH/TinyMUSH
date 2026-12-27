@@ -223,6 +223,7 @@ Everything that comes from the network, from a player or from a file can be wron
 | [Memory and Strings](docs/Code/ALLOC_DOCUMENTATION.md) | allocation, strings, how to find memory errors |
 | [Commands and Registries](docs/Code/COMMANDS_AND_REGISTRIES_REFERENCE.md) | how to add a command, function, flag, power or attribute |
 | [Module Development Guide](docs/Code/MODULES_DEVELOPMENT.md) | how to extend the server without changing it |
+| [Flatfile Format](docs/Code/FLATFILE_FORMAT.md) | what a flatfile contains, line by line |
 
 ## Testing
 
