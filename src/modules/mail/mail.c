@@ -1228,12 +1228,12 @@ void do_mail_reply(dbref player, char *msg, int all, int key)
 struct mail *mail_fetch(dbref player, int num)
 {
     struct mail *mp;
-    int i = 0;
+    int i = 0, folder = player_folder(player);
 
     for (mp = (struct mail *)nhashfind((int)player, &mod_mail_msg_htab);
          mp; mp = mp->next)
     {
-        if (Folder(mp) == player_folder(player))
+        if (Folder(mp) == folder)
         {
             i++;
 
@@ -2301,9 +2301,10 @@ static int player_folder(dbref player)
      * Return the player's current folder number. If they don't have one,
      * set it to 0
      */
+    dbref aowner;
     int flags, number, alen;
     char *atrstr;
-    atrstr = atr_pget(player, A_MAILCURF, &player, &flags, &alen);
+    atrstr = atr_pget(player, A_MAILCURF, &aowner, &flags, &alen);
 
     if (!*atrstr)
     {
@@ -2459,6 +2460,7 @@ static int parse_msglist(char *msglist, struct mail_selector *ms, dbref player)
      * Don't mess with msglist itself
      */
     XSTRNCPY(tbuf1, msglist, LBUF_SIZE - 1);
+    tbuf1[LBUF_SIZE - 1] = '\0';
     p = tbuf1;
 
     while (p && *p && isspace(*p))
@@ -3514,14 +3516,47 @@ static char *make_namelist(dbref player __attribute__((unused)), char *arg)
     return names;
 }
 
+/**
+ * @brief List the messages of the current folder of a player: message N is the entry N - 1
+ *
+ * @param player Player
+ * @param count  Number of messages
+ * @return List, to release with XFREE()
+ */
+static struct mail **folder_messages(dbref player, int *count)
+{
+    int folder = player_folder(player);
+    struct mail *first = (struct mail *)nhashfind((int)player, &mod_mail_msg_htab), **list = NULL;
+
+    *count = 0;
+
+    for (struct mail *mp = first; mp; mp = mp->next)
+    {
+        *count += (Folder(mp) == folder);
+    }
+
+    list = (struct mail **)XCALLOC(*count + 1, sizeof(struct mail *), "list");
+    *count = 0;
+
+    for (struct mail *mp = first; mp; mp = mp->next)
+    {
+        if (Folder(mp) == folder)
+        {
+            list[(*count)++] = mp;
+        }
+    }
+
+    return list;
+}
+
 static char *make_numlist(dbref player, char *arg)
 {
     char *head, *tail, spot;
-    static char *numbuf;
-    char *buf;
+    char *numbuf;
     char *numbp;
     struct malias *m;
-    struct mail *temp;
+    struct mail *temp, **messages = NULL;
+    int n_messages = 0;
     dbref target;
     int num;
     numbuf = XMALLOC(LBUF_SIZE, "numbuf");
@@ -3531,6 +3566,15 @@ static char *make_numlist(dbref player, char *arg)
 
     while (head && *head)
     {
+        if (numbp - numbuf > LBUF_SIZE - SBUF_SIZE)
+        {
+            /* A number that is cut would be another player */
+            notify(player, "MAIL: Too many recipients.");
+            XFREE(messages);
+            XFREE(numbuf);
+            return NULL;
+        }
+
         while (*head == ' ')
             head++;
 
@@ -3567,11 +3611,17 @@ static char *make_numlist(dbref player, char *arg)
 
         if (num)
         {
-            temp = mail_fetch(player, num);
+            if (!messages)
+            {
+                messages = folder_messages(player, &n_messages);
+            }
+
+            temp = (num > 0 && num <= n_messages) ? messages[num - 1] : NULL;
 
             if (temp && (!Good_obj(temp->from) || !isPlayer(temp->from)))
             {
                 notify(player, "MAIL: The sender of that message does not exist anymore.");
+                XFREE(messages);
                 XFREE(numbuf);
                 return NULL;
             }
@@ -3579,13 +3629,12 @@ static char *make_numlist(dbref player, char *arg)
             if (!temp)
             {
                 notify(player, "MAIL: You can't reply to nonexistent mail.");
+                XFREE(messages);
                 XFREE(numbuf);
                 return NULL;
             }
 
-            buf = XASPRINTF("buf", "%d ", temp->from);
-            XSAFELBSTR(buf, numbuf, &numbp);
-            XFREE(buf);
+            XSAFESPRINTF(numbuf, &numbp, "%d ", temp->from);
         }
         else if (*head == '*')
         {
@@ -3594,6 +3643,7 @@ static char *make_numlist(dbref player, char *arg)
             if (!m)
             {
                 notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "MAIL: Alias '%s' does not exist.", head);
+                XFREE(messages);
                 XFREE(numbuf);
                 return NULL;
             }
@@ -3607,13 +3657,12 @@ static char *make_numlist(dbref player, char *arg)
 
             if (target != NOTHING)
             {
-                buf = XASPRINTF("buf", "%d ", target);
-                XSAFELBSTR(buf, numbuf, &numbp);
-                XFREE(buf);
+                XSAFESPRINTF(numbuf, &numbp, "%d ", target);
             }
             else
             {
                 notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "MAIL: '%s' does not exist.", head);
+                XFREE(messages);
                 XFREE(numbuf);
                 return NULL;
             }
@@ -3628,6 +3677,8 @@ static char *make_numlist(dbref player, char *arg)
         if (*head == '"')
             head++;
     }
+
+    XFREE(messages);
 
     if (!*numbuf)
     {
@@ -3699,19 +3750,20 @@ void mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char 
         return;
     }
 
-    bp = list = XMALLOC(LBUF_SIZE, "bp");
-    XSAFELBSTR(tolist, list, &bp);
+    /* Room for the three lists: a number that is cut would be another player */
+    bp = list = XMALLOC(3 * LBUF_SIZE, "bp");
+    XSAFESTRCAT(list, &bp, tolist, 3 * LBUF_SIZE - 1);
 
     if (cclist && *cclist)
     {
-        XSAFELBCHR(' ', list, &bp);
-        XSAFELBSTR(cclist, list, &bp);
+        XSAFESTRCAT(list, &bp, " ", 3 * LBUF_SIZE - 1);
+        XSAFESTRCAT(list, &bp, cclist, 3 * LBUF_SIZE - 1);
     }
 
     if (bcclist && *bcclist)
     {
-        XSAFELBCHR(' ', list, &bp);
-        XSAFELBSTR(bcclist, list, &bp);
+        XSAFESTRCAT(list, &bp, " ", 3 * LBUF_SIZE - 1);
+        XSAFESTRCAT(list, &bp, bcclist, 3 * LBUF_SIZE - 1);
     }
 
     number = add_mail_message(player, message);

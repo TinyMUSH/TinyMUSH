@@ -33,8 +33,9 @@ extern void s_Pennies(dbref obj, int howfew);
 /* player_main.c */
 extern void record_login(dbref player, int isgood, char *ldate, char *lhost, char *lusername);
 extern char *hash_password(const char *password);
+extern bool new_password_setting(char *setting, size_t size);
 extern bool is_password_hash(const char *stored);
-extern dbref connect_player(char *name, char *password, char *host, char *username, char *ip_addr, const char *setting, const char *hash);
+extern dbref connect_player(char *name, char *password, char *host, char *username, char *ip_addr);
 extern dbref create_player(char *name, char *password, dbref creator, int isrobot, int isguest);
 extern void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpass);
 extern void do_last(dbref player, dbref cause, int key, char *who);

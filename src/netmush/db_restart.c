@@ -241,8 +241,11 @@ void load_restart_db(void)
         d->negotiations = 0;
         d->login_id = 0;
         d->login_ready = false;
+        d->login_password = NULL;
         d->login_setting = NULL;
         d->login_hash = NULL;
+        d->login_new_password = NULL;
+        d->login_new_hash = NULL;
         d->telnet_size = 0;
         d->command_count = getref(f);
         d->timeout = getref(f);

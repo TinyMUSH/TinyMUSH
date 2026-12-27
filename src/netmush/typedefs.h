@@ -642,8 +642,11 @@ typedef struct descriptor_data
     unsigned long login_id; /*!< Request that waits for the hash of a password, 0 if none */
     unsigned long login_turn; /*!< Turn of this request */
     bool login_ready;       /*!< The hash is known */
+    char *login_password;   /*!< Password that was typed, NULL if none was checked */
     char *login_setting;    /*!< Hash of the player when the request was sent */
     char *login_hash;       /*!< Hash of the password that was typed, NULL if it failed */
+    char *login_new_password; /*!< New password, NULL if none was hashed */
+    char *login_new_hash;   /*!< Its hash */
     int negotiations; /*!< Telnet options that the client asked for */
     int telnet_size;  /*!< Bytes of a Telnet command that is not complete yet */
     char telnet[2];   /*!< Its first bytes */

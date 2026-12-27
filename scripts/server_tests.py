@@ -7439,10 +7439,15 @@ def test_backup_failures(new_server, checks):
     clean(folder)
     client.run("&NOTE me=just before")
     server.process.send_signal(signal.SIGINT)
-    checks.check("signal: archive", wait_for(lambda: any(FLAT_END.search(content(os.path.join(folder, name))) for name in os.listdir(folder)
-                                                          if name.startswith("netmush_") and not name.endswith(".db"))), repr(os.listdir(folder)))
-    archives = [name for name in os.listdir(folder) if name.startswith("netmush_") and not name.endswith(".db")]
-    checks.check("signal: last changes", bool(archives) and "just before" in content(os.path.join(folder, archives[0])))
+
+    def finished():
+        # The flatfiles and the directory of the backup are removed at the end: the archive is then complete
+        names = os.listdir(folder)
+        return len(names) == 1 and FLAT_END.search(content(os.path.join(folder, names[0])))
+
+    checks.check("signal: archive", wait_for(finished), repr(os.listdir(folder)))
+    archives = os.listdir(folder)
+    checks.check("signal: last changes", len(archives) == 1 and "just before" in content(os.path.join(folder, archives[0])))
     checks.check("signal: the server goes on", "just before" in client.run("think [v(NOTE)]"))
 
     # The disk is full: every write to /dev/full fails
@@ -8283,6 +8288,180 @@ def test_function_details(new_server, checks):
     client.close()
 
 
+def test_password_changes(new_server, checks):
+    """The game goes on while passwords are created and changed, and the guests share one hash."""
+    server = new_server("passwordchanges", start=False)
+    # The changes are not written during the test: a slow disk would be measured with the passwords
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ncommand_quota_increment 100000\nnumber_guests 30\ndb_commit_interval 600\n")
+    server.start()
+    wizard = god(server)
+    wizard.run("@pcreate Visitor=Same12-pass")
+    wizard.run("@admin guest_char_num=#2")
+    joe = Client(server)
+    wizard.run("@pcreate Joe=Same12-pass")
+    joe.send("connect Joe Same12-pass")
+    joe.run("think here")
+
+    def change(client, text, expected):
+        found = client.run(f"@password {text}")
+        checks.check(f"@password {text}", expected in found, found)
+
+    change(joe, "wrong=Other12-pass", "Sorry.")
+    change(joe, "Same12-pass=", "Null passwords are not allowed.")
+    change(joe, "wrong=", "Sorry.")
+    change(joe, "Same12-pass=two words", "Illegal character")
+    change(joe, "Same12-pass = Other12-pass ", "Password changed.")
+    change(joe, "Same12-pass=Third12-pass", "Sorry.")
+    change(joe, "Other12-pass=a[b]%c{d}", "Password changed.")
+    change(joe, "a\\[b\\]\\%c\\{d\\}=Same12-pass", "Password changed.")
+    found = joe.run("@PASSWORD Same12-pass=First12-pass\n@password First12-pass=Second12-pass\n@password First12-pass=Last12-pass")
+    checks.check("several changes in order", re.sub(r"\s+", " ", found).startswith("Password changed. Password changed. Sorry."), found)
+    joe.run("&CHANGE me=@password Second12-pass=Object12-pass")
+    joe.send("@trigger me/CHANGE")
+    checks.check("changed by the queue", b"Password changed." in joe.read_until(b"changed."))
+
+    def login(line, expected):
+        client = Client(server)
+        client.send(line)
+        client.send("think I am [name(me)]\nQUIT")
+        found = client.read_until(expected)
+        client.close()
+        return found
+
+    login("connect Joe Second12-pass", b"different password")
+    login("connect Joe Object12-pass", b"I am Joe")
+    login("create Ann Fresh12-pass", b"I am Ann")
+    login("connect Ann Fresh12-pass", b"I am Ann")
+    login("create Ann Other12-pass", b"already a player")
+    login("create Bob", b"already a player")
+    checks.check("new players", "Ann" in wizard.run("think [name(*Ann)]") and "#-1" in wizard.run("think [pmatch(Bob)]"))
+
+    # The passwords that wait do not stop the others
+    start = time.time()
+    for number in range(4):
+        wizard.run(f"@newpassword Joe=Speed{number}12-pass")
+    one = (time.time() - start) / 4
+    count = 20
+
+    def longest(clients, last):
+        """Longest answer of the game while the clients wait for theirs."""
+        done = threading.Event()
+
+        def wait():
+            for client in clients:
+                client.read_until(last)
+            done.set()
+
+        thread = threading.Thread(target=wait)
+        thread.start()
+        times = []
+        while not done.is_set():
+            start = time.time()
+            wizard.run("think here")
+            times.append(time.time() - start)
+        thread.join()
+        return max(times)
+
+    joe.send("\n".join(["@password wrong=Other12-pass"] * count + ["think finished"]))
+    found = longest([joe], b"finished")
+    checks.check("quick answers during changes", found < one * 5, f"{found:.3f} s, {one:.3f} s for a password")
+    clients = [Client(server) for _ in range(count)]
+    for number, client in enumerate(clients):
+        client.send(f"create New{chr(65 + number)} Fresh12-pass\nthink finished")
+    found = longest(clients, b"finished")
+    checks.check("quick answers during creations", found < one * 5, f"{found:.3f} s, {one:.3f} s for a password")
+    for client in clients:
+        client.close()
+
+    # Guests: the first one makes the hash of all of them
+    clients = [Client(server)]
+    clients[0].send("connect guest")
+    clients[0].run("think here")
+    start = time.time()
+    for _ in range(count):
+        client = Client(server)
+        client.send("connect guest")
+        found = client.run("think I am [name(me)]")
+        clients.append(client)
+    spent = time.time() - start
+    checks.check("guests", "I am Guest" in found, found)
+    checks.check("quick guests", spent < one * count, f"{spent:.3f} s for {count}, {one:.3f} s for a password")
+    for client in clients:
+        client.close()
+    joe.close()
+    wizard.close()
+
+
+def test_mail_recipients(new_server, checks):
+    """A long list of recipients is sent to all of them, and to nobody else."""
+    server = new_server("mailrecipients")
+    wizard, dan = players(server, "Dan")
+    wizard.run("think [iter(lnum(120),create(Thing##,10))]")
+    wizard.run("@pcreate Zoe=Same12-pass")
+    zoe = Client(server, ("Zoe", "Same12-pass"))
+    found = zoe.run("think <[num(me)]>")
+    checks.check("a number of three digits", re.search(r"<#1\d\d>", found) is not None, found)
+
+    # The numbers of the three lists together used to be cut: #127 became #1
+    zoe.run("@mail " + "me " * 4000 + "=Long")
+    zoe.run("@mail/cc " + "me " * 95)
+    zoe.run("@mail/bcc Dan Zoe")
+    zoe.run("-Text")
+    found = zoe.run("--")
+    checks.check("sent to the recipients", "sent your message to Dan" in found and "sent your message to Zoe" in found, found)
+    checks.check("sent to nobody else", "Wizard" not in found and "Long" not in wizard.run("@mail"), found)
+
+    # The last numbers of one list that is too long used to be lost without a word
+    found = zoe.run("@mail " + "me " * 5000 + "=Too long")
+    checks.check("too many recipients", "Too many recipients" in found, found[:200])
+    checks.check("no message started", "No message in progress" in zoe.run("-Text"))
+
+
+def test_mail_folders(new_server, checks):
+    """The mail of a robot does not change the folder of its owner."""
+    server = new_server("mailfolders")
+    wizard = god(server)
+    wizard.run("@robot Robby=Same12-pass")
+    wizard.run("@mail/folder 3")
+    robot = Client(server, ("Robby", "Same12-pass"))
+    robot.run("@mail")
+    found = wizard.run("@mail/folder")
+    checks.check("folder of the owner", "Current folder is 3" in found, found)
+    found = robot.run("@mail/folder")
+    checks.check("folder of the robot", "Current folder is 0" in found, found)
+
+
+def test_channel_walk(new_server, checks):
+    """A lock that calls comlist() does not stop the announcements of the other channels."""
+    server = new_server("channelwalk")
+    wizard, joe = players(server, "Joe")
+    names = ("Zed", "Abc", "Mid", "Low")
+
+    # The locks are evaluated for the owner of the channel
+    wizard.run("&SEEN me=[setq(0,comlist())]1")
+
+    for name in names:
+        wizard.run(f"@ccreate {name}")
+        wizard.run(f"@channel/set {name}=loud")
+        joe.run(f"addcom x{name}={name}")
+        wizard.run(f"@channel/set {name}=!p_receive")
+        wizard.run(f"@channel/lock/receive {name}=SEEN/1")
+
+    joe.close()
+    checks.check("disconnected", wait_for(lambda: "<>" in wizard.run("think <[ports(*Joe)]>")))
+    wizard.run("think ready")
+    joe = Client(server, ("Joe", "Same12-pass"))
+    found = joe.run("think ready") + wizard.run("think ready")
+
+    for name in names:
+        checks.check(f"announced on {name}", f"[{name}] Joe has connected" in found, found)
+
+    # Without the type of the lock, nothing was done
+    found = wizard.run("@channel/lock Zed=")
+    checks.check("the type of the lock is needed", "valid lock type" in found and "unlocked" not in found, found)
+    checks.check("lock removed", "Channel unlocked" in wizard.run("@channel/lock/receive Zed="))
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -8339,6 +8518,10 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "channelwalk": test_channel_walk,
+    "mailfolders": test_mail_folders,
+    "mailrecipients": test_mail_recipients,
+    "passwordchanges": test_password_changes,
     "functiondetails": test_function_details,
     "numberlimits": test_number_limits,
     "functionleaks": test_functions_free_memory,

@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1208.
+Last review: December 27, 2026, for v4.0.0.1217.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.1198, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.1208, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -37,10 +37,17 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
+### v4.0.0.1217
+- The game no longer stops while the password of `create`, of `@password` or of a guest is calculated: this work is done beside it, as for `connect` since v4.0.0.1121. The guests share one calculation.
+- A mail with very long lists of recipients is sent to all of them, and to nobody else. When the `To`, `Cc` and `Bcc` lists had more than 16,000 characters together, the last number was cut and could become the one of another player, who received the message. A list that is too long by itself is refused; its end was lost without a word.
+- The first `@mail` of a robot no longer changes the current folder of its owner.
+- A connection is announced on every channel. When the lock of a channel used `comlist()`, the next channels did not know that the player was there.
+- `@channel/lock` without the type of the lock says that it is missing. It answered `Channel unlocked.` and did nothing.
+- `@mail` with many message numbers finds them faster in a large mailbox.
+
 ### v4.0.0.1208
+- **Security: any player could crash or block the server** ([GHSA-vvpw-q7x8-888q](https://github.com/TinyMUSH/TinyMUSH/security/advisories/GHSA-vvpw-q7x8-888q)), with `while()` and an anonymous function (`#lambda`), long texts or large widths in `timefmt()` and `etimefmt()`, structures, or very large positions in `elements()`, `exclude()`, `gridset()`, `grid()` and `lalign()`.
 - The functions made by `@function` can be called. They answered `#-1 FUNCTION (...) NOT FOUND`.
-- `while()` takes anonymous functions (`#lambda`), and `timefmt()` and `etimefmt()` take long texts and large widths.
-- `elements()`, `exclude()`, `gridset()`, `grid()` and `lalign()` only go through the positions that exist, so they answer at once.
 - `modify()` checks each value with the type of its component. It compared the first value with all of them. The names of components can always be in capital letters.
 - The memory used by `while()`, `tokens()`, `speak()`, `until()` and by structures is given back.
 - `mid()`, `delete()`, `ljust()`, `rjust()`, `sort()`, `lunion()`, `choose()`, `die()`, `lnum()`, `trunc()`, `nonzero()`, `land()` and `lor()` work with numbers larger than an integer can hold.
