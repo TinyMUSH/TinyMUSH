@@ -824,3 +824,100 @@ const char *skip_whitespace(const char *pBuf)
 	}
 	return pBuf;
 }
+
+/* ---------------------------------------------------------------------------
+ * is_integer, is_number: see if string contains just a number.
+ */
+
+bool is_integer(char *str)
+{
+	str = (char *) skip_whitespace(str);
+
+	if (!*str)
+	{
+		return false; /* Empty string or only spaces */
+	}
+
+	if ((*str == '-') || (*str == '+'))
+	{ /* Leading minus or plus */
+		str++;
+
+		if (!*str)
+		{
+			return false; /* but not if just a minus or plus */
+		}
+	}
+
+	if (!isdigit(*str))
+	{ /* Need at least 1 integer */
+		return false;
+	}
+
+	while (*str && isdigit(*str))
+	{
+		str++; /* The number (int) */
+	}
+
+	while (*str && isspace(*str))
+	{
+		str++; /* Trailing spaces */
+	}
+
+	return *str ? false : true;
+}
+
+int is_number(char *str)
+{
+	int got_one;
+
+	str = (char *) skip_whitespace(str);
+
+	if (!*str)
+	{
+		return 0; /* Empty string or only spaces */
+	}
+
+	if ((*str == '-') || (*str == '+'))
+	{ /* Leading minus or plus */
+		str++;
+
+		if (!*str)
+		{
+			return 0; /* but not if just a minus or plus */
+		}
+	}
+
+	got_one = 0;
+
+	if (isdigit(*str))
+	{
+		got_one = 1; /* Need at least one digit */
+	}
+
+	while (*str && isdigit(*str))
+	{
+		str++; /* The number (int) */
+	}
+
+	if (*str == '.')
+	{
+		str++; /* decimal point */
+	}
+
+	if (isdigit(*str))
+	{
+		got_one = 1; /* Need at least one digit */
+	}
+
+	while (*str && isdigit(*str))
+	{
+		str++; /* The number (fract) */
+	}
+
+	while (*str && isspace(*str))
+	{
+		str++; /* Trailing spaces */
+	}
+
+	return ((*str || !got_one) ? 0 : 1);
+}

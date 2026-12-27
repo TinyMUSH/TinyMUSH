@@ -1,7 +1,7 @@
 /**
  * @file object_utils.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Object helper utilities for homes, naming checks, and new-object tracking
+ * @brief Lists of contents, homes, and the last objects created
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -153,50 +153,75 @@ void update_newobjs(dbref player, dbref obj_num, int obj_type)
 }
 
 /* ---------------------------------------------------------------------------
- * ok_exit_name: Make sure an exit name contains no blank components.
+ * insert_first, remove_first: Insert or remove objects from lists.
  */
 
-int ok_exit_name(const char *name)
+dbref insert_first(dbref head, dbref thing)
 {
-	char *p, *lastp, *s;
-	char *buff = XSTRDUP(name, "buff"); /* munchable buffer */
+	s_Next(thing, head);
+	return thing;
+}
 
-	/*
-	 * walk down the string, checking lengths. skip leading spaces.
-	 */
+dbref remove_first(dbref head, dbref thing)
+{
+	dbref prev;
+	int count = 0;
 
-	for (p = buff, lastp = buff; (p = strchr(lastp, ';')) != NULL; lastp = p)
+	if (head == thing)
 	{
-		*p++ = '\0';
-		s = lastp;
+		return (Next(thing));
+	}
 
-		while (isspace(*s))
+	for (prev = head; (prev != NOTHING) && (Next(prev) != prev) && (count < mushstate.db_top); prev = Next(prev), count++)
+	{
+		if (Next(prev) == thing)
 		{
-			s++;
+			s_Next(prev, Next(thing));
+			return head;
 		}
+	}
+	return head;
+}
 
-		if (strlen(s) < 1)
+/* ---------------------------------------------------------------------------
+ * reverse_list: Reverse the order of members in a list.
+ */
+
+dbref reverse_list(dbref list)
+{
+	dbref newlist, rest;
+	int count = 0;
+	newlist = NOTHING;
+
+	while (list != NOTHING)
+	{
+		if (++count > mushstate.db_top)
 		{
-			XFREE(buff);
-			return 0;
+			/* Circular list detected */
+			break;
+		}
+		rest = Next(list);
+		s_Next(list, newlist);
+		newlist = list;
+		list = rest;
+	}
+
+	return newlist;
+}
+
+/* ---------------------------------------------------------------------------
+ * member - indicate if thing is in list
+ */
+
+int member(dbref thing, dbref list)
+{
+	int count = 0;
+	for (; (list != NOTHING) && (Next(list) != list) && (count < mushstate.db_top); list = Next(list), count++)
+	{
+		if (list == thing)
+		{
+			return 1;
 		}
 	}
-
-	/*
-	 * check last component
-	 */
-
-	while (isspace(*lastp))
-	{
-		lastp++;
-	}
-
-	if (strlen(lastp) < 1)
-	{
-		XFREE(buff);
-		return 0;
-	}
-
-	XFREE(buff);
-	return 1;
+	return 0;
 }

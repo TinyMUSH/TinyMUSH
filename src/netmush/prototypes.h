@@ -78,6 +78,7 @@ extern bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b);
 extern bool boolexp_eval_atr(dbref player, dbref thing, dbref from, char *key);
 extern const char *skip_whitespace(const char *pBuf);
 extern BOOLEXP *boolexp_parse(dbref player, const char *buf, bool internal);
+extern int could_doit(dbref player, dbref thing, int locknum);
 
 /* net_loop.c */
 extern void bsd_main_event_loop(int port);
@@ -904,6 +905,7 @@ extern void _notify_check_va(dbref target, dbref sender, int key, const char *fo
 extern void notify_check(dbref target, dbref sender, int key, const char *format, ...) PRINTF_FORMAT(4, 5);
 extern void notify_except(dbref loc, dbref player, dbref exception, int flags, const char *format, ...) PRINTF_FORMAT(5, 6);
 extern void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, const char *format, ...) PRINTF_FORMAT(6, 7);
+extern void handle_ears(dbref thing, int could_hear, int can_hear);
 
 /* object_attr_match.c */
 extern int regexp_match(char *pattern, char *str, int case_opt, char *args[], int nargs);
@@ -1074,8 +1076,6 @@ extern void do_enter_internal(dbref player, dbref thing, int quiet);
 extern void do_enter(dbref player, dbref cause, int key, char *what);
 extern void do_leave(dbref player, dbref cause, int key);
 
-/* conf_nametabs.c */
-
 /* net_descriptors.c */
 extern struct timeval timeval_sub(struct timeval now, struct timeval then);
 extern int msec_diff(struct timeval now, struct timeval then);
@@ -1152,7 +1152,6 @@ extern bool can_set_home(dbref player, dbref thing, dbref home);
 extern dbref new_home(dbref player);
 extern dbref clone_home(dbref player, dbref thing);
 extern void update_newobjs(dbref player, dbref obj_num, int obj_type);
-extern int ok_exit_name(const char *name);
 extern dbref create_obj(dbref player, int objtype, const char *name, int cost);
 extern void destroy_obj(dbref player, dbref obj);
 extern void do_freelist(dbref player, dbref cause, int key, char *str);
@@ -1226,26 +1225,6 @@ extern void decompile_powers(dbref player, dbref thing, char *thingname);
 extern int cf_power_access(int *vp, char *str, long extra, dbref player, char *cmd);
 
 /* predicates.c */
-extern dbref insert_first(dbref head, dbref thing);
-extern dbref remove_first(dbref head, dbref thing);
-extern dbref reverse_list(dbref list);
-extern int member(dbref thing, dbref list);
-extern bool is_integer(char *str);
-extern int is_number(char *str);
-extern int could_doit(dbref player, dbref thing, int locknum);
-extern int canpayquota(dbref player, dbref who, int cost, int objtype);
-extern int pay_quota(dbref who, int cost, int objtype);
-extern int canpayfees(dbref player, dbref who, int pennies, int quota, int objtype);
-extern int type_quota(int objtype);
-extern int payfor(dbref who, dbref cost);
-extern int payfees(dbref who, int pennies, int quota, int objtype);
-extern void add_quota(dbref who, int payment, int type);
-extern void giveto(dbref who, int pennies);
-extern int ok_name(const char *name);
-extern int ok_player_name(const char *name);
-extern int ok_attr_name(const char *attrname);
-extern int ok_password(const char *password, dbref player);
-extern void handle_ears(dbref thing, int could_hear, int can_hear);
 extern void do_switch(dbref player, dbref cause, int key, char *expr, char *args[], int nargs, char *cargs[], int ncargs);
 extern void do_end(dbref player, dbref cause, int key, char *condstr, char *cmdstr, char *args[], int nargs);
 extern void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target);
@@ -1372,6 +1351,8 @@ extern int minmatch(char *str, char *target, int min);
 extern int matches_exit_from_list(char *exit_list, char *pattern);
 extern char *ltos(long num);
 extern char *repeatchar(int count, char ch);
+extern bool is_integer(char *str);
+extern int is_number(char *str);
 
 /* core_timer.c */
 extern void check_cron(void);
@@ -1422,6 +1403,29 @@ extern char *unparse_boolexp_quiet(dbref player, BOOLEXP *b);
 extern char *unparse_boolexp(dbref player, BOOLEXP *b);
 extern char *unparse_boolexp_decompile(dbref player, BOOLEXP *b);
 extern char *unparse_boolexp_function(dbref player, BOOLEXP *b);
+
+/* object_utils.c */
+extern dbref insert_first(dbref head, dbref thing);
+extern dbref remove_first(dbref head, dbref thing);
+extern dbref reverse_list(dbref list);
+extern int member(dbref thing, dbref list);
+
+/* object_costs.c */
+extern int canpayquota(dbref player, dbref who, int cost, int objtype);
+extern int pay_quota(dbref who, int cost, int objtype);
+extern int canpayfees(dbref player, dbref who, int pennies, int quota, int objtype);
+extern int type_quota(int objtype);
+extern int payfor(dbref who, dbref cost);
+extern int payfees(dbref who, int pennies, int quota, int objtype);
+extern void add_quota(dbref who, int payment, int type);
+extern void giveto(dbref who, int pennies);
+
+/* object_names.c */
+extern int ok_name(const char *name);
+extern int ok_player_name(const char *name);
+extern int ok_attr_name(const char *attrname);
+extern int ok_password(const char *password, dbref player);
+extern int ok_exit_name(const char *name);
 
 /* db_user_attributes.c */
 extern void vattr_init(void);
