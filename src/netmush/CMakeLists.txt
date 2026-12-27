@@ -26,7 +26,7 @@ set(NETMUSH_SOURCES
     net_loop.c net_output.c net_session.c net_site.c net_socket.c net_who.c
     ansi_color.c ansi_mushcode.c ansi_parse.c ansi_sequence.c ansi_terminal.c
     db_admin.c db_attr_list.c db_attr_names.c db_attributes.c db_boolexp.c db_check.c db_convert.c db_files.c
-    db_flatfile3.c db_flatfile4.c db_fwdlist.c db_module.c db_objects.c db_propdir.c db_records.c db_restart.c
+    db_flatfile.c db_flatfile_v3.c db_flatfile_v4.c db_fwdlist.c db_module.c db_objects.c db_propdir.c db_records.c db_restart.c
     db_serialization.c db_storage.c db_upgrade.c db_user_attributes.c db_values.c db_zone.c
     object_attr_match.c object_costs.c object_flags.c object_lifecycle.c object_locate.c object_locks.c
     object_locks_parse.c object_locks_unparse.c object_match.c object_messages.c object_names.c object_notify.c
