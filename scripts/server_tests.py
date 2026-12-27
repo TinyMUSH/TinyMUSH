@@ -1567,6 +1567,7 @@ def test_small_defects(new_server, checks):
     server = new_server("defects")
     log = os.path.join(server.dir, "logs", "netmush.log")
     client = god(server)
+    client.run("@set me=ansi")
 
     for call, expected in (("let(A B,1|2,[x(A)][x(B)][x(a)][x(b)],|)", "1212"), ("let(one TWO Three,1 2 3,%_<two>%_<three>)", "23"),
                            ("setx(b,old)[let(A B,1 2,x(B))][x(B)]", "2old"), ("lvars()", "b"),

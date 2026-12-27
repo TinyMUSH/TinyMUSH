@@ -85,11 +85,12 @@ char *upcasestr(char *s)
  * @param string The string to munge
  * @return char* The munged string (newly allocated)
  */
-char *munge_space(char *string)
+char *munge_space(const char *string)
 {
-	char *buffer, *p, *q;
+	char *buffer, *q;
+	const char *p = string;
+
 	buffer = XMALLOC(LBUF_SIZE, "buffer");
-	p = string;
 	q = buffer;
 
 	while (p && *p && isspace((unsigned char)*p))
