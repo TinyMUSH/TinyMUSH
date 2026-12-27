@@ -110,6 +110,11 @@ if(USE_GDBM)
 endif()
 
 target_link_libraries(netmush PRIVATE ${NETMUSH_LIBRARIES})
+
+# Without it, an optimized build has no longer the functions that only the modules use
+if(APPLE)
+    target_link_options(netmush PRIVATE -Wl,-export_dynamic)
+endif()
 install(TARGETS netmush DESTINATION ${CMAKE_INSTALL_PREFIX}/)
 
 # Database converter utility (requires both backends); disabled when builds are mutually exclusive.

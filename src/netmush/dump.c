@@ -22,6 +22,7 @@
 #include <string.h>
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <unistd.h>
 #include <sys/param.h>
 #include <sys/stat.h>
