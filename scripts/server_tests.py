@@ -1141,6 +1141,7 @@ def test_log_passwords(new_server, checks):
         client.close()
 
     wizard.run("think end of the test")
+    wait_for(lambda: "Cmd: WHO" in read_file(log))
     text = read_file(log)
     checks.check("no password", "secret" not in text, repr([line[-90:] for line in text.splitlines() if "secret" in line][:6]))
 
@@ -1383,11 +1384,6 @@ def test_grouped_commits(new_server, checks):
 
     checks.check("large changes", value("b1499") == f"<{text}1499>" and value("b0") == f"<{text}0>", (value("b0")[-20:], value("b1499")[-20:]))
 
-    # The names of new attributes are only written by @dump, in another file
-    client.run("&kept me=nothing")
-    client.run("@dump")
-    time.sleep(2)
-
     for name, stop in (("kill -9 after the interval", "kill"), ("kill -9 after @dump", "dump"), ("SIGTERM", "term"), ("@restart", "restart")):
         client.run(f"&kept me={name}")
 
@@ -1426,6 +1422,111 @@ def test_grouped_commits(new_server, checks):
     checks.check("interval of 0", commits() - before >= 50, commits() - before)
     client.close()
     server.stop()
+
+
+def test_saved_objects(new_server, checks):
+    """A server that is killed keeps the objects, the flags and the names of attributes, not only the attributes."""
+    server = new_server("saved", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ndb_commit_interval 1\ndestroy_going_now no\n")
+    server.start()
+
+    def restart():
+        time.sleep(3)
+        server.process.kill()
+        server.process.wait()
+        server.start()
+        return god(server)
+
+    client = god(server)
+
+    for command in ("@create Gone", "@create Box", "@create Pending", "@create Last", "@dump"):
+        client.run(command)
+
+    time.sleep(1.5)
+
+    for command in ("@create New", "&first New=one", "&secret me=text", "@set Box=dark", "@name Box=Chest", "@pcreate Joe=Same12-pass", "@destroy/instant Gone",
+                    "@destroy Pending", "@attribute/access first=wizard"):
+        client.run(command)
+
+    client = restart()
+
+    for call, expected in (("name(#6)-[get(#6/first)]", "New-one"), ("get(me/secret)", "text"), ("name(#3)-[hasflag(#3,dark)]", "Chest-1"),
+                           ("name(*Joe)", "Joe"), ("type(#2)", "#-1 NO MATCH"), ("setdiff(lcon(me),)", "#3 #5 #6"), ("type(#4)", "#-1 NO MATCH")):
+        found = client.run(f"think <[{call}]>").split("<done")[0].replace("\r\n", " ").strip()
+        checks.check(f"after kill -9: {call}", f"<{expected}>" in found, repr(found))
+
+    checks.check("login of a new player", can_login(server, "Joe", "Same12-pass"))
+
+    # A new attribute must not have the text of another one
+    client.run("&other Chest=x")
+    checks.check("new attribute", client.run("think <[get(me/other)]>").startswith("<>"))
+
+    # Only the destruction of an object changed its block
+    client.run("@destroy/instant New")
+    client = restart()
+    found = client.run("think <[setinter(lcon(me),#6)]> <[get(me/secret)]>")
+    checks.check("destroyed object", "<> <text>" in found, found)
+    client.close()
+    server.stop()
+
+
+def test_whole_commands(new_server, checks):
+    """A server that is killed keeps all the changes of a command, or none of them."""
+    server = new_server("whole", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\nfunction_invocation_limit 100000\ndb_commit_interval 3600\n")
+    server.start()
+
+    def restart():
+        server.process.kill()
+        server.process.wait()
+        server.start()
+        return god(server)
+
+    # Many writes in one command: they are committed after it
+    client = god(server)
+
+    for number in range(50):
+        client.run(f"&v{number} me=old")
+
+    client.run("@dump")
+    client.run("think iter(lnum(1500),set(me,v[mod(##,50)]:##))")
+    client.run("think done")
+    client = restart()
+    found = client.run("think <[get(me/v0)]> <[get(me/v23)]> <[get(me/v49)]>")
+    checks.check("one command with many writes", found.startswith(("<1450> <1473> <1499>", "<old> <old> <old>")), found)
+
+    # A creation interrupted between two writes left an object without attributes, and the server crashed
+    # when its number was used again. The interruption depends on the number of writes before it.
+    client.close()
+    server.stop()
+    server = new_server("numbers", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\nfunction_invocation_limit 100000\ndb_commit_interval 3600\n")
+    database, saved = os.path.join(server.dir, "db"), os.path.join(server.dir, "db.saved")
+    shutil.copytree(database, saved)
+    alive = 0
+
+    for extra in range(14):
+        shutil.rmtree(database)
+        shutil.copytree(saved, database)
+        server.start()
+        client = god(server)
+        client.run(f"think iter(lnum({1000 + extra}),set(me,x:##))")
+
+        for command in ("@create One", "@create Two", "@create Three"):
+            client.run(command)
+
+        client = restart()
+
+        try:
+            alive += all(client.run("@create Again").startswith("Again created") for _ in range(3))
+        except (Failure, OSError):
+            pass
+
+        client.close()
+        server.process.kill()
+        server.process.wait()
+
+    checks.check("numbers used again after a kill", alive == 14, f"{alive} of 14")
 
 
 def test_command_answers(new_server, checks):
@@ -2945,15 +3046,49 @@ def test_startup(new_server, checks):
     server.stop()
 
 
+def refused_writes(server, checks):
+    """LMDB: what the system refused to write is written later, when it is possible again."""
+    server.stop()
+
+    with open(os.path.join(server.dir, "output.log"), "ab") as out:
+        server.process = subprocess.Popen(["./netmush", "-d", server.config], cwd=server.dir, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
+                                          preexec_fn=lambda: signal.signal(signal.SIGXFSZ, signal.SIG_IGN), restore_signals=False)
+
+    checks.check("start", wait_for(lambda: accepts(server)))
+    client = god(server)
+    client.run("&NOTE me=kept")
+    client.run("@dump")
+
+    # Files cannot become larger than this, as on a full disk
+    hard = resource.prlimit(server.process.pid, resource.RLIMIT_FSIZE)[1]
+    resource.prlimit(server.process.pid, resource.RLIMIT_FSIZE, (300000, hard))
+    client.run("@create Box")
+
+    for i in range(60):
+        client.run(f"&A{i} Box=" + "y" * 7000)
+
+    checks.check("error in the log", wait_for(lambda: "lmdb_commit" in read_file(os.path.join(server.dir, "logs", "netmush.log")), 15))
+    resource.prlimit(server.process.pid, resource.RLIMIT_FSIZE, (hard, hard))
+    time.sleep(7)
+    server.process.kill()
+    server.process.wait()
+    server.start()
+    client = god(server)
+    found = client.run("think <[get(me/note)]> <[name(#2)]> <[strlen(get(#2/a59))]>")
+    checks.check("written when the disk has room again", found.startswith("<kept> <Box> <7000>"), found)
+    client.close()
+    server.stop()
+
+
 def test_full_disk(new_server, checks):
-    """After a write error of GDBM, the server says how to restore the database, and it works."""
+    """After a write error of GDBM, the server says how to restore the database, and it works. LMDB writes again later."""
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
     server.start()
     path = os.path.join(server.dir, "db", "netmush.db")
 
     if not os.path.isfile(path):
-        checks.check("LMDB: nothing to test", os.path.isdir(path + ".lmdb"))
+        refused_writes(server, checks)
         return
 
     client = god(server)
@@ -6011,6 +6146,8 @@ TESTS = {
     "functionlimits": test_function_limits,
     "asbefore": test_functions_as_before,
     "groupedcommits": test_grouped_commits,
+    "savedobjects": test_saved_objects,
+    "wholecommands": test_whole_commands,
     "commandanswers": test_command_answers,
     "channeladmin": test_channel_admin,
     "functionmemory": test_function_memory,

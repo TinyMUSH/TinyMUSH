@@ -541,7 +541,6 @@ void dispatch(void)
     mushstate.alarm_triggered = 0;
     mushstate.now = time(NULL);
     cque_do_second();
-    dddb_tick();
 
     /*
      * Module API hook
@@ -564,7 +563,6 @@ void dispatch(void)
         mushstate.check_counter = mushconf.check_interval + mushstate.now;
         mushstate.debug_cmd = (char *)"< dbck >";
         do_dbck(NOTHING, NOTHING, 0);
-        db_sync_attributes();
         pcache_trim();
     }
 

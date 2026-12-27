@@ -1833,14 +1833,15 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 
 & db_commit_interval
   Config parameter: db_commit_interval <secs>.  Default: 5.
-  Changes of attributes are written together to the database at most this
-  many seconds after the first of them, and also at each @dump, @restart and
+  The changes of objects, flags and attributes are written together to the
+  database every so many seconds, and also at each @dump, @restart and
   @shutdown.  A power failure or a 'kill -9' loses the changes that are not
-  written yet, but never damages the database.  With 0, each change is
-  written at once, and waits for the disk: this is much slower.
-  This only applies to the LMDB database, which is the default.
-  New objects, new names of attributes and flags are only written by @dump,
-  @restart and @shutdown, with any database: see dump_interval.
+  written yet.  With LMDB, the default database, it never damages the
+  database, and a command is never written by half.
+  With 0, LMDB writes each change of an attribute at once, and waits for the
+  disk: this is much slower.
+  Mail and channels are only written by @dump, @restart and @shutdown: see
+  dump_interval.
   See also: dump_interval, @dump.
 
 & dbref_flag_sep

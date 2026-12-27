@@ -53,10 +53,15 @@ static size_t lmdb_mapsize = LMDB_DEFAULT_MAPSIZE;
  * db_commit_interval seconds. After a power failure, the database is as it was at the last commit.
  */
 static MDB_txn *lmdb_batch = NULL;    /* Transaction with the writes to commit, or NULL */
-static time_t lmdb_batch_start = 0;   /* Time of its first write */
 static size_t lmdb_batch_size = 0;    /* Estimated size of the pages that it changed */
 
-#define LMDB_BATCH_MAX (64UL * 1024UL * 1024UL) /* Commit when the changed pages reach this size */
+/*
+ * A commit in the middle of a command leaves half of its changes in the database if the server is
+ * killed. So the transaction is committed between two commands when the changed pages reach a first
+ * size, and during a command only when they reach a second one, that one command should not reach.
+ */
+#define LMDB_BATCH_FULL (64UL * 1024UL * 1024UL)
+#define LMDB_BATCH_MAX (512UL * 1024UL * 1024UL)
 #define LMDB_WRITE_COST (64UL * 1024UL)         /* Pages of the tree that a write can change, at most */
 
 /*
@@ -203,7 +208,7 @@ static int lmdb_commit_batch(void)
 
     if ((rc = mdb_txn_commit(txn)) != 0)
     {
-        log_write(LOG_ALWAYS, "DB", "FAIL", "lmdb_commit: the last changes of attributes are lost: %s", mdb_strerror(rc));
+        log_write(LOG_ALWAYS, "DB", "FAIL", "lmdb_commit: the last changes are not written, and can be lost: %s", mdb_strerror(rc));
         return 1;
     }
 
@@ -222,6 +227,12 @@ static int lmdb_commit(void)
     rc = lmdb_commit_batch();
     lmdb_leave();
     return rc;
+}
+
+/* The shared transaction is big enough to commit it before the end of db_commit_interval */
+static bool lmdb_is_full(void)
+{
+    return lmdb_batch_size >= LMDB_BATCH_FULL;
 }
 
 /*
@@ -244,7 +255,7 @@ static MDB_txn *lmdb_write_begin(size_t size)
     if (!lmdb_batch)
     {
         if ((mdb_env_info(lmdb_env, &info) == 0) && (mdb_env_stat(lmdb_env, &st) == 0) &&
-            ((info.me_last_pgno + 1) * st.ms_psize + size + 2 * LMDB_BATCH_MAX > info.me_mapsize))
+            ((info.me_last_pgno + 1) * st.ms_psize + size + LMDB_BATCH_MAX + LMDB_BATCH_FULL > info.me_mapsize))
         {
             lmdb_grow_mapsize(info.me_mapsize * LMDB_MAP_GROWTH_FACTOR);
         }
@@ -255,15 +266,13 @@ static MDB_txn *lmdb_write_begin(size_t size)
             lmdb_batch = NULL;
             return NULL;
         }
-
-        lmdb_batch_start = time(NULL);
     }
 
     lmdb_batch_size += size;
     return lmdb_batch;
 }
 
-/* End a write: commit it now if writes are not grouped, or if the transaction is old enough */
+/* End a write: commit it now if writes are not grouped */
 static int lmdb_write_end(int rc, const char *what)
 {
     if (rc != 0 && rc != MDB_NOTFOUND)
@@ -283,18 +292,6 @@ static int lmdb_write_end(int rc, const char *what)
     }
 
     return (!mushstate.standalone && mushconf.db_commit_interval <= 0) ? lmdb_commit_batch() : 0;
-}
-
-/* Called each second */
-static void lmdb_tick(void)
-{
-    time_t age = time(NULL) - lmdb_batch_start;
-
-    /* The clock can go back */
-    if (lmdb_batch && (age < 0 || age >= mushconf.db_commit_interval))
-    {
-        lmdb_commit();
-    }
 }
 
 static int lmdb_optimize(void)
@@ -631,7 +628,7 @@ db_backend_t lmdb_backend = {
     .close = lmdb_close,
     .optimize = lmdb_optimize,
     .commit = lmdb_commit,
-    .tick = lmdb_tick,
+    .is_full = lmdb_is_full,
     .get = lmdb_get,
     .put = lmdb_put,
     .del = lmdb_del,

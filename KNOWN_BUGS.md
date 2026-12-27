@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 26, 2026, for v4.0.0.1058.
+Last review: December 26, 2026, for v4.0.0.1063.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -14,7 +14,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ### SIGTERM does not stop a server stuck in an endless loop
 - **Impact:** Since v4.0.0.843, the server saves its database and stops at the end of the current operation. If a bug makes that operation endless, SIGTERM has no effect.
-- **Workaround:** Use `kill -9`. Changes made since the last database dump may be lost.
+- **Workaround:** Use `kill -9`. The changes of the last seconds, and the mail and channels since the last database dump, may be lost.
 
 ### A killed server leaves a message queue behind
 - **Impact:** After `kill -9`, one small System V message queue remains until the system restarts. Versions before v4.0.0.843 also leave one after SIGTERM, a restart or a crash.
@@ -24,9 +24,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** After a fatal signal, the server saves a `.CRASH` file and restarts itself. If its memory is damaged, this work can hang: after 30 seconds, the server then restarts without it. The connections and the `.CRASH` file can be lost. If the server crashes again during this work, it stops.
 - **Workaround:** If the server stopped, start it again.
 
-### Changes since the last dump are lost when the server is killed
-- **Impact:** Objects, attribute names and flags that are new since the last `@dump` are lost after `kill -9`, a power failure, or the restart of a server that hangs during its crash. With GDBM, any crash loses them; with LMDB, the server reads them again from its `.CRASH` file. A new attribute can then show the text of a lost one. The text of the attributes that already existed is kept, except for the last seconds.
-- **Workaround:** Use `@dump` after important changes, or lower `dump_interval`, which is one hour by default.
+### The last seconds are lost when the server is killed
+- **Impact:** `kill -9`, a power failure, or the restart of a server that hangs during its crash loses the changes of the last seconds: 5 by default. The messages and channels of the mail and comsys modules are only saved by `@dump`, `@restart` and `@shutdown`.
+- **Workaround:** Lower `db_commit_interval` for the game, and `dump_interval`, which is one hour by default, for the mail and the channels.
 
 ### Long passwords from old databases are refused
 - **Impact:** Old versions only kept the first 8 characters of a password. A player who comes from such a database and types more than 8 characters is refused ([#86](https://github.com/TinyMUSH/TinyMUSH/issues/86)).
@@ -40,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1063
+- **New objects, names of attributes and flags are now saved every few seconds**, together with the attributes: see `db_commit_interval`. Before, they were only saved by `@dump`, one hour apart by default, so `kill -9` or a power failure lost them, and a new attribute could then show the text of a lost one.
+- **With LMDB, a server killed during a long series of changes could keep half of a command.** An object that was only half created then crashed the server when `@create`, `@dig` or `@clone` used its number again. Changes are now committed between two commands. An object without attributes no longer crashes the server.
+- After a write refused by a full disk, LMDB lost the changes for good. The server now writes them again when there is room, for the objects that are still in memory: the last 64 used.
 
 ### v4.0.0.1058
 - **A crash could leave a server that never answered again.** This happened when the crash came while the server was using its memory: the restart waited forever. The server now restarts by itself after 30 seconds. After `abort()`, or with `signal_action exit`, it stops instead.

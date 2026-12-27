@@ -367,6 +367,7 @@ extern void fix_typed_quotas(void);
 /* db_records.c */
 extern int db_read(void);
 extern dbref db_write(void);
+extern void db_save_changes(void);
 
 /* db_module.c */
 extern FILE *db_module_flatfile(char *filename, bool wrflag);
@@ -1376,11 +1377,12 @@ extern char *pipe_get_attrib(int anum, unsigned int obj);
 extern void pipe_set_attrib(int anum, unsigned int obj, char *value);
 extern void pipe_del_attrib(int anum, unsigned int obj);
 extern void attrib_sync(void);
+extern void attrib_set_dirty(void);
 
 /* db_storage.c */
 extern void dddb_setsync(int flag);
 extern int dddb_commit(void);
-extern void dddb_tick(void);
+extern bool dddb_is_full(void);
 extern int dddb_optimize(void);
 extern int dddb_init(void);
 extern int dddb_setfile(char *fil);
