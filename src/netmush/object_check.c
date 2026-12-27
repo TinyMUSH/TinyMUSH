@@ -594,6 +594,14 @@ void check_dead_refs(void)
 
 #undef check_ref_targ
 
+/**
+ * @brief Is this place about to be destroyed? empty_obj() then takes care of its exits and of its contents.
+ */
+static bool is_going_place(dbref place)
+{
+	return Good_obj(place) && !isExit(place) && Going(place);
+}
+
 /* ---------------------------------------------------------------------------
  * check_loc_exits, check_exit_chains: Validate the exits chains
  * of objects and attempt to correct problems.  The following errors are
@@ -828,7 +836,7 @@ void check_exit_chains(void)
 
 	for (dbref i = 0; i < mushstate.db_top; i++)
 	{
-		if (isExit(i) && !Marked(i))
+		if (isExit(i) && !Marked(i) && !is_going_place(Exits(i)))
 		{
 			Log_simple_err(i, NOTHING, "Disconnected exit.  Destroyed.");
 			destroy_obj(NOTHING, i);
@@ -1079,7 +1087,7 @@ void check_contents_chains(void)
 
 	for (dbref i = 0; i < mushstate.db_top; i++)
 	{
-		if (!Going(i) && !Marked(i) && Has_location(i))
+		if (!Going(i) && !Marked(i) && Has_location(i) && !is_going_place(Location(i)))
 		{
 			Log_simple_err(i, Location(i), "Orphaned object, moved home.");
 			s_Location(i, NOTHING);

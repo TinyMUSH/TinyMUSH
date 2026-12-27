@@ -20,6 +20,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -712,6 +713,52 @@ static bool install_flat(MODULE *mp, FILE *in, const FLAT_INFO *info)
 }
 
 /**
+ * @brief Name in the log the flatfiles of modules that are not loaded: their data stays out of the game
+ *
+ * @param gamefile Path of the flatfile of the game
+ */
+static void warn_unknown_flats(const char *gamefile)
+{
+	const char *slash = strrchr(gamefile, '/');
+	char *folder = slash ? XASPRINTF("folder", "%.*s/", (int)(slash - gamefile), gamefile) : XSTRDUP("./", "folder");
+	char *prefix = XASPRINTF("prefix", "%s_mod_", mushconf.mush_shortname);
+	DIR *dir = opendir(folder);
+	struct dirent *entry = NULL;
+
+	while (dir && (entry = readdir(dir)) != NULL)
+	{
+		const char *name = entry->d_name + strlen(prefix);
+		size_t len = strlen(entry->d_name);
+		MODULE *mp = mushstate.modules_list;
+
+		if (strncmp(entry->d_name, prefix, strlen(prefix)) || len < strlen(prefix) + 5 || strcmp(entry->d_name + len - 5, ".FLAT"))
+		{
+			continue;
+		}
+
+		len = strlen(name) - 5;
+
+		while (mp != NULL && (strlen(mp->modname) != len || strncmp(mp->modname, name, len)))
+		{
+			mp = mp->next;
+		}
+
+		if (mp == NULL)
+		{
+			log_write(LOG_ALWAYS, "INI", "LOAD", "Not loaded: %s%s. To load its data, add 'module %.*s' to the configuration, then load the flatfile again", folder, entry->d_name, (int)len, name);
+		}
+	}
+
+	if (dir)
+	{
+		closedir(dir);
+	}
+
+	XFREE(prefix);
+	XFREE(folder);
+}
+
+/**
  * @brief Check or load the flatfiles of the modules that are next to the flatfile of the game
  *
  * @param gamefile Path of the flatfile of the game
@@ -764,6 +811,11 @@ bool db_module_flat_load(const char *gamefile, bool force, bool install)
 		}
 
 		XFREE(path);
+	}
+
+	if (!install)
+	{
+		warn_unknown_flats(gamefile);
 	}
 
 	return ok;

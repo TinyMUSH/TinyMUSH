@@ -172,6 +172,10 @@ Reste à faire : TinyMUSH 4 aura un jour un mode Legacy et un mode UTF-8 : l'en-
 
 Terminé : le code inutilisé est retiré, `wizhelp.txt` décrit les réglages qui existent, et les réglages qui ne marchaient pas sont corrigés (v4.0.0.1029).
 
+Petits défauts corrigés (v4.0.0.1085, branche `fix/small-defects-2`, test `smalldefects`) : les noms de `let()`, les fausses alertes `DAMAG` à la destruction d'une pièce, le nom des signaux dans le journal, `SIGXFSZ`, les flatfiles des modules qui ne sont pas chargés.
+
+Reste à corriger : si le serveur plante pendant qu'il écrit une ligne du journal, le nom du signal n'y est pas (`Recursive logging request`).
+
 ## À laisser tel quel, sauf besoin précis
 
 - `nametabs.c` : surtout des tables.

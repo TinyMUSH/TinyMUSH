@@ -26,6 +26,7 @@ Tests:
     startup      options, wrong settings, files and logs when the server starts
     fulldisk     a write error of GDBM, and what the server advises after it
     recover      the recovery tool of GDBM, on good, damaged and old files
+    smalldefects names in let(), destroyed rooms, names of signals
     shutdown     SIGTERM, restarts and crashes: nothing lost, nothing left behind
     mail         @mail and @malias, destroyed players, damaged mail files
     channels     channels, their members, damaged channel files
@@ -1552,6 +1553,42 @@ def test_saved_modules(new_server, checks):
     server.start()
     time.sleep(2.5)
     checks.check("unknown file kept", read_file(paths[0]) == "this is not mail\n")
+
+
+def test_small_defects(new_server, checks):
+    """Names of variables in let(), destroyed rooms with exits, and names of signals in the log."""
+    server = new_server("defects")
+    log = os.path.join(server.dir, "logs", "netmush.log")
+    client = god(server)
+
+    for call, expected in (("let(A B,1|2,[x(A)][x(B)][x(a)][x(b)],|)", "1212"), ("let(one TWO Three,1 2 3,%_<two>%_<three>)", "23"),
+                           ("setx(b,old)[let(A B,1 2,x(B))][x(B)]", "2old"), ("lvars()", "b")):
+        found = client.run(f"think <[{call}]>")
+        checks.check(f"{call}", f"<{expected}>" in found, found)
+
+    for command in ("@dig/teleport A", "@open one=#0", "@open two=#0", "@create Box", "drop Box", "@open three=#0", "@destroy two", "@tel me=#0", "@destroy #2", "@dbck"):
+        client.run(command)
+
+    checks.check("room with exits: destroyed", client.run("think <[iter(#2 #3 #4 #6,type(##))]>").count("#-1 NO MATCH") == 4, client.run("think <[iter(#2 #3 #4 #6,type(##))]>"))
+    checks.check("room with exits: its content is kept", "Box" in client.run("think [name(#5)] [loc(#5)]"))
+    checks.check("room with exits: no false alarm", "DAMAG" not in read_file(log), "".join(line for line in open(log, encoding="latin-1") if "DAMAG" in line))
+
+    # A file at the limit of its size: the write fails, but the server goes on
+    server.process.send_signal(signal.SIGXFSZ)
+    time.sleep(0.5)
+    checks.check("SIGXFSZ", server.process.poll() is None and "here" in client.run("think here"))
+    client.close()
+
+    for name in ("SIGBUS", "SIGSYS", "SIGSEGV"):
+        server = new_server(name, start=False)
+        write_file(server.config, read_file(server.config) + "\nsignal_action exit\n")
+        server.start()
+        client = god(server)
+        client.run("think started")  # The log is not being written any more
+        server.process.send_signal(getattr(signal, name))
+        server.process.wait(TIMEOUT)
+        client.close()
+        checks.check(f"{name} in the log", f"Caught signal {name}" in read_file(os.path.join(server.dir, "logs", "netmush.log")))
 
 
 def test_whole_commands(new_server, checks):
@@ -3183,6 +3220,11 @@ def test_module_flatfiles(new_server, checks):
     checks.check("--modules skip", content(server) == (False, False, True), repr(content(server)))
     server.stop()
     checks.check("--modules force: damaged file refused", server.refuses_to_start(["--load-flatfile", os.path.join(source.dir, "changed", names[0]), "--modules", "force"]))
+    other = new_server("unloaded", start=False)
+    write_file(other.config, re.sub(r"(?m)^module\s+mail$", "", read_file(other.config)))
+    other.start(["--load-flatfile", os.path.join(source.dir, "good", names[0])])
+    checks.check("module that is not loaded: named in the log", re.search(r"Not loaded: \S+netmush_mod_mail\.FLAT", read_file(os.path.join(other.dir, "logs", "netmush.log"))))
+    other.stop()
     path = put("pipe", {names[1]: None})
     os.mkfifo(os.path.join(source.dir, "pipe", names[1]))
     checks.check("a pipe instead of a file: refused", server.refuses_to_start(["--load-flatfile", path]))
@@ -6584,6 +6626,7 @@ TESTS = {
     "groupedcommits": test_grouped_commits,
     "savedobjects": test_saved_objects,
     "savedmodules": test_saved_modules,
+    "smalldefects": test_small_defects,
     "wholecommands": test_whole_commands,
     "commandanswers": test_command_answers,
     "channeladmin": test_channel_admin,

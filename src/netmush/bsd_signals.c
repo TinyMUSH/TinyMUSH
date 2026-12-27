@@ -55,6 +55,40 @@ static inline void _bsd_signal_log(const char *signame);
 static void _bsd_crash_timer(bool stop);
 
 /**
+ * @brief Name of a signal that the handler logs. Their numbers depend on the system.
+ */
+static const char *signal_name(int sig)
+{
+	switch (sig)
+	{
+	case SIGILL:
+		return "SIGILL";
+	case SIGFPE:
+		return "SIGFPE";
+	case SIGSEGV:
+		return "SIGSEGV";
+	case SIGTRAP:
+		return "SIGTRAP";
+	case SIGABRT:
+		return "SIGABRT";
+#ifdef SIGEMT
+	case SIGEMT:
+		return "SIGEMT";
+#endif
+#ifdef SIGBUS
+	case SIGBUS:
+		return "SIGBUS";
+#endif
+#ifdef SIGSYS
+	case SIGSYS:
+		return "SIGSYS";
+#endif
+	default:
+		return "unknown";
+	}
+}
+
+/**
  * @brief Signal handler function for system signals
  *
  * Processes various system signals and coordinates appropriate server responses.
@@ -72,7 +106,6 @@ static void _bsd_crash_timer(bool stop);
  */
 static void _bsd_signal_handler(int sig)
 {
-	const char *signames[] = {"SIGZERO", "SIGHUP", "SIGINT", "SIGQUIT", "SIGILL", "SIGTRAP", "SIGABRT", "SIGEMT", "SIGFPE", "SIGKILL", "SIGBUS", "SIGSEGV", "SIGSYS", "SIGPIPE", "SIGALRM", "SIGTERM", "SIGURG", "SIGSTOP", "SIGTSTP", "SIGCONT", "SIGCHLD", "SIGTTIN", "SIGTTOU", "SIGIO", "SIGXCPU", "SIGXFSZ", "SIGVTALRM", "SIGPROF", "SIGWINCH", "SIGLOST", "SIGUSR1", "SIGUSR2"};
 	int i = 0;
 	pid_t child = 0;
 	int saved_errno = errno;
@@ -137,9 +170,6 @@ static void _bsd_signal_handler(int sig)
 	case SIGFPE:
 	case SIGSEGV:
 	case SIGTRAP:
-#ifdef SIGXFSZ
-	case SIGXFSZ:
-#endif
 #ifdef SIGEMT
 	case SIGEMT:
 #endif
@@ -153,12 +183,12 @@ static void _bsd_signal_handler(int sig)
 		_bsd_crash_timer(mushconf.sig_action == SA_EXIT);
 		__xtree_repair();
 		bsd_dns_queue_remove();
-		_bsd_signal_log(signames[sig]);
+		_bsd_signal_log(signal_name(sig));
 		bsd_status_report();
 
 		if (mushconf.sig_action != SA_EXIT)
 		{
-			raw_broadcast(0, "GAME: Fatal signal %s caught, restarting with previous database.", signames[sig]);
+			raw_broadcast(0, "GAME: Fatal signal %s caught, restarting with previous database.", signal_name(sig));
 			/* Not good, Don't sync, restart using older db. */
 			al_store(); /* Persist any in-memory attribute list before crash dump */
 			dump_database_internal(DUMP_DB_CRASH);
@@ -203,7 +233,7 @@ static void _bsd_signal_handler(int sig)
 		_bsd_crash_timer(true);
 		__xtree_repair();
 		bsd_dns_queue_remove();
-		_bsd_signal_log(signames[sig]);
+		_bsd_signal_log(signal_name(sig));
 		bsd_status_report();
 		_bsd_signal_disable();
 		log_write_raw(1, "ABORT! bsd.c, SIGABRT received.\n");
@@ -318,6 +348,10 @@ void _bsd_signal_setup(void)
 	/* Setup for SIG_IGN */
 	sa.sa_handler = SIG_IGN;
 	sigaction(SIGPIPE, &sa, NULL);
+#ifdef SIGXFSZ
+	/* A file at the limit of its size: the write fails, as when the disk is full */
+	sigaction(SIGXFSZ, &sa, NULL);
+#endif
 
 	/* Restore handler for remaining signals */
 	sa.sa_handler = _bsd_signal_handler;
@@ -337,9 +371,6 @@ void _bsd_signal_setup(void)
 	sigaction(SIGILL, &sa, NULL);
 	sigaction(SIGSEGV, &sa, NULL);
 	sigaction(SIGABRT, &sa, NULL);
-#ifdef SIGFSZ
-	sigaction(SIGXFSZ, &sa, NULL);
-#endif
 #ifdef SIGEMT
 	sigaction(SIGEMT, &sa, NULL);
 #endif
