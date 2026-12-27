@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1182.
+Last review: December 27, 2026, for v4.0.0.1198.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.1175, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.1182, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -37,9 +37,22 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
+### v4.0.0.1198
+- `--load-flatfile` replaces the whole database. The attributes that were written after the backup stayed on the restored objects, and a new object could get the description or the lock of an old one. `--mindb` had the same problem.
+- `@dump` commits what it wrote with LMDB. A server that was killed just after its answer lost the last objects.
+- `@attribute/rename` and `@attribute/delete` are saved: the old name was back after a restart. If an attribute was created again with the name of a deleted one, its new texts were lost.
+- An exit that is teleported to the room where it is no longer hides the other exits of this room.
+- `@dump/flatfile` keeps the last flatfile if the new one cannot be written, for example on a full disk, and the log says it. `dbconvert` ends with an error.
+- `@dbck` repairs contents lists that never end, or that name the objects of each other. It never ended, or crashed.
+- The forward list and the property directory of a clone work at once, and `@clone` checks the rights on their objects.
+- `zone_recursion_limit` counts all the zones that are checked for control. With 0, the server crashed.
+- A database or a flatfile whose last attributes were deleted, or whose `next-attribute` is high, no longer crashes the server and `dbconvert`.
+- The damaged record of an object is ignored, without reading outside of it.
+- With GDBM, the changes of attributes are written together every `db_commit_interval` seconds, as with LMDB. On a test server, 2000 attributes take 0.1 second instead of 9, and 300 `@create` take at most 1 second, instead of 5.
+- On Arm processors, numbers are shown with the same precision as on Intel: `pi()` had 32 digits.
+
 ### v4.0.0.1182
-- `@pemit/list` works with objects that are created while it runs.
-- `examine/pretty` and `@decompile/pretty` take no more time when a text has many braces.
+- **Security: any player who can build could crash or block the server** ([GHSA-6pf3-rfpc-2fhr](https://github.com/TinyMUSH/TinyMUSH/security/advisories/GHSA-6pf3-rfpc-2fhr)), with `@pemit/list` or `pemit()` and objects that are created while it runs, or with `examine/pretty` and `@decompile/pretty` on a text with many braces.
 - `examine/pairs` shows the parenthesis that is never closed in red, as in TinyMUSH 3. It showed pieces of color codes.
 - `@toad` frees all the aliases of the player. They stayed taken until the next restart, and the money of the player could come back.
 - `@oemit` on an exit that leads home does nothing, and a room that runs `@dig/teleport` stays where it is.
