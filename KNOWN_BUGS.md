@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1104.
+Last review: December 27, 2026, for v4.0.0.1108.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.1093, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.1104, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -37,9 +37,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
+### v4.0.0.1108
+- **The game goes on while the server checks a password.** Each check takes about 50 milliseconds: many wrong passwords slowed down the game for everyone. The addresses take turns, so that one of them cannot delay the others. On macOS, the game still waits.
+
 ### v4.0.0.1104
-- The lines that wait for their turn only take the memory that they need.
-- The server answers the first 64 Telnet options of a connection, and no longer writes the others in its log.
+- **Security: a visitor without an account could use all the memory of the server, or fill its disk** ([GHSA-ghjx-658j-qxpv](https://github.com/TinyMUSH/TinyMUSH/security/advisories/GHSA-ghjx-658j-qxpv)). The lines that wait for their turn now only take the memory that they need. The server answers the first 64 Telnet options of a connection, and no longer writes the others in its log.
 - A Telnet option that comes in several parts no longer leaves a letter in the next command.
 
 ### v4.0.0.1100

@@ -183,6 +183,8 @@ Then (v4.0.0.1100, branch `fix/small-defects-3`, test `smalldefects`): `round()`
 
 Check of what happens before the login (v4.0.0.1104, branch `fix/before-login`, test `visitors`): waiting lines, Telnet options, refused addresses, many or slow visitors.
 
+Then (v4.0.0.1108, branch `feature/password-thread`, test `logins`): a thread hashes the passwords of the players who log in (`login_thread.c`). To do: `create`, `@password` and the guests still hash in the main loop.
+
 ## Leave as it is, unless there is a need
 
 - `nametabs.c`: mostly tables.
