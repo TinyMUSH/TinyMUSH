@@ -29,6 +29,7 @@ Tests:
     lockorigin   %@ in a lock that uses the lock of another object
     readyentries @halt/pid and @wait/pid with entries that are ready to run
     queueedges   a full queue, times with a fraction, @kick from the queue, @timecheck
+    refusedlogins  a closed or full game, guests refused, and settings that make no sense
     fulloutput   a long output arrives whole
     rawmemory    @list raw_memory: its order and its totals
     signalinlog  a crash while the server writes its log
@@ -1820,6 +1821,82 @@ def test_queue_edges(new_server, checks):
     text = wizard.run("@timecheck")
     match = re.search(r"using (\d+) msecs", text)
     checks.check("@timecheck counts each command once", match and int(match.group(1)) < 1500, text)
+
+
+def test_refused_logins(new_server, checks):
+    """What a visitor gets when the logins are disabled, the game full or the guests refused, and the names of the guests."""
+    server = new_server("refusedlogins", start=False)
+    config = read_file(server.config)
+
+    def restart(extra):
+        write_file(server.config, f"{config}\n{extra}\n")
+        server.start()
+        return god(server)
+
+    def visitor(line):
+        with socket.create_connection(("127.0.0.1", server.port), TIMEOUT) as sock:
+            sock.settimeout(5)
+            sock.sendall(f"{line}\r\n".encode())
+            text = b""
+
+            try:
+                while part := sock.recv(4096):
+                    text += part
+            except (TimeoutError, ConnectionResetError):
+                pass
+
+            return text.decode(errors="replace")
+
+    def no_crash(name):
+        checks.check(name, "Caught signal SIG" not in read_file(os.path.join(server.dir, "logs", "netmush.log")), "the server crashed")
+
+    wizard = restart("max_players 2")
+
+    # The first number is taken by a player who is not a guest
+    wizard.run("@pcreate Model=Same12-pass")
+    wizard.run("@pcreate Guest1=Same12-pass")
+    wizard.run("@admin guest_char_num=#2")
+    guest = Client(server, ("guest", "guest"))
+    found = guest.run("think <[name(me)]>")
+    checks.check("a player with the name of a guest", "<Guest2>" in found, found)
+
+    visitor("create Joe Same12-pass")
+    checks.check("create when the game is full", "#-1" in wizard.run("think [pmatch(*Joe)]"))
+    visitor("connect Model Same12-pass")
+    no_crash("the game is full")
+    wizard.run("@admin full_motd_message=Come back later")
+    checks.check("the message of a full game", "Come back later" in visitor("connect Model Same12-pass"))
+    guest.close()
+    wizard.run("@admin max_players=-1")
+
+    wizard.run("@disable logins")
+    visitor("connect Model Same12-pass")
+    visitor("create Jim Same12-pass")
+    no_crash("the logins are disabled")
+    wizard.run("@admin down_motd_message=Closed today")
+    checks.check("the message of a closed game", "Closed today" in visitor("create Jim Same12-pass"))
+    wizard.close()
+    server.stop()
+
+    wizard = restart("guest_char_num 2\nguest_site 127.0.0.0/8")
+    visitor("connect guest guest")
+    no_crash("a site without guests")
+
+    # Settings that only #1 can change
+    for value in ("mod_mail_init", "!mod_mail_init", "!mod_mail_init"):
+        wizard.run(f"@admin function_access=add {value}")
+
+    no_crash("the same function of a module removed twice")
+    wizard.run("@admin site_chars=-5")
+    checks.check("a negative site_chars", "Wizard" in wizard.run("WHO"))
+    wizard.run("@set *Model=fixed")
+    wizard.run("@force *Model=home")
+    no_crash("fixed_home_message does not exist by default")
+    wizard.close()
+    server.stop()
+
+    wizard = restart("output_block_size 1")
+    checks.check("a block of output that is too small", "abc" in wizard.run("think abc"))
 
 
 def test_full_output(new_server, checks):
@@ -7289,6 +7366,7 @@ TESTS = {
     "lockorigin": test_lock_origin,
     "readyentries": test_ready_entries,
     "queueedges": test_queue_edges,
+    "refusedlogins": test_refused_logins,
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
     "signalinlog": test_signal_in_log,

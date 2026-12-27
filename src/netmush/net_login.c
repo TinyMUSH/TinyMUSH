@@ -591,7 +591,8 @@ static void failconn(const char *logcode, const char *logtype, const char *logre
 
 	fcache_dump(d, filecache);
 
-	if (*motd_msg)
+	/* These messages do not exist by default */
+	if (motd_msg && *motd_msg)
 	{
 		queue_string(d, NULL, motd_msg);
 		queue_write(d, "\r\n", 2);
@@ -829,7 +830,7 @@ int check_connect(DESC *d, char *msg)
 
 		if (mushconf.max_players < 0)
 		{
-			nplayers = mushconf.max_players;
+			nplayers = mushconf.max_players - 1;
 		}
 		else
 		{
@@ -841,7 +842,7 @@ int check_connect(DESC *d, char *msg)
 					nplayers++;
 		}
 
-		if (nplayers > mushconf.max_players)
+		if (nplayers >= mushconf.max_players)
 		{
 			/*
 			 * Too many players on, reject the attempt

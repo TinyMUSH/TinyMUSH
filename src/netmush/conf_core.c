@@ -746,7 +746,8 @@ static bool _cf_modify_xfuncs(char *fn_name, int (*fn_ptr)(dbref), EXTFUNCS **xf
 
 		for (i = 0; i < xfp->num_funcs; i++)
 		{
-			if (!strcmp(xfp->ext_funcs[i]->fn_name, fn_name))
+			/* A function that was removed leaves an empty place */
+			if (xfp->ext_funcs[i] && !strcmp(xfp->ext_funcs[i]->fn_name, fn_name))
 			{
 				xfp->ext_funcs[i] = NULL;
 				return true;
