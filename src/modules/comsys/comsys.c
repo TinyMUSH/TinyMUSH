@@ -417,7 +417,7 @@ static void com_message(CHANNEL *chp, char *msg, dbref cause)
                         safe_name(cause, msg_ns, &mp);
                         XSAFELBCHR('(', msg_ns, &mp);
                         XSAFELBCHR('#', msg_ns, &mp);
-                        XSAFELTOS(msg_ns, &mp, cause, LBUF_SIZE);
+                        XSAFELTOS(msg_ns, &mp, cause, LBUF_SIZE - 1);
                         XSAFELBCHR(')', msg_ns, &mp);
 
                         if (Good_obj(cause) && cause != Owner(cause))
@@ -429,12 +429,12 @@ static void com_message(CHANNEL *chp, char *msg, dbref cause)
 
                         if (cause != mushstate.curr_enactor)
                         {
-                            XSAFESTRCAT(msg_ns, &mp, "<-(#", LBUF_SIZE);
-                            XSAFELTOS(msg_ns, &mp, cause, LBUF_SIZE);
+                            XSAFELBSTR("<-(#", msg_ns, &mp);
+                            XSAFELTOS(msg_ns, &mp, cause, LBUF_SIZE - 1);
                             XSAFELBCHR(')', msg_ns, &mp);
                         }
 
-                        XSAFESTRCAT(msg_ns, &mp, "] ", LBUF_SIZE);
+                        XSAFELBSTR("] ", msg_ns, &mp);
                         XSAFELBSTR(msg, msg_ns, &mp);
                     }
 

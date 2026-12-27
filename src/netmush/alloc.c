@@ -20,6 +20,7 @@
 
 #include <signal.h>
 #include <stdatomic.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -73,35 +74,24 @@ static inline void xlogalloc(int log_level, const char *subsys, const char *even
 	}
 }
 
+/** malloc() already gives this alignment. It is faster than aligned_alloc(), and realloc() keeps it. */
+#define XMALLOC_IS_ALIGNED (MEMTRACK_ALIGNMENT <= _Alignof(max_align_t))
+
 /**
- * @brief Allocate aligned memory for MEMTRACK structure
- *
- * Uses C11 aligned_alloc if available, otherwise uses posix_memalign or malloc.
- * Ensures MEMTRACK structures are properly aligned for optimal cache performance.
+ * @brief Allocate the memory of a tracked block, not initialized
  *
  * @param size Total size to allocate (including MEMTRACK header and magic)
  * @return void* Pointer to aligned memory, or NULL on failure
  */
 static inline void *__xalloc_aligned(size_t size)
 {
-	void *ptr = NULL;
-
-#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
-	// C11 aligned_alloc requires size to be a multiple of alignment
-	size_t aligned_size = ((size + MEMTRACK_ALIGNMENT - 1) / MEMTRACK_ALIGNMENT) * MEMTRACK_ALIGNMENT;
-	ptr = aligned_alloc(MEMTRACK_ALIGNMENT, aligned_size);
-#elif defined(_POSIX_C_SOURCE) && _POSIX_C_SOURCE >= 200112L
-	// POSIX posix_memalign
-	if (posix_memalign(&ptr, MEMTRACK_ALIGNMENT, size) != 0)
+	if (XMALLOC_IS_ALIGNED)
 	{
-		ptr = NULL;
+		return malloc(size);
 	}
-#else
-	// Fallback to regular malloc - compiler will align MEMTRACK due to __attribute__((aligned(16)))
-	ptr = malloc(size);
-#endif
 
-	return ptr;
+	// aligned_alloc() requires size to be a multiple of alignment
+	return aligned_alloc(MEMTRACK_ALIGNMENT, ((size + MEMTRACK_ALIGNMENT - 1) / MEMTRACK_ALIGNMENT) * MEMTRACK_ALIGNMENT);
 }
 
 /**
@@ -133,6 +123,9 @@ static inline bool __xmagic_ok(const MEMTRACK *mtrk)
  * than its children, and priorities look random. The list of mushstate.raw_allocs has the same blocks.
  */
 static MEMTRACK *__xtree = NULL;
+
+/** The last block that __xfind() found. Most calls look for the same one as before, such as a buffer that a function fills. */
+static MEMTRACK *__xlast = NULL;
 
 /** The tree is being changed: a signal handler cannot use it before __xtree_repair(). */
 static volatile sig_atomic_t __xtree_busy = 0;
@@ -215,6 +208,11 @@ static void __xuntrack(MEMTRACK *mtrk)
 	__xtree_busy = 1;
 	atomic_signal_fence(memory_order_seq_cst);
 
+	if (__xlast == mtrk)
+	{
+		__xlast = NULL;
+	}
+
 	if (mtrk->prev)
 	{
 		mtrk->prev->next = mtrk->next;
@@ -272,12 +270,56 @@ void __xtree_repair(void)
 	}
 
 	__xtree = NULL;
+	__xlast = NULL;
 
 	for (MEMTRACK *mtrk = mushstate.raw_allocs; mtrk; prev = mtrk, mtrk = mtrk->next)
 	{
 		mtrk->prev = prev;
 		__xtree_add(mtrk);
 	}
+}
+
+/** @brief Fill the header of a new block, and track it. */
+static void *__xregister(MEMTRACK *mtrk, size_t size, const char *file, int line, const char *function, const char *var)
+{
+	mtrk->bptr = (void *)((char *)mtrk + sizeof(MEMTRACK));
+	mtrk->size = size;
+	mtrk->file = file;
+	mtrk->line = line;
+	mtrk->function = function;
+	mtrk->var = var;
+	mtrk->magic = (char *)mtrk->bptr + size;
+	__xmagic_set(mtrk);
+	__xtrack(mtrk);
+	xlogalloc(LOG_MALLOC, "MEM", "TRACE", "%s[%d]%s:%s Alloc %zu bytes", mtrk->file, mtrk->line, mtrk->function, mtrk->var, mtrk->size);
+	return mtrk->bptr;
+}
+
+/** @brief Allocate a block for a caller that fills it: its memory is not set to zero. */
+static void *__xalloc_raw(size_t size, const char *file, int line, const char *function, const char *var)
+{
+	MEMTRACK *mtrk = NULL;
+
+	if (size == 0 || size > SIZE_MAX / 2)
+	{
+		return NULL;
+	}
+
+	if (!var)
+	{
+		return malloc(size);
+	}
+
+	mtrk = (MEMTRACK *)__xalloc_aligned(size + sizeof(MEMTRACK) + sizeof(uint64_t));
+	return mtrk ? __xregister(mtrk, size, file, line, function, var) : NULL;
+}
+
+/** @brief Number of bytes from a pointer to the end of its block, or SIZE_MAX if it is not tracked. */
+static inline size_t __xspace(const void *ptr)
+{
+	const MEMTRACK *mtrk = __xfind((void *)ptr);
+
+	return mtrk ? (size_t)(mtrk->magic - (const char *)ptr) : SIZE_MAX;
 }
 
 /**
@@ -307,40 +349,9 @@ void __xtree_repair(void)
  */
 void *__xmalloc(size_t size, const char *file, int line, const char *function, const char *var)
 {
-	if (size > 0)
-	{
-		if (var)
-		{
-			MEMTRACK *mtrk = NULL;
-			size_t total_size = size + sizeof(MEMTRACK) + sizeof(uint64_t);
+	void *ptr = __xalloc_raw(size, file, line, function, var);
 
-			// Use aligned allocation for MEMTRACK structure
-			mtrk = (MEMTRACK *)__xalloc_aligned(total_size);
-
-			if (mtrk)
-			{
-				// Zero-initialize the allocated memory
-				memset(mtrk, 0, total_size);
-
-				mtrk->bptr = (void *)((char *)mtrk + sizeof(MEMTRACK));
-				mtrk->size = size;
-				mtrk->file = file;
-				mtrk->line = line;
-				mtrk->function = function;
-				mtrk->var = var;
-				mtrk->magic = (char *)mtrk->bptr + size;
-				__xtrack(mtrk);
-				__xmagic_set(mtrk);
-				xlogalloc(LOG_MALLOC, "MEM", "TRACE", "%s[%d]%s:%s Alloc %ld bytes", mtrk->file, mtrk->line, mtrk->function, mtrk->var, mtrk->size);
-				return mtrk->bptr;
-			}
-		}
-		else
-		{
-			return calloc(size, sizeof(char));
-		}
-	}
-	return NULL;
+	return ptr ? memset(ptr, 0, size) : NULL;
 }
 
 /**
@@ -389,7 +400,7 @@ void *__xcalloc(size_t nmemb, size_t size, const char *file, int line, const cha
  *
  * The __xrealloc() function changes the size of the memory block pointed to by ptr to size bytes.  The
  * contents will be unchanged in the range from the start of the region up to the minimum of the old and
- * new sizes.  If the new size is larger than the old size, the added memory  will not be initialized.
+ * new sizes.  If the new size is larger than the old size, the added memory is set to zero.
  * If ptr is NULL, then the call is equivalent to malloc(size), for all values of size; if size is equal
  * to zero, and ptr is not NULL, then the call is equivalent to free(ptr).  Unless ptr is NULL, it must
  * have been returned by an earlier call to malloc(), calloc(), or realloc().  If the area pointed to was
@@ -412,49 +423,66 @@ void *__xcalloc(size_t nmemb, size_t size, const char *file, int line, const cha
  */
 void *__xrealloc(void *ptr, size_t size, const char *file, int line, const char *function, const char *var)
 {
-	if (size > 0)
-	{
-		void *nptr = NULL;
-		MEMTRACK *mtrk = NULL;
+	MEMTRACK *mtrk = NULL, *resized = NULL;
+	size_t before = 0;
+	void *nptr = NULL;
 
-		if (var)
+	if (size == 0)
+	{
+		__xfree(ptr);
+		return NULL;
+	}
+
+	if (!ptr)
+	{
+		return __xmalloc(size, file, line, function, var);
+	}
+
+	if ((mtrk = __xfind(ptr)) == NULL)
+	{
+		// Not tracked: it stays so
+		return realloc(ptr, size);
+	}
+
+	before = mtrk->size;
+
+	if (size > SIZE_MAX / 2)
+	{
+		return NULL;
+	}
+
+	if (XMALLOC_IS_ALIGNED && var && ptr == mtrk->bptr)
+	{
+		// The block can move: nothing may point to it meanwhile
+		__xuntrack(mtrk);
+
+		if ((resized = (MEMTRACK *)realloc(mtrk, size + sizeof(MEMTRACK) + sizeof(uint64_t))) == NULL)
 		{
-			nptr = __xmalloc(size, file, line, function, var);
-			if (ptr)
-			{
-				mtrk = __xfind(ptr);
-				if (mtrk)
-				{
-					if (mtrk->size < size)
-					{
-						memmove(nptr, ptr, mtrk->size);
-					}
-					else
-					{
-						memmove(nptr, ptr, size);
-					}
-				}
-				else
-				{
-					memmove(nptr, ptr, size);
-				}
-				__xfree(ptr);
-			}
-			ptr = nptr;
+			__xtrack(mtrk);
+			return NULL;
 		}
-		else
-		{
-			nptr = realloc(ptr, size);
-			ptr = nptr;
-		}
+
+		nptr = __xregister(resized, size, file, line, function, var);
 	}
 	else
 	{
+		before = __xspace(ptr);
+
+		if ((nptr = __xalloc_raw(size, file, line, function, var)) == NULL)
+		{
+			return NULL;
+		}
+
+		memcpy(nptr, ptr, before < size ? before : size);
 		__xfree(ptr);
-		ptr = NULL;
 	}
 
-	return ptr;
+	if (size > before)
+	{
+		memset((char *)nptr + before, 0, size - before);
+	}
+
+	return nptr;
 }
 
 /**
@@ -472,7 +500,14 @@ void *__xrealloc(void *ptr, size_t size, const char *file, int line, const char 
  */
 MEMTRACK *__xfind(void *ptr)
 {
-	MEMTRACK *node = __xtree, *found = NULL;
+	MEMTRACK *node = __xtree, *found = __xlast;
+
+	if (found && (uintptr_t)ptr >= (uintptr_t)found->bptr && (uintptr_t)ptr < (uintptr_t)found->magic)
+	{
+		return found;
+	}
+
+	found = NULL;
 
 	// The last block that starts before the pointer is the only one that can hold it
 	while (node)
@@ -488,7 +523,13 @@ MEMTRACK *__xfind(void *ptr)
 		}
 	}
 
-	return (found && ((uintptr_t)ptr < (uintptr_t)found->magic)) ? found : NULL;
+	if (!found || (uintptr_t)ptr >= (uintptr_t)found->magic)
+	{
+		return NULL;
+	}
+
+	__xlast = found;
+	return found;
 }
 
 /**
@@ -563,39 +604,12 @@ int __xfree(void *ptr)
  */
 char *__xasprintf(const char *file, int line, const char *function, const char *var, const char *format, ...)
 {
-	int size = 0;
 	char *str = NULL;
 	va_list ap;
 
 	va_start(ap, format);
-	size = vsnprintf(str, size, format, ap);
+	str = __xavsprintf(file, line, function, var, format, ap);
 	va_end(ap);
-
-	if (size > 0)
-	{
-		size++;
-		if (var)
-		{
-			str = (char *)__xmalloc(size, file, line, function, var);
-		}
-		else
-		{
-			str = (char *)calloc(size, sizeof(char));
-		}
-
-		if (str)
-		{
-			va_start(ap, format);
-			size = vsnprintf(str, size, format, ap);
-			va_end(ap);
-
-			if (size < 0)
-			{
-				__xfree(str);
-				str = NULL;
-			}
-		}
-	}
 
 	return str;
 }
@@ -619,39 +633,28 @@ char *__xasprintf(const char *file, int line, const char *function, const char *
  */
 char *__xavsprintf(const char *file, int line, const char *function, const char *var, const char *format, va_list va)
 {
-	int size = 0;
+	char buffer[256]; // Most texts are short: format them only once
 	char *str = NULL;
+	int size = 0;
 	va_list ap;
 
 	va_copy(ap, va);
-	size = vsnprintf(str, size, format, ap);
+	size = vsnprintf(buffer, sizeof(buffer), format, ap);
 	va_end(ap);
 
-	if (size > 0)
+	if (size < 0 || (str = (char *)__xalloc_raw((size_t)size + 1, file, line, function, var)) == NULL)
 	{
-		size++;
-		if (var)
-		{
-			str = (char *)__xmalloc(size, file, line, function, var);
-		}
-		else
-		{
-			str = (char *)calloc(size, sizeof(char));
-		}
-
-		if (str)
-		{
-			va_copy(ap, va);
-			size = vsnprintf(str, size, format, ap);
-			va_end(ap);
-
-			if (size < 0)
-			{
-				__xfree(str);
-				str = NULL;
-			}
-		}
+		return NULL;
 	}
+
+	if ((size_t)size < sizeof(buffer))
+	{
+		return memcpy(str, buffer, (size_t)size + 1);
+	}
+
+	va_copy(ap, va);
+	vsnprintf(str, (size_t)size + 1, format, ap);
+	va_end(ap);
 
 	return str;
 }
@@ -692,50 +695,27 @@ int __xsprintf(char *str, const char *format, ...)
  */
 int __xvsprintf(char *str, const char *format, va_list ap)
 {
+	size_t space = 0;
 	int size = 0;
+	va_list vp;
 
-	if (str)
+	if (!str)
 	{
-		va_list vp;
-		va_copy(vp, ap);
-		size = vsnprintf(str, size, format, vp);
-		va_end(vp);
-
-		if (size > 0)
-		{
-			size++;
-			va_copy(vp, ap);
-			MEMTRACK *mtrk = __xfind(str);
-			if (mtrk)
-			{
-				/* Return what is written, not what the text needs: callers move their pointer by this length */
-				ptrdiff_t space = (char *)mtrk->magic - str;
-
-				if (space <= 0)
-				{
-					size = 0;
-				}
-				else
-				{
-					if (size > space)
-					{
-						size = (int)space;
-					}
-
-					vsnprintf(str, size, format, vp);
-					size--;
-				}
-			}
-			else
-			{
-				size = vsprintf(str, format, vp);
-			}
-
-			va_end(vp);
-		}
+		return 0;
 	}
 
-	return size;
+	space = __xspace(str);
+	va_copy(vp, ap);
+	size = (space == SIZE_MAX) ? vsprintf(str, format, vp) : vsnprintf(str, space, format, vp);
+	va_end(vp);
+
+	if (size < 0)
+	{
+		return 0;
+	}
+
+	/* Return what is written, not what the text needs: callers move their pointer by this length */
+	return ((size_t)size < space) ? size : (int)(space - 1);
 }
 
 /**
@@ -863,20 +843,10 @@ char *__xsafesprintf(char *buff, char **bufp, const char *format, ...)
  */
 char *__xstrdup(const char *s, const char *file, int line, const char *function, const char *var)
 {
-	char *r = NULL;
+	size_t size = s ? strlen(s) + 1 : 0;
+	char *r = (char *)__xalloc_raw(size, file, line, function, var);
 
-	if (s)
-	{
-		size_t l = strlen(s);
-		r = (char *)__xmalloc(l + 1, file, line, function, var);
-		if (r)
-		{
-			strncpy(r, s, l);
-			r[l] = '\0'; // Ensure null termination
-		}
-	}
-
-	return (r);
+	return r ? memcpy(r, s, size) : NULL;
 }
 
 /**
@@ -898,16 +868,16 @@ char *__xstrdup(const char *s, const char *file, int line, const char *function,
  */
 char *__xstrndup(const char *s, size_t n, const char *file, int line, const char *function, const char *var)
 {
-	char *r = NULL;
+	size_t size = s ? strnlen(s, n) : 0;
+	char *r = s ? (char *)__xalloc_raw(size + 1, file, line, function, var) : NULL;
 
-	if (s)
+	if (r)
 	{
-		r = (char *)__xmalloc(n + 1, file, line, function, var);
-		strncpy(r, s, n);
-		*(r + n) = 0x00;
+		memcpy(r, s, size);
+		r[size] = '\0';
 	}
 
-	return (r);
+	return r;
 }
 
 /**
@@ -924,30 +894,18 @@ char *__xstrndup(const char *s, size_t n, const char *file, int line, const char
  */
 char *__xstpcpy(char *dest, const char *src)
 {
-	char *ptr = NULL;
+	size_t size = 0, space = 0;
 
-	if (dest)
+	if (!dest)
 	{
-		size_t size = strlen(src);
-		MEMTRACK *mtrk = __xfind(dest);
-
-		if (mtrk)
-		{
-			if (dest + size < ((char *)mtrk->magic))
-			{
-				ptr = stpcpy(dest, src);
-			}
-			else
-			{
-				ptr = strncpy(dest, src, ((char *)mtrk->magic) - dest) + size;
-			}
-		}
-		else
-		{
-			ptr = stpcpy(dest, src);
-		}
+		return NULL;
 	}
-	return ptr;
+
+	space = __xspace(dest);
+	size = strnlen(src, space - 1);
+	memmove(dest, src, size);
+	dest[size] = '\0';
+	return dest + size;
 }
 
 /**
@@ -962,25 +920,12 @@ char *__xstpcpy(char *dest, const char *src)
  */
 char *__xstrcat(char *dest, const char *src)
 {
-	char *ptr = NULL;
-
 	if (dest)
 	{
-		MEMTRACK *mtrk = __xfind(dest);
-		if (mtrk)
-		{
-			size_t size = ((char *)mtrk->magic) - (dest + strlen(dest));
-			if (size > 0)
-			{
-				ptr = strncat(dest, src, size);
-			}
-		}
-		else
-		{
-			ptr = strcat(dest, src);
-		}
+		__xstpcpy(dest + strlen(dest), src);
 	}
-	return ptr;
+
+	return dest;
 }
 
 /**
@@ -997,29 +942,16 @@ char *__xstrcat(char *dest, const char *src)
  */
 char *__xstrncat(char *dest, const char *src, size_t n)
 {
-	char *ptr = NULL;
-
 	if (dest)
 	{
-		MEMTRACK *mtrk = __xfind(dest);
-		if (mtrk)
-		{
-			size_t size = ((char *)mtrk->magic) - (dest + strlen(dest));
-			if (size > n)
-			{
-				size = n;
-			}
-			if (size > 0)
-			{
-				ptr = strncat(dest, src, size);
-			}
-		}
-		else
-		{
-			ptr = strncat(dest, src, n);
-		}
+		char *end = dest + strlen(dest);
+		size_t space = __xspace(end), size = strnlen(src, (n < space) ? n : space - 1);
+
+		memmove(end, src, size);
+		end[size] = '\0';
 	}
-	return ptr;
+
+	return dest;
 }
 
 /**
@@ -1034,24 +966,7 @@ char *__xstrncat(char *dest, const char *src, size_t n)
  */
 char *__xstrccat(char *dest, const char src)
 {
-	char *ptr = NULL;
-
-	if (dest)
-	{
-		MEMTRACK *mtrk = __xfind(dest);
-		ptr = dest + strlen(dest);
-		if (mtrk)
-		{
-			size_t size = ((char *)mtrk->magic) - (dest + strlen(dest));
-			if (size < 2)
-			{
-				return ptr;
-			}
-		}
-		*(ptr++) = src;
-		*(ptr) = 0x0;
-	}
-	return ptr;
+	return __xstrnccat(dest, src, SIZE_MAX);
 }
 
 /**
@@ -1068,27 +983,22 @@ char *__xstrccat(char *dest, const char src)
  */
 char *__xstrnccat(char *dest, const char src, size_t n)
 {
-	char *ptr = NULL;
+	size_t size = 0;
 
-	if (dest)
+	if (!dest)
 	{
-		MEMTRACK *mtrk = __xfind(dest);
-		ptr = dest + strlen(dest);
-		if (mtrk)
-		{
-			size_t size = ((char *)mtrk->magic) - (dest + strlen(dest));
-			if (size < 2)
-			{
-				return ptr;
-			}
-		}
-		if (strlen(dest) + 1 <= n)
-		{
-			*(ptr++) = src;
-			*(ptr) = 0x0;
-		}
+		return NULL;
 	}
-	return ptr;
+
+	size = strlen(dest);
+
+	if (size < n && __xspace(dest + size) >= 2)
+	{
+		dest[size++] = src;
+		dest[size] = '\0';
+	}
+
+	return dest + size;
 }
 
 /**
@@ -1103,31 +1013,16 @@ char *__xstrnccat(char *dest, const char src, size_t n)
  */
 char *__xstrcpy(char *dest, const char *src)
 {
-	char *ptr = NULL;
-
-	if (dest)
-	{
-		MEMTRACK *mtrk = __xfind(dest);
-		if (mtrk)
-		{
-			size_t size = ((char *)mtrk->magic) - dest;
-			if (size > 0)
-			{
-				ptr = strncpy(dest, src, size);
-			}
-		}
-		else
-		{
-			ptr = strcpy(dest, src);
-		}
-	}
-	return ptr;
+	__xstpcpy(dest, src);
+	return dest;
 }
 
 /**
  * @brief Tracked strncpy replacement.
  *
  * Copy at most n bytes from string src to dest, returning a pointer to dest.
+ * As strncpy(), it does not end the text if src has n characters or more. But
+ * it does not fill the rest of the n bytes with zeros.
  * For tracked allocation, make sure that the destination buffer does not
  * overrun.
  *
@@ -1138,33 +1033,35 @@ char *__xstrcpy(char *dest, const char *src)
  */
 char *__xstrncpy(char *dest, const char *src, size_t n)
 {
-	char *ptr = NULL;
+	size_t size = 0, space = 0;
 
-	if (src)
+	if (!src || !dest)
 	{
-		if (dest)
-		{
-			MEMTRACK *mtrk = __xfind(dest);
-			if (mtrk)
-			{
-				size_t size = ((char *)mtrk->magic) - dest;
-				if (n < size)
-				{
-					size = n;
-				}
-				if (size > 0)
-				{
-					ptr = strncpy(dest, src, size);
-				}
-			}
-			else
-			{
-				ptr = strncpy(dest, src, n);
-			}
-		}
+		return NULL;
 	}
 
-	return ptr;
+	space = __xspace(dest);
+
+	if (n > space)
+	{
+		// Cut, and keep the end of the text in the block
+		n = space;
+		size = strnlen(src, space - 1);
+	}
+	else
+	{
+		// The text can fill the block to its last byte: the blocks of output are full, without an end
+		size = strnlen(src, n);
+	}
+
+	memmove(dest, src, size);
+
+	if (size < n)
+	{
+		dest[size] = '\0';
+	}
+
+	return dest;
 }
 
 /**
@@ -1366,18 +1263,20 @@ void list_buftrace(dbref player)
  */
 int __xsorttrace(const void *p1, const void *p2)
 {
-	char *s1 = NULL, *s2 = NULL;
-	int r = 0;
+	const MEMTRACK *m1 = *(MEMTRACK *const *)p1, *m2 = *(MEMTRACK *const *)p2;
+	int r = strncmp(filename_only(m1->file), filename_only(m2->file), 15);
 
-	s1 = XNASPRINTF("%-15.15s %6d %-19.19s %-20.20s", filename_only((*(MEMTRACK **)p1)->file), (*(MEMTRACK **)p1)->line, (*(MEMTRACK **)p1)->function, (*(MEMTRACK **)p1)->var);
-	s2 = XNASPRINTF("%-15.15s %6d %-19.19s %-20.20s", filename_only((*(MEMTRACK **)p2)->file), (*(MEMTRACK **)p2)->line, (*(MEMTRACK **)p2)->function, (*(MEMTRACK **)p2)->var);
+	if (r == 0)
+	{
+		r = (m1->line > m2->line) - (m1->line < m2->line);
+	}
 
-	r = strcmp(s1, s2);
+	if (r == 0)
+	{
+		r = strncmp(m1->function, m2->function, 19);
+	}
 
-	free(s2);
-	free(s1);
-
-	return (r);
+	return r ? r : strncmp(m1->var, m2->var, 20);
 }
 
 /**
@@ -1394,7 +1293,7 @@ void list_rawmemory(dbref player)
 	MEMTRACK *tptr = NULL, **t_array = NULL;
 	size_t n_tags = 0, total = 0, c_tags = 0, c_total = 0, u_tags = 0;
 	size_t i = 0, j = 0;
-	char *s1 = NULL, *s2 = NULL;
+	char *s1 = NULL;
 
 	notify(player, "File              Line Function            Variable             Allocs    Bytes");
 	notify(player, "--------------- ------ ------------------- -------------------- ------ --------");
@@ -1409,7 +1308,13 @@ void list_rawmemory(dbref player)
 
 		if (n_tags > 1)
 		{
-			t_array = (MEMTRACK **)calloc(total, sizeof(MEMTRACK *));
+			t_array = (MEMTRACK **)calloc(n_tags, sizeof(MEMTRACK *));
+
+			if (!t_array)
+			{
+				notify(player, "Not enough memory to sort this list.");
+				return;
+			}
 
 			for (i = 0, tptr = mushstate.raw_allocs; tptr != NULL; i++, tptr = tptr->next)
 			{
@@ -1421,48 +1326,18 @@ void list_rawmemory(dbref player)
 			for (i = 0; i < n_tags;)
 			{
 				u_tags++;
-
+				c_tags = 0;
+				c_total = 0;
 				s1 = XNASPRINTF("%-15.15s %6d %-19.19s %-20.20s", filename_only(t_array[i]->file), t_array[i]->line, t_array[i]->function, t_array[i]->var);
-				if (t_array[i + 1] != NULL)
+
+				// The same place in the code follows
+				for (j = i; j < n_tags && !__xsorttrace(&t_array[i], &t_array[j]); j++)
 				{
-					s2 = XNASPRINTF("%-15.15s %6d %-19.19s %-20.20s", filename_only(t_array[i + 1]->file), t_array[i + 1]->line, t_array[i + 1]->function, t_array[i + 1]->var);
-				}
-				else
-				{
-					s2 = NULL;
+					c_tags++;
+					c_total += t_array[j]->size;
 				}
 
-				if ((i < n_tags - 1) && !strcmp(s1, s2))
-				{
-					free(s2);
-					c_tags = 2;
-					c_total = t_array[i]->size + t_array[i + 1]->size;
-
-					for (j = i + 2; (j < n_tags); j++)
-					{
-
-						s2 = XNASPRINTF("%-15.15s %6d %-19.19s %-20.20s", filename_only(t_array[j]->file), t_array[j]->line, t_array[j]->function, t_array[j]->var);
-
-						if (strcmp(s1, s2))
-						{
-							free(s2);
-							break;
-						}
-						free(s2);
-
-						c_tags++;
-						c_total += t_array[j]->size;
-					}
-
-					i = j;
-				}
-				else
-				{
-					free(s2);
-					c_tags = 1;
-					c_total = t_array[i]->size;
-					i++;
-				}
+				i = j;
 
 				if (c_total < 1024)
 				{
@@ -1539,6 +1414,19 @@ size_t total_rawmemory(void)
  *
  */
 
+/** @brief Number of characters that can still be added to a buffer, without the end of the text. */
+static inline size_t __xroom(const char *dest, const char *destp, size_t size)
+{
+	size_t space = __xspace(dest), used = (size_t)(destp - dest);
+
+	if (space != SIZE_MAX)
+	{
+		size = space - 1;
+	}
+
+	return (used < size) ? size - used : 0;
+}
+
 /**
  * @brief Copy a string with at most n character from src and update
  * the position pointer to the end of the destination buffer.
@@ -1553,32 +1441,33 @@ size_t total_rawmemory(void)
  */
 size_t __xsafestrncpy(char *dest, char **destp, const char *src, size_t n, size_t size)
 {
+	size_t len = 0, room = 0;
+
 	if (src)
 	{
-		if (dest)
-		{
-			if (__xfind(dest))
-			{
-				size = n < XCALSIZE(XGETSIZE(dest), dest, destp) ? n : XCALSIZE(XGETSIZE(dest), dest, destp);
-			}
-			else
-			{
-				/* For untracked (stack) buffers, compute available space from provided size
-				 * and current write position, then clamp to requested length. */
-				size = n < XCALSIZE(size, dest, destp) ? n : XCALSIZE(size, dest, destp);
-			}
-
-			if (size > 0)
-			{
-				**destp = 0;
-				strncpy(*destp, src, size);
-				*destp += size;
-				**destp = 0;
-			}
-		}
-		return ((int64_t)(strlen(src) - size)) > 0 ? ((int64_t)(strlen(src) - size)) : 0;
+		len = (n == SIZE_MAX) ? strlen(src) : strnlen(src, n);
 	}
-	return 0;
+
+	if (len == 0 || !dest)
+	{
+		return len;
+	}
+
+	room = __xroom(dest, *destp, size);
+
+	if (len < room)
+	{
+		room = len;
+	}
+
+	if (room > 0)
+	{
+		memmove(*destp, src, room);
+		*destp += room;
+		**destp = '\0';
+	}
+
+	return len - room;
 }
 
 /**
@@ -1592,25 +1481,13 @@ size_t __xsafestrncpy(char *dest, char **destp, const char *src, size_t n, size_
  */
 int __xsafestrcatchr(char *dest, char **destp, char c, size_t size)
 {
-	if (dest)
+	if (dest && __xroom(dest, *destp, size) > 0)
 	{
-		if (__xfind(dest))
-		{
-			size = XCALSIZE(XGETSIZE(dest), dest, destp);
-		}
-		else
-		{
-			size = XCALSIZE(size, dest, destp);
-		}
-		if (size > 0)
-		{
-			char *tp = *destp;
-			*tp++ = c;
-			*tp = 0;
-			*destp = tp;
-			return 0;
-		}
+		*(*destp)++ = c;
+		**destp = '\0';
+		return 0;
 	}
+
 	return 1;
 }
 
@@ -1628,32 +1505,7 @@ int __xsafestrcatchr(char *dest, char **destp, char c, size_t size)
  */
 size_t __xsafestrncat(char *dest, char **destp, const char *src, size_t n, size_t size)
 {
-	if (src)
-	{
-		if (dest)
-		{
-			if (__xfind(dest))
-			{
-				size = n < XCALSIZE(XGETSIZE(dest), dest, destp) ? n : XCALSIZE(XGETSIZE(dest), dest, destp);
-			}
-			else
-			{
-				/* For untracked (stack) buffers, compute available space from provided size
-				 * and current write position, then clamp to requested length. */
-				size = n < XCALSIZE(size, dest, destp) ? n : XCALSIZE(size, dest, destp);
-			}
-
-			if (size > 0)
-			{
-				**destp = 0;
-				strncat(*destp, src, size);
-				*destp += size;
-				**destp = 0;
-			}
-		}
-		return ((int64_t)(strlen(src) - size)) > 0 ? ((int64_t)(strlen(src) - size)) : 0;
-	}
-	return 0;
+	return __xsafestrncpy(dest, destp, src, n, size);
 }
 
 /**
@@ -1666,10 +1518,10 @@ size_t __xsafestrncat(char *dest, char **destp, const char *src, size_t n, size_
  */
 void __xsafeltos(char *dest, char **destp, long num, size_t size)
 {
-	char *buff = XLTOS(num);
+	char buff[32];
 
-	__xsafestrncat(dest, destp, buff, strlen(buff), size);
-	__xfree(buff);
+	snprintf(buff, sizeof(buff), "%ld", num);
+	__xsafestrncpy(dest, destp, buff, sizeof(buff), size);
 }
 
 /**

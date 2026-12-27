@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1118.
+Last review: December 27, 2026, for v4.0.0.1121.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. Three server tests skip a part there: macOS has only one local address, and cannot change the limits of another process.
 
 ## Fixed by Version
+
+### v4.0.0.1121
+- The server uses about 25% less processor time for the usual functions and commands, and half as much to set attributes: the memory functions no longer fill a whole buffer of 16 KB for each short text.
+- A text too long for its buffer was cut without its end, and a later addition could then write past the buffer. No command is known to do it.
 
 ### v4.0.0.1118
 - On macOS, the server uses the `pcre2` of Homebrew, as its header. Before, it used the older one of the system, where the regular expressions are slower.

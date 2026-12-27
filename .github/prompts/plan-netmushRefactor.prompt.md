@@ -185,6 +185,8 @@ Check of what happens before the login (v4.0.0.1104, branch `fix/before-login`, 
 
 Then (v4.0.0.1108, branch `feature/password-thread`, test `logins`): a thread hashes the passwords of the players who log in (`login_thread.c`). To do: `create`, `@password` and the guests still hash in the main loop.
 
+Review of `alloc.c` (branch `perf/alloc`, test `rawmemory`): the last block found is remembered, the string functions only write the text and its end, and a text that is too long always ends inside its block. 1.5 million random calls gave the same results as the old code, apart from these texts that did not end. Measured on ten kinds of commands: 25% less processor time.
+
 ## Leave as it is, unless there is a need
 
 - `nametabs.c`: mostly tables.
