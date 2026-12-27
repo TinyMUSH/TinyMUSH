@@ -7822,6 +7822,37 @@ def test_flatfile_errors(new_server, checks):
             checks.check("dbconvert: full disk", convert(output=full) != 0)
 
 
+def test_cloned_lists(new_server, checks):
+    """The forward list and the property directory of a clone work at once, and not only after a restart."""
+    server = new_server("clonedlists")
+    client = god(server)
+
+    for command in ("@pcreate Joe=Same12-pass", "@create Parent", "&zork Parent=yes", "@create Source", "@propdir Source=#3", "@forwardlist Source=#1",
+                    "@listen Source=*", "@set Source=audible", "@clone Source=Double"):
+        client.run(command)
+
+    found = client.run("think <[get(Source/zork)][get(Double/zork)]>")
+    checks.check("property directory of the clone", "<yesyes>" in found, found)
+
+    # The clone hears a text in another room, and tells it to #1
+    client.run("@dig Hall")
+    client.run("@tel #5=#6")
+    client.run("@set #5=audible")
+    found = client.run("@pemit #5=heard far away")
+    checks.check("forward list of the clone", "heard far away" in found, found)
+
+    # The rights are checked as with @forwardlist
+    joe = Client(server, ("Joe", "Same12-pass"))
+    joe.run("think ready")
+    client.run("@set Source=visual")
+    client.run("drop Source")
+    joe.run("@clone Source=Copy")
+    found = client.run("think <[get(*Joe/x)][iter(lcon(*Joe),get(##/forwardlist))]>")
+    checks.check("clone by another player", "#1" not in found, found)
+    joe.close()
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -7878,6 +7909,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "clonedlists": test_cloned_lists,
     "flatfileerrors": test_flatfile_errors,
     "circularlists": test_circular_lists,
     "nextattribute": test_next_attribute,
