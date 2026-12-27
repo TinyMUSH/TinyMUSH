@@ -390,3 +390,146 @@ void do_chown(dbref player, dbref cause, int key, char *name, char *newown)
 		}
 	}
 }
+
+int chown_all(dbref from_player, dbref to_player, dbref acting_player, int key)
+{
+	register int i, count = 0, q_t = 0, q_p = 0, q_r = 0, q_e = 0;
+	int fword1, fword2, fword3, strip_powers;
+
+	if (!isPlayer(from_player))
+	{
+		from_player = Owner(from_player);
+	}
+
+	if (!isPlayer(to_player))
+	{
+		to_player = Owner(to_player);
+	}
+
+	if (God(from_player) && !God(to_player))
+	{
+		notify(acting_player, NOPERM_MESSAGE);
+		return 0;
+	}
+
+	strip_powers = 1;
+
+	if (key & CHOWN_NOSTRIP)
+	{
+		if (God(acting_player))
+		{
+			fword1 = CHOWN_OK;
+			strip_powers = 0;
+		}
+		else
+		{
+			fword1 = CHOWN_OK | WIZARD;
+		}
+
+		fword2 = 0;
+		fword3 = 0;
+	}
+	else
+	{
+		fword1 = CHOWN_OK | mushconf.stripped_flags.word1;
+		fword2 = mushconf.stripped_flags.word2;
+		fword3 = mushconf.stripped_flags.word3;
+	}
+
+	for (i = 0; i < mushstate.db_top; i++)
+	{
+		if ((Owner(i) == from_player) && (Owner(i) != i))
+		{
+			switch (Typeof(i))
+			{
+			case TYPE_PLAYER:
+				s_Owner(i, i);
+				q_p += mushconf.player_quota;
+				break;
+
+			case TYPE_THING:
+				if (Going(i))
+				{
+					break;
+				}
+
+				s_Owner(i, to_player);
+				q_t += mushconf.thing_quota;
+				break;
+
+			case TYPE_ROOM:
+				s_Owner(i, to_player);
+				q_r += mushconf.room_quota;
+				break;
+
+			case TYPE_EXIT:
+				s_Owner(i, to_player);
+				q_e += mushconf.exit_quota;
+				break;
+
+			default:
+				s_Owner(i, to_player);
+			}
+
+			s_Flags(i, (Flags(i) & ~fword1) | HALT);
+			s_Flags2(i, Flags2(i) & ~fword2);
+			s_Flags3(i, Flags3(i) & ~fword3);
+
+			if (strip_powers)
+			{
+				s_Powers(i, 0);
+				s_Powers2(i, 0);
+			}
+
+			count++;
+		}
+	}
+	payfees(to_player, 0, q_p, TYPE_PLAYER);
+	payfees(from_player, 0, -q_p, TYPE_PLAYER);
+	payfees(to_player, 0, q_r, TYPE_ROOM);
+	payfees(from_player, 0, -q_r, TYPE_ROOM);
+	payfees(to_player, 0, q_e, TYPE_EXIT);
+	payfees(from_player, 0, -q_e, TYPE_EXIT);
+	payfees(to_player, 0, q_t, TYPE_THING);
+	payfees(from_player, 0, -q_t, TYPE_THING);
+	return count;
+}
+
+void do_chownall(dbref player, dbref cause, int key, char *from, char *to)
+{
+	int count;
+	dbref victim, recipient;
+	init_match(player, from, TYPE_PLAYER);
+	match_neighbor();
+	match_absolute();
+	match_player();
+
+	if ((victim = noisy_match_result()) == NOTHING)
+	{
+		return;
+	}
+
+	if ((to != NULL) && *to)
+	{
+		init_match(player, to, TYPE_PLAYER);
+		match_neighbor();
+		match_absolute();
+		match_player();
+
+		if ((recipient = noisy_match_result()) == NOTHING)
+		{
+			return;
+		}
+	}
+	else
+	{
+		recipient = player;
+	}
+
+	count = chown_all(victim, recipient, player, key);
+
+	if (!Quiet(player))
+	{
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%d objects @chowned.", count);
+	}
+}

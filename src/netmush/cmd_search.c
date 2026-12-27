@@ -874,3 +874,33 @@ void do_search(dbref player, dbref cause, int key, char *arg)
 	XFREE(outbuf);
 	olist_pop();
 }
+
+/*
+ * Regular @find command
+ */
+
+void do_find(dbref player, dbref cause, int key, char *name)
+{
+	dbref i, low_bound, high_bound;
+	char *buff;
+
+	if (!payfor(player, mushconf.searchcost))
+	{
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "You don't have enough %s.", mushconf.many_coins);
+		return;
+	}
+
+	parse_range(&name, &low_bound, &high_bound);
+
+	for (i = low_bound; i <= high_bound; i++)
+	{
+		if ((Typeof(i) != TYPE_EXIT) && controls(player, i) && (!*name || string_match(PureName(i), name)))
+		{
+			buff = unparse_object(player, i, 0);
+			notify(player, buff);
+			XFREE(buff);
+		}
+	}
+
+	notify(player, "***End of List***");
+}

@@ -35,7 +35,7 @@ Updated on December 27, 2026, after v4.0.0.1121.
 
 ## Status
 
-`src/netmush` has 167 `.c` files and about 102,000 lines. 16 files have more than 1000 lines.
+`src/netmush` has 173 `.c` files and about 102,000 lines. 16 files have more than 1000 lines.
 
 **Done:**
 - Functions: `funstring`, `funstring_format`, `funmath`, `funmisc`, `funiter`, `funlist`, `funlist_advanced`
@@ -192,7 +192,13 @@ Review of `alloc.c` (branch `perf/alloc`, test `rawmemory`): the last block foun
 The files stay in one directory. The start of a name says to which group a file belongs, and no name has an obscure abbreviation.
 
 1. **Rename the files: done** (branch `refactor/file-names`). 122 files have a new name. The code did not change: the machine code of the 166 files is the same as before, in the Release and Debug builds. The rest of this plan, KNOWN_BUGS.md and the old change logs keep the names of their time. The table is below.
-2. **To do: the files that mix several roles.** `predicates*.c` and `walkdb.c` keep their name until their functions move to `cmd_`, `object_` and `core_` files. Some functions of `functions_object_*.c` are also in the wrong file, such as `money()` and `lcon()` in `functions_object_locks.c`.
+2. **Split the files that mix several roles: done** (branch `refactor/split-mixed-files`). The functions did not change: each has the same machine code as before, apart from the line numbers recorded with the memory blocks and the padding.
+   - `predicates.c`: `object_costs.c`, `object_names.c`, and functions added to `object_utils.c`, `object_locks.c`, `object_notify.c` and `core_strings.c`
+   - `predicates_commands.c`: `cmd_flow.c` (`@switch`, `@end`), `cmd_hook.c`, `cmd_addcommand.c`
+   - `predicates_eval.c`: `object_messages.c` (`did_it()`), `cmd_verb.c`, `cmd_redirect.c`, and functions added to `cmd_flow.c`, `cmd_set_name.c` and `cmd_wizard.c`
+   - `predicates_locate.c` is now `object_locate.c`, and `predicates_prog.c` is `cmd_program.c`
+   - `walkdb.c`: `cmd_stats.c`, and functions added to `cmd_flow.c` (`@dolist`), `cmd_search.c` (`@find`) and `cmd_set_owner.c` (`@chownall`)
+   - `functions_object_locks.c` and `functions_object_search.c`: `functions_object_contents.c` (`lcon()`, `lexits()`, `entrances()`), and functions added to `functions_object.c` (`home()`, `money()`, `type()`, `hastype()`)
 3. **To do: one header for each group** instead of the whole `prototypes.h`, which then only includes them.
 4. **To do: `static`** for the functions that only one file uses, and no module.
 

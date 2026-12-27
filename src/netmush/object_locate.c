@@ -1,7 +1,7 @@
 /**
- * @file predicates_locate.c
+ * @file object_locate.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Object location and matching utilities
+ * @brief Where an object is, and objects named in a command: <object>/<attribute>, possessive names, ranges
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

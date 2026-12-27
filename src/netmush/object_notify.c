@@ -888,3 +888,31 @@ void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, 
 	}
 	XFREE(msg);
 }
+
+/* ---------------------------------------------------------------------------
+ * handle_ears: Generate the 'grows ears' and 'loses ears' messages.
+ */
+
+void handle_ears(dbref thing, int could_hear, int can_hear)
+{
+	char *buff, *bp;
+	int gender;
+
+	if (could_hear != can_hear)
+	{
+		bp = buff = XMALLOC(LBUF_SIZE, "buff");
+
+		if (isExit(thing))
+		{
+			safe_exit_name(thing, buff, &bp);
+		}
+		else
+		{
+			safe_name(thing, buff, &bp);
+		}
+
+		gender = get_gender(thing);
+		notify_check(thing, thing, (MSG_ME | MSG_NBR | MSG_LOC | MSG_INV), "%s %s %s listening.", buff, ((gender == 4) ? "are" : "is"), (can_hear ? "now" : "no longer"));
+		XFREE(buff);
+	}
+}

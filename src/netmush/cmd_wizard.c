@@ -21,6 +21,8 @@
 #include <ctype.h>
 #include <string.h>
 #include <unistd.h>
+#include <errno.h>
+#include <dlfcn.h>
 
 /* Forward declaration from player_main.c for modern password hashing */
 extern char *hash_password(const char *password);
@@ -932,5 +934,73 @@ void do_global(dbref player, dbref cause, int key, char *flag)
 	else
 	{
 		notify_quiet(player, "Illegal combination of switches.");
+	}
+}
+
+/* ---------------------------------------------------------------------------
+ * do_restart: Restarts the game.
+ */
+
+void do_restart(dbref player, dbref cause, int key)
+{
+	MODULE *mp = NULL;
+	char *name = NULL;
+	int err = 0;
+
+	if (mushstate.dumping)
+	{
+		notify(player, "Dumping. Please try again later.");
+		return;
+	}
+
+	/*
+	 * Make sure what follows knows we're restarting. No need to clear
+	 * * this, since this process is going away-- this is also set on
+	 * * startup when the restart.db is read.
+	 */
+	mushstate.restarting = 1;
+	raw_broadcast(0, "GAME: Restart by %s, please wait.", Name(Owner(player)));
+	name = log_getname(player);
+	log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Restart by %s", name);
+	XFREE(name);
+	session_close_all(R_GOING_DOWN);
+	/*
+	 * Do a dbck first so we don't end up with an inconsistent state.
+	 * * Otherwise, since we don't write out GOING objects, the initial
+	 * * dbck at startup won't have valid data to work with in order to
+	 * * clean things out.
+	 */
+	do_dbck(NOTHING, NOTHING, 0);
+	/*
+	 * Dump databases, etc.
+	 */
+	al_store(); /* Persist any in-memory attribute list before restart */
+	dump_database_internal(DUMP_DB_RESTART);
+
+	db_sync_attributes();
+	dddb_close();
+
+	logfile_close();
+	alarm(0);
+	dump_restart_db();
+
+	call_all_modules_nocache("shutdown");
+
+	for (mp = mushstate.modules_list; mp != NULL; mp = mp->next)
+	{
+		dlclose(mp->handle);
+	}
+
+	err = execl(mushconf.game_exec, mushconf.game_exec, mushconf.config_file, (char *)NULL);
+
+	if (err == -1)
+	{
+		int saved_errno = errno;
+		char errbuf[256];
+		if (strerror_r(saved_errno, errbuf, sizeof(errbuf)) != 0)
+		{
+			snprintf(errbuf, sizeof(errbuf), "Unknown error %d", saved_errno);
+		}
+		log_write(LOG_ALWAYS, "WIZ", "RSTRT", "execl report an error %s", errbuf);
 	}
 }
