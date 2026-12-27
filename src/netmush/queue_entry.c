@@ -201,17 +201,17 @@ void cque_give_que(BQUE *tmp)
  * function only removes the entry from the linked list structure; the caller is
  * responsible for freeing the entry's memory if needed.
  *
- * @param qptr Queue entry to remove from wait queue
- *
  * @note Thread-safe: No (modifies global wait queue structure)
  * @note Does not free the entry - caller must call cque_delete_qentry() separately
- * @attention Entry must actually be in the wait queue or behavior is undefined
- * @attention If entry is not found, queue remains unchanged (silent failure)
+ * @attention An entry that is ready to run is in another queue: this one remains unchanged
+ *
+ * @param qptr Queue entry to remove from wait queue
+ * @return true if the entry was in the wait queue
  *
  * @see cque_wait_que() for adding entries to wait queue
  * @see cque_do_wait_pid() for wait time adjustment that uses this function
  */
-void cque_remove_waitq(BQUE *qptr)
+bool cque_remove_waitq(BQUE *qptr)
 {
 	BQUE **pptr = &mushstate.qwait;
 
@@ -220,10 +220,13 @@ void cque_remove_waitq(BQUE *qptr)
 		pptr = &((*pptr)->next);
 	}
 
-	if (*pptr)
+	if (!*pptr)
 	{
-		*pptr = qptr->next;
+		return false;
 	}
+
+	*pptr = qptr->next;
+	return true;
 }
 
 /**

@@ -252,6 +252,13 @@ static void cque_do_wait_pid(dbref player, int key, char *pidstr, char *timestr)
 		return;
 	}
 
+	/* The wait queue is sorted by time: take the entry out, and put it back at its new place */
+	if ((qptr->sem == NOTHING) && !cque_remove_waitq(qptr))
+	{
+		notify(player, "That queue entry is not waiting.");
+		return;
+	}
+
 	/* Calculate new wait time based on mode */
 	if (key & WAIT_UNTIL)
 	{
@@ -278,11 +285,8 @@ static void cque_do_wait_pid(dbref player, int key, char *pidstr, char *timestr)
 		}
 	}
 
-	/* Re-thread wait queue entry if necessary (queue is sorted by waittime) */
 	if (qptr->sem == NOTHING)
 	{
-		cque_remove_waitq(qptr);
-
 		/* Use pointer-to-pointer technique for clean insertion */
 		pptr = &mushstate.qwait;
 		while (*pptr && (*pptr)->waittime <= qptr->waittime)

@@ -22,7 +22,7 @@
 extern void cque_delete_qentry(BQUE *qptr);
 extern int cque_add_to(dbref doer, dbref player, int am, int attrnum);
 extern void cque_give_que(BQUE *tmp);
-extern void cque_remove_waitq(BQUE *qptr);
+extern bool cque_remove_waitq(BQUE *qptr);
 
 /* queue_exec.c */
 extern int cque_qpid_next(void);

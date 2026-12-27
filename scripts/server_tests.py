@@ -1740,6 +1740,42 @@ def test_lock_origin(new_server, checks):
     checks.check("the player again, after the other lock", opens(third, "1"))
 
 
+def test_ready_entries(new_server, checks):
+    """@halt/pid and @wait/pid with an entry of the queue that waits for nothing anymore."""
+    wizard = god(new_server("readyentries"))
+
+    def next_pid():
+        wizard.run("@wait 9999=think never")
+        pid = int(re.findall(r"(\d+):[^\n]*think never", wizard.run("@ps"))[-1])
+        wizard.run(f"@halt/pid {pid}")
+        return pid + 1
+
+    def count(attribute):
+        return re.search(r"<(-?\d*)>", wizard.run(f"think <[get(me/{attribute})]>")).group(1)
+
+    pid = next_pid()
+    wizard.sock.sendall(f"@dolist a b c={{think <ran ##>;@halt/pid {pid + 1}}}\n@wait 1=think <later>\n".encode())
+    text = wizard.read_until(b"<later>", TIMEOUT).decode(errors="replace")
+    checks.check("@halt/pid stops an entry that is ready", re.findall(r"<ran (\w)>", text) == ["a", "c"] and f"Halted queue entry PID {pid + 1}." in text, text)
+
+    pid = next_pid()
+    wizard.sock.sendall(f"@dolist a b c={{think <ran ##>;@wait/pid {pid + 1}=0}}\n@wait 1=think <later>\n".encode())
+    text = wizard.read_until(b"<later>", TIMEOUT).decode(errors="replace")
+    checks.check("@wait/pid leaves an entry that is ready", re.findall(r"<ran (\w)>", text) == ["a", "b", "c"], text)
+
+    # An entry that a semaphore has just released no longer counts in this semaphore
+    pid = next_pid()
+    wizard.run("@wait me=think <released>")
+    wizard.run("@wait me=think <still there>")
+    wizard.run("@wait me=think <still there>")
+    wizard.sock.sendall(f"@wait 0={{@notify me;@halt/pid {pid}}}\n@wait 1=think <later>\n".encode())
+    text = wizard.read_until(b"<later>", TIMEOUT).decode(errors="replace")
+    checks.check("@halt/pid stops an entry that a semaphore released", "<released>" not in text and f"Halted queue entry PID {pid}." in text, text)
+    checks.check("the semaphore keeps its count", count("semaphore") == "2", count("semaphore"))
+    wizard.run("@halt me")
+    checks.check("the queue is empty at the end", "Player...0/0" in wizard.run("@ps"), wizard.run("@ps"))
+
+
 def test_full_output(new_server, checks):
     """A long output arrives whole: it fills the blocks of the server to their last byte."""
     wizard = god(new_server("fulloutput"))
@@ -7199,6 +7235,7 @@ TESTS = {
     "visitors": test_visitors,
     "manyarrivals": test_many_arrivals,
     "lockorigin": test_lock_origin,
+    "readyentries": test_ready_entries,
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
     "signalinlog": test_signal_in_log,
