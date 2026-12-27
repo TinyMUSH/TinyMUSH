@@ -156,7 +156,7 @@ Décidé et fait (v4.0.0.1047, test `groupedcommits`) : les écritures partagent
 
 Étendu dans la v4.0.0.1063 (branche `fix/save-objects`), tests `savedobjects`, `wholecommands` et `fulldisk` : les objets, les flags et les noms d'attributs sont écrits avec les attributs. La validation se fait dans la boucle principale, entre deux commandes. Elle avait lieu avant dès 1 000 écritures, parfois au milieu d'une commande : un objet créé à moitié faisait planter le serveur quand son numéro resservait. Pour mesurer ces dégâts, ne pas compter les messages de `@dbck` après un `@destroy/instant` : il en donne aussi sans aucun arrêt brutal.
 
-Étendu aux modules dans la v4.0.0.1078 (branche `feature/save-modules`, test `savedmodules`) : `db_module_save_changes()` demande leurs données aux modules, compare leur somme de contrôle, et n'écrit que ce qui a changé. L'intervalle vaut au moins 100 fois la durée de l'opération. 85 arrêts brutaux au hasard : aucun fichier abîmé. Pour 100 000 messages (54 Mo), l'opération bloque le serveur 0,8 seconde, au plus toutes les 80 secondes.
+Étendu aux modules dans la v4.0.0.1079 (branche `feature/save-modules`, test `savedmodules`) : `db_module_save_changes()` demande leurs données aux modules, compare leur somme de contrôle, et n'écrit que ce qui a changé. L'intervalle vaut au moins 100 fois la durée de l'opération. 85 arrêts brutaux au hasard : aucun fichier abîmé. Pour 100 000 messages (54 Mo), l'opération bloque le serveur 0,8 seconde, au plus toutes les 80 secondes.
 
 ### Format des flatfiles
 

@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1078.
+Last review: December 27, 2026, for v4.0.0.1079.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -41,7 +41,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### v4.0.0.1078
+### v4.0.0.1079
 - **The mail and the channels are now saved every few seconds**, as the objects are: see `db_commit_interval`. Before, they were only saved by `@dump`, one hour apart by default, so `kill -9` or a power failure lost them. Their files are only written after a change.
 
 ### v4.0.0.1075

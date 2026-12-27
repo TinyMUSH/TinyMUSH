@@ -1483,8 +1483,14 @@ def test_saved_modules(new_server, checks):
     paths = [os.path.join(folder, f"netmush_mod_{name}.db") for name in ("mail", "comsys")]
     server.start()
 
-    def kill():
-        time.sleep(3)
+    # On a slow disk, the server waits longer between two saves: up to 100 times what the last one took
+    def kill(mail, channels, removed=()):
+        """Kill the server once its files have these texts, and no longer have the removed ones."""
+        def saved():
+            found = [read_file(path) for path in paths]
+            return all(text in found[0] for text in mail) and all(text in found[1] for text in channels) and not any(text in "".join(found) for text in removed)
+
+        checks.check("saved without @dump", wait_for(saved, 120))
         server.process.kill()
         server.process.wait()
         checks.check("no temporary file", not [name for name in os.listdir(folder) if name.endswith((".save", ".new"))], repr(os.listdir(folder)))
@@ -1492,12 +1498,25 @@ def test_saved_modules(new_server, checks):
     def files():
         return [(os.stat(path).st_ino, os.stat(path).st_mtime_ns) for path in paths]
 
+    def quiet():
+        """True once the files stay the same for 5 seconds. Never if the server writes them at each interval."""
+        end = time.time() + 60
+
+        while time.time() < end:
+            before = files()
+            time.sleep(5)
+
+            if files() == before:
+                return True
+
+        return False
+
     client = god(server)
 
     for command in ("@pcreate Joe=Same12-pass", "@mail/quick me/First=text one", "@malias *team=Joe", "@ccreate Kept", "@ccreate Gone", "addcom kk=Kept", "comtitle kk=Boss"):
         client.run(command)
 
-    kill()
+    kill(("text one", "team"), ("Kept", "Gone", "Boss"))
     checks.check("not readable by others", all(os.stat(path).st_mode & 0o077 == 0 for path in paths))
     server.start()
     client = god(server)
@@ -1513,16 +1532,13 @@ def test_saved_modules(new_server, checks):
     time.sleep(2.5)
     checks.check("no change", files() == before)
     client.run("@dump")
-    time.sleep(2.5)
-    before = files()
-    time.sleep(2.5)
-    checks.check("no change after @dump", files() == before)
+    checks.check("no change after @dump", quiet())
 
     # What is removed does not come back, even when a dump wrote it
     client.run("@mail/clear 1")
     client.run("@mail/purge")
     client.run("@cdestroy Gone")
-    kill()
+    kill((), ("Kept",), ("text one", "Gone"))
     server.start()
     client = god(server)
     found = client.run("@mail 1") + client.run("@clist")
