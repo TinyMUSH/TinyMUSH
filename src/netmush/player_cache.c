@@ -101,6 +101,29 @@ void pcache_reload(dbref player)
     }
 }
 
+/** The player is destroyed: what is kept for them must not go to the next object with this number. */
+void pcache_forget(dbref player)
+{
+    PCACHE *pp = pcache_head ? (PCACHE *)nhashfind(player, &pcache_htab) : NULL;
+
+    if (!pp)
+    {
+        return;
+    }
+
+    for (PCACHE **link = &pcache_head; *link; link = &(*link)->next)
+    {
+        if (*link == pp)
+        {
+            *link = pp->next;
+            break;
+        }
+    }
+
+    nhashdelete(player, &pcache_htab);
+    XFREE(pp);
+}
+
 static void pcache_save(PCACHE *pp)
 {
     char *tbuf;

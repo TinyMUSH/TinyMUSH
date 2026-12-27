@@ -7541,6 +7541,26 @@ def test_flag_lists(new_server, checks):
     checks.check("old name", "<01>" in client.run("think <[hasflag(me,_first)][hasflag(me,_other)]>"))
 
 
+def test_reused_numbers(new_server, checks):
+    """The money of a destroyed player is not given to the object that takes their number."""
+    server = new_server("reusednumbers")
+    client = god(server)
+    client.run("@pcreate Ann=Same12-pass")
+    client.run("give *Ann=777")
+    number = re.search(r"#(\d+)", client.run("think [num(*Ann)]")).group(1)
+    client.run("@destroy/instant/override *Ann")
+    client.run("@dbck")
+    checks.check("same number", f"#{number}" in client.run("@create Box=50"))
+    before = client.run(f"think <[money(#{number})]>").split("<")[1]
+    client.run("@dump")
+    after = client.run(f"think <[money(#{number})]>").split("<")[1]
+    checks.check("money of the object", before == after and "927" not in after, repr((before, after)))
+    client.run("@destroy/instant/override Box")
+    client.run("@dbck")
+    client.run("@pcreate Bob=Same12-pass")
+    checks.check("money of a new player", "<150>" in client.run(f"think <[money(#{number})]>"), repr(client.run(f"think [name(#{number})] [money(#{number})]")))
+
+
 def test_crowded_room(new_server, checks):
     """More than 10000 objects in the same place: the last ones are still found."""
     server = new_server("crowdedroom", start=False)
@@ -7600,6 +7620,7 @@ TESTS = {
     "lockpaths": test_lock_paths,
     "possessives": test_possessives,
     "flaglists": test_flag_lists,
+    "reusednumbers": test_reused_numbers,
     "crowdedroom": test_crowded_room,
     "sharedlogs": test_shared_logs,
     "manyincludes": test_many_includes,

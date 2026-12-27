@@ -21,6 +21,7 @@
 /* player_cache.c */
 extern void pcache_init(void);
 extern void pcache_reload(dbref player);
+extern void pcache_forget(dbref player);
 extern void pcache_trim(void);
 extern void pcache_sync(void);
 extern int a_Queue(dbref player, int adj);
