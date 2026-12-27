@@ -7665,6 +7665,41 @@ def test_other_destinations(new_server, checks):
     checks.check("a room does not move", "<#-1><Target><>" in answer, repr(answer[:80]))
 
 
+def test_small_commands(new_server, checks):
+    """What @reference/list, @unlock, @redirect, @clone and @mvattr did wrong."""
+    server = new_server("smallcommands")
+    client, ann = players(server, "Ann")
+    client.run("@reference mine=me")
+    ann.run("@reference hers=me")
+    answer = client.run("@reference/list Ann")
+    checks.check("references of another player", "hers:" in answer and "mine:" not in answer, repr(answer[:120]))
+    checks.check("own references", "mine:" in client.run("@reference/list me"))
+
+    client.run("&text me=1")
+    checks.check("lock an attribute", "Attribute locked." in client.run("@lock me/text"))
+    checks.check("unlock an attribute", "Attribute unlocked." in client.run("@unlock me/text"))
+
+    client.run("@create Box")
+    client.run("@redirect Box=me")
+    client.run("@clone Box=Twin")
+    checks.check("the copy is not redirected", "Redirected." in client.run("@redirect Twin=me"))
+    checks.check("a redirection is refused twice", "already" in client.run("@redirect Twin=*Ann"))
+    client.run("@destroy Box")
+    client.run("@clone Box=Copy")
+    checks.check("the copy is not destroyed", "<0>" in client.run("think <[hasflag(Copy,going)]>"))
+
+    ann.run("@create Relay")
+    ann.run("&text Relay=#1")
+    answer = ann.run("@mvattr Relay=text,forwardlist")
+    checks.check("list refused by @mvattr", "Cannot forward to #1" in answer, repr(answer[:120]))
+    checks.check("the attribute is kept", "<#1><>" in ann.run("think <[get(Relay/text)]><[get(Relay/forwardlist)]>"))
+    ann.run("@create Target")
+    ann.run("@set Target=link_ok")
+    ann.run("think [set(Relay,text:[num(Target)])]")
+    ann.run("@mvattr Relay=text,forwardlist")
+    checks.check("list accepted by @mvattr", re.search(r"<#\d+ ?><>", ann.run("think <[get(Relay/forwardlist)]><[get(Relay/text)]>")) is not None)
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -7719,6 +7754,7 @@ TESTS = {
     "pairsandpretty": test_pairs_and_pretty,
     "toadaliases": test_toad_aliases,
     "destinations": test_other_destinations,
+    "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
     "sharedlogs": test_shared_logs,
     "manyincludes": test_many_includes,
