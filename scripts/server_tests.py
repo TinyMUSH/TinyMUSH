@@ -1558,12 +1558,20 @@ def test_saved_modules(new_server, checks):
 def test_small_defects(new_server, checks):
     """Names of variables in let(), destroyed rooms with exits, and names of signals in the log."""
     server = new_server("defects")
+    log = os.path.join(server.dir, "logs", "netmush.log")
     client = god(server)
 
     for call, expected in (("let(A B,1|2,[x(A)][x(B)][x(a)][x(b)],|)", "1212"), ("let(one TWO Three,1 2 3,%_<two>%_<three>)", "23"),
                            ("setx(b,old)[let(A B,1 2,x(B))][x(B)]", "2old"), ("lvars()", "b")):
         found = client.run(f"think <[{call}]>")
         checks.check(f"{call}", f"<{expected}>" in found, found)
+
+    for command in ("@dig/teleport A", "@open one=#0", "@open two=#0", "@create Box", "drop Box", "@open three=#0", "@destroy two", "@tel me=#0", "@destroy #2", "@dbck"):
+        client.run(command)
+
+    checks.check("room with exits: destroyed", client.run("think <[iter(#2 #3 #4 #6,type(##))]>").count("#-1 NO MATCH") == 4, client.run("think <[iter(#2 #3 #4 #6,type(##))]>"))
+    checks.check("room with exits: its content is kept", "Box" in client.run("think [name(#5)] [loc(#5)]"))
+    checks.check("room with exits: no false alarm", "DAMAG" not in read_file(log), "".join(line for line in open(log, encoding="latin-1") if "DAMAG" in line))
     client.close()
 
 
