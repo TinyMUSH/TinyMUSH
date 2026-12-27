@@ -27,6 +27,7 @@ Tests:
     fulldisk     a write error of GDBM, and what the server advises after it
     recover      the recovery tool of GDBM, on good, damaged and old files
     signalinlog  a crash while the server writes its log
+    manyarrivals 100 connections while the server is busy
     slowdns      many connections while the DNS does not answer
     smalldefects names in let(), destroyed rooms, names of signals
     shutdown     SIGTERM, restarts and crashes: nothing lost, nothing left behind
@@ -1651,6 +1652,31 @@ def test_signal_in_log(new_server, checks):
 
         server.kill()
         os.close(reader)
+
+
+def test_many_arrivals(new_server, checks):
+    """Many players who connect while the server is busy: nobody is sent away."""
+    server = new_server("main")
+    god(server).close()
+    others = []
+    server.process.send_signal(signal.SIGSTOP)
+
+    try:
+        for _ in range(100):
+            others.append(socket.create_connection(("127.0.0.1", server.port), 0.5))
+    except OSError:
+        pass
+    finally:
+        server.process.send_signal(signal.SIGCONT)
+
+    checks.check("connections accepted by the system", len(others) == 100, str(len(others)))
+    checks.check("welcome of each one", all(other.settimeout(TIMEOUT) or other.recv(100) for other in others))
+
+    for other in others:
+        other.close()
+
+    checks.check("still answers", "v=here" in god(server).run("think v=here"))
+    server.stop()
 
 
 def test_slow_dns(new_server, checks):
@@ -6751,6 +6777,7 @@ TESTS = {
     "savedmodules": test_saved_modules,
     "smalldefects": test_small_defects,
     "slowdns": test_slow_dns,
+    "manyarrivals": test_many_arrivals,
     "signalinlog": test_signal_in_log,
     "wholecommands": test_whole_commands,
     "commandanswers": test_command_answers,

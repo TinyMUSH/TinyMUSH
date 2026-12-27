@@ -22,6 +22,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <sys/select.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <signal.h>
@@ -106,7 +107,7 @@ void bsd_main_event_loop(int port)
 	mushstate.debug_cmd = (char *)DBG_SHOVECHARS;
 
 	/* main() or the previous process opened the socket: accept connections now that the game is ready */
-	if (listen(sock, 5) < 0)
+	if (listen(sock, SOMAXCONN) < 0)
 	{
 		log_perror("NET", "FAIL", NULL, "listen on socket");
 		log_write(LOG_ALWAYS, "NET", "FATAL", "Cannot listen on port %d, server cannot start", port);
