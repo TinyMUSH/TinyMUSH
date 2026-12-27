@@ -1591,12 +1591,12 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 					if ((mushconf.log_info & LOGOPT_LOC) && Has_location(player))
 					{
 						lname = log_getname(Location(player));
-						log_write(LOG_PROBLEMS, "CMD", "CPU", "%s in %s queued command taking %.2f secs (enactor #%d): %s", pname, lname, (double)(used_time / 1000), mushstate.qfirst->cause, log_cmdbuf);
+						log_write(LOG_PROBLEMS, "CMD", "CPU", "%s in %s queued command taking %.2f secs (enactor #%d): %s", pname, lname, used_time / 1000.0, cause, log_cmdbuf);
 						XFREE(lname);
 					}
 					else
 					{
-						log_write(LOG_PROBLEMS, "CMD", "CPU", "%s queued command taking %.2f secs (enactor #%d): %s", pname, (double)(used_time / 1000), mushstate.qfirst->cause, log_cmdbuf);
+						log_write(LOG_PROBLEMS, "CMD", "CPU", "%s queued command taking %.2f secs (enactor #%d): %s", pname, used_time / 1000.0, cause, log_cmdbuf);
 					}
 					XFREE(pname);
 				}
@@ -1605,7 +1605,7 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 					obj_time = Time_Used(player);
 					if (mushconf.lag_check_cpu)
 					{
-						obj_time.tv_usec += e_usage.ru_utime.tv_usec;
+						obj_time.tv_usec += e_usage.ru_utime.tv_usec - b_usage.ru_utime.tv_usec;
 						obj_time.tv_sec += e_usage.ru_utime.tv_sec - b_usage.ru_utime.tv_sec;
 					}
 					else
