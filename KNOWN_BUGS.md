@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1114.
+Last review: December 27, 2026, for v4.0.0.1118.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -33,9 +33,13 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Before the change, export the database with `./dbconvert --file <directory>/netmush.db.FLAT db/netmush.db`. After the change, move the directory `db/netmush.db.lmdb` to another place, then load the flatfile with `./netmush --load-flatfile <directory>/netmush.db.FLAT`. The mail, the channels and the passwords come with it.
 
 ### macOS is not tested for each version
-- **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. Some server tests only work on Linux, because they read `/proc` or use several local addresses.
+- **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. Three server tests skip a part there: macOS has only one local address, and cannot change the limits of another process.
 
 ## Fixed by Version
+
+### v4.0.0.1118
+- On macOS, the server uses the `pcre2` of Homebrew, as its header. Before, it used the older one of the system, where the regular expressions are slower.
+- On macOS, a server that crashed while it wrote a line of its log waited 30 seconds, then restarted without its connections. It now restarts at once, and keeps them.
 
 ### v4.0.0.1114
 - When a database was written by another version of LMDB, the log says it, and what to do. Before, it only said that the file is not an LMDB file, as if it was damaged.

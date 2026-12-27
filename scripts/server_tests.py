@@ -303,6 +303,45 @@ def is_running(pid):
     return True
 
 
+def resident_memory(pid):
+    """Memory of a process, in KB."""
+    if os.path.exists("/proc/self/status"):
+        return int(re.search(r"VmRSS:\s+(\d+)", read_file(f"/proc/{pid}/status")).group(1))
+
+    return int(subprocess.check_output(["ps", "-o", "rss=", "-p", str(pid)]))
+
+
+def cpu_seconds(pid):
+    """Processor time that a process used."""
+    if os.path.exists("/proc/self/stat"):
+        return sum(int(n) for n in read_file(f"/proc/{pid}/stat").split()[13:15]) / os.sysconf("SC_CLK_TCK")
+
+    seconds = 0.0
+
+    for part in subprocess.check_output(["ps", "-o", "time=", "-p", str(pid)], text=True).strip().split(":"):
+        seconds = seconds * 60 + float(part)
+
+    return seconds
+
+
+def error_output(pid):
+    """Name of the file where a process writes its errors."""
+    if os.path.exists("/proc/self/fd"):
+        return os.readlink(f"/proc/{pid}/fd/2")
+
+    return re.search(r"(?m)^n(.*)", subprocess.check_output(["lsof", "-a", "-p", str(pid), "-d", "2", "-Fn"], text=True)).group(1)
+
+
+def has_local_address(address):
+    """Linux has all the addresses that begin with 127, other systems only 127.0.0.1."""
+    with socket.socket() as sock:
+        try:
+            sock.bind((address, 0))
+            return True
+        except OSError:
+            return False
+
+
 def can_login(server, name, password):
     client = Client(server, (name, password))
 
@@ -1688,7 +1727,22 @@ def test_signal_in_log(new_server, checks):
         server.launch()
         drain(accepts)
         drain(lambda: not select.select([reader], [], [], 0.3)[0])
-        fcntl.fcntl(reader, fcntl.F_SETPIPE_SZ, 4096)
+        client = god(server)
+        drain(lambda: not select.select([reader], [], [], 0.3)[0])
+
+        if hasattr(fcntl, "F_SETPIPE_SZ"):
+            fcntl.fcntl(reader, fcntl.F_SETPIPE_SZ, 4096)
+        else:
+            # The size cannot change: fill it, but for a few lines
+            writer = os.open(output, os.O_WRONLY | os.O_NONBLOCK)
+
+            try:
+                while True:
+                    os.write(writer, b"." * 512)
+            except BlockingIOError:
+                os.read(reader, 1024)
+
+            os.close(writer)
 
         # Each connection writes a few lines, until the log stops growing
         size = -1
@@ -1702,15 +1756,32 @@ def test_signal_in_log(new_server, checks):
 
         server.process.send_signal(getattr(signal, name))
         drain(lambda: server.process.poll() is not None)
-        # A server that restarts gives another name to the log of the crash
-        text = "".join(read_file(path) for path in sorted(glob.glob(log + "*")))
-        checks.check(f"{name}: named in the log", re.search(rf"(?m)^\d{{6}}\.\d{{6}} \S+ SIG/CATCH: .*Caught signal {name}$", text), text[-600:])
+
+        # A server that restarts gives another name to the log of the crash, maybe while we read it
+        def logs():
+            return "".join(read_file(path) for path in sorted(glob.glob(log + "*")))
+
+        named = rf"(?m)^\d{{6}}\.\d{{6}} \S+ SIG/CATCH: .*Caught signal {name}$"
+        wait_for(lambda: re.search(named, logs()), 5)
+        text = logs()
+        checks.check(f"{name}: named in the log", re.search(named, text), text[-600:])
         checks.check(f"{name}: no line is lost", "Recursive logging" not in text, text[-600:])
 
         if action == "default":
-            drain(accepts)
-            checks.check(f"{name}: the server restarts", accepts())
+            received = b""
 
+            def restarted():
+                nonlocal received
+
+                if select.select([client.sock], [], [], 0)[0]:
+                    received += client.sock.recv(65536)
+
+                return b"Restart finished." in received
+
+            drain(restarted)
+            checks.check(f"{name}: the server restarts, and keeps its connections", b"Restart finished." in received, repr(received[-300:]))
+
+        client.close()
         server.kill()
         os.close(reader)
 
@@ -1747,8 +1818,8 @@ def test_visitors(new_server, checks):
     log = os.path.join(server.dir, "logs", "netmush.log")
 
     def memory():
-        """Memory of the server, in MB (Linux only)."""
-        return int(re.search(r"VmRSS:\s+(\d+)", read_file(f"/proc/{server.process.pid}/status")).group(1)) / 1024
+        """Memory of the server, in MB"""
+        return resident_memory(server.process.pid) / 1024
 
     # Many short lines wait for their turn
     before = memory()
@@ -1810,7 +1881,7 @@ def test_logins(new_server, checks):
     client.run("@pcreate Joe=Same12-pass")
     client.run("@pcreate Old=Same12-pass")
 
-    several = sys.platform.startswith("linux")  # Other systems only have 127.0.0.1
+    several = has_local_address("127.0.7.1")
 
     def visitor(number=1):
         sock = socket.create_connection(("127.0.0.1", server.port), TIMEOUT, (f"127.0.7.{number}" if several else "127.0.0.1", 0))
@@ -2357,15 +2428,12 @@ def test_colored_functions(new_server, checks):
                  == client.run("think <[translate(mid(a%xrb%xhc%xnd%xBe%xn,0,9),p)]>").split("\r")[0])
     client.run("@set me=!ANSI")
 
-    def cpu_time():
-        return sum(int(n) for n in read_file(f"/proc/{server.process.pid}/stat").split()[13:15]) / os.sysconf("SC_CLK_TCK")
-
-    start = cpu_time()
+    start = cpu_seconds(server.process.pid)
 
     for _ in range(8):
         client.run("think strlen(iter(lnum(2000),%xh%xbB%xn))")
 
-    duration = cpu_time() - start
+    duration = cpu_seconds(server.process.pid) - start
     checks.check("time for many colors", duration < 4, f"{duration:.2f} s")
 
     client.close()
@@ -2727,7 +2795,7 @@ def test_command_memory(new_server, checks):
 
     def memory():
         """Resident memory, in KB"""
-        return int(re.search(r"VmRSS:\s+(\d+)", read_file(f"/proc/{server.process.pid}/status")).group(1))
+        return resident_memory(server.process.pid)
 
     def think(text):
         return client.run("think <" + text + ">").rsplit("<done", 1)[0].replace("\r", "")
@@ -3725,6 +3793,9 @@ def wait_for(condition, timeout=TIMEOUT):
 
 def message_queues(pid):
     """Permissions of the System V message queues used by a process (Linux only)."""
+    if not os.path.exists("/proc/sysvipc/msg"):
+        return []
+
     with open("/proc/sysvipc/msg", encoding="ascii") as f:
         rows = [line.split() for line in f][1:]
 
@@ -3847,7 +3918,7 @@ def test_startup(new_server, checks):
     checks.check("background: same database", "v=kept" in client.run("think v=[v(NOTE)]"))
     pid = server.pid()
     checks.check("background: own session", os.getsid(pid) == pid)
-    checks.check("background: no terminal", os.readlink(f"/proc/{pid}/fd/2") == "/dev/null")
+    checks.check("background: no terminal", error_output(pid) == "/dev/null")
     client.send("@shutdown")
     checks.check("background: @shutdown", wait_for(lambda: not is_running(pid)))
 
@@ -3864,6 +3935,11 @@ def test_startup(new_server, checks):
 
 def refused_writes(server, checks):
     """LMDB: what the system refused to write is written later, when it is possible again."""
+    if not hasattr(resource, "prlimit"):
+        checks.check("only Linux can change the limit of another process", True)
+        server.stop()
+        return
+
     server.stop()
 
     with open(os.path.join(server.dir, "output.log"), "ab") as out:
@@ -5403,7 +5479,12 @@ suspect_site 127.246.5.0/24
             line = next(line for line in wizard.run("WHO").splitlines() if line.startswith("Visitor  "))
             return line[45:48].strip()
 
+    several = has_local_address("127.246.4.40")
+
     def expect(address, expected):
+        if not several and address != "127.0.0.1":
+            return
+
         found = flags(address)
         checks.check(f"{address}: {expected}", found == expected, repr(found))
 
@@ -5587,8 +5668,7 @@ def test_listening(new_server, checks):
 
     # The texts matched by @listen are freed, the empty ones too
     def memory():
-        with open(f"/proc/{server.process.pid}/status", encoding="ascii") as f:
-            return int(re.search(r"VmRSS:\s+(\d+)", f.read()).group(1))
+        return resident_memory(server.process.pid)
 
     # AddressSanitizer keeps the memory that is freed
     with open(os.path.join(server.dir, "netmush"), "rb") as f:
@@ -7150,7 +7230,7 @@ def main():
         configs = sorted(glob.glob(os.path.join(SCRIPTS, "regression", "*.conf")), key=os.path.getsize, reverse=True)
         tests.update({os.path.basename(c)[:-5]: regression_test(c, args.telnet) for c in configs})
 
-    workdir = tempfile.mkdtemp(prefix="tinymush-tests-")
+    workdir = os.path.realpath(tempfile.mkdtemp(prefix="tinymush-tests-"))  # /tmp is a link on macOS
     failed = 0
 
     try:

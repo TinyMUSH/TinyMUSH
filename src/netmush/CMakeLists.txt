@@ -48,7 +48,21 @@ add_executable(netmush ${NETMUSH_SOURCES})
 
 find_library(C_LIBRARY c REQUIRED)
 find_library(MATH_LIBRARY m REQUIRED)
-find_library(PCRE_LIBRARY pcre2-8 REQUIRED)
+
+# macOS has an older pcre2 without its header: use the library that comes with the header
+if(APPLE)
+    find_path(PCRE_INCLUDE_DIR pcre2.h PATHS /opt/homebrew/include /usr/local/include /opt/local/include)
+
+    if(NOT PCRE_INCLUDE_DIR)
+        message(FATAL_ERROR "pcre2 is missing: brew install pcre2")
+    endif()
+
+    target_include_directories(netmush PRIVATE ${PCRE_INCLUDE_DIR})
+    find_library(PCRE_LIBRARY pcre2-8 HINTS ${PCRE_INCLUDE_DIR}/../lib REQUIRED)
+else()
+    find_library(PCRE_LIBRARY pcre2-8 REQUIRED)
+endif()
+
 find_library(DL_LIBRARY dl REQUIRED)
 
 # Backend-specific libraries

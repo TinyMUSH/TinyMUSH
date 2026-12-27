@@ -194,6 +194,9 @@ static void _bsd_signal_handler(int sig)
 			db_sync_attributes();
 			dddb_close();
 
+			/* Before fork(): on macOS, the child waits forever for the lock of the log, if the signal interrupted a line */
+			dump_restart_db();
+
 			/* Try our best to dump a usable core by generating a second signal with the SIG_DFL action. */
 			if (fork() > 0)
 			{
@@ -213,11 +216,9 @@ static void _bsd_signal_handler(int sig)
 				return;
 			}
 
-			_bsd_crash_timer(false); /* A new process has no alarm */
-			dump_restart_db();
-			alarm(0);
+			/* The child only starts the new server */
 			execl(mushconf.game_exec, mushconf.game_exec, mushconf.config_file, (char *)NULL);
-			break;
+			_exit(EXIT_FAILURE);
 		}
 		else
 		{
