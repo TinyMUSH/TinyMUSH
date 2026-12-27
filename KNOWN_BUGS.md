@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1072.
+Last review: December 27, 2026, for v4.0.0.1075.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -8,9 +8,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Open Problems
 
-### An export of `dbconvert` has no mail nor channels
-- **Impact:** `./netmush --dbconvert` only exports the objects and players. The flatfiles of versions before v4.0.0.1067 do not have mail nor channels either.
-- **Workaround:** Use `@dump/flatfile` or `@backup`. For an old version, stop the server, then copy `netmush_mod_mail.db` and `netmush_mod_comsys.db` from the old `db/` directory to the new one before you load the flatfile.
+### The flatfiles of old versions have no mail nor channels
+- **Impact:** The flatfiles written by versions before v4.0.0.1067 only have the objects and players.
+- **Workaround:** Stop the old server, install the new version, then export with `./dbconvert --file <new directory>/netmush.db.FLAT db/netmush.db`. Or copy `netmush_mod_mail.db` and `netmush_mod_comsys.db` from the old `db/` directory to the new one before you load the flatfile.
 
 ### SIGTERM does not stop a server stuck in an endless loop
 - **Impact:** Since v4.0.0.843, the server saves its database and stops at the end of the current operation. If a bug makes that operation endless, SIGTERM has no effect.
@@ -40,6 +40,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1075
+- **`dbconvert --file` also exports the mail and the channels**: it writes a flatfile, and those of the modules next to it. It never replaces a file. On the standard output, `dbconvert -g` still only writes the game, and now says so.
 
 ### v4.0.0.1072
 - **New format of flatfile**, easier to read and to repair: each field, flag, power and attribute has its name, and a checksum finds a damaged file before anything changes. `@dump/flatfile`, `kill -USR2`, `@backup`, `dbconvert` and the files saved at a crash use it. See the [format](docs/Code/FLATFILE_FORMAT.md).

@@ -112,7 +112,8 @@ To migrate from GDBM to LMDB (or vice versa):
 1. Export flatfile with current backend:
    ```bash
    # With GDBM backend
-   ./dbconvert -g -d db db/netmush.db > ../migration.flat
+   mkdir ../migration
+   ./dbconvert --file ../migration/netmush.db.FLAT db/netmush.db
    ```
 
 2. Rebuild with new backend:
@@ -125,7 +126,7 @@ To migrate from GDBM to LMDB (or vice versa):
 3. Load flatfile with new backend:
    ```bash
    cd game
-   ./netmush --load-flatfile ../migration.flat
+   ./netmush --load-flatfile ../migration/netmush.db.FLAT
    ```
 
 **Note:** Direct conversion between GDBM and LMDB database files is not supported. You must export to flatfile first, recompile with the desired backend, then import the flatfile.
@@ -337,7 +338,7 @@ Load in debug mode (no fork):
 
 **Mail and Channels:**
 
-`@dump/flatfile` and `@backup` write one more flatfile for each module that has data, such as `netmush_mod_mail.FLAT` and `netmush_mod_comsys.FLAT`. The server loads those that are in the same directory as the flatfile of the game. The previous files of `db/` are kept with the extension `.old`.
+`@dump/flatfile`, `@backup` and `dbconvert --file` write one more flatfile for each module that has data, such as `netmush_mod_mail.FLAT` and `netmush_mod_comsys.FLAT`. The server loads those that are in the same directory as the flatfile of the game. The previous files of `db/` are kept with the extension `.old`.
 
 These files refer to objects by number, so they go with one flatfile of the game. If one of them is damaged, or if the flatfile of the game is not the one written with it, even after a small change by hand, the server refuses to start and changes nothing. You can then add:
 
@@ -352,14 +353,14 @@ These files refer to objects by number, so they go with one flatfile of the game
   ```
 - The server reads its own flatfiles (typically `*.FLAT` files) and those of TinyMUSH 3. For TinyMUSH 2.2 and TinyMUX, see [CONVERTING.md](docs/CONVERTING.md)
 - A flatfile has a checksum. If you change it by hand, replace its last line with `+END` alone. See the [format](docs/Code/FLATFILE_FORMAT.md)
-- For TinyMUSH 3, or TinyMUSH 4 before v4.0.0.1072, write the older format: `./dbconvert -3 -q -g -d db db/netmush.db > old.flat`
+- For TinyMUSH 3, or TinyMUSH 4 before v4.0.0.1072, write the older format: `./dbconvert -3 -q --file old.flat db/netmush.db`
 - If the flatfile doesn't exist, is incomplete or is damaged, server exits with error message and the current database is left untouched
 - Loading overwrites the current LMDB/GDBM database
 - All changes are preserved when server shuts down normally
 
 **Related Commands:**
 
-- Database conversion: `netmush --dbconvert`
+- Database conversion: `netmush --dbconvert`, or `dbconvert`. Stop the server first
 - Recovery of a damaged GDBM database: `recover`, or `netmush --recover`
 - Minimal database: `netmush -m`
 

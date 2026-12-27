@@ -162,7 +162,9 @@ Première étape faite (v4.0.0.1067, branche `feature/module-flatfiles`, test `m
 
 Deuxième étape faite (v4.0.0.1072, branche `feature/flatfile-format`, test `flatformat`) : le format principal a la même enveloppe, des champs nommés, les flags, les pouvoirs et les attributs par leur nom. Il est décrit dans `docs/Code/FLATFILE_FORMAT.md`, et son code est dans `db_flatfile4.c`. Les anciens formats restent lisibles, et `dbconvert -3` écrit encore celui de TinyMUSH 3. Environ 24 000 fichiers abîmés au hasard : aucun plantage. L'aller-retour entre les deux formats ne perd rien.
 
-Reste à faire : `dbconvert` doit aussi exporter les modules. TinyMUSH 4 aura un jour un mode Legacy et un mode UTF-8 : l'en-tête nomme déjà le jeu de caractères, mais pas encore la base LMDB ou GDBM.
+Troisième étape faite (v4.0.0.1075, branche `feature/dbconvert-modules`, test `dbconvertmodules`) : `dbconvert --file` écrit aussi les flatfiles des modules, copiés de leur fichier de `db/`, à côté de la base.
+
+Reste à faire : TinyMUSH 4 aura un jour un mode Legacy et un mode UTF-8 : l'en-tête nomme déjà le jeu de caractères, mais pas encore la base LMDB ou GDBM.
 
 ## Trouvé en chemin, à corriger à part
 

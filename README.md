@@ -72,7 +72,8 @@ cmake --build . --target install-upgrade
 ```bash
 # 2. Export flatfile with GDBM backend
 cd ../game
-./dbconvert -g -d db db/netmush.db > ../migration.flat
+mkdir ../migration
+./dbconvert --file ../migration/netmush.db.FLAT db/netmush.db
 ```
 
 ```bash
@@ -85,7 +86,7 @@ cmake --build . --target install-upgrade
 ```bash
 # 4. Load flatfile with LMDB backend
 cd ../game
-./netmush --load-flatfile ../migration.flat
+./netmush --load-flatfile ../migration/netmush.db.FLAT
 ```
 
 **Important:** Migrate to LMDB as soon as possible. GDBM support will be deprecated and eventually removed from TinyMUSH.
