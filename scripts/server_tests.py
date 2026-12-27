@@ -7439,10 +7439,15 @@ def test_backup_failures(new_server, checks):
     clean(folder)
     client.run("&NOTE me=just before")
     server.process.send_signal(signal.SIGINT)
-    checks.check("signal: archive", wait_for(lambda: any(FLAT_END.search(content(os.path.join(folder, name))) for name in os.listdir(folder)
-                                                          if name.startswith("netmush_") and not name.endswith(".db"))), repr(os.listdir(folder)))
-    archives = [name for name in os.listdir(folder) if name.startswith("netmush_") and not name.endswith(".db")]
-    checks.check("signal: last changes", bool(archives) and "just before" in content(os.path.join(folder, archives[0])))
+
+    def finished():
+        # The flatfiles and the directory of the backup are removed at the end: the archive is then complete
+        names = os.listdir(folder)
+        return len(names) == 1 and FLAT_END.search(content(os.path.join(folder, names[0])))
+
+    checks.check("signal: archive", wait_for(finished), repr(os.listdir(folder)))
+    archives = os.listdir(folder)
+    checks.check("signal: last changes", len(archives) == 1 and "just before" in content(os.path.join(folder, archives[0])))
     checks.check("signal: the server goes on", "just before" in client.run("think [v(NOTE)]"))
 
     # The disk is full: every write to /dev/full fails
@@ -8286,7 +8291,8 @@ def test_function_details(new_server, checks):
 def test_password_changes(new_server, checks):
     """The game goes on while passwords are created and changed, and the guests share one hash."""
     server = new_server("passwordchanges", start=False)
-    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ncommand_quota_increment 100000\nnumber_guests 30\n")
+    # The changes are not written during the test: a slow disk would be measured with the passwords
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ncommand_quota_increment 100000\nnumber_guests 30\ndb_commit_interval 600\n")
     server.start()
     wizard = god(server)
     wizard.run("@pcreate Visitor=Same12-pass")

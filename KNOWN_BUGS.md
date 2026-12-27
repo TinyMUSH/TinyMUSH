@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1216.
+Last review: December 27, 2026, for v4.0.0.1217.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -37,7 +37,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### v4.0.0.1216
+### v4.0.0.1217
 - The game no longer stops while the password of `create`, of `@password` or of a guest is calculated: this work is done beside it, as for `connect` since v4.0.0.1121. The guests share one calculation.
 - A mail with very long lists of recipients is sent to all of them, and to nobody else. When the `To`, `Cc` and `Bcc` lists had more than 16,000 characters together, the last number was cut and could become the one of another player, who received the message. A list that is too long by itself is refused; its end was lost without a word.
 - The first `@mail` of a robot no longer changes the current folder of its owner.
