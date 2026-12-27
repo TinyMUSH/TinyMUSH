@@ -8107,6 +8107,47 @@ def test_time_format_limits(new_server, checks):
     client.close()
 
 
+def test_structure_limits(new_server, checks):
+    """Structures: objects destroyed with them, memory, types and names of the components."""
+    server = new_server("structures", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+
+    def allocations():
+        return int(re.search(r"Total: (\d+) raw allocations", client.run("@list raw_memory")).group(1))
+
+    client.run("think structure(pair,Name b,i i,1 2)[construct(p,pair)]")
+    for name, expression, expected in (
+        ("wrong type", "modify(p,name b,5 foo) [z(p,name)] [z(p,b)]", "1 5 2"),
+        ("right types", "modify(p,name b,6 7) [z(p,name)] [z(p,b)]", "2 6 7"),
+        ("capital letters", "modify(p,NAME,8) [z(p,name)]", "1 8"),
+    ):
+        found = client.run(f"think {expression}")
+        checks.check(name, expected in found, found)
+
+    client.run("think structure(free,A,s,1)[construct(f,free)]")
+    found = client.run("think modify(f,A,9) [z(f,a)]")
+    checks.check("capital letters without type", "1 9" in found, found)
+
+    for name, components in (("one name", "a b"), ("the same name twice", "a a")):
+        command = f"think structure(tmp,{components},s s,1 2)[construct(t,tmp)][destruct(t)][unstructure(tmp)]"
+        client.run(command)
+        before = allocations()
+        found = "".join(client.run(command) for _ in range(20))
+        checks.check(f"{name}: functions", "1111" in found, found[:200])
+        checks.check(f"{name}: memory freed", allocations() - before < 15, f"{allocations() - before} blocks lost")
+
+    client.run("@create Holder")
+    found = client.run("think objeval(Holder,structure(one,a,s,1)[structure(two,b,s,1)][construct(x,one)][construct(y,two)])")
+    checks.check("structures of an object", "1111" in found, found)
+    client.run("@set Holder=safe")
+    client.run("@destroy/instant/override Holder")
+    client.run("@dbck")
+    checks.check("still an answer", "alive" in client.run("think alive"))
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -8163,6 +8204,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "structures": test_structure_limits,
     "timelimits": test_time_format_limits,
     "whilelambda": test_while_with_lambda,
     "userfunctions": test_user_functions,

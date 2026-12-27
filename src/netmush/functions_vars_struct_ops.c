@@ -84,6 +84,11 @@ void fun_modify(char *buff, char **bufc, dbref player, dbref caller, dbref cause
         /*
          * Find the component and check the type.
          */
+        for (p = words[i]; *p; p++)
+        {
+            *p = tolower(*p);
+        }
+
         if (inst_ptr->datatype->need_typecheck)
         {
             cp = cbuf;
@@ -91,12 +96,6 @@ void fun_modify(char *buff, char **bufc, dbref player, dbref caller, dbref cause
             XSAFESBCHR('.', cbuf, &cp);
             XSAFESBSTR(inst_ptr->datatype->s_name, cbuf, &cp);
             XSAFESBCHR('.', cbuf, &cp);
-
-            for (p = words[i]; *p; p++)
-            {
-                *p = tolower(*p);
-            }
-
             XSAFESBSTR(words[i], cbuf, &cp);
             *cp = '\0';
             c_ptr = (COMPONENT *)hashfind(cbuf, &mushstate.cdefs_htab);
@@ -109,7 +108,7 @@ void fun_modify(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 
             if (c_ptr->typer_func)
             {
-                retval = (*(c_ptr->typer_func))(fargs[2]);
+                retval = (*(c_ptr->typer_func))((i < nvals) ? vals[i] : "");
 
                 if (!retval)
                 {
@@ -444,6 +443,7 @@ void fun_unstructure(char *buff, char **bufc, dbref player, dbref caller, dbref 
     }
 
     XFREE(this_struct->c_names);
+    XFREE(this_struct->c_array);
     XFREE(this_struct);
     s_StructCount(player, StructCount(player) - 1);
     XSAFELBCHR('1', buff, bufc);
@@ -494,8 +494,8 @@ void structure_clr(dbref thing)
      * to keep track of all of our pointers, and go back and do them one
      * by one.
      */
-    inst_array = (INSTANCE **)XCALLOC(mushconf.instance_lim + 1, sizeof(INSTANCE *), "inst_array");
-    name_array = (char **)XCALLOC(mushconf.instance_lim + 1, sizeof(char *), "name_array");
+    inst_array = (INSTANCE **)XCALLOC(mushstate.instance_htab.entries + 1, sizeof(INSTANCE *), "inst_array");
+    name_array = (char **)XCALLOC(mushstate.instance_htab.entries + 1, sizeof(char *), "name_array");
     htab = &mushstate.instance_htab;
     count = 0;
 
@@ -524,11 +524,12 @@ void structure_clr(dbref thing)
         {
             this_struct = inst_array[i]->datatype;
             XFREE(inst_array[i]);
-            hashdelete(name_array[i], &mushstate.instance_htab);
             ip = ibuf;
             XSAFESBSTR(name_array[i], ibuf, &ip);
             XSAFESBCHR('.', ibuf, &ip);
             *ip = '\0';
+            /* This frees the name too */
+            hashdelete(name_array[i], &mushstate.instance_htab);
 
             for (j = 0; j < this_struct->c_count; j++)
             {
@@ -565,8 +566,8 @@ void structure_clr(dbref thing)
     /*
      * Again, we have the hashtable rechaining problem.
      */
-    struct_array = (STRUCTDEF **)XCALLOC(mushconf.struct_lim + 1, sizeof(STRUCTDEF *), "struct_array");
-    name_array = (char **)XCALLOC(mushconf.struct_lim + 1, sizeof(char *), "name_array2");
+    struct_array = (STRUCTDEF **)XCALLOC(mushstate.structs_htab.entries + 1, sizeof(STRUCTDEF *), "struct_array");
+    name_array = (char **)XCALLOC(mushstate.structs_htab.entries + 1, sizeof(char *), "name_array2");
     htab = &mushstate.structs_htab;
     count = 0;
 
@@ -600,11 +601,11 @@ void structure_clr(dbref thing)
                 XFREE(tname);
             }
 
-            hashdelete(name_array[i], &mushstate.structs_htab);
             ip = ibuf;
             XSAFESBSTR(name_array[i], ibuf, &ip);
             XSAFESBCHR('.', ibuf, &ip);
             *ip = '\0';
+            hashdelete(name_array[i], &mushstate.structs_htab);
 
             for (j = 0; j < struct_array[i]->c_count; j++)
             {
@@ -630,6 +631,7 @@ void structure_clr(dbref thing)
                 XFREE(struct_array[i]->defs_base);
 
             XFREE(struct_array[i]->c_names);
+            XFREE(struct_array[i]->c_array);
             XFREE(struct_array[i]);
         }
     }

@@ -605,7 +605,14 @@ void fun_construct(char *buff, char **bufc, dbref player, dbref caller, dbref ca
         XSAFESBCHR('.', tbuf, &tp);
         XSAFESBSTR(this_struct->c_names[i], tbuf, &tp);
         *tp = '\0';
-        hashadd(tbuf, (int *)d_ptr, &mushstate.instdata_htab, 0);
+
+        if (hashadd(tbuf, (int *)d_ptr, &mushstate.instdata_htab, 0) != CF_Success)
+        {
+            /* The structure has two components with this name: the first one is used */
+            XFREE(d_ptr->text);
+            XFREE(d_ptr);
+        }
+
         mushstate.max_instdata = mushstate.instdata_htab.entries > mushstate.max_instdata ? mushstate.instdata_htab.entries : mushstate.max_instdata;
     }
 
@@ -828,7 +835,14 @@ static void load_structure(dbref player, char *buff, char **bufc, char *inst_nam
         XSAFESBCHR('.', tbuf, &tp);
         XSAFESBSTR(this_struct->c_names[i], tbuf, &tp);
         *tp = '\0';
-        hashadd(tbuf, (int *)d_ptr, &mushstate.instdata_htab, 0);
+
+        if (hashadd(tbuf, (int *)d_ptr, &mushstate.instdata_htab, 0) != CF_Success)
+        {
+            /* The structure has two components with this name: the first one is used */
+            XFREE(d_ptr->text);
+            XFREE(d_ptr);
+        }
+
         mushstate.max_instdata = mushstate.instdata_htab.entries > mushstate.max_instdata ? mushstate.instdata_htab.entries : mushstate.max_instdata;
     }
 
