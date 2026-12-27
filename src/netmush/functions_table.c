@@ -25,8 +25,8 @@
 
 extern int cf_parse_ext_access(int *, EXTFUNCS **, char *, NAMETAB *, dbref, char *);
 
-UFUN *ufun_head;
-UFUN *ufun_tail;
+static UFUN *ufun_head;
+static UFUN *ufun_tail;
 OBJXFUNCS xfunctions;
 const Delim SPACE_DELIM = {1, " "};
 

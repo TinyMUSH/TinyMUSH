@@ -40,7 +40,7 @@ struct cron_entry
     CRONTAB *next;
 };
 
-CRONTAB *cron_head = NULL;
+static CRONTAB *cron_head = NULL;
 
 static void check_cron(void)
 {

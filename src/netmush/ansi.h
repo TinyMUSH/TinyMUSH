@@ -167,22 +167,6 @@ extern const int C_ANSI_NUM;
 #define C_ANSI_ESC '\033'
 //#define C_ANSI_CSI '['
 extern const char C_ANSI_CSI;
-extern const char C_ANSI_RESET[];
-extern const char C_ANSI_BOLD[];
-extern const char C_ANSI_UNDERLINE[];
-extern const char C_ANSI_BLINK[];
-extern const char C_ANSI_REVERSE[];
-extern const char C_ANSI_NORMAL_INTENSITY[];
-extern const char C_ANSI_NO_UNDERLINE[];
-extern const char C_ANSI_NO_BLINK[];
-extern const char C_ANSI_NO_REVERSE[];
-extern const char C_ANSI_FOREGROUND_RESET[];
-extern const char C_ANSI_BACKGROUND_RESET[];
-extern const char C_ANSI_END[];
-extern const char C_ANSI_XTERM_PREFIX_FG[];
-extern const char C_ANSI_XTERM_PREFIX_BG[];
-extern const char C_ANSI_TRUECOLOR_PREFIX_FG[];
-extern const char C_ANSI_TRUECOLOR_PREFIX_BG[];
 
 extern const char C_ANSI_NORMAL_SEQ[];
 extern const char C_ANSI_BOLD_SEQ[];

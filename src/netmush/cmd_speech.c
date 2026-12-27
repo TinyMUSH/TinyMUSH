@@ -61,11 +61,11 @@ static void say_shout(int target, const char *prefix, int flags, dbref player, c
 	}
 }
 
-const char *announce_msg = "Announcement: ";
+static const char *announce_msg = "Announcement: ";
 
-const char *broadcast_msg = "Broadcast: ";
+static const char *broadcast_msg = "Broadcast: ";
 
-const char *admin_msg = "Admin: ";
+static const char *admin_msg = "Admin: ";
 
 void do_think(dbref player, dbref cause, int key, char *message)
 {

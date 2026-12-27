@@ -23,9 +23,9 @@
 #include <string.h>
 #include <sys/time.h>
 
-void (*handler_fun_command_no_args)(dbref, dbref, int);
-void (*handler_fun_command_one_args)(dbref, dbref, int, char *);
-void (*handler_fun_command_two_args)(dbref, dbref, int, char *, char *);
+static void (*handler_fun_command_no_args)(dbref, dbref, int);
+static void (*handler_fun_command_one_args)(dbref, dbref, int, char *);
+static void (*handler_fun_command_two_args)(dbref, dbref, int, char *, char *);
 
 
 /*------------------------------------------------------------------------

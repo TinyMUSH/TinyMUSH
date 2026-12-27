@@ -25,7 +25,7 @@
 
 /* Current active backend (chosen at compile time) */
 #if defined(USE_LMDB) && !defined(USE_GDBM)
-db_backend_t *current_backend = &lmdb_backend;
+static db_backend_t *current_backend = &lmdb_backend;
 #elif defined(USE_GDBM) && !defined(USE_LMDB)
 db_backend_t *current_backend = &gdbm_backend;
 #else

@@ -23,7 +23,7 @@
 #include <string.h>
 #include <sys/time.h>
 
-MONTHDAYS mdtab[] = {
+static MONTHDAYS mdtab[] = {
 	{(char *)"Jan", 31},
 	{(char *)"Feb", 29},
 	{(char *)"Mar", 31},

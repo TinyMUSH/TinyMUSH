@@ -25,9 +25,9 @@
 #include <string.h>
 
 FILE *mainlog_fp = NULL; /*!< Pointer to the main log file */
-FILE *log_fp = NULL;     /*!< Pointer to the facility's log file */
+static FILE *log_fp = NULL;     /*!< Pointer to the facility's log file */
 
-char *log_pos = NULL;
+static char *log_pos = NULL;
 
 /**
  * @brief Write a message to a log file with optional stderr duplication.

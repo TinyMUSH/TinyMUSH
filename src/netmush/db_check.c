@@ -23,7 +23,7 @@
 #include <string.h>
 #include <unistd.h>
 
-int check_type;
+static int check_type;
 
 /* ---------------------------------------------------------------------------
  * Log_pointer_err, Log_header_err, Log_simple_damage: Write errors to the

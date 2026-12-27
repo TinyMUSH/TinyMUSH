@@ -32,7 +32,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-FILE *t_fd;             /*!< Main BD file descriptor */
+static FILE *t_fd;             /*!< Main BD file descriptor */
 
 /**
  * @brief Close file/stream

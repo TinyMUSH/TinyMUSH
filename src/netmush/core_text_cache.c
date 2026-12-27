@@ -28,7 +28,7 @@
  * @brief Text files cache.
  *
  */
-FCACHE fcache[] = {
+static FCACHE fcache[] = {
     {&mushconf.conn_file, NULL, "Conn"},
     {&mushconf.site_file, NULL, "Conn/Badsite"},
     {&mushconf.down_file, NULL, "Conn/Down"},

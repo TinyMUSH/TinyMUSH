@@ -27,7 +27,7 @@
 /* ==================== Global Variables ==================== */
 
 /** @brief Next queue PID to allocate (internal optimization hint for qpid_next) */
-int qpid_top = 1;
+static int qpid_top = 1;
 
 /* Internal helper: free global register data */
 static void _cque_free_gdata(GDATA *gdata)

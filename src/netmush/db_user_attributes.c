@@ -28,13 +28,13 @@ static void fixcase(char *name);
  * Current block we're putting stuff in
  */
 
-char *stringblock = (char *)0;
+static char *stringblock = (char *)0;
 
 /*
  * High water mark.
  */
 
-int stringblock_hwm = 0;
+static int stringblock_hwm = 0;
 
 void vattr_init(void)
 {

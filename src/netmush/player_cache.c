@@ -18,9 +18,9 @@
 #include "externs.h"
 #include "prototypes.h"
 
-HASHTAB pcache_htab;
+static HASHTAB pcache_htab;
 
-PCACHE *pcache_head;
+static PCACHE *pcache_head;
 
 void pcache_init(void)
 {

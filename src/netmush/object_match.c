@@ -21,7 +21,7 @@
 #include <ctype.h>
 #include <limits.h>
 
-MSTATE md;
+static MSTATE md;
 
 void init_mstate(void)
 {

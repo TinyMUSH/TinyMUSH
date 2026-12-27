@@ -603,8 +603,8 @@ static void failconn(const char *logcode, const char *logtype, const char *logre
 	bsd_conn_shutdown(d, disconnect_reason);
 }
 
-const char *connect_fail = "Either that player does not exist, or has a different password.\r\n";
-const char *create_fail = "Either there is already a player with that name, or that name is illegal.\r\n";
+static const char *connect_fail = "Either that player does not exist, or has a different password.\r\n";
+static const char *create_fail = "Either there is already a player with that name, or that name is illegal.\r\n";
 
 int check_connect(DESC *d, char *msg)
 {

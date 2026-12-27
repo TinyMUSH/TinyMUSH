@@ -43,7 +43,6 @@ typedef struct db_backend {
 } db_backend_t;
 
 /* Backend selection */
-extern db_backend_t *current_backend;
 
 /* Available backends */
 #ifdef USE_GDBM

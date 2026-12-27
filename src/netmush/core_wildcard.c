@@ -24,9 +24,9 @@
 #include <ctype.h>
 #include <string.h>
 
-char **arglist; /* argument return space */
+static char **arglist; /* argument return space */
 
-int numargs; /* argument return size */
+static int numargs; /* argument return size */
 
 /* ---------------------------------------------------------------------------
  * check_literals: All literals in a wildcard pattern must appear in the
