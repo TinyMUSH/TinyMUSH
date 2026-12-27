@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1117.
+Last review: December 27, 2026, for v4.0.0.1118.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -37,8 +37,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### v4.0.0.1117
+### v4.0.0.1118
 - On macOS, the server uses the `pcre2` of Homebrew, as its header. Before, it used the older one of the system, where the regular expressions are slower.
+- On macOS, a server that crashed while it wrote a line of its log waited 30 seconds, then restarted without its connections. It now restarts at once, and keeps them.
 
 ### v4.0.0.1114
 - When a database was written by another version of LMDB, the log says it, and what to do. Before, it only said that the file is not an LMDB file, as if it was damaged.

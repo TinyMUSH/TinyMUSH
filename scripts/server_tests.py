@@ -1727,6 +1727,8 @@ def test_signal_in_log(new_server, checks):
         server.launch()
         drain(accepts)
         drain(lambda: not select.select([reader], [], [], 0.3)[0])
+        client = god(server)
+        drain(lambda: not select.select([reader], [], [], 0.3)[0])
 
         if hasattr(fcntl, "F_SETPIPE_SZ"):
             fcntl.fcntl(reader, fcntl.F_SETPIPE_SZ, 4096)
@@ -1766,9 +1768,20 @@ def test_signal_in_log(new_server, checks):
         checks.check(f"{name}: no line is lost", "Recursive logging" not in text, text[-600:])
 
         if action == "default":
-            drain(accepts)
-            checks.check(f"{name}: the server restarts", accepts())
+            received = b""
 
+            def restarted():
+                nonlocal received
+
+                if select.select([client.sock], [], [], 0)[0]:
+                    received += client.sock.recv(65536)
+
+                return b"Restart finished." in received
+
+            drain(restarted)
+            checks.check(f"{name}: the server restarts, and keeps its connections", b"Restart finished." in received, repr(received[-300:]))
+
+        client.close()
         server.kill()
         os.close(reader)
 
