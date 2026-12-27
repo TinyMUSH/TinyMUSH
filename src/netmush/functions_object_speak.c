@@ -205,13 +205,6 @@ static void transform_say(dbref speaker, char *sname, char *str, int key, char *
 	}
 
 	XFREE(result);
-
-	XFREE(trans_str);
-
-	if (empty_str)
-	{
-		XFREE(empty_str);
-	}
 	XFREE(tbuf);
 }
 
@@ -461,6 +454,7 @@ void fun_speak(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 			break;
 		}
 
+		XFREE(atext2);
 		return;
 	}
 
@@ -509,4 +503,6 @@ void fun_speak(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	}
 
 	transform_say(thing, tname, str, key, say_str, atext1, atext2, &isep, &osep, player, caller, cause, buff, bufc);
+	XFREE(atext1);
+	XFREE(atext2);
 }

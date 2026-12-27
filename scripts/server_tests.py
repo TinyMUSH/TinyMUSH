@@ -8188,6 +8188,42 @@ def test_huge_slices(new_server, checks):
     client.close()
 
 
+def test_functions_free_memory(new_server, checks):
+    """Functions that read attributes give back their memory."""
+    server = new_server("functionleaks", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+    client.run("&BODY me=<%0>")
+    client.run("&STOP me=%0")
+    client.run("@create Box")
+
+    def allocations():
+        return int(re.search(r"Total: (\d+) raw allocations", client.run("@list raw_memory")).group(1))
+
+    for name, expression, expected in (
+        ("while()", "while(BODY,STOP,a b c,b)", "<a> <b>"),
+        ("until()", "until(BODY,STOP,a b c,b,%b,%b)", "<a> <b>"),
+        ("until(), no attribute", "until(BODY,NOTHING,a b c,b,%b,%b)", ""),
+        ("until(), bad expression", "until(BODY,STOP,a b c,\\(,%b,%b)", ""),
+        ("tokens()", "tokens(a%bb,BODY)", ""),
+        ("tokens(), no attribute", "tokens(a%bb)", "a"),
+        ("speak()", "speak(Box,\"Hello)", 'Box says "Hello"'),
+        ("speak() with a pose", "speak(Box,:waves.,,BODY)", "Box waves."),
+        ("speak() with a transformation", "speak(Box,\"Hello,,BODY)", "Box says <Hello>"),
+        ("speak() with two", "speak(Box,:says \"Hello\".,,BODY,STOP)", "Box says <Hello>"),
+    ):
+        first = client.run(f"think {expression}")
+        checks.check(f"{name}: answer", expected in first, first)
+        before = allocations()
+        for _ in range(20):
+            client.run(f"think {expression}")
+        lost = allocations() - before
+        checks.check(f"{name}: memory freed", lost < 15, f"{lost} blocks lost by 20 commands")
+
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -8244,6 +8280,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "functionleaks": test_functions_free_memory,
     "slicelimits": test_huge_slices,
     "structures": test_structure_limits,
     "timelimits": test_time_format_limits,

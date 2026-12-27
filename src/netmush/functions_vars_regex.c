@@ -157,7 +157,7 @@ void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref 
 
         start = fargs[0] + ovector[1];
         match_offset = ovector[1];
-    } while (all_option && (((ovector[0] == ovector[1]) &&
+    } while (all_option && !Too_Much_CPU() && (((ovector[0] == ovector[1]) &&
                              /*
                               * PCRE docs note: Perl special-cases the empty-string match in split
                               * and /g. To emulate, first try the match again at the same position
@@ -382,7 +382,7 @@ void perform_regrab(char *buff, char **bufc, dbref player, dbref caller, dbref c
                 break;
             }
         }
-    } while (s);
+    } while (s && !Too_Much_CPU());
 
     pcre2_match_data_free(match_data);
     pcre2_code_free(re);
@@ -533,25 +533,6 @@ void fun_until(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     lastn = nfargs - 4;
 
     /*
-     * Make sure we have a valid regular expression.
-     */
-
-    re = pcre2_compile((PCRE2_SPTR)fargs[lastn + 1], PCRE2_ZERO_TERMINATED, 0, &errorcode, &erroroffset, NULL);
-    if (re == NULL)
-    {
-        /*
-         * Return nothing on a bad match.
-         */
-        PCRE2_UCHAR buffer[256];
-        pcre2_get_error_message(errorcode, buffer, sizeof(buffer));
-        notify_quiet(player, (char *)buffer);
-        return;
-    }
-
-    pcre2_jit_compile(re, PCRE2_JIT_COMPLETE);
-    match_data = pcre2_match_data_create_from_pattern(re, NULL);
-
-    /*
      * Our first and second args can be <obj>/<attr> or just <attr>. Use
      * them if we can access them, otherwise return an empty string.
      *
@@ -576,7 +557,10 @@ void fun_until(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     {
         return;
     }
-    atext1 = atr_pget(thing1, ap->number, &aowner1, &aflags1, &alen1);
+
+    /* The next call of atr_str() can change what ap points to */
+    anum1 = ap->number;
+    atext1 = atr_pget(thing1, anum1, &aowner1, &aflags1, &alen1);
     if (!*atext1 || !(See_attr(player, thing1, ap, aowner1, aflags1)))
     {
         XFREE(atext1);
@@ -609,7 +593,7 @@ void fun_until(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
      * text.
      */
 
-    if ((thing1 == thing2) && (ap->number == ap2->number))
+    if ((thing1 == thing2) && (anum1 == ap2->number))
     {
         is_same = 1;
         is_exact_same = 1;
@@ -635,6 +619,32 @@ void fun_until(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
             is_same = 0;
         }
     }
+
+    /*
+     * Make sure we have a valid regular expression.
+     */
+
+    re = pcre2_compile((PCRE2_SPTR)fargs[lastn + 1], PCRE2_ZERO_TERMINATED, 0, &errorcode, &erroroffset, NULL);
+    if (re == NULL)
+    {
+        /*
+         * Return nothing on a bad match.
+         */
+        PCRE2_UCHAR buffer[256];
+        pcre2_get_error_message(errorcode, buffer, sizeof(buffer));
+        notify_quiet(player, (char *)buffer);
+        XFREE(atext1);
+
+        if (!is_exact_same)
+        {
+            XFREE(atext2);
+        }
+
+        return;
+    }
+
+    pcre2_jit_compile(re, PCRE2_JIT_COMPLETE);
+    match_data = pcre2_match_data_create_from_pattern(re, NULL);
 
     atextbuf = XMALLOC(LBUF_SIZE, "atextbuf");
 
@@ -830,7 +840,7 @@ void perform_grep(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 
     if (parse_attrib_wild(player, patbuf, &thing, 0, 0, 1, 1))
     {
-        for (ca = olist_first(); ca != NOTHING; ca = olist_next())
+        for (ca = olist_first(); (ca != NOTHING) && !Too_Much_CPU(); ca = olist_next())
         {
             attrib = atr_get(thing, ca, &aowner, &aflags, &alen);
 
