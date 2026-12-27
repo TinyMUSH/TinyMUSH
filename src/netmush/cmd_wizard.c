@@ -312,7 +312,7 @@ void do_force(dbref player, dbref cause, int key, char *what, char *command, cha
 void do_toad(dbref player, dbref cause, int key, char *toad, char *newowner)
 {
 	dbref victim, recipient, loc, aowner;
-	char *buf, *pname, *vname;
+	char *buf, *pname, *vname, *alias, *tokst;
 	int count, aflags, alen;
 	init_match(player, toad, TYPE_PLAYER);
 	match_neighbor();
@@ -388,6 +388,8 @@ void do_toad(dbref player, dbref cause, int key, char *toad, char *newowner)
 									 */
 	}
 
+	/* The money of the player would be written again later */
+	pcache_forget(victim);
 	s_Flags(victim, TYPE_THING | HALT);
 	s_Flags2(victim, 0);
 	s_Flags3(victim, 0);
@@ -396,11 +398,6 @@ void do_toad(dbref player, dbref cause, int key, char *toad, char *newowner)
 	 * notify people
 	 */
 	loc = Location(victim);
-	if (!Good_obj(loc))
-	{
-		notify_quiet(player, "Cannot toad player in invalid location.");
-		return;
-	}
 	buf = XMALLOC(MBUF_SIZE, "buf");
 	if (!buf)
 	{
@@ -421,17 +418,16 @@ void do_toad(dbref player, dbref cause, int key, char *toad, char *newowner)
 	s_Name(victim, buf);
 	XFREE(buf);
 	/*
-	 * Zap the alias too
+	 * Zap the aliases too
 	 */
 	buf = atr_pget(victim, A_ALIAS, &aowner, &aflags, &alen);
-	if (buf && *buf)
+
+	for (alias = strtok_r(buf, ";", &tokst); alias; alias = strtok_r(NULL, ";", &tokst))
 	{
-		delete_player_name(victim, buf);
+		delete_player_name(victim, alias);
 	}
-	if (buf)
-	{
-		XFREE(buf);
-	}
+
+	XFREE(buf);
 	count = boot_off(victim, (char *)"You have been turned into a slimy toad!");
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%d connection%s closed.", count, (count == 1 ? "" : "s"));
 }
@@ -950,6 +946,14 @@ void do_restart(dbref player, dbref cause, int key)
 	if (mushstate.dumping)
 	{
 		notify(player, "Dumping. Please try again later.");
+		return;
+	}
+
+	/* Once everything is closed, it is too late to find that the program cannot run */
+	if (!mushconf.game_exec || access(mushconf.game_exec, X_OK))
+	{
+		notify(player, "The program of the server cannot be run: no restart.");
+		log_write(LOG_ALWAYS, "WIZ", "RSTRT", "Cannot run %s: no restart", mushconf.game_exec ? mushconf.game_exec : "the program of the server");
 		return;
 	}
 

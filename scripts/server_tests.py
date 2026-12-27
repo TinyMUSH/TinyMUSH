@@ -7630,6 +7630,25 @@ def test_pairs_and_pretty(new_server, checks):
     checks.check("time of examine/pretty", used < 0.4, f"{used:.2f} s")
 
 
+def test_toad_aliases(new_server, checks):
+    """@toad frees all the aliases of the player, and their money does not come back."""
+    server = new_server("toadaliases")
+    client = god(server)
+    client.run("@pcreate Ann=Same12-pass")
+    client.run("@alias *Ann=Anna;Annie")
+    client.run("give *Ann=777")
+    number = re.search(r"#(\d+)", client.run("think [num(*Ann)]")).group(1)
+    client.run("@toad *Ann")
+
+    for name in ("Ann", "Anna", "Annie"):
+        answer = client.run(f"@pcreate {name}=Same12-pass")
+        checks.check(f"{name} is free", "created with password" in answer, repr(answer[-80:]))
+
+    client.run("@dump")
+    answer = client.run(f"think <[money(#{number})]>")
+    checks.check("money of the toad", "<1>" in answer, repr(answer[:40]))
+
+
 def test_other_destinations(new_server, checks):
     """The location of an exit or of a room is a destination, which may be home."""
     server = new_server("destinations")
@@ -7644,6 +7663,17 @@ def test_other_destinations(new_server, checks):
     client.run(f"@force/now #{room}=@dig/teleport Target")
     answer = client.run(f"think <[loc(#{room})]><[name(#{int(room) + 1})]><[lcon(#{int(room) + 1})]>")
     checks.check("a room does not move", "<#-1><Target><>" in answer, repr(answer[:80]))
+
+
+def test_restart_refused(new_server, checks):
+    """@restart does nothing when the program cannot be run: it must not close the database first."""
+    server = new_server("restartrefused")
+    client = god(server)
+    program = os.path.join(server.dir, "netmush")
+    os.chmod(program, 0o644)
+    checks.check("refused", "no restart" in client.run("@restart"))
+    checks.check("still running", "alive" in client.run("think alive"))
+    os.chmod(program, 0o755)
 
 
 TESTS = {
@@ -7687,7 +7717,9 @@ TESTS = {
     "crowdedroom": test_crowded_room,
     "emittonew": test_emit_to_new,
     "pairsandpretty": test_pairs_and_pretty,
+    "toadaliases": test_toad_aliases,
     "destinations": test_other_destinations,
+    "restartrefused": test_restart_refused,
     "sharedlogs": test_shared_logs,
     "manyincludes": test_many_includes,
     "crashrecovery": test_crash_recovery,
