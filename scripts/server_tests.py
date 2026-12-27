@@ -8003,6 +8003,27 @@ def test_replaced_database(new_server, checks):
     client.close()
 
 
+def test_exit_teleported_to_its_place(new_server, checks):
+    """An exit that is teleported to the room where it is does not hide the others."""
+    server = new_server("exitstays")
+    client = god(server)
+
+    for name in ("North", "South", "East"):
+        client.run(f"@open {name}")
+
+    for name in ("East", "South", "North"):
+        client.run(f"@tel {name}=here")
+        found = client.run("think <[setdiff(lexits(here),)]>")
+        checks.check(f"exits after {name}", "<#2 #3 #4>" in found, found)
+
+    client.run("@dig Hall")
+    client.run("@tel South=#5")
+    found = client.run("think <[setdiff(lexits(here),)]> <[lexits(#5)]>")
+    checks.check("exit moved to another room", "<#2 #4> <#3>" in found, found)
+    checks.check("still an answer", "alive" in client.run("@floaters") + client.run("think alive"))
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -8059,6 +8080,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "exitstays": test_exit_teleported_to_its_place,
     "replaceddatabase": test_replaced_database,
     "damagedrecord": test_damaged_record,
     "zoneloops": test_zone_loops,
