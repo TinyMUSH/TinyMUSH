@@ -103,8 +103,20 @@ GOD_PASSWORD = "potrzebie"
 TIMEOUT = 20
 # Last line of WHO: "2 Players logged in, 3 record, no maximum."
 WHO_END = b" logged in, "
-# Running a file fails while another thread is still writing its copy.
-COPY_LOCK = threading.Lock()
+# Running a file fails while another process has it open for writing. A process that starts during a copy
+# receives the open file of this copy, until it runs its program: no process starts during a copy.
+COPY_LOCK = threading.RLock()
+
+
+class LockedPopen(subprocess.Popen):
+    """All the processes of the tests start with this class, also those of subprocess.run()."""
+
+    def __init__(self, *args, **options):
+        with COPY_LOCK:
+            super().__init__(*args, **options)
+
+
+subprocess.Popen = LockedPopen
 
 
 class Failure(Exception):
@@ -150,7 +162,7 @@ class Server:
         env["ASAN_OPTIONS"] = f"detect_leaks=0:log_path={self.dir}/asan"
         env.update(self.env)
 
-        with COPY_LOCK, open(os.path.join(self.dir, "output.log"), "ab") as out:
+        with open(os.path.join(self.dir, "output.log"), "ab") as out:
             self.process = subprocess.Popen(
                 ["./netmush", "-d", *args, self.config],
                 cwd=self.dir, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
