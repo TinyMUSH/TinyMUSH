@@ -316,15 +316,6 @@ extern char *atr_pget_str(char *s, dbref thing, int atr, dbref *owner, int *flag
 extern char *atr_pget(dbref thing, int atr, dbref *owner, int *flags, int *alen);
 extern int atr_pget_info(dbref thing, int atr, dbref *owner, int *flags);
 extern int db_sync_attributes(void);
-extern void putlong(FILE *f, long l);
-extern char *getstring(FILE *f, bool new_strings);
-extern dbref getref(FILE *f);
-extern long getlong(FILE *f);
-extern int init_database(char *dbfile);
-extern bool check_zone(dbref player, dbref thing);
-extern bool check_zone_for_player(dbref player, dbref thing);
-extern void dump_restart_db(void);
-extern void load_restart_db(void);
 
 /* db_attr_names.c */
 extern void init_attrtab(void);
@@ -995,8 +986,6 @@ extern void logfile_close(void);
 extern int did_attr(dbref player, dbref thing, int what);
 extern void look_exits(dbref player, dbref loc, const char *exit_name);
 extern void look_contents(dbref player, dbref loc, const char *contents_name, int style);
-extern char *pairColor(int color);
-extern char *pairRevColor(int color);
 extern void pairs_print(dbref player, char *atext, char *buff, char **bufc);
 extern void pretty_format(char *dest, char **cp, char *p);
 extern void pretty_print(char *dest, char *name, char *text);
@@ -1367,7 +1356,6 @@ extern int db_put(UDB_DATA gamekey, UDB_DATA gamedata, unsigned int type);
 extern int db_del(UDB_DATA gamekey, unsigned int type);
 extern void db_lock(void);
 extern void db_unlock(void);
-extern int db_sync_attributes(void);
 
 /* object_locks_unparse.c */
 extern char *unparse_object_quiet(dbref loc);
