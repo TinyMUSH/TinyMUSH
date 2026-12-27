@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1175.
+Last review: December 27, 2026, for v4.0.0.1182.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.1169, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.1175, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -37,8 +37,21 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
+### v4.0.0.1182
+- `@pemit/list` works with objects that are created while it runs.
+- `examine/pretty` and `@decompile/pretty` take no more time when a text has many braces.
+- `examine/pairs` shows the parenthesis that is never closed in red, as in TinyMUSH 3. It showed pieces of color codes.
+- `@toad` frees all the aliases of the player. They stayed taken until the next restart, and the money of the player could come back.
+- `@oemit` on an exit that leads home does nothing, and a room that runs `@dig/teleport` stays where it is.
+- `@restart` answers that it is not possible when the program of the server cannot be run. It closed the database first, and crashed.
+- `@reference/list <player>` lists the references of this player. It listed yours.
+- `@unlock <object>/<attribute>` says that it worked.
+- `@mvattr` checks a list that it moves to `Forwardlist` or `Propdir`, as `@forwardlist` does.
+- The copy made by `@clone` is no longer marked as redirected, or as being destroyed.
+
 ### v4.0.0.1175
-- A lock can have as many terms as its text can hold, as in TinyMUSH 3. It was refused after about a hundred.
+- **Security: any player could block the server** ([GHSA-rjfj-fg43-c4w9](https://github.com/TinyMUSH/TinyMUSH/security/advisories/GHSA-rjfj-fg43-c4w9)), with locks that name each other or with the name of an object.
+- A lock can have as many terms as its text can hold, as in TinyMUSH 3. It was refused after about a hundred, and such a lock from an old database was open to everyone.
 - A lock follows at most 1000 indirections (`@<object>`), with those of the locks that it names. After that, it fails.
 - A name such as `Joe's bag's box` is searched in at most 200 containers.
 - In a place with more than 10,000 objects or exits, the oldest ones can be found by their name again.
