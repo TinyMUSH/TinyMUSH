@@ -126,12 +126,12 @@ extern bool db_flatfile_complete(FILE *f);
 extern bool valid_number(int number, int first, int next);
 extern bool valid_attribute(int number);
 
-/* db_flatfile3.c */
+/* db_flatfile_v3.c */
 extern bool flat3_check(FILE *f);
 extern dbref flat3_read(FILE *f, int *db_format, int *db_version, int *db_flags);
 extern int flat3_write(FILE *f, int flags, int next, const int *old_table, int *n_atrt);
 
-/* db_flatfile4.c */
+/* db_flatfile_v4.c */
 extern void flat4_write(FILE *f, int next, const int *old_table);
 extern bool flat4_detect(FILE *f);
 extern bool flat4_check(FILE *f);
