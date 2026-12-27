@@ -239,6 +239,7 @@ void load_restart_db(void)
         d->connected_at = (time_t)getlong(f);
         d->retries_left = mushconf.retry_limit;
         d->negotiations = 0;
+        d->telnet_size = 0;
         d->command_count = getref(f);
         d->timeout = getref(f);
         d->host_info = getref(f);

@@ -1727,6 +1727,18 @@ def test_visitors(new_server, checks):
     while b"Player Name" not in found:
         found += other.recv(65536)
 
+    # An option that comes in several parts is not text
+    other.sendall(b"\xff\xfd")
+    time.sleep(0.3)
+    other.sendall(b"UWH\xff")
+    time.sleep(0.3)
+    other.sendall(b"\xfdUO\r\n")
+    second = b""
+
+    while b"Player Name" not in second and b"\xff\xfc\x01" not in second:
+        second += other.recv(65536)
+
+    checks.check("option in several parts", b"Player Name" in second, repr(second[:300]))
     checks.check("answers to the first options only", 1 <= found.count(b"\xff\xfc\x01") <= 100, str(found.count(b"\xff\xfc\x01")))
     other.close()
     server.stop()
