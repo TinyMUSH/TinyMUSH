@@ -158,9 +158,8 @@ void do_unlock(dbref player, dbref cause, int key, char *name)
 				aflags &= ~AF_LOCK;
 				atr_set_flags(thing, atr, aflags);
 
-				if (Owner(player) != Owner(thing))
-					if (!Quiet(player) && !Quiet(thing))
-						notify_quiet(player, "Attribute unlocked.");
+				if (!Quiet(player) && !Quiet(thing))
+					notify_quiet(player, "Attribute unlocked.");
 			}
 			else
 			{

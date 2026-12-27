@@ -104,6 +104,18 @@ void do_redirect(dbref player, dbref cause, int key, char *from_name, char *to_n
 	}
 
 	/*
+	 * Without the flag, a redirection is one of an object that had this
+	 * number before.
+	 */
+	np = (NUMBERTAB *)nhashfind(from_ref, &mushstate.redir_htab);
+
+	if (np)
+	{
+		nhashdelete(from_ref, &mushstate.redir_htab);
+		XFREE(np);
+	}
+
+	/*
 	 * To redirect something, it needs to either be REDIR_OK or we
 	 * * need to control it.
 	 */

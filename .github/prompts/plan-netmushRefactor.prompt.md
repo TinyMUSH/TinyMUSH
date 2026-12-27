@@ -344,7 +344,7 @@ Read each function of `src/netmush` for bugs, errors and slow code. A function c
 | 2 | `net_`, `conf_` | 161 | done |
 | 3 | `core_`, `player_` | 270 | done |
 | 4 | `object_`, `ansi_` | 211 | done |
-| 5 | `cmd_` | 177 | to do |
+| 5 | `cmd_` | 177 | done |
 | 6 | `db_` | 283 | to do |
 | 7 | `functions_` | 442 | to do |
 
@@ -361,6 +361,10 @@ What the first phases taught:
 - A limit of depth does not limit the work: a search that branches at each level needs a count of its steps too.
 - A list of terms is not a depth. Read it with a loop, or a limit of depth refuses long lists.
 - What a cache keeps for an object must be forgotten when the object is destroyed, because its number is used again.
+- An array with one place per object is too small as soon as softcode runs: it can create objects. Keep its size, not `db_top`.
+- `Location()` of an exit or of a room is a destination. It can be `HOME` or `AMBIGUOUS`, which are not objects: use `where_is()`, or test it with `Good_obj()`.
+- Before a command closes everything, check that what follows can work.
+- Commands chosen at random, run by objects of each type, find what a player never types.
 - `core_alloc.c` was read before this step (test `rawmemory`).
 
 ## Leave as it is, unless there is a need

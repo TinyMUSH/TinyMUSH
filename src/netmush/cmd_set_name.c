@@ -431,7 +431,7 @@ void do_reference(dbref player, dbref cause, int key, char *ref_name, char *obj_
 			}
 
 			tp = tbuf;
-			XSAFELTOS(tbuf, &tp, player, LBUF_SIZE);
+			XSAFELTOS(tbuf, &tp, target, LBUF_SIZE);
 			XSAFELBCHR('.', tbuf, &tp);
 			*tp = '\0';
 			len = strlen(tbuf);

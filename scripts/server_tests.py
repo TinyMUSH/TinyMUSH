@@ -7583,6 +7583,134 @@ def test_crowded_room(new_server, checks):
     checks.check("the oldest object", re.search(r"<#\d+>", client.run("think <[num(First)]>")) is not None)
 
 
+def test_emit_to_new(new_server, checks):
+    """@pemit/list to objects that the softcode run by its first message created."""
+    server = new_server("emittonew")
+    client = god(server)
+    client.run("@create Radio")
+    client.run("@set Radio=audible")
+    client.run("drop Radio")
+    client.run("@filter Radio=[iter(lnum(300),create(Part,10))]nomatch")
+    top = int(re.search(r"contains (\d+)", client.run("@stats")).group(1))
+    targets = " ".join(f"#{n}" for n in range(top, top + 290))
+    checks.check("message", "hello" in client.run(f"@pemit/list/contents Radio {targets}=hello"))
+    count = int(re.search(r"contains (\d+)", client.run("@stats")).group(1))
+    checks.check("the objects were created", count >= top + 300, str(count))
+    answer = client.run("@pemit/list me me #1=once")
+    checks.check("each object hears once", answer.count("once") == 1, repr(answer[-100:]))
+
+
+def test_pairs_and_pretty(new_server, checks):
+    """The formats of examine/pairs and of examine/pretty."""
+    server = new_server("pairsandpretty")
+    client = god(server)
+    client.run("@set me=ansi")
+    red, end = "\x1b[91;1m", "\x1b[0m"
+
+    for text, shown in (("((a", f"({red}({end}a"), ("(a)(b", f"(a){red}({end}b"), ("x[y{z", f"x[y{red}{{{end}z"),
+                        ("a)b", f"a{red}){end}b"), ("a\\(b", "a\\(b"), ("(\\)", f"{red}({end}\\)")):
+        client.run(f"&text me={text}")
+        answer = client.run("examine/pairs me/text")
+        checks.check(f"pairs of {text}", shown + "\r\n" in answer, repr(answer[:80]))
+
+    client.run("&text me=(a[b]c)")
+    answer = client.run("examine/pairs me/text")
+    checks.check("pairs of a balanced text", red not in answer and answer.count(end) == 5 and answer.count("\x1b[") == 10, repr(answer[:120]))
+    client.run("&text me=@a {b;c}")
+    answer = client.run("examine/pretty me/text")
+    checks.check("pretty", "@a \r\n{\r\n  b;\r\n  c\r\n}\r\n" in answer, repr(answer[:120]))
+
+    # An indentation that grows with each brace must not be computed when nothing more is shown.
+    for n in range(20):
+        client.run(f"think [set(me,brace{n}:@[repeat(\\{{,7800)])]")
+
+    start = cpu_seconds(server.process.pid)
+    client.run("examine/pretty me/brace*")
+    used = cpu_seconds(server.process.pid) - start
+    checks.check("time of examine/pretty", used < 0.4, f"{used:.2f} s")
+
+
+def test_toad_aliases(new_server, checks):
+    """@toad frees all the aliases of the player, and their money does not come back."""
+    server = new_server("toadaliases")
+    client = god(server)
+    client.run("@pcreate Ann=Same12-pass")
+    client.run("@alias *Ann=Anna;Annie")
+    client.run("give *Ann=777")
+    number = re.search(r"#(\d+)", client.run("think [num(*Ann)]")).group(1)
+    client.run("@toad *Ann")
+
+    for name in ("Ann", "Anna", "Annie"):
+        answer = client.run(f"@pcreate {name}=Same12-pass")
+        checks.check(f"{name} is free", "created with password" in answer, repr(answer[-80:]))
+
+    client.run("@dump")
+    answer = client.run(f"think <[money(#{number})]>")
+    checks.check("money of the toad", "<1>" in answer, repr(answer[:40]))
+
+
+def test_other_destinations(new_server, checks):
+    """The location of an exit or of a room is a destination, which may be home."""
+    server = new_server("destinations")
+    client = god(server)
+    client.run("@open Homeward")
+    client.run("@link Homeward=home")
+    client.run("@open Elsewhere")
+    client.run("@link Elsewhere=variable")
+    client.run("@oemit Homeward=hello")
+    client.run("@oemit Elsewhere=hello")
+    room = re.search(r"number (\d+)", client.run("@dig Source")).group(1)
+    client.run(f"@force/now #{room}=@dig/teleport Target")
+    answer = client.run(f"think <[loc(#{room})]><[name(#{int(room) + 1})]><[lcon(#{int(room) + 1})]>")
+    checks.check("a room does not move", "<#-1><Target><>" in answer, repr(answer[:80]))
+
+
+def test_small_commands(new_server, checks):
+    """What @reference/list, @unlock, @redirect, @clone and @mvattr did wrong."""
+    server = new_server("smallcommands")
+    client, ann = players(server, "Ann")
+    client.run("@reference mine=me")
+    ann.run("@reference hers=me")
+    answer = client.run("@reference/list Ann")
+    checks.check("references of another player", "hers:" in answer and "mine:" not in answer, repr(answer[:120]))
+    checks.check("own references", "mine:" in client.run("@reference/list me"))
+
+    client.run("&text me=1")
+    checks.check("lock an attribute", "Attribute locked." in client.run("@lock me/text"))
+    checks.check("unlock an attribute", "Attribute unlocked." in client.run("@unlock me/text"))
+
+    client.run("@create Box")
+    client.run("@redirect Box=me")
+    client.run("@clone Box=Twin")
+    checks.check("the copy is not redirected", "Redirected." in client.run("@redirect Twin=me"))
+    checks.check("a redirection is refused twice", "already" in client.run("@redirect Twin=*Ann"))
+    client.run("@destroy Box")
+    client.run("@clone Box=Copy")
+    checks.check("the copy is not destroyed", "<0>" in client.run("think <[hasflag(Copy,going)]>"))
+
+    ann.run("@create Relay")
+    ann.run("&text Relay=#1")
+    answer = ann.run("@mvattr Relay=text,forwardlist")
+    checks.check("list refused by @mvattr", "Cannot forward to #1" in answer, repr(answer[:120]))
+    checks.check("the attribute is kept", "<#1><>" in ann.run("think <[get(Relay/text)]><[get(Relay/forwardlist)]>"))
+    ann.run("@create Target")
+    ann.run("@set Target=link_ok")
+    ann.run("think [set(Relay,text:[num(Target)])]")
+    ann.run("@mvattr Relay=text,forwardlist")
+    checks.check("list accepted by @mvattr", re.search(r"<#\d+ ?><>", ann.run("think <[get(Relay/forwardlist)]><[get(Relay/text)]>")) is not None)
+
+
+def test_restart_refused(new_server, checks):
+    """@restart does nothing when the program cannot be run: it must not close the database first."""
+    server = new_server("restartrefused")
+    client = god(server)
+    program = os.path.join(server.dir, "netmush")
+    os.chmod(program, 0o644)
+    checks.check("refused", "no restart" in client.run("@restart"))
+    checks.check("still running", "alive" in client.run("think alive"))
+    os.chmod(program, 0o755)
+
+
 TESTS = {
     "escapes": test_escapes,
     "colornumbers": test_color_numbers,
@@ -7622,6 +7750,12 @@ TESTS = {
     "flaglists": test_flag_lists,
     "reusednumbers": test_reused_numbers,
     "crowdedroom": test_crowded_room,
+    "emittonew": test_emit_to_new,
+    "pairsandpretty": test_pairs_and_pretty,
+    "toadaliases": test_toad_aliases,
+    "destinations": test_other_destinations,
+    "smallcommands": test_small_commands,
+    "restartrefused": test_restart_refused,
     "sharedlogs": test_shared_logs,
     "manyincludes": test_many_includes,
     "crashrecovery": test_crash_recovery,

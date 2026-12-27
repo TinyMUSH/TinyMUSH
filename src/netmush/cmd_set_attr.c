@@ -245,7 +245,20 @@ void do_mvattr(dbref player, dbref cause, int key, char *what, char *args[], int
 			}
 			else
 			{
-				atr_add(thing, out_attr->number, astr, Owner(player), aflags);
+				/* The check, such as the one of @forwardlist, removes from the text what it refuses */
+				char *text = XMALLOC(LBUF_SIZE, "text");
+
+				XSTRCPY(text, astr);
+
+				if (out_attr->check && (!(*out_attr->check)(0, player, thing, out_attr->number, text) || (*astr && !*text)))
+				{
+					notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%s: Not set.", out_attr->name);
+					XFREE(text);
+					continue;
+				}
+
+				atr_add(thing, out_attr->number, text, Owner(player), aflags);
+				XFREE(text);
 				num_copied++;
 
 				if (!Quiet(player))

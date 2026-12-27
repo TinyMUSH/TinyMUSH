@@ -806,6 +806,13 @@ void notify_check(dbref target, dbref sender, int key, const char *format, ...)
 void notify_except(dbref loc, dbref player, dbref exception, int flags, const char *format, ...)
 {
 	dbref first;
+
+	/* The destination of an exit may be HOME, or a variable */
+	if (!Good_obj(loc))
+	{
+		return;
+	}
+
 	char *msg = XTEXT(LBUF_SIZE, "msg");
 	char *s;
 	va_list ap;
@@ -849,6 +856,13 @@ void notify_except(dbref loc, dbref player, dbref exception, int flags, const ch
 void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, const char *format, ...)
 {
 	dbref first;
+
+	/* The destination of an exit may be HOME, or a variable */
+	if (!Good_obj(loc))
+	{
+		return;
+	}
+
 	char *msg = XTEXT(LBUF_SIZE, "msg");
 	char *s;
 	va_list ap;

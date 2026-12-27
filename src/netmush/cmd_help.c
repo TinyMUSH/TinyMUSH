@@ -116,7 +116,7 @@ int helpmkindx(dbref player, char *confcmd, char *helpfile)
 		++lineno;
 		n = strlen(line);
 
-		if (line[n - 1] != '\n')
+		if ((n > 0) && (line[n - 1] != '\n'))
 		{
 			cf_log(player, "HLP", "INDX", confcmd, "line %d: line too long (max %d bytes)", lineno, LINE_SIZE);
 		}
