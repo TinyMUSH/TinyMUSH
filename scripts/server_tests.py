@@ -1572,7 +1572,23 @@ def test_small_defects(new_server, checks):
     checks.check("room with exits: destroyed", client.run("think <[iter(#2 #3 #4 #6,type(##))]>").count("#-1 NO MATCH") == 4, client.run("think <[iter(#2 #3 #4 #6,type(##))]>"))
     checks.check("room with exits: its content is kept", "Box" in client.run("think [name(#5)] [loc(#5)]"))
     checks.check("room with exits: no false alarm", "DAMAG" not in read_file(log), "".join(line for line in open(log, encoding="latin-1") if "DAMAG" in line))
+
+    # A file at the limit of its size: the write fails, but the server goes on
+    server.process.send_signal(signal.SIGXFSZ)
+    time.sleep(0.5)
+    checks.check("SIGXFSZ", server.process.poll() is None and "here" in client.run("think here"))
     client.close()
+
+    for name in ("SIGBUS", "SIGSYS", "SIGSEGV"):
+        server = new_server(name, start=False)
+        write_file(server.config, read_file(server.config) + "\nsignal_action exit\n")
+        server.start()
+        client = god(server)
+        client.run("think started")  # The log is not being written any more
+        server.process.send_signal(getattr(signal, name))
+        server.process.wait(TIMEOUT)
+        client.close()
+        checks.check(f"{name} in the log", f"Caught signal {name}" in read_file(os.path.join(server.dir, "logs", "netmush.log")))
 
 
 def test_whole_commands(new_server, checks):
