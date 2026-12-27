@@ -777,7 +777,9 @@ void usage(char *prog, int which)
 		fprintf(stderr, "  CONFIG-FILE               configuration file\n");
 		fprintf(stderr, "  -d, --debug               debug mode, do not fork to background\n");
 		fprintf(stderr, "  -m, --mindb               delete the current databases and create a new one\n");
-		fprintf(stderr, "  --load-flatfile FLATFILE  load database from a flatfile and replace current database\n\n");
+		fprintf(stderr, "  --load-flatfile FLATFILE  load database from a flatfile and replace current database\n");
+		fprintf(stderr, "  --modules skip            do not load the flatfiles of the modules next to it\n");
+		fprintf(stderr, "  --modules force           load them even if they come from another dump\n\n");
 		fprintf(stderr, "DBConvert Mode: When call with the --dbconvert option, %s accept the following options:\n\n", prog);
 		usage_dbconvert();
 #ifdef USE_GDBM
@@ -810,6 +812,8 @@ typedef struct
 {
 	bool mindb;			 /*!< Replace the database with a minimal one */
 	char *load_flatfile; /*!< Flatfile to load in the database, or NULL */
+	bool skip_modules;	 /*!< Do not load the flatfiles of the modules */
+	bool force_modules;	 /*!< Load them even if they come from another dump */
 } STARTUP_OPTIONS;
 
 /**
@@ -834,7 +838,7 @@ static void set_config_file(const char *path)
  */
 static STARTUP_OPTIONS parse_command_line(int argc, char *argv[])
 {
-	STARTUP_OPTIONS options = {false, NULL};
+	STARTUP_OPTIONS options = {false, NULL, false, false};
 	bool valid = true;
 	int c;
 	struct option long_options[] = {
@@ -843,6 +847,7 @@ static STARTUP_OPTIONS parse_command_line(int argc, char *argv[])
 		{"dbconvert", no_argument, 0, 1001},
 		{"recover", no_argument, 0, 1002},
 		{"load-flatfile", required_argument, 0, 1003},
+		{"modules", required_argument, 0, 1004},
 		{"help", no_argument, 0, '?'},
 		{0, 0, 0, 0}};
 
@@ -872,6 +877,12 @@ static STARTUP_OPTIONS parse_command_line(int argc, char *argv[])
 
 		case 1003: /* load-flatfile */
 			options.load_flatfile = XSTRDUP(optarg, "load_flatfile");
+			break;
+
+		case 1004: /* modules */
+			options.skip_modules = !strcmp(optarg, "skip");
+			options.force_modules = !strcmp(optarg, "force");
+			valid = valid && (options.skip_modules || options.force_modules);
 			break;
 
 		default:
@@ -1144,9 +1155,11 @@ static void list_loaded_modules(void)
 /**
  * @brief Convert a flatfile to the database of this game. Does not return if it is not a complete flatfile.
  *
- * @param path Path of the flatfile
+ * @param path          Path of the flatfile
+ * @param skip_modules  Do not load the flatfiles of the modules
+ * @param force_modules Load them even if they come from another dump
  */
-static void load_flatfile(char *path)
+static void load_flatfile(char *path, bool skip_modules, bool force_modules)
 {
 	/* Check the file before touching anything */
 	if (!fileexist(path))
@@ -1161,8 +1174,21 @@ static void load_flatfile(char *path)
 		exit(EXIT_FAILURE);
 	}
 
+	if (!skip_modules && !db_module_flat_load(path, force_modules, false))
+	{
+		log_write(LOG_ALWAYS, "INI", "FATAL", "Nothing is changed. To load the game without the flatfiles of its modules, add --modules skip");
+		exit(EXIT_FAILURE);
+	}
+
 	log_write(LOG_ALWAYS, "INI", "LOAD", "Loading flatfile from: %s", path);
 	recover_flatfile(path);
+
+	if (!skip_modules && !db_module_flat_load(path, force_modules, true))
+	{
+		log_write(LOG_ALWAYS, "INI", "FATAL", "The game is loaded, but not all of its modules");
+		exit(EXIT_FAILURE);
+	}
+
 	log_write(LOG_ALWAYS, "INI", "DONE", "Flatfile successfully loaded and written to database");
 }
 
@@ -1549,7 +1575,7 @@ int main(int argc, char *argv[])
 	 */
 	if (options.load_flatfile != NULL)
 	{
-		load_flatfile(options.load_flatfile);
+		load_flatfile(options.load_flatfile, options.skip_modules, options.force_modules);
 		XFREE(options.load_flatfile);
 		options.mindb = false; /* The flatfile already replaced the database */
 	}

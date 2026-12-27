@@ -336,7 +336,6 @@ static bool write_databases(BACKUP *backup)
 	{
 		path = XASPRINTF("path", "%s/%s_mod_%s.db", mushconf.bakhome, mushconf.mush_shortname, mp->modname);
 		written = write_module(path, mp->db_write_flatfile, &files, &count, &cap) && written;
-		written = write_module(path, mp->dump_database, &files, &count, &cap) && written;
 		XFREE(path);
 	}
 
@@ -355,6 +354,25 @@ static bool write_databases(BACKUP *backup)
 	else
 	{
 		written = false;
+	}
+
+	/* They name the flatfile of the game, so they are written after it */
+	for (MODULE *mp = mushstate.modules_list; mp != NULL; mp = mp->next)
+	{
+		if (mp->dump_database)
+		{
+			char *flat = db_module_flat_write(mp, path);
+
+			if (flat)
+			{
+				files = add_array_with_cap(files, flat, &count, &cap);
+				XFREE(flat);
+			}
+			else
+			{
+				written = false;
+			}
+		}
 	}
 
 	XFREE(path);

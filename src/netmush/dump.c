@@ -134,6 +134,21 @@ void dump_database_internal(int dump_type)
 		else
 		{
 			log_perror("DMP", "FAIL", "Opening flatfile", tmpfile);
+			break;
+		}
+
+		/* Then those of the modules, which name it */
+		for (mp = mushstate.modules_list; mp != NULL; mp = mp->next)
+		{
+			if (mp->dump_database)
+			{
+				char *path = db_module_flat_write(mp, tmpfile);
+
+				if (path)
+				{
+					XFREE(path);
+				}
+			}
 		}
 
 		break;
