@@ -647,6 +647,7 @@ void process_commands(void)
 
 				d->input_size -= (strlen(t->cmd) + 1);
 				t = full_command(t);
+				login_use(d);
 
 				if (mushconf.log_options & LOG_KBCOMMANDS)
 				{

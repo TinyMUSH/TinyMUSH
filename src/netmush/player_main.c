@@ -298,6 +298,36 @@ static bool have_modern_crypt(void)
 }
 
 /**
+ * @brief Choose how to hash a new password, with random data
+ *
+ * @param setting Setting for crypt()
+ * @param size    Size of setting, at least 64
+ * @return false without a modern crypt() or without random data: use hash_password()
+ */
+bool new_password_setting(char *setting, size_t size)
+{
+    char salt[33];
+
+    if (!have_modern_crypt() || !random_salt(salt, 22))
+    {
+        return false;
+    }
+
+    /* The last character of a bcrypt salt only carries two bits */
+    salt[21] = ".Oeu"[salt[21] & 0x03];
+    snprintf(setting, size, "%s%s", BCRYPT_PREFIX, salt);
+    return true;
+}
+
+/**
+ * @brief Is it a hash made with new_password_setting()? This crypt() may not know bcrypt.
+ */
+static bool is_new_hash(const char *hash)
+{
+    return hash && strlen(hash) == 60 && !strncmp(hash, BCRYPT_PREFIX, strlen(BCRYPT_PREFIX));
+}
+
+/**
  * @brief Generate a password hash using the best available method.
  *
  * Prefers bcrypt, then SHA-512, then DES where crypt() knows nothing else.
@@ -309,6 +339,25 @@ char *hash_password(const char *password)
 {
     char salt[33], setting[64];
     char *result = NULL;
+    const char *known = login_known_new_hash(password);
+
+    if (is_new_hash(known))
+    {
+        /* The thread already did this work */
+        return XSTRDUP(known, "result");
+    }
+
+    if (new_password_setting(setting, sizeof(setting)))
+    {
+        result = crypt_password(password, setting);
+
+        if (is_new_hash(result))
+        {
+            return result;
+        }
+
+        XFREE(result);
+    }
 
     if (!random_salt(salt, 22))
     {
@@ -318,17 +367,6 @@ char *hash_password(const char *password)
 
     if (have_modern_crypt())
     {
-        /* The last character of a bcrypt salt only carries two bits */
-        salt[21] = ".Oeu"[salt[21] & 0x03];
-        snprintf(setting, sizeof(setting), "%s%s", BCRYPT_PREFIX, salt);
-        result = crypt_password(password, setting);
-
-        if (result && strlen(result) == 60 && !strncmp(result, BCRYPT_PREFIX, strlen(BCRYPT_PREFIX)))
-        {
-            return result;
-        }
-
-        XFREE(result);
         salt[16] = '\0';
         snprintf(setting, sizeof(setting), "%s%s", SHA512_PREFIX, salt);
         result = crypt_password(password, setting);
@@ -368,6 +406,26 @@ bool is_password_hash(const char *stored)
     return len == 13 && strspn(stored, "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") == 13;
 }
 
+/**
+ * @brief Hash of the password of the guests, made only once: it is the same for all of them
+ *
+ * @return Hash to copy, or NULL if it failed
+ */
+static const char *guest_password_hash(void)
+{
+    static char *password = NULL, *hash = NULL;
+
+    if (!hash || strcmp(password, mushconf.guest_password))
+    {
+        XFREE(password);
+        XFREE(hash);
+        password = XSTRDUP(mushconf.guest_password, "password");
+        hash = hash_password(password);
+    }
+
+    return hash;
+}
+
 /* ---------------------------------------------------------------------------
  * check_pass: Test a password to see if it is correct.
  * Returns: 0 = incorrect, 1 = correct, 2 = correct but needs to be hashed again
@@ -376,10 +434,8 @@ bool is_password_hash(const char *stored)
 /**
  * @param player   Player
  * @param password Password that was typed
- * @param setting  Hash that net_login_thread.c used as a setting, or NULL
- * @param hash     Hash of the password with this setting, NULL if it failed
  */
-static int check_pass(dbref player, const char *password, const char *setting, const char *hash)
+static int check_pass(dbref player, const char *password)
 {
     dbref aowner;
     int aflags, alen, result = 0;
@@ -402,9 +458,22 @@ static int check_pass(dbref player, const char *password, const char *setting, c
         /* DES only looks at the first 8 characters: refuse the extra ones, unless DES is all we have. */
         if (!(legacy_des && target[0] != '$' && strlen(password) > 8 && have_modern_crypt()))
         {
-            /* The thread already did this work, unless the password changed since */
-            bool known = setting && !strcmp(setting, target);
-            char *hashed = known ? (hash ? XSTRDUP(hash, "hashed") : NULL) : crypt_password(password, target);
+            const char *hash = NULL;
+            char *hashed = NULL;
+
+            if (login_known_hash(password, target, &hash))
+            {
+                /* The thread already did this work, and the password did not change since */
+                hashed = hash ? XSTRDUP(hash, "hashed") : NULL;
+            }
+            else if (Guest(player) && mushconf.guest_password && !strcmp(password, mushconf.guest_password) && (hash = guest_password_hash()) && !strcmp(hash, target))
+            {
+                hashed = XSTRDUP(hash, "hashed");
+            }
+            else
+            {
+                hashed = crypt_password(password, target);
+            }
 
             if (hashed && !strcmp(hashed, target))
             {
@@ -428,7 +497,7 @@ static int check_pass(dbref player, const char *password, const char *setting, c
  * connect_player: Try to connect to an existing player.
  */
 
-dbref connect_player(char *name, char *password, char *host, char *username, char *ip_addr, const char *setting, const char *hash)
+dbref connect_player(char *name, char *password, char *host, char *username, char *ip_addr)
 {
     dbref player, aowner;
     int aflags, alen;
@@ -444,7 +513,7 @@ dbref connect_player(char *name, char *password, char *host, char *username, cha
         return NOTHING;
     }
 
-    int pass_result = check_pass(player, password, setting, hash);
+    int pass_result = check_pass(player, password);
     if (pass_result == 0)
     {
         record_login(player, 0, time_str, host, username);
@@ -548,7 +617,19 @@ dbref create_player(char *name, char *password, dbref creator, int isrobot, int 
         }
     }
 
-    char *new_hash = hash_password(pbuf);
+    char *new_hash = NULL;
+
+    if (isguest && mushconf.guest_password && !strcmp(pbuf, mushconf.guest_password))
+    {
+        const char *hash = guest_password_hash();
+
+        new_hash = hash ? XSTRDUP(hash, "new_hash") : NULL;
+    }
+    else
+    {
+        new_hash = hash_password(pbuf);
+    }
+
     /* Never leave the password empty, it would let anybody in. "*" matches nothing. */
     s_Pass(player, new_hash ? new_hash : "*");
     XFREE(new_hash);
@@ -568,7 +649,7 @@ void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpas
     char *target;
     target = atr_get(player, A_PASS, &aowner, &aflags, &alen);
 
-    if (!*target || !check_pass(player, oldpass, NULL, NULL))
+    if (!*target || !check_pass(player, oldpass))
     {
         notify(player, "Sorry.");
     }

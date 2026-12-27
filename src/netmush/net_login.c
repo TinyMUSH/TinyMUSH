@@ -667,7 +667,7 @@ int check_connect(DESC *d, char *msg)
 
 		char login_addr[INET_ADDRSTRLEN];
 		inet_ntop(AF_INET, &(d->address).sin_addr, login_addr, sizeof(login_addr));
-		player = connect_player(user, password, d->addr, d->username, login_addr, d->login_setting, d->login_hash);
+		player = connect_player(user, password, d->addr, d->username, login_addr);
 
 		if (player == NOTHING)
 		{

@@ -72,6 +72,9 @@ extern int check_connect(DESC *d, char *msg);
 /* net_login_thread.c */
 extern void login_thread_start(void);
 extern bool login_must_wait(DESC *d, const char *command);
+extern void login_use(DESC *d);
+extern bool login_known_hash(const char *password, const char *setting, const char **hash);
+extern const char *login_known_new_hash(const char *password);
 extern void login_forget(DESC *d);
 
 /* net_loop.c */

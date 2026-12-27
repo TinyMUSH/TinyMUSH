@@ -55,7 +55,6 @@ Updated on December 27, 2026, after v4.0.0.1208.
 
 | Subject | State |
 |---|---|
-| The passwords of `create`, `@password` and the guests are hashed in the main loop, and everybody waits | to do, small |
 | Reading of the modules `mail`, `comsys` and `api`, as in step 6: about 9,500 lines | not started; they were only tested |
 | `db_sql` module, not updated for more than 15 years | a project of its own, later |
 | 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
