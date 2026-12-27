@@ -24,16 +24,16 @@
 #include <ctype.h>
 #include <string.h>
 
-char **arglist; /* argument return space */
+static char **arglist; /* argument return space */
 
-int numargs; /* argument return size */
+static int numargs; /* argument return size */
 
 /* ---------------------------------------------------------------------------
  * check_literals: All literals in a wildcard pattern must appear in the
  *                 data string, or no match is possible.
  */
 
-int check_literals(char *tstr, char *dstr)
+static int check_literals(char *tstr, char *dstr)
 {
 	char pattern[LBUF_SIZE], data[LBUF_SIZE], *dp, *ep;
 	int len;
@@ -147,7 +147,7 @@ int check_literals(char *tstr, char *dstr)
  * This routine will cause crashes if fed NULLs instead of strings.
  */
 
-int real_quick_wild(char *tstr, char *dstr)
+static int real_quick_wild(char *tstr, char *dstr)
 {
 	int st;
 
@@ -319,7 +319,7 @@ int quick_wild(char *tstr, char *dstr)
  * variable.
  */
 
-int real_wild1(char *tstr, char *dstr, int arg)
+static int real_wild1(char *tstr, char *dstr, int arg)
 {
 	char *datapos;
 	int argpos, numextra, st;
@@ -640,7 +640,7 @@ int real_wild1(char *tstr, char *dstr, int arg)
 	}
 }
 
-int wild1(char *tstr, char *dstr, int arg)
+static int wild1(char *tstr, char *dstr, int arg)
 {
 	int st;
 

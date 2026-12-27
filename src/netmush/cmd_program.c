@@ -156,7 +156,7 @@ void handle_prog(DESC *d, char *message)
 	XFREE(cmd);
 }
 
-int ok_program(dbref player, dbref doer)
+static int ok_program(dbref player, dbref doer)
 {
 	if ((!(Prog(player) || Prog(Owner(player))) && !Controls(player, doer)) || (God(doer) && !God(player)))
 	{

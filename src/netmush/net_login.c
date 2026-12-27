@@ -130,7 +130,7 @@ void parse_connect(const char *msg, char *command, char *user, char *pass)
 	*p = '\0';
 }
 
-void announce_connattr(DESC *d, dbref player, dbref loc, const char *reason, int num, int attr)
+static void announce_connattr(DESC *d, dbref player, dbref loc, const char *reason, int num, int attr)
 {
 	dbref aowner, obj, zone;
 	int aflags, alen, argn;
@@ -270,7 +270,7 @@ void announce_connattr(DESC *d, dbref player, dbref loc, const char *reason, int
 	}
 }
 
-void announce_connect(dbref player, DESC *d, const char *reason)
+static void announce_connect(dbref player, DESC *d, const char *reason)
 {
 	dbref loc = NOTHING, aowner = NOTHING, temp = NOTHING;
 	int aflags = 0, alen = 0, num = 0, key = 0, count = 0;
@@ -574,7 +574,7 @@ int boot_by_port(int port, int no_god, char *message)
 	return count;
 }
 
-void failconn(const char *logcode, const char *logtype, const char *logreason, DESC *d, int disconnect_reason, dbref player, int filecache, char *motd_msg, char *command, char *user, char *password)
+static void failconn(const char *logcode, const char *logtype, const char *logreason, DESC *d, int disconnect_reason, dbref player, int filecache, char *motd_msg, char *command, char *user, char *password)
 {
 	char *name;
 
@@ -603,8 +603,8 @@ void failconn(const char *logcode, const char *logtype, const char *logreason, D
 	bsd_conn_shutdown(d, disconnect_reason);
 }
 
-const char *connect_fail = "Either that player does not exist, or has a different password.\r\n";
-const char *create_fail = "Either there is already a player with that name, or that name is illegal.\r\n";
+static const char *connect_fail = "Either that player does not exist, or has a different password.\r\n";
+static const char *create_fail = "Either there is already a player with that name, or that name is illegal.\r\n";
 
 int check_connect(DESC *d, char *msg)
 {

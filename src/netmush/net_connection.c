@@ -338,7 +338,7 @@ inline char *bsd_conn_message_string(int reason)
  * - R_SOCKDIED: Skips quit file display due to network failure
  * - Forbidden IPs: Converts logout to quit to prevent reconnection exploits
  */
-void _bsd_conn_shutdown(DESC *d, int reason)
+static void _bsd_conn_shutdown(DESC *d, int reason)
 {
 	char *buff = NULL, *buff2 = NULL;
 	time_t now = 0L;

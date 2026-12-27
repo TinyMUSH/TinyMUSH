@@ -21,6 +21,8 @@
 #include <ctype.h>
 #include <string.h>
 
+static void show_a_desc(dbref player, dbref loc, const char *msg);
+
 /* ColorState constants used by view_atr */
 static const ColorState color_hilite = {.highlight = ColorStatusSet};
 
@@ -393,7 +395,7 @@ void view_atr(dbref player, dbref thing, ATTR *ap, char *raw_text, dbref aowner,
 	XFREE(flag_buf);
 }
 
-void look_atrs1(dbref player, dbref thing, dbref othing, int check_exclude, int hash_insert, int is_special)
+static void look_atrs1(dbref player, dbref thing, dbref othing, int check_exclude, int hash_insert, int is_special)
 {
 	dbref aowner = NOTHING;
 	int ca = 0, aflags = 0, alen = 0;
@@ -485,7 +487,7 @@ void look_atrs(dbref player, dbref thing, int check_parents, int is_special)
 	}
 }
 
-void look_simple(dbref player, dbref thing, int obey_terse)
+static void look_simple(dbref player, dbref thing, int obey_terse)
 {
 	char *buff = NULL;
 
@@ -529,7 +531,7 @@ void look_simple(dbref player, dbref thing, int obey_terse)
 	}
 }
 
-void show_a_desc(dbref player, dbref loc, const char *msg)
+static void show_a_desc(dbref player, dbref loc, const char *msg)
 {
 	char *got2 = NULL;
 	dbref aowner = NOTHING;
@@ -781,7 +783,7 @@ void look_in(dbref player, dbref loc, int key)
 	}
 }
 
-void look_here(dbref player, dbref thing, int key, int look_key)
+static void look_here(dbref player, dbref thing, int key, int look_key)
 {
 	if (!Good_obj(thing))
 	{

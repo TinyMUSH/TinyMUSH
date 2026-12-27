@@ -28,7 +28,7 @@
  * * ph_any: set or clear indicated bit, no security checking
  */
 
-int ph_any(dbref target, dbref player, POWER power, int fpowers, int reset)
+static int ph_any(dbref target, dbref player, POWER power, int fpowers, int reset)
 {
     POWER current;
     POWER newvalue;
@@ -56,7 +56,7 @@ int ph_any(dbref target, dbref player, POWER power, int fpowers, int reset)
  * * ph_god: only GOD may set or clear the bit
  */
 
-int ph_god(dbref target, dbref player, POWER power, int fpowers, int reset)
+static int ph_god(dbref target, dbref player, POWER power, int fpowers, int reset)
 {
     if (!God(player))
     {
@@ -71,7 +71,7 @@ int ph_god(dbref target, dbref player, POWER power, int fpowers, int reset)
  * * ph_wiz: only WIZARDS (or GOD) may set or clear the bit
  */
 
-int ph_wiz(dbref target, dbref player, POWER power, int fpowers, int reset)
+static int ph_wiz(dbref target, dbref player, POWER power, int fpowers, int reset)
 {
     if (!Wizard(player) && !God(player))
     {
@@ -86,7 +86,7 @@ int ph_wiz(dbref target, dbref player, POWER power, int fpowers, int reset)
  * * ph_wizroy: only WIZARDS, ROYALTY, (or GOD) may set or clear the bit
  */
 
-int ph_wizroy(dbref target, dbref player, POWER power, int fpowers, int reset)
+static int ph_wizroy(dbref target, dbref player, POWER power, int fpowers, int reset)
 {
     if (!WizRoy(player) && !God(player))
     {
@@ -101,7 +101,7 @@ int ph_wizroy(dbref target, dbref player, POWER power, int fpowers, int reset)
  * ordinary players can set it on other types of objects.
  */
 
-int ph_restrict_player(dbref target, dbref player, POWER power, int fpowers, int reset)
+static int ph_restrict_player(dbref target, dbref player, POWER power, int fpowers, int reset)
 {
     if (isPlayer(target) && !Wizard(player) && !God(player))
     {
@@ -117,7 +117,7 @@ int ph_restrict_player(dbref target, dbref player, POWER power, int fpowers, int
  * no robots). Only God can set this on a player.
  */
 
-int ph_privileged(dbref target, dbref player, POWER power, int fpowers, int reset)
+static int ph_privileged(dbref target, dbref player, POWER power, int fpowers, int reset)
 {
     if (!God(player))
     {
@@ -144,20 +144,6 @@ int ph_privileged(dbref target, dbref player, POWER power, int fpowers, int rese
     return (ph_any(target, player, power, fpowers, reset));
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * ph_inherit: only players may set or clear this bit.
- */
-
-int ph_inherit(dbref target, dbref player, POWER power, int fpowers, int reset)
-{
-    if (!Inherits(player))
-    {
-        return 0;
-    }
-
-    return (ph_any(target, player, power, fpowers, reset));
-}
 /* *INDENT-OFF* */
 
 /* All power names must be in lowercase!
@@ -266,7 +252,7 @@ void display_powertab(dbref player)
     XFREE(buf);
 }
 
-POWERENT *find_power(dbref thing, const char *powername)
+static POWERENT *find_power(dbref thing, const char *powername)
 {
     /* Build a lowercase, trimmed token without modifying the input.
      * The 'thing' parameter is unused; this function performs a global lookup

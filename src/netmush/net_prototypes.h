@@ -37,11 +37,9 @@ extern void clearstrings(DESC *d);
 extern void desc_addhash(DESC *d);
 extern void desc_delhash(DESC *d);
 extern void save_command(DESC *d, const char *text);
-extern void set_userstring(char **userstring, const char *command);
 extern void desc_reload(dbref player);
 extern void check_idle(void);
 extern void init_logout_cmdtab(void);
-extern void logged_out_internal(DESC *d, int key, char *arg);
 extern bool desc_is_active(const DESC *d);
 extern void do_command(DESC *d, char *command, int first);
 extern void logged_out(dbref player, dbref cause, int key, char *arg);
@@ -57,8 +55,6 @@ extern char *bsd_dns_answer(struct in_addr *ip);
 extern void bsd_dns_start(void);
 
 /* net_guests.c */
-extern dbref create_guest(int num);
-extern void destroy_guest(dbref guest);
 extern char *make_guest(DESC *d);
 
 /* net_io.c */
@@ -68,12 +64,9 @@ extern int bsd_io_input_process(DESC *d);
 /* net_login.c */
 extern void welcome_user(DESC *d);
 extern void parse_connect(const char *msg, char *command, char *user, char *pass);
-extern void announce_connattr(DESC *d, dbref player, dbref loc, const char *reason, int num, int attr);
-extern void announce_connect(dbref player, DESC *d, const char *reason);
 extern void announce_disconnect(dbref player, DESC *d, const char *reason);
 extern int boot_off(dbref player, char *message);
 extern int boot_by_port(int port, int no_god, char *message);
-extern void failconn(const char *logcode, const char *logtype, const char *logreason, DESC *d, int disconnect_reason, dbref player, int filecache, char *motd_msg, char *command, char *user, char *password);
 extern int check_connect(DESC *d, char *msg);
 
 /* net_login_thread.c */
@@ -113,9 +106,6 @@ extern void session_close_all(int reason);
 
 /* net_site.c */
 extern int site_check(struct in_addr host, SITE *site_list);
-extern const char *stat_string(int strtype, int flag);
-extern unsigned int mask_to_prefix(unsigned int mask_num);
-extern void list_sites(dbref player, SITE *site_list, const char *header_txt, int stat_type, bool header, bool footer);
 extern void list_siteinfo(dbref player);
 
 /* net_socket.c */
@@ -123,12 +113,8 @@ extern int bsd_socket_create(int port);
 extern void bsd_socket_nonblocking_set(int s);
 
 /* net_who.c */
-extern char *time_format_1(time_t dt);
-extern char *time_format_2(time_t dt);
 extern int fetch_idle(dbref target, int port_num);
 extern int fetch_connect(dbref target, int port_num);
-extern char *trimmed_name(dbref player);
-extern char *trimmed_site(char *name);
 extern void dump_users(DESC *e, char *match, int key);
 extern void dump_info(DESC *call_by);
 extern char *sane_doing(char *arg, char *name);

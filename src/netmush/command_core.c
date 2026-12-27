@@ -33,6 +33,8 @@
 #include <unistd.h>
 #include <libgen.h>
 
+static void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool interactive, char *arg, char *unp_command, char *cargs[], int ncargs);
+
 /**
  * @brief Command hash table and prefix command array
  */
@@ -737,7 +739,7 @@ static void cmdent_two_args(CMDRUN *run)
  * @param cargs		  %0 to %9
  * @param ncargs	  Number of cargs
  */
-void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool interactive, char *arg, char *unp_command, char *cargs[], int ncargs)
+static void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool interactive, char *arg, char *unp_command, char *cargs[], int ncargs)
 {
 	CMDRUN run = {cmdp, switchp, player, cause, interactive, arg, unp_command, cargs, ncargs, 0, 0};
 	bool added = (cmdp->callseq & CS_ADDED) != 0; /* Has no hooks, and may be freed when it returns */

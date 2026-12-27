@@ -195,7 +195,7 @@ void cque_wait_que(dbref player, dbref cause, int wait, dbref sem, int attr, cha
  * @see cque_remove_waitq() for queue removal before re-threading
  * @see cque_do_wait() for the wait command that creates timed waits
  */
-void cque_do_wait_pid(dbref player, int key, char *pidstr, char *timestr)
+static void cque_do_wait_pid(dbref player, int key, char *pidstr, char *timestr)
 {
 	int qpid = 0;
 	BQUE *qptr = NULL, **pptr = NULL;

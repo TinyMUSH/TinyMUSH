@@ -28,7 +28,7 @@
  * @param loc dbref of location
  * @return char*
  */
-char *unparse_object_quiet(dbref loc)
+static char *unparse_object_quiet(dbref loc)
 {
 	switch (loc)
 	{
@@ -53,7 +53,7 @@ char *unparse_object_quiet(dbref loc)
  * @param boolexp_buf Output buffer for the rendered string
  * @param buftop Output buffer cursor pointer
  */
-void unparse_boolexp1(dbref player, BOOLEXP *b, char outer_type, int format, char *boolexp_buf, char **buftop)
+static void unparse_boolexp1(dbref player, BOOLEXP *b, char outer_type, int format, char *boolexp_buf, char **buftop)
 {
 	ATTR *ap;
 	char sep_ch;

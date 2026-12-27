@@ -315,7 +315,7 @@ static void _bsd_crash_timer(bool stop)
  * This function configures the server to respond appropriately to system signals, ensuring
  * proper shutdown, restart, and error handling capabilities.
  */
-void _bsd_signal_setup(void)
+static void _bsd_signal_setup(void)
 {
 	sigset_t sigs;
 	struct sigaction sa;
@@ -438,12 +438,6 @@ static inline void _bsd_signal_log(const char *signame)
 	}
 
 	log_write(LOG_PROBLEMS, "SIG", "CATCH", "Caught signal %s", signame);
-}
-
-/* Public exports for bsd_main.c */
-void bsd_signal_handler(int sig)
-{
-	_bsd_signal_handler(sig);
 }
 
 void bsd_signal_enable(void)

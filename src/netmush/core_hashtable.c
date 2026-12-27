@@ -27,7 +27,7 @@
  * hashval: Compute hash value of a string for a hash table.
  */
 
-int hashval(char *str, int hashmask)
+static int hashval(char *str, int hashmask)
 {
     unsigned int hash = 2166136261u; /* FNV-1a offset basis */
     char *sp;
@@ -55,7 +55,7 @@ int hashval(char *str, int hashmask)
  * get_hashmask: Get hash mask for mask-style hashing.
  */
 
-int get_hashmask(int *size)
+static int get_hashmask(int *size)
 {
     unsigned int tsize;
 

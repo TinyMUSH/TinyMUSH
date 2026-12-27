@@ -67,7 +67,7 @@ int site_check(struct in_addr host, SITE *site_list)
  * list_sites: Display information in a site list
  */
 
-const char *stat_string(int strtype, int flag)
+static const char *stat_string(int strtype, int flag)
 {
 	const char *str;
 
@@ -117,7 +117,7 @@ const char *stat_string(int strtype, int flag)
 	return str;
 }
 
-unsigned int mask_to_prefix(unsigned int mask_num)
+static unsigned int mask_to_prefix(unsigned int mask_num)
 {
 	unsigned int i, result, tmp;
 
@@ -141,7 +141,7 @@ unsigned int mask_to_prefix(unsigned int mask_num)
 	return result;
 }
 
-void list_sites(dbref player, SITE *site_list, const char *header_txt, int stat_type, bool header, bool footer)
+static void list_sites(dbref player, SITE *site_list, const char *header_txt, int stat_type, bool header, bool footer)
 {
 	char *buff, *str, *maskaddr;
 	SITE *this;

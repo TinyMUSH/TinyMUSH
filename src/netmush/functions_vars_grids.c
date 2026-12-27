@@ -31,7 +31,7 @@ static void grid_put(OBJGRID *ogp, int row, int col, const char *text)
     ogp->data[row][col] = (text && *text) ? XSTRDUP(text, "gp->data[gr][gc]") : NULL;
 }
 
-void grid_free(dbref thing, OBJGRID *ogp)
+static void grid_free(dbref thing, OBJGRID *ogp)
 {
     int r, c;
 

@@ -571,7 +571,7 @@ void search_perform(dbref player, dbref cause, SEARCH *parm)
 	mushstate.func_invk_ctr = save_invk_ctr;
 }
 
-void search_mark(dbref player, int key)
+static void search_mark(dbref player, int key)
 {
 	dbref thing;
 	int nchanged, is_marked;

@@ -31,7 +31,7 @@
  * @param reset
  * @return int
  */
-int fh_any(dbref target, dbref player, FLAG flag, int fflags, int reset)
+static int fh_any(dbref target, dbref player, FLAG flag, int fflags, int reset)
 {
     /*
      * Never let God drop his own wizbit.
@@ -93,7 +93,7 @@ int fh_any(dbref target, dbref player, FLAG flag, int fflags, int reset)
  * @param reset
  * @return int
  */
-int fh_god(dbref target, dbref player, FLAG flag, int fflags, int reset)
+static int fh_god(dbref target, dbref player, FLAG flag, int fflags, int reset)
 {
     if (!God(player))
     {
@@ -113,7 +113,7 @@ int fh_god(dbref target, dbref player, FLAG flag, int fflags, int reset)
  * @param reset
  * @return int
  */
-int fh_wiz(dbref target, dbref player, FLAG flag, int fflags, int reset)
+static int fh_wiz(dbref target, dbref player, FLAG flag, int fflags, int reset)
 {
     if (!Wizard(player) && !God(player))
     {
@@ -133,7 +133,7 @@ int fh_wiz(dbref target, dbref player, FLAG flag, int fflags, int reset)
  * @param reset
  * @return int
  */
-int fh_wizroy(dbref target, dbref player, FLAG flag, int fflags, int reset)
+static int fh_wizroy(dbref target, dbref player, FLAG flag, int fflags, int reset)
 {
     if (!WizRoy(player) && !God(player))
     {
@@ -154,7 +154,7 @@ int fh_wizroy(dbref target, dbref player, FLAG flag, int fflags, int reset)
  * @param reset
  * @return int
  */
-int fh_restrict_player(dbref target, dbref player, FLAG flag, int fflags, int reset)
+static int fh_restrict_player(dbref target, dbref player, FLAG flag, int fflags, int reset)
 {
     if (isPlayer(target) && !Wizard(player) && !God(player))
     {
@@ -176,7 +176,7 @@ int fh_restrict_player(dbref target, dbref player, FLAG flag, int fflags, int re
  * @param reset
  * @return int
  */
-int fh_privileged(dbref target, dbref player, FLAG flag, int fflags, int reset)
+static int fh_privileged(dbref target, dbref player, FLAG flag, int fflags, int reset)
 {
     int has_it;
 
@@ -224,7 +224,7 @@ int fh_privileged(dbref target, dbref player, FLAG flag, int fflags, int reset)
  * @param reset
  * @return int
  */
-int fh_inherit(dbref target, dbref player, FLAG flag, int fflags, int reset)
+static int fh_inherit(dbref target, dbref player, FLAG flag, int fflags, int reset)
 {
     if (!Inherits(player))
     {
@@ -244,7 +244,7 @@ int fh_inherit(dbref target, dbref player, FLAG flag, int fflags, int reset)
  * @param reset
  * @return int
  */
-int fh_dark_bit(dbref target, dbref player, FLAG flag, int fflags, int reset)
+static int fh_dark_bit(dbref target, dbref player, FLAG flag, int fflags, int reset)
 {
     if (!reset && isPlayer(target) && !((target == player) && Can_Hide(player)) && (!Wizard(player) && !God(player)))
     {
@@ -266,7 +266,7 @@ int fh_dark_bit(dbref target, dbref player, FLAG flag, int fflags, int reset)
  * @param reset
  * @return int
  */
-int fh_going_bit(dbref target, dbref player, FLAG flag, int fflags, int reset)
+static int fh_going_bit(dbref target, dbref player, FLAG flag, int fflags, int reset)
 {
     if (Going(target) && reset && (Typeof(target) != TYPE_GARBAGE))
     {
@@ -292,7 +292,7 @@ int fh_going_bit(dbref target, dbref player, FLAG flag, int fflags, int reset)
  * @param reset
  * @return int
  */
-int fh_hear_bit(dbref target, dbref player, FLAG flag, int fflags, int reset)
+static int fh_hear_bit(dbref target, dbref player, FLAG flag, int fflags, int reset)
 {
     int could_hear;
     int result;
@@ -312,7 +312,7 @@ int fh_hear_bit(dbref target, dbref player, FLAG flag, int fflags, int reset)
  * @param reset
  * @return int
  */
-int fh_player_bit(dbref target, dbref player, FLAG flag, int fflags, int reset)
+static int fh_player_bit(dbref target, dbref player, FLAG flag, int fflags, int reset)
 {
     if (isPlayer(target))
     {
@@ -332,7 +332,7 @@ int fh_player_bit(dbref target, dbref player, FLAG flag, int fflags, int reset)
  * @param reset
  * @return int
  */
-int fh_power_bit(dbref target, dbref player, FLAG flag, int fflags, int reset)
+static int fh_power_bit(dbref target, dbref player, FLAG flag, int fflags, int reset)
 {
     if (flag & WATCHER)
     {
@@ -504,7 +504,7 @@ void display_flagtab(dbref player)
  * @param flagname
  * @return FLAGENT*
  */
-FLAGENT *find_flag(dbref thing, char *flagname)
+static FLAGENT *find_flag(dbref thing, char *flagname)
 {
     char *cp;
     char tmpbuf[SBUF_SIZE];
@@ -1015,7 +1015,7 @@ char *unparse_object(dbref player, dbref target, int obey_myopic)
  * @param this_letter
  * @return FLAGENT*
  */
-FLAGENT *letter_to_flag(char this_letter)
+static FLAGENT *letter_to_flag(char this_letter)
 {
     FLAGENT *fp;
 

@@ -18,7 +18,10 @@
 #include "externs.h"
 #include "prototypes.h"
 
-int canpayquota(dbref player, dbref who, int cost, int objtype)
+static void add_quota(dbref who, int payment, int type);
+static int type_quota(int objtype);
+
+static int canpayquota(dbref player, dbref who, int cost, int objtype)
 {
 	register int quota;
 	int q_list[5];
@@ -60,7 +63,7 @@ int canpayquota(dbref player, dbref who, int cost, int objtype)
 	return 1;
 }
 
-int pay_quota(dbref who, int cost, int objtype)
+static int pay_quota(dbref who, int cost, int objtype)
 {
 	/*
 	 * If no cost, succeed.  Negative costs /must/ be managed, however
@@ -110,7 +113,7 @@ int canpayfees(dbref player, dbref who, int pennies, int quota, int objtype)
 	return 1;
 }
 
-int type_quota(int objtype)
+static int type_quota(int objtype)
 {
 	int qtype;
 
@@ -180,7 +183,7 @@ int payfees(dbref who, int pennies, int quota, int objtype)
 	return payfor(who, pennies);
 }
 
-void add_quota(dbref who, int payment, int type)
+static void add_quota(dbref who, int payment, int type)
 {
 	int q_list[5];
 	load_quota(q_list, Owner(who), A_RQUOTA);

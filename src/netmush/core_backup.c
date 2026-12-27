@@ -33,7 +33,7 @@
  * Miscellaneous startup/stop routines.
  */
 
-char **add_array_with_cap(char **b, char *s, int *i, int *cap)
+static char **add_array_with_cap(char **b, char *s, int *i, int *cap)
 {
 	int capacity = (cap ? *cap : 0);
 	int new_capacity;
@@ -76,7 +76,7 @@ char **add_array(char **b, char *s, int *i)
 	return add_array_with_cap(b, s, i, NULL);
 }
 
-int backup_copy(char *src, char *dst, int flag)
+static int backup_copy(char *src, char *dst, int flag)
 {
 	char *fn, *rp;
 	char resolved_path[PATH_MAX];

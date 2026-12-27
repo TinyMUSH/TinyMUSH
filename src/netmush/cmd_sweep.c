@@ -23,7 +23,7 @@
 
 /* check the current location for bugs */
 
-void sweep_check(dbref player, dbref what, int key, int is_loc)
+static void sweep_check(dbref player, dbref what, int key, int is_loc)
 {
 	dbref aowner = NOTHING, parent = NOTHING;
 	int canhear = 0, cancom = 0, isplayer = 0, ispuppet = 0, isconnected = 0, is_audible = 0, attr = 0, aflags = 0, alen = 0;

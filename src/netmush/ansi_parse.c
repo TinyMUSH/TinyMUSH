@@ -48,7 +48,7 @@ static bool parse_color_value(const char *token, uint8_t *value)
  * @param is_background true to set background, false for foreground.
  * @return true if parsing succeeded, false otherwise.
  */
-bool ansi_get_color_from_text(ColorState *color, char *text, bool is_background)
+static bool ansi_get_color_from_text(ColorState *color, char *text, bool is_background)
 {
     if (!color || !text || *text == '\0')
         return false;

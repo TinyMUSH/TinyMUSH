@@ -300,7 +300,7 @@ void s_Pass(dbref thing, const char *s)
  * @param first DBref of first object to initialize
  * @param last DBref of last object to initialize
  */
-void initialize_objects(dbref first, dbref last)
+static void initialize_objects(dbref first, dbref last)
 {
     dbref thing = NOTHING;
 

@@ -42,8 +42,8 @@ typedef struct tcache_ent
 	struct tcache_ent *next;  /*!< Next entry in the list */
 } tcache_ent;
 
-tcache_ent *tcache_head;     /*!< Head of the trace cache linked list */
-int tcache_top;              /*!< Non-zero when cache is at top level (no nesting) */
+static tcache_ent *tcache_head;     /*!< Head of the trace cache linked list */
+static int tcache_top;              /*!< Non-zero when cache is at top level (no nesting) */
 int tcache_count;            /*!< Number of entries currently in the cache */
 
 /**

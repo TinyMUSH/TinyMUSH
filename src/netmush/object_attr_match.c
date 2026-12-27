@@ -106,7 +106,7 @@ int regexp_match(char *pattern, char *str, int case_opt, char *args[], int nargs
  * atr_match: Check attribute list for wild card matches and queue them.
  */
 
-int atr_match1(dbref thing, dbref parent, dbref player, char type, char *str, char *raw_str, int check_exclude, int hash_insert)
+static int atr_match1(dbref thing, dbref parent, dbref player, char type, char *str, char *raw_str, int check_exclude, int hash_insert)
 {
 	dbref aowner;
 	int match, attr, aflags, alen, i;

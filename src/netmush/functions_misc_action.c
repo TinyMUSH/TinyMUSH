@@ -23,9 +23,9 @@
 #include <string.h>
 #include <sys/time.h>
 
-void (*handler_fun_command_no_args)(dbref, dbref, int);
-void (*handler_fun_command_one_args)(dbref, dbref, int, char *);
-void (*handler_fun_command_two_args)(dbref, dbref, int, char *, char *);
+static void (*handler_fun_command_no_args)(dbref, dbref, int);
+static void (*handler_fun_command_one_args)(dbref, dbref, int, char *);
+static void (*handler_fun_command_two_args)(dbref, dbref, int, char *, char *);
 
 
 /*------------------------------------------------------------------------
@@ -45,7 +45,7 @@ void (*handler_fun_command_two_args)(dbref, dbref, int, char *, char *);
  * @return false User is not allowed to used the command
  */
 
-bool check_command(dbref player, char *name, char *buff, char **bufc, char *cargs[], int ncargs)
+static bool check_command(dbref player, char *name, char *buff, char **bufc, char *cargs[], int ncargs)
 {
 	CMDENT *cmdp;
 
@@ -704,7 +704,7 @@ void fun_set(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
  * @param bufc Output buffer tracker
  * @param bb_p Original value of output buffer tracher
  */
-void list_qpids(dbref player_targ, dbref obj_targ, BQUE *queue, char *buff, char **bufc, char *bb_p)
+static void list_qpids(dbref player_targ, dbref obj_targ, BQUE *queue, char *buff, char **bufc, char *bb_p)
 {
 	BQUE *tmp;
 

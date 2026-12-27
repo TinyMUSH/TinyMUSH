@@ -212,7 +212,7 @@ void save_command(DESC *d, const char *text)
 	d->input_tail = command;
 }
 
-void set_userstring(char **userstring, const char *command)
+static void set_userstring(char **userstring, const char *command)
 {
 	while (*command && isascii(*command) && isspace(*command))
 	{
@@ -320,7 +320,7 @@ void init_logout_cmdtab(void)
 	}
 }
 
-void logged_out_internal(DESC *d, int key, char *arg)
+static void logged_out_internal(DESC *d, int key, char *arg)
 {
 	switch (key)
 	{

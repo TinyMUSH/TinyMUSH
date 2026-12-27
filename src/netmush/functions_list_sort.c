@@ -54,7 +54,7 @@ static inline void copy_delim(Delim *dest, const Delim *src)
  * @param s2 Pointer to second string pointer
  * @return int Negative if `*s1` < `*s2`, zero if equal, positive if `*s1` > `*s2`
  */
-int a_comp(const void *s1, const void *s2)
+static int a_comp(const void *s1, const void *s2)
 {
 	return strcmp(*(char **)s1, *(char **)s2);
 }
@@ -70,7 +70,7 @@ int a_comp(const void *s1, const void *s2)
  * @param s2 Pointer to second string pointer
  * @return int Negative if `*s1` < `*s2`, zero if equal, positive if `*s1` > `*s2`
  */
-int c_comp(const void *s1, const void *s2)
+static int c_comp(const void *s1, const void *s2)
 {
 	return strcasecmp(*(char **)s1, *(char **)s2);
 }
@@ -85,7 +85,7 @@ int c_comp(const void *s1, const void *s2)
  * @param s2 Pointer to second `A_RECORD`
  * @return int Negative if `s1->str` < `s2->str`, zero if equal, positive if `s1->str` > `s2->str`
  */
-int arec_comp(const void *s1, const void *s2)
+static int arec_comp(const void *s1, const void *s2)
 {
 	return strcmp(((A_RECORD *)s1)->str, ((A_RECORD *)s2)->str);
 }
@@ -101,7 +101,7 @@ int arec_comp(const void *s1, const void *s2)
  * @param s2 Pointer to second `A_RECORD`
  * @return int Negative if `s1->str` < `s2->str`, zero if equal, positive if `s1->str` > `s2->str`
  */
-int crec_comp(const void *s1, const void *s2)
+static int crec_comp(const void *s1, const void *s2)
 {
 	return strcasecmp(((A_RECORD *)s1)->str, ((A_RECORD *)s2)->str);
 }
@@ -117,7 +117,7 @@ int crec_comp(const void *s1, const void *s2)
  * @param s2 Pointer to second `F_RECORD`
  * @return int 1 if `s1->data` > `s2->data`, -1 if less, 0 if equal
  */
-int f_comp(const void *s1, const void *s2)
+static int f_comp(const void *s1, const void *s2)
 {
 	if (((F_RECORD *)s1)->data > ((F_RECORD *)s2)->data)
 	{
@@ -144,7 +144,7 @@ int f_comp(const void *s1, const void *s2)
  * @param s2 Pointer to second `I_RECORD`
  * @return int 1 if `s1->data` > `s2->data`, -1 if less, 0 if equal
  */
-int i_comp(const void *s1, const void *s2)
+static int i_comp(const void *s1, const void *s2)
 {
 	if (((I_RECORD *)s1)->data > ((I_RECORD *)s2)->data)
 	{
@@ -469,7 +469,7 @@ void handle_sort(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  * @param cause DBref of the cause of the evaluation
  * @return int &lt;0 if `s1 &lt; s2`, 0 if equal, &gt;0 if `s1 &gt; s2` as produced by the expression
  */
-int u_comp(const void *s1, const void *s2, char *cbuff, dbref thing, dbref player, dbref cause)
+static int u_comp(const void *s1, const void *s2, char *cbuff, dbref thing, dbref player, dbref cause)
 {
 	/**
 	 * Note that this function is for use in conjunction with our own
@@ -535,7 +535,7 @@ int u_comp(const void *s1, const void *s2, char *cbuff, dbref thing, dbref playe
  * @param player DBref passed to @p compare as context
  * @param cause DBref passed to @p compare as context
  */
-void sane_qsort(void *array[], int left, int right, int (*compare)(const void *, const void *, char *, dbref, dbref, dbref), char *cbuff, dbref thing, dbref player, dbref cause)
+static void sane_qsort(void *array[], int left, int right, int (*compare)(const void *, const void *, char *, dbref, dbref, dbref), char *cbuff, dbref thing, dbref player, dbref cause)
 {
 	/*
 	 *

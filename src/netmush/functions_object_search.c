@@ -577,7 +577,7 @@ void fun_stats(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
  * @param thing
  * @return int
  */
-size_t mem_usage(dbref thing)
+static size_t mem_usage(dbref thing)
 {
 	char *as = NULL, *str = NULL;
 	ATTR *attr = NULL;
@@ -621,7 +621,7 @@ size_t mem_usage(dbref thing)
  * @param str Attribute
  * @return size_t
  */
-size_t mem_usage_attr(dbref player, char *str)
+static size_t mem_usage_attr(dbref player, char *str)
 {
 	dbref thing = NOTHING, aowner = NOTHING;
 	int atr = 0, aflags = 0, alen = 0;

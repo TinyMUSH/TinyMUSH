@@ -21,7 +21,7 @@
 #include <ctype.h>
 #include <string.h>
 
-void debug_examine(dbref player, dbref thing)
+static void debug_examine(dbref player, dbref thing)
 {
 	dbref aowner;
 	char *buf;
@@ -111,7 +111,7 @@ void debug_examine(dbref player, dbref thing)
 	}
 }
 
-void exam_wildattrs(dbref player, dbref thing, int do_parent, int is_special)
+static void exam_wildattrs(dbref player, dbref thing, int do_parent, int is_special)
 {
 	int atr = NOTHING, aflags = 0, alen = 0, got_any = 0;
 	char *buf = NULL;

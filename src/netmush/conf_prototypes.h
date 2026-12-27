@@ -47,7 +47,6 @@ extern CF_Result cf_add_helpfile(dbref player, char *confcmd, char *str, bool is
 extern CF_Result cf_helpfile(int *vp, char *str, long extra, dbref player, char *cmd);
 extern CF_Result cf_raw_helpfile(int *vp, char *str, long extra, dbref player, char *cmd);
 extern CF_Result cf_include(int *vp, char *str, long extra, dbref player, char *cmd);
-extern CF_Result cf_set(char *cp, char *ap, dbref player);
 extern void cf_do_admin(dbref player, dbref cause, int extra, char *kw, char *value);
 extern CF_Result cf_read(char *fn);
 extern void cf_verify(void);
@@ -56,5 +55,4 @@ extern void list_options(dbref player);
 
 /* conf_modules.c */
 extern CF_Result cf_module(int *vp, char *modname, long extra, dbref player, char *cmd);
-extern void *dlopen_format(const char *filename, ...) PRINTF_FORMAT(1, 2);
 extern void *dlsym_format(void *place, const char *symbol, ...) PRINTF_FORMAT(2, 3);

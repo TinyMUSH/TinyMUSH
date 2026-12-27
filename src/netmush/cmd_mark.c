@@ -30,7 +30,7 @@ void er_mark_disabled(dbref player)
  */
 
 /* Iterative marking to avoid deep recursion on complex exit graphs */
-void mark_place(dbref start)
+static void mark_place(dbref start)
 {
 	if (!Good_obj(start))
 	{

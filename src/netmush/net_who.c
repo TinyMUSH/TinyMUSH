@@ -23,7 +23,7 @@
 #include <ctype.h>
 #include <string.h>
 
-char *time_format_1(time_t dt)
+static char *time_format_1(time_t dt)
 {
 	// Removed: register struct tm *delta;
 	char *buf = XMALLOC(MBUF_SIZE, "buf");
@@ -48,7 +48,7 @@ char *time_format_1(time_t dt)
 	return buf;
 }
 
-char *time_format_2(time_t dt)
+static char *time_format_2(time_t dt)
 {
 	char *buf = XMALLOC(MBUF_SIZE, "buf");
 
@@ -167,7 +167,7 @@ int fetch_connect(dbref target, int port_num)
 	return result;
 }
 
-char *trimmed_name(dbref player)
+static char *trimmed_name(dbref player)
 {
 	const int NAME_TRIM_LEN = 16;
 	char *cbuff = XMALLOC(MBUF_SIZE, "cbuff");
@@ -176,7 +176,7 @@ char *trimmed_name(dbref player)
 	return cbuff;
 }
 
-char *trimmed_site(char *name)
+static char *trimmed_site(char *name)
 {
 	char *buff = XMALLOC(MBUF_SIZE, "buff");
 	int max_chars = (mushconf.site_chars < MBUF_SIZE - 1) ? mushconf.site_chars : MBUF_SIZE - 1;

@@ -23,14 +23,14 @@
 #include <string.h>
 #include <unistd.h>
 
-int check_type;
+static int check_type;
 
 /* ---------------------------------------------------------------------------
  * Log_pointer_err, Log_header_err, Log_simple_damage: Write errors to the
  * log file.
  */
 
-void Log_pointer_err(dbref prior, dbref obj, dbref loc, dbref ref, const char *reftype, const char *errtype)
+static void Log_pointer_err(dbref prior, dbref obj, dbref loc, dbref ref, const char *reftype, const char *errtype)
 {
 	const char *obj_type, *ref_type;
 	char *obj_name, *obj_loc;
@@ -129,7 +129,7 @@ void Log_simple_err(dbref obj, dbref loc, const char *errtype)
  * check_dead_refs: Look for references to GOING or illegal objects.
  */
 
-void check_pennies(dbref thing, int limit, const char *qual)
+static void check_pennies(dbref thing, int limit, const char *qual)
 {
 	int j;
 
@@ -162,7 +162,7 @@ void check_pennies(dbref thing, int limit, const char *qual)
 	}
 }
 
-void check_dead_refs(void)
+static void check_dead_refs(void)
 {
 	dbref targ, owner, i, j;
 	int aflags, dirty;
@@ -618,7 +618,7 @@ static bool is_going_place(dbref place)
  *      Location of member is not specified location    - reset it.
  */
 
-void check_loc_exits(dbref loc)
+static void check_loc_exits(dbref loc)
 {
 	dbref exit, back, temp, exitloc, dest;
 
@@ -822,7 +822,7 @@ void check_loc_exits(dbref loc)
 	return;
 }
 
-void check_exit_chains(void)
+static void check_exit_chains(void)
 {
 	for (dbref i = 0; i < ((mushstate.db_top + 7) >> 3); i++)
 	{
@@ -860,9 +860,9 @@ void check_exit_chains(void)
  *      Location of member is not specified location    - reset it.
  */
 
-void check_loc_contents(dbref);
+static void check_loc_contents(dbref);
 
-void check_misplaced_obj(dbref *obj, dbref back, dbref loc)
+static void check_misplaced_obj(dbref *obj, dbref back, dbref loc)
 {
 	dbref claimed_loc;
 
@@ -916,7 +916,7 @@ void check_misplaced_obj(dbref *obj, dbref back, dbref loc)
 	return;
 }
 
-void check_loc_contents(dbref loc)
+static void check_loc_contents(dbref loc)
 {
 	dbref obj, back, temp;
 
@@ -1073,7 +1073,7 @@ void check_loc_contents(dbref loc)
 	return;
 }
 
-void check_contents_chains(void)
+static void check_contents_chains(void)
 {
 	for (dbref i = 0; i < ((mushstate.db_top + 7) >> 3); i++)
 	{

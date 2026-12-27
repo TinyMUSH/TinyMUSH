@@ -21,6 +21,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+static void *dlopen_format(const char *filename, ...) PRINTF_FORMAT(1, 2);
+
 CF_Result cf_module(int *vp, char *modname, long extra, dbref player, char *cmd)
 {
 	MODULE *mp = NULL;
@@ -112,7 +114,7 @@ CF_Result cf_module(int *vp, char *modname, long extra, dbref player, char *cmd)
 	return CF_Success;
 }
 
-void *dlopen_format(const char *filename, ...)
+static void *dlopen_format(const char *filename, ...)
 {
 	char stackbuf[256];
 	char *buf = stackbuf;

@@ -470,7 +470,7 @@ static void align_write_column(ALIGN_LAYOUT *layout, int i, char *buff, char **b
  * @param buff Output buffer
  * @param bufc Output buffer tracker
  */
-void perform_align(int n_cols, char **raw_colstrs, char **data, char fillc, Delim col_sep, Delim row_sep, char *buff, char **bufc, dbref player, dbref cause)
+static void perform_align(int n_cols, char **raw_colstrs, char **data, char fillc, Delim col_sep, Delim row_sep, char *buff, char **bufc, dbref player, dbref cause)
 {
 	ALIGN_LAYOUT layout = {NULL, n_cols, 0, 0, col_sep.len, fillc};
 	char *start = *bufc;

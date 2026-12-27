@@ -271,7 +271,7 @@ void pairs_print(dbref player, char *atext, char *buff, char **bufc)
 	XFREE(parenlist);
 }
 
-void pretty_format(char *dest, char **cp, char *p)
+static void pretty_format(char *dest, char **cp, char *p)
 {
 	/*
 	 * Pretty-print an attribute into a buffer (assumed to be an lbuf).

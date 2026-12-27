@@ -30,7 +30,7 @@
  * decrypt_logindata, encrypt_logindata: Decode and encode login info.
  */
 
-void decrypt_logindata(char *atrbuf, LDATA *info)
+static void decrypt_logindata(char *atrbuf, LDATA *info)
 {
     int i;
     info->tot_good = 0;
@@ -71,7 +71,7 @@ void decrypt_logindata(char *atrbuf, LDATA *info)
     }
 }
 
-void encrypt_logindata(char *atrbuf, LDATA *info)
+static void encrypt_logindata(char *atrbuf, LDATA *info)
 {
     char *bp, nullc;
     int i;
@@ -366,7 +366,7 @@ bool is_password_hash(const char *stored)
  * @param setting  Hash that net_login_thread.c used as a setting, or NULL
  * @param hash     Hash of the password with this setting, NULL if it failed
  */
-int check_pass(dbref player, const char *password, const char *setting, const char *hash)
+static int check_pass(dbref player, const char *password, const char *setting, const char *hash)
 {
     dbref aowner;
     int aflags, alen, result = 0;
@@ -588,7 +588,7 @@ void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpas
  * do_last Display login history data.
  */
 
-void disp_from_on(dbref player, char *dtm_str, char *host_str)
+static void disp_from_on(dbref player, char *dtm_str, char *host_str)
 {
     if (dtm_str && *dtm_str && host_str && *host_str)
     {

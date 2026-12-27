@@ -850,37 +850,6 @@ char *__xstrdup(const char *s, const char *file, int line, const char *function,
 }
 
 /**
- * @brief Tracked version of strndup
- *
- * The __xstrdup() function returns a pointer to a new string which is a duplicate of the
- * string s. Memory for the new string is tracked, and must be freed with __xfree().
- *
- * Do not call this directly, use the wrapper macro XSTRDUP(const char *str, size_t size, const char *var)
- * that will fill most of the banks for you.
- *
- * @param s        String to duplicate.
- * @param n        Number of bytes to replicates.
- * @param file     Filename where the allocation is done.
- * @param line     Line number where the allocation is done.
- * @param function Function where the allocation is done.
- * @param var      Name of the variable that will receive the pointer (not the variable itself).
- * @return char*   Pointer to the new string buffer.
- */
-char *__xstrndup(const char *s, size_t n, const char *file, int line, const char *function, const char *var)
-{
-	size_t size = s ? strnlen(s, n) : 0;
-	char *r = s ? (char *)__xalloc_raw(size + 1, file, line, function, var) : NULL;
-
-	if (r)
-	{
-		memcpy(r, s, size);
-		r[size] = '\0';
-	}
-
-	return r;
-}
-
-/**
  * @brief Tracked stpcpy replacement.
  *
  * Copy a string from src to dest, returning a pointer to the end of the
@@ -892,7 +861,7 @@ char *__xstrndup(const char *s, size_t n, const char *file, int line, const char
  * @return Pointer to the end of the string dest (that is, the address of the
  *         terminating null byte) rather than the beginning.
  */
-char *__xstpcpy(char *dest, const char *src)
+static char *__xstpcpy(char *dest, const char *src)
 {
 	size_t size = 0, space = 0;
 
@@ -1105,97 +1074,6 @@ void *__xmemmove(void *dest, const void *src, size_t n)
 }
 
 /**
- * @brief Tracked mempcpy replacement.
- *
- * The __xmempcpy() function is nearly identical to the memcpy(3) function. It
- * copies n bytes from the object beginning at src into the object pointed to
- * by dest. But instead of returning the value of dest it returns a pointer to
- * the byte following the last written byte. The memory areas may overlap:
- * copying takes place as though the bytes in src are first copied into a
- * temporary array that does not overlap src or dest, and the bytes are then
- * copied from the temporary array to dest.
- *
- * @param dest Pointer to destination buffer.
- * @param src Pointer to source buffer.
- * @param n Number of bytes to copy.
- * @return Pointer to the byte following the last written byte.
- */
-void *__xmempcpy(void *dest, const void *src, size_t n)
-{
-	void *ptr = NULL;
-
-	if (dest)
-	{
-		MEMTRACK *mtrk = __xfind(dest);
-		if (mtrk)
-		{
-			size_t size = ((char *)mtrk->magic) - (char *)dest;
-			if (n < size)
-			{
-				size = n;
-			}
-			if (size > 0)
-			{
-				ptr = (void *)((char *)memmove(dest, src, size) + size);
-			}
-		}
-		else
-		{
-			ptr = (void *)((char *)memmove(dest, src, n) + n);
-		}
-	}
-	return ptr;
-}
-
-/**
- * @brief Tracked memccpy replacement.
- *
- * The memccpy() function copies no more than n bytes from memory area src to
- * memory area dest, stopping when the character c is found. The memory areas
- * may overlap: copying takes place as though the bytes in src are first copied
- * into a temporary array that does not overlap src or dest, and the bytes are
- * then copied from the temporary array to dest.
- *
- * @param dest Pointer to destination buffer.
- * @param src Pointer to source buffer.
- * @param c Character to stop copying at.
- * @param n Number of bytes to copy.
- * @return Pointer to the destination buffer.
- */
-void *__xmemccpy(void *dest, const void *src, int c, size_t n)
-{
-	void *ptr = NULL;
-
-	if (dest)
-	{
-		MEMTRACK *mtrk = __xfind(dest);
-		if (mtrk)
-		{
-			void *ptr1 = __xmalloc(n, __FILE__, __LINE__, __func__, "ptr1");
-			size_t size = ((char *)mtrk->magic) - (char *)dest;
-			memmove(ptr1, src, n);
-			if (n < size)
-			{
-				size = n;
-			}
-			if (size > 0)
-			{
-				ptr = memccpy(dest, ptr1, c, size);
-			}
-			__xfree(ptr1);
-		}
-		else
-		{
-			void *ptr1 = __xmalloc(n, __FILE__, __LINE__, __func__, "ptr1");
-			memmove(ptr1, src, n);
-			ptr = memccpy(dest, ptr1, c, n);
-			__xfree(ptr1);
-		}
-	}
-	return ptr;
-}
-
-/**
  * @brief Tracked memset replacement.
  *
  * The __xmemset() function fills the first n bytes of the memory area pointed to by s
@@ -1261,7 +1139,7 @@ void list_buftrace(dbref player)
  * @param p2       Pointer to the second MEMTRACK struct to compare.
  * @return int     Result of the comparison (see man qsort()).
  */
-int __xsorttrace(const void *p1, const void *p2)
+static int __xsorttrace(const void *p1, const void *p2)
 {
 	const MEMTRACK *m1 = *(MEMTRACK *const *)p1, *m2 = *(MEMTRACK *const *)p2;
 	int r = strncmp(filename_only(m1->file), filename_only(m2->file), 28);
@@ -1522,25 +1400,4 @@ void __xsafeltos(char *dest, char **destp, long num, size_t size)
 
 	snprintf(buff, sizeof(buff), "%ld", num);
 	__xsafestrncpy(dest, destp, buff, sizeof(buff), size);
-}
-
-/**
- * @brief Return a string with 'count' number of 'ch' characters.
- *
- * It is the responsibility of the caller to free the resulting buffer.
- *
- * @param size Size of the string to build.
- * @param c Character to fill the string with.
- * @return Pointer to the build string.
- */
-char *__xrepeatchar(size_t size, char c)
-{
-	void *ptr = (char *)XMALLOC(size + 1, "ptr");
-
-	if (ptr)
-	{
-		return (char *)__xmemset(ptr, c, size);
-	}
-
-	return NULL;
 }

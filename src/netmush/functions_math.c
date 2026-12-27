@@ -41,7 +41,7 @@ validate_math_args(const char *func_name, int nfargs, int min_args, int max_args
  * @param result Result to check
  * @return unsigned int Result of the check
  */
-unsigned int fp_check_weird(char *buff, char **bufc, long double result)
+static unsigned int fp_check_weird(char *buff, char **bufc, long double result)
 {
     fp_union_uint fp_sign_mask, fp_exp_mask, fp_mant_mask, fp_val;
     const long double d_zero = 0.0;

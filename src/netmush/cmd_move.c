@@ -25,7 +25,7 @@
  * a place.
  */
 
-void process_leave_loc(dbref thing, dbref dest, dbref cause, int canhear, int hush)
+static void process_leave_loc(dbref thing, dbref dest, dbref cause, int canhear, int hush)
 {
     dbref loc;
     int quiet, pattr, oattr, aattr;
@@ -105,7 +105,7 @@ void process_leave_loc(dbref thing, dbref dest, dbref cause, int canhear, int hu
  * a place.
  */
 
-void process_enter_loc(dbref thing, dbref src, dbref cause, int canhear, int hush)
+static void process_enter_loc(dbref thing, dbref src, dbref cause, int canhear, int hush)
 {
     dbref loc;
     int quiet, pattr, oattr, aattr;
@@ -231,7 +231,7 @@ void move_object(dbref thing, dbref dest)
 
 /* send_dropto: Send an object through the dropto of a room */
 
-void send_dropto(dbref thing, dbref player)
+static void send_dropto(dbref thing, dbref player)
 {
     dbref dest, loc;
 
@@ -258,7 +258,7 @@ void send_dropto(dbref thing, dbref player)
  * we should empty the room
  */
 
-void process_sticky_dropto(dbref loc, dbref player)
+static void process_sticky_dropto(dbref loc, dbref player)
 {
     dbref dropto, thing, next;
 
@@ -322,7 +322,7 @@ void process_sticky_dropto(dbref loc, dbref player)
 
 /* process_dropped_dropto: Check what to do when someone drops an object. */
 
-void process_dropped_dropto(dbref thing, dbref player)
+static void process_dropped_dropto(dbref thing, dbref player)
 {
     dbref loc, dropto;
 
@@ -387,7 +387,7 @@ void move_via_generic(dbref thing, dbref dest, dbref cause, int hush)
  * move_via_exit: Exit move routine, generic + exit messages + dropto check.
  */
 
-void move_via_exit(dbref thing, dbref dest, dbref cause, dbref exit, int hush)
+static void move_via_exit(dbref thing, dbref dest, dbref cause, dbref exit, int hush)
 {
     dbref src;
     int canhear, darkwiz, quiet, pattr, oattr, aattr;
@@ -523,7 +523,7 @@ int move_via_teleport(dbref thing, dbref dest, dbref cause, int hush)
  * find_var_dest: Find a variable exit destination (DESTINATION attr).
  */
 
-dbref find_var_dest(dbref player, dbref exit)
+static dbref find_var_dest(dbref player, dbref exit)
 {
     char *buf, *ebuf, *ep, *str;
     dbref aowner, dest_room;

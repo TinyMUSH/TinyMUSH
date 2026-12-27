@@ -18,7 +18,7 @@
 #include <limits.h>
 #include <string.h>
 
-int boolexp_parse_depth = 0; /*!< Current recursion depth counter for parsing operations. Prevents stack overflow attacks by limiting expression complexity. */
+static int boolexp_parse_depth = 0; /*!< Current recursion depth counter for parsing operations. Prevents stack overflow attacks by limiting expression complexity. */
 
 /* Forward declarations */
 static inline BOOLEXP *_boolexp_parse_E(char **pBuf, dbref parse_player, bool parsing_internal);

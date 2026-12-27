@@ -86,7 +86,7 @@ void fun_t(char *buff, char **bufc, dbref player, dbref caller, dbref cause, cha
  * @return true
  * @return false
  */
-bool cvtfun(int flag, char *str)
+static bool cvtfun(int flag, char *str)
 {
     if (flag & LOGIC_BOOL)
     {

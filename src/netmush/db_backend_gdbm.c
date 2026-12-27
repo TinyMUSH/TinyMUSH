@@ -686,7 +686,7 @@ typedef struct
 							* file. */
 } bucket_element;
 
-void gdbm_panic(const char *mesg)
+static void gdbm_panic(const char *mesg)
 {
 	fprintf(stderr, "GDBM panic: %s\n", mesg);
 }

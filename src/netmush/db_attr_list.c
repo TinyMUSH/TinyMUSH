@@ -27,7 +27,7 @@
  * @param app Attribute list
  * @return int
  */
-int al_decode(char **app)
+static int al_decode(char **app)
 {
     int atrnum = 0, anum, atrshft = 0;
     char *ap;
@@ -62,7 +62,7 @@ int al_decode(char **app)
  * @param app       Attribute list
  * @param atrnum    Attribute number
  */
-void al_code(char **app, int atrnum)
+static void al_code(char **app, int atrnum)
 {
     char *ap;
     ap = *app;
@@ -135,7 +135,7 @@ bool Commer(dbref thing)
  * @param len       Length
  * @param copy      Copy buffer content to the extended buffer?
  */
-void al_extend(char **buffer, int *bufsiz, int len, bool copy)
+static void al_extend(char **buffer, int *bufsiz, int len, bool copy)
 {
     char *tbuff = NULL;
     int newsize = 0;
@@ -166,7 +166,7 @@ void al_extend(char **buffer, int *bufsiz, int len, bool copy)
  * @param astr Attribute list
  * @return int
  */
-int al_size(char *astr)
+static int al_size(char *astr)
 {
     if (!astr)
     {
@@ -203,7 +203,7 @@ void al_store(void)
  * @param thing     DBref of thing
  * @return char*
  */
-char *al_fetch(dbref thing)
+static char *al_fetch(dbref thing)
 {
     char *astr = NULL;
     int len = 0;
@@ -362,7 +362,7 @@ void al_delete(dbref thing, int attrnum)
  *
  * @param thing DBref of thing
  */
-void al_destroy(dbref thing)
+static void al_destroy(dbref thing)
 {
     if (mushstate.mod_al_id == thing)
     {

@@ -33,11 +33,9 @@ extern int cque_do_top(int ncmds);
 /* queue_halt.c */
 extern bool cque_que_want(BQUE *entry, dbref ptarg, dbref otarg);
 extern int halt_que(dbref player, dbref object);
-extern void cque_do_halt_pid(dbref player, dbref cause, int key, char *pidstr);
 extern void cque_do_halt(dbref player, dbref cause, int key, char *target);
 
 /* queue_list.c */
-extern void cque_show_que(dbref player, int key, BQUE *queue, int *qtot, int *qent, int *qdel, dbref player_targ, dbref obj_targ, const char *header);
 extern void cque_do_ps(dbref player, dbref cause, int key, char *target);
 extern void cque_do_queue(dbref player, dbref cause, int key, char *arg);
 
@@ -50,5 +48,4 @@ extern void cque_do_notify(dbref player, dbref cause, int key, char *what, char 
 
 /* queue_wait.c */
 extern void cque_wait_que(dbref player, dbref cause, int wait, dbref sem, int attr, char *command, char *args[], int nargs, GDATA *gargs);
-extern void cque_do_wait_pid(dbref player, int key, char *pidstr, char *timestr);
 extern void cque_do_wait(dbref player, dbref cause, int key, char *event, char *cmd, char *cargs[], int ncargs);

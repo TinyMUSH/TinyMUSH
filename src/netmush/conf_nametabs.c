@@ -23,31 +23,31 @@
  * @attention  Make sure that all of your command and switch names are lowercase!
  *
  */
-NAMETAB addcmd_sw[] = {
+static NAMETAB addcmd_sw[] = {
     {(char *)"preserve", 1, CA_GOD, ADDCMD_PRESERVE},
     {NULL, 0, 0, 0}};
 
-NAMETAB attrib_sw[] = {
+static NAMETAB attrib_sw[] = {
     {(char *)"access", 1, CA_GOD, ATTRIB_ACCESS},
     {(char *)"delete", 1, CA_GOD, ATTRIB_DELETE},
     {(char *)"info", 1, CA_WIZARD, ATTRIB_INFO},
     {(char *)"rename", 1, CA_GOD, ATTRIB_RENAME},
     {NULL, 0, 0, 0}};
 
-NAMETAB boot_sw[] = {
+static NAMETAB boot_sw[] = {
     {(char *)"port", 1, CA_WIZARD, BOOT_PORT | SW_MULTIPLE},
     {(char *)"quiet", 1, CA_WIZARD, BOOT_QUIET | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB chown_sw[] = {
+static NAMETAB chown_sw[] = {
     {(char *)"nostrip", 1, CA_WIZARD, CHOWN_NOSTRIP},
     {NULL, 0, 0, 0}};
 
-NAMETAB chzone_sw[] = {
+static NAMETAB chzone_sw[] = {
     {(char *)"nostrip", 1, CA_WIZARD, CHZONE_NOSTRIP},
     {NULL, 0, 0, 0}};
 
-NAMETAB clone_sw[] = {
+static NAMETAB clone_sw[] = {
     {(char *)"cost", 1, CA_PUBLIC, CLONE_SET_COST | SW_MULTIPLE},
     {(char *)"inherit", 3, CA_PUBLIC, CLONE_INHERIT | SW_MULTIPLE},
     {(char *)"inventory", 3, CA_PUBLIC, CLONE_INVENTORY},
@@ -57,61 +57,61 @@ NAMETAB clone_sw[] = {
     {(char *)"preserve", 2, CA_PUBLIC, CLONE_PRESERVE | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB decomp_sw[] = {
+static NAMETAB decomp_sw[] = {
     {(char *)"pretty", 1, CA_PUBLIC, DECOMP_PRETTY},
     {NULL, 0, 0, 0}};
 
-NAMETAB destroy_sw[] = {
+static NAMETAB destroy_sw[] = {
     {(char *)"instant", 4, CA_PUBLIC, DEST_INSTANT | SW_MULTIPLE},
     {(char *)"override", 8, CA_PUBLIC, DEST_OVERRIDE | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB dig_sw[] = {
+static NAMETAB dig_sw[] = {
     {(char *)"teleport", 1, CA_PUBLIC, DIG_TELEPORT},
     {NULL, 0, 0, 0}};
 
-NAMETAB doing_sw[] = {
+static NAMETAB doing_sw[] = {
     {(char *)"header", 1, CA_PUBLIC, DOING_HEADER | SW_MULTIPLE},
     {(char *)"message", 1, CA_PUBLIC, DOING_MESSAGE | SW_MULTIPLE},
     {(char *)"poll", 1, CA_PUBLIC, DOING_POLL},
     {(char *)"quiet", 1, CA_PUBLIC, DOING_QUIET | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB dolist_sw[] = {
+static NAMETAB dolist_sw[] = {
     {(char *)"delimit", 1, CA_PUBLIC, DOLIST_DELIMIT},
     {(char *)"space", 1, CA_PUBLIC, DOLIST_SPACE},
     {(char *)"notify", 1, CA_PUBLIC, DOLIST_NOTIFY | SW_MULTIPLE},
     {(char *)"now", 1, CA_PUBLIC, DOLIST_NOW | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB drop_sw[] = {
+static NAMETAB drop_sw[] = {
     {(char *)"quiet", 1, CA_PUBLIC, DROP_QUIET},
     {NULL, 0, 0, 0}};
 
-NAMETAB dump_sw[] = {
+static NAMETAB dump_sw[] = {
     {(char *)"structure", 1, CA_WIZARD, DUMP_STRUCT | SW_MULTIPLE},
     {(char *)"text", 1, CA_WIZARD, DUMP_TEXT | SW_MULTIPLE},
     {(char *)"flatfile", 1, CA_WIZARD, DUMP_FLATFILE | SW_MULTIPLE},
     {(char *)"optimize", 1, CA_WIZARD, DUMP_OPTIMIZE | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB emit_sw[] = {
+static NAMETAB emit_sw[] = {
     {(char *)"noeval", 1, CA_PUBLIC, SW_NOEVAL | SW_MULTIPLE},
     {(char *)"here", 1, CA_PUBLIC, SAY_HERE | SW_MULTIPLE},
     {(char *)"room", 1, CA_PUBLIC, SAY_ROOM | SW_MULTIPLE},
     {(char *)"html", 1, CA_PUBLIC, SAY_HTML | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB end_sw[] = {
+static NAMETAB end_sw[] = {
     {(char *)"assert", 1, CA_PUBLIC, ENDCMD_ASSERT},
     {(char *)"break", 1, CA_PUBLIC, ENDCMD_BREAK},
     {NULL, 0, 0, 0}};
 
-NAMETAB enter_sw[] = {
+static NAMETAB enter_sw[] = {
     {(char *)"quiet", 1, CA_PUBLIC, MOVE_QUIET},
     {NULL, 0, 0, 0}};
 
-NAMETAB examine_sw[] = {
+static NAMETAB examine_sw[] = {
     {(char *)"brief", 1, CA_PUBLIC, EXAM_BRIEF},
     {(char *)"debug", 1, CA_WIZARD, EXAM_DEBUG},
     {(char *)"full", 1, CA_PUBLIC, EXAM_LONG},
@@ -121,14 +121,14 @@ NAMETAB examine_sw[] = {
     {(char *)"pretty", 2, CA_PUBLIC, EXAM_PRETTY},
     {NULL, 0, 0, 0}};
 
-NAMETAB femit_sw[] = {
+static NAMETAB femit_sw[] = {
     {(char *)"noeval", 1, CA_PUBLIC, SW_NOEVAL | SW_MULTIPLE},
     {(char *)"here", 1, CA_PUBLIC, PEMIT_HERE | SW_MULTIPLE},
     {(char *)"room", 1, CA_PUBLIC, PEMIT_ROOM | SW_MULTIPLE},
     {(char *)"spoof", 1, CA_PUBLIC, PEMIT_SPOOF | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB fixdb_sw[] = {
+static NAMETAB fixdb_sw[] = {
     {(char *)"contents", 1, CA_GOD, FIXDB_CON},
     {(char *)"exits", 1, CA_GOD, FIXDB_EXITS},
     {(char *)"location", 1, CA_GOD, FIXDB_LOC},
@@ -138,27 +138,27 @@ NAMETAB fixdb_sw[] = {
     {(char *)"rename", 1, CA_GOD, FIXDB_NAME},
     {NULL, 0, 0, 0}};
 
-NAMETAB floaters_sw[] = {
+static NAMETAB floaters_sw[] = {
     {(char *)"all", 1, CA_PUBLIC, FLOATERS_ALL},
     {NULL, 0, 0, 0}};
 
-NAMETAB force_sw[] = {
+static NAMETAB force_sw[] = {
     {(char *)"now", 1, CA_PUBLIC, FRC_NOW | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB fpose_sw[] = {
+static NAMETAB fpose_sw[] = {
     {(char *)"default", 1, CA_PUBLIC, 0},
     {(char *)"noeval", 3, CA_PUBLIC, SW_NOEVAL | SW_MULTIPLE},
     {(char *)"nospace", 1, CA_PUBLIC, SAY_NOSPACE},
     {(char *)"spoof", 1, CA_PUBLIC, PEMIT_SPOOF | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB fsay_sw[] = {
+static NAMETAB fsay_sw[] = {
     {(char *)"noeval", 1, CA_PUBLIC, SW_NOEVAL | SW_MULTIPLE},
     {(char *)"spoof", 1, CA_PUBLIC, PEMIT_SPOOF | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB function_sw[] = {
+static NAMETAB function_sw[] = {
     {(char *)"list", 1, CA_WIZARD, FUNCT_LIST},
     {(char *)"noeval", 1, CA_WIZARD, FUNCT_NO_EVAL | SW_MULTIPLE},
     {(char *)"privileged", 3, CA_WIZARD, FUNCT_PRIV | SW_MULTIPLE},
@@ -166,24 +166,24 @@ NAMETAB function_sw[] = {
     {(char *)"preserve", 3, CA_WIZARD, FUNCT_PRES | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB get_sw[] = {
+static NAMETAB get_sw[] = {
     {(char *)"quiet", 1, CA_PUBLIC, GET_QUIET},
     {NULL, 0, 0, 0}};
 
-NAMETAB give_sw[] = {
+static NAMETAB give_sw[] = {
     {(char *)"quiet", 1, CA_WIZARD, GIVE_QUIET},
     {NULL, 0, 0, 0}};
 
-NAMETAB goto_sw[] = {
+static NAMETAB goto_sw[] = {
     {(char *)"quiet", 1, CA_PUBLIC, MOVE_QUIET},
     {NULL, 0, 0, 0}};
 
-NAMETAB halt_sw[] = {
+static NAMETAB halt_sw[] = {
     {(char *)"all", 1, CA_PUBLIC, HALT_ALL},
     {(char *)"pid", 1, CA_PUBLIC, HALT_PID},
     {NULL, 0, 0, 0}};
 
-NAMETAB hook_sw[] = {
+static NAMETAB hook_sw[] = {
     {(char *)"before", 1, CA_GOD, HOOK_BEFORE},
     {(char *)"after", 1, CA_GOD, HOOK_AFTER},
     {(char *)"permit", 1, CA_GOD, HOOK_PERMIT},
@@ -192,11 +192,11 @@ NAMETAB hook_sw[] = {
     {(char *)"private", 3, CA_GOD, HOOK_PRIVATE},
     {NULL, 0, 0, 0}};
 
-NAMETAB leave_sw[] = {
+static NAMETAB leave_sw[] = {
     {(char *)"quiet", 1, CA_PUBLIC, MOVE_QUIET},
     {NULL, 0, 0, 0}};
 
-NAMETAB listmotd_sw[] = {
+static NAMETAB listmotd_sw[] = {
     {(char *)"brief", 1, CA_WIZARD, MOTD_BRIEF},
     {NULL, 0, 0, 0}};
 
@@ -227,21 +227,21 @@ NAMETAB lock_sw[] = {
     {(char *)"speechlock", 1, CA_PUBLIC, A_LSPEECH},
     {NULL, 0, 0, 0}};
 
-NAMETAB look_sw[] = {
+static NAMETAB look_sw[] = {
     {(char *)"outside", 1, CA_PUBLIC, LOOK_OUTSIDE},
     {NULL, 0, 0, 0}};
 
-NAMETAB mark_sw[] = {
+static NAMETAB mark_sw[] = {
     {(char *)"set", 1, CA_PUBLIC, MARK_SET},
     {(char *)"clear", 1, CA_PUBLIC, MARK_CLEAR},
     {NULL, 0, 0, 0}};
 
-NAMETAB markall_sw[] = {
+static NAMETAB markall_sw[] = {
     {(char *)"set", 1, CA_PUBLIC, MARK_SET},
     {(char *)"clear", 1, CA_PUBLIC, MARK_CLEAR},
     {NULL, 0, 0, 0}};
 
-NAMETAB motd_sw[] = {
+static NAMETAB motd_sw[] = {
     {(char *)"brief", 1, CA_WIZARD, MOTD_BRIEF | SW_MULTIPLE},
     {(char *)"connect", 1, CA_WIZARD, MOTD_ALL},
     {(char *)"down", 1, CA_WIZARD, MOTD_DOWN},
@@ -250,22 +250,22 @@ NAMETAB motd_sw[] = {
     {(char *)"wizard", 1, CA_WIZARD, MOTD_WIZ},
     {NULL, 0, 0, 0}};
 
-NAMETAB notify_sw[] = {
+static NAMETAB notify_sw[] = {
     {(char *)"all", 1, CA_PUBLIC, NFY_NFYALL},
     {(char *)"first", 1, CA_PUBLIC, NFY_NFY},
     {NULL, 0, 0, 0}};
 
-NAMETAB oemit_sw[] = {
+static NAMETAB oemit_sw[] = {
     {(char *)"noeval", 1, CA_PUBLIC, SW_NOEVAL | SW_MULTIPLE},
     {(char *)"speech", 1, CA_PUBLIC, PEMIT_SPEECH | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB open_sw[] = {
+static NAMETAB open_sw[] = {
     {(char *)"inventory", 1, CA_PUBLIC, OPEN_INVENTORY},
     {(char *)"location", 1, CA_PUBLIC, OPEN_LOCATION},
     {NULL, 0, 0, 0}};
 
-NAMETAB pemit_sw[] = {
+static NAMETAB pemit_sw[] = {
     {(char *)"contents", 1, CA_PUBLIC, PEMIT_CONTENTS | SW_MULTIPLE},
     {(char *)"object", 1, CA_PUBLIC, 0},
     {(char *)"silent", 2, CA_PUBLIC, 0},
@@ -275,20 +275,20 @@ NAMETAB pemit_sw[] = {
     {(char *)"html", 1, CA_PUBLIC, PEMIT_HTML | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB pose_sw[] = {
+static NAMETAB pose_sw[] = {
     {(char *)"default", 1, CA_PUBLIC, 0},
     {(char *)"noeval", 3, CA_PUBLIC, SW_NOEVAL | SW_MULTIPLE},
     {(char *)"nospace", 1, CA_PUBLIC, SAY_NOSPACE},
     {NULL, 0, 0, 0}};
 
-NAMETAB ps_sw[] = {
+static NAMETAB ps_sw[] = {
     {(char *)"all", 1, CA_PUBLIC, PS_ALL | SW_MULTIPLE},
     {(char *)"brief", 1, CA_PUBLIC, PS_BRIEF},
     {(char *)"long", 1, CA_PUBLIC, PS_LONG},
     {(char *)"summary", 1, CA_PUBLIC, PS_SUMM},
     {NULL, 0, 0, 0}};
 
-NAMETAB quota_sw[] = {
+static NAMETAB quota_sw[] = {
     {(char *)"all", 1, CA_GOD, QUOTA_ALL | SW_MULTIPLE},
     {(char *)"fix", 1, CA_WIZARD, QUOTA_FIX},
     {(char *)"remaining", 1, CA_WIZARD, QUOTA_REM | SW_MULTIPLE},
@@ -300,25 +300,25 @@ NAMETAB quota_sw[] = {
     {(char *)"player", 1, CA_WIZARD, QUOTA_PLAYER | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB reference_sw[] = {
+static NAMETAB reference_sw[] = {
     {(char *)"list", 1, CA_PUBLIC, NREF_LIST},
     {NULL, 0, 0, 0}};
 
-NAMETAB set_sw[] = {
+static NAMETAB set_sw[] = {
     {(char *)"quiet", 1, CA_PUBLIC, SET_QUIET},
     {NULL, 0, 0, 0}};
 
-NAMETAB shutdown_sw[] = {
+static NAMETAB shutdown_sw[] = {
     {(char *)"abort", 1, CA_WIZARD, SHUTDN_COREDUMP},
     {NULL, 0, 0, 0}};
 
-NAMETAB stats_sw[] = {
+static NAMETAB stats_sw[] = {
     {(char *)"all", 1, CA_PUBLIC, STAT_ALL},
     {(char *)"me", 1, CA_PUBLIC, STAT_ME},
     {(char *)"player", 1, CA_PUBLIC, STAT_PLAYER},
     {NULL, 0, 0, 0}};
 
-NAMETAB sweep_sw[] = {
+static NAMETAB sweep_sw[] = {
     {(char *)"commands", 3, CA_PUBLIC, SWEEP_COMMANDS | SW_MULTIPLE},
     {(char *)"connected", 3, CA_PUBLIC, SWEEP_CONNECT | SW_MULTIPLE},
     {(char *)"exits", 1, CA_PUBLIC, SWEEP_EXITS | SW_MULTIPLE},
@@ -328,34 +328,34 @@ NAMETAB sweep_sw[] = {
     {(char *)"players", 1, CA_PUBLIC, SWEEP_PLAYER | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB switch_sw[] = {
+static NAMETAB switch_sw[] = {
     {(char *)"all", 1, CA_PUBLIC, SWITCH_ANY},
     {(char *)"default", 1, CA_PUBLIC, SWITCH_DEFAULT},
     {(char *)"first", 1, CA_PUBLIC, SWITCH_ONE},
     {(char *)"now", 1, CA_PUBLIC, SWITCH_NOW | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB teleport_sw[] = {
+static NAMETAB teleport_sw[] = {
     {(char *)"loud", 1, CA_PUBLIC, TELEPORT_DEFAULT},
     {(char *)"quiet", 1, CA_PUBLIC, TELEPORT_QUIET},
     {NULL, 0, 0, 0}};
 
-NAMETAB timecheck_sw[] = {
+static NAMETAB timecheck_sw[] = {
     {(char *)"log", 1, CA_WIZARD, TIMECHK_LOG | SW_MULTIPLE},
     {(char *)"reset", 1, CA_WIZARD, TIMECHK_RESET | SW_MULTIPLE},
     {(char *)"screen", 1, CA_WIZARD, TIMECHK_SCREEN | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB toad_sw[] = {
+static NAMETAB toad_sw[] = {
     {(char *)"no_chown", 1, CA_WIZARD, TOAD_NO_CHOWN | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB trig_sw[] = {
+static NAMETAB trig_sw[] = {
     {(char *)"quiet", 1, CA_PUBLIC, TRIG_QUIET},
     {(char *)"now", 1, CA_PUBLIC, TRIG_NOW | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB verb_sw[] = {
+static NAMETAB verb_sw[] = {
     {(char *)"known", 1, CA_PUBLIC, VERB_PRESENT | SW_MULTIPLE},
     {(char *)"move", 1, CA_PUBLIC, VERB_MOVE | SW_MULTIPLE},
     {(char *)"now", 3, CA_PUBLIC, VERB_NOW | SW_MULTIPLE},
@@ -363,7 +363,7 @@ NAMETAB verb_sw[] = {
     {(char *)"speech", 1, CA_PUBLIC, VERB_SPEECH | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB wall_sw[] = {
+static NAMETAB wall_sw[] = {
     {(char *)"emit", 1, CA_PUBLIC, SAY_WALLEMIT},
     {(char *)"no_prefix", 1, CA_PUBLIC, SAY_NOTAG | SW_MULTIPLE},
     {(char *)"pose", 1, CA_PUBLIC, SAY_WALLPOSE},
@@ -371,7 +371,7 @@ NAMETAB wall_sw[] = {
     {(char *)"admin", 1, CA_ADMIN, SAY_ADMINSHOUT},
     {NULL, 0, 0, 0}};
 
-NAMETAB warp_sw[] = {
+static NAMETAB warp_sw[] = {
     {(char *)"check", 1, CA_WIZARD, TWARP_CLEAN | SW_MULTIPLE},
     {(char *)"dump", 1, CA_WIZARD, TWARP_DUMP | SW_MULTIPLE},
     {(char *)"idle", 1, CA_WIZARD, TWARP_IDLE | SW_MULTIPLE},
@@ -379,12 +379,12 @@ NAMETAB warp_sw[] = {
     {(char *)"events", 1, CA_WIZARD, TWARP_EVENTS | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB wait_sw[] = {
+static NAMETAB wait_sw[] = {
     {(char *)"pid", 1, CA_PUBLIC, WAIT_PID | SW_MULTIPLE},
     {(char *)"until", 1, CA_PUBLIC, WAIT_UNTIL | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
-NAMETAB noeval_sw[] = {
+static NAMETAB noeval_sw[] = {
     {(char *)"noeval", 1, CA_PUBLIC, SW_NOEVAL},
     {NULL, 0, 0, 0}};
 
@@ -588,7 +588,7 @@ NAMETAB enable_names[] = {
  * @brief Signal actions nametable
  *
  */
-NAMETAB sigactions_nametab[] = {
+static NAMETAB sigactions_nametab[] = {
     {(char *)"exit", 3, 0, SA_EXIT},
     {(char *)"default", 1, 0, SA_DFLT},
     {NULL, 0, 0, 0}};

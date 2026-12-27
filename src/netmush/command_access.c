@@ -308,7 +308,7 @@ bool check_mod_access(dbref player, EXTFUNCS *xperms)
  * @see check_access() for core permission mask validation
  * @see HOOKENT structure for hook registration interface
  */
-bool check_userdef_access(dbref player, HOOKENT *hookp, char *cargs[], int ncargs)
+static bool check_userdef_access(dbref player, HOOKENT *hookp, char *cargs[], int ncargs)
 {
 	char *buf = NULL, *bp = NULL, *tstr = NULL, *str = NULL;
 	int aflags = 0, alen = 0;

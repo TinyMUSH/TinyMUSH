@@ -77,7 +77,7 @@
  * @see cque_que_want() for entry filtering logic
  * @see unparse_object() for player/object name formatting
  */
-void cque_show_que(dbref player, int key, BQUE *queue, int *qtot, int *qent, int *qdel, dbref player_targ, dbref obj_targ, const char *header)
+static void cque_show_que(dbref player, int key, BQUE *queue, int *qtot, int *qent, int *qdel, dbref player_targ, dbref obj_targ, const char *header)
 {
 	BQUE *tmp = NULL;
 	char *bp = NULL, *bufp = NULL, *enactor_name = NULL;

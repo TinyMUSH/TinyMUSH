@@ -658,7 +658,7 @@ void fun_construct(char *buff, char **bufc, dbref player, dbref caller, dbref ca
     XFREE(tbuf);
 }
 
-void load_structure(dbref player, char *buff, char **bufc, char *inst_name, char *str_name, char *raw_text, char sep, int use_def_delim)
+static void load_structure(dbref player, char *buff, char **bufc, char *inst_name, char *str_name, char *raw_text, char sep, int use_def_delim)
 {
     char *tbuf = XMALLOC(SBUF_SIZE, "tbuf");
     char *ibuf = XMALLOC(SBUF_SIZE, "ibuf");

@@ -21,7 +21,7 @@
 #include <ctype.h>
 #include <limits.h>
 
-MSTATE md;
+static MSTATE md;
 
 void init_mstate(void)
 {
@@ -41,7 +41,7 @@ void init_mstate(void)
     XMEMSET(md.string, 0, LBUF_SIZE);
 }
 
-void promote_match(dbref what, int confidence)
+static void promote_match(dbref what, int confidence)
 {
     /*
      * Check for type and locks, if requested
@@ -126,7 +126,7 @@ void promote_match(dbref what, int confidence)
  * names are being matched.  It also removes initial and terminal spaces.
  */
 
-void munge_space_for_match(const char *name)
+static void munge_space_for_match(const char *name)
 {
     char *q;
     const char *p;
@@ -210,7 +210,7 @@ void match_player(void)
 
 /* returns object dbref associated with named reference, else NOTHING */
 
-dbref absolute_nref(char *str)
+static dbref absolute_nref(char *str)
 {
     char *p, *q;
     static char buf[LBUF_SIZE];
@@ -290,7 +290,7 @@ dbref absolute_nref(char *str)
 
 /* returns nnn if name = #nnn, else NOTHING */
 
-dbref absolute_name(int need_pound)
+static dbref absolute_name(int need_pound)
 {
     dbref match;
     char *mname;
@@ -347,7 +347,7 @@ void match_absolute(void)
     }
 }
 
-void match_numeric(void)
+static void match_numeric(void)
 {
     dbref match;
 
@@ -383,7 +383,7 @@ void match_me(void)
     }
 }
 
-void match_home(void)
+static void match_home(void)
 {
     if (md.confidence >= CON_DBREF)
     {
@@ -439,7 +439,7 @@ void match_here(void)
     }
 }
 
-void match_list(dbref first, int local)
+static void match_list(dbref first, int local)
 {
     char *namebuf;
     int iteration_count = 0;
@@ -528,7 +528,7 @@ void match_neighbor(void)
     }
 }
 
-bool match_exit_internal(dbref loc, dbref baseloc, int local)
+static bool match_exit_internal(dbref loc, dbref baseloc, int local)
 {
     if (!Good_obj(loc) || !Has_exits(loc))
     {

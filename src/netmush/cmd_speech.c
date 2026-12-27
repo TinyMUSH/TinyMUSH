@@ -20,7 +20,7 @@
 
 #include <string.h>
 
-int sp_ok(dbref player)
+static int sp_ok(dbref player)
 {
 	if (Gagged(player) && (!(Wizard(player))))
 	{
@@ -49,7 +49,7 @@ int sp_ok(dbref player)
 	return 1;
 }
 
-void say_shout(int target, const char *prefix, int flags, dbref player, char *message)
+static void say_shout(int target, const char *prefix, int flags, dbref player, char *message)
 {
 	if (flags & SAY_NOTAG)
 	{
@@ -61,11 +61,11 @@ void say_shout(int target, const char *prefix, int flags, dbref player, char *me
 	}
 }
 
-const char *announce_msg = "Announcement: ";
+static const char *announce_msg = "Announcement: ";
 
-const char *broadcast_msg = "Broadcast: ";
+static const char *broadcast_msg = "Broadcast: ";
 
-const char *admin_msg = "Admin: ";
+static const char *admin_msg = "Admin: ";
 
 void do_think(dbref player, dbref cause, int key, char *message)
 {
@@ -73,7 +73,7 @@ void do_think(dbref player, dbref cause, int key, char *message)
 	notify(player, message);
 }
 
-int check_speechformat(dbref player, dbref speaker, dbref loc, dbref thing, char *message, int key)
+static int check_speechformat(dbref player, dbref speaker, dbref loc, dbref thing, char *message, int key)
 {
 	char *sargs[2], *buff;
 	int aflags;
@@ -134,7 +134,7 @@ int check_speechformat(dbref player, dbref speaker, dbref loc, dbref thing, char
 	return 0;
 }
 
-void format_speech(dbref player, dbref speaker, dbref loc, char *message, int key)
+static void format_speech(dbref player, dbref speaker, dbref loc, char *message, int key)
 {
 	if (H_Speechmod(speaker) && check_speechformat(player, speaker, loc, speaker, message, key))
 	{
@@ -512,7 +512,7 @@ void do_say(dbref player, dbref cause, int key, char *message)
  * * Page-pose code from shadow@prelude.cc.purdue.
  */
 // void page_return( dbref player, dbref target, const char *tag, int anum, const char *dflt )
-void page_return(dbref player, dbref target, const char *tag, int anum, const char *format, ...)
+static void page_return(dbref player, dbref target, const char *tag, int anum, const char *format, ...)
 {
 	dbref aowner;
 	int aflags, alen;
@@ -561,7 +561,7 @@ void page_return(dbref player, dbref target, const char *tag, int anum, const ch
 	XFREE(dflt);
 }
 
-int page_check(dbref player, dbref target)
+static int page_check(dbref player, dbref target)
 {
 	if (!payfor(player, Guest(player) ? 0 : mushconf.pagecost))
 	{
@@ -997,7 +997,7 @@ void do_reply_page(dbref player, dbref cause, int key, char *msg)
  * * do_pemit: Messages to specific players, or to all but specific players.
  */
 
-void whisper_pose(dbref player, dbref target, char *message)
+static void whisper_pose(dbref player, dbref target, char *message)
 {
 	char *buff;
 	buff = XMALLOC(LBUF_SIZE, "buff");

@@ -289,7 +289,7 @@ void fun_columns(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  *
  * @details Formats the list into a table with specified columns, preserving ANSI colors.
  */
-void tables_helper(char *list, ColorState *last_state, int n_cols, int col_widths[], char *lead_str, char *trail_str, const Delim *list_sep, const Delim *field_sep, const Delim *pad_char, char *buff, char **bufc, int just)
+static void tables_helper(char *list, ColorState *last_state, int n_cols, int col_widths[], char *lead_str, char *trail_str, const Delim *list_sep, const Delim *field_sep, const Delim *pad_char, char *buff, char **bufc, int just)
 {
 	int i = 0, nwords = 0, nstates = 0, cpos = 0, wcount = 0, over = 0;
 	int max = 0, nleft = 0, lead_chrs = 0, lens[LBUF_SIZE / 2];
@@ -532,7 +532,7 @@ void tables_helper(char *list, ColorState *last_state, int n_cols, int col_width
  *
  * @details Formats the input list into a multi-column table with specified widths and separators.
  */
-void perform_tables(dbref player, char *list, int n_cols, int col_widths[], char *lead_str, char *trail_str, const Delim *list_sep, const Delim *field_sep, const Delim *pad_char, char *buff, char **bufc, int just)
+static void perform_tables(dbref player, char *list, int n_cols, int col_widths[], char *lead_str, char *trail_str, const Delim *list_sep, const Delim *field_sep, const Delim *pad_char, char *buff, char **bufc, int just)
 {
 	char *p, *savep, *bb_p;
 	ColorState ansi_state = color_none;

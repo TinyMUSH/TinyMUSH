@@ -28,7 +28,7 @@
  * @brief Text files cache.
  *
  */
-FCACHE fcache[] = {
+static FCACHE fcache[] = {
     {&mushconf.conn_file, NULL, "Conn"},
     {&mushconf.site_file, NULL, "Conn/Badsite"},
     {&mushconf.down_file, NULL, "Conn/Down"},
@@ -71,7 +71,7 @@ void do_list_file(dbref player, dbref cause, int extra, char *arg)
  * @param ch character to add
  * @return FBLOCK* Updated file block.
  */
-FBLOCK *fcache_fill(FBLOCK *fp, char ch)
+static FBLOCK *fcache_fill(FBLOCK *fp, char ch)
 {
     FBLOCK *tfp;
 
@@ -99,7 +99,7 @@ FBLOCK *fcache_fill(FBLOCK *fp, char ch)
  * @param filename File to read
  * @return int Size of cached text.
  */
-int fcache_read(FBLOCK **cp, char *filename)
+static int fcache_read(FBLOCK **cp, char *filename)
 {
     int n = 0, tchars = 0, fd = 0;
     ssize_t nmax = 0;

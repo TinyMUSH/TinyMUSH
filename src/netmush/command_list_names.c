@@ -133,7 +133,7 @@ void list_attrtable(dbref player)
  * @param player Database reference of the requesting player
  * @param ctab   Pointer to the command table to list
  */
-void helper_list_cmdaccess(dbref player, CMDENT *ctab)
+static void helper_list_cmdaccess(dbref player, CMDENT *ctab)
 {
 	CMDENT *cmdp = NULL;
 	ATTR *ap = NULL;
