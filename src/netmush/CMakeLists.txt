@@ -60,12 +60,46 @@ if(USE_GDBM)
     find_library(GDBM_LIBRARY gdbm REQUIRED)
 endif()
 
-if(NOT APPLE)
+# The crypt() of macOS only knows DES: use libxcrypt, the library of Linux. Homebrew and
+# MacPorts keep it apart from the one of the system.
+if(APPLE)
+    set(CRYPT_PREFIXES /opt/homebrew/opt/libxcrypt /usr/local/opt/libxcrypt /opt/local)
+    find_library(CRYPT_LIBRARY crypt PATHS ${CRYPT_PREFIXES} PATH_SUFFIXES lib NO_DEFAULT_PATH)
+    find_path(CRYPT_INCLUDE_DIR crypt.h PATHS ${CRYPT_PREFIXES} PATH_SUFFIXES include NO_DEFAULT_PATH)
+
+    if(NOT CRYPT_LIBRARY OR NOT CRYPT_INCLUDE_DIR)
+        message(FATAL_ERROR "libxcrypt is missing: brew install libxcrypt")
+    endif()
+
+    target_include_directories(netmush BEFORE PRIVATE ${CRYPT_INCLUDE_DIR})
+else()
     find_library(CRYPT_LIBRARY crypt REQUIRED)
-endif(NOT APPLE)
+endif()
+
+include(CheckIncludeFile)
+include(CheckSymbolExists)
+set(CMAKE_REQUIRED_INCLUDES ${CRYPT_INCLUDE_DIR})
+set(CMAKE_REQUIRED_LIBRARIES ${CRYPT_LIBRARY})
+set(CMAKE_REQUIRED_DEFINITIONS -D_GNU_SOURCE)
+check_include_file(crypt.h HAVE_CRYPT_H)
+
+if(HAVE_CRYPT_H)
+    target_compile_definitions(netmush PRIVATE HAVE_CRYPT_H)
+    check_symbol_exists(crypt_r crypt.h HAVE_CRYPT_R)
+else()
+    check_symbol_exists(crypt_r unistd.h HAVE_CRYPT_R)
+endif()
+
+if(HAVE_CRYPT_R)
+    target_compile_definitions(netmush PRIVATE HAVE_CRYPT_R)
+endif()
+
+unset(CMAKE_REQUIRED_INCLUDES)
+unset(CMAKE_REQUIRED_LIBRARIES)
+unset(CMAKE_REQUIRED_DEFINITIONS)
 
 # Link libraries based on backend
-set(NETMUSH_LIBRARIES ${C_LIBRARY} ${CRYPT_LIBRARY} ${MATH_LIBRARY} ${NSL_LIBRARY} ${PCRE_LIBRARY} ${RESOLV_LIBRARY} ${DL_LIBRARY})
+set(NETMUSH_LIBRARIES ${CRYPT_LIBRARY} ${C_LIBRARY} ${MATH_LIBRARY} ${NSL_LIBRARY} ${PCRE_LIBRARY} ${RESOLV_LIBRARY} ${DL_LIBRARY})
 
 if(USE_LMDB)
     list(APPEND NETMUSH_LIBRARIES ${LMDB_LIBRARY})

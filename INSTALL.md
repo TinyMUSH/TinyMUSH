@@ -32,7 +32,7 @@ apt install build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-
 ### macOS (Homebrew)
 
 ```bash
-brew install cmake lmdb gdbm pcre2
+brew install cmake lmdb gdbm pcre2 libxcrypt
 ```
 
 ### Optional Tools

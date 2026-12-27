@@ -21,7 +21,7 @@
 #include "externs.h"
 #include "prototypes.h"
 
-#if defined(__linux__)
+#ifdef HAVE_CRYPT_H
 #include <crypt.h>
 #endif
 #include <errno.h>
@@ -34,7 +34,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-#if defined(__linux__) || defined(__FreeBSD__)
+#ifdef HAVE_CRYPT_R
 /* An address with more passwords than this loses those of the visitors who left */
 #define LOGIN_MAX_WAITING 10
 
@@ -62,11 +62,24 @@ static LOGIN_CHECK *answers = NULL;
 static int answer_pipe[2] = {-1, -1}; /*!< Wakes up the select() of the main loop */
 static bool started = false;
 
+/**
+ * @brief Erase a secret. The compiler cannot skip it, and macOS has no explicit_bzero().
+ */
+static void erase(void *secret, size_t size)
+{
+	volatile unsigned char *byte = secret;
+
+	while (size-- > 0)
+	{
+		*byte++ = 0;
+	}
+}
+
 static void free_check(LOGIN_CHECK *check)
 {
 	if (check->password)
 	{
-		explicit_bzero(check->password, strlen(check->password));
+		erase(check->password, strlen(check->password));
 	}
 
 	free(check->password);
@@ -130,7 +143,7 @@ static void *login_thread(void *args)
 		{
 			hash = crypt_r(check->password, check->setting, data);
 			check->hash = (hash && *hash && *hash != '*') ? strdup(hash) : NULL;
-			explicit_bzero(data, sizeof(struct crypt_data));
+			erase(data, sizeof(struct crypt_data));
 			free(data);
 		}
 

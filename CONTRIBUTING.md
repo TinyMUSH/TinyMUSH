@@ -99,7 +99,7 @@ apt install build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-
 
 **macOS:**
 ```bash
-brew install cmake lmdb gdbm pcre2 git
+brew install cmake lmdb gdbm pcre2 libxcrypt git
 ```
 
 **Optional but recommended:**

@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1108.
+Last review: December 27, 2026, for v4.0.0.1110.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -25,17 +25,16 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Lower `db_commit_interval`.
 
 ### Long passwords from old databases are refused
-- **Impact:** Old versions only kept the first 8 characters of a password. A player who comes from such a database and types more than 8 characters is refused ([#86](https://github.com/TinyMUSH/TinyMUSH/issues/86)).
+- **Impact:** Old versions only kept the first 8 characters of a password, and so did those before v4.0.0.1110 on macOS. A player who comes from such a database and types more than 8 characters is refused ([#86](https://github.com/TinyMUSH/TinyMUSH/issues/86)).
 - **Workaround:** Type only the first 8 characters once, then choose a new password with `@password`. A wizard can also use `@newpassword`.
-
-### Weak passwords on macOS
-- **Impact:** The `crypt()` function of macOS only supports DES, so only the first 8 characters of a password count.
-- **Workaround:** None on macOS. Linux uses bcrypt or SHA-512.
 
 ### macOS is not tested
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. It never ran the regression or server tests.
 
 ## Fixed by Version
+
+### v4.0.0.1110
+- **On macOS, the passwords are as strong as on Linux.** The server now uses `libxcrypt` (`brew install libxcrypt`) instead of the `crypt()` of the system, which only looks at the first 8 characters. A database can move between the two systems. The game also goes on while the server checks a password. If your password has more than 8 characters, type only the first 8 once, then choose a new one with `@password`.
 
 ### v4.0.0.1108
 - **The game goes on while the server checks a password.** Each check takes about 50 milliseconds: many wrong passwords slowed down the game for everyone. The addresses take turns, so that one of them cannot delay the others. On macOS, the game still waits.

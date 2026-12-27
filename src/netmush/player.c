@@ -22,7 +22,7 @@
 #include <limits.h>
 #include <string.h>
 #include <unistd.h>
-#if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
+#ifdef HAVE_CRYPT_H
 #include <crypt.h>
 #endif
 
@@ -208,7 +208,7 @@ static char *crypt_password(const char *password, const char *setting)
     const char *hashed = NULL;
     char *result = NULL;
 
-#if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
+#ifdef HAVE_CRYPT_R
     struct crypt_data *cdata = (struct crypt_data *)XCALLOC(1, sizeof(struct crypt_data), "cdata");
     hashed = crypt_r(password, setting, cdata);
 #else
@@ -221,7 +221,7 @@ static char *crypt_password(const char *password, const char *setting)
         result = XSTRDUP(hashed, "result");
     }
 
-#if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
+#ifdef HAVE_CRYPT_R
     XFREE(cdata);
 #endif
     return result;
@@ -273,7 +273,7 @@ static bool have_modern_crypt(void)
 
     if (modern < 0)
     {
-        /* Where only DES is known, as on macOS, the result is 13 characters long */
+        /* Where only DES is known, as in the crypt() of macOS, the result is 13 characters long */
         char *bcrypt = crypt_password("test", "$2b$04$......................");
         char *sha512 = crypt_password("test", "$6$test$");
         modern = (bcrypt && strlen(bcrypt) == 60) || (sha512 && !strncmp(sha512, "$6$test$", 8));
