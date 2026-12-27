@@ -1427,6 +1427,42 @@ def test_functions_as_before(new_server, checks):
     server.stop()
 
 
+def grouped_writes(server, checks, config):
+    """GDBM: the changes of the same objects are written once, and none is lost after @dump."""
+    path = os.path.join(server.dir, "db", "netmush.db")
+
+    def content():
+        with open(path, "rb") as f:
+            return f.read()
+
+    write_file(server.config, config + "db_commit_interval 60\n")
+    server.start()
+    client = god(server)
+    time.sleep(2)
+    before = content()
+    client.run("think iter(lnum(50),set(me,a##:##))")
+    client.run("&gone me=x")
+    client.run("&gone me")
+    checks.check("nothing written before the interval", content() == before)
+    client.run("@dump")
+    checks.check("written by @dump", content() != before)
+    server.process.kill()
+    server.process.wait()
+
+    # Each change at once
+    write_file(server.config, config + "db_commit_interval 0\n")
+    server.start()
+    client = god(server)
+    found = client.run("think <[get(me/a0)]|[get(me/a49)]|[get(me/gone)]>")
+    checks.check("kill -9 after @dump", "<0|49|>" in found, found)
+    client.run("&note me=first")
+    before = content()
+    client.run("&note me=second")
+    checks.check("interval of 0", content() != before)
+    client.close()
+    server.stop()
+
+
 def test_grouped_commits(new_server, checks):
     """LMDB: changes share a commit, and none is lost when the server stops, restarts, or is killed after the interval."""
     server = new_server("commits", start=False)
@@ -1445,8 +1481,8 @@ def test_grouped_commits(new_server, checks):
     files = glob.glob(os.path.join(server.dir, "db", "*.lmdb", "data.mdb"))
 
     if not files:
-        checks.check("GDBM: nothing to test", True)
         server.stop()
+        grouped_writes(server, checks, config)
         return
 
     data = files[0]

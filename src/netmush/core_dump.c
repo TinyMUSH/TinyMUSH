@@ -200,10 +200,11 @@ void fork_and_dump(dbref player, dbref cause, int key)
 		pcache_sync();
 	}
 
+	/* Also for a flatfile: with fork_dump, the child must not write to the database of its parent */
+	db_sync_attributes();
+
 	if (!(key & DUMP_FLATFILE))
 	{
-		db_sync_attributes();
-
 		if ((key & DUMP_OPTIMIZE) || (mushconf.dbopt_interval && (mushstate.epoch % mushconf.dbopt_interval == 0)))
 		{
             /* Journaliser le début/fin de l'optimisation côté commande */
@@ -217,7 +218,6 @@ void fork_and_dump(dbref player, dbref cause, int key)
 	{
 		if (mushconf.fork_dump)
 		{
-			dddb_commit(); /* The child must not have a transaction of the parent */
 			mushstate.dumper = fork();
 		}
 		else

@@ -1841,8 +1841,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   @shutdown.  A power failure or a 'kill -9' loses the changes that are not
   written yet.  With LMDB, the default database, it never damages the
   database, and a command is never written by half.
-  With 0, LMDB writes each change of an attribute at once, and waits for the
-  disk: this is much slower.
+  With 0, each change of an attribute is written at once, and the server
+  waits for the disk: this is much slower.
   Mail and channels are written at the same time, if they changed.  In a
   game with a lot of mail, they are written less often, so that it never
   takes more than 1% of the time.
