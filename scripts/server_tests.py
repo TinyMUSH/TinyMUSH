@@ -7785,6 +7785,43 @@ def test_circular_lists(new_server, checks):
     client.close()
 
 
+def test_flatfile_errors(new_server, checks):
+    """A flatfile that cannot be written does not replace the last one, and dbconvert ends with an error."""
+    server = new_server("flatfileerrors")
+    client = god(server)
+    client.run("&note me=first")
+    client.run("@dump/flatfile")
+    path = os.path.join(server.dir, "backups", "netmush.db.FLAT")
+    first = read_file(path)
+    checks.check("first flatfile", "first" in first and "+END" in first)
+    client.run("&note me=second")
+
+    if os.path.exists("/dev/full"):
+        os.symlink("/dev/full", path + ".new")
+        client.run("@dump/flatfile")
+        checks.check("full disk: the last flatfile stays", read_file(path) == first)
+        log = read_file(os.path.join(server.dir, "logs", "netmush.log"))
+        checks.check("full disk: in the log", "FAIL" in log and "Writing flatfile" in log, log[-500:])
+
+    client.run("@dump/flatfile")
+    checks.check("written again", "second" in read_file(path))
+    checks.check("no other file", not os.path.lexists(path + ".new"))
+    client.close()
+    server.stop()
+
+    def convert(*args, output=subprocess.DEVNULL):
+        return subprocess.run(["./dbconvert", "-d", "db", *args, "-g", "db/netmush.db"], cwd=server.dir, stdin=subprocess.DEVNULL, stdout=output,
+                              stderr=subprocess.PIPE, timeout=TIMEOUT).returncode
+
+    checks.check("dbconvert", convert() == 0)
+    checks.check("dbconvert: version", convert("-3", "-o", "3") == 0)
+    checks.check("dbconvert: version too high", convert("-3", "-o", "99999") != 0)
+
+    if os.path.exists("/dev/full"):
+        with open("/dev/full", "wb") as full:
+            checks.check("dbconvert: full disk", convert(output=full) != 0)
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -7841,6 +7878,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "flatfileerrors": test_flatfile_errors,
     "circularlists": test_circular_lists,
     "nextattribute": test_next_attribute,
     "savednames": test_saved_attribute_names,

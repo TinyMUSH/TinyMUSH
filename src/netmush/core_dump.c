@@ -62,8 +62,6 @@ void do_dump(dbref player, dbref cause, int key)
 void dump_database_internal(int dump_type)
 {
 	char *tmpfile = XMALLOC(MAXPATHLEN, "tmpfile");
-	/* *c; */
-	FILE *f = NULL;
 	MODULE *mp;
 	/*
 	 * Call modules to write to DBM
@@ -84,19 +82,7 @@ void dump_database_internal(int dump_type)
 	{
 	case DUMP_DB_CRASH:
 		XSPRINTF(tmpfile, "%s/%s.CRASH", mushconf.bakhome, mushconf.db_file);
-		unlink(tmpfile);
-		f = tf_fopen(tmpfile, O_WRONLY | O_CREAT | O_TRUNC);
-
-		if (f != NULL)
-		{
-			db_write_flatfile(f, F_TINYMUSH4, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
-			tf_fclose(f);
-		}
-		else
-		{
-			log_perror("DMP", "FAIL", "Opening crash file", tmpfile);
-		}
-
+		db_flatfile_save(tmpfile);
 		break;
 
 	case DUMP_DB_RESTART:
@@ -125,16 +111,9 @@ void dump_database_internal(int dump_type)
 		 * Write the game's flatfile
 		 */
 		XSPRINTF(tmpfile, "%s/%s.FLAT", mushconf.bakhome, mushconf.db_file);
-		f = tf_fopen(tmpfile, O_WRONLY | O_CREAT | O_TRUNC);
 
-		if (f != NULL)
+		if (!db_flatfile_save(tmpfile))
 		{
-			db_write_flatfile(f, F_TINYMUSH4, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
-			tf_fclose(f);
-		}
-		else
-		{
-			log_perror("DMP", "FAIL", "Opening flatfile", tmpfile);
 			break;
 		}
 
@@ -150,25 +129,6 @@ void dump_database_internal(int dump_type)
 					XFREE(path);
 				}
 			}
-		}
-
-		break;
-
-	case DUMP_DB_KILLED:
-		XSPRINTF(tmpfile, "%s/%s.KILLED", mushconf.bakhome, mushconf.db_file);
-		f = tf_fopen(tmpfile, O_WRONLY | O_CREAT | O_TRUNC);
-
-		if (f != NULL)
-		{
-			/*
-			 * Write a flatfile
-			 */
-			db_write_flatfile(f, F_TINYMUSH4, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
-			tf_fclose(f);
-		}
-		else
-		{
-			log_perror("DMP", "FAIL", "Opening killed file", tmpfile);
 		}
 
 		break;

@@ -857,7 +857,6 @@
 #define DUMP_DB_CRASH 1
 #define DUMP_DB_RESTART 2
 #define DUMP_DB_FLATFILE 3
-#define DUMP_DB_KILLED 4
 /**
  * Constant messages
  *

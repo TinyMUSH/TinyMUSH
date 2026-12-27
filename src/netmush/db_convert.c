@@ -323,7 +323,12 @@ bool dbconvert_write(char *file, int format, int version, bool modules)
 
 	if (!file)
 	{
-		db_write_flatfile(stdout, format, version);
+		ok = db_write_flatfile(stdout, format, version) >= 0 && fflush(stdout) == 0 && !ferror(stdout);
+
+		if (!ok)
+		{
+			log_write_raw(1, "Can't write the flatfile: %s\n", strerror(errno));
+		}
 
 		for (MODULE *mp = mushstate.modules_list; modules && mp != NULL; mp = mp->next)
 		{
@@ -333,7 +338,7 @@ bool dbconvert_write(char *file, int format, int version, bool modules)
 			}
 		}
 
-		return true;
+		return ok;
 	}
 
 	/* It has passwords: not readable by others */
@@ -569,6 +574,13 @@ int dbconvert(int argc, char *argv[])
 
 		case 'o':
 			ver = (int)strtol(optarg, NULL, 10);
+
+			if (ver < 1 || ver > V_MASK)
+			{
+				fprintf(stderr, "The version number must be between 1 and %d.\n", V_MASK);
+				errflg++;
+			}
+
 			break;
 
 		default:

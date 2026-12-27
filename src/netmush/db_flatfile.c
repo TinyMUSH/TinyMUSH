@@ -18,7 +18,9 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <fcntl.h>
 #include <stdbool.h>
+#include <unistd.h>
 
 int *used_attrs_table; /*!< Number in the file for each attribute of the database, or NULL */
 
@@ -69,6 +71,39 @@ void set_next_attribute(int next)
 {
 	mushstate.attr_next = next;
 	anum_extend(next);
+}
+
+/**
+ * @brief Write the flatfile of the game. The file that exists is only replaced by a complete one.
+ *
+ * @param path File
+ * @return false if it cannot be written, which is in the log
+ */
+bool db_flatfile_save(const char *path)
+{
+	char *newname = XASPRINTF("newname", "%s.new", path);
+	FILE *f = tf_fopen(newname, O_WRONLY | O_CREAT | O_TRUNC);
+	bool ok = false;
+
+	if (f != NULL)
+	{
+		ok = db_write_flatfile(f, F_TINYMUSH4, UNLOAD_VERSION | UNLOAD_OUTFLAGS) >= 0 && fflush(f) == 0 && !ferror(f) && fsync(fileno(f)) == 0;
+		ok = ok && rename(newname, path) == 0;
+	}
+
+	if (!ok)
+	{
+		log_perror("DMP", "FAIL", "Writing flatfile", path);
+		unlink(newname);
+	}
+
+	if (f != NULL)
+	{
+		tf_fclose(f);
+	}
+
+	XFREE(newname);
+	return ok;
 }
 
 /**

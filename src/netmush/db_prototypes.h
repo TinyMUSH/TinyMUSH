@@ -98,6 +98,7 @@ extern uint32_t crc32_add(uint32_t crc, const char *data, size_t size);
 extern dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags);
 extern dbref db_write_flatfile(FILE *f, int format, int version);
 extern bool db_flatfile_complete(FILE *f);
+extern bool db_flatfile_save(const char *path);
 extern bool valid_number(int number, int first, int next);
 extern bool valid_attribute(int number);
 extern void set_next_attribute(int next);
