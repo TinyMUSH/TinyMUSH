@@ -1293,6 +1293,7 @@ typedef struct statedata
     int wild_times_lev;                  /*!< Wildcard matching tries. */
     GDATA *rdata;                        /*!< Global register data */
     int zone_nest_num;                   /*!< Global current zone nest position */
+    bool vattrs_deleted;                 /*!< A user attribute was deleted, and the table is not saved yet */
     int break_called;                    /*!< Boolean flag for @break and @assert */
     int f_limitmask;                     /*!< Flagword for limiter for functions */
     int inpipe;                          /*!< Boolean flag for command piping */

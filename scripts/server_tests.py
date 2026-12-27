@@ -7700,6 +7700,38 @@ def test_small_commands(new_server, checks):
     checks.check("list accepted by @mvattr", re.search(r"<#\d+ ?><>", ann.run("think <[get(Relay/forwardlist)]><[get(Relay/text)]>")) is not None)
 
 
+def test_saved_attribute_names(new_server, checks):
+    """The names of attributes that are changed or deleted stay so after a restart."""
+    server = new_server("savednames")
+    client = god(server)
+
+    def restart():
+        client.close()
+        server.stop()
+        server.start()
+        return god(server)
+
+    for command in ("&aa me=1", "&bb me=old", "&cc me=3", "&dd me=4"):
+        client.run(command)
+
+    # One change before each restart: another one would save the table
+    client = restart()
+    client.run("@attribute/rename aa=zz")
+    client = restart()
+    found = client.run("think <[get(me/zz)]|[get(me/aa)]|[get(me/dd)]>")
+    checks.check("renamed", "<1||4>" in found, found)
+    client.run("@attribute/delete cc")
+    client = restart()
+    found = client.run("think <[get(me/cc)]|[get(me/dd)]>")
+    checks.check("deleted", "<|4>" in found, found)
+    client.run("@attribute/delete bb")
+    client.run("&bb me=new")
+    client = restart()
+    found = client.run("think <[get(me/bb)]|[get(me/zz)]|[get(me/dd)]>")
+    checks.check("deleted, then created again", "<new|1|4>" in found, found)
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -7756,6 +7788,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "savednames": test_saved_attribute_names,
     "sharedlogs": test_shared_logs,
     "manyincludes": test_many_includes,
     "crashrecovery": test_crash_recovery,

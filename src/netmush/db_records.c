@@ -198,6 +198,8 @@ int db_read(void)
  */
 static void db_set_dirty(void)
 {
+	mushstate.vattrs_deleted = true;
+
 	for (dbref thing = 0; thing < mushstate.db_top; thing++)
 	{
 		db[thing].flags3 |= DIRTY;
@@ -305,7 +307,7 @@ dbref db_write(void)
 
 			if (vp && !(vp->flags & AF_DELETED))
 			{
-				if (!mushstate.standalone)
+				if (!mushstate.standalone && !mushstate.vattrs_deleted)
 				{
 					if (vp->flags & AF_DIRTY)
 					{
@@ -319,6 +321,8 @@ dbref db_write(void)
 				}
 				else
 				{
+					/* The entry that was deleted cannot tell in which block it was */
+					vp->flags &= ~AF_DIRTY;
 					dirty = 1;
 				}
 
@@ -481,6 +485,8 @@ dbref db_write(void)
 	 */
 	db_unlock();
 
+	mushstate.vattrs_deleted = false;
+
 	if (failed)
 	{
 		db_set_dirty();
@@ -501,6 +507,11 @@ dbref db_write(void)
  */
 static bool db_is_dirty(void)
 {
+	if (mushstate.vattrs_deleted)
+	{
+		return true;
+	}
+
 	for (dbref thing = 0; thing < mushstate.db_top; thing++)
 	{
 		if (Flags3(thing) & DIRTY)
