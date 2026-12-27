@@ -8264,6 +8264,25 @@ def test_number_limits(new_server, checks):
     client.close()
 
 
+def test_function_details(new_server, checks):
+    """Exits linked home, a text cut in a line, a user function without its attribute."""
+    server = new_server("functiondetails")
+    client = god(server)
+    client.run("@open Out=home")
+    checks.check("sees() with an exit linked home", "<1>" in client.run("think \\<[sees(me,Out)]\\>"))
+    found = client.run("think \\<[strlen(table(a[mid(%r,0,1)]))]\\>")
+    checks.check("table() of a text cut in a line", re.search(r"<\d+>", found), found)
+
+    client.run("&OLDFN me=body")
+    client.run("@function oldfn=me/OLDFN")
+    client.run("@attribute/delete OLDFN")
+    found = client.run("@function/list oldfn")
+    checks.check("user function without its attribute", "OLDFN: #1/" in found.upper(), found)
+    client.run("@function/list")
+    checks.check("still an answer", "alive" in client.run("think alive"))
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -8320,6 +8339,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "functiondetails": test_function_details,
     "numberlimits": test_number_limits,
     "functionleaks": test_functions_free_memory,
     "slicelimits": test_huge_slices,

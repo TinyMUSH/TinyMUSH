@@ -765,7 +765,7 @@ void fun_index(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 				do
 				{
 					p--;
-				} while ((*p == ' ') && (p > s));
+				} while ((p > s) && (*p == ' '));
 
 				*(++p) = '\0';
 				XSAFELBSTR(s, buff, bufc);

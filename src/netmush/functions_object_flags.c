@@ -51,7 +51,7 @@ void fun_flags(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 		else
 		{
 			atr_pget_info(it, atr, &aowner, &aflags);
-			char xbuf[16];
+			char xbuf[32];
 
 			xbufp = xbuf;
 			if (aflags & AF_LOCK)
@@ -184,7 +184,6 @@ void handle_flaglists(char *buff, char **bufc, dbref player, dbref caller, dbref
 			if (!type)
 			{
 				XSAFELBCHR('0', buff, bufc);
-				XFREE(flagletter);
 				return;
 			}
 			else
@@ -216,7 +215,7 @@ void handle_flaglists(char *buff, char **bufc, dbref player, dbref caller, dbref
 				 *
 				 */
 				XSAFEBOOL(buff, bufc, type);
-				XFREE(flagletter);
+
 				return;
 			}
 

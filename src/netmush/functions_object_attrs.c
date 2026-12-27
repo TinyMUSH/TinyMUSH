@@ -770,7 +770,7 @@ void fun_udefault(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 				}
 
 				str = atext;
-				eval_expression_string(buff, bufc, thing, player, cause, EV_FCHECK | EV_EVAL, &str, xargs, nfargs - 2);
+				eval_expression_string(buff, bufc, thing, player, cause, EV_FCHECK | EV_EVAL, &str, xargs, (nfargs - 2 > NUM_ENV_VARS) ? NUM_ENV_VARS : nfargs - 2);
 
 				if (trace_flag)
 				{
