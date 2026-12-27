@@ -1,7 +1,7 @@
 /**
  * @file db_convert.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Parts of dbconvert and recover that do not depend on the database backend
+ * @brief The dbconvert program, and the parts of recover that do not depend on the database backend
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -17,13 +17,33 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
+#include "db_storage.h"
 
 #include <errno.h>
+#include <getopt.h>
+#include <libgen.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
+
+/* What the backends name differently */
+#ifdef USE_LMDB
+#define BACKEND_NAME "LMDB"
+#define BACKEND_OPTION "lmdb"
+#define BACKEND_SUFFIX ".lmdb"
+#define BACKEND_FILE_OPTION "dbdir"
+#define BACKEND_FILE_HELP "-D, --dbdir=<path>        database directory"
+#else
+#define BACKEND_NAME "GDBM"
+#define BACKEND_OPTION "gdbm"
+#define BACKEND_SUFFIX ""
+#define BACKEND_FILE_OPTION "dbfile"
+#define BACKEND_FILE_HELP "-D, --dbfile=<filename>   database file"
+#endif
 
 /*
  * ---------------------------------------------------------------------------
@@ -304,7 +324,12 @@ bool dbconvert_write(char *file, int format, int version, bool modules)
 
 	if (!file)
 	{
-		db_write_flatfile(stdout, format, version);
+		ok = db_write_flatfile(stdout, format, version) >= 0 && fflush(stdout) == 0 && !ferror(stdout);
+
+		if (!ok)
+		{
+			log_write_raw(1, "Can't write the flatfile: %s\n", strerror(errno));
+		}
 
 		for (MODULE *mp = mushstate.modules_list; modules && mp != NULL; mp = mp->next)
 		{
@@ -314,7 +339,7 @@ bool dbconvert_write(char *file, int format, int version, bool modules)
 			}
 		}
 
-		return true;
+		return ok;
 	}
 
 	/* It has passwords: not readable by others */
@@ -339,6 +364,335 @@ bool dbconvert_write(char *file, int format, int version, bool modules)
 	return !modules || db_module_flat_export(file);
 }
 
+void usage_dbconvert(void)
+{
+	fprintf(stderr, "  -f, --config=<filename>   config file\n");
+	fprintf(stderr, "  -C, --check               perform consistency check\n");
+	fprintf(stderr, "  " BACKEND_FILE_HELP "\n");
+	fprintf(stderr, "  -q, --cleanattr           with --tm3, keep the names of attributes that are not used\n");
+	fprintf(stderr, "  -G, --" BACKEND_OPTION "                write in " BACKEND_NAME " format (default)\n");
+	fprintf(stderr, "  -g, --flat                write in flat text format\n");
+	fprintf(stderr, "  -F, --file=<filename>     write a flatfile to this file, and the modules next to it\n");
+	fprintf(stderr, "  -3, --tm3                 with --flat or --file, write the format of TinyMUSH 3\n");
+	fprintf(stderr, "  -K, --keyattr             store keys as object attributes\n");
+	fprintf(stderr, "  -k, --keyhdr              store keys in object header\n");
+	fprintf(stderr, "  -L, --links               include link information\n");
+	fprintf(stderr, "  -l, --nolinks             don't include link information\n");
+	fprintf(stderr, "  -M, --maps                include attribute maps\n");
+	fprintf(stderr, "  -m, --nomaps              don't include attribute maps\n");
+	fprintf(stderr, "  -N, --nameattr            store names as object attributes\n");
+	fprintf(stderr, "  -H, --namehdr             store names in object header\n");
+	fprintf(stderr, "  -P, --parents             include parent information\n");
+	fprintf(stderr, "  -p, --noparents           don't include parent information\n");
+	fprintf(stderr, "  -W, --write               write database to output\n");
+	fprintf(stderr, "  -w, --nowrite             don't write database\n");
+	fprintf(stderr, "  -X, --mindb               create minimal database\n");
+	fprintf(stderr, "  -x, --minflat             create minimal flat file\n");
+	fprintf(stderr, "  -Z, --zones               include zone information\n");
+	fprintf(stderr, "  -z, --nozones             don't include zone information\n");
+	fprintf(stderr, "  -o, --output=<number>     set output version number\n\n");
+}
+
+/**
+ * @brief Convert between a database and flat text formats. Does not return.
+ *
+ * @param argc Number of arguments
+ * @param argv Arguments
+ */
+int dbconvert(int argc, char *argv[])
+{
+	int ver;
+	int db_ver, db_format, db_flags, do_check, do_write;
+	int c, dbclean, flat_format, errflg = 0;
+	int setflags, clrflags;
+	char *opt_conf = (char *)DEFAULT_CONFIG_FILE;
+	char *opt_datadir = (char *)DEFAULT_DATABASE_HOME;
+	char *opt_dbfile = (char *)DEFAULT_CONFIG_FILE;
+	char *s, *s1, *path, *opt_file = NULL;
+	bool created, written = true;
+	FILE *f;
+	MODULE *mp;
+	void (*modfunc)(FILE *);
+	int option_index = 0;
+	int do_output_db = 1;  /* Default to the database */
+
+	struct option long_options[] = {
+		{"config", required_argument, 0, 'f'},
+		{"check", no_argument, 0, 'C'},
+		{"data", required_argument, 0, 'd'},
+		{BACKEND_FILE_OPTION, required_argument, 0, 'D'},
+		{"cleanattr", no_argument, 0, 'q'},
+		{BACKEND_OPTION, no_argument, 0, 'G'},
+		{"flat", no_argument, 0, 'g'},
+		{"tm3", no_argument, 0, '3'},
+		{"file", required_argument, 0, 'F'},
+		{"keyattr", no_argument, 0, 'K'},
+		{"keyhdr", no_argument, 0, 'k'},
+		{"links", no_argument, 0, 'L'},
+		{"nolinks", no_argument, 0, 'l'},
+		{"maps", no_argument, 0, 'M'},
+		{"nomaps", no_argument, 0, 'm'},
+		{"nameattr", no_argument, 0, 'N'},
+		{"namehdr", no_argument, 0, 'H'},
+		{"parents", no_argument, 0, 'P'},
+		{"noparents", no_argument, 0, 'p'},
+		{"write", no_argument, 0, 'W'},
+		{"nowrite", no_argument, 0, 'w'},
+		{"mindb", no_argument, 0, 'X'},
+		{"minflat", no_argument, 0, 'x'},
+		{"zones", no_argument, 0, 'Z'},
+		{"nozones", no_argument, 0, 'z'},
+		{"output", required_argument, 0, 'o'},
+		{"help", no_argument, 0, '?'},
+		{0, 0, 0, 0}};
+
+	logfile_init(NULL);
+
+	/* Initialize conversion parameters */
+	ver = do_check = 0;
+	do_write = 1;
+	flat_format = F_TINYMUSH4;
+	dbclean = V_DBCLEAN;
+	setflags = 0;
+	clrflags = 0;
+
+	while ((c = getopt_long(argc, argv, "f:Cd:D:q3GgKkLlMmNHPpWwXxZzo:F:?", long_options, &option_index)) != -1)
+	{
+		switch (c)
+		{
+		case 'f':
+			opt_conf = optarg;
+			break;
+
+		case 'd':
+			opt_datadir = optarg;
+			break;
+
+		case 'D':
+			opt_dbfile = optarg;
+			break;
+
+		case 'C':
+			do_check = 1;
+			break;
+
+		case 'q':
+			dbclean = 0;
+			break;
+
+		case 'G':
+			do_output_db = 1;
+			break;
+
+		case 'F':
+			opt_file = optarg;
+			do_output_db = 0;
+			break;
+
+		case '3':
+			flat_format = F_TINYMUSH;
+			break;
+
+		case 'g':
+			do_output_db = 0;
+			break;
+
+		case 'K':
+			setflags |= V_ATRNAME;
+			clrflags &= ~V_ATRNAME;
+			break;
+
+		case 'k':
+			clrflags |= V_ATRNAME;
+			setflags &= ~V_ATRNAME;
+			break;
+
+		case 'L':
+			setflags |= V_LINK;
+			clrflags &= ~V_LINK;
+			break;
+
+		case 'l':
+			clrflags |= V_LINK;
+			setflags &= ~V_LINK;
+			break;
+
+		case 'M':
+			setflags |= V_ATRKEY;
+			clrflags &= ~V_ATRKEY;
+			break;
+
+		case 'm':
+			clrflags |= V_ATRKEY;
+			setflags &= ~V_ATRKEY;
+			break;
+
+		case 'N':
+			setflags |= V_ATRNAME;
+			clrflags &= ~V_ATRNAME;
+			break;
+
+		case 'H':
+			clrflags |= V_ATRNAME;
+			setflags &= ~V_ATRNAME;
+			break;
+
+		case 'P':
+			setflags |= V_PARENT;
+			clrflags &= ~V_PARENT;
+			break;
+
+		case 'p':
+			clrflags |= V_PARENT;
+			setflags &= ~V_PARENT;
+			break;
+
+		case 'W':
+			do_write = 1;
+			break;
+
+		case 'w':
+			do_write = 0;
+			break;
+
+		case 'X':
+			dbclean = V_DBCLEAN;
+			break;
+
+		case 'x':
+			dbclean = 0;
+			break;
+
+		case 'Z':
+			setflags |= V_ZONE;
+			clrflags &= ~V_ZONE;
+			break;
+
+		case 'z':
+			clrflags |= V_ZONE;
+			setflags &= ~V_ZONE;
+			break;
+
+		case 'o':
+			ver = (int)strtol(optarg, NULL, 10);
+
+			if (ver < 1 || ver > V_MASK)
+			{
+				fprintf(stderr, "The version number must be between 1 and %d.\n", V_MASK);
+				errflg++;
+			}
+
+			break;
+
+		default:
+			errflg++;
+		}
+	}
+
+	if (errflg || optind >= argc)
+	{
+		usage(basename(argv[0]), 1);
+		exit(EXIT_FAILURE);
+	}
+
+	mushconf.dbhome = XSTRDUP(opt_datadir, "argv");
+	mushconf.db_file = XSTRDUP(opt_dbfile, "argv");
+	cf_init();
+	mushstate.standalone = 1;
+	cf_read(opt_conf);
+	mushstate.initializing = 0;
+	dbconvert_find_modules(argv[optind]);
+
+	if (opt_file && (path = db_module_flat_exists(opt_file)) != NULL)
+	{
+		log_write_raw(1, "%s already exists. Choose a directory without flatfiles.\n", path);
+		exit(EXIT_FAILURE);
+	}
+
+	vattr_init();
+
+	path = XASPRINTF("path", "%s" BACKEND_SUFFIX, argv[optind]);
+	created = dbconvert_read(argv[optind], path, &db_format, &db_ver, &db_flags);
+
+	/* Apply conversion flags from command line */
+	db_flags = (db_flags & ~clrflags) | setflags;
+
+	log_write_raw(1, "Input: ");
+	info(db_format, db_flags, db_ver);
+
+	if (do_check)
+	{
+		do_dbck(NOTHING, NOTHING, DBCK_FULL);
+	}
+
+	if (do_write)
+	{
+		if (ver != 0)
+		{
+			db_ver = ver;
+		}
+		else
+		{
+			db_ver = 3;
+		}
+
+		log_write_raw(1, "Output: ");
+
+		if (do_output_db)
+		{
+			/* Write to the database */
+			info(F_TINYMUSH, db_flags, db_ver);
+			db_write();
+			db_lock();
+			call_all_modules_nocache("db_write");
+			db_unlock();
+		}
+		else
+		{
+			/* Write to flat text file */
+			info(flat_format, UNLOAD_OUTFLAGS, flat_format == F_TINYMUSH4 ? 1 : db_ver);
+			written = dbconvert_write(opt_file, flat_format, db_ver | UNLOAD_OUTFLAGS | dbclean, !created);
+			
+			/* Call all modules to write to flatfile */
+			s1 = XMALLOC(MBUF_SIZE, "s1");
+
+			for (mp = mushstate.modules_list; mp != NULL; mp = mp->next)
+			{
+				XSNPRINTF(s1, MBUF_SIZE, "mod_%s_%s", mp->modname, "db_write_flatfile");
+
+				if ((modfunc = (void (*)(FILE *))dlsym(mp->handle, s1)) != NULL)
+				{
+					s = XASPRINTF("s", "%s/%s_mod_%s.db", mushconf.dbhome, mushconf.mush_shortname, mp->modname);
+					f = db_module_flatfile(s, 1);
+
+					if (f)
+					{
+						(*modfunc)(f);
+						tf_fclose(f);
+					}
+
+					XFREE(s);
+				}
+			}
+
+			XFREE(s1);
+		}
+	}
+
+	db_unlock();
+	db_sync_attributes();
+	dddb_close();
+
+	if (created && (!do_write || !do_output_db))
+	{
+		/* Only used to convert a flatfile to another one */
+		dbconvert_remove(path);
+	}
+
+	XFREE(path);
+	exit(written ? EXIT_SUCCESS : EXIT_FAILURE);
+}
+
 void recover_flatfile(char *flat)
 {
 	int db_ver, db_format, db_flags, setflags, clrflags;
@@ -352,6 +706,13 @@ void recover_flatfile(char *flat)
 	if (init_database(mushconf.db_file) < 0)
 	{
 		log_write_raw(1, "Can't open database file\n");
+		exit(EXIT_FAILURE);
+	}
+
+	/* The attributes that are not in the flatfile must not stay on its objects */
+	if (dddb_clear() != 0)
+	{
+		log_write(LOG_ALWAYS, "INI", "FATAL", "Couldn't delete the old database: %s", mushconf.db_file);
 		exit(EXIT_FAILURE);
 	}
 

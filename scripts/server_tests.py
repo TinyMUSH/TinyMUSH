@@ -1427,6 +1427,42 @@ def test_functions_as_before(new_server, checks):
     server.stop()
 
 
+def grouped_writes(server, checks, config):
+    """GDBM: the changes of the same objects are written once, and none is lost after @dump."""
+    path = os.path.join(server.dir, "db", "netmush.db")
+
+    def content():
+        with open(path, "rb") as f:
+            return f.read()
+
+    write_file(server.config, config + "db_commit_interval 60\n")
+    server.start()
+    client = god(server)
+    time.sleep(2)
+    before = content()
+    client.run("think iter(lnum(50),set(me,a##:##))")
+    client.run("&gone me=x")
+    client.run("&gone me")
+    checks.check("nothing written before the interval", content() == before)
+    client.run("@dump")
+    checks.check("written by @dump", content() != before)
+    server.process.kill()
+    server.process.wait()
+
+    # Each change at once
+    write_file(server.config, config + "db_commit_interval 0\n")
+    server.start()
+    client = god(server)
+    found = client.run("think <[get(me/a0)]|[get(me/a49)]|[get(me/gone)]>")
+    checks.check("kill -9 after @dump", "<0|49|>" in found, found)
+    client.run("&note me=first")
+    before = content()
+    client.run("&note me=second")
+    checks.check("interval of 0", content() != before)
+    client.close()
+    server.stop()
+
+
 def test_grouped_commits(new_server, checks):
     """LMDB: changes share a commit, and none is lost when the server stops, restarts, or is killed after the interval."""
     server = new_server("commits", start=False)
@@ -1445,8 +1481,8 @@ def test_grouped_commits(new_server, checks):
     files = glob.glob(os.path.join(server.dir, "db", "*.lmdb", "data.mdb"))
 
     if not files:
-        checks.check("GDBM: nothing to test", True)
         server.stop()
+        grouped_writes(server, checks, config)
         return
 
     data = files[0]
@@ -2423,6 +2459,16 @@ def test_whole_commands(new_server, checks):
         server.process.wait()
         server.start()
         return god(server)
+
+    # What @dump saved cannot be lost
+    client = god(server)
+    client.run("@create Box")
+    client.run("&note Box=saved")
+    client.run("@dump")
+    client = restart()
+    found = client.run("think <[name(#2)]> <[get(#2/note)]>")
+    checks.check("kill -9 after @dump", "<Box> <saved>" in found, found)
+    client.close()
 
     # Many writes in one command: they are committed after it
     client = god(server)
@@ -7700,6 +7746,284 @@ def test_small_commands(new_server, checks):
     checks.check("list accepted by @mvattr", re.search(r"<#\d+ ?><>", ann.run("think <[get(Relay/forwardlist)]><[get(Relay/text)]>")) is not None)
 
 
+def test_saved_attribute_names(new_server, checks):
+    """The names of attributes that are changed or deleted stay so after a restart."""
+    server = new_server("savednames")
+    client = god(server)
+
+    def restart():
+        client.close()
+        server.stop()
+        server.start()
+        return god(server)
+
+    for command in ("&aa me=1", "&bb me=old", "&cc me=3", "&dd me=4"):
+        client.run(command)
+
+    # One change before each restart: another one would save the table
+    client = restart()
+    client.run("@attribute/rename aa=zz")
+    client = restart()
+    found = client.run("think <[get(me/zz)]|[get(me/aa)]|[get(me/dd)]>")
+    checks.check("renamed", "<1||4>" in found, found)
+    client.run("@attribute/delete cc")
+    client = restart()
+    found = client.run("think <[get(me/cc)]|[get(me/dd)]>")
+    checks.check("deleted", "<|4>" in found, found)
+    client.run("@attribute/delete bb")
+    client.run("&bb me=new")
+    client = restart()
+    found = client.run("think <[get(me/bb)]|[get(me/zz)]|[get(me/dd)]>")
+    checks.check("deleted, then created again", "<new|1|4>" in found, found)
+    client.close()
+
+
+def test_next_attribute(new_server, checks):
+    """The number of the next attribute can be much higher than the attributes that exist."""
+    server = new_server("nextattribute")
+    client = god(server)
+    client.run("&note me=kept")
+    client.close()
+    server.stop()
+
+    def convert(*args, data=b""):
+        result = subprocess.run(["./dbconvert", "-d", "db", *args], cwd=server.dir, input=data, capture_output=True, timeout=TIMEOUT)
+        return result.returncode, result.stdout
+
+    for name, options, change in (("v4", (), ((rb"next-attribute \d+", b"next-attribute 900000"), (rb"\+END.*", b"+END"))),
+                                  ("v3", ("-3",), ((rb"\+N\d+", b"+N900000"),))):
+        status, flat = convert(*options, "-g", "db/netmush.db")
+
+        for old, new in change:
+            flat = re.sub(old, new, flat)
+
+        status, output = convert("-G", f"db/{name}", data=flat)
+        checks.check(f"{name}: import", status == 0, str(status))
+        status, output = convert("-g", f"db/{name}")
+        checks.check(f"{name}: export of the copy", status == 0 and b"kept" in output, str(status))
+
+
+def test_circular_lists(new_server, checks):
+    """@dbck repairs contents lists that never end, or that name the objects of each other."""
+    server = new_server("circularlists")
+    client = god(server)
+
+    for name in ("Aa", "Bb", "Cc", "Bag", "Box", "Xx", "Yy"):
+        client.run(f"@create {name}")
+
+    for name in ("Aa", "Bb", "Cc"):
+        client.run(f"drop {name}")
+
+    # The list of the room is Cc, Bb, Aa, then #1. The bag names what is in the box, and the box what is in the bag.
+    for command in ("@fixdb/next #3=#4", "@fixdb/contents #5=#7", "@fixdb/contents #6=#8", "@fixdb/location #7=#6", "@fixdb/location #8=#5"):
+        client.run(command)
+
+    checks.check("answer of @dbck", "Done" in client.run("@dbck"))
+    log = read_file(os.path.join(server.dir, "logs", "netmush.log"))
+    checks.check("circular list in the log", "is already in the list" in log, log[-500:])
+    found = client.run("think <[setdiff(lcon(#0) [lcon(me)] [lcon(#5)] [lcon(#6)],)]>")
+    checks.check("every object is in one list", "<#1 #2 #3 #4 #5 #6 #7 #8>" in found, found)
+    found = client.run("think <[iter(#2 #3 #4 #5 #6 #7 #8,t(member(lcon(loc(##)),##)))]>")
+    checks.check("every object is where it says", "<1 1 1 1 1 1 1>" in found, found)
+    client.run("@dbck")
+    log = read_file(os.path.join(server.dir, "logs", "netmush.log"))[len(log):]
+    checks.check("nothing to repair again", "DAMAG" not in log, log)
+    client.close()
+
+
+def test_flatfile_errors(new_server, checks):
+    """A flatfile that cannot be written does not replace the last one, and dbconvert ends with an error."""
+    server = new_server("flatfileerrors")
+    client = god(server)
+    client.run("&note me=first")
+    client.run("@dump/flatfile")
+    path = os.path.join(server.dir, "backups", "netmush.db.FLAT")
+    first = read_file(path)
+    checks.check("first flatfile", "first" in first and "+END" in first)
+    client.run("&note me=second")
+
+    if os.path.exists("/dev/full"):
+        os.symlink("/dev/full", path + ".new")
+        client.run("@dump/flatfile")
+        checks.check("full disk: the last flatfile stays", read_file(path) == first)
+        log = read_file(os.path.join(server.dir, "logs", "netmush.log"))
+        checks.check("full disk: in the log", "FAIL" in log and "Writing flatfile" in log, log[-500:])
+
+    client.run("@dump/flatfile")
+    checks.check("written again", "second" in read_file(path))
+    checks.check("no other file", not os.path.lexists(path + ".new"))
+    client.close()
+    server.stop()
+
+    def convert(*args, output=subprocess.DEVNULL):
+        return subprocess.run(["./dbconvert", "-d", "db", *args, "-g", "db/netmush.db"], cwd=server.dir, stdin=subprocess.DEVNULL, stdout=output,
+                              stderr=subprocess.PIPE, timeout=TIMEOUT).returncode
+
+    checks.check("dbconvert", convert() == 0)
+    checks.check("dbconvert: version", convert("-3", "-o", "3") == 0)
+    checks.check("dbconvert: version too high", convert("-3", "-o", "99999") != 0)
+
+    if os.path.exists("/dev/full"):
+        with open("/dev/full", "wb") as full:
+            checks.check("dbconvert: full disk", convert(output=full) != 0)
+
+
+def test_cloned_lists(new_server, checks):
+    """The forward list and the property directory of a clone work at once, and not only after a restart."""
+    server = new_server("clonedlists")
+    client = god(server)
+
+    for command in ("@pcreate Joe=Same12-pass", "@create Parent", "&zork Parent=yes", "@create Source", "@propdir Source=#3", "@forwardlist Source=#1",
+                    "@listen Source=*", "@set Source=audible", "@clone Source=Double"):
+        client.run(command)
+
+    found = client.run("think <[get(Source/zork)][get(Double/zork)]>")
+    checks.check("property directory of the clone", "<yesyes>" in found, found)
+
+    # The clone hears a text in another room, and tells it to #1
+    client.run("@dig Hall")
+    client.run("@tel #5=#6")
+    client.run("@set #5=audible")
+    found = client.run("@pemit #5=heard far away")
+    checks.check("forward list of the clone", "heard far away" in found, found)
+
+    # The rights are checked as with @forwardlist
+    joe = Client(server, ("Joe", "Same12-pass"))
+    joe.run("think ready")
+    client.run("@set Source=visual")
+    client.run("drop Source")
+    joe.run("@clone Source=Copy")
+    found = client.run("think <[get(*Joe/x)][iter(lcon(*Joe),get(##/forwardlist))]>")
+    checks.check("clone by another player", "#1" not in found, found)
+    joe.close()
+    client.close()
+
+
+def test_zone_loops(new_server, checks):
+    """zone_recursion_limit is the number of zones that are checked, also when the softcode of their locks checks other zones."""
+    server = new_server("zoneloops")
+    client = god(server)
+    client.run("@pcreate Joe=Same12-pass")
+
+    for name in ("Aa", "Bb", "Cc"):
+        client.run(f"@create {name}")
+        client.run(f"@set {name}=control_ok")
+
+    client.run("@chzone Aa=Bb")
+    client.run("@chzone Bb=Aa")
+
+    for name in ("Aa", "Bb"):
+        client.run(f"&test {name}=[setq(0,controls(%#,#5))][pemit(#1,try)]0")
+        client.run(f"@lock/controllock {name}=test/1")
+
+    found = client.run("think <[controls(*Joe,#3)]>")
+    checks.check("two zones that name each other", "<0>" in found and 1 < found.count("try") < 20, f"{found.count('try')} tries")
+
+    # A lock which asks for the control of its own zone
+    client.run("&test Aa=[setq(0,controls(%#,#3))]0")
+    checks.check("lock that uses itself", "<0>" in client.run("think <[controls(*Joe,#3)]>"))
+    client.run("&test Bb=1")
+    checks.check("allowed by the zone", "<1>" in client.run("think <[controls(*Joe,#3)]>"))
+    client.run("&test Aa=0")
+    client.run("&test Bb=0")
+    client.run("@admin zone_recursion_limit=0")
+    checks.check("limit 0", "<0>" in client.run("think <[controls(*Joe,#3)]>"))
+    client.close()
+
+
+def test_damaged_record(new_server, checks):
+    """The record of an object whose sizes are wrong is ignored: the server does not read outside of it."""
+    server = new_server("damagedrecord")
+    client = god(server)
+    client.run("@create Box")
+    client.run("&note Box=RECORD" + "x" * 50)
+    client.run("&note me=kept")
+    client.close()
+    server.stop()
+    path = os.path.join(server.dir, "db", "netmush.db")
+    path = path if os.path.isfile(path) else os.path.join(path + ".lmdb", "data.mdb")
+
+    with open(path, "rb") as f:
+        data = bytearray(f.read())
+
+    # The size and the number of an attribute are before its text
+    places = [found.start() for found in re.finditer(b"RECORD", bytes(data))]
+    checks.check("text in the database", len(places) > 0)
+
+    for place in places:
+        data[place - 8:place - 4] = (500000).to_bytes(4, sys.byteorder)
+
+    with open(path, "wb") as f:
+        f.write(data)
+
+    server.start()
+    client = god(server)
+    found = client.run("think <[get(#2/note)]|[get(me/note)]>")
+    checks.check("only this object is lost", "<|kept>" in found, found)
+    log = read_file(os.path.join(server.dir, "logs", "netmush.log"))
+    checks.check("in the log", "The attributes of object #2 are damaged" in log, log[-500:])
+    client.close()
+
+
+def test_replaced_database(new_server, checks):
+    """--load-flatfile and --mindb replace the whole database: nothing of the old one stays on the objects."""
+    server = new_server("replaceddatabase")
+    client = god(server)
+
+    for command in ("@create Box", "&note Box=in the backup", "&more me=x", "@dump/flatfile"):
+        client.run(command)
+
+    shutil.copy(os.path.join(server.dir, "backups", "netmush.db.FLAT"), os.path.join(server.dir, "saved.FLAT"))
+
+    for command in ("@desc Box=late", "&more Box=late", "@create Later", "@desc Later=late", "@lock Later=#2", "@desc here=late"):
+        client.run(command)
+
+    client.close()
+    server.stop()
+    server.start(["--load-flatfile", "saved.FLAT"])
+    client = god(server)
+    found = client.run("think <[setdiff(lattr(#2),)]|[get(#2/note)]|[get(#2/desc)]|[get(#0/desc)]>")
+    checks.check("restored object", "<NOTE|in the backup||>" in found, found)
+    client.run("@create Fresh")
+    found = client.run("think <[lattr(#3)]|[get(#3/desc)]|[lock(#3)]>")
+    checks.check("new object after a restored backup", "<||>" in found, found)
+
+    for command in ("@desc here=old", "@desc me=old", "@desc #2=old"):
+        client.run(command)
+
+    client.close()
+    server.stop()
+    server.start(["--mindb"])
+    server.kill()
+    server.start()
+    client = god(server)
+    client.run("@create New")
+    found = client.run("think <[first(stats())]|[get(#0/desc)]|[get(#1/desc)]|[get(#2/desc)]>")
+    checks.check("--mindb, also after kill -9", "<3|||>" in found, found)
+    client.close()
+
+
+def test_exit_teleported_to_its_place(new_server, checks):
+    """An exit that is teleported to the room where it is does not hide the others."""
+    server = new_server("exitstays")
+    client = god(server)
+
+    for name in ("North", "South", "East"):
+        client.run(f"@open {name}")
+
+    for name in ("East", "South", "North"):
+        client.run(f"@tel {name}=here")
+        found = client.run("think <[setdiff(lexits(here),)]>")
+        checks.check(f"exits after {name}", "<#2 #3 #4>" in found, found)
+
+    client.run("@dig Hall")
+    client.run("@tel South=#5")
+    found = client.run("think <[setdiff(lexits(here),)]> <[lexits(#5)]>")
+    checks.check("exit moved to another room", "<#2 #4> <#3>" in found, found)
+    checks.check("still an answer", "alive" in client.run("@floaters") + client.run("think alive"))
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -7756,6 +8080,15 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "exitstays": test_exit_teleported_to_its_place,
+    "replaceddatabase": test_replaced_database,
+    "damagedrecord": test_damaged_record,
+    "zoneloops": test_zone_loops,
+    "clonedlists": test_cloned_lists,
+    "flatfileerrors": test_flatfile_errors,
+    "circularlists": test_circular_lists,
+    "nextattribute": test_next_attribute,
+    "savednames": test_saved_attribute_names,
     "sharedlogs": test_shared_logs,
     "manyincludes": test_many_includes,
     "crashrecovery": test_crash_recovery,

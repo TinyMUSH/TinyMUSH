@@ -66,10 +66,6 @@ extern void usage_dbrecover(void);
 extern int dbrecover(int argc, char *argv[]);
 #endif
 
-/* db_backend_gdbm.c, db_backend_lmdb.c */
-extern void usage_dbconvert(void);
-extern int dbconvert(int argc, char *argv[]);
-
 /* db_boolexp.c */
 extern bool getboolexp1(FILE *f, BOOLEXP **lock);
 extern bool getboolexp(FILE *f, BOOLEXP **lock);
@@ -81,6 +77,8 @@ extern void Log_simple_err(dbref obj, dbref loc, const char *errtype);
 extern void do_dbck(dbref player, dbref cause, int key);
 
 /* db_convert.c */
+extern void usage_dbconvert(void);
+extern int dbconvert(int argc, char *argv[]);
 extern void dbconvert_find_modules(const char *name);
 extern bool dbconvert_write(char *file, int format, int version, bool modules);
 extern void info(int fmt, int flags, int ver);
@@ -100,8 +98,10 @@ extern uint32_t crc32_add(uint32_t crc, const char *data, size_t size);
 extern dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags);
 extern dbref db_write_flatfile(FILE *f, int format, int version);
 extern bool db_flatfile_complete(FILE *f);
+extern bool db_flatfile_save(const char *path);
 extern bool valid_number(int number, int first, int next);
 extern bool valid_attribute(int number);
+extern void set_next_attribute(int next);
 
 /* db_flatfile_v3.c */
 extern bool flat3_check(FILE *f);
@@ -156,6 +156,7 @@ extern PROPDIR *propdir_get(dbref thing);
 /* db_records.c */
 extern int db_read(void);
 extern dbref db_write(void);
+extern void db_commit(void);
 extern void db_save_changes(void);
 
 /* db_restart.c */

@@ -18,7 +18,9 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <fcntl.h>
 #include <stdbool.h>
+#include <unistd.h>
 
 int *used_attrs_table; /*!< Number in the file for each attribute of the database, or NULL */
 
@@ -54,10 +56,54 @@ bool valid_attribute(int number)
 
 	if (number >= mushstate.attr_next)
 	{
-		mushstate.attr_next = number + 1;
+		set_next_attribute(number + 1);
 	}
 
 	return true;
+}
+
+/**
+ * @brief Change the number of the next attribute. The table has a place for all the numbers before it.
+ *
+ * @param next Number of the next attribute
+ */
+void set_next_attribute(int next)
+{
+	mushstate.attr_next = next;
+	anum_extend(next);
+}
+
+/**
+ * @brief Write the flatfile of the game. The file that exists is only replaced by a complete one.
+ *
+ * @param path File
+ * @return false if it cannot be written, which is in the log
+ */
+bool db_flatfile_save(const char *path)
+{
+	char *newname = XASPRINTF("newname", "%s.new", path);
+	FILE *f = tf_fopen(newname, O_WRONLY | O_CREAT | O_TRUNC);
+	bool ok = false;
+
+	if (f != NULL)
+	{
+		ok = db_write_flatfile(f, F_TINYMUSH4, UNLOAD_VERSION | UNLOAD_OUTFLAGS) >= 0 && fflush(f) == 0 && !ferror(f) && fsync(fileno(f)) == 0;
+		ok = ok && rename(newname, path) == 0;
+	}
+
+	if (!ok)
+	{
+		log_perror("DMP", "FAIL", "Writing flatfile", path);
+		unlink(newname);
+	}
+
+	if (f != NULL)
+	{
+		tf_fclose(f);
+	}
+
+	XFREE(newname);
+	return ok;
 }
 
 /**
@@ -124,9 +170,18 @@ static void clean_attributes(CLEANING *c)
 	int n = 0, end = 0, ca = 0;
 
 	/**
-	 * The objects may have attributes that are not defined
+	 * After a crash, the objects may have attributes that the table does not know
 	 *
 	 */
+	atr_push();
+	for (dbref i = 0; i < mushstate.db_top; i++)
+	{
+		for (ca = atr_head(i, &as); ca; ca = atr_next(&as))
+		{
+			valid_attribute(ca);
+		}
+	}
+	atr_pop();
 	anum_extend(mushstate.attr_next);
 	used_attrs_table = (int *)XCALLOC(mushstate.attr_next, sizeof(int), "used_attrs_table");
 	c->old_table = (int *)XCALLOC(mushstate.attr_next, sizeof(int), "old_table");
@@ -151,7 +206,10 @@ static void clean_attributes(CLEANING *c)
 	{
 		for (ca = atr_head(i, &as); ca; ca = atr_next(&as))
 		{
-			used_attrs_table[ca] = c->old_table[ca] = ca;
+			if (ca > 0 && ca < mushstate.attr_next)
+			{
+				used_attrs_table[ca] = c->old_table[ca] = ca;
+			}
 		}
 	}
 	atr_pop();

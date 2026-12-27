@@ -442,6 +442,12 @@ void atr_cpy(dbref player, dbref dest, dbref source)
                  * Only set attrs that owner has perm to set
                  *
                  */
+                /* These lists are also in memory: without it, they are not used before the next start */
+                if (attr == A_FORWARDLIST || attr == A_PROPDIR)
+                {
+                    (*at->check)(0, player, dest, attr, buf);
+                }
+
                 atr_add(dest, attr, buf, aowner, aflags);
             }
         }

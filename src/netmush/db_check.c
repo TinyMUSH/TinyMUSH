@@ -552,7 +552,7 @@ static void check_dead_refs(void)
 			if (Going(owner))
 			{
 				Log_header_err(i, NOTHING, owner, 1, "Owner", "is set GOING.  Set to GOD.");
-				s_Owner(i, owner);
+				s_Owner(i, GOD);
 
 				if (!mushstate.standalone)
 				{
@@ -851,16 +851,43 @@ static void check_exit_chains(void)
  *      Location not in database                        - skip it.
  *      Location GOING                                  - skip it.
  *      Location not a PLAYER, ROOM, or THING           - skip it.
- *      Location already visited                        - skip it.
  *      Contents/next pointer not in database           - NULL it.
  *      Member is not an PLAYER or THING                - terminate chain.
  *      Member is GOING                                 - destroy exit.
- *      Member already checked (is in another list)     - terminate chain.
- *      Member in another chain (recursive check)       - terminate chain.
+ *      Member already in this list                     - terminate chain.
+ *      Member in another chain                         - terminate chain.
  *      Location of member is not specified location    - reset it.
  */
 
-static void check_loc_contents(dbref);
+/**
+ * @brief Tell if an object is in the contents list of a place
+ *
+ * @param place Place, can be any number
+ * @param obj Object
+ * @return bool
+ */
+static bool is_in_contents(dbref place, dbref obj)
+{
+	if (!Good_obj(place) || isExit(place) || Going(place))
+	{
+		return false;
+	}
+
+	/* The list is perhaps not checked yet: it can be circular */
+	dbref member = Contents(place);
+
+	for (int left = mushstate.db_top; left > 0 && Good_obj(member) && Has_location(member); left--)
+	{
+		if (member == obj)
+		{
+			return true;
+		}
+
+		member = Next(member);
+	}
+
+	return false;
+}
 
 static void check_misplaced_obj(dbref *obj, dbref back, dbref loc)
 {
@@ -879,14 +906,8 @@ static void check_misplaced_obj(dbref *obj, dbref back, dbref loc)
 	}
 
 	claimed_loc = Location(*obj);
-	Unmark(*obj);
 
-	if (Good_obj(claimed_loc))
-	{
-		check_loc_contents(claimed_loc);
-	}
-
-	if (Marked(*obj))
+	if (is_in_contents(claimed_loc, *obj))
 	{
 		/*
 		 * It's in the other list, give it up
@@ -998,24 +1019,23 @@ static void check_loc_contents(dbref loc)
 			obj = temp;
 			continue;
 		}
-		else if (Marked(obj))
+		else if (Marked(obj) && Location(obj) == loc)
 		{
 			/*
-			 * Already visited - either truncate or ignore
+			 * Already seen in this list, which would never end
 			 */
-			if (Location(obj) != loc)
+			Log_pointer_err(back, loc, NOTHING, obj, "Contents list member", "is already in the list.  Cleared.");
+
+			if (back != NOTHING)
 			{
-				/*
-				 * Location wrong - either truncate or fix
-				 */
-				check_misplaced_obj(&obj, back, loc);
+				s_Next(back, NOTHING);
 			}
 			else
 			{
-				/*
-				 * Location right - recursive contents
-				 */
+				s_Contents(loc, NOTHING);
 			}
+
+			obj = NOTHING;
 		}
 		else if (Location(obj) != loc)
 		{

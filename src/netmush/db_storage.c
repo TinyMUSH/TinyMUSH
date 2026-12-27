@@ -89,6 +89,19 @@ int dddb_init(void)
 }
 
 /**
+ * @brief Delete all the records of the database, before another one is loaded in its place
+ *
+ * @return int 0 on success, non-zero on failure
+ */
+int dddb_clear(void)
+{
+    if (current_backend && current_backend->clear) {
+        return current_backend->clear();
+    }
+    return -1;
+}
+
+/**
  * @brief Set database filename
  * @param fil Filename
  * @return 0 on success, -1 on error

@@ -857,7 +857,6 @@
 #define DUMP_DB_CRASH 1
 #define DUMP_DB_RESTART 2
 #define DUMP_DB_FLATFILE 3
-#define DUMP_DB_KILLED 4
 /**
  * Constant messages
  *
@@ -1643,7 +1642,8 @@
  *
  */
 
-#define FPTS_DIG LDBL_DIG - 1
+/* Arm has 33 digits: the answers must be the same as on Intel, which has 18 */
+#define FPTS_DIG ((LDBL_DIG < 18 ? LDBL_DIG : 18) - 1)
 
 /* The constants of math.h only have the precision of a double */
 #define PI_LONG 3.14159265358979323846264338327950288L

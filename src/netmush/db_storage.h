@@ -28,6 +28,7 @@ typedef struct db_backend {
     void (*setsync)(int flag);                                          /**< Configure sync mode */
     int (*init)(void);                                                  /**< Initialize database */
     int (*setfile)(char *fil);                                          /**< Set database filename */
+    int (*clear)(void);                                                 /**< Delete all the records of an open database */
     bool (*close)(void);                                                /**< Close database */
     int (*optimize)(void);                                              /**< Optimize/reorganize database */
     int (*commit)(void);                                                /**< Commit the grouped writes, NULL if there are none */
@@ -59,6 +60,7 @@ int dddb_optimize(void);
 int dddb_commit(void);
 bool dddb_is_full(void);
 int dddb_init(void);
+int dddb_clear(void);
 int dddb_setfile(char *fil);
 bool dddb_close(void);
 UDB_DATA db_get(UDB_DATA gamekey, unsigned int type);

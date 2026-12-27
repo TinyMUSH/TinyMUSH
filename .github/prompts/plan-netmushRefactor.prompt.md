@@ -345,7 +345,7 @@ Read each function of `src/netmush` for bugs, errors and slow code. A function c
 | 3 | `core_`, `player_` | 270 | done |
 | 4 | `object_`, `ansi_` | 211 | done |
 | 5 | `cmd_` | 177 | done |
-| 6 | `db_` | 283 | to do |
+| 6 | `db_` | 283 | done |
 | 7 | `functions_` | 442 | to do |
 
 What the first phases taught:
@@ -366,6 +366,10 @@ What the first phases taught:
 - Before a command closes everything, check that what follows can work.
 - Commands chosen at random, run by objects of each type, find what a player never types.
 - `core_alloc.c` was read before this step (test `rawmemory`).
+- A test that loads a file or a database must also do it over an existing one: a restored backup kept the attributes of the database that it replaced.
+- Count what a change writes on a real disk. A virtual machine whose disk answers at once hides the cost of GDBM.
+- After random commands, check that the lists of objects still end: that found an error which `@dbck` repaired without a word.
+- An Arm computer finds what Intel hides, such as another precision of `long double`.
 
 ## Leave as it is, unless there is a need
 

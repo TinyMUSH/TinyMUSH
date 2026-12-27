@@ -115,6 +115,7 @@ void vattr_delete(char *name)
         anum_set(number, NULL);
         hashdelete(name, &mushstate.vattr_name_htab);
         XFREE(vp);
+        mushstate.vattrs_deleted = true;
     }
 
     return;
@@ -155,6 +156,7 @@ VATTR *vattr_rename(char *name, char *newname)
     if (vp)
     {
         vp->name = store_string(newname);
+        vp->flags |= AF_DIRTY;
         hashdelete(name, &mushstate.vattr_name_htab);
         /* The table keeps the pointer: newname belongs to the caller */
         hashadd(vp->name, (int *)vp, &mushstate.vattr_name_htab, 0);

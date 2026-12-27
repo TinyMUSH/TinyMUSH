@@ -62,8 +62,6 @@ void do_dump(dbref player, dbref cause, int key)
 void dump_database_internal(int dump_type)
 {
 	char *tmpfile = XMALLOC(MAXPATHLEN, "tmpfile");
-	/* *c; */
-	FILE *f = NULL;
 	MODULE *mp;
 	/*
 	 * Call modules to write to DBM
@@ -84,23 +82,12 @@ void dump_database_internal(int dump_type)
 	{
 	case DUMP_DB_CRASH:
 		XSPRINTF(tmpfile, "%s/%s.CRASH", mushconf.bakhome, mushconf.db_file);
-		unlink(tmpfile);
-		f = tf_fopen(tmpfile, O_WRONLY | O_CREAT | O_TRUNC);
-
-		if (f != NULL)
-		{
-			db_write_flatfile(f, F_TINYMUSH4, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
-			tf_fclose(f);
-		}
-		else
-		{
-			log_perror("DMP", "FAIL", "Opening crash file", tmpfile);
-		}
-
+		db_flatfile_save(tmpfile);
 		break;
 
 	case DUMP_DB_RESTART:
 		db_write();
+		db_commit();
 		break;
 
 	case DUMP_DB_FLATFILE:
@@ -125,16 +112,9 @@ void dump_database_internal(int dump_type)
 		 * Write the game's flatfile
 		 */
 		XSPRINTF(tmpfile, "%s/%s.FLAT", mushconf.bakhome, mushconf.db_file);
-		f = tf_fopen(tmpfile, O_WRONLY | O_CREAT | O_TRUNC);
 
-		if (f != NULL)
+		if (!db_flatfile_save(tmpfile))
 		{
-			db_write_flatfile(f, F_TINYMUSH4, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
-			tf_fclose(f);
-		}
-		else
-		{
-			log_perror("DMP", "FAIL", "Opening flatfile", tmpfile);
 			break;
 		}
 
@@ -154,27 +134,9 @@ void dump_database_internal(int dump_type)
 
 		break;
 
-	case DUMP_DB_KILLED:
-		XSPRINTF(tmpfile, "%s/%s.KILLED", mushconf.bakhome, mushconf.db_file);
-		f = tf_fopen(tmpfile, O_WRONLY | O_CREAT | O_TRUNC);
-
-		if (f != NULL)
-		{
-			/*
-			 * Write a flatfile
-			 */
-			db_write_flatfile(f, F_TINYMUSH4, UNLOAD_VERSION | UNLOAD_OUTFLAGS);
-			tf_fclose(f);
-		}
-		else
-		{
-			log_perror("DMP", "FAIL", "Opening killed file", tmpfile);
-		}
-
-		break;
-
 	default:
 		db_write();
+		db_commit();
 	}
 
 	if (dump_type != DUMP_DB_FLATFILE)
@@ -238,10 +200,11 @@ void fork_and_dump(dbref player, dbref cause, int key)
 		pcache_sync();
 	}
 
+	/* Also for a flatfile: with fork_dump, the child must not write to the database of its parent */
+	db_sync_attributes();
+
 	if (!(key & DUMP_FLATFILE))
 	{
-		db_sync_attributes();
-
 		if ((key & DUMP_OPTIMIZE) || (mushconf.dbopt_interval && (mushstate.epoch % mushconf.dbopt_interval == 0)))
 		{
             /* Journaliser le début/fin de l'optimisation côté commande */
@@ -255,7 +218,6 @@ void fork_and_dump(dbref player, dbref cause, int key)
 	{
 		if (mushconf.fork_dump)
 		{
-			dddb_commit(); /* The child must not have a transaction of the parent */
 			mushstate.dumper = fork();
 		}
 		else

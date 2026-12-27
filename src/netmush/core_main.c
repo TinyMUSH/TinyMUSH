@@ -17,6 +17,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
+#include "db_storage.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -1226,11 +1227,6 @@ static void open_database(bool mindb)
 		mindb = true;
 	}
 
-	if (mindb)
-	{
-		unlink(mushconf.db_file);
-	}
-
 	if (init_database(mushconf.db_file) < 0)
 	{
 		log_write(LOG_ALWAYS, "INI", "FATAL", "Couldn't load text database: %s", mushconf.db_file);
@@ -1242,6 +1238,12 @@ static void open_database(bool mindb)
 
 	if (mindb)
 	{
+		if (!new_database && dddb_clear() != 0)
+		{
+			log_write(LOG_ALWAYS, "INI", "FATAL", "Couldn't delete the old database: %s", mushconf.db_file);
+			exit(EXIT_FAILURE);
+		}
+
 		db_make_minimal();
 		call_all_modules_nocache("make_minimal");
 	}
@@ -1267,11 +1269,11 @@ static void open_database(bool mindb)
 
 	/*
 	 * Save a new database now: until its first dump it is empty, and the
-	 * server could not start again after a crash. With --mindb, an existing
-	 * one is only replaced at the first dump, after the startup backup.
+	 * server could not start again after a crash.
 	 */
-	if (new_database)
+	if (mindb)
 	{
+		db_write(); /* Before the commit of dump_database(), so that it contains everything */
 		dump_database();
 	}
 }

@@ -189,10 +189,9 @@ void do_teleport(dbref player, dbref cause, int key, char *arg1, char *arg2)
 			notify_quiet(player, "Destination is invalid.");
 			return;
 		}
-		dbref exitloc_exits = Exits(exitloc);
-		dbref dest_exits = Exits(destination);
-		s_Exits(exitloc, remove_first(exitloc_exits, victim));
-		s_Exits(destination, insert_first(dest_exits, victim));
+		/* Both can be the same place: the second list is read when the first one is changed */
+		s_Exits(exitloc, remove_first(Exits(exitloc), victim));
+		s_Exits(destination, insert_first(Exits(destination), victim));
 		s_Exits(victim, destination);
 		s_Modified(victim);
 		notify_quiet(player, "Teleported.");

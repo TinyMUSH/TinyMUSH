@@ -22,7 +22,6 @@
 #include <stdbool.h>
 #include <limits.h>
 #include <dirent.h>
-#include <dlfcn.h>
 #include <errno.h>
 #include <getopt.h>
 #include <gdbm.h>
@@ -39,6 +38,7 @@
 static char *gdbm_dbfile = DEFAULT_DBMCHUNKFILE;
 static int gdbm_db_initted = 0;
 static GDBM_FILE gdbm_dbp = (GDBM_FILE)0;
+static char *gdbm_replaced = NULL; /* File that the open one replaces at the next commit, or NULL */
 
 static void mushgdbm_error_handler(const char *msg)
 {
@@ -106,9 +106,15 @@ static int gdbm_init(void)
         tmpfile = XSTRDUP(gdbm_dbfile, "tmpfile");
     }
 
+    if (gdbm_replaced)
+    {
+        XFREE(tmpfile);
+        tmpfile = XASPRINTF("tmpfile", "%s.new", gdbm_replaced);
+    }
+
     log_write(LOG_ALWAYS, "DB", "INFO", "GDBM: opening %s", tmpfile);
 
-    if ((gdbm_dbp = gdbm_open(tmpfile, mushstate.db_block_size, GDBM_WRCREAT | GDBM_SYNC | GDBM_NOLOCK, 0600, mushgdbm_error_handler)) == (GDBM_FILE)0)
+    if ((gdbm_dbp = gdbm_open(tmpfile, mushstate.db_block_size, (gdbm_replaced ? GDBM_NEWDB : GDBM_WRCREAT) | GDBM_SYNC | GDBM_NOLOCK, 0600, mushgdbm_error_handler)) == (GDBM_FILE)0)
     {
         log_write(LOG_ALWAYS, "DB", "WARN", "gdbm_init: cannot open %s. GDBM Error %s", tmpfile, gdbm_strerror(gdbm_errno));
         XFREE(tmpfile);
@@ -194,6 +200,45 @@ static bool mushgdbm_close(void)
 
     gdbm_db_initted = 0;
     return true;
+}
+
+/* Go on in a new file. The old one stays until the commit: nothing is lost if the new content cannot be loaded. */
+static int gdbm_clear(void)
+{
+    if (!gdbm_db_initted || gdbm_replaced || !mushgdbm_close())
+    {
+        return 1;
+    }
+
+    gdbm_replaced = mushstate.standalone ? XSTRDUP(gdbm_dbfile, "gdbm_replaced") : XASPRINTF("gdbm_replaced", "%s/%s", mushconf.dbhome, gdbm_dbfile);
+    return gdbm_init();
+}
+
+static int gdbm_commit(void)
+{
+    char *newname = NULL;
+    int rc = 0;
+
+    if (!gdbm_replaced)
+    {
+        return 0;
+    }
+
+    newname = XASPRINTF("newname", "%s.new", gdbm_replaced);
+
+    if (gdbm_sync(gdbm_dbp) != 0 || rename(newname, gdbm_replaced) != 0)
+    {
+        log_write(LOG_ALWAYS, "DB", "FAIL", "gdbm_commit: %s cannot replace %s", newname, gdbm_replaced);
+        rc = 1;
+    }
+    else
+    {
+        XFREE(gdbm_replaced);
+        gdbm_replaced = NULL;
+    }
+
+    XFREE(newname);
+    return rc;
 }
 
 static UDB_DATA gdbm_get(UDB_DATA gamekey, unsigned int type)
@@ -322,6 +367,8 @@ db_backend_t gdbm_backend = {
     .setsync = gdbm_setsync,
     .init = gdbm_init,
     .setfile = gdbm_setfile,
+    .clear = gdbm_clear,
+    .commit = gdbm_commit,
     .close = mushgdbm_close,
     .optimize = gdbm_optimize,
     .get = gdbm_get,
@@ -332,331 +379,10 @@ db_backend_t gdbm_backend = {
 
 #ifdef USE_GDBM
 
-void usage_dbconvert(void)
-{
-    fprintf(stderr, "  -f, --config=<filename>   config file\n");
-    fprintf(stderr, "  -C, --check               perform consistency check\n");
-    fprintf(stderr, "  -D, --dbfile=<filename>   database file\n");
-    fprintf(stderr, "  -q, --cleanattr           with --tm3, keep the names of attributes that are not used\n");
-    fprintf(stderr, "  -G, --gdbm                write in GDBM format (default)\n");
-    fprintf(stderr, "  -g, --flat                write in flat text format\n");
-    fprintf(stderr, "  -F, --file=<filename>     write a flatfile to this file, and the modules next to it\n");
-    fprintf(stderr, "  -3, --tm3                 with --flat or --file, write the format of TinyMUSH 3\n");
-    fprintf(stderr, "  -K, --keyattr             store keys as object attributes\n");
-    fprintf(stderr, "  -k, --keyhdr              store keys in object header\n");
-    fprintf(stderr, "  -L, --links               include link information\n");
-    fprintf(stderr, "  -l, --nolinks             don't include link information\n");
-    fprintf(stderr, "  -M, --maps                include attribute maps\n");
-    fprintf(stderr, "  -m, --nomaps              don't include attribute maps\n");
-    fprintf(stderr, "  -N, --nameattr            store names as object attributes\n");
-    fprintf(stderr, "  -H, --namehdr             store names in object header\n");
-    fprintf(stderr, "  -P, --parents             include parent information\n");
-    fprintf(stderr, "  -p, --noparents           don't include parent information\n");
-    fprintf(stderr, "  -W, --write               write database to output\n");
-    fprintf(stderr, "  -w, --nowrite             don't write database\n");
-    fprintf(stderr, "  -X, --mindb               create minimal database\n");
-    fprintf(stderr, "  -x, --minflat             create minimal flat file\n");
-    fprintf(stderr, "  -Z, --zones               include zone information\n");
-    fprintf(stderr, "  -z, --nozones             don't include zone information\n");
-    fprintf(stderr, "  -o, --output=<number>     set output version number\n\n");
-}
-
 void usage_dbrecover(void)
 {
     fprintf(stderr, "  -i, --input               dbm file to recover, it is not changed\n");
     fprintf(stderr, "  -o, --output              recovered db file, it must not exist\n\n");
-}
-
-/*
- * GDBM-specific dbconvert implementation
- * Converts between GDBM database and flat text formats.
- * GDBM creates single-file databases (e.g., game.gdbm)
- */
-int dbconvert(int argc, char *argv[])
-{
-    int ver;
-    int db_ver, db_format, db_flags, do_check, do_write;
-    int c, dbclean, flat_format, errflg = 0;
-    int setflags, clrflags;
-    char *opt_conf = (char *)DEFAULT_CONFIG_FILE;
-    char *opt_datadir = (char *)DEFAULT_DATABASE_HOME;
-    char *opt_dbfile = (char *)DEFAULT_CONFIG_FILE;
-    char *s, *s1, *path, *opt_file = NULL;
-    bool created, written = true;
-    FILE *f;
-    MODULE *mp;
-    void (*modfunc)(FILE *);
-    int option_index = 0;
-    int do_output_gdbm = 1;  /* Default to GDBM output */
-
-    struct option long_options[] = {
-        {"config", required_argument, 0, 'f'},
-        {"check", no_argument, 0, 'C'},
-        {"data", required_argument, 0, 'd'},
-        {"dbfile", required_argument, 0, 'D'},
-        {"cleanattr", no_argument, 0, 'q'},
-        {"gdbm", no_argument, 0, 'G'},
-        {"flat", no_argument, 0, 'g'},
-        {"tm3", no_argument, 0, '3'},
-        {"file", required_argument, 0, 'F'},
-        {"keyattr", no_argument, 0, 'K'},
-        {"keyhdr", no_argument, 0, 'k'},
-        {"links", no_argument, 0, 'L'},
-        {"nolinks", no_argument, 0, 'l'},
-        {"maps", no_argument, 0, 'M'},
-        {"nomaps", no_argument, 0, 'm'},
-        {"nameattr", no_argument, 0, 'N'},
-        {"namehdr", no_argument, 0, 'H'},
-        {"parents", no_argument, 0, 'P'},
-        {"noparents", no_argument, 0, 'p'},
-        {"write", no_argument, 0, 'W'},
-        {"nowrite", no_argument, 0, 'w'},
-        {"mindb", no_argument, 0, 'X'},
-        {"minflat", no_argument, 0, 'x'},
-        {"zones", no_argument, 0, 'Z'},
-        {"nozones", no_argument, 0, 'z'},
-        {"output", required_argument, 0, 'o'},
-        {"help", no_argument, 0, '?'},
-        {0, 0, 0, 0}};
-
-    logfile_init(NULL);
-
-    /* Initialize conversion parameters */
-    ver = do_check = 0;
-    do_write = 1;
-    flat_format = F_TINYMUSH4;
-    dbclean = V_DBCLEAN;
-    setflags = 0;
-    clrflags = 0;
-
-    while ((c = getopt_long(argc, argv, "f:Cd:D:q3gGKkLlMmNHPpWwXxZzo:F:?", long_options, &option_index)) != -1)
-    {
-        switch (c)
-        {
-        case 'f':
-            opt_conf = optarg;
-            break;
-
-        case 'd':
-            opt_datadir = optarg;
-            break;
-
-        case 'D':
-            opt_dbfile = optarg;
-            break;
-
-        case 'C':
-            do_check = 1;
-            break;
-
-        case 'q':
-            dbclean = 0;
-            break;
-
-        case 'G':
-            do_output_gdbm = 1;
-            break;
-
-        case 'F':
-            opt_file = optarg;
-            do_output_gdbm = 0;
-            break;
-
-        case '3':
-            flat_format = F_TINYMUSH;
-            break;
-
-        case 'g':
-            do_output_gdbm = 0;
-            break;
-
-        case 'K':
-            setflags |= V_ATRNAME;
-            clrflags &= ~V_ATRNAME;
-            break;
-
-        case 'k':
-            clrflags |= V_ATRNAME;
-            setflags &= ~V_ATRNAME;
-            break;
-
-        case 'L':
-            setflags |= V_LINK;
-            clrflags &= ~V_LINK;
-            break;
-
-        case 'l':
-            clrflags |= V_LINK;
-            setflags &= ~V_LINK;
-            break;
-
-        case 'M':
-            setflags |= V_ATRKEY;
-            clrflags &= ~V_ATRKEY;
-            break;
-
-        case 'm':
-            clrflags |= V_ATRKEY;
-            setflags &= ~V_ATRKEY;
-            break;
-
-        case 'N':
-            setflags |= V_ATRNAME;
-            clrflags &= ~V_ATRNAME;
-            break;
-
-        case 'H':
-            clrflags |= V_ATRNAME;
-            setflags &= ~V_ATRNAME;
-            break;
-
-        case 'P':
-            setflags |= V_PARENT;
-            clrflags &= ~V_PARENT;
-            break;
-
-        case 'p':
-            clrflags |= V_PARENT;
-            setflags &= ~V_PARENT;
-            break;
-
-        case 'W':
-            do_write = 1;
-            break;
-
-        case 'w':
-            do_write = 0;
-            break;
-
-        case 'X':
-            dbclean = V_DBCLEAN;
-            break;
-
-        case 'x':
-            dbclean = 0;
-            break;
-
-        case 'Z':
-            setflags |= V_ZONE;
-            clrflags &= ~V_ZONE;
-            break;
-
-        case 'z':
-            clrflags |= V_ZONE;
-            setflags &= ~V_ZONE;
-            break;
-
-        case 'o':
-            ver = (int)strtol(optarg, NULL, 10);
-            break;
-
-        default:
-            errflg++;
-        }
-    }
-
-    if (errflg || optind >= argc)
-    {
-        usage(basename(argv[0]), 1);
-        exit(EXIT_FAILURE);
-    }
-
-    mushconf.dbhome = XSTRDUP(opt_datadir, "argv");
-    mushconf.db_file = XSTRDUP(opt_dbfile, "argv");
-    cf_init();
-    mushstate.standalone = 1;
-    cf_read(opt_conf);
-    mushstate.initializing = 0;
-    dbconvert_find_modules(argv[optind]);
-
-    if (opt_file && (path = db_module_flat_exists(opt_file)) != NULL)
-    {
-        log_write_raw(1, "%s already exists. Choose a directory without flatfiles.\n", path);
-        exit(EXIT_FAILURE);
-    }
-
-    vattr_init();
-
-    path = XASPRINTF("path", "%s", argv[optind]);
-    created = dbconvert_read(argv[optind], path, &db_format, &db_ver, &db_flags);
-
-    /* Apply conversion flags from command line */
-    db_flags = (db_flags & ~clrflags) | setflags;
-
-    log_write_raw(1, "Input: ");
-    info(db_format, db_flags, db_ver);
-
-    if (do_check)
-    {
-        do_dbck(NOTHING, NOTHING, DBCK_FULL);
-    }
-
-    if (do_write)
-    {
-        if (ver != 0)
-        {
-            db_ver = ver;
-        }
-        else
-        {
-            db_ver = 3;
-        }
-
-        log_write_raw(1, "Output: ");
-
-        if (do_output_gdbm)
-        {
-            /* Write to GDBM database */
-            info(F_TINYMUSH, db_flags, db_ver);
-            db_write();
-            db_lock();
-            call_all_modules_nocache("db_write");
-            db_unlock();
-        }
-        else
-        {
-            /* Write to flat text file */
-            info(flat_format, UNLOAD_OUTFLAGS, flat_format == F_TINYMUSH4 ? 1 : db_ver);
-            written = dbconvert_write(opt_file, flat_format, db_ver | UNLOAD_OUTFLAGS | dbclean, !created);
-
-            /* Call all modules to write to flatfile */
-            s1 = XMALLOC(MBUF_SIZE, "s1");
-
-            for (mp = mushstate.modules_list; mp != NULL; mp = mp->next)
-            {
-                XSNPRINTF(s1, MBUF_SIZE, "mod_%s_%s", mp->modname, "db_write_flatfile");
-
-                if ((modfunc = (void (*)(FILE *))dlsym(mp->handle, s1)) != NULL)
-                {
-                    s = XASPRINTF("s", "%s/%s_mod_%s.db", mushconf.dbhome, mushconf.mush_shortname, mp->modname);
-                    f = db_module_flatfile(s, 1);
-
-                    if (f)
-                    {
-                        (*modfunc)(f);
-                        tf_fclose(f);
-                    }
-
-                    XFREE(s);
-                }
-            }
-
-            XFREE(s1);
-        }
-    }
-
-    db_unlock();
-    db_sync_attributes();
-    dddb_close();
-
-    if (created && (!do_write || !do_output_gdbm))
-    {
-        /* Only used to convert a flatfile to another one */
-        dbconvert_remove(path);
-    }
-
-    XFREE(path);
-    exit(written ? EXIT_SUCCESS : EXIT_FAILURE);
 }
 
 /*
@@ -719,7 +445,7 @@ static void recover_cleanup(void)
  *
  * @param reason What failed
  */
-static void recover_failed(const char *reason)
+static _Noreturn void recover_failed(const char *reason)
 {
 	fprintf(stderr, "Nothing could be recovered: %s.\n", reason);
 	recover_cleanup();

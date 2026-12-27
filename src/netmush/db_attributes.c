@@ -244,6 +244,17 @@ static void notify_module_attr_del(UDB_DATA key)
     }
 }
 
+/**
+ * @brief Write a change now, if db_commit_interval asks for it. Otherwise db_save_changes() writes it with the others.
+ */
+static void write_change(void)
+{
+    if (mushconf.db_commit_interval <= 0)
+    {
+        attrib_sync();
+    }
+}
+
 static void db_attribute_delete(UDB_ANAME *okey)
 {
     UDB_DATA key = {okey, sizeof(UDB_ANAME)};
@@ -258,7 +269,7 @@ static void db_attribute_delete(UDB_ANAME *okey)
 
     db_lock();
     pipe_del_attrib(okey->attrnum, okey->object);
-    attrib_sync();
+    write_change();
     db_unlock();
 }
 
@@ -277,7 +288,7 @@ static void db_attribute_store(UDB_ANAME *okey, char *value)
 
     db_lock();
     pipe_set_attrib(okey->attrnum, okey->object, value);
-    attrib_sync();
+    write_change();
     db_unlock();
 
     XFREE(value);

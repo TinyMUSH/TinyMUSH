@@ -21,22 +21,41 @@
 #include <stdbool.h>
 
 /**
- * @brief checks back through a zone tree for control
+ * @brief Tell if the ControlLock of a zone lets a player pass. A zone without this lock allows nobody.
  *
- * @param player
- * @param thing
+ * @param player Player
+ * @param zone Zone
+ * @return bool
+ */
+static bool zone_allows(dbref player, dbref zone)
+{
+    char *lcontrol = atr_get_raw(zone, A_LCONTROL);
+    bool allowed = lcontrol && could_doit(player, zone, A_LCONTROL);
+
+    if (lcontrol)
+    {
+        XFREE(lcontrol);
+    }
+
+    return allowed;
+}
+
+/**
+ * @brief Checks back through a zone tree for control
+ *
+ * The softcode of a lock can come back here: the levels are counted together, and each call gives back its own.
+ *
+ * @param player Player
+ * @param thing Object whose zone, zone of the zone... can give the control
  * @return bool
  */
 bool check_zone(dbref player, dbref thing)
 {
-    if (mushstate.standalone)
-    {
-        return false;
-    }
+    int level = mushstate.zone_nest_num;
+    bool allowed = false;
 
-    if (!mushconf.have_zones || (Zone(thing) == NOTHING) || isPlayer(thing) || (mushstate.zone_nest_num + 1 == mushconf.zone_nest_lim))
+    if (mushstate.standalone || !mushconf.have_zones)
     {
-        mushstate.zone_nest_num = 0;
         return false;
     }
 
@@ -46,67 +65,36 @@ bool check_zone(dbref player, dbref thing)
      * needing to be controlled by that ZMO.
      *
      */
-    if (!Control_ok(thing))
+    while (!allowed && (Zone(thing) != NOTHING) && !isPlayer(thing) && Control_ok(thing) && (mushstate.zone_nest_num + 1 < mushconf.zone_nest_lim))
     {
-        mushstate.zone_nest_num = 0;
-        return false;
+        mushstate.zone_nest_num++;
+        thing = Zone(thing);
+        allowed = zone_allows(player, thing);
     }
 
-    mushstate.zone_nest_num++;
-
-    /**
-     * If the zone doesn't have a ControlLock, DON'T allow control.
-     *
-     */
-    char *lcontrol = atr_get_raw(Zone(thing), A_LCONTROL);
-    bool allowed = lcontrol && could_doit(player, Zone(thing), A_LCONTROL);
-
-    if (lcontrol)
-    {
-        XFREE(lcontrol);
-    }
-
-    if (allowed)
-    {
-        mushstate.zone_nest_num = 0;
-        return true;
-    }
-    else
-    {
-        return check_zone(player, Zone(thing));
-    }
+    mushstate.zone_nest_num = level;
+    return allowed;
 }
 
+/**
+ * @brief Checks the zone of a player, then the zones of this zone
+ *
+ * @param player Player
+ * @param thing Player whose zone can give the control
+ * @return bool
+ */
 bool check_zone_for_player(dbref player, dbref thing)
 {
-    if (!Control_ok(Zone(thing)))
+    dbref zone = Zone(thing);
+    bool allowed = false;
+
+    if (!mushconf.have_zones || (zone == NOTHING) || !Control_ok(zone) || !isPlayer(thing) || (mushstate.zone_nest_num + 1 >= mushconf.zone_nest_lim))
     {
         return false;
     }
 
     mushstate.zone_nest_num++;
-
-    if (!mushconf.have_zones || (Zone(thing) == NOTHING) || (mushstate.zone_nest_num == mushconf.zone_nest_lim) || !(isPlayer(thing)))
-    {
-        mushstate.zone_nest_num = 0;
-        return false;
-    }
-
-    char *lcontrol = atr_get_raw(Zone(thing), A_LCONTROL);
-    bool allowed = lcontrol && could_doit(player, Zone(thing), A_LCONTROL);
-
-    if (lcontrol)
-    {
-        XFREE(lcontrol);
-    }
-
-    if (allowed)
-    {
-        mushstate.zone_nest_num = 0;
-        return true;
-    }
-    else
-    {
-        return check_zone(player, Zone(thing));
-    }
+    allowed = zone_allows(player, zone) || check_zone(player, zone);
+    mushstate.zone_nest_num--;
+    return allowed;
 }
