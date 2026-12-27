@@ -83,7 +83,7 @@ int regexp_match(char *pattern, char *str, int case_opt, char *args[], int nargs
 
 	for (i = 0; i < nargs; i++)
 	{
-		args[i] = XMALLOC(LBUF_SIZE, "args[i]");
+		args[i] = XTEXT(LBUF_SIZE, "args[i]");
 		PCRE2_SIZE arglen = LBUF_SIZE;
 
 		if (pcre2_substring_copy_bynumber(match_data, i, (PCRE2_UCHAR *)args[i], &arglen) < 0)
@@ -124,7 +124,7 @@ static int atr_match1(dbref thing, dbref parent, dbref player, char type, char *
 	}
 
 	match = 0;
-	buff = XMALLOC(LBUF_SIZE, "buff");
+	buff = XTEXT(LBUF_SIZE, "buff");
 	atr_push();
 
 	for (attr = atr_head(parent, &as); attr; attr = atr_next(&as))
@@ -330,7 +330,7 @@ int Hearer(dbref thing)
 		return 0;
 	}
 
-	buff = XMALLOC(LBUF_SIZE, "buff");
+	buff = XTEXT(LBUF_SIZE, "buff");
 	atr_push();
 
 	for (attr = atr_head(thing, &as); attr; attr = atr_next(&as))

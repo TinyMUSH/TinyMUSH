@@ -261,7 +261,7 @@ static void unparse_boolexp1(dbref player, BOOLEXP *b, char outer_type, int form
  */
 char *unparse_boolexp_quiet(dbref player, BOOLEXP *b)
 {
-	char *boolexp_buf = XMALLOC(LBUF_SIZE, "boolexp_buf");
+	char *boolexp_buf = XTEXT(LBUF_SIZE, "boolexp_buf");
 	char *buftop;
 
 	buftop = boolexp_buf;
@@ -282,7 +282,7 @@ char *unparse_boolexp_quiet(dbref player, BOOLEXP *b)
  */
 char *unparse_boolexp(dbref player, BOOLEXP *b)
 {
-	char *boolexp_buf = XMALLOC(LBUF_SIZE, "boolexp_buf");
+	char *boolexp_buf = XTEXT(LBUF_SIZE, "boolexp_buf");
 	char *buftop;
 
 	buftop = boolexp_buf;
@@ -303,7 +303,7 @@ char *unparse_boolexp(dbref player, BOOLEXP *b)
  */
 char *unparse_boolexp_decompile(dbref player, BOOLEXP *b)
 {
-	char *boolexp_buf = XMALLOC(LBUF_SIZE, "boolexp_buf");
+	char *boolexp_buf = XTEXT(LBUF_SIZE, "boolexp_buf");
 	char *buftop;
 
 	buftop = boolexp_buf;
@@ -324,7 +324,7 @@ char *unparse_boolexp_decompile(dbref player, BOOLEXP *b)
  */
 char *unparse_boolexp_function(dbref player, BOOLEXP *b)
 {
-	char *boolexp_buf = XMALLOC(LBUF_SIZE, "boolexp_buf");
+	char *boolexp_buf = XTEXT(LBUF_SIZE, "boolexp_buf");
 	char *buftop;
 
 	buftop = boolexp_buf;

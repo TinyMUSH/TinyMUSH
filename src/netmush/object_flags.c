@@ -476,7 +476,7 @@ void display_flagtab(dbref player)
 {
     char *buf;
     FLAGENT *fp;
-    buf = XMALLOC(LBUF_SIZE, "buf");
+    buf = XTEXT(LBUF_SIZE, "buf");
     XSTRCPY(buf, "Flags:");
 
     for (fp = gen_flags; fp->flagname; fp++)

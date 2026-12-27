@@ -146,7 +146,7 @@ static dbref match_possessed_in(dbref player, dbref thing, char *target, dbref d
 		 * Copy the container name to a new buffer so we can
 		 * * terminate it.
 		 */
-		buff = XMALLOC(LBUF_SIZE, "buff");
+		buff = XTEXT(LBUF_SIZE, "buff");
 
 		for (s1 = start, d1 = buff; *s1 && (s1 < temp); *d1++ = (*s1++))
 			;
@@ -345,7 +345,7 @@ int get_obj_and_lock(dbref player, char *what, dbref *it, ATTR **attr, char *err
 {
 	char *str, *tbuf;
 	int anum;
-	tbuf = XMALLOC(LBUF_SIZE, "tbuf");
+	tbuf = XTEXT(LBUF_SIZE, "tbuf");
 	XSTRCPY(tbuf, what);
 
 	if (parse_thing_slash(player, tbuf, &str, it))

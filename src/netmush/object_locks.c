@@ -347,7 +347,7 @@ static bool eval_boolexp(dbref player, dbref thing, dbref from, BOOLEXP *b)
 		if (checkit)
 		{
 			preserve = save_global_regs("eval_boolexp_save");
-			buff2 = bp = XMALLOC(LBUF_SIZE, "buff2");
+			buff2 = bp = XTEXT(LBUF_SIZE, "buff2");
 			str = buff;
 			eval_expression_string(buff2, &bp, source, ((lock_originator == NOTHING) ? player : lock_originator), player, EV_FCHECK | EV_EVAL | EV_TOP, &str, (char **)NULL, 0);
 			restore_global_regs("eval_boolexp_save", preserve);

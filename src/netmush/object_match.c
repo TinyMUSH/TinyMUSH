@@ -872,7 +872,7 @@ void save_match_state(MSTATE *m_state)
 
     if (md.string)
     {
-        m_state->string = XMALLOC(LBUF_SIZE, "m_state->string");
+        m_state->string = XTEXT(LBUF_SIZE, "m_state->string");
         if (m_state->string)
         {
             XSTRCPY(m_state->string, md.string);

@@ -116,7 +116,7 @@ static inline BOOLEXP *_boolexp_test_atr(char *s, dbref parse_player, bool parsi
 	int anum = 0, locktype = 0;
 
 	/* Create a modifiable copy of the input string */
-	buff = XMALLOC(LBUF_SIZE, "buff");
+	buff = XTEXT(LBUF_SIZE, "buff");
 	XSTRCPY(buff, s);
 
 	/* Find the separator (: for attribute check, / for evaluation) */
@@ -220,7 +220,7 @@ static inline BOOLEXP *_boolexp_parse_L(char **pBuf, dbref parse_player, bool pa
 
 	default:
 		/* Parse object identifier: attribute or object reference */
-		buf = XMALLOC(LBUF_SIZE, "buf");
+		buf = XTEXT(LBUF_SIZE, "buf");
 		char *p = buf;
 
 		/* Copy until delimiter */
@@ -624,7 +624,7 @@ BOOLEXP *boolexp_parse(dbref player, const char *buf, bool internal)
 	}
 
 	/* Create a working copy of the input buffer */
-	pStore = pBuf = XMALLOC(LBUF_SIZE, "parsestore");
+	pStore = pBuf = XTEXT(LBUF_SIZE, "parsestore");
 	XSTRCPY(pBuf, buf);
 
 	/* Determine parsing mode based on standalone state */
