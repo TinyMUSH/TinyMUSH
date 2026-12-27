@@ -393,50 +393,7 @@ void do_ufun(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 	}
 	else if (is_private)
 	{
-		if (mushstate.rdata)
-		{
-			for (int z = 0; z < mushstate.rdata->q_alloc; z++)
-			{
-				if (mushstate.rdata->q_regs[z])
-					XFREE(mushstate.rdata->q_regs[z]);
-			}
-
-			for (int z = 0; z < mushstate.rdata->xr_alloc; z++)
-			{
-				if (mushstate.rdata->x_names[z])
-					XFREE(mushstate.rdata->x_names[z]);
-
-				if (mushstate.rdata->x_regs[z])
-					XFREE(mushstate.rdata->x_regs[z]);
-			}
-
-			if (mushstate.rdata->q_regs)
-			{
-				XFREE(mushstate.rdata->q_regs);
-			}
-
-			if (mushstate.rdata->q_lens)
-			{
-				XFREE(mushstate.rdata->q_lens);
-			}
-
-			if (mushstate.rdata->x_names)
-			{
-				XFREE(mushstate.rdata->x_names);
-			}
-
-			if (mushstate.rdata->x_regs)
-			{
-				XFREE(mushstate.rdata->x_regs);
-			}
-
-			if (mushstate.rdata->x_lens)
-			{
-				XFREE(mushstate.rdata->x_lens);
-			}
-
-			XFREE(mushstate.rdata);
-		}
+		free_gdata(mushstate.rdata);
 
 		mushstate.rdata = preserve;
 	}
@@ -579,50 +536,7 @@ void fun_private(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
 	eval_expression_string(buff, bufc, player, caller, cause, EV_FCHECK | EV_STRIP | EV_EVAL, &str, cargs, ncargs);
 
-	if (mushstate.rdata)
-	{
-		for (int z = 0; z < mushstate.rdata->q_alloc; z++)
-		{
-			if (mushstate.rdata->q_regs[z])
-				XFREE(mushstate.rdata->q_regs[z]);
-		}
-
-		for (int z = 0; z < mushstate.rdata->xr_alloc; z++)
-		{
-			if (mushstate.rdata->x_names[z])
-				XFREE(mushstate.rdata->x_names[z]);
-
-			if (mushstate.rdata->x_regs[z])
-				XFREE(mushstate.rdata->x_regs[z]);
-		}
-
-		if (mushstate.rdata->q_regs)
-		{
-			XFREE(mushstate.rdata->q_regs);
-		}
-
-		if (mushstate.rdata->q_lens)
-		{
-			XFREE(mushstate.rdata->q_lens);
-		}
-
-		if (mushstate.rdata->x_names)
-		{
-			XFREE(mushstate.rdata->x_names);
-		}
-
-		if (mushstate.rdata->x_regs)
-		{
-			XFREE(mushstate.rdata->x_regs);
-		}
-
-		if (mushstate.rdata->x_lens)
-		{
-			XFREE(mushstate.rdata->x_lens);
-		}
-
-		XFREE(mushstate.rdata);
-	}
+	free_gdata(mushstate.rdata);
 
 	mushstate.rdata = preserve;
 }

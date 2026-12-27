@@ -93,192 +93,89 @@ void free_gdata(GDATA *gdata)
 }
 
 /**
- * @brief Save the global registers to protect them from various sorts of munging.
+ * @brief Copy a set of registers. The empty registers are left out.
  *
- * Creates a deep copy of the current global register state (q-registers and
- * x-registers) so that nested function calls can safely modify registers
- * without affecting the caller's state. Returns NULL if there are no registers
- * to save.
- *
- * @param funcname Function name (used for memory allocation tracking)
- * @return GDATA*  Pointer to saved register state, or NULL if no registers exist
+ * @param from     Set to copy, or NULL
+ * @param funcname Caller tag used for allocation tracking
+ * @return Copy to free with free_gdata(), or NULL when there is no register
  */
-GDATA *save_global_regs(const char *funcname)
+GDATA *copy_gdata(const GDATA *from, const char *funcname)
 {
-	/* Early exit if no registers exist */
-	if (!mushstate.rdata || (!mushstate.rdata->q_alloc && !mushstate.rdata->xr_alloc))
+	if (!from || (!from->q_alloc && !from->xr_alloc))
 	{
 		return NULL;
 	}
 
-	/* Cache pointer to avoid repeated dereferences */
-	GDATA *rdata = mushstate.rdata;
+	GDATA *copy = (GDATA *)XCALLOC(1, sizeof(GDATA), funcname);
 
-	/* Allocate and initialize the preservation structure */
-	GDATA *preserve = (GDATA *)XMALLOC(sizeof(GDATA), funcname);
-	preserve->q_alloc = rdata->q_alloc;
-	preserve->xr_alloc = rdata->xr_alloc;
-	preserve->dirty = rdata->dirty;
+	copy->q_alloc = from->q_alloc;
+	copy->xr_alloc = from->xr_alloc;
+	copy->dirty = from->dirty;
 
-	/* Allocate q-register arrays */
-	if (rdata->q_alloc)
+	if (from->q_alloc)
 	{
-		preserve->q_regs = XCALLOC(rdata->q_alloc, sizeof(char *), "q_regs");
-		preserve->q_lens = XCALLOC(rdata->q_alloc, sizeof(int), "q_lens");
+		copy->q_regs = XCALLOC(from->q_alloc, sizeof(char *), "q_regs");
+		copy->q_lens = XCALLOC(from->q_alloc, sizeof(int), "q_lens");
+	}
 
-		/* Copy non-empty q-registers */
-		for (int z = 0; z < rdata->q_alloc; z++)
+	for (int z = 0; z < from->q_alloc; z++)
+	{
+		if (from->q_regs[z] && *from->q_regs[z])
 		{
-			if (rdata->q_regs[z] && *rdata->q_regs[z])
-			{
-				preserve->q_regs[z] = XMALLOC(LBUF_SIZE, funcname);
-				XMEMCPY(preserve->q_regs[z], rdata->q_regs[z], rdata->q_lens[z] + 1);
-				preserve->q_lens[z] = rdata->q_lens[z];
-			}
+			copy->q_regs[z] = XMALLOC(LBUF_SIZE, funcname);
+			XMEMCPY(copy->q_regs[z], from->q_regs[z], from->q_lens[z] + 1);
+			copy->q_lens[z] = from->q_lens[z];
 		}
 	}
-	else
+
+	if (from->xr_alloc)
 	{
-		preserve->q_regs = NULL;
-		preserve->q_lens = NULL;
+		copy->x_names = XCALLOC(from->xr_alloc, sizeof(char *), "x_names");
+		copy->x_regs = XCALLOC(from->xr_alloc, sizeof(char *), "x_regs");
+		copy->x_lens = XCALLOC(from->xr_alloc, sizeof(int), "x_lens");
 	}
 
-	/* Allocate x-register arrays */
-	if (rdata->xr_alloc)
+	for (int z = 0; z < from->xr_alloc; z++)
 	{
-		preserve->x_names = XCALLOC(rdata->xr_alloc, sizeof(char *), "x_names");
-		preserve->x_regs = XCALLOC(rdata->xr_alloc, sizeof(char *), "x_regs");
-		preserve->x_lens = XCALLOC(rdata->xr_alloc, sizeof(int), "x_lens");
-
-		/* Copy non-empty x-registers */
-		for (int z = 0; z < rdata->xr_alloc; z++)
+		if (from->x_names[z] && *from->x_names[z] && (strlen(from->x_names[z]) < SBUF_SIZE) && from->x_regs[z] && *from->x_regs[z])
 		{
-			if (rdata->x_names[z] && *rdata->x_names[z] && rdata->x_regs[z] && *rdata->x_regs[z])
-			{
-				size_t name_len = strlen(rdata->x_names[z]);
-				if (name_len >= SBUF_SIZE)
-				{
-					continue; /* Skip overlong names to avoid overflow */
-				}
-				preserve->x_names[z] = XMALLOC(SBUF_SIZE, "glob.x_name");
-				XSTRNCPY(preserve->x_names[z], rdata->x_names[z], SBUF_SIZE - 1);
-				preserve->x_names[z][SBUF_SIZE - 1] = '\0';
-				preserve->x_regs[z] = XMALLOC(LBUF_SIZE, "glob.x_reg");
-				XMEMCPY(preserve->x_regs[z], rdata->x_regs[z], rdata->x_lens[z] + 1);
-				preserve->x_lens[z] = rdata->x_lens[z];
-			}
+			copy->x_names[z] = XMALLOC(SBUF_SIZE, "glob.x_name");
+			XSTRCPY(copy->x_names[z], from->x_names[z]);
+			copy->x_regs[z] = XMALLOC(LBUF_SIZE, "glob.x_reg");
+			XMEMCPY(copy->x_regs[z], from->x_regs[z], from->x_lens[z] + 1);
+			copy->x_lens[z] = from->x_lens[z];
 		}
 	}
-	else
-	{
-		preserve->x_names = NULL;
-		preserve->x_regs = NULL;
-		preserve->x_lens = NULL;
-	}
 
-	return preserve;
+	return copy;
 }
 
 /**
- * @brief Restore the global registers from a previously saved state.
+ * @brief Copy the global registers, before an evaluation that may change them.
  *
- * Restores global register state (q-registers and x-registers) from a
- * snapshot created by save_global_regs(). If the dirty flag has not changed,
- * assumes no modifications were made and simply frees the preserved state.
- * Otherwise, replaces the current register state with the preserved values.
- *
- * @param funcname Function name (used for memory allocation tracking)
- * @param preserve Saved register state to restore (can be NULL to clear registers)
+ * @param funcname Caller tag used for allocation tracking
+ * @return Copy to give to restore_global_regs(), or NULL when there is no register
  */
-void restore_global_regs(const char *funcname, GDATA *preserve)
+GDATA *save_global_regs(const char *funcname)
 {
-	/* Early exit if nothing to do */
-	if (!mushstate.rdata && !preserve)
-	{
-		return;
-	}
+	return copy_gdata(mushstate.rdata, funcname);
+}
 
-	/* Fast path: No changes made, just free the preserved state */
+/**
+ * @brief Put the global registers back as they were.
+ *
+ * @param funcname Caller tag, not used
+ * @param preserve Copy returned by save_global_regs(). It must not be used afterwards
+ */
+void restore_global_regs(const char *funcname __attribute__((unused)), GDATA *preserve)
+{
 	if (mushstate.rdata && preserve && (mushstate.rdata->dirty == preserve->dirty))
 	{
+		/* No change since the copy */
 		free_gdata(preserve);
 		return;
 	}
 
-	/* Free current register state */
-	if (mushstate.rdata)
-	{
-		free_gdata(mushstate.rdata);
-		mushstate.rdata = NULL;
-	}
-
-	/* If no preserved state, we are done (registers cleared) */
-	if (!preserve || (!preserve->q_alloc && !preserve->xr_alloc))
-	{
-		free_gdata(preserve);
-		return;
-	}
-
-	/* Allocate new register structure and copy preserved state */
-	mushstate.rdata = (GDATA *)XMALLOC(sizeof(GDATA), funcname);
-	mushstate.rdata->q_alloc = preserve->q_alloc;
-	mushstate.rdata->xr_alloc = preserve->xr_alloc;
-	mushstate.rdata->dirty = preserve->dirty;
-
-	/* Allocate and copy q-register arrays */
-	if (preserve->q_alloc)
-	{
-		mushstate.rdata->q_regs = XCALLOC(preserve->q_alloc, sizeof(char *), "q_regs");
-		mushstate.rdata->q_lens = XCALLOC(preserve->q_alloc, sizeof(int), "q_lens");
-
-		for (int z = 0; z < preserve->q_alloc; z++)
-		{
-			if (preserve->q_regs[z] && *preserve->q_regs[z])
-			{
-				mushstate.rdata->q_regs[z] = XMALLOC(LBUF_SIZE, funcname);
-				XMEMCPY(mushstate.rdata->q_regs[z], preserve->q_regs[z], preserve->q_lens[z] + 1);
-				mushstate.rdata->q_lens[z] = preserve->q_lens[z];
-			}
-		}
-	}
-	else
-	{
-		mushstate.rdata->q_regs = NULL;
-		mushstate.rdata->q_lens = NULL;
-	}
-
-	/* Allocate and copy x-register arrays */
-	if (preserve->xr_alloc)
-	{
-		mushstate.rdata->x_names = XCALLOC(preserve->xr_alloc, sizeof(char *), "x_names");
-		mushstate.rdata->x_regs = XCALLOC(preserve->xr_alloc, sizeof(char *), "x_regs");
-		mushstate.rdata->x_lens = XCALLOC(preserve->xr_alloc, sizeof(int), "x_lens");
-
-		for (int z = 0; z < preserve->xr_alloc; z++)
-		{
-			if (preserve->x_names[z] && *preserve->x_names[z] && preserve->x_regs[z] && *preserve->x_regs[z])
-			{
-				size_t name_len = strlen(preserve->x_names[z]);
-				if (name_len >= SBUF_SIZE)
-				{
-					continue; /* Skip overlong names to avoid overflow */
-				}
-				mushstate.rdata->x_names[z] = XMALLOC(SBUF_SIZE, "glob.x_name");
-				XSTRNCPY(mushstate.rdata->x_names[z], preserve->x_names[z], SBUF_SIZE - 1);
-				mushstate.rdata->x_names[z][SBUF_SIZE - 1] = '\0';
-				mushstate.rdata->x_regs[z] = XMALLOC(LBUF_SIZE, "glob.x_reg");
-				XMEMCPY(mushstate.rdata->x_regs[z], preserve->x_regs[z], preserve->x_lens[z] + 1);
-				mushstate.rdata->x_lens[z] = preserve->x_lens[z];
-			}
-		}
-	}
-	else
-	{
-		mushstate.rdata->x_names = NULL;
-		mushstate.rdata->x_regs = NULL;
-		mushstate.rdata->x_lens = NULL;
-	}
-
-	/* Free the preserved state now that we have copied it */
-	free_gdata(preserve);
+	free_gdata(mushstate.rdata);
+	mushstate.rdata = preserve;
 }

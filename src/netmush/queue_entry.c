@@ -39,58 +39,18 @@
  */
 void cque_delete_qentry(BQUE *qptr)
 {
-	GDATA *gdata = NULL;
-	int i = 0;
-
 	nhashdelete(qptr->pid, &mushstate.qpid_htab);
 	XFREE(qptr->text);
 
-	if ((gdata = qptr->gdata) != NULL)
+	if (qptr->gdata)
 	{
-		/* Free individual q-register strings */
-		for (i = 0; i < gdata->q_alloc; i++)
-		{
-			if (gdata->q_regs[i])
-			{
-				XFREE(gdata->q_regs[i]);
-			}
-		}
-
-		/* Free individual x-register names and values */
-		for (i = 0; i < gdata->xr_alloc; i++)
-		{
-			if (gdata->x_names[i])
-			{
-				XFREE(gdata->x_names[i]);
-			}
-			if (gdata->x_regs[i])
-			{
-				XFREE(gdata->x_regs[i]);
-			}
-		}
-
-		/* Free the register arrays themselves */
-		if (gdata->q_regs)
-		{
-			XFREE(gdata->q_regs);
-		}
-		if (gdata->q_lens)
-		{
-			XFREE(gdata->q_lens);
-		}
-		if (gdata->x_names)
-		{
-			XFREE(gdata->x_names);
-		}
-		if (gdata->x_regs)
-		{
-			XFREE(gdata->x_regs);
-		}
-		if (gdata->x_lens)
-		{
-			XFREE(gdata->x_lens);
-		}
-		XFREE(gdata);
+		/* Its strings are in the block of the text: see cque_setup_que() */
+		XFREE(qptr->gdata->q_regs);
+		XFREE(qptr->gdata->q_lens);
+		XFREE(qptr->gdata->x_names);
+		XFREE(qptr->gdata->x_regs);
+		XFREE(qptr->gdata->x_lens);
+		XFREE(qptr->gdata);
 	}
 
 	XFREE(qptr);
@@ -228,18 +188,3 @@ bool cque_remove_waitq(BQUE *qptr)
 	*pptr = qptr->next;
 	return true;
 }
-
-/**
- * @brief Clean up and free global register data (GDATA) structure.
- *
- * Frees all allocated memory in a GDATA structure including q-registers, x-registers,
- * and their associated length arrays. Handles NULL pointers gracefully at all levels.
- * Used during queue command execution to manage global register context cleanup.
- *
- * @param gdata Pointer to GDATA structure to free (may be NULL)
- *
- * @note Thread-safe: Yes (no side effects beyond deallocation)
- * @note Sets gdata pointer to NULL after cleanup (caller responsibility)
- * @attention Does not set input pointer to NULL - caller must handle
- */
-/* _cque_free_gdata moved to queue_exec.c as an internal helper */

@@ -483,43 +483,7 @@ eval_expression_string(buff, bufc, i, player, cause, ((ufp->flags & FN_NO_EVAL) 
 
 if (ufp->flags & FN_NOREGS)
 {
-if (mushstate.rdata)
-{
-for (int z = 0; z < mushstate.rdata->q_alloc; z++)
-{
-if (mushstate.rdata->q_regs[z])
-XFREE(mushstate.rdata->q_regs[z]);
-}
-for (int z = 0; z < mushstate.rdata->xr_alloc; z++)
-{
-if (mushstate.rdata->x_names[z])
-XFREE(mushstate.rdata->x_names[z]);
-if (mushstate.rdata->x_regs[z])
-XFREE(mushstate.rdata->x_regs[z]);
-}
-
-if (mushstate.rdata->q_regs)
-{
-XFREE(mushstate.rdata->q_regs);
-}
-if (mushstate.rdata->q_lens)
-{
-XFREE(mushstate.rdata->q_lens);
-}
-if (mushstate.rdata->x_names)
-{
-XFREE(mushstate.rdata->x_names);
-}
-if (mushstate.rdata->x_regs)
-{
-XFREE(mushstate.rdata->x_regs);
-}
-if (mushstate.rdata->x_lens)
-{
-XFREE(mushstate.rdata->x_lens);
-}
-XFREE(mushstate.rdata);
-}
+free_gdata(mushstate.rdata);
 
 mushstate.rdata = preserve;
 }
