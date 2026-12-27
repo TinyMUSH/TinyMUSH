@@ -11,7 +11,7 @@
  * This module handles the core command execution pipeline: table initialization,
  * argument parsing, call sequence dispatch, and hook invocation. It contains no
  * permission-related functions (see command_access.c) or administrative reporting
- * (see command_admin.c).
+ * (see command_list_settings.c).
  *
  */
 

@@ -103,8 +103,20 @@ GOD_PASSWORD = "potrzebie"
 TIMEOUT = 20
 # Last line of WHO: "2 Players logged in, 3 record, no maximum."
 WHO_END = b" logged in, "
-# Running a file fails while another thread is still writing its copy.
-COPY_LOCK = threading.Lock()
+# Running a file fails while another process has it open for writing. A process that starts during a copy
+# receives the open file of this copy, until it runs its program: no process starts during a copy.
+COPY_LOCK = threading.RLock()
+
+
+class LockedPopen(subprocess.Popen):
+    """All the processes of the tests start with this class, also those of subprocess.run()."""
+
+    def __init__(self, *args, **options):
+        with COPY_LOCK:
+            super().__init__(*args, **options)
+
+
+subprocess.Popen = LockedPopen
 
 
 class Failure(Exception):
@@ -150,7 +162,7 @@ class Server:
         env["ASAN_OPTIONS"] = f"detect_leaks=0:log_path={self.dir}/asan"
         env.update(self.env)
 
-        with COPY_LOCK, open(os.path.join(self.dir, "output.log"), "ab") as out:
+        with open(os.path.join(self.dir, "output.log"), "ab") as out:
             self.process = subprocess.Popen(
                 ["./netmush", "-d", *args, self.config],
                 cwd=self.dir, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
@@ -1722,13 +1734,14 @@ def test_raw_memory(new_server, checks):
         wizard.run(f"&MEMORY_{number} me=[repeat(x,{number * 50})]")
 
     text = wizard.run("@list raw_memory").replace("\r", "")
-    lines = re.findall(r"^(.{15}) +(\d+) (.{19}) (.{20}) +(\d+) +([\d.]+)([KM]?)$", text, re.M)
+    lines = re.findall(r"^(\S+) +(\d+) (.{19}) (.{20}) +(\d+) +([\d.]+)([KM]?)$", text, re.M)
     places = [(file.rstrip(), int(line), function.rstrip(), name.rstrip()) for file, line, function, name, *_ in lines]
     count, tags, size, unit = re.search(r"Total: (\d+) raw allocations in (\d+) unique tags, ([\d.]+)([KM]?) bytes", text).groups()
     units = {"": 1, "K": 1024, "M": 1048576}
     found = sum(float(line[5]) * units[line[6]] for line in lines)
     checks.check("the list has many places", len(lines) > 50, text[:1000])
     checks.check("each place has one line", len(set(places)) == len(places) == int(tags), f"{len(set(places))} {len(places)} {tags}")
+    checks.check("the names of the files are whole", all(re.fullmatch(r"\w+\.[ch]", place[0]) for place in places), str([place[0] for place in places if "." not in place[0]][:5]))
     checks.check("the places are in order", places == sorted(places), str(places)[:1000])
     checks.check("the numbers of blocks add up", sum(int(line[4]) for line in lines) == int(count), count)
     checks.check("the sizes add up", abs(found - float(size) * units[unit]) < 0.02 * found, f"{found} {size}{unit}")

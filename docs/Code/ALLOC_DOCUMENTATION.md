@@ -1,6 +1,6 @@
 # Memory and Strings
 
-The server allocates memory and writes strings through the macros of `src/netmush/macros.h`. The code behind them is in `src/netmush/alloc.c`. They record each block, detect writes past its end, and limit what the string functions write.
+The server allocates memory and writes strings through the macros of `src/netmush/macros.h`. The code behind them is in `src/netmush/core_alloc.c`. They record each block, detect writes past its end, and limit what the string functions write.
 
 ## Summary
 

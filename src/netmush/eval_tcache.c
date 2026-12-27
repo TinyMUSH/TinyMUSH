@@ -17,8 +17,8 @@
  *  - _eval_tcache_finish() – flush the cache to the traced player and free it
  *
  * The three _eval_tcache_* helpers are module-internal: they are called only
- * from eval_expression_string() in eval.c. They are not declared in
- * prototypes.h but are declared extern in eval.c where they are used.
+ * from eval_expression_string() in eval_main.c. They are not declared in
+ * prototypes.h but are declared extern in eval_main.c where they are used.
  */
 
 #include "config.h"

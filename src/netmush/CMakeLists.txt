@@ -14,21 +14,39 @@ endif()
 
 # Base source files
 set(NETMUSH_SOURCES
-    alloc.c ansi.c ansi_color.c ansi_mushcode.c ansi_parse.c ansi_sequence.c ansi.h api.c 
-    boolexp.c boolexp_parse.c
-    bsd_connection.c bsd_dns.c bsd_io.c bsd.c bsd_signals.c bsd_socket.c 
-    command_core.c command_access.c command_hooks.c command_admin.c command_conf.c command_list.c command_stats.c 
-    conf_core.c conf_data.c conf.c conf_modules.c constants.h 
-    cque.c cque_entry.c cque_halt.c cque_notify.c cque_wait.c cque_exec.c cque_queue.c 
-    create.c create_destroy.c create_object.c db_attributes.c db_attr_list.c db_attr_names.c db_filehelpers.c db_flatfile.c db_flatfile4.c db_boolexp.c db_module.c db_records.c db_upgrade.c db_fwdlist.c 
-    db_objects.c db_admin.c db_restart.c db_values.c db_zone.c db_propdir.c db_serialization.c eval.c eval_gender.c eval_parse.c eval_regs.c eval_subst.c eval_tcache.c externs.h file_c.c flags.c fnhelper.c 
-    functions.c funext.c funiter.c funiter_apply.c funiter_compose.c funlist.c funlist_edit.c funlist_utils.c funlist_filter.c funlist_sort.c funlist_sets.c funlist_tables.c funlist_advanced.c funmath.c funmath_arith.c funmath_bitwise.c funmath_compare.c funmath_trig.c funmath_vector.c funmath_logic.c funmisc.c funmisc_action.c funmisc_time.c funobj.c funobj_locks.c funobj_flags.c funobj_attrs.c funobj_search.c funobj_speak.c 
-    funstring.c funstring_ansi.c funstring_crypto.c funstring_format.c funstring_border.c funstring_align.c funstring_search.c funstring_check.c funvars.c funvars_registers.c funvars_xvars.c funvars_struct_core.c funvars_struct_ops.c funvars_stacks.c funvars_regex.c funvars_grids.c game.c attr_match.c backup.c dbconvert.c dump.c notify.c help.c htab.c log.c login_thread.c look.c look_pretty.c look_scan.c look_content.c look_sweep.c look_decomp.c macros.h match.c 
-    mguests.c move.c nametabs.c netcommon.c net_login.c net_output.c net_site.c net_who.c object.c object_check.c object_utils.c olist.c player.c player_c.c 
-    powers.c predicates.c predicates_commands.c predicates_eval.c predicates_locate.c predicates_prog.c prototypes.h quota.c rob.c session.c set.c set_attr.c set_lock.c set_name.c set_owner.c speech.c 
-    string_util.c timer.c typedefs.h 
-    unparse.c vattr.c version.c walkdb.c walkdb_mark.c walkdb_search.c wild.c wiz.c
-    db_storage.c db_storage.h
+    ansi.h constants.h db_storage.h externs.h macros.h prototypes.h typedefs.h
+    core_alloc.c core_backup.c core_dump.c core_hashtable.c core_log.c core_main.c core_module_api.c
+    core_object_lists.c core_signals.c core_strings.c core_text_cache.c core_timer.c core_version.c
+    core_wildcard.c
+    conf_core.c conf_directives.c conf_file.c conf_modules.c conf_nametabs.c
+    net_connection.c net_descriptors.c net_dns.c net_guests.c net_io.c net_login.c net_login_thread.c
+    net_loop.c net_output.c net_session.c net_site.c net_socket.c net_who.c
+    ansi_color.c ansi_mushcode.c ansi_parse.c ansi_sequence.c ansi_terminal.c
+    db_admin.c db_attr_list.c db_attr_names.c db_attributes.c db_boolexp.c db_check.c db_convert.c db_files.c
+    db_flatfile3.c db_flatfile4.c db_fwdlist.c db_module.c db_objects.c db_propdir.c db_records.c db_restart.c
+    db_serialization.c db_storage.c db_upgrade.c db_user_attributes.c db_values.c db_zone.c
+    object_attr_match.c object_flags.c object_lifecycle.c object_locks.c object_locks_parse.c
+    object_locks_unparse.c object_match.c object_notify.c object_powers.c object_utils.c
+    player_cache.c player_main.c
+    eval_gender.c eval_main.c eval_parse.c eval_regs.c eval_subst.c eval_tcache.c
+    functions_external.c functions_helpers.c functions_iter.c functions_iter_apply.c functions_iter_compose.c
+    functions_list.c functions_list_advanced.c functions_list_edit.c functions_list_filter.c
+    functions_list_sets.c functions_list_sort.c functions_list_tables.c functions_list_utils.c functions_math.c
+    functions_math_arith.c functions_math_bitwise.c functions_math_compare.c functions_math_logic.c
+    functions_math_trig.c functions_math_vector.c functions_misc.c functions_misc_action.c
+    functions_misc_time.c functions_object.c functions_object_attrs.c functions_object_flags.c
+    functions_object_locks.c functions_object_search.c functions_object_speak.c functions_string.c
+    functions_string_align.c functions_string_ansi.c functions_string_border.c functions_string_check.c
+    functions_string_crypto.c functions_string_format.c functions_string_search.c functions_table.c
+    functions_vars.c functions_vars_grids.c functions_vars_regex.c functions_vars_registers.c
+    functions_vars_stacks.c functions_vars_struct_core.c functions_vars_struct_ops.c functions_vars_xvars.c
+    queue_entry.c queue_exec.c queue_halt.c queue_list.c queue_main.c queue_notify.c queue_wait.c
+    command_access.c command_conf.c command_core.c command_hooks.c command_list_names.c command_list_server.c
+    command_list_settings.c
+    cmd_create.c cmd_create_object.c cmd_decompile.c cmd_destroy.c cmd_examine.c cmd_help.c cmd_look.c
+    cmd_look_content.c cmd_look_pretty.c cmd_mark.c cmd_money.c cmd_move.c cmd_quota.c cmd_search.c cmd_set.c
+    cmd_set_attr.c cmd_set_lock.c cmd_set_name.c cmd_set_owner.c cmd_speech.c cmd_sweep.c cmd_wizard.c
+    predicates.c predicates_commands.c predicates_eval.c predicates_locate.c predicates_prog.c walkdb.c
 )
 
 # Add backend-specific source files

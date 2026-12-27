@@ -22,7 +22,7 @@
 #include "typedefs.h"
 #include "ansi.h"
 
-/* alloc.c */
+/* core_alloc.c */
 extern void *__xmalloc(size_t size, const char *file, int line, const char *function, const char *var);
 extern void *__xcalloc(size_t nmemb, size_t size, const char *file, int line, const char *function, const char *var);
 extern void *__xrealloc(void *ptr, size_t size, const char *file, int line, const char *function, const char *var);
@@ -62,7 +62,7 @@ extern size_t __xsafestrncat(char *dest, char **destp, const char *src, size_t n
 extern void __xsafeltos(char *dest, char **destp, long num, size_t size);
 extern char *__xrepeatchar(size_t size, char c);
 
-/* api.c */
+/* core_module_api.c */
 extern void register_api(char *module_name, char *api_name, API_FUNCTION *ftable);
 extern void *request_api_function(char *api_name, char *fn_name);
 extern void register_commands(CMDENT *cmdtab);
@@ -71,7 +71,7 @@ extern void register_functions(FUN *functab);
 extern void register_hashtables(MODHASHES *htab, MODHASHES *ntab);
 extern unsigned int register_dbtype(char *modname);
 
-/* boolexp.c */
+/* object_locks.c */
 extern BOOLEXP *boolexp_alloc(void);
 extern void boolexp_free(BOOLEXP *b);
 extern bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b);
@@ -79,7 +79,7 @@ extern bool boolexp_eval_atr(dbref player, dbref thing, dbref from, char *key);
 extern const char *skip_whitespace(const char *pBuf);
 extern BOOLEXP *boolexp_parse(dbref player, const char *buf, bool internal);
 
-/* bsd.c */
+/* net_loop.c */
 extern void bsd_main_event_loop(int port);
 extern char *bsd_conn_reason_string(int reason);
 extern char *bsd_conn_message_string(int reason);
@@ -99,7 +99,7 @@ extern void bsd_dns_request(struct in_addr ip);
 extern char *bsd_dns_answer(struct in_addr *ip);
 extern void bsd_dns_start(void);
 
-/* session.c */
+/* net_session.c */
 extern void login_thread_start(void);
 extern bool login_must_wait(DESC *d, const char *command);
 extern void login_forget(DESC *d);
@@ -128,13 +128,13 @@ extern void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref caus
 extern char *process_command(dbref player, dbref cause, int interactive, char *command, char *args[], int nargs);
 extern void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int nargs, BQUE *qent);
 
-/* command_admin.c */
+/* command_list_settings.c */
 extern void list_df_flags(dbref player);
 extern void list_costs(dbref player);
 extern void list_params(dbref player);
 extern void do_list(dbref player, dbref cause, int extra, char *arg);
 
-/* command_list.c */
+/* command_list_names.c */
 extern void list_cmdtable(dbref player);
 extern void list_attrtable(dbref player);
 extern void helper_list_cmdaccess(dbref player, CMDENT *ctab);
@@ -151,7 +151,7 @@ extern int cf_attr_access(int *vp, char *str, long extra, dbref player, char *cm
 extern int cf_attr_type(int *vp, char *str, long extra, dbref player, char *cmd);
 extern int cf_cmd_alias(int *vp, char *str, long extra, dbref player, char *cmd);
 
-/* command_stats.c */
+/* command_list_server.c */
 extern void list_hashstat(dbref player, const char *tab_name, HASHTAB *htab);
 extern void list_hashstats(dbref player);
 extern void list_textfiles(dbref player);
@@ -194,7 +194,7 @@ extern void list_options(dbref player);
 extern void *dlopen_format(const char *filename, ...) PRINTF_FORMAT(1, 2);
 extern void *dlsym_format(void *place, const char *symbol, ...) PRINTF_FORMAT(2, 3);
 
-/* cque.c */
+/* queue_main.c */
 extern void cque_delete_qentry(BQUE *qptr);
 extern int cque_add_to(dbref doer, dbref player, int am, int attrnum);
 extern void cque_give_que(BQUE *tmp);
@@ -217,22 +217,22 @@ extern void cque_show_que(dbref player, int key, BQUE *queue, int *qtot, int *qe
 extern void cque_do_ps(dbref player, dbref cause, int key, char *target);
 extern void cque_do_queue(dbref player, dbref cause, int key, char *arg);
 
-/* create.c */
+/* cmd_create.c */
 extern void create_do_open(dbref player, dbref cause, int key, char *direction, char *links[], int nlinks);
 extern void create_do_link(dbref player, dbref cause, int key, char *what, char *where);
 extern void create_do_dig(dbref player, dbref cause, int key, char *name, char *args[], int nargs);
 extern void create_do_clone(dbref player, dbref cause, int key, char *name, char *arg2);
 
-/* create_object.c */
+/* cmd_create_object.c */
 extern void create_do_parent(dbref player, dbref cause, int key, char *tname, char *pname);
 extern void create_do_create(dbref player, dbref cause, int key, char *name, char *coststr);
 extern void create_do_pcreate(dbref player, dbref cause, int key, char *name, char *pass);
 
-/* create_destroy.c */
+/* cmd_destroy.c */
 extern bool create_destroyable(dbref victim);
 extern void create_do_destroy(dbref player, dbref cause, int key, char *what);
 
-/* db_filehelpers.c */
+/* db_files.c */
 extern void tf_xclose(FILE *fd);
 extern int tf_fiddle(int tfd);
 extern int tf_xopen(char *fname, int mode);
@@ -351,7 +351,7 @@ extern void atr_push(void);
 extern void atr_pop(void);
 extern int atr_head(dbref thing, char **attrp);
 
-/* db_flatfile.c */
+/* db_flatfile3.c */
 extern bool get_list(FILE *f, dbref i, int new_strings);
 extern dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags);
 extern int db_write_object_out(FILE *f, dbref i, int db_format, int flags, int *n_atrt);
@@ -395,7 +395,7 @@ extern void db_module_keep_damaged(const char *modname);
 extern void db_module_save_changes(void);
 extern void db_module_write(MODULE *mp, void (*writer)(FILE *));
 
-/* eval.c */
+/* eval_main.c */
 extern char *parse_to(char **dstr, char delim, int eval);
 extern char *parse_arglist(dbref player, dbref caller, dbref cause, char *dstr, char delim, int eval, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern int get_gender(dbref player);
@@ -406,7 +406,7 @@ extern void free_gdata(GDATA *gdata);
 extern GDATA *save_global_regs(const char *funcname);
 extern void restore_global_regs(const char *funcname, GDATA *preserve);
 
-/* file_c.c */
+/* core_text_cache.c */
 extern void do_list_file(dbref player, dbref cause, int extra, char *arg);
 extern FBLOCK *fcache_fill(FBLOCK *fp, char ch);
 extern int fcache_read(FBLOCK **cp, char *filename);
@@ -416,7 +416,7 @@ extern void fcache_send(dbref player, int num);
 extern void fcache_load(dbref player);
 extern void fcache_init(void);
 
-/* flags.c */
+/* object_flags.c */
 extern int fh_any(dbref target, dbref player, FLAG flag, int fflags, int reset);
 extern int fh_god(dbref target, dbref player, FLAG flag, int fflags, int reset);
 extern int fh_wiz(dbref target, dbref player, FLAG flag, int fflags, int reset);
@@ -445,7 +445,7 @@ extern int cf_flag_name(int *vp, char *str, long extra, dbref player, char *cmd)
 extern int convert_flags(dbref player, char *flaglist, FLAGSET *fset, FLAG *p_type);
 extern void decompile_flags(dbref player, dbref thing, char *thingname);
 
-/* fnhelper.c */
+/* functions_helpers.c */
 extern char *trim_space_sep(char *str, const Delim *sep);
 extern char *next_token(char *str, const Delim *sep);
 extern char *split_token(char **sp, const Delim *sep);
@@ -465,7 +465,7 @@ extern uint32_t pcg32_random_r(pcg32_random_t *rng);
 extern uint32_t pcg32_boundedrand_r(pcg32_random_t *rng, uint32_t bound);
 extern void rng_global_init(void);
 
-/* functions.c */
+/* functions_table.c */
 extern void init_functab(void);
 extern void do_function(dbref player, dbref cause, int key, char *fname, char *target);
 extern void list_functable(dbref player);
@@ -473,7 +473,7 @@ extern void helper_list_funcaccess(dbref player, FUN *fp);
 extern void list_funcaccess(dbref player);
 extern int cf_func_access(int *vp, char *str, long extra, dbref player, char *cmd);
 
-/* funext.c */
+/* functions_external.c */
 extern void fun_config(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_lwho(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_ports(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -488,7 +488,7 @@ extern bool escaped_chars(unsigned char ch);
 extern void fun_url_escape(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_url_unescape(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
-/* funiter.c */
+/* functions_iter.c */
 extern void perform_loop(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void perform_iter(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_ilev(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -505,7 +505,7 @@ extern void fun_foreach(char *buff, char **bufc, dbref player, dbref caller, dbr
 extern void fun_munge(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_while(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
-/* funlist.c */
+/* functions_list.c */
 extern int autodetect_list(char *ptrs[], int nitems);
 extern int get_list_type(char *fargs[], int nfargs, int type_pos, char *ptrs[], int nitems);
 extern int validate_list_args(const char *func_name, char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs, int min_args, int max_args, int delim_pos, int delim_flags, Delim *isep);
@@ -556,7 +556,7 @@ extern void fun_choose(char *buff, char **bufc, dbref player, dbref caller, dbre
 extern void fun_group(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_tokens(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
-/* funmath.c */
+/* functions_math.c */
 extern unsigned int fp_check_weird(char *buff, char **bufc, long double result);
 extern void fval(char *buff, char **bufc, long double result, int precision);
 extern void fun_pi(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -615,7 +615,7 @@ extern bool cvtfun(int flag, char *str);
 extern void handle_logic(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void handle_listbool(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
-/* funmisc.c */
+/* functions_misc.c */
 extern void fun_switchall(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_switch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_case(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -663,7 +663,7 @@ extern void fun_set(char *buff, char **bufc, dbref player, dbref caller, dbref c
 extern void list_qpids(dbref player_targ, dbref obj_targ, BQUE *queue, char *buff, char **bufc, char *bb_p);
 extern void fun_ps(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
-/* funobj.c */
+/* functions_object.c */
 extern void fun_objid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_con(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_exit(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -732,7 +732,7 @@ extern void fun_lastcreate(char *buff, char **bufc, dbref player, dbref caller, 
 extern void transform_say(dbref speaker, char *sname, char *str, int key, char *say_str, char *trans_str, char *empty_str, const Delim *open_sep, const Delim *close_sep, dbref player, dbref caller, dbref cause, char *buff, char **bufc);
 extern void fun_speak(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
-/* funstring.c */
+/* functions_string.c */
 extern void fun_isword(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_isalnum(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_isnum(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
@@ -798,7 +798,7 @@ extern void fun_alphamin(char *buff, char **bufc, dbref player, dbref caller, db
 extern void fun_valid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_beep(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
-/* funvars.c */
+/* functions_vars.c */
 extern char qidx_chartab(int ch);
 extern char qidx_str(int id);
 extern int set_register(const char *funcname, char *name, char *data);
@@ -870,7 +870,7 @@ extern void fun_gridsize(char *buff, char **bufc, dbref player, dbref caller, db
 extern void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
-/* game.c */
+/* core_main.c */
 extern pid_t isrunning(char *pidfile);
 extern int fileexist(char *file);
 extern void handlestartupflatfiles(int flag);
@@ -895,7 +895,7 @@ extern int dbconvert(int argc, char *argv[]);
 extern int main(int argc, char *argv[]);
 extern void init_rlimit(void);
 
-/* notify.c */
+/* object_notify.c */
 extern int check_filter(dbref object, dbref player, int filter, const char *msg);
 extern char *add_prefix(dbref object, dbref player, int prefix, const char *msg, const char *dflt);
 extern char *dflt_from_msg(dbref sender, dbref sendloc);
@@ -905,14 +905,14 @@ extern void notify_check(dbref target, dbref sender, int key, const char *format
 extern void notify_except(dbref loc, dbref player, dbref exception, int flags, const char *format, ...) PRINTF_FORMAT(5, 6);
 extern void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, const char *format, ...) PRINTF_FORMAT(6, 7);
 
-/* attr_match.c */
+/* object_attr_match.c */
 extern int regexp_match(char *pattern, char *str, int case_opt, char *args[], int nargs);
 extern int atr_match1(dbref thing, dbref parent, dbref player, char type, char *str, char *raw_str, int check_exclude, int hash_insert);
 extern int atr_match(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parents);
 extern int list_check(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parent, int *stop_status);
 extern int Hearer(dbref thing);
 
-/* backup.c */
+/* core_backup.c */
 extern char **add_array(char **b, char *s, int *i);
 extern char **add_array_with_cap(char **b, char *s, int *i, int *cap);
 extern int backup_copy(char *src, char *dst, int flag);
@@ -922,7 +922,7 @@ extern int backup_mush(dbref player, dbref cause, int key);
 extern void fork_and_backup(void);
 extern int copy_file(char *src, char *dst, int flag);
 
-/* dump.c */
+/* core_dump.c */
 extern void do_dump(dbref player, dbref cause, int key);
 extern void dump_database_internal(int dump_type);
 extern void dump_database(void);
@@ -930,13 +930,13 @@ extern void fork_and_dump(dbref player, dbref cause, int key);
 extern void call_all_modules_nocache(char *xfn);
 extern int load_game(void);
 
-/* dbconvert.c */
+/* db_convert.c */
 extern void info(int fmt, int flags, int ver);
 extern void recover_flatfile(char *flat);
 extern void dbconvert_remove(char *path);
 extern bool dbconvert_read(char *name, char *path, int *format, int *version, int *flags);
 
-/* help.c */
+/* cmd_help.c */
 extern int helpmkindx_dump_entries(FILE *wfp, long pos, help_indx_list *entries);
 extern int helpmkindx(dbref player, char *confcmd, char *helpfile);
 extern int helpindex_read(HASHTAB *htab, char *filename);
@@ -946,7 +946,7 @@ extern void help_write(dbref player, char *topic, HASHTAB *htab, char *filename,
 extern void help_helper(dbref player, int hf_num, int eval, char *topic, char *buff, char **bufc);
 extern void do_help(dbref player, dbref cause, int key, char *message);
 
-/* htab.c */
+/* core_hashtable.c */
 extern int hashval(char *str, int hashmask);
 extern int get_hashmask(int *size);
 extern void hashinit(HASHTAB *htab, int size, int flags);
@@ -972,7 +972,7 @@ extern void interp_nametab(dbref player, NAMETAB *ntab, int flagword, char *pref
 extern void listset_nametab(dbref player, NAMETAB *ntab, int flagword, bool list_if_none, char *format, ...) PRINTF_FORMAT(5, 6);
 extern int cf_ntab_access(int *vp, char *str, long extra, dbref player, char *cmd);
 
-/* log.c */
+/* core_log.c */
 extern char *logfile_init(char *filename);
 extern void logfile_move(char *oldfn, char *newfn);
 extern int log_command_key(dbref player);
@@ -989,7 +989,7 @@ extern const char *log_gettype(dbref thing);
 extern void do_logrotate(dbref player, dbref cause, int key);
 extern void logfile_close(void);
 
-/* look.c */
+/* cmd_look.c */
 extern int did_attr(dbref player, dbref thing, int what);
 extern void look_exits(dbref player, dbref loc, const char *exit_name);
 extern void look_contents(dbref player, dbref loc, const char *contents_name, int style);
@@ -1018,7 +1018,7 @@ extern void do_sweep(dbref player, dbref cause, int key, char *where);
 extern void do_decomp(dbref player, dbref cause, int key, char *name, char *qual);
 extern void show_vrml_url(dbref thing, dbref loc);
 
-/* match.c */
+/* object_match.c */
 extern void init_mstate(void);
 extern void promote_match(dbref what, int confidence);
 extern void munge_space_for_match(const char *name);
@@ -1050,12 +1050,12 @@ extern void restore_match_state(MSTATE *m_state);
 extern void init_match(dbref player, const char *name, int type);
 extern void init_match_check_keys(dbref player, const char *name, int type);
 
-/* mguests.c */
+/* net_guests.c */
 extern dbref create_guest(int num);
 extern void destroy_guest(dbref guest);
 extern char *make_guest(DESC *d);
 
-/* move.c */
+/* cmd_move.c */
 extern void process_leave_loc(dbref thing, dbref dest, dbref cause, int canhear, int hush);
 extern void process_enter_loc(dbref thing, dbref src, dbref cause, int canhear, int hush);
 extern void move_object(dbref thing, dbref dest);
@@ -1074,9 +1074,9 @@ extern void do_enter_internal(dbref player, dbref thing, int quiet);
 extern void do_enter(dbref player, dbref cause, int key, char *what);
 extern void do_leave(dbref player, dbref cause, int key);
 
-/* nametabs.c */
+/* conf_nametabs.c */
 
-/* netcommon.c */
+/* net_descriptors.c */
 extern struct timeval timeval_sub(struct timeval now, struct timeval then);
 extern int msec_diff(struct timeval now, struct timeval then);
 extern struct timeval msec_add(struct timeval t, int x);
@@ -1144,7 +1144,7 @@ extern unsigned int mask_to_prefix(unsigned int mask_num);
 extern void list_sites(dbref player, SITE *site_list, const char *header_txt, int stat_type, bool header, bool footer);
 extern void list_siteinfo(dbref player);
 
-/* object.c */
+/* object_lifecycle.c */
 extern void Log_pointer_err(dbref prior, dbref obj, dbref loc, dbref ref, const char *reftype, const char *errtype);
 extern void Log_header_err(dbref obj, dbref loc, dbref val, int is_object, const char *valtype, const char *errtype);
 extern void Log_simple_err(dbref obj, dbref loc, const char *errtype);
@@ -1172,7 +1172,7 @@ extern void check_loc_contents(dbref loc);
 extern void check_contents_chains(void);
 extern void do_dbck(dbref player, dbref cause, int key);
 
-/* player.c */
+/* player_main.c */
 extern void decrypt_logindata(char *atrbuf, LDATA *info);
 extern void encrypt_logindata(char *atrbuf, LDATA *info);
 extern void record_login(dbref player, int isgood, char *ldate, char *lhost, char *lusername);
@@ -1193,7 +1193,7 @@ extern void badname_remove(char *bad_name);
 extern int badname_check(char *bad_name);
 extern void badname_list(dbref player, const char *prefix);
 
-/* player_c.c */
+/* player_cache.c */
 extern void pcache_init(void);
 extern void pcache_reload1(dbref player, PCACHE *pp);
 extern PCACHE *pcache_find(dbref player);
@@ -1207,7 +1207,7 @@ extern int QueueMax(dbref player);
 extern int Pennies(dbref obj);
 extern void s_Pennies(dbref obj, int howfew);
 
-/* powers.c */
+/* object_powers.c */
 extern int ph_any(dbref target, dbref player, POWER power, int fpowers, int reset);
 extern int ph_god(dbref target, dbref player, POWER power, int fpowers, int reset);
 extern int ph_wiz(dbref target, dbref player, POWER power, int fpowers, int reset);
@@ -1275,7 +1275,7 @@ extern void do_include(dbref player, dbref cause, int key, char *object, char *a
 extern void do_redirect(dbref player, dbref cause, int key, char *from_name, char *to_name);
 extern void do_reference(dbref player, dbref cause, int key, char *ref_name, char *obj_name);
 
-/* quota.c */
+/* cmd_quota.c */
 extern void load_quota(int q_list[], dbref player, int qtype);
 extern void save_quota(int q_list[], dbref player, int qtype);
 extern void count_objquota(dbref player, int *aq, int *rq, int *eq, int *tq, int *pq);
@@ -1285,13 +1285,13 @@ extern void show_quota(dbref player, dbref victim);
 extern void show_quota_header(dbref player);
 extern void do_quota(dbref player, dbref cause, int key, char *arg1, char *arg2);
 
-/* rob.c */
+/* cmd_money.c */
 extern void do_kill(dbref player, dbref cause, int key, char *what, char *costchar);
 extern void give_thing(dbref giver, dbref recipient, int key, char *what);
 extern void give_money(dbref giver, dbref recipient, int key, int amount);
 extern void do_give(dbref player, dbref cause, int key, char *who, char *amnt);
 
-/* set.c */
+/* cmd_set.c */
 extern dbref match_controlled(dbref player, const char *name);
 extern dbref match_controlled_quiet(dbref player, const char *name);
 extern dbref match_affected(dbref player, const char *name);
@@ -1301,7 +1301,7 @@ extern void do_power(dbref player, dbref cause, int key, char *name, char *flag)
 extern void do_trigger(dbref player, dbref cause, int key, char *object, char *argv[], int nargs);
 extern void do_use(dbref player, dbref cause, int key, char *object);
 
-/* set_attr.c */
+/* cmd_set_attr.c */
 extern void set_attr_internal(dbref player, dbref thing, int attrnum, char *attrtext, int key, char *buff, char **bufc);
 extern void do_setattr(dbref player, dbref cause, int attrnum, char *name, char *attrtext);
 extern void do_cpattr(dbref player, dbref cause, int key, char *oldpair, char *newpair[], int nargs);
@@ -1313,20 +1313,20 @@ extern void do_edit(dbref player, dbref cause, int key, char *it, char *args[], 
 extern void do_wipe(dbref player, dbref cause, int key, char *it);
 extern void do_setvattr(dbref player, dbref cause, int key, char *arg1, char *arg2);
 
-/* set_name.c */
+/* cmd_set_name.c */
 extern void do_name(dbref player, dbref cause, int key, const char *name, char *newname);
 extern void set_player_aliases(dbref player, dbref target, char *oldalias, char *list, int aflags);
 extern void do_alias(dbref player, dbref cause, int key, char *name, char *alias);
 
-/* set_owner.c */
+/* cmd_set_owner.c */
 extern void do_chzone(dbref player, dbref cause, int key, const char *name, const char *newobj);
 extern void do_chown(dbref player, dbref cause, int key, char *name, char *newown);
 
-/* set_lock.c */
+/* cmd_set_lock.c */
 extern void do_lock(dbref player, dbref cause, int key, char *name, char *keytext);
 extern void do_unlock(dbref player, dbref cause, int key, char *name);
 
-/* speech.c */
+/* cmd_speech.c */
 extern int sp_ok(dbref player);
 extern void say_shout(int target, const char *prefix, int flags, dbref player, char *message);
 extern void do_think(dbref player, dbref cause, int key, char *message);
@@ -1341,7 +1341,7 @@ extern void whisper_pose(dbref player, dbref target, char *message);
 extern void do_pemit_list(dbref player, char *list, const char *message, int do_contents);
 extern void do_pemit(dbref player, dbref cause, int key, char *recipient, char *message);
 
-/* ansi.c */
+/* ansi_terminal.c */
 extern void level_ansi_stream(const char *s, bool ansi, bool xterm, bool truecolors, void (*flush_fn)(const char *, size_t, void *), void *ctx);
 extern char *ansi_transition_colorstate(const ColorState from, const ColorState to, ColorType type, bool no_default_bg);
 
@@ -1356,7 +1356,7 @@ extern bool ansi_apply_sequence(const char **ptr, ColorState *state);
 /* ansi_mushcode.c, the other functions about colors are in ansi.h */
 extern int mushcode_to_sgr(int ch);
 
-/* string_util.c */
+/* core_strings.c */
 extern const char *safe_strerror(int errnum);
 extern int safe_gettimeofday(struct timeval *tv);
 extern char *upcasestr(char *s);
@@ -1373,7 +1373,7 @@ extern int matches_exit_from_list(char *exit_list, char *pattern);
 extern char *ltos(long num);
 extern char *repeatchar(int count, char ch);
 
-/* timer.c */
+/* core_timer.c */
 extern void check_cron(void);
 extern char *parse_cronlist(dbref player, unsigned char *bits, int low, int high, char *bufp);
 extern int call_cron(dbref player, dbref thing, int attrib, char *timestr);
@@ -1415,7 +1415,7 @@ extern void db_lock(void);
 extern void db_unlock(void);
 extern int db_sync_attributes(void);
 
-/* unparse.c */
+/* object_locks_unparse.c */
 extern char *unparse_object_quiet(dbref loc);
 extern void unparse_boolexp1(dbref player, BOOLEXP *b, char outer_type, int format, char *boolexp_buf, char **buftop);
 extern char *unparse_boolexp_quiet(dbref player, BOOLEXP *b);
@@ -1423,7 +1423,7 @@ extern char *unparse_boolexp(dbref player, BOOLEXP *b);
 extern char *unparse_boolexp_decompile(dbref player, BOOLEXP *b);
 extern char *unparse_boolexp_function(dbref player, BOOLEXP *b);
 
-/* vattr.c */
+/* db_user_attributes.c */
 extern void vattr_init(void);
 extern VATTR *vattr_find(char *name);
 extern VATTR *vattr_alloc(char *name, int flags);
@@ -1435,7 +1435,7 @@ extern VATTR *vattr_next(VATTR *vp);
 extern void fixcase(char *name);
 extern char *store_string(char *str);
 
-/* version.c */
+/* core_version.c */
 extern void do_version(dbref player, dbref cause, int extra);
 extern void init_version(void);
 extern void log_version(void);
@@ -1450,27 +1450,27 @@ extern void do_stats(dbref player, dbref cause, int key, char *name);
 extern int chown_all(dbref from_player, dbref to_player, dbref acting_player, int key);
 extern void do_chownall(dbref player, dbref cause, int key, char *from, char *to);
 
-/* walkdb_search.c */
+/* cmd_search.c */
 extern int search_setup(dbref player, char *searchfor, SEARCH *parm);
 extern void search_perform(dbref player, dbref cause, SEARCH *parm);
 extern void search_mark(dbref player, int key);
 extern void do_search(dbref player, dbref cause, int key, char *arg);
 
-/* walkdb_mark.c */
+/* cmd_mark.c */
 extern void er_mark_disabled(dbref player);
 extern void mark_place(dbref loc);
 extern void do_floaters(dbref player, dbref cause, int key, char *name);
 extern void do_markall(dbref player, dbref cause, int key);
 extern void do_apply_marked(dbref player, dbref cause, int key, char *command, char *cargs[], int ncargs);
 
-/* olist.c */
+/* core_object_lists.c */
 extern void olist_push(void);
 extern void olist_pop(void);
 extern void olist_add(dbref item);
 extern dbref olist_first(void);
 extern dbref olist_next(void);
 
-/* wild.c */
+/* core_wildcard.c */
 extern int check_literals(char *tstr, char *dstr);
 extern int real_quick_wild(char *tstr, char *dstr);
 extern int quick_wild(char *tstr, char *dstr);
@@ -1480,7 +1480,7 @@ extern int wild(char *tstr, char *dstr, char *args[], int nargs);
 extern int wild_match(char *tstr, char *dstr);
 extern int register_match(char *tstr, char *dstr, char *args[], int nargs);
 
-/* wiz.c */
+/* cmd_wizard.c */
 extern void do_teleport(dbref player, dbref cause, int key, char *arg1, char *arg2);
 extern void do_force_prefixed(dbref player, dbref cause, int key, char *command, char *args[], int nargs);
 extern void do_force(dbref player, dbref cause, int key, char *what, char *command, char *args[], int nargs);

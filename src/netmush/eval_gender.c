@@ -18,7 +18,7 @@
  *  - _eval_gender_emit_pronoun() – write the appropriate pronoun string for a
  *                                  given substitution code and cause dbref.
  *                                  Module-internal: called only from
- *                                  eval_expression_string() in eval.c.
+ *                                  eval_expression_string() in eval_main.c.
  */
 
 #include "config.h"
@@ -101,7 +101,7 @@ int get_gender(dbref player)
  *
  * Uses the pronoun_table lookup table instead of nested switches for O(1)
  * performance with better cache locality. Centralizes gender lookup and
- * output logic. Called only from eval_expression_string() in eval.c.
+ * output logic. Called only from eval_expression_string() in eval_main.c.
  *
  * @param code    Pronoun code ('o', 'p', 's', 'a' – case insensitive)
  * @param gender  Pointer to cached gender (lazy-loaded from cause if < 0)

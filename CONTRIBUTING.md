@@ -174,7 +174,22 @@ The code is C17. It compiles without a new warning.
 ### Files and Functions
 
 - Give each file one role. Around 1000 lines, look for a way to split it, unless it is a table.
-- Name the files `<module>_<component>.c`, such as `eval_parse.c`, and add them to `src/netmush/CMakeLists.txt`.
+- Name the files `<prefix>_<component>.c`, such as `eval_parse.c`, and add them to `src/netmush/CMakeLists.txt`. The prefixes are:
+
+  | Prefix | Content |
+  |---|---|
+  | `core_` | start and stop, timer, log, signals, memory, hash tables, strings, backups |
+  | `conf_` | configuration, loading of the modules, tables of names |
+  | `net_` | connections, input and output, login, `WHO` |
+  | `ansi_` | colors |
+  | `db_` | database, attributes, flatfiles, checks |
+  | `object_`, `player_` | flags, powers, locks, names, messages to objects; players |
+  | `eval_` | evaluation of expressions |
+  | `functions_` | softcode functions, by family: `functions_list_sort.c` |
+  | `queue_` | queue of commands |
+  | `command_` | how commands work: parsing, permissions, hooks, `@list` |
+  | `cmd_` | the commands themselves: `cmd_look.c` |
+
 - Use `snake_case` for functions and variables, `UPPER_CASE` for macros. The functions of commands start with `do_`, those of softcode functions with `fun_`.
 - Declare the public functions in `prototypes.h`, the global variables in `externs.h`, the types in `typedefs.h`, the constants in `constants.h` and the macros in `macros.h`. Make everything else `static`.
 - Headers use `#pragma once`.

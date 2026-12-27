@@ -414,7 +414,7 @@ bool ansi_apply_sequence(const char **ptr, ColorState *state)
 /**
  * @brief Convert ANSI escape sequences to mushcode or strip ANSI codes using the new ANSI API.
  *
- * This mirrors translate_string() but relies solely on ansi.c helpers.
+ * This mirrors translate_string() but relies solely on ansi_terminal.c helpers.
  *
  * @param str Input string (not modified)
  * @param type When 1 converts to mushcode, when 0 strips ANSI
@@ -543,7 +543,7 @@ char *translate_string_ansi(const char *str, int type)
 }
 
 /**
- * @brief Remove ANSI escape codes using the ansi.c parser utilities.
+ * @brief Remove ANSI escape codes using the ansi_terminal.c parser utilities.
  *
  * Caller frees the returned buffer with XFREE().
  */
@@ -582,7 +582,7 @@ char *ansi_strip_ansi(const char *str)
 }
 
 /**
- * @brief Count visible characters ignoring ANSI escape sequences using ansi.c parser utilities.
+ * @brief Count visible characters ignoring ANSI escape sequences using ansi_terminal.c parser utilities.
  */
 int ansi_strip_ansi_len(const char *str)
 {
