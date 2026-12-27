@@ -7757,6 +7757,34 @@ def test_next_attribute(new_server, checks):
         checks.check(f"{name}: export of the copy", status == 0 and b"kept" in output, str(status))
 
 
+def test_circular_lists(new_server, checks):
+    """@dbck repairs contents lists that never end, or that name the objects of each other."""
+    server = new_server("circularlists")
+    client = god(server)
+
+    for name in ("Aa", "Bb", "Cc", "Bag", "Box", "Xx", "Yy"):
+        client.run(f"@create {name}")
+
+    for name in ("Aa", "Bb", "Cc"):
+        client.run(f"drop {name}")
+
+    # The list of the room is Cc, Bb, Aa, then #1. The bag names what is in the box, and the box what is in the bag.
+    for command in ("@fixdb/next #3=#4", "@fixdb/contents #5=#7", "@fixdb/contents #6=#8", "@fixdb/location #7=#6", "@fixdb/location #8=#5"):
+        client.run(command)
+
+    checks.check("answer of @dbck", "Done" in client.run("@dbck"))
+    log = read_file(os.path.join(server.dir, "logs", "netmush.log"))
+    checks.check("circular list in the log", "is already in the list" in log, log[-500:])
+    found = client.run("think <[setdiff(lcon(#0) [lcon(me)] [lcon(#5)] [lcon(#6)],)]>")
+    checks.check("every object is in one list", "<#1 #2 #3 #4 #5 #6 #7 #8>" in found, found)
+    found = client.run("think <[iter(#2 #3 #4 #5 #6 #7 #8,t(member(lcon(loc(##)),##)))]>")
+    checks.check("every object is where it says", "<1 1 1 1 1 1 1>" in found, found)
+    client.run("@dbck")
+    log = read_file(os.path.join(server.dir, "logs", "netmush.log"))[len(log):]
+    checks.check("nothing to repair again", "DAMAG" not in log, log)
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -7813,6 +7841,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "circularlists": test_circular_lists,
     "nextattribute": test_next_attribute,
     "savednames": test_saved_attribute_names,
     "sharedlogs": test_shared_logs,
