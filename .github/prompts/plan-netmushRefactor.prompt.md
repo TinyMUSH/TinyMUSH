@@ -200,6 +200,7 @@ The files stay in one directory. The start of a name says to which group a file 
    - `walkdb.c`: `cmd_stats.c`, and functions added to `cmd_flow.c` (`@dolist`), `cmd_search.c` (`@find`) and `cmd_set_owner.c` (`@chownall`)
    - `functions_object_locks.c` and `functions_object_search.c`: `functions_object_contents.c` (`lcon()`, `lexits()`, `entrances()`), and functions added to `functions_object.c` (`home()`, `money()`, `type()`, `hastype()`)
 3. **One header for each group: done** (branch `refactor/split-prototypes`). `prototypes.h` only includes the twelve `<prefix>_prototypes.h`, each of which can also be used alone. A short name such as `db.h` was avoided: Berkeley DB has the same. Each declaration is in the section of the file that has the function, checked with the compiled objects. 10 double declarations and 2 without a function are removed. The machine code does not change.
+   Also done (branch `refactor/flatfile-common`): `db_flatfile.c` has what is common to all the flatfile formats, `db_flatfile3.c` the old formats and `db_flatfile4.c` the present one. In the table below, the old `db_flatfile.c` is the whole code of that time.
 4. **To do: `static`** for the functions that only one file uses, and no module.
 
 `typedefs.h`, `constants.h` and `macros.h` stay as they are.
