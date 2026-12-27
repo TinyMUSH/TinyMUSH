@@ -1264,7 +1264,7 @@ void list_buftrace(dbref player)
 int __xsorttrace(const void *p1, const void *p2)
 {
 	const MEMTRACK *m1 = *(MEMTRACK *const *)p1, *m2 = *(MEMTRACK *const *)p2;
-	int r = strncmp(filename_only(m1->file), filename_only(m2->file), 15);
+	int r = strncmp(filename_only(m1->file), filename_only(m2->file), 28);
 
 	if (r == 0)
 	{
@@ -1295,8 +1295,8 @@ void list_rawmemory(dbref player)
 	size_t i = 0, j = 0;
 	char *s1 = NULL;
 
-	notify(player, "File              Line Function            Variable             Allocs    Bytes");
-	notify(player, "--------------- ------ ------------------- -------------------- ------ --------");
+	notify(player, "File                           Line Function            Variable             Allocs    Bytes");
+	notify(player, "---------------------------- ------ ------------------- -------------------- ------ --------");
 
 	if (mushstate.raw_allocs != NULL)
 	{
@@ -1328,7 +1328,7 @@ void list_rawmemory(dbref player)
 				u_tags++;
 				c_tags = 0;
 				c_total = 0;
-				s1 = XNASPRINTF("%-15.15s %6d %-19.19s %-20.20s", filename_only(t_array[i]->file), t_array[i]->line, t_array[i]->function, t_array[i]->var);
+				s1 = XNASPRINTF("%-28.28s %6d %-19.19s %-20.20s", filename_only(t_array[i]->file), t_array[i]->line, t_array[i]->function, t_array[i]->var);
 
 				// The same place in the code follows
 				for (j = i; j < n_tags && !__xsorttrace(&t_array[i], &t_array[j]); j++)
@@ -1341,15 +1341,15 @@ void list_rawmemory(dbref player)
 
 				if (c_total < 1024)
 				{
-					raw_notify(player, "%-63.63s %6ld %8ld", s1, c_tags, c_total);
+					raw_notify(player, "%-76.76s %6ld %8ld", s1, c_tags, c_total);
 				}
 				else if (c_total < 1048576)
 				{
-					raw_notify(player, "%-63.63s %6ld %7.2fK", s1, c_tags, (float)c_total / 1024.0);
+					raw_notify(player, "%-76.76s %6ld %7.2fK", s1, c_tags, (float)c_total / 1024.0);
 				}
 				else
 				{
-					raw_notify(player, "%-63.63s %6ld %7.2fM", s1, c_tags, (float)c_total / 1048576.0);
+					raw_notify(player, "%-76.76s %6ld %7.2fM", s1, c_tags, (float)c_total / 1048576.0);
 				}
 				free(s1);
 			}
@@ -1362,21 +1362,21 @@ void list_rawmemory(dbref player)
 			s1 = XNASPRINTF("%s:%s", mushstate.raw_allocs->function, mushstate.raw_allocs->var);
 			if (total < 1024)
 			{
-				raw_notify(player, "%-63.63s %6ld %8ld", s1, n_tags, total);
+				raw_notify(player, "%-76.76s %6ld %8ld", s1, n_tags, total);
 			}
 			else if (total < 1048576)
 			{
-				raw_notify(player, "%-63.63s %6ld %7.2fK", s1, n_tags, (float)total / 1024.0);
+				raw_notify(player, "%-76.76s %6ld %7.2fK", s1, n_tags, (float)total / 1024.0);
 			}
 			else
 			{
-				raw_notify(player, "%-63.63s %6ld %7.2fM", s1, n_tags, (float)total / 1048576.0);
+				raw_notify(player, "%-76.76s %6ld %7.2fM", s1, n_tags, (float)total / 1048576.0);
 			}
 			free(s1);
 		}
 	}
 
-	notify(player, "-------------------------------------------------------------------------------");
+	notify(player, "--------------------------------------------------------------------------------------------");
 	if (total < 1024)
 	{
 		raw_notify(player, "Total: %ld raw allocations in %ld unique tags, %ld bytes used.", n_tags, u_tags, total);

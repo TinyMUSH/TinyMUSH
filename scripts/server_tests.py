@@ -1734,13 +1734,14 @@ def test_raw_memory(new_server, checks):
         wizard.run(f"&MEMORY_{number} me=[repeat(x,{number * 50})]")
 
     text = wizard.run("@list raw_memory").replace("\r", "")
-    lines = re.findall(r"^(.{15}) +(\d+) (.{19}) (.{20}) +(\d+) +([\d.]+)([KM]?)$", text, re.M)
+    lines = re.findall(r"^(\S+) +(\d+) (.{19}) (.{20}) +(\d+) +([\d.]+)([KM]?)$", text, re.M)
     places = [(file.rstrip(), int(line), function.rstrip(), name.rstrip()) for file, line, function, name, *_ in lines]
     count, tags, size, unit = re.search(r"Total: (\d+) raw allocations in (\d+) unique tags, ([\d.]+)([KM]?) bytes", text).groups()
     units = {"": 1, "K": 1024, "M": 1048576}
     found = sum(float(line[5]) * units[line[6]] for line in lines)
     checks.check("the list has many places", len(lines) > 50, text[:1000])
     checks.check("each place has one line", len(set(places)) == len(places) == int(tags), f"{len(set(places))} {len(places)} {tags}")
+    checks.check("the names of the files are whole", all(re.fullmatch(r"\w+\.[ch]", place[0]) for place in places), str([place[0] for place in places if "." not in place[0]][:5]))
     checks.check("the places are in order", places == sorted(places), str(places)[:1000])
     checks.check("the numbers of blocks add up", sum(int(line[4]) for line in lines) == int(count), count)
     checks.check("the sizes add up", abs(found - float(size) * units[unit]) < 0.02 * found, f"{found} {size}{unit}")
