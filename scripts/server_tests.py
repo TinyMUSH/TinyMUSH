@@ -7885,6 +7885,40 @@ def test_zone_loops(new_server, checks):
     client.close()
 
 
+def test_damaged_record(new_server, checks):
+    """The record of an object whose sizes are wrong is ignored: the server does not read outside of it."""
+    server = new_server("damagedrecord")
+    client = god(server)
+    client.run("@create Box")
+    client.run("&note Box=RECORD" + "x" * 50)
+    client.run("&note me=kept")
+    client.close()
+    server.stop()
+    path = os.path.join(server.dir, "db", "netmush.db")
+    path = path if os.path.isfile(path) else os.path.join(path + ".lmdb", "data.mdb")
+
+    with open(path, "rb") as f:
+        data = bytearray(f.read())
+
+    # The size and the number of an attribute are before its text
+    places = [found.start() for found in re.finditer(b"RECORD", bytes(data))]
+    checks.check("text in the database", len(places) > 0)
+
+    for place in places:
+        data[place - 8:place - 4] = (500000).to_bytes(4, sys.byteorder)
+
+    with open(path, "wb") as f:
+        f.write(data)
+
+    server.start()
+    client = god(server)
+    found = client.run("think <[get(#2/note)]|[get(me/note)]>")
+    checks.check("only this object is lost", "<|kept>" in found, found)
+    log = read_file(os.path.join(server.dir, "logs", "netmush.log"))
+    checks.check("in the log", "The attributes of object #2 are damaged" in log, log[-500:])
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -7941,6 +7975,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "damagedrecord": test_damaged_record,
     "zoneloops": test_zone_loops,
     "clonedlists": test_cloned_lists,
     "flatfileerrors": test_flatfile_errors,

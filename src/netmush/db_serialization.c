@@ -30,144 +30,97 @@
 #include <string.h>
 #include <limits.h>
 
-/* Take a chunk of data which contains an object, and parse it into an
- * object structure. */
+/* And something to free all the goo on an Obj, as well as the Obj.*/
 
-static UDB_OBJECT *unroll_obj(char *data)
+static void objfree(UDB_OBJECT *o)
 {
-    int i, j;
-    UDB_OBJECT *o;
+    int i;
     UDB_ATTRIB *a;
-    char *dptr;
-    dptr = data;
 
-    /*
-     * Get a new Obj struct
-     */
-
-    if ((o = (UDB_OBJECT *)XMALLOC(sizeof(UDB_OBJECT), "o")) == NULL)
-    {
-        return (NULL);
-    }
-
-    /*
-     * Read in the header
-     */
-
-    if (XMEMCPY((void *)&(o->name), (void *)dptr, sizeof(unsigned int)) == NULL)
+    if (!o->atrs)
     {
         XFREE(o);
-        return (NULL);
+        return;
     }
 
-    dptr += sizeof(unsigned int);
+    a = o->atrs;
 
-    if (XMEMCPY((void *)&i, (void *)dptr, sizeof(int)) == NULL)
-    {
-        XFREE(o);
-        return (NULL);
-    }
-
-    dptr += sizeof(int);
-    o->at_count = i;
-
-    if ((i < 0) || (i > (INT_MAX / (int)sizeof(UDB_ATTRIB))))
-    {
-        XFREE(o);
-        return (NULL);
-    }
-
-    /*
-     * Now get an array of Attrs
-     */
-    a = o->atrs = i ? (UDB_ATTRIB *)XMALLOC(i * sizeof(UDB_ATTRIB), "o->atrs") : NULL;
-
-    if (i && !o->atrs)
-    {
-        XFREE(o);
-        return (NULL);
-    }
-
-    /*
-     * Now go get the attrs, one at a time.
-     */
-
-    for (j = 0; j < i;)
-    {
-        /*
-         * Attribute size
-         */
-        if (XMEMCPY((void *)&(a[j].size), (void *)dptr, sizeof(int)) == NULL)
-        {
-            goto bail;
-        }
-
-        dptr += sizeof(int);
-
-        if (a[j].size <= 0)
-        {
-            goto bail;
-        }
-
-        /*
-         * Attribute number
-         */
-
-        if (XMEMCPY((void *)&(a[j].attrnum), (void *)dptr, sizeof(int)) == NULL)
-        {
-            goto bail;
-        }
-
-        dptr += sizeof(int);
-
-        /*
-         * get some memory for the data
-         */
-
-        if ((a[j].data = (char *)XMALLOC(a[j].size, "a[j].data")) == NULL)
-        {
-            goto bail;
-        }
-
-        /*
-         * Preincrement j, so we know how many to free if this next
-         * * bit fails.
-         */
-        j++;
-
-        /*
-         * Now get the data
-         */
-
-        if (XMEMCPY((void *)a[j - 1].data, (void *)dptr, a[j - 1].size) == NULL)
-        {
-            goto bail;
-        }
-
-        dptr += a[j - 1].size;
-    }
-
-    /*
-     * Should be all done...
-     */
-    o->dirty = 0;
-    return (o);
-    /*
-     * Oh shit. We gotta free up all these little bits of memory.
-     */
-bail:
-    /*
-     * j points one attribute *beyond* what we need to free up
-     */
-
-    for (i = 0; i < j; i++)
+    for (i = 0; i < o->at_count; i++)
     {
         XFREE(a[i].data);
     }
 
     XFREE(a);
     XFREE(o);
-    return (NULL);
+}
+
+/**
+ * @brief Read the record of an object
+ *
+ * @param data Record
+ * @param size Size of the record
+ * @return UDB_OBJECT*, or NULL if the record is damaged
+ */
+static UDB_OBJECT *unroll_obj(const char *data, int size)
+{
+    UDB_OBJECT *o = NULL;
+    unsigned int name = 0;
+    int count = 0, left = size - OBJ_HEADER_SIZE;
+
+    if (left < 0)
+    {
+        return NULL;
+    }
+
+    XMEMCPY(&name, data, sizeof(unsigned int));
+    XMEMCPY(&count, data + sizeof(unsigned int), sizeof(int));
+    data += OBJ_HEADER_SIZE;
+
+    if (count < 0 || count > left / (int)ATTR_HEADER_SIZE)
+    {
+        return NULL;
+    }
+
+    o = (UDB_OBJECT *)XMALLOC(sizeof(UDB_OBJECT), "o");
+    o->name = name;
+    o->dirty = 0;
+    o->at_count = 0;
+    o->atrs = count ? (UDB_ATTRIB *)XMALLOC(count * sizeof(UDB_ATTRIB), "o->atrs") : NULL;
+
+    while (o->at_count < count)
+    {
+        UDB_ATTRIB *a = &o->atrs[o->at_count];
+
+        /* The sizes come from the disk: each text must be inside of the record, and complete */
+        if (left < (int)ATTR_HEADER_SIZE)
+        {
+            break;
+        }
+
+        XMEMCPY(&a->size, data, sizeof(int));
+        XMEMCPY(&a->attrnum, data + sizeof(int), sizeof(int));
+        data += ATTR_HEADER_SIZE;
+        left -= ATTR_HEADER_SIZE;
+
+        if (a->size <= 0 || a->size > left || data[a->size - 1] != '\0')
+        {
+            break;
+        }
+
+        a->data = (char *)XMALLOC(a->size, "a->data");
+        XMEMCPY(a->data, data, a->size);
+        data += a->size;
+        left -= a->size;
+        o->at_count++;
+    }
+
+    if (o->at_count < count)
+    {
+        objfree(o);
+        return NULL;
+    }
+
+    return o;
 }
 
 /* Rollup an object structure into a single buffer for a write to disk. */
@@ -260,30 +213,6 @@ int obj_siz(UDB_OBJECT *o)
     }
 
     return (siz);
-}
-
-/* And something to free all the goo on an Obj, as well as the Obj.*/
-
-static void objfree(UDB_OBJECT *o)
-{
-    int i;
-    UDB_ATTRIB *a;
-
-    if (!o->atrs)
-    {
-        XFREE(o);
-        return;
-    }
-
-    a = o->atrs;
-
-    for (i = 0; i < o->at_count; i++)
-    {
-        XFREE(a[i].data);
-    }
-
-    XFREE(a);
-    XFREE(o);
 }
 
 /* Routines to manipulate attributes within the object structure */
@@ -439,7 +368,7 @@ static UDB_OBJECT *read_obj(unsigned int obj)
 
     if (data.dptr)
     {
-        object = unroll_obj(data.dptr);
+        object = unroll_obj(data.dptr, data.dsize);
         XFREE(data.dptr);
 
         if (!object)
