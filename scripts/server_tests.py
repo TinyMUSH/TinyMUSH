@@ -7600,6 +7600,22 @@ def test_emit_to_new(new_server, checks):
     checks.check("each object hears once", answer.count("once") == 1, repr(answer[-100:]))
 
 
+def test_other_destinations(new_server, checks):
+    """The location of an exit or of a room is a destination, which may be home."""
+    server = new_server("destinations")
+    client = god(server)
+    client.run("@open Homeward")
+    client.run("@link Homeward=home")
+    client.run("@open Elsewhere")
+    client.run("@link Elsewhere=variable")
+    client.run("@oemit Homeward=hello")
+    client.run("@oemit Elsewhere=hello")
+    room = re.search(r"number (\d+)", client.run("@dig Source")).group(1)
+    client.run(f"@force/now #{room}=@dig/teleport Target")
+    answer = client.run(f"think <[loc(#{room})]><[name(#{int(room) + 1})]><[lcon(#{int(room) + 1})]>")
+    checks.check("a room does not move", "<#-1><Target><>" in answer, repr(answer[:80]))
+
+
 TESTS = {
     "escapes": test_escapes,
     "colornumbers": test_color_numbers,
@@ -7640,6 +7656,7 @@ TESTS = {
     "reusednumbers": test_reused_numbers,
     "crowdedroom": test_crowded_room,
     "emittonew": test_emit_to_new,
+    "destinations": test_other_destinations,
     "sharedlogs": test_shared_logs,
     "manyincludes": test_many_includes,
     "crashrecovery": test_crash_recovery,

@@ -635,7 +635,8 @@ void create_do_dig(dbref player, dbref cause, int key, char *name, char *args[],
         XFREE(s);
     }
 
-    if (key == DIG_TELEPORT)
+    /* The location of a room or of an exit is a destination: they stay where they are */
+    if ((key == DIG_TELEPORT) && Has_location(player))
     {
         (void)move_via_teleport(player, room, cause, 0);
     }
@@ -887,6 +888,10 @@ void create_do_clone(dbref player, dbref cause, int key, char *name, char *arg2)
         s_Flags2(clone, Flags2(thing) & ~mushconf.stripped_flags.word2);
         s_Flags3(clone, Flags3(thing) & ~mushconf.stripped_flags.word3);
     }
+
+    /* These describe the original, not the copy */
+    s_Flags(clone, Flags(clone) & ~GOING);
+    s_Flags3(clone, Flags3(clone) & ~HAS_REDIRECT);
 
     /* Notify creator of successful cloning */
     if (!Quiet(player))
