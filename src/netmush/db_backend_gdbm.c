@@ -38,6 +38,7 @@
 static char *gdbm_dbfile = DEFAULT_DBMCHUNKFILE;
 static int gdbm_db_initted = 0;
 static GDBM_FILE gdbm_dbp = (GDBM_FILE)0;
+static char *gdbm_replaced = NULL; /* File that the open one replaces at the next commit, or NULL */
 
 static void mushgdbm_error_handler(const char *msg)
 {
@@ -105,9 +106,15 @@ static int gdbm_init(void)
         tmpfile = XSTRDUP(gdbm_dbfile, "tmpfile");
     }
 
+    if (gdbm_replaced)
+    {
+        XFREE(tmpfile);
+        tmpfile = XASPRINTF("tmpfile", "%s.new", gdbm_replaced);
+    }
+
     log_write(LOG_ALWAYS, "DB", "INFO", "GDBM: opening %s", tmpfile);
 
-    if ((gdbm_dbp = gdbm_open(tmpfile, mushstate.db_block_size, GDBM_WRCREAT | GDBM_SYNC | GDBM_NOLOCK, 0600, mushgdbm_error_handler)) == (GDBM_FILE)0)
+    if ((gdbm_dbp = gdbm_open(tmpfile, mushstate.db_block_size, (gdbm_replaced ? GDBM_NEWDB : GDBM_WRCREAT) | GDBM_SYNC | GDBM_NOLOCK, 0600, mushgdbm_error_handler)) == (GDBM_FILE)0)
     {
         log_write(LOG_ALWAYS, "DB", "WARN", "gdbm_init: cannot open %s. GDBM Error %s", tmpfile, gdbm_strerror(gdbm_errno));
         XFREE(tmpfile);
@@ -193,6 +200,45 @@ static bool mushgdbm_close(void)
 
     gdbm_db_initted = 0;
     return true;
+}
+
+/* Go on in a new file. The old one stays until the commit: nothing is lost if the new content cannot be loaded. */
+static int gdbm_clear(void)
+{
+    if (!gdbm_db_initted || gdbm_replaced || !mushgdbm_close())
+    {
+        return 1;
+    }
+
+    gdbm_replaced = mushstate.standalone ? XSTRDUP(gdbm_dbfile, "gdbm_replaced") : XASPRINTF("gdbm_replaced", "%s/%s", mushconf.dbhome, gdbm_dbfile);
+    return gdbm_init();
+}
+
+static int gdbm_commit(void)
+{
+    char *newname = NULL;
+    int rc = 0;
+
+    if (!gdbm_replaced)
+    {
+        return 0;
+    }
+
+    newname = XASPRINTF("newname", "%s.new", gdbm_replaced);
+
+    if (gdbm_sync(gdbm_dbp) != 0 || rename(newname, gdbm_replaced) != 0)
+    {
+        log_write(LOG_ALWAYS, "DB", "FAIL", "gdbm_commit: %s cannot replace %s", newname, gdbm_replaced);
+        rc = 1;
+    }
+    else
+    {
+        XFREE(gdbm_replaced);
+        gdbm_replaced = NULL;
+    }
+
+    XFREE(newname);
+    return rc;
 }
 
 static UDB_DATA gdbm_get(UDB_DATA gamekey, unsigned int type)
@@ -321,6 +367,8 @@ db_backend_t gdbm_backend = {
     .setsync = gdbm_setsync,
     .init = gdbm_init,
     .setfile = gdbm_setfile,
+    .clear = gdbm_clear,
+    .commit = gdbm_commit,
     .close = mushgdbm_close,
     .optimize = gdbm_optimize,
     .get = gdbm_get,

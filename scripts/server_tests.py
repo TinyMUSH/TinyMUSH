@@ -7919,6 +7919,44 @@ def test_damaged_record(new_server, checks):
     client.close()
 
 
+def test_replaced_database(new_server, checks):
+    """--load-flatfile and --mindb replace the whole database: nothing of the old one stays on the objects."""
+    server = new_server("replaceddatabase")
+    client = god(server)
+
+    for command in ("@create Box", "&note Box=in the backup", "&more me=x", "@dump/flatfile"):
+        client.run(command)
+
+    shutil.copy(os.path.join(server.dir, "backups", "netmush.db.FLAT"), os.path.join(server.dir, "saved.FLAT"))
+
+    for command in ("@desc Box=late", "&more Box=late", "@create Later", "@desc Later=late", "@lock Later=#2", "@desc here=late"):
+        client.run(command)
+
+    client.close()
+    server.stop()
+    server.start(["--load-flatfile", "saved.FLAT"])
+    client = god(server)
+    found = client.run("think <[setdiff(lattr(#2),)]|[get(#2/note)]|[get(#2/desc)]|[get(#0/desc)]>")
+    checks.check("restored object", "<NOTE|in the backup||>" in found, found)
+    client.run("@create Fresh")
+    found = client.run("think <[lattr(#3)]|[get(#3/desc)]|[lock(#3)]>")
+    checks.check("new object after a restored backup", "<||>" in found, found)
+
+    for command in ("@desc here=old", "@desc me=old", "@desc #2=old"):
+        client.run(command)
+
+    client.close()
+    server.stop()
+    server.start(["--mindb"])
+    server.kill()
+    server.start()
+    client = god(server)
+    client.run("@create New")
+    found = client.run("think <[first(stats())]|[get(#0/desc)]|[get(#1/desc)]|[get(#2/desc)]>")
+    checks.check("--mindb, also after kill -9", "<3|||>" in found, found)
+    client.close()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -7975,6 +8013,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "replaceddatabase": test_replaced_database,
     "damagedrecord": test_damaged_record,
     "zoneloops": test_zone_loops,
     "clonedlists": test_cloned_lists,

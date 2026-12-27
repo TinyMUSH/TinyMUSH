@@ -657,12 +657,33 @@ static int lmdb_del(UDB_DATA gamekey, unsigned int type)
     return rc;
 }
 
+/* In the same transaction as the next writes: if the server stops before they are committed, nothing is lost */
+static int lmdb_clear(void)
+{
+    MDB_txn *txn = NULL;
+    int rc = 1;
+
+    if (!lmdb_db_initted || !lmdb_enter())
+    {
+        return 1;
+    }
+
+    if ((txn = lmdb_write_begin(0)) != NULL)
+    {
+        rc = lmdb_write_end(mdb_drop(txn, lmdb_dbi, 0), "lmdb_clear: mdb_drop");
+    }
+
+    lmdb_leave();
+    return rc;
+}
+
 /* LMDB backend structure */
 db_backend_t lmdb_backend = {
     .name = "LMDB",
     .setsync = lmdb_setsync,
     .init = lmdb_init,
     .setfile = lmdb_setfile,
+    .clear = lmdb_clear,
     .close = lmdb_close,
     .optimize = lmdb_optimize,
     .commit = lmdb_commit,

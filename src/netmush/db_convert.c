@@ -17,6 +17,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
+#include "db_storage.h"
 
 #include <errno.h>
 #include <getopt.h>
@@ -705,6 +706,13 @@ void recover_flatfile(char *flat)
 	if (init_database(mushconf.db_file) < 0)
 	{
 		log_write_raw(1, "Can't open database file\n");
+		exit(EXIT_FAILURE);
+	}
+
+	/* The attributes that are not in the flatfile must not stay on its objects */
+	if (dddb_clear() != 0)
+	{
+		log_write(LOG_ALWAYS, "INI", "FATAL", "Couldn't delete the old database: %s", mushconf.db_file);
 		exit(EXIT_FAILURE);
 	}
 
