@@ -336,9 +336,8 @@ void usage_dbconvert(void)
 {
     fprintf(stderr, "  -f, --config=<filename>   config file\n");
     fprintf(stderr, "  -C, --check               perform consistency check\n");
-    fprintf(stderr, "  -d, --data=<path>         data directory\n");
     fprintf(stderr, "  -D, --dbfile=<filename>   database file\n");
-    fprintf(stderr, "  -q, --cleanattr           clean attribute table\n");
+    fprintf(stderr, "  -q, --cleanattr           with --tm3, keep the names of attributes that are not used\n");
     fprintf(stderr, "  -G, --gdbm                write in GDBM format (default)\n");
     fprintf(stderr, "  -g, --flat                write in flat text format\n");
     fprintf(stderr, "  -F, --file=<filename>     write a flatfile to this file, and the modules next to it\n");
