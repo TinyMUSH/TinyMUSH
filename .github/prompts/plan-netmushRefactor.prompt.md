@@ -395,7 +395,7 @@ Not started. Unlike the other steps, this one changes what players see. The anal
 ### Choices
 
 1. **One code for both modes.** The functions give the same answers as today for ASCII texts. The Legacy mode only keeps the input limited to ASCII.
-2. **The library `utf8proc`** gives the case, the normalization, the widths and the limits of the characters. The functions of the system differ between Linux and macOS. The usual Linux distributions, Homebrew, MacPorts and FreeBSD have it. Old versions are still in use: choose the oldest one to support before the code.
+2. **The library `utf8proc`** gives the case, the normalization, the widths and the limits of the characters. The functions of the system differ between Linux and macOS. The usual Linux distributions, Homebrew, MacPorts and FreeBSD have it. The oldest version to support is 2.9.0. The reference systems are the latest stable Debian and Ubuntu, and the latest macOS: in December 2026, Debian 13 has 2.9.0, Ubuntu 26.04 has 2.10.0 and Homebrew has 2.12.0.
 3. **A character is what the player sees**, not the number of codes or bytes that make it (a *grapheme cluster* in Unicode). `strlen()`, `mid()`, `left()`, `reverse()`, `pos()`, the `?` of the patterns and the others count this way, and none of them can cut a character. An `e` with a separate accent, a flag or an emoji made of several codes count for 1.
 4. **The names of players can have accents**, but not letters of several alphabets in one name: a Cyrillic letter can look like a Latin one.
 
