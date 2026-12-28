@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1303.
+Updated on December 28, 2026, after v4.0.0.1307.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -52,14 +52,14 @@ Updated on December 28, 2026, after v4.0.0.1303.
 
 - All of step 7: the UTF-8 mode
 - Step 8: the connections, with SSH, IPv6 and the slaves
+- Step 9: SQL, with SQLite, PostgreSQL and MySQL/MariaDB
 
-**Next:** publish PostgreSQL and MySQL/MariaDB, the end of [step 9](#step-9-sql). Then [step 10](#step-10-flags-and-powers-of-the-modules), the flags and powers of the modules.
+**Next:** [step 10](#step-10-flags-and-powers-of-the-modules), the flags and powers of the modules.
 
 **Remaining:**
 
 | Subject | State |
 |---|---|
-| SQL, instead of the module `db_sql` | SQLite released, the servers are written: see [step 9](#step-9-sql) |
 | Flags and powers of the modules | planned: see [step 10](#step-10-flags-and-powers-of-the-modules) |
 | 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
 | `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change | only when there is a need |
@@ -645,8 +645,8 @@ netmush + module sql ── control connection ──> netmush-sqlite, netmush-p
 3. **For the softcode: `@sql/trigger`, `sqltrigger()`, `sqlsemaphore()` and `sqlescape()`** (done, v4.0.0.1303)
    - The attribute gets the result, the number of rows and the error. The functions can choose the separators, the commands use spaces.
    - `@backup` has the SQLite database, from a coherent copy made by `netmush-sqlite copy`: the backup can run in another process, without the slaves. INSTALL.md says how to restore it.
-4. **PostgreSQL** (done), with `libpq`. TLS if the server has it. INSTALL.md advises an account with few rights, and says that `@backup` does not have this database.
-5. **MySQL/MariaDB** (done, together with part 4), with the library of MariaDB. To cancel a query, a second connection has to ask for it.
+4. **PostgreSQL** (done, v4.0.0.1307), with `libpq`. TLS if the server has it. INSTALL.md advises an account with few rights, and says that `@backup` does not have this database.
+5. **MySQL/MariaDB** (done, v4.0.0.1307), with the library of MariaDB. To cancel a query, a second connection has to ask for it.
 
 Each part has its branch and its pull request. Each one but the first has its version.
 
