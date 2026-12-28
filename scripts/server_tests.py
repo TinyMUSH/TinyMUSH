@@ -69,6 +69,7 @@ Tests:
     oldformats   flatfiles of TinyMUSH 2.2 and TinyMUX
     commands     commands and functions which crashed or skipped a permission
     program      @program and @quitprogram
+    restartcommands  lines typed before a restart that did not run yet
     api          the api module and its Python client, hostile requests
     requests     operations of the api module on attributes, objects and players
     mcp          the MCP server for AI assistants
@@ -10480,6 +10481,44 @@ def test_channel_walk(new_server, checks):
     checks.check("lock removed", "Channel unlocked" in wizard.run("@channel/lock/receive Zed="))
 
 
+def test_restart_commands(new_server, checks):
+    """The lines that wait for their turn when the game restarts."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 50\ncommand_quota_increment 1\ntimeslice 60000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+    wizard.sock.sendall(b"@restart\nthink <same packet>\nthink <\"quoted\" \\\\ %% end>\n")
+    found = wizard.read_until(b" end>")
+    checks.check("typed with @restart", b"Restart finished." in found and b"<same packet>\r\n<\"quoted\" \\ % end>" in found, repr(found[-300:]))
+    joe.read_until(b"Restart finished.")
+
+    # A player with more lines than the limit: they run after the restart, once and in order
+    joe.sock.sendall(b"".join(b"think line %d.\n" % number for number in range(80)))
+    found = joe.read_until(b"line 40.")
+    wizard.send("@restart")
+    found += joe.read_until(b"line 79.")
+    lines = [int(number) for number in re.findall(rb"line (\d+)\.", found)]
+    checks.check("lines over the limit", b"Restart finished." in found and lines == list(range(80)), str(lines))
+    wizard.read_until(b"Restart finished.")
+
+    # The answer to a program is not a command, and nothing comes back after a crash
+    wizard.run("&P me=@pemit %#=got %0")
+    joe.sock.sendall(b"".join(b"think leak %d.\n" % number for number in range(80)))
+    joe.read_until(b"leak 5.")
+    time.sleep(0.3)  # Now it is over its limit
+    wizard.sock.sendall(b"@program *Joe=me/P\n@restart\n")
+    joe.read_until(b"Restart finished.")
+    found = joe.run("think x")
+    checks.check("not the answers to a program", "leak" not in found, found[-300:])
+    wizard.read_until(b"Restart finished.")
+    joe.sock.sendall(b"".join(b"think next %d.\n" % number for number in range(200)))
+    joe.read_until(b"next 10.")
+    os.kill(server.pid(), signal.SIGSEGV)
+    joe.read_until(b"Restart finished.")
+    checks.check("not after a crash", b"next 199." not in joe.run("think x").encode("latin-1"))
+    server.kill()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -10537,6 +10576,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "restartcommands": test_restart_commands,
     "channelwalk": test_channel_walk,
     "mailfolders": test_mail_folders,
     "mailrecipients": test_mail_recipients,

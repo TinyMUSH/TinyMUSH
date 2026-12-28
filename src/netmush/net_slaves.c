@@ -1065,6 +1065,17 @@ void slaves_leave(void)
 	}
 }
 
+/**
+ * @brief First line that a player typed and that the next server has to run, or NULL
+ *
+ * After a crash, one of them could stop the game again. The answers for a program would become commands, and
+ * before the login, the lines can have a password.
+ */
+static CBLK *waiting_commands(const DESC *d)
+{
+	return (mushstate.panicking || d->program_data || !(d->flags & DS_CONNECTED)) ? NULL : d->input_head;
+}
+
 /** @brief Write in the restart db what the next server needs to go on with the connections. The other slaves stop, and start again with it */
 void slaves_save(FILE *f)
 {
@@ -1089,12 +1100,24 @@ void slaves_save(FILE *f)
 		if (d->handler->terminal)
 		{
 			char address[INET6_ADDRSTRLEN];
+			int count = 0;
+
+			for (CBLK *line = waiting_commands(d); line; line = line->hdr.nxt)
+			{
+				count++;
+			}
 
 			address_text(&d->address, address);
-			fprintf(f, "%d %d %d %s %d %d %d %d ", d->descriptor, d->handler == &ssh_handler, d->login_asked, address, d->width, d->height, d->terminal_colors, d->login_dark);
+			fprintf(f, "%d %d %d %s %d %d %d %d %d ", d->descriptor, d->handler == &ssh_handler, d->login_asked, address, d->width, d->height, d->terminal_colors, d->login_dark, count);
 			putstring(f, ((SLAVE_SESSION *)d->session_data)->start);
 			putstring(f, d->terminal_name);
 			putstring(f, d->login_name);
+
+			for (CBLK *line = waiting_commands(d); line; line = line->hdr.nxt)
+			{
+				putstring(f, line->cmd);
+			}
+
 			session_keep(d->descriptor, true);
 		}
 	}
@@ -1116,8 +1139,8 @@ static int kept_socket(int fd)
 void slaves_load(FILE *f)
 {
 	bool same = true, known = true;
-	int descriptor = -1, ssh = 0, asked = 0, width = 0, height = 0, colors = 0, dark = 0;
-	char address[INET6_ADDRSTRLEN] = ""; /* Before v4.0.0.1292, a number */
+	int descriptor = -1, ssh = 0, asked = 0, width = 0, height = 0, colors = 0, dark = 0, count = 0;
+	char address[INET6_ADDRSTRLEN] = ""; /* Before v4.0.0.1294, a number */
 
 	for (SLAVE_PROCESS *p = slaves; p < slaves + CONNECTION_SLAVES; p++)
 	{
@@ -1155,9 +1178,10 @@ void slaves_load(FILE *f)
 	}
 
 	/* The file of another version can have less numbers: its connections are closed below */
-	while (known && fscanf(f, "%d %d %d %45s %d %d %d %d ", &descriptor, &ssh, &asked, address, &width, &height, &colors, &dark) == 8)
+	while (known && fscanf(f, "%d %d %d %45s %d %d %d %d %d ", &descriptor, &ssh, &asked, address, &width, &height, &colors, &dark, &count) == 9)
 	{
 		char *start = getstring(f, true), *terminal = getstring(f, true), *login = getstring(f, true);
+		DESC *typist = NULL;
 
 		for (DESC *d = descriptor_list; d; d = d->next)
 		{
@@ -1186,7 +1210,23 @@ void slaves_load(FILE *f)
 				{
 					((SLAVE_SESSION *)d->session_data)->start = XSTRDUP(start, "session->start");
 				}
+
+				typist = d;
 			}
+		}
+
+		/* What it typed before the restart, and that did not run */
+		for (; count > 0 && !feof(f); count--)
+		{
+			char *line = getstring(f, true);
+
+			if (typist && same)
+			{
+				typist->input_size += (int)strlen(line) + 1;
+				save_command(typist, line);
+			}
+
+			XFREE(line);
 		}
 
 		XFREE(start);
