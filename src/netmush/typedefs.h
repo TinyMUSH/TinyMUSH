@@ -648,6 +648,7 @@ typedef struct descriptor_data
     char *login_new_password; /*!< New password, NULL if none was hashed */
     char *login_new_hash;   /*!< Its hash */
     int negotiations; /*!< Telnet options that the client asked for */
+    int subnegotiation; /*!< Bytes read in a Telnet subnegotiation, 0 outside of one */
     int telnet_size;  /*!< Bytes of a Telnet command that is not complete yet */
     char telnet[2];   /*!< Its first bytes */
     int command_count;

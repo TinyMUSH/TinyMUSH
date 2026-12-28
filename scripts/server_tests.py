@@ -2244,6 +2244,23 @@ def test_visitors(new_server, checks):
         second += other.recv(65536)
 
     checks.check("option in several parts", b"Player Name" in second, repr(second[:300]))
+    # The content of a subnegotiation is not text, wherever the network cuts it
+    client.run("think here")
+    size = bytes([255, 250, 31, 0, 10, 255, 255, 65, 255, 240])  # NAWS, with a newline, a doubled 255 and a letter
+    charset = b"\xff\xfa\x2a\x02UTF-8\xff\xf0"
+    client.sock.sendall(b"think a" + charset + b"b" + size + b"c\n")
+    checks.check("subnegotiations", "abc" in client.read_until(b"\r\n").decode("latin-1"))
+
+    for byte in b"think d" + charset + size + b"e\n":
+        client.sock.sendall(bytes([byte]))
+        time.sleep(0.01)
+
+    checks.check("subnegotiations, byte by byte", "de" in client.read_until(b"\r\n").decode("latin-1"))
+    client.sock.sendall(b"think f\xff\xfa\x2a\x02UTF\xff\xfb\x18g\n")
+    checks.check("another command ends a subnegotiation", "fg" in client.read_until(b"g\r\n").decode("latin-1"))
+    client.sock.sendall(b"\xff\xfa\x2a" + b"x" * 5000 + b"\n")
+    client.read_until(b"\r\n")
+    checks.check("a subnegotiation without end does not silence the player", "v=here" in client.run("think v=here"))
     checks.check("answers to the first options only", 1 <= found.count(b"\xff\xfc\x01") <= 100, str(found.count(b"\xff\xfc\x01")))
     other.close()
     server.stop()
