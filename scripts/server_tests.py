@@ -2594,8 +2594,9 @@ def test_ssh(new_server, checks):
 
     time.sleep(1)
     checks.check("a slow client does not stop the others", "here" in wizard.run("think here"))
-    found = slow.read_until(b"\r\n<199>")
-    checks.check("no text lost", found.count(b"0123456789") > 79000 and all(b"\r\n<%d>0123" % n in found for n in range(200)), str(found.count(b"0123456789")))
+    # A text starts on a new line, or in the place of the line that the program shows while it is typed
+    found = slow.read_until(b"<199>0123")
+    checks.check("no text lost", found.count(b"0123456789") > 79000 and all(re.search(rb"(\r\n|\r\x1b\[J)<%d>(0123456789){400}" % n, found) for n in range(199)), str(found.count(b"0123456789")))
     slow.close()
 
     # Restart: the players stay, with their terminal, and a password that is typed is still a password
