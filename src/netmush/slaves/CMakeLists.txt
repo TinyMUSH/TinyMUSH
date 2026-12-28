@@ -1,4 +1,4 @@
-# Programs that the game starts, apart from it. Those that carry the connections of the players share
+# Slaves: programs that the game starts, apart from it. Those that carry the connections of the players share
 # the code of the characters with the server, and nothing else.
 set(CONTROL_SOURCES control.c control.h messages.c messages.h)
 set(CONNECTION_SOURCES ${CONTROL_SOURCES} connection.c connection.h connection_terminal.c connection_terminal.h ${CMAKE_SOURCE_DIR}/src/netmush/core_characters.c)

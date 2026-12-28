@@ -7,7 +7,7 @@
  * A good hash is slow on purpose: about 50 milliseconds. The "connect", "create" or "@password" command of
  * a connection stays the first of its queue while netmush-password works. The connection then runs it as usual, and
  * finds here the hashes that it needs. If they are not here, for example because "@password" comes from an
- * object or because the program does not run, the main loop hashes the passwords itself.
+ * object or because the slave does not run, the main loop hashes the passwords itself.
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
@@ -22,7 +22,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
-#include "../programs/messages.h"
+#include "slaves/messages.h"
 
 #include <ctype.h>
 #include <poll.h>
@@ -106,18 +106,18 @@ static void add_request(LOGIN_CHECK *check)
 	*place = check;
 }
 
-/** @brief Send a value of a request, if it has it. Returns false if the program stopped */
+/** @brief Send a value of a request, if it has it. Returns false if the slave stopped */
 static bool send_part(const char *name, const char *value)
 {
-	return value == NULL || program_send(PASSWORD_PROGRAM, name, value);
+	return value == NULL || slave_send(PASSWORD_SLAVE, name, value);
 }
 
-/** @brief Give the next request to the program, if it does nothing */
+/** @brief Give the next request to the slave, if it does nothing */
 static void send_next(void)
 {
 	LOGIN_CHECK *check = requests;
 
-	if (working || !check || !program_runs(PASSWORD_PROGRAM))
+	if (working || !check || !slave_runs(PASSWORD_SLAVE))
 	{
 		return;
 	}
@@ -126,11 +126,11 @@ static void send_next(void)
 	current_turn = check->turn;
 	working = check;
 
-	/* If the program stops, passwords_stopped() already released the request: the next parts are not read */
+	/* If the slave stops, passwords_stopped() already released the request: the next parts are not read */
 	if (send_part(VALUE_PASSWORD, check->password) && send_part(VALUE_OLD_PASSWORD, check->old_password) && send_part(VALUE_SETTING, check->setting) &&
 		send_part(VALUE_NEW_PASSWORD, check->new_password) && send_part(VALUE_NEW_SETTING, check->new_setting))
 	{
-		program_send(PASSWORD_PROGRAM, VALUE_GO, "");
+		slave_send(PASSWORD_SLAVE, VALUE_GO, "");
 	}
 }
 
@@ -185,7 +185,7 @@ static void drop_visitors_who_left(void)
 	}
 }
 
-/** @brief Remove a request that the program does not have yet */
+/** @brief Remove a request that the slave does not have yet */
 static void cancel_request(unsigned long id)
 {
 	for (LOGIN_CHECK **place = &requests; *place != NULL; place = &(*place)->next)
@@ -476,7 +476,7 @@ bool login_must_wait(DESC *d, const char *command)
 	}
 
 	/* With a key, there is no password */
-	if (!program_runs(PASSWORD_PROGRAM) || d->login_ready || d->login_key)
+	if (!slave_runs(PASSWORD_SLAVE) || d->login_ready || d->login_key)
 	{
 		return false;
 	}

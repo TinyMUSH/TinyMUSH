@@ -178,9 +178,9 @@ The code is C17. It compiles without a new warning.
   | `command_` | how commands work: parsing, permissions, hooks, `@list` |
   | `cmd_` | the commands themselves: `cmd_look.c` |
 
-  `src/programs/` has the programs that the game starts. `control.c` is common to all: start, and messages with the game. `dns.c` makes `netmush-dns` and `password.c` makes `netmush-password`. `telnet.c` makes `netmush-telnet` and `ssh.c` makes `netmush-ssh`: they share `connection.c`, and the functions of the characters with the server.
+  `src/netmush/slaves/` has the slaves: the programs that the game starts, and that stop with it. `control.c` is common to all: start, and messages with the game. `dns.c` makes `netmush-dns` and `password.c` makes `netmush-password`. `telnet.c` makes `netmush-telnet` and `ssh.c` makes `netmush-ssh`: they share `connection.c`, and the functions of the characters with the server.
 
-  These programs read no file of the game: they ask it for their settings. `messages.h` describes what they say to each other. To give them a new setting, add its name there and a line to the table `settings` of `net_programs.c`. Both sides ignore the names that they do not know, so only change `MESSAGES_VERSION` when an old program would misunderstand a message.
+  These programs read no file of the game: they ask it for their settings. `messages.h` describes what they say to each other. To give them a new setting, add its name there and a line to the table `settings` of `net_slaves.c`. Both sides ignore the names that they do not know, so only change `MESSAGES_VERSION` when an old program would misunderstand a message.
 
 - Use `snake_case` for functions and variables, `UPPER_CASE` for macros. The functions of commands start with `do_`, those of softcode functions with `fun_`.
 - Declare the public functions in the header of their group, such as `cmd_prototypes.h` for `cmd_look.c`, under the name of the file. `prototypes.h` includes all these headers: the `.c` files and the modules only need this one. Declare the global variables in `externs.h`, the types in `typedefs.h`, the constants in `constants.h` and the macros in `macros.h`. Make everything else `static`.

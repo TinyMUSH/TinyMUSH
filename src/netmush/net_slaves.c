@@ -1,12 +1,12 @@
 /**
- * @file net_programs.c
+ * @file net_slaves.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Programs that the game starts: control connection, settings, and the sessions of the players
+ * @brief Slaves that the game starts: control connection, settings, and the sessions of the players
  * @version 4.0
  *
- * Each protocol of the players has its own program, in src/programs. The game starts it, gives it
+ * Each protocol of the players has its own slave, in src/netmush/slaves. The game starts it, gives it
  * the socket of the port, and starts it again if it stops. Two others do what takes time: the names of
- * the hosts, and the hashes of the passwords. See src/programs/messages.h.
+ * the hosts, and the hashes of the passwords. See src/netmush/slaves/messages.h.
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
@@ -21,7 +21,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
-#include "../programs/messages.h"
+#include "slaves/messages.h"
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -36,18 +36,18 @@
 #include <unistd.h>
 
 #define FREE_DESCRIPTORS 32	  /*!< Kept for the database, the logs, the backups... */
-#define FIRST_FREE_CHILD 10	  /*!< Over the descriptors that a program inherits */
+#define FIRST_FREE_CHILD 10	  /*!< Over the descriptors that a slave inherits */
 #define LAST_CHILD 65536	  /*!< Last descriptor to close one by one, on a system without close_range() */
 #define CONTROL_BUFFER 262144 /*!< Size asked for the buffers of a control connection */
-#define ANSWERS_AT_ONCE 16  /*!< Messages of a program without clients read at each turn */
-#define SHORT_RUN 60		  /*!< A program that runs less than these seconds waits before the next start */
+#define ANSWERS_AT_ONCE 16  /*!< Messages of a slave without clients read at each turn */
+#define SHORT_RUN 60		  /*!< A slave that runs less than these seconds waits before the next start */
 #define LONGEST_WAIT 60		  /*!< Seconds */
 
-/** @brief A program, and its state */
+/** @brief A slave, and its state */
 typedef struct
 {
 	const char *name;
-	const SESSION_HANDLER *handler; /*!< For its clients. NULL for a program without clients */
+	const SESSION_HANDLER *handler; /*!< For its clients. NULL for a slave without clients */
 	void (*ready)(void);   /*!< It can take requests. Can be NULL */
 	void (*stopped)(void); /*!< Its answers will never come. Can be NULL */
 	bool missing;		   /*!< The log already has it */
@@ -57,13 +57,13 @@ typedef struct
 	time_t started; /*!< Last start */
 	time_t next;	/*!< Do not start before */
 	int wait;		/*!< Seconds of the last wait */
-	char *version;	/*!< The program that runs: see program_version() */
+	char *version;	/*!< The slave that runs: see slave_version() */
 	VALUE value;	/*!< What it is sending */
-} PROGRAM;
+} SLAVE_PROCESS;
 
 static const SESSION_HANDLER telnet_handler, ssh_handler;
 
-static PROGRAM programs[PROGRAMS] = {
+static SLAVE_PROCESS slaves[SLAVES] = {
 	{.name = "netmush-telnet", .handler = &telnet_handler, .listener = -1, .control = -1},
 	{.name = "netmush-ssh", .handler = &ssh_handler, .listener = -1, .control = -1},
 	{.name = "netmush-dns", .ready = dns_ready, .stopped = dns_stopped, .listener = -1, .control = -1},
@@ -74,9 +74,9 @@ static PROGRAM programs[PROGRAMS] = {
 typedef struct
 {
 	char *start;
-} PROGRAM_SESSION;
+} SLAVE_SESSION;
 
-/** @brief Keep the name of a client and what it can do. The softcode reads it: refuse a name that the program must not send */
+/** @brief Keep the name of a client and what it can do. The softcode reads it: refuse a name that the slave must not send */
 static void set_terminal(DESC *d, int colors, const char *name)
 {
 	size_t size = strlen(name);
@@ -91,7 +91,7 @@ static void set_terminal(DESC *d, int colors, const char *name)
 	d->terminal_name = size ? XSTRDUP(name, "d->terminal_name") : NULL;
 }
 
-/** @brief Read a line of a program about a client */
+/** @brief Read a line of a slave about a client */
 static void read_line(DESC *d, char *line)
 {
 	unsigned int received = 0, lost = 0;
@@ -112,7 +112,7 @@ static void read_line(DESC *d, char *line)
 			return;
 		}
 
-		/* The program already did it. If it is wrong, the texts of the game must stay valid */
+		/* The slave already did it. If it is wrong, the texts of the game must stay valid */
 		if (mushconf.charset == CHARSET_UTF8 && !utf8_is_ascii(line) && !utf8_is_valid(line))
 		{
 			return;
@@ -201,10 +201,10 @@ static void read_line(DESC *d, char *line)
 	}
 }
 
-/** @brief Read the lines of a program about a client */
-static bool program_input(DESC *d)
+/** @brief Read the lines of a slave about a client */
+static bool slave_input(DESC *d)
 {
-	PROGRAM_SESSION *session = (PROGRAM_SESSION *)d->session_data;
+	SLAVE_SESSION *session = (SLAVE_SESSION *)d->session_data;
 	size_t kept = session->start ? strlen(session->start) : 0;
 	char *data = XMALLOC(kept + LBUF_SIZE + 1, "data");
 	ssize_t got = read(d->descriptor, data + kept, LBUF_SIZE);
@@ -245,7 +245,7 @@ static bool program_input(DESC *d)
 }
 
 /** @brief Send text to a client. The byte 0 starts a message: a text cannot have it */
-static void program_output(DESC *d, const char *data, size_t len)
+static void slave_output(DESC *d, const char *data, size_t len)
 {
 	while (len)
 	{
@@ -270,24 +270,24 @@ static void send_message(DESC *d, char type, const char *content)
 	queue_raw(d, message, XSNPRINTF(message, sizeof(message), "%c%c%s\n", 0, type, content));
 }
 
-static void program_prompt(DESC *d, const char *text)
+static void slave_prompt(DESC *d, const char *text)
 {
 	queue_write(d, text, (int)strlen(text));
 	send_message(d, MESSAGE_PROMPT, "");
 }
 
-static void program_hide(DESC *d, bool hidden)
+static void slave_hide(DESC *d, bool hidden)
 {
 	send_message(d, MESSAGE_HIDE, hidden ? "1" : "0");
 }
 
-static void program_login(DESC *d, bool accepted)
+static void slave_login(DESC *d, bool accepted)
 {
 	send_message(d, MESSAGE_LOGIN, accepted ? "1" : "0");
 }
 
 /** @brief Name of the character set of a client, once changed if there is a name */
-static const char *program_charset(DESC *d, const char *name)
+static const char *slave_charset(DESC *d, const char *name)
 {
 	if (*name)
 	{
@@ -307,9 +307,9 @@ static const char *program_charset(DESC *d, const char *name)
 	return (d->flags & DS_LATIN1) ? "Latin-1" : (d->flags & DS_ASCII) ? "ASCII" : "UTF-8";
 }
 
-static void program_closed(DESC *d, int reason __attribute__((unused)))
+static void slave_closed(DESC *d, int reason __attribute__((unused)))
 {
-	PROGRAM_SESSION *session = (PROGRAM_SESSION *)d->session_data;
+	SLAVE_SESSION *session = (SLAVE_SESSION *)d->session_data;
 
 	if (session)
 	{
@@ -319,22 +319,22 @@ static void program_closed(DESC *d, int reason __attribute__((unused)))
 	}
 }
 
-#define PROGRAM_FUNCTIONS                                                                                                                       \
-	.input = program_input, .output = program_output, .closed = program_closed, .prompt = program_prompt, .charset = program_charset, .hide = program_hide, \
+#define SLAVE_FUNCTIONS                                                                                                                       \
+	.input = slave_input, .output = slave_output, .closed = slave_closed, .prompt = slave_prompt, .charset = slave_charset, .hide = slave_hide, \
 	.terminal = true
 
-static const SESSION_HANDLER telnet_handler = {.name = "Telnet", PROGRAM_FUNCTIONS};
-static const SESSION_HANDLER ssh_handler = {.name = "SSH", PROGRAM_FUNCTIONS, .login = program_login, .encrypted = true};
+static const SESSION_HANDLER telnet_handler = {.name = "Telnet", SLAVE_FUNCTIONS};
+static const SESSION_HANDLER ssh_handler = {.name = "SSH", SLAVE_FUNCTIONS, .login = slave_login, .encrypted = true};
 
 /** @brief Go on with a session that a restart kept */
-void program_resume(DESC *d)
+void slave_resume(DESC *d)
 {
-	d->handler = &telnet_handler; /* programs_load() knows better */
-	d->session_data = XMALLOC(sizeof(PROGRAM_SESSION), "session_data");
+	d->handler = &telnet_handler; /* slaves_load() knows better */
+	d->session_data = XMALLOC(sizeof(SLAVE_SESSION), "session_data");
 }
 
-/** @brief Open the session of a client that a program accepted */
-static void open_client(const PROGRAM *p, int fd, const char *content)
+/** @brief Open the session of a client that a slave accepted */
+static void open_client(const SLAVE_PROCESS *p, int fd, const char *content)
 {
 	static const char received[] = {0, MESSAGE_RECEIVED, '\n'};
 	struct sockaddr_in address = {.sin_family = AF_INET};
@@ -349,7 +349,7 @@ static void open_client(const PROGRAM *p, int fd, const char *content)
 
 	address.sin_port = htons((uint16_t)port);
 
-	PROGRAM_SESSION *session = XMALLOC(sizeof(PROGRAM_SESSION), "session_data");
+	SLAVE_SESSION *session = XMALLOC(sizeof(SLAVE_SESSION), "session_data");
 	DESC *d = session_open_from(fd, &address, p->handler, session);
 
 	if (!d)
@@ -367,18 +367,18 @@ static void open_client(const PROGRAM *p, int fd, const char *content)
 	}
 }
 
-/** @brief Path of a program: it is next to the server */
-static char *program_path(const PROGRAM *p)
+/** @brief Path of a slave: it is next to the server */
+static char *slave_path(const SLAVE_PROCESS *p)
 {
 	const char *end = mushconf.game_exec ? strrchr(mushconf.game_exec, '/') : NULL;
 
 	return XASPRINTF("path", "%.*s/%s", end ? (int)(end - mushconf.game_exec) : 1, end ? mushconf.game_exec : ".", p->name);
 }
 
-/** @brief Tell if the game can run the program that it needs. Writes the reason in the log if it cannot */
-bool programs_exist(void)
+/** @brief Tell if the game can run the slave that it needs. Writes the reason in the log if it cannot */
+bool slaves_exist(void)
 {
-	char *path = program_path(&programs[TELNET_PROGRAM]);
+	char *path = slave_path(&slaves[TELNET_SLAVE]);
 	bool found = !access(path, X_OK);
 
 	if (!found)
@@ -391,16 +391,16 @@ bool programs_exist(void)
 }
 
 /**
- * @brief Describe a program that is installed
+ * @brief Describe a slave that is installed
  *
  * An upgrade changes its file. The version of the server is not enough: without Git, it is always the same.
  */
-static char *program_version(const PROGRAM *p)
+static char *slave_version(const SLAVE_PROCESS *p)
 {
-	char *path = program_path(p);
+	char *path = slave_path(p);
 	struct stat info = {0};
 
-	/* Without libssh, the installation has no program for SSH */
+	/* Without libssh, the installation has no slave for SSH */
 	if (stat(path, &info) < 0 && (p->handler != &ssh_handler || errno != ENOENT))
 	{
 		log_perror("NET", "PROG", "stat", path);
@@ -410,7 +410,7 @@ static char *program_version(const PROGRAM *p)
 	return XASPRINTF("version", "%s %s %lld %lld %llu", p->name, MESSAGES_VERSION, (long long)info.st_mtime, (long long)info.st_size, (unsigned long long)info.st_ino);
 }
 
-/** @brief Close all the descriptors from a first one, in a child that runs a program */
+/** @brief Close all the descriptors from a first one, in a child that runs a slave */
 static void close_from(int first)
 {
 #ifdef CLOSE_RANGE_CLOEXEC
@@ -428,14 +428,14 @@ static void close_from(int first)
 	}
 }
 
-/** @brief Socket of the port of a program, or -1 */
-static int program_listener(const PROGRAM *p)
+/** @brief Socket of the port of a slave, or -1 */
+static int slave_listener(const SLAVE_PROCESS *p)
 {
-	return (p == &programs[TELNET_PROGRAM]) ? sock : p->listener;
+	return (p == &slaves[TELNET_SLAVE]) ? sock : p->listener;
 }
 
-/** @brief The program stopped: start it again at once, or later if it runs for a short time */
-static void program_stopped(PROGRAM *p)
+/** @brief The slave stopped: start it again at once, or later if it runs for a short time */
+static void slave_stopped(SLAVE_PROCESS *p)
 {
 	time_t now = time(NULL);
 
@@ -462,17 +462,17 @@ static void program_stopped(PROGRAM *p)
 	}
 }
 
-static void send_control(PROGRAM *p, const char message[CONTROL_SIZE])
+static void send_control(SLAVE_PROCESS *p, const char message[CONTROL_SIZE])
 {
 	if (write(p->control, message, CONTROL_SIZE) != CONTROL_SIZE)
 	{
 		log_perror("NET", "PROG", "send_control", "write");
-		program_stopped(p);
+		slave_stopped(p);
 	}
 }
 
-/** @brief Send a value to a program. Returns false if it does not run, or no longer reads: programs_update() then starts it again */
-static bool send_value(PROGRAM *p, const char *name, const char *value)
+/** @brief Send a value to a slave. Returns false if it does not run, or no longer reads: slaves_update() then starts it again */
+static bool send_value(SLAVE_PROCESS *p, const char *name, const char *value)
 {
 	char message[CONTROL_SIZE];
 
@@ -507,7 +507,7 @@ static char *ssh_key_setting(void)
 
 	if (size <= 0 && (fd >= 0 || errno != ENOENT))
 	{
-		/* Do not replace it: the program refuses this value */
+		/* Do not replace it: the slave refuses this value */
 		log_write(LOG_ALWAYS, "NET", "PROG", "Cannot read %s: %s", path, size ? strerror(errno) : "it is empty");
 		XSTRCPY(key, "?");
 	}
@@ -548,41 +548,41 @@ static void save_ssh_key(const char *name __attribute__((unused)), const char *k
 	XFREE(path);
 }
 
-/** @brief What the programs can ask. To give them a new setting, add a line here and its name in messages.h */
+/** @brief What the slaves can ask. To give them a new setting, add a line here and its name in messages.h */
 static const struct
 {
 	const char *name;
-	unsigned int readers;  /*!< Programs that can have it: a secret is only for the one that needs it */
+	unsigned int readers;  /*!< Slaves that can have it: a secret is only for the one that needs it */
 	bool changes;		   /*!< A restart can change it: send it again */
 	char *(*setting)(void); /*!< Its text, to release with XFREE() */
 } settings[] = {
 	{VALUE_CHARSET, ~0U, true, charset_setting},
-	{VALUE_SSH_KEY, 1U << SSH_PROGRAM, false, ssh_key_setting},
+	{VALUE_SSH_KEY, 1U << SSH_SLAVE, false, ssh_key_setting},
 };
 
-/** @brief What the programs send. The same for a new value */
+/** @brief What the slaves send. The same for a new value */
 static const struct
 {
 	const char *name;
 	int sender;
 	void (*use)(const char *name, const char *value);
 } answers[] = {
-	{VALUE_SSH_KEY, SSH_PROGRAM, save_ssh_key},
-	{VALUE_HOST, DNS_PROGRAM, dns_answer},
-	{VALUE_HASH, PASSWORD_PROGRAM, passwords_answer},
-	{VALUE_OLD_HASH, PASSWORD_PROGRAM, passwords_answer},
-	{VALUE_NEW_HASH, PASSWORD_PROGRAM, passwords_answer},
-	{VALUE_DONE, PASSWORD_PROGRAM, passwords_answer},
+	{VALUE_SSH_KEY, SSH_SLAVE, save_ssh_key},
+	{VALUE_HOST, DNS_SLAVE, dns_answer},
+	{VALUE_HASH, PASSWORD_SLAVE, passwords_answer},
+	{VALUE_OLD_HASH, PASSWORD_SLAVE, passwords_answer},
+	{VALUE_NEW_HASH, PASSWORD_SLAVE, passwords_answer},
+	{VALUE_DONE, PASSWORD_SLAVE, passwords_answer},
 };
 
-/** @brief Send settings to a program: the one that it asks, or without a name those that a restart can change */
-static void send_settings(PROGRAM *p, const char *name)
+/** @brief Send settings to a slave: the one that it asks, or without a name those that a restart can change */
+static void send_settings(SLAVE_PROCESS *p, const char *name)
 {
 	bool found = false;
 
 	for (size_t i = 0; i < sizeof(settings) / sizeof(settings[0]); i++)
 	{
-		if ((settings[i].readers & (1U << (p - programs))) && (name ? !strcmp(name, settings[i].name) : settings[i].changes))
+		if ((settings[i].readers & (1U << (p - slaves))) && (name ? !strcmp(name, settings[i].name) : settings[i].changes))
 		{
 			char *text = settings[i].setting();
 
@@ -602,17 +602,17 @@ static void send_settings(PROGRAM *p, const char *name)
 	}
 }
 
-/** @brief Start the program */
-static void start_program(PROGRAM *p)
+/** @brief Start the slave */
+static void start_slave(SLAVE_PROCESS *p)
 {
 	int pair[2] = {-1, -1};
-	char *path = program_path(p);
-	int port = program_listener(p);
+	char *path = slave_path(p);
+	int port = slave_listener(p);
 	pid_t child = -1;
 
 	p->started = time(NULL);
 	XFREE(p->version);
-	p->version = program_version(p);
+	p->version = slave_version(p);
 
 	if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0)
 	{
@@ -640,7 +640,7 @@ static void start_program(PROGRAM *p)
 			dup2(listener, LISTENER_DESCRIPTOR);
 		}
 
-		/* A program without a port must not get another descriptor of the game in its place */
+		/* A slave without a port must not get another descriptor of the game in its place */
 		close_from((listener >= 0) ? LISTENER_DESCRIPTOR + 1 : LISTENER_DESCRIPTOR);
 		execl(path, path, MESSAGES_VERSION, (char *)NULL);
 		_exit(EXIT_FAILURE);
@@ -679,8 +679,8 @@ static void start_program(PROGRAM *p)
 	XFREE(path);
 }
 
-/** @brief Stop a program and close its port, or do nothing if it does not run */
-static void close_program(PROGRAM *p)
+/** @brief Stop a slave and close its port, or do nothing if it does not run */
+static void close_slave(SLAVE_PROCESS *p)
 {
 	if (p->control >= 0)
 	{
@@ -700,14 +700,14 @@ static void close_program(PROGRAM *p)
  *
  * Without it, the game still has Telnet: a problem is only written in the log.
  */
-static void open_ssh_port(PROGRAM *p)
+static void open_ssh_port(SLAVE_PROCESS *p)
 {
-	char *path = program_path(p);
+	char *path = slave_path(p);
 
 	/* A restart can change the configuration */
 	if (p->listener >= 0 && p->port != mushconf.ssh_port)
 	{
-		close_program(p);
+		close_slave(p);
 	}
 
 	if (p->listener < 0 && mushconf.ssh_port > 0)
@@ -719,7 +719,7 @@ static void open_ssh_port(PROGRAM *p)
 		else if ((p->listener = bsd_socket_create(mushconf.ssh_port)) < 0 || listen(p->listener, SOMAXCONN) < 0)
 		{
 			log_write(LOG_ALWAYS, "NET", "PROG", "Cannot open port %d for SSH. Is another server using it?", mushconf.ssh_port);
-			close_program(p);
+			close_slave(p);
 		}
 		else
 		{
@@ -731,15 +731,15 @@ static void open_ssh_port(PROGRAM *p)
 	XFREE(path);
 }
 
-/** @brief Tell if a program has work: a port to serve, or for a program without clients, only its file */
-static bool can_start(PROGRAM *p)
+/** @brief Tell if a slave has work: a port to serve, or for a slave without clients, only its file */
+static bool can_start(SLAVE_PROCESS *p)
 {
 	if (p->handler)
 	{
-		return program_listener(p) >= 0;
+		return slave_listener(p) >= 0;
 	}
 
-	char *path = program_path(p);
+	char *path = slave_path(p);
 	bool found = !access(path, X_OK);
 
 	if (!found)
@@ -759,24 +759,24 @@ static bool can_start(PROGRAM *p)
 	return found;
 }
 
-/** @brief Tell if a program can take a request now */
-bool program_runs(int which)
+/** @brief Tell if a slave can take a request now */
+bool slave_runs(int which)
 {
-	return programs[which].control >= 0;
+	return slaves[which].control >= 0;
 }
 
-/** @brief Send a value to a program. Returns false if it does not run, or stopped */
-bool program_send(int which, const char *name, const char *value)
+/** @brief Send a value to a slave. Returns false if it does not run, or stopped */
+bool slave_send(int which, const char *name, const char *value)
 {
-	return send_value(&programs[which], name, value);
+	return send_value(&slaves[which], name, value);
 }
 
-/** @brief Stop a program, and start a new one at once */
-void program_restart(int which)
+/** @brief Stop a slave, and start a new one at once */
+void slave_restart(int which)
 {
-	PROGRAM *p = &programs[which];
+	SLAVE_PROCESS *p = &slaves[which];
 
-	close_program(p);
+	close_slave(p);
 	forget_value(&p->value);
 	p->wait = 0;
 	p->next = 0;
@@ -788,12 +788,12 @@ void program_restart(int which)
 	}
 }
 
-/** @brief Start the programs, or go on with those that a restart kept */
-void programs_start(void)
+/** @brief Start the slaves, or go on with those that a restart kept */
+void slaves_start(void)
 {
-	open_ssh_port(&programs[SSH_PROGRAM]);
+	open_ssh_port(&slaves[SSH_SLAVE]);
 
-	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
+	for (SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
 	{
 		if (p->control >= 0)
 		{
@@ -801,36 +801,36 @@ void programs_start(void)
 		}
 		else if (can_start(p))
 		{
-			start_program(p);
+			start_slave(p);
 		}
 	}
 }
 
-/** @brief Main loop: start again the programs that stopped */
-void programs_update(void)
+/** @brief Main loop: start again the slaves that stopped */
+void slaves_update(void)
 {
-	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
+	for (SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
 	{
 		/* After a change of the clock too */
 		if (p->control < 0 && (time(NULL) >= p->next || time(NULL) < p->started) && can_start(p))
 		{
-			start_program(p);
+			start_slave(p);
 
 			if (p->control < 0)
 			{
-				program_stopped(p);
+				slave_stopped(p);
 			}
 		}
 	}
 }
 
-/** @brief Main loop: watch the programs. New clients wait there when too many are connected */
-void programs_prepare(fd_set *input_set)
+/** @brief Main loop: watch the slaves. New clients wait there when too many are connected */
+void slaves_prepare(fd_set *input_set)
 {
 	int most = getdtablesize();
 	bool full = ndescriptors >= ((most < FD_SETSIZE) ? most : FD_SETSIZE) - FREE_DESCRIPTORS;
 
-	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
+	for (SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
 	{
 		if (p->control >= 0 && !(full && p->handler))
 		{
@@ -844,20 +844,20 @@ void programs_prepare(fd_set *input_set)
 	}
 }
 
-/** @brief Use a value that a program sent */
-static void use_value(const PROGRAM *p, const char *name, const char *value)
+/** @brief Use a value that a slave sent */
+static void use_value(const SLAVE_PROCESS *p, const char *name, const char *value)
 {
 	for (size_t i = 0; i < sizeof(answers) / sizeof(answers[0]); i++)
 	{
-		if (p == &programs[answers[i].sender] && !strcmp(name, answers[i].name))
+		if (p == &slaves[answers[i].sender] && !strcmp(name, answers[i].name))
 		{
 			answers[i].use(name, value);
 		}
 	}
 }
 
-/** @brief Read a message of a program. Returns false if there is none, or if the program stopped */
-static bool read_program(PROGRAM *p)
+/** @brief Read a message of a slave. Returns false if there is none, or if the slave stopped */
+static bool read_slave(SLAVE_PROCESS *p)
 {
 	/* Each message is written at once, and the size of all is the same: they come whole */
 	char message[CONTROL_SIZE + 1];
@@ -891,7 +891,7 @@ static bool read_program(PROGRAM *p)
 			close(fd);
 		}
 
-		program_stopped(p);
+		slave_stopped(p);
 		return false;
 	}
 
@@ -932,17 +932,17 @@ static bool read_program(PROGRAM *p)
 	return p->control >= 0;
 }
 
-/** @brief Main loop: read the messages of the programs. One at each turn for new clients, a few for an answer */
-void programs_dispatch(fd_set *input_set)
+/** @brief Main loop: read the messages of the slaves. One at each turn for new clients, a few for an answer */
+void slaves_dispatch(fd_set *input_set)
 {
-	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
+	for (SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
 	{
 		if (p->control >= 0 && FD_ISSET(p->control, input_set))
 		{
 			/* A session can take the number of a descriptor that we close here */
 			FD_CLR(p->control, input_set);
 
-			for (int i = 0; read_program(p) && !p->handler && i < ANSWERS_AT_ONCE; i++)
+			for (int i = 0; read_slave(p) && !p->handler && i < ANSWERS_AT_ONCE; i++)
 			{
 				continue;
 			}
@@ -951,22 +951,22 @@ void programs_dispatch(fd_set *input_set)
 }
 
 /**
- * @brief Close the control connections. The programs send the last texts to their clients, and stop
+ * @brief Close the control connections. The slaves send the last texts to their clients, and stop
  *
- * A child of the game calls it too: the programs must stop when the game does, not when its children do.
+ * A child of the game calls it too: the slaves must stop when the game does, not when its children do.
  */
-void programs_leave(void)
+void slaves_leave(void)
 {
-	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
+	for (SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
 	{
-		close_program(p);
+		close_slave(p);
 	}
 }
 
-/** @brief Write in the restart db what the next server needs to go on with the connections. The other programs stop, and start again with it */
-void programs_save(FILE *f)
+/** @brief Write in the restart db what the next server needs to go on with the connections. The other slaves stop, and start again with it */
+void slaves_save(FILE *f)
 {
-	for (PROGRAM *p = programs; p < programs + CONNECTION_PROGRAMS; p++)
+	for (SLAVE_PROCESS *p = slaves; p < slaves + CONNECTION_SLAVES; p++)
 	{
 		putstring(f, p->version);
 		fprintf(f, "%d %d %d\n", p->control, p->listener, p->port);
@@ -987,7 +987,7 @@ void programs_save(FILE *f)
 		if (d->handler->terminal)
 		{
 			fprintf(f, "%d %d %d %lu %d %d %d %d ", d->descriptor, d->handler == &ssh_handler, d->login_asked, (unsigned long)ntohl(d->address.sin_addr.s_addr), d->width, d->height, d->terminal_colors, d->login_dark);
-			putstring(f, ((PROGRAM_SESSION *)d->session_data)->start);
+			putstring(f, ((SLAVE_SESSION *)d->session_data)->start);
 			putstring(f, d->terminal_name);
 			putstring(f, d->login_name);
 			session_keep(d->descriptor, true);
@@ -1004,19 +1004,19 @@ static int kept_socket(int fd)
 }
 
 /**
- * @brief Read what programs_save() wrote, once the sessions exist
+ * @brief Read what slaves_save() wrote, once the sessions exist
  *
- * After an upgrade, the programs are not those of this server: everybody has to connect again.
+ * After an upgrade, the slaves are not those of this server: everybody has to connect again.
  */
-void programs_load(FILE *f)
+void slaves_load(FILE *f)
 {
 	bool same = true, known = true;
 	int descriptor = -1, ssh = 0, asked = 0, width = 0, height = 0, colors = 0, dark = 0;
 	unsigned long address = 0;
 
-	for (PROGRAM *p = programs; p < programs + CONNECTION_PROGRAMS; p++)
+	for (SLAVE_PROCESS *p = slaves; p < slaves + CONNECTION_SLAVES; p++)
 	{
-		char *version = program_version(p), *saved = getstring(f, true);
+		char *version = slave_version(p), *saved = getstring(f, true);
 		size_t length = strlen(p->name);
 
 		/* Before v4.0.0.1258, a server writes other numbers here, or nothing. Before SSH, it only writes the first number */
@@ -1035,7 +1035,7 @@ void programs_load(FILE *f)
 		p->control = kept_socket(p->control);
 		p->listener = kept_socket(p->listener);
 
-		/* A program that never ran has no version */
+		/* A slave that never ran has no version */
 		if (!known || (*saved && strcmp(version, saved)))
 		{
 			same = false;
@@ -1075,7 +1075,7 @@ void programs_load(FILE *f)
 
 				if (*start)
 				{
-					((PROGRAM_SESSION *)d->session_data)->start = XSTRDUP(start, "session->start");
+					((SLAVE_SESSION *)d->session_data)->start = XSTRDUP(start, "session->start");
 				}
 			}
 		}
@@ -1085,12 +1085,12 @@ void programs_load(FILE *f)
 		XFREE(login);
 	}
 
-	for (PROGRAM *p = programs; p < programs + CONNECTION_PROGRAMS; p++)
+	for (SLAVE_PROCESS *p = slaves; p < slaves + CONNECTION_SLAVES; p++)
 	{
 		if (!same)
 		{
-			/* The old programs stop when nothing holds these connections */
-			close_program(p);
+			/* The old slaves stop when nothing holds these connections */
+			close_slave(p);
 		}
 		else if (p->control >= 0)
 		{

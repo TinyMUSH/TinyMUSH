@@ -1,10 +1,10 @@
 /**
  * @file control.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Control connection, on the side of the programs
+ * @brief Control connection, on the side of the slaves
  * @version 4.0
  *
- * A program never reads the configuration nor the files of the game: it asks the game for what it needs.
+ * A slave never reads the configuration nor the files of the game: it asks the game for what it needs.
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
@@ -23,7 +23,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-/** @brief Memory filled with zeros. Without memory, the game starts this program again */
+/** @brief Memory filled with zeros. Without memory, the game starts this slave again */
 void *allocate(size_t size)
 {
 	void *memory = calloc(1, size ? size : 1);
@@ -57,7 +57,7 @@ void log_text(const char *text)
 	send_control(message);
 }
 
-/** @brief Check that the game started this program, and prepare it. Returns false if it must stop */
+/** @brief Check that the game started this slave, and prepare it. Returns false if it must stop */
 bool control_start(int argc, char *argv[])
 {
 	/* The game decides when to stop: a signal for the whole group must not cut its last texts */

@@ -1,7 +1,7 @@
 /**
  * @file connection.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Common part of the connection programs
+ * @brief Common part of the connection slaves
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
@@ -54,8 +54,8 @@ typedef struct protocol
 {
 	size_t state_size;												 /*!< Size of the state of a client, which starts with zeros */
 	bool whole_lines;												 /*!< It shows what a client types: a text must not come in the middle of a line, unless the game waits there */
-	void (*start)(void);											 /*!< Prepares the program, and asks the game for the values that it needs. Can be NULL */
-	bool (*value)(const char *name, const char *value);				 /*!< Uses such a value, NULL if the game does not have it. Returns true once the program can accept clients. NULL if there is no start() */
+	void (*start)(void);											 /*!< Prepares the slave, and asks the game for the values that it needs. Can be NULL */
+	bool (*value)(const char *name, const char *value);				 /*!< Uses such a value, NULL if the game does not have it. Returns true once the slave can accept clients. NULL if there is no start() */
 	bool (*opened)(CLIENT *c);										 /*!< New client. Can be NULL */
 	void (*input)(CLIENT *c, const char *data, size_t size);		 /*!< Bytes from the client, CLIENT_READ at most. NULL if there is an exchange() */
 	bool (*exchange)(CLIENT *c);									 /*!< Reads and writes on the network itself. Returns false if the client is gone. NULL for a protocol without a library */
@@ -67,7 +67,7 @@ typedef struct protocol
 
 #define CLIENT_READ 16384
 
-extern const PROTOCOL protocol; /*!< The one of this program */
+extern const PROTOCOL protocol; /*!< The one of this slave */
 extern bool utf8_mode;			/*!< The texts of the game are in UTF-8 */
 
 extern void send_client(CLIENT *c, const char *data, size_t size);

@@ -1,18 +1,18 @@
 /**
  * @file messages.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief What the game and its programs say to each other
+ * @brief What the game and its slaves say to each other
  * @version 4.0
  *
- * The game starts one program for each protocol of the players. Two kinds of local connections join them:
+ * The game starts one slave for each protocol of the players. Two kinds of local connections join them:
  *
- * - The control connection, which the program inherits. When it closes, the program stops.
+ * - The control connection, which the slave inherits. When it closes, the slave stops.
  *   Its messages have CONTROL_SIZE bytes: a type, then a text, then zeros.
- *   A program reads no file of the game: it asks for the values that it needs. A value can take
+ *   A slave reads no file of the game: it asks for the values that it needs. A value can take
  *   several messages, which follow each other.
- * - One connection for each player. The program creates it, and gives one end to the game.
+ * - One connection for each player. The slave creates it, and gives one end to the game.
  *
- * On the connection of a player, the program sends lines: a type, a text, and a line end.
+ * On the connection of a player, the slave sends lines: a type, a text, and a line end.
  *
  * The game sends its text as it is. It never has the byte 0, which starts a message: 0, a type, a
  * text, and a line end. So a text cut anywhere, by a restart for example, never hides what follows.
@@ -22,7 +22,7 @@
  *
  * To add something, add the name of a value or the letter of a message. Both sides ignore those that they
  * do not know, and the game answers CONTROL_UNKNOWN to a question that it does not know: nothing else
- * has to change. The settings that a program can read are in a table of net_programs.c.
+ * has to change. The settings that a slave can read are in a table of net_slaves.c.
  *
  * All texts are in UTF-8, or without a known character set when the game is in the legacy mode.
  *
@@ -36,12 +36,12 @@
 
 #include <stddef.h>
 
-/** Change it only when an old program would misunderstand a message. The game gives it to the program, which stops if it has another one */
+/** Change it only when an old slave would misunderstand a message. The game gives it to the slave, which stops if it has another one */
 #define MESSAGES_VERSION "5"
 
-/* Descriptors that a program inherits */
+/* Descriptors that a slave inherits */
 #define CONTROL_DESCRIPTOR 3
-#define LISTENER_DESCRIPTOR 4 /*!< Socket of the port: the game keeps it while a program starts again */
+#define LISTENER_DESCRIPTOR 4 /*!< Socket of the port: the game keeps it while a slave starts again */
 
 #define CONTROL_SIZE 256
 
@@ -49,20 +49,20 @@
 #define CONTROL_PART '+'  /*!< "name text": a value that goes on in the next message */
 #define CONTROL_VALUE '=' /*!< "name text": a value, or its last part */
 
-/* Control connection, to the program */
-#define CONTROL_UNKNOWN '!' /*!< Name of a value that this game does not have, or not for this program: answer to CONTROL_ASK */
+/* Control connection, to the slave */
+#define CONTROL_UNKNOWN '!' /*!< Name of a value that this game does not have, or not for this slave: answer to CONTROL_ASK */
 
 /* Control connection, to the game */
 #define CONTROL_OPEN 'O' /*!< "address port" of a new client, with the end of its connection */
 #define CONTROL_LOG 'G'	 /*!< Text for the log */
-#define CONTROL_ASK '?'	 /*!< Name of a value that the program needs. The answer is this value */
+#define CONTROL_ASK '?'	 /*!< Name of a value that the slave needs. The answer is this value */
 
-/* Values for the programs of the players */
+/* Values for the slaves of the players */
 #define VALUE_CHARSET "charset"		 /*!< "utf-8" or "legacy". The game sends it again when it can have changed */
-#define VALUE_SSH_KEY "ssh_host_key" /*!< Private key of the server for SSH, as in its file. Empty: there is none, the program makes one, sends it, and asks again */
+#define VALUE_SSH_KEY "ssh_host_key" /*!< Private key of the server for SSH, as in its file. Empty: there is none, the slave makes one, sends it, and asks again */
 
 /* Values for netmush-dns */
-#define VALUE_ADDRESS "address" /*!< To the program: find the name of this address */
+#define VALUE_ADDRESS "address" /*!< To the slave: find the name of this address */
 #define VALUE_HOST "host"		/*!< To the game: the name, empty if there is none */
 
 /* Values for netmush-password. VALUE_PASSWORD and VALUE_NEW_PASSWORD can come alone or together, with their settings */
@@ -84,14 +84,14 @@
 #define LINE_CHARSET 'C' /*!< Number of the character set of the client: a CLIENT_CHARSET */
 #define LINE_SCREEN 'S'	 /*!< "width height" of the screen of the client, 0 if it does not know one */
 #define LINE_TERMINAL 'T' /*!< "colors name": sum of the TERMINAL_ values, and name of the client, in TERMINAL_NAME_CHARACTERS */
-#define LINE_LOGIN 'N'	  /*!< Name of the player that this client wants, before LINE_PASSWORD. For a program that has its own login */
+#define LINE_LOGIN 'N'	  /*!< Name of the player that this client wants, before LINE_PASSWORD. For a slave that has its own login */
 #define LINE_PASSWORD 'P' /*!< Its password. The game answers with MESSAGE_LOGIN */
 #define LINE_KEY 'K'	  /*!< "0key" to know if this public key in base64 is one of the player, or "1key" to log in: the client has its private key. Also after LINE_LOGIN, with the same answer */
-#define LINE_WELCOME 'W'  /*!< This client wants the login screen: such a program does not get it before */
+#define LINE_WELCOME 'W'  /*!< This client wants the login screen: such a slave does not get it before */
 #define LINE_LOG 'G'	 /*!< Text for the log */
 
-/* Connection of a player, to the program */
-#define MESSAGE_RECEIVED 'R' /*!< The game has its end of this connection. First message: until then, the program keeps a copy */
+/* Connection of a player, to the slave */
+#define MESSAGE_RECEIVED 'R' /*!< The game has its end of this connection. First message: until then, the slave keeps a copy */
 #define MESSAGE_CHARSET 'C' /*!< Number of the character set that the player chose */
 #define MESSAGE_PROMPT 'P'	/*!< The text before waits for an answer on the same line */
 #define MESSAGE_HIDE 'H'	/*!< "1": do not show the next line typed, a password, and send it even if it is empty. "0": show what is typed again */

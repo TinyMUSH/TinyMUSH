@@ -964,7 +964,7 @@ void do_restart(dbref player, dbref cause, int key)
 		return;
 	}
 
-	if (!programs_exist())
+	if (!slaves_exist())
 	{
 		notify(player, "The program that carries the connections cannot be run: no restart.");
 		return;

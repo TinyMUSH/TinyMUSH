@@ -407,7 +407,7 @@ TinyMUSH/
 ├── game/                   Installed game directory
 ├── src/
 │   ├── netmush/           Core server sources
-│   ├── programs/          Programs that the game starts: connections, passwords, names of the hosts
+│   │   └── slaves/        Programs that the server starts: connections, passwords, names of the hosts
 │   ├── modules/           Loadable modules
 │   │   ├── mail/          Mail system module
 │   │   ├── comsys/        Communication channels

@@ -17,7 +17,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
-#include "../programs/messages.h"
+#include "slaves/messages.h"
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -33,22 +33,22 @@ typedef struct dns_entry
 } DNS_ENTRY;
 
 static DNS_ENTRY *requests = NULL;
-static bool asked = false; /*!< The program is looking up the first one */
+static bool asked = false; /*!< The slave is looking up the first one */
 
-/** @brief Send the first address that waits, if the program does nothing */
+/** @brief Send the first address that waits, if the slave does nothing */
 static void send_next(void)
 {
 	char address[INET_ADDRSTRLEN] = "";
 
-	if (!asked && requests && program_runs(DNS_PROGRAM))
+	if (!asked && requests && slave_runs(DNS_SLAVE))
 	{
-		asked = true; /* Before: if the program stopped, dns_stopped() changes it */
+		asked = true; /* Before: if the slave stopped, dns_stopped() changes it */
 		inet_ntop(AF_INET, &requests->ip, address, sizeof(address));
-		program_send(DNS_PROGRAM, VALUE_ADDRESS, address);
+		slave_send(DNS_SLAVE, VALUE_ADDRESS, address);
 	}
 }
 
-/** @brief The program answered for the first address, or will not */
+/** @brief The slave answered for the first address, or will not */
 static void remove_request(void)
 {
 	DNS_ENTRY *entry = requests;
@@ -146,5 +146,5 @@ void dns_answer(const char *name __attribute__((unused)), const char *value)
 /** @brief Start netmush-dns again, for example if it waits for a server that does not answer */
 void do_startslave(dbref player __attribute__((unused)), dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
-	program_restart(DNS_PROGRAM);
+	slave_restart(DNS_SLAVE);
 }

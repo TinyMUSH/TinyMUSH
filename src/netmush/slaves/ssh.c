@@ -5,7 +5,7 @@
  * @version 4.0
  *
  * "ssh Name@game" logs in as this player: the game checks the password, with its usual limits, or knows
- * the public key of the client. This program checks that the client has the private key.
+ * the public key of the client. This slave checks that the client has the private key.
  * The names "guest" and "new" lead to the login screen. A client only gets a session with the game:
  * no shell, no command, no file, no tunnel.
  *
@@ -91,7 +91,7 @@ typedef struct
 
 static ssh_bind host = NULL; /*!< Only holds the key of the server */
 
-/** @brief Stop: the game starts this program again later */
+/** @brief Stop: the game starts this slave again later */
 static void give_up(const char *reason)
 {
 	log_text(reason);

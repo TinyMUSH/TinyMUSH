@@ -98,29 +98,29 @@ extern void queue_rawstring(DESC *d, const char *format, ...) PRINTF_FORMAT(2, 3
 extern void freeqs(DESC *d);
 extern void do_colormap(dbref player, dbref cause, int key, char *fstr, char *tstr);
 
-/* net_programs.c */
-extern bool programs_exist(void);
-extern void programs_start(void);
-extern void programs_update(void);
-extern void programs_prepare(fd_set *input_set);
-extern void programs_dispatch(fd_set *input_set);
-extern void programs_leave(void);
-extern void programs_save(FILE *f);
-extern void programs_load(FILE *f);
-extern void program_resume(DESC *d);
-extern bool program_runs(int which);
-extern bool program_send(int which, const char *name, const char *value);
-extern void program_restart(int which);
+/* net_slaves.c */
+extern bool slaves_exist(void);
+extern void slaves_start(void);
+extern void slaves_update(void);
+extern void slaves_prepare(fd_set *input_set);
+extern void slaves_dispatch(fd_set *input_set);
+extern void slaves_leave(void);
+extern void slaves_save(FILE *f);
+extern void slaves_load(FILE *f);
+extern void slave_resume(DESC *d);
+extern bool slave_runs(int which);
+extern bool slave_send(int which, const char *name, const char *value);
+extern void slave_restart(int which);
 
-/** @brief The programs of net_programs.c. Every game has Telnet, and SSH if it has a port for it */
+/** @brief The slaves of net_slaves.c. Every game has Telnet, and SSH if it has a port for it */
 enum
 {
-	TELNET_PROGRAM,
-	SSH_PROGRAM,
-	CONNECTION_PROGRAMS, /*!< Number of those above, which have clients: a restart keeps them */
-	DNS_PROGRAM = CONNECTION_PROGRAMS,
-	PASSWORD_PROGRAM,
-	PROGRAMS
+	TELNET_SLAVE,
+	SSH_SLAVE,
+	CONNECTION_SLAVES, /*!< Number of those above, which have clients: a restart keeps them */
+	DNS_SLAVE = CONNECTION_SLAVES,
+	PASSWORD_SLAVE,
+	SLAVES
 };
 
 /* net_session.c */

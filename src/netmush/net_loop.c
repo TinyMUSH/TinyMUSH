@@ -59,13 +59,13 @@ extern void bsd_conn_shutdown(DESC *d, int reason);
  *
  * This function implements the core server loop for TinyMUSH, handling network connections,
  * DNS resolution, command processing, and various server maintenance tasks. It creates
- * the listening socket, starts the other programs, and continuously monitors for events
+ * the listening socket, starts the slaves, and continuously monitors for events
  * using select().
  *
  * The loop processes:
  * - New incoming connections on the game port
  * - Input/output on existing player connections
- * - Answers of the other programs: new clients, names of the hosts, hashes of the passwords
+ * - Answers of the slaves: new clients, names of the hosts, hashes of the passwords
  * - Periodic command queue processing
  * - Database dumping and backup signals
  * - Server shutdown signals
@@ -81,12 +81,12 @@ extern void bsd_conn_shutdown(DESC *d, int reason);
  * Server startup sequence:
  * 1. Listen on the socket that main() opened, or that a restart kept
  * 2. Exit with an error if it is not possible
- * 3. Start the other programs
+ * 3. Start the slaves
  * 4. Enter main event loop processing network and game events
  *
  * Event loop behavior:
  * - Monitors all active sockets (listening + player connections) for readability/writability
- * - Never waits for the other programs
+ * - Never waits for the slaves
  * - Handles connection limits and descriptor exhaustion gracefully
  * - Supports hot restart by preserving existing socket during mushstate.restarting
  */
@@ -116,7 +116,7 @@ void bsd_main_event_loop(int port)
 
 	safe_gettimeofday(&last_slice);
 
-	programs_start();
+	slaves_start();
 
 	/* This is the main loop of the MUSH, everything derive from here... */
 	while (mushstate.shutdown_flag == 0)
@@ -181,7 +181,7 @@ void bsd_main_event_loop(int port)
 		/* test for events */
 		dispatch();
 		session_update_all();
-		programs_update();
+		slaves_update();
 
 		/* any queued robot commands waiting? */
 		timeout.tv_sec = cque_que_next();
@@ -210,7 +210,7 @@ void bsd_main_event_loop(int port)
 			}
 		}
 		fd_watch_prepare(&input_set);
-		programs_prepare(&input_set);
+		slaves_prepare(&input_set);
 
 		/* Wait for something to happen */
 		found = select(maxd, &input_set, &output_set, (fd_set *)NULL, &timeout);
@@ -265,8 +265,8 @@ void bsd_main_event_loop(int port)
 			cque_do_top(mushconf.active_q_chunk);
 		}
 
-		/* Check for new connections, and programs that stopped */
-		programs_dispatch(&input_set);
+		/* Check for new connections, and slaves that stopped */
+		slaves_dispatch(&input_set);
 
 		/* Check for activity on the descriptors of modules */
 		fd_watch_dispatch(&input_set);
@@ -355,9 +355,9 @@ void bsd_conn_all_close(int emergency, char *message)
 	DESC *d = NULL, *dnext = NULL;
 	size_t msg_len = 0;
 
-	/* Nobody can connect anymore. The programs still carry the last texts */
+	/* Nobody can connect anymore. The slaves still carry the last texts */
 	close(sock);
-	programs_leave();
+	slaves_leave();
 
 	/* Pre-compute message length for emergency shutdown efficiency */
 	if (emergency && message)

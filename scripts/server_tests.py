@@ -39,7 +39,7 @@ Tests:
     signalinlog  a crash while the server writes its log
     logins       many wrong passwords, order of the commands during a login
     addressrestart  rules of the sites, after @restart
-    connectionprogram  netmush-telnet: restarts, crashes, new version, stops
+    connectionslave  netmush-telnet: restarts, crashes, new version, stops
     telnetoptions  size and name of the clients, end of the prompts
     hiddenlogin  cn and cnd, passwords that nobody shows
     ssh          logins with ssh, line editor, restarts, nothing else than the game
@@ -47,8 +47,8 @@ Tests:
     sshlines     texts that the game sends in pieces, while somebody types
     sshport      the parameter ssh_port, silent and random clients, a damaged key
     slowclient   a client that does not read its output
-    otherprograms  netmush-dns and netmush-password: restarts, crashes, without them
-    programmessages  random messages between the game and its programs
+    otherslaves  netmush-dns and netmush-password: restarts, crashes, without them
+    slavemessages  random messages between the game and its programs
     backspace    the two codes that erase a character
     twoconnections  commands of the login screen, with two connections
     utf8input    what players type in UTF-8 or Latin-1, names, passwords, flatfiles
@@ -2153,7 +2153,7 @@ def test_address_restart(new_server, checks):
     checks.check("stopped", wait_for(lambda: not is_running(pid)))
 
 
-def connection_program(server, name="netmush-telnet"):
+def slave_process(server, name="netmush-telnet"):
     """Process number of a program that carries the connections of this server, or 0."""
     path = os.path.join(os.path.realpath(server.dir), name)
 
@@ -2629,20 +2629,20 @@ def test_ssh(new_server, checks):
     guest.sock.sendall(secret[:4].encode())
     joe.sock.sendall(b"think a")
     time.sleep(0.3)
-    program = connection_program(server, "netmush-ssh")
+    program = slave_process(server, "netmush-ssh")
     wizard.send("@restart")
     wizard.read_until(b"Restart finished.")
     guest.send(secret[4:])
     says(guest, "think [name(me)]", "Joe Bob", "@restart while a password is typed")
     joe.send("b [width(me)] [last(terminfo(me))]")
     joe.read_until(b"\r\nab 99 ssh\r\n")
-    checks.check("@restart keeps the program", program and connection_program(server, "netmush-ssh") == program)
+    checks.check("@restart keeps the program", program and slave_process(server, "netmush-ssh") == program)
     guest.close()
 
     # Without its program, SSH comes back, and Telnet does not see it
     os.kill(program, signal.SIGKILL)
     joe.end()
-    checks.check("killed: started again", wait_for(lambda: connection_program(server, "netmush-ssh") not in (0, program)))
+    checks.check("killed: started again", wait_for(lambda: slave_process(server, "netmush-ssh") not in (0, program)))
     checks.check("killed: Telnet players stay", "here" in wizard.run("think here"))
     client = SSHClient(server, "Joe", secret)
     says(client, "think [name(me)]", "Joe", "killed: login")
@@ -2655,7 +2655,7 @@ def test_ssh(new_server, checks):
     wizard.send("@shutdown")
     found, code = client.end()
     checks.check("@shutdown", b"Going down" in found or b"Disconnected" in found, repr((found, code)))
-    checks.check("the program stops", wait_for(lambda: not connection_program(server, "netmush-ssh")))
+    checks.check("the program stops", wait_for(lambda: not slave_process(server, "netmush-ssh")))
     text = all_logs(server)
     checks.check("no password in the log", secret not in text and wrong not in text and secret[:4] not in text, str([line for line in text.split("\n") if "passe" in line][:3]))
 
@@ -2840,7 +2840,7 @@ def test_ssh_port(new_server, checks):
     checks.check("old port closed", wait_for(lambda: not answers(first)))
     checks.check("its players leave", guest.end()[1] is not None)
     restart(config.replace(f"ssh_port {first}", ""))
-    checks.check("no port, no program", wait_for(lambda: not answers(second) and not connection_program(server, "netmush-ssh")))
+    checks.check("no port, no program", wait_for(lambda: not answers(second) and not slave_process(server, "netmush-ssh")))
     checks.check("a port in use", server.port)
     restart(config.replace(f"ssh_port {first}", f"ssh_port {server.port}"))
     checks.check("a port in use: the game goes on", "here" in wizard.run("think here") and f"Cannot open port {server.port} for SSH" in read_file(log))
@@ -2864,18 +2864,18 @@ def test_ssh_port(new_server, checks):
         sock.close()
 
     # A key that cannot be read
-    program = connection_program(server, "netmush-ssh")
+    program = slave_process(server, "netmush-ssh")
     write_file(os.path.join(server.dir, "db", "ssh_host_key"), "nothing\n")
     os.kill(program, signal.SIGKILL)
     checks.check("wrong key: in the log", wait_for(lambda: "Cannot read the key of the server" in read_file(log)))
     checks.check("wrong key: not replaced", read_file(os.path.join(server.dir, "db", "ssh_host_key")) == "nothing\n" and "here" in wizard.run("think here"))
 
 
-def test_connection_program(new_server, checks):
+def test_connection_slave(new_server, checks):
     """netmush-telnet, which the game starts: neither one must stay without the other."""
     server = new_server("main")
     log = os.path.join(server.dir, "logs", "netmush.log")
-    client, program = god(server), connection_program(server)
+    client, program = god(server), slave_process(server)
     checks.check("started", program)
 
     if os.path.exists("/proc/self/fd"):
@@ -2890,7 +2890,7 @@ def test_connection_program(new_server, checks):
     client.read_until(b"Restart finished.")
     client.send("lf")
     checks.check("a line typed during @restart", b"half" in client.read_until(b"half"))
-    checks.check("@restart keeps the program", connection_program(server) == program)
+    checks.check("@restart keeps the program", slave_process(server) == program)
     checks.check("both players are there", "2 Players" in client.run("WHO"))
 
     # So does a crash: the new server is then a child of the old one, and not the parent of the program
@@ -2898,7 +2898,7 @@ def test_connection_program(new_server, checks):
     os.kill(old, signal.SIGSEGV)
     checks.check("crash: new server", wait_for(lambda: server.pid() != old))
     checks.check("crash: players kept", "2 Players" in client.run("WHO"))
-    checks.check("crash: program kept", connection_program(server) == program and can_login(server, "#1", GOD_PASSWORD))
+    checks.check("crash: program kept", slave_process(server) == program and can_login(server, "#1", GOD_PASSWORD))
 
     # The answers go to a client that only stopped sending
     last = god(server)
@@ -2912,11 +2912,11 @@ def test_connection_program(new_server, checks):
     game = server.pid()
 
     for number in range(2):
-        old = connection_program(server)
+        old = slave_process(server)
         client = god(server)
         os.kill(old, signal.SIGKILL)
         checks.check(f"program killed {number}: closed", closed_after(client) is not None)
-        checks.check(f"program killed {number}: started again", wait_for(lambda old=old: connection_program(server) not in (0, old)))
+        checks.check(f"program killed {number}: started again", wait_for(lambda old=old: slave_process(server) not in (0, old)))
         checks.check(f"program killed {number}: login", can_login(server, "#1", GOD_PASSWORD))
 
     waits = [int(n) for n in re.findall(r"netmush-telnet stopped. It starts again in (\d+) seconds", read_file(log))]
@@ -2927,15 +2927,15 @@ def test_connection_program(new_server, checks):
     path = os.path.join(server.dir, "netmush-telnet")
     shutil.copy(path, path + ".new")
     os.replace(path + ".new", path)
-    client, old = god(server), connection_program(server)
+    client, old = god(server), slave_process(server)
     client.send("@restart")
     found = closed_after(client)
     checks.check("new version: message", found and b"please connect again" in found, repr(found and found[-200:]))
     checks.check("new version: login", can_login(server, "#1", GOD_PASSWORD))
-    checks.check("new version: new program", connection_program(server) not in (0, old) and not is_running(old))
+    checks.check("new version: new program", slave_process(server) not in (0, old) and not is_running(old))
 
     # A service stops the game and its programs with the same signal: the players still get the last text
-    client, program = god(server), connection_program(server)
+    client, program = god(server), slave_process(server)
     os.kill(program, signal.SIGTERM)
     checks.check("SIGTERM does not stop the program", "here" in client.run("think here"))
     game = server.pid()  # Not server.process: @restart goes to the background
@@ -2943,7 +2943,7 @@ def test_connection_program(new_server, checks):
     found = closed_after(client)
     checks.check("last text", found and b"Going down - Bye" in found, repr(found and found[-200:]))
     wait_for(lambda: not is_running(game))
-    checks.check("stopped with the game", wait_for(lambda: not connection_program(server)))
+    checks.check("stopped with the game", wait_for(lambda: not slave_process(server)))
 
     # kill -9 of the game
     server.start()
@@ -2951,7 +2951,7 @@ def test_connection_program(new_server, checks):
     server.process.kill()
     server.process.wait()
     checks.check("game killed: closed", closed_after(client) is not None)
-    checks.check("game killed: program stopped", wait_for(lambda: not connection_program(server)))
+    checks.check("game killed: program stopped", wait_for(lambda: not slave_process(server)))
 
     # A game started without standard input: its descriptors then begin at 0, and the program must not get them
     env = dict(os.environ, ASAN_OPTIONS=f"detect_leaks=0:log_path={server.dir}/asan")
@@ -2962,7 +2962,7 @@ def test_connection_program(new_server, checks):
     checks.check("no input: started", wait_for(lambda: accepts(server)))
     server.process.kill()
     server.process.wait()
-    checks.check("no input: program stopped", wait_for(lambda: not connection_program(server)))
+    checks.check("no input: program stopped", wait_for(lambda: not slave_process(server)))
 
     # Without the program, a game must say it, and not start
     os.rename(path, path + ".old")
@@ -2991,7 +2991,7 @@ def test_slow_client(new_server, checks):
     checks.check("dropped by the game", lost and max(lost) > 1000000, found[-600:])
 
     if "libasan" not in (read_file(f"/proc/{server.process.pid}/maps") if os.path.exists("/proc/self/maps") else ""):
-        memory = resident_memory(connection_program(server))
+        memory = resident_memory(slave_process(server))
         checks.check("memory of the program", memory < 20000, f"{memory} KB")
 
     checks.check("the other one plays", "here" in client.run("think here"))
@@ -3000,7 +3000,7 @@ def test_slow_client(new_server, checks):
     server.stop()
 
 
-def test_other_programs(new_server, checks):
+def test_other_slaves(new_server, checks):
     """netmush-dns and netmush-password: the game never needs them to go on."""
     server = new_server("main")
     names = ("netmush-dns", "netmush-password")
@@ -3009,7 +3009,7 @@ def test_other_programs(new_server, checks):
     client.run("@pcreate Joe=Same12-pass")
 
     def programs():
-        return [connection_program(server, name) for name in names]
+        return [slave_process(server, name) for name in names]
 
     def changed(before):
         return wait_for(lambda: all(new and new != old for new, old in zip(programs(), before)))
@@ -3042,19 +3042,19 @@ def test_other_programs(new_server, checks):
     os.kill(running[1], signal.SIGKILL)
     found = [closed_after(visitor) or b"" for visitor in waiting]
     checks.check("killed: the game does the work", [b"I am Joe" in text for text in found] == [True, False, True] and b"different password" in found[1], str(found))
-    checks.check("killed: started again", wait_for(lambda: connection_program(server, names[1]) not in (0, running[1])))
+    checks.check("killed: started again", wait_for(lambda: slave_process(server, names[1]) not in (0, running[1])))
     os.kill(running[0], signal.SIGKILL)
     checks.check("both started again", changed(running))
 
     # The command for the names of the hosts, even if the program does not answer
-    before = connection_program(server, names[0])
+    before = slave_process(server, names[0])
     started, stopped = (read_file(log).count(f"netmush-dns {word}") for word in ("started", "stopped"))
     os.kill(before, signal.SIGSTOP)
     found = client.run("@startslave")
     checks.check("@startslave says nothing", not re.search(r"(?i)huh|slave|not |dns", found), repr(found))
     checks.check("@startslave: a new program", wait_for(lambda: read_file(log).count("netmush-dns started") == started + 1))
     os.kill(before, signal.SIGKILL)  # It would stop by itself if this test had not frozen it
-    checks.check("@startslave: no other one", read_file(log).count("netmush-dns stopped") == stopped and connection_program(server, names[0]))
+    checks.check("@startslave: no other one", read_file(log).count("netmush-dns stopped") == stopped and slave_process(server, names[0]))
 
     # They keep nothing: a restart, or a crash, starts new ones, and the old ones stop
     for name, act in (("@restart", lambda: client.send("@restart")), ("crash", lambda: os.kill(server.pid(), signal.SIGSEGV))):
@@ -3082,13 +3082,13 @@ def test_other_programs(new_server, checks):
         os.rename(path + ".old", path)
 
     client.run("@startslave")
-    checks.check("back", wait_for(lambda: connection_program(server, names[0])))
-    game, program = server.pid(), connection_program(server, names[0])
+    checks.check("back", wait_for(lambda: slave_process(server, names[0])))
+    game, program = server.pid(), slave_process(server, names[0])
     os.kill(game, signal.SIGKILL)
     checks.check("game killed: stopped", wait_for(lambda: not is_running(program)))
 
 
-def test_program_messages(new_server, checks):
+def test_slave_messages(new_server, checks):
     """Random messages: a game that talks to a wrong program, and a program that talks to a wrong game."""
     server = new_server("main", start=False)
     path = os.path.join(server.dir, "netmush-telnet")
@@ -3154,8 +3154,8 @@ if rng.random() < 2:
     write_file(server.config, read_file(server.config) + f"\ncommand_quota_max 100000\nssh_port {server.port + SSH_PORT}\n")
     server.launch()
     log = os.path.join(server.dir, "logs", "netmush.log")
-    stopped = wait_for(lambda: server.process.poll() is not None or os.path.exists(log) and all(f"{name} stopped" in read_file(log) for name in ("netmush-telnet", "netmush-ssh", "netmush-dns", "netmush-password")), 40)
-    checks.check("the game survives", stopped and server.process.poll() is None)
+    stopped = wait_for(lambda: server.process.poll() is not None or os.path.exists(log) and all(f"{name} stopped" in read_file(log) for name in ("netmush-telnet", "netmush-ssh", "netmush-dns", "netmush-password")), 90)  # The game reads all their messages first
+    checks.check("the game survives", stopped and server.process.poll() is None, f"{server.process.poll()} {read_file(log)[-1500:]}")
     checks.check("a setting, and a name that it does not know", "netmush-telnet: the answers are right" in read_file(log))
     os.remove(path)
     os.rename(path + ".real", path)
@@ -3167,7 +3167,7 @@ if rng.random() < 2:
     if real:
         os.rename(ssh + ".real", ssh)
 
-    checks.check("it starts the right program", wait_for(lambda: accepts(server) and connection_program(server, "netmush-password"), 40) and can_login(server, "#1", GOD_PASSWORD))
+    checks.check("it starts the right program", wait_for(lambda: accepts(server) and slave_process(server, "netmush-password"), 40) and can_login(server, "#1", GOD_PASSWORD))
     server.stop()
 
     # The program: this test takes the place of the game
@@ -3175,7 +3175,7 @@ if rng.random() < 2:
     typed = [b"\xff\xfd\x01", b"\xff\xfe\x01", b"\xff\xfd\x19", b"\xff\xfb\x18", b"\xff\xfb\x1f", b"\xff\xfa\x1f\0\x50\0\x19\xff\xf0", b"\xff\xfa\x18\0xterm\xff\xf0", b"\xff\xfa\x18\0MTTS 99999999999\xff\xf0",
              b"\xff\xfa\x18\0" + b"\xe9" * 300 + b"\xff\xf0", b"\xff\xfd\x2a", b"\xff\xfa\x2a\x02UTF-8\xff\xf0", b"\xff\xfa", b"\xff", b"\x7f", b"\r\n", b"\n", b"say x\r\n", b"\xe9\n", "é\n".encode(), b"b" * 17000, b"\0"]
 
-    source = read_file(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "programs", "messages.h"))
+    source = read_file(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "netmush", "slaves", "messages.h"))
     version = re.search(r'MESSAGES_VERSION "(\w+)"', source).group(1)
 
     for mode in (b"=charset utf-8", b"=charset legacy"):
@@ -10255,10 +10255,10 @@ TESTS = {
     "sshkeys": test_ssh_keys,
     "sshlines": test_ssh_whole_lines,
     "sshport": test_ssh_port,
-    "connectionprogram": test_connection_program,
+    "connectionslave": test_connection_slave,
     "slowclient": test_slow_client,
-    "otherprograms": test_other_programs,
-    "programmessages": test_program_messages,
+    "otherslaves": test_other_slaves,
+    "slavemessages": test_slave_messages,
     "backspace": test_backspace,
     "twoconnections": test_two_connections,
     "utf8input": test_utf8_input,

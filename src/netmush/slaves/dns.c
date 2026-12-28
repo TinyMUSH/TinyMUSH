@@ -38,7 +38,7 @@ static void *find_name(void *data)
 	return NULL;
 }
 
-/** @brief The search is in a thread, so that this program sees at once that the game stops */
+/** @brief The search is in a thread, so that this slave sees at once that the game stops */
 static void receive(const char *name, char *value)
 {
 	pthread_t thread;

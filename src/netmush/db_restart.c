@@ -33,7 +33,7 @@
 static void drop_connections(void)
 {
     close(sock);
-    programs_leave();
+    slaves_leave();
 
     for (DESC *d = descriptor_list; d; d = d->next)
     {
@@ -147,7 +147,7 @@ void dump_restart_db(void)
 
     /* It comes last: an older server stops reading before */
     session_keep(sock, true);
-    programs_save(f);
+    slaves_save(f);
     fprintf(f, "0\n"); /* find_restart_db() wants this end */
 
     /* The new server only finds a complete file: without it, it starts as usual */
@@ -324,10 +324,10 @@ void load_restart_db(void)
         d->quota = mushconf.cmd_quota_max;
         d->program_data = NULL;
         d->hashnext = NULL;
-        program_resume(d);
+        slave_resume(d);
         d->close_reason = 0;
 
-        /* programs_load() reads it */
+        /* slaves_load() reads it */
         memset(&d->address, 0, sizeof(d->address));
         d->address.sin_family = AF_INET;
 
@@ -361,7 +361,7 @@ void load_restart_db(void)
     }
 
     session_keep(sock, false);
-    programs_load(f);
+    slaves_load(f);
 
     /**
      * In case we've had anything bizarre happen...

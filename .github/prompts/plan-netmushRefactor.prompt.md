@@ -465,8 +465,8 @@ players ── SSH ─────> netmush-ssh ─────┴── local c
 
 ### Today
 
-- The programs are in `src/programs/`. `control.c`, `messages.c` and `messages.h` are common to all. `connection.c` and `connection_terminal.c` are common to the programs of the players, and `telnet.c` and `ssh.c` are their protocols. `dns.c` and `password.c` are the two others.
-- In the server, `net_programs.c` starts the programs, answers their questions, and is the `SESSION_HANDLER` of their clients. `net_dns.c` and `net_passwords.c` keep the requests in order, and send them one at a time.
+- These programs are the slaves of the game: they are in `src/netmush/slaves/`. `control.c`, `messages.c` and `messages.h` are common to all. `connection.c` and `connection_terminal.c` are common to the programs of the players, and `telnet.c` and `ssh.c` are their protocols. `dns.c` and `password.c` are the two others.
+- In the server, `net_slaves.c` starts the programs, answers their questions, and is the `SESSION_HANDLER` of their clients. `net_dns.c` and `net_passwords.c` keep the requests in order, and send them one at a time.
 - `@restart` keeps the connections whose protocol is a `terminal`, so those of the programs, and closes those of the modules.
 
 ### Who does what
@@ -527,7 +527,7 @@ players ── SSH ─────> netmush-ssh ─────┴── local c
    - They have only one request at a time, so the turns of the addresses stay in the game.
    - The game reads and writes the key of SSH. `netmush-ssh` only makes it, because the game does not have `libssh`.
    - `@startslave` works again, as in TinyMUSH 3.
-   - Tests: `otherprograms`, `programmessages`. The random messages of this one had stopped being sent, without an error: its false program had a mistake.
+   - Tests: `otherslaves`, `slavemessages`. The random messages of this one had stopped being sent, without an error: its false program had a mistake.
 7. **Later**: access to the API from the network, IPv6.
 
 Each part has its branch and its pull request. No version between the start of part 2 and the end of its tests.

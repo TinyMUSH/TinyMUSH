@@ -1,10 +1,10 @@
 /**
  * @file connection.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Common part of the connection programs: clients, connections to the game, main loop
+ * @brief Common part of the connection slaves: clients, connections to the game, main loop
  * @version 4.0
  *
- * The game starts these programs, see messages.h. They know nothing of the game: they carry lines
+ * The game starts these slaves, see messages.h. They know nothing of the game: they carry lines
  * and texts. They read and write no file, and stop when the game stops.
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
@@ -41,7 +41,7 @@
 #define LOCAL_BUFFER 262144		  /*!< Size asked for the buffers of the connections to the game: its last text must fit */
 #define MAX_MESSAGE 256			  /*!< A longer message of the game is dropped */
 #define LAST_TEXT_TIME 30		  /*!< Seconds that a client has to read its last text, once the game closed it */
-#define STOP_TIME 5				  /*!< The same, when the program stops */
+#define STOP_TIME 5				  /*!< The same, when the slave stops */
 #define HOLD_TIME 50 /*!< Milliseconds to wait for the end of a line: the game sends its texts in blocks, which can cut one */
 #define FINISH_TIME 2 /*!< The same for a client that has to close the connection itself, once it has everything */
 #define FIRST_CLIENT 2			  /*!< Place of the first client in the list for poll() */

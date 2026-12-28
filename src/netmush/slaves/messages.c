@@ -1,7 +1,7 @@
 /**
  * @file messages.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Values on the control connection: the same code for the game and for its programs
+ * @brief Values on the control connection: the same code for the game and for its slaves
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.

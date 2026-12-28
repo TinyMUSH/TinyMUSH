@@ -4,7 +4,7 @@
  * @brief Hash the passwords: a good hash is slow on purpose, and the game goes on meanwhile
  * @version 4.0
  *
- * The game keeps the order of the requests, and compares the hashes. This program knows no player.
+ * The game keeps the order of the requests, and compares the hashes. This slave knows no player.
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
