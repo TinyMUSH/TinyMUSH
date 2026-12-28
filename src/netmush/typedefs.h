@@ -624,7 +624,7 @@ struct descriptor_data;
  */
 typedef struct session_handler
 {
-    const char *name;                                                             /*!< For the logs */
+    const char *name;                                                             /*!< For the logs, and for WHO: 6 characters at most */
     bool (*input)(struct descriptor_data *d);                                     /*!< The descriptor can be read. Returns false if the client is gone */
     void (*output)(struct descriptor_data *d, const char *data, size_t len);      /*!< Text for the player */
     void (*command_begin)(struct descriptor_data *d);                             /*!< Before a command of this session, can be NULL */
@@ -696,7 +696,7 @@ typedef struct descriptor_data
     time_t last_time;
     int quota;
     PROG *program_data;
-    struct sockaddr_in address;
+    struct in6_addr address;        /*!< Address of the client, :: if it does not come from the network: see net_address.c */
     const SESSION_HANDLER *handler; /*!< Protocol of the client */
     void *session_data;             /*!< Data of this protocol */
     int close_reason;               /*!< Session to close by the main loop, 0 if not */
@@ -917,6 +917,7 @@ typedef struct confdata
     int have_zones;            /*!< Should zones be active? */
     int port;                  /*!< user port */
     int ssh_port;              /*!< port for SSH, 0 if there is none */
+    int ipv6;                  /*!< do the ports accept IPv6 too? */
     int slave_timeout;         /*!< seconds without an answer before the game stops a slave, 0 to wait forever */
     int conc_port;             /*!< concentrator port */
     int init_size;             /*!< initial db size */
@@ -1113,8 +1114,9 @@ typedef struct confdata
 typedef struct site_data
 {
     struct site_data *next; /*!< Next site in chain */
-    struct in_addr address; /*!< Host or network address */
-    struct in_addr mask;    /*!< Mask to apply before comparing */
+    struct in6_addr address; /*!< Host or network address: see net_address.c */
+    struct in6_addr mask;    /*!< Mask to apply before comparing */
+    bool everybody;          /*!< 0.0.0.0/0: also for IPv6. Any other rule is only for its kind of address */
     int flag;               /*!< Value to return on match */
 } SITE;
 

@@ -157,7 +157,7 @@ They add these fields to the response:
 | `get` | `object`, `value`. The value is not evaluated. It is `null` if the attribute is not set, or if the player cannot see it. It can come from the parent of the object. |
 | `set` | `object` |
 | `examine` | `object`, `type` (`room`, `thing`, `exit` or `player`), `owner`, `examinable`, `attributes` (the names that this player can read), and `name` if the player can see it |
-| `who` | `players`: for each connection `player`, `name`, `connected` and `idle` in seconds, `doing`. With the `see_hidden` power, `hidden` too. With the `expanded_who` power, or for wizards and royalty, `location`, `commands` and `host` too. |
+| `who` | `players`: for each connection `player`, `name`, `connected` and `idle` in seconds, `doing`. With the `see_hidden` power, `hidden` too. With the `expanded_who` power, or for wizards and royalty, `location`, `commands` and `host`, `via` (`Telnet`, `SSH` or `API`) too. |
 
 If `examinable` is true, `examine` also gives `flags`, `parent`, `zone`, `money`, `created` and `modified` (Unix times), and:
 

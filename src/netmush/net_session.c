@@ -177,7 +177,6 @@ static DESC *_session_add(int fd, const SESSION_HANDLER *handler, void *data)
 	d->retries_left = mushconf.retry_limit;
 	d->timeout = mushconf.idle_timeout;
 	d->quota = mushconf.cmd_quota_max;
-	d->address.sin_family = AF_INET;
 
 	if (descriptor_list)
 	{
@@ -221,20 +220,21 @@ DESC *session_open(int fd, const char *addr, const SESSION_HANDLER *handler, voi
  *
  * @param fd      Descriptor of the client
  * @param address Its address
+ * @param port    Its port, for the log
  * @param handler Functions of the protocol, must stay valid
  * @param data    Data of the protocol, in d->session_data
  * @return The session, or NULL if it is refused: then the caller closes fd
  */
-DESC *session_open_from(int fd, const struct sockaddr_in *address, const SESSION_HANDLER *handler, void *data)
+DESC *session_open_from(int fd, const struct in6_addr *address, unsigned int port, const SESSION_HANDLER *handler, void *data)
 {
 	DESC *d = NULL;
-	char addr[INET_ADDRSTRLEN];
+	char addr[INET6_ADDRSTRLEN];
 
-	inet_ntop(AF_INET, &address->sin_addr, addr, sizeof(addr));
+	address_text(address, addr);
 
-	if (site_check(address->sin_addr, mushstate.access_list) & H_FORBIDDEN)
+	if (site_check(address, mushstate.access_list) & H_FORBIDDEN)
 	{
-		log_write(LOG_NET | LOG_SECURITY, "NET", "SITE", "[%d/%s] Connection refused.  (Remote port %d)", fd, addr, ntohs(address->sin_port));
+		log_write(LOG_NET | LOG_SECURITY, "NET", "SITE", "[%d/%s] Connection refused.  (Remote port %u)", fd, addr, port);
 		return NULL;
 	}
 
@@ -244,8 +244,8 @@ DESC *session_open_from(int fd, const struct sockaddr_in *address, const SESSION
 	}
 
 	/* Ask DNS Resolver for hostname */
-	bsd_dns_request(address->sin_addr);
-	log_write(LOG_NET, "NET", "CONN", "[%d/%s] Connection opened (remote port %d)", fd, addr, ntohs(address->sin_port));
+	bsd_dns_request(address);
+	log_write(LOG_NET, "NET", "CONN", "[%d/%s] Connection opened (remote port %u)", fd, addr, port);
 	d = _session_add(fd, handler, data);
 	d->address = *address;
 	d->host_info = session_site(d);
@@ -256,7 +256,7 @@ DESC *session_open_from(int fd, const struct sockaddr_in *address, const SESSION
 /** @brief What the rules on the sites say of a session: 0 if it does not come from the network */
 int session_site(DESC *d)
 {
-	return d->address.sin_addr.s_addr ? site_check(d->address.sin_addr, mushstate.access_list) | site_check(d->address.sin_addr, mushstate.suspect_list) : 0;
+	return IN6_IS_ADDR_UNSPECIFIED(&d->address) ? 0 : site_check(&d->address, mushstate.access_list) | site_check(&d->address, mushstate.suspect_list);
 }
 
 /** @brief Send a text that waits for an answer on the same line */

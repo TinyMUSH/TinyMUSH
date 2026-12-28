@@ -29,7 +29,7 @@
 typedef struct dns_entry
 {
 	struct dns_entry *next;
-	struct in_addr ip;
+	struct in6_addr ip;
 } DNS_ENTRY;
 
 static DNS_ENTRY *requests = NULL;
@@ -38,12 +38,12 @@ static bool asked = false; /*!< The slave is looking up the first one */
 /** @brief Send the first address that waits, if the slave does nothing */
 static void send_next(void)
 {
-	char address[INET_ADDRSTRLEN] = "";
+	char address[INET6_ADDRSTRLEN] = "";
 
 	if (!asked && requests && slave_runs(DNS_SLAVE))
 	{
 		asked = true; /* Before: if the slave stopped, dns_stopped() changes it */
-		inet_ntop(AF_INET, &requests->ip, address, sizeof(address));
+		address_text(&requests->ip, address);
 		slave_send(DNS_SLAVE, VALUE_ADDRESS, address);
 	}
 }
@@ -59,13 +59,13 @@ static void remove_request(void)
 }
 
 /** @brief Ask for the name of an address. Never waits: the sessions get it later, if there is one */
-void bsd_dns_request(struct in_addr ip)
+void bsd_dns_request(const struct in6_addr *ip)
 {
 	DNS_ENTRY **last = &requests;
 	int count = 0;
 
 	/* One request is enough for all the connections of an address */
-	while (*last && (*last)->ip.s_addr != ip.s_addr)
+	while (*last && !address_equal(&(*last)->ip, ip))
 	{
 		last = &(*last)->next;
 		count++;
@@ -74,7 +74,7 @@ void bsd_dns_request(struct in_addr ip)
 	if (!*last && count < DNS_MAX_REQUESTS)
 	{
 		*last = XMALLOC(sizeof(DNS_ENTRY), "dns_entry");
-		(*last)->ip = ip;
+		(*last)->ip = *ip;
 		send_next();
 	}
 }
@@ -108,14 +108,14 @@ void dns_stopped(void)
 }
 
 /** @brief Give its name to the sessions of an address */
-static void set_host_name(struct in_addr ip, const char *hostname)
+static void set_host_name(const struct in6_addr *ip, const char *hostname)
 {
 	for (DESC *d = descriptor_list; d; d = d->next)
 	{
-		struct in_addr address;
+		struct in6_addr address;
 
 		/* Once resolved, addr is a name: it must not get the name of another host */
-		if (inet_pton(AF_INET, d->addr, &address) != 1 || ip.s_addr != address.s_addr)
+		if (!address_read(d->addr, &address) || !address_equal(ip, &address))
 		{
 			continue;
 		}
@@ -149,7 +149,7 @@ void dns_answer(const char *name __attribute__((unused)), const char *value)
 
 	if (*value && mushconf.use_hostname)
 	{
-		set_host_name(requests->ip, value);
+		set_host_name(&requests->ip, value);
 	}
 
 	remove_request();

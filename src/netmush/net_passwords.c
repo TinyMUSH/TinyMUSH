@@ -39,7 +39,7 @@ typedef struct login_check
 {
 	struct login_check *next;
 	unsigned long id;	  /*!< Same number as login_id of the connection */
-	in_addr_t address;	  /*!< Address of the visitor */
+	struct in6_addr address; /*!< Address of the visitor, or its network: see address_visitor() */
 	unsigned long turn;	  /*!< When it can go */
 	char *password;		  /*!< Password that was typed, NULL if there is only a new one */
 	char *old_password;	  /*!< The same without its accents, or NULL: see old_password(). Only hashed if the other one is wrong */
@@ -89,7 +89,7 @@ static void add_request(LOGIN_CHECK *check)
 
 	for (LOGIN_CHECK *other = requests; other != NULL; other = other->next)
 	{
-		if (other->address == check->address)
+		if (address_equal(&other->address, &check->address))
 		{
 			check->turn = other->turn;
 		}
@@ -366,7 +366,7 @@ static void send_request(DESC *d, dbref player, const char *password, const char
 	}
 
 	check->id = d->login_id = ++last_id;
-	check->address = d->address.sin_addr.s_addr;
+	check->address = address_visitor(&d->address);
 	add_request(check);
 	d->login_turn = check->turn;
 	send_next();

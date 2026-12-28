@@ -77,13 +77,24 @@
      Commands     - The number of commands that the player has entered during
                     this session (not counting machine commands).
  
-     Host flags   - Located between the Commands and Host fields:
-                    S(SSH), F(forbidden), R(registration), +(suspect).
+     Via          - How the player is connected: Telnet, SSH, or API for a
+                    program that uses the api module.
+ 
+     Host flags   - Located between the Via and Host fields:
+                    F(forbidden), R(registration), +(suspect), G(no guest).
  
      Host         - The Internet host name or address from where the player
-                    has connected.
+                    has connected. An IPv6 address that is too long for your
+                    screen is replaced by its network, as 2001:db8:1:2::/64.
+                    'think get(*<player>/lastip)' has the whole address.
  
-  See also: SESSION, DOING.
+  Example:
+    Player Name        On For Idle   Room    Cmds Via       Host
+    Wizard              00:12   0s   #0        14 SSH       example.org
+    Joe                 01:40   3m   #25        8 Telnet  R 2001:db8:1:2::/64
+    2 Players logged in, 2 record, no maximum.
+ 
+  See also: SESSION, DOING, site_chars.
  
 & DOING
   Command: DOING <prefix>
@@ -1453,11 +1464,12 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   guest_password                          guest_prefixes
   guest_suffixes                          guests_calias
   guests_channel                          hash_factor
-  info_text                               log
-  log_options                             malloc_logger
-  money_name_plural                       money_name_singular
-  mush_name                               mush_owner
-  mush_shortname                          output_block_size
+  info_text                               ipv6
+  log                                     log_options
+  malloc_logger                           money_name_plural
+  money_name_singular                     mush_name
+  mush_owner                              mush_shortname
+  output_block_size
   port                                    public_calias
   public_channel                          queue_active_chunk
   queue_idle_chunk                        queue_max_size
@@ -2557,6 +2569,21 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   See also: @destroy, check_interval, DESTROY_OK.
  
+& ipv6
+  Config parameter: ipv6 <yes/no>.  Default: no
+ 
+  With yes, the ports of the game accept IPv6 as well as IPv4. The new games
+  have it in their configuration. A change needs a complete stop of the game,
+  not only @restart.
+ 
+  Look at your site rules first: a rule for IPv4 addresses says nothing of
+  IPv6, so a game that only forbids IPv4 networks is open to IPv6. A home
+  usually has a whole IPv6 network of 64 bits: forbid 2001:db8:1:2::/64, not
+  only one address. The limits on the passwords count such a network as one
+  visitor.
+ 
+  See also: port, ssh_port, SITE LISTS.
+ 
 & kill_guarantee_cost
   Config parameter: kill_guarantee_cost <amount>.  Default: 100
   Specifies the amount of money you have to spend (ie. kill target = <amount>)
@@ -3155,7 +3182,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & port
   Config parameter: port <port>.  Default: 6250
   Specifies the IP port on which the game listens for new connections.
-  See also: ssh_port.
+  See also: ipv6, ssh_port.
 
 & postdump_message
   Config parameter: postdump_message <message>.  Default: blank
@@ -3515,10 +3542,11 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
                 a coredump, although the stack may or may not be readable.
 
 & site_chars
-  Config parameter: site_chars <number>.  Default: 25
+  Config parameter: site_chars <number>.  Default: 24
  
   Specifies how many characters of a site name are displayed in WHO for
-  Wizards and other privileged users.
+  Wizards and other privileged users. With 24, a line has 80 columns. A longer
+  IPv6 address is shown whole if the screen has room, or else its network.
  
 & skeleton_enabled
   Config parameter: skeleton_enabled <yes/no>.  Default: Yes
@@ -4029,6 +4057,11 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   OR
   IP Prefix - CIDR IP prefix notation ("slash notation"), specified as
               a.b.c.d/maskbits. See RFCs 1517-1520 for more information.
+              For IPv6, only this one: 2001:db8::/32, or 2001:db8::1/128
+              for a single address.
+ 
+  A rule for IPv4 addresses says nothing of IPv6, and the opposite. Only
+  0.0.0.0/0 is for everybody, IPv6 too. ::/0 is all of IPv6.
  
   Continued in 'wizhelp site lists2'.
 

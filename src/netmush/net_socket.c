@@ -52,12 +52,32 @@
  */
 static int _bsd_socket_create(int port)
 {
-	int sock_fd;
-	int reuse_addr = 1;
-	struct sockaddr_in server_addr;
+	struct sockaddr_in ipv4 = {.sin_family = AF_INET, .sin_port = htons((uint16_t)port), .sin_addr.s_addr = INADDR_ANY};
+	struct sockaddr_in6 ipv6 = {.sin6_family = AF_INET6, .sin6_port = htons((uint16_t)port), .sin6_addr = IN6ADDR_ANY_INIT};
+	struct sockaddr *address = (struct sockaddr *)&ipv6;
+	socklen_t size = sizeof(ipv6);
+	int reuse_addr = 1, only_ipv6 = 0;
+	int sock_fd = mushconf.ipv6 ? socket(AF_INET6, SOCK_STREAM, 0) : -1;
 
-	/* Create IPv4 TCP socket */
-	sock_fd = socket(AF_INET, SOCK_STREAM, 0);
+	/* The same port for IPv4 and IPv6 */
+	if (sock_fd >= 0 && setsockopt(sock_fd, IPPROTO_IPV6, IPV6_V6ONLY, &only_ipv6, sizeof(only_ipv6)) < 0)
+	{
+		close(sock_fd);
+		sock_fd = -1;
+	}
+
+	if (sock_fd < 0)
+	{
+		if (mushconf.ipv6)
+		{
+			log_write(LOG_ALWAYS, "NET", "IPV6", "This computer does not have IPv6: port %d only accepts IPv4", port);
+		}
+
+		address = (struct sockaddr *)&ipv4;
+		size = sizeof(ipv4);
+		sock_fd = socket(AF_INET, SOCK_STREAM, 0);
+	}
+
 	if (sock_fd < 0)
 	{
 		log_perror("NET", "FAIL", NULL, "creating master socket");
@@ -72,20 +92,14 @@ static int _bsd_socket_create(int port)
 		return -1;
 	}
 
-	/* Configure server address structure */
-	memset(&server_addr, 0, sizeof(server_addr));
-	server_addr.sin_family = AF_INET;
-	server_addr.sin_addr.s_addr = INADDR_ANY; /* Listen on all interfaces */
-	server_addr.sin_port = htons(port);
-
 	/* Bind socket to address */
-	int refused = bind(sock_fd, (struct sockaddr *)&server_addr, sizeof(server_addr));
+	int refused = bind(sock_fd, address, size);
 
 	/* The connection program of a server that just stopped releases the port a moment after it */
 	for (int i = 0; refused < 0 && errno == EADDRINUSE && i < PORT_TRIES; i++)
 	{
 		usleep(100000);
-		refused = bind(sock_fd, (struct sockaddr *)&server_addr, sizeof(server_addr));
+		refused = bind(sock_fd, address, size);
 	}
 
 	if (refused < 0)

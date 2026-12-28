@@ -23,6 +23,8 @@
 #include <ctype.h>
 #include <string.h>
 
+#define WHO_SITE 56 /*!< Column of the site in the WHO of the wizards */
+
 static char *time_format_1(time_t dt)
 {
 	// Removed: register struct tm *delta;
@@ -208,19 +210,41 @@ static char *trimmed_name(dbref player)
 	return XASPRINTF("cbuff", "%.*s", (int)utf8_fit(name, NAME_TRIM_LEN), name);
 }
 
-static char *trimmed_site(char *name)
+/**
+ * @brief Where a player comes from, for WHO
+ *
+ * The end of a long name is cut. An IPv6 address without its end would be another one: if the screen has
+ * no room for it, its network takes its place, as a site rule needs it.
+ */
+static char *shown_site(const DESC *d, int width)
 {
-	char *buff = XMALLOC(MBUF_SIZE, "buff");
-	int max_chars = (mushconf.site_chars < MBUF_SIZE - 1) ? mushconf.site_chars : MBUF_SIZE - 1;
+	char *site = d->username[0] ? XASPRINTF("site", "%s@%s", d->username, d->addr) : XSTRDUP(d->addr, "site");
+	int most = (mushconf.site_chars > 0) ? mushconf.site_chars : 0;
+	struct in6_addr address;
 
-	if (max_chars < 0)
+	if ((int)strlen(site) <= most)
 	{
-		max_chars = 0;
+		return site;
 	}
 
-	XSTRNCPY(buff, name, max_chars);
-	buff[max_chars] = '\0';
-	return buff;
+	if (address_read(d->addr, &address) && !address_is_ipv4(&address))
+	{
+		if ((int)strlen(site) > width - WHO_SITE)
+		{
+			char network[INET6_ADDRSTRLEN];
+
+			address = address_visitor(&address);
+			address_text(&address, network);
+			XFREE(site);
+			site = XASPRINTF("site", "%s/64", network);
+		}
+	}
+	else
+	{
+		site[most] = '\0';
+	}
+
+	return site;
 }
 
 void dump_users(DESC *e, char *match, int key)
@@ -267,7 +291,7 @@ void dump_users(DESC *e, char *match, int key)
 	}
 	else if ((e->flags & DS_CONNECTED) && (Wizard_Who(e->player)) && (key == CMD_WHO))
 	{
-		queue_rawstring(e, NULL, "  Room    Cmds   Host\r\n");
+		queue_rawstring(e, NULL, "  Room    Cmds Via       Host\r\n");
 	}
 	else
 	{
@@ -350,11 +374,6 @@ void dump_users(DESC *e, char *match, int key)
 						*fp++ = '+';
 					}
 
-					if (d->handler->encrypted)
-					{
-						*sp++ = 'S';
-					}
-
 					if (d->host_info & H_FORBIDDEN)
 					{
 						*sp++ = 'F';
@@ -395,17 +414,15 @@ void dump_users(DESC *e, char *match, int key)
 
 				if ((e->flags & DS_CONNECTED) && Wizard_Who(e->player) && (key == CMD_WHO))
 				{
-					s = XASPRINTF("s", "%s@%s", d->username, d->addr);
-					char *trs = trimmed_site(((d->username[0] != '\0') ? s : d->addr));
+					char *site = shown_site(d, e->width);
 					char *trn = trimmed_name(d->player);
 					char *tf1 = time_format_1(mushstate.now - d->connected_at);
 					char *tf2 = time_format_2(mushstate.now - d->last_time);
-					XSPRINTF(buf, "%-*s%9s %4s%-3s#%-6d%5d%3s%-25s\r\n", FIELD(trn, 16), tf1, tf2, flist, Location(d->player), d->command_count, slist, trs);
-					XFREE(s);
+					XSPRINTF(buf, "%-*s%9s %4s%-3s#%-6d%5d %-6.6s%3s %s\r\n", FIELD(trn, 16), tf1, tf2, flist, Location(d->player), d->command_count, d->handler->name, slist, site);
 					XFREE(tf2);
 					XFREE(tf1);
 					XFREE(trn);
-					XFREE(trs);
+					XFREE(site);
 				}
 				else if (key == CMD_SESSION)
 				{

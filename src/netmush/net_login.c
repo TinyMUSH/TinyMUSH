@@ -783,8 +783,8 @@ int check_connect(DESC *d, char *msg)
 					nplayers++;
 		}
 
-		char login_addr[INET_ADDRSTRLEN];
-		inet_ntop(AF_INET, &(d->address).sin_addr, login_addr, sizeof(login_addr));
+		char login_addr[INET6_ADDRSTRLEN];
+		address_text(&d->address, login_addr);
 		player = by_key ? owner : connect_player(user, password, d->addr, d->username, login_addr);
 
 		if (by_key && player != NOTHING)

@@ -69,10 +69,12 @@ Tests:
     oldformats   flatfiles of TinyMUSH 2.2 and TinyMUX
     commands     commands and functions which crashed or skipped a permission
     program      @program and @quitprogram
+    restartcommands  lines typed before a restart that did not run yet
     api          the api module and its Python client, hostile requests
     requests     operations of the api module on attributes, objects and players
     mcp          the MCP server for AI assistants
     sites        permit_site, forbid_site and the other site rules
+    ipv6         IPv6 on the same ports: addresses, site rules, names, limits, restart
     notify       messages that leave an object, with and without @filter
     commandlog   the commands that the log records
     attributes   long attributes, with a flag, a lock or another owner
@@ -286,8 +288,8 @@ class Client:
 
     count = 0
 
-    def __init__(self, server, login=None):
-        self.sock = socket.create_connection(("127.0.0.1", server.port), TIMEOUT)
+    def __init__(self, server, login=None, host="127.0.0.1", source=None):
+        self.sock = socket.create_connection((host, server.port), TIMEOUT, source)
 
         if login:
             self.send("connect {} {}".format(*login))
@@ -2410,14 +2412,14 @@ def test_hidden_login(new_server, checks):
 class SSHClient(Client):
     """A real ssh client in a terminal. It has the functions of a Telnet client."""
 
-    def __init__(self, server, name, password=None, term="xterm-256color", size=(24, 80), options=(), keys=()):  # pylint: disable=super-init-not-called
+    def __init__(self, server, name, password=None, term="xterm-256color", size=(24, 80), options=(), keys=(), host="127.0.0.1"):  # pylint: disable=super-init-not-called
         command = ["ssh", "-F", "none", "-p", str(server.port + SSH_PORT), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
                    "-o", f"PubkeyAuthentication={'yes' if keys else 'no'}", "-o", "IdentitiesOnly=yes", "-o", "GlobalKnownHostsFile=/dev/null", *options]
 
         for key in keys:
             command += ["-i", key]
 
-        command.append(name + "@127.0.0.1")
+        command.append(f"{name}@{host}")
         self.pid, self.fd = pty.fork()
 
         if self.pid == 0:
@@ -2521,8 +2523,8 @@ def test_ssh(new_server, checks):
     joe.resize(20, 60)
     checks.check("new size", wait_for(lambda: "\r\n60 20\r\n" in joe.run("think [width(me)] [height(me)]")))
     found = wizard.run("WHO")
-    checks.check("WHO shows SSH to the wizards", re.search(r"Joe .* Slocalhost", found) and re.search(r"Wizard .* localhost", found), found)
-    checks.check("not to the others", "Slocalhost" not in joe.run("WHO"))
+    checks.check("WHO shows SSH to the wizards", re.search(r"Joe .* SSH       localhost", found) and re.search(r"Wizard .* Telnet    localhost", found), found)
+    checks.check("not to the others", not re.search("Telnet|localhost", joe.run("WHO")))
     checks.check("terminfo of Telnet", "ssh" not in wizard.run("think [terminfo(me)]"))
 
     # The line editor
@@ -7416,9 +7418,9 @@ def test_requests(new_server, checks):
     ann.command("@doing Testing")
     names = {p["name"]: p for p in joe.who()}
     checks.check("who", set(names) >= {"Joe", "Ann", "Wizard"} and names["Ann"]["doing"] == "Testing" and names["Ann"]["player"] == ann_number and
-                 not {"host", "location", "hidden"} & set(names["Ann"]), str(names))
+                 not {"host", "via", "location", "hidden"} & set(names["Ann"]), str(names))
     names = {p["name"]: p for p in wizard.who()}
-    checks.check("who by a wizard", names["Joe"]["location"] == "#0" and names["Joe"]["host"] == "api", str(names))
+    checks.check("who by a wizard", names["Joe"]["location"] == "#0" and names["Joe"]["host"] == "api" and names["Joe"]["via"] == "API", str(names))
     wizard.command("@set me=dark")
     checks.check("hidden player", "Wizard" not in {p["name"] for p in joe.who()} and "Wizard" in {p["name"] for p in wizard.who()})
 
@@ -7642,7 +7644,7 @@ suspect_site 127.246.5.0/24
                 received += more
 
             line = next(line for line in wizard.run("WHO").splitlines() if line.startswith("Visitor  "))
-            return line[45:48].strip()
+            return line[52:55].strip()
 
     several = has_local_address("127.246.4.40")
 
@@ -7679,6 +7681,215 @@ suspect_site 127.246.5.0/24
     expect("127.246.9.1", "")
     checks.check("others not disturbed", "v=yes" in wizard.run("think v=yes"))
     server.stop()
+
+
+# A client from 127.6.A.B, on the port of the players, comes from 2001:db8:0:A::B. The name of 2001:db8::B is v6-B.example
+FALSE_ADDRESSES = """
+    #define _GNU_SOURCE
+    #include <arpa/inet.h>
+    #include <dlfcn.h>
+    #include <netdb.h>
+    #include <stdio.h>
+    #include <string.h>
+    #include <sys/socket.h>
+    int accept(int fd, struct sockaddr *address, socklen_t *size)
+    {
+        int (*real)(int, struct sockaddr *, socklen_t *) = (int (*)(int, struct sockaddr *, socklen_t *))dlsym(RTLD_NEXT, "accept");
+        int client = real(fd, address, size);
+        struct sockaddr_in6 *from = (struct sockaddr_in6 *)address;
+        unsigned char *a = from ? from->sin6_addr.s6_addr : NULL;
+        if (client >= 0 && a && from->sin6_family == AF_INET6 && IN6_IS_ADDR_V4MAPPED(&from->sin6_addr) && a[12] == 127 && a[13] == 6)
+        {
+            unsigned char network = a[14], host = a[15];
+            inet_pton(AF_INET6, "2001:db8::", a);
+            a[7] = network;
+            a[15] = host;
+        }
+        return client;
+    }
+    int getnameinfo(const struct sockaddr *address, socklen_t size, char *host, socklen_t length, char *service, socklen_t length2, int flags)
+    {
+        const struct sockaddr_in6 *from = (const struct sockaddr_in6 *)address;
+        if (from->sin6_family != AF_INET6 || size != sizeof(*from) || from->sin6_addr.s6_addr[0] != 0x20 || from->sin6_addr.s6_addr[7]) return EAI_NONAME;
+        snprintf(host, length, "v6-%d.example", from->sin6_addr.s6_addr[15]);
+        return 0;
+    }"""
+
+
+def has_ipv6():
+    """The computers of some continuous integration services do not have it."""
+    try:
+        with socket.socket(socket.AF_INET6) as sock:
+            sock.bind(("::1", 0))
+            return True
+    except OSError:
+        return False
+
+
+def test_ipv6(new_server, checks):  # pylint: disable=too-many-locals,too-many-statements
+    server = new_server("main", start=False)
+    config = re.sub(r"(?m)^ipv6\s.*\n", "", read_file(server.config)) + f"\ncommand_quota_max 100000\nretry_limit 100\nssh_port {server.port + SSH_PORT}\n"
+
+    def refused(host):
+        """Closed before the login screen, or no port at all"""
+        try:
+            with socket.create_connection((host, server.port), TIMEOUT) as sock:
+                sock.sendall(b"WHO\n")
+                received = b""
+
+                while WHO_END not in received:
+                    more = sock.recv(65536)
+
+                    if not more:
+                        return True
+
+                    received += more
+
+                return False
+        except OSError:
+            return True
+
+    if not has_ipv6():
+        write_file(server.config, config + "ipv6 yes\n")
+        server.start()
+        checks.check("a computer without IPv6", can_login(server, "#1", GOD_PASSWORD))
+        server.stop()
+        return
+
+    # Without the parameter, nothing changes for a game that exists
+    write_file(server.config, config)
+    server.start()
+    checks.check("default: only IPv4", refused("::1") and not refused("127.0.0.1"))
+    server.stop()
+
+    write_file(server.config, config + "ipv6 yes\nregister_site ::1/128\nforbid_site 2001:db8:0:4::/64\nregister_site 2001:db8:0:5::1/128\nguest_site 2001:db8::/32\n"
+               "suspect_site 2001:db8:0:5::/65\nforbid_site ::1/129\nforbid_site ::1 ffff::\nforbid_site 1.2.3.4/33\nforbid_site ::ffff:1.2.3.4/128\nforbid_site 2001:db8::x/32\n")
+    source, library = (os.path.join(server.dir, name) for name in ("addresses.c", "addresses.so"))
+    compiler = shutil.which("cc") or shutil.which("gcc")
+    false_addresses = bool(compiler) and sys.platform.startswith("linux")
+
+    if false_addresses:
+        write_file(source, FALSE_ADDRESSES)
+        subprocess.run([compiler, "-shared", "-fPIC", "-o", library, source, "-ldl"], check=True)
+        server.env = {"LD_PRELOAD": library, "ASAN_OPTIONS": f"detect_leaks=0:verify_asan_link_order=0:log_path={server.dir}/asan"}
+
+    server.start()
+    wizard = god(server)
+    wizard.run("@pcreate Visitor=Same12-pass\n@pcreate Other=Same12-pass")
+    output = read_file(os.path.join(server.dir, "output.log"))
+
+    for text in ("Invalid CIDR mask: 129 (expected 0-128)", "An IPv6 address needs a number of bits", "Invalid CIDR mask: 33 (expected 0-32)", "Malformed host address: ::ffff:1.2.3.4",
+                 "Malformed host address: 2001:db8::x"):
+        checks.check(text, text in output, output[-1500:])
+
+    def flags(name="Visitor"):
+        line = next(line for line in wizard.run("WHO").splitlines() if line.startswith(name + "  "))
+        return line[52:55].strip()
+
+    def visitor(host="::1", source_address=None, name="Visitor"):
+        client = Client(server, (name, "Same12-pass"), host, source_address)
+        client.run("think ready")
+        return client
+
+    # Each client has its own way to write its address
+    six, four = visitor(), visitor("127.0.0.1", name="Other")
+    found = wizard.run("think <[get(*Visitor/lastip)]> <[get(*Other/lastip)]>")
+    checks.check("addresses", "<::1> <127.0.0.1>" in found, found)
+    found = wizard.run("@last *Visitor")
+    checks.check("@last", re.search(r"From: (::1|[a-z][\w.-]*)   On: \w{3} \w{3} .*\d{4}\r\n", found), found)
+    checks.check("rule for IPv6 only", (flags(), flags("Other")) == ("R", ""), str((flags(), flags("Other"))))
+    log = all_logs(server)
+    checks.check("log", "/::1] Connection opened" in log and "/127.0.0.1] Connection opened" in log and "::ffff:127" not in log, log[-800:])
+
+    # A restart keeps the connections and their addresses
+    wizard.send("@restart")
+
+    for client in (wizard, six, four):
+        client.read_until(b"Restart finished.")
+
+    checks.check("restart", wait_for(lambda: "R" in flags()) and "think" not in six.run("think here") and "here" in four.run("think here"))
+    checks.check("IPv6 after a restart", not refused("::1") and not refused("127.0.0.1"))
+
+    # @list site_information
+    wizard.run("@admin forbid_site=10.0.0.0/8\n@admin permit_site=2001:db8:1111:2222:3333:4444:5555:6666/128\n@admin permit_site=10.1.0.1 255.255.0.255")
+    listed = [line.split() for line in wizard.run("@list site_information").splitlines()]
+    checks.check("list", ["Site", "Access", "2001:db8:1111:2222:3333:4444:5555:6666", "/128", "Unrestricted"] in listed and ["Site", "Access", "2001:db8::", "/32", "NoGuest"] in listed
+                 and ["Site", "Access", "10.0.0.0", "/8", "Forbidden"] in listed, str(listed))
+    checks.check("list: other mask", ["10.1.0.1", "255.255.0.255", "Unrestricted"] in listed, str(listed))
+    checks.check("warning", "2001:db8:7::1/48 applies to the whole network 2001:db8:7::. For this address only, use /128." in wizard.run("@admin permit_site=2001:db8:7::1/48"))
+
+    if shutil.which("ssh") and os.path.exists(os.path.join(server.dir, "netmush-ssh")):
+        client = SSHClient(server, "Visitor", "Same12-pass", host="::1")
+        checks.check("SSH", "::1" in client.run("think [get(me/lastip)]"))
+        client.close()
+
+    six.close()
+    four.close()
+
+    if false_addresses:
+        def from_address(network, host):
+            """Flags of a visitor from this network, or None if it is refused"""
+            try:
+                client = visitor("127.0.0.1", (f"127.6.{network}.{host}", 0))
+            except (Failure, OSError):
+                return None
+
+            try:
+                return flags(), re.search(r"<(.*)>", client.run("think <[get(me/lastip)]>")).group(1)
+            finally:
+                client.close()
+                wait_for(lambda: "Visitor  " not in wizard.run("WHO"))
+
+        for network, host, expected in ((4, 1, None), (3, 1, ("G", "2001:db8:0:3::1")), (5, 1, ("RG+", "2001:db8:0:5::1")), (5, 2, ("G+", "2001:db8:0:5::2"))):
+            found = from_address(network, host)
+            checks.check(f"network {network}, host {host}", found and (set(found[0]), found[1]) == (set(expected[0]), expected[1]) if expected else found is None, str(found))
+
+        # WHO: the columns are the same for all, and an address is never cut
+        long = visitor("127.0.0.1", ("127.6.255.254", 0))
+        found = wizard.run("WHO").splitlines()
+        title = next(line for line in found if line.startswith("Player Name"))
+        line = next(line for line in found if line.startswith("Visitor  "))
+        checks.check("WHO: columns", (title.index("Via"), title.index("Host"), title.index("Cmds")) == (46, 56, 41) and line[46:] == "Telnet  G 2001:db8:0:ff::fe", str(found))
+        wizard.run("@admin site_chars=12")
+        found = [line for line in wizard.run("WHO").splitlines() if line.startswith("Visitor  ")]
+        checks.check("WHO: network of a long address", found[0][46:] == "Telnet  G 2001:db8:0:ff::/64", str(found))
+        wizard.sock.sendall(b"\xff\xfb\x1f\xff\xfa\x1f\0\x78\0\x19\xff\xf0")  # A screen of 120 columns
+        checks.check("WHO: whole address on a wide screen", wait_for(lambda: "Telnet  G 2001:db8:0:ff::fe\r\n" in wizard.run("WHO")), wizard.run("WHO"))
+        wizard.run("@admin site_chars=24")
+        long.close()
+        wait_for(lambda: "Visitor  " not in wizard.run("WHO"))
+
+        from_address(0, 9)
+        checks.check("name of a host", wait_for(lambda: "/v6-9.example]" in all_logs(server)))
+
+        # One network is one visitor: another one does not wait for all its passwords
+        def wrong(network, host):
+            client = Client(server, None, "127.0.0.1", (f"127.6.{network}.{host}", 0))
+            client.send("connect Visitor wrong")
+            return client
+
+        many = [wrong(3, host) for host in range(1, 25)]
+        time.sleep(0.05)
+        client = wrong(6, 1)
+        client.read_until(b"Either that player")
+        done = sum(bool(select.select([other.sock], [], [], 0)[0]) and b"Either that player" in other.sock.recv(65536) for other in many)
+        checks.check("a network counts as one address", done < 12, str(done))
+
+        for other in [*many, client]:
+            other.close()
+
+    # 0.0.0.0/0 is everybody, ::/0 only IPv6
+    wizard.run("@admin forbid_site=::/0")
+    checks.check("::/0", refused("::1") and not refused("127.0.0.1"))
+    wizard.run("@admin permit_site=::1/128")
+    checks.check("permit_site first", not refused("::1"))
+    wizard.run("@admin forbid_site=127.0.0.0/8")
+    checks.check("an IPv4 rule is not for IPv6", refused("127.0.0.1") and not refused("::1"))
+    wizard.run("@admin permit_site=0.0.0.0/0")
+    checks.check("0.0.0.0/0 permits everybody", not refused("127.0.0.1") and not refused("::1"))
+    wizard.run("@admin forbid_site=0.0.0.0 0.0.0.0")
+    checks.check("0.0.0.0 forbids everybody", refused("127.0.0.1") and refused("::1"))
+    server.kill()  # The restart changed its process
 
 
 def test_delivery(new_server, checks):
@@ -10270,6 +10481,44 @@ def test_channel_walk(new_server, checks):
     checks.check("lock removed", "Channel unlocked" in wizard.run("@channel/lock/receive Zed="))
 
 
+def test_restart_commands(new_server, checks):
+    """The lines that wait for their turn when the game restarts."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 50\ncommand_quota_increment 1\ntimeslice 60000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+    wizard.sock.sendall(b"@restart\nthink <same packet>\nthink <\"quoted\" \\\\ %% end>\n")
+    found = wizard.read_until(b" end>")
+    checks.check("typed with @restart", b"Restart finished." in found and b"<same packet>\r\n<\"quoted\" \\ % end>" in found, repr(found[-300:]))
+    joe.read_until(b"Restart finished.")
+
+    # A player with more lines than the limit: they run after the restart, once and in order
+    joe.sock.sendall(b"".join(b"think line %d.\n" % number for number in range(80)))
+    found = joe.read_until(b"line 40.")
+    wizard.send("@restart")
+    found += joe.read_until(b"line 79.")
+    lines = [int(number) for number in re.findall(rb"line (\d+)\.", found)]
+    checks.check("lines over the limit", b"Restart finished." in found and lines == list(range(80)), str(lines))
+    wizard.read_until(b"Restart finished.")
+
+    # The answer to a program is not a command, and nothing comes back after a crash
+    wizard.run("&P me=@pemit %#=got %0")
+    joe.sock.sendall(b"".join(b"think leak %d.\n" % number for number in range(80)))
+    joe.read_until(b"leak 5.")
+    time.sleep(0.3)  # Now it is over its limit
+    wizard.sock.sendall(b"@program *Joe=me/P\n@restart\n")
+    joe.read_until(b"Restart finished.")
+    found = joe.run("think x")
+    checks.check("not the answers to a program", "leak" not in found, found[-300:])
+    wizard.read_until(b"Restart finished.")
+    joe.sock.sendall(b"".join(b"think next %d.\n" % number for number in range(200)))
+    joe.read_until(b"next 10.")
+    os.kill(server.pid(), signal.SIGSEGV)
+    joe.read_until(b"Restart finished.")
+    checks.check("not after a crash", b"next 199." not in joe.run("think x").encode("latin-1"))
+    server.kill()
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -10327,6 +10576,7 @@ TESTS = {
     "destinations": test_other_destinations,
     "smallcommands": test_small_commands,
     "restartrefused": test_restart_refused,
+    "restartcommands": test_restart_commands,
     "channelwalk": test_channel_walk,
     "mailfolders": test_mail_folders,
     "mailrecipients": test_mail_recipients,
@@ -10420,6 +10670,7 @@ TESTS = {
     "requests": test_requests,
     "mcp": test_mcp,
     "sites": test_sites,
+    "ipv6": test_ipv6,
     "notify": test_notify,
     "delivery": test_delivery,
     "listening": test_listening,

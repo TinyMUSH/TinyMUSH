@@ -285,13 +285,22 @@ ssh -p 6222 Name@your.game.address
 - With a public key, no password is needed: a player adds it once in the game, with `@sshkey/add <password>=<line of the .pub file>`. See `help @sshkey`.
 - The names `guest` and `new` lead to the login screen, to visit the game or to create a player.
 - SSH only gives access to the game: no command, no file, no tunnel. It has nothing to do with the accounts of the computer, nor with its own SSH server on port 22.
-- `WHO` shows an `S` to the wizards for the players who use SSH.
+- `WHO` shows to the wizards who uses Telnet and who uses SSH.
 
 The game keeps the key of its SSH server, made at the first start, in `db/ssh_host_key`. The backups have it since v4.0.0.1289. **Keep this file when you move the game**: with another key, the clients of all the players warn them of a possible attack. The log gives its fingerprint, which you can publish:
 
 ```bash
 grep "of the server: SHA256" logs/netmush.log
 ```
+
+## IPv6
+
+A new game accepts IPv4 and IPv6 on the same ports. A game made before v4.0.0.1294 only accepts IPv4. To add IPv6:
+
+1. Look at the site rules of `configs/netmush.conf` (`forbid_site`, `register_site`...). **A rule for IPv4 addresses does not stop IPv6**: a game that only forbids IPv4 networks becomes open to IPv6. `0.0.0.0/0` is everybody, and `::/0` all of IPv6. See `wizhelp site lists`.
+2. Write `ipv6 yes` in `configs/netmush.conf`.
+3. Stop the game, then start it again. `@restart` is not enough.
+4. Open the ports for IPv6 in your firewall, then give the name of the game an `AAAA` record.
 
 ## Configuration Files
 
