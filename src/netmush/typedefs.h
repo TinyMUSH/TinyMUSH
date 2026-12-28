@@ -1341,6 +1341,7 @@ typedef struct statedata
     char *poutbufc;                      /*!< Buffer position for poutnew */
     dbref poutobj;                       /*!< Object doing the piping */
     clock_t cputime_base;                /*!< CPU baselined at beginning of command */
+    long slave_waited;                   /*!< Microseconds that this command waited in slave_wait() */
     clock_t cputime_now;                 /*!< CPU time recorded during command */
     const unsigned char *retabs;         /*!< PCRE regexp tables */
     MEMTRACK *raw_allocs;                /*!< Tracking of raw memory allocations */

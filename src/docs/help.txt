@@ -3318,13 +3318,19 @@ Example:
   See also: @lock, @lock, examine, FLAGS, ATTRIBUTE FLAGS.
  
 & @sql
-  Command: @sql <SQL query string>
+  Command: @sql <SQL query>
  
-  This command sends a SQL statement to an external SQL database and
-  returns the results. The user must be God or have the use_sql power
-  (note that even having a Wizard flag is not sufficient).
+  This command sends a query to the SQL database of the game and shows its
+  result. The user must be God or have the use_sql power (note that even
+  having a Wizard flag is not sufficient).
+ 
+  The game does not wait for the result: it can come after the output of the
+  next commands. The queries of @sql are done one after the other. One that
+  takes too much time is canceled: see 'wizhelp sql_timeout'.
  
   See 'help SQL2' for details and examples.
+ 
+  See also: sql().
  
 & @sshkey
   Command: @sshkey
@@ -12027,42 +12033,51 @@ performed and the walk down the list stops.
   See also: oemit(), remit().
  
 & SQL()
-  Function:  sql(<SQL statement>[, <delim>][, <field delim>])
+  Function:  sql(<SQL query>[, <delim>][, <field delim>])
  
-  This function sends a SQL statement to an external SQL database and
-  returns the results. The user must be God or have the use_sql power
-  (note that even having a Wizard flag is not sufficient). If there is
-  a problem with executing the SQL statement, the function returns #-1.
+  This function sends a query to the SQL database of the game and returns
+  its result. The user must be God or have the use_sql power (note that even
+  having a Wizard flag is not sufficient). If there is a problem with the
+  query, the function returns #-1, and the user sees the error.
  
   If multiple rows are returned, each row will be delimited by <delim>;
   if <delim> is not specified, a space will be used. If multiple fields
   are returned, each field will be delimited by <field delim> if specified,
   or <delim> if not, or a space by default.
  
+  The whole game waits for this function, so it cannot wait for long: after
+  200 milliseconds for all the sql() of a command, the query is canceled and
+  the function returns #-1. An administrator can change this time: see
+  'wizhelp sql_wait'. Use @sql for a query that takes more time.
+ 
   Note that MUSH treats parentheses and commas as special characters
   within functions. You may need to be careful about escaping special
-  characters.
+  characters. The easiest is to put the query in an attribute.
  
   Continued in 'help SQL2'.
  
 & SQL2
  
-  The nature of what constitutes a valid SQL statement will depend on
-  the type of back-end SQL database. Note that the character ' is used
-  for quotes around field values. Thus, if your value for a field contains
-  quote marks, make sure to escape them out (use \' to do this).
+  What is a valid query depends on the SQL database. See 'help SQLite' for
+  the one that comes with TinyMUSH. The character ' is used for quotes around
+  texts. Thus, if your text contains quote marks, write them twice: 'It''s'.
+  A text that comes from a player always needs this, or this player could
+  change your query.
  
-  Example (using mSQL syntax, see 'help mSQL' for details):
+  Example:
  
   > @sql CREATE TABLE test( player_name char(16) not null,
          race char(8) not null, dbref_num int )
+  SQL query touched 0 rows.
   > @sql CREATE UNIQUE INDEX idx_by_dbref ON test (dbref_num)
+  SQL query touched 0 rows.
   > @sql INSERT INTO test (player_name, race, dbref_num)
          VALUES('Nos', 'Vampire', 4)
+  SQL query touched 1 row.
   > @sql INSERT INTO test VALUES('Rufus', 'Werewolf', 672)
+  SQL query touched 1 row.
   > @sql INSERT INTO test VALUES('Caine', 'Vampire', 389)
- 
-  (The above commands all output, "SQL query touched 1 row.")
+  SQL query touched 1 row.
   
   Continued in 'help SQL3'.
  
@@ -12070,7 +12085,8 @@ performed and the walk down the list stops.
  
   (Example continued)
  
-  > SELECT player_name, dbref_num FROM test WHERE race='Vampire'
+  > @sql SELECT player_name, dbref_num FROM test WHERE race='Vampire'
+         ORDER BY dbref_num
   Row 1, Field 1: Nos
   Row 1, Field 2: 4
   Row 2, Field 1: Caine
@@ -12087,26 +12103,51 @@ performed and the walk down the list stops.
   > say [sql(v(VAMPS),|,)] -- [sql(v(VAMPS),|,/)]
   You say "Caine 389|Nos 4|Rufus 672 -- Caine/389|Nos/4|Rufus/672"
  
+  @sql shows NULL for a field without a value. sql() returns nothing for it.
+ 
   Continued in 'help SQL4'.
  
 & SQL4
  
-  Because connectivity between the MUSH and the external SQL database is
-  not guaranteed (there could be network issues, issues with the database
-  server, etc., and no atomic way to test to ensure that connectivity is
-  up and functioning), one must be careful to check for the #-1 return
-  code (which indicates an error, including possibly the database 
-  connection being unavailable) when reading or writing data from the
-  external SQL database.
+  A query can fail: the database can be locked, stopped, or too slow. Always
+  check for the #-1 return code when reading or writing data.
+ 
+  A query that is canceled because of its time changes nothing. If the
+  connection is lost during a query ("The SQL connection was lost"), or if
+  there is no answer in time, it can be done, or not: check it.
  
   This functionality is most useful if you have a need to export MUSH
   data to the outside world, or vice versa. You should NOT use the
-  external database as the preferred storage mechanism; for the vast
+  SQL database as the preferred storage mechanism; for the vast
   majority of MUSH applications, the game's own internal database
   access is significantly faster. Indeed, because of this, if you have
   data in the SQL database that you use very frequently within the
   game, you should store that data within the game as well, and simply
   mirror it to the SQL database as it changes.
+ 
+& SQLite
+ 
+Topic: SQLite
+ 
+  SQLite is the SQL database that comes with TinyMUSH: a file, without any
+  server. Its language is described at https://www.sqlite.org/lang.html
+ 
+  The game has some limits:
+ 
+  - One query at a time, and each one is a transaction by itself: BEGIN,
+    COMMIT and SAVEPOINT cannot keep one open.
+  - No other file than the database of the game: no ATTACH, no VACUUM INTO,
+    no extension.
+  - PRAGMA only to read about the tables: table_list, table_info, index_list,
+    index_info, foreign_key_list, foreign_key_check, integrity_check,
+    quick_check. Also user_version, a number of your own.
+  - 1 GB for the database, 1 MB for a text, and 60000 characters for a result.
+ 
+  To see the tables:
+ 
+  > @sql SELECT name FROM sqlite_schema WHERE type='table'
+ 
+  See also: @sql, sql().
  
 & REMIT()
   Function:  remit(<list of dbrefs>,<string>)
@@ -13458,7 +13499,7 @@ performed and the walk down the list stops.
   tel_anywhere		Can teleport anywhere.
   tel_anything		Can teleport anything (includes tel_anywhere)
   unkillable		Cannot be killed with the 'kill' command.
-  use_sql		Can call the SQL() function. (God-set only.)
+  use_sql		Can use @sql and sql(). (God-set only.)
   watch_logins		Can set or reset the WATCHER flag on themselves.
  
   See also: @power
@@ -14333,135 +14374,6 @@ Continued in 'help @malias2'.
   expensive and should be avoided if possible.
  
   See also: STRUCTURE FUNCTIONS
- 
-& mSQL
- 
-Topic: mSQL
- 
-This is a very brief reference to the mSQL 2.0 query language. Please
-consult the mSQL home page at http://www.hughes.com.au/ for details.
- 
-CREATE		DELETE		DROP		INSERT
-SELECT		UPDATE		Operators	Variables
- 
-See 'help mSQL <topic>' for details.
- 
-& mSQL Operators
- 
-The valid basic mSQL operators are: =, <, >, <=, >=, <> ("not equal"))
- 
-mSQL also supports the LIKE operator, the CLIKE operator (identical to
-LIKE, but ignores case), and the RLIKE operator (does a more Unix-style
-regular expression match).
- 
-The regular expressions supported by LIKE and CLIKE are SQL regexps;
-'_' is used to match a single character, '`' is used to match zero
-or more characters, and all other characters match themselves.
- 
-RLIKE's regular expressions use '.' to match a single character, 
-'*' to match zero or more characters, '^' to anchor a pattern at the
-beginning, '$' to anchor a pattern at the end, and characters enclosed
-in brackets to match a range.
- 
-& mSQL CREATE
- 
-Syntax:
- 
-CREATE TABLE table_name ( col_name col_type [ not null ] 
-                          [, col_name col_type [ not null ] ] )
- 
-CREATE [UNIQUE] INDEX index_name ON table_name ( field_name [, field_name ] )
- 
-CREATE SEQUENCE ON table_name [ STEP step_val ] [ VALUE initial_val ] 
- 
-Valid column types are:  char(len), text(len), int, real
- 
-Examples:
- 
-CREATE TABLE nametab ( name char(16) not null, dbnum int )
-CREATE UNIQUE INDEX num_index on nametab (dbnum)
-CREATE SEQUENCE ON nametab STEP 2 VALUE 4
- 
-& mSQL DELETE
- 
-Syntax:
- 
-DELETE FROM table_name WHERE column OPER value [ AND | OR column OPER value ]
- 
-OPER can be any standard mSQL operator.
- 
-Example:
- 
-DELETE FROM nametab WHERE name='Wizard' AND dbnum=3
- 
-& mSQL DROP
- 
-Syntax:
- 
-DROP TABLE table_name
-DROP INDEX index_name FROM table_name
-DROP SEQUENCE FROM table_name 
- 
-Examples:
- 
-DROP TABLE nametab
-DROP INDEX num_index FROM nametab
-DROP SEQUENCE FROM nametab
- 
-& mSQL INSERT
- 
-Syntax:
- 
-INSERT INTO table_name [ ( column [, column ] ) ] VALUES (value [, value] ) 
- 
-Examples:
- 
-INSERT INTO nametab (name, dbnum) VALUES ('Wizard', '3')
-INSERT INTO nametab VALUES('Wizard', '3')
- 
-& mSQL SELECT
- 
-Syntax:
- 
-SELECT [DISTINCT] [table.]column [ , [table.]column ]
-       FROM table [ = alias] [ , table [ = alias] ]
-       [ WHERE [table.] column OPERATOR VALUE 
-       [ AND | OR [table.]column OPERATOR VALUE] ]
-       [ ORDER BY [table.]column [DESC] [, [table.]column [DESC] ] 
- 
-Examples:
- 
-SELECT dbnum FROM nametab WHERE name='Wizard'
- 
-SELECT DISTINCT name, dbnum FROM nametab WHERE dbnum > 10 ORDER BY name DESC
- 
-SELECT nametab.dbnum infotab.history FROM nametab, infotab
-       WHERE nametab.name='Wizard' AND nametab.dbnum=infotab.dbnum
- 
-& mSQL UPDATE
- 
-Syntax:
- 
-UPDATE table_name SET column=value [ , column=value ]
-       WHERE column OPERATOR value 
-       [ AND | OR column OPERATOR value ]
- 
- 
-Examples:
- 
-UPDATE nametab SET dbnum=10 WHERE dbnum=3
- 
-UPDATE nametab SET name='Number_One' WHERE dbnum=1
- 
-& mSQL Variables
- 
-_rowid:  This is the unique identifier for a row in a table.
- 
-_seq:  This is the current sequence value of a table.
- 
-_sysdate:  Current time and date.
- 
-_timestamp: Last modified time and date (in epoch time seconds) for a row.
  
 & TCL
 

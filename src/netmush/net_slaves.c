@@ -847,17 +847,9 @@ int slave_add(const MODULE_SLAVE *module)
 	return slave_count++;
 }
 
-/** @brief Stop a slave until slave_restart() */
-void slave_stop(int which)
+/** @brief Stop a slave. Its next start does not wait */
+static void stop_slave(SLAVE_PROCESS *p)
 {
-	slave_restart(which);
-	slaves[which].off = true;
-}
-
-/** @brief Stop a slave, and start a new one at once */
-void slave_restart(int which)
-{
-	SLAVE_PROCESS *p = &slaves[which];
 	bool ran = p->control >= 0;
 
 	/* Without its connection it stops, but not if it hangs */
@@ -876,6 +868,27 @@ void slave_restart(int which)
 	if (ran && p->stopped)
 	{
 		p->stopped();
+	}
+}
+
+/** @brief Stop a slave until slave_restart() */
+void slave_stop(int which)
+{
+	stop_slave(&slaves[which]);
+	slaves[which].off = true;
+}
+
+/** @brief Stop a slave, and start a new one at once */
+void slave_restart(int which)
+{
+	SLAVE_PROCESS *p = &slaves[which];
+
+	stop_slave(p);
+
+	/* The main loop starts those of the game */
+	if (p->module && can_start(p))
+	{
+		start_slave(p);
 	}
 }
 
@@ -1110,28 +1123,34 @@ static bool read_slave(SLAVE_PROCESS *p)
 bool slave_wait(int which, int milliseconds)
 {
 	SLAVE_PROCESS *p = &slaves[which];
-	long end = clock_precise() + milliseconds, left = milliseconds;
+	struct pollfd control = {.fd = p->control, .events = POLLIN};
+	struct timespec start, now;
+	int found = -1;
+	long waited = 0;
 
-	while (p->control >= 0 && left >= 0)
+	clock_gettime(CLOCK_MONOTONIC, &start);
+
+	while (p->control >= 0 && waited / 1000 <= milliseconds)
 	{
-		struct pollfd control = {.fd = p->control, .events = POLLIN};
-		int found = poll(&control, 1, (int)left);
+		found = poll(&control, 1, milliseconds - (int)(waited / 1000));
+		clock_gettime(CLOCK_MONOTONIC, &now);
+		waited = (long)(now.tv_sec - start.tv_sec) * 1000000 + (now.tv_nsec - start.tv_nsec) / 1000;
 
-		if (found > 0)
+		if (found >= 0 || errno != EINTR)
 		{
-			read_slave(p);
-			return p->control >= 0;
+			break;
 		}
-
-		if (found == 0 || errno != EINTR)
-		{
-			return false;
-		}
-
-		left = end - clock_precise();
 	}
 
-	return false;
+	/* A module can limit the sum of the waits of a command */
+	mushstate.slave_waited += waited;
+
+	if (found > 0)
+	{
+		read_slave(p);
+	}
+
+	return found > 0 && p->control >= 0;
 }
 
 /** @brief Main loop: read the messages of the slaves. One at each turn for new clients, a few for an answer */

@@ -604,4 +604,3 @@ The source files have the names that they had then.
 ## Test Coverage Notes
 - The regression tests in `scripts/regression/` and the server tests in `scripts/server_tests.py` pass. GitHub runs them for each pull request with AddressSanitizer, GDBM and Release builds.
 - `regparse()` and `regparsei()` with capture groups are not in the regression configs, because of the parentheses in the config format. They work in the game.
-- The `db_sql` module has no test.

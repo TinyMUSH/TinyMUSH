@@ -947,6 +947,8 @@ static bool read_powers(READER *r, char *text, dbref i)
 	{
 		const POWERENT *pp = gen_powers;
 
+		name = strcasecmp(name, OLD_USE_SQL) ? name : "use_sql";
+
 		while (pp->powername && strcasecmp(pp->powername, name))
 		{
 			pp++;

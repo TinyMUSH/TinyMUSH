@@ -1381,6 +1381,7 @@ static void reset_limits(void)
 {
 	mushstate.func_nest_lev = 0;
 	mushstate.func_invk_ctr = 0;
+	mushstate.slave_waited = 0;
 	mushstate.f_limitmask = 0;
 	mushstate.ntfy_nest_lev = 0;
 	mushstate.lock_nest_lev = 0;

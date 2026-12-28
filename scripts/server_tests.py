@@ -50,6 +50,7 @@ Tests:
     otherslaves  netmush-dns and netmush-password: restarts, crashes, without them
     frozenslaves  slaves that run, but do not answer
     moduleslave  a module that adds its own slave
+    sql          the module sql, with SQLite
     slavemessages  random messages between the game and its programs
     backspace    the two codes that erase a character
     twoconnections  commands of the login screen, with two connections
@@ -115,6 +116,7 @@ import select
 import shutil
 import signal
 import socket
+import sqlite3
 import stat
 import struct
 import subprocess
@@ -3294,6 +3296,197 @@ def test_module_slave(new_server, checks):
     server.kill()
 
 
+SQL_ENDLESS = "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c) SELECT count(*) FROM c"
+
+
+def sql_client(server):
+    """A client that can wait for the result of @sql, which comes after the end of the command."""
+    client = god(server)
+
+    def ask(query, end=None, timeout=TIMEOUT):
+        client.send("@sql " + query)
+        return client.read_until((end or "SQL query touched").encode(), timeout).decode() + client.run("")
+
+    def value(query, *delimiters):
+        client.run("&QUERY me=" + query)
+        return client.run(f"think <[{','.join(['sql(v(QUERY))'[:-1], *delimiters])})]>")
+
+    return client, ask, value
+
+
+def test_sql(new_server, checks):
+    """The module sql, with SQLite."""
+    server = new_server("main", start=False)
+
+    if not os.path.exists(os.path.join(server.dir, "netmush-sqlite")):
+        print("       sql: no netmush-sqlite, nothing tested")
+        return
+
+    # The name of the module in an old configuration
+    config = read_file(server.config) + "\nmodule db_sql\ncommand_quota_max 1000000\n"
+    write_file(server.config, config)
+    server.start()
+    client, ask, value = sql_client(server)
+    checks.check("slave", wait_for(lambda: "<running " in client.run("think <[slaves(sqlite)]>")) and re.search(r"netmush-sqlite +running .* 0 queries\r\n", client.run("@list slaves")), client.run("@list slaves"))
+
+    # The example of the help
+    ask("CREATE TABLE test(player_name char(16) not null, race char(8) not null, dbref_num int)")
+    ask("CREATE UNIQUE INDEX idx_by_dbref ON test (dbref_num)")
+    checks.check("one row", "SQL query touched 1 row.\r\n" in ask("INSERT INTO test (player_name, race, dbref_num) VALUES('Nos', 'Vampire', 4)"))
+    ask("INSERT INTO test VALUES('Rufus', 'Werewolf', 672)")
+    ask("INSERT INTO test VALUES('Caine', 'Vampire', 389)")
+    found = ask("SELECT player_name, dbref_num FROM test WHERE race='Vampire' ORDER BY dbref_num", "389")
+    checks.check("@sql", "Row 1, Field 1: Nos\r\nRow 1, Field 2: 4\r\nRow 2, Field 1: Caine\r\nRow 2, Field 2: 389\r\n" in found, found)
+    vampires = "SELECT player_name, dbref_num FROM test WHERE race='Vampire' ORDER BY player_name"
+    checks.check("sql()", "<Caine 389 Nos 4>" in value(vampires) and "<Caine|389|Nos|4>" in value(vampires, "|"))
+    checks.check("two separators", "<Caine/389|Nos/4>" in value(vampires, "|", "/") and "<Caine 389|Nos 4>" in value(vampires, "|", ""), value(vampires, "|", "/"))
+    found = value("UPDATE test SET race='Vampire' WHERE dbref_num=672")
+    checks.check("change with sql()", "SQL query touched 1 row.\r\n<>" in found, found)
+    checks.check("rows", "touched 3 rows." in ask("UPDATE test SET race='Human'") and "touched 0 rows." in ask("SELECT * FROM test WHERE race='x'"))
+    checks.check("no change in a search", "<>" in value("SELECT * FROM test WHERE race='x'") and "touched" not in value("SELECT 1"))
+
+    # Texts: NULL is not an empty text, separators, quotes, brackets that stay as they are
+    found = ask("SELECT NULL, '', 'a''b', '[add(1,2)] %# 5:x'", "Field 4: ")
+    checks.check("NULL", "Field 1: NULL\r\nRow 1, Field 2: \r\nRow 1, Field 3: a'b\r\n" in found and "Field 4: [add(1,2)] %# 5:x\r\n" in found, found)
+    checks.check("NULL in sql()", "<||x>" in value("SELECT NULL, '', 'x'", "|"))
+    checks.check("control characters", "<ab\r\nc>" in value("SELECT 'a' || char(7) || 'b' || char(10) || 'c' || char(127)"), repr(value("SELECT 'a' || char(7) || 'b' || char(10) || 'c' || char(127)")))
+    checks.check("long result", "<16000>" in client.run("&QUERY me=SELECT printf('%.16000c', 'x')") + client.run("think <[strlen(sql(v(QUERY)))]>"), client.run("think <[strlen(sql(v(QUERY)))]>"))
+    found = ask("SELECT printf('%.100000c', 'x')", "its end is not shown.")
+    checks.check("too long", "Row 1, Field 1: xxx" in found)
+
+    # Errors
+    found = ask("SELECT a FROM nowhere", "nowhere")
+    checks.check("error of @sql", "no such table: nowhere" in found, found)
+    found = value("SELECT a FROM nowhere")
+    checks.check("error of sql()", "no such table: nowhere\r\n<#-1>" in found, found)
+    checks.check("one query", "Only one SQL query" in value("DELETE FROM test; DELETE FROM test") and "<3>" in value("SELECT count(*) FROM test; -- end"), value("SELECT count(*) FROM test; -- end"))
+    checks.check("no open transaction", "each SQL query is one" in value("BEGIN") and "touched 1 row" in ask("UPDATE test SET race='Elf' WHERE dbref_num=4"))
+    checks.check("syntax", all("<#-1>" in value(query) for query in ("SELECT", "'", "x" * 3000, "SELECT (")))
+
+    # No other file, and nothing that changes the connection
+    path = os.path.join(server.dir, "other.sqlite")
+    refused = (f"ATTACH '{path}' AS other", "ATTACH ':memory:' AS other", "ATTACH '' AS other", f"VACUUM INTO '{path}'", "SELECT load_extension('x')", "PRAGMA journal_mode=DELETE",
+               "PRAGMA max_page_count=1000000000", "PRAGMA writable_schema=1", "PRAGMA temp_store_directory='/tmp'", "SELECT * FROM pragma_journal_mode", "SELECT * FROM pragma_cache_size(1000000)", "UPDATE sqlite_master SET sql='x'")
+    accepted = [query for query in refused if "<#-1>" not in value(query)]
+    checks.check("refused", not accepted and not os.path.exists(path), accepted)
+    checks.check("accepted", "<dbref_num>" in value("SELECT name FROM pragma_table_info('test') WHERE cid=2") and "<ok>" in value("PRAGMA integrity_check") and "#-1" not in value("VACUUM"), value("VACUUM"))
+
+    # A query that never ends: @sql does not stop the game nor sql()
+    client.send("@sql " + SQL_ENDLESS)
+    start = time.time()
+    found = "".join(client.run("think again") for _ in range(20)) + value("SELECT 'fast'")
+    checks.check("game during a long @sql", "<fast>" in found and time.time() - start < 1, time.time() - start)
+    checks.check("in the list", " 1 queries\r\n" in client.run("@list slaves"))
+    checks.check("next one waits", " 2 queries\r\n" in client.run("@sql SELECT 'later'") + client.run("@list slaves"))
+    client.run("@admin sql_timeout=1")
+    client.send("@sqlconnect")
+    found = client.read_until(b"Row 1, Field 1: later").decode()
+    checks.check("@sqlconnect ends it", "The SQL connection was lost" in found, found)
+    found = ask(SQL_ENDLESS, "canceled", 5)
+    checks.check("sql_timeout", "SQL query canceled: it takes too much time." in found, found)
+
+    # With sql(), the game waits for sql_wait, not more, even many times in a command
+    start = time.time()
+    found = value(SQL_ENDLESS)
+    checks.check("long sql()", "canceled" in found and "<#-1>" in found and 0.15 < time.time() - start < 1, f"{found} {time.time() - start}")
+    start = time.time()
+    found = client.run("think <[iter(lnum(50),sql(v(QUERY)))]>")
+    checks.check("many long sql()", found.count("#-1") == 50 and time.time() - start < 1, time.time() - start)
+    checks.check("a new command waits again", "<1>" in value("SELECT 1"))
+    client.run("&QUERY me=INSERT INTO test SELECT 'x', 'x', x + 1000 FROM (WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c) SELECT x FROM c)")
+    checks.check("canceled write", "<#-1>" in client.run("think <[sql(v(QUERY))]>") and "<3>" in value("SELECT count(*) FROM test"))
+    for query in ("SELECT 'a' LIKE printf('%.900000c', '%')", "SELECT length(zeroblob(900000000))", "SELECT max(length(randomblob(1000000))) FROM test, test a, test b, test c, test d, test e, test f"):
+        start = time.time()
+        found = value(query)
+        checks.check(f"heavy {query[:30]}", "<#-1>" in found and time.time() - start < 1.5 and wait_for(lambda: "<1>" in value("SELECT 1")), f"{found} {time.time() - start}")
+    client.run("@admin sql_wait=0")
+    checks.check("sql_wait 0", "use @sql" in value("SELECT 1") and "Field 1: 1" in ask("SELECT 1", "Field 1: 1"))
+    client.run("@admin sql_wait=200")
+
+    # Locked by another program
+    database = os.path.join(server.dir, "db", "netmush.sqlite")
+    other = sqlite3.connect(database, isolation_level=None)
+    other.execute("BEGIN IMMEDIATE")
+    checks.check("locked", "database is locked" in value("DELETE FROM test") + client.run("") or "canceled" in value("DELETE FROM test"))
+    checks.check("read when locked", wait_for(lambda: "<3>" in value("SELECT count(*) FROM test")))
+    other.execute("ROLLBACK")
+    other.close()
+
+    # Who can use it
+    client.run("@pcreate Joe=pw123456")
+    client.run("@pcreate Wiz=pw123456")
+    client.run("@set *Wiz=WIZARD")
+    joe = Client(server, ("Joe", "pw123456"))
+    wizard = Client(server, ("Wiz", "pw123456"))
+    refused = [one.run("think <[sql(SELECT 1)]>") + one.run("@sql SELECT 1") for one in (joe, wizard)]
+    checks.check("refused without the power", all("<1>" not in text and "Field" not in text for text in refused), refused)
+    for power in ("use_sql", "use_module"):
+        client.run(f"@power *Joe={power}")
+        checks.check(f"power {power}", "<1>" in joe.run("think <[sql(SELECT 1)]>") and "use_sql" in client.run("examine *Joe") and "use_module" not in client.run("examine *Joe"), client.run("examine *Joe"))
+        client.run(f"@power *Joe=!{power}")
+        checks.check(f"no {power}", "<1>" not in joe.run("think <[sql(SELECT 1)]>"))
+    checks.check("only for God", "use_sql" not in wizard.run("@power *Joe=use_sql") + client.run("examine *Joe"))
+
+    # The commands of the connection
+    checks.check("wizards only", "<running" in joe.run("@sqldisconnect") + client.run("think <[slaves(sqlite)]>"))
+    wizard.run("@sqldisconnect")
+    checks.check("@sqldisconnect", "<off" in client.run("think <[slaves(sqlite)]>"))
+    checks.check("connected again by a query", "<1>" in value("SELECT 1") and "<running" in client.run("think <[slaves(sqlite)]>"))
+    client.run("@admin sql_reconnect=no")
+    client.run("think sqldisconnect()")
+    checks.check("sql_reconnect no", "No SQL database connection.\r\n<#-1>" in value("SELECT 1") and "No SQL database connection." in client.run("@sql SELECT 1"))
+    checks.check("sqlconnect()", "<><1>" in client.run("&QUERY me=SELECT 1") + client.run("think <[sqlconnect()]><[sql(v(QUERY))]>"))
+
+    # The player leaves, or is destroyed, before the end
+    client.run("@power *Joe=use_sql")
+    joe.send("@sql " + SQL_ENDLESS)
+    time.sleep(0.3)
+    client.run("@destroy/instant *Joe")
+    time.sleep(1.2)
+    checks.check("destroyed player", "<1>" in value("SELECT 1"))
+
+    # The slave killed or frozen, @restart, crash of the game
+    os.kill(slave_process(server, "netmush-sqlite"), signal.SIGKILL)
+    checks.check("killed", wait_for(lambda: "<1>" in value("SELECT 1")))
+    os.kill(slave_process(server, "netmush-sqlite"), signal.SIGSTOP)
+    start = time.time()
+    checks.check("frozen", "no answer in time" in value("SELECT 1") and time.time() - start < 1)
+    os.kill(slave_process(server, "netmush-sqlite"), signal.SIGCONT)
+    checks.check("goes on", wait_for(lambda: "<1>" in value("SELECT 1")))
+    client.send("@restart")
+    client.read_until(b"Restart finished.")
+    checks.check("@restart", wait_for(lambda: "<3>" in value("SELECT count(*) FROM test")))
+
+    # A damaged database, a name that is not one, an engine that does not exist
+    last = server.pid()
+    os.kill(last, signal.SIGKILL)
+    wait_for(lambda: not is_running(last))
+    server.kill()
+    for name in ("", "-wal", "-shm"):
+        if os.path.exists(database + name):
+            os.remove(database + name)
+    write_file(database, "This is not a database. " * 500)
+    server.start()
+    client, ask, value = sql_client(server)
+    wait_for(lambda: "<running" in client.run("think <[slaves(sqlite)]>"))
+    found = value("SELECT 1")
+    checks.check("damaged", "Cannot open the SQL database" in found and "<#-1>" in found, found)
+    os.remove(database)
+    checks.check("opened again", "<1>" in value("SELECT 1"), value("SELECT 1"))
+    server.kill()
+    write_file(server.config, config + "sql_database ../netmush\nsql_password verysecret\n")
+    server.start()
+    client, ask, value = sql_client(server)
+    wait_for(lambda: "<running" in client.run("think <[slaves(sqlite)]>"))
+    checks.check("not a path", "not a valid name" in value("SELECT 1") and not os.path.exists(os.path.join(server.dir, "netmush.sqlite")), value("SELECT 1"))
+    checks.check("no password in the log", "verysecret" not in all_logs(server) + client.run("@list options") + client.run("@list slaves"))
+    server.kill()
+    write_file(server.config, config + "sql_engine nothing\n")
+    server.start()
+    client, ask, value = sql_client(server)
+    checks.check("unknown engine", "No SQL database connection." in value("SELECT 1") and "<#-1>" in value("SELECT 1"))
+
+
 def test_frozen_slaves(new_server, checks):
     """A slave that runs, but does not answer: the game replaces it."""
     server = new_server("main", start=False)
@@ -5842,6 +6035,10 @@ def test_flat_format(new_server, checks):
     for name, data in (("before", body.replace(b"flags ANSI MARKER3\n", b'&Startup "x"\nflags ANSI MARKER3\n')), ("after", body.replace(b'&PLAIN "a text"', b'&Startup "x"'))):
         status, output, errors = convert(data + b"+END\n")
         checks.check(f"startup {name} the flags", status == 0 and b"\nflags ANSI HAS_STARTUP MARKER3\n" in output, errors[-300:])
+
+    # Its name until v4.0.0.1294
+    status, output, errors = convert(checked(body.replace(b"powers builder", b"powers builder use_module", 1)))
+    checks.check("old name of use_sql", status == 0 and b"\npowers builder see_all use_sql\n" in output, errors[-300:])
 
     def once(old, new):
         if old not in body:
@@ -10805,6 +11002,7 @@ TESTS = {
     "otherslaves": test_other_slaves,
     "frozenslaves": test_frozen_slaves,
     "moduleslave": test_module_slave,
+    "sql": test_sql,
     "slavemessages": test_slave_messages,
     "backspace": test_backspace,
     "twoconnections": test_two_connections,

@@ -16,6 +16,7 @@
 #include "messages.h"
 
 #include <errno.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,6 +37,9 @@ void *allocate(size_t size)
 	return memory;
 }
 
+/** @brief The threads of a slave share the connection: the messages of a value must follow each other */
+static pthread_mutex_t sending = PTHREAD_MUTEX_INITIALIZER;
+
 static bool send_control(const char message[CONTROL_SIZE])
 {
 	ssize_t sent = 0;
@@ -54,7 +58,9 @@ void log_text(const char *text)
 	char message[CONTROL_SIZE] = {CONTROL_LOG};
 
 	snprintf(message + 1, sizeof(message) - 1, "%s", text);
+	pthread_mutex_lock(&sending);
 	send_control(message);
+	pthread_mutex_unlock(&sending);
 }
 
 /** @brief Check that the game started this slave, and prepare it. Returns false if it must stop */
@@ -91,7 +97,12 @@ bool control_ask(const char *name)
 	char message[CONTROL_SIZE] = {CONTROL_ASK};
 
 	snprintf(message + 1, sizeof(message) - 1, "%s", name);
-	return send_control(message);
+	pthread_mutex_lock(&sending);
+
+	bool sent = send_control(message);
+
+	pthread_mutex_unlock(&sending);
+	return sent;
 }
 
 /** @brief Send a value to the game */
@@ -100,12 +111,15 @@ bool control_send(const char *name, const char *value)
 	char message[CONTROL_SIZE];
 	bool sent = true;
 
+	pthread_mutex_lock(&sending);
+
 	while (sent && value)
 	{
 		value = write_value(message, name, value);
 		sent = send_control(message);
 	}
 
+	pthread_mutex_unlock(&sending);
 	erase_secret(message, sizeof(message));
 	return sent;
 }

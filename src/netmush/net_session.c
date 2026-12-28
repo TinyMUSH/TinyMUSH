@@ -333,6 +333,7 @@ bool session_run_command(DESC *d, const char *command)
 	mushstate.cmd_invk_ctr = 0;
 	mushstate.func_nest_lev = 0;
 	mushstate.func_invk_ctr = 0;
+	mushstate.slave_waited = 0;
 	mushstate.f_limitmask = 0;
 	mushstate.ntfy_nest_lev = 0;
 	mushstate.lock_nest_lev = 0;
