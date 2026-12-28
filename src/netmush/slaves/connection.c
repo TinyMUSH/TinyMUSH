@@ -1,11 +1,11 @@
 /**
  * @file connection.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Common part of the connection programs: clients, connections to the game, main loop
+ * @brief Common part of the connection slaves: clients, connections to the game, main loop
  * @version 4.0
  *
- * The game starts these programs, see messages.h. They know nothing of the game: they carry lines
- * and texts. They keep no file, and stop when the game stops.
+ * The game starts these slaves, see messages.h. They know nothing of the game: they carry lines
+ * and texts. They read and write no file, and stop when the game stops.
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
@@ -29,7 +29,6 @@
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <poll.h>
-#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,7 +41,7 @@
 #define LOCAL_BUFFER 262144		  /*!< Size asked for the buffers of the connections to the game: its last text must fit */
 #define MAX_MESSAGE 256			  /*!< A longer message of the game is dropped */
 #define LAST_TEXT_TIME 30		  /*!< Seconds that a client has to read its last text, once the game closed it */
-#define STOP_TIME 5				  /*!< The same, when the program stops */
+#define STOP_TIME 5				  /*!< The same, when the slave stops */
 #define HOLD_TIME 50 /*!< Milliseconds to wait for the end of a line: the game sends its texts in blocks, which can cut one */
 #define FINISH_TIME 2 /*!< The same for a client that has to close the connection itself, once it has everything */
 #define FIRST_CLIENT 2			  /*!< Place of the first client in the list for poll() */
@@ -52,7 +51,9 @@ bool utf8_mode = false;
 
 static CLIENT *clients = NULL;
 static size_t client_count = 0;
-static bool ready = false;	  /*!< The game sent its settings */
+/* No client before the game sent both */
+static bool charset_known = false;
+static bool prepared = false; /*!< The values that the protocol needs */
 static bool stopping = false; /*!< The game closed the control connection */
 static time_t accept_at = 0;  /*!< No new client before this time: there was no descriptor left */
 
@@ -80,19 +81,6 @@ static long clock_precise(void)
 
 	clock_gettime(CLOCK_MONOTONIC, &now);
 	return (long)now.tv_sec * 1000 + now.tv_nsec / 1000000;
-}
-
-/** @brief Memory filled with zeros. Without memory, the game starts this program again */
-void *allocate(size_t size)
-{
-	void *memory = calloc(1, size);
-
-	if (!memory)
-	{
-		_exit(EXIT_FAILURE);
-	}
-
-	return memory;
 }
 
 static size_t waiting(const BUFFER *buffer)
@@ -229,19 +217,6 @@ void client_sent(CLIENT *c, size_t size)
 	if (!waiting(&c->to_client))
 	{
 		discard(&c->to_client);
-	}
-}
-
-/** @brief Write in the log of the game */
-void log_text(const char *text)
-{
-	char message[CONTROL_SIZE] = {CONTROL_LOG};
-
-	snprintf(message + 1, sizeof(message) - 1, "%s", text);
-
-	if (write(CONTROL_DESCRIPTOR, message, sizeof(message)) < 0)
-	{
-		/* The game is gone, or too busy to read it */
 	}
 }
 
@@ -587,34 +562,17 @@ static void stop(void)
 	}
 }
 
-/** @brief Read the messages of the control connection */
-static void read_control(void)
+/** @brief Use a value that the game sent */
+static void use_value(const char *name, char *value)
 {
-	static char message[CONTROL_SIZE + 1];
-	static size_t size = 0;
-	ssize_t got = read(CONTROL_DESCRIPTOR, message + size, CONTROL_SIZE - size);
-
-	if (got <= 0)
+	if (!strcmp(name, VALUE_CHARSET))
 	{
-		if (got == 0 || !is_temporary(errno))
-		{
-			stop();
-		}
-
-		return;
+		utf8_mode = value && !strcmp(value, "utf-8");
+		charset_known = true;
 	}
-
-	size += (size_t)got;
-
-	if (size == CONTROL_SIZE)
+	else if (protocol.value && protocol.value(name, value))
 	{
-		size = 0;
-
-		if (*message == CONTROL_CHARSET)
-		{
-			utf8_mode = !strcmp(message + 1, "utf-8");
-			ready = true;
-		}
+		prepared = true;
 	}
 }
 
@@ -752,7 +710,7 @@ static void main_loop(void)
 		}
 
 		list[0] = wait_for(CONTROL_DESCRIPTOR, !stopping, false);
-		list[1] = wait_for(LISTENER_DESCRIPTOR, !stopping && ready && opening.client < 0 && accept_at <= now, false);
+		list[1] = wait_for(LISTENER_DESCRIPTOR, !stopping && charset_known && prepared && opening.client < 0 && accept_at <= now, false);
 
 		for (CLIENT *c = clients; c; c = c->next)
 		{
@@ -778,9 +736,9 @@ static void main_loop(void)
 		count = FIRST_CLIENT;
 
 		/* First: a player that the game disconnects when it stops must not find the port still open */
-		if (list[0].revents)
+		if (list[0].revents && !control_read(use_value))
 		{
-			read_control();
+			stop();
 		}
 
 		for (CLIENT *c = clients; c; c = c->next, count += 2)
@@ -806,36 +764,17 @@ static void main_loop(void)
 
 int main(int argc, char *argv[])
 {
-	/* The game decides when to stop: a signal for the whole group must not cut its last texts */
-	static const int ignored[] = {SIGPIPE, SIGINT, SIGTERM, SIGHUP, SIGQUIT};
-	int type = 0;
-	socklen_t size = sizeof(type);
-
-	if (argc < 2 || getsockopt(CONTROL_DESCRIPTOR, SOL_SOCKET, SO_TYPE, &type, &size) < 0)
-	{
-		fprintf(stderr, "The game starts this program: it does nothing by itself.\n");
-		return EXIT_FAILURE;
-	}
-
-	for (size_t i = 0; i < sizeof(ignored) / sizeof(ignored[0]); i++)
-	{
-		signal(ignored[i], SIG_IGN);
-	}
-
-	if (strcmp(argv[1], MESSAGES_VERSION))
-	{
-		log_text("This program is not of the same version as the game: restart the game.");
-		return EXIT_FAILURE;
-	}
-
-	if (!prepare(CONTROL_DESCRIPTOR) || !prepare(LISTENER_DESCRIPTOR))
+	if (!control_start(argc, argv) || !prepare(CONTROL_DESCRIPTOR) || !prepare(LISTENER_DESCRIPTOR))
 	{
 		return EXIT_FAILURE;
 	}
 
-	if (protocol.start && !protocol.start((argc > 2) ? argv[2] : NULL))
+	control_ask(VALUE_CHARSET);
+	prepared = !protocol.start;
+
+	if (protocol.start)
 	{
-		return EXIT_FAILURE;
+		protocol.start();
 	}
 
 	main_loop();

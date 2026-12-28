@@ -17,6 +17,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
+#include "slaves/messages.h"
 
 #include <ctype.h>
 #include <limits.h>
@@ -201,7 +202,7 @@ void record_login(dbref player, int isgood, char *ldate, char *lhost, char *luse
 /* ---------------------------------------------------------------------------
  * Password hashing.
  *
- * bcrypt cost: the server is single threaded, so everybody waits while a
+ * bcrypt cost: without netmush-password, everybody waits while a
  * password is being hashed. 10 takes about 50 ms, 12 more than 200 ms.
  */
 
@@ -343,7 +344,7 @@ char *hash_password(const char *password)
 
     if (is_new_hash(known))
     {
-        /* The thread already did this work */
+        /* netmush-password already did this work */
         return XSTRDUP(known, "result");
     }
 
@@ -463,7 +464,7 @@ static int test_pass(dbref player, const char *password)
 
             if (login_known_hash(password, target, &hash))
             {
-                /* The thread already did this work, and the password did not change since */
+                /* netmush-password already did this work, and the password did not change since */
                 hashed = hash ? XSTRDUP(hash, "hashed") : NULL;
             }
             else if (Guest(player) && mushconf.guest_password && !strcmp(password, mushconf.guest_password) && (hash = guest_password_hash()) && !strcmp(hash, target))

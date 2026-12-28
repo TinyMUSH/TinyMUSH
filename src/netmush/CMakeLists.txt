@@ -22,8 +22,8 @@ set(NETMUSH_SOURCES
     core_object_lists.c core_signals.c core_strings.c core_text_cache.c core_timer.c core_version.c
     core_wildcard.c
     conf_core.c conf_directives.c conf_file.c conf_modules.c conf_nametabs.c
-    net_connection.c net_descriptors.c net_dns.c net_guests.c net_io.c net_login.c net_login_thread.c
-    net_loop.c net_output.c net_programs.c net_session.c net_site.c net_socket.c net_who.c
+    net_connection.c net_descriptors.c net_dns.c net_guests.c net_io.c net_login.c net_passwords.c
+    net_loop.c net_output.c net_slaves.c net_session.c net_site.c net_socket.c net_who.c
     ansi_color.c ansi_mushcode.c ansi_parse.c ansi_sequence.c ansi_terminal.c
     db_admin.c db_attr_list.c db_attr_names.c db_attributes.c db_boolexp.c db_check.c db_convert.c db_files.c
     db_flatfile.c db_flatfile_v3.c db_flatfile_v4.c db_fwdlist.c db_module.c db_objects.c db_propdir.c db_records.c db_restart.c
@@ -66,7 +66,7 @@ if(USE_GDBM)
     message(STATUS "Database backend: GDBM")
 endif()
 
-add_executable(netmush ${NETMUSH_SOURCES})
+add_executable(netmush ${NETMUSH_SOURCES} ${CMAKE_SOURCE_DIR}/src/netmush/slaves/messages.c)
 
 find_library(C_LIBRARY c REQUIRED)
 find_library(MATH_LIBRARY m REQUIRED)

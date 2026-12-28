@@ -17,7 +17,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
-#include "../connections/messages.h"
+#include "slaves/messages.h"
 
 #include <stdbool.h>
 #include <ctype.h>

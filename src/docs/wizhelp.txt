@@ -650,8 +650,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 	functions		globals			hashstats
 	logging			memory			options
 	params			permissions		powers
-	process			site_information	switches
-	textfiles		user_attributes
+	process			site_information	slaves
+	switches		textfiles		user_attributes
  
   Type 'wizhelp @list <option>' for help with a particular option.
  
@@ -964,6 +964,24 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
         runnable).
      Signals received.
 
+& @list slaves
+  Command: @list slaves
+ 
+  Lists the slaves of the game, the programs that it starts:
+     netmush-telnet, the connections of the players.
+     netmush-ssh, the same for SSH. See 'wizhelp ssh_port'.
+     netmush-dns, the names of the hosts. See '@startslave'.
+     netmush-password, the hashes of the passwords.
+ 
+  For each one: its state, its process number, when it started, how many times
+  it stopped by itself since the game started or restarted, and its players or
+  the requests that wait. 'Hangs' are the stops of a slave that did not answer
+  the game, and 'Answer' the time of its last answer: see 'slave_timeout'. 'help
+  slaves()' explains the states.
+ 
+  The game starts again a slave that stops. The log tells it.
+  See also: @list process, @startslave, slave_timeout.
+
 & @list site_information
   Command: @list site_information
  
@@ -1219,14 +1237,15 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & @startslave
   Command: @startslave
  
-  Creates an external slave process that does DNS lookups. This only
-  needs to be used if the process (which is created automatically when
-  the game is first started) dies for some reason. The symptom of this
-  is normally that all IP address lookups are failing (IP addresses
-  rather than hostnames are appearing in the WHO), when hostname lookups
-  are turned on.
+  Stops the program that does DNS lookups, netmush-dns, and starts a new
+  one. The game starts it by itself, also if it dies, so this only needs to
+  be used if it no longer answers. The symptom of this is normally that all
+  IP address lookups are failing (IP addresses rather than hostnames are
+  appearing in the WHO), when hostname lookups are turned on.
  
   This command does not return any output.
+ 
+  See also: @list slaves.
  
 & @sqlconnect
   Command: @sqlconnect
@@ -1443,7 +1462,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   sql_host                                sql_password
   sql_port                                sql_reconnect
   sql_socket                              sql_username
-  ssh_port                                structure_delimiter_string
+  slave_timeout                           ssh_port
+  structure_delimiter_string
 
 & PARAM OBJECTS
   default_home             exit_attr_defaults       exit_flags
@@ -3463,6 +3483,17 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
      exit     - Log the error, and exit, hopefully with a core file.
  
+& slave_timeout
+  Config parameter: slave_timeout <seconds>.  Default: 60
+ 
+  The game asks each of its slaves, every 10 seconds, if it is there. One that
+  does not answer during this time hangs: the game writes it in the log, stops
+  it, and starts another one. The players of netmush-telnet or netmush-ssh then
+  have to connect again. The passwords that wait are checked by the game.
+ 
+  With 0, the game waits forever, for example to look at a slave with gdb.
+  See also: @list slaves.
+
 & OLD_signal_action
   Config parameter: signal_action <default|resignal|retry>.  Default: default
   Specifies what action to take when a fatal signal is received.  The
@@ -4061,7 +4092,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & ssh_port
   Config parameter: ssh_port <port>.  Default: 0
   Specifies the port on which the game accepts SSH, which is encrypted. With 0,
-  there is no SSH. The installation must have the program mush-ssh.
+  there is no SSH. The installation must have the program netmush-ssh.
 
   'ssh -p <port> Name@game' logs in as this player, with the password of the
   game, or with a public key: see '@sshkey'. The names guest and new lead to

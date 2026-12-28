@@ -917,6 +917,7 @@ typedef struct confdata
     int have_zones;            /*!< Should zones be active? */
     int port;                  /*!< user port */
     int ssh_port;              /*!< port for SSH, 0 if there is none */
+    int slave_timeout;         /*!< seconds without an answer before the game stops a slave, 0 to wait forever */
     int conc_port;             /*!< concentrator port */
     int init_size;             /*!< initial db size */
     int output_block_size;     /*!< Block size of output */

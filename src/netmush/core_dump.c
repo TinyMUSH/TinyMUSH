@@ -222,7 +222,7 @@ void fork_and_dump(dbref player, dbref cause, int key)
 
 			if (mushstate.dumper == 0)
 			{
-				programs_leave();
+				slaves_leave();
 			}
 		}
 		else

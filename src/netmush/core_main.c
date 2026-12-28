@@ -1085,7 +1085,7 @@ static void check_not_running(const char *templog)
  */
 static void reserve_port(void)
 {
-	if (!programs_exist())
+	if (!slaves_exist())
 	{
 		exit(EXIT_FAILURE);
 	}

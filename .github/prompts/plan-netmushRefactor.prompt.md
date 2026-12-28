@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1275.
+Updated on December 28, 2026, after v4.0.0.1285.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -446,23 +446,27 @@ The input opens last, so that no broken text enters a database.
 Parts 1 to 4 are done, and the public keys of part 5. The goal is to accept SSH, and to take the protocols of the players out of the server. Each protocol has its own program, which the game starts:
 
 ```
-players ── Telnet ──> mush-telnet ──┐
-players ── SSH ─────> mush-ssh ─────┴── local connections ──> netmush
+players ── Telnet ──> netmush-telnet ──┐
+players ── SSH ─────> netmush-ssh ─────┴── local connections ──> netmush ──┬── netmush-dns
+                                                                           └── netmush-password
 ```
 
 ### Choices
 
 1. **One program for each protocol**, Telnet included, on the same principle. A flaw in a protocol or in its library then has no access to the memory of the game nor to its database, and the encryption does not slow the game.
 2. **The game starts its programs**, watches them, and starts them again if they stop.
-3. **An upgrade closes the connections.** Everybody connects again. So the game and its programs always have the same version, and the messages between them need no compatibility. A `@restart` without a new version keeps the players.
+3. **An upgrade closes the connections.** Everybody connects again. So the game and its programs always have the same version. A `@restart` without a new version keeps the players.
 4. **`ssh Name@game` logs in as this player.** The names `guest` and `new` lead to the login screen, so a player called `new` has to use this screen.
 5. **Keep our Telnet decoder**, instead of `libtelnet`: that library seems archived since 2024, is not in Homebrew, and mostly does what our tested decoder already does.
 6. **The `api` module stays in the server.** Its operations run in the game, and it already has a local connection. A third program is only useful for an access from the network.
+7. **The game is one process, without threads.** What takes time is in a program apart: `netmush-dns` for the names of the hosts, `netmush-password` for the hashes.
+8. **No program reads the configuration nor the files of the game.** It asks the game, which decides what each one can have: only `netmush-ssh` gets the key of the server.
+9. **The messages can grow without being written again.** A value has a name and any length. Both sides ignore what they do not know, and a new setting is one line in a table.
 
 ### Today
 
-- The game starts `mush-telnet` and `mush-ssh`, in `src/connections/`: `connection.c` and `connection_terminal.c` are common to all the programs, `telnet.c` and `ssh.c` are the protocols, and `messages.h` describes the messages.
-- In the server, `net_programs.c` starts the program, and is the `SESSION_HANDLER` of its clients. The rest of the server does not know Telnet.
+- These programs are the slaves of the game: they are in `src/netmush/slaves/`. `control.c`, `messages.c` and `messages.h` are common to all. `connection.c` and `connection_terminal.c` are common to the programs of the players, and `telnet.c` and `ssh.c` are their protocols. `dns.c` and `password.c` are the two others.
+- In the server, `net_slaves.c` starts the programs, answers their questions, and is the `SESSION_HANDLER` of their clients. `net_dns.c` and `net_passwords.c` keep the requests in order, and send them one at a time.
 - `@restart` keeps the connections whose protocol is a `terminal`, so those of the programs, and closes those of the modules.
 
 ### Who does what
@@ -490,7 +494,7 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
    - All that is Telnet is in `net_telnet.c`: state, commands, prompts, character set, new clients.
    - `session_open_from()` opens a session with a real address: the rules on the sites and the turns of the password checks apply to it.
    - Found on the way: a `@restart` lost the addresses of the connections (test `addressrestart`), and `benchmark()` could give a minimum above the average.
-2. **`mush-telnet`: done** (v4.0.0.1258)
+2. **`netmush-telnet`: done** (v4.0.0.1258)
    - Write the messages, then a common part for all the programs: start, control connection, loop, log.
    - Move the Telnet code there. `port` keeps its meaning.
    - Start it, watch it, and wait longer each time that it stops too fast.
@@ -502,22 +506,31 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
    - `connect` does not change: old clients and their scripts send it, and `connect guest` has no password.
    - New command `cn <name>` on the login screen: the server asks for the password, and hides it (ECHO). `cnd <name>` does the same and connects dark, for wizards, as `cd` does today. After a `@restart`, the line that comes is still a password.
    - Later: compression with `zlib` (MCCP2), description of the game (MSSP), data for the game clients (GMCP), TLS.
-4. **`mush-ssh`: done** (v4.0.0.1269). With `libssh` 0.10 or newer, optional in the build
+4. **`netmush-ssh`: done** (v4.0.0.1269). With `libssh` 0.10 or newer, optional in the build
    - Key of the server made at the first start, only for its owner.
    - Login screen, echo, erasing by character, hidden passwords, width of the screen.
-   - `ssh Name@game` with a password, checked by the thread of the logins, with the limits of today.
+   - `ssh Name@game` with a password, checked as the ones of the login screen, with the limits of today.
    - Only a session for the game: no shell, no files, no tunnels.
    - Kind of connection: an `S` in the `WHO` of the wizards, and `ssh` in `terminfo()`.
    - New parameter `ssh_port`. Without it, the program does not start.
    - A text of the game does not cut the line that is typed: it is erased, then written again after.
    - `libssh` wants an answer to a password at once if we use its callbacks: until the login, we read its messages ourselves, to give time to the game.
 5. **Public keys for SSH: done** (v4.0.0.1275)
-   - `mush-ssh` checks that the client has the private key, the game tells if the public key is one of the player.
+   - `netmush-ssh` checks that the client has the private key, the game tells if the public key is one of the player.
    - The keys are in a hidden attribute, as the password. `@sshkey` shows them, `@sshkey/add <password>=<key>` and `@sshkey/remove <number>` change them.
    - Adding a key needs the password, as `@password` does: neither an object nor somebody who finds a connected computer can add one.
    - `@newpassword` removes the keys, `@password` only tells that they still work.
    - `libssh` does not answer a client that offers a type of key that it does not know: this client waits until the time limit of the login.
-6. **Later**: access to the API from the network, IPv6.
+6. **Programs instead of threads: done** (v4.0.0.1285)
+   - The programs are now called `netmush-telnet` and `netmush-ssh`, and `netmush-dns` and `netmush-password` replace the two threads of the game.
+   - They keep nothing: a `@restart` or a crash starts new ones. If `netmush-password` stops, the game hashes the passwords that wait itself. If `netmush-dns` stops, the address that it had keeps its number.
+   - They have only one request at a time, so the turns of the addresses stay in the game.
+   - The game reads and writes the key of SSH. `netmush-ssh` only makes it, because the game does not have `libssh`.
+   - `@startslave` works again, as in TinyMUSH 3.
+   - The game asks each one every 10 seconds if it is there, and replaces one that does not answer during `slave_timeout`. It counts the turns of its main loop, so a game that was suspended accuses nobody.
+   - `@list slaves` and `slaves()` show to the wizards what these programs do.
+   - Tests: `otherslaves`, `slavemessages`. The random messages of this one had stopped being sent, without an error: its false program had a mistake.
+7. **Later**: access to the API from the network, IPv6.
 
 Each part has its branch and its pull request. No version between the start of part 2 and the end of its tests.
 
@@ -531,7 +544,7 @@ Each part has its branch and its pull request. No version between the start of p
 
 ### Risks
 
-- If `mush-telnet` crashes, all its players are disconnected. The game goes on, and starts it again.
+- If `netmush-telnet` crashes, all its players are disconnected. The game goes on, and starts it again.
 - `libssh` has regular security fixes. It must come from the system, not from a copy in the project.
 - The children of the game, such as the one that makes a backup, must not keep the control connection open.
 

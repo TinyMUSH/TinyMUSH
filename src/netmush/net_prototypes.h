@@ -49,10 +49,12 @@ extern dbref find_connected_name(dbref player, char *name);
 extern dbref find_connected_ambiguous(dbref player, char *name);
 
 /* net_dns.c */
-extern void bsd_dns_status_check(dbref player, dbref cause, int key);
 extern void bsd_dns_request(struct in_addr ip);
-extern char *bsd_dns_answer(struct in_addr *ip);
-extern void bsd_dns_start(void);
+extern void dns_ready(void);
+extern void dns_stopped(void);
+extern int dns_waiting(void);
+extern void dns_answer(const char *name, const char *value);
+extern void do_startslave(dbref player, dbref cause, int key);
 
 /* net_guests.c */
 extern char *make_guest(DESC *d);
@@ -69,11 +71,13 @@ extern int boot_off(dbref player, char *message);
 extern int boot_by_port(int port, int no_god, char *message);
 extern int check_connect(DESC *d, char *msg);
 
-/* net_login_thread.c */
-extern void login_thread_start(void);
+/* net_passwords.c */
+extern void passwords_ready(void);
+extern void passwords_stopped(void);
+extern int passwords_waiting(void);
+extern void passwords_answer(const char *name, const char *value);
 extern bool login_must_wait(DESC *d, const char *command);
 extern void login_use(DESC *d);
-extern void erase_secret(void *secret, size_t size);
 extern bool login_known_hash(const char *password, const char *setting, const char **hash);
 extern const char *login_known_new_hash(const char *password);
 extern void login_forget(DESC *d);
@@ -96,16 +100,32 @@ extern void queue_rawstring(DESC *d, const char *format, ...) PRINTF_FORMAT(2, 3
 extern void freeqs(DESC *d);
 extern void do_colormap(dbref player, dbref cause, int key, char *fstr, char *tstr);
 
-/* net_programs.c */
-extern bool programs_exist(void);
-extern void programs_start(void);
-extern void programs_update(void);
-extern void programs_prepare(fd_set *input_set);
-extern void programs_dispatch(fd_set *input_set);
-extern void programs_leave(void);
-extern void programs_save(FILE *f);
-extern void programs_load(FILE *f);
-extern void program_resume(DESC *d);
+/* net_slaves.c */
+extern bool slaves_exist(void);
+extern void slaves_start(void);
+extern void slaves_update(void);
+extern void slaves_prepare(fd_set *input_set);
+extern void slaves_dispatch(fd_set *input_set);
+extern void slaves_leave(void);
+extern void slaves_save(FILE *f);
+extern void slaves_load(FILE *f);
+extern void slave_resume(DESC *d);
+extern bool slave_runs(int which);
+extern bool slave_send(int which, const char *name, const char *value);
+extern void slave_restart(int which);
+extern void list_slaves(dbref player);
+extern void fun_slaves(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
+
+/** @brief The slaves of net_slaves.c. Every game has Telnet, and SSH if it has a port for it */
+enum
+{
+	TELNET_SLAVE,
+	SSH_SLAVE,
+	CONNECTION_SLAVES, /*!< Number of those above, which have clients: a restart keeps them */
+	DNS_SLAVE = CONNECTION_SLAVES,
+	PASSWORD_SLAVE,
+	SLAVES
+};
 
 /* net_session.c */
 extern bool fd_watch_add(int fd, void (*ready)(int fd, void *data), void *data);

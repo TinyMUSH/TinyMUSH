@@ -457,6 +457,7 @@
 #define LIST_MEMORY 29
 #define LIST_CACHEATTRS 30
 #define LIST_RAWMEM 31
+#define LIST_SLAVES 32
 
 /**
  * @brief Database constants

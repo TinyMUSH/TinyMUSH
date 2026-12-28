@@ -135,7 +135,7 @@ void fork_and_backup(void)
 	else
 	{
 		/* Child: do the backup and exit */
-		programs_leave();
+		slaves_leave();
 		backup_mush(NOTHING, NOTHING, 0);
 		_exit(EXIT_SUCCESS);
 	}
