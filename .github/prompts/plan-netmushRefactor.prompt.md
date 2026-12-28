@@ -486,7 +486,7 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
 
 ### Work, in this order
 
-1. **Separate, with no visible change: done** (branch `refactor/telnet-apart`)
+1. **Separate, with no visible change: done** (merged)
    - All that is Telnet is in `net_telnet.c`: state, commands, prompts, character set, new clients.
    - `session_open_from()` opens a session with a real address: the rules on the sites and the turns of the password checks apply to it.
    - Found on the way: a `@restart` lost the addresses of the connections (test `addressrestart`), and `benchmark()` could give a minimum above the average.
@@ -498,7 +498,8 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
    - Adapt the two kinds of installation, Docker and the tests.
 3. **Modernize Telnet**
    - Width of the screen (NAWS), colors and name of the client (TTYPE), end of a prompt (EOR).
-   - `connect <name>` without a password asks for it, and hides it (ECHO).
+   - `connect` does not change: old clients and their scripts send it, and `connect guest` has no password.
+   - New command `cn <name>` on the login screen: the server asks for the password, and hides it (ECHO). `cnd <name>` does the same and connects dark, for wizards, as `cd` does today.
    - Later: compression with `zlib` (MCCP2), description of the game (MSSP), data for the game clients (GMCP), TLS.
 4. **`mush-ssh`**, with `libssh`, optional in the build
    - Key of the server made at the first start, only for its owner.
