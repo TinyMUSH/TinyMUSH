@@ -44,7 +44,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 ### v4.0.0.1307
 - **The module `sql` can use a PostgreSQL, MySQL or MariaDB server** instead of SQLite, for example the one of a web site: `sql_engine` is `sqlite`, `pgsql`, `mysql` or `mariadb`. Each one needs its library before the build: see [INSTALL.md](INSTALL.md#sql-with-a-server). `@backup` does not have the database of a server.
 - If the server is stopped or slow, the game goes on. A query that takes too much time is canceled in the server too.
-- `sqlescape()` also writes `\\` twice with MySQL and MariaDB.
+- `sqlescape()` also writes `\` twice with MySQL and MariaDB.
 - The default of `sql_port` is 0, the usual port of the engine, instead of 3306.
 - Checked with PostgreSQL 17 and MariaDB. Not checked yet: MySQL itself, TLS, and a server on another computer.
 

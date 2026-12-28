@@ -75,6 +75,12 @@ bool query_is_over(const LANE *lane)
 	return atomic_load(&stopping) || clock_now() >= lane->end;
 }
 
+/** @brief Tell if the queries of this lane are those of sql(): the game waits for them */
+bool lane_is_quick(const LANE *lane)
+{
+	return lane == &lanes[0];
+}
+
 /** @brief Milliseconds that the query still has, or most if it is less: to look again if this program must stop */
 int time_left(const LANE *lane, int most)
 {

@@ -23,6 +23,7 @@ typedef struct lane LANE;
 
 /* sql.c, for the engine */
 extern const char *setting(const char *name);
+extern bool lane_is_quick(const LANE *lane);
 extern int time_left(const LANE *lane, int most);
 extern bool query_is_over(const LANE *lane);
 extern void add_row(LANE *lane);

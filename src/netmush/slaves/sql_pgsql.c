@@ -57,6 +57,37 @@ static bool wait_server(PGconn *link, bool writes, int milliseconds)
 	return server.fd >= 0 && poll(&server, 1, milliseconds) > 0;
 }
 
+/** @brief Change a parameter of the connection. An older server can refuse it: the queries work without it */
+static void set_parameter(LANE *lane, CONNECTION *c, const char *query)
+{
+	PGresult *result = NULL;
+
+	if (!PQsendQuery(c->link, query))
+	{
+		return;
+	}
+
+	while (!query_is_over(lane) && PQflush(c->link) >= 0)
+	{
+		if (PQisBusy(c->link))
+		{
+			if (wait_server(c->link, false, time_left(lane, LOOK_TIME)) && !PQconsumeInput(c->link))
+			{
+				return;
+			}
+
+			continue;
+		}
+
+		if ((result = PQgetResult(c->link)) == NULL)
+		{
+			return;
+		}
+
+		PQclear(result);
+	}
+}
+
 /** @brief Connect to the server. Returns NULL if it failed */
 void *engine_open(LANE *lane, char *error)
 {
@@ -94,29 +125,12 @@ void *engine_open(LANE *lane, char *error)
 	PQsetnonblocking(c->link, 1);
 
 	/* If this program is killed, the server stops its query. A server before PostgreSQL 14 does not have it */
-	if (PQsendQuery(c->link, "SET client_connection_check_interval = '1s'"))
+	set_parameter(lane, c, "SET client_connection_check_interval = '1s'");
+
+	/* The server can take longer to compile a query for sql() than to do it */
+	if (lane_is_quick(lane))
 	{
-		PGresult *result = NULL;
-
-		while (!query_is_over(lane) && PQflush(c->link) >= 0)
-		{
-			if (PQisBusy(c->link))
-			{
-				if (wait_server(c->link, false, time_left(lane, LOOK_TIME)) && !PQconsumeInput(c->link))
-				{
-					break;
-				}
-
-				continue;
-			}
-
-			if ((result = PQgetResult(c->link)) == NULL)
-			{
-				break;
-			}
-
-			PQclear(result);
-		}
+		set_parameter(lane, c, "SET jit = off");
 	}
 
 	return c;

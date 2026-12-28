@@ -25,4 +25,4 @@ netmush + module sql ── control connection ──> netmush-sqlite ──> db
 
 - A connection that a query changed, with `SET` or an open transaction, is closed: the next query opens another one.
 
-The tests are `sql`, `sqlsoftcode`, `sqlpgsql` and `sqlmysql` in `scripts/server_tests.py`. The last two start their own server in a temporary directory. They need the packages `postgresql` and `mariadb-server`, and test nothing without them. GitHub does not have them: run these tests on your computer before each change of SQL.
+The tests are `sql`, `sqlsoftcode`, `sqlpgsql` and `sqlmysql` in `scripts/server_tests.py`. The last two start their own server in a temporary directory. They need the packages `postgresql` and `mariadb-server`, and test nothing without them. GitHub only has PostgreSQL: run both tests on your computer before each change of SQL.

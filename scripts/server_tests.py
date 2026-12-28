@@ -3767,6 +3767,10 @@ def sql_engine_checks(server, checks, engine, database):
     found = value(big)
     checks.check("too many rows", len(found) > 16000, found[-300:])
 
+    if not mysql:
+        # It took more time than the query. Not changed for @sql
+        checks.check("no JIT for sql()", "<off>" in value("SHOW jit") and "Field 1: on" in ask("SHOW jit", "Field 1: on"))
+
     # Errors, one query at a time, nothing that stays in the connection
     checks.check("error", "nowhere" in value("SELECT a FROM nowhere") and "<#-1>" in value("SELECT a FROM nowhere"))
     checks.check("one query", "<#-1>" in value("DELETE FROM test; DELETE FROM test") and "<3>" in value("SELECT count(*) FROM test"))
@@ -4543,8 +4547,15 @@ def test_signal_in_log(new_server, checks):
             return "".join(read_file(path) for path in sorted(glob.glob(log + "*")))
 
         named = rf"(?m)^\d{{6}}\.\d{{6}} \S+ SIG/CATCH: .*Caught signal {name}$"
-        wait_for(lambda: re.search(named, logs()), 5)
-        text = logs()
+        text = ""
+
+        def is_named():
+            # Keep this text: a second reading could miss the log that gets another name
+            nonlocal text
+            text = logs()
+            return re.search(named, text)
+
+        wait_for(is_named, 5)
         checks.check(f"{name}: named in the log", re.search(named, text), text[-600:])
         checks.check(f"{name}: no line is lost", "Recursive logging" not in text, text[-600:])
 
