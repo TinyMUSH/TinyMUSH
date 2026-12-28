@@ -51,6 +51,7 @@ Tests:
     frozenslaves  slaves that run, but do not answer
     moduleslave  a module that adds its own slave
     sql          the module sql, with SQLite
+    sqlsoftcode  results of SQL in attributes, semaphores, @backup of the SQL database
     slavemessages  random messages between the game and its programs
     backspace    the two codes that erase a character
     twoconnections  commands of the login screen, with two connections
@@ -3472,7 +3473,7 @@ def test_sql(new_server, checks):
     found = value("SELECT 1")
     checks.check("damaged", "Cannot open the SQL database" in found and "<#-1>" in found, found)
     os.remove(database)
-    checks.check("opened again", "<1>" in value("SELECT 1"), value("SELECT 1"))
+    checks.check("opened again", wait_for(lambda: "<1>" in value("SELECT 1")))
     server.kill()
     write_file(server.config, config + "sql_database ../netmush\nsql_password verysecret\n")
     server.start()
@@ -3485,6 +3486,135 @@ def test_sql(new_server, checks):
     server.start()
     client, ask, value = sql_client(server)
     checks.check("unknown engine", "No SQL database connection." in value("SELECT 1") and "<#-1>" in value("SELECT 1"))
+
+
+def test_sql_softcode(new_server, checks):
+    """The results of SQL in an attribute, with or without a semaphore, and the database in the backup."""
+    server = new_server("main", start=False)
+
+    if not os.path.exists(os.path.join(server.dir, "netmush-sqlite")):
+        print("       sqlsoftcode: no netmush-sqlite, nothing tested")
+        return
+
+    write_file(server.config, read_file(server.config) + "\nmodule sql\ncommand_quota_max 1000000\nsql_timeout 1\n")
+    server.start()
+    client, ask, value = sql_client(server)
+    wait_for(lambda: "<running" in client.run("think <[slaves(sqlite)]>"))
+    ask("CREATE TABLE people(name, age)")
+    ask("INSERT INTO people VALUES('Ann', 20), ('Bob', NULL), ('It''s', 40)")
+    client.run("&NAMES me=SELECT name, age FROM people ORDER BY name")
+    client.run("&GOT me=@pemit me=got <%0> <%1> <%2> by %# q%q0")
+
+    def got(command, marker=" by #1 q\r\n"):
+        client.send(command)
+        return client.read_until(marker.encode()).decode()
+
+    # The attribute is triggered
+    found = got("@sql/trigger me/GOT=SELECT name, age FROM people WHERE name='Ann'")
+    checks.check("@sql/trigger", "got <Ann 20> <1> <> by #1" in found, found)
+    checks.check("attribute of the player", "<20>" in got("@sql/trigger GOT = SELECT age FROM people WHERE name = 'Ann'"))
+    checks.check("changes", "got <> <3> <>" in got("@sql/trigger me/GOT=UPDATE people SET age=age"))
+    found = got("think setq(0,wrong)[sqltrigger(me/GOT,v(NAMES),|,/)]")
+    checks.check("sqltrigger()", "got <Ann/20|Bob/|It's/40> <3> <>" in found, found)
+    checks.check("text not evaluated", "got <[add(1,2)] %#> <1>" in got("@sql/trigger me/GOT=SELECT '\\[add(1,2)\\] \\%#'") or "[add(1,2)]" in got("@sql/trigger me/GOT=SELECT char(91)||'add(1,2)]'"))
+    found = got("@sql/trigger me/GOT=SELECT a FROM nowhere")
+    checks.check("error", "got <#-1> <0> <no such table: nowhere>" in found, found)
+    client.run("&LONG me=@pemit me=long [gt(strlen(%0),15000)] <%2> by %# q")
+    checks.check("too long", "long 1 <The result is too long: its end is missing.> by" in got("@sql/trigger me/LONG=SELECT printf('%.20000c', 'x')"))
+    checks.check("canceled", "got <#-1> <0> <SQL query canceled" in got("@sql/trigger me/GOT=" + SQL_ENDLESS))
+
+    # The attribute is written, and the command goes on
+    client.run("&LIST me=SELECT name FROM people ORDER BY name")
+    for name, command in (("sqlsemaphore()", "think sqlsemaphore(me/RESULT,v(LIST),me/READY,|)"), ("@sql/semaphore", "@sql/semaphore me/RESULT , me/READY = [v(LIST)]")):
+        client.run("&RESULT me=old")
+        client.run(f"&GO me=think setq(1,kept)[null(x)] ; {command} ; @wait me/READY=@pemit me=ready <%0> <%q1> <[xget(me,RESULT)]>")
+        found = got("@trigger me/GO=argument", "ready <argument> ")
+        found += client.run("")
+        checks.check(name, re.search(r"<kept> <Ann.Bob.It's>", found), found)
+    client.run("think sqlsemaphore(me/RESULT,SELECT 1,me/READY)")
+    wait_for(lambda: "<1>" in client.run("think <[xget(me,RESULT)]>"))
+    checks.check("notified before @wait", "now" in client.run("@wait me/READY=@pemit me=now") + client.run("think") + client.run("think"))
+    checks.check("no message", "Set." not in client.run("think sqlsemaphore(me/RESULT,SELECT 2,me)") + client.run("") and wait_for(lambda: "<2>" in client.run("think <[xget(me,RESULT)]>")))
+    client.run("@drain me")
+    for name, before, query in (("error", "think", "SELECT a FROM nowhere"), ("canceled", "think", SQL_ENDLESS), ("no connection", "@admin sql_reconnect=no\n@sqldisconnect", "SELECT 1")):
+        client.run(before)
+        client.send(f"@sql/semaphore me/RESULT,me/READY={query}\n@wait me/READY=@pemit me=end <[xget(me,RESULT)]>")
+        found = client.read_until(b"end <").decode() + client.run("")
+        checks.check(f"{name}: goes on", re.search(r"#-1 (no such table: nowhere|SQL query canceled.*|No SQL database connection\.)>", found), found)
+    client.run("@admin sql_reconnect=yes")
+
+    # What is refused
+    client.run("@pcreate Joe=pw123456")
+    client.run("@power *Joe=use_sql")
+    client.run("@create Box")
+    client.run("&SECRET Box=@pemit me=no")
+    joe = Client(server, ("Joe", "pw123456"))
+    joe.run("&MINE me=think")
+    client.run("@teleport *Joe=here")
+    client.run("drop Box")
+    for command in ("think <[sqltrigger(Box/SECRET,SELECT 1)]>", "think <[sqlsemaphore(Box/SECRET,SELECT 1,me)]>", "think <[sqlsemaphore(me/MINE,SELECT 1,Box/SEM)]>",
+                    "@sql/trigger Box/SECRET=SELECT 1", "@sql/semaphore Box/SECRET,me=SELECT 1", "@sql/semaphore me/MINE,Box=SELECT 1", "@sql/trigger me/NONE=SELECT 1"):
+        found = joe.run(command)
+        checks.check(f"refused: {command[:40]}", ("Permission denied" in found or "No match" in found) and ("<" not in command or "<#-1>" in found), found)
+    checks.check("usage", all("Usage: @sql/" in client.run(command) for command in ("@sql/trigger me/GOT", "@sql/semaphore me/RESULT=SELECT 1", "@sql/trigger")))
+    client.run("@power *Joe=!use_sql")
+    checks.check("without the power", "<1" not in joe.run("think <[sqltrigger(me/MINE,SELECT 1)]>") and "Permission denied" in joe.run("@sql/trigger me/MINE=SELECT 1"))
+
+    # Destroyed before the result, or given away
+    client.run("@create Doomed")
+    client.run("&GOT Doomed=@pemit #1=wrong")
+    client.run("@create Sem")
+    client.send("@sql/trigger Doomed/GOT=" + SQL_ENDLESS)
+    client.send("@sql/semaphore Doomed/RESULT,Sem/X=SELECT 1")
+    client.run("@destroy/instant Doomed")
+    client.run("@destroy/instant Sem")
+    client.run("@create Other")
+    client.run("@create Another")
+    time.sleep(1.5)
+    found = client.run("think <[get(Other/RESULT)][get(Another/RESULT)][get(Other/X)][get(Another/X)]>")
+    checks.check("destroyed objects", "<>" in found and "wrong" not in found, found)
+
+    # sqlescape()
+    checks.check("sqlescape()", "<It''s '' ok>" in client.run("think <[sqlescape(It's ' ok)]>") and "<>" in client.run("think <[sqlescape()]>"))
+    client.run("&NASTY me='); DELETE FROM people; --")
+    client.run("&QUERY me=INSERT INTO people VALUES('[sqlescape(v(NASTY))]', 1)")
+    client.run("think sql(u(QUERY))")
+    checks.check("text of a player", "<4 1>" in value("SELECT count(*), sum(name LIKE '%DELETE FROM people%') FROM people"), value("SELECT count(*) FROM people"))
+    checks.check("sqlescape() too long", "#-1 STRING TOO LONG" in client.run("think [sqlescape(repeat(',10000))]"))
+
+    # @backup, also while another program uses the database
+    folder = os.path.join(server.dir, "backups")
+    other = sqlite3.connect(os.path.join(server.dir, "db", "netmush.sqlite"), isolation_level=None)
+    other.execute("BEGIN IMMEDIATE")
+    other.execute("INSERT INTO people VALUES('not yet', 1)")
+
+    def backup():
+        for name in os.listdir(folder):
+            path = os.path.join(folder, name)
+            shutil.rmtree(path) if os.path.isdir(path) else os.unlink(path)
+        said = client.run("@backup")
+        return said, [os.path.join(folder, name) for name in os.listdir(folder)]
+
+    said, files = backup()
+    other.execute("ROLLBACK")
+    other.close()
+    checks.check("backup", len(files) == 1 and "Backup finished" in said, f"{said} {files}")
+    restored = os.path.join(server.dir, "restored")
+    os.mkdir(restored)
+    subprocess.run(["tar", "xf", files[0], "-C", restored], check=True)
+    copy = sqlite3.connect(os.path.join(restored, "netmush.sqlite"))
+    checks.check("database in the backup", copy.execute("SELECT count(*) FROM people").fetchone() == (4,) and copy.execute("PRAGMA integrity_check").fetchone() == ("ok",))
+    copy.close()
+    checks.check("only for its owner", os.stat(os.path.join(restored, "netmush.sqlite")).st_mode & 0o77 == 0 and " netmush.sqlite" in read_file(os.path.join(restored, "SHA256SUMS")))
+    # Damaged: the rest is still saved
+    client.run("@sqldisconnect")
+    for name in ("", "-wal", "-shm"):
+        if os.path.exists(path := os.path.join(server.dir, "db", "netmush.sqlite" + name)):
+            os.unlink(path)
+    write_file(os.path.join(server.dir, "db", "netmush.sqlite"), "This is not a database. " * 500)
+    said, files = backup()
+    names = subprocess.run(["tar", "tf", files[0]], capture_output=True, text=True, check=True).stdout.split()
+    checks.check("damaged database", "this backup does not have it" in said and "netmush.db.FLAT" in names and "netmush.sqlite" not in names, f"{said} {names}")
 
 
 def test_frozen_slaves(new_server, checks):
@@ -11003,6 +11133,7 @@ TESTS = {
     "frozenslaves": test_frozen_slaves,
     "moduleslave": test_module_slave,
     "sql": test_sql,
+    "sqlsoftcode": test_sql_softcode,
     "slavemessages": test_slave_messages,
     "backspace": test_backspace,
     "twoconnections": test_two_connections,

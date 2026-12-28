@@ -299,16 +299,16 @@ grep "of the server: SHA256" logs/netmush.log
 
 ## SQL
 
-The softcode can use a SQL database, with `@sql` and `sql()`: for example to share data with a web site. The database is SQLite, a file next to the database of the game: there is no server to install.
+The softcode can use a SQL database, with `@sql`, `sql()` and others: for example to share data with a web site. The database is SQLite, a file next to the database of the game: there is no server to install.
 
 1. Install `libsqlite3-dev` ([prerequisites](#prerequisites)) before you build. CMake then says `SQL: netmush-sqlite`, and the installation has the program `netmush-sqlite`.
 2. Add the line `module sql` to `configs/netmush.conf`, then `@restart`. An old configuration with `module db_sql` works too.
 3. Only #1 can use it. To let a player or an object do it: `@power <object>=use_sql`. This gives access to **all** the SQL data.
 
 - The database is `db/netmush.sqlite`. The parameter `sql_database` changes its name. If you already have a file, give it this name while the game is stopped.
-- A long query does not stop the game: see `help @sql`, `help sql()`, `wizhelp sql_wait` and `wizhelp sql_timeout`.
+- A long query does not stop the game: see `help @sql`, `help sql()`, `help sqltrigger()`, `wizhelp sql_wait` and `wizhelp sql_timeout`.
 - Another program of the same computer can use the file at the same time. It must not keep it locked: the queries of the game fail meanwhile.
-- **`@backup` does not have this file yet.** To copy it while the game runs, use `sqlite3 db/netmush.sqlite ".backup copy.sqlite"`: a simple copy can miss the last changes.
+- `@backup` has this file. To restore it, stop the game, remove `db/netmush.sqlite`, `db/netmush.sqlite-wal` and `db/netmush.sqlite-shm`, then copy the one of the backup to `db/`. To copy the file by yourself while the game runs, use `sqlite3 db/netmush.sqlite ".backup copy.sqlite"`: a simple copy can miss the last changes.
 - PostgreSQL and MySQL are not available yet.
 
 ## IPv6

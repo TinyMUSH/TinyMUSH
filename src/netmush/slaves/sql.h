@@ -31,3 +31,4 @@ extern void *engine_open(LANE *lane, const char *database, char *error);
 extern bool engine_query(LANE *lane, void *connection, const char *query, long *touched, char *error);
 extern bool engine_is_lost(void *connection);
 extern void engine_close(void *connection);
+extern bool engine_copy(const char *database, const char *copy);

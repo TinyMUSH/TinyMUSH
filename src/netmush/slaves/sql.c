@@ -7,6 +7,8 @@
  * The main thread only reads the game. Two others have a connection to the database each: one for sql(),
  * which the game waits for, and one for @sql. A long @sql does not delay sql().
  *
+ * With the arguments "copy <database> <copy>", this program only makes a copy of the database, for @backup.
+ *
  * Each request says how long it can take. This slave cancels it by itself after that, and always answers.
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
@@ -30,6 +32,7 @@
 #define RESULT_SIZE 60000		 /*!< Longest result: with its start, it must fit in MAX_VALUE */
 #define FIELD_START 16			 /*!< Room for the length of a field */
 #define LANE_STACK (4096 * 1024) /*!< The default of macOS is too small for a complex query */
+#define OPEN_TIME 10000			 /*!< Milliseconds to open the database when this program starts */
 #define CLOSE_TIME 2			 /*!< Seconds to close the database when the game stops */
 
 struct lane
@@ -174,12 +177,29 @@ static void answer(LANE *lane, char *request)
 static void *run_lane(void *data)
 {
 	LANE *lane = data;
+	char error[ERROR_SIZE] = "";
+
+	pthread_mutex_lock(&mutex);
+
+	while (!database && !atomic_load(&stopping))
+	{
+		pthread_cond_wait(&changed, &mutex);
+	}
+
+	pthread_mutex_unlock(&mutex);
+
+	/* Now, so that the first query does not lose this time. If this fails, each query tries again */
+	if (!atomic_load(&stopping))
+	{
+		lane->end = clock_now() + OPEN_TIME;
+		lane->connection = engine_open(lane, database, error);
+	}
 
 	pthread_mutex_lock(&mutex);
 
 	while (!atomic_load(&stopping))
 	{
-		char *request = database ? lane->request : NULL;
+		char *request = lane->request;
 
 		if (!request)
 		{
@@ -236,6 +256,12 @@ static void receive(const char *name, char *value)
 int main(int argc, char *argv[])
 {
 	pthread_attr_t attributes;
+
+	/* For a backup. The game waits for this process, which is not its slave */
+	if (argc == 4 && !strcmp(argv[1], "copy"))
+	{
+		return engine_copy(argv[2], argv[3]) ? EXIT_SUCCESS : EXIT_FAILURE;
+	}
 
 	if (!control_start(argc, argv) || !engine_start())
 	{

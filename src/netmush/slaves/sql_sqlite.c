@@ -18,6 +18,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #define MOST_MEMORY (64 * 1024 * 1024)			/*!< Bytes for all that SQLite does */
 #define MOST_DATABASE (1024LL * 1024 * 1024)	/*!< Bytes of the file */
@@ -25,6 +27,7 @@
 #define MOST_TEXT (1024 * 1024)					/*!< Bytes of a text or of a row */
 #define MOST_PATTERN 1000						/*!< Bytes of a pattern of LIKE: a long one can take hours */
 #define STEPS 100								/*!< Instructions of SQLite between two looks at the clock */
+#define COPY_WAIT 10000							/*!< Milliseconds to wait for a locked database before a copy */
 #define LOCK_PAUSE 5							/*!< Milliseconds between two tries when the database is locked */
 
 typedef struct
@@ -262,4 +265,48 @@ void engine_close(void *connection)
 
 	sqlite3_close(c->db);
 	free(c);
+}
+
+/** @brief Make a coherent copy of a database, also while others use it. Writes the errors on its output */
+bool engine_copy(const char *database, const char *copy)
+{
+	sqlite3 *from = NULL, *to = NULL;
+	sqlite3_backup *backup = NULL;
+	int result = SQLITE_CANTOPEN;
+
+	/* Only for the owner of the game */
+	umask(S_IRWXG | S_IRWXO);
+	unlink(copy);
+
+	if (sqlite3_open_v2(database, &from, SQLITE_OPEN_READWRITE, NULL) == SQLITE_OK && sqlite3_open(copy, &to) == SQLITE_OK)
+	{
+		sqlite3_busy_timeout(from, COPY_WAIT);
+		backup = sqlite3_backup_init(to, "main", from, "main");
+	}
+
+	if (backup)
+	{
+		/* All at once: a change in the middle would start the copy again */
+		result = sqlite3_backup_step(backup, -1);
+
+		int end = sqlite3_backup_finish(backup);
+
+		result = (result == SQLITE_DONE) ? end : result;
+	}
+
+	if (result == SQLITE_OK)
+	{
+		result = sqlite3_close(to);
+		to = NULL;
+	}
+
+	if (result != SQLITE_OK)
+	{
+		printf("Cannot copy %s: %s\n", database, sqlite3_errstr(result));
+		unlink(copy);
+	}
+
+	sqlite3_close(to);
+	sqlite3_close(from);
+	return result == SQLITE_OK;
 }

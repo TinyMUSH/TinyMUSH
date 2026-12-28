@@ -23,6 +23,7 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #define SQL_MAX_REQUESTS 1000 /*!< Queries of @sql that can wait */
 #define SQL_MAX_WAIT 5000	  /*!< Largest sql_wait: the game does nothing else meanwhile */
@@ -73,13 +74,34 @@ static const struct
 	const char *slave;
 } engines[] = {{"sqlite", "netmush-sqlite"}};
 
-/** @brief A query of @sql */
+/** @brief An object that can be destroyed before the result comes: its number can then go to another one */
+typedef struct
+{
+	dbref thing;
+	time_t created;
+} SQL_OBJECT;
+
+/** @brief What to do with a result */
+enum
+{
+	SQL_SHOW,	  /*!< @sql: show it to the player */
+	SQL_TRIGGER,  /*!< Trigger an attribute with it */
+	SQL_SEMAPHORE /*!< Write it in an attribute, and notify a semaphore */
+};
+
+/** @brief A query that the game does not wait for */
 typedef struct sql_request
 {
 	struct sql_request *next;
 	long number; /*!< 0 until the slave has it */
-	dbref player;
-	time_t created; /*!< Of the player: its number can go to another object */
+	int action;
+	SQL_OBJECT player;
+	SQL_OBJECT object; /*!< With the attribute */
+	int attribute;
+	SQL_OBJECT semaphore;
+	int counter; /*!< Attribute of the semaphore */
+	Delim rows;
+	Delim fields;
 	char *query;
 } SQL_REQUEST;
 
@@ -204,21 +226,65 @@ static char read_item(const char **next, char **text)
 	return kind;
 }
 
+/** @brief Tell if a query failed */
+static bool has_failed(const SQL_RESULT *result)
+{
+	return result->status == SQL_LATE || result->status == SQL_ERROR;
+}
+
+/** @brief Text of the error of a query that failed, for XFREE() */
+static char *error_text(const SQL_RESULT *result)
+{
+	if (result->status == SQL_LATE || !*result->text)
+	{
+		return XSTRDUP((result->status == SQL_LATE) ? "SQL query canceled: it takes too much time." : "SQL query failed.", "text");
+	}
+
+	return clean_text(result->text, strlen(result->text));
+}
+
 /** @brief Tell a player that something failed */
 static void tell_error(dbref player, const SQL_RESULT *result)
 {
-	char *text = clean_text(result->text, strlen(result->text));
+	char *text = error_text(result);
 
-	if (result->status == SQL_LATE)
-	{
-		notify_quiet(player, "SQL query canceled: it takes too much time.");
-	}
-	else
-	{
-		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%s", *text ? text : "SQL query failed.");
-	}
-
+	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%s", text);
 	XFREE(text);
+}
+
+/** @brief Write the rows in a buffer, with separators. Returns their number */
+static int write_rows(const SQL_RESULT *result, const Delim *rows, const Delim *fields, char *buff, char **bufc)
+{
+	const char *next = result->text;
+	char *text = NULL, kind = 0;
+	int row = 0, field = 0;
+
+	while ((kind = read_item(&next, &text)) != 0)
+	{
+		if (kind == SQL_ROW)
+		{
+			if (row++)
+			{
+				print_separator(rows, buff, bufc);
+			}
+
+			field = 0;
+			continue;
+		}
+
+		if (field++)
+		{
+			print_separator(fields, buff, bufc);
+		}
+
+		if (text)
+		{
+			XSAFELBSTR(text, buff, bufc);
+			XFREE(text);
+		}
+	}
+
+	return row;
 }
 
 /** @brief Tell a player how many rows changed */
@@ -234,7 +300,7 @@ static void show_result(dbref player, const SQL_RESULT *result)
 	char *text = NULL, kind = 0;
 	int row = 0, field = 0;
 
-	if (result->status == SQL_LATE || result->status == SQL_ERROR)
+	if (has_failed(result))
 	{
 		tell_error(player, result);
 		return;
@@ -310,20 +376,118 @@ static void send_next(void)
 	}
 }
 
-/** @brief Give its result to the first query of @sql, and forget it */
+/** @brief Remember an object for the time of the result */
+static SQL_OBJECT keep_object(dbref thing)
+{
+	return (SQL_OBJECT){.thing = thing, .created = CreateTime(thing)};
+}
+
+/** @brief Tell if this object is still there */
+static bool is_there(const SQL_OBJECT *object)
+{
+	return Good_obj(object->thing) && !Going(object->thing) && CreateTime(object->thing) == object->created;
+}
+
+/** @brief Trigger an attribute: %0 is the result, or #-1, %1 the number of rows, %2 the error */
+static void trigger_result(const SQL_REQUEST *request, const SQL_RESULT *result)
+{
+	char *rows = XMALLOC(LBUF_SIZE, "rows"), *end = rows, *error = NULL, number[SBUF_SIZE];
+	char *args[3] = {rows, number, NULL};
+	int count = 0;
+
+	if (has_failed(result))
+	{
+		XSAFELBSTR("#-1", rows, &end);
+		error = error_text(result);
+	}
+	else
+	{
+		count = write_rows(result, &request->rows, &request->fields, rows, &end);
+		error = XSTRDUP((result->status == SQL_CUT || end - rows >= LBUF_SIZE - 1) ? "The result is too long: its end is missing." : "", "error");
+	}
+
+	*end = '\0';
+	args[2] = error;
+	XSNPRINTF(number, sizeof(number), "%ld", count ? (long)count : result->touched);
+	did_it(request->player.thing, request->object.thing, A_NULL, NULL, A_NULL, NULL, request->attribute, 0, args, 3, 0);
+	XFREE(error);
+	XFREE(rows);
+}
+
+/** @brief Write a result in an attribute, or #-1 and the error, and notify the semaphore: nobody must wait forever */
+static void save_result(const SQL_REQUEST *request, const SQL_RESULT *result)
+{
+	dbref player = request->player.thing, semaphore = request->semaphore.thing, owner = NOTHING;
+	int flags = 0;
+
+	if (is_there(&request->object))
+	{
+		char *rows = XMALLOC(LBUF_SIZE, "rows"), *end = rows;
+
+		if (has_failed(result))
+		{
+			char *error = error_text(result);
+
+			XSAFESPRINTF(rows, &end, "#-1 %s", error);
+			XFREE(error);
+		}
+		else
+		{
+			write_rows(result, &request->rows, &request->fields, rows, &end);
+		}
+
+		*end = '\0';
+		set_attr_internal(player, request->object.thing, request->attribute, rows, SET_QUIET, NULL, NULL);
+		XFREE(rows);
+	}
+
+	if (is_there(&request->semaphore) && (controls(player, semaphore) || Link_ok(semaphore)))
+	{
+		atr_pget_info(semaphore, request->counter, &owner, &flags);
+
+		if (Set_attr(player, semaphore, atr_num(request->counter), flags))
+		{
+			cque_nfy_que(player, semaphore, request->counter, NFY_NFY, 1);
+		}
+	}
+}
+
+/** @brief Give its result to a query, and forget it */
+static void give_result(SQL_REQUEST *request, const SQL_RESULT *result)
+{
+	GDATA *registers = mushstate.rdata;
+
+	/* They are those of another command, which can wait for sql() at this moment */
+	mushstate.rdata = NULL;
+
+	if (is_there(&request->player))
+	{
+		if (request->action == SQL_SHOW)
+		{
+			show_result(request->player.thing, result);
+		}
+		else if (request->action == SQL_SEMAPHORE)
+		{
+			save_result(request, result);
+		}
+		else if (is_there(&request->object) && controls(request->player.thing, request->object.thing))
+		{
+			trigger_result(request, result);
+		}
+	}
+
+	mushstate.rdata = registers;
+	XFREE(request->query);
+	XFREE(request);
+}
+
+/** @brief The slave did the first query, or will not */
 static void end_request(const SQL_RESULT *result)
 {
 	SQL_REQUEST *request = requests;
 
 	requests = request->next;
-
-	if (Good_obj(request->player) && !Going(request->player) && CreateTime(request->player) == request->created)
-	{
-		show_result(request->player, result);
-	}
-
-	XFREE(request->query);
-	XFREE(request);
+	give_result(request, result);
 }
 
 /** @brief The slave answered */
@@ -397,6 +561,40 @@ static char *sql_setting(const char *name)
 	return (*database && *database != '.') ? XASPRINTF("setting", "%s/%s.sqlite", mushconf.dbhome, database) : XSTRDUP("", "setting");
 }
 
+/**
+ * @brief Copy the database for a backup. The slave cannot do it: the process of the backup can be another one
+ *
+ * @param directory Where to write the copy
+ * @param failed    Set to true if it cannot be copied
+ * @return char* Path of the copy, for XFREE(), or NULL if there is none
+ */
+char *mod_sql_backup(const char *directory, bool *failed)
+{
+	char *database = sql_setting(VALUE_SQL_DATABASE), *copy = NULL;
+
+	if (*database && access(database, F_OK) == 0)
+	{
+		char *program = slave_file("netmush-sqlite"), *command = NULL;
+
+		copy = XASPRINTF("copy", "%s/%s.sqlite", directory, mod_sql_config.database);
+		command = XASPRINTF("command", "'%s' copy '%s' '%s' 2>&1", program, database, copy);
+
+		/* Nothing of the configuration must leave its quotes */
+		if (strchr(program, '\'') || strchr(database, '\'') || strchr(copy, '\'') || backup_run(command) != 0)
+		{
+			*failed = true;
+			XFREE(copy);
+			copy = NULL;
+		}
+
+		XFREE(command);
+		XFREE(program);
+	}
+
+	XFREE(database);
+	return copy;
+}
+
 /* --------------------------------------------------------------------------
  * Queries
  */
@@ -454,18 +652,25 @@ static char *ask(const char *query, const char **error)
 	return answer;
 }
 
+/** @brief Read the separators of the rows and of the fields: the arguments first and first + 1 of a function */
+static bool read_delims(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs, int first, Delim *rows, Delim *fields)
+{
+	const int flags = DELIM_STRING | DELIM_NULL | DELIM_CRLF;
+
+	return delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, first, rows, flags) &&
+		   delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, (nfargs > first) ? first + 1 : first, fields, flags);
+}
+
 /** @brief sql(<query>[, <delim>][, <field delim>]) */
 static void fun_sql(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	const int flags = DELIM_STRING | DELIM_NULL | DELIM_CRLF;
 	Delim row_delim, field_delim;
 	const char *error = NULL;
 	SQL_RESULT result;
 	char *answer = NULL;
 
 	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 3, buff, bufc) ||
-		!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, &row_delim, flags) ||
-		!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, (nfargs < 3) ? 2 : 3, &field_delim, flags))
+		!read_delims(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, &row_delim, &field_delim))
 	{
 		return;
 	}
@@ -492,7 +697,7 @@ static void fun_sql(char *buff, char **bufc, dbref player, dbref caller, dbref c
 		return;
 	}
 
-	if (result.status == SQL_LATE || result.status == SQL_ERROR)
+	if (has_failed(&result))
 	{
 		tell_error(player, &result);
 		XSAFELBSTR("#-1", buff, bufc);
@@ -500,34 +705,7 @@ static void fun_sql(char *buff, char **bufc, dbref player, dbref caller, dbref c
 		return;
 	}
 
-	const char *next = result.text;
-	char *text = NULL, kind = 0;
-	int row = 0, field = 0;
-
-	while ((kind = read_item(&next, &text)) != 0)
-	{
-		if (kind == SQL_ROW)
-		{
-			if (row++)
-			{
-				print_separator(&row_delim, buff, bufc);
-			}
-
-			field = 0;
-			continue;
-		}
-
-		if (field++)
-		{
-			print_separator(&field_delim, buff, bufc);
-		}
-
-		if (text)
-		{
-			XSAFELBSTR(text, buff, bufc);
-			XFREE(text);
-		}
-	}
+	int row = write_rows(&result, &row_delim, &field_delim, buff, bufc);
 
 	if (!row && result.touched > 0)
 	{
@@ -537,23 +715,22 @@ static void fun_sql(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	XFREE(answer);
 }
 
-/** @brief @sql <query> */
-static void do_sql(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *query)
+/**
+ * @brief Add a query that the game does not wait for
+ *
+ * @param player  Player
+ * @param request What to do with its result. This function copies it
+ * @param query   Query
+ */
+static void add_request(dbref player, const SQL_REQUEST *request, const char *query)
 {
-	const char *error = NULL;
-	SQL_REQUEST **last = &requests;
+	const char *error = refuse_query(query);
+	SQL_REQUEST **last = &requests, *copy = XMALLOC(sizeof(SQL_REQUEST), "request");
 	int count = 0;
 
-	if (!query || !*query)
-	{
-		return;
-	}
-
-	if ((error = refuse_query(query)) != NULL)
-	{
-		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%s", error);
-		return;
-	}
+	*copy = *request;
+	copy->player = keep_object(player);
+	copy->query = XSTRDUP(query, "query");
 
 	while (*last)
 	{
@@ -561,17 +738,238 @@ static void do_sql(dbref player, dbref cause __attribute__((unused)), int key __
 		count++;
 	}
 
-	if (count >= SQL_MAX_REQUESTS)
+	if (!error && count >= SQL_MAX_REQUESTS)
 	{
-		notify_quiet(player, "Too many SQL queries wait.");
+		error = "Too many SQL queries wait.";
+	}
+
+	if (error)
+	{
+		/* The same way as a query that fails later */
+		give_result(copy, &(SQL_RESULT){.status = SQL_ERROR, .text = error});
 		return;
 	}
 
-	*last = XMALLOC(sizeof(SQL_REQUEST), "request");
-	(*last)->player = player;
-	(*last)->created = CreateTime(player);
-	(*last)->query = XSTRDUP(query, "query");
+	*last = copy;
 	send_next();
+}
+
+/** @brief Find the attribute to trigger, with the rights of @trigger. Tells the player if it cannot be used */
+static bool find_trigger(dbref player, char *name, SQL_REQUEST *request)
+{
+	char *mine = XASPRINTF("mine", "me/%s", name);
+	dbref thing = NOTHING;
+	bool found = (parse_attrib(player, name, &thing, &request->attribute, 0) && request->attribute != NOTHING) ||
+				 (parse_attrib(player, mine, &thing, &request->attribute, 0) && request->attribute != NOTHING);
+
+	XFREE(mine);
+
+	if (!found || !controls(player, thing))
+	{
+		notify_quiet(player, found ? NOPERM_MESSAGE : "No match.");
+		return false;
+	}
+
+	request->action = SQL_TRIGGER;
+	request->object = keep_object(thing);
+	return true;
+}
+
+/** @brief Find an attribute that the player can set, and create its name. Tells the player if it cannot be used */
+static bool find_attribute(dbref player, dbref thing, const char *name, int *number)
+{
+	dbref owner = NOTHING;
+	int flags = 0;
+	char *copy = XSTRDUP(name, "copy");
+	ATTR *attr = NULL;
+
+	*number = *copy ? mkattr(copy) : 0;
+	XFREE(copy);
+	attr = (*number > 0) ? atr_num(*number) : NULL;
+
+	if (!attr)
+	{
+		notify_quiet(player, "Invalid attribute.");
+		return false;
+	}
+
+	atr_pget_info(thing, *number, &owner, &flags);
+
+	if (!Set_attr(player, thing, attr, flags))
+	{
+		notify_quiet(player, NOPERM_MESSAGE);
+		return false;
+	}
+
+	return true;
+}
+
+/** @brief Find the attribute for the result, with the rights of @set, and the semaphore, with those of @notify */
+static bool find_semaphore(dbref player, char *name, char *semaphore, SQL_REQUEST *request)
+{
+	char *attribute = NULL, *object = NULL;
+	dbref thing = NOTHING;
+
+	if (!parse_thing_slash(player, name, &attribute, &thing))
+	{
+		notify_quiet(player, "No match.");
+		return false;
+	}
+
+	if (!find_attribute(player, thing, attribute, &request->attribute))
+	{
+		return false;
+	}
+
+	request->object = keep_object(thing);
+	object = parse_to(&semaphore, '/', 0);
+	init_match(player, object, NOTYPE);
+	match_everything(0);
+	thing = noisy_match_result();
+
+	if (!Good_obj(thing))
+	{
+		return false;
+	}
+
+	if (!controls(player, thing) && !Link_ok(thing))
+	{
+		notify_quiet(player, NOPERM_MESSAGE);
+		return false;
+	}
+
+	request->counter = A_SEMAPHORE;
+
+	if (semaphore && *semaphore && !find_attribute(player, thing, semaphore, &request->counter))
+	{
+		return false;
+	}
+
+	request->action = SQL_SEMAPHORE;
+	request->semaphore = keep_object(thing);
+	return true;
+}
+
+/**
+ * @brief @sql <query>, @sql/trigger <object>/<attribute>=<query>, or @sql/semaphore <object>/<attribute>,<semaphore>=<query>
+ */
+static void do_sql(dbref player, dbref cause __attribute__((unused)), int key, char *query)
+{
+	SQL_REQUEST request = {.action = SQL_SHOW};
+
+	if (key != SQL_SHOW)
+	{
+		/* Not CS_TWO_ARG: a query can have a = too */
+		char *target = query, *semaphore = NULL;
+		bool found = false;
+
+		query = target ? strchr(target, '=') : NULL;
+
+		if (query)
+		{
+			*query++ = '\0';
+			semaphore = (key == SQL_SEMAPHORE) ? strrchr(target, ',') : NULL;
+		}
+
+		if (!query || (key == SQL_SEMAPHORE && !semaphore))
+		{
+			notify_quiet(player, (key == SQL_SEMAPHORE) ? "Usage: @sql/semaphore <object>/<attribute>,<semaphore>=<query>" : "Usage: @sql/trigger <object>/<attribute>=<query>");
+			return;
+		}
+
+		if (semaphore)
+		{
+			*semaphore++ = '\0';
+			semaphore = trim_spaces(semaphore);
+		}
+
+		target = trim_spaces(target);
+		request.rows = SPACE_DELIM;
+		request.fields = SPACE_DELIM;
+		found = semaphore ? find_semaphore(player, target, semaphore, &request) : find_trigger(player, target, &request);
+		XFREE(target);
+		XFREE(semaphore);
+
+		if (!found)
+		{
+			return;
+		}
+	}
+
+	if (query && *query)
+	{
+		add_request(player, &request, query);
+	}
+}
+
+/** @brief sqltrigger(<object>/<attribute>, <query>[, <delim>][, <field delim>]) */
+static void fun_sqltrigger(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	SQL_REQUEST request = {0};
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 4, buff, bufc) ||
+		!read_delims(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 3, &request.rows, &request.fields) ||
+		!check_command(player, "@trigger", buff, bufc, cargs, ncargs))
+	{
+		return;
+	}
+
+	if (!find_trigger(player, fargs[0], &request))
+	{
+		XSAFELBSTR("#-1", buff, bufc);
+		return;
+	}
+
+	add_request(player, &request, fargs[1]);
+}
+
+/** @brief sqlsemaphore(<object>/<attribute>, <query>, <semaphore>[, <delim>][, <field delim>]) */
+static void fun_sqlsemaphore(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	SQL_REQUEST request = {0};
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 3, 5, buff, bufc) ||
+		!read_delims(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &request.rows, &request.fields) ||
+		!check_command(player, "@set", buff, bufc, cargs, ncargs) || !check_command(player, "@notify", buff, bufc, cargs, ncargs))
+	{
+		return;
+	}
+
+	if (!find_semaphore(player, fargs[0], fargs[2], &request))
+	{
+		XSAFELBSTR("#-1", buff, bufc);
+		return;
+	}
+
+	add_request(player, &request, fargs[1]);
+}
+
+/** @brief sqlescape(<text>): the text can go between two ' of a query. This rule is the one of SQLite */
+static void fun_sqlescape(char *buff, char **bufc, dbref player __attribute__((unused)), dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+{
+	/* Cut in the middle of two ', the text would end the one of the query */
+	size_t room = (size_t)(LBUF_SIZE - 1 - (*bufc - buff)), size = 0;
+
+	for (const char *p = fargs[0]; *p; p++)
+	{
+		size += (*p == '\'') ? 2 : 1;
+	}
+
+	if (size > room)
+	{
+		XSAFELBSTR("#-1 STRING TOO LONG", buff, bufc);
+		return;
+	}
+
+	for (const char *p = fargs[0]; *p; p++)
+	{
+		if (*p == '\'')
+		{
+			XSAFELBCHR('\'', buff, bufc);
+		}
+
+		XSAFELBCHR(*p, buff, bufc);
+	}
 }
 
 /** @brief Open the connection again. Returns false if there is no slave for it */
@@ -629,8 +1027,13 @@ static void fun_sqldisconnect(char *buff __attribute__((unused)), char **bufc __
 	disconnect();
 }
 
+static NAMETAB sql_switches[] = {
+	{(char *)"semaphore", 1, CA_PUBLIC, SQL_SEMAPHORE},
+	{(char *)"trigger", 1, CA_PUBLIC, SQL_TRIGGER},
+	{NULL, 0, 0, 0}};
+
 static CMDENT mod_sql_cmdtable[] = {
-	{(char *)"@sql", NULL, CA_MODULE_OK, 0, CS_ONE_ARG, NULL, NULL, NULL, {do_sql}},
+	{(char *)"@sql", sql_switches, CA_MODULE_OK, 0, CS_ONE_ARG, NULL, NULL, NULL, {do_sql}},
 	{(char *)"@sqlinit", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_sqlconnect}},
 	{(char *)"@sqlconnect", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_sqlconnect}},
 	{(char *)"@sqldisconnect", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_sqldisconnect}},
@@ -638,6 +1041,9 @@ static CMDENT mod_sql_cmdtable[] = {
 
 static FUN mod_sql_functable[] = {
 	{"SQL", fun_sql, 0, FN_VARARGS, CA_MODULE_OK, NULL},
+	{"SQLESCAPE", fun_sqlescape, 1, 0, CA_PUBLIC, NULL},
+	{"SQLSEMAPHORE", fun_sqlsemaphore, 0, FN_VARARGS, CA_MODULE_OK, NULL},
+	{"SQLTRIGGER", fun_sqltrigger, 0, FN_VARARGS, CA_MODULE_OK, NULL},
 	{"SQLINIT", fun_sqlconnect, 0, 0, CA_WIZARD | CA_GOD, NULL},
 	{"SQLCONNECT", fun_sqlconnect, 0, 0, CA_WIZARD | CA_GOD, NULL},
 	{"SQLDISCONNECT", fun_sqldisconnect, 0, 0, CA_WIZARD | CA_GOD, NULL},

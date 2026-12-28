@@ -302,6 +302,8 @@ void mod_<name>_db_read_flatfile(FILE *f);      /* Import */
 
 `dbconvert` does not call `init()` nor `cleanup_startup()`: call `register_dbtype()` in these four functions as well.
 
+If the module has a file of another kind, `char *mod_<name>_backup(const char *directory, bool *failed)` writes a copy of it in this directory for `@backup`, and returns its path from `XASPRINTF()`, or NULL. It can run a program with `backup_run()`. The process can be another one than the game: a slave cannot help.
+
 `mod_<name>_cache_put_notify(UDB_DATA key, unsigned int type)` and `mod_<name>_cache_del_notify(UDB_DATA key, unsigned int type)` tell a module that an attribute was written or deleted.
 
 ## Calls Between Modules

@@ -406,6 +406,24 @@ static bool write_databases(BACKUP *backup)
 		}
 	}
 
+	/* A module can have another file. Without it, the rest is still a good backup */
+	for (MODULE *mp = mushstate.modules_list; mp != NULL; mp = mp->next)
+	{
+		char *(*copy)(const char *, bool *) = (char *(*)(const char *, bool *))dlsym_format(mp->handle, "mod_%s_%s", mp->modname, "backup");
+		bool failed = false;
+		char *file = copy ? (*copy)(mushconf.bakhome, &failed) : NULL;
+
+		if (file)
+		{
+			files = add_array_with_cap(files, file, &count, &cap);
+			XFREE(file);
+		}
+		else if (failed)
+		{
+			backup_tell(backup, "COPY", "Unable to copy the database of the module %s: this backup does not have it", mp->modname);
+		}
+	}
+
 	XFREE(path);
 	backup->databases = add_array_with_cap(files, NULL, &count, &cap);
 	return written;
@@ -565,7 +583,7 @@ static void write_list(const BACKUP *backup, const char *dir)
  * @param command	Command
  * @return int		Status of the command, as given by waitpid(), or -1
  */
-static int run_command(const char *command)
+int backup_run(const char *command)
 {
 	struct sigaction dfl = {.sa_handler = SIG_DFL}, old;
 	char *buff = XMALLOC(MBUF_SIZE, "buff");
@@ -607,7 +625,7 @@ static bool pack_files(const BACKUP *backup)
 	int status = 0;
 
 	backup_tell(backup, "RUN", "Executing external command %s", command);
-	status = run_command(command);
+	status = backup_run(command);
 
 	if (status == -1)
 	{

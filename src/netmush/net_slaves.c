@@ -382,12 +382,18 @@ static void open_client(const SLAVE_PROCESS *p, int fd, const char *content)
 	}
 }
 
-/** @brief Path of a slave: it is next to the server */
-static char *slave_path(const SLAVE_PROCESS *p)
+/** @brief Path of a program that is next to the server, for XFREE() */
+char *slave_file(const char *name)
 {
 	const char *end = mushconf.game_exec ? strrchr(mushconf.game_exec, '/') : NULL;
 
-	return XASPRINTF("path", "%.*s/%s", end ? (int)(end - mushconf.game_exec) : 1, end ? mushconf.game_exec : ".", p->name);
+	return XASPRINTF("path", "%.*s/%s", end ? (int)(end - mushconf.game_exec) : 1, end ? mushconf.game_exec : ".", name);
+}
+
+/** @brief Path of a slave */
+static char *slave_path(const SLAVE_PROCESS *p)
+{
+	return slave_file(p->name);
 }
 
 /** @brief Tell if the game can run the slave that it needs. Writes the reason in the log if it cannot */

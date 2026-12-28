@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1302.
+Updated on December 28, 2026, after v4.0.0.1303.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -585,6 +585,7 @@ netmush + module sql ── control connection ──> netmush-sqlite, netmush-p
 | `@sql <query>` | As before: `Row 1, Field 1: ...`, or `SQL query touched 1 row.` It can come after the output of the next commands |
 | `sql(<query>[, <delim>][, <field delim>])` | As before, with the limit of `sql_wait` |
 | `@sql/trigger <object>/<attribute>=<query>` | New, for the long queries: triggers the attribute with the result in `%0`. The player must control the object |
+| `@sql/semaphore <object>/<attribute>,<semaphore>=<query>` | New: the command of `sqlsemaphore()` |
 | `sqltrigger(<object>/<attribute>, <query>[, <delim>][, <field delim>])` | New: the same in a function, which returns at once |
 | `sqlsemaphore(<object>/<attribute>, <query>, <semaphore>[, <delim>][, <field delim>])` | New: starts a query that can be long, and returns at once. The result is written in the attribute, then the semaphore is notified: see below |
 | `sqlescape(<text>)` | New: makes a text safe between two `'`. The rule depends on the engine: MySQL also needs it for `\` |
@@ -635,14 +636,14 @@ netmush + module sql ── control connection ──> netmush-sqlite, netmush-p
 1. **Slaves for the modules** (done), with no visible change
    - `net_slaves.c` accepts the slaves of the modules, and lets a module start, stop and wait for its own.
    - Test with a small module and a false slave. Describe it in the guide of the modules.
-2. **SQLite and the common part** (done, v4.0.0.1302)
+2. **SQLite and the common part** (done, v4.0.0.1303)
    - The module, the slave, its messages, `@sql`, `sql()`, the commands of the connection, the parameters, the power.
    - Limits of SQLite: no other file (`ATTACH`, `VACUUM INTO`, extensions, most `PRAGMA`), memory, size of the file, time.
    - Mode WAL, so that a long read does not stop a write.
    - Remove `src/modules/db_sql`. Write the help again, without mSQL.
-3. **For the softcode: `@sql/trigger`, `sqltrigger()`, `sqlsemaphore()` and `sqlescape()`**
-   - To decide at the start of this part: the arguments of the attribute, and the separators of the rows and of the fields. A space is not enough for real texts.
-   - `@backup` has the SQLite database, from a coherent copy made by the slave. INSTALL.md says how to restore it.
+3. **For the softcode: `@sql/trigger`, `sqltrigger()`, `sqlsemaphore()` and `sqlescape()`** (done, v4.0.0.1303)
+   - The attribute gets the result, the number of rows and the error. The functions can choose the separators, the commands use spaces.
+   - `@backup` has the SQLite database, from a coherent copy made by `netmush-sqlite copy`: the backup can run in another process, without the slaves. INSTALL.md says how to restore it.
 4. **PostgreSQL**, with `libpq`. TLS if the server has it. INSTALL.md advises an account with few rights, and says that `@backup` does not have this database.
 5. **MySQL/MariaDB**, with the library of MariaDB. To cancel a query, a second connection has to ask for it.
 
