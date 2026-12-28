@@ -490,6 +490,7 @@ static bool _run_who(dbref player, const JSON_OBJECT *request, TEXT *reply)
             _add_dbref(reply, "location", Location(d->player));
             _add_number(reply, "commands", d->command_count);
             _add_text(reply, "host", d->addr);
+            _add_text(reply, "via", d->handler->name);
         }
 
         text_puts(reply, "}");

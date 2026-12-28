@@ -2522,8 +2522,8 @@ def test_ssh(new_server, checks):
     joe.resize(20, 60)
     checks.check("new size", wait_for(lambda: "\r\n60 20\r\n" in joe.run("think [width(me)] [height(me)]")))
     found = wizard.run("WHO")
-    checks.check("WHO shows SSH to the wizards", re.search(r"Joe .* Slocalhost", found) and re.search(r"Wizard .* localhost", found), found)
-    checks.check("not to the others", "Slocalhost" not in joe.run("WHO"))
+    checks.check("WHO shows SSH to the wizards", re.search(r"Joe .* SSH       localhost", found) and re.search(r"Wizard .* Telnet    localhost", found), found)
+    checks.check("not to the others", not re.search("Telnet|localhost", joe.run("WHO")))
     checks.check("terminfo of Telnet", "ssh" not in wizard.run("think [terminfo(me)]"))
 
     # The line editor
@@ -7417,9 +7417,9 @@ def test_requests(new_server, checks):
     ann.command("@doing Testing")
     names = {p["name"]: p for p in joe.who()}
     checks.check("who", set(names) >= {"Joe", "Ann", "Wizard"} and names["Ann"]["doing"] == "Testing" and names["Ann"]["player"] == ann_number and
-                 not {"host", "location", "hidden"} & set(names["Ann"]), str(names))
+                 not {"host", "via", "location", "hidden"} & set(names["Ann"]), str(names))
     names = {p["name"]: p for p in wizard.who()}
-    checks.check("who by a wizard", names["Joe"]["location"] == "#0" and names["Joe"]["host"] == "api", str(names))
+    checks.check("who by a wizard", names["Joe"]["location"] == "#0" and names["Joe"]["host"] == "api" and names["Joe"]["via"] == "API", str(names))
     wizard.command("@set me=dark")
     checks.check("hidden player", "Wizard" not in {p["name"] for p in joe.who()} and "Wizard" in {p["name"] for p in wizard.who()})
 
@@ -7643,7 +7643,7 @@ suspect_site 127.246.5.0/24
                 received += more
 
             line = next(line for line in wizard.run("WHO").splitlines() if line.startswith("Visitor  "))
-            return line[45:48].strip()
+            return line[52:55].strip()
 
     several = has_local_address("127.246.4.40")
 
@@ -7783,7 +7783,7 @@ def test_ipv6(new_server, checks):  # pylint: disable=too-many-locals,too-many-s
 
     def flags(name="Visitor"):
         line = next(line for line in wizard.run("WHO").splitlines() if line.startswith(name + "  "))
-        return line[45:48].strip()
+        return line[52:55].strip()
 
     def visitor(host="::1", source_address=None, name="Visitor"):
         client = Client(server, (name, "Same12-pass"), host, source_address)
@@ -7794,12 +7794,18 @@ def test_ipv6(new_server, checks):  # pylint: disable=too-many-locals,too-many-s
     six, four = visitor(), visitor("127.0.0.1", name="Other")
     found = wizard.run("think <[get(*Visitor/lastip)]> <[get(*Other/lastip)]>")
     checks.check("addresses", "<::1> <127.0.0.1>" in found, found)
+    found = wizard.run("@last *Visitor")
+    checks.check("@last", re.search(r"From: (::1|[a-z][\w.-]*)   On: \w{3} \w{3} .*\d{4}\r\n", found), found)
     checks.check("rule for IPv6 only", (flags(), flags("Other")) == ("R", ""), str((flags(), flags("Other"))))
     log = all_logs(server)
     checks.check("log", "/::1] Connection opened" in log and "/127.0.0.1] Connection opened" in log and "::ffff:127" not in log, log[-800:])
 
     # A restart keeps the connections and their addresses
     wizard.send("@restart")
+
+    for client in (wizard, six, four):
+        client.read_until(b"Restart finished.")
+
     checks.check("restart", wait_for(lambda: "R" in flags()) and "think" not in six.run("think here") and "here" in four.run("think here"))
     checks.check("IPv6 after a restart", not refused("::1") and not refused("127.0.0.1"))
 
@@ -7836,6 +7842,21 @@ def test_ipv6(new_server, checks):  # pylint: disable=too-many-locals,too-many-s
         for network, host, expected in ((4, 1, None), (3, 1, ("G", "2001:db8:0:3::1")), (5, 1, ("RG+", "2001:db8:0:5::1")), (5, 2, ("G+", "2001:db8:0:5::2"))):
             found = from_address(network, host)
             checks.check(f"network {network}, host {host}", found and (set(found[0]), found[1]) == (set(expected[0]), expected[1]) if expected else found is None, str(found))
+
+        # WHO: the columns are the same for all, and an address is never cut
+        long = visitor("127.0.0.1", ("127.6.255.254", 0))
+        found = wizard.run("WHO").splitlines()
+        title = next(line for line in found if line.startswith("Player Name"))
+        line = next(line for line in found if line.startswith("Visitor  "))
+        checks.check("WHO: columns", (title.index("Via"), title.index("Host"), title.index("Cmds")) == (46, 56, 41) and line[46:] == "Telnet  G 2001:db8:0:ff::fe", str(found))
+        wizard.run("@admin site_chars=12")
+        found = [line for line in wizard.run("WHO").splitlines() if line.startswith("Visitor  ")]
+        checks.check("WHO: network of a long address", found[0][46:] == "Telnet  G 2001:db8:0:ff::/64", str(found))
+        wizard.sock.sendall(b"\xff\xfb\x1f\xff\xfa\x1f\0\x78\0\x19\xff\xf0")  # A screen of 120 columns
+        checks.check("WHO: whole address on a wide screen", wait_for(lambda: "Telnet  G 2001:db8:0:ff::fe\r\n" in wizard.run("WHO")), wizard.run("WHO"))
+        wizard.run("@admin site_chars=24")
+        long.close()
+        wait_for(lambda: "Visitor  " not in wizard.run("WHO"))
 
         from_address(0, 9)
         checks.check("name of a host", wait_for(lambda: "/v6-9.example]" in all_logs(server)))

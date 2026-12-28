@@ -77,13 +77,24 @@
      Commands     - The number of commands that the player has entered during
                     this session (not counting machine commands).
  
-     Host flags   - Located between the Commands and Host fields:
-                    S(SSH), F(forbidden), R(registration), +(suspect).
+     Via          - How the player is connected: Telnet, SSH, or API for a
+                    program that uses the api module.
+ 
+     Host flags   - Located between the Via and Host fields:
+                    F(forbidden), R(registration), +(suspect), G(no guest).
  
      Host         - The Internet host name or address from where the player
-                    has connected.
+                    has connected. An IPv6 address that is too long for your
+                    screen is replaced by its network, as 2001:db8:1:2::/64.
+                    'think get(*<player>/lastip)' has the whole address.
  
-  See also: SESSION, DOING.
+  Example:
+    Player Name        On For Idle   Room    Cmds Via       Host
+    Wizard              00:12   0s   #0        14 SSH       example.org
+    Joe                 01:40   3m   #25        8 Telnet  R 2001:db8:1:2::/64
+    2 Players logged in, 2 record, no maximum.
+ 
+  See also: SESSION, DOING, site_chars.
  
 & DOING
   Command: DOING <prefix>
@@ -3531,10 +3542,11 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
                 a coredump, although the stack may or may not be readable.
 
 & site_chars
-  Config parameter: site_chars <number>.  Default: 25
+  Config parameter: site_chars <number>.  Default: 24
  
   Specifies how many characters of a site name are displayed in WHO for
-  Wizards and other privileged users.
+  Wizards and other privileged users. With 24, a line has 80 columns. A longer
+  IPv6 address is shown whole if the screen has room, or else its network.
  
 & skeleton_enabled
   Config parameter: skeleton_enabled <yes/no>.  Default: Yes

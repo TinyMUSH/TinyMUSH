@@ -126,7 +126,7 @@ void cf_init(void)
 	mushconf.start_exit_quota = 20;
 	mushconf.start_thing_quota = 20;
 	mushconf.start_player_quota = 20;
-	mushconf.site_chars = 25;
+	mushconf.site_chars = 24;
 	mushconf.payfind = 0;
 	mushconf.digcost = 10;
 	mushconf.linkcost = 1;

@@ -624,7 +624,7 @@ struct descriptor_data;
  */
 typedef struct session_handler
 {
-    const char *name;                                                             /*!< For the logs */
+    const char *name;                                                             /*!< For the logs, and for WHO: 6 characters at most */
     bool (*input)(struct descriptor_data *d);                                     /*!< The descriptor can be read. Returns false if the client is gone */
     void (*output)(struct descriptor_data *d, const char *data, size_t len);      /*!< Text for the player */
     void (*command_begin)(struct descriptor_data *d);                             /*!< Before a command of this session, can be NULL */
