@@ -101,6 +101,7 @@ Usage:
 import argparse
 import fcntl
 import glob
+import hashlib
 import json
 import os
 import pty
@@ -9181,6 +9182,18 @@ def test_backup(new_server, checks):
     checks.check("content of the key", subprocess.run(["tar", "xOf", path, "ssh_host_key"], capture_output=True, text=True, check=True).stdout == "the key\n")
     checks.check("archive only for its owner", os.stat(path).st_mode & 0o77 == 0, oct(os.stat(path).st_mode))
     checks.check("list of the backup", "\nkeys\tssh_host_key\n" in subprocess.run(["tar", "xOf", path, "netmush.backup"], capture_output=True, text=True, check=True).stdout)
+
+    # What it says of the server, and the checksums, compared with those of Python
+    restored = os.path.join(server.dir, "restored")
+    os.mkdir(restored)
+    subprocess.run(["tar", "xf", path, "-C", restored], check=True)
+    described = dict(line.split("\t", 1) for line in read_file(os.path.join(restored, "netmush.backup")).splitlines())
+    version = client.run("think [version()]").splitlines()[0]
+    checks.check("server and game", described["server"] == version and described["engine"] in ("LMDB", "GDBM") and int(described["objects"]) >= 2
+                 and re.match(r"20\d\d-\d\d-\d\d \d\d:\d\d:\d\d [-+]\d{4}$", described["created"]) and described["modules"] and described["game"], str(described))
+    sums = dict(reversed(line.split("  ", 1)) for line in read_file(os.path.join(restored, "SHA256SUMS")).splitlines())
+    wanted = {name: hashlib.sha256(Path(restored, name).read_bytes()).hexdigest() for name in os.listdir(restored) if name != "SHA256SUMS"}
+    checks.check("checksums", sums == wanted, str((sums, wanted)))
     client.close()
     server.stop()
 

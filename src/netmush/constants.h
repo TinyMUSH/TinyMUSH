@@ -1322,7 +1322,8 @@
  * This is used to define the version of our backup file
  *
  */
-#define BACKUP_VERSION 1
+#define BACKUP_VERSION 2 /*!< Of netmush.backup, the description of a backup. 2 has the server and the game */
+#define SHA256_SIZE 65   /*!< Room for a SHA-256 checksum in hexadecimal */
 /**
  * Max offset for PCRE
  *

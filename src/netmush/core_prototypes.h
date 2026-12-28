@@ -141,6 +141,9 @@ extern void olist_add(dbref item);
 extern dbref olist_first(void);
 extern dbref olist_next(void);
 
+/* core_sha256.c */
+extern bool sha256_file(const char *path, char text[SHA256_SIZE]);
+
 /* core_signals.c */
 extern void bsd_signal_enable(void);
 extern void bsd_signal_log(const char *signame);

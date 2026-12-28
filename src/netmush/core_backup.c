@@ -18,6 +18,7 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <libgen.h>
 #include <limits.h>
@@ -26,12 +27,15 @@
 #include <signal.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <sys/utsname.h>
 #include <sys/wait.h>
 
 /*
  * ----------------------------------------------------------------------
  * Miscellaneous startup/stop routines.
  */
+
+#define CHECKSUMS "SHA256SUMS" /*!< Checksums of the files of a backup */
 
 static char **add_array_with_cap(char **b, char *s, int *i, int *cap)
 {
@@ -454,8 +458,82 @@ static void write_names(FILE *fp, const char *title, char **files)
 	fputc('\n', fp);
 }
 
+/** @brief Describe the server and the game, to know later what is in an old archive */
+static void write_server(FILE *fp)
+{
+	char date[SBUF_SIZE] = "";
+	time_t now = time(NULL);
+	struct utsname os = {0};
+	char *name = XSTRDUP(mushconf.mush_name, "name");
+
+	for (char *c = name; *c; c++)
+	{
+		*c = ((unsigned char)*c < ' ') ? ' ' : *c;
+	}
+
+	strftime(date, sizeof(date), "%Y-%m-%d %H:%M:%S %z", localtime(&now));
+	uname(&os);
+	fprintf(fp, "created\t%s\ngame\t%s\nserver\t%s\nsystem\t%s %s %s\n", date, name, mushstate.version.versioninfo, os.sysname, os.release, os.machine);
+#ifdef USE_LMDB
+	fprintf(fp, "engine\tLMDB\n");
+#else
+	fprintf(fp, "engine\tGDBM\n");
+#endif
+	fprintf(fp, "charset\t%s\nobjects\t%d\nmodules\t", (mushconf.charset == CHARSET_UTF8) ? "utf-8" : "legacy", mushstate.db_top);
+
+	for (MODULE *mp = mushstate.modules_list; mp != NULL; mp = mp->next)
+	{
+		fprintf(fp, "%s%s", mp->modname, mp->next ? " " : "");
+	}
+
+	fputc('\n', fp);
+	XFREE(name);
+}
+
 /**
- * @brief Write the list of the files of a backup
+ * @brief Write the checksums of all the files of a backup, as the command sha256sum does
+ *
+ * @param backup	Backup
+ * @param dir		Directory of the files
+ */
+static void write_checksums(const BACKUP *backup, const char *dir)
+{
+	char *path = XASPRINTF("path", "%s/%s", dir, CHECKSUMS), sum[SHA256_SIZE];
+	struct dirent **entries = NULL;
+	int count = scandir(dir, &entries, NULL, alphasort); /* Before the list exists: it is not in itself */
+	FILE *fp = fopen(path, "w");
+	bool written = fp != NULL && count >= 0;
+
+	for (int i = 0; i < count; i++)
+	{
+		if (written && *entries[i]->d_name != '.')
+		{
+			char *file = XASPRINTF("file", "%s/%s", dir, entries[i]->d_name);
+
+			written = sha256_file(file, sum) && fprintf(fp, "%s  %s\n", sum, entries[i]->d_name) > 0;
+			XFREE(file);
+		}
+
+		free(entries[i]);
+	}
+
+	free(entries);
+
+	if (fp != NULL && fclose(fp) != 0)
+	{
+		written = false;
+	}
+
+	if (!written)
+	{
+		backup_tell(backup, "SUM", "Unable to write the checksums");
+	}
+
+	XFREE(path);
+}
+
+/**
+ * @brief Write the description of a backup: the server, the game, and the list of the files
  *
  * @param backup	Backup
  * @param dir		Directory of the list
@@ -468,6 +546,7 @@ static void write_list(const BACKUP *backup, const char *dir)
 	if (fp != NULL)
 	{
 		fprintf(fp, "version\t%d\n", BACKUP_VERSION);
+		write_server(fp);
 		write_names(fp, "texts", backup->texts);
 		write_names(fp, "configs", backup->configs);
 		write_names(fp, "databases", backup->databases);
@@ -621,6 +700,7 @@ static void remove_copies(const BACKUP *backup, const char *dir)
 	}
 
 	remove_file(backup, dir, "netmush.backup");
+	remove_file(backup, dir, CHECKSUMS);
 
 	if (rmdir(dir) == -1)
 	{
@@ -654,6 +734,7 @@ static bool make_archive(const BACKUP *backup)
 	/* A backup without the databases is useless */
 	packed = copy_files(backup, backup->databases, dir);
 	write_list(backup, dir);
+	write_checksums(backup, dir);
 	packed = packed && pack_directory(backup, dir);
 
 	backup_tell(backup, "INFO", "Cleaning up");

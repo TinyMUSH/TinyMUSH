@@ -287,7 +287,7 @@ ssh -p 6222 Name@your.game.address
 - SSH only gives access to the game: no command, no file, no tunnel. It has nothing to do with the accounts of the computer, nor with its own SSH server on port 22.
 - `WHO` shows an `S` to the wizards for the players who use SSH.
 
-The game keeps the key of its SSH server, made at the first start, in `db/ssh_host_key`. The backups have it since v4.0.0.1288. **Keep this file when you move the game**: with another key, the clients of all the players warn them of a possible attack. The log gives its fingerprint, which you can publish:
+The game keeps the key of its SSH server, made at the first start, in `db/ssh_host_key`. The backups have it since v4.0.0.1289. **Keep this file when you move the game**: with another key, the clients of all the players warn them of a possible attack. The log gives its fingerprint, which you can publish:
 
 ```bash
 grep "of the server: SHA256" logs/netmush.log
@@ -453,7 +453,7 @@ game/
 
 ### Make a Backup
 
-`@backup` in the game, or `kill -INT $(cat netmush.pid)` in the `game` directory, makes `backups/netmush_<date>.txz` while the game runs. This archive has the flatfiles of the game and of its modules, the configuration, the texts, and the key of the server for [SSH](#ssh). Keep it secret. The game can freeze while it is made. Old archives are not deleted.
+`@backup` in the game, or `kill -INT $(cat netmush.pid)` in the `game` directory, makes `backups/netmush_<date>.txz` while the game runs. This archive has the flatfiles of the game and of its modules, the configuration, the texts, and the key of the server for [SSH](#ssh). Keep it secret. Its file `netmush.backup` tells which game and which version of the server made it, and `SHA256SUMS` has the checksums of its files. The game can freeze while it is made. Old archives are not deleted.
 
 To do it each day, use `@daily` on God (#1), at the hour of `events_daily_hour` (7 by default):
 
@@ -478,9 +478,12 @@ In the `game` directory, with the server stopped:
 ```bash
 mkdir restore
 tar xf backups/netmush_<date>.txz -C restore
+(cd restore && sha256sum -c SHA256SUMS)
 cp -r db db.backup
 ./netmush --load-flatfile restore/netmush.db.FLAT
 ```
+
+The third line checks the files: each one must be `OK`. On macOS, the command is `shasum -a 256 -c SHA256SUMS`. The archives made before v4.0.0.1289 do not have this list.
 
 On another computer, also put back the key for [SSH](#ssh) before you start the server, or the clients of the players warn them:
 
