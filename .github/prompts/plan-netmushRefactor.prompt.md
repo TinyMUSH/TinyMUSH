@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1294.
+Updated on December 28, 2026, after v4.0.0.1302.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -635,7 +635,7 @@ netmush + module sql ── control connection ──> netmush-sqlite, netmush-p
 1. **Slaves for the modules** (done), with no visible change
    - `net_slaves.c` accepts the slaves of the modules, and lets a module start, stop and wait for its own.
    - Test with a small module and a false slave. Describe it in the guide of the modules.
-2. **SQLite and the common part** (done)
+2. **SQLite and the common part** (done, v4.0.0.1302)
    - The module, the slave, its messages, `@sql`, `sql()`, the commands of the connection, the parameters, the power.
    - Limits of SQLite: no other file (`ATTACH`, `VACUUM INTO`, extensions, most `PRAGMA`), memory, size of the file, time.
    - Mode WAL, so that a long read does not stop a write.

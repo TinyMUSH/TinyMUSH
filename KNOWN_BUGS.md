@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 28, 2026, for v4.0.0.1294.
+Last review: December 28, 2026, for v4.0.0.1302.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,14 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1302
+- **SQL is back for the softcode**, with `@sql` and `sql()`. The database is SQLite, a file next to the one of the game. It is off by default: see [INSTALL.md](INSTALL.md#sql) to build it and to add `module sql` to the configuration. An old configuration with `module db_sql` loads it too.
+- A long query does not stop the game. The result of `@sql` comes when it is ready, and `sql()` waits for 200 milliseconds at most in a command, then returns `#-1`. The new parameters `sql_wait` and `sql_timeout` change these times.
+- Against the module of TinyMUSH 3: `@sql` shows all the fields, and `NULL` only where there is no value. `sqldisconnect()` has its right name, and disconnects.
+- The power to use SQL is called `use_sql` again. `use_module` still works. An older TinyMUSH 4 refuses a flatfile that has the new name.
+- `@backup` does not have the SQL database yet.
+- A module can have its own slave, a program next to the server for what takes time: see the [guide of the modules](docs/Code/MODULES_DEVELOPMENT.md#slaves-what-takes-time).
 
 ### v4.0.0.1294
 - **The game accepts IPv6**, on the same ports, for Telnet and SSH. The new games have it. In a game that exists, add `ipv6 yes` to the configuration, then stop the game and start it again. **Look at your site rules first: those for IPv4 addresses do not stop IPv6.** See `wizhelp ipv6`.
