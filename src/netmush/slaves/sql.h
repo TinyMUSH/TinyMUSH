@@ -16,18 +16,22 @@
 #include <stddef.h>
 
 #define ERROR_SIZE 512
+#define TRANSACTION_ERROR "A transaction cannot stay open: each SQL query is one by itself."
 
 /** @brief One connection to the database, in its thread. It does one query at a time */
 typedef struct lane LANE;
 
 /* sql.c, for the engine */
+extern const char *setting(const char *name);
+extern int time_left(const LANE *lane, int most);
 extern bool query_is_over(const LANE *lane);
 extern void add_row(LANE *lane);
 extern bool add_field(LANE *lane, const char *text);
 
-/* The engine: sql_sqlite.c. The errors have ERROR_SIZE bytes */
+/* The engine: sql_sqlite.c, sql_pgsql.c or sql_mysql.c. The errors have ERROR_SIZE bytes */
+extern const char *const engine_settings[]; /*!< Values that it asks to the game. Ends with NULL */
 extern bool engine_start(void);
-extern void *engine_open(LANE *lane, const char *database, char *error);
+extern void *engine_open(LANE *lane, char *error);
 extern bool engine_query(LANE *lane, void *connection, const char *query, long *touched, char *error);
 extern bool engine_is_lost(void *connection);
 extern void engine_close(void *connection);

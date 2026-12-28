@@ -54,6 +54,7 @@ There is no native version for Windows. Install [WSL2](https://learn.microsoft.c
 
 - `libssh`, 0.10 or newer, is only needed for [SSH](#ssh). Without it, the players use Telnet.
 - `libsqlite3`, 3.37 or newer, is only needed for [SQL](#sql). macOS already has it.
+- The library of PostgreSQL or of MariaDB is only needed for [SQL with a server](#sql-with-a-server).
 - `ccache` makes the next builds faster. It is used if it is installed.
 - `ninja-build` builds faster than Make: add `-G Ninja` to the first `cmake` command.
 
@@ -156,6 +157,8 @@ Add options to the first `cmake` command, for example `-DTINYMUSH_USE_LTO=OFF`.
 | `USE_GDBM` | `OFF` | Keep the database in GDBM. Set `USE_LMDB` to `OFF` too |
 | `USE_SSH` | `ON` | Build `netmush-ssh`, if `libssh` is there |
 | `USE_SQLITE` | `ON` | Build `netmush-sqlite`, if SQLite is there |
+| `USE_PGSQL` | `ON` | Build `netmush-pgsql`, if the library of PostgreSQL is there |
+| `USE_MYSQL` | `ON` | Build `netmush-mysql`, if the library of MariaDB is there |
 
 With `TINYMUSH_NATIVE`, build on the computer that runs the game, or on the same model of processor: the server may not run on another one.
 
@@ -309,7 +312,46 @@ The softcode can use a SQL database, with `@sql`, `sql()` and others: for exampl
 - A long query does not stop the game: see `help @sql`, `help sql()`, `help sqltrigger()`, `wizhelp sql_wait` and `wizhelp sql_timeout`.
 - Another program of the same computer can use the file at the same time. It must not keep it locked: the queries of the game fail meanwhile.
 - `@backup` has this file. To restore it, stop the game, remove `db/netmush.sqlite`, `db/netmush.sqlite-wal` and `db/netmush.sqlite-shm`, then copy the one of the backup to `db/`. To copy the file by yourself while the game runs, use `sqlite3 db/netmush.sqlite ".backup copy.sqlite"`: a simple copy can miss the last changes.
-- PostgreSQL and MySQL are not available yet.
+
+### SQL with a Server
+
+The game can use a PostgreSQL, MySQL or MariaDB server instead of SQLite, for example the one of your web site.
+
+1. Install the library before you build. CMake then says `SQL: netmush-pgsql` or `SQL: netmush-mysql`.
+
+   | Server | Ubuntu and Debian | macOS |
+   |--------|-------------------|-------|
+   | PostgreSQL | `libpq-dev` | `brew install libpq` |
+   | MySQL, MariaDB | `libmariadb-dev` | `brew install mariadb-connector-c` |
+
+2. Create a database, and an account **that only has rights on this database**. Never give the game an administrator account: who has `use_sql` can do all that this account can do, also read the files of the server.
+
+   ```sql
+   -- PostgreSQL
+   CREATE ROLE mush LOGIN PASSWORD 'choose a password';
+   CREATE DATABASE mush OWNER mush;
+
+   -- MySQL, MariaDB
+   CREATE DATABASE mush CHARACTER SET utf8mb4;
+   CREATE USER mush@localhost IDENTIFIED BY 'choose a password';
+   GRANT ALL ON mush.* TO mush@localhost;
+   ```
+
+3. In `configs/netmush.conf`, then `@restart`:
+
+   ```
+   module sql
+   sql_engine pgsql
+   sql_database mush
+   sql_username mush
+   sql_password choose a password
+   ```
+
+   `sql_engine` is `pgsql`, `mysql` or `mariadb`. This file has the password: only the account of the game should read it (`chmod 600`).
+
+- **`@backup` does not have this database.** Use the tools of the server: `pg_dump` or `mariadb-dump`.
+- The server is on the same computer, unless `sql_host` has the name of another one. The connection uses TLS if the server has it, but the certificate is not checked: use a private network or a tunnel between the two.
+- If the server is stopped or slow, the game goes on: the queries fail, then work again when it is back.
 
 ## IPv6
 
@@ -463,6 +505,8 @@ game/
 ├── netmush-dns             Names of the hosts: the server starts it
 ├── netmush-password        Hashes of the passwords: the server starts it
 ├── netmush-sqlite          SQL database, if SQLite was there: the module sql starts it
+├── netmush-pgsql           The same for PostgreSQL, if its library was there
+├── netmush-mysql           The same for MySQL and MariaDB, if their library was there
 ├── netmush.pid             Process ID file
 ├── backups/                Database backups
 ├── configs/                Configuration files

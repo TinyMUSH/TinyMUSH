@@ -12,6 +12,7 @@
 
 #include "sql.h"
 #include "control.h"
+#include "messages.h"
 
 #include <sqlite3.h>
 #include <stdio.h>
@@ -36,6 +37,8 @@ typedef struct
 	bool runs;	/*!< The query is not only read, but done */
 	bool lost;	/*!< Open it again */
 } CONNECTION;
+
+const char *const engine_settings[] = {VALUE_SQL_DATABASE, NULL};
 
 /** @brief Prepare the library */
 bool engine_start(void)
@@ -119,8 +122,9 @@ static long long ask_number(sqlite3 *db, const char *query)
 }
 
 /** @brief Open the database, and create it if there is none. Returns NULL if it failed */
-void *engine_open(LANE *lane, const char *database, char *error)
+void *engine_open(LANE *lane, char *error)
 {
+	const char *database = setting(VALUE_SQL_DATABASE);
 	CONNECTION *c = allocate(sizeof(CONNECTION));
 	char query[ERROR_SIZE];
 	long long page = 0;
@@ -245,7 +249,7 @@ bool engine_query(LANE *lane, void *data, const char *query, long *touched, char
 	if (!sqlite3_get_autocommit(c->db))
 	{
 		sqlite3_exec(c->db, "ROLLBACK", NULL, NULL, NULL);
-		snprintf(error, ERROR_SIZE, "A transaction cannot stay open: each SQL query is one by itself.");
+		snprintf(error, ERROR_SIZE, TRANSACTION_ERROR);
 		done = false;
 	}
 

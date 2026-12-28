@@ -12069,7 +12069,8 @@ performed and the walk down the list stops.
 & SQL2
  
   What is a valid query depends on the SQL database. See 'help SQLite' for
-  the one that comes with TinyMUSH. The character ' is used for quotes around
+  the one that comes with TinyMUSH, and 'help SQL SERVERS' for PostgreSQL,
+  MySQL and MariaDB. The character ' is used for quotes around
   texts. Thus, if your text contains quote marks, write them twice: 'It''s'.
   A text that comes from a player always needs sqlescape(), which does this,
   or this player could change your query.
@@ -12147,6 +12148,8 @@ performed and the walk down the list stops.
   > think ulocal(ADD,It's me)
   INSERT INTO notes VALUES('It''s me')
  
+  With MySQL and MariaDB, it also writes \ twice.
+ 
   See also: sql(), @sql.
  
 & SQLSEMAPHORE()
@@ -12217,7 +12220,30 @@ Topic: SQLite
  
   > @sql SELECT name FROM sqlite_schema WHERE type='table'
  
-  See also: @sql, sql().
+  See also: @sql, sql(), SQL SERVERS.
+ 
+& SQL SERVERS
+ 
+Topic: SQL SERVERS
+ 
+  The administrator can choose a PostgreSQL, MySQL or MariaDB server instead
+  of SQLite. A query is sent as it is, so it must be written for this server:
+ 
+    https://www.postgresql.org/docs/current/sql.html
+    https://mariadb.com/docs/server/reference/sql-statements
+ 
+  - One query at a time, and each one is a transaction by itself. A query
+    that leaves a transaction open is canceled.
+  - What SET changes is lost after the query.
+  - The game does not send nor receive files: no COPY with STDIN or STDOUT,
+    no LOAD DATA LOCAL.
+  - What a query can do also depends on the rights of the account.
+  - 60000 characters for a result.
+  - A query that is canceled at the end of its time normally changes nothing.
+    If the server does not confirm it, nobody knows: check it. The tables of
+    MySQL that have no transactions, such as MyISAM, keep a part of it.
+ 
+  See also: @sql, sql(), sqlescape(), SQLite.
  
 & REMIT()
   Function:  remit(<list of dbrefs>,<string>)

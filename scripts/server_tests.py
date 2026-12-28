@@ -52,6 +52,8 @@ Tests:
     moduleslave  a module that adds its own slave
     sql          the module sql, with SQLite
     sqlsoftcode  results of SQL in attributes, semaphores, @backup of the SQL database
+    sqlpgsql     the module sql with PostgreSQL, if this computer has it
+    sqlmysql     the module sql with MariaDB, if this computer has it
     slavemessages  random messages between the game and its programs
     backspace    the two codes that erase a character
     twoconnections  commands of the login screen, with two connections
@@ -3615,6 +3617,249 @@ def test_sql_softcode(new_server, checks):
     said, files = backup()
     names = subprocess.run(["tar", "tf", files[0]], capture_output=True, text=True, check=True).stdout.split()
     checks.check("damaged database", "this backup does not have it" in said and "netmush.db.FLAT" in names and "netmush.sqlite" not in names, f"{said} {names}")
+
+
+class SqlServer:
+    """A server of PostgreSQL or MariaDB, only for a test, in its own directory. It never uses one that is already there."""
+
+    PASSWORD = "pass'word \\1"
+
+    def __init__(self, engine, port):
+        self.engine, self.port, self.process = engine, port, None
+        # These servers refuse to run as root. Their account must be able to go to the directory
+        self.user = {"pgsql": "postgres", "mysql": "mysql"}[engine] if os.getuid() == 0 else None
+        self.options = {"user": self.user, "group": self.user, "extra_groups": [], "cwd": None} if self.user else {}
+        self.dir = tempfile.mkdtemp(prefix="tinymush-sql-", dir="/var/tmp" if self.user else None)
+        self.options["cwd"] = self.dir
+        self.environment = {**os.environ, "TMPDIR": self.dir, "PGPASSWORD": "admin"}
+
+        if self.user:
+            shutil.chown(self.dir, self.user)
+
+    @staticmethod
+    def program(engine):
+        """Path of the server, or None"""
+        names = {"pgsql": ["/usr/lib/postgresql/*/bin/postgres", "/usr/local/opt/postgresql*/bin/postgres", "/opt/homebrew/opt/postgresql*/bin/postgres"],
+                 "mysql": ["/usr/sbin/mariadbd", "/usr/local/opt/mariadb/bin/mariadbd", "/opt/homebrew/opt/mariadb/bin/mariadbd"]}[engine]
+        found = sorted(path for name in names for path in glob.glob(name))
+        return found[-1] if found else None
+
+    def run(self, *command):
+        return subprocess.run(command, capture_output=True, text=True, check=True, env=self.environment, **self.options)
+
+    def create(self):
+        """Make the database, and an account that is not an administrator"""
+        data, folder = os.path.join(self.dir, "data"), os.path.dirname(self.program(self.engine))
+
+        if self.engine == "pgsql":
+            secret = os.path.join(self.dir, "secret")
+            write_file(secret, "admin\n")
+            self.run(os.path.join(folder, "initdb"), "-D", data, "-A", "scram-sha-256", "-U", "admin", f"--pwfile={secret}", "-E", "UTF8", "--locale=C", "-N")
+        else:
+            install = shutil.which("mariadb-install-db") or os.path.join(folder, "mariadb-install-db")
+            self.run(install, "--no-defaults", f"--datadir={data}", "--auth-root-authentication-method=normal", "--skip-test-db")
+
+        self.start()
+        password = self.PASSWORD.replace("'", "''")
+
+        if self.engine == "pgsql":
+            self.admin(f"CREATE ROLE mush LOGIN PASSWORD '{password}'")
+            self.admin("CREATE DATABASE game OWNER mush")
+        else:
+            password = password.replace("\\", "\\\\")
+            self.admin(f"CREATE DATABASE game; CREATE USER mush@localhost IDENTIFIED BY '{password}'; "
+                       "GRANT ALL ON game.* TO mush@localhost")
+
+    def start(self):
+        data, log = os.path.join(self.dir, "data"), open(os.path.join(self.dir, "log"), "ab")
+        command = {"pgsql": ["-D", data, "-p", str(self.port), "-k", self.dir, "-h", "127.0.0.1", "-c", "fsync=off"],
+                   "mysql": ["--no-defaults", f"--datadir={data}", f"--port={self.port}", f"--socket={self.dir}/socket", "--bind-address=127.0.0.1", f"--pid-file={self.dir}/pid", "--innodb-buffer-pool-size=16M"]}[self.engine]
+        self.process = subprocess.Popen([self.program(self.engine), *command], env=self.environment, **self.options, stdout=log, stderr=log, start_new_session=True)
+        log.close()
+
+        def answers():
+            try:
+                return self.admin("SELECT 1")
+            except subprocess.CalledProcessError:
+                return ""
+
+        if not wait_for(answers, 30):
+            raise Failure(f"{self.engine} does not start: {read_file(os.path.join(self.dir, 'log'))[-500:]}")
+
+    def admin(self, query):
+        """Run a query as the administrator"""
+        if self.engine == "pgsql":
+            return self.run(os.path.join(os.path.dirname(self.program("pgsql")), "psql"), "-h", self.dir, "-p", str(self.port), "-U", "admin", "-d", "postgres", "-Atc", query).stdout
+
+        return self.run(shutil.which("mariadb") or "mariadb", "--no-defaults", f"--socket={self.dir}/socket", "-u", "root", "-Ne", query).stdout
+
+    def signal(self, number):
+        """To the server and its processes"""
+        lines = subprocess.check_output(["ps", "-ax", "-o", "pid=,ppid="], text=True).splitlines()
+
+        for pid in [self.process.pid] + [int(line.split()[0]) for line in lines if int(line.split()[1]) == self.process.pid]:
+            try:
+                os.kill(pid, number)
+            except ProcessLookupError:
+                pass
+
+    def stop(self):
+        if self.process and self.process.poll() is None:
+            self.signal(signal.SIGCONT)
+            self.signal(signal.SIGKILL)
+            self.process.wait()
+
+    def close(self):
+        self.stop()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
+def sql_engine(new_server, checks, engine):
+    """The module sql with the server of an engine. Only on a computer that has it: GitHub does not."""
+    server = new_server("main", start=False)
+    program = f"netmush-{engine}"
+
+    if not os.path.exists(os.path.join(server.dir, program)) or not SqlServer.program(engine):
+        print(f"       {engine}: no {program} or no server, nothing tested")
+        return
+
+    database = SqlServer(engine, server.port + 15)
+
+    try:
+        database.create()
+        sql_engine_checks(server, checks, engine, database)
+    finally:
+        database.close()
+
+
+def sql_engine_checks(server, checks, engine, database):
+    mysql, program = engine == "mysql", f"netmush-{engine}"
+    sleep = "SELECT SLEEP(100)" if mysql else "SELECT pg_sleep(100)"
+    endless = "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c) SELECT count(*) FROM c" if not mysql else "SELECT count(*) FROM information_schema.columns a, information_schema.columns b, information_schema.columns c, information_schema.columns d"
+    config = read_file(server.config) + f"\nmodule sql\ncommand_quota_max 1000000\nsql_engine {engine}\nsql_database game\nsql_port {database.port}\nsql_username mush\nsql_password {database.PASSWORD}\nsql_timeout 3\nsql_wait 1000\ncharset utf-8\n"
+    write_file(server.config, config + "sql_host 127.0.0.1\n")
+    server.start()
+    client, ask, value = sql_client(server)
+    checks.check("connected", wait_for(lambda: "<1>" in value("SELECT 1")), value("SELECT 1"))
+
+    # The example of the help
+    ask("CREATE TABLE test(player_name char(16) not null, race char(8) not null, dbref_num int)")
+    ask("CREATE UNIQUE INDEX idx_by_dbref ON test (dbref_num)")
+    checks.check("one row", "SQL query touched 1 row.\r\n" in ask("INSERT INTO test (player_name, race, dbref_num) VALUES('Nos', 'Vampire', 4)"))
+    ask("INSERT INTO test VALUES('Rufus', 'Werewolf', 672), ('Caine', 'Vampire', 389)")
+    found = ask("SELECT trim(player_name), dbref_num FROM test WHERE race='Vampire' ORDER BY dbref_num", "389")
+    checks.check("@sql", "Row 1, Field 1: Nos\r\nRow 1, Field 2: 4\r\nRow 2, Field 1: Caine\r\nRow 2, Field 2: 389\r\n" in found, found)
+    checks.check("sql()", "<Caine/389|Nos/4>" in value("SELECT trim(player_name), dbref_num FROM test WHERE race='Vampire' ORDER BY player_name", "|", "/"))
+    found = value("UPDATE test SET race='Human' WHERE dbref_num > 4")
+    checks.check("change", "SQL query touched 2 rows.\r\n<>" in found, found)
+
+    # Texts
+    found = ask("SELECT NULL, '', 'a''b', '[add(1,2)] %# 5:x'", "Field 4: ")
+    checks.check("NULL", "Field 1: NULL\r\nRow 1, Field 2: \r\nRow 1, Field 3: a'b\r\n" in found and "Field 4: [add(1,2)] %# 5:x\r\n" in found, found)
+    checks.check("UTF-8", "<é漢 2>".encode().decode("latin-1") in value("SELECT 'é漢', char_length('é漢')".encode().decode("latin-1")))
+    client.run("&TEXT me=" + r"It's \\' a\\b '; DROP TABLE test; -- \\")
+    client.run("&QUERY me=SELECT '[sqlescape(v(TEXT))]'")
+    checks.check("sqlescape()", "<1>" in client.run("think <[strmatch(sql(u(QUERY)),v(TEXT))]>") or "DROP TABLE test; --" in client.run("think <[sql(u(QUERY))]>"), client.run("think [u(QUERY)] <[sql(u(QUERY))]> <[v(TEXT)]>"))
+    checks.check("long result", "<16000>" in client.run("&QUERY me=SELECT repeat('x', 16000)") + client.run("think <[strlen(sql(v(QUERY)))]>"))
+    big = "SELECT x.dbref_num, repeat('x', 100) FROM test x, test a, test b, test c, test d, test e"
+    found = ask("SELECT repeat('x', 70000)", "not shown", 3)
+    checks.check("long field", "its end is not shown" in found, found[-300:])
+    found = value(big)
+    checks.check("too many rows", len(found) > 16000, found[-300:])
+
+    # Errors, one query at a time, nothing that stays in the connection
+    checks.check("error", "nowhere" in value("SELECT a FROM nowhere") and "<#-1>" in value("SELECT a FROM nowhere"))
+    checks.check("one query", "<#-1>" in value("DELETE FROM test; DELETE FROM test") and "<3>" in value("SELECT count(*) FROM test"))
+    checks.check("no open transaction", "each SQL query is one" in value("BEGIN" if not mysql else "START TRANSACTION") and "touched 1 row" in ask("UPDATE test SET race='Elf' WHERE dbref_num=4"))
+    checks.check("no parameter that stays", "#-1" not in value("SET NAMES latin1" if mysql else "SET client_encoding = 'LATIN1'") and "<é>".encode().decode("latin-1") in value("SELECT 'é'".encode().decode("latin-1")))
+    path = os.path.join(server.dir, "secret")
+    write_file(path, "secret\n")
+    refused = [query for query in ((f"LOAD DATA LOCAL INFILE '{path}' INTO TABLE test", f"SELECT 1 INTO OUTFILE '{path}2'") if mysql else ("COPY test TO STDOUT", "COPY test FROM STDIN", f"COPY test FROM '{path}'")) if "<#-1>" not in value(query)]
+    checks.check("no file", not refused, refused)
+    checks.check("still works", wait_for(lambda: "<3>" in value("SELECT count(*) FROM test")))
+
+    # Queries that take time: they do not stop the game, and the server forgets them
+    for name, query in (("sleep", sleep), ("endless", endless)):
+        start = time.time()
+        client.send("@sql " + query)
+        found = "".join(client.run("think again") for _ in range(20)) + value("SELECT 'fast'")
+        checks.check(f"{name}: game during @sql", "<fast>" in found and time.time() - start < 3, f"{time.time() - start} {found[-200:]}")
+        found = client.read_until(b"canceled").decode()
+        start = time.time()
+        found = value(query)
+        checks.check(f"{name}: sql()", "canceled" in found and "<#-1>" in found and time.time() - start < 3, f"{found} {time.time() - start}")
+        running = "SELECT count(*) FROM information_schema.processlist WHERE user='mush' AND command='Query'" if mysql else "SELECT count(*) FROM pg_stat_activity WHERE usename='mush' AND state='active'"
+        checks.check(f"{name}: canceled in the server", wait_for(lambda: database.admin(running).strip() == "0"), database.admin(running))
+    slow = "UPDATE test SET race='Slow' WHERE SLEEP(1) = 0" if mysql else "UPDATE test SET race='Slow' WHERE pg_sleep(1) IS NOT NULL"
+    checks.check("canceled write", "<#-1>" in value(slow) and wait_for(lambda: "<0>" in value("SELECT count(*) FROM test WHERE race='Slow'")))
+
+    # The slave killed in a query: the server stops it too
+    client.run("@admin sql_timeout=60")
+    client.send("@sql " + sleep)
+    time.sleep(0.5)
+    os.kill(slave_process(server, program), signal.SIGKILL)
+    found = client.read_until(b"or not.").decode()
+    checks.check("slave killed", wait_for(lambda: "<1>" in value("SELECT 1")), found)
+
+    if not mysql:
+        checks.check("its query stops", wait_for(lambda: database.admin(running).strip() == "0", 5))
+    client.run("@admin sql_timeout=3")
+
+    # The server stopped, started again, frozen
+    database.stop()
+    start = time.time()
+    found = value("SELECT 1")
+    checks.check("no server", "<#-1>" in found and time.time() - start < 3 and database.PASSWORD not in found, found)
+    database.start()
+    checks.check("server again", wait_for(lambda: "<3>" in value("SELECT count(*) FROM test")))
+    database.signal(signal.SIGSTOP)
+    start = time.time()
+    found = value("SELECT 1") + client.run("think alive")
+    checks.check("frozen server", "<#-1>" in found and "alive" in found and time.time() - start < 3, f"{found} {time.time() - start}")
+    database.signal(signal.SIGCONT)
+    checks.check("server goes on", wait_for(lambda: "<3>" in value("SELECT count(*) FROM test")), value("SELECT 1"))
+    client.send("@sql " + sleep)
+    time.sleep(0.3)
+    database.stop()
+    client.read_until(b"\r\n")
+    database.start()
+    checks.check("server killed in a query", wait_for(lambda: "<3>" in value("SELECT count(*) FROM test")))
+
+    # Nothing says the password. @backup goes on without this database
+    checks.check("password", database.PASSWORD not in all_logs(server) + client.run("@list options") + client.run("@list slaves"))
+    checks.check("backup", "Backup finished" in client.run("@backup"))
+    client.send("@restart")
+    client.read_until(b"Restart finished.")
+    checks.check("@restart", wait_for(lambda: "<3>" in value("SELECT count(*) FROM test")))
+    last = server.pid()
+    os.kill(last, signal.SIGKILL)
+    wait_for(lambda: not is_running(last))
+    server.kill()
+
+    # A wrong password
+    write_file(server.config, config + "sql_host 127.0.0.1\nsql_password wrong\n")
+    server.start()
+    client, ask, value = sql_client(server)
+    wait_for(lambda: "Cannot open" in value("SELECT 1"))
+    found = value("SELECT 1")
+    checks.check("wrong password", "Cannot open the SQL database" in found and "<#-1>" in found, found)
+    server.kill()
+
+    if not mysql:
+        write_file(server.config, config + f"sql_host {database.dir}\n")
+        server.start()
+        client, ask, value = sql_client(server)
+        checks.check("socket of the system", wait_for(lambda: "<3>" in value("SELECT count(*) FROM test")))
+
+
+def test_sql_pgsql(new_server, checks):
+    """The module sql, with PostgreSQL."""
+    sql_engine(new_server, checks, "pgsql")
+
+
+def test_sql_mysql(new_server, checks):
+    """The module sql, with MariaDB."""
+    sql_engine(new_server, checks, "mysql")
 
 
 def test_frozen_slaves(new_server, checks):
@@ -11134,6 +11379,8 @@ TESTS = {
     "moduleslave": test_module_slave,
     "sql": test_sql,
     "sqlsoftcode": test_sql_softcode,
+    "sqlpgsql": test_sql_pgsql,
+    "sqlmysql": test_sql_mysql,
     "slavemessages": test_slave_messages,
     "backspace": test_backspace,
     "twoconnections": test_two_connections,

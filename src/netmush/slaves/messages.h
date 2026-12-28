@@ -83,6 +83,10 @@
 
 /* Values for the slaves of SQL. The two kinds of requests have their connection to the database: a long one does not delay the others */
 #define VALUE_SQL_DATABASE "sql_database" /*!< To the slave: name of the database. For SQLite, the path of its file */
+#define VALUE_SQL_HOST "sql_host"		  /*!< The same for the engines that have a server. */
+#define VALUE_SQL_PORT "sql_port"		  /*!< 0: the usual one */
+#define VALUE_SQL_USERNAME "sql_username"
+#define VALUE_SQL_PASSWORD "sql_password"
 #define VALUE_SQL_QUICK "sql_quick"		  /*!< "number milliseconds query": the game waits for this one. Canceled after this time */
 #define VALUE_SQL_LONG "sql_long"		  /*!< The same, for a query that can take time */
 #define VALUE_SQL_RESULT "sql_result"	  /*!< To the game: "number status touched rows", the number of the request, a status below, the rows that it changed, and the result, or the text of the error */

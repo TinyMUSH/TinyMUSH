@@ -644,8 +644,8 @@ netmush + module sql ── control connection ──> netmush-sqlite, netmush-p
 3. **For the softcode: `@sql/trigger`, `sqltrigger()`, `sqlsemaphore()` and `sqlescape()`** (done, v4.0.0.1303)
    - The attribute gets the result, the number of rows and the error. The functions can choose the separators, the commands use spaces.
    - `@backup` has the SQLite database, from a coherent copy made by `netmush-sqlite copy`: the backup can run in another process, without the slaves. INSTALL.md says how to restore it.
-4. **PostgreSQL**, with `libpq`. TLS if the server has it. INSTALL.md advises an account with few rights, and says that `@backup` does not have this database.
-5. **MySQL/MariaDB**, with the library of MariaDB. To cancel a query, a second connection has to ask for it.
+4. **PostgreSQL** (done), with `libpq`. TLS if the server has it. INSTALL.md advises an account with few rights, and says that `@backup` does not have this database.
+5. **MySQL/MariaDB** (done, together with part 4), with the library of MariaDB. To cancel a query, a second connection has to ask for it.
 
 Each part has its branch and its pull request. Each one but the first has its version.
 

@@ -1271,7 +1271,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   did is lost, but not those of @sql that wait. The functions sqlconnect() and
   sqlinit() do the same.
  
-  The program that talks to the database, netmush-sqlite, starts by itself
+  The program that talks to the database, see sql_engine, starts by itself
   with the game, unless sql_reconnect is 'no'.
  
   See also: @list slaves, @sqldisconnect, sql_engine.
@@ -3582,7 +3582,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Specifies the name of the SQL database. With SQLite, it is the file
   <database name>.sqlite in the directory of the database of the game
   (database_home), created if there is none. The name only has letters,
-  digits, '_', '-' and '.'.
+  digits, '_', '-' and '.'. With a server, the database must already exist.
   This parameter can only be set in the configuration file.
  
   See also: sql_engine.
@@ -3590,17 +3590,26 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & sql_engine
   Config parameter: sql_engine <name>.  Default: sqlite
  
-  Specifies the type of the SQL database. Only 'sqlite' exists for now, with
-  the program netmush-sqlite. The commands need the line 'module sql' in the
-  configuration file.
+  Specifies the type of the SQL database:
+ 
+    sqlite            A file, without any server. Program: netmush-sqlite.
+    pgsql             A PostgreSQL server. Program: netmush-pgsql.
+    mysql or mariadb  A MySQL or MariaDB server. Program: netmush-mysql.
+ 
+  The commands need the line 'module sql' in the configuration file. Each
+  program is only there if its library was, when the game was built.
   This parameter can only be set in the configuration file.
  
-  See also: sql_database, sql_wait, sql_timeout, sql_reconnect.
+  See also: sql_database, sql_host, sql_port, sql_username, sql_password,
+  sql_wait, sql_timeout, sql_reconnect.
  
 & sql_host
   Config parameter: sql_host <hostname>.  Default: 127.0.0.1
  
   Specifies the hostname of the machine that the SQL database is located on.
+  With MySQL and MariaDB, 'localhost' is the socket of the system, not the
+  network. With PostgreSQL, the socket is the path of its directory, such as
+  /var/run/postgresql.
   SQLite does not use it.
   This parameter can only be set in the configuration file.
  
@@ -3624,10 +3633,11 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   This parameter can only be set in the configuration file.
  
 & sql_port
-  Config parameter: sql_port <port>.  Default: 3306
+  Config parameter: sql_port <port>.  Default: 0
  
-  Specifies the port to connect to the SQL database server. SQLite does not
-  use it.
+  Specifies the port to connect to the SQL database server. 0 is the usual
+  one: 5432 for PostgreSQL, 3306 for MySQL and MariaDB. SQLite does not use
+  it.
   This parameter can only be set in the configuration file.
  
 & sql_reconnect
