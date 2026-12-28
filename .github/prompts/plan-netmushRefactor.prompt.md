@@ -461,7 +461,7 @@ players ── SSH ─────> netmush-ssh ─────┴── local c
 
 ### Today
 
-- The game starts `netmush-telnet` and `netmush-ssh`, in `src/connections/`: `connection.c` and `connection_terminal.c` are common to all the programs, `telnet.c` and `ssh.c` are the protocols, and `messages.h` describes the messages.
+- The game starts `netmush-telnet` and `netmush-ssh`, in `src/programs/`: `connection.c` and `connection_terminal.c` are common to all the programs, `telnet.c` and `ssh.c` are the protocols, and `messages.h` describes the messages.
 - In the server, `net_programs.c` starts the program, and is the `SESSION_HANDLER` of its clients. The rest of the server does not know Telnet.
 - `@restart` keeps the connections whose protocol is a `terminal`, so those of the programs, and closes those of the modules.
 

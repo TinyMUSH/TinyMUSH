@@ -1,5 +1,5 @@
 /**
- * @file net_login_thread.c
+ * @file net_passwords.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Hash the passwords that are typed, without stopping the game
  * @version 4.0

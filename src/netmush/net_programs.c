@@ -4,8 +4,8 @@
  * @brief Connection programs: start, control connection, and the sessions of their clients
  * @version 4.0
  *
- * Each protocol of the players has its own program, in src/connections. The game starts it, gives it
- * the socket of the port, and starts it again if it stops. See src/connections/messages.h.
+ * Each protocol of the players has its own program, in src/programs. The game starts it, gives it
+ * the socket of the port, and starts it again if it stops. See src/programs/messages.h.
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
@@ -20,7 +20,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
-#include "../connections/messages.h"
+#include "../programs/messages.h"
 
 #include <arpa/inet.h>
 #include <errno.h>

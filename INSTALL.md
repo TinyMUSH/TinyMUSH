@@ -398,7 +398,7 @@ TinyMUSH/
 ├── game/                   Installed game directory
 ├── src/
 │   ├── netmush/           Core server sources
-│   ├── connections/       Programs for the connections: netmush-telnet, netmush-ssh
+│   ├── programs/          Programs that the game starts: connections, passwords, names of the hosts
 │   ├── modules/           Loadable modules
 │   │   ├── mail/          Mail system module
 │   │   ├── comsys/        Communication channels

@@ -3052,7 +3052,7 @@ if rng.random() < 2:
     typed = [b"\xff\xfd\x01", b"\xff\xfe\x01", b"\xff\xfd\x19", b"\xff\xfb\x18", b"\xff\xfb\x1f", b"\xff\xfa\x1f\0\x50\0\x19\xff\xf0", b"\xff\xfa\x18\0xterm\xff\xf0", b"\xff\xfa\x18\0MTTS 99999999999\xff\xf0",
              b"\xff\xfa\x18\0" + b"\xe9" * 300 + b"\xff\xf0", b"\xff\xfd\x2a", b"\xff\xfa\x2a\x02UTF-8\xff\xf0", b"\xff\xfa", b"\xff", b"\x7f", b"\r\n", b"\n", b"say x\r\n", b"\xe9\n", "é\n".encode(), b"b" * 17000, b"\0"]
 
-    source = read_file(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "connections", "messages.h"))
+    source = read_file(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "programs", "messages.h"))
     version = re.search(r'MESSAGES_VERSION "(\w+)"', source).group(1)
 
     for mode in (b"Cutf-8", b"Clegacy"):

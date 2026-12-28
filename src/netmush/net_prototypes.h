@@ -69,7 +69,7 @@ extern int boot_off(dbref player, char *message);
 extern int boot_by_port(int port, int no_god, char *message);
 extern int check_connect(DESC *d, char *msg);
 
-/* net_login_thread.c */
+/* net_passwords.c */
 extern void login_thread_start(void);
 extern bool login_must_wait(DESC *d, const char *command);
 extern void login_use(DESC *d);
