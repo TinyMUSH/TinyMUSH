@@ -3003,7 +3003,13 @@ listener = socket.socket(fileno=4)
 pieces = [b"L", b"L1 0 ", b"L9 9 WHO\\n", b"C1\\n", b"C9\\n", b"C\\n", b"G text %s%n\\n", b"\\n", b"\\0", b"L-1 -1 x\\n", b"L4294967295 9999999999 x\\n", b"L1 0",
           b"L1 0 connect #1 {GOD_PASSWORD}\\n", b"L1 0 think %#\\n", b"x" * 9000, b"L1 0 " + b"y" * 17000 + b"\\n", b"\\xe9\\n", b"L1 0 say \\xe9\\xff\\n", b"L1 0 QUIT\\n", b"L1 0 cn #1\\n", b"N#1\\n", b"N\\n", b"P{GOD_PASSWORD}\\n", b"P\\n", b"P " + b"z" * 17000 + b"\\n", b"W\\n", b"N" + b"\xe9" * 9000 + b"\\n", b"L1 0 {GOD_PASSWORD}\\n", b"L1 0 \\n",
           b"S80 24\\n", b"S-1 99999\\n", b"S99999999999 1\\n", b"S\\n", b"T9 xterm\\n", b"T-1 a[b]\\n", b"T1 \\n", b"T1 " + b"z" * 300 + b"\\n", b"T\\n"]
-openings = [b"O127.0.0.1 99", b"O", b"Onowhere 9", b"O1.2.3.4 99999999", b"O" + b"9" * 255, b"G%s%n", b"?", b""]
+openings = [b"?charset", b"?ssh_host_key", b"?new", b"?", b"=new value", b"=host 127.0.0.1", b"=hash x", b"=done ", b"+charset " + b"x" * 247, b"=", b"+", b"~", b"O127.0.0.1 99", b"O", b"Onowhere 9", b"O1.2.3.4 99999999", b"O" + b"9" * 255, b"G%s%n", b"?", b""]
+control.settimeout(5)
+control.send(b"?charset".ljust(256, b"\\0") + b"?new".ljust(256, b"\\0"))
+answer = control.recv(512, socket.MSG_WAITALL)
+if answer == b"=charset utf-8".ljust(256, b"\\0") + b"!new".ljust(256, b"\\0"):
+    control.send(b"Gthe answers are right".ljust(256, b"\\0"))
+control.setblocking(False)
 control.settimeout(1)
 listener.setblocking(True)
 listener.settimeout(0.01)
@@ -3011,7 +3017,7 @@ players = []
 end = time.time() + 6
 while time.time() < end:
     ours, theirs = socket.socketpair()
-    message = rng.choice(openings) if rng.random() < .3 else openings[0]
+    message = rng.choice(openings) if rng.random() < .3 else b"O127.0.0.1 99"
     socket.send_fds(control, [message.ljust(256, b"\\0")], [theirs.fileno()] if rng.random() < .95 else [])
     theirs.close()
     ours.setblocking(False)
@@ -3037,6 +3043,7 @@ if rng.random() < 2:
     log = os.path.join(server.dir, "logs", "netmush.log")
     stopped = wait_for(lambda: server.process.poll() is not None or os.path.exists(log) and all(f"{name} stopped" in read_file(log) for name in ("netmush-telnet", "netmush-ssh")), 40)
     checks.check("the game survives", stopped and server.process.poll() is None)
+    checks.check("a setting, and a name that it does not know", "netmush-telnet: the answers are right" in read_file(log))
     os.remove(path)
     os.rename(path + ".real", path)
     os.remove(ssh)
@@ -3055,7 +3062,7 @@ if rng.random() < 2:
     source = read_file(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "programs", "messages.h"))
     version = re.search(r'MESSAGES_VERSION "(\w+)"', source).group(1)
 
-    for mode in (b"Cutf-8", b"Clegacy"):
+    for mode in (b"=charset utf-8", b"=charset legacy"):
         with socket.create_server(("127.0.0.1", 0)) as listener:
             control, inherited = socket.socketpair()
 
@@ -3068,7 +3075,12 @@ if rng.random() < 2:
             process = subprocess.Popen([path, version], preexec_fn=descriptors, close_fds=False, env=env)
             inherited.close()
             control.settimeout(TIMEOUT)
-            control.sendall(mode.ljust(256, b"\0"))
+            checks.check(f"{mode}: it asks for its settings", control.recv(256).rstrip(b"\0") == b"?charset")
+
+            # Names and types that it does not know, a value in parts, and one that is too long or without a name
+            for message in (b"=new value", b"+charset utf", b"=charset -9", b"!new", b"~text", b"=", b"+", b"", *[b"+long " + b"x" * 240] * 300, b"=long x", mode):
+                control.sendall(message.ljust(256, b"\0"))
+
             players = []
             end = time.time() + 5
 
@@ -3120,7 +3132,7 @@ if rng.random() < 2:
                 found += chunk
 
             wanted = b"one\xff\xf9two\xc3\xa9 end"
-            checks.check(f"{mode}: text after a cut message", found == (b"\xff\xfb\x2a" if mode == b"Cutf-8" else b"") + b"\xff\xfb\x19\xff\xfd\x1f\xff\xfd\x18" + wanted, repr(found))
+            checks.check(f"{mode}: text after a cut message", found == (b"\xff\xfb\x2a" if mode == b"=charset utf-8" else b"") + b"\xff\xfb\x19\xff\xfd\x1f\xff\xfd\x18" + wanted, repr(found))
             checks.check(f"{mode}: the program survives", process.poll() is None)
             control.close()
 

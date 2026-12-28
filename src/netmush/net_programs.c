@@ -37,6 +37,7 @@
 #define FREE_DESCRIPTORS 32	  /*!< Kept for the database, the logs, the backups... */
 #define FIRST_FREE_CHILD 10	  /*!< Over the descriptors that a program inherits */
 #define LAST_CHILD 65536	  /*!< Last descriptor to close one by one, on a system without close_range() */
+#define CONTROL_BUFFER 262144 /*!< Size asked for the buffers of a control connection */
 #define SHORT_RUN 60		  /*!< A program that runs less than these seconds waits before the next start */
 #define LONGEST_WAIT 60		  /*!< Seconds */
 
@@ -52,6 +53,7 @@ typedef struct
 	time_t next;	/*!< Do not start before */
 	int wait;		/*!< Seconds of the last wait */
 	char *version;	/*!< The program that runs: see program_version() */
+	VALUE value;	/*!< What it is sending */
 } PROGRAM;
 
 /* Every game has Telnet. SSH is there if the game has a port for it */
@@ -433,16 +435,161 @@ static int program_listener(const PROGRAM *p)
 	return (p == &programs[TELNET_PROGRAM]) ? sock : p->listener;
 }
 
-/** @brief Give its settings to the program */
-static void send_settings(const PROGRAM *p)
+/** @brief The program stopped: start it again at once, or later if it runs for a short time */
+static void program_stopped(PROGRAM *p)
 {
-	char message[CONTROL_SIZE] = {CONTROL_CHARSET};
+	time_t now = time(NULL);
 
-	XSNPRINTF(message + 1, sizeof(message) - 1, "%s", (mushconf.charset == CHARSET_UTF8) ? "utf-8" : "legacy");
-
-	if (write(p->control, message, sizeof(message)) != sizeof(message))
+	if (p->control >= 0)
 	{
-		log_perror("NET", "PROG", "send_settings", "write");
+		close(p->control);
+		p->control = -1;
+	}
+
+	forget_value(&p->value);
+	p->wait = (now - p->started >= SHORT_RUN) ? 0 : p->wait ? p->wait * 2 : 1;
+
+	if (p->wait > LONGEST_WAIT)
+	{
+		p->wait = LONGEST_WAIT;
+	}
+
+	p->next = now + p->wait;
+	log_write(LOG_ALWAYS, "NET", "PROG", "%s stopped. It starts again in %d seconds.", p->name, p->wait);
+}
+
+static void send_control(PROGRAM *p, const char message[CONTROL_SIZE])
+{
+	if (write(p->control, message, CONTROL_SIZE) != CONTROL_SIZE)
+	{
+		log_perror("NET", "PROG", "send_control", "write");
+		program_stopped(p);
+	}
+}
+
+/** @brief Send a value to a program. Returns false if it does not run, or no longer reads: programs_update() then starts it again */
+static bool send_value(PROGRAM *p, const char *name, const char *value)
+{
+	char message[CONTROL_SIZE];
+
+	while (p->control >= 0 && value)
+	{
+		value = write_value(message, name, value);
+		send_control(p, message);
+	}
+
+	erase_secret(message, sizeof(message));
+	return p->control >= 0;
+}
+
+/** @brief Character set of the texts */
+static char *charset_setting(void)
+{
+	return XSTRDUP((mushconf.charset == CHARSET_UTF8) ? "utf-8" : "legacy", "setting");
+}
+
+/** @brief File with the key of the server for SSH */
+static char *ssh_key_path(void)
+{
+	return XASPRINTF("path", "%s/ssh_host_key", mushconf.dbhome);
+}
+
+/** @brief Key of the server for SSH, or an empty value if there is no file */
+static char *ssh_key_setting(void)
+{
+	char *path = ssh_key_path(), *key = XMALLOC(MAX_VALUE + 1, "key");
+	int fd = open(path, O_RDONLY | O_CLOEXEC);
+	ssize_t size = (fd >= 0) ? read(fd, key, MAX_VALUE) : -1;
+
+	if (size <= 0 && (fd >= 0 || errno != ENOENT))
+	{
+		/* Do not replace it: the program refuses this value */
+		log_write(LOG_ALWAYS, "NET", "PROG", "Cannot read %s: %s", path, size ? strerror(errno) : "it is empty");
+		XSTRCPY(key, "?");
+	}
+
+	if (fd >= 0)
+	{
+		close(fd);
+	}
+
+	XFREE(path);
+	return key;
+}
+
+/** @brief Keep the key that netmush-ssh made, only for the owner of the game. Never replaces one */
+static void save_ssh_key(const char *name __attribute__((unused)), const char *key)
+{
+	char *path = ssh_key_path(), *temporary = XASPRINTF("temporary", "%s.new", path);
+	size_t size = strlen(key);
+	int fd = -1;
+
+	if (size && access(path, F_OK) < 0 && errno == ENOENT)
+	{
+		unlink(temporary);
+
+		if ((fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, S_IRUSR | S_IWUSR)) < 0 || write(fd, key, size) != (ssize_t)size || fsync(fd) < 0 || rename(temporary, path) < 0)
+		{
+			log_perror("NET", "PROG", "Cannot write the key of the server", path);
+			unlink(temporary);
+		}
+
+		if (fd >= 0)
+		{
+			close(fd);
+		}
+	}
+
+	XFREE(temporary);
+	XFREE(path);
+}
+
+/** @brief What the programs can ask. To give them a new setting, add a line here and its name in messages.h */
+static const struct
+{
+	const char *name;
+	unsigned int readers;  /*!< Programs that can have it: a secret is only for the one that needs it */
+	bool changes;		   /*!< A restart can change it: send it again */
+	char *(*setting)(void); /*!< Its text, to release with XFREE() */
+} settings[] = {
+	{VALUE_CHARSET, ~0U, true, charset_setting},
+	{VALUE_SSH_KEY, 1U << SSH_PROGRAM, false, ssh_key_setting},
+};
+
+/** @brief What the programs send. The same for a new value */
+static const struct
+{
+	const char *name;
+	int sender;
+	void (*use)(const char *name, const char *value);
+} answers[] = {
+	{VALUE_SSH_KEY, SSH_PROGRAM, save_ssh_key},
+};
+
+/** @brief Send settings to a program: the one that it asks, or without a name those that a restart can change */
+static void send_settings(PROGRAM *p, const char *name)
+{
+	bool found = false;
+
+	for (size_t i = 0; i < sizeof(settings) / sizeof(settings[0]); i++)
+	{
+		if ((settings[i].readers & (1U << (p - programs))) && (name ? !strcmp(name, settings[i].name) : settings[i].changes))
+		{
+			char *text = settings[i].setting();
+
+			found = true;
+			send_value(p, settings[i].name, text);
+			erase_secret(text, strlen(text));
+			XFREE(text);
+		}
+	}
+
+	if (name && !found)
+	{
+		char message[CONTROL_SIZE] = {CONTROL_UNKNOWN};
+
+		XSNPRINTF(message + 1, sizeof(message) - 1, "%s", name);
+		send_control(p, message);
 	}
 }
 
@@ -451,8 +598,6 @@ static void start_program(PROGRAM *p)
 {
 	int pair[2] = {-1, -1};
 	char *path = program_path(p);
-	/* The key of the server for SSH, made at its first start */
-	char *key = (p->handler == &ssh_handler) ? XASPRINTF("key", "%s/ssh_host_key", mushconf.dbhome) : NULL;
 	int port = program_listener(p);
 	pid_t child = -1;
 
@@ -460,7 +605,19 @@ static void start_program(PROGRAM *p)
 	XFREE(p->version);
 	p->version = program_version(p);
 
-	if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0 && (child = fork()) == 0)
+	if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0)
+	{
+		/* The default of macOS has no room for a long value */
+		for (int end = 0, room = CONTROL_BUFFER; end < 2; end++)
+		{
+			setsockopt(pair[end], SOL_SOCKET, SO_SNDBUF, &room, sizeof(room));
+			setsockopt(pair[end], SOL_SOCKET, SO_RCVBUF, &room, sizeof(room));
+		}
+
+		child = fork();
+	}
+
+	if (child == 0)
 	{
 		/* The other threads do not exist here: only make calls that are safe in a signal handler */
 		int control = fcntl(pair[1], F_DUPFD, FIRST_FREE_CHILD), listener = fcntl(port, F_DUPFD, FIRST_FREE_CHILD);
@@ -470,7 +627,7 @@ static void start_program(PROGRAM *p)
 		dup2(control, CONTROL_DESCRIPTOR);
 		dup2(listener, LISTENER_DESCRIPTOR);
 		close_from(LISTENER_DESCRIPTOR + 1);
-		execl(path, path, MESSAGES_VERSION, key, (char *)NULL);
+		execl(path, path, MESSAGES_VERSION, (char *)NULL);
 		_exit(EXIT_FAILURE);
 	}
 
@@ -496,34 +653,10 @@ static void start_program(PROGRAM *p)
 		p->control = pair[0];
 		fcntl(p->control, F_SETFL, fcntl(p->control, F_GETFL) | O_NONBLOCK);
 		session_keep(p->control, false);
-		send_settings(p);
 		log_write(LOG_STARTUP | LOG_NET, "NET", "PROG", "%s started (Process ID : %d)", p->name, (int)child);
 	}
 
-	XFREE(key);
 	XFREE(path);
-}
-
-/** @brief The program stopped: start it again at once, or later if it runs for a short time */
-static void program_stopped(PROGRAM *p)
-{
-	time_t now = time(NULL);
-
-	if (p->control >= 0)
-	{
-		close(p->control);
-		p->control = -1;
-	}
-
-	p->wait = (now - p->started >= SHORT_RUN) ? 0 : p->wait ? p->wait * 2 : 1;
-
-	if (p->wait > LONGEST_WAIT)
-	{
-		p->wait = LONGEST_WAIT;
-	}
-
-	p->next = now + p->wait;
-	log_write(LOG_ALWAYS, "NET", "PROG", "%s stopped. It starts again in %d seconds.", p->name, p->wait);
 }
 
 /** @brief Stop a program and close its port, or do nothing if it does not run */
@@ -587,7 +720,7 @@ void programs_start(void)
 	{
 		if (p->control >= 0)
 		{
-			send_settings(p);
+			send_settings(p, NULL);
 		}
 		else if (program_listener(p) >= 0)
 		{
@@ -634,6 +767,18 @@ void programs_prepare(fd_set *input_set)
 			{
 				maxd = p->control + 1;
 			}
+		}
+	}
+}
+
+/** @brief Use a value that a program sent */
+static void use_value(const PROGRAM *p, const char *name, const char *value)
+{
+	for (size_t i = 0; i < sizeof(answers) / sizeof(answers[0]); i++)
+	{
+		if (p == &programs[answers[i].sender] && !strcmp(name, answers[i].name))
+		{
+			answers[i].use(name, value);
 		}
 	}
 }
@@ -688,6 +833,22 @@ static void read_program(PROGRAM *p)
 	if (*message == CONTROL_LOG)
 	{
 		log_write(LOG_ALWAYS, "NET", "PROG", "%s: %s", p->name, message + 1);
+	}
+	else if (*message == CONTROL_ASK)
+	{
+		send_settings(p, message + 1);
+	}
+	else if (*message == CONTROL_PART || *message == CONTROL_VALUE)
+	{
+		const char *name = read_value(&p->value, message);
+
+		if (name)
+		{
+			use_value(p, name, p->value.text);
+			forget_value(&p->value);
+		}
+
+		erase_secret(message, sizeof(message));
 	}
 
 	if (fd >= 0)

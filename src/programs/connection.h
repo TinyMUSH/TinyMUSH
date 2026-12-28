@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include "control.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <time.h>
@@ -52,7 +54,8 @@ typedef struct protocol
 {
 	size_t state_size;												 /*!< Size of the state of a client, which starts with zeros */
 	bool whole_lines;												 /*!< It shows what a client types: a text must not come in the middle of a line, unless the game waits there */
-	bool (*start)(const char *argument);							 /*!< Prepares the program, with the argument that the game gives. Can be NULL */
+	void (*start)(void);											 /*!< Prepares the program, and asks the game for the values that it needs. Can be NULL */
+	bool (*value)(const char *name, const char *value);				 /*!< Uses such a value, NULL if the game does not have it. Returns true once the program can accept clients. NULL if there is no start() */
 	bool (*opened)(CLIENT *c);										 /*!< New client. Can be NULL */
 	void (*input)(CLIENT *c, const char *data, size_t size);		 /*!< Bytes from the client, CLIENT_READ at most. NULL if there is an exchange() */
 	bool (*exchange)(CLIENT *c);									 /*!< Reads and writes on the network itself. Returns false if the client is gone. NULL for a protocol without a library */
@@ -67,11 +70,9 @@ typedef struct protocol
 extern const PROTOCOL protocol; /*!< The one of this program */
 extern bool utf8_mode;			/*!< The texts of the game are in UTF-8 */
 
-extern void *allocate(size_t size);
 extern void send_client(CLIENT *c, const char *data, size_t size);
 extern void send_game(CLIENT *c, char type, const char *format, ...) __attribute__((format(printf, 3, 4)));
 extern void send_line(CLIENT *c, const char *line);
 extern void send_text_line(CLIENT *c, char type, const char *text);
 extern size_t client_waiting(CLIENT *c, const char **data);
 extern void client_sent(CLIENT *c, size_t size);
-extern void log_text(const char *text);

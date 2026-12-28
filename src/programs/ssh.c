@@ -33,8 +33,6 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/socket.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 #define MAX_NAME 256	 /*!< Longest name of a player, with its end */
 #define MAX_PASSWORD 1024 /*!< Longest password, with its end */
@@ -93,59 +91,80 @@ typedef struct
 
 static ssh_bind host = NULL; /*!< Only holds the key of the server */
 
-/** @brief Make the key of the server, only for its owner */
-static bool make_key(const char *path)
+/** @brief Stop: the game starts this program again later */
+static void give_up(const char *reason)
 {
-	char *temporary = allocate(strlen(path) + sizeof(".new"));
-	ssh_key key = NULL;
-	mode_t mask = umask(077);
-	bool done = false;
+	log_text(reason);
+	exit(EXIT_FAILURE);
+}
 
-	sprintf(temporary, "%s.new", path);
-	remove(temporary);
+/** @brief Make the key of the server, and give it to the game, which keeps it */
+static void make_key(void)
+{
+	ssh_key key = NULL;
+	char *text = NULL;
+	bool sent = false;
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations" /* Its replacement only exists since libssh 0.12 */
-	if (ssh_pki_generate(SSH_KEYTYPE_ED25519, 0, &key) == SSH_OK)
+	if (ssh_pki_generate(SSH_KEYTYPE_ED25519, 0, &key) == SSH_OK && ssh_pki_export_privkey_base64(key, NULL, NULL, NULL, &text) == SSH_OK)
 #pragma GCC diagnostic pop
 	{
-		done = ssh_pki_export_privkey_file(key, NULL, NULL, NULL, temporary) == SSH_OK && !rename(temporary, path);
+		sent = control_send(VALUE_SSH_KEY, text);
+		erase_secret(text, strlen(text));
 	}
 
+	ssh_string_free_char(text);
 	ssh_key_free(key);
-	umask(mask);
-	remove(temporary);
-	free(temporary);
-	return done;
+
+	if (!sent)
+	{
+		give_up("Cannot make the key of the server");
+	}
 }
 
-/** @brief Read the key of the server, or make it at the first start */
-static bool ssh_start(const char *path)
+static void ssh_start(void)
 {
+	if (ssh_init() != SSH_OK)
+	{
+		give_up("Cannot start libssh");
+	}
+
+	control_ask(VALUE_SSH_KEY);
+}
+
+/** @brief Use the key of the server, or make it at the first start. Returns true once there is one */
+static bool ssh_value(const char *name, const char *value)
+{
+	static bool made = false;
 	ssh_key key = NULL;
 	char text[256];
-	bool made = false, no = false;
+	bool no = false;
 	unsigned char *hash = NULL;
 	size_t size = 0;
 
-	if (!path || ssh_init() != SSH_OK)
+	if (strcmp(name, VALUE_SSH_KEY) || host)
 	{
-		log_text("Cannot start libssh");
 		return false;
 	}
 
-	if (access(path, F_OK) && !(made = make_key(path)))
+	if (value && !*value)
 	{
-		snprintf(text, sizeof(text), "Cannot make the key of the server in %.200s", path);
-		log_text(text);
+		if (made)
+		{
+			/* With another key at each start, the clients would warn the players */
+			give_up("The game cannot keep the key of the server");
+		}
+
+		made = true;
+		make_key();
+		control_ask(VALUE_SSH_KEY);
 		return false;
 	}
 
-	if (ssh_pki_import_privkey_file(path, NULL, NULL, NULL, &key) != SSH_OK)
+	if (!value || ssh_pki_import_privkey_base64(value, NULL, NULL, NULL, &key) != SSH_OK)
 	{
-		snprintf(text, sizeof(text), "Cannot read the key of the server in %.200s", path);
-		log_text(text);
-		return false;
+		give_up("Cannot read the key of the server");
 	}
 
 	/* The players can compare it with the one that their client shows at the first connection */
@@ -165,8 +184,7 @@ static bool ssh_start(const char *path)
 	if (!host || ssh_bind_options_set(host, SSH_BIND_OPTIONS_PROCESS_CONFIG, &no) < 0 || ssh_bind_options_set(host, SSH_BIND_OPTIONS_BANNER, "TinyMUSH") < 0 ||
 		ssh_bind_options_set(host, SSH_BIND_OPTIONS_IMPORT_KEY, key) < 0)
 	{
-		log_text("Cannot prepare libssh");
-		return false;
+		give_up("Cannot prepare libssh");
 	}
 
 	return true;
@@ -823,6 +841,7 @@ const PROTOCOL protocol = {
 	.state_size = sizeof(SSH),
 	.whole_lines = true,
 	.start = ssh_start,
+	.value = ssh_value,
 	.opened = ssh_opened,
 	.exchange = ssh_exchange,
 	.text = ssh_text,

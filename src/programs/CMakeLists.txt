@@ -1,6 +1,8 @@
 # Programs that carry the connections of the players: the game starts them.
 # They share the code of the characters with the server, and nothing else.
-add_executable(netmush-telnet connection.c connection.h connection_terminal.c connection_terminal.h messages.h telnet.c ${CMAKE_SOURCE_DIR}/src/netmush/core_characters.c)
+set(CONTROL_SOURCES control.c control.h messages.c messages.h)
+set(CONNECTION_SOURCES ${CONTROL_SOURCES} connection.c connection.h connection_terminal.c connection_terminal.h ${CMAKE_SOURCE_DIR}/src/netmush/core_characters.c)
+add_executable(netmush-telnet ${CONNECTION_SOURCES} telnet.c)
 target_include_directories(netmush-telnet PRIVATE ${UTF8PROC_INCLUDE_DIR})
 target_link_libraries(netmush-telnet PRIVATE ${UTF8PROC_LIBRARY})
 install(TARGETS netmush-telnet DESTINATION ${TINYMUSH_BINARY_DIRECTORY})
@@ -21,7 +23,7 @@ endif()
 
 if(LIBSSH_VERSION AND NOT LIBSSH_VERSION VERSION_LESS LIBSSH_WANTED)
     message(STATUS "SSH: netmush-ssh, with libssh ${LIBSSH_VERSION}")
-    add_executable(netmush-ssh connection.c connection.h connection_terminal.c connection_terminal.h messages.h ssh.c ${CMAKE_SOURCE_DIR}/src/netmush/core_characters.c)
+    add_executable(netmush-ssh ${CONNECTION_SOURCES} ssh.c)
     target_include_directories(netmush-ssh PRIVATE ${UTF8PROC_INCLUDE_DIR} ${LIBSSH_INCLUDE_DIR})
     target_link_libraries(netmush-ssh PRIVATE ${UTF8PROC_LIBRARY} ${LIBSSH_LIBRARY})
     install(TARGETS netmush-ssh DESTINATION ${TINYMUSH_BINARY_DIRECTORY})

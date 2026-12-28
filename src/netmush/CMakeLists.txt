@@ -66,7 +66,7 @@ if(USE_GDBM)
     message(STATUS "Database backend: GDBM")
 endif()
 
-add_executable(netmush ${NETMUSH_SOURCES})
+add_executable(netmush ${NETMUSH_SOURCES} ${CMAKE_SOURCE_DIR}/src/programs/messages.c)
 
 find_library(C_LIBRARY c REQUIRED)
 find_library(MATH_LIBRARY m REQUIRED)

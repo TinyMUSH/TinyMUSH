@@ -17,6 +17,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
+#include "../programs/messages.h"
 
 #include <ctype.h>
 #include <limits.h>

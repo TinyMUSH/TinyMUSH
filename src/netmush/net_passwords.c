@@ -22,6 +22,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
+#include "../programs/messages.h"
 
 #ifdef HAVE_CRYPT_H
 #include <crypt.h>
@@ -36,19 +37,6 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
-
-/**
- * @brief Erase a secret. The compiler cannot skip it, and macOS has no explicit_bzero().
- */
-void erase_secret(void *secret, size_t size)
-{
-	volatile unsigned char *byte = secret;
-
-	while (size-- > 0)
-	{
-		*byte++ = 0;
-	}
-}
 
 #ifdef HAVE_CRYPT_R
 /* An address with more passwords than this loses those of the visitors who left */

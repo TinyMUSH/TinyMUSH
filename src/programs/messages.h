@@ -1,19 +1,25 @@
 /**
  * @file messages.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief What the game and its connection programs say to each other
+ * @brief What the game and its programs say to each other
  * @version 4.0
  *
- * The game starts one program for each protocol. Two kinds of local connections join them:
+ * The game starts one program for each protocol of the players. Two kinds of local connections join them:
  *
  * - The control connection, which the program inherits. When it closes, the program stops.
  *   Its messages have CONTROL_SIZE bytes: a type, then a text, then zeros.
+ *   A program reads no file of the game: it asks for the values that it needs. A value can take
+ *   several messages, which follow each other.
  * - One connection for each player. The program creates it, and gives one end to the game.
  *
  * On the connection of a player, the program sends lines: a type, a text, and a line end.
  *
  * The game sends its text as it is. It never has the byte 0, which starts a message: 0, a type, a
  * text, and a line end. So a text cut anywhere, by a restart for example, never hides what follows.
+ *
+ * To add something, add the name of a value or the letter of a message. Both sides ignore those that they
+ * do not know, and the game answers CONTROL_UNKNOWN to a question that it does not know: nothing else
+ * has to change. The settings that a program can read are in a table of net_programs.c.
  *
  * All texts are in UTF-8, or without a known character set when the game is in the legacy mode.
  *
@@ -25,8 +31,10 @@
 
 #pragma once
 
-/** Change it with the messages. The game gives it to the program, which stops if it has another one */
-#define MESSAGES_VERSION "4"
+#include <stddef.h>
+
+/** Change it only when an old program would misunderstand a message. The game gives it to the program, which stops if it has another one */
+#define MESSAGES_VERSION "5"
 
 /* Descriptors that a program inherits */
 #define CONTROL_DESCRIPTOR 3
@@ -34,12 +42,23 @@
 
 #define CONTROL_SIZE 256
 
+/* Control connection, both ways */
+#define CONTROL_PART '+'  /*!< "name text": a value that goes on in the next message */
+#define CONTROL_VALUE '=' /*!< "name text": a value, or its last part */
+
 /* Control connection, to the program */
-#define CONTROL_CHARSET 'C' /*!< "utf-8" or "legacy". First message: the program accepts nobody before it */
+#define CONTROL_UNKNOWN '!' /*!< Name of a value that this game does not have, or not for this program: answer to CONTROL_ASK */
 
 /* Control connection, to the game */
 #define CONTROL_OPEN 'O' /*!< "address port" of a new client, with the end of its connection */
 #define CONTROL_LOG 'G'	 /*!< Text for the log */
+#define CONTROL_ASK '?'	 /*!< Name of a value that the program needs. The answer is this value */
+
+/* Values for the programs of the players */
+#define VALUE_CHARSET "charset"		 /*!< "utf-8" or "legacy". The game sends it again when it can have changed */
+#define VALUE_SSH_KEY "ssh_host_key" /*!< Private key of the server for SSH, as in its file. Empty: there is none, the program makes one, sends it, and asks again */
+
+#define MAX_VALUE 65536 /*!< A longer value is dropped */
 
 /* Connection of a player, to the game */
 #define LINE_TYPED 'L'	 /*!< "received lost text": bytes received and lost since the last one, then a line typed */
@@ -69,3 +88,16 @@
 
 /** Characters of the name of a client. The softcode reads it: nothing that it could evaluate */
 #define TERMINAL_NAME_CHARACTERS "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._/+"
+
+/** @brief A value that comes in several messages. It starts with zeros */
+typedef struct
+{
+	char *text;
+	size_t size;
+} VALUE;
+
+/* messages.c */
+extern void erase_secret(void *secret, size_t size);
+extern const char *write_value(char message[CONTROL_SIZE], const char *name, const char *value);
+extern const char *read_value(VALUE *v, char *message);
+extern void forget_value(VALUE *v);
