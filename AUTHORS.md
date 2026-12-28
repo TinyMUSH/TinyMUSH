@@ -1,25 +1,24 @@
 # TinyMUSH 4.0 Credits
 
-Thanks to the following people who commited patch or helped solving issues:
+Thanks to the following people, who contributed patches or helped to solve issues:
 
-- Lydia Leong, for giving lots of good inputs..
+- Lydia Leong, for a lot of good advice.
 
 # TinyMUSH 3.3 Credits
 
-Thanks to the following people who commited patch or helped solving
-issues:
+Thanks to the following people, who contributed patches or helped to solve issues:
 
 - Susan Tussing, who fixed some issues with structures.
 - Stephen Dennis, who pointed out an old bug in mail.c dating from TinyMUX 1.6.
-- Ashen-Shugar, who's continously pointing out new bugs and throwing in an idea now and then.
+- Ashen-Shugar, who is continuously pointing out new bugs, and throws in an idea now and then.
 
 # TinyMUSH 3.2 Credits
 
-TinyMUSH 3.2 is primary the work of Lydia Leong who wrote almost all (if not all) new features and enhancements. Things changes as we grow older, priorities too, and she still finds the time to keep an eye on the software and enhance it when she can / get new ideas.
+TinyMUSH 3.2 is primarily the work of Lydia Leong, who wrote almost all (if not all) of the new features and enhancements. Things change as we grow older, priorities too, and she still finds the time to keep an eye on the software, and to enhance it when she can or gets new ideas.
 
-I know, this is not the usual credits but i think Lydia deserve a release in her name to celebrate her many years of implications in the Mu* community.
+I know, these are not the usual credits, but I think Lydia deserves a release in her name, to celebrate her many years of involvement in the MU* community.
 
-Keep on the good work Lydia. Thanks for everything you have done.
+Keep up the good work, Lydia. Thanks for everything you have done.
 
 # TinyMUSH 3.0 Credits
 

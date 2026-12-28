@@ -1,10 +1,20 @@
-# TinyMUSH 4.0 NEWS
+# TinyMUSH 4.0 News
+
+The main new features. [KNOWN_BUGS.md](KNOWN_BUGS.md#fixed-by-version) has the details of each version, with the security fixes.
 
 ## Database
-- LMDB backend added (default at configure time), with optional GDBM fallback
-- New `dbconvert` utility to migrate databases between GDBM and LMDB
+
+- LMDB is the default database. GDBM still works, but it is at the end of its life: see [how to change](INSTALL.md#change-the-database).
+- The flatfiles have a [new format](docs/Code/FLATFILE_FORMAT.md) with a checksum. The mail and the channels have their own flatfiles, written and loaded with that of the game. The older formats can still be loaded.
+- `dbconvert` exports and converts databases while the server is stopped.
 
 ## Modules
-- New `api` module, not loaded by default: local programs can use the game without Telnet, and read or change attributes, objects and the list of players as data. See [its documentation](src/modules/api/README.md)
-- New `scripts/tinymush_mcp.py`: an MCP server that lets an AI assistant play an ordinary character
-- Modules can watch descriptors and open sessions with their own protocol, and have a `shutdown` hook. See the [module guide](docs/Code/MODULES_DEVELOPMENT.md#network-modules)
+
+- The new `api` module, not loaded by default, lets local programs use the game without Telnet, and read or change attributes, objects and the list of players as data. See [its documentation](src/modules/api/README.md).
+- `scripts/tinymush_mcp.py` is an MCP server that lets an AI assistant play an ordinary character.
+- Modules can watch descriptors, open sessions with their own protocol, and do something when the server stops. See the [module guide](docs/Code/MODULES_DEVELOPMENT.md#network-modules).
+
+## Logins
+
+- The game goes on while the server checks or changes a password.
+- On macOS, passwords are as strong as on Linux.

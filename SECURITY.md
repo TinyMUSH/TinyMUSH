@@ -9,8 +9,7 @@ TinyMUSH 4.0 is currently in active development (alpha). Security updates and bu
 | 4.0.x (alpha) | Active development | :white_check_mark: Full support |
 | 3.3.x | Discontinued | :x: No longer maintained |
 | 3.2.x | Legacy | :x: No longer maintained |
-| 3.1.x | Legacy | :x: No longer maintained |
-| < 3.0 | Legacy | :x: No longer maintained |
+| 3.1.x and older | Legacy | :x: No longer maintained |
 
 **Recommendation**: Always run the latest version from the master branch for current security fixes.
 
@@ -47,184 +46,70 @@ Include:
 - Public disclosure will occur after a fix is available
 - Security advisories will be published on GitHub
 
-## Security Considerations
+## Run a Game Safely
 
-### Running TinyMUSH Safely
+### Passwords and Characters
 
-#### Network Security
+- Change the password of God (#1) before you open the game: everybody knows `potrzebie`.
 
-**Port Exposure:**
-- Default port is 6250 (configurable in netmush.conf)
-- Use a firewall to restrict access if needed
-- Consider running behind a reverse proxy for additional security
+  ```
+  connect #1 potrzebie
+  @password potrzebie=<new password>
+  ```
 
-**SSL/TLS:**
-- TinyMUSH does not natively support SSL/TLS
-- Use stunnel or similar tools to provide encrypted connections
-- Example: `stunnel4 -d 6251 -r localhost:6250 -P none`
+- Have few wizards. A wizard can read and change almost everything.
+- There are no guests unless `guest_char_num` and `number_guests` are set in `netmush.conf`. The permission `no_guest` of the `access` parameter keeps a command from them.
+- `@quota` limits the number of objects that each player can create.
+- `log suspect_commands` in `netmush.conf` records the commands of the characters set `SUSPECT`, and `log all_commands` those of everybody. The log then also contains the passwords typed with `@password`: protect it.
 
-#### File System Security
+### Account and Files
 
-**Permissions:**
-```bash
-# Server executable - read/execute only
-chmod 755 game/netmush
-
-# Database files - restrict to server user
-chmod 600 game/db/*
-
-# Configuration files - read only by server user
-chmod 600 game/configs/*.conf
-
-# Logs - append only
-chmod 640 game/logs/*.log
-```
-
-**Run as Non-Root User:**
-```bash
-# NEVER run TinyMUSH as root
-# Create a dedicated user
-useradd -r -s /bin/false tinymush
-chown -R tinymush:tinymush /path/to/game
-sudo -u tinymush ./game/netmush
-```
-
-#### Configuration Security
-
-**God Password:**
-- Change the default God password immediately after installation
-- Default is `potrzebie` - this is well-known and must be changed
-- Use a strong, unique password
-
-```
-connect #1 potrzebie
-@password potrzebie=<strong_new_password>
-```
-
-**Wizard Access:**
-- Limit the number of wizard characters
-- Audit wizard actions regularly
-- `log suspect_commands` in netmush.conf records the commands of the characters set SUSPECT, and `log all_commands` those of everybody. The log then also contains the passwords typed with `@password`: protect it
-
-**Guest Access:**
-- There are no guests unless `guest_char_num` and `number_guests` are set in netmush.conf
-- If enabled, restrict guest permissions appropriately
-- Monitor guest activity
-
-#### Input Validation
-
-TinyMUSH 4 includes enhanced input validation, but administrators should:
-
-- Monitor logs for unusual activity
-- Set reasonable limits on user input (configured in netmush.conf)
-- Use `@quota` to limit database object creation per player
-- Review and adjust configuration parameters for your security needs
-
-### Module Security
-
-**Built-in Modules:**
-- Only load modules you trust and need
-- mail and comsys modules are enabled by default
-- Disable unused modules by commenting them out in modules.cmake
-
-**Custom Modules:**
-- Review code before loading third-party modules
-- Modules have full access to server internals
-- A malicious module can compromise the entire server
-- Only use modules from trusted sources
-
-**Module Configuration:**
-```conf
-# In netmush.conf, only load necessary modules
-module mail
-module comsys
-# module untrusted_module  # commented out
-```
-
-### Database Security
-
-**Backups:**
-- Regular backups are essential for security and disaster recovery
-- Store backups securely with appropriate permissions
-- Test backup restoration periodically
+Never run the server as root. Give it its own account, which owns the game and is the only one to read it:
 
 ```bash
-# Automated daily backup
-0 3 * * * cd /path/to/game && kill -INT $(cat netmush.pid)
+sudo useradd -r -s /usr/sbin/nologin tinymush
+sudo chown -R tinymush:tinymush /path/to/game
+sudo chmod 700 /path/to/game
 ```
 
-**Database Integrity:**
-- Monitor database size for unexpected growth
-- Check logs for unusual patterns
-- Use `@dbck` to check the database
+[INSTALL.md](INSTALL.md#with-systemd) explains how to start it with systemd.
 
-### Server Security Updates
+The databases, the flatfiles, the backups and the logs contain private messages and encrypted passwords: also protect the copies that you make.
 
-**Operating System:**
-- Keep your OS and dependencies up to date
-- Regularly update: gdbm, pcre, libc, and other system libraries
-- Subscribe to security mailing lists for your distribution
+### Network
 
-**TinyMUSH Updates:**
-- Watch the GitHub repository for security updates
-- Subscribe to GitHub notifications for the repository
-- Review [KNOWN_BUGS.md](KNOWN_BUGS.md) for recent fixes
+- Only open the port of the game, 6250 by default, in the firewall.
+- `forbid_site` in `netmush.conf` refuses connections from an address, and `register_site` keeps it from creating characters.
+- Telnet is not encrypted: passwords cross the network as they are. TinyMUSH has no TLS. A program such as `stunnel` can add it on another port:
 
-## Common Security Issues
+  ```ini
+  [tinymush]
+  accept = 6251
+  connect = 127.0.0.1:6250
+  cert = /path/to/certificate.pem
+  ```
 
-### What Constitutes a Security Vulnerability
+  All the players who use this port then come from the same address, `127.0.0.1`: the site rules cannot tell them apart.
 
-**Security Vulnerabilities (report privately):**
-- Remote code execution exploits
-- Authentication bypass
-- Privilege escalation (non-wizard gaining wizard access)
-- Database corruption through crafted input
-- Server crashes exploitable for denial of service
-- Information disclosure (reading protected data)
-- Buffer overflows or memory corruption bugs
+### Modules
 
-**Regular Bugs (report publicly):**
-- Softcode execution errors
-- Feature malfunctions
-- Performance issues
-- Non-exploitable crashes
-- Documentation errors
+A module can do everything that the server does. Only load those that you trust and use, with the `module` lines of `netmush.conf`.
 
-### Known Security Enhancements in TinyMUSH 4
+### Backups and Updates
 
-TinyMUSH 4 includes significant security improvements:
+- Make [backups](INSTALL.md#backup-and-recovery) each day, keep copies elsewhere, and try to restore one from time to time.
+- Update the server, and the libraries of the system: LMDB or GDBM, PCRE2, libcrypt.
+- To learn about new versions, watch the repository on GitHub. [KNOWN_BUGS.md](KNOWN_BUGS.md#fixed-by-version) lists the security fixes of each version.
 
-- **String operations**: macros that limit what they write replace most of the unsafe C functions
-- **Memory tracking**: detects writes past the end of a block, and helps to find leaks
-- **Tests**: each change is tested with AddressSanitizer, including with hostile input and damaged files
+## What to Report in Private
 
-See [KNOWN_BUGS.md](KNOWN_BUGS.md) for recently fixed security-relevant issues.
+**Report in private:**
+- Code that runs on the server, or memory that is damaged
+- A login without the password, or a player who gets the rights of a wizard
+- A crash, or a server that stops answering, that a player or a visitor can cause
+- A player who can read or change what the permissions protect
+- A database damaged by what a player does
 
-## Security Best Practices Summary
+**Open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues) for the rest**: wrong results, commands that do not work, slow operations, errors in the documentation.
 
-1. **Change default passwords** immediately
-2. **Run as non-root** dedicated user
-3. **Restrict file permissions** appropriately
-4. **Keep software updated** (OS and TinyMUSH)
-5. **Use firewall rules** to limit access
-6. **Enable SSL/TLS** via stunnel or proxy
-7. **Backup regularly** and test restores
-8. **Monitor logs** for suspicious activity
-9. **Limit wizards** and audit their actions
-10. **Only load trusted modules**
-
-## Additional Resources
-
-- [INSTALL.md](INSTALL.md) - Installation and configuration
-- [KNOWN_BUGS.md](KNOWN_BUGS.md) - Recent security fixes
-- [CONTRIBUTING.md](CONTRIBUTING.md) - Code guidelines including safety requirements
-
-## Contact
-
-For security concerns: [report privately on GitHub](https://github.com/TinyMUSH/TinyMUSH/security/advisories/new)
-
-For general support: Open an issue on [GitHub](https://github.com/TinyMUSH/TinyMUSH/issues)
-
----
-
-**Remember**: Security is a continuous process, not a one-time setup. Stay vigilant and keep your installation updated.
+If you are not sure, report it in private.

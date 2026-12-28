@@ -1,32 +1,42 @@
 # TinyMUSH Installation Guide
 
-TinyMUSH 4.0 uses CMake as its build system. This guide covers installation, configuration, and basic setup.
+- [Quick Start](#quick-start)
+- [Prerequisites](#prerequisites)
+- [Build and Install](#build-and-install)
+- [Build Options](#build-options)
+- [Module Configuration](#module-configuration)
+- [Starting the Server](#starting-the-server)
+- [Initial Setup](#initial-setup)
+- [Common Issues](#common-issues)
+- [Database Restoration](#database-restoration)
+- [Directory Structure](#directory-structure)
+- [Backup and Recovery](#backup-and-recovery)
+- [Upgrading](#upgrading)
 
 ## Quick Start
 
+On Ubuntu or Debian:
+
 ```bash
-# Install dependencies (Ubuntu/Debian)
-apt install build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev
+sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev
 
-# Build and install
-mkdir -p build && cd build
-cmake ..
-cmake --build . --target install-upgrade -j$(nproc)
+git clone https://github.com/TinyMUSH/TinyMUSH.git
+cd TinyMUSH
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target install-upgrade -j$(nproc)
 
-# Start server
-cd ../game
+cd game
 ./netmush
 ```
 
-Default port: **6250**  
-Default God password: **potrzebie**
+The game listens on port **6250**. The password of God (#1) is **potrzebie**: [change it](#initial-setup) at once.
 
 ## Prerequisites
 
-### Ubuntu/Debian
+### Ubuntu and Debian
 
 ```bash
-apt install build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev
+sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev
 ```
 
 ### macOS (Homebrew)
@@ -35,132 +45,76 @@ apt install build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-
 brew install cmake lmdb gdbm pcre2 libxcrypt
 ```
 
+### Windows
+
+There is no native version for Windows. Install [WSL2](https://learn.microsoft.com/windows/wsl/install) with Ubuntu or Debian, then follow the instructions for Ubuntu in its terminal. Keep the game in the files of Linux, such as `~/TinyMUSH`, and not under `/mnt/c`. The tests of TinyMUSH do not cover WSL2.
+
 ### Optional Tools
 
-- `ccache` - Speeds up recompilation (enabled by default)
-- `ninja-build` - Faster build system than Make
+- `ccache` makes the next builds faster. It is used if it is installed.
+- `ninja-build` builds faster than Make: add `-G Ninja` to the first `cmake` command.
 
-## Build Process
+## Build and Install
 
-### 1. Configure
-
-Create a build directory and configure the project:
+Run these commands in the root directory of the sources:
 
 ```bash
-mkdir -p build && cd build
-cmake ..
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target install-upgrade -j$(nproc)
 ```
 
-### 2. Build
+The game is installed in `game/`. `install-upgrade` is for a new game as well as for an upgrade:
 
-Compile the server and modules:
+- It keeps your configuration files, and copies them to `game/backups/upgrade-<timestamp>/`.
+- It does not touch the database.
+- It replaces everything else that comes with the sources, such as the texts in `game/docs/`. If you changed `connect.txt` or `motd.txt`, copy them first.
 
-```bash
-cmake --build . -j$(nproc)
-```
+The configuration has the full path of `game/`: if you move this directory, change the paths in `configs/netmush.conf`, and start the server with `./netmush configs/netmush.conf`.
 
-Or use the Makefile wrapper:
-
-```bash
-make -j$(nproc)
-```
-
-### 3. Install
-
-Two installation targets are available:
-
-**Install/Upgrade (Preserves Config)**
-
-```bash
-cmake --build . --target install-upgrade
-```
-
-- Installs to `../game/`
-- Preserves existing configuration files
-- Backs up configs to `game/backups/upgrade-<timestamp>/`
-- Replaces everything else that comes with the sources, such as the texts in `game/docs/`. If you changed `connect.txt` or `motd.txt`, copy them first
-
-**Fresh Install (Clean Slate)**
-
-```bash
-cmake --build . --target install-fresh
-```
-
-- Removes `../game/` completely before installing
-- Use for initial setup or when config corruption occurs
+**`install-fresh` erases the whole `game/` directory first, with the database and its backups.** Only use it if there is nothing to keep.
 
 ## Build Options
 
-### Database backend selection
-
-- LMDB (default):
-
-```bash
-cmake -DUSE_LMDB=ON -DUSE_GDBM=OFF ..
-```
-
-- GDBM (legacy/alternative):
-
-```bash
-cmake -DUSE_LMDB=OFF -DUSE_GDBM=ON ..
-```
-
-**Migrating between database backends:**
-
-To migrate from GDBM to LMDB (or vice versa):
-
-1. Export flatfile with current backend:
-   ```bash
-   # With GDBM backend
-   mkdir ../migration
-   ./dbconvert --file ../migration/netmush.db.FLAT db/netmush.db
-   ```
-
-2. Rebuild with new backend:
-   ```bash
-   cd build
-   cmake -DUSE_LMDB=ON -DUSE_GDBM=OFF ..
-   cmake --build . --target install-upgrade
-   ```
-
-3. Load flatfile with new backend:
-   ```bash
-   cd game
-   ./netmush --load-flatfile ../migration/netmush.db.FLAT
-   ```
-
-**Note:** Direct conversion between GDBM and LMDB database files is not supported. You must export to flatfile first, recompile with the desired backend, then import the flatfile.
-
-Configure CMake with these options:
-
-```bash
-cmake -DCMAKE_BUILD_TYPE=Release \
-      -DTINYMUSH_USE_CCACHE=ON \
-      -DTINYMUSH_USE_LTO=ON \
-      -DTINYMUSH_PRESERVE_CONFIGS=ON \
-      -DTINYMUSH_BACKUP_CONFIGS=ON \
-      ..
-```
+Add options to the first `cmake` command, for example `-DTINYMUSH_USE_LTO=OFF`.
 
 ### Available Options
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `CMAKE_BUILD_TYPE` | `Release` | Build type: `Release` or `Debug` |
+| `CMAKE_BUILD_TYPE` | `Debug` | `Release` is faster, for a game. `Debug` is for work on the server |
 | `TINYMUSH_USE_CCACHE` | `ON` | Use ccache for faster rebuilds |
 | `TINYMUSH_USE_LTO` | `ON` | Enable link-time optimization (Release only) |
 | `TINYMUSH_PRESERVE_CONFIGS` | `ON` | Preserve existing config files during install |
 | `TINYMUSH_BACKUP_CONFIGS` | `ON` | Backup configs before upgrading |
-| `USE_LMDB` | `ON` | Build with LMDB backend (default) |
-| `USE_GDBM` | `OFF` | Build with GDBM backend (alternative) |
+| `USE_LMDB` | `ON` | Keep the database in LMDB |
+| `USE_GDBM` | `OFF` | Keep the database in GDBM. Set `USE_LMDB` to `OFF` too |
 
-### Using Ninja (Faster Builds)
+A `Release` build uses the instructions of the processor that builds it: build on the computer that runs the game, or on the same model.
 
-```bash
-cmake -G Ninja ..
-ninja
-ninja install-upgrade
-```
+### Change the Database
+
+The database is in LMDB. GDBM is at the end of its life: only use it for an old game, until you change. A server only reads the database that it was built for, so the change goes through a flatfile:
+
+1. Stop the server, and copy the `game` directory somewhere safe.
+2. In `game`, export the database with the **old** server:
+
+   ```bash
+   mkdir ../migration
+   ./dbconvert --file ../migration/netmush.db.FLAT db/netmush.db
+   ```
+
+3. In the root of the sources, build the new one:
+
+   ```bash
+   cmake -S . -B build -DUSE_LMDB=ON -DUSE_GDBM=OFF
+   cmake --build build --target install-upgrade
+   ```
+
+4. In `game`, load the flatfile. The mail and the channels come with it:
+
+   ```bash
+   ./netmush --load-flatfile ../migration/netmush.db.FLAT
+   ```
 
 ## Module Configuration
 
@@ -174,14 +128,14 @@ add_subdirectory(src/modules/api)
 #add_subdirectory(src/modules/skeleton)
 ```
 
-After changing `modules.cmake`, reconfigure and rebuild:
+After a change in `modules.cmake`, build and install again:
 
 ```bash
-cmake ..
-make
+cmake -S . -B build
+cmake --build build --target install-upgrade
 ```
 
-To load modules at runtime, add to `game/configs/netmush.conf`:
+`game/configs/netmush.conf` lists the modules to load when the server starts:
 
 ```
 module mail
@@ -194,36 +148,37 @@ See [docs/Code/MODULES_DEVELOPMENT.md](docs/Code/MODULES_DEVELOPMENT.md) for mod
 
 ## Starting the Server
 
-### Daemon Mode (Background)
-
-By default, the server forks to background:
+### In the Background
 
 ```bash
 cd game
 ./netmush
 ```
 
-### Foreground Mode (Debug)
+### In the Foreground
 
-Use `-d` or `--debug` to prevent forking (useful for debugging):
+With `-d`, the server stays in the terminal, for example to use a debugger:
 
 ```bash
 cd game
 ./netmush -d
-# or
-./netmush --debug
 ```
 
-### Check Server Status
+### With systemd
+
+`game/systemd/tinymush.service` is a service for systemd. It runs the game as the user `tinymush`, who must own the `game` directory: change this line if you use another account. Then:
 
 ```bash
-# Check if running
+sudo cp game/systemd/tinymush.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now tinymush
+```
+
+### Check That It Runs
+
+```bash
 ps aux | grep netmush
-
-# Check port
-netstat -tuln | grep 6250
-
-# View logs
+ss -tln | grep 6250
 tail -f game/logs/netmush.log
 ```
 
@@ -234,7 +189,7 @@ After first start:
 1. Connect as God: `telnet localhost 6250`
 2. Login: `connect #1 potrzebie`
 3. Change the password: `@password potrzebie=<new password>`
-4. Set up basic configuration via `@admin` commands
+4. Set the name of the game (`mush_name`) and the other parameters in `configs/netmush.conf`. `wizhelp <parameter>` describes each of them
 
 ## Configuration Files
 
@@ -250,18 +205,8 @@ Edit these after installation, then `@restart` or restart the server.
 
 ### Build Errors
 
-**Missing dependencies:**
-```bash
-# Verify installations
-dpkg -l | grep -E 'cmake|gdbm|pcre|crypt'
-```
-
-**CMake cache issues:**
-```bash
-rm -rf build
-mkdir build && cd build
-cmake ..
-```
+- A library is missing: install the [prerequisites](#prerequisites).
+- CMake keeps old settings: delete the `build` directory, and start again from the first command.
 
 ### Runtime Errors
 
@@ -299,12 +244,7 @@ This also restores the mail and the channels of the backup. To keep those of `db
 
 ### Loading from Flatfile
 
-The `--load-flatfile` option allows loading a database from a flat text file at startup. This is useful for:
-
-- Database restoration from backups
-- Database migration between instances
-- Database reset to a known good state
-- Loading test data
+A flatfile is the whole database in a text file. `--load-flatfile` loads it when the server starts, to restore a backup or to move a game to another computer.
 
 **Usage:**
 ```bash
@@ -328,13 +268,7 @@ Load in debug mode (no fork):
 ./netmush -d --load-flatfile ./backups/netmush.db.FLAT
 ```
 
-**How It Works:**
-
-1. Server initializes with specified config
-2. Database backend is initialized
-3. Flatfile is loaded instead of existing database
-4. Data is parsed and imported into active database
-5. **Server continues running normally** with the loaded database
+The flatfile replaces the whole database, then the server runs normally.
 
 **Mail and Channels:**
 
@@ -347,16 +281,11 @@ These files refer to objects by number, so they go with one flatfile of the game
 
 **Important Notes:**
 
-- Always backup current database before loading a flatfile:
-  ```bash
-  cp -r game/db game/db.backup
-  ```
+- Stop the server, and copy the current database before you load a flatfile: `cp -r db db.backup`
 - The server reads its own flatfiles (typically `*.FLAT` files) and those of TinyMUSH 3. For TinyMUSH 2.2 and TinyMUX, see [CONVERTING.md](docs/CONVERTING.md)
 - A flatfile has a checksum. If you change it by hand, replace its last line with `+END` alone. See the [format](docs/Code/FLATFILE_FORMAT.md)
 - For TinyMUSH 3, or TinyMUSH 4 before v4.0.0.1072, write the older format: `./dbconvert -3 -q --file old.flat db/netmush.db`
-- If the flatfile doesn't exist, is incomplete or is damaged, server exits with error message and the current database is left untouched
-- Loading overwrites the current LMDB/GDBM database
-- All changes are preserved when server shuts down normally
+- If the flatfile does not exist, is incomplete or is damaged, the server stops with an error, and the current database does not change
 
 **Related Commands:**
 
@@ -415,85 +344,58 @@ game/
 
 ## Backup and Recovery
 
-### Manual Backup
+### Make a Backup
 
-```bash
-cd game
-# Backup database
-tar czf backups/db-$(date +%Y%m%d-%H%M%S).tar.gz db/
+`@backup` in the game, or `kill -INT $(cat netmush.pid)` in the `game` directory, makes `backups/netmush_<date>.txz` while the game runs. This archive has the flatfiles of the game and of its modules, the configuration and the texts. The game can freeze while it is made. Old archives are not deleted.
 
-# Backup everything
-tar czf backups/full-$(date +%Y%m%d-%H%M%S).tar.gz .
-```
-
-### Restore from Backup
-
-```bash
-cd game
-tar xzf backups/db-<timestamp>.tar.gz
-./netmush
-```
-
-### Automated Backups
-
-Each backup is a `backups/netmush_<date>.txz` archive with the databases, configuration and text files. The game may freeze while it is created. Old archives are not deleted.
-
-Set up `@daily` in-game on God (#1). It runs at the hour of `events_daily_hour` (7 by default):
+To do it each day, use `@daily` on God (#1), at the hour of `events_daily_hour` (7 by default):
 
 ```
 @daily me = @backup
 ```
 
-Or use cron, which asks the running server for a backup:
+Or cron:
 
 ```bash
 0 3 * * * cd /path/to/game && kill -INT $(cat netmush.pid)
 ```
 
+Keep copies on another computer.
+
+Do not copy `db/` while the server runs: the copy can be incomplete. Stop the server first.
+
+### Restore a Backup
+
+In the `game` directory, with the server stopped:
+
+```bash
+mkdir restore
+tar xf backups/netmush_<date>.txz -C restore
+cp -r db db.backup
+./netmush --load-flatfile restore/netmush.db.FLAT
+```
+
+[Loading from Flatfile](#loading-from-flatfile) explains what happens to the mail and the channels.
+
+### Flatfiles Only
+
 To write only the flatfiles, `backups/netmush.db.FLAT` and those of the modules, use `@dump/flatfile` or `kill -USR2` instead.
 
 ## Upgrading
 
-### From Previous Version
+1. Read [KNOWN_BUGS.md](KNOWN_BUGS.md) for what changed.
+2. Make a backup with `@backup`, then stop the server with `@shutdown`.
+3. In the root of the sources:
 
-1. Stop the server: `kill $(cat game/netmush.pid)`
-2. Backup database: `tar czf db-backup.tar.gz game/db/`
-3. Pull latest code: `git pull`
-4. Rebuild: `cd build && cmake .. && make install-upgrade`
-5. Review config changes in `game/configs/netmush.conf.example`
-6. Restart: `cd game && ./netmush`
+   ```bash
+   git pull
+   cmake -S . -B build
+   cmake --build build --target install-upgrade
+   ```
 
-### Config Migration
+4. Compare your `game/configs/netmush.conf` with the new `netmush.conf.example`.
+5. Start the server.
 
-Config backups are stored in `game/backups/upgrade-<timestamp>/`:
+## More Help
 
-```bash
-# Compare old and new configs
-diff game/backups/upgrade-*/netmush.conf game/configs/netmush.conf
-```
-
-## Development Setup
-
-See [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
-
-## Additional Resources
-
-- **Main README**: [README.md](README.md)
-- **Module Development**: [docs/Code/MODULES_DEVELOPMENT.md](docs/Code/MODULES_DEVELOPMENT.md)
-- **Skeleton Module**: [src/modules/skeleton/README.md](src/modules/skeleton/README.md)
-- **Known Issues**: [KNOWN_BUGS.md](KNOWN_BUGS.md)
-- **Questions**: [docs/FAQ.md](docs/FAQ.md)
-- **Conversion from TinyMUX or TinyMUSH 2.2**: [docs/CONVERTING.md](docs/CONVERTING.md)
-- **Security**: [SECURITY.md](SECURITY.md)
-
-## Support
-
-For issues, questions, or contributions:
-
-- **Issues**: https://github.com/TinyMUSH/TinyMUSH/issues
-- **Email**: tinymush@googlegroups.com
-- **Documentation**: Check `docs/` directory
-
----
-
-**TinyMUSH 4.0** - Copyright (C) 1989-2025 TinyMUSH Development Team
+[Questions](docs/FAQ.md), [known bugs](KNOWN_BUGS.md), [security](SECURITY.md), [issues](https://github.com/TinyMUSH/TinyMUSH/issues), or tinymush@googlegroups.com. To work on the server itself, see [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).

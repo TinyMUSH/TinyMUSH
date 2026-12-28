@@ -249,7 +249,7 @@ void mod_<name>_load_database(FILE *f); /* When the server starts */
 void mod_<name>_dump_database(FILE *f); /* Every few seconds, at each dump, and when the server stops */
 ```
 
-The file is `db/netmush_mod_<name>.db`, where `netmush` is the `mud_shortname` of the game. Do not open or close it yourself.
+The file is `db/netmush_mod_<name>.db`, where `netmush` is the `mush_shortname` of the game. Do not open or close it yourself.
 
 You do not have to tell the server when your data changes. It calls `mod_<name>_dump_database()` every `db_commit_interval` seconds, between two commands, and only writes the file if the content is not the same as before. So this function must be fast, must not change anything, and must write the same bytes when the data is the same: no date of the day, for example. `f` can be in memory: do not use its descriptor.
 
