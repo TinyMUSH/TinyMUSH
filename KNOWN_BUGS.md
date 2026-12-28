@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 28, 2026, for v4.0.0.1267.
+Last review: December 28, 2026, for v4.0.0.1269.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -41,7 +41,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### v4.0.0.1267
+### v4.0.0.1269
 - **The players can connect with SSH**, which encrypts their passwords and what they do. It is off by default: set `ssh_port` to a port, then restart the game. The new program `mush-ssh` carries these connections. See [INSTALL.md](INSTALL.md#ssh).
 - `ssh <name>@<game>` logs in directly with the password of the player. The names `guest` and `new` lead to the login screen. SSH only gives access to the game: no shell, no files, no tunnels.
 - The build needs `libssh` 0.10 or newer for it: `libssh-dev` on Debian and Ubuntu, `libssh` with Homebrew. Without it, the server is built without SSH.
