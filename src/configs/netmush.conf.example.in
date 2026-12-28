@@ -32,6 +32,9 @@ port		6250
 # -- Port for SSH, if the installation has the program netmush-ssh: see INSTALL.md.
 #    Without this line, the players only have Telnet, which is not encrypted.
 # ssh_port	6222
+# -- Accept IPv6 too, on the same ports. Without this line: no.
+#    A site rule for IPv4 addresses says nothing of IPv6: see 'wizhelp site lists'.
+ipv6		yes
 mush_shortname	netmush
 mush_name	AnonyMUSH
 mush_owner	mush_admin@tinymush.net

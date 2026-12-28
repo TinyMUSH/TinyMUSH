@@ -329,7 +329,6 @@ void load_restart_db(void)
 
         /* slaves_load() reads it */
         memset(&d->address, 0, sizeof(d->address));
-        d->address.sin_family = AF_INET;
 
         if (descriptor_list)
         {

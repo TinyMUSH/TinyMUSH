@@ -31,7 +31,7 @@
  * permit_site matched before it.
  */
 
-int site_check(struct in_addr host, SITE *site_list)
+int site_check(const struct in6_addr *host, SITE *site_list)
 {
 	SITE *this;
 	int flag = 0;
@@ -39,7 +39,10 @@ int site_check(struct in_addr host, SITE *site_list)
 
 	for (this = site_list; this; this = this->next)
 	{
-		if ((host.s_addr & this->mask.s_addr) != this->address.s_addr)
+		const struct in6_addr network = address_mask(host, &this->mask);
+
+		/* ::/0 has the IPv4 addresses too, as they are kept: it is only for IPv6 */
+		if (!this->everybody && (address_is_ipv4(host) != address_is_ipv4(&this->address) || !address_equal(&network, &this->address)))
 		{
 			continue;
 		}
@@ -117,78 +120,67 @@ static const char *stat_string(int strtype, int flag)
 	return str;
 }
 
-static unsigned int mask_to_prefix(unsigned int mask_num)
+/** @brief Number of bits of a mask, or -1 if they do not follow each other */
+static int mask_bits(const struct in6_addr *mask)
 {
-	unsigned int i, result, tmp;
+	int bits = 0;
 
-	/*
-	 * The number of bits in the mask is equal to the number of left
-	 * * shifts before it becomes zero. Binary search for that number.
-	 */
-
-	for (i = 16, result = 0; i && mask_num; i >>= 1)
-		if ((tmp = (mask_num << i)))
-		{
-			result |= i;
-			mask_num = tmp;
-		}
-
-	if (mask_num)
+	while (bits < 128 && mask->s6_addr[bits / 8] & (0x80 >> bits % 8))
 	{
-		result++;
+		bits++;
 	}
 
-	return result;
+	const struct in6_addr prefix = address_prefix(bits);
+
+	return address_equal(mask, &prefix) ? bits : -1;
 }
 
-static void list_sites(dbref player, SITE *site_list, const char *header_txt, int stat_type, bool header, bool footer)
+/** @brief Width of the longest address in a list, to align the columns */
+static int address_width(const SITE *site_list, int width)
 {
-	char *buff, *str;
-	SITE *this;
-	unsigned int bits;
-	buff = XMALLOC(MBUF_SIZE, "buff");
-
-	if (header)
+	for (const SITE *this = site_list; this; this = this->next)
 	{
-		notify(player, "Type                IP Prefix           Mask                Status");
-		notify(player, "------------------- ------------------- ------------------- -------------------");
+		char address[INET6_ADDRSTRLEN];
+
+		address_text(&this->address, address);
+		width = ((int)strlen(address) > width) ? (int)strlen(address) : width;
 	}
 
-	for (this = site_list; this; this = this->next)
-	{
-		str = (char *)stat_string(stat_type, this->flag);
-		bits = mask_to_prefix(ntohl(this->mask.s_addr));
+	return width;
+}
 
-		/*
-		 * special-case 0, can't shift by 32
-		 */
-		if ((bits == 0 && htonl(0) == this->mask.s_addr) || htonl(0xFFFFFFFFU << (32 - bits)) == this->mask.s_addr)
+static void list_sites(dbref player, SITE *site_list, const char *header_txt, int stat_type, int width, bool header, bool footer)
+{
+	if (header)
+	{
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-19s %-*s %-19s %s", "Type", width, "IP Prefix", "Mask", "Status");
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "------------------- %.*s ------------------- -------------------", width, "----------------------------------------------");
+	}
+
+	for (SITE *this = site_list; this; this = this->next)
+	{
+		const char *str = stat_string(stat_type, this->flag);
+		const int bits = mask_bits(&this->mask);
+		char address[INET6_ADDRSTRLEN], mask[INET6_ADDRSTRLEN];
+
+		address_text(&this->address, address);
+
+		if (bits >= 0)
 		{
-			char cidr_addr[INET_ADDRSTRLEN];
-			inet_ntop(AF_INET, &this->address, cidr_addr, sizeof(cidr_addr));
-			XSPRINTF(buff, "%-19.19s %-19.19s /%-19d %s", header_txt, cidr_addr, bits, str);
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-19.19s %-*s /%-19d %s", header_txt, width, address, address_is_ipv4(&this->address) ? bits - 96 : bits, str);
 		}
 		else
 		{
-			/*
-			 * Deal with bizarre stuff not along CIDRized boundaries.
-			 */
-			char mask_addr[INET_ADDRSTRLEN];
-			char site_addr[INET_ADDRSTRLEN];
-			inet_ntop(AF_INET, &this->mask, mask_addr, sizeof(mask_addr));
-			inet_ntop(AF_INET, &this->address, site_addr, sizeof(site_addr));
-			XSPRINTF(buff, "%-17s %-17s %s", site_addr, mask_addr, str);
+			/* A mask that is not a number of bits, only for IPv4 */
+			inet_ntop(AF_INET, this->mask.s6_addr + IPV4_START, mask, sizeof(mask));
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-17s %-17s %s", address, mask, str);
 		}
-
-		notify(player, buff);
 	}
 
 	if (footer)
 	{
 		notify(player, "-------------------------------------------------------------------------------");
 	}
-
-	XFREE(buff);
 }
 
 /* ---------------------------------------------------------------------------
@@ -197,6 +189,8 @@ static void list_sites(dbref player, SITE *site_list, const char *header_txt, in
 
 void list_siteinfo(dbref player)
 {
-	list_sites(player, mushstate.access_list, "Site Access", S_ACCESS, true, false);
-	list_sites(player, mushstate.suspect_list, "Suspected Sites", S_SUSPECT, false, true);
+	const int width = address_width(mushstate.suspect_list, address_width(mushstate.access_list, 19));
+
+	list_sites(player, mushstate.access_list, "Site Access", S_ACCESS, width, true, false);
+	list_sites(player, mushstate.suspect_list, "Suspected Sites", S_SUSPECT, width, false, true);
 }

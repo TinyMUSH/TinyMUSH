@@ -959,6 +959,7 @@ CONF conftable[] = {
     {(char *)"player_quota", cf_int, CA_GOD, CA_PUBLIC, &mushconf.player_quota, 0},
     {(char *)"player_starting_home", cf_dbref, CA_GOD, CA_PUBLIC, &mushconf.start_home, NOTHING},
     {(char *)"player_starting_room", cf_dbref, CA_GOD, CA_PUBLIC, &mushconf.start_room, 0},
+    {(char *)"ipv6", cf_bool, CA_STATIC, CA_PUBLIC, &mushconf.ipv6, (long)"The ports accept IPv6"},
     {(char *)"port", cf_int, CA_STATIC, CA_PUBLIC, &mushconf.port, 0},
     {(char *)"power_access", cf_power_access, CA_GOD, CA_DISABLED, NULL, 0},
     {(char *)"power_alias", cf_alias, CA_GOD, CA_DISABLED, (int *)&mushstate.powers_htab, (long)"Power"},

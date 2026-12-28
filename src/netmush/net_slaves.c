@@ -349,20 +349,18 @@ void slave_resume(DESC *d)
 static void open_client(const SLAVE_PROCESS *p, int fd, const char *content)
 {
 	static const char received[] = {0, MESSAGE_RECEIVED, '\n'};
-	struct sockaddr_in address = {.sin_family = AF_INET};
-	char name[INET_ADDRSTRLEN] = "";
+	struct in6_addr address;
+	char name[INET6_ADDRSTRLEN] = "";
 	unsigned int port = 0;
 
-	if (write(fd, received, sizeof(received)) != sizeof(received) || sscanf(content, "%15s %5u", name, &port) != 2 || inet_pton(AF_INET, name, &address.sin_addr) != 1)
+	if (write(fd, received, sizeof(received)) != sizeof(received) || sscanf(content, "%45s %5u", name, &port) != 2 || !address_read(name, &address))
 	{
 		close(fd);
 		return;
 	}
 
-	address.sin_port = htons((uint16_t)port);
-
 	SLAVE_SESSION *session = XMALLOC(sizeof(SLAVE_SESSION), "session_data");
-	DESC *d = session_open_from(fd, &address, p->handler, session);
+	DESC *d = session_open_from(fd, &address, port, p->handler, session);
 
 	if (!d)
 	{
@@ -1090,7 +1088,10 @@ void slaves_save(FILE *f)
 	{
 		if (d->handler->terminal)
 		{
-			fprintf(f, "%d %d %d %lu %d %d %d %d ", d->descriptor, d->handler == &ssh_handler, d->login_asked, (unsigned long)ntohl(d->address.sin_addr.s_addr), d->width, d->height, d->terminal_colors, d->login_dark);
+			char address[INET6_ADDRSTRLEN];
+
+			address_text(&d->address, address);
+			fprintf(f, "%d %d %d %s %d %d %d %d ", d->descriptor, d->handler == &ssh_handler, d->login_asked, address, d->width, d->height, d->terminal_colors, d->login_dark);
 			putstring(f, ((SLAVE_SESSION *)d->session_data)->start);
 			putstring(f, d->terminal_name);
 			putstring(f, d->login_name);
@@ -1116,7 +1117,7 @@ void slaves_load(FILE *f)
 {
 	bool same = true, known = true;
 	int descriptor = -1, ssh = 0, asked = 0, width = 0, height = 0, colors = 0, dark = 0;
-	unsigned long address = 0;
+	char address[INET6_ADDRSTRLEN] = ""; /* Before v4.0.0.1292, a number */
 
 	for (SLAVE_PROCESS *p = slaves; p < slaves + CONNECTION_SLAVES; p++)
 	{
@@ -1154,7 +1155,7 @@ void slaves_load(FILE *f)
 	}
 
 	/* The file of another version can have less numbers: its connections are closed below */
-	while (known && fscanf(f, "%d %d %d %lu %d %d %d %d ", &descriptor, &ssh, &asked, &address, &width, &height, &colors, &dark) == 8)
+	while (known && fscanf(f, "%d %d %d %45s %d %d %d %d ", &descriptor, &ssh, &asked, address, &width, &height, &colors, &dark) == 8)
 	{
 		char *start = getstring(f, true), *terminal = getstring(f, true), *login = getstring(f, true);
 
@@ -1162,7 +1163,7 @@ void slaves_load(FILE *f)
 		{
 			if (d->descriptor == descriptor)
 			{
-				d->address.sin_addr.s_addr = htonl((uint32_t)address);
+				address_read(address, &d->address);
 				d->handler = ssh ? &ssh_handler : &telnet_handler;
 				session_keep(descriptor, false);
 				d->width = width;

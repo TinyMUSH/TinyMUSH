@@ -380,25 +380,13 @@ CF_Result cf_divert_log(int *vp, char *str, long extra, dbref player, char *cmd)
 	return CF_Success;
 }
 
-static in_addr_t _cf_sane_inet_addr(char *str)
-{
-	struct in_addr addr;
-
-	if ((str == NULL) || (inet_pton(AF_INET, str, &addr) != 1))
-	{
-		return INADDR_NONE;
-	}
-
-	return addr.s_addr;
-}
-
 CF_Result cf_site(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	SITE **site_list = (SITE **)vp;
 	SITE *site = NULL, *last = NULL, *head = NULL;
 	char *addr_txt = NULL, *mask_txt = NULL, *tokst = NULL, *endp = NULL;
-	struct in_addr addr_num, mask_num;
-	int mask_bits = 0;
+	struct in6_addr address, mask;
+	long bits = 0;
 
 	if (str == NULL)
 	{
@@ -406,84 +394,82 @@ CF_Result cf_site(int *vp, char *str, long extra, dbref player, char *cmd)
 		return CF_Failure;
 	}
 
-	memset(&mask_num, 0, sizeof(mask_num));
+	bool prefix = (mask_txt = strchr(str, '/')) != NULL;
 
-	if ((mask_txt = strchr(str, '/')) == NULL)
+	if (prefix)
+	{
+		addr_txt = str;
+		*mask_txt++ = '\0';
+	}
+	else
 	{
 		addr_txt = strtok_r(str, " \t=,", &tokst);
-		if (addr_txt)
-		{
-			mask_txt = strtok_r(NULL, " \t=,", &tokst);
-		}
+		mask_txt = addr_txt ? strtok_r(NULL, " \t=,", &tokst) : NULL;
 
-		if (!addr_txt || !*addr_txt || !mask_txt || !*mask_txt)
+		if (!mask_txt)
 		{
 			cf_log(player, "CNF", "SYNTX", cmd, "Missing host address or mask.");
 			return CF_Failure;
 		}
+	}
 
-		if ((addr_num.s_addr = _cf_sane_inet_addr(addr_txt)) == INADDR_NONE)
+	/* An IPv4 address written as IPv6 has two possible numbers of bits */
+	if (!address_read(addr_txt, &address) || (address_is_ipv4(&address) && strchr(addr_txt, ':')))
+	{
+		cf_log(player, "CNF", "SYNTX", cmd, "Malformed host address: %s", addr_txt);
+		return CF_Failure;
+	}
+
+	const bool ipv4 = address_is_ipv4(&address);
+	const int most = ipv4 ? 32 : 128;
+
+	if (prefix)
+	{
+		bits = strtol(mask_txt, &endp, 10);
+
+		if ((bits < 0) || (bits > most) || (*endp != '\0'))
 		{
-			cf_log(player, "CNF", "SYNTX", cmd, "Malformed host address: %s", addr_txt);
+			cf_log(player, "CNF", "SYNTX", cmd, "Invalid CIDR mask: %s (expected 0-%d)", mask_txt, most);
 			return CF_Failure;
 		}
 
-		if (strcmp(mask_txt, "255.255.255.255") != 0)
-		{
-			if ((mask_num.s_addr = _cf_sane_inet_addr(mask_txt)) == INADDR_NONE)
-			{
-				cf_log(player, "CNF", "SYNTX", cmd, "Malformed mask address: %s", mask_txt);
-				return CF_Failure;
-			}
-		}
-		else
-		{
-			mask_num.s_addr = htonl(0xFFFFFFFFU);
-		}
+		mask = address_prefix((int)bits + 128 - most);
+	}
+	else if (!ipv4)
+	{
+		cf_log(player, "CNF", "SYNTX", cmd, "An IPv6 address needs a number of bits, as in 2001:db8::/32");
+		return CF_Failure;
+	}
+	else if (!address_read(mask_txt, &mask) || !address_is_ipv4(&mask))
+	{
+		cf_log(player, "CNF", "SYNTX", cmd, "Malformed mask address: %s", mask_txt);
+		return CF_Failure;
 	}
 	else
 	{
-		addr_txt = str;
-		*mask_txt++ = '\0';
+		/* The part before the IPv4 address counts too */
+		memset(mask.s6_addr, 0xff, IPV4_START);
+	}
 
-		mask_bits = (int)strtol(mask_txt, &endp, 10);
+	const struct in6_addr network = address_mask(&address, &mask);
 
-		if ((mask_bits < 0) || (mask_bits > 32) || (*endp != '\0'))
-		{
-			cf_log(player, "CNF", "SYNTX", cmd, "Invalid CIDR mask: %s (expected 0-32)", mask_txt);
-			return CF_Failure;
-		}
+	// The mask applies to this address too: say so when the rule covers more than what was typed
+	if (!address_equal(&network, &address))
+	{
+		char addr_buf[INET6_ADDRSTRLEN], mask_buf[INET6_ADDRSTRLEN], network_buf[INET6_ADDRSTRLEN];
 
-		if (mask_bits == 0)
+		address_text(&address, addr_buf);
+		address_text(&network, network_buf);
+
+		if (ipv4)
 		{
-			mask_num.s_addr = htonl(0);
-		}
-		else if (mask_bits == 32)
-		{
-			mask_num.s_addr = htonl(0xFFFFFFFFU);
+			inet_ntop(AF_INET, mask.s6_addr + IPV4_START, mask_buf, sizeof(mask_buf));
+			cf_log(player, "CNF", "SITE", cmd, "Warning: %s with mask %s applies to the whole network %s. For this address only, use mask 255.255.255.255.", addr_buf, mask_buf, network_buf);
 		}
 		else
 		{
-			mask_num.s_addr = htonl(0xFFFFFFFFU << (32 - mask_bits));
+			cf_log(player, "CNF", "SITE", cmd, "Warning: %s/%ld applies to the whole network %s. For this address only, use /128.", addr_buf, bits, network_buf);
 		}
-
-		if ((addr_num.s_addr = _cf_sane_inet_addr(addr_txt)) == INADDR_NONE)
-		{
-			cf_log(player, "CNF", "SYNTX", cmd, "Malformed host address: %s", addr_txt);
-			return CF_Failure;
-		}
-	}
-
-	// The mask applies to this address too: say so when the rule covers more than what was typed
-	if ((addr_num.s_addr & ~mask_num.s_addr) != 0)
-	{
-		char addr_buf[INET_ADDRSTRLEN], mask_buf[INET_ADDRSTRLEN], network_buf[INET_ADDRSTRLEN];
-
-		inet_ntop(AF_INET, &addr_num, addr_buf, sizeof(addr_buf));
-		inet_ntop(AF_INET, &mask_num, mask_buf, sizeof(mask_buf));
-		addr_num.s_addr &= mask_num.s_addr;
-		inet_ntop(AF_INET, &addr_num, network_buf, sizeof(network_buf));
-		cf_log(player, "CNF", "SITE", cmd, "Warning: %s with mask %s applies to the whole network %s. For this address only, use mask 255.255.255.255.", addr_buf, mask_buf, network_buf);
 	}
 
 	head = *site_list;
@@ -494,8 +480,9 @@ CF_Result cf_site(int *vp, char *str, long extra, dbref player, char *cmd)
 		return CF_Failure;
 	}
 
-	site->address.s_addr = addr_num.s_addr;
-	site->mask.s_addr = mask_num.s_addr;
+	site->address = network;
+	site->mask = mask;
+	site->everybody = ipv4 && !memcmp(mask.s6_addr + IPV4_START, &(struct in_addr){0}, sizeof(struct in_addr));
 	site->flag = (long)extra;
 	site->next = NULL;
 

@@ -1453,11 +1453,12 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   guest_password                          guest_prefixes
   guest_suffixes                          guests_calias
   guests_channel                          hash_factor
-  info_text                               log
-  log_options                             malloc_logger
-  money_name_plural                       money_name_singular
-  mush_name                               mush_owner
-  mush_shortname                          output_block_size
+  info_text                               ipv6
+  log                                     log_options
+  malloc_logger                           money_name_plural
+  money_name_singular                     mush_name
+  mush_owner                              mush_shortname
+  output_block_size
   port                                    public_calias
   public_channel                          queue_active_chunk
   queue_idle_chunk                        queue_max_size
@@ -2557,6 +2558,21 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   See also: @destroy, check_interval, DESTROY_OK.
  
+& ipv6
+  Config parameter: ipv6 <yes/no>.  Default: no
+ 
+  With yes, the ports of the game accept IPv6 as well as IPv4. The new games
+  have it in their configuration. A change needs a complete stop of the game,
+  not only @restart.
+ 
+  Look at your site rules first: a rule for IPv4 addresses says nothing of
+  IPv6, so a game that only forbids IPv4 networks is open to IPv6. A home
+  usually has a whole IPv6 network of 64 bits: forbid 2001:db8:1:2::/64, not
+  only one address. The limits on the passwords count such a network as one
+  visitor.
+ 
+  See also: port, ssh_port, SITE LISTS.
+ 
 & kill_guarantee_cost
   Config parameter: kill_guarantee_cost <amount>.  Default: 100
   Specifies the amount of money you have to spend (ie. kill target = <amount>)
@@ -3155,7 +3171,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & port
   Config parameter: port <port>.  Default: 6250
   Specifies the IP port on which the game listens for new connections.
-  See also: ssh_port.
+  See also: ipv6, ssh_port.
 
 & postdump_message
   Config parameter: postdump_message <message>.  Default: blank
@@ -4029,6 +4045,11 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   OR
   IP Prefix - CIDR IP prefix notation ("slash notation"), specified as
               a.b.c.d/maskbits. See RFCs 1517-1520 for more information.
+              For IPv6, only this one: 2001:db8::/32, or 2001:db8::1/128
+              for a single address.
+ 
+  A rule for IPv4 addresses says nothing of IPv6, and the opposite. Only
+  0.0.0.0/0 is for everybody, IPv6 too. ::/0 is all of IPv6.
  
   Continued in 'wizhelp site lists2'.
 

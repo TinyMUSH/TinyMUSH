@@ -48,8 +48,17 @@ extern dbref get_programmer(dbref target);
 extern dbref find_connected_name(dbref player, char *name);
 extern dbref find_connected_ambiguous(dbref player, char *name);
 
+/* net_address.c */
+extern bool address_is_ipv4(const struct in6_addr *address);
+extern bool address_read(const char *text, struct in6_addr *address);
+extern void address_text(const struct in6_addr *address, char text[INET6_ADDRSTRLEN]);
+extern bool address_equal(const struct in6_addr *a, const struct in6_addr *b);
+extern struct in6_addr address_mask(const struct in6_addr *address, const struct in6_addr *mask);
+extern struct in6_addr address_prefix(int bits);
+extern struct in6_addr address_visitor(const struct in6_addr *address);
+
 /* net_dns.c */
-extern void bsd_dns_request(struct in_addr ip);
+extern void bsd_dns_request(const struct in6_addr *ip);
 extern void dns_ready(void);
 extern void dns_stopped(void);
 extern int dns_waiting(void);
@@ -134,7 +143,7 @@ extern void fd_watch_remove(int fd);
 extern void fd_watch_prepare(fd_set *input_set);
 extern void fd_watch_dispatch(fd_set *input_set);
 extern DESC *session_open(int fd, const char *addr, const SESSION_HANDLER *handler, void *data);
-extern DESC *session_open_from(int fd, const struct sockaddr_in *address, const SESSION_HANDLER *handler, void *data);
+extern DESC *session_open_from(int fd, const struct in6_addr *address, unsigned int port, const SESSION_HANDLER *handler, void *data);
 extern int session_site(DESC *d);
 extern void session_prompt(DESC *d, const char *text);
 extern void session_hide(DESC *d, bool hidden);
@@ -147,7 +156,7 @@ extern void session_close_all(int reason);
 extern bool session_keep(int fd, bool keep);
 
 /* net_site.c */
-extern int site_check(struct in_addr host, SITE *site_list);
+extern int site_check(const struct in6_addr *host, SITE *site_list);
 extern void list_siteinfo(dbref player);
 
 /* net_socket.c */

@@ -13,7 +13,6 @@
 #include "control.h"
 #include "messages.h"
 
-#include <arpa/inet.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <pthread.h>
@@ -25,16 +24,16 @@
 /** @brief Find a name, and send it. Empty: there is none */
 static void *find_name(void *data)
 {
-	struct sockaddr_in *address = data;
+	struct addrinfo *address = data;
 	char host[NI_MAXHOST] = "";
 
-	if (getnameinfo((struct sockaddr *)address, sizeof(*address), host, sizeof(host), NULL, 0, NI_NAMEREQD))
+	if (getnameinfo(address->ai_addr, address->ai_addrlen, host, sizeof(host), NULL, 0, NI_NAMEREQD))
 	{
 		*host = '\0';
 	}
 
 	control_send(VALUE_HOST, host);
-	free(address);
+	freeaddrinfo(address);
 	return NULL;
 }
 
@@ -48,13 +47,15 @@ static void receive(const char *name, char *value)
 		return;
 	}
 
-	struct sockaddr_in *address = allocate(sizeof(*address));
+	struct addrinfo *address = NULL, kind = {.ai_flags = AI_NUMERICHOST, .ai_socktype = SOCK_STREAM};
 
-	address->sin_family = AF_INET;
-
-	if (inet_pton(AF_INET, value, &address->sin_addr) != 1 || pthread_create(&thread, NULL, find_name, address))
+	if (getaddrinfo(value, NULL, &kind, &address) || pthread_create(&thread, NULL, find_name, address))
 	{
-		free(address);
+		if (address)
+		{
+			freeaddrinfo(address);
+		}
+
 		control_send(VALUE_HOST, "");
 		return;
 	}

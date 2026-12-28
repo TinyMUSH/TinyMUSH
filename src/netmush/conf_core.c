@@ -42,6 +42,7 @@ void cf_init(void)
 	mushconf.rng_seed = -1;
 	mushconf.port = 6250;
 	mushconf.ssh_port = 0;
+	mushconf.ipv6 = 0;
 	mushconf.slave_timeout = 60;
 	mushconf.conc_port = 6251;
 	mushconf.init_size = 1000;

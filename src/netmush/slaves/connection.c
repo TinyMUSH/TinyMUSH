@@ -499,9 +499,9 @@ static void accept_clients(void)
 {
 	for (int i = 0; i < ACCEPT_AT_ONCE && opening.client < 0; i++)
 	{
-		struct sockaddr_in address;
+		struct sockaddr_in6 address = {0}; /* Large enough for IPv4 */
 		socklen_t size = sizeof(address);
-		char name[INET_ADDRSTRLEN] = "";
+		char name[INET6_ADDRSTRLEN] = "";
 		int fd = accept(LISTENER_DESCRIPTOR, (struct sockaddr *)&address, &size), pair[2], room = LOCAL_BUFFER;
 
 		if (fd < 0)
@@ -527,9 +527,18 @@ static void accept_clients(void)
 			setsockopt(pair[end], SOL_SOCKET, SO_RCVBUF, &room, sizeof(room));
 		}
 
-		inet_ntop(AF_INET, &address.sin_addr, name, sizeof(name));
+		/* The game reads both ways to write an IPv4 address, ::ffff:1.2.3.4 is the one of a port for IPv6 */
+		if (address.sin6_family == AF_INET)
+		{
+			inet_ntop(AF_INET, &((struct sockaddr_in *)&address)->sin_addr, name, sizeof(name));
+		}
+		else
+		{
+			inet_ntop(AF_INET6, &address.sin6_addr, name, sizeof(name));
+		}
+
 		memset(opening.message, 0, sizeof(opening.message));
-		snprintf(opening.message, sizeof(opening.message), "%c%s %d", CONTROL_OPEN, name, ntohs(address.sin_port));
+		snprintf(opening.message, sizeof(opening.message), "%c%s %d", CONTROL_OPEN, name, ntohs(address.sin6_port));
 		opening.client = fd;
 		opening.game = pair[0];
 		opening.end = pair[1];
