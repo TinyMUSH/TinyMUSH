@@ -566,7 +566,7 @@ void programs_load(FILE *f)
 
 	telnet.version = version;
 
-	/* A server that has Telnet inside, before v4.0.0.1246, writes other numbers here, or nothing */
+	/* A server that has Telnet inside, before v4.0.0.1257, writes other numbers here, or nothing */
 	bool known = !strncmp(saved, TELNET_PROGRAM " ", sizeof(TELNET_PROGRAM));
 
 	if (known && (fscanf(f, "%d\n", &control) != 1 || fstat(control, &info) < 0 || !S_ISSOCK(info.st_mode)))

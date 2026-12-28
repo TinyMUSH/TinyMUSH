@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 28, 2026, for v4.0.0.1245.
+Last review: December 28, 2026, for v4.0.0.1257.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,13 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1257
+- **The connections have their own program, `mush-telnet`.** The game starts it, starts it again if it stops, and stops it: there is nothing to configure. It must be in the same directory as `netmush`, which the installation does.
+- **An upgrade now disconnects the players**, who can connect again at once. A `@restart` without a new version still keeps them, and no longer loses the line that a player is typing.
+- `@restart` lost the numeric addresses of the players. The rules on the sites were then wrong for them after a `LOGOUT`.
+- `benchmark()` could give a minimum above the average when a measure was 0.
+- The Docker image could not be built since v4.0.0.1245: `utf8proc` was missing.
 
 ### v4.0.0.1245
 - **UTF-8.** With the new parameter `charset utf-8`, players can type accents, other alphabets and emoji, also in their names and passwords. The configuration of a new game has it. **A game that you upgrade does not change**: add the line to its `netmush.conf` when you want it. The database needs no conversion, and passwords typed with accents before still work. See `wizhelp charset`.
