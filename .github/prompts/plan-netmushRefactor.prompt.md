@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 27, 2026, after v4.0.0.1208.
+Updated on December 28, 2026, after v4.0.0.1227.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -50,7 +50,7 @@ Updated on December 27, 2026, after v4.0.0.1208.
 - All of step 6: the reading of the whole source
 - After the steps: the passwords of `create`, `@password` and the guests are calculated in the thread of the logins, and the modules `mail`, `comsys` and `api` are read, as in step 6
 
-**In progress:** nothing. The six steps are finished.
+**In progress:** nothing. The first six steps are finished, and step 7 is not started.
 
 **Remaining:**
 
@@ -59,7 +59,7 @@ Updated on December 27, 2026, after v4.0.0.1208.
 | `db_sql` module, not updated for more than 15 years | a project of its own, later |
 | 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
 | `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change | only when there is a need |
-| Legacy and UTF-8 modes, with the character set named in the database | later |
+| Legacy and UTF-8 modes | analyzed, choices made, code not started: see [step 7](#step-7-utf-8) |
 | Native Windows version | dropped after a trial that passed the tests: the softcode was about three times slower than on Linux. On Windows, use WSL2 |
 
 ## Step 1: the files that mix several roles
@@ -181,7 +181,7 @@ Second step done (v4.0.0.1072, branch `feature/flatfile-format`, test `flatforma
 
 Third step done (v4.0.0.1075, branch `feature/dbconvert-modules`, test `dbconvertmodules`): `dbconvert --file` also writes the flatfiles of the modules, copied from their file in `db/`, next to the database.
 
-To do: TinyMUSH 4 will have a Legacy mode and a UTF-8 mode one day. The header already names the character set, but the LMDB or GDBM database does not yet.
+To do: TinyMUSH 4 will have a Legacy mode and a UTF-8 mode one day. The header already names the character set, but the LMDB or GDBM database does not yet. See [step 7](#step-7-utf-8).
 
 ## Found on the way, to fix separately
 
@@ -387,6 +387,51 @@ What the phases taught:
 - Add huge numbers to the random calls: `start + length` and `position + step` overflow.
 - A function that returns early must free what it read, such as the text of an attribute. The total of `@list raw_memory` before and after twenty calls shows what is lost.
 - `hashdelete()` frees the name of the entry: do not read this name after it.
+
+## Step 7: UTF-8
+
+Not started. Unlike the other steps, this one changes what players see. The analysis of December 28, 2026 read the code and tried UTF-8 texts on a copy of the game.
+
+### Choices
+
+1. **One code for both modes.** The functions give the same answers as today for ASCII texts. The Legacy mode only keeps the input limited to ASCII.
+2. **The library `utf8proc`** gives the case, the normalization, the widths and the limits of the characters. The functions of the system differ between Linux and macOS. The usual Linux distributions, Homebrew, MacPorts and FreeBSD have it. Old versions are still in use: choose the oldest one to support before the code.
+3. **A character is what the player sees**, not the number of codes or bytes that make it (a *grapheme cluster* in Unicode). `strlen()`, `mid()`, `left()`, `reverse()`, `pos()`, the `?` of the patterns and the others count this way, and none of them can cut a character. An `e` with a separate accent, a flag or an emoji made of several codes count for 1.
+4. **The names of players can have accents**, but not letters of several alphabets in one name: a Cyrillic letter can look like a Latin one.
+
+The width on the screen is another number: `日` is one character on two columns.
+
+### Today
+
+- The input only keeps ASCII, as in TinyMUSH 3, in `net_io.c` and in the `api` module. So the databases should be nearly all in ASCII, which is already valid UTF-8. Check it when a database is opened: a flatfile changed by hand can hold other bytes.
+- `strlen()` counts bytes, and `left()`, `mid()`, `reverse()` and a long `repeat()` cut characters. `ucstr()` leaves the accents in lower case, `sort()` puts them after `z`, and names cannot have them. `words()` and `edit()` already work.
+- The parser of the softcode has almost nothing to change. The names of commands, functions, flags and attributes stay in ASCII.
+
+### Work, in this order
+
+The input opens last, so that no broken text enters a database.
+
+1. **Prepare, with no visible change**
+   - Functions on characters: next character, case, comparison, width, with a fast path for ASCII.
+   - Buffers that end between two characters: `__xsafestrncpy()` and `__xsafestrcatchr()` in `core_alloc.c`, and the places that cut a text themselves. The sizes stay in bytes.
+   - Read the Telnet subnegotiations, needed by the option CHARSET (RFC 2066). Their content is taken today for text typed by the player: a small bug, to fix with its own test.
+2. **The texts**
+   - Colors: `ansi_map_states_colorstate()` keeps a color for each byte. `mid()`, `left()`, `right()`, `delete()`, `reverse()`, `after()` and `before()` depend on it.
+   - Other functions: `strlen()`, `pos()`, `lpos()`, `merge()`, `stripchars()`, `ucstr()`, `lcstr()`, `capstr()`, the sorts, the separators and the filling characters.
+   - The `?` and the case in `core_wildcard.c`, the comparisons without case, and the 8 calls of `pcre2_compile()`, with `PCRE2_UTF` and `PCRE2_UCP`. PCRE2 counts codes, not what the player sees: `.` can match a part of a character. Decide what to do.
+3. **The widths**: `ljust()`, `rjust()`, `center()`, `align()`, `columns()`, `table()`, `WHO`, the mail and the channels. `%-16s` counts bytes.
+4. **Open the game**
+   - A parameter for the mode, and the character set written in the database. The flatfiles already have the field, and the servers of today refuse a character set that they do not know.
+   - Input: check the UTF-8, also when a character is cut between two reads, normalize it (NFC), and let backspace remove a whole character.
+   - Output: a character set for each connection, and a replacement for what a client cannot show.
+   - The `api` module, the names of players and their index.
+   - Passwords: the accents typed until now were removed before the password was stored. Try again without them when the first try fails, or these players cannot log in.
+
+### Checks
+
+- Random commands in ASCII give the same answers on the old and the new server.
+- Random functions on UTF-8 texts, on the AddressSanitizer build: each answer is valid UTF-8, whatever the texts and the numbers.
+- The time of the softcode in ASCII does not change.
 
 ## Leave as it is, unless there is a need
 
