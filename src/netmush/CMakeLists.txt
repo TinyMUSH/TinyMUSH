@@ -31,7 +31,7 @@ set(NETMUSH_SOURCES
     object_attr_match.c object_costs.c object_flags.c object_lifecycle.c object_locate.c object_locks.c
     object_locks_parse.c object_locks_unparse.c object_match.c object_messages.c object_names.c object_notify.c
     object_powers.c object_utils.c
-    player_cache.c player_main.c
+    player_cache.c player_main.c player_sshkeys.c
     eval_gender.c eval_main.c eval_parse.c eval_regs.c eval_subst.c eval_tcache.c
     functions_external.c functions_helpers.c functions_iter.c functions_iter_apply.c functions_iter_compose.c
     functions_list.c functions_list_advanced.c functions_list_edit.c functions_list_filter.c

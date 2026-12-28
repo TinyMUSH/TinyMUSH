@@ -25,6 +25,7 @@
 
 #include <arpa/inet.h>
 #include <errno.h>
+#include <limits.h>
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <poll.h>
@@ -42,6 +43,7 @@
 #define MAX_MESSAGE 256			  /*!< A longer message of the game is dropped */
 #define LAST_TEXT_TIME 30		  /*!< Seconds that a client has to read its last text, once the game closed it */
 #define STOP_TIME 5				  /*!< The same, when the program stops */
+#define HOLD_TIME 50 /*!< Milliseconds to wait for the end of a line: the game sends its texts in blocks, which can cut one */
 #define FINISH_TIME 2 /*!< The same for a client that has to close the connection itself, once it has everything */
 #define FIRST_CLIENT 2			  /*!< Place of the first client in the list for poll() */
 #define ACCEPT_AT_ONCE 16		  /*!< New clients accepted before the others are served */
@@ -69,6 +71,15 @@ static time_t clock_now(void)
 
 	clock_gettime(CLOCK_MONOTONIC, &now);
 	return now.tv_sec;
+}
+
+/** @brief The same in milliseconds */
+static long clock_precise(void)
+{
+	struct timespec now;
+
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	return (long)now.tv_sec * 1000 + now.tv_nsec / 1000000;
 }
 
 /** @brief Memory filled with zeros. Without memory, the game starts this program again */
@@ -304,7 +315,10 @@ static size_t read_text(CLIENT *c, char *data, size_t size, bool more)
 		{
 			/* The last text: a character, or a letter and its accents, can come in two parts */
 			char *last = more ? strrchr(data, '\n') : NULL;
-			size_t kept = last ? (size_t)(end - last) - 1 : (utf8_mode && !c->game_ended) ? utf8_unfinished(data, end) : 0;
+			bool part = last || (more && protocol.whole_lines && length < CLIENT_READ);
+			size_t kept = last ? (size_t)(end - last) - 1 : part ? length : (utf8_mode && !c->game_ended) ? utf8_unfinished(data, end) : 0;
+
+			c->held = (part && kept && protocol.whole_lines) ? clock_precise() + HOLD_TIME : 0;
 
 			if (kept)
 			{
@@ -363,15 +377,53 @@ static size_t read_text(CLIENT *c, char *data, size_t size, bool more)
 	return 0;
 }
 
+/** @brief Give the text that waited for the end of its line, or for the other bytes of a character */
+static void use_text(CLIENT *c, const char *more, size_t size, bool part)
+{
+	size_t total = c->text_size + size, kept = 0;
+	long held = c->held;
+	char *data = allocate(total + 1);
+
+	if (c->text_size)
+	{
+		memcpy(data, c->text, c->text_size);
+	}
+
+	if (size)
+	{
+		memcpy(data + c->text_size, more, size);
+	}
+
+	free(c->text);
+	c->text = NULL;
+	c->held = 0;
+	kept = read_text(c, data, total, part);
+
+	/* A text without an end that grows slowly must not wait forever */
+	if (c->held && held && kept == total)
+	{
+		c->held = held;
+	}
+
+	c->text_size = c->game_ended ? 0 : kept;
+
+	if (c->text_size)
+	{
+		c->text = allocate(kept);
+		memcpy(c->text, data + total - kept, kept);
+	}
+
+	free(data);
+}
+
 /** @brief Read what the game sent for a client */
 static void read_game(CLIENT *c)
 {
-	char *data = allocate(c->text_size + CLIENT_READ + 1);
-	ssize_t got = read(c->game, data + c->text_size, CLIENT_READ);
+	static char data[CLIENT_READ];
+	ssize_t got = read(c->game, data, sizeof(data));
 
 	if (got < 0 && is_temporary(errno))
 	{
-		free(data);
 		return;
 	}
 
@@ -382,24 +434,7 @@ static void read_game(CLIENT *c)
 		c->game_ended = true;
 	}
 
-	if (c->text_size)
-	{
-		memcpy(data, c->text, c->text_size);
-	}
-
-	size_t size = c->text_size + (size_t)got, kept = read_text(c, data, size, got == CLIENT_READ);
-
-	free(c->text);
-	c->text = NULL;
-	c->text_size = c->game_ended ? 0 : kept;
-
-	if (c->text_size)
-	{
-		c->text = allocate(kept);
-		memcpy(c->text, data + size - kept, kept);
-	}
-
-	free(data);
+	use_text(c, data, (size_t)got, got == CLIENT_READ || (got && protocol.whole_lines));
 
 	if (c->game_ended)
 	{
@@ -602,6 +637,12 @@ static void serve(CLIENT *c, short client_events, short game_events, time_t now)
 	{
 		read_game(c);
 	}
+	else if (c->held && waiting(&c->to_client) < CLIENT_WAITING && clock_precise() >= c->held)
+	{
+		/* The game does not finish this line now */
+		use_text(c, NULL, 0, false);
+		game_events = POLLIN; /* There is something to send */
+	}
 
 	if (protocol.exchange)
 	{
@@ -701,6 +742,7 @@ static void main_loop(void)
 		size_t count = FIRST_CLIENT;
 		time_t now = clock_now();
 		bool wake = opening.client >= 0 || accept_at > now, again = false;
+		long hold = LONG_MAX;
 
 		if (room < FIRST_CLIENT + 2 * client_count)
 		{
@@ -718,9 +760,16 @@ static void main_loop(void)
 			list[count++] = wait_for(c->game, waiting(&c->to_client) < CLIENT_WAITING, waiting(&c->to_game));
 			wake |= c->deadline != 0;
 			again |= c->again && c->client >= 0 && !waiting(&c->to_game);
+
+			if (c->held && waiting(&c->to_client) < CLIENT_WAITING)
+			{
+				long left = c->held - clock_precise();
+
+				hold = (left < 0) ? 0 : (left < hold) ? left : hold;
+			}
 		}
 
-		if (poll(list, (nfds_t)count, again ? 0 : wake ? 1000 : -1) < 0 && errno != EINTR)
+		if (poll(list, (nfds_t)count, again ? 0 : hold < LONG_MAX ? (int)hold : wake ? 1000 : -1) < 0 && errno != EINTR)
 		{
 			break;
 		}

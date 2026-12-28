@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1269.
+Updated on December 28, 2026, after v4.0.0.1275.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -443,7 +443,7 @@ The input opens last, so that no broken text enters a database.
 
 ## Step 8: the connections
 
-Parts 1 to 4 are done. The goal is to accept SSH, and to take the protocols of the players out of the server. Each protocol has its own program, which the game starts:
+Parts 1 to 4 are done, and the public keys of part 5. The goal is to accept SSH, and to take the protocols of the players out of the server. Each protocol has its own program, which the game starts:
 
 ```
 players ── Telnet ──> mush-telnet ──┐
@@ -455,7 +455,7 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
 1. **One program for each protocol**, Telnet included, on the same principle. A flaw in a protocol or in its library then has no access to the memory of the game nor to its database, and the encryption does not slow the game.
 2. **The game starts its programs**, watches them, and starts them again if they stop.
 3. **An upgrade closes the connections.** Everybody connects again. So the game and its programs always have the same version, and the messages between them need no compatibility. A `@restart` without a new version keeps the players.
-4. **`ssh Name@game` logs in as this player.** The names `guest` and `new` lead to the login screen, so a player called `new` has to use this screen. Public keys come later.
+4. **`ssh Name@game` logs in as this player.** The names `guest` and `new` lead to the login screen, so a player called `new` has to use this screen.
 5. **Keep our Telnet decoder**, instead of `libtelnet`: that library seems archived since 2024, is not in Homebrew, and mostly does what our tested decoder already does.
 6. **The `api` module stays in the server.** Its operations run in the game, and it already has a local connection. A third program is only useful for an access from the network.
 
@@ -479,7 +479,7 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
 - **A control connection**, made by the game when it starts the program, and inherited. There is no file to protect, and no other program can connect. When it closes, the program stops: nothing stays behind, even after a `kill -9` of the game.
 - **One local connection for each player.** The program creates it, and gives its other end to the game through the control connection. It keeps a copy of this end until the game says that it has it: without it, macOS cuts some of them. The game then uses it as it uses a socket today, with the same limits.
 - **The game opens the port**, and the program inherits it. So a port already in use still prevents the start of the game, and new clients wait there while a program starts again.
-- **Messages** are lines of text with a type. To the game: opening with the address, name and password of an SSH login, line typed, character set, width of the screen, name and colors of the client, log. To the program: the text as it is, and messages that start with the byte 0, which no text has: character set, end of a prompt, hide or show what is typed, answer to a login. A text cut by a restart then never hides what follows.
+- **Messages** are lines of text with a type. To the game: opening with the address, name and password or public key of an SSH login, line typed, character set, width of the screen, name and colors of the client, log. To the program: the text as it is, and messages that start with the byte 0, which no text has: character set, end of a prompt, hide or show what is typed, answer to a login. A text cut by a restart then never hides what follows.
 - **Slow clients:** the program stops reading from the game when its client does not read. So `output_limit` keeps its meaning.
 - **`@restart`:** the new server inherits these connections, as it inherits the sockets today, and finds their numbers in the restart file. This file also describes the file of the program: if another one is installed, the server closes everything and starts it.
 - **After a crash**, the new server is a child of the old one, and the programs are no longer its children. It must find them by the connections that it inherited, never by their process numbers. When the handling of the crash hangs, all is closed, as today.
@@ -511,7 +511,13 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
    - New parameter `ssh_port`. Without it, the program does not start.
    - A text of the game does not cut the line that is typed: it is erased, then written again after.
    - `libssh` wants an answer to a password at once if we use its callbacks: until the login, we read its messages ourselves, to give time to the game.
-5. **Later**: public keys, access to the API from the network, IPv6.
+5. **Public keys for SSH: done** (v4.0.0.1275)
+   - `mush-ssh` checks that the client has the private key, the game tells if the public key is one of the player.
+   - The keys are in a hidden attribute, as the password. `@sshkey` shows them, `@sshkey/add <password>=<key>` and `@sshkey/remove <number>` change them.
+   - Adding a key needs the password, as `@password` does: neither an object nor somebody who finds a connected computer can add one.
+   - `@newpassword` removes the keys, `@password` only tells that they still work.
+   - `libssh` does not answer a client that offers a type of key that it does not know: this client waits until the time limit of the login.
+6. **Later**: access to the API from the network, IPv6.
 
 Each part has its branch and its pull request. No version between the start of part 2 and the end of its tests.
 

@@ -30,6 +30,11 @@ extern int QueueMax(dbref player);
 extern int Pennies(dbref obj);
 extern void s_Pennies(dbref obj, int howfew);
 
+/* player_sshkeys.c */
+extern int count_ssh_keys(dbref player);
+extern dbref find_ssh_key(char *name, const char *data);
+extern void do_sshkey(dbref player, dbref cause, int key, char *first, char *second);
+
 /* player_main.c */
 extern void record_login(dbref player, int isgood, char *ldate, char *lhost, char *lusername);
 extern char *hash_password(const char *password);
@@ -37,6 +42,8 @@ extern bool new_password_setting(char *setting, size_t size);
 extern bool is_password_hash(const char *stored);
 extern dbref connect_player(char *name, char *password, char *host, char *username, char *ip_addr);
 extern dbref create_player(char *name, char *password, dbref creator, int isrobot, int isguest);
+extern bool is_password(dbref player, char *password);
+extern void log_in_player(dbref player, char *ip_addr);
 extern void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpass);
 extern void do_last(dbref player, dbref cause, int key, char *who);
 extern int add_player_name(dbref player, char *name);

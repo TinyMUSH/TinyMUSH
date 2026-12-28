@@ -43,6 +43,8 @@ Tests:
     telnetoptions  size and name of the clients, end of the prompts
     hiddenlogin  cn and cnd, passwords that nobody shows
     ssh          logins with ssh, line editor, restarts, nothing else than the game
+    sshkeys      logins with a public key, and @sshkey
+    sshlines     texts that the game sends in pieces, while somebody types
     sshport      the parameter ssh_port, silent and random clients, a damaged key
     slowclient   a client that does not read its output
     programmessages  random messages between the game and its connection programs
@@ -2393,9 +2395,14 @@ def test_hidden_login(new_server, checks):
 class SSHClient(Client):
     """A real ssh client in a terminal. It has the functions of a Telnet client."""
 
-    def __init__(self, server, name, password=None, term="xterm-256color", size=(24, 80), options=()):  # pylint: disable=super-init-not-called
+    def __init__(self, server, name, password=None, term="xterm-256color", size=(24, 80), options=(), keys=()):  # pylint: disable=super-init-not-called
         command = ["ssh", "-F", "none", "-p", str(server.port + SSH_PORT), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
-                   "-o", "PubkeyAuthentication=no", "-o", "GlobalKnownHostsFile=/dev/null", *options, name + "@127.0.0.1"]
+                   "-o", f"PubkeyAuthentication={'yes' if keys else 'no'}", "-o", "IdentitiesOnly=yes", "-o", "GlobalKnownHostsFile=/dev/null", *options]
+
+        for key in keys:
+            command += ["-i", key]
+
+        command.append(name + "@127.0.0.1")
         self.pid, self.fd = pty.fork()
 
         if self.pid == 0:
@@ -2638,6 +2645,150 @@ def test_ssh(new_server, checks):
     checks.check("the program stops", wait_for(lambda: not connection_program(server, "mush-ssh")))
     text = "".join(read_file(os.path.join(logs, name)) for name in os.listdir(logs))
     checks.check("no password in the log", secret not in text and wrong not in text and secret[:4] not in text, str([line for line in text.split("\n") if "passe" in line][:3]))
+
+
+def test_ssh_keys(new_server, checks):
+    """Logins with a public key, and @sshkey."""
+    secret, other = "Mot2passe-long", "Autre3passe-long"
+    server = ssh_server(new_server, "retry_limit 3\nlog keyboard_commands\nlog all_commands")
+
+    if not server or not shutil.which("ssh-keygen"):
+        checks.check("skipped: no mush-ssh, or no ssh", True)
+        return
+
+    keys, lines = {}, {}
+
+    for name, options in (("ed25519", ("-t", "ed25519")), ("rsa", ("-t", "rsa", "-b", "4096")), ("p256", ("-t", "ecdsa", "-b", "256")), ("p521", ("-t", "ecdsa", "-b", "521")),
+                          ("unknown", ("-t", "ed25519")), ("weak", ("-t", "rsa", "-b", "1024"))):
+        keys[name] = os.path.join(server.dir, "key_" + name)
+        subprocess.run(["ssh-keygen", "-q", "-N", "", "-C", f"joe {name}", *options, "-f", keys[name]], check=True, timeout=TIMEOUT)
+        lines[name] = read_file(keys[name] + ".pub").strip()
+
+    wizard = god(server)
+    wizard.run(f"@pcreate Joe={secret}")
+    wizard.run(f"@pcreate Ann={secret}")
+    joe, ann = Client(server, ("Joe", secret)), Client(server, ("Ann", secret))
+
+    def says(client, command, expected, name=None):
+        found = client.run(command)
+        checks.check(name or command[:40], expected in found, repr(found[-300:]))
+        return found
+
+    def enters(player, *names, options=()):
+        """The name of the character that this key opens without a password, or None."""
+        client = SSHClient(server, player, options=("-o", "BatchMode=yes", *options), keys=[keys[name] for name in names])
+
+        try:
+            client.read_until(b"end of messages")
+            return re.search(r"\r\nname:(.*)\r\n", client.run("think name:[name(me)]")).group(1)
+        except (Failure, OSError):
+            return None
+        finally:
+            client.close()
+
+    says(joe, "@sshkey", "You have no SSH key.")
+    checks.check("no key: refused", enters("Joe", "ed25519") is None)
+
+    for number, name in enumerate(("ed25519", "rsa", "p256", "p521"), 1):
+        says(joe, f"@sshkey/add {secret}={lines[name]}", f"Key added: {number:2}. {lines[name].split()[0]} ...{lines[name].split()[1][-12:]} joe {name}", f"add {name}")
+
+    # What is refused
+    blob = lines["ed25519"].split()[1]
+    says(joe, f"@sshkey/add {secret}={lines['ed25519']}", "You already have this key.", "add twice")
+    says(joe, f"@sshkey/add {other}={lines['unknown']}", "Sorry.", "add with a wrong password")
+    says(joe, f"@sshkey/add {lines['unknown']}", "Sorry.", "add without a password")
+
+    for text in (lines["weak"], "ssh-ed25519", "", "ssh-ed25519 " + blob[:-4], "ssh-rsa " + blob, "ssh-dss " + blob, "ssh-ed25519 " + blob[:-1] + "=", "ssh-ed25519 " + blob + "AAAA", 'command="ls" ' + lines["unknown"],
+                 "-----BEGIN OPENSSH PRIVATE KEY-----", "ssh-ed25519 " + "A" * 7000, "ssh-ed25519 " + blob.replace(blob[30], "-"), "ssh-ed25519 " + blob.replace("C3Nz", "C3Ny", 1)):
+        says(joe, f"@sshkey/add {secret}={text}", "This is not a public key", f"refused: {text[:40]} ({len(text)})")
+
+    found = joe.run("@sshkey")
+    checks.check("list", [line[:3] for line in found.split("\r\n") if " ..." in line] == [" 1.", " 2.", " 3.", " 4."], repr(found))
+    checks.check("only my keys", "You have no SSH key." in ann.run("@sshkey"))
+
+    # Logins
+    for name in ("ed25519", "rsa", "p256", "p521"):
+        checks.check(f"login with {name}", enters("Joe", name) == "Joe")
+
+    checks.check("name in another case", enters("jOE", "ed25519") == "Joe")
+    checks.check("several keys, the last one is right", enters("Joe", "unknown", "weak", "p256") == "Joe")
+    checks.check("unknown key", enters("Joe", "unknown") is None)
+    checks.check("key of somebody else", enters("Ann", "ed25519") is None)
+    checks.check("no such player", enters("Nobody", "ed25519") is None)
+    checks.check("the login is written", "127.0.0.1" in wizard.run("think [get(*Joe/lastip)]"))
+    client = SSHClient(server, "Joe", secret, keys=[keys["unknown"]])
+    says(client, "think <[name(me)]>", "<Joe>", "then a password")
+    client.close()
+
+    # A public key is not a secret: showing it opens nothing
+    public = os.path.join(server.dir, "public_only")
+    write_file(public + ".pub", lines["ed25519"] + "\n")
+    keys["public"] = public + ".pub"
+    checks.check("without the private key", enters("Joe", "public") is None)
+
+    # Nobody sees the keys, nor the password
+    checks.check("hidden attribute", blob[-12:] not in wizard.run("examine *Joe") and "SSHKEY" not in wizard.run("think [lattr(*Joe)]").upper())
+    text = "".join(read_file(os.path.join(server.dir, "logs", name)) for name in os.listdir(os.path.join(server.dir, "logs")))
+    checks.check("no password in the log", "@sshkey/add" in text and secret not in text and other not in text)
+
+    # Changes of password
+    says(joe, f"@password {secret}={other}", "Your SSH keys still open your character", "@password keeps the keys, and says it")
+    checks.check("still opens", enters("Joe", "ed25519") == "Joe")
+
+    # They survive a restart
+    wizard.send("@restart")
+    wizard.read_until(b"Restart finished.")
+    checks.check("after a restart", enters("Joe", "rsa") == "Joe")
+
+    # Removal
+    says(joe, "@sshkey/remove 9", "Which key?")
+    says(joe, "@sshkey/remove", "Which key?")
+    says(joe, "@sshkey/remove 2", "Key removed:  2. ssh-rsa")
+    checks.check("removed", enters("Joe", "rsa") is None and enters("Joe", "p256") == "Joe" and enters("Joe", "p521") == "Joe")
+    says(wizard, f"@newpassword Joe={secret}", "The SSH keys of this player are removed.")
+    checks.check("@newpassword closes all", enters("Joe", "p256") is None and "You have no SSH key." in joe.run("@sshkey"))
+
+    # The limits
+    for number in range(11):
+        path = os.path.join(server.dir, f"many_{number}")
+        subprocess.run(["ssh-keygen", "-q", "-N", "", "-C", "é|\t" + "é" * 50, "-t", "ed25519", "-f", path], check=True, timeout=TIMEOUT)
+        found = joe.run(f"@sshkey/add {secret}=".encode() + read_file(path + ".pub").strip().encode()) if number else joe.run(f"@sshkey/add {secret}={lines['ed25519']}")
+        checks.check(f"key {number + 1}", ("too many keys" if number == 10 else f"Key added: {number + 1:2}.") in found, repr(found))
+
+    checks.check("a strange comment", enters("Joe", "ed25519") == "Joe" and joe.run("@sshkey").count(" ...") == 10)
+
+    # A login that is disabled
+    wizard.run("@disable logins")
+    checks.check("logins disabled", enters("Joe", "ed25519") is None)
+    wizard.run("@enable logins")
+    checks.check("enabled again", enters("Joe", "ed25519") == "Joe")
+
+
+def test_ssh_whole_lines(new_server, checks):
+    """The game sends its texts in blocks, which cut lines. The line that a player types must not come there."""
+    server = ssh_server(new_server, "output_block_size 128\noutput_limit 2000000")
+
+    if not server:
+        checks.check("skipped: no mush-ssh, or no ssh", True)
+        return
+
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Mot2passe-long")
+    joe = SSHClient(server, "Joe", "Mot2passe-long")
+    joe.run("think ready")
+    cut = []
+
+    for number in range(25):
+        joe.sock.sendall(b"think ha")
+        joe.read_until(b"think ha")
+        wizard.send("think [iter(lnum(100),pemit(*Joe,<##>[repeat(0123456789,400)]))]")
+        joe.sock.sendall(b"lf\n")
+        joe.send(f"think end {number}")
+        found = joe.read_until(f"\r\nend {number}\r\n".encode())
+        cut += [(number, n) for n in range(100) if not re.search(rb"(\r\n|\r\x1b\[J)<%d>(0123456789){400}\r\n" % n, found)]
+
+    checks.check("no text cut", not cut, str(cut[:10]))
+    joe.close()
 
 
 def test_ssh_port(new_server, checks):
@@ -9935,6 +10086,8 @@ TESTS = {
     "telnetoptions": test_telnet_options,
     "hiddenlogin": test_hidden_login,
     "ssh": test_ssh,
+    "sshkeys": test_ssh_keys,
+    "sshlines": test_ssh_whole_lines,
     "sshport": test_ssh_port,
     "connectionprogram": test_connection_program,
     "slowclient": test_slow_client,

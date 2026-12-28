@@ -4,7 +4,8 @@
  * @brief SSH: encryption, login, and the line editor that a Telnet client has and an SSH one does not
  * @version 4.0
  *
- * "ssh Name@game" logs in as this player: the game checks the password, with its usual limits.
+ * "ssh Name@game" logs in as this player: the game checks the password, with its usual limits, or knows
+ * the public key of the client. This program checks that the client has the private key.
  * The names "guest" and "new" lead to the login screen. A client only gets a session with the game:
  * no shell, no command, no file, no tunnel.
  *
@@ -37,6 +38,7 @@
 
 #define MAX_NAME 256	 /*!< Longest name of a player, with its end */
 #define MAX_PASSWORD 1024 /*!< Longest password, with its end */
+#define MAX_KEY 4096	 /*!< Longest public key in base64, with its end */
 #define MAX_REQUESTS 32	 /*!< Requests of authentication for each client: many first try all their keys */
 #define MAX_LAST_TEXT 256 /*!< Text that explains why the game closes the connection */
 #define MAX_WRITE 16384
@@ -75,7 +77,8 @@ typedef struct
 	STAGE stage;
 	int requests;		  /*!< Requests of authentication */
 	char name[MAX_NAME];  /*!< Name of the last request that had one: an answer to our question has none */
-	ssh_message question; /*!< Password that the game checks, or NULL */
+	ssh_message question; /*!< Password or key that the game checks, or NULL */
+	bool only_known;	  /*!< The client only asks if the game knows its key: a yes is not a login */
 	bool shell;			  /*!< The client is ready for the texts */
 	bool pty;			  /*!< Somebody types: show it. Without it, a program sends lines */
 	bool redraw;		  /*!< This terminal can erase its lines */
@@ -279,6 +282,37 @@ static bool ask_game(CLIENT *c, const char *name, const char *password)
 	return true;
 }
 
+/** @brief Ask the game about a public key. Returns false if the answer is no at once */
+static bool ask_key(CLIENT *c, const char *name, ssh_message request)
+{
+	SSH *s = (SSH *)c->state;
+	char *text = NULL, line[MAX_KEY + 1];
+	bool asked = false;
+
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations" /* As for the password */
+	enum ssh_publickey_state_e state = ssh_message_auth_publickey_state(request);
+	ssh_key key = ssh_message_auth_pubkey(request);
+#pragma GCC diagnostic pop
+
+	if ((state != SSH_PUBLICKEY_STATE_NONE && state != SSH_PUBLICKEY_STATE_VALID) || !key || !is_line(name, MAX_NAME))
+	{
+		return false;
+	}
+
+	if (ssh_pki_export_pubkey_base64(key, &text) == SSH_OK && is_line(text, MAX_KEY))
+	{
+		s->only_known = state != SSH_PUBLICKEY_STATE_VALID;
+		send_text_line(c, LINE_LOGIN, name);
+		snprintf(line, sizeof(line), "%c%s", s->only_known ? '0' : '1', text);
+		send_text_line(c, LINE_KEY, line);
+		asked = true;
+	}
+
+	ssh_string_free_char(text);
+	return asked;
+}
+
 /** @brief Answer a request before the login. Returns false to close the connection */
 static bool answer_request(CLIENT *c, ssh_message request)
 {
@@ -318,6 +352,10 @@ static bool answer_request(CLIENT *c, ssh_message request)
 #pragma GCC diagnostic pop
 		asked = name && ask_game(c, name, password);
 	}
+	else if (method == SSH_AUTH_METHOD_PUBLICKEY)
+	{
+		asked = name && ask_key(c, name, request);
+	}
 	else if (method == SSH_AUTH_METHOD_INTERACTIVE)
 	{
 		if (!ssh_message_auth_kbdint_is_response(request))
@@ -341,6 +379,7 @@ static bool answer_request(CLIENT *c, ssh_message request)
 
 	if (asked)
 	{
+		s->only_known = s->only_known && method == SSH_AUTH_METHOD_PUBLICKEY;
 		s->question = request;
 		return true;
 	}
@@ -372,7 +411,7 @@ static bool ssh_opened(CLIENT *c)
 	setsockopt(c->client, IPPROTO_TCP, TCP_NODELAY, &on, sizeof(on));
 	ssh_set_blocking(s->session, 0);
 	ssh_options_set(s->session, SSH_OPTIONS_COMPRESSION, "no");
-	ssh_set_auth_methods(s->session, SSH_AUTH_METHOD_PASSWORD | SSH_AUTH_METHOD_INTERACTIVE);
+	ssh_set_auth_methods(s->session, SSH_AUTH_METHOD_PASSWORD | SSH_AUTH_METHOD_INTERACTIVE | SSH_AUTH_METHOD_PUBLICKEY);
 	return true;
 }
 
@@ -721,7 +760,11 @@ static void ssh_message_of_game(CLIENT *c, char type, const char *content)
 	}
 	else if (type == MESSAGE_LOGIN && s->question)
 	{
-		if (*content == '1')
+		if (*content == '1' && s->only_known)
+		{
+			ssh_message_auth_reply_pk_ok_simple(s->question);
+		}
+		else if (*content == '1')
 		{
 			accept_login(c, s->question);
 		}
@@ -778,6 +821,7 @@ static void ssh_closed(CLIENT *c)
 
 const PROTOCOL protocol = {
 	.state_size = sizeof(SSH),
+	.whole_lines = true,
 	.start = ssh_start,
 	.opened = ssh_opened,
 	.exchange = ssh_exchange,

@@ -283,7 +283,7 @@ static int count_passwords(const char *word, size_t len)
 	{
 		void (*handler)() = cmdp->info.handler;
 
-		if (handler == (void (*)())do_password)
+		if (handler == (void (*)())do_password || handler == (void (*)())do_sshkey)
 		{
 			return 2;
 		}
@@ -292,7 +292,7 @@ static int count_passwords(const char *word, size_t len)
 	}
 
 	/* An added command may have taken the place of the one of the server */
-	if (!strcmp(name, "@password"))
+	if (!strcmp(name, "@password") || !strcmp(name, "@sshkey"))
 	{
 		return 2;
 	}

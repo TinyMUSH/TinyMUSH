@@ -273,6 +273,7 @@ ssh -p 6222 Name@your.game.address
 ```
 
 - The password is the one of the player in the game. Write `"Joe Smith"@your.game.address` for a name with a space.
+- With a public key, no password is needed: a player adds it once in the game, with `@sshkey/add <password>=<line of the .pub file>`. See `help @sshkey`.
 - The names `guest` and `new` lead to the login screen, to visit the game or to create a player.
 - SSH only gives access to the game: no command, no file, no tunnel. It has nothing to do with the accounts of the computer, nor with its own SSH server on port 22.
 - `WHO` shows an `S` to the wizards for the players who use SSH.

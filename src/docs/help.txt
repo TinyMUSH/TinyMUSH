@@ -521,7 +521,8 @@ Other:
 @colormap	@cron		@crondel	@crontab	@decompile
 @doing		@entrances	@find		@floaters	@last	
 @list		@listcommands	@listmotd	@password	@reference
-@search		@stats		@sweep		examine		inventory
+@search		@sshkey		@stats		@sweep		examine
+inventory
 kill		look		score		version		CHARSET
 DOING		IDLE		INFO		LOGOUT		OUTPUTPREFIX
 OUTPUTSUFFIX	PUEBLOCLIENT	QUIT		SESSION		WHO
@@ -3066,7 +3067,9 @@ See also: @emit, @oemit, @npemit, page
 & @password
   Command: @password <old password>=<new password>
  
-  This command changes your password.
+  This command changes your password. It does not remove your SSH keys.
+ 
+  See also: @sshkey.
 
 & @program
   Command: @program <player> = <object>/<attribute>[:<prefix>]
@@ -3322,6 +3325,31 @@ Example:
   (note that even having a Wizard flag is not sufficient).
  
   See 'help SQL2' for details and examples.
+ 
+& @sshkey
+  Command: @sshkey
+           @sshkey/add <password>=<public key>
+           @sshkey/remove <number>
+ 
+  With an SSH key, you can log in without typing your password, if the game
+  accepts SSH. This command shows your keys: their number, their type, their
+  last characters, and their comment. Nobody else can see them.
+ 
+  @sshkey/add adds one. <password> is the password of your character.
+  <public key> is the whole line of your public key file, whose name ends with
+  .pub. Never give the other file, the private key, to anybody. To make a key,
+  type 'ssh-keygen' on your computer.
+ 
+  @sshkey/remove removes the key with this number.
+ 
+  You can have 10 keys. The types are ed25519, ecdsa, rsa with at least 2048
+  bits, and those of the security keys (sk).
+ 
+  Example:
+    > @sshkey/add mypassword=ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA... me@home
+    Key added:  1. ssh-ed25519 ...q8Zr0dWmT2kA me@home
+ 
+  See also: @password.
  
 & @stats
   Command: @stats[/all] [<player>]

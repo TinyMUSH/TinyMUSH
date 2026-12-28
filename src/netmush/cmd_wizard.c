@@ -484,6 +484,14 @@ void do_newpassword(dbref player, dbref cause, int key, char *name, char *passwo
 	XFREE(new_hash);
 	notify_quiet(player, "Password changed.");
 	notify_check(victim, victim, MSG_PUP_ALWAYS | MSG_ME, "Your password has been changed by %s.", Name(player));
+
+	/* This command gives a character back to its player: nobody else must keep a way in */
+	if (count_ssh_keys(victim))
+	{
+		atr_clr(victim, A_SSHKEYS);
+		notify_quiet(player, "The SSH keys of this player are removed.");
+		notify_check(victim, victim, MSG_PUP_ALWAYS | MSG_ME, "Your SSH keys are removed.");
+	}
 }
 
 void do_boot(dbref player, dbref cause, int key, char *name)

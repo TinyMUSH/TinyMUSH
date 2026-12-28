@@ -562,51 +562,15 @@ static int check_pass(dbref player, const char *password, char **stored)
     return result;
 }
 
-/* ---------------------------------------------------------------------------
- * connect_player: Try to connect to an existing player.
+/**
+ * @brief Keep the time and the address of a login that is accepted, and give the salary of the day
  */
-
-dbref connect_player(char *name, char *password, char *host, char *username, char *ip_addr)
+void log_in_player(dbref player, char *ip_addr)
 {
-    dbref player, aowner;
-    int aflags, alen;
-    time_t tt;
-    char time_str[26], *player_last, *allowance;
-    struct tm tm_buf;
-    time(&tt);
-    localtime_r(&tt, &tm_buf);
-    strftime(time_str, sizeof(time_str), "%a %b %e %H:%M:%S %Y", &tm_buf);
-
-    if ((player = lookup_player(NOTHING, name, 0)) == NOTHING)
-    {
-        return NOTHING;
-    }
-
-    char *right = NULL;
-    int pass_result = check_pass(player, password, &right);
-    if (pass_result == 0)
-    {
-        record_login(player, 0, time_str, host, username);
-        return NOTHING;
-    }
-    
-    /* Automatically upgrade legacy password hashes to modern format */
-    if (pass_result == 2)
-    {
-        char *new_hash = hash_password(right);
-        if (new_hash)
-        {
-            atr_add_raw(player, A_PASS, new_hash);
-            XFREE(new_hash);
-            log_write(LOG_SECURITY, "PWD", "UPGRD", "Password hash upgraded for player #%d (%s)", player, Name(player));
-        }
-    }
-
-    erase_secret(right, strlen(right));
-    XFREE(right);
-
-    time(&tt);
-    char time_str2[26];
+    dbref aowner = NOTHING;
+    int aflags = 0, alen = 0;
+    time_t tt = time(NULL);
+    char time_str2[26], *player_last = NULL, *allowance = NULL;
     struct tm tm_buf2;
     localtime_r(&tt, &tm_buf2);
     strftime(time_str2, sizeof(time_str2), "%a %b %e %H:%M:%S %Y", &tm_buf2);
@@ -644,7 +608,51 @@ dbref connect_player(char *name, char *password, char *host, char *username, cha
     {
         atr_add_raw(player, A_LASTIP, ip_addr);
     }
+}
 
+/* ---------------------------------------------------------------------------
+ * connect_player: Try to connect to an existing player.
+ */
+
+dbref connect_player(char *name, char *password, char *host, char *username, char *ip_addr)
+{
+    dbref player;
+    time_t tt;
+    char time_str[26];
+    struct tm tm_buf;
+    time(&tt);
+    localtime_r(&tt, &tm_buf);
+    strftime(time_str, sizeof(time_str), "%a %b %e %H:%M:%S %Y", &tm_buf);
+
+    if ((player = lookup_player(NOTHING, name, 0)) == NOTHING)
+    {
+        return NOTHING;
+    }
+
+    char *right = NULL;
+    int pass_result = check_pass(player, password, &right);
+    if (pass_result == 0)
+    {
+        record_login(player, 0, time_str, host, username);
+        return NOTHING;
+    }
+    
+    /* Automatically upgrade legacy password hashes to modern format */
+    if (pass_result == 2)
+    {
+        char *new_hash = hash_password(right);
+        if (new_hash)
+        {
+            atr_add_raw(player, A_PASS, new_hash);
+            XFREE(new_hash);
+            log_write(LOG_SECURITY, "PWD", "UPGRD", "Password hash upgraded for player #%d (%s)", player, Name(player));
+        }
+    }
+
+    erase_secret(right, strlen(right));
+    XFREE(right);
+
+    log_in_player(player, ip_addr);
     return player;
 }
 
@@ -711,18 +719,27 @@ dbref create_player(char *name, char *password, dbref creator, int isrobot, int 
     return player;
 }
 
+/**
+ * @brief Check the password of a player who is connected. A player without a password has none to give
+ */
+bool is_password(dbref player, char *password)
+{
+    dbref aowner = NOTHING;
+    int aflags = 0, alen = 0;
+    char *target = atr_get(player, A_PASS, &aowner, &aflags, &alen);
+    bool right = *target && check_pass(player, password, NULL);
+
+    XFREE(target);
+    return right;
+}
+
 /* ---------------------------------------------------------------------------
  * do_password: Change the password for a player
  */
 
 void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpass)
 {
-    dbref aowner;
-    int aflags, alen;
-    char *target;
-    target = atr_get(player, A_PASS, &aowner, &aflags, &alen);
-
-    if (!*target || !check_pass(player, oldpass, NULL))
+    if (!is_password(player, oldpass))
     {
         notify(player, "Sorry.");
     }
@@ -741,14 +758,17 @@ void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpas
             atr_add_raw(player, A_PASS, new_hash);
             XFREE(new_hash);
             notify(player, "Password changed.");
+
+            if (count_ssh_keys(player))
+            {
+                notify(player, "Your SSH keys still open your character: \"@sshkey\" shows them.");
+            }
         }
         else
         {
             notify(player, "Password encryption failed.");
         }
     }
-
-    XFREE(target);
 }
 
 /* ---------------------------------------------------------------------------

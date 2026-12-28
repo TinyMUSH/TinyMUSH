@@ -312,6 +312,11 @@ static NAMETAB shutdown_sw[] = {
     {(char *)"abort", 1, CA_WIZARD, SHUTDN_COREDUMP},
     {NULL, 0, 0, 0}};
 
+static NAMETAB sshkey_sw[] = {
+    {(char *)"add", 1, CA_PUBLIC, SSHKEY_ADD},
+    {(char *)"remove", 1, CA_PUBLIC, SSHKEY_REMOVE},
+    {NULL, 0, 0, 0}};
+
 static NAMETAB stats_sw[] = {
     {(char *)"all", 1, CA_PUBLIC, STAT_ALL},
     {(char *)"me", 1, CA_PUBLIC, STAT_ME},
@@ -706,6 +711,7 @@ CMDENT command_table[] = {
     {(char *)"@search", NULL, CA_PUBLIC, SRCH_SEARCH, CS_ONE_ARG | CS_NOINTERP, NULL, NULL, NULL, {do_search}},
     {(char *)"@set", set_sw, CA_NO_SLAVE | CA_GBL_BUILD | CA_NO_GUEST, 0, CS_TWO_ARG, NULL, NULL, NULL, {do_set}},
     {(char *)"@shutdown", shutdown_sw, CA_WIZARD, 0, CS_ONE_ARG, NULL, NULL, NULL, {do_shutdown}},
+    {(char *)"@sshkey", sshkey_sw, CA_NO_GUEST | CA_PLAYER, 0, CS_TWO_ARG, NULL, NULL, NULL, {do_sshkey}},
     {(char *)"@stats", stats_sw, CA_PUBLIC, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_stats}},
     {(char *)"@startslave", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {bsd_dns_status_check}},
     {(char *)"@sweep", sweep_sw, CA_PUBLIC, 0, CS_ONE_ARG, NULL, NULL, NULL, {do_sweep}},
@@ -1239,6 +1245,7 @@ ATTR attr[] = {
     {"Htdesc", A_HTDESC, AF_DEFAULT | AF_VISUAL | AF_NOPROG, NULL},
     {"*Atrlist", A_LIST, AF_DARK | AF_NOPROG | AF_NOCMD | AF_INTERNAL, NULL},
     {"*Password", A_PASS, AF_DARK | AF_NOPROG | AF_NOCMD | AF_INTERNAL, NULL},
+    {"*Sshkeys", A_SSHKEYS, AF_DARK | AF_NOPROG | AF_NOCMD | AF_INTERNAL, NULL},
     {"*Money", A_MONEY, AF_DARK | AF_NOPROG | AF_NOCMD | AF_INTERNAL, NULL},
     {"*Invalid", A_TEMP, AF_DARK | AF_NOPROG | AF_NOCMD | AF_INTERNAL, NULL},
     {NULL, 0, 0, NULL}};
