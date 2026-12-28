@@ -94,7 +94,7 @@ The following are important changes in behavior between MUX and 3.0:
   you could manually set it on objects.
 
 - The WATCHER flag is now used to watch logins, rather than MONITOR.
-  The power to do this is now called Watch_Logsin, and it allows
+  The power to do this is now called Watch_Logins, and it allows
   you to set WATCHER on objects that you own (rather than on objects
   that you control).
 

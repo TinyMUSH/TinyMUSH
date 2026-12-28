@@ -1,10 +1,10 @@
 & help
  
-  Welcome to TinyMUSH 3.2's default news file.
+  Welcome to TinyMUSH 4.0's default news file.
  
   Here is some information which you might find useful:
  
-    Code		(last updated 2002/02/18)
+    Code            About the server
  
 & Code
  

@@ -753,7 +753,7 @@ in the object that you just entered.
                object. Shows the Owner, Exits, Next, and Contents fields of
                the object in numeric form only. Includes an attribute list.
  
-  See also: look, @decompile, VISUAL, ATTRIBUTE OWNERSHIP.
+  See also: look, @decompile, VISUAL, ATTRIBUTE OWNERS.
  
 & take
 & get
@@ -1249,7 +1249,7 @@ and the @oleave is shown to those in the object that you just left.
   
   'read' is the same as 'look'.
  
-  See also: @adesc, @describe, @odesc.
+  See also: @adescribe, @describe, @odescribe.
  
 & move
  
@@ -1423,7 +1423,7 @@ See 'help drop' and 'help goto'.
   results of each command.  This command is intended for use by external
   robot programs, and may be restricted to players whose ROBOT flag is set.
   The OUTPUTPREFIX command must be entered in all capitals.
-  See also; @robot, OUTPUTSUFFIX, ROBOT.
+  See also: @robot, OUTPUTSUFFIX, ROBOT.
 
 & OUTPUTSUFFIX
   Command: OUTPUTSUFFIX <string>
@@ -1431,7 +1431,7 @@ See 'help drop' and 'help goto'.
   of each command.  This command is intended for use by external robot
   programs, and may be restricted to players whose ROBOT flag is set.
   The OUTPUTSUFFIX command must be entered in all capitals.
-  See also; @robot, OUTPUTPREFIX, ROBOT.
+  See also: @robot, OUTPUTPREFIX, ROBOT.
 
 & page
  
@@ -1827,7 +1827,7 @@ Example:
   you own to yourself, and you may also @chown attributes that you own on
   objects owned by others to the owner of the object.
   
-  See also: @lock, @unlock, CHOWN_OK, ATTRIBUTE OWNERSHIP.
+  See also: @lock, @unlock, CHOWN_OK, ATTRIBUTE OWNERS.
  
 & @chzone
  
@@ -1953,7 +1953,7 @@ Example:
   or 10 coins, whichever is greater. The value of a thing is proportional
   to its cost, specifically, value=(cost/5)-1.  The value may not be greater
   than 100, values that would be greater than 100 are rounded down to 100.
-  See also: @destroy, TYPES OF OBJECTS.
+  See also: @destroy, OBJECT TYPES.
 
 & @cron
   Command: @cron <object>/<attribute> = <timestring>
@@ -2089,7 +2089,7 @@ Example:
   If you specify the /teleport switch, then you are @teleported to the
   room after it is created and any exits are opened.
  
-  See also: @destroy, @link, @open, LINKING, TYPES OF OBJECTS.
+  See also: @destroy, @link, @open, LINKING, OBJECT TYPES.
  
 & @colormap
   Command: @colormap <color to map from> = <color to map to>
@@ -2497,7 +2497,7 @@ See also: @femit, @fsay, say, @force
   specific players from linking to your LINK_OK locations, as simply locking
   against '*<playername>' does not lock out their puppets.
  
-  See also: @dig, @open, @unlink, @exitto, DROP-TOS, HOMES, LINKING.
+  See also: @dig, @open, @unlink, @exitto, HOMES, LINKING.
 
 & @list
   Command: @list [<option>]
@@ -2693,7 +2693,7 @@ Type 'help @lock locks' for a list of the different types of locks.
     > @lock men's room=sex:m*
     > @lock a-f=name:<g
     > @lock post office=email:*@*
-  See also: ATTRIBUTE OWNERSHIP, @lock evaluation.
+  See also: ATTRIBUTE OWNERS, @lock evaluation.
 
 & @lock evaluation
   Topic: EVALUATION LOCKS
@@ -2725,7 +2725,7 @@ Type 'help @lock locks' for a list of the different types of locks.
     > @lock divisible_by_five_club = checkdiv/0
     > &checkdiv divisible_by_five_club = [mod(mid(%#,2,20),5)]
     Only objects whose db-number is divisible by 5 may pass.
-  See also: @lock attributes.
+  See also: @lock attribute.
 
 & @lock indirect
   Topic: INDIRECT LOCKS
@@ -3229,7 +3229,7 @@ Example:
   available robot programs require.  This command costs 1000 coins.
   Note that some sites do not restrict OUTPUTSUFFIX and OUTPUTPREFIX to
   robots.
-  See also: OUTPUTPREFIX, OUTPUTSUFFIX, ROBOT, TYPES OF OBJECTS.
+  See also: OUTPUTPREFIX, OUTPUTSUFFIX, ROBOT, OBJECT TYPES.
 
 & @search
   Command: @search [<player>] [<class>=<restriction>[,<low>[,<high>]]]
@@ -3485,7 +3485,7 @@ See also: JUMP_OK, FIXED, home, @lock
   You must own the attribute to be unlocked, but you do not need to own the
   object.
  
-  See also: @chown, @lock, ATTRIBUTE OWNERSHIP.
+  See also: @chown, @lock, ATTRIBUTE OWNERS.
 
 & @verb
   Command: @verb[/<switches>] <victim>=<actor>,<what>,<def>,
@@ -3672,7 +3672,7 @@ See also: JUMP_OK, FIXED, home, @lock
   Sets the actions to be taken when <object> is looked at.
  
   Example: @adesc kitten = :rubs against %n's legs affectionately.
-  See also: look, @desc, @idesc, @odesc.
+  See also: look, @describe, @idesc, @odescribe.
 
 & @adisconnect
   Command: @adisconnect <object> = <command-list>
@@ -3742,7 +3742,7 @@ See also: JUMP_OK, FIXED, home, @lock
   through it, or when someone looks at a room and passes the room's lock.
  
   Example: @asucc kitten = :climbs up your sleeve and nuzzles your face.
-  See also: @osucc, @success, SUCCESS.
+  See also: @osuccess, @success, SUCCESS.
 
 & @aufail
   Command: @aufail <object> = <command-list>
@@ -4564,7 +4564,7 @@ Example: @sex me = female
   cannot kill in that location.  The HAVEN flag no longer blocks pages or
   @pemits, use @lock/page instead.
  
-  See also: @lock/page.
+  See also: @lock locks3.
 & KEY
   Flag: KEY (K)
   
@@ -4856,7 +4856,7 @@ Example: @sex me = female
   Caution: allowing others to use your objects as parents lets them read the
   attributes on the object (as well as any parents of the object).
 
-  See also: @lock/parent.
+  See also: @lock locks3.
  
 & ORPHAN
   Flag: ORPHAN(y)
@@ -5702,7 +5702,7 @@ Examples (assuming the player performing these actions is #1):
   enactor #1 - me #10 - caller #2
   You can't teleport out!
  
-See also: ENACTOR, SUBSTITUTION.
+See also: ENACTOR, SUBSTITUTIONS.
  
 & Exits
  
@@ -5750,7 +5750,7 @@ See also: @link, @open.
   lock fails).  You fail to use an exit when you cannot go through it
   (because it is unlinked or locked). You fail to use a room when you fail
   to look around (because it's locked).
-  See also: get, look, @afail, @fail, @lock, @ofail, STRINGS.
+  See also: get, look, @afail, @fail, @lock, @ofail.
 
 & FLAGS
   Topic: FLAGS
@@ -6274,7 +6274,7 @@ enclosed in a lit().
   @link command. A thing's home defaults to the room where it was created, if
   you control that room, or your home. You can link an exit to send players
   home with '@link <dir>=home'.  Drop-tos can also be set to 'home'.
-  See also: @link, DROP-TO, STICKY.
+  See also: @link, STICKY.
  
 & LINKING  
   Topic: LINKING
@@ -6706,7 +6706,7 @@ The list of loaded modules can be obtained via the 'version' command.
  
   Note: %<whatever> is equivalent to [v(<whatever>)], but is more efficient.
  
-  See also: CALLER, GENDER, V(), ANSI().
+  See also: CALLER, @sex, V(), ANSI().
  
 & SUCCESS
   Topic: SUCCESS
@@ -6909,7 +6909,7 @@ performed and the walk down the list stops.
   literally enclosed within angle-brackets. For instance, v(test) is
   equivalent to %=<test> (and to get(me/test), as well).
  
-  See also: GENDER, SUBSTITUTION, PARENT OBJECTS.
+  See also: @sex, SUBSTITUTIONS, PARENT OBJECTS.
  
 & wordpos()
   Function: wordpos(<string>, <charpos>[, <delim>)
@@ -7567,7 +7567,7 @@ performed and the walk down the list stops.
     You say, "-5.666667"
     > say fdiv(10,3.5)
     You say, "2.857143"
-  See also:   See also: add(), div(), mod(), mul(), round(), sub(), trunc().
+  See also: add(), div(), mod(), mul(), round(), sub(), trunc().
  
 & MOD()
   Function: mod(<integer1>,<integer2>)
@@ -15615,7 +15615,7 @@ Continued in 'help 3.0 upgrade mux2'.
   Databases imported from MUX have had this conversion done automatically.
  
 - The WATCHER flag is now used to watch logins, rather than MONITOR.
-  The power to do this is now called Watch_Logsin, and it allows
+  The power to do this is now called Watch_Logins, and it allows
   you to set WATCHER on objects that you own (rather than on objects
   that you control).
   Databases imported from MUX have had this conversion done automatically.

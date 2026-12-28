@@ -72,7 +72,7 @@ The parameters below go in `netmush.conf`. Restart the server after you change i
    'Werewolf', 'Vampire', 'Skeleton', or if you want guest names to be
    generated as combinations of words, i.e., 'RedAlien', 'RedVisitor'
    'BlueAlien', 'BlueVisitor', 'GreenAlien', 'GreenVisitor' (combinations
-   of 'Red', 'Blue', and 'Green', with 'Alien' and 'Visitor).
+   of 'Red', 'Blue', and 'Green', with 'Alien' and 'Visitor').
 
    The guest_basename conf parameter is used for the guest numbering
    scheme, so if you decide to just number your guests, they'll get

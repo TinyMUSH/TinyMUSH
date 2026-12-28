@@ -17,21 +17,7 @@ Thank you for your interest in contributing to TinyMUSH! This document provides 
 
 ## Code of Conduct
 
-This project is focused exclusively on the development, maintenance, and support of TinyMUSH. All interactions should be:
-
-- **Respectful and Constructive**: Treat all contributors with courtesy and professionalism
-- **Welcoming**: Help newcomers get started and answer questions patiently
-- **On-Topic**: Discussions must relate to TinyMUSH development, usage, or support
-- **Apolitical**: Politics, personal opinions, and unrelated social issues have no place in this project
-
-Keep discussions focused on:
-- Code contributions and technical decisions
-- Bug reports and feature requests
-- Documentation improvements
-- Installation and configuration help
-- Module development
-
-For topics unrelated to TinyMUSH development and usage, please use appropriate external platforms.
+Be respectful and constructive, help newcomers, and stay on the subject of TinyMUSH. The [Code of Conduct](CODE_OF_CONDUCT.md) gives the details.
 
 ## How to Contribute
 
@@ -44,7 +30,7 @@ Before creating a bug report:
 
 When filing a bug report, include:
 - **TinyMUSH version**: Output of the `version` command
-- **Operating system**: Distribution and version (e.g., Ubuntu 22.04, macOS 14)
+- **Operating system**: Distribution and version (such as Ubuntu 24.04 or macOS 15)
 - **Build configuration**: Debug or Release, any custom CMake flags
 - **Steps to reproduce**: Clear, numbered steps to reproduce the issue
 - **Expected behavior**: What should happen
@@ -55,8 +41,8 @@ When filing a bug report, include:
 **Example:**
 
 ```
-**TinyMUSH Version:** 4.0.0.901
-**OS:** Ubuntu 22.04 LTS
+**TinyMUSH Version:** 4.0.0.1217
+**OS:** Ubuntu 24.04 LTS
 **Build:** Debug build with default CMake options
 
 **Steps to Reproduce:**
@@ -84,7 +70,7 @@ Feature requests are welcome! Please:
 
 **Do NOT report security vulnerabilities through public GitHub issues.**
 
-See [SECURITY.md](SECURITY.md) for responsible disclosure procedures.
+[SECURITY.md](SECURITY.md#reporting-a-vulnerability) explains how to report them.
 
 ## Development Setup
 
@@ -267,52 +253,18 @@ For a change in memory management or in the network code, also run the server te
 
 ## Pull Request Process
 
-### Before Submitting
+1. Start from an up-to-date `master`, in a branch of your own:
 
-1. **Update from upstream:**
    ```bash
    git fetch upstream
-   git rebase upstream/master
+   git checkout -b fix/my-subject upstream/master
    ```
 
-2. **Run tests:**
-   ```bash
-   python3 scripts/server_tests.py game
-   python3 scripts/server_tests.py game --only regression
-   ```
-
-3. **Update the documentation**, and add the bugs that you fix to [KNOWN_BUGS.md](KNOWN_BUGS.md)
-
-### Creating the Pull Request
-
-1. **Create a feature branch:**
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-
-2. **Make your changes** following code guidelines
-
-3. **Commit with clear messages:**
-   ```bash
-   git commit -m "Brief description
-
-   What changed and why.
-   Reference any related issues.
-
-   Fixes #123"
-   ```
-
-4. **Push to your fork:**
-   ```bash
-   git push origin feature/your-feature-name
-   ```
-
-5. **Open pull request** on GitHub with:
-   - Clear title describing the change
-   - Detailed description of what and why
-   - Reference to related issues
-   - Testing performed
-   - Any breaking changes or migration notes
+2. Make your changes, with their tests.
+3. [Run all the tests](#running-tests).
+4. Update the documentation: the help in `src/docs/`, and [KNOWN_BUGS.md](KNOWN_BUGS.md) for a bug that you fix.
+5. Commit. Say what changed and why, and name the issue if there is one: `Fixes #123`.
+6. Push the branch to your fork with `git push origin fix/my-subject`, then open the pull request on GitHub. Describe the change, what you tested, and what the owners of a game must do, if anything.
 
 ### Review Process
 
@@ -333,7 +285,7 @@ The [skeleton module](src/modules/skeleton/README.md) is there to be copied. The
 
 ## License
 
-By contributing to TinyMUSH, you agree that your contributions will be licensed under the Artistic License 2.0. See [COPYING.md](COPYING.md) for details.
+By contributing to TinyMUSH, you agree that your contributions will be licensed under the Artistic License. See [COPYING.md](COPYING.md) for details.
 
 ---
 

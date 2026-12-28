@@ -439,6 +439,8 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed Before v4.0.0.530
 
+The source files have the names that they had then.
+
 ### `@shutdown` without a database dump
 - **Fixed:** January 2, 2026
 - **Scope:** `do_shutdown()` in `src/netmush/game.c`
