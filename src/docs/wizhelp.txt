@@ -114,7 +114,7 @@
   Command: wizhelp <topic>
   Displays information from the wizard help file.  The information is
   typically of use only to wizards and/or the game maintainer.
-  See also: the source code.
+  See also: help, qhelp.
  
 & @addcommand
  
@@ -699,7 +699,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & @list attributes
   Command: @list attributes
   Lists the attributes that are visible or settable by you.
-  See also: @list attr_access, @list permissions.
+  See also: @list attr_permissions, @list permissions.
 
 & @list bad_names
   Command: @list bad_names
@@ -726,7 +726,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Lists the internal commands that you may execute.  This command does not
   list the attribute-setting commands that you may use (like @va or @ahear),
   and does not list exits in your current room or $-commands on objects.
-  See also: @list attr_access, @list attributes, @list permissions.
+  See also: @list attr_permissions, @list attributes,
+            @list permissions.
 
 & @list config_permissions
   Command: @list config_permissions
@@ -811,7 +812,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
                      to connect.
  
   See also: @dbck, @disable, @enable, @kick, @list permissions, @purge,
-            @timewarp, checkpoint, conn_timeout, dump_interval, dump_offset,
+            @timewarp, conn_timeout, dump_interval, dump_offset,
             idle_interval, idle_timeout.
 
 & @list hashstats
@@ -1081,7 +1082,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
      /set    - (default) Set the marker on the selected objects.
      /clear  - Clear the marker on the selected objects.
  
-  See also: @apply_marked, @@mark_all, SEARCH CRITERIA.
+  See also: @apply_marked, @mark_all, SEARCH CRITERIA.
 
 & @mark_all
   Command: @mark_all[/<switches>]
@@ -1166,9 +1167,10 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   Reads the commonly-used text files and helpfile indexes into an internal
   cache, destroying the prior contents of the cache. Use this command
-  whenever you change one of the text files; remember that you need to 
-  externally re-index helpfiles when they are changed, before doing a
-  @readcache.
+  whenever you change one of the text files.
+ 
+  If you change a helpfile, use @restart instead: only this makes its
+  index again.
  
 & @restart
   Command: @restart
@@ -1653,7 +1655,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   some obscene names as well.
 
 & badsite_file
-  Config parameter: badsite_file <path>.  Default: text/badsite.txt
+  Config parameter: badsite_file <path>.  Default: docs/badsite.txt
   Specifies the name of the file that is sent to new net connections from
   sites that have been blocked from accessing the server.  The connection
   is closed immediately after the file is sent.
@@ -1818,7 +1820,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   connecting to a character before being automatically disconnected.
 
 & connect_file
-  Config parameter: connect_file <path>.  Default: text/connect.txt
+  Config parameter: connect_file <path>.  Default: docs/connect.txt
   Specifies the name of the file that a user sees immediately after connecting
   to the MUSH if registration is not enabled.  This file normally contains
   help on how to connect to or create a character, as well as the WHO and QUIT
@@ -1826,7 +1828,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   See also: connect_reg_file
 
 & connect_reg_file
-  Config parameter: connect_reg_file <path>.  Default: text/connect_reg.txt
+  Config parameter: connect_reg_file <path>.  Default: docs/register.txt
   Specifies the name of the file that a user sees immediately after connecting
   to the MUSH if registration is enabled.  This file normally contains
   help on how to get a character (usually by sending e-mail to one of the
@@ -1911,7 +1913,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   See also: help_quick, help_users, raw_helpfile, text_home.
  
 & html_connect_file
-  Config parameter: html_connect_file <path>.  Default: text/htmlconn.txt
+  Config parameter: html_connect_file <path>.  Default: docs/htmlconn.txt
   Specifies the name of the file that a user sees when a PUEBLOCLIENT
   command is issued. Typically this is a file similar to connect_file,
   with HTML formatting.
@@ -1974,7 +1976,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   changed while the MUSH is running.
  
 & down_file
-  Config parameter: down_file <pathname>.  Default: text/down.txt
+  Config parameter: down_file <pathname>.  Default: docs/down.txt
   Specifies the name of the file that is displayed when players attempt to
   connect to a non-wizard character when logins are disabled.
   See also: @disable, down_motd_message.
@@ -1984,7 +1986,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Sets the message that is displayed when a player attempts to connect to a
   non-wizard character when logins are disabled.  This message is displayed
   in addition to the contents of the down.txt file.
-  See also: @disable, down_motd_file.
+  See also: @disable, down_motd_message.
 
 & dump_interval
   Config parameter: dump_interval <amount>.  Default: 3600
@@ -2186,7 +2188,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   See also: notify_recursion_limit, PARAM LIMITS.
 
 & full_file
-  Config parameter: down_file <pathname>.  Default: text/full.txt
+  Config parameter: full_file <pathname>.  Default: docs/full.txt
  
   Specifies the name of the file that is displayed when players attempt to
   connect to a non-wizard character when the number of connected players
@@ -2345,7 +2347,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   See also: guest_basename, guest_char_num, guest_nuker, number_guests.
  
 & guest_file
-  Config parameter: guest_file <path>.  Default: text/guest.txt.
+  Config parameter: guest_file <path>.  Default: docs/guest.txt.
   Specifies the file that is to be shown to people connecting to the
   guest character in place of the motd file.
   See also: guest_char_num.
@@ -2380,18 +2382,15 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Specifies the command to use to access an indexed helpfile, and the
   path to the file and its index (the .txt and .indx files).
  
-  For example, the equivalent of 'helpfile help text/help',
-  'helpfile wizhelp text/wizhelp', and 'helpfile news text/news'
-  is automatically performed when the game is restarted. This creates
-  three commands, 'help', 'wizhelp', and 'news', which read the files
-  'text/help.txt', 'text/wizhelp.txt' and 'text/news.txt' respectively,
-  and are indexed by 'text/help.indx', 'text/wizhelp.indx', and
-  'text/news.indx'. The 'wizhelp' command is further restricted to
-  wizards, using the equivalent of 'access wizhelp wizard'.
+  The server always creates the commands 'help', 'wizhelp' and 'qhelp',
+  which read 'docs/help.txt', 'docs/wizhelp.txt' and 'docs/qhelp.txt'.
+  Only wizards can use 'wizhelp'. The .indx files are made from the .txt
+  files when the server starts or restarts.
  
   You may, using this command, configure however many help-like files
-  you would like. Aside from help and wizhelp, all text within these
-  files is evaluated (so ANSI substitutions and the like work).
+  you would like. The text within these files is evaluated (so ANSI
+  substitutions and the like work). To show a text as it is written, use
+  raw_helpfile.
  
   Continued in 'wizhelp helpfile2'.
  
@@ -2404,10 +2403,10 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   More examples:
  
   To make your +help external to the game, use the following:
-	helpfile +help text/plushelp
+	helpfile +help plushelp
  
   To make a wizards-only news file, use the following:
-	helpfile wiznews text/wiznews
+	helpfile wiznews wiznews
 	access wiznews wizard
  
   To change the path to your help file (to, say, the game directory):
@@ -2488,7 +2487,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   to have a 100% chance of killing them (assuming there are no other factors,
   such as the victim being immortal or in a HAVEN room, etc).  The chance of
   a successful kill is <amount spent> / <kill_guarantee_cost>.
-  See also: kill, kill_max_cost, kill_min_cost, HAVEN, IMMORTAL, KILLING.
+  See also: kill, kill_max_cost, kill_min_cost, HAVEN, IMMORTAL.
 
 & kill_max_cost
   Config parameter: kill_max_cost <amount>.  Default: 100
@@ -2497,15 +2496,13 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   success.  Setting this parameter to less than the kill_guarantee_cost
   parameter prevents 'automatic kills', as the kill will always have a chance
   of failing.
-  See also: kill, kill_guarantee_cost, kill_min_cost, HAVEN, IMMORTAL,
-            KILLING.
+  See also: kill, kill_guarantee_cost, kill_min_cost, HAVEN, IMMORTAL.
 
 & kill_min_cost
   Config parameter: kill_min_cost <amount>.  Default: 10
   Specifies the minimum (and default) cost for attempting to kill someone or
   something.
-  See also: kill, kill_guarantee_cost, kill_max_cost, HAVEN, IMMORTAL,
-            KILLING.
+  See also: kill, kill_guarantee_cost, kill_max_cost, HAVEN, IMMORTAL.
 
 & lag_check
   Config parameter: lag_check <yes/no>.  Default: Yes
@@ -2793,7 +2790,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   to have this parameter, and exit_calls_move, both set to Yes.
  
 & motd_file
-  Config parameter: motd_file <pathname>.  Default: text/motd.txt
+  Config parameter: motd_file <pathname>.  Default: docs/motd.txt
   Specifies the name of the file to be shown to players immediately after they
   connect to their characters.
   See also: @readcache, newuser_file, motd_message.
@@ -2833,7 +2830,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   See also: mush_name.
  
 & newuser_file
-  Config parameter: newuser_file <filename>.  Default: text/newuser.txt
+  Config parameter: newuser_file <filename>.  Default: docs/newuser.txt
   Specifies the file to be shown to new players immediately after they
   create their characters, in place of the MOTD file.  This file should
   contain information about the basic commands and how to get help.
@@ -3184,7 +3181,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   See also: whisper.
 
 & quit_file
-  Config parameter: quit_file <filename>.  Default: text/quit.txt
+  Config parameter: quit_file <filename>.  Default: docs/quit.txt
   Specifies the name of the file that is displayed to users after they QUIT
   but before the network connection is closed.
   See also: QUIT, @readcache.
@@ -3229,7 +3226,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
 & register_create_file
   Config parameter: register_create_file <filename>.
-  Default: text/create_reg.txt
+  Default: docs/create_reg.txt
  
   Specifies the name of the file that is shown to players who attempt to
   create a new character when registration is in force from their site.
@@ -3334,7 +3331,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   The inverse formula is used to determine how much the owner receives when
   @destroying an object.
-  See also: @create, @destroy, SACRIFICING, sacrifice_factor.
+  See also: @create, @destroy, sacrifice_factor.
 
 & sacrifice_factor
   Config parameter: sacrifice_factor <amount>.  Default 5.
@@ -3345,7 +3342,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   The inverse formula is used to determine how much the owner receives when
   @destroying an object.
-  See also: @create, @destroy, SACRIFICING, sacrifice_adjust.
+  See also: @create, @destroy, sacrifice_adjust.
 
 & safer_passwords
   Config parameter: safer_passwords <yes/no>.  Default: No
@@ -3391,7 +3388,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Config parameter: search_cost <amount>.  Default: 100
   Specifies how much commands that scan the entire database (such as @find,
   @search, and stats with a playername) cost.
-  See also: stats, @find, @search.
+  See also: @stats, @find, @search.
 
 & see_owned_dark
   Config parameters: see_owned_dark <yes/no>.  Default: Yes
@@ -3672,7 +3669,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   increased.  Each command a user types in (commands executed by machines do
   not count) decreases that user's quota by 1, and the user's commands are
   only executed if the quota is greater than zero.
-  See also: command_quota_incr, command_quota_max.
+  See also: command_quota_increment, command_quota_max.
 
 & trace_output_limit
   Config parameter: trace_output_limit <amount>.  Default: 200
@@ -3771,7 +3768,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   whether or not it has a linklock.
  
 & wizard_motd_file
-  Config parameter: wizard_motd_file <path>.  Default: text/wizmotd.txt
+  Config parameter: wizard_motd_file <path>.  Default: docs/wizmotd.txt
   Specifies the name of the file that contains the wizard MOTD message that
   is displayed to wizards when they log in.  This message is displayed in
   addition to the wizard MOTD message that is set by the @motd/wiz command or
@@ -3838,7 +3835,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   See also: helpfile, badsite_file, connect_file, connect_reg_file,
             down_file, guest_file, motd_file, newuser_file, quit_file,
-	    register_create_file, wizard_help_file, wizard_motd_file.
+            register_create_file, wizard_motd_file.
  
 & INHERITANCE
   Topic: INHERITANCE
