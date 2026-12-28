@@ -37,6 +37,7 @@ typedef struct client
 	BUFFER to_game;		   /*!< Lines for the game */
 	char *text;			   /*!< Text of the game that is not complete, or NULL */
 	size_t text_size;	   /*!< Its length */
+	long held;			   /*!< This text is only a part of a line: do not keep it after this time, in milliseconds. 0 if it is not */
 	unsigned int received; /*!< Bytes received since the last line */
 	unsigned int lost;	   /*!< Bytes lost since the last line */
 	time_t deadline;	   /*!< Closed at this time, or 0 */
@@ -50,6 +51,7 @@ typedef struct client
 typedef struct protocol
 {
 	size_t state_size;												 /*!< Size of the state of a client, which starts with zeros */
+	bool whole_lines;												 /*!< It shows what a client types: a text must not come in the middle of a line, unless the game waits there */
 	bool (*start)(const char *argument);							 /*!< Prepares the program, with the argument that the game gives. Can be NULL */
 	bool (*opened)(CLIENT *c);										 /*!< New client. Can be NULL */
 	void (*input)(CLIENT *c, const char *data, size_t size);		 /*!< Bytes from the client, CLIENT_READ at most. NULL if there is an exchange() */

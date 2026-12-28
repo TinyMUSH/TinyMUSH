@@ -821,6 +821,7 @@ static void ssh_closed(CLIENT *c)
 
 const PROTOCOL protocol = {
 	.state_size = sizeof(SSH),
+	.whole_lines = true,
 	.start = ssh_start,
 	.opened = ssh_opened,
 	.exchange = ssh_exchange,

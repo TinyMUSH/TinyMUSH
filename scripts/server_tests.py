@@ -44,6 +44,7 @@ Tests:
     hiddenlogin  cn and cnd, passwords that nobody shows
     ssh          logins with ssh, line editor, restarts, nothing else than the game
     sshkeys      logins with a public key, and @sshkey
+    sshlines     texts that the game sends in pieces, while somebody types
     sshport      the parameter ssh_port, silent and random clients, a damaged key
     slowclient   a client that does not read its output
     programmessages  random messages between the game and its connection programs
@@ -2761,6 +2762,33 @@ def test_ssh_keys(new_server, checks):
     checks.check("logins disabled", enters("Joe", "ed25519") is None)
     wizard.run("@enable logins")
     checks.check("enabled again", enters("Joe", "ed25519") == "Joe")
+
+
+def test_ssh_whole_lines(new_server, checks):
+    """The game sends its texts in blocks, which cut lines. The line that a player types must not come there."""
+    server = ssh_server(new_server, "output_block_size 128\noutput_limit 2000000")
+
+    if not server:
+        checks.check("skipped: no mush-ssh, or no ssh", True)
+        return
+
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Mot2passe-long")
+    joe = SSHClient(server, "Joe", "Mot2passe-long")
+    joe.run("think ready")
+    cut = []
+
+    for number in range(25):
+        joe.sock.sendall(b"think ha")
+        joe.read_until(b"think ha")
+        wizard.send("think [iter(lnum(100),pemit(*Joe,<##>[repeat(0123456789,400)]))]")
+        joe.sock.sendall(b"lf\n")
+        joe.send(f"think end {number}")
+        found = joe.read_until(f"\r\nend {number}\r\n".encode())
+        cut += [(number, n) for n in range(100) if not re.search(rb"(\r\n|\r\x1b\[J)<%d>(0123456789){400}\r\n" % n, found)]
+
+    checks.check("no text cut", not cut, str(cut[:10]))
+    joe.close()
 
 
 def test_ssh_port(new_server, checks):
@@ -10059,6 +10087,7 @@ TESTS = {
     "hiddenlogin": test_hidden_login,
     "ssh": test_ssh,
     "sshkeys": test_ssh_keys,
+    "sshlines": test_ssh_whole_lines,
     "sshport": test_ssh_port,
     "connectionprogram": test_connection_program,
     "slowclient": test_slow_client,
