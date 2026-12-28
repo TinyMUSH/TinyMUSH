@@ -768,7 +768,7 @@ void fun_benchmark(char *buff, char **bufc, dbref player, dbref caller, dbref ca
 
 		ut = ((et.tv_sec - bt.tv_sec) * 1000000) + (et.tv_usec - bt.tv_usec);
 
-		if ((ut < min) || (min == 0))
+		if ((i == 0) || (ut < min))
 		{
 			min = ut;
 		}

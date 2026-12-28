@@ -41,7 +41,7 @@ void handle_prog(DESC *d, char *message)
 
 	/*
 	 * Allow the player to pipe a command while in interactive mode.
-	 * * Use telnet protocol's GOAHEAD command to show prompt
+	 * * A prompt shows it
 	 */
 
 	if (*message == '|')
@@ -57,12 +57,11 @@ void handle_prog(DESC *d, char *message)
 			 */
 
 			/*
-			 * Use telnet protocol's GOAHEAD command to show prompt, make
-			 * sure that we haven't been issues an @quitprogram
+			 * Show the prompt, make sure that we haven't been issues an @quitprogram
 			 */
 			if (d->program_data != NULL)
 			{
-				queue_write(d, "> \377\371", 4);
+				session_prompt(d, "> ");
 			}
 		}
 
@@ -314,9 +313,6 @@ void do_prog(dbref player, dbref cause, int key, char *name, char *command)
 	for (d = (DESC *)nhashfind((int)doer, &mushstate.desc_htab); d && desc_count < 1000; d = d->hashnext, desc_count++)
 	{
 		d->program_data = program;
-		/*
-		 * Use telnet protocol's GOAHEAD command to show prompt
-		 */
-		queue_write(d, "> \377\371", 4);
+		session_prompt(d, "> ");
 	}
 }

@@ -322,10 +322,11 @@ The server calls `ready()` each time `fd` can be read. It makes the descriptor n
 
 ### Sessions
 
-A session is a connection of the game that belongs to a module. Logins, permissions, quotas, idle timeout, `WHO` and `@boot` work as they do for Telnet. The module only decides how to read the input and send the output:
+A session is a connection of the game. Telnet is one of its protocols, in `net_telnet.c`, and a module can add another. Logins, permissions, quotas, idle timeout, `WHO` and `@boot` are the same for all. The protocol only decides how to read the input and send the output:
 
 ```c
 DESC *session_open(int fd, const char *addr, const SESSION_HANDLER *handler, void *data);
+DESC *session_open_from(int fd, const struct sockaddr_in *address, const SESSION_HANDLER *handler, void *data);
 bool session_command(DESC *d, const char *command);
 bool session_write(DESC *d, const char *data, size_t len);
 void session_close(DESC *d, int reason);
@@ -334,6 +335,7 @@ void session_close(DESC *d, int reason);
 | Function | Effect |
 |----------|--------|
 | `session_open()` | Turns a connected socket into a session, logged out. The server closes the socket at the end. Returns NULL if it refuses: then you close it. |
+| `session_open_from()` | The same for a client that comes from the network, at this address. The rules on the sites apply to it: it also returns NULL if the address is forbidden. |
 | `session_command()` | Queues a line, as if the player typed it. The first one is usually `connect <name> <password>`. |
 | `session_write()` | Sends bytes to the client. If more than 4 MiB wait for the client, the session is closed. |
 | `session_close()` | Closes the session at the next turn of the main loop, so it is safe anywhere. `reason` is one of the `R_` constants, such as `R_QUIT`. |
@@ -348,6 +350,11 @@ The server calls the functions of the `SESSION_HANDLER`. Only `name`, `input` an
 | `command(d, command)` | Before the game runs a command of this session. Return true if your module did it itself. Use it with `session_command()` for operations that are not commands, so that they follow the same order, quota and limits. The softcode that you run can close the session: check `desc_is_active(d)` before you use `d` again. |
 | `flush(d)` | At each turn of the main loop, before it waits. Send here what `output()` kept, such as a prompt without end of line. |
 | `closed(d, reason)` | Last call. You can still write a goodbye. Free `d->session_data` here and set it to NULL: `output()` can be called once more. |
+| `encode(d, text)` | Before the text goes to `output()`, to write it in the character set of the client. Return the same text, or free it with `XFREE()` and return a new one. Without this member, the client gets UTF-8. |
+| `prompt(d, text)` | The game waits for an answer on the same line. Without this member, the text goes to `output()`. |
+| `charset(d, name)` | The command `CHARSET`. Change the character set, unless the name is empty, and return its name, or NULL if you do not know it. |
+
+The member `terminal` is true for a protocol that a person reads, such as Telnet: `LOGOUT` shows the login screen again, and a client that is too slow loses its oldest text instead of its connection. The server also keeps these connections during a restart, and only knows how to do it for Telnet: do not use it in a module.
 
 Your data is in `d->session_data`. A session does not survive `@restart`.
 

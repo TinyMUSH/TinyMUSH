@@ -358,13 +358,18 @@ static void logged_out_internal(DESC *d, int key, char *arg)
 		{
 			queue_rawstring(d, NULL, "This game only uses ASCII.\r\n");
 		}
-		else if (*arg && !bsd_io_set_charset(d, arg, strlen(arg)))
-		{
-			queue_rawstring(d, NULL, "The character sets are UTF-8, Latin-1 and ASCII.\r\n");
-		}
 		else
 		{
-			queue_rawstring(d, "Character set: %s\r\n", (d->flags & DS_LATIN1) ? "Latin-1" : (d->flags & DS_ASCII) ? "ASCII" : "UTF-8");
+			const char *name = d->handler->charset ? d->handler->charset(d, arg) : "UTF-8";
+
+			if (name)
+			{
+				queue_rawstring(d, "Character set: %s\r\n", name);
+			}
+			else
+			{
+				queue_rawstring(d, NULL, "The character sets are UTF-8, Latin-1 and ASCII.\r\n");
+			}
 		}
 		break;
 
@@ -686,7 +691,7 @@ void process_commands(void)
 				/*
 				 * ignore the IDLE psuedo-command
 				 */
-				if (d->handler && d->handler->command_begin)
+				if (d->handler->command_begin)
 				{
 					d->handler->command_begin(d);
 				}
@@ -720,7 +725,7 @@ void process_commands(void)
 				{
 					login_forget(d);
 
-					if (d->handler && d->handler->command_end)
+					if (d->handler->command_end)
 					{
 						d->handler->command_end(d);
 					}

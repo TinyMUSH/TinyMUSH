@@ -90,65 +90,8 @@ static int _bsd_socket_create(int port)
 	return sock_fd;
 }
 
-/**
- * @brief Set socket to non-blocking mode and configure linger options
- *
- * Configures a socket for non-blocking I/O operations, which is essential for
- * the event-driven main server loop. Also disables socket lingering to ensure
- * immediate closure when the socket is closed, preventing resource exhaustion
- * from accumulating TIME_WAIT connections.
- *
- * @param s The socket file descriptor to configure.
- *
- * @return void
- *
- * @note This function modifies socket options but does not return errors
- * @note Error handling: Logs failures but continues execution (graceful degradation)
- * @note Socket configuration: Uses fcntl() for non-blocking mode (FNDELAY or O_NDELAY)
- * @note Linger option: SO_LINGER set to disabled (immediate closure)
- * @note Portability: Supports both BSD (FNDELAY) and POSIX (O_NDELAY) variants
- * @note Performance: Essential for efficient event loop operation
- *
- * Configuration performed:
- * 1. Set non-blocking flag via fcntl() - supports both FNDELAY and O_NDELAY
- * 2. Disable SO_LINGER to prevent TIME_WAIT state accumulation
- */
-static inline void _bsd_socket_nonblocking_set(int s)
-{
-	struct linger ling;
-
-	/* Initialize linger structure to disable lingering */
-	ling.l_onoff = 0;
-	ling.l_linger = 0;
-
-#ifdef FNDELAY
-	/* BSD-style non-blocking flag */
-	if (fcntl(s, F_SETFL, FNDELAY) == -1)
-	{
-		log_perror("NET", "FAIL", "_make_nonblocking", "fcntl");
-	}
-#else
-	/* POSIX-style non-blocking flag */
-	if (fcntl(s, F_SETFL, O_NDELAY) == -1)
-	{
-		log_perror("NET", "FAIL", "_make_nonblocking", "fcntl");
-	}
-#endif
-
-	/* Disable lingering to ensure immediate socket closure */
-	if (setsockopt(s, SOL_SOCKET, SO_LINGER, (char *)&ling, sizeof(ling)) < 0)
-	{
-		log_perror("NET", "FAIL", "linger", "setsockopt");
-	}
-}
-
 /* Public exports for bsd_main.c and net_connection.c */
 int bsd_socket_create(int port)
 {
 	return _bsd_socket_create(port);
-}
-
-void bsd_socket_nonblocking_set(int s)
-{
-	_bsd_socket_nonblocking_set(s);
 }

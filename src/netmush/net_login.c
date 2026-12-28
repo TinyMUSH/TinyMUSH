@@ -790,7 +790,7 @@ int check_connect(DESC *d, char *msg)
 
 			if (d->program_data != NULL)
 			{
-				queue_write(d, "> \377\371", 4);
+				session_prompt(d, "> ");
 			}
 		}
 		else if (!(mushconf.control_flags & CF_LOGIN))

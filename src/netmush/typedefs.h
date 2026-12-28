@@ -618,7 +618,7 @@ typedef struct prog_data
 struct descriptor_data;
 
 /**
- * @brief Protocol of a session, given by a module to session_open()
+ * @brief Protocol of a connection: Telnet, or the one that a module gives to session_open()
  *
  * None of these functions may free the session: use session_close().
  */
@@ -632,6 +632,10 @@ typedef struct session_handler
     void (*command_end)(struct descriptor_data *d);                               /*!< After it, unless it closed the session, can be NULL */
     void (*flush)(struct descriptor_data *d);                                     /*!< Before the server waits, can be NULL */
     void (*closed)(struct descriptor_data *d, int reason);                        /*!< Last call: free session_data here, can be NULL */
+    char *(*encode)(struct descriptor_data *d, char *text);                       /*!< Text for the character set of the client. Returns the same, or releases it and returns another. NULL for UTF-8 */
+    void (*prompt)(struct descriptor_data *d, const char *text);                  /*!< Text that waits for an answer on the same line, NULL to send it as any text */
+    const char *(*charset)(struct descriptor_data *d, const char *name);          /*!< Changes the character set, unless the name is empty. Returns its name, or NULL if it does not know it. NULL for UTF-8 only */
+    bool terminal;                                                                /*!< Somebody reads it: it has the login screen, stays during a restart, and loses its oldest text if it is too slow */
 } SESSION_HANDLER;
 
 /** @brief Characters that a client can show */
@@ -657,11 +661,6 @@ typedef struct descriptor_data
     char *login_old_hash;   /*!< Its hash */
     char *login_new_password; /*!< New password, NULL if none was hashed */
     char *login_new_hash;   /*!< Its hash */
-    int negotiations; /*!< Telnet options that the client asked for */
-    int subnegotiation; /*!< Bytes read in a Telnet subnegotiation, 0 outside of one */
-    int telnet_size;  /*!< Bytes of a Telnet command that is not complete yet */
-    char telnet[2];   /*!< Its first bytes */
-    char telnet_data[256]; /*!< Start of the content of the subnegotiation */
     int command_count;
     int timeout;
     int host_info;
@@ -682,15 +681,13 @@ typedef struct descriptor_data
     int input_lost;
     CBLK *input_head;
     CBLK *input_tail;
-    CBLK *raw_input;
-    char *raw_input_at;
     time_t connected_at;
     time_t last_time;
     int quota;
     PROG *program_data;
     struct sockaddr_in address;
-    const SESSION_HANDLER *handler; /*!< Protocol of a module, NULL for Telnet */
-    void *session_data;             /*!< Data of this module */
+    const SESSION_HANDLER *handler; /*!< Protocol of the client */
+    void *session_data;             /*!< Data of this protocol */
     int close_reason;               /*!< Session to close by the main loop, 0 if not */
     struct descriptor_data *hashnext;
     struct descriptor_data *next;

@@ -38,6 +38,7 @@ Tests:
     rawmemory    @list raw_memory: its order and its totals
     signalinlog  a crash while the server writes its log
     logins       many wrong passwords, order of the commands during a login
+    addressrestart  rules of the sites, after @restart
     backspace    the two codes that erase a character
     twoconnections  commands of the login screen, with two connections
     utf8input    what players type in UTF-8 or Latin-1, names, passwords, flatfiles
@@ -2108,6 +2109,36 @@ def test_character_cuts(new_server, checks):
 
     client.close()
     server.stop()
+
+
+def test_address_restart(new_server, checks):
+    """The rules of the sites still apply to the connections that a restart kept."""
+    server = new_server("main")
+    client, joe, ann = players(server, "Joe", "Ann")
+
+    def leaves(player):
+        """Log out, from a site that is now forbidden: the server closes the connection."""
+        player.send("LOGOUT")
+
+        try:
+            player.read_until(b"connects you to an existing character", 2)
+            return False
+        except Failure as failure:
+            return "connection closed" in str(failure)
+
+    client.send("@restart")
+
+    for player in (client, joe, ann):
+        player.read_until(b"Restart finished.")
+
+    joe.send("LOGOUT")
+    joe.read_until(b"connects you to an existing character")
+    checks.check("allowed site", True)
+    client.run("@admin forbid_site=127.0.0.0 255.0.0.0")
+    checks.check("site forbidden after the restart", leaves(ann))
+    pid = server.pid()
+    client.send("@shutdown")
+    checks.check("stopped", wait_for(lambda: not is_running(pid)))
 
 
 def test_backspace(new_server, checks):
@@ -9057,6 +9088,7 @@ TESTS = {
     "rawmemory": test_raw_memory,
     "signalinlog": test_signal_in_log,
     "charactercuts": test_character_cuts,
+    "addressrestart": test_address_restart,
     "backspace": test_backspace,
     "twoconnections": test_two_connections,
     "utf8input": test_utf8_input,
