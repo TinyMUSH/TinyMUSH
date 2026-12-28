@@ -39,6 +39,7 @@
 void fun_secure(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *s = fargs[0], *escape_start = NULL;
+	size_t size = 0;
 
 	while (*s)
 	{
@@ -67,8 +68,10 @@ void fun_secure(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 			break;
 
 		default:
-			XSAFELBCHR(*s, buff, bufc);
-			break;
+			size = utf8_size(s);
+			XSAFESTRNCAT(buff, bufc, s, size, LBUF_SIZE);
+			s += size;
+			continue;
 		}
 
 		++s;
@@ -93,6 +96,7 @@ void fun_secure(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 void fun_escape(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *s = fargs[0], *d = NULL, *escape_start = NULL;
+	size_t size = 0;
 
 	if (!*s)
 	{
@@ -128,8 +132,10 @@ void fun_escape(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 			//[[fallthrough]];
 			__attribute__((fallthrough));
 		default:
-			XSAFELBCHR(*s, buff, bufc);
-			break;
+			size = utf8_size(s);
+			XSAFESTRNCAT(buff, bufc, s, size, LBUF_SIZE);
+			s += size;
+			continue;
 		}
 
 		++s;
@@ -154,6 +160,7 @@ void fun_escape(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 void fun_esc(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *s = fargs[0], *escape_start = NULL;
+	size_t size = 0;
 
 	if (!*s)
 	{
@@ -180,8 +187,10 @@ void fun_esc(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 			XSAFELBCHR(*s, buff, bufc);
 			break;
 		default:
-			XSAFELBCHR(*s, buff, bufc);
-			break;
+			size = utf8_size(s);
+			XSAFESTRNCAT(buff, bufc, s, size, LBUF_SIZE);
+			s += size;
+			continue;
 		}
 
 		++s;
@@ -204,7 +213,7 @@ void fun_esc(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 void fun_stripchars(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *s = NULL;
-	unsigned char stab[256];
+	size_t size = 0;
 	Delim osep;
 
 	if (!fargs[0] || !*fargs[0])
@@ -231,18 +240,14 @@ void fun_stripchars(char *buff, char **bufc, dbref player, dbref caller, dbref c
 		osep.str[0] = '\0';
 	}
 
-	XMEMSET(stab, 0, sizeof(stab));
-
-	for (s = fargs[1]; *s; s++)
+	/* Colors are not removed first: a color code is made of characters too */
+	for (s = fargs[0]; *s; s += size)
 	{
-		stab[(unsigned char)*s] = 1;
-	}
+		size = utf8_size(s);
 
-	for (s = fargs[0]; *s; s++)
-	{
-		if (stab[(unsigned char)*s] == 0)
+		if (!utf8_contains(fargs[1], s, size))
 		{
-			XSAFELBCHR(*s, buff, bufc);
+			XSAFESTRNCAT(buff, bufc, s, size, LBUF_SIZE);
 		}
 		else if (nfargs > 2)
 		{
@@ -363,20 +368,44 @@ void fun_scramble(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 
 	int len = ansi_map_states_colorstate(fargs[0], &states, &stripped);
 
-	// Each character moves with its color
-	for (int i = 0; i < len; i++)
-	{
-		int j = random_range(i, len - 1);
-		ColorState state = states[j];
-		char c = stripped[j];
+	/* The starts of the characters, in the order to write them */
+	int count = (int)utf8_count(stripped);
+	int *starts = XCALLOC(count + 1, sizeof(int), "starts");
 
-		states[j] = states[i];
-		stripped[j] = stripped[i];
-		states[i] = state;
-		stripped[i] = c;
+	for (int i = 0, start = 0; i < count; i++)
+	{
+		starts[i] = start;
+		start += (int)utf8_size(stripped + start);
 	}
 
-	emit_colored_range(stripped, states, 0, len, color_normal, color_normal, ColorTypeTrueColor, buff, bufc);
+	for (int i = 0; i < count; i++)
+	{
+		int j = random_range(i, count - 1);
+		int start = starts[j];
+
+		starts[j] = starts[i];
+		starts[i] = start;
+	}
+
+	/* Each character moves with its color */
+	ColorState *new_states = XCALLOC(len + 1, sizeof(ColorState), "new_states");
+	char *text = XMALLOC(len + 1, "text");
+	int end = 0;
+
+	for (int i = 0; i < count; i++)
+	{
+		size_t size = utf8_size(stripped + starts[i]);
+
+		XMEMCPY(text + end, stripped + starts[i], size);
+		XMEMCPY(new_states + end, states + starts[i], size * sizeof(ColorState));
+		end += (int)size;
+	}
+
+	text[end] = '\0';
+	emit_colored_range(text, new_states, 0, end, color_normal, color_normal, ColorTypeTrueColor, buff, bufc);
+	XFREE(starts);
+	XFREE(new_states);
+	XFREE(text);
 	XFREE(states);
 	XFREE(stripped);
 }

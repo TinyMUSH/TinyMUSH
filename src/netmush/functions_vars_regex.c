@@ -22,6 +22,12 @@
 #include <string.h>
 #include <pcre2.h>
 
+/** @brief Place after the code that starts here. At the end of the text, it is after this end */
+static int after_code(const char *text, int offset)
+{
+    return offset + (text[offset] ? (int)utf8_code_size(text + offset) : 1);
+}
+
 void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     pcre2_code *re;
@@ -37,7 +43,7 @@ void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref 
     case_option = Func_Mask(REG_CASELESS);
     all_option = Func_Mask(REG_MATCH_ALL);
 
-    re = pcre2_compile((PCRE2_SPTR)fargs[1], PCRE2_ZERO_TERMINATED, case_option, &errorcode, &erroroffset, NULL);
+    re = pcre2_compile((PCRE2_SPTR)fargs[1], PCRE2_ZERO_TERMINATED, case_option | regex_options(fargs[1], fargs[0]), &errorcode, &erroroffset, NULL);
     if (re == NULL)
     {
         /*
@@ -164,7 +170,7 @@ void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref 
                               * with PCRE_NOTEMPTY, then advance the starting offset if that
                               * fails.
                               */
-                             (((subpatterns = pcre2_match(re, (PCRE2_SPTR)fargs[0], len, match_offset, PCRE2_NOTEMPTY, match_data, NULL)) >= 0) || ((match_offset++ < len) && (subpatterns = pcre2_match(re, (PCRE2_SPTR)fargs[0], len, match_offset, 0, match_data, NULL)) >= 0))) ||
+                             (((subpatterns = pcre2_match(re, (PCRE2_SPTR)fargs[0], len, match_offset, PCRE2_NOTEMPTY, match_data, NULL)) >= 0) || ((match_offset = after_code(fargs[0], match_offset)) <= len && (subpatterns = pcre2_match(re, (PCRE2_SPTR)fargs[0], len, match_offset, 0, match_data, NULL)) >= 0))) ||
                             ((match_offset <= len) && (subpatterns = pcre2_match(re, (PCRE2_SPTR)fargs[0], len, match_offset, 0, match_data, NULL)) >= 0)));
 
     /*
@@ -236,7 +242,7 @@ void perform_regparse(char *buff, char **bufc, dbref player, dbref caller, dbref
     int subpatterns;
     case_option = Func_Mask(REG_CASELESS);
 
-    re = pcre2_compile((PCRE2_SPTR)fargs[1], PCRE2_ZERO_TERMINATED, case_option, &errorcode, &erroroffset, NULL);
+    re = pcre2_compile((PCRE2_SPTR)fargs[1], PCRE2_ZERO_TERMINATED, case_option | regex_options(fargs[1], fargs[0]), &errorcode, &erroroffset, NULL);
     if (re == NULL)
     {
         /*
@@ -343,7 +349,7 @@ void perform_regrab(char *buff, char **bufc, dbref player, dbref caller, dbref c
     s = trim_space_sep(fargs[0], &isep);
     bb_p = *bufc;
 
-    re = pcre2_compile((PCRE2_SPTR)fargs[1], PCRE2_ZERO_TERMINATED, case_option, &errorcode, &erroroffset, NULL);
+    re = pcre2_compile((PCRE2_SPTR)fargs[1], PCRE2_ZERO_TERMINATED, case_option | regex_options(fargs[1], fargs[0]), &errorcode, &erroroffset, NULL);
     if (re == NULL)
     {
         /*
@@ -423,7 +429,7 @@ void perform_regmatch(char *buff, char **bufc, dbref player, dbref caller, dbref
         return;
     }
 
-    re = pcre2_compile((PCRE2_SPTR)fargs[1], PCRE2_ZERO_TERMINATED, case_option, &errorcode, &erroroffset, NULL);
+    re = pcre2_compile((PCRE2_SPTR)fargs[1], PCRE2_ZERO_TERMINATED, case_option | regex_options(fargs[1], fargs[0]), &errorcode, &erroroffset, NULL);
     if (re == NULL)
     {
         /*
@@ -624,7 +630,7 @@ void fun_until(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
      * Make sure we have a valid regular expression.
      */
 
-    re = pcre2_compile((PCRE2_SPTR)fargs[lastn + 1], PCRE2_ZERO_TERMINATED, 0, &errorcode, &erroroffset, NULL);
+    re = pcre2_compile((PCRE2_SPTR)fargs[lastn + 1], PCRE2_ZERO_TERMINATED, regex_options(fargs[lastn + 1], NULL), &errorcode, &erroroffset, NULL);
     if (re == NULL)
     {
         /*
@@ -752,7 +758,7 @@ void perform_grep(char *buff, char **bufc, dbref player, dbref caller, dbref cau
     pcre2_match_data *match_data = NULL;
     int errorcode;
     PCRE2_SIZE erroroffset;
-    char *patbuf, *patc, *attrib, *p, *bb_p;
+    char *patbuf, *patc, *attrib, *p, *bb_p, *folded = NULL, *folded_pattern = NULL;
     int ca, aflags, alen;
     dbref thing, aowner, it;
     Delim osep;
@@ -803,16 +809,15 @@ void perform_grep(char *buff, char **bufc, dbref player, dbref caller, dbref cau
     case GREP_EXACT:
         if (caseless)
         {
-            for (p = fargs[2]; *p; p++)
-            {
-                *p = tolower(*p);
-            }
+            folded_pattern = XMALLOC(LBUF_SIZE * 2, "folded_pattern");
+            folded = XMALLOC(LBUF_SIZE * 2, "folded");
+            utf8_fold(fargs[2], folded_pattern, LBUF_SIZE * 2);
         }
 
         break;
 
     case GREP_REGEXP:
-        re = pcre2_compile((PCRE2_SPTR)fargs[2], PCRE2_ZERO_TERMINATED, caseless, &errorcode, &erroroffset, NULL);
+        re = pcre2_compile((PCRE2_SPTR)fargs[2], PCRE2_ZERO_TERMINATED, caseless | regex_options(fargs[2], NULL), &errorcode, &erroroffset, NULL);
         if (re == NULL)
         {
             PCRE2_UCHAR buffer[256];
@@ -844,15 +849,12 @@ void perform_grep(char *buff, char **bufc, dbref player, dbref caller, dbref cau
         {
             attrib = atr_get(thing, ca, &aowner, &aflags, &alen);
 
-            if ((grep_type == GREP_EXACT) && caseless)
+            if (folded)
             {
-                for (p = attrib; *p; p++)
-                {
-                    *p = tolower(*p);
-                }
+                utf8_fold(attrib, folded, LBUF_SIZE * 2);
             }
 
-            if (((grep_type == GREP_EXACT) && strstr(attrib, fargs[2])) || ((grep_type == GREP_WILD) && quick_wild(fargs[2], attrib)) || ((grep_type == GREP_REGEXP) && (pcre2_match(re, (PCRE2_SPTR)attrib, alen, 0, 0, match_data, NULL) >= 0)))
+            if (((grep_type == GREP_EXACT) && (folded ? strstr(folded, folded_pattern) : strstr(attrib, fargs[2]))) || ((grep_type == GREP_WILD) && quick_wild(fargs[2], attrib)) || ((grep_type == GREP_REGEXP) && (pcre2_match(re, (PCRE2_SPTR)attrib, alen, 0, 0, match_data, NULL) >= 0)))
             {
                 if (*bufc != bb_p)
                 {
@@ -868,6 +870,12 @@ void perform_grep(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 
     XFREE(patbuf);
     olist_pop();
+
+    if (folded)
+    {
+        XFREE(folded);
+        XFREE(folded_pattern);
+    }
 
     if (re)
     {

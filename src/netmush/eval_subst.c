@@ -472,6 +472,6 @@ void _eval_expand_percent(char **dstr, char *buff, char **bufc,
 
 	if (isupper(savec))
 	{
-		*savepos = toupper(*savepos);
+		utf8_capitalize(savepos, bufc, LBUF_SIZE - 1 - (*bufc - buff));
 	}
 }

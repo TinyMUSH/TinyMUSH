@@ -77,7 +77,7 @@ void fun_squish(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		return;
 	}
 
-	if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, &isep, 0))
+	if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, &isep, DELIM_CHARACTER))
 	{
 		return;
 	}
@@ -90,7 +90,7 @@ void fun_squish(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		 * Move over and copy the non-sep characters
 		 *
 		 */
-		while (*tp && *tp != isep.str[0])
+		while (*tp && strncmp(tp, isep.str, isep.len))
 		{
 			if (*tp == C_ANSI_ESC)
 			{
@@ -123,11 +123,13 @@ void fun_squish(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		 * pointer.
 		 *
 		 */
-		*bp++ = *tp++;
+		XMEMMOVE(bp, tp, isep.len);
+		bp += isep.len;
+		tp += isep.len;
 
-		while (*tp && (*tp == isep.str[0]))
+		while (*tp && !strncmp(tp, isep.str, isep.len))
 		{
-			tp++;
+			tp += isep.len;
 		}
 	}
 
@@ -288,6 +290,60 @@ void fun_trim(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
  */
 
 /**
+ * @brief Copy a text in another case, with its colors
+ *
+ * @param buff  Output buffer
+ * @param bufc  Output buffer tracker
+ * @param text  Text
+ * @param upper true for upper case, false for lower case
+ */
+static void change_case(char *buff, char **bufc, char *text, bool upper)
+{
+	char *ap = *bufc;
+
+	if (utf8_is_ascii(text))
+	{
+		XSAFELBSTR(text, buff, bufc);
+
+		while (*ap)
+		{
+			if (*ap == C_ANSI_ESC)
+			{
+				skip_esccode(&ap);
+			}
+			else
+			{
+				*ap = upper ? toupper(*ap) : tolower(*ap);
+				ap++;
+			}
+		}
+
+		return;
+	}
+
+	/* A letter can be longer in the other case */
+	while (*text)
+	{
+		const char *next = text;
+		char out[5] = "";
+
+		if (*text == C_ANSI_ESC)
+		{
+			char *end = text;
+
+			skip_esccode(&end);
+			XSAFESTRNCAT(buff, bufc, text, end - text, LBUF_SIZE);
+			text = end;
+			continue;
+		}
+
+		utf8_change_case(&next, upper, out);
+		XSAFELBSTR(out, buff, bufc);
+		text = (char *)next;
+	}
+}
+
+/**
  * @brief Lowercase string
  *
  * @param buff Output buffer
@@ -302,22 +358,7 @@ void fun_trim(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
  */
 void fun_lcstr(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	char *ap = *bufc;
-
-	XSAFELBSTR(fargs[0], buff, bufc);
-
-	while (*ap)
-	{
-		if (*ap == C_ANSI_ESC)
-		{
-			skip_esccode(&ap);
-		}
-		else
-		{
-			*ap = tolower(*ap);
-			ap++;
-		}
-	}
+	change_case(buff, bufc, fargs[0], false);
 }
 
 /**
@@ -335,22 +376,7 @@ void fun_lcstr(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
  */
 void fun_ucstr(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	char *ap = *bufc;
-
-	XSAFELBSTR(fargs[0], buff, bufc);
-
-	while (*ap)
-	{
-		if (*ap == C_ANSI_ESC)
-		{
-			skip_esccode(&ap);
-		}
-		else
-		{
-			*ap = toupper(*ap);
-			ap++;
-		}
-	}
+	change_case(buff, bufc, fargs[0], true);
 }
 
 /**
@@ -377,7 +403,7 @@ void fun_capstr(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		skip_esccode(&ap);
 	}
 
-	*ap = toupper(*ap);
+	utf8_capitalize(ap, bufc, LBUF_SIZE - 1 - (*bufc - buff));
 }
 
 /**
@@ -425,7 +451,7 @@ void fun_chomp(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
  */
 void fun_comp(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	int x = strcmp(fargs[0], fargs[1]);
+	int x = utf8_order(fargs[0], fargs[1], false);
 
 	if (x > 0)
 	{
@@ -521,19 +547,20 @@ void fun_edit(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
  */
 void fun_merge(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	char *str = NULL, *rep = NULL, c = 0;
+	char *str = NULL, *rep = NULL, *wanted = NULL;
+	size_t str_size = 0, rep_size = 0;
 
 	/**
 	 * do length checks first
 	 *
 	 */
-	if (strlen(fargs[0]) != strlen(fargs[1]))
+	if (utf8_count(fargs[0]) != utf8_count(fargs[1]))
 	{
 		XSAFELBSTR("#-1 STRING LENGTHS MUST BE EQUAL", buff, bufc);
 		return;
 	}
 
-	if (strlen(fargs[2]) > 1)
+	if (utf8_count(fargs[2]) > 1)
 	{
 		XSAFELBSTR("#-1 TOO MANY CHARACTERS", buff, bufc);
 		return;
@@ -543,33 +570,50 @@ void fun_merge(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	 * find the character to look for. null character is considered a space
 	 *
 	 */
-	if (!*fargs[2])
-	{
-		c = ' ';
-	}
-	else
-	{
-		c = *fargs[2];
-	}
+	wanted = *fargs[2] ? fargs[2] : " ";
 
 	/**
 	 * walk strings, copy from the appropriate string
 	 *
 	 */
-	for (str = fargs[0], rep = fargs[1]; *str && *rep && ((*bufc - buff) < (LBUF_SIZE - 1)); str++, rep++, (*bufc)++)
+	for (str = fargs[0], rep = fargs[1]; *str && *rep; str += str_size, rep += rep_size)
 	{
-		if (*str == c)
+		str_size = utf8_size(str);
+		rep_size = utf8_size(rep);
+
+		if (str_size == strlen(wanted) && !strncmp(str, wanted, str_size))
 		{
-			**bufc = *rep;
+			XSAFESTRNCAT(buff, bufc, rep, rep_size, LBUF_SIZE);
 		}
 		else
 		{
-			**bufc = *str;
+			XSAFESTRNCAT(buff, bufc, str, str_size, LBUF_SIZE);
 		}
 	}
-
-	return;
 }
+
+/**
+ * @brief Reverse the bytes of a part of a text, each one with its color
+ *
+ * @param text   Text, without colors
+ * @param states Color of each byte
+ * @param start  First byte
+ * @param end    After the last byte
+ */
+static void reverse_bytes(char *text, ColorState *states, int start, int end)
+{
+	for (int i = start, j = end - 1; i < j; i++, j--)
+	{
+		ColorState state = states[i];
+		char c = text[i];
+
+		states[i] = states[j];
+		text[i] = text[j];
+		states[j] = state;
+		text[j] = c;
+	}
+}
+
 /*
  * ---------------------------------------------------------------------------
  * fun_reverse: reverse a string
@@ -587,17 +631,14 @@ void fun_reverse(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
 	int len = ansi_map_states_colorstate(fargs[0], &states, &stripped);
 
-	// Each character moves with its color
-	for (int i = 0, j = len - 1; i < j; i++, j--)
+	/* The bytes of a character are reversed twice: they stay in order */
+	for (int i = 0, size; i < len; i += size)
 	{
-		ColorState state = states[i];
-		char c = stripped[i];
-
-		states[i] = states[j];
-		stripped[i] = stripped[j];
-		states[j] = state;
-		stripped[j] = c;
+		size = (int)utf8_size(stripped + i);
+		reverse_bytes(stripped, states, i, i + size);
 	}
+
+	reverse_bytes(stripped, states, 0, len);
 
 	emit_colored_range(stripped, states, 0, len, color_normal, color_normal, ColorTypeTrueColor, buff, bufc);
 	XFREE(states);
@@ -636,7 +677,8 @@ void fun_mid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 		goto cleanup_mid;
 	}
 
-	int end = (nchars > len - start) ? len : start + nchars;
+	start = (int)utf8_offset(stripped, start);
+	int end = start + (int)utf8_offset(stripped + start, nchars);
 
 	emit_colored_range(stripped, states, start, end, normal, normal, color_type, buff, bufc);
 
@@ -790,7 +832,8 @@ void fun_delete(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		delete_len = 0;
 	}
 
-	int end_idx = (delete_len > len - start_idx) ? len : start_idx + delete_len;
+	start_idx = (int)utf8_offset(stripped, start_idx);
+	int end_idx = start_idx + (int)utf8_offset(stripped + start_idx, delete_len);
 
 	emit_colored_range(stripped, states, 0, start_idx, normal, states ? states[start_idx] : normal, color_type, buff, bufc);
 	emit_colored_range(stripped, states, end_idx, len, states ? states[start_idx] : normal, normal, color_type, buff, bufc);
@@ -839,7 +882,7 @@ void fun_art(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 		}
 	}
 
-	c = tolower(*s);
+	c = utf8_base_letter(s);
 
 	if (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u')
 	{
@@ -868,7 +911,7 @@ void fun_alphamax(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 
 	while ((i < nfargs) && fargs[i])
 	{
-		amax = (strcmp(amax, fargs[i]) > 0) ? amax : fargs[i];
+		amax = (utf8_order(amax, fargs[i], false) > 0) ? amax : fargs[i];
 		i++;
 	}
 
@@ -892,7 +935,7 @@ void fun_alphamin(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 
 	while ((i < nfargs) && fargs[i])
 	{
-		amin = (strcmp(amin, fargs[i]) < 0) ? amin : fargs[i];
+		amin = (utf8_order(amin, fargs[i], false) < 0) ? amin : fargs[i];
 		i++;
 	}
 

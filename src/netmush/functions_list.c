@@ -681,6 +681,17 @@ void fun_extract(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	}
 }
 
+/** @brief Find a character of this number of bytes in a text, or return NULL */
+static char *find_character(char *text, const char *character, size_t size)
+{
+	while (*text && !utf8_match(text, character, size))
+	{
+		text += utf8_size(text);
+	}
+
+	return *text ? text : NULL;
+}
+
 /**
  * @brief Extract a substring between occurrences of a single-character separator.
  *
@@ -704,20 +715,17 @@ void fun_extract(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 void fun_index(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	int start, end;
-	char c, *s, *p;
+	char *c, *s, *p;
+	size_t size;
 	s = fargs[0];
-	c = *fargs[1];
+	c = *fargs[1] ? fargs[1] : " ";
+	size = utf8_size(c);
 	start = (int)strtol(fargs[2], (char **)NULL, 10);
 	end = (int)strtol(fargs[3], (char **)NULL, 10);
 
 	if ((start < 1) || (end < 1) || (*s == '\0'))
 	{
 		return;
-	}
-
-	if (c == '\0')
-	{
-		c = ' ';
 	}
 
 	/**
@@ -728,9 +736,9 @@ void fun_index(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 
 	while (start && s && *s)
 	{
-		if ((s = strchr(s, c)) != NULL)
+		if ((s = find_character(s, c, size)) != NULL)
 		{
-			s++;
+			s += size;
 		}
 
 		start--;
@@ -758,7 +766,7 @@ void fun_index(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 
 	while (end && p && *p)
 	{
-		if ((p = strchr(p, c)) != NULL)
+		if ((p = find_character(p, c, size)) != NULL)
 		{
 			if (--end == 0)
 			{
@@ -773,7 +781,7 @@ void fun_index(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 			}
 			else
 			{
-				p++;
+				p += size;
 			}
 		}
 	}

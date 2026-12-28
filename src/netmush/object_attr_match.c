@@ -21,6 +21,27 @@
 #include <string.h>
 #include <pcre2.h>
 
+/**
+ * @brief Options to compile a regular expression for UTF-8 texts
+ *
+ * PCRE2 counts codes: a '.' can be a part of a character made of several ones, and \X is what the player sees.
+ *
+ * @param pattern Regular expression
+ * @param text    Text to search, or NULL if it is not known yet
+ * @return uint32_t Options to add. None if there are only ASCII characters: it is faster, with the same answer.
+ * None either if the pattern is not valid, as in an old file: PCRE2 would refuse it
+ */
+uint32_t regex_options(const char *pattern, const char *text)
+{
+	if ((text && utf8_is_ascii(pattern) && utf8_is_ascii(text)) || !utf8_is_valid(pattern))
+	{
+		return 0;
+	}
+
+	/* \C is one byte: it would cut a character */
+	return PCRE2_UTF | PCRE2_UCP | PCRE2_MATCH_INVALID_UTF | PCRE2_NEVER_BACKSLASH_C;
+}
+
 /*
  * ----------------------------------------------------------------------
  * regexp_match: Load a regular expression match and insert it into
@@ -36,7 +57,7 @@ int regexp_match(char *pattern, char *str, int case_opt, char *args[], int nargs
 	PCRE2_SIZE erroroffset;
 	int subpatterns;
 
-	re = pcre2_compile((PCRE2_SPTR)pattern, PCRE2_ZERO_TERMINATED, case_opt, &errorcode, &erroroffset, NULL);
+	re = pcre2_compile((PCRE2_SPTR)pattern, PCRE2_ZERO_TERMINATED, case_opt | regex_options(pattern, str), &errorcode, &erroroffset, NULL);
 	if (re == NULL)
 	{
 		/*

@@ -70,11 +70,11 @@ static int compare_items(const char *s1, const char *s2, int sort_type, long *ip
 {
 	if (sort_type == ALPHANUM_LIST)
 	{
-		return strcmp(s1, s2);
+		return utf8_order(s1, s2, false);
 	}
 	else if (sort_type == NOCASE_LIST)
 	{
-		return strcasecmp(s1, s2);
+		return utf8_order(s1, s2, true);
 	}
 	else if (sort_type == FLOAT_LIST)
 	{

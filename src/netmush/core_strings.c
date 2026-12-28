@@ -210,6 +210,8 @@ char *grabto(char **str, char targ)
  */
 int string_compare(const char *s1, const char *s2)
 {
+	size_t size1, size2;
+
 	if (mushstate.standalone || mushconf.space_compress)
 	{
 		while (isspace((unsigned char)*s1))
@@ -222,7 +224,7 @@ int string_compare(const char *s1, const char *s2)
 			s2++;
 		}
 
-		while (*s1 && *s2 && ((tolower((unsigned char)*s1) == tolower((unsigned char)*s2)) || (isspace((unsigned char)*s1) && isspace((unsigned char)*s2))))
+		while (*s1 && *s2 && (utf8_same_letter(s1, s2, &size1, &size2) || (isspace((unsigned char)*s1) && isspace((unsigned char)*s2))))
 		{
 			if (isspace((unsigned char)*s1) && isspace((unsigned char)*s2))
 			{
@@ -239,8 +241,8 @@ int string_compare(const char *s1, const char *s2)
 			}
 			else
 			{
-				s1++;
-				s2++;
+				s1 += size1;
+				s2 += size2;
 			}
 		}
 
@@ -278,12 +280,7 @@ int string_compare(const char *s1, const char *s2)
 	}
 	else
 	{
-		while (*s1 && *s2 && tolower((unsigned char)*s1) == tolower((unsigned char)*s2))
-		{
-			s1++, s2++;
-		}
-
-		return (tolower((unsigned char)*s1) - tolower((unsigned char)*s2));
+		return utf8_strcasecmp(s1, s2);
 	}
 }
 
@@ -297,10 +294,11 @@ int string_compare(const char *s1, const char *s2)
 int string_prefix(const char *string, const char *prefix)
 {
 	int count = 0;
+	size_t string_size, prefix_size;
 
-	while (*string && *prefix && tolower((unsigned char)*string) == tolower((unsigned char)*prefix))
+	while (*string && *prefix && utf8_same_letter(string, prefix, &string_size, &prefix_size))
 	{
-		string++, prefix++, count++;
+		string += string_size, prefix += prefix_size, count++;
 	}
 
 	if (*prefix == '\0')
@@ -335,14 +333,14 @@ const char *string_match(const char *src, const char *sub)
 
 			/*  else scan to beginning of next word */
 
-			while (*src && isalnum((unsigned char)*src))
+			while (*src && utf8_is_alnum(src))
 			{
-				src++;
+				src += utf8_code_size(src);
 			}
 
-			while (*src && !isalnum((unsigned char)*src))
+			while (*src && !utf8_is_alnum(src))
 			{
-				src++;
+				src += utf8_code_size(src);
 			}
 		}
 	}
@@ -374,11 +372,15 @@ char *replace_string(const char *old, const char *new, const char *string)
 		while (*s)
 		{
 			/* Copy up to the next occurrence of the first char of OLD */
-			while (*s && *s != *old)
+			size_t before = 0;
+
+			while (s[before] && s[before] != *old)
 			{
-				XSAFELBCHR(*s, result, &r);
-				s++;
+				before++;
 			}
+
+			XSAFESTRNCAT(result, &r, s, before, LBUF_SIZE);
+			s += before;
 
 			/*
 			 * If we are really at an OLD, append NEW to the result and
@@ -566,7 +568,7 @@ void edit_string(char *src, char **dst, char *from, char *to, dbref player, dbre
 				}
 				else
 				{
-					++src;
+					src += utf8_size(src);
 				}
 			}
 
@@ -580,7 +582,7 @@ void edit_string(char *src, char **dst, char *from, char *to, dbref player, dbre
 
 			if (*src)
 			{
-				if (!strncmp(from, src, flen))
+				if (utf8_match(src, from, flen))
 				{
 					/* Apply whatever ANSI transition happens in TO */
 					// Apply to_color_state to ansi_state
@@ -617,8 +619,10 @@ void edit_string(char *src, char **dst, char *from, char *to, dbref player, dbre
 					}
 					else
 					{
-						XSAFELBCHR(*src, *dst, &cp);
-						++src;
+						size_t size = utf8_size(src);
+
+						XSAFESTRNCAT(*dst, &cp, src, size, LBUF_SIZE);
+						src += size;
 					}
 				}
 			}
@@ -673,6 +677,7 @@ int minmatch(char *str, char *target, int min)
 int matches_exit_from_list(char *exit_list, char *pattern)
 {
 	char *s;
+	size_t size1, size2;
 
 	if (*exit_list == '\0')
 	{ /* never match empty */
@@ -682,7 +687,7 @@ int matches_exit_from_list(char *exit_list, char *pattern)
 	while (*pattern)
 	{
 		/* check out this one */
-		for (s = exit_list; (*s && (tolower((unsigned char)*s) == tolower((unsigned char)*pattern)) && *pattern && (*pattern != EXIT_DELIMITER)); s++, pattern++)
+		for (s = exit_list; (*s && utf8_same_letter(s, pattern, &size1, &size2) && *pattern && (*pattern != EXIT_DELIMITER)); s += size1, pattern += size2)
 			;
 
 		/* Did we match it all? */

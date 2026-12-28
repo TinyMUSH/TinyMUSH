@@ -138,10 +138,14 @@ if (text && end > start)
 append_color_transition(&current, &states[start], type, buff, bufc);
 current = states[start];
 
-for (int i = start; i < end; ++i)
+/* Write together the characters that have the same color */
+for (int i = start, next; i < end; i = next)
 {
-XSAFELBCHR(text[i], buff, bufc);
-ColorState next_state = (i + 1 < end) ? states[i + 1] : final_state;
+for (next = i + 1; next < end && colorstate_equal(&states[next], &current); next++)
+	;
+
+XSAFESTRNCAT(buff, bufc, text + i, next - i, LBUF_SIZE);
+ColorState next_state = (next < end) ? states[next] : final_state;
 append_color_transition(&current, &next_state, type, buff, bufc);
 current = next_state;
 }

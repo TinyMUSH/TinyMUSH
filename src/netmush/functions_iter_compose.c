@@ -45,7 +45,8 @@ void fun_foreach(char *buff, char **bufc, dbref player, dbref caller, dbref caus
     int aflags = 0, alen = 0, i = 0, in_string = 1;
     ATTR *ap = NULL;
     char *str = NULL, *atext = NULL, *atextbuf = NULL, *cp = NULL, *cbuf[2], *op = NULL;
-    char start_token = 0, end_token = 0;
+    char *start_token = "", *end_token = "";
+    size_t start_size = 0, end_size = 0, size = 0;
 
     if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 4, buff, bufc))
     {
@@ -60,18 +61,18 @@ void fun_foreach(char *buff, char **bufc, dbref player, dbref caller, dbref caus
     atextbuf = XMALLOC(LBUF_SIZE, "atextbuf");
     cbuf[0] = XMALLOC(LBUF_SIZE, "cbuf[0]");
     cp = Eat_Spaces(fargs[1]);
-    start_token = '\0';
-    end_token = '\0';
 
     if (nfargs > 2)
     {
         in_string = 0;
-        start_token = *fargs[2];
+        start_token = fargs[2];
+        start_size = utf8_size(start_token);
     }
 
     if (nfargs > 3)
     {
-        end_token = *fargs[3];
+        end_token = fargs[3];
+        end_size = utf8_size(end_token);
     }
 
     /**
@@ -89,10 +90,11 @@ void fun_foreach(char *buff, char **bufc, dbref player, dbref caller, dbref caus
              * Look for a start token.
              *
              */
-            while (*cp && (*cp != start_token))
+            while (*cp && (start_size == 0 || !utf8_match(cp, start_token, start_size)))
             {
-                XSAFELBCHR(*cp, buff, bufc);
-                cp++;
+                size = utf8_size(cp);
+                XSAFESTRNCAT(buff, bufc, cp, size, LBUF_SIZE);
+                cp += size;
                 i++;
             }
 
@@ -105,7 +107,7 @@ void fun_foreach(char *buff, char **bufc, dbref player, dbref caller, dbref caus
              * Skip to the next character. Don't copy the start token.
              *
              */
-            cp++;
+            cp += start_size;
             i++;
 
             if (!*cp)
@@ -116,7 +118,7 @@ void fun_foreach(char *buff, char **bufc, dbref player, dbref caller, dbref caus
             in_string = 1;
         }
 
-        if (*cp == end_token)
+        if (end_size > 0 && utf8_match(cp, end_token, end_size))
         {
             /**
              * We've found an end token. Skip over it. Note that
@@ -124,15 +126,17 @@ void fun_foreach(char *buff, char **bufc, dbref player, dbref caller, dbref caus
              * to one another.
              *
              */
-            cp++;
+            cp += end_size;
             i++;
             in_string = 0;
             continue;
         }
 
         i++;
-        cbuf[0][0] = *cp++;
-        cbuf[0][1] = '\0';
+        size = utf8_size(cp);
+        XMEMCPY(cbuf[0], cp, size);
+        cbuf[0][size] = '\0';
+        cp += size;
         op = cbuf[1];
         XSAFELTOS(cbuf[1], &op, i, LBUF_SIZE);
         XMEMCPY(atextbuf, atext, alen);

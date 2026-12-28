@@ -148,11 +148,24 @@ extern void bsd_signal_log(const char *signame);
 /* core_characters.c */
 extern size_t utf8_size(const char *text);
 extern size_t utf8_count(const char *text);
+extern bool utf8_is_ascii(const char *text);
+extern bool utf8_is_valid(const char *text);
+extern size_t utf8_offset(const char *text, size_t count);
+extern bool utf8_match(const char *text, const char *needle, size_t size);
+extern bool utf8_contains(const char *set, const char *character, size_t size);
 extern int utf8_width(const char *text, size_t size);
 extern size_t utf8_cut(const char *text, size_t size);
 extern size_t utf8_unfinished(const char *text, const char *end);
 extern size_t utf8_change_case(const char **text, bool upper, char *out);
 extern int utf8_strcasecmp(const char *text1, const char *text2);
+extern bool utf8_same_letter(const char *text1, const char *text2, size_t *size1, size_t *size2);
+extern size_t utf8_fold(const char *text, char *out, size_t size);
+extern void utf8_capitalize(char *text, char **end, size_t room);
+extern bool utf8_is_alpha(const char *text);
+extern bool utf8_is_alnum(const char *text);
+extern size_t utf8_code_size(const char *text);
+extern int utf8_base_letter(const char *text);
+extern int utf8_order(const char *text1, const char *text2, bool nocase);
 
 /* core_strings.c */
 extern const char *skip_whitespace(const char *pBuf);

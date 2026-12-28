@@ -7,6 +7,7 @@ Compiles this file alone, in a temporary directory, with the settings of the bui
 """
 
 import ctypes
+import functools
 import os
 import random
 import re
@@ -36,6 +37,16 @@ def load(build, directory):
     for name in ("utf8_size", "utf8_count", "utf8_cut", "utf8_unfinished", "utf8_change_case"):
         getattr(functions, name).restype = ctypes.c_size_t
 
+    for name in ("utf8_match", "utf8_contains", "utf8_is_ascii", "utf8_is_valid", "utf8_is_alpha", "utf8_is_alnum"):
+        getattr(functions, name).restype = ctypes.c_bool
+
+    for name in ("utf8_offset", "utf8_fold", "utf8_code_size"):
+        getattr(functions, name).restype = ctypes.c_size_t
+
+    functions.utf8_match.argtypes = functions.utf8_contains.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t]
+    functions.utf8_offset.argtypes = [ctypes.c_char_p, ctypes.c_size_t]
+    functions.utf8_fold.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t]
+    functions.utf8_order.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_bool]
     return functions
 
 
@@ -109,6 +120,12 @@ def main():
             data = b"".join(expected)
             check("limits", split(functions, data) == expected, ascii(data.decode()))
             limits = {len(b"".join(expected[:i])) for i in range(len(expected) + 1)}
+            count = rng.randrange(len(expected) + 3)
+            check("offset", functions.utf8_offset(data, count) == len(b"".join(expected[:count])), f"{count} {ascii(data.decode())}")
+            needle = rng.choice([b"".join(expected[:count]), data[:rng.randrange(len(data) + 1)], expected[-1]])
+            check("match", functions.utf8_match(data, needle, len(needle)) == (data.startswith(needle) and len(needle) in limits), f"{needle} {data}")
+            character = rng.choice(list(CHARACTERS)).encode()
+            check("contains", functions.utf8_contains(data, character, len(character)) == (character in expected), f"{character} {data}")
             size = rng.randrange(len(data) + 1)
             check("cut", functions.utf8_cut(data, size) == max(limit for limit in limits if limit <= size), f"{size} {ascii(data.decode())}")
 
@@ -118,6 +135,11 @@ def main():
 
             if len(folded) == 1 and code not in (0x130, 0x131):
                 check("case ignored", functions.utf8_strcasecmp(data, folded.encode()) == 0, hex(code))
+
+            out = ctypes.create_string_buffer(16)
+            size = functions.utf8_fold(data, out, 16)
+            check("copy without the case", size <= 2 * len(data) and valid(out.value) and functions.utf8_strcasecmp(data, out.value) == 0, hex(code))
+            check("valid code", functions.utf8_is_valid(data) and functions.utf8_code_size(data) == len(data), hex(code))
 
             for size in range(1, len(data)):
                 buff = ctypes.create_string_buffer(b"x" + data[:size])
@@ -130,8 +152,19 @@ def main():
             texts = [bytes(rng.choice(b"aAbBzZ@[`{ ~\x01") for _ in range(rng.randrange(4))) for _ in range(2)]
             expected = sign((texts[0].lower() > texts[1].lower()) - (texts[0].lower() < texts[1].lower()))
             check("order of ASCII", sign(functions.utf8_strcasecmp(*texts)) == expected, str(texts))
+            check("sort of ASCII", sign(functions.utf8_order(*texts, True)) == expected, str(texts))
+            check("sort of ASCII with the case", sign(functions.utf8_order(*texts, False)) == sign((texts[0] > texts[1]) - (texts[0] < texts[1])), str(texts))
+            letters = ["".join(rng.choice("aeéèEÉœoßs日\u0301") for _ in range(rng.randrange(4))).encode() + rng.choice([b"", b"\xe9"]) for _ in range(3)]
+
+            for nocase in (True, False):
+                first, second, third = sorted(letters, key=functools.cmp_to_key(lambda a, b, n=nocase: functions.utf8_order(a, b, n)))
+                check("order", functions.utf8_order(first, third, nocase) <= 0 and functions.utf8_order(first, second, nocase) <= 0
+                      and sign(functions.utf8_order(first, third, nocase)) == -sign(functions.utf8_order(third, first, nocase))
+                      and (nocase or (functions.utf8_order(first, third, False) == 0) == (first == third)), str(letters))
+
             data = bytes(rng.randrange(1, 256) for _ in range(rng.randrange(1, 30)))
             check("any bytes", b"".join(split(functions, data)) == data and functions.utf8_cut(data, len(data)) == len(data), str(data))
+            check("valid text", functions.utf8_is_valid(data) == valid(data), str(data))
             check("case of any bytes", len(change_case(functions, data, number % 2)) > 0, str(data))
 
         check("upper case", change_case(functions, "Éléonore été ÿ ж".encode(), True).decode() == "ÉLÉONORE ÉTÉ Ÿ Ж")
@@ -140,6 +173,12 @@ def main():
         check("the letters i of Turkish", functions.utf8_strcasecmp("ı".encode(), b"i") != 0)
         check("accents count", functions.utf8_strcasecmp("été".encode(), b"ete") > 0)
         check("invalid bytes differ", functions.utf8_strcasecmp(b"\xe9", b"\xe8") > 0)
+        words = ["zoo", "œuf", "Été", "ete", "été", "eté", "ouf", "eu", "Île", "ile", "日本"]
+        expected = ["ete", "eté", "été", "Été", "eu", "ile", "Île", "œuf", "ouf", "zoo", "日本"]
+        found = sorted(words, key=functools.cmp_to_key(lambda a, b: functions.utf8_order(a.encode(), b.encode(), True)))
+        check("sorted words", [word.lower() for word in found] == [word.lower() for word in expected], str(found))
+        check("letters", all(functions.utf8_is_alpha(text.encode()) for text in "aZéЖ日") and not any(functions.utf8_is_alpha(text.encode()) for text in "1-×😀٣"))
+        check("letters and digits", all(functions.utf8_is_alnum(text.encode()) for text in "a1é日٣") and not any(functions.utf8_is_alnum(text.encode()) for text in " -×😀"))
         long = b"e" + "\u0301".encode() * 5000
         check("endless accents", functions.utf8_count(long) > 100 and valid(split(functions, long)[0]))
 

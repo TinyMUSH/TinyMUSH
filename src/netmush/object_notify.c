@@ -83,7 +83,7 @@ static int check_filter(dbref object, dbref player, int filter, const char *msg)
 			cp = parse_to(&dp, ',', EV_STRIP);
 			pcre2_code *re;
 			pcre2_match_data *match_data;
-			re = pcre2_compile((PCRE2_SPTR)cp, PCRE2_ZERO_TERMINATED, case_opt, &errorcode, &erroroffset, NULL);
+			re = pcre2_compile((PCRE2_SPTR)cp, PCRE2_ZERO_TERMINATED, case_opt | regex_options(cp, msg), &errorcode, &erroroffset, NULL);
 
 			if (re != NULL)
 			{
