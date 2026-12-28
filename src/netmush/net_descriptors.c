@@ -707,7 +707,7 @@ void process_commands(void)
 					d->handler->command_begin(d);
 				}
 
-				if (strcmp(t->cmd, (char *)"IDLE"))
+				if (d->login_asked || strcmp(t->cmd, (char *)"IDLE"))
 				{
 					d->last_time = mushstate.now;
 

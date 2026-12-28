@@ -25,7 +25,7 @@ jobs:
     - name: dependencies
       run: |
         sudo apt-get update -q
-        sudo apt-get install -qy libcrypt-dev libgdbm-dev liblmdb-dev libpcre2-dev libutf8proc-dev
+        sudo apt-get install -qy libcrypt-dev libgdbm-dev liblmdb-dev libpcre2-dev libutf8proc-dev libssh-dev
         pip install -r scripts/requirements.txt
     - name: build
       run: |

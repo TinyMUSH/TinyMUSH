@@ -78,7 +78,7 @@
                     this session (not counting machine commands).
  
      Host flags   - Located between the Commands and Host fields:
-                    F(forbidden), R(registration), +(suspect).
+                    S(SSH), F(forbidden), R(registration), +(suspect).
  
      Host         - The Internet host name or address from where the player
                     has connected.
@@ -1441,7 +1441,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   sql_host                                sql_password
   sql_port                                sql_reconnect
   sql_socket                              sql_username
-  structure_delimiter_string
+  ssh_port                                structure_delimiter_string
 
 & PARAM OBJECTS
   default_home             exit_attr_defaults       exit_flags
@@ -3129,6 +3129,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & port
   Config parameter: port <port>.  Default: 6250
   Specifies the IP port on which the game listens for new connections.
+  See also: ssh_port.
 
 & postdump_message
   Config parameter: postdump_message <message>.  Default: blank
@@ -4055,6 +4056,19 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Specifies the maximum number of structure definitions that a single
   object can have declared via structure().
  
+& ssh_port
+  Config parameter: ssh_port <port>.  Default: 0
+  Specifies the port on which the game accepts SSH, which is encrypted. With 0,
+  there is no SSH. The installation must have the program mush-ssh.
+
+  'ssh -p <port> Name@game' logs in as this player, with the password of the
+  game. The names guest and new lead to the login screen.
+
+  The key of the server is in the file ssh_host_key of the directory of the
+  database. The game makes it at the first start, and writes its fingerprint in
+  the log.
+  See also: port.
+
 & stack_limit
   Config directive: stack_limit <count>.  Default: 50
  

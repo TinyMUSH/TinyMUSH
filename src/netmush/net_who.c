@@ -350,6 +350,11 @@ void dump_users(DESC *e, char *match, int key)
 						*fp++ = '+';
 					}
 
+					if (d->handler->encrypted)
+					{
+						*sp++ = 'S';
+					}
+
 					if (d->host_info & H_FORBIDDEN)
 					{
 						*sp++ = 'F';

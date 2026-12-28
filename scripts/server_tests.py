@@ -40,8 +40,12 @@ Tests:
     logins       many wrong passwords, order of the commands during a login
     addressrestart  rules of the sites, after @restart
     connectionprogram  mush-telnet: restarts, crashes, new version, stops
+    telnetoptions  size and name of the clients, end of the prompts
+    hiddenlogin  cn and cnd, passwords that nobody shows
+    ssh          logins with ssh, line editor, restarts, nothing else than the game
+    sshport      the parameter ssh_port, silent and random clients, a damaged key
     slowclient   a client that does not read its output
-    programmessages  random messages between the game and mush-telnet
+    programmessages  random messages between the game and its connection programs
     backspace    the two codes that erase a character
     twoconnections  commands of the login screen, with two connections
     utf8input    what players type in UTF-8 or Latin-1, names, passwords, flatfiles
@@ -94,6 +98,7 @@ import fcntl
 import glob
 import json
 import os
+import pty
 import random
 import re
 import resource
@@ -106,6 +111,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import termios
 import threading
 import time
 import unicodedata
@@ -2143,9 +2149,9 @@ def test_address_restart(new_server, checks):
     checks.check("stopped", wait_for(lambda: not is_running(pid)))
 
 
-def connection_program(server):
-    """Process number of the program that carries the connections of this server, or 0."""
-    path = os.path.join(os.path.realpath(server.dir), "mush-telnet")
+def connection_program(server, name="mush-telnet"):
+    """Process number of a program that carries the connections of this server, or 0."""
+    path = os.path.join(os.path.realpath(server.dir), name)
 
     for line in subprocess.check_output(["ps", "-ax", "-ww", "-o", "pid=,stat=,args="], text=True).splitlines():
         pid, state, args = line.split(None, 2)
@@ -2384,6 +2390,323 @@ def test_hidden_login(new_server, checks):
     checks.check("failures in the log", "Failed connect to 'Joe'" in text and "Failed connect to 'Nobody ***'" in text)
 
 
+class SSHClient(Client):
+    """A real ssh client in a terminal. It has the functions of a Telnet client."""
+
+    def __init__(self, server, name, password=None, term="xterm-256color", size=(24, 80), options=()):  # pylint: disable=super-init-not-called
+        command = ["ssh", "-F", "none", "-p", str(server.port + SSH_PORT), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
+                   "-o", "PubkeyAuthentication=no", "-o", "GlobalKnownHostsFile=/dev/null", *options, name + "@127.0.0.1"]
+        self.pid, self.fd = pty.fork()
+
+        if self.pid == 0:
+            fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", *size, 0, 0))
+            os.environ["TERM"] = term
+            os.environ.pop("SSH_AUTH_SOCK", None)
+            os.execvp("ssh", command)
+
+        self.sock = self  # Client only uses these functions of its socket
+        self.timeout = TIMEOUT
+
+        if password:
+            self.read_until(b"assword: ")
+            self.send(password)
+            self.read_until(b"end of messages")  # Before that, ssh forgets what is typed
+
+    def run(self, command):
+        """The program shows what is typed: only the answer comes at the start of a line."""
+        Client.count += 1
+        marker = f"<done {Client.count}>"
+        self.send(command)
+        self.send("think " + marker)
+        return self.read_until(f"\r\n{marker}\r\n".encode()).decode("latin-1")
+
+    def settimeout(self, timeout):
+        self.timeout = timeout
+
+    def sendall(self, data):
+        os.write(self.fd, data.replace(b"\n", b"\r"))
+
+    def recv(self, size):
+        if not select.select([self.fd], [], [], self.timeout)[0]:
+            raise socket.timeout()
+
+        return os.read(self.fd, size)
+
+    def resize(self, height, width):
+        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
+
+    def end(self):
+        """What ssh says until it stops, and its exit code."""
+        found = closed_after(self)
+        code = None
+
+        if found is not None:
+            code = os.waitstatus_to_exitcode(os.waitpid(self.pid, 0)[1])
+            os.close(self.fd)
+            self.fd = -1
+
+        return found or b"", code
+
+    def close(self):
+        if self.fd >= 0:
+            os.close(self.fd)
+            os.waitpid(self.pid, 0)
+            self.fd = -1
+
+
+SSH_PORT = 10  # After the port of a server, which has 20 for its test
+
+
+def ssh_server(new_server, config=""):
+    """A server with SSH, or None if this computer cannot test it."""
+    server = new_server("main", start=False)
+
+    if not os.path.exists(os.path.join(server.dir, "mush-ssh")) or not shutil.which("ssh"):
+        return None
+
+    write_file(server.config, read_file(server.config) + f"\nssh_port {server.port + SSH_PORT}\ncommand_quota_max 100000\n{config}\n")
+    server.start()
+    wait_for(lambda: "Key of the server" in read_file(os.path.join(server.dir, "logs", "netmush.log")) or "New key" in read_file(os.path.join(server.dir, "logs", "netmush.log")))
+    return server
+
+
+def test_ssh(new_server, checks):
+    """SSH: logins, keys of the line editor, texts, and only a session with the game."""
+    secret, wrong = "Mot2passe-long", "Faux3passe-long"
+    server = ssh_server(new_server, "retry_limit 3\nname_spaces yes\nlog keyboard_commands")
+
+    if not server:
+        checks.check("skipped: no mush-ssh, or no ssh", True)
+        return
+
+    key = os.path.join(server.dir, "db", "ssh_host_key")
+    logs = os.path.join(server.dir, "logs")
+    checks.check("key only for its owner", os.stat(key).st_mode & 0o777 == 0o600, oct(os.stat(key).st_mode))
+    saved = read_file(key)
+    wizard = god(server)
+    wizard.run(f"@pcreate Joe={secret}")
+    wizard.run(f"@pcreate Joe Bob={secret}")
+    wizard.run(f"@pcreate Eté={secret}".encode())
+
+    def says(client, command, expected, name=None):
+        found = client.run(command)
+        checks.check(name or repr(command), "\r\n" + expected + "\r\n" in found, repr(found[-300:]))
+
+    # Login, terminal, and who can see it
+    joe = SSHClient(server, "Joe", secret, size=(33, 111))
+    says(joe, "think [name(me)] [width(me)]x[height(me)] [terminfo(me)]", "Joe 111x33 xterm-256color ansi xterm256 ssh")
+    joe.resize(20, 60)
+    checks.check("new size", wait_for(lambda: "\r\n60 20\r\n" in joe.run("think [width(me)] [height(me)]")))
+    found = wizard.run("WHO")
+    checks.check("WHO shows SSH to the wizards", re.search(r"Joe .* Slocalhost", found) and re.search(r"Wizard .* localhost", found), found)
+    checks.check("not to the others", "Slocalhost" not in joe.run("WHO"))
+    checks.check("terminfo of Telnet", "ssh" not in wizard.run("think [terminfo(me)]"))
+
+    # The line editor
+    for typed, line in ((b"abd\x7fc", "abc"), ("aé日\x7fb\x7f\x7fc".encode(), "ac"), (b"nothing\x15think <abc", "abc"), (b"nothing\x03think <abc", "abc"), (b"\x15" + "日本 é".encode() * 3 + b"\x15think <abc", "abc"), (b"a one two  \x17\x17three", "a three"),
+                        (b"a\x1b[Ab\x1b[1;5Cc\x1bOPd\x1bxe", "abcde"), (b"a\tb", "a b"), ("日本e\u0301".encode(), "日本é"), (b"a\x04b", "ab")):
+        joe.sock.sendall(b"\x15think <" + typed + b">\n")
+        found = joe.run("think ok").encode("latin-1").decode("utf-8")
+        checks.check(f"typed {typed}", f"\r\n<{line}>\r\n" in found, repr(found))
+
+    # A text of the game while somebody types
+    joe.sock.sendall(b"think ha")
+    joe.read_until(b"think ha")
+    wizard.run("@pemit *Joe=Hello")
+    found = joe.read_until(b"think ha")
+    checks.check("the line comes back after a text", b"\r\x1b[JHello\r\nthink ha" in found, repr(found))
+    joe.sock.sendall(b"lf\n")
+    checks.check("and is complete", b"half" in joe.read_until(b"\r\nhalf\r\n"))
+
+    # Hidden password on the login screen, then LOGOUT and QUIT
+    joe.send("LOGOUT")
+    joe.read_until(b"QUIT")
+    joe.send('cn "Joe Bob"')
+    joe.read_until(b"Password: ")
+    joe.send(secret + "x\x7f")
+    found = joe.run("think [name(me)]")
+    checks.check("cn", "\r\nJoe Bob\r\n" in found and secret not in found and "*" not in found.split("MOTD")[0][:20], repr(found[:200]))
+    joe.send("QUIT")
+    found, code = joe.end()
+    checks.check("QUIT", b"Disconnected" in found and code == 0 and b"closed by remote host" not in found, repr((found, code)))
+
+    # The names that lead to the login screen, in any case; and names with spaces or accents
+    for name in ("guest", "New"):
+        visitor = SSHClient(server, name)
+        found = visitor.read_until(b"QUIT")
+        checks.check(f"{name}: login screen", b"assword:" not in found and b"connect <name>" in found, repr(found))
+        visitor.send(f"connect Joe {secret}")
+        says(visitor, "think [name(me)]", "Joe", f"{name}: connect")
+        visitor.sock.sendall(b"\x04")
+        found, code = visitor.end()
+        checks.check(f"{name}: control-D leaves", code == 0, repr((found, code)))
+
+    for name in ("Joe Bob", "Eté", "joe", "#1"):
+        client = SSHClient(server, name, GOD_PASSWORD if name == "#1" else secret)
+        found = client.run("think <[name(me)]>").encode("latin-1").decode("utf-8")
+        checks.check(f"name {name}", f"<{'Wizard' if name == '#1' else 'Joe' if name == 'joe' else name}>" in found, repr(found[-200:]))
+        client.close()
+
+    # Wrong passwords. The game closes after three, and says why
+    for name in ("Joe", "Nobody"):
+        client = SSHClient(server, name)
+        client.read_until(b"assword: ")
+        client.send(wrong)
+        client.read_until(b"assword: ")
+        client.send(wrong)
+        client.read_until(b"assword: ")
+        client.send(wrong)
+        found, code = client.end()
+        checks.check(f"three wrong passwords for {name}", code == 255 and b"Either that player does not exist" in found and b"Welcome" not in found, repr((found, code)))
+
+    client = SSHClient(server, "Joe", options=("-o", "PreferredAuthentications=password"))
+    client.read_until(b"assword: ")
+    client.send("")
+    client.read_until(b"assword: ")
+    client.send(secret)
+    client.read_until(b"end of messages")
+    says(client, "think [name(me)]", "Joe", "method password, after an empty one")
+    client.close()
+
+    # Nothing else than the game
+    for options in (("-T", "-s"), ("-W", "127.0.0.1:22"), ("-R", "0:127.0.0.1:22", "-o", "ExitOnForwardFailure=yes")):
+        client = SSHClient(server, "guest", options=options)
+        found, code = client.end()
+        checks.check(f"refused: {options}", code not in (0, None) and b"Welcome" not in found, repr((found, code)))
+
+    client = subprocess.run(["ssh", "-F", "none", "-p", str(server.port + SSH_PORT), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
+                             "guest@127.0.0.1", "ls /"], stdin=subprocess.DEVNULL, capture_output=True, timeout=TIMEOUT, check=False)
+    checks.check("no command", client.returncode not in (0, None) and b"etc" not in client.stdout, repr(client))
+
+    # Without a terminal: lines, and nothing shown
+    script = f"connect Joe {secret}\nthink [width(me)] [terminfo(me)]\nQUIT\n"
+    client = subprocess.run(["ssh", "-T", "-F", "none", "-p", str(server.port + SSH_PORT), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
+                             "guest@127.0.0.1"], input=script.encode(), capture_output=True, timeout=TIMEOUT, check=False)
+    checks.check("script", b"\r\n78 unknown ssh\r\n" in client.stdout and b"think" not in client.stdout and client.returncode == 0, repr(client.stdout[-300:]))
+
+    # Many lines at once, and a client that does not read them
+    slow = SSHClient(server, "Joe", secret)
+    slow.run("think ready")
+    wizard.run("@admin output_limit=2000000")
+
+    for number in range(200):
+        slow.send(f"think <{number}>[repeat(0123456789,400)]")
+
+    time.sleep(1)
+    checks.check("a slow client does not stop the others", "here" in wizard.run("think here"))
+    # A text starts on a new line, or in the place of the line that the program shows while it is typed
+    found = slow.read_until(b"<199>0123")
+    checks.check("no text lost", found.count(b"0123456789") > 79000 and all(re.search(rb"(\r\n|\r\x1b\[J)<%d>(0123456789){400}" % n, found) for n in range(199)), str(found.count(b"0123456789")))
+    slow.close()
+
+    # Restart: the players stay, with their terminal, and a password that is typed is still a password
+    joe = SSHClient(server, "Joe", secret, size=(24, 99))
+    joe.run("think ready")
+    guest = SSHClient(server, "guest")
+    guest.read_until(b"QUIT")
+    guest.send("cn Joe Bob")
+    guest.read_until(b"Password: ")
+    guest.sock.sendall(secret[:4].encode())
+    joe.sock.sendall(b"think a")
+    time.sleep(0.3)
+    program = connection_program(server, "mush-ssh")
+    wizard.send("@restart")
+    wizard.read_until(b"Restart finished.")
+    guest.send(secret[4:])
+    says(guest, "think [name(me)]", "Joe Bob", "@restart while a password is typed")
+    joe.send("b [width(me)] [last(terminfo(me))]")
+    joe.read_until(b"\r\nab 99 ssh\r\n")
+    checks.check("@restart keeps the program", program and connection_program(server, "mush-ssh") == program)
+    guest.close()
+
+    # Without its program, SSH comes back, and Telnet does not see it
+    os.kill(program, signal.SIGKILL)
+    joe.end()
+    checks.check("killed: started again", wait_for(lambda: connection_program(server, "mush-ssh") not in (0, program)))
+    checks.check("killed: Telnet players stay", "here" in wizard.run("think here"))
+    client = SSHClient(server, "Joe", secret)
+    says(client, "think [name(me)]", "Joe", "killed: login")
+    checks.check("the same key", read_file(key) == saved)
+    client.close()
+
+    # The end of the game
+    client = SSHClient(server, "Joe", secret)
+    client.run("think ready")
+    wizard.send("@shutdown")
+    found, code = client.end()
+    checks.check("@shutdown", b"Going down" in found or b"Disconnected" in found, repr((found, code)))
+    checks.check("the program stops", wait_for(lambda: not connection_program(server, "mush-ssh")))
+    text = "".join(read_file(os.path.join(logs, name)) for name in os.listdir(logs))
+    checks.check("no password in the log", secret not in text and wrong not in text and secret[:4] not in text, str([line for line in text.split("\n") if "passe" in line][:3]))
+
+
+def test_ssh_port(new_server, checks):
+    """The parameter ssh_port: without it, with a wrong one, and a change at @restart."""
+    server = ssh_server(new_server)
+
+    if not server:
+        checks.check("skipped: no mush-ssh, or no ssh", True)
+        return
+
+    log = os.path.join(server.dir, "logs", "netmush.log")
+    wizard = god(server)
+    config = read_file(server.config)
+
+    def restart(text):
+        write_file(server.config, text)
+        wizard.send("@restart")
+        wizard.read_until(b"Restart finished.")
+        wizard.run("think ready")
+
+    def answers(port):
+        try:
+            with socket.create_connection(("127.0.0.1", port), TIMEOUT) as sock:
+                sock.settimeout(TIMEOUT)
+                return sock.recv(100)
+        except OSError:
+            return b""
+
+    first, second = server.port + SSH_PORT, server.port + SSH_PORT + 1
+    banner = answers(first)
+    checks.check("it does not give the version of libssh", banner.startswith(b"SSH-2.0-TinyMUSH"), repr(banner))
+    guest = SSHClient(server, "guest")
+    guest.read_until(b"QUIT")
+    restart(config.replace(f"ssh_port {first}", f"ssh_port {second}"))
+    checks.check("new port", wait_for(lambda: answers(second).startswith(b"SSH-2.0")))
+    checks.check("old port closed", wait_for(lambda: not answers(first)))
+    checks.check("its players leave", guest.end()[1] is not None)
+    restart(config.replace(f"ssh_port {first}", ""))
+    checks.check("no port, no program", wait_for(lambda: not answers(second) and not connection_program(server, "mush-ssh")))
+    checks.check("a port in use", server.port)
+    restart(config.replace(f"ssh_port {first}", f"ssh_port {server.port}"))
+    checks.check("a port in use: the game goes on", "here" in wizard.run("think here") and f"Cannot open port {server.port} for SSH" in read_file(log))
+    restart(config)
+    checks.check("SSH is back", wait_for(lambda: answers(first).startswith(b"SSH-2.0")))
+
+    # A client that says nothing, or anything
+    rng = random.Random(4)
+    silent = [socket.create_connection(("127.0.0.1", first), TIMEOUT) for _ in range(20)]
+
+    for number in range(60):
+        with socket.create_connection(("127.0.0.1", first), TIMEOUT) as sock:
+            start = b"SSH-2.0-x\r\n" if number % 3 else b""
+            sock.sendall(start + bytes(rng.randrange(256) for _ in range(rng.randrange(3000))))
+
+    guest = SSHClient(server, "guest")
+    checks.check("still there after random bytes", b"connect <name>" in guest.read_until(b"QUIT"))
+    guest.close()
+
+    for sock in silent:
+        sock.close()
+
+    # A key that cannot be read
+    program = connection_program(server, "mush-ssh")
+    write_file(os.path.join(server.dir, "db", "ssh_host_key"), "nothing\n")
+    os.kill(program, signal.SIGKILL)
+    checks.check("wrong key: in the log", wait_for(lambda: "Cannot read the key of the server" in read_file(log)))
+    checks.check("wrong key: not replaced", read_file(os.path.join(server.dir, "db", "ssh_host_key")) == "nothing\n" and "here" in wizard.run("think here"))
+
+
 def test_connection_program(new_server, checks):
     """mush-telnet, which the game starts: neither one must stay without the other."""
     server = new_server("main")
@@ -2527,7 +2850,7 @@ rng = random.Random(8)
 control = socket.socket(fileno=3)
 listener = socket.socket(fileno=4)
 pieces = [b"L", b"L1 0 ", b"L9 9 WHO\\n", b"C1\\n", b"C9\\n", b"C\\n", b"G text %s%n\\n", b"\\n", b"\\0", b"L-1 -1 x\\n", b"L4294967295 9999999999 x\\n", b"L1 0",
-          b"L1 0 connect #1 {GOD_PASSWORD}\\n", b"L1 0 think %#\\n", b"x" * 9000, b"L1 0 " + b"y" * 17000 + b"\\n", b"\\xe9\\n", b"L1 0 say \\xe9\\xff\\n", b"L1 0 QUIT\\n", b"L1 0 cn #1\\n", b"L1 0 {GOD_PASSWORD}\\n", b"L1 0 \\n",
+          b"L1 0 connect #1 {GOD_PASSWORD}\\n", b"L1 0 think %#\\n", b"x" * 9000, b"L1 0 " + b"y" * 17000 + b"\\n", b"\\xe9\\n", b"L1 0 say \\xe9\\xff\\n", b"L1 0 QUIT\\n", b"L1 0 cn #1\\n", b"N#1\\n", b"N\\n", b"P{GOD_PASSWORD}\\n", b"P\\n", b"P " + b"z" * 17000 + b"\\n", b"W\\n", b"N" + b"\xe9" * 9000 + b"\\n", b"L1 0 {GOD_PASSWORD}\\n", b"L1 0 \\n",
           b"S80 24\\n", b"S-1 99999\\n", b"S99999999999 1\\n", b"S\\n", b"T9 xterm\\n", b"T-1 a[b]\\n", b"T1 \\n", b"T1 " + b"z" * 300 + b"\\n", b"T\\n"]
 openings = [b"O127.0.0.1 99", b"O", b"Onowhere 9", b"O1.2.3.4 99999999", b"O" + b"9" * 255, b"G%s%n", b"?", b""]
 control.settimeout(1)
@@ -2555,13 +2878,21 @@ if rng.random() < 2:
     control.send(b"short")
 """)
     os.chmod(path, 0o755)
-    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    ssh = os.path.join(server.dir, "mush-ssh")
+    real = os.path.exists(ssh) and os.rename(ssh, ssh + ".real") is None
+    shutil.copy(path, ssh)  # The same messages, from a program that asks for logins
+    write_file(server.config, read_file(server.config) + f"\ncommand_quota_max 100000\nssh_port {server.port + SSH_PORT}\n")
     server.launch()
     log = os.path.join(server.dir, "logs", "netmush.log")
-    stopped = wait_for(lambda: server.process.poll() is not None or os.path.exists(log) and "mush-telnet stopped" in read_file(log), 40)
+    stopped = wait_for(lambda: server.process.poll() is not None or os.path.exists(log) and all(f"{name} stopped" in read_file(log) for name in ("mush-telnet", "mush-ssh")), 40)
     checks.check("the game survives", stopped and server.process.poll() is None)
     os.remove(path)
     os.rename(path + ".real", path)
+    os.remove(ssh)
+
+    if real:
+        os.rename(ssh + ".real", ssh)
+
     checks.check("it starts the right program", wait_for(lambda: accepts(server)) and can_login(server, "#1", GOD_PASSWORD))
     server.stop()
 
@@ -9603,6 +9934,8 @@ TESTS = {
     "addressrestart": test_address_restart,
     "telnetoptions": test_telnet_options,
     "hiddenlogin": test_hidden_login,
+    "ssh": test_ssh,
+    "sshport": test_ssh_port,
     "connectionprogram": test_connection_program,
     "slowclient": test_slow_client,
     "programmessages": test_program_messages,
