@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 28, 2026, for v4.0.0.1285.
+Last review: December 28, 2026, for v4.0.0.1289.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1289
+- **The backups now have the key of the server for SSH**, `ssh_host_key`. With it, a game moved to another computer keeps its identity, and the clients of the players do not warn them. Keep the archives secret.
+- In a backup, `netmush.backup` also describes the server and the game: date, name, version, system, database engine, charset, modules and number of objects.
+- The new file `SHA256SUMS` of a backup has the checksums of its files. Check them with `sha256sum -c SHA256SUMS` before you restore a backup.
 
 ### v4.0.0.1285
 - **To upgrade from v4.0.0.1258 or newer, stop the game, then start it again.** `@restart` refuses once the new version is installed, because the programs that carry the connections have new names.
