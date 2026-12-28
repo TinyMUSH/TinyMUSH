@@ -51,17 +51,18 @@ Updated on December 28, 2026, after v4.0.0.1294.
 - After the steps: the passwords of `create`, `@password` and the guests are calculated in the thread of the logins, and the modules `mail`, `comsys` and `api` are read, as in step 6
 
 - All of step 7: the UTF-8 mode
+- Step 8: the connections, with SSH, IPv6 and the slaves
 
-**In progress:** step 8, whose part 1 is done. The first seven steps are finished.
+**Next:** step 9, SQL. Nothing is written yet.
 
 **Remaining:**
 
 | Subject | State |
 |---|---|
-| `db_sql` module, not updated for more than 15 years | a project of its own, later |
+| SQL, instead of the module `db_sql` | planned: see [step 9](#step-9-sql) |
 | 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
 | `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change | only when there is a need |
-| Connections in separate programs, Telnet then SSH | part 1 of 5 done: see [step 8](#step-8-the-connections) |
+| Access to the API from the network | later: see [step 8](#step-8-the-connections) |
 | Native Windows version | dropped after a trial that passed the tests: the softcode was about three times slower than on Linux. On Windows, use WSL2 |
 
 ## Step 1: the files that mix several roles
@@ -443,7 +444,7 @@ The input opens last, so that no broken text enters a database.
 
 ## Step 8: the connections
 
-Parts 1 to 4 are done, and the public keys of part 5. The goal is to accept SSH, and to take the protocols of the players out of the server. Each protocol has its own program, which the game starts:
+All is done, except the access to the API from the network. The goal was to accept SSH, and to take the protocols of the players out of the server. Each protocol has its own program, which the game starts:
 
 ```
 players ── Telnet ──> netmush-telnet ──┐
@@ -511,7 +512,7 @@ players ── SSH ─────> netmush-ssh ─────┴── local c
    - Login screen, echo, erasing by character, hidden passwords, width of the screen.
    - `ssh Name@game` with a password, checked as the ones of the login screen, with the limits of today.
    - Only a session for the game: no shell, no files, no tunnels.
-   - Kind of connection: an `S` in the `WHO` of the wizards, and `ssh` in `terminfo()`.
+   - Kind of connection: in the `WHO` of the wizards, and `ssh` in `terminfo()`.
    - New parameter `ssh_port`. Without it, the program does not start.
    - A text of the game does not cut the line that is typed: it is erased, then written again after.
    - `libssh` wants an answer to a password at once if we use its callbacks: until the login, we read its messages ourselves, to give time to the game.
@@ -552,6 +553,117 @@ Each part has its branch and its pull request. No version between the start of p
 - If `netmush-telnet` crashes, all its players are disconnected. The game goes on, and starts it again.
 - `libssh` has regular security fixes. It must come from the system, not from a copy in the project.
 - The children of the game, such as the one that makes a backup, must not keep the control connection open.
+
+## Step 9: SQL
+
+The goal is to give SQL back to the softcode, without ever stopping the game for a long query. The database is SQLite, PostgreSQL or MySQL/MariaDB. A module gives the commands and the functions, and a slave talks to the database:
+
+```
+netmush + module sql ── control connection ──> netmush-sqlite, netmush-pgsql or netmush-mysql ──> database
+```
+
+### Choices
+
+1. **A module, `sql`, with its slave.** A game without SQL loads nothing. The module never talks to a database itself: it is in the process of the game, which a long query would stop, and a crash of a library too. The old module `db_sql` is not compiled, and its own comment says that it does not work: it goes away, with its support of mSQL. `module db_sql` still works in an old configuration, and loads the new one.
+2. **One slave for each engine**, optional in the build as `netmush-ssh`: a game only needs the library that it uses. The parameter `sql_engine` chooses one: `sqlite` by default, `pgsql` or `mysql`.
+3. **SQLite first**, with all the common part. Then PostgreSQL, then MySQL/MariaDB. Each part is complete: we can stop after any of them.
+4. **`@sql` never waits.** Its result comes when it is ready.
+5. **`sql()` waits, but not for long.** The evaluator needs the answer at once. After the time of `sql_wait`, 200 milliseconds by default, the query is canceled and the function returns `#-1`. With `sql_wait 0`, `sql()` always returns `#-1`: the game then never waits for SQL.
+6. **Only God and the power `use_sql`** can send queries, as in TinyMUSH 3: the flag `WIZARD` is not enough.
+7. **Only SQLite is tested on GitHub.** The tests of PostgreSQL and MariaDB run on our computers, before each version that touches SQL. SQLite covers the common part, so most of the code.
+
+### Today
+
+- `src/modules/db_sql` has the old module and its drivers. The help still describes its commands and its parameters.
+- Defects that the new code must not have: `@sql` says `NULL` for a field that has a value, and never shows the first field. `sqldisconect()` has a wrong name and connects. A lost connection stops the game for up to 3 seconds.
+- The help says `use_sql`, but the power is now called `use_module`. It has the same bit as in TinyMUSH 3, so the players of an old database still have it.
+
+### What the softcode sees
+
+| | Behavior |
+|---|---|
+| `@sql <query>` | As before: `Row 1, Field 1: ...`, or `SQL query touched 1 row.` It can come after the output of the next commands |
+| `sql(<query>[, <delim>][, <field delim>])` | As before, with the limit of `sql_wait` |
+| `@sql/trigger <object>/<attribute>=<query>` | New, for the long queries: triggers the attribute with the result. The player must control the object |
+| `sqlsave(<object>/<attribute>, <query>[, <semaphore>][, <delim>][, <field delim>])` | New: starts a query that can be long, and returns at once. The result goes to the attribute, then the semaphore is notified: see below |
+| `sqlescape(<text>)` | New: makes a text safe between two `'`. The rule depends on the engine: MySQL also needs it for `\` |
+| `@sqlinit`, `@sqlconnect`, `@sqldisconnect` | As before, for the wizards: start the connection again, or stop it |
+| `sqlinit()`, `sqlconnect()`, `sqldisconnect()` | The same in functions, with the right name for the last one |
+
+- An error gives `#-1`, and its text goes to the player, as before.
+- **`sqlsave()` and `@wait` let a command go on when the result is there**, with its `%0` and its registers:
+
+  ```
+  think sqlsave(me/RESULT, SELECT name FROM players, me/SQLDONE) ; @wait me/SQLDONE=@pemit %#=[get(me/RESULT)]
+  ```
+
+  The order does not matter: a semaphore that is notified before its `@wait` does not block it. Checked with the server of today.
+- For `sqlsave()`, the player must be able to set the attribute, and to notify the semaphore, as for `@set` and `@notify`. An error writes `#-1` and its text in the attribute, and notifies too: nobody waits forever.
+- The power is called `use_sql` again. `use_module` stays as another name.
+
+### Parameters
+
+| Parameter | Use |
+|---|---|
+| `sql_engine` | New: see above |
+| `sql_database` | Name of the database. For SQLite, a file in `db/`: a name, never a path |
+| `sql_host`, `sql_port`, `sql_username`, `sql_password` | For PostgreSQL and MySQL. With SQLite, the log says that they are ignored |
+| `sql_reconnect` | Connect again by itself, in the slave: the game does not wait for it |
+| `sql_wait` | New: milliseconds that all the `sql()` of one command can wait, together |
+| `sql_timeout` | New: seconds for a query of `@sql` |
+| `sql_socket` | Ignored: it had no use for the administrators |
+
+### In the slave
+
+- `sql.c` has the common part: requests, results, limits, connection lost. Each engine is a small file with the same functions: connect, query, cancel, disconnect.
+- **Two connections to the database**, each in its thread: one for `sql()`, one for `@sql`. A long `@sql` does not delay `sql()`. The main thread keeps reading the game, so the watchdog sees a slave that answers during a long query.
+- The slave does not read the configuration: it asks the game. Only the slave of SQL can have `sql_password`.
+- A result goes to the game field by field, so that a text can have any character, and that `NULL` is not an empty text. It has a limit of size, in the slave and in the game.
+- The texts are in UTF-8. The slave refuses what is not valid, and in the legacy mode only ASCII goes to the game, as elsewhere.
+
+### In the game
+
+- The module keeps the requests, as `net_dns.c` and `net_passwords.c` do.
+- The list of the slaves is fixed today. A module must be able to add its own: name, settings that it can ask, function for its answers. It then has the watchdog, the new starts and `@list slaves` for free.
+- While `sql()` waits, the game only reads this slave. The results of the other queries that come at this moment stay in a list: an attribute must never be triggered in the middle of an evaluation.
+- The player, the object or the attribute can be gone when a result comes: check them again then.
+- A `@restart` or a crash cancels the queries that wait. Their attributes are not triggered nor written. The commands that wait for a semaphore are lost at a restart too, so none stays behind.
+
+### Work, in this order
+
+1. **Slaves for the modules**, with no visible change
+   - `net_slaves.c` accepts the slaves of the modules, and lets a module start, stop and wait for its own.
+   - Test with a small module and a false slave. Describe it in the guide of the modules.
+2. **SQLite and the common part**
+   - The module, the slave, its messages, `@sql`, `sql()`, the commands of the connection, the parameters, the power.
+   - Limits of SQLite: no other file (`ATTACH`, `VACUUM INTO`, extensions, most `PRAGMA`), memory, size of the file, time.
+   - Mode WAL, so that a long read does not stop a write.
+   - Remove `src/modules/db_sql`. Write the help again, without mSQL.
+3. **For the softcode: `@sql/trigger`, `sqlsave()` and `sqlescape()`**
+   - To decide at the start of this part: the arguments of the attribute, and the separators of the rows and of the fields. A space is not enough for real texts.
+   - `@backup` has the SQLite database, from a coherent copy made by the slave. INSTALL.md says how to restore it.
+4. **PostgreSQL**, with `libpq`. TLS if the server has it. INSTALL.md advises an account with few rights, and says that `@backup` does not have this database.
+5. **MySQL/MariaDB**, with the library of MariaDB. To cancel a query, a second connection has to ask for it.
+
+Each part has its branch and its pull request. Each one but the first has its version.
+
+### Checks
+
+- The examples of the help give what it says, with the three engines.
+- A query that never ends: with `@sql`, the game answers the others as usual. With `sql()`, it waits for the time of `sql_wait`, not more, even with many `sql()` in the same command.
+- A write that was canceled: with SQLite, nothing of it stays.
+- The slave killed, frozen, or that sends random messages. The database locked by another program, damaged, or on a full disk.
+- Large results, `NULL`, separators, quotes, colors and invalid characters in the texts, random SQL on the AddressSanitizer build.
+- No password of SQL in the logs, in `@list` or in the answers.
+- For PostgreSQL and MariaDB: the server stopped, slow, or restarted during a query. These tests start their own server in the directory of the tests, and never use one that is already there. Without the server on the computer, the test says that it did not run.
+
+### Risks
+
+- **The game does wait for `sql()`**, up to the limit. The help must advise `sqlsave()` or `@sql/trigger` for what is not a fast search.
+- **With a server, a canceled write can still be done**, if the connection is lost at the wrong moment. The help must say it.
+- **SQL written with the texts of the players.** `sqlescape()` helps, but the softcode has to use it.
+- **The syntax of SQL depends on the engine.** The game sends the query as it is: softcode written for MySQL can need changes for SQLite.
+- GitHub does not see an error in the slaves of PostgreSQL and MySQL: never publish a change of SQL without the local tests.
 
 ## Leave as it is, unless there is a need
 
