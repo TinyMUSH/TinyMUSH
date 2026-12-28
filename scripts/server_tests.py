@@ -38,6 +38,7 @@ Tests:
     rawmemory    @list raw_memory: its order and its totals
     signalinlog  a crash while the server writes its log
     logins       many wrong passwords, order of the commands during a login
+    backspace    the two codes that erase a character
     visitors     short lines and Telnet options without end, before login
     manyarrivals 100 connections while the server is busy
     slowdns      many connections while the DNS does not answer
@@ -2101,6 +2102,19 @@ def test_character_cuts(new_server, checks):
             found = client.run(f"think [repeat(x,{start + 20})][secure(repeat(helptext(news,{name}),16000))]").encode("latin-1").split(b"\r\n")[0]
             characters = found.decode("utf-8", "replace")
             checks.check(f"{name} after {start} letters, by bytes", len(found) > 16300 and "\ufffd" not in characters, f"{len(found)} {found[-12:]}")
+
+    client.close()
+    server.stop()
+
+
+def test_backspace(new_server, checks):
+    """The two codes that a key to erase can send."""
+    server = new_server("main")
+    client = god(server)
+
+    for code in (b"\b", b"\x7f"):
+        checks.check(repr(code), client.run(b"think abd" + code + b"c").endswith("abc\r\n" + f"<done {Client.count}>\r\n"), "")
+        checks.check(f"{code} at the start", "x\r\n" in client.run(code * 3 + b"think x"))
 
     client.close()
     server.stop()
@@ -8786,6 +8800,7 @@ TESTS = {
     "rawmemory": test_raw_memory,
     "signalinlog": test_signal_in_log,
     "charactercuts": test_character_cuts,
+    "backspace": test_backspace,
     "utf8texts": test_utf8_texts,
     "utf8widths": test_utf8_widths,
     "wholecommands": test_whole_commands,

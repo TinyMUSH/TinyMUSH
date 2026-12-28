@@ -188,6 +188,7 @@ static void _bsd_io_chartable_init(void)
 
 	/* Add specific safe control characters */
 	char_valid_table[0x07] = 1;		  /* BEEP (\a) */
+	char_valid_table[0x08] = 1;		  /* BACKSPACE (\b) */
 	char_valid_table[0x09] = 1;		  /* TAB (\t) */
 	char_valid_table[0x0A] = 1;		  /* LF (\n) */
 	/* char_valid_table[0x0D] = 1; */ /* CR - handled separately, not buffered */
