@@ -347,6 +347,11 @@
 
 #define Good_dbref(x) (((x) >= 0) && ((x) < mushstate.db_top))
 #define Good_obj(x) (Good_dbref(x) && (Typeof(x) < GOODTYPE))
+
+/* Arguments of a text in a column: printf() counts bytes, but the players see characters */
+#define FIELD(text, columns) utf8_field(text, columns, false), (text)								   /*!< For "%-*s" */
+#define CUT_FIELD(text, columns) utf8_field(text, columns, true), (int)utf8_fit(text, columns), (text) /*!< For "%-*.*s": the text is cut */
+
 #define Good_owner(x) (Good_obj(x) && OwnsOthers(x))
 #define Good_home(x) (Good_obj(x) && Home_ok(x))
 #define Good_loc(x) (Good_obj(x) && Has_contents(x))

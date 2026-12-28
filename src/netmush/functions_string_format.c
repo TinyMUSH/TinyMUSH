@@ -75,48 +75,6 @@ void fun_space(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
  */
 
 /**
- * @brief Fill a space with characters
- *
- * @param buff      Output buffer
- * @param bufc      Output buffer tracker
- * @param fillchars Characters to repeat, without colors. Spaces if it is NULL or empty
- * @param limit     Number of these characters to use at most. Spaces if it is 0
- * @param count     Number of characters to write
- */
-static void fill(char *buff, char **bufc, const char *fillchars, int limit, int count)
-{
-	int room = LBUF_SIZE - 1 - (*bufc - buff);
-	size_t size = (fillchars && limit > 0) ? utf8_offset(fillchars, limit) : 0;
-
-	count = (count > room) ? room : count;
-
-	if (count <= 0)
-	{
-		return;
-	}
-
-	if (size <= 1)
-	{
-		XMEMSET(*bufc, size ? *fillchars : ' ', count);
-		*bufc += count;
-		**bufc = '\0';
-		return;
-	}
-
-	for (size_t start = 0, next; count > 0; count--, start = (start + next) % size)
-	{
-		next = utf8_size(fillchars + start);
-
-		if (next > LBUF_SIZE - 1 - (size_t)(*bufc - buff))
-		{
-			break;
-		}
-
-		XSAFESTRNCAT(buff, bufc, fillchars + start, next, LBUF_SIZE);
-	}
-}
-
-/**
  * @brief Left justify string, specifying fill character
  *
  * @param buff Output buffer
@@ -140,10 +98,10 @@ void fun_ljust(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	}
 
 	spaces = (int)strtol(fargs[1], (char **)NULL, 10);
-	spaces = (spaces > 0) ? spaces - ansi_strip_ansi_len(fargs[0]) : 0;
+	spaces = (spaces > 0) ? spaces - ansi_strip_ansi_columns(fargs[0]) : 0;
 	XSAFELBSTR(fargs[0], buff, bufc);
 	fillchars = fargs[2] ? ansi_strip_ansi(fargs[2]) : NULL;
-	fill(buff, bufc, fillchars, spaces, spaces);
+	fill_columns(buff, bufc, fillchars, spaces, spaces);
 	XFREE(fillchars);
 }
 
@@ -171,9 +129,9 @@ void fun_rjust(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	}
 
 	spaces = (int)strtol(fargs[1], (char **)NULL, 10);
-	spaces = (spaces > 0) ? spaces - ansi_strip_ansi_len(fargs[0]) : 0;
+	spaces = (spaces > 0) ? spaces - ansi_strip_ansi_columns(fargs[0]) : 0;
 	fillchars = fargs[2] ? ansi_strip_ansi(fargs[2]) : NULL;
-	fill(buff, bufc, fillchars, spaces, spaces);
+	fill_columns(buff, bufc, fillchars, spaces, spaces);
 	XFREE(fillchars);
 	XSAFELBSTR(fargs[0], buff, bufc);
 }
@@ -202,7 +160,7 @@ void fun_center(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	}
 
 	width = (int)strtol(fargs[1], (char **)NULL, 10);
-	len = ansi_strip_ansi_len(fargs[0]);
+	len = ansi_strip_ansi_columns(fargs[0]);
 	width = (width > LBUF_SIZE - 1) ? LBUF_SIZE - 1 : width;
 
 	if (len >= width)
@@ -217,9 +175,9 @@ void fun_center(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	fillchars = fargs[2] ? ansi_strip_ansi(fargs[2]) : NULL;
 
 	/* The right side repeats the same characters as the left side */
-	fill(buff, bufc, fillchars, lead_chrs, lead_chrs);
+	fill_columns(buff, bufc, fillchars, lead_chrs, lead_chrs);
 	XSAFELBSTR(fargs[0], buff, bufc);
-	fill(buff, bufc, fillchars, lead_chrs, width - lead_chrs - len);
+	fill_columns(buff, bufc, fillchars, lead_chrs, width - lead_chrs - len);
 	XFREE(fillchars);
 }
 

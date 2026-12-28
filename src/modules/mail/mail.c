@@ -665,12 +665,12 @@ void do_mail_read(dbref player, char *msglist)
                 status = status_string(mp);
                 names = make_namelist(player, (char *)mp->tolist);
                 ccnames = make_namelist(player, (char *)mp->cclist);
-                notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-3d         From:  %-*s  At: %-25s  %s\r\nFldr   : %-2d Status: %s\r\nTo     : %-65s", i, mushconf.player_name_length - 6, mail_name(mp->from), mp->time, mail_connected(mp->from, player) ? " (Conn)" : "      ", folder, status, names);
+                notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-3d         From:  %-*s  At: %-25s  %s\r\nFldr   : %-2d Status: %s\r\nTo     : %-*s", i, FIELD(mail_name(mp->from), mushconf.player_name_length - 6), mp->time, mail_connected(mp->from, player) ? " (Conn)" : "      ", folder, status, FIELD(names, 65));
 
                 if (*ccnames)
-                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cc     : %-65s", ccnames);
+                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cc     : %-*s", FIELD(ccnames, 65));
 
-                notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Subject: %-65s", mp->subject);
+                notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Subject: %-*s", FIELD(mp->subject, 65));
                 XFREE(names);
                 XFREE(ccnames);
                 XFREE(status);
@@ -791,7 +791,7 @@ void do_mail_review(dbref player, char *name, char *msglist)
         /* no specific list of messages to review -- either see all to
          * one player, or all sent
          */
-        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%.*s   MAIL: %s   %.*s", (int)(63 - strlen(Name(target))) >> 1, "--------------------------------", Name(target), (int)(64 - strlen(Name(target))) >> 1, "--------------------------------");
+        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%.*s   MAIL: %s   %.*s", (int)(63 - utf8_columns(Name(target))) >> 1, "--------------------------------", Name(target), (int)(64 - utf8_columns(Name(target))) >> 1, "--------------------------------");
 
         if (all)
         {
@@ -804,7 +804,7 @@ void do_mail_review(dbref player, char *name, char *msglist)
                     /*
                      * list it
                      */
-                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) To: %-*s Sub: %.25s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, Name(mp->to), mp->subject);
+                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) To: %-*s Sub: %.*s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), FIELD(Name(mp->to), mushconf.player_name_length - 6), (int)utf8_fit(mp->subject, 25), mp->subject);
                 }
             }
         }
@@ -819,7 +819,7 @@ void do_mail_review(dbref player, char *name, char *msglist)
                     /*
                      * list it
                      */
-                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) To: %-*s Sub: %.25s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, Name(mp->to), mp->subject);
+                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) To: %-*s Sub: %.*s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), FIELD(Name(mp->to), mushconf.player_name_length - 6), (int)utf8_fit(mp->subject, 25), mp->subject);
                 }
             }
         }
@@ -856,15 +856,15 @@ void do_mail_review(dbref player, char *name, char *msglist)
                         ccnames = make_namelist(player, (char *)mp->cclist);
                         bccnames = make_namelist(player, (char *)mp->bcclist);
                         notify(player, DASH_LINE);
-                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-3d         From:  %-*s  At: %-25s\r\nFldr   : %-2d Status: %s\r\nTo     : %-65s", i, mushconf.player_name_length - 6, mail_name(mp->from), mp->time, 0, status, names);
+                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-3d         From:  %-*s  At: %-25s\r\nFldr   : %-2d Status: %s\r\nTo     : %-*s", i, FIELD(mail_name(mp->from), mushconf.player_name_length - 6), mp->time, 0, status, FIELD(names, 65));
 
                         if (*ccnames)
-                            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cc     : %-65s", ccnames);
+                            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cc     : %-*s", FIELD(ccnames, 65));
 
                         if (*bccnames)
-                            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Bcc    : %-65s", bccnames);
+                            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Bcc    : %-*s", FIELD(bccnames, 65));
 
-                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Subject: %-65s", mp->subject);
+                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Subject: %-*s", FIELD(mp->subject, 65));
                         XFREE(status);
                         XFREE(names);
                         XFREE(ccnames);
@@ -898,15 +898,15 @@ void do_mail_review(dbref player, char *name, char *msglist)
                         ccnames = make_namelist(player, (char *)mp->cclist);
                         bccnames = make_namelist(player, (char *)mp->bcclist);
                         notify(player, DASH_LINE);
-                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-3d         From:  %-*s  At: %-25s\r\nFldr   : %-2d Status: %s\r\nTo     : %-65s", i, mushconf.player_name_length - 6, mail_name(mp->from), mp->time, 0, status, names);
+                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-3d         From:  %-*s  At: %-25s\r\nFldr   : %-2d Status: %s\r\nTo     : %-*s", i, FIELD(mail_name(mp->from), mushconf.player_name_length - 6), mp->time, 0, status, FIELD(names, 65));
 
                         if (*ccnames)
-                            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cc     : %-65s", ccnames);
+                            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cc     : %-*s", FIELD(ccnames, 65));
 
                         if (*bccnames)
-                            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Bcc    : %-65s", bccnames);
+                            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Bcc    : %-*s", FIELD(bccnames, 65));
 
-                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Subject: %-65s", mp->subject);
+                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Subject: %-*s", FIELD(mp->subject, 65));
                         XFREE(status);
                         XFREE(names);
                         XFREE(ccnames);
@@ -960,9 +960,9 @@ void do_mail_list(dbref player, char *msglist, int sub)
                 time = mail_list_time(mp->time);
 
                 if (sub)
-                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) From: %-*s Sub: %.25s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, mail_name(mp->from), mp->subject);
+                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) From: %-*s Sub: %.*s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), FIELD(mail_name(mp->from), mushconf.player_name_length - 6), (int)utf8_fit(mp->subject, 25), mp->subject);
                 else
-                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) From: %-*s At: %s %s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), mushconf.player_name_length - 6, mail_name(mp->from), time, (mail_connected(mp->from, player) ? "Conn" : " "));
+                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%s] %-3d (%4d) From: %-*s At: %s %s", status_chars(mp), i, (int)strlen(get_mail_message(mp->number)), FIELD(mail_name(mp->from), mushconf.player_name_length - 6), time, (mail_connected(mp->from, player) ? "Conn" : " "));
 
                 XFREE(time);
             }
@@ -3217,7 +3217,7 @@ void do_malias_list_all(dbref player)
                 notified++;
             }
 
-            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-12.12s %-35.35s %-15.15s", m->name, m->desc, mail_name(m->owner));
+            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-*.*s %-*.*s %-*.*s", CUT_FIELD(m->name, 12), CUT_FIELD(m->desc, 35), CUT_FIELD(mail_name(m->owner), 15));
         }
     }
 
@@ -4077,7 +4077,7 @@ static void do_mail_proof(dbref player)
         XFREE(mailto);
         subject = atr_get(player, A_MAILSUB, &aowner, &aflags, &alen);
         notify(player, DASH_LINE);
-        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "From:  %-*s  Subject: %-35s\nTo: %s", mushconf.player_name_length - 6, Name(player), subject, names);
+        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "From:  %-*s  Subject: %-*s\nTo: %s", FIELD(Name(player), mushconf.player_name_length - 6), FIELD(subject, 35), names);
         XFREE(subject);
 
         if (*ccnames)
@@ -4386,7 +4386,7 @@ void do_malias_adminlist(dbref player)
     for (i = 0; i < ma_top; i++)
     {
         m = malias[i];
-        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-4d %-10.10s %-40.40s %-11.11s", i, m->name, m->desc, mail_name(m->owner));
+        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-4d %-*.*s %-*.*s %-*.*s", i, CUT_FIELD(m->name, 10), CUT_FIELD(m->desc, 40), CUT_FIELD(mail_name(m->owner), 11));
     }
 
     notify(player, "***** End of Mail Aliases *****");

@@ -635,6 +635,21 @@ int ansi_strip_ansi_len(const char *str)
     return len;
 }
 
+/** @brief Number of columns of a text, without its colors */
+int ansi_strip_ansi_columns(const char *str)
+{
+    if (!str || utf8_is_ascii(str))
+    {
+        return ansi_strip_ansi_len(str);
+    }
+
+    char *text = ansi_strip_ansi(str);
+    int columns = utf8_columns(text);
+
+    XFREE(text);
+    return columns;
+}
+
 /**
  * @brief Map ANSI state for every character using modern ColorState format.
  * 

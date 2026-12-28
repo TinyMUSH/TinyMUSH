@@ -29,7 +29,7 @@ typedef struct
 {
 	char *text;		  /*!< Pointer in the text, or NULL */
 	ColorState color; /*!< Color of the text there */
-	int width;		  /*!< Number of visible characters before it */
+	int width;		  /*!< Number of columns before it */
 } ALIGN_MARK;
 
 /**
@@ -56,8 +56,8 @@ typedef struct
 	int count;		   /*!< Number of columns */
 	int done;		   /*!< Number of columns whose text was all written */
 	int merge_right;   /*!< Width that the next column takes over from the previous one */
-	int separator_len; /*!< Length of the separator between columns */
-	char fill;		   /*!< Character that fills the columns */
+	int separator_len; /*!< Width of the separator between columns */
+	const char *fill;  /*!< Character that fills the columns */
 } ALIGN_LAYOUT;
 
 /**
@@ -155,23 +155,11 @@ static const char *align_parse_column(const char *spec, ALIGN_COLUMN *column)
 /**
  * @brief Write the fill character, within the limits of the buffer
  *
- * @param count How many times. Nothing is written if it is negative.
+ * @param count How many columns. Nothing is written if it is negative.
  */
 static void align_fill(const ALIGN_LAYOUT *layout, int count, char *buff, char **bufc)
 {
-	int max = LBUF_SIZE - 1 - (*bufc - buff);
-
-	if (count > max)
-	{
-		count = max;
-	}
-
-	if (count > 0)
-	{
-		XMEMSET(*bufc, layout->fill, count);
-		*bufc += count;
-		**bufc = '\0';
-	}
+	fill_columns(buff, bufc, layout->fill, count, count);
 }
 
 /**
@@ -217,6 +205,12 @@ static void align_finish_column(ALIGN_LAYOUT *layout, int i)
 	}
 }
 
+/** @brief First byte of a character, or 'x' if it has several ones: a space with an accent is not a space */
+static inline char first_byte(const char *text)
+{
+	return (text[1] & 0x80) && utf8_size(text) > 1 ? 'x' : *text;
+}
+
 /**
  * @brief Move word_start to the first word after word_end, to a newline, or to the end of the text
  */
@@ -226,7 +220,7 @@ static void align_find_word_start(ALIGN_COLUMN *column)
 
 	for (*mark = column->word_end; *mark->text; ++mark->text)
 	{
-		switch (*mark->text)
+		switch (first_byte(mark->text))
 		{
 		case C_ANSI_ESC:
 			consume_ansi_sequence_state(&mark->text, &mark->color);
@@ -253,14 +247,17 @@ static void align_find_word_start(ALIGN_COLUMN *column)
 static void align_find_word_end(ALIGN_COLUMN *column, int width)
 {
 	ALIGN_MARK *mark = &column->word_end;
+	size_t size;
 
-	for (*mark = column->word_start; *mark->text; ++mark->text)
+	for (*mark = column->word_start; *mark->text; mark->text += size)
 	{
-		switch (*mark->text)
+		size = utf8_size(mark->text);
+
+		switch (first_byte(mark->text))
 		{
 		case C_ANSI_ESC:
 			consume_ansi_sequence_state(&mark->text, &mark->color);
-			--mark->text;
+			size = 0;
 			continue;
 
 		case ' ':
@@ -271,12 +268,14 @@ static void align_find_word_end(ALIGN_COLUMN *column, int width)
 			continue;
 		}
 
-		if (mark->width - column->word_start.width == width)
+		int columns = utf8_width_in(mark->text, size, width);
+
+		if (mark->width - column->word_start.width + columns > width)
 		{
 			return;
 		}
 
-		++mark->width;
+		mark->width += columns;
 	}
 }
 
@@ -470,9 +469,9 @@ static void align_write_column(ALIGN_LAYOUT *layout, int i, char *buff, char **b
  * @param buff Output buffer
  * @param bufc Output buffer tracker
  */
-static void perform_align(int n_cols, char **raw_colstrs, char **data, char fillc, Delim col_sep, Delim row_sep, char *buff, char **bufc, dbref player, dbref cause)
+static void perform_align(int n_cols, char **raw_colstrs, char **data, const char *fillc, Delim col_sep, Delim row_sep, char *buff, char **bufc, dbref player, dbref cause)
 {
-	ALIGN_LAYOUT layout = {NULL, n_cols, 0, 0, col_sep.len, fillc};
+	ALIGN_LAYOUT layout = {NULL, n_cols, 0, 0, utf8_is_ascii(col_sep.str) ? (int)col_sep.len : ansi_strip_ansi_columns(col_sep.str), fillc};
 	char *start = *bufc;
 
 	layout.columns = (ALIGN_COLUMN *)XCALLOC(n_cols, sizeof(ALIGN_COLUMN), "layout.columns");
@@ -554,7 +553,7 @@ void fun_align(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 		return;
 	}
 
-	if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, n_cols + 2, &filler, 0))
+	if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, n_cols + 2, &filler, DELIM_CHARACTER))
 	{
 		XFREE(raw_colstrs);
 		return;
@@ -577,7 +576,7 @@ void fun_align(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 		row_sep.str[0] = '\r';
 	}
 
-	perform_align(n_cols, raw_colstrs, fargs + 1, filler.str[0], col_sep, row_sep, buff, bufc, player, cause);
+	perform_align(n_cols, raw_colstrs, fargs + 1, filler.str, col_sep, row_sep, buff, bufc, player, cause);
 	XFREE(raw_colstrs);
 }
 
@@ -618,7 +617,7 @@ void fun_lalign(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		return;
 	}
 
-	if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &filler, 0))
+	if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &filler, DELIM_CHARACTER))
 	{
 		XFREE(raw_colstrs);
 		XFREE(data);
@@ -644,7 +643,7 @@ void fun_lalign(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		row_sep.str[0] = '\r';
 	}
 
-	perform_align(n_cols, raw_colstrs, data, filler.str[0], col_sep, row_sep, buff, bufc, player, cause);
+	perform_align(n_cols, raw_colstrs, data, filler.str, col_sep, row_sep, buff, bufc, player, cause);
 	XFREE(raw_colstrs);
 	XFREE(data);
 }

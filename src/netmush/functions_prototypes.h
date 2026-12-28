@@ -44,6 +44,7 @@ extern char *next_token_colorstate(char *str, const Delim *sep, ColorState *stat
 extern int countwords(char *str, const Delim *sep);
 extern int list2arr(char ***arr, int maxtok, char *list, const Delim *sep);
 extern void print_separator(const Delim *sep, char *list, char **bufc);
+extern void fill_columns(char *buff, char **bufc, const char *fillchars, int limit, int count);
 extern void arr2list(char **arr, int alen, char *list, char **bufc, const Delim *sep);
 extern int list2ansi(ColorState *arr, ColorState *prior_state, int maxlen, char *list, const Delim *sep);
 extern dbref match_thing(dbref player, char *name);

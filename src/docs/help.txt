@@ -7991,7 +7991,10 @@ performed and the walk down the list stops.
  
   Returns the number of characters in <string>. A character is what you
   see: a letter with its accent, or an emoji, counts for one, whatever the
-  number of codes that make it. All the functions on strings count this way.
+  number of codes that make it. All the functions on strings count this way,
+  except those that align texts, such as ljust(), align(), border() and
+  table(): they count the columns of the screen. Most emoji and the letters
+  of Chinese, Japanese and Korean take two columns.
  
   Example:
     > say strlen(This is a test)
