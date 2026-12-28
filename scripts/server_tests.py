@@ -3046,6 +3046,19 @@ def test_other_slaves(new_server, checks):
     os.kill(running[0], signal.SIGKILL)
     checks.check("both started again", changed(running))
 
+    # What the wizards can see
+    names_seen = client.run("think <[slaves()]>")
+    checks.check("slaves()", "<netmush-telnet netmush-ssh netmush-dns netmush-password>" in names_seen, names_seen)
+    pid = slave_process(server, "netmush-password")
+    found = client.run("think <[slaves(password)]> <[slaves(NETMUSH-password,pid)]> <[slaves(telnet,work)]> <[slaves(ssh,state)]> <[slaves(x)]> <[slaves(dns,x)]>")
+    checks.check("slaves(): fields", re.search(rf"<running {pid} \d+ 1 0> <{pid}> <1> <off> <#-1 NO SUCH SLAVE> <#-1 NO SUCH FIELD>", found), found)
+    checks.check("slaves(): start", re.search(r"<\d\d?>", client.run("think <[sub(secs(),slaves(telnet,started))]>")))
+    found = client.run("@list slaves")
+    checks.check("@list slaves", re.search(rf"(?m)^netmush-password +running +{pid} +20\d\d-[-\d]+ [\d:]+ +1 0 requests\r?$", found) and re.search(r"(?m)^netmush-ssh +off +- - +0 0 clients\r?$", found), found)
+    joe = Client(server, ("Joe", "Same12-pass"))
+    refused = joe.run("think <[slaves()]>") + joe.run("@list slaves")
+    checks.check("only for wizards", "Permission denied" in refused.replace("PERMISSION DENIED", "Permission denied") and "netmush-" not in refused, refused)
+
     # The command for the names of the hosts, even if the program does not answer
     before = slave_process(server, names[0])
     started, stopped = (read_file(log).count(f"netmush-dns {word}") for word in ("started", "stopped"))
@@ -3062,6 +3075,8 @@ def test_other_slaves(new_server, checks):
         act()
         checks.check(f"{name}: new programs", changed(before))
         checks.check(f"{name}: old ones stopped", wait_for(lambda before=before: not any(is_running(program) for program in before)))
+        found = client.run("think <[slaves(telnet)]>")
+        checks.check(f"{name}: the slave that stays is known", f"<running {slave_process(server)} " in found, found)
         checks.check(f"{name}: login", b"I am Joe" in (closed_after(login()) or b""))
 
     # Without their files

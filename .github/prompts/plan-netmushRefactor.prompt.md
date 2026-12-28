@@ -527,6 +527,7 @@ players ── SSH ─────> netmush-ssh ─────┴── local c
    - They have only one request at a time, so the turns of the addresses stay in the game.
    - The game reads and writes the key of SSH. `netmush-ssh` only makes it, because the game does not have `libssh`.
    - `@startslave` works again, as in TinyMUSH 3.
+   - `@list slaves` and `slaves()` show to the wizards what these programs do.
    - Tests: `otherslaves`, `slavemessages`. The random messages of this one had stopped being sent, without an error: its false program had a mistake.
 7. **Later**: access to the API from the network, IPv6.
 

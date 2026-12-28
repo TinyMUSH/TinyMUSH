@@ -52,6 +52,7 @@ extern dbref find_connected_ambiguous(dbref player, char *name);
 extern void bsd_dns_request(struct in_addr ip);
 extern void dns_ready(void);
 extern void dns_stopped(void);
+extern int dns_waiting(void);
 extern void dns_answer(const char *name, const char *value);
 extern void do_startslave(dbref player, dbref cause, int key);
 
@@ -73,6 +74,7 @@ extern int check_connect(DESC *d, char *msg);
 /* net_passwords.c */
 extern void passwords_ready(void);
 extern void passwords_stopped(void);
+extern int passwords_waiting(void);
 extern void passwords_answer(const char *name, const char *value);
 extern bool login_must_wait(DESC *d, const char *command);
 extern void login_use(DESC *d);
@@ -111,6 +113,8 @@ extern void slave_resume(DESC *d);
 extern bool slave_runs(int which);
 extern bool slave_send(int which, const char *name, const char *value);
 extern void slave_restart(int which);
+extern void list_slaves(dbref player);
+extern void fun_slaves(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
 /** @brief The slaves of net_slaves.c. Every game has Telnet, and SSH if it has a port for it */
 enum

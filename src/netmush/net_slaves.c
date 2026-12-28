@@ -51,6 +51,10 @@ typedef struct
 	void (*ready)(void);   /*!< It can take requests. Can be NULL */
 	void (*stopped)(void); /*!< Its answers will never come. Can be NULL */
 	bool missing;		   /*!< The log already has it */
+	int (*work)(void);	   /*!< Number of requests that wait. For a slave with clients: NULL, it is their number */
+	const char *unit;	   /*!< What this number counts */
+	int pid;			   /*!< Process number, or 0 */
+	int stops;			   /*!< Times that it stopped by itself, since the game started or restarted */
 	int listener;	/*!< Socket of its port, or -1. For Telnet, it is sock, which the server opens before its database */
 	int port;		/*!< Its port. For Telnet, 0 */
 	int control;	/*!< Control connection, or -1 */
@@ -64,10 +68,10 @@ typedef struct
 static const SESSION_HANDLER telnet_handler, ssh_handler;
 
 static SLAVE_PROCESS slaves[SLAVES] = {
-	{.name = "netmush-telnet", .handler = &telnet_handler, .listener = -1, .control = -1},
-	{.name = "netmush-ssh", .handler = &ssh_handler, .listener = -1, .control = -1},
-	{.name = "netmush-dns", .ready = dns_ready, .stopped = dns_stopped, .listener = -1, .control = -1},
-	{.name = "netmush-password", .ready = passwords_ready, .stopped = passwords_stopped, .listener = -1, .control = -1},
+	{.name = "netmush-telnet", .handler = &telnet_handler, .unit = "clients", .listener = -1, .control = -1},
+	{.name = "netmush-ssh", .handler = &ssh_handler, .unit = "clients", .listener = -1, .control = -1},
+	{.name = "netmush-dns", .ready = dns_ready, .stopped = dns_stopped, .work = dns_waiting, .unit = "requests", .listener = -1, .control = -1},
+	{.name = "netmush-password", .ready = passwords_ready, .stopped = passwords_stopped, .work = passwords_waiting, .unit = "requests", .listener = -1, .control = -1},
 };
 
 /** @brief State of a session: what was read of a line that is not complete, or NULL */
@@ -439,6 +443,8 @@ static void slave_stopped(SLAVE_PROCESS *p)
 {
 	time_t now = time(NULL);
 
+	p->stops++;
+
 	if (p->control >= 0)
 	{
 		close(p->control);
@@ -666,6 +672,7 @@ static void start_slave(SLAVE_PROCESS *p)
 	else
 	{
 		p->control = pair[0];
+		p->pid = (int)child;
 		fcntl(p->control, F_SETFL, fcntl(p->control, F_GETFL) | O_NONBLOCK);
 		session_keep(p->control, false);
 		log_write(LOG_STARTUP | LOG_NET, "NET", "PROG", "%s started (Process ID : %d)", p->name, (int)child);
@@ -969,7 +976,7 @@ void slaves_save(FILE *f)
 	for (SLAVE_PROCESS *p = slaves; p < slaves + CONNECTION_SLAVES; p++)
 	{
 		putstring(f, p->version);
-		fprintf(f, "%d %d %d\n", p->control, p->listener, p->port);
+		fprintf(f, "%d %d %d %d %ld\n", p->control, p->listener, p->port, p->pid, (long)p->started);
 
 		if (p->control >= 0)
 		{
@@ -1029,7 +1036,11 @@ void slaves_load(FILE *f)
 		{
 			char line[SBUF_SIZE] = "";
 
-			known = fgets(line, sizeof(line), f) != NULL && sscanf(line, "%d %d %d", &p->control, &p->listener, &p->port) == 3;
+			long started = 0;
+
+			/* Before v4.0.0.1276, a server writes three numbers */
+			known = fgets(line, sizeof(line), f) != NULL && sscanf(line, "%d %d %d %d %ld", &p->control, &p->listener, &p->port, &p->pid, &started) >= 3;
+			p->started = (time_t)started;
 		}
 
 		p->control = kept_socket(p->control);
@@ -1094,7 +1105,6 @@ void slaves_load(FILE *f)
 		}
 		else if (p->control >= 0)
 		{
-			p->started = time(NULL);
 			session_keep(p->control, false);
 		}
 
@@ -1108,5 +1118,133 @@ void slaves_load(FILE *f)
 	{
 		queue_rawstring(descriptor_list, NULL, "The server has a new version: please connect again.\r\n");
 		bsd_conn_shutdown(descriptor_list, R_GOING_DOWN);
+	}
+}
+
+/** @brief What a slave does: "running", "waiting" for its next start, "missing" from the installation, or "off" if the game does not use it */
+static const char *slave_state(const SLAVE_PROCESS *p)
+{
+	return (p->control >= 0) ? "running" : p->missing ? "missing" : (p->handler && slave_listener(p) < 0) ? "off" : "waiting";
+}
+
+/** @brief Number of its clients, or of its requests */
+static int slave_work(const SLAVE_PROCESS *p)
+{
+	int count = p->work ? p->work() : 0;
+
+	for (DESC *d = descriptor_list; d && !p->work; d = d->next)
+	{
+		count += d->handler == p->handler;
+	}
+
+	return count;
+}
+
+/* What slaves() can tell. To add something, add a function and a line */
+static void write_state(const SLAVE_PROCESS *p, char *buff, char **bufc)
+{
+	XSAFELBSTR(slave_state(p), buff, bufc);
+}
+
+static void write_pid(const SLAVE_PROCESS *p, char *buff, char **bufc)
+{
+	XSAFELTOS(buff, bufc, (p->control >= 0) ? p->pid : 0, LBUF_SIZE);
+}
+
+static void write_started(const SLAVE_PROCESS *p, char *buff, char **bufc)
+{
+	XSAFELTOS(buff, bufc, (p->control >= 0) ? (long)p->started : 0, LBUF_SIZE);
+}
+
+static void write_stops(const SLAVE_PROCESS *p, char *buff, char **bufc)
+{
+	XSAFELTOS(buff, bufc, p->stops, LBUF_SIZE);
+}
+
+static void write_work(const SLAVE_PROCESS *p, char *buff, char **bufc)
+{
+	XSAFELTOS(buff, bufc, slave_work(p), LBUF_SIZE);
+}
+
+static const struct
+{
+	const char *name;
+	void (*write)(const SLAVE_PROCESS *p, char *buff, char **bufc);
+} fields[] = {
+	{"state", write_state},
+	{"pid", write_pid},
+	{"started", write_started},
+	{"stops", write_stops},
+	{"work", write_work},
+};
+
+/** @brief Softcode function slaves(): the names of the slaves, or what one of them does */
+void fun_slaves(char *buff, char **bufc, dbref player __attribute__((unused)), dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+{
+	const char *separator = "";
+	const SLAVE_PROCESS *found = NULL;
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 0, 2, buff, bufc))
+	{
+		return;
+	}
+
+	for (const SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
+	{
+		if (nfargs == 0 || !*fargs[0])
+		{
+			XSAFELBSTR(separator, buff, bufc);
+			XSAFELBSTR(p->name, buff, bufc);
+			separator = " ";
+		}
+		else if (!strcasecmp(fargs[0], p->name) || !strcasecmp(fargs[0], strchr(p->name, '-') + 1))
+		{
+			found = p;
+		}
+	}
+
+	if (nfargs == 0 || !*fargs[0])
+	{
+		return;
+	}
+
+	if (!found)
+	{
+		XSAFELBSTR("#-1 NO SUCH SLAVE", buff, bufc);
+		return;
+	}
+
+	for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); i++)
+	{
+		if (nfargs < 2 || !strcasecmp(fargs[1], fields[i].name))
+		{
+			XSAFELBSTR(separator, buff, bufc);
+			fields[i].write(found, buff, bufc);
+			separator = " ";
+		}
+	}
+
+	if (!*separator)
+	{
+		XSAFELBSTR("#-1 NO SUCH FIELD", buff, bufc);
+	}
+}
+
+/** @brief Show the slaves: "@list slaves" */
+void list_slaves(dbref player)
+{
+	raw_notify(player, "%-18s %-8s %10s %-19s %6s %s", "Slave", "State", "Process", "Started", "Stops", "Work");
+
+	for (const SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
+	{
+		char pid[SBUF_SIZE] = "-", started[SBUF_SIZE] = "-";
+
+		if (p->control >= 0)
+		{
+			XSNPRINTF(pid, sizeof(pid), "%d", p->pid);
+			strftime(started, sizeof(started), "%Y-%m-%d %H:%M:%S", localtime(&p->started));
+		}
+
+		raw_notify(player, "%-18s %-8s %10s %-19s %6d %d %s", p->name, slave_state(p), pid, started, p->stops, slave_work(p), p->unit);
 	}
 }

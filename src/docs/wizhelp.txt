@@ -650,8 +650,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 	functions		globals			hashstats
 	logging			memory			options
 	params			permissions		powers
-	process			site_information	switches
-	textfiles		user_attributes
+	process			site_information	slaves
+	switches		textfiles		user_attributes
  
   Type 'wizhelp @list <option>' for help with a particular option.
  
@@ -964,6 +964,22 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
         runnable).
      Signals received.
 
+& @list slaves
+  Command: @list slaves
+ 
+  Lists the slaves of the game, the programs that it starts:
+     netmush-telnet, the connections of the players.
+     netmush-ssh, the same for SSH. See 'wizhelp ssh_port'.
+     netmush-dns, the names of the hosts. See '@startslave'.
+     netmush-password, the hashes of the passwords.
+ 
+  For each one: its state, its process number, when it started, how many times
+  it stopped by itself since the game started or restarted, and its players or
+  the requests that wait. 'help slaves()' explains the states.
+ 
+  The game starts again a slave that stops. The log tells it.
+  See also: @list process, @startslave.
+
 & @list site_information
   Command: @list site_information
  
@@ -1226,6 +1242,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   appearing in the WHO), when hostname lookups are turned on.
  
   This command does not return any output.
+ 
+  See also: @list slaves.
  
 & @sqlconnect
   Command: @sqlconnect

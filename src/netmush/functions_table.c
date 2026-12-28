@@ -868,6 +868,7 @@ FUN flist[] = {
     {"SIGN", fun_sign, 1, 0, CA_PUBLIC, NULL},
     {"SIN", handle_trig, 1, 0, CA_PUBLIC, NULL},
     {"SIND", handle_trig, 1, TRIG_DEG, CA_PUBLIC, NULL},
+    {"SLAVES", fun_slaves, 0, FN_VARARGS, CA_WIZARD, NULL},
     {"SORT", handle_sort, 0, FN_VARARGS | SORT_ITEMS, CA_PUBLIC, NULL},
     {"SORTBY", fun_sortby, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"SPACE", fun_space, 1, 0, CA_PUBLIC, NULL},

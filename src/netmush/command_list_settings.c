@@ -490,6 +490,10 @@ void do_list(dbref player, dbref cause, int extra, char *arg)
 		list_rawmemory(player);
 		break;
 
+	case LIST_SLAVES:
+		list_slaves(player);
+		break;
+
 	default:
 		display_nametab(player, list_names, true, (char *)"Unknown option.  Use one of:");
 	}

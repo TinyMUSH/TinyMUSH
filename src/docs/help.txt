@@ -5935,9 +5935,9 @@ See also: @link, @open.
 	owner()		parent()	pfind()		playmem()
 	pmatch()	ports()		programmer()	ps()
 	rloc()		room()		search()	sees()
-	session()	stats()		terminfo()	type()
-	visible()	where()		width()		writable()
-	xcon()		zone()		zwho()
+	session()	slaves()	stats()		terminfo()
+	type()		visible()	where()		width()
+	writable()	xcon()		zone()		zwho()
  
 & EVAL FUNCTIONS
   Topic: Evaluation-Related Functions
@@ -12477,6 +12477,32 @@ performed and the walk down the list stops.
  
   Normally, only Wizards may use this function.
   
+& SLAVES()
+  slaves([<slave>[, <field>]])
+ 
+  The game starts other programs, its slaves, for the connections of the
+  players, the names of their hosts, and the passwords. Without <slave>, this
+  function returns their names.
+ 
+  With <slave>, it returns these fields, or only <field>:
+    state   - running; waiting, if it stopped and starts again soon; missing, if
+              it is not installed; off, if this game does not use it, or could not
+              open its port.
+    pid     - Its process number, or 0 if it does not run.
+    started - Time of its start in seconds, as secs(), or 0.
+    stops   - Times that it stopped by itself since the game started or
+              restarted. It should be 0.
+    work    - Players that it serves, or requests that wait for it.
+ 
+  The part 'netmush-' of the name is optional. Only Wizards may use this
+  function.
+ 
+  Example:
+    > say slaves(telnet) --- [slaves(password,state)]
+    You say, "running 4321 1798489063 0 12 --- running"
+ 
+  See also: ports(), secs()
+ 
 & SESSION()
   session(<player>)
  

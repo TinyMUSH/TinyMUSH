@@ -501,6 +501,7 @@ NAMETAB list_names[] = {
     {(char *)"process", 2, CA_WIZARD, LIST_PROCESS},
     {(char *)"raw_memory", 1, CA_WIZARD, LIST_RAWMEM},
     {(char *)"site_information", 2, CA_WIZARD, LIST_SITEINFO},
+    {(char *)"slaves", 2, CA_WIZARD, LIST_SLAVES},
     {(char *)"switches", 2, CA_PUBLIC, LIST_SWITCHES},
     {(char *)"textfiles", 1, CA_WIZARD, LIST_TEXTFILES},
     {(char *)"user_attributes", 1, CA_WIZARD, LIST_VATTRS},

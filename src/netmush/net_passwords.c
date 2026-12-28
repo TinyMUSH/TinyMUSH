@@ -278,6 +278,19 @@ void passwords_answer(const char *name, const char *value)
 	*hash = *value ? XSTRDUP(value, "hash") : NULL;
 }
 
+/** @brief Number of requests that wait, with the one that netmush-password has */
+int passwords_waiting(void)
+{
+	int count = working != NULL;
+
+	for (LOGIN_CHECK *check = requests; check; check = check->next)
+	{
+		count++;
+	}
+
+	return count;
+}
+
 /** @brief netmush-password started */
 void passwords_ready(void)
 {

@@ -79,6 +79,19 @@ void bsd_dns_request(struct in_addr ip)
 	}
 }
 
+/** @brief Number of addresses that wait */
+int dns_waiting(void)
+{
+	int count = 0;
+
+	for (DNS_ENTRY *entry = requests; entry; entry = entry->next)
+	{
+		count++;
+	}
+
+	return count;
+}
+
 /** @brief netmush-dns started */
 void dns_ready(void)
 {
