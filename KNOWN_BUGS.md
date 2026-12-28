@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 28, 2026, for v4.0.0.1258.
+Last review: December 28, 2026, for v4.0.0.1261.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,12 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1261
+- **Logins with a hidden password:** `cn <name>` on the login screen asks for the password on the next line, and the client does not show it. `cnd <name>` does the same and connects dark, for wizards. `connect`, `cd` and `create` do not change. A game that is already installed keeps its own `connect.txt`: add a line about `cn` there.
+- The server reads the size of the screen, the name and the colors of the clients that tell them. The softcode gets them with the new functions `width()`, `height()` and `terminfo()`. **If your game has a `@function` with one of these names, the one of the server now replaces it.**
+- The prompts end with the Telnet command EOR for the clients that accept it.
+- A byte 255 in a Telnet option was lost, and the answer could then be wrong.
 
 ### v4.0.0.1258
 - **The connections have their own program, `mush-telnet`.** The game starts it, starts it again if it stops, and stops it: there is nothing to configure. It must be in the same directory as `netmush`, which the installation does.

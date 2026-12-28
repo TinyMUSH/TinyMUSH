@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1258.
+Updated on December 28, 2026, after v4.0.0.1261.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -496,7 +496,7 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
    - Start it, watch it, and wait longer each time that it stops too fast.
    - Once it gives the same answers, remove Telnet from the server: the echo and the answers to the options now leave at once, before the text that waits in the game. The rest is the same.
    - Adapt the two kinds of installation, Docker and the tests.
-3. **Modernize Telnet: done**, waits for its merge
+3. **Modernize Telnet: done** (v4.0.0.1261)
    - Size of the screen (NAWS), colors and name of the client (TTYPE, with the values of MTTS), end of a prompt (EOR).
    - The softcode reads them with `width()`, `height()` and `terminfo()`, named as in other servers. The colors sent still follow the flags of the player.
    - `connect` does not change: old clients and their scripts send it, and `connect guest` has no password.
