@@ -244,6 +244,8 @@ void load_restart_db(void)
         d->login_password = NULL;
         d->login_setting = NULL;
         d->login_hash = NULL;
+        d->login_old_password = NULL;
+        d->login_old_hash = NULL;
         d->login_new_password = NULL;
         d->login_new_hash = NULL;
         d->telnet_size = 0;

@@ -124,6 +124,7 @@ extern FWDLIST *fwdlist_get(dbref thing);
 
 /* db_module.c */
 extern FILE *db_module_flatfile(char *filename, bool wrflag);
+extern bool flat_charset_known(const char *name);
 extern char *db_module_flat_write(MODULE *mp, const char *gamefile);
 extern bool db_module_flat_export(const char *gamefile);
 extern char *db_module_flat_exists(const char *gamefile);

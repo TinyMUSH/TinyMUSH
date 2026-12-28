@@ -522,7 +522,11 @@
 #define F_TINYMUSH 6 /*!< TinyMUSH 3.0 format */
 #define F_TINYMUSH4 7 /*!< TinyMUSH 4 format, with names */
 
-#define FLAT_CHARSET "legacy" /*!< Character set of the flatfiles: bytes as they are. A future server can also write utf-8 */
+#define FLAT_LEGACY "legacy" /*!< Character set of the flatfiles that only have ASCII, or bytes as they are */
+#define FLAT_UTF8 "utf-8 "   /*!< Those with other characters. The space gives both names the same length */
+
+#define CHARSET_LEGACY 0 /*!< Players can only type ASCII */
+#define CHARSET_UTF8 1	 /*!< Players can type any character */
 
 #define V_MASK 0x000000ff        /*!< Database version */
 #define V_ZONE 0x00000100        /*!< ZONE/DOMAIN field */
@@ -1383,6 +1387,7 @@
 #define CMD_SESSION 8
 #define CMD_PUEBLOCLIENT 9
 #define CMD_INFO 10
+#define CMD_CHARSET 11
 
 #define CMD_MASK 0xff
 #define CMD_NOxFIX 0x100
@@ -1391,6 +1396,9 @@
 #define DS_CONNECTED 0x0001    /*!< player is connected */
 #define DS_AUTODARK 0x0002     /*!< Wizard was auto set dark. */
 #define DS_PUEBLOCLIENT 0x0004 /*!< Client is Pueblo-enhanced. */
+#define DS_LATIN1 0x0008       /*!< Client reads Latin-1 */
+#define DS_ASCII 0x0010        /*!< Client reads ASCII */
+#define DS_CHARSET 0x0020      /*!< Client or player chose this character set: do not guess it */
 
 /**
  * Site flags

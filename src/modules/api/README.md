@@ -108,7 +108,8 @@ Both sides send JSON objects encoded in UTF-8, one by line. The server starts wi
 - `id` is optional: a number or a string, at most 64 characters. The response repeats it.
 - Requests are handled in order. You can send several without waiting for the responses.
 - A request has no objects or arrays inside, and at most 65536 bytes.
-- The text of a command is a single line of ASCII characters, like on Telnet. So is the text of `eval`. The value of `set` can have several lines.
+- The text of a command is a single line, like on Telnet. So is the text of `eval`. The value of `set` can have several lines.
+- The game always writes UTF-8. It only accepts characters outside of ASCII if its parameter `charset` is `utf-8`: otherwise the answer is the error `invalid_text`. They are normalized (NFC), and the hidden codes are removed.
 - At most 1 MiB of requests can wait for the previous ones.
 
 ### Responses

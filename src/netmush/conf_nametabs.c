@@ -588,6 +588,11 @@ NAMETAB enable_names[] = {
  * @brief Signal actions nametable
  *
  */
+static NAMETAB charsets_nametab[] = {
+    {(char *)"legacy", 1, 0, CHARSET_LEGACY},
+    {(char *)"utf-8", 1, 0, CHARSET_UTF8},
+    {NULL, 0, 0, 0}};
+
 static NAMETAB sigactions_nametab[] = {
     {(char *)"exit", 3, 0, SA_EXIT},
     {(char *)"default", 1, 0, SA_DFLT},
@@ -606,6 +611,7 @@ NAMETAB logout_cmdtable[] = {
     {(char *)"SESSION", 7, CA_PUBLIC, CMD_SESSION},
     {(char *)"WHO", 3, CA_PUBLIC, CMD_WHO},
     {(char *)"PUEBLOCLIENT", 12, CA_PUBLIC, CMD_PUEBLOCLIENT},
+    {(char *)"CHARSET", 7, CA_PUBLIC, CMD_CHARSET | CMD_NOxFIX},
     {(char *)"INFO", 4, CA_PUBLIC, CMD_INFO},
     {NULL, 0, 0, 0}};
 
@@ -736,6 +742,7 @@ CMDENT command_table[] = {
     {(char *)"use", NULL, CA_NO_SLAVE | CA_GBL_INTERP, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_use}},
     {(char *)"version", NULL, CA_PUBLIC, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_version}},
     {(char *)"whisper", NULL, CA_LOCATION | CA_NO_SLAVE, PEMIT_WHISPER, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_pemit}},
+    {(char *)"charset", NULL, CA_PUBLIC, CMD_CHARSET, CS_ONE_ARG, NULL, NULL, NULL, {logged_out}},
     {(char *)"doing", NULL, CA_PUBLIC, CMD_DOING, CS_ONE_ARG, NULL, NULL, NULL, {logged_out}},
     {(char *)"quit", NULL, CA_PUBLIC, CMD_QUIT, CS_NO_ARGS, NULL, NULL, NULL, {logged_out}},
     {(char *)"logout", NULL, CA_PUBLIC, CMD_LOGOUT, CS_NO_ARGS, NULL, NULL, NULL, {logged_out}},
@@ -785,6 +792,7 @@ CONF conftable[] = {
     {(char *)"cache_width", cf_int, CA_STATIC, CA_GOD, &mushconf.cache_width, 0},
     {(char *)"check_interval", cf_int, CA_GOD, CA_WIZARD, &mushconf.check_interval, 0},
     {(char *)"check_offset", cf_int, CA_GOD, CA_WIZARD, &mushconf.check_offset, 0},
+    {(char *)"charset", cf_option, CA_GOD, CA_PUBLIC, &mushconf.charset, (long)charsets_nametab},
     {(char *)"clone_copies_cost", cf_bool, CA_GOD, CA_PUBLIC, &mushconf.clone_copy_cost, (long)"@clone copies object cost"},
     {(char *)"command_invocation_limit", cf_int, CA_GOD, CA_PUBLIC, &mushconf.cmd_invk_lim, 0},
     {(char *)"command_quota_increment", cf_int, CA_GOD, CA_WIZARD, &mushconf.cmd_quota_incr, 0},

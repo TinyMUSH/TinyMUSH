@@ -40,6 +40,8 @@ Tests:
     logins       many wrong passwords, order of the commands during a login
     backspace    the two codes that erase a character
     twoconnections  commands of the login screen, with two connections
+    utf8input    what players type in UTF-8 or Latin-1, names, passwords, flatfiles
+    utf8api      characters outside of ASCII in the api module
     visitors     short lines and Telnet options without end, before login
     manyarrivals 100 connections while the server is busy
     slowdns      many connections while the DNS does not answer
@@ -2149,6 +2151,228 @@ def test_two_connections(new_server, checks):
     server.stop()
 
 
+def test_utf8_input(new_server, checks):
+    """What players type: UTF-8 or Latin-1, in several pieces, with the answers in the character set of each client."""
+    will, do, start, end = b"\xff\xfb\x2a", b"\xff\xfd\x2a", b"\xff\xfa\x2a", b"\xff\xf0"
+    request = start + b"\x01;UTF-8;ISO-8859-1;US-ASCII" + end
+    server = new_server("main", start=False)
+    path = os.path.join(server.dir, "docs", "connect.txt")
+    write_file(path, "Bienvenue \u00e0 bord\n")  # In Latin-1
+    config = read_file(server.config)
+
+    # Without a change of the configuration, only ASCII, as before
+    server.start()
+    client = Client(server)
+    client.send("CHARSET")
+    found = client.read_until(b"only uses ASCII")
+    checks.check("legacy: no offer, files as they are", will not in found and "Bienvenue à bord".encode("latin-1") in found, repr(found))
+    client.close()
+    client = god(server)
+    checks.check("legacy: only ASCII", "aub\r" in client.run("think aéüub".encode()), "")
+    client.sock.sendall(do)
+    checks.check("legacy: option refused", b"\xff\xfc\x2a" in client.run("think x").encode("latin-1"))
+    client.run("@pcreate Joe=Mot2passe-long")
+    client.close()
+    server.stop()
+    write_file(server.config, config + "\ncharset utf-8\ncommand_quota_max 100000\n")
+    server.start()
+
+    def connect(name="#1", password=GOD_PASSWORD):
+        client = Client(server, (name, password))
+        client.run("think ready")
+        return client
+
+    def says(client, command, expected, name=None):
+        found = client.run(command).encode("latin-1").partition(b"<done ")[0]
+        expected = expected if isinstance(expected, bytes) else expected.encode()
+        checks.check(name or command, found == expected + b"\r\n", repr(found))
+
+    # The offer, then the answers of the client
+    client = Client(server)
+    found = client.read_until(b"bord")
+    checks.check("offer", will in found and "Bienvenue à bord".encode() in found, repr(found))
+    client.sock.sendall(do)
+    client.read_until(request)
+
+    for asked, answer, shown in ((b";KOI8-R;iso-8859-1;UTF-8", b"\x02iso-8859-1", b"Latin-1"), (b" UTF-8", b"\x02UTF-8", b"UTF-8"), (b";KOI8-R", b"\x03", b"UTF-8"),
+                                 (b"[TTABLE]\x01;US-ASCII", b"\x02US-ASCII", b"ASCII"), (b";", b"\x03", b"ASCII")):
+        client.sock.sendall(start + b"\x01" + asked + end)
+        found = client.read_until(end)
+        checks.check(f"request {asked}", start + answer + end in found, repr(found))
+        client.send("CHARSET")
+        client.read_until(b"Character set: " + shown + b"\r\n")
+
+    client.sock.sendall(start + b"\x02ISO-8859-1" + end)
+    client.send("CHARSET")
+    client.read_until(b"Character set: Latin-1")
+    client.send("CHARSET x")
+    client.read_until(b"are UTF-8, Latin-1 and ASCII")
+    client.close()
+
+    client = connect()
+    astronaut, combined = "👩\u200d🚀", "e\u0301"
+    says(client, "think é日本<[strlen(é日本)]>".encode(), "é日本<3>", "UTF-8")
+    says(client, f"think {combined}<[strlen({combined})]>[streq({combined},é)]".encode(), "é<1>1", "one way to write a character")
+    says(client, f"think {astronaut}🇨🇦".encode(), f"{astronaut}🇨🇦", "emoji")
+    says(client, "think a\u202eb\u200bc\u0085d\ufeffe\u2028f\U000e0041g\ufffeh".encode(), "abcdefgh", "hidden codes")
+    says(client, b"think a\xed\xa0\x80b\xc0\xafc", b"a\xed\xa0EURb\xc0\xafc", "invalid bytes: read and answered in Latin-1")
+    client.run("CHARSET UTF-8")
+    says(client, "think 🏴\U000e0067\U000e0062\U000e007f.".encode(), "🏴\U000e0067\U000e0062\U000e007f.", "flag of a region")
+    says(client, "think [url_escape(é)] [url_unescape(%%C3%%A9%%E9%%0A)]".encode(), "%C3%A9 éé", "URL")
+    client.sock.sendall("think é".encode()[:-1])
+    time.sleep(0.2)
+    client.sock.sendall("é".encode()[-1:] + b"!\n")
+    client.read_until("é!".encode())
+
+    for erase, echo in ((b"\x7f", b"\b \b"), (b"\b", b" \b")):
+        client.sock.sendall(f"think a日{combined}{astronaut}".encode() + erase * 2)
+        client.read_until(echo * 3)
+        says(client, "b".encode(), "a日b", f"character erased by {erase}")
+
+    says(client, b"\x7f" * 10 + b"think x", b"\b \b" * 10 + b"x", "nothing to erase")
+
+    # Longer than a line can be: no character is cut
+    client.send("&long me=" + "x" + ("日" * 4000).encode().decode("latin-1"))
+    found = client.run("think <[strlen(get(me/long))]><[right(get(me/long),1)]><[strlen(edit(get(me/long),日,))]>".encode().decode("latin-1")).encode("latin-1")
+    checks.check("line too long", "><日><1>".encode() in found, repr(found[-200:]))
+
+    # A Latin-1 client, found from what it sends
+    latin = connect()
+    latin.run("think x")
+    says(latin, "think déjà ÿ <[strlen(déjà)]>".encode("latin-1").replace(b"\xff", b"\xff\xff"), "déjà ".encode("latin-1") + b"\xff\xff <4>", "Latin-1")
+    client.run("&text me=日 œ “x” – … Ž à é 👩\u200d🚀".encode().decode("latin-1"))
+    latin.run("think x")  # The same player: it also got the answer
+    says(latin, "think [v(text)]", b'?? oe "x" - ... Z \xe0 \xe9 ??', "Latin-1: other characters")
+    latin.run("CHARSET ascii")
+    says(latin, "think [v(text)]", '?? oe "x" - ... Z a e ??', "ASCII")
+    latin.run("CHARSET latin-1")
+    says(latin, "think é".encode(), "Ã©".encode("latin-1"), "Latin-1 chosen: no guess")
+
+    # The character set stays after a restart
+    client.send("@restart")
+    client.read_until(b"Restart finished.")
+    client.run("think x")
+    latin.read_until(b"Restart finished.")
+    latin.run("think x")
+    checks.check("after a restart", "Character set: Latin-1" in latin.run("CHARSET"))
+    latin.close()
+    pid = server.pid()
+    client.send("@shutdown")
+    checks.check("stopped", wait_for(lambda: not is_running(pid)))
+    client.close()
+    server.start()
+    client = connect()
+
+    # Names
+    for name, good in (("Zoé", True), ("Ζωή", True), ("Жанна", True), ("さくら桜", True), ("Zоé", False), ("Жoe", False), ("Zo×é", False), ("Zoé☺", False),
+                       ("日" * 21, True), ("日" * 22, False), ("é" * 22, True), ("é" * 23, False), ("Z\u200doe", False), ("Zo\u00a0é", False), ("Zoe\u0327\u0301\u0327", False)):
+        client.run(f"@pcreate {name}=Mot2passe-long".encode().decode("latin-1"))
+        found = client.run(f"think <[pmatch({name})]>".encode().decode("latin-1"))
+        checks.check(f"name {name}", bool(re.search(r"<#\d+>", found)) == good, found)
+
+    found = client.run("think <[strmatch(pmatch(*ZOÉ),pmatch(zoé))][name(pmatch(ZOÉ))]>".encode()).encode("latin-1").decode()
+    checks.check("case of a name", "<1Zoé>" in found, found)
+    client.run("@create Épée d'été".encode())
+    checks.check("name of an object", "Épée d'été".encode() in client.run("think [name(num(épée))]".encode()).encode("latin-1"))
+    says(client, "&é me=1".encode(), "That's not a good name for an attribute.", "attributes in ASCII")
+
+    # Passwords: those of before lost their accents when they were typed
+    def enters(name, password):
+        return can_login(server, name.encode().decode("latin-1"), password.encode().decode("latin-1"))
+
+    checks.check("login with an accent", enters("zoÉ", "Mot2passe-long"))
+    checks.check("wrong password with an accent", not enters("Zoé", "Mot2passé-long"))
+    checks.check("password of before", enters("Joe", "Moté2passe-long") and enters("Joe", "Mot2passe-long"))
+    joe = connect("Joe", "Mot2passe-long")
+    checks.check("password of before in @password", "Password changed" in joe.run("@password Moté2passe-long=Été-à-la-plage-9".encode()))
+    joe.close()
+    checks.check("password with accents", enters("Joe", "Été-à-la-plage-9") and enters("Joe", "E\u0301te\u0301-à-la-plage-9"))
+    checks.check("password without its accents", not enters("Joe", "t--la-plage-9") and not enters("Joe", "Ete-a-la-plage-9"))
+
+    # The flatfile says that it is UTF-8, and comes back the same
+    client.run("&note me=déjà 日本".encode())
+    client.run("@dump/flatfile")
+    names = glob.glob(os.path.join(server.dir, "**", "netmush.db.FLAT"), recursive=True)
+    checks.check("flatfile written", wait_for(lambda: names or glob.glob(os.path.join(server.dir, "**", "netmush.db.FLAT"), recursive=True)))
+    client.close()
+    server.stop()
+    path = glob.glob(os.path.join(server.dir, "**", "netmush.db.FLAT"), recursive=True)[0]
+    with open(path, "rb") as f:
+        text = f.read()
+    checks.check("header of the flatfile", b"\ncharset utf-8 \n" in text and "déjà 日本".encode() in text, repr(text[:200]))
+    other = new_server("other", start=False)
+    write_file(other.config, read_file(other.config) + "\ncharset utf-8\n")
+    other.start(["--load-flatfile", path])
+    client = god(other)
+    found = client.run("think <[get(me/note)]> [name(pmatch(ZOÉ))]".encode()).encode("latin-1")
+    checks.check("flatfile loaded", "<déjà 日本> Zoé".encode() in found, repr(found))
+    client.close()
+    other.stop()
+
+    # dbconvert cannot go back in a pipe, nor in a file where it adds: the header stays, and the file is good
+    for name, mode in (("pipe", None), ("file", "wb"), ("end of a file", "ab")):
+        output = os.path.join(server.dir, "output.flat")
+
+        if mode:
+            with open(output, "wb"):
+                pass
+
+            with open(output, mode) as f:
+                status = subprocess.run(["./dbconvert", "-d", "db", "-g", "db/netmush.db"], cwd=server.dir, stdout=f, stderr=subprocess.DEVNULL, timeout=TIMEOUT, check=False).returncode
+        else:
+            result = subprocess.run(["./dbconvert", "-d", "db", "-g", "db/netmush.db"], cwd=server.dir, capture_output=True, timeout=TIMEOUT, check=False)
+            status = result.returncode
+
+            with open(output, "wb") as f:
+                f.write(result.stdout)
+
+        with open(output, "rb") as f:
+            found = f.read()
+
+        header = b"charset utf-8 \n" if mode == "wb" else b"charset legacy\n"
+        result = subprocess.run(["./dbconvert", "-d", "db", "-q", "-g", "db/unused"], cwd=other.dir, input=found, capture_output=True, timeout=TIMEOUT, check=False)
+        checks.check(f"dbconvert to a {name}", status == 0 and header in found and "déjà 日本".encode() in found, repr(found[:200]))
+        checks.check(f"dbconvert from a {name}", result.returncode == 0, repr(result.stderr[-300:]))
+
+    damaged = path + ".bad"
+    with open(damaged, "wb") as f:
+        f.write(text.replace(b"charset utf-8 ", b"charset koi8-r"))
+    checks.check("unknown character set: refused", other.refuses_to_start(["--load-flatfile", damaged]))
+
+
+def test_utf8_api(new_server, checks):
+    """The api module: always UTF-8, whatever the mode; it accepts more than ASCII only in the UTF-8 mode."""
+    server = new_server("main", start=False)
+    config = read_file(server.config) + "\nmodule api\nplayer_queue_limit 2000\n"
+    text = "déjà 日本 e\u0301"
+
+    for mode in ("legacy", "utf-8"):
+        write_file(server.config, config + f"charset {mode}\n")
+        path = server.start_api()
+        client = TinyMUSH(path)
+        client.request("login", name="#1", password=GOD_PASSWORD)
+
+        def result(op, **fields):
+            try:
+                return client.request(op, **fields)
+            except ApiError as error:
+                return error.code
+
+        found = result("set", object="me", attribute="note", value=text)
+        value = result("get", object="me", attribute="note")
+
+        if mode == "legacy":
+            checks.check("legacy: refused", found == "invalid_text", str(found))
+        else:
+            checks.check("value", "déjà 日本 é" in str(value), str(value))
+            checks.check("eval", "9" in str(result("eval", text=f"strlen({text})")) and "é" in str(result("eval", text="mid(déjà,1,1)")))
+            found = result("eval", text="a\u202eb")
+            checks.check("hidden codes", "ab" in str(found), str(found))
+
+        client.close()
+        server.stop()
+
+
 def test_utf8_texts(new_server, checks):
     """The functions on texts see the characters, not their bytes. A text between <> comes from a file: a player cannot type it yet."""
     astronaut, flag, combined = "👩\u200d🚀", "🇨🇦", "e\u0301"
@@ -4172,7 +4396,7 @@ def test_flat_format(new_server, checks):
 
     bad = {
         "cut": (good[:len(good) // 2], ""), "nothing": (b"+TINYMUSH-DATABASE 1\n", ""), "after the end": (good + b"x\n", ""), "zero": (body.replace(b"a text", b"a\0text") + b"+END\n", ""),
-        "other version": (once(b"DATABASE 1", b"DATABASE 2"), "version of the format"), "charset": (once(b"charset legacy", b"charset utf-8"), "character set utf-8"),
+        "other version": (once(b"DATABASE 1", b"DATABASE 2"), "version of the format"), "charset": (once(b"charset legacy", b"charset koi8-r"), "character set koi8-r"),
         "no charset": (once(b"charset legacy\n", b""), "character set is missing"), "no object": (checked(body[:body.index(b"object 0")]), "no object"),
         "flag": (once(b" MARKER3", b" MARKER3 HAPPY"), "unknown flag HAPPY"), "power": (once(b"powers builder", b"powers bilder"), "unknown power bilder"),
         "field": (once(b"\nzone ", b"\nzones "), "unknown field zones"), "type": (once(b"type player", b"type hero"), "unknown type hero"),
@@ -4274,7 +4498,7 @@ def test_module_flatfiles(new_server, checks):
         "end cut": {names[1]: mail[:-1]},
         "empty": {names[1]: b""},
         "other module": {names[1]: files[names[2]]},
-        "other charset": {names[1]: signed(mail.replace(b"charset legacy", b"charset utf-8"))},
+        "other charset": {names[1]: signed(mail.replace(b"charset legacy", b"charset koi8-r"))},
         "other version": {names[1]: signed(mail.replace(b"MODULE 1", b"MODULE 2"))},
         "no data": {names[1]: signed(b"+TINYMUSH-MODULE 1\nmodule mail\n")},
         "other dump": {names[0]: signed(files[names[0]].replace(b'"text"', b'"next"'))},
@@ -8831,6 +9055,8 @@ TESTS = {
     "charactercuts": test_character_cuts,
     "backspace": test_backspace,
     "twoconnections": test_two_connections,
+    "utf8input": test_utf8_input,
+    "utf8api": test_utf8_api,
     "utf8texts": test_utf8_texts,
     "utf8widths": test_utf8_widths,
     "wholecommands": test_whole_commands,

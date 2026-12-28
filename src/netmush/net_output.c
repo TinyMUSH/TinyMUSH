@@ -57,6 +57,41 @@ static bool format_message(char *msg, const char *format, va_list *ap)
 	return true;
 }
 
+/**
+ * @brief Write a text in the character set of a client
+ *
+ * @param d    Connection
+ * @param text Text, released if it has to change
+ * @return char* The same text, or a new one. The caller frees it
+ */
+static char *text_for_client(DESC *d, char *text)
+{
+	/* In the legacy mode, the bytes go as they are. A module writes its own protocol */
+	if (mushconf.charset != CHARSET_UTF8 || d->handler || !text || utf8_is_ascii(text))
+	{
+		return text;
+	}
+
+	char *converted = XMALLOC(strlen(text) * 3 + 1, "converted");
+
+	utf8_to_client(text, (d->flags & DS_LATIN1) ? CLIENT_LATIN1 : (d->flags & DS_ASCII) ? CLIENT_ASCII : CLIENT_UTF8, converted);
+	XFREE(text);
+	return converted;
+}
+
+/**
+ * @brief Send the content of a file to a client, in its character set
+ *
+ * @param d    Connection
+ * @param text Content, released
+ */
+void queue_file(DESC *d, char *text)
+{
+	text = text_for_client(d, text);
+	queue_write(d, text, (int)strlen(text));
+	XFREE(text);
+}
+
 /* raw_notify_html() -- raw_notify() without the newline */
 void raw_notify_html(dbref player, const char *format, ...)
 {
@@ -627,6 +662,8 @@ void queue_string(DESC *d, const char *format, ...)
 		return;
 	}
 
+	msg = text_for_client(d, msg);
+
 	if (msg)
 	{
 		if (!mushconf.ansi_colors)
@@ -683,6 +720,8 @@ void queue_rawstring(DESC *d, const char *format, ...)
 		XFREE(msg);
 		return;
 	}
+
+	msg = text_for_client(d, msg);
 	queue_write(d, msg, strlen(msg));
 	XFREE(msg);
 }

@@ -24,6 +24,7 @@
 #include "prototypes.h"
 
 #include <stdbool.h>
+#include <stdlib.h>
 #include <string.h>
 #include <utf8proc.h>
 
@@ -761,4 +762,373 @@ int utf8_order(const char *text1, const char *text2, bool nocase)
 			return nocase ? utf8_strcasecmp(text1, text2) : strcmp(text1, text2);
 		}
 	}
+}
+
+/** @brief Code of a byte that is not UTF-8: old files and clients use Windows-1252, which has all of Latin-1 */
+static utf8proc_int32_t code_of_byte(unsigned char byte)
+{
+	/* 0 for the bytes that mean nothing */
+	static const uint16_t windows[32] = {0x20AC, 0, 0x201A, 0x192, 0x201E, 0x2026, 0x2020, 0x2021, 0x2C6, 0x2030, 0x160, 0x2039, 0x152, 0, 0x17D, 0,
+										 0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x2DC, 0x2122, 0x161, 0x203A, 0x153, 0, 0x17E, 0x178};
+
+	return (byte >= 0x80 && byte < 0xA0) ? windows[byte - 0x80] : byte;
+}
+
+/**
+ * @brief Tell if a code cannot come from a player: it commands a terminal, or hides text
+ *
+ * @param code     Code, not in ASCII
+ * @param previous Code before it
+ */
+static bool is_forbidden(utf8proc_int32_t code, utf8proc_int32_t previous)
+{
+	if (code < 0xA0 || (code >= 0xFDD0 && code <= 0xFDEF) || (code & 0xFFFE) == 0xFFFE)
+	{
+		return true;
+	}
+
+	/* The letters of the flags of some regions follow a black flag */
+	if (code >= 0xE0000 && code <= 0xE0FFF)
+	{
+		return !(code >= 0xE0020 && code <= 0xE007F && (previous == 0x1F3F4 || (previous >= 0xE0020 && previous < 0xE007F))) && !(code >= 0xE0100 && code <= 0xE01EF);
+	}
+
+	switch (utf8proc_category(code))
+	{
+	case UTF8PROC_CATEGORY_CC:
+	case UTF8PROC_CATEGORY_CS:
+	case UTF8PROC_CATEGORY_CO:
+	case UTF8PROC_CATEGORY_ZL:
+	case UTF8PROC_CATEGORY_ZP:
+		return true;
+
+	case UTF8PROC_CATEGORY_CF:
+		/* Hyphens and spaces that are not shown, and texts written backwards */
+		return code == 0xAD || code == 0x180E || code == 0x200B || (code >= 0x202A && code <= 0x206F) || code >= 0xFEFF;
+
+	default:
+		return false;
+	}
+}
+
+/**
+ * @brief Make a text that comes from outside of the game valid, with one way to write each character (NFC)
+ *
+ * The bytes that are not UTF-8 are read as Windows-1252. The codes that a player must not send are removed.
+ *
+ * @param text   Text, changed in place
+ * @param room   Bytes that it can use, with its final zero
+ * @param latin1 true if none of its bytes are UTF-8
+ * @return size_t New length
+ */
+size_t utf8_clean(char *text, size_t room, bool latin1)
+{
+	size_t len = strlen(text), clean = 0;
+	utf8proc_int32_t code, previous = 0, *codes = NULL;
+	utf8proc_ssize_t count = -1;
+	char *copy = NULL;
+
+	if (utf8_is_ascii(text))
+	{
+		return len;
+	}
+
+	copy = malloc(len * 3 + 1);
+
+	for (const char *next = text; copy && *next; previous = code)
+	{
+		const char *start = next;
+
+		size_t size = read_code(next, &code);
+
+		if (code < 0 || (latin1 && !is_ascii(*start)))
+		{
+			code = code_of_byte((unsigned char)*start);
+			size = 1;
+		}
+
+		next += size;
+
+		if (is_ascii(*start))
+		{
+			copy[clean++] = *start;
+		}
+		else if (!is_forbidden(code, previous))
+		{
+			clean += (size_t)utf8proc_encode_char(code, (utf8proc_uint8_t *)copy + clean);
+		}
+	}
+
+	if (copy)
+	{
+		count = utf8proc_decompose((utf8proc_uint8_t *)copy, (utf8proc_ssize_t)clean, NULL, 0, UTF8PROC_STABLE | UTF8PROC_COMPOSE);
+		codes = (count >= 0) ? malloc(((size_t)count + 1) * sizeof(utf8proc_int32_t)) : NULL;
+	}
+
+	if (codes)
+	{
+		count = utf8proc_decompose((utf8proc_uint8_t *)copy, (utf8proc_ssize_t)clean, codes, count, UTF8PROC_STABLE | UTF8PROC_COMPOSE);
+		count = (count > 0) ? utf8proc_normalize_utf32(codes, count, UTF8PROC_STABLE | UTF8PROC_COMPOSE) : count;
+	}
+
+	len = 0;
+
+	for (utf8proc_ssize_t i = 0; codes && i < count; i++)
+	{
+		utf8proc_uint8_t bytes[4];
+		size_t size = (size_t)utf8proc_encode_char(codes[i], bytes);
+
+		if (len + size >= room)
+		{
+			break;
+		}
+
+		memcpy(text + len, bytes, size);
+		len += size;
+	}
+
+	text[len] = '\0';
+	free(codes);
+	free(copy);
+	return len;
+}
+
+/** @brief Tell if a text is already as utf8_clean() would write it */
+bool utf8_is_clean(const char *text)
+{
+	size_t size = strlen(text) * 3 + 1;
+	char *copy = NULL;
+	bool same = true;
+
+	if (!utf8_is_ascii(text))
+	{
+		copy = malloc(size);
+		same = false;
+
+		if (copy)
+		{
+			strcpy(copy, text);
+			utf8_clean(copy, size, false);
+			same = !strcmp(copy, text);
+		}
+
+		free(copy);
+	}
+
+	return same;
+}
+
+/** @brief Tell if all the characters of a clean text can be seen: no other space than the one of ASCII, no accent alone at its start */
+bool utf8_is_visible(const char *text)
+{
+	utf8proc_int32_t code;
+
+	for (const char *next = text; *next;)
+	{
+		bool first = (next == text);
+
+		next += read_code(next, &code);
+
+		if (code < 0x80)
+		{
+			if (code < 0x20 || code == 0x7F)
+			{
+				return false;
+			}
+
+			continue;
+		}
+
+		utf8proc_category_t category = utf8proc_category(code);
+
+		if (category == UTF8PROC_CATEGORY_ZS || (first && category >= UTF8PROC_CATEGORY_MN && category <= UTF8PROC_CATEGORY_ME))
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/** @brief Alphabet of a letter, 0 if it cannot be in the name of a player. Those that are written together have the same number */
+static int alphabet_of(utf8proc_int32_t code)
+{
+	static const struct
+	{
+		utf8proc_int32_t first, last;
+		int alphabet;
+	} ranges[] = {{'A', 'Z', 1}, {'a', 'z', 1}, {0xC0, 0x24F, 1}, {0x370, 0x3FF, 2}, {0x400, 0x52F, 3}, {0x531, 0x587, 4}, {0x5D0, 0x5F2, 5}, {0x620, 0x6D3, 6},
+				  {0x6FA, 0x6FF, 6}, {0x750, 0x77F, 6}, {0x900, 0x97F, 7}, {0x980, 0x9FF, 8}, {0xA00, 0xA7F, 9}, {0xA80, 0xAFF, 10}, {0xB00, 0xB7F, 11},
+				  {0xB80, 0xBFF, 12}, {0xC00, 0xC7F, 13}, {0xC80, 0xCFF, 14}, {0xD00, 0xD7F, 15}, {0xD80, 0xDFF, 16}, {0xE00, 0xE7F, 17}, {0xE80, 0xEFF, 18},
+				  {0xF40, 0xFBC, 19}, {0x1000, 0x109F, 20}, {0x10A0, 0x10FF, 21}, {0x1200, 0x137F, 22}, {0x1780, 0x17D3, 23}, {0x1C90, 0x1CBF, 21},
+				  {0x1E00, 0x1EFF, 1}, {0x1F00, 0x1FFF, 2}, {0x3005, 0x3007, 24}, {0x3041, 0x30FF, 24}, {0x3400, 0x4DBF, 24}, {0x4E00, 0x9FFF, 24},
+				  {0xAC00, 0xD7A3, 24}, {0x20000, 0x323AF, 24}};
+
+	for (size_t i = 0; i < sizeof(ranges) / sizeof(ranges[0]); i++)
+	{
+		if (code >= ranges[i].first && code <= ranges[i].last)
+		{
+			utf8proc_category_t category = utf8proc_category(code);
+
+			return ((category >= UTF8PROC_CATEGORY_LU && category <= UTF8PROC_CATEGORY_MC) || code == 0x3007) ? ranges[i].alphabet : 0;
+		}
+	}
+
+	return 0;
+}
+
+/**
+ * @brief Tell if the letters of a name all come from one alphabet
+ *
+ * A Cyrillic letter can look the same as a Latin one: with both, a player could take the name of another.
+ *
+ * @param name Clean text. The caller checks its characters of ASCII
+ * @return true if the characters outside of ASCII are letters, and no letter comes from another alphabet
+ */
+bool utf8_one_alphabet(const char *name)
+{
+	utf8proc_int32_t code;
+	int found = 0;
+
+	while (*name)
+	{
+		name += read_code(name, &code);
+
+		int alphabet = alphabet_of(code);
+
+		if ((alphabet == 0 && code >= 0x80) || code < 0 || (alphabet && found && alphabet != found))
+		{
+			return false;
+		}
+
+		found = alphabet ? alphabet : found;
+	}
+
+	return true;
+}
+
+/** @brief Tell if a text starts with an upper case letter */
+bool utf8_is_upper(const char *text)
+{
+	utf8proc_int32_t code;
+
+	read_code(text, &code);
+	return code >= 0 && utf8proc_category(code) == UTF8PROC_CATEGORY_LU;
+}
+
+/** @brief Tell if a text starts with a lower case letter */
+bool utf8_is_lower(const char *text)
+{
+	utf8proc_int32_t code;
+
+	read_code(text, &code);
+	return code >= 0 && utf8proc_category(code) == UTF8PROC_CATEGORY_LL;
+}
+
+/** @brief Write a sign with characters of ASCII, or return NULL */
+static const char *ascii_sign(utf8proc_int32_t code)
+{
+	static const struct
+	{
+		utf8proc_int32_t code;
+		const char *sign;
+	} signs[] = {{0xA0, " "}, {0xAB, "<<"}, {0xBB, ">>"}, {0x2010, "-"}, {0x2011, "-"}, {0x2012, "-"}, {0x2013, "-"}, {0x2014, "-"}, {0x2015, "-"}, {0x2018, "'"},
+				 {0x2019, "'"}, {0x201A, "'"}, {0x201C, "\""}, {0x201D, "\""}, {0x201E, "\""}, {0x2022, "*"}, {0x2026, "..."}, {0x202F, " "}, {0x2039, "<"},
+				 {0x203A, ">"}, {0x20AC, "EUR"}, {0x2212, "-"}, {0xC6, "AE"}, {0xE6, "ae"}, {0x152, "OE"}, {0x153, "oe"}, {0xDF, "ss"}, {0xD8, "O"}, {0xF8, "o"},
+				 {0x141, "L"}, {0x142, "l"}, {0x110, "D"}, {0x111, "d"}, {0x131, "i"}};
+
+	for (size_t i = 0; i < sizeof(signs) / sizeof(signs[0]); i++)
+	{
+		if (signs[i].code == code)
+		{
+			return signs[i].sign;
+		}
+	}
+
+	return NULL;
+}
+
+/**
+ * @brief Write a character for a client that does not read UTF-8
+ *
+ * @param text   Character
+ * @param size   Number of bytes of the character
+ * @param latin1 true if the client reads Latin-1, false if it only reads ASCII
+ * @param out    Buffer of 3 times this size
+ * @return size_t Number of bytes written
+ */
+static size_t simplify(const char *text, size_t size, bool latin1, char *out)
+{
+	utf8proc_int32_t code, letters[4];
+	const char *sign = NULL;
+	size_t first = read_code(text, &code);
+
+	code = (code < 0) ? code_of_byte((unsigned char)*text) : code;
+
+	if (latin1 && code >= 0xA0 && code <= 0xFF && first == size)
+	{
+		out[0] = out[1] = (char)code;
+		return (code == 0xFF) ? 2 : 1; /* Telnet needs two 255 to show one */
+	}
+
+	if ((sign = ascii_sign(code)) != NULL)
+	{
+		size_t len = strlen(sign);
+
+		memcpy(out, sign, len);
+		return len;
+	}
+
+	if (code > 0 && utf8proc_decompose_char(code, letters, 4, UTF8PROC_DECOMPOSE | UTF8PROC_STRIPMARK, NULL) == 1 && letters[0] < 0x80)
+	{
+		out[0] = (char)letters[0];
+		return 1;
+	}
+
+	/* The columns stay straight */
+	size_t width = (size_t)utf8_width(text, size);
+
+	memset(out, '?', width);
+	return width;
+}
+
+/**
+ * @brief Write a text for a client
+ *
+ * @param text    Text, with its colors
+ * @param charset Characters that the client reads
+ * @param out     Buffer of 3 times the length of the text, and 1
+ * @return size_t Length of the text in the buffer
+ */
+size_t utf8_to_client(const char *text, CLIENT_CHARSET charset, char *out)
+{
+	size_t len = 0;
+
+	for (size_t size; (size = utf8_size(text)) > 0; text += size)
+	{
+		utf8proc_int32_t code;
+
+		if (size == 1 && is_ascii(*text))
+		{
+			out[len++] = *text;
+		}
+		else if (charset != CLIENT_UTF8)
+		{
+			len += simplify(text, size, charset == CLIENT_LATIN1, out + len);
+		}
+		else if (size == 1 && read_code(text, &code) == 1 && code < 0)
+		{
+			/* A byte of an old file */
+			code = code_of_byte((unsigned char)*text);
+			len += (size_t)utf8proc_encode_char(code ? code : '?', (utf8proc_uint8_t *)out + len);
+		}
+		else
+		{
+			memcpy(out + len, text, size);
+			len += size;
+		}
+	}
+
+	out[len] = '\0';
+	return len;
 }

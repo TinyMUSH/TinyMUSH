@@ -60,6 +60,8 @@ extern char *make_guest(DESC *d);
 /* net_io.c */
 extern int bsd_io_output_process(DESC *d);
 extern int bsd_io_input_process(DESC *d);
+extern void bsd_io_offer_charset(DESC *d);
+extern bool bsd_io_set_charset(DESC *d, const char *name, size_t size);
 
 /* net_login.c */
 extern void welcome_user(DESC *d);
@@ -73,6 +75,7 @@ extern int check_connect(DESC *d, char *msg);
 extern void login_thread_start(void);
 extern bool login_must_wait(DESC *d, const char *command);
 extern void login_use(DESC *d);
+extern void erase_secret(void *secret, size_t size);
 extern bool login_known_hash(const char *password, const char *setting, const char **hash);
 extern const char *login_known_new_hash(const char *password);
 extern void login_forget(DESC *d);
@@ -87,6 +90,7 @@ extern void raw_notify_html(dbref player, const char *format, ...) PRINTF_FORMAT
 extern void raw_notify(dbref player, const char *format, ...) PRINTF_FORMAT(2, 3);
 extern void raw_notify_newline(dbref player);
 extern void raw_broadcast(int inflags, char *template, ...) PRINTF_FORMAT(2, 3);
+extern void queue_file(DESC *d, char *text);
 extern void queue_write(DESC *d, const char *b, int n);
 extern void queue_raw(DESC *d, const char *b, int n);
 extern void queue_string(DESC *d, const char *format, ...) PRINTF_FORMAT(2, 3);

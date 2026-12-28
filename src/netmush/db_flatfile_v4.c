@@ -53,6 +53,7 @@
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -205,6 +206,8 @@ typedef struct
 	FILE *f;
 	long long size;
 	uint32_t crc;
+	uint32_t crc_utf8; /*!< The same, if the header says UTF-8 */
+	bool utf8;		   /*!< A line has other characters than those of ASCII */
 	char *line; /*!< Current line */
 	size_t len;
 	size_t room;
@@ -289,6 +292,8 @@ static void end_line(WRITER *w)
 	put_text(w, "\n");
 	fwrite(w->line, 1, w->len, w->f);
 	w->crc = crc32_add(w->crc, w->line, w->len);
+	w->crc_utf8 = crc32_add(w->crc_utf8, w->line, w->len);
+	w->utf8 = w->utf8 || !utf8_is_ascii(w->line);
 	w->size += w->len;
 	w->len = 0;
 }
@@ -515,8 +520,14 @@ void flat4_write(FILE *f, int next, const int *old_table)
 	put_format(&w, "server %s", mushstate.version.versioninfo);
 	end_line(&w);
 	put_date(&w, "date", time(NULL));
-	put_format(&w, "charset %s", FLAT_CHARSET);
+	put_format(&w, "charset %s", FLAT_LEGACY);
+
+	/* The end of the file tells if this name has to change. Not possible in a pipe, or if all is written at the end */
+	const long line_at = (fcntl(fileno(f), F_GETFL) & O_APPEND) ? -1 : ftell(f);
+	const uint32_t crc = w.crc;
+
 	end_line(&w);
+	w.crc_utf8 = crc32_add(crc, "charset " FLAT_UTF8 "\n", strlen("charset " FLAT_UTF8 "\n"));
 	put_number(&w, "objects", mushstate.db_top);
 	put_number(&w, "next-attribute", next);
 	put_number(&w, "record-players", mushstate.record_players);
@@ -559,7 +570,17 @@ void flat4_write(FILE *f, int next, const int *old_table)
 		}
 	}
 
-	fprintf(f, "+END %lld %08x\n", w.size, (unsigned int)w.crc);
+	/* An older server must refuse this file: it would cut the characters */
+	const bool utf8 = w.utf8 && line_at >= 0 && fseek(f, line_at + (long)strlen("charset "), SEEK_SET) == 0;
+
+	if (utf8)
+	{
+		fputs(FLAT_UTF8, f);
+		fseek(f, 0, SEEK_END);
+	}
+
+	fprintf(f, "+END %lld %08x\n", w.size, (unsigned int)(utf8 ? w.crc_utf8 : w.crc));
+
 	XFREE(w.line);
 }
 
@@ -1302,7 +1323,7 @@ static bool read_header(READER *r)
 
 		if (!strncmp(r->line, "charset ", 8))
 		{
-			if (strcmp(r->line + 8, FLAT_CHARSET))
+			if (!flat_charset_known(r->line + 8))
 			{
 				return refuse(r, "this server does not know the character set %.40s", r->line + 8);
 			}

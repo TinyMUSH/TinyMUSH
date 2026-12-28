@@ -60,7 +60,7 @@ void parse_connect(const char *msg, char *command, char *user, char *pass)
 
 	p = command;
 
-	while (*msg && isascii(*msg) && !isspace(*msg))
+	while (*msg && !(isascii(*msg) && isspace(*msg)))
 	{
 		*p++ = *msg++;
 	}
@@ -107,7 +107,7 @@ void parse_connect(const char *msg, char *command, char *user, char *pass)
 			;
 	}
 	else
-		while (*msg && isascii(*msg) && !isspace(*msg) && p < user_end)
+		while (*msg && !(isascii(*msg) && isspace(*msg)) && p < user_end)
 		{
 			*p++ = *msg++;
 		}
@@ -122,7 +122,7 @@ void parse_connect(const char *msg, char *command, char *user, char *pass)
 	p = pass;
 	char *pass_end = pass + LBUF_SIZE - 1;
 
-	while (*msg && isascii(*msg) && !isspace(*msg) && p < pass_end)
+	while (*msg && !(isascii(*msg) && isspace(*msg)) && p < pass_end)
 	{
 		*p++ = *msg++;
 	}
@@ -790,7 +790,7 @@ int check_connect(DESC *d, char *msg)
 
 			if (d->program_data != NULL)
 			{
-				queue_rawstring(d, NULL, "> \377\371");
+				queue_write(d, "> \377\371", 4);
 			}
 		}
 		else if (!(mushconf.control_flags & CF_LOGIN))

@@ -380,8 +380,10 @@ static char *flat_path(const MODULE *mp, const char *gamefile)
 
 /**
  * @brief Write the header of the flatfile of a module
+ *
+ * @return Place of the name of the character set
  */
-static void write_flat_header(FILE *f, MODULE *mp, long long game_size, uint32_t game_crc)
+static long write_flat_header(FILE *f, MODULE *mp, long long game_size, uint32_t game_crc)
 {
 	char *symbol = XASPRINTF("symbol", "mod_%s_version", mp->modname);
 	MODVER *version = (MODVER *)dlsym(mp->handle, symbol);
@@ -396,11 +398,61 @@ static void write_flat_header(FILE *f, MODULE *mp, long long game_size, uint32_t
 	fprintf(f, "module-version %s\n", (version && version->version) ? version->version : "unknown");
 	fprintf(f, "server %s\n", mushstate.version.versioninfo);
 	fprintf(f, "date %s\n", date);
-	fprintf(f, "charset %s\n", FLAT_CHARSET);
+	fprintf(f, "charset ");
+
+	const long charset_at = ftell(f);
+
+	fprintf(f, "%s\n", FLAT_LEGACY);
 	fprintf(f, "objects %d\n", mushstate.db_top);
 	fprintf(f, "game-flatfile %lld %08x\n", game_size, (unsigned int)game_crc);
 	fprintf(f, "+DATA\n");
 	XFREE(symbol);
+	return charset_at;
+}
+
+/** @brief Tell if this server reads this character set, from the header of a flatfile */
+bool flat_charset_known(const char *name)
+{
+	size_t size = strcspn(name, " ");
+
+	return (size == strlen(FLAT_LEGACY) && !strncmp(name, FLAT_LEGACY, size)) || (size == strcspn(FLAT_UTF8, " ") && !strncmp(name, FLAT_UTF8, size));
+}
+
+/**
+ * @brief Change the character set in the header, if a file has other characters than those of ASCII
+ *
+ * @param f          File, written so far
+ * @param path       Its path
+ * @param charset_at Place of the name of the character set
+ * @return false after an error
+ */
+static bool mark_charset(FILE *f, const char *path, long charset_at)
+{
+	char *buff = XMALLOC(LBUF_SIZE, "buff");
+	FILE *in = (fflush(f) == 0) ? open_regular(path) : NULL;
+	bool utf8 = false, ok = (in != NULL);
+	size_t got = 0;
+
+	while (ok && !utf8 && (got = fread(buff, 1, LBUF_SIZE, in)) > 0)
+	{
+		for (size_t i = 0; i < got; i++)
+		{
+			utf8 = utf8 || (buff[i] & 0x80);
+		}
+	}
+
+	if (utf8)
+	{
+		ok = fseek(f, charset_at, SEEK_SET) == 0 && fputs(FLAT_UTF8, f) >= 0 && fseek(f, 0, SEEK_END) == 0;
+	}
+
+	if (in)
+	{
+		fclose(in);
+	}
+
+	XFREE(buff);
+	return ok;
 }
 
 /**
@@ -447,7 +499,7 @@ static char *write_flat(MODULE *mp, const char *gamefile, const char *source)
 
 	if (f != NULL)
 	{
-		write_flat_header(f, mp, game_size, game_crc);
+		const long charset_at = write_flat_header(f, mp, game_size, game_crc);
 
 		if (source)
 		{
@@ -459,7 +511,7 @@ static char *write_flat(MODULE *mp, const char *gamefile, const char *source)
 			ok = true;
 		}
 
-		if (ok && fflush(f) == 0 && !ferror(f) && (size = path_crc(newname, &crc)) >= 0)
+		if (ok && mark_charset(f, newname, charset_at) && fflush(f) == 0 && !ferror(f) && (size = path_crc(newname, &crc)) >= 0)
 		{
 			fprintf(f, "+END %lld %08x\n", size, (unsigned int)crc);
 			ok = (fflush(f) == 0) && !ferror(f) && (fsync(fileno(f)) == 0);
@@ -646,7 +698,7 @@ static const char *read_flat(FILE *f, const char *modname, FLAT_INFO *info)
 		}
 		else if (!strncmp(line, "charset ", 8))
 		{
-			charset = !strcmp(line + 8, FLAT_CHARSET);
+			charset = flat_charset_known(line + 8);
 		}
 		else if (!strncmp(line, "game-flatfile ", 14))
 		{

@@ -28,4 +28,5 @@ extern char *api_describe(const API_OPERATION *operation, const JSON_OBJECT *req
 extern bool api_run_operation(const API_OPERATION *operation, dbref player, const JSON_OBJECT *request, TEXT *reply);
 
 extern void api_add_error(TEXT *message, const char *error, const char *detail);
+extern void api_clean(JSON_OBJECT *request);
 extern bool api_is_plain(const JSON_FIELD *field, const char *controls);

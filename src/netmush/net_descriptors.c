@@ -353,6 +353,21 @@ static void logged_out_internal(DESC *d, int key, char *arg)
 		dump_info(d);
 		break;
 
+	case CMD_CHARSET:
+		if (mushconf.charset != CHARSET_UTF8)
+		{
+			queue_rawstring(d, NULL, "This game only uses ASCII.\r\n");
+		}
+		else if (*arg && !bsd_io_set_charset(d, arg, strlen(arg)))
+		{
+			queue_rawstring(d, NULL, "The character sets are UTF-8, Latin-1 and ASCII.\r\n");
+		}
+		else
+		{
+			queue_rawstring(d, "Character set: %s\r\n", (d->flags & DS_LATIN1) ? "Latin-1" : (d->flags & DS_ASCII) ? "ASCII" : "UTF-8");
+		}
+		break;
+
 	case CMD_PUEBLOCLIENT:
 		if (mushconf.have_pueblo == 1)
 		{

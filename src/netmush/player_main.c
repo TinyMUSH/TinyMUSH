@@ -435,7 +435,7 @@ static const char *guest_password_hash(void)
  * @param player   Player
  * @param password Password that was typed
  */
-static int check_pass(dbref player, const char *password)
+static int test_pass(dbref player, const char *password)
 {
     dbref aowner;
     int aflags, alen, result = 0;
@@ -493,6 +493,75 @@ static int check_pass(dbref player, const char *password)
     return result;
 }
 
+/**
+ * @brief Remove the characters of a password that the server did not accept before the UTF-8 mode
+ *
+ * @param password Password that was typed
+ * @return char* What was stored then, or NULL if nothing was removed or left. The caller erases and frees it
+ */
+char *old_password(const char *password)
+{
+    char *old = NULL, *end = NULL;
+
+    if (utf8_is_ascii(password))
+    {
+        return NULL;
+    }
+
+    old = end = XMALLOC(strlen(password) + 1, "old");
+
+    for (; *password; password++)
+    {
+        if (!(*password & 0x80))
+        {
+            *end++ = *password;
+        }
+    }
+
+    *end = '\0';
+
+    if (end == old)
+    {
+        XFREE(old);
+        return NULL;
+    }
+
+    return old;
+}
+
+/**
+ * @brief Test a password as it was typed, then without its accents, as the server stored it before the UTF-8 mode
+ *
+ * @param player   Player
+ * @param password Password that was typed
+ * @param stored   Set to the password that was right, for the caller to erase and free, or NULL
+ * @return int As test_pass()
+ */
+static int check_pass(dbref player, const char *password, char **stored)
+{
+    int result = test_pass(player, password);
+    char *right = result ? XSTRDUP(password, "right") : old_password(password);
+
+    if (!result && right)
+    {
+        result = test_pass(player, right);
+    }
+
+    if (right && (!result || !stored))
+    {
+        erase_secret(right, strlen(right));
+        XFREE(right);
+        right = NULL;
+    }
+
+    if (stored)
+    {
+        *stored = right;
+    }
+
+    return result;
+}
+
 /* ---------------------------------------------------------------------------
  * connect_player: Try to connect to an existing player.
  */
@@ -513,7 +582,8 @@ dbref connect_player(char *name, char *password, char *host, char *username, cha
         return NOTHING;
     }
 
-    int pass_result = check_pass(player, password);
+    char *right = NULL;
+    int pass_result = check_pass(player, password, &right);
     if (pass_result == 0)
     {
         record_login(player, 0, time_str, host, username);
@@ -523,7 +593,7 @@ dbref connect_player(char *name, char *password, char *host, char *username, cha
     /* Automatically upgrade legacy password hashes to modern format */
     if (pass_result == 2)
     {
-        char *new_hash = hash_password(password);
+        char *new_hash = hash_password(right);
         if (new_hash)
         {
             atr_add_raw(player, A_PASS, new_hash);
@@ -531,6 +601,9 @@ dbref connect_player(char *name, char *password, char *host, char *username, cha
             log_write(LOG_SECURITY, "PWD", "UPGRD", "Password hash upgraded for player #%d (%s)", player, Name(player));
         }
     }
+
+    erase_secret(right, strlen(right));
+    XFREE(right);
 
     time(&tt);
     char time_str2[26];
@@ -649,7 +722,7 @@ void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpas
     char *target;
     target = atr_get(player, A_PASS, &aowner, &aflags, &alen);
 
-    if (!*target || !check_pass(player, oldpass))
+    if (!*target || !check_pass(player, oldpass, NULL))
     {
         notify(player, "Sorry.");
     }
@@ -740,6 +813,21 @@ void do_last(dbref player, dbref cause, int key, char *who)
     }
 }
 
+/**
+ * @brief Key of a name in the index of the players: the case does not count
+ *
+ * @param name Name
+ * @return char* Key. The caller frees it
+ */
+char *player_key(const char *name)
+{
+    size_t size = strlen(name) * 2 + 8; /* utf8_fold() keeps the room of a character at the end */
+    char *key = XMALLOC(size, "key");
+
+    utf8_fold(name, key, size);
+    return key;
+}
+
 /* ---------------------------------------------------------------------------
  * add_player_name, delete_player_name, lookup_player:
  * Manage playername->dbref mapping
@@ -749,17 +837,7 @@ int add_player_name(dbref player, char *name)
 {
     int stat;
     dbref *p;
-    char *temp, *tp;
-    /*
-     * Convert to all lowercase
-     */
-    tp = temp = XTEXT(LBUF_SIZE, "tp");
-    XSAFELBSTR(name, temp, &tp);
-
-    for (tp = temp; *tp; tp++)
-    {
-        *tp = tolower(*tp);
-    }
+    char *temp = player_key(name);
 
     p = (int *)hashfind(temp, &mushstate.player_htab);
 
@@ -808,14 +886,7 @@ int add_player_name(dbref player, char *name)
 int delete_player_name(dbref player, char *name)
 {
     dbref *p;
-    char *temp, *tp;
-    tp = temp = XTEXT(LBUF_SIZE, "temp");
-    XSAFELBSTR(name, temp, &tp);
-
-    for (tp = temp; *tp; tp++)
-    {
-        *tp = tolower(*tp);
-    }
+    char *temp = player_key(name);
 
     p = (int *)hashfind(temp, &mushstate.player_htab);
 
@@ -834,7 +905,7 @@ int delete_player_name(dbref player, char *name)
 dbref lookup_player(dbref doer, char *name, int check_who)
 {
     dbref *p, thing;
-    char *temp, *tp;
+    char *temp;
 
     if (!string_compare(name, "me"))
     {
@@ -875,13 +946,7 @@ dbref lookup_player(dbref doer, char *name, int check_who)
         return thing;
     }
 
-    tp = temp = XTEXT(LBUF_SIZE, "temp");
-    XSAFELBSTR(name, temp, &tp);
-
-    for (tp = temp; *tp; tp++)
-    {
-        *tp = tolower(*tp);
-    }
+    temp = player_key(name);
 
     p = (int *)hashfind(temp, &mushstate.player_htab);
     XFREE(temp);

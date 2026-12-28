@@ -102,6 +102,7 @@ void cf_init(void)
 	mushconf.have_pueblo = 1;
 	mushconf.have_zones = 1;
 	mushconf.sig_action = SA_DFLT;
+	mushconf.charset = CHARSET_LEGACY;
 	mushconf.max_players = -1;
 	mushconf.dump_interval = 3600;
 	mushconf.check_interval = 600;

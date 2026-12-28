@@ -1464,36 +1464,36 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   addcommands_match_blindly               addcommands_obey_stop
   addcommands_obey_uselocks               ansi_colors
   autozone                                booleans_oldstyle
-  c_is_command                            clone_copies_cost
-  dark_actions                            dark_sleepers
-  examine_flags                           examine_public_attrs
-  exit_calls_move                         fascist_teleport
-  global_aconn_uselocks                   have_pueblo
-  have_zones                              hostnames
-  idle_wiz_dark                           indent_desc
-  instant_recycle                         lag_check
-  lag_check_clk                           lag_check_cpu
-  lattr_default_oldstyle                  local_master_parents
-  local_master_rooms                      look_obey_terse
-  match_own_commands                      move_match_more
-  no_ambiguous_match                      objeval_requires_control
-  page_requires_equals                    pemit_any_object
-  pemit_far_players                       player_listen
-  player_match_own_commands               player_name_minlength
-  player_name_spaces                      public_flags
-  quiet_look                              quiet_whisper
-  quotas                                  read_remote_desc
-  read_remote_name                        require_cmds_flag
-  robot_speech                            safer_passwords
-  say_uses_comma                          say_uses_you
-  see_owned_dark                          signal_action
-  space_compress                          sweep_dark
-  switch_default_all                      terse_shows_contents
-  terse_shows_exits                       terse_shows_move_messages
-  trace_topdown                           typed_quotas
-  unowned_safe                            use_global_aconn
-  visible_wizards                         wizard_obeys_linklock
-  wizard_obeys_openlock
+  c_is_command                            charset
+  clone_copies_cost                       dark_actions
+  dark_sleepers                           examine_flags
+  examine_public_attrs                    exit_calls_move
+  fascist_teleport                        global_aconn_uselocks
+  have_pueblo                             have_zones
+  hostnames                               idle_wiz_dark
+  indent_desc                             instant_recycle
+  lag_check                               lag_check_clk
+  lag_check_cpu                           lattr_default_oldstyle
+  local_master_parents                    local_master_rooms
+  look_obey_terse                         match_own_commands
+  move_match_more                         no_ambiguous_match
+  objeval_requires_control                page_requires_equals
+  pemit_any_object                        pemit_far_players
+  player_listen                           player_match_own_commands
+  player_name_minlength                   player_name_spaces
+  public_flags                            quiet_look
+  quiet_whisper                           quotas
+  read_remote_desc                        read_remote_name
+  require_cmds_flag                       robot_speech
+  safer_passwords                         say_uses_comma
+  say_uses_you                            see_owned_dark
+  signal_action                           space_compress
+  sweep_dark                              switch_default_all
+  terse_shows_contents                    terse_shows_exits
+  terse_shows_move_messages               trace_topdown
+  typed_quotas                            unowned_safe
+  use_global_aconn                        visible_wizards
+  wizard_obeys_linklock                   wizard_obeys_openlock
 
 & access
   Config parameter: access <command> <permlist>
@@ -1720,6 +1720,28 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Specifies the number of buckets in the database cache.  A hashing function
   is used to assign attributes to a particular bucket, where a linear search
   is performed.
+
+& charset
+  Config parameter: charset <legacy|utf-8>.  Default: legacy
+
+  Specifies the characters that players can type.
+
+     legacy   - Only ASCII. The other characters are removed, as in the
+                previous versions.
+
+     utf-8    - All the characters: accents, other alphabets, emoji. The names
+                of players can have letters outside of ASCII, all from the same
+                alphabet. The names of commands, attributes and flags stay in
+                ASCII. Each connection has its own character set: see
+                'help CHARSET'.
+
+  The database does not need a conversion. The old bytes that are not UTF-8 are
+  shown as Latin-1. A password that was typed with accents was stored without
+  them: it still works.
+
+  You can go back to legacy: what is already in the game stays, but a player
+  whose name has accents can no longer type it. A flatfile with characters
+  outside of ASCII cannot be loaded by a server older than this parameter.
 
 & check_interval
   Config parameter: check_interval <secs>.  Default: 600.
@@ -2731,7 +2753,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Config parameter: max_player_name_length <number>.  Default: 22
  
   Specifies the maximum length of the names and aliases of players. The players
-  who already have a longer name keep it. The minimum is 22.
+  who already have a longer name keep it. The minimum is 22. A name with letters
+  outside of ASCII also has a limit of 63 bytes: 21 characters in Japanese.
   This parameter can only be set in the configuration file.
  
   See also: player_name_minlength.

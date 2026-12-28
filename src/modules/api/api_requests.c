@@ -152,6 +152,21 @@ static void _add_colored_text(TEXT *reply, const char *name, dbref player, const
  * Parts of the request
  */
 
+/** @brief Write the texts of a request as the game keeps them, as for a line of Telnet */
+void api_clean(JSON_OBJECT *request)
+{
+    for (int i = 0; mushconf.charset == CHARSET_UTF8 && i < request->count; i++)
+    {
+        JSON_FIELD *field = &request->fields[i];
+
+        /* A text with a NUL is refused later */
+        if (field->type == JSON_STRING && strlen(field->value) == field->len && !utf8_is_clean(field->value))
+        {
+            field->len = utf8_clean(field->value, field->len + 1, false);
+        }
+    }
+}
+
 /** @brief Tell if a text has only the characters that Telnet accepts, and these */
 bool api_is_plain(const JSON_FIELD *field, const char *controls)
 {
@@ -159,13 +174,13 @@ bool api_is_plain(const JSON_FIELD *field, const char *controls)
     {
         char c = field->value[i];
 
-        if ((c < 0x20 || c > 0x7E) && (c == '\0' || !strchr(controls, c)))
+        if (!(c & 0x80) && (c < 0x20 || c > 0x7E) && (c == '\0' || !strchr(controls, c)))
         {
             return false;
         }
     }
 
-    return true;
+    return utf8_is_ascii(field->value) || (mushconf.charset == CHARSET_UTF8 && utf8_is_clean(field->value));
 }
 
 /** @brief Find the object of a request, like the commands do */
@@ -207,7 +222,7 @@ static bool _run_eval(dbref player, const JSON_OBJECT *request, TEXT *reply)
 
     if (!api_is_plain(text, "\t\a\033"))
     {
-        return _fail(reply, "invalid_text", "The text is one line of ASCII characters.");
+        return _fail(reply, "invalid_text", "The text is one line, and has a character that the game does not accept.");
     }
 
     if (text->len >= LBUF_SIZE)
@@ -280,7 +295,7 @@ static bool _run_set(dbref player, const JSON_OBJECT *request, TEXT *reply)
 
     if (!api_is_plain(value, "\t\a\033\r\n"))
     {
-        return _fail(reply, "invalid_text", "The value must have only ASCII characters.");
+        return _fail(reply, "invalid_text", "The value has a character that the game does not accept.");
     }
 
     if ((thing = _find_object(player, request)) == NOTHING)
@@ -541,13 +556,14 @@ char *api_describe(const API_OPERATION *operation, const JSON_OBJECT *request)
 
     for (size_t i = 0; i < text.len; i++)
     {
-        if (text.data[i] < 0x20 || text.data[i] > 0x7E)
+        if (!(text.data[i] & 0x80) && (text.data[i] < 0x20 || text.data[i] > 0x7E))
         {
             text.data[i] = '?';
         }
     }
 
     text_add(&text, "", 1);
+    text.data[text.len - 1 - utf8_unfinished(text.data, text.data + text.len - 1)] = '\0';
     line = XSTRDUP(text.data, "line");
     text_free(&text);
     return line;

@@ -211,6 +211,9 @@ static DESC *_bsd_sock_initialize(int s, struct sockaddr_in *a)
 	/* Convert IP address to string for logging and display */
 	inet_ntop(AF_INET, &a->sin_addr, d->addr, sizeof(d->addr));
 
+	/* Tell the client that it can choose its character set */
+	bsd_io_offer_charset(d);
+
 	/* Send welcome message to new connection */
 	welcome_user(d);
 
