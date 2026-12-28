@@ -17,6 +17,7 @@ A module has access to everything in the server. An error in a module can crash 
 - [Data](#data)
 - [Calls Between Modules](#calls-between-modules)
 - [Network Modules](#network-modules)
+- [Slaves: What Takes Time](#slaves-what-takes-time)
 - [Tests](#tests)
 - [Included Modules](#included-modules)
 
@@ -326,7 +327,7 @@ A session is a connection of the game. Those of the players come from a program 
 
 ```c
 DESC *session_open(int fd, const char *addr, const SESSION_HANDLER *handler, void *data);
-DESC *session_open_from(int fd, const struct sockaddr_in *address, const SESSION_HANDLER *handler, void *data);
+DESC *session_open_from(int fd, const struct in6_addr *address, unsigned int port, const SESSION_HANDLER *handler, void *data);
 bool session_command(DESC *d, const char *command);
 bool session_write(DESC *d, const char *data, size_t len);
 void session_close(DESC *d, int reason);
@@ -335,7 +336,7 @@ void session_close(DESC *d, int reason);
 | Function | Effect |
 |----------|--------|
 | `session_open()` | Turns a connected socket into a session, logged out. The server closes the socket at the end. Returns NULL if it refuses: then you close it. |
-| `session_open_from()` | The same for a client that comes from the network, at this address. The rules on the sites apply to it: it also returns NULL if the address is forbidden. |
+| `session_open_from()` | The same for a client that comes from the network, at this address, IPv4 or IPv6: `address_read()` makes one from a text. The rules on the sites apply to it: it also returns NULL if the address is forbidden. |
 | `session_command()` | Queues a line, as if the player typed it. The first one is usually `connect <name> <password>`. |
 | `session_write()` | Sends bytes to the client. If more than 4 MiB wait for the client, the session is closed. |
 | `session_close()` | Closes the session at the next turn of the main loop, so it is safe anywhere. `reason` is one of the `R_` constants, such as `R_QUIT`. |
@@ -475,6 +476,47 @@ void mod_line_shutdown(void)
 ```
 
 **Security:** a socket on the network does not go through `forbid_site` and the other site rules, which only know Telnet connections. Prefer a Unix socket.
+
+## Slaves: What Takes Time
+
+The game is one process, without threads. While a module waits for a disk, a database or a long calculation, **nobody can play**. Give this work to a program apart, a slave: the game starts it, watches it, starts it again if it stops, and shows it in `@list slaves`. A crash of the program, or of a library that it uses, does not touch the game.
+
+```c
+int slave_add(const MODULE_SLAVE *module);
+bool slave_send(int which, const char *name, const char *value);
+bool slave_runs(int which);
+bool slave_wait(int which, int milliseconds);
+void slave_stop(int which);
+void slave_restart(int which);
+```
+
+| Function | Effect |
+|----------|--------|
+| `slave_add()` | Adds the slave of the module. Call it in `mod_<name>_cleanup_startup()`. Returns its number for the other functions, or -1 if its name is not valid or is taken. |
+| `slave_send()` | Sends a value: a name and a text of 64 KiB at most. Returns false if the slave does not run. Send one request, then wait for its answer before the next one: a slave that does not read fast enough is stopped. |
+| `slave_wait()` | Waits for a message, and uses it. **The whole game waits too**: only use it with a short time, for a function that must give its answer at once. A long value comes in many messages: call it again until you have the answer, or until the time is over. |
+| `slave_stop()` | Stops it until `slave_restart()`. |
+| `slave_restart()` | Stops it, and starts a new one. |
+
+The module describes its slave with a `MODULE_SLAVE`, which must stay valid:
+
+```c
+static const MODULE_SLAVE slave = {
+    .name = "netmush-example",   /* Its file, next to netmush */
+    .setting = example_setting,  /* It asks a setting: its text from XSTRDUP(), or NULL */
+    .answer = example_answer,    /* It sent a value */
+    .ready = example_ready,      /* It started: send the first request that waits */
+    .stopped = example_stopped,  /* The answers that did not come will never come */
+    .work = example_work,        /* Requests that wait, for "@list slaves" */
+};
+```
+
+- `answer()` can be called in the middle of an evaluation, by `slave_wait()`. Only keep the result there. Run softcode or trigger attributes later, in `mod_<name>_do_second()` or with the queue.
+- A `@restart` or a crash of the game stops the slave, and starts a new one: it must not keep anything that matters.
+- The slave never reads the configuration of the game. It asks for a setting, and `setting()` decides.
+- Requests can come before the settings that the slave asked for: `ready()` is called as soon as the program starts. The slave keeps them until it has its settings.
+
+The program itself uses `control.c` and `messages.c` of `src/netmush/slaves/`. The shortest example is `dns.c`: `control_start()`, then `control_read()` until the game closes the connection. It answers the questions of the watchdog by itself, so do what is long in a thread. Its `CMakeLists.txt` has the lines to copy. The test `moduleslave` has a complete module with its slave.
 
 ## Tests
 

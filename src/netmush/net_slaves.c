@@ -27,6 +27,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,6 +54,8 @@ typedef struct
 	const SESSION_HANDLER *handler; /*!< For its clients. NULL for a slave without clients */
 	void (*ready)(void);   /*!< It can take requests. Can be NULL */
 	void (*stopped)(void); /*!< Its answers will never come. Can be NULL */
+	const MODULE_SLAVE *module; /*!< The module that added it, or NULL */
+	bool off;			   /*!< Its module does not want it now */
 	bool missing;		   /*!< The log already has it */
 	int (*work)(void);	   /*!< Number of requests that wait. For a slave with clients: NULL, it is their number */
 	const char *unit;	   /*!< What this number counts */
@@ -75,12 +78,14 @@ typedef struct
 
 static const SESSION_HANDLER telnet_handler, ssh_handler;
 
-static SLAVE_PROCESS slaves[SLAVES] = {
+static SLAVE_PROCESS slaves[SLAVES + MODULE_SLAVES] = {
 	{.name = "netmush-telnet", .handler = &telnet_handler, .unit = "clients", .listener = -1, .control = -1},
 	{.name = "netmush-ssh", .handler = &ssh_handler, .unit = "clients", .listener = -1, .control = -1},
 	{.name = "netmush-dns", .ready = dns_ready, .stopped = dns_stopped, .work = dns_waiting, .unit = "requests", .listener = -1, .control = -1},
 	{.name = "netmush-password", .ready = passwords_ready, .stopped = passwords_stopped, .work = passwords_waiting, .unit = "requests", .listener = -1, .control = -1},
 };
+
+static int slave_count = SLAVES; /*!< With those of the modules */
 
 /** @brief State of a session: what was read of a line that is not complete, or NULL */
 typedef struct
@@ -438,6 +443,15 @@ static void close_from(int first)
 	}
 }
 
+/** @brief Clock in milliseconds, which nobody can change. Never 0 */
+static long clock_precise(void)
+{
+	struct timespec now;
+
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	return (long)now.tv_sec * 1000 + now.tv_nsec / 1000000 + 1;
+}
+
 /** @brief Socket of the port of a slave, or -1 */
 static int slave_listener(const SLAVE_PROCESS *p)
 {
@@ -606,7 +620,20 @@ static void send_settings(SLAVE_PROCESS *p, const char *name)
 		}
 	}
 
-	if (name && !found)
+	if (name && !found && p->module && p->module->setting)
+	{
+		char *text = p->module->setting(name);
+
+		if (text)
+		{
+			found = true;
+			send_value(p, name, text);
+			erase_secret(text, strlen(text));
+			XFREE(text);
+		}
+	}
+
+	if (name && !found && p->control >= 0)
 	{
 		char message[CONTROL_SIZE] = {CONTROL_UNKNOWN};
 
@@ -756,6 +783,11 @@ static bool can_start(SLAVE_PROCESS *p)
 		return slave_listener(p) >= 0;
 	}
 
+	if (p->off)
+	{
+		return false;
+	}
+
 	char *path = slave_path(p);
 	bool found = !access(path, X_OK);
 
@@ -788,13 +820,48 @@ bool slave_send(int which, const char *name, const char *value)
 	return send_value(&slaves[which], name, value);
 }
 
+/**
+ * @brief Add the slave of a module. The main loop starts it, watches it, and starts it again if it stops
+ *
+ * @param module Its description, which must stay valid
+ * @return Its number for the other functions, or -1 if it is refused
+ */
+int slave_add(const MODULE_SLAVE *module)
+{
+	static const char start[] = "netmush-";
+	bool valid = module->name && !strncmp(module->name, start, sizeof(start) - 1) && module->name[sizeof(start) - 1] && !strchr(module->name, '/');
+
+	for (const SLAVE_PROCESS *p = slaves; p < slaves + slave_count && valid; p++)
+	{
+		valid = strcasecmp(p->name, module->name) != 0;
+	}
+
+	if (!valid || slave_count == SLAVES + MODULE_SLAVES)
+	{
+		log_write(LOG_ALWAYS, "NET", "PROG", "Cannot add the slave %s of a module: %s", module->name ? module->name : "", valid ? "too many slaves" : "this name is not valid, or is taken");
+		return -1;
+	}
+
+	slaves[slave_count] = (SLAVE_PROCESS){.name = module->name, .module = module, .ready = module->ready, .stopped = module->stopped, .work = module->work,
+										  .unit = module->unit ? module->unit : "requests", .listener = -1, .control = -1};
+	return slave_count++;
+}
+
+/** @brief Stop a slave until slave_restart() */
+void slave_stop(int which)
+{
+	slave_restart(which);
+	slaves[which].off = true;
+}
+
 /** @brief Stop a slave, and start a new one at once */
 void slave_restart(int which)
 {
 	SLAVE_PROCESS *p = &slaves[which];
+	bool ran = p->control >= 0;
 
 	/* Without its connection it stops, but not if it hangs */
-	if (p->control >= 0 && p->pid > 0)
+	if (ran && p->pid > 0)
 	{
 		kill(p->pid, SIGKILL);
 	}
@@ -803,9 +870,10 @@ void slave_restart(int which)
 	forget_value(&p->value);
 	p->wait = 0;
 	p->next = 0;
+	p->off = false;
 	p->missing = false;
 
-	if (p->stopped)
+	if (ran && p->stopped)
 	{
 		p->stopped();
 	}
@@ -816,7 +884,7 @@ void slaves_start(void)
 {
 	open_ssh_port(&slaves[SSH_SLAVE]);
 
-	for (SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
+	for (SLAVE_PROCESS *p = slaves; p < slaves + slave_count; p++)
 	{
 		if (p->control >= 0)
 		{
@@ -827,15 +895,6 @@ void slaves_start(void)
 			start_slave(p);
 		}
 	}
-}
-
-/** @brief Clock in milliseconds, which nobody can change. Never 0 */
-static long clock_precise(void)
-{
-	struct timespec now;
-
-	clock_gettime(CLOCK_MONOTONIC, &now);
-	return (long)now.tv_sec * 1000 + now.tv_nsec / 1000000 + 1;
 }
 
 /** @brief Tell if the game has too many connections. It then reads no slave that can bring more */
@@ -897,7 +956,7 @@ void slaves_update(void)
 
 	last = second;
 
-	for (SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
+	for (SLAVE_PROCESS *p = slaves; p < slaves + slave_count; p++)
 	{
 		/* After a change of the clock too */
 		if (p->control < 0 && (time(NULL) >= p->next || time(NULL) < p->started) && can_start(p))
@@ -921,7 +980,7 @@ void slaves_prepare(fd_set *input_set)
 {
 	bool full = is_full();
 
-	for (SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
+	for (SLAVE_PROCESS *p = slaves; p < slaves + slave_count; p++)
 	{
 		if (p->control >= 0 && !(full && p->handler))
 		{
@@ -955,6 +1014,11 @@ static void use_value(SLAVE_PROCESS *p, const char *name, const char *value)
 		{
 			answers[i].use(name, value);
 		}
+	}
+
+	if (p->module && p->module->answer)
+	{
+		p->module->answer(name, value);
 	}
 }
 
@@ -1034,10 +1098,46 @@ static bool read_slave(SLAVE_PROCESS *p)
 	return p->control >= 0;
 }
 
+/**
+ * @brief Wait for a message of a slave, and use it. The whole game waits: only for an answer that comes at once
+ *
+ * The functions of the module get what comes, as in the main loop. They must not call this one.
+ *
+ * @param which        Slave
+ * @param milliseconds Longest time
+ * @return false if nothing came, or if the slave stopped
+ */
+bool slave_wait(int which, int milliseconds)
+{
+	SLAVE_PROCESS *p = &slaves[which];
+	long end = clock_precise() + milliseconds, left = milliseconds;
+
+	while (p->control >= 0 && left >= 0)
+	{
+		struct pollfd control = {.fd = p->control, .events = POLLIN};
+		int found = poll(&control, 1, (int)left);
+
+		if (found > 0)
+		{
+			read_slave(p);
+			return p->control >= 0;
+		}
+
+		if (found == 0 || errno != EINTR)
+		{
+			return false;
+		}
+
+		left = end - clock_precise();
+	}
+
+	return false;
+}
+
 /** @brief Main loop: read the messages of the slaves. One at each turn for new clients, a few for an answer */
 void slaves_dispatch(fd_set *input_set)
 {
-	for (SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
+	for (SLAVE_PROCESS *p = slaves; p < slaves + slave_count; p++)
 	{
 		if (p->control >= 0 && FD_ISSET(p->control, input_set))
 		{
@@ -1059,7 +1159,7 @@ void slaves_dispatch(fd_set *input_set)
  */
 void slaves_leave(void)
 {
-	for (SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
+	for (SLAVE_PROCESS *p = slaves; p < slaves + slave_count; p++)
 	{
 		close_slave(p);
 	}
@@ -1263,7 +1363,7 @@ void slaves_load(FILE *f)
 /** @brief What a slave does: "running", "waiting" for its next start, "missing" from the installation, or "off" if the game does not use it */
 static const char *slave_state(const SLAVE_PROCESS *p)
 {
-	return (p->control >= 0) ? "running" : p->missing ? "missing" : (p->handler && slave_listener(p) < 0) ? "off" : "waiting";
+	return (p->control >= 0) ? "running" : p->missing ? "missing" : (p->off || (p->handler && slave_listener(p) < 0)) ? "off" : "waiting";
 }
 
 /** @brief Number of its clients, or of its requests */
@@ -1340,7 +1440,7 @@ void fun_slaves(char *buff, char **bufc, dbref player __attribute__((unused)), d
 		return;
 	}
 
-	for (const SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
+	for (const SLAVE_PROCESS *p = slaves; p < slaves + slave_count; p++)
 	{
 		if (nfargs == 0 || !*fargs[0])
 		{
@@ -1386,7 +1486,7 @@ void list_slaves(dbref player)
 {
 	raw_notify(player, "%-16s %-7s %8s %-11s %5s %5s %8s %s", "Slave", "State", "Process", "Started", "Stops", "Hangs", "Answer", "Work");
 
-	for (const SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
+	for (const SLAVE_PROCESS *p = slaves; p < slaves + slave_count; p++)
 	{
 		char pid[SBUF_SIZE] = "-", started[SBUF_SIZE] = "-", delay[SBUF_SIZE] = "-";
 
