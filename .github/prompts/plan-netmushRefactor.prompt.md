@@ -50,7 +50,9 @@ Updated on December 28, 2026, after v4.0.0.1245.
 - All of step 6: the reading of the whole source
 - After the steps: the passwords of `create`, `@password` and the guests are calculated in the thread of the logins, and the modules `mail`, `comsys` and `api` are read, as in step 6
 
-**In progress:** step 7. The first six steps are finished.
+- All of step 7: the UTF-8 mode
+
+**In progress:** step 8, planned but not started. The first seven steps are finished.
 
 **Remaining:**
 
@@ -59,7 +61,7 @@ Updated on December 28, 2026, after v4.0.0.1245.
 | `db_sql` module, not updated for more than 15 years | a project of its own, later |
 | 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
 | `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change | only when there is a need |
-| Legacy and UTF-8 modes | done: see [step 7](#step-7-utf-8) |
+| Connections in separate programs, Telnet then SSH | planned: see [step 8](#step-8-the-connections) |
 | Native Windows version | dropped after a trial that passed the tests: the softcode was about three times slower than on Linux. On Windows, use WSL2 |
 
 ## Step 1: the files that mix several roles
@@ -438,6 +440,90 @@ The input opens last, so that no broken text enters a database.
 - Random commands in ASCII give the same answers on the old and the new server.
 - Random functions on UTF-8 texts, on the AddressSanitizer build: each answer is valid UTF-8, whatever the texts and the numbers.
 - The time of the softcode in ASCII does not change.
+
+## Step 8: the connections
+
+Nothing is written yet. The goal is to accept SSH, and to take the protocols of the players out of the server. Each protocol has its own program, which the game starts:
+
+```
+players ── Telnet ──> mush-telnet ──┐
+players ── SSH ─────> mush-ssh ─────┴── local connections ──> netmush
+```
+
+### Choices
+
+1. **One program for each protocol**, Telnet included, on the same principle. A flaw in a protocol or in its library then has no access to the memory of the game nor to its database, and the encryption does not slow the game.
+2. **The game starts its programs**, watches them, and starts them again if they stop.
+3. **An upgrade closes the connections.** Everybody connects again. So the game and its programs always have the same version, and the messages between them need no compatibility. A `@restart` without a new version keeps the players.
+4. **`ssh Name@game` logs in as this player.** The names `guest` and `new` lead to the login screen, so a player called `new` has to use this screen. Public keys come later.
+5. **Keep our Telnet decoder**, instead of `libtelnet`: that library seems archived since 2024, is not in Homebrew, and mostly does what our tested decoder already does.
+6. **The `api` module stays in the server.** Its operations run in the game, and it already has a local connection. A third program is only useful for an access from the network.
+
+### Today
+
+- A connection of a module already has its own protocol: `SESSION_HANDLER`, used by `api`. Telnet is the case without a handler.
+- The lines are put together in the same function as the Telnet commands, in `net_io.c`. `DESC` has five fields only for Telnet, and three places write the bytes of a Telnet prompt.
+- The connections of the modules have no address: the rules on the sites and the turns of the password checks do not work for them.
+- `@restart` keeps the Telnet connections, and closes those of the modules.
+
+### Who does what
+
+| Connection program | Game |
+|---|---|
+| Port, protocol, encryption | Players, passwords, login screen |
+| Lines, erasing, echo | Rules on the sites, DNS, limits, `WHO` |
+| Character set of the client | Texts, always in UTF-8 outside of the legacy mode |
+| Width and colors of the client, when it tells them | Commands, softcode |
+
+### Between the two
+
+- **A control connection**, made by the game when it starts the program, and inherited. There is no file to protect, and no other program can connect. When it closes, the program stops: nothing stays behind, even after a `kill -9` of the game.
+- **One local connection for each player.** The program creates it, and gives its other end to the game through the control connection. The game then uses it as it uses a socket today, with the same limits.
+- **Messages** with a type, a length and a content.
+  - To the game: opening with the address, name and password of an SSH login, line typed, width, end.
+  - To the program: text, prompt, hide or show what is typed, answer to a login, closing.
+- **Slow clients:** the program stops reading from the game when its client does not read. So `output_limit` keeps its meaning.
+- **`@restart`:** the new server inherits these connections, as it inherits the sockets today, and finds their numbers in the restart file. This file also has the version: if it is another one, the server closes everything and starts new programs.
+- **After a crash**, the new server is a child of the old one, and the programs are no longer its children. It must find them by the connections that it inherited, never by their process numbers. When the handling of the crash hangs, all is closed, as today.
+
+### Work, in this order
+
+1. **Separate, with no visible change**
+   - Put all that is Telnet in one place: state, commands, prompts, character set. Telnet becomes a protocol like the others.
+   - Complete the sessions: real address, rules on the sites, turns of the password checks, kind of connection shown to the wizards by `WHO` or `SESSION`, connections kept by a `@restart`.
+2. **`mush-telnet`**
+   - Write the messages, then a common part for all the programs: start, control connection, loop, log.
+   - Move the Telnet code there. `port` keeps its meaning.
+   - Start it, watch it, and wait longer each time that it stops too fast.
+   - Once it gives the same answers, remove Telnet from the server.
+   - Adapt the two kinds of installation, Docker and the tests.
+3. **Modernize Telnet**
+   - Width of the screen (NAWS), colors and name of the client (TTYPE), end of a prompt (EOR).
+   - `connect <name>` without a password asks for it, and hides it (ECHO).
+   - Later: compression with `zlib` (MCCP2), description of the game (MSSP), data for the game clients (GMCP), TLS.
+4. **`mush-ssh`**, with `libssh`, optional in the build
+   - Key of the server made at the first start, only for its owner.
+   - Login screen, echo, erasing by character, hidden passwords, width of the screen.
+   - `ssh Name@game` with a password, checked by the thread of the logins, with the limits of today.
+   - Only a session for the game: no shell, no files, no tunnels.
+   - New parameter for its port. Without it, the program does not start.
+5. **Later**: public keys, access to the API from the network, IPv6.
+
+Each part has its branch and its pull request. No version between the start of part 2 and the end of its tests.
+
+### Checks
+
+- The same random bytes on the network give the same answers from the old and the new server, as for step 7.
+- Random messages from a program, and random bytes from a client, on the AddressSanitizer build of each program.
+- `@restart`, crash, `kill -9` of the game, then of a program: the players expected to stay are still there, and no program is left behind.
+- Many connections at the same time, slow clients, clients that send nothing.
+- The time of an answer does not visibly change.
+
+### Risks
+
+- If `mush-telnet` crashes, all its players are disconnected. The game goes on, and starts it again.
+- `libssh` has regular security fixes. It must come from the system, not from a copy in the project.
+- The children of the game, such as the one that makes a backup, must not keep the control connection open.
 
 ## Leave as it is, unless there is a need
 
