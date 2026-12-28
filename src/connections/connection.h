@@ -40,6 +40,8 @@ typedef struct client
 	unsigned int received; /*!< Bytes received since the last line */
 	unsigned int lost;	   /*!< Bytes lost since the last line */
 	time_t deadline;	   /*!< Closed at this time, or 0 */
+	bool writing;		   /*!< exchange() has bytes that the network did not take yet */
+	bool again;			   /*!< exchange() did not read everything: call it again, even if nothing comes */
 	void *state;		   /*!< State of the protocol */
 	struct client *next;
 } CLIENT;
@@ -48,9 +50,13 @@ typedef struct client
 typedef struct protocol
 {
 	size_t state_size;												 /*!< Size of the state of a client, which starts with zeros */
-	void (*input)(CLIENT *c, const char *data, size_t size);		 /*!< Bytes from the client, CLIENT_READ at most */
+	bool (*start)(const char *argument);							 /*!< Prepares the program, with the argument that the game gives. Can be NULL */
+	bool (*opened)(CLIENT *c);										 /*!< New client. Can be NULL */
+	void (*input)(CLIENT *c, const char *data, size_t size);		 /*!< Bytes from the client, CLIENT_READ at most. NULL if there is an exchange() */
+	bool (*exchange)(CLIENT *c);									 /*!< Reads and writes on the network itself. Returns false if the client is gone. NULL for a protocol without a library */
 	void (*text)(CLIENT *c, const char *text);						 /*!< Text from the game */
 	void (*message)(CLIENT *c, char type, const char *content);		 /*!< Message from the game */
+	bool (*finish)(CLIENT *c, bool now);							 /*!< The game closed the connection, and its last text is sent. Returns false to wait for the client a moment, unless now. Can be NULL */
 	void (*closed)(CLIENT *c);										 /*!< Frees what the state holds, not the state */
 } PROTOCOL;
 
@@ -63,3 +69,7 @@ extern void *allocate(size_t size);
 extern void send_client(CLIENT *c, const char *data, size_t size);
 extern void send_game(CLIENT *c, char type, const char *format, ...) __attribute__((format(printf, 3, 4)));
 extern void send_line(CLIENT *c, const char *line);
+extern void send_text_line(CLIENT *c, char type, const char *text);
+extern size_t client_waiting(CLIENT *c, const char **data);
+extern void client_sent(CLIENT *c, size_t size);
+extern void log_text(const char *text);

@@ -34,22 +34,40 @@
 #include <sys/uio.h>
 #include <unistd.h>
 
-#define TELNET_PROGRAM "mush-telnet"
 #define FREE_DESCRIPTORS 32	  /*!< Kept for the database, the logs, the backups... */
 #define FIRST_FREE_CHILD 10	  /*!< Over the descriptors that a program inherits */
 #define LAST_CHILD 65536	  /*!< Last descriptor to close one by one, on a system without close_range() */
 #define SHORT_RUN 60		  /*!< A program that runs less than these seconds waits before the next start */
 #define LONGEST_WAIT 60		  /*!< Seconds */
 
-/** @brief State of the program */
-static struct
+/** @brief A program, and its state */
+typedef struct
 {
+	const char *name;
+	const SESSION_HANDLER *handler; /*!< For its clients */
+	int listener;	/*!< Socket of its port, or -1. For Telnet, it is sock, which the server opens before its database */
+	int port;		/*!< Its port. For Telnet, 0 */
 	int control;	/*!< Control connection, or -1 */
 	time_t started; /*!< Last start */
 	time_t next;	/*!< Do not start before */
 	int wait;		/*!< Seconds of the last wait */
 	char *version;	/*!< The program that runs: see program_version() */
-} telnet = {.control = -1};
+} PROGRAM;
+
+/* Every game has Telnet. SSH is there if the game has a port for it */
+enum
+{
+	TELNET_PROGRAM,
+	SSH_PROGRAM,
+	PROGRAMS
+};
+
+static const SESSION_HANDLER telnet_handler, ssh_handler;
+
+static PROGRAM programs[PROGRAMS] = {
+	{.name = "mush-telnet", .handler = &telnet_handler, .listener = -1, .control = -1},
+	{.name = "mush-ssh", .handler = &ssh_handler, .listener = -1, .control = -1},
+};
 
 /** @brief State of a session: what was read of a line that is not complete, or NULL */
 typedef struct
@@ -122,6 +140,33 @@ static void read_line(DESC *d, char *line)
 		if (sscanf(line + 1, "%5d %n", &colors, &start) == 1)
 		{
 			set_terminal(d, colors, line + 1 + start);
+		}
+		break;
+
+	case LINE_LOGIN:
+		if (d->handler->login && !(d->flags & DS_CONNECTED) && line[1])
+		{
+			XFREE(d->login_name);
+			d->login_name = XSTRDUP(line + 1, "d->login_name");
+			d->login_dark = false;
+			d->login_asked = true;
+		}
+		break;
+
+	case LINE_PASSWORD:
+		/* It goes with the lines typed, so the thread of the passwords and the limits are the same */
+		if (d->login_asked && strlen(line + 1) < sizeof(((CBLK *)NULL)->cmd))
+		{
+			d->input_size += (int)strlen(line + 1) + 1;
+			d->input_tot += (int)strlen(line + 1) + 1;
+			save_command(d, line + 1);
+		}
+		break;
+
+	case LINE_WELCOME:
+		if (d->handler->login && !(d->flags & DS_CONNECTED))
+		{
+			welcome_user(d);
 		}
 		break;
 
@@ -211,6 +256,11 @@ static void program_hide(DESC *d, bool hidden)
 	send_message(d, MESSAGE_HIDE, hidden ? "1" : "0");
 }
 
+static void program_login(DESC *d, bool accepted)
+{
+	send_message(d, MESSAGE_LOGIN, accepted ? "1" : "0");
+}
+
 /** @brief Name of the character set of a client, once changed if there is a name */
 static const char *program_charset(DESC *d, const char *name)
 {
@@ -244,26 +294,22 @@ static void program_closed(DESC *d, int reason __attribute__((unused)))
 	}
 }
 
-static const SESSION_HANDLER program_handler = {
-	.name = "Telnet",
-	.input = program_input,
-	.output = program_output,
-	.closed = program_closed,
-	.prompt = program_prompt,
-	.charset = program_charset,
-	.hide = program_hide,
-	.terminal = true,
-};
+#define PROGRAM_FUNCTIONS                                                                                                                       \
+	.input = program_input, .output = program_output, .closed = program_closed, .prompt = program_prompt, .charset = program_charset, .hide = program_hide, \
+	.terminal = true
+
+static const SESSION_HANDLER telnet_handler = {.name = "Telnet", PROGRAM_FUNCTIONS};
+static const SESSION_HANDLER ssh_handler = {.name = "SSH", PROGRAM_FUNCTIONS, .login = program_login, .encrypted = true};
 
 /** @brief Go on with a session that a restart kept */
 void program_resume(DESC *d)
 {
-	d->handler = &program_handler;
+	d->handler = &telnet_handler; /* programs_load() knows better */
 	d->session_data = XMALLOC(sizeof(PROGRAM_SESSION), "session_data");
 }
 
 /** @brief Open the session of a client that a program accepted */
-static void open_client(int fd, const char *content)
+static void open_client(const PROGRAM *p, int fd, const char *content)
 {
 	static const char received[] = {0, MESSAGE_RECEIVED, '\n'};
 	struct sockaddr_in address = {.sin_family = AF_INET};
@@ -279,7 +325,7 @@ static void open_client(int fd, const char *content)
 	address.sin_port = htons((uint16_t)port);
 
 	PROGRAM_SESSION *session = XMALLOC(sizeof(PROGRAM_SESSION), "session_data");
-	DESC *d = session_open_from(fd, &address, &program_handler, session);
+	DESC *d = session_open_from(fd, &address, p->handler, session);
 
 	if (!d)
 	{
@@ -289,21 +335,25 @@ static void open_client(int fd, const char *content)
 		return;
 	}
 
-	welcome_user(d);
+	/* The others ask for it, or log in without it */
+	if (!p->handler->login)
+	{
+		welcome_user(d);
+	}
 }
 
-/** @brief Path of the program: it is next to the server */
-static char *program_path(void)
+/** @brief Path of a program: it is next to the server */
+static char *program_path(const PROGRAM *p)
 {
 	const char *end = mushconf.game_exec ? strrchr(mushconf.game_exec, '/') : NULL;
 
-	return XASPRINTF("path", "%.*s/%s", end ? (int)(end - mushconf.game_exec) : 1, end ? mushconf.game_exec : ".", TELNET_PROGRAM);
+	return XASPRINTF("path", "%.*s/%s", end ? (int)(end - mushconf.game_exec) : 1, end ? mushconf.game_exec : ".", p->name);
 }
 
-/** @brief Tell if the game can run its connection programs. Writes the reason in the log if it cannot */
+/** @brief Tell if the game can run the program that it needs. Writes the reason in the log if it cannot */
 bool programs_exist(void)
 {
-	char *path = program_path();
+	char *path = program_path(&programs[TELNET_PROGRAM]);
 	bool found = !access(path, X_OK);
 
 	if (!found)
@@ -316,22 +366,23 @@ bool programs_exist(void)
 }
 
 /**
- * @brief Describe the program that is installed
+ * @brief Describe a program that is installed
  *
  * An upgrade changes its file. The version of the server is not enough: without Git, it is always the same.
  */
-static char *program_version(void)
+static char *program_version(const PROGRAM *p)
 {
-	char *path = program_path();
+	char *path = program_path(p);
 	struct stat info = {0};
 
-	if (stat(path, &info) < 0)
+	/* Without libssh, the installation has no program for SSH */
+	if (stat(path, &info) < 0 && (p->handler != &ssh_handler || errno != ENOENT))
 	{
 		log_perror("NET", "PROG", "stat", path);
 	}
 
 	XFREE(path);
-	return XASPRINTF("version", "%s %s %lld %lld %llu", TELNET_PROGRAM, MESSAGES_VERSION, (long long)info.st_mtime, (long long)info.st_size, (unsigned long long)info.st_ino);
+	return XASPRINTF("version", "%s %s %lld %lld %llu", p->name, MESSAGES_VERSION, (long long)info.st_mtime, (long long)info.st_size, (unsigned long long)info.st_ino);
 }
 
 /** @brief Close all the descriptors from a first one, in a child that runs a program */
@@ -352,41 +403,50 @@ static void close_from(int first)
 	}
 }
 
+/** @brief Socket of the port of a program, or -1 */
+static int program_listener(const PROGRAM *p)
+{
+	return (p == &programs[TELNET_PROGRAM]) ? sock : p->listener;
+}
+
 /** @brief Give its settings to the program */
-static void send_settings(void)
+static void send_settings(const PROGRAM *p)
 {
 	char message[CONTROL_SIZE] = {CONTROL_CHARSET};
 
 	XSNPRINTF(message + 1, sizeof(message) - 1, "%s", (mushconf.charset == CHARSET_UTF8) ? "utf-8" : "legacy");
 
-	if (write(telnet.control, message, sizeof(message)) != sizeof(message))
+	if (write(p->control, message, sizeof(message)) != sizeof(message))
 	{
 		log_perror("NET", "PROG", "send_settings", "write");
 	}
 }
 
 /** @brief Start the program */
-static void start_program(void)
+static void start_program(PROGRAM *p)
 {
 	int pair[2] = {-1, -1};
-	char *path = program_path();
+	char *path = program_path(p);
+	/* The key of the server for SSH, made at its first start */
+	char *key = (p->handler == &ssh_handler) ? XASPRINTF("key", "%s/ssh_host_key", mushconf.dbhome) : NULL;
+	int port = program_listener(p);
 	pid_t child = -1;
 
-	telnet.started = time(NULL);
-	XFREE(telnet.version);
-	telnet.version = program_version();
+	p->started = time(NULL);
+	XFREE(p->version);
+	p->version = program_version(p);
 
 	if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0 && (child = fork()) == 0)
 	{
 		/* The other threads do not exist here: only make calls that are safe in a signal handler */
-		int control = fcntl(pair[1], F_DUPFD, FIRST_FREE_CHILD), listener = fcntl(sock, F_DUPFD, FIRST_FREE_CHILD);
+		int control = fcntl(pair[1], F_DUPFD, FIRST_FREE_CHILD), listener = fcntl(port, F_DUPFD, FIRST_FREE_CHILD);
 
 		close(STDIN_FILENO); /* The next one takes this number */
 		open(DEV_NULL, O_RDONLY);
 		dup2(control, CONTROL_DESCRIPTOR);
 		dup2(listener, LISTENER_DESCRIPTOR);
 		close_from(LISTENER_DESCRIPTOR + 1);
-		execl(path, path, MESSAGES_VERSION, (char *)NULL);
+		execl(path, path, MESSAGES_VERSION, key, (char *)NULL);
 		_exit(EXIT_FAILURE);
 	}
 
@@ -409,62 +469,123 @@ static void start_program(void)
 	}
 	else
 	{
-		telnet.control = pair[0];
-		fcntl(telnet.control, F_SETFL, fcntl(telnet.control, F_GETFL) | O_NONBLOCK);
-		session_keep(telnet.control, false);
-		send_settings();
-		log_write(LOG_STARTUP | LOG_NET, "NET", "PROG", "%s started (Process ID : %d)", TELNET_PROGRAM, (int)child);
+		p->control = pair[0];
+		fcntl(p->control, F_SETFL, fcntl(p->control, F_GETFL) | O_NONBLOCK);
+		session_keep(p->control, false);
+		send_settings(p);
+		log_write(LOG_STARTUP | LOG_NET, "NET", "PROG", "%s started (Process ID : %d)", p->name, (int)child);
+	}
+
+	XFREE(key);
+	XFREE(path);
+}
+
+/** @brief The program stopped: start it again at once, or later if it runs for a short time */
+static void program_stopped(PROGRAM *p)
+{
+	time_t now = time(NULL);
+
+	if (p->control >= 0)
+	{
+		close(p->control);
+		p->control = -1;
+	}
+
+	p->wait = (now - p->started >= SHORT_RUN) ? 0 : p->wait ? p->wait * 2 : 1;
+
+	if (p->wait > LONGEST_WAIT)
+	{
+		p->wait = LONGEST_WAIT;
+	}
+
+	p->next = now + p->wait;
+	log_write(LOG_ALWAYS, "NET", "PROG", "%s stopped. It starts again in %d seconds.", p->name, p->wait);
+}
+
+/** @brief Stop a program and close its port, or do nothing if it does not run */
+static void close_program(PROGRAM *p)
+{
+	if (p->control >= 0)
+	{
+		close(p->control);
+		p->control = -1;
+	}
+
+	if (p->listener >= 0)
+	{
+		close(p->listener);
+		p->listener = -1;
+	}
+}
+
+/**
+ * @brief Open the port of SSH, if the configuration has one
+ *
+ * Without it, the game still has Telnet: a problem is only written in the log.
+ */
+static void open_ssh_port(PROGRAM *p)
+{
+	char *path = program_path(p);
+
+	/* A restart can change the configuration */
+	if (p->listener >= 0 && p->port != mushconf.ssh_port)
+	{
+		close_program(p);
+	}
+
+	if (p->listener < 0 && mushconf.ssh_port > 0)
+	{
+		if (access(path, X_OK))
+		{
+			log_write(LOG_ALWAYS, "NET", "PROG", "Cannot run %s: no SSH. The installation makes it when libssh is there.", path);
+		}
+		else if ((p->listener = bsd_socket_create(mushconf.ssh_port)) < 0 || listen(p->listener, SOMAXCONN) < 0)
+		{
+			log_write(LOG_ALWAYS, "NET", "PROG", "Cannot open port %d for SSH. Is another server using it?", mushconf.ssh_port);
+			close_program(p);
+		}
+		else
+		{
+			p->port = mushconf.ssh_port;
+			session_keep(p->listener, false);
+		}
 	}
 
 	XFREE(path);
 }
 
-/** @brief The program stopped: start it again at once, or later if it runs for a short time */
-static void program_stopped(void)
-{
-	time_t now = time(NULL);
-
-	if (telnet.control >= 0)
-	{
-		close(telnet.control);
-		telnet.control = -1;
-	}
-
-	telnet.wait = (now - telnet.started >= SHORT_RUN) ? 0 : telnet.wait ? telnet.wait * 2 : 1;
-
-	if (telnet.wait > LONGEST_WAIT)
-	{
-		telnet.wait = LONGEST_WAIT;
-	}
-
-	telnet.next = now + telnet.wait;
-	log_write(LOG_ALWAYS, "NET", "PROG", "%s stopped. It starts again in %d seconds.", TELNET_PROGRAM, telnet.wait);
-}
-
 /** @brief Start the programs, or go on with those that a restart kept */
 void programs_start(void)
 {
-	if (telnet.control >= 0)
+	open_ssh_port(&programs[SSH_PROGRAM]);
+
+	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
 	{
-		send_settings();
-	}
-	else
-	{
-		start_program();
+		if (p->control >= 0)
+		{
+			send_settings(p);
+		}
+		else if (program_listener(p) >= 0)
+		{
+			start_program(p);
+		}
 	}
 }
 
 /** @brief Main loop: start again the programs that stopped */
 void programs_update(void)
 {
-	/* After a change of the clock too */
-	if (telnet.control < 0 && (time(NULL) >= telnet.next || time(NULL) < telnet.started))
+	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
 	{
-		start_program();
-
-		if (telnet.control < 0)
+		/* After a change of the clock too */
+		if (p->control < 0 && program_listener(p) >= 0 && (time(NULL) >= p->next || time(NULL) < p->started))
 		{
-			program_stopped();
+			start_program(p);
+
+			if (p->control < 0)
+			{
+				program_stopped(p);
+			}
 		}
 	}
 }
@@ -474,19 +595,27 @@ void programs_prepare(fd_set *input_set)
 {
 	int most = getdtablesize();
 
-	if (telnet.control >= 0 && ndescriptors < ((most < FD_SETSIZE) ? most : FD_SETSIZE) - FREE_DESCRIPTORS)
+	if (ndescriptors >= ((most < FD_SETSIZE) ? most : FD_SETSIZE) - FREE_DESCRIPTORS)
 	{
-		FD_SET(telnet.control, input_set);
+		return;
+	}
 
-		if (telnet.control >= maxd)
+	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
+	{
+		if (p->control >= 0)
 		{
-			maxd = telnet.control + 1;
+			FD_SET(p->control, input_set);
+
+			if (p->control >= maxd)
+			{
+				maxd = p->control + 1;
+			}
 		}
 	}
 }
 
-/** @brief Main loop: read the messages of the programs, one at each turn */
-void programs_dispatch(fd_set *input_set)
+/** @brief Read a message of a program */
+static void read_program(PROGRAM *p)
 {
 	/* Each message is written at once, and the size of all is the same: they come whole */
 	char message[CONTROL_SIZE + 1];
@@ -499,15 +628,7 @@ void programs_dispatch(fd_set *input_set)
 	struct msghdr received = {.msg_iov = &part, .msg_iovlen = 1, .msg_control = control.room, .msg_controllen = sizeof(control.room)};
 	int fd = -1;
 
-	if (telnet.control < 0 || !FD_ISSET(telnet.control, input_set))
-	{
-		return;
-	}
-
-	/* A session can take the number of a descriptor that we close here */
-	FD_CLR(telnet.control, input_set);
-
-	ssize_t size = recvmsg(telnet.control, &received, 0);
+	ssize_t size = recvmsg(p->control, &received, 0);
 
 	if (size < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))
 	{
@@ -528,7 +649,7 @@ void programs_dispatch(fd_set *input_set)
 			close(fd);
 		}
 
-		program_stopped();
+		program_stopped(p);
 		return;
 	}
 
@@ -536,13 +657,13 @@ void programs_dispatch(fd_set *input_set)
 
 	if (*message == CONTROL_OPEN && fd >= 0)
 	{
-		open_client(fd, message + 1);
+		open_client(p, fd, message + 1);
 		return;
 	}
 
 	if (*message == CONTROL_LOG)
 	{
-		log_write(LOG_ALWAYS, "NET", "PROG", "%s: %s", TELNET_PROGRAM, message + 1);
+		log_write(LOG_ALWAYS, "NET", "PROG", "%s: %s", p->name, message + 1);
 	}
 
 	if (fd >= 0)
@@ -551,42 +672,71 @@ void programs_dispatch(fd_set *input_set)
 	}
 }
 
+/** @brief Main loop: read the messages of the programs, one of each at each turn */
+void programs_dispatch(fd_set *input_set)
+{
+	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
+	{
+		if (p->control >= 0 && FD_ISSET(p->control, input_set))
+		{
+			/* A session can take the number of a descriptor that we close here */
+			FD_CLR(p->control, input_set);
+			read_program(p);
+		}
+	}
+}
+
 /**
- * @brief Close the control connection. The programs send the last texts to their clients, and stop
+ * @brief Close the control connections. The programs send the last texts to their clients, and stop
  *
  * A child of the game calls it too: the programs must stop when the game does, not when its children do.
  */
 void programs_leave(void)
 {
-	if (telnet.control >= 0)
+	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
 	{
-		close(telnet.control);
-		telnet.control = -1;
+		close_program(p);
 	}
 }
 
 /** @brief Write in the restart db what the next server needs to go on with the programs and their clients */
 void programs_save(FILE *f)
 {
-	putstring(f, telnet.version);
-	fprintf(f, "%d\n", telnet.control);
-
-	if (telnet.control >= 0)
+	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
 	{
-		session_keep(telnet.control, true);
+		putstring(f, p->version);
+		fprintf(f, "%d %d %d\n", p->control, p->listener, p->port);
+
+		if (p->control >= 0)
+		{
+			session_keep(p->control, true);
+		}
+
+		if (p->listener >= 0)
+		{
+			session_keep(p->listener, true);
+		}
 	}
 
 	for (DESC *d = descriptor_list; d; d = d->next)
 	{
 		if (d->handler->terminal)
 		{
-			fprintf(f, "%d %lu %d %d %d %d ", d->descriptor, (unsigned long)ntohl(d->address.sin_addr.s_addr), d->width, d->height, d->terminal_colors, d->login_dark);
+			fprintf(f, "%d %d %d %lu %d %d %d %d ", d->descriptor, d->handler == &ssh_handler, d->login_asked, (unsigned long)ntohl(d->address.sin_addr.s_addr), d->width, d->height, d->terminal_colors, d->login_dark);
 			putstring(f, ((PROGRAM_SESSION *)d->session_data)->start);
 			putstring(f, d->terminal_name);
 			putstring(f, d->login_name);
 			session_keep(d->descriptor, true);
 		}
 	}
+}
+
+/** @brief Take a descriptor of the restart db, if it is a socket. Otherwise -1 */
+static int kept_socket(int fd)
+{
+	struct stat info;
+
+	return (fd >= 0 && fstat(fd, &info) == 0 && S_ISSOCK(info.st_mode)) ? fd : -1;
 }
 
 /**
@@ -596,24 +746,43 @@ void programs_save(FILE *f)
  */
 void programs_load(FILE *f)
 {
-	char *version = program_version(), *saved = getstring(f, true);
-	bool same = !strcmp(version, saved);
-	int control = -1, descriptor = -1, width = 0, height = 0, colors = 0, dark = 0;
+	bool same = true, known = true;
+	int descriptor = -1, ssh = 0, asked = 0, width = 0, height = 0, colors = 0, dark = 0;
 	unsigned long address = 0;
-	struct stat info;
 
-	telnet.version = version;
-
-	/* A server that has Telnet inside, before v4.0.0.1258, writes other numbers here, or nothing */
-	bool known = !strncmp(saved, TELNET_PROGRAM " ", sizeof(TELNET_PROGRAM));
-
-	if (known && (fscanf(f, "%d\n", &control) != 1 || fstat(control, &info) < 0 || !S_ISSOCK(info.st_mode)))
+	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
 	{
-		control = -1;
+		char *version = program_version(p), *saved = getstring(f, true);
+		size_t length = strlen(p->name);
+
+		/* Before v4.0.0.1258, a server writes other numbers here, or nothing. Before SSH, it only writes the first number */
+		if (known && *saved && (strncmp(saved, p->name, length) || saved[length] != ' '))
+		{
+			known = false;
+		}
+
+		if (known)
+		{
+			char line[SBUF_SIZE] = "";
+
+			known = fgets(line, sizeof(line), f) != NULL && sscanf(line, "%d %d %d", &p->control, &p->listener, &p->port) == 3;
+		}
+
+		p->control = kept_socket(p->control);
+		p->listener = kept_socket(p->listener);
+
+		/* A program that never ran has no version */
+		if (!known || (*saved && strcmp(version, saved)))
+		{
+			same = false;
+		}
+
+		XFREE(saved);
+		p->version = version;
 	}
 
 	/* The file of another version can have less numbers: its connections are closed below */
-	while (known && fscanf(f, "%d %lu %d %d %d %d ", &descriptor, &address, &width, &height, &colors, &dark) == 6)
+	while (known && fscanf(f, "%d %d %d %lu %d %d %d %d ", &descriptor, &ssh, &asked, &address, &width, &height, &colors, &dark) == 8)
 	{
 		char *start = getstring(f, true), *terminal = getstring(f, true), *login = getstring(f, true);
 
@@ -622,15 +791,21 @@ void programs_load(FILE *f)
 			if (d->descriptor == descriptor)
 			{
 				d->address.sin_addr.s_addr = htonl((uint32_t)address);
+				d->handler = ssh ? &ssh_handler : &telnet_handler;
 				session_keep(descriptor, false);
 				d->width = width;
 				d->height = height;
 				d->login_dark = dark != 0;
 				set_terminal(d, colors, terminal);
 
-				/* The next line is still a password: it must not become a command */
-				if (*login)
+				if (asked)
 				{
+					/* The password that waited is lost: the player can type it again */
+					d->handler->login(d, false);
+				}
+				else if (*login)
+				{
+					/* The next line is still a password: it must not become a command */
 					d->login_name = XSTRDUP(login, "d->login_name");
 				}
 
@@ -646,20 +821,23 @@ void programs_load(FILE *f)
 		XFREE(login);
 	}
 
-	XFREE(saved);
-
-	if (same && control >= 0)
+	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
 	{
-		telnet.control = control;
-		telnet.started = time(NULL);
-		session_keep(control, false);
-		return;
-	}
+		if (!same)
+		{
+			/* The old programs stop when nothing holds these connections */
+			close_program(p);
+		}
+		else if (p->control >= 0)
+		{
+			p->started = time(NULL);
+			session_keep(p->control, false);
+		}
 
-	/* The old programs stop when nothing holds this connection */
-	if (control >= 0)
-	{
-		close(control);
+		if (p->listener >= 0)
+		{
+			session_keep(p->listener, false);
+		}
 	}
 
 	while (!same && descriptor_list)

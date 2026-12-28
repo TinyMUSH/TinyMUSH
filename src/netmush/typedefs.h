@@ -636,6 +636,8 @@ typedef struct session_handler
     void (*prompt)(struct descriptor_data *d, const char *text);                  /*!< Text that waits for an answer on the same line, NULL to send it as any text */
     const char *(*charset)(struct descriptor_data *d, const char *name);          /*!< Changes the character set, unless the name is empty. Returns its name, or NULL if it does not know it. NULL for UTF-8 only */
     void (*hide)(struct descriptor_data *d, bool hidden);                         /*!< Hides the next line typed, a password, or shows what is typed again. NULL if the protocol does not show it */
+    void (*login)(struct descriptor_data *d, bool accepted);                      /*!< Answer to a name and a password that the protocol gave itself: it has no login screen before. NULL for the others */
+    bool encrypted;                                                               /*!< Nobody can read it on the network */
     bool terminal;                                                                /*!< Somebody reads it: it has the login screen, stays during a restart, and loses its oldest text if it is too slow */
 } SESSION_HANDLER;
 
@@ -664,6 +666,7 @@ typedef struct descriptor_data
     char *login_new_hash;   /*!< Its hash */
     char *login_name;       /*!< Name typed with "cn" or "cnd": the next line is its password. NULL if there is none */
     bool login_dark;        /*!< It was "cnd" */
+    bool login_asked;       /*!< A connection program waits for the answer: see login() */
     int width;              /*!< Columns of the screen of the client, 0 if not known */
     int height;             /*!< Its lines */
     int terminal_colors;    /*!< Sum of the TERMINAL_ values */
@@ -912,6 +915,7 @@ typedef struct confdata
     int have_pueblo;           /*!< Is Pueblo support compiled in? */
     int have_zones;            /*!< Should zones be active? */
     int port;                  /*!< user port */
+    int ssh_port;              /*!< port for SSH, 0 if there is none */
     int conc_port;             /*!< concentrator port */
     int init_size;             /*!< initial db size */
     int output_block_size;     /*!< Block size of output */

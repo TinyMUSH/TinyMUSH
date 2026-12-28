@@ -684,6 +684,16 @@ static void failconn(const char *logcode, const char *logtype, const char *logre
 static const char *connect_fail = "Either that player does not exist, or has a different password.\r\n";
 static const char *create_fail = "Either there is already a player with that name, or that name is illegal.\r\n";
 
+/** @brief Answer a connection program that waits for a login */
+static void answer_login(DESC *d, bool accepted)
+{
+	if (d->login_asked)
+	{
+		d->login_asked = false;
+		d->handler->login(d, accepted);
+	}
+}
+
 int check_connect(DESC *d, char *msg)
 {
 	char *command, *user, *password, *buff, *cmdsave, *name;
@@ -711,6 +721,7 @@ int check_connect(DESC *d, char *msg)
 			queue_string(d, NULL, "No password: login canceled.\r\n");
 			XFREE(d->login_name);
 			d->login_name = NULL;
+			answer_login(d, false);
 		}
 
 		XFREE(mushstate.debug_cmd);
@@ -792,6 +803,9 @@ int check_connect(DESC *d, char *msg)
 				mushstate.debug_cmd = cmdsave;
 				return 0;
 			}
+
+			/* Not after the last one: the client would ask for another password before it sees the end */
+			answer_login(d, false);
 		}
 		else if (((mushconf.control_flags & CF_LOGIN) && (nplayers < mushconf.max_players)) || WizRoy(player) || God(player))
 		{
@@ -841,6 +855,7 @@ int check_connect(DESC *d, char *msg)
 			d->flags |= DS_CONNECTED;
 			d->connected_at = time(NULL);
 			d->player = player;
+			answer_login(d, true);
 			/*
 			 * Check to see if the player is currently running
 			 * * an @program. If so, drop the new descriptor into

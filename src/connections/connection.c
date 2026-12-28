@@ -42,6 +42,7 @@
 #define MAX_MESSAGE 256			  /*!< A longer message of the game is dropped */
 #define LAST_TEXT_TIME 30		  /*!< Seconds that a client has to read its last text, once the game closed it */
 #define STOP_TIME 5				  /*!< The same, when the program stops */
+#define FINISH_TIME 2 /*!< The same for a client that has to close the connection itself, once it has everything */
 #define FIRST_CLIENT 2			  /*!< Place of the first client in the list for poll() */
 #define ACCEPT_AT_ONCE 16		  /*!< New clients accepted before the others are served */
 
@@ -194,8 +195,34 @@ void send_line(CLIENT *c, const char *line)
 	c->received = c->lost = 0;
 }
 
+/** @brief Send to the game a line whose text can be longer than the ones of send_game() */
+void send_text_line(CLIENT *c, char type, const char *text)
+{
+	append(&c->to_game, &type, 1);
+	append(&c->to_game, text, strlen(text));
+	append(&c->to_game, "\n", 1);
+}
+
+/** @brief Text that waits for the client: for exchange() */
+size_t client_waiting(CLIENT *c, const char **data)
+{
+	*data = c->to_client.data + c->to_client.start;
+	return waiting(&c->to_client);
+}
+
+/** @brief exchange() sent bytes of this text */
+void client_sent(CLIENT *c, size_t size)
+{
+	c->to_client.start += size;
+
+	if (!waiting(&c->to_client))
+	{
+		discard(&c->to_client);
+	}
+}
+
 /** @brief Write in the log of the game */
-static void log_text(const char *text)
+void log_text(const char *text)
 {
 	char message[CONTROL_SIZE] = {CONTROL_LOG};
 
@@ -436,6 +463,13 @@ static bool send_opening(void)
 	clients = c;
 	client_count++;
 	opening.client = -1;
+
+	if (protocol.opened && !protocol.opened(c))
+	{
+		close_client(c);
+		close_game(c);
+	}
+
 	return true;
 }
 
@@ -549,6 +583,18 @@ static void read_control(void)
 	}
 }
 
+/** @brief A client is gone. The game must know it now, as it did with the socket of the client */
+static void lose_client(CLIENT *c)
+{
+	close_client(c);
+
+	if (c->game >= 0)
+	{
+		flush(c->game, &c->to_game);
+		close_game(c);
+	}
+}
+
 /** @brief Read and write for a client, then close what is finished */
 static void serve(CLIENT *c, short client_events, short game_events, time_t now)
 {
@@ -557,7 +603,14 @@ static void serve(CLIENT *c, short client_events, short game_events, time_t now)
 		read_game(c);
 	}
 
-	if (client_events && c->client >= 0 && !c->client_ended && !waiting(&c->to_game))
+	if (protocol.exchange)
+	{
+		if (c->client >= 0 && (client_events || game_events || c->again) && !protocol.exchange(c))
+		{
+			lose_client(c);
+		}
+	}
+	else if (client_events && c->client >= 0 && !c->client_ended && !waiting(&c->to_game))
 	{
 		read_client(c);
 	}
@@ -569,12 +622,9 @@ static void serve(CLIENT *c, short client_events, short game_events, time_t now)
 		c->client_ended = true;
 	}
 
-	if (c->client >= 0 && !flush(c->client, &c->to_client))
+	if (!protocol.exchange && c->client >= 0 && !flush(c->client, &c->to_client))
 	{
-		/* The game must know it now, as it did with the socket of the client */
-		close_client(c);
-		flush(c->game, &c->to_game);
-		close_game(c);
+		lose_client(c);
 	}
 
 	/* The game sees the end of the client after its last lines */
@@ -583,8 +633,20 @@ static void serve(CLIENT *c, short client_events, short game_events, time_t now)
 		shutdown(c->game, SHUT_WR);
 	}
 
-	if ((c->game_ended && !waiting(&c->to_client)) || (c->deadline && now >= c->deadline))
+	bool late = c->deadline && now >= c->deadline;
+
+	if ((c->game_ended && !waiting(&c->to_client) && !c->writing) || late)
 	{
+		if (protocol.finish && c->client >= 0 && !protocol.finish(c, late))
+		{
+			if (c->deadline > now + FINISH_TIME)
+			{
+				c->deadline = now + FINISH_TIME;
+			}
+
+			return;
+		}
+
 		close_client(c);
 		close_game(c);
 	}
@@ -617,6 +679,18 @@ static struct pollfd wait_for(int fd, bool input, bool output)
 	return (struct pollfd){.fd = (input || output) ? fd : -1, .events = (short)((input ? POLLIN : 0) | (output ? POLLOUT : 0))};
 }
 
+/** @brief What to wait for from a client */
+static struct pollfd wait_for_client(const CLIENT *c)
+{
+	if (protocol.exchange)
+	{
+		/* Always read: even at the end, a client says when it can take more text */
+		return wait_for(c->client, c->client >= 0 && !waiting(&c->to_game), c->writing);
+	}
+
+	return wait_for(c->client, !c->client_ended && !waiting(&c->to_game), waiting(&c->to_client));
+}
+
 static void main_loop(void)
 {
 	struct pollfd *list = NULL;
@@ -626,7 +700,7 @@ static void main_loop(void)
 	{
 		size_t count = FIRST_CLIENT;
 		time_t now = clock_now();
-		bool wake = opening.client >= 0 || accept_at > now;
+		bool wake = opening.client >= 0 || accept_at > now, again = false;
 
 		if (room < FIRST_CLIENT + 2 * client_count)
 		{
@@ -640,12 +714,13 @@ static void main_loop(void)
 
 		for (CLIENT *c = clients; c; c = c->next)
 		{
-			list[count++] = wait_for(c->client, !c->client_ended && !waiting(&c->to_game), waiting(&c->to_client));
+			list[count++] = wait_for_client(c);
 			list[count++] = wait_for(c->game, waiting(&c->to_client) < CLIENT_WAITING, waiting(&c->to_game));
 			wake |= c->deadline != 0;
+			again |= c->again && c->client >= 0 && !waiting(&c->to_game);
 		}
 
-		if (poll(list, (nfds_t)count, wake ? 1000 : -1) < 0 && errno != EINTR)
+		if (poll(list, (nfds_t)count, again ? 0 : wake ? 1000 : -1) < 0 && errno != EINTR)
 		{
 			break;
 		}
@@ -687,7 +762,7 @@ int main(int argc, char *argv[])
 	int type = 0;
 	socklen_t size = sizeof(type);
 
-	if (argc != 2 || getsockopt(CONTROL_DESCRIPTOR, SOL_SOCKET, SO_TYPE, &type, &size) < 0)
+	if (argc < 2 || getsockopt(CONTROL_DESCRIPTOR, SOL_SOCKET, SO_TYPE, &type, &size) < 0)
 	{
 		fprintf(stderr, "The game starts this program: it does nothing by itself.\n");
 		return EXIT_FAILURE;
@@ -705,6 +780,11 @@ int main(int argc, char *argv[])
 	}
 
 	if (!prepare(CONTROL_DESCRIPTOR) || !prepare(LISTENER_DESCRIPTOR))
+	{
+		return EXIT_FAILURE;
+	}
+
+	if (protocol.start && !protocol.start((argc > 2) ? argv[2] : NULL))
 	{
 		return EXIT_FAILURE;
 	}

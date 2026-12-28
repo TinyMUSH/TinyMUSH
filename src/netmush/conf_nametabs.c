@@ -991,6 +991,7 @@ CONF conftable[] = {
     {(char *)"signal_action", cf_option, CA_STATIC, CA_GOD, &mushconf.sig_action, (long)sigactions_nametab},
     {(char *)"site_chars", cf_int, CA_GOD, CA_WIZARD, &mushconf.site_chars, MBUF_SIZE - 2},
     {(char *)"space_compress", cf_bool, CA_GOD, CA_PUBLIC, &mushconf.space_compress, (long)"Multiple spaces are compressed to a single space"},
+    {(char *)"ssh_port", cf_int, CA_STATIC, CA_PUBLIC, &mushconf.ssh_port, 0},
     {(char *)"stack_limit", cf_int, CA_GOD, CA_PUBLIC, &mushconf.stack_lim, 0},
     {(char *)"starting_money", cf_int, CA_GOD, CA_PUBLIC, &mushconf.paystart, 0},
     {(char *)"starting_quota", cf_int, CA_GOD, CA_PUBLIC, &mushconf.start_quota, 0},
