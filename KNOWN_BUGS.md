@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 28, 2026, for v4.0.0.1275.
+Last review: December 28, 2026, for v4.0.0.1285.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,16 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1285
+- **To upgrade from v4.0.0.1258 or newer, stop the game, then start it again.** `@restart` refuses once the new version is installed, because the programs that carry the connections have new names.
+- `mush-telnet` and `mush-ssh` are now called `netmush-telnet` and `netmush-ssh`. The installation removes the old ones.
+- Two other programs replace the threads of the game: `netmush-dns` finds the names of the hosts, and `netmush-password` hashes the passwords. The game starts them, and goes on without them if they stop. There is nothing to configure.
+- The game asks these programs, its slaves, if they are there, and replaces one that does not answer during 60 seconds. The new parameter `slave_timeout` changes this time.
+- `@list slaves` and the function `slaves()` show to the wizards what they do. **If your game has a `@function` with this name, the one of the server now replaces it.**
+- `@startslave` works again: it replaces the program that finds the names of the hosts.
+- `netmush-ssh` no longer reads its key itself, the game gives it. The file `db/ssh_host_key` does not change.
+- In a game where nobody types, the work of each second could stop for up to 17 minutes: idle players, dumps, cron, commands that wait.
 
 ### v4.0.0.1275
 - **Logins with an SSH key, without a password.** A player adds a public key once with `@sshkey/add <password>=<line of the .pub file>`. `@sshkey` shows the keys, `@sshkey/remove <number>` removes one. Nobody else can see them.

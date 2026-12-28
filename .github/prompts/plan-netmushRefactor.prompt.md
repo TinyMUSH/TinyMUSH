@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1275.
+Updated on December 28, 2026, after v4.0.0.1285.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -521,12 +521,13 @@ players ── SSH ─────> netmush-ssh ─────┴── local c
    - Adding a key needs the password, as `@password` does: neither an object nor somebody who finds a connected computer can add one.
    - `@newpassword` removes the keys, `@password` only tells that they still work.
    - `libssh` does not answer a client that offers a type of key that it does not know: this client waits until the time limit of the login.
-6. **Programs instead of threads: done**
+6. **Programs instead of threads: done** (v4.0.0.1285)
    - The programs are now called `netmush-telnet` and `netmush-ssh`, and `netmush-dns` and `netmush-password` replace the two threads of the game.
    - They keep nothing: a `@restart` or a crash starts new ones. If `netmush-password` stops, the game hashes the passwords that wait itself. If `netmush-dns` stops, the address that it had keeps its number.
    - They have only one request at a time, so the turns of the addresses stay in the game.
    - The game reads and writes the key of SSH. `netmush-ssh` only makes it, because the game does not have `libssh`.
    - `@startslave` works again, as in TinyMUSH 3.
+   - The game asks each one every 10 seconds if it is there, and replaces one that does not answer during `slave_timeout`. It counts the turns of its main loop, so a game that was suspended accuses nobody.
    - `@list slaves` and `slaves()` show to the wizards what these programs do.
    - Tests: `otherslaves`, `slavemessages`. The random messages of this one had stopped being sent, without an error: its false program had a mistake.
 7. **Later**: access to the API from the network, IPv6.
