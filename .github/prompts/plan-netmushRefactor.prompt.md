@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1227.
+Updated on December 28, 2026, after v4.0.0.1245.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -426,7 +426,7 @@ The input opens last, so that no broken text enters a database.
    - `@doing` keeps the characters outside of ASCII.
    - `left()`, `mid()` and the others still count characters: no function gives the width of a text.
 4. **Open the game: done** (branch `feature/utf8-input`, tests `utf8input` and `utf8api`)
-   - The parameter `charset`: `legacy` by default, or `utf-8`. The database has no conversion and no mark: a byte that is not UTF-8 is read as Windows-1252, which has all of Latin-1.
+   - The parameter `charset`: `legacy` by default, or `utf-8`, which the configuration of a new game has. The database has no conversion and no mark: a byte that is not UTF-8 is read as Windows-1252, which has all of Latin-1.
    - Flatfiles: their header says `utf-8` only when they have characters outside of ASCII. The older servers refuse these files, and read the others.
    - Input: `utf8_clean()` checks a line once it is complete, removes the codes that hide text or command a terminal, and normalizes the rest (NFC). Backspace removes a whole character.
    - Output: each connection has its character set, chosen by the Telnet option CHARSET, by the command `CHARSET`, or guessed from what the client sends. `utf8_to_client()` replaces what a client cannot show. The modules always get UTF-8.
