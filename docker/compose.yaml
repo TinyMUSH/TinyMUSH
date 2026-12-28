@@ -20,6 +20,8 @@ services:
 
     ports:
       - 6250:6250
+      # SSH, if ssh_port is 6222 in netmush.conf
+      #- 6222:6222
 
     volumes:
       - ./data/db:/app/game/db

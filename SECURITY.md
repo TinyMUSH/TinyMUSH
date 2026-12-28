@@ -78,9 +78,10 @@ The databases, the flatfiles, the backups and the logs contain private messages 
 
 ### Network
 
-- Only open the port of the game, 6250 by default, in the firewall.
+- Only open the ports of the game in the firewall: 6250 by default, and the one of `ssh_port` if you use it.
 - `forbid_site` in `netmush.conf` refuses connections from an address, and `register_site` keeps it from creating characters.
-- Telnet is not encrypted: passwords cross the network as they are. TinyMUSH has no TLS. A program such as `stunnel` can add it on another port:
+- Telnet is not encrypted: passwords cross the network as they are. [SSH](INSTALL.md#ssh) encrypts them. Keep `db/ssh_host_key` secret: who has it can pretend to be your game.
+- TinyMUSH has no TLS. A program such as `stunnel` can add it on another port:
 
   ```ini
   [tinymush]

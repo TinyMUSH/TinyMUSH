@@ -10967,6 +10967,7 @@ performed and the walk down the list stops.
     xterm256      - 256 colors
     truecolor     - 24-bit colors
     screenreader  - the player uses a screen reader
+    ssh           - the connection is encrypted
   You must have the Expanded_Who power, be a Wizard or Royalty, or control the
   player. If the player is not connected, it returns #-1 NOT CONNECTED.
  

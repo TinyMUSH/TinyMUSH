@@ -42,7 +42,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 ## Fixed by Version
 
 ### v4.0.0.1261
-- **Logins with a hidden password:** `cn <name>` on the login screen asks for the password on the next line, and the client does not show it. `cnd <name>` does the same and connects dark, for wizards. `connect`, `cd` and `create` do not change. A game that is already installed keeps its own `connect.txt`: add a line about `cn` there.
+- **Logins with a hidden password:** `cn <name>` on the login screen asks for the password on the next line, and the client does not show it. `cnd <name>` does the same and connects dark, for wizards. `connect`, `cd` and `create` do not change. If the login screen of your game has its own file, add a line about `cn` there.
 - The server reads the size of the screen, the name and the colors of the clients that tell them. The softcode gets them with the new functions `width()`, `height()` and `terminfo()`. **If your game has a `@function` with one of these names, the one of the server now replaces it.**
 - The prompts end with the Telnet command EOR for the clients that accept it.
 - A byte 255 in a Telnet option was lost, and the answer could then be wrong.

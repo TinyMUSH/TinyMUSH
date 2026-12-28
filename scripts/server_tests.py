@@ -40,8 +40,12 @@ Tests:
     logins       many wrong passwords, order of the commands during a login
     addressrestart  rules of the sites, after @restart
     connectionprogram  mush-telnet: restarts, crashes, new version, stops
+    telnetoptions  size and name of the clients, end of the prompts
+    hiddenlogin  cn and cnd, passwords that nobody shows
+    ssh          logins with ssh, line editor, restarts, nothing else than the game
+    sshport      the parameter ssh_port, silent and random clients, a damaged key
     slowclient   a client that does not read its output
-    programmessages  random messages between the game and mush-telnet
+    programmessages  random messages between the game and its connection programs
     backspace    the two codes that erase a character
     twoconnections  commands of the login screen, with two connections
     utf8input    what players type in UTF-8 or Latin-1, names, passwords, flatfiles
@@ -2845,7 +2849,7 @@ rng = random.Random(8)
 control = socket.socket(fileno=3)
 listener = socket.socket(fileno=4)
 pieces = [b"L", b"L1 0 ", b"L9 9 WHO\\n", b"C1\\n", b"C9\\n", b"C\\n", b"G text %s%n\\n", b"\\n", b"\\0", b"L-1 -1 x\\n", b"L4294967295 9999999999 x\\n", b"L1 0",
-          b"L1 0 connect #1 {GOD_PASSWORD}\\n", b"L1 0 think %#\\n", b"x" * 9000, b"L1 0 " + b"y" * 17000 + b"\\n", b"\\xe9\\n", b"L1 0 say \\xe9\\xff\\n", b"L1 0 QUIT\\n", b"L1 0 cn #1\\n", b"L1 0 {GOD_PASSWORD}\\n", b"L1 0 \\n",
+          b"L1 0 connect #1 {GOD_PASSWORD}\\n", b"L1 0 think %#\\n", b"x" * 9000, b"L1 0 " + b"y" * 17000 + b"\\n", b"\\xe9\\n", b"L1 0 say \\xe9\\xff\\n", b"L1 0 QUIT\\n", b"L1 0 cn #1\\n", b"N#1\\n", b"N\\n", b"P{GOD_PASSWORD}\\n", b"P\\n", b"P " + b"z" * 17000 + b"\\n", b"W\\n", b"N" + b"\xe9" * 9000 + b"\\n", b"L1 0 {GOD_PASSWORD}\\n", b"L1 0 \\n",
           b"S80 24\\n", b"S-1 99999\\n", b"S99999999999 1\\n", b"S\\n", b"T9 xterm\\n", b"T-1 a[b]\\n", b"T1 \\n", b"T1 " + b"z" * 300 + b"\\n", b"T\\n"]
 openings = [b"O127.0.0.1 99", b"O", b"Onowhere 9", b"O1.2.3.4 99999999", b"O" + b"9" * 255, b"G%s%n", b"?", b""]
 control.settimeout(1)
@@ -2873,13 +2877,21 @@ if rng.random() < 2:
     control.send(b"short")
 """)
     os.chmod(path, 0o755)
-    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    ssh = os.path.join(server.dir, "mush-ssh")
+    real = os.path.exists(ssh) and os.rename(ssh, ssh + ".real") is None
+    shutil.copy(path, ssh)  # The same messages, from a program that asks for logins
+    write_file(server.config, read_file(server.config) + f"\ncommand_quota_max 100000\nssh_port {server.port + SSH_PORT}\n")
     server.launch()
     log = os.path.join(server.dir, "logs", "netmush.log")
-    stopped = wait_for(lambda: server.process.poll() is not None or os.path.exists(log) and "mush-telnet stopped" in read_file(log), 40)
+    stopped = wait_for(lambda: server.process.poll() is not None or os.path.exists(log) and all(f"{name} stopped" in read_file(log) for name in ("mush-telnet", "mush-ssh")), 40)
     checks.check("the game survives", stopped and server.process.poll() is None)
     os.remove(path)
     os.rename(path + ".real", path)
+    os.remove(ssh)
+
+    if real:
+        os.rename(ssh + ".real", ssh)
+
     checks.check("it starts the right program", wait_for(lambda: accepts(server)) and can_login(server, "#1", GOD_PASSWORD))
     server.stop()
 

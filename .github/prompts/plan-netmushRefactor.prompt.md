@@ -443,7 +443,7 @@ The input opens last, so that no broken text enters a database.
 
 ## Step 8: the connections
 
-Parts 1 to 3 are done. The goal is to accept SSH, and to take the protocols of the players out of the server. Each protocol has its own program, which the game starts:
+Parts 1 to 4 are done. The goal is to accept SSH, and to take the protocols of the players out of the server. Each protocol has its own program, which the game starts:
 
 ```
 players ── Telnet ──> mush-telnet ──┐
@@ -461,7 +461,7 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
 
 ### Today
 
-- The game starts `mush-telnet`, in `src/connections/`: `connection.c` is common to all the programs, `telnet.c` is the protocol, and `messages.h` describes the messages.
+- The game starts `mush-telnet` and `mush-ssh`, in `src/connections/`: `connection.c` and `connection_terminal.c` are common to all the programs, `telnet.c` and `ssh.c` are the protocols, and `messages.h` describes the messages.
 - In the server, `net_programs.c` starts the program, and is the `SESSION_HANDLER` of its clients. The rest of the server does not know Telnet.
 - `@restart` keeps the connections whose protocol is a `terminal`, so those of the programs, and closes those of the modules.
 
@@ -479,7 +479,7 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
 - **A control connection**, made by the game when it starts the program, and inherited. There is no file to protect, and no other program can connect. When it closes, the program stops: nothing stays behind, even after a `kill -9` of the game.
 - **One local connection for each player.** The program creates it, and gives its other end to the game through the control connection. It keeps a copy of this end until the game says that it has it: without it, macOS cuts some of them. The game then uses it as it uses a socket today, with the same limits.
 - **The game opens the port**, and the program inherits it. So a port already in use still prevents the start of the game, and new clients wait there while a program starts again.
-- **Messages** are lines of text with a type. To the game: opening with the address (later with the name and password of an SSH login), line typed, character set, width of the screen, name and colors of the client, log. To the program: the text as it is, and messages that start with the byte 0, which no text has: character set, end of a prompt, hide or show what is typed (later answer to a login). A text cut by a restart then never hides what follows.
+- **Messages** are lines of text with a type. To the game: opening with the address, name and password of an SSH login, line typed, character set, width of the screen, name and colors of the client, log. To the program: the text as it is, and messages that start with the byte 0, which no text has: character set, end of a prompt, hide or show what is typed, answer to a login. A text cut by a restart then never hides what follows.
 - **Slow clients:** the program stops reading from the game when its client does not read. So `output_limit` keeps its meaning.
 - **`@restart`:** the new server inherits these connections, as it inherits the sockets today, and finds their numbers in the restart file. This file also describes the file of the program: if another one is installed, the server closes everything and starts it.
 - **After a crash**, the new server is a child of the old one, and the programs are no longer its children. It must find them by the connections that it inherited, never by their process numbers. When the handling of the crash hangs, all is closed, as today.
@@ -502,13 +502,15 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
    - `connect` does not change: old clients and their scripts send it, and `connect guest` has no password.
    - New command `cn <name>` on the login screen: the server asks for the password, and hides it (ECHO). `cnd <name>` does the same and connects dark, for wizards, as `cd` does today. After a `@restart`, the line that comes is still a password.
    - Later: compression with `zlib` (MCCP2), description of the game (MSSP), data for the game clients (GMCP), TLS.
-4. **`mush-ssh`**, with `libssh`, optional in the build
+4. **`mush-ssh`: done**, waits for its merge. With `libssh` 0.10 or newer, optional in the build
    - Key of the server made at the first start, only for its owner.
    - Login screen, echo, erasing by character, hidden passwords, width of the screen.
    - `ssh Name@game` with a password, checked by the thread of the logins, with the limits of today.
    - Only a session for the game: no shell, no files, no tunnels.
-   - Kind of connection shown to the wizards by `WHO` or `SESSION`.
-   - New parameter for its port. Without it, the program does not start.
+   - Kind of connection: an `S` in the `WHO` of the wizards, and `ssh` in `terminfo()`.
+   - New parameter `ssh_port`. Without it, the program does not start.
+   - A text of the game does not cut the line that is typed: it is erased, then written again after.
+   - `libssh` wants an answer to a password at once if we use its callbacks: until the login, we read its messages ourselves, to give time to the game.
 5. **Later**: public keys, access to the API from the network, IPv6.
 
 Each part has its branch and its pull request. No version between the start of part 2 and the end of its tests.

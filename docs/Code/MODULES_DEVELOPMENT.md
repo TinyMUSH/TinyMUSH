@@ -354,6 +354,9 @@ The server calls the functions of the `SESSION_HANDLER`. Only `name`, `input` an
 | `prompt(d, text)` | The game waits for an answer on the same line. Without this member, the text goes to `output()`. |
 | `charset(d, name)` | The command `CHARSET`. Change the character set, unless the name is empty, and return its name, or NULL if you do not know it. |
 | `hide(d, hidden)` | The next line typed is a password: do not show it. Then the same with false. Without this member, nothing happens. |
+| `login(d, accepted)` | Answer to a name and a password that a connection program gave: only for the programs of the server. |
+
+The member `encrypted` is true if nobody can read the connection on the network: `WHO` then shows an `S` to the wizards.
 
 The member `terminal` is true for a protocol that a person reads, such as the one of the players: `LOGOUT` shows the login screen again, and a client that is too slow loses its oldest text instead of its connection. The server also keeps these connections during a restart, and only knows how to do it for its own programs: do not use it in a module.
 

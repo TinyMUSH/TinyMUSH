@@ -21,7 +21,7 @@ TinyMUSH runs on Linux and macOS. On Windows, use [WSL2](INSTALL.md#windows).
 
 ```bash
 # Tools and libraries (Ubuntu, Debian)
-sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev
+sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev
 
 # Build, and install to the directory game/
 git clone https://github.com/TinyMUSH/TinyMUSH.git

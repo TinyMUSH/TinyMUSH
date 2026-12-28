@@ -25,10 +25,13 @@
 #include <libssh/callbacks.h>
 #include <libssh/libssh.h>
 #include <libssh/server.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -351,7 +354,7 @@ static bool answer_request(CLIENT *c, ssh_message request)
 static bool ssh_opened(CLIENT *c)
 {
 	SSH *s = (SSH *)c->state;
-	int fd = dup(c->client); /* libssh closes its own */
+	int fd = dup(c->client), on = 1; /* libssh closes its own */
 
 	s->session = ssh_new();
 
@@ -365,6 +368,8 @@ static bool ssh_opened(CLIENT *c)
 		return false;
 	}
 
+	/* What is typed comes back at once, before the answer of the game */
+	setsockopt(c->client, IPPROTO_TCP, TCP_NODELAY, &on, sizeof(on));
 	ssh_set_blocking(s->session, 0);
 	ssh_options_set(s->session, SSH_OPTIONS_COMPRESSION, "no");
 	ssh_set_auth_methods(s->session, SSH_AUTH_METHOD_PASSWORD | SSH_AUTH_METHOD_INTERACTIVE);
