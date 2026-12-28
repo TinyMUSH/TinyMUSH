@@ -584,21 +584,22 @@ netmush + module sql ── control connection ──> netmush-sqlite, netmush-p
 |---|---|
 | `@sql <query>` | As before: `Row 1, Field 1: ...`, or `SQL query touched 1 row.` It can come after the output of the next commands |
 | `sql(<query>[, <delim>][, <field delim>])` | As before, with the limit of `sql_wait` |
-| `@sql/trigger <object>/<attribute>=<query>` | New, for the long queries: triggers the attribute with the result. The player must control the object |
-| `sqlsave(<object>/<attribute>, <query>[, <semaphore>][, <delim>][, <field delim>])` | New: starts a query that can be long, and returns at once. The result goes to the attribute, then the semaphore is notified: see below |
+| `@sql/trigger <object>/<attribute>=<query>` | New, for the long queries: triggers the attribute with the result in `%0`. The player must control the object |
+| `sqltrigger(<object>/<attribute>, <query>[, <delim>][, <field delim>])` | New: the same in a function, which returns at once |
+| `sqlsemaphore(<object>/<attribute>, <query>, <semaphore>[, <delim>][, <field delim>])` | New: starts a query that can be long, and returns at once. The result is written in the attribute, then the semaphore is notified: see below |
 | `sqlescape(<text>)` | New: makes a text safe between two `'`. The rule depends on the engine: MySQL also needs it for `\` |
 | `@sqlinit`, `@sqlconnect`, `@sqldisconnect` | As before, for the wizards: start the connection again, or stop it |
 | `sqlinit()`, `sqlconnect()`, `sqldisconnect()` | The same in functions, with the right name for the last one |
 
 - An error gives `#-1`, and its text goes to the player, as before.
-- **`sqlsave()` and `@wait` let a command go on when the result is there**, with its `%0` and its registers:
+- **`sqlsemaphore()` and `@wait` let a command go on when the result is there**, with its `%0` and its registers:
 
   ```
-  think sqlsave(me/RESULT, SELECT name FROM players, me/SQLDONE) ; @wait me/SQLDONE=@pemit %#=[get(me/RESULT)]
+  think sqlsemaphore(me/RESULT, SELECT name FROM players, me/SQLDONE) ; @wait me/SQLDONE=@pemit %#=[get(me/RESULT)]
   ```
 
   The order does not matter: a semaphore that is notified before its `@wait` does not block it. Checked with the server of today.
-- For `sqlsave()`, the player must be able to set the attribute, and to notify the semaphore, as for `@set` and `@notify`. An error writes `#-1` and its text in the attribute, and notifies too: nobody waits forever.
+- For `sqlsemaphore()`, the player must be able to set the attribute, and to notify the semaphore, as for `@set` and `@notify`. An error writes `#-1` and its text in the attribute, and notifies too: nobody waits forever.
 - The power is called `use_sql` again. `use_module` stays as another name.
 
 ### Parameters
@@ -639,7 +640,7 @@ netmush + module sql ── control connection ──> netmush-sqlite, netmush-p
    - Limits of SQLite: no other file (`ATTACH`, `VACUUM INTO`, extensions, most `PRAGMA`), memory, size of the file, time.
    - Mode WAL, so that a long read does not stop a write.
    - Remove `src/modules/db_sql`. Write the help again, without mSQL.
-3. **For the softcode: `@sql/trigger`, `sqlsave()` and `sqlescape()`**
+3. **For the softcode: `@sql/trigger`, `sqltrigger()`, `sqlsemaphore()` and `sqlescape()`**
    - To decide at the start of this part: the arguments of the attribute, and the separators of the rows and of the fields. A space is not enough for real texts.
    - `@backup` has the SQLite database, from a coherent copy made by the slave. INSTALL.md says how to restore it.
 4. **PostgreSQL**, with `libpq`. TLS if the server has it. INSTALL.md advises an account with few rights, and says that `@backup` does not have this database.
@@ -659,7 +660,7 @@ Each part has its branch and its pull request. Each one but the first has its ve
 
 ### Risks
 
-- **The game does wait for `sql()`**, up to the limit. The help must advise `sqlsave()` or `@sql/trigger` for what is not a fast search.
+- **The game does wait for `sql()`**, up to the limit. The help must advise `sqltrigger()`, `sqlsemaphore()` or `@sql/trigger` for what is not a fast search.
 - **With a server, a canceled write can still be done**, if the connection is lost at the wrong moment. The help must say it.
 - **SQL written with the texts of the players.** `sqlescape()` helps, but the softcode has to use it.
 - **The syntax of SQL depends on the engine.** The game sends the query as it is: softcode written for MySQL can need changes for SQLite.
