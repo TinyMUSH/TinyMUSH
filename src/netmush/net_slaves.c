@@ -507,7 +507,7 @@ static char *charset_setting(void)
 }
 
 /** @brief File with the key of the server for SSH */
-static char *ssh_key_path(void)
+char *ssh_key_path(void)
 {
 	return XASPRINTF("path", "%s/ssh_host_key", mushconf.dbhome);
 }
