@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1269.
+Updated on December 28, 2026, after v4.0.0.1273.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -511,7 +511,7 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
    - New parameter `ssh_port`. Without it, the program does not start.
    - A text of the game does not cut the line that is typed: it is erased, then written again after.
    - `libssh` wants an answer to a password at once if we use its callbacks: until the login, we read its messages ourselves, to give time to the game.
-5. **Public keys for SSH: done**, waits for its merge
+5. **Public keys for SSH: done** (v4.0.0.1273)
    - `mush-ssh` checks that the client has the private key, the game tells if the public key is one of the player.
    - The keys are in a hidden attribute, as the password. `@sshkey` shows them, `@sshkey/add <password>=<key>` and `@sshkey/remove <number>` change them.
    - Adding a key needs the password, as `@password` does: neither an object nor somebody who finds a connected computer can add one.
