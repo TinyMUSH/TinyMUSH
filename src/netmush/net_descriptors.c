@@ -320,6 +320,9 @@ void init_logout_cmdtab(void)
 	}
 }
 
+/** @brief Connection whose command runs now. A command can close it: only compare it with those that are open */
+static DESC *typing = NULL;
+
 static void logged_out_internal(DESC *d, int key, char *arg)
 {
 	switch (key)
@@ -441,7 +444,9 @@ void do_command(DESC *d, char *command, int first)
 		}
 
 		mushstate.cmd_invk_ctr = 0;
+		typing = d;
 		log_cmdbuf = process_command(d->player, d->player, 1, command, (char **)NULL, 0);
+		typing = NULL;
 
 		if (mushconf.lag_check)
 		{
@@ -583,12 +588,18 @@ void logged_out(dbref player, dbref cause, int key, char *arg)
 	else
 	{
 		/*
-		 * Other logged-out commands affect only the player's
-		 * * most recently used connection.
+		 * Other logged-out commands affect only the connection that
+		 * * typed them, or the player's most recently used connection.
 		 */
 		dlast = NULL;
 		for (d = (DESC *)nhashfind((int)player, &mushstate.desc_htab); d; d = d->hashnext)
 		{
+			if (d == typing)
+			{
+				dlast = d;
+				break;
+			}
+
 			if (dlast == NULL || d->last_time > dlast->last_time)
 			{
 				dlast = d;

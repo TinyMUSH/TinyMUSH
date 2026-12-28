@@ -39,6 +39,7 @@ Tests:
     signalinlog  a crash while the server writes its log
     logins       many wrong passwords, order of the commands during a login
     backspace    the two codes that erase a character
+    twoconnections  commands of the login screen, with two connections
     visitors     short lines and Telnet options without end, before login
     manyarrivals 100 connections while the server is busy
     slowdns      many connections while the DNS does not answer
@@ -2117,6 +2118,34 @@ def test_backspace(new_server, checks):
         checks.check(f"{code} at the start", "x\r\n" in client.run(code * 3 + b"think x"))
 
     client.close()
+    server.stop()
+
+
+def test_two_connections(new_server, checks):
+    """A player with two connections: the commands of the login screen act on the one that types them."""
+    server = new_server("main")
+
+    for number in range(6):
+        clients = [god(server), god(server)]
+        typing, other = clients if number % 2 else clients[::-1]
+
+        for client in (typing, other, typing, other):
+            client.run("think x")
+
+        typing.send("OUTPUTPREFIX <mine>")
+        typing.run("think x")
+        found = typing.run("think y"), other.run("think y")
+        checks.check(f"prefix {number}", "<mine>" in typing.run("think z") and "<mine>" not in other.run("think z"), str(found))
+        typing.send("QUIT")
+
+        try:
+            typing.read_until(b"never", 2)
+        except Failure as failure:
+            checks.check(f"QUIT {number}", "connection closed" in str(failure), str(failure))
+
+        checks.check(f"the other one stays {number}", "still" in other.run("think still"))
+        other.close()
+
     server.stop()
 
 
@@ -8801,6 +8830,7 @@ TESTS = {
     "signalinlog": test_signal_in_log,
     "charactercuts": test_character_cuts,
     "backspace": test_backspace,
+    "twoconnections": test_two_connections,
     "utf8texts": test_utf8_texts,
     "utf8widths": test_utf8_widths,
     "wholecommands": test_whole_commands,
