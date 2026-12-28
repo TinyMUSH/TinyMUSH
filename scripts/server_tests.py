@@ -4366,6 +4366,7 @@ def test_program_in_path(new_server, checks):
     client = god(server)
     client.send("@restart")
     checks.check("@restart", b"Restart finished." in client.read_until(b"Restart finished."))
+    client.run("think here")  # Its process number is written now: the end of the test can stop it
     client.close()
 
 
