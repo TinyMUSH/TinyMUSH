@@ -2172,6 +2172,218 @@ def closed_after(client, timeout=TIMEOUT):
     return data
 
 
+def test_telnet_options(new_server, checks):
+    """Size of the screen, name and colors of the client, end of a prompt: options of Telnet, and what the softcode sees of them."""
+    iac, will, wont, do, dont, start, end = b"\xff", b"\xff\xfb", b"\xff\xfc", b"\xff\xfd", b"\xff\xfe", b"\xff\xfa", b"\xff\xf0"
+    eor, name, size = b"\x19", b"\x18", b"\x1f"
+    send = start + name + b"\x01" + end
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\n" + "command_quota_max 100000" + "\n")
+    server.start()
+
+    def sees(client, expression, expected):
+        found = client.run("think " + " ".join(f"[{part}]" for part in expression.split())).partition("<done ")[0]
+        checks.check(f"{expression} = {expected}", found.endswith(expected + "\r\n"), repr(found))
+
+    # A client that knows nothing
+    client = Client(server)
+    found = client.read_until(b"QUIT")
+    checks.check("offers", all(offer in found for offer in (will + eor, do + size, do + name)), repr(found[:40]))
+    checks.check("offers before the text", found.startswith(iac), repr(found[:40]))
+    client.send(f"connect #1 {GOD_PASSWORD}")
+    client.run("think ready")
+    client.run("@pcreate Joe=Mot2passe-long")
+
+    for expression, expected in (("width(me)", "78"), ("height(me)", "24"), ("width(me,100)", "100"), ("height(me,)", ""), ("width(Joe)", "78"), ("height(Joe,5)", "5"),
+                                 ("width(Nobody,x)", "x"), ("terminfo(me)", "unknown"), ("terminfo(Joe)", "#-1 NOT CONNECTED"), ("terminfo(9999)", "#-1 NOT CONNECTED"),
+                                 ("width()", "#-1 FUNCTION (WIDTH) EXPECTS 1 OR 2 ARGUMENTS BUT GOT 0"), ("width(me,1,2)", "#-1 FUNCTION (WIDTH) EXPECTS 1 OR 2 ARGUMENTS BUT GOT 3")):
+        sees(client, expression, expected)
+
+    # The size, which can change. A byte 255 comes twice, and 0 means that the client does not know
+    client.sock.sendall(will + size)
+    for sent, width, height in ((b"\0\x78\0\x32", 120, 50), (b"\0\xff\xff\xff\xff\xff\xff", 255, 65535), (b"\x01\x2c\0\0", 300, 24), (b"\0\x50\0", 300, 24), (b"\0\x50\0\x19\0", 300, 24), (b"\0\0\0\x19", 78, 25)):
+        client.sock.sendall(start + size + sent + end)
+        sees(client, "width(me) height(me)", f"{width} {height}")
+
+    # The names
+    client.sock.sendall(will + name)
+    client.read_until(send)
+    client.sock.sendall(start + name + b"\x00Mud [x]%r1" + end)
+    client.read_until(send)
+    sees(client, "terminfo(me)", "Mud__x__r1")
+    client.sock.sendall(start + name + b"\x00XTERM-256color" + end)
+    client.read_until(send)
+    sees(client, "terminfo(me)", "Mud__x__r1 ansi xterm256")
+    client.sock.sendall(start + name + b"\x00MTTS 2381" + end)
+    sees(client, "terminfo(me)", "Mud__x__r1 ansi xterm256 truecolor screenreader")
+    client.sock.sendall(start + name + b"\x00Other" + end)
+    found = client.run("think terminfo(me)")
+    checks.check("no answer without a question", "Other" not in found and send.decode("latin-1") not in found, repr(found))
+
+    # The end of a prompt
+    client.run("&GET me=think got %0")
+    for sent, wanted in ((b"", b"\xff\xf9"), (do + eor, b"\xff\xef"), (dont + eor, b"\xff\xf9")):
+        client.sock.sendall(sent)
+        client.send("@program me=me/GET:What?")
+        found = client.read_until(b"> " + wanted)
+        checks.check(f"prompt after {sent}", will + eor not in found, repr(found))
+        client.send("x")
+        client.read_until(b"got x")
+
+    # A restart keeps all that
+    client.sock.sendall(start + size + b"\0\x64\0\x28" + end)
+    sees(client, "width(me)", "100")
+    client.send("@restart")
+    client.read_until(b"Restart finished.")
+    sees(client, "width(me) height(me) terminfo(me)", "100 40 Mud__x__r1 ansi xterm256 truecolor screenreader")
+
+    # The last connection used, or the one of a port
+    ports = client.run("think ports(me)").split()[0]
+    other = god(server)
+    other.sock.sendall(will + size + start + size + b"\0\x3c\0\x14" + end)
+    time.sleep(1.1)
+    sees(other, "width(me) width(" + ports + ")", "60 100")
+    other.close()
+
+    # Another player sees the size, not the client
+    joe = Client(server, ("Joe", "Mot2passe-long"))
+    joe.run("think ready")
+    client.run("@set me=!DARK")
+    sees(joe, "width(#1) terminfo(#1) terminfo(me)", "100 #-1 PERMISSION DENIED unknown")
+    joe.close()
+
+    # A client that starts by itself, before our offers; then one that refuses, and one that repeats itself
+    client = Client(server)
+    client.sock.sendall(will + size + will + name + do + eor + start + size + b"\0\x5a\0\x1e" + end + start + name + b"\x00tintin++" + end)
+    client.send(f"connect #1 {GOD_PASSWORD}")
+    found = client.read_until(b"Limbo") + client.run("think ready").encode("latin-1")
+    checks.check("each option asked once", [found.count(offer) for offer in (do + size, do + name, will + eor)] == [1, 1, 1], repr(found[:80]))
+    sees(client, "width(me) terminfo(me)", "90 tintin++")
+    client.sock.sendall((start + name + b"\x00tintin++" + end) * 3)
+    found = client.run("think x").encode("latin-1")
+    checks.check("the same name: no other question", send not in found, repr(found))
+    client.close()
+    client = god(server)
+    client.sock.sendall(wont + size + wont + name + dont + eor + start + size + end + start + name + end + start + name + b"\x00" + end)
+    sees(client, "width(me) terminfo(me)", "78 unknown")
+
+
+def test_hidden_login(new_server, checks):
+    """cn and cnd: the password comes in the next line, which the client does not show."""
+    hide, show, do_echo = b"\xff\xfb\x01", b"\xff\xfc\x01", b"\xff\xfd\x01"
+    asks = hide + b"Password: \xff\xf9"
+    secret, wrong = "Mot2passe-long", "Faux3passe-long"
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\n" + "command_quota_max 100000\nname_spaces yes\nretry_limit 3\nlog keyboard_commands" + "\n")
+    server.start()
+    logs = os.path.join(server.dir, "logs")
+    client = god(server)
+    client.run(f"@pcreate Joe={secret}")
+    client.run(f"@pcreate Joe Bob={secret}")
+    client.run(f"@pcreate Wiz={secret}")
+    client.run("@set *Wiz=WIZARD")
+    client.run(f"@pcreate WHO={secret}")
+
+    def ask(line):
+        player = Client(server)
+        player.read_until(b"QUIT")
+        player.send(line)
+        player.read_until(asks)
+        return player
+
+    def logs_in(line, name, password=secret, accepts_echo=True):
+        player = ask(line)
+
+        if accepts_echo:
+            player.sock.sendall(do_echo)
+
+        player.send(password)
+        found = player.read_until(show)
+        found += player.run("think name(me)/[hasflag(me,DARK)]").encode("latin-1")
+        checks.check(f"{line!r}", f"\r\n{name}\r\n".encode() in found, repr(found))
+        checks.check(f"{line!r}: end of the line", (show + b"\r\n" in found) == accepts_echo, repr(found[:60]))
+        checks.check(f"{line!r}: password not sent back", password.encode() not in found and hide not in found, repr(found[:60]))
+        player.close()
+
+    for line, name in (("cn Joe", "Joe/0"), ("CN  joe ", "Joe/0"), ("cn Joe Bob", "Joe Bob/0"), ('cn "Joe Bob"', "Joe Bob/0"), ("cn Wiz", "Wiz/0"), ("cnd Joe", "Joe/0"), ("cnd Wiz", "Wiz/1"), ("cn #1", "Wizard/0")):
+        logs_in(line, name, GOD_PASSWORD if line == "cn #1" else secret)
+
+    logs_in("cn Joe", "Joe/0", accepts_echo=False)
+    logs_in("cn Joe", "Joe/0", f"  {secret} ")
+
+    # The same answer for a wrong password and a wrong name. The third one closes the connection
+    player = ask("cn Joe")
+    player.send(wrong)
+    checks.check("wrong password", b"Either that player does not exist" in player.read_until(b"password.\r\n"))
+    player.send("cn Nobody " + wrong)  # As with "connect", by mistake
+    player.read_until(asks)
+    player.send(wrong)
+    checks.check("wrong name", b"Either that player does not exist" in player.read_until(b"password.\r\n"))
+    player.send("cn WHO")
+    player.read_until(asks)
+    player.send("WHO")
+    found = closed_after(player)
+    checks.check("a password is not a command, and three errors close", found and b"Either that" in found and b"Players" not in found, repr(found))
+
+    # Without a password, and without a name
+    player = ask("cn Joe")
+    player.send("")
+    found = player.read_until(b"canceled.")
+    checks.check("canceled: typing is shown again", show in found, repr(found))
+    player.send("")
+    player.send("cn")
+    found = player.read_until(b'"cn <name>"')
+    checks.check("no name", asks not in found and b"Welcome" not in found, repr(found))
+    player.send("WHO")
+    player.read_until(b"logged in")
+    player.send("cnx Joe")
+    player.read_until(b"QUIT")
+
+    # Erasing a character must not erase the question. Then the login of before
+    player.send("cn Joe")
+    player.read_until(asks)
+    player.sock.sendall(secret.encode() + b"xy\x7f\b\r\n")
+    found = player.read_until(show)
+    checks.check("erased without an echo", b"\b" not in found, repr(found))
+    checks.check("password corrected", "Joe" in player.run("think name(me)"))
+    player.close()
+
+    # All at once
+    player = Client(server)
+    player.send(f"cn Joe\n{wrong}\ncnd Wiz\n{secret}\nthink I am %n")
+    found = player.read_until(b"I am")
+    checks.check("lines sent at once", found.count(asks) == 2 and b"Either that" in found, repr(found))
+    player.close()
+
+    # A restart while a password is typed: it is still a password
+    player = ask("cnd Wiz")
+    player.sock.sendall(secret[:5].encode())
+    time.sleep(0.3)
+    client.send("@restart")
+    client.read_until(b"Restart finished.")
+    player.send(secret[5:])
+    found = player.read_until(show) + player.run("think name(me)/[hasflag(me,DARK)]").encode("latin-1")
+    checks.check("@restart", b"Wiz/1" in found, repr(found))
+    player.close()
+
+    # A client that leaves, then the guests, who have no password
+    ask("cn Joe").close()
+    ask("cn guest").close()  # No guests here: a name as the others
+    client.run("@pcreate Visitor=" + secret)
+    client.run("@admin guest_char_num=[num(*Visitor)]")
+    player = Client(server)
+    player.read_until(b"QUIT")
+    player.send("cn guest")
+    found = player.run("think name(me)").encode("latin-1")
+    checks.check("a guest needs no password", b"Password" not in found and hide not in found and re.search(rb"\r\n\w*Guest\w*\r\n", found), repr(found))
+    player.close()
+    checks.check("still there", "here" in client.run("think here"))
+
+    text = "".join(read_file(os.path.join(logs, name)) for name in os.listdir(logs))  # @restart starts another file
+    checks.check("no password in the log", secret not in text and wrong not in text and secret[:5] not in text, str([line for line in text.split("\n") if "passe" in line][:3]))
+    checks.check("failures in the log", "Failed connect to 'Joe'" in text and "Failed connect to 'Nobody ***'" in text)
+
+
 def test_connection_program(new_server, checks):
     """mush-telnet, which the game starts: neither one must stay without the other."""
     server = new_server("main")
@@ -2315,7 +2527,8 @@ rng = random.Random(8)
 control = socket.socket(fileno=3)
 listener = socket.socket(fileno=4)
 pieces = [b"L", b"L1 0 ", b"L9 9 WHO\\n", b"C1\\n", b"C9\\n", b"C\\n", b"G text %s%n\\n", b"\\n", b"\\0", b"L-1 -1 x\\n", b"L4294967295 9999999999 x\\n", b"L1 0",
-          b"L1 0 connect #1 {GOD_PASSWORD}\\n", b"L1 0 think %#\\n", b"x" * 9000, b"L1 0 " + b"y" * 17000 + b"\\n", b"\\xe9\\n", b"L1 0 say \\xe9\\xff\\n", b"L1 0 QUIT\\n"]
+          b"L1 0 connect #1 {GOD_PASSWORD}\\n", b"L1 0 think %#\\n", b"x" * 9000, b"L1 0 " + b"y" * 17000 + b"\\n", b"\\xe9\\n", b"L1 0 say \\xe9\\xff\\n", b"L1 0 QUIT\\n", b"L1 0 cn #1\\n", b"L1 0 {GOD_PASSWORD}\\n", b"L1 0 \\n",
+          b"S80 24\\n", b"S-1 99999\\n", b"S99999999999 1\\n", b"S\\n", b"T9 xterm\\n", b"T-1 a[b]\\n", b"T1 \\n", b"T1 " + b"z" * 300 + b"\\n", b"T\\n"]
 openings = [b"O127.0.0.1 99", b"O", b"Onowhere 9", b"O1.2.3.4 99999999", b"O" + b"9" * 255, b"G%s%n", b"?", b""]
 control.settimeout(1)
 listener.setblocking(True)
@@ -2353,8 +2566,12 @@ if rng.random() < 2:
     server.stop()
 
     # The program: this test takes the place of the game
-    pieces = [b"\0", b"\n", b"\0C1\n", b"\0C2\n", b"\0C0\n", b"\0C", b"\0P\n", b"\0P", b"\0\n", b"\0\0", b"\0" + b"z" * 400, "é日e\u0301👩\u200d🚀".encode(), b"\xe2\x80", b"\xff", b"text\r\n", b"a" * 9000]
-    typed = [b"\xff\xfd\x2a", b"\xff\xfa\x2a\x02UTF-8\xff\xf0", b"\xff\xfa", b"\xff", b"\x7f", b"\r\n", b"\n", b"say x\r\n", b"\xe9\n", "é\n".encode(), b"b" * 17000, b"\0"]
+    pieces = [b"\0", b"\n", b"\0C1\n", b"\0C2\n", b"\0C0\n", b"\0C", b"\0P\n", b"\0P", b"\0H1\n", b"\0H0\n", b"\0H\n", b"\0\n", b"\0\0", b"\0" + b"z" * 400, "é日e\u0301👩\u200d🚀".encode(), b"\xe2\x80", b"\xff", b"text\r\n", b"a" * 9000]
+    typed = [b"\xff\xfd\x01", b"\xff\xfe\x01", b"\xff\xfd\x19", b"\xff\xfb\x18", b"\xff\xfb\x1f", b"\xff\xfa\x1f\0\x50\0\x19\xff\xf0", b"\xff\xfa\x18\0xterm\xff\xf0", b"\xff\xfa\x18\0MTTS 99999999999\xff\xf0",
+             b"\xff\xfa\x18\0" + b"\xe9" * 300 + b"\xff\xf0", b"\xff\xfd\x2a", b"\xff\xfa\x2a\x02UTF-8\xff\xf0", b"\xff\xfa", b"\xff", b"\x7f", b"\r\n", b"\n", b"say x\r\n", b"\xe9\n", "é\n".encode(), b"b" * 17000, b"\0"]
+
+    source = read_file(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "connections", "messages.h"))
+    version = re.search(r'MESSAGES_VERSION "(\w+)"', source).group(1)
 
     for mode in (b"Cutf-8", b"Clegacy"):
         with socket.create_server(("127.0.0.1", 0)) as listener:
@@ -2366,7 +2583,7 @@ if rng.random() < 2:
                 os.dup2(high[1], 4)
 
             env = dict(os.environ, ASAN_OPTIONS=f"detect_leaks=0:log_path={server.dir}/asan")
-            process = subprocess.Popen([path, "1"], preexec_fn=descriptors, close_fds=False, env=env)
+            process = subprocess.Popen([path, version], preexec_fn=descriptors, close_fds=False, env=env)
             inherited.close()
             control.settimeout(TIMEOUT)
             control.sendall(mode.ljust(256, b"\0"))
@@ -2421,7 +2638,7 @@ if rng.random() < 2:
                 found += chunk
 
             wanted = b"one\xff\xf9two\xc3\xa9 end"
-            checks.check(f"{mode}: text after a cut message", found == (b"\xff\xfb\x2a" if mode == b"Cutf-8" else b"") + wanted, repr(found))
+            checks.check(f"{mode}: text after a cut message", found == (b"\xff\xfb\x2a" if mode == b"Cutf-8" else b"") + b"\xff\xfb\x19\xff\xfd\x1f\xff\xfd\x18" + wanted, repr(found))
             checks.check(f"{mode}: the program survives", process.poll() is None)
             control.close()
 
@@ -9384,6 +9601,8 @@ TESTS = {
     "signalinlog": test_signal_in_log,
     "charactercuts": test_character_cuts,
     "addressrestart": test_address_restart,
+    "telnetoptions": test_telnet_options,
+    "hiddenlogin": test_hidden_login,
     "connectionprogram": test_connection_program,
     "slowclient": test_slow_client,
     "programmessages": test_program_messages,

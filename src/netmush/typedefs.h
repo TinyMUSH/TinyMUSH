@@ -635,6 +635,7 @@ typedef struct session_handler
     char *(*encode)(struct descriptor_data *d, char *text);                       /*!< Text for the character set of the client. Returns the same, or releases it and returns another. NULL for UTF-8 */
     void (*prompt)(struct descriptor_data *d, const char *text);                  /*!< Text that waits for an answer on the same line, NULL to send it as any text */
     const char *(*charset)(struct descriptor_data *d, const char *name);          /*!< Changes the character set, unless the name is empty. Returns its name, or NULL if it does not know it. NULL for UTF-8 only */
+    void (*hide)(struct descriptor_data *d, bool hidden);                         /*!< Hides the next line typed, a password, or shows what is typed again. NULL if the protocol does not show it */
     bool terminal;                                                                /*!< Somebody reads it: it has the login screen, stays during a restart, and loses its oldest text if it is too slow */
 } SESSION_HANDLER;
 
@@ -661,6 +662,12 @@ typedef struct descriptor_data
     char *login_old_hash;   /*!< Its hash */
     char *login_new_password; /*!< New password, NULL if none was hashed */
     char *login_new_hash;   /*!< Its hash */
+    char *login_name;       /*!< Name typed with "cn" or "cnd": the next line is its password. NULL if there is none */
+    bool login_dark;        /*!< It was "cnd" */
+    int width;              /*!< Columns of the screen of the client, 0 if not known */
+    int height;             /*!< Its lines */
+    int terminal_colors;    /*!< Sum of the TERMINAL_ values */
+    char *terminal_name;    /*!< Name of the client, NULL if not known */
     int command_count;
     int timeout;
     int host_info;

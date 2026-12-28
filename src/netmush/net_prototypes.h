@@ -63,6 +63,7 @@ extern int bsd_io_output_process(DESC *d);
 /* net_login.c */
 extern void welcome_user(DESC *d);
 extern void parse_connect(const char *msg, char *command, char *user, char *pass);
+extern void read_login(DESC *d, const char *msg, char *command, char *user, char *pass);
 extern void announce_disconnect(dbref player, DESC *d, const char *reason);
 extern int boot_off(dbref player, char *message);
 extern int boot_by_port(int port, int no_god, char *message);
@@ -115,6 +116,7 @@ extern DESC *session_open(int fd, const char *addr, const SESSION_HANDLER *handl
 extern DESC *session_open_from(int fd, const struct sockaddr_in *address, const SESSION_HANDLER *handler, void *data);
 extern int session_site(DESC *d);
 extern void session_prompt(DESC *d, const char *text);
+extern void session_hide(DESC *d, bool hidden);
 extern bool session_command(DESC *d, const char *command);
 extern bool session_run_command(DESC *d, const char *command);
 extern bool session_write(DESC *d, const char *data, size_t len);
@@ -133,6 +135,7 @@ extern int bsd_socket_create(int port);
 /* net_who.c */
 extern int fetch_idle(dbref target, int port_num);
 extern int fetch_connect(dbref target, int port_num);
+extern DESC *fetch_connection(dbref target, int port_num);
 extern void dump_users(DESC *e, char *match, int key);
 extern void dump_info(DESC *call_by);
 extern char *sane_doing(char *arg, char *name);

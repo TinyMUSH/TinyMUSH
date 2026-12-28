@@ -130,6 +130,83 @@ void parse_connect(const char *msg, char *command, char *user, char *pass)
 	*p = '\0';
 }
 
+/**
+ * @brief Read a line of the login screen, as parse_connect(). After "cn <name>", the line is the password
+ */
+void read_login(DESC *d, const char *msg, char *command, char *user, char *pass)
+{
+	if (d->login_name == NULL)
+	{
+		parse_connect(msg, command, user, pass);
+		return;
+	}
+
+	char *password = trim_spaces((char *)msg);
+
+	XSTRCPY(command, d->login_dark ? "cd" : "connect");
+	XSTRCPY(user, d->login_name);
+	XSTRCPY(pass, password);
+	erase_secret(password, strlen(password));
+	XFREE(password);
+}
+
+/**
+ * @brief Start a login whose password comes in the next line, with "cn <name>" or "cnd <name>"
+ *
+ * @param d   Connection
+ * @param msg Line typed. A name can have spaces, with or without quotes
+ * @return false if there is nothing to ask: the login goes on without a password
+ */
+static bool ask_password(DESC *d, const char *msg)
+{
+	char *text = trim_spaces((char *)msg), *name = text + strcspn(text, " \t"), *end = text + strlen(text);
+
+	d->login_dark = name - text == 3;
+
+	while (isspace((unsigned char)*name) || *name == '"')
+	{
+		name++;
+	}
+
+	while (end > name && (isspace((unsigned char)end[-1]) || end[-1] == '"'))
+	{
+		*--end = '\0';
+	}
+
+	if (!*name)
+	{
+		queue_string(d, NULL, "Type \"cn <name>\". The game then asks for your password.\r\n");
+		XFREE(text);
+		return true;
+	}
+
+	d->login_name = XSTRDUP(name, "d->login_name");
+	XFREE(text);
+
+	if (Good_obj(mushconf.guest_char) && string_prefix(d->login_name, mushconf.guest_basename))
+	{
+		return false;
+	}
+
+	session_hide(d, true);
+	session_prompt(d, "Password: ");
+	return true;
+}
+
+/** @brief Tell if a line of the login screen is "cn <name>" or "cnd <name>" */
+static bool is_hidden_login(const char *msg)
+{
+	size_t length = 0;
+
+	while (isspace((unsigned char)*msg))
+	{
+		msg++;
+	}
+
+	length = strcspn(msg, " \t");
+	return (length == 2 && !strncasecmp(msg, "cn", 2)) || (length == 3 && !strncasecmp(msg, "cnd", 3));
+}
+
 static void announce_connattr(DESC *d, dbref player, dbref loc, const char *reason, int num, int attr)
 {
 	dbref aowner, obj, zone;
@@ -614,19 +691,42 @@ int check_connect(DESC *d, char *msg)
 	int aflags, alen, nplayers, reason;
 	DESC *d2;
 	char *p, *lname, *pname;
+	bool asked = d->login_name != NULL;
 	cmdsave = mushstate.debug_cmd;
 	mushstate.debug_cmd = (char *)"< check_connect >";
 	/*
 	 * Hide the password length from SESSION
 	 */
 	d->input_tot -= (strlen(msg) + 1);
+
+	if (asked)
+	{
+		session_hide(d, false);
+	}
+
+	if (asked ? !msg[strspn(msg, " \t")] : is_hidden_login(msg) && ask_password(d, msg))
+	{
+		if (asked)
+		{
+			queue_string(d, NULL, "No password: login canceled.\r\n");
+			XFREE(d->login_name);
+			d->login_name = NULL;
+		}
+
+		XFREE(mushstate.debug_cmd);
+		mushstate.debug_cmd = cmdsave;
+		return 1;
+	}
 	/*
 	 * Crack the command apart
 	 */
 	command = XMALLOC(LBUF_SIZE, "command");
 	user = XMALLOC(LBUF_SIZE, "user");
 	password = XMALLOC(LBUF_SIZE, "password");
-	parse_connect(msg, command, user, password);
+	/* A guest needs no password */
+	read_login(d, (d->login_name && !asked) ? "" : msg, command, user, password);
+	XFREE(d->login_name);
+	d->login_name = NULL;
 
 	if (!strncmp(command, "co", 2) || !strncmp(command, "cd", 2))
 	{
@@ -675,7 +775,11 @@ int check_connect(DESC *d, char *msg)
 			 * Not a player, or wrong password
 			 */
 			queue_rawstring(d, NULL, connect_fail);
-			log_write(LOG_LOGIN | LOG_SECURITY, "CON", "BAD", "[%d/%s] Failed connect to '%s'", d->descriptor, d->addr, user);
+
+			/* Somebody who types "cn <name> <password>", as with "connect", must not have a password in the log */
+			size_t shown = (asked && lookup_player(NOTHING, user, 0) == NOTHING) ? strcspn(user, " ") : strlen(user);
+
+			log_write(LOG_LOGIN | LOG_SECURITY, "CON", "BAD", "[%d/%s] Failed connect to '%.*s%s'", d->descriptor, d->addr, (int)shown, user, user[shown] ? " ***" : "");
 			user[3800] = '\0';
 
 			if (--(d->retries_left) <= 0)

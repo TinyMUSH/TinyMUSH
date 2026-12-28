@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #define MAX_NEGOTIATIONS 64 /*!< Telnet options answered for each connection */
 #define MAX_SUBNEGOTIATION 1024 /*!< Bytes read in a Telnet subnegotiation: without an end, the rest is text */
@@ -37,12 +38,23 @@
 #define DO 0xFD
 #define DONT 0xFE
 #define IAC 0xFF
+#define EOR 0xEF /*!< End of a prompt, for the clients that accept TELNET_END_OF_RECORD */
+#define GO_AHEAD 0xF9 /*!< The same, for the others */
 
 /* Telnet options */
 #define TELNET_BINARY 0
 #define TELNET_ECHO 1
 #define TELNET_SUPPRESS_GO_AHEAD 3
 #define TELNET_LINEMODE 34
+
+#define TELNET_END_OF_RECORD 25 /* RFC 885 */
+#define TELNET_WINDOW_SIZE 31	/* RFC 1073 */
+
+/* Telnet option TERMINAL-TYPE, RFC 1091. Many clients of games give up to three answers: name, terminal, MTTS */
+#define TELNET_TERMINAL_TYPE 24
+#define TERMINAL_IS 0
+#define TERMINAL_SEND 1
+#define MAX_TERMINALS 3
 
 /* Telnet option CHARSET, RFC 2066 */
 #define TELNET_CHARSET 42
@@ -56,7 +68,21 @@
 typedef struct telnet
 {
 	CLIENT_CHARSET charset; /*!< Characters that the client reads */
-	bool charset_offered;  /*!< The option CHARSET is offered before the first text */
+	bool offered;		   /*!< The options are offered before the first text */
+	bool size_asked;	   /*!< So the client gives the size of its screen without another answer */
+	bool terminal_asked;   /*!< The same for its name */
+	bool record_offered;   /*!< The same for the end of a prompt */
+	bool record_accepted;  /*!< Send EOR after a prompt */
+	bool hidden;		   /*!< Do not show what is typed */
+	bool line_wanted;	   /*!< Send the next line even if it is empty */
+	bool echo_accepted;	   /*!< The client does not show what is typed: it does not show the end of the line either */
+	int echo_offers;	   /*!< Answers to ECHO that the client did not send yet */
+	int width;			   /*!< Size of the screen that the game knows */
+	int height;
+	int terminals;		   /*!< Answers to TERMINAL-TYPE */
+	int colors;			   /*!< Sum of the TERMINAL_ values */
+	char name[TERMINAL_NAME_SIZE]; /*!< Name of the client: its first answer */
+	char terminal[TERMINAL_NAME_SIZE]; /*!< Its last answer */
 	bool charset_chosen;   /*!< The client or the player chose them: do not guess */
 	int negotiations;	   /*!< Options that the client asked for */
 	int subnegotiation;	   /*!< Bytes read in a subnegotiation, 0 outside of one */
@@ -115,14 +141,139 @@ static bool choose_charset(CLIENT *c, const char *name, size_t size)
 	return true;
 }
 
+/** @brief Keep a byte of a subnegotiation */
+static void add_option_byte(TELNET *t, char byte)
+{
+	if ((size_t)t->subnegotiation <= sizeof(t->option_data))
+	{
+		t->option_data[t->subnegotiation - 1] = byte;
+	}
+
+	t->subnegotiation = (t->subnegotiation < MAX_SUBNEGOTIATION) ? t->subnegotiation + 1 : 0;
+}
+
+/** @brief Read the size of the screen: two numbers of two bytes */
+static void read_size(CLIENT *c, const unsigned char *data)
+{
+	TELNET *t = (TELNET *)c->state;
+	int width = data[0] << 8 | data[1], height = data[2] << 8 | data[3];
+
+	if (width != t->width || height != t->height)
+	{
+		t->width = width;
+		t->height = height;
+		send_game(c, LINE_SCREEN, "%d %d", width, height);
+	}
+}
+
+/** @brief Ask for the name of the client, then for its next names */
+static void ask_terminal(CLIENT *c)
+{
+	const char request[] = {(char)IAC, (char)SB, TELNET_TERMINAL_TYPE, TERMINAL_SEND, (char)IAC, (char)SE};
+
+	send_command(c, request, sizeof(request));
+}
+
+/** @brief Colors that the name of a terminal promises */
+static int terminal_colors(const char *name)
+{
+	static const struct
+	{
+		const char *text;
+		int colors;
+	} known[] = {{"TRUECOLOR", TERMINAL_ANSI | TERMINAL_256 | TERMINAL_TRUECOLOR}, {"256COLOR", TERMINAL_ANSI | TERMINAL_256}, {"ANSI", TERMINAL_ANSI}, {"XTERM", TERMINAL_ANSI}};
+	int colors = 0;
+
+	for (; *name; name++)
+	{
+		for (size_t i = 0; i < sizeof(known) / sizeof(known[0]); i++)
+		{
+			if (!strncasecmp(name, known[i].text, strlen(known[i].text)))
+			{
+				colors |= known[i].colors;
+			}
+		}
+	}
+
+	return colors;
+}
+
+/** @brief Read a name of the client, and ask for the next one */
+static void read_terminal(CLIENT *c, const char *data, size_t size)
+{
+	TELNET *t = (TELNET *)c->state;
+	char name[TERMINAL_NAME_SIZE] = "";
+
+	/* No answer without a question, and an empty one is the last */
+	if (!t->terminal_asked || t->terminals >= MAX_TERMINALS || size == 0)
+	{
+		return;
+	}
+
+	t->terminals++;
+
+	if (size > 5 && !strncasecmp(data, "MTTS ", 5))
+	{
+		int number = 0;
+
+		for (size_t i = 5; i < size && data[i] >= '0' && data[i] <= '9' && number < 100000; i++)
+		{
+			number = number * 10 + data[i] - '0';
+		}
+
+		t->colors |= number & (TERMINAL_ANSI | TERMINAL_256 | TERMINAL_SCREEN_READER | TERMINAL_TRUECOLOR);
+	}
+	else
+	{
+		for (size_t i = 0; i < size && i < sizeof(name) - 1; i++)
+		{
+			name[i] = (data[i] && strchr(TERMINAL_NAME_CHARACTERS, data[i])) ? data[i] : '_';
+		}
+
+		/* The same one again: there is no other */
+		if (!strcmp(name, t->terminal))
+		{
+			t->terminals = MAX_TERMINALS;
+			return;
+		}
+
+		strcpy(t->terminal, name);
+		t->colors |= terminal_colors(name);
+
+		if (!*t->name)
+		{
+			strcpy(t->name, name);
+		}
+	}
+
+	send_game(c, LINE_TERMINAL, "%d %s", t->colors, t->name);
+
+	if (t->terminals < MAX_TERMINALS)
+	{
+		ask_terminal(c);
+	}
+}
+
 /**
- * @brief Read a Telnet subnegotiation, once it is complete. Only CHARSET means something here
+ * @brief Read a Telnet subnegotiation, once it is complete
  */
 static void read_subnegotiation(CLIENT *c)
 {
 	TELNET *t = (TELNET *)c->state;
 	size_t size = (size_t)t->subnegotiation - 1;
 	const char *data = t->option_data, *end = data + ((size < sizeof(t->option_data)) ? size : sizeof(t->option_data));
+
+	if (end - data == 5 && data[0] == TELNET_WINDOW_SIZE)
+	{
+		read_size(c, (const unsigned char *)data + 1);
+		return;
+	}
+
+	if (end - data >= 2 && data[0] == TELNET_TERMINAL_TYPE && data[1] == TERMINAL_IS)
+	{
+		read_terminal(c, data + 2, (size_t)(end - data) - 2);
+		return;
+	}
 
 	if (!utf8_mode || end - data < 2 || data[0] != TELNET_CHARSET)
 	{
@@ -240,13 +391,18 @@ static const char *negotiation_name(unsigned char command)
 	return (command == DO) ? "DO" : (command == DONT) ? "DONT" : (command == WILL) ? "WILL" : "WONT";
 }
 
+static void send_option(CLIENT *c, unsigned char command, unsigned char option)
+{
+	const char bytes[3] = {(char)IAC, (char)command, (char)option};
+
+	send_command(c, bytes, sizeof(bytes));
+}
+
 /** @brief Answer a negotiation, and write it in the log */
 static void answer(CLIENT *c, unsigned char command, unsigned char option)
 {
-	char reply[3] = {(char)IAC, (char)command, (char)option};
-
 	send_game(c, LINE_LOG, "Server sent %s %d (0x%02X)", negotiation_name(command), option, option);
-	send_command(c, reply, sizeof(reply));
+	send_option(c, command, option);
 }
 
 /**
@@ -256,6 +412,7 @@ static void answer(CLIENT *c, unsigned char command, unsigned char option)
  */
 static void negotiate(CLIENT *c, unsigned char command, unsigned char option)
 {
+	TELNET *t = (TELNET *)c->state;
 	bool charset = option == TELNET_CHARSET && utf8_mode;
 
 	send_game(c, LINE_LOG, "Client sent %s %d (0x%02X)", negotiation_name(command), option, option);
@@ -267,9 +424,50 @@ static void negotiate(CLIENT *c, unsigned char command, unsigned char option)
 
 		send_command(c, request, (int)sizeof(request) - 1);
 	}
+	else if (command == DO && option == TELNET_END_OF_RECORD)
+	{
+		if (!t->record_offered)
+		{
+			t->record_offered = true;
+			answer(c, WILL, option);
+		}
+
+		t->record_accepted = true;
+	}
+	else if (command == DONT && option == TELNET_END_OF_RECORD)
+	{
+		t->record_accepted = false;
+	}
+	else if (command == DO && option == TELNET_ECHO && (t->hidden || t->echo_offers))
+	{
+		/* The answer to MESSAGE_HIDE. It can come after the end of the password */
+		t->echo_offers -= (t->echo_offers > 0);
+		t->echo_accepted = t->hidden;
+	}
 	else if (command == DO && option != TELNET_BINARY && option != TELNET_SUPPRESS_GO_AHEAD)
 	{
 		answer(c, (option == TELNET_LINEMODE) ? WILL : WONT, option);
+	}
+	else if (command == WILL && option == TELNET_WINDOW_SIZE)
+	{
+		if (!t->size_asked)
+		{
+			t->size_asked = true;
+			answer(c, DO, option);
+		}
+	}
+	else if (command == WILL && option == TELNET_TERMINAL_TYPE)
+	{
+		if (!t->terminal_asked)
+		{
+			t->terminal_asked = true;
+			answer(c, DO, option);
+		}
+
+		if (t->terminals == 0)
+		{
+			ask_terminal(c);
+		}
 	}
 	else if (command == WILL)
 	{
@@ -288,7 +486,7 @@ static void negotiate(CLIENT *c, unsigned char command, unsigned char option)
  * - IAC SB ... IAC SE: removed with its content
  * - Other commands: removed
  *
- * Empty lines are ignored. The bytes over 127 are only text in the UTF-8 mode.
+ * Empty lines are ignored, unless the game waits for a password. The bytes over 127 are only text in the UTF-8 mode.
  */
 static void telnet_input(CLIENT *c, const char *data, size_t size)
 {
@@ -324,12 +522,7 @@ static void telnet_input(CLIENT *c, const char *data, size_t size)
 		/* The content of a subnegotiation is not text */
 		if (t->subnegotiation && ch != IAC)
 		{
-			if ((size_t)t->subnegotiation <= sizeof(t->option_data))
-			{
-				t->option_data[t->subnegotiation - 1] = (char)ch;
-			}
-
-			t->subnegotiation = (t->subnegotiation < MAX_SUBNEGOTIATION) ? t->subnegotiation + 1 : 0;
+			add_option_byte(t, (char)ch);
 			continue;
 		}
 
@@ -351,7 +544,7 @@ static void telnet_input(CLIENT *c, const char *data, size_t size)
 			/* A 255 in a subnegotiation. Any other command ends it */
 			if (t->subnegotiation && command == IAC)
 			{
-				t->subnegotiation++;
+				add_option_byte(t, (char)IAC);
 				continue;
 			}
 
@@ -386,8 +579,9 @@ static void telnet_input(CLIENT *c, const char *data, size_t size)
 			*t->line_end = '\0';
 			clean_line(c, t->line, t->line_end == last);
 
-			if (*t->line)
+			if (*t->line || t->line_wanted)
 			{
+				t->line_wanted = false;
 				send_line(c, t->line);
 			}
 
@@ -399,7 +593,7 @@ static void telnet_input(CLIENT *c, const char *data, size_t size)
 
 			t->line_end = remove_character(t->line, t->line_end, &width);
 
-			for (int i = 0; i < width; i++)
+			for (int i = 0; i < width && !t->hidden; i++)
 			{
 				const char *echo = (ch == 0x7F) ? "\b \b" : " \b";
 
@@ -427,16 +621,75 @@ static void telnet_input(CLIENT *c, const char *data, size_t size)
 	}
 }
 
+/** @brief Offer our options, and ask for those of the client that did not come first */
+static void offer_options(CLIENT *c)
+{
+	TELNET *t = (TELNET *)c->state;
+
+	if (utf8_mode)
+	{
+		send_option(c, WILL, TELNET_CHARSET);
+	}
+
+	if (!t->record_offered)
+	{
+		send_option(c, WILL, TELNET_END_OF_RECORD);
+	}
+
+	if (!t->size_asked)
+	{
+		send_option(c, DO, TELNET_WINDOW_SIZE);
+	}
+
+	if (!t->terminal_asked)
+	{
+		send_option(c, DO, TELNET_TERMINAL_TYPE);
+	}
+
+	t->record_offered = t->size_asked = t->terminal_asked = true;
+}
+
+/**
+ * @brief Hide what is typed, or show it again
+ *
+ * The client does not show what is typed when the server says that it does it. A client without Telnet still shows it.
+ */
+static void hide_line(CLIENT *c, bool hidden)
+{
+	TELNET *t = (TELNET *)c->state;
+
+	t->line_wanted = hidden;
+
+	if (hidden == t->hidden)
+	{
+		return;
+	}
+
+	t->hidden = hidden;
+	send_option(c, hidden ? WILL : WONT, TELNET_ECHO);
+
+	if (hidden)
+	{
+		t->echo_offers++;
+	}
+	else if (t->echo_accepted)
+	{
+		send_client(c, "\r\n", 2);
+	}
+
+	t->echo_accepted = false;
+}
+
 /** @brief Send a text of the game to a client, in its character set */
 static void telnet_text(CLIENT *c, const char *text)
 {
 	TELNET *t = (TELNET *)c->state;
 
 	/* Not before: without an answer of the game, a client must not think that it is in */
-	if (utf8_mode && !t->charset_offered)
+	if (!t->offered)
 	{
-		t->charset_offered = true;
-		send_command(c, "\377\373\052", 3); /* IAC WILL CHARSET */
+		t->offered = true;
+		offer_options(c);
 	}
 
 	/* In the legacy mode, the bytes go as they are */
@@ -463,8 +716,14 @@ static void telnet_message(CLIENT *c, char type, const char *content)
 	}
 	else if (type == MESSAGE_PROMPT)
 	{
-		/* GO AHEAD: some clients only show a line without end after it */
-		send_command(c, "\377\371", 2);
+		/* Some clients only show a line without end after it */
+		const char end[] = {(char)IAC, (char)(t->record_accepted ? EOR : GO_AHEAD)};
+
+		send_command(c, end, sizeof(end));
+	}
+	else if (type == MESSAGE_HIDE)
+	{
+		hide_line(c, *content == '1');
 	}
 }
 

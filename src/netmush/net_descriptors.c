@@ -509,6 +509,17 @@ void do_command(DESC *d, char *command, int first)
 	}
 
 	/*
+	 * After "cn <name>", the line is a password, even if it is also a command.
+	 */
+	if (d->login_name != NULL)
+	{
+		XFREE(mushstate.debug_cmd);
+		mushstate.debug_cmd = cmdsave;
+		check_connect(d, command);
+		return;
+	}
+
+	/*
 	 * Login screen (logged-out) command processing.
 	 */
 	/*
@@ -682,7 +693,7 @@ void process_commands(void)
 
 				if (mushconf.log_options & LOG_KBCOMMANDS)
 				{
-					char *text = (d->flags & DS_CONNECTED) ? log_command_text(t->cmd) : log_login_text(t->cmd);
+					char *text = (d->flags & DS_CONNECTED) ? log_command_text(t->cmd) : d->login_name ? XSTRDUP("***", "text") : log_login_text(t->cmd);
 
 					log_write(LOG_KBCOMMANDS, "CMD", "KBRD", "[%d/%s] Cmd: %s", d->descriptor, d->addr, text);
 					XFREE(text);
