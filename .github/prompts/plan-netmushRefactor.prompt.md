@@ -60,7 +60,7 @@ Updated on December 27, 2026, after v4.0.0.1208.
 | 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
 | `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change | only when there is a need |
 | Legacy and UTF-8 modes, with the character set named in the database | later |
-| Native Windows version | later |
+| Native Windows version | dropped after a trial that passed the tests: the softcode was about three times slower than on Linux. On Windows, use WSL2 |
 
 ## Step 1: the files that mix several roles
 

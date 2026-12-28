@@ -8348,9 +8348,11 @@ def test_password_changes(new_server, checks):
         done = threading.Event()
 
         def wait():
-            for client in clients:
-                client.read_until(last)
-            done.set()
+            try:
+                for client in clients:
+                    client.read_until(last, TIMEOUT + 3 * count * one)
+            finally:
+                done.set()
 
         thread = threading.Thread(target=wait)
         thread.start()
