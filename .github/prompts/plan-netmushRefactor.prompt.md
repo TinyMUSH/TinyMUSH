@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1261.
+Updated on December 28, 2026, after v4.0.0.1267.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -502,7 +502,7 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
    - `connect` does not change: old clients and their scripts send it, and `connect guest` has no password.
    - New command `cn <name>` on the login screen: the server asks for the password, and hides it (ECHO). `cnd <name>` does the same and connects dark, for wizards, as `cd` does today. After a `@restart`, the line that comes is still a password.
    - Later: compression with `zlib` (MCCP2), description of the game (MSSP), data for the game clients (GMCP), TLS.
-4. **`mush-ssh`: done**, waits for its merge. With `libssh` 0.10 or newer, optional in the build
+4. **`mush-ssh`: done** (v4.0.0.1267). With `libssh` 0.10 or newer, optional in the build
    - Key of the server made at the first start, only for its owner.
    - Login screen, echo, erasing by character, hidden passwords, width of the screen.
    - `ssh Name@game` with a password, checked by the thread of the logins, with the limits of today.

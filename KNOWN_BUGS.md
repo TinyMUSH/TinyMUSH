@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 28, 2026, for v4.0.0.1261.
+Last review: December 28, 2026, for v4.0.0.1267.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,13 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1267
+- **The players can connect with SSH**, which encrypts their passwords and what they do. It is off by default: set `ssh_port` to a port, then restart the game. The new program `mush-ssh` carries these connections. See [INSTALL.md](INSTALL.md#ssh).
+- `ssh <name>@<game>` logs in directly with the password of the player. The names `guest` and `new` lead to the login screen. SSH only gives access to the game: no shell, no files, no tunnels.
+- The build needs `libssh` 0.10 or newer for it: `libssh-dev` on Debian and Ubuntu, `libssh` with Homebrew. Without it, the server is built without SSH.
+- The `WHO` of the wizards shows an `S` for these connections, and `terminfo()` has the word `ssh`.
+- Keep `db/ssh_host_key` when you move a game, and keep it secret. If it changes, the SSH clients of your players warn them.
 
 ### v4.0.0.1261
 - **Logins with a hidden password:** `cn <name>` on the login screen asks for the password on the next line, and the client does not show it. `cnd <name>` does the same and connects dark, for wizards. `connect`, `cd` and `create` do not change. If the login screen of your game has its own file, add a line about `cn` there.
