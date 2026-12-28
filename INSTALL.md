@@ -19,7 +19,7 @@
 On Ubuntu or Debian:
 
 ```bash
-sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev
+sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev
 
 git clone https://github.com/TinyMUSH/TinyMUSH.git
 cd TinyMUSH
@@ -37,7 +37,7 @@ The game listens on port **6250**. The password of God (#1) is **potrzebie**: [c
 ### Ubuntu and Debian
 
 ```bash
-sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev
+sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev
 ```
 
 ### macOS (Homebrew)
@@ -53,6 +53,7 @@ There is no native version for Windows. Install [WSL2](https://learn.microsoft.c
 ### Optional Tools
 
 - `libssh`, 0.10 or newer, is only needed for [SSH](#ssh). Without it, the players use Telnet.
+- `libsqlite3`, 3.37 or newer, is only needed for [SQL](#sql). macOS already has it.
 - `ccache` makes the next builds faster. It is used if it is installed.
 - `ninja-build` builds faster than Make: add `-G Ninja` to the first `cmake` command.
 
@@ -153,6 +154,8 @@ Add options to the first `cmake` command, for example `-DTINYMUSH_USE_LTO=OFF`.
 | `TINYMUSH_BACKUP_CONFIGS` | `ON` | Backup configs before upgrading |
 | `USE_LMDB` | `ON` | Keep the database in LMDB |
 | `USE_GDBM` | `OFF` | Keep the database in GDBM. Set `USE_LMDB` to `OFF` too |
+| `USE_SSH` | `ON` | Build `netmush-ssh`, if `libssh` is there |
+| `USE_SQLITE` | `ON` | Build `netmush-sqlite`, if SQLite is there |
 
 With `TINYMUSH_NATIVE`, build on the computer that runs the game, or on the same model of processor: the server may not run on another one.
 
@@ -190,6 +193,7 @@ Modules are enabled/disabled in `modules.cmake`:
 add_subdirectory(src/modules/mail)
 add_subdirectory(src/modules/comsys)
 add_subdirectory(src/modules/api)
+add_subdirectory(src/modules/sql)
 #add_subdirectory(src/modules/skeleton)
 ```
 
@@ -207,7 +211,7 @@ module mail
 module comsys
 ```
 
-The [api module](src/modules/api/README.md) is compiled but not loaded by default. It lets local programs use the game without Telnet.
+The [api module](src/modules/api/README.md) is compiled but not loaded by default. It lets local programs use the game without Telnet. So is the module for [SQL](#sql).
 
 See [docs/Code/MODULES_DEVELOPMENT.md](docs/Code/MODULES_DEVELOPMENT.md) for module development.
 
@@ -292,6 +296,20 @@ The game keeps the key of its SSH server, made at the first start, in `db/ssh_ho
 ```bash
 grep "of the server: SHA256" logs/netmush.log
 ```
+
+## SQL
+
+The softcode can use a SQL database, with `@sql`, `sql()` and others: for example to share data with a web site. The database is SQLite, a file next to the database of the game: there is no server to install.
+
+1. Install `libsqlite3-dev` ([prerequisites](#prerequisites)) before you build. CMake then says `SQL: netmush-sqlite`, and the installation has the program `netmush-sqlite`.
+2. Add the line `module sql` to `configs/netmush.conf`, then `@restart`. An old configuration with `module db_sql` works too.
+3. Only #1 can use it. To let a player or an object do it: `@power <object>=use_sql`. This gives access to **all** the SQL data.
+
+- The database is `db/netmush.sqlite`. The parameter `sql_database` changes its name. If you already have a file, give it this name while the game is stopped.
+- A long query does not stop the game: see `help @sql`, `help sql()`, `help sqltrigger()`, `wizhelp sql_wait` and `wizhelp sql_timeout`.
+- Another program of the same computer can use the file at the same time. It must not keep it locked: the queries of the game fail meanwhile.
+- `@backup` has this file. To restore it, stop the game, remove `db/netmush.sqlite`, `db/netmush.sqlite-wal` and `db/netmush.sqlite-shm`, then copy the one of the backup to `db/`. To copy the file by yourself while the game runs, use `sqlite3 db/netmush.sqlite ".backup copy.sqlite"`: a simple copy can miss the last changes.
+- PostgreSQL and MySQL are not available yet.
 
 ## IPv6
 
@@ -444,6 +462,7 @@ game/
 ├── netmush-ssh             The same for SSH, if libssh was there
 ├── netmush-dns             Names of the hosts: the server starts it
 ├── netmush-password        Hashes of the passwords: the server starts it
+├── netmush-sqlite          SQL database, if SQLite was there: the module sql starts it
 ├── netmush.pid             Process ID file
 ├── backups/                Database backups
 ├── configs/                Configuration files

@@ -81,6 +81,23 @@
 #define VALUE_NEW_HASH "new_hash"
 #define VALUE_DONE "done" /*!< The answer is complete */
 
+/* Values for the slaves of SQL. The two kinds of requests have their connection to the database: a long one does not delay the others */
+#define VALUE_SQL_DATABASE "sql_database" /*!< To the slave: name of the database. For SQLite, the path of its file */
+#define VALUE_SQL_QUICK "sql_quick"		  /*!< "number milliseconds query": the game waits for this one. Canceled after this time */
+#define VALUE_SQL_LONG "sql_long"		  /*!< The same, for a query that can take time */
+#define VALUE_SQL_RESULT "sql_result"	  /*!< To the game: "number status touched rows", the number of the request, a status below, the rows that it changed, and the result, or the text of the error */
+
+/* Status of a result */
+#define SQL_DONE 'D'
+#define SQL_CUT 'C'	  /*!< Done, but its result is too long: its end is missing */
+#define SQL_LATE 'L'  /*!< Canceled after its time */
+#define SQL_ERROR 'E' /*!< The database refused it */
+
+/* A result has SQL_ROW before each row, and for each of its fields SQL_NULL, or SQL_FIELD with "length:text" */
+#define SQL_ROW 'R'
+#define SQL_FIELD 'F'
+#define SQL_NULL 'N'
+
 #define MAX_VALUE 65536 /*!< A longer value is dropped */
 
 /* Connection of a player, to the game */

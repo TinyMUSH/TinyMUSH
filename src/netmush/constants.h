@@ -1546,7 +1546,8 @@
 #define POW_LINKVAR 0x00000002    /*!< Can link an exit to "variable" */
 #define POW_LINKTOANY 0x00000004  /*!< Can link to any object */
 #define POW_OPENANYLOC 0x00000008 /*!< Can open from anywhere */
-#define POW_USE_MODULE 0x00000010 /*!< Can use MODULE queries directly */
+#define POW_USE_MODULE 0x00000010 /*!< use_sql: can use the module sql */
+#define OLD_USE_SQL "use_module"  /*!< Name of this power from TinyMUSH 4.0 alpha to v4.0.0.1294 */
 #define POW_LINKHOME 0x00000020   /*!< Can link object to any home */
 #define POW_CLOAK 0x00000040      /*!< Can vanish from sight via DARK */
 

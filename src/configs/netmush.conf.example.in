@@ -26,6 +26,10 @@ module		comsys
 # api_socket		netmush.sock
 # api_max_sessions	16
 #
+# -- SQL database for the softcode, in db/netmush.sqlite: see INSTALL.md.
+#
+# module		sql
+#
 # -- Other basic defaults
 #
 port		6250

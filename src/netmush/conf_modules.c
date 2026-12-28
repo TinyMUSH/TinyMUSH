@@ -59,6 +59,12 @@ CF_Result cf_module(int *vp, char *modname, long extra, dbref player, char *cmd)
 		return CF_Failure;
 	}
 
+	/* Its name before TinyMUSH 4 */
+	if (strcmp(name, "db_sql") == 0)
+	{
+		name = "sql";
+	}
+
 	for (iter = mushstate.modules_list; iter != NULL; iter = iter->next)
 	{
 		if (strcmp(iter->modname, name) == 0)

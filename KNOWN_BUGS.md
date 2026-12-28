@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 28, 2026, for v4.0.0.1294.
+Last review: December 28, 2026, for v4.0.0.1303.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,15 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1303
+- **SQL is back for the softcode**, with `@sql` and `sql()`. The database is SQLite, a file next to the one of the game. It is off by default: see [INSTALL.md](INSTALL.md#sql) to build it and to add `module sql` to the configuration. An old configuration with `module db_sql` loads it too.
+- A long query does not stop the game. The result of `@sql` comes when it is ready, and `sql()` waits for 200 milliseconds at most in a command, then returns `#-1`. The new parameters `sql_wait` and `sql_timeout` change these times.
+- Against the module of TinyMUSH 3: `@sql` shows all the fields, and `NULL` only where there is no value. `sqldisconnect()` has its right name, and disconnects.
+- The power to use SQL is called `use_sql` again. `use_module` still works. An older TinyMUSH 4 refuses a flatfile that has the new name.
+- New for the queries that take time: `sqltrigger()` and `@sql/trigger` trigger an attribute with the result, `sqlsemaphore()` and `@sql/semaphore` write it in an attribute, then notify a semaphore. `sqlescape()` protects a text in a query. **If your game has a `@function` with one of these names, the one of the server now replaces it.**
+- `@backup` has the SQL database.
+- A module can have its own slave, a program next to the server for what takes time: see the [guide of the modules](docs/Code/MODULES_DEVELOPMENT.md#slaves-what-takes-time).
 
 ### v4.0.0.1294
 - **The game accepts IPv6**, on the same ports, for Telnet and SSH. The new games have it. In a game that exists, add `ipv6 yes` to the configuration, then stop the game and start it again. **Look at your site rules first: those for IPv4 addresses do not stop IPv6.** See `wizhelp ipv6`.
@@ -604,4 +613,3 @@ The source files have the names that they had then.
 ## Test Coverage Notes
 - The regression tests in `scripts/regression/` and the server tests in `scripts/server_tests.py` pass. GitHub runs them for each pull request with AddressSanitizer, GDBM and Release builds.
 - `regparse()` and `regparsei()` with capture groups are not in the regression configs, because of the parentheses in the config format. They work in the game.
-- The `db_sql` module has no test.

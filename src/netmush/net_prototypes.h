@@ -116,6 +116,7 @@ extern void slaves_update(void);
 extern void slaves_prepare(fd_set *input_set);
 extern void slaves_dispatch(fd_set *input_set);
 extern void slaves_leave(void);
+extern char *slave_file(const char *name);
 extern void slaves_save(FILE *f);
 extern void slaves_load(FILE *f);
 extern void slave_resume(DESC *d);

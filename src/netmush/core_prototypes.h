@@ -63,6 +63,7 @@ extern char **add_array(char **b, char *s, int *i);
 extern char *mktimestamp(void);
 extern void do_backup_mush(dbref player, dbref cause, int key);
 extern int backup_mush(dbref player, dbref cause, int key);
+extern int backup_run(const char *command);
 extern void fork_and_backup(void);
 extern int copy_file(char *src, char *dst, int flag);
 

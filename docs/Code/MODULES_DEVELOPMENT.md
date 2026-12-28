@@ -302,6 +302,8 @@ void mod_<name>_db_read_flatfile(FILE *f);      /* Import */
 
 `dbconvert` does not call `init()` nor `cleanup_startup()`: call `register_dbtype()` in these four functions as well.
 
+If the module has a file of another kind, `char *mod_<name>_backup(const char *directory, bool *failed)` writes a copy of it in this directory for `@backup`, and returns its path from `XASPRINTF()`, or NULL. It can run a program with `backup_run()`. The process can be another one than the game: a slave cannot help.
+
 `mod_<name>_cache_put_notify(UDB_DATA key, unsigned int type)` and `mod_<name>_cache_del_notify(UDB_DATA key, unsigned int type)` tell a module that an attribute was written or deleted.
 
 ## Calls Between Modules
@@ -494,7 +496,7 @@ void slave_restart(int which);
 |----------|--------|
 | `slave_add()` | Adds the slave of the module. Call it in `mod_<name>_cleanup_startup()`. Returns its number for the other functions, or -1 if its name is not valid or is taken. |
 | `slave_send()` | Sends a value: a name and a text of 64 KiB at most. Returns false if the slave does not run. Send one request, then wait for its answer before the next one: a slave that does not read fast enough is stopped. |
-| `slave_wait()` | Waits for a message, and uses it. **The whole game waits too**: only use it with a short time, for a function that must give its answer at once. A long value comes in many messages: call it again until you have the answer, or until the time is over. |
+| `slave_wait()` | Waits for a message, and uses it. **The whole game waits too**: only use it with a short time, for a function that must give its answer at once. A long value comes in many messages: call it again until you have the answer, or until the time is over. `mushstate.slave_waited` has the microseconds that the current command already waited: limit their sum. |
 | `slave_stop()` | Stops it until `slave_restart()`. |
 | `slave_restart()` | Stops it, and starts a new one. |
 
@@ -539,5 +541,4 @@ If the module does not load, `game/logs/netmush.log` gives the reason in a line 
 | [mail](../../src/modules/mail/) | Commands with switches, prefix commands, number keys, a data file |
 | [comsys](../../src/modules/comsys/) | `process_command()`, string keys, connection hooks, a data file |
 | [api](../../src/modules/api/README.md) | Sockets and sessions |
-
-The `db_sql` module is not compatible with TinyMUSH 4.
+| [sql](../../src/modules/sql/README.md) | A slave, functions with separators |

@@ -50,6 +50,7 @@ extern void fill_columns(char *buff, char **bufc, const char *fillchars, int lim
 extern void arr2list(char **arr, int alen, char *list, char **bufc, const Delim *sep);
 extern int list2ansi(ColorState *arr, ColorState *prior_state, int maxlen, char *list, const Delim *sep);
 extern dbref match_thing(dbref player, char *name);
+extern bool check_command(dbref player, char *name, char *buff, char **bufc, char *cargs[], int ncargs);
 extern bool fn_range_check(const char *fname, int nfargs, int minargs, int maxargs, char *result, char **bufc);
 extern int delim_check(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs, int sep_arg, Delim *sep, int dflags);
 extern bool xlate(char *arg);

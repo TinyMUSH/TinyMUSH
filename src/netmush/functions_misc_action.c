@@ -45,7 +45,7 @@ static void (*handler_fun_command_two_args)(dbref, dbref, int, char *, char *);
  * @return false User is not allowed to used the command
  */
 
-static bool check_command(dbref player, char *name, char *buff, char **bufc, char *cargs[], int ncargs)
+bool check_command(dbref player, char *name, char *buff, char **bufc, char *cargs[], int ncargs)
 {
 	CMDENT *cmdp;
 
