@@ -631,7 +631,7 @@ netmush + module sql ── control connection ──> netmush-sqlite, netmush-p
 
 ### Work, in this order
 
-1. **Slaves for the modules**, with no visible change
+1. **Slaves for the modules** (done), with no visible change
    - `net_slaves.c` accepts the slaves of the modules, and lets a module start, stop and wait for its own.
    - Test with a small module and a false slave. Describe it in the guide of the modules.
 2. **SQLite and the common part**

@@ -798,6 +798,22 @@ typedef struct match_state
  * Modules and related things.
  *
  */
+/**
+ * @brief Slave of a module: a program next to the server, for what would stop the game. See slave_add()
+ *
+ * Without a function, use NULL.
+ */
+typedef struct module_slave
+{
+    const char *name;                                     /*!< Its file: "netmush-" and a name */
+    const char *unit;                                     /*!< What work() counts, for "@list slaves". NULL for "requests" */
+    int (*work)(void);                                    /*!< Number of requests that wait */
+    char *(*setting)(const char *name);                   /*!< Text of a setting that it asks, from XSTRDUP(), or NULL if it cannot have it */
+    void (*answer)(const char *name, const char *value);  /*!< It sent this value */
+    void (*ready)(void);                                  /*!< It started, and can take requests */
+    void (*stopped)(void);                                /*!< It stopped: the answers that did not come will never come */
+} MODULE_SLAVE;
+
 typedef struct module_version_info
 {
     char *version;

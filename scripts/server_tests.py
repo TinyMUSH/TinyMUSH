@@ -49,6 +49,7 @@ Tests:
     slowclient   a client that does not read its output
     otherslaves  netmush-dns and netmush-password: restarts, crashes, without them
     frozenslaves  slaves that run, but do not answer
+    moduleslave  a module that adds its own slave
     slavemessages  random messages between the game and its programs
     backspace    the two codes that erase a character
     twoconnections  commands of the login screen, with two connections
@@ -3104,6 +3105,193 @@ def test_other_slaves(new_server, checks):
     game, program = server.pid(), slave_process(server, names[0])
     os.kill(game, signal.SIGKILL)
     checks.check("game killed: stopped", wait_for(lambda: not is_running(program)))
+
+
+# A module with a slave, without the headers of the server: MODULE_SLAVE and the functions are those of typedefs.h and net_prototypes.h
+SLAVE_MODULE = r"""
+    #include <stdbool.h>
+    #include <stdio.h>
+    #include <string.h>
+    typedef struct
+    {
+        const char *name, *unit;
+        int (*work)(void);
+        char *(*setting)(const char *name);
+        void (*answer)(const char *name, const char *value);
+        void (*ready)(void);
+        void (*stopped)(void);
+    } MODULE_SLAVE;
+    extern int slave_add(const MODULE_SLAVE *module);
+    extern void slave_stop(int which);
+    extern void slave_restart(int which);
+    extern bool slave_runs(int which);
+    extern bool slave_send(int which, const char *name, const char *value);
+    extern bool slave_wait(int which, int milliseconds);
+    extern void raw_notify(int player, const char *format, ...);
+    extern char *__xstrdup(const char *s, const char *file, int line, const char *function, const char *var);
+    static int slave = -1, waiting = 0, starts = 0, stops = 0;
+    static char last[8192] = "";
+    static int work(void) { return waiting; }
+    static char *setting(const char *name) { return strcmp(name, "color") ? NULL : __xstrdup("blue", __FILE__, __LINE__, __func__, "setting"); }
+    static void ready(void) { starts++; }
+    static void stopped(void) { stops++; waiting = 0; }
+    static void answer(const char *name, const char *value)
+    {
+        if (strcmp(name, "echo")) return;
+        waiting--;
+        snprintf(last, sizeof(last), "%s", value);
+    }
+    static const MODULE_SLAVE description = {"netmush-example", "texts", work, setting, answer, ready, stopped};
+    static const MODULE_SLAVE wrong[] = {{.name = "netmush-dns"}, {.name = "example"}, {.name = "netmush-"}, {.name = "netmush-../x"}, {.name = "netmush-Example"}, {.name = NULL}};
+    void mod_example_cleanup_startup(void) { slave = slave_add(&description); }
+    int mod_example_process_no_match(int player, int cause, int interactive, char *evaluated, char *command, char *args[], int count)
+    {
+        char text[8192] = "";
+        int time = 0;
+        if (sscanf(command, "exwait %d %8000[^\n]", &time, text) == 2)
+        {
+            bool sent = slave_send(slave, "echo", text);
+            int turns = 0;
+            waiting += sent;
+            *last = 0;
+            while (sent && waiting && slave_wait(slave, time)) turns++;
+            raw_notify(player, "waited <%s> left %d turns %s", last, waiting, turns ? "some" : "none");
+        }
+        else if (!strcmp(command, "exlast")) raw_notify(player, "last <%s> starts %d stops %d runs %d", last, starts, stops, slave_runs(slave));
+        else if (!strcmp(command, "exstop")) slave_stop(slave);
+        else if (!strcmp(command, "exstart")) slave_restart(slave);
+        else if (!strcmp(command, "exwrong")) for (int i = 0; i < 6; i++) raw_notify(player, "wrong %d", slave_add(&wrong[i]));
+        else return 0;
+        return 1;
+    }"""
+
+# Its slave: gives back each "echo", after some seconds for "slow", never for "lost". Stops for "crash"
+EXAMPLE_SLAVE = """#!{python} -I
+import socket, sys, time
+control = socket.socket(fileno=3)
+
+def read():
+    data = b""
+    while len(data) < 256:
+        part = control.recv(256 - len(data))
+        if not part:
+            sys.exit()
+        data += part
+    return data[:1], data[1:].rstrip(b"\\0")
+
+def send(kind, text):
+    control.sendall((kind + text).ljust(256, b"\\0"))
+
+def value(name, text):
+    room = 254 - len(name) - 1
+    while len(text) > room:
+        send(b"+", name + b" " + text[:room])
+        text = text[room:]
+    send(b"=", name + b" " + text)
+
+# A slow start: the first requests come before the settings
+time.sleep(0.5)
+settings, early = [], []
+send(b"?", b"color")
+send(b"?", b"ssh_host_key")
+kept = b""
+while True:
+    kind, message = early.pop(0) if early and len(settings) == 2 else read()
+    if len(settings) < 2 and message.startswith(b"echo "):
+        early.append((kind, message))
+        continue
+    if kind == b"!":
+        settings.append(b"no " + message)
+        continue
+    name, _, text = message.partition(b" ")
+    kept += text
+    if kind == b"+":
+        continue
+    text, kept = kept, b""
+    if name == b"ping":
+        value(b"pong", text)
+    elif name == b"color":
+        settings.append(text)
+    elif name == b"echo":
+        if text == b"settings":
+            text = b", ".join(settings)
+        elif text == b"crash":
+            sys.exit()
+        elif text == b"lost":
+            continue
+        elif text == b"slow":
+            time.sleep(1.5)
+        value(b"echo", text)
+"""
+
+
+def test_module_slave(new_server, checks):
+    """A module adds its own slave."""
+    server = new_server("main", start=False)
+    compiler = shutil.which("cc") or shutil.which("gcc")
+
+    if not compiler:
+        return
+
+    source, library = os.path.join(server.dir, "example.c"), os.path.join(server.dir, "modules", "libexample.so")
+    write_file(source, SLAVE_MODULE)
+    subprocess.run([compiler, "-shared", "-fPIC", "-o", library, source, *(["-undefined", "dynamic_lookup"] if sys.platform == "darwin" else [])], check=True)
+    path = os.path.join(server.dir, "netmush-example")
+    write_file(path, EXAMPLE_SLAVE.replace("{python}", sys.executable))
+    os.chmod(path, 0o755)
+    write_file(server.config, read_file(server.config) + "\nmodule example\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+
+    def state():
+        return client.run("think <[slaves(example)]>")
+
+    def is_ready():
+        return "<running " in state()
+
+    checks.check("started", wait_for(is_ready))
+    checks.check("in the list", "netmush-example" in client.run("think slaves()") and re.search(r"netmush-example +running .* 0 texts\r\n", client.run("@list slaves")), client.run("@list slaves"))
+    found = client.run("exwait 5000 settings")
+    checks.check("its settings, not those of the others", "waited <blue, no ssh_host_key> left 0" in found, found)
+    text = "".join(f"{number}," for number in range(1500))
+    checks.check("a long text", f"waited <{text}> left 0" in client.run(f"exwait 5000 {text}"))
+
+    # An answer that does not come in time comes later, in the main loop
+    start = time.time()
+    found = client.run("exwait 200 slow")
+    checks.check("limited wait", "waited <> left 1 turns none" in found and time.time() - start < 1.2, f"{found} {time.time() - start}")
+    checks.check("work", " 1 texts" in client.run("@list slaves"))
+    checks.check("answer that comes later", wait_for(lambda: "last <slow>" in client.run("exlast")) and " 0 texts" in client.run("@list slaves"))
+
+    # The names that it cannot take
+    checks.check("names refused", client.run("exwrong").count("wrong -1") == 6 and client.run("think words(slaves())").startswith("5"))
+
+    # Stopped by its module, by itself, or because it hangs
+    client.run("exstop")
+    checks.check("stopped", "<off 0 " in state() and "waited <> left 0 turns none" in client.run("exwait 1000 text"), state())
+    time.sleep(1.5)
+    checks.check("not started again", "<off 0 " in state())
+    client.run("exstart")
+    checks.check("started again", wait_for(is_ready) and "waited <text>" in client.run("exwait 5000 text"))
+    start = time.time()
+    found = client.run("exwait 20000 crash")
+    checks.check("crash during a wait", "waited <> left 0" in found and time.time() - start < 10, found)
+    checks.check("new one after a crash", wait_for(is_ready) and "starts 3 stops 2 runs 1" in client.run("exlast"), client.run("exlast"))
+
+    # @restart and a crash of the game start new ones
+    for name, act in (("@restart", lambda: client.send("@restart")), ("crash of the game", lambda: os.kill(server.pid(), signal.SIGSEGV))):
+        before = slave_process(server, "netmush-example")
+        act()
+        client.read_until(b"Restart finished.")
+        checks.check(name, wait_for(is_ready) and "waited <again>" in client.run("exwait 5000 again") and wait_for(lambda before=before: not is_running(before)))
+
+    os.rename(path, path + ".old")
+    client.run("exstart")
+    checks.check("missing", wait_for(lambda: "<missing 0 " in state()), state())
+    last = server.pid()
+    os.kill(last, signal.SIGKILL)
+    wait_for(lambda: not is_running(last))
+    server.kill()
 
 
 def test_frozen_slaves(new_server, checks):
@@ -10616,6 +10804,7 @@ TESTS = {
     "slowclient": test_slow_client,
     "otherslaves": test_other_slaves,
     "frozenslaves": test_frozen_slaves,
+    "moduleslave": test_module_slave,
     "slavemessages": test_slave_messages,
     "backspace": test_backspace,
     "twoconnections": test_two_connections,

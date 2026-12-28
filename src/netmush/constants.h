@@ -1324,6 +1324,7 @@
  */
 #define BACKUP_VERSION 2 /*!< Of netmush.backup, the description of a backup. 2 has the server and the game */
 #define IPV4_START 12    /*!< Place of an IPv4 address in the IPv6 one that has it: see net_address.c */
+#define MODULE_SLAVES 8  /*!< Most slaves that the modules can add: see slave_add() */
 #define SHA256_SIZE 65   /*!< Room for a SHA-256 checksum in hexadecimal */
 /**
  * Max offset for PCRE
