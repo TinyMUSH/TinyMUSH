@@ -34,7 +34,8 @@ void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	char *l_fill = NULL, *r_fill = NULL, *bb_p = NULL, *sl = NULL, *el = NULL, *sw = NULL, *ew = NULL, *buf = NULL;
 	ColorState sl_ansi_state = color_normal, el_ansi_state = color_normal, sw_ansi_state = color_normal, ew_ansi_state = color_normal;
 	int sl_pos = 0;
-	int el_pos = 0, sw_pos = 0, ew_pos = 0, width = 0, just = 0, nleft = 0, max = 0, lead_chrs = 0;
+	int el_pos = 0, sw_pos = 0, ew_pos = 0, width = 0, just = 0, nleft = 0, lead_chrs = 0, columns = 0;
+	size_t size = 0;
 
 	just = Func_Mask(JUST_TYPE);
 
@@ -88,7 +89,7 @@ void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref c
 		 */
 		for (sw = ew, sw_ansi_state = ew_ansi_state, sw_pos = ew_pos; *sw; ++sw)
 		{
-			switch (*sw)
+			switch (utf8_size(sw) > 1 ? 'x' : *sw)
 			{
 			case C_ANSI_ESC:
 			{
@@ -161,14 +162,16 @@ void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref c
 			/*
 			 * Locate the next end-of-word (EW)
 			 */
-			for (ew = sw, ew_ansi_state = sw_ansi_state, ew_pos = sw_pos; *ew; ++ew)
+			for (ew = sw, ew_ansi_state = sw_ansi_state, ew_pos = sw_pos; *ew; ew += size)
 			{
-				switch (*ew)
+				size = utf8_size(ew);
+
+				switch (size > 1 ? 'x' : *ew)
 				{
 				case C_ANSI_ESC:
 				{
 					consume_ansi_sequence_state(&ew, &ew_ansi_state);
-					--ew;
+					size = 0;
 					continue;
 				}
 
@@ -188,12 +191,14 @@ void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref c
 					/*
 					 * Break up long words
 					 */
-					if (ew_pos - sw_pos == width)
+					columns = utf8_width_in(ew, size, width);
+
+					if (ew_pos - sw_pos + columns > width)
 					{
 						break;
 					}
 
-					++ew_pos;
+					ew_pos += columns;
 					continue;
 				}
 
@@ -260,11 +265,7 @@ void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref c
 
 			if (nleft > 0)
 			{
-				max = LBUF_SIZE - 1 - (*bufc - buff);
-				nleft = (nleft > max) ? max : nleft;
-				XMEMSET(*bufc, ' ', nleft);
-				*bufc += nleft;
-				**bufc = '\0';
+				fill_columns(buff, bufc, NULL, 0, nleft);
 			}
 		}
 		else if (just == JUST_CENTER)
@@ -273,11 +274,7 @@ void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref c
 
 			if (lead_chrs > 0)
 			{
-				max = LBUF_SIZE - 1 - (*bufc - buff);
-				lead_chrs = (lead_chrs > max) ? max : lead_chrs;
-				XMEMSET(*bufc, ' ', lead_chrs);
-				*bufc += lead_chrs;
-				**bufc = '\0';
+				fill_columns(buff, bufc, NULL, 0, lead_chrs);
 			}
 		}
 
@@ -307,11 +304,7 @@ void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref c
 
 			if (nleft > 0)
 			{
-				max = LBUF_SIZE - 1 - (*bufc - buff);
-				nleft = (nleft > max) ? max : nleft;
-				XMEMSET(*bufc, ' ', nleft);
-				*bufc += nleft;
-				**bufc = '\0';
+				fill_columns(buff, bufc, NULL, 0, nleft);
 			}
 		}
 		else if (just == JUST_CENTER)
@@ -320,11 +313,7 @@ void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref c
 
 			if (nleft > 0)
 			{
-				max = LBUF_SIZE - 1 - (*bufc - buff);
-				nleft = (nleft > max) ? max : nleft;
-				XMEMSET(*bufc, ' ', nleft);
-				*bufc += nleft;
-				**bufc = '\0';
+				fill_columns(buff, bufc, NULL, 0, nleft);
 			}
 		}
 

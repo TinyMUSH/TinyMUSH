@@ -26,6 +26,7 @@ extern int mushcode_to_sgr(int ch);
 /* ansi_sequence.c */
 extern char *ansi_strip_ansi(const char *str);
 extern int ansi_strip_ansi_len(const char *s);
+extern int ansi_strip_ansi_columns(const char *str);
 extern int ansi_map_states_colorstate(const char *s, ColorState **states, char **stripped);
 extern void skip_esccode(char **s);
 extern char *translate_string_ansi(const char *str, int type);

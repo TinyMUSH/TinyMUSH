@@ -100,6 +100,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -2132,17 +2133,29 @@ def test_utf8_texts(new_server, checks):
         ("regeditall(<éa>,$,-)", "éa-"), ("regrab(<a é b>,^<é>$)", "é"), ("regraballi(<É é b>,<é>)", "É é"), ("regedit(abc,b,<é>)", "aéc"), ("regedit(abc,\\\\C,-)", "-bc"), ("regedit(<é>,\\\\C,-)", None), ("index(<a bézéb caé>,<é>,2,1)", "z"), ("index(<日 本|b|c>,|,1,2)", "日 本|b"),
         ("sort(<z été eu a œuf ouf>)", "a été eu œuf ouf z"), ("sort(<b É a>,i)", "a b É"), ("setunion(<é b>,<é a>)", "a b é"),
         ("setinter(<é b>,<é a>)", "é"), ("words(<aébéc>,<é>)", "3"), ("iter(<aébéc>,x##,<é>,<日>)", "xa日xb日xc"),
-        ("center(<é>,3,<日>)", "日é日"), ("ljust(<é>,4,<àb>)", "éàbà"), ("rjust(<é>,4,<àb>)", "àbàé"), ("ljust(<été>,5)", "été  "), ("eq(1,streq(<ÉTÉ>,<été>))", "1"),
+        ("center(<é>,5,<日>)", "日é日"), ("ljust(<é>,4,<àb>)", "éàbà"), ("rjust(<é>,4,<àb>)", "àbàé"), ("ljust(<été>,5)", "été  "), ("eq(1,streq(<ÉTÉ>,<été>))", "1"),
         (f"foreach(#lambda/(%%0),<é{astronaut}a>)", f"(é)({astronaut})(a)"), ("foreach(#lambda/(%%0),<xéaby日z>,<é>,<日>)", "x(a)(b)(y)z"),
         ("strip(left(ansi(r,<日本語>),2))", None), ("stripansi(left(ansi(r,<日本語>),2))", "日本"), ("stripansi(reverse(<日>[ansi(r,<éa>)]))", "aé日"),
         ("stripansi(edit(ansi(r,<été>),<t>,<日>))", "é日é"), ("stripansi(after(ansi(r,<日本語>),<本>))", "語")]
+    server, client, commands = start_with_texts(new_server, [call for call, _ in cases])
+
+    for (call, expected), command in zip(cases, commands):
+        found = utf8_answer(client, f"think {command}|")
+        checks.check(call, "\ufffd" not in found if expected is None else found == f"{expected}|\r\n", ascii(found))
+
+    client.close()
+    server.stop()
+
+
+def start_with_texts(new_server, commands):
+    """Start a server for commands whose texts between <> come from a file. Returns it, #1, and the commands to send."""
     server = new_server("texts", start=False)
     texts = {}
 
     def from_file(match):
         return f"[helptext(news,text{texts.setdefault(match.group(1), len(texts))})]"
 
-    commands = [re.sub("<([^>]*)>", from_file, call) for call, _ in cases]
+    commands = [re.sub("<([^>]*)>", from_file, command) for command in commands]
     write_file(os.path.join(server.dir, "docs", "news.txt"), "".join(f"& text{number}\n{text.encode().decode('latin-1')}\n" for text, number in texts.items()))
     index = os.path.join(server.dir, "docs", "news.indx")
 
@@ -2151,12 +2164,64 @@ def test_utf8_texts(new_server, checks):
 
     write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
     server.start()
-    client = god(server)
+    return server, god(server), commands
+
+
+def utf8_answer(client, command):
+    """The answer to a command, without the marker of its end."""
+    return client.run(command).encode("latin-1").decode("utf-8", "replace").partition("<done ")[0]
+
+
+def screen_width(text):
+    """Columns of a text made of the characters of test_utf8_widths()."""
+    text = re.sub("\u200d.|[\u0300-\u036f]", "", re.sub("\x1b\\[[0-9;]*m", "", text))
+    return sum(2 if unicodedata.east_asian_width(c) == "W" else 1 for c in text)
+
+
+def test_utf8_widths(new_server, checks):
+    """Columns stay straight on the screen: a character can take two columns, and an accent none."""
+    astronaut, combined = "👩\u200d🚀", "e\u0301"
+    cases = [
+        ("ljust(<日本>,6,-)", "日本--"), (f"rjust(<{astronaut}{combined}>,5,-)", f"--{astronaut}{combined}"), ("center(<日>,6,-)", "--日--"), ("center(<日>,5,-)", "-日--"),
+        ("ljust(a,6,<日>)", "a日日 "), ("rjust(a,6,<日>)", "日日 a"), ("ljust(a,4,<\u0301>)", "a   "), ("ljust(ansi(r,<日本>),4,-)", None), ("strlen(ljust(<日本>,6))", "4"),
+        ("align(4,<日本語>)", "日本\r\n語  "), ("align(3,<日本語>)", "日 \r\n本 \r\n語 "), ("align(1,<日本>)", "日\r\n本"), ("align(>4 -5,<é>,<日>,-)", "---é -日--"),
+        ("align(4,<été là>)", "été \r\nlà  "), ("align(3 3,<é>,<à>,<日>)", "é日 à日"), (f"align(2,<{combined}{combined}{combined}>)", f"{combined}{combined}\r\n{combined} "),
+        ("align(2 2,a,b,,<日>)", "a 日b "), ("lalign(4 4,<日本語>|<été>,|)", "日本 été \r\n語       "), ("align(3 3`,a a a a,<é>,.,<日>)", "a a日é..\r\na a....."),
+        ("border(<日本語>,4,<「>,<」>)", "「日本」\r\n「語  」"), ("rborder(<日本 é>,5,|,|)", "| 日本|\r\n|    é|"), ("cborder(<日>,5,|,|)", "| 日  |"), ("border(<日本>,1,|,|)", "|日|\r\n|本|"),
+        ("border(<été là>,3,|,|)", "|été|\r\n|là |"), ("columns(<日本語 é a>,5)", "日本 é    a    \r\n"), ("columns(<日>,1)", "日\r\n"),
+        ("tables(<日本語 é>,5 5,|,|,%b,:)", "|日本 :é    |"), ("tables(<日 é>,4 4,|,|,%b,:,<日>)", "|日日:é日 |"), ("rtables(<日本語 é>,5 5,|,|,%b,:)", "| 日本:    é|"),
+        ("ctables(<日 é>,4 4,|,|,%b,:,.)", "|.日.:..é.|"), ("tables(<日本>,1,|,|)", "|日|"), ("table(<é 日 ü>,3,8)", "é   日 \r\nü  ")]
+    texts = ["日本語 été là-bas", f"{astronaut} {combined}{combined}a 日日日日日日日日日日", "a é  日   本 語éé", "한국어 ñandú 👩\u200d🚀👩\u200d🚀👩\u200d🚀 fin", "ééééééééééééééé b"]
+    functions = [("align(%d,<%s>)", 0), ("align(>%d,<%s>)", 0), ("align(-%d,<%s>)", 0), ("border(<%s>,%d,|,|)", 2), ("rborder(<%s>,%d,|,|)", 2), ("cborder(<%s>,%d,|,|)", 2)]
+    wrapped = [(call % ((width, text) if call.startswith("align") else (text, width)), width + borders, text)
+               for call, borders in functions for text in texts for width in range(2, 12)]
+    subject, long = "日本語 été 👩\u200d🚀 et encore plus de texte ici", "日" * 30
+    listings = [f"@force me=@doing <{subject}>", f"@mail/quick me/<{subject}>=Text", "@malias *team=me", f"@malias/desc *team=<{long}>", "@ccreate Public", f"@channel/desc Public=<{long}>",
+                "addcom pub=Public", f"@force me=comtitle pub=<{long}é>"]
+    server, client, commands = start_with_texts(new_server, [call for call, _ in cases] + [call for call, _, _ in wrapped] + listings)
 
     for (call, expected), command in zip(cases, commands):
-        found = client.run(f"think {command}|").encode("latin-1").split(b"\r\n")[0].decode("utf-8", "replace")
-        checks.check(call, "\ufffd" not in found if expected is None else found == f"{expected}|", ascii(found))
+        found = utf8_answer(client, f"think {command}|")
+        checks.check(call, "\ufffd" not in found if expected is None else found == f"{expected}|\r\n", ascii(found))
 
+    for (call, width, text), command in zip(wrapped, commands[len(cases):]):
+        found = utf8_answer(client, f"think {command}")[:-2]
+        lines = found.split("\r\n")
+        same = "".join(found.replace("|", "").split()) == "".join(text.split())
+        checks.check(call, same and all(screen_width(line) == width for line in lines), ascii(found))
+
+    for command in commands[-len(listings):]:
+        client.run(command)
+
+    checks.check("@doing", subject in utf8_answer(client, "DOING"), ascii(utf8_answer(client, "DOING")))
+    found = utf8_answer(client, "@mail")
+    checks.check("subject of a mail", screen_width(found.partition("Sub: ")[2].partition("\r\n")[0]) == 25, ascii(found))
+    found = utf8_answer(client, "@malias/list")
+    checks.check("description of an alias", long[:20] in found and long[:21] not in found and "Wizard" in found, ascii(found))
+    found = utf8_answer(client, "@clist")
+    checks.check("description of a channel", long[:19] in found and long[:20] not in found, ascii(found))
+    found = utf8_answer(client, "comlist")
+    checks.check("title in a channel", re.search(f"{long[:20]}  +\\[on\\]", found), ascii(found))
     client.close()
     server.stop()
 
@@ -8722,6 +8787,7 @@ TESTS = {
     "signalinlog": test_signal_in_log,
     "charactercuts": test_character_cuts,
     "utf8texts": test_utf8_texts,
+    "utf8widths": test_utf8_widths,
     "wholecommands": test_whole_commands,
     "commandanswers": test_command_answers,
     "channeladmin": test_channel_admin,

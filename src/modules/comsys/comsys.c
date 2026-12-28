@@ -1694,7 +1694,7 @@ void do_cwho(dbref player, dbref cause __attribute__((unused)), int key, char *c
     {
         for (wp = chp->who; wp != NULL; wp = wp->next)
         {
-            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s  %-25s %7s", (wp->is_listening) ? "[on]" : "    ", Name(wp->player), isPlayer(wp->player) ? "Yes" : "No");
+            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s  %-*s %7s", (wp->is_listening) ? "[on]" : "    ", FIELD(Name(wp->player), 25), isPlayer(wp->player) ? "Yes" : "No");
 
             if (isPlayer(wp->player))
                 p_count++;
@@ -1714,7 +1714,7 @@ void do_cwho(dbref player, dbref cause __attribute__((unused)), int key, char *c
 
                 if (!Hidden(wp->player) || See_Hidden(player))
                 {
-                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s  %-25s %7s", (wp->is_listening) ? "[on]" : "    ", Name(wp->player), isPlayer(wp->player) ? "Yes" : "No");
+                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s  %-*s %7s", (wp->is_listening) ? "[on]" : "    ", FIELD(Name(wp->player), 25), isPlayer(wp->player) ? "Yes" : "No");
 
                     if (isPlayer(wp->player))
                         p_count++;
@@ -1968,11 +1968,13 @@ void do_clist(dbref player, dbref cause __attribute__((unused)), int key, char *
         {
             if (key & CLIST_FULL)
             {
-                notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-20s %c%c%c%c%c%c%c%c%c  %c%c%c    %6d  %7d  %5d  %8d  #%d", chp->name, (chp->flags & CHAN_FLAG_PUBLIC) ? 'P' : '-', (chp->flags & CHAN_FLAG_LOUD) ? 'L' : '-', (chp->flags & CHAN_FLAG_SPOOF) ? 'S' : '-', (chp->flags & CHAN_FLAG_P_JOIN) ? 'J' : '-', (chp->flags & CHAN_FLAG_P_TRANS) ? 'X' : '-', (chp->flags & CHAN_FLAG_P_RECV) ? 'R' : '-', (chp->flags & CHAN_FLAG_O_JOIN) ? 'j' : '-', (chp->flags & CHAN_FLAG_O_TRANS) ? 'x' : '-', (chp->flags & CHAN_FLAG_O_RECV) ? 'r' : '-', (chp->join_lock) ? 'J' : '-', (chp->trans_lock) ? 'X' : '-', (chp->recv_lock) ? 'R' : '-', chp->charge, chp->charge_collected, chp->num_who, chp->num_sent, chp->owner);
+                notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-*s %c%c%c%c%c%c%c%c%c  %c%c%c    %6d  %7d  %5d  %8d  #%d", FIELD(chp->name, 20), (chp->flags & CHAN_FLAG_PUBLIC) ? 'P' : '-', (chp->flags & CHAN_FLAG_LOUD) ? 'L' : '-', (chp->flags & CHAN_FLAG_SPOOF) ? 'S' : '-', (chp->flags & CHAN_FLAG_P_JOIN) ? 'J' : '-', (chp->flags & CHAN_FLAG_P_TRANS) ? 'X' : '-', (chp->flags & CHAN_FLAG_P_RECV) ? 'R' : '-', (chp->flags & CHAN_FLAG_O_JOIN) ? 'j' : '-', (chp->flags & CHAN_FLAG_O_TRANS) ? 'x' : '-', (chp->flags & CHAN_FLAG_O_RECV) ? 'r' : '-', (chp->join_lock) ? 'J' : '-', (chp->trans_lock) ? 'X' : '-', (chp->recv_lock) ? 'R' : '-', chp->charge, chp->charge_collected, chp->num_who, chp->num_sent, chp->owner);
             }
             else
             {
-                notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-20s %-18s %-38.38s", chp->name, Name(chp->owner), ((key & CLIST_HEADER) ? chp->header : (chp->descrip ? chp->descrip : " ")));
+                const char *text = (key & CLIST_HEADER) ? chp->header : (chp->descrip ? chp->descrip : " ");
+
+                notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-*s %-*s %-*.*s", FIELD(chp->name, 20), FIELD(Name(chp->owner), 18), CUT_FIELD(text, 38));
             }
 
             count++;
@@ -2010,7 +2012,10 @@ void do_comlist(dbref player, dbref cause __attribute__((unused)), int key __att
          */
         if (!cl_ptr->alias_ptr || !cl_ptr->alias_ptr->channel)
             continue;
-        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-10s %-20s %-40.40s  %s", cl_ptr->alias_ptr->alias, cl_ptr->alias_ptr->channel->name, (cl_ptr->alias_ptr->title) ? cl_ptr->alias_ptr->title : (char *)"                                        ", (is_listenchannel(player, cl_ptr->alias_ptr->channel)) ? "[on]" : " ");
+
+        const char *title = cl_ptr->alias_ptr->title ? cl_ptr->alias_ptr->title : "";
+
+        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-*s %-*s %-*.*s  %s", FIELD(cl_ptr->alias_ptr->alias, 10), FIELD(cl_ptr->alias_ptr->channel->name, 20), CUT_FIELD(title, 40), (is_listenchannel(player, cl_ptr->alias_ptr->channel)) ? "[on]" : " ");
         count++;
     }
 

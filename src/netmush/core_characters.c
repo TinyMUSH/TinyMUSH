@@ -275,6 +275,83 @@ int utf8_width(const char *text, size_t size)
 }
 
 /**
+ * @brief Number of columns of a character in a space of this width
+ *
+ * @param text  Character
+ * @param size  Number of bytes of the character
+ * @param space Width of the space
+ * @return int Number of columns. A character wider than the whole space counts as wide as it: it must go somewhere
+ */
+int utf8_width_in(const char *text, size_t size, int space)
+{
+	int width = utf8_width(text, size);
+
+	return (width > space) ? space : width;
+}
+
+/** @brief Number of columns of the characters at the start of a text */
+static int columns_of(const char *text, size_t len)
+{
+	int width = 0;
+
+	for (size_t start = 0, size; start < len; start += size)
+	{
+		size = utf8_size(text + start);
+		width += utf8_width(text + start, size);
+	}
+
+	return width;
+}
+
+/** @brief Number of columns of a text without colors */
+int utf8_columns(const char *text)
+{
+	return columns_of(text, strlen(text));
+}
+
+/**
+ * @brief Find the characters that fit in a number of columns
+ *
+ * @param text    Text, without colors
+ * @param columns Number of columns
+ * @return size_t Number of bytes of these characters
+ */
+size_t utf8_fit(const char *text, int columns)
+{
+	size_t fit = 0;
+
+	for (size_t size; (size = utf8_size(text + fit)) > 0; fit += size)
+	{
+		columns -= utf8_width(text + fit, size);
+
+		if (columns < 0)
+		{
+			break;
+		}
+	}
+
+	return fit;
+}
+
+/**
+ * @brief Width to give to printf(), which counts bytes, for a text aligned on the left
+ *
+ * Use it with the macros FIELD() and CUT_FIELD().
+ *
+ * @param text    Text
+ * @param columns Number of columns to fill
+ * @param cut     true if the text is cut to this number of columns
+ * @return int Minimum width for printf()
+ */
+int utf8_field(const char *text, int columns, bool cut)
+{
+	size_t fit = utf8_fit(text, columns);
+
+	/* A text that is too long, and stays whole, needs no spaces */
+	return (text[fit] && !cut) ? 0 : columns + (int)fit - columns_of(text, fit);
+}
+
+/**
  * @brief Find where to cut a text, so that its last character stays whole
  *
  * @param text Text

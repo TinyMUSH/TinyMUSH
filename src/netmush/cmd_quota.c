@@ -354,22 +354,22 @@ static void show_quota(dbref player, dbref victim)
 	{
 		if (typed)
 		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%-16s: %4d - N/A  %4d - N/A  %4d - N/A  %4d - N/A  %4d - N/A", vname, dq_list[QTYPE_ALL], dq_list[QTYPE_ROOM], dq_list[QTYPE_EXIT], dq_list[QTYPE_THING], dq_list[QTYPE_PLAYER]);
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%-*s: %4d - N/A  %4d - N/A  %4d - N/A  %4d - N/A  %4d - N/A", FIELD(vname, 16), dq_list[QTYPE_ALL], dq_list[QTYPE_ROOM], dq_list[QTYPE_EXIT], dq_list[QTYPE_THING], dq_list[QTYPE_PLAYER]);
 		}
 		else
 		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%-16s: %4d - N/A", vname, dq_list[QTYPE_ALL]);
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%-*s: %4d - N/A", FIELD(vname, 16), dq_list[QTYPE_ALL]);
 		}
 	}
 	else
 	{
 		if (typed)
 		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%-16s: %4d - %3d  %4d - %3d  %4d - %3d  %4d - %3d  %4d - %3d", vname, dq_list[QTYPE_ALL], q_list[QTYPE_ALL], dq_list[QTYPE_ROOM], q_list[QTYPE_ROOM], dq_list[QTYPE_EXIT], q_list[QTYPE_EXIT], dq_list[QTYPE_THING], q_list[QTYPE_THING], dq_list[QTYPE_PLAYER], q_list[QTYPE_PLAYER]);
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%-*s: %4d - %3d  %4d - %3d  %4d - %3d  %4d - %3d  %4d - %3d", FIELD(vname, 16), dq_list[QTYPE_ALL], q_list[QTYPE_ALL], dq_list[QTYPE_ROOM], q_list[QTYPE_ROOM], dq_list[QTYPE_EXIT], q_list[QTYPE_EXIT], dq_list[QTYPE_THING], q_list[QTYPE_THING], dq_list[QTYPE_PLAYER], q_list[QTYPE_PLAYER]);
 		}
 		else
 		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%-16s: %4d - %3d", vname, dq_list[QTYPE_ALL], q_list[QTYPE_ALL]);
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%-*s: %4d - %3d", FIELD(vname, 16), dq_list[QTYPE_ALL], q_list[QTYPE_ALL]);
 		}
 	}
 }

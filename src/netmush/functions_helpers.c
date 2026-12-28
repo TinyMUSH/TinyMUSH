@@ -870,3 +870,62 @@ static uint32_t pcg32_boundedrand_r(pcg32_random_t *rng, uint32_t bound)
 			return r % bound;
 	}
 }
+
+/**
+ * @brief Fill a space with characters
+ *
+ * @param buff      Output buffer
+ * @param bufc      Output buffer tracker
+ * @param fillchars Characters to repeat, without colors. Spaces if it is NULL or empty
+ * @param limit     Only use the characters that fit in this number of columns. Spaces if it is 0
+ * @param count     Number of columns to fill. A character too wide for the last one is replaced by a space
+ */
+void fill_columns(char *buff, char **bufc, const char *fillchars, int limit, int count)
+{
+	int room = LBUF_SIZE - 1 - (*bufc - buff);
+	size_t size = (fillchars && limit > 0) ? utf8_fit(fillchars, limit) : 0;
+
+	count = (count > room) ? room : count;
+
+	if (count <= 0)
+	{
+		return;
+	}
+
+	/* An accent alone has no width */
+	if (size > 1 && utf8_fit(fillchars, 0) >= size)
+	{
+		size = 0;
+	}
+
+	for (size_t start = 0, next; size > 1 && count > 0; start = (start + next) % size)
+	{
+		next = utf8_size(fillchars + start);
+
+		int width = utf8_width(fillchars + start, next);
+
+		if (width > count)
+		{
+			size = 0;
+			break;
+		}
+
+		if (next > LBUF_SIZE - 1 - (size_t)(*bufc - buff))
+		{
+			return;
+		}
+
+		XSAFESTRNCAT(buff, bufc, fillchars + start, next, LBUF_SIZE);
+		count -= width;
+	}
+
+	room = LBUF_SIZE - 1 - (*bufc - buff);
+	count = (count > room) ? room : count;
+
+	if (count > 0)
+	{
+		XMEMSET(*bufc, size ? *fillchars : ' ', count);
+		*bufc += count;
+		**bufc = '\0';
+	}
+}

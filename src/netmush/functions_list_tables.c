@@ -63,7 +63,7 @@ validate_table_delims(char *buff, char **bufc, dbref player, dbref caller, dbref
 		return 0;
 	}
 
-	if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, pad_pos, pad_char, 0))
+	if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, pad_pos, pad_char, DELIM_CHARACTER))
 	{
 		return 0;
 	}
@@ -95,10 +95,10 @@ validate_table_delims(char *buff, char **bufc, dbref player, dbref caller, dbref
 void fun_columns(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	unsigned int spaces, number, striplen;
-	unsigned int count, i, indent = 0;
+	unsigned int count, columns, i, indent = 0;
 	ColorState ansi_state = color_none;
 	int rturn = 1;
-	size_t remaining;
+	size_t remaining, size;
 	char *p, *q, *buf, *objstring, *cp, *cr = NULL;
 	Delim isep;
 
@@ -147,7 +147,7 @@ void fun_columns(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	while (cp)
 	{
 		objstring = split_token(&cp, &isep);
-		striplen = ansi_strip_ansi_len(objstring);
+		striplen = ansi_strip_ansi_columns(objstring);
 
 		p = objstring;
 		q = buf;
@@ -196,8 +196,18 @@ void fun_columns(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 					break;
 				}
 
-				*q++ = *p++;
-				count++;
+				size = utf8_size(p);
+				columns = utf8_width_in(p, size, number);
+
+				if (count + columns > number || size > LBUF_SIZE - 1 - (size_t)(q - buf))
+				{
+					break;
+				}
+
+				XMEMCPY(q, p, size);
+				q += size;
+				p += size;
+				count += columns;
 			}
 		}
 
@@ -219,6 +229,9 @@ void fun_columns(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
 		*q = '\0';
 		XSAFELBSTR(buf, buff, bufc);
+
+		/* Before a wide character that does not fit, there can be one free column */
+		striplen = (striplen > number && count < number) ? count : striplen;
 
 		if (striplen < number)
 		{
@@ -292,8 +305,9 @@ void fun_columns(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 static void tables_helper(char *list, ColorState *last_state, int n_cols, int col_widths[], char *lead_str, char *trail_str, const Delim *list_sep, const Delim *field_sep, const Delim *pad_char, char *buff, char **bufc, int just)
 {
 	int i = 0, nwords = 0, nstates = 0, cpos = 0, wcount = 0, over = 0;
-	int max = 0, nleft = 0, lead_chrs = 0, lens[LBUF_SIZE / 2];
+	int nleft = 0, lead_chrs = 0, lens[LBUF_SIZE / 2];
 	ColorState ansi_state = color_none;
+	size_t size = 0;
 	ColorState states[LBUF_SIZE / 2 + 1];
 	char *s = NULL, **words = NULL, *buf = NULL;
 	/**
@@ -315,7 +329,7 @@ static void tables_helper(char *list, ColorState *last_state, int n_cols, int co
 
 	for (i = 0; i < nwords; i++)
 	{
-		lens[i] = ansi_strip_ansi_len(words[i]);
+		lens[i] = ansi_strip_ansi_columns(words[i]);
 	}
 
 	over = wcount = 0;
@@ -345,6 +359,41 @@ static void tables_helper(char *list, ColorState *last_state, int n_cols, int co
 		for (cpos = 0; (cpos < n_cols) && (wcount < nwords) && !over; cpos++, wcount++)
 		{
 			/**
+			 * A string that's too long is cut. A wide character
+			 * can leave one column free.
+			 *
+			 */
+			s = NULL;
+
+			if (lens[wcount] > col_widths[cpos])
+			{
+				ansi_state = states[wcount];
+
+				for (s = words[wcount], i = 0; *s && (i < col_widths[cpos]);)
+				{
+					if (*s == C_ANSI_ESC)
+					{
+						consume_ansi_sequence_state(&s, &ansi_state);
+						continue;
+					}
+
+					size = utf8_size(s);
+
+					int columns = utf8_width_in(s, size, col_widths[cpos]);
+
+					if (i + columns > col_widths[cpos])
+					{
+						break;
+					}
+
+					s += size;
+					i += columns;
+				}
+
+				lens[wcount] = i;
+			}
+
+			/**
 			 * Write leading padding if we need it.
 			 *
 			 */
@@ -354,11 +403,7 @@ static void tables_helper(char *list, ColorState *last_state, int n_cols, int co
 
 				if (nleft > 0)
 				{
-					max = LBUF_SIZE - 1 - (*bufc - buff);
-					nleft = (nleft > max) ? max : nleft;
-					XMEMSET(*bufc, pad_char->str[0], nleft);
-					*bufc += nleft;
-					**bufc = '\0';
+					fill_columns(buff, bufc, pad_char->str, nleft, nleft);
 				}
 			}
 			else if (just == JUST_CENTER)
@@ -367,11 +412,7 @@ static void tables_helper(char *list, ColorState *last_state, int n_cols, int co
 
 				if (lead_chrs > 0)
 				{
-					max = LBUF_SIZE - 1 - (*bufc - buff);
-					lead_chrs = (lead_chrs > max) ? max : lead_chrs;
-					XMEMSET(*bufc, pad_char->str[0], lead_chrs);
-					*bufc += lead_chrs;
-					**bufc = '\0';
+					fill_columns(buff, bufc, pad_char->str, lead_chrs, lead_chrs);
 				}
 			}
 
@@ -387,7 +428,7 @@ static void tables_helper(char *list, ColorState *last_state, int n_cols, int co
 			 * Copy in the word.
 			 *
 			 */
-			if (lens[wcount] <= col_widths[cpos])
+			if (!s)
 			{
 				over = XSAFELBSTR(words[wcount], buff, bufc);
 				buf = ansi_transition_colorstate(states[wcount + 1], color_none, ColorTypeTrueColor, false);
@@ -397,28 +438,12 @@ static void tables_helper(char *list, ColorState *last_state, int n_cols, int co
 			else
 			{
 				/**
-				 * Bleah. We have a string that's too long.
-				 * Truncate it. Write an ANSI normal at the
-				 * end at the end if we need one (we'll
+				 * Bleah. We have a string that's too long. Write an
+				 * ANSI normal at the end if we need one (we'll
 				 * restore the correct ANSI code with the
 				 * next word, if need be).
 				 *
 				 */
-				ansi_state = states[wcount];
-
-				for (s = words[wcount], i = 0; *s && (i < col_widths[cpos]);)
-				{
-					if (*s == C_ANSI_ESC)
-					{
-						consume_ansi_sequence_state(&s, &ansi_state);
-					}
-					else
-					{
-						s++;
-						i++;
-					}
-				}
-
 				XSAFESTRNCAT(buff, bufc, words[wcount], s - words[wcount], LBUF_SIZE);
 				buf = ansi_transition_colorstate(ansi_state, color_none, ColorTypeTrueColor, false);
 				XSAFELBSTR(buf, buff, bufc);
@@ -435,11 +460,7 @@ static void tables_helper(char *list, ColorState *last_state, int n_cols, int co
 
 				if (nleft > 0)
 				{
-					max = LBUF_SIZE - 1 - (*bufc - buff);
-					nleft = (nleft > max) ? max : nleft;
-					XMEMSET(*bufc, pad_char->str[0], nleft);
-					*bufc += nleft;
-					**bufc = '\0';
+					fill_columns(buff, bufc, pad_char->str, nleft, nleft);
 				}
 			}
 			else if (just & JUST_CENTER)
@@ -448,11 +469,7 @@ static void tables_helper(char *list, ColorState *last_state, int n_cols, int co
 
 				if (nleft > 0)
 				{
-					max = LBUF_SIZE - 1 - (*bufc - buff);
-					nleft = (nleft > max) ? max : nleft;
-					XMEMSET(*bufc, pad_char->str[0], nleft);
-					*bufc += nleft;
-					**bufc = '\0';
+					fill_columns(buff, bufc, pad_char->str, nleft, nleft);
 				}
 			}
 
@@ -484,11 +501,7 @@ static void tables_helper(char *list, ColorState *last_state, int n_cols, int co
 
 					if (col_widths[cpos] > 0)
 					{
-						max = LBUF_SIZE - 1 - (*bufc - buff);
-						col_widths[cpos] = (col_widths[cpos] > max) ? max : col_widths[cpos];
-						XMEMSET(*bufc, pad_char->str[0], col_widths[cpos]);
-						*bufc += col_widths[cpos];
-						**bufc = '\0';
+						fill_columns(buff, bufc, pad_char->str, col_widths[cpos], col_widths[cpos]);
 					}
 				}
 			}
@@ -758,7 +771,7 @@ void fun_table(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	}
 	else
 	{
-		field_sep_width = ansi_strip_ansi_len(field_sep.str);
+		field_sep_width = ansi_strip_ansi_columns(field_sep.str);
 	}
 
 	n_columns = (int)(line_length / (field_width + field_sep_width));

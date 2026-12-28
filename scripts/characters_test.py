@@ -40,7 +40,7 @@ def load(build, directory):
     for name in ("utf8_match", "utf8_contains", "utf8_is_ascii", "utf8_is_valid", "utf8_is_alpha", "utf8_is_alnum"):
         getattr(functions, name).restype = ctypes.c_bool
 
-    for name in ("utf8_offset", "utf8_fold", "utf8_code_size"):
+    for name in ("utf8_offset", "utf8_fit", "utf8_fold", "utf8_code_size"):
         getattr(functions, name).restype = ctypes.c_size_t
 
     functions.utf8_match.argtypes = functions.utf8_contains.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t]
@@ -120,6 +120,18 @@ def main():
             data = b"".join(expected)
             check("limits", split(functions, data) == expected, ascii(data.decode()))
             limits = {len(b"".join(expected[:i])) for i in range(len(expected) + 1)}
+            widths = [CHARACTERS[c.decode()] for c in expected]
+            columns = rng.randrange(sum(widths) + 3)
+            fit = max(i for i in range(len(expected) + 1) if sum(widths[:i]) <= columns)
+            check("columns", functions.utf8_columns(data) == sum(widths), ascii(data.decode()))
+            check("fit", functions.utf8_fit(data, columns) == len(b"".join(expected[:fit])), f"{columns} {ascii(data.decode())}")
+
+            for cut in (True, False):
+                field = functions.utf8_field(data, columns, ctypes.c_bool(cut))
+                shown = data[:functions.utf8_fit(data, columns)] if cut else data
+                shown += b" " * (field - len(shown))
+                check("field", functions.utf8_columns(shown) == (columns if cut else max(columns, sum(widths))), f"{columns} {ascii(data.decode())}")
+
             count = rng.randrange(len(expected) + 3)
             check("offset", functions.utf8_offset(data, count) == len(b"".join(expected[:count])), f"{count} {ascii(data.decode())}")
             needle = rng.choice([b"".join(expected[:count]), data[:rng.randrange(len(data) + 1)], expected[-1]])

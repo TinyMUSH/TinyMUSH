@@ -170,10 +170,9 @@ int fetch_connect(dbref target, int port_num)
 static char *trimmed_name(dbref player)
 {
 	const int NAME_TRIM_LEN = 16;
-	char *cbuff = XMALLOC(MBUF_SIZE, "cbuff");
-	XSTRNCPY(cbuff, Name(player), NAME_TRIM_LEN);
-	cbuff[NAME_TRIM_LEN] = '\0';
-	return cbuff;
+	const char *name = Name(player);
+
+	return XASPRINTF("cbuff", "%.*s", (int)utf8_fit(name, NAME_TRIM_LEN), name);
 }
 
 static char *trimmed_site(char *name)
@@ -363,7 +362,7 @@ void dump_users(DESC *e, char *match, int key)
 					char *trn = trimmed_name(d->player);
 					char *tf1 = time_format_1(mushstate.now - d->connected_at);
 					char *tf2 = time_format_2(mushstate.now - d->last_time);
-					XSPRINTF(buf, "%-16s%9s %4s%-3s#%-6d%5d%3s%-25s\r\n", trn, tf1, tf2, flist, Location(d->player), d->command_count, slist, trs);
+					XSPRINTF(buf, "%-*s%9s %4s%-3s#%-6d%5d%3s%-25s\r\n", FIELD(trn, 16), tf1, tf2, flist, Location(d->player), d->command_count, slist, trs);
 					XFREE(s);
 					XFREE(tf2);
 					XFREE(tf1);
@@ -375,7 +374,7 @@ void dump_users(DESC *e, char *match, int key)
 					char *trn = trimmed_name(d->player);
 					char *tf1 = time_format_1(mushstate.now - d->connected_at);
 					char *tf2 = time_format_2(mushstate.now - d->last_time);
-					XSPRINTF(buf, "%-16s%9s %4s%5d%5d%6d%10d%6d%6d%10d\r\n", trn, tf1, tf2, d->descriptor, d->input_size, d->input_lost, d->input_tot, d->output_size, d->output_lost, d->output_tot);
+					XSPRINTF(buf, "%-*s%9s %4s%5d%5d%6d%10d%6d%6d%10d\r\n", FIELD(trn, 16), tf1, tf2, d->descriptor, d->input_size, d->input_lost, d->input_tot, d->output_size, d->output_lost, d->output_tot);
 					XFREE(tf1);
 					XFREE(tf2);
 					XFREE(trn);
@@ -390,7 +389,7 @@ void dump_users(DESC *e, char *match, int key)
 					if(d->doing != NULL) {
 						doing_str = convert_mush_to_ansi(d->doing, ct);
 					}
-					XSPRINTF(buf, "%-16s%9s %4s%-3s%s\r\n", trn, tf1, tf2, flist, doing_str != NULL ? doing_str : "");
+					XSPRINTF(buf, "%-*s%9s %4s%-3s%s\r\n", FIELD(trn, 16), tf1, tf2, flist, doing_str != NULL ? doing_str : "");
 					XFREE(tf1);
 					XFREE(tf2);
 					XFREE(trn);
@@ -406,7 +405,7 @@ void dump_users(DESC *e, char *match, int key)
 					if(d->doing != NULL) {
 						doing_str = convert_mush_to_ansi(d->doing, ct);
 					}
-					XSPRINTF(buf, "%-16s%9s %4s  %s\r\n", trn, tf1, tf2, doing_str != NULL ? doing_str : "");
+					XSPRINTF(buf, "%-*s%9s %4s  %s\r\n", FIELD(trn, 16), tf1, tf2, doing_str != NULL ? doing_str : "");
 					XFREE(tf1);
 					XFREE(tf2);
 					XFREE(trn);
@@ -508,7 +507,8 @@ char *sane_doing(char *arg, char *name)
 	// Replace non-printable characters with spaces
 	char *p = mush_str;
 	while (*p) {
-		if (!isprint(*p)) {
+		/* The bytes after ASCII are parts of characters */
+		if (!(*p & 0x80) && !isprint(*p)) {
 			*p = ' ';
 		}
 		p++;
