@@ -50,6 +50,7 @@ connect #1 potrzebie
 - **Mail and channels**, in modules loaded by default
 - **Database** in [LMDB](https://www.symas.com/mdb), saved every few seconds, with text exports (flatfiles) and backups while the game runs
 - **Configuration** in a text file. Many parameters can also change during the game with `@admin`
+- **Several games** can share one installation of the server, with their own data, configuration and texts
 - **Modules** in C, to add commands, functions or network protocols without a change to the server
 - **Restart** without losing the connections, with `@restart`, and after a crash when it is possible
 - **API** for local programs: bots, web gateways, administration scripts, and AI assistants that play a character

@@ -57,6 +57,7 @@ extern void do_dolist(dbref player, dbref cause, int key, char *list, char *comm
 
 /* cmd_help.c */
 extern int helpmkindx(dbref player, char *confcmd, char *helpfile);
+extern char *helpindex_path(const char *helpfile);
 extern void helpindex_load(dbref player);
 extern void helpindex_init(void);
 extern void help_helper(dbref player, int hf_num, int eval, char *topic, char *buff, char **bufc);

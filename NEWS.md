@@ -2,6 +2,10 @@
 
 The main new features. [KNOWN_BUGS.md](KNOWN_BUGS.md#fixed-by-version) has the details of each version, with the security fixes.
 
+## Installation
+
+- Several games can share one server, its modules and its texts, and each game can replace the texts that it wants: see [Several Games on One Computer](INSTALL.md#several-games-on-one-computer).
+
 ## Database
 
 - LMDB is the default database. GDBM still works, but it is at the end of its life: see [how to change](INSTALL.md#change-the-database).

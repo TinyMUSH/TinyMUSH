@@ -790,6 +790,7 @@ CONF conftable[] = {
     {(char *)"command_quota_increment", cf_int, CA_GOD, CA_WIZARD, &mushconf.cmd_quota_incr, 0},
     {(char *)"command_quota_max", cf_int, CA_GOD, CA_WIZARD, &mushconf.cmd_quota_max, 0},
     {(char *)"command_recursion_limit", cf_int, CA_GOD, CA_PUBLIC, &mushconf.cmd_nest_lim, 0},
+    {(char *)"common_text_home", cf_string, CA_STATIC, CA_GOD, (int *)&mushconf.common_txthome, MBUF_SIZE},
     {(char *)"concentrator_port", cf_int, CA_STATIC, CA_WIZARD, &mushconf.conc_port, 0},
     {(char *)"config_access", cf_cf_access, CA_GOD, CA_DISABLED, NULL, (long)access_nametab},
     {(char *)"config_read_access", cf_cf_access, CA_GOD, CA_DISABLED, (int *)1, (long)access_nametab},

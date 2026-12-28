@@ -44,6 +44,56 @@ static FCACHE fcache[] = {
     {NULL, NULL, NULL}};
 
 /**
+ * @brief Find a text file: first where the game keeps its own texts, then among those that several games share
+ *
+ * @param name      Path from the configuration. A relative one starts from the current directory, or from text_home.
+ * @param extension Added to the name, can be empty
+ * @return Path of the file with its extension, to free. If there is none, the path where the game can have its own.
+ */
+char *find_text_file(const char *name, const char *extension)
+{
+    char *path = XASPRINTF("path", "%s%s", name, extension);
+    size_t len = strlen(mushconf.txthome);
+    const char *rest = NULL;
+
+    if (access(path, R_OK) == 0)
+    {
+        return path;
+    }
+
+    if (!strncmp(name, mushconf.txthome, len) && name[len] == '/')
+    {
+        rest = name + len + 1;
+    }
+    else if (*name != '/')
+    {
+        rest = name;
+        XFREE(path);
+        path = XASPRINTF("path", "%s/%s%s", mushconf.txthome, rest, extension);
+
+        if (access(path, R_OK) == 0)
+        {
+            return path;
+        }
+    }
+
+    if (rest && *mushconf.common_txthome)
+    {
+        char *common = XASPRINTF("common", "%s/%s%s", mushconf.common_txthome, rest, extension);
+
+        if (access(common, R_OK) == 0)
+        {
+            XFREE(path);
+            return common;
+        }
+
+        XFREE(common);
+    }
+
+    return path;
+}
+
+/**
  * @brief Show text file.
  *
  * @param player DBref of player
@@ -326,7 +376,11 @@ void fcache_load(dbref player)
 
     for (fp = fcache; fp->filename; fp++)
     {
-        i = fcache_read(&fp->fileblock, *(fp->filename));
+        /* Search again each time: the game can have its own file since the last time */
+        char *path = *(fp->filename) ? find_text_file(*(fp->filename), "") : NULL;
+
+        i = fcache_read(&fp->fileblock, path);
+        XFREE(path);
 
         if (i < 0)
         {

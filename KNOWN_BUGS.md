@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 27, 2026, for v4.0.0.1217.
+Last review: December 28, 2026, for v4.0.0.1227.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -36,6 +36,15 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. Three server tests skip a part there: macOS has only one local address, and cannot change the limits of another process.
 
 ## Fixed by Version
+
+### v4.0.0.1227
+- Several games can share one server, its modules and its texts, and each game can replace the texts that it wants. See [Several Games on One Computer](INSTALL.md#several-games-on-one-computer). The personal installation stays the default.
+- The new parameter `common_text_home` names a second directory of texts, used for the files that `text_home` does not have.
+- A text file given by its name alone, such as `motd_file motd.txt`, is found in `text_home`, as the example configuration says.
+- `@restart` works when the server was started by its name alone and found with `PATH`.
+- The target `install-fresh` refuses to erase a directory that is not a game. It erased any installation directory, even `/usr/local`.
+- The build no longer needs a C++ compiler. The new option `TINYMUSH_NATIVE` chooses whether a Release build is only for the processor of this computer.
+- The references between the help texts are corrected.
 
 ### v4.0.0.1217
 - The game no longer stops while the password of `create`, of `@password` or of a guest is calculated: this work is done beside it, as for `connect` since v4.0.0.1121. The guests share one calculation.

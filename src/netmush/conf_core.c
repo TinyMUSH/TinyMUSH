@@ -61,6 +61,7 @@ void cf_init(void)
 	mushconf.binhome = XSTRDUP(DEFAULT_BINARY_HOME, "mushconf.binhome");
 	mushconf.dbhome = XSTRDUP(DEFAULT_DATABASE_HOME, "mushconf.dbhome");
 	mushconf.txthome = XSTRDUP(DEFAULT_TEXT_HOME, "mushconf.txthome");
+	mushconf.common_txthome = XSTRDUP(DEFAULT_COMMON_TEXT_HOME, "mushconf.common_txthome");
 	mushconf.bakhome = XSTRDUP(DEFAULT_BACKUP_HOME, "mushconf.bakhome");
 	mushconf.modules_home = XSTRDUP(DEFAULT_MODULES_HOME, "mushconf.modules_home");
 	mushconf.scripts_home = XSTRDUP(DEFAULT_SCRIPTS_HOME, "mushconf.scripts_home");

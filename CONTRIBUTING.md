@@ -41,7 +41,7 @@ When filing a bug report, include:
 **Example:**
 
 ```
-**TinyMUSH Version:** 4.0.0.1217
+**TinyMUSH Version:** 4.0.0.1227
 **OS:** Ubuntu 24.04 LTS
 **Build:** Debug build with default CMake options
 
@@ -142,6 +142,8 @@ python3 scripts/server_tests.py game --only regression
 These tests run on copies of the `game` directory, which is not modified.
 
 The regression tests use the [api module](src/modules/api/README.md), and take a few seconds. Add `--telnet` to run them through Telnet, like a player: this takes several minutes, and needs `telnetlib3`: `python3 -m venv venv`, then `source venv/bin/activate` and `pip install -r scripts/requirements.txt`.
+
+`scripts/install_test.sh` checks the personal installation, and `scripts/system_install_test.py` the system one. Both build in a temporary directory.
 
 ### Checks on GitHub
 

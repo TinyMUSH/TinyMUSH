@@ -70,6 +70,28 @@ static int helpmkindx_dump_entries(FILE *wfp, long pos, help_indx_list *entries)
 	return (0);
 }
 
+/**
+ * @brief Path of the index of a help file
+ *
+ * It is next to the text, except for a text that several games share: each game keeps its own index.
+ *
+ * @param helpfile Path of the text, without its extension
+ * @return Path, to free
+ */
+char *helpindex_path(const char *helpfile)
+{
+	size_t len = strlen(mushconf.common_txthome);
+
+	if (len && !strncmp(helpfile, mushconf.common_txthome, len) && helpfile[len] == '/')
+	{
+		const char *name = strrchr(helpfile, '/') + 1;
+
+		return XASPRINTF("path", "%s/%s.indx", mushconf.txthome, name);
+	}
+
+	return XASPRINTF("path", "%s.indx", helpfile);
+}
+
 int helpmkindx(dbref player, char *confcmd, char *helpfile)
 {
 	long pos;
@@ -80,7 +102,7 @@ int helpmkindx(dbref player, char *confcmd, char *helpfile)
 	help_indx_list *entries, *ep;
 	FILE *rfp, *wfp;
 	src = XASPRINTF("src", "%s.txt", helpfile);
-	dst = XASPRINTF("dst", "%s.indx", helpfile);
+	dst = helpindex_path(helpfile);
 	cf_log(player, "HLP", "INDX", confcmd, "Indexing %s", basename(src));
 
 	if ((rfp = fopen(src, "r")) == NULL)
@@ -305,28 +327,27 @@ static int helpindex_read(HASHTAB *htab, char *filename)
 void helpindex_load(dbref player)
 {
 	int i;
-	char *buf = XMALLOC(MBUF_SIZE + 8, "buf");
+	char *path = NULL;
 
 	if (!mushstate.hfiletab)
 	{
 		if ((player != NOTHING) && !Quiet(player))
 			notify(player, "No indexed files have been configured.");
 
-		XFREE(buf);
 		return;
 	}
 
 	for (i = 0; i < mushstate.helpfiles; i++)
 	{
-		XSPRINTF(buf, "%s.indx", mushstate.hfiletab[i]);
-		helpindex_read(&mushstate.hfile_hashes[i], buf);
+		path = helpindex_path(mushstate.hfiletab[i]);
+		helpindex_read(&mushstate.hfile_hashes[i], path);
+		XFREE(path);
 	}
 
 	if ((player != NOTHING) && !Quiet(player))
 	{
 		notify(player, "Indexed file cache updated.");
 	}
-	XFREE(buf);
 }
 
 void helpindex_init(void)

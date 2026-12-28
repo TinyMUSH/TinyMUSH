@@ -49,7 +49,7 @@ get_git_tag_date("2000-01-01 00:00:00 -0000" TINYMUSH_GIT_RELEASE_DATE)
 SET(TINYMUSH_AUTHOR "TinyMUSH Development Team")
 SET(TINYMUSH_CONTACT "tinymush@googlegroups.com")
 SET(TINYMUSH_COPYRIGHT "Copyright (C) TinyMUSH Development Team")
-SET(TINYMUSH_LICENSE "Artistic License 2.0")
+SET(TINYMUSH_LICENSE "Artistic License")
 string(TIMESTAMP TINYMUSH_BUILD_DATE "%Y-%m-%d %H:%M:%S")
 
 ###############################################################################
@@ -61,7 +61,7 @@ string(TIMESTAMP TINYMUSH_BUILD_DATE "%Y-%m-%d %H:%M:%S")
 #
 set(TINYMUSH_RELEASE_STATUS 0)
 
-project(TinyMUSH VERSION ${TINYMUSH_GIT_VERSION} DESCRIPTION "TinyMUSH Game Server" HOMEPAGE_URL https://github.com/TinyMUSH/ LANGUAGES C CXX)
+project(TinyMUSH VERSION ${TINYMUSH_GIT_VERSION} DESCRIPTION "TinyMUSH Game Server" HOMEPAGE_URL https://github.com/TinyMUSH/ LANGUAGES C)
 
 # The command table relies on unprototyped function pointers, `void (*handler)()`,
 # which C23 (the default since GCC 15) treats as taking no arguments.
@@ -75,23 +75,42 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release" "MinSizeRel" "RelWithDebInfo")
 endif()
 
-if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
-  set(CMAKE_INSTALL_PREFIX "${CMAKE_SOURCE_DIR}/game" CACHE PATH "default install path" FORCE)
+# personal: one game, with its own server, in one directory
+# system:   one server for all the games of the computer. tinymush-create makes the directory of a game
+set(TINYMUSH_INSTALL "personal" CACHE STRING "Kind of installation: personal or system")
+set_property(CACHE TINYMUSH_INSTALL PROPERTY STRINGS personal system)
+
+if(TINYMUSH_INSTALL STREQUAL "personal")
+    set(TINYMUSH_DEFAULT_PREFIX "${CMAKE_SOURCE_DIR}/game")
+elseif(TINYMUSH_INSTALL STREQUAL "system")
+    set(TINYMUSH_DEFAULT_PREFIX "/usr/local")
+else()
+    message(FATAL_ERROR "TINYMUSH_INSTALL must be personal or system")
 endif()
 
-set(CMAKE_CXX_STANDARD 14)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS ON)
+# The other kind of installation, tried before in this build directory, can have left its default prefix
+if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT OR CMAKE_INSTALL_PREFIX STREQUAL "${TINYMUSH_LAST_DEFAULT_PREFIX}")
+    set(CMAKE_INSTALL_PREFIX "${TINYMUSH_DEFAULT_PREFIX}" CACHE PATH "default install path" FORCE)
+endif()
+
+set(TINYMUSH_LAST_DEFAULT_PREFIX "${TINYMUSH_DEFAULT_PREFIX}" CACHE INTERNAL "")
 
 # Build optimizations
 option(TINYMUSH_USE_CCACHE "Use ccache for faster rebuilds" ON)
 option(TINYMUSH_USE_LTO "Enable link-time optimization for Release builds" ON)
 
+
+# A program made for this processor may not run on another one
+if(TINYMUSH_INSTALL STREQUAL "personal")
+    option(TINYMUSH_NATIVE "Use all the instructions of this processor in Release builds" ON)
+else()
+    option(TINYMUSH_NATIVE "Use all the instructions of this processor in Release builds" OFF)
+endif()
+
 if(TINYMUSH_USE_CCACHE)
     find_program(CCACHE_PROGRAM ccache)
     if(CCACHE_PROGRAM)
         set(CMAKE_C_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
-        set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
         message("-- Using ccache: ${CCACHE_PROGRAM}")
     endif()
 endif()
@@ -116,7 +135,7 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         # A text from a player must never be a format: use "%s".
         -Werror=format-security
         $<$<CONFIG:Release>:-O3>
-        $<$<CONFIG:Release>:-march=native>
+        $<$<AND:$<CONFIG:Release>,$<BOOL:${TINYMUSH_NATIVE}>>:-march=native>
         $<$<CONFIG:Debug>:-Og>
         $<$<CONFIG:Debug>:-g3>
     )
@@ -130,7 +149,23 @@ endif()
 
 message("-- CMAKE_INSTALL_PREFIX: ${CMAKE_INSTALL_PREFIX}")
 
-SET(TINYMUSH_ROOT_DIRECTORY ${CMAKE_INSTALL_PREFIX})
+if(TINYMUSH_INSTALL STREQUAL "system")
+    include(GNUInstallDirs)
+    set(TINYMUSH_GAME_DIRECTORY ".")
+    set(TINYMUSH_GAME_PREFIX "")
+    set(TINYMUSH_SHARE_DIRECTORY "${CMAKE_INSTALL_FULL_DATADIR}/tinymush")
+    set(TINYMUSH_BINARY_DIRECTORY "${CMAKE_INSTALL_FULL_BINDIR}")
+    set(TINYMUSH_MODULES_DIRECTORY "${CMAKE_INSTALL_FULL_LIBDIR}/tinymush/modules")
+    set(TINYMUSH_SCRIPTS_DIRECTORY "${TINYMUSH_SHARE_DIRECTORY}/scripts")
+    set(TINYMUSH_COMMON_TEXT_DIRECTORY "${TINYMUSH_SHARE_DIRECTORY}/docs")
+else()
+    set(TINYMUSH_GAME_DIRECTORY "${CMAKE_INSTALL_PREFIX}")
+    set(TINYMUSH_GAME_PREFIX "${CMAKE_INSTALL_PREFIX}/")
+    set(TINYMUSH_BINARY_DIRECTORY "${CMAKE_INSTALL_PREFIX}")
+    set(TINYMUSH_MODULES_DIRECTORY "${CMAKE_INSTALL_PREFIX}/modules")
+    set(TINYMUSH_SCRIPTS_DIRECTORY "${CMAKE_INSTALL_PREFIX}/scripts")
+    set(TINYMUSH_COMMON_TEXT_DIRECTORY "")
+endif()
 
 set(CMAKE_ENABLE_EXPORTS ON)
 
@@ -139,9 +174,6 @@ enable_testing()
 
 find_program(TAR_BINARY tar)
 configure_file(${CMAKE_SOURCE_DIR}/src/netmush/config.h.in ${CMAKE_CURRENT_BINARY_DIR}/include/config.h)
-configure_file(${CMAKE_SOURCE_DIR}/src/configs/netmush.conf.example.in ${CMAKE_CURRENT_BINARY_DIR}/configs/netmush.conf)
-configure_file(${CMAKE_SOURCE_DIR}/src/configs/netmush.conf.example.in ${CMAKE_CURRENT_BINARY_DIR}/configs/netmush.conf.example)
-configure_file(${CMAKE_SOURCE_DIR}/src/systemd/tinymush.service.in ${CMAKE_CURRENT_BINARY_DIR}/systemd/tinymush.service)
 
 include_directories(${CMAKE_SOURCE_DIR}/src/netmush)
 include_directories(${CMAKE_CURRENT_BINARY_DIR}/include)
@@ -149,76 +181,17 @@ if(APPLE)
     include_directories(/usr/local/include /opt/homebrew/include)
 endif(APPLE)
 
-option(TINYMUSH_PRESERVE_CONFIGS "Preserve existing config files during install" ON)
-option(TINYMUSH_BACKUP_CONFIGS "Backup existing configs before install when preserving" ON)
-
-# This code runs at install time: \${...} is a variable of that moment, ${...} one of
-# the configuration. DESTDIR is empty, except when a package is built.
-function(install_config_if_missing src filename)
-    install(CODE "
-        if(EXISTS \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/configs/${filename}\")
-            message(\"-- Preserved existing ${filename}\")
-        else()
-            file(INSTALL DESTINATION \"\${CMAKE_INSTALL_PREFIX}/configs\" TYPE FILE FILES \"${src}\")
-        endif()
-    ")
-endfunction()
-
-# A relative link, which stays right when the game directory is moved or copied
-function(install_symlink target name)
-    install(CODE "
-        file(CREATE_LINK \"${target}\" \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${name}\" SYMBOLIC)
-        message(\"-- Created symlink: \${CMAKE_INSTALL_PREFIX}/${name} -> ${target}\")
-    ")
-endfunction()
+if(TINYMUSH_INSTALL STREQUAL "system")
+    include("${CMAKE_SOURCE_DIR}/cmake/system_directories.cmake")
+endif()
 
 add_subdirectory(src/netmush)
 include("${CMAKE_SOURCE_DIR}/modules.cmake")
-
-install(DIRECTORY ${CMAKE_SOURCE_DIR}/src/docs DESTINATION ${CMAKE_INSTALL_PREFIX} USE_SOURCE_PERMISSIONS)
-install(DIRECTORY DESTINATION backups)
-install(DIRECTORY DESTINATION db)
-install(DIRECTORY DESTINATION logs)
-
-if(TINYMUSH_PRESERVE_CONFIGS)
-    if(TINYMUSH_BACKUP_CONFIGS)
-        install(CODE "
-            set(cfg_dir \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/configs\")
-            file(GLOB existing \"\${cfg_dir}/*.conf\")
-            if(existing)
-                string(TIMESTAMP ts \"%Y%m%d%H%M%S\" UTC)
-                set(backup_dir \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/backups/upgrade-\${ts}\")
-                file(COPY \${existing} DESTINATION \"\${backup_dir}\")
-                message(\"-- Backed up existing configs to \${backup_dir}\")
-            endif()
-        ")
-    endif()
-    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/configs/netmush.conf.example DESTINATION configs)
-    install_config_if_missing("${CMAKE_SOURCE_DIR}/src/configs/alias.conf" "alias.conf")
-    install_config_if_missing("${CMAKE_SOURCE_DIR}/src/configs/compat.conf" "compat.conf")
-    install_config_if_missing("${CMAKE_CURRENT_BINARY_DIR}/configs/netmush.conf" "netmush.conf")
-else()
-    install(FILES 
-        ${CMAKE_SOURCE_DIR}/src/configs/alias.conf
-        ${CMAKE_SOURCE_DIR}/src/configs/compat.conf
-        ${CMAKE_CURRENT_BINARY_DIR}/configs/netmush.conf
-        ${CMAKE_CURRENT_BINARY_DIR}/configs/netmush.conf.example
-        DESTINATION configs)
-endif()
-install_symlink(netmush recover)
-install_symlink(netmush dbconvert)
-install(DIRECTORY ${CMAKE_SOURCE_DIR}/src/scripts DESTINATION ${CMAKE_INSTALL_PREFIX} USE_SOURCE_PERMISSIONS)
-install(DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/systemd DESTINATION ${CMAKE_INSTALL_PREFIX} USE_SOURCE_PERMISSIONS)
+include("${CMAKE_SOURCE_DIR}/cmake/install_${TINYMUSH_INSTALL}.cmake")
 
 add_custom_target(install-upgrade
     COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target install
-    COMMENT "Install (upgrade mode: preserve configs)"
-)
-
-add_custom_target(install-fresh
-    COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_INSTALL_PREFIX}
-    COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target install
-    COMMENT "Fresh install: removed ${CMAKE_INSTALL_PREFIX} then installed"
+    COMMENT "Install, and keep the configuration of the games"
 )
 
 set(CPACK_PROJECT_NAME ${PROJECT_NAME})

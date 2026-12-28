@@ -170,6 +170,7 @@ extern void do_list_file(dbref player, dbref cause, int extra, char *arg);
 extern void fcache_rawdump(int fd, int num);
 extern void fcache_dump(DESC *d, int num);
 extern void fcache_send(dbref player, int num);
+extern char *find_text_file(const char *name, const char *extension);
 extern void fcache_load(dbref player);
 extern void fcache_init(void);
 

@@ -3,6 +3,7 @@
 - [Quick Start](#quick-start)
 - [Prerequisites](#prerequisites)
 - [Build and Install](#build-and-install)
+- [Several Games on One Computer](#several-games-on-one-computer)
 - [Build Options](#build-options)
 - [Module Configuration](#module-configuration)
 - [Starting the Server](#starting-the-server)
@@ -56,6 +57,11 @@ There is no native version for Windows. Install [WSL2](https://learn.microsoft.c
 
 ## Build and Install
 
+There are two kinds of installation:
+
+- **Personal** (the default): one game with its own server, in one directory. This section describes it.
+- **System**: one server for [several games](#several-games-on-one-computer), each with its own data and configuration.
+
 Run these commands in the root directory of the sources:
 
 ```bash
@@ -73,6 +79,61 @@ The configuration has the full path of `game/`: if you move this directory, chan
 
 **`install-fresh` erases the whole `game/` directory first, with the database and its backups.** Only use it if there is nothing to keep.
 
+## Several Games on One Computer
+
+A system installation puts the server, its modules and its texts in `/usr/local`, or in the directory of `CMAKE_INSTALL_PREFIX`. All the games use them.
+
+```bash
+cmake -S . -B build-system -DCMAKE_BUILD_TYPE=Release -DTINYMUSH_INSTALL=system
+cmake --build build-system -j$(nproc)
+sudo cmake --install build-system
+```
+
+| Directory | Content |
+|---|---|
+| `/usr/local/bin` | `netmush` and `tinymush-create` |
+| `/usr/local/lib/tinymush/modules` | Modules. Some systems have another name for `lib`, such as `lib64` |
+| `/usr/local/share/tinymush` | Texts, templates of the configuration, converters |
+| `/usr/local/lib/systemd/system` | The service `tinymush@.service` |
+
+### Create a Game
+
+`tinymush-create` makes the directory of a game: configuration, database, logs, backups. The game belongs to the account that runs the command. Give each game its own port:
+
+```bash
+tinymush-create ~/mygame 6250
+cd ~/mygame
+netmush
+```
+
+Always start the server in the directory of the game: it reads `configs/netmush.conf` there. For the tools, use `netmush --dbconvert` and `netmush --recover`.
+
+### Texts of a Game
+
+A game uses the common texts: help, connection screen, message of the day and so on. To replace one, put a file with the same name in the `docs` directory of the game, then type `@readcache`. For a help file, type `@restart`. Without your file, the game uses the common text again. `common_text_home` in `netmush.conf` can name another directory of common texts.
+
+### Games as Services
+
+The service `tinymush@NAME` runs the game of `/var/lib/tinymush/NAME`, with the account `tinymush`:
+
+```bash
+sudo useradd -r -s /usr/sbin/nologin tinymush
+sudo install -d -o tinymush -g tinymush /var/lib/tinymush
+sudo -u tinymush tinymush-create /var/lib/tinymush/mygame 6250
+sudo systemctl daemon-reload
+sudo systemctl enable --now tinymush@mygame
+```
+
+The games of the same account can read the files of each other. If their owners do not trust each other, give each game its own account.
+
+### Upgrade All the Games
+
+Make a backup of each game, install the new version with the three commands above, then type `@restart` in each game: until then, it runs the old version. The configurations of the games do not change. Compare them with `/usr/local/share/tinymush/configs/netmush.conf.in`.
+
+### Move a Personal Game
+
+Stop it, create a game with `tinymush-create`, and load the flatfiles of the old one in it: see [Loading from Flatfile](#loading-from-flatfile). Then copy your changes of the configuration and of the texts.
+
 ## Build Options
 
 Add options to the first `cmake` command, for example `-DTINYMUSH_USE_LTO=OFF`.
@@ -82,6 +143,9 @@ Add options to the first `cmake` command, for example `-DTINYMUSH_USE_LTO=OFF`.
 | Option | Default | Description |
 |--------|---------|-------------|
 | `CMAKE_BUILD_TYPE` | `Debug` | `Release` is faster, for a game. `Debug` is for work on the server |
+| `TINYMUSH_INSTALL` | `personal` | `personal` or `system`: see [Several Games on One Computer](#several-games-on-one-computer) |
+| `CMAKE_INSTALL_PREFIX` | `game/` or `/usr/local` | Where to install. The default depends on the kind of installation |
+| `TINYMUSH_NATIVE` | `ON`, `OFF` for `system` | A `Release` build uses all the instructions of this processor |
 | `TINYMUSH_USE_CCACHE` | `ON` | Use ccache for faster rebuilds |
 | `TINYMUSH_USE_LTO` | `ON` | Enable link-time optimization (Release only) |
 | `TINYMUSH_PRESERVE_CONFIGS` | `ON` | Preserve existing config files during install |
@@ -89,7 +153,7 @@ Add options to the first `cmake` command, for example `-DTINYMUSH_USE_LTO=OFF`.
 | `USE_LMDB` | `ON` | Keep the database in LMDB |
 | `USE_GDBM` | `OFF` | Keep the database in GDBM. Set `USE_LMDB` to `OFF` too |
 
-A `Release` build uses the instructions of the processor that builds it: build on the computer that runs the game, or on the same model.
+With `TINYMUSH_NATIVE`, build on the computer that runs the game, or on the same model of processor: the server may not run on another one.
 
 ### Change the Database
 
