@@ -237,7 +237,7 @@ static void _api_command(DESC *d, API_SESSION *s, const JSON_OBJECT *request)
     }
     else if (!api_is_plain(text, "\t\a\033"))
     {
-        _api_error(d, s->id, "invalid_text", "A command is one line of ASCII characters.");
+        _api_error(d, s->id, "invalid_text", "A command is one line, and has a character that the game does not accept.");
     }
     else if (!session_command(d, text->value))
     {
@@ -322,6 +322,7 @@ static void _api_request(DESC *d, API_SESSION *s, const char *line, size_t len)
         return;
     }
 
+    api_clean(&request);
     id = json_find(&request, "id");
     memcpy(s->id, "null", sizeof("null")); /* XSTRCPY would clear the next fields */
 

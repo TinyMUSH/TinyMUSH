@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 SOURCES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "netmush")
 
@@ -37,17 +38,37 @@ def load(build, directory):
     for name in ("utf8_size", "utf8_count", "utf8_cut", "utf8_unfinished", "utf8_change_case"):
         getattr(functions, name).restype = ctypes.c_size_t
 
-    for name in ("utf8_match", "utf8_contains", "utf8_is_ascii", "utf8_is_valid", "utf8_is_alpha", "utf8_is_alnum"):
+    for name in ("utf8_match", "utf8_contains", "utf8_is_ascii", "utf8_is_valid", "utf8_is_alpha", "utf8_is_alnum", "utf8_is_clean", "utf8_is_visible", "utf8_one_alphabet"):
         getattr(functions, name).restype = ctypes.c_bool
 
-    for name in ("utf8_offset", "utf8_fit", "utf8_fold", "utf8_code_size"):
+    for name in ("utf8_offset", "utf8_fit", "utf8_fold", "utf8_code_size", "utf8_clean", "utf8_to_client"):
         getattr(functions, name).restype = ctypes.c_size_t
 
     functions.utf8_match.argtypes = functions.utf8_contains.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t]
     functions.utf8_offset.argtypes = [ctypes.c_char_p, ctypes.c_size_t]
     functions.utf8_fold.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t]
+    functions.utf8_clean.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_bool]
+    functions.utf8_to_client.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p]
     functions.utf8_order.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_bool]
     return functions
+
+
+def clean(functions, data, room=None):
+    """A text as the server keeps what a player types."""
+    room = room or len(data) * 3 + 1
+    out = ctypes.create_string_buffer(data, max(room, len(data) + 1))
+    size = functions.utf8_clean(out, room, False)
+    assert size == len(out.value) < room
+    return out.value
+
+
+def to_client(functions, data, charset):
+    """A text as a client gets it: 0 for UTF-8, 1 for Latin-1, 2 for ASCII."""
+    out = ctypes.create_string_buffer(len(data) * 3 + 2)
+    out[len(data) * 3 + 1] = b"!"
+    size = functions.utf8_to_client(data, charset, out)
+    assert size == len(out.value) <= len(data) * 3 and out[len(data) * 3 + 1] == b"!"
+    return out.value
 
 
 def split(functions, data):
@@ -159,6 +180,31 @@ def main():
                 found = functions.utf8_unfinished(ctypes.c_void_p(start), ctypes.c_void_p(start + 1 + size))
                 check("unfinished code", found == size, f"{hex(code)} {size} {found}")
 
+            # The same as Python, for the codes that both know
+            category = unicodedata.category(chr(code))
+
+            if code >= 0xA0 and category not in ("Cn", "Cf", "Cc", "Co", "Zl", "Zp"):
+                check("clean code", clean(functions, data) == unicodedata.normalize("NFC", chr(code)).encode(), hex(code))
+
+            for charset in range(3):
+                shown = to_client(functions, data, charset)
+                check("shown", shown == data if charset == 0 else charset == 1 or shown.isascii(), f"{hex(code)} {charset} {shown}")
+
+            if 0xA0 <= code < 0x100:
+                check("shown in Latin-1", to_client(functions, data, 1) == chr(code).encode("latin-1") * (2 if code == 0xFF else 1), hex(code))
+
+        for number in range(20000):
+            # Any bytes give a clean text, which stays the same
+            data = bytes(rng.choice(rng.choice([b"ae ", b"\xcc\x81\xe2\x80\xae\xed\xa0\xf0\x9f\x91\xa9\x8d", range(1, 256)])) for _ in range(rng.randrange(12)))
+            found = clean(functions, data)
+            check("clean text", valid(found) and clean(functions, found) == found and functions.utf8_is_clean(found), f"{data} {found}")
+            room = len(data) + rng.randrange(1, 4)
+            check("clean text in a small room", len(clean(functions, data, room)) < room and valid(clean(functions, data, room)), f"{data} {room}")
+
+            for charset in range(3):
+                shown = to_client(functions, data, charset)
+                check("shown bytes", valid(shown) if charset == 0 else charset == 1 or shown.isascii(), f"{data} {charset} {shown}")
+
         for number in range(3000):
             # ASCII answers as the C library, and any byte is accepted
             texts = [bytes(rng.choice(b"aAbBzZ@[`{ ~\x01") for _ in range(rng.randrange(4))) for _ in range(2)]
@@ -191,6 +237,9 @@ def main():
         check("sorted words", [word.lower() for word in found] == [word.lower() for word in expected], str(found))
         check("letters", all(functions.utf8_is_alpha(text.encode()) for text in "aZéЖ日") and not any(functions.utf8_is_alpha(text.encode()) for text in "1-×😀٣"))
         check("letters and digits", all(functions.utf8_is_alnum(text.encode()) for text in "a1é日٣") and not any(functions.utf8_is_alnum(text.encode()) for text in " -×😀"))
+        names = {"Zoé": True, "Ζωή": True, "Жанна": True, "さくら桜": True, "Zo-é 1": True, "Zоé": False, "Жoe": False, "é☺": False, "é×": False}
+        check("alphabets", all(functions.utf8_one_alphabet(name.encode()) == good for name, good in names.items()))
+        check("visible", functions.utf8_is_visible("Zoé 1".encode()) and not any(functions.utf8_is_visible(t.encode()) for t in ("a\u00a0b", "\u0301a", "a\n")))
         long = b"e" + "\u0301".encode() * 5000
         check("endless accents", functions.utf8_count(long) > 100 and valid(split(functions, long)[0]))
 

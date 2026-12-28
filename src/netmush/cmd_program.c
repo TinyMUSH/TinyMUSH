@@ -62,7 +62,7 @@ void handle_prog(DESC *d, char *message)
 			 */
 			if (d->program_data != NULL)
 			{
-				queue_rawstring(d, NULL, "> \377\371");
+				queue_write(d, "> \377\371", 4);
 			}
 		}
 
@@ -317,6 +317,6 @@ void do_prog(dbref player, dbref cause, int key, char *name, char *command)
 		/*
 		 * Use telnet protocol's GOAHEAD command to show prompt
 		 */
-		queue_rawstring(d, NULL, "> \377\371");
+		queue_write(d, "> \377\371", 4);
 	}
 }

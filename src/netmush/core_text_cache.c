@@ -330,19 +330,30 @@ void fcache_rawdump(int fd, int num)
 void fcache_dump(DESC *d, int num)
 {
     FBLOCK *fp;
+    size_t size = 1;
+    char *text = NULL, *end = NULL;
 
     if ((num < 0) || (num > FC_LAST))
     {
         return;
     }
 
-    fp = fcache[num].fileblock;
-
-    while (fp != NULL)
+    for (fp = fcache[num].fileblock; fp != NULL; fp = fp->hdr.nxt)
     {
-        queue_write(d, fp->data, fp->hdr.nchars);
-        fp = fp->hdr.nxt;
+        size += fp->hdr.nchars;
     }
+
+    /* A character can be in two blocks */
+    text = end = XMALLOC(size, "text");
+
+    for (fp = fcache[num].fileblock; fp != NULL; fp = fp->hdr.nxt)
+    {
+        XMEMCPY(end, fp->data, fp->hdr.nchars);
+        end += fp->hdr.nchars;
+    }
+
+    *end = '\0';
+    queue_file(d, text);
 }
 
 /**

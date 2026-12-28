@@ -30,7 +30,13 @@ static const char *DBG_PROCESS_OUTPUT = "< bsd_io_output_process >";
 static const char *DBG_PROCESS_INPUT = "< bsd_io_input_process >";
 
 #define MAX_NEGOTIATIONS 64 /*!< Telnet options answered for each connection */
-#define MAX_SUBNEGOTIATION 1024 /*!< Bytes ignored in a Telnet subnegotiation: without an end, the rest is text */
+#define MAX_SUBNEGOTIATION 1024 /*!< Bytes read in a Telnet subnegotiation: without an end, the rest is text */
+
+/* Telnet option CHARSET, RFC 2066 */
+#define TELNET_CHARSET 42
+#define CHARSET_REQUEST 1
+#define CHARSET_ACCEPTED 2
+#define CHARSET_REJECTED 3
 
 /**
  * @brief Process and send pending output data to a client socket
@@ -188,6 +194,7 @@ static void _bsd_io_chartable_init(void)
 
 	/* Add specific safe control characters */
 	char_valid_table[0x07] = 1;		  /* BEEP (\a) */
+	char_valid_table[0x08] = 1;		  /* BACKSPACE (\b) */
 	char_valid_table[0x09] = 1;		  /* TAB (\t) */
 	char_valid_table[0x0A] = 1;		  /* LF (\n) */
 	/* char_valid_table[0x0D] = 1; */ /* CR - handled separately, not buffered */
@@ -195,6 +202,153 @@ static void _bsd_io_chartable_init(void)
 	char_valid_table[0x7F] = 1;		  /* DEL */
 
 	initialized = 1;
+}
+
+/** @brief Offer the option CHARSET to a new client */
+void bsd_io_offer_charset(DESC *d)
+{
+	if (mushconf.charset == CHARSET_UTF8 && !d->handler)
+	{
+		queue_write(d, "\377\373\052", 3); /* IAC WILL CHARSET */
+	}
+}
+
+/**
+ * @brief Change the character set of a client
+ *
+ * @param d    Connection
+ * @param name Name of the character set
+ * @param size Length of this name
+ * @return false if the server does not know it
+ */
+bool bsd_io_set_charset(DESC *d, const char *name, size_t size)
+{
+	static const struct
+	{
+		const char *name;
+		int flag;
+	} names[] = {{"UTF-8", 0}, {"UTF8", 0}, {"ISO-8859-1", DS_LATIN1}, {"ISO_8859-1", DS_LATIN1}, {"LATIN-1", DS_LATIN1}, {"LATIN1", DS_LATIN1}, {"WINDOWS-1252", DS_LATIN1}, {"US-ASCII", DS_ASCII}, {"ASCII", DS_ASCII}};
+
+	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+	{
+		if (strlen(names[i].name) == size && !strncasecmp(names[i].name, name, size))
+		{
+			d->flags = (d->flags & ~(DS_LATIN1 | DS_ASCII)) | names[i].flag | DS_CHARSET;
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * @brief Read a Telnet subnegotiation, once it is complete. Only CHARSET means something here
+ */
+static void read_subnegotiation(DESC *d)
+{
+	size_t size = (size_t)d->subnegotiation - 1;
+	const char *data = d->telnet_data, *end = data + ((size < sizeof(d->telnet_data)) ? size : sizeof(d->telnet_data));
+
+	if (mushconf.charset != CHARSET_UTF8 || end - data < 2 || data[0] != TELNET_CHARSET)
+	{
+		return;
+	}
+
+	if (data[1] == CHARSET_ACCEPTED)
+	{
+		bsd_io_set_charset(d, data + 2, (size_t)(end - data) - 2);
+	}
+	else if (data[1] == CHARSET_REQUEST && end - data > 2)
+	{
+		static const char table[] = "[TTABLE]";
+		const char *list = data + 2;
+		char reply[64];
+
+		/* The client can also offer a table of translation, with its version: no */
+		if ((size_t)(end - list) > sizeof(table) && !memcmp(list, table, sizeof(table) - 1))
+		{
+			list += sizeof(table);
+		}
+
+		const char separator = *list;
+
+		/* Take the first one that the server knows */
+		for (const char *name = list + 1; name < end;)
+		{
+			const char *next = memchr(name, separator, (size_t)(end - name));
+			size_t length = (size_t)((next ? next : end) - name);
+
+			if (bsd_io_set_charset(d, name, length))
+			{
+				queue_write(d, reply, snprintf(reply, sizeof(reply), "\377\372%c%c%.*s\377\360", TELNET_CHARSET, CHARSET_ACCEPTED, (int)length, name));
+				return;
+			}
+
+			name += length + 1;
+		}
+
+		queue_write(d, reply, snprintf(reply, sizeof(reply), "\377\372%c%c\377\360", TELNET_CHARSET, CHARSET_REJECTED));
+	}
+}
+
+/**
+ * @brief Make a line typed by a player valid UTF-8
+ *
+ * A client that does not say its character set is taken for a UTF-8 one, until it sends something else.
+ *
+ * @param d    Connection
+ * @param line Line, in a buffer of LBUF_SIZE bytes
+ * @param full true if the end of the line was lost
+ * @return int Bytes added, or less than 0 if the line is shorter now
+ */
+static int clean_line(DESC *d, char *line, bool full)
+{
+	size_t len = strlen(line);
+
+	if (utf8_is_ascii(line))
+	{
+		return 0;
+	}
+
+	if (full)
+	{
+		line[len - utf8_unfinished(line, line + len)] = '\0';
+	}
+
+	if (!(d->flags & DS_CHARSET))
+	{
+		d->flags = utf8_is_valid(line) ? d->flags & ~DS_LATIN1 : d->flags | DS_LATIN1;
+	}
+
+	return (int)utf8_clean(line, LBUF_SIZE - sizeof(CBLKHDR), (d->flags & DS_CHARSET) && (d->flags & DS_LATIN1)) - (int)len;
+}
+
+/**
+ * @brief Remove the last character of a line that is not finished
+ *
+ * @param start Start of the line
+ * @param end   Its end, where a byte can be written
+ * @param width Set to the number of columns of this character
+ * @return char* New end
+ */
+static char *remove_character(char *start, char *end, int *width)
+{
+	char *last = start;
+
+	*width = 1;
+
+	if (end == start || !(end[-1] & 0x80))
+	{
+		return (end > start) ? end - 1 : start;
+	}
+
+	*end = '\0';
+
+	for (size_t size; last + (size = utf8_size(last)) < end; last += size)
+		;
+
+	*width = utf8_width(last, (size_t)(end - last));
+	return last;
 }
 
 /**
@@ -244,6 +398,7 @@ static void _bsd_io_chartable_init(void)
  *
  * Character filtering:
  * - Printable ASCII (0x20-0x7E): Allowed
+ * - Other bytes: Allowed in the UTF-8 mode only, and checked at the end of the line
  * - Safe controls (BELL, TAB, LF, ESC, DEL): Allowed
  * - CR: Handled separately for line termination
  * - Invalid controls: Filtered out
@@ -304,6 +459,11 @@ static int _bsd_io_input_process(DESC *d)
 		/* The content of a subnegotiation is not text */
 		if (d->subnegotiation && ch != 0xFF)
 		{
+			if ((size_t)d->subnegotiation <= sizeof(d->telnet_data))
+			{
+				d->telnet_data[d->subnegotiation - 1] = (char)ch;
+			}
+
 			d->subnegotiation = (d->subnegotiation < MAX_SUBNEGOTIATION) ? d->subnegotiation + 1 : 0;
 			in--;
 			continue;
@@ -329,6 +489,11 @@ static int _bsd_io_input_process(DESC *d)
 				q++;
 				in -= 2;
 				continue;
+			}
+
+			if (d->subnegotiation && cmd == 0xF0)
+			{
+				read_subnegotiation(d);
 			}
 
 			d->subnegotiation = (cmd == 0xFA) ? 1 : 0;
@@ -394,6 +559,13 @@ static int _bsd_io_input_process(DESC *d)
 					{
 						/* Accept: no response needed - we already sent WILL */
 					}
+					else if (option == TELNET_CHARSET && mushconf.charset == CHARSET_UTF8)
+					{
+						/* The client accepts the offer: ask which ones it reads */
+						static const char request[] = "\377\372\052\001;UTF-8;ISO-8859-1;US-ASCII\377\360";
+
+						queue_write(d, request, sizeof(request) - 1);
+					}
 					else if (option == 0x22) /* LINEMODE - accept this */
 					{
 						/* Accept: send WILL */
@@ -415,7 +587,7 @@ static int _bsd_io_input_process(DESC *d)
 				}
 				else if (cmd == 0xFB) /* WILL -> respond based on option */
 				{
-					if (option == 0x01) /* ECHO - we said WONT, accept their WILL */
+					if (option == 0x01 || (option == TELNET_CHARSET && mushconf.charset == CHARSET_UTF8)) /* ECHO - we said WONT, accept their WILL */
 					{
 						/* Accept: send DO */
 						response[0] = 0xFF; /* IAC */
@@ -458,8 +630,9 @@ static int _bsd_io_input_process(DESC *d)
 				skip_next_lf = 1;
 
 			*p = '\0';
+			in += clean_line(d, d->raw_input->cmd, p == pend);
 
-			if (p > d->raw_input->cmd)
+			if (*d->raw_input->cmd)
 			{
 				save_command(d, d->raw_input->cmd);
 				p = d->raw_input_at = d->raw_input->cmd;
@@ -467,10 +640,11 @@ static int _bsd_io_input_process(DESC *d)
 			else
 			{
 				in--; /* Empty line */
+				p = d->raw_input->cmd;
 			}
 		}
 		/* Filter: reject invalid control characters using lookup table */
-		else if (!char_valid_table[ch])
+		else if (!char_valid_table[ch] && !(ch >= 0x80 && mushconf.charset == CHARSET_UTF8))
 		{
 			in--; /* Discount rejected character */
 			continue;
@@ -478,13 +652,19 @@ static int _bsd_io_input_process(DESC *d)
 		else if (ch == '\b' || ch == 0x7F)
 		{
 			/* Backspace/delete - echo and remove char */
-			queue_string(d, NULL, (ch == 0x7F) ? "\b \b" : " \b");
-			in -= 2;
+			char *end = p;
+			int width = 1;
 
-			if (p > d->raw_input->cmd)
-				p--;
+			p = remove_character(d->raw_input->cmd, p, &width);
+			in -= (end > p) ? (int)(end - p) + 1 : 2;
+
+			for (int i = 0; i < width; i++)
+			{
+				queue_string(d, NULL, (ch == 0x7F) ? "\b \b" : " \b");
+			}
+
 			if (p < d->raw_input_at)
-				d->raw_input_at--;
+				d->raw_input_at = p;
 		}
 		else if (p < pend)
 		{

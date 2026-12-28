@@ -320,6 +320,9 @@ void init_logout_cmdtab(void)
 	}
 }
 
+/** @brief Connection whose command runs now. A command can close it: only compare it with those that are open */
+static DESC *typing = NULL;
+
 static void logged_out_internal(DESC *d, int key, char *arg)
 {
 	switch (key)
@@ -348,6 +351,21 @@ static void logged_out_internal(DESC *d, int key, char *arg)
 
 	case CMD_INFO:
 		dump_info(d);
+		break;
+
+	case CMD_CHARSET:
+		if (mushconf.charset != CHARSET_UTF8)
+		{
+			queue_rawstring(d, NULL, "This game only uses ASCII.\r\n");
+		}
+		else if (*arg && !bsd_io_set_charset(d, arg, strlen(arg)))
+		{
+			queue_rawstring(d, NULL, "The character sets are UTF-8, Latin-1 and ASCII.\r\n");
+		}
+		else
+		{
+			queue_rawstring(d, "Character set: %s\r\n", (d->flags & DS_LATIN1) ? "Latin-1" : (d->flags & DS_ASCII) ? "ASCII" : "UTF-8");
+		}
 		break;
 
 	case CMD_PUEBLOCLIENT:
@@ -441,7 +459,9 @@ void do_command(DESC *d, char *command, int first)
 		}
 
 		mushstate.cmd_invk_ctr = 0;
+		typing = d;
 		log_cmdbuf = process_command(d->player, d->player, 1, command, (char **)NULL, 0);
+		typing = NULL;
 
 		if (mushconf.lag_check)
 		{
@@ -583,12 +603,18 @@ void logged_out(dbref player, dbref cause, int key, char *arg)
 	else
 	{
 		/*
-		 * Other logged-out commands affect only the player's
-		 * * most recently used connection.
+		 * Other logged-out commands affect only the connection that
+		 * * typed them, or the player's most recently used connection.
 		 */
 		dlast = NULL;
 		for (d = (DESC *)nhashfind((int)player, &mushstate.desc_htab); d; d = d->hashnext)
 		{
+			if (d == typing)
+			{
+				dlast = d;
+				break;
+			}
+
 			if (dlast == NULL || d->last_time > dlast->last_time)
 			{
 				dlast = d;

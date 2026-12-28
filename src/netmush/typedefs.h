@@ -634,6 +634,14 @@ typedef struct session_handler
     void (*closed)(struct descriptor_data *d, int reason);                        /*!< Last call: free session_data here, can be NULL */
 } SESSION_HANDLER;
 
+/** @brief Characters that a client can show */
+typedef enum
+{
+    CLIENT_UTF8,
+    CLIENT_LATIN1,
+    CLIENT_ASCII
+} CLIENT_CHARSET;
+
 typedef struct descriptor_data
 {
     int descriptor;
@@ -645,12 +653,15 @@ typedef struct descriptor_data
     char *login_password;   /*!< Password that was typed, NULL if none was checked */
     char *login_setting;    /*!< Hash of the player when the request was sent */
     char *login_hash;       /*!< Hash of the password that was typed, NULL if it failed */
+    char *login_old_password; /*!< The same without its accents, NULL if it was not checked */
+    char *login_old_hash;   /*!< Its hash */
     char *login_new_password; /*!< New password, NULL if none was hashed */
     char *login_new_hash;   /*!< Its hash */
     int negotiations; /*!< Telnet options that the client asked for */
     int subnegotiation; /*!< Bytes read in a Telnet subnegotiation, 0 outside of one */
     int telnet_size;  /*!< Bytes of a Telnet command that is not complete yet */
     char telnet[2];   /*!< Its first bytes */
+    char telnet_data[256]; /*!< Start of the content of the subnegotiation */
     int command_count;
     int timeout;
     int host_info;
@@ -943,6 +954,7 @@ typedef struct confdata
     int site_chars;            /*!< where to truncate site name */
     int fork_dump;             /*!< perform dump in a forked process */
     int sig_action;            /*!< What to do with fatal signals */
+    int charset;               /*!< Characters that the players can use: CHARSET_* */
     int max_players;           /*!< Max # of connected players */
     int dump_interval;         /*!< interval between checkpoint dumps in secs */
     int db_commit_interval;    /*!< seconds between two commits of the attributes, 0 for each change (LMDB) */

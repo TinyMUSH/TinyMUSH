@@ -40,7 +40,7 @@
 /**
  * @brief Erase a secret. The compiler cannot skip it, and macOS has no explicit_bzero().
  */
-static void erase(void *secret, size_t size)
+void erase_secret(void *secret, size_t size)
 {
 	volatile unsigned char *byte = secret;
 
@@ -64,8 +64,10 @@ typedef struct login_check
 	in_addr_t address;	  /*!< Address of the visitor */
 	unsigned long turn;	  /*!< When it can go */
 	char *password;		  /*!< Password that was typed, NULL if there is only a new one */
+	char *old_password;	  /*!< The same without its accents, or NULL: see old_password(). Only hashed if the other one is wrong */
 	char *setting;		  /*!< Hash of the player, which has the settings to use */
 	char *hash;			  /*!< Result, NULL if it failed */
+	char *old_hash;		  /*!< Result for the password without its accents, NULL if it was not hashed */
 	char *new_password;	  /*!< New password, or NULL. It is only hashed if the other one is right */
 	char *new_setting;	  /*!< Settings to use */
 	char *new_hash;		  /*!< Result, NULL if it failed */
@@ -85,15 +87,22 @@ static void free_check(LOGIN_CHECK *check)
 {
 	if (check->password)
 	{
-		erase(check->password, strlen(check->password));
+		erase_secret(check->password, strlen(check->password));
 	}
 
 	if (check->new_password)
 	{
-		erase(check->new_password, strlen(check->new_password));
+		erase_secret(check->new_password, strlen(check->new_password));
+	}
+
+	if (check->old_password)
+	{
+		erase_secret(check->old_password, strlen(check->old_password));
 	}
 
 	free(check->password);
+	free(check->old_password);
+	free(check->old_hash);
 	free(check->setting);
 	free(check->hash);
 	free(check->new_password);
@@ -145,7 +154,7 @@ static char *hash_in_thread(const char *password, const char *setting)
 		const char *hash = crypt_r(password, setting, data);
 
 		result = (hash && *hash && *hash != '*') ? strdup(hash) : NULL;
-		erase(data, sizeof(struct crypt_data));
+		erase_secret(data, sizeof(struct crypt_data));
 		free(data);
 	}
 
@@ -159,6 +168,7 @@ static void *login_thread(void *args)
 	while (true)
 	{
 		LOGIN_CHECK *check = NULL, **last = &answers;
+		bool right = false;
 
 		pthread_mutex_lock(&check_lock);
 
@@ -176,9 +186,16 @@ static void *login_thread(void *args)
 		if (check->password != NULL)
 		{
 			check->hash = hash_in_thread(check->password, check->setting);
+			right = check->hash != NULL && !strcmp(check->hash, check->setting);
 		}
 
-		if (check->new_password != NULL && (check->password == NULL || (check->hash != NULL && !strcmp(check->hash, check->setting))))
+		if (!right && check->old_password != NULL)
+		{
+			check->old_hash = hash_in_thread(check->old_password, check->setting);
+			right = check->old_hash != NULL && !strcmp(check->old_hash, check->setting);
+		}
+
+		if (check->new_password != NULL && (check->password == NULL || right))
 		{
 			check->new_hash = hash_in_thread(check->new_password, check->new_setting);
 		}
@@ -319,6 +336,8 @@ static void take_answers(int fd, void *data)
 				d->login_password = check->password ? XSTRDUP(check->password, "d->login_password") : NULL;
 				d->login_setting = check->setting ? XSTRDUP(check->setting, "d->login_setting") : NULL;
 				d->login_hash = check->hash ? XSTRDUP(check->hash, "d->login_hash") : NULL;
+				d->login_old_password = check->old_hash ? XSTRDUP(check->old_password, "d->login_old_password") : NULL;
+				d->login_old_hash = check->old_hash ? XSTRDUP(check->old_hash, "d->login_old_hash") : NULL;
 				d->login_new_password = check->new_hash ? XSTRDUP(check->new_password, "d->login_new_password") : NULL;
 				d->login_new_hash = check->new_hash ? XSTRDUP(check->new_hash, "d->login_new_hash") : NULL;
 				break;
@@ -402,7 +421,16 @@ static void send_request(DESC *d, dbref player, const char *password, const char
 
 		if (is_password_hash(stored))
 		{
-			complete = (check->password = strdup(password)) != NULL && (check->setting = strdup(stored)) != NULL;
+			char *old = old_password(password);
+
+			complete = (check->password = strdup(password)) != NULL && (check->setting = strdup(stored)) != NULL &&
+					   (old == NULL || (check->old_password = strdup(old)) != NULL);
+
+			if (old)
+			{
+				erase_secret(old, strlen(old));
+				XFREE(old);
+			}
 		}
 
 		XFREE(stored);
@@ -457,11 +485,11 @@ static void read_login_command(DESC *d, const char *command)
 			send_request(d, NOTHING, NULL, text);
 		}
 
-		erase(text, strlen(text));
+		erase_secret(text, strlen(text));
 		XFREE(text);
 	}
 
-	erase(password, strlen(password));
+	erase_secret(password, strlen(password));
 	XFREE(word);
 	XFREE(user);
 	XFREE(password);
@@ -517,7 +545,7 @@ static void read_password_command(DESC *d, const char *command)
 		}
 	}
 
-	erase(line, length);
+	erase_secret(line, length);
 	XFREE(line);
 }
 
@@ -592,13 +620,24 @@ void login_use(DESC *d)
  */
 bool login_known_hash(const char *password, const char *setting, const char **hash)
 {
-	if (current == NULL || current->login_password == NULL || strcmp(current->login_password, password) || strcmp(current->login_setting, setting))
+	if (current == NULL || current->login_password == NULL || strcmp(current->login_setting, setting))
 	{
 		return false;
 	}
 
-	*hash = current->login_hash;
-	return true;
+	if (!strcmp(current->login_password, password))
+	{
+		*hash = current->login_hash;
+		return true;
+	}
+
+	if (current->login_old_password != NULL && !strcmp(current->login_old_password, password))
+	{
+		*hash = current->login_old_hash;
+		return true;
+	}
+
+	return false;
 }
 
 /**
@@ -627,20 +666,29 @@ void login_forget(DESC *d)
 
 	if (d->login_password)
 	{
-		erase(d->login_password, strlen(d->login_password));
+		erase_secret(d->login_password, strlen(d->login_password));
 	}
 
 	if (d->login_new_password)
 	{
-		erase(d->login_new_password, strlen(d->login_new_password));
+		erase_secret(d->login_new_password, strlen(d->login_new_password));
 	}
 
+	if (d->login_old_password)
+	{
+		erase_secret(d->login_old_password, strlen(d->login_old_password));
+	}
+
+	XFREE(d->login_old_password);
+	XFREE(d->login_old_hash);
 	XFREE(d->login_password);
 	XFREE(d->login_setting);
 	XFREE(d->login_hash);
 	XFREE(d->login_new_password);
 	XFREE(d->login_new_hash);
 	d->login_password = NULL;
+	d->login_old_password = NULL;
+	d->login_old_hash = NULL;
 	d->login_setting = NULL;
 	d->login_hash = NULL;
 	d->login_new_password = NULL;

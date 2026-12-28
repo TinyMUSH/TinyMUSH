@@ -59,7 +59,7 @@ Updated on December 28, 2026, after v4.0.0.1227.
 | `db_sql` module, not updated for more than 15 years | a project of its own, later |
 | 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
 | `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change | only when there is a need |
-| Legacy and UTF-8 modes | parts 1 to 3 of 4 done: see [step 7](#step-7-utf-8) |
+| Legacy and UTF-8 modes | done: see [step 7](#step-7-utf-8) |
 | Native Windows version | dropped after a trial that passed the tests: the softcode was about three times slower than on Linux. On Windows, use WSL2 |
 
 ## Step 1: the files that mix several roles
@@ -390,7 +390,7 @@ What the phases taught:
 
 ## Step 7: UTF-8
 
-Parts 1 to 3 are done. Unlike the other steps, this one changes what players see. The analysis of December 28, 2026 read the code and tried UTF-8 texts on a copy of the game.
+The four parts are done. Unlike the other steps, this one changes what players see. The analysis of December 28, 2026 read the code and tried UTF-8 texts on a copy of the game.
 
 ### Choices
 
@@ -414,7 +414,7 @@ The input opens last, so that no broken text enters a database.
 1. **Prepare, with no visible change: done** (branches `fix/telnet-subnegotiation` and `feature/utf8-characters`, tests `visitors` and `charactercuts`, and `scripts/characters_test.py`)
    - Functions on characters: next character, case, comparison, width, with a fast path for ASCII: `core_characters.c`. They follow the test file of Unicode 15.1, but `\r\n` stays two characters. A character has at most 32 codes.
    - Buffers that end between two characters: `__xsafestrncpy()` and `__xsafestrcatchr()` in `core_alloc.c`, and the places that cut a text themselves. The sizes stay in bytes. The functions that write byte by byte (`XSAFELBCHR`) keep the codes whole, but can lose the accent or the end of an emoji: use `XSAFESTRNCAT` with `utf8_size()` for a text.
-   - Read the Telnet subnegotiations, needed by the option CHARSET (RFC 2066). Their content was taken for text typed by the player. It is ignored now: part 4 will read the answer to CHARSET.
+   - Read the Telnet subnegotiations, needed by the option CHARSET (RFC 2066). Their content was taken for text typed by the player. Part 4 reads the answer to CHARSET.
 2. **The texts: done** (branch `feature/utf8-texts`, test `utf8texts`)
    - All the functions on texts and lists, `edit()`, the patterns, the comparisons without case and the separators work on characters.
    - Sorts: the letters without their accents first, then the accents (`utf8_order()`). `œ` is sorted as `oe`. The order of ASCII texts does not change.
@@ -425,12 +425,13 @@ The input opens last, so that no broken text enters a database.
    - Listings with names and texts of the players: `WHO`, the quotas, the mail and the channels. `printf()` counts bytes: use the macros `FIELD()` and `CUT_FIELD()` with `%-*s` and `%-*.*s`.
    - `@doing` keeps the characters outside of ASCII.
    - `left()`, `mid()` and the others still count characters: no function gives the width of a text.
-4. **Open the game**
-   - A parameter for the mode, and the character set written in the database. The flatfiles already have the field, and the servers of today refuse a character set that they do not know.
-   - Input: check the UTF-8, also when a character is cut between two reads, normalize it (NFC), and let backspace remove a whole character.
-   - Output: a character set for each connection, and a replacement for what a client cannot show.
-   - The `api` module, the names of players and their index.
-   - Passwords: the accents typed until now were removed before the password was stored. Try again without them when the first try fails, or these players cannot log in.
+4. **Open the game: done** (branch `feature/utf8-input`, tests `utf8input` and `utf8api`)
+   - The parameter `charset`: `legacy` by default, or `utf-8`. The database has no conversion and no mark: a byte that is not UTF-8 is read as Windows-1252, which has all of Latin-1.
+   - Flatfiles: their header says `utf-8` only when they have characters outside of ASCII. The older servers refuse these files, and read the others.
+   - Input: `utf8_clean()` checks a line once it is complete, removes the codes that hide text or command a terminal, and normalizes the rest (NFC). Backspace removes a whole character.
+   - Output: each connection has its character set, chosen by the Telnet option CHARSET, by the command `CHARSET`, or guessed from what the client sends. `utf8_to_client()` replaces what a client cannot show. The modules always get UTF-8.
+   - The names of players: `utf8_one_alphabet()` has its own table, because `utf8proc` does not know the alphabets. At most 63 bytes.
+   - Passwords: the accents typed before were removed before the password was stored. When the first try fails, the thread tries again without them.
 
 ### Checks
 

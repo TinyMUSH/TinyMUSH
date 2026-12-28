@@ -437,7 +437,7 @@ void fun_url_escape(char *buff, char **bufc, dbref player, dbref caller, dbref c
 
 	for (msg_orig = fargs[0]; msg_orig && *msg_orig && !ret; msg_orig++)
 	{
-		if (escaped_chars(*msg_orig))
+		if (escaped_chars(*msg_orig) || (*msg_orig & 0x80))
 		{
 			XSPRINTF(tbuf, "%%%02X", (unsigned char)*msg_orig);
 			ret = XSAFELBSTR(tbuf, buff, bufc);
@@ -472,6 +472,7 @@ void fun_url_unescape(char *buff, char **bufc, dbref player, dbref caller, dbref
 	const char *msg_orig;
 	int ret = 0;
 	unsigned int tempchar = 0;
+	char *start = *bufc;
 	char *tbuf = XMALLOC(SBUF_SIZE, "tbuf");
 
 	for (msg_orig = fargs[0]; msg_orig && *msg_orig && !ret;)
@@ -487,7 +488,7 @@ void fun_url_unescape(char *buff, char **bufc, dbref player, dbref caller, dbref
 			XSTRNCPY(tbuf, msg_orig + 1, 2);
 			tbuf[2] = '\0';
 
-			if ((sscanf(tbuf, "%x", &tempchar) == 1) && (tempchar > 0x1F) && (tempchar < 0x7F))
+			if ((sscanf(tbuf, "%x", &tempchar) == 1) && (tempchar > 0x1F) && (tempchar != 0x7F) && (tempchar < 0x80 || mushconf.charset == CHARSET_UTF8))
 			{
 				ret = XSAFELBCHR((char)tempchar, buff, bufc);
 			}
@@ -528,6 +529,12 @@ void fun_url_unescape(char *buff, char **bufc, dbref player, dbref caller, dbref
 		}
 	}
 
+	/* Bytes can come one by one, and mean nothing together */
+	if (mushconf.charset == CHARSET_UTF8)
+	{
+		**bufc = '\0';
+		*bufc = start + utf8_clean(start, LBUF_SIZE - (start - buff), false);
+	}
+
 	XFREE(tbuf);
-	return;
 }

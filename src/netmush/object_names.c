@@ -53,11 +53,17 @@ int ok_name(const char *name)
 
 	for (cp = purename; *cp; ++cp)
 	{
-		if (!isprint(*cp))
+		if (!isprint((unsigned char)*cp) && !(*cp & 0x80))
 		{
 			XFREE(purename);
 			return (0);
 		}
+	}
+
+	if (!utf8_is_ascii(purename) && (mushconf.charset != CHARSET_UTF8 || !utf8_is_clean(purename) || !utf8_is_visible(purename)))
+	{
+		XFREE(purename);
+		return (0);
 	}
 
 	/*
@@ -91,7 +97,15 @@ int ok_player_name(const char *name)
 	 * * minimum player name length, or we're sufficiently long.
 	 */
 
-	if (!ok_name(name) || (strlen(name) > (size_t)mushconf.player_name_length) || (mushconf.player_name_min && (strlen(name) < (size_t)mushconf.player_name_min)))
+	size_t length = utf8_count(name);
+
+	if (!ok_name(name) || (length > (size_t)mushconf.player_name_length) || (mushconf.player_name_min && (length < (size_t)mushconf.player_name_min)))
+	{
+		return 0;
+	}
+
+	/* Some commands only have this room for a name */
+	if (!utf8_is_ascii(name) && (strlen(name) >= SBUF_SIZE || !utf8_one_alphabet(name)))
 	{
 		return 0;
 	}
@@ -111,7 +125,7 @@ int ok_player_name(const char *name)
 
 	for (cp = name; cp && *cp; cp++)
 	{
-		if (isalnum(*cp))
+		if (isalnum((unsigned char)*cp) || (*cp & 0x80))
 		{
 			continue;
 		}
@@ -165,9 +179,17 @@ int ok_password(const char *password, dbref player)
 		return 0;
 	}
 
-	for (scan = password; *scan; scan++)
+	if (!utf8_is_ascii(password) && (mushconf.charset != CHARSET_UTF8 || !utf8_is_clean(password) || !utf8_is_visible(password)))
 	{
-		if (!(isprint(*scan) && !isspace(*scan)))
+		if (!mushstate.standalone)
+			notify_quiet(player, "Illegal character in password.");
+
+		return 0;
+	}
+
+	for (scan = password; *scan; scan += utf8_code_size(scan))
+	{
+		if (!(*scan & 0x80) && !(isprint(*scan) && !isspace(*scan)))
 		{
 			if (!mushstate.standalone)
 				notify_quiet(player, "Illegal character in password.");
@@ -175,11 +197,11 @@ int ok_password(const char *password, dbref player)
 			return 0;
 		}
 
-		if (isupper(*scan))
+		if (utf8_is_upper(scan))
 		{
 			num_upper++;
 		}
-		else if (islower(*scan))
+		else if (utf8_is_lower(scan))
 		{
 			num_lower++;
 		}

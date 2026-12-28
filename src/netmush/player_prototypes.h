@@ -41,6 +41,8 @@ extern void do_password(dbref player, dbref cause, int key, char *oldpass, char 
 extern void do_last(dbref player, dbref cause, int key, char *who);
 extern int add_player_name(dbref player, char *name);
 extern int delete_player_name(dbref player, char *name);
+extern char *player_key(const char *name);
+extern char *old_password(const char *password);
 extern dbref lookup_player(dbref doer, char *name, int check_who);
 extern void load_player_names(void);
 extern void badname_add(char *bad_name);

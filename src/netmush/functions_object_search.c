@@ -58,7 +58,7 @@ void fun_num(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
  */
 void fun_pmatch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	char *name = NULL, *temp = NULL, *tp = NULL;
+	char *name = NULL, *temp = NULL;
 	dbref thing = NOTHING;
 	dbref *p_ptr = NULL;
 
@@ -101,14 +101,7 @@ void fun_pmatch(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	 * Look up the full name
 	 *
 	 */
-	tp = temp = XMALLOC(LBUF_SIZE, "temp");
-	XSAFELBSTR(name, temp, &tp);
-
-	for (tp = temp; *tp; tp++)
-	{
-		*tp = tolower(*tp);
-	}
-
+	temp = player_key(name);
 	p_ptr = (int *)hashfind(temp, &mushstate.player_htab);
 	XFREE(temp);
 

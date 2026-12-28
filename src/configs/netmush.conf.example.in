@@ -33,6 +33,10 @@ mush_shortname	netmush
 mush_name	AnonyMUSH
 mush_owner	mush_admin@tinymush.net
 #
+# -- Characters that players can type: legacy (only ASCII) or utf-8
+#
+# charset		legacy
+#
 # -- Standard text files
 #
 # guest_file		guest.txt

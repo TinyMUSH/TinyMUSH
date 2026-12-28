@@ -522,9 +522,9 @@ Other:
 @doing		@entrances	@find		@floaters	@last	
 @list		@listcommands	@listmotd	@password	@reference
 @search		@stats		@sweep		examine		inventory
-kill		look		score		version		DOING
-IDLE		INFO		LOGOUT		OUTPUTPREFIX	OUTPUTSUFFIX
-PUEBLOCLIENT	QUIT		SESSION		WHO
+kill		look		score		version		CHARSET
+DOING		IDLE		INFO		LOGOUT		OUTPUTPREFIX
+OUTPUTSUFFIX	PUEBLOCLIENT	QUIT		SESSION		WHO
  
 You are strongly encouraged to check if there is QuickHelp on something
 before consulting the "regular" helpfile. Type 'qhelp' for an index
@@ -1416,6 +1416,22 @@ See 'help drop' and 'help goto'.
   Shows you the current news for the MUSH. It is highly recommended that
   you check the news daily for new information.  Otherwise, the wizards will
   have no pity on you for messing up with the new commands.
+
+& CHARSET
+  Command: CHARSET [UTF-8|Latin-1|ASCII]
+
+  Shows or changes the character set of your connection. You can use it before
+  you log in. The names in capitals are for the login screen.
+
+  Most clients use UTF-8, which has all the characters. The game finds a client
+  that uses Latin-1 by itself, from its first line with an accent. It also
+  accepts the choice of a client that has the Telnet option CHARSET. Use this
+  command if you see wrong characters instead of accents.
+
+  With Latin-1 and ASCII, the game replaces what your client cannot show: an
+  accent is removed, and another character becomes a "?".
+
+  Some games only accept ASCII: this command then has no effect.
 
 & OUTPUTPREFIX
   Command: OUTPUTPREFIX <string>
@@ -2844,6 +2860,12 @@ Type 'help @lock locks' for a list of the different types of locks.
  
   See '@list options' as to whether or not a player name may contain 
   spaces.
+
+  If the game accepts more characters than ASCII, the name of a player can have
+  letters with accents, or letters of another alphabet. All its letters must
+  come from the same alphabet, because some look the same.
+
+  See also: CHARSET.
 
 & @notify
   Command: @notify[/<switches>] <object>[/<attribute>][=<count>]
