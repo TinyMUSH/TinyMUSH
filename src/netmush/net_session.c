@@ -1,16 +1,17 @@
 /**
  * @file net_session.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Connections managed by modules, with other protocols than Telnet
+ * @brief Connections, whatever their protocol
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
- * A module can ask the main loop to watch a descriptor, and open sessions. A
- * session is an ordinary connection: same logins, permissions, quotas and
- * timeouts. Only the way its input is read and its output is sent changes.
+ * A session is a connection to the game: logins, permissions, quotas and
+ * timeouts do not depend on its protocol. The protocol, Telnet or the one of a
+ * module, reads its input and sends its output. A module can also ask the main
+ * loop to watch a descriptor.
  *
  * See docs/Code/MODULES_DEVELOPMENT.md.
  */
@@ -23,7 +24,9 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <arpa/inet.h>
 #include <fcntl.h>
+#include <netinet/in.h>
 #include <string.h>
 #include <sys/select.h>
 
@@ -41,8 +44,13 @@ typedef struct fd_watch
 
 static FD_WATCH *watches = NULL;
 
-/** @brief Prepare a descriptor: the children of the server must not get it */
-static bool _session_fd_prepare(int fd)
+/**
+ * @brief Prepare a descriptor
+ *
+ * @param fd   Descriptor
+ * @param keep true if the server keeps it during a restart
+ */
+static bool _session_fd_prepare(int fd, bool keep)
 {
 	int flags = 0;
 
@@ -52,7 +60,7 @@ static bool _session_fd_prepare(int fd)
 		return false;
 	}
 
-	if ((flags = fcntl(fd, F_GETFL)) < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0 || fcntl(fd, F_SETFD, FD_CLOEXEC) < 0)
+	if ((flags = fcntl(fd, F_GETFL)) < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0 || (!keep && fcntl(fd, F_SETFD, FD_CLOEXEC) < 0))
 	{
 		log_perror("NET", "FAIL", "_session_fd_prepare", "fcntl");
 		return false;
@@ -80,7 +88,7 @@ bool fd_watch_add(int fd, void (*ready)(int fd, void *data), void *data)
 {
 	FD_WATCH *watch = NULL;
 
-	if (!ready || !_session_fd_prepare(fd))
+	if (!ready || !_session_fd_prepare(fd, false))
 	{
 		return false;
 	}
@@ -151,6 +159,32 @@ void fd_watch_dispatch(fd_set *input_set)
 	}
 }
 
+/** @brief Add a connection, logged out, to those of the game */
+static DESC *_session_add(int fd, const SESSION_HANDLER *handler, void *data)
+{
+	DESC *d = XMALLOC(sizeof(DESC), "d");
+
+	ndescriptors++;
+	d->descriptor = fd;
+	d->handler = handler;
+	d->session_data = data;
+	d->connected_at = time(NULL);
+	d->retries_left = mushconf.retry_limit;
+	d->timeout = mushconf.idle_timeout;
+	d->quota = mushconf.cmd_quota_max;
+	d->address.sin_family = AF_INET;
+
+	if (descriptor_list)
+	{
+		descriptor_list->prev = &d->next;
+	}
+
+	d->next = descriptor_list;
+	d->prev = &descriptor_list;
+	descriptor_list = d;
+	return d;
+}
+
 /**
  * @brief Open a session on a connected descriptor.
  *
@@ -166,33 +200,71 @@ DESC *session_open(int fd, const char *addr, const SESSION_HANDLER *handler, voi
 {
 	DESC *d = NULL;
 
-	if (!handler || !handler->input || !handler->output || ndescriptors >= FD_SETSIZE - 32 || !_session_fd_prepare(fd))
+	if (!handler || !handler->input || !handler->output || ndescriptors >= FD_SETSIZE - 32 || !_session_fd_prepare(fd, false))
 	{
 		return NULL;
 	}
 
-	ndescriptors++;
-	d = XMALLOC(sizeof(DESC), "d");
-	d->descriptor = fd;
-	d->handler = handler;
-	d->session_data = data;
-	d->connected_at = time(NULL);
-	d->retries_left = mushconf.retry_limit;
-	d->timeout = mushconf.idle_timeout;
-	d->quota = mushconf.cmd_quota_max;
-	d->address.sin_family = AF_INET;
+	d = _session_add(fd, handler, data);
 	XSTRNCPY(d->addr, addr, sizeof(d->addr) - 1);
-
-	if (descriptor_list)
-	{
-		descriptor_list->prev = &d->next;
-	}
-
-	d->next = descriptor_list;
-	d->prev = &descriptor_list;
-	descriptor_list = d;
 	log_write(LOG_NET, "NET", "CONN", "[%d/%s] %s session opened", d->descriptor, d->addr, handler->name);
 	return d;
+}
+
+/**
+ * @brief Open a session for a client that comes from the network: the rules on the sites apply to it
+ *
+ * @param fd      Descriptor of the client
+ * @param address Its address
+ * @param handler Functions of the protocol, must stay valid
+ * @param data    Data of the protocol, in d->session_data
+ * @return The session, or NULL if it is refused: then the caller closes fd
+ */
+DESC *session_open_from(int fd, const struct sockaddr_in *address, const SESSION_HANDLER *handler, void *data)
+{
+	DESC *d = NULL;
+	char addr[INET_ADDRSTRLEN];
+
+	inet_ntop(AF_INET, &address->sin_addr, addr, sizeof(addr));
+
+	if (site_check(address->sin_addr, mushstate.access_list) & H_FORBIDDEN)
+	{
+		log_write(LOG_NET | LOG_SECURITY, "NET", "SITE", "[%d/%s] Connection refused.  (Remote port %d)", fd, addr, ntohs(address->sin_port));
+		return NULL;
+	}
+
+	if (!_session_fd_prepare(fd, handler->terminal))
+	{
+		return NULL;
+	}
+
+	/* Ask DNS Resolver for hostname */
+	bsd_dns_request(address->sin_addr);
+	log_write(LOG_NET, "NET", "CONN", "[%d/%s] Connection opened (remote port %d)", fd, addr, ntohs(address->sin_port));
+	d = _session_add(fd, handler, data);
+	d->address = *address;
+	d->host_info = session_site(d);
+	XSTRNCPY(d->addr, addr, sizeof(d->addr) - 1);
+	return d;
+}
+
+/** @brief What the rules on the sites say of a session: 0 if it does not come from the network */
+int session_site(DESC *d)
+{
+	return d->address.sin_addr.s_addr ? site_check(d->address.sin_addr, mushstate.access_list) | site_check(d->address.sin_addr, mushstate.suspect_list) : 0;
+}
+
+/** @brief Send a text that waits for an answer on the same line */
+void session_prompt(DESC *d, const char *text)
+{
+	if (d->handler->prompt)
+	{
+		d->handler->prompt(d, text);
+	}
+	else
+	{
+		queue_write(d, text, (int)strlen(text));
+	}
 }
 
 /**
@@ -234,7 +306,7 @@ bool session_run_command(DESC *d, const char *command)
 	char *cmdsave = mushstate.debug_cmd, *name = NULL;
 	dbref player = d->player;
 
-	if (!d->handler || !d->handler->command)
+	if (!d->handler->command)
 	{
 		return false;
 	}
@@ -343,21 +415,21 @@ void session_update_all(void)
 				dnext = descriptor_list;
 			}
 		}
-		else if (d->handler && d->handler->flush)
+		else if (d->handler->flush)
 		{
 			d->handler->flush(d);
 		}
 	}
 }
 
-/** @brief Close all the sessions: a restart cannot keep the state of a module */
+/** @brief Close the sessions that a restart cannot keep: the state of their module is lost */
 void session_close_all(int reason)
 {
 	DESC *d = descriptor_list;
 
 	while (d)
 	{
-		if (d->handler)
+		if (!d->handler->terminal)
 		{
 			bsd_conn_shutdown(d, reason);
 			d = descriptor_list;

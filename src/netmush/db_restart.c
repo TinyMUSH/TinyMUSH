@@ -122,7 +122,7 @@ void dump_restart_db(void)
     fprintf(f, "%d\n", (int)mushstate.record_players);
     for (d = descriptor_list; (d); d = (d)->next)
     {
-        if (d->handler)
+        if (!d->handler->terminal)
         {
             /* The state of its module is lost, and its descriptor is closed */
             continue;
@@ -147,7 +147,7 @@ void dump_restart_db(void)
     /* The addresses come last: a server that does not know them stops reading before */
     for (d = descriptor_list; d; d = d->next)
     {
-        if (!d->handler)
+        if (d->handler->terminal)
         {
             fprintf(f, "%d %lu\n", d->descriptor, (unsigned long)ntohl(d->address.sin_addr.s_addr));
         }
@@ -251,7 +251,6 @@ void load_restart_db(void)
         d->flags = getref(f);
         d->connected_at = (time_t)getlong(f);
         d->retries_left = mushconf.retry_limit;
-        d->negotiations = 0;
         d->login_id = 0;
         d->login_ready = false;
         d->login_password = NULL;
@@ -261,8 +260,6 @@ void load_restart_db(void)
         d->login_old_hash = NULL;
         d->login_new_password = NULL;
         d->login_new_hash = NULL;
-        d->telnet_size = 0;
-        d->subnegotiation = 0;
         d->command_count = getref(f);
         d->timeout = getref(f);
         d->host_info = getref(f);
@@ -329,13 +326,10 @@ void load_restart_db(void)
         d->input_size = 0;
         d->input_tot = 0;
         d->input_lost = 0;
-        d->raw_input = NULL;
-        d->raw_input_at = NULL;
         d->quota = mushconf.cmd_quota_max;
         d->program_data = NULL;
         d->hashnext = NULL;
-        d->handler = NULL;
-        d->session_data = NULL;
+        telnet_resume(d);
         d->close_reason = 0;
 
         /* Read at the end of the file */

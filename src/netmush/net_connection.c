@@ -29,196 +29,7 @@
 
 
 /* Forward declarations for functions in other modules */
-extern void bsd_socket_nonblocking_set(int s);
 extern int bsd_io_output_process(DESC *d);
-
-/**
- * @brief Static debug label for bsd_conn_new
- *
- */
-static const char *DBG_NEW_CONNECTION = "< bsd_conn_new >";
-
-/* Forward declarations */
-static DESC *_bsd_sock_initialize(int s, struct sockaddr_in *a);
-
-/**
- * @brief Accept a new client connection and perform initial setup
- *
- * Accepts an incoming client connection on the listening socket, performs
- * access control checks, initiates DNS resolution, and creates a descriptor
- * for the new connection. This function handles the initial stage of connection
- * establishment, setting up the framework for subsequent authentication and play.
- *
- * @param sock The listening socket file descriptor returned from socket()
- *             and configured with listen().
- *
- * @return DESC* Pointer to the initialized descriptor for the accepted connection,
- *         or NULL if the connection was refused (due to access control) or accept() failed.
- *
- * @note This function modifies global state through descriptor initialization
- * @note Blocking: Uses accept() which may block if no connections are pending
- * @note Access control: Checks H_FORBIDDEN flag from site access list
- * @note DNS: Asks the DNS thread for the name of the address, without waiting
- * @note Error handling: Returns NULL on failure, logs all connection events
- * @note Thread safety: Safe to call from main thread only (modifies global descriptor list)
- * @note Socket handling: Closes socket if connection is refused
- *
- * Connection acceptance flow:
- * 1. Accept incoming connection from listening socket
- * 2. Convert client IP address to string format
- * 3. Check access control list for forbidden hosts
- * 4. If forbidden: log denial, send rejection file, close socket, return NULL
- * 5. If allowed:
- *    - Ask the DNS thread for the name of the address
- *    - Log connection opening
- *    - Initialize descriptor via initializesock()
- *    - Return initialized descriptor
- *
- * @warning Returns NULL on failure; caller must check return value
- * @see _bsd_sock_initialize() for descriptor initialization details
- */
-static DESC *_bsd_conn_new(int sock)
-{
-	int newsock = 0;
-	char *cmdsave = NULL;
-	DESC *d = NULL;
-	struct sockaddr_in addr;
-	socklen_t addr_len;
-
-	cmdsave = mushstate.debug_cmd;
-	mushstate.debug_cmd = (char *)DBG_NEW_CONNECTION;
-	addr_len = sizeof(struct sockaddr);
-	newsock = accept(sock, (struct sockaddr *)&addr, &addr_len);
-
-	if (newsock < 0)
-	{
-		mushstate.debug_cmd = cmdsave;
-		return NULL;
-	}
-
-	if (newsock >= FD_SETSIZE)
-	{
-		/* select() cannot watch it */
-		close(newsock);
-		mushstate.debug_cmd = cmdsave;
-		errno = EMFILE;
-		return NULL;
-	}
-
-	/* Convert client IP address to string for logging */
-	char conn_addr_str[INET_ADDRSTRLEN];
-	inet_ntop(AF_INET, &addr.sin_addr, conn_addr_str, sizeof(conn_addr_str));
-
-	if (site_check(addr.sin_addr, mushstate.access_list) & H_FORBIDDEN)
-	{
-		log_write(LOG_NET | LOG_SECURITY, "NET", "SITE", "[%d/%s] Connection refused.  (Remote port %d)", newsock, conn_addr_str, ntohs(addr.sin_port));
-		fcache_rawdump(newsock, FC_CONN_SITE);
-		shutdown(newsock, 2);
-		close(newsock);
-		errno = 0;
-		d = NULL;
-	}
-	else
-	{
-		/* Ask DNS Resolver for hostname */
-		bsd_dns_request(addr.sin_addr);
-
-		log_write(LOG_NET, "NET", "CONN", "[%d/%s] Connection opened (remote port %d)", newsock, conn_addr_str, ntohs(addr.sin_port));
-		d = _bsd_sock_initialize(newsock, &addr);
-	}
-
-	/* Do not free debug_cmd - it's pointing to a static constant */
-	mushstate.debug_cmd = cmdsave;
-	return d;
-}
-
-/**
- * @brief Initialize a new client socket descriptor and add it to the active connection list
- *
- * Allocates and initializes a DESC structure for a newly accepted client connection,
- * configuring all necessary state for network I/O, player association, and server integration.
- * This function transforms a raw socket file descriptor into a fully functional connection
- * descriptor ready for use in the main server event loop.
- *
- * @param s The socket file descriptor from accept() representing the client connection.
- *          Must be a valid, connected socket descriptor.
- * @param a Pointer to the sockaddr_in structure containing the client's address information
- *          from the accept() call. Must not be NULL.
- *
- * @return DESC* Pointer to the initialized descriptor structure, never NULL on success.
- *         The function does not return on allocation failure (XMALLOC exits on failure).
- *
- * @note This function modifies global state: increments ndescriptors, updates descriptor_list
- * @note Memory management: Allocates DESC structure via XMALLOC, caller must not free directly
- * @note Socket configuration: Sets socket to non-blocking mode via make_nonblocking()
- * @note Access control: Computes host_info for IP-based access checking and suspect list matching
- * @note Linked list: Inserts descriptor at head of descriptor_list for O(1) insertion
- * @note Address conversion: Converts binary IPv4 address to string format for logging/display
- * @note Welcome message: Calls welcome_user() to send initial connection greeting
- * @note Thread safety: Safe to call from main thread only (modifies global descriptor list)
- *
- * Initialization sequence:
- * 1. Allocate DESC structure and increment global descriptor count
- * 2. Initialize all fields to default values (mostly zero/NULL)
- * 3. Set socket-specific values (descriptor, address, timestamps)
- * 4. Configure socket for non-blocking I/O
- * 5. Compute access control information from client IP
- * 6. Insert descriptor into global linked list
- * 7. Convert IP address to string format
- * 8. Send welcome message to client
- *
- * Default field values:
- * - Connection state: Unconnected, no player associated
- * - I/O buffers: Empty, no pending input/output
- * - Limits: Standard command quota, idle timeout, retry limits
- * - Resources: No colormap, program data, or special buffers allocated
- */
-static DESC *_bsd_sock_initialize(int s, struct sockaddr_in *a)
-{
-	DESC *d = NULL;
-
-	ndescriptors++;
-	d = XMALLOC(sizeof(DESC), "d");
-
-	/* Zero all fields for clean initialization */
-	memset(d, 0, sizeof(DESC));
-
-	/* Set socket and connection-specific values */
-	d->descriptor = s;
-	d->connected_at = time(NULL);
-	d->address = *a;
-
-	/* Configure socket for non-blocking I/O */
-	bsd_socket_nonblocking_set(s);
-
-	/* Set default limits and timeouts */
-	d->retries_left = mushconf.retry_limit;
-	d->timeout = mushconf.idle_timeout;
-	d->quota = mushconf.cmd_quota_max;
-
-	/* Compute access control information */
-	d->host_info = site_check(a->sin_addr, mushstate.access_list) | site_check(a->sin_addr, mushstate.suspect_list);
-
-	/* Insert at head of descriptor list for efficient management */
-	if (descriptor_list)
-	{
-		descriptor_list->prev = &d->next;
-	}
-	d->next = descriptor_list;
-	d->prev = &descriptor_list;
-	descriptor_list = d;
-
-	/* Convert IP address to string for logging and display */
-	inet_ntop(AF_INET, &a->sin_addr, d->addr, sizeof(d->addr));
-
-	/* Tell the client that it can choose its character set */
-	bsd_io_offer_charset(d);
-
-	/* Send welcome message to new connection */
-	welcome_user(d);
-
-	return d;
-}
 
 /**
  * @brief Get human-readable disconnect reason string for logging
@@ -351,7 +162,7 @@ static void _bsd_conn_shutdown(DESC *d, int reason)
 	DESC *dtemp = NULL;
 	int conn_time = 0;
 
-	if ((reason == R_LOGOUT) && !d->handler && (site_check((d->address).sin_addr, mushstate.access_list) & H_FORBIDDEN))
+	if ((reason == R_LOGOUT) && (session_site(d) & H_FORBIDDEN))
 	{
 		reason = R_QUIT;
 	}
@@ -397,7 +208,7 @@ static void _bsd_conn_shutdown(DESC *d, int reason)
 
 	XFREE(buff);
 
-	if (d->handler && d->handler->closed && reason != R_LOGOUT)
+	if (d->handler->closed && reason != R_LOGOUT)
 	{
 		d->handler->closed(d, reason);
 	}
@@ -453,9 +264,10 @@ static void _bsd_conn_shutdown(DESC *d, int reason)
 		d->input_tot = d->input_size;
 		d->output_tot = 0;
 
-		if (!d->handler)
+		d->host_info = session_site(d);
+
+		if (d->handler->terminal)
 		{
-			d->host_info = site_check((d->address).sin_addr, mushstate.access_list) | site_check((d->address).sin_addr, mushstate.suspect_list);
 			welcome_user(d);
 		}
 	}
@@ -477,11 +289,6 @@ static void _bsd_conn_shutdown(DESC *d, int reason)
 }
 
 /* Public exports for bsd_main.c */
-DESC *bsd_conn_new(int sock)
-{
-	return _bsd_conn_new(sock);
-}
-
 void bsd_conn_shutdown(DESC *d, int reason)
 {
 	_bsd_conn_shutdown(d, reason);

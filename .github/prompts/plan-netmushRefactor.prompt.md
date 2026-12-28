@@ -52,7 +52,7 @@ Updated on December 28, 2026, after v4.0.0.1245.
 
 - All of step 7: the UTF-8 mode
 
-**In progress:** step 8, planned but not started. The first seven steps are finished.
+**In progress:** step 8, whose part 1 is done. The first seven steps are finished.
 
 **Remaining:**
 
@@ -61,7 +61,7 @@ Updated on December 28, 2026, after v4.0.0.1245.
 | `db_sql` module, not updated for more than 15 years | a project of its own, later |
 | 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
 | `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change | only when there is a need |
-| Connections in separate programs, Telnet then SSH | planned: see [step 8](#step-8-the-connections) |
+| Connections in separate programs, Telnet then SSH | part 1 of 5 done: see [step 8](#step-8-the-connections) |
 | Native Windows version | dropped after a trial that passed the tests: the softcode was about three times slower than on Linux. On Windows, use WSL2 |
 
 ## Step 1: the files that mix several roles
@@ -443,7 +443,7 @@ The input opens last, so that no broken text enters a database.
 
 ## Step 8: the connections
 
-Nothing is written yet. The goal is to accept SSH, and to take the protocols of the players out of the server. Each protocol has its own program, which the game starts:
+Part 1 is done. The goal is to accept SSH, and to take the protocols of the players out of the server. Each protocol has its own program, which the game starts:
 
 ```
 players ── Telnet ──> mush-telnet ──┐
@@ -461,10 +461,8 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
 
 ### Today
 
-- A connection of a module already has its own protocol: `SESSION_HANDLER`, used by `api`. Telnet is the case without a handler.
-- The lines are put together in the same function as the Telnet commands, in `net_io.c`. `DESC` has five fields only for Telnet, and three places write the bytes of a Telnet prompt.
-- The connections of the modules have no address: the rules on the sites and the turns of the password checks do not work for them.
-- `@restart` keeps the Telnet connections, and closes those of the modules.
+- Every connection has a protocol, a `SESSION_HANDLER`: the one of Telnet in `net_telnet.c`, or the one of `api`. The rest of the server does not know Telnet.
+- `@restart` keeps the connections whose protocol is a `terminal`, so Telnet, and closes those of the modules.
 
 ### Who does what
 
@@ -488,9 +486,10 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
 
 ### Work, in this order
 
-1. **Separate, with no visible change**
-   - Put all that is Telnet in one place: state, commands, prompts, character set. Telnet becomes a protocol like the others.
-   - Complete the sessions: real address, rules on the sites, turns of the password checks, kind of connection shown to the wizards by `WHO` or `SESSION`, connections kept by a `@restart`.
+1. **Separate, with no visible change: done** (branch `refactor/telnet-apart`)
+   - All that is Telnet is in `net_telnet.c`: state, commands, prompts, character set, new clients.
+   - `session_open_from()` opens a session with a real address: the rules on the sites and the turns of the password checks apply to it.
+   - Found on the way: a `@restart` lost the addresses of the connections (test `addressrestart`), and `benchmark()` could give a minimum above the average.
 2. **`mush-telnet`**
    - Write the messages, then a common part for all the programs: start, control connection, loop, log.
    - Move the Telnet code there. `port` keeps its meaning.
@@ -506,6 +505,7 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
    - Login screen, echo, erasing by character, hidden passwords, width of the screen.
    - `ssh Name@game` with a password, checked by the thread of the logins, with the limits of today.
    - Only a session for the game: no shell, no files, no tunnels.
+   - Kind of connection shown to the wizards by `WHO` or `SESSION`.
    - New parameter for its port. Without it, the program does not start.
 5. **Later**: public keys, access to the API from the network, IPv6.
 

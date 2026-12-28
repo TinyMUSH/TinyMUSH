@@ -51,8 +51,6 @@ static const char *DBG_SHOVECHARS = "< bsd_main_event_loop >";
 
 /* Forward declarations for functions from other modules */
 extern int bsd_socket_create(int port);
-extern DESC *bsd_conn_new(int sock);
-extern int bsd_io_input_process(DESC *d);
 extern int bsd_io_output_process(DESC *d);
 extern void bsd_conn_shutdown(DESC *d, int reason);
 
@@ -320,7 +318,7 @@ void bsd_main_event_loop(int port)
 		/* Check for new connection requests */
 		if (FD_ISSET(sock, &input_set))
 		{
-			newd = bsd_conn_new(sock);
+			newd = telnet_accept(sock);
 
 			if (!newd)
 			{
@@ -328,7 +326,7 @@ void bsd_main_event_loop(int port)
 
 				if (check)
 				{
-					log_perror("NET", "FAIL", NULL, "bsd_conn_new");
+					log_perror("NET", "FAIL", NULL, "telnet_accept");
 				}
 			}
 			else
@@ -355,7 +353,7 @@ void bsd_main_event_loop(int port)
 					s_Flags(d->player, Flags(d->player) & ~DARK);
 				}
 				/* Process received data */
-				if (d->handler ? !d->handler->input(d) : !bsd_io_input_process(d))
+				if (!d->handler->input(d))
 				{
 					bsd_conn_shutdown(d, R_SOCKDIED);
 					continue;

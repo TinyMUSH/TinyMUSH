@@ -57,26 +57,10 @@ static bool format_message(char *msg, const char *format, va_list *ap)
 	return true;
 }
 
-/**
- * @brief Write a text in the character set of a client
- *
- * @param d    Connection
- * @param text Text, released if it has to change
- * @return char* The same text, or a new one. The caller frees it
- */
+/** @brief Write a text in the character set of a client: the same text, or a new one. The caller frees it */
 static char *text_for_client(DESC *d, char *text)
 {
-	/* In the legacy mode, the bytes go as they are. A module writes its own protocol */
-	if (mushconf.charset != CHARSET_UTF8 || d->handler || !text || utf8_is_ascii(text))
-	{
-		return text;
-	}
-
-	char *converted = XMALLOC(strlen(text) * 3 + 1, "converted");
-
-	utf8_to_client(text, (d->flags & DS_LATIN1) ? CLIENT_LATIN1 : (d->flags & DS_ASCII) ? CLIENT_ASCII : CLIENT_UTF8, converted);
-	XFREE(text);
-	return converted;
+	return (text && d->handler->encode) ? d->handler->encode(d, text) : text;
 }
 
 /**
@@ -285,20 +269,13 @@ void queue_write(DESC *d, const char *b, int n)
 		return;
 	}
 
-	if (d->handler)
-	{
-		/* The module turns the text into messages of its protocol */
-		d->handler->output(d, b, (size_t)n);
-	}
-	else
-	{
-		queue_raw(d, b, n);
-	}
+	/* The protocol of the client turns the text into what it reads */
+	d->handler->output(d, b, (size_t)n);
 }
 
 /* ---------------------------------------------------------------------------
- * queue_raw: Add data to the output queue, without going through the module
- * of a session. session_write() already limits the size of theirs.
+ * queue_raw: Add data to the output queue, without going through the protocol
+ * of the client. session_write() already limits the size of theirs.
  */
 
 void queue_raw(DESC *d, const char *b, int n)
@@ -312,14 +289,14 @@ void queue_raw(DESC *d, const char *b, int n)
 		return;
 	}
 
-	if (!d->handler && d->output_size + n > mushconf.output_limit)
+	if (d->handler->terminal && d->output_size + n > mushconf.output_limit)
 	{
 		bsd_io_output_process(d);
 	}
 
 	left = mushconf.output_limit - d->output_size - n;
 
-	if (left < 0 && !d->handler)
+	if (left < 0 && d->handler->terminal)
 	{
 		tp = d->output_head;
 
@@ -763,13 +740,6 @@ void freeqs(DESC *d)
 	d->input_head = NULL;
 	d->input_tail = NULL;
 
-	if (d->raw_input)
-	{
-		XFREE(d->raw_input);
-	}
-
-	d->raw_input = NULL;
-	d->raw_input_at = NULL;
 	login_forget(d);
 }
 

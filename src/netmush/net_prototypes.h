@@ -26,7 +26,6 @@
 extern char *bsd_conn_reason_string(int reason);
 extern char *bsd_conn_message_string(int reason);
 extern void bsd_conn_shutdown(DESC *d, int reason);
-extern DESC *bsd_conn_new(int sock);
 
 /* net_descriptors.c */
 extern struct timeval timeval_sub(struct timeval now, struct timeval then);
@@ -59,9 +58,6 @@ extern char *make_guest(DESC *d);
 
 /* net_io.c */
 extern int bsd_io_output_process(DESC *d);
-extern int bsd_io_input_process(DESC *d);
-extern void bsd_io_offer_charset(DESC *d);
-extern bool bsd_io_set_charset(DESC *d, const char *name, size_t size);
 
 /* net_login.c */
 extern void welcome_user(DESC *d);
@@ -104,6 +100,9 @@ extern void fd_watch_remove(int fd);
 extern void fd_watch_prepare(fd_set *input_set);
 extern void fd_watch_dispatch(fd_set *input_set);
 extern DESC *session_open(int fd, const char *addr, const SESSION_HANDLER *handler, void *data);
+extern DESC *session_open_from(int fd, const struct sockaddr_in *address, const SESSION_HANDLER *handler, void *data);
+extern int session_site(DESC *d);
+extern void session_prompt(DESC *d, const char *text);
 extern bool session_command(DESC *d, const char *command);
 extern bool session_run_command(DESC *d, const char *command);
 extern bool session_write(DESC *d, const char *data, size_t len);
@@ -117,7 +116,10 @@ extern void list_siteinfo(dbref player);
 
 /* net_socket.c */
 extern int bsd_socket_create(int port);
-extern void bsd_socket_nonblocking_set(int s);
+
+/* net_telnet.c */
+extern void telnet_resume(DESC *d);
+extern DESC *telnet_accept(int listener);
 
 /* net_who.c */
 extern int fetch_idle(dbref target, int port_num);
