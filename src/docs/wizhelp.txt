@@ -286,8 +286,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
 & @backup
   Command: @backup
-  Make a complete backup of text, config and databases and store it in the
-  default's backup directory. This command may freeze the game for a while
+  Make a complete backup of text, config, databases and the key of the server
+  for SSH, and store it in the default's backup directory. Keep it secret. This command may freeze the game for a while
   if you have a large database. This command is also run internally by
   netmush everytime it start.
 

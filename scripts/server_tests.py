@@ -9162,6 +9162,25 @@ def test_backup(new_server, checks):
         checks.check(name, any(os.path.basename(member) == name for member in names), repr(names))
 
     checks.check("others not disturbed", "in the backup" in client.run("think [v(NOTE)]"))
+    checks.check("no key without SSH", not any("ssh_host_key" in name for name in names), repr(names))
+
+    # The key of the server for SSH, only for the owner of the game
+    key = os.path.join(server.dir, "db", "ssh_host_key")
+    write_file(key, "the key\n")
+    os.chmod(key, 0o600)
+
+    for name in archives:
+        os.unlink(os.path.join(folder, name))
+
+    found = client.run("@backup")
+    archives = os.listdir(folder)
+    checks.check("second archive", len(archives) == 1 and "Unable" not in found, repr((archives, found)))
+    path = os.path.join(folder, archives[0])
+    listed = subprocess.run(["tar", "tvf", path], capture_output=True, text=True, check=True).stdout
+    checks.check("key in the backup", re.search(r"(?m)^-rw-------.* ssh_host_key$", listed), listed)
+    checks.check("content of the key", subprocess.run(["tar", "xOf", path, "ssh_host_key"], capture_output=True, text=True, check=True).stdout == "the key\n")
+    checks.check("archive only for its owner", os.stat(path).st_mode & 0o77 == 0, oct(os.stat(path).st_mode))
+    checks.check("list of the backup", "\nkeys\tssh_host_key\n" in subprocess.run(["tar", "xOf", path, "netmush.backup"], capture_output=True, text=True, check=True).stdout)
     client.close()
     server.stop()
 

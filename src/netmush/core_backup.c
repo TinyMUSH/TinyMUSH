@@ -150,6 +150,7 @@ typedef struct
 	char **texts;	  /*!< Text files */
 	char **configs;	  /*!< Configuration files */
 	char **databases; /*!< Flatfiles */
+	char **keys;	  /*!< Key of the server for SSH, if there is one */
 } BACKUP;
 
 /**
@@ -283,6 +284,21 @@ static char **list_configs(void)
 	}
 
 	return add_array_with_cap(configs, NULL, &count, &cap);
+}
+
+/** @brief List the key of the server for SSH, if there is one: with another key, the clients of the players warn them */
+static char **list_keys(void)
+{
+	char **keys = NULL, *path = ssh_key_path();
+	int count = 0, cap = 0;
+
+	if (access(path, F_OK) == 0)
+	{
+		keys = add_array_with_cap(keys, path, &count, &cap);
+	}
+
+	XFREE(path);
+	return add_array_with_cap(keys, NULL, &count, &cap);
 }
 
 /**
@@ -455,6 +471,7 @@ static void write_list(const BACKUP *backup, const char *dir)
 		write_names(fp, "texts", backup->texts);
 		write_names(fp, "configs", backup->configs);
 		write_names(fp, "databases", backup->databases);
+		write_names(fp, "keys", backup->keys);
 		fclose(fp);
 	}
 
@@ -593,7 +610,7 @@ static void remove_file(const BACKUP *backup, const char *dir, const char *name)
  */
 static void remove_copies(const BACKUP *backup, const char *dir)
 {
-	char **lists[] = {backup->texts, backup->configs, backup->databases};
+	char **lists[] = {backup->texts, backup->configs, backup->databases, backup->keys};
 
 	for (size_t i = 0; i < sizeof(lists) / sizeof(lists[0]); i++)
 	{
@@ -632,6 +649,7 @@ static bool make_archive(const BACKUP *backup)
 	backup_tell(backup, "INFO", "Creating backup set");
 	copy_files(backup, backup->texts, dir);
 	copy_files(backup, backup->configs, dir);
+	copy_files(backup, backup->keys, dir);
 
 	/* A backup without the databases is useless */
 	packed = copy_files(backup, backup->databases, dir);
@@ -693,6 +711,7 @@ int backup_mush(dbref player, dbref cause, int key)
 	backup_tell(&backup, "INFO", "Getting list of files to backup");
 	backup.texts = list_texts();
 	backup.configs = list_configs();
+	backup.keys = list_keys();
 	backup_tell(&backup, "INFO", "Making sure flatfiles are up to date");
 	done = write_databases(&backup);
 
@@ -706,6 +725,7 @@ int backup_mush(dbref player, dbref cause, int key)
 	free_files(backup.texts);
 	free_files(backup.configs);
 	free_files(backup.databases);
+	free_files(backup.keys);
 	log_write(LOG_ALWAYS, "BCK", "INFO", done ? "Backup done" : "Backup failed");
 	backup_announce(&backup, done ? "Backup finished." : "Backup failed.");
 	return done ? 0 : -1;

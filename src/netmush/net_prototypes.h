@@ -114,6 +114,7 @@ extern bool slave_runs(int which);
 extern bool slave_send(int which, const char *name, const char *value);
 extern void slave_restart(int which);
 extern void list_slaves(dbref player);
+extern char *ssh_key_path(void);
 extern void fun_slaves(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
 /** @brief The slaves of net_slaves.c. Every game has Telnet, and SSH if it has a port for it */
