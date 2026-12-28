@@ -2160,7 +2160,11 @@ def test_utf8_input(new_server, checks):
     write_file(path, "Bienvenue \u00e0 bord\n")  # In Latin-1
     config = read_file(server.config)
 
-    # Without a change of the configuration, only ASCII, as before
+    checks.check("a new game is in UTF-8", re.search(r"(?m)^charset\s+utf-8$", config) is not None)
+
+    # A game that was there before the parameter: only ASCII
+    config = re.sub(r"(?m)^charset\s.*\n", "", config)
+    write_file(server.config, config)
     server.start()
     client = Client(server)
     client.send("CHARSET")
@@ -5893,7 +5897,7 @@ def test_api(new_server, checks):
     checks.check("no socket without the module", not os.path.exists(path))
     players(server, "Joe", "Ann")
     server.stop()
-    write_file(server.config, read_file(server.config) + "\nmodule api\napi_max_sessions 4\nplayer_queue_limit 2000\nqueue_active_chunk 100\n")
+    write_file(server.config, read_file(server.config) + "\ncharset legacy\nmodule api\napi_max_sessions 4\nplayer_queue_limit 2000\nqueue_active_chunk 100\n")
     server.start()
     checks.check("socket only for its owner", stat.S_IMODE(os.stat(path).st_mode) == 0o600)
 
@@ -6054,7 +6058,7 @@ def test_api(new_server, checks):
 
 def test_requests(new_server, checks):
     server = new_server("main", start=False)
-    write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_increment 50\n")
+    write_file(server.config, read_file(server.config) + "\ncharset legacy\nmodule api\ncommand_quota_increment 50\n")
     path = server.start_api()
     players(server, "Joe", "Ann")
     wizard, joe, ann = (TinyMUSH(path, TIMEOUT) for _ in range(3))

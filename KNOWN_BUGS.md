@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 28, 2026, for v4.0.0.1227.
+Last review: December 28, 2026, for v4.0.0.1245.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -35,7 +35,21 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 ### macOS is not tested for each version
 - **Impact:** The macOS build only runs on demand, because GitHub often has no macOS runner available. Three server tests skip a part there: macOS has only one local address, and cannot change the limits of another process.
 
+### A client that types in Latin-1 is sometimes taken for a UTF-8 one
+- **Impact:** In the UTF-8 mode, the server guesses the character set of a client from its last line with an accent. Before this line, a Latin-1 client gets wrong characters. A few pairs of Latin-1 characters, such as `Ã©`, are also valid UTF-8.
+- **Workaround:** Type `CHARSET Latin-1` once after you connect.
+
 ## Fixed by Version
+
+### v4.0.0.1245
+- **UTF-8.** With the new parameter `charset utf-8`, players can type accents, other alphabets and emoji, also in their names and passwords. The configuration of a new game has it. **A game that you upgrade does not change**: add the line to its `netmush.conf` when you want it. The database needs no conversion, and passwords typed with accents before still work. See `wizhelp charset`.
+- **The library `utf8proc` is now required to build** (package `libutf8proc-dev`, or `utf8proc` in Homebrew). See [INSTALL.md](INSTALL.md).
+- The server talks UTF-8, Latin-1 or ASCII to each client: by the Telnet option CHARSET, by the new command `CHARSET`, or from what the client types.
+- The functions on texts, the patterns, the regular expressions, the sorts and the columns count the characters that a player sees, not their bytes. The answers for ASCII texts do not change.
+- A flatfile with characters outside of ASCII is refused by older versions, except when `dbconvert` writes it to a pipe or at the end of a file.
+- The content of a Telnet subnegotiation no longer becomes text typed by the player.
+- The code 8 (`^H`) erases a character, like the code 127. It was ignored.
+- With two connections of the same player, `QUIT`, `OUTPUTPREFIX` and the others act on the connection that types them. They could act on the other one.
 
 ### v4.0.0.1227
 - Several games can share one server, its modules and its texts, and each game can replace the texts that it wants. See [Several Games on One Computer](INSTALL.md#several-games-on-one-computer). The personal installation stays the default.

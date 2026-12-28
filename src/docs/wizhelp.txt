@@ -1735,6 +1735,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
                 ASCII. Each connection has its own character set: see
                 'help CHARSET'.
 
+  The configuration of a new game has utf-8. A game that was installed before
+  this parameter stays in legacy until you add it.
+
   The database does not need a conversion. The old bytes that are not UTF-8 are
   shown as Latin-1. A password that was typed with accents was stored without
   them: it still works.
