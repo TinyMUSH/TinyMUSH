@@ -48,6 +48,7 @@ Tests:
     sshport      the parameter ssh_port, silent and random clients, a damaged key
     slowclient   a client that does not read its output
     otherslaves  netmush-dns and netmush-password: restarts, crashes, without them
+    frozenslaves  slaves that run, but do not answer
     slavemessages  random messages between the game and its programs
     backspace    the two codes that erase a character
     twoconnections  commands of the login screen, with two connections
@@ -2501,6 +2502,7 @@ def test_ssh(new_server, checks):
 
     key = os.path.join(server.dir, "db", "ssh_host_key")
     logs = os.path.join(server.dir, "logs")
+    wait_for(lambda: os.path.exists(key))  # The game writes it once netmush-ssh made it
     checks.check("key only for its owner", os.stat(key).st_mode & 0o777 == 0o600, oct(os.stat(key).st_mode))
     saved = read_file(key)
     wizard = god(server)
@@ -2609,14 +2611,13 @@ def test_ssh(new_server, checks):
     slow.run("think ready")
     wizard.run("@admin output_limit=2000000")
 
-    for number in range(200):
-        slow.send(f"think <{number}>[repeat(0123456789,400)]")
-
+    # Not typed there: on macOS, a terminal that nobody reads soon refuses what is typed
+    wizard.run("@dolist/now lnum(200)=@pemit *Joe=<##>[repeat(0123456789,400)]")
     time.sleep(1)
     checks.check("a slow client does not stop the others", "here" in wizard.run("think here"))
     # A text starts on a new line, or in the place of the line that the program shows while it is typed
     found = slow.read_until(b"<199>0123")
-    checks.check("no text lost", found.count(b"0123456789") > 79000 and all(re.search(rb"(\r\n|\r\x1b\[J)<%d>(0123456789){400}" % n, found) for n in range(199)), str(found.count(b"0123456789")))
+    checks.check("no text lost", found.count(b"0123456789") > 79000 and all(re.search(rb"(\A|\r\n|\r\x1b\[J)<%d>(0123456789){400}" % n, found) for n in range(199)), str(found.count(b"0123456789")))
     slow.close()
 
     # Restart: the players stay, with their terminal, and a password that is typed is still a password
@@ -3051,10 +3052,10 @@ def test_other_slaves(new_server, checks):
     checks.check("slaves()", "<netmush-telnet netmush-ssh netmush-dns netmush-password>" in names_seen, names_seen)
     pid = slave_process(server, "netmush-password")
     found = client.run("think <[slaves(password)]> <[slaves(NETMUSH-password,pid)]> <[slaves(telnet,work)]> <[slaves(ssh,state)]> <[slaves(x)]> <[slaves(dns,x)]>")
-    checks.check("slaves(): fields", re.search(rf"<running {pid} \d+ 1 0> <{pid}> <1> <off> <#-1 NO SUCH SLAVE> <#-1 NO SUCH FIELD>", found), found)
+    checks.check("slaves(): fields", re.search(rf"<running {pid} \d+ 1 0 0 -?\d+> <{pid}> <1> <off> <#-1 NO SUCH SLAVE> <#-1 NO SUCH FIELD>", found), found)
     checks.check("slaves(): start", re.search(r"<\d\d?>", client.run("think <[sub(secs(),slaves(telnet,started))]>")))
     found = client.run("@list slaves")
-    checks.check("@list slaves", re.search(rf"(?m)^netmush-password +running +{pid} +20\d\d-[-\d]+ [\d:]+ +1 0 requests\r?$", found) and re.search(r"(?m)^netmush-ssh +off +- - +0 0 clients\r?$", found), found)
+    checks.check("@list slaves", re.search(rf"(?m)^netmush-password +running +{pid} +\d\d-\d\d [\d:]+ +1 +0 +(-|\d+ ms) 0 requests\r?$", found) and re.search(r"(?m)^netmush-ssh +off +- - +0 +0 +- 0 clients\r?$", found), found)
     joe = Client(server, ("Joe", "Same12-pass"))
     refused = joe.run("think <[slaves()]>") + joe.run("@list slaves")
     checks.check("only for wizards", "Permission denied" in refused.replace("PERMISSION DENIED", "Permission denied") and "netmush-" not in refused, refused)
@@ -3066,7 +3067,6 @@ def test_other_slaves(new_server, checks):
     found = client.run("@startslave")
     checks.check("@startslave says nothing", not re.search(r"(?i)huh|slave|not |dns", found), repr(found))
     checks.check("@startslave: a new program", wait_for(lambda: read_file(log).count("netmush-dns started") == started + 1))
-    os.kill(before, signal.SIGKILL)  # It would stop by itself if this test had not frozen it
     checks.check("@startslave: no other one", read_file(log).count("netmush-dns stopped") == stopped and slave_process(server, names[0]))
 
     # They keep nothing: a restart, or a crash, starts new ones, and the old ones stop
@@ -3103,6 +3103,63 @@ def test_other_slaves(new_server, checks):
     checks.check("game killed: stopped", wait_for(lambda: not is_running(program)))
 
 
+def test_frozen_slaves(new_server, checks):
+    """A slave that runs, but does not answer: the game replaces it."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nslave_timeout 3\n")
+    server.start()
+    log = os.path.join(server.dir, "logs", "netmush.log")
+    names = ("netmush-telnet", "netmush-dns", "netmush-password")
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Same12-pass")
+    checks.check("each one answers", wait_for(lambda: re.fullmatch(r"\d+ \d+ \d+", wizard.run("think [slaves(telnet,delay)] [slaves(dns,delay)] [slaves(password,delay)]").split("\r")[0])))
+
+    def replaced(name, old):
+        return wait_for(lambda: not is_running(old) and slave_process(server, name) not in (0, old))
+
+    # A password that waits for a slave that hangs
+    old = slave_process(server, "netmush-password")
+    os.kill(old, signal.SIGSTOP)
+    joe = Client(server)
+    joe.send("connect Joe Same12-pass")
+    joe.send("think I am [name(me)]")
+    checks.check("the password is checked", b"I am Joe" in joe.read_until(b"I am Joe"))
+    checks.check("netmush-password: replaced", replaced("netmush-password", old))
+    old = slave_process(server, "netmush-dns")
+    os.kill(old, signal.SIGSTOP)
+    checks.check("netmush-dns: replaced", replaced("netmush-dns", old))
+    found = wizard.run("think <[slaves(password,hangs)] [slaves(dns,hangs)] [slaves(telnet,hangs)]>")
+    checks.check("hangs", "<1 1 0>" in found, found)
+
+    # The slave with the players. Those that a restart kept have the same guard
+    wizard.send("@restart")
+    wizard.read_until(b"Restart finished.")
+    wizard.run("think ready")
+    old = slave_process(server)
+    os.kill(old, signal.SIGSTOP)
+    checks.check("netmush-telnet: replaced", replaced("netmush-telnet", old) and closed_after(wizard) is not None)
+    checks.check("netmush-telnet: login", wait_for(lambda: accepts(server)) and can_login(server, "#1", GOD_PASSWORD))
+    checks.check("in the log", "netmush-telnet (Process ID : " in read_file(log) and "does not answer since 3 seconds" in read_file(log))
+
+    # A game that was suspended accuses nobody
+    wizard = god(server)
+    before = [slave_process(server, name) for name in names]
+    game = server.pid()
+    os.kill(game, signal.SIGSTOP)
+    time.sleep(6)
+    os.kill(game, signal.SIGCONT)
+    time.sleep(2)
+    checks.check("suspended game: same slaves", [slave_process(server, name) for name in names] == before and "here" in wizard.run("think here"))
+
+    # Without the limit
+    wizard.run("@admin slave_timeout=0")
+    os.kill(before[1], signal.SIGSTOP)
+    time.sleep(5)
+    checks.check("no limit: kept", slave_process(server, names[1]) == before[1])
+    wizard.run("@startslave")
+    checks.check("@startslave stops it", replaced(names[1], before[1]))
+
+
 def test_slave_messages(new_server, checks):
     """Random messages: a game that talks to a wrong program, and a program that talks to a wrong game."""
     server = new_server("main", start=False)
@@ -3125,7 +3182,7 @@ except OSError:
 pieces = [b"L", b"L1 0 ", b"L9 9 WHO\\n", b"C1\\n", b"C9\\n", b"C\\n", b"G text %s%n\\n", b"\\n", b"\\0", b"L-1 -1 x\\n", b"L4294967295 9999999999 x\\n", b"L1 0",
           b"L1 0 connect #1 {GOD_PASSWORD}\\n", b"L1 0 think %#\\n", b"x" * 9000, b"L1 0 " + b"y" * 17000 + b"\\n", b"\\xe9\\n", b"L1 0 say \\xe9\\xff\\n", b"L1 0 QUIT\\n", b"L1 0 cn #1\\n", b"N#1\\n", b"N\\n", b"P{GOD_PASSWORD}\\n", b"P\\n", b"P " + b"z" * 17000 + b"\\n", b"W\\n", b"N" + b"\\xe9" * 9000 + b"\\n", b"L1 0 {GOD_PASSWORD}\\n", b"L1 0 \\n",
           b"S80 24\\n", b"S-1 99999\\n", b"S99999999999 1\\n", b"S\\n", b"T9 xterm\\n", b"T-1 a[b]\\n", b"T1 \\n", b"T1 " + b"z" * 300 + b"\\n", b"T\\n"]
-openings = [b"?charset", b"?ssh_host_key", b"?new", b"?", b"=new value", b"=host 127.0.0.1", b"=hash x", b"=new_hash *0", b"=old_hash ", b"=done ", b"=host a%[b]", b"+charset " + b"x" * 247, b"=", b"+", b"~", b"O127.0.0.1 99", b"O", b"Onowhere 9", b"O1.2.3.4 99999999", b"O" + b"9" * 255, b"G%s%n", b"?", b""]
+openings = [b"?charset", b"?ssh_host_key", b"?new", b"?", b"=new value", b"=pong 1", b"=pong", b"=pong 99999999999999999999", b"=ping 1", b"=host 127.0.0.1", b"=hash x", b"=new_hash *0", b"=old_hash ", b"=done ", b"=host a%[b]", b"+charset " + b"x" * 247, b"=", b"+", b"~", b"O127.0.0.1 99", b"O", b"Onowhere 9", b"O1.2.3.4 99999999", b"O" + b"9" * 255, b"G%s%n", b"?", b""]
 control.settimeout(5)
 control.send(b"?charset".ljust(256, b"\\0") + b"?new".ljust(256, b"\\0"))
 answer = control.recv(256) + control.recv(256)
@@ -3207,6 +3264,8 @@ if rng.random() < 2:
             inherited.close()
             control.settimeout(TIMEOUT)
             checks.check(f"{mode}: it asks for its settings", control.recv(256).rstrip(b"\0") == b"?charset")
+            control.sendall(b"=ping 17".ljust(256, b"\0"))
+            checks.check(f"{mode}: it answers the game", control.recv(256).rstrip(b"\0") == b"=pong 17")
 
             # Names and types that it does not know, a value in parts, and one that is too long or without a name
             for message in (b"=new value", b"+charset utf", b"=charset -9", b"!new", b"~text", b"=", b"+", b"", *[b"+long " + b"x" * 240] * 300, b"=long x", mode):
@@ -9095,7 +9154,8 @@ def test_backup(new_server, checks):
     wait_for(lambda: any(subprocess.run(["tar", "tf", os.path.join(folder, name)], capture_output=True, check=False).returncode == 0
                          for name in os.listdir(folder)))
     archives = os.listdir(folder)
-    checks.check("one archive", len(archives) == 1, repr(archives))
+    said = [line for line in read_file(os.path.join(server.dir, "logs", "netmush.log")).splitlines() if " BCK/" in line]
+    checks.check("one archive", len(archives) == 1, "\n".join([repr(archives), *said]))
     names = subprocess.run(["tar", "tf", os.path.join(folder, archives[0])], capture_output=True, text=True, check=True).stdout.split()
 
     for name in ("netmush.db.FLAT", "netmush.conf", "alias.conf", "motd.txt"):
@@ -10273,6 +10333,7 @@ TESTS = {
     "connectionslave": test_connection_slave,
     "slowclient": test_slow_client,
     "otherslaves": test_other_slaves,
+    "frozenslaves": test_frozen_slaves,
     "slavemessages": test_slave_messages,
     "backspace": test_backspace,
     "twoconnections": test_two_connections,

@@ -12490,16 +12490,19 @@ performed and the walk down the list stops.
               open its port.
     pid     - Its process number, or 0 if it does not run.
     started - Time of its start in seconds, as secs(), or 0.
-    stops   - Times that it stopped by itself since the game started or
+    stops   - Times that it stopped since the game started or
               restarted. It should be 0.
     work    - Players that it serves, or requests that wait for it.
+    hangs   - Times that the game stopped it because it did not answer.
+    delay   - Time of its last answer to the game in milliseconds, or -1. The
+              game asks every 10 seconds.
  
   The part 'netmush-' of the name is optional. Only Wizards may use this
   function.
  
   Example:
     > say slaves(telnet) --- [slaves(password,state)]
-    You say, "running 4321 1798489063 0 12 --- running"
+    You say, "running 4321 1798489063 0 12 0 1 --- running"
  
   See also: ports(), secs()
  

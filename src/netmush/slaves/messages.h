@@ -57,6 +57,10 @@
 #define CONTROL_LOG 'G'	 /*!< Text for the log */
 #define CONTROL_ASK '?'	 /*!< Name of a value that the slave needs. The answer is this value */
 
+/* Values for all the slaves: control.c answers for them */
+#define VALUE_PING "ping" /*!< To the slave: a number. The game stops a slave that does not answer */
+#define VALUE_PONG "pong" /*!< To the game: the same number */
+
 /* Values for the slaves of the players */
 #define VALUE_CHARSET "charset"		 /*!< "utf-8" or "legacy". The game sends it again when it can have changed */
 #define VALUE_SSH_KEY "ssh_host_key" /*!< Private key of the server for SSH, as in its file. Empty: there is none, the slave makes one, sends it, and asks again */

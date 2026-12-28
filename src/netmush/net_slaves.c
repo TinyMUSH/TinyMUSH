@@ -28,17 +28,20 @@
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <signal.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/select.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/uio.h>
+#include <time.h>
 #include <unistd.h>
 
 #define FREE_DESCRIPTORS 32	  /*!< Kept for the database, the logs, the backups... */
 #define FIRST_FREE_CHILD 10	  /*!< Over the descriptors that a slave inherits */
 #define LAST_CHILD 65536	  /*!< Last descriptor to close one by one, on a system without close_range() */
 #define CONTROL_BUFFER 262144 /*!< Size asked for the buffers of a control connection */
+#define PING_INTERVAL 10	  /*!< Seconds between two questions to a slave, or less for a small slave_timeout */
 #define ANSWERS_AT_ONCE 16  /*!< Messages of a slave without clients read at each turn */
 #define SHORT_RUN 60		  /*!< A slave that runs less than these seconds waits before the next start */
 #define LONGEST_WAIT 60		  /*!< Seconds */
@@ -54,7 +57,12 @@ typedef struct
 	int (*work)(void);	   /*!< Number of requests that wait. For a slave with clients: NULL, it is their number */
 	const char *unit;	   /*!< What this number counts */
 	int pid;			   /*!< Process number, or 0 */
-	int stops;			   /*!< Times that it stopped by itself, since the game started or restarted */
+	int stops;			   /*!< Times that it stopped, since the game started or restarted */
+	int hangs;			   /*!< Times, among them, that the game stopped it because it did not answer */
+	unsigned int ping;	   /*!< Number of the last question */
+	long asked;			   /*!< When, in milliseconds. 0 once it answered */
+	int quiet;			   /*!< Seconds since the last question, without those when the game did not run */
+	long delay;			   /*!< Time of its last answer in milliseconds, or -1 */
 	int listener;	/*!< Socket of its port, or -1. For Telnet, it is sock, which the server opens before its database */
 	int port;		/*!< Its port. For Telnet, 0 */
 	int control;	/*!< Control connection, or -1 */
@@ -527,22 +535,23 @@ static char *ssh_key_setting(void)
 	return key;
 }
 
-/** @brief Keep the key that netmush-ssh made, only for the owner of the game. Never replaces one */
+/** @brief Keep the key that netmush-ssh made, only for the owner of the game. link() never replaces one */
 static void save_ssh_key(const char *name __attribute__((unused)), const char *key)
 {
 	char *path = ssh_key_path(), *temporary = XASPRINTF("temporary", "%s.new", path);
 	size_t size = strlen(key);
 	int fd = -1;
 
-	if (size && access(path, F_OK) < 0 && errno == ENOENT)
+	if (size)
 	{
 		unlink(temporary);
 
-		if ((fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, S_IRUSR | S_IWUSR)) < 0 || write(fd, key, size) != (ssize_t)size || fsync(fd) < 0 || rename(temporary, path) < 0)
+		if ((fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, S_IRUSR | S_IWUSR)) < 0 || write(fd, key, size) != (ssize_t)size || fsync(fd) < 0 || (link(temporary, path) < 0 && errno != EEXIST))
 		{
 			log_perror("NET", "PROG", "Cannot write the key of the server", path);
-			unlink(temporary);
 		}
+
+		unlink(temporary);
 
 		if (fd >= 0)
 		{
@@ -673,6 +682,9 @@ static void start_slave(SLAVE_PROCESS *p)
 	{
 		p->control = pair[0];
 		p->pid = (int)child;
+		p->asked = 0;
+		p->quiet = 0;
+		p->delay = -1;
 		fcntl(p->control, F_SETFL, fcntl(p->control, F_GETFL) | O_NONBLOCK);
 		session_keep(p->control, false);
 		log_write(LOG_STARTUP | LOG_NET, "NET", "PROG", "%s started (Process ID : %d)", p->name, (int)child);
@@ -783,6 +795,12 @@ void slave_restart(int which)
 {
 	SLAVE_PROCESS *p = &slaves[which];
 
+	/* Without its connection it stops, but not if it hangs */
+	if (p->control >= 0 && p->pid > 0)
+	{
+		kill(p->pid, SIGKILL);
+	}
+
 	close_slave(p);
 	forget_value(&p->value);
 	p->wait = 0;
@@ -813,9 +831,74 @@ void slaves_start(void)
 	}
 }
 
-/** @brief Main loop: start again the slaves that stopped */
+/** @brief Clock in milliseconds, which nobody can change. Never 0 */
+static long clock_precise(void)
+{
+	struct timespec now;
+
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	return (long)now.tv_sec * 1000 + now.tv_nsec / 1000000 + 1;
+}
+
+/** @brief Tell if the game has too many connections. It then reads no slave that can bring more */
+static bool is_full(void)
+{
+	int most = getdtablesize();
+
+	return ndescriptors >= ((most < FD_SETSIZE) ? most : FD_SETSIZE) - FREE_DESCRIPTORS;
+}
+
+/**
+ * @brief Ask a slave if it is there, and stop it if it does not answer. Once each second
+ *
+ * It counts the turns of the main loop, not the time: a game that was busy or suspended accuses nobody.
+ */
+static void watch_slave(SLAVE_PROCESS *p)
+{
+	int limit = mushconf.slave_timeout;
+
+	/* The answer would stay unread */
+	if (limit <= 0 || (p->handler && is_full()))
+	{
+		p->asked = 0;
+		p->quiet = 0;
+		return;
+	}
+
+	p->quiet++;
+
+	if (p->asked && p->quiet > limit)
+	{
+		log_write(LOG_ALWAYS, "NET", "PROG", "%s (Process ID : %d) does not answer since %d seconds: the game stops it", p->name, p->pid, limit);
+		p->hangs++;
+
+		if (p->pid > 0)
+		{
+			kill(p->pid, SIGKILL);
+		}
+
+		slave_stopped(p);
+	}
+	else if (!p->asked && p->quiet >= ((limit < PING_INTERVAL) ? 1 : PING_INTERVAL))
+	{
+		char number[SBUF_SIZE];
+
+		XSNPRINTF(number, sizeof(number), "%u", ++p->ping);
+		p->asked = clock_precise();
+		p->quiet = 0;
+		send_value(p, VALUE_PING, number);
+	}
+}
+
+/** @brief Main loop: start again the slaves that stopped, and watch the others */
 void slaves_update(void)
 {
+	static long last = 0;
+	long second = clock_precise() / 1000;
+	bool watch = second != last;
+
+	last = second;
+
 	for (SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
 	{
 		/* After a change of the clock too */
@@ -828,14 +911,17 @@ void slaves_update(void)
 				slave_stopped(p);
 			}
 		}
+		else if (p->control >= 0 && watch)
+		{
+			watch_slave(p);
+		}
 	}
 }
 
 /** @brief Main loop: watch the slaves. New clients wait there when too many are connected */
 void slaves_prepare(fd_set *input_set)
 {
-	int most = getdtablesize();
-	bool full = ndescriptors >= ((most < FD_SETSIZE) ? most : FD_SETSIZE) - FREE_DESCRIPTORS;
+	bool full = is_full();
 
 	for (SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
 	{
@@ -852,8 +938,19 @@ void slaves_prepare(fd_set *input_set)
 }
 
 /** @brief Use a value that a slave sent */
-static void use_value(const SLAVE_PROCESS *p, const char *name, const char *value)
+static void use_value(SLAVE_PROCESS *p, const char *name, const char *value)
 {
+	if (!strcmp(name, VALUE_PONG))
+	{
+		if (p->asked && strtoul(value, NULL, 10) == p->ping)
+		{
+			p->delay = clock_precise() - p->asked;
+			p->asked = 0;
+		}
+
+		return;
+	}
+
 	for (size_t i = 0; i < sizeof(answers) / sizeof(answers[0]); i++)
 	{
 		if (p == &slaves[answers[i].sender] && !strcmp(name, answers[i].name))
@@ -1038,7 +1135,7 @@ void slaves_load(FILE *f)
 
 			long started = 0;
 
-			/* Before v4.0.0.1276, a server writes three numbers */
+			/* Before v4.0.0.1285, a server writes three numbers */
 			known = fgets(line, sizeof(line), f) != NULL && sscanf(line, "%d %d %d %d %ld", &p->control, &p->listener, &p->port, &p->pid, &started) >= 3;
 			p->started = (time_t)started;
 		}
@@ -1105,6 +1202,7 @@ void slaves_load(FILE *f)
 		}
 		else if (p->control >= 0)
 		{
+			p->delay = -1;
 			session_keep(p->control, false);
 		}
 
@@ -1166,6 +1264,16 @@ static void write_work(const SLAVE_PROCESS *p, char *buff, char **bufc)
 	XSAFELTOS(buff, bufc, slave_work(p), LBUF_SIZE);
 }
 
+static void write_hangs(const SLAVE_PROCESS *p, char *buff, char **bufc)
+{
+	XSAFELTOS(buff, bufc, p->hangs, LBUF_SIZE);
+}
+
+static void write_delay(const SLAVE_PROCESS *p, char *buff, char **bufc)
+{
+	XSAFELTOS(buff, bufc, (p->control >= 0) ? p->delay : -1, LBUF_SIZE);
+}
+
 static const struct
 {
 	const char *name;
@@ -1176,6 +1284,8 @@ static const struct
 	{"started", write_started},
 	{"stops", write_stops},
 	{"work", write_work},
+	{"hangs", write_hangs},
+	{"delay", write_delay},
 };
 
 /** @brief Softcode function slaves(): the names of the slaves, or what one of them does */
@@ -1233,18 +1343,23 @@ void fun_slaves(char *buff, char **bufc, dbref player __attribute__((unused)), d
 /** @brief Show the slaves: "@list slaves" */
 void list_slaves(dbref player)
 {
-	raw_notify(player, "%-18s %-8s %10s %-19s %6s %s", "Slave", "State", "Process", "Started", "Stops", "Work");
+	raw_notify(player, "%-16s %-7s %8s %-11s %5s %5s %8s %s", "Slave", "State", "Process", "Started", "Stops", "Hangs", "Answer", "Work");
 
 	for (const SLAVE_PROCESS *p = slaves; p < slaves + SLAVES; p++)
 	{
-		char pid[SBUF_SIZE] = "-", started[SBUF_SIZE] = "-";
+		char pid[SBUF_SIZE] = "-", started[SBUF_SIZE] = "-", delay[SBUF_SIZE] = "-";
 
 		if (p->control >= 0)
 		{
 			XSNPRINTF(pid, sizeof(pid), "%d", p->pid);
-			strftime(started, sizeof(started), "%Y-%m-%d %H:%M:%S", localtime(&p->started));
+			strftime(started, sizeof(started), "%m-%d %H:%M", localtime(&p->started));
+
+			if (p->delay >= 0)
+			{
+				XSNPRINTF(delay, sizeof(delay), "%ld ms", p->delay);
+			}
 		}
 
-		raw_notify(player, "%-18s %-8s %10s %-19s %6d %d %s", p->name, slave_state(p), pid, started, p->stops, slave_work(p), p->unit);
+		raw_notify(player, "%-16s %-7s %8s %-11s %5d %5d %8s %d %s", p->name, slave_state(p), pid, started, p->stops, p->hangs, delay, slave_work(p), p->unit);
 	}
 }

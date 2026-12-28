@@ -135,7 +135,15 @@ bool control_read(RECEIVED received)
 
 	if ((*message == CONTROL_PART || *message == CONTROL_VALUE) && (name = read_value(&value, message)) != NULL)
 	{
-		received(name, value.text);
+		if (!strcmp(name, VALUE_PING))
+		{
+			control_send(VALUE_PONG, value.text);
+		}
+		else
+		{
+			received(name, value.text);
+		}
+
 		forget_value(&value);
 	}
 	else if (*message == CONTROL_UNKNOWN)

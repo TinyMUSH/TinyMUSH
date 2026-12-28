@@ -975,10 +975,12 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   For each one: its state, its process number, when it started, how many times
   it stopped by itself since the game started or restarted, and its players or
-  the requests that wait. 'help slaves()' explains the states.
+  the requests that wait. 'Hangs' are the stops of a slave that did not answer
+  the game, and 'Answer' the time of its last answer: see 'slave_timeout'. 'help
+  slaves()' explains the states.
  
   The game starts again a slave that stops. The log tells it.
-  See also: @list process, @startslave.
+  See also: @list process, @startslave, slave_timeout.
 
 & @list site_information
   Command: @list site_information
@@ -1460,7 +1462,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   sql_host                                sql_password
   sql_port                                sql_reconnect
   sql_socket                              sql_username
-  ssh_port                                structure_delimiter_string
+  slave_timeout                           ssh_port
+  structure_delimiter_string
 
 & PARAM OBJECTS
   default_home             exit_attr_defaults       exit_flags
@@ -3480,6 +3483,17 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
      exit     - Log the error, and exit, hopefully with a core file.
  
+& slave_timeout
+  Config parameter: slave_timeout <seconds>.  Default: 60
+ 
+  The game asks each of its slaves, every 10 seconds, if it is there. One that
+  does not answer during this time hangs: the game writes it in the log, stops
+  it, and starts another one. The players of netmush-telnet or netmush-ssh then
+  have to connect again. The passwords that wait are checked by the game.
+ 
+  With 0, the game waits forever, for example to look at a slave with gdb.
+  See also: @list slaves.
+
 & OLD_signal_action
   Config parameter: signal_action <default|resignal|retry>.  Default: default
   Specifies what action to take when a fatal signal is received.  The
