@@ -37,6 +37,8 @@ extern bool new_password_setting(char *setting, size_t size);
 extern bool is_password_hash(const char *stored);
 extern dbref connect_player(char *name, char *password, char *host, char *username, char *ip_addr);
 extern dbref create_player(char *name, char *password, dbref creator, int isrobot, int isguest);
+extern bool is_password(dbref player, char *password);
+extern void log_in_player(dbref player, char *ip_addr);
 extern void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpass);
 extern void do_last(dbref player, dbref cause, int key, char *who);
 extern int add_player_name(dbref player, char *name);
