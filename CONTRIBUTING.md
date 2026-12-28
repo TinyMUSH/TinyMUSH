@@ -143,6 +143,8 @@ These tests run on copies of the `game` directory, which is not modified.
 
 The regression tests use the [api module](src/modules/api/README.md), and take a few seconds. Add `--telnet` to run them through Telnet, like a player: this takes several minutes, and needs `telnetlib3`: `python3 -m venv venv`, then `source venv/bin/activate` and `pip install -r scripts/requirements.txt`.
 
+`scripts/install_test.sh` checks the personal installation, and `scripts/system_install_test.py` the system one. Both build in a temporary directory.
+
 ### Checks on GitHub
 
 | Workflow | Runs on | What it does |
