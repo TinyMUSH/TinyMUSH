@@ -57,11 +57,26 @@ typedef struct
 	char *start;
 } PROGRAM_SESSION;
 
+/** @brief Keep the name of a client and what it can do. The softcode reads it: refuse a name that the program must not send */
+static void set_terminal(DESC *d, int colors, const char *name)
+{
+	size_t size = strlen(name);
+
+	if (size >= TERMINAL_NAME_SIZE || strspn(name, TERMINAL_NAME_CHARACTERS) != size)
+	{
+		return;
+	}
+
+	d->terminal_colors = colors;
+	XFREE(d->terminal_name);
+	d->terminal_name = size ? XSTRDUP(name, "d->terminal_name") : NULL;
+}
+
 /** @brief Read a line of a program about a client */
 static void read_line(DESC *d, char *line)
 {
 	unsigned int received = 0, lost = 0;
-	int start = 0;
+	int start = 0, width = 0, height = 0, colors = 0;
 
 	switch (*line)
 	{
@@ -93,6 +108,21 @@ static void read_line(DESC *d, char *line)
 	case LINE_CHARSET:
 		d->flags &= ~(DS_LATIN1 | DS_ASCII);
 		d->flags |= (line[1] == '0' + CLIENT_LATIN1) ? DS_LATIN1 : (line[1] == '0' + CLIENT_ASCII) ? DS_ASCII : 0;
+		break;
+
+	case LINE_SCREEN:
+		if (sscanf(line + 1, "%5d %5d", &width, &height) == 2 && width >= 0 && height >= 0)
+		{
+			d->width = width;
+			d->height = height;
+		}
+		break;
+
+	case LINE_TERMINAL:
+		if (sscanf(line + 1, "%5d %n", &colors, &start) == 1)
+		{
+			set_terminal(d, colors, line + 1 + start);
+		}
 		break;
 
 	case LINE_LOG:
@@ -176,6 +206,11 @@ static void program_prompt(DESC *d, const char *text)
 	send_message(d, MESSAGE_PROMPT, "");
 }
 
+static void program_hide(DESC *d, bool hidden)
+{
+	send_message(d, MESSAGE_HIDE, hidden ? "1" : "0");
+}
+
 /** @brief Name of the character set of a client, once changed if there is a name */
 static const char *program_charset(DESC *d, const char *name)
 {
@@ -216,6 +251,7 @@ static const SESSION_HANDLER program_handler = {
 	.closed = program_closed,
 	.prompt = program_prompt,
 	.charset = program_charset,
+	.hide = program_hide,
 	.terminal = true,
 };
 
@@ -544,8 +580,10 @@ void programs_save(FILE *f)
 	{
 		if (d->handler->terminal)
 		{
-			fprintf(f, "%d %lu ", d->descriptor, (unsigned long)ntohl(d->address.sin_addr.s_addr));
+			fprintf(f, "%d %lu %d %d %d %d ", d->descriptor, (unsigned long)ntohl(d->address.sin_addr.s_addr), d->width, d->height, d->terminal_colors, d->login_dark);
 			putstring(f, ((PROGRAM_SESSION *)d->session_data)->start);
+			putstring(f, d->terminal_name);
+			putstring(f, d->login_name);
 			session_keep(d->descriptor, true);
 		}
 	}
@@ -560,7 +598,7 @@ void programs_load(FILE *f)
 {
 	char *version = program_version(), *saved = getstring(f, true);
 	bool same = !strcmp(version, saved);
-	int control = -1, descriptor = -1;
+	int control = -1, descriptor = -1, width = 0, height = 0, colors = 0, dark = 0;
 	unsigned long address = 0;
 	struct stat info;
 
@@ -574,9 +612,10 @@ void programs_load(FILE *f)
 		control = -1;
 	}
 
-	while (known && fscanf(f, "%d %lu ", &descriptor, &address) == 2)
+	/* The file of another version can have less numbers: its connections are closed below */
+	while (known && fscanf(f, "%d %lu %d %d %d %d ", &descriptor, &address, &width, &height, &colors, &dark) == 6)
 	{
-		char *start = getstring(f, true);
+		char *start = getstring(f, true), *terminal = getstring(f, true), *login = getstring(f, true);
 
 		for (DESC *d = descriptor_list; d; d = d->next)
 		{
@@ -584,6 +623,16 @@ void programs_load(FILE *f)
 			{
 				d->address.sin_addr.s_addr = htonl((uint32_t)address);
 				session_keep(descriptor, false);
+				d->width = width;
+				d->height = height;
+				d->login_dark = dark != 0;
+				set_terminal(d, colors, terminal);
+
+				/* The next line is still a password: it must not become a command */
+				if (*login)
+				{
+					d->login_name = XSTRDUP(login, "d->login_name");
+				}
 
 				if (*start)
 				{
@@ -593,6 +642,8 @@ void programs_load(FILE *f)
 		}
 
 		XFREE(start);
+		XFREE(terminal);
+		XFREE(login);
 	}
 
 	XFREE(saved);

@@ -26,7 +26,7 @@
 #pragma once
 
 /** Change it with the messages. The game gives it to the program, which stops if it has another one */
-#define MESSAGES_VERSION "1"
+#define MESSAGES_VERSION "2"
 
 /* Descriptors that a program inherits */
 #define CONTROL_DESCRIPTOR 3
@@ -44,9 +44,23 @@
 /* Connection of a player, to the game */
 #define LINE_TYPED 'L'	 /*!< "received lost text": bytes received and lost since the last one, then a line typed */
 #define LINE_CHARSET 'C' /*!< Number of the character set of the client: a CLIENT_CHARSET */
+#define LINE_SCREEN 'S'	 /*!< "width height" of the screen of the client, 0 if it does not know one */
+#define LINE_TERMINAL 'T' /*!< "colors name": sum of the TERMINAL_ values, and name of the client, in TERMINAL_NAME_CHARACTERS */
 #define LINE_LOG 'G'	 /*!< Text for the log */
 
 /* Connection of a player, to the program */
 #define MESSAGE_RECEIVED 'R' /*!< The game has its end of this connection. First message: until then, the program keeps a copy */
 #define MESSAGE_CHARSET 'C' /*!< Number of the character set that the player chose */
 #define MESSAGE_PROMPT 'P'	/*!< The text before waits for an answer on the same line */
+#define MESSAGE_HIDE 'H'	/*!< "1": do not show the next line typed, a password, and send it even if it is empty. "0": show what is typed again */
+
+/* What a client can do: the values of the Mud Terminal Type Standard (MTTS) */
+#define TERMINAL_ANSI 1
+#define TERMINAL_256 8
+#define TERMINAL_SCREEN_READER 64
+#define TERMINAL_TRUECOLOR 256
+
+#define TERMINAL_NAME_SIZE 41 /*!< Room for the name of a client, with its end */
+
+/** Characters of the name of a client. The softcode reads it: nothing that it could evaluate */
+#define TERMINAL_NAME_CHARACTERS "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._/+"

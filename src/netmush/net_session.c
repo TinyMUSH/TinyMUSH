@@ -272,6 +272,15 @@ void session_prompt(DESC *d, const char *text)
 	}
 }
 
+/** @brief Hide the next line typed, because it is a password, or show what is typed again */
+void session_hide(DESC *d, bool hidden)
+{
+	if (d->handler->hide)
+	{
+		d->handler->hide(d, hidden);
+	}
+}
+
 /**
  * @brief Queue a command, as if it was typed on this connection.
  *

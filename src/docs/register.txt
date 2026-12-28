@@ -1,6 +1,7 @@
 Welcome to TinyMUSH
 ------------------------------------------------------------------------------
   "connect <name> <password>" connects you to an existing character.
+  "cn <name>" does the same, asks for your password and hides it.
   "WHO" tells you who is logged in to the game (case sensitive).
   "QUIT" exits the game and saves your character.
   "news" informs you about recent program changes and items of interest.

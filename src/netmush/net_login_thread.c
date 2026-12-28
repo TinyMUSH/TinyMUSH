@@ -458,14 +458,14 @@ static void send_request(DESC *d, dbref player, const char *password, const char
 }
 
 /**
- * @brief Find the passwords of a "connect" or "create" command
+ * @brief Find the passwords of a "connect" or "create" command, or the one that follows "cn"
  */
 static void read_login_command(DESC *d, const char *command)
 {
 	char *word = XMALLOC(LBUF_SIZE, "word"), *user = XMALLOC(LBUF_SIZE, "user"), *password = XMALLOC(LBUF_SIZE, "password");
 	dbref player = NOTHING;
 
-	parse_connect(command, word, user, password);
+	read_login(d, command, word, user, password);
 
 	/* The same words as check_connect() */
 	if (!strncmp(word, "co", 2) || !strncmp(word, "cd", 2))

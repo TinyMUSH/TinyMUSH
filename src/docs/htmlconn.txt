@@ -4,6 +4,7 @@ Welcome to a Pueblo-enhanced TinyMUSH.
 
 <UL>
 <LI> "connect <name> <password>" connects you to an existing character.
+<LI> "cn <name>" does the same, asks for your password and hides it.
 <LI> "create <name> <password>" creates a new character.
 <LI> "WHO" tells you who is logged in to the game (case sensitive).
 <LI> "QUIT" exits the game and saves your character.

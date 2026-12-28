@@ -17,6 +17,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
+#include "../connections/messages.h"
 
 #include <stdbool.h>
 #include <ctype.h>
@@ -185,6 +186,89 @@ void handle_conninfo(char *buff, char **bufc, dbref player, dbref caller, dbref 
 	}
 
 	XSAFELTOS(buff, bufc, Is_Func(CONNINFO_IDLE) ? fetch_idle(target, port) : fetch_connect(target, port), LBUF_SIZE);
+}
+
+/**
+ * @brief Return the size of the screen of a player (WIDTH, HEIGHT).
+ *
+ * Without an answer of the client, it is the second argument, or 78 columns and 24 lines.
+ */
+void handle_screen_size(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	bool width = Is_Func(SCREEN_WIDTH);
+	dbref target;
+	int port, size = 0;
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 2, buff, bufc))
+	{
+		return;
+	}
+
+	parse_port_or_player(player, fargs[0], &target, &port);
+
+	if (port >= 0 || target != NOTHING)
+	{
+		DESC *d = fetch_connection(target, port);
+
+		size = d ? (width ? d->width : d->height) : 0;
+	}
+
+	if (size > 0)
+	{
+		XSAFELTOS(buff, bufc, size, LBUF_SIZE);
+	}
+	else if (nfargs > 1)
+	{
+		XSAFELBSTR(fargs[1], buff, bufc);
+	}
+	else
+	{
+		XSAFELBSTR(width ? "78" : "24", buff, bufc);
+	}
+}
+
+/**
+ * @brief Return the name of the client of a player, then what it can do.
+ */
+void fun_terminfo(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	static const struct
+	{
+		int value;
+		const char *name;
+	} colors[] = {{TERMINAL_ANSI, " ansi"}, {TERMINAL_256, " xterm256"}, {TERMINAL_TRUECOLOR, " truecolor"}, {TERMINAL_SCREEN_READER, " screenreader"}};
+	dbref target;
+	int port;
+	DESC *d = NULL;
+
+	parse_port_or_player(player, fargs[0], &target, &port);
+
+	if (port >= 0 || target != NOTHING)
+	{
+		d = fetch_connection(target, port);
+	}
+
+	if (d == NULL)
+	{
+		XSAFELBSTR("#-1 NOT CONNECTED", buff, bufc);
+		return;
+	}
+
+	if (!Wizard_Who(player) && !Controls(player, d->player))
+	{
+		XSAFENOPERM(buff, bufc);
+		return;
+	}
+
+	XSAFELBSTR(d->terminal_name ? d->terminal_name : "unknown", buff, bufc);
+
+	for (size_t i = 0; i < sizeof(colors) / sizeof(colors[0]); i++)
+	{
+		if (d->terminal_colors & colors[i].value)
+		{
+			XSAFELBSTR(colors[i].name, buff, bufc);
+		}
+	}
 }
 
 /**

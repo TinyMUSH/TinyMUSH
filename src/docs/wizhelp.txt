@@ -110,6 +110,14 @@
   This command is used in place of 'connect' at the connection screen,
   and allows wizards to connect DARK.
  
+  See also: CND
+ 
+& CND
+  Command: cnd <name>
+ 
+  This command does the same as 'cd', but the game asks for your password on
+  the next line, and your client does not show it. See 'help CN'.
+ 
 & wizhelp
   Command: wizhelp <topic>
   Displays information from the wizard help file.  The information is

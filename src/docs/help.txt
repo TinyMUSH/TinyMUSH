@@ -1433,6 +1433,22 @@ See 'help drop' and 'help goto'.
 
   Some games only accept ASCII: this command then has no effect.
 
+& CN
+  Command: cn <name>
+
+  This command is for the login screen. It does the same as 'connect', but the
+  game asks for your password on the next line, and your client does not show
+  it. The name can have spaces, without quotes. An empty line cancels.
+
+  Example:
+    cn Joe Smith
+    Password:
+
+  The game asks your client not to show the password. A client that does not
+  know Telnet shows it all the same.
+
+  You can still use 'connect <name> <password>'.
+
 & OUTPUTPREFIX
   Command: OUTPUTPREFIX <string>
   Causes <string> to be output on a line by itself before printing the
@@ -5879,20 +5895,21 @@ See also: @link, @open.
  
 	andflags()	children()	con()		conn()
 	controls()	creation()	doing()		elock()
-	elockstr()	entrances()	exit()		flags()		
-	findable()	fullname()	hasflag()	hasflags()	
-	haspower()	hastype()	hears()		home()		
-	idle()		inzone()	knows()		lastaccess()	
-	lastcreate()	lastmod()	lcon()		lexits()	
-	lparent()	loc()		locate()	lock()		
-	lwho()		mail()		mailfrom()	money()		
-	moves()		name()		nearby()	next()		
-	num()		objmem()	orflags()	owner()		
-	parent()	pfind()		playmem()	pmatch()	
-	ports()		programmer()	ps()		rloc()		
-	room()		search()	sees()		session()	
-	stats()		type()		visible()	where()		
-	writable()	xcon()		zone()		zwho()
+	elockstr()	entrances()	exit()		findable()
+	flags()		fullname()	hasflag()	hasflags()
+	haspower()	hastype()	hears()		height()
+	home()		idle()		inzone()	knows()
+	lastaccess()	lastcreate()	lastmod()	lcon()
+	lexits()	loc()		locate()	lock()
+	lparent()	lwho()		mail()		mailfrom()
+	money()		moves()		name()		nearby()
+	next()		num()		objmem()	orflags()
+	owner()		parent()	pfind()		playmem()
+	pmatch()	ports()		programmer()	ps()
+	rloc()		room()		search()	sees()
+	session()	stats()		terminfo()	type()
+	visible()	where()		width()		writable()
+	xcon()		zone()		zwho()
  
 & EVAL FUNCTIONS
   Topic: Evaluation-Related Functions
@@ -10931,6 +10948,40 @@ performed and the walk down the list stops.
     You say, "-1"
   See also: WHO, conn(), lwho().
 
+& HEIGHT()
+& TERMINFO()
+& WIDTH()
+  Function: width(<player>[, <default>])
+            height(<player>[, <default>])
+            terminfo(<player>)
+ 
+  Width() and height() return the number of columns and lines of the screen of
+  <player>, which can be the name of a player, or a port number (from SESSION).
+  Many clients tell their size, and tell it again when it changes. If it is not
+  known, or if the player is not connected, these functions return <default>,
+  or 78 columns and 24 lines.
+ 
+  Terminfo() returns the name of the client, or "unknown", then what this
+  client says that it can do:
+    ansi          - the 16 colors
+    xterm256      - 256 colors
+    truecolor     - 24-bit colors
+    screenreader  - the player uses a screen reader
+  You must have the Expanded_Who power, be a Wizard or Royalty, or control the
+  player. If the player is not connected, it returns #-1 NOT CONNECTED.
+ 
+  If a player has several connections, these functions use the last one used.
+ 
+  These functions only tell what the client says: the flags ANSI, COLOR256 and
+  COLOR24BIT still decide which colors the player gets.
+ 
+  Example:
+    > think [repeat(-,width(me))]
+    > think terminfo(me)
+    Mudlet ansi xterm256
+ 
+  See also: ports(), session(), SESSION.
+ 
 & CONVSECS()
   Function: convsecs(<seconds>)
  

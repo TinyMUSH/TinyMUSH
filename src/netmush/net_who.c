@@ -80,6 +80,39 @@ static char *time_format_2(time_t dt)
 	return buf;
 }
 
+/**
+ * @brief Find a connection that is logged in: the one of a port, or the last one that a player used
+ *
+ * @return NULL if there is none
+ */
+DESC *fetch_connection(dbref target, int port_num)
+{
+	DESC *found = NULL;
+
+	if (port_num >= 0)
+	{
+		for (DESC *d = descriptor_list; d; d = d->next)
+		{
+			if ((d->flags & DS_CONNECTED) && d->descriptor == port_num)
+			{
+				return d;
+			}
+		}
+
+		return NULL;
+	}
+
+	for (DESC *d = (DESC *)nhashfind((int)target, &mushstate.desc_htab); d; d = d->hashnext)
+	{
+		if (found == NULL || d->last_time > found->last_time)
+		{
+			found = d;
+		}
+	}
+
+	return found;
+}
+
 /* ---------------------------------------------------------------------------
  * fetch_idle, fetch_connect: Return smallest idle time/largest connect time
  * for a player (or -1 if not logged in)
