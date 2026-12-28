@@ -956,6 +956,12 @@ void do_restart(dbref player, dbref cause, int key)
 		return;
 	}
 
+	if (!programs_exist())
+	{
+		notify(player, "The program that carries the connections cannot be run: no restart.");
+		return;
+	}
+
 	/*
 	 * Make sure what follows knows we're restarting. No need to clear
 	 * * this, since this process is going away-- this is also set on

@@ -219,6 +219,11 @@ void fork_and_dump(dbref player, dbref cause, int key)
 		if (mushconf.fork_dump)
 		{
 			mushstate.dumper = fork();
+
+			if (mushstate.dumper == 0)
+			{
+				programs_leave();
+			}
 		}
 		else
 		{

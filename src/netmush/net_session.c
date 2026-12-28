@@ -45,12 +45,17 @@ typedef struct fd_watch
 static FD_WATCH *watches = NULL;
 
 /**
- * @brief Prepare a descriptor
+ * @brief Choose if a descriptor stays open when this process runs another program
  *
- * @param fd   Descriptor
- * @param keep true if the server keeps it during a restart
+ * Only the new server of a restart needs it: a program that we run must not keep it.
  */
-static bool _session_fd_prepare(int fd, bool keep)
+bool session_keep(int fd, bool keep)
+{
+	return fcntl(fd, F_SETFD, keep ? 0 : FD_CLOEXEC) >= 0;
+}
+
+/** @brief Prepare a descriptor for the main loop */
+static bool _session_fd_prepare(int fd)
 {
 	int flags = 0;
 
@@ -60,7 +65,7 @@ static bool _session_fd_prepare(int fd, bool keep)
 		return false;
 	}
 
-	if ((flags = fcntl(fd, F_GETFL)) < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0 || (!keep && fcntl(fd, F_SETFD, FD_CLOEXEC) < 0))
+	if ((flags = fcntl(fd, F_GETFL)) < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0 || !session_keep(fd, false))
 	{
 		log_perror("NET", "FAIL", "_session_fd_prepare", "fcntl");
 		return false;
@@ -88,7 +93,7 @@ bool fd_watch_add(int fd, void (*ready)(int fd, void *data), void *data)
 {
 	FD_WATCH *watch = NULL;
 
-	if (!ready || !_session_fd_prepare(fd, false))
+	if (!ready || !_session_fd_prepare(fd))
 	{
 		return false;
 	}
@@ -200,7 +205,7 @@ DESC *session_open(int fd, const char *addr, const SESSION_HANDLER *handler, voi
 {
 	DESC *d = NULL;
 
-	if (!handler || !handler->input || !handler->output || ndescriptors >= FD_SETSIZE - 32 || !_session_fd_prepare(fd, false))
+	if (!handler || !handler->input || !handler->output || ndescriptors >= FD_SETSIZE - 32 || !_session_fd_prepare(fd))
 	{
 		return NULL;
 	}
@@ -233,7 +238,7 @@ DESC *session_open_from(int fd, const struct sockaddr_in *address, const SESSION
 		return NULL;
 	}
 
-	if (!_session_fd_prepare(fd, handler->terminal))
+	if (!_session_fd_prepare(fd))
 	{
 		return NULL;
 	}

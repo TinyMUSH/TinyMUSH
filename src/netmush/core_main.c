@@ -1085,6 +1085,11 @@ static void check_not_running(const char *templog)
  */
 static void reserve_port(void)
 {
+	if (!programs_exist())
+	{
+		exit(EXIT_FAILURE);
+	}
+
 	if (!mushstate.restarting)
 	{
 		sock = bsd_socket_create(mushconf.port);

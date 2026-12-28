@@ -322,7 +322,7 @@ The server calls `ready()` each time `fd` can be read. It makes the descriptor n
 
 ### Sessions
 
-A session is a connection of the game. Telnet is one of its protocols, in `net_telnet.c`, and a module can add another. Logins, permissions, quotas, idle timeout, `WHO` and `@boot` are the same for all. The protocol only decides how to read the input and send the output:
+A session is a connection of the game. Those of the players come from a program apart, `mush-telnet`, through `net_programs.c`. A module can add another protocol. Logins, permissions, quotas, idle timeout, `WHO` and `@boot` are the same for all. The protocol only decides how to read the input and send the output:
 
 ```c
 DESC *session_open(int fd, const char *addr, const SESSION_HANDLER *handler, void *data);
@@ -354,7 +354,7 @@ The server calls the functions of the `SESSION_HANDLER`. Only `name`, `input` an
 | `prompt(d, text)` | The game waits for an answer on the same line. Without this member, the text goes to `output()`. |
 | `charset(d, name)` | The command `CHARSET`. Change the character set, unless the name is empty, and return its name, or NULL if you do not know it. |
 
-The member `terminal` is true for a protocol that a person reads, such as Telnet: `LOGOUT` shows the login screen again, and a client that is too slow loses its oldest text instead of its connection. The server also keeps these connections during a restart, and only knows how to do it for Telnet: do not use it in a module.
+The member `terminal` is true for a protocol that a person reads, such as the one of the players: `LOGOUT` shows the login screen again, and a client that is too slow loses its oldest text instead of its connection. The server also keeps these connections during a restart, and only knows how to do it for its own programs: do not use it in a module.
 
 Your data is in `d->session_data`. A session does not survive `@restart`.
 

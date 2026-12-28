@@ -175,6 +175,7 @@ extern bool utf8_is_visible(const char *text);
 extern bool utf8_one_alphabet(const char *name);
 extern bool utf8_is_upper(const char *text);
 extern bool utf8_is_lower(const char *text);
+extern int utf8_find_charset(const char *name, size_t size);
 extern size_t utf8_to_client(const char *text, CLIENT_CHARSET charset, char *out);
 extern int utf8_order(const char *text1, const char *text2, bool nocase);
 

@@ -37,6 +37,7 @@ for f in netmush.conf alias.conf compat.conf netmush.conf.example; do
 	[ -s "$game/configs/$f" ] || fail "the first installation has no $f"
 done
 [ -z "$(ls "$game/backups")" ] || fail "the first installation made a backup"
+[ -x "$game/mush-telnet" ] || fail "the first installation has no mush-telnet"
 for f in recover dbconvert; do
 	[ "$(readlink -f "$game/$f")" = "$(readlink -f "$game/netmush")" ] || fail "$f is not a link to netmush"
 done

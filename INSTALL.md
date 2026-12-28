@@ -91,7 +91,7 @@ sudo cmake --install build-system
 
 | Directory | Content |
 |---|---|
-| `/usr/local/bin` | `netmush` and `tinymush-create` |
+| `/usr/local/bin` | `netmush`, `mush-telnet` and `tinymush-create` |
 | `/usr/local/lib/tinymush/modules` | Modules. Some systems have another name for `lib`, such as `lib64` |
 | `/usr/local/share/tinymush` | Texts, templates of the configuration, converters |
 | `/usr/local/lib/systemd/system` | The service `tinymush@.service` |
@@ -128,7 +128,7 @@ The games of the same account can read the files of each other. If their owners 
 
 ### Upgrade All the Games
 
-Make a backup of each game, install the new version with the three commands above, then type `@restart` in each game: until then, it runs the old version. The configurations of the games do not change. Compare them with `/usr/local/share/tinymush/configs/netmush.conf.in`.
+Make a backup of each game, install the new version with the three commands above, then type `@restart` in each game: until then, it runs the old version. A new version disconnects the players, who can connect again at once. The configurations of the games do not change. Compare them with `/usr/local/share/tinymush/configs/netmush.conf.in`.
 
 ### Move a Personal Game
 
@@ -241,10 +241,12 @@ sudo systemctl enable --now tinymush
 ### Check That It Runs
 
 ```bash
-ps aux | grep netmush
+ps aux | grep mush
 ss -tln | grep 6250
 tail -f game/logs/netmush.log
 ```
+
+There are two programs. `netmush` is the game. It starts `mush-telnet`, which carries the connections of the players, and stops with it: never start or stop `mush-telnet` yourself.
 
 ## Initial Setup
 
@@ -369,6 +371,7 @@ TinyMUSH/
 ├── game/                   Installed game directory
 ├── src/
 │   ├── netmush/           Core server sources
+│   ├── connections/       Programs for the connections: mush-telnet
 │   ├── modules/           Loadable modules
 │   │   ├── mail/          Mail system module
 │   │   ├── comsys/        Communication channels
@@ -392,6 +395,7 @@ TinyMUSH/
 ```
 game/
 ├── netmush                 Server executable
+├── mush-telnet             Connections of the players: the server starts it
 ├── netmush.pid             Process ID file
 ├── backups/                Database backups
 ├── configs/                Configuration files

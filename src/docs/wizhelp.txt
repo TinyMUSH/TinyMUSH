@@ -1184,6 +1184,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   used to switch between configurations); note that because configuration 
   information is reset, so anything modified with @admin and the like
   will be lost across the restart.
+
+  A new version of the server closes the connections: the players have to
+  connect again, which they can do at once.
  
   Note that overwriting the server binary while the game is running may
   be dangerous; it is possible, under some operating systems, for the

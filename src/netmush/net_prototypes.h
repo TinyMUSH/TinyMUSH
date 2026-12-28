@@ -15,6 +15,7 @@
 #include <netinet/in.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <sys/time.h>
 #include <time.h>
 
@@ -94,6 +95,17 @@ extern void queue_rawstring(DESC *d, const char *format, ...) PRINTF_FORMAT(2, 3
 extern void freeqs(DESC *d);
 extern void do_colormap(dbref player, dbref cause, int key, char *fstr, char *tstr);
 
+/* net_programs.c */
+extern bool programs_exist(void);
+extern void programs_start(void);
+extern void programs_update(void);
+extern void programs_prepare(fd_set *input_set);
+extern void programs_dispatch(fd_set *input_set);
+extern void programs_leave(void);
+extern void programs_save(FILE *f);
+extern void programs_load(FILE *f);
+extern void program_resume(DESC *d);
+
 /* net_session.c */
 extern bool fd_watch_add(int fd, void (*ready)(int fd, void *data), void *data);
 extern void fd_watch_remove(int fd);
@@ -109,6 +121,7 @@ extern bool session_write(DESC *d, const char *data, size_t len);
 extern void session_close(DESC *d, int reason);
 extern void session_update_all(void);
 extern void session_close_all(int reason);
+extern bool session_keep(int fd, bool keep);
 
 /* net_site.c */
 extern int site_check(struct in_addr host, SITE *site_list);
@@ -116,10 +129,6 @@ extern void list_siteinfo(dbref player);
 
 /* net_socket.c */
 extern int bsd_socket_create(int port);
-
-/* net_telnet.c */
-extern void telnet_resume(DESC *d);
-extern DESC *telnet_accept(int listener);
 
 /* net_who.c */
 extern int fetch_idle(dbref target, int port_num);

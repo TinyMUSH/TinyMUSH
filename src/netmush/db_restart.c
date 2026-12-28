@@ -33,6 +33,7 @@
 static void drop_connections(void)
 {
     close(sock);
+    programs_leave();
 
     for (DESC *d = descriptor_list; d; d = d->next)
     {
@@ -144,15 +145,9 @@ void dump_restart_db(void)
     }
     fprintf(f, "0\n");
 
-    /* The addresses come last: a server that does not know them stops reading before */
-    for (d = descriptor_list; d; d = d->next)
-    {
-        if (d->handler->terminal)
-        {
-            fprintf(f, "%d %lu\n", d->descriptor, (unsigned long)ntohl(d->address.sin_addr.s_addr));
-        }
-    }
-
+    /* It comes last: an older server stops reading before */
+    session_keep(sock, true);
+    programs_save(f);
     fprintf(f, "0\n"); /* find_restart_db() wants this end */
 
     /* The new server only finds a complete file: without it, it starts as usual */
@@ -329,10 +324,10 @@ void load_restart_db(void)
         d->quota = mushconf.cmd_quota_max;
         d->program_data = NULL;
         d->hashnext = NULL;
-        telnet_resume(d);
+        program_resume(d);
         d->close_reason = 0;
 
-        /* Read at the end of the file */
+        /* programs_load() reads it */
         memset(&d->address, 0, sizeof(d->address));
         d->address.sin_family = AF_INET;
 
@@ -365,20 +360,8 @@ void load_restart_db(void)
         }
     }
 
-    /* A server before v4.0.0.1246 does not write the addresses */
-    int descriptor = -1;
-    unsigned long address = 0;
-
-    while (fscanf(f, "%d %lu", &descriptor, &address) == 2)
-    {
-        for (d = descriptor_list; d; d = d->next)
-        {
-            if (d->descriptor == descriptor)
-            {
-                d->address.sin_addr.s_addr = htonl((uint32_t)address);
-            }
-        }
-    }
+    session_keep(sock, false);
+    programs_load(f);
 
     /**
      * In case we've had anything bizarre happen...

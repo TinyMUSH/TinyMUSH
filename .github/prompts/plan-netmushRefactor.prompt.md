@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1245.
+Updated on December 28, 2026, after v4.0.0.1258.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -443,7 +443,7 @@ The input opens last, so that no broken text enters a database.
 
 ## Step 8: the connections
 
-Part 1 is done. The goal is to accept SSH, and to take the protocols of the players out of the server. Each protocol has its own program, which the game starts:
+Parts 1 and 2 are done. The goal is to accept SSH, and to take the protocols of the players out of the server. Each protocol has its own program, which the game starts:
 
 ```
 players ── Telnet ──> mush-telnet ──┐
@@ -461,44 +461,45 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
 
 ### Today
 
-- Every connection has a protocol, a `SESSION_HANDLER`: the one of Telnet in `net_telnet.c`, or the one of `api`. The rest of the server does not know Telnet.
-- `@restart` keeps the connections whose protocol is a `terminal`, so Telnet, and closes those of the modules.
+- The game starts `mush-telnet`, in `src/connections/`: `connection.c` is common to all the programs, `telnet.c` is the protocol, and `messages.h` describes the messages.
+- In the server, `net_programs.c` starts the program, and is the `SESSION_HANDLER` of its clients. The rest of the server does not know Telnet.
+- `@restart` keeps the connections whose protocol is a `terminal`, so those of the programs, and closes those of the modules.
 
 ### Who does what
 
 | Connection program | Game |
 |---|---|
-| Port, protocol, encryption | Players, passwords, login screen |
-| Lines, erasing, echo | Rules on the sites, DNS, limits, `WHO` |
+| New clients, protocol, encryption | Players, passwords, login screen |
+| Lines, erasing, echo | Port, rules on the sites, DNS, limits, `WHO` |
 | Character set of the client | Texts, always in UTF-8 outside of the legacy mode |
 | Width and colors of the client, when it tells them | Commands, softcode |
 
 ### Between the two
 
 - **A control connection**, made by the game when it starts the program, and inherited. There is no file to protect, and no other program can connect. When it closes, the program stops: nothing stays behind, even after a `kill -9` of the game.
-- **One local connection for each player.** The program creates it, and gives its other end to the game through the control connection. The game then uses it as it uses a socket today, with the same limits.
-- **Messages** with a type, a length and a content.
-  - To the game: opening with the address, name and password of an SSH login, line typed, width, end.
-  - To the program: text, prompt, hide or show what is typed, answer to a login, closing.
+- **One local connection for each player.** The program creates it, and gives its other end to the game through the control connection. It keeps a copy of this end until the game says that it has it: without it, macOS cuts some of them. The game then uses it as it uses a socket today, with the same limits.
+- **The game opens the port**, and the program inherits it. So a port already in use still prevents the start of the game, and new clients wait there while a program starts again.
+- **Messages** are lines of text with a type. To the game: opening with the address (later with the name and password of an SSH login), line typed, character set, log (later the width). To the program: the text as it is, and messages that start with the byte 0, which no text has: character set, end of a prompt (later hide or show what is typed, answer to a login). A text cut by a restart then never hides what follows.
 - **Slow clients:** the program stops reading from the game when its client does not read. So `output_limit` keeps its meaning.
-- **`@restart`:** the new server inherits these connections, as it inherits the sockets today, and finds their numbers in the restart file. This file also has the version: if it is another one, the server closes everything and starts new programs.
+- **`@restart`:** the new server inherits these connections, as it inherits the sockets today, and finds their numbers in the restart file. This file also describes the file of the program: if another one is installed, the server closes everything and starts it.
 - **After a crash**, the new server is a child of the old one, and the programs are no longer its children. It must find them by the connections that it inherited, never by their process numbers. When the handling of the crash hangs, all is closed, as today.
 
 ### Work, in this order
 
-1. **Separate, with no visible change: done** (branch `refactor/telnet-apart`)
+1. **Separate, with no visible change: done** (merged)
    - All that is Telnet is in `net_telnet.c`: state, commands, prompts, character set, new clients.
    - `session_open_from()` opens a session with a real address: the rules on the sites and the turns of the password checks apply to it.
    - Found on the way: a `@restart` lost the addresses of the connections (test `addressrestart`), and `benchmark()` could give a minimum above the average.
-2. **`mush-telnet`**
+2. **`mush-telnet`: done** (v4.0.0.1258)
    - Write the messages, then a common part for all the programs: start, control connection, loop, log.
    - Move the Telnet code there. `port` keeps its meaning.
    - Start it, watch it, and wait longer each time that it stops too fast.
-   - Once it gives the same answers, remove Telnet from the server.
+   - Once it gives the same answers, remove Telnet from the server: the echo and the answers to the options now leave at once, before the text that waits in the game. The rest is the same.
    - Adapt the two kinds of installation, Docker and the tests.
 3. **Modernize Telnet**
    - Width of the screen (NAWS), colors and name of the client (TTYPE), end of a prompt (EOR).
-   - `connect <name>` without a password asks for it, and hides it (ECHO).
+   - `connect` does not change: old clients and their scripts send it, and `connect guest` has no password.
+   - New command `cn <name>` on the login screen: the server asks for the password, and hides it (ECHO). `cnd <name>` does the same and connects dark, for wizards, as `cd` does today.
    - Later: compression with `zlib` (MCCP2), description of the game (MSSP), data for the game clients (GMCP), TLS.
 4. **`mush-ssh`**, with `libssh`, optional in the build
    - Key of the server made at the first start, only for its owner.

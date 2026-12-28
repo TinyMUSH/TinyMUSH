@@ -39,6 +39,9 @@ Tests:
     signalinlog  a crash while the server writes its log
     logins       many wrong passwords, order of the commands during a login
     addressrestart  rules of the sites, after @restart
+    connectionprogram  mush-telnet: restarts, crashes, new version, stops
+    slowclient   a client that does not read its output
+    programmessages  random messages between the game and mush-telnet
     backspace    the two codes that erase a character
     twoconnections  commands of the login screen, with two connections
     utf8input    what players type in UTF-8 or Latin-1, names, passwords, flatfiles
@@ -190,11 +193,10 @@ class Server:
             if self.process.poll() is not None:
                 raise Failure(f"server exited at startup (status {self.process.returncode})")
 
-            try:
-                socket.create_connection(("127.0.0.1", self.port), 1).close()
+            if accepts(self):
                 return
-            except OSError:
-                time.sleep(0.1)
+
+            time.sleep(0.1)
 
         raise Failure("server does not accept connections")
 
@@ -2141,13 +2143,302 @@ def test_address_restart(new_server, checks):
     checks.check("stopped", wait_for(lambda: not is_running(pid)))
 
 
+def connection_program(server):
+    """Process number of the program that carries the connections of this server, or 0."""
+    path = os.path.join(os.path.realpath(server.dir), "mush-telnet")
+
+    for line in subprocess.check_output(["ps", "-ax", "-ww", "-o", "pid=,stat=,args="], text=True).splitlines():
+        pid, state, args = line.split(None, 2)
+
+        if path in args and not state.startswith("Z"):
+            return int(pid)
+
+    return 0
+
+
+def closed_after(client, timeout=TIMEOUT):
+    """What the client receives until its connection is closed, or None if it stays open."""
+    data = b""
+    client.sock.settimeout(timeout)
+
+    try:
+        while chunk := client.sock.recv(65536):
+            data += chunk
+    except socket.timeout:
+        return None
+    except OSError:
+        pass
+
+    return data
+
+
+def test_connection_program(new_server, checks):
+    """mush-telnet, which the game starts: neither one must stay without the other."""
+    server = new_server("main")
+    log = os.path.join(server.dir, "logs", "netmush.log")
+    client, program = god(server), connection_program(server)
+    checks.check("started", program)
+
+    if os.path.exists("/proc/self/fd"):
+        files = [os.readlink(f"/proc/{program}/fd/{fd}") for fd in os.listdir(f"/proc/{program}/fd")]
+        checks.check("no file of the game", not [name for name in files if server.dir in name and not re.search(r"/(output\.log|asan.*)$", name)], str(files))
+
+    # A restart keeps the players, and even the line that one is typing
+    client.sock.sendall(b"think ha")
+    time.sleep(0.3)
+    other = god(server)
+    other.send("@restart")
+    client.read_until(b"Restart finished.")
+    client.send("lf")
+    checks.check("a line typed during @restart", b"half" in client.read_until(b"half"))
+    checks.check("@restart keeps the program", connection_program(server) == program)
+    checks.check("both players are there", "2 Players" in client.run("WHO"))
+
+    # So does a crash: the new server is then a child of the old one, and not the parent of the program
+    old = server.pid()
+    os.kill(old, signal.SIGSEGV)
+    checks.check("crash: new server", wait_for(lambda: server.pid() != old))
+    checks.check("crash: players kept", "2 Players" in client.run("WHO"))
+    checks.check("crash: program kept", connection_program(server) == program and can_login(server, "#1", GOD_PASSWORD))
+
+    # The answers go to a client that only stopped sending
+    last = god(server)
+    last.send("think one")
+    last.send("think two")
+    last.sock.shutdown(socket.SHUT_WR)
+    found = closed_after(last) or b""
+    checks.check("client that stops sending", b"one\r\ntwo\r\n" in found, repr(found[-200:]))
+
+    # Without its program, the game starts it again, and waits longer if it stops each time
+    game = server.pid()
+
+    for number in range(2):
+        old = connection_program(server)
+        client = god(server)
+        os.kill(old, signal.SIGKILL)
+        checks.check(f"program killed {number}: closed", closed_after(client) is not None)
+        checks.check(f"program killed {number}: started again", wait_for(lambda old=old: connection_program(server) not in (0, old)))
+        checks.check(f"program killed {number}: login", can_login(server, "#1", GOD_PASSWORD))
+
+    waits = [int(n) for n in re.findall(r"mush-telnet stopped. It starts again in (\d+) seconds", read_file(log))]
+    checks.check("it waits longer each time", waits == [1, 2], str(waits))
+    checks.check("the game did not stop", server.pid() == game)
+
+    # An upgrade: the program that runs is not the installed one anymore
+    path = os.path.join(server.dir, "mush-telnet")
+    shutil.copy(path, path + ".new")
+    os.replace(path + ".new", path)
+    client, old = god(server), connection_program(server)
+    client.send("@restart")
+    found = closed_after(client)
+    checks.check("new version: message", found and b"please connect again" in found, repr(found and found[-200:]))
+    checks.check("new version: login", can_login(server, "#1", GOD_PASSWORD))
+    checks.check("new version: new program", connection_program(server) not in (0, old) and not is_running(old))
+
+    # A service stops the game and its programs with the same signal: the players still get the last text
+    client, program = god(server), connection_program(server)
+    os.kill(program, signal.SIGTERM)
+    checks.check("SIGTERM does not stop the program", "here" in client.run("think here"))
+    game = server.pid()  # Not server.process: @restart goes to the background
+    os.kill(game, signal.SIGTERM)
+    found = closed_after(client)
+    checks.check("last text", found and b"Going down - Bye" in found, repr(found and found[-200:]))
+    wait_for(lambda: not is_running(game))
+    checks.check("stopped with the game", wait_for(lambda: not connection_program(server)))
+
+    # kill -9 of the game
+    server.start()
+    client = god(server)
+    server.process.kill()
+    server.process.wait()
+    checks.check("game killed: closed", closed_after(client) is not None)
+    checks.check("game killed: program stopped", wait_for(lambda: not connection_program(server)))
+
+    # A game started without standard input: its descriptors then begin at 0, and the program must not get them
+    env = dict(os.environ, ASAN_OPTIONS=f"detect_leaks=0:log_path={server.dir}/asan")
+
+    with open(os.path.join(server.dir, "output.log"), "ab") as out:
+        server.process = subprocess.Popen(["sh", "-c", 'exec "$@" <&-', "sh", "./netmush", "-d", server.config], cwd=server.dir, env=env, stdout=out, stderr=out)
+
+    checks.check("no input: started", wait_for(lambda: accepts(server)))
+    server.process.kill()
+    server.process.wait()
+    checks.check("no input: program stopped", wait_for(lambda: not connection_program(server)))
+
+    # Without the program, a game must say it, and not start
+    os.rename(path, path + ".old")
+    checks.check("no program: refused", server.refuses_to_start(()))
+    text = read_file(os.path.join(server.dir, "output.log"))
+    checks.check("no program: message", "Cannot run" in text, repr(text[-300:]))
+    os.rename(path + ".old", path)
+
+    result = subprocess.run([path], capture_output=True, text=True, timeout=TIMEOUT, check=False)
+    checks.check("run by hand", result.returncode and "does nothing by itself" in result.stderr, result.stderr)
+
+
+def test_slow_client(new_server, checks):
+    """A client that does not read: the text stays in the game, which drops the oldest, and the others play."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    slow, client = god(server), god(server)
+
+    # Much more than what the systems of the two sides can hold: both connections receive it, one reads it
+    for _ in range(100):
+        client.run("think iter(lnum(20),pemit(me,repeat(x,8000)))")
+
+    found = client.run("SESSION")
+    lost = [int(numbers[4]) for numbers in (line.split()[-6:] for line in found.splitlines()) if len(numbers) == 6 and numbers[4].isdigit()]
+    checks.check("dropped by the game", lost and max(lost) > 1000000, found[-600:])
+
+    if "libasan" not in (read_file(f"/proc/{server.process.pid}/maps") if os.path.exists("/proc/self/maps") else ""):
+        memory = resident_memory(connection_program(server))
+        checks.check("memory of the program", memory < 20000, f"{memory} KB")
+
+    checks.check("the other one plays", "here" in client.run("think here"))
+    slow.send("think the end")
+    checks.check("the slow one goes on", b"the end" in slow.read_until(b"the end"))
+    server.stop()
+
+
+def test_program_messages(new_server, checks):
+    """Random messages: a game that talks to a wrong program, and a program that talks to a wrong game."""
+    server = new_server("main", start=False)
+    path = os.path.join(server.dir, "mush-telnet")
+    rng = random.Random(8)
+
+    # The game: a program in Python takes the place of the real one
+    os.rename(path, path + ".real")
+    write_file(path, f"""#!{sys.executable} -I
+import random, socket, time
+rng = random.Random(8)
+control = socket.socket(fileno=3)
+listener = socket.socket(fileno=4)
+pieces = [b"L", b"L1 0 ", b"L9 9 WHO\\n", b"C1\\n", b"C9\\n", b"C\\n", b"G text %s%n\\n", b"\\n", b"\\0", b"L-1 -1 x\\n", b"L4294967295 9999999999 x\\n", b"L1 0",
+          b"L1 0 connect #1 {GOD_PASSWORD}\\n", b"L1 0 think %#\\n", b"x" * 9000, b"L1 0 " + b"y" * 17000 + b"\\n", b"\\xe9\\n", b"L1 0 say \\xe9\\xff\\n", b"L1 0 QUIT\\n"]
+openings = [b"O127.0.0.1 99", b"O", b"Onowhere 9", b"O1.2.3.4 99999999", b"O" + b"9" * 255, b"G%s%n", b"?", b""]
+control.settimeout(1)
+listener.setblocking(True)
+listener.settimeout(0.01)
+players = []
+end = time.time() + 6
+while time.time() < end:
+    ours, theirs = socket.socketpair()
+    message = rng.choice(openings) if rng.random() < .3 else openings[0]
+    socket.send_fds(control, [message.ljust(256, b"\\0")], [theirs.fileno()] if rng.random() < .95 else [])
+    theirs.close()
+    ours.setblocking(False)
+    players.append(ours)
+    for player in players:
+        try:
+            player.send(b"".join(rng.choice(pieces) for _ in range(rng.randrange(6))))
+            player.recv(65536)
+        except OSError:
+            pass
+    if len(players) > 30:
+        players.pop(rng.randrange(30)).close()
+    time.sleep(.002)
+if rng.random() < 2:
+    control.send(b"short")
+""")
+    os.chmod(path, 0o755)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.launch()
+    log = os.path.join(server.dir, "logs", "netmush.log")
+    stopped = wait_for(lambda: server.process.poll() is not None or os.path.exists(log) and "mush-telnet stopped" in read_file(log), 40)
+    checks.check("the game survives", stopped and server.process.poll() is None)
+    os.remove(path)
+    os.rename(path + ".real", path)
+    checks.check("it starts the right program", wait_for(lambda: accepts(server)) and can_login(server, "#1", GOD_PASSWORD))
+    server.stop()
+
+    # The program: this test takes the place of the game
+    pieces = [b"\0", b"\n", b"\0C1\n", b"\0C2\n", b"\0C0\n", b"\0C", b"\0P\n", b"\0P", b"\0\n", b"\0\0", b"\0" + b"z" * 400, "é日e\u0301👩\u200d🚀".encode(), b"\xe2\x80", b"\xff", b"text\r\n", b"a" * 9000]
+    typed = [b"\xff\xfd\x2a", b"\xff\xfa\x2a\x02UTF-8\xff\xf0", b"\xff\xfa", b"\xff", b"\x7f", b"\r\n", b"\n", b"say x\r\n", b"\xe9\n", "é\n".encode(), b"b" * 17000, b"\0"]
+
+    for mode in (b"Cutf-8", b"Clegacy"):
+        with socket.create_server(("127.0.0.1", 0)) as listener:
+            control, inherited = socket.socketpair()
+
+            def descriptors(inherited=inherited.fileno(), port=listener.fileno()):
+                high = [fcntl.fcntl(fd, fcntl.F_DUPFD, 50) for fd in (inherited, port)]
+                os.dup2(high[0], 3)
+                os.dup2(high[1], 4)
+
+            env = dict(os.environ, ASAN_OPTIONS=f"detect_leaks=0:log_path={server.dir}/asan")
+            process = subprocess.Popen([path, "1"], preexec_fn=descriptors, close_fds=False, env=env)
+            inherited.close()
+            control.settimeout(TIMEOUT)
+            control.sendall(mode.ljust(256, b"\0"))
+            players = []
+            end = time.time() + 5
+
+            # The program sees that the game closes a connection once the game has it
+            client = socket.create_connection(listener.getsockname(), TIMEOUT)
+            game = socket.socket(fileno=socket.recv_fds(control, 256, 1)[1][0])
+            game.sendall(b"\0R\n")
+            game.close()
+            client.settimeout(TIMEOUT)
+            checks.check(f"{mode}: closed by the game", client.recv(1) == b"")
+
+            while time.time() < end and process.poll() is None:
+                client = socket.create_connection(listener.getsockname(), TIMEOUT)
+                message, fds, _, _ = socket.recv_fds(control, 256, 1)
+
+                if not message.startswith(b"O127.0.0.1 ") or len(fds) != 1:
+                    checks.check("opening", False, repr(message[:40]))
+                    break
+
+                players.append((client, socket.socket(fileno=fds[0])))
+                players[-1][1].sendall(b"\0R\n")  # As the game does. Without it, the program keeps a copy
+
+                for ends in players:
+                    for end_of, words in zip(ends, (typed, pieces)):
+                        end_of.setblocking(False)
+
+                        try:
+                            end_of.send(b"".join(rng.choice(words) for _ in range(rng.randrange(6))))
+                            end_of.recv(65536)
+                        except OSError:
+                            pass
+
+                if len(players) > 20:
+                    for end_of in rng.sample(players.pop(rng.randrange(20)), 2):
+                        end_of.close()
+
+            # A text cut by a message, or in the middle of a character, does not hide what follows
+            client = socket.create_connection(listener.getsockname(), TIMEOUT)
+            game = socket.socket(fileno=socket.recv_fds(control, 256, 1)[1][0])
+            game.sendall(b"\0R\none\0C\0P\ntw")
+            time.sleep(0.05)
+            game.sendall(b"o\xc3")
+            time.sleep(0.05)
+            game.sendall(b"\xa9 end")
+            game.close()
+            found = b""
+
+            while chunk := client.recv(65536):
+                found += chunk
+
+            wanted = b"one\xff\xf9two\xc3\xa9 end"
+            checks.check(f"{mode}: text after a cut message", found == (b"\xff\xfb\x2a" if mode == b"Cutf-8" else b"") + wanted, repr(found))
+            checks.check(f"{mode}: the program survives", process.poll() is None)
+            control.close()
+
+            for ends in players:
+                ends[1].close()
+
+            checks.check(f"{mode}: it stops with the control connection", process.wait(TIMEOUT) == 0)
+
+
 def test_backspace(new_server, checks):
     """The two codes that a key to erase can send."""
     server = new_server("main")
     client = god(server)
 
     for code in (b"\b", b"\x7f"):
-        checks.check(repr(code), client.run(b"think abd" + code + b"c").endswith("abc\r\n" + f"<done {Client.count}>\r\n"), "")
+        found = client.run(b"think abd" + code + b"c")
+        checks.check(repr(code), re.search(r"abc\r\n<done \d+>\r\n$", found) is not None, repr(found))
         checks.check(f"{code} at the start", "x\r\n" in client.run(code * 3 + b"think x"))
 
     client.close()
@@ -4660,9 +4951,10 @@ def message_queues(pid):
 
 
 def accepts(server):
+    """True if the game answers: the port alone can still be the one of a server that stops."""
     try:
-        socket.create_connection(("127.0.0.1", server.port), 1).close()
-        return True
+        with socket.create_connection(("127.0.0.1", server.port), 1) as sock:
+            return bool(sock.recv(1))
     except OSError:
         return False
 
@@ -4719,11 +5011,14 @@ def test_common_texts(new_server, checks):
 
 
 def test_program_in_path(new_server, checks):
-    """A server started by its name alone finds its program again when it restarts."""
+    """A server started by its name alone finds its programs, also when it restarts."""
     server = new_server("path", start=False)
     programs = os.path.join(server.dir, "bin")
     os.mkdir(programs)
-    os.rename(os.path.join(server.dir, "netmush"), os.path.join(programs, "netmush"))
+
+    for program in ("netmush", "mush-telnet"):
+        os.rename(os.path.join(server.dir, program), os.path.join(programs, program))
+
     env = dict(os.environ, PATH=f"/nonexistent:{programs}:{os.environ['PATH']}", ASAN_OPTIONS="detect_leaks=0")
 
     with open(os.path.join(server.dir, "output.log"), "ab") as out:
@@ -9089,6 +9384,9 @@ TESTS = {
     "signalinlog": test_signal_in_log,
     "charactercuts": test_character_cuts,
     "addressrestart": test_address_restart,
+    "connectionprogram": test_connection_program,
+    "slowclient": test_slow_client,
+    "programmessages": test_program_messages,
     "backspace": test_backspace,
     "twoconnections": test_two_connections,
     "utf8input": test_utf8_input,

@@ -24,6 +24,8 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+#define PORT_TRIES 10 /*!< Tenths of a second */
+
 /**
  * @brief Create the TCP socket of the server and reserve its port
  *
@@ -79,7 +81,16 @@ static int _bsd_socket_create(int port)
 	/* Bind socket to address (skip during restart to preserve existing binding) */
 	if (!mushstate.restarting)
 	{
-		if (bind(sock_fd, (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0)
+		int refused = bind(sock_fd, (struct sockaddr *)&server_addr, sizeof(server_addr));
+
+		/* The connection program of a server that just stopped releases the port a moment after it */
+		for (int i = 0; refused < 0 && errno == EADDRINUSE && i < PORT_TRIES; i++)
+		{
+			usleep(100000);
+			refused = bind(sock_fd, (struct sockaddr *)&server_addr, sizeof(server_addr));
+		}
+
+		if (refused < 0)
 		{
 			log_perror("NET", "FAIL", NULL, "bind socket");
 			close(sock_fd);
