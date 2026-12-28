@@ -72,7 +72,7 @@ These macros look for the block of the destination, and stop at its end:
 
 On a member in the middle of a structure, they stop at the end of the whole block, not at the end of the member.
 
-A text that is too long is cut, and always ends inside the block. The macros only write the text and its final zero: what follows in the block does not change. `XSTRNCPY(dest, src, n)` works as `strncpy()`: if `src` has `n` characters or more, **it does not write the final zero**. The source and the destination can overlap.
+A text that is too long is cut, and always ends inside the block. The macros only write the text and its final zero: what follows in the block does not change. A cut never leaves a part of a UTF-8 code, and the macros that copy a text keep its last character whole. `XSTRNCPY(dest, src, n)` works as `strncpy()`: if `src` has `n` bytes or more, **it does not always write the final zero**. The source and the destination can overlap.
 
 ### Results Built Piece by Piece
 

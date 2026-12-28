@@ -247,6 +247,7 @@ void load_restart_db(void)
         d->login_new_password = NULL;
         d->login_new_hash = NULL;
         d->telnet_size = 0;
+        d->subnegotiation = 0;
         d->command_count = getref(f);
         d->timeout = getref(f);
         d->host_info = getref(f);

@@ -50,7 +50,7 @@ Updated on December 28, 2026, after v4.0.0.1227.
 - All of step 6: the reading of the whole source
 - After the steps: the passwords of `create`, `@password` and the guests are calculated in the thread of the logins, and the modules `mail`, `comsys` and `api` are read, as in step 6
 
-**In progress:** nothing. The first six steps are finished, and step 7 is not started.
+**In progress:** step 7. The first six steps are finished.
 
 **Remaining:**
 
@@ -59,7 +59,7 @@ Updated on December 28, 2026, after v4.0.0.1227.
 | `db_sql` module, not updated for more than 15 years | a project of its own, later |
 | 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
 | `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change | only when there is a need |
-| Legacy and UTF-8 modes | analyzed, choices made, code not started: see [step 7](#step-7-utf-8) |
+| Legacy and UTF-8 modes | part 1 of 4 done: see [step 7](#step-7-utf-8) |
 | Native Windows version | dropped after a trial that passed the tests: the softcode was about three times slower than on Linux. On Windows, use WSL2 |
 
 ## Step 1: the files that mix several roles
@@ -390,7 +390,7 @@ What the phases taught:
 
 ## Step 7: UTF-8
 
-Not started. Unlike the other steps, this one changes what players see. The analysis of December 28, 2026 read the code and tried UTF-8 texts on a copy of the game.
+Part 1 is done. Unlike the other steps, this one changes what players see. The analysis of December 28, 2026 read the code and tried UTF-8 texts on a copy of the game.
 
 ### Choices
 
@@ -411,10 +411,10 @@ The width on the screen is another number: `日` is one character on two columns
 
 The input opens last, so that no broken text enters a database.
 
-1. **Prepare, with no visible change**
-   - Functions on characters: next character, case, comparison, width, with a fast path for ASCII.
-   - Buffers that end between two characters: `__xsafestrncpy()` and `__xsafestrcatchr()` in `core_alloc.c`, and the places that cut a text themselves. The sizes stay in bytes.
-   - Read the Telnet subnegotiations, needed by the option CHARSET (RFC 2066). Their content is taken today for text typed by the player: a small bug, to fix with its own test.
+1. **Prepare, with no visible change: done** (branches `fix/telnet-subnegotiation` and `feature/utf8-characters`, tests `visitors` and `charactercuts`, and `scripts/characters_test.py`)
+   - Functions on characters: next character, case, comparison, width, with a fast path for ASCII: `core_characters.c`. They follow the test file of Unicode 15.1, but `\r\n` stays two characters. A character has at most 32 codes. Part 2 will use most of them.
+   - Buffers that end between two characters: `__xsafestrncpy()` and `__xsafestrcatchr()` in `core_alloc.c`, and the places that cut a text themselves. The sizes stay in bytes. The functions that write byte by byte (`XSAFELBCHR`) keep the codes whole, but can lose the accent or the end of an emoji: part 2 must write whole characters.
+   - Read the Telnet subnegotiations, needed by the option CHARSET (RFC 2066). Their content was taken for text typed by the player. It is ignored now: part 4 will read the answer to CHARSET.
 2. **The texts**
    - Colors: `ansi_map_states_colorstate()` keeps a color for each byte. `mid()`, `left()`, `right()`, `delete()`, `reverse()`, `after()` and `before()` depend on it.
    - Other functions: `strlen()`, `pos()`, `lpos()`, `merge()`, `stripchars()`, `ucstr()`, `lcstr()`, `capstr()`, the sorts, the separators and the filling characters.

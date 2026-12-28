@@ -1019,7 +1019,7 @@ static bool read_attribute(READER *r, char *name, dbref i)
 
 	if (strlen(text) >= LBUF_SIZE)
 	{
-		text[LBUF_SIZE - 1] = '\0';
+		text[utf8_cut(text, LBUF_SIZE - 1)] = '\0';
 		log_write_raw(1, "\nLine %d: the text is too long, its end is lost.\n", r->number);
 	}
 

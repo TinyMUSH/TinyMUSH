@@ -683,6 +683,27 @@ char *__xavsprintf(const char *file, int line, const char *function, const char 
 }
 
 /**
+ * @brief Remove the code that was cut at the end of a buffer
+ *
+ * @param str   Text that fills the buffer
+ * @param space Size of the buffer
+ * @return size_t Length of the text
+ */
+static size_t __xend(char *str, size_t space)
+{
+	size_t len = 0;
+
+	if (space > 0)
+	{
+		len = space - 1;
+		len -= utf8_unfinished(str, str + len);
+		str[len] = '\0';
+	}
+
+	return len;
+}
+
+/**
  * @brief Tracked sprintf replacement.
  *
  * Like sprintf, but make sure that the buffer does not overflow if the buffer is tracked.
@@ -738,7 +759,7 @@ int __xvsprintf(char *str, const char *format, va_list ap)
 	}
 
 	/* Return what is written, not what the text needs: callers move their pointer by this length */
-	return ((size_t)size < space) ? size : (int)(space - 1);
+	return ((size_t)size < space) ? size : (int)__xend(str, space);
 }
 
 /**
@@ -780,27 +801,19 @@ int __xvsnprintf(char *str, size_t size, const char *format, va_list ap)
 {
 	if ((size > 0) && str)
 	{
+		size_t space = __xspace(str), room = (size < space) ? size : space;
 		va_list vp;
 
 		va_copy(vp, ap);
-		MEMTRACK *mtrk = __xfind(str);
-		if (mtrk)
+		int needed = vsnprintf(str, room, format, vp);
+		va_end(vp);
+
+		if (needed > 0 && (size_t)needed >= room)
 		{
-			if ((str + size) < ((char *)mtrk->magic))
-			{
-				size = vsnprintf(str, size, format, vp);
-			}
-			else
-			{
-				size = vsnprintf(str, (size_t)(((char *)mtrk->magic) - str), format, vp);
-			}
-		}
-		else
-		{
-			size = vsnprintf(str, size, format, vp);
+			__xend(str, room);
 		}
 
-		va_end(vp);
+		return needed;
 	}
 
 	return size;
@@ -895,6 +908,12 @@ static char *__xstpcpy(char *dest, const char *src)
 
 	space = __xspace(dest);
 	size = strnlen(src, space - 1);
+
+	if (src[size])
+	{
+		size = utf8_cut(src, size);
+	}
+
 	memmove(dest, src, size);
 	dest[size] = '\0';
 	return dest + size;
@@ -938,6 +957,11 @@ char *__xstrncat(char *dest, const char *src, size_t n)
 	{
 		char *end = dest + strlen(dest);
 		size_t space = __xspace(end), size = strnlen(src, (n < space) ? n : space - 1);
+
+		if (src[size])
+		{
+			size = utf8_cut(src, size);
+		}
 
 		memmove(end, src, size);
 		end[size] = '\0';
@@ -1013,8 +1037,9 @@ char *__xstrcpy(char *dest, const char *src)
  * @brief Tracked strncpy replacement.
  *
  * Copy at most n bytes from string src to dest, returning a pointer to dest.
- * As strncpy(), it does not end the text if src has n characters or more. But
- * it does not fill the rest of the n bytes with zeros.
+ * As strncpy(), it does not end the text if src has n bytes or more. But it
+ * does not fill the rest of the n bytes with zeros, and never copies a part of
+ * a character. src must be a text that ends with a zero.
  * For tracked allocation, make sure that the destination buffer does not
  * overrun.
  *
@@ -1044,6 +1069,11 @@ char *__xstrncpy(char *dest, const char *src, size_t n)
 	{
 		// The text can fill the block to its last byte: the blocks of output are full, without an end
 		size = strnlen(src, n);
+	}
+
+	if (src[size])
+	{
+		size = utf8_cut(src, size);
 	}
 
 	memmove(dest, src, size);
@@ -1356,9 +1386,13 @@ size_t __xsafestrncpy(char *dest, char **destp, const char *src, size_t n, size_
 
 	room = __xroom(dest, *destp, size);
 
-	if (len < room)
+	if (len <= room)
 	{
 		room = len;
+	}
+	else
+	{
+		room = utf8_cut(src, room);
 	}
 
 	if (room > 0)
@@ -1378,18 +1412,40 @@ size_t __xsafestrncpy(char *dest, char **destp, const char *src, size_t n, size_
  * @param c Char to copy
  * @param dest Pointer to destination buffer.
  * @param destp Pointer tracking the desstination buffer.
+ * The bytes of a code come one by one. If the buffer is full before the last
+ * one, the first ones are removed, and the others are refused.
+ *
  * @param size Maximum size of the destination buffer.
  */
 int __xsafestrcatchr(char *dest, char **destp, char c, size_t size)
 {
-	if (dest && __xroom(dest, *destp, size) > 0)
+	size_t room = dest ? __xroom(dest, *destp, size) : 0;
+
+	/* Near the end of the buffer, a byte that continues a code needs the start of this code */
+	if (room < 4 && ((unsigned char)c & 0xC0) == 0x80)
 	{
-		*(*destp)++ = c;
-		**destp = '\0';
-		return 0;
+		size_t unfinished = dest ? utf8_unfinished(dest, *destp) : 0;
+
+		if (room == 0 && unfinished > 0)
+		{
+			*destp -= unfinished;
+			**destp = '\0';
+		}
+
+		if (unfinished == 0)
+		{
+			return 1;
+		}
 	}
 
-	return 1;
+	if (room == 0)
+	{
+		return 1;
+	}
+
+	*(*destp)++ = c;
+	**destp = '\0';
+	return 0;
 }
 
 /**

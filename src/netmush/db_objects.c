@@ -205,7 +205,7 @@ void s_Name(dbref thing, char *s)
 
         if (len > MBUF_SIZE)
         {
-            len = MBUF_SIZE - 1;
+            len = utf8_cut(s, MBUF_SIZE - 1);
             s[len] = '\0';
         }
     }

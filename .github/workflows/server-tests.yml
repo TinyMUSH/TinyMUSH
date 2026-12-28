@@ -46,12 +46,14 @@ jobs:
     - name: dependencies
       run: |
         sudo apt-get update -q
-        sudo apt-get install -qy libcrypt-dev libgdbm-dev liblmdb-dev libpcre2-dev
+        sudo apt-get install -qy libcrypt-dev libgdbm-dev liblmdb-dev libpcre2-dev libutf8proc-dev
     - name: build
       id: build
       run: |
         cmake ${{ matrix.options }} -S . -B build
         cmake --build build --target install -j "$(nproc)"
+    - name: character functions
+      run: python3 scripts/characters_test.py build
     - name: installation test
       run: scripts/install_test.sh
     - name: system installation test

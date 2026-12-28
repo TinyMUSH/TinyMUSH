@@ -30,6 +30,7 @@ static const char *DBG_PROCESS_OUTPUT = "< bsd_io_output_process >";
 static const char *DBG_PROCESS_INPUT = "< bsd_io_input_process >";
 
 #define MAX_NEGOTIATIONS 64 /*!< Telnet options answered for each connection */
+#define MAX_SUBNEGOTIATION 1024 /*!< Bytes ignored in a Telnet subnegotiation: without an end, the rest is text */
 
 /**
  * @brief Process and send pending output data to a client socket
@@ -238,6 +239,7 @@ static void _bsd_io_chartable_init(void)
  * Telnet IAC handling:
  * - IAC IAC (0xFF 0xFF): Escaped literal 0xFF character
  * - IAC DO/DONT/WILL/WONT: Option negotiation (logged and responded to)
+ * - IAC SB ... IAC SE: Subnegotiation, stripped with its content
  * - Other IAC sequences: Stripped from input stream
  *
  * Character filtering:
@@ -299,6 +301,14 @@ static int _bsd_io_input_process(DESC *d)
 		}
 		skip_next_lf = 0;
 
+		/* The content of a subnegotiation is not text */
+		if (d->subnegotiation && ch != 0xFF)
+		{
+			d->subnegotiation = (d->subnegotiation < MAX_SUBNEGOTIATION) ? d->subnegotiation + 1 : 0;
+			in--;
+			continue;
+		}
+
 		/* A Telnet command that is not complete: wait for the next bytes */
 		if (ch == 0xFF && (q + 1 == qend || (q + 2 == qend && (unsigned char)q[1] >= 0xFB && (unsigned char)q[1] <= 0xFE)))
 		{
@@ -311,6 +321,17 @@ static int _bsd_io_input_process(DESC *d)
 		if (ch == 0xFF && q + 1 < qend)
 		{
 			cmd = (unsigned char)q[1];
+
+			/* A 255 in a subnegotiation. Any other command ends it */
+			if (d->subnegotiation && cmd == 0xFF)
+			{
+				d->subnegotiation++;
+				q++;
+				in -= 2;
+				continue;
+			}
+
+			d->subnegotiation = (cmd == 0xFA) ? 1 : 0;
 
 			/* IAC IAC -> escaped 0xFF literal (check this first) */
 			if (cmd == 0xFF)

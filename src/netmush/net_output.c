@@ -46,6 +46,12 @@ static bool format_message(char *msg, const char *format, va_list *ap)
 	}
 
 	size_t len = strnlen(text, LBUF_SIZE - 1);
+
+	if (text[len])
+	{
+		len = utf8_cut(text, len);
+	}
+
 	XMEMCPY(msg, text, len);
 	msg[len] = '\0';
 	return true;

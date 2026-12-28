@@ -19,7 +19,7 @@
 On Ubuntu or Debian:
 
 ```bash
-sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev
+sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev
 
 git clone https://github.com/TinyMUSH/TinyMUSH.git
 cd TinyMUSH
@@ -37,13 +37,13 @@ The game listens on port **6250**. The password of God (#1) is **potrzebie**: [c
 ### Ubuntu and Debian
 
 ```bash
-sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev
+sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev
 ```
 
 ### macOS (Homebrew)
 
 ```bash
-brew install cmake lmdb gdbm pcre2 libxcrypt
+brew install cmake lmdb gdbm pcre2 utf8proc libxcrypt
 ```
 
 ### Windows
