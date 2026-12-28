@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 28, 2026, for v4.0.0.1273.
+Last review: December 28, 2026, for v4.0.0.1275.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -41,7 +41,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### v4.0.0.1273
+### v4.0.0.1275
 - **Logins with an SSH key, without a password.** A player adds a public key once with `@sshkey/add <password>=<line of the .pub file>`. `@sshkey` shows the keys, `@sshkey/remove <number>` removes one. Nobody else can see them.
 - With SSH, a long text could come cut by the line that the player was typing, and lose a part on the screen.
 - `@newpassword` also removes the SSH keys of the player: somebody who had the old password could have added one. `@password` keeps them, and says it.
