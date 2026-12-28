@@ -629,6 +629,8 @@ static bool ssh_exchange(CLIENT *c)
 		}
 	}
 
+	c->again = false;
+
 	if (s->channel && !c->client_ended && !read_channel(c))
 	{
 		c->client_ended = true;
