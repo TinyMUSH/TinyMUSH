@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1289.
+Updated on December 28, 2026, after v4.0.0.1294.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -530,7 +530,7 @@ players ── SSH ─────> netmush-ssh ─────┴── local c
    - The game asks each one every 10 seconds if it is there, and replaces one that does not answer during `slave_timeout`. It counts the turns of its main loop, so a game that was suspended accuses nobody.
    - `@list slaves` and `slaves()` show to the wizards what these programs do.
    - Tests: `otherslaves`, `slavemessages`. The random messages of this one had stopped being sent, without an error: its false program had a mistake.
-7. **IPv6: done** (v4.0.0.1292)
+7. **IPv6: done** (v4.0.0.1294)
    - One port accepts both. The game keeps all the addresses as IPv6 (`net_address.c`), and shows IPv4 as before.
    - The parameter `ipv6` is off for the games that exist, because their site rules for IPv4 do not stop IPv6. New games have it.
    - `0.0.0.0/0` is everybody, `::/0` only IPv6. The limits on the passwords count a network of 64 bits as one visitor.

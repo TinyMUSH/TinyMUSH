@@ -295,7 +295,7 @@ grep "of the server: SHA256" logs/netmush.log
 
 ## IPv6
 
-A new game accepts IPv4 and IPv6 on the same ports. A game made before v4.0.0.1292 only accepts IPv4. To add IPv6:
+A new game accepts IPv4 and IPv6 on the same ports. A game made before v4.0.0.1294 only accepts IPv4. To add IPv6:
 
 1. Look at the site rules of `configs/netmush.conf` (`forbid_site`, `register_site`...). **A rule for IPv4 addresses does not stop IPv6**: a game that only forbids IPv4 networks becomes open to IPv6. `0.0.0.0/0` is everybody, and `::/0` all of IPv6. See `wizhelp site lists`.
 2. Write `ipv6 yes` in `configs/netmush.conf`.

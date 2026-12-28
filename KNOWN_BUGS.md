@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 28, 2026, for v4.0.0.1289.
+Last review: December 28, 2026, for v4.0.0.1294.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,13 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1294
+- **The game accepts IPv6**, on the same ports, for Telnet and SSH. The new games have it. In a game that exists, add `ipv6 yes` to the configuration, then stop the game and start it again. **Look at your site rules first: those for IPv4 addresses do not stop IPv6.** See `wizhelp ipv6`.
+- `forbid_site` and the other site rules accept IPv6 networks, as `2001:db8::/32`. `0.0.0.0/0` is everybody, `::/0` only IPv6.
+- In the `WHO` of the wizards, the new column `Via` says `Telnet`, `SSH` or `API`, instead of an `S` before the host. A long IPv6 address is replaced by its network, never cut. The api module gives the same as `via`.
+- The default of `site_chars` is 24 instead of 25, so that a line of `WHO` has 80 columns.
+- A command typed right after `@restart`, or that waited for its turn at that moment, was lost.
 
 ### v4.0.0.1289
 - **The backups now have the key of the server for SSH**, `ssh_host_key`. With it, a game moved to another computer keeps its identity, and the clients of the players do not warn them. Keep the archives secret.
