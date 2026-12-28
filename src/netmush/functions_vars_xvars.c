@@ -573,7 +573,7 @@ void fun_clearvars(char *buff, char **bufc, dbref player, dbref caller, dbref ca
 
 int istype_char(char *str)
 {
-    if (strlen(str) == 1)
+    if (*str && utf8_size(str) == strlen(str))
     {
         return 1;
     }

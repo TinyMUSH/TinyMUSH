@@ -610,7 +610,7 @@ int delim_check(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		{
 			sep->str[0] = '\r';
 		}
-		else if (dflags & DELIM_STRING)
+		else if ((dflags & DELIM_STRING) || ((dflags & DELIM_CHARACTER) && (int)utf8_size(tstr) == tlen))
 		{
 			if (tlen >= MAX_DELIM_LEN)
 			{

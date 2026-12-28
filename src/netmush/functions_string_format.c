@@ -75,6 +75,48 @@ void fun_space(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
  */
 
 /**
+ * @brief Fill a space with characters
+ *
+ * @param buff      Output buffer
+ * @param bufc      Output buffer tracker
+ * @param fillchars Characters to repeat, without colors. Spaces if it is NULL or empty
+ * @param limit     Number of these characters to use at most. Spaces if it is 0
+ * @param count     Number of characters to write
+ */
+static void fill(char *buff, char **bufc, const char *fillchars, int limit, int count)
+{
+	int room = LBUF_SIZE - 1 - (*bufc - buff);
+	size_t size = (fillchars && limit > 0) ? utf8_offset(fillchars, limit) : 0;
+
+	count = (count > room) ? room : count;
+
+	if (count <= 0)
+	{
+		return;
+	}
+
+	if (size <= 1)
+	{
+		XMEMSET(*bufc, size ? *fillchars : ' ', count);
+		*bufc += count;
+		**bufc = '\0';
+		return;
+	}
+
+	for (size_t start = 0, next; count > 0; count--, start = (start + next) % size)
+	{
+		next = utf8_size(fillchars + start);
+
+		if (next > LBUF_SIZE - 1 - (size_t)(*bufc - buff))
+		{
+			break;
+		}
+
+		XSAFESTRNCAT(buff, bufc, fillchars + start, next, LBUF_SIZE);
+	}
+}
+
+/**
  * @brief Left justify string, specifying fill character
  *
  * @param buff Output buffer
@@ -89,8 +131,8 @@ void fun_space(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
  */
 void fun_ljust(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	int spaces = 0, max = 0, i = 0, slen = 0;
-	char *tp = NULL, *fillchars = NULL;
+	int spaces = 0;
+	char *fillchars = NULL;
 
 	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 3, buff, bufc))
 	{
@@ -100,85 +142,9 @@ void fun_ljust(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	spaces = (int)strtol(fargs[1], (char **)NULL, 10);
 	spaces = (spaces > 0) ? spaces - ansi_strip_ansi_len(fargs[0]) : 0;
 	XSAFELBSTR(fargs[0], buff, bufc);
-
-	/**
-	 * Sanitize number of spaces
-	 *
-	 */
-	if (spaces <= 0)
-	{
-		/**
-		 * no padding needed, just return string
-		 *
-		 */
-		return;
-	}
-
-	tp = *bufc;
-	max = LBUF_SIZE - 1 - (tp - buff); /*!< chars left in buffer */
-	spaces = (spaces > max) ? max : spaces;
-
-	if (fargs[2])
-	{
-		fillchars = ansi_strip_ansi(fargs[2]);
-		slen = strlen(fillchars);
-		slen = (slen > spaces) ? spaces : slen;
-
-		if (slen == 0)
-		{
-			/**
-			 * NULL character fill
-			 *
-			 */
-			XMEMSET(tp, ' ', spaces);
-			tp += spaces;
-		}
-		else if (slen == 1)
-		{
-			/**
-			 * single character fill
-			 *
-			 */
-			XMEMSET(tp, *fillchars, spaces);
-			tp += spaces;
-		}
-		else
-		{
-			/**
-			 * multi character fill
-			 *
-			 */
-			for (i = spaces; i >= slen; i -= slen)
-			{
-				XMEMCPY(tp, fillchars, slen);
-				tp += slen;
-			}
-
-			if (i)
-			{
-				/**
-				 * we have a remainder here
-				 *
-				 */
-				XMEMCPY(tp, fillchars, i);
-				tp += i;
-			}
-		}
-
-		XFREE(fillchars);
-	}
-	else
-	{
-		/**
-		 * no fill character specified
-		 *
-		 */
-		XMEMSET(tp, ' ', spaces);
-		tp += spaces;
-	}
-
-	*tp = '\0';
-	*bufc = tp;
+	fillchars = fargs[2] ? ansi_strip_ansi(fargs[2]) : NULL;
+	fill(buff, bufc, fillchars, spaces, spaces);
+	XFREE(fillchars);
 }
 
 /**
@@ -196,8 +162,8 @@ void fun_ljust(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
  */
 void fun_rjust(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	int spaces = 0, max = 0, i = 0, slen = 0;
-	char *tp = NULL, *fillchars = NULL;
+	int spaces = 0;
+	char *fillchars = NULL;
 
 	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 3, buff, bufc))
 	{
@@ -206,85 +172,9 @@ void fun_rjust(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 
 	spaces = (int)strtol(fargs[1], (char **)NULL, 10);
 	spaces = (spaces > 0) ? spaces - ansi_strip_ansi_len(fargs[0]) : 0;
-
-	/**
-	 * Sanitize number of spaces
-	 *
-	 */
-	if (spaces <= 0)
-	{
-		/**
-		 * no padding needed, just return string
-		 *
-		 */
-		XSAFELBSTR(fargs[0], buff, bufc);
-		return;
-	}
-
-	tp = *bufc;
-	max = LBUF_SIZE - 1 - (tp - buff); /*!< chars left in buffer */
-	spaces = (spaces > max) ? max : spaces;
-
-	if (fargs[2])
-	{
-		fillchars = ansi_strip_ansi(fargs[2]);
-		slen = strlen(fillchars);
-		slen = (slen > spaces) ? spaces : slen;
-
-		if (slen == 0)
-		{
-			/**
-			 * NULL character fill
-			 *
-			 */
-			XMEMSET(tp, ' ', spaces);
-			tp += spaces;
-		}
-		else if (slen == 1)
-		{
-			/**
-			 * single character fill
-			 *
-			 */
-			XMEMSET(tp, *fillchars, spaces);
-			tp += spaces;
-		}
-		else
-		{
-			/**
-			 * multi character fill
-			 *
-			 */
-			for (i = spaces; i >= slen; i -= slen)
-			{
-				XMEMCPY(tp, fillchars, slen);
-				tp += slen;
-			}
-
-			if (i)
-			{
-				/**
-				 * we have a remainder here
-				 *
-				 */
-				XMEMCPY(tp, fillchars, i);
-				tp += i;
-			}
-		}
-
-		XFREE(fillchars);
-	}
-	else
-	{
-		/**
-		 * no fill character specified
-		 *
-		 */
-		XMEMSET(tp, ' ', spaces);
-		tp += spaces;
-	}
-
-	*bufc = tp;
+	fillchars = fargs[2] ? ansi_strip_ansi(fargs[2]) : NULL;
+	fill(buff, bufc, fillchars, spaces, spaces);
+	XFREE(fillchars);
 	XSAFELBSTR(fargs[0], buff, bufc);
 }
 
@@ -303,8 +193,8 @@ void fun_rjust(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
  */
 void fun_center(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	char *tp = NULL, *fillchars = NULL;
-	int len = 0, lead_chrs = 0, trail_chrs = 0, width = 0, max = 0, i = 0, slen = 0;
+	char *fillchars = NULL;
+	int len = 0, lead_chrs = 0, width = 0, room = 0;
 
 	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 3, buff, bufc))
 	{
@@ -322,130 +212,15 @@ void fun_center(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	}
 
 	lead_chrs = (int)((width / 2) - (len / 2) + .5);
-	tp = *bufc;
-	max = LBUF_SIZE - 1 - (tp - buff); /*!< chars left in buffer */
-	lead_chrs = (lead_chrs > max) ? max : lead_chrs;
+	room = LBUF_SIZE - 1 - (*bufc - buff);
+	lead_chrs = (lead_chrs > room) ? room : lead_chrs;
+	fillchars = fargs[2] ? ansi_strip_ansi(fargs[2]) : NULL;
 
-	if (fargs[2])
-	{
-		fillchars = (char *)ansi_strip_ansi(fargs[2]);
-		slen = strlen(fillchars);
-		slen = (slen > lead_chrs) ? lead_chrs : slen;
-
-		if (slen == 0)
-		{
-			/**
-			 * NULL character fill
-			 *
-			 */
-			XMEMSET(tp, ' ', lead_chrs);
-			tp += lead_chrs;
-		}
-		else if (slen == 1)
-		{
-			/**
-			 * single character fill
-			 *
-			 */
-			XMEMSET(tp, *fillchars, lead_chrs);
-			tp += lead_chrs;
-		}
-		else
-		{
-			/**
-			 * multi character fill
-			 *
-			 */
-			for (i = lead_chrs; i >= slen; i -= slen)
-			{
-				XMEMCPY(tp, fillchars, slen);
-				tp += slen;
-			}
-
-			if (i)
-			{
-				/**
-				 * we have a remainder here
-				 *
-				 */
-				XMEMCPY(tp, fillchars, i);
-				tp += i;
-			}
-		}
-	}
-	else
-	{
-		/**
-		 * no fill character specified
-		 *
-		 */
-		XMEMSET(tp, ' ', lead_chrs);
-		tp += lead_chrs;
-	}
-
-	*bufc = tp;
+	/* The right side repeats the same characters as the left side */
+	fill(buff, bufc, fillchars, lead_chrs, lead_chrs);
 	XSAFELBSTR(fargs[0], buff, bufc);
-	trail_chrs = width - lead_chrs - len;
-	tp = *bufc;
-	max = LBUF_SIZE - 1 - (tp - buff);
-	trail_chrs = (trail_chrs > max) ? max : trail_chrs;
-
-	if (fargs[2])
-	{
-		if (slen == 0)
-		{
-			/**
-			 * NULL character fill
-			 *
-			 */
-			XMEMSET(tp, ' ', trail_chrs);
-			tp += trail_chrs;
-		}
-		else if (slen == 1)
-		{
-			/**
-			 * single character fill
-			 *
-			 */
-			XMEMSET(tp, *fillchars, trail_chrs);
-			tp += trail_chrs;
-		}
-		else
-		{
-			/**
-			 * multi character fill
-			 *
-			 */
-			for (i = trail_chrs; i >= slen; i -= slen)
-			{
-				XMEMCPY(tp, fillchars, slen);
-				tp += slen;
-			}
-
-			if (i)
-			{
-				/**
-				 * we have a remainder here
-				 *
-				 */
-				XMEMCPY(tp, fillchars, i);
-				tp += i;
-			}
-		}
-	}
-	else
-	{
-		/**
-		 * no fill character specified
-		 *
-		 */
-		XMEMSET(tp, ' ', trail_chrs);
-		tp += trail_chrs;
-	}
-
+	fill(buff, bufc, fillchars, lead_chrs, width - lead_chrs - len);
 	XFREE(fillchars);
-	*tp = '\0';
-	*bufc = tp;
 }
 
 /**
@@ -476,11 +251,7 @@ void fun_left(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 
 	int len = ansi_map_states_colorstate(fargs[0], &states, &stripped);
 
-	if (nchars > len)
-	{
-		nchars = len;
-	}
-
+	nchars = (nchars > len) ? len : (int)utf8_offset(stripped, nchars);
 	emit_colored_range(stripped, states, 0, nchars, normal, normal, color_type, buff, bufc);
 
 	if (states)
@@ -521,28 +292,11 @@ void fun_right(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	}
 
 	int len = ansi_map_states_colorstate(fargs[0], &states, &stripped);
-	int start = len - nchars;
+	int count = (int)utf8_count(stripped);
+	int start = (nchars < count) ? (int)utf8_offset(stripped, count - nchars) : 0;
 
-	if (start < 0)
-	{
-		nchars += start;
-		start = 0;
-	}
+	emit_colored_range(stripped, states, start, len, normal, states ? states[len] : normal, color_type, buff, bufc);
 
-	if (nchars <= 0 || start > len)
-	{
-		goto cleanup_right;
-	}
-
-	int end = start + nchars;
-	if (end > len)
-	{
-		end = len;
-	}
-
-	emit_colored_range(stripped, states, start, end, normal, states ? states[len] : normal, color_type, buff, bufc);
-
-cleanup_right:
 	if (states)
 	{
 		XFREE(states);

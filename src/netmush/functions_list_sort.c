@@ -47,7 +47,7 @@ static inline void copy_delim(Delim *dest, const Delim *src)
  * @brief qsort helper for case-sensitive string comparison.
  *
  * Casts @p s1 and @p s2 to `const char **` and returns the result of
- * `strcmp(*s1, *s2)`. Suitable for use with `qsort` over an array of `char *`
+ * `utf8_order(*s1, *s2, false)`. Suitable for use with `qsort` over an array of `char *`
  * pointers.
  *
  * @param s1 Pointer to first string pointer
@@ -56,15 +56,15 @@ static inline void copy_delim(Delim *dest, const Delim *src)
  */
 static int a_comp(const void *s1, const void *s2)
 {
-	return strcmp(*(char **)s1, *(char **)s2);
+	return utf8_order(*(char **)s1, *(char **)s2, false);
 }
 
 /**
  * @brief qsort helper for case-insensitive string comparison.
  *
  * Casts @p s1 and @p s2 to `const char **` and returns the result of
- * `strcasecmp(*s1, *s2)`. Suitable for use with `qsort` over an array of
- * `char *` pointers when ASCII case folding is desired.
+ * `utf8_order(*s1, *s2, true)`. Suitable for use with `qsort` over an array of
+ * `char *` pointers when the case does not count.
  *
  * @param s1 Pointer to first string pointer
  * @param s2 Pointer to second string pointer
@@ -72,14 +72,14 @@ static int a_comp(const void *s1, const void *s2)
  */
 static int c_comp(const void *s1, const void *s2)
 {
-	return strcasecmp(*(char **)s1, *(char **)s2);
+	return utf8_order(*(char **)s1, *(char **)s2, true);
 }
 
 /**
  * @brief qsort helper for case-sensitive alphanumeric record comparison.
  *
  * Interprets @p s1 and @p s2 as pointers to `A_RECORD` and compares their
- * `str` fields with `strcmp`. Designed for `qsort` over arrays of `A_RECORD`.
+ * `str` fields with `utf8_order()`. Designed for `qsort` over arrays of `A_RECORD`.
  *
  * @param s1 Pointer to first `A_RECORD`
  * @param s2 Pointer to second `A_RECORD`
@@ -87,14 +87,14 @@ static int c_comp(const void *s1, const void *s2)
  */
 static int arec_comp(const void *s1, const void *s2)
 {
-	return strcmp(((A_RECORD *)s1)->str, ((A_RECORD *)s2)->str);
+	return utf8_order(((A_RECORD *)s1)->str, ((A_RECORD *)s2)->str, false);
 }
 
 /**
  * @brief qsort helper for case-insensitive alphanumeric record comparison.
  *
  * Interprets @p s1 and @p s2 as pointers to `A_RECORD` and compares their
- * `str` fields with `strcasecmp` for ASCII case folding. Designed for `qsort`
+ * `str` fields with `utf8_order()`, without the case. Designed for `qsort`
  * over arrays of `A_RECORD`.
  *
  * @param s1 Pointer to first `A_RECORD`
@@ -103,7 +103,7 @@ static int arec_comp(const void *s1, const void *s2)
  */
 static int crec_comp(const void *s1, const void *s2)
 {
-	return strcasecmp(((A_RECORD *)s1)->str, ((A_RECORD *)s2)->str);
+	return utf8_order(((A_RECORD *)s1)->str, ((A_RECORD *)s2)->str, true);
 }
 
 /**

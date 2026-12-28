@@ -5398,6 +5398,10 @@ don't want it that way. For example:
   string from left to right. Most characters stand for themselves in a
   pattern, and match the corresponding characters in the subject. 
  
+  A few characters are made of several codes, such as some emoji and flags.
+  A '.' matches one code, and \X matches a whole character. \C, which matches
+  a single byte, is refused when the pattern or the subject is not in ASCII.
+ 
   Continued in 'help regexp syntax2'.
  
 & REGEXP SYNTAX2
@@ -7985,7 +7989,9 @@ performed and the walk down the list stops.
 & STRLEN()
   Function: strlen(<string>)
  
-  Returns the number of characters in <string>.
+  Returns the number of characters in <string>. A character is what you
+  see: a letter with its accent, or an emoji, counts for one, whatever the
+  number of codes that make it. All the functions on strings count this way.
  
   Example:
     > say strlen(This is a test)
@@ -10980,7 +10986,8 @@ performed and the walk down the list stops.
  
   Takes a list of words, numbers, or dbref, and sorts them into ascending
   order.  Lexicographic order is used for words, and numeric order is used
-  for numbers and dbrefs.
+  for numbers and dbrefs. A letter with an accent is sorted with the same
+  letter without it.
  
   <sort type> may be used to specify the type of sort to perform (use 'd'
   for dbref, 'n' for integer numeric, 'f' for floating numeric, 'i' for

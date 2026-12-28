@@ -59,7 +59,7 @@ Updated on December 28, 2026, after v4.0.0.1227.
 | `db_sql` module, not updated for more than 15 years | a project of its own, later |
 | 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
 | `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change | only when there is a need |
-| Legacy and UTF-8 modes | part 1 of 4 done: see [step 7](#step-7-utf-8) |
+| Legacy and UTF-8 modes | parts 1 and 2 of 4 done: see [step 7](#step-7-utf-8) |
 | Native Windows version | dropped after a trial that passed the tests: the softcode was about three times slower than on Linux. On Windows, use WSL2 |
 
 ## Step 1: the files that mix several roles
@@ -390,7 +390,7 @@ What the phases taught:
 
 ## Step 7: UTF-8
 
-Part 1 is done. Unlike the other steps, this one changes what players see. The analysis of December 28, 2026 read the code and tried UTF-8 texts on a copy of the game.
+Parts 1 and 2 are done. Unlike the other steps, this one changes what players see. The analysis of December 28, 2026 read the code and tried UTF-8 texts on a copy of the game.
 
 ### Choices
 
@@ -412,14 +412,15 @@ The width on the screen is another number: `日` is one character on two columns
 The input opens last, so that no broken text enters a database.
 
 1. **Prepare, with no visible change: done** (branches `fix/telnet-subnegotiation` and `feature/utf8-characters`, tests `visitors` and `charactercuts`, and `scripts/characters_test.py`)
-   - Functions on characters: next character, case, comparison, width, with a fast path for ASCII: `core_characters.c`. They follow the test file of Unicode 15.1, but `\r\n` stays two characters. A character has at most 32 codes. Part 2 will use most of them.
-   - Buffers that end between two characters: `__xsafestrncpy()` and `__xsafestrcatchr()` in `core_alloc.c`, and the places that cut a text themselves. The sizes stay in bytes. The functions that write byte by byte (`XSAFELBCHR`) keep the codes whole, but can lose the accent or the end of an emoji: part 2 must write whole characters.
+   - Functions on characters: next character, case, comparison, width, with a fast path for ASCII: `core_characters.c`. They follow the test file of Unicode 15.1, but `\r\n` stays two characters. A character has at most 32 codes.
+   - Buffers that end between two characters: `__xsafestrncpy()` and `__xsafestrcatchr()` in `core_alloc.c`, and the places that cut a text themselves. The sizes stay in bytes. The functions that write byte by byte (`XSAFELBCHR`) keep the codes whole, but can lose the accent or the end of an emoji: use `XSAFESTRNCAT` with `utf8_size()` for a text.
    - Read the Telnet subnegotiations, needed by the option CHARSET (RFC 2066). Their content was taken for text typed by the player. It is ignored now: part 4 will read the answer to CHARSET.
-2. **The texts**
-   - Colors: `ansi_map_states_colorstate()` keeps a color for each byte. `mid()`, `left()`, `right()`, `delete()`, `reverse()`, `after()` and `before()` depend on it.
-   - Other functions: `strlen()`, `pos()`, `lpos()`, `merge()`, `stripchars()`, `ucstr()`, `lcstr()`, `capstr()`, the sorts, the separators and the filling characters.
-   - The `?` and the case in `core_wildcard.c`, the comparisons without case, and the 8 calls of `pcre2_compile()`, with `PCRE2_UTF` and `PCRE2_UCP`. PCRE2 counts codes, not what the player sees: `.` can match a part of a character. Decide what to do.
-3. **The widths**: `ljust()`, `rjust()`, `center()`, `align()`, `columns()`, `table()`, `WHO`, the mail and the channels. `%-16s` counts bytes.
+2. **The texts: done** (branch `feature/utf8-texts`, test `utf8texts`)
+   - All the functions on texts and lists, `edit()`, the patterns, the comparisons without case and the separators work on characters. `ljust()`, `rjust()` and `center()` still count characters, not columns.
+   - Sorts: the letters without their accents first, then the accents (`utf8_order()`). `œ` is sorted as `oe`. The order of ASCII texts does not change.
+   - Regular expressions: `regex_options()` gives the UTF options, only when the pattern or the text is not in ASCII. `.` is one code, as in Perl, and `\X` is what the player sees. `\C` is refused: it would cut a character.
+   - Left as they are: the names of registers, variables and structures keep the case of their letters outside of ASCII, and the separator of a stored structure is one ASCII character.
+3. **The widths**: `ljust()`, `rjust()`, `center()`, `align()`, `border()`, `columns()`, `table()`, with their filling characters: `align()`, `border()` and `columns()` still cut characters. Then `WHO`, the mail and the channels. `%-16s` counts bytes.
 4. **Open the game**
    - A parameter for the mode, and the character set written in the database. The flatfiles already have the field, and the servers of today refuse a character set that they do not know.
    - Input: check the UTF-8, also when a character is cut between two reads, normalize it (NFC), and let backspace remove a whole character.

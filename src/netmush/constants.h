@@ -1049,6 +1049,7 @@
 #define DELIM_NULL 0x002   /*!< Null delimiter okay. */
 #define DELIM_CRLF 0x004   /*!< '%r' delimiter okay. */
 #define DELIM_STRING 0x008 /*!< Multi-character delimiter okay. */
+#define DELIM_CHARACTER 0x010 /*!< One character of several bytes okay. */
 /**
  * @brief Function-specific flags used in the function table.
  *

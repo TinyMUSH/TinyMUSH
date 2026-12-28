@@ -35,8 +35,9 @@ static int numargs; /* argument return size */
 
 static int check_literals(char *tstr, char *dstr)
 {
-	char pattern[LBUF_SIZE], data[LBUF_SIZE], *dp, *ep;
-	int len;
+	char pattern[LBUF_SIZE * 2], data[LBUF_SIZE * 2], *dp, *ep; /* Some letters are longer in lower case */
+	char literal[LBUF_SIZE];
+	size_t len, tsize, dsize;
 
 	/*
 	 * Fast match the beginning of the string.
@@ -53,7 +54,7 @@ static int check_literals(char *tstr, char *dstr)
 			}
 		}
 
-		if ((*dstr != *tstr) && (tolower(*dstr) != tolower(*tstr)))
+		if (!utf8_same_letter(dstr, tstr, &dsize, &tsize))
 		{
 			return 0;
 		}
@@ -63,26 +64,14 @@ static int check_literals(char *tstr, char *dstr)
 			return 1;
 		}
 
-		tstr++;
-		dstr++;
+		tstr += tsize;
+		dstr += dsize;
 	}
 
 	/*
-	 * Make a lower-case copy of the data. Bounds-check to prevent overflow.
+	 * Make a lower-case copy of the data.
 	 */
-	ep = data;
-
-	while (*dstr && (ep - data < LBUF_SIZE - 1))
-	{
-		*ep++ = tolower(*dstr++);
-	}
-
-	*ep = '\0';
-
-	if (*dstr)
-	{
-		return 0; /* Data too long */
-	}
+	ep = data + utf8_fold(dstr, data, sizeof(data));
 
 	/*
 	 * Walk the pattern string. Use the wildcard characters as delimiters,
@@ -117,17 +106,18 @@ static int check_literals(char *tstr, char *dstr)
 				return 0; /* Pattern literal too long */
 			}
 
-			pattern[len++] = tolower(*tstr++);
+			literal[len++] = *tstr++;
 		}
 
-		pattern[len] = '\0';
+		literal[len] = '\0';
+		len = utf8_fold(literal, pattern, sizeof(pattern));
 
 		if (!*tstr)
 		{
 			/*
 			 * The last literal has to be at the end of the data.
 			 */
-			return ((ep - dp) >= len) && !strcmp(ep - len, pattern);
+			return ((size_t)(ep - dp) >= len) && !strcmp(ep - len, pattern);
 		}
 
 		if ((dp = strstr(dp, pattern)) == NULL)
@@ -150,6 +140,7 @@ static int check_literals(char *tstr, char *dstr)
 static int real_quick_wild(char *tstr, char *dstr)
 {
 	int st;
+	size_t tsize, dsize;
 
 	if (!tstr || !dstr)
 	{
@@ -178,6 +169,8 @@ static int real_quick_wild(char *tstr, char *dstr)
 				return 0;
 			}
 
+			tsize = 1;
+			dsize = utf8_size(dstr);
 			break;
 
 		case '\\':
@@ -198,7 +191,7 @@ static int real_quick_wild(char *tstr, char *dstr)
 			 * Literal character.  Check for a match. If
 			 * * matching end of data, return true.
 			 */
-			if ((*dstr != *tstr) && (tolower(*dstr) != tolower(*tstr)))
+			if (!utf8_same_letter(dstr, tstr, &dsize, &tsize))
 			{
 				return 0;
 			}
@@ -209,8 +202,8 @@ static int real_quick_wild(char *tstr, char *dstr)
 			}
 		}
 
-		tstr++;
-		dstr++;
+		tstr += tsize;
+		dstr += dsize;
 	}
 
 	/*
@@ -240,7 +233,7 @@ static int real_quick_wild(char *tstr, char *dstr)
 				return 0;
 			}
 
-			dstr++;
+			dstr += utf8_size(dstr);
 		}
 
 		tstr++;
@@ -275,9 +268,9 @@ static int real_quick_wild(char *tstr, char *dstr)
 
 	while (*dstr)
 	{
-		if ((*dstr == *tstr) || (tolower(*dstr) == tolower(*tstr)))
+		if (utf8_same_letter(dstr, tstr, &dsize, &tsize))
 		{
-			if ((st = real_quick_wild(tstr + 1, dstr + 1)) != 0)
+			if ((st = real_quick_wild(tstr + tsize, dstr + dsize)) != 0)
 			{
 				return st;
 			}
@@ -309,6 +302,16 @@ int quick_wild(char *tstr, char *dstr)
 	return st;
 }
 
+/** @brief Keep the character matched by a '?', and return its number of bytes */
+static size_t keep_character(char *arg, const char *data)
+{
+	size_t size = utf8_size(data);
+
+	XMEMCPY(arg, data, size);
+	arg[size] = '\0';
+	return size;
+}
+
 /* ---------------------------------------------------------------------------
  * wild1: INTERNAL: do a wildcard match, remembering the wild data.
  *
@@ -323,6 +326,7 @@ static int real_wild1(char *tstr, char *dstr, int arg)
 {
 	char *datapos;
 	int argpos, numextra, st;
+	size_t tsize, dsize;
 
 	if (!tstr || !dstr)
 	{
@@ -351,8 +355,8 @@ static int real_wild1(char *tstr, char *dstr, int arg)
 				return 0;
 			}
 
-			arglist[arg][0] = *dstr;
-			arglist[arg][1] = '\0';
+			tsize = 1;
+			dsize = keep_character(arglist[arg], dstr);
 			arg++;
 
 			/*
@@ -361,7 +365,7 @@ static int real_wild1(char *tstr, char *dstr, int arg)
 
 			if (arg >= numargs)
 			{
-				return real_quick_wild(tstr + 1, dstr + 1);
+				return real_quick_wild(tstr + tsize, dstr + dsize);
 			}
 
 			break;
@@ -387,7 +391,7 @@ static int real_wild1(char *tstr, char *dstr, int arg)
 			 * Literal character.  Check for a match. If
 			 * * matching end of data, return true.
 			 */
-			if ((*dstr != *tstr) && (tolower(*dstr) != tolower(*tstr)))
+			if (!utf8_same_letter(dstr, tstr, &dsize, &tsize))
 			{
 				return 0;
 			}
@@ -398,8 +402,8 @@ static int real_wild1(char *tstr, char *dstr, int arg)
 			}
 		}
 
-		tstr++;
-		dstr++;
+		tstr += tsize;
+		dstr += dsize;
 	}
 
 	/*
@@ -477,9 +481,7 @@ static int real_wild1(char *tstr, char *dstr, int arg)
 				{
 					return 0; /* Allocation failed */
 				}
-				arglist[argpos][0] = *datapos;
-				arglist[argpos][1] = '\0';
-				datapos++;
+				datapos += keep_character(arglist[argpos], datapos);
 				argpos++;
 
 				/*
@@ -511,7 +513,7 @@ static int real_wild1(char *tstr, char *dstr, int arg)
 			}
 
 			tstr++;
-			dstr++;
+			dstr += utf8_size(dstr);
 			arg++;
 			numextra++;
 		}
@@ -541,7 +543,7 @@ static int real_wild1(char *tstr, char *dstr, int arg)
 		 * Scan forward until first character matches.
 		 */
 		if (*tstr)
-			while ((*dstr != *tstr) && (tolower(*dstr) != tolower(*tstr)))
+			while (!utf8_same_letter(dstr, tstr, &dsize, &tsize))
 			{
 				if (!*dstr)
 				{
@@ -563,7 +565,7 @@ static int real_wild1(char *tstr, char *dstr, int arg)
 
 		if (*dstr)
 		{
-			st = (arg < numargs) ? real_wild1(tstr + 1, dstr + 1, arg) : real_quick_wild(tstr + 1, dstr + 1);
+			st = (arg < numargs) ? real_wild1(tstr + tsize, dstr + dsize, arg) : real_quick_wild(tstr + tsize, dstr + dsize);
 
 			if (st < 0)
 			{
@@ -590,19 +592,24 @@ static int real_wild1(char *tstr, char *dstr, int arg)
 			{
 				return 0; /* Invalid pointer relationship */
 			}
-			int copy_len = (dstr - datapos) - numextra;
-			if (copy_len < 0)
+			/* The last characters before this match are for the '?' that follow the '*' */
+			size_t copy_len = dstr - datapos;
+
+			if (numextra > 0)
 			{
-				copy_len = 0; /* Guard against underflow */
+				int characters = 0;
+
+				for (char *cp = datapos; cp < dstr; cp += utf8_size(cp))
+				{
+					characters++;
+				}
+
+				copy_len = (characters > numextra) ? utf8_offset(datapos, characters - numextra) : 0;
 			}
-			/* Cap copy_len to buffer size */
-			if (copy_len > LBUF_SIZE - 1)
-			{
-				copy_len = LBUF_SIZE - 1;
-			}
-			XSTRNCPY(arglist[argpos], datapos, copy_len);
+
+			XMEMCPY(arglist[argpos], datapos, copy_len);
 			arglist[argpos][copy_len] = '\0';
-			datapos = dstr - numextra;
+			datapos += copy_len;
 			argpos++;
 
 			/*
@@ -621,9 +628,7 @@ static int real_wild1(char *tstr, char *dstr, int arg)
 					break; /* End of data reached */
 				}
 
-				arglist[argpos][0] = *datapos;
-				arglist[argpos][1] = '\0';
-				datapos++;
+				datapos += keep_character(arglist[argpos], datapos);
 				argpos++;
 				numextra--;
 			}
@@ -673,6 +678,7 @@ static int wild1(char *tstr, char *dstr, int arg)
  */
 int wild(char *tstr, char *dstr, char *args[], int nargs)
 {
+	size_t tsize, dsize;
 	int i, value;
 	char *scan;
 
@@ -706,7 +712,7 @@ int wild(char *tstr, char *dstr, char *args[], int nargs)
 			}
 		}
 
-		if ((*dstr != *tstr) && (tolower(*dstr) != tolower(*tstr)))
+		if (!utf8_same_letter(dstr, tstr, &dsize, &tsize))
 		{
 			return 0;
 		}
@@ -716,8 +722,8 @@ int wild(char *tstr, char *dstr, char *args[], int nargs)
 			return 1;
 		}
 
-		tstr++;
-		dstr++;
+		tstr += tsize;
+		dstr += dsize;
 	}
 
 	/*
@@ -800,7 +806,7 @@ int wild_match(char *tstr, char *dstr)
 		}
 		else
 		{
-			return (strcmp(tstr, dstr) < 0);
+			return (utf8_order(tstr, dstr, false) < 0);
 		}
 
 	case '<':
@@ -812,7 +818,7 @@ int wild_match(char *tstr, char *dstr)
 		}
 		else
 		{
-			return (strcmp(tstr, dstr) > 0);
+			return (utf8_order(tstr, dstr, false) > 0);
 		}
 	}
 
@@ -826,6 +832,7 @@ int wild_match(char *tstr, char *dstr)
 
 int register_match(char *tstr, char *dstr, char *args[], int nargs)
 {
+	size_t tsize, dsize;
 	int i, value;
 	char *buff, *scan, *p, *end;
 	char **q_names;
@@ -866,7 +873,7 @@ int register_match(char *tstr, char *dstr, char *args[], int nargs)
 			}
 		}
 
-		if ((*dstr != *tstr) && (tolower(*dstr) != tolower(*tstr)))
+		if (!utf8_same_letter(dstr, tstr, &dsize, &tsize))
 		{
 			XFREE(q_names);
 			return 0;
@@ -878,8 +885,8 @@ int register_match(char *tstr, char *dstr, char *args[], int nargs)
 			return 1;
 		}
 
-		tstr++;
-		dstr++;
+		tstr += tsize;
+		dstr += dsize;
 	}
 
 	/*

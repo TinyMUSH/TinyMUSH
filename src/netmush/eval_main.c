@@ -198,7 +198,7 @@ nchar++;
 
 p = *bufc;
 navail = LBUF_SIZE - 1 - (p - buff);
-nchar = (nchar > navail) ? navail : nchar;
+nchar = (nchar > navail) ? (int)utf8_cut(*dstr, navail) : nchar;
 XMEMCPY(p, *dstr, nchar);
 *bufc = p + nchar;
 *dstr = mundane;

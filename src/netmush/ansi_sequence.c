@@ -423,6 +423,7 @@ bool ansi_apply_sequence(const char **ptr, ColorState *state)
 char *translate_string_ansi(const char *str, int type)
 {
     char *buff, *bp;
+    size_t size;
 
     bp = buff = XTEXT(LBUF_SIZE, "buff");
 
@@ -494,8 +495,10 @@ char *translate_string_ansi(const char *str, int type)
                 break;
 
             default:
-                XSAFELBCHR(*p, buff, &bp);
-                break;
+                size = utf8_size(p);
+                XSAFESTRNCAT(buff, &bp, p, size, LBUF_SIZE);
+                p += size;
+                continue;
             }
 
             p++;
@@ -530,8 +533,10 @@ char *translate_string_ansi(const char *str, int type)
                 break;
 
             default:
-                XSAFELBCHR(*p, buff, &bp);
-                break;
+                size = utf8_size(p);
+                XSAFESTRNCAT(buff, &bp, p, size, LBUF_SIZE);
+                p += size;
+                continue;
             }
 
             p++;
@@ -599,6 +604,15 @@ int ansi_strip_ansi_len(const char *str)
     if (!str || !*str)
     {
         return 0;
+    }
+
+    if (!utf8_is_ascii(str))
+    {
+        char *text = ansi_strip_ansi(str);
+        int count = (int)utf8_count(text);
+
+        XFREE(text);
+        return count;
     }
 
     int len = 0;

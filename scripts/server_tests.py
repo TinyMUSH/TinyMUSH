@@ -2105,6 +2105,62 @@ def test_character_cuts(new_server, checks):
     server.stop()
 
 
+def test_utf8_texts(new_server, checks):
+    """The functions on texts see the characters, not their bytes. A text between <> comes from a file: a player cannot type it yet."""
+    astronaut, flag, combined = "👩\u200d🚀", "🇨🇦", "e\u0301"
+    cases = [
+        ("strlen(<été>)", "3"), (f"strlen(<{astronaut}{flag}{combined}>)", "3"), ("strlen(ansi(r,<日本>))", "2"),
+        ("mid(<déjà vu>,1,3)", "éjà"), (f"mid(<a{astronaut}b>,1,1)", astronaut), ("mid(<été>,1,2000000000)", "té"),
+        ("left(<日本語>,2)", "日本"), ("right(<日本語>,2)", "本語"), (f"right(<a{combined}>,1)", combined), ("left(<é>,5)", "é"),
+        ("right(<é>,5)", "é"), ("delete(<déjà vu>,1,3)", "d vu"), ("delete(<été>,1,2000000000)", "é"),
+        (f"reverse(<a{astronaut}é{combined}日>)", f"日{combined}é{astronaut}a"), ("strlen(scramble(<éàü日>))", "4"),
+        ("lcstr(<ÉTÉ À LA Ж>)", "été à la ж"), ("ucstr(<œuf à l'été ÿ>)", "ŒUF À L'ÉTÉ Ÿ"), ("capstr(<élan>)", "Élan"), ("capstr(<ÿ>)", "Ÿ"),
+        ("merge(<é日a>,xyz,<日>)", "éya"), ("merge(a b,<xéz>,%b)", "aéb"), ("merge(<é>,ab,a)", "#-1 STRING LENGTHS MUST BE EQUAL"),
+        ("comp(<été>,eu)", "-1"), ("comp(<été>,ete)", "1"), ("comp(<œuf>,ouf)", "-1"), ("comp(<é>,<é>)", "0"),
+        ("alphamax(<été>,z,<Ä>)", "z"), ("alphamin(<été>,z,f)", "été"), ("art(<école>)", "an"), ("art(<ñandu>)", "a"),
+        ("squish(<aééébéc>,<é>)", "aébéc"), ("trim(<ééabéé>,b,<é>)", "ab"), ("trim(<ééabéé>,l,<é>)", "abéé"),
+        ("after(<日本語>,<本>)", "語"), ("before(<日本語>,<本>)", "日"), (f"after(<{combined}ex>,e)", "x"), (f"before(<{combined}ex>,e)", combined),
+        ("pos(<本>,<日本語>)", "2"), (f"pos(e,<{combined}e>)", "2"), ("lpos(<étéaé>,<é>)", "0 2 4"), ("lpos(<éaà>,<àé>)", "0 2"),
+        ("diffpos(<été>,<étè>)", "2"), ("diffpos(<été>,<été>)", "-1"), ("wordpos(<été là-bas>,5)", "2"), ("wordpos(<été là>,7)", "#-1"),
+        ("edit(<été>,<t>,<日>)", "é日é"), (f"edit(<{combined}e>,e,x)", f"{combined}x"), ("edit(<éa>,^,<日>)", "日éa"), ("edit(<éa>,$,<日>)", "éa日"),
+        ("secure(<é%;日>)", "é  日"), ("escape(<é;日>)", "\\é\\;日"), ("stripchars(<éàé日>,<é>)", "à日"), ("stripchars(<éàé>,<à>,<日>)", "é日é"),
+        ("isword(<été>)", "1"), ("isword(<ét1>)", "0"), ("isalnum(<ét1日>)", "1"), ("isalnum(<é->)", "0"), ("isword(<é×>)", "0"),
+        ("strmatch(<été>,?t?)", "1"), (f"strmatch(<{astronaut}>,?)", "1"), ("strmatch(<日>,???)", "0"), ("strmatch(<ÉTÉ>,<*té>)", "1"),
+        ("strmatch(<étè>,<*té>)", "0"), ("matchall(<é É a>,<é>)", "1 2"), ("strmatch(<élan>,<É*>)", "1"),
+        ("[setq(0,)][regmatch(<été>,^.t.$)]", "1"), ("regmatch(<été>,^\\\\w+$)", "1"), ("regmatchi(<ÉTÉ>,<é(.)é>)", "1"),
+        ("regedit(<éaé>,.,x)", "xaé"), ("regeditall(<éaé>,.,-)", "---"), ("regeditall(<éa>,x*,-)", "-é-a-"), (f"regeditall(<{astronaut}a>,\\\\X,-)", "--"),
+        ("regeditall(<éa>,$,-)", "éa-"), ("regrab(<a é b>,^<é>$)", "é"), ("regraballi(<É é b>,<é>)", "É é"), ("regedit(abc,b,<é>)", "aéc"), ("regedit(abc,\\\\C,-)", "-bc"), ("regedit(<é>,\\\\C,-)", None), ("index(<a bézéb caé>,<é>,2,1)", "z"), ("index(<日 本|b|c>,|,1,2)", "日 本|b"),
+        ("sort(<z été eu a œuf ouf>)", "a été eu œuf ouf z"), ("sort(<b É a>,i)", "a b É"), ("setunion(<é b>,<é a>)", "a b é"),
+        ("setinter(<é b>,<é a>)", "é"), ("words(<aébéc>,<é>)", "3"), ("iter(<aébéc>,x##,<é>,<日>)", "xa日xb日xc"),
+        ("center(<é>,3,<日>)", "日é日"), ("ljust(<é>,4,<àb>)", "éàbà"), ("rjust(<é>,4,<àb>)", "àbàé"), ("ljust(<été>,5)", "été  "), ("eq(1,streq(<ÉTÉ>,<été>))", "1"),
+        (f"foreach(#lambda/(%%0),<é{astronaut}a>)", f"(é)({astronaut})(a)"), ("foreach(#lambda/(%%0),<xéaby日z>,<é>,<日>)", "x(a)(b)(y)z"),
+        ("strip(left(ansi(r,<日本語>),2))", None), ("stripansi(left(ansi(r,<日本語>),2))", "日本"), ("stripansi(reverse(<日>[ansi(r,<éa>)]))", "aé日"),
+        ("stripansi(edit(ansi(r,<été>),<t>,<日>))", "é日é"), ("stripansi(after(ansi(r,<日本語>),<本>))", "語")]
+    server = new_server("texts", start=False)
+    texts = {}
+
+    def from_file(match):
+        return f"[helptext(news,text{texts.setdefault(match.group(1), len(texts))})]"
+
+    commands = [re.sub("<([^>]*)>", from_file, call) for call, _ in cases]
+    write_file(os.path.join(server.dir, "docs", "news.txt"), "".join(f"& text{number}\n{text.encode().decode('latin-1')}\n" for text, number in texts.items()))
+    index = os.path.join(server.dir, "docs", "news.indx")
+
+    if os.path.exists(index):
+        os.remove(index)
+
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+
+    for (call, expected), command in zip(cases, commands):
+        found = client.run(f"think {command}|").encode("latin-1").split(b"\r\n")[0].decode("utf-8", "replace")
+        checks.check(call, "\ufffd" not in found if expected is None else found == f"{expected}|", ascii(found))
+
+    client.close()
+    server.stop()
+
+
 def test_signal_in_log(new_server, checks):
     """A crash while the server writes a line of its log: the log still names the signal."""
     for name, action in (("SIGSEGV", "exit"), ("SIGBUS", "default"), ("SIGABRT", "exit")):
@@ -8664,6 +8720,7 @@ TESTS = {
     "rawmemory": test_raw_memory,
     "signalinlog": test_signal_in_log,
     "charactercuts": test_character_cuts,
+    "utf8texts": test_utf8_texts,
     "wholecommands": test_whole_commands,
     "commandanswers": test_command_answers,
     "channeladmin": test_channel_admin,

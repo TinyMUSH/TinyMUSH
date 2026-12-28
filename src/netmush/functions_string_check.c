@@ -37,9 +37,9 @@ void fun_isword(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 {
 	char *p = NULL;
 
-	for (p = fargs[0]; *p; p++)
+	for (p = fargs[0]; *p; p += utf8_code_size(p))
 	{
-		if (!isalpha(*p))
+		if (!utf8_is_alpha(p))
 		{
 			XSAFELBCHR('0', buff, bufc);
 			return;
@@ -66,9 +66,9 @@ void fun_isalnum(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 {
 	char *p = NULL;
 
-	for (p = fargs[0]; *p; p++)
+	for (p = fargs[0]; *p; p += utf8_code_size(p))
 	{
-		if (!isalnum(*p))
+		if (!utf8_is_alnum(p))
 		{
 			XSAFELBCHR('0', buff, bufc);
 			return;

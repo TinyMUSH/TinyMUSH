@@ -105,9 +105,9 @@ void fun_after(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 		}
 	}
 
-	for (int i = 0; i <= hay_len - needle_len; ++i)
+	for (int i = 0; i <= hay_len - needle_len; i += (int)utf8_size(hay_text + i))
 	{
-		if (memcmp(hay_text + i, needle_text, (size_t)needle_len) != 0)
+		if (!utf8_match(hay_text + i, needle_text, (size_t)needle_len))
 		{
 			continue;
 		}
@@ -239,9 +239,9 @@ void fun_before(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		}
 	}
 
-	for (int i = 0; i <= hay_len - needle_len; ++i)
+	for (int i = 0; i <= hay_len - needle_len; i += (int)utf8_size(hay_text + i))
 	{
-		if (memcmp(hay_text + i, needle_text, (size_t)needle_len) != 0)
+		if (!utf8_match(hay_text + i, needle_text, (size_t)needle_len))
 		{
 			continue;
 		}
@@ -306,55 +306,24 @@ cleanup_before:
 
 void fun_pos(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
+	char *needle = ansi_strip_ansi(fargs[0]), *text = ansi_strip_ansi(fargs[1]);
+	size_t size = strlen(needle);
 	int i = 1;
-	char *b, *b1, *s, *s1, *t, *u;
-	i = 1;
-	b1 = b = ansi_strip_ansi(fargs[0]);
-	s1 = s = ansi_strip_ansi(fargs[1]);
 
-	if (*b && !*(b + 1))
-	{ /* single character */
-		t = strchr(s, *b);
-
-		if (t)
-		{
-			XSAFELTOS(buff, bufc, (int)(t - s + 1), LBUF_SIZE);
-		}
-		else
-		{
-			XSAFENOTHING(buff, bufc);
-		}
-
-		XFREE(s1);
-		XFREE(b1);
-		return;
-	}
-
-	while (*s)
+	for (char *s = text; *s; s += utf8_size(s), i++)
 	{
-		u = s;
-		t = b;
-
-		while (*t && *t == *u)
-		{
-			++t, ++u;
-		}
-
-		if (*t == '\0')
+		if (utf8_match(s, needle, size))
 		{
 			XSAFELTOS(buff, bufc, i, LBUF_SIZE);
-			XFREE(s1);
-			XFREE(b1);
+			XFREE(needle);
+			XFREE(text);
 			return;
 		}
-
-		++i, ++s;
 	}
 
 	XSAFENOTHING(buff, bufc);
-	XFREE(s1);
-	XFREE(b1);
-	return;
+	XFREE(needle);
+	XFREE(text);
 }
 
 /*
@@ -366,8 +335,8 @@ void fun_pos(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 
 void fun_lpos(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	char *s, *bb_p, *scratch_chartab, *buf;
-	;
+	char *s, *bb_p, *buf, *wanted;
+	size_t size;
 	int i;
 	Delim osep;
 
@@ -386,26 +355,15 @@ void fun_lpos(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 		return;
 	}
 
-	scratch_chartab = (char *)XCALLOC(256, sizeof(char), "scratch_chartab");
-
-	if (!fargs[1] || !*fargs[1])
-	{
-		scratch_chartab[(unsigned char)' '] = 1;
-	}
-	else
-	{
-		for (s = fargs[1]; *s; s++)
-		{
-			scratch_chartab[(unsigned char)*s] = 1;
-		}
-	}
-
+	wanted = (fargs[1] && *fargs[1]) ? fargs[1] : " ";
 	bb_p = *bufc;
 	buf = s = ansi_strip_ansi(fargs[0]);
 
-	for (i = 0; *s; i++, s++)
+	for (i = 0; *s; i++, s += size)
 	{
-		if (scratch_chartab[(unsigned char)*s])
+		size = utf8_size(s);
+
+		if (utf8_contains(wanted, s, size))
 		{
 			if (*bufc != bb_p)
 			{
@@ -417,7 +375,6 @@ void fun_lpos(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 	}
 
 	XFREE(buf);
-	XFREE(scratch_chartab);
 }
 
 /*
@@ -431,7 +388,9 @@ void fun_diffpos(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	int i;
 	char *s1, *s2;
 
-	for (i = 0, s1 = fargs[0], s2 = fargs[1];; i++, s1++, s2++)
+	size_t size = 0;
+
+	for (i = 0, s1 = fargs[0], s2 = fargs[1];; i++, s1 += size, s2 += size)
 	{
 		while (*s1 == C_ANSI_ESC)
 		{
@@ -448,7 +407,9 @@ void fun_diffpos(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 			break;
 		}
 
-		if (*s1 != *s2)
+		size = utf8_size(s1);
+
+		if (size != utf8_size(s2) || strncmp(s1, s2, size))
 		{
 			XSAFELTOS(buff, bufc, i, LBUF_SIZE);
 			return;
@@ -483,9 +444,9 @@ void fun_wordpos(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	charpos = (int)strtol(fargs[1], (char **)NULL, 10);
 	buf = cp = ansi_strip_ansi(fargs[0]);
 
-	if ((charpos > 0) && (charpos <= (int)strlen(cp)))
+	if ((charpos > 0) && (charpos <= (int)utf8_count(cp)))
 	{
-		tp = &(cp[charpos - 1]);
+		tp = cp + utf8_offset(cp, charpos - 1);
 		cp = trim_space_sep(cp, &isep);
 		xp = split_token(&cp, &isep);
 
@@ -533,6 +494,14 @@ void fun_ansipos(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	{
 		// Parsing failed, return empty
 		return;
+	}
+
+	// The sequences are placed by bytes
+	if (charpos > 0)
+	{
+		int count = (int)utf8_count(sequences.text);
+
+		charpos = (charpos < count) ? (int)utf8_offset(sequences.text, charpos) : (int)strlen(sequences.text) + charpos - count;
 	}
 
 	// Find the ColorSequence that applies at the given character position
