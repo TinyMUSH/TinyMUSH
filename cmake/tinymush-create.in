@@ -1,0 +1,54 @@
+#!/bin/sh
+# Make the directory of a new game, for the TinyMUSH server of this system.
+
+set -eu
+umask 077
+share='@TINYMUSH_SHARE_DIRECTORY@'
+program='@TINYMUSH_BINARY_DIRECTORY@/netmush'
+
+fail()
+{
+	echo "tinymush-create: $1" >&2
+	exit 1
+}
+
+case "${1:-}" in
+'' | -*)
+	echo "Usage: tinymush-create DIRECTORY [PORT]"
+	echo
+	echo "Makes the directory of a new game: configuration, database, logs, backups."
+	echo "The game belongs to the account that runs this command. The port is 6250 by default."
+	[ "${1:-}" = --help ] || exit 1
+	exit 0
+	;;
+esac
+
+directory=$1
+port=${2:-6250}
+case "$port" in
+*[!0-9]* | '') fail "the port must be a number" ;;
+esac
+[ "$port" -ge 1 ] && [ "$port" -le 65535 ] || fail "the port must be between 1 and 65535"
+[ -r "$share/configs/netmush.conf.in" ] || fail "$share/configs/netmush.conf.in is missing"
+
+if [ -e "$directory" ]; then
+	[ -d "$directory" ] || fail "$directory is not a directory"
+	[ -z "$(ls -A "$directory")" ] || fail "$directory is not empty"
+fi
+
+mkdir -p "$directory"
+directory=$(cd "$directory" && pwd)
+case "$directory" in
+*[!A-Za-z0-9_./+@-]*) fail "the path $directory has a space or another character that the server does not accept" ;;
+esac
+
+chmod 700 "$directory"
+mkdir "$directory/backups" "$directory/configs" "$directory/db" "$directory/docs" "$directory/logs"
+cp "$share/configs/alias.conf" "$share/configs/compat.conf" "$directory/configs/"
+sed -e "s|@GAME_DIRECTORY@|$directory|g" -e "s|^port[[:space:]].*|port		$port|" \
+	"$share/configs/netmush.conf.in" >"$directory/configs/netmush.conf"
+
+echo "The game is in $directory. To start it:"
+echo "  cd $directory && $program"
+echo "Its texts come from $share/docs. To replace one, put yours in $directory/docs."
+echo "Then change the password of God (#1), which is potrzebie."

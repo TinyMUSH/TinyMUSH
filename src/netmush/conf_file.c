@@ -62,28 +62,21 @@ CF_Result cf_add_helpfile(dbref player, char *confcmd, char *str, bool is_raw)
 
 	s = XMALLOC(MAXPATHLEN, "s");
 
-	XSNPRINTF(s, MAXPATHLEN, "%s.txt", fpath);
-	fp = fopen(s, "r");
+	full_fpath = find_text_file(fpath, ".txt");
+	fp = fopen(full_fpath, "r");
 
 	if (fp == NULL)
 	{
-		full_fpath = XASPRINTF("full_fpath", "%s/%s", mushconf.txthome, fpath);
-		XSNPRINTF(s, MAXPATHLEN, "%s.txt", full_fpath);
-	fp = fopen(s, "r");
-
-		if (fp == NULL)
-		{
-			cf_log(player, "HLP", "LOAD", confcmd, "Helpfile %s not found", fcmd);
-			XFREE(newstr);
-			XFREE(s);
-			XFREE(full_fpath);
-			return -1;
-		}
-
-		fpath = full_fpath;
+		cf_log(player, "HLP", "LOAD", confcmd, "Helpfile %s not found", fcmd);
+		XFREE(newstr);
+		XFREE(s);
+		XFREE(full_fpath);
+		return -1;
 	}
 
 	fclose(fp);
+	full_fpath[strlen(full_fpath) - strlen(".txt")] = '\0';
+	fpath = full_fpath;
 
 	if (strlen(fpath) > MBUF_SIZE)
 	{

@@ -794,6 +794,46 @@ static void set_config_file(const char *path)
 }
 
 /**
+ * @brief Find the program of the server, to run it again after a restart
+ *
+ * @param name First argument of the command line. Without a directory, the shell found it with PATH.
+ * @return Full path, or NULL if it is not found
+ */
+static char *find_program(const char *name)
+{
+	const char *path = getenv("PATH");
+	char *program = NULL;
+
+	if (strchr(name, '/') || !path)
+	{
+		return realpath(name, NULL);
+	}
+
+	while (!program)
+	{
+		size_t len = strcspn(path, ":");
+		char *file = len ? XASPRINTF("file", "%.*s/%s", (int)len, path, name) : XSTRDUP(name, "file");
+		struct stat info;
+
+		if (stat(file, &info) == 0 && S_ISREG(info.st_mode) && access(file, X_OK) == 0)
+		{
+			program = realpath(file, NULL);
+		}
+
+		XFREE(file);
+
+		if (!path[len])
+		{
+			break;
+		}
+
+		path += len + 1;
+	}
+
+	return program;
+}
+
+/**
  * @brief Read the command line. Does not return if it is wrong, or asks for a conversion.
  *
  * @param argc Number of arguments
@@ -1501,7 +1541,7 @@ int main(int argc, char *argv[])
 	s = getcwd(NULL, 0);
 	mushconf.game_home = realpath(s, NULL);
 	XFREE(s);
-	mushconf.game_exec = realpath(argv[0], NULL);
+	mushconf.game_exec = find_program(argv[0]);
 	STARTUP_OPTIONS options = parse_command_line(argc, argv);
 
 	/*

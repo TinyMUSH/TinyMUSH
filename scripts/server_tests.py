@@ -4197,6 +4197,75 @@ def accepts(server):
         return False
 
 
+def test_common_texts(new_server, checks):
+    """Texts that several games share, and that each game can replace."""
+    server = new_server("common", start=False)
+    docs = os.path.join(server.dir, "docs")
+    common = os.path.join(server.dir, "common")
+    os.rename(docs, common)
+    os.mkdir(docs)
+
+    for index in glob.glob(os.path.join(common, "*.indx")):
+        os.remove(index)
+
+    texts = sorted(os.listdir(common))
+    write_file(os.path.join(docs, "motd.txt"), "Our own message\n")
+    write_file(os.path.join(docs, "news.txt"), "& help\nOur own news\n")
+    write_file(os.path.join(common, "extra.txt"), "The common quit text\n")
+    write_file(server.config, read_file(server.config) + f"\ncommon_text_home {common}\nquit_file extra.txt\n")
+    server.start()
+
+    visitor = Client(server)
+    checks.check("connect screen of the common texts", b"Welcome to TinyMUSH" in visitor.read_until(b"news"))
+    visitor.close()
+    client = Client(server, ("#1", "potrzebie"))
+    checks.check("text of the game", b"Our own message" in client.read_until(b"own message"))
+    checks.check("common help", "Command: " in client.run("help @link"))
+    checks.check("help file of the game", "Our own news" in client.run("news"))
+
+    # A text that the game adds later replaces the common one, until it is removed
+    write_file(os.path.join(docs, "connect.txt"), "Our own welcome\n")
+    client.run("@readcache")
+    visitor = Client(server)
+    checks.check("@readcache finds a new text", b"Our own welcome" in visitor.read_until(b"welcome"))
+    visitor.close()
+    os.remove(os.path.join(docs, "connect.txt"))
+    client.run("@readcache")
+    visitor = Client(server)
+    checks.check("@readcache goes back to the common text", b"Welcome to TinyMUSH" in visitor.read_until(b"news"))
+    visitor.close()
+
+    write_file(os.path.join(docs, "help.txt"), "& help\nOur own help\n")
+    client.send("@restart")
+    client.read_until(b"Restart finished.")
+    checks.check("@restart finds a new help file", "Our own help" in client.run("help"))
+
+    client.run("@backup")
+    checks.check("backup", wait_for(lambda: glob.glob(os.path.join(server.dir, "backups", "*.txz"))))
+    client.send("QUIT")
+    checks.check("relative name in the common texts", b"The common quit text" in client.read_until(b"quit text"))
+    checks.check("nothing written in the common texts", sorted(os.listdir(common)) == sorted([*texts, "extra.txt"]), str(os.listdir(common)))
+    client.close()
+
+
+def test_program_in_path(new_server, checks):
+    """A server started by its name alone finds its program again when it restarts."""
+    server = new_server("path", start=False)
+    programs = os.path.join(server.dir, "bin")
+    os.mkdir(programs)
+    os.rename(os.path.join(server.dir, "netmush"), os.path.join(programs, "netmush"))
+    env = dict(os.environ, PATH=f"/nonexistent:{programs}:{os.environ['PATH']}", ASAN_OPTIONS="detect_leaks=0")
+
+    with open(os.path.join(server.dir, "output.log"), "ab") as out:
+        server.process = subprocess.Popen(["netmush", "-d", server.config], cwd=server.dir, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
+
+    checks.check("started", wait_for(lambda: accepts(server)))
+    client = god(server)
+    client.send("@restart")
+    checks.check("@restart", b"Restart finished." in client.read_until(b"Restart finished."))
+    client.close()
+
+
 def test_startup(new_server, checks):
     server = new_server("main", start=False)
     config = read_file(server.config)
@@ -8575,6 +8644,8 @@ TESTS = {
     "flatformat": test_flat_format,
     "formats": test_formats,
     "startup": test_startup,
+    "commontexts": test_common_texts,
+    "programinpath": test_program_in_path,
     "fulldisk": test_full_disk,
     "recover": test_recover,
     "shutdown": test_shutdown,

@@ -61,3 +61,14 @@ upgrade
 cmp "$src/src/configs/alias.conf" "$game/configs/alias.conf" || fail "the missing alias.conf was not installed"
 cmp "$work/expected/netmush.conf" "$game/configs/netmush.conf" || fail "netmush.conf was changed"
 echo "ok     upgrade: missing file installed"
+
+# install-fresh only erases the directory of a game
+rm "$game/netmush"
+if cmake --build "$work/build" --target install-fresh >"$log" 2>&1; then
+	fail "install-fresh erased a directory that is not a game"
+fi
+cmp "$work/expected/mine.conf" "$game/configs/mine.conf" || fail "install-fresh erased a file before it refused"
+upgrade
+cmake --build "$work/build" --target install-fresh >"$log" 2>&1 || fail "install-fresh"
+[ ! -e "$game/configs/mine.conf" ] && [ -x "$game/netmush" ] || fail "install-fresh did not replace the game"
+echo "ok     install-fresh"

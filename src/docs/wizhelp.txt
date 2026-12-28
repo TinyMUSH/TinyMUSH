@@ -1372,15 +1372,16 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 
 & PARAM FILES
   api_socket               backup_home              badsite_file
-  binary_home              connect_file             connect_reg_file
-  database_home            divert_log               down_file
-  full_file                guest_file               help_quick
-  help_users               help_wizards             helpfile
-  html_connect_file        include                  log_home
-  module                   modules_home             motd_file
-  newuser_file             pid_home                 quit_file
-  raw_helpfile             register_create_file     scripts_home
-  status_file              text_home                wizard_motd_file
+  binary_home              common_text_home         connect_file
+  connect_reg_file         database_home            divert_log
+  down_file                full_file                guest_file
+  help_quick               help_users               help_wizards
+  helpfile                 html_connect_file        include
+  log_home                 module                   modules_home
+  motd_file                newuser_file             pid_home
+  quit_file                raw_helpfile             register_create_file
+  scripts_home             status_file              text_home
+  wizard_motd_file
 
 & PARAM LIMITS
   api_max_sessions                        building_limit
@@ -1779,6 +1780,19 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   example.
   See also: command_invocation_limit.
 
+& common_text_home
+  Config parameter: common_text_home <path>.  Default: none, or <share>/docs
+  Specifies a second directory of text files, which several games can share.
+  The server uses it for each file that text_home does not have. To replace
+  a common text, put a file with the same name in text_home, then use
+  @readcache, or @restart for a helpfile. The server never writes in the
+  common directory.
+  By default, it is the texts installed with the server for a system
+  installation, and there is none for a personal installation. This parameter
+  can only be set in the configuration file, before the helpfiles.
+ 
+  See also: helpfile, text_home, PARAM FILES.
+ 
 & concentrator_port
   Config parameter: concentrator_port <port>.  Default: 6251
  
@@ -2751,7 +2765,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & modules_home
   Config parameter: modules_home <path>.  Default: <game>/modules
   Specifies the directory from which the modules are loaded. It must come
-  before the module parameters in the configuration file.
+  before the module parameters in the configuration file. In a system
+  installation, the default is the directory of the installed modules.
   <game> is the directory where the game is installed. This parameter can
   only be set in the configuration file.
  
@@ -3622,7 +3637,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   <game> is the directory where the game is installed. This parameter can
   only be set in the configuration file.
  
-  See also: database_home, PARAM FILES.
+  See also: common_text_home, database_home, PARAM FILES.
  
 & thing_attr_defaults
  Config parameter: thing_attr_defaults <dbref>.  Default: Nothing

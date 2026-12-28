@@ -151,9 +151,5 @@ target_link_libraries(netmush PRIVATE ${NETMUSH_LIBRARIES})
 if(APPLE)
     target_link_options(netmush PRIVATE -Wl,-export_dynamic)
 endif()
-install(TARGETS netmush DESTINATION ${CMAKE_INSTALL_PREFIX}/)
+install(TARGETS netmush DESTINATION ${TINYMUSH_BINARY_DIRECTORY})
 
-# Database converter utility (requires both backends); disabled when builds are mutually exclusive.
-message(STATUS "dbconvert skipped (LMDB/GDBM builds are mutually exclusive)")
-
-## Removed temporary vt100 test and benchmark executables

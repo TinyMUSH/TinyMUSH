@@ -246,12 +246,21 @@ static char **list_texts(void)
 
 	for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++)
 	{
-		texts = add_array_with_cap(texts, files[i], &count, &cap);
+		if (files[i])
+		{
+			char *name = find_text_file(files[i], "");
+
+			texts = add_array_with_cap(texts, name, &count, &cap);
+			XFREE(name);
+		}
 	}
 
-	if (mushconf.have_pueblo == 1)
+	if (mushconf.have_pueblo == 1 && mushconf.htmlconn_file)
 	{
-		texts = add_array_with_cap(texts, mushconf.htmlconn_file, &count, &cap);
+		char *name = find_text_file(mushconf.htmlconn_file, "");
+
+		texts = add_array_with_cap(texts, name, &count, &cap);
+		XFREE(name);
 	}
 
 	return add_array_with_cap(texts, NULL, &count, &cap);

@@ -4,13 +4,11 @@
 # -- Directories and tools used by the server.
 #
 backup_home         ${TINYMUSH_ROOT_DIRECTORY}/backups
-binary_home         ${TINYMUSH_ROOT_DIRECTORY}
 database_home       ${TINYMUSH_ROOT_DIRECTORY}/db
-modules_home        ${TINYMUSH_ROOT_DIRECTORY}/modules
-scripts_home        ${TINYMUSH_ROOT_DIRECTORY}/scripts
 log_home            ${TINYMUSH_ROOT_DIRECTORY}/logs
 pid_home            ${TINYMUSH_ROOT_DIRECTORY}
 text_home           ${TINYMUSH_ROOT_DIRECTORY}/docs
+${TINYMUSH_SHARED_SETTINGS}
 backup_util         ${TAR_BINARY}
 backup_compress     cJf
 backup_extract      xJf

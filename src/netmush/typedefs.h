@@ -873,6 +873,7 @@ typedef struct confdata
     int dbopt_interval;        /*!< Optimize db every N dumps */
     char *dbhome;              /*!< Database home directory */
     char *txthome;             /*!< Text files home directory */
+    char *common_txthome;      /*!< Text files used when txthome does not have them, or empty */
     char *binhome;             /*!< Binary home directory */
     char *bakhome;             /*!< Backup home directory */
     char *status_file;         /*!< Where to write arg to @shutdown */
