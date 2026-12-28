@@ -1398,7 +1398,6 @@
 #define DS_PUEBLOCLIENT 0x0004 /*!< Client is Pueblo-enhanced. */
 #define DS_LATIN1 0x0008       /*!< Client reads Latin-1 */
 #define DS_ASCII 0x0010        /*!< Client reads ASCII */
-#define DS_CHARSET 0x0020      /*!< Client or player chose this character set: do not guess it */
 
 /**
  * Site flags

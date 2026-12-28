@@ -186,6 +186,7 @@ if(TINYMUSH_INSTALL STREQUAL "system")
 endif()
 
 add_subdirectory(src/netmush)
+add_subdirectory(src/connections)
 include("${CMAKE_SOURCE_DIR}/modules.cmake")
 include("${CMAKE_SOURCE_DIR}/cmake/install_${TINYMUSH_INSTALL}.cmake")
 

@@ -95,9 +95,8 @@ void bsd_main_event_loop(int port)
 {
 	fd_set input_set, output_set;
 	struct timeval last_slice, current_time, timeout;
-	int found = 0, check = 0;
-	DESC *d = NULL, *dnext = NULL, *newd = NULL;
-	int avail_descriptors = 0, maxfds = 0;
+	int found = 0;
+	DESC *d = NULL, *dnext = NULL;
 	struct stat fstatbuf;
 	struct in_addr dns_ip;
 	char *hostname = NULL;
@@ -120,17 +119,7 @@ void bsd_main_event_loop(int port)
 
 	safe_gettimeofday(&last_slice);
 
-	maxfds = getdtablesize();
-
-	/* select() cannot watch a higher descriptor: FD_SET() would write outside of the set */
-	if (maxfds > FD_SETSIZE)
-	{
-		maxfds = FD_SETSIZE;
-	}
-
-	/* Keep some for the database, logs, backups... */
-	avail_descriptors = maxfds - 32;
-
+	programs_start(); /* Before the threads: it is a fork() */
 	bsd_dns_start();
 	login_thread_start();
 
@@ -197,18 +186,13 @@ void bsd_main_event_loop(int port)
 		/* test for events */
 		dispatch();
 		session_update_all();
+		programs_update();
 
 		/* any queued robot commands waiting? */
 		timeout.tv_sec = cque_que_next();
 		timeout.tv_usec = 0;
 		FD_ZERO(&input_set);
 		FD_ZERO(&output_set);
-
-		/* Listen for new connections if there are free descriptors */
-		if (ndescriptors < avail_descriptors)
-		{
-			FD_SET(sock, &input_set);
-		}
 
 		/* Mark sockets that we want to test for change in status */
 		for (d = descriptor_list; (d); d = (d)->next)
@@ -224,6 +208,7 @@ void bsd_main_event_loop(int port)
 			}
 		}
 		fd_watch_prepare(&input_set);
+		programs_prepare(&input_set);
 
 		/* Wait for something to happen */
 		found = select(maxd, &input_set, &output_set, (fd_set *)NULL, &timeout);
@@ -315,28 +300,9 @@ void bsd_main_event_loop(int port)
 			free(hostname); /* strdup() of the DNS thread */
 		}
 
-		/* Check for new connection requests */
-		if (FD_ISSET(sock, &input_set))
-		{
-			newd = telnet_accept(sock);
+		/* Check for new connections, and programs that stopped */
+		programs_dispatch(&input_set);
 
-			if (!newd)
-			{
-				check = (errno && (errno != EINTR) && (errno != EMFILE) && (errno != ENFILE));
-
-				if (check)
-				{
-					log_perror("NET", "FAIL", NULL, "telnet_accept");
-				}
-			}
-			else
-			{
-				if (newd->descriptor >= maxd)
-				{
-					maxd = newd->descriptor + 1;
-				}
-			}
-		}
 		/* Check for activity on the descriptors of modules */
 		fd_watch_dispatch(&input_set);
 
@@ -424,6 +390,10 @@ void bsd_conn_all_close(int emergency, char *message)
 	DESC *d = NULL, *dnext = NULL;
 	size_t msg_len = 0;
 
+	/* Nobody can connect anymore. The programs still carry the last texts */
+	close(sock);
+	programs_leave();
+
 	/* Pre-compute message length for emergency shutdown efficiency */
 	if (emergency && message)
 	{
@@ -456,9 +426,6 @@ void bsd_conn_all_close(int emergency, char *message)
 			bsd_conn_shutdown(d, R_GOING_DOWN);
 		}
 	}
-
-	/* Close the main listening socket */
-	close(sock);
 }
 
 /**

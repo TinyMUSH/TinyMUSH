@@ -1,0 +1,52 @@
+/**
+ * @file messages.h
+ * @author TinyMUSH development team (https://github.com/TinyMUSH)
+ * @brief What the game and its connection programs say to each other
+ * @version 4.0
+ *
+ * The game starts one program for each protocol. Two kinds of local connections join them:
+ *
+ * - The control connection, which the program inherits. When it closes, the program stops.
+ *   Its messages have CONTROL_SIZE bytes: a type, then a text, then zeros.
+ * - One connection for each player. The program creates it, and gives one end to the game.
+ *
+ * On the connection of a player, the program sends lines: a type, a text, and a line end.
+ *
+ * The game sends its text as it is. It never has the byte 0, which starts a message: 0, a type, a
+ * text, and a line end. So a text cut anywhere, by a restart for example, never hides what follows.
+ *
+ * All texts are in UTF-8, or without a known character set when the game is in the legacy mode.
+ *
+ * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ *            You may distribute under the terms the Artistic License,
+ *            as specified in the COPYING file.
+ *
+ */
+
+#pragma once
+
+/** Change it with the messages. The game gives it to the program, which stops if it has another one */
+#define MESSAGES_VERSION "1"
+
+/* Descriptors that a program inherits */
+#define CONTROL_DESCRIPTOR 3
+#define LISTENER_DESCRIPTOR 4 /*!< Socket of the port: the game keeps it while a program starts again */
+
+#define CONTROL_SIZE 256
+
+/* Control connection, to the program */
+#define CONTROL_CHARSET 'C' /*!< "utf-8" or "legacy". First message: the program accepts nobody before it */
+
+/* Control connection, to the game */
+#define CONTROL_OPEN 'O' /*!< "address port" of a new client, with the end of its connection */
+#define CONTROL_LOG 'G'	 /*!< Text for the log */
+
+/* Connection of a player, to the game */
+#define LINE_TYPED 'L'	 /*!< "received lost text": bytes received and lost since the last one, then a line typed */
+#define LINE_CHARSET 'C' /*!< Number of the character set of the client: a CLIENT_CHARSET */
+#define LINE_LOG 'G'	 /*!< Text for the log */
+
+/* Connection of a player, to the program */
+#define MESSAGE_RECEIVED 'R' /*!< The game has its end of this connection. First message: until then, the program keeps a copy */
+#define MESSAGE_CHARSET 'C' /*!< Number of the character set that the player chose */
+#define MESSAGE_PROMPT 'P'	/*!< The text before waits for an answer on the same line */

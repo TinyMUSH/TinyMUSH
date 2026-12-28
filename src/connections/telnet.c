@@ -1,10 +1,10 @@
 /**
- * @file net_telnet.c
+ * @file telnet.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Telnet: its commands, its options, and the lines that players type
+ * @brief mush-telnet: lines, options and character sets of the Telnet clients
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -12,24 +12,37 @@
 
 #include "config.h"
 
+#include "connection.h"
 #include "constants.h"
 #include "typedefs.h"
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
+#include "messages.h"
 
-#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
-#include <netinet/in.h>
-#include <sys/select.h>
-#include <sys/socket.h>
-#include <unistd.h>
-
-/** @brief Static debug label */
-static const char *DBG_PROCESS_INPUT = "< telnet_input >";
 
 #define MAX_NEGOTIATIONS 64 /*!< Telnet options answered for each connection */
 #define MAX_SUBNEGOTIATION 1024 /*!< Bytes read in a Telnet subnegotiation: without an end, the rest is text */
+
+#define LINE_ROOM (LBUF_SIZE - sizeof(CBLKHDR)) /*!< Longest line that the game takes, with its end */
+
+/* Telnet commands */
+#define SE 0xF0
+#define SB 0xFA
+#define WILL 0xFB
+#define WONT 0xFC
+#define DO 0xFD
+#define DONT 0xFE
+#define IAC 0xFF
+
+/* Telnet options */
+#define TELNET_BINARY 0
+#define TELNET_ECHO 1
+#define TELNET_SUPPRESS_GO_AHEAD 3
+#define TELNET_LINEMODE 34
 
 /* Telnet option CHARSET, RFC 2066 */
 #define TELNET_CHARSET 42
@@ -42,136 +55,83 @@ static const char *DBG_PROCESS_INPUT = "< telnet_input >";
  */
 typedef struct telnet
 {
+	CLIENT_CHARSET charset; /*!< Characters that the client reads */
+	bool charset_offered;  /*!< The option CHARSET is offered before the first text */
+	bool charset_chosen;   /*!< The client or the player chose them: do not guess */
 	int negotiations;	   /*!< Options that the client asked for */
 	int subnegotiation;	   /*!< Bytes read in a subnegotiation, 0 outside of one */
 	int command_size;	   /*!< Bytes of a command that is not complete yet */
 	char command[2];	   /*!< Its first bytes */
 	char option_data[256]; /*!< Start of the content of the subnegotiation */
-	CBLK *raw_input;	   /*!< Line that is not finished, or NULL */
-	char *raw_input_at;	   /*!< Its end */
+	char *line;			   /*!< Line that is not finished, in LBUF_SIZE bytes, or NULL */
+	char *line_end;		   /*!< Its end */
 } TELNET;
 
-/**
- * @brief Character validation lookup table for fast filtering
- *
- * Lookup table used for O(1) character validation during input processing.
- * Each byte represents whether the corresponding ASCII character (0-255) is
- * considered "safe" for processing in user input. A value of 1 indicates the
- * character is acceptable, 0 indicates it should be filtered out.
- *
- * This table replaces multiple conditional checks with a single array lookup,
- * significantly improving performance during telnet protocol processing and
- * input sanitization.
- *
- * @note Initialized to all zeros, then populated by init_char_table() on first use
- * @note Thread-safe: Read-only after initialization, safe for concurrent access
- * @note Memory: 256 bytes, minimal overhead for substantial performance gain
- */
-static unsigned char char_valid_table[256] = {0};
-
-/**
- * @brief Initialize the character validation lookup table for input processing
- *
- * Populates the global char_valid_table with acceptable character codes for
- * user input filtering. This function ensures that only safe characters are
- * allowed through during telnet protocol handling and command processing,
- * preventing potential security issues from malformed or malicious input.
- *
- * The table marks printable ASCII characters (space through tilde) as safe,
- * along with specific control characters needed for terminal functionality.
- * Carriage return (CR) is intentionally excluded as it's handled separately
- * for proper line ending processing.
- *
- * @note This function uses a guard variable to ensure one-time initialization
- * @note Called automatically from process_input() when needed
- * @note Performance: Uses memset for efficient range initialization
- * @note Thread safety: Safe to call from multiple threads (idempotent)
- *
- * Character classification:
- * - Printable ASCII (0x20-0x7E): Allowed for user input and commands
- * - Control characters: Only BEEP, TAB, LF, ESC, DEL are permitted
- * - CR (0x0D): Excluded (handled separately for CRLF processing)
- * - All others: Filtered out to prevent protocol attacks or display issues
- *
- * Initialization is performed once per server run, after which the table
- * remains static and is used for fast character validation throughout the
- * input processing pipeline.
- */
-static void _bsd_io_chartable_init(void)
+/** @brief Tell if a byte can be in a line. The bytes over 127 are checked at the end of the line */
+static bool is_text(unsigned char ch)
 {
-	static int initialized = 0;
-	if (initialized)
-		return;
-
-	/* Set printable ASCII range (space through tilde) using memset for efficiency */
-	memset(&char_valid_table[0x20], 1, 0x7E - 0x20 + 1);
-
-	/* Add specific safe control characters */
-	char_valid_table[0x07] = 1;		  /* BEEP (\a) */
-	char_valid_table[0x08] = 1;		  /* BACKSPACE (\b) */
-	char_valid_table[0x09] = 1;		  /* TAB (\t) */
-	char_valid_table[0x0A] = 1;		  /* LF (\n) */
-	/* char_valid_table[0x0D] = 1; */ /* CR - handled separately, not buffered */
-	char_valid_table[0x1B] = 1;		  /* ESC */
-	char_valid_table[0x7F] = 1;		  /* DEL */
-
-	initialized = 1;
+	return (ch >= ' ' && ch <= '~') || ch == '\a' || ch == '\t' || ch == 0x1B || (ch >= 0x80 && utf8_mode);
 }
 
-/** @brief Offer the option CHARSET to a new client */
-static void offer_charset(DESC *d)
+/** @brief Forget the line that is not finished */
+static void telnet_closed(CLIENT *c)
 {
-	if (mushconf.charset == CHARSET_UTF8)
+	TELNET *t = (TELNET *)c->state;
+
+	free(t->line);
+	t->line = t->line_end = NULL;
+}
+
+/** @brief Send Telnet commands to a client */
+static void send_command(CLIENT *c, const char *command, int size)
+{
+	send_client(c, command, (size_t)size);
+}
+
+/** @brief Change the character set of a client, and tell it to the game */
+static void set_charset(CLIENT *c, CLIENT_CHARSET charset)
+{
+	TELNET *t = (TELNET *)c->state;
+
+	if (t->charset != charset)
 	{
-		queue_write(d, "\377\373\052", 3); /* IAC WILL CHARSET */
+		t->charset = charset;
+		send_game(c, LINE_CHARSET, "%d", (int)charset);
 	}
 }
 
-/**
- * @brief Change the character set of a client
- *
- * @param d    Connection
- * @param name Name of the character set
- * @param size Length of this name
- * @return false if the server does not know it
- */
-static bool set_charset(DESC *d, const char *name, size_t size)
+/** @brief Take the character set that a client names. Returns false if we do not know it */
+static bool choose_charset(CLIENT *c, const char *name, size_t size)
 {
-	static const struct
-	{
-		const char *name;
-		int flag;
-	} names[] = {{"UTF-8", 0}, {"UTF8", 0}, {"ISO-8859-1", DS_LATIN1}, {"ISO_8859-1", DS_LATIN1}, {"LATIN-1", DS_LATIN1}, {"LATIN1", DS_LATIN1}, {"WINDOWS-1252", DS_LATIN1}, {"US-ASCII", DS_ASCII}, {"ASCII", DS_ASCII}};
+	int charset = utf8_find_charset(name, size);
 
-	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+	if (charset < 0)
 	{
-		if (strlen(names[i].name) == size && !strncasecmp(names[i].name, name, size))
-		{
-			d->flags = (d->flags & ~(DS_LATIN1 | DS_ASCII)) | names[i].flag | DS_CHARSET;
-			return true;
-		}
+		return false;
 	}
 
-	return false;
+	((TELNET *)c->state)->charset_chosen = true;
+	set_charset(c, (CLIENT_CHARSET)charset);
+	return true;
 }
 
 /**
  * @brief Read a Telnet subnegotiation, once it is complete. Only CHARSET means something here
  */
-static void read_subnegotiation(DESC *d)
+static void read_subnegotiation(CLIENT *c)
 {
-	TELNET *t = (TELNET *)d->session_data;
+	TELNET *t = (TELNET *)c->state;
 	size_t size = (size_t)t->subnegotiation - 1;
 	const char *data = t->option_data, *end = data + ((size < sizeof(t->option_data)) ? size : sizeof(t->option_data));
 
-	if (mushconf.charset != CHARSET_UTF8 || end - data < 2 || data[0] != TELNET_CHARSET)
+	if (!utf8_mode || end - data < 2 || data[0] != TELNET_CHARSET)
 	{
 		return;
 	}
 
 	if (data[1] == CHARSET_ACCEPTED)
 	{
-		set_charset(d, data + 2, (size_t)(end - data) - 2);
+		choose_charset(c, data + 2, (size_t)(end - data) - 2);
 	}
 	else if (data[1] == CHARSET_REQUEST && end - data > 2)
 	{
@@ -193,16 +153,16 @@ static void read_subnegotiation(DESC *d)
 			const char *next = memchr(name, separator, (size_t)(end - name));
 			size_t length = (size_t)((next ? next : end) - name);
 
-			if (set_charset(d, name, length))
+			if (choose_charset(c, name, length))
 			{
-				queue_write(d, reply, snprintf(reply, sizeof(reply), "\377\372%c%c%.*s\377\360", TELNET_CHARSET, CHARSET_ACCEPTED, (int)length, name));
+				send_command(c, reply, snprintf(reply, sizeof(reply), "\377\372%c%c%.*s\377\360", TELNET_CHARSET, CHARSET_ACCEPTED, (int)length, name));
 				return;
 			}
 
 			name += length + 1;
 		}
 
-		queue_write(d, reply, snprintf(reply, sizeof(reply), "\377\372%c%c\377\360", TELNET_CHARSET, CHARSET_REJECTED));
+		send_command(c, reply, snprintf(reply, sizeof(reply), "\377\372%c%c\377\360", TELNET_CHARSET, CHARSET_REJECTED));
 	}
 }
 
@@ -211,31 +171,39 @@ static void read_subnegotiation(DESC *d)
  *
  * A client that does not say its character set is taken for a UTF-8 one, until it sends something else.
  *
- * @param d    Connection
+ * @param c    Client
  * @param line Line, in a buffer of LBUF_SIZE bytes
  * @param full true if the end of the line was lost
- * @return int Bytes added, or less than 0 if the line is shorter now
  */
-static int clean_line(DESC *d, char *line, bool full)
+static void clean_line(CLIENT *c, char *line, bool full)
 {
-	size_t len = strlen(line);
+	TELNET *t = (TELNET *)c->state;
 
 	if (utf8_is_ascii(line))
 	{
-		return 0;
+		return;
 	}
 
 	if (full)
 	{
+		size_t len = strlen(line);
+
 		line[len - utf8_unfinished(line, line + len)] = '\0';
 	}
 
-	if (!(d->flags & DS_CHARSET))
+	if (!t->charset_chosen)
 	{
-		d->flags = utf8_is_valid(line) ? d->flags & ~DS_LATIN1 : d->flags | DS_LATIN1;
+		if (!utf8_is_valid(line))
+		{
+			set_charset(c, CLIENT_LATIN1);
+		}
+		else if (t->charset == CLIENT_LATIN1)
+		{
+			set_charset(c, CLIENT_UTF8);
+		}
 	}
 
-	return (int)utf8_clean(line, LBUF_SIZE - sizeof(CBLKHDR), (d->flags & DS_CHARSET) && (d->flags & DS_LATIN1)) - (int)len;
+	utf8_clean(line, LINE_ROOM, t->charset_chosen && t->charset == CLIENT_LATIN1);
 }
 
 /**
@@ -266,114 +234,95 @@ static char *remove_character(char *start, char *end, int *width)
 	return last;
 }
 
-/**
- * @brief Process raw input data from a client socket with telnet protocol handling
- *
- * Reads incoming data from a client connection, processes telnet IAC (Interpret As Command)
- * protocol sequences, filters invalid characters, handles line termination (CRLF), and
- * assembles command lines for the game engine. This function implements a highly optimized
- * single-pass processing pipeline that combines protocol parsing, input validation, and
- * command assembly into one efficient loop.
- *
- * @param d Pointer to the DESC structure representing the client connection.
- *          Must not be NULL and should have a valid socket descriptor.
- *
- * @return int Status code indicating the result of input processing.
- *         - Returns 1 if input was successfully processed (even if no complete commands)
- *         - Returns 0 if a read error occurred or connection was closed (EOF)
- *
- * @note This function modifies the descriptor's input buffers and statistics
- * @note Telnet protocol: Handles IAC sequences for option negotiation and data transparency
- * @note Character filtering: Uses lookup table for O(1) validation of acceptable characters
- * @note Line handling: Properly processes CRLF sequences, treating CR+LF as single newline
- * @note Buffer management: Manages raw_input buffer allocation and command assembly
- * @note Statistics: Updates input_tot, input_size, and input_lost counters
- * @note Memory: Allocates temporary read buffer, manages descriptor's raw_input buffer
- * @note Thread safety: Safe to call from main thread only (accesses socket and descriptor)
- * @note Performance: Single-pass processing eliminates multiple buffer scans
- *
- * Input processing pipeline:
- * 1. Initialize character validation table (one-time setup)
- * 2. Read raw data from socket into temporary buffer
- * 3. Ensure descriptor has raw_input buffer allocated
- * 4. Process each byte in single pass:
- *    - Handle CRLF line termination
- *    - Process telnet IAC protocol sequences
- *    - Filter invalid control characters
- *    - Handle backspace/delete editing
- *    - Assemble command lines
- * 5. Update buffer pointers and statistics
- * 6. Clean up temporary buffers
- *
- * Telnet IAC handling:
- * - IAC IAC (0xFF 0xFF): Escaped literal 0xFF character
- * - IAC DO/DONT/WILL/WONT: Option negotiation (logged and responded to)
- * - IAC SB ... IAC SE: Subnegotiation, stripped with its content
- * - Other IAC sequences: Stripped from input stream
- *
- * Character filtering:
- * - Printable ASCII (0x20-0x7E): Allowed
- * - Other bytes: Allowed in the UTF-8 mode only, and checked at the end of the line
- * - Safe controls (BELL, TAB, LF, ESC, DEL): Allowed
- * - CR: Handled separately for line termination
- * - Invalid controls: Filtered out
- * - Backspace/Delete: Handled for line editing
- */
-static bool telnet_input(DESC *d)
+/** @brief Name of a negotiation */
+static const char *negotiation_name(unsigned char command)
 {
-	TELNET *t = (TELNET *)d->session_data;
-	char *buf, *p, *pend, *q, *qend, *cmdsave;
-	int got, in, lost, count;
-	unsigned char ch, cmd, option, response[3];
+	return (command == DO) ? "DO" : (command == DONT) ? "DONT" : (command == WILL) ? "WILL" : "WONT";
+}
 
-	_bsd_io_chartable_init();
+/** @brief Answer a negotiation, and write it in the log */
+static void answer(CLIENT *c, unsigned char command, unsigned char option)
+{
+	char reply[3] = {(char)IAC, (char)command, (char)option};
 
-	cmdsave = mushstate.debug_cmd;
-	mushstate.debug_cmd = (char *)DBG_PROCESS_INPUT;
-	buf = XMALLOC(LBUF_SIZE, "buf");
-	got = in = read(d->descriptor, buf + t->command_size, LBUF_SIZE - t->command_size);
+	send_game(c, LINE_LOG, "Server sent %s %d (0x%02X)", negotiation_name(command), option, option);
+	send_command(c, reply, sizeof(reply));
+}
 
-	if (got <= 0)
+/**
+ * @brief Answer a client that offers or asks for an option: without an answer, some wait forever
+ *
+ * WONT and DONT need no answer.
+ */
+static void negotiate(CLIENT *c, unsigned char command, unsigned char option)
+{
+	bool charset = option == TELNET_CHARSET && utf8_mode;
+
+	send_game(c, LINE_LOG, "Client sent %s %d (0x%02X)", negotiation_name(command), option, option);
+
+	if (command == DO && charset)
 	{
-		mushstate.debug_cmd = cmdsave;
-		XFREE(buf);
-		return false;
+		/* The client accepts the offer: ask which ones it reads */
+		static const char request[] = "\377\372\052\001;UTF-8;ISO-8859-1;US-ASCII\377\360";
+
+		send_command(c, request, (int)sizeof(request) - 1);
 	}
+	else if (command == DO && option != TELNET_BINARY && option != TELNET_SUPPRESS_GO_AHEAD)
+	{
+		answer(c, (option == TELNET_LINEMODE) ? WILL : WONT, option);
+	}
+	else if (command == WILL)
+	{
+		answer(c, (option == TELNET_ECHO || charset) ? DO : DONT, option);
+	}
+}
+
+/**
+ * @brief Read the bytes of a client
+ *
+ * One pass answers and removes the Telnet commands, drops the control characters, erases,
+ * and sends each line to the game.
+ *
+ * - IAC IAC: the byte 255
+ * - IAC DO, DONT, WILL, WONT: written in the log, and answered
+ * - IAC SB ... IAC SE: removed with its content
+ * - Other commands: removed
+ *
+ * Empty lines are ignored. The bytes over 127 are only text in the UTF-8 mode.
+ */
+static void telnet_input(CLIENT *c, const char *data, size_t size)
+{
+	static char bytes[sizeof(((TELNET *)NULL)->command) + CLIENT_READ];
+	TELNET *t = (TELNET *)c->state;
+	const char *end = bytes + t->command_size + size;
+	bool after_cr = false;
 
 	/* The start of a Telnet command came with the previous bytes */
-	XMEMCPY(buf, t->command, t->command_size);
-	count = got + t->command_size;
+	memcpy(bytes, t->command, (size_t)t->command_size);
+	memcpy(bytes + t->command_size, data, size);
 	t->command_size = 0;
 
-	/* Ensure raw_input buffer exists */
-	if (!t->raw_input)
+	if (!t->line)
 	{
-		t->raw_input = (CBLK *)XMALLOC(LBUF_SIZE, "t->raw_input");
-		t->raw_input_at = t->raw_input->cmd;
+		t->line = t->line_end = allocate(LBUF_SIZE);
 	}
 
-	p = t->raw_input_at;
-	pend = t->raw_input->cmd - sizeof(CBLKHDR) - 1 + LBUF_SIZE;
-	lost = 0;
+	const char *last = t->line + LINE_ROOM - 1;
 
-	/* Single-pass processing: IAC handling, filtering, and line assembly This eliminates two complete buffer passes from the original code */
-	int skip_next_lf = 0; /* Flag to skip LF after CR */
-
-	for (q = buf, qend = buf + count; q < qend; q++)
+	for (const char *at = bytes; at < end; at++)
 	{
-		ch = (unsigned char)*q;
+		unsigned char ch = (unsigned char)*at;
 
-		/* Skip LF if it immediately follows a CR (handle CRLF properly) */
-		if (skip_next_lf && ch == '\n')
+		if (after_cr && ch == '\n')
 		{
-			skip_next_lf = 0;
-			in--;
+			after_cr = false;
 			continue;
 		}
-		skip_next_lf = 0;
+
+		after_cr = false;
 
 		/* The content of a subnegotiation is not text */
-		if (t->subnegotiation && ch != 0xFF)
+		if (t->subnegotiation && ch != IAC)
 		{
 			if ((size_t)t->subnegotiation <= sizeof(t->option_data))
 			{
@@ -381,358 +330,148 @@ static bool telnet_input(DESC *d)
 			}
 
 			t->subnegotiation = (t->subnegotiation < MAX_SUBNEGOTIATION) ? t->subnegotiation + 1 : 0;
-			in--;
 			continue;
 		}
 
-		/* A Telnet command that is not complete: wait for the next bytes */
-		if (ch == 0xFF && (q + 1 == qend || (q + 2 == qend && (unsigned char)q[1] >= 0xFB && (unsigned char)q[1] <= 0xFE)))
+		if (ch == IAC)
 		{
-			t->command_size = qend - q;
-			XMEMCPY(t->command, q, t->command_size);
-			break;
-		}
+			unsigned char command = (at + 1 < end) ? (unsigned char)at[1] : 0;
+			bool negotiation = command >= WILL && command <= DONT;
 
-		/* Fast path: handle telnet IAC protocol sequences */
-		if (ch == 0xFF && q + 1 < qend)
-		{
-			cmd = (unsigned char)q[1];
+			/* A command that is not complete: wait for the next bytes */
+			if (at + 1 == end || (negotiation && at + 2 == end))
+			{
+				t->command_size = (int)(end - at);
+				memcpy(t->command, at, (size_t)t->command_size);
+				break;
+			}
+
+			at++;
 
 			/* A 255 in a subnegotiation. Any other command ends it */
-			if (t->subnegotiation && cmd == 0xFF)
+			if (t->subnegotiation && command == IAC)
 			{
 				t->subnegotiation++;
-				q++;
-				in -= 2;
 				continue;
 			}
 
-			if (t->subnegotiation && cmd == 0xF0)
+			if (t->subnegotiation && command == SE)
 			{
-				read_subnegotiation(d);
+				read_subnegotiation(c);
 			}
 
-			t->subnegotiation = (cmd == 0xFA) ? 1 : 0;
+			t->subnegotiation = (command == SB) ? 1 : 0;
 
-			/* IAC IAC -> escaped 0xFF literal (check this first) */
-			if (cmd == 0xFF)
+			if (negotiation)
 			{
-				q++;  /* Skip second 0xFF, fall through to process first */
-				in--; /* One less byte counted */
-				ch = 0xFF;
-				/* Continue to normal processing below */
-			}
-			/* A client only needs a few: do not answer nor log the others */
-			else if ((cmd >= 0xFB && cmd <= 0xFE) && q + 2 < qend && t->negotiations >= MAX_NEGOTIATIONS)
-			{
-				q += 2;
-				in -= 2;
-				continue;
-			}
-			/* Three-byte IAC negotiation (DO, DONT, WILL, WONT) */
-			else if ((cmd >= 0xFB && cmd <= 0xFE) && q + 2 < qend)
-			{
-				t->negotiations++;
-				option = (unsigned char)q[2];
+				at++;
 
-				/* Log client telnet negotiation */
+				/* A client only needs a few: do not answer nor log the others */
+				if (t->negotiations < MAX_NEGOTIATIONS)
 				{
-					const char *cmd_name = NULL;
-					switch (cmd)
-					{
-					case 0xFD:
-						cmd_name = "DO";
-						break;
-					case 0xFE:
-						cmd_name = "DONT";
-						break;
-					case 0xFB:
-						cmd_name = "WILL";
-						break;
-					case 0xFC:
-						cmd_name = "WONT";
-						break;
-					default:
-						cmd_name = "UNKNOWN";
-						break;
-					}
-					log_write(LOG_NET, "NET", "TELNEG", "[%d] Client sent %s %d (0x%02X)", d->descriptor, cmd_name, option, option);
+					t->negotiations++;
+					negotiate(c, command, (unsigned char)*at);
 				}
-
-				/*
-				 * Respond to prevent client hang
-				 * Accept options we advertised (SUPPRESS_GO_AHEAD, ECHO)
-				 * Refuse everything else
-				 */
-				if (cmd == 0xFD) /* DO -> check if we can/want to do it */
-				{
-					if (option == 0x03) /* SUPPRESS_GO_AHEAD - we advertised this */
-					{
-						/* Accept: send WILL (already sent in welcome, but confirm) */
-						/* No response needed - we already sent WILL */
-					}
-					else if (option == 0x00) /* BINARY - we advertised this */
-					{
-						/* Accept: no response needed - we already sent WILL */
-					}
-					else if (option == TELNET_CHARSET && mushconf.charset == CHARSET_UTF8)
-					{
-						/* The client accepts the offer: ask which ones it reads */
-						static const char request[] = "\377\372\052\001;UTF-8;ISO-8859-1;US-ASCII\377\360";
-
-						queue_write(d, request, sizeof(request) - 1);
-					}
-					else if (option == 0x22) /* LINEMODE - accept this */
-					{
-						/* Accept: send WILL */
-						response[0] = 0xFF; /* IAC */
-						response[1] = 0xFB; /* WILL */
-						response[2] = option;
-						log_write(LOG_NET, "NET", "TELNEG", "[%d] Server sent WILL %d (0x%02X)", d->descriptor, option, option);
-						queue_write(d, (char *)response, 3);
-					}
-					else
-					{
-						/* Refuse: send WONT */
-						response[0] = 0xFF; /* IAC */
-						response[1] = 0xFC; /* WONT */
-						response[2] = option;
-						log_write(LOG_NET, "NET", "TELNEG", "[%d] Server sent WONT %d (0x%02X)", d->descriptor, option, option);
-						queue_write(d, (char *)response, 3);
-					}
-				}
-				else if (cmd == 0xFB) /* WILL -> respond based on option */
-				{
-					if (option == 0x01 || (option == TELNET_CHARSET && mushconf.charset == CHARSET_UTF8)) /* ECHO - we said WONT, accept their WILL */
-					{
-						/* Accept: send DO */
-						response[0] = 0xFF; /* IAC */
-						response[1] = 0xFD; /* DO */
-						response[2] = option;
-						log_write(LOG_NET, "NET", "TELNEG", "[%d] Server sent DO %d (0x%02X)", d->descriptor, option, option);
-						queue_write(d, (char *)response, 3);
-					}
-					else
-					{
-						/* Refuse: send DONT */
-						response[0] = 0xFF; /* IAC */
-						response[1] = 0xFE; /* DONT */
-						response[2] = option;
-						log_write(LOG_NET, "NET", "TELNEG", "[%d] Server sent DONT %d (0x%02X)", d->descriptor, option, option);
-						queue_write(d, (char *)response, 3);
-					}
-				}
-				/* For WONT and DONT, no response needed */
-
-				q += 2;	 /* Skip IAC, command, and option */
-				in -= 2; /* Discount from input count */
-				continue;
 			}
-			/* All other two-byte IAC commands - strip them */
-			else
+
+			if (command != IAC)
 			{
-				/* This catches: SE, NOP, DM, BRK, IP, AO, AYT, EC, EL, GA, SB, etc. */
-				q++;  /* Skip both IAC and command byte */
-				in--; /* Discount from input count */
 				continue;
 			}
 		}
 
-		/* Handle line terminators first (before validation check) */
 		if (ch == '\n' || ch == '\r')
 		{
-			/* Set flag to skip LF after CR */
-			if (ch == '\r')
-				skip_next_lf = 1;
+			after_cr = ch == '\r';
+			*t->line_end = '\0';
+			clean_line(c, t->line, t->line_end == last);
 
-			*p = '\0';
-			in += clean_line(d, t->raw_input->cmd, p == pend);
+			if (*t->line)
+			{
+				send_line(c, t->line);
+			}
 
-			if (*t->raw_input->cmd)
-			{
-				save_command(d, t->raw_input->cmd);
-				p = t->raw_input_at = t->raw_input->cmd;
-			}
-			else
-			{
-				in--; /* Empty line */
-				p = t->raw_input->cmd;
-			}
-		}
-		/* Filter: reject invalid control characters using lookup table */
-		else if (!char_valid_table[ch] && !(ch >= 0x80 && mushconf.charset == CHARSET_UTF8))
-		{
-			in--; /* Discount rejected character */
-			continue;
+			t->line_end = t->line;
 		}
 		else if (ch == '\b' || ch == 0x7F)
 		{
-			/* Backspace/delete - echo and remove char */
-			char *end = p;
 			int width = 1;
 
-			p = remove_character(t->raw_input->cmd, p, &width);
-			in -= (end > p) ? (int)(end - p) + 1 : 2;
+			t->line_end = remove_character(t->line, t->line_end, &width);
 
 			for (int i = 0; i < width; i++)
 			{
-				queue_string(d, NULL, (ch == 0x7F) ? "\b \b" : " \b");
-			}
+				const char *echo = (ch == 0x7F) ? "\b \b" : " \b";
 
-			if (p < t->raw_input_at)
-				t->raw_input_at = p;
+				send_client(c, echo, strlen(echo));
+			}
 		}
-		else if (p < pend)
+		else if (!is_text(ch))
 		{
-			/* Add valid character to buffer */
-			*p++ = ch;
+			continue;
+		}
+		else if (t->line_end < last)
+		{
+			*t->line_end++ = (char)ch;
 		}
 		else
 		{
-			/* Buffer overflow - character lost */
-			in--;
-			lost++;
+			c->lost++;
 		}
 	}
 
-	/* Update buffer pointer and statistics */
-	if (in < 0)
-		in = 0;
-
-	if (p > t->raw_input->cmd)
-		t->raw_input_at = p;
-	else
+	/* Most clients send whole lines: keep no memory for them */
+	if (t->line_end == t->line)
 	{
-		XFREE(t->raw_input);
-		t->raw_input = NULL;
-		t->raw_input_at = NULL;
+		telnet_closed(c);
 	}
-
-	d->input_tot += got;
-	d->input_size += in;
-	d->input_lost += lost;
-
-	XFREE(buf);
-	mushstate.debug_cmd = cmdsave;
-	return true;
 }
 
-/**
- * @brief Write a text in the character set of a client
- *
- * @param d    Connection
- * @param text Text, released if it has to change
- * @return char* The same text, or a new one. The caller frees it
- */
-static char *telnet_encode(DESC *d, char *text)
+/** @brief Send a text of the game to a client, in its character set */
+static void telnet_text(CLIENT *c, const char *text)
 {
+	TELNET *t = (TELNET *)c->state;
+
+	/* Not before: without an answer of the game, a client must not think that it is in */
+	if (utf8_mode && !t->charset_offered)
+	{
+		t->charset_offered = true;
+		send_command(c, "\377\373\052", 3); /* IAC WILL CHARSET */
+	}
+
 	/* In the legacy mode, the bytes go as they are */
-	if (mushconf.charset != CHARSET_UTF8 || utf8_is_ascii(text))
+	if (!utf8_mode || utf8_is_ascii(text))
 	{
-		return text;
+		send_client(c, text, strlen(text));
+		return;
 	}
 
-	char *converted = XMALLOC(strlen(text) * 3 + 1, "converted");
+	char *converted = allocate(strlen(text) * 3 + 1);
 
-	utf8_to_client(text, (d->flags & DS_LATIN1) ? CLIENT_LATIN1 : (d->flags & DS_ASCII) ? CLIENT_ASCII : CLIENT_UTF8, converted);
-	XFREE(text);
-	return converted;
+	send_client(c, converted, utf8_to_client(text, t->charset, converted));
+	free(converted);
 }
 
-/** @brief Name of the character set of a client, once changed if there is a name */
-static const char *telnet_charset(DESC *d, const char *name)
+static void telnet_message(CLIENT *c, char type, const char *content)
 {
-	if (*name && !set_charset(d, name, strlen(name)))
+	TELNET *t = (TELNET *)c->state;
+
+	if (type == MESSAGE_CHARSET && *content >= '0' + CLIENT_UTF8 && *content <= '0' + CLIENT_ASCII)
 	{
-		return NULL;
+		t->charset = (CLIENT_CHARSET)(*content - '0');
+		t->charset_chosen = true;
 	}
-
-	return (d->flags & DS_LATIN1) ? "Latin-1" : (d->flags & DS_ASCII) ? "ASCII" : "UTF-8";
-}
-
-static void telnet_output(DESC *d, const char *data, size_t len)
-{
-	queue_raw(d, data, (int)len);
-}
-
-/** @brief Send a prompt, with the command GO AHEAD: some clients only show a line without end after it */
-static void telnet_prompt(DESC *d, const char *text)
-{
-	queue_write(d, text, (int)strlen(text));
-	queue_write(d, "\377\371", 2);
-}
-
-static void telnet_closed(DESC *d, int reason __attribute__((unused)))
-{
-	TELNET *t = (TELNET *)d->session_data;
-
-	if (t)
+	else if (type == MESSAGE_PROMPT)
 	{
-		XFREE(t->raw_input);
-		XFREE(t);
-		d->session_data = NULL;
+		/* GO AHEAD: some clients only show a line without end after it */
+		send_command(c, "\377\371", 2);
 	}
 }
 
-static const SESSION_HANDLER telnet_handler = {
-	.name = "Telnet",
+const PROTOCOL protocol = {
+	.state_size = sizeof(TELNET),
 	.input = telnet_input,
-	.output = telnet_output,
+	.text = telnet_text,
+	.message = telnet_message,
 	.closed = telnet_closed,
-	.encode = telnet_encode,
-	.prompt = telnet_prompt,
-	.charset = telnet_charset,
-	.terminal = true,
 };
-
-/** @brief Go on with a connection that a restart kept */
-void telnet_resume(DESC *d)
-{
-	d->handler = &telnet_handler;
-	d->session_data = XMALLOC(sizeof(TELNET), "telnet");
-}
-
-/**
- * @brief Accept a new client
- *
- * @param listener Socket of the port
- * @return DESC* Its connection, or NULL if it is refused, or after an error: then errno is not 0
- */
-DESC *telnet_accept(int listener)
-{
-	struct sockaddr_in address;
-	socklen_t size = sizeof(address);
-	int client = accept(listener, (struct sockaddr *)&address, &size);
-	TELNET *t = NULL;
-	DESC *d = NULL;
-
-	if (client < 0)
-	{
-		return NULL;
-	}
-
-	if (client >= FD_SETSIZE)
-	{
-		/* select() cannot watch it */
-		close(client);
-		errno = EMFILE;
-		return NULL;
-	}
-
-	t = XMALLOC(sizeof(TELNET), "telnet");
-	d = session_open_from(client, &address, &telnet_handler, t);
-
-	if (!d)
-	{
-		XFREE(t);
-		fcache_rawdump(client, FC_CONN_SITE);
-		shutdown(client, SHUT_RDWR);
-		close(client);
-		errno = 0;
-		return NULL;
-	}
-
-	offer_charset(d);
-	welcome_user(d);
-	return d;
-}

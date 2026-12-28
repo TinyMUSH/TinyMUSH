@@ -1093,6 +1093,32 @@ static size_t simplify(const char *text, size_t size, bool latin1, char *out)
 }
 
 /**
+ * @brief Find a character set by its name
+ *
+ * @param name Name
+ * @param size Length of this name
+ * @return int A CLIENT_CHARSET, or -1 if we do not know it
+ */
+int utf8_find_charset(const char *name, size_t size)
+{
+	static const struct
+	{
+		const char *name;
+		CLIENT_CHARSET charset;
+	} names[] = {{"UTF-8", CLIENT_UTF8}, {"UTF8", CLIENT_UTF8}, {"ISO-8859-1", CLIENT_LATIN1}, {"ISO_8859-1", CLIENT_LATIN1}, {"LATIN-1", CLIENT_LATIN1}, {"LATIN1", CLIENT_LATIN1}, {"WINDOWS-1252", CLIENT_LATIN1}, {"US-ASCII", CLIENT_ASCII}, {"ASCII", CLIENT_ASCII}};
+
+	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+	{
+		if (strlen(names[i].name) == size && !strncasecmp(names[i].name, name, size))
+		{
+			return (int)names[i].charset;
+		}
+	}
+
+	return -1;
+}
+
+/**
  * @brief Write a text for a client
  *
  * @param text    Text, with its colors
