@@ -665,6 +665,7 @@ typedef struct descriptor_data
     char *login_new_password; /*!< New password, NULL if none was hashed */
     char *login_new_hash;   /*!< Its hash */
     char *login_name;       /*!< Name typed with "cn" or "cnd": the next line is its password. NULL if there is none */
+    char *login_key;        /*!< Public key that proved this name with SSH: no password is needed. NULL if there is none */
     bool login_dark;        /*!< It was "cnd" */
     bool login_asked;       /*!< A connection program waits for the answer: see login() */
     int width;              /*!< Columns of the screen of the client, 0 if not known */

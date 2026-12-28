@@ -701,7 +701,10 @@ int check_connect(DESC *d, char *msg)
 	int aflags, alen, nplayers, reason;
 	DESC *d2;
 	char *p, *lname, *pname;
-	bool asked = d->login_name != NULL;
+	/* The key is checked again now: it could be removed since */
+	char *key = d->login_key;
+	bool asked = d->login_name != NULL && !key;
+	d->login_key = NULL;
 	cmdsave = mushstate.debug_cmd;
 	mushstate.debug_cmd = (char *)"< check_connect >";
 	/*
@@ -714,7 +717,7 @@ int check_connect(DESC *d, char *msg)
 		session_hide(d, false);
 	}
 
-	if (asked ? !msg[strspn(msg, " \t")] : is_hidden_login(msg) && ask_password(d, msg))
+	if (asked ? !msg[strspn(msg, " \t")] : !key && is_hidden_login(msg) && ask_password(d, msg))
 	{
 		if (asked)
 		{
@@ -736,12 +739,15 @@ int check_connect(DESC *d, char *msg)
 	password = XMALLOC(LBUF_SIZE, "password");
 	/* A guest needs no password */
 	read_login(d, (d->login_name && !asked) ? "" : msg, command, user, password);
+	bool by_key = key != NULL;
+	dbref owner = by_key ? find_ssh_key(user, key) : NOTHING;
+	XFREE(key);
 	XFREE(d->login_name);
 	d->login_name = NULL;
 
 	if (!strncmp(command, "co", 2) || !strncmp(command, "cd", 2))
 	{
-		if ((string_prefix(user, mushconf.guest_basename)) && Good_obj(mushconf.guest_char) && (mushconf.control_flags & CF_LOGIN))
+		if (!by_key && (string_prefix(user, mushconf.guest_basename)) && Good_obj(mushconf.guest_char) && (mushconf.control_flags & CF_LOGIN))
 		{
 			if ((p = make_guest(d)) == NULL)
 			{
@@ -778,7 +784,12 @@ int check_connect(DESC *d, char *msg)
 
 		char login_addr[INET_ADDRSTRLEN];
 		inet_ntop(AF_INET, &(d->address).sin_addr, login_addr, sizeof(login_addr));
-		player = connect_player(user, password, d->addr, d->username, login_addr);
+		player = by_key ? owner : connect_player(user, password, d->addr, d->username, login_addr);
+
+		if (by_key && player != NOTHING)
+		{
+			log_in_player(player, login_addr);
+		}
 
 		if (player == NOTHING)
 		{

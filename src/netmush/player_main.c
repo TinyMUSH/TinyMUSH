@@ -758,6 +758,11 @@ void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpas
             atr_add_raw(player, A_PASS, new_hash);
             XFREE(new_hash);
             notify(player, "Password changed.");
+
+            if (count_ssh_keys(player))
+            {
+                notify(player, "Your SSH keys still open your character: \"@sshkey\" shows them.");
+            }
         }
         else
         {

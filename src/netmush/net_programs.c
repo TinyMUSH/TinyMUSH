@@ -163,6 +163,30 @@ static void read_line(DESC *d, char *line)
 		}
 		break;
 
+	case LINE_KEY:
+		if (d->login_asked && line[1])
+		{
+			bool found = find_ssh_key(d->login_name, line + 2) != NOTHING;
+
+			if (found && line[1] == '1')
+			{
+				/* The login is a command, as with a password */
+				XFREE(d->login_key);
+				d->login_key = XSTRDUP(line + 2, "d->login_key");
+				d->input_size++;
+				d->input_tot++;
+				save_command(d, "");
+				break;
+			}
+
+			/* A client tries all its keys: this is no error */
+			XFREE(d->login_name);
+			d->login_name = NULL;
+			d->login_asked = false;
+			d->handler->login(d, found);
+		}
+		break;
+
 	case LINE_WELCOME:
 		if (d->handler->login && !(d->flags & DS_CONNECTED))
 		{

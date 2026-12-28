@@ -1128,7 +1128,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Command: @newpassword <player>[=<newpassword>]
   Gives <player> the new password <newpassword>.  If <newpassword> is not
   specified, the player is given a null password.  If logged in, the player
-  is notified that his password has been changed.
+  is notified that his password has been changed. The SSH keys of the player
+  are removed:
+  somebody who had the old password could have added one.
   See also: @password.
 
 & @pcreate
@@ -4062,7 +4064,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   there is no SSH. The installation must have the program mush-ssh.
 
   'ssh -p <port> Name@game' logs in as this player, with the password of the
-  game. The names guest and new lead to the login screen.
+  game, or with a public key: see '@sshkey'. The names guest and new lead to
+  the login screen.
 
   The key of the server is in the file ssh_host_key of the directory of the
   database. The game makes it at the first start, and writes its fingerprint in

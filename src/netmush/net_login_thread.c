@@ -496,7 +496,7 @@ static void read_login_command(DESC *d, const char *command)
 }
 
 /**
- * @brief Find the passwords of a "@password" command
+ * @brief Find the passwords of a "@password" command, or the one of "@sshkey/add"
  */
 static void read_password_command(DESC *d, const char *command)
 {
@@ -525,10 +525,20 @@ static void read_password_command(DESC *d, const char *command)
 	if (*text)
 	{
 		*text++ = '\0';
+		/* "@sshkey/add <password>=<key>" */
+		char *option = strchr(line, '/');
+
+		if (option && !strncmp(option, "/a", 2))
+		{
+			*option = '\0';
+		}
+
 		entry = (CMDENT *)hashfind(line, &mushstate.command_htab);
 	}
 
-	if (entry && !(entry->callseq & CS_ADDED) && entry->info.handler == (void (*)())do_password)
+	bool adds_key = entry && entry->info.handler == (void (*)())do_sshkey;
+
+	if (entry && !(entry->callseq & CS_ADDED) && (entry->info.handler == (void (*)())do_password || adds_key))
 	{
 		while (isspace((unsigned char)*text))
 		{
@@ -539,9 +549,9 @@ static void read_password_command(DESC *d, const char *command)
 		first = parse_to(&text, '=', EV_STRIP_TS);
 		second = text ? parse_to(&text, '\0', EV_STRIP_LS | EV_STRIP_TS | EV_TOP) : NULL;
 
-		if (first && second && !strpbrk(first, "%\\[]{}()\"") && ok_password(second, NOTHING))
+		if (first && second && !strpbrk(first, "%\\[]{}()\"") && (adds_key || ok_password(second, NOTHING)))
 		{
-			send_request(d, d->player, first, second);
+			send_request(d, d->player, first, adds_key ? NULL : second);
 		}
 	}
 
@@ -563,7 +573,8 @@ bool login_must_wait(DESC *d, const char *command)
 		return true;
 	}
 
-	if (!started || d->login_ready)
+	/* With a key, there is no password */
+	if (!started || d->login_ready || d->login_key)
 	{
 		return false;
 	}

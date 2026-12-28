@@ -26,7 +26,7 @@
 #pragma once
 
 /** Change it with the messages. The game gives it to the program, which stops if it has another one */
-#define MESSAGES_VERSION "3"
+#define MESSAGES_VERSION "4"
 
 /* Descriptors that a program inherits */
 #define CONTROL_DESCRIPTOR 3
@@ -48,6 +48,7 @@
 #define LINE_TERMINAL 'T' /*!< "colors name": sum of the TERMINAL_ values, and name of the client, in TERMINAL_NAME_CHARACTERS */
 #define LINE_LOGIN 'N'	  /*!< Name of the player that this client wants, before LINE_PASSWORD. For a program that has its own login */
 #define LINE_PASSWORD 'P' /*!< Its password. The game answers with MESSAGE_LOGIN */
+#define LINE_KEY 'K'	  /*!< "0key" to know if this public key in base64 is one of the player, or "1key" to log in: the client has its private key. Also after LINE_LOGIN, with the same answer */
 #define LINE_WELCOME 'W'  /*!< This client wants the login screen: such a program does not get it before */
 #define LINE_LOG 'G'	 /*!< Text for the log */
 
@@ -56,7 +57,7 @@
 #define MESSAGE_CHARSET 'C' /*!< Number of the character set that the player chose */
 #define MESSAGE_PROMPT 'P'	/*!< The text before waits for an answer on the same line */
 #define MESSAGE_HIDE 'H'	/*!< "1": do not show the next line typed, a password, and send it even if it is empty. "0": show what is typed again */
-#define MESSAGE_LOGIN 'A'	/*!< Answer to LINE_PASSWORD: "1" or "0" */
+#define MESSAGE_LOGIN 'A'	/*!< Answer to LINE_PASSWORD or LINE_KEY: "1" or "0" */
 
 /* What a client can do: the values of the Mud Terminal Type Standard (MTTS) */
 #define TERMINAL_ANSI 1
