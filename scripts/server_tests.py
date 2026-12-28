@@ -54,6 +54,7 @@ Tests:
     utf8input    what players type in UTF-8 or Latin-1, names, passwords, flatfiles
     utf8api      characters outside of ASCII in the api module
     visitors     short lines and Telnet options without end, before login
+    latealarm    the timer of a game where nobody types
     manyarrivals 100 connections while the server is busy
     slowdns      many connections while the DNS does not answer
     smalldefects names in let(), destroyed rooms, names of signals
@@ -3731,6 +3732,43 @@ def test_signal_in_log(new_server, checks):
         client.close()
         server.kill()
         os.close(reader)
+
+
+def test_late_alarm(new_server, checks):
+    """The alarm of each second can come just before the game waits for the network: it must not sleep then."""
+    server = new_server("alarm", start=False)
+    source, library = (os.path.join(server.dir, name) for name in ("select.c", "select.so"))
+    write_file(source, """
+        #define _GNU_SOURCE
+        #include <dlfcn.h>
+        #include <sys/select.h>
+        #include <unistd.h>
+        int select(int count, fd_set *in, fd_set *out, fd_set *err, struct timeval *timeout)
+        {
+            int (*real)(int, fd_set *, fd_set *, fd_set *, struct timeval *) = dlsym(RTLD_NEXT, "select");
+            if (count > 0 && timeout && timeout->tv_sec > 0)
+            {
+                struct timeval now = {0, 0};
+                fd_set copy_in = *in, copy_out = *out;
+                if (real(count, &copy_in, &copy_out, NULL, &now) == 0) pause();
+            }
+            return real(count, in, out, err, timeout);
+        }""")
+    compiler = shutil.which("cc") or shutil.which("gcc")
+
+    if not compiler or not sys.platform.startswith("linux"):
+        return
+
+    subprocess.run([compiler, "-shared", "-fPIC", "-o", library, source, "-ldl"], check=True)
+    write_file(server.config, read_file(server.config) + "\nidle_interval 1\n")
+    server.env = {"LD_PRELOAD": library, "ASAN_OPTIONS": f"detect_leaks=0:verify_asan_link_order=0:log_path={server.dir}/asan"}
+    server.start()
+    client = god(server)
+    client.run("@pcreate Joe=Same12-pass")
+    client.run("@timeout *Joe=1")
+    joe = Client(server, ("Joe", "Same12-pass"))
+    checks.check("a game where nobody types", b"Inactivity" in (closed_after(joe) or b""))
+    server.stop()
 
 
 def test_many_arrivals(new_server, checks):
@@ -10164,6 +10202,7 @@ TESTS = {
     "slowdns": test_slow_dns,
     "logins": test_logins,
     "visitors": test_visitors,
+    "latealarm": test_late_alarm,
     "manyarrivals": test_many_arrivals,
     "lockorigin": test_lock_origin,
     "readyentries": test_ready_entries,

@@ -186,6 +186,13 @@ void bsd_main_event_loop(int port)
 		/* any queued robot commands waiting? */
 		timeout.tv_sec = cque_que_next();
 		timeout.tv_usec = 0;
+
+		/* The alarm of dispatch() normally ends the wait. If it came just before, nothing else would */
+		if (timeout.tv_sec > 1)
+		{
+			timeout.tv_sec = 1;
+		}
+
 		FD_ZERO(&input_set);
 		FD_ZERO(&output_set);
 
