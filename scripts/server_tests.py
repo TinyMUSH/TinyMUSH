@@ -2075,6 +2075,36 @@ def test_raw_memory(new_server, checks):
     checks.check("the sizes add up", abs(found - float(size) * units[unit]) < 0.02 * found, f"{found} {size}{unit}")
 
 
+def test_character_cuts(new_server, checks):
+    """A text too long for its buffer never ends in the middle of a character."""
+    server = new_server("cuts", start=False)
+    texts = {"accent": "é", "wide": "日", "emoji": "😀", "joined": "👩\u200d🚀"}
+    write_file(os.path.join(server.dir, "docs", "news.txt"), "".join(f"& {name}\n{text.encode().decode('latin-1')}\n" for name, text in texts.items()))
+    index = os.path.join(server.dir, "docs", "news.indx")
+
+    if os.path.exists(index):
+        os.remove(index)
+
+    server.start()
+    client = god(server)
+
+    for name, text in texts.items():
+        for start in range(max(4, len(text.encode()))):
+            copied = f"[repeat(x,{start})][repeat(helptext(news,{name}),16000)]"
+            found = client.run(f"think {copied}").encode("latin-1").split(b"\r\n")[0]
+            characters = found[start:].decode("utf-8", "replace")
+            whole = characters.count(text) * len(text) == len(characters)
+            checks.check(f"{name} after {start} letters", len(found) > 16300 and whole, f"{len(found)} {found[-12:]}")
+
+            # secure() copies byte by byte: the codes are whole, but not always the character that they make
+            found = client.run(f"think [repeat(x,{start + 20})][secure(repeat(helptext(news,{name}),16000))]").encode("latin-1").split(b"\r\n")[0]
+            characters = found.decode("utf-8", "replace")
+            checks.check(f"{name} after {start} letters, by bytes", len(found) > 16300 and "\ufffd" not in characters, f"{len(found)} {found[-12:]}")
+
+    client.close()
+    server.stop()
+
+
 def test_signal_in_log(new_server, checks):
     """A crash while the server writes a line of its log: the log still names the signal."""
     for name, action in (("SIGSEGV", "exit"), ("SIGBUS", "default"), ("SIGABRT", "exit")):
@@ -8633,6 +8663,7 @@ TESTS = {
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
     "signalinlog": test_signal_in_log,
+    "charactercuts": test_character_cuts,
     "wholecommands": test_whole_commands,
     "commandanswers": test_command_answers,
     "channeladmin": test_channel_admin,

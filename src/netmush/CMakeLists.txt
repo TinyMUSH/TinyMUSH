@@ -18,7 +18,7 @@ set(NETMUSH_SOURCES
     core_prototypes.h conf_prototypes.h net_prototypes.h ansi_prototypes.h
     db_prototypes.h object_prototypes.h player_prototypes.h eval_prototypes.h
     functions_prototypes.h queue_prototypes.h command_prototypes.h cmd_prototypes.h
-    core_alloc.c core_backup.c core_dump.c core_hashtable.c core_log.c core_main.c core_module_api.c
+    core_alloc.c core_backup.c core_characters.c core_dump.c core_hashtable.c core_log.c core_main.c core_module_api.c
     core_object_lists.c core_signals.c core_strings.c core_text_cache.c core_timer.c core_version.c
     core_wildcard.c
     conf_core.c conf_directives.c conf_file.c conf_modules.c conf_nametabs.c
@@ -85,6 +85,23 @@ else()
     find_library(PCRE_LIBRARY pcre2-8 REQUIRED)
 endif()
 
+# Limits, widths and case of the characters
+find_path(UTF8PROC_INCLUDE_DIR utf8proc.h PATHS /opt/homebrew/include /usr/local/include /opt/local/include)
+find_library(UTF8PROC_LIBRARY utf8proc HINTS ${UTF8PROC_INCLUDE_DIR}/../lib)
+
+if(NOT UTF8PROC_INCLUDE_DIR OR NOT UTF8PROC_LIBRARY)
+    message(FATAL_ERROR "utf8proc is missing: apt install libutf8proc-dev, or brew install utf8proc")
+endif()
+
+file(STRINGS ${UTF8PROC_INCLUDE_DIR}/utf8proc.h UTF8PROC_VERSION REGEX "^#define UTF8PROC_VERSION_(MAJOR|MINOR) ")
+string(REGEX REPLACE "^[^0-9]*8[^0-9]*([0-9]+);[^0-9]*8[^0-9]*([0-9]+)$" "\\1.\\2" UTF8PROC_VERSION "${UTF8PROC_VERSION}")
+
+if(UTF8PROC_VERSION VERSION_LESS 2.9)
+    message(FATAL_ERROR "utf8proc ${UTF8PROC_VERSION} is too old: 2.9 or newer is needed")
+endif()
+
+target_include_directories(netmush PRIVATE ${UTF8PROC_INCLUDE_DIR})
+
 find_library(DL_LIBRARY dl REQUIRED)
 
 # Backend-specific libraries
@@ -135,7 +152,7 @@ unset(CMAKE_REQUIRED_LIBRARIES)
 unset(CMAKE_REQUIRED_DEFINITIONS)
 
 # Link libraries based on backend
-set(NETMUSH_LIBRARIES ${CRYPT_LIBRARY} ${C_LIBRARY} ${MATH_LIBRARY} ${NSL_LIBRARY} ${PCRE_LIBRARY} ${RESOLV_LIBRARY} ${DL_LIBRARY})
+set(NETMUSH_LIBRARIES ${CRYPT_LIBRARY} ${C_LIBRARY} ${MATH_LIBRARY} ${NSL_LIBRARY} ${PCRE_LIBRARY} ${UTF8PROC_LIBRARY} ${RESOLV_LIBRARY} ${DL_LIBRARY})
 
 if(USE_LMDB)
     list(APPEND NETMUSH_LIBRARIES ${LMDB_LIBRARY})

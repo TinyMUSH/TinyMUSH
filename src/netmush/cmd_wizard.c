@@ -714,7 +714,7 @@ void do_motd(dbref player, dbref cause, int key, char *message)
 	if (msg_len >= GBUF_SIZE)
 	{
 		/* Message is too long - truncate at GBUF_SIZE-1 boundary */
-		message[GBUF_SIZE - 1] = '\0';
+		message[utf8_cut(message, GBUF_SIZE - 1)] = '\0';
 	}
 
 	switch (key)

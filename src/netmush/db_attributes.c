@@ -89,7 +89,7 @@ static int copy_text(char *dest, const char *text)
 
     if (len >= LBUF_SIZE)
     {
-        len = LBUF_SIZE - 1;
+        len = utf8_cut(text, LBUF_SIZE - 1);
     }
 
     XMEMCPY(dest, text, len);

@@ -80,12 +80,12 @@ Install required dependencies:
 
 **Ubuntu/Debian:**
 ```bash
-apt install build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev git
+apt install build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev git
 ```
 
 **macOS:**
 ```bash
-brew install cmake lmdb gdbm pcre2 libxcrypt git
+brew install cmake lmdb gdbm pcre2 utf8proc libxcrypt git
 ```
 
 **Optional but recommended:**
@@ -143,7 +143,7 @@ These tests run on copies of the `game` directory, which is not modified.
 
 The regression tests use the [api module](src/modules/api/README.md), and take a few seconds. Add `--telnet` to run them through Telnet, like a player: this takes several minutes, and needs `telnetlib3`: `python3 -m venv venv`, then `source venv/bin/activate` and `pip install -r scripts/requirements.txt`.
 
-`scripts/install_test.sh` checks the personal installation, and `scripts/system_install_test.py` the system one. Both build in a temporary directory.
+`scripts/characters_test.py build` checks the functions on UTF-8 characters. `scripts/install_test.sh` checks the personal installation, and `scripts/system_install_test.py` the system one. Both build in a temporary directory.
 
 ### Checks on GitHub
 

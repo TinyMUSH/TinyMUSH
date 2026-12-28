@@ -145,6 +145,15 @@ extern dbref olist_next(void);
 extern void bsd_signal_enable(void);
 extern void bsd_signal_log(const char *signame);
 
+/* core_characters.c */
+extern size_t utf8_size(const char *text);
+extern size_t utf8_count(const char *text);
+extern int utf8_width(const char *text, size_t size);
+extern size_t utf8_cut(const char *text, size_t size);
+extern size_t utf8_unfinished(const char *text, const char *end);
+extern size_t utf8_change_case(const char **text, bool upper, char *out);
+extern int utf8_strcasecmp(const char *text1, const char *text2);
+
 /* core_strings.c */
 extern const char *skip_whitespace(const char *pBuf);
 extern const char *safe_strerror(int errnum);
