@@ -1,7 +1,7 @@
 /**
  * @file telnet.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief mush-telnet: lines, options and character sets of the Telnet clients
+ * @brief netmush-telnet: lines, options and character sets of the Telnet clients
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.

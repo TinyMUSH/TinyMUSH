@@ -4061,7 +4061,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & ssh_port
   Config parameter: ssh_port <port>.  Default: 0
   Specifies the port on which the game accepts SSH, which is encrypted. With 0,
-  there is no SSH. The installation must have the program mush-ssh.
+  there is no SSH. The installation must have the program netmush-ssh.
 
   'ssh -p <port> Name@game' logs in as this player, with the password of the
   game, or with a public key: see '@sshkey'. The names guest and new lead to

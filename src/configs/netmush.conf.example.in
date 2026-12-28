@@ -29,7 +29,7 @@ module		comsys
 # -- Other basic defaults
 #
 port		6250
-# -- Port for SSH, if the installation has the program mush-ssh: see INSTALL.md.
+# -- Port for SSH, if the installation has the program netmush-ssh: see INSTALL.md.
 #    Without this line, the players only have Telnet, which is not encrypted.
 # ssh_port	6222
 mush_shortname	netmush

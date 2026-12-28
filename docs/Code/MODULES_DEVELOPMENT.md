@@ -322,7 +322,7 @@ The server calls `ready()` each time `fd` can be read. It makes the descriptor n
 
 ### Sessions
 
-A session is a connection of the game. Those of the players come from a program apart, `mush-telnet`, through `net_programs.c`. A module can add another protocol. Logins, permissions, quotas, idle timeout, `WHO` and `@boot` are the same for all. The protocol only decides how to read the input and send the output:
+A session is a connection of the game. Those of the players come from a program apart, `netmush-telnet`, through `net_programs.c`. A module can add another protocol. Logins, permissions, quotas, idle timeout, `WHO` and `@boot` are the same for all. The protocol only decides how to read the input and send the output:
 
 ```c
 DESC *session_open(int fd, const char *addr, const SESSION_HANDLER *handler, void *data);

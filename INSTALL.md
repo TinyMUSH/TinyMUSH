@@ -92,7 +92,7 @@ sudo cmake --install build-system
 
 | Directory | Content |
 |---|---|
-| `/usr/local/bin` | `netmush`, `mush-telnet`, `mush-ssh` and `tinymush-create` |
+| `/usr/local/bin` | `netmush`, `netmush-telnet`, `netmush-ssh` and `tinymush-create` |
 | `/usr/local/lib/tinymush/modules` | Modules. Some systems have another name for `lib`, such as `lib64` |
 | `/usr/local/share/tinymush` | Texts, templates of the configuration, converters |
 | `/usr/local/lib/systemd/system` | The service `tinymush@.service` |
@@ -247,7 +247,7 @@ ss -tln | grep 6250
 tail -f game/logs/netmush.log
 ```
 
-`netmush` is the game. It starts `mush-telnet`, which carries the connections of the players, and `mush-ssh` if the game accepts SSH. They stop with it: never start or stop them yourself.
+`netmush` is the game. It starts `netmush-telnet`, which carries the connections of the players, and `netmush-ssh` if the game accepts SSH. They stop with it: never start or stop them yourself.
 
 ## Initial Setup
 
@@ -262,7 +262,7 @@ After first start:
 
 With Telnet, everybody on the way can read the passwords and the rest. SSH encrypts them, and most computers have a client. To accept it:
 
-1. Install `libssh` ([prerequisites](#prerequisites)) before you build. CMake then says `SSH: mush-ssh`, and the installation has the program `mush-ssh`.
+1. Install `libssh` ([prerequisites](#prerequisites)) before you build. CMake then says `SSH: netmush-ssh`, and the installation has the program `netmush-ssh`.
 2. Give it a port in `configs/netmush.conf`, for example `ssh_port 6222`, then `@restart`.
 3. Open this port in your firewall.
 
@@ -398,7 +398,7 @@ TinyMUSH/
 ├── game/                   Installed game directory
 ├── src/
 │   ├── netmush/           Core server sources
-│   ├── connections/       Programs for the connections: mush-telnet, mush-ssh
+│   ├── connections/       Programs for the connections: netmush-telnet, netmush-ssh
 │   ├── modules/           Loadable modules
 │   │   ├── mail/          Mail system module
 │   │   ├── comsys/        Communication channels
@@ -422,8 +422,8 @@ TinyMUSH/
 ```
 game/
 ├── netmush                 Server executable
-├── mush-telnet             Connections of the players: the server starts it
-├── mush-ssh                The same for SSH, if libssh was there
+├── netmush-telnet          Connections of the players: the server starts it
+├── netmush-ssh             The same for SSH, if libssh was there
 ├── netmush.pid             Process ID file
 ├── backups/                Database backups
 ├── configs/                Configuration files

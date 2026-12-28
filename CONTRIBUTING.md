@@ -178,7 +178,7 @@ The code is C17. It compiles without a new warning.
   | `command_` | how commands work: parsing, permissions, hooks, `@list` |
   | `cmd_` | the commands themselves: `cmd_look.c` |
 
-  `src/connections/` has the programs that carry the connections of the players: `connection.c` is common to all, `telnet.c` makes `mush-telnet`, and `ssh.c` makes `mush-ssh`. They only share the functions of the characters with the server. `messages.h` describes what they say to each other: change `MESSAGES_VERSION` with it.
+  `src/connections/` has the programs that carry the connections of the players: `connection.c` is common to all, `telnet.c` makes `netmush-telnet`, and `ssh.c` makes `netmush-ssh`. They only share the functions of the characters with the server. `messages.h` describes what they say to each other: change `MESSAGES_VERSION` with it.
 
 - Use `snake_case` for functions and variables, `UPPER_CASE` for macros. The functions of commands start with `do_`, those of softcode functions with `fun_`.
 - Declare the public functions in the header of their group, such as `cmd_prototypes.h` for `cmd_look.c`, under the name of the file. `prototypes.h` includes all these headers: the `.c` files and the modules only need this one. Declare the global variables in `externs.h`, the types in `typedefs.h`, the constants in `constants.h` and the macros in `macros.h`. Make everything else `static`.

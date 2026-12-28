@@ -39,7 +39,7 @@ Tests:
     signalinlog  a crash while the server writes its log
     logins       many wrong passwords, order of the commands during a login
     addressrestart  rules of the sites, after @restart
-    connectionprogram  mush-telnet: restarts, crashes, new version, stops
+    connectionprogram  netmush-telnet: restarts, crashes, new version, stops
     telnetoptions  size and name of the clients, end of the prompts
     hiddenlogin  cn and cnd, passwords that nobody shows
     ssh          logins with ssh, line editor, restarts, nothing else than the game
@@ -2151,7 +2151,7 @@ def test_address_restart(new_server, checks):
     checks.check("stopped", wait_for(lambda: not is_running(pid)))
 
 
-def connection_program(server, name="mush-telnet"):
+def connection_program(server, name="netmush-telnet"):
     """Process number of a program that carries the connections of this server, or 0."""
     path = os.path.join(os.path.realpath(server.dir), name)
 
@@ -2468,7 +2468,7 @@ def ssh_server(new_server, config=""):
     """A server with SSH, or None if this computer cannot test it."""
     server = new_server("main", start=False)
 
-    if not os.path.exists(os.path.join(server.dir, "mush-ssh")) or not shutil.which("ssh"):
+    if not os.path.exists(os.path.join(server.dir, "netmush-ssh")) or not shutil.which("ssh"):
         return None
 
     write_file(server.config, read_file(server.config) + f"\nssh_port {server.port + SSH_PORT}\ncommand_quota_max 100000\n{config}\n")
@@ -2483,7 +2483,7 @@ def test_ssh(new_server, checks):
     server = ssh_server(new_server, "retry_limit 3\nname_spaces yes\nlog keyboard_commands")
 
     if not server:
-        checks.check("skipped: no mush-ssh, or no ssh", True)
+        checks.check("skipped: no netmush-ssh, or no ssh", True)
         return
 
     key = os.path.join(server.dir, "db", "ssh_host_key")
@@ -2616,20 +2616,20 @@ def test_ssh(new_server, checks):
     guest.sock.sendall(secret[:4].encode())
     joe.sock.sendall(b"think a")
     time.sleep(0.3)
-    program = connection_program(server, "mush-ssh")
+    program = connection_program(server, "netmush-ssh")
     wizard.send("@restart")
     wizard.read_until(b"Restart finished.")
     guest.send(secret[4:])
     says(guest, "think [name(me)]", "Joe Bob", "@restart while a password is typed")
     joe.send("b [width(me)] [last(terminfo(me))]")
     joe.read_until(b"\r\nab 99 ssh\r\n")
-    checks.check("@restart keeps the program", program and connection_program(server, "mush-ssh") == program)
+    checks.check("@restart keeps the program", program and connection_program(server, "netmush-ssh") == program)
     guest.close()
 
     # Without its program, SSH comes back, and Telnet does not see it
     os.kill(program, signal.SIGKILL)
     joe.end()
-    checks.check("killed: started again", wait_for(lambda: connection_program(server, "mush-ssh") not in (0, program)))
+    checks.check("killed: started again", wait_for(lambda: connection_program(server, "netmush-ssh") not in (0, program)))
     checks.check("killed: Telnet players stay", "here" in wizard.run("think here"))
     client = SSHClient(server, "Joe", secret)
     says(client, "think [name(me)]", "Joe", "killed: login")
@@ -2642,7 +2642,7 @@ def test_ssh(new_server, checks):
     wizard.send("@shutdown")
     found, code = client.end()
     checks.check("@shutdown", b"Going down" in found or b"Disconnected" in found, repr((found, code)))
-    checks.check("the program stops", wait_for(lambda: not connection_program(server, "mush-ssh")))
+    checks.check("the program stops", wait_for(lambda: not connection_program(server, "netmush-ssh")))
     text = "".join(read_file(os.path.join(logs, name)) for name in os.listdir(logs))
     checks.check("no password in the log", secret not in text and wrong not in text and secret[:4] not in text, str([line for line in text.split("\n") if "passe" in line][:3]))
 
@@ -2653,7 +2653,7 @@ def test_ssh_keys(new_server, checks):
     server = ssh_server(new_server, "retry_limit 3\nlog keyboard_commands\nlog all_commands")
 
     if not server or not shutil.which("ssh-keygen"):
-        checks.check("skipped: no mush-ssh, or no ssh", True)
+        checks.check("skipped: no netmush-ssh, or no ssh", True)
         return
 
     keys, lines = {}, {}
@@ -2769,7 +2769,7 @@ def test_ssh_whole_lines(new_server, checks):
     server = ssh_server(new_server, "output_block_size 128\noutput_limit 2000000")
 
     if not server:
-        checks.check("skipped: no mush-ssh, or no ssh", True)
+        checks.check("skipped: no netmush-ssh, or no ssh", True)
         return
 
     wizard = god(server)
@@ -2796,7 +2796,7 @@ def test_ssh_port(new_server, checks):
     server = ssh_server(new_server)
 
     if not server:
-        checks.check("skipped: no mush-ssh, or no ssh", True)
+        checks.check("skipped: no netmush-ssh, or no ssh", True)
         return
 
     log = os.path.join(server.dir, "logs", "netmush.log")
@@ -2827,7 +2827,7 @@ def test_ssh_port(new_server, checks):
     checks.check("old port closed", wait_for(lambda: not answers(first)))
     checks.check("its players leave", guest.end()[1] is not None)
     restart(config.replace(f"ssh_port {first}", ""))
-    checks.check("no port, no program", wait_for(lambda: not answers(second) and not connection_program(server, "mush-ssh")))
+    checks.check("no port, no program", wait_for(lambda: not answers(second) and not connection_program(server, "netmush-ssh")))
     checks.check("a port in use", server.port)
     restart(config.replace(f"ssh_port {first}", f"ssh_port {server.port}"))
     checks.check("a port in use: the game goes on", "here" in wizard.run("think here") and f"Cannot open port {server.port} for SSH" in read_file(log))
@@ -2851,7 +2851,7 @@ def test_ssh_port(new_server, checks):
         sock.close()
 
     # A key that cannot be read
-    program = connection_program(server, "mush-ssh")
+    program = connection_program(server, "netmush-ssh")
     write_file(os.path.join(server.dir, "db", "ssh_host_key"), "nothing\n")
     os.kill(program, signal.SIGKILL)
     checks.check("wrong key: in the log", wait_for(lambda: "Cannot read the key of the server" in read_file(log)))
@@ -2859,7 +2859,7 @@ def test_ssh_port(new_server, checks):
 
 
 def test_connection_program(new_server, checks):
-    """mush-telnet, which the game starts: neither one must stay without the other."""
+    """netmush-telnet, which the game starts: neither one must stay without the other."""
     server = new_server("main")
     log = os.path.join(server.dir, "logs", "netmush.log")
     client, program = god(server), connection_program(server)
@@ -2906,12 +2906,12 @@ def test_connection_program(new_server, checks):
         checks.check(f"program killed {number}: started again", wait_for(lambda old=old: connection_program(server) not in (0, old)))
         checks.check(f"program killed {number}: login", can_login(server, "#1", GOD_PASSWORD))
 
-    waits = [int(n) for n in re.findall(r"mush-telnet stopped. It starts again in (\d+) seconds", read_file(log))]
+    waits = [int(n) for n in re.findall(r"netmush-telnet stopped. It starts again in (\d+) seconds", read_file(log))]
     checks.check("it waits longer each time", waits == [1, 2], str(waits))
     checks.check("the game did not stop", server.pid() == game)
 
     # An upgrade: the program that runs is not the installed one anymore
-    path = os.path.join(server.dir, "mush-telnet")
+    path = os.path.join(server.dir, "netmush-telnet")
     shutil.copy(path, path + ".new")
     os.replace(path + ".new", path)
     client, old = god(server), connection_program(server)
@@ -2990,7 +2990,7 @@ def test_slow_client(new_server, checks):
 def test_program_messages(new_server, checks):
     """Random messages: a game that talks to a wrong program, and a program that talks to a wrong game."""
     server = new_server("main", start=False)
-    path = os.path.join(server.dir, "mush-telnet")
+    path = os.path.join(server.dir, "netmush-telnet")
     rng = random.Random(8)
 
     # The game: a program in Python takes the place of the real one
@@ -3029,13 +3029,13 @@ if rng.random() < 2:
     control.send(b"short")
 """)
     os.chmod(path, 0o755)
-    ssh = os.path.join(server.dir, "mush-ssh")
+    ssh = os.path.join(server.dir, "netmush-ssh")
     real = os.path.exists(ssh) and os.rename(ssh, ssh + ".real") is None
     shutil.copy(path, ssh)  # The same messages, from a program that asks for logins
     write_file(server.config, read_file(server.config) + f"\ncommand_quota_max 100000\nssh_port {server.port + SSH_PORT}\n")
     server.launch()
     log = os.path.join(server.dir, "logs", "netmush.log")
-    stopped = wait_for(lambda: server.process.poll() is not None or os.path.exists(log) and all(f"{name} stopped" in read_file(log) for name in ("mush-telnet", "mush-ssh")), 40)
+    stopped = wait_for(lambda: server.process.poll() is not None or os.path.exists(log) and all(f"{name} stopped" in read_file(log) for name in ("netmush-telnet", "netmush-ssh")), 40)
     checks.check("the game survives", stopped and server.process.poll() is None)
     os.remove(path)
     os.rename(path + ".real", path)
@@ -5715,7 +5715,7 @@ def test_program_in_path(new_server, checks):
     programs = os.path.join(server.dir, "bin")
     os.mkdir(programs)
 
-    for program in ("netmush", "mush-telnet"):
+    for program in ("netmush", "netmush-telnet"):
         os.rename(os.path.join(server.dir, program), os.path.join(programs, program))
 
     env = dict(os.environ, PATH=f"/nonexistent:{programs}:{os.environ['PATH']}", ASAN_OPTIONS="detect_leaks=0")

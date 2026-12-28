@@ -65,8 +65,8 @@ enum
 static const SESSION_HANDLER telnet_handler, ssh_handler;
 
 static PROGRAM programs[PROGRAMS] = {
-	{.name = "mush-telnet", .handler = &telnet_handler, .listener = -1, .control = -1},
-	{.name = "mush-ssh", .handler = &ssh_handler, .listener = -1, .control = -1},
+	{.name = "netmush-telnet", .handler = &telnet_handler, .listener = -1, .control = -1},
+	{.name = "netmush-ssh", .handler = &ssh_handler, .listener = -1, .control = -1},
 };
 
 /** @brief State of a session: what was read of a line that is not complete, or NULL */
