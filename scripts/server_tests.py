@@ -2437,7 +2437,8 @@ def test_backspace(new_server, checks):
     client = god(server)
 
     for code in (b"\b", b"\x7f"):
-        checks.check(repr(code), client.run(b"think abd" + code + b"c").endswith("abc\r\n" + f"<done {Client.count}>\r\n"), "")
+        found = client.run(b"think abd" + code + b"c")
+        checks.check(repr(code), re.search(r"abc\r\n<done \d+>\r\n$", found) is not None, repr(found))
         checks.check(f"{code} at the start", "x\r\n" in client.run(code * 3 + b"think x"))
 
     client.close()

@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 28, 2026, for v4.0.0.1257.
+Last review: December 28, 2026, for v4.0.0.1258.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -41,7 +41,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### v4.0.0.1257
+### v4.0.0.1258
 - **The connections have their own program, `mush-telnet`.** The game starts it, starts it again if it stops, and stops it: there is nothing to configure. It must be in the same directory as `netmush`, which the installation does.
 - **An upgrade now disconnects the players**, who can connect again at once. A `@restart` without a new version still keeps them, and no longer loses the line that a player is typing.
 - `@restart` lost the numeric addresses of the players. The rules on the sites were then wrong for them after a `LOGOUT`.

@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1257.
+Updated on December 28, 2026, after v4.0.0.1258.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -490,7 +490,7 @@ players ── SSH ─────> mush-ssh ─────┴── local conn
    - All that is Telnet is in `net_telnet.c`: state, commands, prompts, character set, new clients.
    - `session_open_from()` opens a session with a real address: the rules on the sites and the turns of the password checks apply to it.
    - Found on the way: a `@restart` lost the addresses of the connections (test `addressrestart`), and `benchmark()` could give a minimum above the average.
-2. **`mush-telnet`: done** (v4.0.0.1257)
+2. **`mush-telnet`: done** (v4.0.0.1258)
    - Write the messages, then a common part for all the programs: start, control connection, loop, log.
    - Move the Telnet code there. `port` keeps its meaning.
    - Start it, watch it, and wait longer each time that it stops too fast.
