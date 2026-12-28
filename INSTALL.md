@@ -92,7 +92,7 @@ sudo cmake --install build-system
 
 | Directory | Content |
 |---|---|
-| `/usr/local/bin` | `netmush`, `netmush-telnet`, `netmush-ssh` and `tinymush-create` |
+| `/usr/local/bin` | `netmush`, the [programs that it starts](#check-that-it-runs) (`netmush-telnet`, `netmush-ssh`, `netmush-dns`, `netmush-password`) and `tinymush-create` |
 | `/usr/local/lib/tinymush/modules` | Modules. Some systems have another name for `lib`, such as `lib64` |
 | `/usr/local/share/tinymush` | Texts, templates of the configuration, converters |
 | `/usr/local/lib/systemd/system` | The service `tinymush@.service` |
@@ -247,7 +247,16 @@ ss -tln | grep 6250
 tail -f game/logs/netmush.log
 ```
 
-`netmush` is the game. It starts `netmush-telnet`, which carries the connections of the players, and `netmush-ssh` if the game accepts SSH. They stop with it: never start or stop them yourself.
+`netmush` is the game. It starts other programs, watches them, and starts them again if they stop. They stop with it: never start or stop them yourself.
+
+| Program | Work |
+|---|---|
+| `netmush-telnet` | Connections of the players |
+| `netmush-ssh` | The same with [SSH](#ssh), if the game accepts it |
+| `netmush-dns` | Finds the names of the hosts of the players |
+| `netmush-password` | Hashes the passwords, which takes time on purpose |
+
+They read no file of the game: it gives them what they need.
 
 ## Initial Setup
 
@@ -278,7 +287,7 @@ ssh -p 6222 Name@your.game.address
 - SSH only gives access to the game: no command, no file, no tunnel. It has nothing to do with the accounts of the computer, nor with its own SSH server on port 22.
 - `WHO` shows an `S` to the wizards for the players who use SSH.
 
-The server makes its key at the first start, in `db/ssh_host_key`. **Keep this file when you move the game**, because the backups do not have it: with another key, the clients of all the players warn them of a possible attack. The log gives its fingerprint, which you can publish:
+The game keeps the key of its SSH server, made at the first start, in `db/ssh_host_key`. **Keep this file when you move the game**, because the backups do not have it: with another key, the clients of all the players warn them of a possible attack. The log gives its fingerprint, which you can publish:
 
 ```bash
 grep "of the server: SHA256" logs/netmush.log
@@ -424,6 +433,8 @@ game/
 ├── netmush                 Server executable
 ├── netmush-telnet          Connections of the players: the server starts it
 ├── netmush-ssh             The same for SSH, if libssh was there
+├── netmush-dns             Names of the hosts: the server starts it
+├── netmush-password        Hashes of the passwords: the server starts it
 ├── netmush.pid             Process ID file
 ├── backups/                Database backups
 ├── configs/                Configuration files

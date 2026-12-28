@@ -17,6 +17,9 @@
  * The game sends its text as it is. It never has the byte 0, which starts a message: 0, a type, a
  * text, and a line end. So a text cut anywhere, by a restart for example, never hides what follows.
  *
+ * netmush-dns and netmush-password only have the control connection. The game sends them one request at
+ * a time, and waits for the answer. They keep nothing: after a restart, new ones start.
+ *
  * To add something, add the name of a value or the letter of a message. Both sides ignore those that they
  * do not know, and the game answers CONTROL_UNKNOWN to a question that it does not know: nothing else
  * has to change. The settings that a program can read are in a table of net_programs.c.
@@ -57,6 +60,22 @@
 /* Values for the programs of the players */
 #define VALUE_CHARSET "charset"		 /*!< "utf-8" or "legacy". The game sends it again when it can have changed */
 #define VALUE_SSH_KEY "ssh_host_key" /*!< Private key of the server for SSH, as in its file. Empty: there is none, the program makes one, sends it, and asks again */
+
+/* Values for netmush-dns */
+#define VALUE_ADDRESS "address" /*!< To the program: find the name of this address */
+#define VALUE_HOST "host"		/*!< To the game: the name, empty if there is none */
+
+/* Values for netmush-password. VALUE_PASSWORD and VALUE_NEW_PASSWORD can come alone or together, with their settings */
+#define VALUE_PASSWORD "password"		  /*!< Password that was typed */
+#define VALUE_OLD_PASSWORD "old_password" /*!< The same as an old game kept it. Only hashed if the first one is wrong */
+#define VALUE_SETTING "setting"			  /*!< Hash of the player, which has the settings of crypt() */
+#define VALUE_NEW_PASSWORD "new_password" /*!< New password. Only hashed if the other one is right */
+#define VALUE_NEW_SETTING "new_setting"	  /*!< Settings of crypt() for it */
+#define VALUE_GO "go"					  /*!< The request is complete */
+#define VALUE_HASH "hash"				  /*!< To the game: hash of VALUE_PASSWORD, empty if it failed */
+#define VALUE_OLD_HASH "old_hash"
+#define VALUE_NEW_HASH "new_hash"
+#define VALUE_DONE "done" /*!< The answer is complete */
 
 #define MAX_VALUE 65536 /*!< A longer value is dropped */
 

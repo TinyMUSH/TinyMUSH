@@ -59,13 +59,13 @@ extern void bsd_conn_shutdown(DESC *d, int reason);
  *
  * This function implements the core server loop for TinyMUSH, handling network connections,
  * DNS resolution, command processing, and various server maintenance tasks. It creates
- * the listening socket, starts background threads, and continuously monitors for events
+ * the listening socket, starts the other programs, and continuously monitors for events
  * using select().
  *
  * The loop processes:
  * - New incoming connections on the game port
  * - Input/output on existing player connections
- * - DNS resolution responses from background thread
+ * - Answers of the other programs: new clients, names of the hosts, hashes of the passwords
  * - Periodic command queue processing
  * - Database dumping and backup signals
  * - Server shutdown signals
@@ -74,7 +74,6 @@ extern void bsd_conn_shutdown(DESC *d, int reason);
  *             Must be a valid, unused port in the system's port range.
  *
  * @note This is the main server loop; the function does not return until shutdown
- * @note Threading: Spawns a DNS resolver background thread for hostname lookups
  * @note Blocking: Uses blocking select() calls with timeouts for event-driven operation
  * @note Error handling: Graceful shutdown on critical errors like socket creation failure
  * @note Performance: Optimized for low-latency response to network events and commands
@@ -82,12 +81,12 @@ extern void bsd_conn_shutdown(DESC *d, int reason);
  * Server startup sequence:
  * 1. Listen on the socket that main() opened, or that a restart kept
  * 2. Exit with an error if it is not possible
- * 3. Start DNS resolver background thread
+ * 3. Start the other programs
  * 4. Enter main event loop processing network and game events
  *
  * Event loop behavior:
  * - Monitors all active sockets (listening + player connections) for readability/writability
- * - Processes DNS responses asynchronously without blocking main loop
+ * - Never waits for the other programs
  * - Handles connection limits and descriptor exhaustion gracefully
  * - Supports hot restart by preserving existing socket during mushstate.restarting
  */
@@ -98,8 +97,6 @@ void bsd_main_event_loop(int port)
 	int found = 0;
 	DESC *d = NULL, *dnext = NULL;
 	struct stat fstatbuf;
-	struct in_addr dns_ip;
-	char *hostname = NULL;
 
 	mushstate.debug_cmd = (char *)DBG_SHOVECHARS;
 
@@ -119,9 +116,7 @@ void bsd_main_event_loop(int port)
 
 	safe_gettimeofday(&last_slice);
 
-	programs_start(); /* Before the threads: it is a fork() */
-	bsd_dns_start();
-	login_thread_start();
+	programs_start();
 
 	/* This is the main loop of the MUSH, everything derive from here... */
 	while (mushstate.shutdown_flag == 0)
@@ -261,43 +256,6 @@ void bsd_main_event_loop(int port)
 		else
 		{
 			cque_do_top(mushconf.active_q_chunk);
-		}
-
-		/* Check if we have something from the DNS Resolver. */
-		while ((hostname = bsd_dns_answer(&dns_ip)) != NULL)
-		{
-			if (mushconf.use_hostname)
-			{
-				for (DESC *d = descriptor_list; d; d = d->next)
-				{
-					struct in_addr daddr;
-
-					/* Once resolved, addr is a name: it must not get the name of another host */
-					if (inet_pton(AF_INET, d->addr, &daddr) != 1 || dns_ip.s_addr != daddr.s_addr)
-					{
-						continue;
-					}
-
-					if (d->player != 0)
-					{
-						if (d->username[0])
-						{
-							char *s = XASPRINTF("s", "%s@%s", d->username, hostname);
-							atr_add_raw(d->player, A_LASTSITE, s);
-							XFREE(s);
-						}
-						else
-						{
-							atr_add_raw(d->player, A_LASTSITE, hostname);
-						}
-					}
-
-					XSTRNCPY(d->addr, hostname, 50);
-					d->addr[50] = '\0';
-				}
-			}
-
-			free(hostname); /* strdup() of the DNS thread */
 		}
 
 		/* Check for new connections, and programs that stopped */

@@ -5,11 +5,11 @@
  * @version 4.0
  *
  * A good hash is slow on purpose: about 50 milliseconds. The "connect", "create" or "@password" command of
- * a connection stays the first of its queue while a thread works. The connection then runs it as usual, and
+ * a connection stays the first of its queue while netmush-password works. The connection then runs it as usual, and
  * finds here the hashes that it needs. If they are not here, for example because "@password" comes from an
- * object, the main loop hashes the passwords itself.
+ * object or because the program does not run, the main loop hashes the passwords itself.
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -24,21 +24,11 @@
 #include "prototypes.h"
 #include "../programs/messages.h"
 
-#ifdef HAVE_CRYPT_H
-#include <crypt.h>
-#endif
 #include <ctype.h>
-#include <errno.h>
-#include <fcntl.h>
 #include <poll.h>
-#include <pthread.h>
-#include <signal.h>
-#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
-#include <unistd.h>
 
-#ifdef HAVE_CRYPT_R
 /* An address with more passwords than this loses those of the visitors who left */
 #define LOGIN_MAX_WAITING 10
 
@@ -61,42 +51,31 @@ typedef struct login_check
 	char *new_hash;		  /*!< Result, NULL if it failed */
 } LOGIN_CHECK;
 
-/* These lists are shared with the thread: use them with the lock, and never wait while you hold it.
- * The memory comes from malloc(), because XMALLOC() is only for the main thread. */
-static pthread_mutex_t check_lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t check_wakeup = PTHREAD_COND_INITIALIZER;
 static LOGIN_CHECK *requests = NULL; /*!< In the order of their turns */
+static LOGIN_CHECK *working = NULL;	 /*!< The one that netmush-password has: only one, so that the order stays here */
 static unsigned long current_turn = 0;
-static LOGIN_CHECK *answers = NULL;
-static int answer_pipe[2] = {-1, -1}; /*!< Wakes up the select() of the main loop */
-static bool started = false;
+
+static void free_secret(char *secret)
+{
+	if (secret)
+	{
+		erase_secret(secret, strlen(secret));
+	}
+
+	XFREE(secret);
+}
 
 static void free_check(LOGIN_CHECK *check)
 {
-	if (check->password)
-	{
-		erase_secret(check->password, strlen(check->password));
-	}
-
-	if (check->new_password)
-	{
-		erase_secret(check->new_password, strlen(check->new_password));
-	}
-
-	if (check->old_password)
-	{
-		erase_secret(check->old_password, strlen(check->old_password));
-	}
-
-	free(check->password);
-	free(check->old_password);
-	free(check->old_hash);
-	free(check->setting);
-	free(check->hash);
-	free(check->new_password);
-	free(check->new_setting);
-	free(check->new_hash);
-	free(check);
+	free_secret(check->password);
+	free_secret(check->old_password);
+	free_secret(check->new_password);
+	XFREE(check->setting);
+	XFREE(check->hash);
+	XFREE(check->old_hash);
+	XFREE(check->new_setting);
+	XFREE(check->new_hash);
+	XFREE(check);
 }
 
 /**
@@ -127,85 +106,32 @@ static void add_request(LOGIN_CHECK *check)
 	*place = check;
 }
 
-/**
- * @brief Hash a password, in the thread
- *
- * @return Hash from malloc(), or NULL if it failed
- */
-static char *hash_in_thread(const char *password, const char *setting)
+/** @brief Send a value of a request, if it has it. Returns false if the program stopped */
+static bool send_part(const char *name, const char *value)
 {
-	struct crypt_data *data = calloc(1, sizeof(struct crypt_data));
-	char *result = NULL;
-
-	if (data != NULL)
-	{
-		const char *hash = crypt_r(password, setting, data);
-
-		result = (hash && *hash && *hash != '*') ? strdup(hash) : NULL;
-		erase_secret(data, sizeof(struct crypt_data));
-		free(data);
-	}
-
-	return result;
+	return value == NULL || program_send(PASSWORD_PROGRAM, name, value);
 }
 
-static void *login_thread(void *args)
+/** @brief Give the next request to the program, if it does nothing */
+static void send_next(void)
 {
-	(void)args;
+	LOGIN_CHECK *check = requests;
 
-	while (true)
+	if (working || !check || !program_runs(PASSWORD_PROGRAM))
 	{
-		LOGIN_CHECK *check = NULL, **last = &answers;
-		bool right = false;
-
-		pthread_mutex_lock(&check_lock);
-
-		while (requests == NULL)
-		{
-			pthread_cond_wait(&check_wakeup, &check_lock);
-		}
-
-		check = requests;
-		requests = check->next;
-		check->next = NULL;
-		current_turn = check->turn;
-		pthread_mutex_unlock(&check_lock);
-
-		if (check->password != NULL)
-		{
-			check->hash = hash_in_thread(check->password, check->setting);
-			right = check->hash != NULL && !strcmp(check->hash, check->setting);
-		}
-
-		if (!right && check->old_password != NULL)
-		{
-			check->old_hash = hash_in_thread(check->old_password, check->setting);
-			right = check->old_hash != NULL && !strcmp(check->old_hash, check->setting);
-		}
-
-		if (check->new_password != NULL && (check->password == NULL || right))
-		{
-			check->new_hash = hash_in_thread(check->new_password, check->new_setting);
-		}
-
-		pthread_mutex_lock(&check_lock);
-
-		while (*last != NULL)
-		{
-			last = &(*last)->next;
-		}
-
-		*last = check;
-		pthread_mutex_unlock(&check_lock);
-
-		/* If the pipe is full, the main loop already has to wake up */
-		if (write(answer_pipe[1], "", 1) < 0)
-		{
-			continue;
-		}
+		return;
 	}
 
-	return NULL;
+	requests = check->next;
+	current_turn = check->turn;
+	working = check;
+
+	/* If the program stops, passwords_stopped() already released the request: the next parts are not read */
+	if (send_part(VALUE_PASSWORD, check->password) && send_part(VALUE_OLD_PASSWORD, check->old_password) && send_part(VALUE_SETTING, check->setting) &&
+		send_part(VALUE_NEW_PASSWORD, check->new_password) && send_part(VALUE_NEW_SETTING, check->new_setting))
+	{
+		program_send(PASSWORD_PROGRAM, VALUE_GO, "");
+	}
 }
 
 /**
@@ -246,148 +172,146 @@ static bool has_left(DESC *d)
  */
 static void drop_visitors_who_left(void)
 {
-	unsigned long turn = 0;
 	DESC *next = NULL;
-
-	pthread_mutex_lock(&check_lock);
-	turn = current_turn;
-	pthread_mutex_unlock(&check_lock);
 
 	for (DESC *d = descriptor_list; d; d = next)
 	{
 		next = d->next;
 
-		if (d->login_id != 0 && d->login_turn > turn + LOGIN_MAX_WAITING && has_left(d))
+		if (d->login_id != 0 && d->login_turn > current_turn + LOGIN_MAX_WAITING && has_left(d))
 		{
 			bsd_conn_shutdown(d, R_SOCKDIED);
 		}
 	}
 }
 
-/**
- * @brief Remove a request that the thread did not start yet
- */
+/** @brief Remove a request that the program does not have yet */
 static void cancel_request(unsigned long id)
 {
-	LOGIN_CHECK *check = NULL;
-
-	pthread_mutex_lock(&check_lock);
-
 	for (LOGIN_CHECK **place = &requests; *place != NULL; place = &(*place)->next)
 	{
 		if ((*place)->id == id)
 		{
-			check = *place;
+			LOGIN_CHECK *check = *place;
+
 			*place = check->next;
-			break;
+			free_check(check);
+			return;
 		}
-	}
-
-	pthread_mutex_unlock(&check_lock);
-
-	if (check != NULL)
-	{
-		free_check(check);
 	}
 }
 
-/**
- * @brief Give the answers to the connections that still wait for them
- */
-static void take_answers(int fd, void *data)
+/** @brief Connection that waits for a request, or NULL if it is gone */
+static DESC *find_connection(unsigned long id)
 {
-	char buffer[64];
-	LOGIN_CHECK *check = NULL, *next = NULL;
+	DESC *d = descriptor_list;
 
-	(void)data;
-
-	while (read(fd, buffer, sizeof(buffer)) > 0)
+	while (d && d->login_id != id)
 	{
-		continue;
+		d = d->next;
 	}
 
-	pthread_mutex_lock(&check_lock);
-	check = answers;
-	answers = NULL;
-	pthread_mutex_unlock(&check_lock);
+	return d;
+}
 
-	for (; check != NULL; check = next)
+/** @brief Take a text: its owner has NULL after */
+static char *take(char **text)
+{
+	char *taken = *text;
+
+	*text = NULL;
+	return taken;
+}
+
+/** @brief The answer is complete: the command of the connection can run */
+static void finish_request(void)
+{
+	LOGIN_CHECK *check = working;
+	DESC *d = find_connection(check->id);
+
+	working = NULL;
+
+	if (d)
 	{
-		next = check->next;
+		d->login_id = 0;
+		d->login_ready = true;
+		d->login_password = take(&check->password);
+		d->login_setting = take(&check->setting);
+		d->login_hash = take(&check->hash);
 
-		for (DESC *d = descriptor_list; d; d = d->next)
+		if (check->old_hash)
 		{
-			if (d->login_id == check->id)
-			{
-				d->login_id = 0;
-				d->login_ready = true;
-				d->login_password = check->password ? XSTRDUP(check->password, "d->login_password") : NULL;
-				d->login_setting = check->setting ? XSTRDUP(check->setting, "d->login_setting") : NULL;
-				d->login_hash = check->hash ? XSTRDUP(check->hash, "d->login_hash") : NULL;
-				d->login_old_password = check->old_hash ? XSTRDUP(check->old_password, "d->login_old_password") : NULL;
-				d->login_old_hash = check->old_hash ? XSTRDUP(check->old_hash, "d->login_old_hash") : NULL;
-				d->login_new_password = check->new_hash ? XSTRDUP(check->new_password, "d->login_new_password") : NULL;
-				d->login_new_hash = check->new_hash ? XSTRDUP(check->new_hash, "d->login_new_hash") : NULL;
-				break;
-			}
+			d->login_old_password = take(&check->old_password);
+			d->login_old_hash = take(&check->old_hash);
 		}
 
-		free_check(check);
+		if (check->new_hash)
+		{
+			d->login_new_password = take(&check->new_password);
+			d->login_new_hash = take(&check->new_hash);
+		}
 	}
 
+	free_check(check);
+	send_next();
 	drop_visitors_who_left();
 }
 
-/**
- * @brief Start the thread. Without it, the main loop hashes the passwords itself.
- */
-void login_thread_start(void)
+/** @brief netmush-password sent a part of its answer */
+void passwords_answer(const char *name, const char *value)
 {
-	pthread_t thread;
-	sigset_t blocked, previous;
-	int err = 0;
-
-	if (pipe(answer_pipe) < 0)
+	if (!working)
 	{
-		log_perror("CON", "FAIL", "login_thread_start", "pipe");
 		return;
 	}
 
-	for (int i = 0; i < 2; i++)
+	if (!strcmp(name, VALUE_DONE))
 	{
-		fcntl(answer_pipe[i], F_SETFD, FD_CLOEXEC);
-		fcntl(answer_pipe[i], F_SETFL, O_NONBLOCK);
-	}
-
-	if (!fd_watch_add(answer_pipe[0], take_answers, NULL))
-	{
-		log_write(LOG_ALWAYS, "CON", "FAIL", "Cannot watch the thread of the passwords");
+		finish_request();
 		return;
 	}
 
-	/* As for the DNS thread: signals are for the main thread, but those of a crash */
-	sigfillset(&blocked);
-	sigdelset(&blocked, SIGSEGV);
-	sigdelset(&blocked, SIGBUS);
-	sigdelset(&blocked, SIGILL);
-	sigdelset(&blocked, SIGFPE);
-	sigdelset(&blocked, SIGABRT);
-	pthread_sigmask(SIG_SETMASK, &blocked, &previous);
-	err = pthread_create(&thread, NULL, login_thread, NULL);
-	pthread_sigmask(SIG_SETMASK, &previous, NULL);
+	char **hash = !strcmp(name, VALUE_HASH) ? &working->hash : !strcmp(name, VALUE_OLD_HASH) ? &working->old_hash : &working->new_hash;
 
-	if (err)
+	/* An empty text: crypt() refused it */
+	XFREE(*hash);
+	*hash = *value ? XSTRDUP(value, "hash") : NULL;
+}
+
+/** @brief netmush-password started */
+void passwords_ready(void)
+{
+	send_next();
+}
+
+/** @brief netmush-password stopped. Nobody has to wait for the next one: the main loop hashes these passwords itself */
+void passwords_stopped(void)
+{
+	if (working)
 	{
-		log_write(LOG_ALWAYS, "CON", "FAIL", "Cannot start the thread of the passwords: %s", strerror(err));
-		return;
+		working->next = requests;
+		requests = working;
+		working = NULL;
 	}
 
-	pthread_detach(thread);
-	started = true;
+	while (requests)
+	{
+		LOGIN_CHECK *check = requests;
+		DESC *d = find_connection(check->id);
+
+		if (d)
+		{
+			d->login_id = 0;
+			d->login_ready = true;
+		}
+
+		requests = check->next;
+		free_check(check);
+	}
 }
 
 /**
- * @brief Give passwords to the thread
+ * @brief Give passwords to netmush-password
  *
  * @param d			   Connection that has to wait
  * @param player	   Player whose password is checked, or NOTHING
@@ -398,10 +322,9 @@ static void send_request(DESC *d, dbref player, const char *password, const char
 {
 	static unsigned long last_id = 0;
 	char setting[64];
-	LOGIN_CHECK *check = calloc(1, sizeof(LOGIN_CHECK));
-	bool complete = check != NULL;
+	LOGIN_CHECK *check = XMALLOC(sizeof(LOGIN_CHECK), "check");
 
-	if (complete && player != NOTHING)
+	if (player != NOTHING)
 	{
 		dbref aowner = NOTHING;
 		int aflags = 0, alen = 0;
@@ -409,40 +332,31 @@ static void send_request(DESC *d, dbref player, const char *password, const char
 
 		if (is_password_hash(stored))
 		{
-			char *old = old_password(password);
-
-			complete = (check->password = strdup(password)) != NULL && (check->setting = strdup(stored)) != NULL &&
-					   (old == NULL || (check->old_password = strdup(old)) != NULL);
-
-			if (old)
-			{
-				erase_secret(old, strlen(old));
-				XFREE(old);
-			}
+			check->password = XSTRDUP(password, "check->password");
+			check->old_password = old_password(password);
+			check->setting = XSTRDUP(stored, "check->setting");
 		}
 
 		XFREE(stored);
 	}
 
-	if (complete && new_password != NULL && new_password_setting(setting, sizeof(setting)))
+	if (new_password != NULL && new_password_setting(setting, sizeof(setting)))
 	{
-		complete = (check->new_password = strdup(new_password)) != NULL && (check->new_setting = strdup(setting)) != NULL;
+		check->new_password = XSTRDUP(new_password, "check->new_password");
+		check->new_setting = XSTRDUP(setting, "check->new_setting");
 	}
 
-	if (complete && (check->password != NULL || check->new_password != NULL))
-	{
-		check->id = d->login_id = ++last_id;
-		check->address = d->address.sin_addr.s_addr;
-		pthread_mutex_lock(&check_lock);
-		add_request(check);
-		d->login_turn = check->turn;
-		pthread_cond_signal(&check_wakeup);
-		pthread_mutex_unlock(&check_lock);
-	}
-	else if (check != NULL)
+	if (check->password == NULL && check->new_password == NULL)
 	{
 		free_check(check);
+		return;
 	}
+
+	check->id = d->login_id = ++last_id;
+	check->address = d->address.sin_addr.s_addr;
+	add_request(check);
+	d->login_turn = check->turn;
+	send_next();
 }
 
 /**
@@ -562,7 +476,7 @@ bool login_must_wait(DESC *d, const char *command)
 	}
 
 	/* With a key, there is no password */
-	if (!started || d->login_ready || d->login_key)
+	if (!program_runs(PASSWORD_PROGRAM) || d->login_ready || d->login_key)
 	{
 		return false;
 	}
@@ -579,25 +493,6 @@ bool login_must_wait(DESC *d, const char *command)
 	return d->login_id != 0;
 }
 
-#else
-/* No crypt_r(): the thread and the main loop cannot use crypt() at the same time */
-void login_thread_start(void)
-{
-}
-
-bool login_must_wait(DESC *d, const char *command)
-{
-	(void)d;
-	(void)command;
-	return false;
-}
-
-static void cancel_request(unsigned long id)
-{
-	(void)id;
-}
-#endif
-
 /* Connection whose command runs now */
 static DESC *current = NULL;
 
@@ -610,7 +505,7 @@ void login_use(DESC *d)
 }
 
 /**
- * @brief Did the thread already check this password?
+ * @brief Did netmush-password already check this password?
  *
  * @param password Password that was typed
  * @param setting  Hash of the player
@@ -640,7 +535,7 @@ bool login_known_hash(const char *password, const char *setting, const char **ha
 }
 
 /**
- * @brief Hash that the thread made for a new password, or NULL
+ * @brief Hash that netmush-password made for a new password, or NULL
  */
 const char *login_known_new_hash(const char *password)
 {
@@ -648,7 +543,7 @@ const char *login_known_new_hash(const char *password)
 }
 
 /**
- * @brief Forget the answer of the thread, once the command used it or when the connection closes
+ * @brief Forget the answer of netmush-password, once the command used it or when the connection closes
  */
 void login_forget(DESC *d)
 {
@@ -663,27 +558,12 @@ void login_forget(DESC *d)
 		d->login_id = 0;
 	}
 
-	if (d->login_password)
-	{
-		erase_secret(d->login_password, strlen(d->login_password));
-	}
-
-	if (d->login_new_password)
-	{
-		erase_secret(d->login_new_password, strlen(d->login_new_password));
-	}
-
-	if (d->login_old_password)
-	{
-		erase_secret(d->login_old_password, strlen(d->login_old_password));
-	}
-
-	XFREE(d->login_old_password);
+	free_secret(d->login_password);
+	free_secret(d->login_old_password);
+	free_secret(d->login_new_password);
 	XFREE(d->login_old_hash);
-	XFREE(d->login_password);
 	XFREE(d->login_setting);
 	XFREE(d->login_hash);
-	XFREE(d->login_new_password);
 	XFREE(d->login_new_hash);
 	d->login_password = NULL;
 	d->login_old_password = NULL;

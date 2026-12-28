@@ -49,10 +49,11 @@ extern dbref find_connected_name(dbref player, char *name);
 extern dbref find_connected_ambiguous(dbref player, char *name);
 
 /* net_dns.c */
-extern void bsd_dns_status_check(dbref player, dbref cause, int key);
 extern void bsd_dns_request(struct in_addr ip);
-extern char *bsd_dns_answer(struct in_addr *ip);
-extern void bsd_dns_start(void);
+extern void dns_ready(void);
+extern void dns_stopped(void);
+extern void dns_answer(const char *name, const char *value);
+extern void do_startslave(dbref player, dbref cause, int key);
 
 /* net_guests.c */
 extern char *make_guest(DESC *d);
@@ -70,7 +71,9 @@ extern int boot_by_port(int port, int no_god, char *message);
 extern int check_connect(DESC *d, char *msg);
 
 /* net_passwords.c */
-extern void login_thread_start(void);
+extern void passwords_ready(void);
+extern void passwords_stopped(void);
+extern void passwords_answer(const char *name, const char *value);
 extern bool login_must_wait(DESC *d, const char *command);
 extern void login_use(DESC *d);
 extern bool login_known_hash(const char *password, const char *setting, const char **hash);
@@ -105,6 +108,20 @@ extern void programs_leave(void);
 extern void programs_save(FILE *f);
 extern void programs_load(FILE *f);
 extern void program_resume(DESC *d);
+extern bool program_runs(int which);
+extern bool program_send(int which, const char *name, const char *value);
+extern void program_restart(int which);
+
+/** @brief The programs of net_programs.c. Every game has Telnet, and SSH if it has a port for it */
+enum
+{
+	TELNET_PROGRAM,
+	SSH_PROGRAM,
+	CONNECTION_PROGRAMS, /*!< Number of those above, which have clients: a restart keeps them */
+	DNS_PROGRAM = CONNECTION_PROGRAMS,
+	PASSWORD_PROGRAM,
+	PROGRAMS
+};
 
 /* net_session.c */
 extern bool fd_watch_add(int fd, void (*ready)(int fd, void *data), void *data);

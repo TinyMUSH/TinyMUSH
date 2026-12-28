@@ -1219,12 +1219,11 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & @startslave
   Command: @startslave
  
-  Creates an external slave process that does DNS lookups. This only
-  needs to be used if the process (which is created automatically when
-  the game is first started) dies for some reason. The symptom of this
-  is normally that all IP address lookups are failing (IP addresses
-  rather than hostnames are appearing in the WHO), when hostname lookups
-  are turned on.
+  Stops the program that does DNS lookups, netmush-dns, and starts a new
+  one. The game starts it by itself, also if it dies, so this only needs to
+  be used if it no longer answers. The symptom of this is normally that all
+  IP address lookups are failing (IP addresses rather than hostnames are
+  appearing in the WHO), when hostname lookups are turned on.
  
   This command does not return any output.
  

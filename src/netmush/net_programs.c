@@ -1,11 +1,12 @@
 /**
  * @file net_programs.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Connection programs: start, control connection, and the sessions of their clients
+ * @brief Programs that the game starts: control connection, settings, and the sessions of the players
  * @version 4.0
  *
  * Each protocol of the players has its own program, in src/programs. The game starts it, gives it
- * the socket of the port, and starts it again if it stops. See src/programs/messages.h.
+ * the socket of the port, and starts it again if it stops. Two others do what takes time: the names of
+ * the hosts, and the hashes of the passwords. See src/programs/messages.h.
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
@@ -38,6 +39,7 @@
 #define FIRST_FREE_CHILD 10	  /*!< Over the descriptors that a program inherits */
 #define LAST_CHILD 65536	  /*!< Last descriptor to close one by one, on a system without close_range() */
 #define CONTROL_BUFFER 262144 /*!< Size asked for the buffers of a control connection */
+#define ANSWERS_AT_ONCE 16  /*!< Messages of a program without clients read at each turn */
 #define SHORT_RUN 60		  /*!< A program that runs less than these seconds waits before the next start */
 #define LONGEST_WAIT 60		  /*!< Seconds */
 
@@ -45,7 +47,10 @@
 typedef struct
 {
 	const char *name;
-	const SESSION_HANDLER *handler; /*!< For its clients */
+	const SESSION_HANDLER *handler; /*!< For its clients. NULL for a program without clients */
+	void (*ready)(void);   /*!< It can take requests. Can be NULL */
+	void (*stopped)(void); /*!< Its answers will never come. Can be NULL */
+	bool missing;		   /*!< The log already has it */
 	int listener;	/*!< Socket of its port, or -1. For Telnet, it is sock, which the server opens before its database */
 	int port;		/*!< Its port. For Telnet, 0 */
 	int control;	/*!< Control connection, or -1 */
@@ -56,19 +61,13 @@ typedef struct
 	VALUE value;	/*!< What it is sending */
 } PROGRAM;
 
-/* Every game has Telnet. SSH is there if the game has a port for it */
-enum
-{
-	TELNET_PROGRAM,
-	SSH_PROGRAM,
-	PROGRAMS
-};
-
 static const SESSION_HANDLER telnet_handler, ssh_handler;
 
 static PROGRAM programs[PROGRAMS] = {
 	{.name = "netmush-telnet", .handler = &telnet_handler, .listener = -1, .control = -1},
 	{.name = "netmush-ssh", .handler = &ssh_handler, .listener = -1, .control = -1},
+	{.name = "netmush-dns", .ready = dns_ready, .stopped = dns_stopped, .listener = -1, .control = -1},
+	{.name = "netmush-password", .ready = passwords_ready, .stopped = passwords_stopped, .listener = -1, .control = -1},
 };
 
 /** @brief State of a session: what was read of a line that is not complete, or NULL */
@@ -156,7 +155,7 @@ static void read_line(DESC *d, char *line)
 		break;
 
 	case LINE_PASSWORD:
-		/* It goes with the lines typed, so the thread of the passwords and the limits are the same */
+		/* It goes with the lines typed, so netmush-password and the limits are the same */
 		if (d->login_asked && strlen(line + 1) < sizeof(((CBLK *)NULL)->cmd))
 		{
 			d->input_size += (int)strlen(line + 1) + 1;
@@ -456,6 +455,11 @@ static void program_stopped(PROGRAM *p)
 
 	p->next = now + p->wait;
 	log_write(LOG_ALWAYS, "NET", "PROG", "%s stopped. It starts again in %d seconds.", p->name, p->wait);
+
+	if (p->stopped)
+	{
+		p->stopped();
+	}
 }
 
 static void send_control(PROGRAM *p, const char message[CONTROL_SIZE])
@@ -564,6 +568,11 @@ static const struct
 	void (*use)(const char *name, const char *value);
 } answers[] = {
 	{VALUE_SSH_KEY, SSH_PROGRAM, save_ssh_key},
+	{VALUE_HOST, DNS_PROGRAM, dns_answer},
+	{VALUE_HASH, PASSWORD_PROGRAM, passwords_answer},
+	{VALUE_OLD_HASH, PASSWORD_PROGRAM, passwords_answer},
+	{VALUE_NEW_HASH, PASSWORD_PROGRAM, passwords_answer},
+	{VALUE_DONE, PASSWORD_PROGRAM, passwords_answer},
 };
 
 /** @brief Send settings to a program: the one that it asks, or without a name those that a restart can change */
@@ -619,21 +628,27 @@ static void start_program(PROGRAM *p)
 
 	if (child == 0)
 	{
-		/* The other threads do not exist here: only make calls that are safe in a signal handler */
+		/* A module can have threads, which do not exist here: only make calls that are safe in a signal handler */
 		int control = fcntl(pair[1], F_DUPFD, FIRST_FREE_CHILD), listener = fcntl(port, F_DUPFD, FIRST_FREE_CHILD);
 
 		close(STDIN_FILENO); /* The next one takes this number */
 		open(DEV_NULL, O_RDONLY);
 		dup2(control, CONTROL_DESCRIPTOR);
-		dup2(listener, LISTENER_DESCRIPTOR);
-		close_from(LISTENER_DESCRIPTOR + 1);
+
+		if (listener >= 0)
+		{
+			dup2(listener, LISTENER_DESCRIPTOR);
+		}
+
+		/* A program without a port must not get another descriptor of the game in its place */
+		close_from((listener >= 0) ? LISTENER_DESCRIPTOR + 1 : LISTENER_DESCRIPTOR);
 		execl(path, path, MESSAGES_VERSION, (char *)NULL);
 		_exit(EXIT_FAILURE);
 	}
 
 	if (child < 0)
 	{
-		log_perror("NET", "PROG", "Cannot start a connection program", (pair[0] < 0) ? "socketpair" : "fork");
+		log_perror("NET", "PROG", p->name, (pair[0] < 0) ? "socketpair" : "fork");
 	}
 
 	if (pair[0] >= 0)
@@ -654,6 +669,11 @@ static void start_program(PROGRAM *p)
 		fcntl(p->control, F_SETFL, fcntl(p->control, F_GETFL) | O_NONBLOCK);
 		session_keep(p->control, false);
 		log_write(LOG_STARTUP | LOG_NET, "NET", "PROG", "%s started (Process ID : %d)", p->name, (int)child);
+
+		if (p->ready)
+		{
+			p->ready();
+		}
 	}
 
 	XFREE(path);
@@ -711,6 +731,63 @@ static void open_ssh_port(PROGRAM *p)
 	XFREE(path);
 }
 
+/** @brief Tell if a program has work: a port to serve, or for a program without clients, only its file */
+static bool can_start(PROGRAM *p)
+{
+	if (p->handler)
+	{
+		return program_listener(p) >= 0;
+	}
+
+	char *path = program_path(p);
+	bool found = !access(path, X_OK);
+
+	if (!found)
+	{
+		if (!p->missing)
+		{
+			log_write(LOG_ALWAYS, "NET", "PROG", "Cannot run %s: the game goes on without it", path);
+		}
+
+		/* The next try */
+		p->started = time(NULL);
+		p->next = p->started + LONGEST_WAIT;
+	}
+
+	p->missing = !found;
+	XFREE(path);
+	return found;
+}
+
+/** @brief Tell if a program can take a request now */
+bool program_runs(int which)
+{
+	return programs[which].control >= 0;
+}
+
+/** @brief Send a value to a program. Returns false if it does not run, or stopped */
+bool program_send(int which, const char *name, const char *value)
+{
+	return send_value(&programs[which], name, value);
+}
+
+/** @brief Stop a program, and start a new one at once */
+void program_restart(int which)
+{
+	PROGRAM *p = &programs[which];
+
+	close_program(p);
+	forget_value(&p->value);
+	p->wait = 0;
+	p->next = 0;
+	p->missing = false;
+
+	if (p->stopped)
+	{
+		p->stopped();
+	}
+}
+
 /** @brief Start the programs, or go on with those that a restart kept */
 void programs_start(void)
 {
@@ -722,7 +799,7 @@ void programs_start(void)
 		{
 			send_settings(p, NULL);
 		}
-		else if (program_listener(p) >= 0)
+		else if (can_start(p))
 		{
 			start_program(p);
 		}
@@ -735,7 +812,7 @@ void programs_update(void)
 	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
 	{
 		/* After a change of the clock too */
-		if (p->control < 0 && program_listener(p) >= 0 && (time(NULL) >= p->next || time(NULL) < p->started))
+		if (p->control < 0 && (time(NULL) >= p->next || time(NULL) < p->started) && can_start(p))
 		{
 			start_program(p);
 
@@ -751,15 +828,11 @@ void programs_update(void)
 void programs_prepare(fd_set *input_set)
 {
 	int most = getdtablesize();
-
-	if (ndescriptors >= ((most < FD_SETSIZE) ? most : FD_SETSIZE) - FREE_DESCRIPTORS)
-	{
-		return;
-	}
+	bool full = ndescriptors >= ((most < FD_SETSIZE) ? most : FD_SETSIZE) - FREE_DESCRIPTORS;
 
 	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
 	{
-		if (p->control >= 0)
+		if (p->control >= 0 && !(full && p->handler))
 		{
 			FD_SET(p->control, input_set);
 
@@ -783,8 +856,8 @@ static void use_value(const PROGRAM *p, const char *name, const char *value)
 	}
 }
 
-/** @brief Read a message of a program */
-static void read_program(PROGRAM *p)
+/** @brief Read a message of a program. Returns false if there is none, or if the program stopped */
+static bool read_program(PROGRAM *p)
 {
 	/* Each message is written at once, and the size of all is the same: they come whole */
 	char message[CONTROL_SIZE + 1];
@@ -801,7 +874,7 @@ static void read_program(PROGRAM *p)
 
 	if (size < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))
 	{
-		return;
+		return false;
 	}
 
 	struct cmsghdr *header = (size > 0) ? CMSG_FIRSTHDR(&received) : NULL;
@@ -819,15 +892,15 @@ static void read_program(PROGRAM *p)
 		}
 
 		program_stopped(p);
-		return;
+		return false;
 	}
 
 	message[CONTROL_SIZE] = '\0';
 
-	if (*message == CONTROL_OPEN && fd >= 0)
+	if (*message == CONTROL_OPEN && fd >= 0 && p->handler)
 	{
 		open_client(p, fd, message + 1);
-		return;
+		return true;
 	}
 
 	if (*message == CONTROL_LOG)
@@ -855,9 +928,11 @@ static void read_program(PROGRAM *p)
 	{
 		close(fd);
 	}
+
+	return p->control >= 0;
 }
 
-/** @brief Main loop: read the messages of the programs, one of each at each turn */
+/** @brief Main loop: read the messages of the programs. One at each turn for new clients, a few for an answer */
 void programs_dispatch(fd_set *input_set)
 {
 	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
@@ -866,7 +941,11 @@ void programs_dispatch(fd_set *input_set)
 		{
 			/* A session can take the number of a descriptor that we close here */
 			FD_CLR(p->control, input_set);
-			read_program(p);
+
+			for (int i = 0; read_program(p) && !p->handler && i < ANSWERS_AT_ONCE; i++)
+			{
+				continue;
+			}
 		}
 	}
 }
@@ -884,10 +963,10 @@ void programs_leave(void)
 	}
 }
 
-/** @brief Write in the restart db what the next server needs to go on with the programs and their clients */
+/** @brief Write in the restart db what the next server needs to go on with the connections. The other programs stop, and start again with it */
 void programs_save(FILE *f)
 {
-	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
+	for (PROGRAM *p = programs; p < programs + CONNECTION_PROGRAMS; p++)
 	{
 		putstring(f, p->version);
 		fprintf(f, "%d %d %d\n", p->control, p->listener, p->port);
@@ -935,7 +1014,7 @@ void programs_load(FILE *f)
 	int descriptor = -1, ssh = 0, asked = 0, width = 0, height = 0, colors = 0, dark = 0;
 	unsigned long address = 0;
 
-	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
+	for (PROGRAM *p = programs; p < programs + CONNECTION_PROGRAMS; p++)
 	{
 		char *version = program_version(p), *saved = getstring(f, true);
 		size_t length = strlen(p->name);
@@ -1006,7 +1085,7 @@ void programs_load(FILE *f)
 		XFREE(login);
 	}
 
-	for (PROGRAM *p = programs; p < programs + PROGRAMS; p++)
+	for (PROGRAM *p = programs; p < programs + CONNECTION_PROGRAMS; p++)
 	{
 		if (!same)
 		{
