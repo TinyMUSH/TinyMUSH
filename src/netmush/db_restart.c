@@ -18,6 +18,8 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <arpa/inet.h>
+#include <netinet/in.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -141,6 +143,17 @@ void dump_restart_db(void)
         putstring(f, d->username);
     }
     fprintf(f, "0\n");
+
+    /* The addresses come last: a server that does not know them stops reading before */
+    for (d = descriptor_list; d; d = d->next)
+    {
+        if (!d->handler)
+        {
+            fprintf(f, "%d %lu\n", d->descriptor, (unsigned long)ntohl(d->address.sin_addr.s_addr));
+        }
+    }
+
+    fprintf(f, "0\n"); /* find_restart_db() wants this end */
 
     /* The new server only finds a complete file: without it, it starts as usual */
     if (ferror(f) | fclose(f) || rename(newf, dbf))
@@ -325,10 +338,10 @@ void load_restart_db(void)
         d->session_data = NULL;
         d->close_reason = 0;
 
-        /**
-         * Note that d->address is NOT INITIALIZED, and it DOES get used later, particularly when checking logout.
-         *
-         */
+        /* Read at the end of the file */
+        memset(&d->address, 0, sizeof(d->address));
+        d->address.sin_family = AF_INET;
+
         if (descriptor_list)
         {
             for (p = descriptor_list; p->next; p = p->next)
@@ -355,6 +368,21 @@ void load_restart_db(void)
         if (isPlayer(d->player))
         {
             s_Flags2(d->player, Flags2(d->player) | CONNECTED);
+        }
+    }
+
+    /* A server before v4.0.0.1246 does not write the addresses */
+    int descriptor = -1;
+    unsigned long address = 0;
+
+    while (fscanf(f, "%d %lu", &descriptor, &address) == 2)
+    {
+        for (d = descriptor_list; d; d = d->next)
+        {
+            if (d->descriptor == descriptor)
+            {
+                d->address.sin_addr.s_addr = htonl((uint32_t)address);
+            }
         }
     }
 
