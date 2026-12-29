@@ -995,6 +995,27 @@ Approved. [TinyMUX](https://github.com/brazilofmux/tinymux), by Brazilofmux, com
 
 The compiler of softcode (JIT), Lua in the server, SQLite as the storage of the game, and clients for each system: too much to maintain for what they give here.
 
+## Step 17: ideas from PennMUSH
+
+Approved. [PennMUSH](https://github.com/pennmush/pennmush) comes from the same family too. Use the same names and the same results when nothing of ours is in the way, and give credit to it for each one. Read its code and its license before taking more than an idea.
+
+1. **An object that receives the events of the game**, such as a connection, a wrong password, an object created or destroyed, or a backup: a softcode can act without a change in the server. In PennMUSH, `event_handler` names the object, and each event is an attribute of it.
+2. **A check of what the players build**, `@warnings` and `@wcheck` in PennMUSH: descriptions, messages or return exits that are missing.
+3. **Small functions**: `tr()`, `wrap()`, `letq()`, `isjson()`, `json_mod()`, `textsearch()`, `strinsert()` and `spellnum()`. First look whether one of ours already does it under another name: then an alias or a line in the help is enough.
+4. **Suggestions for typing errors**, in the topics of the help and the names of functions, with the distance of `strdistance()`.
+
+Before writing 1, choose the events, who can name the object, and what stops an event that causes itself. An event must never carry a password.
+
+Pages written in softcode (`@respond` in PennMUSH) are not approved: they need their own study for the security, through `netmush-api`.
+
+### Where TinyMUX and PennMUSH differ
+
+The functions of step 16 follow TinyMUX:
+
+- `hmac()` takes the text, the key, then the algorithm. PennMUSH takes the algorithm, the key, then the text.
+- `unique()` removes all the elements that are already before. PennMUSH only removes those that follow each other.
+- `digest()` and `hmac()` answer in upper case. PennMUSH answers in lower case, and has `digest(list)`.
+
 ## Leave as it is, unless there is a need
 
 - `conf_nametabs.c`: mostly tables.

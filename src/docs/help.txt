@@ -12968,6 +12968,8 @@ Topic: SQL SERVERS
     > say unique(1 2 2.0 3, f)
     You say, "1 2 3"
  
+  In PennMUSH, unique() only removes the elements that follow each other.
+ 
   See also: setunion(), sort(), matchall().
  
 & SORTBY()
@@ -13423,6 +13425,10 @@ Topic: SQL SERVERS
   are md5, sha1, sha224, sha256, sha384 and sha512. hmac() uses sha256 by
   default. md5 and sha1 are no longer safe against somebody who wants to
   cheat: only use them if the other program needs them.
+ 
+  These functions are the same in TinyMUX. In PennMUSH, the order is
+  hmac(<algorithm>, <key>, <string>), and the digits are in lower case: use
+  lcstr() to compare with them.
  
   crc32() returns a number that finds errors, but protects from nobody. With
   several strings, the result is the one of the strings together.
