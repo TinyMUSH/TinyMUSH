@@ -723,6 +723,80 @@ void help_helper(dbref player, int hf_num, int eval, char *topic, char *buff, ch
 	XFREE(tbuf);
 }
 
+/**
+ * @brief Write the names of the topics of a help file with a line that has a text
+ *
+ * @param hf_num Number of the help file
+ * @param pattern Text, which can have wildcards
+ * @param separator Between two names
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ */
+void help_search(int hf_num, const char *pattern, const char *separator, char *buff, char **bufc)
+{
+	const bool wild = strpbrk(pattern, "*?\\") != NULL;
+	char *line = XMALLOC(LBUF_SIZE, "line"), *topic = XMALLOC(LBUF_SIZE, "topic"), *path = NULL, *wanted = XASPRINTF("wanted", "*%s*", pattern);
+	bool names = false, found = false, first = true;
+	FILE *fp = NULL;
+
+	if (hf_num < mushstate.helpfiles)
+	{
+		path = XASPRINTF("path", "%s.txt", mushstate.hfiletab[hf_num]);
+		fp = tf_fopen(path, O_RDONLY);
+	}
+
+	if (!fp)
+	{
+		log_write(LOG_PROBLEMS, "HLP", "OPEN", "Can't open %s for reading.", path ? path : "a help file");
+		XSAFELBSTR("#-1 ERROR", buff, bufc);
+	}
+
+	while (fp && fgets(line, LBUF_SIZE - 1, fp))
+	{
+		line[strcspn(line, "\r\n")] = '\0';
+
+		if (*line == '&')
+		{
+			/* Several names can follow each other: the first one is enough */
+			if (!names)
+			{
+				XSTRCPY(topic, line + 1 + strspn(line + 1, " \t"));
+				topic[strcspn(topic, "\r\n")] = '\0';
+				found = false;
+			}
+
+			names = true;
+			continue;
+		}
+
+		names = false;
+
+		if (!found && *topic && (wild ? quick_wild(wanted, line) : strcasestr(line, pattern) != NULL))
+		{
+			found = true;
+
+			if (!first)
+			{
+				XSAFELBSTR(separator, buff, bufc);
+			}
+
+			first = false;
+			topic[strlen(topic) - (topic[strlen(topic) - 1] == ' ')] = '\0';
+			XSAFELBSTR(topic, buff, bufc);
+		}
+	}
+
+	if (fp)
+	{
+		tf_fclose(fp);
+	}
+
+	XFREE(wanted);
+	XFREE(path);
+	XFREE(topic);
+	XFREE(line);
+}
+
 /* ---------------------------------------------------------------------------
  * do_help: display information from new-format news and help files
  */

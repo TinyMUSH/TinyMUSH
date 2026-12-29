@@ -5634,7 +5634,8 @@ if rng.random() < 2:
     if real:
         os.rename(ssh + ".real", ssh)
 
-    checks.check("it starts the right program", wait_for(lambda: accepts(server) and slave_process(server, "netmush-password"), 40) and can_login(server, "#1", GOD_PASSWORD))
+    checks.check("it starts the right program", wait_for(lambda: accepts(server) and slave_process(server, "netmush-password"), 40)
+                 and wait_for(lambda: can_login(server, "#1", GOD_PASSWORD), 20))  # The random messages had too many wrong passwords: the address waits up to 6 seconds
     server.stop()
 
     # The program: this test takes the place of the game
@@ -6527,8 +6528,8 @@ def test_slow_dns(new_server, checks):
         other.close()
 
     client.run("think closed")
-    log = read_file(os.path.join(server.dir, "logs", "netmush.log"))
-    checks.check("names of the visitors", [len(re.findall(rf"/host-{number}\.example\] Connection closed", log)) for number in (2, 3)] == [2, 1], log[-900:])
+    log = os.path.join(server.dir, "logs", "netmush.log")
+    checks.check("names of the visitors", wait_for(lambda: [len(re.findall(rf"/host-{number}\.example\] Connection closed", read_file(log))) for number in (2, 3)] == [2, 1]), read_file(log)[-900:])
 
     # These names never come: more requests than any queue can hold
     start = time.time()
@@ -6953,6 +6954,78 @@ def test_empty_calls(new_server, checks):
     for name in ("json", "json_query"):
         found = client.run(f"think {name}()")
         checks.check(f"{name}() says that it needs arguments", "ARGUMENT" in found, repr(found[:100]))
+
+    client.close()
+    server.stop()
+
+
+def test_changed_texts(new_server, checks):
+    """The small functions that come from PennMUSH: texts changed or cut in lines, letq(), JSON, a search in the help."""
+    server = new_server("changedtexts", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client, joe = players(server, "Joe")
+
+    def ask(call):
+        """The answer to a function. The client gives the bytes of a text as latin-1."""
+        found = client.run(f"think <[{call}]>".encode().decode("latin-1")).encode("latin-1").decode("utf-8", "replace")
+        return found.rsplit("<done", 1)[0].replace("\r", "").strip("\n")
+
+    client.run("think [set(me,data:[json(object,a,1,b,2,c,json(array,1,2,3))])]")
+    data, number = "v(data)", "#-1 ARGUMENT MUST BE A NUMBER"
+
+    for call, expected in (
+            # Characters
+            ("tr(hello,a-z,n-za-m)", "uryyb"), ("tr(This is an example,a-Z,n-za-mN-ZA-M)", "Guvf vf na rknzcyr"), ("tr(abc,aba,XYZ)", "ZYc"), ("tr(test STRING,te,et)", "etse STRING"), ("tr(test,,)", "test"),
+            ("tr(x,t,)", "#-1 STRING LENGTHS MUST BE EQUAL"), ("tr(a,a,bc)", "#-1 STRING LENGTHS MUST BE EQUAL"), ("tr(a-b c,a-,xy)", "xyb c"), ("tr(z-a,z-a,123)", "123"), ("tr(907,0-9,1-90)", "018"),
+            ("tr(caf\u00e9,\u00e9,e)", "cafe"), ("tr(abc,abc,\u00e9\u00f1\U0001f600)", "\u00e9\u00f1\U0001f600"), ("tr(,a,b)", ""), ("tr(a,repeat(b,1001),repeat(c,1001))", "#-1 TOO MANY CHARACTERS"),
+            ("stripansi(tr(ansi(r,abc),b,x))", "axc"), ("strmatch(ansipos(tr(ansi(r,abc),b,x),1),ansipos(ansi(r,axc),1))[t(ansipos(tr(ansi(r,abc),b,x),1))]", "11"), ("strlen(tr(repeat(a,16000),a,\u00e9))", "8191"),
+            ("strinsert(000,1,1)", "0100"), ("strinsert(000,0,1)", "1000"), ("strinsert(000,-1,1)", "1000"), ("strinsert(000,5,11)", "00011"), ("strinsert(Myname,2,%b)", "My name"),
+            ("strinsert(\u00e9t\u00e9,1,X)", "\u00e9Xt\u00e9"), ("strinsert(,0,a)", "a"), ("stripansi(strinsert(ansi(r,abcd),2,-))", "ab-cd"),
+            # Numbers
+            ("spellnum(0)", "zero"), ("spellnum(-5)", "negative five"), ("spellnum(-0)", "zero"), ("spellnum( 007 )", "seven"), ("spellnum(100)", "one hundred"), ("spellnum(119)", "one hundred nineteen"),
+            ("spellnum(1234)", "twelve hundred thirty-four"), ("spellnum(1034)", "one thousand thirty-four"), ("spellnum(12345)", "twelve thousand three hundred forty-five"), ("spellnum(1000000)", "one million"),
+            ("spellnum(0.5)", "five tenths"), ("spellnum(.1)", "one tenth"), ("spellnum(1.5)", "one and five tenths"), ("spellnum(-2.25)", "negative two and twenty-five hundredths"), ("spellnum(5.0)", "five"),
+            ("spellnum(0.0001)", "one ten-thousandth"), ("spellnum(0.002)", "two thousandths"), ("strlen(spellnum(999999999999999))", "158"),
+            ("spellnum(1234567890123456)", number), ("spellnum(foo)", number), ("spellnum(1.2.3)", number), ("spellnum()", number), ("spellnum(.)", number), ("spellnum(-)", number), ("spellnum(1e5)", number),
+            # Registers
+            ("setr(A,1):[letq(A,2,%qA)]:%qA", "1:2:1"), ("setq(b,OUTER)[letq(b,INNER,%qb)]%qb", "INNEROUTER"), ("letq(a,one,b,%qa-two,%qb)", "one-two"), ("letq(foo,BAR,%q<foo>)", "BAR"), ("letq(x,5,add(%qx,3))", "8"),
+            ("setq(1,a)[letq(0,b,setq(1,c)%q1)]%q1", "ca"), ("letq(a,b)", "#-1 FUNCTION (LETQ) EXPECTS AN ODD NUMBER OF ARGUMENTS"), ("letq(bad name,v,b)", "#-1 INVALID GLOBAL REGISTER"),
+            # Lines
+            ("wrap(Hi there. How are you?,10,right,|%b,%b|)", "|  Hi there. |\n|    How are |\n|       you? |"), ("wrap(You see before you a stranger.,10,left,,,6)", "You see   \n      before you\n      a         \n      stranger. "),
+            ("wrap(Test1%r%rTest2,11,c)", "   Test1   \n           \n   Test2   "), ("wrap(%rth,10,left,|,|,2)", "|          |\n  |th        |"), ("wrap(one two three four five six,8,,,,,/,14)", "one two three /four    /five six"),
+            ("wrap(aa bbbbbbbbbbbb cc,5,,,,,/,14)", "aa            /bbbbb/bbbbb/bb cc"), ("wrap(aaaa bb,9,,,,,/,3)", "aaa/a bb     "), ("wrap(a b,1,,,,,@@)", "ab"), ("wrap(,5)", ""), ("strlen(wrap(a))", "78"), ("strlen(wrap(a,,,,,-5))", "78"),
+            ("wrap(a,0)", "#-1 OUT OF RANGE"), ("wrap(a,99999)", "#-1 OUT OF RANGE"), ("wrap(a,5,,,,,,-1)", "#-1 OUT OF RANGE"), ("wrap(a,10,x)", "#-1 INVALID JUSTIFICATION SPECIFIED"),
+            # JSON
+            ("isjson(42)", "1"), ("isjson(foo)", "0"), ("isjson(,number)", "0"), ("isjson(42,number)", "1"), ("isjson(42,string)", "0"), ("isjson(true,boolean)", "1"), ("isjson(true,true)", "1"), ("isjson(true,false)", "0"),
+            ("isjson(json(object),object)", "1"), ("isjson(null,null)", "1"), ("isjson(true,x)", "#-1 INVALID TYPE"),
+            (f"json_mod({data},set,$.c,3)", '{"a":1,"b":2,"c":3}'), (f"json_mod({data},set,$.d,3)", '{"a":1,"b":2,"c":[1,2,3],"d":3}'), (f"json_mod({data},insert,$.b,3)", '{"a":1,"b":2,"c":[1,2,3]}'),
+            (f"json_mod({data},replace,$.b,3)", '{"a":1,"b":3,"c":[1,2,3]}'), (f"json_mod({data},replace,$.d,3)", '{"a":1,"b":2,"c":[1,2,3]}'), (f"json_mod({data},remove,$.a)", '{"b":2,"c":[1,2,3]}'),
+            (f"json_mod({data},remove,$.c\\[0\\])", '{"a":1,"b":2,"c":[2,3]}'), (f"json_mod({data},set,$.c\\[#\\],4)", '{"a":1,"b":2,"c":[1,2,3,4]}'), (f"json_mod({data},set,$.c\\[3\\],4)", '{"a":1,"b":2,"c":[1,2,3,4]}'),
+            (f"json_mod({data},remove,$.c\\[#-1\\])", '{"a":1,"b":2,"c":[1,2]}'), (f"json_mod({data},set,$.c\\[9\\],4)", '{"a":1,"b":2,"c":[1,2,3]}'), (f"json_mod({data},set,$.a.x,4)", '{"a":1,"b":2,"c":[1,2,3]}'),
+            (f"json_mod({data},set,$.x.y\\[0\\],true)", '{"a":1,"b":2,"c":[1,2,3],"x":{"y":[true]}}'), (f"json_mod({data},set,$,7)", "7"), (f"json_mod({data},set,$.a)", '{"a":null,"b":2,"c":[1,2,3]}'),
+            ('json_mod(json(object,a k,1),set,$."\\\\u0061 k",2)', '{"a k":2}'), ("json_mod(json(array),insert,$\\[0\\],1)", "\n[1]".strip()), ("json_mod(json(object),remove,$.a)", "{}"),
+            (f"json_mod({data},set,notapath,1)", "#-1 INVALID PATH"), (f"json_mod({data},set,$..a,1)", "#-1 INVALID PATH"), (f"json_mod({data},set,$\\[x\\],1)", "#-1 INVALID PATH"), (f"json_mod({data},remove,$)", "#-1 INVALID PATH"),
+            (f"json_mod({data},bogus,$.a,1)", "#-1 UNKNOWN OPERATION"), ("json_mod(x,set,$.a,1)", "#-1 INVALID JSON"), (f"json_mod({data},set,$.a,x)", "#-1 INVALID JSON"),
+            (f"json_mod({data},set,$.a,json(string,repeat(x,16370)))", "#-1 INVALID JSON"), (f"json_mod({data},set,${'.a' * 32},1)", '{"a":1,"b":2,"c":[1,2,3]}'), (f"json_mod({data},set,${'.a' * 33},1)", "#-1 INVALID PATH"),
+            ("json_mod(json(object,a,json(object,x,1,y,2),b,3),patch,json(object,a,json(object,y,9),c,8))", '{"a":{"x":1,"y":9},"b":3,"c":8}'),
+            ("json_mod(json(object,a,1,b,2),patch,json(object,b,json(null),c,json(object,d,json(null),e,1)))", '{"a":1,"c":{"e":1}}'), ("json_mod(json(object,a,1),patch,3)", "3"),
+            # The help
+            ("textsearch(help,LEVENSHTEIN,|)", "TEXTSEARCH()|STRDISTANCE()"), ("textsearch(help,Leven*distance)", "STRDISTANCE()"), ("textsearch(help,zzzqqq)", ""), ("textsearch(nosuch,a)", "#-1 NOT FOUND"),
+            ("textsearch(look,a)", "#-1 NOT FOUND"), ("textsearch(help,)", "#-1 NOTHING TO SEARCH")):
+        found = ask(call)
+        checks.check(call, found == f"<{expected}>", repr(found[:200]))
+
+    found = ask("iter(lnum(60),textsearch(help,zzzqqq)[add(1,1)],,-)")
+    checks.check("a command cannot do too many searches", "LIMIT" in found and found.startswith("<2-2-"), repr(found[:200]))
+
+    found = joe.run("think <[textsearch(wizhelp,a)]>")
+    checks.check("no search in a help that the player cannot read", "PERMISSION DENIED" in found.upper(), repr(found[:200]))
+    joe.close()
+
+    for name in ("tr", "strinsert", "spellnum", "letq", "wrap", "isjson", "json_mod", "textsearch"):
+        found = client.run(f"help {name}()")
+        checks.check(f"help {name}()", f"{name}(" in found.split("<done")[0], repr(found[:100]))
 
     client.close()
     server.stop()
@@ -13893,6 +13966,7 @@ TESTS = {
     "ucall": test_ucall,
     "commandmemory": test_command_memory,
     "emptycalls": test_empty_calls,
+    "changedtexts": test_changed_texts,
     "inheritlock": test_inherit_lock,
     "think": test_think,
     "matching": test_matching,

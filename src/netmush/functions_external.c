@@ -417,6 +417,37 @@ void fun_programmer(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	XSAFELTOS(buff, bufc, get_programmer(target), LBUF_SIZE);
 }
 
+#define SEARCH_COST 50 /*!< Functions that a search in a help file counts for, more than itself */
+
+/** @brief Find the command that shows a help file, or tell the error and return NULL */
+static CMDENT *find_help_command(char *buff, char **bufc, dbref player, const char *name, char *cargs[], int ncargs)
+{
+	char *lower = XSTRDUP(name, "lower");
+
+	for (char *at = lower; *at; at++)
+	{
+		*at = (char)tolower((unsigned char)*at);
+	}
+
+	CMDENT *cmdp = *lower ? (CMDENT *)hashfind(lower, &mushstate.command_htab) : NULL;
+
+	XFREE(lower);
+
+	if (!cmdp || cmdp->info.handler != do_help)
+	{
+		XSAFELBSTR("#-1 NOT FOUND", buff, bufc);
+		return NULL;
+	}
+
+	if (!check_cmd_access(player, cmdp, cargs, ncargs))
+	{
+		XSAFENOPERM(buff, bufc);
+		return NULL;
+	}
+
+	return cmdp;
+}
+
 /**
  * @brief Read an entry from a helpfile.
  *
@@ -432,43 +463,46 @@ void fun_programmer(char *buff, char **bufc, dbref player, dbref caller, dbref c
  */
 void fun_helptext(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	CMDENT *cmdp = NULL;
-	char *p = NULL;
-	char *cmd_lower = NULL;
+	CMDENT *cmdp = find_help_command(buff, bufc, player, fargs[0], cargs, ncargs);
 
-	if (!fargs[0] || !*fargs[0])
+	if (cmdp)
 	{
-		XSAFELBSTR((char *)"#-1 NOT FOUND", buff, bufc);
+		help_helper(player, (cmdp->extra & ~HELP_RAWHELP), (cmdp->extra & HELP_RAWHELP) ? 0 : 1, fargs[1], buff, bufc);
+	}
+}
+
+/**
+ * @brief textsearch(&lt;help command&gt;, &lt;pattern&gt;[, &lt;separator&gt;]): the topics of a help file that have a text
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller Not used
+ * @param cause Not used
+ * @param fargs Function arguments
+ * @param nfargs Not used
+ * @param cargs Not used
+ * @param ncargs Not used
+ */
+void fun_textsearch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 3, buff, bufc))
+	{
 		return;
 	}
 
-	/**
-	 * Copy to temp buffer to avoid mutating fargs.
-	 */
-	cmd_lower = XSTRDUP(fargs[0], "cmd_lower");
-	for (p = cmd_lower; *p; p++)
+	CMDENT *cmdp = find_help_command(buff, bufc, player, fargs[0], cargs, ncargs);
+
+	if (cmdp && !*fargs[1])
 	{
-		*p = tolower(*p);
+		XSAFELBSTR("#-1 NOTHING TO SEARCH", buff, bufc);
 	}
-
-	cmdp = (CMDENT *)hashfind(cmd_lower, &mushstate.command_htab);
-
-	if (!cmdp || (cmdp->info.handler != do_help))
+	else if (cmdp)
 	{
-		XFREE(cmd_lower);
-		XSAFELBSTR((char *)"#-1 NOT FOUND", buff, bufc);
-		return;
+		/* It reads the whole file: a command can only do some of them */
+		mushstate.func_invk_ctr += SEARCH_COST;
+		help_search(cmdp->extra & ~HELP_RAWHELP, fargs[1], (nfargs > 2) ? fargs[2] : " ", buff, bufc);
 	}
-
-	if (!check_cmd_access(player, cmdp, cargs, ncargs))
-	{
-		XFREE(cmd_lower);
-		XSAFENOPERM(buff, bufc);
-		return;
-	}
-
-	XFREE(cmd_lower);
-	help_helper(player, (cmdp->extra & ~HELP_RAWHELP), (cmdp->extra & HELP_RAWHELP) ? 0 : 1, fargs[1], buff, bufc);
 }
 
 /**

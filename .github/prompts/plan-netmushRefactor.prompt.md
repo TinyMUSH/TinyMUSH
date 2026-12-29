@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1372.
+Updated on December 29, 2026, after v4.0.0.1375.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -1001,7 +1001,7 @@ Approved. [PennMUSH](https://github.com/pennmush/pennmush) comes from the same f
 
 1. **An object that receives the events of the game**: done, in `core_events.c`, with the test `events`. A softcode can act without a change in the server.
 2. **A check of what the players build**: done, `@warnings` and `@wcheck` in `cmd_warnings.c`, with the test `warnings`.
-3. **Small functions**: `tr()`, `wrap()`, `letq()`, `isjson()`, `json_mod()`, `textsearch()`, `strinsert()` and `spellnum()`. First look whether one of ours already does it under another name: then an alias or a line in the help is enough.
+3. **Small functions**: done, with the test `changedtexts`. `tr()`, `strinsert()` and `spellnum()` are in `functions_string_change.c`, `wrap()` with `border()`, `letq()` with `localize()`, `isjson()` and `json_mod()` with `json()`, and `textsearch()` with `helptext()`.
 4. **Suggestions for typing errors**, in the topics of the help and the names of functions, with the distance of `strdistance()`.
 
 ### Choices for the events
@@ -1029,6 +1029,15 @@ The functions of step 16 follow TinyMUX:
 - `hmac()` takes the text, the key, then the algorithm. PennMUSH takes the algorithm, the key, then the text.
 - `unique()` removes all the elements that are already before. PennMUSH only removes those that follow each other.
 - `digest()` and `hmac()` answer in upper case. PennMUSH answers in lower case, and has `digest(list)`.
+
+So do those of step 17, except `textsearch()`, which TinyMUX does not have:
+
+- `wrap()` takes the justification, the margins, the hanging spaces and the separator, in this order. PennMUSH takes the width of the first line and the separator.
+- `letq()` gives back all the registers. PennMUSH only gives back those that it names.
+- `spellnum(1234)` is "twelve hundred thirty-four".
+- `strinsert()` takes a position before the start as the start.
+- `json_mod()` has no `sort`, which only PennMUSH has. An invalid path has its own error.
+- A search of `textsearch()` counts as 50 functions, because it reads the whole file: about 1 ms for `help`.
 
 ## Step 18: a lock for the children
 

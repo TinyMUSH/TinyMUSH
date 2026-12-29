@@ -42,7 +42,7 @@ set(NETMUSH_SOURCES
     functions_misc_time.c functions_object.c functions_object_attrs.c functions_object_contents.c
     functions_object_flags.c functions_object_locks.c functions_object_search.c functions_object_speak.c
     functions_string.c functions_string_align.c functions_string_ansi.c functions_string_border.c
-    functions_string_chars.c functions_string_encode.c
+    functions_string_change.c functions_string_chars.c functions_string_encode.c
     functions_string_check.c functions_string_crypto.c functions_string_format.c functions_string_links.c
     functions_string_search.c
     functions_table.c functions_vars.c functions_vars_grids.c functions_vars_regex.c functions_vars_registers.c

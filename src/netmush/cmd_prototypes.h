@@ -61,6 +61,7 @@ extern char *helpindex_path(const char *helpfile);
 extern void helpindex_load(dbref player);
 extern void helpindex_init(void);
 extern void help_helper(dbref player, int hf_num, int eval, char *topic, char *buff, char **bufc);
+extern void help_search(int hf_num, const char *pattern, const char *separator, char *buff, char **bufc);
 extern void do_help(dbref player, dbref cause, int key, char *message);
 
 /* cmd_hook.c */
