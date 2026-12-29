@@ -28,7 +28,7 @@
   @fixdb         @freelist      @function      @hashresize    @hook
   @kick          @list          @listcommands  @list_file     @log
   @logrotate     @mark          @mark_all      @motd          @newpassword
-  @pcreate       @poor          @purge         @quota         @readcache
+  @pcreate       @poor          @quota         @readcache
   @restart       @shutdown      @sqlconnect    @sqldisconnect @timecheck
   @startslave    @timewarp      @toad          @wall
  
@@ -354,7 +354,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   file, disconnected rooms are reported to their owners, and players are
   credited for rooms destroyed.  Database checks are automatically run
   periodically, so there is usually no need to use this command.
-  See also: @admin, @disable, @enable, @list, @purge.
+  See also: @admin, @disable, @enable, @list.
 
 & @disable
   Command: @disable <option>
@@ -466,6 +466,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   If the /private switch is given, all r-registers are local to the global
   function -- making this the equivalent of uprivate() -- ensuring the
   register environment is "clean" for the global function.
+ 
+  @function/list lists the global functions with the attribute of each one.
+  @function/list <function> only gives this one.
  
   Continued in 'wizhelp @function2'.
  
@@ -834,7 +837,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
     logins         - Indicates whether or not nonwizard players are allowed
                      to connect.
  
-  See also: @dbck, @disable, @enable, @kick, @list permissions, @purge,
+  See also: @dbck, @disable, @enable, @kick, @list permissions,
             @timewarp, conn_timeout, dump_interval, dump_offset,
             idle_interval, idle_timeout.
 
@@ -1157,6 +1160,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
                        connect, but fail because there are too many players
                        already connected.
      /list           - Lists the current messages.
+     /brief          - Lists them without the text files.
   See also: @listmotd.
 
 & @newpassword
@@ -1184,14 +1188,6 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & @poor
   Command: @poor <amount>
   Sets the wealth of all players to <amount>.
-
-& @purge
-  Command: @purge
-  Immediately destroys any rooms that are waiting to be destroyed, crediting
-  their owners for the cost of creating the room.  The freelist is also 
-  repaired if it is damaged.  These operations are performed periodically,
-  so there is usually no need to use this command.
-  See also: @dbck.
 
 & @quota
   Command: @quota[/<switches>] [<player>[=<quota>]]
@@ -1306,6 +1302,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
                  becomes less than the current time are then ready for
                  execution. The contents of the object queue are also
                  appended to the player queue.
+     /events   - The time left until the next check for the daily events, the
+                 attribute Daily.
  
   Note: these flags may be specified together if desired.
   See also: @list options.
@@ -1322,11 +1320,11 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
     /screen	Print information to the screen.
     /log	Print information to the logfile.
-    /clear	Clear the counters.
+    /reset	Clear the counters.
  
   If no switches are provided, printing to the screen and clearing the
   counters are assumed. The counters are otherwise not cleared unless
-  /clear is specified.
+  /reset is specified.
  
   This command is computationally expensive.
  
@@ -1350,6 +1348,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
      /emit      - Format the message as an emit (ie send just <message>).
      /pose      - Format the message as a pose (ie <yourname> <message>).
      /wizard    - Only send the message to connected wizards.
+     /admin     - Only send the message to connected wizards and royalty,
+                  prefixed by 'Admin:'.
      /no_prefix - Don't prepend 'Announcement:' or 'Broadcast:' to the message.
   If neither /emit or /pose are used, you can format the message one of several
   ways by specifying ':', ';', or '"' as the first character of the message.
