@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1389.
+Last review: December 29, 2026, for v4.0.0.1393.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1393
+- The line `This world is Pueblo 1.0 enhanced` is no longer the first thing that the clients of SSH, of the web and of the module `agent` see. Pueblo, which needs it, uses Telnet
 
 ### v4.0.0.1389
 - **The login screen can have a part for each protocol.** After `connect.txt`, which everybody sees, comes `connect_telnet.txt`, `connect_tls.txt`, `connect_ssh.txt`, `connect_web.txt` or `connect_agent.txt`, if the game has this file. It is the same for `register.txt`. Nothing changes for a game that does not have them. See `wizhelp login screens`

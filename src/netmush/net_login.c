@@ -26,8 +26,10 @@
 
 void welcome_user(DESC *d)
 {
+	const int protocol = d->handler->login_page;
 
-	if (mushconf.have_pueblo == 1)
+	/* Pueblo uses Telnet: the clients of these protocols are never Pueblo */
+	if (mushconf.have_pueblo == 1 && protocol != LOGIN_PAGE_SSH && protocol != LOGIN_PAGE_WEB && protocol != LOGIN_PAGE_AGENT)
 	{
 		queue_rawstring(d, "%s\r\n\r\n", mushconf.pueblo_version);
 	}

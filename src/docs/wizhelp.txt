@@ -3357,7 +3357,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Default: This world is Pueblo 1.0 enhanced
  
   Specifies the line sent to each new connection to tell Pueblo clients that
-  the game supports them. It is only sent if have_pueblo is Yes.
+  the game supports them. It is only sent if have_pueblo is Yes, and only by
+  Telnet, with TLS or not: Pueblo does not use the other protocols.
  
   See also: have_pueblo, pueblo_message.
  
