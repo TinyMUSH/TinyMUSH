@@ -6204,7 +6204,8 @@ See also: @link, @open.
  
   Execution control:
   	benchmark()	ccount()	cdepth()	fcount()
-	fdepth()	localize()	nofx()		private()
+	fdepth()	letq()		localize()	nofx()
+	private()
 	sandbox()
  
   Registers:
@@ -6321,7 +6322,8 @@ See also: @link, @open.
        starttime()	version()
  
   Other:
-	die()		helptext()	json()		json_query()
+	die()		helptext()	textsearch()
+	isjson()	json()		json_mod()	json_query()
 	lnum()		lrand()		oob()
 	rand()		sql()		sqlescape()	sqlsemaphore()
 	sqltrigger()
@@ -6343,7 +6345,7 @@ See also: @link, @open.
   String alteration:
 	chomp()		delete()	edit()		merge()
 	regedit()	regediti()	regeditall()	regeditalli()
-	reverse()	scramble()	
+	reverse()	scramble()	strinsert()	tr()
  
   Characters, formats and codes:
 	chr()		crc32()		decode64()	digest()
@@ -6364,14 +6366,15 @@ See also: @link, @open.
 	align()		lalign()	columns()	table()
 	capstr()	lcstr()		ucstr()
 	repeat()	space()		squish()	trim()		
-	border()	cborder()	rborder()
+	border()	cborder()	rborder()	wrap()
 	ljust()		center()	rjust()
 	tables()	ctables()	rtables()
   
   Other:
 	ansipos()	art()		beep()		cat()
 	clickable()	foreach()	join()		pos()		speak()		
-	strcat()	strlen()	valid()		wordpos()
+	spellnum()	strcat()	strlen()	valid()
+	wordpos()
  
 & STRUCTURE FUNCTIONS
   Topic: Structure functions
@@ -9311,6 +9314,18 @@ performed and the walk down the list stops.
  
   See also: strcat(), join().
  
+& ISJSON()
+  Function: isjson(<text>[, <type>])
+ 
+  Returns 1 if <text> is valid JSON, or 0. With <type>, the value must also
+  have this type: string, number, object, array, boolean, true, false or null.
+ 
+  Examples:
+    > say isjson(42) [isjson(foo)] [isjson(42,string)]
+    You say, "1 0 0"
+ 
+  See also: json(), json_query(), json_mod().
+ 
 & JSON()
   Function: json(<type>[, <value>...])
  
@@ -9329,7 +9344,35 @@ performed and the walk down the list stops.
     > think json(object,name,json(string,Joe "J" Doe),hp,json(number,42))
     {"name":"Joe \"J\" Doe","hp":42}
  
-  See also: json_query(), oob(), GMCP.
+  See also: json_query(), json_mod(), isjson(), oob(), GMCP.
+ 
+& JSON_MOD()
+  Function: json_mod(<json>, <action>, <path>[, <value>])
+            json_mod(<json>, patch, <changes>)
+ 
+  Returns a JSON value with a change. <value> is written in JSON too: see
+  json(). Without it, the value is null. The actions are:
+    set        changes the value at this path, or adds it
+    insert     adds it, if there is nothing there
+    replace    changes it, if there is something there
+    remove     removes it
+    patch      puts the keys of the object <changes> in <json>. A key with the
+               value null is removed
+ 
+  A path starts with $, then says where to go: .name or ."a name" for a key of
+  an object, [0] for the first value of an array, [#-1] for the last one, and
+  [#] to add one at the end. Write \[ and \] in softcode. The objects that are
+  missing on the way are added. If a path leads nowhere, nothing changes.
+ 
+  Examples, if v(data) is {"name":"Joe","items":[7,9]}:
+    > think json_mod(v(data),set,$.name,json(string,Ann))
+    {"name":"Ann","items":[7,9]}
+    > think json_mod(v(data),insert,$.items\[#\],12)
+    {"name":"Joe","items":[7,9,12]}
+    > think json_mod(v(data),patch,json(object,name,json(null),hp,5))
+    {"items":[7,9],"hp":5}
+ 
+  See also: json(), json_query(), isjson().
  
 & JSON_QUERY()
   Function: json_query(<json>, <action>[, <key>...])
@@ -9355,7 +9398,7 @@ performed and the walk down the list stops.
  
   The text of a string can have been chosen by a player: see 'help escape()'.
  
-  See also: json(), GMCP.
+  See also: json(), json_mod(), isjson(), GMCP.
  
 & JOIN()
   Function: join(<output delim>,<string1>[,<string2>[,<stringN>]])
@@ -9579,6 +9622,24 @@ performed and the walk down the list stops.
   the evaluation of the entry text is carried out as normal,
   as controlled by the conf parameters helpfile / raw_helpfile.
  
+& TEXTSEARCH()
+  Function: textsearch(<help command>, <text>[, <separator>])
+ 
+  Returns the names of the entries which have <text> in one of their lines, in
+  the helpfile accessed via <help command>. The case does not count, and the
+  wildcards * and ? can be used. The names are separated by <separator>, or by
+  a space. As a name can have spaces, another separator is often better.
+ 
+  An entry with several names is given by its first one. The permissions are
+  those of helptext(). A search counts as 50 functions for the limit of a
+  command.
+ 
+  Example:
+    > think textsearch(help, Levenshtein, |)
+    STRDISTANCE()
+ 
+  See also: helptext().
+ 
 & HOME()
   Function: home(<object>)
  
@@ -9757,6 +9818,25 @@ performed and the walk down the list stops.
   Function: lit(<string>)
  
   Returns the string literally -- unparsed and unevaluated.
+ 
+& TR()
+  Function: tr(<string>, <find>, <replace>)
+ 
+  Returns <string> where each character of <find> is replaced with the one at
+  the same place in <replace>. Both must have the same number of characters. If
+  a character is several times in <find>, the last one counts.
+ 
+  Ranges can be used: a-z, A-Z, 0-9, or a part of them such as b-f. a-Z is all
+  the letters, the lower case first. To have the character - itself, put it at
+  the end. After the ranges, each can have 1000 characters at most.
+ 
+  Examples:
+    > say tr(hello, a-z, n-za-m)
+    You say, "uryyb"
+    > say tr(a_b_c, _, -)
+    You say, "a-b-c"
+ 
+  See also: edit(), translate(), stripchars().
  
 & TRANSLATE()
   Function: translate(<string>[,<type>])
@@ -9973,6 +10053,29 @@ performed and the walk down the list stops.
     ** banana strawberry  ||
     ** plum pear          ||
     ++--------------------++
+ 
+& WRAP()
+  Function: wrap(<text>[, <width>[, <justification>[, <left>[, <right>[,
+                 <hanging>[, <separator>[, <first width>]]]]]]])
+ 
+  Cuts a text in lines between its words, like border(), with more options:
+    <width>          columns of a line, without its margins: 78 if not given
+    <justification>  left, right or center: the first letter is enough
+    <left>, <right>  texts before and after each line
+    <hanging>        spaces added before all the lines but the first one
+    <separator>      what goes between two lines: a new line if not given, and
+                     nothing for @@
+    <first width>    width of the first line, if it is not the same
+ 
+  A line that is too short is filled with spaces.
+ 
+  Example:
+    > think wrap(You see before you a stranger., 12, left, |, |, 2)
+    |You see     |
+      |before you  |
+      |a stranger. |
+ 
+  See also: border(), cborder(), rborder(), align().
  
 & RBORDER()
   Function: rborder(<text>,<width>[,<left margin fill>[,<right margin fill>]])
@@ -11208,6 +11311,21 @@ performed and the walk down the list stops.
   See also: ifelse(), nonzero(), iftrue(), iffalse(), switch(), case(),
             BOOLEAN VALUES.
  
+& LETQ()
+  Function: letq(<register>, <value>[, <register>, <value>...], <expression>)
+ 
+  Gives values to registers, evaluates <expression>, then gives back to all the
+  registers the values that they had before, as localize() does. A value can use
+  the registers given before it.
+ 
+  Examples:
+    > say letq(x, 5, y, add(%qx,3), %qx and %qy)
+    You say, "5 and 8"
+    > think setr(0,out) [letq(0,in,%q0)] %q0
+    out in out
+ 
+  See also: localize(), setq(), r(), ulocal().
+ 
 & LOCALIZE()
   Function: localize(<expression>)
  
@@ -11219,7 +11337,7 @@ performed and the walk down the list stops.
   value of those r-registers outside the scope of the <expression>'s
   block of code.
  
-  See also:  ulocal(), objeval(), s().
+  See also:  letq(), ulocal(), objeval(), s().
   
 & PRIVATE()
   Function: private(<expression>)
@@ -13750,6 +13868,20 @@ Topic: SQL SERVERS
     > think stripchars(Try~this~out.,~,%b)
     Try this out.
  
+& SPELLNUM()
+  Function: spellnum(<number>)
+ 
+  Returns a number in English words. It can have 15 digits before its decimal
+  point, and 14 after it.
+ 
+  Examples:
+    > say spellnum(42)
+    You say, "forty-two"
+    > say spellnum(1234)
+    You say, "twelve hundred thirty-four"
+    > say spellnum(-2.25)
+    You say, "negative two and twenty-five hundredths"
+ 
 & STRDISTANCE()
   Function: strdistance(<string1>, <string2>)
  
@@ -13765,6 +13897,18 @@ Topic: SQL SERVERS
     You say, "3"
  
   See also: streq(), strmatch(), comp().
+ 
+& STRINSERT()
+  Function: strinsert(<string>, <position>, <text>)
+ 
+  Returns <string> with <text> before the character at <position>. The first
+  character is at 0. After the end of the string, <text> is added to it.
+ 
+  Example:
+    > say strinsert(Myname, 2, %b)
+    You say, "My name"
+ 
+  See also: delete(), edit(), mid().
  
 & STRTRUNC()
   Function: strtrunc(<string>, <number>)

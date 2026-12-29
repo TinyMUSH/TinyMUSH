@@ -1,7 +1,7 @@
 /**
  * @file functions_string_border.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Text border-formatting functions (BORDER, CBORDER, RBORDER)
+ * @brief Text border-formatting functions (BORDER, CBORDER, RBORDER, WRAP)
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -22,67 +22,38 @@
 #include <ctype.h>
 #include <string.h>
 
-/*
- * ---------------------------------------------------------------------------
- * perform_border: Turn a string of words into a bordered paragraph: BORDER,
- * CBORDER, RBORDER border(<words>,<width without margins>[,<L margin
- * fill>[,<R margin fill>]])
- */
-
-void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+/** @brief How to put a text in lines */
+typedef struct
 {
-	char *l_fill = NULL, *r_fill = NULL, *bb_p = NULL, *sl = NULL, *el = NULL, *sw = NULL, *ew = NULL, *buf = NULL;
+	int just;			   /*!< JUST_LEFT, JUST_RIGHT or JUST_CENTER */
+	int width;			   /*!< Columns of a line, without its margins */
+	int first_width;	   /*!< The same for the first line */
+	int hanging;		   /*!< Spaces before all the lines but the first */
+	const char *left;	   /*!< Left margin */
+	const char *right;	   /*!< Right margin */
+	const char *separator; /*!< Between two lines, or NULL for an end of line */
+} LINES;
+
+/** @brief Cut a text in lines, between its words. The text is changed */
+static void write_lines(char *text, const LINES *lines, char *buff, char **bufc)
+{
+	char *sl = NULL, *el = NULL, *sw = NULL, *ew = NULL, *buf = NULL;
 	ColorState sl_ansi_state = color_normal, el_ansi_state = color_normal, sw_ansi_state = color_normal, ew_ansi_state = color_normal;
 	int sl_pos = 0;
-	int el_pos = 0, sw_pos = 0, ew_pos = 0, width = 0, just = 0, nleft = 0, lead_chrs = 0, columns = 0;
+	int el_pos = 0, sw_pos = 0, ew_pos = 0, width = lines->first_width, nleft = 0, lead_chrs = 0, columns = 0;
+	const int just = lines->just;
 	size_t size = 0;
+	bool first = true;
 
-	just = Func_Mask(JUST_TYPE);
-
-	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 4, buff, bufc))
-	{
-		return;
-	}
-
-	if (!fargs[0] || !*fargs[0])
-	{
-		return;
-	}
-
-	width = (int)strtol(fargs[1], (char **)NULL, 10);
-
-	if (width < 1)
-	{
-		width = 1;
-	}
-
-	if (nfargs > 2)
-	{
-		l_fill = fargs[2];
-	}
-	else
-	{
-		l_fill = NULL;
-	}
-
-	if (nfargs > 3)
-	{
-		r_fill = fargs[3];
-	}
-	else
-	{
-		r_fill = NULL;
-	}
-
-	bb_p = *bufc;
 	sl = el = sw = NULL;
-	ew = fargs[0];
+	ew = text;
 	sl_ansi_state = el_ansi_state = color_normal;
 	sw_ansi_state = ew_ansi_state = color_normal;
 	sl_pos = el_pos = sw_pos = ew_pos = 0;
 	ColorType color_type = ColorTypeTrueColor;
 
-	while (1)
+	/* Nothing more can be written once the buffer is full */
+	while (*bufc - buff < LBUF_SIZE - 1)
 	{
 		/*
 		 * Locate the next start-of-word (SW)
@@ -129,7 +100,7 @@ void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref c
 		 */
 		if (sl == NULL)
 		{
-			if (ew == fargs[0] || ew[-1] == '\n')
+			if (ew == text || ew[-1] == '\n')
 			{
 				/*
 				 * Preserve indentation at SS or after
@@ -246,15 +217,24 @@ void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref c
 		/*
 		 * Newline if this isn't the first line
 		 */
-		if (*bufc != bb_p)
+		if (!first && lines->separator)
+		{
+			XSAFELBSTR(lines->separator, buff, bufc);
+		}
+		else if (!first)
 		{
 			XSAFECRLF(buff, bufc);
+		}
+
+		if (!first && lines->hanging > 0)
+		{
+			fill_columns(buff, bufc, NULL, 0, lines->hanging);
 		}
 
 		/*
 		 * Left border text
 		 */
-		XSAFELBSTR(l_fill, buff, bufc);
+		XSAFELBSTR(lines->left, buff, bufc);
 
 		/*
 		 * Left space padding if needed
@@ -320,7 +300,7 @@ void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref c
 		/*
 		 * Right border text
 		 */
-		XSAFELBSTR(r_fill, buff, bufc);
+		XSAFELBSTR(lines->right, buff, bufc);
 
 		/*
 		 * Update pointers for the next line
@@ -360,7 +340,137 @@ void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref c
 			el = ew;
 			el_ansi_state = ew_ansi_state;
 			el_pos = ew_pos;
+
+			if (width != lines->width)
+			{
+				/* Measure this word again, for the width of the other lines */
+				ew = sw;
+				ew_ansi_state = sw_ansi_state;
+				ew_pos = sw_pos;
+				el = NULL;
+			}
 		}
+
+		width = lines->width;
+		first = false;
 	}
+}
+
+/*
+ * ---------------------------------------------------------------------------
+ * perform_border: Turn a string of words into a bordered paragraph: BORDER,
+ * CBORDER, RBORDER border(<words>,<width without margins>[,<L margin
+ * fill>[,<R margin fill>]])
+ */
+
+void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	LINES lines = {0};
+
+	lines.just = Func_Mask(JUST_TYPE);
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 4, buff, bufc))
+	{
+		return;
+	}
+
+	if (!fargs[0] || !*fargs[0])
+	{
+		return;
+	}
+
+	lines.width = (int)strtol(fargs[1], (char **)NULL, 10);
+
+	if (lines.width < 1)
+	{
+		lines.width = 1;
+	}
+
+	lines.first_width = lines.width;
+	lines.left = (nfargs > 2) ? fargs[2] : NULL;
+	lines.right = (nfargs > 3) ? fargs[3] : NULL;
+	write_lines(fargs[0], &lines, buff, bufc);
+}
+
+/** @brief Read a width of wrap(). Returns the one by default if there is none, or 0 if it is not valid */
+static int read_width(char *fargs[], int nfargs, int number, int by_default)
+{
+	if (nfargs <= number || !*fargs[number])
+	{
+		return by_default;
+	}
+
+	const long width = strtol(fargs[number], NULL, 10);
+
+	return (width < 1 || width >= LBUF_SIZE) ? 0 : (int)width;
+}
+
+/**
+ * @brief wrap(&lt;text&gt;[, &lt;width&gt;[, &lt;just&gt;[, &lt;left&gt;[, &lt;right&gt;[, &lt;hanging&gt;[, &lt;separator&gt;[, &lt;first width&gt;]]]]]]]): put a text in lines
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller DBref of caller
+ * @param cause DBref of cause
+ * @param fargs Function's arguments
+ * @param nfargs Number of function's arguments
+ * @param cargs Command's arguments
+ * @param ncargs Number of command's arguments
+ */
+void fun_wrap(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	LINES lines = {0};
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 8, buff, bufc))
+	{
+		return;
+	}
+
+	lines.width = read_width(fargs, nfargs, 1, 78);
+	lines.first_width = read_width(fargs, nfargs, 7, lines.width);
+
+	if (!lines.width || !lines.first_width)
+	{
+		XSAFELBSTR("#-1 OUT OF RANGE", buff, bufc);
+		return;
+	}
+
+	switch (nfargs > 2 ? tolower((unsigned char)*fargs[2]) : 0)
+	{
+	case 0:
+	case 'l':
+		lines.just = JUST_LEFT;
+		break;
+
+	case 'r':
+		lines.just = JUST_RIGHT;
+		break;
+
+	case 'c':
+		lines.just = JUST_CENTER;
+		break;
+
+	default:
+		XSAFELBSTR("#-1 INVALID JUSTIFICATION SPECIFIED", buff, bufc);
+		return;
+	}
+
+	lines.left = (nfargs > 3) ? fargs[3] : NULL;
+	lines.right = (nfargs > 4) ? fargs[4] : NULL;
+
+	if (nfargs > 5)
+	{
+		const long hanging = strtol(fargs[5], NULL, 10);
+
+		lines.hanging = (hanging < 0) ? 0 : (hanging >= LBUF_SIZE) ? LBUF_SIZE - 1 : (int)hanging;
+	}
+
+	if (nfargs > 6 && *fargs[6])
+	{
+		lines.separator = strcmp(fargs[6], "@@") ? fargs[6] : "";
+	}
+
+	write_lines(fargs[0], &lines, buff, bufc);
 }
 

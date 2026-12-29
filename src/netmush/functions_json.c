@@ -1,6 +1,6 @@
 /**
  * @file functions_json.c
- * @brief JSON for the softcode: json(), json_query(), and the texts of GMCP
+ * @brief JSON for the softcode: json(), json_query(), json_mod(), isjson(), and the texts of GMCP
  *
  * A JSON text is only checked and read in place, never stored in another form: the server only carries it.
  */
@@ -519,6 +519,27 @@ static const char *find_item(const char *text, char *wanted)
 	return found;
 }
 
+/** @brief Name of the type of a valid value */
+static const char *type_name(const char *value)
+{
+	switch (*value)
+	{
+	case '{':
+		return "object";
+	case '[':
+		return "array";
+	case '"':
+		return "string";
+	case 'n':
+		return "null";
+	case 't':
+	case 'f':
+		return "boolean";
+	default:
+		return "number";
+	}
+}
+
 /** @brief json_query(<json>, <what>[, <key>...]): read a JSON value, or one that is inside of it */
 void fun_json_query(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
@@ -555,7 +576,7 @@ void fun_json_query(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	}
 	else if (!strcasecmp(what, "type"))
 	{
-		XSAFELBSTR(!value ? "" : (*value == '{') ? "object" : (*value == '[') ? "array" : (*value == '"') ? "string" : (*value == 'n') ? "null" : (*value == 't' || *value == 'f') ? "boolean" : "number", buff, bufc);
+		XSAFELBSTR(value ? type_name(value) : "", buff, bufc);
 	}
 	else if (!strcasecmp(what, "size") || !strcasecmp(what, "keys"))
 	{
@@ -605,5 +626,497 @@ void fun_json_query(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	else
 	{
 		XSAFELBSTR("#-1 INVALID ACTION", buff, bufc);
+	}
+}
+
+/** @brief isjson(<text>[, <type>]): tell if a text is valid JSON, and has this type */
+void fun_isjson(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	static const char *const types[] = {"string", "number", "object", "array", "null", "boolean", "true", "false"};
+	const char *value = NULL, *type = NULL;
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 2, buff, bufc))
+	{
+		return;
+	}
+
+	for (size_t i = 0; nfargs == 2 && !type && i < sizeof(types) / sizeof(types[0]); i++)
+	{
+		type = strcasecmp(fargs[1], types[i]) ? NULL : types[i];
+	}
+
+	if (nfargs == 2 && !type)
+	{
+		XSAFELBSTR("#-1 INVALID TYPE", buff, bufc);
+		return;
+	}
+
+	value = skip_spaces(fargs[0]);
+	XSAFEBOOL(buff, bufc, json_is_valid(value) && (!type || !strcmp(type, type_name(value)) || ((*type == 't' || *type == 'f') && *type == *value)));
+}
+
+/** @brief Read the next character of the text of a valid string, or -1 at its end. The code of an escape is read */
+static int next_code(const char **at)
+{
+	static const char letters[] = "bfnrt", codes[] = "\b\f\n\r\t";
+	const char *text = *at;
+	size_t size = 1;
+	int code = 0;
+
+	if (*text == '"')
+	{
+		return -1;
+	}
+
+	if (*text != '\\')
+	{
+		code = (unsigned char)*text < 0x80 ? *text : (int)utf8_read_code(text, &size);
+		*at = text + (size ? size : 1);
+		return code;
+	}
+
+	if (text[1] != 'u')
+	{
+		const char *letter = strchr(letters, text[1]);
+
+		*at = text + 2;
+		return letter ? codes[letter - letters] : text[1];
+	}
+
+	code = read_code(text + 2);
+	text += 6;
+
+	if (code >= FIRST_HIGH && code < FIRST_LOW && text[0] == '\\' && text[1] == 'u')
+	{
+		const int low = read_code(text + 2);
+
+		if (low >= FIRST_LOW && low <= LAST_LOW)
+		{
+			code = 0x10000 + ((code - FIRST_HIGH) << 10) + (low - FIRST_LOW);
+			text += 6;
+		}
+	}
+
+	*at = text;
+	return code;
+}
+
+/** @brief Tell if two valid strings have the same text, however it is written */
+static bool same_string(const char *first, const char *second)
+{
+	int code = 0;
+
+	first++;
+	second++;
+
+	do
+	{
+		code = next_code(&first);
+
+		if (code != next_code(&second))
+		{
+			return false;
+		}
+	} while (code >= 0);
+
+	return true;
+}
+
+/** @brief Write a valid value without the spaces between its parts */
+static void write_compact(const char *text, char *buff, char **bufc)
+{
+	for (const char *end = skip_value(text, 0); text < end;)
+	{
+		const char *stop = (*text == '"') ? skip_string(text) : text + 1;
+
+		if (!strchr(" \t\r\n", *text))
+		{
+			XSAFESTRNCAT(buff, bufc, text, (size_t)(stop - text), LBUF_SIZE - 1);
+		}
+
+		text = stop;
+	}
+}
+
+/** @brief A step of a path: a key, or a number in an array */
+typedef struct
+{
+	char *key;		/*!< Key, written in JSON, or NULL for a number */
+	long number;	/*!< Number in the array */
+	bool from_end;	/*!< Counted from the end: the last one is 1, and 0 is after it */
+} JSON_STEP;
+
+/** @brief What json_mod() has to do */
+typedef struct
+{
+	JSON_STEP steps[JSON_DEPTH];
+	int count;
+	bool adds;		   /*!< Can create the value */
+	bool changes;	   /*!< Can change the value that is there */
+	const char *value; /*!< New value, or NULL to remove it */
+} JSON_EDIT;
+
+/**
+ * @brief Read a path, such as $.name.list[2], $."a key", or $[#] for what comes after the end of an array
+ *
+ * @return false if the path is not valid. The keys must be freed in all cases
+ */
+static bool read_path(const char *path, JSON_EDIT *edit)
+{
+	path = skip_spaces(path);
+
+	if (*path++ != '$')
+	{
+		return false;
+	}
+
+	while (*path && *skip_spaces(path))
+	{
+		JSON_STEP *step = &edit->steps[edit->count];
+
+		if (edit->count == JSON_DEPTH)
+		{
+			return false;
+		}
+
+		if (*path == '.' && path[1] == '"')
+		{
+			const char *end = skip_string(++path);
+
+			if (!end)
+			{
+				return false;
+			}
+
+			step->key = XASPRINTF("step->key", "%.*s", (int)(end - path), path);
+			path = end;
+			edit->count++;
+		}
+		else if (*path == '.')
+		{
+			const size_t size = strcspn(++path, ".[");
+			char *key = XASPRINTF("key", "%.*s", (int)size, path), *end = NULL;
+
+			if (!size)
+			{
+				XFREE(key);
+				return false;
+			}
+
+			step->key = end = XMALLOC(LBUF_SIZE, "step->key");
+			quote_text(key, step->key, &end);
+			*end = '\0';
+			XFREE(key);
+			path += size;
+			edit->count++;
+		}
+		else if (*path == '[')
+		{
+			step->from_end = *++path == '#';
+
+			if (step->from_end)
+			{
+				path++;
+
+				if (*path == '-' && isdigit((unsigned char)path[1]))
+				{
+					path++;
+				}
+				else if (*path != ']')
+				{
+					return false;
+				}
+			}
+			else if (!isdigit((unsigned char)*path))
+			{
+				return false;
+			}
+
+			for (; isdigit((unsigned char)*path); path++)
+			{
+				step->number = (step->number < LBUF_SIZE) ? step->number * 10 + (*path - '0') : LBUF_SIZE;
+			}
+
+			if (*path++ != ']')
+			{
+				return false;
+			}
+
+			edit->count++;
+		}
+		else
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/** @brief Tell if the rest of a path can be created where there is nothing: in an array, only the first value */
+static bool can_create(const JSON_EDIT *edit, int depth)
+{
+	for (int i = depth; i < edit->count; i++)
+	{
+		if (!edit->steps[i].key && edit->steps[i].number)
+		{
+			return false;
+		}
+	}
+
+	return edit->adds;
+}
+
+/** @brief Write a value that did not exist, inside of what the rest of the path asks for */
+static void write_created(const JSON_EDIT *edit, int depth, char *buff, char **bufc)
+{
+	for (int i = depth; i < edit->count; i++)
+	{
+		XSAFELBCHR(edit->steps[i].key ? '{' : '[', buff, bufc);
+
+		if (edit->steps[i].key)
+		{
+			XSAFELBSTR(edit->steps[i].key, buff, bufc);
+			XSAFELBCHR(':', buff, bufc);
+		}
+	}
+
+	write_compact(edit->value, buff, bufc);
+
+	for (int i = edit->count - 1; i >= depth; i--)
+	{
+		XSAFELBCHR(edit->steps[i].key ? '}' : ']', buff, bufc);
+	}
+}
+
+/** @brief Count the values of an array */
+static long count_items(const char *text)
+{
+	const char *key = NULL, *value = NULL, *end = NULL;
+	long count = 0;
+
+	for (bool more = true; more && next_item(&text, &key, &value, &end); more = !is_last(text))
+	{
+		count++;
+	}
+
+	return count;
+}
+
+/** @brief Write a value with the change that the rest of the path asks for */
+static void write_edited(const char *text, const JSON_EDIT *edit, int depth, char *buff, char **bufc)
+{
+	const JSON_STEP *step = &edit->steps[depth];
+
+	if (depth == edit->count)
+	{
+		write_compact(edit->changes ? edit->value : text, buff, bufc);
+		return;
+	}
+
+	if (*text != (step->key ? '{' : '['))
+	{
+		write_compact(text, buff, bufc);
+		return;
+	}
+
+	const char *key = NULL, *value = NULL, *end = NULL;
+	const long total = step->key ? 0 : count_items(text), wanted = step->from_end ? total - step->number : step->number;
+	long number = 0;
+	bool found = false, first = true;
+
+	XSAFELBCHR(*text, buff, bufc);
+
+	for (bool more = true; more && next_item(&text, &key, &value, &end); more = !is_last(text), number++)
+	{
+		const bool here = !found && (step->key ? same_string(key, step->key) : number == wanted);
+
+		found = found || here;
+
+		if (here && !edit->value && depth + 1 == edit->count)
+		{
+			continue;
+		}
+
+		if (!first)
+		{
+			XSAFELBCHR(',', buff, bufc);
+		}
+
+		first = false;
+
+		if (key && step->key)
+		{
+			XSAFESTRNCAT(buff, bufc, key, (size_t)(skip_string(key) - key), LBUF_SIZE - 1);
+			XSAFELBCHR(':', buff, bufc);
+		}
+
+		if (here)
+		{
+			write_edited(value, edit, depth + 1, buff, bufc);
+		}
+		else
+		{
+			write_compact(value, buff, bufc);
+		}
+	}
+
+	if (!found && (step->key || wanted == total) && can_create(edit, depth + 1))
+	{
+		if (!first)
+		{
+			XSAFELBCHR(',', buff, bufc);
+		}
+
+		if (step->key)
+		{
+			XSAFELBSTR(step->key, buff, bufc);
+			XSAFELBCHR(':', buff, bufc);
+		}
+
+		write_created(edit, depth + 1, buff, bufc);
+	}
+
+	XSAFELBCHR(step->key ? '}' : ']', buff, bufc);
+}
+
+/** @brief Find the value of a key, written in JSON, in an object. Returns NULL if there is none */
+static const char *find_key(const char *text, const char *wanted)
+{
+	const char *key = NULL, *value = NULL, *end = NULL;
+
+	for (bool more = true; more && next_item(&text, &key, &value, &end); more = !is_last(text))
+	{
+		if (same_string(key, wanted))
+		{
+			return value;
+		}
+	}
+
+	return NULL;
+}
+
+/**
+ * @brief Write a value changed by a patch (RFC 7396): the keys of the patch replace those of the object, and null removes them
+ *
+ * @param text Value to change, or NULL if there is none
+ * @param patch Patch
+ */
+static void write_patched(const char *text, const char *patch, char *buff, char **bufc)
+{
+	const char *key = NULL, *value = NULL, *end = NULL;
+	const char *object = (text && *text == '{') ? text : NULL, *at = object;
+	bool first = true;
+
+	if (*patch != '{')
+	{
+		write_compact(patch, buff, bufc);
+		return;
+	}
+
+	XSAFELBCHR('{', buff, bufc);
+
+	/* The keys of the object, then the new ones */
+	for (int pass = 0; pass < 2; pass++, at = patch)
+	{
+		for (bool more = at != NULL; more && next_item(&at, &key, &value, &end); more = !is_last(at))
+		{
+			const char *other = pass ? (object ? find_key(object, key) : NULL) : find_key(patch, key);
+
+			if (pass ? (other || *value == 'n') : (other && *other == 'n'))
+			{
+				continue;
+			}
+
+			if (!first)
+			{
+				XSAFELBCHR(',', buff, bufc);
+			}
+
+			first = false;
+			XSAFESTRNCAT(buff, bufc, key, (size_t)(skip_string(key) - key), LBUF_SIZE - 1);
+			XSAFELBCHR(':', buff, bufc);
+
+			if (pass || other)
+			{
+				write_patched(pass ? NULL : value, pass ? value : other, buff, bufc);
+			}
+			else
+			{
+				write_compact(value, buff, bufc);
+			}
+		}
+	}
+
+	XSAFELBCHR('}', buff, bufc);
+}
+
+/** @brief json_mod(<json>, <action>, <path>[, <value>]): change a JSON value */
+void fun_json_mod(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	static const struct
+	{
+		const char *name;
+		bool adds, changes, removes;
+	} actions[] = {{"set", true, true, false}, {"insert", true, false, false}, {"replace", false, true, false}, {"remove", false, true, true}, {"patch", false, false, false}};
+	const size_t patch = sizeof(actions) / sizeof(actions[0]) - 1;
+	const char *json = NULL, *error = NULL;
+	char *text = NULL, *end = NULL;
+	JSON_EDIT edit = {0};
+	size_t action = 0;
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 3, 4, buff, bufc))
+	{
+		return;
+	}
+
+	json = skip_spaces(fargs[0]);
+	edit.value = (nfargs > 3) ? skip_spaces(fargs[3]) : "null";
+
+	while (action <= patch && strcasecmp(fargs[1], actions[action].name))
+	{
+		action++;
+	}
+
+	if (action > patch)
+	{
+		error = "#-1 UNKNOWN OPERATION";
+	}
+	else if (!json_is_valid(json) || (action == patch ? !json_is_valid(fargs[2]) : !actions[action].removes && !json_is_valid(edit.value)))
+	{
+		error = "#-1 INVALID JSON";
+	}
+	else if (action != patch && (!read_path(fargs[2], &edit) || (actions[action].removes && !edit.count)))
+	{
+		error = "#-1 INVALID PATH";
+	}
+	else
+	{
+		text = end = XMALLOC(LBUF_SIZE, "text");
+
+		if (action == patch)
+		{
+			write_patched(json, skip_spaces(fargs[2]), text, &end);
+		}
+		else
+		{
+			edit.adds = actions[action].adds;
+			edit.changes = actions[action].changes;
+			edit.value = actions[action].removes ? NULL : edit.value;
+			write_edited(json, &edit, 0, text, &end);
+		}
+
+		*end = '\0';
+
+		/* A text that was cut is no longer valid, nor one with too many levels */
+		error = json_is_valid(text) ? NULL : "#-1 INVALID JSON";
+	}
+
+	XSAFELBSTR(error ? error : text, buff, bufc);
+	XFREE(text);
+
+	for (int i = 0; i < JSON_DEPTH; i++)
+	{
+		XFREE(edit.steps[i].key);
 	}
 }

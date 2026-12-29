@@ -514,6 +514,61 @@ void fun_localize(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 }
 
 /**
+ * @brief letq(&lt;register&gt;, &lt;value&gt;[, ...], &lt;expression&gt;): evaluate with other registers, then put them all back
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller DBref of caller
+ * @param cause DBref of cause
+ * @param fargs Function's arguments, not evaluated
+ * @param nfargs Number of function's arguments
+ * @param cargs Command's arguments
+ * @param ncargs Number of command's arguments
+ */
+void fun_letq(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	if (nfargs < 3 || nfargs % 2 == 0)
+	{
+		XSAFELBSTR("#-1 FUNCTION (LETQ) EXPECTS AN ODD NUMBER OF ARGUMENTS", buff, bufc);
+		return;
+	}
+
+	GDATA *preserve = save_global_regs("fun_letq_save");
+	int result = 0;
+
+	for (int i = 0; i + 1 < nfargs && result >= 0; i += 2)
+	{
+		char *parts[2] = {NULL, NULL};
+
+		for (int j = 0; j < 2; j++)
+		{
+			char *str = fargs[i + j], *end = parts[j] = XMALLOC(LBUF_SIZE, "parts");
+
+			eval_expression_string(parts[j], &end, player, caller, cause, EV_FCHECK | EV_STRIP | EV_EVAL, &str, cargs, ncargs);
+			*end = '\0';
+		}
+
+		result = set_register("fun_letq", parts[0], parts[1]);
+		XFREE(parts[0]);
+		XFREE(parts[1]);
+	}
+
+	if (result < 0)
+	{
+		XSAFELBSTR((result == -2) ? "#-1 REGISTER LIMIT EXCEEDED" : "#-1 INVALID GLOBAL REGISTER", buff, bufc);
+	}
+	else
+	{
+		char *str = fargs[nfargs - 1];
+
+		eval_expression_string(buff, bufc, player, caller, cause, EV_FCHECK | EV_STRIP | EV_EVAL, &str, cargs, ncargs);
+	}
+
+	restore_global_regs("fun_letq_restore", preserve);
+}
+
+/**
  * @brief Evaluate a function with a strictly local scope -- do not pass global
  *        registers and discard any changes made to them. Like calling
  *        uprivate() but with the function string directly.
