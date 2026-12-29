@@ -44,7 +44,7 @@ struct mod_agent_confstorage
     int max_sessions; /*!< Sessions open at the same time */
 } mod_agent_config;
 
-/* The names with api are those of the module before v4.0.0.1327: the configurations of the games have them */
+/* The names with api are those of the module before v4.0.0.1328: the configurations of the games have them */
 CONF mod_agent_conftable[] = {
     {(char *)"agent_socket", cf_string, CA_STATIC, CA_GOD, (int *)&mod_agent_config.socket, MBUF_SIZE},
     {(char *)"agent_max_sessions", cf_int, CA_GOD, CA_WIZARD, &mod_agent_config.max_sessions, 0},

@@ -58,7 +58,11 @@ class WebSocket:
 
         try:
             if secure:
-                self.sock = (context or ssl.create_default_context()).wrap_socket(self.sock, server_hostname=parts.hostname)
+                if not context:
+                    context = ssl.create_default_context()
+                    context.minimum_version = ssl.TLSVersion.TLSv1_2
+
+                self.sock = context.wrap_socket(self.sock, server_hostname=parts.hostname)
 
             key = base64.b64encode(os.urandom(16)).decode()
             self.sock.sendall((f"GET {parts.path or '/'} HTTP/1.1\r\nHost: {parts.netloc}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
