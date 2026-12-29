@@ -167,4 +167,4 @@ Use `@addcommand` at runtime to create content-level commands attached to object
 1. Add a constant `A_*` in `constants.h`, with a number that is not used.
 2. Add an entry to `ATTR attr[]` in [conf_nametabs.c](../../src/netmush/conf_nametabs.c) with its `AF_*` flags. Without `AF_NOCMD`, the command `@<name>` exists at once.
 
-In all cases, describe the addition in the help files of `src/docs/`, and add a test: see [CONTRIBUTING.md](../../CONTRIBUTING.md#testing).
+In all cases, describe the addition in the help files of `src/docs/`, or [in those of the module](MODULES_DEVELOPMENT.md#help), and add a test: see [CONTRIBUTING.md](../../CONTRIBUTING.md#testing).

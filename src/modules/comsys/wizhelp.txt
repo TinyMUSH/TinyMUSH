@@ -1,0 +1,48 @@
+& channel_history_limit
+  Config parameter: channel_history_limit <number>.  Default: 200
+ 
+  The most messages that a channel can keep: see 'help @channel4'. The owner
+  of each channel chooses, and a new channel keeps none. With 0, no channel
+  can keep messages. If you lower it, the oldest messages are lost.
+  This parameter only exists if the comsys module is loaded.
+ 
+& guests_calias
+  Config parameter: guests_calias <channel alias>. Default: g
+ 
+  Specifies the name of the channel alias that is used to talk on the
+  Guests channel. When Guests connect, if the guest channel has been
+  created, Guests join that channel with this alias.
+ 
+  See also: guests_channel, public_calias, public_channel.
+ 
+& guests_channel
+  Config parameter: guests_channel <name>. Default: Guests
+ 
+  Specifies the name of the channel that guests join when they connect. You
+  must have created the channel already. To disable this feature, simply set
+  this parameter to nothing.
+ 
+  See also: guests_calias, public_calias, public_channel.
+ 
+& public_calias
+  Config parameter: public_calias <channel alias>. Default: pub
+ 
+  Specifies the default alias for the public channel. When new players
+  join that channel, this is the default command for talking on that
+  channel. The channel must have been previously created.
+ 
+  See also: guests_calias, guests_channel, public_channel.
+ 
+& public_channel
+  Config parameter: public_channel <name>. Default: Public
+ 
+  Specifies the name of the channel that new players join when they are
+  created. You must have previously created the channel. To disable this
+  feature, simply set this parameter to nothing.
+ 
+  See also: guests_calias, guests_channel, public_calias.
+ 
+& PARAM COMSYS
+  channel_history_limit                   guests_calias
+  guests_channel                          public_calias
+  public_channel

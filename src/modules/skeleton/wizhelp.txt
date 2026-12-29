@@ -1,0 +1,9 @@
+& skeleton_enabled
+  Config parameter: skeleton_enabled <yes/no>.  Default: Yes
+ 
+  Specifies whether or not the command and the function of the skeleton module
+  work. This module is an example for programmers. This parameter only exists
+  when the skeleton module is loaded.
+ 
+  See also: module.
+ 

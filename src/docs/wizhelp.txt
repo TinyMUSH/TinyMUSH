@@ -29,10 +29,12 @@
   @kick          @list          @listcommands  @list_file     @log
   @logrotate     @mark          @mark_all      @motd          @newpassword
   @pcreate       @poor          @quota         @readcache
-  @restart       @shutdown      @sqlconnect    @sqldisconnect @timecheck
+  @restart       @shutdown      @timecheck
   @startslave    @timewarp      @toad          @wall
  
   @allowance     @comment       @timeout
+ 
+  A module can add others: see 'wizhelp module'.
  
 & topics
   Help available on the following Topics:
@@ -1266,29 +1268,6 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   See also: @list slaves.
  
-& @sqlconnect
-  Command: @sqlconnect
-           @sqlinit
- 
-  Establishes a connection to the SQL database. If a connection already
-  exists, this closes that connection and opens a new one: the query that it
-  did is lost, but not those of @sql that wait. The functions sqlconnect() and
-  sqlinit() do the same.
- 
-  The program that talks to the database, see sql_engine, starts by itself
-  with the game, unless sql_reconnect is 'no'.
- 
-  See also: @list slaves, @sqldisconnect, sql_engine.
- 
-& @sqldisconnect
-  Command: @sqldisconnect
- 
-  Disconnects from the SQL database, and cancels the queries of @sql. This
-  command does not return any output. The function sqldisconnect() does the
-  same. If sql_reconnect is 'yes', the next query connects again.
- 
-  See also: @sqlconnect, sql_reconnect.
- 
 & @timewarp
   Command: @timewarp[/<switches>] <secs>
   Subtracts (or adds if negative) <secs> to one or more internal timers,
@@ -1437,8 +1416,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   initial_size
 
 & PARAM FILES
-  agent_socket             backup_home              badsite_file
-  binary_home              common_text_home         connect_file
+  backup_home              badsite_file             binary_home
+  common_text_home         connect_file
   connect_reg_file         database_home            divert_log
   down_file                full_file                guest_file
   help_quick               help_users               help_wizards
@@ -1450,7 +1429,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   wizard_motd_file
 
 & PARAM LIMITS
-  agent_max_sessions                      building_limit
+  building_limit
   command_invocation_limit                command_recursion_limit
   conn_timeout                            earn_limit
   forwardlist_limit                       function_cpu_limit
@@ -1477,7 +1456,6 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   pueblo_version           wizard_motd_message
 
 & PARAM MISCELLANEOUS
-  agent_ai_notice
   api_operations                          api_port
   api_proxy
   backup_compress                         backup_extension
@@ -1485,23 +1463,16 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   concentrator_port                       dbref_flag_sep
   flag_name                               guest_basename
   guest_password                          guest_prefixes
-  guest_suffixes                          guests_calias
-  guests_channel                          hash_factor
+  guest_suffixes                          hash_factor
   info_text                               ipv6
   log                                     log_options
   malloc_logger                           money_name_plural
   money_name_singular                     mush_name
   mush_owner                              mush_shortname
   output_block_size
-  port                                    public_calias
-  public_channel                          queue_active_chunk
+  port                                    queue_active_chunk
   queue_idle_chunk                        queue_max_size
-  site_chars                              skeleton_enabled
-  sql_database                            sql_engine
-  sql_host                                sql_password
-  sql_port                                sql_reconnect
-  sql_socket                              sql_timeout
-  sql_username                            sql_wait
+  site_chars
   slave_timeout                           ssh_port
   tls_certificate                         tls_key
   tls_port                                structure_delimiter_string
@@ -1533,7 +1504,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 	check_interval		check_offset		command_quota_increment
 	command_quota_max	db_commit_interval	dump_interval
 	dump_offset		events_daily_hour	idle_interval
-	mail_expiration		opt_frequency		timeslice
+	opt_frequency		timeslice
  
 & PARAM OPTIONS
   addcommands_match_blindly               addcommands_obey_stop
@@ -1603,28 +1574,6 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   on an object in the master room). If this parameter is NO, then 
   uselocks are not checked with added commands are matched.
  
-& agent_ai_notice
-  Config parameter: agent_ai_notice <text>
-  Default: An AI plays this character.
- 
-  Specifies what the game tells to a player who looks at the character of an
-  AI, which has the flag AGENT. The model of the AI comes after it. Without a
-  text, the game tells nothing. This parameter only exists when the agent
-  module is loaded.
- 
-  See also: @pcreate, agent_socket.
- 
-& api_max_sessions
-& agent_max_sessions
-  Config parameter: agent_max_sessions <number>.  Default: 16
- 
-  Specifies how many programs can use the agent module at the same time. This
-  parameter only exists when the agent module is loaded.
- 
-  Its old name, api_max_sessions, still works.
- 
-  See also: agent_socket, module.
- 
 & api_operations
   Config parameter: api_operations <yes/no>.  Default: Yes
  
@@ -1664,20 +1613,6 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   This parameter can only be set in the configuration file.
  
   See also: api_port.
- 
-& api_socket
-& agent_socket
-  Config parameter: agent_socket <path>.  Default: netmush.sock
- 
-  Specifies the Unix socket through which programs on the same computer use
-  the agent module. A relative path starts from the directory of the game. The
-  name must end with .sock. This parameter only exists when the agent module is
-  loaded.
-  This parameter can only be set in the configuration file.
- 
-  Its old name, api_socket, still works.
- 
-  See also: agent_max_sessions, module.
  
 & alias
   Config parameter: alias <new> <old>.
@@ -1878,14 +1813,6 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   whose name has accents can no longer type it. A flatfile with characters
   outside of ASCII cannot be loaded by a server older than this parameter.
 
-& channel_history_limit
-  Config parameter: channel_history_limit <number>.  Default: 200
- 
-  The most messages that a channel can keep: see 'help @channel4'. The owner
-  of each channel chooses, and a new channel keeps none. With 0, no channel
-  can keep messages. If you lower it, the oldest messages are lost.
-  This parameter only exists if the comsys module is loaded.
- 
 & check_interval
   Config parameter: check_interval <secs>.  Default: 600.
   Specifies how often (in seconds) the database is to be automatically
@@ -2535,7 +2462,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   All guests created will be clones of this template character, and will
   automatically join the Guests channel with a prefix of 'g'.
  
-  See also: guest_basename, guest_nuker, number_guests, guests_channel, access.
+  See also: guest_basename, guest_nuker, number_guests, access.
  
 & guest_nuker
   Config parameter: guest_nuker <number>. Default: 1
@@ -2551,24 +2478,6 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Specifies the room that Guests start out in. If this parameter has
   not been set, then the Guest starting room defaults to the value of
   the player_starting_room parameter.
- 
-& guests_calias
-  Config parameter: guests_calias <channel alias>. Default: g
- 
-  Specifies the name of the channel alias that is used to talk on the
-  Guests channel. When Guests connect, if the guest channel has been
-  created, Guests join that channel with this alias.
- 
-  See also: guests_channel, public_calias, public_channel.
- 
-& guests_channel
-  Config parameter: guests_channel <name>. Default: Guests
- 
-  Specifies the name of the channel that guests join when they connect. You
-  must have created the channel already. To disable this feature, simply set
-  this parameter to nothing.
- 
-  See also: guests_calias, public_calias, public_channel.
  
 & guest_prefixes
 & guest_suffixes
@@ -2960,13 +2869,6 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   it interactively.  Each command run has a one in <number> chance of being
   charged one coin for machine overhead.
 
-& mail_expiration
-  Config parameter: mail_expiration <number of days>.  Default: 14
- 
-  Sets the number of days that a @mail message should be kept before it is
-  automatically deleted by the system. If this parameter is set to a
-  negative number, mail expiration will be disabled. 
- 
 & malloc_logger
   Config parameter: malloc_logger <yes/no>.  Default: No
  
@@ -3033,16 +2935,19 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & module
   Config directive: module <name>
  
-  Activates a specified module. If the module is dynamically loadable,
-  <name>.la must be present in one of the directories specified by the
-  LTDL_LIBRARY_PATH environment variable (see Startmush). This may only
-  be used from the config file. You will need to @restart if you modify
-  a module.
+  Loads a module: the file lib<name>.so of the directory modules_home. This
+  may only be used from the config file. You will need to @restart if you
+  modify a module.
  
   Example: module comsys
-    (causes comsys.la to be loaded)
  
-  Refer to the MODULES file for more information.
+  The help of a module is only there while the module is loaded. The files
+  help_<name>.txt, wizhelp_<name>.txt and qhelp_<name>.txt, in the directory
+  of the texts, complete 'help', 'wizhelp' and 'qhelp'. They have the same
+  format. The game reads them when it starts.
+ 
+  The settings of the modules that come with TinyMUSH are in the topics
+  PARAM AGENT, PARAM COMSYS, PARAM MAIL and PARAM SQL of wizhelp.
 
 & modules_home
   Config parameter: modules_home <path>.  Default: <game>/modules
@@ -3159,7 +3064,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   This is the maximum number of Guest characters that can connect at
   any given time.
  
-  See also: guest_char_num, guest_nuker, guests_channel, guest_basename.
+  See also: guest_char_num, guest_nuker, guest_basename.
 
 & objeval_requires_control
   Config parameter: objeval_requires_control <yes/no>.  Default: No
@@ -3403,24 +3308,6 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   See also: PARAM LIMITS.
   
-& public_calias
-  Config parameter: public_calias <channel alias>. Default: pub
- 
-  Specifies the default alias for the public channel. When new players
-  join that channel, this is the default command for talking on that
-  channel. The channel must have been previously created.
- 
-  See also: guests_calias, guests_channel, public_channel.
- 
-& public_channel
-  Config parameter: public_channel <name>. Default: Public
- 
-  Specifies the name of the channel that new players join when they are
-  created. You must have previously created the channel. To disable this
-  feature, simply set this parameter to nothing.
- 
-  See also: guests_calias, guests_channel, public_calias.
- 
 & public_flags
   Config parameter: public_flags <yes/no>.  Default: Yes
   If enabled, indicates that players may get the flags of any object with the
@@ -3728,116 +3615,12 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Wizards and other privileged users. With 24, a line has 80 columns. A longer
   IPv6 address is shown whole if the screen has room, or else its network.
  
-& skeleton_enabled
-  Config parameter: skeleton_enabled <yes/no>.  Default: Yes
- 
-  Specifies whether or not the command and the function of the skeleton module
-  work. This module is an example for programmers. This parameter only exists
-  when the skeleton module is loaded.
- 
-  See also: module.
- 
 & space_compress
   Config parameter: space_compress <yes/no>.  Default: Yes
   Specifies whether or not extra spaces are to be removed from user input
   as it is processed.  If enabled, multiple spaces are compressed to a single
   space, and spaces at the ends of strings are removed.
 
-& sql_database
-  Config parameter: sql_database <database name>.  Default: netmush
- 
-  Specifies the name of the SQL database. With SQLite, it is the file
-  <database name>.sqlite in the directory of the database of the game
-  (database_home), created if there is none. The name only has letters,
-  digits, '_', '-' and '.'. With a server, the database must already exist.
-  This parameter can only be set in the configuration file.
- 
-  See also: sql_engine.
- 
-& sql_engine
-  Config parameter: sql_engine <name>.  Default: sqlite
- 
-  Specifies the type of the SQL database:
- 
-    sqlite            A file, without any server. Program: netmush-sqlite.
-    pgsql             A PostgreSQL server. Program: netmush-pgsql.
-    mysql or mariadb  A MySQL or MariaDB server. Program: netmush-mysql.
- 
-  The commands need the line 'module sql' in the configuration file. Each
-  program is only there if its library was, when the game was built.
-  This parameter can only be set in the configuration file.
- 
-  See also: sql_database, sql_host, sql_port, sql_username, sql_password,
-  sql_wait, sql_timeout, sql_reconnect.
- 
-& sql_host
-  Config parameter: sql_host <hostname>.  Default: 127.0.0.1
- 
-  Specifies the hostname of the machine that the SQL database is located on.
-  With MySQL and MariaDB, 'localhost' is the socket of the system, not the
-  network. With PostgreSQL, the socket is the path of its directory, such as
-  /var/run/postgresql.
-  SQLite does not use it.
-  This parameter can only be set in the configuration file.
- 
-& sql_socket
-  Config parameter: sql_socket <number>.  Default: -1
- 
-  Not used any more. It stays so that old configuration files are accepted.
- 
-& sql_username
-  Config parameter: sql_username <username>.  Default: netmush
- 
-  Specifies the username to connect to the SQL database server. SQLite does
-  not use it.
-  This parameter can only be set in the configuration file.
- 
-& sql_password
-  Config parameter: sql_password <password>.  Default: netmush
- 
-  Specifies the password to connect to the SQL database server. SQLite does
-  not use it.
-  This parameter can only be set in the configuration file.
- 
-& sql_port
-  Config parameter: sql_port <port>.  Default: 0
- 
-  Specifies the port to connect to the SQL database server. 0 is the usual
-  one: 5432 for PostgreSQL, 3306 for MySQL and MariaDB. SQLite does not use
-  it.
-  This parameter can only be set in the configuration file.
- 
-& sql_reconnect
-  Config parameter: sql_reconnect <yes/no>.  Default: yes
- 
-  Specifies whether or not the MUSH connects to the SQL database by itself.
- 
-  If this parameter is 'yes', the connection opens when the game starts. A
-  query opens it again after @sqldisconnect.
- 
-  If this parameter is 'no', only @sqlconnect opens it. Without it, a query
-  returns an error.
- 
-& sql_timeout
-  Config parameter: sql_timeout <seconds>.  Default: 60
- 
-  Specifies the longest time of a query of @sql, 3600 seconds at most. Then it
-  is canceled, and changes nothing. The game goes on meanwhile, but the next
-  queries of @sql wait.
- 
-  See also: sql_wait.
- 
-& sql_wait
-  Config parameter: sql_wait <milliseconds>.  Default: 200
- 
-  Specifies how long the game waits for sql(), for all those of a command
-  together, 5000 milliseconds at most. Then the query is canceled, and sql()
-  returns #-1. Nobody can do anything while the game waits, so keep it short.
- 
-  With 0, sql() always returns #-1, and only @sql can be used.
- 
-  See also: sql_timeout.
- 
 & starting_money
   Config parameter: starting_money <amount>.  Default: 0
   Sets the amount of money that new players start out with.

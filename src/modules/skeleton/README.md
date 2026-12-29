@@ -13,7 +13,7 @@ cp -r src/modules/skeleton src/modules/mymodule
 cd src/modules/mymodule
 mv skeleton.h mymodule.h
 mv skeleton.c mymodule.c
-sed -i 's/skeleton/mymodule/g; s/SKELETON/MYMODULE/g' mymodule.h mymodule.c CMakeLists.txt
+sed -i 's/skeleton/mymodule/g; s/SKELETON/MYMODULE/g' mymodule.h mymodule.c CMakeLists.txt help.txt wizhelp.txt
 cd ../../..
 echo 'add_subdirectory(src/modules/mymodule)' >> modules.cmake
 ```
@@ -51,6 +51,8 @@ If the commands are unknown, look for `CNF/MOD` in `game/logs/netmush.log`: the 
 | `skeleton.h` | Configuration structure and prototypes |
 | `skeleton.c` | Version, tables, command, function, initialization |
 | `CMakeLists.txt` | Build and installation |
+| `help.txt` | Help for the players: the server adds it to `help` when the module is loaded |
+| `wizhelp.txt` | Help for the wizards and the configuration, added to `wizhelp` |
 
 ## Then
 

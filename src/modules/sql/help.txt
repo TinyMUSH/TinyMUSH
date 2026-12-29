@@ -1,0 +1,233 @@
+& @sql
+  Command: @sql <SQL query>
+           @sql/trigger <object>/<attribute>=<SQL query>
+           @sql/semaphore <object>/<attribute>,<semaphore>=<SQL query>
+ 
+  This command sends a query to the SQL database of the game. The user must
+  be God or have the use_sql power (note that even having a Wizard flag is
+  not sufficient).
+ 
+  Without a switch, it shows the result. With /trigger, it triggers an
+  attribute with the result, as sqltrigger() does. With /semaphore, it writes
+  the result in an attribute, then notifies a semaphore, as sqlsemaphore()
+  does. There, the rows and the fields are separated by spaces: the functions
+  can use other separators.
+ 
+  The game does not wait for the result: it can come after the output of the
+  next commands. These queries are done one after the other. One that takes
+  too much time is canceled: see 'wizhelp sql_timeout'.
+ 
+  See 'help SQL2' for details and examples.
+ 
+  See also: sql(), sqltrigger(), sqlsemaphore(), sqlescape().
+ 
+& SQL()
+  Function:  sql(<SQL query>[, <delim>][, <field delim>])
+ 
+  This function sends a query to the SQL database of the game and returns
+  its result. The user must be God or have the use_sql power (note that even
+  having a Wizard flag is not sufficient). If there is a problem with the
+  query, the function returns #-1, and the user sees the error.
+ 
+  If multiple rows are returned, each row will be delimited by <delim>;
+  if <delim> is not specified, a space will be used. If multiple fields
+  are returned, each field will be delimited by <field delim> if specified,
+  or <delim> if not, or a space by default.
+ 
+  The whole game waits for this function, so it cannot wait for long: after
+  200 milliseconds for all the sql() of a command, the query is canceled and
+  the function returns #-1. An administrator can change this time: see
+  'wizhelp sql_wait'. Use sqltrigger(), sqlsemaphore() or @sql for a query
+  that takes more time.
+ 
+  Note that MUSH treats parentheses and commas as special characters
+  within functions. You may need to be careful about escaping special
+  characters. The easiest is to put the query in an attribute.
+ 
+  Continued in 'help SQL2'.
+ 
+& SQL2
+ 
+  What is a valid query depends on the SQL database. See 'help SQLite' for
+  the one that comes with TinyMUSH, and 'help SQL SERVERS' for PostgreSQL,
+  MySQL and MariaDB. The character ' is used for quotes around
+  texts. Thus, if your text contains quote marks, write them twice: 'It''s'.
+  A text that comes from a player always needs sqlescape(), which does this,
+  or this player could change your query.
+ 
+  Example:
+ 
+  > @sql CREATE TABLE test( player_name char(16) not null,
+         race char(8) not null, dbref_num int )
+  SQL query touched 0 rows.
+  > @sql CREATE UNIQUE INDEX idx_by_dbref ON test (dbref_num)
+  SQL query touched 0 rows.
+  > @sql INSERT INTO test (player_name, race, dbref_num)
+         VALUES('Nos', 'Vampire', 4)
+  SQL query touched 1 row.
+  > @sql INSERT INTO test VALUES('Rufus', 'Werewolf', 672)
+  SQL query touched 1 row.
+  > @sql INSERT INTO test VALUES('Caine', 'Vampire', 389)
+  SQL query touched 1 row.
+  
+  Continued in 'help SQL3'.
+ 
+& SQL3
+ 
+  (Example continued)
+ 
+  > @sql SELECT player_name, dbref_num FROM test WHERE race='Vampire'
+         ORDER BY dbref_num
+  Row 1, Field 1: Nos
+  Row 1, Field 2: 4
+  Row 2, Field 1: Caine
+  Row 2, Field 2: 389
+ 
+  > &VAMPS me = SELECT player_name, dbref_num FROM test WHERE race='Vampire'
+                ORDER BY player_name
+  > say [sql(v(VAMPS))] -- [sql(v(VAMPS),|)]
+  You say "Caine 389 Nos 4 -- Caine|389|Nos|4"
+ 
+  > @sql UPDATE test SET race='Vampire' WHERE dbref_num=672
+  SQL query touched 1 row.
+ 
+  > say [sql(v(VAMPS),|,)] -- [sql(v(VAMPS),|,/)]
+  You say "Caine 389|Nos 4|Rufus 672 -- Caine/389|Nos/4|Rufus/672"
+ 
+  @sql shows NULL for a field without a value. sql() returns nothing for it.
+ 
+  Continued in 'help SQL4'.
+ 
+& SQL4
+ 
+  A query can fail: the database can be locked, stopped, or too slow. Always
+  check for the #-1 return code when reading or writing data.
+ 
+  A query that is canceled because of its time changes nothing. If the
+  connection is lost during a query ("The SQL connection was lost"), or if
+  there is no answer in time, it can be done, or not: check it.
+ 
+  This functionality is most useful if you have a need to export MUSH
+  data to the outside world, or vice versa. You should NOT use the
+  SQL database as the preferred storage mechanism; for the vast
+  majority of MUSH applications, the game's own internal database
+  access is significantly faster. Indeed, because of this, if you have
+  data in the SQL database that you use very frequently within the
+  game, you should store that data within the game as well, and simply
+  mirror it to the SQL database as it changes.
+ 
+& SQLESCAPE()
+  Function:  sqlescape(<text>)
+ 
+  Returns <text> with what it needs to be between two ' in a SQL query. Always
+  use it for a text that you did not write yourself: without it, a player
+  could end your text and add another query.
+ 
+  Example:
+  > &ADD me=INSERT INTO notes VALUES('[sqlescape(%0)]')
+  > think ulocal(ADD,It's me)
+  INSERT INTO notes VALUES('It''s me')
+ 
+  With MySQL and MariaDB, it also writes \ twice.
+ 
+  See also: sql(), @sql.
+ 
+& SQLSEMAPHORE()
+  Function:  sqlsemaphore(<object>/<attribute>, <SQL query>, <semaphore>
+                          [, <delim>][, <field delim>])
+ 
+  Sends a query to the SQL database, and returns at once, without waiting for
+  the result. When the result comes, it is written in the attribute, then the
+  semaphore is notified, as '@notify <semaphore>' does. A command that waits
+  for this semaphore goes on, and still has its arguments and its registers.
+ 
+  <semaphore> is <object> or <object>/<attribute>. You must be able to set
+  the attribute, and to notify the semaphore. The separators are those of
+  sql(). If the query fails, the attribute gets #-1 and the error, and the
+  semaphore is notified too. An empty result clears the attribute.
+ 
+  Example:
+  > &VAMPS me=SELECT player_name FROM test WHERE race='Vampire'
+  > &SHOW me=think sqlsemaphore(me/RESULT,v(VAMPS),me/DONE,|) ;
+             @wait me/DONE=@pemit %#=%0: [v(RESULT)]
+  > @trigger me/SHOW=Vampires
+  Vampires: Nos|Caine
+ 
+  Two commands at the same time need two attributes and two semaphores.
+ 
+  See also: sqltrigger(), sql(), @sql, @wait, @notify, SEMAPHORES.
+ 
+& SQLTRIGGER()
+  Function:  sqltrigger(<object>/<attribute>, <SQL query>[, <delim>]
+                        [, <field delim>])
+ 
+  Sends a query to the SQL database, and returns at once, without waiting for
+  the result. When the result comes, the attribute is triggered, as with
+  @trigger. You must control the object. The attribute gets:
+ 
+    %0  The result, with the separators of sql(), or #-1 if the query failed.
+    %1  The number of rows that the query found or changed.
+    %2  The error, or nothing. Also if the result is too long: %0 then only
+        has its start.
+ 
+  Example:
+  > &COUNT me=@pemit me=[ifelse(%2,Error: %2,There are %0 vampires.)]
+  > &QUERY me=SELECT count(*) FROM test WHERE race='Vampire'
+  > think sqltrigger(me/COUNT,v(QUERY))
+  There are 2 vampires.
+ 
+  See also: sqlsemaphore(), sql(), @sql, @trigger.
+ 
+& SQLite
+ 
+Topic: SQLite
+ 
+  SQLite is the SQL database that comes with TinyMUSH: a file, without any
+  server. Its language is described at https://www.sqlite.org/lang.html
+ 
+  The game has some limits:
+ 
+  - One query at a time, and each one is a transaction by itself: BEGIN,
+    COMMIT and SAVEPOINT cannot keep one open.
+  - No other file than the database of the game: no ATTACH, no VACUUM INTO,
+    no extension.
+  - PRAGMA only to read about the tables: table_list, table_info, index_list,
+    index_info, foreign_key_list, foreign_key_check, integrity_check,
+    quick_check. Also user_version, a number of your own.
+  - 1 GB for the database, 1 MB for a text, and 60000 characters for a result.
+ 
+  To see the tables:
+ 
+  > @sql SELECT name FROM sqlite_schema WHERE type='table'
+ 
+  See also: @sql, sql(), SQL SERVERS.
+ 
+& SQL SERVERS
+ 
+Topic: SQL SERVERS
+ 
+  The administrator can choose a PostgreSQL, MySQL or MariaDB server instead
+  of SQLite. A query is sent as it is, so it must be written for this server:
+ 
+    https://www.postgresql.org/docs/current/sql.html
+    https://mariadb.com/docs/server/reference/sql-statements
+ 
+  - One query at a time, and each one is a transaction by itself. A query
+    that leaves a transaction open is canceled.
+  - What SET changes is lost after the query.
+  - The game does not send nor receive files: no COPY with STDIN or STDOUT,
+    no LOAD DATA LOCAL.
+  - What a query can do also depends on the rights of the account.
+  - 60000 characters for a result.
+  - A query that is canceled at the end of its time normally changes nothing.
+    If the server does not confirm it, nobody knows: check it. The tables of
+    MySQL that have no transactions, such as MyISAM, keep a part of it.
+ 
+  See also: @sql, sql(), sqlescape(), SQLite.
+ 
+& use_sql
+  Power: use_sql
+ 
+  Can use @sql and sql(). Only God can give this power.
+ 
+  See also: @power, @sql.

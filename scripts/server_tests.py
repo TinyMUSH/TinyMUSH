@@ -101,6 +101,7 @@ Tests:
     building     creation, copy, links and destruction of objects
     linkhome     exits and droptos that lead to HOME
     network      colors, announcements, WHO, @boot/port, idle players
+    modulehelp   the help of a module, only there while the module is loaded
     backup       @backup: an archive with the database and the configuration
     regression   all the scripts/regression/*.conf files, through the agent module
 
@@ -7013,8 +7014,13 @@ def test_help_pages(new_server, checks):
     pages = {}
 
     for name in ("help", "wizhelp", "mushman"):
-        with open(os.path.join(SCRIPTS, "..", "src", "docs", name + ".txt"), encoding="latin-1") as file:
-            parts = re.split(r"(?m)^& *", file.read())[1:]
+        # With the help of the modules, which completes it
+        files = [os.path.join(SCRIPTS, "..", "src", "docs", name + ".txt")] + sorted(glob.glob(os.path.join(SCRIPTS, "..", "src", "modules", "*", name + ".txt")))
+        parts = []
+
+        for path in files:
+            with open(path, encoding="latin-1") as file:
+                parts += re.split(r"(?m)^& *", file.read())[1:]
 
         titles = [part.split("\n", 1)[0].strip().lower() for part in parts]
         pages[name] = titles
@@ -7039,6 +7045,53 @@ def test_help_pages(new_server, checks):
     checks.check("the edition of the manual", "Lydia Leong" in client.run("man edition") and "man edition" in client.run("man help"))
     client.close()
     server.stop()
+
+
+def test_module_help(new_server, checks):
+    """The help of a module is only there when the module is loaded, in help, wizhelp and qhelp."""
+    topics = {"mail": ("help @mail", "help mail()", "help mailfrom()", "wizhelp mail_expiration", "wizhelp PARAM MAIL"),
+              "comsys": ("help comsys", "help addcom", "help comlist()", "help comm_all", "wizhelp public_channel", "qhelp comsys2"),
+              "sql": ("help @sql", "help sql()", "help use_sql", "wizhelp sql_engine", "wizhelp @sqlconnect"),
+              "agent": ("wizhelp agent_socket", "wizhelp PARAM AGENT")}
+    server = new_server("modulehelp", start=False)
+    config = re.sub(r"(?m)^module\s.*$", "", read_file(server.config)) + "\ncommand_quota_max 100000\n"
+
+    # A module of another game: its text comes from the directory of the texts
+    docs = os.path.join(server.dir, "docs")
+    write_file(os.path.join(docs, "help_sql.txt"), read_file(os.path.join(docs, "help_sql.txt")) + "& @lin\nA title that is an abbreviation\n& @dig\nNot this one\n")
+
+    for loaded in ((), ("comsys",), ("mail", "sql", "agent", "comsys")):
+        write_file(server.config, config + "".join(f"module {name}\n" for name in loaded))
+        server.start()
+        client = god(server)
+
+        for name, commands in topics.items():
+            missing = [command for command in commands if "No entry for" in client.run(command)]
+            checks.check(f"{name}, loaded: {loaded}", missing == ([] if name in loaded else list(commands)), str(missing))
+
+        found = client.run("think <[helptext(help,addcom)]><[textsearch(help,default alias for a channel)]><[textsearch(help,mailing aliases,|)]>")
+        checks.check(f"helptext(), loaded: {loaded}", ("Command:" in found) == ("comsys" in loaded), repr(found[:200]))
+        checks.check(f"textsearch(), loaded: {loaded}", ("@malias" in found) == ("mail" in loaded), repr(found[-200:]))
+        checks.check(f"a pattern, loaded: {loaded}", ("@malias2" in client.run("help @mal*")) == ("mail" in loaded))
+        checks.check(f"the other pages, loaded: {loaded}", "Command: @link" in client.run("help @link") and "PARAM AGENT" in client.run("help modules") and "Building" in client.run("qhelp"))
+
+        if "sql" in loaded:
+            checks.check("a title that is an abbreviation of another one", "abbreviation" in client.run("help @lin"))
+            checks.check("the first page is kept", "Not this one" not in client.run("help @dig"))
+            client.run("@backup")
+            folder = os.path.join(server.dir, "backups")
+            archives = lambda: glob.glob(os.path.join(folder, "*.t*"))
+            listing = lambda path: subprocess.run(["tar", "tf", path], capture_output=True, text=True, check=False)
+            wait_for(lambda: any(listing(path).returncode == 0 for path in archives()), 30)
+            names = {os.path.basename(name) for path in archives() for name in listing(path).stdout.split()}
+            checks.check("the backup has the texts", {"help.txt", "help_mail.txt", "help_sql.txt", "wizhelp_agent.txt", "qhelp_comsys.txt"} <= names, repr(sorted(names)))
+            client.run("@readcache")
+            checks.check("after @readcache", "Command: @sql" in client.run("help @sql") and "Command: addcom" in client.run("help addco"))
+        else:
+            checks.check(f"an abbreviation, loaded: {loaded}", "Command: @link" in client.run("help @lin"))
+
+        client.close()
+        server.stop()
 
 
 def test_colored_edit(new_server, checks):
@@ -14066,6 +14119,7 @@ TESTS = {
     "emptycalls": test_empty_calls,
     "suggestions": test_suggestions,
     "helppages": test_help_pages,
+    "modulehelp": test_module_help,
     "colorededit": test_colored_edit,
     "changedtexts": test_changed_texts,
     "inheritlock": test_inherit_lock,

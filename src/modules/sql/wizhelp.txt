@@ -1,0 +1,124 @@
+& @sqlconnect
+  Command: @sqlconnect
+           @sqlinit
+ 
+  Establishes a connection to the SQL database. If a connection already
+  exists, this closes that connection and opens a new one: the query that it
+  did is lost, but not those of @sql that wait. The functions sqlconnect() and
+  sqlinit() do the same.
+ 
+  The program that talks to the database, see sql_engine, starts by itself
+  with the game, unless sql_reconnect is 'no'.
+ 
+  See also: @list slaves, @sqldisconnect, sql_engine.
+ 
+& @sqldisconnect
+  Command: @sqldisconnect
+ 
+  Disconnects from the SQL database, and cancels the queries of @sql. This
+  command does not return any output. The function sqldisconnect() does the
+  same. If sql_reconnect is 'yes', the next query connects again.
+ 
+  See also: @sqlconnect, sql_reconnect.
+ 
+& sql_database
+  Config parameter: sql_database <database name>.  Default: netmush
+ 
+  Specifies the name of the SQL database. With SQLite, it is the file
+  <database name>.sqlite in the directory of the database of the game
+  (database_home), created if there is none. The name only has letters,
+  digits, '_', '-' and '.'. With a server, the database must already exist.
+  This parameter can only be set in the configuration file.
+ 
+  See also: sql_engine.
+ 
+& sql_engine
+  Config parameter: sql_engine <name>.  Default: sqlite
+ 
+  Specifies the type of the SQL database:
+ 
+    sqlite            A file, without any server. Program: netmush-sqlite.
+    pgsql             A PostgreSQL server. Program: netmush-pgsql.
+    mysql or mariadb  A MySQL or MariaDB server. Program: netmush-mysql.
+ 
+  The commands need the line 'module sql' in the configuration file. Each
+  program is only there if its library was, when the game was built.
+  This parameter can only be set in the configuration file.
+ 
+  See also: sql_database, sql_host, sql_port, sql_username, sql_password,
+  sql_wait, sql_timeout, sql_reconnect.
+ 
+& sql_host
+  Config parameter: sql_host <hostname>.  Default: 127.0.0.1
+ 
+  Specifies the hostname of the machine that the SQL database is located on.
+  With MySQL and MariaDB, 'localhost' is the socket of the system, not the
+  network. With PostgreSQL, the socket is the path of its directory, such as
+  /var/run/postgresql.
+  SQLite does not use it.
+  This parameter can only be set in the configuration file.
+ 
+& sql_socket
+  Config parameter: sql_socket <number>.  Default: -1
+ 
+  Not used any more. It stays so that old configuration files are accepted.
+ 
+& sql_username
+  Config parameter: sql_username <username>.  Default: netmush
+ 
+  Specifies the username to connect to the SQL database server. SQLite does
+  not use it.
+  This parameter can only be set in the configuration file.
+ 
+& sql_password
+  Config parameter: sql_password <password>.  Default: netmush
+ 
+  Specifies the password to connect to the SQL database server. SQLite does
+  not use it.
+  This parameter can only be set in the configuration file.
+ 
+& sql_port
+  Config parameter: sql_port <port>.  Default: 0
+ 
+  Specifies the port to connect to the SQL database server. 0 is the usual
+  one: 5432 for PostgreSQL, 3306 for MySQL and MariaDB. SQLite does not use
+  it.
+  This parameter can only be set in the configuration file.
+ 
+& sql_reconnect
+  Config parameter: sql_reconnect <yes/no>.  Default: yes
+ 
+  Specifies whether or not the MUSH connects to the SQL database by itself.
+ 
+  If this parameter is 'yes', the connection opens when the game starts. A
+  query opens it again after @sqldisconnect.
+ 
+  If this parameter is 'no', only @sqlconnect opens it. Without it, a query
+  returns an error.
+ 
+& sql_timeout
+  Config parameter: sql_timeout <seconds>.  Default: 60
+ 
+  Specifies the longest time of a query of @sql, 3600 seconds at most. Then it
+  is canceled, and changes nothing. The game goes on meanwhile, but the next
+  queries of @sql wait.
+ 
+  See also: sql_wait.
+ 
+& sql_wait
+  Config parameter: sql_wait <milliseconds>.  Default: 200
+ 
+  Specifies how long the game waits for sql(), for all those of a command
+  together, 5000 milliseconds at most. Then the query is canceled, and sql()
+  returns #-1. Nobody can do anything while the game waits, so keep it short.
+ 
+  With 0, sql() always returns #-1, and only @sql can be used.
+ 
+  See also: sql_timeout.
+ 
+& PARAM SQL
+  sql_database                            sql_engine
+  sql_host                                sql_password
+  sql_port                                sql_reconnect
+  sql_socket                              sql_timeout
+  sql_username                            sql_wait

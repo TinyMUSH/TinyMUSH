@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1384.
+Last review: December 29, 2026, for v4.0.0.1386.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1386
+- The help of the modules is no longer in the main help: `help @mail`, `help comsys`, `help @sql` and the others only exist while their module is loaded. Each module has its own files, such as `help_mail.txt` and `wizhelp_mail.txt`, next to `help.txt`. A module of your own can do the same: see [the guide](docs/Code/MODULES_DEVELOPMENT.md#help). If you changed the text of `help.txt`, check your changes after the upgrade
+- `help Modules` says what each module adds. The parameters of the modules are in new pages of `wizhelp`: `PARAM AGENT`, `PARAM COMSYS`, `PARAM MAIL` and `PARAM SQL`
+- A page of the help whose title is the beginning of another title could be hidden by it
 
 ### v4.0.0.1384
 - **The MUSH Manual is corrected for TinyMUSH 4.0** (`man`). The manual of Lydia Leong (Amberyl) is from 1995. With her permission, it now says what to use when a command does not exist here, its examples work, and its links go to the right pages. `man edition` says what was changed.

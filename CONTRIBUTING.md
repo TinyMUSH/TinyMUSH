@@ -41,7 +41,7 @@ When filing a bug report, include:
 **Example:**
 
 ```
-**TinyMUSH Version:** 4.0.0.1384
+**TinyMUSH Version:** 4.0.0.1386
 **OS:** Ubuntu 24.04 LTS
 **Build:** Debug build with default CMake options
 
@@ -268,7 +268,7 @@ For a change in memory management or in the network code, also run the server te
 
 2. Make your changes, with their tests.
 3. [Run all the tests](#running-tests).
-4. Update the documentation: the help in `src/docs/`, and [KNOWN_BUGS.md](KNOWN_BUGS.md) for a bug that you fix.
+4. Update the documentation: the help in `src/docs/`, or in the directory of the module, and [KNOWN_BUGS.md](KNOWN_BUGS.md) for a bug that you fix.
 5. Commit. Say what changed and why, and name the issue if there is one: `Fixes #123`.
 6. Push the branch to your fork with `git push origin fix/my-subject`, then open the pull request on GitHub. Describe the change, what you tested, and what the owners of a game must do, if anything.
 

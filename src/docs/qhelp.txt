@@ -6,7 +6,6 @@ Type 'help' if you'd like the detailed help entries instead.
 The available topics and commands in QuickHelp:
  
   Building
-  Comsys
   Exits
   Objects
   Permissions
@@ -17,6 +16,8 @@ The available topics and commands in QuickHelp:
   @link
   @lock
   @open
+ 
+If this MUSH has channels, type 'qhelp Comsys' for QuickHelp on them.
  
 Type 'qhelp <topic or command>' for QuickHelp on something.
 For example, 'qhelp @dig' will show the QuickHelp on the @dig command.
@@ -41,53 +42,6 @@ information on describing your room and other useful tricks that you
 can do with it, as well as 'qhelp Exits' for information on how
 to name exits, set the appropriate messages on them, and lock and
 unlock them.
- 
-& Comsys
-  
-QuickHelp:  ComSys
- 
-Not all of these commands will work on all MUSHes. Some MUSHes don't
-enable the comsys (the "communication system'). Others don't have a
-Public channel.
- 
-pub <message>
-  Sends a message to the Public channel. 'pub' is called a "channel alias".
-  You can use ':' and ';' to send poses to channels.
- 
-pub who
-  Lists who is currently listening to the Public channel.
-  
-pub off
-  Lets you leave the Public channel, temporarily.
- 
-pub on
-  Lets you join the Public channel, if you previously left it by typing
-  'pub off'.
- 
-Continued in 'qhelp Comsys2'.
- 
-& Comsys2
- 
-comlist
-  This lists all the channels that you have joined.
- 
-@clist
-  This lists all the available channels in the comsys.
- 
-addcom <channel alias> = <channel name>
-  Lets you join -- i.e., starting listening to -- <channel name> (which is
-  case-sensitive). You use the <channel alias> to talk, to check who's on
-  it, and to get on and off the channel. For example, 'pub' is the default
-  channel alias for the Public channel, so 'pub <message>', 'pub who',
-  'pub on', and 'pub off' are the commands used for it. The 'addcom'
-  command allows you to join other channels as well.
- 
-addcom <channel alias> = <channel name>, <title>
-  Lets you join <channel name> using <channel alias>. Anything that
-  you say will be prefixed with <title>.
- 
-delcom <channel alias>
-  Lets you leave a channel, permanently (until you 'addcom' it again).
  
 & Exits
  

@@ -242,9 +242,9 @@ static char **list_texts(void)
 	char **texts = NULL;
 	int count = 0, cap = 0;
 
-	for (int i = 0; i < mushstate.helpfiles; i++)
+	for (int i = 0; help_text_path(i); i++)
 	{
-		char *name = XASPRINTF("name", "%s.txt", mushstate.hfiletab[i]);
+		char *name = XASPRINTF("name", "%s.txt", help_text_path(i));
 
 		texts = add_array_with_cap(texts, name, &count, &cap);
 		XFREE(name);

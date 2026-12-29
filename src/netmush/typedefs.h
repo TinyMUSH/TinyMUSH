@@ -524,6 +524,7 @@ struct help_entry
 {
     int pos; /*!< Position, copied from help_indx */
     int len; /*!< Length of entry, copied from help_indx */
+    const char *file; /*!< Path of the text, without its extension. It is not freed with the entry */
 };
 
 typedef struct _help_indx_list
