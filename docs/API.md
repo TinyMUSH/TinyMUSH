@@ -41,6 +41,7 @@ The public API gives a web page with which the players use the game, without ins
 - the login screen, the creation of characters and the guests, when the game allows them;
 - the colors, and links for the addresses `http` and `https`;
 - a history of the commands with the arrows Up and Down, and Shift+Enter for a new line. The commands that hold a password are not kept;
+- panels beside the text, when the softcode of the game sends some: gauges, values, lists, buttons;
 - the size of the text, a dark or a light page, and a setting for the screen readers, all kept in the browser.
 
 As with Telnet, a character sees colors only with its flags: `@set me=ansi`, then `color256` or `color24bit`.

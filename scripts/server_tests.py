@@ -3325,7 +3325,7 @@ def test_public_api(new_server, checks):
     # The files of the page come whole, and nothing else can run in it
     sources = os.path.join(SCRIPTS, "..", "src", "netmush", "slaves", "client")
 
-    for name, path, kind in (("index.html", "/", "text/html"), ("client.css", "/client.css", "text/css"), ("client.js", "/client.js", "text/javascript")):
+    for name, path, kind in (("index.html", "/", "text/html"), ("client.css", "/client.css", "text/css"), ("client.js", "/client.js", "text/javascript"), ("panels.js", "/panels.js", "text/javascript")):
         with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=TIMEOUT) as answer:
             policy = answer.headers["Content-Security-Policy"]
             checks.check(name, answer.read().decode("latin-1") == read_file(os.path.join(sources, name)) and answer.headers.get_content_type() == kind and
