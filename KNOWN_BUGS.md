@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1361.
+Last review: December 29, 2026, for v4.0.0.1365.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -41,8 +41,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### v4.0.0.1364
+### v4.0.0.1365
 - **Look for what is missing in a building.** `@wcheck` lists the rooms, things and exits without a description or a message, the exits without a way back, and the locks that name something that does not exist. It changes nothing. `@warnings` chooses what it tells. See `help @wcheck`. The idea and the names come from [PennMUSH](https://github.com/pennmush/pennmush).
+- New events for the softcode: `` OBJECT`RENAME ``, and `` OBJECT`FLAG `` for the flags and the powers. See `wizhelp events2`.
 - **A dump that fails no longer loses changes.** With LMDB, if the disk refused the writes during `@dump`, the server forgot that these changes were still to be written. They were lost at the next stop, even if the disk had room again. Only the writes between two dumps were kept and written again.
 - `@dump` says when the database is not saved, in place of `Done`, and runs `` DUMP`ERROR ``. In v4.0.0.1361, it ran `` DUMP`COMPLETE ``.
 

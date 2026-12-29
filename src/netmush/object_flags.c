@@ -666,7 +666,14 @@ void flag_set(dbref target, dbref player, char *flag, int key)
      * Invoke the flag handler, and print feedback
      */
 
+    const FLAG before = flag_word(target, fp);
+
     result = fp->handler(target, player, fp->flagvalue, fp->flagflag, negate);
+
+    if (flag_word(target, fp) != before)
+    {
+        run_event(player, "OBJECT`FLAG", "#%d\n%s\nFLAG\n%d\n%s", target, fp->flagname, !negate, negate ? "CLEARED" : "SET");
+    }
 
     if (!result)
     {

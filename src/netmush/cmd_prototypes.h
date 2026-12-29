@@ -153,6 +153,7 @@ extern void do_unlock(dbref player, dbref cause, int key, char *name);
 
 /* cmd_set_name.c */
 extern void do_name(dbref player, dbref cause, int key, const char *name, char *newname);
+extern void rename_object(dbref player, dbref thing, char *name);
 extern void do_alias(dbref player, dbref cause, int key, char *name, char *alias);
 extern void do_reference(dbref player, dbref cause, int key, char *ref_name, char *obj_name);
 

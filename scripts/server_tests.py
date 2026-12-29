@@ -7094,6 +7094,19 @@ def test_events(new_server, checks):
     checks.check("no event after the limit", not told("SOCKET`LOGINFAIL", 1))
     visitor.close()
 
+    # The names, flags and powers. Nothing if nothing changes
+    for name in ("OBJECT`RENAME", "OBJECT`FLAG"):
+        wizard.run(f"&{name} {handler}=&told_{name.replace('`', '_')} me=<{name}|%0|%1|%2|%3|%4|%#>")
+
+    for command, name, expected in ((f"@name {ball}=Big Ball", "OBJECT`RENAME", f"{ball}|Big Ball|Ball|||#1"), (f"@name {joe}=Jim", "OBJECT`RENAME", f"{joe}|Jim|Joe|||#1"),
+                                    (f"@name {joe}=Jim", "OBJECT`RENAME", None), (f"@set {ball}=dark", "OBJECT`FLAG", f"{ball}|DARK|FLAG|1|SET|#1"), (f"@set {ball}=dark", "OBJECT`FLAG", None),
+                                    (f"think set({ball},!dark)", "OBJECT`FLAG", f"{ball}|DARK|FLAG|0|CLEARED|#1"), (f"@power {joe}=no_such_power", "OBJECT`FLAG", None),
+                                    (f"@power {joe}=long_fingers", "OBJECT`FLAG", f"{joe}|long_fingers|POWER|1|SET|#1"), (f"@name {joe}=Joe", "OBJECT`RENAME", f"{joe}|Joe|Jim|||#1"),
+                                    (f"@name {ball}=Ball", "OBJECT`RENAME", f"{ball}|Ball|Big Ball|||#1")):
+        wizard.run(command)
+        found = told(name, 5 if expected else 0.5)
+        checks.check(f"{name}: {command}", found == (f"<{name}|{expected}>" if expected else ""), repr(found))
+
     # The destruction
     wizard.run(f"@destroy/instant/override {ball}")
     found = told("OBJECT`DESTROY")

@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1361.
+Updated on December 29, 2026, after v4.0.0.1365.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -1010,7 +1010,7 @@ Approved. [PennMUSH](https://github.com/pennmush/pennmush) comes from the same f
 - **An event tells, it does not prevent.** The attribute runs from the queue, after what happened: the server never waits for the softcode.
 - **What the object does itself is not an event.** Otherwise an object that creates another one when an object is created would never stop.
 - **A wrong password never gives what was typed**: a password can be in the place of the name. There is no event any more once the address has reached its limit.
-- **The moves, the flags and the names have no event**, unlike in PennMUSH: there would be too many. Add one only if a game needs it.
+- **The moves have no event**, unlike in PennMUSH: there would be too many. A flag or a power has one each time somebody changes it, without the restriction `event` of PennMUSH.
 - When another process does the dump, the event waits for its end, and it is the main loop that tells it, not the signal.
 
 Pages written in softcode (`@respond` in PennMUSH) are not approved: they need their own study for the security, through `netmush-api`.
