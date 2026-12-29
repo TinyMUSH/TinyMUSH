@@ -13213,6 +13213,38 @@ Topic: SQL SERVERS
  
   See also: comlist, addcom, comsys aliases, delcom.
  
+& CBUFFER()
+  Function:  cbuffer(<channel>)
+ 
+  Returns how many messages <channel> keeps, or 0 if it keeps none. It must be
+  a public channel, or one that you are on or own.
+ 
+  See also: crecall(), @channel.
+ 
+& CRECALL()
+  Function:  crecall(<channel>[, <count>[, <separator>[, <times>]]])
+ 
+  Returns the last <count> messages of <channel>, 1 by default, with the oldest
+  one first. They are separated by <separator>, or by a new line. If <times> is
+  true, each message begins with the time when it was sent, in seconds, and a
+  space: see convsecs().
+ 
+  The channel must keep its messages: see 'help @channel4'. The object that
+  calls this function must be on the channel, with the right to receive. It
+  does not matter who looks at the object: if it shows the messages to others,
+  it must check who they are.
+ 
+  The answer is cut at the size of a text, about 8000 characters.
+ 
+  Examples:
+    > think crecall(Public, 2)
+    [Public] Ann says, "Hello"
+    [Public] Joe waves.
+    > think crecall(Public, 1, |, 1)
+    1798570000 [Public] Joe waves.
+ 
+  See also: cbuffer(), comsys aliases.
+ 
 & COMTITLE()
   Function:  comtitle(<player>, <alias>)
  
@@ -13889,6 +13921,7 @@ The comsys commands you will find most useful are the following:
                    'pub who' will list everyone on the Public channel.
 '<alias> on'    -- Begin listening to the channel associated with <alias>.
 '<alias> off'   -- Stop listening to the channel associated with <alias>.
+'<alias> last'  -- Shows the last messages, if the channel keeps them.
 '<alias> <msg>' -- Say a message to the channel associated with <alias>.
                    The ':' and ';' pose-tokens can be used.
  
@@ -13953,7 +13986,7 @@ See the individual help entries for comsys commands for details.
  
 & comsys aliases
  
-  Command: <channel alias> <on|off|who|message|:pose|;pose>
+  Command: <channel alias> <on|off|who|last [<count>]|message|:pose|;pose>
    
   If you select 'on', you will begin listening to messages on the channel
   associated with <alias>.
@@ -13965,6 +13998,11 @@ See the individual help entries for comsys commands for details.
   If you select 'who', you will be shown a list of players and objects
   currently active on the channel associated with <alias>.
  
+  If you select 'last', you will be shown the last <count> messages of the
+  channel, 10 by default, with their times. Some channels keep no messages:
+  '@clist/full' shows an H for those that do. You also see the messages sent
+  before you joined, or while you were off. Who joined or left is not kept.
+ 
   You may send a message over the channel with <alias> <text>, where <text>
   is the message to be sent; you can pose on a channel with <alias> :<text>
   or <alias> ;<text>
@@ -13973,7 +14011,7 @@ See the individual help entries for comsys commands for details.
  
 & allcom
  
-  Command: allcom <on|off|who>
+  Command: allcom <on|off|who|last>
          
   This works like using a single alias, except it does an action for every
   alias you have. You can turn every alias on, or off, or see who is on
@@ -14025,7 +14063,7 @@ See the individual help entries for comsys commands for details.
  
   When given an argument, if you are a Wizard, have the Comm_All power,
   or the owner of the channel, this will display the flag information,
-  locks, and description of the channel.
+  locks, description and history of the channel.
  
   Without any switches or arguments, this command will display the list of
   channels, together with the names of their owners, and their descriptions.
@@ -14034,7 +14072,8 @@ See the individual help entries for comsys commands for details.
   channels, together with the names of their owners, and their headers.
  
   With the /full switch, this command will display the list of channels,
-  together with some more detailed information about them. The channels
+  together with some more detailed information about them. The flag H means
+  that the channel keeps its last messages. The channels
   displayed are limited to Public ones, unless you are a Wizard or have
   the Comm_All power.
  
@@ -14057,6 +14096,7 @@ See the individual help entries for comsys commands for details.
   @channel/desc <channel=<description>
   @channel/owner <channel>=<new owner>
   @channel/charge <channel>=<charge>
+  @channel/history <channel>=<number of messages>
   @channel/set <channel>=[!]<channel flag>
   @channel/lock/<join | transmit | receive> <channel>=<lock>
  
@@ -14107,6 +14147,23 @@ See the individual help entries for comsys commands for details.
   Channel flags always override channel locks. In other words, if a
   channel has a p_join flag, the join lock is never checked for players.
  
+  Continued in 'help @channel4'.
+ 
+& @channel4
+ 
+  A channel can keep its last messages. By default, it keeps none. With
+  '@channel/history <channel>=<number>', it keeps this number of messages, and
+  the server gives a limit. With 0, it forgets them all.
+ 
+  Everybody on the channel who can receive can then read them, with
+  '<alias> last' and crecall(), even those sent before they joined. The members
+  see a message when you start or stop the history, and those who join are told.
+ 
+  The messages are saved with the channels: a restart does not erase them.
+  What people say and @cemit are kept, but not who joins, leaves or connects.
+ 
+  See also: comsys aliases, crecall(), cbuffer().
+ 
 & @cemit
  
   Command: @cemit[/noheader] <channel>=<message>
@@ -14119,9 +14176,9 @@ See the individual help entries for comsys commands for details.
 & COMSYS FUNCTIONS
   Topic: Comsys Functions
  
-	cemit()		comalias()	comdesc()	comheader()	
-	cominfo()	comlist()	comowner()	comtitle()	
-	cwho()		cwhoall()
+	cbuffer()	cemit()		comalias()	comdesc()
+	comheader()	cominfo()	comlist()	comowner()
+	comtitle()	crecall()	cwho()		cwhoall()
  
   These functions are only enabled if the comsys module is enabled.
  

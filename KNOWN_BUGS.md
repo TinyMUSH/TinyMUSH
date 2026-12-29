@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1354.
+Last review: December 29, 2026, for v4.0.0.1356.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1356
+- **History of the channels.** The owner of a channel can keep its last messages: `@channel/history <channel>=<number>`. The members who can receive then read them with `<alias> last [<count>]`, even those sent before they joined. A channel keeps nothing by default, its members see when its history starts or stops, and `@clist/full` shows an `H`. The softcode has `crecall()` and `cbuffer()`, with the names of [TinyMUX](https://github.com/brazilofmux/tinymux). The new parameter `channel_history_limit` is the most messages that a channel can keep: 200 by default. See `help @channel4`.
+- `<alias> last` and `<alias> last 5` no longer send this text to the channel, as `<alias> who` already did not.
+- An older version of the server cannot read the file of the channels once one of them keeps its messages. To go back to an older version, stop all the histories first, with `@channel/history <channel>=0`.
 
 ### v4.0.0.1354
 - **Limit for the wrong passwords of an address.** After 10 wrong passwords in a minute, on all its connections (Telnet, SSH and the web), the server refuses the passwords of an address and says how long to wait: about 6 seconds for each new one. Before, `retry_limit` only closed the connection, and a program could connect again. The players who are connected, the guests and the SSH keys are not concerned. If many players share one address, use a higher `login_fail_limit`. See `wizhelp login_fail_limit`. The idea comes from [TinyMUX](https://github.com/brazilofmux/tinymux), by Brazilofmux.

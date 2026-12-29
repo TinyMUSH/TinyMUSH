@@ -22,6 +22,7 @@
 #include <string.h>
 #include <errno.h>
 #include <limits.h>
+#include <time.h>
 
 /* --------------------------------------------------------------------------
  * Constants.
@@ -57,6 +58,7 @@ static MODULE_POWER mod_comsys_powers[] = {
 #define CHANNEL_TRANS 64   /* Channel lock: transmit */
 #define CHANNEL_RECV 128   /* Channel lock: receive */
 #define CHANNEL_HEADER 256 /* Set channel header */
+#define CHANNEL_HISTORY 512 /* Set how many messages the channel keeps */
 #define CLIST_FULL 1       /* Full listing of channels */
 #define CLIST_HEADER 2     /* Header listing of channels */
 #define CWHO_ALL 1         /* Show disconnected players on channel */
@@ -65,6 +67,7 @@ static MODULE_POWER mod_comsys_powers[] = {
 #define MAX_CHAN_ALIAS_LEN 10
 #define MAX_CHAN_DESC_LEN 256
 #define MAX_CHAN_HEAD_LEN 64
+#define DEFAULT_RECALL 10 /* Messages shown by "<alias> last" */
 
 /* --------------------------------------------------------------------------
  * Configuration and hash tables.
@@ -76,9 +79,11 @@ struct mod_comsys_confstorage
     char *guests_channel; /* Name of guests channel */
     char *public_calias;  /* Alias of public channel */
     char *guests_calias;  /* Alias of guests channel */
+    int history_limit;    /* Most messages that a channel can keep */
 } mod_comsys_config;
 
 CONF mod_comsys_conftable[] = {
+    {(char *)"channel_history_limit", cf_int, CA_GOD, CA_PUBLIC, &mod_comsys_config.history_limit, 0},
     {(char *)"guests_calias", cf_string, CA_STATIC, CA_PUBLIC, (int *)&mod_comsys_config.guests_calias, SBUF_SIZE},
     {(char *)"guests_channel", cf_string, CA_STATIC, CA_PUBLIC, (int *)&mod_comsys_config.guests_channel, SBUF_SIZE},
     {(char *)"public_calias", cf_string, CA_STATIC, CA_PUBLIC, (int *)&mod_comsys_config.public_calias, SBUF_SIZE},
@@ -112,6 +117,15 @@ struct com_player
     CHANWHO *next;
 };
 
+/** A message that a channel keeps */
+typedef struct com_message
+{
+    struct com_message *next; /*!< The one after it, more recent */
+    time_t sent;
+    dbref sender; /*!< NOTHING once it is destroyed */
+    char *text;
+} CHANMSG;
+
 typedef struct com_channel CHANNEL;
 struct com_channel
 {
@@ -130,6 +144,10 @@ struct com_channel
     BOOLEXP *join_lock;    /* who can join */
     BOOLEXP *trans_lock;   /* who can transmit */
     BOOLEXP *recv_lock;    /* who can receive */
+    int history_size;      /* messages to keep, 0 for none */
+    int history_count;     /* messages in the list */
+    CHANMSG *history;      /* oldest message */
+    CHANMSG *history_last; /* newest message */
 };
 
 typedef struct com_alias COMALIAS;
@@ -514,6 +532,224 @@ static void com_message(CHANNEL *chp, char *msg, dbref cause)
         XFREE(mh_ns);
 }
 
+/* --------------------------------------------------------------------------
+ * History of a channel.
+ */
+
+/** @brief Messages that this channel keeps now: the limit of the game can be lower than what its owner asked */
+static int history_size(const CHANNEL *chp)
+{
+    int limit = (mod_comsys_config.history_limit > 0) ? mod_comsys_config.history_limit : 0;
+
+    return (chp->history_size < limit) ? chp->history_size : limit;
+}
+
+/** @brief Forget the oldest messages, until this number is left */
+static void trim_history(CHANNEL *chp, int count)
+{
+    while (chp->history && chp->history_count > count)
+    {
+        CHANMSG *oldest = chp->history;
+
+        chp->history = oldest->next;
+        chp->history_count--;
+        XFREE(oldest->text);
+        XFREE(oldest);
+    }
+
+    if (!chp->history)
+    {
+        chp->history_last = NULL;
+    }
+}
+
+/** @brief Add a message at the end. The text then belongs to the channel */
+static void add_history(CHANNEL *chp, time_t sent, dbref sender, char *text)
+{
+    CHANMSG *message = (CHANMSG *)XMALLOC(sizeof(CHANMSG), "message");
+
+    message->next = NULL;
+    message->sent = sent;
+    message->sender = sender;
+    message->text = text;
+
+    if (chp->history_last)
+    {
+        chp->history_last->next = message;
+    }
+    else
+    {
+        chp->history = message;
+    }
+
+    chp->history_last = message;
+    chp->history_count++;
+}
+
+/** @brief Send what somebody said, and keep it if the channel has a history. Who comes and goes is not kept */
+static void say_on_channel(CHANNEL *chp, char *msg, dbref cause)
+{
+    com_message(chp, msg, cause);
+
+    if (history_size(chp) > 0)
+    {
+        const size_t room = LBUF_SIZE - strlen(C_ANSI_NORMAL_SEQ) - 1;
+        char *text = XMALLOC(LBUF_SIZE, "text");
+        size_t length = strlen(msg);
+
+        if (length > room)
+        {
+            length = utf8_cut(msg, room);
+        }
+
+        XMEMCPY(text, msg, length);
+        text[length] = '\0';
+        remove_link_codes(text); /* As in an attribute: a link does not outlive the server */
+
+        /* Its colors must not go on in the next message */
+        if (strchr(text, C_ANSI_ESC))
+        {
+            strcat(text, C_ANSI_NORMAL_SEQ);
+        }
+
+        add_history(chp, time(NULL), cause, XSTRDUP(text, "text"));
+        XFREE(text);
+    }
+
+    trim_history(chp, history_size(chp));
+}
+
+/** @brief Can this player or object read the history? It must be a member, with the right to receive */
+static bool can_recall(dbref player, CHANNEL *chp)
+{
+    return is_onchannel(player, chp) && ok_recvchannel(player, chp);
+}
+
+/** @brief First of the last messages of a channel */
+static const CHANMSG *last_messages(CHANNEL *chp, int count)
+{
+    trim_history(chp, history_size(chp));
+
+    const CHANMSG *message = chp->history;
+
+    for (int skip = chp->history_count - count; message && skip > 0; skip--)
+    {
+        message = message->next;
+    }
+
+    return message;
+}
+
+/** @brief Show the last messages: "<alias> last" */
+static void show_history(dbref player, CHANNEL *chp, int count)
+{
+    if (!can_recall(player, chp))
+    {
+        notify(player, "You cannot receive on that channel.");
+        return;
+    }
+
+    if (history_size(chp) == 0)
+    {
+        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Channel %s keeps no messages.", chp->name);
+        return;
+    }
+
+    const CHANMSG *message = last_messages(chp, count);
+    char *line = XMALLOC(LBUF_SIZE, "line"), *html = XMALLOC(LBUF_SIZE, "html");
+
+    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "-- %s: last messages --", chp->name);
+
+    for (; message; message = message->next)
+    {
+        char *end = line, date[SBUF_SIZE] = "?";
+        struct tm when;
+
+        if (localtime_r(&message->sent, &when))
+        {
+            strftime(date, sizeof(date), "%b %d %H:%M", &when);
+        }
+
+        XSAFELBCHR('(', line, &end);
+        XSAFELBSTR(date, line, &end);
+        XSAFELBSTR(") ", line, &end);
+
+        if (Nospoof(player) && Good_obj(message->sender))
+        {
+            XSAFELBCHR('[', line, &end);
+            safe_name(message->sender, line, &end);
+            XSAFELBSTR("(#", line, &end);
+            XSAFELTOS(line, &end, message->sender, LBUF_SIZE);
+            XSAFELBSTR(")] ", line, &end);
+        }
+
+        XSAFELBSTR(message->text, line, &end);
+        *end = '\0';
+
+        /* As in com_message() */
+        if (!isPlayer(player))
+        {
+            notify(player, line);
+        }
+        else if (mushconf.have_pueblo == 1 && Html(player))
+        {
+            html_escape(line, html, 0);
+            raw_notify(player, "%s", html);
+        }
+        else
+        {
+            raw_notify(player, "%s", line);
+        }
+    }
+
+    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "-- %s --", chp->name);
+    XFREE(line);
+    XFREE(html);
+}
+
+/** @brief Tell if a text is "last" or "last <number>", and read the number. Anything else is a message to send */
+static bool is_recall(const char *text, int *count)
+{
+    if (strncmp(text, "last", 4))
+    {
+        return false;
+    }
+
+    text += 4;
+    *count = DEFAULT_RECALL;
+
+    if (!*text)
+    {
+        return true;
+    }
+
+    const char *digits = text + strspn(text, " ");
+    size_t length = strspn(digits, "0123456789");
+
+    if (digits == text || length == 0 || length > 9 || digits[length + strspn(digits + length, " ")])
+    {
+        return false;
+    }
+
+    *count = (int)strtol(digits, NULL, 10);
+    return true;
+}
+
+/** @brief The messages of an object that is destroyed: another one can take its number */
+static void forget_sender(dbref sender)
+{
+    for (CHANNEL *chp = (CHANNEL *)hash_firstentry(&mod_comsys_comsys_htab); chp != NULL; chp = (CHANNEL *)hash_nextentry(&mod_comsys_comsys_htab))
+    {
+        for (CHANMSG *message = chp->history; message; message = message->next)
+        {
+            if (message->sender == sender)
+            {
+                message->sender = NOTHING;
+            }
+        }
+    }
+}
+
 static void remove_from_channel(dbref player, CHANNEL *chp, int is_quiet)
 {
     /* We assume that the player's channel aliases have already been
@@ -604,7 +840,7 @@ static void process_comsys(dbref player, char *arg, COMALIAS *cap)
 {
     CHANWHO *wp;
     char *buff, *name_buf, tbuf[LBUF_SIZE], *tp, *s;
-    int i;
+    int i, count;
 
     if (!arg || !*arg)
     {
@@ -744,6 +980,11 @@ static void process_comsys(dbref player, char *arg, COMALIAS *cap)
         notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "-- %s --", cap->channel->name);
         return;
     }
+    else if (is_recall(arg, &count))
+    {
+        show_history(player, cap->channel, count);
+        return;
+    }
     else
     {
         if (Gagged(player))
@@ -811,7 +1052,7 @@ static void process_comsys(dbref player, char *arg, COMALIAS *cap)
             {
                 XSNPRINTF(s, LBUF_SIZE * 2, "%s %s says, \"%s\"", cap->channel->header, (name_buf) ? name_buf : Name(player), arg);
             }
-            com_message(cap->channel, s, player);
+            say_on_channel(cap->channel, s, player);
             XFREE(s);
             return;
         }
@@ -971,6 +1212,11 @@ void join_channel(dbref player, char *chan_name, char *alias_str, char *title_st
         else
         {
             notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Channel '%s' added with alias '%s'.", chp->name, alias_str);
+        }
+
+        if (history_size(chp) > 0)
+        {
+            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "This channel keeps its last messages. To read them: %s last", alias_str);
         }
     }
     else
@@ -1237,6 +1483,8 @@ void do_ccreate(dbref player, dbref cause __attribute__((unused)), int key __att
     chp->num_sent = 0;
     chp->descrip = NULL;
     chp->join_lock = chp->trans_lock = chp->recv_lock = NULL;
+    chp->history_size = chp->history_count = 0;
+    chp->history = chp->history_last = NULL;
     XSNPRINTF(buf, MBUF_SIZE, "[%s]", chp->name);
     chp->header = XSTRDUP(buf, "do_ccreate.chp->header");
 
@@ -1262,6 +1510,7 @@ static void free_channel(CHANNEL *chp)
         XFREE(wp);
     }
 
+    trim_history(chp, 0);
     XFREE(chp->connect_who);
     XFREE(chp->name);
     XFREE(chp->descrip);
@@ -1535,6 +1784,39 @@ void do_channel(dbref player, dbref cause __attribute__((unused)), int key, char
         chp->charge = c_charge;
         notify(player, "Set.");
     }
+    else if (key & CHANNEL_HISTORY)
+    {
+        char *endptr = NULL, *text = NULL;
+        long val = 0;
+        int before = history_size(chp);
+
+        errno = 0;
+        val = strtol(arg, &endptr, 10);
+
+        if (errno != 0 || *endptr != '\0' || val < 0)
+        {
+            notify(player, "That is not a reasonable number of messages.");
+            return;
+        }
+
+        if (val > mod_comsys_config.history_limit)
+        {
+            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "A channel can keep %d messages at most.", (mod_comsys_config.history_limit > 0) ? mod_comsys_config.history_limit : 0);
+            return;
+        }
+
+        chp->history_size = (int)val;
+        trim_history(chp, history_size(chp));
+        notify(player, "Set.");
+
+        /* The members must know that their words are kept */
+        if ((before > 0) != (val > 0))
+        {
+            text = XASPRINTF("text", "%s %s", chp->header, val ? "This channel now keeps its last messages for its members." : "This channel no longer keeps its messages. The old ones are erased.");
+            com_message(chp, text, player);
+            XFREE(text);
+        }
+    }
     else if (key & CHANNEL_DESC)
     {
         if (arg && *arg && !ok_channel_string(arg, MAX_CHAN_DESC_LEN, 1, 1))
@@ -1673,14 +1955,14 @@ void do_cemit(dbref player, dbref cause __attribute__((unused)), int key, char *
     check_owned_channel(player, chp);
 
     if (key & CEMIT_NOHEADER)
-        com_message(chp, str, player);
+        say_on_channel(chp, str, player);
     else
     {
         s = XMALLOC(LBUF_SIZE, "do_cemit.s");
         if (s)
         {
             XSNPRINTF(s, LBUF_SIZE, "%s %s", chp->header, str);
-            com_message(chp, s, player);
+            say_on_channel(chp, s, player);
             XFREE(s);
         }
     }
@@ -1950,6 +2232,9 @@ void do_clist(dbref player, dbref cause __attribute__((unused)), int key, char *
         if (chp->descrip)
             notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Description: %s", chp->descrip);
 
+        if (history_size(chp) > 0)
+            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "History: the last %d messages", history_size(chp));
+
         return;
     }
 
@@ -1975,7 +2260,7 @@ void do_clist(dbref player, dbref cause __attribute__((unused)), int key, char *
         {
             if (key & CLIST_FULL)
             {
-                notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-*s %c%c%c%c%c%c%c%c%c  %c%c%c    %6d  %7d  %5d  %8d  #%d", FIELD(chp->name, 20), (chp->flags & CHAN_FLAG_PUBLIC) ? 'P' : '-', (chp->flags & CHAN_FLAG_LOUD) ? 'L' : '-', (chp->flags & CHAN_FLAG_SPOOF) ? 'S' : '-', (chp->flags & CHAN_FLAG_P_JOIN) ? 'J' : '-', (chp->flags & CHAN_FLAG_P_TRANS) ? 'X' : '-', (chp->flags & CHAN_FLAG_P_RECV) ? 'R' : '-', (chp->flags & CHAN_FLAG_O_JOIN) ? 'j' : '-', (chp->flags & CHAN_FLAG_O_TRANS) ? 'x' : '-', (chp->flags & CHAN_FLAG_O_RECV) ? 'r' : '-', (chp->join_lock) ? 'J' : '-', (chp->trans_lock) ? 'X' : '-', (chp->recv_lock) ? 'R' : '-', chp->charge, chp->charge_collected, chp->num_who, chp->num_sent, chp->owner);
+                notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-*s %c%c%c%c%c%c%c%c%c%c %c%c%c    %6d  %7d  %5d  %8d  #%d", FIELD(chp->name, 20), (chp->flags & CHAN_FLAG_PUBLIC) ? 'P' : '-', (chp->flags & CHAN_FLAG_LOUD) ? 'L' : '-', (chp->flags & CHAN_FLAG_SPOOF) ? 'S' : '-', (chp->flags & CHAN_FLAG_P_JOIN) ? 'J' : '-', (chp->flags & CHAN_FLAG_P_TRANS) ? 'X' : '-', (chp->flags & CHAN_FLAG_P_RECV) ? 'R' : '-', (chp->flags & CHAN_FLAG_O_JOIN) ? 'j' : '-', (chp->flags & CHAN_FLAG_O_TRANS) ? 'x' : '-', (chp->flags & CHAN_FLAG_O_RECV) ? 'r' : '-', (history_size(chp) > 0) ? 'H' : ' ', (chp->join_lock) ? 'J' : '-', (chp->trans_lock) ? 'X' : '-', (chp->recv_lock) ? 'R' : '-', chp->charge, chp->charge_collected, chp->num_who, chp->num_sent, chp->owner);
             }
             else
             {
@@ -2105,6 +2390,7 @@ NAMETAB channel_sw[] = {
     {(char *)"charge", 1, CA_PUBLIC, CHANNEL_CHARGE},
     {(char *)"desc", 1, CA_PUBLIC, CHANNEL_DESC},
     {(char *)"header", 1, CA_PUBLIC, CHANNEL_HEADER},
+    {(char *)"history", 2, CA_PUBLIC, CHANNEL_HISTORY},
     {(char *)"lock", 1, CA_PUBLIC, CHANNEL_LOCK},
     {(char *)"owner", 1, CA_PUBLIC, CHANNEL_OWNER},
     {(char *)"set", 1, CA_PUBLIC, CHANNEL_SET},
@@ -2146,7 +2432,15 @@ void mod_comsys_dump_database(FILE *fp)
 {
     CHANNEL *chp;
     COMALIAS *cap;
-    fprintf(fp, "+V4\n");
+    bool has_history = false;
+
+    for (chp = (CHANNEL *)hash_firstentry(&mod_comsys_comsys_htab); chp != NULL; chp = (CHANNEL *)hash_nextentry(&mod_comsys_comsys_htab))
+    {
+        has_history |= chp->history_size > 0;
+    }
+
+    /* An older server can still read the file of a game that does not use the history */
+    fprintf(fp, has_history ? "+V5\n" : "+V4\n");
 
     for (chp = (CHANNEL *)hash_firstentry(&mod_comsys_comsys_htab);
          chp != NULL;
@@ -2166,6 +2460,19 @@ void mod_comsys_dump_database(FILE *fp)
         fprintf(fp, "-\n");
         putboolexp(fp, chp->recv_lock);
         fprintf(fp, "-\n");
+
+        if (has_history)
+        {
+            putref(fp, chp->history_size);
+
+            for (const CHANMSG *message = chp->history; message; message = message->next)
+            {
+                putlong(fp, (long)message->sent);
+                putref(fp, message->sender);
+                putstring(fp, message->text);
+            }
+        }
+
         fprintf(fp, "<\n");
     }
 
@@ -2298,6 +2605,67 @@ static bool read_channel_locks(FILE *fp, CHANNEL *chp, int com_ver)
     return false;
 }
 
+/* Read the messages that a channel keeps, up to the line '<' that ends it. Returns false if they are damaged. */
+static bool read_history(FILE *fp, CHANNEL *chp)
+{
+    bool good = true;
+    int c;
+
+    chp->history_size = getref(fp);
+
+    if (chp->history_size < 0)
+    {
+        chp->history_size = 0;
+        good = false;
+    }
+
+    while ((c = getc(fp)) != '<' && c != EOF)
+    {
+        time_t sent = 0;
+        dbref sender = NOTHING;
+
+        ungetc(c, fp);
+
+        if (isdigit(c))
+        {
+            sent = (time_t)getlong(fp);
+            c = getc(fp);
+            ungetc(c, fp);
+
+            if (isdigit(c) || c == '-')
+            {
+                sender = getref(fp);
+                c = getc(fp);
+                ungetc(c, fp);
+            }
+        }
+
+        if (c != '"')
+        {
+            /* Not a message. If this line ends the channel, the loop must see it */
+            if (c != '<')
+            {
+                XFREE(getstring(fp, 0));
+            }
+
+            good = false;
+            continue;
+        }
+
+        add_history(chp, sent, Good_obj(sender) ? sender : NOTHING, getstring(fp, 1));
+        trim_history(chp, chp->history_size);
+    }
+
+    ungetc(c, fp);
+
+    if (!good)
+    {
+        log_write(LOG_ALWAYS, "INI", "COM", "The history of channel %s is damaged. The messages that are left were kept.", chp->name);
+    }
+
+    return good;
+}
+
 /* Returns false if a part of the file is damaged */
 static bool read_comsys(FILE *fp, int com_ver)
 {
@@ -2347,6 +2715,8 @@ static bool read_comsys(FILE *fp, int com_ver)
         chp->charge_collected = getref(fp);
         chp->num_sent = getref(fp);
         chp->header = NULL;
+        chp->history_size = chp->history_count = 0;
+        chp->history = chp->history_last = NULL;
 
         if (com_ver == 1)
         {
@@ -2371,7 +2741,15 @@ static bool read_comsys(FILE *fp, int com_ver)
                 chp->header = s; /* may be empty */
             }
 
-            damaged |= !read_channel_locks(fp, chp, com_ver);
+            /* Without the locks, the file is already at the end of the channel */
+            if (!read_channel_locks(fp, chp, com_ver))
+            {
+                damaged = true;
+            }
+            else if (com_ver > 4)
+            {
+                damaged |= !read_history(fp, chp);
+            }
         }
         if (!chp->header)
         {
@@ -2381,6 +2759,7 @@ static bool read_comsys(FILE *fp, int com_ver)
             {
                 log_write(LOG_ALWAYS, "MEM", "COM", "Failed to allocate header for channel %s", chp->name);
                 /* Clean up and skip this channel */
+                trim_history(chp, 0);
                 XFREE(chp->name);
                 if (chp->descrip)
                     XFREE(chp->descrip);
@@ -2942,10 +3321,83 @@ void fun_cemit(char *buff, char **bufc, dbref player, dbref caller __attribute__
 {
     CHANNEL *chp;
     Grab_Channel(player);
-    com_message(chp, fargs[1], player);
+    say_on_channel(chp, fargs[1], player);
+}
+
+/* crecall(<channel>[, <count>[, <separator>[, <with times>]]]) */
+void fun_crecall(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    CHANNEL *chp = NULL;
+    const CHANMSG *message = NULL;
+    Delim osep;
+    int count = 1;
+    bool first = true;
+
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 4, buff, bufc) ||
+        !delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 3, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+    {
+        return;
+    }
+
+    if (nfargs < 3)
+    {
+        osep.str[0] = '\r'; /* print_separator() writes a new line */
+    }
+
+    if ((chp = lookup_channel(fargs[0])) == NULL)
+    {
+        XSAFELBSTR("#-1 CHANNEL NOT FOUND", buff, bufc);
+        return;
+    }
+
+    if (!can_recall(player, chp))
+    {
+        XSAFELBSTR("#-1 NOT ON CHANNEL", buff, bufc);
+        return;
+    }
+
+    if (nfargs > 1 && *fargs[1])
+    {
+        count = (int)strtol(fargs[1], NULL, 10);
+    }
+
+    for (message = last_messages(chp, count); message; message = message->next, first = false)
+    {
+        if (!first)
+        {
+            print_separator(&osep, buff, bufc);
+        }
+
+        if (nfargs > 3 && xlate(fargs[3]))
+        {
+            XSAFELTOS(buff, bufc, (long)message->sent, LBUF_SIZE);
+            XSAFELBCHR(' ', buff, bufc);
+        }
+
+        XSAFELBSTR(message->text, buff, bufc);
+    }
+}
+
+void fun_cbuffer(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+{
+    CHANNEL *chp = lookup_channel(fargs[0]);
+
+    if (!chp)
+    {
+        XSAFELBSTR("#-1 CHANNEL NOT FOUND", buff, bufc);
+    }
+    else if (!(chp->flags & CHAN_FLAG_PUBLIC) && !is_onchannel(player, chp) && !Comm_All(player) && player != chp->owner)
+    {
+        XSAFELBSTR("#-1 NO PERMISSION TO USE", buff, bufc);
+    }
+    else
+    {
+        XSAFELTOS(buff, bufc, history_size(chp), LBUF_SIZE);
+    }
 }
 
 FUN mod_comsys_functable[] = {
+    {"CBUFFER", fun_cbuffer, 1, 0, CA_PUBLIC, NULL},
     {"CEMIT", fun_cemit, 2, FN_OUTFX, CA_PUBLIC, NULL},
     {"COMALIAS", fun_comalias, 1, 0, CA_PUBLIC, NULL},
     {"COMDESC", fun_comdesc, 1, 0, CA_PUBLIC, NULL},
@@ -2954,6 +3406,7 @@ FUN mod_comsys_functable[] = {
     {"COMLIST", fun_comlist, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"COMOWNER", fun_comowner, 1, 0, CA_PUBLIC, NULL},
     {"COMTITLE", fun_comtitle, 2, 0, CA_PUBLIC, NULL},
+    {"CRECALL", fun_crecall, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"CWHO", fun_cwho, 1, 0, CA_PUBLIC, NULL},
     {"CWHOALL", fun_cwhoall, 1, 0, CA_PUBLIC, NULL},
     {NULL, NULL, 0, 0, 0, NULL}};
@@ -2986,6 +3439,7 @@ void mod_comsys_create_player(dbref creator __attribute__((unused)), dbref playe
 void mod_comsys_destroy_obj(dbref player __attribute__((unused)), dbref obj)
 {
     channel_clr(obj);
+    forget_sender(obj);
 }
 
 void mod_comsys_destroy_player(dbref player, dbref victim)
@@ -2996,6 +3450,7 @@ void mod_comsys_destroy_player(dbref player, dbref victim)
 
 void mod_comsys_init(void)
 {
+    mod_comsys_config.history_limit = 200;
 
     mod_comsys_config.public_channel = XSTRDUP("Public", "mod_comsys_init.mod_comsys_config.public_channel");
     if (!mod_comsys_config.public_channel)
