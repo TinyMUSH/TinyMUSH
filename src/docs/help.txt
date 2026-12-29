@@ -5844,7 +5844,7 @@ don't want it that way. For example:
   or end of the string if the first or last character matches \w,
   respectively.
  
-  Continued in 'help rexpexp syntax8'.
+  Continued in 'help regexp syntax8'.
  
 & REGEXP SYNTAX8
  
@@ -16003,7 +16003,7 @@ Continued in 'help 3.0 upgrade mux5'.
  
 Continued in 'help 3.0 upgrade mux6'.
  
-& 3.0 upgrade mux7
+& 3.0 upgrade mux6
  
 - @dump/optimize no longer exists, since the database is optimized after
   every dump.
@@ -16025,9 +16025,9 @@ Continued in 'help 3.0 upgrade mux6'.
  
 - Hash statistics listing shows stats for @function hash table.
  
-Continued in 'help 3.0 upgrade mux8'.
+Continued in 'help 3.0 upgrade mux7'.
  
-& 3.0 upgrade mux8
+& 3.0 upgrade mux7
  
 - @mvattr no longer clears the original attribute unless it was able
   to copy it at least once.
@@ -16048,9 +16048,9 @@ Continued in 'help 3.0 upgrade mux8'.
  
 - Command matches can be done unparsed through no_eval attribute flag.
  
-Continued in 'help 3.0 upgrade mux9'.
+Continued in 'help 3.0 upgrade mux8'.
  
-& 3.0 upgrade mux9
+& 3.0 upgrade mux8
  
 - New BOUNCE flag acts like equivalent of @listen of '*' without @ahear.
  
@@ -16071,9 +16071,9 @@ Continued in 'help 3.0 upgrade mux9'.
  
 - matchall() returns a null string, not 0, on no match.
  
-Continued in 'help 3.0 upgrade mux10'.
+Continued in 'help 3.0 upgrade mux9'.
  
-& 3.0 upgrade mux10
+& 3.0 upgrade mux9
  
 - mix() can take up to ten arguments total.
  
@@ -16095,9 +16095,9 @@ Continued in 'help 3.0 upgrade mux10'.
  
 - Added t() function.
  
-Continued in 'help 3.0 upgrade mux11'.
+Continued in 'help 3.0 upgrade mux10'.
  
-& 3.0 upgrade mux11
+& 3.0 upgrade mux10
  
 - Added toss() function.
  
