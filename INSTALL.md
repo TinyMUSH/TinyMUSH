@@ -19,7 +19,7 @@
 On Ubuntu or Debian:
 
 ```bash
-sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev
+sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev zlib1g-dev
 
 git clone https://github.com/TinyMUSH/TinyMUSH.git
 cd TinyMUSH
@@ -37,7 +37,7 @@ The game listens on port **6250**. The password of God (#1) is **potrzebie**: [c
 ### Ubuntu and Debian
 
 ```bash
-sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev
+sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev zlib1g-dev
 ```
 
 ### macOS (Homebrew)
@@ -54,6 +54,7 @@ There is no native version for Windows. Install [WSL2](https://learn.microsoft.c
 
 - `libssh`, 0.10 or newer, is only needed for [SSH](#ssh). Without it, the players use Telnet.
 - `libsqlite3`, 3.37 or newer, is only needed for [SQL](#sql). macOS already has it.
+- `zlib` is only needed to compress the text sent to the Telnet clients (MCCP2). macOS already has it.
 - The library of PostgreSQL or of MariaDB is only needed for [SQL with a server](#sql-with-a-server).
 - `ccache` makes the next builds faster. It is used if it is installed.
 - `ninja-build` builds faster than Make: add `-G Ninja` to the first `cmake` command.

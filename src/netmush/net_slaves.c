@@ -591,6 +591,7 @@ static const struct
 } settings[] = {
 	{VALUE_CHARSET, ~0U, true, charset_setting},
 	{VALUE_SSH_KEY, 1U << SSH_SLAVE, false, ssh_key_setting},
+	{VALUE_STATUS, 1U << TELNET_SLAVE, false, describe_game},
 };
 
 /** @brief What the slaves send. The same for a new value */

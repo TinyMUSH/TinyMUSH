@@ -59,6 +59,7 @@ typedef struct protocol
 	bool (*opened)(CLIENT *c);										 /*!< New client. Can be NULL */
 	void (*input)(CLIENT *c, const char *data, size_t size);		 /*!< Bytes from the client, CLIENT_READ at most. NULL if there is an exchange() */
 	bool (*exchange)(CLIENT *c);									 /*!< Reads and writes on the network itself. Returns false if the client is gone. NULL for a protocol without a library */
+	void (*pack)(CLIENT *c, const char *data, size_t size, bool now);	 /*!< Changes the bytes for the client, and gives them to add_client_bytes(). now: also those that it kept, because they leave now. Can be NULL */
 	void (*text)(CLIENT *c, const char *text);						 /*!< Text from the game */
 	void (*message)(CLIENT *c, char type, const char *content);		 /*!< Message from the game */
 	bool (*finish)(CLIENT *c, bool now);							 /*!< The game closed the connection, and its last text is sent. Returns false to wait for the client a moment, unless now. Can be NULL */
@@ -71,6 +72,8 @@ extern const PROTOCOL protocol; /*!< The one of this slave */
 extern bool utf8_mode;			/*!< The texts of the game are in UTF-8 */
 
 extern void send_client(CLIENT *c, const char *data, size_t size);
+extern void add_client_bytes(CLIENT *c, const char *data, size_t size);
+extern void for_each_client(void (*use)(CLIENT *c, const char *value), const char *value);
 extern void send_game(CLIENT *c, char type, const char *format, ...) __attribute__((format(printf, 3, 4)));
 extern void send_line(CLIENT *c, const char *line);
 extern void send_text_line(CLIENT *c, char type, const char *text);

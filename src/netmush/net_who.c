@@ -500,11 +500,25 @@ void dump_users(DESC *e, char *match, int key)
 	XFREE(buf);
 }
 
+/** @brief Count the players connected that somebody can see */
+static int count_visible(DESC *viewer)
+{
+	int count = 0;
+
+	for (DESC *d = descriptor_list; d; d = d->next)
+	{
+		if ((d->flags & DS_CONNECTED) && (!Hidden(d->player) || (viewer && (viewer->flags & DS_CONNECTED) && See_Hidden(viewer->player))))
+		{
+			count++;
+		}
+	}
+
+	return count;
+}
+
 void dump_info(DESC *call_by)
 {
-	DESC *d;
 	LINKEDLIST *llp;
-	int count = 0;
 	queue_rawstring(call_by, NULL, "### Begin INFO 1\r\n");
 	queue_rawstring(call_by, "Name: %s\r\n", mushconf.mush_name);
 	char uptime_buf[26];
@@ -512,17 +526,7 @@ void dump_info(DESC *call_by)
 	localtime_r(&mushstate.start_time, &tm_buf);
 	strftime(uptime_buf, sizeof(uptime_buf), "%a %b %e %H:%M:%S %Y", &tm_buf);
 	queue_rawstring(call_by, "Uptime: %s\r\n", uptime_buf);
-
-	DESC *dnext;
-	for (d = descriptor_list, dnext = ((d != NULL) ? d->next : NULL); d; d = dnext, dnext = ((dnext != NULL) ? dnext->next : NULL))
-		if (d->flags & DS_CONNECTED)
-		{
-			if (!Hidden(d->player) || ((call_by->flags & DS_CONNECTED) && See_Hidden(call_by->player)))
-			{
-				count++;
-			}
-		}
-	queue_rawstring(call_by, "Connected: %d\r\n", count);
+	queue_rawstring(call_by, "Connected: %d\r\n", count_visible(call_by));
 	queue_rawstring(call_by, "Size: %d\r\n", mushstate.db_top);
 	queue_rawstring(call_by, "Version: %d.%d.%d.%d-%d\r\n", mushstate.version.major, mushstate.version.minor, mushstate.version.patch, mushstate.version.tweak, mushstate.version.status);
 
@@ -532,6 +536,89 @@ void dump_info(DESC *call_by)
 	}
 
 	queue_rawstring(call_by, NULL, "### End INFO\r\n");
+}
+
+/** @brief Add a value to the description of the game, without the bytes that separate them */
+static void add_description(char *buff, char **bufc, const char *name, const char *value)
+{
+	XSAFELBCHR(1, buff, bufc);
+
+	for (; *name; name++)
+	{
+		if (isprint((unsigned char)*name) && (unsigned char)*name < 128)
+		{
+			XSAFELBCHR((*name == '_') ? ' ' : (char)toupper((unsigned char)*name), buff, bufc);
+		}
+	}
+
+	XSAFELBCHR(2, buff, bufc);
+
+	for (; *value; value++)
+	{
+		/* 255 has a meaning for Telnet, and no text in UTF-8 has it */
+		if ((unsigned char)*value >= ' ' && (unsigned char)*value < 255 && *value != 127)
+		{
+			XSAFELBCHR(*value, buff, bufc);
+		}
+	}
+}
+
+/** @brief Tell if the configuration has a line info_text with this name */
+static bool has_info_text(const char *name)
+{
+	for (LINKEDLIST *llp = mushconf.infotext_list; llp; llp = llp->next)
+	{
+		if (!strcasecmp(llp->name, name))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * @brief Describe the game for the lists of games, as INFO does for the players: Mud Server Status Protocol
+ *
+ * @return char* Text for VALUE_STATUS, for XFREE()
+ */
+char *describe_game(void)
+{
+	char *buff = XMALLOC(LBUF_SIZE, "buff"), *bufc = buff, codebase[MBUF_SIZE], number[SBUF_SIZE];
+	const struct
+	{
+		const char *name;
+		const char *value;
+	} known[] = {{"CODEBASE", codebase}, {"FAMILY", "TinyMUD"}, {"ANSI", "1"}, {"XTERM_256_COLORS", "1"}, {"XTERM_TRUE_COLORS", "1"}, {"UTF-8", (mushconf.charset == CHARSET_UTF8) ? "1" : "0"}, {"PUEBLO", mushconf.have_pueblo ? "1" : "0"}};
+
+	XSNPRINTF(codebase, sizeof(codebase), "TinyMUSH %d.%d", mushstate.version.major, mushstate.version.minor);
+	add_description(buff, &bufc, "NAME", mushconf.mush_name);
+	XSNPRINTF(number, sizeof(number), "%d", count_visible(NULL));
+	add_description(buff, &bufc, "PLAYERS", number);
+	XSNPRINTF(number, sizeof(number), "%lld", (long long)mushstate.start_time);
+	add_description(buff, &bufc, "UPTIME", number);
+	XSNPRINTF(number, sizeof(number), "%d", mushconf.port);
+	add_description(buff, &bufc, "PORT", number);
+
+	for (size_t i = 0; i < sizeof(known) / sizeof(known[0]); i++)
+	{
+		if (!has_info_text(known[i].name))
+		{
+			add_description(buff, &bufc, known[i].name, known[i].value);
+		}
+	}
+
+	/* A line that is cut would not end well: stop before */
+	for (LINKEDLIST *llp = mushconf.infotext_list; llp; llp = llp->next)
+	{
+		if (strcasecmp(llp->name, "NAME") && strcasecmp(llp->name, "PLAYERS") && strcasecmp(llp->name, "UPTIME") && strcasecmp(llp->name, "PORT") && (size_t)(bufc - buff) + strlen(llp->name) + strlen(llp->value) + 2 < LBUF_SIZE)
+		{
+			add_description(buff, &bufc, llp->name, llp->value);
+		}
+	}
+
+	*bufc = '\0';
+	return buff;
 }
 
 /**

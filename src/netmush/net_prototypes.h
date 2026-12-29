@@ -172,6 +172,7 @@ extern int fetch_connect(dbref target, int port_num);
 extern DESC *fetch_connection(dbref target, int port_num);
 extern void dump_users(DESC *e, char *match, int key);
 extern void dump_info(DESC *call_by);
+extern char *describe_game(void);
 extern char *sane_doing(char *arg, char *name);
 extern void do_doing(dbref player, dbref cause, int key, char *arg);
 extern void make_ulist(dbref player, char *buff, char **bufc);

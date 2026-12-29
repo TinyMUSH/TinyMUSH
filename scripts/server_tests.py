@@ -2300,6 +2300,116 @@ def test_telnet_options(new_server, checks):
     sees(client, "width(me) terminfo(me)", "78 unknown")
 
 
+class CompressedSocket:
+    """A socket that reads compressed text (MCCP2). Create it once the server started the compression."""
+
+    START = b"\xff\xfa\x56\xff\xf0"
+
+    def __init__(self, client):
+        self.sock, self.unzip, self.received = client.sock, zlib.decompressobj(), 0
+        client.sock.sendall(b"\xff\xfd\x56")
+        data = client.read_until(self.START)
+        self.waiting = data.partition(self.START)[2]
+        client.sock = self
+
+    def __getattr__(self, name):
+        return getattr(self.sock, name)
+
+    def recv(self, size):
+        while True:
+            data, self.waiting = self.waiting or self.sock.recv(size), b""
+            self.received += len(data)
+
+            if not data or self.unzip.eof:
+                return data
+
+            text = self.unzip.decompress(data) + self.unzip.unused_data
+
+            if text:
+                return text
+
+
+def test_telnet_compression(new_server, checks):
+    """MCCP2: the text of the game is compressed for the clients that want it."""
+    will, do, dont = b"\xff\xfb\x56", b"\xff\xfd\x56", b"\xff\xfe\x56"
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = Client(server)
+
+    checks.check("offered", will in client.read_until(b"QUIT"))
+    CompressedSocket(client)
+    client.send(f"connect #1 {GOD_PASSWORD}")
+    client.run("think ready")
+    before = client.sock.received
+    found = client.run("think repeat(The same text again. ,300)")
+    size = client.sock.received - before
+    checks.check("complete", found.count("The same text again.") == 300, repr(found[-80:]))
+    checks.check("smaller", size < len(found) / 10, f"{size} for {len(found)}")
+    client.sock.sendall(do)
+    checks.check("asked twice", CompressedSocket.START.decode("latin-1") not in client.run("think x"))
+
+    # A long text in many parts, and random data that does not compress
+    client.run("&TEXT me=[iter(lnum(400),rand(1000000))]")
+    wanted = client.run("think v(TEXT)")
+    checks.check("many texts", all(client.run("think v(TEXT)").split("<done")[0] == wanted.split("<done")[0] for _ in range(20)))
+
+    # A restart, then the end of the compression
+    client.send("@restart")
+    client.read_until(b"Restart finished.")
+    checks.check("after a restart", "here" in client.run("think here"))
+    client.sock.sendall(dont)
+    checks.check("no more compression", "plain" in client.run("think plain") and client.sock.unzip.eof)
+
+    # The last text is complete when the game closes the connection
+    other = god(server)
+    CompressedSocket(other)
+    other.send("QUIT")
+    found = closed_after(other)
+    checks.check("end of the stream", found and other.sock.unzip.eof, repr(found))
+
+    # Clients that leave without a word, with text on its way
+    for _ in range(5):
+        other = god(server)
+        other.sock.sendall(do)
+        other.send("think repeat(x,30000)")
+        other.close()
+
+    checks.check("still there", "here" in client.run("think here"))
+
+
+def test_telnet_status(new_server, checks):
+    """MSSP: the public description of the game, which lists of games read."""
+    will, do, start, end = b"\xff\xfb\x46", b"\xff\xfd\x46", b"\xff\xfa\x46", b"\xff\xf0"
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nmush_name Test Game\ninfo_text genre Science Fiction\ninfo_text xterm_256_colors 0\ninfo_text players 99\n")
+    server.start()
+
+    def status(client):
+        client.sock.sendall(do)
+        data = client.read_until(end, TIMEOUT).partition(start)[2].partition(end)[0]
+        pairs = [part.split(b"\x02", 1) for part in data.split(b"\x01")[1:]]
+        checks.check("each name once", len(pairs) == len(dict(pairs)), repr(pairs))
+        return {name.decode(): value.decode() for name, value in pairs}
+
+    client = Client(server)
+    checks.check("offered", will in client.read_until(b"QUIT"))
+    found = status(client)
+    checks.check("name and players", found.get("NAME") == "Test Game" and found.get("PLAYERS") == "0", str(found))
+    checks.check("codebase", found.get("CODEBASE", "").startswith("TinyMUSH 4.") and found.get("FAMILY") == "TinyMUD", str(found))
+    checks.check("info_text", found.get("GENRE") == "Science Fiction" and found.get("XTERM 256 COLORS") == "0", str(found))
+    checks.check("start time", abs(int(found["UPTIME"]) - time.time()) < 120 and found["PORT"] == str(server.port), str(found))
+    player = god(server)
+    player.run("@set me=!DARK")
+    checks.check("one player", status(client)["PLAYERS"] == "1")
+    player.run("@set me=DARK")
+    checks.check("hidden player", status(client)["PLAYERS"] == "0")
+    player.run("@admin info_text=genre")
+    checks.check("removed", "GENRE" not in status(client))
+    client.send("INFO")
+    checks.check("INFO says the same", b"Connected: 0" in client.read_until(b"End INFO"))
+
+
 def test_hidden_login(new_server, checks):
     """cn and cnd: the password comes in the next line, which the client does not show."""
     hide, show, do_echo = b"\xff\xfb\x01", b"\xff\xfc\x01", b"\xff\xfd\x01"
@@ -4263,7 +4373,7 @@ if rng.random() < 2:
                 found += chunk
 
             wanted = b"one\xff\xf9two\xc3\xa9 end"
-            checks.check(f"{mode}: text after a cut message", found == (b"\xff\xfb\x2a" if mode == b"=charset utf-8" else b"") + b"\xff\xfb\x19\xff\xfd\x1f\xff\xfd\x18" + wanted, repr(found))
+            checks.check(f"{mode}: text after a cut message", found == (b"\xff\xfb\x2a" if mode == b"=charset utf-8" else b"") + b"\xff\xfb\x19\xff\xfb\x46\xff\xfb\x56\xff\xfd\x1f\xff\xfd\x18" + wanted, repr(found))
             checks.check(f"{mode}: the program survives", process.poll() is None)
             control.close()
 
@@ -11556,6 +11666,8 @@ TESTS = {
     "charactercuts": test_character_cuts,
     "addressrestart": test_address_restart,
     "telnetoptions": test_telnet_options,
+    "telnetcompression": test_telnet_compression,
+    "telnetstatus": test_telnet_status,
     "hiddenlogin": test_hidden_login,
     "ssh": test_ssh,
     "sshkeys": test_ssh_keys,

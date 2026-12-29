@@ -20,14 +20,18 @@
 #include "prototypes.h"
 #include "messages.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
+#ifdef HAVE_ZLIB
+#include <zlib.h>
+#endif
+
 #define MAX_NEGOTIATIONS 64 /*!< Telnet options answered for each connection */
 #define MAX_SUBNEGOTIATION 1024 /*!< Bytes read in a Telnet subnegotiation: without an end, the rest is text */
-
 
 /* Telnet commands */
 #define SE 0xF0
@@ -61,6 +65,14 @@
 #define CHARSET_ACCEPTED 2
 #define CHARSET_REJECTED 3
 
+/* Mud Server Status Protocol: https://tintin.mudhalla.net/protocols/mssp/ */
+#define TELNET_STATUS 70
+
+/* Mud Client Compression Protocol, version 2: https://tintin.mudhalla.net/protocols/mccp/ */
+#define TELNET_COMPRESS 86
+#define COMPRESS_WINDOW 13 /*!< With COMPRESS_MEMORY, 64 KB for each client instead of 256 */
+#define COMPRESS_MEMORY 6
+
 /**
  * @brief State of a Telnet connection
  */
@@ -72,6 +84,13 @@ typedef struct telnet
 	bool terminal_asked;   /*!< The same for its name */
 	bool record_offered;   /*!< The same for the end of a prompt */
 	bool record_accepted;  /*!< Send EOR after a prompt */
+	bool status_offered;   /*!< The game describes itself to those who ask */
+	bool status_wanted;	   /*!< This client waits for this description */
+	bool compress_offered; /*!< The text can be compressed */
+#ifdef HAVE_ZLIB
+	z_stream *compressed;  /*!< The text is compressed, or NULL */
+	bool kept;			   /*!< zlib has bytes that did not leave yet */
+#endif
 	bool echo_accepted;	   /*!< The client does not show what is typed: it does not show the end of the line either */
 	int echo_offers;	   /*!< Answers to ECHO that the client did not send yet */
 	int terminals;		   /*!< Answers to TERMINAL-TYPE */
@@ -85,12 +104,93 @@ typedef struct telnet
 	char option_data[256]; /*!< Start of the content of the subnegotiation */
 } TELNET;
 
+#ifdef HAVE_ZLIB
+/** @brief Compress bytes for a client. mode: Z_NO_FLUSH, Z_SYNC_FLUSH so that the client can read them all, or Z_FINISH for the last ones */
+static void compress_bytes(CLIENT *c, const char *data, size_t size, int mode)
+{
+	static char packed[CLIENT_READ];
+	TELNET *t = (TELNET *)c->state;
+	z_stream *z = t->compressed;
+
+	z->next_in = (Bytef *)(uintptr_t)data;
+	z->avail_in = (uInt)size;
+
+	do
+	{
+		z->next_out = (Bytef *)packed;
+		z->avail_out = sizeof(packed);
+		deflate(z, mode);
+		add_client_bytes(c, packed, sizeof(packed) - z->avail_out);
+	} while (z->avail_out == 0);
+
+	t->kept = mode == Z_NO_FLUSH;
+
+	if (mode == Z_FINISH)
+	{
+		deflateEnd(z);
+		free(z);
+		t->compressed = NULL;
+	}
+}
+
+/** @brief What follows is compressed */
+static void start_compression(CLIENT *c)
+{
+	static const char start[] = {(char)IAC, (char)SB, TELNET_COMPRESS, (char)IAC, (char)SE};
+	TELNET *t = (TELNET *)c->state;
+	z_stream *z = NULL;
+
+	if (t->compressed)
+	{
+		return;
+	}
+
+	z = allocate(sizeof(*z));
+
+	if (deflateInit2(z, Z_DEFAULT_COMPRESSION, Z_DEFLATED, COMPRESS_WINDOW, COMPRESS_MEMORY, Z_DEFAULT_STRATEGY) != Z_OK)
+	{
+		free(z);
+		return;
+	}
+
+	send_client(c, start, sizeof(start));
+	t->compressed = z;
+}
+
+/** @brief Compress what goes to a client that wants it */
+static void telnet_pack(CLIENT *c, const char *data, size_t size, bool now)
+{
+	TELNET *t = (TELNET *)c->state;
+
+	if (!t->compressed)
+	{
+		add_client_bytes(c, data, size);
+	}
+	else if (now && c->game_ended)
+	{
+		compress_bytes(c, data, size, Z_FINISH);
+	}
+	else if (size || (now && t->kept))
+	{
+		compress_bytes(c, data, size, now ? Z_SYNC_FLUSH : Z_NO_FLUSH);
+	}
+}
+#endif
+
 /** @brief Forget the line that is not finished */
 static void telnet_closed(CLIENT *c)
 {
 	TELNET *t = (TELNET *)c->state;
 
 	forget_line(&t->terminal);
+
+#ifdef HAVE_ZLIB
+	if (t->compressed)
+	{
+		deflateEnd(t->compressed);
+		free(t->compressed);
+	}
+#endif
 }
 
 /** @brief Send Telnet commands to a client */
@@ -256,6 +356,47 @@ static void answer(CLIENT *c, unsigned char command, unsigned char option)
 	send_option(c, command, option);
 }
 
+/** @brief A client accepts one of our options, or asks for it before our offer: this one needs an answer */
+static void accept_option(CLIENT *c, bool *offered, unsigned char option)
+{
+	if (!*offered)
+	{
+		*offered = true;
+		answer(c, WILL, option);
+	}
+}
+
+/** @brief Send the description of the game to a client that waits for it */
+static void send_status(CLIENT *c, const char *status)
+{
+	static const char start[] = {(char)IAC, (char)SB, TELNET_STATUS}, end[] = {(char)IAC, (char)SE};
+	TELNET *t = (TELNET *)c->state;
+
+	if (!t->status_wanted)
+	{
+		return;
+	}
+
+	t->status_wanted = false;
+	send_command(c, start, sizeof(start));
+	send_command(c, status, (int)strlen(status));
+#ifdef HAVE_ZLIB
+	send_command(c, "\001MCCP\0021", 7);
+#endif
+	send_command(c, end, sizeof(end));
+}
+
+/** @brief The game answers for all the clients that wait */
+static bool telnet_value(const char *name, const char *value)
+{
+	if (value && !strcmp(name, VALUE_STATUS))
+	{
+		for_each_client(send_status, value);
+	}
+
+	return false;
+}
+
 /**
  * @brief Answer a client that offers or asks for an option: without an answer, some wait forever
  *
@@ -277,14 +418,27 @@ static void negotiate(CLIENT *c, unsigned char command, unsigned char option)
 	}
 	else if (command == DO && option == TELNET_END_OF_RECORD)
 	{
-		if (!t->record_offered)
-		{
-			t->record_offered = true;
-			answer(c, WILL, option);
-		}
-
+		accept_option(c, &t->record_offered, option);
 		t->record_accepted = true;
 	}
+	else if (command == DO && option == TELNET_STATUS)
+	{
+		accept_option(c, &t->status_offered, option);
+		t->status_wanted = true;
+		control_ask(VALUE_STATUS);
+	}
+#ifdef HAVE_ZLIB
+	else if (command == DO && option == TELNET_COMPRESS)
+	{
+		accept_option(c, &t->compress_offered, option);
+		start_compression(c);
+	}
+	else if (command == DONT && option == TELNET_COMPRESS && t->compressed)
+	{
+		compress_bytes(c, "", 0, Z_FINISH);
+		t->compress_offered = false;
+	}
+#endif
 	else if (command == DONT && option == TELNET_END_OF_RECORD)
 	{
 		t->record_accepted = false;
@@ -455,6 +609,18 @@ static void offer_options(CLIENT *c)
 		send_option(c, WILL, TELNET_END_OF_RECORD);
 	}
 
+	if (!t->status_offered)
+	{
+		send_option(c, WILL, TELNET_STATUS);
+	}
+
+#ifdef HAVE_ZLIB
+	if (!t->compress_offered)
+	{
+		send_option(c, WILL, TELNET_COMPRESS);
+	}
+#endif
+
 	if (!t->size_asked)
 	{
 		send_option(c, DO, TELNET_WINDOW_SIZE);
@@ -465,7 +631,7 @@ static void offer_options(CLIENT *c)
 		send_option(c, DO, TELNET_TERMINAL_TYPE);
 	}
 
-	t->record_offered = t->size_asked = t->terminal_asked = true;
+	t->record_offered = t->status_offered = t->compress_offered = t->size_asked = t->terminal_asked = true;
 }
 
 /**
@@ -537,7 +703,11 @@ static void telnet_message(CLIENT *c, char type, const char *content)
 
 const PROTOCOL protocol = {
 	.state_size = sizeof(TELNET),
+	.value = telnet_value,
 	.input = telnet_input,
+#ifdef HAVE_ZLIB
+	.pack = telnet_pack,
+#endif
 	.text = telnet_text,
 	.message = telnet_message,
 	.closed = telnet_closed,
