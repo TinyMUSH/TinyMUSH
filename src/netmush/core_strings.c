@@ -408,6 +408,17 @@ char *replace_string(const char *old, const char *new, const char *string)
 	return result;
 }
 
+/** @brief Cut the code that ends the colors of a text. The evaluation writes a longer one than C_ANSI_NORMAL_SEQ */
+static void cut_last_normal(char *text)
+{
+	char *last = strrchr(text, C_ANSI_ESC);
+
+	if (last && (!strcmp(last, C_ANSI_NORMAL_SEQ) || !strcmp(last, "\033[0;39;49m")))
+	{
+		*last = '\0';
+	}
+}
+
 /**
  * @brief Replace all occurrences of a substring, handling ANSI codes and special ^ and $ cases
  *
@@ -440,19 +451,8 @@ void edit_string(char *src, char **dst, char *from, char *to, dbref player, dbre
 	 * we chop off the terminating C_ANSI_NORMAL_SEQ on both, if there is
 	 * one.
 	 */
-	p = from + strlen(from) - 4;
-
-	if (p >= from && !strcmp(p, C_ANSI_NORMAL_SEQ))
-	{
-		*p = '\0';
-	}
-
-	p = to + strlen(to) - 4;
-
-	if (p >= to && !strcmp(p, C_ANSI_NORMAL_SEQ))
-	{
-		*p = '\0';
-	}
+	cut_last_normal(from);
+	cut_last_normal(to);
 
 	/*
 	 * Scan the contents of the TO string. Figure out whether we
