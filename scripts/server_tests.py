@@ -5634,7 +5634,8 @@ if rng.random() < 2:
     if real:
         os.rename(ssh + ".real", ssh)
 
-    checks.check("it starts the right program", wait_for(lambda: accepts(server) and slave_process(server, "netmush-password"), 40) and can_login(server, "#1", GOD_PASSWORD))
+    checks.check("it starts the right program", wait_for(lambda: accepts(server) and slave_process(server, "netmush-password"), 40)
+                 and wait_for(lambda: can_login(server, "#1", GOD_PASSWORD), 20))  # The random messages had too many wrong passwords: the address waits up to 6 seconds
     server.stop()
 
     # The program: this test takes the place of the game
@@ -6527,8 +6528,8 @@ def test_slow_dns(new_server, checks):
         other.close()
 
     client.run("think closed")
-    log = read_file(os.path.join(server.dir, "logs", "netmush.log"))
-    checks.check("names of the visitors", [len(re.findall(rf"/host-{number}\.example\] Connection closed", log)) for number in (2, 3)] == [2, 1], log[-900:])
+    log = os.path.join(server.dir, "logs", "netmush.log")
+    checks.check("names of the visitors", wait_for(lambda: [len(re.findall(rf"/host-{number}\.example\] Connection closed", read_file(log))) for number in (2, 3)] == [2, 1]), read_file(log)[-900:])
 
     # These names never come: more requests than any queue can hold
     start = time.time()
