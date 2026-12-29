@@ -130,11 +130,12 @@ extern void list_slaves(dbref player);
 extern char *ssh_key_path(void);
 extern void fun_slaves(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
-/** @brief The slaves of net_slaves.c. Every game has Telnet, and SSH if it has a port for it */
+/** @brief The slaves of net_slaves.c. Every game has Telnet, and SSH or TLS if it has a port for them */
 enum
 {
 	TELNET_SLAVE,
 	SSH_SLAVE,
+	TLS_SLAVE,
 	CONNECTION_SLAVES, /*!< Number of those above, which have clients: a restart keeps them */
 	DNS_SLAVE = CONNECTION_SLAVES,
 	PASSWORD_SLAVE,

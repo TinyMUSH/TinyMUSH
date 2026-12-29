@@ -985,6 +985,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Lists the slaves of the game, the programs that it starts:
      netmush-telnet, the connections of the players.
      netmush-ssh, the same for SSH. See 'wizhelp ssh_port'.
+     netmush-tls, the same for Telnet with TLS. See 'wizhelp tls_port'.
      netmush-dns, the names of the hosts. See '@startslave'.
      netmush-password, the hashes of the passwords.
  
@@ -1492,6 +1493,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   sql_timeout                             sql_username
   sql_wait
   slave_timeout                           ssh_port
+  tls_certificate                         tls_key
+  tls_port
   structure_delimiter_string
 
 & PARAM OBJECTS
@@ -2571,7 +2574,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   The lists of games on the web and some clients read the same fields with
   the protocol MSSP. They know, among others: CONTACT, CREATED, DESCRIPTION,
   GENRE, LANGUAGE, LOCATION, STATUS and WEBSITE. An underscore in a field name
-  is a space for them. The server gives NAME, PLAYERS, UPTIME and PORT itself.
+  is a space for them. The server gives NAME, PLAYERS, UPTIME and PORT itself,
+  and SSL if it has a 'tls_port'.
   Everybody can read these fields, without a login.
  
   Example, in the configuration file:
@@ -4200,8 +4204,46 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   The key of the server is in the file ssh_host_key of the directory of the
   database. The game makes it at the first start, and writes its fingerprint in
   the log.
-  See also: port.
+  See also: port, tls_port.
 
+& tls_port
+  Config parameter: tls_port <port>.  Default: 0
+ 
+  Specifies the port on which the game accepts Telnet with TLS, which is
+  encrypted. With 0, there is none. The installation must have the program
+  netmush-tls, and 'tls_certificate' must name a certificate.
+ 
+  Many clients for MUSHes have it: look for 'TLS', 'SSL' or 'Secure' next to
+  the port. This port only accepts them, and 'port' only accepts the others.
+  WHO shows TLS to the wizards for these players.
+ 
+  See also: port, ssh_port, tls_certificate, tls_key.
+ 
+& tls_certificate
+  Config parameter: tls_certificate <file>
+ 
+  Specifies the file with the certificate for 'tls_port', followed by those of
+  the authorities that signed it, in the PEM format. It is the file
+  fullchain.pem of Let's Encrypt. The name starts from the directory of the
+  game, unless it starts with /. The game must be able to read this file.
+ 
+  The game sees when the file changes, and uses the new certificate for the
+  next connections: no restart is needed after a renewal. If it is not valid,
+  the log tells it, and the previous one stays.
+ 
+  See also: tls_key, tls_port.
+ 
+& tls_key
+  Config parameter: tls_key <file>
+ 
+  Specifies the file with the private key of 'tls_certificate', in the PEM
+  format and without a password. It is the file privkey.pem of Let's Encrypt.
+  Without this parameter, the key must be in the file of the certificate.
+ 
+  Keep this file secret: only the account of the game must read it.
+ 
+  See also: tls_certificate, tls_port.
+ 
 & stack_limit
   Config directive: stack_limit <count>.  Default: 50
  

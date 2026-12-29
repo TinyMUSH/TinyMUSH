@@ -272,7 +272,8 @@ void fun_terminfo(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 
 	if (d->handler->encrypted)
 	{
-		XSAFELBSTR(" ssh", buff, bufc);
+		XSAFELBCHR(' ', buff, bufc);
+		XSAFELBSTR(d->handler->encrypted, buff, bufc);
 	}
 }
 

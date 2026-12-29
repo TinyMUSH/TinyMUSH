@@ -19,7 +19,7 @@
 On Ubuntu or Debian:
 
 ```bash
-sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev zlib1g-dev
+sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev zlib1g-dev libssl-dev
 
 git clone https://github.com/TinyMUSH/TinyMUSH.git
 cd TinyMUSH
@@ -37,7 +37,7 @@ The game listens on port **6250**. The password of God (#1) is **potrzebie**: [c
 ### Ubuntu and Debian
 
 ```bash
-sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev zlib1g-dev
+sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev zlib1g-dev libssl-dev
 ```
 
 ### macOS (Homebrew)
@@ -54,6 +54,7 @@ There is no native version for Windows. Install [WSL2](https://learn.microsoft.c
 
 - `libssh`, 0.10 or newer, is only needed for [SSH](#ssh). Without it, the players use Telnet.
 - `libsqlite3`, 3.37 or newer, is only needed for [SQL](#sql). macOS already has it.
+- OpenSSL, 3.0 or newer, is only needed for [Telnet with TLS](#telnet-with-tls). On macOS: `brew install openssl`.
 - `zlib` is only needed to compress the text sent to the Telnet clients (MCCP2). macOS already has it.
 - The library of PostgreSQL or of MariaDB is only needed for [SQL with a server](#sql-with-a-server).
 - `ccache` makes the next builds faster. It is used if it is installed.
@@ -95,7 +96,7 @@ sudo cmake --install build-system
 
 | Directory | Content |
 |---|---|
-| `/usr/local/bin` | `netmush`, the [programs that it starts](#check-that-it-runs) (`netmush-telnet`, `netmush-ssh`, `netmush-dns`, `netmush-password`) and `tinymush-create` |
+| `/usr/local/bin` | `netmush`, the [programs that it starts](#check-that-it-runs) (`netmush-telnet`, `netmush-ssh`, `netmush-tls`, `netmush-dns`, `netmush-password`) and `tinymush-create` |
 | `/usr/local/lib/tinymush/modules` | Modules. Some systems have another name for `lib`, such as `lib64` |
 | `/usr/local/share/tinymush` | Texts, templates of the configuration, converters |
 | `/usr/local/lib/systemd/system` | The service `tinymush@.service` |
@@ -157,6 +158,7 @@ Add options to the first `cmake` command, for example `-DTINYMUSH_USE_LTO=OFF`.
 | `USE_LMDB` | `ON` | Keep the database in LMDB |
 | `USE_GDBM` | `OFF` | Keep the database in GDBM. Set `USE_LMDB` to `OFF` too |
 | `USE_SSH` | `ON` | Build `netmush-ssh`, if `libssh` is there |
+| `USE_TLS` | `ON` | Build `netmush-tls`, if OpenSSL is there |
 | `USE_SQLITE` | `ON` | Build `netmush-sqlite`, if SQLite is there |
 | `USE_PGSQL` | `ON` | Build `netmush-pgsql`, if the library of PostgreSQL is there |
 | `USE_MYSQL` | `ON` | Build `netmush-mysql`, if the library of MariaDB is there |
@@ -261,6 +263,7 @@ tail -f game/logs/netmush.log
 |---|---|
 | `netmush-telnet` | Connections of the players |
 | `netmush-ssh` | The same with [SSH](#ssh), if the game accepts it |
+| `netmush-tls` | Telnet [with TLS](#telnet-with-tls), if the game accepts it |
 | `netmush-dns` | Finds the names of the hosts of the players |
 | `netmush-password` | Hashes the passwords, which takes time on purpose |
 
@@ -300,6 +303,39 @@ The game keeps the key of its SSH server, made at the first start, in `db/ssh_ho
 ```bash
 grep "of the server: SHA256" logs/netmush.log
 ```
+
+## Telnet with TLS
+
+Most clients made for MUSHes do not have SSH, but many have TLS (also called SSL). It also encrypts everything. It needs a certificate, which proves that your game is the right one.
+
+1. Install OpenSSL ([prerequisites](#prerequisites)) before you build. CMake then says `TLS: netmush-tls`, and the installation has the program `netmush-tls`.
+2. Get a certificate for the name of your game, for example a free one from [Let's Encrypt](https://letsencrypt.org/).
+3. Put a copy of the certificate and of its key in a directory `tls` of the game, that only the account of the game can read.
+4. Add to `configs/netmush.conf`, then `@restart`:
+
+   ```
+   tls_port 6223
+   tls_certificate tls/fullchain.pem
+   tls_key tls/privkey.pem
+   ```
+
+5. Open this port in your firewall.
+
+Only root can read the files of Let's Encrypt, so the game cannot use them directly. With `certbot`, a script in `/etc/letsencrypt/renewal-hooks/deploy/` copies them after each renewal. Give it the right to run, and change the address, the account and the directory:
+
+```bash
+#!/bin/sh
+# The other certificates of this computer are not for the game
+[ "${RENEWED_LINEAGE##*/}" = your.game.address ] || exit 0
+install -d -o tinymush -m 700 /home/tinymush/TinyMUSH/game/tls
+install -o tinymush -m 600 "$RENEWED_LINEAGE/fullchain.pem" "$RENEWED_LINEAGE/privkey.pem" /home/tinymush/TinyMUSH/game/tls/
+```
+
+- The game sees the new files by itself: no restart, and nobody is disconnected. The log gives the end date of the certificate.
+- The backups of the game do not have these files.
+- A certificate that you make yourself also encrypts, but the clients warn the players, or refuse it.
+- To try it: `openssl s_client -connect your.game.address:6223`.
+- The texts are not compressed on this port: the size of a compressed text can tell what is in it.
 
 ## SQL
 
@@ -503,6 +539,7 @@ game/
 ├── netmush                 Server executable
 ├── netmush-telnet          Connections of the players: the server starts it
 ├── netmush-ssh             The same for SSH, if libssh was there
+├── netmush-tls             The same for Telnet with TLS, if OpenSSL was there
 ├── netmush-dns             Names of the hosts: the server starts it
 ├── netmush-password        Hashes of the passwords: the server starts it
 ├── netmush-sqlite          SQL database, if SQLite was there: the module sql starts it

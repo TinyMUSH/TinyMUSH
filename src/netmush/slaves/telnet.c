@@ -26,6 +26,11 @@
 #include <string.h>
 #include <strings.h>
 
+#ifdef WITH_TLS
+#include "tls.h"
+#endif
+
+/* Never with TLS: the size of a compressed text can tell what is in it */
 #ifdef HAVE_ZLIB
 #include <zlib.h>
 #endif
@@ -181,6 +186,10 @@ static void telnet_pack(CLIENT *c, const char *data, size_t size, bool now)
 static void telnet_closed(CLIENT *c)
 {
 	TELNET *t = (TELNET *)c->state;
+
+#ifdef WITH_TLS
+	tls_closed(c);
+#endif
 
 	forget_line(&t->terminal);
 
@@ -389,6 +398,13 @@ static void send_status(CLIENT *c, const char *status)
 /** @brief The game answers for all the clients that wait */
 static bool telnet_value(const char *name, const char *value)
 {
+#ifdef WITH_TLS
+	if (tls_value(name, value))
+	{
+		return true;
+	}
+#endif
+
 	if (value && !strcmp(name, VALUE_STATUS))
 	{
 		for_each_client(send_status, value);
@@ -705,6 +721,12 @@ const PROTOCOL protocol = {
 	.state_size = sizeof(TELNET),
 	.value = telnet_value,
 	.input = telnet_input,
+#ifdef WITH_TLS
+	.start = tls_start,
+	.opened = tls_opened,
+	.exchange = tls_exchange,
+	.finish = tls_finish,
+#endif
 #ifdef HAVE_ZLIB
 	.pack = telnet_pack,
 #endif

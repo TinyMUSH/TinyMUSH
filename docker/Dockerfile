@@ -15,7 +15,7 @@ ARG GID=1000
 # update packages
 RUN apt-get update
 # install libraries needed to build and run
-RUN apt-get --yes install build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev zlib1g-dev
+RUN apt-get --yes install build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev zlib1g-dev libssl-dev
 # install less and nano for convenience, git for source pull
 RUN apt-get --yes install less nano git
 

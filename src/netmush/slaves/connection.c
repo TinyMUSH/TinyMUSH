@@ -185,6 +185,7 @@ void for_each_client(void (*use)(CLIENT *c, const char *value), const char *valu
 	for (CLIENT *c = clients; c; c = c->next)
 	{
 		use(c, value);
+		c->again = protocol.exchange && waiting(&c->to_client);
 	}
 }
 

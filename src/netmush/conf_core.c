@@ -42,6 +42,9 @@ void cf_init(void)
 	mushconf.rng_seed = -1;
 	mushconf.port = 6250;
 	mushconf.ssh_port = 0;
+	mushconf.tls_port = 0;
+	mushconf.tls_certificate = XSTRDUP("", "mushconf.tls_certificate");
+	mushconf.tls_key = XSTRDUP("", "mushconf.tls_key");
 	mushconf.ipv6 = 0;
 	mushconf.slave_timeout = 60;
 	mushconf.conc_port = 6251;

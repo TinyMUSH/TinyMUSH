@@ -46,6 +46,7 @@ typedef struct client
 	bool writing;		   /*!< exchange() has bytes that the network did not take yet */
 	bool again;			   /*!< exchange() did not read everything: call it again, even if nothing comes */
 	void *state;		   /*!< State of the protocol */
+	void *secure;		   /*!< For netmush-tls: its session of OpenSSL */
 	struct client *next;
 } CLIENT;
 
