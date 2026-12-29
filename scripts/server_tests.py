@@ -3049,10 +3049,15 @@ def test_ssh_whole_lines(new_server, checks):
     for number in range(25):
         joe.sock.sendall(b"think ha")
         joe.read_until(b"think ha")
-        wizard.send("think [iter(lnum(100),pemit(*Joe,<##>[repeat(0123456789,400)]))]")
+        wizard.send(f"think [iter(lnum(100),pemit(*Joe,<##>[repeat(0123456789,400)]))][pemit(*Joe,all {number})]")
         joe.sock.sendall(b"lf\n")
         joe.send(f"think end {number}")
         found = joe.read_until(f"\r\nend {number}\r\n".encode())
+
+        # These are two connections: the game can read the line of Joe first
+        if f"all {number}\r\n".encode() not in found:
+            found += joe.read_until(f"all {number}\r\n".encode())
+
         cut += [(number, n) for n in range(100) if not re.search(rb"(\r\n|\r\x1b\[J)<%d>(0123456789){400}\r\n" % n, found)]
 
     checks.check("no text cut", not cut, str(cut[:10]))
