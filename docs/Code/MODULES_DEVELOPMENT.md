@@ -594,3 +594,4 @@ If the module does not load, `game/logs/netmush.log` gives the reason in a line 
 | [comsys](../../src/modules/comsys/) | `process_command()`, string keys, connection hooks, a data file |
 | [agent](../../src/modules/agent/README.md) | A socket, and sessions of the API of the server |
 | [sql](../../src/modules/sql/README.md) | A slave, functions with separators |
+| [bbs](../../src/modules/bbs/README.md) | Locks, a power, a data file that checks what it reads |

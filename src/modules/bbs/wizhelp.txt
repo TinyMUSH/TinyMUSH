@@ -1,0 +1,92 @@
+& bbs
+& @bbnewgroup
+& @bbcleargroup
+  Command: @bbnewgroup <name>
+           @bbcleargroup <group>
+           @bblock <group>=<lock>
+           @bbwritelock <group>=<lock>
+           @bbconfig
+ 
+  These commands are for the wizards, and for those who have the power
+  bbs_admin. 'help bbs' has the commands of the players.
+ 
+  @bbnewgroup makes a group. Everybody can read it and write there until it is
+  locked. @bbcleargroup destroys a group with all its messages: it wants the
+  number or the whole name. The other groups keep their number.
+ 
+  See also: @bblock, @bbconfig.
+ 
+& @bblock
+& @bbwritelock
+  Command: @bblock <group>=<lock>
+           @bbwritelock <group>=<lock>
+ 
+  @bblock says who can read a group. It does not exist for the others, who
+  cannot write there either. @bbwritelock says who, among those who can read
+  it, can also write. Guests never write.
+ 
+  <lock> is one of these:
+ 
+    flag/<flag>           Those who have this flag.
+    <attribute>/<value>   Those whose attribute has this value. It can have
+                          wildcards.
+    <key>                 Any key of @lock: see 'help @lock'.
+ 
+  Without a <lock>, the group is open. The wizards pass all these locks.
+ 
+  Examples:
+    @bblock 4=flag/wizard
+    @bblock 5=race/were*
+    @bbwritelock news=*Joe|*Ann
+    @bblock 5=
+ 
+  See also: bbs, @bbconfig, @lock.
+ 
+& @bbconfig
+  Command: @bbconfig
+           @bbconfig <parameter>=<value>
+           @bbconfig <group>
+           @bbconfig <group>/<parameter>=<value>
+ 
+  Shows or changes the parameters of the bulletin board. The parameters for
+  the whole board:
+ 
+    timeout       Days that the messages of the new groups stay. 0, the
+                  default, is for ever.
+    autotimeout   With 'off', the old messages stay. The default is 'on'.
+ 
+  Those of a group:
+ 
+    timeout       Days that its new messages stay.
+    anonymous     Name that the players see as the author of the new messages,
+                  instead of the real one. Nothing removes it. The wizards see
+                  both.
+    name          Another name for the group.
+ 
+  Examples:
+    @bbconfig timeout=30
+    @bbconfig news/timeout=60
+    @bbconfig 3/anonymous=The Staff
+ 
+  See also: bbs, @bblock, PARAM BBS.
+ 
+& bbs_connect_scan
+  Config parameter: bbs_connect_scan <yes/no>.  Default: Yes
+ 
+  Specifies whether or not the game tells the players who connect how many
+  messages of the bulletin board they did not read. This parameter only exists
+  when the bbs module is loaded.
+ 
+  See also: bbs, module.
+ 
+& bbs_max_messages
+  Config parameter: bbs_max_messages <number>.  Default: 1000
+ 
+  Specifies how many messages a group of the bulletin board can have. When it
+  is full, nobody can post there until a message goes away. This parameter
+  only exists when the bbs module is loaded.
+ 
+  See also: bbs, module.
+ 
+& PARAM BBS
+  bbs_connect_scan                        bbs_max_messages

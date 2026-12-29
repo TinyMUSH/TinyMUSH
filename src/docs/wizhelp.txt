@@ -2976,7 +2976,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   format. The game reads them when it starts.
  
   The settings of the modules that come with TinyMUSH are in the topics
-  PARAM AGENT, PARAM COMSYS, PARAM MAIL and PARAM SQL of wizhelp.
+  PARAM AGENT, PARAM BBS, PARAM COMSYS, PARAM MAIL and PARAM SQL of wizhelp.
 
 & modules_home
   Config parameter: modules_home <path>.  Default: <game>/modules

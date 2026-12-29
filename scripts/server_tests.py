@@ -49,6 +49,7 @@ Tests:
     hiddenlogin  cn and cnd, passwords that nobody shows
     hiddencreate create <name>, which asks for the password twice and hides it
     nuke         players that are destroyed: disconnected at once, and kept out
+    bbs          the bulletin board: groups, messages, locks, what each player read, and its file
     ssh          logins with ssh, line editor, restarts, nothing else than the game
     sshkeys      logins with a public key, and @sshkey
     sshlines     texts that the game sends in pieces, while somebody types
@@ -2935,6 +2936,272 @@ def test_nuke(new_server, checks):
     # The cleaning destroys them
     wizard.run("@dbck")
     checks.check("destroyed by @dbck", "#-1" in wizard.run("think [pmatch(Joe)]") and "#-1" in wizard.run("think [pmatch(Ann)]"))
+
+
+def test_bbs(new_server, checks):
+    """The bulletin board: groups, messages, locks, what each player read, and its file."""
+    secret = "Same12-pass"
+    server = new_server("bbs", start=False)
+
+    if not os.path.exists(os.path.join(server.dir, "modules", "libbbs.so")) and not os.path.exists(os.path.join(server.dir, "modules", "libbbs.dylib")):
+        checks.check("skipped: no module bbs", True)
+        return
+
+    write_file(server.config, read_file(server.config) + "\nmodule bbs\ncommand_quota_max 100000\nretry_limit 100\n")
+    data = os.path.join(server.dir, "db", "netmush_mod_bbs.db")
+    server.start()
+    wizard = god(server)
+
+    for name in ("Joe", "Ann", "Max"):
+        wizard.run(f"@pcreate {name}={secret}")
+
+    wizard.run("@pcreate Visitor=" + secret)
+    joe, ann, max_ = (Client(server, (name, secret)) for name in ("Joe", "Ann", "Max"))
+
+    for client in (joe, ann, max_):
+        client.run("think connected")
+
+    def says(client, command, *expected, no=()):
+        found = client.run(command)
+        checks.check(command[:60], all(text in found for text in expected) and not any(text in found for text in no), repr(found[-600:]))
+        return found
+
+    # The commands with a + are for the softcode: a board in softcode still works
+    wizard.run("@create Softboard")
+    wizard.run("&do_read Softboard=$+bbread*:@pemit %#=softcode<%0>")
+    wizard.run("@set Softboard=commands")
+    wizard.run("drop Softboard")
+    wizard.send("+bbread 1/2")
+    checks.check("+bbread is for the softcode", b"softcode< 1/2>" in wizard.read_until(b"1/2>"))
+    says(joe, "+bbpost 1/a=b", "Huh?")
+
+    # Groups
+    says(joe, "@bbread", "You are in no group")
+    says(joe, "@bbnewgroup Mine", "Permission denied")
+    says(wizard, "@bbnewgroup News", "Group 1, News, created")
+    says(wizard, "@bbnewgroup News of the north", "Group 2")
+    says(wizard, "@bbnewgroup Staff room", "Group 3")
+    says(wizard, "@bbnewgroup news", "already a group")
+
+    for name in ("12", "a/b", "all", "  ", "1, 2"):
+        says(wizard, f"@bbnewgroup {name}", "The name of a group")
+
+    # Messages, in one command and in several. The softcode of a text runs once
+    says(joe, "@bbpost 1/Hello there=One%r[add(1,2)] %%n", "Message 1/1 posted in News")
+    checks.check("told to the others", b"New message 1/1 in News, by Joe: Hello there" in ann.read_until(b"there\r\n"))
+    says(ann, "@bbread news/1", "Title:   Hello there", "Author:  Joe", "One\r\n3 %n\r\n")
+    says(ann, "@bbread news of", "News of the north", "No message")
+    says(ann, "@bbread new", "Several groups")
+    says(ann, "@bbread x", "no such group")
+    says(joe, "@bbpost news of/Long", "You start a message")
+    says(joe, "@bbpost news/Other", "already writing")
+    says(joe, "@bbpost", "Your message is empty")
+    says(joe, "@bbwrite first part", "Text added")
+    says(joe, "@bb and second", "Text added")
+    says(joe, "@bbedit text=second/third", "Text changed")
+    says(joe, "@bbedit title=Long/Longer", "Text changed")
+    says(joe, "@bbedit text=zork/x", "Nothing changed")
+    says(joe, "@bbproof", "Longer", "first part and third")
+    says(joe, "@bbpost", "Message 2/1 posted")
+    says(joe, "@bbpost", "not writing")
+    says(joe, "@bbtoss", "not writing")
+    says(joe, "@bbpost 1/=x", "needs a title")
+
+    # What was read
+    says(joe, "@bbscan", "No unread message")
+    says(ann, "@bbscan", "1 in 2, News of the north", no=("in 1, News\r",))
+    says(max_, "@bbscan", "1 in 1, News", "1 in 2, News of the north")
+
+    for number in range(2, 9):
+        joe.run(f"@bbpost 1/Title {number}=Text {number}")
+
+    says(max_, "@bbread 1/3 5-6", "Text 3", "Text 5", "Text 6", no=("Text 4", "Text 7"))
+    says(max_, "@bbread 1", "1/2 U", "1/3   ", "1/4 U", "1/6   ")
+    says(max_, "@bbread 1/9", "no message 1/9")
+    says(max_, "@bbread 1/0", "made of numbers")
+    says(max_, "@bbread 1/5-3", "made of numbers")
+    says(max_, "@bbread 1/99999999999999999999", "made of numbers")
+    says(max_, "@bbread 1/", "Which message")
+
+    # The numbers change when a message goes away, but not what was read
+    says(max_, "@bbremove 1/3", "only remove your own")
+    says(joe, "@bbremove 1/1 4", "2 messages removed")
+    says(max_, "@bbread 1", "1/1 U Title 2", "1/2   Title 3", "1/3   Title 5", "1/4   Title 6", "1/5 U Title 7")
+    says(max_, "@bbread 1/u", "Text 2", "Text 7", "Text 8", no=("Text 3", "Text 5"))
+    says(max_, "@bbread 1/u", "You read all the messages")
+    says(max_, "@bbcatchup 1 2", "News are marked", "north are marked")
+    says(max_, "@bbscan", "No unread")
+    says(ann, "@bbcatchup all", "All the messages")
+    says(ann, "@bbscan", "No unread")
+
+    # Edit, move, timeout, search
+    says(ann, "@bbedit 1/1=Text/Word", "your own")
+    says(joe, "@bbedit 1/1=Text/Word", "Text changed")
+    says(ann, "@bbread 1/1", "Word 2")
+    says(ann, "@bbmove 1/1 to 2", "your own")
+    says(joe, "@bbmove 1/1 to news of the", "now 2/2")
+    says(ann, "@bbscan", "1 in 2, News of the north")
+    says(joe, "@bbtimeout 1/1-2=5", "Timeout of 2 messages")
+    says(joe, "@bbread 1/1", "Timeout: 5 days")
+    says(ann, "@bbtimeout 1/1=5", "your own")
+    says(joe, "@bbtimeout 1/1=x", "number of days")
+    ann.run("@bbpost 1/From Ann=x")
+    says(max_, "@bbsearch 1/an", "From Ann", no=("Title 5",))
+    says(wizard, "@bbconfig 1/timeout=10", "timeout=10")
+    says(joe, "@bbtimeout 1/1=11", "longest timeout")
+    says(joe, "@bbtimeout 1/1=0", "longest timeout")
+
+    # What a player follows
+    says(max_, "@bbleave 1", "You left News")
+    says(max_, "@bbread 1", "You left this group")
+    says(max_, "@bblist", "News                                     no")
+    joe.run("@bbpost 1/Not for Max=x")
+    says(max_, "@bbscan", no=("in 1, News",))
+    says(max_, "@bbjoin 1", "You joined News")
+    says(max_, "@bbscan", "in 1, News", no=("New message",))
+    says(max_, "@bbnotify 1=off", "not told")
+    joe.run("@bbpost 1/Quiet=x")
+    says(max_, "@bbread 1", "Quiet", no=("New message",))
+
+    # Locks
+    says(wizard, "@bblock 3=flag/wizard", "Read lock of Staff room: flag/WIZARD")
+    says(wizard, "@bblock 3=flag/zork", "no such flag")
+    says(joe, "@bblist", no=("Staff",))
+    says(joe, "@bbread 3", "no such group")
+    says(joe, "@bbpost 3/A=B", "no such group")
+    wizard.run("@bbpost 3/Secret=x")
+    says(joe, "think x", no=("Secret",))
+    says(wizard, "@bbwritelock 1=race/elf*", "Write lock of News")
+    says(joe, "@bbpost 1/A=B", "cannot write")
+    says(joe, "@bbread", "1 - News")
+    wizard.run("&race *Joe=elf of the north")
+    says(joe, "@bbpost 1/Elf=B", "posted")
+    says(wizard, "@bbwritelock 1=*Ann|*Max", "Write lock of News")
+    says(joe, "@bbpost 1/A=B", "cannot write")
+    says(ann, "@bbpost 1/Key=B", "posted")
+    says(wizard, "@bbwritelock 1=(", "don't understand")
+    says(wizard, "@bbwritelock 1=", "none")
+
+    # Anonymous authors
+    wizard.run("@bbnewgroup Whispers")
+    says(wizard, "@bbconfig whis/anonymous=A voice", "anonymous=A voice")
+    joe.run("&BB_SIG me=-- Joe himself")
+    joe.run("@bbpost whis/Psst=quiet words")
+    says(max_, "@bbread whis/1", "A voice", "quiet words", no=("by Joe", "Author:  Joe", "himself"))
+    says(max_, "@bbsearch whis/joe", "No message")
+    says(max_, "@bbsearch whis/a v", "Psst")
+    says(wizard, "@bbread whis/1", "A voice (Joe)")
+    says(joe, "@bbmove whis/1 to 2", "is now 2/")
+    says(max_, "@bbread 2/u", "Psst\r\nAuthor:  A voice\r\n")
+    says(joe, "@bbpost 2/Signed=words", "posted")
+    says(max_, "@bbread 2/u", "words\r\n-- Joe himself")
+
+    # Colors and codes in a title, a text that is too long
+    says(joe, "@bbpost 2/[ansi(r,Red)]%r title=[clickable(quit,here)]", "posted")
+    found = max_.run("@bbread 2/u").encode("latin-1")
+    checks.check("title in one line, without codes", re.search(rb"Title:   Red +title\r\n", found) and b"\x1b]8" not in found, repr(found))
+    says(joe, "@bbpost 2/[repeat(t,5000)]=x", "posted")
+    joe.run("@bbpost 2/Big")
+
+    for _ in range(4):
+        joe.run("@bb [repeat(x,7900)]")
+
+    says(joe, "@bb [repeat(x,7900)]", "too long")
+    says(joe, "@bbtoss", "is gone")
+
+    # Objects have no messages. The guests read, and do not write
+    wizard.run("@create Robot")
+    wizard.run("@set Robot=!quiet")
+    wizard.run("@force Robot=@bbpost 2/Robot=x")
+    wizard.run("@admin guest_char_num=[num(*Visitor)]")
+    guest = Client(server)
+    guest.read_until(b"QUIT")
+    guest.send("connect guest")
+    checks.check("told at the connection", b"unread messages in" in guest.read_until(b"See @bbscan"))
+    says(guest, "@bbread 2/1", "Longer")
+    says(guest, "@bbpost 2/A=B", "Permission denied")
+    guest.close()
+    says(wizard, "@bbread 2", no=("Robot",))
+
+    # The power, and a group that is full
+    says(max_, "@bbconfig", "Permission denied")
+    wizard.run("@power *Max=bbs_admin")
+    says(max_, "@bbconfig", "timeout=0, autotimeout=on", "Staff room", "Read lock: flag/WIZARD")
+    wizard.run("@power *Max=!bbs_admin")
+    wizard.run("@admin bbs_max_messages=1")
+    says(joe, "@bbpost 1/A=B", "is full")
+    wizard.run("@admin bbs_max_messages=1000")
+
+    # The same after a restart, and after a stop
+    joe.run("@bbpost 1/In progress")
+    joe.run("@bb words of before")
+    commands = ("@bbread", "@bblist", "@bbread 1", "@bbread 2", "@bbscan")
+    before = [max_.run(command).split("<done")[0] for command in commands] + [wizard.run("@bbconfig").split("<done")[0]]
+    wizard.send("@restart")
+    wizard.read_until(b"Restart finished.")
+    wizard.run("think ready")
+    max_.run("think ready")
+    checks.check("after @restart", before == [max_.run(command).split("<done")[0] for command in commands] + [wizard.run("@bbconfig").split("<done")[0]])
+    says(joe, "@bbproof", "words of before")
+
+    # The number of a destroyed player goes to another one
+    number = re.search(r"#(\d+)", wizard.run("think [pmatch(Joe)]")).group(1)
+    wizard.run("@destroy/override/instant *Joe")
+    wizard.run("@dbck")
+    says(wizard, f"@pcreate Eve={secret}", f"#{number}")
+    eve = Client(server, ("Eve", secret))
+    says(eve, "@bbread 1", "Joe", " U ", no=("Eve",))
+    says(eve, "@bbremove 1/1", "only remove your own")
+    says(eve, "@bbproof", "not writing")
+    says(wizard, "@bbcleargroup whis", "whole name")
+    says(wizard, "@bbcleargroup whispers", "Group 4, Whispers, and its 0 messages")
+    says(wizard, "@bbread 1", "News")
+
+    # Old messages: their date is changed in the file
+    for client in (eve, ann, max_):
+        client.close()
+
+    def start_with(content):
+        """Stop the server, and start it again with this file. Return the old one."""
+        nonlocal wizard
+        pid = server.pid()
+
+        def stopped():
+            # A server that ended is still there until poll() collects it
+            server.process.poll()
+
+            try:
+                os.kill(pid, 0)
+            except OSError:
+                return True
+
+            return False
+
+        wizard.send("@shutdown")
+        wizard.close()
+        checks.check("the server stops", wait_for(stopped))
+        server.kill()
+        old = read_file(data)
+        write_file(data, content(old))
+        server.start()
+        wizard = god(server)
+        return old
+
+    titles = wizard.run("@bbread 1").count("1/")
+    text = start_with(lambda old: re.sub(r"(?m)^(\d{10})\n5$", lambda match: f"{int(match.group(1)) - 5 * 86400}\n5", old))
+    checks.check("two old messages go away", titles == 10 and wait_for(lambda: wizard.run("@bbread 1").count("1/") == 8), titles)
+
+    # A file that is cut or damaged: what comes before is kept, and so is a copy
+    for name, content in (("cut", text[:len(text) * 2 // 3]), ("damaged", text.replace("\nM\n", "\nM\nx", 1)), ("other", "+V9\n"), ("empty", "")):
+        for path in glob.glob(data + ".damaged*"):
+            os.remove(path)
+
+        start_with(lambda old, content=content: content)
+        found = wizard.run("@bbread")
+        checks.check(f"file {name}", ("News" in found) == (name in ("cut", "damaged")), repr(found[:300]))
+        checks.check(f"file {name}: a copy is kept", len(glob.glob(data + ".damaged*")) == 1, os.listdir(os.path.dirname(data)))
+
+    wizard.close()
 
 
 class SSHClient(Client):
@@ -14372,6 +14639,7 @@ TESTS = {
     "hiddenlogin": test_hidden_login,
     "hiddencreate": test_hidden_create,
     "nuke": test_nuke,
+    "bbs": test_bbs,
     "ssh": test_ssh,
     "sshkeys": test_ssh_keys,
     "sshlines": test_ssh_whole_lines,

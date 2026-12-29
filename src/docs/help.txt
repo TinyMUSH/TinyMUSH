@@ -6801,6 +6801,7 @@ that come with TinyMUSH:
   mail     Mail inside the game. See 'help @mail', 'help mail()' and
            'help mailfrom()'.
   sql      An SQL database. See 'help @sql' and 'help sql()'.
+  bbs      A bulletin board. See 'help bbs'.
   agent    A connection for AI agents and programs of the same computer.
            Its settings are in wizhelp: 'wizhelp PARAM AGENT'.
  
