@@ -116,9 +116,11 @@ Usage:
 
 import html
 import argparse
+import base64
 import fcntl
 import glob
 import hashlib
+import hmac
 import json
 import os
 import pty
@@ -6861,6 +6863,82 @@ def test_other_functions(new_server, checks):
     server.stop()
 
 
+def test_small_functions(new_server, checks):
+    """The small functions that come from TinyMUX: characters, choices, sorts, statistics, digests and base64."""
+    server = new_server("smallfunctions", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+    client.run("&length me=strlen(%0)")
+    client.run("&count me=[setq(0,add(%q0,1))]%0")
+    client.run("&text me=" + "x" * 1001)
+
+    def ask(call):
+        """The answer to a function. The client gives the bytes of a text as latin-1."""
+        found = client.run(f"think <[{call}]>".encode().decode("latin-1")).encode("latin-1").decode("utf-8", "replace")
+        return found.rsplit("<done", 1)[0].replace("\r", "").strip("\n")
+
+    for call, expected in (
+            # Characters
+            ("chr(65)", "A"), ("chr(233)", "\u00e9"), ("chr(101 769)", "\u00e9"), ("chr(128512)", "\U0001f600"), ("chr(27)", "#-1 UNPRINTABLE CHARACTER"), ("chr(0)", "#-1 UNPRINTABLE CHARACTER"),
+            ("chr(155)", "#-1 UNPRINTABLE CHARACTER"), ("chr(8238)", "#-1 UNPRINTABLE CHARACTER"), ("chr(55296)", "#-1 ARGUMENT OUT OF RANGE"), ("chr(1114112)", "#-1 ARGUMENT OUT OF RANGE"),
+            ("chr(-1)", "#-1 ARGUMENT OUT OF RANGE"), ("chr(x)", "#-1 ARGUMENT MUST BE A NUMBER"), ("chr()", "#-1 ARGUMENT MUST BE A NUMBER"), ("ord(A)", "65"), ("ord(\u00e9)", "233"),
+            ("ord(ansi(r,A))", "65"), ("ord(AB)", "#-1 FUNCTION EXPECTS ONE CHARACTER"), ("ord()", "#-1 FUNCTION EXPECTS ONE CHARACTER"), ("chr(ord(\U0001f600))", "\U0001f600"),
+            # Formats
+            ("printf(|%%-10s|%%5d|%%6.2f|,Apples,42,3.14159)", "|Apples    |   42|  3.14|"), ("printf(%%05d %%^5s %%.3s,-7,a,abcdef)", "-0007   a   abc"), ("printf(%%c%%%%%%q%%s,xyz,1)", "x%%q"),
+            ("printf(%%2s,abcdef)", "abcdef"), ("printf(%%4s|%%-4s|,\u4e2d,\u4e2d)", "  \u4e2d|\u4e2d  |"), ("strlen(printf(%%99999999999s,a))", "16383"), ("printf(%%f,1)", "1.000000"), ("printf()", ""),
+            # Distance
+            ("strdistance(kitten,sitting)", "3"), ("strdistance(,abc)", "3"), ("strdistance(ansi(r,abc),abc)", "0"), ("strdistance(\u00e9t\u00e9,ete)", "2"), ("strdistance(A,a)", "1"),
+            ("strdistance(v(text),a)", "#-1 STRINGS TOO LONG"),
+            # Choices
+            ("firstof(0,#-1 NO MATCH,cat,dog)", "cat"), ("firstof(0,,#-1)", "#-1"), ("firstof(1,setq(1,bad))%q1", "1"), ("allof(1,0,cat,|)", "1|cat"), ("allof(0,|)", ""),
+            ("strfirstof(,0,a)", "0"), ("strallof(a,,0,-)", "a-0"),
+            # Lists
+            ("sortkey(me/length,aaa bb c dddd ee)", "c bb ee aaa dddd"), ("sortkey(length,aaa|bb|c,n,|,-)", "c-bb-aaa"), ("sortkey(lit(#lambda/mul(%0,-1)),1 10 2)", "10 2 1"),
+            ("setq(0,0)[sortkey(count,d c b a)] %q0", "a b c d 4"), ("sortkey(me/nosuch,b a)", ""), ("sortkey(length,)", ""),
+            ("unique(b a b A c)", "b a A c"), ("unique(b a b A c,i)", "b a c"), ("unique(1 2 2.0 3,f)", "1 2 3"), ("unique(1 01 2,n)", "1 2"), ("unique(#1 #01 #2,d)", "#1 #2"),
+            ("unique(a|b|a,,|,-)", "a-b"), ("unique()", ""),
+            # Statistics
+            ("mean(10,20)", "15"), ("median(1,2,3,40)", "2.5"), ("median(3,1,2)", "2"), ("stddev(2,4,6)", "2"), ("stddev(5)", "0"),
+            # Codes
+            ("digest(none,a)", "#-1 UNSUPPORTED DIGEST TYPE"), ("crc32(M,UX)", "629126998"), ("encode64(Hello)", "SGVsbG8="), ("decode64(SGVsbG8)", "Hello"), ("decode64(encode64(\u00e9 %r a))", "\u00e9 \n a"),
+            ("decode64(encode64(ansi(r,a)))", "a"), ("decode64(S)", "#-1 INVALID BASE64"), ("decode64(SG=V)", "#-1 INVALID BASE64"), ("decode64()", ""), ("encode64(repeat(a,12286))", "#-1 STRING TOO LONG"),
+            ("strlen(encode64(repeat(a,12285)))", "16380")):
+        found = ask(call)
+        checks.check(call, found == f"<{expected}>", repr(found[:200]))
+
+    # What a text cannot have: commands of the terminal, zeros, bytes that are not UTF-8
+    for data in (b"\x1b]0;title\x07", b"\x1b[2J", b"\x1b", b"a\0b", b"\x07", b"\xff\xfe", b"\xc2\x9b2J", b"\x7f"):
+        found = ask(f"decode64({base64.b64encode(data).decode()})")
+        checks.check(f"decode64() refuses {data!r}", found == "<#-1 NOT A TEXT>", repr(found))
+
+    # The same digests as Python, around the sizes of the blocks
+    wrong = []
+
+    for size in (0, 1, 55, 56, 63, 64, 65, 111, 112, 119, 120, 127, 128, 129, 1000):
+        text = "abcdefghij" * 100
+        text = text[:size]
+
+        for name in ("md5", "sha1", "sha224", "sha256", "sha384", "sha512"):
+            if ask(f"digest({name},{text})") != f"<{hashlib.new(name, text.encode()).hexdigest().upper()}>":
+                wrong.append((name, size))
+
+            if ask(f"hmac(some text,{text},{name.upper().replace('SHA', 'SHA-')})") != f"<{hmac.new(text.encode(), b'some text', name).hexdigest().upper()}>":
+                wrong.append(("hmac " + name, size))
+
+        if ask(f"crc32({text})") != f"<{zlib.crc32(text.encode())}>" or ask(f"encode64({text})") != f"<{base64.b64encode(text.encode()).decode()}>":
+            wrong.append(("crc32 or encode64", size))
+
+    checks.check("digests as in Python", not wrong, repr(wrong[:10]))
+
+    for name in ("chr", "ord", "printf", "strdistance", "firstof", "allof", "strfirstof", "strallof", "sortkey", "unique", "mean", "median", "stddev", "digest", "hmac", "crc32", "encode64", "decode64"):
+        found = client.run(f"help {name}()")
+        checks.check(f"help {name}()", f"{name}(" in found.split("<done")[0], repr(found[:100]))
+
+    client.close()
+    server.stop()
+
+
 def test_plain_functions(new_server, checks):
     """A text without color stays a text without color: a hidden code would make it different from itself."""
     server = new_server("plain", start=False)
@@ -13389,6 +13467,7 @@ TESTS = {
     "renamememory": test_rename_memory,
     "quotafix": test_quota_fix,
     "otherfunctions": test_other_functions,
+    "smallfunctions": test_small_functions,
     "plainfunctions": test_plain_functions,
     "coloredfunctions": test_colored_functions,
     "substitutions": test_substitutions,

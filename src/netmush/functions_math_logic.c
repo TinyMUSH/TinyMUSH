@@ -275,3 +275,76 @@ void handle_listbool(char *buff, char **bufc, dbref player, dbref caller, dbref 
         XSAFEBOOL(buff, bufc, n);
     }
 }
+
+/**
+ * @brief   firstof(), allof(), strfirstof() and strallof(): the first argument, or all those, that are true, or not empty
+ *
+ * firstof() and strfirstof() stop there, and give the last argument if there is none. The last argument of the
+ * others is the separator.
+ *
+ * @note This functions expect that its arguments has not been evaluated.
+ *
+ * @brief x
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller DBref of caller
+ * @param cause DBref of cause
+ * @param fargs Function's arguments
+ * @param nfargs Number of function's arguments
+ * @param cargs Command's arguments
+ * @param ncargs Number of command's arguments
+ */
+void handle_firstof(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    const int flag = Func_Flags(fargs);
+    const bool all = flag & FIRSTOF_ALL;
+    const int count = (all && nfargs > 1) ? nfargs - 1 : nfargs;
+    bool written = false;
+
+    if (nfargs < 1)
+    {
+        XSAFELBSTR("#-1 TOO FEW ARGUMENTS", buff, bufc);
+        return;
+    }
+
+    char *text = XMALLOC(LBUF_SIZE, "text"), *separator = XSTRDUP(" ", "separator");
+
+    for (int i = all ? count - nfargs : 0; i < count; i++)
+    {
+        /* The separator first */
+        char *code = fargs[(i < 0) ? nfargs - 1 : i], *end = text;
+
+        eval_expression_string(text, &end, player, caller, cause, EV_EVAL | EV_STRIP | EV_FCHECK, &code, cargs, ncargs);
+        *end = '\0';
+
+        if (i < 0)
+        {
+            XFREE(separator);
+            separator = XSTRDUP(text, "separator");
+            continue;
+        }
+
+        bool good = (flag & FIRSTOF_TEXT) ? *text != '\0' : xlate(text);
+
+        if (good || (!all && i == count - 1))
+        {
+            if (written)
+            {
+                XSAFELBSTR(separator, buff, bufc);
+            }
+
+            XSAFELBSTR(text, buff, bufc);
+            written = true;
+
+            if (!all)
+            {
+                break;
+            }
+        }
+    }
+
+    XFREE(text);
+    XFREE(separator);
+}

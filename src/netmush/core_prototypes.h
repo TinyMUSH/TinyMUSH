@@ -147,7 +147,10 @@ extern bool random_bytes(void *data, size_t size);
 extern uint64_t random_number(void);
 extern uint64_t random_range(uint64_t low, uint64_t high);
 
-/* core_sha256.c */
+/* core_digest.c */
+extern size_t digest_text(const char *name, const char *text, unsigned char *result);
+extern size_t digest_hmac(const char *name, const char *text, const char *key, unsigned char *result);
+extern uint32_t digest_crc32(uint32_t crc, const char *text);
 extern bool sha256_file(const char *path, char text[SHA256_SIZE]);
 
 /* core_signals.c */
@@ -156,6 +159,9 @@ extern void bsd_signal_log(const char *signame);
 
 /* core_characters.c */
 extern size_t utf8_size(const char *text);
+extern size_t utf8_write_code(long code, char *out);
+extern bool utf8_is_allowed(const char *text);
+extern long utf8_read_code(const char *text, size_t *size);
 extern size_t utf8_count(const char *text);
 extern bool utf8_is_ascii(const char *text);
 extern bool utf8_is_valid(const char *text);

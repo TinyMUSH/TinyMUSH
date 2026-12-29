@@ -1104,6 +1104,14 @@
 #define LOGIC_XOR 2
 #define LOGIC_BOOL 0x10 /*!< interpret operands as boolean, not int */
 #define LOGIC_LIST 0x40 /*!< operands come in a list, not separately */
+
+/**
+ * from handle_firstof (firstof, allof, strfirstof, strallof):
+ *
+ */
+#define FIRSTOF_ALL 0x01  /*!< all the good arguments, not only the first */
+#define FIRSTOF_TEXT 0x02 /*!< a text that is not empty is good, not only a true one */
+
 /**
  * from handle_vectors (vadd, vsub, vmul, vdot):
  *
@@ -1329,6 +1337,7 @@
 #define IPV4_START 12    /*!< Place of an IPv4 address in the IPv6 one that has it: see net_address.c */
 #define MODULE_SLAVES 8  /*!< Most slaves that the modules can add: see slave_add() */
 #define SHA256_SIZE 65   /*!< Room for a SHA-256 checksum in hexadecimal */
+#define MAX_DIGEST 64    /*!< Bytes of the longest digest: see core_digest.c */
 /**
  * Max offset for PCRE
  *

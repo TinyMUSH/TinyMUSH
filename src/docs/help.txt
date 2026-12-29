@@ -6137,7 +6137,8 @@ See also: @link, @open.
   Sorting:
 	isort()		group()		ldiff()		linter()	
 	lunion()	revwords()	shuffle()	sort()
-	sortby()	setdiff()	setinter()	setunion()
+	sortby()	sortkey()	setdiff()	setinter()
+	setunion()	unique()
  
   Other:
  	delimit()	itemize()	lpos()		tokens()
@@ -6162,7 +6163,8 @@ See also: @link, @open.
 	div()		e()		exp()		fdiv()		
 	floor()		floordiv()	inc()		ladd()		
 	lmax()		lmin()		ln()		log()
-	max()		min()		modulo()	mul()		
+	max()		mean()		median()	min()
+	modulo()	mul()		stddev()
 	pi()		power()		remainder()	round()		
 	sign()		sqrt()		sub()		trunc()
  
@@ -6189,6 +6191,7 @@ See also: @link, @open.
   Topic: Miscellaneous Functions
  
   Conditionals:
+	allof()		firstof()	strallof()	strfirstof()
 	case()		ifelse()	iffalse()	iftrue()
 	ifzero()	nonzero()	switch()	switchall()
 	usefalse()	usetrue()
@@ -6213,6 +6216,7 @@ See also: @link, @open.
  
   String comparison:
 	alphamax()	alphamin()	comp()		diffpos()
+	strdistance()
 	isalnum()	isdbref()	isnum()		isword()	
 	regmatch()	regmatchi()	streq()		strmatch()
 	wildmatch()
@@ -6225,6 +6229,10 @@ See also: @link, @open.
 	chomp()		delete()	edit()		merge()
 	regedit()	regediti()	regeditall()	regeditalli()
 	reverse()	scramble()	
+ 
+  Characters, formats and codes:
+	chr()		crc32()		decode64()	digest()
+	encode64()	hmac()		ord()		printf()
  
   Continued in 'help String Functions2'.
  
@@ -7647,6 +7655,27 @@ performed and the walk down the list stops.
      > say [bound(-1,0,10)] ... [bound(-1, ,10)] ... [bound(-1,%b,10)]
      You say, "0 ... -1 ... -1" 
  
+& MEAN()
+& MEDIAN()
+& STDDEV()
+  Function: mean(<number>[, <number>...])
+  Function: median(<number>[, <number>...])
+  Function: stddev(<number>[, <number>...])
+ 
+  mean() returns the average of the numbers. median() returns the number in
+  the middle once they are sorted, or the average of the two in the middle.
+  stddev() returns the standard deviation of a sample, 0 for one number.
+ 
+  Examples:
+    > say mean(10, 20)
+    You say, "15"
+    > say median(1, 2, 3, 40)
+    You say, "2.5"
+    > say stddev(2, 4, 6)
+    You say, "2"
+ 
+  See also: ladd(), max(), min().
+ 
 & MAX()
   Function: max(<number1>,<number2>[,<numberN]...)
  
@@ -8942,6 +8971,43 @@ performed and the walk down the list stops.
   lfalse() is a fast equivalent of iter(<list>, notbool(##))
  
   See also: BOOLEAN VALUES, t(), notbool().
+ 
+& FIRSTOF()
+& ALLOF()
+  Function: firstof(<value>[, <value>...])
+  Function: allof(<value>[, <value>...], <separator>)
+ 
+  firstof() evaluates its arguments one after the other, and returns the first
+  one that is true. It does not evaluate those that follow. If none is true,
+  it returns the last one.
+ 
+  allof() returns all the arguments that are true, with <separator> between
+  them. Its last argument is always the separator.
+ 
+  See 'help BOOLEAN VALUES' for what is true.
+ 
+  Examples:
+    > say firstof(0, #-1 NO MATCH, cat, dog)
+    You say, "cat"
+    > say allof(1, 0, cat, |)
+    You say, "1|cat"
+ 
+  See also: strfirstof(), strallof(), cor(), ifelse().
+ 
+& STRFIRSTOF()
+& STRALLOF()
+  Function: strfirstof(<value>[, <value>...])
+  Function: strallof(<value>[, <value>...], <separator>)
+ 
+  As firstof() and allof(), for the values that are not empty: 0 is one.
+ 
+  Examples:
+    > say strfirstof(xget(me, NICKNAME), name(me))
+    You say, "Foobar"
+    > say strallof(a, , 0, -)
+    You say, "a-0"
+ 
+  See also: firstof(), allof(), default().
  
 & AND()
   Function: and(<number1>,<number2>[,<numberN>]...)
@@ -12868,6 +12934,42 @@ Topic: SQL SERVERS
   <object>'s parents for the presence of the attribute; use hasattrp()
   to do that.
  
+& SORTKEY()
+  Function: sortkey([<obj>/]<attr>, <list>[, <type>[, <delim>[, <odelim>]]])
+ 
+  Sorts <list> by the result of <attr> for each element, which is %0. <type>
+  is the same as for sort(). Elements with the same result stay in the same
+  order. <attr> can be '#lambda/<code>': see 'help Lambda'.
+ 
+  It is much faster than sortby() for long lists: <attr> is evaluated once for
+  each element, not each time two elements are compared.
+ 
+  Examples:
+    > &LENGTH me=strlen(%0)
+    > say sortkey(me/LENGTH, aaa bb c dddd)
+    You say, "c bb aaa dddd"
+ 
+  See also: sort(), sortby(), munge().
+ 
+& UNIQUE()
+  Function: unique(<list>[, <type>[, <delim>[, <output delim>]]])
+ 
+  Returns <list> without the elements that are there twice. The first one
+  stays, and the order does not change: setunion() also sorts the list.
+ 
+  <type> is how the elements are compared: 'a' as texts, the default, 'i'
+  without the case, 'n' as integers, 'f' as numbers, 'd' as dbrefs.
+ 
+  Examples:
+    > say unique(b a b A c)
+    You say, "b a A c"
+    > say unique(b a b A c, i)
+    You say, "b a c"
+    > say unique(1 2 2.0 3, f)
+    You say, "1 2 3"
+ 
+  See also: setunion(), sort(), matchall().
+ 
 & SORTBY()
   sortby([<obj>/]<attrib>,<list>[,<delimiter>][,<output delim>])
  
@@ -13262,6 +13364,101 @@ Topic: SQL SERVERS
  
   Returns a list of dbrefs of everything that is on that channel.
  
+& CHR()
+& ORD()
+  Function: chr(<number>[ <number>...])
+  Function: ord(<character>)
+ 
+  chr() returns the character with this number in Unicode. Some characters
+  have several numbers. ord() does the opposite: it returns the number, or
+  the numbers, of one character.
+ 
+  chr() refuses the characters that a player cannot type, such as the codes
+  that command a terminal. If the game does not use UTF-8, the numbers go
+  from 32 to 126.
+ 
+  Examples:
+    > say chr(65)
+    You say, "A"
+    > say ord(A)
+    You say, "65"
+ 
+& PRINTF()
+  Function: printf(<format>[, <value>[, <value>...]])
+ 
+  Returns <format> with the values in their places. In a command, '%' is
+  written '%%'. Each of these takes the next value:
+ 
+    %%s  a text                 %%d  an integer
+    %%f  a number               %%c  the first character of a text
+    %%%% is a '%', and takes no value.
+ 
+  Between '%%' and the letter, in this order:
+    - or ^   on the left, or in the center. By default, on the right.
+    0        for numbers, zeros on the left in place of spaces
+    <width>  at least this number of columns. A longer value is not cut.
+    .<n>     for %%s, <n> columns at most; for %%f, digits after the point: 6
+             by default, 20 at most.
+ 
+  Examples:
+    > say printf(|%%-10s|%%5d|%%6.2f|, Apples, 42, 3.14159)
+    You say, "|Apples    |   42|  3.14|"
+    > say printf(%%05d and %%.3s, 7, abcdef)
+    You say, "00007 and abc"
+ 
+  See also: ljust(), rjust(), center(), round(), align().
+ 
+& DIGEST()
+& HMAC()
+& CRC32()
+  Function: digest(<algorithm>[, <string>])
+  Function: hmac(<string>, <key>[, <algorithm>])
+  Function: crc32(<string>[, <string>...])
+ 
+  These functions are for the exchanges with other programs.
+ 
+  digest() returns a digest of <string>: a small change gives another result.
+  hmac() mixes in a secret, <key>: only those who know it can make or check
+  the result. Both return hexadecimal digits in upper case. The algorithms
+  are md5, sha1, sha224, sha256, sha384 and sha512. hmac() uses sha256 by
+  default. md5 and sha1 are no longer safe against somebody who wants to
+  cheat: only use them if the other program needs them.
+ 
+  crc32() returns a number that finds errors, but protects from nobody. With
+  several strings, the result is the one of the strings together.
+ 
+  The colors of a string count: see stripansi(). Do not use digest() to keep
+  passwords: it is too fast.
+ 
+  Examples:
+    > say digest(sha1, abc)
+    You say, "A9993E364706816ABA3E25717850C26C9CD0D89D"
+    > say crc32(MUX)
+    You say, "629126998"
+ 
+  See also: encode64().
+ 
+& ENCODE64()
+& DECODE64()
+  Function: encode64(<string>)
+  Function: decode64(<string>)
+ 
+  encode64() writes <string> in base64, with only letters, digits, '+', '/'
+  and '='. Other programs can read it. This is not a secret code. decode64()
+  gives the text back.
+ 
+  A string can have 12285 bytes at most. decode64() returns '#-1 INVALID
+  BASE64' if the string is not base64, and '#-1 NOT A TEXT' if it holds
+  something that a text of the game cannot have, such as a picture.
+ 
+  Examples:
+    > say encode64(Hello)
+    You say, "SGVsbG8="
+    > say decode64(SGVsbG8=)
+    You say, "Hello"
+ 
+  See also: digest(), json(), oob().
+ 
 & DECRYPT()
   Function: decrypt(<text>,<key>)
  
@@ -13430,6 +13627,22 @@ Topic: SQL SERVERS
     Here we are Saving the day again
     > think stripchars(Try~this~out.,~,%b)
     Try this out.
+ 
+& STRDISTANCE()
+  Function: strdistance(<string1>, <string2>)
+ 
+  Returns how many characters must be added, removed or replaced to go from
+  one string to the other (Levenshtein distance). It is 0 for the same
+  strings. The colors do not count, the case does. A string can have 1000
+  characters at most.
+ 
+  It can find what a player meant with a typing error.
+ 
+  Examples:
+    > say strdistance(kitten, sitting)
+    You say, "3"
+ 
+  See also: streq(), strmatch(), comp().
  
 & STRTRUNC()
   Function: strtrunc(<string>, <number>)
