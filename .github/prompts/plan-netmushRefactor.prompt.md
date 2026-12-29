@@ -1000,7 +1000,7 @@ The compiler of softcode (JIT), Lua in the server, SQLite as the storage of the 
 Approved. [PennMUSH](https://github.com/pennmush/pennmush) comes from the same family too. Use the same names and the same results when nothing of ours is in the way, and give credit to it for each one. Read its code and its license before taking more than an idea.
 
 1. **An object that receives the events of the game**: done, in `core_events.c`, with the test `events`. A softcode can act without a change in the server.
-2. **A check of what the players build**, `@warnings` and `@wcheck` in PennMUSH: descriptions, messages or return exits that are missing.
+2. **A check of what the players build**: done, `@warnings` and `@wcheck` in `cmd_warnings.c`, with the test `warnings`.
 3. **Small functions**: `tr()`, `wrap()`, `letq()`, `isjson()`, `json_mod()`, `textsearch()`, `strinsert()` and `spellnum()`. First look whether one of ours already does it under another name: then an alias or a line in the help is enough.
 4. **Suggestions for typing errors**, in the topics of the help and the names of functions, with the distance of `strdistance()`.
 
@@ -1014,6 +1014,13 @@ Approved. [PennMUSH](https://github.com/pennmush/pennmush) comes from the same f
 - When another process does the dump, the event waits for its end, and it is the main loop that tells it, not the signal.
 
 Pages written in softcode (`@respond` in PennMUSH) are not approved: they need their own study for the security, through `netmush-api`.
+
+### Choices for the check of the buildings
+
+- **It only speaks when it is asked.** PennMUSH also sends the warnings to all the players at intervals. `@cron` can do it here, for those who want it.
+- **`none` on an object replaces the flag `NO_WARN`** of PennMUSH, and needs no new flag. The list is the attribute `BuildWarnings`.
+- **`@wcheck/all` answers to the wizard who asks**, not to all the owners.
+- **What nobody sees needs no description**: the things in the master room. The default objects and the parents count too.
 
 ### Where TinyMUX and PennMUSH differ
 

@@ -6939,6 +6939,99 @@ def test_small_functions(new_server, checks):
     server.stop()
 
 
+def test_warnings(new_server, checks):
+    """@wcheck says what is missing in what the players build, and @warnings chooses the warnings."""
+    server = new_server("warnings", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard = god(server)
+    wizard.run("@pcreate Joe=joepass")
+    wizard.run("@quota/set *Joe=100")
+    wizard.run("@set *Joe=wizard")
+    joe = Client(server, ("Joe", "joepass"))
+
+    def made(call):
+        return "#" + re.search(r"#(\d+)>", joe.run(f"think <[{call}]>")).group(1)
+
+    def warnings(what=""):
+        """Name of the warnings about each object, and the last line."""
+        lines = joe.run(f"@wcheck{what}").rsplit("<done", 1)[0].strip().split("\r\n")
+        return [re.sub(r"^.*?: ([a-z]+-[a-z]+): .*", r"\1", line) for line in lines[:-1]], lines[-1], lines
+
+    cave, hall = made("create(Cave,,r)"), made("create(Hall,,r)")
+    checks.check("a room", warnings(f" {cave}")[:2] == (["room-desc"], "1 warning."), repr(warnings(f" {cave}")))
+    joe.run(f"@desc {cave}=Dark.")
+    checks.check("a complete room", warnings(f" {cave}")[:2] == ([], "0 warnings."), repr(warnings(f" {cave}")))
+    joe.run(f"@teleport me={cave}")
+    joe.run("@open North")
+    north = "#" + re.search(r"#(\d+)>", joe.run("think <[lexits(here)]>")).group(1)
+    checks.check("an exit without destination", warnings(f" {north}")[0] == ["exit-unlinked", "exit-msgs"], repr(warnings(f" {north}")))
+    joe.run(f"@link {north}={hall}")
+    found = warnings(f" {north}")
+    checks.check("an exit without way back", found[0] == ["exit-msgs", "exit-oneway"] and "without: Succ Osucc Odrop." in found[2][0], repr(found))
+
+    for name in ("succ", "osucc", "odrop"):
+        joe.run(f"@{name} {north}=x")
+
+    joe.run(f"@teleport me={hall}")
+    joe.run(f"@open South={cave}")
+    checks.check("an exit with its way back", warnings(f" {north}")[0] == [], repr(warnings(f" {north}")))
+    joe.run(f"@open Up={cave}")
+    checks.check("an exit with two ways back", warnings(f" {north}")[0] == ["exit-multiple"], repr(warnings(f" {north}")))
+    joe.run(f"@lock {north}=me")
+    checks.check("a lock without fail message", warnings(f" {north}")[0] == ["exit-msgs", "exit-multiple"], repr(warnings(f" {north}")))
+    joe.run(f"@set {north}=dark")
+    checks.check("a dark exit", warnings(f" {north}")[0] == ["exit-multiple"], repr(warnings(f" {north}")))
+
+    # Choices
+    joe.run("think create(Box,10)")
+    joe.run("drop Box")
+    checks.check("a thing", warnings(" Box")[0] == ["thing-desc"], repr(warnings(" Box")))
+    checks.check("shown", "default (those of the owner)" in joe.run("@warnings Box") and "default (normal)" in joe.run("@warnings me"))
+    checks.check("extra", "Set." in joe.run("@warnings me=extra !thing-desc") and warnings(" Box")[0] == ["thing-msgs"], repr(warnings(" Box")))
+    checks.check("shown when it is set", "Warnings: extra !thing-desc" in joe.run("@warnings me"))
+    joe.run("@warnings Box=none")
+    checks.check("none", warnings(" Box")[0] == [], repr(warnings(" Box")))
+    joe.run("@warnings Box=!room-desc")
+    checks.check("only a negation", warnings(" Box")[0] == ["thing-desc"], repr(warnings(" Box")))
+    joe.run("@warnings Box=default")
+    checks.check("default", warnings(" Box")[0] == ["thing-msgs"], repr(warnings(" Box")))
+    found = joe.run("@warnings me=normal nosuch")
+    checks.check("an unknown name", "no warning named 'nosuch'" in found and "extra !thing-desc" in joe.run("@warnings me"), repr(found))
+    joe.run("@warnings me=normal " + "é" * 200 + "x" * 200)
+    joe.run("@warnings me=default")
+
+    # Locks
+    ball = made("create(Ball,10)")
+    joe.run("@desc Box=A box.")
+    joe.run("&test me=1")
+
+    for lock, expected in ((f"={ball}", "0"), (f"{ball}|(me&!+{ball})", "0"), ("sex:f*", "0"), ("test/1", "1"), (f"@{ball}", "1")):
+        joe.run(f"@lock/use Box={lock}")
+        found = warnings(" Box")
+        checks.check(f"lock {lock}", len(found[0]) == int(expected) and set(found[0]) <= {"lock-checks"}, repr(found))
+
+    joe.run(f"@lock/use Box=me|(sex:f&={ball})")
+    joe.run(f"@destroy/instant/override {ball}")
+    found = warnings(" Box")
+    checks.check("lock with a destroyed object", found[0] == ["lock-checks"] and f"UseLock names {ball}, which does not exist." in found[2][0], repr(found))
+    joe.run("@unlock/use Box")
+
+    # All the objects
+    found = warnings("/me")
+    checks.check("@wcheck/me", {"my-desc", "room-desc", "exit-msgs"} <= set(found[0]) and warnings()[0] == found[0], repr(found))
+    joe.run("think iter(lnum(250),create(T##,,r))")
+    found = warnings("/me")
+    checks.check("a limit", len(found[0]) == 201 and "Only the first 200" in found[2][200] and int(found[1].split()[0]) > 200, repr(found[2][-3:]))
+    wizard.run("@set *Joe=!wizard")
+    checks.check("@wcheck/all is for wizards", "Permission denied" in joe.run("@wcheck/all") and "warning" in wizard.run("@wcheck/all"))
+    checks.check("the object of another", "Permission denied" in joe.run("@wcheck #0") and "Permission denied" in joe.run("@warnings #0=none"))
+
+    joe.close()
+    wizard.close()
+    server.stop()
+
+
 def test_events(new_server, checks):
     """The events of the game run the attributes of one object."""
     server = new_server("events", start=False)
@@ -13586,6 +13679,7 @@ TESTS = {
     "renamememory": test_rename_memory,
     "quotafix": test_quota_fix,
     "otherfunctions": test_other_functions,
+    "warnings": test_warnings,
     "events": test_events,
     "smallfunctions": test_small_functions,
     "plainfunctions": test_plain_functions,

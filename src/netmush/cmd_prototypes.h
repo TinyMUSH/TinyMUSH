@@ -180,6 +180,10 @@ extern void do_sweep(dbref player, dbref cause, int key, char *where);
 /* cmd_verb.c */
 extern void do_verb(dbref player, dbref cause, int key, char *victim_str, char *args[], int nargs);
 
+/* cmd_warnings.c */
+extern void do_warnings(dbref player, dbref cause, int key, char *name, char *list);
+extern void do_wcheck(dbref player, dbref cause, int key, char *name);
+
 /* cmd_wizard.c */
 extern void do_teleport(dbref player, dbref cause, int key, char *arg1, char *arg2);
 extern void do_force_prefixed(dbref player, dbref cause, int key, char *command, char *args[], int nargs);
