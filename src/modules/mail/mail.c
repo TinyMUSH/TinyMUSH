@@ -290,6 +290,7 @@ static int add_mail_message(dbref player, char *message)
     s = XMALLOC(LBUF_SIZE, "s");
     XSNPRINTF(s, LBUF_SIZE, "%s %s", message, execstr);
     mod_mail_config.mail_list[number].message = XSTRDUP(s, "mod_mail_config.mail_list[number].message");
+    remove_link_codes(mod_mail_config.mail_list[number].message);
     XFREE(s);
     XFREE(atrstr);
     XFREE(execstr);
@@ -312,6 +313,7 @@ static int add_mail_message_nosig(char *message)
     }
 
     mod_mail_config.mail_list[number].message = XSTRDUP(message, "mod_mail_config.mail_list[number].message");
+    remove_link_codes(mod_mail_config.mail_list[number].message);
     make_mail_freelist();
     return number;
 }
@@ -324,6 +326,7 @@ static int add_mail_message_nosig(char *message)
 static void new_mail_message(char *message, int number)
 {
     mod_mail_config.mail_list[number].message = XSTRDUP(message, "mod_mail_config.mail_list[number].message");
+    remove_link_codes(mod_mail_config.mail_list[number].message);
 }
 
 /*

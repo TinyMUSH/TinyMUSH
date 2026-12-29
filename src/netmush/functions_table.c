@@ -534,6 +534,7 @@ FUN flist[] = {
     {"CHILDREN", fun_children, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"CHOMP", fun_chomp, 1, 0, CA_PUBLIC, NULL},
     {"CHOOSE", fun_choose, 0, FN_VARARGS, CA_PUBLIC, NULL},
+    {"CLICKABLE", fun_clickable, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"CLEARVARS", fun_clearvars, 0, FN_VARFX, CA_PUBLIC, NULL},
     {"COLUMNS", fun_columns, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"COMMAND", fun_command, 0, FN_VARARGS | FN_DBFX, CA_PUBLIC, NULL},

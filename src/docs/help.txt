@@ -1921,9 +1921,10 @@ Example:
   the word 'links' for those that have them. To refuse them, use the settings
   of the client.
  
-  A room with an @exitformat or a @conformat shows its own text, without links.
+  A room with an @exitformat or a @conformat shows its own text. It has links
+  if it uses clickable().
  
-  See also: look, terminfo(), PANELS.
+  See also: look, clickable(), terminfo(), PANELS.
  
 & PANELS
   Topic: PANELS
@@ -6246,7 +6247,7 @@ See also: @link, @open.
   
   Other:
 	ansipos()	art()		beep()		cat()
-	foreach()	join()		pos()		speak()		
+	clickable()	foreach()	join()		pos()		speak()		
 	strcat()	strlen()	valid()		wordpos()
  
 & STRUCTURE FUNCTIONS
@@ -12950,6 +12951,41 @@ Topic: SQL SERVERS
  
   This function returns a list of objects that are parented to <object>.
   It may only be used by Wizards or Royalty.
+ 
+& CLICKABLE()
+  Function: clickable(<command>[, <text>])
+ 
+  Returns <text>, or the command itself without a second argument. With the
+  clients that have links, such as Mudlet and the web client, a click on this
+  text is for <command>. The other clients receive the text alone.
+ 
+  The object of a wizard with the flag INHERIT, or a wizard, makes a link that
+  types the command at once. The link of anybody else only writes the command
+  in the line of the player, who reads it and presses Enter.
+ 
+  The command is one line of 200 characters at most. The functions on texts
+  read a link as they read a color: it has no length, and mid(), ljust() or
+  align() keep it. An attribute never keeps it: store the call to
+  clickable(), not its result.
+ 
+  Continued in 'help CLICKABLE2'.
+ 
+& CLICKABLE2
+ 
+  The command runs with the permissions of whoever clicks:
+    - Never put a name, or any text of a player, in it: the game evaluates it.
+      Use the number of the object: 'goto #12', 'look #15'.
+    - Never put in it something that cannot be undone. Anybody who receives the
+      link can show it to others under another text.
+ 
+  Examples:
+    > think [clickable(+who,Who is here?)]
+    Who is here?
+ 
+    An @exitformat with links:
+    > @exitformat here=Exits:[iter(lexits(me),%b[clickable(goto ##,name(##))])]
+ 
+  See also: CLICKS, terminfo(), ansi(), html_escape(), @exitformat, @conformat.
  
 & CHOOSE()
   Function: choose(<list of elements>, <list of weights>[, <delim>])

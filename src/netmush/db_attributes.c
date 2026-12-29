@@ -423,6 +423,17 @@ void atr_add_raw(dbref thing, int atr, char *buff)
     }
 
     XSTRCPY(a, buff);
+
+    /* The links of clickable() do not outlive the server */
+    remove_link_codes(a);
+
+    if (!*a)
+    {
+        XFREE(a);
+        atr_add_raw(thing, atr, NULL);
+        return;
+    }
+
     /**
      * Store the value in cache
      *

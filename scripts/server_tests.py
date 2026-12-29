@@ -3261,7 +3261,18 @@ def test_links(new_server, checks):
     links = both("look")
     checks.check("a transparent room", ("goto Red door", "Red door") in links and len([link for link, _ in links if link.startswith("goto ")]) == len(STRANGE_NAMES) + 1, str(links))
     wizard.run("@set here=!transparent")
-    checks.check("a pipe has the text", "]8;" not in "".join(linked.command("look | think [strlen(%|)] %|")))
+    linked.command("&PIPED me=look ;| @pemit me=piped %| end")
+    linked.command("@trigger me/PIPED")
+    found = ""
+
+    for event in linked.events(TIMEOUT):
+        found += event.get("text", "") + "\n"
+
+        if found.endswith(" end\n"):
+            break
+
+    found = found[found.find("piped "):]
+    checks.check("a pipe has the text", "piped Limbo" in found and "Red door" in found and "]8;" not in found, repr(found))
     checks.check("the choice can end", linked.request("client", links=False)["ok"] and "\x1b]" not in "".join(linked.command("look")) and "links" not in linked.eval("[terminfo(me)]"))
     linked.request("client", links=True)
 
@@ -3320,6 +3331,140 @@ def test_links(new_server, checks):
     wizard.read_until(b"Restart finished.")
     joe.read_until(b"Restart finished.")
     checks.check("after a restart", "\x1b]8;;send:goto%20Red%20door" in joe.run("look"))
+
+
+def test_clickable(new_server, checks):
+    """clickable(): the text keeps its link in the functions, and only the clients that want links see something."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nmodule agent\nmodule mail\ncommand_quota_max 100000\n")
+    path = server.start_api()
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Mot2passe-long")
+    wizard.run("@set me=!ansi")
+    plain, linked = TinyMUSH(path, TIMEOUT), TinyMUSH(path, TIMEOUT)
+    linked.request("client", name="Test", links=True)
+
+    for client in (plain, linked):
+        client.login("Joe", "Mot2passe-long")
+
+    osc = re.compile("\x1b\\]8;;((?:send|prompt):[A-Za-z0-9%_.-]*)\x1b\\\\(.*?)\x1b\\]8;;\x1b\\\\")
+
+    def seen(expression, before=""):
+        """The links that Joe sees, checked against the text without them."""
+        found = "\n".join(linked.command(f"think {before}{expression}"))
+        without = "\n".join(plain.command(f"think {before}{expression}"))
+        clean = osc.sub(r"\2", found)
+        checks.check(f"the same text: {expression}", clean == without and "]8;" not in without and "[=" not in found, f"{found!r}\n{without!r}")
+        return [(urllib.parse.unquote(link), text) for link, text in osc.findall(found)], without
+
+    # The text and its command
+    checks.check("a link", seen("a [clickable(look here,the room)] b") == ([("prompt:look here", "the room")], "a the room b"), str(seen("a [clickable(look here,the room)] b")))
+    checks.check("only a command", seen("[clickable(+who)]") == ([("prompt:+who", "+who")], "+who"))
+    checks.check("two links", seen("[clickable(a,x)][clickable(b,y)]")[0] == [("prompt:a", "x"), ("prompt:b", "y")])
+    checks.check("a link in a link", seen("[clickable(a,x[clickable(b,y)]z)]")[0] == [("prompt:a", "xyz")])
+    checks.check("no text", seen("<[strlen(clickable(a,))][t(clickable(a,))]>") == ([], "<00>") and linked.command("think [clickable(a,)]") == plain.command("think"), str(linked.command("think [clickable(a,)]")))
+    checks.check("two lines", seen("[clickable(a,x%ry)]z")[0] == [("prompt:a", "x"), ("prompt:a", "y")])
+    checks.check("a command with codes", seen("[clickable(lit(say 5% ?config={}&x;\"<b>),x)]")[0] == [('prompt:say 5% ?config={}&x;"<b>', "x")], str(seen("[clickable(lit(say 5% ?config={}&x;\"<b>),x)]")))
+
+    for wrong in ("[clickable(,x)]", "[clickable(%b%b,x)]", "[clickable(a%rb,x)]", "[clickable(a%tb,x)]", "[clickable(repeat(a,201),x)]"):
+        checks.check(f"refused: {wrong}", seen(wrong) == ([], "#-1 COMMAND MUST BE ONE LINE OF 1 TO 200 CHARACTERS"), str(seen(wrong)))
+
+    checks.check("200 characters", seen("[clickable(repeat(%%,200),x)]")[0] == [("prompt:" + "%" * 200, "x")])
+
+    # The functions read it as a color: no length, and a cut ends it
+    link = "[setq(0,clickable(go,one two three))]"
+    for expression, texts, text in (
+        ("[strlen(%q0)]", [], "13"), ("[mid(%q0,2,4)]-", ["e tw"], "e tw-"), ("[left(%q0,3)]-", ["one"], "one-"), ("[right(%q0,3)]-", ["ree"], "ree-"),
+        ("[ljust(%q0,15,.)]-", ["one two three"], "one two three..-"), ("[center(%q0,17,.)]-", ["one two three"], "..one two three..-"), ("[rjust(%q0,15,.)]-", ["one two three"], "..one two three-"),
+        ("[edit(%q0,two,2)]-", ["one 2 three"], "one 2 three-"), ("[edit(abc,b,%q0)]-", ["one two three"], "aone two threec-"), ("[delete(%q0,0,4)]-", ["two three"], "two three-"),
+        ("[reverse(%q0)]-", ["eerht owt eno"], "eerht owt eno-"), ("[ucstr(%q0)]-", ["ONE TWO THREE"], "ONE TWO THREE-"), ("[stripansi(%q0)]-", [], "one two three-"),
+        ("[words(%q0)]", [], "3"), ("[pos(two,%q0)]", [], "5"), ("[ansi(hr,%q0)]-", ["one two three"], "one two three-"), ("[align(5,%q0)]-", ["one", "two", "three"], None),
+        ("[secure(%q0)]-", None, "one two three-"), ("[json(string,%q0)]", [], '"one two three"'), ("[strtrunc(%q0,3)]-", ["one"], "one-")):
+        links, without = seen(expression, link)
+        checks.check(expression, (text is None or without == text) and (texts is None or [text for _, text in links] == texts) and all(command == "prompt:go" for command, _ in links), f"{links} {without!r}")
+
+    # The colors stay, and the end of a color does not end the link
+    linked.command("@set me=ansi")
+    colored = "\n".join(linked.command("think [clickable(go,a[ansi(r,b)]c)]d", color=True))
+    checks.check("colors", [re.sub("\x1b\\[[0-9;]*m", "", text) for _, text in osc.findall(colored)] == ["abc"] and "\x1b[31mb\x1b[0m" in colored, repr(colored))
+    linked.command("@set me=!ansi")
+
+    # A long text has its end, or no link
+    for size in (7950, 7965, 7975, 7990, 7999, 8100):
+        links, without = seen(f"[clickable(go,repeat(x,{size}))]")
+        checks.check(f"{size} characters", len(without) >= min(size, 7900) and set(without) == {"x"}, f"{len(without)} {links and len(links[0][1])}")
+
+        links, without = seen(f"[repeat(x,{size})][clickable(go,yyyy)]zz")
+        checks.check(f"after {size} characters", all(set(text) <= {"y"} for _, text in links) and set(without) <= set("xyz"), f"{len(without)} {links}")
+
+    # Who can type a command at once
+    wizard.run("@create Panel")
+    wizard.run("&LINK Panel=[clickable(go,x)]")
+    wizard.run("&TELL Panel=$tell *:@pemit %#=%0 [clickable(go,x)]")
+    wizard.run("@set Panel=commands")
+    wizard.run("drop Panel")
+
+    def told(word):
+        """What the object says. Its answer comes from the queue."""
+        linked.command(f"tell {word}")
+        return next((event["text"] for event in linked.events(TIMEOUT) if event.get("text", "").startswith(word)), "")
+
+    found = told("first")
+    checks.check("without INHERIT", "8;;prompt:go" in found, repr(found))
+    wizard.run("@set Panel=inherit")
+    found = told("second")
+    checks.check("with INHERIT", "8;;send:go" in found, repr(found))
+
+    # The example of the help
+    wizard.run("@open North=here")
+    wizard.run("@exitformat here=Exits:[iter(lexits(me),%b[clickable(goto ##,name(##))])]")
+    look = "\n".join(linked.command("look"))
+    checks.check("the exits of a room", re.search("Exits: +\x1b\\]8;;prompt:goto%20%23[0-9]+\x1b\\\\North\x1b\\]8;;", look), repr(look))
+    wizard.run("@exitformat here")
+
+    # Nothing stays in what is kept, and a number by hand is nothing
+    linked.command("think set(me,KEPT:a[clickable(go,x)]b)")
+    checks.check("an attribute", "\n".join(linked.command("think <[get(me/KEPT)]>")) == "<axb>", str(linked.command("think <[get(me/KEPT)]>")))
+    linked.command("@mail Joe=Hello [clickable(go,x)]")
+    linked.command("-the body [clickable(go,y)]")
+    linked.command("--")
+    letter = "\n".join(linked.command("@mail 1"))
+    checks.check("a mail", "Hello x" in letter and "]8;" not in letter, repr(letter))
+    checks.check("eval", linked.eval("[clickable(go,x)]") == "x", repr(linked.eval("[clickable(go,x)]")))
+
+    linked.command("&PIPED me=think [clickable(go,x)] ;| @pemit me=piped <[strlen(%|)]>")
+    linked.command("@trigger me/PIPED")
+    found = next((event["text"] for event in linked.events(TIMEOUT) if "piped" in event.get("text", "")), "")
+    checks.check("a pipe", found == "piped <3>", repr(found))  # With the end of the line
+
+    for code in ("\x1b[=5m", "\x1b[=m", "\x1b[=99999999999999999999999m", "\x1b[=", "\x1b[=12", "\x1b[=1;2m"):
+        found = "\n".join(linked.command(f"think a{code}b")) + "\n".join(linked.command(f"think a{code}"))
+        checks.check(f"by hand: {code!r}", "\x1b" not in found and "a" in found, repr(found))
+
+    # The oldest commands are forgotten, never replaced by another
+    linked.command("&KEEP me=[setq(0,clickable(first,x))][null(iter(lnum(1200),clickable(%0-##,x)))]")
+
+    for turn in range(14):
+        checks.check(f"turn {turn}", linked.command(f"think <[u(me/KEEP,{turn})]>") == ["<>"])
+
+    checks.check("still there", seen("[iter(lnum(3),clickable(same##,x),,)]")[0] == [(f"prompt:same{n}", "x") for n in range(3)])
+
+    # Pueblo has no prompt: it only has the links that send
+    wizard.send("@set me=html")
+    wizard.send('@pemit me=a<[clickable(say "1<2",x)]c')
+    page = wizard.read_until(b"</a>c").decode("latin-1")
+    checks.check("Pueblo", 'a&lt;<a xch_cmd="say &quot;1&lt;2&quot;">x</a>' in page, repr(page))
+    joe = Client(server, ("Joe", "Mot2passe-long"))
+    joe.send("@set me=html")
+    joe.send("think a[clickable(go,x)]b")
+    checks.check("Pueblo without a prompt", b"axb\r\n" in joe.read_until(b"b\r\n"))
+
+    # Before a login, and in WHO
+    joe.send("@set me=!html")
+    joe.run("@doing [clickable(go,doing)]")
+    checks.check("WHO", "[=" not in joe.run("WHO") and "\x1b" not in joe.run("WHO"), repr(joe.run("WHO")))
+    plain.close()
+    linked.close()
 
 
 def test_terminal_codes(new_server, checks):
@@ -12980,6 +13125,7 @@ TESTS = {
     "playerclient": test_player_client,
     "links": test_links,
     "panels": test_panels,
+    "clickable": test_clickable,
     "pueblolinks": test_pueblo_links,
     "tablecolors": test_table_colors,
     "terminalcodes": test_terminal_codes,

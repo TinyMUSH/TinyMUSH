@@ -211,7 +211,7 @@ With `links`, some parts of the text have the command that a click types, as an 
 ESC ]8;;send:goto%20North ESC \ North ESC ]8;; ESC \
 ```
 
-`send:` types the command, and `prompt:` must only write it in the line of the player, who reads it first. The command has `%XX` for everything except letters, digits and `-_.`. Always show it before the click, and ignore any other kind of address.
+`send:` types the command, and `prompt:` must only write it in the line of the player, who reads it first. The command has `%XX` for everything except letters, digits and `-_.`. The softcode makes both with the function `clickable()`, and the server itself only `send:`. Always show it before the click, and ignore any other kind of address.
 
 With Telnet, the clients say that they want them with the option NEW-ENVIRON: `OSC_HYPERLINKS_SEND` and `OSC_HYPERLINKS_PROMPT` are `1`. Mudlet does it since its version 4.20.
 

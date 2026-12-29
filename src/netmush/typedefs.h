@@ -682,6 +682,7 @@ typedef struct
     size_t start;  /*!< Its first byte in the text */
     size_t end;    /*!< The byte after its last one */
     char *command; /*!< What a click types */
+    bool prompt;   /*!< The click only writes it in the line of the player */
 } TEXT_LINK;
 
 /** Links of a text, for notify_links(). It starts with zeros */

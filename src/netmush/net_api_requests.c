@@ -233,6 +233,7 @@ static bool _run_eval(dbref player, const JSON_OBJECT *request, TEXT *reply)
     source = str = XSTRDUP(text->value, "source");
     buff = bufc = XMALLOC(LBUF_SIZE, "buff");
     eval_expression_string(buff, &bufc, player, player, player, EV_FCHECK | EV_EVAL | EV_TOP, &str, (char **)NULL, 0);
+    remove_link_codes(buff);
     _add_colored_text(reply, "value", player, buff);
     XFREE(buff);
     XFREE(source);

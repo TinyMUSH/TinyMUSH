@@ -458,7 +458,7 @@ void edit_string(char *src, char **dst, char *from, char *to, dbref player, dbre
 	 * Scan the contents of the TO string. Figure out whether we
 	 * have any embedded ANSI codes.
 	 */
-	to_color_state = (ColorState){0};
+	to_color_state = (ColorState){.link = UINT64_MAX}; /* Stays so if TO does not change the link */
 	ColorType color_type = ColorTypeTrueColor;
 
 	do
@@ -531,6 +531,7 @@ void edit_string(char *src, char **dst, char *from, char *to, dbref player, dbre
 		ansi_state.underline = to_color_state.underline;
 		ansi_state.flash = to_color_state.flash;
 		ansi_state.inverse = to_color_state.inverse;
+		ansi_state.link = (to_color_state.link == UINT64_MAX) ? ansi_state.link : to_color_state.link;
 		if (to_color_state.foreground.is_set)
 		{
 			ansi_state.foreground = to_color_state.foreground;
@@ -590,6 +591,7 @@ void edit_string(char *src, char **dst, char *from, char *to, dbref player, dbre
 					ansi_state.underline = to_color_state.underline;
 					ansi_state.flash = to_color_state.flash;
 					ansi_state.inverse = to_color_state.inverse;
+					ansi_state.link = (to_color_state.link == UINT64_MAX) ? ansi_state.link : to_color_state.link;
 					if (to_color_state.foreground.is_set)
 					{
 						ansi_state.foreground = to_color_state.foreground;

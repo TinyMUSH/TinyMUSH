@@ -639,6 +639,7 @@ void queue_string(DESC *d, const char *format, ...)
 		return;
 	}
 
+	remove_link_codes(msg);
 	msg = text_for_client(d, msg);
 
 	if (msg)

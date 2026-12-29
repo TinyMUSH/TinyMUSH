@@ -29,9 +29,12 @@ extern int ansi_strip_ansi_len(const char *s);
 extern int ansi_strip_ansi_columns(const char *str);
 extern int ansi_map_states_colorstate(const char *s, ColorState **states, char **stripped);
 extern void skip_esccode(char **s);
+extern char *next_link_code(const char *text);
+extern void remove_link_codes(char *text);
 extern char *translate_string_ansi(const char *str, int type);
 extern bool ansi_apply_sequence(const char **ptr, ColorState *state);
 
 /* ansi_terminal.c */
 extern void level_ansi_stream(const char *s, bool ansi, bool xterm, bool truecolors, void (*flush_fn)(const char *, size_t, void *), void *ctx);
+extern void link_code(char *code, uint64_t link);
 extern char *ansi_transition_colorstate(const ColorState from, const ColorState to, ColorType type, bool no_default_bg);
