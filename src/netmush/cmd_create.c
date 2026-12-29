@@ -874,6 +874,7 @@ void create_do_clone(dbref player, dbref cause, int key, char *name, char *arg2)
         s_Flags(clone, God(player) ? Flags(thing) : (Flags(thing) & ~WIZARD));
         s_Flags2(clone, Flags2(thing));
         s_Flags3(clone, Flags3(thing));
+        s_Module_flags(clone, Module_flags(thing));
     }
     else
     {
@@ -887,6 +888,7 @@ void create_do_clone(dbref player, dbref cause, int key, char *name, char *arg2)
         s_Flags(clone, Flags(thing) & ~rmv_flags);
         s_Flags2(clone, Flags2(thing) & ~mushconf.stripped_flags.word2);
         s_Flags3(clone, Flags3(thing) & ~mushconf.stripped_flags.word3);
+        s_Module_flags(clone, Module_flags(thing) & ~mushconf.stripped_flags.module);
     }
 
     /* These describe the original, not the copy */

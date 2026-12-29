@@ -179,6 +179,8 @@ int db_read(void)
 		}
 	}
 
+	module_flags_read();
+
 	if (!mushstate.standalone)
 	{
 		load_player_names();
@@ -200,6 +202,7 @@ int db_read(void)
 static void db_set_dirty(void)
 {
 	mushstate.vattrs_deleted = true;
+	module_flags_set_dirty();
 
 	for (dbref thing = 0; thing < mushstate.db_top; thing++)
 	{
@@ -480,6 +483,8 @@ dbref db_write(void)
 
 	XFREE(data.dptr);
 
+	failed |= !module_flags_write();
+
 	/**
 	 * Unlock the database
 	 *
@@ -508,7 +513,7 @@ dbref db_write(void)
  */
 static bool db_is_dirty(void)
 {
-	if (mushstate.vattrs_deleted)
+	if (mushstate.vattrs_deleted || module_flags_changed())
 	{
 		return true;
 	}

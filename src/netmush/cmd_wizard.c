@@ -392,6 +392,7 @@ void do_toad(dbref player, dbref cause, int key, char *toad, char *newowner)
 	s_Flags(victim, TYPE_THING | HALT);
 	s_Flags2(victim, 0);
 	s_Flags3(victim, 0);
+	s_Module_flags(victim, 0);
 	s_Pennies(victim, 1);
 	/*
 	 * notify people

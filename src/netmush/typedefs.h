@@ -199,6 +199,8 @@ typedef struct object
      * the first part of the structure and included in DUMPOBJ
      *
      */
+    FLAG module_flags;            /*!< ALL: Flags of the modules. In a record of their own: see object_module_flags.c */
+    POWER module_powers;          /*!< ALL: Powers of the modules */
     int name_length;              /*!< ALL: Length of name string */
     int stack_count;              /*!< ALL: number of things on the stack */
     int vars_count;               /*!< ALL: number of variables */
@@ -303,6 +305,7 @@ typedef struct powerset
 {
     POWER word1; /*!< First word for power */
     POWER word2; /*!< Second word for power */
+    POWER module; /*!< Powers of the modules */
 } POWERSET;
 
 /**
@@ -325,6 +328,27 @@ typedef struct flag_entry
 } FLAGENT;
 
 /**
+ * @brief Flags and powers of a module, for register_flags() and register_powers(). A table ends with a NULL name
+ *
+ */
+typedef struct module_flag
+{
+    const char *name; /*!< Uppercase letters, digits and _ */
+    char letter;      /*!< Shown after the number of the object, or 0 */
+    int set;          /*!< Who can set it: CA_PUBLIC, CA_ADMIN, CA_WIZARD or CA_GOD */
+    int see;          /*!< Who can see it: CA_PUBLIC, CA_WIZARD or CA_GOD, and CA_NO_DECOMP to hide it from @decompile */
+    FLAG bit;         /*!< Filled by the server. 0 if it refused this flag */
+} MODULE_FLAG;
+
+typedef struct module_power
+{
+    const char *name; /*!< Lowercase letters, digits and _ */
+    int set;          /*!< Who can give it: the same values */
+    int see;          /*!< Who can see it */
+    POWER bit;        /*!< Filled by the server. 0 if it refused this power */
+} MODULE_POWER;
+
+/**
  * @brief Fundamental object types
  *
  */
@@ -341,6 +365,7 @@ typedef struct flagset
     FLAG word1;
     FLAG word2;
     FLAG word3;
+    FLAG module; /*!< Flags of the modules */
 } FLAGSET;
 
 /**

@@ -162,6 +162,7 @@ static dbref create_guest(int num)
         s_Flags(player, (Flags(mushconf.guest_char) & ~TYPE_MASK & ~mushconf.stripped_flags.word1) | TYPE_PLAYER);
         s_Flags2(player, Flags2(mushconf.guest_char) & ~mushconf.stripped_flags.word2);
         s_Flags3(player, Flags3(mushconf.guest_char) & ~mushconf.stripped_flags.word3);
+        s_Module_flags(player, Module_flags(mushconf.guest_char) & ~mushconf.stripped_flags.module);
         s_Pennies(player, Pennies(mushconf.guest_char));
         s_Zone(player, Zone(mushconf.guest_char));
         s_Parent(player, Parent(mushconf.guest_char));

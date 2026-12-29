@@ -346,6 +346,18 @@ static void put_attr_flags(WRITER *w, int flags)
 	}
 }
 
+/** @brief Write the names of the flags or powers of the modules of an object */
+static void put_module_names(WRITER *w, bool powers, dbref i)
+{
+	char name[MBUF_SIZE];
+	int last = -1;
+
+	while (module_bit_name(powers, i, &last, name))
+	{
+		put_format(w, " %s", name);
+	}
+}
+
 static void put_flags(WRITER *w, dbref i)
 {
 	/* The flags of the present time are not kept */
@@ -364,6 +376,8 @@ static void put_flags(WRITER *w, dbref i)
 			words[word] &= ~fp->flagvalue;
 		}
 	}
+
+	put_module_names(w, false, i);
 
 	for (int word = 0; word < 3; word++)
 	{
@@ -392,6 +406,8 @@ static void put_powers(WRITER *w, dbref i)
 			words[word] &= ~pp->powervalue;
 		}
 	}
+
+	put_module_names(w, true, i);
 
 	for (int word = 0; word < 2; word++)
 	{
@@ -925,8 +941,13 @@ static bool read_flags(READER *r, char *text, dbref i)
 		{
 			words[(fp->flagflag & FLAG_WORD3) ? 2 : (fp->flagflag & FLAG_WORD2) ? 1 : 0] |= fp->flagvalue;
 		}
-		else if (!read_word(name, words, 3) || words[0] & TYPE_MASK)
+		else if (!read_word(name, words, 3) && !set_module_bit_name(false, i, name))
 		{
+			return refuse(r, "unknown flag %.40s", name);
+		}
+		else if (words[0] & TYPE_MASK)
+		{
+			/* The bits of the type */
 			return refuse(r, "unknown flag %.40s", name);
 		}
 	}
@@ -935,6 +956,7 @@ static bool read_flags(READER *r, char *text, dbref i)
 	s_Flags(i, Flags(i) | words[0]);
 	s_Flags2(i, Flags2(i) | words[1]);
 	s_Flags3(i, Flags3(i) | words[2]);
+	move_old_module_bits(i);
 	return true;
 }
 
@@ -947,8 +969,6 @@ static bool read_powers(READER *r, char *text, dbref i)
 	{
 		const POWERENT *pp = gen_powers;
 
-		name = strcasecmp(name, OLD_USE_SQL) ? name : "use_sql";
-
 		while (pp->powername && strcasecmp(pp->powername, name))
 		{
 			pp++;
@@ -958,7 +978,7 @@ static bool read_powers(READER *r, char *text, dbref i)
 		{
 			words[(pp->powerpower & POWER_EXT) ? 1 : 0] |= pp->powervalue;
 		}
-		else if (!read_word(name, words, 2))
+		else if (!read_word(name, words, 2) && !set_module_bit_name(true, i, name))
 		{
 			return refuse(r, "unknown power %.40s", name);
 		}
@@ -966,6 +986,7 @@ static bool read_powers(READER *r, char *text, dbref i)
 
 	s_Powers(i, words[0]);
 	s_Powers2(i, words[1]);
+	move_old_module_bits(i);
 	return true;
 }
 
@@ -1089,6 +1110,8 @@ static void clear_object(dbref i)
 	s_Flags3(i, 0);
 	s_Powers(i, 0);
 	s_Powers2(i, 0);
+	s_Module_flags(i, 0);
+	s_Module_powers(i, 0);
 	db[i].last_access = db[i].last_mod = db[i].create_time = time(NULL);
 }
 

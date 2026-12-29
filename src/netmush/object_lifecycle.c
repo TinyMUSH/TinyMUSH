@@ -34,7 +34,7 @@ dbref create_obj(dbref player, int objtype, const char *name, int cost)
 	dbref parent = NOTHING;
 	dbref proto = NOTHING;
 	int quota, okname = 0, value, self_owned, require_inherit;
-	FLAG f1, f2, f3;
+	FLAG f1, f2, f3, module_flags = 0;
 	time_t tt;
 	char *buff;
 	const char *tname;
@@ -65,6 +65,7 @@ dbref create_obj(dbref player, int objtype, const char *name, int cost)
 		f1 = mushconf.room_flags.word1;
 		f2 = mushconf.room_flags.word2;
 		f3 = mushconf.room_flags.word3;
+		module_flags = mushconf.room_flags.module;
 		okname = ok_name(name);
 		tname = "a room";
 
@@ -95,6 +96,7 @@ dbref create_obj(dbref player, int objtype, const char *name, int cost)
 		f1 = mushconf.thing_flags.word1;
 		f2 = mushconf.thing_flags.word2;
 		f3 = mushconf.thing_flags.word3;
+		module_flags = mushconf.thing_flags.module;
 		value = OBJECT_ENDOWMENT(cost);
 		okname = ok_name(name);
 		tname = "a thing";
@@ -117,6 +119,7 @@ dbref create_obj(dbref player, int objtype, const char *name, int cost)
 		f1 = mushconf.exit_flags.word1;
 		f2 = mushconf.exit_flags.word2;
 		f3 = mushconf.exit_flags.word3;
+		module_flags = mushconf.exit_flags.module;
 		okname = ok_name(name) && ok_exit_name(name);
 		tname = "an exit";
 
@@ -140,6 +143,7 @@ dbref create_obj(dbref player, int objtype, const char *name, int cost)
 			f1 = mushconf.robot_flags.word1;
 			f2 = mushconf.robot_flags.word2;
 			f3 = mushconf.robot_flags.word3;
+			module_flags = mushconf.robot_flags.module;
 			value = 0;
 			tname = "a robot";
 			require_inherit = 1;
@@ -151,6 +155,7 @@ dbref create_obj(dbref player, int objtype, const char *name, int cost)
 			f1 = mushconf.player_flags.word1;
 			f2 = mushconf.player_flags.word2;
 			f3 = mushconf.player_flags.word3;
+			module_flags = mushconf.player_flags.module;
 			value = mushconf.paystart;
 			quota = mushconf.start_quota;
 			self_owned = 1;
@@ -310,6 +315,7 @@ dbref create_obj(dbref player, int objtype, const char *name, int cost)
 		s_Flags(obj, objtype | (Flags(proto) & ~TYPE_MASK));
 		s_Flags2(obj, Flags2(proto));
 		s_Flags3(obj, Flags3(proto));
+		s_Module_flags(obj, Module_flags(proto));
 	}
 	else
 	{
@@ -317,6 +323,7 @@ dbref create_obj(dbref player, int objtype, const char *name, int cost)
 		s_Flags(obj, objtype | f1);
 		s_Flags2(obj, f2);
 		s_Flags3(obj, f3);
+		s_Module_flags(obj, module_flags);
 	}
 
 	s_Owner(obj, (self_owned ? obj : owner));
@@ -512,6 +519,8 @@ void destroy_obj(dbref player, dbref obj)
 	s_Flags3(obj, 0);
 	s_Powers(obj, 0);
 	s_Powers2(obj, 0);
+	s_Module_flags(obj, 0);
+	s_Module_powers(obj, 0);
 	s_Location(obj, NOTHING);
 	s_Contents(obj, NOTHING);
 	s_Exits(obj, NOTHING);

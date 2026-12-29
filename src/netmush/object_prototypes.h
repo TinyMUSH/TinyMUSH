@@ -34,6 +34,9 @@ extern void giveto(dbref who, int pennies);
 
 /* object_flags.c */
 extern void init_flagtab(void);
+extern int (*flag_handler(int set))(dbref, dbref, int, int, int);
+extern FLAGENT *next_flag(const FLAGENT *fp);
+extern FLAG *flagset_word(FLAGSET *fset, const FLAGENT *fp);
 extern void display_flagtab(dbref player);
 extern void flag_set(dbref target, dbref player, char *flag, int key);
 extern char *decode_flags(dbref player, FLAGSET flagset);
@@ -130,6 +133,7 @@ extern void handle_ears(dbref thing, int could_hear, int can_hear);
 /* object_powers.c */
 extern void init_powertab(void);
 extern void display_powertab(dbref player);
+extern int (*power_handler(int set))(dbref, dbref, int, int, int);
 extern int decode_power(dbref player, char *powername, POWERSET *pset);
 extern void power_set(dbref target, dbref player, char *power, int key);
 extern int has_power(dbref player, dbref it, char *powername);
@@ -146,3 +150,30 @@ extern dbref insert_first(dbref head, dbref thing);
 extern dbref remove_first(dbref head, dbref thing);
 extern dbref reverse_list(dbref list);
 extern int member(dbref thing, dbref list);
+
+/* object_module_flags.c */
+extern void init_module_flags(void);
+extern void init_module_powers(void);
+extern FLAGENT *next_module_flag(const FLAGENT *fp);
+extern POWERENT *next_module_power(const POWERENT *fp);
+extern bool module_flag_is_loaded(const FLAGENT *fp);
+extern bool module_power_is_loaded(const POWERENT *fp);
+extern void module_flag_has_access(const FLAGENT *fp);
+extern void module_power_has_access(const POWERENT *fp);
+extern bool can_use_sql(dbref player);
+extern void s_Module_flags(dbref thing, FLAG flags);
+extern void s_Module_powers(dbref thing, POWER powers);
+extern void set_module_flag(dbref thing, const MODULE_FLAG *flag, bool on);
+extern bool register_flags(const char *module, MODULE_FLAG *table);
+extern bool register_powers(const char *module, MODULE_POWER *table);
+extern void move_old_module_bits(dbref thing);
+extern FLAG old_flags2(dbref thing);
+extern POWER old_powers(dbref thing);
+extern POWER old_powers2(dbref thing);
+extern bool module_bit_name(bool powers, dbref thing, int *last, char *buff);
+extern bool set_module_bit_name(bool powers, dbref thing, const char *name);
+extern bool module_flags_changed(void);
+extern void module_flags_set_dirty(void);
+extern bool module_flags_write(void);
+extern void module_flags_read(void);
+

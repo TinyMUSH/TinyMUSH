@@ -50,6 +50,7 @@ Tests:
     otherslaves  netmush-dns and netmush-password: restarts, crashes, without them
     frozenslaves  slaves that run, but do not answer
     moduleslave  a module that adds its own slave
+    moduleflags  flags and powers of the modules, with and without the module
     sql          the module sql, with SQLite
     sqlsoftcode  results of SQL in attributes, semaphores, @backup of the SQL database
     sqlpgsql     the module sql with PostgreSQL, if this computer has it
@@ -3864,6 +3865,183 @@ def test_sql_pgsql(new_server, checks):
 def test_sql_mysql(new_server, checks):
     """The module sql, with MariaDB."""
     sql_engine(new_server, checks, "mysql")
+
+
+# A module with flags and powers. NAME, FLAGS and POWERS change with the test
+FLAGS_MODULE = r"""
+    #include <stdbool.h>
+    #include <stdio.h>
+    #include <string.h>
+    typedef struct { const char *name; char letter; int set; int see; int bit; } MODULE_FLAG;
+    typedef struct { const char *name; int set; int see; int bit; } MODULE_POWER;
+    extern bool register_flags(const char *module, MODULE_FLAG *table);
+    extern bool register_powers(const char *module, MODULE_POWER *table);
+    extern void raw_notify(int player, const char *format, ...);
+    enum { PUBLIC = 0, GOD = 1, WIZARD = 2 };
+    static MODULE_FLAG flags[] = {FLAGS {NULL}};
+    static MODULE_POWER powers[100] = {POWERS {NULL}};
+    static char names[100][16];
+    static bool good_flags, good_powers;
+    void mod_NAME_init(void)
+    {
+        for (int i = 0; i < MANY; i++) { sprintf(names[i], "many%d", i); powers[i].name = names[i]; }
+        good_flags = register_flags("NAME", flags);
+        good_powers = register_powers("NAME", powers);
+    }
+    int mod_NAME_process_no_match(int player, int cause, int interactive, char *evaluated, char *command, char *args[], int count)
+    {
+        if (strcmp(command, "exNAME")) return 0;
+        raw_notify(player, "NAME: %d %d", good_flags, good_powers);
+        for (int i = 0; flags[i].name; i++) raw_notify(player, "NAME: %s %s", flags[i].name, flags[i].bit ? "yes" : "no");
+        for (int i = 0; powers[i].name; i++) raw_notify(player, "NAME: %s %s", powers[i].name, powers[i].bit ? "yes" : "no");
+        return 1;
+    }"""
+
+
+def build_flags_module(server, name, flags="", powers="", many=0):
+    """Compile a module that has these flags and powers"""
+    source, library = os.path.join(server.dir, f"{name}.c"), os.path.join(server.dir, "modules", f"lib{name}.so")
+    write_file(source, FLAGS_MODULE.replace("NAME", name).replace("FLAGS {", flags + " {").replace("POWERS {", powers + " {").replace("MANY", str(many)))
+    subprocess.run([shutil.which("cc") or shutil.which("gcc"), "-shared", "-fPIC", "-o", library, source, *(["-undefined", "dynamic_lookup"] if sys.platform == "darwin" else [])], check=True)
+
+
+def test_module_flags(new_server, checks):
+    """The modules have their own flags and powers, which stay when the module is not there."""
+    server = new_server("main", start=False)
+
+    if not (shutil.which("cc") or shutil.which("gcc")):
+        return
+
+    config = read_file(server.config) + "\ncommand_quota_max 100000\ndb_commit_interval 1\n"
+    build_flags_module(server, "glow", """{"GLOW", '(', PUBLIC, 0}, {"SECRET", 0, WIZARD, WIZARD}, {"DARK", 0, 0, 0}, {"small", 0, 0, 0}, {"OTHER", 'D', 0, 0},""",
+                       """{"fly", WIZARD, 0}, {"builder", 0, 0}, {"comm_all", 0, 0}, {"Big", 0, 0},""")
+    build_flags_module(server, "first", """{"SHINE", '[', 0, 0},""", """{"swim", 0, 0},""")
+    build_flags_module(server, "many", many=40)
+
+    def start(*modules):
+        write_file(server.config, config + "".join(f"module {name}\n" for name in modules))
+        server.start()
+        return god(server)
+
+    def stop(client):
+        """Stop as an administrator does"""
+        client.send("@shutdown")
+        wait_for(lambda: server.process.poll() is not None)
+        server.kill()
+
+    client = start("glow", "sql")
+    found = client.run("exglow")
+    checks.check("names", all(text in found for text in ("glow: 0 0", "GLOW yes", "SECRET yes", "DARK no", "small no", "OTHER no", "fly yes", "builder no", "comm_all no", "Big no")), found)
+    checks.check("reasons in the log", "flag DARK refused: this name is already used" in all_logs(server) and "power Big refused: its name is not valid" in all_logs(server))
+
+    # As those of the server
+    for command in ("@pcreate Joe=Same12-pass", "@create Lamp", "@create Plain", "@set Lamp=glow", "@set Lamp=secret", "@set Lamp=ansi", "@power Lamp=fly", "@power *Joe=fly", "@power *Joe=comm_all", "@power *Joe=use_sql", "@power *Joe=builder"):
+        client.run(command)
+
+    def state(player=client):
+        return player.run("think <[hasflag(Lamp,glow)][hasflag(Lamp,secret)][haspower(Lamp,fly)][haspower(*Joe,fly)][haspower(*Joe,comm_all)][haspower(*Joe,use_sql)][haspower(*Joe,use_module)][haspower(*Joe,builder)]>")
+
+    checks.check("functions", "<11111111>" in state() and "<000>" in client.run("think <[hasflag(Plain,glow)][haspower(Plain,fly)][hasflag(Lamp,shine)]>"), state())
+    number = re.search(r"#(\d+)", client.run("think <[num(Lamp)]>")).group(1)
+    checks.check("letters", f"Lamp(#{number}X()" in client.run("look Lamp") + client.run("examine Lamp") and "<X(>" in client.run("think <[flags(Lamp)]>"), client.run("think <[flags(Lamp)]>"))
+    checks.check("andflags(), orflags()", "<1010>" in client.run(r"think <[andflags(Lamp,X\()][andflags(Lamp,D\()][orflags(Lamp,D\()][orflags(Plain,\()]>"), client.run(r"think <[andflags(Lamp,X\()][andflags(Lamp,D\()][orflags(Lamp,D\()][orflags(Plain,\()]>"))
+    checks.check("examine", "ANSI GLOW SECRET" in client.run("examine Lamp") and "Powers: fly" in client.run("examine Lamp") and "Powers: builder comm_all use_sql fly" in client.run("examine *Joe"), client.run("examine *Joe"))
+    found = client.run("@decompile Lamp")
+    checks.check("@decompile", "@set Lamp=GLOW" in found and "@set Lamp=SECRET" in found and "@power Lamp=fly" in found, found)
+    found = client.run("@list flags") + client.run("@list powers")
+    checks.check("@list", " GLOW(() SECRET" in found and " fly" in found and "PLAYER_MAILS(`)" in found, found)
+    checks.check("@search", "Lamp" in client.run("@search flags=(") and "Plain" not in client.run("@search flags=(") and "Joe" in client.run("@search power=fly") and "Plain" not in client.run("@search power=fly"))
+    checks.check("clear", "<0>" in client.run("@set Plain=glow") + client.run("@set Plain=!glow") + client.run("think <[hasflag(Plain,glow)]>"))
+    joe = Client(server)
+    joe.run("connect Joe Same12-pass")
+    joe.run("@create Mine")
+    checks.check("who can set them", "<100>" in joe.run("@set Mine=glow") + joe.run("@set Mine=secret") + joe.run("@power Mine=fly") + joe.run("think <[hasflag(Mine,glow)][hasflag(Mine,secret)][haspower(Mine,fly)]>"))
+    checks.check("who can see them", "SECRET" not in joe.run("@list flags") and "SECRET" in client.run("@list flags"))
+
+    # Copies, and what a new owner does not get
+    client.run("@admin stripped_flags=wizard glow")
+    client.run("@clone Lamp=Copy")
+    checks.check("@clone", "<010>" in client.run("think <[hasflag(Copy,glow)][hasflag(Copy,secret)][haspower(Copy,fly)]>"), client.run("examine Copy"))
+    client.run("@clone/nostrip Lamp=Whole")
+    checks.check("@clone/nostrip", "<11>" in client.run("think <[hasflag(Whole,glow)][hasflag(Whole,secret)]>"))
+    client.run("@power Whole=fly")
+    client.run("get Whole")
+    found = client.run("@chown Whole=*Joe")
+    checks.check("@chown", "<010>" in client.run("think <[hasflag(Whole,glow)][hasflag(Whole,secret)][haspower(Whole,fly)]>"), found + client.run("examine Whole"))
+    client.run("@admin thing_flags=glow")
+    client.run("@create New")
+    checks.check("flags of a new object", "<1>" in client.run("think <[hasflag(New,glow)]>"))
+    client.run("@admin thing_flags=ansi")
+
+    # A number that another object takes
+    client.run("@set New=secret")
+    client.run("@power New=fly")
+    old = re.search(r"<#(\d+)>", client.run("think <[num(New)]>")).group(1)
+    client.run("@destroy/instant New")
+    client.run("@dbck")
+    client.run("@create Next")
+    checks.check("destroyed object", f"<#{old} 000>" in client.run("think <[num(Next)] [hasflag(Next,glow)][hasflag(Next,secret)][haspower(Next,fly)]>"), client.run("think <[num(Next)]>"))
+
+    # They stay after a restart, a crash and a stop
+    client.send("@restart")
+    client.read_until(b"Restart finished.")
+    checks.check("@restart", "<11111111>" in state(client), state(client))
+    client.run("@power Plain=fly")
+    time.sleep(2.5)
+    os.kill(server.pid(), signal.SIGKILL)
+    joe.close()
+    server.kill()
+    client = start("first", "glow", "sql")
+    checks.check("killed, and another module first", "<11111111>" in state(client) and "<010>" in client.run("think <[hasflag(Lamp,shine)][haspower(Plain,fly)][haspower(*Joe,swim)]>"), state(client) + client.run("examine Plain") + all_logs(server)[-1500:])
+    client.run("@set Plain=shine")
+    client.run("@power Plain=swim")
+    client.run("@mail me=Hello")
+    writing = client.run("think <[hasflag(me,player_mails)]>")
+    client.run("--")
+    checks.check("PLAYER_MAILS", "<1>" in writing and "<0>" in client.run("think <[hasflag(me,player_mails)]>"), writing)
+    stop(client)
+
+    # Without the module
+    client = start("first")
+    found = client.run("examine Lamp") + client.run("examine *Joe") + client.run("@list flags") + client.run("@list powers") + client.run("@decompile Lamp")
+    checks.check("not shown without the module", "GLOW" not in found and "fly" not in found and "use_sql" not in found and "<00001001>" in state(client), found + state(client))
+    checks.check("nor set", "I don't understand that flag" in client.run("@set Plain=glow") and "I don't understand that power" in client.run("@power Plain=use_sql"))
+    client.run("@set Lamp=shine")
+    flat = os.path.join(server.dir, "saved.flat")
+    stop(client)
+    result = subprocess.run(["./dbconvert", "-d", "db", "-q", "-g", "db/netmush.db"], cwd=server.dir, capture_output=True, timeout=TIMEOUT, check=False)
+    data = result.stdout
+    checks.check("flatfile", b" glow:GLOW" in data and b"powers builder comm_all use_sql glow:fly\n" in data and b" first:SHINE" in data, result.stderr[-300:] + b"".join(line + b"\n" for line in data.split(b"\n") if line.startswith(b"powers")))
+    write_file(flat, data.decode("latin-1"))
+    client = start("glow", "sql")
+    checks.check("module that comes back", "<11111111>" in state(client) and "<0>" in client.run("think <[hasflag(Plain,shine)]>"), state(client))
+    stop(client)
+
+    # The flatfiles
+    old = subprocess.run(["./dbconvert", "-d", "db", "-q", "-3", "-g", "db/netmush.db"], cwd=server.dir, capture_output=True, timeout=TIMEOUT, check=False).stdout
+
+    for name, text, wanted in (("this one", data, "<11111111>"), ("TinyMUSH 3", old, "<00001111>"),
+                               ("an older one", re.sub(rb" (glow|first):\w+", b"", data).replace(b" comm_all use_sql", b" comm_all use_module"), "<00001111>"),
+                               ("bits", re.sub(rb" (glow|first):\w+", b"", data).replace(b" comm_all use_sql", b" word1:0x80000 word2:0x10"), "<00001111>")):
+        # A file changed by hand has no checksum
+        text = re.sub(rb"(?m)^\+END .*\n", b"+END\n", text) if name in ("an older one", "bits") else text
+        for path in glob.glob(os.path.join(server.dir, "db", "netmush.db*")):
+            shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+        result = subprocess.run(["./dbconvert", "-d", "db", "-q", *(["-3"] if name == "TinyMUSH 3" else []), "db/netmush.db"], cwd=server.dir, input=text, capture_output=True, timeout=TIMEOUT, check=False)
+        client = start("first", "glow", "sql")
+        checks.check(f"import of {name}", wanted in state(client), f"{state(client)} {result.stderr[-300:]}")
+        stop(client)
+
+    # No more room, and a configuration that comes before the module
+    write_file(server.config, "power_access comm_all god\npower_alias channels comm_all\n" + config + "module many\n")
+    server.start()
+    client = god(server)
+    found = client.run("exmany")
+    checks.check("too many", "many: 1 0" in found and found.count(" yes") == 30 and "the modules have too many powers" in all_logs(server), found)
+    client.run("@set *Joe=wizard")
+    joe = Client(server)
+    joe.run("connect Joe Same12-pass")
+    checks.check("power_access before the module", "Permission denied" in joe.run(f"@power #{number}=comm_all") and "Set." in client.run("@power Plain=channels"), joe.run(f"@power #{number}=comm_all"))
 
 
 def test_frozen_slaves(new_server, checks):
@@ -11388,6 +11566,7 @@ TESTS = {
     "otherslaves": test_other_slaves,
     "frozenslaves": test_frozen_slaves,
     "moduleslave": test_module_slave,
+    "moduleflags": test_module_flags,
     "sql": test_sql,
     "sqlsoftcode": test_sql_softcode,
     "sqlpgsql": test_sql_pgsql,

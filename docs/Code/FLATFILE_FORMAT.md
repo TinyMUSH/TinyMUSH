@@ -64,7 +64,7 @@ end
 - They are in the order of their numbers. A destroyed object is not in the file.
 - `type` and `name` are required, and come before the attributes. The other fields can be in any order. Without them, a number is -1, the money is 0, the owner is #1, and a date is the present time. An unknown field is refused.
 - `type` is `room`, `thing`, `exit`, `player`, `zone` or `garbage`.
-- `flags` and `powers` have the names of `@list flags` and `@list powers`. A marker is always `MARKER0` to `MARKER9`, even if the game gave it another name. A bit without a name is written `word2:0x40`.
+- `flags` and `powers` have the names of `@list flags` and `@list powers`. A marker is always `MARKER0` to `MARKER9`, even if the game gave it another name. A flag or a power of a module has the name of the module before it, as `mymodule:FLY`, except those that existed before v4.0.0.1311: `PLAYER_MAILS`, `comm_all` and `use_sql`. The module does not need to be loaded. A bit without a name is written `word2:0x40`.
 - A date is in UTC, or a number of seconds since 1970.
 
 ## Attributes

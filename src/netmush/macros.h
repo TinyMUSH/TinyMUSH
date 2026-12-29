@@ -123,6 +123,10 @@
 #define Flags3(t) db[t].flags3
 #define Powers(t) db[t].powers
 #define Powers2(t) db[t].powers2
+#define Module_flags(t) db[t].module_flags
+#define Module_powers(t) db[t].module_powers
+#define Has_module_flag(t, f) ((Module_flags(t) & (f).bit) != 0)   /*!< f: entry of the table of the module */
+#define Has_module_power(t, p) ((Module_powers(t) & (p).bit) != 0) /*!< p: entry of the table of the module */
 #define NameLen(t) db[t].name_length
 #define Home(t) db[t].link
 #define Dropto(t) db[t].location
@@ -401,7 +405,6 @@
 
 #define Gagged(x) ((Flags2(x) & GAGGED) != 0)
 #define Vacation(x) ((Flags2(x) & VACATION) != 0)
-#define Sending_Mail(x) ((Flags2(x) & PLAYER_MAILS) != 0)
 #define Key(x) ((Flags2(x) & KEY) != 0)
 #define Abode(x) (((Flags2(x) & ABODE) != 0) && Home_ok(x))
 #define Auditorium(x) ((Flags2(x) & AUDITORIUM) != 0)
@@ -762,7 +765,6 @@
 #define s_Search(c) s_Powers((c), Powers(c) | POW_SEARCH)
 #define s_Long_Fingers(c) s_Powers((c), Powers(c) | POW_LONGFINGERS)
 #define s_Prog(c) s_Powers((c), Powers(c) | POW_PROG)
-#define s_Comm_All(c) s_Powers((c), Powers(c) | POW_COMM_ALL)
 #define s_See_Queue(c) s_Powers((c), Powers(c) | POW_SEE_QUEUE)
 #define s_See_Hidden(c) s_Powers((c), Powers(c) | POW_SEE_HIDDEN)
 #define s_Can_Watch(c) s_Powers((c), Powers(c) | POW_WATCH)
@@ -792,7 +794,6 @@
 #define Can_Idle(c) (((Powers(c) & POW_IDLE) != 0) || Wizard(c))
 #define Search(c) (((Powers(c) & POW_SEARCH) != 0) || WizRoy(c))
 #define Long_Fingers(c) (((Powers(c) & POW_LONGFINGERS) != 0) || Wizard(c))
-#define Comm_All(c) (((Powers(c) & POW_COMM_ALL) != 0) || Wizard(c))
 #define See_Queue(c) (((Powers(c) & POW_SEE_QUEUE) != 0) || WizRoy(c))
 #define See_Hidden(c) (((Powers(c) & POW_SEE_HIDDEN) != 0) || WizRoy(c))
 #define Can_Watch(c) (((Powers(c) & POW_WATCH) != 0) || Wizard(c))
@@ -815,7 +816,7 @@
 #define LinkAnyHome(c) (((Powers2(c) & POW_LINKHOME) != 0) || Wizard(c))
 #define Open_Anywhere(c) ((Powers2(c) & POW_OPENANYLOC) != 0)
 #define Can_Cloak(c) ((Powers2(c) & POW_CLOAK) != 0)
-#define Can_Use_Module(c) ((Powers2(c) & POW_USE_MODULE) != 0)
+#define Can_Use_Module(c) can_use_sql(c)
 
 #define OK_To_Send(p, t) (!herekey || ((!Unreal(p) || ((key & MSG_SPEECH) && Check_Heard((t), (p))) || ((key & MSG_MOVE) && Check_Noticed((t), (p))) || ((key & MSG_PRESENCE) && Check_Known((t), (p)))) && (!Unreal(t) || ((key & MSG_SPEECH) && Check_Hears((p), (t))) || ((key & MSG_MOVE) && Check_Notices((p), (t))) || ((key & MSG_PRESENCE) && Check_Knows((p), (t))))))
 

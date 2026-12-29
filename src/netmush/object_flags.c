@@ -36,7 +36,7 @@ static int fh_any(dbref target, dbref player, FLAG flag, int fflags, int reset)
     /*
      * Never let God drop his own wizbit.
      */
-    if (God(target) && reset && (flag == WIZARD) && !(fflags & FLAG_WORD2) && !(fflags & FLAG_WORD3))
+    if (God(target) && reset && (flag == WIZARD) && !(fflags & (FLAG_WORD2 | FLAG_WORD3 | FLAG_MODULE)))
     {
         notify(player, "You cannot make God mortal.");
         return 0;
@@ -46,7 +46,11 @@ static int fh_any(dbref target, dbref player, FLAG flag, int fflags, int reset)
      * Otherwise we can go do it.
      */
 
-    if (fflags & FLAG_WORD3)
+    if (fflags & FLAG_MODULE)
+    {
+        s_Module_flags(target, reset ? (Module_flags(target) & ~flag) : (Module_flags(target) | flag));
+    }
+    else if (fflags & FLAG_WORD3)
     {
         if (reset)
         {
@@ -192,7 +196,11 @@ static int fh_privileged(dbref target, dbref player, FLAG flag, int fflags, int 
             return 0;
         }
 
-        if (fflags & FLAG_WORD3)
+        if (fflags & FLAG_MODULE)
+        {
+            has_it = (Module_flags(player) & flag) ? 1 : 0;
+        }
+        else if (fflags & FLAG_WORD3)
         {
             has_it = (Flags3(player) & flag) ? 1 : 0;
         }
@@ -420,7 +428,6 @@ FLAGENT gen_flags[] = {
     {"HAS_FORWARDLIST", HAS_FWDLIST, '&', FLAG_WORD2, CA_GOD | CA_NO_DECOMP, fh_god},
     {"HAS_LISTEN", HAS_LISTEN, '@', FLAG_WORD2, CA_GOD | CA_NO_DECOMP, fh_god},
     {"HAS_PROPDIR", HAS_PROPDIR, ',', FLAG_WORD3, CA_GOD | CA_NO_DECOMP, fh_god},
-    {"PLAYER_MAILS", PLAYER_MAILS, '`', FLAG_WORD2, CA_GOD | CA_NO_DECOMP, fh_god},
     {"HTML", HTML, '~', FLAG_WORD2, 0, fh_any},
     {"REDIR_OK", REDIR_OK, '>', FLAG_WORD3, 0, fh_any},
     {"HAS_REDIRECT", HAS_REDIRECT, '<', FLAG_WORD3, CA_GOD | CA_NO_DECOMP, fh_god},
@@ -452,6 +459,40 @@ OBJENT object_types[8] = {
 
 /* *INDENT-ON* */
 
+/** @brief Function that sets the flags of a module: set is CA_PUBLIC, CA_ADMIN, CA_WIZARD or CA_GOD */
+int (*flag_handler(int set))(dbref, dbref, int, int, int)
+{
+    return (set == CA_PUBLIC) ? fh_any : (set == CA_WIZARD) ? fh_wiz : (set == CA_ADMIN) ? fh_wizroy : fh_god;
+}
+
+/** @brief The next flag, those of the server first, then those of the modules that are loaded. NULL: the first one */
+FLAGENT *next_flag(const FLAGENT *fp)
+{
+    if (!fp)
+    {
+        return gen_flags;
+    }
+
+    if (!(fp->flagflag & FLAG_MODULE) && fp[1].flagname)
+    {
+        return (FLAGENT *)fp + 1;
+    }
+
+    return next_module_flag(fp);
+}
+
+/** @brief The word of an object where a flag is */
+static FLAG flag_word(dbref thing, const FLAGENT *fp)
+{
+    return (fp->flagflag & FLAG_MODULE) ? Module_flags(thing) : (fp->flagflag & FLAG_WORD3) ? Flags3(thing) : (fp->flagflag & FLAG_WORD2) ? Flags2(thing) : Flags(thing);
+}
+
+/** @brief The word of a set of flags where a flag is */
+FLAG *flagset_word(FLAGSET *fset, const FLAGENT *fp)
+{
+    return (fp->flagflag & FLAG_MODULE) ? &fset->module : (fp->flagflag & FLAG_WORD3) ? &fset->word3 : (fp->flagflag & FLAG_WORD2) ? &fset->word2 : &fset->word1;
+}
+
 /**
  * @brief Initialize flag hash tables.
  *
@@ -465,6 +506,8 @@ void init_flagtab(void)
     {
         hashadd((char *)fp->flagname, (int *)fp, &mushstate.flags_htab, 0);
     }
+
+    init_module_flags();
 }
 
 /**
@@ -479,7 +522,7 @@ void display_flagtab(dbref player)
     buf = XTEXT(LBUF_SIZE, "buf");
     XSTRCPY(buf, "Flags:");
 
-    for (fp = gen_flags; fp->flagname; fp++)
+    for (fp = next_flag(NULL); fp; fp = next_flag(fp))
     {
         if ((fp->listperm & CA_WIZARD) && !Wizard(player))
         {
@@ -490,7 +533,15 @@ void display_flagtab(dbref player)
         {
             continue;
         }
-        XSPRINTFCAT(buf, " %s(%c)", (char *)fp->flagname, fp->flaglett);
+
+        if (fp->flaglett)
+        {
+            XSPRINTFCAT(buf, " %s(%c)", (char *)fp->flagname, fp->flaglett);
+        }
+        else
+        {
+            XSPRINTFCAT(buf, " %s", (char *)fp->flagname);
+        }
     }
 
     notify(player, buf);
@@ -498,13 +549,12 @@ void display_flagtab(dbref player)
 }
 
 /**
- * @brief Search for a flag.
+ * @brief Search for a flag, also one of a module that is not loaded: the configuration can come before its module.
  *
- * @param thing
  * @param flagname
  * @return FLAGENT*
  */
-static FLAGENT *find_flag(dbref thing, char *flagname)
+static FLAGENT *lookup_flag(char *flagname)
 {
     char *cp;
     char tmpbuf[SBUF_SIZE];
@@ -523,6 +573,14 @@ static FLAGENT *find_flag(dbref thing, char *flagname)
     *cp = '\0';
 
     return (FLAGENT *)hashfind(tmpbuf, &mushstate.flags_htab);
+}
+
+/** @brief Search for a flag that exists now: not one of a module that is not loaded */
+static FLAGENT *find_flag(char *flagname)
+{
+    FLAGENT *fp = lookup_flag(flagname);
+
+    return (fp && module_flag_is_loaded(fp)) ? fp : NULL;
 }
 
 /**
@@ -572,7 +630,7 @@ void flag_set(dbref target, dbref player, char *flag, int key)
         return;
     }
 
-    fp = find_flag(target, flag);
+    fp = find_flag(flag);
 
     if (fp == NULL)
     {
@@ -620,20 +678,9 @@ char *decode_flags(dbref player, FLAGSET flagset)
     /* A flag set has no type: the caller writes its letter */
     buf = XTEXT(MBUF_SIZE, "bp");
 
-    for (fp = gen_flags; fp->flagname; fp++)
+    for (fp = next_flag(NULL); fp; fp = next_flag(fp))
     {
-        if (fp->flagflag & FLAG_WORD3)
-        {
-            fv = flagset.word3;
-        }
-        else if (fp->flagflag & FLAG_WORD2)
-        {
-            fv = flagset.word2;
-        }
-        else
-        {
-            fv = flagset.word1;
-        }
+        fv = *flagset_word(&flagset, fp);
 
         if (fv & fp->flagvalue)
         {
@@ -647,7 +694,10 @@ char *decode_flags(dbref player, FLAGSET flagset)
                 continue;
             }
 
-            XSTRCCAT(buf, fp->flaglett);
+            if (fp->flaglett)
+            {
+                XSTRCCAT(buf, fp->flaglett);
+            }
         }
     }
 
@@ -668,7 +718,7 @@ char *unparse_flags(dbref player, dbref thing)
     char *buf, *bp;
     FLAGENT *fp;
     int flagtype;
-    FLAG fv, flagword, flag2word, flag3word;
+    FLAG fv;
 
     if (!Good_obj(player) || !Good_obj(thing))
     {
@@ -677,30 +727,16 @@ char *unparse_flags(dbref player, dbref thing)
 
     buf = XTEXT(MBUF_SIZE, "s");
 
-    flagword = Flags(thing);
-    flag2word = Flags2(thing);
-    flag3word = Flags3(thing);
-    flagtype = (flagword & TYPE_MASK);
+    flagtype = Typeof(thing);
 
     if (object_types[flagtype].lett != ' ')
     {
         XSTRCCAT(buf, object_types[flagtype].lett);
     }
 
-    for (fp = gen_flags; fp->flagname; fp++)
+    for (fp = next_flag(NULL); fp; fp = next_flag(fp))
     {
-        if (fp->flagflag & FLAG_WORD3)
-        {
-            fv = flag3word;
-        }
-        else if (fp->flagflag & FLAG_WORD2)
-        {
-            fv = flag2word;
-        }
-        else
-        {
-            fv = flagword;
-        }
+        fv = flag_word(thing, fp);
 
         if (fv & fp->flagvalue)
         {
@@ -734,7 +770,10 @@ char *unparse_flags(dbref player, dbref thing)
                 XSTRCCAT(buf, mushconf.flag_sep[0]);
             }
 
-            XSTRCCAT(buf, fp->flaglett);
+            if (fp->flaglett)
+            {
+                XSTRCCAT(buf, fp->flaglett);
+            }
         }
     }
 
@@ -756,7 +795,7 @@ int has_flag(dbref player, dbref it, char *flagname)
 {
     FLAGENT *fp;
     FLAG fv;
-    fp = find_flag(it, flagname);
+    fp = find_flag(flagname);
 
     if (fp == NULL)
     {
@@ -783,18 +822,7 @@ int has_flag(dbref player, dbref it, char *flagname)
         return 0;
     }
 
-    if (fp->flagflag & FLAG_WORD3)
-    {
-        fv = Flags3(it);
-    }
-    else if (fp->flagflag & FLAG_WORD2)
-    {
-        fv = Flags2(it);
-    }
-    else
-    {
-        fv = Flags(it);
-    }
+    fv = flag_word(it, fp);
 
     if (fv & fp->flagvalue)
     {
@@ -851,20 +879,9 @@ char *flag_description(dbref player, dbref target)
 
     if (object_types[otype].perm == CA_PUBLIC)
     {
-        for (fp = gen_flags; fp->flagname; fp++)
+        for (fp = next_flag(NULL); fp; fp = next_flag(fp))
         {
-            if (fp->flagflag & FLAG_WORD3)
-            {
-                fv = Flags3(target);
-            }
-            else if (fp->flagflag & FLAG_WORD2)
-            {
-                fv = Flags2(target);
-            }
-            else
-            {
-                fv = Flags(target);
-            }
+            fv = flag_word(target, fp);
 
             if (fv & fp->flagvalue)
             {
@@ -1019,7 +1036,7 @@ static FLAGENT *letter_to_flag(char this_letter)
 {
     FLAGENT *fp;
 
-    for (fp = gen_flags; fp->flagname; fp++)
+    for (fp = next_flag(NULL); fp; fp = next_flag(fp))
     {
         if (fp->flaglett == this_letter)
         {
@@ -1052,7 +1069,7 @@ int cf_flag_access(int *vp, char *str, long extra, dbref player, char *cmd)
         return -1;
     }
 
-    if ((fp = find_flag(GOD, fstr)) == NULL)
+    if ((fp = lookup_flag(fstr)) == NULL)
     {
         cf_log(player, "CNF", "NFND", cmd, "%s %s not found", "No such flag", fstr);
         return -1;
@@ -1097,6 +1114,8 @@ int cf_flag_access(int *vp, char *str, long extra, dbref player, char *cmd)
         cf_log(player, "CNF", "NFND", cmd, "%s %s not found", "Flag access", permstr);
         return -1;
     }
+
+    module_flag_has_access(fp);
 
     return 0;
 }
@@ -1206,9 +1225,10 @@ int convert_flags(dbref player, char *flaglist, FLAGSET *fset, FLAG *p_type)
 {
     int i, handled;
     char *s;
-    FLAG flag1mask, flag2mask, flag3mask, type;
+    FLAG type;
     FLAGENT *fp;
-    flag1mask = flag2mask = flag3mask = 0;
+
+    *fset = (FLAGSET){0};
     type = NOTYPE;
 
     for (s = flaglist; *s; s++)
@@ -1243,23 +1263,11 @@ int convert_flags(dbref player, char *flaglist, FLAGSET *fset, FLAG *p_type)
             continue;
         }
 
-        for (fp = gen_flags; (fp->flagname) && !handled; fp++)
+        for (fp = next_flag(NULL); fp && !handled; fp = next_flag(fp))
         {
             if ((fp->flaglett == *s) && !(((fp->listperm & CA_WIZARD) && !Wizard(player)) || ((fp->listperm & CA_GOD) && !God(player))))
             {
-                if (fp->flagflag & FLAG_WORD3)
-                {
-                    flag3mask |= fp->flagvalue;
-                }
-                else if (fp->flagflag & FLAG_WORD2)
-                {
-                    flag2mask |= fp->flagvalue;
-                }
-                else
-                {
-                    flag1mask |= fp->flagvalue;
-                }
-
+                *flagset_word(fset, fp) |= fp->flagvalue;
                 handled = 1;
             }
         }
@@ -1272,12 +1280,9 @@ int convert_flags(dbref player, char *flaglist, FLAGSET *fset, FLAG *p_type)
     }
 
     /**
-     * return flags to search for and type
+     * return the type to search for
      */
 
-    (*fset).word1 = flag1mask;
-    (*fset).word2 = flag2mask;
-    (*fset).word3 = flag3mask;
     *p_type = type;
     return 1;
 }
@@ -1291,17 +1296,12 @@ int convert_flags(dbref player, char *flaglist, FLAGSET *fset, FLAG *p_type)
  */
 void decompile_flags(dbref player, dbref thing, char *thingname)
 {
-    FLAG f1, f2, f3;
     FLAGENT *fp;
     char *s;
     /*
      * Report generic flags
      */
-    f1 = Flags(thing);
-    f2 = Flags2(thing);
-    f3 = Flags3(thing);
-
-    for (fp = gen_flags; fp->flagname; fp++)
+    for (fp = next_flag(NULL); fp; fp = next_flag(fp))
     {
         /**
          * Skip if we shouldn't decompile this flag
@@ -1317,26 +1317,9 @@ void decompile_flags(dbref player, dbref thing, char *thingname)
          *
          */
 
-        if (fp->flagflag & FLAG_WORD3)
+        if (!(flag_word(thing, fp) & fp->flagvalue))
         {
-            if (!(f3 & fp->flagvalue))
-            {
-                continue;
-            }
-        }
-        else if (fp->flagflag & FLAG_WORD2)
-        {
-            if (!(f2 & fp->flagvalue))
-            {
-                continue;
-            }
-        }
-        else
-        {
-            if (!(f1 & fp->flagvalue))
-            {
-                continue;
-            }
+            continue;
         }
 
         /**

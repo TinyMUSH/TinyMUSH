@@ -2260,6 +2260,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   The access permissions on user-defined flags default to "god".
  
+  A module can have its own flags and powers. Put the line 'module' of this
+  module before the lines that name them.
+ 
 & forbid_site
   Config parameter: forbid_site <site notation>
  

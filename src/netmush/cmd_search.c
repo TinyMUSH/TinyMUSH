@@ -478,6 +478,11 @@ void search_perform(dbref player, dbref cause, SEARCH *parm)
 			continue;
 		}
 
+		if ((Module_flags(thing) & parm->s_fset.module) != parm->s_fset.module || (Module_powers(thing) & parm->s_pset.module) != parm->s_pset.module)
+		{
+			continue;
+		}
+
 		/*
 		 * Check for matching power
 		 */
