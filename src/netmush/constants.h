@@ -661,6 +661,7 @@
 #define PASS_MINE 2             /*!< oldpass=newpass */
 #define PCRE_PLAYER 1           /*!< create new player */
 #define PCRE_ROBOT 2            /*!< create robot player */
+#define PCRE_AGENT 4            /*!< create the character of an AI */
 #define PEMIT_PEMIT 1           /*!< emit to named player */
 #define PEMIT_OEMIT 2           /*!< emit to all in current room except named */
 #define PEMIT_WHISPER 3         /*!< whisper to player in current room */
@@ -979,7 +980,7 @@
 #define COLOR256 0x00000200      /*!< Player support XTERM 256 colors */
 #define COLOR24BIT 0x00000400    /*!< Player support XTERM 24 bit colors */
 #define OPEN_OK 0x00000800       /*!< anybody can open exits in this room */
-#define FLAG_RES04 0x00001000
+#define AI_AGENT 0x00001000      /*!< Character of an AI: only the module agent brings it in, and it is never a wizard */
 #define FLAG_RES05 0x00002000
 #define FLAG_RES06 0x00004000
 #define FLAG_RES07 0x00008000

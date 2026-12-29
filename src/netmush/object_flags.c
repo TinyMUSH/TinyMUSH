@@ -127,6 +127,29 @@ static int fh_wiz(dbref target, dbref player, FLAG flag, int fflags, int reset)
     return (fh_any(target, player, flag, fflags, reset));
 }
 
+/** @brief WIZARD, for GOD, and ROYALTY, for the wizards. An AI has neither: what players write could mislead it */
+static int fh_powerful(dbref target, dbref player, FLAG flag, int fflags, int reset)
+{
+    if (Agent(target) && !reset)
+    {
+        notify(player, "The character of an AI cannot be a wizard or a royalty.");
+        return 0;
+    }
+
+    return (flag == WIZARD) ? fh_god(target, player, flag, fflags, reset) : fh_wiz(target, player, flag, fflags, reset);
+}
+
+/** @brief Only GOD makes an AI agent of a player, or the opposite. A guest and a powerful player cannot be one */
+static int fh_agent(dbref target, dbref player, FLAG flag, int fflags, int reset)
+{
+    if (!isPlayer(target) || (!reset && (God(target) || WizRoy(target) || Guest(target))))
+    {
+        return 0;
+    }
+
+    return fh_god(target, player, flag, fflags, reset);
+}
+
 /**
  * @brief Only WIZARDS, ROYALTY, (or GOD) may set or clear the bit
  *
@@ -386,10 +409,10 @@ FLAGENT gen_flags[] = {
     {"TRACE", TRACE, 'T', FLAG_WORD1, 0, fh_any},
     {"UNFINDABLE", UNFINDABLE, 'U', FLAG_WORD2, 0, fh_any},
     {"VISUAL", VISUAL, 'V', FLAG_WORD1, 0, fh_any},
-    {"WIZARD", WIZARD, 'W', FLAG_WORD1, 0, fh_god},
+    {"WIZARD", WIZARD, 'W', FLAG_WORD1, 0, fh_powerful},
     {"ANSI", ANSI, 'X', FLAG_WORD2, 0, fh_any},
     {"PARENT_OK", PARENT_OK, 'Y', FLAG_WORD2, 0, fh_any},
-    {"ROYALTY", ROYALTY, 'Z', FLAG_WORD1, 0, fh_wiz},
+    {"ROYALTY", ROYALTY, 'Z', FLAG_WORD1, 0, fh_powerful},
     {"AUDIBLE", HEARTHRU, 'a', FLAG_WORD1, 0, fh_hear_bit},
     {"BOUNCE", BOUNCE, 'b', FLAG_WORD2, 0, fh_any},
     {"CONNECTED", CONNECTED, 'c', FLAG_WORD2, CA_NO_DECOMP, fh_god},
@@ -446,6 +469,7 @@ FLAGENT gen_flags[] = {
     {"COLOR256", COLOR256, ':', FLAG_WORD3, 0, fh_any},
     {"COLOR24BIT", COLOR24BIT, ';', FLAG_WORD3, 0, fh_any},
     {"OPEN_OK", OPEN_OK, '%', FLAG_WORD3, 0, fh_any},
+    {"AGENT", AI_AGENT, 0, FLAG_WORD3, CA_NO_DECOMP, fh_agent},
     {NULL, 0, ' ', 0, 0, NULL}};
 
 OBJENT object_types[8] = {

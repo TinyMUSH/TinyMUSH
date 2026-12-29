@@ -33,6 +33,7 @@
 #define API_PROTOCOL 1                        /*!< Changes if old clients would fail */
 #define API_LINE_MAX (4 * LBUF_SIZE)          /*!< Longest request */
 #define API_ID_MAX 64                         /*!< Longest id */
+#define API_MODEL_MAX 200                     /*!< Longest model of an AI, in bytes */
 #define API_INPUT_MAX (1024 * 1024)           /*!< Requests that wait for the previous ones */
 #define API_OUTPUT_MAX (1024 * 1024)          /*!< Longest output of a command */
 #define API_EVENT_MAX (2 * LBUF_SIZE)         /*!< Longest line in an event */
@@ -61,6 +62,7 @@ typedef struct api_session
     bool running;            /*!< The output is the one of the command */
     bool truncated;          /*!< The command has too much output */
     bool logged_in;          /*!< To notice a logout */
+    char *ai;                /*!< Model of the AI that plays, told by the last login. NULL if it is not an AI */
 } API_SESSION;
 
 /* ---------------------------------------------------------------------------
@@ -252,7 +254,7 @@ static void _api_command(DESC *d, API_SESSION *s, const JSON_OBJECT *request)
 static void _api_login(DESC *d, API_SESSION *s, const JSON_OBJECT *request, bool create)
 {
     const char *refusal = create ? "create_failed" : "login_failed";
-    const JSON_FIELD *name = NULL, *password = NULL;
+    const JSON_FIELD *name = NULL, *password = NULL, *ai = json_find(request, "ai");
     char *command = NULL;
 
     if (d->flags & DS_CONNECTED)
@@ -277,9 +279,23 @@ static void _api_login(DESC *d, API_SESSION *s, const JSON_OBJECT *request, bool
         return;
     }
 
+    if (ai && create)
+    {
+        _api_error(d, s->id, refusal, "Only a wizard can create the character of an AI, with @pcreate/agent.");
+        return;
+    }
+
+    if (ai && (ai->type != JSON_STRING || strspn(ai->value, " ") == ai->len || ai->len > API_MODEL_MAX || !api_is_plain(ai, "")))
+    {
+        _api_error(d, s->id, "invalid_field", "The field 'ai' must be the name of a model, such as \"Claude Opus 5.6\", in one line of 200 bytes at most.");
+        return;
+    }
+
     command = XASPRINTF("command", mushconf.name_spaces ? "%s \"%s\" %s" : "%s %s %s", create ? "create" : "connect", name->value, password->value);
     session_command(d, command);
     XFREE(command);
+    XFREE(s->ai);
+    s->ai = ai ? XSTRDUP(ai->value, "ai") : NULL;
     s->refusal = refusal;
     s->wait = WAIT_LOGIN;
 }
@@ -848,6 +864,7 @@ static void _api_closed(DESC *d, int reason)
     json_add_string(&message, name, strlen(name));
     _api_send(d, &message);
 
+    XFREE(s->ai);
     text_free(&s->input);
     text_free(&s->output);
     text_free(&s->event);
@@ -869,6 +886,12 @@ const SESSION_HANDLER api_handler = {
     .data = _api_data_event,
     .closed = _api_closed,
 };
+
+/** @brief Model of the AI that plays, or NULL if the program of this session did not tell that it is one. Only for the sessions of the API */
+const char *api_ai_model(const DESC *d)
+{
+    return d->session_data ? ((const API_SESSION *)d->session_data)->ai : NULL;
+}
 
 /* The slave netmush-api carries them: it gives the messages of its clients as lines */
 SESSION_HANDLER api_network_handler = {

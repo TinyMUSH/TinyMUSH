@@ -125,6 +125,7 @@ Both sides send JSON objects encoded in UTF-8: one by message of WebSocket, or o
 | Request | Effect |
 |---------|--------|
 | `{"id":1,"op":"login","name":"Joe","password":"..."}` | Log in. A name such as `#12` works too. |
+| `{"id":1,"op":"login","name":"Robot","password":"...","ai":"Claude Opus 5.6"}` | The same, for an AI, which gives its model: with the [agent module](../src/modules/agent/README.md#characters-of-the-ai) only |
 | `{"id":2,"op":"command","text":"look"}` | Run a command |
 | `{"id":5,"op":"eval","text":"[name(here)]"}` | Evaluate a text, like `think` |
 | `{"id":6,"op":"get","object":"me","attribute":"NOTE"}` | Read an attribute |

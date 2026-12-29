@@ -265,6 +265,10 @@ static NAMETAB open_sw[] = {
     {(char *)"location", 1, CA_PUBLIC, OPEN_LOCATION},
     {NULL, 0, 0, 0}};
 
+static NAMETAB pcreate_sw[] = {
+    {(char *)"agent", 1, CA_PUBLIC, PCRE_AGENT},
+    {NULL, 0, 0, 0}};
+
 static NAMETAB pemit_sw[] = {
     {(char *)"contents", 1, CA_PUBLIC, PEMIT_CONTENTS | SW_MULTIPLE},
     {(char *)"object", 1, CA_PUBLIC, 0},
@@ -695,7 +699,7 @@ CMDENT command_table[] = {
     {(char *)"@open", open_sw, CA_NO_SLAVE | CA_GBL_BUILD | CA_CONTENTS | CA_NO_GUEST, 0, CS_TWO_ARG | CS_ARGV | CS_INTERP, NULL, NULL, NULL, {create_do_open}},
     {(char *)"@parent", NULL, CA_NO_SLAVE | CA_GBL_BUILD | CA_NO_GUEST, 0, CS_TWO_ARG | CS_FUNCTION, NULL, NULL, NULL, {create_do_parent}},
     {(char *)"@password", NULL, CA_NO_GUEST, PASS_MINE, CS_TWO_ARG, NULL, NULL, NULL, {do_password}},
-    {(char *)"@pcreate", NULL, CA_WIZARD | CA_GBL_BUILD, PCRE_PLAYER, CS_TWO_ARG, NULL, NULL, NULL, {create_do_pcreate}},
+    {(char *)"@pcreate", pcreate_sw, CA_WIZARD | CA_GBL_BUILD, PCRE_PLAYER, CS_TWO_ARG, NULL, NULL, NULL, {create_do_pcreate}},
     {(char *)"@pemit", pemit_sw, CA_NO_GUEST | CA_NO_SLAVE, PEMIT_PEMIT, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_pemit}},
     {(char *)"@npemit", pemit_sw, CA_NO_GUEST | CA_NO_SLAVE, PEMIT_PEMIT, CS_TWO_ARG | CS_UNPARSE | CS_NOSQUISH, NULL, NULL, NULL, {do_pemit}},
     {(char *)"@poor", NULL, CA_GOD, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_poor}},

@@ -98,14 +98,16 @@ static const struct
 {
 	const char *name;
 	int type;
+	FLAG flags; /*!< Third word of the flags that they have */
 } search_types[] = {
-	{"rooms", TYPE_ROOM},
-	{"exits", TYPE_EXIT},
-	{"objects", TYPE_THING},
-	{"things", TYPE_THING},
-	{"garbage", TYPE_GARBAGE},
-	{"players", TYPE_PLAYER},
-	{NULL, NOTYPE}};
+	{"rooms", TYPE_ROOM, 0},
+	{"exits", TYPE_EXIT, 0},
+	{"objects", TYPE_THING, 0},
+	{"things", TYPE_THING, 0},
+	{"garbage", TYPE_GARBAGE, 0},
+	{"players", TYPE_PLAYER, 0},
+	{"agents", TYPE_PLAYER, AI_AGENT},
+	{NULL, NOTYPE, 0}};
 
 /**
  * @brief Cut `[<player>] [<class>=<restriction>...]` in three parts.
@@ -206,6 +208,7 @@ static bool _search_type(dbref player, char *name, SEARCH *parm)
 		if (string_prefix(search_types[i].name, name))
 		{
 			parm->s_rst_type = search_types[i].type;
+			parm->s_fset.word3 |= search_types[i].flags;
 			return true;
 		}
 	}

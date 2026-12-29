@@ -10,6 +10,10 @@
  *
  * The module listens on a Unix socket that only the account of the server can
  * open. net_api.c of the server does the rest. See README.md for the protocol.
+ *
+ * An AI only plays the characters made with @pcreate/agent, which come in here and
+ * nowhere else. It tells its model when it logs in, and the module writes it in the
+ * attribute AI_MODEL, which everybody can see.
  */
 
 #include "config.h"
@@ -27,6 +31,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+#define AGENT_MODEL "AI_MODEL"   /*!< Attribute with the model of the AI, as it told it */
 #define AGENT_SOCKET_END ".sock" /*!< End of the name of the socket */
 
 MODVER mod_agent_version = {
@@ -42,12 +47,14 @@ struct mod_agent_confstorage
 {
     char *socket;     /*!< Path of the socket, from the game directory */
     int max_sessions; /*!< Sessions open at the same time */
+    char *ai_notice;  /*!< Shown to who looks at the character of an AI, nothing if empty */
 } mod_agent_config;
 
 /* The names with api are those of the module before v4.0.0.1328: the configurations of the games have them */
 CONF mod_agent_conftable[] = {
     {(char *)"agent_socket", cf_string, CA_STATIC, CA_GOD, (int *)&mod_agent_config.socket, MBUF_SIZE},
     {(char *)"agent_max_sessions", cf_int, CA_GOD, CA_WIZARD, &mod_agent_config.max_sessions, 0},
+    {(char *)"agent_ai_notice", cf_string, CA_GOD, CA_PUBLIC, (int *)&mod_agent_config.ai_notice, MBUF_SIZE},
     {(char *)"api_socket", cf_string, CA_STATIC, CA_GOD, (int *)&mod_agent_config.socket, MBUF_SIZE},
     {(char *)"api_max_sessions", cf_int, CA_GOD, CA_WIZARD, &mod_agent_config.max_sessions, 0},
     {NULL, NULL, 0, 0, NULL, 0}};
@@ -61,6 +68,44 @@ static void agent_closed(DESC *d, int reason)
 {
     api_handler.closed(d, reason);
     sessions--;
+}
+
+/** @brief Number of the attribute with the model */
+static int agent_attribute(void)
+{
+    char name[] = AGENT_MODEL; /* The server writes in it */
+
+    return mkattr(name);
+}
+
+/** @brief An AI plays the characters made for it, and nobody else plays them. Everybody can read its model, and its character cannot change it */
+static bool agent_accept_player(DESC *d, dbref player)
+{
+    const char *model = api_ai_model(d);
+
+    if (!model && !Agent(player))
+    {
+        return true;
+    }
+
+    if (!model)
+    {
+        queue_rawstring(d, NULL, "An AI plays this character: its program must give the model.\r\n");
+        return false;
+    }
+
+    /* The flags keep these two apart, but not a robot that inherits from its owner */
+    if (!Agent(player) || WizRoy(player))
+    {
+        queue_rawstring(d, NULL, "An AI can only play a character created with @pcreate/agent.\r\n");
+        return false;
+    }
+
+    char *text = XSTRDUP(model, "text");
+
+    atr_add(player, agent_attribute(), text, GOD, AF_VISUAL | AF_WIZARD | AF_PRIVATE | AF_NOPROG);
+    XFREE(text);
+    return true;
 }
 
 /** @brief A program connects to the socket */
@@ -101,6 +146,27 @@ void mod_agent_init(void)
     agent_handler = api_handler;
     agent_handler.name = "Agent";
     agent_handler.closed = agent_closed;
+    agent_handler.accept = agent_accept_player;
+    mod_agent_config.ai_notice = XSTRDUP("An AI plays this character.", "mod_agent_config.ai_notice");
+}
+
+/** @brief Tell who looks at a character that an AI plays it */
+int mod_agent_did_it(dbref player, dbref thing, dbref master __attribute__((unused)), int what __attribute__((unused)), const char *def __attribute__((unused)), int owhat __attribute__((unused)),
+                     const char *odef __attribute__((unused)), int awhat, int ctrl_flags __attribute__((unused)), char *args[] __attribute__((unused)), int nargs __attribute__((unused)), int msg_key __attribute__((unused)))
+{
+    if (awhat == A_ADESC && Agent(thing) && *mod_agent_config.ai_notice)
+    {
+        dbref owner = NOTHING;
+        int flags = 0, length = 0;
+        char *model = atr_get(thing, agent_attribute(), &owner, &flags, &length);
+        char *text = *model ? XASPRINTF("text", "%s Model: %s", mod_agent_config.ai_notice, model) : XSTRDUP(mod_agent_config.ai_notice, "text");
+
+        notify(player, text);
+        XFREE(text);
+        XFREE(model);
+    }
+
+    return 0;
 }
 
 /** @brief Called when the game is loaded, also after a restart */

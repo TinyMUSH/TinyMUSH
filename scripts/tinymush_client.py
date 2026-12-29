@@ -214,9 +214,9 @@ class TinyMUSH:
 
                 return message
 
-    def login(self, name, password):
-        """Log in as this player. Returns {"player": "#12", "name": ..., "output": [...]}."""
-        return self.request("login", name=name, password=password)
+    def login(self, name, password, ai=None):
+        """Log in as this player. Returns {"player": "#12", "name": ..., "output": [...]}. An AI must tell its model in ai."""
+        return self.request("login", name=name, password=password, **({"ai": ai} if ai else {}))
 
     def command(self, text, color=False):
         """Run a command, and return the lines of its output."""
@@ -269,13 +269,14 @@ def main():
     parser.add_argument("socket", help="socket of the game, such as game/netmush.sock, or its address, such as wss://your.game.address:6224")
     parser.add_argument("commands", nargs="*", help="commands to run (default: read them from the standard input)")
     parser.add_argument("--name", required=True, help="name of the player")
+    parser.add_argument("--ai", metavar="MODEL", help="an AI uses this program: its model, needed for a character made with @pcreate/agent")
     parser.add_argument("--wait", type=float, default=0, help="seconds to wait for events at the end (default: 0)")
     args = parser.parse_args()
     password = os.environ.get("TINYMUSH_PASSWORD") or getpass.getpass()
 
     try:
         with TinyMUSH(args.socket) as game:
-            game.login(args.name, password)
+            game.login(args.name, password, ai=args.ai)
 
             for command in args.commands or map(str.strip, sys.stdin):
                 for line in game.command(command):

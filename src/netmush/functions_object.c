@@ -772,6 +772,12 @@ void fun_hastype(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		XSAFEBOOL(buff, bufc, isThing(it));
 		break;
 
+	/* Also a PLAYER */
+	case 'a':
+	case 'A':
+		XSAFEBOOL(buff, bufc, Agent(it));
+		break;
+
 	default:
 		XSAFELBSTR("#-1 NO SUCH TYPE", buff, bufc);
 		break;
