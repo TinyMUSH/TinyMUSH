@@ -295,6 +295,43 @@ static bool _read_literal(JSON_READER *r)
     return false;
 }
 
+/** @brief Find the end of an object or an array */
+static bool _read_nested(JSON_READER *r)
+{
+    int depth = 0;
+    bool in_string = false;
+
+    for (; r->p < r->end; r->p++)
+    {
+        if (in_string)
+        {
+            if (*r->p == '\\' && r->end - r->p > 1)
+            {
+                r->p++;
+            }
+            else if (*r->p == '"')
+            {
+                in_string = false;
+            }
+        }
+        else if (*r->p == '"')
+        {
+            in_string = true;
+        }
+        else if (*r->p == '{' || *r->p == '[')
+        {
+            depth++;
+        }
+        else if ((*r->p == '}' || *r->p == ']') && --depth == 0)
+        {
+            r->p++;
+            return true;
+        }
+    }
+
+    return false;
+}
+
 static bool _read_value(JSON_READER *r, JSON_FIELD *field)
 {
     field->raw = r->p;
@@ -311,10 +348,11 @@ static bool _read_value(JSON_READER *r, JSON_FIELD *field)
     else
     {
         bool number = _is_digit(r) || (r->p < r->end && *r->p == '-');
+        bool nested = r->p < r->end && (*r->p == '{' || *r->p == '[');
 
-        field->type = number ? JSON_NUMBER : JSON_LITERAL;
+        field->type = number ? JSON_NUMBER : nested ? JSON_NESTED : JSON_LITERAL;
 
-        if (!(number ? _read_number(r) : _read_literal(r)))
+        if (!(number ? _read_number(r) : nested ? _read_nested(r) : _read_literal(r)))
         {
             return false;
         }

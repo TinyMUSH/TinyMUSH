@@ -74,7 +74,7 @@ extern int bsd_io_output_process(DESC *d);
 /* net_login.c */
 extern void welcome_user(DESC *d);
 extern void parse_connect(const char *msg, char *command, char *user, char *pass);
-extern void read_client_data(DESC *d, const char *data);
+extern bool read_client_data(DESC *d, const char *data);
 extern void read_login(DESC *d, const char *msg, char *command, char *user, char *pass);
 extern void announce_disconnect(dbref player, DESC *d, const char *reason);
 extern int boot_off(dbref player, char *message);
@@ -121,7 +121,7 @@ extern char *slave_file(const char *name);
 extern void slaves_save(FILE *f);
 extern void slaves_load(FILE *f);
 extern void slave_resume(DESC *d);
-extern void send_client_data(DESC *d, const char *data);
+extern void set_terminal(DESC *d, int colors, const char *name);
 extern bool slave_runs(int which);
 extern bool slave_send(int which, const char *name, const char *value);
 extern int slave_add(const MODULE_SLAVE *module);
@@ -147,7 +147,7 @@ enum
 
 /* net_api.c */
 extern const SESSION_HANDLER api_handler;
-extern const SESSION_HANDLER api_network_handler;
+extern SESSION_HANDLER api_network_handler; /*!< slaves_start() tells if it is encrypted */
 extern bool api_session_open(int fd, const char *addr, const SESSION_HANDLER *handler);
 extern bool api_session_open_from(int fd, const struct in6_addr *address, unsigned int port);
 

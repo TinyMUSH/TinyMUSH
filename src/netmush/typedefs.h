@@ -662,6 +662,7 @@ typedef struct session_handler
     const char *(*charset)(struct descriptor_data *d, const char *name);          /*!< Changes the character set, unless the name is empty. Returns its name, or NULL if it does not know it. NULL for UTF-8 only */
     void (*hide)(struct descriptor_data *d, bool hidden);                         /*!< Hides the next line typed, a password, or shows what is typed again. NULL if the protocol does not show it */
     void (*login)(struct descriptor_data *d, bool accepted);                      /*!< Answer to a name and a password that the protocol gave itself: it has no login screen before. NULL for the others */
+    void (*data)(struct descriptor_data *d, const char *data);                    /*!< Data for a client that accepts them (GMCP): a name, then a space and a JSON text, or nothing. NULL if the protocol has none */
     const char *encrypted;                                                        /*!< Nobody can read it on the network: the word of terminfo() for it, or NULL */
     bool terminal;                                                                /*!< Somebody reads it: it has the login screen, stays during a restart, and loses its oldest text if it is too slow */
 } SESSION_HANDLER;

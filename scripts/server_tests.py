@@ -84,6 +84,7 @@ Tests:
     api          the agent module and its Python client, hostile requests
     requests     operations of the agent module on attributes, objects and players
     networkrequests  the same through the public API
+    playerclient API for the clients of the players: login screen, guests, prompts, data
     publicapi    public API: HTTP, WebSocket, limits, addresses, TLS, restarts
     mcp          the MCP server for AI assistants
     sites        permit_site, forbid_site and the other site rules
@@ -3147,6 +3148,126 @@ class RawWebSocket:
 
     def close(self):
         self.sock.close()
+
+
+def test_player_client(new_server, checks):
+    """What the API gives to a client for players: login screen, creation, guests, prompts, screen, data."""
+    server = new_server("main", start=False)
+    network = os.path.exists(os.path.join(server.dir, "netmush-api"))
+    config = read_file(server.config) + f"\nmodule agent\ncommand_quota_max 100000\napi_port {server.port + API_PORT if network else 0}\n"
+    write_file(server.config, config)
+    path = server.start_api()
+    url = f"ws://127.0.0.1:{server.port + API_PORT}" if network else path
+    wizard = god(server)
+
+    def refused(client, code, op, **fields):
+        try:
+            found = client.request(op, **fields)
+        except ApiError as error:
+            found = error.code
+
+        checks.check(f"{op} {str(fields)[:60]}: {code}", found == code, str(found)[:200])
+
+    def data(client, timeout=1.5):
+        return [(event["name"], event.get("value")) for event in client.events(timeout) if event["event"] == "data"]
+
+    # The login screen
+    joe = TinyMUSH(url, TIMEOUT)
+    found = joe.request("welcome")
+    checks.check("login screen", "connect" in " ".join(found["output"]).lower() and found["create"] is True and found["guests"] is False, str(found))
+    refused(joe, "login_failed", "guest")
+    refused(joe, "create_failed", "create", name="Joe", password="")
+    refused(joe, "create_failed", "create", name="Joe x\ny", password="Same12-pass")
+    refused(joe, "create_failed", "create", name="here", password="Same12-pass")
+    refused(joe, "missing_field", "create", name="Joe")
+
+    # The client describes itself, before the login
+    joe.request("client", name="Test-1.0", width=132, height=50, colors="truecolor", screen_reader=True, data=True)
+    joe.request("data", name="Core.Hello", value={"client": "Test", "list": [1, {"a": "}\"]"}]})
+    found = joe.request("create", name="Joe", password="Same12-pass")
+    checks.check("create", found["name"] == "Joe" and found["player"].startswith("#") and found["output"], str(found))
+    checks.check("the client", joe.eval("[terminfo(me)] [width(me)] [height(me)]") == "Test-1.0 ansi xterm256 truecolor screenreader gmcp 132 50", joe.eval("[terminfo(me)] [width(me)] [height(me)]"))
+    joe.request("client", width=80, colors="none", screen_reader=False)
+    checks.check("only what it names", joe.eval("[terminfo(me)] [width(me)] [height(me)]") == "Test-1.0 gmcp 80 50", joe.eval("[terminfo(me)] [width(me)] [height(me)]"))
+
+    for fields in ({"name": "a b"}, {"name": "[x]"}, {"name": "x" * 41}, {"name": "a\0b"}, {"width": -1}, {"width": 1.5}, {"width": 10000}, {"width": "80"}, {"colors": "red"}, {"colors": 256}, {"data": 1},
+                   {"screen_reader": "true"}, {"data": None}):
+        refused(joe, "invalid_field", "client", **fields)
+
+    refused(joe, "invalid_json", "client", width=[80])
+    checks.check("a wrong field changes nothing", joe.eval("[terminfo(me)] [width(me)]") == "Test-1.0 gmcp 80")
+
+    for op, fields in (("welcome", {}), ("guest", {}), ("create", {"name": "Ann", "password": "Same12-pass"})):
+        refused(joe, "already_logged_in", op, **fields)
+
+    # Data both ways
+    joe.command("&ACLIENTDATA me=think got <%0> <%1>")
+    joe.request("data", name="Char.Ask", value={"what": ["hp", 1.5, None]})
+    joe.request("data", name="Char.Text", value="hello")
+    joe.request("data", name="Char.Nothing")
+    found = [event["text"] for event in joe.events(2) if event["event"] == "text"]
+    checks.check("data for the softcode", found == ['got <Char.Ask> <{"what": ["hp", 1.5, null]}>', 'got <Char.Text> <"hello">', "got <Char.Nothing> <>"], str(found))
+    refused(joe, "missing_field", "data", value=1)
+    refused(joe, "invalid_field", "data", name="a b", value=1)
+    refused(joe, "invalid_field", "data", name="", value=1)
+    refused(joe, "invalid_field", "data", name="Big", value="x" * 40000)
+    checks.check("nothing else", not [event for event in joe.events(0.5) if "got" in event.get("text", "")])
+
+    for text in ('{"id":1,"op":"data","name":"A","value":{"a":}}', '{"id":1,"op":"data","name":"A","value":[1}}', '{"id":1,"op":"data","name":"A","value":{"a":"\\x"}}',
+                 '{"id":1,"op":"data","name":"A","value":{1:2}}'):
+        joe.sock.sendall(text.encode() + b"\n")
+        found = joe._read(time.monotonic() + TIMEOUT)  # pylint: disable=protected-access
+        checks.check(f"wrong JSON {text[30:]}", found.get("error") in ("invalid_field", "invalid_json"), str(found))
+
+    checks.check("oob()", "sent 1" in wizard.run('think sent [oob(*Joe,Char.Vitals,json(object,hp,json(number,3)))]'))
+    wizard.run("think [oob(*Joe,Char.Empty)]")
+    found = data(joe)
+    checks.check("data for the client", found == [("Char.Vitals", {"hp": 3}), ("Char.Empty", None)], str(found))
+    joe.request("client", data=False)
+    checks.check("no longer wanted", "sent 0" in wizard.run("think sent [oob(*Joe,Char.Vitals,1)]") and data(joe, 0.5) == [])
+
+    # Prompts
+    wizard.run("&PROG me=@pemit %#=answer <%0>")
+    wizard.run("@program *Joe=me/PROG")
+    found = [event for event in joe.events(1) if event.get("prompt")]
+    checks.check("prompt in an event", [event["text"] for event in found] == ["> "], str(found))
+    found = joe.request("command", text="|think x")
+    checks.check("prompt in an answer", found["output"] == ["x", "> "] and found.get("prompt") is True, str(found))
+    found = joe.request("command", text="blue")
+    checks.check("no prompt", "prompt" not in found and "answer <blue>" in found["output"] + [event.get("text") for event in joe.events(1)], str(found))
+
+    # LOGOUT gives the login screen back
+    joe.command("LOGOUT")
+    checks.check("login screen after LOGOUT", joe.request("welcome")["ok"] and "create_failed" == refused_code(joe, "create", name="Joe", password="Same12-pass"))
+    checks.check("log in again", joe.login("Joe", "Same12-pass")["name"] == "Joe")
+
+    # The same on the socket of the agent module, with guests and a site where nobody can create a player
+    local = TinyMUSH(path, TIMEOUT)
+    checks.check("on the local socket", local.request("welcome")["create"] is True and local.request("create", name="Ann", password="Same12-pass")["name"] == "Ann")
+    wizard.run("@pcreate Guest=guest12-Pass")
+    guest = re.search(r"number #(\d+)", wizard.run("think number [num(*Guest)]")).group(1)
+    wizard.send("@shutdown")
+    wizard.close()
+    server.process.wait(TIMEOUT)
+    write_file(server.config, config + f"\nguest_char_num {guest}\nregister_site 127.0.0.1 255.255.255.255\n")
+    server.start_api()
+    client = TinyMUSH(url, TIMEOUT)
+    found = client.request("welcome")
+    checks.check("guests, and no creation", found["guests"] is True and found["create"] is not network, str(found))
+
+    if network:
+        refused(client, "create_failed", "create", name="Eve", password="Same12-pass")
+
+    found = client.request("guest")
+    checks.check("a guest", found["ok"] and found["name"], str(found))
+    checks.check("no password in the log", "Same12-pass" not in all_logs(server))
+
+
+def refused_code(client, op, **fields):
+    try:
+        return client.request(op, **fields)
+    except ApiError as error:
+        return error.code
 
 
 def test_public_api(new_server, checks):
@@ -12400,6 +12521,7 @@ TESTS = {
     "api": test_api,
     "requests": test_requests,
     "networkrequests": test_network_requests,
+    "playerclient": test_player_client,
     "publicapi": test_public_api,
     "mcp": test_mcp,
     "sites": test_sites,

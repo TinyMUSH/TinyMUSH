@@ -115,11 +115,16 @@ Both sides send JSON objects encoded in UTF-8: one by message of WebSocket, or o
 | `{"id":8,"op":"examine","object":"#12"}` | Describe an object |
 | `{"id":9,"op":"who"}` | List the players online |
 | `{"id":3,"op":"ping"}` | Do nothing, but answer |
+| `{"id":10,"op":"welcome"}` | Give the login screen |
+| `{"id":11,"op":"create","name":"Joe","password":"..."}` | Create a player, and log in |
+| `{"id":12,"op":"guest"}` | Log in as a guest |
+| `{"id":13,"op":"client","name":"MyClient","width":80}` | Describe the client |
+| `{"id":14,"op":"data","name":"Core.Hello","value":{"a":1}}` | Send data to the softcode |
 | `{"id":4,"op":"quit"}` | Close the session |
 
 - `id` is optional: a number or a string, at most 64 characters. The response repeats it.
 - Requests are handled in order. You can send several without waiting for the responses.
-- A request has no objects or arrays inside, and at most 65536 bytes.
+- A request has at most 65536 bytes, and no objects or arrays inside, except in the `value` of `data`.
 - The text of a command is a single line, like on Telnet. So is the text of `eval`. The value of `set` can have several lines.
 - The game always writes UTF-8. It only accepts characters outside of ASCII if its parameter `charset` is `utf-8`: otherwise the answer is the error `invalid_text`. They are normalized (NFC), and the hidden codes are removed.
 - At most 1 MiB of requests can wait for the previous ones.
@@ -136,6 +141,7 @@ Each request gets one response:
 
 - For `command`, `ok` tells that the game ran the command, not that the command succeeded: read `output` for that.
 - `output` has the lines sent while the command ran, with their ANSI colors. What the command puts in the queue (`@wait`, `@dolist`, `$commands`...) runs later, and arrives as events.
+- `"prompt":true` appears if the last line of `output` waits for an answer, as with `@program`.
 - `"truncated":true` appears if the output is longer than 1 MiB.
 - `message` is for people. Programs should test `error`:
 
@@ -146,11 +152,35 @@ Each request gets one response:
 | `too_long` | The command or request is too long. After a request that is too long, the session closes. |
 | `not_logged_in`, `already_logged_in` | The operation does not fit the state of the session |
 | `login_failed` | Wrong name or password, or the game refuses this login |
+| `create_failed` | This name or password is not accepted, or nobody can create a player from there. `output` can tell why |
+| `invalid_field` | A field of `client` or `data` has a value that is not accepted. Nothing changed |
+| `too_many` | Too many `data` for the command quota: wait a moment |
 | `closed` | The session was closed before this request ran, or by it |
 | `not_found` | No object matches this name, or several do |
 | `invalid_attribute` | This cannot be the name of an attribute |
 | `no_permission` | The player cannot do this |
 | `not_allowed` | The parameter `api_operations` refuses this operation |
+
+### Clients for Players
+
+A client for people needs more than a program:
+
+- **Login screen:** `welcome` gives its text in `output`, and tells what to propose: `"create":true` if a visitor can create a player, `"guests":true` if there are guests. After `LOGOUT`, ask for it again.
+- **Passwords:** ask for them in a hidden field, and send them with `login` or `create`. Never show them, nor keep them in the history of the commands.
+- **Time:** a session without a player closes after `conn_timeout` (2 minutes by default). Connect again when the player is ready.
+- **Prompts:** a text with `"prompt":true` waits for an answer on the same line.
+
+`client` tells the game what the client is. All its fields are optional, and those that are not there stay as they were. Send it before the login, and again when the size changes.
+
+| Field | Meaning | For the softcode |
+|---|---|---|
+| `name` | Name and version, at most 40 characters: letters, digits and `-._/+` | `terminfo()` |
+| `width`, `height` | Size of the screen in characters, 0 if it is not known | `width()`, `height()` |
+| `colors` | `none`, `ansi`, `256` or `truecolor` | `terminfo()` |
+| `screen_reader` | `true` if a screen reader reads the text | `terminfo()` |
+| `data` | `true` to receive the data of the softcode | `oob()` |
+
+`data` is for a map or bars of health, for example. It is the same as GMCP with Telnet: `help GMCP` explains the side of the softcode. `name` has letters, digits and `-._`, and `value`, which is optional, can be any JSON. The data sent before the login wait for it. After it, each one counts in the command quota.
 
 ### Structured Operations
 
@@ -185,6 +215,8 @@ Otherwise, it gives `location` if the player can find the object.
 | Event | Meaning |
 |-------|---------|
 | `{"event":"text","text":"Ann says \"Hi\""}` | A line that is not the output of a command of this session |
+| `{"event":"text","text":"> ","prompt":true}` | The same, but it waits for an answer on the same line |
+| `{"event":"data","name":"Char.Vitals","value":{"hp":3}}` | Data of the softcode, for a client that accepts them. `value` is not always there |
 | `{"event":"logout"}` | The player logged out (`LOGOUT`). The session stays open for another login. |
 | `{"event":"closed","reason":"quit"}` | Last message of the session. The reason is `full` if there are too many sessions, or `refused` if a site rule refuses this address. |
 

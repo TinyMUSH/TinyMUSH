@@ -20,7 +20,8 @@ typedef enum json_type
 {
     JSON_STRING,
     JSON_NUMBER,
-    JSON_LITERAL /*!< true, false or null */
+    JSON_LITERAL, /*!< true, false or null */
+    JSON_NESTED   /*!< An object or an array: only its end was looked for, so json_is_valid() must check it */
 } JSON_TYPE;
 
 typedef struct json_field
