@@ -68,11 +68,17 @@ CONF mod_sql_conftable[] = {
 	{NULL, NULL, 0, 0, NULL, 0}};
 
 /** @brief The engines, each with its slave */
-static const struct
+typedef struct
 {
 	const char *name;
 	const char *slave;
-} engines[] = {{"sqlite", "netmush-sqlite"}};
+	bool file;		/*!< Its database is a file of the game */
+	bool backslash; /*!< It reads \\ in a text */
+} SQL_ENGINE;
+
+static const SQL_ENGINE engines[] = {{"sqlite", "netmush-sqlite", true, false}, {"pgsql", "netmush-pgsql", false, false}, {"mysql", "netmush-mysql", false, true}, {"mariadb", "netmush-mysql", false, true}};
+
+static const SQL_ENGINE *engine = &engines[0];
 
 /** @brief An object that can be destroyed before the result comes: its number can then go to another one */
 typedef struct
@@ -539,10 +545,28 @@ static int sql_work(void)
 	return count;
 }
 
-/** @brief Path of the database for SQLite. Empty if its name is not a simple one: it must stay in this directory */
+/** @brief Give a setting to the slave. The database of SQLite is a path, empty if its name is not a simple one: it must stay in this directory */
 static char *sql_setting(const char *name)
 {
 	const char *database = mod_sql_config.database;
+	const struct
+	{
+		const char *name;
+		const char *text;
+	} others[] = {{VALUE_SQL_DATABASE, database}, {VALUE_SQL_HOST, mod_sql_config.host}, {VALUE_SQL_USERNAME, mod_sql_config.username}, {VALUE_SQL_PASSWORD, mod_sql_config.password}};
+
+	if (!engine->file)
+	{
+		for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++)
+		{
+			if (!strcmp(name, others[i].name))
+			{
+				return XSTRDUP(others[i].text, "setting");
+			}
+		}
+
+		return strcmp(name, VALUE_SQL_PORT) ? NULL : XASPRINTF("setting", "%d", mod_sql_config.port);
+	}
 
 	if (strcmp(name, VALUE_SQL_DATABASE))
 	{
@@ -572,9 +596,10 @@ char *mod_sql_backup(const char *directory, bool *failed)
 {
 	char *database = sql_setting(VALUE_SQL_DATABASE), *copy = NULL;
 
-	if (*database && access(database, F_OK) == 0)
+	/* A server has its own backups */
+	if (engine->file && *database && access(database, F_OK) == 0)
 	{
-		char *program = slave_file("netmush-sqlite"), *command = NULL;
+		char *program = slave_file(engine->slave), *command = NULL;
 
 		copy = XASPRINTF("copy", "%s/%s.sqlite", directory, mod_sql_config.database);
 		command = XASPRINTF("command", "'%s' copy '%s' '%s' 2>&1", program, database, copy);
@@ -944,7 +969,7 @@ static void fun_sqlsemaphore(char *buff, char **bufc, dbref player, dbref caller
 	add_request(player, &request, fargs[1]);
 }
 
-/** @brief sqlescape(<text>): the text can go between two ' of a query. This rule is the one of SQLite */
+/** @brief sqlescape(<text>): the text can go between two ' of a query */
 static void fun_sqlescape(char *buff, char **bufc, dbref player __attribute__((unused)), dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
 	/* Cut in the middle of two ', the text would end the one of the query */
@@ -952,7 +977,7 @@ static void fun_sqlescape(char *buff, char **bufc, dbref player __attribute__((u
 
 	for (const char *p = fargs[0]; *p; p++)
 	{
-		size += (*p == '\'') ? 2 : 1;
+		size += (*p == '\'' || (*p == '\\' && engine->backslash)) ? 2 : 1;
 	}
 
 	if (size > room)
@@ -963,9 +988,9 @@ static void fun_sqlescape(char *buff, char **bufc, dbref player __attribute__((u
 
 	for (const char *p = fargs[0]; *p; p++)
 	{
-		if (*p == '\'')
+		if (*p == '\'' || (*p == '\\' && engine->backslash))
 		{
-			XSAFELBCHR('\'', buff, bufc);
+			XSAFELBCHR(*p, buff, bufc);
 		}
 
 		XSAFELBCHR(*p, buff, bufc);
@@ -1060,7 +1085,7 @@ void mod_sql_init(void)
 	mod_sql_config.host = XSTRDUP("127.0.0.1", "mod_sql_config.host");
 	mod_sql_config.username = XSTRDUP("netmush", "mod_sql_config.username");
 	mod_sql_config.password = XSTRDUP("netmush", "mod_sql_config.password");
-	mod_sql_config.port = 3306;
+	mod_sql_config.port = 0; /* The usual one of the engine */
 	mod_sql_config.socket = -1;
 	mod_sql_config.reconnect = 1;
 	mod_sql_config.wait = 200;
@@ -1078,7 +1103,8 @@ void mod_sql_cleanup_startup(void)
 	{
 		if (!strcasecmp(mod_sql_config.engine, engines[i].name))
 		{
-			description.name = engines[i].slave;
+			engine = &engines[i];
+			description.name = engine->slave;
 			slave = slave_add(&description);
 		}
 	}

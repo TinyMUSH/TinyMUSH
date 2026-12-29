@@ -33,6 +33,7 @@
 #define FIELD_START 16			 /*!< Room for the length of a field */
 #define LANE_STACK (4096 * 1024) /*!< The default of macOS is too small for a complex query */
 #define OPEN_TIME 10000			 /*!< Milliseconds to open the database when this program starts */
+#define MOST_SETTINGS 8
 #define CLOSE_TIME 2			 /*!< Seconds to close the database when the game stops */
 
 struct lane
@@ -54,9 +55,9 @@ static LANE lanes[] = {{.name = VALUE_SQL_QUICK}, {.name = VALUE_SQL_LONG}};
 
 #define LANES (sizeof(lanes) / sizeof(lanes[0]))
 
-static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER; /*!< For the requests and the name of the database */
+static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER; /*!< For the requests and the settings */
 static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
-static char *database = NULL; /*!< The requests wait until the game gave it */
+static char *settings[MOST_SETTINGS]; /*!< In the order of engine_settings. The requests wait until the game gave them all */
 static atomic_bool stopping = false;
 
 /** @brief Clock in milliseconds, which nobody can change */
@@ -72,6 +73,48 @@ static long long clock_now(void)
 bool query_is_over(const LANE *lane)
 {
 	return atomic_load(&stopping) || clock_now() >= lane->end;
+}
+
+/** @brief Tell if the queries of this lane are those of sql(): the game waits for them */
+bool lane_is_quick(const LANE *lane)
+{
+	return lane == &lanes[0];
+}
+
+/** @brief Milliseconds that the query still has, or most if it is less: to look again if this program must stop */
+int time_left(const LANE *lane, int most)
+{
+	long long left = lane->end - clock_now();
+
+	return query_is_over(lane) ? 0 : (left < most) ? (int)left : most;
+}
+
+/** @brief Tell if the game gave all the settings */
+static bool has_settings(void)
+{
+	for (int i = 0; engine_settings[i]; i++)
+	{
+		if (!settings[i])
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/** @brief A setting, empty if the game does not have it. They do not change any more when the threads need them */
+const char *setting(const char *name)
+{
+	for (int i = 0; engine_settings[i]; i++)
+	{
+		if (!strcmp(name, engine_settings[i]))
+		{
+			return settings[i];
+		}
+	}
+
+	return "";
 }
 
 /** @brief Start a row of the result */
@@ -139,9 +182,16 @@ static void answer(LANE *lane, char *request)
 	lane->size = 0;
 	lane->cut = false;
 
+	/* A server can have stopped since the last query */
+	if (lane->connection && engine_is_lost(lane->connection))
+	{
+		engine_close(lane->connection);
+		lane->connection = NULL;
+	}
+
 	if (!lane->connection)
 	{
-		lane->connection = engine_open(lane, database, error);
+		lane->connection = engine_open(lane, error);
 	}
 
 	if (lane->connection)
@@ -181,7 +231,7 @@ static void *run_lane(void *data)
 
 	pthread_mutex_lock(&mutex);
 
-	while (!database && !atomic_load(&stopping))
+	while (!has_settings() && !atomic_load(&stopping))
 	{
 		pthread_cond_wait(&changed, &mutex);
 	}
@@ -192,7 +242,7 @@ static void *run_lane(void *data)
 	if (!atomic_load(&stopping))
 	{
 		lane->end = clock_now() + OPEN_TIME;
-		lane->connection = engine_open(lane, database, error);
+		lane->connection = engine_open(lane, error);
 	}
 
 	pthread_mutex_lock(&mutex);
@@ -227,10 +277,17 @@ static void *run_lane(void *data)
 /** @brief Keep what the game sent for the threads */
 static void receive(const char *name, char *value)
 {
-	char **kept = strcmp(name, VALUE_SQL_DATABASE) ? NULL : &database;
-	char *copy = NULL;
+	char **kept = NULL, *copy = NULL;
 
 	pthread_mutex_lock(&mutex);
+
+	for (int i = 0; engine_settings[i]; i++)
+	{
+		if (!strcmp(name, engine_settings[i]))
+		{
+			kept = &settings[i];
+		}
+	}
 
 	for (size_t i = 0; i < LANES && value; i++)
 	{
@@ -280,7 +337,10 @@ int main(int argc, char *argv[])
 		}
 	}
 
-	control_ask(VALUE_SQL_DATABASE);
+	for (int i = 0; engine_settings[i]; i++)
+	{
+		control_ask(engine_settings[i]);
+	}
 
 	while (control_read(receive))
 	{

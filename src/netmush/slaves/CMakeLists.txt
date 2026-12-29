@@ -82,5 +82,34 @@ else()
     message(STATUS "SQL: no SQLite")
 endif()
 
+option(USE_PGSQL "Build netmush-pgsql, for the module sql, if the library of PostgreSQL is there" ON)
+option(USE_MYSQL "Build netmush-mysql, for the module sql, if the library of MariaDB is there" ON)
+
+# Build the slave of a server: its name, its source, its name for people, and its package
+function(add_sql_server program source title package include library)
+    if(include AND library)
+        message(STATUS "SQL: ${program}, for ${title}")
+        add_executable(${program} ${CONTROL_SOURCES} sql.c sql.h ${source})
+        target_include_directories(${program} PRIVATE ${include})
+        target_link_libraries(${program} PRIVATE ${library} Threads::Threads)
+        install(TARGETS ${program} DESTINATION ${TINYMUSH_BINARY_DIRECTORY})
+    else()
+        message(STATUS "SQL: no ${title}, its library is missing (apt install ${package})")
+    endif()
+endfunction()
+
+if(USE_PGSQL)
+    find_path(PGSQL_INCLUDE_DIR libpq-fe.h PATH_SUFFIXES postgresql PATHS /opt/homebrew/opt/libpq/include /usr/local/opt/libpq/include)
+    find_library(PGSQL_LIBRARY pq HINTS ${PGSQL_INCLUDE_DIR}/../lib)
+    add_sql_server(netmush-pgsql sql_pgsql.c "PostgreSQL" libpq-dev "${PGSQL_INCLUDE_DIR}" "${PGSQL_LIBRARY}")
+endif()
+
+if(USE_MYSQL)
+    # The library of MySQL does not have the functions that do not wait
+    find_path(MARIADB_INCLUDE_DIR mariadb_version.h PATH_SUFFIXES mariadb PATHS /opt/homebrew/opt/mariadb-connector-c/include /usr/local/opt/mariadb-connector-c/include)
+    find_library(MARIADB_LIBRARY mariadb HINTS ${MARIADB_INCLUDE_DIR}/../../lib PATH_SUFFIXES mariadb)
+    add_sql_server(netmush-mysql sql_mysql.c "MySQL and MariaDB" libmariadb-dev "${MARIADB_INCLUDE_DIR}" "${MARIADB_LIBRARY}")
+endif()
+
 # Until v4.0.0.1275, these programs had other names
 install(CODE "file(REMOVE \"\$ENV{DESTDIR}${TINYMUSH_BINARY_DIRECTORY}/mush-telnet\" \"\$ENV{DESTDIR}${TINYMUSH_BINARY_DIRECTORY}/mush-ssh\")")

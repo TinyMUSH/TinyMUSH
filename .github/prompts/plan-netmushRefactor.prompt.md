@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1303.
+Updated on December 28, 2026, after v4.0.0.1309.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -52,14 +52,15 @@ Updated on December 28, 2026, after v4.0.0.1303.
 
 - All of step 7: the UTF-8 mode
 - Step 8: the connections, with SSH, IPv6 and the slaves
+- Step 9: SQL, with SQLite, PostgreSQL and MySQL/MariaDB
 
-**Next:** step 9, SQL. Nothing is written yet.
+**Next:** [step 10](#step-10-flags-and-powers-of-the-modules), the flags and powers of the modules.
 
 **Remaining:**
 
 | Subject | State |
 |---|---|
-| SQL, instead of the module `db_sql` | planned: see [step 9](#step-9-sql) |
+| Flags and powers of the modules | planned: see [step 10](#step-10-flags-and-powers-of-the-modules) |
 | 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
 | `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change | only when there is a need |
 | Access to the API from the network | later: see [step 8](#step-8-the-connections) |
@@ -644,8 +645,8 @@ netmush + module sql ── control connection ──> netmush-sqlite, netmush-p
 3. **For the softcode: `@sql/trigger`, `sqltrigger()`, `sqlsemaphore()` and `sqlescape()`** (done, v4.0.0.1303)
    - The attribute gets the result, the number of rows and the error. The functions can choose the separators, the commands use spaces.
    - `@backup` has the SQLite database, from a coherent copy made by `netmush-sqlite copy`: the backup can run in another process, without the slaves. INSTALL.md says how to restore it.
-4. **PostgreSQL**, with `libpq`. TLS if the server has it. INSTALL.md advises an account with few rights, and says that `@backup` does not have this database.
-5. **MySQL/MariaDB**, with the library of MariaDB. To cancel a query, a second connection has to ask for it.
+4. **PostgreSQL** (done, v4.0.0.1309), with `libpq`. TLS if the server has it. INSTALL.md advises an account with few rights, and says that `@backup` does not have this database.
+5. **MySQL/MariaDB** (done, v4.0.0.1309), with the library of MariaDB. To cancel a query, a second connection has to ask for it.
 
 Each part has its branch and its pull request. Each one but the first has its version.
 
@@ -666,6 +667,48 @@ Each part has its branch and its pull request. Each one but the first has its ve
 - **SQL written with the texts of the players.** `sqlescape()` helps, but the softcode has to use it.
 - **The syntax of SQL depends on the engine.** The game sends the query as it is: softcode written for MySQL can need changes for SQLite.
 - GitHub does not see an error in the slaves of PostgreSQL and MySQL: never publish a change of SQL without the local tests.
+
+## Step 10: flags and powers of the modules
+
+Nothing is written yet. A module must have its own list of flags and powers. Today they are all in `gen_flags[]` and `gen_powers[]` of the server, also when the module is not there:
+
+| Name | Kind | Module | Used by the server itself |
+|---|---|---|---|
+| `comm_all` | power | `comsys` | no |
+| `use_sql` (old name `use_module`) | power | `sql` | the permission `CA_MODULE_OK` of the commands |
+| `PLAYER_MAILS` | flag, set by the game only | `mail` | no |
+
+`announce` stays in the server: it is for `@wall`.
+
+### Choices
+
+1. **A module declares a table for its flags and one for its powers**, as it does for its commands: name, letter of the flag, who can set it, who can see it. The server adds them when it loads the module. `@set`, `@power`, `hasflag()`, `haspower()`, `@list` and the others then work without knowing the module.
+2. **The server chooses the bit, not the module.** Two modules of different authors would choose the same one. The database keeps the list "module, name, bit", so that a bit never changes its meaning, whatever the order of the modules is.
+3. **The players keep the names of today**: `@power bob=comm_all`. If a name or a letter is already used, the log says it and the module does not start.
+4. **Without its module, a flag or a power does nothing and is not shown, but it is not lost.** It is there again when the module comes back.
+5. **A module has a function to test its own**, instead of a macro of the server such as `Comm_All()`.
+6. The room is limited: a part of the bits that are free is for the modules, and a module that asks too many is refused with a clear message.
+
+### Migration
+
+- **Database**: the three names keep their bit of today. When a database without the list is read, the server writes these three lines in it. Nobody loses a power, and there is nothing to do by hand.
+- **Old flatfiles** (TinyMUSH 3, first versions of 4.0): they have bits, with the same meaning. Nothing changes.
+- **Flatfile of 4.0**: it has names. The list of the modules goes in its header, and a flag of a module is written with the name of its module, such as `sql:use_sql`. The names without a module (`comm_all`, `use_sql`, `use_module`, `PLAYER_MAILS`) can still be read. A name of a module that is not loaded is kept, not refused.
+- **To go back to an older version**: it does not know the names with a module. Restore the backup made before the upgrade. The release notes must say it.
+
+### Work, in this order
+
+1. Tests of what exists, on the server of today: the three names in `@power`, `@set`, `examine`, `@decompile`, `@list`, the functions, and the flatfiles of each format.
+2. The tables of the modules, the list in the database and in the flatfile, with the test module.
+3. Move `use_sql`, `comm_all` and `PLAYER_MAILS`, one commit each. `CA_MODULE_OK` goes away: the module checks its own power.
+4. The guide of the modules, the help, and the example `skeleton`.
+
+### Checks
+
+- A database and a flatfile of the version before, with the three names set, give the same result after the upgrade, with the modules loaded or not.
+- A module removed, then back, with other modules loaded meanwhile: the same objects have the same powers.
+- Two modules with the same name or the same letter. Too many flags. A damaged list.
+- `dbconvert` and `@backup`, which have no module loaded.
 
 ## Leave as it is, unless there is a need
 
