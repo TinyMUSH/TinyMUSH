@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1340.
+Last review: December 29, 2026, for v4.0.0.1343.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1343
+- **Security**: the links that `look` sends to Pueblo had the names of the exits and objects as they are. The builder of an exit could give it a name that runs code with the rights of the player who clicks. A link now has the name only if it is plain, otherwise the number of the object, and the exits use `goto`. Only the players with a Pueblo client, or the flag `HTML`, were concerned.
+- **Security**: the example of `docs/PANELS.md` and the advice of `help PANELS2` had the same problem. **If you copied this example from v4.0.0.1340**, change its attribute `ITEMS`: the command must end with `##`, not with `[name(##)]`.
 
 ### v4.0.0.1340
 - **Panels in the web client**: gauges, timers, values, lists, buttons and a map, beside the text. The softcode sends them with `oob()`, and a click types a command for the player, who sees it. Without panels, the page does not change. See `help PANELS`, and [docs/PANELS.md](docs/PANELS.md) for the format and an example for any game.

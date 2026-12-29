@@ -40,6 +40,41 @@ int did_attr(dbref player, dbref thing, int what)
 	return 0;
 }
 
+/**
+ * @brief Tell if a name can be a part of a command that a click types
+ *
+ * The commands evaluate their text with the rights of the player who clicks: a name must not have anything
+ * that the evaluation reads, such as [ % ( or a backslash.
+ */
+static bool is_plain_name(const char *name)
+{
+	for (const char *p = name; *p; p++)
+	{
+		if (!isalnum((unsigned char)*p) && !(*p & 0x80) && !strchr(" -_.,'\"!?", *p))
+		{
+			return false;
+		}
+	}
+
+	return isalnum((unsigned char)*name) || (*name & 0x80);
+}
+
+/** @brief Write in a link of Pueblo what its command is about: the name if it is plain, or the number of the object */
+static void write_link_target(dbref thing, const char *name, char *buff, char **bufc)
+{
+	if (is_plain_name(name))
+	{
+		html_escape(name, buff, bufc);
+	}
+	else
+	{
+		char *number = XASPRINTF("number", "#%d", thing);
+
+		XSAFELBSTR(number, buff, bufc);
+		XFREE(number);
+	}
+}
+
 void look_exits(dbref player, dbref loc, const char *exit_name)
 {
 	dbref thing = NOTHING, parent = NOTHING;
@@ -171,26 +206,10 @@ void look_exits(dbref player, dbref loc, const char *exit_name)
 					{
 						e1 = buff1;
 						safe_exit_name(thing, buff1, &e1);
-						XSAFELBSTR((char *)"<a xch_cmd=\"", buff, &e);
-						/*
-						 * XXX Just stripping ansi isn't really enough.
-						 */
 						buf = ansi_strip_ansi(buff1);
-						if (buf)
-						{
-							/*
-							 * Escape the ANSI-stripped command for HTML attribute context.
-							 */
-							html_escape(buf, buff, &e);
-							XFREE(buf);
-						}
-						else
-						{
-							/*
-							 * Fallback to escaping the original exit name.
-							 */
-							html_escape(buff1, buff, &e);
-						}
+						XSAFELBSTR((char *)"<a xch_cmd=\"goto ", buff, &e);
+						write_link_target(thing, buf, buff, &e);
+						XFREE(buf);
 						XSAFELBSTR((char *)"\">", buff, &e);
 						/*
 						 * XXX The exit name needs to be HTML escaped.
@@ -296,13 +315,20 @@ void look_contents(dbref player, dbref loc, const char *contents_name, int style
 						switch (style)
 						{
 						case CONTENTS_LOCAL:
-							html_escape(PureName(thing), html_buff, &html_cp);
+							write_link_target(thing, PureName(thing), html_buff, &html_cp);
 							break;
 
 						case CONTENTS_NESTED:
-							html_escape(PureName(Location(thing)), html_buff, &html_cp);
-							XSAFELBSTR("'s ", html_buff, &html_cp);
-							html_escape(PureName(thing), html_buff, &html_cp);
+							if (is_plain_name(PureName(Location(thing))) && is_plain_name(PureName(thing)))
+							{
+								html_escape(PureName(Location(thing)), html_buff, &html_cp);
+								XSAFELBSTR("'s ", html_buff, &html_cp);
+								html_escape(PureName(thing), html_buff, &html_cp);
+							}
+							else
+							{
+								write_link_target(thing, "", html_buff, &html_cp);
+							}
 							break;
 
 						case CONTENTS_REMOTE:

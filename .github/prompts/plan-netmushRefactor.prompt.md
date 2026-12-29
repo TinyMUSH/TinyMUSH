@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1340.
+Updated on December 29, 2026, after v4.0.0.1343.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -869,7 +869,7 @@ On an object of the Master Room that belongs to a wizard and has the flag `INHER
 @aclientdata Panels=@switch %0=Core.Supports.Set,@trigger me/SHOW=%#
 @set Panels=inherit
 &SHOW Panels=think oob(%0,Panel.Set,json(object,id,json(string,here),title,json(string,name(loc(%0))),items,json(array,json(object,type,json(string,buttons),label,json(string,Exits),items,u(EXITS,%0)))))
-&EXITS Panels=\[[iter(lexits(loc(%0)),json(object,label,json(string,name(##)),command,json(string,goto [name(##)])),,\,)]\]
+&EXITS Panels=\[[iter(lexits(loc(%0)),json(object,label,json(string,name(##)),command,json(string,goto ##)),,\,)]\]
 ```
 
 `docs/` gets a complete one that works in any game: the place, its exits as buttons, and who is there.
@@ -883,7 +883,7 @@ On an object of the Master Room that belongs to a wizard and has the flag `INHER
 
 ### Security
 
-- **A name chosen by a player must never be a `command` alone**: an exit with the name of a command would run it for whoever clicks. The example writes `goto <name>`. The help must say it.
+- **A name chosen by a player must never be in a `command`**: the game evaluates the text of `goto` and `look` with the rights of whoever clicks, so a name with `[...]` would run. The example writes the number, `goto #12`. The help says it.
 - The texts only go in the page with `textContent`. No HTML, address, picture or style comes from the game.
 - Limits: 12 panels, 50 items in each, 100 lines in a list, 200 places and 400 links in a map, 500 characters in a text. What is over is not shown. The game cannot send more than 8000 characters in a message.
 - A wrong message is ignored, and written in the console of the browser to help the author of the game.
@@ -897,6 +897,62 @@ On an object of the Master Room that belongs to a wizard and has the flag `INHER
 ### Not in this format
 
 The look of the site itself (logo, colors, welcome text beside the game) is another subject: it must not need a player who is connected.
+
+## Step 15: commands in the text (links)
+
+To approve before the work. An exit, an object or a topic of the help becomes a link in the text: a click types its command. The players without a client for this see the same text as today.
+
+### Choices
+
+| Subject | Choice | Reason |
+|---|---|---|
+| Format for Telnet, SSH and TLS | OSC 8, with the addresses `send:` and `prompt:` | Mudlet has them since 4.20. A text without anything else to negotiate for each link |
+| Who gets them | Only the clients that say so: `OSC_HYPERLINKS_SEND` and `OSC_HYPERLINKS_PROMPT` in the Telnet option NEW-ENVIRON (39, RFC 1572) | A client that does not know them could show the codes. A terminal opens the address with another program |
+| Web client | The same links, asked with a new field `links` of the operation `client` | |
+| Pueblo | Its own links, `<a xch_cmd="...">`, which `look` already writes | It has no `prompt`: a click always sends the command. Seen in the source of [Pueblo/UE](https://github.com/uecasm/pueblo) |
+| MXP | No | Old, large, and OSC 8 does what is needed |
+
+NEW-ENVIRON: the server only asks for these two variables, by name. It must not ask for all of them: they include the name of the user on some systems. The client can change its answer later (`INFO`).
+
+### What becomes a link
+
+1. **By the server itself**: the exits and the contents in `look`, and the topics after `See also:` and `Continued in` in the help.
+2. **By the softcode**: a function `link(<command>[, <text>])`, which gives the text alone to those who cannot use it.
+
+`terminfo()` has a new word, `links`.
+
+### Rules of security
+
+A link hides what it does behind a text. In a game, most of the texts come from other players, so a link must never do something that the player did not see.
+
+1. **`send:` is only for what we trust.** The server uses it for its own links. `link()` uses it only if the object that calls it belongs to a wizard and has the flag `INHERIT`, the same objects that can already act for the players with `oob()` and `@force`.
+2. **For all the others, `link()` writes `prompt:`.** The click puts the command in the input line, and the player reads it before pressing Enter. The web client does the same. For Pueblo, which cannot, there is only the text.
+3. **A name is never a command, and never goes in one as it is.** `goto` and `look` evaluate their text with the rights of whoever clicks. A link has the name only if it is plain (letters, digits, spaces and `-_.,'"!?`), otherwise the number of the object: `goto North`, `goto #12`. The links of Pueblo follow this rule too.
+4. **The client shows the command.** Mudlet writes `Send: <command>` when the mouse is on the link. The server never sends the options of Mudlet (`?config=`), which can replace this text, hide the link or add a menu. The web client shows the command in the same way, and writes it in the text after the click.
+5. **No address of the web.** `link()` only makes commands: a text that says one site and opens another is the usual trap. The web client already makes links of the addresses that are visible in the text.
+6. **The command is one line of 200 characters at most**, without control characters. In the address, everything except letters, digits and `-_.` is written `%XX`: nothing can end the link, or begin an option with `?`.
+7. **Nobody can write such a code by hand.** The server removes the ones that come from a client, a flatfile or an attribute, except those of `link()`. To check: `chr()`, `@emit/html`, the modules, the names, the mail and the channels.
+8. **A link always ends** with its line, even when the text is cut at 8000 characters. A link that stays open would take the text of the others.
+9. **The player can refuse them**, with a setting of the web client. Mudlet has its own.
+
+What remains possible: a player can copy a text with a `send:` link of a trusted object, and give it another label. So the help of `link()` must say: never put in a link something that cannot be undone, ask for a confirmation.
+
+### To decide with a measure: how the text keeps a link
+
+The functions on texts (`strlen()`, `mid()`, `ljust()`, `edit()`...) know the colors, as `ESC[...m`, and nothing else: an OSC 8 code would count in the length and could be cut in the middle.
+
+- **First choice**: these functions read a link as they read a color. It takes no place, and a cut closes it. All go through `ansi_sequence.c` and `ansi_terminal.c`, but some read the codes themselves.
+- **If this costs too much**: only the links of the server (part 1), written at the moment of the output, and no `link()`.
+
+The time of `strlen()`, `mid()` and of the output must stay the same for a text without links.
+
+### Work, in this order
+
+1. Rule 3 for the links of Pueblo: **done**, with the test `pueblolinks`
+2. NEW-ENVIRON, `terminfo()`, the field `links` of the API, and the links of the server in `look` and the help
+3. The web client: `send:`, `prompt:`, the setting
+4. The measure above, then `link()` with its help
+5. In all the parts: random texts and random cuts on the AddressSanitizer build, and the same output as before for a client without links
 
 ## Leave as it is, unless there is a need
 
