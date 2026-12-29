@@ -65,7 +65,7 @@ CF_Result cf_module(int *vp, char *modname, long extra, dbref player, char *cmd)
 		name = "sql";
 	}
 
-	/* Its name before v4.0.0.1323. The API is now the one of the network */
+	/* Its name before v4.0.0.1327. The API is now the one of the network */
 	if (strcmp(name, "api") == 0)
 	{
 		log_write(LOG_ALWAYS, "CNF", "MOD", "The module api is now called agent: write 'module agent' in the configuration");
