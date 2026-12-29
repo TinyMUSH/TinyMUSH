@@ -13,6 +13,7 @@ A module has access to everything in the server. An error in a module can crash 
 - [Commands](#commands)
 - [Functions](#functions)
 - [Flags and Powers](#flags-and-powers)
+- [Help](#help)
 - [Hash Tables](#hash-tables)
 - [Hooks](#hooks)
 - [Data](#data)
@@ -201,6 +202,26 @@ set_module_flag(thing, &mod_hello_flags[0], true);
 - The letters that remain free are `'`, `(`, `)`, `/`, `[`, `\`, `]`, `{` and `}`. Most flags do not need one.
 - These functions return `false` if a name or a letter is already used, or if there is no more room: all the modules together have 32 flags and 32 powers. The log says why. The test of a refused power is always false.
 - The database and the flatfile keep the names, with the name of the module. If the module is not loaded, its flags and powers do nothing and are not shown, but they are there again when it comes back. **Do not change the name of a module or of a flag** once a game uses it.
+
+## Help
+
+The help of a module is in its own directory, not in `src/docs/`: a player only sees it while the module is loaded.
+
+| File of the module | Installed as | Completes |
+|--------------------|--------------|-----------|
+| `help.txt` | `help_<name>.txt` | `help`: commands, functions, flags and powers |
+| `wizhelp.txt` | `wizhelp_<name>.txt` | `wizhelp`: commands of the wizards, and configuration |
+| `qhelp.txt` | `qhelp_<name>.txt` | `qhelp`: a short introduction |
+
+All are optional. This line of the `CMakeLists.txt` of the module installs those that exist:
+
+```cmake
+install_module_help(<name>)
+```
+
+The format is the one of the files of `src/docs/`: a line `& <title>`, then the text of the page. Two pages cannot have the same title, even in different files: the server keeps the first one, and the log says so. It reads the main file first. List the parameters of the module in a page `PARAM <NAME>` of `wizhelp.txt`.
+
+The server looks for these files when it starts. `@readcache` reads them again after a change, but does not find a new file: use `@restart`. `helptext()`, `textsearch()` and `@backup` know them. A module that was compiled elsewhere only needs its text in the directory of `help.txt`.
 
 ## Hash Tables
 

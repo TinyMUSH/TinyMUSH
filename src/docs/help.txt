@@ -216,7 +216,6 @@ page:		@away, @idle, @reject
 use:		@use set, @ufail set
 @clone:		@aclone
 @last:		@last, @lastsite, @logindata 
-@mail:		@amail, @mailsucc, @signature
 @teleport:	@tport set, @tfail set, @tofail set, @oxtport
  
 Continued in 'help Attributes2'.
@@ -513,8 +512,8 @@ Program execution:
  
 @dolist		@drain		@end		@force		@halt
 @include	@notify		@program	@ps		@quitprogram
-@redirect	@sql		@switch		@trigger	@verb
-@wait		use
+@redirect	@switch		@trigger	@verb		@wait
+use
  
 Other:
  
@@ -526,6 +525,9 @@ Other:
 kill		look		score		version		CHARSET
 DOING		IDLE		INFO		LOGOUT		OUTPUTPREFIX
 OUTPUTSUFFIX	PUEBLOCLIENT	QUIT		SESSION		WHO
+ 
+The modules of this MUSH can add others, such as those of the mail and of
+the channels: see 'help Modules'.
  
 You are strongly encouraged to check if there is QuickHelp on something
 before consulting the "regular" helpfile. Type 'qhelp' for an index
@@ -539,7 +541,7 @@ Help is available on the following topics:
  
 About Help		Attributes		Attribute Owners
 Attribute Flags		Boolean Values		Caller
-Command List		Comsys			Conn Reasons
+Command List		Conn Reasons
 Control			Conventions		Costs
 Credits			Delimiters		Enactor
 Exits			FAILURE			FLAG LIST
@@ -3498,29 +3500,6 @@ Example:
  
   See also: @lock, @lock, examine, FLAGS, ATTRIBUTE FLAGS.
  
-& @sql
-  Command: @sql <SQL query>
-           @sql/trigger <object>/<attribute>=<SQL query>
-           @sql/semaphore <object>/<attribute>,<semaphore>=<SQL query>
- 
-  This command sends a query to the SQL database of the game. The user must
-  be God or have the use_sql power (note that even having a Wizard flag is
-  not sufficient).
- 
-  Without a switch, it shows the result. With /trigger, it triggers an
-  attribute with the result, as sqltrigger() does. With /semaphore, it writes
-  the result in an attribute, then notifies a semaphore, as sqlsemaphore()
-  does. There, the rows and the fields are separated by spaces: the functions
-  can use other separators.
- 
-  The game does not wait for the result: it can come after the output of the
-  next commands. These queries are done one after the other. One that takes
-  too much time is canceled: see 'wizhelp sql_timeout'.
- 
-  See 'help SQL2' for details and examples.
- 
-  See also: sql(), sqltrigger(), sqlsemaphore(), sqlescape().
- 
 & @sshkey
   Command: @sshkey
            @sshkey/add <password>=<public key>
@@ -6149,7 +6128,6 @@ See also: @link, @open.
   See the following help topics for the relevant function lists:
  
   Attribute Functions: retrievel of attribute-related information.
-  Comsys Functions: available only when the comsys is enabled.
   Grid Functions: manipulation of object grids.
   List Functions: manipulation of lists.
   Eval Functions: execution control, output, local registers, side-effects.
@@ -6191,7 +6169,7 @@ See also: @link, @open.
 	knows()
 	lastaccess()	lastcreate()	lastmod()	lcon()
 	lexits()	loc()		locate()	lock()
-	lparent()	lwho()		mail()		mailfrom()
+	lparent()	lwho()
 	money()		moves()		name()		nearby()
 	next()		num()		objid()		objmem()
 	orflags()
@@ -6328,8 +6306,7 @@ See also: @link, @open.
 	die()		helptext()	textsearch()
 	isjson()	json()		json_mod()	json_query()
 	lnum()		lrand()		oob()
-	rand()		sql()		sqlescape()	sqlsemaphore()
-	sqltrigger()
+	rand()
   
 & STRING FUNCTIONS
   Topic: String Functions
@@ -6786,12 +6763,23 @@ Continued in 'help Matching2'.
 Topic: Modules
  
 The capabilities of the core MUSH server can be extended via the use of
-runtime-loadable modules. These modules include the comsys, mail system,
-and any other optional functionality that a specific MUSH might wish to
-utilize. For instance, a MUSH might wish to extend its functionality with
-a "hard-coded" 3-D space system, or a webserver.
+runtime-loadable modules. A MUSH can also have modules of its own, for
+instance a "hard-coded" 3-D space system.
  
-The list of loaded modules can be obtained via the 'version' command.
+The 'version' command lists the modules that are loaded.
+ 
+The help of a module is only there while the module is loaded. The modules
+that come with TinyMUSH:
+ 
+  comsys   Channels, to talk with people in other places.
+           See 'help comsys' and 'help comsys functions'.
+  mail     Mail inside the game. See 'help @mail', 'help mail()' and
+           'help mailfrom()'.
+  sql      An SQL database. See 'help @sql' and 'help sql()'.
+  agent    A connection for AI agents and programs of the same computer.
+           Its settings are in wizhelp: 'wizhelp PARAM AGENT'.
+ 
+See also: hasmodule(), modules().
  
 & MONEY
   Topic: MONEY
@@ -12544,210 +12532,6 @@ performed and the walk down the list stops.
  
   See also: oemit(), remit().
  
-& SQL()
-  Function:  sql(<SQL query>[, <delim>][, <field delim>])
- 
-  This function sends a query to the SQL database of the game and returns
-  its result. The user must be God or have the use_sql power (note that even
-  having a Wizard flag is not sufficient). If there is a problem with the
-  query, the function returns #-1, and the user sees the error.
- 
-  If multiple rows are returned, each row will be delimited by <delim>;
-  if <delim> is not specified, a space will be used. If multiple fields
-  are returned, each field will be delimited by <field delim> if specified,
-  or <delim> if not, or a space by default.
- 
-  The whole game waits for this function, so it cannot wait for long: after
-  200 milliseconds for all the sql() of a command, the query is canceled and
-  the function returns #-1. An administrator can change this time: see
-  'wizhelp sql_wait'. Use sqltrigger(), sqlsemaphore() or @sql for a query
-  that takes more time.
- 
-  Note that MUSH treats parentheses and commas as special characters
-  within functions. You may need to be careful about escaping special
-  characters. The easiest is to put the query in an attribute.
- 
-  Continued in 'help SQL2'.
- 
-& SQL2
- 
-  What is a valid query depends on the SQL database. See 'help SQLite' for
-  the one that comes with TinyMUSH, and 'help SQL SERVERS' for PostgreSQL,
-  MySQL and MariaDB. The character ' is used for quotes around
-  texts. Thus, if your text contains quote marks, write them twice: 'It''s'.
-  A text that comes from a player always needs sqlescape(), which does this,
-  or this player could change your query.
- 
-  Example:
- 
-  > @sql CREATE TABLE test( player_name char(16) not null,
-         race char(8) not null, dbref_num int )
-  SQL query touched 0 rows.
-  > @sql CREATE UNIQUE INDEX idx_by_dbref ON test (dbref_num)
-  SQL query touched 0 rows.
-  > @sql INSERT INTO test (player_name, race, dbref_num)
-         VALUES('Nos', 'Vampire', 4)
-  SQL query touched 1 row.
-  > @sql INSERT INTO test VALUES('Rufus', 'Werewolf', 672)
-  SQL query touched 1 row.
-  > @sql INSERT INTO test VALUES('Caine', 'Vampire', 389)
-  SQL query touched 1 row.
-  
-  Continued in 'help SQL3'.
- 
-& SQL3
- 
-  (Example continued)
- 
-  > @sql SELECT player_name, dbref_num FROM test WHERE race='Vampire'
-         ORDER BY dbref_num
-  Row 1, Field 1: Nos
-  Row 1, Field 2: 4
-  Row 2, Field 1: Caine
-  Row 2, Field 2: 389
- 
-  > &VAMPS me = SELECT player_name, dbref_num FROM test WHERE race='Vampire'
-                ORDER BY player_name
-  > say [sql(v(VAMPS))] -- [sql(v(VAMPS),|)]
-  You say "Caine 389 Nos 4 -- Caine|389|Nos|4"
- 
-  > @sql UPDATE test SET race='Vampire' WHERE dbref_num=672
-  SQL query touched 1 row.
- 
-  > say [sql(v(VAMPS),|,)] -- [sql(v(VAMPS),|,/)]
-  You say "Caine 389|Nos 4|Rufus 672 -- Caine/389|Nos/4|Rufus/672"
- 
-  @sql shows NULL for a field without a value. sql() returns nothing for it.
- 
-  Continued in 'help SQL4'.
- 
-& SQL4
- 
-  A query can fail: the database can be locked, stopped, or too slow. Always
-  check for the #-1 return code when reading or writing data.
- 
-  A query that is canceled because of its time changes nothing. If the
-  connection is lost during a query ("The SQL connection was lost"), or if
-  there is no answer in time, it can be done, or not: check it.
- 
-  This functionality is most useful if you have a need to export MUSH
-  data to the outside world, or vice versa. You should NOT use the
-  SQL database as the preferred storage mechanism; for the vast
-  majority of MUSH applications, the game's own internal database
-  access is significantly faster. Indeed, because of this, if you have
-  data in the SQL database that you use very frequently within the
-  game, you should store that data within the game as well, and simply
-  mirror it to the SQL database as it changes.
- 
-& SQLESCAPE()
-  Function:  sqlescape(<text>)
- 
-  Returns <text> with what it needs to be between two ' in a SQL query. Always
-  use it for a text that you did not write yourself: without it, a player
-  could end your text and add another query.
- 
-  Example:
-  > &ADD me=INSERT INTO notes VALUES('[sqlescape(%0)]')
-  > think ulocal(ADD,It's me)
-  INSERT INTO notes VALUES('It''s me')
- 
-  With MySQL and MariaDB, it also writes \ twice.
- 
-  See also: sql(), @sql.
- 
-& SQLSEMAPHORE()
-  Function:  sqlsemaphore(<object>/<attribute>, <SQL query>, <semaphore>
-                          [, <delim>][, <field delim>])
- 
-  Sends a query to the SQL database, and returns at once, without waiting for
-  the result. When the result comes, it is written in the attribute, then the
-  semaphore is notified, as '@notify <semaphore>' does. A command that waits
-  for this semaphore goes on, and still has its arguments and its registers.
- 
-  <semaphore> is <object> or <object>/<attribute>. You must be able to set
-  the attribute, and to notify the semaphore. The separators are those of
-  sql(). If the query fails, the attribute gets #-1 and the error, and the
-  semaphore is notified too. An empty result clears the attribute.
- 
-  Example:
-  > &VAMPS me=SELECT player_name FROM test WHERE race='Vampire'
-  > &SHOW me=think sqlsemaphore(me/RESULT,v(VAMPS),me/DONE,|) ;
-             @wait me/DONE=@pemit %#=%0: [v(RESULT)]
-  > @trigger me/SHOW=Vampires
-  Vampires: Nos|Caine
- 
-  Two commands at the same time need two attributes and two semaphores.
- 
-  See also: sqltrigger(), sql(), @sql, @wait, @notify, SEMAPHORES.
- 
-& SQLTRIGGER()
-  Function:  sqltrigger(<object>/<attribute>, <SQL query>[, <delim>]
-                        [, <field delim>])
- 
-  Sends a query to the SQL database, and returns at once, without waiting for
-  the result. When the result comes, the attribute is triggered, as with
-  @trigger. You must control the object. The attribute gets:
- 
-    %0  The result, with the separators of sql(), or #-1 if the query failed.
-    %1  The number of rows that the query found or changed.
-    %2  The error, or nothing. Also if the result is too long: %0 then only
-        has its start.
- 
-  Example:
-  > &COUNT me=@pemit me=[ifelse(%2,Error: %2,There are %0 vampires.)]
-  > &QUERY me=SELECT count(*) FROM test WHERE race='Vampire'
-  > think sqltrigger(me/COUNT,v(QUERY))
-  There are 2 vampires.
- 
-  See also: sqlsemaphore(), sql(), @sql, @trigger.
- 
-& SQLite
- 
-Topic: SQLite
- 
-  SQLite is the SQL database that comes with TinyMUSH: a file, without any
-  server. Its language is described at https://www.sqlite.org/lang.html
- 
-  The game has some limits:
- 
-  - One query at a time, and each one is a transaction by itself: BEGIN,
-    COMMIT and SAVEPOINT cannot keep one open.
-  - No other file than the database of the game: no ATTACH, no VACUUM INTO,
-    no extension.
-  - PRAGMA only to read about the tables: table_list, table_info, index_list,
-    index_info, foreign_key_list, foreign_key_check, integrity_check,
-    quick_check. Also user_version, a number of your own.
-  - 1 GB for the database, 1 MB for a text, and 60000 characters for a result.
- 
-  To see the tables:
- 
-  > @sql SELECT name FROM sqlite_schema WHERE type='table'
- 
-  See also: @sql, sql(), SQL SERVERS.
- 
-& SQL SERVERS
- 
-Topic: SQL SERVERS
- 
-  The administrator can choose a PostgreSQL, MySQL or MariaDB server instead
-  of SQLite. A query is sent as it is, so it must be written for this server:
- 
-    https://www.postgresql.org/docs/current/sql.html
-    https://mariadb.com/docs/server/reference/sql-statements
- 
-  - One query at a time, and each one is a transaction by itself. A query
-    that leaves a transaction open is canceled.
-  - What SET changes is lost after the query.
-  - The game does not send nor receive files: no COPY with STDIN or STDOUT,
-    no LOAD DATA LOCAL.
-  - What a query can do also depends on the rights of the account.
-  - 60000 characters for a result.
-  - A query that is canceled at the end of its time normally changes nothing.
-    If the server does not confirm it, nobody knows: check it. The tables of
-    MySQL that have no transactions, such as MyISAM, keep a part of it.
- 
-  See also: @sql, sql(), sqlescape(), SQLite.
- 
 & REMIT()
   Function:  remit(<list of dbrefs>,<string>)
  
@@ -13487,124 +13271,6 @@ Topic: SQL SERVERS
  
   See also: @create, @dig, @open
  
-& CEMIT()
-  Function:  cemit(<channel>, <message>)
- 
-  Equivalent to '@cemit/noheader <channel> = <message>'. This sends
-  <message> to the named <channel>, if you own the channel, or have the
-  Comm_All power or are a Wizard. The channel header is not prepended
-  to the message.
- 
-& COMALIAS()
-  Function:  comalias(<player>)
- 
-  Returns a list of a player's comsys aliases.
- 
-& COMDESC()
-  Function:  comdesc(<channel>)
- 
-  Returns the description of that channel.
- 
-& COMHEADER()
-  Function:  comheader(<channel>)
- 
-  Returns the header of that channel.
- 
-& COMINFO()
-  Function:  cominfo(<player>, <alias>)
- 
-  Returns the name of the channel that <player> has aliased as <alias>.
- 
-& comlist
- 
-  Command: comlist
- 
-  Displays all of your comsystem aliases, the channels that they are
-  associated with, and whether or not you are 'on' (listening) to each
-  of them. It also shows the titles associated with each alias.
-  
-  See also: comtitle, addcom, comsys aliases, delcom.
- 
-& COMLIST()
-  Function:  comlist([<output delimiter>])
- 
-  Returns an <output delimiter>-separated list of the names of all channels
-  in the comsystem. If no delimiter is specified, a space will be used.
- 
-& COMOWNER()
-  Function:  comowner(<channel>)
- 
-  Returns the dbref of the owner of the channel.
- 
-& comtitle
- 
-  Command: comtitle <alias>=<title>
- 
-  This command allows you to prefix your name on a channel with a title,
-  or, if the channel if set Spoof, allows you to replace your name on
-  that channel with a title.
-  
-  Titles are associated with specific aliases, so if you have multiple
-  aliases associated with a single channel, you can have different titles
-  for each alias.
- 
-  For example:
-  > comtitle pub=The Great and Powerful
-  Title set to 'The Great and Powerful' on channel Public.
-  > pub :waves to everyone.
-  [Public] The Great and Powerful Foobar waves to everyone.
- 
-  See also: comlist, addcom, comsys aliases, delcom.
- 
-& CBUFFER()
-  Function:  cbuffer(<channel>)
- 
-  Returns how many messages <channel> keeps, or 0 if it keeps none. It must be
-  a public channel, or one that you are on or own.
- 
-  See also: crecall(), @channel.
- 
-& CRECALL()
-  Function:  crecall(<channel>[, <count>[, <separator>[, <times>]]])
- 
-  Returns the last <count> messages of <channel>, 1 by default, with the oldest
-  one first. They are separated by <separator>, or by a new line. If <times> is
-  true, each message begins with the time when it was sent, in seconds, and a
-  space: see convsecs().
- 
-  The channel must keep its messages: see 'help @channel4'. The object that
-  calls this function must be on the channel, with the right to receive. It
-  does not matter who looks at the object: if it shows the messages to others,
-  it must check who they are.
- 
-  The answer is cut at the size of a text, about 8000 characters.
- 
-  Examples:
-    > think crecall(Public, 2)
-    [Public] Ann says, "Hello"
-    [Public] Joe waves.
-    > think crecall(Public, 1, |, 1)
-    1798570000 [Public] Joe waves.
- 
-  See also: cbuffer(), comsys aliases.
- 
-& COMTITLE()
-  Function:  comtitle(<player>, <alias>)
- 
-  Returns the title that <player> has set in association with that
-  comsys <alias>.
- 
-& CWHO()
-  Function:  cwho(<channel>)
- 
-  Returns a list of dbrefs, of the players who are connected, and are
-  on that channel.
- 
-& CWHOALL()
-  Function:  cwhoall(<channel>)
- 
-  Returns a list of dbrefs of everything that is on that channel.
- 
 & CHR()
 & ORD()
   Function: chr(<number>[ <number>...])
@@ -14314,7 +13980,6 @@ Topic: SQL SERVERS
   builder		Can build, if the builder power is enabled.
   chown_anything	Can @chown anything to anyone.
   cloak			Can be DARK and unseen, even if a listening object.
-  comm_all		Like a wizard with respect to channels. (Module comsys.)
   control_all		Can modify any object in the database. (God-set only.)
   expanded_who		Sees the wizard-formatted WHO, and SESSION commands.
   find_unfindable	Can locate unfindable people.
@@ -14348,702 +14013,12 @@ Topic: SQL SERVERS
   tel_anywhere		Can teleport anywhere.
   tel_anything		Can teleport anything (includes tel_anywhere)
   unkillable		Cannot be killed with the 'kill' command.
-  use_sql		Can use @sql and sql(). (God-set only. Module sql.)
   watch_logins		Can set or reset the WATCHER flag on themselves.
  
-  A power of a module only exists while this module is loaded. Other modules
-  can add their own: '@list powers' shows all those of this game.
+  A module can add its own powers, which only exist while it is loaded:
+  '@list powers' shows all those of this game.
  
   See also: @power
- 
-& comsys
- 
-  Commands for the MUSH comsystem:
- 
-  addcom	allcom		comlist		comtitle	clearcom
-  delcom
- 
-  @cboot	@ccreate	@cdestroy	@cemit		@channel
-  @clist	@cwho
- 
-  See 'help comsys intro' for an introduction to the comsys.
-  See 'help comsys aliases' for details on how to use comsys aliases.
-  See 'help <name of command>' for details on specific commands.
- 
-& comsys intro
- 
-Topic:  Comsys Intro
- 
-Depending on the configuration of the MUSH, there may be public and
-private chat channels available. Normally, new players automatically
-join the "Public" channel upon creation (default alias 'pub'), while
-guest characters join the "Guests" channel when they connect (default
-alias 'g').
- 
-Each player may associate a given channel with one or more aliases.
-Typically, one talks on a channel using '<alias> <message>'. For
-example, the default alias for the Public channel is normally 'pub',
-allowing you to type 'pub Hello.' to say "Hello." to everyone on
-the Public channel. However, if you want your alias to be something
-else, you can change it.
- 
-Channels can be used by both players and things, though there can be
-restrictions placed on who can join, receive, and transmit on a channel.
-These restrictions can be imposed by object type, or they can be locks.
- 
-Continued in 'help comsys intro2'.
- 
-& comsys intro2
- 
-The comsys commands you will find most useful are the following:
- 
-'@clist'        -- Lists all available channels.
-'comlist'       -- Lists all the channels you are on, and their aliases.
-                   Channel names and aliases are case-sensitive. You
-                   can have more than one alias for a channel.
-'<alias> who'   -- Lists the people on the channel associated with <alias>.
-                   For example, if your Public channel alias is 'pub', then
-                   'pub who' will list everyone on the Public channel.
-'<alias> on'    -- Begin listening to the channel associated with <alias>.
-'<alias> off'   -- Stop listening to the channel associated with <alias>.
-'<alias> last'  -- Shows the last messages, if the channel keeps them.
-'<alias> <msg>' -- Say a message to the channel associated with <alias>.
-                   The ':' and ';' pose-tokens can be used.
- 
-You can add an alias using 'addcom <alias>=<channel>'; if this is the
-first alias you have for that channel, you will automatically join that
-channel. You can remove an alias using 'delcom <alias>'; if this is the
-only alias you have for that channel, you will automatically leave it. 
- 
-Continued in 'help comsys intro3'.
- 
-& comsys intro3
-
-For example:
- 
-> pub off
-You leave channel Public.
- 
-> pub on
-[Public] Foobar has joined this channel.
- 
-> pub who
--- Players --
-Foobar(#23PWc)
-Wizard(#1PWc)
--- Objects --
--- Public --
- 
-> pub Hello world!  
-[Public] Foobar says, "Hello world!"
- 
-See the individual help entries for comsys commands for details.
- 
-& @cboot
- 
-  Command: @cboot[/quiet] <channel>=<object>
- 
-  This command is restricted to Wizards, those with the Comm_All power,
-  and the owner of <channel>. It removes <object> from <channel>,
-  deleting all of <object>'s alias for <channel>. <object> can be
-  specified as a dbref, *<player>, or the name of a nearby object.
- 
-  The object will be notified who booted it off the channel. Other
-  people on the channel will also be notified that you have booted
-  the object off the channel, unless the /quiet switch is specified,
-  in which case, it will be treated like the object had simply left
-  the channel.
-  
-& addcom
- 
-  Command: addcom <alias>=<channel>[,<title>]
- 
-  This command adds <alias> as an association for <channel>; if you
-  specify <title>, messages to that channel using that alias will
-  prefix <title> to your name. You can have multiple aliases for a
-  channel. You can have different titles for each aliases.
- 
-  If this is your first alias for <channel>, you will join <channel>.
-  Note that the on/off status of <channel> is not affected by adding
-  additional aliases.
- 
-  See also: delcom, comlist, comtitle, comsys aliases.
- 
-& comsys aliases
- 
-  Command: <channel alias> <on|off|who|last [<count>]|message|:pose|;pose>
-   
-  If you select 'on', you will begin listening to messages on the channel
-  associated with <alias>.
- 
-  If you select 'off', you will stop listening to messages on the channel
-  associated with <alias>. However, that alias remains active and useful
-  for other comsystem commands.
- 
-  If you select 'who', you will be shown a list of players and objects
-  currently active on the channel associated with <alias>.
- 
-  If you select 'last', you will be shown the last <count> messages of the
-  channel, 10 by default, with their times. Some channels keep no messages:
-  '@clist/full' shows an H for those that do. You also see the messages sent
-  before you joined, or while you were off. Who joined or left is not kept.
- 
-  You may send a message over the channel with <alias> <text>, where <text>
-  is the message to be sent; you can pose on a channel with <alias> :<text>
-  or <alias> ;<text>
-  
-  See also: allcom, comlist, addcom, delcom.
- 
-& allcom
- 
-  Command: allcom <on|off|who|last>
-         
-  This works like using a single alias, except it does an action for every
-  alias you have. You can turn every alias on, or off, or see who is on
-  every channel you subscribe to. 
-  
-  See also: comsys aliases, comtitle, delcom, addcom.
- 
-& clearcom
- 
-  Command: clearcom
- 
-  Removes all your aliases for channels. You should be extremely careful
-  about this command, as it will wipe out all of your channel information.
-  
-  See also: addcom, delcom.
- 
-& delcom
- 
-  Command: delcom <alias>
- 
-  Deletes <alias> from your list of channel aliases. If <alias> was the only
-  alias you had for a certain channel, you will leave that channel, and
-  will need to addcom a new alias for it, if you need to use it in the
-  future.
-  
-  See also: addcom, comlist, clearcom.
- 
-& @ccreate
- 
-  Command: @ccreate <channel name>
- 
-  Creates a channel with default settings. Only Wizards and those with
-  the Comm_All power can create a channel.
-   
-  See also: @cdestroy, @clist, @channel.
- 
-& @cdestroy
- 
-  Command: @cdestroy <channel>
- 
-  Deletes <channel> permanently from the comsystem database. This removes
-  all aliases that are associated with <channel>.
- 
-  See also: @clist, @ccreate, @channel.
- 
-& @clist
- 
-  Command: @clist[/<switch>] [<channel name>]
- 
-  When given an argument, if you are a Wizard, have the Comm_All power,
-  or the owner of the channel, this will display the flag information,
-  locks, description and history of the channel.
- 
-  Without any switches or arguments, this command will display the list of
-  channels, together with the names of their owners, and their descriptions.
-
-  With the /header switch, this command will display the list of
-  channels, together with the names of their owners, and their headers.
- 
-  With the /full switch, this command will display the list of channels,
-  together with some more detailed information about them. The flag H means
-  that the channel keeps its last messages. The channels
-  displayed are limited to Public ones, unless you are a Wizard or have
-  the Comm_All power.
- 
-  See also: @ccreate, @cdestroy, @channel.
- 
-& @cwho
- 
-  Command: @cwho[/all] <channel>
- 
-  If you are a Wizard, have the Comm_All power, or own <channel>, this
-  command displays a list of all objects and connected players on the
-  channel. If the /all switch is specified, all objects and players
-  are displayed. Note that the connect status of hidden players is
-  protected.
- 
-  See also: @clist.
- 
-& @channel
-  @channel/header <channel>=<header>
-  @channel/desc <channel=<description>
-  @channel/owner <channel>=<new owner>
-  @channel/charge <channel>=<charge>
-  @channel/history <channel>=<number of messages>
-  @channel/set <channel>=[!]<channel flag>
-  @channel/lock/<join | transmit | receive> <channel>=<lock>
- 
-  This command allows a Wizard, someone with the Comm_All power, or
-  the owner of the channel, to manipulate the channel settings.
-  
-  The channel header is the prefix that is prepended to channel messages.
-  It defaults to '[<name of channel>]'. <header> can be any string of
-  text of reasonable length, and it can contain ANSI characters.
- 
-  Similarly, <description> is any string of text; if none is specified,
-  the channel's description is cleared.
-  
-  Continued in 'help @channel2'.
- 
-& @channel2
- 
-  Changing the channel owner is straightforward; <new owner> is specified
-  as a dbref or player name.
- 
-  Changing the cost of sending a message on the channel is also
-  straightforward; <charge> is the cost in MUSH money. Every time
-  someone sends a message on the channel, that person pays <charge>
-  to the channel owner.
- 
-  Continued in 'help @channel3'.
- 
-& @channel3
- 
-  The channel flags available are:
- 
-    public     -- All players see this on a @clist.
-    loud       -- People on the channel see when someone on the channel
-                  connects or disconnects.
-    spoof      -- Comtitles replace names, rather than prepending them.
-    p_join     -- Any player can join this channel.
-    p_transmit -- Any player can transmit on this channel.
-    p_receive  -- Any player can receive on this channel.
-    o_join     -- Any object can join this channel.
-    o_transmit -- Any object can transmit on this channel.
-    o_receive  -- Any object can receive on this channel.
- 
-  The available channel locks are join, transmit, and receive. They
-  are specified like regular object locks. To unlock, simply specify
-  a blank string for <lock>. Channel locks are evaluated with respect
-  to the channel's owner.
- 
-  Channel flags always override channel locks. In other words, if a
-  channel has a p_join flag, the join lock is never checked for players.
- 
-  Continued in 'help @channel4'.
- 
-& @channel4
- 
-  A channel can keep its last messages. By default, it keeps none. With
-  '@channel/history <channel>=<number>', it keeps this number of messages, and
-  the server gives a limit. With 0, it forgets them all.
- 
-  Everybody on the channel who can receive can then read them, with
-  '<alias> last' and crecall(), even those sent before they joined. The members
-  see a message when you start or stop the history, and those who join are told.
- 
-  The messages are saved with the channels: a restart does not erase them.
-  What people say and @cemit are kept, but not who joins, leaves or connects.
- 
-  See also: comsys aliases, crecall(), cbuffer().
- 
-& @cemit
- 
-  Command: @cemit[/noheader] <channel>=<message>
- 
-  This command allows a Wizard, someone with the Comm_All power, or
-  the owner of <channel>, to send <message> to everything listening
-  to <channel>. If the /noheader switch is specified, then the channel
-  name is not prepended to the message.
- 
-& COMSYS FUNCTIONS
-  Topic: Comsys Functions
- 
-	cbuffer()	cemit()		comalias()	comdesc()
-	comheader()	cominfo()	comlist()	comowner()
-	comtitle()	crecall()	cwho()		cwhoall()
- 
-  These functions are only enabled if the comsys module is enabled.
- 
-  Information about a channel is generally only available to those with
-  the Comm_All power, Wizards, or the owner of the channel. Channel names
-  must be typed in full, and are case-sensitive.
- 
-  Information about a player's comsys options is generally only available
-  if you control the player, or have the Comm_All power. For comsys
-  functions, players should be referred to by name (or *name) or
-  by dbref. The partial name of a connected player can be matched.
- 
-& @malias
- 
-  Command: @malias
-  
-  This allows you to generate and maintain mailing lists with the mail
-  system. All mail aliases start with '*', and are case-sensitive. (*dir is
-  different than *Dir).  There are two kinds of mail aliases, Personnal
-  and Global. Global mailing lists are owned and maintained by the god (#1)
-  char and are available for anyone to use.  Generally there will be
-  *Wizards, *Admin, *Roleplay, and things of that nature.  Personal mailing
-  aliases are mailing lists that you have defined with the @malias commad.
-  Currently there is no limit to the number of people you can have on a
-  mailing alias.
- 
-  To begin sending mail to a mailing list, use @mail *<alias>=subject.
-  
-  Usage:
-  
-  @malias                   Displays a list of all mail aliases.
-  @malias *<alias>          Displays a list of people on that alias.
-  @malias *<alias>=<list>   Creates that mailing list, using <list>.
-   
-Continued in 'help @malias2'.
- 
-& @malias2
- 
-  You can add, remove, rename, chown, redescribe, and delete mailing lists
-  with a switch.
-  
-  @malias/remove *<alias>=<player>     Removes <player> from *<alias>.
-  @malias/desc *<alias>=<description>  Changes the description for *<alias>. 
-  @malias/add *<alias>=<player>        Adds <player> to *<alias>.
-  @malias/rename *<alias>=<name>       Renames that alias. Names must always
-                                       begin with '*'.
-  @malias/delete *<alias>              Deletes <alias>.
-  @malias/chown *<alias>=<player>      Changes the owner of <alias> to
-                                       <player>.
- 
-  Wizards can use all of the malias commands on any mail alias. Instead of
-  trying to figure out different mailing lists with the same name, wizards
-  may use #<MALIAS NUMBER> instead of *alias in regards to the command.
-  Remember that the alias commands will only recognize aliases owned by #1,
-  owned by you, or by number.
-  
-  @malias/list                         When invoked by a wizard, it will
-                                       list all mailing aliases currently
-                                       defined by their number.
- 
-& @mail
-
-  @mail[/<switches>] <player-list> = <subject>
-  @mail[/<switches>] [<msg-list> [= <target>]]
- 
-  @mail invokes the built-in MUSH mailer, which allows players to send
-  and receive mail. Pronoun/function substitution is performed on
-  any messages you may try to send.
- 
-  See 'help mail-players' for an explanation of what constitutes a
-  valid player list.
- 
-  See 'help mail-messages' for an explanation of what constitutes a
-  valid message list.
-
-  See the following topics for more details:
- 
-    mail-sending    mail-reading     mail-folders      mail-other
-    mail-admin      @malias          mail-reviewing    mail-examples
- 
-& mail-players
-  Topic: Mail Player Lists
- 
-  A <player-list> is a space-separated list of recipients, which may be:
- 
-        Player names (names with spaces in them should be put in double
-                      quotes, ex: "Foo Bar")
- 
-        Player dbref #'s
- 
-	Message numbers to be replied to.
- 
-	A mix of the above, and mail aliases (see @malias)
- 
-& mail-messages
-  Topic: Mail Message Lists
- 
-  A <msg-list> is one of the following:
-
-        A single msg # (ex: 3)
- 
-        A message range (ex: 2-5, -7, 3-)
- 
-        A sender (ex: *lauren)
- 
-        An age of mail in days (ex: ~3 (exactly 3), <2, >1)
-           "days" here means 24-hour periods from the current time.
- 
-        One of the following: "read", "unread", "cleared", "tagged", "urgent"
- 
-        For certain commands, "all".
- 
-& mail-reviewing
-   
-  @mail/review [<player> | all]
-	Reviews the messages you have sent to <player>. With no
-	argument, or "all", lists all messages you have sent.
- 
-  @mail/review [<player> | all]=<msglist>
-	Reads the messages you have sent to <player>. With no
-	player name, or "all", reads selected messages from among
-	all you have sent.
- 
-  @mail/retract <player>=<msglist>
-	Retracts (deletes) unread messages you have sent to <player>.
- 
-& mail-reading
- 
-  @mail <msg #>
-  @mail/read <msg-list>
-        This displays messages which match the msg# or msg-list from
-        your current folder.
- 
-  @mail
-  @mail <msg-list, but not a single msg #>
-        This gives a brief list of all mail in the current folder,
-        with sender name, a list of receiving players, subject, and
-        message status.
-  @mail/list [<msg-list>]
-        This gives the same list, but with time sent instead of subject.
-        The status field is a set of characters (ex: NC-UF+) which mean:
-                N = New (unread) message
-                C = Cleared message
-                U = Urgent message
-                F = Forwarded message
-                + = Tagged message
-        The opposites of these (read messages, etc.) are indicated with a
-        '-' in the status field in that position.
- 
-& mail-sending
- 
-  @mail/quick <player-list>/<subject> = <message>
-	Sends <message> to the list of players.
- 
-  @mail[/switch] <player-list> = <subject>
-	This begins a message to all players in <player-list>.
-	-<text> adds text to the message in progress, for example
-		-This is a test
-	would add the text 'This is a test' to the end of your @mail
-	message, likewise, ~<text> prepends the text.
- 
-  @mail/send
-	This sends the message that is currently in progress.
-	-- is the equivalent of @mail/send. @mail/urgent sends
-	the message as urgent, and should not be used often.
- 
-  @mail/abort
-	This aborts the message currently in progress, allowing you
-	to start a new one.
- 
-  @mail/alias <alias> = <player-list>
-  @mail/alist
-	These commands create a mailing list, and show those that you
-	can use, as @malias does: see 'help @malias'.
- 
-  Continued in 'help mail-sending2'.
- 
-& mail-sending2
- 
-  @mail/to <player-list>
-  @mail/cc [<player-list>]
-  @mail/bcc [<player-list>]
-	@mail now supports three separate address lists for a mail, the
-	standard To list for recipients, a Cc list for carbon-copying,
-	and a Bcc list for blind carbon-copying. These commands set each
-	of the three address lists; they operate by replacing the list,
-	and do _not_ add onto the existing lists. @mail/cc and @mail/bcc
-	with no argument will empty the corresponding list.
- 
-  @mail/proof
-	This shows you the message that is currently in progress, as
-	it would be read by whomever received it.
-  
-  @mail/edit <old text> = <new text>
-	Like @edit, but edits the message in process.
- 
-  Continued in 'help mail-sending3'.
- 
-& mail-sending3
- 
-  @mail/fwd <msg> = <player-list>
-        This sends a copy of <msg> to all the players in <player-list>.
-        The copy will appear to have been sent by you (not the original
-        sender), and its status will be "Forwarded". Note that this places
-        the message to be forwarded into your mail buffer, where you can
-        edit it with @mail/edit, add text with '-', or prepend text with
-        '~'. You have to use '--' or @mail/send to send the message.
-        @mail/forward is the same command.
- 
-  @mail/reply[/quote] <msg>
-	This sends a reply to the person who sent you <msg>. The
-	subject line will be 'Re: <original subject line>'. If you
-	specify the /quote switch, the original message will be quoted
-	back at the beginning of your mail message.
- 
-  @mail/replyall[/quote] <msg>
-	This sends a reply to the person who sent you <msg>, as well
-	as all other recipients of <msg>. The subject line will be
-	'Re: <original subject line>'. If you specify the /quote switch,
-	the original message will be quoted back at the beginning of
-	your mail message.
- 
-& mail-other
-
-  @mail/clear [<msg-list | all>]
-  @mail/unclear [<msg-list> | all>]
-        These commands mark mail in the current folder as cleared or uncleared.
-        Mail marked for clearing is deleted when you disconnect, or
-        if you use @mail/purge. If no msg-list is specified, all
-        mail in your current folder is cleared. If "all" is given instead
-        of a msg-list, all mail in *all* folders is cleared/uncleared.
- 
-  @mail/purge
-        Actually deletes all messages marked for clearing with @mail/clear.
-        This is done automatically when you log out.
- 
-  @mail/tag [<msg-list | all>]
-  @mail/untag [<msg-list> | all>]
-        These commands tag or untag mail in the current folder.
-        Tagged mail can be later acted on en masse by using "tagged" as
-        the msg-list for other commands (which does *not* untag them
-        afterward). If no msg-list is specified, all messages in the
-        current folder are tagged/untagged. If "all" is given as the
-        msg-list, all mail in *all* folders is tagged/untagged.
-        (Ex: To clear all mail from Lauren and Crusade, @mail/tag *lauren,
-        @mail/tag *crusade, @mail/clear tagged, @mail/untag all).
- 
-{ 'help mail-other2' for more }
-& mail-other2
- 
-  @mail/safe [<msg-list> | all>]
-        This command marks a message as being safe from mail expiration. It
-        should be used sparingly and only for very imporatant messages.
- 
-& mail-folders
-
-  The MUSH mail system allows each player 16 folders, numbered from
-  0 to 15. Mail can only be in 1 folder at a time. Folder 0 is
-  the "inbox" where new mail is received. Most @mail commands
-  operate on only the current folder.
- 
-  @mail/folder
-        This commands lists all folders which contain mail, telling
-        how many messages are in each, and what the current folder is.
- 
-  @mail/folder <folder#|foldername>
-        This command sets your current folder to <folder#>.
- 
-  @mail/folder <folder#> = <foldername>
-        This command gives <folder#> a name.
- 
-  @mail/file <msg-list>=<folder#>
-        This command moves all messages in msg-list from the current
-        folder to a new folder, <folder#>.
-
-& mail-admin
- 
-  The @mail command can also take the following switches:
- 
-    @mail/stats [<player>]    --  Basic mail statistics.
-    @mail/dstats [<player>]   --  Also provides read/unread count.
-    @mail/fstats [<player>]   --  Does all that, plus gives space usage.
- 
-    @mail/debug <action>[=<player>]
-    @mail/nuke
- 
-  Only wizards may stats players other than themselves. The mail statistics
-  commands are computationally expensive, and thus are subject to "daytime"
-  restrictions. They also cost the same as a @find (100 credits).
- 
-  The /debug switch does sanity checking on the mail database, and may only
-  be used by a wizard. "@mail/debug sanity" just does the check; the command
-  "@mail/debug clear=<player name or dbref number>" wipes mail for an object.
-  "@mail/debug fix" attempts to repair problems noted in the sanity check.
- 
-  The /nuke switch destroys the post office, erasing all @mail everywhere.
-  It may only be used by a wizard.
- 
-  Also, admin may set the @amail attrib on their char.  When somebody sends
-  you mail, it will trigger that attrib if it exists.
-
-& mail-examples
- 
-  Here is an example of mailing a player, where is the player will be "bob",
-  and sending the mail.
- 
-  > @mail bob = The MUSH              - This is the Subject line. 
- 
-  Sending mail to player 'Bob'
-  > -Hi bob.                         - This is where you will enter the body
-                                       of the message.
-  Text Added.
-  > @send                            - Basically, sends the @mail.
- 
-  MAIL: You sent your message to 'Bob'.   
- 
-& @amail
-
-  Command: @amail <player> = <command-list>
-  Attribute: Amail
- 
-  Sets the actions to be taken after a player receives @mail. This should
-  *never* @mail another player, as this could cause an infinite loop.
- 
-  Example: @amail me=@mail/file [mail()]=2
-           This would place all incoming messages in folder #2.
-  See also: @mailsucc, @signature, @mail.
- 
-& @mailsucc
-
-  Command: @mailsucc <player> = <message>
-  Attribute: Mailsucc
- 
-  Sets a message to be displayed to the sender whenever <player> receives
-  mail.
- 
-  Example: @mailsucc me=Thanks for the mail.
-  See also: @amail, @signature, @mail.
- 
-& @signature
-
-  Command: @signature <player> = <message>
-  Attribute: Signature
- 
-  Sets a message to be appended to ever @mail message you send. It is
-  appended directly at the end of the message, so if you wish to start the
-  signature on a new line you should begin it with a %r.
- 
-  Example: @signature me=%rThis is a mail signature. (Note: You might want 
-  to include the %r at the front of the signature, other wise it will be 
-  combined with the @mail message.)
-
-  See also: @mailsucc, @amail, @mail.
- 
-& MAIL()
-
-  mail(<mail message #>)
-  mail(<player name>)
-  mail(<player>, <mail message #>)
-  mail()
-
-  The first form returns a message corresponding to that mail message
-  number in your MUSH mailbox. This function can be used to forward
-  mail, or as a way to simply transfer mail messages to attributes
-  on an object.
- 
-  The second form returns three numbers, corresponding to the number of
-  read, unread, and cleared messages <player> has.
-  The third form returns <player>'s <mail message #>. It works like
-  the first form except it applies to another player.
-  The last form returns the number of messages the evaluating player has.
-  Only wizards can use the second and third forms of the function
-  on other players.
- 
-& MAILFROM()
-
-  Function: mailfrom(<msg #>)
- 
-  Returns the dbref # of the player who sent you <msg #>. Wizards may
-  specify mailfrom(<player>,<msg #>).
  
 & STRUCTURE()
   Function:  structure(<struct>,<names>,<types>[,<defaults>[,<sep>[,<delim>]]])

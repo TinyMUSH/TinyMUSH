@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1384.
+Updated on December 29, 2026, after v4.0.0.1386.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -1054,6 +1054,15 @@ Done: `@lock/inherit`, with `object_lock()` in `object_locks.c` and the test `in
 - **The locks that say what one can do with an object**: default, drop, give, receive, enter, leave, use, speech, tport and telout. Not those that give rights over it (control, chown, link, open, parent): the owner of a parent must not give away the children of the others.
 - **The key is evaluated for the child**, and the lock of the child replaces the one of its parents.
 - **One function tells the lock that counts**: `object_lock()`. Do not read the attribute of a lock directly, except to show or copy what is on the object.
+
+## Step 19: the help of the modules
+
+Done: each module has its own help, which the server adds to `help`, `wizhelp` and `qhelp` only while the module is loaded. The test is `modulehelp`.
+
+- **The name decides**: `help_mail.txt` completes `help` when the module `mail` is loaded. There is nothing to configure, and it is the same for a module written by somebody else.
+- **The text is with the code**: `src/modules/<name>/help.txt`. `install_module_help()` installs it.
+- **The main file wins** when two pages have the same title, and an abbreviation never hides a title.
+- **What stays in the main help**: what the server does without a module (the flag `AGENT`, GMCP, the panels), and the page `Modules`, which says where to look.
 
 ## Leave as it is, unless there is a need
 

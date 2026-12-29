@@ -1,0 +1,13 @@
+& skeleton
+  Command: skeleton <text>
+ 
+  An example of a command, for programmers: it answers with <text>.
+ 
+  See also: skeleton().
+ 
+& SKELETON()
+  Function: skeleton(<argument>[, <argument>...])
+ 
+  An example of a function, for programmers: it lists its arguments.
+ 
+  See also: skeleton.

@@ -1,0 +1,39 @@
+& agent_ai_notice
+  Config parameter: agent_ai_notice <text>
+  Default: An AI plays this character.
+ 
+  Specifies what the game tells to a player who looks at the character of an
+  AI, which has the flag AGENT. The model of the AI comes after it. Without a
+  text, the game tells nothing. This parameter only exists when the agent
+  module is loaded.
+ 
+  See also: @pcreate, agent_socket.
+ 
+& api_max_sessions
+& agent_max_sessions
+  Config parameter: agent_max_sessions <number>.  Default: 16
+ 
+  Specifies how many programs can use the agent module at the same time. This
+  parameter only exists when the agent module is loaded.
+ 
+  Its old name, api_max_sessions, still works.
+ 
+  See also: agent_socket, module.
+ 
+& api_socket
+& agent_socket
+  Config parameter: agent_socket <path>.  Default: netmush.sock
+ 
+  Specifies the Unix socket through which programs on the same computer use
+  the agent module. A relative path starts from the directory of the game. The
+  name must end with .sock. This parameter only exists when the agent module is
+  loaded.
+  This parameter can only be set in the configuration file.
+ 
+  Its old name, api_socket, still works.
+ 
+  See also: agent_max_sessions, module.
+ 
+& PARAM AGENT
+  agent_ai_notice                         agent_max_sessions
+  agent_socket

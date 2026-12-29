@@ -187,6 +187,22 @@ endif()
 
 add_subdirectory(src/netmush)
 add_subdirectory(src/netmush/slaves)
+# The help of a module: help.txt becomes help_<module>.txt, next to the texts of the game. The server adds it to
+# "help" when the module is loaded. It is the same for wizhelp.txt and qhelp.txt.
+function(install_module_help module)
+    if(TINYMUSH_COMMON_TEXT_DIRECTORY)
+        set(directory "${TINYMUSH_COMMON_TEXT_DIRECTORY}")
+    else()
+        set(directory docs)
+    endif()
+
+    foreach(name help wizhelp qhelp)
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${name}.txt")
+            install(FILES ${name}.txt DESTINATION "${directory}" RENAME "${name}_${module}.txt")
+        endif()
+    endforeach()
+endfunction()
+
 include("${CMAKE_SOURCE_DIR}/modules.cmake")
 include("${CMAKE_SOURCE_DIR}/cmake/install_${TINYMUSH_INSTALL}.cmake")
 

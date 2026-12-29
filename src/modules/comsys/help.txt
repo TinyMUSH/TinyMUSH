@@ -1,0 +1,444 @@
+& CEMIT()
+  Function:  cemit(<channel>, <message>)
+ 
+  Equivalent to '@cemit/noheader <channel> = <message>'. This sends
+  <message> to the named <channel>, if you own the channel, or have the
+  Comm_All power or are a Wizard. The channel header is not prepended
+  to the message.
+ 
+& COMALIAS()
+  Function:  comalias(<player>)
+ 
+  Returns a list of a player's comsys aliases.
+ 
+& COMDESC()
+  Function:  comdesc(<channel>)
+ 
+  Returns the description of that channel.
+ 
+& COMHEADER()
+  Function:  comheader(<channel>)
+ 
+  Returns the header of that channel.
+ 
+& COMINFO()
+  Function:  cominfo(<player>, <alias>)
+ 
+  Returns the name of the channel that <player> has aliased as <alias>.
+ 
+& comlist
+ 
+  Command: comlist
+ 
+  Displays all of your comsystem aliases, the channels that they are
+  associated with, and whether or not you are 'on' (listening) to each
+  of them. It also shows the titles associated with each alias.
+  
+  See also: comtitle, addcom, comsys aliases, delcom.
+ 
+& COMLIST()
+  Function:  comlist([<output delimiter>])
+ 
+  Returns an <output delimiter>-separated list of the names of all channels
+  in the comsystem. If no delimiter is specified, a space will be used.
+ 
+& COMOWNER()
+  Function:  comowner(<channel>)
+ 
+  Returns the dbref of the owner of the channel.
+ 
+& comtitle
+ 
+  Command: comtitle <alias>=<title>
+ 
+  This command allows you to prefix your name on a channel with a title,
+  or, if the channel if set Spoof, allows you to replace your name on
+  that channel with a title.
+  
+  Titles are associated with specific aliases, so if you have multiple
+  aliases associated with a single channel, you can have different titles
+  for each alias.
+ 
+  For example:
+  > comtitle pub=The Great and Powerful
+  Title set to 'The Great and Powerful' on channel Public.
+  > pub :waves to everyone.
+  [Public] The Great and Powerful Foobar waves to everyone.
+ 
+  See also: comlist, addcom, comsys aliases, delcom.
+ 
+& CBUFFER()
+  Function:  cbuffer(<channel>)
+ 
+  Returns how many messages <channel> keeps, or 0 if it keeps none. It must be
+  a public channel, or one that you are on or own.
+ 
+  See also: crecall(), @channel.
+ 
+& CRECALL()
+  Function:  crecall(<channel>[, <count>[, <separator>[, <times>]]])
+ 
+  Returns the last <count> messages of <channel>, 1 by default, with the oldest
+  one first. They are separated by <separator>, or by a new line. If <times> is
+  true, each message begins with the time when it was sent, in seconds, and a
+  space: see convsecs().
+ 
+  The channel must keep its messages: see 'help @channel4'. The object that
+  calls this function must be on the channel, with the right to receive. It
+  does not matter who looks at the object: if it shows the messages to others,
+  it must check who they are.
+ 
+  The answer is cut at the size of a text, about 8000 characters.
+ 
+  Examples:
+    > think crecall(Public, 2)
+    [Public] Ann says, "Hello"
+    [Public] Joe waves.
+    > think crecall(Public, 1, |, 1)
+    1798570000 [Public] Joe waves.
+ 
+  See also: cbuffer(), comsys aliases.
+ 
+& COMTITLE()
+  Function:  comtitle(<player>, <alias>)
+ 
+  Returns the title that <player> has set in association with that
+  comsys <alias>.
+ 
+& CWHO()
+  Function:  cwho(<channel>)
+ 
+  Returns a list of dbrefs, of the players who are connected, and are
+  on that channel.
+ 
+& CWHOALL()
+  Function:  cwhoall(<channel>)
+ 
+  Returns a list of dbrefs of everything that is on that channel.
+ 
+& comsys
+ 
+  Commands for the MUSH comsystem:
+ 
+  addcom	allcom		comlist		comtitle	clearcom
+  delcom
+ 
+  @cboot	@ccreate	@cdestroy	@cemit		@channel
+  @clist	@cwho
+ 
+  See 'help comsys intro' for an introduction to the comsys.
+  See 'help comsys aliases' for details on how to use comsys aliases.
+  See 'help <name of command>' for details on specific commands.
+ 
+& comsys intro
+ 
+Topic:  Comsys Intro
+ 
+Depending on the configuration of the MUSH, there may be public and
+private chat channels available. Normally, new players automatically
+join the "Public" channel upon creation (default alias 'pub'), while
+guest characters join the "Guests" channel when they connect (default
+alias 'g').
+ 
+Each player may associate a given channel with one or more aliases.
+Typically, one talks on a channel using '<alias> <message>'. For
+example, the default alias for the Public channel is normally 'pub',
+allowing you to type 'pub Hello.' to say "Hello." to everyone on
+the Public channel. However, if you want your alias to be something
+else, you can change it.
+ 
+Channels can be used by both players and things, though there can be
+restrictions placed on who can join, receive, and transmit on a channel.
+These restrictions can be imposed by object type, or they can be locks.
+ 
+Continued in 'help comsys intro2'.
+ 
+& comsys intro2
+ 
+The comsys commands you will find most useful are the following:
+ 
+'@clist'        -- Lists all available channels.
+'comlist'       -- Lists all the channels you are on, and their aliases.
+                   Channel names and aliases are case-sensitive. You
+                   can have more than one alias for a channel.
+'<alias> who'   -- Lists the people on the channel associated with <alias>.
+                   For example, if your Public channel alias is 'pub', then
+                   'pub who' will list everyone on the Public channel.
+'<alias> on'    -- Begin listening to the channel associated with <alias>.
+'<alias> off'   -- Stop listening to the channel associated with <alias>.
+'<alias> last'  -- Shows the last messages, if the channel keeps them.
+'<alias> <msg>' -- Say a message to the channel associated with <alias>.
+                   The ':' and ';' pose-tokens can be used.
+ 
+You can add an alias using 'addcom <alias>=<channel>'; if this is the
+first alias you have for that channel, you will automatically join that
+channel. You can remove an alias using 'delcom <alias>'; if this is the
+only alias you have for that channel, you will automatically leave it. 
+ 
+Continued in 'help comsys intro3'.
+ 
+& comsys intro3
+
+For example:
+ 
+> pub off
+You leave channel Public.
+ 
+> pub on
+[Public] Foobar has joined this channel.
+ 
+> pub who
+-- Players --
+Foobar(#23PWc)
+Wizard(#1PWc)
+-- Objects --
+-- Public --
+ 
+> pub Hello world!  
+[Public] Foobar says, "Hello world!"
+ 
+See the individual help entries for comsys commands for details.
+ 
+& @cboot
+ 
+  Command: @cboot[/quiet] <channel>=<object>
+ 
+  This command is restricted to Wizards, those with the Comm_All power,
+  and the owner of <channel>. It removes <object> from <channel>,
+  deleting all of <object>'s alias for <channel>. <object> can be
+  specified as a dbref, *<player>, or the name of a nearby object.
+ 
+  The object will be notified who booted it off the channel. Other
+  people on the channel will also be notified that you have booted
+  the object off the channel, unless the /quiet switch is specified,
+  in which case, it will be treated like the object had simply left
+  the channel.
+ 
+& addcom
+ 
+  Command: addcom <alias>=<channel>[,<title>]
+ 
+  This command adds <alias> as an association for <channel>; if you
+  specify <title>, messages to that channel using that alias will
+  prefix <title> to your name. You can have multiple aliases for a
+  channel. You can have different titles for each aliases.
+ 
+  If this is your first alias for <channel>, you will join <channel>.
+  Note that the on/off status of <channel> is not affected by adding
+  additional aliases.
+ 
+  See also: delcom, comlist, comtitle, comsys aliases.
+ 
+& comsys aliases
+ 
+  Command: <channel alias> <on|off|who|last [<count>]|message|:pose|;pose>
+   
+  If you select 'on', you will begin listening to messages on the channel
+  associated with <alias>.
+ 
+  If you select 'off', you will stop listening to messages on the channel
+  associated with <alias>. However, that alias remains active and useful
+  for other comsystem commands.
+ 
+  If you select 'who', you will be shown a list of players and objects
+  currently active on the channel associated with <alias>.
+ 
+  If you select 'last', you will be shown the last <count> messages of the
+  channel, 10 by default, with their times. Some channels keep no messages:
+  '@clist/full' shows an H for those that do. You also see the messages sent
+  before you joined, or while you were off. Who joined or left is not kept.
+ 
+  You may send a message over the channel with <alias> <text>, where <text>
+  is the message to be sent; you can pose on a channel with <alias> :<text>
+  or <alias> ;<text>
+  
+  See also: allcom, comlist, addcom, delcom.
+ 
+& allcom
+ 
+  Command: allcom <on|off|who|last>
+         
+  This works like using a single alias, except it does an action for every
+  alias you have. You can turn every alias on, or off, or see who is on
+  every channel you subscribe to. 
+  
+  See also: comsys aliases, comtitle, delcom, addcom.
+ 
+& clearcom
+ 
+  Command: clearcom
+ 
+  Removes all your aliases for channels. You should be extremely careful
+  about this command, as it will wipe out all of your channel information.
+  
+  See also: addcom, delcom.
+ 
+& delcom
+ 
+  Command: delcom <alias>
+ 
+  Deletes <alias> from your list of channel aliases. If <alias> was the only
+  alias you had for a certain channel, you will leave that channel, and
+  will need to addcom a new alias for it, if you need to use it in the
+  future.
+  
+  See also: addcom, comlist, clearcom.
+ 
+& @ccreate
+ 
+  Command: @ccreate <channel name>
+ 
+  Creates a channel with default settings. Only Wizards and those with
+  the Comm_All power can create a channel.
+   
+  See also: @cdestroy, @clist, @channel.
+ 
+& @cdestroy
+ 
+  Command: @cdestroy <channel>
+ 
+  Deletes <channel> permanently from the comsystem database. This removes
+  all aliases that are associated with <channel>.
+ 
+  See also: @clist, @ccreate, @channel.
+ 
+& @clist
+ 
+  Command: @clist[/<switch>] [<channel name>]
+ 
+  When given an argument, if you are a Wizard, have the Comm_All power,
+  or the owner of the channel, this will display the flag information,
+  locks, description and history of the channel.
+ 
+  Without any switches or arguments, this command will display the list of
+  channels, together with the names of their owners, and their descriptions.
+
+  With the /header switch, this command will display the list of
+  channels, together with the names of their owners, and their headers.
+ 
+  With the /full switch, this command will display the list of channels,
+  together with some more detailed information about them. The flag H means
+  that the channel keeps its last messages. The channels
+  displayed are limited to Public ones, unless you are a Wizard or have
+  the Comm_All power.
+ 
+  See also: @ccreate, @cdestroy, @channel.
+ 
+& @cwho
+ 
+  Command: @cwho[/all] <channel>
+ 
+  If you are a Wizard, have the Comm_All power, or own <channel>, this
+  command displays a list of all objects and connected players on the
+  channel. If the /all switch is specified, all objects and players
+  are displayed. Note that the connect status of hidden players is
+  protected.
+ 
+  See also: @clist.
+ 
+& @channel
+  @channel/header <channel>=<header>
+  @channel/desc <channel=<description>
+  @channel/owner <channel>=<new owner>
+  @channel/charge <channel>=<charge>
+  @channel/history <channel>=<number of messages>
+  @channel/set <channel>=[!]<channel flag>
+  @channel/lock/<join | transmit | receive> <channel>=<lock>
+ 
+  This command allows a Wizard, someone with the Comm_All power, or
+  the owner of the channel, to manipulate the channel settings.
+  
+  The channel header is the prefix that is prepended to channel messages.
+  It defaults to '[<name of channel>]'. <header> can be any string of
+  text of reasonable length, and it can contain ANSI characters.
+ 
+  Similarly, <description> is any string of text; if none is specified,
+  the channel's description is cleared.
+  
+  Continued in 'help @channel2'.
+ 
+& @channel2
+ 
+  Changing the channel owner is straightforward; <new owner> is specified
+  as a dbref or player name.
+ 
+  Changing the cost of sending a message on the channel is also
+  straightforward; <charge> is the cost in MUSH money. Every time
+  someone sends a message on the channel, that person pays <charge>
+  to the channel owner.
+ 
+  Continued in 'help @channel3'.
+ 
+& @channel3
+ 
+  The channel flags available are:
+ 
+    public     -- All players see this on a @clist.
+    loud       -- People on the channel see when someone on the channel
+                  connects or disconnects.
+    spoof      -- Comtitles replace names, rather than prepending them.
+    p_join     -- Any player can join this channel.
+    p_transmit -- Any player can transmit on this channel.
+    p_receive  -- Any player can receive on this channel.
+    o_join     -- Any object can join this channel.
+    o_transmit -- Any object can transmit on this channel.
+    o_receive  -- Any object can receive on this channel.
+ 
+  The available channel locks are join, transmit, and receive. They
+  are specified like regular object locks. To unlock, simply specify
+  a blank string for <lock>. Channel locks are evaluated with respect
+  to the channel's owner.
+ 
+  Channel flags always override channel locks. In other words, if a
+  channel has a p_join flag, the join lock is never checked for players.
+ 
+  Continued in 'help @channel4'.
+ 
+& @channel4
+ 
+  A channel can keep its last messages. By default, it keeps none. With
+  '@channel/history <channel>=<number>', it keeps this number of messages, and
+  the server gives a limit. With 0, it forgets them all.
+ 
+  Everybody on the channel who can receive can then read them, with
+  '<alias> last' and crecall(), even those sent before they joined. The members
+  see a message when you start or stop the history, and those who join are told.
+ 
+  The messages are saved with the channels: a restart does not erase them.
+  What people say and @cemit are kept, but not who joins, leaves or connects.
+ 
+  See also: comsys aliases, crecall(), cbuffer().
+ 
+& @cemit
+ 
+  Command: @cemit[/noheader] <channel>=<message>
+ 
+  This command allows a Wizard, someone with the Comm_All power, or
+  the owner of <channel>, to send <message> to everything listening
+  to <channel>. If the /noheader switch is specified, then the channel
+  name is not prepended to the message.
+ 
+& COMSYS FUNCTIONS
+  Topic: Comsys Functions
+ 
+	cbuffer()	cemit()		comalias()	comdesc()
+	comheader()	cominfo()	comlist()	comowner()
+	comtitle()	crecall()	cwho()		cwhoall()
+ 
+  These functions are only enabled if the comsys module is enabled.
+ 
+  Information about a channel is generally only available to those with
+  the Comm_All power, Wizards, or the owner of the channel. Channel names
+  must be typed in full, and are case-sensitive.
+ 
+  Information about a player's comsys options is generally only available
+  if you control the player, or have the Comm_All power. For comsys
+  functions, players should be referred to by name (or *name) or
+  by dbref. The partial name of a connected player can be matched.
+ 
+& comm_all
+  Power: comm_all
+ 
+  Like a wizard with respect to channels.
+ 
+  See also: @power, comsys.

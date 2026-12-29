@@ -11,7 +11,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it has the code guidelines, the t
 3. **Write the test first**, in `scripts/server_tests.py`. For a fix, check that the test fails on the old server. For a change that must not be visible, check that it passes on the old server.
 4. **Make the smallest change** that solves the problem. If you find another bug on the way, note it, then fix it in its own commit with its own test.
 5. **Test on the three builds** below, with no new compiler warning. Run every test, not only the new ones.
-6. **Update the documents**: the help in `src/docs/`, [KNOWN_BUGS.md](KNOWN_BUGS.md) for each version, and the plan if the work is part of it.
+6. **Update the documents**: the help in `src/docs/` or in the directory of the module, [KNOWN_BUGS.md](KNOWN_BUGS.md) for each version, and the plan if the work is part of it.
 7. **Report what happened**: what changed, what you tested, what failed, what you did not check. Then propose the next step.
 8. **Ask before anything public**: push, pull request, merge, tag, release, security advisory. An approval covers only what was asked.
 

@@ -9,7 +9,7 @@
  * To use as a template:
  * 1. cp -r src/modules/skeleton src/modules/mymodule
  * 2. Rename skeleton files to your module name
- * 3. sed -i 's/skeleton/mymodule/g; s/SKELETON/MYMODULE/g' mymodule.h mymodule.c CMakeLists.txt
+ * 3. sed -i 's/skeleton/mymodule/g; s/SKELETON/MYMODULE/g' mymodule.h mymodule.c CMakeLists.txt help.txt wizhelp.txt
  * 4. Add the directory to modules.cmake, then build and install
  * 5. Add "module mymodule" to netmush.conf
  *

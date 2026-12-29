@@ -23,6 +23,7 @@
 #include <fcntl.h>
 #include <libgen.h>
 #include <errno.h>
+#include <unistd.h>
 
 /* Functions used to build indexes */
 
@@ -241,94 +242,162 @@ int helpmkindx(dbref player, char *confcmd, char *helpfile)
 	XFREE(entries);
 	return 0;
 }
-static int helpindex_read(HASHTAB *htab, char *filename)
+/**
+ * @brief Help of a module, which completes one of the help files
+ */
+typedef struct
 {
-	help_indx entry;
-	char *p;
-	int count;
-	FILE *fp;
-	struct help_entry *htab_entry;
+	int number; /*!< Number of the help file */
+	char *path; /*!< Path of the text, without its extension */
+} MODULE_HELP;
 
-	/*
-	 * Let's clean out our hash table, before we throw it away.
-	 */
-	for (p = hash_firstkey(htab); p; p = hash_nextkey(htab))
+static MODULE_HELP *module_helps = NULL; /*!< Help of the modules that are loaded */
+static int module_help_count = 0;		 /*!< How many there are */
+
+/**
+ * @brief Path of a text of the help, without its extension: the files of the commands, then those of the modules
+ *
+ * @param number 0 for the first one
+ * @return Path, or NULL after the last one
+ */
+const char *help_text_path(int number)
+{
+	if (number < mushstate.helpfiles)
+	{
+		return mushstate.hfiletab[number];
+	}
+
+	number -= mushstate.helpfiles;
+	return number < module_help_count ? module_helps[number].path : NULL;
+}
+
+/**
+ * @brief Number of the help file that a text belongs to
+ *
+ * @param number Same number as for help_text_path()
+ */
+static int help_text_owner(int number)
+{
+	return number < mushstate.helpfiles ? number : module_helps[number - mushstate.helpfiles].number;
+}
+
+/**
+ * @brief Read the index of a text, and add its titles
+ *
+ * @param htab Topics of the help file
+ * @param file Path of the text, without its extension
+ * @param topics Titles that were added, in the order of the text
+ * @param count How many there are
+ */
+static void helpindex_read(HASHTAB *htab, const char *file, char ***topics, int *count)
+{
+	char *path = helpindex_path(file);
+	FILE *fp = tf_fopen(path, O_RDONLY);
+	help_indx entry;
+	int size = *count;
+
+	if (!fp)
+	{
+		log_write(LOG_PROBLEMS, "HLP", "RINDX", "Can't open %s for reading.", path);
+		XFREE(path);
+		return;
+	}
+
+	while (fread((char *)&entry, sizeof(help_indx), 1, fp) == 1)
+	{
+		struct help_entry *htab_entry = (struct help_entry *)XMALLOC(sizeof(struct help_entry), "htab_entry");
+
+		for (char *p = entry.topic; *p; p++)
+		{
+			*p = tolower((unsigned char)*p);
+		}
+
+		htab_entry->pos = entry.pos;
+		htab_entry->len = entry.len;
+		htab_entry->file = file;
+
+		if (hashadd(entry.topic, (int *)htab_entry, htab, 0) != 0)
+		{
+			log_write(LOG_ALWAYS, "HLP", "RINDX", "Topic already exists: %s", entry.topic);
+			XFREE(htab_entry);
+			continue;
+		}
+
+		if (*count == size)
+		{
+			size += 500;
+			*topics = (char **)XREALLOC(*topics, size * sizeof(char *), "topics");
+		}
+
+		(*topics)[(*count)++] = XSTRDUP(entry.topic, "topic");
+	}
+
+	tf_fclose(fp);
+	XFREE(path);
+}
+
+/**
+ * @brief Add the abbreviations of a title: its first letters, except those that another title already has
+ */
+static void add_abbreviations(HASHTAB *htab, char *topic)
+{
+	int *entry = hashfind(topic, htab);
+
+	for (char *p = topic + strlen(topic) - 1; p > topic; p--)
+	{
+		*p = '\0';
+
+		if (!isspace((unsigned char)p[-1]) && hashadd(topic, entry, htab, HASH_ALIAS) != 0)
+		{
+			break;
+		}
+	}
+}
+
+/**
+ * @brief Read the topics of a help file, with those of the modules that complete it
+ *
+ * All the titles come first: an abbreviation never hides a title.
+ */
+static void help_topics_read(int number)
+{
+	HASHTAB *htab = &mushstate.hfile_hashes[number];
+	char **topics = NULL;
+	int count = 0;
+
+	/* Clean out our hash table, before we throw it away */
+	for (char *p = hash_firstkey(htab); p; p = hash_nextkey(htab))
 	{
 		if (!(hashfindflags(p, htab) & HASH_ALIAS))
 		{
-			htab_entry = (struct help_entry *)hashfind(p, htab);
+			struct help_entry *htab_entry = (struct help_entry *)hashfind(p, htab);
+
 			XFREE(htab_entry);
 		}
 	}
 
 	hashflush(htab, 0);
 
-	if ((fp = tf_fopen(filename, O_RDONLY)) == NULL)
+	for (int i = 0; help_text_path(i); i++)
 	{
-		log_write(LOG_PROBLEMS, "HLP", "RINDX", "Can't open %s for reading.", filename);
-		return -1;
-	}
-
-	count = 0;
-
-	while ((fread((char *)&entry, sizeof(help_indx), 1, fp)) == 1)
-	{
-		/*
-		 * Lowercase the entry and add all leftmost substrings.
-		 * * Substrings already added will be rejected by hashadd.
-		 */
-		for (p = entry.topic; *p; p++)
+		if (help_text_owner(i) == number)
 		{
-			*p = tolower((unsigned char)*p);
-		}
-
-		htab_entry = (struct help_entry *)XMALLOC(sizeof(struct help_entry), "htab_entry");
-		htab_entry->pos = entry.pos;
-		htab_entry->len = entry.len;
-
-		if (hashadd(entry.topic, (int *)htab_entry, htab, 0) == 0)
-		{
-			count++;
-
-			while (p > (entry.topic + 1))
-			{
-				p--;
-				*p = '\0';
-
-				if (!isspace(*(p - 1)))
-				{
-					if (hashadd(entry.topic, (int *)htab_entry, htab, HASH_ALIAS) == 0)
-					{
-						count++;
-					}
-					else
-					{
-						/*
-						 * It didn't make it into the hash
-						 * * table
-						 */
-						break;
-					}
-				}
-			}
-		}
-		else
-		{
-			log_write(LOG_ALWAYS, "HLP", "RINDX", "Topic already exists: %s", entry.topic);
-			XFREE(htab_entry);
+			helpindex_read(htab, help_text_path(i), &topics, &count);
 		}
 	}
 
-	tf_fclose(fp);
+	for (int i = 0; i < count; i++)
+	{
+		add_abbreviations(htab, topics[i]);
+		XFREE(topics[i]);
+	}
+
+	XFREE(topics);
 	hashreset(htab);
-	return count;
 }
 
 void helpindex_load(dbref player)
 {
-	int i;
-	char *path = NULL;
-
 	if (!mushstate.hfiletab)
 	{
 		if ((player != NOTHING) && !Quiet(player))
@@ -337,16 +406,55 @@ void helpindex_load(dbref player)
 		return;
 	}
 
-	for (i = 0; i < mushstate.helpfiles; i++)
+	for (int i = 0; i < mushstate.helpfiles; i++)
 	{
-		path = helpindex_path(mushstate.hfiletab[i]);
-		helpindex_read(&mushstate.hfile_hashes[i], path);
-		XFREE(path);
+		help_topics_read(i);
 	}
 
 	if ((player != NOTHING) && !Quiet(player))
 	{
 		notify(player, "Indexed file cache updated.");
+	}
+}
+
+/**
+ * @brief Find the help of the modules
+ *
+ * The help file "help" is completed by "help_mail" if the module mail is loaded and has this text. It is the same for
+ * the others, such as "wizhelp".
+ */
+static void find_module_helps(void)
+{
+	for (int i = 0; i < mushstate.helpfiles; i++)
+	{
+		for (MODULE *mp = mushstate.modules_list; mp; mp = mp->next)
+		{
+			char *name = XASPRINTF("name", "%s_%s", mushstate.hfiletab[i], mp->modname);
+			const char *base = strrchr(name, '/');
+			char *path = find_text_file(base ? base + 1 : name, ".txt");
+
+			/* A help file can be in another directory than the texts of the game */
+			if (access(path, R_OK) != 0)
+			{
+				XFREE(path);
+				path = find_text_file(name, ".txt");
+			}
+
+			if (access(path, R_OK) == 0)
+			{
+				path[strlen(path) - strlen(".txt")] = '\0';
+
+				if (helpmkindx(GOD, (char *)"module", path) == 0)
+				{
+					module_helps = (MODULE_HELP *)XREALLOC(module_helps, (module_help_count + 1) * sizeof(MODULE_HELP), "module_helps");
+					module_helps[module_help_count].number = i;
+					module_helps[module_help_count++].path = XSTRDUP(path, "path");
+				}
+			}
+
+			XFREE(path);
+			XFREE(name);
+		}
 	}
 }
 
@@ -356,6 +464,7 @@ void helpindex_init(void)
 	 * We do not need to do hashinits here, as this will already have
 	 * * been done by the add_helpfile() calls.
 	 */
+	find_module_helps();
 	helpindex_load(NOTHING);
 }
 
@@ -470,11 +579,11 @@ static void show_help_line(dbref player, const char *line, const char *command, 
 	notify_links(player, line, &links);
 }
 
-static void help_write(dbref player, char *topic, HASHTAB *htab, char *filename, int eval, const char *command)
+static void help_write(dbref player, char *topic, HASHTAB *htab, int eval, const char *command)
 {
 	bool list = false;
 	FILE *fp;
-	char *p, *line, *result, *str, *bp;
+	char *p, *line, *result, *str, *bp, *filename;
 	int entry_offset;
 	struct help_entry *htab_entry;
 	char matched = 0;
@@ -554,10 +663,13 @@ static void help_write(dbref player, char *topic, HASHTAB *htab, char *filename,
 		return;
 	}
 
+	filename = XASPRINTF("filename", "%s.txt", htab_entry->file);
+
 	if ((fp = tf_fopen(filename, O_RDONLY)) == NULL)
 	{
 		notify(player, "Sorry, that function is temporarily unavailable.");
 		log_write(LOG_PROBLEMS, "HLP", "OPEN", "Can't open %s for reading.", filename);
+		XFREE(filename);
 		return;
 	}
 
@@ -565,9 +677,12 @@ static void help_write(dbref player, char *topic, HASHTAB *htab, char *filename,
 	{
 		notify(player, "Sorry, that function is temporarily unavailable.");
 		log_write(LOG_PROBLEMS, "HLP", "SEEK", "Seek error in file %s.", filename);
+		XFREE(filename);
 		tf_fclose(fp);
 		return;
 	}
+
+	XFREE(filename);
 
 	line = XMALLOC(LBUF_SIZE, "line");
 
@@ -621,7 +736,7 @@ static void help_write(dbref player, char *topic, HASHTAB *htab, char *filename,
 
 void help_helper(dbref player, int hf_num, int eval, char *topic, char *buff, char **bufc)
 {
-	char *tbuf = XMALLOC(MBUF_SIZE + 8, "tbuf");
+	char *tbuf = NULL;
 	char *tname = XMALLOC(LBUF_SIZE, "tname");
 	char *p, *q, *line, *result, *str, *bp;
 	struct help_entry *htab_entry;
@@ -662,7 +777,7 @@ void help_helper(dbref player, int hf_num, int eval, char *topic, char *buff, ch
 	}
 
 	entry_offset = htab_entry->pos;
-	XSPRINTF(tbuf, "%s.txt", mushstate.hfiletab[hf_num]);
+	tbuf = XASPRINTF("tbuf", "%s.txt", htab_entry->file);
 
 	if ((fp = tf_fopen(tbuf, O_RDONLY)) == NULL)
 	{
@@ -741,34 +856,33 @@ void help_helper(dbref player, int hf_num, int eval, char *topic, char *buff, ch
 }
 
 /**
- * @brief Write the names of the topics of a help file with a line that has a text
+ * @brief Write the names of the topics of a text with a line that has a pattern
  *
- * @param hf_num Number of the help file
+ * @param file Path of the text, without its extension
  * @param pattern Text, which can have wildcards
  * @param separator Between two names
+ * @param first True if no name was written before
  * @param buff Output buffer
  * @param bufc Output buffer tracker
  */
-void help_search(int hf_num, const char *pattern, const char *separator, char *buff, char **bufc)
+static void help_search_text(const char *file, const char *pattern, const char *separator, bool *first, char *buff, char **bufc)
 {
 	const bool wild = strpbrk(pattern, "*?\\") != NULL;
-	char *line = XMALLOC(LBUF_SIZE, "line"), *topic = XMALLOC(LBUF_SIZE, "topic"), *path = NULL, *wanted = XASPRINTF("wanted", "*%s*", pattern);
-	bool names = false, found = false, first = true;
-	FILE *fp = NULL;
-
-	if (hf_num < mushstate.helpfiles)
-	{
-		path = XASPRINTF("path", "%s.txt", mushstate.hfiletab[hf_num]);
-		fp = tf_fopen(path, O_RDONLY);
-	}
+	char *path = XASPRINTF("path", "%s.txt", file);
+	FILE *fp = tf_fopen(path, O_RDONLY);
+	bool names = false, found = false;
 
 	if (!fp)
 	{
-		log_write(LOG_PROBLEMS, "HLP", "OPEN", "Can't open %s for reading.", path ? path : "a help file");
+		log_write(LOG_PROBLEMS, "HLP", "OPEN", "Can't open %s for reading.", path);
 		XSAFELBSTR("#-1 ERROR", buff, bufc);
+		XFREE(path);
+		return;
 	}
 
-	while (fp && fgets(line, LBUF_SIZE - 1, fp))
+	char *line = XMALLOC(LBUF_SIZE, "line"), *topic = XMALLOC(LBUF_SIZE, "topic"), *wanted = XASPRINTF("wanted", "*%s*", pattern);
+
+	while (fgets(line, LBUF_SIZE - 1, fp))
 	{
 		line[strcspn(line, "\r\n")] = '\0';
 
@@ -778,7 +892,6 @@ void help_search(int hf_num, const char *pattern, const char *separator, char *b
 			if (!names)
 			{
 				XSTRCPY(topic, line + 1 + strspn(line + 1, " \t"));
-				topic[strcspn(topic, "\r\n")] = '\0';
 				found = false;
 			}
 
@@ -792,26 +905,51 @@ void help_search(int hf_num, const char *pattern, const char *separator, char *b
 		{
 			found = true;
 
-			if (!first)
+			if (!*first)
 			{
 				XSAFELBSTR(separator, buff, bufc);
 			}
 
-			first = false;
+			*first = false;
 			topic[strlen(topic) - (topic[strlen(topic) - 1] == ' ')] = '\0';
 			XSAFELBSTR(topic, buff, bufc);
 		}
 	}
 
-	if (fp)
-	{
-		tf_fclose(fp);
-	}
-
+	tf_fclose(fp);
 	XFREE(wanted);
-	XFREE(path);
 	XFREE(topic);
 	XFREE(line);
+	XFREE(path);
+}
+
+/**
+ * @brief Write the names of the topics of a help file, and of the modules, with a line that has a pattern
+ *
+ * @param hf_num Number of the help file
+ * @param pattern Text, which can have wildcards
+ * @param separator Between two names
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ */
+void help_search(int hf_num, const char *pattern, const char *separator, char *buff, char **bufc)
+{
+	bool first = true;
+
+	if (hf_num >= mushstate.helpfiles)
+	{
+		log_write(LOG_BUGS, "BUG", "HELP", "Unknown help file number: %d", hf_num);
+		XSAFELBSTR("#-1 ERROR", buff, bufc);
+		return;
+	}
+
+	for (int i = 0; help_text_path(i); i++)
+	{
+		if (help_text_owner(i) == hf_num)
+		{
+			help_search_text(help_text_path(i), pattern, separator, &first, buff, bufc);
+		}
+	}
 }
 
 /* ---------------------------------------------------------------------------
@@ -820,19 +958,14 @@ void help_search(int hf_num, const char *pattern, const char *separator, char *b
 
 void do_help(dbref player, dbref cause, int key, char *message)
 {
-	char *tbuf = XMALLOC(MBUF_SIZE + 8, "tbuf");
-	int hf_num;
-	hf_num = key & ~HELP_RAWHELP;
+	int hf_num = key & ~HELP_RAWHELP;
 
 	if (hf_num >= mushstate.helpfiles)
 	{
 		log_write(LOG_BUGS, "BUG", "HELP", "Unknown help file number: %d", hf_num);
 		notify(player, "No such indexed file found.");
-		XFREE(tbuf);
 		return;
 	}
 
-	XSPRINTF(tbuf, "%s.txt", mushstate.hfiletab[hf_num]);
-	help_write(player, message, &mushstate.hfile_hashes[hf_num], tbuf, (key & HELP_RAWHELP) ? 0 : 1, wants_links(player) ? help_command(hf_num) : NULL);
-	XFREE(tbuf);
+	help_write(player, message, &mushstate.hfile_hashes[hf_num], (key & HELP_RAWHELP) ? 0 : 1, wants_links(player) ? help_command(hf_num) : NULL);
 }

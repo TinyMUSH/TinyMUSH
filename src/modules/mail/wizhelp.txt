@@ -1,0 +1,9 @@
+& mail_expiration
+  Config parameter: mail_expiration <number of days>.  Default: 14
+ 
+  Sets the number of days that a @mail message should be kept before it is
+  automatically deleted by the system. If this parameter is set to a
+  negative number, mail expiration will be disabled.
+ 
+& PARAM MAIL
+  mail_expiration
