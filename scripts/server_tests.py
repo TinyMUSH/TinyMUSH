@@ -7615,7 +7615,11 @@ def test_command_memory(new_server, checks):
     late = Client(server, ("Joe", "Same12-pass"))
     found = late.run("think ready")
     checks.check("%m after the queue", "room <>" in found, found)
+    # The mail tells the other connection that this one ends: nothing of it may arrive during what follows
+    late.sock.sendall(b"QUIT\r\n")
+    closed_after(late)
     late.close()
+    client.run("think ready")
 
     # Pipes, and the end of a list
     for commands, expected in (("think a;|think <%|>;think c", "<a\n>\nc"), ("think a;|think b%|;|think <%|>", "<ba\n\n>"),
