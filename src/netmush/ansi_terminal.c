@@ -452,6 +452,19 @@ static void level_ansi_stream_write(const char *data, size_t len, void *ctx)
     }
 }
 
+/** @brief The text after the code of colors that starts here, or NULL if it is another code */
+static const char *color_code_end(const char *s)
+{
+    if (s[1] != C_ANSI_CSI)
+    {
+        return NULL;
+    }
+
+    s += 2 + strspn(s + 2, "0123456789;:");
+
+    return (*s == 'm') ? s + 1 : NULL;
+}
+
 void level_ansi_stream(const char *s, bool ansi, bool xterm, bool truecolors,
                void (*flush_fn)(const char *data, size_t len, void *ctx), void *ctx)
 {
@@ -469,20 +482,18 @@ void level_ansi_stream(const char *s, bool ansi, bool xterm, bool truecolors,
         {
             if (truecolors)
             {
-                const char *s_start = s;
-                s++;
-                if (*s == '[')
+                const char *end_of_color = color_code_end(s);
+
+                if (!end_of_color)
                 {
+                    /* The other codes could command the terminal of the player: drop the ESC, the rest is only text. */
                     s++;
-                    while (*s && !isalpha(*s))
-                        s++;
-                    if (*s)
-                        s++;
+                    continue;
                 }
 
-                while (s_start < s && *s_start)
+                while (s < end_of_color)
                 {
-                    *p++ = *s_start++;
+                    *p++ = *s++;
                     flush_if_needed(&p, buf, flush_threshold, flush_fn, ctx);
                 }
             }

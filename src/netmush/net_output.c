@@ -645,7 +645,8 @@ void queue_string(DESC *d, const char *format, ...)
 	{
 		if (!mushconf.ansi_colors)
 		{
-			queue_write(d, msg, strlen(msg));
+			/* The codes of colors that are already in the text pass as they are */
+			level_ansi_stream(msg, false, false, true, queue_write_callback, d);
 		}
 		else
 		{
