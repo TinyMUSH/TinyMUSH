@@ -3,7 +3,7 @@
 set(directories "${CMAKE_INSTALL_PREFIX}")
 
 foreach(directory ${TINYMUSH_BINARY_DIRECTORY} ${TINYMUSH_MODULES_DIRECTORY} ${TINYMUSH_SHARE_DIRECTORY}/docs
-        ${TINYMUSH_SHARE_DIRECTORY}/configs ${TINYMUSH_SHARE_DIRECTORY}/scripts ${CMAKE_INSTALL_PREFIX}/lib/systemd/system)
+        ${TINYMUSH_SHARE_DIRECTORY}/configs ${TINYMUSH_SHARE_DIRECTORY}/scripts ${TINYMUSH_SHARE_DIRECTORY}/ufw ${CMAKE_INSTALL_PREFIX}/lib/systemd/system)
     set(parents "")
 
     while(NOT directory STREQUAL CMAKE_INSTALL_PREFIX AND NOT directory STREQUAL "/")

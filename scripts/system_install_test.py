@@ -133,6 +133,7 @@ def main():
 
         checks.check("installation", install())
         checks.check("every account can read it", all(os.stat(path).st_mode & 0o004 for path in [root, *content(root)]))
+        checks.check("profile for UFW", os.path.exists(os.path.join(root, "share", "tinymush", "ufw", "tinymush")))
         checks.check("no install-fresh target", run("cmake", "--build", build, "--target", "install-fresh").returncode != 0)
 
         try:
