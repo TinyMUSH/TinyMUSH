@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1336.
+Updated on December 29, 2026, after v4.0.0.1340.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -789,7 +789,7 @@ The server cannot recognize an AI that uses an ordinary character without saying
 
 ## Step 14: panels in the web client
 
-To approve before the work. The web client shows panels beside the text: gauges, values, a map, buttons. This client is the first site of every new game, so it knows nothing of any game: the softcode says what to show, and the client only draws it.
+**Done**, with [docs/PANELS.md](../../docs/PANELS.md) for the authors of games. The web client shows panels beside the text: gauges, values, a map, buttons. This client is the first site of every new game, so it knows nothing of any game: the softcode says what to show, and the client only draws it.
 
 ### Choices
 
@@ -842,7 +842,7 @@ Panel.Update {"id":"status","values":{"health":37,"money":"140 credits"}}
 | `text` | A paragraph | **`value`**, `color` |
 | `list` | Lines, such as who is there | **`items`**: texts, or objects with `label`, `value`, `color` and `command` |
 | `buttons` | Buttons | **`items`**: objects with `label` and `command` |
-| `map` | Places and the ways between them | **`here`**: the `id` of the place of the player, `places`: objects with `id`, `x`, `y`, `label`, `color` and `command`, `links`: pairs of `id` |
+| `map` | Places and the ways between them | **`here`**: the `id` of the place of the player, `places`: objects with `id` (any text or number, such as a dbref), `x`, `y` (from -100 to 100), `label`, `color` and `command`, `links`: pairs of `id` |
 
 All the types accept `key` and `label`. The client ignores the types and the fields that it does not know.
 
@@ -890,9 +890,9 @@ On an object of the Master Room that belongs to a wizard and has the flag `INHER
 
 ### Work, in this order
 
-1. The panels in the client, without the map: `gauge`, `timer`, `value`, `text`, `list`, `buttons`
-2. The map
-3. `help PANELS` and the complete example in `docs/`
+1. The panels in the client, without the map: `gauge`, `timer`, `value`, `text`, `list`, `buttons`: **done**
+2. The map: **done**. The player can move it, and it stays centered on `here`
+3. `help PANELS` and the complete example in `docs/`: **done**. The test `panels` runs this example as it is written
 
 ### Not in this format
 

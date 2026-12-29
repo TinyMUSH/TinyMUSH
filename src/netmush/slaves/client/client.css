@@ -81,6 +81,13 @@ input:not([type="checkbox"], [type="range"]), select, textarea { width: 100%; pa
 .list button { padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: .15em; }
 .list li + li { margin-top: .25rem; }
 @media (pointer: coarse) { .list li + li { margin-top: .6rem; } }
+/* A map: the player moves it with the finger, the mouse or the arrows */
+.map-view { max-height: 14rem; margin-top: .3rem; overflow: auto; background: var(--ground); border: 1px solid var(--line); border-radius: 4px; }
+.ground { position: relative; margin: 0 auto; }
+.ground svg { position: absolute; width: 100%; height: 100%; stroke: var(--quiet); stroke-width: 2; }
+.ground .place { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; width: 4.6rem; height: 2.5rem; padding: 0 .2rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bar); font-size: .75rem; line-height: 1.15; text-align: center; overflow: hidden; }
+.ground button.place { border-color: var(--quiet); }
+.ground .here { border: 2px solid var(--accent); font-weight: 600; }
 [data-color="red"] { color: var(--c1); } [data-color="green"] { color: var(--c2); } [data-color="yellow"] { color: var(--c3); }
 [data-color="blue"] { color: var(--c4); } [data-color="magenta"] { color: var(--c5); } [data-color="cyan"] { color: var(--c6); }
 [data-color="quiet"] { color: var(--quiet); } [data-color="accent"] { color: var(--accent); }

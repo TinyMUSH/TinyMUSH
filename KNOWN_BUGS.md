@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1336.
+Last review: December 29, 2026, for v4.0.0.1340.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1340
+- **Panels in the web client**: gauges, timers, values, lists, buttons and a map, beside the text. The softcode sends them with `oob()`, and a click types a command for the player, who sees it. Without panels, the page does not change. See `help PANELS`, and [docs/PANELS.md](docs/PANELS.md) for the format and an example for any game.
+- The web client now says that it accepts the data of GMCP: `terminfo()` has the word `gmcp` for it.
 
 ### v4.0.0.1336
 - **Characters of the AI**: `@pcreate/agent` creates a character that an artificial intelligence plays, with the flag `AGENT`. The program of the AI must give its model, which everybody can read in the attribute `AI_MODEL` and with `look`. Nobody can play it with Telnet, SSH or the web, and it cannot be a wizard or a royalty. See `help AGENT` and the [agent module](src/modules/agent/README.md#characters-of-the-ai).

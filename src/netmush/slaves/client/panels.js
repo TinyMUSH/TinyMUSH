@@ -1,5 +1,5 @@
 /*
- * Panels beside the text of the game: the softcode sends them with oob(). "help PANELS" describes them.
+ * Panels beside the text of the game: the softcode sends them with oob(). docs/PANELS.md describes them.
  *
  * This file knows nothing of any game. What it receives can come from the players: a wrong value is ignored,
  * and the texts only go in the page with textContent, never as HTML.
@@ -9,6 +9,9 @@
 /* root: where the panels go. send: types a command for the player. changed: told how many panels there are */
 function createPanels(root, send, changed) {
   const MOST_PANELS = 12, MOST_ITEMS = 50, MOST_LINES = 100, MOST_TEXT = 500, MOST_COMMAND = 200;
+  const MOST_PLACES = 200, MOST_LINKS = 400, FARTHEST = 100;
+  const STEP_X = 5.4, STEP_Y = 3.4; // From a place of a map to the next, in rem. The size of a place is in client.css
+  const STOPS = "button, .map-view"; // Where the keyboard can go
   const COLORS = new Set(["red", "green", "yellow", "blue", "magenta", "cyan", "quiet", "accent"]);
   const panels = new Map();
   const timers = new Set();
@@ -208,23 +211,105 @@ function createPanels(root, send, changed) {
         }
       };
     },
+
+    map(element, item) {
+      const label = toText(item.label), places = new Map();
+      const toId = (value) => isNumber(value) || typeof value === "string" ? String(value) : "";
+      const isStep = (value) => isNumber(value) && Math.abs(value) <= FARTHEST;
+
+      if (label) {
+        make("div", "label", element, label);
+      }
+
+      const view = make("div", "map-view", element), ground = make("div", "ground", view);
+      let current = null;
+
+      for (const place of Array.isArray(item.places) ? item.places.slice(0, MOST_PLACES) : []) {
+        if (isObject(place) && toId(place.id) && isStep(place.x) && isStep(place.y) && !places.has(toId(place.id))) {
+          places.set(toId(place.id), place);
+        }
+      }
+
+      const all = [...places.values()];
+      const left = Math.min(...all.map((place) => place.x)), top = Math.min(...all.map((place) => place.y));
+
+      view.tabIndex = 0;
+      view.setAttribute("role", "group");
+      view.setAttribute("aria-label", label || "Map");
+
+      if (all.length) {
+        ground.style.width = `${(Math.max(...all.map((place) => place.x)) - left + 1) * STEP_X}rem`;
+        ground.style.height = `${(Math.max(...all.map((place) => place.y)) - top + 1) * STEP_Y}rem`;
+      }
+
+      // The ways first: the places cover their ends
+      const ways = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+
+      ways.setAttribute("aria-hidden", "true");
+      ground.append(ways);
+
+      for (const link of Array.isArray(item.links) ? item.links.slice(0, MOST_LINKS) : []) {
+        const ends = Array.isArray(link) ? [places.get(toId(link[0])), places.get(toId(link[1]))] : [];
+
+        if (ends[0] && ends[1]) {
+          const way = document.createElementNS("http://www.w3.org/2000/svg", "line");
+
+          ends.forEach((end, i) => {
+            way.setAttribute(`x${i + 1}`, `${(end.x - left + .5) * STEP_X}rem`);
+            way.setAttribute(`y${i + 1}`, `${(end.y - top + .5) * STEP_Y}rem`);
+          });
+          ways.append(way);
+        }
+      }
+
+      for (const [id, place] of places) {
+        const command = toCommand(place.command), name = toText(place.label);
+        const box = command ? makeButton(ground, name || command, command) : make("span", "", ground, name);
+
+        box.classList.add("place");
+        box.title ||= name;
+        box.style.left = `${(place.x - left + .5) * STEP_X}rem`;
+        box.style.top = `${(place.y - top + .5) * STEP_Y}rem`;
+        paint(box, place.color);
+        places.set(id, box);
+      }
+
+      const center = () => {
+        if (current) {
+          view.scrollLeft = current.offsetLeft - view.clientWidth / 2;
+          view.scrollTop = current.offsetTop - view.clientHeight / 2;
+        }
+      };
+
+      // A hidden map cannot move: it does when it shows
+      new ResizeObserver(center).observe(view);
+
+      return (here) => {
+        current?.classList.remove("here");
+        current?.removeAttribute("aria-current");
+        current = places.get(toId(here)) || null;
+        current?.classList.add("here");
+        current?.setAttribute("aria-current", "location");
+        center();
+      };
+    },
   }));
 
-  const mainField = new Map([["timer", "seconds"], ["list", "items"], ["buttons", "items"]]);
+  const mainField = new Map([["timer", "seconds"], ["list", "items"], ["buttons", "items"], ["map", "here"]]);
 
   /* ---- Panels ---- */
 
   /* The game often replaces a panel, also after a click in it: the keyboard stays at the same button */
   function keepFocus(section, change) {
-    const place = [...section.querySelectorAll("button")].indexOf(document.activeElement);
+    const place = [...section.querySelectorAll(STOPS)].indexOf(document.activeElement);
 
     change();
 
     if (place >= 0) {
-      const buttons = section.querySelectorAll("button");
+      const stops = section.querySelectorAll(STOPS);
 
-      if (buttons.length) {
-        buttons[Math.min(place, buttons.length - 1)].focus({preventScroll: true});
+      if (stops.length) {
+        stops[Math.min(place, stops.length - 1)].focus({preventScroll: true});
       } else {
         section.focus({preventScroll: true});
       }
