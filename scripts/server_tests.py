@@ -3060,8 +3060,8 @@ def test_ssh_whole_lines(new_server, checks):
 class RawWebSocket:
     """A client that can send anything to the port of the public API."""
 
-    def __init__(self, port, request=None, headers="", context=None, address="127.0.0.1"):
-        self.sock = socket.create_connection((address, port), TIMEOUT)
+    def __init__(self, port, request=None, headers="", context=None):
+        self.sock = socket.create_connection(("127.0.0.1", port), TIMEOUT)
 
         if context:
             self.sock = context.wrap_socket(self.sock, server_hostname="first.example")
@@ -3341,16 +3341,16 @@ def test_public_api(new_server, checks):
     wizard.read_until(b"Restart finished.")
     wizard.run("think ready")
 
-    def secure(headers="", address="127.0.0.1"):
+    def secure(headers=""):
         try:
-            client = RawWebSocket(port, None, headers, context, address)
+            client = RawWebSocket(port, None, headers, context)
             client.answer()
             return client
         except OSError as error:
             return repr(error)
 
     checks.check("TLS", wait_for(lambda: isinstance(secure(), RawWebSocket)), str(secure()))
-    client = secure("X-Forwarded-For: 10.1.2.3\r\n", "127.0.0.2")
+    client = secure("X-Forwarded-For: 10.1.2.3\r\n")
     checks.check("this header is ignored without api_proxy", client.message().get("event") == "hello")
     client.send(1, b'{"id":1,"op":"login","name":"Joe","password":"Same12-pass"}')
     checks.check("login with TLS", client.message().get("ok") is True)
@@ -3524,10 +3524,20 @@ def test_telnet_tls(new_server, checks):
     shutil.copy(os.path.join(files, "second.example.key"), used_key)
     shutil.copy(os.path.join(files, "second.example.crt"), used)
     checks.check("new certificate", wait_for(lambda: accepts("second.example"), 40) and not accepts("first.example"))
+
+    # Another one in the same second, and of the same size
+    for path, name in ((used_key, "first.example.key"), (used, "first.example.crt")):
+        info, content = os.stat(path), read_file(os.path.join(files, name))
+        size = max(info.st_size, len(content))
+        checks.check(f"{name}: room", size - info.st_size < 20, str(size - info.st_size))
+        write_file(path, content[:-1].ljust(info.st_size - 1) + "\n")
+        os.utime(path, ns=(info.st_mtime_ns, info.st_mtime_ns // 10**9 * 10**9 + (info.st_mtime_ns + 5 * 10**8) % 10**9))
+
+    checks.check("a certificate of the same second", wait_for(lambda: accepts("first.example"), 40))
     checks.check("the players stay", "here" in client.run("think here"))
 
     # One file for both, then no port
-    write_file(used, read_file(used_key) + read_file(os.path.join(files, "second.example.crt")))
+    write_file(used, read_file(os.path.join(files, "second.example.key")) + read_file(os.path.join(files, "second.example.crt")))
     plain = god(server)
     restart(plain, config.replace("tls_key used.key", ""))
     checks.check("key and certificate in one file", wait_for(lambda: accepts("second.example")))
@@ -3784,7 +3794,7 @@ def test_other_slaves(new_server, checks):
 
     # What the wizards can see
     names_seen = client.run("think <[slaves()]>")
-    checks.check("slaves()", "<netmush-telnet netmush-ssh netmush-tls netmush-dns netmush-password>" in names_seen, names_seen)
+    checks.check("slaves()", "<netmush-telnet netmush-ssh netmush-tls netmush-api netmush-dns netmush-password>" in names_seen, names_seen)
     pid = slave_process(server, "netmush-password")
     found = client.run("think <[slaves(password)]> <[slaves(NETMUSH-password,pid)]> <[slaves(telnet,work)]> <[slaves(ssh,state)]> <[slaves(x)]> <[slaves(dns,x)]>")
     checks.check("slaves(): fields", re.search(rf"<running {pid} \d+ 1 0 0 -?\d+> <{pid}> <1> <off> <#-1 NO SUCH SLAVE> <#-1 NO SUCH FIELD>", found), found)
@@ -3995,7 +4005,7 @@ def test_module_slave(new_server, checks):
     checks.check("answer that comes later", wait_for(lambda: "last <slow>" in client.run("exlast")) and " 0 texts" in client.run("@list slaves"))
 
     # The names that it cannot take
-    checks.check("names refused", client.run("exwrong").count("wrong -1") == 6 and client.run("think words(slaves())").startswith("6"))
+    checks.check("names refused", client.run("exwrong").count("wrong -1") == 6 and client.run("think words(slaves())").startswith("7"))
 
     # Stopped by its module, by itself, or because it hangs
     client.run("exstop")

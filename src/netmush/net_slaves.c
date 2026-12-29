@@ -54,7 +54,8 @@ typedef struct
 {
 	struct
 	{
-		long long changed;
+		long long changed; /*!< Seconds, then nanoseconds */
+		long long part;
 		long long size;
 		unsigned long long number;
 	} files[2];
@@ -655,7 +656,14 @@ static CERTIFICATE_FILES certificate_files(void)
 
 		if (*names[i] && stat(names[i], &info) == 0)
 		{
-			found.files[i].changed = (long long)info.st_mtime;
+#ifdef __APPLE__
+			struct timespec changed = info.st_mtimespec;
+#else
+			struct timespec changed = info.st_mtim;
+#endif
+
+			found.files[i].changed = (long long)changed.tv_sec;
+			found.files[i].part = (long long)changed.tv_nsec;
 			found.files[i].size = (long long)info.st_size;
 			found.files[i].number = (unsigned long long)info.st_ino;
 		}
