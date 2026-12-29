@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1365.
+Last review: December 29, 2026, for v4.0.0.1368.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1368
+- `@wcheck` no longer says that an object has a lock when only its parent has one: the locks are not inherited.
 
 ### v4.0.0.1365
 - **Look for what is missing in a building.** `@wcheck` lists the rooms, things and exits without a description or a message, the exits without a way back, and the locks that name something that does not exist. It changes nothing. `@warnings` chooses what it tells. See `help @wcheck`. The idea and the names come from [PennMUSH](https://github.com/pennmush/pennmush).

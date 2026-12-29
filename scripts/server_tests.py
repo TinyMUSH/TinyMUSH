@@ -6981,6 +6981,21 @@ def test_warnings(new_server, checks):
     joe.run(f"@lock {north}=me")
     checks.check("a lock without fail message", warnings(f" {north}")[0] == ["exit-msgs", "exit-multiple"], repr(warnings(f" {north}")))
     joe.run(f"@set {north}=dark")
+    # The game does not look for the lock of a parent
+    ways = made("create(Ways,10)")
+    joe.run(f"@open East={cave}")
+    east = "#" + re.search(r"#(\d+)", joe.run("think <[locate(me,East,e)]>")).group(1)
+
+    for name in ("succ", "osucc", "odrop"):
+        joe.run(f"@{name} {ways}=x")
+
+    joe.run(f"@lock {ways}=me")
+    joe.run(f"@parent {east}={ways}")
+    checks.check("the lock of a parent", warnings(f" {east}")[0] == [], repr(warnings(f" {east}")))
+    joe.run(f"@lock/use {east}=@{east}")
+    checks.check("a lock that names the lock of a child", "lock-checks" in warnings(f" {east}")[0], repr(warnings(f" {east}")))
+    joe.run(f"@destroy/instant/override {east}")
+    joe.run(f"@destroy/instant/override {ways}")
     checks.check("a dark exit", warnings(f" {north}")[0] == ["exit-multiple"], repr(warnings(f" {north}")))
 
     # Choices
