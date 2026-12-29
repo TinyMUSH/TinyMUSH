@@ -34,6 +34,30 @@ endif()
 
 install(TARGETS netmush-dns netmush-password DESTINATION ${TINYMUSH_BINARY_DIRECTORY})
 
+# TLS is optional: the same Telnet, in a program of its own. Only this one has the key of the certificate
+option(USE_TLS "Build netmush-tls, for the players who use Telnet with TLS, if OpenSSL is there" ON)
+
+if(USE_TLS)
+    if(APPLE AND NOT OPENSSL_ROOT_DIR)
+        find_path(OPENSSL_ROOT_DIR include/openssl/ssl.h PATHS /opt/homebrew/opt/openssl /usr/local/opt/openssl /opt/local NO_DEFAULT_PATH)
+    endif()
+
+    find_package(OpenSSL 3.0)
+endif()
+
+if(USE_TLS AND OPENSSL_FOUND)
+    message(STATUS "TLS: netmush-tls, with OpenSSL ${OPENSSL_VERSION}")
+    add_executable(netmush-tls ${CONNECTION_SOURCES} telnet.c tls.c tls.h)
+    target_compile_definitions(netmush-tls PRIVATE WITH_TLS)
+    target_include_directories(netmush-tls PRIVATE ${UTF8PROC_INCLUDE_DIR})
+    target_link_libraries(netmush-tls PRIVATE ${UTF8PROC_LIBRARY} OpenSSL::SSL Threads::Threads)
+    install(TARGETS netmush-tls DESTINATION ${TINYMUSH_BINARY_DIRECTORY})
+elseif(USE_TLS)
+    message(STATUS "TLS: no, OpenSSL 3 or newer is missing (apt install libssl-dev, or brew install openssl)")
+else()
+    message(STATUS "TLS: no")
+endif()
+
 # SSH is optional
 option(USE_SSH "Build netmush-ssh, for the players who use SSH, if libssh is there" ON)
 set(LIBSSH_WANTED 0.10)

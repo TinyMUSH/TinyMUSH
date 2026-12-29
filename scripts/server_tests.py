@@ -41,6 +41,9 @@ Tests:
     addressrestart  rules of the sites, after @restart
     connectionslave  netmush-telnet: restarts, crashes, new version, stops
     telnetoptions  size and name of the clients, end of the prompts
+    telnetcompression  MCCP2, for the clients that want it
+    telnetstatus  MSSP, the public description of the game
+    telnettls    Telnet with TLS: certificate, renewal, restarts, clients without TLS
     hiddenlogin  cn and cnd, passwords that nobody shows
     ssh          logins with ssh, line editor, restarts, nothing else than the game
     sshkeys      logins with a public key, and @sshkey
@@ -121,6 +124,7 @@ import shutil
 import signal
 import socket
 import sqlite3
+import ssl
 import stat
 import struct
 import subprocess
@@ -2925,6 +2929,170 @@ def test_ssh_whole_lines(new_server, checks):
     joe.close()
 
 
+TLS_PORT = 12  # After the port of a server, as SSH_PORT
+
+
+def make_certificates(directory, names):
+    """An authority, another one that it signed, and a certificate signed by this one for each name. Files <name>.crt, with its signer, and <name>.key."""
+    os.makedirs(directory, exist_ok=True)
+    path = lambda name: os.path.join(directory, name)
+
+    def openssl(*arguments):
+        subprocess.run(["openssl", *arguments], check=True, capture_output=True, stdin=subprocess.DEVNULL)
+
+    def sign(name, signer, authority):
+        write_file(path(name + ".ext"), f"basicConstraints=critical,CA:{'TRUE' if authority else 'FALSE'}\n" + ("keyUsage=critical,keyCertSign\n" if authority else f"subjectAltName=DNS:{name}\n"))
+        openssl("req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-subj", f"/CN={name}", "-keyout", path(name + ".key"), "-out", path(name + ".csr"))
+        signing = ["-CA", path(signer + ".one"), "-CAkey", path(signer + ".key"), "-CAcreateserial"] if signer else ["-signkey", path(name + ".key")]
+        openssl("x509", "-req", "-in", path(name + ".csr"), "-days", "30", "-extfile", path(name + ".ext"), "-out", path(name + ".one"), *signing)
+
+    sign("root", None, True)
+    sign("middle", "root", True)
+
+    for name in names:
+        sign(name, "middle", False)
+        write_file(path(name + ".crt"), read_file(path(name + ".one")) + read_file(path("middle.one")))
+
+
+class TLSClient(Client):
+    """A Telnet client with TLS, which checks the certificate of the server."""
+
+    def __init__(self, server, name, authority, login=None):
+        context = ssl.create_default_context(cafile=authority)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        self.sock = context.wrap_socket(socket.create_connection(("127.0.0.1", server.port + TLS_PORT), TIMEOUT), server_hostname=name)
+
+        if login:
+            self.send("connect {} {}".format(*login))
+
+
+def test_telnet_tls(new_server, checks):
+    """Telnet with TLS: certificate and its renewal, long texts, restarts, and clients that do not know TLS."""
+    server = new_server("main", start=False)
+
+    if not os.path.exists(os.path.join(server.dir, "netmush-tls")) or not shutil.which("openssl"):
+        checks.check("skipped: no netmush-tls, or no openssl", True)
+        return
+
+    files = os.path.join(server.dir, "tls")
+    make_certificates(files, ["first.example", "second.example"])
+    root = os.path.join(files, "root.one")
+    used, used_key = os.path.join(server.dir, "used.crt"), os.path.join(server.dir, "used.key")
+    shutil.copy(os.path.join(files, "first.example.crt"), used)
+    shutil.copy(os.path.join(files, "first.example.key"), used_key)
+    config = read_file(server.config) + f"\ncommand_quota_max 100000\noutput_limit 400000\ntls_port {server.port + TLS_PORT}\ntls_certificate used.crt\ntls_key used.key\n"
+    write_file(server.config, config)
+    server.start()
+    login = ("#1", GOD_PASSWORD)
+
+    def accepts(name):
+        try:
+            client = TLSClient(server, name, root)
+            found = client.read_until(b"QUIT")
+            client.close()
+            return b"\xff\xfb\x56" not in found  # No compression with TLS
+        except (OSError, Failure):
+            return False
+
+    def restart(client, text):
+        write_file(server.config, text)
+        client.send("@restart")
+        client.read_until(b"Restart finished.")
+        client.run("think ready")
+
+    checks.check("certificate, with the one that signed it", wait_for(lambda: accepts("first.example")))
+    checks.check("until when, in the log", "Certificate valid until" in all_logs(server))
+    client = TLSClient(server, "first.example", root, login)
+    client.run("think ready")
+    checks.check("at least TLS 1.2", client.sock.version() in ("TLSv1.2", "TLSv1.3"), client.sock.version())
+    found = client.run("think terminfo(me)")
+    checks.check("terminfo()", "unknown ssl\r\n" in found, repr(found))
+    found = client.run("WHO")
+    checks.check("WHO", " TLS " in found, repr(found))
+
+    # The description of the game comes without any other text
+    client.sock.sendall(b"\xff\xfd\x46")
+    found = client.read_until(b"\xff\xf0")
+    checks.check("MSSP gives the port", b"\x01SSL\x02%d" % (server.port + TLS_PORT) in found and b"MCCP" not in found, repr(found))
+
+    # Long texts both ways, and a client that reads late
+    line = "x" * 7000
+    found = client.run(f"think strlen({line})")
+    checks.check("a long line", f"{len(line)}\r\n" in found, repr(found[-200:]))
+    client.send("@dolist lnum(40)=think ##:[repeat(y,7000)]:")
+    time.sleep(1)
+    found = client.read_until(b"\n39:" + b"y" * 7000 + b":")
+    checks.check("a long text", found.count(b"y" * 7000 + b":") == 40, str(found.count(b"y" * 7000 + b":")))
+    client.sock.sendall(b"".join(b"think line %d\n" % number for number in range(500)))
+    found = client.read_until(b"line 499\r\n")
+    checks.check("many lines at once", found.count(b"line ") == 500, str(found.count(b"line ")))
+
+    # Clients that do not know TLS, that say nothing, or that leave
+    port, program, rng = server.port + TLS_PORT, slave_process(server, "netmush-tls"), random.Random(5)
+    silent = [socket.create_connection(("127.0.0.1", port), TIMEOUT) for _ in range(20)]
+
+    for number in range(60):
+        with socket.create_connection(("127.0.0.1", port), TIMEOUT) as sock:
+            start = b"\x16\x03\x01" if number % 3 else b"connect #1 potrzebie\n"
+            sock.sendall(start + bytes(rng.randrange(256) for _ in range(rng.randrange(3000))))
+
+    with socket.create_connection(("127.0.0.1", port), TIMEOUT) as sock:
+        sock.sendall(b"connect somebody password\n")  # At least the 5 bytes that start a record of TLS
+        plain = Client.__new__(Client)
+        plain.sock = sock
+        found = closed_after(plain)
+        checks.check("without TLS: closed, and no text", found is not None and b"Player" not in found and b"connect" not in found, repr(found))
+
+    context = ssl.create_default_context(cafile=root)
+    context.minimum_version = context.maximum_version = ssl.TLSVersion.TLSv1_2
+    old = context.wrap_socket(socket.create_connection(("127.0.0.1", port), TIMEOUT), server_hostname="first.example")
+    checks.check("TLS 1.2", old.version() == "TLSv1.2")
+    old.close()
+    checks.check("the same program after that", accepts("first.example") and slave_process(server, "netmush-tls") == program)
+
+    for sock in silent:
+        sock.close()
+
+    # QUIT ends the connection properly: this is no cut in the network
+    other = TLSClient(server, "first.example", root, login)
+    other.run("think ready")
+    other.sock.suppress_ragged_eofs = False
+    other.send("QUIT")
+    data = b""
+
+    try:
+        while chunk := other.sock.recv(65536):
+            data += chunk
+        checks.check("end of the connection", True)
+    except OSError as error:
+        checks.check("end of the connection", False, repr(error))
+
+    # A restart keeps the connections
+    restart(client, config)
+    checks.check("after a restart", "unknown ssl" in client.run("think terminfo(me)") and accepts("first.example"))
+
+    # A renewal: the two files are not written together. A bad one changes nothing
+    write_file(used, "nothing\n")
+    checks.check("a bad certificate", wait_for(lambda: "Cannot use the new certificate" in all_logs(server), 40) and accepts("first.example"))
+    shutil.copy(os.path.join(files, "second.example.key"), used_key)
+    shutil.copy(os.path.join(files, "second.example.crt"), used)
+    checks.check("new certificate", wait_for(lambda: accepts("second.example"), 40) and not accepts("first.example"))
+    checks.check("the players stay", "here" in client.run("think here"))
+
+    # One file for both, then no port
+    write_file(used, read_file(used_key) + read_file(os.path.join(files, "second.example.crt")))
+    plain = god(server)
+    restart(plain, config.replace("tls_key used.key", ""))
+    checks.check("key and certificate in one file", wait_for(lambda: accepts("second.example")))
+    restart(plain, config.replace("tls_certificate used.crt", "tls_certificate missing.crt"))
+    checks.check("no file", wait_for(lambda: "Cannot read tls_certificate 'missing.crt'" in all_logs(server)))
+    client.close()
+    restart(plain, config.replace(f"tls_port {port}", ""))
+    checks.check("no port, no program", wait_for(lambda: not accepts("second.example") and not slave_process(server, "netmush-tls")))
+    text = all_logs(server)
+    checks.check("no key in the log", "PRIVATE KEY" not in text)
+
+
 def test_ssh_port(new_server, checks):
     """The parameter ssh_port: without it, with a wrong one, and a change at @restart."""
     server = ssh_server(new_server)
@@ -3169,7 +3337,7 @@ def test_other_slaves(new_server, checks):
 
     # What the wizards can see
     names_seen = client.run("think <[slaves()]>")
-    checks.check("slaves()", "<netmush-telnet netmush-ssh netmush-dns netmush-password>" in names_seen, names_seen)
+    checks.check("slaves()", "<netmush-telnet netmush-ssh netmush-tls netmush-dns netmush-password>" in names_seen, names_seen)
     pid = slave_process(server, "netmush-password")
     found = client.run("think <[slaves(password)]> <[slaves(NETMUSH-password,pid)]> <[slaves(telnet,work)]> <[slaves(ssh,state)]> <[slaves(x)]> <[slaves(dns,x)]>")
     checks.check("slaves(): fields", re.search(rf"<running {pid} \d+ 1 0 0 -?\d+> <{pid}> <1> <off> <#-1 NO SUCH SLAVE> <#-1 NO SUCH FIELD>", found), found)
@@ -3380,7 +3548,7 @@ def test_module_slave(new_server, checks):
     checks.check("answer that comes later", wait_for(lambda: "last <slow>" in client.run("exlast")) and " 0 texts" in client.run("@list slaves"))
 
     # The names that it cannot take
-    checks.check("names refused", client.run("exwrong").count("wrong -1") == 6 and client.run("think words(slaves())").startswith("5"))
+    checks.check("names refused", client.run("exwrong").count("wrong -1") == 6 and client.run("think words(slaves())").startswith("6"))
 
     # Stopped by its module, by itself, or because it hangs
     client.run("exstop")
@@ -11673,6 +11841,7 @@ TESTS = {
     "sshkeys": test_ssh_keys,
     "sshlines": test_ssh_whole_lines,
     "sshport": test_ssh_port,
+    "telnettls": test_telnet_tls,
     "connectionslave": test_connection_slave,
     "slowclient": test_slow_client,
     "otherslaves": test_other_slaves,

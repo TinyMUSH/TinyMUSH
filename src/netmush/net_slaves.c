@@ -76,11 +76,14 @@ typedef struct
 	VALUE value;	/*!< What it is sending */
 } SLAVE_PROCESS;
 
-static const SESSION_HANDLER telnet_handler, ssh_handler;
+#define CERTIFICATE_INTERVAL 5 /*!< Seconds between two looks at the files of the certificate */
+
+static const SESSION_HANDLER telnet_handler, ssh_handler, tls_handler;
 
 static SLAVE_PROCESS slaves[SLAVES + MODULE_SLAVES] = {
 	{.name = "netmush-telnet", .handler = &telnet_handler, .unit = "clients", .listener = -1, .control = -1},
 	{.name = "netmush-ssh", .handler = &ssh_handler, .unit = "clients", .listener = -1, .control = -1},
+	{.name = "netmush-tls", .handler = &tls_handler, .unit = "clients", .listener = -1, .control = -1},
 	{.name = "netmush-dns", .ready = dns_ready, .stopped = dns_stopped, .work = dns_waiting, .unit = "requests", .listener = -1, .control = -1},
 	{.name = "netmush-password", .ready = passwords_ready, .stopped = passwords_stopped, .work = passwords_waiting, .unit = "requests", .listener = -1, .control = -1},
 };
@@ -341,7 +344,8 @@ static void slave_closed(DESC *d, int reason __attribute__((unused)))
 	.terminal = true
 
 static const SESSION_HANDLER telnet_handler = {.name = "Telnet", SLAVE_FUNCTIONS};
-static const SESSION_HANDLER ssh_handler = {.name = "SSH", SLAVE_FUNCTIONS, .login = slave_login, .encrypted = true};
+static const SESSION_HANDLER ssh_handler = {.name = "SSH", SLAVE_FUNCTIONS, .login = slave_login, .encrypted = "ssh"};
+static const SESSION_HANDLER tls_handler = {.name = "TLS", SLAVE_FUNCTIONS, .encrypted = "ssl"}; /* The word of PennMUSH */
 
 /** @brief Go on with a session that a restart kept */
 void slave_resume(DESC *d)
@@ -421,8 +425,8 @@ static char *slave_version(const SLAVE_PROCESS *p)
 	char *path = slave_path(p);
 	struct stat info = {0};
 
-	/* Without libssh, the installation has no slave for SSH */
-	if (stat(path, &info) < 0 && (p->handler != &ssh_handler || errno != ENOENT))
+	/* Without their libraries, the installation has no slave for SSH or TLS */
+	if (stat(path, &info) < 0 && (p->handler == &telnet_handler || errno != ENOENT))
 	{
 		log_perror("NET", "PROG", "stat", path);
 	}
@@ -581,6 +585,84 @@ static void save_ssh_key(const char *name __attribute__((unused)), const char *k
 	XFREE(path);
 }
 
+/** @brief What tells that the files of the certificate changed: another program renews them */
+typedef struct
+{
+	struct
+	{
+		long long changed;
+		long long size;
+		unsigned long long number;
+	} files[2];
+} CERTIFICATE_FILES;
+
+static CERTIFICATE_FILES certificate_sent; /*!< Those of the last certificate that the slave got */
+
+static CERTIFICATE_FILES certificate_files(void)
+{
+	const char *names[] = {mushconf.tls_certificate, mushconf.tls_key};
+	CERTIFICATE_FILES found = {0};
+
+	for (int i = 0; i < 2; i++)
+	{
+		struct stat info;
+
+		if (*names[i] && stat(names[i], &info) == 0)
+		{
+			found.files[i].changed = (long long)info.st_mtime;
+			found.files[i].size = (long long)info.st_size;
+			found.files[i].number = (unsigned long long)info.st_ino;
+		}
+	}
+
+	return found;
+}
+
+/** @brief Certificate for TLS and its key, or an empty value if they cannot be read */
+static char *certificate_setting(void)
+{
+	const char *names[] = {mushconf.tls_certificate, mushconf.tls_key};
+	char *text = XMALLOC(MAX_VALUE + 1, "text");
+	size_t size = 0;
+
+	certificate_sent = certificate_files();
+
+	for (int i = 0; i < 2; i++)
+	{
+		if (i == 1 && !*names[i])
+		{
+			break; /* The key is in the same file */
+		}
+
+		/* No waiting: a wrong name can be the one of a pipe */
+		int fd = open(names[i], O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+		ssize_t got = (fd >= 0) ? read(fd, text + size, MAX_VALUE - size - 1) : -1;
+
+		if (got <= 0)
+		{
+			log_write(LOG_ALWAYS, "NET", "PROG", "Cannot read %s '%s': %s", i ? "tls_key" : "tls_certificate", names[i], got ? strerror(errno) : "it is empty");
+		}
+
+		if (fd >= 0)
+		{
+			close(fd);
+		}
+
+		if (got <= 0)
+		{
+			erase_secret(text, size);
+			*text = '\0';
+			return text;
+		}
+
+		size += (size_t)got;
+		text[size++] = '\n';
+	}
+
+	text[size] = '\0';
+	return text;
+}
+
 /** @brief What the slaves can ask. To give them a new setting, add a line here and its name in messages.h */
 static const struct
 {
@@ -591,7 +673,8 @@ static const struct
 } settings[] = {
 	{VALUE_CHARSET, ~0U, true, charset_setting},
 	{VALUE_SSH_KEY, 1U << SSH_SLAVE, false, ssh_key_setting},
-	{VALUE_STATUS, 1U << TELNET_SLAVE, false, describe_game},
+	{VALUE_CERTIFICATE, 1U << TLS_SLAVE, true, certificate_setting},
+	{VALUE_STATUS, 1U << TELNET_SLAVE | 1U << TLS_SLAVE, false, describe_game},
 };
 
 /** @brief What the slaves send. The same for a new value */
@@ -747,34 +830,34 @@ static void close_slave(SLAVE_PROCESS *p)
 }
 
 /**
- * @brief Open the port of SSH, if the configuration has one
+ * @brief Open the port of SSH or TLS, if the configuration has one
  *
  * Without it, the game still has Telnet: a problem is only written in the log.
  */
-static void open_ssh_port(SLAVE_PROCESS *p)
+static void open_port(SLAVE_PROCESS *p, int port, const char *library)
 {
 	char *path = slave_path(p);
 
 	/* A restart can change the configuration */
-	if (p->listener >= 0 && p->port != mushconf.ssh_port)
+	if (p->listener >= 0 && p->port != port)
 	{
 		close_slave(p);
 	}
 
-	if (p->listener < 0 && mushconf.ssh_port > 0)
+	if (p->listener < 0 && port > 0)
 	{
 		if (access(path, X_OK))
 		{
-			log_write(LOG_ALWAYS, "NET", "PROG", "Cannot run %s: no SSH. The installation makes it when libssh is there.", path);
+			log_write(LOG_ALWAYS, "NET", "PROG", "Cannot run %s: no %s. The installation makes it when %s is there.", path, p->handler->name, library);
 		}
-		else if ((p->listener = bsd_socket_create(mushconf.ssh_port)) < 0 || listen(p->listener, SOMAXCONN) < 0)
+		else if ((p->listener = bsd_socket_create(port)) < 0 || listen(p->listener, SOMAXCONN) < 0)
 		{
-			log_write(LOG_ALWAYS, "NET", "PROG", "Cannot open port %d for SSH. Is another server using it?", mushconf.ssh_port);
+			log_write(LOG_ALWAYS, "NET", "PROG", "Cannot open port %d for %s. Is another server using it?", port, p->handler->name);
 			close_slave(p);
 		}
 		else
 		{
-			p->port = mushconf.ssh_port;
+			p->port = port;
 			session_keep(p->listener, false);
 		}
 	}
@@ -902,7 +985,8 @@ void slave_restart(int which)
 /** @brief Start the slaves, or go on with those that a restart kept */
 void slaves_start(void)
 {
-	open_ssh_port(&slaves[SSH_SLAVE]);
+	open_port(&slaves[SSH_SLAVE], mushconf.ssh_port, "libssh");
+	open_port(&slaves[TLS_SLAVE], mushconf.tls_port, "OpenSSL");
 
 	for (SLAVE_PROCESS *p = slaves; p < slaves + slave_count; p++)
 	{
@@ -967,6 +1051,24 @@ static void watch_slave(SLAVE_PROCESS *p)
 	}
 }
 
+/**
+ * @brief Send the certificate for TLS again when its files changed
+ *
+ * They are two, and are not written together: wait until nothing changes between two calls.
+ */
+static void watch_certificate(void)
+{
+	static CERTIFICATE_FILES last;
+	CERTIFICATE_FILES found = certificate_files();
+
+	if (slaves[TLS_SLAVE].control >= 0 && memcmp(&found, &certificate_sent, sizeof(found)) && !memcmp(&found, &last, sizeof(found)))
+	{
+		send_settings(&slaves[TLS_SLAVE], VALUE_CERTIFICATE);
+	}
+
+	last = found;
+}
+
 /** @brief Main loop: start again the slaves that stopped, and watch the others */
 void slaves_update(void)
 {
@@ -975,6 +1077,11 @@ void slaves_update(void)
 	bool watch = second != last;
 
 	last = second;
+
+	if (watch && second % CERTIFICATE_INTERVAL == 0 && mushconf.tls_port > 0)
+	{
+		watch_certificate();
+	}
 
 	for (SLAVE_PROCESS *p = slaves; p < slaves + slave_count; p++)
 	{
@@ -1202,6 +1309,19 @@ static CBLK *waiting_commands(const DESC *d)
 	return (mushstate.panicking || d->program_data || !(d->flags & DS_CONNECTED)) ? NULL : d->input_head;
 }
 
+/** @brief Number of the slave that has these sessions */
+static int handler_number(const SESSION_HANDLER *handler)
+{
+	int number = CONNECTION_SLAVES - 1;
+
+	while (number > TELNET_SLAVE && slaves[number].handler != handler)
+	{
+		number--;
+	}
+
+	return number;
+}
+
 /** @brief Write in the restart db what the next server needs to go on with the connections. The other slaves stop, and start again with it */
 void slaves_save(FILE *f)
 {
@@ -1234,7 +1354,7 @@ void slaves_save(FILE *f)
 			}
 
 			address_text(&d->address, address);
-			fprintf(f, "%d %d %d %s %d %d %d %d %d ", d->descriptor, d->handler == &ssh_handler, d->login_asked, address, d->width, d->height, d->terminal_colors, d->login_dark, count);
+			fprintf(f, "%d %d %d %s %d %d %d %d %d ", d->descriptor, handler_number(d->handler), d->login_asked, address, d->width, d->height, d->terminal_colors, d->login_dark, count);
 			putstring(f, ((SLAVE_SESSION *)d->session_data)->start);
 			putstring(f, d->terminal_name);
 			putstring(f, d->login_name);
@@ -1265,7 +1385,7 @@ static int kept_socket(int fd)
 void slaves_load(FILE *f)
 {
 	bool same = true, known = true;
-	int descriptor = -1, ssh = 0, asked = 0, width = 0, height = 0, colors = 0, dark = 0, count = 0;
+	int descriptor = -1, number = 0, asked = 0, width = 0, height = 0, colors = 0, dark = 0, count = 0;
 	char address[INET6_ADDRSTRLEN] = ""; /* Before v4.0.0.1294, a number */
 
 	for (SLAVE_PROCESS *p = slaves; p < slaves + CONNECTION_SLAVES; p++)
@@ -1304,7 +1424,7 @@ void slaves_load(FILE *f)
 	}
 
 	/* The file of another version can have less numbers: its connections are closed below */
-	while (known && fscanf(f, "%d %d %d %45s %d %d %d %d %d ", &descriptor, &ssh, &asked, address, &width, &height, &colors, &dark, &count) == 9)
+	while (known && fscanf(f, "%d %d %d %45s %d %d %d %d %d ", &descriptor, &number, &asked, address, &width, &height, &colors, &dark, &count) == 9)
 	{
 		char *start = getstring(f, true), *terminal = getstring(f, true), *login = getstring(f, true);
 		DESC *typist = NULL;
@@ -1314,7 +1434,7 @@ void slaves_load(FILE *f)
 			if (d->descriptor == descriptor)
 			{
 				address_read(address, &d->address);
-				d->handler = ssh ? &ssh_handler : &telnet_handler;
+				d->handler = slaves[(number > 0 && number < CONNECTION_SLAVES) ? number : TELNET_SLAVE].handler;
 				session_keep(descriptor, false);
 				d->width = width;
 				d->height = height;

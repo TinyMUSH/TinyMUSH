@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1314.
+Last review: December 29, 2026, for v4.0.0.1316.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,12 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1316
+- **Telnet with TLS**, for the players whose client does not have SSH: everything is encrypted, also the passwords. It is off by default, and needs a certificate, for example of Let's Encrypt: see [INSTALL.md](INSTALL.md#telnet-with-tls). New parameters `tls_port`, `tls_certificate` and `tls_key`. The new program `netmush-tls` carries these connections.
+- The game sees when the certificate is renewed, without a restart.
+- The build needs OpenSSL 3.0 or newer for it: `libssl-dev` on Debian and Ubuntu, `openssl` with Homebrew. Without it, the server is built without TLS.
+- The `WHO` of the wizards shows `TLS` for these players, `terminfo()` has the word `ssl`, and MSSP gives the port.
 
 ### v4.0.0.1314
 - **Compression for Telnet (MCCP2).** The clients that know it receive the text of the game compressed: nothing to configure. The build needs `zlib` for it: `zlib1g-dev` on Debian and Ubuntu, already there on macOS. Without it, the server is built without compression.

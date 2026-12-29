@@ -662,7 +662,7 @@ typedef struct session_handler
     const char *(*charset)(struct descriptor_data *d, const char *name);          /*!< Changes the character set, unless the name is empty. Returns its name, or NULL if it does not know it. NULL for UTF-8 only */
     void (*hide)(struct descriptor_data *d, bool hidden);                         /*!< Hides the next line typed, a password, or shows what is typed again. NULL if the protocol does not show it */
     void (*login)(struct descriptor_data *d, bool accepted);                      /*!< Answer to a name and a password that the protocol gave itself: it has no login screen before. NULL for the others */
-    bool encrypted;                                                               /*!< Nobody can read it on the network */
+    const char *encrypted;                                                        /*!< Nobody can read it on the network: the word of terminfo() for it, or NULL */
     bool terminal;                                                                /*!< Somebody reads it: it has the login screen, stays during a restart, and loses its oldest text if it is too slow */
 } SESSION_HANDLER;
 
@@ -957,6 +957,9 @@ typedef struct confdata
     int have_pueblo;           /*!< Is Pueblo support compiled in? */
     int have_zones;            /*!< Should zones be active? */
     int port;                  /*!< user port */
+    int tls_port;              /*!< port for Telnet with TLS, 0 if there is none */
+    char *tls_certificate;     /*!< file with the certificate for TLS */
+    char *tls_key;             /*!< file with its key, or an empty name if it is in the same file */
     int ssh_port;              /*!< port for SSH, 0 if there is none */
     int ipv6;                  /*!< do the ports accept IPv6 too? */
     int slave_timeout;         /*!< seconds without an answer before the game stops a slave, 0 to wait forever */

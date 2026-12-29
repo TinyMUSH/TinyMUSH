@@ -600,6 +600,12 @@ char *describe_game(void)
 	XSNPRINTF(number, sizeof(number), "%d", mushconf.port);
 	add_description(buff, &bufc, "PORT", number);
 
+	if (mushconf.tls_port > 0)
+	{
+		XSNPRINTF(number, sizeof(number), "%d", mushconf.tls_port);
+		add_description(buff, &bufc, "SSL", number);
+	}
+
 	for (size_t i = 0; i < sizeof(known) / sizeof(known[0]); i++)
 	{
 		if (!has_info_text(known[i].name))
@@ -611,7 +617,7 @@ char *describe_game(void)
 	/* A line that is cut would not end well: stop before */
 	for (LINKEDLIST *llp = mushconf.infotext_list; llp; llp = llp->next)
 	{
-		if (strcasecmp(llp->name, "NAME") && strcasecmp(llp->name, "PLAYERS") && strcasecmp(llp->name, "UPTIME") && strcasecmp(llp->name, "PORT") && (size_t)(bufc - buff) + strlen(llp->name) + strlen(llp->value) + 2 < LBUF_SIZE)
+		if (strcasecmp(llp->name, "NAME") && strcasecmp(llp->name, "PLAYERS") && strcasecmp(llp->name, "UPTIME") && strcasecmp(llp->name, "PORT") && (strcasecmp(llp->name, "SSL") || mushconf.tls_port <= 0) && (size_t)(bufc - buff) + strlen(llp->name) + strlen(llp->value) + 2 < LBUF_SIZE)
 		{
 			add_description(buff, &bufc, llp->name, llp->value);
 		}

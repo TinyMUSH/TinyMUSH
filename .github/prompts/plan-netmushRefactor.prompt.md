@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1314.
+Updated on December 28, 2026, after v4.0.0.1316.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -55,7 +55,7 @@ Updated on December 28, 2026, after v4.0.0.1314.
 - Step 9: SQL, with SQLite, PostgreSQL and MySQL/MariaDB
 - Step 10: the flags and powers of the modules
 
-**Next:** the end of step 11, the additions to Telnet: data for the game clients, then TLS
+**Next:** the end of step 11, the additions to Telnet: data for the game clients (GMCP)
 
 **Remaining:**
 
@@ -701,11 +701,12 @@ All of it is in `netmush-telnet`. The clients that do not know these options see
    - About 64 KB of memory for each client that uses it, and nothing for the others.
 2. **Description of the game (MSSP): done**
    - It says the same as `INFO`, which everybody can already read: the lines `info_text`, and the players that are not hidden. No new parameter.
-3. **TLS: to do.** `netmush-telnet` listens on a second port, `tls_port`, off by default. Optional in the build
+3. **TLS: done.** On its own port, `tls_port`, off by default. With OpenSSL 3 or newer, optional in the build
+   - It is another program, `netmush-tls`, made of `telnet.c` and `tls.c`, and not a second port of `netmush-telnet` as planned first: only this one has the key of the certificate, and a problem in OpenSSL cannot touch the other players.
    - The game reads the certificate and its key, and gives them to the program, as it does with the key of SSH.
-   - A certificate that is renewed must be read again without a restart.
+   - It looks at the two files every 5 seconds, and sends them again once they stop changing: they are not written together. A bad certificate does not replace a good one.
    - No compression on these connections: the size of a compressed text can tell what is in it.
-   - The `WHO` of the wizards and `terminfo()` say that the connection is encrypted.
+   - `WHO` shows `TLS`, `terminfo()` has `ssl`, the word of PennMUSH, and MSSP gives the port.
 4. **Data for the game clients (GMCP): to do.** Messages with a name and a text in JSON, both ways
    - From the game: a function sends a message to a player whose client accepts them.
    - From the client: a message starts an attribute, with limits. A client can send anything: these texts are never commands.
@@ -713,7 +714,7 @@ All of it is in `netmush-telnet`. The clients that do not know these options see
 
 ### Checks
 
-- Tests: `telnetcompression`, `telnetstatus`.
+- Tests: `telnetcompression`, `telnetstatus`, `telnettls`.
 - Random options, texts and disconnections on the AddressSanitizer build.
 
 ## Leave as it is, unless there is a need

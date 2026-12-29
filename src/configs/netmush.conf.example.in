@@ -36,6 +36,11 @@ port		6250
 # -- Port for SSH, if the installation has the program netmush-ssh: see INSTALL.md.
 #    Without this line, the players only have Telnet, which is not encrypted.
 # ssh_port	6222
+# -- Port for Telnet with TLS, if the installation has the program netmush-tls,
+#    with a certificate, for example of Let's Encrypt: see INSTALL.md.
+# tls_port	6223
+# tls_certificate	tls/fullchain.pem
+# tls_key	tls/privkey.pem
 # -- Accept IPv6 too, on the same ports. Without this line: no.
 #    A site rule for IPv4 addresses says nothing of IPv6: see 'wizhelp site lists'.
 ipv6		yes
