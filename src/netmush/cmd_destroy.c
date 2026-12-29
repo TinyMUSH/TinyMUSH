@@ -521,4 +521,10 @@ void create_do_destroy(dbref player, dbref cause, int key, char *what)
     }
 
     s_Going(thing);
+
+    if (isPlayer(thing))
+    {
+        /* Do not wait for purge_going(). check_connect() keeps them out until then */
+        boot_off(thing, (char *)"You have been destroyed!");
+    }
 }

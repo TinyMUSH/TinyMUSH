@@ -1022,6 +1022,16 @@ int check_connect(DESC *d, char *msg)
 			/* Not after the last one: the client would ask for another password before it sees the end */
 			answer_login(d, false);
 		}
+		else if (Going(player))
+		{
+			/* Only after the right password: the others must not know it */
+			run_event(NOTHING, "SOCKET`LOGINFAIL", "%d\n%s\n0\ndestroyed\n#%d", d->descriptor, login_addr, player);
+			queue_rawstring(d, NULL, "This character is being destroyed.\r\n");
+			pname = log_getname(player);
+			log_write(LOG_LOGIN | LOG_SECURITY, "CON", "BAD", "[%d/%s] %s is refused: destroyed", d->descriptor, d->addr, pname);
+			XFREE(pname);
+			answer_login(d, false);
+		}
 		else if ((d->handler && d->handler->accept) ? !d->handler->accept(d, player) : Agent(player))
 		{
 			run_event(NOTHING, "SOCKET`LOGINFAIL", "%d\n%s\n0\nrefused for this kind of connection\n#%d", d->descriptor, login_addr, player);

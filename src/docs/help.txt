@@ -2233,6 +2233,11 @@ Example:
   configuration of the MUSH, DESTROY_OK objects may be an exception,
   and would get immediately destroyed.
  
+  Only a wizard can destroy a player, with /override. The player is
+  disconnected at once, and cannot log in any more. Until the actual
+  destruction, '@set *<player>=!GOING' spares them. '@nuke <object>' is the
+  same as '@destroy/override <object>'.
+ 
   The @destroy command will not destroy objects with the SAFE flag set unless
   the /override switch is specified.  The DESTROY_OK flag overrides the
   protection given by the SAFE flag. Players are always considered SAFE.
