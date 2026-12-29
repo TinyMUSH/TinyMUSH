@@ -49,7 +49,7 @@ The page is a part of `netmush-api`, which reads no file. It loads nothing from 
 
 ### Behind a Web Server
 
-Your web server can give the API to its visitors, with its own certificate. Do not set `tls_certificate`, and set `api_proxy 127.0.0.1`: the game then takes the address of each client in the header `X-Forwarded-For`. Without this, all the clients have the address of the web server, and the rules on the sites are useless. For nginx:
+Your web server can give the API and the web client to its visitors, with its own certificate and without a port in the address. Set `api_proxy 127.0.0.1`: the game then takes the address of each client in the header `X-Forwarded-For`. Without this, all the clients have the address of the web server, and the rules on the sites are useless. For nginx:
 
 ```nginx
 location /game/ {
@@ -62,7 +62,9 @@ location /game/ {
 }
 ```
 
-The web client is then at `https://your.site/game/`, with the last `/`.
+The web client is then at `https://your.site/game/`, with the last `/`. With `location /`, the whole site is the web client.
+
+If the game has a `tls_certificate`, for `tls_port` for example, the port of the API uses it too: write `proxy_pass https://127.0.0.1:6224;`. This port then accepts other computers, so do not open it in the firewall.
 
 The game believes this header only from the address in `api_proxy`. It reads the last address of the list.
 

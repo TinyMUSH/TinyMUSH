@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1328.
+Last review: December 29, 2026, for v4.0.0.1333.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1333
+- **Web client**: players can use the game with a web browser, on a computer or a telephone, without installing anything. `netmush-api` gives the page itself, on the port of the public API. It has the login screen, the creation of characters, the guests, the colors, a history of the commands and a setting for the screen readers. See [Web Client](docs/API.md#web-client).
+- **The public API has what a client for players needs**: login screen, creation of a character, guests, prompts, size and colors of the screen, and the data of GMCP in both directions. See [docs/API.md](docs/API.md#clients-for-players).
+- A web server such as nginx can be in front of the API when the game has a certificate too.
 
 ### v4.0.0.1328
 - **Public API, by WebSocket**, for the programs of other computers and for web pages: log in as a player, send commands, read and change objects as data. It is off by default. New parameters `api_port`, `api_operations` and `api_proxy`. The new program `netmush-api` carries these connections. See [docs/API.md](docs/API.md).
