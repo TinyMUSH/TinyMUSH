@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1311.
+Updated on December 28, 2026, after v4.0.0.1314.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -55,7 +55,7 @@ Updated on December 28, 2026, after v4.0.0.1311.
 - Step 9: SQL, with SQLite, PostgreSQL and MySQL/MariaDB
 - Step 10: the flags and powers of the modules
 
-**Next:** nothing is planned.
+**Next:** the end of step 11, the additions to Telnet: data for the game clients, then TLS
 
 **Remaining:**
 
@@ -507,7 +507,7 @@ players ── SSH ─────> netmush-ssh ─────┴── local c
    - The softcode reads them with `width()`, `height()` and `terminfo()`, named as in other servers. The colors sent still follow the flags of the player.
    - `connect` does not change: old clients and their scripts send it, and `connect guest` has no password.
    - New command `cn <name>` on the login screen: the server asks for the password, and hides it (ECHO). `cnd <name>` does the same and connects dark, for wizards, as `cd` does today. After a `@restart`, the line that comes is still a password.
-   - Later: compression with `zlib` (MCCP2), description of the game (MSSP), data for the game clients (GMCP), TLS.
+   - Compression, description of the game, data for the game clients and TLS: see step 11.
 4. **`netmush-ssh`: done** (v4.0.0.1269). With `libssh` 0.10 or newer, optional in the build
    - Key of the server made at the first start, only for its owner.
    - Login screen, echo, erasing by character, hidden passwords, width of the screen.
@@ -689,6 +689,32 @@ A module has its own flags and powers. Before, they were all in the tables of th
 ### To go back to an older version
 
 The old version does not know the new record: these flags and powers are lost there. Restore the backup made before the upgrade.
+
+## Step 11: additions to Telnet
+
+All of it is in `netmush-telnet`. The clients that do not know these options see no difference.
+
+### Work, in this order
+
+1. **Compression (MCCP2): done.** With `zlib`, optional in the build
+   - A protocol can now change its bytes just before they leave: `pack()` in `connection.h`. The bytes of a turn of the loop leave together, so the compression costs no delay.
+   - About 64 KB of memory for each client that uses it, and nothing for the others.
+2. **Description of the game (MSSP): done**
+   - It says the same as `INFO`, which everybody can already read: the lines `info_text`, and the players that are not hidden. No new parameter.
+3. **TLS: to do.** `netmush-telnet` listens on a second port, `tls_port`, off by default. Optional in the build
+   - The game reads the certificate and its key, and gives them to the program, as it does with the key of SSH.
+   - A certificate that is renewed must be read again without a restart.
+   - No compression on these connections: the size of a compressed text can tell what is in it.
+   - The `WHO` of the wizards and `terminfo()` say that the connection is encrypted.
+4. **Data for the game clients (GMCP): to do.** Messages with a name and a text in JSON, both ways
+   - From the game: a function sends a message to a player whose client accepts them.
+   - From the client: a message starts an attribute, with limits. A client can send anything: these texts are never commands.
+   - The server only carries the messages. The softcode of each game decides which ones exist.
+
+### Checks
+
+- Tests: `telnetcompression`, `telnetstatus`.
+- Random options, texts and disconnections on the AddressSanitizer build.
 
 ## Leave as it is, unless there is a need
 

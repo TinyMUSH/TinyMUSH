@@ -160,12 +160,31 @@ static bool flush(int fd, BUFFER *buffer)
 	return true;
 }
 
-/** @brief Send bytes to a client, as they are */
+/** @brief Add bytes that go to a client as they are */
+void add_client_bytes(CLIENT *c, const char *data, size_t size)
+{
+	append(&c->to_client, data, size);
+}
+
+/** @brief Send bytes to a client */
 void send_client(CLIENT *c, const char *data, size_t size)
 {
-	if (c->client >= 0)
+	if (c->client >= 0 && protocol.pack)
+	{
+		protocol.pack(c, data, size, false);
+	}
+	else if (c->client >= 0)
 	{
 		append(&c->to_client, data, size);
+	}
+}
+
+/** @brief Call a function for each client */
+void for_each_client(void (*use)(CLIENT *c, const char *value), const char *value)
+{
+	for (CLIENT *c = clients; c; c = c->next)
+	{
+		use(c, value);
 	}
 }
 
@@ -628,6 +647,11 @@ static void serve(CLIENT *c, short client_events, short game_events, time_t now)
 		/* The game closed it. Its last text can still be read */
 		discard(&c->to_game);
 		c->client_ended = true;
+	}
+
+	if (protocol.pack && c->client >= 0)
+	{
+		protocol.pack(c, "", 0, true);
 	}
 
 	if (!protocol.exchange && c->client >= 0 && !flush(c->client, &c->to_client))

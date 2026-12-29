@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 28, 2026, for v4.0.0.1311.
+Last review: December 29, 2026, for v4.0.0.1314.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1314
+- **Compression for Telnet (MCCP2).** The clients that know it receive the text of the game compressed: nothing to configure. The build needs `zlib` for it: `zlib1g-dev` on Debian and Ubuntu, already there on macOS. Without it, the server is built without compression.
+- **The lists of games can read a description of the game (MSSP)**, without a login: name, number of players, start time, and the lines `info_text` of the configuration, as the command `INFO` of the login screen. The hidden players are not counted.
+- The Docker image was built without SQLite, so the module `sql` could not use it.
 
 ### v4.0.0.1311
 - **A module can have its own flags and powers**, apart from those of the server: see the [guide of the modules](docs/Code/MODULES_DEVELOPMENT.md#flags-and-powers). If the module is not loaded, they do nothing and are not shown, but they are not lost.

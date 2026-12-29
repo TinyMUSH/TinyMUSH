@@ -2567,6 +2567,16 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   Adds the <field name> with <value> to the output of the INFO command.
   If <value> is empty, the field is removed.
+ 
+  The lists of games on the web and some clients read the same fields with
+  the protocol MSSP. They know, among others: CONTACT, CREATED, DESCRIPTION,
+  GENRE, LANGUAGE, LOCATION, STATUS and WEBSITE. An underscore in a field name
+  is a space for them. The server gives NAME, PLAYERS, UPTIME and PORT itself.
+  Everybody can read these fields, without a login.
+ 
+  Example, in the configuration file:
+    info_text genre Science Fiction
+    info_text website https://www.example.org
 
 & initial_size
   Config parameter: initial_size <number>.  Default: 1000

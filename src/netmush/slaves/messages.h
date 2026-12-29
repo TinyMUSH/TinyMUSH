@@ -65,6 +65,8 @@
 #define VALUE_CHARSET "charset"		 /*!< "utf-8" or "legacy". The game sends it again when it can have changed */
 #define VALUE_SSH_KEY "ssh_host_key" /*!< Private key of the server for SSH, as in its file. Empty: there is none, the slave makes one, sends it, and asks again */
 
+#define VALUE_STATUS "status"		 /*!< Public description of the game, as MSSP writes it: for each value, the byte 1, its name, the byte 2, its text */
+
 /* Values for netmush-dns */
 #define VALUE_ADDRESS "address" /*!< To the slave: find the name of this address */
 #define VALUE_HOST "host"		/*!< To the game: the name, empty if there is none */

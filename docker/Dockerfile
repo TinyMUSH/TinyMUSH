@@ -15,7 +15,7 @@ ARG GID=1000
 # update packages
 RUN apt-get update
 # install libraries needed to build and run
-RUN apt-get --yes install build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev
+RUN apt-get --yes install build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev zlib1g-dev
 # install less and nano for convenience, git for source pull
 RUN apt-get --yes install less nano git
 
@@ -77,8 +77,8 @@ RUN useradd --uid $UID --gid $GID app
 
 # update packages
 RUN apt-get update
-# install the runtime shared libraries netmush needs (pcre2, lmdb, utf8proc, libssh and sqlite) and xz for backups
-RUN apt-get --yes install libpcre2-8-0 liblmdb0 libutf8proc3 libssh-4 libsqlite3-0 xz-utils
+# install the runtime shared libraries netmush needs (pcre2, lmdb, utf8proc, libssh, sqlite and zlib) and xz for backups
+RUN apt-get --yes install libpcre2-8-0 liblmdb0 libutf8proc3 libssh-4 libsqlite3-0 zlib1g xz-utils
 # install less and nano for convenience
 RUN apt-get --yes install less nano
 

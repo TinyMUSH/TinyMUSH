@@ -6,6 +6,16 @@ set(CONNECTION_SOURCES ${CONTROL_SOURCES} connection.c connection.h connection_t
 add_executable(netmush-telnet ${CONNECTION_SOURCES} telnet.c)
 target_include_directories(netmush-telnet PRIVATE ${UTF8PROC_INCLUDE_DIR})
 target_link_libraries(netmush-telnet PRIVATE ${UTF8PROC_LIBRARY} Threads::Threads)
+find_package(ZLIB)
+
+if(ZLIB_FOUND)
+    message(STATUS "Telnet: compression with zlib ${ZLIB_VERSION_STRING}")
+    target_compile_definitions(netmush-telnet PRIVATE HAVE_ZLIB)
+    target_link_libraries(netmush-telnet PRIVATE ZLIB::ZLIB)
+else()
+    message(STATUS "Telnet: no compression, zlib is missing (apt install zlib1g-dev)")
+endif()
+
 install(TARGETS netmush-telnet DESTINATION ${TINYMUSH_BINARY_DIRECTORY})
 
 # They carry no connection: the game gives them what takes time
