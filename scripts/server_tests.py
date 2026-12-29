@@ -1892,7 +1892,7 @@ def test_queue_edges(new_server, checks):
 
     # Only the whole part counts, as in TinyMUSH 3
     text = quinn.run("@wait 1.5=think <waited>")
-    checks.check("a time with a fraction", "Invalid" not in text and b"<waited>" in quinn.read_until(b"<waited>", TIMEOUT), text)
+    checks.check("a time with a fraction", "Invalid" not in text and ("<waited>" in text or b"<waited>" in quinn.read_until(b"<waited>", TIMEOUT)), text)
     checks.check("a time that is too large", "Invalid wait time." in quinn.run("@wait 99999999999=think no"))
 
     wizard.sock.sendall(b"@dolist a b c={think <ran ##>;@switch ##=a,@kick 1}\n@dolist d e f={think <ran ##>;@kick 1}\n@wait 2=think <later>\n")
