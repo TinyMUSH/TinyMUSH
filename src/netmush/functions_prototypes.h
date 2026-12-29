@@ -61,8 +61,6 @@ extern bool json_is_valid(const char *text);
 extern char *json_to_ascii(const char *text);
 extern void fun_json(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_json_query(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
-extern uint32_t random_range(uint32_t low, uint32_t high);
-extern void rng_global_init(void);
 
 /* functions_iter.c */
 extern void perform_loop(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);

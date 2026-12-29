@@ -1495,17 +1495,15 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   port                                    public_calias
   public_channel                          queue_active_chunk
   queue_idle_chunk                        queue_max_size
-  rng_seed                                site_chars
-  skeleton_enabled                        sql_database
-  sql_engine                              sql_host
-  sql_password                            sql_port
-  sql_reconnect                           sql_socket
-  sql_timeout                             sql_username
-  sql_wait
+  site_chars                              skeleton_enabled
+  sql_database                            sql_engine
+  sql_host                                sql_password
+  sql_port                                sql_reconnect
+  sql_socket                              sql_timeout
+  sql_username                            sql_wait
   slave_timeout                           ssh_port
   tls_certificate                         tls_key
-  tls_port
-  structure_delimiter_string
+  tls_port                                structure_delimiter_string
 
 & PARAM OBJECTS
   default_home             exit_attr_defaults       exit_flags
@@ -3455,18 +3453,6 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Specifies the number of times that a user is allowed to try to connect to
   an existing player before being disconnected.
   See also: conn_timeout.
- 
-& rng_seed
-  Config parameter: rng_seed <number>.  Default: -1
- 
-  Specifies the starting point of the random numbers. With the same value, the
-  game gives the same series of numbers after each start, which is only useful
-  for tests. With a negative value, the server uses the environment variable
-  TINYMUSH_RNG_SEED if it is set, and otherwise a different starting point
-  each time.
-  This parameter can only be set in the configuration file.
- 
-  See also: rand().
  
 & robot_cost
   Config parameter: robot_cost <amount>.  Default: 1000

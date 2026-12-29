@@ -258,7 +258,6 @@
  * General macros.
  *
  */
-// #define Randomize(n) (random_range(0, (n)-1))
 #define Protect(f) (cmdp->perms & f)
 #define Invalid_Objtype(x) ((Protect(CA_LOCATION) && !Has_location(x)) || (Protect(CA_CONTENTS) && !Has_contents(x)) || (Protect(CA_PLAYER) && (Typeof(x) != TYPE_PLAYER)))
 #define test_top() ((mushstate.qfirst != NULL) ? 1 : 0)

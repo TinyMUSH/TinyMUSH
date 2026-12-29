@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1350.
+Last review: December 29, 2026, for v4.0.0.1352.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.1347, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.1352, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -40,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1352
+- **Security:** `rand()`, `die()`, `lrand()`, `shuffle()`, `scramble()`, `choose()` and the other random choices of the game now use the random numbers of the system. Before, they started from the time of the last start and the address of a variable. A player could find this start in a few seconds, with `starttime()` and a few results of `lrand()`, then know all the next numbers. If your softcode made passwords with these functions, change them. The passwords of the players were never made this way.
+- The parameter `rng_seed` and the variable `TINYMUSH_RNG_SEED` no longer exist. If your configuration has `rng_seed`, the log says that it is not found, and the server starts.
+- `rand()` and `lrand()` accept numbers of 64 bits. Before, `rand(4294967297)` always gave 0, and `lrand(-2147483648,2147483647)` always gave its first number. `die()` refuses a number of sides over 2147483647.
 
 ### v4.0.0.1350
 - **Commands in the text, for the softcode**: `clickable(<command>[, <text>])` makes a text that types a command when the player clicks on it. The links of a wizard, and of the objects of a wizard with the flag `INHERIT`, type it at once. Those of the others write it in the line of the player, who reads it first. `strlen()`, `mid()`, `ljust()`, `align()` and the others read a link as a color. See `help clickable()`.

@@ -8,11 +8,6 @@
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
- * @copyright PCG Random Number Generation for C, Copyright 2014 Melissa
- *            O'Neill <oneill@pcg-random.org>. You may distribute under
- *            the terms of the Apache License, Version 2.0 as specified
- *            in the COPYING file.
- *
  */
 
 #include "config.h"
@@ -26,13 +21,6 @@
 #include <stdbool.h>
 #include <string.h>
 #include <time.h>
-
-static uint32_t pcg32_boundedrand_r(pcg32_random_t *rng, uint32_t bound);
-static uint32_t pcg32_random_r(pcg32_random_t *rng);
-static void pcg32_srandom_r(pcg32_random_t *rng, uint64_t initstate, uint64_t initseq);
-/* Global PCG32 RNG state (file-scope) */
-static pcg32_random_t rng_global;
-static int rng_initialized = 0;
 
 /*
  * ---------------------------------------------------------------------------
@@ -700,175 +688,6 @@ bool xlate(char *arg)
 	}
 
 	return true;
-}
-
-/**
- * @brief Generate random number between low and high
- *
- * @param low Lowest value of random number
- * @param high Highest value of random number
- * @return uint32_t Random number
- */
-uint32_t random_range(uint32_t low, uint32_t high)
-{
-	uint32_t x;
-
-	/*
-	 * Validate parameters.
-	 */
-
-	if (high < low)
-	{
-		return 0;
-	}
-	else if (high == low)
-	{
-		return low;
-	}
-
-	x = high - low;
-
-	/**
-	 * Check for overflow: if high - low + 1 would overflow uint32_t,
-	 * the range is invalid (x == UINT32_MAX means x+1 would overflow).
-	 */
-	if (x == UINT32_MAX)
-	{
-		return 0;
-	}
-
-	x++;
-
-	if (!rng_initialized)
-	{
-		/* seed global RNG once */
-		pcg32_srandom_r(&rng_global, (uint64_t)time(NULL), (uint64_t)(uintptr_t)&rng_global);
-		rng_initialized = 1;
-	}
-
-	return pcg32_boundedrand_r(&rng_global, x) + low;
-}
-
-/**
- * @brief Initialize the global RNG explicitly (optional).
- *        Can be called early in startup to ensure seeding.
- */
-void rng_global_init(void)
-{
-	if (!rng_initialized)
-	{
-		uint64_t initstate;
-		uint64_t initseq;
-		/* Priority: config rng_seed (if >=0) > env var > time-based */
-		if (mushconf.rng_seed >= 0)
-		{
-			initstate = (uint64_t)mushconf.rng_seed;
-			initseq = 0x853c49e6748fea9bULL; /* default PCG stream constant */
-			log_write(LOG_STARTUP, "INI", "RNG", "RNG seeded from config: rng_seed=%d", mushconf.rng_seed);
-		}
-		else
-		{
-			const char *env_seed = getenv("TINYMUSH_RNG_SEED");
-			if (env_seed && *env_seed)
-			{
-				char *endp = NULL;
-				unsigned long long seed_val = strtoull(env_seed, &endp, 10);
-				if (endp && *endp == '\0')
-				{
-					initstate = (uint64_t)seed_val;
-					initseq = 0x853c49e6748fea9bULL; /* default PCG stream constant */
-					log_write(LOG_STARTUP, "INI", "RNG", "RNG seeded from env: TINYMUSH_RNG_SEED=%s", env_seed);
-				}
-				else
-				{
-					initstate = (uint64_t)time(NULL);
-					initseq = (uint64_t)(uintptr_t)&rng_global;
-					log_write(LOG_STARTUP, "INI", "RNG", "Invalid env seed '%s'; using time-based seed", env_seed);
-				}
-			}
-			else
-			{
-				initstate = (uint64_t)time(NULL);
-				initseq = (uint64_t)(uintptr_t)&rng_global;
-				log_write(LOG_STARTUP, "INI", "RNG", "RNG seeded from time: initstate=%llu", (unsigned long long)initstate);
-			}
-		}
-		pcg32_srandom_r(&rng_global, initstate, initseq);
-		rng_initialized = 1;
-	}
-}
-
-/**
- * @brief Seed the rng. Specified in two parts, state initializer and a
- * sequence selection constant (a.k.a. stream id)
- *
- * @param rng		Address of a pcg32_random_t value previously declared
- * @param initstate	Starting state for the RNG, you can pass any 64-bit value
- * @param initseq	Selects the output sequence for the RNG, you can pass any
- * 					64-bit value, although only the low 63 bits are significant
- */
-static void pcg32_srandom_r(pcg32_random_t *rng, uint64_t initstate, uint64_t initseq)
-{
-	rng->state = 0U;
-	rng->inc = (initseq << 1u) | 1u;
-	pcg32_random_r(rng);
-	rng->state += initstate;
-	pcg32_random_r(rng);
-}
-
-/**
- * @brief Generate a uniformly distributed 32-bit random number
- *
- * @param rng		Address of a pcg32_random_t value previously declared
- * @return uint32_t	Uniformly distributed 32-bit random number
- */
-static uint32_t pcg32_random_r(pcg32_random_t *rng)
-{
-	uint64_t oldstate = rng->state;
-	rng->state = oldstate * 6364136223846793005ULL + rng->inc;
-	uint32_t xorshifted = ((oldstate >> 18u) ^ oldstate) >> 27u;
-	uint32_t rot = oldstate >> 59u;
-	return (xorshifted >> rot) | (xorshifted << ((-rot) & 31));
-}
-
-/**
- * @brief Generate a uniformly distributed number, r, where 0 <= r < bound
- *
- * @param rng		Address of a pcg32_random_t value previously declared
- * @param bound		Upper limit for the generated number
- * @return uint32_t Uniformly distributed 32-bit random number
- */
-static uint32_t pcg32_boundedrand_r(pcg32_random_t *rng, uint32_t bound)
-{
-	// To avoid bias, we need to make the range of the RNG a multiple of
-	// bound, which we do by dropping output less than a threshold.
-	// A naive scheme to calculate the threshold would be to do
-	//
-	//     uint32_t threshold = 0x100000000ull % bound;
-	//
-	// but 64-bit div/mod is slower than 32-bit div/mod (especially on
-	// 32-bit platforms).  In essence, we do
-	//
-	//     uint32_t threshold = (0x100000000ull-bound) % bound;
-	//
-	// because this version will calculate the same modulus, but the LHS
-	// value is less than 2^32.
-
-	uint32_t threshold = -bound % bound;
-
-	// Uniformity guarantees that this loop will terminate.  In practice, it
-	// should usually terminate quickly; on average (assuming all bounds are
-	// equally likely), 82.25% of the time, we can expect it to require just
-	// one iteration.  In the worst case, someone passes a bound of 2^31 + 1
-	// (i.e., 2147483649), which invalidates almost 50% of the range.  In
-	// practice, bounds are typically small and only a tiny amount of the range
-	// is eliminated.
-	for (;;)
-	{
-		uint32_t r = pcg32_random_r(rng);
-		if (r >= threshold)
-			return r % bound;
-	}
 }
 
 /**

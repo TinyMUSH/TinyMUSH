@@ -142,6 +142,11 @@ extern void olist_add(dbref item);
 extern dbref olist_first(void);
 extern dbref olist_next(void);
 
+/* core_random.c */
+extern bool random_bytes(void *data, size_t size);
+extern uint64_t random_number(void);
+extern uint64_t random_range(uint64_t low, uint64_t high);
+
 /* core_sha256.c */
 extern bool sha256_file(const char *path, char text[SHA256_SIZE]);
 

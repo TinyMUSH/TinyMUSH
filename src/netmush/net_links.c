@@ -141,26 +141,6 @@ void notify_links(dbref player, const char *text, TEXT_LINKS *links)
 	*links = (TEXT_LINKS){0};
 }
 
-/** @brief Draw a number, 0 if the system has none to give */
-static uint64_t random_number(void)
-{
-	static uint64_t numbers[64];
-	static size_t left = 0;
-
-	if (left == 0)
-	{
-		FILE *f = fopen("/dev/urandom", "rb");
-
-		if (f)
-		{
-			left = fread(numbers, sizeof(numbers[0]), sizeof(numbers) / sizeof(numbers[0]), f);
-			fclose(f);
-		}
-	}
-
-	return left ? numbers[--left] : 0;
-}
-
 /**
  * @brief Remember a command of clickable()
  *

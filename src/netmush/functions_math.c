@@ -18,6 +18,7 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <limits.h>
 #include <stdbool.h>
 #include <string.h>
 #include <math.h>
@@ -362,7 +363,7 @@ void fun_dec(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
  */
 void fun_rand(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-    int num = (int)strtol(fargs[0], (char **)NULL, 10);
+    long long num = strtoll(fargs[0], (char **)NULL, 10);
 
     if (num < 1)
     {
@@ -370,7 +371,7 @@ void fun_rand(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     }
     else
     {
-        XSAFESPRINTF(buff, bufc, "%u", random_range(0, (num)-1));
+        XSAFESPRINTF(buff, bufc, "%llu", (unsigned long long)random_range(0, num - 1));
     }
 }
 
@@ -379,7 +380,8 @@ void fun_rand(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
  */
 void fun_die(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-    int n, die, count;
+    long long die;
+    int n, count;
     long total = 0;
 
     if (!fargs[0] || !fargs[1])
@@ -389,7 +391,7 @@ void fun_die(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
     }
 
     n = (int)strtol(fargs[0], (char **)NULL, 10);
-    die = (int)strtol(fargs[1], (char **)NULL, 10);
+    die = strtoll(fargs[1], (char **)NULL, 10);
 
     if ((n == 0) || (die <= 0))
     {
@@ -397,7 +399,7 @@ void fun_die(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
         return;
     }
 
-    if ((n < 1) || (n > 100))
+    if ((n < 1) || (n > 100) || (die > INT_MAX))
     {
         XSAFELBSTR("#-1 NUMBER OUT OF RANGE", buff, bufc);
         return;

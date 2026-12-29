@@ -1559,8 +1559,13 @@ int main(int argc, char *argv[])
 	log_write(LOG_ALWAYS, "INI", "LOAD", "Configuration file : %s", mushconf.config_file);
 	log_write(LOG_ALWAYS, "INI", "LOAD", "Configuration home : %s", mushconf.config_home);
 	cf_read(mushconf.config_file);
-	/* Seed global RNG after reading config so rng_seed takes effect */
-	rng_global_init();
+
+	if (!random_bytes(&(char){0}, 1))
+	{
+		log_write(LOG_ALWAYS, "INI", "FAIL", "The system does not give random numbers.");
+		exit(EXIT_FAILURE);
+	}
+
 	check_settings(templog);
 	init_hash_tables();
 	set_process_files();
