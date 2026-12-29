@@ -140,6 +140,7 @@ import termios
 import threading
 import time
 import traceback
+import urllib.parse
 import urllib.request
 import unicodedata
 import zlib
@@ -3206,6 +3207,121 @@ def test_pueblo_links(new_server, checks):
     checks.check("no name was run", "ran <>" in wizard.run("think ran <[get(*Joe/RAN)]>"))
 
 
+OSC_LINK = re.compile("\x1b\\]8;;send:([A-Za-z0-9%_.-]*)\x1b\\\\(.*?)\x1b\\]8;;\x1b\\\\")
+
+
+def test_links(new_server, checks):
+    """Commands in the text (OSC 8): only for the clients that say so, and the others have the same text as before."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nmodule agent\ncommand_quota_max 100000\n")
+    path = server.start_api()
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Mot2passe-long")
+    wizard.run("@dig Cave")
+    cave = re.search(r"r<(#\d+)>", wizard.run("think r<[search(rooms=Cave)]>")).group(1)
+
+    for name in STRANGE_NAMES:
+        wizard.run(f"@open {name};alias={cave}")
+        wizard.run(f"@create {name} box")
+
+    wizard.run(f"@open [ansi(hr,Red door)];red={cave}")
+    wizard.run("@dolist [lcon(me)]={@desc ##=This is ##.;drop ##}")
+    wizard.run("think [wait(0)]")
+    wizard.run("@set me=ansi")
+
+    # The API
+    plain = TinyMUSH(path, TIMEOUT)
+    plain.login("Joe", "Mot2passe-long")
+    linked = TinyMUSH(path, TIMEOUT)
+    linked.request("client", name="Test", links=True)
+    linked.login("Joe", "Mot2passe-long")
+
+    def both(command):
+        """The answer with links, checked against the answer without them."""
+        found = "\n".join(linked.command(command))
+        without = "\n".join(plain.command(command))
+        checks.check(f"the same text: {command}", OSC_LINK.sub(r"\2", found) == without and "\x1b]" not in without, f"{found!r}\n{without!r}")
+        return [(urllib.parse.unquote(link), text) for link, text in OSC_LINK.findall(found)]
+
+    checks.check("terminfo()", linked.eval("[terminfo(me)]").endswith(" links"), linked.eval("[terminfo(me)]"))
+    links = both("look")
+    exits = [link for link, _ in links if link.startswith("goto ")]
+    things = [link for link, _ in links if link.startswith("look ")]
+    checks.check("a link for each", len(exits) == len(STRANGE_NAMES) + 1 and len(things) == len(STRANGE_NAMES) + 1, str(links))
+    checks.check("plain names stay", "goto Red door" in exits and 'look North "Gate" box' in things, str(links))
+
+    for link in exits:
+        checks.check(f"{link} moves", "Cave" in "\n".join(linked.command(link)))
+        wizard.run("@tel *Joe=#0")
+
+    seen = [re.findall(r"This is (#\d+)", "\n".join(linked.command(link))) for link in things if link != "look Wizard"]
+    checks.check("each object", all(len(numbers) == 1 for numbers in seen) and len({str(numbers) for numbers in seen}) == len(STRANGE_NAMES), str(seen))
+    checks.check("no name was run", linked.eval("<[get(me/RAN)]>") == "<>")
+    wizard.run("@set here=transparent")
+    links = both("look")
+    checks.check("a transparent room", ("goto Red door", "Red door") in links and len([link for link, _ in links if link.startswith("goto ")]) == len(STRANGE_NAMES) + 1, str(links))
+    wizard.run("@set here=!transparent")
+    checks.check("a pipe has the text", "]8;" not in "".join(linked.command("look | think [strlen(%|)] %|")))
+    checks.check("the choice can end", linked.request("client", links=False)["ok"] and "\x1b]" not in "".join(linked.command("look")) and "links" not in linked.eval("[terminfo(me)]"))
+    linked.request("client", links=True)
+
+    try:
+        linked.request("client", links="yes")
+        checks.check("a wrong value", False)
+    except ApiError as error:
+        checks.check("a wrong value", error.code == "invalid_field", error.code)
+
+    # The help: each link of each topic goes to a topic
+    topics = set(re.findall(r"(?m)^& (.*?)\s*$", read_file(os.path.join(SCRIPTS, "..", "src", "docs", "help.txt"))))
+    found = {link: [link, topic] for topic in sorted(topics) for link in re.findall("\x1b\\]8;;send:([^\x1b]+)", "\n".join(linked.command("help " + topic)))}
+    wrong = [found[link] for link in found if "No entry for" in "".join(plain.command(urllib.parse.unquote(link)))]
+    checks.check("the links of the help", len(found) > 500 and not wrong and all(link.startswith("help%20") for link in found), f"{len(found)} {wrong}")
+    links = both("help GMCP")
+    checks.check("See also", ("help json()", "json()") in links and ("help panels", "PANELS") in links, str(links))
+    links = both("help PANELS")
+    checks.check("Continued in", ("help panels2", "PANELS2") in links, str(links))
+    plain.close()
+    linked.close()
+
+    # Telnet: the server asks two values, by name
+    iac, do, will, start, end, environment = b"\xff", b"\xff\xfd", b"\xff\xfb", b"\xff\xfa", b"\xff\xf0", b"\x27"
+    joe = Client(server)
+    checks.check("offered", do + environment in joe.read_until(b"QUIT"))
+    joe.sock.sendall(will + environment)
+    question = start + environment + b"\1\3OSC_HYPERLINKS_SEND\3OSC_HYPERLINKS_PROMPT" + end
+    checks.check("the question", question in joe.read_until(end))
+    joe.sock.sendall(b"connect Joe Mot2passe-long\r\n")
+    joe.run("think ready")
+
+    def answers(kind, data, expected):
+        joe.sock.sendall(start + environment + kind + data + end)
+        found = joe.run("think [terminfo(me)]") + joe.run("look")
+        checks.check(f"{kind + data[:70]!r}: {expected}", ("links" in found.split("\n")[0]) == expected and ("\x1b]8;;send:goto%20Red%20door\x1b\\" in found) == expected, repr(found[:300]))
+
+    both_on = b"\3OSC_HYPERLINKS_PROMPT\0011\3OSC_HYPERLINKS_SEND\0011"
+    answers(b"\0", b"\3OSC_HYPERLINKS_SEND\0011", False)
+    answers(b"\0", both_on, True)
+    answers(b"\2", b"\3OSC_HYPERLINKS_SEND\0010", False)
+    answers(b"\2", b"".join(b"\3OSC_HYPERLINKS_OTHER%d\001x" % n for n in range(20)) + both_on, True)
+    answers(b"\2", b"\3OSC_HYPERLINKS_SEND", False)
+    answers(b"\2", both_on, True)
+
+    for data in (b"", b"\3", b"\1", b"\2", b"\3\1", b"\0\0\3\3\1\1\2", b"\3" + b"A" * 900 + b"\1" + b"B" * 100, b"\3OSC_HYPERLINKS_SEND\2", b"\3OSC_HYPERLINKS_SENDS\0011"):
+        joe.sock.sendall(start + environment + b"\2" + data + end)
+
+    joe.sock.sendall(start + environment + end + start + environment + b"\1" + both_on + end)
+    answers(b"\2", both_on, True)
+    wizard.run("@create Doll")
+    wizard.run("@set Doll=puppet")
+    wizard.run("@chown Doll=*Joe")
+    wizard.run("drop Doll")
+    checks.check("a puppet has the text", "Doll> " in wizard.run("think x") or "send:" not in "".join(line for line in joe.run("@force Doll=look").split("\n") if line.startswith("Doll>")))
+    wizard.send("@restart")
+    wizard.read_until(b"Restart finished.")
+    joe.read_until(b"Restart finished.")
+    checks.check("after a restart", "\x1b]8;;send:goto%20Red%20door" in joe.run("look"))
+
+
 def test_panels(new_server, checks):
     """The example of docs/PANELS.md, as it is written: the place of a player, its exits and who is there."""
     server = new_server("main", start=False)
@@ -5193,7 +5309,7 @@ if rng.random() < 2:
 
     # The program: this test takes the place of the game
     pieces = [b"\0", b"\n", b"\0C1\n", b"\0C2\n", b"\0C0\n", b"\0C", b"\0P\n", b"\0P", b"\0H1\n", b"\0H0\n", b"\0H\n", b"\0\n", b"\0\0", b"\0" + b"z" * 400, "é日e\u0301👩\u200d🚀".encode(), b"\xe2\x80", b"\xff", b"text\r\n", b"a" * 9000]
-    typed = [b"\xff\xfd\x01", b"\xff\xfe\x01", b"\xff\xfd\x19", b"\xff\xfb\x18", b"\xff\xfb\x1f", b"\xff\xfa\x1f\0\x50\0\x19\xff\xf0", b"\xff\xfa\x18\0xterm\xff\xf0", b"\xff\xfa\x18\0MTTS 99999999999\xff\xf0",
+    typed = [b"\xff\xfb\x27", b"\xff\xfa\x27\x02", b"\3OSC_HYPERLINKS_SEND\0011", b"\3OSC_HYPERLINKS_PROMPT\0011\xff\xf0", b"\xff\xfa\x27\0\3\1\2\xff\xf0", b"\xff\xfd\x01", b"\xff\xfe\x01", b"\xff\xfd\x19", b"\xff\xfb\x18", b"\xff\xfb\x1f", b"\xff\xfa\x1f\0\x50\0\x19\xff\xf0", b"\xff\xfa\x18\0xterm\xff\xf0", b"\xff\xfa\x18\0MTTS 99999999999\xff\xf0",
              b"\xff\xfa\x18\0" + b"\xe9" * 300 + b"\xff\xf0", b"\xff\xfd\x2a", b"\xff\xfa\x2a\x02UTF-8\xff\xf0", b"\xff\xfa", b"\xff", b"\x7f", b"\r\n", b"\n", b"say x\r\n", b"\xe9\n", "é\n".encode(), b"b" * 17000, b"\0"]
 
     source = read_file(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "netmush", "slaves", "messages.h"))
@@ -5271,7 +5387,7 @@ if rng.random() < 2:
                 found += chunk
 
             wanted = b"one\xff\xf9two\xc3\xa9 end"
-            checks.check(f"{mode}: text after a cut message", found == (b"\xff\xfb\x2a" if mode == b"=charset utf-8" else b"") + b"\xff\xfb\x19\xff\xfb\x46\xff\xfb\xc9\xff\xfb\x56\xff\xfd\x1f\xff\xfd\x18" + wanted, repr(found))
+            checks.check(f"{mode}: text after a cut message", found == (b"\xff\xfb\x2a" if mode == b"=charset utf-8" else b"") + b"\xff\xfb\x19\xff\xfb\x46\xff\xfb\xc9\xff\xfb\x56\xff\xfd\x1f\xff\xfd\x18\xff\xfd\x27" + wanted, repr(found))
             checks.check(f"{mode}: the program survives", process.poll() is None)
             control.close()
 
@@ -12811,6 +12927,7 @@ TESTS = {
     "requests": test_requests,
     "networkrequests": test_network_requests,
     "playerclient": test_player_client,
+    "links": test_links,
     "panels": test_panels,
     "pueblolinks": test_pueblo_links,
     "publicapi": test_public_api,

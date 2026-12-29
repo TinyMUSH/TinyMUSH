@@ -236,7 +236,7 @@ void fun_terminfo(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	{
 		int value;
 		const char *name;
-	} colors[] = {{TERMINAL_ANSI, " ansi"}, {TERMINAL_256, " xterm256"}, {TERMINAL_TRUECOLOR, " truecolor"}, {TERMINAL_SCREEN_READER, " screenreader"}};
+	} colors[] = {{TERMINAL_ANSI, " ansi"}, {TERMINAL_256, " xterm256"}, {TERMINAL_TRUECOLOR, " truecolor"}, {TERMINAL_SCREEN_READER, " screenreader"}, {TERMINAL_LINKS, " links"}};
 	dbref target;
 	int port;
 	DESC *d = NULL;

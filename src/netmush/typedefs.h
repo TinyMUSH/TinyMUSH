@@ -676,6 +676,22 @@ typedef enum
     CLIENT_ASCII
 } CLIENT_CHARSET;
 
+/** A part of a text that types a command */
+typedef struct
+{
+    size_t start;  /*!< Its first byte in the text */
+    size_t end;    /*!< The byte after its last one */
+    char *command; /*!< What a click types */
+} TEXT_LINK;
+
+/** Links of a text, for notify_links(). It starts with zeros */
+typedef struct
+{
+    TEXT_LINK *link;
+    size_t count;
+    size_t room;
+} TEXT_LINKS;
+
 typedef struct descriptor_data
 {
     int descriptor;

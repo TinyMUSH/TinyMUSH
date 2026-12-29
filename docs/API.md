@@ -40,6 +40,7 @@ The public API gives a web page with which the players use the game, without ins
 
 - the login screen, the creation of characters and the guests, when the game allows them;
 - the colors, and links for the addresses `http` and `https`;
+- a click on an exit, an object or a topic of the help types its command. The page shows this command first, and a setting removes these links;
 - a history of the commands with the arrows Up and Down, and Shift+Enter for a new line. The commands that hold a password are not kept;
 - panels beside the text, when the softcode of the game sends some: gauges, timers, lists, buttons, a map. See [Panels](PANELS.md);
 - the size of the text, a dark or a light page, and a setting for the screen readers, all kept in the browser.
@@ -197,9 +198,22 @@ A client for people needs more than a program:
 | `width`, `height` | Size of the screen in characters, 0 if it is not known | `width()`, `height()` |
 | `colors` | `none`, `ansi`, `256` or `truecolor` | `terminfo()` |
 | `screen_reader` | `true` if a screen reader reads the text | `terminfo()` |
+| `links` | `true` to receive the commands in the text: see [below](#commands-in-the-text) | `terminfo()` |
 | `data` | `true` to receive the data of the softcode | `oob()` |
 
 `data` is for a map or bars of health, for example. It is the same as GMCP with Telnet: `help GMCP` explains the side of the softcode. `name` has letters, digits and `-._`, and `value`, which is optional, can be any JSON. The data sent before the login wait for it. After it, each one counts in the command quota.
+
+### Commands in the Text
+
+With `links`, some parts of the text have the command that a click types, as an OSC 8 link:
+
+```
+ESC ]8;;send:goto%20North ESC \ North ESC ]8;; ESC \
+```
+
+`send:` types the command, and `prompt:` must only write it in the line of the player, who reads it first. The command has `%XX` for everything except letters, digits and `-_.`. Always show it before the click, and ignore any other kind of address.
+
+With Telnet, the clients say that they want them with the option NEW-ENVIRON: `OSC_HYPERLINKS_SEND` and `OSC_HYPERLINKS_PROMPT` are `1`. Mudlet does it since its version 4.20.
 
 ### Structured Operations
 

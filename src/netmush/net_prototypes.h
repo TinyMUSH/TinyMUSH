@@ -99,6 +99,11 @@ extern void bsd_status_report(void);
 
 /* net_output.c */
 extern void raw_notify_html(dbref player, const char *format, ...) PRINTF_FORMAT(2, 3);
+extern bool wants_links(dbref player);
+extern char *link_command(const char *verb, dbref thing, const char *holder, const char *name);
+extern void add_link(TEXT_LINKS *links, size_t start, size_t end, const char *command);
+extern void notify_links(dbref player, const char *text, TEXT_LINKS *links);
+extern void queue_message(DESC *d, const char *text);
 extern void raw_notify(dbref player, const char *format, ...) PRINTF_FORMAT(2, 3);
 extern void raw_notify_newline(dbref player);
 extern void raw_broadcast(int inflags, char *template, ...) PRINTF_FORMAT(2, 3);

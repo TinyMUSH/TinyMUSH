@@ -392,10 +392,10 @@ static void _api_client(DESC *d, API_SESSION *s, const JSON_OBJECT *request)
         int value;
     } colors[] = {{"none", 0}, {"ansi", TERMINAL_ANSI}, {"256", TERMINAL_ANSI | TERMINAL_256}, {"truecolor", TERMINAL_ANSI | TERMINAL_256 | TERMINAL_TRUECOLOR}};
     const JSON_FIELD *name = json_find(request, "name"), *color = json_find(request, "colors");
-    int width = d->width, height = d->height, kept = d->terminal_colors & ~TERMINAL_SCREEN_READER;
-    bool reader = (d->terminal_colors & TERMINAL_SCREEN_READER) != 0, data = (d->flags & DS_DATA) != 0;
+    int width = d->width, height = d->height, kept = d->terminal_colors & ~(TERMINAL_SCREEN_READER | TERMINAL_LINKS);
+    bool reader = (d->terminal_colors & TERMINAL_SCREEN_READER) != 0, data = (d->flags & DS_DATA) != 0, links = (d->terminal_colors & TERMINAL_LINKS) != 0;
     bool valid = _api_get_size(request, "width", &width) && _api_get_size(request, "height", &height) && _api_get_choice(request, "screen_reader", &reader) &&
-                 _api_get_choice(request, "data", &data);
+                 _api_get_choice(request, "data", &data) && _api_get_choice(request, "links", &links);
     TEXT message = {0};
 
     if (name)
@@ -424,7 +424,7 @@ static void _api_client(DESC *d, API_SESSION *s, const JSON_OBJECT *request)
 
     char *terminal = XSTRDUP(name ? name->value : d->terminal_name ? d->terminal_name : "", "terminal");
 
-    set_terminal(d, kept | (reader ? TERMINAL_SCREEN_READER : 0), terminal);
+    set_terminal(d, kept | (reader ? TERMINAL_SCREEN_READER : 0) | (links ? TERMINAL_LINKS : 0), terminal);
     XFREE(terminal);
     d->width = width;
     d->height = height;

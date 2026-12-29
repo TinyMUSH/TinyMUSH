@@ -139,6 +139,7 @@
 #define TERMINAL_256 8
 #define TERMINAL_SCREEN_READER 64
 #define TERMINAL_TRUECOLOR 256
+#define TERMINAL_LINKS 4096 /*!< Not in MTTS: the client types the command of an OSC 8 link, with send: and prompt: */
 
 #define MAX_CLIENT_DATA 8192 /*!< Longest LINE_DATA */
 

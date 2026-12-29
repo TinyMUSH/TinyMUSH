@@ -359,8 +359,120 @@ void helpindex_init(void)
 	helpindex_load(NOTHING);
 }
 
-static void help_write(dbref player, char *topic, HASHTAB *htab, char *filename, int eval)
+/** @brief Name of the command that shows a help file, or NULL */
+static const char *help_command(int hf_num)
 {
+	for (const char *name = hash_firstkey(&mushstate.command_htab); name; name = hash_nextkey(&mushstate.command_htab))
+	{
+		CMDENT *cmdp = (CMDENT *)hashfind((char *)(uintptr_t)name, &mushstate.command_htab);
+
+		if (cmdp && cmdp->info.handler == do_help && (cmdp->extra & ~HELP_RAWHELP) == hf_num && *name != '_')
+		{
+			return cmdp->cmdname;
+		}
+	}
+
+	return NULL;
+}
+
+/** @brief Make a link of a part of a line, if it is a topic */
+static void add_topic(TEXT_LINKS *links, const char *line, const char *start, const char *end, const char *command, HASHTAB *htab)
+{
+	char topic[SBUF_SIZE];
+	size_t size = 0;
+
+	while (start < end && isspace((unsigned char)*start))
+	{
+		start++;
+	}
+
+	while (end > start && (isspace((unsigned char)end[-1]) || end[-1] == '.'))
+	{
+		end--;
+	}
+
+	if (start == end || (size_t)(end - start) >= sizeof(topic))
+	{
+		return;
+	}
+
+	for (; start + size < end; size++)
+	{
+		topic[size] = (char)tolower((unsigned char)start[size]);
+	}
+
+	topic[size] = '\0';
+
+	if (hashfind(topic, htab))
+	{
+		char *text = XASPRINTF("text", "%s %s", command, topic);
+
+		add_link(links, (size_t)(start - line), (size_t)(end - line), text);
+		XFREE(text);
+	}
+}
+
+/**
+ * @brief Show a line of the help, with links to the topics that it names
+ *
+ * They are after "See also:", with commas between them, and in any place as 'help topic'.
+ *
+ * @param list The lines of "See also:", which go on until an empty line
+ */
+static void show_help_line(dbref player, const char *line, const char *command, HASHTAB *htab, bool *list)
+{
+	static const char also[] = "See also:";
+	TEXT_LINKS links = {0};
+	const char *at = line + strspn(line, " \t");
+
+	if (!command)
+	{
+		notify(player, line);
+		return;
+	}
+
+	if (!*at)
+	{
+		*list = false;
+	}
+	else if (!strncasecmp(at, also, sizeof(also) - 1))
+	{
+		*list = true;
+		at += sizeof(also) - 1;
+	}
+
+	if (*list)
+	{
+		while (*at)
+		{
+			size_t size = strcspn(at, ",");
+
+			add_topic(&links, line, at, at + size, command, htab);
+			at += size + (at[size] == ',');
+		}
+	}
+	else
+	{
+		size_t size = strlen(command);
+
+		for (at = strchr(line, '\''); at; at = strchr(at + 1, '\''))
+		{
+			const char *end = strchr(at + 1, '\'');
+
+			if (end && !strncasecmp(at + 1, command, size) && at[1 + size] == ' ')
+			{
+				add_topic(&links, line, at + 1 + size, end, command, htab);
+				at = end;
+			}
+		}
+	}
+
+	notify_links(player, line, &links);
+}
+
+static void help_write(dbref player, char *topic, HASHTAB *htab, char *filename, int eval, const char *command)
+{
+	bool list = false;
 	FILE *fp;
 	char *p, *line, *result, *str, *bp;
 	int entry_offset;
@@ -469,11 +581,11 @@ static void help_write(dbref player, char *topic, HASHTAB *htab, char *filename,
 			str = line;
 			bp = result;
 			eval_expression_string(result, &bp, 0, player, player, EV_NO_COMPRESS | EV_FIGNORE | EV_EVAL, &str, (char **)NULL, 0);
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, NULL, result);
+			show_help_line(player, result, command, htab, &list);
 		}
 		else
 		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, NULL, line);
+			show_help_line(player, line, command, htab, &list);
 		}
 	}
 
@@ -630,6 +742,6 @@ void do_help(dbref player, dbref cause, int key, char *message)
 	}
 
 	XSPRINTF(tbuf, "%s.txt", mushstate.hfiletab[hf_num]);
-	help_write(player, message, &mushstate.hfile_hashes[hf_num], tbuf, (key & HELP_RAWHELP) ? 0 : 1);
+	help_write(player, message, &mushstate.hfile_hashes[hf_num], tbuf, (key & HELP_RAWHELP) ? 0 : 1, wants_links(player) ? help_command(hf_num) : NULL);
 	XFREE(tbuf);
 }
