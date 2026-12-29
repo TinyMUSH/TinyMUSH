@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1378.
+Last review: December 29, 2026, for v4.0.0.1381.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1381
+- `edit()` and `@edit` find a text written with a color such as `%xr`. They only found those written with `ansi()`.
+- The help is compared with the server: all the functions, commands, settings and powers have a page, and the examples give the results of today. The pages about Tcl are gone, because the server does not have it. So are those of `@purge` and `module()`, which do not exist.
 
 ### v4.0.0.1378
 - **Help for the typing errors.** When a topic of the help, a function or a command does not exist, the answer gives the names that look like it: `Did you mean '@dolist'?`. The exits of the room are named too. A player only gets the names that they can use and see. The error of a function still starts with the same text. The idea comes from [PennMUSH](https://github.com/pennmush/pennmush).

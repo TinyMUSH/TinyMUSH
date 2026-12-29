@@ -7008,6 +7008,22 @@ def test_suggestions(new_server, checks):
     server.stop()
 
 
+def test_colored_edit(new_server, checks):
+    """edit() with colors in the text to find, however the color is written."""
+    server = new_server("colorededit")
+    client = god(server)
+
+    for call, expected in (
+            ("translate(edit(FOO-%xrBAR-BAZ,%xrB,%xyB),p)", "FOO-%xyBAR-BAZ%xn"), ("translate(edit(FOO-%xrBAR%xn-BAZ,%xrBAR,%xyBAR),p)", "FOO-%xyBAR%xn-BAZ"), ("stripansi(edit(%xrBAR,%xrB,X))", "XAR"),
+            ("stripansi(edit(ansi(r,abc)def,ansi(r,abc),X))", "Xdef"), ("stripansi(edit(a%xrB%xn b B,%xrB,X))", "aX b B"), ("translate(edit(FOO-BAR-BAZ,BAR,%xyBAR%xn%xn),p)", "FOO-%xyBAR%xn-BAZ"),
+            ("translate(edit(FOO-BAR,BAR,%xyBAR),p)", "FOO-%xyBAR%xn"), ("stripansi(edit(abc,b,x))", "axc"), ("edit(abc,,x)", "abc"), ("stripansi(edit(abc,$,%xrd))", "abcd"), ("stripansi(edit(abc,^,%xrd))", "dabc")):
+        found = client.run(f"think <[{call}]>").rsplit("<done", 1)[0].strip()
+        checks.check(call, found == f"<{expected}>", repr(found[:200]))
+
+    client.close()
+    server.stop()
+
+
 def test_changed_texts(new_server, checks):
     """The small functions that come from PennMUSH: texts changed or cut in lines, letq(), JSON, a search in the help."""
     server = new_server("changedtexts", start=False)
@@ -14016,6 +14032,7 @@ TESTS = {
     "commandmemory": test_command_memory,
     "emptycalls": test_empty_calls,
     "suggestions": test_suggestions,
+    "colorededit": test_colored_edit,
     "changedtexts": test_changed_texts,
     "inheritlock": test_inherit_lock,
     "think": test_think,

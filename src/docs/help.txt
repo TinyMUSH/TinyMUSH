@@ -1541,6 +1541,8 @@ included in that page. In all other ways, this is like the regular
 page command (including the fact that the group of people you reply to
 is then considered your last-paged group for repeat-page purposes).
  
+reply/noeval does not evaluate <message>, like page/noeval.
+ 
 For instance, if player A pages player B, then player B's reply will go
 to player A. If player A pages player B, C, and D, then a reply from
 any of those players would go to A plus the other two players (you'll
@@ -2192,6 +2194,9 @@ Example:
   parts of objects; if a wildcard pattern is given, only attributes will be
   dumped (no flags, etc.)  The wildcard pattern is identical to the type 
   used by the 'examine' command and the 'lattr()' function.
+ 
+  With @decompile/pretty, the text of each attribute is cut in several lines
+  which are easier to read, like those of 'examine/pretty'.
 
 & @destroy
   Command: @destroy[/<switches>] <object>
@@ -2692,7 +2697,8 @@ See also: @femit, @fsay, say, @force
   you connect to your character.
  
   Wizards will also see the other specialized message-of-the-days.
-  See 'wizhelp param messages' for details.
+  See 'wizhelp param messages' for details. With @listmotd/brief, they only
+  see these messages, without the text files.
  
 & Locks
  
@@ -3488,6 +3494,8 @@ Example:
   to set either predefined attributes or user-named attributes.  Either of
   these is equivalent to the second form of the @set command.
  
+  @set/quiet does the same without a message.
+ 
   See also: @lock, @lock, examine, FLAGS, ATTRIBUTE FLAGS.
  
 & @sql
@@ -3614,7 +3622,8 @@ yourself (or <mobile>) move through <exit> by typing the name of the
 exit. (Note that '@teleport home' is not equivalent to the 'home'
 command.)
  
-The /quiet switch suppresses most messages.
+The /quiet switch suppresses most messages. The /loud switch shows them:
+this is the default.
  
 If you are set FIXED, or your owner is set FIXED, and you are not able
 to teleport anywhere (you are not a Wizard or Royalty and you do not
@@ -5208,14 +5217,6 @@ Example: @sex me = female
   flag causes attributes on the object to be treated as if they were
   locked.
  
-& TICKLER
-  Flag: TICKLER(k)
- 
-  An object that is set TICKLER is able to use the Tcl interpreter
-  functions. This flag can only be set by God.
- 
-  See also: TCL.
- 
 & LIGHT
   Flag: LIGHT(l)
 
@@ -6186,12 +6187,14 @@ See also: @link, @open.
 	elockstr()	entrances()	exit()		findable()
 	flags()		fullname()	hasflag()	hasflags()
 	haspower()	hastype()	hears()		height()
-	home()		idle()		inzone()	knows()
+	home()		idle()		inzone()	isobjid()
+	knows()
 	lastaccess()	lastcreate()	lastmod()	lcon()
 	lexits()	loc()		locate()	lock()
 	lparent()	lwho()		mail()		mailfrom()
 	money()		moves()		name()		nearby()
-	next()		num()		objmem()	orflags()
+	next()		num()		objid()		objmem()
+	orflags()
 	owner()		parent()	pfind()		playmem()
 	pmatch()	ports()		programmer()	ps()
 	rloc()		room()		search()	sees()
@@ -6318,7 +6321,7 @@ See also: @link, @open.
  
   MUSH state data:
        config()		connrecord()	hasmodule()	modules()
-       mudname()	mushname	restarts()	restarttime()
+       mudname()	mushname()	restarts()	restarttime()
        starttime()	version()
  
   Other:
@@ -6350,6 +6353,7 @@ See also: @link, @open.
   Characters, formats and codes:
 	chr()		crc32()		decode64()	digest()
 	encode64()	hmac()		ord()		printf()
+	html_escape()	html_unescape()	url_escape()	url_unescape()
  
   Continued in 'help String Functions2'.
  
@@ -7927,15 +7931,15 @@ performed and the walk down the list stops.
     > say fdiv(15,3)
     You say, "5"
     > say fdiv(16,3)
-    You say, "5.333333"
+    You say, "5.33333333333333333"
     > say fdiv(17,3)
-    You say, "5.666667"
+    You say, "5.66666666666666667"
     > say fdiv(18,3)
     You say, "6"
     > say fdiv(-17,3)
-    You say, "-5.666667"
+    You say, "-5.66666666666666667"
     > say fdiv(10,3.5)
-    You say, "2.857143"
+    You say, "2.85714285714285714"
   See also: add(), div(), mod(), mul(), round(), sub(), trunc().
  
 & MOD()
@@ -8031,7 +8035,7 @@ performed and the walk down the list stops.
  
   Example:
     > say dist3d(0,0,0,10,15,20)
-    You say "26.925824035672520155929"
+    You say, "26.92582403567252016"
  
   See also: dist2d()
  
@@ -9568,6 +9572,9 @@ performed and the walk down the list stops.
   Evaluates <expression>, <number> times, and returns the average, minimum,
   and maximum time it took to evaluate <expression> in microseconds.
  
+  <number> cannot be more than function_invocation_limit, 2500 by default. The
+  functions of <expression> count for this limit too: beyond it, it stops.
+ 
   Example:
     > think benchmark(iter(lnum(1,100), %va), 200)
     341.42 338 377
@@ -9577,15 +9584,15 @@ performed and the walk down the list stops.
     258.55 255 323
     > think [setq(0,xxxxx)][benchmark(iter(lnum(1,100),r(0)), 200)]
     566.31 559 606
-    think benchmark(iter(lnum(1,100), ##), 200)
+    > think benchmark(iter(lnum(1,100), ##), 200)
     258.98 254 318
     > think benchmark(iter(lnum(1,100), %i0), 200)
     266.99 262 308
-    > think benchmark(elements(a b c d e f g h i j k l m n, lnum(2,6)), 5000)
+    > think benchmark(elements(a b c d e f g h i j k l m n, lnum(2,6)), 2000)
     12.51 12 49
-    > think benchmark(elements(a b c d e f g h i j k l m n, 2 3 4 5 6), 5000)
+    > think benchmark(elements(a b c d e f g h i j k l m n, 2 3 4 5 6), 2000)
     8.71 8 43
-    > think benchmark(elements(a b c d e f g h i j k l m n, 2:6), 5000)
+    > think benchmark(elements(a b c d e f g h i j k l m n, 2:6), 2000)
     7.70 7 37
  
 & HASMODULE()
@@ -9593,11 +9600,6 @@ performed and the walk down the list stops.
  
   Returns 1 if the named module is currently installed, and 0 if it
   has not.
- 
-& MODULE()
-  Function: module([output delim>])
- 
-  Returns a list of all currently installed modules.
  
 & MODULES()
   Function: modules([<output delim>])
@@ -9639,7 +9641,7 @@ performed and the walk down the list stops.
  
   Example:
     > think textsearch(help, Levenshtein, |)
-    STRDISTANCE()
+    TEXTSEARCH()|STRDISTANCE()
  
   See also: helptext().
  
@@ -10075,8 +10077,8 @@ performed and the walk down the list stops.
   Example:
     > think wrap(You see before you a stranger., 12, left, |, |, 2)
     |You see     |
-      |before you  |
-      |a stranger. |
+      |before you a|
+      |stranger.   |
  
   See also: border(), cborder(), rborder(), align().
  
@@ -11520,7 +11522,7 @@ performed and the walk down the list stops.
     > say secs()
     You say, "709395750"
     > say convsecs(709395750)
-    You say, "Wed Jun 24 10:22:54 1992"
+    You say, "Wed Jun 24 10:22:30 1992"
   This function may also be called as secs2time().
   See also: convtime(), secs(), time().
 
@@ -11612,7 +11614,7 @@ performed and the walk down the list stops.
     > say sort(This is a test)
     You say, "This a is test"
     > say sort(98 99 100 101)
-    You say, "98 99 100 102"
+    You say, "98 99 100 101"
     > say sort(foo-bar-bletch,,-,+)
     You say, "bar+bletch+foo"
     > say sort(e D a c B)
@@ -11805,7 +11807,7 @@ performed and the walk down the list stops.
     > say sin(fdiv(pi(),2)) --- [sind(90)]
     You say, "1 --- 1"
     > say sin(fdiv(pi(),4)) --- [sind(45)]
-    You say, "0.707107 --- 0.707107"
+    You say, "0.70710678118654752 --- 0.70710678118654752"
     > say sin(fdiv(pi(),6)) --- [sind(30)]
     You say, "0.5 --- 0.5"
   See also: acos(), asin(), atan(), cos(), pi(), tan().
@@ -11823,9 +11825,9 @@ performed and the walk down the list stops.
     > say cos(fdiv(pi(),2)) --- [cosd(90)]
     You say, "0 --- 0"
     > say cos(fdiv(pi(),4)) --- [cosd(45)]
-    You say, "0.707107 --- 0.707107"
+    You say, "0.70710678118654752 --- 0.70710678118654752"
     > say cos(fdiv(pi(),6)) --- [cosd(30)]
-    You say, "0.866025 --- 0.866025"
+    You say, "0.86602540378443865 --- 0.86602540378443865"
   See also: acos(), asin(), atan(), pi(), sin(), tan().
 
 & TAN()
@@ -11839,7 +11841,7 @@ performed and the walk down the list stops.
     > say tan(0) --- [tand(0)]
     You say, "0 --- 0"
     > say tan(1) --- [tand(1)]
-    You say, "1.557408 --- 0.017455"
+    You say, "1.55740772465490223 --- 0.01745506492821759"
     > say tan(fdiv(pi(),4)) --- [tand(45)]
     You say, "1 --- 1"
   See also: acos(), asin(), atan(), cos(), pi(), sin().
@@ -11856,11 +11858,11 @@ performed and the walk down the list stops.
     > say asin(0) --- [asind(0)]
     You say, "0 --- 0"
     > say asin(1) --- [asind(1)]
-    You say, "1.570796 --- 90"
+    You say, "1.57079632679489662 --- 90"
     > say asin(0.707101) --- [asind(0.707101)]
-    You say, "0.78539 --- 44.999532"
+    You say, "0.78538998759844795 --- 44.99953156122313185"
     > say asin(0.5) --- [asind(0.5)]
-    You say, "0.523599 --- 30"
+    You say, "0.52359877559829887 --- 30"
   See also: acos(), atan(), cos(), pi(), sin(), tan().
 
 & ACOS()
@@ -11873,13 +11875,13 @@ performed and the walk down the list stops.
  
   Examples:
     > say acos(0) --- [acosd(0)]
-    You say, "1.570796 --- 90"
+    You say, "1.57079632679489662 --- 90"
     > say acos(1) --- [acosd(1)]
     You say, "0 --- 0"
     > say acos(0.707101) --- [acosd(0.707101)]
-    You say, "0.785406 --- 45.000468"
+    You say, "0.78540633919644867 --- 45.00046843877686815"
     > say acos(0.866025) --- [acosd(0.866025)]
-    You say, "0.5236 --- 30.000046"
+    You say, "0.52359958316661137 --- 30.0000462702559748"
   See also: asin(), atan(), cos(), pi(), sin(), tan().
 
 & ATAN()
@@ -11894,9 +11896,9 @@ performed and the walk down the list stops.
     > say atan(0) --- [atand(0)]
     You say, "0 --- 0"
     > say atan(1) --- [atand(1)]
-    You say, "0.785398 --- 45"
+    You say, "0.78539816339744831 --- 45"
     > say atan(1.557408) --- [atand(1.557408)]
-    You say, "1 --- 57.295784"
+    You say, "1.00000008038054312 --- 57.29578411854819688"
   See also: acos(), asin(), cos(), pi(), sin(), tan().
 
 & FLOOR()
@@ -11984,7 +11986,7 @@ performed and the walk down the list stops.
  
   Examples:
     > say sqrt(2)
-    You say, "1.414214"
+    You say, "1.41421356237309505"
     > say sqrt(100)
     You say, "10"
     > say sqrt(0)
@@ -12006,7 +12008,7 @@ performed and the walk down the list stops.
     > say power(9, 0.5)
     You say, "3"
     > say power(100,pi())
-    You say, "1919487.587204"
+    You say, "1919487.58357769960855421"
     > say power(5, 0)
     You say, "1"
     > say power(0, 0)
@@ -12032,7 +12034,7 @@ performed and the walk down the list stops.
     > say ln(e())
     You say, "1"
     > say ln(10)
-    You say, "2.302585"
+    You say, "2.30258509299404568"
   See also: e(), exp(), log(), power().
 
 & LOG()
@@ -12053,7 +12055,7 @@ performed and the walk down the list stops.
     > say log(100)
     You say, "2"
     > say log(e())
-    You say, "0.434294"
+    You say, "0.43429448190325183"
     > say log(32,2)
     You say, "5"
  
@@ -12070,9 +12072,9 @@ performed and the walk down the list stops.
     > say exp(0)
     You say, "1"
     > say exp(1)
-    You say, "2.718282"
+    You say, "2.71828182845904524"
     > say exp(2)
-    You say, "7.389056"
+    You say, "7.38905609893065023"
   See also: e(), log(), ln(), power().
 & PARSE()
   Function:  parse(<list>, <eval>[, <delim>][, <output delim>])
@@ -12482,7 +12484,7 @@ performed and the walk down the list stops.
   Examples:
  
     > say [setx(foo,old)][x(foo)]*[let(foo z,new A,[x(z)] [x(foo)])]*[x(foo)]
-    You say, "old*A new*old
+    You say, "old*A new*old"
  
     > say [setx(a,old)]%_a - [let(a b c,1|2|3,%_a+%_b+%_c,|)] - %_a
     You say, "old - 1+2+3 - old"
@@ -12993,7 +12995,7 @@ Topic: SQL SERVERS
     > say [foreach(add_one,12#34#56,#)]
     You say, "1245167"                        [The add() counts '#' as '0'.]
     > say [foreach(add_one,12<34>56,#,>)]
-    You say, "12<34>45"
+    You say, "12<34>56"
   
 & MIX()
  
@@ -14333,6 +14335,7 @@ Topic: SQL SERVERS
   long_fingers		Can get, look, whisper, etc from a distance.
   no_destroy		Cannot be @toad'ed.
   open_anywhere		Can @open an exit from any location.
+  pass_locks		Passes all the locks.
   poll			Can set the @poll.
   prog			Can use @program on players other than themself.
   quota                 Can set quotas and view anyone's quota.
@@ -14831,6 +14834,11 @@ Continued in 'help @malias2'.
 	This aborts the message currently in progress, allowing you
 	to start a new one.
  
+  @mail/alias <alias> = <player-list>
+  @mail/alist
+	These commands create a mailing list, and show those that you
+	can use, as @malias does: see 'help @malias'.
+ 
   Continued in 'help mail-sending2'.
  
 & mail-sending2
@@ -14863,6 +14871,7 @@ Continued in 'help @malias2'.
         the message to be forwarded into your mail buffer, where you can
         edit it with @mail/edit, add text with '-', or prepend text with
         '~'. You have to use '--' or @mail/send to send the message.
+        @mail/forward is the same command.
  
   @mail/reply[/quote] <msg>
 	This sends a reply to the person who sent you <msg>. The
@@ -15248,635 +15257,6 @@ Continued in 'help @malias2'.
   expensive and should be avoided if possible.
  
   See also: STRUCTURE FUNCTIONS
- 
-& TCL
-
-Topic: TCL
- 
-Tcl (pronounced "tickle") -- the Tool Command Language -- is a 
-simple, easily extensible, scripting language. It is a popular
-language for embedding in applications, and commonly used in
-World-Wide Web development. It is included as part of TinyMUSH
-in an effort to provide an alternative to making direct server
-modifications for sophisticated tasks.
- 
-A complete discussion of the Tcl language is beyond the scope
-of these help files. Interested readers are directed to the
-Tcl/Tk website at http://sunscript.sun.com/ for details.
-Basic Tcl syntax and functions are given in "help Tcl Primer".
- 
-Tcl is called through the use of MUSH functions, and is accessible
-only by privileged users. This is "Safe TCL", which means that 
-file operations and other dangerous primitves are disabled.
-See "help Tcl Functions" for details.
- 
-WARNING: This has not been implemented in TinyMUSH 3, yet.
- 
-& Tcl Functions
- 
-Topic: Tcl Functions
- 
-Not all MUSHes will support the use of Tcl. To use these functions,
-the object must have the TICKLER flag. 
- 
-MUSH functions:
- 
-  TclClear()	TclEval()	TclParams()	TclRegs()
- 
-Tcl built-ins:
- 
-  Tcl pemit	Tcl mushfunc	Tcl getattrib	Tcl setattrib
- 
-See the help for each individual function for details.
- 
-& TclClear()
-
-Function: TclClear()
- 
-Each object can be considered to have its own private version
-of the Tcl interpreter. The interpreter is persistent for the
-duration of the MUSH's uptime, unless specifically cleared
-for that object.
- 
-This function creates a "fresh" interpreter for the executing
-object. The previous interpreter instance, if any, is flushed;
-all variables, procedures, etc. associated with it will be
-removed.
- 
-& TclRegs()
- 
-Function: TclRegs()
- 
-This function "imports" the current value of the local registers (%q0
-through %q9) into the current instance of the executing object's Tcl
-interpreter, as the array 'mushregs'.
- 
-For example, if you use: '[setq(0,foo)] [TclRegs()]' then
-'$mushregs(0)' will be the string 'foo'.
- 
-& TclParams()
- 
-Function: TclParams(<arg 0>[, <arg2>, ..., <arg 9>])
- 
-This function "imports" its arguments into the current instance of the
-executing object's Tcl interpreter, as the array 'mushparams'.
- 
-For example '[TclParams(foo, bar, baz)]' would set $mushparams(0) to
-'foo', $mushparams(1) to 'bar', and $mushparams(2) to 'baz'.
- 
-This function is thus very useful for passing arbitrary useful
-data to the Tcl interpreter; for example, this is a good way to
-pass arguments to commands and the like.
- 
-& TclEval()
- 
-Function: TclEval(<object>/<attribute>[,<arg 0>,...,<arg 9>])
- 
-This function executes the Tcl script contained in <attribute> on
-<object>.
- 
-The variable $me is automatically set to the object number of the
-calling object (equivalent to '%!' with the leading '#' sign stripped),
-and the variable $enactor is automatically set to the object number
-of the enactor (equivalent to '%#' with the leading '#' sign stripped).
-Any additional arguments are passed as the array $in(0) through $in(9).
- 
-Please note that invocations of the interpreter are dangerous. There
-are no time limits placed upon the execution of a given command; if
-you set up an infinite loop, the MUSH will hang.
- 
-& Tcl pemit
- 
-Tcl Command:  pemit <dbref> <text>
- 
-This command can be used from within a Tcl script to send a message
-back to a MUSH object. Note that the target is a dbref, not a number,
-and therefore needs a leading '#' sign. <text> can be any string.
- 
-The Tcl command 'pemit #$enactor "This is a test."' is equivalent to
-the MUSH command '@pemit %# = This is a test.'
- 
-& Tcl getattrib
- 
-Tcl Command:  getattrib <dbref> <attribute>
- 
-This command can be used from within a Tcl script to retrieve the
-value of an attribute on a MUSH object. Note that the object is
-specified as a dbref (with a leading '#'), not as a number.
- 
-The Tcl command 'getattrib #$enactor TEST' is equivalent to the MUSH
-function invocation '[get(%#/TEST)]'.
- 
-& Tcl setattrib
- 
-Tcl Command:  setattrib <dbref> <attribute> <text>
- 
-This command can be used from within a Tcl script to set the value of
-an attribute on an object. Note that the object is specified as a dbref
-(with a leading '#'), not as a number. <attribute> is any value attribute
-name. <text> is any arbitrary string.
- 
-The Tcl command 'setattrib #$me TEST "This is a test string."' is
-equivalent to the MUSH command '&TEST %! = This is a test string.'
-or '&TEST me = This is a test string.'
- 
-& Tcl mushfunc
- 
-Tcl Command:  mushfunc <MUSH function name> <param 1> <param 2> <etc.>
-
-This command can be used from within a Tcl script to execute a MUSH
-function (except for MUSH Tcl functions). <function name> is the name
-of the MUSH function, and the parameters are remaining arguments to
-the Tcl command.
- 
-For example, the Tcl command 'mushfunc lnum 2 6' is equivalent to
-the MUSH function 'lnum(2,6)' and produces '2 3 4 5 6' as a result.
- 
-& Tcl Primer
- 
-The following topics contain a very brief summary of the Tcl language.
- 
-Arrays		Control Structures	Errors		Expressions
-Info		Lists			Procedures	Strings
-Tracing		Variables
- 
-See "help Tcl <topic name>" for details.
- 
-& Tcl Variables
- 
-Topic: Tcl Variables
- 
-Everything in Tcl is treated as a string. Anything placed with double
-quotes is grouped; expressions within double quotes are
-evaluated. Anything placed within curly braces is grouped, but
-expressions within the curly braces are not grouped. Statements are
-separated with semi-colons. Comments begin with a # and extend to the
-end of the line.
- 
-Variables are set with: set VariableName "String"
-Variables are unset with: unset VariableName
-Variables are accessed with $VariableName
-To use a literal dollar sign in an expression, escape it:  \$
- 
-All commands return values. To evaluate a command and use its
-return value inside an argument to another command, enclose the
-command in square brackets.
-  
-Continued in 'help Tcl Variables2'.
- 
-& Tcl Variables2
- 
-Topic: Tcl Variables (continued)
- 
-There is also a special command, 'incr', which adds a number to the
-value of a variable, and then sets the variable.  For example,
-"incr x 1" increases the value of x by 1; "incr x -1" decreases the
-value of x by 1. "incr" with only one argument increments the
-variable by 1.
- 
-Examples of valid syntax (commands executed in order):
- 
-  set name "Joe Smith";			==> returns Joe Smith
-  set a 1;				==> returns 1
-  set b 2;				==> returns 2
-  set sum "[expr $a + $b]";		==> returns 3
-  set x $sum				==> returns 3
-  incr a				==> returns 2
-  incr b -1				==> returns 1
-  incr x "[expr $a + $b]";		==> returns 6
-  
-& Tcl Expressions
- 
-Topic: Tcl Expressions
- 
-Mathematical expressions are essentially strings that have values.
-The usual mathematical operators (+ - * / %) are available, as
-are mathematical functions such as sin(), cos(), floor(), ceil(),
-and so forth.
- 
-For comparison purposes, || (or), && (and), and ! (not) are available,
-as are == (equal to), != (not equal to), <= (less than or equal to),
-and >= (greater than or equal to).
- 
-Mathematical expressions are not commands, however. They must be
-evaluated, through the use of the 'expr' command. For example:
- 
-set sum "Sum: 1 + 2"		==> Returns "Sum: 1 + 2"
-set sum "Sum: [ 1 + 2 ]"	==> Returns an error
-set sum "Sum: [ expr 1 + 2]"	==> Returns "Sum: 3"
-set x "[ expr (1 + 2) * 3 ]"	==> Returns "9"
- 
-To force a string to evaluate as a command, use:  eval String
- 
-& Tcl Control Structures
- 
-Topic: Tcl Control Structures
- 
-There are a number of loop and other control structures in Tcl.
-They are treated like standard Tcl commands.
- 
-IF/THEN/ELSE
- 
-if { Expression } {			if { $x < 0 } {
-	# Commands				set out "Less than zero";
-} elseif { Expression } {		} elseif { $x == 0 } {
-	# Commands				set out "Equal to zero";
-} else {				} else {
-	# Commands				set out "Greater than zero";
-}					}
- 
-Continued in 'help Tcl Control2'.
- 
-& Tcl Control2
- 
-Topic: Tcl Control Structures (continued)
- 
-SWITCH
- 
-switch Option VariableName \		switch -exact $sum \
-	String1 {				1 { set out "One" }
-		# Action 1			2 { set out "Two" }
-	} String2 {				3 { set out "Three" }
-		# Action 2			default { set out "Error" };
-	} default {
-		# Default action
-	}
-  
-The option for the switch command must be -exact (match exactly),
--glob (match wildcards), or -regexp (match regular expressions).
- 
-Continued in 'help Tcl Control3'.
- 
-& Tcl Control3
- 
-Topic: Tcl Control Structures (continued)
-
-WHILE LOOP
- 
-while { Expression } {			while { $i < $total } {
-	# Commands				incr x 5;
-}						incr i;
-					}
- 
-FOR LOOP
-
-for { Start Command } { Test Expression } { Next Command } {	
-	# Commands
-}
-
-for { set i 0 } { $i < 5 } { incr i } {
-	set sum "[expr $sum * $i]";
-}
-
-Continued in 'help Tcl Control4'.
-
-& Tcl Control4
- 
-Topic: Tcl Control Structures (continued)
- 
-It is possible to prematurely exit a loop with the 'break' and
-'continue' commands. The 'break' command causes the loop to
-immediately exit; the 'continue' command causes control to
-return to the top of the loop, for the next iteration to
-execute.
- 
-Example of 'break' (and equivalent 'for' loop):
- 
-set x 0;			for { set x 0 } { $x <= 5 } { incr x } {
-while { 1 } {				incr y 2;
-	incr x;			}
-	incr y 2;
-	if ($x > 5) break;
-}
- 
-Continued in 'help Tcl Control5'.
- 
-& Tcl Control5
- 
-Topic: Tcl Control Structures (continued)
- 
-Example of 'continue' (only adds odd numbers):
- 
-for { set x 0 } { $x < 100 } { incr x } {
-	if { $x % 2 == 0 } continue;
-	incr y 1;
-	incr sum x;
-}
- 
-& Tcl Procedures
- 
-Topic: Tcl Procedures
- 
-It is possible to define procedures, which act just like built-in
-commands; every procedure returns a value.  Procedures are defined by
-the 'proc' command, with the following syntax:
- 
-proc ProcedureName { Arg1 Arg2 ... ArgN } {
-	# Commands
-	return Value;
-}
- 
-If the 'return' statement is ommitted, the return value is that of
-the last statement in the procedure.
-
-Variables in procedures are passed by value, and variables used within
-a procedure are local to that procedure unless specificied otherwise
-with the 'global' command.
- 
-Continued in 'help Tcl Proc2'.
- 
-& Tcl Proc2
- 
-Topic: Tcl Procedures (continued)
- 
-The 'global' command specifies that the value of a variable inside the
-procedure is the same as its value outside that procedure. It can take
-multiple arguments; for example, "global x y z;" is a valid statement.
- 
-For example, the following would compute the area of two circles:
- 
-set pi 3.14159;
-proc circle_area { radius } {
-	global pi;
-	expr $pi * $radius * $radius;
-}
-set little_circle "[ circle_area 4 ]";
-set big_circle "[ circle_area 10 ]";
- 
-Continued in 'help Tcl Proc3'.
- 
-& Tcl Proc3
- 
-Topic: Tcl Procedures (continued)
- 
-It is possible to make a variable visible outside of its normal scope
-with the "upvar" command, thus making it possible to implement
-pass-by-reference in procedures. The command takes the following syntax:
- 
-upvar Referred-To Referred-Through
-   
-For example, "upvar old new" means that if "new" is changed, "old"
-will also be changed: "set new 1" will set "new" to 1 inside the
-procedure, and "old" to 1 in the caller of the procedure.
- 
-It is also possible to use the command "uplevel Command" to
-evaluate a command in the scope of the calling procedure.
- 
-& Tcl Lists
- 
-Topic: Tcl Lists
- 
-Like MUSH, Tcl has a concept of a "list", a space-separated set of
-words. For example, "a b c d e" is a list of five elements. Unlike
-MUSH, however, Tcl numbers its list elements starting from zero,
-not one.
- 
-It is possible to have lists of lists, usually written by enclosing
-each set of elements within curly braces, as in the following example:
-set biglist { a b {c d { e f g }} {h i j} k}
- 
-A variety of commands exist for list manipulation, as well as a
-special loop construct, which takes the following syntax:
- 
-foreach VariableName List {		foreach elem "1 2 3 4 5" {
-	# Commands				incr sum $elem;
-}					}
- 
-Continued in 'help Tcl Lists2'.
- 
-& Tcl Lists2
- 
-Topic: Tcl Lists (continued)
- 
-list Element1 Element2 ... ElementN
-    Takes the arguments and makes them into a list, i.e.,
-    'list a b c d' returns "a b c d". This will preserve
-    lists-within-lists.
-concat "List1" "List2" ... "ListN"
-    Takes the arguments and turns them into a single list.
-lappend Variable Arg1 Arg2 ... ArgN
-    Appends the arguments to the end of an existing list stored
-    in the variable, i.e., 'set x "a b c"; lappend x d e' returns
-    'a b c d e'.
-split String Separators
-    Splits a string into a list, using the characters specified as
-    separators to delimit the original string, i.e., 'split a:b:c:d :'
-    returns the list 'a b c d'.
-join "List" Separator
-    Joins elements of a list together, with Separator as the delimiter,
-    i.e., 'join "a b c" :' returns 'a:b:c'.
- 
-Continued in 'help Tcl Lists3'.
-
-& Tcl Lists3
- 
-Topic: Tcl Lists (continued)
- 
-llength "List"
-    Returns the length of a list, i.e, 'llength "a b c"' is 3.
-    Equivalent to MUSH 'words(a b c)'.
-lsort SortTypes "List"
-    Returns the list in sorted order. Sort type switches may optionally
-    be specified: -ascii (lexicographical order), -integer (as integers).
-    -real (as floating-points), -command (using a comparison command),
-    -increasing (increasing order), and -decreasing (decreasing order).
-    The default is ascii and increasing.
- 
-lindex "List" Number
-    Returns the element in that position of the list, i.e.,
-    'lindex "a b c" 1' returns 'b'.
-lrange "List" Begin End
-    Returns the elements in that range of positions in the list, i.e.,
-    'lrange "a b c d e" 1 3' returns 'b c d'.
- 
-Continued in 'help Tcl Lists4'.
-
-& Tcl Lists4
- 
-Topic: Tcl Lists (continued)
- 
-lsearch "List" Element
-    Returns the index of the first element in the list which matches
-    Element, i.e., 'lsearch "a b c d e" c' returns '2'.
- 
-linsert "List" Number Arg1 Arg2 ... ArgN
-    Inserts the arguments before the Number'd element in the original list,
-    i.e., 'linsert "a b f g" 2 c d e' returns 'a b c d e f g'.
-lreplace "List" Begin End Arg1 Arg2 ... ArgN
-    Deletes the arguments from element positions Begin to End, inserting
-    the arguments in their place, i.e., 'lreplace "a b x y z f g" 2 4 c d e'
-    returns 'a b c d e f g'.
- 
-& Tcl Strings
- 
-Topic: Tcl Strings
- 
-Tcl has a number of build-in commands for string manipulation.
-String positions are numbered starting from zero.
- 
-append Variable String1 String2 ... StringN
-    Takes the string in Variable, and appends the other strings to it, i.e.,
-    'set str "xyz"; append str "abc" "def"' returns 'xyzabcdef'.
-format FormatString Arg1 Arg2 ... ArgN
-    Takes a format string and prints the arguments appropriately. Equivalent
-    to C's sprintf() function, i.e., 'format "X: %3d" x' where x is 12,
-    returns 'X:  12'.
-scan String FormatString Var1 Var2 ... VarN
-    Takes a string, and breaks it down according to the format given,
-    placing the results in the named variables. Equivalent to C's
-    sscanf() function, i.e., 'scan "abc 15 xy" "%s %d %s" str1 num str2'
-    returns str1 as 'abc', str2 as 'xy', and num as '15'.
- 
-Continued in 'help Tcl Strings2'.
-
-& Tcl Strings2
- 
-Topic: Tcl Strings (continued)
- 
-string compare String1 String2
-    Returns -1, 0, or 1, depending on which string is lexicographically
-    greater; 0 indicates identical strings. Equivalent to MUSH comp().
-string match Pattern String
-    Returns 1 if the string matches the wildcard pattern, 0 if not.
-    This is like MUSH strmatch(), but with the argument order reversed.
- 
-string index String Position
-    Returns the character at that position in the string, i.e.,
-    'string index abcde 2' returns '2'.
-string range String Begin End
-    Returns the characters between those positions in the string, i.e.,
-    'string range abcde 1 3' returns 'bcd'.
- 
-Continued in 'help Tcl Strings3'.
-
-& Tcl Strings3
- 
-Topic: Tcl Strings (continued)
-  
-string first Substring String
-    Returns the first position in the string, that substring occurs at.
-    If the substring is not in the string, -1 is returned. For example,
-    'string first man superman' returns '5'.
-string last Substring String
-    Returns the last position in the string, that substring occurs at,
-    i.e. 'string last abc abc123abc456' returns '6'.
- 
-string trim String Characters
-    Removes, from the beginning and end of the string, any of the
-    specified characters. For example, 'string trim -*-POW-*- *-'
-    returns 'POW'.
-string trimleft String Characters
-    Like string trim, but only removes from the beginning of the string.
-string trimright String Characters
-    Like string trim, but only removes from the end of the string.
- 
-Continued in 'help Tcl Strings4'.
-
-& Tcl Strings4
- 
-Topic: Tcl Strings (continued)
- 
-string tolower String
-    Returns the string with all letters lowercased, like MUSH lcstr().
-string toupper String
-    Returns the string with all letters uppercased, like MUSH ucstr().
- 
-& Tcl Arrays
- 
-Topic: Tcl Arrays
- 
-Tcl has arrays, indexed by arbitrary strings. An array element
-is a variable of the format VariableName(Index); for example,
-players(0), players(1), players(2), players(Zod) are all valid
-variable names for elements of an array.
- 
-Because array indexes are arbitrary strings, they can contain
-whitespace, and it is possible to simulate multi-dimensional
-arrays by placing a comma within the index:  for example,
-players(5,12) is valid.
- 
-Array variables are set and retrieved just like ordinary
-variables, i.e.:
-
-set objects(0) "Limbo"			if { $objects(limbo) != 0 } {
-set objects(1) "Wizard"				set errstr "Error!";
-set objects(2) "Master Room"		}
-set objects(limbo) 0
- 
-Continued in 'help Tcl Arrays2'.
-
-& Tcl Arrays2
- 
-Topic: Tcl Arrays (continued)
- 
-Unsetting an array variable name unsets the entire array; i.e., the 
-command 'unset objects' removes objects(0), objects(1), etc.
- 
-There are also two special commands which provide information about
-arrays:
- 
-array size ArrayName
-    Returns the number of elements in the array.
-array names ArrayName
-    Returns a list of element names in the array.
- 
-& Tcl Info
- 
-Topic: Tcl Info
- 
-The 'info' set of commands provides various bits of information
-on the current state of the interpreter.
- 
-info exists VariableName
-    Returns 1 if a variable exists, 0 if it does not.
-info vars Pattern
-    Returns a list of all local and global variables. If a wildcard
-    pattern is specified, it will only return those variables whose
-    names match the pattern.
-info locals Pattern
-    Like info vars, but returns only local variables.
-info globals Pattern
-    Like info vars, but returns only global variables.
-info level Number
-    With no arguments, this returns the stack depth. With an argument of 0,
-    it returns the command and arguments of the current procedure; an 
-    argument of -1 gives this info for the calling procedure, -2 the
-    info for the procedure beyond that, and so forth.
- 
-& Tcl Errors
- 
-Topic: Tcl Errors
- 
-Tcl has a variety of exception-handling mechanisms for dealing with errors.
- 
-catch { Procedure Arg1 Arg2 ... ArgN } Variable
-    If the procedure succeeds, 'catch' returns 0. If a variable name is
-    specified, the return result of the procedure is set in that variable.
-error String
-    If this command is given, the string will be stored in the optional
-    variable name specified to 'catch', and 'catch' will return 1.
- 
-The gloable variable errorInfo can be used to give a more detailed
-description of the error, for debugging purposes; it lists the
-commands and procedures on the stack leading to the error.
- 
-& Tcl Tracing
- 
-Topic: Tcl Tracing
- 
-trace variable VariableName Type Procedure
-    Invokes a procedure whenever the named variable is "r"ead,
-    "w"ritten to, or "u"nset/goes out of scope. One of these options
-    must be specified as the type of trace).
- 
-The procedure must be declared as:  proc Procedure { Variable Element Type }
-where the first parameter is the variable to trace, the second the
-element of the array (if the variable is an array), and the third the
-type, specified as r, w, or u.
- 
-Note that due to the scope of the procedure being executed, it will
-usually be necessary to do an 'upvar' to get the variable being
-traced from the caller's scope. 
  
 & About TinyMUSH
  
