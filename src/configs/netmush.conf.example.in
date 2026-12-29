@@ -57,7 +57,8 @@ mush_owner	mush_admin@tinymush.net
 #
 charset		utf-8
 #
-# -- Standard text files
+# -- Standard text files. connect_telnet.txt, connect_ssh.txt and others can
+#    complete connect.txt for one protocol: see 'wizhelp login screens'.
 #
 # guest_file		guest.txt
 # connect_file		connect.txt

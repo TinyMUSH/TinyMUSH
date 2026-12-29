@@ -102,6 +102,7 @@ Tests:
     linkhome     exits and droptos that lead to HOME
     network      colors, announcements, WHO, @boot/port, idle players
     modulehelp   the help of a module, only there while the module is loaded
+    loginpages   the part of the login screen that is only for one protocol
     backup       @backup: an archive with the database and the configuration
     regression   all the scripts/regression/*.conf files, through the agent module
 
@@ -7045,6 +7046,94 @@ def test_help_pages(new_server, checks):
     checks.check("the edition of the manual", "Lydia Leong" in client.run("man edition") and "man edition" in client.run("man help"))
     client.close()
     server.stop()
+
+
+def test_login_pages(new_server, checks):
+    """connect.txt for everybody, then the text of the protocol, if there is one. The same with register.txt."""
+    server = new_server("main", start=False)
+    docs = os.path.join(server.dir, "docs")
+    base = read_file(server.config) + f"\nmodule agent\ncommand_quota_max 100000\nretry_limit 100\n"
+    has = lambda name: os.path.exists(os.path.join(server.dir, name))
+    ssh = has("netmush-ssh") and shutil.which("ssh")
+    tls = has("netmush-tls") and shutil.which("openssl")
+    web = has("netmush-api")
+    base += f"ssh_port {server.port + SSH_PORT}\n" if ssh else ""
+    base += f"api_port {server.port + API_PORT}\n" if web else ""
+
+    if tls:
+        files = os.path.join(server.dir, "tls")
+        make_certificates(files, ["first.example"])
+        base += f"tls_port {server.port + TLS_PORT}\ntls_certificate {files}/first.example.crt\ntls_key {files}/first.example.key\n"
+
+        context = ssl.create_default_context(cafile=os.path.join(files, "root.one"))
+        context.check_hostname = False  # The certificate has another name than this address
+
+    names = ["telnet", "agent"] + ["ssh"] * bool(ssh) + ["tls"] * bool(tls) + ["web"] * bool(web)
+    write_file(server.config, base)
+
+    for stem in ("connect", "register"):
+        write_file(os.path.join(docs, f"{stem}.txt"), f"Common {stem}\n")
+
+    def shown(name):
+        """What the login screen says, from the common part"""
+        if name in ("web", "agent"):
+            url = f"{'wss' if tls else 'ws'}://127.0.0.1:{server.port + API_PORT}"
+            client = TinyMUSH(url, TIMEOUT, context if tls else None) if name == "web" else TinyMUSH(path, TIMEOUT)
+            text = "\n".join(client.request("welcome")["output"])
+        else:
+            client = {"telnet": lambda: Client(server), "ssh": lambda: SSHClient(server, "guest"), "tls": lambda: TLSClient(server, "first.example", os.path.join(files, "root.one"))}[name]()
+            client.send("foo")  # The login screen comes again after an unknown command
+            client.send("QUIT")
+            text = (closed_after(client) or b"").decode("latin-1")
+
+        client.close()
+        return re.findall(r"(?:Common|Only) \w+(?: (?:telnet|tls|ssh|web|agent|other))?", text)
+
+    path = server.start_api()
+    checks.check("no other text", all(set(shown(name)) == {"Common connect"} for name in names))
+    client = god(server)
+    checks.check("@readcache says nothing of what is not there", "Conn/ssh" not in client.run("@readcache"))
+
+    for stem in ("connect", "register"):
+        for name in names:
+            write_file(os.path.join(docs, f"{stem}_{name}.txt"), f"Only {stem} {name}\n")
+
+    write_file(os.path.join(docs, "connect_other.txt"), "Only connect other\n")
+    checks.check("not before @readcache", "Only connect telnet" not in shown("telnet"))
+    checks.check("@readcache", "Conn/telnet..." in client.run("@readcache"))
+
+    for name in names:
+        found = shown(name)
+        checks.check(name, found[:2] == ["Common connect", f"Only connect {name}"] and set(found) == {"Common connect", f"Only connect {name}"}, repr(found))
+
+    # A backup has them, but not the text of an unknown protocol
+    folder = os.path.join(server.dir, "backups")
+    client.run("@backup")
+    listing = lambda: [subprocess.run(["tar", "tf", name], capture_output=True, text=True, check=False).stdout.split() for name in glob.glob(os.path.join(folder, "*.t*"))]
+    has_all = lambda: any({f"connect_{name}.txt" for name in names} | {"register_telnet.txt"} <= {os.path.basename(member) for member in members} for members in listing())
+    checks.check("@backup", wait_for(has_all, 30), repr(listing())[:300])
+
+    # A text that goes away
+    os.remove(os.path.join(docs, "connect_telnet.txt"))
+    client.run("@readcache")
+    checks.check("removed", set(shown("telnet")) == {"Common connect"})
+    client.close()
+    server.stop()
+
+    # Registration, and another name for the common text, without extension
+    write_file(os.path.join(docs, "hello"), "Common hello\n")
+    write_file(os.path.join(docs, "hello_telnet"), "Only hello telnet\n")
+    write_file(server.config, base + "connect_file hello\n")
+    path = server.start_api()
+    checks.check("another name", set(shown("telnet")) == {"Common hello", "Only hello telnet"})
+    server.stop()
+    write_file(server.config, base + "register_site 127.0.0.1 255.255.255.255\n")
+    path = server.start_api()
+
+    for name in names:
+        if name != "agent":  # The local socket has no address
+            found = shown(name)
+            checks.check(f"registration, {name}", set(found) == {"Common register", f"Only register {name}"}, repr(found))
 
 
 def test_module_help(new_server, checks):
@@ -14120,6 +14209,7 @@ TESTS = {
     "suggestions": test_suggestions,
     "helppages": test_help_pages,
     "modulehelp": test_module_help,
+    "loginpages": test_login_pages,
     "colorededit": test_colored_edit,
     "changedtexts": test_changed_texts,
     "inheritlock": test_inherit_lock,

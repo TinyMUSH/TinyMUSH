@@ -78,7 +78,7 @@ The game is installed in `game/`. `install-upgrade` is for a new game as well as
 
 - It keeps your configuration files, and copies them to `game/backups/upgrade-<timestamp>/`.
 - It does not touch the database.
-- It replaces everything else that comes with the sources, such as the texts in `game/docs/`. If you changed `connect.txt` or `motd.txt`, copy them first.
+- It replaces everything else that comes with the sources, such as the texts in `game/docs/`. If you changed `connect.txt` or `motd.txt`, copy them first. It leaves the files that you added, such as `connect_ssh.txt`.
 
 The configuration has the full path of `game/`: if you move this directory, change the paths in `configs/netmush.conf`, and start the server with `./netmush configs/netmush.conf`.
 

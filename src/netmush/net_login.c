@@ -32,14 +32,10 @@ void welcome_user(DESC *d)
 		queue_rawstring(d, "%s\r\n\r\n", mushconf.pueblo_version);
 	}
 
-	if (d->host_info & H_REGISTRATION)
-	{
-		fcache_dump(d, FC_CONN_REG);
-	}
-	else
-	{
-		fcache_dump(d, FC_CONN);
-	}
+	const int page = (d->host_info & H_REGISTRATION) ? FC_CONN_REG : FC_CONN;
+
+	fcache_dump(d, page);
+	login_page_dump(d, page);
 }
 
 void parse_connect(const char *msg, char *command, char *user, char *pass)

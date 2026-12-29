@@ -231,6 +231,8 @@ extern void fcache_rawdump(int fd, int num);
 extern void fcache_dump(DESC *d, int num);
 extern void fcache_send(dbref player, int num);
 extern char *find_text_file(const char *name, const char *extension);
+extern char *login_page_path(int num, int page);
+extern void login_page_dump(DESC *d, int num);
 extern void fcache_load(dbref player);
 extern void fcache_init(void);
 
