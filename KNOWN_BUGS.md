@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1396.
+Last review: December 29, 2026, for v4.0.0.1398.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1398
+- **New module `bbs`: a bulletin board**, with commands like those of Myrddin's BBS, but with a `@` (`@bbread`, `@bbpost`, `@bbscan`...): the commands with a `+` stay free for the softcode. It has groups with locks, anonymous groups, messages that go away after some days, and tells the unread messages at the connection. It is compiled, but not loaded: add `module bbs` to `netmush.conf`, then see `help bbs` and `wizhelp bbs`. It does not convert the messages of a board in softcode. See [its page](src/modules/bbs/README.md)
 
 ### v4.0.0.1396
 - A player who is destroyed (`@nuke`, `@destroy/override`) is disconnected at once, and cannot log in any more. Before, they could play until the next cleaning of the database

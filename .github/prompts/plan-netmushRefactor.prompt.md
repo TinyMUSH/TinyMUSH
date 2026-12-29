@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1396.
+Updated on December 29, 2026, after v4.0.0.1398.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -1071,6 +1071,16 @@ Done: `connect.txt` for everybody, then the text of the protocol, such as `conne
 - **The common text first, then the other one**, and both are optional parts of the same rule as the help of the modules: the name decides. An `include` in the texts was considered: it would need rules for loops, paths and backups, for a few lines of text.
 - **The distribution has none of these files**: the server does not know which other ports the game opens. `wizhelp login screens` says what to write.
 - **The texts for a full or closed game, and the message of the day, stay common**: they do not depend on the protocol. Pueblo keeps its own page, because its client only tells its name after the login screen.
+
+## Step 21: a bulletin board
+
+Done: the module `bbs`, which does what Myrddin's BBS does in softcode. The test is `bbs`.
+
+- **The commands have the same names, with a `@` in place of the `+`.** The `+` is for the softcode: no command of the server or of a module may start with it. The program and its texts are new: nothing was copied.
+- **The locks are the keys of `@lock`**, with the two short forms of the softcode, `flag/<flag>` and `<attribute>/<value>`. Who cannot read a group does not know that it exists.
+- **What was read is kept by the identifier of the message**, never by its number, which changes when another message goes away.
+- **An anonymous author stays so everywhere**: lists, searches, notifications, and after a move. Only the administrators see the name.
+- **Not done**: functions for the softcode, and the conversion of the messages of a board in softcode.
 
 ## Leave as it is, unless there is a need
 

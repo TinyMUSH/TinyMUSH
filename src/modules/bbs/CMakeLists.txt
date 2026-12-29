@@ -1,0 +1,5 @@
+add_library(bbs MODULE bbs.c)
+add_dependencies(bbs netmush)
+target_link_libraries(bbs netmush)
+install(TARGETS bbs DESTINATION ${TINYMUSH_MODULES_DIRECTORY})
+install_module_help(bbs)

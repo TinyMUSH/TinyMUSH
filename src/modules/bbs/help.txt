@@ -1,0 +1,142 @@
+& bbs
+& @bb
+  Topic: bulletin board
+ 
+  The bulletin board has groups of messages, that you can read when you want.
+  A new message is told to those who follow its group.
+ 
+  @bbread                      The groups that you follow.
+  @bbread <group>              The messages of a group.
+  @bbread <group>/<messages>   Reads messages. See 'help @bbread'.
+  @bbscan                      Where there are messages that you did not read.
+  @bbcatchup <groups>          Marks all as read.
+  @bblist                      All the groups, also those that you left.
+  @bbpost <group>/<title>=<text>
+                               Writes a message. See 'help @bbpost'.
+  @bbremove, @bbmove, @bbtimeout, @bbedit
+                               Your own messages. See 'help @bbremove'.
+  @bbjoin, @bbleave, @bbnotify
+                               What you follow. See 'help @bbjoin'.
+  @bbsearch <group>/<name>     The messages of one author.
+ 
+  A <group> is its number, its name, or the start of its name.
+ 
+  These commands look like those of Myrddin's BBS, a bulletin board in
+  softcode for TinyMUSH, TinyMUX and PennMUSH, with a @ in place of the +.
+ 
+  The wizards have other commands: 'wizhelp bbs'.
+ 
+& @bbread
+& @bbscan
+& @bbcatchup
+& @bbsearch
+  Command: @bbread
+           @bbread <group>
+           @bbread <group>/<messages>
+           @bbscan
+           @bbcatchup <groups>
+           @bbsearch <group>/<name>
+ 
+  Without a message, @bbread shows the groups that you follow, or the titles
+  of one. A 'U' marks the messages that you did not read.
+ 
+  <messages> is a number, a range, 'u' for all those that you did not read, or
+  several of them:
+ 
+    @bbread 2/7
+    @bbread news/1-3 5
+    @bbread 2/u
+ 
+  When a message goes away, those after it change their number.
+ 
+  @bbscan counts the messages that you did not read. The game also tells it
+  when you connect.
+ 
+  @bbcatchup marks all the messages of a group as read. It takes several
+  numbers of groups, or 'all'.
+ 
+  @bbsearch shows the messages of the authors whose name starts with <name>.
+ 
+  See also: bbs, @bbpost, @bbjoin.
+ 
+& @bbpost
+& @bbwrite
+& @bbproof
+& @bbtoss
+& BB_SIG
+  Command: @bbpost <group>/<title>=<text>
+           @bbpost <group>/<title>
+           @bbwrite <text>
+           @bb <text>
+           @bbproof
+           @bbedit <text|title>=<old>/<new>
+           @bbtoss
+           @bbpost
+ 
+  The first form writes a message at once. A new line is %r.
+ 
+  For a long message, start it with @bbpost <group>/<title>. Add texts with
+  @bbwrite, or @bb, which is the same. @bbproof shows what you wrote, and
+  @bbedit replaces a text by another one. @bbpost alone then posts the
+  message, and @bbtoss forgets it. You can disconnect in between.
+ 
+  If you have an attribute BB_SIG, it is added to your messages, except in the
+  groups where the authors are anonymous:
+ 
+    &BB_SIG me=-- %n, of the north tower
+ 
+  See also: bbs, @bbremove.
+ 
+& @bbremove
+& @bbmove
+& @bbtimeout
+& @bbedit
+  Command: @bbremove <group>/<messages>
+           @bbmove <group>/<message> to <group>
+           @bbtimeout <group>/<messages>=<days>
+           @bbedit <group>/<message>=<old>/<new>
+ 
+  These commands are for your own messages. The wizards can use them on all.
+ 
+  @bbremove removes messages, and @bbmove puts one in another group, where it
+  is a new message.
+ 
+  @bbtimeout says after how many days, from the day when they were posted, the
+  messages go away. It cannot be more than the timeout of the group, which
+  @bblist shows. With 0, they stay, if the group has no timeout.
+ 
+  @bbedit replaces <old> by <new> in the text of a message.
+ 
+  See 'help @bbread' for what <messages> can be.
+ 
+  See also: bbs, @bbpost.
+ 
+& @bbjoin
+& @bbleave
+& @bbnotify
+& @bblist
+  Command: @bbjoin <group>
+           @bbleave <group>
+           @bbnotify <group>=<on|off>
+           @bblist
+ 
+  You follow all the groups that you can read, until you leave them.
+ 
+  @bbleave leaves a group: @bbread and @bbscan do not show it any more, and
+  its new messages are not told to you. @bbjoin brings you back.
+ 
+  With @bbnotify <group>=off, you still follow the group, but its new messages
+  are not told to you when somebody posts them.
+ 
+  @bblist shows all the groups, with the time that their messages stay.
+ 
+  See also: bbs, @bbread.
+ 
+& bbs_admin
+  Power: bbs_admin
+ 
+  Can do everything that a wizard can do with the bulletin board: make groups,
+  read all of them, change all the messages, and see who the anonymous authors
+  are.
+ 
+  See also: @power, bbs.
