@@ -217,6 +217,14 @@ extern char *repeatchar(int count, char ch);
 extern bool is_integer(char *str);
 extern int is_number(char *str);
 
+/* core_suggest.c */
+extern void suggest_start(SUGGESTIONS *found, const char *wanted);
+extern bool suggest_is_close(const SUGGESTIONS *found, const char *name);
+extern void suggest_name(SUGGESTIONS *found, const char *name);
+extern void suggest_function(const char *wanted, dbref player, char *buff, char **bufc);
+extern void suggest_command(dbref player, const char *command);
+extern void suggest_write(const SUGGESTIONS *found, char *buff, char **bufc);
+
 /* core_text_cache.c */
 extern void do_list_file(dbref player, dbref cause, int extra, char *arg);
 extern void fcache_rawdump(int fd, int num);

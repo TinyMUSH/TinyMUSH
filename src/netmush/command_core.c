@@ -1448,6 +1448,12 @@ static void execute_command(COMMAND_CALL *call)
 
 	/* If we still didn't find anything, tell how to get help. */
 	notify(player, mushconf.huh_msg);
+
+	if (call->interactive)
+	{
+		suggest_command(player, call->command);
+	}
+
 	log_command(LOG_BADCOMMANDS, "BAD", player, call->command);
 }
 

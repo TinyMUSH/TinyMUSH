@@ -6959,6 +6959,54 @@ def test_empty_calls(new_server, checks):
     server.stop()
 
 
+def test_suggestions(new_server, checks):
+    """A topic, a function or a command with a typing error: the answer gives the names that look like it."""
+    server = new_server("suggestions", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\naccess @oemit god\nfunction_access strlen god\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+    huh = 'Huh?  (Type "help" for help.)'
+
+    def answer(client, command):
+        return client.run(command).rsplit("<done", 1)[0].replace("\r", "").strip("\n")
+
+    wizard.run("@open east gate;eg;gatehouse=here")
+    wizard.run("@open hidden=here")
+    wizard.run("@set hidden=dark")
+    wizard.run("&x me=$plugh:think hi")
+    wizard.run("@addcommand plugh=me/x")
+
+    for command, expected in (
+            ("help stlen", "No entry for 'stlen'. Did you mean 'strlen()'?"), ("help Strlne()", "No entry for 'strlne()'. Did you mean 'strlen()'?"), ("help comands", "No entry for 'comands'. Did you mean 'commands'?"),
+            ("help zzzqqqxx", "No entry for 'zzzqqqxx'."), ("help zq", "No entry for 'zq'."), ("help " + "x" * 5000, f"No entry for '{'x' * 5000}'."), ("help zzz*", "No entry for 'zzz*'."),
+            ("think [stlen(abc)]", "#-1 FUNCTION (STLEN) NOT FOUND DID YOU MEAN 'strlen'"), ("think [ucstrr(abc)]x", "#-1 FUNCTION (UCSTRR) NOT FOUND DID YOU MEAN 'ucstr'x"),
+            ("think [nosuch(a)]", "#-1 FUNCTION (NOSUCH) NOT FOUND"), ("think stlen(abc)", "stlen(abc)"),
+            ("@dolsit 1=2", f"{huh}\nDid you mean '@dolist'?"), ("@DOLSIT/now 1=2", f"{huh}\nDid you mean '@dolist'?"), ("loook here", f"{huh}\nDid you mean 'look'?"), ("WHOO", f"{huh}\nDid you mean 'WHO'?"),
+            ("plug", f"{huh}\nDid you mean 'plugh'?"), ("gatehose", f"{huh}\nDid you mean 'gatehouse'?"), ("esat gate", f"{huh}\nDid you mean 'east gate'?"), ("zzzqqq", huh), ("xq", huh), ("y" * 5000, huh)):
+        found = answer(wizard, command)
+        checks.check(command[:60], found.lower() == expected.lower(), repr(found[:300]))
+
+    # Only what the player can use, and sees
+    for command in ("hiddn", "@shutdwn", "@admni x=y"):
+        found = answer(joe, command)
+        checks.check(f"{command} by a player", found == huh, repr(found))
+
+    found = [answer(client, "@oemitt x=y") for client in (wizard, joe)]
+    checks.check("a command that only one of them can use", "'@oemit'" in found[0] and "'@oemit'" not in found[1], repr(found))
+    found = answer(joe, "think [strln(a)]")
+    checks.check("a function that the player cannot use", "strlen" not in found and "NOT FOUND" in found, repr(found))
+    found = answer(joe, "esat gate")
+    checks.check("an exit for a player", "'east gate'" in found, repr(found))
+
+    # What an object does is not a typing error
+    wizard.run("@create Robot")
+    found = wizard.run("@force Robot=@dolsit 1=2") + wizard.run("think wait")
+    checks.check("an object gets no suggestion", "Did you mean" not in found, repr(found[:200]))
+    wizard.close()
+    joe.close()
+    server.stop()
+
+
 def test_changed_texts(new_server, checks):
     """The small functions that come from PennMUSH: texts changed or cut in lines, letq(), JSON, a search in the help."""
     server = new_server("changedtexts", start=False)
@@ -13966,6 +14014,7 @@ TESTS = {
     "ucall": test_ucall,
     "commandmemory": test_command_memory,
     "emptycalls": test_empty_calls,
+    "suggestions": test_suggestions,
     "changedtexts": test_changed_texts,
     "inheritlock": test_inherit_lock,
     "think": test_think,

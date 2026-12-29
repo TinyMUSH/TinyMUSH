@@ -355,6 +355,7 @@ if (eval & EV_FMAND)
 {
 *bufc = oldp;
 XSAFESPRINTF(buff, bufc, "#-1 FUNCTION (%s) NOT FOUND", xtbuf);
+suggest_function(xtbuf, player, buff, bufc);
 /* What follows is the end of the call, not a text to show */
 alldone = 1;
 }

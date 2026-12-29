@@ -502,6 +502,20 @@ typedef struct
     char topic[TOPIC_NAME_LEN + 1]; /*!< topic of help entry */
 } help_indx;
 
+#define MAX_SUGGESTIONS 3 /*!< Names given for a name with a typing error */
+#define MAX_SUGGESTED 60  /*!< Longest name that is compared */
+
+/**
+ * @brief Names that look like one that does not exist. See core_suggest.c
+ */
+typedef struct
+{
+	const char *wanted;								  /*!< Name that does not exist */
+	int errors;										  /*!< Errors of the names found, or the limit. -1 if there is nothing to look for */
+	int count;										  /*!< Number of names */
+	char names[MAX_SUGGESTIONS][MAX_SUGGESTED + 4]; /*!< Names, the nearest ones in alphabetical order */
+} SUGGESTIONS;
+
 /**
  * Pointers to this struct is what gets stored in the help_htab's
  *

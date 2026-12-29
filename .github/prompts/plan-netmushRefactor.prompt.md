@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1375.
+Updated on December 29, 2026, after v4.0.0.1377.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -1002,7 +1002,7 @@ Approved. [PennMUSH](https://github.com/pennmush/pennmush) comes from the same f
 1. **An object that receives the events of the game**: done, in `core_events.c`, with the test `events`. A softcode can act without a change in the server.
 2. **A check of what the players build**: done, `@warnings` and `@wcheck` in `cmd_warnings.c`, with the test `warnings`.
 3. **Small functions**: done, with the test `changedtexts`. `tr()`, `strinsert()` and `spellnum()` are in `functions_string_change.c`, `wrap()` with `border()`, `letq()` with `localize()`, `isjson()` and `json_mod()` with `json()`, and `textsearch()` with `helptext()`.
-4. **Suggestions for typing errors**, in the topics of the help and the names of functions, with the distance of `strdistance()`.
+4. **Suggestions for typing errors**: done, in `core_suggest.c`, with the test `suggestions`. For the topics of the help, the functions, the commands and the exits.
 
 ### Choices for the events
 
@@ -1021,6 +1021,13 @@ Pages written in softcode (`@respond` in PennMUSH) are not taken: `netmush-api` 
 - **`none` on an object replaces the flag `NO_WARN`** of PennMUSH, and needs no new flag. The list is the attribute `BuildWarnings`.
 - **`@wcheck/all` answers to the wizard who asks**, not to all the owners.
 - **What nobody sees needs no description**: the things in the master room. The default objects and the parents count too.
+
+### Choices for the suggestions
+
+- **Only what the player can use, and sees**: no command without the permission, no hidden exit. The `$`-commands are never named, because their objects can be secret. Neither are the commands with a permission in softcode: it would have to run.
+- **One error for a name of 6 letters or less, two for a longer one.** Two letters exchanged are one error. There is nothing for a name under 3 letters. More errors give names that have nothing to do with it.
+- **The suggestion for a command is a line apart**, only for what somebody types. `huh_message` stays as the game wrote it.
+- `helptext()` still gives the plain answers: a softcode reads them.
 
 ### Where TinyMUX and PennMUSH differ
 

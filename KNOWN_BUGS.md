@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1375.
+Last review: December 29, 2026, for v4.0.0.1377.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1377
+- **Help for the typing errors.** When a topic of the help, a function or a command does not exist, the answer gives the names that look like it: `Did you mean '@dolist'?`. The exits of the room are named too. A player only gets the names that they can use and see. The error of a function still starts with the same text. The idea comes from [PennMUSH](https://github.com/pennmush/pennmush).
 
 ### v4.0.0.1375
 - **Eight new functions.** `tr()` replaces characters by others, `strinsert()` puts a text inside another one, `spellnum()` writes a number in words, `wrap()` cuts a text in lines, `letq()` gives values to registers for one expression, `isjson()` and `json_mod()` check and change JSON, and `textsearch()` searches the texts of the help. They come from [PennMUSH](https://github.com/pennmush/pennmush) and [TinyMUX](https://github.com/brazilofmux/tinymux). A game that already has an `@function` with one of these names now uses the one of the server. See their help.
