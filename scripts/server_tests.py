@@ -47,6 +47,7 @@ Tests:
     json         json() and json_query()
     telnettls    Telnet with TLS: certificate, renewal, restarts, clients without TLS
     hiddenlogin  cn and cnd, passwords that nobody shows
+    hiddencreate create <name>, which asks for the password twice and hides it
     ssh          logins with ssh, line editor, restarts, nothing else than the game
     sshkeys      logins with a public key, and @sshkey
     sshlines     texts that the game sends in pieces, while somebody types
@@ -2745,6 +2746,132 @@ def test_hidden_login(new_server, checks):
     text = all_logs(server)
     checks.check("no password in the log", secret not in text and wrong not in text and secret[:5] not in text, str([line for line in text.split("\n") if "passe" in line][:3]))
     checks.check("failures in the log", "Failed connect to 'Joe'" in text and "Failed connect to 'Nobody ***'" in text)
+
+
+def test_hidden_create(new_server, checks):
+    """create <name>: the password comes in the next two lines, which the client does not show."""
+    hide, show = b"\xff\xfb\x01", b"\xff\xfc\x01"
+    asks, again = hide + b"Password: \xff\xf9", hide + b"Same password again: \xff\xf9"
+    secret, wrong = "Mot2passe-long", "Faux3passe-long"
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\nretry_limit 3\nlog keyboard_commands\n")
+    server.start()
+    client = god(server)
+    client.run("@admin safer_passwords=no")
+
+    def exists(name):
+        return re.search(r"<#\d+>", client.run(f"think <[pmatch({name})]>")) is not None
+
+    checks.check("the test knows who exists", exists("Wizard") and not exists("Nobody"))
+
+    def ask(line, question=asks):
+        player = Client(server)
+        player.read_until(b"QUIT")
+        player.send(line)
+        player.read_until(question)
+        return player
+
+    def reply(player, text, expected):
+        player.send(text)
+        return player.read_until(expected)
+
+    # The names, with and without quotes; then a normal login with this password
+    for line, name in (("create Joe", "Joe"), ("create  Ann ", "Ann"), ('create "Joe Bob"', "Joe Bob"), ("cr Eve", "Eve")):
+        player = ask(line)
+        found = reply(player, secret, again)
+        checks.check(f"{line!r}: nothing before the second time", show in found and not exists(name), repr(found))
+        player.send(f" {secret} ")
+        found = player.read_until(show) + player.run("think name(me)").encode("latin-1")
+        checks.check(f"{line!r}", f"\r\n{name}\r\n".encode() in found and secret.encode() not in found and hide not in found, repr(found))
+        player.close()
+        player = Client(server)
+        player.send(f'connect "{name}" {secret}')
+        checks.check(f"{name}: connect", f"\r\n{name}\r\n" in player.run("think name(me)"))
+        player.close()
+
+    # Two passwords that are not the same: from the start again. Then a refused one, and an empty line
+    player = ask("create Max")
+    reply(player, secret, again)
+    found = reply(player, wrong, asks)
+    checks.check("not the same", b"not the same" in found and not exists("Max"), repr(found))
+    found = reply(player, "Two words", asks)
+    checks.check("refused", b"is refused" in found, repr(found))
+    client.run("@admin safer_passwords=yes")
+    found = reply(player, "simple", asks)
+    checks.check("too simple", b"capital letter" in found, repr(found))
+    client.run("@admin safer_passwords=no")
+    found = reply(player, "", b"was created.")
+    checks.check("canceled: typing is shown again", show in found, repr(found))
+    player.send("WHO")
+    player.read_until(b"logged in")
+    player.send("create Max")
+    player.read_until(asks)
+    reply(player, secret, again)
+    reply(player, "", b"was created.")
+    checks.check("canceled the second time", not exists("Max"))
+    player.close()
+
+    # A command is a password there
+    player = ask("create Max")
+    found = reply(player, "QUIT", again)
+    player.send("QUIT")
+    checks.check("a password is not a command", "\r\nMax\r\n" in player.run("think name(me)"))
+    player.close()
+
+    # What can be refused before a password is
+    player = Client(server)
+    player.read_until(b"QUIT")
+
+    for line in ("create Joe", "create here", "create", 'create "Tim'):
+        player.send(line)
+        found = player.read_until(b"is illegal.")
+        checks.check(f"{line!r} is refused", hide not in found, repr(found))
+
+    # As before, with the password in the line
+    player.send(f"create Tim {secret}")
+    checks.check("in one line", "\r\nTim\r\n" in player.run("think name(me)"))
+    player.close()
+
+    # Somebody else takes the name meanwhile
+    player = ask("create Lea")
+    reply(player, secret, again)
+    client.run(f"@pcreate Lea={wrong}")
+    checks.check("name taken meanwhile", b"already a player" in reply(player, secret, b"illegal.\r\n"))
+    player.close()
+
+    # All at once, and a restart between the two: they are asked again
+    player = Client(server)
+    player.send(f"create Sam\n{secret}\n{secret}\nthink I am %n")
+    player.read_until(b"I am Sam")
+    player.close()
+    player = ask("create Zoe")
+    reply(player, secret, again)
+    client.send("@restart")
+    client.read_until(b"Restart finished.")
+    reply(player, secret, again)
+    player.send(secret)
+    checks.check("@restart", "\r\nZoe\r\n" in player.run("think name(me)"))
+    player.close()
+
+    # A client that leaves, and one that registers
+    ask("create Una").close()
+    player = ask("create Una")
+    reply(player, secret, again)
+    player.close()
+    text = all_logs(server)
+    checks.check("no password in the log", secret not in text and wrong not in text, str([line for line in text.split("\n") if "passe" in line][:3]))
+    client.close()
+
+    # A game that only gives characters by mail
+    server = new_server("registration", start=False)
+    write_file(server.config, read_file(server.config) + "\nregister_site 127.0.0.1 255.255.255.255\n")
+    server.start()
+    player = Client(server)
+    player.read_until(b"QUIT")
+    player.send("create Una")
+    player.send("QUIT")
+    found = closed_after(player)
+    checks.check("registration: no question", found is not None and hide not in found, repr(found))
 
 
 class SSHClient(Client):
@@ -13917,7 +14044,7 @@ def test_password_changes(new_server, checks):
     login("create Ann Fresh12-pass", b"I am Ann")
     login("connect Ann Fresh12-pass", b"I am Ann")
     login("create Ann Other12-pass", b"already a player")
-    login("create Bob", b"already a player")
+    login("create Bob", b"is refused")  # It asks for a password: the next line is the answer, and it has spaces
     checks.check("new players", "Ann" in wizard.run("think [name(*Ann)]") and "#-1" in wizard.run("think [pmatch(Bob)]"))
 
     # The passwords that wait do not stop the others
@@ -14180,6 +14307,7 @@ TESTS = {
     "clientdata": test_client_data,
     "json": test_json,
     "hiddenlogin": test_hidden_login,
+    "hiddencreate": test_hidden_create,
     "ssh": test_ssh,
     "sshkeys": test_ssh_keys,
     "sshlines": test_ssh_whole_lines,

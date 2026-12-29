@@ -96,6 +96,7 @@ extern void login_use(DESC *d);
 extern bool login_known_hash(const char *password, const char *setting, const char **hash);
 extern const char *login_known_new_hash(const char *password);
 extern void login_forget(DESC *d);
+extern void login_forget_first(DESC *d);
 
 /* net_loop.c */
 extern void bsd_main_event_loop(int port);

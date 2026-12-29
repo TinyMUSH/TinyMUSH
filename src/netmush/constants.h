@@ -1272,6 +1272,14 @@
 #define LOGIN_PAGE_COUNT 6
 
 /**
+ * What a hidden password is for.  The file of a restart has these numbers
+ *
+ */
+#define LOGIN_KIND_CONNECT 0 /*!< "cn" */
+#define LOGIN_KIND_DARK 1    /*!< "cnd" */
+#define LOGIN_KIND_CREATE 2  /*!< "create": asked twice */
+
+/**
  * @brief Game constants
  *
  */

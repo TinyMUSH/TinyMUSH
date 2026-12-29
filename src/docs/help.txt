@@ -1452,6 +1452,26 @@ See 'help drop' and 'help goto'.
 
   You can still use 'connect <name> <password>'.
 
+  See also: login create.
+
+& LOGIN CREATE
+  Command: create <name>
+           create <name> <password>
+
+  This command is for the login screen. It creates a character, and connects
+  you to it. Without a password, the game asks for it twice, and your client
+  does not show it. If the two are not the same, the game asks again. An empty
+  line cancels.
+
+  A name that has spaces must be between quotes: create "Joe Smith".
+
+  Example:
+    create Joe
+    Password:
+    Same password again:
+
+  See also: CN, @password.
+
 & OUTPUTPREFIX
   Command: OUTPUTPREFIX <string>
   Causes <string> to be output on a line by itself before printing the

@@ -131,6 +131,8 @@ void parse_connect(const char *msg, char *command, char *user, char *pass)
 
 /**
  * @brief Read a line of the login screen, as parse_connect(). After "cn <name>", the line is the password
+ *
+ * After "create <name>", it is one only if the same was typed before: until then, the command is empty.
  */
 void read_login(DESC *d, const char *msg, char *command, char *user, char *pass)
 {
@@ -142,7 +144,15 @@ void read_login(DESC *d, const char *msg, char *command, char *user, char *pass)
 
 	char *password = trim_spaces((char *)msg);
 
-	XSTRCPY(command, d->login_dark ? "cd" : "connect");
+	if (d->login_kind == LOGIN_KIND_CREATE)
+	{
+		XSTRCPY(command, (d->login_first && !strcmp(d->login_first, password)) ? "create" : "");
+	}
+	else
+	{
+		XSTRCPY(command, (d->login_kind == LOGIN_KIND_DARK) ? "cd" : "connect");
+	}
+
 	XSTRCPY(user, d->login_name);
 	XSTRCPY(pass, password);
 	erase_secret(password, strlen(password));
@@ -160,7 +170,7 @@ static bool ask_password(DESC *d, const char *msg)
 {
 	char *text = trim_spaces((char *)msg), *name = text + strcspn(text, " \t"), *end = text + strlen(text);
 
-	d->login_dark = name - text == 3;
+	d->login_kind = (name - text == 3) ? LOGIN_KIND_DARK : LOGIN_KIND_CONNECT;
 
 	while (isspace((unsigned char)*name) || *name == '"')
 	{
@@ -204,6 +214,84 @@ static bool is_hidden_login(const char *msg)
 
 	length = strcspn(msg, " \t");
 	return (length == 2 && !strncasecmp(msg, "cn", 2)) || (length == 3 && !strncasecmp(msg, "cnd", 3));
+}
+
+/**
+ * @brief Start the creation of a character whose password comes in the next two lines, with "create <name>"
+ *
+ * @param d   Connection
+ * @param msg Line typed
+ * @return false if it is something else, or if the creation can be refused now, without a password
+ */
+static bool ask_new_password(DESC *d, const char *msg)
+{
+	char *command = XMALLOC(LBUF_SIZE, "command"), *user = XMALLOC(LBUF_SIZE, "user"), *password = XMALLOC(LBUF_SIZE, "password");
+	int quotes = 0;
+
+	for (const char *p = msg; *p; p++)
+	{
+		quotes += *p == '"';
+	}
+
+	parse_connect(msg, command, user, password);
+
+	/* With only one quote, the end of the name could be a password */
+	bool asks = !strncmp(command, "cr", 2) && *user && !*password && quotes % 2 == 0 && (mushconf.control_flags & CF_LOGIN) && !(d->host_info & H_REGISTRATION) &&
+				lookup_player(NOTHING, user, 0) == NOTHING && ok_player_name(user) && badname_check(user);
+
+	if (asks)
+	{
+		d->login_name = XSTRDUP(user, "d->login_name");
+		d->login_kind = LOGIN_KIND_CREATE;
+		session_hide(d, true);
+		session_prompt(d, "Password: ");
+	}
+
+	erase_secret(password, strlen(password));
+	XFREE(command);
+	XFREE(user);
+	XFREE(password);
+	return asks;
+}
+
+/**
+ * @brief Read a password of a new character: the first one, or one that is not the same as the first
+ *
+ * @param d   Connection
+ * @param msg Line typed
+ * @return false if the same password was typed twice: the character can be created
+ */
+static bool new_password_again(DESC *d, const char *msg)
+{
+	char *password = trim_spaces((char *)msg);
+	const char *question = "Password: ";
+	bool same = d->login_first && !strcmp(d->login_first, password);
+
+	if (!same)
+	{
+		if (d->login_first)
+		{
+			queue_string(d, NULL, "The two passwords are not the same. Type a password again, or an empty line to cancel.\r\n");
+			login_forget_first(d);
+		}
+		else if (!ok_password(password, NOTHING))
+		{
+			queue_string(d, NULL, mushconf.safer_passwords ? "This password is refused. It needs a capital letter, a lowercase letter, and a digit or a symbol, without spaces.\r\n"
+														   : "This password is refused: it has a space or a character that is not allowed.\r\n");
+		}
+		else
+		{
+			d->login_first = XSTRDUP(password, "d->login_first");
+			question = "Same password again: ";
+		}
+
+		session_hide(d, true);
+		session_prompt(d, question);
+	}
+
+	erase_secret(password, strlen(password));
+	XFREE(password);
+	return !same;
 }
 
 /** @brief Run an attribute of a player, and the same of the master room, of the zone and of their objects, with the player as enactor */
@@ -809,13 +897,17 @@ int check_connect(DESC *d, char *msg)
 		session_hide(d, false);
 	}
 
-	if (asked ? !msg[strspn(msg, " \t")] : !key && is_hidden_login(msg) && ask_password(d, msg))
+	bool canceled = asked && !msg[strspn(msg, " \t")];
+
+	if (canceled || (asked && d->login_kind == LOGIN_KIND_CREATE && new_password_again(d, msg)) ||
+		(!asked && !key && (is_hidden_login(msg) ? ask_password(d, msg) : ask_new_password(d, msg))))
 	{
-		if (asked)
+		if (canceled)
 		{
-			queue_string(d, NULL, "No password: login canceled.\r\n");
+			queue_string(d, NULL, (d->login_kind == LOGIN_KIND_CREATE) ? "No password: no character was created.\r\n" : "No password: login canceled.\r\n");
 			XFREE(d->login_name);
 			d->login_name = NULL;
+			login_forget_first(d);
 			answer_login(d, false);
 		}
 
@@ -836,6 +928,7 @@ int check_connect(DESC *d, char *msg)
 	XFREE(key);
 	XFREE(d->login_name);
 	d->login_name = NULL;
+	login_forget_first(d);
 
 	if (!strncmp(command, "co", 2) || !strncmp(command, "cd", 2))
 	{

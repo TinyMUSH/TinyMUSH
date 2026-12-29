@@ -277,6 +277,7 @@ static void _bsd_conn_shutdown(DESC *d, int reason)
 		close(d->descriptor);
 		freeqs(d);
 		XFREE(d->login_name);
+		login_forget_first(d);
 		XFREE(d->login_key);
 		XFREE(d->terminal_name);
 		XFREE(d->client_data);
