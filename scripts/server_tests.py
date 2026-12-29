@@ -7075,6 +7075,7 @@ def test_login_pages(new_server, checks):
         base += f"tls_port {server.port + TLS_PORT}\ntls_certificate {files}/first.example.crt\ntls_key {files}/first.example.key\n"
 
         context = ssl.create_default_context(cafile=os.path.join(files, "root.one"))
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.check_hostname = False  # The certificate has another name than this address
 
     names = ["telnet", "agent"] + ["ssh"] * bool(ssh) + ["tls"] * bool(tls) + ["web"] * bool(web)
