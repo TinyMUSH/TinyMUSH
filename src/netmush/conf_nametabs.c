@@ -1081,6 +1081,7 @@ LOGFILETAB logfds_table[] = {
  */
 ATTR attr[] = {
     {"Aahear", A_AAHEAR, AF_DEFAULT | AF_NOPROG, NULL},
+    {"Aclientdata", A_ACLIENTDATA, AF_DEFAULT | AF_NOPROG, NULL},
     {"Aclone", A_ACLONE, AF_DEFAULT | AF_NOPROG, NULL},
     {"Aconnect", A_ACONNECT, AF_DEFAULT | AF_NOPROG, NULL},
     {"Adesc", A_ADESC, AF_DEFAULT | AF_NOPROG, NULL},

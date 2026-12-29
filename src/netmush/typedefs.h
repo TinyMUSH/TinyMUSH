@@ -697,6 +697,7 @@ typedef struct descriptor_data
     int height;             /*!< Its lines */
     int terminal_colors;    /*!< Sum of the TERMINAL_ values */
     char *terminal_name;    /*!< Name of the client, NULL if not known */
+    char *client_data;      /*!< Data that the client sent before the login, one in each line: they wait for it. NULL if there are none */
     int command_count;
     int timeout;
     int host_info;

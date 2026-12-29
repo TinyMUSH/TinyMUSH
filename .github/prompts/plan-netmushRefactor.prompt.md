@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1316.
+Updated on December 28, 2026, after v4.0.0.1318.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -54,8 +54,9 @@ Updated on December 28, 2026, after v4.0.0.1316.
 - Step 8: the connections, with SSH, IPv6 and the slaves
 - Step 9: SQL, with SQLite, PostgreSQL and MySQL/MariaDB
 - Step 10: the flags and powers of the modules
+- Step 11: the additions to Telnet, with TLS
 
-**Next:** the end of step 11, the additions to Telnet: data for the game clients (GMCP)
+**Next:** nothing is planned
 
 **Remaining:**
 
@@ -707,14 +708,17 @@ All of it is in `netmush-telnet`. The clients that do not know these options see
    - It looks at the two files every 5 seconds, and sends them again once they stop changing: they are not written together. A bad certificate does not replace a good one.
    - No compression on these connections: the size of a compressed text can tell what is in it.
    - `WHO` shows `TLS`, `terminfo()` has `ssl`, the word of PennMUSH, and MSSP gives the port.
-4. **Data for the game clients (GMCP): to do.** Messages with a name and a text in JSON, both ways
-   - From the game: a function sends a message to a player whose client accepts them.
-   - From the client: a message starts an attribute, with limits. A client can send anything: these texts are never commands.
-   - The server only carries the messages. The softcode of each game decides which ones exist.
+4. **Data for the game clients (GMCP): done.** Messages with a name and a text in JSON, both ways
+   - From the game: `oob()`, named as in PennMUSH, sends a message to players that the object controls.
+   - From the client: a message runs `@aclientdata` on the player, the master room and the zone, as `@aconnect` does. What comes before the login waits for it.
+   - Only valid JSON goes through. Each message uses the quota of the commands: over it, they are lost.
+   - A long message leaves the game in several parts. If one is lost, because the client is too slow, nothing of it is sent.
+   - The server only carries the messages. `json()` and `json_query()` write and read them.
 
 ### Checks
 
-- Tests: `telnetcompression`, `telnetstatus`, `telnettls`.
+- Tests: `telnetcompression`, `telnetstatus`, `telnettls`, `clientdata`, `json`.
+- JSON: the same answer as the module `json` of Python on random texts.
 - Random options, texts and disconnections on the AddressSanitizer build.
 
 ## Leave as it is, unless there is a need

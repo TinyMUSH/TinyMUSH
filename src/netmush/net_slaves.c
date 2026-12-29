@@ -111,6 +111,33 @@ static void set_terminal(DESC *d, int colors, const char *name)
 	d->terminal_name = size ? XSTRDUP(name, "d->terminal_name") : NULL;
 }
 
+/** @brief Send data to a client that accepts them (GMCP): a name, then a space and a JSON text, or nothing */
+void send_client_data(DESC *d, const char *data)
+{
+	enum
+	{
+		PART = 200
+	};
+	size_t size = strlen(data);
+
+	if (!(d->flags & DS_DATA) || !size)
+	{
+		return;
+	}
+
+	for (size_t sent = 0; sent < size; sent += PART)
+	{
+		char message[PART + SBUF_SIZE], start[SBUF_SIZE] = "";
+
+		if (!sent)
+		{
+			XSNPRINTF(start, sizeof(start), "%zu ", size);
+		}
+
+		queue_raw(d, message, XSNPRINTF(message, sizeof(message), "%c%c%s%.*s\n", 0, sent ? MESSAGE_DATA_PART : MESSAGE_DATA, start, PART, data + sent));
+	}
+}
+
 /** @brief Read a line of a slave about a client */
 static void read_line(DESC *d, char *line)
 {
@@ -213,6 +240,14 @@ static void read_line(DESC *d, char *line)
 		{
 			welcome_user(d);
 		}
+		break;
+
+	case LINE_DATA_WANTED:
+		d->flags = (d->flags & ~DS_DATA) | ((line[1] == '1') ? DS_DATA : 0);
+		break;
+
+	case LINE_DATA:
+		read_client_data(d, line + 1);
 		break;
 
 	case LINE_LOG:

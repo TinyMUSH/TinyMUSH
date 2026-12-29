@@ -43,6 +43,8 @@ Tests:
     telnetoptions  size and name of the clients, end of the prompts
     telnetcompression  MCCP2, for the clients that want it
     telnetstatus  MSSP, the public description of the game
+    clientdata   GMCP: @aclientdata and oob()
+    json         json() and json_query()
     telnettls    Telnet with TLS: certificate, renewal, restarts, clients without TLS
     hiddenlogin  cn and cnd, passwords that nobody shows
     ssh          logins with ssh, line editor, restarts, nothing else than the game
@@ -2414,6 +2416,129 @@ def test_telnet_status(new_server, checks):
     checks.check("INFO says the same", b"Connected: 0" in client.read_until(b"End INFO"))
 
 
+def test_client_data(new_server, checks):
+    """GMCP: data between the game and the clients, @aclientdata and oob()."""
+    will, do, dont, start, end = b"\xff\xfb\xc9", b"\xff\xfd\xc9", b"\xff\xfe\xc9", b"\xff\xfa\xc9", b"\xff\xf0"
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ncommand_quota_increment 100000\n")
+    server.start()
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Mot2passe-long")
+    wizard.run("@aclientdata *Joe=think joe: %0 <%1> [json_query(%1,unescape,a)]")
+    wizard.run("@create Global")
+    wizard.run("@aclientdata Global=@pemit %#=global: %0 [type(%#)] %#")
+    wizard.run("@set Global=!HALT")
+    wizard.run("@dig/teleport Master")
+    wizard.run("drop Global")
+    wizard.run("@admin master_room=[mid(loc(me),1,9)]")
+    wizard.run("@teleport me=#0")
+    joe = Client(server)
+    checks.check("offered", will in joe.read_until(b"QUIT"))
+    send = lambda client, data: client.sock.sendall(start + (data if isinstance(data, bytes) else data.encode()) + end)
+
+    # What comes before the login waits for it, even in small parts
+    joe.sock.sendall(do)
+
+    for byte in start + b'Core.Hello {"a":"Mudlet"}' + end:
+        joe.sock.sendall(bytes([byte]))
+
+    send(joe, 'Core.Supports.Set [ "Char 1",\n "Room 1" ]')
+    joe.send("connect Joe Mot2passe-long")
+    found = joe.read_until(b"global: Core.Supports.Set")
+    checks.check("before the login", b'joe: Core.Hello <{"a":"Mudlet"}> Mudlet' in found and b"global: Core.Hello PLAYER" in found, repr(found[-400:]))
+    joe.run("think ready")
+
+    def gets(data, expected):
+        send(joe, data)
+        joe.send("think <end>")
+        time.sleep(0.05)
+        found = joe.run("think last").replace("\r\n", "|")
+        joe_lines = [line for line in found.split("|") if line.startswith("joe: ")]
+        checks.check(f"{data[:60]!r}", joe_lines == ([] if expected is None else ["joe: " + expected]), repr(found[-300:]))
+
+    gets("Core.Ping", "Core.Ping <> #-1 INVALID JSON")
+    gets('A.b_c-1 {"a" : "x  y [name(me)] %# ; { \\" "}', 'A.b_c-1 <{"a" : "x  y [name(me)] %# ; { \\" "}> x  y [name(me)] %# ; { " ')
+    gets('X {"a":"\\u00e9\\ud83d\\ude00 \u00e9\\u001b"}', 'X <{"a":"\\u00e9\\ud83d\\ude00 \u00e9\\u001b"}> \u00e9\U0001f600 \u00e9'.encode().decode("latin-1"))
+    gets("X " + "[" * 32 + "]" * 32, "X <" + "[" * 32 + "]" * 32 + "> ")
+
+    for wrong in ("", " {}", "X {", "X {}x", "X {'a':1}", 'X {"a":1,}', 'X ["\\x"]', "X [01]", "X [1.]", "X nul", "X; {}", "X[name(me)] 1", "X" * 64 + " 1", "X " + "[" * 33 + "]" * 33, b'X "\xff\xff"', b'X "\xe9"', 'X "\x1b[1m"', 'X "\x7f"'):
+        gets(wrong, None)
+
+    # A long one, then one too long, which is no command either
+    long = '{"a":"' + "z" * 7000 + '"}'
+    gets("X " + long, f"X <{long}> " + "z" * 7000)
+    gets('X "' + "\nthink joe: stolen\n" * 1000 + '"', None)
+
+    # From the game
+    def sends(client, expression, count, data):
+        client.send(f"think got <[{expression}]>")
+        found = client.read_until(f"got <{count}>".encode())
+        parts = [part.partition(end)[0] for part in found.split(start)[1:]]
+        checks.check(expression[:60], parts == ([] if data is None else [data.encode()]), repr(found[-300:]))
+
+    sends(joe, "oob(me,Core.Goodbye)", "1", "Core.Goodbye")
+    sends(joe, "oob(%#,Room.Info,json(object,name,json(string,A \\\"b\\\" [ansi(r,red)]%rx),n,json(number,-1.5e3)))", "1", 'Room.Info {"name":"A \\"b\\" red\\nx","n":-1.5e3}')
+    sends(joe, "oob(me,X,json(string,repeat(0123456789,1500)))", "1", 'X "' + "0123456789" * 1500 + '"')
+    sends(joe, "oob(#1,X)", "#-1 PERMISSION DENIED", None)
+    sends(joe, "oob(me,X,nothing)", "#-1 INVALID JSON", None)
+    sends(joe, "oob(me,X y)", "#-1 INVALID NAME", None)
+    sends(joe, "oob(me,)", "#-1 INVALID NAME", None)
+    sends(wizard, "oob(me *Joe Nobody,X,1)", "1", None)  # The client of the wizard did not accept them
+    checks.check("to another player", b"X 1" in joe.read_until(end))
+    checks.check("terminfo()", "unknown gmcp" in joe.run("think terminfo(me)") and "gmcp" not in wizard.run("think terminfo(me)"))
+    send(joe, 'X {"a":"after"}')
+    joe.read_until(b"> after")
+    wizard.send("@restart")
+    wizard.read_until(b"Restart finished.")
+    joe.run("think ready")
+    sends(joe, "oob(me,After.Restart,true)", "1", "After.Restart true")
+    joe.send("LOGOUT")
+    joe.read_until(b"QUIT")
+    send(joe, 'Core.Hello {"a":"again"}')
+    joe.send("connect Joe Mot2passe-long")
+    joe.read_until(b"> again")
+    joe.run("think ready")
+    joe.sock.sendall(dont)
+    sends(joe, "oob(me,X,1)", "0", None)
+
+    # The quota of the commands
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 10\ncommand_quota_increment 1\n")
+    wizard.send("@restart")
+    wizard.read_until(b"Restart finished.")
+    joe.run("think ready")
+    joe.sock.sendall((start + b"X" + end) * 500)
+    time.sleep(1.5)
+    joe.send("think last")
+    found = joe.read_until(b"last")
+    checks.check("limited", 1 <= found.count(b"joe: X") <= 14, str(found.count(b"joe: X")))
+
+
+def test_json(new_server, checks):
+    """json() and json_query()."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+    text = '{"a":1,"b":[true,null,"x y"],"c":{"d e":"q\\"\\\\\\n\\t\\/"},"":-0.5,"\\u0041":2}'
+    client.run("&DATA me=" + text)
+
+    for expression, expected in (
+        ("json(null)", "null"), ("json(boolean,1)", "true"), ("json(boolean,0)", "false"), ("json(boolean,false)", "false"), ("json(number, 12 )", "12"), ("json(number,1x)", "#-1 ARGUMENT MUST BE NUMBER"),
+        ("json(number,)", "#-1 ARGUMENT MUST BE NUMBER"), ("json(string,)", '""'), ("json(string,a%tb%rc)", '"a\\tb\\nc"'), ("json(array)", "[]"), ("json(array,)", "[]"), ("json(object)", "{}"),
+        ("json(array,1,json(string,x),json(array))", '[1,"x",[]]'), ("json(array,x)", "#-1 INVALID JSON"), ("json(object,a)", "#-1 A VALUE IS MISSING"), ("json(object,a b,1,c,null)", '{"a b":1,"c":null}'),
+        ("json(string)", "#-1 INVALID TYPE OR NUMBER OF ARGUMENTS"), ("json(other,1)", "#-1 INVALID TYPE OR NUMBER OF ARGUMENTS"), ("json(string,repeat(x,20000))", "#-1 INVALID JSON"),
+        ("json_query(v(DATA),type)", "object"), ("json_query(v(DATA),size)", "5"), ("json_query(v(DATA),keys)", '["a","b","c","","\\u0041"]'), ("json_query(v(DATA),get,a)", "1"), ("json_query(v(DATA),get,b)", '[true,null,"x y"]'),
+        ("json_query(v(DATA),get,b,2)", '"x y"'), ("json_query(v(DATA),unescape,b,2)", "x y"), ("json_query(v(DATA),unescape,c,d e)", 'q"\\|\t/'), ("json_query(v(DATA),get,A)", "2"), ("json_query(v(DATA),get,)", "-0.5"),
+        ("json_query(v(DATA),get,z)", ""), ("json_query(v(DATA),exists,b,3)", "0"), ("json_query(v(DATA),exists,b,1)", "1"), ("json_query(v(DATA),exists,a,0)", "0"), ("json_query(v(DATA),type,b,0)", "boolean"),
+        ("json_query(v(DATA),type,b,1)", "null"), ("json_query(v(DATA),size,b,1)", "0"), ("json_query(v(DATA),size,b)", "3"), ("json_query(v(DATA),size,a)", "1"), ("json_query(v(DATA),type,z)", ""), ("json_query(v(DATA),other)", "#-1 INVALID ACTION"),
+        ("json_query(,type)", "#-1 INVALID JSON"), ("json_query([lit([1,-1])],get,-1)", ""), ("json_query(json(string,json_query(v(DATA),get,c)),unescape)", '{"d e":"q\\"\\\\\\n\\t\\/"}'),
+        ("json_query(%[%],keys)", "[]"), ("json_query(1)", "#-1 FUNCTION (JSON_QUERY) EXPECTS BETWEEN 2 AND 30 ARGUMENTS BUT GOT 1"),
+    ):
+        found = client.run(f"think <<[{expression}]>>")
+        answer = found.partition("<<")[2].partition(">>")[0].replace("\r\n", "|")
+        checks.check(f"{expression} = {expected}", answer == expected.replace("\\\\", "\\") if expression.startswith("json(string,a") else answer == expected, repr(answer))
+
+
 def test_hidden_login(new_server, checks):
     """cn and cnd: the password comes in the next line, which the client does not show."""
     hide, show, do_echo = b"\xff\xfb\x01", b"\xff\xfc\x01", b"\xff\xfd\x01"
@@ -4541,7 +4666,7 @@ if rng.random() < 2:
                 found += chunk
 
             wanted = b"one\xff\xf9two\xc3\xa9 end"
-            checks.check(f"{mode}: text after a cut message", found == (b"\xff\xfb\x2a" if mode == b"=charset utf-8" else b"") + b"\xff\xfb\x19\xff\xfb\x46\xff\xfb\x56\xff\xfd\x1f\xff\xfd\x18" + wanted, repr(found))
+            checks.check(f"{mode}: text after a cut message", found == (b"\xff\xfb\x2a" if mode == b"=charset utf-8" else b"") + b"\xff\xfb\x19\xff\xfb\x46\xff\xfb\xc9\xff\xfb\x56\xff\xfd\x1f\xff\xfd\x18" + wanted, repr(found))
             checks.check(f"{mode}: the program survives", process.poll() is None)
             control.close()
 
@@ -11836,6 +11961,8 @@ TESTS = {
     "telnetoptions": test_telnet_options,
     "telnetcompression": test_telnet_compression,
     "telnetstatus": test_telnet_status,
+    "clientdata": test_client_data,
+    "json": test_json,
     "hiddenlogin": test_hidden_login,
     "ssh": test_ssh,
     "sshkeys": test_ssh_keys,

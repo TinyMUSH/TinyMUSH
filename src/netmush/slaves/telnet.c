@@ -78,6 +78,10 @@
 #define COMPRESS_WINDOW 13 /*!< With COMPRESS_MEMORY, 64 KB for each client instead of 256 */
 #define COMPRESS_MEMORY 6
 
+/* Generic Mud Communication Protocol: https://www.gammon.com.au/gmcp */
+#define TELNET_DATA 201
+#define LONGEST_DATA 65536 /*!< Bytes ignored after MAX_CLIENT_DATA. Without an end, the rest is text */
+
 /**
  * @brief State of a Telnet connection
  */
@@ -106,6 +110,11 @@ typedef struct telnet
 	int subnegotiation;	   /*!< Bytes read in a subnegotiation, 0 outside of one */
 	int command_size;	   /*!< Bytes of a command that is not complete yet */
 	char command[2];	   /*!< Its first bytes */
+	bool data_offered;	   /*!< The game can exchange data with the client */
+	char *client_data;	   /*!< Data that the client is sending, or NULL */
+	char *game_data;	   /*!< Data that the game is sending, or NULL */
+	size_t game_data_size; /*!< Its bytes that came */
+	size_t game_data_length; /*!< And all of them */
 	char option_data[256]; /*!< Start of the content of the subnegotiation */
 } TELNET;
 
@@ -183,6 +192,13 @@ static void telnet_pack(CLIENT *c, const char *data, size_t size, bool now)
 #endif
 
 /** @brief Forget the line that is not finished */
+/** @brief Forget the data that the client is sending */
+static void forget_client_data(TELNET *t)
+{
+	free(t->client_data);
+	t->client_data = NULL;
+}
+
 static void telnet_closed(CLIENT *c)
 {
 	TELNET *t = (TELNET *)c->state;
@@ -192,6 +208,8 @@ static void telnet_closed(CLIENT *c)
 #endif
 
 	forget_line(&t->terminal);
+	forget_client_data(t);
+	free(t->game_data);
 
 #ifdef HAVE_ZLIB
 	if (t->compressed)
@@ -211,12 +229,29 @@ static void send_command(CLIENT *c, const char *command, int size)
 /** @brief Keep a byte of a subnegotiation */
 static void add_option_byte(TELNET *t, char byte)
 {
-	if ((size_t)t->subnegotiation <= sizeof(t->option_data))
+	int longest = t->client_data ? LONGEST_DATA : MAX_SUBNEGOTIATION;
+
+	if (t->subnegotiation == 1 && (unsigned char)byte == TELNET_DATA && t->data_offered)
+	{
+		/* With room for its end */
+		t->client_data = allocate(MAX_CLIENT_DATA + 1);
+		longest = LONGEST_DATA;
+	}
+	else if (t->client_data && t->subnegotiation - 2 < MAX_CLIENT_DATA)
+	{
+		t->client_data[t->subnegotiation - 2] = byte;
+	}
+	else if (!t->client_data && (size_t)t->subnegotiation <= sizeof(t->option_data))
 	{
 		t->option_data[t->subnegotiation - 1] = byte;
 	}
 
-	t->subnegotiation = (t->subnegotiation < MAX_SUBNEGOTIATION) ? t->subnegotiation + 1 : 0;
+	t->subnegotiation = (t->subnegotiation < longest) ? t->subnegotiation + 1 : 0;
+
+	if (!t->subnegotiation)
+	{
+		forget_client_data(t);
+	}
 }
 
 /** @brief Ask for the name of the client, then for its next names */
@@ -278,6 +313,71 @@ static void read_terminal(CLIENT *c, const char *data, size_t size)
 	{
 		ask_terminal(c);
 	}
+}
+
+/** @brief Send to the game the data of the client. A line cannot have their ends of lines: JSON only has them between two parts */
+static void take_client_data(CLIENT *c)
+{
+	TELNET *t = (TELNET *)c->state;
+	size_t size = (size_t)t->subnegotiation - 2;
+
+	for (char *at = t->client_data; at < t->client_data + size && size <= MAX_CLIENT_DATA; at++)
+	{
+		if (*at == '\n' || *at == '\r' || *at == '\0')
+		{
+			*at = ' ';
+		}
+	}
+
+	if (size <= MAX_CLIENT_DATA)
+	{
+		send_text_line(c, LINE_DATA, t->client_data);
+	}
+}
+
+/** @brief Read data that the game sends, in one or several messages. A new start forgets the data that lost a part */
+static void read_game_data(CLIENT *c, bool first, const char *content)
+{
+	static const char start[] = {(char)IAC, (char)SB, (char)TELNET_DATA}, end[] = {(char)IAC, (char)SE};
+	TELNET *t = (TELNET *)c->state;
+	size_t size = 0;
+
+	if (first)
+	{
+		char *after = NULL;
+
+		t->game_data_length = strtoul(content, &after, 10);
+		t->game_data_size = 0;
+		free(t->game_data);
+		t->game_data = (t->game_data_length && t->game_data_length <= LONGEST_DATA && *after == ' ') ? allocate(t->game_data_length + 1) : NULL;
+		content = after + (*after == ' ');
+	}
+
+	size = strlen(content);
+
+	if (!t->game_data || size > t->game_data_length - t->game_data_size)
+	{
+		return;
+	}
+
+	memcpy(t->game_data + t->game_data_size, content, size);
+	t->game_data_size += size;
+
+	if (t->game_data_size < t->game_data_length)
+	{
+		return;
+	}
+
+	/* In UTF-8, which never has the byte 255, whatever the characters of the client */
+	if (t->data_offered)
+	{
+		send_command(c, start, sizeof(start));
+		send_command(c, t->game_data, (int)t->game_data_size);
+		send_command(c, end, sizeof(end));
+	}
+
+	free(t->game_data);
+	t->game_data = NULL;
 }
 
 /**
@@ -437,6 +537,15 @@ static void negotiate(CLIENT *c, unsigned char command, unsigned char option)
 		accept_option(c, &t->record_offered, option);
 		t->record_accepted = true;
 	}
+	else if (option == TELNET_DATA && (command == DO || command == DONT))
+	{
+		if (command == DO)
+		{
+			accept_option(c, &t->data_offered, option);
+		}
+
+		send_game(c, LINE_DATA_WANTED, "%d", command == DO);
+	}
 	else if (command == DO && option == TELNET_STATUS)
 	{
 		accept_option(c, &t->status_offered, option);
@@ -564,8 +673,17 @@ static void telnet_input(CLIENT *c, const char *data, size_t size)
 
 			if (t->subnegotiation && command == SE)
 			{
-				read_subnegotiation(c);
+				if (t->client_data)
+				{
+					take_client_data(c);
+				}
+				else
+				{
+					read_subnegotiation(c);
+				}
 			}
+
+			forget_client_data(t);
 
 			t->subnegotiation = (command == SB) ? 1 : 0;
 
@@ -630,6 +748,11 @@ static void offer_options(CLIENT *c)
 		send_option(c, WILL, TELNET_STATUS);
 	}
 
+	if (!t->data_offered)
+	{
+		send_option(c, WILL, TELNET_DATA);
+	}
+
 #ifdef HAVE_ZLIB
 	if (!t->compress_offered)
 	{
@@ -647,7 +770,7 @@ static void offer_options(CLIENT *c)
 		send_option(c, DO, TELNET_TERMINAL_TYPE);
 	}
 
-	t->record_offered = t->status_offered = t->compress_offered = t->size_asked = t->terminal_asked = true;
+	t->record_offered = t->status_offered = t->data_offered = t->compress_offered = t->size_asked = t->terminal_asked = true;
 }
 
 /**
@@ -710,6 +833,10 @@ static void telnet_message(CLIENT *c, char type, const char *content)
 		const char end[] = {(char)IAC, (char)(t->record_accepted ? EOR : GO_AHEAD)};
 
 		send_command(c, end, sizeof(end));
+	}
+	else if (type == MESSAGE_DATA || type == MESSAGE_DATA_PART)
+	{
+		read_game_data(c, type == MESSAGE_DATA, content);
 	}
 	else if (type == MESSAGE_HIDE)
 	{
