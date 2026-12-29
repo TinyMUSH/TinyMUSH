@@ -2794,6 +2794,58 @@ Type 'help @lock locks' for a list of the different types of locks.
                                    in MUSH programming where a user-defined
                                    lock is needed.
  
+  A parent can give some of them to its children: see 'help @lock inherit'.
+ 
+& @lock inherit
+  Topic: LOCKS OF PARENTS
+ 
+  Command: @lock/inherit[/<whichlock>] <parent>=<key>
+ 
+  Locks are not inherited: the lock of a parent only protects the parent
+  itself. With /inherit, you give a lock to its children: each one that has no
+  lock of this kind uses this one, whatever its type. It does not lock the
+  parent. Without <whichlock>, it is the DefaultLock.
+ 
+  The lock of the child replaces the one of its parents, even if it lets more
+  people pass. Then comes the nearest parent. To leave a child open to
+  everybody, give it a lock that all pass, such as '@lock <child>=me|!me'.
+ 
+  The key is evaluated for the child: in an evaluation lock, 'me' and %! are
+  the child, and the attribute is its own, or else the one that it inherits.
+ 
+{ 'help @lock inherit2' for more }
+& @lock inherit2
+  Topic: LOCKS OF PARENTS (continued)
+ 
+  The children can inherit the DefaultLock, DropLock, EnterLock, GiveLock,
+  LeaveLock, ReceiveLock, SpeechLock, TeloutLock, TportLock and UseLock. They
+  cannot inherit those that give rights over them, such as the ControlLock.
+ 
+  @unlock/inherit[/<whichlock>] removes it. 'examine' shows the inherited
+  locks and where they come from, and elock() uses them. lock(<object>/use) only
+  tells the lock that is on the object, and lock(<parent>/inherit/use) the one
+  for the children.
+ 
+{ 'help @lock inherit3' for more }
+& @lock inherit3
+  Topic: LOCKS OF PARENTS (continued)
+ 
+  Examples:
+    > @lock Door Parent=me
+    > @lock/inherit Door Parent=isopen/1
+    > &isopen Door Parent=[hasflag(%#,wizard)]
+    > @fail Door Parent=The door is closed.
+    > @parent north=Door Parent
+    > @parent south=Door Parent
+    > &isopen south=1
+    You alone can take the parent, only wizards can go north, and everybody
+    can go south.
+ 
+    > @lock/inherit/use Machine Parent=+token
+    The machines only work for those who carry the token.
+ 
+  See also: @lock evaluation, @lock indirect, @parent, PARENT OBJECTS.
+ 
 & @Lock keys
  
   You may use the following keys when setting locks.  For information about
@@ -3144,6 +3196,9 @@ See also: @emit, @oemit, @npemit, page
   (usually 10 levels).  The parent need not be the same type as its children,
   and flags and locks are not inherited from parent objects.  You may not
   create parent loops.
+ 
+  A parent can give locks to its children with @lock/inherit: see
+  'help @lock inherit'.
  
   See also: @parent, parent(), PROPDIRS.
  
@@ -7345,7 +7400,8 @@ performed and the walk down the list stops.
 & elock()
   Function: elock(<object>[/<whichlock>], <actor>)
  
-  Checks if <actor> would pass the named lock on <object>. You must be
+  Checks if <actor> would pass the named lock on <object>. This lock can
+  come from a parent: see 'help @lock inherit'. You must be
   nearby, or control, at least one of the objects. Returns 0 or 1, or
   #-1 with an error string.
  

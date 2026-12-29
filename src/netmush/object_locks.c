@@ -250,9 +250,7 @@ static bool eval_boolexp(dbref player, dbref thing, dbref from, BOOLEXP *b)
 			return false;
 		}
 
-		dbref aowner = NOTHING;
-		int aflags = 0, alen = 0;
-		key = atr_get(b->sub1->thing, A_LOCK, &aowner, &aflags, &alen);
+		key = object_lock(b->sub1->thing, A_LOCK, NULL);
 		lock_originator = thing;
 		c = boolexp_eval_atr(player, b->sub1->thing, from, key);
 		lock_originator = before;
@@ -432,11 +430,103 @@ bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b)
 	return eval_boolexp(player, thing, from, b);
 }
 
+/* The locks that a parent can give to its children, and the attribute of the parent that has them */
+static const struct
+{
+	int lock;	  /*!< Lock of the child */
+	int children; /*!< Lock of the parent, for the children */
+} children_locks[] = {
+	{A_LOCK, A_LINHERIT},
+	{A_LDROP, A_LIDROP},
+	{A_LENTER, A_LIENTER},
+	{A_LGIVE, A_LIGIVE},
+	{A_LLEAVE, A_LILEAVE},
+	{A_LRECEIVE, A_LIRECEIVE},
+	{A_LSPEECH, A_LISPEECH},
+	{A_LTELOUT, A_LITELOUT},
+	{A_LTPORT, A_LITPORT},
+	{A_LUSE, A_LIUSE},
+};
+
+#define CHILDREN_LOCKS (sizeof(children_locks) / sizeof(children_locks[0]))
+
+/**
+ * @brief The attribute of a parent that gives a lock to its children
+ *
+ * The locks that give rights over an object, such as the ControlLock, are not
+ * there: the owner of a parent must not give away the children of the others.
+ *
+ * @param lock Lock, such as A_LUSE
+ * @return int Attribute, or 0 if the children cannot inherit this lock
+ */
+int children_lock(int lock)
+{
+	for (size_t i = 0; i < CHILDREN_LOCKS; i++)
+	{
+		if (children_locks[i].lock == lock)
+		{
+			return children_locks[i].children;
+		}
+	}
+
+	return 0;
+}
+
+/**
+ * @brief The lock that an attribute of a parent gives to its children: the contrary of children_lock()
+ *
+ * @param attr Attribute, such as A_LIUSE
+ * @return int Lock, or 0 if this attribute is something else
+ */
+int lock_of_children(int attr)
+{
+	for (size_t i = 0; i < CHILDREN_LOCKS; i++)
+	{
+		if (children_locks[i].children == attr)
+		{
+			return children_locks[i].lock;
+		}
+	}
+
+	return 0;
+}
+
+/**
+ * @brief The lock that counts for an object: its own, or the one that the nearest parent gives to its children
+ *
+ * The lock of a parent itself is not inherited: it protects the parent.
+ *
+ * @param thing Object
+ * @param lock Lock, such as A_LOCK or A_LUSE
+ * @param source If not NULL, receives the object that has this lock, or NOTHING
+ * @return char* Text of the lock, empty without a lock. Free it with XFREE()
+ */
+char *object_lock(dbref thing, int lock, dbref *source)
+{
+	const int children = children_lock(lock);
+	dbref aowner = NOTHING, from = thing;
+	int aflags = 0, alen = 0;
+	char *key = atr_get(thing, lock, &aowner, &aflags, &alen);
+
+	for (int level = 1; children && !*key && level < mushconf.parent_nest_lim && Good_obj(Parent(from)); level++)
+	{
+		from = Parent(from);
+		XFREE(key);
+		key = atr_get(from, children, &aowner, &aflags, &alen);
+	}
+
+	if (source)
+	{
+		*source = *key ? from : NOTHING;
+	}
+
+	return key;
+}
+
 int could_doit(dbref player, dbref thing, int locknum)
 {
 	char *key;
-	dbref aowner;
-	int aflags, alen, doit;
+	int doit;
 
 	/*
 	 * no if nonplayer tries to get key
@@ -452,7 +542,7 @@ int could_doit(dbref player, dbref thing, int locknum)
 		return 1;
 	}
 
-	key = atr_get(thing, locknum, &aowner, &aflags, &alen);
+	key = object_lock(thing, locknum, NULL);
 	doit = boolexp_eval_atr(player, thing, thing, key);
 	XFREE(key);
 	return doit;

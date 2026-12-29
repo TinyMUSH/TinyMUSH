@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1368.
+Last review: December 29, 2026, for v4.0.0.1370.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1370
+- **A parent can lock its children.** `@lock/inherit <parent>=<key>` gives a lock to all the children that have none, such as the exits of a base. It also works for nine other locks, such as `@lock/inherit/use`. The lock of the parent still protects only the parent. Nothing changes for a game that does not use it. See `help @lock inherit`.
 
 ### v4.0.0.1368
 - `@wcheck` no longer says that an object has a lock when only its parent has one: the locks are not inherited.

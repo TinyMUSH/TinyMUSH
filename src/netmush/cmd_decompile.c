@@ -165,7 +165,11 @@ void do_decomp(dbref player, dbref cause, int key, char *name, char *qual)
 				bexp = boolexp_parse(player, got, 1);
 				ltext = unparse_boolexp_decompile(player, bexp);
 				boolexp_free(bexp);
-				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "@lock/%s %s=%s", attr->name, thingname, ltext);
+
+				/* A lock for the children has two switches: \@lock/inherit/use */
+				const int lock = lock_of_children(attr->number);
+
+				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "@lock/%s%s %s=%s", lock ? "Inherit/" : "", lock ? atr_num(lock)->name : attr->name, thingname, ltext);
 				XFREE(ltext);
 			}
 			else

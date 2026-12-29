@@ -341,6 +341,46 @@ int parse_thing_slash(dbref player, char *thing, char **after, dbref *it)
 	return (Good_obj(*it));
 }
 
+/** @brief Read the name of a lock, such as 'use', 'inherit' or 'inherit/use'. Return its attribute, or -1 */
+static int find_lock(dbref player, char *name)
+{
+	int lock = 0;
+	bool inherit = false;
+
+	for (char *rest = name; rest;)
+	{
+		char *word = rest;
+
+		if ((rest = strchr(word, '/')))
+		{
+			*rest++ = '\0';
+		}
+
+		const int number = search_nametab(player, lock_sw, word);
+
+		if (number == -1 || number == -2)
+		{
+			return -1;
+		}
+
+		if (number & LOCK_INHERIT)
+		{
+			inherit = true;
+		}
+		else if (lock)
+		{
+			return -1;
+		}
+		else
+		{
+			lock = number;
+		}
+	}
+
+	lock = lock ? lock : A_LOCK;
+	return !inherit ? lock : children_lock(lock) ? children_lock(lock) : -1;
+}
+
 int get_obj_and_lock(dbref player, char *what, dbref *it, ATTR **attr, char *errmsg, char **bufc)
 {
 	char *str, *tbuf;
@@ -353,7 +393,7 @@ int get_obj_and_lock(dbref player, char *what, dbref *it, ATTR **attr, char *err
 		/*
 		 * <obj>/<lock> syntax, use the named lock
 		 */
-		anum = search_nametab(player, lock_sw, str);
+		anum = find_lock(player, str);
 
 		if (anum == -1)
 		{

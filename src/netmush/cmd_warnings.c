@@ -216,12 +216,10 @@ static void check_messages(CHECK *check, dbref thing, const char *name, const ch
 	}
 }
 
-/** @brief Has the object a default lock of its own? Locks are not inherited */
+/** @brief Has the object a default lock, its own or inherited? */
 static bool has_lock(dbref thing)
 {
-	int aflags = 0, alen = 0;
-	dbref aowner = NOTHING;
-	char *key = atr_get(thing, A_LOCK, &aowner, &aflags, &alen);
+	char *key = object_lock(thing, A_LOCK, NULL);
 	const bool found = *key != '\0';
 
 	XFREE(key);
@@ -232,9 +230,7 @@ static bool has_lock(dbref thing)
 static void check_use(CHECK *check, dbref thing, const char *name)
 {
 	static const int exit_messages[] = {A_SUCC, A_OSUCC, A_ODROP, 0}, thing_messages[] = {A_SUCC, A_OSUCC, A_DROP, A_ODROP, 0}, fail[] = {A_FAIL, 0};
-	int aflags = 0, alen = 0;
-	dbref aowner = NOTHING;
-	char *key = atr_get(thing, A_LOCK, &aowner, &aflags, &alen); /* Like could_doit(): a lock is not inherited */
+	char *key = object_lock(thing, A_LOCK, NULL);
 	BOOLEXP *lock = boolexp_parse(thing, key, true);
 	const BOOLEXP *who = (lock != TRUE_BOOLEXP && (lock->type == BOOLEXP_IS || lock->type == BOOLEXP_CARRY)) ? lock->sub1 : lock;
 
@@ -256,18 +252,18 @@ static void check_use(CHECK *check, dbref thing, const char *name)
 }
 
 /** @brief Look at the parts of a lock */
-static void check_lock(CHECK *check, dbref thing, const char *name, const BOOLEXP *lock)
+static void check_lock(CHECK *check, dbref thing, const char *name, const BOOLEXP *lock, bool inherit)
 {
 	dbref target = NOTHING;
 
 	/* The right side of a list is the rest of the list */
 	for (; lock && (lock->type == BOOLEXP_AND || lock->type == BOOLEXP_OR); lock = lock->sub2)
 	{
-		check_lock(check, thing, name, lock->sub1);
+		check_lock(check, thing, name, lock->sub1, inherit);
 
 		if (lock->sub2->type != BOOLEXP_AND && lock->sub2->type != BOOLEXP_OR)
 		{
-			check_lock(check, thing, name, lock->sub2);
+			check_lock(check, thing, name, lock->sub2, inherit);
 			return;
 		}
 	}
@@ -280,7 +276,7 @@ static void check_lock(CHECK *check, dbref thing, const char *name, const BOOLEX
 	switch (lock->type)
 	{
 	case BOOLEXP_NOT:
-		check_lock(check, thing, name, lock->sub1);
+		check_lock(check, thing, name, lock->sub1, inherit);
 		break;
 
 	case BOOLEXP_ATR:
@@ -292,7 +288,8 @@ static void check_lock(CHECK *check, dbref thing, const char *name, const BOOLEX
 		break;
 
 	case BOOLEXP_EVAL:
-		if (!atr_num(lock->thing) || !has_text(thing, lock->thing))
+		/* The lock for the children can use an attribute that each of them has */
+		if (!atr_num(lock->thing) || (!inherit && !has_text(thing, lock->thing)))
 		{
 			warn(check, thing, "lock-checks", "%s uses the attribute %s, which this object does not have.", name, atr_num(lock->thing) ? atr_num(lock->thing)->name : "?");
 		}
@@ -303,7 +300,7 @@ static void check_lock(CHECK *check, dbref thing, const char *name, const BOOLEX
 	case BOOLEXP_CARRY:
 		if (lock->sub1->type != BOOLEXP_CONST)
 		{
-			check_lock(check, thing, name, lock->sub1);
+			check_lock(check, thing, name, lock->sub1, inherit);
 			break;
 		}
 		/* fall through */
@@ -343,7 +340,7 @@ static void check_locks(CHECK *check, dbref thing)
 				}
 				else
 				{
-					check_lock(check, thing, type->name, lock);
+					check_lock(check, thing, type->name, lock, lock_of_children(type->number) != 0);
 				}
 
 				boolexp_free(lock);

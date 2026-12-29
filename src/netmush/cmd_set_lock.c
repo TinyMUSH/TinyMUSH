@@ -20,6 +20,26 @@
 
 #include <string.h>
 
+/**
+ * @brief Find the attribute of a lock from the switches of \@lock and \@unlock, and tell the player if there is none
+ *
+ * @param player Player
+ * @param key Switches: a lock, nothing for the default one, and LOCK_INHERIT for the one of the children
+ * @return int Attribute, or 0
+ */
+static int lock_from_key(dbref player, int key)
+{
+	const int lock = (key & ~LOCK_INHERIT) ? (key & ~LOCK_INHERIT) : A_LOCK;
+	const int number = (key & LOCK_INHERIT) ? children_lock(lock) : lock;
+
+	if (!number)
+	{
+		notify_quiet(player, "The children of an object cannot inherit this lock.");
+	}
+
+	return number;
+}
+
 /*
  * ---------------------------------------------------------------------------
  * * do_lock: Set a lock on an object or attribute.
@@ -84,6 +104,11 @@ void do_lock(dbref player, dbref cause, int key, char *name, char *keytext)
 		}
 	}
 
+	if (!(key = lock_from_key(player, key)))
+	{
+		return;
+	}
+
 	okey = boolexp_parse(player, keytext, 0);
 
 	if (okey == TRUE_BOOLEXP)
@@ -105,11 +130,6 @@ void do_lock(dbref player, dbref cause, int key, char *name, char *keytext)
 		}
 		else
 		{
-			if (!key)
-			{
-				key = A_LOCK;
-			}
-
 			atr_add_raw(thing, key, s);
 
 			if (key == A_LDARK)
@@ -170,9 +190,9 @@ void do_unlock(dbref player, dbref cause, int key, char *name)
 		}
 	}
 
-	if (!key)
+	if (!(key = lock_from_key(player, key)))
 	{
-		key = A_LOCK;
+		return;
 	}
 
 	if ((thing = match_controlled(player, name)) != NOTHING)
