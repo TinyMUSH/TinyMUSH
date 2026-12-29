@@ -41,6 +41,10 @@ port		6250
 # tls_port	6223
 # tls_certificate	tls/fullchain.pem
 # tls_key	tls/privkey.pem
+# -- Port of the API for programs and web pages, if the installation has the
+#    program netmush-api: see docs/API.md. Without a certificate, only the
+#    programs of this computer can use it.
+# api_port	6224
 # -- Accept IPv6 too, on the same ports. Without this line: no.
 #    A site rule for IPv4 addresses says nothing of IPv6: see 'wizhelp site lists'.
 ipv6		yes

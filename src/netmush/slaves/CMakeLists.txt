@@ -34,8 +34,8 @@ endif()
 
 install(TARGETS netmush-dns netmush-password DESTINATION ${TINYMUSH_BINARY_DIRECTORY})
 
-# TLS is optional: the same Telnet, in a program of its own. Only this one has the key of the certificate
-option(USE_TLS "Build netmush-tls, for the players who use Telnet with TLS, if OpenSSL is there" ON)
+# TLS is optional: the same Telnet, in a program of its own, and the public API
+option(USE_TLS "Build netmush-tls and netmush-api, for Telnet with TLS and the public API, if OpenSSL is there" ON)
 
 if(USE_TLS)
     if(APPLE AND NOT OPENSSL_ROOT_DIR)
@@ -52,6 +52,13 @@ if(USE_TLS AND OPENSSL_FOUND)
     target_include_directories(netmush-tls PRIVATE ${UTF8PROC_INCLUDE_DIR})
     target_link_libraries(netmush-tls PRIVATE ${UTF8PROC_LIBRARY} OpenSSL::SSL Threads::Threads)
     install(TARGETS netmush-tls DESTINATION ${TINYMUSH_BINARY_DIRECTORY})
+
+    # The public API. OpenSSL also calculates its answers
+    message(STATUS "API: netmush-api, with OpenSSL ${OPENSSL_VERSION}")
+    add_executable(netmush-api ${CONNECTION_SOURCES} api.c tls.c tls.h)
+    target_include_directories(netmush-api PRIVATE ${UTF8PROC_INCLUDE_DIR})
+    target_link_libraries(netmush-api PRIVATE ${UTF8PROC_LIBRARY} OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
+    install(TARGETS netmush-api DESTINATION ${TINYMUSH_BINARY_DIRECTORY})
 elseif(USE_TLS)
     message(STATUS "TLS: no, OpenSSL 3 or newer is missing (apt install libssl-dev, or brew install openssl)")
 else()

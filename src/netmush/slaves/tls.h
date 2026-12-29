@@ -1,6 +1,6 @@
 /**
  * @file tls.h
- * @brief TLS between a client and netmush-tls: the functions that telnet.c gives to connection.c
+ * @brief TLS between a client and a slave: the functions that telnet.c and api.c give to connection.c
  */
 
 #ifndef TLS_H

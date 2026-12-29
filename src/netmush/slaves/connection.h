@@ -15,6 +15,7 @@
 #include "control.h"
 
 #include <stdbool.h>
+#include <netinet/in.h>
 #include <stddef.h>
 #include <time.h>
 
@@ -46,7 +47,10 @@ typedef struct client
 	bool writing;		   /*!< exchange() has bytes that the network did not take yet */
 	bool again;			   /*!< exchange() did not read everything: call it again, even if nothing comes */
 	void *state;		   /*!< State of the protocol */
-	void *secure;		   /*!< For netmush-tls: its session of OpenSSL */
+	void *secure;		   /*!< Its session of OpenSSL, if there is one */
+	char address[INET6_ADDRSTRLEN]; /*!< Its address, with opens_later */
+	int port;			   /*!< Its port */
+	bool opening;		   /*!< The game must still get the end of its connection */
 	struct client *next;
 } CLIENT;
 
@@ -54,6 +58,7 @@ typedef struct client
 typedef struct protocol
 {
 	size_t state_size;												 /*!< Size of the state of a client, which starts with zeros */
+	bool opens_later;												 /*!< The game does not know a new client before open_game(). Until then, it has little time */
 	bool whole_lines;												 /*!< It shows what a client types: a text must not come in the middle of a line, unless the game waits there */
 	void (*start)(void);											 /*!< Prepares the slave, and asks the game for the values that it needs. Can be NULL */
 	bool (*value)(const char *name, const char *value);				 /*!< Uses such a value, NULL if the game does not have it. Returns true once the slave can accept clients. NULL if there is no start() */
@@ -78,5 +83,8 @@ extern void for_each_client(void (*use)(CLIENT *c, const char *value), const cha
 extern void send_game(CLIENT *c, char type, const char *format, ...) __attribute__((format(printf, 3, 4)));
 extern void send_line(CLIENT *c, const char *line);
 extern void send_text_line(CLIENT *c, char type, const char *text);
+extern bool is_utf8(const char *text);
+extern void open_game(CLIENT *c);
+extern void end_client(CLIENT *c);
 extern size_t client_waiting(CLIENT *c, const char **data);
 extern void client_sent(CLIENT *c, size_t size);

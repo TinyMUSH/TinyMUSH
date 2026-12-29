@@ -748,14 +748,16 @@ Two accesses, for two uses, with the same operations:
 Each part leaves a game that works.
 
 1. **The separation** (done): the operations in the server, the module `agent` for the local socket. The tests of before pass with `module api`
-2. **WebSocket**: `netmush-api`, `api_port`, TLS, limits, and the same tests through it
+2. **WebSocket** (done): `netmush-api`, `api_port`, TLS, limits, and the same tests through it. [docs/API.md](../../docs/API.md) describes it
+   - The slave tells the game that a client is there only once WebSocket is accepted. A page or a robot takes no place in the game
+   - The header `Origin` is not checked: there is no cookie to protect. To see again with the page of part 4
 3. **What a client for players needs**: login screen, creation of a character, guests, hidden password, size of the screen, data of GMCP in both directions, commands without an answer
 4. **The client in HTML5**: text with its colors, input with a history, telephones, screen readers. Then what GMCP allows
 
 ### Security
 
 - An open port brings anybody: the limits of the logins, the site rules, the quotas and `max_players` apply as with Telnet, with the real address of the client.
-- Behind a web server, all the clients have its address. Only believe `X-Forwarded-For` if it comes from an address that the configuration names.
+- Behind a web server, all the clients have its address. `X-Forwarded-For` is only believed from the address in `api_proxy`.
 - No cookie: a login needs the name and the password, so another site cannot use the session of a player. The header `Origin` can also be limited.
 - Limits before the login: sessions of one address, size of a message, time to log in. A client that does not read is disconnected.
 - The page never writes the text of the game as HTML: a player must not be able to send a script to another one.

@@ -336,7 +336,14 @@ static void _api_request(DESC *d, API_SESSION *s, const char *line, size_t len)
         }
         else if ((operation = api_find_operation(op->value)) != NULL)
         {
-            _api_operation(d, s, operation, &request);
+            if (d->handler == &api_network_handler && !mushconf.api_operations && strcmp(op->value, "who"))
+            {
+                _api_error(d, s->id, "not_allowed", "This game only accepts it from its own computer.");
+            }
+            else
+            {
+                _api_operation(d, s, operation, &request);
+            }
         }
         else
         {
@@ -596,6 +603,32 @@ const SESSION_HANDLER api_handler = {
     .closed = _api_closed,
 };
 
+/* The slave netmush-api carries them: it gives the messages of its clients as lines */
+const SESSION_HANDLER api_network_handler = {
+    .name = "API",
+    .input = _api_input,
+    .output = _api_output,
+    .command_begin = _api_command_begin,
+    .command = _api_run,
+    .command_end = _api_command_end,
+    .flush = _api_flush,
+    .closed = _api_closed,
+};
+
+/** @brief First message of a session */
+static void _api_greet(DESC *d)
+{
+    TEXT message = {0};
+    char protocol[32];
+
+    snprintf(protocol, sizeof(protocol), "%d", API_PROTOCOL);
+    text_puts(&message, "\"event\":\"hello\",\"protocol\":");
+    text_puts(&message, protocol);
+    text_puts(&message, ",\"game\":");
+    json_add_string(&message, mushconf.mush_name, strlen(mushconf.mush_name));
+    _api_send(d, &message);
+}
+
 /**
  * @brief Open a session for a program, and greet it
  *
@@ -608,8 +641,6 @@ bool api_session_open(int fd, const char *addr, const SESSION_HANDLER *handler)
 {
     API_SESSION *s = XMALLOC(sizeof(API_SESSION), "s");
     DESC *d = session_open(fd, addr, handler, s);
-    TEXT message = {0};
-    char protocol[32];
 
     if (!d)
     {
@@ -617,11 +648,36 @@ bool api_session_open(int fd, const char *addr, const SESSION_HANDLER *handler)
         return false;
     }
 
-    snprintf(protocol, sizeof(protocol), "%d", API_PROTOCOL);
-    text_puts(&message, "\"event\":\"hello\",\"protocol\":");
-    text_puts(&message, protocol);
-    text_puts(&message, ",\"game\":");
-    json_add_string(&message, mushconf.mush_name, strlen(mushconf.mush_name));
-    _api_send(d, &message);
+    _api_greet(d);
+    return true;
+}
+
+/**
+ * @brief Open a session for a client of the network: the rules on the sites apply to it
+ *
+ * @param fd      Its connection to netmush-api
+ * @param address Its address
+ * @param port    Its port, for the log
+ * @return false if the client is refused. The connection stays open
+ */
+bool api_session_open_from(int fd, const struct in6_addr *address, unsigned int port)
+{
+    static const char refused[] = "{\"event\":\"closed\",\"reason\":\"refused\"}\n";
+    API_SESSION *s = XMALLOC(sizeof(API_SESSION), "s");
+    DESC *d = session_open_from(fd, address, port, &api_network_handler, s);
+
+    if (!d)
+    {
+        XFREE(s);
+
+        if (write(fd, refused, sizeof(refused) - 1) < 0)
+        {
+            log_perror("NET", "FAIL", NULL, "write");
+        }
+
+        return false;
+    }
+
+    _api_greet(d);
     return true;
 }

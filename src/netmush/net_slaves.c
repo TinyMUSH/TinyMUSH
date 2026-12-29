@@ -47,6 +47,19 @@
 #define SHORT_RUN 60		  /*!< A slave that runs less than these seconds waits before the next start */
 #define LONGEST_WAIT 60		  /*!< Seconds */
 
+#define CERTIFICATE_INTERVAL 5 /*!< Seconds between two looks at the files of the certificate */
+
+/** @brief What tells that the files of the certificate changed: another program renews them */
+typedef struct
+{
+	struct
+	{
+		long long changed;
+		long long size;
+		unsigned long long number;
+	} files[2];
+} CERTIFICATE_FILES;
+
 /** @brief A slave, and its state */
 typedef struct
 {
@@ -72,11 +85,11 @@ typedef struct
 	time_t started; /*!< Last start */
 	time_t next;	/*!< Do not start before */
 	int wait;		/*!< Seconds of the last wait */
+	bool local;		/*!< Only this computer can use the port */
 	char *version;	/*!< The slave that runs: see slave_version() */
 	VALUE value;	/*!< What it is sending */
+	CERTIFICATE_FILES certificate; /*!< Files of the last certificate that it got */
 } SLAVE_PROCESS;
-
-#define CERTIFICATE_INTERVAL 5 /*!< Seconds between two looks at the files of the certificate */
 
 static const SESSION_HANDLER telnet_handler, ssh_handler, tls_handler;
 
@@ -84,6 +97,7 @@ static SLAVE_PROCESS slaves[SLAVES + MODULE_SLAVES] = {
 	{.name = "netmush-telnet", .handler = &telnet_handler, .unit = "clients", .listener = -1, .control = -1},
 	{.name = "netmush-ssh", .handler = &ssh_handler, .unit = "clients", .listener = -1, .control = -1},
 	{.name = "netmush-tls", .handler = &tls_handler, .unit = "clients", .listener = -1, .control = -1},
+	{.name = "netmush-api", .handler = &api_network_handler, .unit = "clients", .listener = -1, .control = -1},
 	{.name = "netmush-dns", .ready = dns_ready, .stopped = dns_stopped, .work = dns_waiting, .unit = "requests", .listener = -1, .control = -1},
 	{.name = "netmush-password", .ready = passwords_ready, .stopped = passwords_stopped, .work = passwords_waiting, .unit = "requests", .listener = -1, .control = -1},
 };
@@ -403,6 +417,16 @@ static void open_client(const SLAVE_PROCESS *p, int fd, const char *content)
 		return;
 	}
 
+	if (p->handler == &api_network_handler)
+	{
+		if (!api_session_open_from(fd, &address, port))
+		{
+			close(fd);
+		}
+
+		return;
+	}
+
 	SLAVE_SESSION *session = XMALLOC(sizeof(SLAVE_SESSION), "session_data");
 	DESC *d = session_open_from(fd, &address, port, p->handler, session);
 
@@ -620,19 +644,6 @@ static void save_ssh_key(const char *name __attribute__((unused)), const char *k
 	XFREE(path);
 }
 
-/** @brief What tells that the files of the certificate changed: another program renews them */
-typedef struct
-{
-	struct
-	{
-		long long changed;
-		long long size;
-		unsigned long long number;
-	} files[2];
-} CERTIFICATE_FILES;
-
-static CERTIFICATE_FILES certificate_sent; /*!< Those of the last certificate that the slave got */
-
 static CERTIFICATE_FILES certificate_files(void)
 {
 	const char *names[] = {mushconf.tls_certificate, mushconf.tls_key};
@@ -659,8 +670,6 @@ static char *certificate_setting(void)
 	const char *names[] = {mushconf.tls_certificate, mushconf.tls_key};
 	char *text = XMALLOC(MAX_VALUE + 1, "text");
 	size_t size = 0;
-
-	certificate_sent = certificate_files();
 
 	for (int i = 0; i < 2; i++)
 	{
@@ -698,6 +707,18 @@ static char *certificate_setting(void)
 	return text;
 }
 
+/** @brief Tell if the API uses TLS */
+static char *encrypted_setting(void)
+{
+	return XSTRDUP(*mushconf.tls_certificate ? "1" : "0", "setting");
+}
+
+/** @brief Address of the web server in front of the API */
+static char *proxy_setting(void)
+{
+	return XSTRDUP(mushconf.api_proxy, "setting");
+}
+
 /** @brief What the slaves can ask. To give them a new setting, add a line here and its name in messages.h */
 static const struct
 {
@@ -708,7 +729,9 @@ static const struct
 } settings[] = {
 	{VALUE_CHARSET, ~0U, true, charset_setting},
 	{VALUE_SSH_KEY, 1U << SSH_SLAVE, false, ssh_key_setting},
-	{VALUE_CERTIFICATE, 1U << TLS_SLAVE, true, certificate_setting},
+	{VALUE_CERTIFICATE, 1U << TLS_SLAVE | 1U << API_SLAVE, true, certificate_setting},
+	{VALUE_ENCRYPTED, 1U << API_SLAVE, false, encrypted_setting},
+	{VALUE_PROXY, 1U << API_SLAVE, true, proxy_setting},
 	{VALUE_STATUS, 1U << TELNET_SLAVE | 1U << TLS_SLAVE, false, describe_game},
 };
 
@@ -736,9 +759,16 @@ static void send_settings(SLAVE_PROCESS *p, const char *name)
 	{
 		if ((settings[i].readers & (1U << (p - slaves))) && (name ? !strcmp(name, settings[i].name) : settings[i].changes))
 		{
+			CERTIFICATE_FILES files = certificate_files(); /* Before they are read */
 			char *text = settings[i].setting();
 
 			found = true;
+
+			if (!strcmp(settings[i].name, VALUE_CERTIFICATE))
+			{
+				p->certificate = files;
+			}
+
 			send_value(p, settings[i].name, text);
 			erase_secret(text, strlen(text));
 			XFREE(text);
@@ -865,16 +895,16 @@ static void close_slave(SLAVE_PROCESS *p)
 }
 
 /**
- * @brief Open the port of SSH or TLS, if the configuration has one
+ * @brief Open the port of SSH, TLS or the API, if the configuration has one
  *
  * Without it, the game still has Telnet: a problem is only written in the log.
  */
-static void open_port(SLAVE_PROCESS *p, int port, const char *library)
+static void open_port(SLAVE_PROCESS *p, int port, bool local, const char *library)
 {
 	char *path = slave_path(p);
 
 	/* A restart can change the configuration */
-	if (p->listener >= 0 && p->port != port)
+	if (p->listener >= 0 && (p->port != port || p->local != local))
 	{
 		close_slave(p);
 	}
@@ -885,7 +915,7 @@ static void open_port(SLAVE_PROCESS *p, int port, const char *library)
 		{
 			log_write(LOG_ALWAYS, "NET", "PROG", "Cannot run %s: no %s. The installation makes it when %s is there.", path, p->handler->name, library);
 		}
-		else if ((p->listener = bsd_socket_create(port)) < 0 || listen(p->listener, SOMAXCONN) < 0)
+		else if ((p->listener = local ? bsd_socket_create_local(port) : bsd_socket_create(port)) < 0 || listen(p->listener, SOMAXCONN) < 0)
 		{
 			log_write(LOG_ALWAYS, "NET", "PROG", "Cannot open port %d for %s. Is another server using it?", port, p->handler->name);
 			close_slave(p);
@@ -893,6 +923,7 @@ static void open_port(SLAVE_PROCESS *p, int port, const char *library)
 		else
 		{
 			p->port = port;
+			p->local = local;
 			session_keep(p->listener, false);
 		}
 	}
@@ -1020,8 +1051,11 @@ void slave_restart(int which)
 /** @brief Start the slaves, or go on with those that a restart kept */
 void slaves_start(void)
 {
-	open_port(&slaves[SSH_SLAVE], mushconf.ssh_port, "libssh");
-	open_port(&slaves[TLS_SLAVE], mushconf.tls_port, "OpenSSL");
+	open_port(&slaves[SSH_SLAVE], mushconf.ssh_port, false, "libssh");
+	open_port(&slaves[TLS_SLAVE], mushconf.tls_port, false, "OpenSSL");
+
+	/* Without encryption, the passwords must not go through a network */
+	open_port(&slaves[API_SLAVE], mushconf.api_port, !*mushconf.tls_certificate, "OpenSSL");
 
 	for (SLAVE_PROCESS *p = slaves; p < slaves + slave_count; p++)
 	{
@@ -1096,9 +1130,12 @@ static void watch_certificate(void)
 	static CERTIFICATE_FILES last;
 	CERTIFICATE_FILES found = certificate_files();
 
-	if (slaves[TLS_SLAVE].control >= 0 && memcmp(&found, &certificate_sent, sizeof(found)) && !memcmp(&found, &last, sizeof(found)))
+	for (SLAVE_PROCESS *p = slaves + TLS_SLAVE; p <= slaves + API_SLAVE; p++)
 	{
-		send_settings(&slaves[TLS_SLAVE], VALUE_CERTIFICATE);
+		if (p->control >= 0 && memcmp(&found, &p->certificate, sizeof(found)) && !memcmp(&found, &last, sizeof(found)))
+		{
+			send_settings(p, VALUE_CERTIFICATE);
+		}
 	}
 
 	last = found;
@@ -1113,7 +1150,7 @@ void slaves_update(void)
 
 	last = second;
 
-	if (watch && second % CERTIFICATE_INTERVAL == 0 && mushconf.tls_port > 0)
+	if (watch && second % CERTIFICATE_INTERVAL == 0 && *mushconf.tls_certificate)
 	{
 		watch_certificate();
 	}
@@ -1363,7 +1400,7 @@ void slaves_save(FILE *f)
 	for (SLAVE_PROCESS *p = slaves; p < slaves + CONNECTION_SLAVES; p++)
 	{
 		putstring(f, p->version);
-		fprintf(f, "%d %d %d %d %ld\n", p->control, p->listener, p->port, p->pid, (long)p->started);
+		fprintf(f, "%d %d %d %d %ld %d\n", p->control, p->listener, p->port, p->pid, (long)p->started, p->local);
 
 		if (p->control >= 0)
 		{
@@ -1439,10 +1476,12 @@ void slaves_load(FILE *f)
 			char line[SBUF_SIZE] = "";
 
 			long started = 0;
+			int local = 0;
 
 			/* Before v4.0.0.1285, a server writes three numbers */
-			known = fgets(line, sizeof(line), f) != NULL && sscanf(line, "%d %d %d %d %ld", &p->control, &p->listener, &p->port, &p->pid, &started) >= 3;
+			known = fgets(line, sizeof(line), f) != NULL && sscanf(line, "%d %d %d %d %ld %d", &p->control, &p->listener, &p->port, &p->pid, &started, &local) >= 3;
 			p->started = (time_t)started;
+			p->local = local != 0;
 		}
 
 		p->control = kept_socket(p->control);

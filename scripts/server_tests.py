@@ -83,6 +83,8 @@ Tests:
     restartcommands  lines typed before a restart that did not run yet
     api          the agent module and its Python client, hostile requests
     requests     operations of the agent module on attributes, objects and players
+    networkrequests  the same through the public API
+    publicapi    public API: HTTP, WebSocket, limits, addresses, TLS, restarts
     mcp          the MCP server for AI assistants
     sites        permit_site, forbid_site and the other site rules
     ipv6         IPv6 on the same ports: addresses, site rules, names, limits, restart
@@ -135,6 +137,7 @@ import tempfile
 import termios
 import threading
 import time
+import traceback
 import unicodedata
 import zlib
 from concurrent.futures import ThreadPoolExecutor
@@ -3052,6 +3055,325 @@ def test_ssh_whole_lines(new_server, checks):
 
     checks.check("no text cut", not cut, str(cut[:10]))
     joe.close()
+
+
+class RawWebSocket:
+    """A client that can send anything to the port of the public API."""
+
+    def __init__(self, port, request=None, headers="", context=None, address="127.0.0.1"):
+        self.sock = socket.create_connection((address, port), TIMEOUT)
+
+        if context:
+            self.sock = context.wrap_socket(self.sock, server_hostname="first.example")
+
+        self.data = b""
+        self.sock.sendall(self.request(headers) if request is None else request)
+
+    @staticmethod
+    def request(headers="", key="dGhlIHNhbXBsZSBub25jZQ==", first="GET / HTTP/1.1", version="13", upgrade="websocket", connection="keep-alive, Upgrade"):
+        return (f"{first}\r\nHost: game\r\nUpgrade: {upgrade}\r\nConnection: {connection}\r\nSec-WebSocket-Key: {key}\r\n"
+                f"Sec-WebSocket-Version: {version}\r\n{headers}\r\n").encode()
+
+    def more(self):
+        try:
+            data = self.sock.recv(65536)
+        except ConnectionError:
+            data = b""
+
+        self.data += data
+        return bool(data)
+
+    def answer(self):
+        """The answer to the request, with the text that follows if it is refused."""
+        while b"\r\n\r\n" not in self.data:
+            if not self.more():
+                break
+
+        found, _, self.data = self.data.partition(b"\r\n\r\n")
+
+        if b" 101 " not in found[:20]:
+            while self.more():
+                pass
+
+            found += b"\r\n\r\n" + self.data
+
+        return found.decode()
+
+    @staticmethod
+    def frame(kind, data=b"", end=True, masked=True, length=None):
+        size = len(data) if length is None else length
+        first = 0x80 if masked else 0
+        header = bytes([(0x80 if end else 0) | kind])
+        header += bytes([first | size]) if size < 126 else bytes([first | 126]) + size.to_bytes(2, "big") if size < 65536 else bytes([first | 127]) + size.to_bytes(8, "big")
+        mask = b"\x12\x9a\xf3\x07"
+        return header + (mask + bytes(byte ^ mask[i % 4] for i, byte in enumerate(data)) if masked else data)
+
+    def send(self, *args, **options):
+        self.sock.sendall(self.frame(*args, **options))
+
+    def read(self):
+        """The next frame: its first byte and its content. None at the end of the connection."""
+        while True:
+            if len(self.data) >= 2:
+                size, start = self.data[1], 2
+
+                if size >= 126:
+                    start = 4 if size == 126 else 10
+                    size = int.from_bytes(self.data[2:start], "big") if len(self.data) >= start else 1 << 62
+
+                if len(self.data) >= start + size:
+                    found = self.data[0], self.data[start:start + size]
+                    self.data = self.data[start + size:]
+                    return found
+
+            if not self.more():
+                return None
+
+    def message(self):
+        """The next message, or the reason of the end, or None."""
+        text = b""
+
+        while frame := self.read():
+            if frame[0] & 0xf == 8:
+                return int.from_bytes(frame[1][:2], "big") if frame[1] else 1005
+
+            if frame[0] & 0xf < 8:
+                text += frame[1]
+
+                if frame[0] & 0x80:
+                    return json.loads(text)
+
+        return None
+
+    def close(self):
+        self.sock.close()
+
+
+def test_public_api(new_server, checks):
+    """The public API: requests of HTTP, frames of WebSocket, limits, address of the clients, TLS and restarts."""
+    server = new_server("main", start=False)
+
+    if not os.path.exists(os.path.join(server.dir, "netmush-api")) or not shutil.which("openssl"):
+        checks.check("skipped: no netmush-api, or no openssl", True)
+        return
+
+    port = server.port + API_PORT
+    url = f"ws://127.0.0.1:{port}"
+    base = read_file(server.config) + f"\ncommand_quota_max 100000\nretry_limit 3\napi_port {port}\n"
+    write_file(server.config, base)
+    server.start()
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Same12-pass")
+    checks.check("the slave", wait_for(lambda: "running" in wizard.run("think slaves(api,state)")))
+
+    # Without a certificate, this computer only
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(TIMEOUT)
+        checks.check("only 127.0.0.1", probe.connect_ex(("127.0.0.2", port)) != 0)
+
+    # HTTP
+    ask = RawWebSocket.request
+    client = RawWebSocket(port)
+    found = client.answer()
+    checks.check("handshake of RFC 6455", "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=" in found, found)
+    checks.check("hello", client.message().get("event") == "hello")
+    client.close()
+
+    for name, request, status in (("a page", b"GET / HTTP/1.1\r\nHost: x\r\n\r\n", 426), ("another version", ask(version="8"), 426), ("a short key", ask(key="abcd"), 400),
+                                  ("a wrong key", ask(key="*" * 22 + "=="), 400), ("no key", ask().replace(b"Sec-WebSocket-Key", b"X"), 400), ("POST", ask(first="POST / HTTP/1.1"), 405),
+                                  ("HTTP/1.0", ask(first="GET / HTTP/1.0"), 400), ("not HTTP", b"connect #1 potrzebie\r\n\r\n", 400), ("a byte 0", b"GET /\0" + ask()[5:], 400),
+                                  ("a long header", ask("X: " + "a" * 9000 + "\r\n"), 431), ("no upgrade", ask(connection="close"), 426)):
+        client = RawWebSocket(port, request)
+        found = client.answer()
+        checks.check(f"{name}: {status}", found.startswith(f"HTTP/1.1 {status} "), repr(found[:200]))
+        client.close()
+
+    # Some clients are slow, or leave: the game does not hear of them
+    before = wizard.run("think work [slaves(api,work)]")
+    silent = [socket.create_connection(("127.0.0.1", port), TIMEOUT) for _ in range(25)]
+    silent[0].sendall(ask()[:40])
+    checks.check("no session without a request", "work 0" in before and "work 0" in wizard.run("think work [slaves(api,work)]"), before)
+    silent[-1].settimeout(TIMEOUT)
+    checks.check("too many from one address", silent[-1].recv(1) == b"")
+    start = time.time()
+    checks.check("closed after a time", silent[0].recv(1) == b"" and time.time() - start < 15, str(time.time() - start))
+
+    for sock in silent:
+        sock.close()
+
+    def connected():
+        client = RawWebSocket(port)
+        client.answer()
+        client.message()
+        return client
+
+    # The request byte by byte, with frames right after it
+    client = RawWebSocket(port, b"")
+    ping = RawWebSocket.frame(1, b'{"id":1,"op":"ping"}')
+
+    for byte in ask() + ping:
+        client.sock.sendall(bytes([byte]))
+
+    client.answer()
+    checks.check("byte by byte", client.message().get("event") == "hello" and client.message() == {"id": 1, "ok": True})
+    client.sock.sendall(ping * 50)
+    checks.check("many at once", all(client.message() == {"id": 1, "ok": True} for _ in range(50)))
+
+    # Frames
+    client.send(1, b'{"id":', end=False)
+    client.send(9, b"are you there")
+    client.send(0, b"", end=False)
+    client.send(0, b'2,\r\n"op":"ping"}')
+    checks.check("pong between two parts", client.read() == (0x8A, b"are you there"))
+    checks.check("a message in parts, with a line end", client.message() == {"id": 2, "ok": True})
+    client.send(10, b"nobody asked")
+    client.send(1, b"")
+    client.send(1, b"hello")
+    checks.check("not JSON", client.message().get("error") == "invalid_json")
+    client.send(1, b'{"id":3,"op":"ping","x":"a\nb"}')
+    client.message()
+    client.send(1, b'{"id":4,"op":"ping"}' + b" " * (65536 - 20))
+    checks.check("the longest message", client.message() == {"id": 4, "ok": True})
+    client.send(8, (1000).to_bytes(2, "big") + b"bye")
+    checks.check("close", client.message() == 1000 and client.read() is None)
+    client.close()
+
+    for name, data, reason in (("not masked", RawWebSocket.frame(1, b"{}", masked=False), 1002), ("binary", RawWebSocket.frame(2, b"{}"), 1003), ("reserved bit", RawWebSocket.frame(0x41, b"{}"), 1002),
+                               ("unknown kind", RawWebSocket.frame(3, b"{}"), 1002), ("unknown control", RawWebSocket.frame(11), 1002), ("long ping", RawWebSocket.frame(9, b"a" * 126), 1002),
+                               ("ping in parts", RawWebSocket.frame(9, end=False), 1002), ("a part of nothing", RawWebSocket.frame(0, b"{}"), 1002),
+                               ("two messages mixed", RawWebSocket.frame(1, b"{", end=False) + RawWebSocket.frame(1, b"}"), 1002), ("not UTF-8", RawWebSocket.frame(1, b'"\xff"'), 1007),
+                               ("a byte 0", RawWebSocket.frame(1, b"{\0}"), 1007), ("too long", RawWebSocket.frame(1, b"", length=65537), 1009), ("huge", RawWebSocket.frame(1, b"", length=(1 << 64) - 1), 1009),
+                               ("too long in parts", RawWebSocket.frame(1, b"a" * 40000, end=False) + RawWebSocket.frame(0, b"a" * 40000), 1009),
+                               ("close with one byte", RawWebSocket.frame(8, b"a"), 1002), ("close with a wrong reason", RawWebSocket.frame(8, b"\x03\xed"), 1002), ("close without a reason", RawWebSocket.frame(8), 1005)):
+        client = connected()
+        client.sock.sendall(data)
+        found = client.message()
+        checks.check(f"{name}: {reason}", found == reason, str(found))
+        client.close()
+
+    # The game
+    joe = TinyMUSH(url, TIMEOUT)
+    joe.login("Joe", "Same12-pass")
+    checks.check("WHO", re.search(r"^Joe .* API ", wizard.run("WHO"), re.M) is not None, wizard.run("WHO"))
+    checks.check("a long answer", joe.command("think [iter(lnum(10),repeat(##,7000),,%r)]") == [str(n) * 7000 for n in range(10)] or len("".join(joe.command("think [repeat(x,7900)]"))) == 7900)
+    wizard.run("@pemit *Joe=Hello Joe")
+    checks.check("event", "Hello Joe" in [event.get("text") for event in joe.events(1)])
+    checks.check("a text outside of ASCII", joe.eval("caf\u00e9") == "caf\u00e9")
+    other = TinyMUSH(url, TIMEOUT)
+    answers = []
+
+    for _ in range(4):
+        try:
+            other.login("Joe", "wrong")
+        except (ApiError, OSError) as error:
+            answers.append(getattr(error, "code", "end"))
+
+    checks.check("closed after too many wrong passwords", "login_failed" in answers and answers[-1] == "end", str(answers))
+    wizard.run("@admin api_operations=no")
+
+    for op, fields in (("eval", {"text": "1"}), ("get", {"object": "me", "attribute": "A"}), ("set", {"object": "me", "attribute": "A", "value": "1"}), ("examine", {"object": "me"})):
+        try:
+            joe.request(op, **fields)
+            checks.check(f"{op} refused", False)
+        except ApiError as error:
+            checks.check(f"{op} refused", error.code == "not_allowed", error.code)
+
+    checks.check("who and commands accepted", [p["name"] for p in joe.who()] and joe.command("think x") == ["x"])
+    joe.command("QUIT")
+    checks.check("QUIT", "closed" in [event["event"] for event in joe.events(2)])
+
+    # A client that reads nothing, but asks for pongs
+    rude = connected()
+    rude.sock.setblocking(False)
+
+    try:
+        for _ in range(20000):
+            rude.sock.sendall(RawWebSocket.frame(9, b"x" * 125) * 10)
+    except OSError:
+        pass
+
+    program = slave_process(server, "netmush-api")
+    memory = int(subprocess.run(["ps", "-o", "rss=", "-p", str(program)], capture_output=True, text=True).stdout or 0)
+    checks.check("no memory for the pongs", memory < 200000, str(memory))
+    rude.close()
+
+    # A restart closes the sessions, and the port is there again
+    joe = TinyMUSH(url, TIMEOUT)
+    wizard.send("@restart")
+    wizard.read_until(b"Restart finished.")
+    checks.check("closed by a restart", "closed" in [event["event"] for event in joe.events(3)])
+    checks.check("the same slave after it", TinyMUSH(url, TIMEOUT).request("ping")["ok"] and slave_process(server, "netmush-api") == program)
+
+    # A web server in front of the API
+    write_file(server.config, base + "api_proxy 127.0.0.1\nforbid_site 10.1.2.0 255.255.255.0\n")
+    wizard.send("@restart")
+    wizard.read_until(b"Restart finished.")
+    wizard.run("think ready")
+
+    for headers, expected in (("X-Forwarded-For: 10.9.9.9, 192.0.2.7\r\n", "192.0.2.7"), ("X-Forwarded-For: 192.0.2.8\r\nx-forwarded-for: 2001:db8::5\r\n", "2001:db8::5"), ("", "127.0.0.1")):
+        client = RawWebSocket(port, None, headers)
+        client.answer()
+        client.message()
+        client.send(1, b'{"id":1,"op":"login","name":"Joe","password":"Same12-pass"}')
+        client.message()
+        found = wizard.run("think at [v(x)][get(*Joe/LASTIP)]")
+        checks.check(f"address {expected}", f"at {expected}" in found, found)
+        client.close()
+
+    client = RawWebSocket(port, None, "X-Forwarded-For: 192.0.2.7, 10.1.2.3\r\n")
+    client.answer()
+    checks.check("rules on the sites", client.message() == {"event": "closed", "reason": "refused"})
+    client.close()
+    client = RawWebSocket(port, None, "X-Forwarded-For: unknown\r\n")
+    checks.check("an address that is not one", " 400 " in client.answer())
+    client.close()
+
+    # TLS: the port is now for everybody
+    files = os.path.join(server.dir, "tls")
+    make_certificates(files, ["first.example", "second.example"])
+    used, used_key = os.path.join(server.dir, "used.crt"), os.path.join(server.dir, "used.key")
+    shutil.copy(os.path.join(files, "first.example.crt"), used)
+    shutil.copy(os.path.join(files, "first.example.key"), used_key)
+    context = ssl.create_default_context(cafile=os.path.join(files, "root.one"))
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    write_file(server.config, base + "tls_certificate used.crt\ntls_key used.key\nforbid_site 10.1.2.0 255.255.255.0\n")
+    wizard.send("@restart")
+    wizard.read_until(b"Restart finished.")
+    wizard.run("think ready")
+
+    def secure(headers="", address="127.0.0.1"):
+        try:
+            client = RawWebSocket(port, None, headers, context, address)
+            client.answer()
+            return client
+        except OSError as error:
+            return repr(error)
+
+    checks.check("TLS", wait_for(lambda: isinstance(secure(), RawWebSocket)), str(secure()))
+    client = secure("X-Forwarded-For: 10.1.2.3\r\n", "127.0.0.2")
+    checks.check("this header is ignored without api_proxy", client.message().get("event") == "hello")
+    client.send(1, b'{"id":1,"op":"login","name":"Joe","password":"Same12-pass"}')
+    checks.check("login with TLS", client.message().get("ok") is True)
+    client.send(1, json.dumps({"id": 2, "op": "command", "text": "think [repeat(y,7000)]"}).encode())
+    found = client.message()
+
+    while found.get("id") != 2:
+        found = client.message()
+
+    checks.check("a long text with TLS", found["output"] == ["y" * 7000])
+    client.send(8, (1000).to_bytes(2, "big"))
+    checks.check("close with TLS", client.message() == 1000 and client.read() is None)
+
+    try:
+        plain = RawWebSocket(port)
+        checks.check("without TLS: refused", "101" not in plain.answer())
+    except OSError:
+        checks.check("without TLS: refused", True)
+
+    shutil.copy(os.path.join(files, "second.example.key"), used_key)
+    shutil.copy(os.path.join(files, "second.example.crt"), used)
+    checks.check("renewed certificate", wait_for(lambda: "Hostname mismatch" in str(secure()), 40), str(secure()))
+    checks.check("no slave stopped", "stopped. It starts" not in all_logs(server) or "netmush-api stopped" not in all_logs(server))
 
 
 TLS_PORT = 12  # After the port of a server, as SSH_PORT
@@ -8694,10 +9016,27 @@ def test_api(new_server, checks):
     checks.check("@shutdown", wait_for(lambda: not os.path.exists(path)))
 
 
-def test_requests(new_server, checks):
+API_PORT = 14  # After the port of a server, as SSH_PORT
+
+
+def test_network_requests(new_server, checks):
+    """The same operations through the public API."""
+    test_requests(new_server, checks, network=True)
+
+
+def test_requests(new_server, checks, network=False):
     server = new_server("main", start=False)
-    write_file(server.config, read_file(server.config) + "\ncharset legacy\nmodule agent\ncommand_quota_increment 50\n")
+
+    if network and not os.path.exists(os.path.join(server.dir, "netmush-api")):
+        checks.check("skipped: no netmush-api", True)
+        return
+
+    write_file(server.config, read_file(server.config) + f"\ncharset legacy\nmodule agent\ncommand_quota_increment 50\napi_port {server.port + API_PORT if network else 0}\n")
     path = server.start_api()
+
+    if network:
+        path = f"ws://127.0.0.1:{server.port + API_PORT}"
+
     players(server, "Joe", "Ann")
     wizard, joe, ann = (TinyMUSH(path, TIMEOUT) for _ in range(3))
 
@@ -8791,7 +9130,7 @@ def test_requests(new_server, checks):
     checks.check("who", set(names) >= {"Joe", "Ann", "Wizard"} and names["Ann"]["doing"] == "Testing" and names["Ann"]["player"] == ann_number and
                  not {"host", "via", "location", "hidden"} & set(names["Ann"]), str(names))
     names = {p["name"]: p for p in wizard.who()}
-    checks.check("who by a wizard", names["Joe"]["location"] == "#0" and names["Joe"]["host"] == "local" and names["Joe"]["via"] == "Agent", str(names))
+    checks.check("who by a wizard", names["Joe"]["location"] == "#0" and (names["Joe"]["via"] == "API" if network else names["Joe"]["host"] == "local" and names["Joe"]["via"] == "Agent"), str(names))
     wizard.command("@set me=dark")
     checks.check("hidden player", "Wizard" not in {p["name"] for p in joe.who()} and "Wizard" in {p["name"] for p in wizard.who()})
 
@@ -12050,6 +12389,8 @@ TESTS = {
     "program": test_program,
     "api": test_api,
     "requests": test_requests,
+    "networkrequests": test_network_requests,
+    "publicapi": test_public_api,
     "mcp": test_mcp,
     "sites": test_sites,
     "ipv6": test_ipv6,
@@ -12090,7 +12431,8 @@ def run_test(name, test, game, workdir, port):
     try:
         test(new_server, checks)
     except Exception as error:  # pylint: disable=broad-except
-        checks.failed.append(f"{type(error).__name__}: {error}")
+        lines = [frame.lineno for frame in traceback.extract_tb(error.__traceback__) if frame.filename == __file__]
+        checks.failed.append(f"{type(error).__name__}: {error} (lines {', '.join(map(str, lines[1:]))})")
     finally:
         for server in servers:
             server.kill()

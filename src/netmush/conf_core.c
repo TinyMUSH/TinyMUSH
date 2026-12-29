@@ -43,6 +43,9 @@ void cf_init(void)
 	mushconf.port = 6250;
 	mushconf.ssh_port = 0;
 	mushconf.tls_port = 0;
+	mushconf.api_port = 0;
+	mushconf.api_proxy = XSTRDUP("", "mushconf.api_proxy");
+	mushconf.api_operations = 1;
 	mushconf.tls_certificate = XSTRDUP("", "mushconf.tls_certificate");
 	mushconf.tls_key = XSTRDUP("", "mushconf.tls_key");
 	mushconf.ipv6 = 0;

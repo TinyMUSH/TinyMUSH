@@ -54,7 +54,7 @@ There is no native version for Windows. Install [WSL2](https://learn.microsoft.c
 
 - `libssh`, 0.10 or newer, is only needed for [SSH](#ssh). Without it, the players use Telnet.
 - `libsqlite3`, 3.37 or newer, is only needed for [SQL](#sql). macOS already has it.
-- OpenSSL, 3.0 or newer, is only needed for [Telnet with TLS](#telnet-with-tls). On macOS: `brew install openssl`.
+- OpenSSL, 3.0 or newer, is only needed for [Telnet with TLS](#telnet-with-tls) and the [public API](#public-api). On macOS: `brew install openssl`.
 - `zlib` is only needed to compress the text sent to the Telnet clients (MCCP2). macOS already has it.
 - The library of PostgreSQL or of MariaDB is only needed for [SQL with a server](#sql-with-a-server).
 - `ccache` makes the next builds faster. It is used if it is installed.
@@ -96,7 +96,7 @@ sudo cmake --install build-system
 
 | Directory | Content |
 |---|---|
-| `/usr/local/bin` | `netmush`, the [programs that it starts](#check-that-it-runs) (`netmush-telnet`, `netmush-ssh`, `netmush-tls`, `netmush-dns`, `netmush-password`) and `tinymush-create` |
+| `/usr/local/bin` | `netmush`, the [programs that it starts](#check-that-it-runs) (`netmush-telnet`, `netmush-ssh`, `netmush-tls`, `netmush-api`, `netmush-dns`, `netmush-password`) and `tinymush-create` |
 | `/usr/local/lib/tinymush/modules` | Modules. Some systems have another name for `lib`, such as `lib64` |
 | `/usr/local/share/tinymush` | Texts, templates of the configuration, converters, ports for the firewall UFW |
 | `/usr/local/lib/systemd/system` | The service `tinymush@.service` |
@@ -158,7 +158,7 @@ Add options to the first `cmake` command, for example `-DTINYMUSH_USE_LTO=OFF`.
 | `USE_LMDB` | `ON` | Keep the database in LMDB |
 | `USE_GDBM` | `OFF` | Keep the database in GDBM. Set `USE_LMDB` to `OFF` too |
 | `USE_SSH` | `ON` | Build `netmush-ssh`, if `libssh` is there |
-| `USE_TLS` | `ON` | Build `netmush-tls`, if OpenSSL is there |
+| `USE_TLS` | `ON` | Build `netmush-tls` and `netmush-api`, if OpenSSL is there |
 | `USE_SQLITE` | `ON` | Build `netmush-sqlite`, if SQLite is there |
 | `USE_PGSQL` | `ON` | Build `netmush-pgsql`, if the library of PostgreSQL is there |
 | `USE_MYSQL` | `ON` | Build `netmush-mysql`, if the library of MariaDB is there |
@@ -251,13 +251,14 @@ sudo systemctl enable --now tinymush
 
 ### Open the Firewall
 
-The players come from the internet only if your firewall accepts the ports of the game. For UFW, the firewall of Ubuntu and Debian, `game/ufw/tinymush` describes them (`/usr/local/share/tinymush/ufw/tinymush` in a system installation). If your ports are not 6250, 6222 and 6223, change them in the copy:
+The players come from the internet only if your firewall accepts the ports of the game. For UFW, the firewall of Ubuntu and Debian, `game/ufw/tinymush` describes them (`/usr/local/share/tinymush/ufw/tinymush` in a system installation). If your ports are not 6250, 6222, 6223 and 6224, change them in the copy:
 
 ```bash
 sudo cp game/ufw/tinymush /etc/ufw/applications.d/
 sudo ufw allow TinyMUSH           # Telnet
 sudo ufw allow "TinyMUSH SSH"     # only with ssh_port
 sudo ufw allow "TinyMUSH TLS"     # only with tls_port
+sudo ufw allow "TinyMUSH API"     # only with api_port and a certificate
 sudo ufw status
 ```
 
@@ -281,6 +282,7 @@ tail -f game/logs/netmush.log
 | `netmush-telnet` | Connections of the players |
 | `netmush-ssh` | The same with [SSH](#ssh), if the game accepts it |
 | `netmush-tls` | Telnet [with TLS](#telnet-with-tls), if the game accepts it |
+| `netmush-api` | [Public API](#public-api) for programs and web pages, if the game accepts it |
 | `netmush-dns` | Finds the names of the hosts of the players |
 | `netmush-password` | Hashes the passwords, which takes time on purpose |
 
@@ -353,6 +355,10 @@ install -o tinymush -m 600 "$RENEWED_LINEAGE/fullchain.pem" "$RENEWED_LINEAGE/pr
 - A certificate that you make yourself also encrypts, but the clients warn the players, or refuse it.
 - To try it: `openssl s_client -connect your.game.address:6223`.
 - The texts are not compressed on this port: the size of a compressed text can tell what is in it.
+
+## Public API
+
+Programs and web pages can use the game from other computers, with WebSocket. It is off by default. [docs/API.md](docs/API.md) explains how to start it, and describes its messages.
 
 ## SQL
 
@@ -542,6 +548,7 @@ TinyMUSH/
 │   ├── systemd/           systemd service templates
 │   └── ufw/               Ports of the game, for the firewall UFW
 ├── docs/
+│   ├── API.md             API for programs and web pages
 │   ├── FAQ.md             Questions of game administrators
 │   ├── CONVERTING.md      Conversion from TinyMUX and TinyMUSH 2.2
 │   ├── Code/              Development documentation
@@ -558,6 +565,7 @@ game/
 ├── netmush-telnet          Connections of the players: the server starts it
 ├── netmush-ssh             The same for SSH, if libssh was there
 ├── netmush-tls             The same for Telnet with TLS, if OpenSSL was there
+├── netmush-api             Public API, if OpenSSL was there
 ├── netmush-dns             Names of the hosts: the server starts it
 ├── netmush-password        Hashes of the passwords: the server starts it
 ├── netmush-sqlite          SQL database, if SQLite was there: the module sql starts it
