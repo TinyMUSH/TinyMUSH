@@ -68,6 +68,10 @@
 #define VALUE_CERTIFICATE "certificate" /*!< Certificate of the server for TLS, those that signed it, and its private key: PEM. Empty: the game cannot read them. It sends them again when they change */
 #define VALUE_STATUS "status"		 /*!< Public description of the game, as MSSP writes it: for each value, the byte 1, its name, the byte 2, its text */
 
+/* Values for netmush-api. Its clients send a request in JSON in the place of a line: see net_api.c */
+#define VALUE_ENCRYPTED "encrypted" /*!< "1": wait for VALUE_CERTIFICATE, and only accept TLS */
+#define VALUE_PROXY "proxy"			/*!< Address of a web server that gives the ones of its clients, or empty */
+
 /* Values for netmush-dns */
 #define VALUE_ADDRESS "address" /*!< To the slave: find the name of this address */
 #define VALUE_HOST "host"		/*!< To the game: the name, empty if there is none */

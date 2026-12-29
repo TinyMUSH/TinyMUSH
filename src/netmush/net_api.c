@@ -1,16 +1,15 @@
 /**
- * @file api.c
+ * @file net_api.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Lets local programs use the game without Telnet
+ * @brief Sessions of the programs that use the game without Telnet
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
- * The module listens on a Unix socket that only the account of the server can
- * open. Requests, responses and events are JSON objects, one by line. See
- * README.md for the protocol.
+ * Requests, responses and events are JSON objects, one by line. The module agent opens these sessions for the
+ * programs of this computer. See its README.md for the protocol.
  */
 
 #include "config.h"
@@ -21,44 +20,20 @@
 #include "externs.h"
 #include "prototypes.h"
 
-#include "api_json.h"
-#include "api_requests.h"
+#include "net_api_json.h"
+#include "net_api_requests.h"
 
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <sys/stat.h>
-#include <sys/un.h>
 #include <unistd.h>
 
 #define API_PROTOCOL 1                        /*!< Changes if old clients would fail */
-#define API_SOCKET_END ".sock"                /*!< End of the name of the socket */
 #define API_LINE_MAX (4 * LBUF_SIZE)          /*!< Longest request */
 #define API_ID_MAX 64                         /*!< Longest id */
 #define API_INPUT_MAX (1024 * 1024)           /*!< Requests that wait for the previous ones */
 #define API_OUTPUT_MAX (1024 * 1024)          /*!< Longest output of a command */
 #define API_EVENT_MAX (2 * LBUF_SIZE)         /*!< Longest line in an event */
-
-MODVER mod_api_version = {
-    .version = "1.0.0.0",
-    .author = "TinyMUSH development team",
-    .email = "tinymush@googlegroups.com",
-    .url = "https://github.com/TinyMUSH/",
-    .description = "API for local programs",
-    .copyright = "Copyright (C) 1989-2025 TinyMUSH development team",
-};
-
-struct mod_api_confstorage
-{
-    char *socket;     /*!< Path of the socket, from the game directory */
-    int max_sessions; /*!< Sessions open at the same time */
-} mod_api_config;
-
-CONF mod_api_conftable[] = {
-    {(char *)"api_socket", cf_string, CA_STATIC, CA_GOD, (int *)&mod_api_config.socket, MBUF_SIZE},
-    {(char *)"api_max_sessions", cf_int, CA_GOD, CA_WIZARD, &mod_api_config.max_sessions, 0},
-    {NULL, NULL, 0, 0, NULL, 0}};
 
 typedef enum api_wait
 {
@@ -83,10 +58,6 @@ typedef struct api_session
     bool truncated;          /*!< The command has too much output */
     bool logged_in;          /*!< To notice a logout */
 } API_SESSION;
-
-static int listener = -1;
-static char *listener_path = NULL;
-static int sessions = 0;
 
 /* ---------------------------------------------------------------------------
  * Messages to the client
@@ -365,7 +336,14 @@ static void _api_request(DESC *d, API_SESSION *s, const char *line, size_t len)
         }
         else if ((operation = api_find_operation(op->value)) != NULL)
         {
-            _api_operation(d, s, operation, &request);
+            if (d->handler == &api_network_handler && !mushconf.api_operations && strcmp(op->value, "who"))
+            {
+                _api_error(d, s->id, "not_allowed", "This game only accepts it from its own computer.");
+            }
+            else
+            {
+                _api_operation(d, s, operation, &request);
+            }
         }
         else
         {
@@ -612,10 +590,9 @@ static void _api_closed(DESC *d, int reason)
     json_free(&s->request);
     XFREE(s);
     d->session_data = NULL;
-    sessions--;
 }
 
-static const SESSION_HANDLER api_handler = {
+const SESSION_HANDLER api_handler = {
     .name = "API",
     .input = _api_input,
     .output = _api_output,
@@ -626,38 +603,24 @@ static const SESSION_HANDLER api_handler = {
     .closed = _api_closed,
 };
 
-/** @brief A program connects to the socket */
-static void _api_accept(int fd, void *data)
+/* The slave netmush-api carries them: it gives the messages of its clients as lines */
+const SESSION_HANDLER api_network_handler = {
+    .name = "API",
+    .input = _api_input,
+    .output = _api_output,
+    .command_begin = _api_command_begin,
+    .command = _api_run,
+    .command_end = _api_command_end,
+    .flush = _api_flush,
+    .closed = _api_closed,
+};
+
+/** @brief First message of a session */
+static void _api_greet(DESC *d)
 {
-    static const char busy[] = "{\"event\":\"closed\",\"reason\":\"full\"}\n";
-    int client = accept(fd, NULL, NULL);
-    API_SESSION *s = NULL;
-    DESC *d = NULL;
     TEXT message = {0};
     char protocol[32];
 
-    if (client < 0)
-    {
-        return;
-    }
-
-    s = XMALLOC(sizeof(API_SESSION), "s");
-
-    if (sessions >= mod_api_config.max_sessions || (d = session_open(client, "api", &api_handler, s)) == NULL)
-    {
-        log_write(LOG_NET, "API", "FULL", "Session refused, %d already open", sessions);
-        XFREE(s);
-
-        if (send(client, busy, sizeof(busy) - 1, MSG_DONTWAIT) < 0)
-        {
-            log_perror("API", "FAIL", NULL, "send");
-        }
-
-        close(client);
-        return;
-    }
-
-    sessions++;
     snprintf(protocol, sizeof(protocol), "%d", API_PROTOCOL);
     text_puts(&message, "\"event\":\"hello\",\"protocol\":");
     text_puts(&message, protocol);
@@ -666,82 +629,55 @@ static void _api_accept(int fd, void *data)
     _api_send(d, &message);
 }
 
-/* ---------------------------------------------------------------------------
- * Start and stop
+/**
+ * @brief Open a session for a program, and greet it
+ *
+ * @param fd      Its connection: one JSON object by line, both ways
+ * @param addr    Address to show in WHO
+ * @param handler api_handler, or a copy with another name or with more to do when the session closes
+ * @return false if the game is full. The connection stays open
  */
-
-void mod_api_init(void)
+bool api_session_open(int fd, const char *addr, const SESSION_HANDLER *handler)
 {
-    mod_api_config.socket = XSTRDUP("netmush.sock", "mod_api_config.socket");
-    mod_api_config.max_sessions = 16;
+    API_SESSION *s = XMALLOC(sizeof(API_SESSION), "s");
+    DESC *d = session_open(fd, addr, handler, s);
+
+    if (!d)
+    {
+        XFREE(s);
+        return false;
+    }
+
+    _api_greet(d);
+    return true;
 }
 
-/** @brief Called when the game is loaded, also after a restart */
-void mod_api_cleanup_startup(void)
+/**
+ * @brief Open a session for a client of the network: the rules on the sites apply to it
+ *
+ * @param fd      Its connection to netmush-api
+ * @param address Its address
+ * @param port    Its port, for the log
+ * @return false if the client is refused. The connection stays open
+ */
+bool api_session_open_from(int fd, const struct in6_addr *address, unsigned int port)
 {
-    struct sockaddr_un address;
-    mode_t mask = 0;
-    int fd = -1, bound = -1;
-    char *path = (mod_api_config.socket[0] == '/') ? XSTRDUP(mod_api_config.socket, "path") : XASPRINTF("path", "%s/%s", mushconf.game_home, mod_api_config.socket);
+    static const char refused[] = "{\"event\":\"closed\",\"reason\":\"refused\"}\n";
+    API_SESSION *s = XMALLOC(sizeof(API_SESSION), "s");
+    DESC *d = session_open_from(fd, address, port, &api_network_handler, s);
 
-    size_t len = strlen(path), end = sizeof(API_SOCKET_END) - 1;
-
-    memset(&address, 0, sizeof(address));
-    address.sun_family = AF_UNIX;
-
-    /* The name must end this way because the file is removed below: a mistake must not cost the database */
-    if (len >= sizeof(address.sun_path) || len <= end || strcmp(path + len - end, API_SOCKET_END))
+    if (!d)
     {
-        log_write(LOG_ALWAYS, "API", "FAIL", "api_socket must end with " API_SOCKET_END " and have at most %d characters: %s", (int)sizeof(address.sun_path) - 1, path);
-        XFREE(path);
-        return;
-    }
+        XFREE(s);
 
-    memcpy(address.sun_path, path, len + 1);
-
-    /* Left by a server that did not stop normally */
-    unlink(path);
-
-    if ((fd = socket(AF_UNIX, SOCK_STREAM, 0)) >= 0)
-    {
-        /* Nobody else can open it, not even for an instant */
-        mask = umask(0177);
-        bound = bind(fd, (struct sockaddr *)&address, sizeof(address));
-        umask(mask);
-    }
-
-    if (bound < 0 || listen(fd, 5) < 0 || !fd_watch_add(fd, _api_accept, NULL))
-    {
-        log_perror("API", "FAIL", path, "Cannot open the socket");
-
-        if (bound == 0)
+        if (write(fd, refused, sizeof(refused) - 1) < 0)
         {
-            unlink(path);
+            log_perror("NET", "FAIL", NULL, "write");
         }
 
-        if (fd >= 0)
-        {
-            close(fd);
-        }
-
-        XFREE(path);
-        return;
+        return false;
     }
 
-    listener = fd;
-    listener_path = path;
-    log_write(LOG_STARTUP, "API", "INIT", "Listening on %s", path);
-}
-
-/** @brief Called when the server stops or restarts */
-void mod_api_shutdown(void)
-{
-    if (listener >= 0)
-    {
-        fd_watch_remove(listener);
-        close(listener);
-        unlink(listener_path);
-        XFREE(listener_path);
-        listener = -1;
-    }
+    _api_greet(d);
+    return true;
 }

@@ -1,8 +1,8 @@
 /**
  * @file tls.c
- * @brief TLS between a client and netmush-tls, with OpenSSL
+ * @brief TLS between a client and netmush-tls, or netmush-api, with OpenSSL
  *
- * telnet.c does the rest: once decrypted, the bytes are those of any Telnet client.
+ * telnet.c or api.c does the rest: once decrypted, the bytes are those of any other client.
  * The game reads the certificate and its key, and sends them again when their files change.
  */
 

@@ -75,6 +75,7 @@ In the game, `help` describes the commands and functions, and `wizhelp` those of
 |----------|---------|
 | [INSTALL.md](INSTALL.md) | Installation, configuration, backups, upgrades |
 | [docs/FAQ.md](docs/FAQ.md) | Lost password, log files, guests, marker flags and other questions |
+| [docs/API.md](docs/API.md) | The API for programs and web pages |
 | [docs/CONVERTING.md](docs/CONVERTING.md) | Conversion of a TinyMUX or TinyMUSH 2.2 database |
 | [docker/README.md](docker/README.md) | The game in a container |
 | [SECURITY.md](SECURITY.md) | How to protect a game, and to report a vulnerability |
@@ -92,7 +93,7 @@ In the game, `help` describes the commands and functions, and `wizhelp` those of
 | [Flatfile Format](docs/Code/FLATFILE_FORMAT.md) | What a flatfile contains |
 | [Source code documentation](https://tinymush.github.io/TinyMUSH/) | Made by Doxygen from the source code |
 
-**Modules:** [mail](src/modules/mail/) and [comsys](src/modules/comsys/) (channels) are loaded by default. [api](src/modules/api/README.md) is compiled, but not loaded. [skeleton](src/modules/skeleton/README.md) is an example to copy.
+**Modules:** [mail](src/modules/mail/) and [comsys](src/modules/comsys/) (channels) are loaded by default. [agent](src/modules/agent/README.md), for AI agents and local programs, is compiled, but not loaded. [skeleton](src/modules/skeleton/README.md) is an example to copy.
 
 ## Project History
 

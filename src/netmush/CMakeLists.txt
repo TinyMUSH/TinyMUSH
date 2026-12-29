@@ -22,6 +22,7 @@ set(NETMUSH_SOURCES
     core_object_lists.c core_sha256.c core_signals.c core_strings.c core_text_cache.c core_timer.c core_version.c
     core_wildcard.c
     conf_core.c conf_directives.c conf_file.c conf_modules.c conf_nametabs.c
+    net_api.c net_api_json.c net_api_json.h net_api_requests.c net_api_requests.h
     net_connection.c net_descriptors.c net_dns.c net_guests.c net_io.c net_login.c net_passwords.c
     net_loop.c net_output.c net_slaves.c net_session.c net_address.c net_site.c net_socket.c net_who.c
     ansi_color.c ansi_mushcode.c ansi_parse.c ansi_sequence.c ansi_terminal.c

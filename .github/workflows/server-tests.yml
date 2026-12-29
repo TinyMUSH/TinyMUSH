@@ -2,7 +2,7 @@ name: Server Tests
 
 # What the regression configs cannot check: malformed input, passwords, closed
 # connections, shutdown, --load-flatfile... Then all the regression configs again,
-# through the api module: regression-telnet.yml runs them through Telnet, each week.
+# through the agent module: regression-telnet.yml runs them through Telnet, each week.
 # Everything runs on three builds, named "<build> (<database>)":
 #   AddressSanitizer (LMDB)  finds memory errors, with the default database
 #   Release (LMDB)           optimized, like a server in production

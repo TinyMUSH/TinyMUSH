@@ -22,6 +22,8 @@ services:
       - 6250:6250
       # SSH, if ssh_port is 6222 in netmush.conf
       #- 6222:6222
+      # Public API, if api_port is 6224 in netmush.conf, with a certificate
+      #- 6224:6224
 
     volumes:
       - ./data/db:/app/game/db

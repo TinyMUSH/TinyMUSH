@@ -1,0 +1,733 @@
+/**
+ * @file api.c
+ * @author TinyMUSH development team (https://github.com/TinyMUSH)
+ * @brief netmush-api: the public API, by WebSocket, for programs and web pages
+ * @version 4.0
+ *
+ * It carries JSON texts between a client and net_api.c, and does not read them: one message of
+ * WebSocket is one line for the game. See docs/API.md. The protocols are those of RFC 9112 (HTTP) and
+ * RFC 6455 (WebSocket). tls.c encrypts, if the game has a certificate.
+ *
+ * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ *            You may distribute under the terms the Artistic License,
+ *            as specified in the COPYING file.
+ *
+ */
+
+#include "connection.h"
+#include "messages.h"
+#include "tls.h"
+
+#include <arpa/inet.h>
+#include <errno.h>
+#include <netinet/in.h>
+#include <openssl/evp.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/socket.h>
+
+#define MAX_REQUEST 8192	   /*!< Longest request of HTTP, with its headers */
+#define MAX_TEXT 65536		   /*!< Longest message of a client: the longest request of the game */
+#define MAX_CONTROL 125		   /*!< Longest ping, pong or close: a rule of the protocol */
+#define MAX_PONGS 4096		   /*!< No more answers to pings when these bytes wait for a client */
+#define HANDSHAKE_KEY 24	   /*!< Length of the key of a client: 16 bytes in base64 */
+#define HANDSHAKE_SHA 20	   /*!< Size of a SHA-1 */
+#define HANDSHAKE_ID "258EAFA5-E914-47DA-95CA-C5AB0DC85B11" /*!< From RFC 6455 */
+
+/* First byte of a frame */
+#define FRAME_END 0x80 /*!< Last frame of its message */
+#define FRAME_RESERVED 0x70
+#define FRAME_MORE 0x0
+#define FRAME_TEXT 0x1
+#define FRAME_BINARY 0x2
+#define FRAME_CLOSE 0x8
+#define FRAME_PING 0x9
+#define FRAME_PONG 0xA
+#define FRAME_CONTROL 0x8 /*!< Those that are not a part of a message */
+
+/* Second byte */
+#define FRAME_MASKED 0x80
+#define LENGTH_16 126
+#define LENGTH_64 127
+
+/** Why a connection ends */
+enum
+{
+	CLOSE_NORMAL = 1000,
+	CLOSE_PROTOCOL = 1002,
+	CLOSE_KIND = 1003,
+	CLOSE_NOTHING = 1005, /*!< The client gives no reason. Never sent */
+	CLOSE_TEXT = 1007,
+	CLOSE_LENGTH = 1009
+};
+
+/** @brief State of a client */
+typedef struct
+{
+	bool open;				  /*!< The request of HTTP is accepted: only frames now */
+	bool ended;				  /*!< Ignore what comes now */
+	bool closing;			  /*!< The last frame is sent */
+	bool sending;			  /*!< The message for the client goes on */
+	char *request;			  /*!< Request of HTTP that is not complete, or NULL */
+	size_t request_size;
+	unsigned char header[14]; /*!< Of a frame */
+	size_t header_size;
+	uint64_t left;			  /*!< Bytes to read in this frame */
+	size_t masked;			  /*!< Bytes read in it */
+	char control[MAX_CONTROL];
+	size_t control_size;
+	bool receiving;			  /*!< The message of the client goes on */
+	char *text;				  /*!< This message, or NULL */
+	size_t text_size;
+	size_t text_room;
+} STATE;
+
+static bool encryption_known = false, encrypted = false, certificate_seen = false, proxy_known = false;
+static bool has_proxy = false;
+static struct in6_addr proxy; /*!< Web server that gives the address of its clients */
+
+/* ---------------------------------------------------------------------------
+ * Frames
+ */
+
+static void send_frame(CLIENT *c, int first, const char *data, size_t size)
+{
+	unsigned char header[10] = {(unsigned char)first};
+	size_t length = 2;
+
+	if (size < LENGTH_16)
+	{
+		header[1] = (unsigned char)size;
+	}
+	else
+	{
+		length += (size <= UINT16_MAX) ? sizeof(uint16_t) : sizeof(uint64_t);
+		header[1] = (size <= UINT16_MAX) ? LENGTH_16 : LENGTH_64;
+
+		for (size_t i = length, rest = size; i > 2; rest >>= 8)
+		{
+			header[--i] = (unsigned char)(rest & 0xFF);
+		}
+	}
+
+	send_client(c, (const char *)header, length);
+	send_client(c, data, size);
+}
+
+static void send_close(CLIENT *c, int reason)
+{
+	const char data[2] = {(char)(reason >> 8), (char)(reason & 0xFF)};
+	STATE *s = (STATE *)c->state;
+
+	if (!s->closing)
+	{
+		send_frame(c, FRAME_END | FRAME_CLOSE, data, (reason == CLOSE_NOTHING) ? 0 : sizeof(data));
+		s->closing = true;
+	}
+}
+
+/** @brief End the connection, and tell why */
+static void end_with(CLIENT *c, int reason)
+{
+	send_close(c, reason);
+	((STATE *)c->state)->ended = true;
+	end_client(c);
+}
+
+static void forget_text(STATE *s)
+{
+	free(s->text);
+	s->text = NULL;
+	s->text_size = s->text_room = 0;
+}
+
+/** @brief Tell if the header of a frame is complete */
+static bool has_header(const STATE *s)
+{
+	size_t length = 2 + 4;
+
+	if (s->header_size >= 2)
+	{
+		int size = s->header[1] & ~FRAME_MASKED;
+
+		length += (size == LENGTH_16) ? sizeof(uint16_t) : (size == LENGTH_64) ? sizeof(uint64_t) : 0;
+	}
+
+	return s->header_size == length;
+}
+
+/** @brief Check the header of a frame. Returns 0, or the reason to end the connection */
+static int read_header(STATE *s)
+{
+	int kind = s->header[0] & 0xF, size = s->header[1] & ~FRAME_MASKED;
+	size_t end = 2 + ((size == LENGTH_16) ? sizeof(uint16_t) : (size == LENGTH_64) ? sizeof(uint64_t) : 0);
+
+	s->left = (uint64_t)size;
+	s->masked = 0;
+
+	for (size_t i = 2; i < end; i++)
+	{
+		s->left = (i == 2) ? s->header[i] : s->left << 8 | s->header[i];
+	}
+
+	if (s->header[0] & FRAME_RESERVED)
+	{
+		return CLOSE_PROTOCOL;
+	}
+
+	if (kind & FRAME_CONTROL)
+	{
+		s->control_size = 0;
+		return (kind > FRAME_PONG || !(s->header[0] & FRAME_END) || s->left > MAX_CONTROL) ? CLOSE_PROTOCOL : 0;
+	}
+
+	if (kind == FRAME_BINARY)
+	{
+		return CLOSE_KIND;
+	}
+
+	/* The first frame of a message has its kind, the next ones do not */
+	if (kind > FRAME_BINARY || (kind == FRAME_MORE) != s->receiving)
+	{
+		return CLOSE_PROTOCOL;
+	}
+
+	s->receiving = true;
+	return (s->left > MAX_TEXT - s->text_size) ? CLOSE_LENGTH : 0;
+}
+
+/** @brief Use a part of the content of a frame */
+static void read_content(STATE *s, const char *data, size_t size)
+{
+	const unsigned char *mask = s->header + s->header_size - 4;
+	bool is_control = (s->header[0] & FRAME_CONTROL) != 0;
+	char *to = s->control + s->control_size;
+
+	if (!is_control)
+	{
+		if (s->text_room < s->text_size + size + 1)
+		{
+			size_t room = s->text_room ? s->text_room : 256;
+
+			while (room < s->text_size + size + 1)
+			{
+				room *= 2;
+			}
+
+			char *larger = allocate(room);
+
+			if (s->text_size)
+			{
+				memcpy(larger, s->text, s->text_size);
+			}
+
+			free(s->text);
+			s->text = larger;
+			s->text_room = room;
+		}
+
+		to = s->text + s->text_size;
+	}
+
+	for (size_t i = 0; i < size; i++)
+	{
+		to[i] = (char)((unsigned char)data[i] ^ mask[(s->masked + i) % 4]);
+	}
+
+	s->masked += size;
+	s->left -= size;
+	*(is_control ? &s->control_size : &s->text_size) += size;
+}
+
+/** @brief Give a message to the game, as a line. Returns 0, or the reason to end the connection */
+static int use_text_message(CLIENT *c, STATE *s)
+{
+	size_t size = s->text_size;
+	char *text = s->text;
+
+	s->receiving = false;
+
+	if (!size)
+	{
+		return 0;
+	}
+
+	text[size] = '\0';
+
+	/* JSON never has this byte. Between its parts, a line end is a space. Inside of a text, it is not allowed */
+	if (strlen(text) != size || !is_utf8(text))
+	{
+		return CLOSE_TEXT;
+	}
+
+	for (char *at = text; (at = strpbrk(at, "\r\n")) != NULL;)
+	{
+		*at = ' ';
+	}
+
+	send_text_line(c, *text, text + 1);
+	forget_text(s);
+	return 0;
+}
+
+/** @brief Tell if a client can give this reason to end the connection */
+static bool is_reason(int reason)
+{
+	return (reason >= 1000 && reason <= 1014 && reason != 1004 && reason != CLOSE_NOTHING && reason != 1006) || (reason >= 3000 && reason <= 4999);
+}
+
+/** @brief Use a complete frame. Returns 0, or the reason to end the connection */
+static int use_frame(CLIENT *c, STATE *s)
+{
+	const char *waiting = NULL;
+	int reason = CLOSE_NOTHING;
+
+	switch (s->header[0] & 0xF)
+	{
+	case FRAME_CLOSE:
+		if (s->control_size)
+		{
+			reason = (s->control_size < 2) ? 0 : (unsigned char)s->control[0] << 8 | (unsigned char)s->control[1];
+			reason = is_reason(reason) ? reason : CLOSE_PROTOCOL;
+		}
+
+		return reason;
+
+	case FRAME_PING:
+		/* A client that sends them and reads nothing must not fill the memory */
+		if (client_waiting(c, &waiting) < MAX_PONGS)
+		{
+			send_frame(c, FRAME_END | FRAME_PONG, s->control, s->control_size);
+		}
+
+		return 0;
+
+	case FRAME_PONG:
+		return 0;
+
+	default:
+		return (s->header[0] & FRAME_END) ? use_text_message(c, s) : 0;
+	}
+}
+
+static void read_frames(CLIENT *c, STATE *s, const char *data, size_t size)
+{
+	int reason = 0;
+
+	while (!s->ended && size)
+	{
+		if (!has_header(s))
+		{
+			s->header[s->header_size++] = (unsigned char)*data++;
+			size--;
+
+			if (s->header_size == 2 && !(s->header[1] & FRAME_MASKED))
+			{
+				reason = CLOSE_PROTOCOL; /* Without a mask, the rest of the header may never come */
+			}
+			else if (has_header(s))
+			{
+				reason = read_header(s);
+			}
+		}
+		else if (s->left)
+		{
+			size_t part = (s->left < size) ? (size_t)s->left : size;
+
+			read_content(s, data, part);
+			data += part;
+			size -= part;
+		}
+
+		if (!reason && has_header(s) && !s->left)
+		{
+			reason = use_frame(c, s);
+			s->header_size = 0;
+		}
+
+		if (reason)
+		{
+			end_with(c, reason);
+		}
+	}
+}
+
+/* ---------------------------------------------------------------------------
+ * Request of HTTP that starts the connection
+ */
+
+/** @brief Refuse a request, and close the connection */
+static void refuse(CLIENT *c, const char *status, const char *headers, const char *text)
+{
+	char answer[512];
+	int size = snprintf(answer, sizeof(answer),
+						"HTTP/1.1 %s\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: %zu\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n%s\r\n%s", status,
+						strlen(text), headers, text);
+
+	send_client(c, answer, (size_t)size);
+	((STATE *)c->state)->ended = true;
+	end_client(c);
+}
+
+/** @brief Value of a header: the last one with this name, without its spaces, or NULL. Changes nothing */
+static char *find_header(char *lines, const char *name)
+{
+	size_t length = strlen(name);
+	char *found = NULL;
+
+	for (char *line = lines; line; line = strchr(line, '\n'))
+	{
+		line += *line == '\n';
+
+		if (!strncasecmp(line, name, length) && line[length] == ':')
+		{
+			found = line + length + 1;
+		}
+	}
+
+	if (!found)
+	{
+		return NULL;
+	}
+
+	found += strspn(found, " \t");
+
+	size_t size = strcspn(found, "\r\n");
+
+	while (size && strchr(" \t", found[size - 1]))
+	{
+		size--;
+	}
+
+	char *value = allocate(size + 1);
+
+	memcpy(value, found, size);
+	return value;
+}
+
+/** @brief Tell if a list, with commas, has a word */
+static bool list_has(const char *list, const char *word)
+{
+	while (list && *list)
+	{
+		list += strspn(list, ", \t");
+
+		size_t size = strcspn(list, ", \t");
+
+		if (size == strlen(word) && !strncasecmp(list, word, size))
+		{
+			return true;
+		}
+
+		list += size;
+	}
+
+	return false;
+}
+
+/** @brief Read an address. An IPv4 address becomes ::ffff:1.2.3.4, as in the game */
+static bool read_address(const char *text, struct in6_addr *address)
+{
+	char mapped[INET6_ADDRSTRLEN + 8];
+
+	snprintf(mapped, sizeof(mapped), "::ffff:%s", text);
+	return inet_pton(AF_INET6, strchr(text, ':') ? text : mapped, address) == 1;
+}
+
+/** @brief Find the address of a client: the web server in front of us adds it after those that the client can write. Returns false if it is not valid */
+static bool find_address(char *lines, char *address, size_t size)
+{
+	struct in6_addr found;
+	char *list = NULL;
+	bool good = true;
+
+	if (has_proxy && read_address(address, &found) && !memcmp(&found, &proxy, sizeof(found)) && (list = find_header(lines, "X-Forwarded-For")) != NULL)
+	{
+		const char *last = strrchr(list, ',');
+
+		last = last ? last + 1 : list;
+		last += strspn(last, " \t");
+		good = read_address(last, &found) && strlen(last) < size;
+
+		if (good)
+		{
+			snprintf(address, size, "%s", last);
+		}
+	}
+
+	free(list);
+	return good;
+}
+
+/** @brief Answer to the key of a client: it proves that we know WebSocket */
+static bool answer_key(const char *key, char answer[4 * ((HANDSHAKE_SHA + 2) / 3) + 1])
+{
+	unsigned char bytes[HANDSHAKE_KEY], hash[EVP_MAX_MD_SIZE];
+	char text[HANDSHAKE_KEY + sizeof(HANDSHAKE_ID)];
+
+	/* 16 bytes end with "==" */
+	if (strlen(key) != HANDSHAKE_KEY || strcspn(key, "=") != HANDSHAKE_KEY - 2 || EVP_DecodeBlock(bytes, (const unsigned char *)key, HANDSHAKE_KEY) < 0)
+	{
+		return false;
+	}
+
+	snprintf(text, sizeof(text), "%s%s", key, HANDSHAKE_ID);
+	return EVP_Digest(text, strlen(text), hash, NULL, EVP_sha1(), NULL) == 1 && EVP_EncodeBlock((unsigned char *)answer, hash, HANDSHAKE_SHA) > 0;
+}
+
+/** @brief Answer to a complete request */
+static void use_request(CLIENT *c, STATE *s)
+{
+	char *lines = s->request, *upgrade = find_header(lines, "Upgrade"), *connection = find_header(lines, "Connection"), *key = find_header(lines, "Sec-WebSocket-Key"),
+		 *version = find_header(lines, "Sec-WebSocket-Version");
+	char accepted[4 * ((HANDSHAKE_SHA + 2) / 3) + 1] = "", answer[256];
+	const char *end = strpbrk(lines, "\r\n");
+	bool is_http = end && end - lines > 9 && !strncmp(end - 9, " HTTP/1.1", 9);
+
+	if (!is_http)
+	{
+		refuse(c, "400 Bad Request", "", "This port is for WebSocket, with HTTP/1.1.\n");
+	}
+	else if (strncmp(lines, "GET ", 4))
+	{
+		refuse(c, "405 Method Not Allowed", "Allow: GET\r\n", "This port is for WebSocket.\n");
+	}
+	else if (!list_has(upgrade, "websocket") || !list_has(connection, "upgrade"))
+	{
+		refuse(c, "426 Upgrade Required", "Upgrade: websocket\r\n", "This port is for WebSocket.\n");
+	}
+	else if (!version || strcmp(version, "13"))
+	{
+		refuse(c, "426 Upgrade Required", "Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\n", "This port is for the version 13 of WebSocket.\n");
+	}
+	else if (!key || !answer_key(key, accepted) || !find_address(lines, c->address, sizeof(c->address)))
+	{
+		refuse(c, "400 Bad Request", "", "This request is not valid.\n");
+	}
+	else
+	{
+		send_client(c, answer,
+					(size_t)snprintf(answer, sizeof(answer), "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n", accepted));
+		s->open = true;
+		open_game(c);
+	}
+
+	free(upgrade);
+	free(connection);
+	free(key);
+	free(version);
+}
+
+/** @brief Read a part of the request. Returns the number of bytes used */
+static size_t read_request(CLIENT *c, STATE *s, const char *data, size_t size)
+{
+	size_t used = 0;
+
+	if (!s->request)
+	{
+		s->request = allocate(MAX_REQUEST + 1);
+	}
+
+	while (used < size && s->request_size < MAX_REQUEST)
+	{
+		char byte = data[used++];
+
+		if (!byte)
+		{
+			refuse(c, "400 Bad Request", "", "This request is not valid.\n");
+			return size;
+		}
+
+		s->request[s->request_size++] = byte;
+
+		if (byte == '\n' && s->request_size >= 4 && !memcmp(s->request + s->request_size - 4, "\r\n\r\n", 4))
+		{
+			use_request(c, s);
+			free(s->request);
+			s->request = NULL;
+			return used;
+		}
+	}
+
+	if (s->request_size == MAX_REQUEST)
+	{
+		refuse(c, "431 Request Header Fields Too Large", "", "This request is too long.\n");
+	}
+
+	return used;
+}
+
+/* ---------------------------------------------------------------------------
+ * Functions called by connection.c
+ */
+
+static void api_start(void)
+{
+	control_ask(VALUE_ENCRYPTED);
+	control_ask(VALUE_PROXY);
+}
+
+static bool api_value(const char *name, const char *value)
+{
+	if (!strcmp(name, VALUE_ENCRYPTED) && !encryption_known)
+	{
+		encryption_known = true;
+		encrypted = value && !strcmp(value, "1");
+
+		if (encrypted)
+		{
+			tls_start();
+		}
+	}
+	else if (!strcmp(name, VALUE_PROXY))
+	{
+		proxy_known = true;
+		has_proxy = value && *value && read_address(value, &proxy);
+
+		if (value && *value && !has_proxy)
+		{
+			log_text("api_proxy is not an address: it is ignored");
+		}
+	}
+	else if (tls_value(name, value))
+	{
+		certificate_seen = true;
+	}
+
+	return encryption_known && proxy_known && (!encrypted || certificate_seen);
+}
+
+static bool api_opened(CLIENT *c)
+{
+	return !encrypted || tls_opened(c);
+}
+
+static void api_input(CLIENT *c, const char *data, size_t size)
+{
+	STATE *s = (STATE *)c->state;
+
+	if (!s->open && !s->ended)
+	{
+		size_t used = read_request(c, s, data, size);
+
+		data += used;
+		size -= used;
+	}
+
+	if (s->open)
+	{
+		read_frames(c, s, data, size);
+	}
+}
+
+/** @brief Read and write without encryption. Returns false if the client is gone */
+static bool plain_exchange(CLIENT *c)
+{
+	static char data[CLIENT_READ];
+	const char *text = NULL;
+	size_t size = 0;
+	ssize_t done = 0;
+
+	c->again = c->writing = false;
+	done = recv(c->client, data, sizeof(data), 0);
+
+	if (done > 0)
+	{
+		c->again = true; /* There can be more */
+
+		if (!c->client_ended)
+		{
+			c->received += (unsigned int)done;
+			protocol.input(c, data, (size_t)done);
+		}
+	}
+	else if (!done || (done < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR))
+	{
+		return false;
+	}
+
+	while ((size = client_waiting(c, &text)) > 0)
+	{
+		if ((done = send(c->client, text, size, 0)) < 0)
+		{
+			c->writing = errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR;
+			return c->writing;
+		}
+
+		client_sent(c, (size_t)done);
+	}
+
+	return true;
+}
+
+static bool api_exchange(CLIENT *c)
+{
+	return encrypted ? tls_exchange(c) : plain_exchange(c);
+}
+
+/** @brief Send a text of the game. A message is a line: it can come in several parts, which are as many frames */
+static void api_text(CLIENT *c, const char *text)
+{
+	STATE *s = (STATE *)c->state;
+
+	while (*text && !s->closing)
+	{
+		size_t size = strcspn(text, "\n");
+		bool end = text[size] == '\n';
+
+		send_frame(c, (end ? FRAME_END : 0) | (s->sending ? FRAME_MORE : FRAME_TEXT), text, size);
+		s->sending = !end;
+		text += size + end;
+	}
+}
+
+static void api_message(CLIENT *c, char type, const char *content)
+{
+	(void)c;
+	(void)type;
+	(void)content;
+}
+
+static bool api_finish(CLIENT *c, bool now)
+{
+	STATE *s = (STATE *)c->state;
+
+	if (s->open && !s->closing && !now)
+	{
+		send_close(c, CLOSE_NORMAL);
+		c->again = true;
+		return false;
+	}
+
+	return !encrypted || tls_finish(c, now);
+}
+
+static void api_closed(CLIENT *c)
+{
+	STATE *s = (STATE *)c->state;
+
+	free(s->request);
+	forget_text(s);
+
+	if (encrypted)
+	{
+		tls_closed(c);
+	}
+}
+
+const PROTOCOL protocol = {
+	.state_size = sizeof(STATE),
+	.opens_later = true,
+	.start = api_start,
+	.value = api_value,
+	.opened = api_opened,
+	.input = api_input,
+	.exchange = api_exchange,
+	.text = api_text,
+	.message = api_message,
+	.finish = api_finish,
+	.closed = api_closed,
+};

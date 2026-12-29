@@ -50,14 +50,14 @@
  *
  * @warning This function may return -1, caller must check return value
  */
-static int _bsd_socket_create(int port)
+static int _bsd_socket_create(int port, bool local)
 {
-	struct sockaddr_in ipv4 = {.sin_family = AF_INET, .sin_port = htons((uint16_t)port), .sin_addr.s_addr = INADDR_ANY};
+	struct sockaddr_in ipv4 = {.sin_family = AF_INET, .sin_port = htons((uint16_t)port), .sin_addr.s_addr = htonl(local ? INADDR_LOOPBACK : INADDR_ANY)};
 	struct sockaddr_in6 ipv6 = {.sin6_family = AF_INET6, .sin6_port = htons((uint16_t)port), .sin6_addr = IN6ADDR_ANY_INIT};
 	struct sockaddr *address = (struct sockaddr *)&ipv6;
 	socklen_t size = sizeof(ipv6);
 	int reuse_addr = 1, only_ipv6 = 0;
-	int sock_fd = mushconf.ipv6 ? socket(AF_INET6, SOCK_STREAM, 0) : -1;
+	int sock_fd = (mushconf.ipv6 && !local) ? socket(AF_INET6, SOCK_STREAM, 0) : -1;
 
 	/* The same port for IPv4 and IPv6 */
 	if (sock_fd >= 0 && setsockopt(sock_fd, IPPROTO_IPV6, IPV6_V6ONLY, &only_ipv6, sizeof(only_ipv6)) < 0)
@@ -68,7 +68,7 @@ static int _bsd_socket_create(int port)
 
 	if (sock_fd < 0)
 	{
-		if (mushconf.ipv6)
+		if (mushconf.ipv6 && !local)
 		{
 			log_write(LOG_ALWAYS, "NET", "IPV6", "This computer does not have IPv6: port %d only accepts IPv4", port);
 		}
@@ -115,5 +115,11 @@ static int _bsd_socket_create(int port)
 /* Public exports for bsd_main.c and net_connection.c */
 int bsd_socket_create(int port)
 {
-	return _bsd_socket_create(port);
+	return _bsd_socket_create(port, false);
+}
+
+/** @brief The same, but only for the programs of this computer: 127.0.0.1 */
+int bsd_socket_create_local(int port)
+{
+	return _bsd_socket_create(port, true);
 }

@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1318.
+Last review: December 29, 2026, for v4.0.0.1328.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,14 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1328
+- **Public API, by WebSocket**, for the programs of other computers and for web pages: log in as a player, send commands, read and change objects as data. It is off by default. New parameters `api_port`, `api_operations` and `api_proxy`. The new program `netmush-api` carries these connections. See [docs/API.md](docs/API.md).
+- It uses the certificate of `tls_certificate`. Without one, only the programs of the same computer can use it.
+- **The module `api` is now called `agent`**: it is for AI agents and local programs. An old configuration still works: `module api`, `api_socket` and `api_max_sessions` are accepted, and the log tells the new name. In the `WHO` of the wizards, its sessions show `Agent` and `local` in the place of `API` and `api`.
+- The Python client `scripts/tinymush_client.py` accepts the address of a public API.
+- The profile for the firewall UFW has the port of the API.
+- Fixed: a certificate replaced in the same second as the previous one was not seen.
 
 ### v4.0.0.1318
 - **Data for the game clients (GMCP)**, to draw a map or bars of health for example. The function `oob()` sends them, and the new attribute `@aclientdata` runs when a client sends some. The server only carries them: each game decides what they are. See `help GMCP`.

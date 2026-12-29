@@ -343,7 +343,7 @@ A module can offer functions to the others. It lists them with `register_api("<m
 
 ## Network Modules
 
-A module can listen on its own socket and speak its own protocol, without threads: the main loop calls it when there is something to read. The [api module](../../src/modules/api/README.md) works this way.
+A module can listen on its own socket and speak its own protocol, without threads: the main loop calls it when there is something to read. The [agent module](../../src/modules/agent/README.md) works this way.
 
 ### Watching a Descriptor
 
@@ -571,5 +571,5 @@ If the module does not load, `game/logs/netmush.log` gives the reason in a line 
 | [skeleton](../../src/modules/skeleton/README.md) | The minimum, to copy |
 | [mail](../../src/modules/mail/) | Commands with switches, prefix commands, number keys, a data file |
 | [comsys](../../src/modules/comsys/) | `process_command()`, string keys, connection hooks, a data file |
-| [api](../../src/modules/api/README.md) | Sockets and sessions |
+| [agent](../../src/modules/agent/README.md) | A socket, and sessions of the API of the server |
 | [sql](../../src/modules/sql/README.md) | A slave, functions with separators |

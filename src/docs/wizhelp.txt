@@ -77,8 +77,8 @@
      Commands     - The number of commands that the player has entered during
                     this session (not counting machine commands).
  
-     Via          - How the player is connected: Telnet, SSH, or API for a
-                    program that uses the api module.
+     Via          - How the player is connected: Telnet, SSH, TLS, API for the public
+                    API, or Agent for the agent module.
  
      Host flags   - Located between the Via and Host fields:
                     F(forbidden), R(registration), +(suspect), G(no guest).
@@ -986,6 +986,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
      netmush-telnet, the connections of the players.
      netmush-ssh, the same for SSH. See 'wizhelp ssh_port'.
      netmush-tls, the same for Telnet with TLS. See 'wizhelp tls_port'.
+     netmush-api, the public API. See 'wizhelp api_port'.
      netmush-dns, the names of the hosts. See '@startslave'.
      netmush-password, the hashes of the passwords.
  
@@ -1430,7 +1431,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   initial_size
 
 & PARAM FILES
-  api_socket               backup_home              badsite_file
+  agent_socket             backup_home              badsite_file
   binary_home              common_text_home         connect_file
   connect_reg_file         database_home            divert_log
   down_file                full_file                guest_file
@@ -1443,7 +1444,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   wizard_motd_file
 
 & PARAM LIMITS
-  api_max_sessions                        building_limit
+  agent_max_sessions                      building_limit
   command_invocation_limit                command_recursion_limit
   conn_timeout                            earn_limit
   forwardlist_limit                       function_cpu_limit
@@ -1469,6 +1470,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   pueblo_version           wizard_motd_message
 
 & PARAM MISCELLANEOUS
+  api_operations                          api_port
+  api_proxy
   backup_compress                         backup_extension
   backup_extract                          backup_util
   concentrator_port                       dbref_flag_sep
@@ -1593,6 +1596,68 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   on an object in the master room). If this parameter is NO, then 
   uselocks are not checked with added commands are matched.
  
+& api_max_sessions
+& agent_max_sessions
+  Config parameter: agent_max_sessions <number>.  Default: 16
+ 
+  Specifies how many programs can use the agent module at the same time. This
+  parameter only exists when the agent module is loaded.
+ 
+  Its old name, api_max_sessions, still works.
+ 
+  See also: agent_socket, module.
+ 
+& api_operations
+  Config parameter: api_operations <yes/no>.  Default: Yes
+ 
+  Specifies whether the clients of 'api_port' can use the operations eval, get,
+  set and examine, with the permissions of their player. With No, they only have
+  the commands of the game, and the operation who. The agent module always has
+  them.
+ 
+  See also: api_port.
+ 
+& api_port
+  Config parameter: api_port <port>.  Default: 0
+ 
+  Specifies the port of the public API, with which programs and web pages use
+  the game: see docs/API.md. With 0, there is none. The installation must have the
+  program netmush-api. The protocol is WebSocket.
+ 
+  It uses the certificate of 'tls_certificate'. Without a certificate, nothing
+  is encrypted, and only the programs of the same computer can use this port.
+  WHO shows API to the wizards for these players.
+ 
+  This parameter can only be set in the configuration file.
+ 
+  See also: api_operations, api_proxy, tls_certificate.
+ 
+& api_proxy
+  Config parameter: api_proxy <address>
+ 
+  Specifies the address of a web server that gives 'api_port' to its visitors.
+  The game then takes the address of each client in the header X-Forwarded-For
+  that this server adds. It ignores this header from any other address. Without
+  this parameter, all these clients have the address of the web server.
+ 
+  This parameter can only be set in the configuration file.
+ 
+  See also: api_port.
+ 
+& api_socket
+& agent_socket
+  Config parameter: agent_socket <path>.  Default: netmush.sock
+ 
+  Specifies the Unix socket through which programs on the same computer use
+  the agent module. A relative path starts from the directory of the game. The
+  name must end with .sock. This parameter only exists when the agent module is
+  loaded.
+  This parameter can only be set in the configuration file.
+ 
+  Its old name, api_socket, still works.
+ 
+  See also: agent_max_sessions, module.
+ 
 & alias
   Config parameter: alias <new> <old>.
   Defines the command <new> to be an alias of the command <old>.
@@ -1603,25 +1668,6 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   Specifies whether or not players are permitted to use ANSI colors
   in their text.
- 
-& api_max_sessions
-  Config parameter: api_max_sessions <number>.  Default: 16
- 
-  Specifies how many programs can use the api module at the same time. This
-  parameter only exists when the api module is loaded.
- 
-  See also: api_socket, module.
- 
-& api_socket
-  Config parameter: api_socket <path>.  Default: netmush.sock
- 
-  Specifies the Unix socket through which programs on the same computer use
-  the api module. A relative path starts from the directory of the game. The
-  name must end with .sock. This parameter only exists when the api module is
-  loaded.
-  This parameter can only be set in the configuration file.
- 
-  See also: api_max_sessions, module.
  
 & attr_access
   Config parameter: attr_access <attr> [!]<privilege> [[!]<privilege>]...
@@ -4222,16 +4268,16 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & tls_certificate
   Config parameter: tls_certificate <file>
  
-  Specifies the file with the certificate for 'tls_port', followed by those of
-  the authorities that signed it, in the PEM format. It is the file
-  fullchain.pem of Let's Encrypt. The name starts from the directory of the
+  Specifies the file with the certificate for 'tls_port' and 'api_port',
+  followed by those of the authorities that signed it, in the PEM format. It is
+  the file fullchain.pem of Let's Encrypt. The name starts from the directory of the
   game, unless it starts with /. The game must be able to read this file.
  
   The game sees when the file changes, and uses the new certificate for the
   next connections: no restart is needed after a renewal. If it is not valid,
   the log tells it, and the previous one stays.
  
-  See also: tls_key, tls_port.
+  See also: api_port, tls_key, tls_port.
  
 & tls_key
   Config parameter: tls_key <file>

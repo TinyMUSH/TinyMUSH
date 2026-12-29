@@ -14,7 +14,8 @@ The main new features. [KNOWN_BUGS.md](KNOWN_BUGS.md#fixed-by-version) has the d
 
 ## Modules
 
-- The new `api` module, not loaded by default, lets local programs use the game without Telnet, and read or change attributes, objects and the list of players as data. See [its documentation](src/modules/api/README.md).
+- The public API lets programs and web pages use the game from other computers, with WebSocket. It is off by default. See [its documentation](docs/API.md).
+- The new `agent` module, not loaded by default, lets local programs use the game without Telnet, and read or change attributes, objects and the list of players as data. See [its documentation](src/modules/agent/README.md).
 - `scripts/tinymush_mcp.py` is an MCP server that lets an AI assistant play an ordinary character.
 - Modules can watch descriptors, open sessions with their own protocol, and do something when the server stops. See the [module guide](docs/Code/MODULES_DEVELOPMENT.md#network-modules).
 

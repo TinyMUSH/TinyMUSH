@@ -19,12 +19,12 @@ backup_extension    txz
 module		mail
 module		comsys
 #
-# -- API for programs on this computer: see src/modules/api/README.md.
+# -- AI agents and programs of this computer: see src/modules/agent/README.md.
 #    Only the account of the server can use its socket.
 #
-# module		api
-# api_socket		netmush.sock
-# api_max_sessions	16
+# module		agent
+# agent_socket		netmush.sock
+# agent_max_sessions	16
 #
 # -- SQL database for the softcode, in db/netmush.sqlite: see INSTALL.md.
 #
@@ -41,6 +41,10 @@ port		6250
 # tls_port	6223
 # tls_certificate	tls/fullchain.pem
 # tls_key	tls/privkey.pem
+# -- Port of the API for programs and web pages, if the installation has the
+#    program netmush-api: see docs/API.md. Without a certificate, only the
+#    programs of this computer can use it.
+# api_port	6224
 # -- Accept IPv6 too, on the same ports. Without this line: no.
 #    A site rule for IPv4 addresses says nothing of IPv6: see 'wizhelp site lists'.
 ipv6		yes

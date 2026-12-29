@@ -46,6 +46,9 @@
 #define FINISH_TIME 2 /*!< The same for a client that has to close the connection itself, once it has everything */
 #define FIRST_CLIENT 2			  /*!< Place of the first client in the list for poll() */
 #define ACCEPT_AT_ONCE 16		  /*!< New clients accepted before the others are served */
+#define START_TIME 10			  /*!< Seconds that a client has to call open_game(), with opens_later */
+#define MAX_STARTING 200		  /*!< Clients that did not do it yet: the next ones are refused */
+#define MAX_STARTING_ADDRESS 20	  /*!< The same for one address */
 
 bool utf8_mode = false;
 
@@ -220,6 +223,12 @@ void send_text_line(CLIENT *c, char type, const char *text)
 	append(&c->to_game, &type, 1);
 	append(&c->to_game, text, strlen(text));
 	append(&c->to_game, "\n", 1);
+}
+
+/** @brief For the protocols whose library does not accept the headers of the server */
+bool is_utf8(const char *text)
+{
+	return utf8_is_ascii(text) || utf8_is_valid(text);
 }
 
 /** @brief Text that waits for the client: for exchange() */
@@ -461,38 +470,61 @@ static void read_client(CLIENT *c)
 	protocol.input(c, data, (size_t)got);
 }
 
-/** @brief Give the new client to the game. Returns false if it must wait */
-static bool send_opening(void)
+/** @brief Give the end of a connection to the game. Returns false if it must wait */
+static bool send_end(char message_text[CONTROL_SIZE], int end)
 {
 	union
 	{
 		struct cmsghdr header;
 		char room[CMSG_SPACE(sizeof(int))];
 	} control = {0};
-	struct iovec part = {.iov_base = opening.message, .iov_len = sizeof(opening.message)};
+	struct iovec part = {.iov_base = message_text, .iov_len = CONTROL_SIZE};
 	struct msghdr message = {.msg_iov = &part, .msg_iovlen = 1, .msg_control = control.room, .msg_controllen = sizeof(control.room)};
 	struct cmsghdr *header = CMSG_FIRSTHDR(&message);
 
 	header->cmsg_level = SOL_SOCKET;
 	header->cmsg_type = SCM_RIGHTS;
 	header->cmsg_len = CMSG_LEN(sizeof(int));
-	memcpy(CMSG_DATA(header), &opening.end, sizeof(int));
+	memcpy(CMSG_DATA(header), &end, sizeof(int));
+	return sendmsg(CONTROL_DESCRIPTOR, &message, 0) >= 0;
+}
 
-	if (sendmsg(CONTROL_DESCRIPTOR, &message, 0) < 0)
+/** @brief Create a connection to the game: our end, then the one of the game. Returns false if there is no descriptor left */
+static bool make_connection(int pair[2])
+{
+	int room = LOCAL_BUFFER;
+
+	if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) < 0)
 	{
 		return false;
 	}
 
+	for (int end = 0; end < 2; end++)
+	{
+		setsockopt(pair[end], SOL_SOCKET, SO_SNDBUF, &room, sizeof(room));
+		setsockopt(pair[end], SOL_SOCKET, SO_RCVBUF, &room, sizeof(room));
+	}
+
+	return true;
+}
+
+static void write_opening(char message[CONTROL_SIZE], const char *address, int port)
+{
+	memset(message, 0, CONTROL_SIZE);
+	snprintf(message, CONTROL_SIZE, "%c%s %d", CONTROL_OPEN, address, port);
+}
+
+static CLIENT *add_client(int client, int game, int copy)
+{
 	CLIENT *c = allocate(sizeof(CLIENT));
 
-	c->copy = opening.end;
-	c->client = opening.client;
-	c->game = opening.game;
+	c->copy = copy;
+	c->client = client;
+	c->game = game;
 	c->state = allocate(protocol.state_size);
 	c->next = clients;
 	clients = c;
 	client_count++;
-	opening.client = -1;
 
 	if (protocol.opened && !protocol.opened(c))
 	{
@@ -500,7 +532,104 @@ static bool send_opening(void)
 		close_game(c);
 	}
 
+	return c;
+}
+
+/** @brief Give the new client to the game. Returns false if it must wait */
+static bool send_opening(void)
+{
+	int client = opening.client;
+
+	if (!send_end(opening.message, opening.end))
+	{
+		return false;
+	}
+
+	opening.client = -1;
+	add_client(client, opening.game, opening.end);
 	return true;
+}
+
+/** @brief Give a client to the game, or try again later if it cannot take one now */
+static void give_client(CLIENT *c)
+{
+	char message[CONTROL_SIZE];
+
+	if (c->game < 0)
+	{
+		int pair[2];
+
+		if (!make_connection(pair))
+		{
+			return;
+		}
+
+		c->game = pair[0];
+		c->copy = pair[1];
+		prepare(c->game);
+	}
+
+	write_opening(message, c->address, c->port);
+
+	if (send_end(message, c->copy))
+	{
+		c->opening = false;
+		c->deadline = 0;
+	}
+}
+
+/** @brief The game must know this client, with its address: for a protocol that opens_later */
+void open_game(CLIENT *c)
+{
+	c->opening = true;
+	give_client(c);
+}
+
+/** @brief The protocol ends the connection, once what waits for the client is sent */
+void end_client(CLIENT *c)
+{
+	if (c->game >= 0)
+	{
+		flush(c->game, &c->to_game);
+	}
+
+	close_game(c);
+	c->opening = false;
+	c->client_ended = true;
+	c->deadline = clock_now() + FINISH_TIME;
+}
+
+/** @brief Tell if there are too many clients that the game does not know, or too many from this address */
+static bool is_refused(const char *address)
+{
+	int count = 0, same = 0;
+
+	for (const CLIENT *c = clients; c; c = c->next)
+	{
+		if (c->game < 0 || c->opening)
+		{
+			count++;
+			same += !strcmp(c->address, address);
+		}
+	}
+
+	return count >= MAX_STARTING || same >= MAX_STARTING_ADDRESS;
+}
+
+/** @brief A new client, for a protocol that opens_later */
+static void start_client(int fd, const char *address, int port)
+{
+	if (is_refused(address) || !prepare(fd))
+	{
+		close(fd);
+		return;
+	}
+
+	CLIENT *c = add_client(fd, -1, -1);
+
+	c->port = port;
+	c->deadline = clock_now() + START_TIME;
+	snprintf(c->address, sizeof(c->address), "%s", address);
 }
 
 static void drop_opening(void)
@@ -522,7 +651,7 @@ static void accept_clients(void)
 		struct sockaddr_in6 address = {0}; /* Large enough for IPv4 */
 		socklen_t size = sizeof(address);
 		char name[INET6_ADDRSTRLEN] = "";
-		int fd = accept(LISTENER_DESCRIPTOR, (struct sockaddr *)&address, &size), pair[2], room = LOCAL_BUFFER;
+		int fd = accept(LISTENER_DESCRIPTOR, (struct sockaddr *)&address, &size), pair[2];
 
 		if (fd < 0)
 		{
@@ -532,19 +661,6 @@ static void accept_clients(void)
 			}
 
 			return;
-		}
-
-		if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) < 0)
-		{
-			close(fd);
-			accept_at = clock_now() + 1;
-			return;
-		}
-
-		for (int end = 0; end < 2; end++)
-		{
-			setsockopt(pair[end], SOL_SOCKET, SO_SNDBUF, &room, sizeof(room));
-			setsockopt(pair[end], SOL_SOCKET, SO_RCVBUF, &room, sizeof(room));
 		}
 
 		/* The game reads both ways to write an IPv4 address, ::ffff:1.2.3.4 is the one of a port for IPv6 */
@@ -557,8 +673,20 @@ static void accept_clients(void)
 			inet_ntop(AF_INET6, &address.sin6_addr, name, sizeof(name));
 		}
 
-		memset(opening.message, 0, sizeof(opening.message));
-		snprintf(opening.message, sizeof(opening.message), "%c%s %d", CONTROL_OPEN, name, ntohs(address.sin6_port));
+		if (protocol.opens_later)
+		{
+			start_client(fd, name, ntohs(address.sin6_port));
+			continue;
+		}
+
+		if (!make_connection(pair))
+		{
+			close(fd);
+			accept_at = clock_now() + 1;
+			return;
+		}
+
+		write_opening(opening.message, name, ntohs(address.sin6_port));
 		opening.client = fd;
 		opening.game = pair[0];
 		opening.end = pair[1];
@@ -750,7 +878,7 @@ static void main_loop(void)
 		{
 			list[count++] = wait_for_client(c);
 			list[count++] = wait_for(c->game, waiting(&c->to_client) < CLIENT_WAITING, waiting(&c->to_game));
-			wake |= c->deadline != 0;
+			wake |= c->deadline != 0 || c->opening;
 			again |= c->again && c->client >= 0 && !waiting(&c->to_game);
 
 			if (c->held && waiting(&c->to_client) < CLIENT_WAITING)
@@ -777,6 +905,11 @@ static void main_loop(void)
 
 		for (CLIENT *c = clients; c; c = c->next, count += 2)
 		{
+			if (c->opening && !stopping)
+			{
+				give_client(c);
+			}
+
 			serve(c, list[count].revents, list[count + 1].revents, now);
 		}
 

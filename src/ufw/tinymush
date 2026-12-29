@@ -15,3 +15,8 @@ ports=6222/tcp
 title=TinyMUSH, Telnet with TLS
 description=Multi-player text game: Telnet with TLS (tls_port in netmush.conf)
 ports=6223/tcp
+
+[TinyMUSH API]
+title=TinyMUSH, public API
+description=Multi-player text game: API for programs and web pages (api_port in netmush.conf)
+ports=6224/tcp

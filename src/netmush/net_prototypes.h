@@ -132,17 +132,24 @@ extern void list_slaves(dbref player);
 extern char *ssh_key_path(void);
 extern void fun_slaves(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
-/** @brief The slaves of net_slaves.c. Every game has Telnet, and SSH or TLS if it has a port for them */
+/** @brief The slaves of net_slaves.c. Every game has Telnet, and SSH, TLS or the API if it has a port for them */
 enum
 {
 	TELNET_SLAVE,
 	SSH_SLAVE,
 	TLS_SLAVE,
+	API_SLAVE,
 	CONNECTION_SLAVES, /*!< Number of those above, which have clients: a restart keeps them */
 	DNS_SLAVE = CONNECTION_SLAVES,
 	PASSWORD_SLAVE,
 	SLAVES
 };
+
+/* net_api.c */
+extern const SESSION_HANDLER api_handler;
+extern const SESSION_HANDLER api_network_handler;
+extern bool api_session_open(int fd, const char *addr, const SESSION_HANDLER *handler);
+extern bool api_session_open_from(int fd, const struct in6_addr *address, unsigned int port);
 
 /* net_session.c */
 extern bool fd_watch_add(int fd, void (*ready)(int fd, void *data), void *data);
@@ -168,6 +175,7 @@ extern void list_siteinfo(dbref player);
 
 /* net_socket.c */
 extern int bsd_socket_create(int port);
+extern int bsd_socket_create_local(int port);
 
 /* net_who.c */
 extern int fetch_idle(dbref target, int port_num);

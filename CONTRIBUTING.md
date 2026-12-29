@@ -41,7 +41,7 @@ When filing a bug report, include:
 **Example:**
 
 ```
-**TinyMUSH Version:** 4.0.0.1318
+**TinyMUSH Version:** 4.0.0.1328
 **OS:** Ubuntu 24.04 LTS
 **Build:** Debug build with default CMake options
 
@@ -141,7 +141,7 @@ python3 scripts/server_tests.py game --only regression
 
 These tests run on copies of the `game` directory, which is not modified.
 
-The regression tests use the [api module](src/modules/api/README.md), and take a few seconds. Add `--telnet` to run them through Telnet, like a player: this takes several minutes, and needs `telnetlib3`: `python3 -m venv venv`, then `source venv/bin/activate` and `pip install -r scripts/requirements.txt`.
+The regression tests use the [agent module](src/modules/agent/README.md), and take a few seconds. Add `--telnet` to run them through Telnet, like a player: this takes several minutes, and needs `telnetlib3`: `python3 -m venv venv`, then `source venv/bin/activate` and `pip install -r scripts/requirements.txt`.
 
 `scripts/characters_test.py build` checks the functions on UTF-8 characters. `scripts/install_test.sh` checks the personal installation, and `scripts/system_install_test.py` the system one. Both build in a temporary directory.
 
@@ -178,7 +178,7 @@ The code is C17. It compiles without a new warning.
   | `command_` | how commands work: parsing, permissions, hooks, `@list` |
   | `cmd_` | the commands themselves: `cmd_look.c` |
 
-  `src/netmush/slaves/` has the slaves: the programs that the game starts, and that stop with it. `control.c` is common to all: start, and messages with the game. `dns.c` makes `netmush-dns` and `password.c` makes `netmush-password`. `telnet.c` makes `netmush-telnet`, and `netmush-tls` with `tls.c`. `ssh.c` makes `netmush-ssh`. They share `connection.c`, and the functions of the characters with the server.
+  `src/netmush/slaves/` has the slaves: the programs that the game starts, and that stop with it. `control.c` is common to all: start, and messages with the game. `dns.c` makes `netmush-dns` and `password.c` makes `netmush-password`. `telnet.c` makes `netmush-telnet`, and `netmush-tls` with `tls.c`. `ssh.c` makes `netmush-ssh`. `api.c` makes `netmush-api`, with `tls.c` too. They share `connection.c`, and the functions of the characters with the server.
 
   These programs read no file of the game: they ask it for their settings. `messages.h` describes what they say to each other. To give them a new setting, add its name there and a line to the table `settings` of `net_slaves.c`. Both sides ignore the names that they do not know, so only change `MESSAGES_VERSION` when an old program would misunderstand a message.
 
@@ -244,7 +244,7 @@ Each fix and each feature needs a test. There are two kinds:
 think add(1,2) | 3
 ```
 
-[Running Tests](#running-tests) explains how to run them all. To run one file on a test game that is running, with the api module or through Telnet:
+[Running Tests](#running-tests) explains how to run them all. To run one file on a test game that is running, with the agent module or through Telnet:
 
 ```bash
 python3 scripts/regression_test.py --socket game/netmush.sock -c scripts/regression/functions_math.conf

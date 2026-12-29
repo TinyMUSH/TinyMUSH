@@ -961,6 +961,9 @@ typedef struct confdata
     int tls_port;              /*!< port for Telnet with TLS, 0 if there is none */
     char *tls_certificate;     /*!< file with the certificate for TLS */
     char *tls_key;             /*!< file with its key, or an empty name if it is in the same file */
+    int api_port;              /*!< port for the public API, 0 if there is none */
+    char *api_proxy;           /*!< address of a web server that gives the ones of its clients to the API, or an empty name */
+    int api_operations;        /*!< the API of the network has the operations of the softcode */
     int ssh_port;              /*!< port for SSH, 0 if there is none */
     int ipv6;                  /*!< do the ports accept IPv6 too? */
     int slave_timeout;         /*!< seconds without an answer before the game stops a slave, 0 to wait forever */

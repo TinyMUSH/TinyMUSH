@@ -1,7 +1,7 @@
 /**
- * @file api_requests.h
+ * @file net_api_requests.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Requests of the api module that read or change the game directly
+ * @brief Requests of the API that read or change the game directly
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -11,7 +11,7 @@
 
 #pragma once
 
-#include "api_json.h"
+#include "net_api_json.h"
 
 typedef struct api_operation API_OPERATION;
 
