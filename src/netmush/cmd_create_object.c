@@ -280,7 +280,7 @@ void create_do_create(dbref player, dbref cause, int key, char *name, char *cost
  *
  * @param player    DBref of player issuing @pcreate command (becomes creator)
  * @param cause     DBref of cause (usually equals player; used in logging/triggers)
- * @param key       Command switches: PCRE_ROBOT creates robot, otherwise creates player
+ * @param key       Command switches: PCRE_ROBOT creates robot, PCRE_AGENT the character of an AI, otherwise creates player
  * @param name      Name for new player/robot (must be valid, non-duplicate)
  * @param pass      Password for new player/robot (stored for authentication)
  *
@@ -308,7 +308,8 @@ void create_do_pcreate(dbref player, dbref cause, int key, char *name, char *pas
 {
     dbref newplayer = NOTHING;
     char *newname = NULL, *cname = NULL, *nname = NULL;
-    bool isrobot = (key == PCRE_ROBOT);
+    bool isrobot = (key & PCRE_ROBOT) != 0;
+    bool isagent = (key & PCRE_AGENT) || Agent(player); /* The robot of an AI is not a way to hide it */
 
     cname = log_getname(player);
     newplayer = create_player(name, pass, player, isrobot, 0);
@@ -326,6 +327,11 @@ void create_do_pcreate(dbref player, dbref cause, int key, char *name, char *pas
         return;
     }
 
+    if (isagent)
+    {
+        s_Flags3(newplayer, Flags3(newplayer) | AI_AGENT);
+    }
+
     nname = log_getname(newplayer);
 
     if (isrobot)
@@ -338,7 +344,7 @@ void create_do_pcreate(dbref player, dbref cause, int key, char *name, char *pas
     else
     {
         move_object(newplayer, Good_loc(mushconf.start_room) ? mushconf.start_room : 0);
-        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "New player '%s' (#%d) created with password '%s'", newname, newplayer, pass);
+        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "New %s '%s' (#%d) created with password '%s'", isagent ? "AI agent" : "player", newname, newplayer, pass);
         log_write(LOG_PCREATES | LOG_WIZARD, "WIZ", "PCREA", "%s created by %s", nname, cname);
     }
 

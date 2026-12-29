@@ -148,6 +148,7 @@ enum
 /* net_api.c */
 extern const SESSION_HANDLER api_handler;
 extern SESSION_HANDLER api_network_handler; /*!< slaves_start() tells if it is encrypted */
+extern const char *api_ai_model(const DESC *d);
 extern bool api_session_open(int fd, const char *addr, const SESSION_HANDLER *handler);
 extern bool api_session_open_from(int fd, const struct in6_addr *address, unsigned int port);
 

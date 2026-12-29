@@ -1169,10 +1169,16 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   See also: @password.
 
 & @pcreate
-  Command: @pcreate <player>=<password>
+  Command: @pcreate[/agent] <player>=<password>
   Creates a new player with the indicated password.  This command is
   equivalent to typing 'create <player> <password>' from the connection
   screen, and is normally only used when registration is enabled.
+ 
+  With /agent, it creates the character of an artificial intelligence. It only
+  enters by the module agent, whose program must give the model of the AI, and
+  it cannot become a wizard. #1 can make an agent of a player that exists:
+  '@set *<player>=agent'. See 'help AGENT'.
+ 
   See also: REGISTRATION.
 
 & @poor
@@ -1470,6 +1476,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   pueblo_version           wizard_motd_message
 
 & PARAM MISCELLANEOUS
+  agent_ai_notice
   api_operations                          api_port
   api_proxy
   backup_compress                         backup_extension
@@ -1595,6 +1602,17 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   on the object (just as if the player were matching a command residing
   on an object in the master room). If this parameter is NO, then 
   uselocks are not checked with added commands are matched.
+ 
+& agent_ai_notice
+  Config parameter: agent_ai_notice <text>
+  Default: An AI plays this character.
+ 
+  Specifies what the game tells to a player who looks at the character of an
+  AI, which has the flag AGENT. The model of the AI comes after it. Without a
+  text, the game tells nothing. This parameter only exists when the agent
+  module is loaded.
+ 
+  See also: @pcreate, agent_socket.
  
 & api_max_sessions
 & agent_max_sessions

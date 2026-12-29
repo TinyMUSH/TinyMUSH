@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1333.
+Last review: December 29, 2026, for v4.0.0.1336.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,13 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1336
+- **Characters of the AI**: `@pcreate/agent` creates a character that an artificial intelligence plays, with the flag `AGENT`. The program of the AI must give its model, which everybody can read in the attribute `AI_MODEL` and with `look`. Nobody can play it with Telnet, SSH or the web, and it cannot be a wizard or a royalty. See `help AGENT` and the [agent module](src/modules/agent/README.md#characters-of-the-ai).
+- `hastype(<player>, AGENT)`, `search(type=agents)` and `@search type=agents` find them. `type()` still returns `PLAYER`.
+- **To do after the update, if an AI already plays in your game**: `#1` must type `@set *<player>=agent`, otherwise the MCP server is refused. The assistant then gives its model with the new tool `identify`, or you write it with the option `--model`. The option `--allow-wizard` no longer does anything.
+- `scripts/tinymush_client.py` has the option `--ai <model>`.
+- New parameter `agent_ai_notice`, the text for who looks at such a character.
 
 ### v4.0.0.1333
 - **Web client**: players can use the game with a web browser, on a computer or a telephone, without installing anything. `netmush-api` gives the page itself, on the port of the public API. It has the login screen, the creation of characters, the guests, the colors, a history of the commands and a setting for the screen readers. See [Web Client](docs/API.md#web-client).

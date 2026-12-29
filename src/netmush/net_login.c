@@ -907,6 +907,18 @@ int check_connect(DESC *d, char *msg)
 			/* Not after the last one: the client would ask for another password before it sees the end */
 			answer_login(d, false);
 		}
+		else if ((d->handler && d->handler->accept) ? !d->handler->accept(d, player) : Agent(player))
+		{
+			if (!d->handler || !d->handler->accept)
+			{
+				queue_rawstring(d, NULL, "An AI plays this character: only its program can use it.\r\n");
+			}
+
+			pname = log_getname(player);
+			log_write(LOG_LOGIN | LOG_SECURITY, "CON", "BAD", "[%d/%s] %s is refused for this kind of connection", d->descriptor, d->addr, pname);
+			XFREE(pname);
+			answer_login(d, false);
+		}
 		else if (((mushconf.control_flags & CF_LOGIN) && (nplayers < mushconf.max_players)) || WizRoy(player) || God(player))
 		{
 			if (Guest(player))

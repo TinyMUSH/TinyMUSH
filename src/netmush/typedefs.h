@@ -663,6 +663,7 @@ typedef struct session_handler
     void (*hide)(struct descriptor_data *d, bool hidden);                         /*!< Hides the next line typed, a password, or shows what is typed again. NULL if the protocol does not show it */
     void (*login)(struct descriptor_data *d, bool accepted);                      /*!< Answer to a name and a password that the protocol gave itself: it has no login screen before. NULL for the others */
     void (*data)(struct descriptor_data *d, const char *data);                    /*!< Data for a client that accepts them (GMCP): a name, then a space and a JSON text, or nothing. NULL if the protocol has none */
+    bool (*accept)(struct descriptor_data *d, dbref player);                      /*!< Last word on a login whose password is right. If it returns false, it told why. NULL accepts everybody */
     const char *encrypted;                                                        /*!< Nobody can read it on the network: the word of terminfo() for it, or NULL */
     bool terminal;                                                                /*!< Somebody reads it: it has the login screen, stays during a restart, and loses its oldest text if it is too slow */
 } SESSION_HANDLER;

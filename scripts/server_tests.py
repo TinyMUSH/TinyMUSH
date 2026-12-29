@@ -3031,6 +3031,12 @@ def test_ssh_keys(new_server, checks):
     wizard.run("@enable logins")
     checks.check("enabled again", enters("Joe", "ed25519") == "Joe")
 
+    # Nobody plays the character of an AI with SSH
+    wizard.run("@set *Joe=agent")
+    checks.check("not for an agent", enters("Joe", "ed25519") is None)
+    wizard.run("@set *Joe=!agent")
+    checks.check("a player again", enters("Joe", "ed25519") == "Joe")
+
 
 def test_ssh_whole_lines(new_server, checks):
     """The game sends its texts in blocks, which cut lines. The line that a player types must not come there."""
@@ -9330,13 +9336,143 @@ def test_requests(new_server, checks, network=False):
     server.stop()
 
 
+MODEL = "Claude Opus 5.6"
+
+
+def test_agent_rules(new_server, checks):
+    """An AI has a character made for it, which only enters by the module agent, with a model that everybody can read."""
+    server = new_server("main", start=False)
+    port = server.port + API_PORT
+    base = read_file(server.config) + f"\ncommand_quota_max 100000\napi_port {port}\nretry_limit 20\n"
+    write_file(server.config, base + "module agent\n")
+    path = server.start_api()
+    wizard, ann, _ = players(server, "Ann", "Joe")
+    found = wizard.run("@pcreate/agent Robot=Same12-pass")
+    checks.check("@pcreate/agent", "New AI agent 'Robot'" in found, found)
+    wizard.run("@admin search_cost=0")
+    wizard.run("@admin robot_cost=0")
+    notice = f"An AI plays this character. Model: {MODEL}"
+    refused = "An AI can only play a character created with @pcreate/agent"
+
+    def enters(name, password="Same12-pass", op="login", address=path, **fields):
+        with TinyMUSH(address, TIMEOUT) as client:
+            try:
+                client.request(op, name=name, password=password, **fields)
+                return "in " + client.eval("[get(me/AI_MODEL)]")
+            except ApiError as error:
+                return error.code + " " + " ".join([error.response["message"], *error.response.get("output", [])])
+
+    def says(name, value, found):
+        checks.check(name, value in found, found)
+
+    # Who enters where
+    says("an agent with its model", f"in {MODEL}", enters("Robot", ai=MODEL))
+    says("an agent without a model", "its program must give the model", enters("Robot"))
+    says("an AI with an ordinary character", refused, enters("Joe", ai=MODEL))
+    says("an AI with #1", refused, enters("#1", GOD_PASSWORD, ai=MODEL))
+    checks.check("a program with ordinary characters", enters("Joe") == "in " and enters("#1", GOD_PASSWORD) == "in ")
+    checks.check("a wrong password says nothing", not any(text in enters(name, "wrong", ai=MODEL) + enters(name, "wrong") for text in ("An AI", "model") for name in ("Robot", "Joe")))
+    says("an AI cannot create itself", "create_failed", enters("Newbot", op="create", ai=MODEL))
+    checks.check("nothing was created", "v=0" in ann.run("think v=[t(pmatch(Newbot))]"))
+
+    for wrong in (True, False, None, "", "  ", "a\nb", "a\x1b[1mb", "x" * 201, 5):
+        says(f"wrong model {str(wrong)[:9]!r}", "invalid_field", enters("Robot", ai=wrong))
+
+    if os.path.exists(os.path.join(server.dir, "netmush-api")):
+        web = f"ws://127.0.0.1:{port}"
+        says("not by the public API", "only its program", enters("Robot", address=web))
+        says("nor with a model", "only its program", enters("Robot", address=web, ai=MODEL))
+
+    telnet = Client(server)
+    telnet.send("connect Robot Same12-pass")
+    found = telnet.read_until(b"only its program can use it.").decode("latin-1")
+    telnet.send("connect Joe Same12-pass")
+    telnet.run("think in")
+    checks.check("not by Telnet, but another character can", "v=0" in wizard.run("think v=[hasflag(*Robot,connected)]") and wait_for(lambda: "v=1" in wizard.run("think v=[hasflag(*Joe,connected)]")), found)
+    telnet.close()
+
+    # What the others see
+    wizard.run("@desc *Robot=A shiny robot.")
+    wizard.run("@tel *Robot=[loc(*Ann)]")
+    found = ann.run("look Robot")
+    checks.check("notice", notice in found and "A shiny robot." in found, found)
+    ann.run("@set me=terse")
+    says("notice for a terse player", notice, ann.run("look Robot"))
+    ann.run("@set me=!terse")
+    checks.check("no notice for the others", "An AI" not in ann.run("look me") + ann.run("look here") + ann.run("look Joe"))
+    says("softcode", "v=1 1 0 1 PLAYER 1 0", ann.run("think v=[hastype(*Robot,agent)] [hastype(*Robot,player)] [hastype(*Joe,agent)] [hastype(*Joe,player)] [type(*Robot)] [hasflag(*Robot,agent)] [hastype(here,agent)]"))
+    number = re.search(r"v=(#\d+)", ann.run("think v=[num(*Robot)]"))[1]
+    says("search()", f"v=<{number}>", ann.run("think v=<[search(type=agents)]>"))
+    found = ann.run("@search type=agent")
+    checks.check("@search", "Robot" in found and "Joe" not in found, found)
+    checks.check("other searches", {number, "#1"} <= set(wizard.run("think [search(type=players)]").split()) and "Robot" not in wizard.run("@search type=rooms"))
+
+    # Nobody changes what it is, except #1
+    wizard.run("@pcreate Wiz=Same12-pass")
+    wizard.run("@set *Wiz=wizard")
+    helper = Client(server, ("Wiz", "Same12-pass"))
+
+    for who, target in ((ann, "me"), (helper, "me"), (helper, "*Joe"), (wizard, "*Wiz"), (wizard, "me"), (wizard, "here")):
+        who.run(f"@set {target}=agent")
+
+    checks.check("only #1 makes one, not of a wizard", "v=0 0 0 0" in ann.run("think v=[iter(Ann Joe Wiz Wizard,hastype(*##,agent))]"))
+
+    for who, flag in ((wizard, "wizard"), (wizard, "royalty"), (helper, "royalty"), (helper, "!agent")):
+        who.run(f"@set *Robot={flag}")
+
+    says("never a wizard", "v=0 0 1", wizard.run("think v=[hasflag(*Robot,wizard)] [hasflag(*Robot,royalty)] [hasflag(*Robot,agent)]"))
+    wizard.run("@set *Joe=agent")
+    checks.check("#1 converts a player", enters("Joe", ai=MODEL) == f"in {MODEL}" and "its program must" in enters("Joe"))
+    wizard.run("@set *Joe=!agent")
+    checks.check("and back", enters("Joe") == f"in {MODEL}" and refused in enters("Joe", ai=MODEL))
+    wizard.run("@set *Joe=wizard")
+    checks.check("then a wizard", "v=1" in wizard.run("think v=[hasflag(*Joe,wizard)]"))
+    wizard.run("@set *Joe=!wizard")
+
+    # The model: everybody can read it, the AI cannot change it
+    wizard.run("@dig Far")
+    wizard.run("@tel *Robot=Far")
+    says("model from another room", f"<{MODEL}>", ann.run("think <[get(*Robot/AI_MODEL)]>"))
+
+    with TinyMUSH(path, TIMEOUT) as robot:
+        robot.login("Robot", "Same12-pass", ai=MODEL)
+
+        for command in ("&AI_MODEL me=A human", "&AI_MODEL me=", "@wipe me", "@set me/AI_MODEL=!visual", "@set me/AI_MODEL=!wizard", "@chown me/AI_MODEL=me", "@set me=!agent"):
+            robot.command(command)
+            says(f"the AI cannot change it: {command}", f"<{MODEL}> 1", ann.run("think <[get(*Robot/AI_MODEL)]> [hastype(*Robot,agent)]"))
+
+        wizard.run("@quota/set *Robot=20")
+        robot.command("@robot Puppy=Same12-pass")
+        says("its robot is an agent", "v=1", wizard.run("think v=[default(*Puppy/x,hastype(*Puppy,agent))]"))
+
+    enters("Robot", ai="[ansi(hr,x)] %r $x:y")
+    says("a model is not softcode", "<[ansi(hr,x)] %r $x:y>", ann.run("think <[get(*Robot/AI_MODEL)]>"))
+    enters("Robot", ai=MODEL)
+    wizard.run("@desc *Robot=A shiny robot.")
+    wizard.run("@tel *Robot=[loc(*Ann)]")
+    wizard.run("@admin agent_ai_notice=Beep.")
+    says("another notice", f"Beep. Model: {MODEL}", ann.run("look Robot"))
+    wizard.run("@admin agent_ai_notice=")
+    found = ann.run("look Robot")
+    checks.check("no notice at all", "Model" not in found and "A shiny robot." in found, found)
+
+    # The rule does not depend on the module
+    server.stop()
+    write_file(server.config, base)
+    server.start()
+    telnet = Client(server)
+    telnet.send("connect Robot Same12-pass")
+    checks.check("not by Telnet without the module", b"only its program" in telnet.read_until(b"can use it."))
+    telnet.close()
+
+
 class McpClient:
     """Talk to the MCP server like an AI assistant does."""
 
-    def __init__(self, path, name, password, *options, modern=True):
+    def __init__(self, path, name, password, *options, modern=True, identified=True):
         self.modern = modern
         self.last_id = 0
-        self.process = subprocess.Popen([sys.executable, os.path.join(SCRIPTS, "tinymush_mcp.py"), "--name", name, *options, path],
+        self.process = subprocess.Popen([sys.executable, os.path.join(SCRIPTS, "tinymush_mcp.py"), "--name", name, *options, *(["--model", MODEL] if identified else []), path],
                                         env={**os.environ, "TINYMUSH_PASSWORD": password}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 
     def __enter__(self):
@@ -9375,7 +9511,7 @@ def test_mcp(new_server, checks):
     write_file(server.config, read_file(server.config) + "\nmodule agent\n")
     path = server.start_api()
     wizard, ann = players(server, "Ann")
-    wizard.run("@pcreate Robot=Same12-pass")
+    wizard.run("@pcreate/agent Robot=Same12-pass")
 
     with McpClient(path, "Robot", "Same12-pass") as robot:
         found = robot.request("server/discover")["result"]
@@ -9425,6 +9561,17 @@ def test_mcp(new_server, checks):
 
     checks.check("disconnected at the end", wait_for(lambda: "v=0" in wizard.run("think v=[hasflag(*Robot,connected)]")))
 
+    # The assistant tells its model itself
+    with McpClient(path, "Robot", "Same12-pass", identified=False) as robot:
+        checks.check("asked to identify itself", "identify" in robot.request("server/discover")["result"]["instructions"] and
+                     robot.request("tools/list")["result"]["tools"][0]["name"] == "identify")
+        checks.check("nothing before", robot.tool("eval", text="x").startswith("ERROR Identify yourself first") and "v=0" in wizard.run("think v=[hasflag(*Robot,connected)]"))
+        checks.check("not without a model", robot.tool("identify", model=" ").startswith("ERROR") and robot.tool("identify").startswith("ERROR") and
+                     robot.tool("eval", text="x").startswith("ERROR Identify"))
+        checks.check("identify", "Test 1" in robot.tool("identify", model="Test 1") and robot.tool("eval", text="[get(me/AI_MODEL)]") == "Test 1")
+        checks.check("a wrong one changes nothing", robot.tool("identify", model="x" * 300).startswith("ERROR") and robot.tool("eval", text="[get(me/AI_MODEL)]") == "Test 1")
+        checks.check("another one", "Test 2" in robot.tool("identify", model="Test 2") and robot.tool("eval", text="[get(me/AI_MODEL)]") == "Test 2")
+
     # The older protocol
     with McpClient(path, "Robot", "Same12-pass", modern=False) as robot:
         found = robot.request("server/discover")
@@ -9436,15 +9583,11 @@ def test_mcp(new_server, checks):
         checks.check("older tools/list", "resultType" not in robot.request("tools/list")["result"])
         checks.check("older tools/call", robot.tool("eval", text="x") == "x")
 
-    # Powerful characters are refused, unless asked for
-    wizard.run("@set *Ann=wizard")
-
+    # Only the characters made for an AI. Older configurations can have --allow-wizard
     for name, password in (("#1", GOD_PASSWORD), ("Ann", "Same12-pass")):
-        with McpClient(path, name, password) as robot:
-            checks.check(f"{name} refused", robot.tool("who").startswith("ERROR This character is a wizard"))
-
-    with McpClient(path, "Ann", "Same12-pass", "--allow-wizard") as robot:
-        checks.check("--allow-wizard", robot.tool("eval", text="x") == "x")
+        with McpClient(path, name, password, "--allow-wizard") as robot:
+            found = robot.tool("who")
+            checks.check(f"{name} refused by the game", found.startswith("ERROR Cannot log in") and "@pcreate/agent" in found, found)
 
     with McpClient(path, "Robot", "wrong") as robot:
         checks.check("wrong password", "ERROR Cannot log in" in robot.tool("who"))
@@ -12546,6 +12689,7 @@ TESTS = {
     "playerclient": test_player_client,
     "publicapi": test_public_api,
     "mcp": test_mcp,
+    "agentrules": test_agent_rules,
     "sites": test_sites,
     "ipv6": test_ipv6,
     "notify": test_notify,

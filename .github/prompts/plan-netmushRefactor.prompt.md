@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1333.
+Updated on December 29, 2026, after v4.0.0.1336.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -772,6 +772,20 @@ Each part leaves a game that works.
 - The tests of the API on both kinds of connection, and the fragments, sizes and wrong messages of WebSocket.
 - Random messages on the AddressSanitizer build.
 - The client in real browsers.
+
+## Step 13: the characters of the AI
+
+Done. An AI plays a character made for it, and the others can know it.
+
+| Subject | Choice |
+|---|---|
+| Kind of object | A player with the flag `AGENT`, not a new type of object: the server tests the type of the players in about 200 places, and the softcode compares `type()` with `PLAYER` |
+| Creation | `@pcreate/agent`, or `@set *<player>=agent` by `#1` |
+| Access | Only the module `agent`. The rule is in the server, so it stays without the module |
+| Identity | The program must give the model of the AI. The module writes it in the public attribute `AI_MODEL` |
+| Powers | Never a wizard or a royalty. The powers of `@power` stay possible |
+
+The server cannot recognize an AI that uses an ordinary character without saying it.
 
 ## Leave as it is, unless there is a need
 

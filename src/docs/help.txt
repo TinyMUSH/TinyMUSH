@@ -4566,6 +4566,19 @@ Example: @sex me = female
   'examine' as '#3p0'; object #3 with only the Puppet flag is
   '#3p'; but object #3 with only the Marker0 flag is '#3_0'.
  
+& AGENT
+  Flag: AGENT     (players)
+ 
+  An artificial intelligence plays this character. The program of the AI must
+  give its model when it logs in, and the game writes it in the attribute
+  AI_MODEL of the character: get(*<player>/AI_MODEL). Whoever looks at the
+  character is told too.
+ 
+  An agent is a player like the others for the commands and the functions, but
+  nobody can play it with Telnet, SSH or the web, and it cannot be a wizard.
+  hastype(*<player>, AGENT) finds it, and so does '@search type=agents'. Only
+  #1 can change this flag.
+ 
 & ABODE
   Flag: ABODE (A)
  
@@ -13199,8 +13212,11 @@ Topic: SQL SERVERS
   Function: hastype(<object>, <type>)
  
   Returns 1 if <object> is of type <type>, and 0 otherwise. Valid
-  types are: ROOM, EXIT, THING, and PLAYER. If an invalid type is
+  types are: ROOM, EXIT, THING, PLAYER and AGENT. If an invalid type is
   given, the function returns #-1.
+ 
+  An AGENT is the character of an artificial intelligence: it is also a
+  PLAYER, and type() returns PLAYER. See 'help AGENT'.
  
 & INZONE()
   Function: inzone(<object>)
