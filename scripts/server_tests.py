@@ -114,6 +114,7 @@ Usage:
     python3 scripts/server_tests.py game --only regression --telnet  (needs telnetlib3)
 """
 
+import html
 import argparse
 import fcntl
 import glob
@@ -3162,6 +3163,49 @@ class RawWebSocket:
         self.sock.close()
 
 
+STRANGE_NAMES = ("set\\(me,RAN:yes)", "x\\[set(me,RAN:yes)\\]", "\\[set(me,RAN:yes)\\] y", "x\\%\\[set(me,RAN:yes)\\]", "x\\\\\\[set(me,RAN:yes)\\]", "\"hello", ":waves", "say hello", "cu\\{rl\\}y", 'North "Gate"')
+
+
+def test_pueblo_links(new_server, checks):
+    """The links of 'look' for Pueblo: a click goes to the exit or looks at the object, whatever their names."""
+    server = new_server("main")
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Mot2passe-long")
+    wizard.run("@dig Cave")
+    cave = re.search(r"r<(#\d+)>", wizard.run("think r<[search(rooms=Cave)]>")).group(1)
+
+    for name in STRANGE_NAMES:
+        found = wizard.run(f"@open {name};alias={cave}") + wizard.run(f"@create {name} box")
+        checks.check(f"created {name}", "Opened" in found and "created" in found, found)
+
+    wizard.run(f"@open Plain door;door={cave}")
+    wizard.run("@create Lamp")
+    wizard.run("@dolist [lcon(me)]={@desc ##=This is ##.;drop ##}")
+    wizard.run("think [wait(0)]")
+    joe = Client(server, ("Joe", "Mot2passe-long"))
+    joe.send("PUEBLOCLIENT 2.01")
+    joe.send("think start")
+    joe.read_until(b"start")
+    joe.send("look")
+    joe.send("think finished")
+    found = joe.read_until(b"finished").decode("latin-1")
+    joe.send("@set me=!html")
+    joe.read_until(b"leared.")
+    links = [html.unescape(link) for link in re.findall(r'xch_cmd="([^"]*)"', found)]
+    exits = [link for link in links if not link.startswith("look ")]
+    checks.check("a link for each", len(links) == 2 * len(STRANGE_NAMES) + 3 and len(exits) == len(STRANGE_NAMES) + 1, str(links))
+    checks.check("plain names stay", "goto Plain door" in links and "look Lamp" in links and 'goto North "Gate"' in links, str(links))
+
+    for link in exits:
+        found = joe.run(link)
+        checks.check(f"{link} moves", "Cave" in found, found)
+        wizard.run("@tel *Joe=#0")
+
+    seen = [re.findall(r"This is (#\d+)", joe.run(link)) for link in links if link not in exits and "Wizard" not in link and "Joe" not in link]
+    checks.check("each object", all(len(numbers) == 1 for numbers in seen) and len({str(numbers) for numbers in seen}) == len(STRANGE_NAMES) + 1, str(seen))
+    checks.check("no name was run", "ran <>" in wizard.run("think ran <[get(*Joe/RAN)]>"))
+
+
 def test_panels(new_server, checks):
     """The example of docs/PANELS.md, as it is written: the place of a player, its exits and who is there."""
     server = new_server("main", start=False)
@@ -3180,10 +3224,14 @@ def test_panels(new_server, checks):
     def panels(client, timeout=1.5):
         return [event["value"] for event in client.events(timeout) if event["event"] == "data" and event["name"] == "Panel.Set"]
 
+    names = dict(re.findall(r"(#\d+)=([^|]*)\|", wizard.run("think [iter(search(type=player) [lexits(search(rooms=Hall))] [lexits(#0)],##=[name(##)]|)]")))
+
     def place(value):
-        """Title, commands of the exits, and commands of the players."""
+        """Title, commands of the exits, and commands of the players. The commands have numbers: put the names back."""
         exits, here = value["items"]
-        return value["title"], [item["command"] for item in exits["items"]], sorted(item["command"] for item in here["items"])
+        by_name = lambda item: re.sub(r"#\d+$", lambda number: names[number.group()], item["command"])
+        checks.check("only numbers in the commands", all(re.fullmatch(r"(goto|look) #\d+", item["command"]) and by_name(item).endswith(" " + item["label"]) for item in exits["items"] + here["items"]), str(value))
+        return value["title"], [by_name(item) for item in exits["items"]], sorted(by_name(item) for item in here["items"])
 
     def enter(name):
         client = TinyMUSH(path, TIMEOUT)
@@ -12764,6 +12812,7 @@ TESTS = {
     "networkrequests": test_network_requests,
     "playerclient": test_player_client,
     "panels": test_panels,
+    "pueblolinks": test_pueblo_links,
     "publicapi": test_public_api,
     "mcp": test_mcp,
     "agentrules": test_agent_rules,

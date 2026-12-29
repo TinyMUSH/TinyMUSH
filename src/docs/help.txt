@@ -1951,9 +1951,9 @@ Example:
  
   The colors are red, green, yellow, blue, magenta, cyan, quiet and accent.
  
-  <command> is what a click types for the player. Never use a name chosen by
-  a player alone as a command: an exit could have the name of a command. Write
-  'goto <name>' or 'look <name>'.
+  <command> is what a click types for the player. Never put a name, or any
+  text of a player, in it: the game evaluates it with the rights of whoever
+  clicks. Use the number of the object: 'goto #12', 'look #15'.
  
   The file docs/PANELS.md of the source has all the details, and an example
   ready to use: the place of the player, its exits and who is there.

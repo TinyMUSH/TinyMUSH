@@ -13,7 +13,7 @@ This works in any game. The panel shows the place of the player, its exits as bu
 @set Panels=inherit
 &AWAKE Panels=and(hastype(%0,player),hasflag(%0,connected))
 &SHOWN Panels=not(hasflag(%0,dark))
-&ITEMS Panels=\[[iter(filter(SHOWN,%0),json(object,label,json(string,name(##)),command,json(string,%1 [name(##)])),,\,)]\]
+&ITEMS Panels=\[[iter(filter(SHOWN,%0),json(object,label,json(string,name(##)),command,json(string,%1 ##)),,\,)]\]
 &PLACE Panels=json(object,id,json(string,place),title,json(string,name(%0)),items,json(array,json(object,type,json(string,buttons),label,json(string,Exits),items,u(ITEMS,lexits(%0),goto)),json(object,type,json(string,list),label,json(string,Here),items,u(ITEMS,setdiff(filter(AWAKE,lcon(%0)),%1),look))))
 &SEND Panels=oob(setdiff(filter(AWAKE,lcon(%0)),%1),Panel.Set,u(PLACE,%0,%1))
 &LEAVES Panels=u(SEND,loc(%#),%#)
@@ -30,6 +30,7 @@ think set(me,STARTUP:@hook/before internalgoto=[num(Panels)]/LEAVES;@hook/after 
 - **`INHERIT`** is necessary. Without it, the object does not control the players, and `oob()` sends nothing.
 - `@aclientdata` answers a client that has just connected. `@aconnect` and `@adisconnect` tell the players who are already there.
 - `@hook` on `internalgoto` follows all the movements: see `wizhelp @hook`. Only `#1` can use it, and it must be set again each time the server starts. A command has one hook of each kind: if `@hook internalgoto` shows that your game already has some, call `u()` with these attributes from yours.
+- The buttons use the number of each exit, such as `goto #12`, never its name: see [Commands](#commands).
 - `SHOWN` hides what is `DARK`. Change it if your game hides things in another way.
 
 To add your own panel, write its attribute, then send it from the same places. For example, with the health of the player in the attribute `HEALTH`:
@@ -105,7 +106,7 @@ Panel.Update {"id":"map","values":{"map":"#15"}}
 
 `command` is the line that a click sends, as if the player typed it, with the same permissions and the same limits. It has one line, of 200 characters at most. The page shows it before the click, and it appears in the text. The client never sends one without a click.
 
-> **Never use a name chosen by a player alone as a `command`.** An exit called `@destroy me` would run this command for whoever clicks on it. Put a word of your choice before the name, such as `goto <name>` or `look <name>`.
+> **Never put a name, or any other text of a player, in a `command`.** The commands of the game evaluate their text: with a name such as `x[set(me,...)]`, even `goto <name>` runs this code with the rights of whoever clicks. Use the number of the object: `goto #12`, `look #15`. The `label` can have the name.
 
 ## Limits
 
