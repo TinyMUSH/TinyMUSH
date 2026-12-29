@@ -7084,6 +7084,8 @@ def test_login_pages(new_server, checks):
     for stem in ("connect", "register"):
         write_file(os.path.join(docs, f"{stem}.txt"), f"Common {stem}\n")
 
+    pueblo = {}
+
     def shown(name):
         """What the login screen says, from the common part"""
         if name in ("web", "agent"):
@@ -7097,10 +7099,12 @@ def test_login_pages(new_server, checks):
             text = (closed_after(client) or b"").decode("latin-1")
 
         client.close()
+        pueblo[name] = "This world is Pueblo" in text
         return re.findall(r"(?:Common|Only) \w+(?: (?:telnet|tls|ssh|web|agent|other))?", text)
 
     path = server.start_api()
     checks.check("no other text", all(set(shown(name)) == {"Common connect"} for name in names))
+    checks.check("the line for Pueblo, which uses Telnet", pueblo == {name: name in ("telnet", "tls") for name in names}, repr(pueblo))
     client = god(server)
     checks.check("@readcache says nothing of what is not there", "Conn/ssh" not in client.run("@readcache"))
 
