@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1347.
+Updated on December 29, 2026, after v4.0.0.1350.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -917,7 +917,7 @@ NEW-ENVIRON: the server only asks for these two variables, by name. It must not 
 ### What becomes a link
 
 1. **By the server itself**: the exits and the contents in `look`, and the topics after `See also:` and `Continued in` in the help.
-2. **By the softcode**: a function, called `link()` below, which gives the text alone to those who cannot use it.
+2. **By the softcode**: a function, `clickable()`, which gives the text alone to those who cannot use it.
 
 `terminfo()` has a new word, `links`.
 
@@ -925,34 +925,35 @@ NEW-ENVIRON: the server only asks for these two variables, by name. It must not 
 
 A link hides what it does behind a text. In a game, most of the texts come from other players, so a link must never do something that the player did not see.
 
-1. **`send:` is only for what we trust.** The server uses it for its own links. `link()` uses it only if the object that calls it belongs to a wizard and has the flag `INHERIT`, the same objects that can already act for the players with `oob()` and `@force`.
-2. **For all the others, `link()` writes `prompt:`.** The click puts the command in the input line, and the player reads it before pressing Enter. The web client does the same. For Pueblo, which cannot, there is only the text.
+1. **`send:` is only for what we trust.** The server uses it for its own links. `clickable()` uses it only if the object that calls it belongs to a wizard and has the flag `INHERIT`, the same objects that can already act for the players with `oob()` and `@force`.
+2. **For all the others, `clickable()` writes `prompt:`.** The click puts the command in the input line, and the player reads it before pressing Enter. The web client does the same. For Pueblo, which cannot, there is only the text.
 3. **A name is never a command, and never goes in one as it is.** `goto` and `look` evaluate their text with the rights of whoever clicks. A link has the name only if it is plain (letters, digits, spaces and `-_.,'"!?`), otherwise the number of the object: `goto North`, `goto #12`. The links of Pueblo follow this rule too.
 4. **The client shows the command.** Mudlet writes `Send: <command>` when the mouse is on the link. The server never sends the options of Mudlet (`?config=`), which can replace this text, hide the link or add a menu. The web client shows the command in the same way, and writes it in the text after the click.
-5. **No address of the web.** `link()` only makes commands: a text that says one site and opens another is the usual trap. The web client already makes links of the addresses that are visible in the text.
+5. **No address of the web.** `clickable()` only makes commands: a text that says one site and opens another is the usual trap. The web client already makes links of the addresses that are visible in the text.
 6. **The command is one line of 200 characters at most**, without control characters. In the address, everything except letters, digits and `-_.` is written `%XX`: nothing can end the link, or begin an option with `?`.
-7. **Nobody can write such a code by hand.** The server removes the ones that come from a client, a flatfile or an attribute, except those of `link()`. To check: `chr()`, `@emit/html`, the modules, the names, the mail and the channels.
+7. **Nobody can write such a code by hand.** Only the codes of colors go to the clients (`level_ansi_stream()`), and the number of a link is drawn at random.
 8. **A link always ends** with its line, even when the text is cut at 8000 characters. A link that stays open would take the text of the others.
 9. **The player can refuse them**, with a setting of the web client. Mudlet has its own.
 
-What remains possible: a player can copy a text with a `send:` link of a trusted object, and give it another label. So the help of `link()` must say: never put in a link something that cannot be undone, ask for a confirmation.
+What remains possible: a player can copy a text with a `send:` link of a trusted object, and give it another label. So the help of `clickable()` must say: never put in a link something that cannot be undone, ask for a confirmation.
 
-### To decide with a measure: how the text keeps a link
+### How the text keeps a link
 
-The functions on texts (`strlen()`, `mid()`, `ljust()`, `edit()`...) know the colors, as `ESC[...m`, and nothing else: an OSC 8 code would count in the length and could be cut in the middle.
+The functions on texts (`strlen()`, `mid()`, `ljust()`, `edit()`...) know the colors, as `ESC[...m`. A link is one more of these codes, `ESC[=<number>m`, and `ColorState` has its number: these functions copy it, cut it and end it without knowing it. A reset of the colors ends a link too.
 
-- **First choice**: these functions read a link as they read a color. It takes no place, and a cut closes it. All go through `ansi_sequence.c` and `ansi_terminal.c`, but some read the codes themselves.
-- **If this costs too much**: only the links of the server (part 1), written at the moment of the output, and no `link()`.
+- The number is the place of the command in a table of `net_links.c`, with 49 random bits: nobody can write the code of a link that they did not receive. The table keeps the last 16384 different commands. When a number is no longer there, the text stays, without a link.
+- Only `queue_message()` writes the command, for the clients that want links and for Pueblo. `queue_string()` removes the codes for all the others.
+- `set()` writes the colors as `%x`, and `atr_add_raw()` and the mail remove the codes: a link does not outlive the server.
 
-The time of `strlen()`, `mid()` and of the output must stay the same for a text without links.
+Measured on the Release build, with texts of 2000 characters, half of them with 270 codes of colors: the time of 18 functions is the same as before, and the output of a text with colors takes 20 % less.
 
 ### Work, in this order
 
 1. Rule 3 for the links of Pueblo: **done**, with the test `pueblolinks`
 2. NEW-ENVIRON, `terminfo()`, the field `links` of the API, and the links of the server in `look` and the help: **done**, with the test `links`. The text of the game never has the codes: only the output of a connection has them
 3. The web client: `send:`, `prompt:`, the setting: **done**
-4. The measure above, then the function, with its help. It needs another name: `link()` already exists, and does the same as `@link`
-5. In all the parts: random texts and random cuts on the AddressSanitizer build, and the same output as before for a client without links
+4. The function `clickable()`, with its help: **done**, with the test `clickable`. It is not named `link()` because `link()` already exists, and does the same as `@link`
+5. Random texts and random cuts on the AddressSanitizer build, and the same output as before for a client without links: **done**. This found a color read from a memory that nothing had filled, in `table()` and `tables()`
 
 ## Leave as it is, unless there is a need
 

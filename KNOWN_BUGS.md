@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1347.
+Last review: December 29, 2026, for v4.0.0.1350.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1350
+- **Commands in the text, for the softcode**: `clickable(<command>[, <text>])` makes a text that types a command when the player clicks on it. The links of a wizard, and of the objects of a wizard with the flag `INHERIT`, type it at once. Those of the others write it in the line of the player, who reads it first. `strlen()`, `mid()`, `ljust()`, `align()` and the others read a link as a color. See `help clickable()`.
+- `table()` and `tables()` sometimes added a code of color after the last word, or not, for the same call.
+- The output of a text with many colors takes less time.
 
 ### v4.0.0.1347
 - **Security:** Only the codes of colors go to the clients. The players with the flag `COLOR24BIT`, and everybody with `ansi_colors no`, also received the other codes of terminal that somebody typed in a text: such a code can clear the screen, change the title of the window, or make a false link. In v4.0.0.1345, a click on a false link could send a command.

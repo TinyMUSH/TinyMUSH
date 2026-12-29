@@ -23,8 +23,6 @@
 #include "externs.h"
 #include "prototypes.h"
 
-static const ColorState color_none = {0};
-
 #include <stdbool.h>
 #include <string.h>
 #include <time.h>
@@ -295,6 +293,7 @@ char *next_token_colorstate(char *str, const Delim *sep, ColorState *state_ptr)
 			++str;
 		}
 
+		*state_ptr = state;
 		return NULL;
 	}
 
@@ -491,7 +490,8 @@ int list2ansi(ColorState *arr, ColorState *prior_state, int maxlen, char *list, 
 		arr[i - 1] = state;
 	}
 
-	arr[i] = color_none;
+	/* The state after the last word */
+	arr[i - 1] = state;
 	return i - 1;
 }
 

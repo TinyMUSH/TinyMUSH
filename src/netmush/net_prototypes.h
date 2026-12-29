@@ -15,6 +15,7 @@
 #include <netinet/in.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <sys/time.h>
 #include <time.h>
@@ -103,6 +104,7 @@ extern bool wants_links(dbref player);
 extern char *link_command(const char *verb, dbref thing, const char *holder, const char *name);
 extern void add_link(TEXT_LINKS *links, size_t start, size_t end, const char *command);
 extern void notify_links(dbref player, const char *text, TEXT_LINKS *links);
+extern uint64_t remember_link(const char *command, bool prompt);
 extern void queue_message(DESC *d, const char *text);
 extern void raw_notify(dbref player, const char *format, ...) PRINTF_FORMAT(2, 3);
 extern void raw_notify_newline(dbref player);

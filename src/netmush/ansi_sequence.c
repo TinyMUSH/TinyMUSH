@@ -79,6 +79,13 @@ static bool ansi_parse_ansi_code(ColorState *state, const char *code)
     bool changed = false;
     state->reset = ColorStatusNone;
 
+    /* A link of clickable(): a reset ends it too */
+    if (*code == '=')
+    {
+        state->link = strtoull(code + 1, NULL, 10);
+        return true;
+    }
+
     char *copy = XMALLOC(strlen(code) + 1, "copy");
     strcpy(copy, code);
     char *token = strtok(copy, ";");
@@ -322,6 +329,7 @@ bool ansi_parse_ansi_to_sequences(const char *input, ColorSequence *sequences)
             ansi_parse_ansi_code(&new_color, code);
             XFREE(code);
             forget_ends(&new_color);
+            new_color.link = 0;
 
             // If a color or an effect changed, add sequence
             if (!colorstate_equal(&current_color, &new_color))
@@ -447,6 +455,8 @@ char *translate_string_ansi(const char *str, int type)
 
                 if (parse_and_apply_ansi_sequence(&cursor, &next))
                 {
+                    next.link = 0;
+
                     if (!colorstate_equal(&next, &current))
                     {
                         append_mush_from_state(&next, colorstate_equal(&current, &(ColorState){0}), buff, &bp);
@@ -797,4 +807,47 @@ void skip_esccode(char **s)
     }
 
     *s = p;
+}
+
+/** @brief Find the next code of clickable() in a text, or NULL. Faster than strstr() in a text full of colors */
+char *next_link_code(const char *text)
+{
+    for (const char *p = strchr(text, '='); p; p = strchr(p + 1, '='))
+    {
+        if (p - text >= 2 && p[-1] == C_ANSI_CSI && p[-2] == C_ANSI_ESC)
+        {
+            return (char *)p - 2;
+        }
+    }
+
+    return NULL;
+}
+
+/** @brief Remove from a text the codes of clickable(), also the one that is cut at its end */
+void remove_link_codes(char *text)
+{
+    char *from = next_link_code(text), *to = from;
+
+    while (from && *from)
+    {
+        if (!strncmp(from, LINK_CODE_START, strlen(LINK_CODE_START)))
+        {
+            char *end = from + strlen(LINK_CODE_START);
+
+            end += strspn(end, "0123456789");
+
+            if (*end == 'm' || !*end)
+            {
+                from = *end ? end + 1 : end;
+                continue;
+            }
+        }
+
+        *to++ = *from++;
+    }
+
+    if (to)
+    {
+        *to = '\0';
+    }
 }

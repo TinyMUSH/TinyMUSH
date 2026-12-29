@@ -102,6 +102,7 @@ typedef struct ColorState
     ColorStatus highlight;    /**< Text highlighting/bold attribute */
     ColorStatus underline;    /**< Text underline attribute */
     ColorStatus inverse;      /**< Text inverse/reverse attribute */
+    uint64_t link;            /**< Command that a click types: a number of net_links.c, 0 if there is none */
 } ColorState;
 
 /**
@@ -164,6 +165,8 @@ static inline void reset_color_data(ColorInfo *data)
 extern const int C_ANSI_BLACK;
 extern const int C_ANSI_NUM;
 
+#define LINK_CODE_START "\033[=" /**< Starts the code of a link in the texts of the game: a number of net_links.c, then an m */
+#define LINK_CODE_SIZE 26        /**< Longest code of a link, with its end */
 #define C_ANSI_ESC '\033'
 //#define C_ANSI_CSI '['
 extern const char C_ANSI_CSI;

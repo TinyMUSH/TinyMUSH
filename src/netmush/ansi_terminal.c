@@ -20,6 +20,7 @@
 
 #include <stdbool.h>
 #include <ctype.h>
+#include <inttypes.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -212,6 +213,19 @@ ColorStatus to_ansi_escape_sequence(char *buffer, size_t buffer_size, size_t *of
     return state;
 }
 
+/** @brief Write the code that starts a link in a text of the game, or ends it with 0. The text needs LINK_CODE_SIZE bytes */
+void link_code(char *code, uint64_t link)
+{
+    if (link)
+    {
+        XSNPRINTF(code, LINK_CODE_SIZE, LINK_CODE_START "%" PRIu64 "m", link);
+    }
+    else
+    {
+        XSNPRINTF(code, LINK_CODE_SIZE, LINK_CODE_START "m");
+    }
+}
+
 /**
  * @brief Build an ANSI escape sequence to transition between two ColorState values.
  *
@@ -224,8 +238,9 @@ ColorStatus to_ansi_escape_sequence(char *buffer, size_t buffer_size, size_t *of
 char *ansi_transition_colorstate(const ColorState from, const ColorState to, ColorType type, bool no_default_bg)
 {
 
-    char *buffer = XMALLOC(SBUF_SIZE, "ansi_transition_colorstate");
+    char *buffer = XMALLOC(SBUF_SIZE + LINK_CODE_SIZE, "ansi_transition_colorstate");
     size_t offset = 0;
+    ColorState from_colors = from;
 
     if (colorstate_equal(&from, &to))
     {
@@ -234,6 +249,15 @@ char *ansi_transition_colorstate(const ColorState from, const ColorState to, Col
     }
 
     ColorState state = to;
+
+    from_colors.link = to.link;
+
+    if (colorstate_equal(&from_colors, &to))
+    {
+        /* Only the link changes */
+        link_code(buffer, to.link);
+        return buffer;
+    }
 
     /* Respect no_default_bg: do not emit a background reset when target is default. */
     if (no_default_bg)
@@ -261,9 +285,17 @@ char *ansi_transition_colorstate(const ColorState from, const ColorState to, Col
         state.reset = ColorStatusReset;
     }
 
+    bool ends_link = (state.reset == ColorStatusReset);
+
     if (to_ansi_escape_sequence(buffer, SBUF_SIZE, &offset, &state, type) == ColorStatusNone)
     {
         buffer[0] = '\0';
+        ends_link = false;
+    }
+
+    if ((ends_link ? 0 : from.link) != to.link)
+    {
+        link_code(buffer + strlen(buffer), to.link);
     }
 
     return buffer;
@@ -460,7 +492,8 @@ static const char *color_code_end(const char *s)
         return NULL;
     }
 
-    s += 2 + strspn(s + 2, "0123456789;:");
+    for (s += 2; (*s >= '0' && *s <= '9') || *s == ';' || *s == ':'; s++)
+        ;
 
     return (*s == 'm') ? s + 1 : NULL;
 }

@@ -42,7 +42,8 @@ set(NETMUSH_SOURCES
     functions_misc_time.c functions_object.c functions_object_attrs.c functions_object_contents.c
     functions_object_flags.c functions_object_locks.c functions_object_search.c functions_object_speak.c
     functions_string.c functions_string_align.c functions_string_ansi.c functions_string_border.c
-    functions_string_check.c functions_string_crypto.c functions_string_format.c functions_string_search.c
+    functions_string_check.c functions_string_crypto.c functions_string_format.c functions_string_links.c
+    functions_string_search.c
     functions_table.c functions_vars.c functions_vars_grids.c functions_vars_regex.c functions_vars_registers.c
     functions_vars_stacks.c functions_vars_struct_core.c functions_vars_struct_ops.c functions_vars_xvars.c
     queue_entry.c queue_exec.c queue_halt.c queue_list.c queue_main.c queue_notify.c queue_wait.c

@@ -61,7 +61,7 @@ bool colorstate_equal(const ColorState *a, const ColorState *b)
 {
 	return _colorinfo_equal(&a->foreground, &b->foreground) && _colorinfo_equal(&a->background, &b->background) &&
 		   (a->flash == ColorStatusSet) == (b->flash == ColorStatusSet) && (a->highlight == ColorStatusSet) == (b->highlight == ColorStatusSet) &&
-		   (a->underline == ColorStatusSet) == (b->underline == ColorStatusSet) && (a->inverse == ColorStatusSet) == (b->inverse == ColorStatusSet);
+		   (a->underline == ColorStatusSet) == (b->underline == ColorStatusSet) && (a->inverse == ColorStatusSet) == (b->inverse == ColorStatusSet) && a->link == b->link;
 }
 
 /**
@@ -79,6 +79,16 @@ bool colorstate_equal(const ColorState *a, const ColorState *b)
  */
 void append_color_transition(const ColorState *from, const ColorState *to, ColorType type, char *buff, char **bufc)
 {
+if (type == ColorTypeNone && from->link != to->link)
+{
+/* Without colors, there are still the links */
+char code[LINK_CODE_SIZE];
+
+link_code(code, to->link);
+XSAFELBSTR(code, buff, bufc);
+return;
+}
+
 if (type == ColorTypeNone || colorstate_equal(from, to))
 {
 return;
@@ -91,6 +101,20 @@ if (seq)
 XSAFELBSTR(seq, buff, bufc);
 XFREE(seq);
 }
+}
+
+/** @brief Tell if a part of a text has links */
+static bool has_links(const ColorState *states, int start, int end)
+{
+	for (int i = start; i < end; i++)
+	{
+		if (states[i].link)
+		{
+			return true;
+		}
+	}
+
+	return false;
 }
 
 /**
@@ -122,7 +146,7 @@ if (end < start)
 end = start;
 }
 
-if (type == ColorTypeNone)
+if (type == ColorTypeNone && !has_links(states, start, end) && !initial_state.link && !final_state.link)
 {
 if (text && end > start)
 {
