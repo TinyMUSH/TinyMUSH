@@ -17,7 +17,7 @@
 
   /* ---- Settings: only on this computer ---- */
 
-  const settings = {size: 15, theme: "dark", echo: true, reader: false, panels: true, panelsNarrow: false};
+  const settings = {size: 15, theme: "dark", echo: true, reader: false, links: true, panels: true, panelsNarrow: false};
 
   try {
     const kept = JSON.parse(localStorage.getItem("tinymush") || "{}");
@@ -38,6 +38,7 @@
     $("theme").value = settings.theme;
     $("echo").checked = settings.echo;
     $("reader").checked = settings.reader;
+    $("links").checked = settings.links;
     describe();
   }
 
@@ -54,6 +55,7 @@
     settings.theme = $("theme").value;
     settings.echo = $("echo").checked;
     settings.reader = $("reader").checked;
+    settings.links = $("links").checked;
     keepSettings();
     applySettings();
   }
@@ -161,8 +163,13 @@
   }
 
   /* Addresses become links. Only http and https: the text comes from the players */
-  function addText(parent, text) {
+  function addText(parent, text, inLink = false) {
     let start = 0;
+
+    if (inLink) {
+      addPiece(parent, text);
+      return;
+    }
 
     for (const found of text.matchAll(/\bhttps?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]}]/gi)) {
       if (found.index > start) {
@@ -184,6 +191,46 @@
     }
   }
 
+  /*
+   * The command of a link of the game (OSC 8). send: types it, prompt: writes it in the line of the player, who reads
+   * it first. The page always shows it. Everything else is only text: a link never goes to another site
+   */
+  function readLink(address) {
+    const found = /^(send|prompt):([^?]*)$/.exec(address);
+
+    if (!found) {
+      return null;
+    }
+
+    try {
+      const command = decodeURIComponent(found[2]);
+
+      // eslint-disable-next-line no-control-regex
+      return command.trim() && command.length <= 200 && !/[\x00-\x1f\x7f]/.test(command) ? {command, send: found[1] === "send"} : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function makeLink(parent, link) {
+    const button = document.createElement("button");
+
+    button.type = "button";
+    button.className = "command";
+    button.title = link.command;
+    button.addEventListener("click", (event) => {
+      if (link.send) {
+        typeFor(link.command, event.detail > 0);
+      } else {
+        line.value = link.command;
+        fit();
+        line.focus();
+      }
+    });
+    parent.append(button);
+    return button;
+  }
+
   const atEnd = () => output.scrollHeight - output.scrollTop - output.clientHeight < 40;
 
   function goToEnd() {
@@ -198,23 +245,29 @@
       row.className = kind;
       row.textContent = text;
     } else {
-      let start = 0;
+      let start = 0, place = row;
 
-      // Colors, then the other sequences and controls, which are not for a page
-      for (const found of text.matchAll(/\x1b\[([0-9;:]*)m|\x1b\[[0-9;:?]*[ -/]*[@-~]|\x1b[^[]?|[\x00-\x08\x0b-\x1f\x7f]/g)) {
+      // The links of the game, colors, then the other sequences and controls, which are not for a page
+      for (const found of text.matchAll(/\x1b\]8;[^;\x07\x1b]*;([^\x07\x1b]*)(?:\x07|\x1b\\)|\x1b\[([0-9;:]*)m|\x1b\[[0-9;:?]*[ -/]*[@-~]|\x1b[^[]?|[\x00-\x08\x0b-\x1f\x7f]/g)) {
         if (found.index > start) {
-          addText(row, text.slice(start, found.index));
+          addText(place, text.slice(start, found.index), place !== row);
         }
 
         if (found[1] !== undefined) {
-          changeStyle(found[1]);
+          const link = readLink(found[1]);
+
+          place = link ? makeLink(row, link) : row;
+        }
+
+        if (found[2] !== undefined) {
+          changeStyle(found[2]);
         }
 
         start = found.index + found[0].length;
       }
 
       if (start < text.length) {
-        addText(row, text.slice(start));
+        addText(place, text.slice(start), place !== row);
       }
     }
 
@@ -383,14 +436,21 @@
     $("panels").hidden = !panelCount || !open;
   }
 
-  const panels = createPanels($("panels"), (command, pointer) => {
+  /* A click types a command, always shown in the text */
+  function typeFor(command, pointer) {
+    if (!player) {
+      return;
+    }
+
     sendLine(command, true);
 
     // Ready to type, but on a telephone the keyboard would hide the page
     if (pointer && !matchMedia("(pointer: coarse)").matches) {
       line.focus();
     }
-  }, (count) => {
+  }
+
+  const panels = createPanels($("panels"), typeFor, (count) => {
     panelCount = count;
     showPanels();
   });
@@ -430,7 +490,7 @@
     const width = Math.floor((output.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight)) / (box.width / 100));
     const height = Math.floor((output.clientHeight - parseFloat(look.paddingTop) - parseFloat(look.paddingBottom)) / parseFloat(look.lineHeight));
     const limit = (value) => Math.min(9999, Math.max(0, value || 0));
-    const fields = {name: "TinyMUSH-web", width: limit(width), height: limit(height), colors: "truecolor", screen_reader: settings.reader, data: true};
+    const fields = {name: "TinyMUSH-web", width: limit(width), height: limit(height), colors: "truecolor", screen_reader: settings.reader, data: true, links: settings.links};
     const text = JSON.stringify(fields);
 
     if (text !== lastSize && socket && socket.readyState === WebSocket.OPEN) {

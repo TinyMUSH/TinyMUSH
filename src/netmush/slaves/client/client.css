@@ -34,6 +34,9 @@ h1 { font-size: 1rem; margin: 0; white-space: nowrap; overflow: hidden; text-ove
 #output .typed { color: var(--quiet); }
 #output .notice { color: var(--accent); }
 #output a { color: inherit; text-underline-offset: .15em; }
+/* A link of the game: text that types a command */
+#output .command { display: inline; padding: 0; border: 0; background: none; font: inherit; text-align: left; white-space: inherit; text-decoration: underline dotted; text-underline-offset: .2em; }
+#output .command:hover { text-decoration-style: solid; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { padding: .45rem .9rem; border: 1px solid var(--line); border-radius: 4px; background: var(--ground); cursor: pointer; }
 button:hover { border-color: var(--quiet); }

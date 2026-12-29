@@ -40,45 +40,12 @@ int did_attr(dbref player, dbref thing, int what)
 	return 0;
 }
 
-/**
- * @brief Tell if a name can be a part of a command that a click types
- *
- * The commands evaluate their text with the rights of the player who clicks: a name must not have anything
- * that the evaluation reads, such as [ % ( or a backslash.
- */
-static bool is_plain_name(const char *name)
-{
-	for (const char *p = name; *p; p++)
-	{
-		if (!isalnum((unsigned char)*p) && !(*p & 0x80) && !strchr(" -_.,'\"!?", *p))
-		{
-			return false;
-		}
-	}
-
-	return isalnum((unsigned char)*name) || (*name & 0x80);
-}
-
-/** @brief Write in a link of Pueblo what its command is about: the name if it is plain, or the number of the object */
-static void write_link_target(dbref thing, const char *name, char *buff, char **bufc)
-{
-	if (is_plain_name(name))
-	{
-		html_escape(name, buff, bufc);
-	}
-	else
-	{
-		char *number = XASPRINTF("number", "#%d", thing);
-
-		XSAFELBSTR(number, buff, bufc);
-		XFREE(number);
-	}
-}
-
 void look_exits(dbref player, dbref loc, const char *exit_name)
 {
 	dbref thing = NOTHING, parent = NOTHING;
-	char *buff = NULL, *e = NULL, *buff1 = NULL, *e1 = NULL, *buf = NULL;
+	char *buff = NULL, *e = NULL, *buff1 = NULL, *e1 = NULL, *buf = NULL, *command = NULL;
+	TEXT_LINKS links = {0};
+	bool linked = wants_links(player);
 	int foundany = 0, lev = 0, isdark = 0;
 
 	/*
@@ -166,30 +133,49 @@ void look_exits(dbref player, dbref loc, const char *exit_name)
 			{
 				if (Can_See_Exit(player, thing, isdark))
 				{
+					const char *where = "elsewhere";
+
 					e = buff;
 					safe_exit_name(thing, buff, &e);
 					*e = '\0';
 
+					if (linked)
+					{
+						buf = ansi_strip_ansi(buff);
+						command = link_command("goto", thing, NULL, buf);
+						add_link(&links, 0, (size_t)(e - buff), command);
+						XFREE(command);
+						XFREE(buf);
+					}
+
 					if (Location(thing) == NOTHING)
 					{
-						notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s leads nowhere.", buff);
+						where = "nowhere";
 					}
 					else if (Location(thing) == AMBIGUOUS)
 					{
-						notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s leads somewhere.", buff);
+						where = "somewhere";
 					}
 					else if (Location(thing) == HOME)
 					{
-						notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s leads home.", buff);
+						where = "home";
 					}
 					else if (Good_obj(Location(thing)))
 					{
-						notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s leads to %s.", buff, Name(Location(thing)));
+						where = "to ";
 					}
-					else
+
+					XSAFELBSTR(" leads ", buff, &e);
+					XSAFELBSTR(where, buff, &e);
+
+					if (Good_obj(Location(thing)))
 					{
-						notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s leads elsewhere.", buff);
+						XSAFELBSTR(Name(Location(thing)), buff, &e);
 					}
+
+					XSAFELBCHR('.', buff, &e);
+					*e = '\0';
+					notify_links(player, buff, &links);
 				}
 			}
 		}
@@ -207,8 +193,10 @@ void look_exits(dbref player, dbref loc, const char *exit_name)
 						e1 = buff1;
 						safe_exit_name(thing, buff1, &e1);
 						buf = ansi_strip_ansi(buff1);
-						XSAFELBSTR((char *)"<a xch_cmd=\"goto ", buff, &e);
-						write_link_target(thing, buf, buff, &e);
+						command = link_command("goto", thing, NULL, buf);
+						XSAFELBSTR((char *)"<a xch_cmd=\"", buff, &e);
+						html_escape(command, buff, &e);
+						XFREE(command);
 						XFREE(buf);
 						XSAFELBSTR((char *)"\">", buff, &e);
 						/*
@@ -222,7 +210,19 @@ void look_exits(dbref player, dbref loc, const char *exit_name)
 						/*
 						 * Append this exit to the list
 						 */
+						size_t start = (size_t)(e - buff);
+
 						safe_exit_name(thing, buff, &e);
+						*e = '\0';
+
+						if (linked)
+						{
+							buf = ansi_strip_ansi(buff + start);
+							command = link_command("goto", thing, NULL, buf);
+							add_link(&links, start, (size_t)(e - buff), command);
+							XFREE(command);
+							XFREE(buf);
+						}
 					}
 				}
 			}
@@ -240,7 +240,7 @@ void look_exits(dbref player, dbref loc, const char *exit_name)
 		}
 		else
 		{
-			notify(player, buff);
+			notify_links(player, buff, &links);
 		}
 	}
 
@@ -253,7 +253,9 @@ void look_exits(dbref player, dbref loc, const char *exit_name)
 void look_contents(dbref player, dbref loc, const char *contents_name, int style)
 {
 	dbref thing = NOTHING, can_see_loc = NOTHING;
-	char *buff = NULL, *html_buff = NULL, *html_cp = NULL, *remote_num = NULL;
+	char *buff = NULL, *html_buff = NULL, *html_cp = NULL;
+	TEXT_LINKS links = {0};
+	bool linked = wants_links(player);
 
 	/*
 	 * Validate input parameters
@@ -307,40 +309,21 @@ void look_contents(dbref player, dbref loc, const char *contents_name, int style
 						continue;
 					}
 					html_cp = html_buff;
+					char *command = NULL;
+
+					if (linked || Html(player))
+					{
+						/* The holder first: PureName() can give the same place in memory twice */
+						char *holder = (style == CONTENTS_NESTED) ? XSTRDUP(PureName(Location(thing)), "holder") : NULL;
+
+						command = link_command("look", thing, holder, (style == CONTENTS_REMOTE) ? NULL : PureName(thing));
+						XFREE(holder);
+					}
 
 					if (Html(player) && (mushconf.have_pueblo == 1))
 					{
-						XSAFELBSTR("<a xch_cmd=\"look ", html_buff, &html_cp);
-
-						switch (style)
-						{
-						case CONTENTS_LOCAL:
-							write_link_target(thing, PureName(thing), html_buff, &html_cp);
-							break;
-
-						case CONTENTS_NESTED:
-							if (is_plain_name(PureName(Location(thing))) && is_plain_name(PureName(thing)))
-							{
-								html_escape(PureName(Location(thing)), html_buff, &html_cp);
-								XSAFELBSTR("'s ", html_buff, &html_cp);
-								html_escape(PureName(thing), html_buff, &html_cp);
-							}
-							else
-							{
-								write_link_target(thing, "", html_buff, &html_cp);
-							}
-							break;
-
-						case CONTENTS_REMOTE:
-							remote_num = XASPRINTF("remote_num", "#%d", thing);
-							XSAFELBSTR(remote_num, html_buff, &html_cp);
-							XFREE(remote_num);
-							break;
-
-						default:
-							break;
-						}
-
+						XSAFELBSTR("<a xch_cmd=\"", html_buff, &html_cp);
+						html_escape(command, html_buff, &html_cp);
 						XSAFELBSTR("\">", html_buff, &html_cp);
 						html_escape(buff, html_buff, &html_cp);
 						XSAFELBSTR("</a>\r\n", html_buff, &html_cp);
@@ -349,9 +332,15 @@ void look_contents(dbref player, dbref loc, const char *contents_name, int style
 					}
 					else
 					{
-						notify(player, buff);
+						if (linked)
+						{
+							add_link(&links, 0, strlen(buff), command);
+						}
+
+						notify_links(player, buff, &links);
 					}
 
+					XFREE(command);
 					XFREE(buff);
 				}
 			}

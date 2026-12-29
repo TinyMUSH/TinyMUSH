@@ -155,7 +155,7 @@ void raw_notify(dbref player, const char *format, ...)
 
 	for (d = (DESC *)nhashfind((int)player, &mushstate.desc_htab); d; d = d->hashnext)
 	{
-		queue_string(d, NULL, msg);
+		queue_message(d, msg);
 		queue_write(d, "\r\n", 2);
 	}
 	XFREE(msg);

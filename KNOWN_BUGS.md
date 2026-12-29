@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1343.
+Last review: December 29, 2026, for v4.0.0.1345.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1345
+- **Commands in the text**: with the web client, and with the clients that say so such as Mudlet, a click on an exit, a player or an object of `look`, or on a topic of the help, types its command. The other clients receive the same text as before. See `help CLICKS`. A room with an `@exitformat` or a `@conformat` has no links for now.
+- `terminfo()` has the word `links` for these clients. The API has the field `links`: see [docs/API.md](docs/API.md#commands-in-the-text).
+- The Telnet server asks for the option NEW-ENVIRON, and only for two values: whether the client has these links.
 
 ### v4.0.0.1343
 - **Security**: the links that `look` sends to Pueblo had the names of the exits and objects as they are. The builder of an exit could give it a name that runs code with the rights of the player who clicks. A link now has the name only if it is plain, otherwise the number of the object, and the exits use `goto`. Only the players with a Pueblo client, or the flag `HTML`, were concerned.

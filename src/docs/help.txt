@@ -1909,6 +1909,22 @@ Example:
  
   See also: PANELS, oob(), @aclientdata, json(), json_query(), terminfo().
  
+& CLICKS
+  Topic: CLICKS
+ 
+  With some clients, such as Mudlet and the web client, you can click on the
+  text of the game: an exit to go there, a player or an object to look at it,
+  a topic in the help to read it. The click types the command for you, with
+  your permissions. The client shows this command when the mouse is on it.
+ 
+  The other clients receive the same text without these links. Terminfo() has
+  the word 'links' for those that have them. To refuse them, use the settings
+  of the client.
+ 
+  A room with an @exitformat or a @conformat shows its own text, without links.
+ 
+  See also: look, terminfo(), PANELS.
+ 
 & PANELS
   Topic: PANELS
  
@@ -11172,6 +11188,7 @@ performed and the walk down the list stops.
     truecolor     - 24-bit colors
     screenreader  - the player uses a screen reader
     gmcp          - the client accepts data from the game: see 'help GMCP'
+    links         - a click types a command: see 'help CLICKS'
     ssh           - the player uses SSH: the connection is encrypted
     ssl           - the player uses TLS: the connection is encrypted
   You must have the Expanded_Who power, be a Wizard or Royalty, or control the

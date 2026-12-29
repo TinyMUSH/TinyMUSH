@@ -64,6 +64,16 @@
 #define TERMINAL_SEND 1
 #define MAX_TERMINALS 3
 
+/* Telnet option NEW-ENVIRON, RFC 1572. Only two values are asked: some systems have the name of the user in the others */
+#define TELNET_ENVIRONMENT 39
+#define ENVIRONMENT_IS 0
+#define ENVIRONMENT_SEND 1
+#define ENVIRONMENT_INFO 2
+#define ENVIRONMENT_NAME 0
+#define ENVIRONMENT_VALUE 1
+#define ENVIRONMENT_ESCAPE 2
+#define ENVIRONMENT_USER_NAME 3
+
 /* Telnet option CHARSET, RFC 2066 */
 #define TELNET_CHARSET 42
 #define CHARSET_REQUEST 1
@@ -91,6 +101,9 @@ typedef struct telnet
 	bool offered;		   /*!< The options are offered before the first text */
 	bool size_asked;	   /*!< So the client gives the size of its screen without another answer */
 	bool terminal_asked;   /*!< The same for its name */
+	bool environment_asked; /*!< The same for its settings */
+	bool sends_links;	   /*!< It types the command of a link */
+	bool shows_links;	   /*!< It writes this command in the line of the player */
 	bool record_offered;   /*!< The same for the end of a prompt */
 	bool record_accepted;  /*!< Send EOR after a prompt */
 	bool status_offered;   /*!< The game describes itself to those who ask */
@@ -115,7 +128,7 @@ typedef struct telnet
 	char *game_data;	   /*!< Data that the game is sending, or NULL */
 	size_t game_data_size; /*!< Its bytes that came */
 	size_t game_data_length; /*!< And all of them */
-	char option_data[256]; /*!< Start of the content of the subnegotiation */
+	char option_data[MAX_SUBNEGOTIATION]; /*!< Start of the content of the subnegotiation */
 } TELNET;
 
 #ifdef HAVE_ZLIB
@@ -262,6 +275,71 @@ static void ask_terminal(CLIENT *c)
 	send_command(c, request, sizeof(request));
 }
 
+/** @brief Tell the game the name of the client and what it can do */
+static void send_terminal(CLIENT *c)
+{
+	TELNET *t = (TELNET *)c->state;
+
+	send_game(c, LINE_TERMINAL, "%d %s", t->colors | (t->sends_links && t->shows_links ? TERMINAL_LINKS : 0), t->name);
+}
+
+/** @brief Ask if the client has links that type commands */
+static void ask_environment(CLIENT *c)
+{
+	static const char request[] = "\377\372\047\001\003OSC_HYPERLINKS_SEND\003OSC_HYPERLINKS_PROMPT\377\360";
+
+	send_command(c, request, sizeof(request) - 1);
+}
+
+/** @brief Read the settings of the client: for each one a type, its name, ENVIRONMENT_VALUE, and its value */
+static void read_environment(CLIENT *c, const char *data, size_t size)
+{
+	TELNET *t = (TELNET *)c->state;
+	const char *end = data + size;
+	bool sends = t->sends_links, shows = t->shows_links;
+
+	while (data < end)
+	{
+		char text[2][32] = {"", ""};
+		size_t length[2] = {0, 0};
+		int part = 0;
+
+		/* The type of the setting, then its text until the next type */
+		for (data++; data < end && *data != ENVIRONMENT_NAME && *data != ENVIRONMENT_USER_NAME; data++)
+		{
+			if (*data == ENVIRONMENT_VALUE)
+			{
+				part = 1;
+				continue;
+			}
+
+			if (*data == ENVIRONMENT_ESCAPE && data + 1 < end)
+			{
+				data++;
+			}
+
+			if (length[part] < sizeof(text[part]) - 1)
+			{
+				text[part][length[part]++] = *data;
+			}
+		}
+
+		if (!strcmp(text[0], "OSC_HYPERLINKS_SEND"))
+		{
+			t->sends_links = !strcmp(text[1], "1");
+		}
+		else if (!strcmp(text[0], "OSC_HYPERLINKS_PROMPT"))
+		{
+			t->shows_links = !strcmp(text[1], "1");
+		}
+	}
+
+	if ((sends && shows) != (t->sends_links && t->shows_links))
+	{
+		send_terminal(c);
+	}
+}
+
 /** @brief Read a name of the client, and ask for the next one */
 static void read_terminal(CLIENT *c, const char *data, size_t size)
 {
@@ -307,7 +385,7 @@ static void read_terminal(CLIENT *c, const char *data, size_t size)
 		}
 	}
 
-	send_game(c, LINE_TERMINAL, "%d %s", t->colors, t->name);
+	send_terminal(c);
 
 	if (t->terminals < MAX_TERMINALS)
 	{
@@ -400,6 +478,12 @@ static void read_subnegotiation(CLIENT *c)
 	if (end - data >= 2 && data[0] == TELNET_TERMINAL_TYPE && data[1] == TERMINAL_IS)
 	{
 		read_terminal(c, data + 2, (size_t)(end - data) - 2);
+		return;
+	}
+
+	if (end - data >= 2 && data[0] == TELNET_ENVIRONMENT && (data[1] == ENVIRONMENT_IS || data[1] == ENVIRONMENT_INFO) && t->environment_asked)
+	{
+		read_environment(c, data + 2, (size_t)(end - data) - 2);
 		return;
 	}
 
@@ -599,6 +683,16 @@ static void negotiate(CLIENT *c, unsigned char command, unsigned char option)
 			ask_terminal(c);
 		}
 	}
+	else if (command == WILL && option == TELNET_ENVIRONMENT)
+	{
+		if (!t->environment_asked)
+		{
+			t->environment_asked = true;
+			answer(c, DO, option);
+		}
+
+		ask_environment(c);
+	}
 	else if (command == WILL)
 	{
 		answer(c, (option == TELNET_ECHO || charset) ? DO : DONT, option);
@@ -770,7 +864,12 @@ static void offer_options(CLIENT *c)
 		send_option(c, DO, TELNET_TERMINAL_TYPE);
 	}
 
-	t->record_offered = t->status_offered = t->data_offered = t->compress_offered = t->size_asked = t->terminal_asked = true;
+	if (!t->environment_asked)
+	{
+		send_option(c, DO, TELNET_ENVIRONMENT);
+	}
+
+	t->record_offered = t->status_offered = t->data_offered = t->compress_offered = t->size_asked = t->terminal_asked = t->environment_asked = true;
 }
 
 /**

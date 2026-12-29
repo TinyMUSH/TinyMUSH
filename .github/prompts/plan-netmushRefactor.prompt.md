@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1343.
+Updated on December 29, 2026, after v4.0.0.1345.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -900,7 +900,7 @@ The look of the site itself (logo, colors, welcome text beside the game) is anot
 
 ## Step 15: commands in the text (links)
 
-To approve before the work. An exit, an object or a topic of the help becomes a link in the text: a click types its command. The players without a client for this see the same text as today.
+Approved. `net_links.c` has the links of the server. An exit, an object or a topic of the help becomes a link in the text: a click types its command. The players without a client for this see the same text as today.
 
 ### Choices
 
@@ -917,7 +917,7 @@ NEW-ENVIRON: the server only asks for these two variables, by name. It must not 
 ### What becomes a link
 
 1. **By the server itself**: the exits and the contents in `look`, and the topics after `See also:` and `Continued in` in the help.
-2. **By the softcode**: a function `link(<command>[, <text>])`, which gives the text alone to those who cannot use it.
+2. **By the softcode**: a function, called `link()` below, which gives the text alone to those who cannot use it.
 
 `terminfo()` has a new word, `links`.
 
@@ -949,9 +949,9 @@ The time of `strlen()`, `mid()` and of the output must stay the same for a text 
 ### Work, in this order
 
 1. Rule 3 for the links of Pueblo: **done**, with the test `pueblolinks`
-2. NEW-ENVIRON, `terminfo()`, the field `links` of the API, and the links of the server in `look` and the help
-3. The web client: `send:`, `prompt:`, the setting
-4. The measure above, then `link()` with its help
+2. NEW-ENVIRON, `terminfo()`, the field `links` of the API, and the links of the server in `look` and the help: **done**, with the test `links`. The text of the game never has the codes: only the output of a connection has them
+3. The web client: `send:`, `prompt:`, the setting: **done**
+4. The measure above, then the function, with its help. It needs another name: `link()` already exists, and does the same as `@link`
 5. In all the parts: random texts and random cuts on the AddressSanitizer build, and the same output as before for a client without links
 
 ## Leave as it is, unless there is a need
