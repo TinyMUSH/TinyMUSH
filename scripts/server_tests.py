@@ -6939,6 +6939,25 @@ def test_small_functions(new_server, checks):
     server.stop()
 
 
+def test_empty_calls(new_server, checks):
+    """Each function answers when it has no argument, or only empty ones."""
+    server = new_server("emptycalls", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+    names = re.findall(r"[A-Z@][A-Z0-9_@]*", client.run("@list functions").split(":", 1)[1].split("<done")[0])
+    checks.check("the list of the functions", len(names) > 400, len(names))
+    wrong = [f"{name}({commas})" for name in names for commas in ("", ",", ",,,") if "GAME:" in client.run(f"think {name}({commas})")]
+    checks.check("each function answers", not wrong, repr(wrong[:20]))
+
+    for name in ("json", "json_query"):
+        found = client.run(f"think {name}()")
+        checks.check(f"{name}() says that it needs arguments", "ARGUMENT" in found, repr(found[:100]))
+
+    client.close()
+    server.stop()
+
+
 def test_inherit_lock(new_server, checks):
     """@lock/inherit on a parent locks its children that have no lock, and not the parent itself."""
     server = new_server("inheritlock", start=False)
@@ -13873,6 +13892,7 @@ TESTS = {
     "align": test_align,
     "ucall": test_ucall,
     "commandmemory": test_command_memory,
+    "emptycalls": test_empty_calls,
     "inheritlock": test_inherit_lock,
     "think": test_think,
     "matching": test_matching,
