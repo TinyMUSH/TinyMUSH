@@ -1907,7 +1907,58 @@ Example:
       {think oob(%#,Char.Items.List,json(object,location,json(string,inv),
       count,json(number,words(lcon(%#)))))}
  
-  See also: oob(), @aclientdata, json(), json_query(), terminfo().
+  See also: PANELS, oob(), @aclientdata, json(), json_query(), terminfo().
+ 
+& PANELS
+  Topic: PANELS
+ 
+  The web client can show panels beside the text: gauges, timers, lists,
+  buttons, a map. The softcode sends them with oob(), as data of GMCP:
+    Panel.Set       creates a panel, or replaces the one with the same id.
+    Panel.Update    changes some of its values.
+    Panel.Remove    removes a panel, or all of them without a value.
+ 
+  The client sends Core.Supports.Set after the login, which runs @aclientdata:
+  this is when the game sends its panels.
+ 
+  Example, on an object of the Master Room that belongs to a wizard and has the
+  flag INHERIT:
+    @aclientdata Panels=@switch %0=Core.Supports.Set,@trigger me/SHOW=%#
+    &SHOW Panels=think oob(%0,Panel.Set,json(object,id,json(string,you),
+      title,json(string,name(%0)),items,json(array,json(object,
+      type,json(string,gauge),key,json(string,hp),label,json(string,Health),
+      value,json(number,42),max,json(number,60),color,json(string,green)))))
+ 
+  Then, to change the gauge:
+    think oob(<player>,Panel.Update,json(object,id,json(string,you),
+      values,json(object,hp,json(number,37))))
+ 
+  Continued in 'help PANELS2'.
+ 
+& PANELS2
+ 
+  A panel has an id, a title, an order and items. Each item has a type, and may
+  have a label, a color, and a key for Panel.Update, which changes the first
+  field of this list:
+    gauge       value, min (0), max (100), low: alert under this percentage
+    timer       seconds, max. The client counts them down
+    value       value
+    text        value
+    list        items: texts, or objects with label, value, color, command
+    buttons     items: objects with label, command
+    map         here, places: objects with id, x, y, label, color, command,
+                links: pairs of id
+ 
+  The colors are red, green, yellow, blue, magenta, cyan, quiet and accent.
+ 
+  <command> is what a click types for the player. Never use a name chosen by
+  a player alone as a command: an exit could have the name of a command. Write
+  'goto <name>' or 'look <name>'.
+ 
+  The file docs/PANELS.md of the source has all the details, and an example
+  ready to use: the place of the player, its exits and who is there.
+ 
+  See also: GMCP, oob(), @aclientdata, json().
  
 & @aclientdata
   Command: @aclientdata <player> = <command-list>
@@ -12150,7 +12201,7 @@ performed and the walk down the list stops.
     > think oob(me,Char.Vitals,json(object,hp,json(number,42)))
     1
  
-  See also: GMCP, json(), @aclientdata, terminfo().
+  See also: GMCP, PANELS, json(), @aclientdata, terminfo().
  
 & OEMIT()
   Function:  oemit(<target>, <string>)

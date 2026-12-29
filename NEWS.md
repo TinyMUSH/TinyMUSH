@@ -15,6 +15,7 @@ The main new features. [KNOWN_BUGS.md](KNOWN_BUGS.md#fixed-by-version) has the d
 ## Modules
 
 - Players can use the game with a web browser, on a computer or a telephone. The game gives the page itself, once the public API is on. See [Web Client](docs/API.md#web-client).
+- The softcode can show panels in the web client: gauges, buttons, lists, a map. See [Panels](docs/PANELS.md).
 - The public API lets programs and web pages use the game from other computers, with WebSocket. It is off by default. See [its documentation](docs/API.md).
 - The new `agent` module, not loaded by default, lets local programs use the game without Telnet, and read or change attributes, objects and the list of players as data. See [its documentation](src/modules/agent/README.md).
 - `scripts/tinymush_mcp.py` is an MCP server that lets an AI assistant play a character. It is a character made for an AI, with `@pcreate/agent`: the players can see it, and which model plays. See [Characters of the AI](src/modules/agent/README.md#characters-of-the-ai).

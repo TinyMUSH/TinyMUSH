@@ -402,6 +402,7 @@ static void send_page(CLIENT *c, const char *path)
 		{"", "text/html", index_html, sizeof(index_html)},
 		{"client.css", "text/css", client_css, sizeof(client_css)},
 		{"client.js", "text/javascript", client_js, sizeof(client_js)},
+		{"panels.js", "text/javascript", panels_js, sizeof(panels_js)},
 	};
 	size_t length = strcspn(path, " ?"), start = length;
 

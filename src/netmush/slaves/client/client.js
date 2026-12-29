@@ -17,7 +17,7 @@
 
   /* ---- Settings: only on this computer ---- */
 
-  const settings = {size: 15, theme: "dark", echo: true, reader: false};
+  const settings = {size: 15, theme: "dark", echo: true, reader: false, panels: true, panelsNarrow: false};
 
   try {
     const kept = JSON.parse(localStorage.getItem("tinymush") || "{}");
@@ -41,18 +41,20 @@
     describe();
   }
 
-  function changeSettings() {
-    settings.size = Number($("size").value);
-    settings.theme = $("theme").value;
-    settings.echo = $("echo").checked;
-    settings.reader = $("reader").checked;
-
+  function keepSettings() {
     try {
       localStorage.setItem("tinymush", JSON.stringify(settings));
     } catch {
       // The same
     }
+  }
 
+  function changeSettings() {
+    settings.size = Number($("size").value);
+    settings.theme = $("theme").value;
+    settings.echo = $("echo").checked;
+    settings.reader = $("reader").checked;
+    keepSettings();
     applySettings();
   }
 
@@ -276,6 +278,7 @@
           status.textContent = "Connected, no character";
           lastSize = "";
           describe();
+          introduce();
           resolve(true);
         } else if (message.event) {
           useEvent(message);
@@ -318,7 +321,10 @@
       addLine(message.text);
     } else if (message.event === "logout") {
       leave();
+      introduce();
       welcome();
+    } else if (message.event === "data") {
+      panels.receive(message.name, message.value);
     } else if (message.event === "closed") {
       reason = message.reason;
     }
@@ -363,6 +369,46 @@
     }
   }, PING_TIME);
 
+  /* ---- Panels ---- */
+
+  const NARROW = "(max-width: 47.99rem)"; // The same as in client.css
+  const isNarrow = () => matchMedia(NARROW).matches;
+  let panelCount = 0;
+
+  function showPanels() {
+    const open = isNarrow() ? settings.panelsNarrow : settings.panels;
+
+    $("show-panels").hidden = !panelCount;
+    $("show-panels").setAttribute("aria-expanded", open);
+    $("panels").hidden = !panelCount || !open;
+  }
+
+  const panels = createPanels($("panels"), (command, pointer) => {
+    sendLine(command, true);
+
+    // Ready to type, but on a telephone the keyboard would hide the page
+    if (pointer && !matchMedia("(pointer: coarse)").matches) {
+      line.focus();
+    }
+  }, (count) => {
+    panelCount = count;
+    showPanels();
+  });
+
+  matchMedia(NARROW).addEventListener("change", showPanels);
+  $("show-panels").addEventListener("click", () => {
+    const name = isNarrow() ? "panelsNarrow" : "panels";
+
+    settings[name] = !settings[name];
+    keepSettings();
+    showPanels();
+  });
+
+  /* What this client knows. The game receives it after the login, and then sends its panels */
+  function introduce() {
+    request("data", {name: "Core.Supports.Set", value: ["Panel 1"]});
+  }
+
   /* ---- Size of the screen ---- */
 
   let lastSize = "", sizeTimer = 0;
@@ -384,7 +430,7 @@
     const width = Math.floor((output.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight)) / (box.width / 100));
     const height = Math.floor((output.clientHeight - parseFloat(look.paddingTop) - parseFloat(look.paddingBottom)) / parseFloat(look.lineHeight));
     const limit = (value) => Math.min(9999, Math.max(0, value || 0));
-    const fields = {name: "TinyMUSH-web", width: limit(width), height: limit(height), colors: "truecolor", screen_reader: settings.reader};
+    const fields = {name: "TinyMUSH-web", width: limit(width), height: limit(height), colors: "truecolor", screen_reader: settings.reader, data: true};
     const text = JSON.stringify(fields);
 
     if (text !== lastSize && socket && socket.readyState === WebSocket.OPEN) {
@@ -427,6 +473,7 @@
 
   function leave() {
     player = null;
+    panels.clear();
     typing.hidden = true;
     login.hidden = false;
     goToEnd();
@@ -502,8 +549,8 @@
     fit();
   }
 
-  async function sendLine(text) {
-    if (settings.echo) {
+  async function sendLine(text, always = false) {
+    if (settings.echo || always) {
       addLine(SECRET.test(text) ? `> ${text.trim().split(/\s/, 1)[0]} …` : `> ${text}`, "typed");
     }
 
@@ -528,7 +575,7 @@
     draft = line.value = "";
     fit();
     goToEnd();
-    text.split(/\r?\n/).forEach(sendLine);
+    text.split(/\r?\n/).forEach((one) => sendLine(one));
     line.focus();
   });
 

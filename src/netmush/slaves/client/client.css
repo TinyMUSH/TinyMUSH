@@ -23,6 +23,8 @@ body {
 header { display: flex; align-items: center; gap: 1rem; padding: .4rem .8rem; background: var(--bar); border-bottom: 1px solid var(--line); }
 h1 { font-size: 1rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #status { flex: 1; margin: 0; font-size: .875rem; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#middle { flex: 1; min-height: 0; display: flex; }
+#reading { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 #output {
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .6rem .8rem;
   font: var(--size)/1.35 ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; font-variant-ligatures: none;
@@ -54,6 +56,41 @@ input:not([type="checkbox"], [type="range"]), select, textarea { width: 100%; pa
 #typing { display: flex; gap: .6rem; align-items: flex-end; }
 #line { resize: none; max-height: 30dvh; line-height: 1.4; }
 .hidden-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Panels: beside the text, or above it on a telephone */
+#panels { width: 19rem; overflow-y: auto; overscroll-behavior: contain; padding: .6rem .8rem; background: var(--bar); border-left: 1px solid var(--line); font-size: .9375rem; overflow-wrap: anywhere; }
+@media (max-width: 47.99rem) {
+  #middle { flex-direction: column-reverse; }
+  #reading { min-height: 0; }
+  header { gap: .5rem; }
+  header button { padding: .3rem .6rem; }
+  #panels { width: auto; max-height: 45%; border-left: 0; border-bottom: 1px solid var(--line); }
+}
+.panel + .panel { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.panel h2 { margin: 0 0 .5rem; font-size: 1rem; }
+.item + .item { margin-top: .55rem; }
+.item p, .item ul { margin: 0; padding: 0; list-style: none; }
+.item p { white-space: pre-wrap; }
+.row { display: flex; justify-content: space-between; gap: .8rem; align-items: baseline; }
+.label { color: var(--quiet); }
+.number { font-variant-numeric: tabular-nums; text-align: right; }
+.bar { height: .5rem; margin-top: .2rem; background: var(--line); border-radius: 2px; overflow: hidden; }
+.part { height: 100%; background: currentColor; }
+.low .bar { color: var(--bad); }
+.low .number { color: var(--bad); font-weight: 600; }
+.choices { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .3rem; }
+.list button { padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: .15em; }
+.list li + li { margin-top: .25rem; }
+@media (pointer: coarse) { .list li + li { margin-top: .6rem; } }
+/* A map: the player moves it with the finger, the mouse or the arrows */
+.map-view { max-height: 14rem; margin-top: .3rem; overflow: auto; background: var(--ground); border: 1px solid var(--line); border-radius: 4px; }
+.ground { position: relative; margin: 0 auto; }
+.ground svg { position: absolute; width: 100%; height: 100%; stroke: var(--quiet); stroke-width: 2; }
+.ground .place { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; width: 4.6rem; height: 2.5rem; padding: 0 .2rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bar); font-size: .75rem; line-height: 1.15; text-align: center; overflow: hidden; }
+.ground button.place { border-color: var(--quiet); }
+.ground .here { border: 2px solid var(--accent); font-weight: 600; }
+[data-color="red"] { color: var(--c1); } [data-color="green"] { color: var(--c2); } [data-color="yellow"] { color: var(--c3); }
+[data-color="blue"] { color: var(--c4); } [data-color="magenta"] { color: var(--c5); } [data-color="cyan"] { color: var(--c6); }
+[data-color="quiet"] { color: var(--quiet); } [data-color="accent"] { color: var(--accent); }
 dialog { width: min(24rem, calc(100vw - 2rem)); background: var(--bar); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 1.2rem; }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 dialog h2 { margin: 0 0 1rem; font-size: 1.1rem; }

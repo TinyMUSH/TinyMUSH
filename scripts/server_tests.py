@@ -3162,6 +3162,82 @@ class RawWebSocket:
         self.sock.close()
 
 
+def test_panels(new_server, checks):
+    """The example of docs/PANELS.md, as it is written: the place of a player, its exits and who is there."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nmodule agent\ncommand_quota_max 100000\n")
+    path = server.start_api()
+    wizard = god(server)
+    blocks = re.findall(r"```mush\n(.*?)```", read_file(os.path.join(SCRIPTS, "..", "docs", "PANELS.md")), re.S)
+    checks.check("the examples", len(blocks) == 3)
+
+    for line in ("@dig Attic", "@admin master_room=[search(rooms=Attic)]", "@dig Hall", "@tel me=[search(rooms=Hall)]", '@open Garden "Gate";garden;g=#0', "@open Secret;secret=#0", "@set secret=dark", "@tel me=#0",
+                 "@open Hall;hall;h=[search(rooms=Hall)]", "@pcreate Joe=Same12-pass", "@pcreate Ann=Same12-pass", "@create Lantern", "drop Lantern", *blocks[0].splitlines()):
+        wizard.run(line)
+
+    checks.check("the object is ready", "Attic" in wizard.run("think [name(loc(search(things=Panels)))]"))
+
+    def panels(client, timeout=1.5):
+        return [event["value"] for event in client.events(timeout) if event["event"] == "data" and event["name"] == "Panel.Set"]
+
+    def place(value):
+        """Title, commands of the exits, and commands of the players."""
+        exits, here = value["items"]
+        return value["title"], [item["command"] for item in exits["items"]], sorted(item["command"] for item in here["items"])
+
+    def enter(name):
+        client = TinyMUSH(path, TIMEOUT)
+        client.request("client", data=True)
+        client.login(name, "Same12-pass")
+        client.request("data", name="Core.Supports.Set", value=["Panel 1"])
+        return client
+
+    joe = enter("Joe")
+    found = panels(joe)
+    checks.check("after the login", found and place(found[-1]) == ("Limbo", ["goto Hall"], ["look Joe", "look Wizard"]), str(found))
+    ann = enter("Ann")
+    found = panels(joe)
+    checks.check("somebody connects", found and place(found[-1])[2] == ["look Ann", "look Joe", "look Wizard"], str(found))
+    panels(ann)
+    joe.command("goto Hall")
+    found = panels(joe)
+    checks.check("in another room, without the dark exit", found and place(found[-1]) == ("Hall", ['goto Garden "Gate"'], ["look Joe"]), str(found))
+    found = panels(ann)
+    checks.check("somebody leaves", found and place(found[-1]) == ("Limbo", ["goto Hall"], ["look Ann", "look Wizard"]), str(found))
+    joe.command('goto Garden "Gate"')
+    found = panels(ann)
+    checks.check("the command of a button works, and somebody arrives", found and place(found[-1])[2] == ["look Ann", "look Joe", "look Wizard"], str(found))
+    wizard.run("@tel *Joe=[search(rooms=Hall)]")
+    checks.check("@tel", [place(value)[0] for value in panels(joe)][-1:] == ["Hall"] and place(panels(ann)[-1])[2] == ["look Ann", "look Wizard"])
+    joe.command("home")
+    checks.check("home", [place(value)[0] for value in panels(joe)][-1:] == ["Limbo"])
+    panels(ann)
+    joe.close()
+    found = panels(ann)
+    checks.check("somebody disconnects", found and place(found[-1])[2] == ["look Ann", "look Wizard"], str(found))
+
+    # The hooks come back with the server. @admin does not outlive it: the configuration has the Master Room
+    room = re.search(r"r<#(\d+)>", wizard.run("think r<[config(master_room)]>")).group(1)
+    write_file(server.config, read_file(server.config) + f"\nmaster_room {room}\n")
+    wizard.send("@restart")
+    wizard.read_until(b"Restart finished.")
+    ann = enter("Ann")
+    checks.check("after a restart, the login", [place(value)[0] for value in panels(ann)][-1:] == ["Limbo"])
+    ann.command("goto Hall")
+    checks.check("after a restart, a movement", [place(value)[0] for value in panels(ann)][-1:] == ["Hall"])
+
+    # The second example, then the third one
+    for line in blocks[1].splitlines():
+        wizard.run(line.replace(" Panels=", " #%s=" % re.search(r"n<#(\d+)>", wizard.run("think n<[search(things=Panels)]>")).group(1)))
+
+    ann = enter("Ann")
+    found = [value for value in panels(ann) if value["id"] == "status"]
+    checks.check("a gauge", found and found[0]["items"] == [{"type": "gauge", "key": "health", "label": "Health", "value": 100, "low": 25, "color": "green"}], str(found))
+    wizard.run(blocks[2].strip().replace("<player>", "*Ann"))
+    found = [event.get("value") for event in ann.events(1.5) if event["event"] == "data"]
+    checks.check("a new value", found == [{"id": "status", "values": {"health": 37}}], str(found))
+
+
 def test_player_client(new_server, checks):
     """What the API gives to a client for players: login screen, creation, guests, prompts, screen, data."""
     server = new_server("main", start=False)
@@ -3325,7 +3401,7 @@ def test_public_api(new_server, checks):
     # The files of the page come whole, and nothing else can run in it
     sources = os.path.join(SCRIPTS, "..", "src", "netmush", "slaves", "client")
 
-    for name, path, kind in (("index.html", "/", "text/html"), ("client.css", "/client.css", "text/css"), ("client.js", "/client.js", "text/javascript")):
+    for name, path, kind in (("index.html", "/", "text/html"), ("client.css", "/client.css", "text/css"), ("client.js", "/client.js", "text/javascript"), ("panels.js", "/panels.js", "text/javascript")):
         with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=TIMEOUT) as answer:
             policy = answer.headers["Content-Security-Policy"]
             checks.check(name, answer.read().decode("latin-1") == read_file(os.path.join(sources, name)) and answer.headers.get_content_type() == kind and
@@ -12687,6 +12763,7 @@ TESTS = {
     "requests": test_requests,
     "networkrequests": test_network_requests,
     "playerclient": test_player_client,
+    "panels": test_panels,
     "publicapi": test_public_api,
     "mcp": test_mcp,
     "agentrules": test_agent_rules,
