@@ -3351,6 +3351,28 @@ def test_terminal_codes(new_server, checks):
         agent.close()
 
 
+def test_table_colors(new_server, checks):
+    """The color after the last word of a table was read from a memory that nothing had filled."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard = god(server)
+    wizard.run("@set me=ansi")
+
+    for expression, expected in (
+        ("table(%r%xr[space(3)],40,40)", " " * 39 + "\r\n"), ("tables(a%r- b,5 5)", "a    \r\n-     b    \r\n"),
+        ("tables(a[ansi(r,b)]|c,5 5,,,|)", "a\x1b[31mb\x1b[0m    c    \r\n"), ("tables(a--[ansi(r,b)]--c,3 3 3,,,--)", "a   \x1b[31mb\x1b[0m   c  \r\n"),
+        ("tables(a--%xrb,3 3,,,--)", "a   \x1b[31mb\x1b[0m  \r\n")):
+        seen = set()
+
+        for turn in range(20):
+            wizard.run(f"think [strlen(align(20 20,repeat([ansi(r,x y)],{turn}),[ansi(hb,b)]))]")
+            seen.add(wizard.run(f"think [{expression}]"))
+
+        texts = {text[:text.rindex("<done")] for text in seen}
+        checks.check(expression, len(texts) == 1 and texts.pop().startswith(expected), repr(seen)[:500])
+
+
 def test_panels(new_server, checks):
     """The example of docs/PANELS.md, as it is written: the place of a player, its exits and who is there."""
     server = new_server("main", start=False)
@@ -12959,6 +12981,7 @@ TESTS = {
     "links": test_links,
     "panels": test_panels,
     "pueblolinks": test_pueblo_links,
+    "tablecolors": test_table_colors,
     "terminalcodes": test_terminal_codes,
     "publicapi": test_public_api,
     "mcp": test_mcp,
