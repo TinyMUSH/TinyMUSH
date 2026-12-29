@@ -6981,6 +6981,21 @@ def test_warnings(new_server, checks):
     joe.run(f"@lock {north}=me")
     checks.check("a lock without fail message", warnings(f" {north}")[0] == ["exit-msgs", "exit-multiple"], repr(warnings(f" {north}")))
     joe.run(f"@set {north}=dark")
+    # The game does not look for the lock of a parent
+    ways = made("create(Ways,10)")
+    joe.run(f"@open East={cave}")
+    east = "#" + re.search(r"#(\d+)", joe.run("think <[locate(me,East,e)]>")).group(1)
+
+    for name in ("succ", "osucc", "odrop"):
+        joe.run(f"@{name} {ways}=x")
+
+    joe.run(f"@lock {ways}=me")
+    joe.run(f"@parent {east}={ways}")
+    checks.check("the lock of a parent", warnings(f" {east}")[0] == [], repr(warnings(f" {east}")))
+    joe.run(f"@lock/use {east}=@{east}")
+    checks.check("a lock that names the lock of a child", "lock-checks" in warnings(f" {east}")[0], repr(warnings(f" {east}")))
+    joe.run(f"@destroy/instant/override {east}")
+    joe.run(f"@destroy/instant/override {ways}")
     checks.check("a dark exit", warnings(f" {north}")[0] == ["exit-multiple"], repr(warnings(f" {north}")))
 
     # Choices
@@ -7600,7 +7615,11 @@ def test_command_memory(new_server, checks):
     late = Client(server, ("Joe", "Same12-pass"))
     found = late.run("think ready")
     checks.check("%m after the queue", "room <>" in found, found)
+    # The mail tells the other connection that this one ends: nothing of it may arrive during what follows
+    late.sock.sendall(b"QUIT\r\n")
+    closed_after(late)
     late.close()
+    client.run("think ready")
 
     # Pipes, and the end of a list
     for commands, expected in (("think a;|think <%|>;think c", "<a\n>\nc"), ("think a;|think b%|;|think <%|>", "<ba\n\n>"),

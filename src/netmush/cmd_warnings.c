@@ -216,13 +216,25 @@ static void check_messages(CHECK *check, dbref thing, const char *name, const ch
 	}
 }
 
+/** @brief Has the object a default lock of its own? Locks are not inherited */
+static bool has_lock(dbref thing)
+{
+	int aflags = 0, alen = 0;
+	dbref aowner = NOTHING;
+	char *key = atr_get(thing, A_LOCK, &aowner, &aflags, &alen);
+	const bool found = *key != '\0';
+
+	XFREE(key);
+	return found;
+}
+
 /** @brief Look at the messages of the exits and things, for those who pass their lock and those who do not */
 static void check_use(CHECK *check, dbref thing, const char *name)
 {
 	static const int exit_messages[] = {A_SUCC, A_OSUCC, A_ODROP, 0}, thing_messages[] = {A_SUCC, A_OSUCC, A_DROP, A_ODROP, 0}, fail[] = {A_FAIL, 0};
 	int aflags = 0, alen = 0;
 	dbref aowner = NOTHING;
-	char *key = atr_pget(thing, A_LOCK, &aowner, &aflags, &alen);
+	char *key = atr_get(thing, A_LOCK, &aowner, &aflags, &alen); /* Like could_doit(): a lock is not inherited */
 	BOOLEXP *lock = boolexp_parse(thing, key, true);
 	const BOOLEXP *who = (lock != TRUE_BOOLEXP && (lock->type == BOOLEXP_IS || lock->type == BOOLEXP_CARRY)) ? lock->sub1 : lock;
 
@@ -303,7 +315,7 @@ static void check_lock(CHECK *check, dbref thing, const char *name, const BOOLEX
 		{
 			warn(check, thing, "lock-checks", "%s names #%d, which does not exist.", name, target);
 		}
-		else if (lock->type == BOOLEXP_INDIR && !has_text(target, A_LOCK))
+		else if (lock->type == BOOLEXP_INDIR && !has_lock(target))
 		{
 			warn(check, thing, "lock-checks", "%s uses the lock of #%d, which has none.", name, target);
 		}

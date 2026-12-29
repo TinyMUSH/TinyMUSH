@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1365.
+Updated on December 29, 2026, after v4.0.0.1368.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -1013,7 +1013,7 @@ Approved. [PennMUSH](https://github.com/pennmush/pennmush) comes from the same f
 - **The moves have no event**, unlike in PennMUSH: there would be too many. A flag or a power has one each time somebody changes it, without the restriction `event` of PennMUSH.
 - When another process does the dump, the event waits for its end, and it is the main loop that tells it, not the signal.
 
-Pages written in softcode (`@respond` in PennMUSH) are not approved: they need their own study for the security, through `netmush-api`.
+Pages written in softcode (`@respond` in PennMUSH) are not taken: `netmush-api` and its web client already give access to the game from outside.
 
 ### Choices for the check of the buildings
 
