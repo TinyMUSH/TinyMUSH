@@ -787,6 +787,117 @@ Done. An AI plays a character made for it, and the others can know it.
 
 The server cannot recognize an AI that uses an ordinary character without saying it.
 
+## Step 14: panels in the web client
+
+To approve before the work. The web client shows panels beside the text: gauges, values, a map, buttons. This client is the first site of every new game, so it knows nothing of any game: the softcode says what to show, and the client only draws it.
+
+### Choices
+
+| Subject | Choice | Reason |
+|---|---|---|
+| Messages | Our own package, `Panel` | There is no common format: `Char.Vitals` or `Room.Info` have other fields in each game, and do not say how to show them |
+| `Char.Vitals` and the others | The web client ignores them | A game can send both, for Mudlet for example |
+| Server | No change: `oob()`, `@aclientdata` and `json()` are enough | |
+| Colors | Names, never values such as `#ff0000` | The client has the right one for the dark and the light page |
+| Without panels | The page stays as it is now | A new game has nothing to do |
+| Protocol | The same messages with GMCP on Telnet | Other clients can draw them too |
+
+### From the client
+
+After it is connected, the client says what it knows, with the usual message:
+
+```json
+Core.Supports.Set ["Panel 1"]
+```
+
+It arrives after the login, right after `@aconnect`: this is when the game sends its panels, also after a restart. `1` is the version of this format. It changes only if older clients would fail.
+
+### From the game
+
+| Message | Effect |
+|---|---|
+| `Panel.Set` | Creates a panel, or replaces the one with the same `id` |
+| `Panel.Update` | Changes some values of a panel, and nothing else |
+| `Panel.Remove` | Removes a panel: `{"id":"ship"}`. Without `id`, removes them all |
+
+```json
+Panel.Set {"id":"status","title":"Status","order":1,"items":[
+  {"type":"gauge","key":"health","label":"Health","value":42,"max":60,"color":"green","low":25},
+  {"type":"timer","key":"air","label":"Air","seconds":580,"max":600,"color":"cyan"},
+  {"type":"value","key":"money","label":"Money","value":"150 credits"}]}
+
+Panel.Update {"id":"status","values":{"health":37,"money":"140 credits"}}
+```
+
+- `id` and `key` have letters, digits and `-_.`, at most 40 characters. `title` and `order` are optional. The panels are sorted by `order`, then by arrival.
+- `Panel.Update` gives the new main field of each item: `value`, or the one in bold in the table below. An unknown `id` or `key` is ignored.
+
+### Items
+
+| `type` | Shows | Fields |
+|---|---|---|
+| `gauge` | A bar, with its numbers | **`value`**, `max` (100), `min` (0), `color`, `low`: under this percentage, the bar takes the color of an alert |
+| `timer` | Time that goes down, with a bar if there is a `max` | **`seconds`** that remain, `max`, `color`. The client counts: the game sends nothing each second. An empty text stops it |
+| `value` | A label and its value | **`value`**: a text or a number, `color` |
+| `text` | A paragraph | **`value`**, `color` |
+| `list` | Lines, such as who is there | **`items`**: texts, or objects with `label`, `value`, `color` and `command` |
+| `buttons` | Buttons | **`items`**: objects with `label` and `command` |
+| `map` | Places and the ways between them | **`here`**: the `id` of the place of the player, `places`: objects with `id`, `x`, `y`, `label`, `color` and `command`, `links`: pairs of `id` |
+
+All the types accept `key` and `label`. The client ignores the types and the fields that it does not know.
+
+```json
+Panel.Set {"id":"map","title":"Map","items":[
+  {"type":"map","key":"map","here":"hall",
+   "places":[{"id":"hall","x":0,"y":0,"label":"Hall"},{"id":"yard","x":1,"y":0,"label":"Yard","command":"east"}],
+   "links":[["hall","yard"]]}]}
+```
+
+`x` goes to the right and `y` down, in steps of the size of a place. The map moves alone when `here` changes.
+
+**Colors:** `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `quiet`, and `accent`, the one of the page. An unknown name gives the color of the text.
+
+### Commands
+
+`command` is the line that a click sends, as if the player typed it: same permissions, same limits, and it shows in the text. It has one line of 200 characters at most, and the page shows it before the click. The client never sends one without a click.
+
+### Example
+
+On an object of the Master Room that belongs to a wizard and has the flag `INHERIT`: without it, the object does not control the players, and `oob()` sends nothing. Tried on a server, with quotes in the name of an exit:
+
+```
+@aclientdata Panels=@switch %0=Core.Supports.Set,@trigger me/SHOW=%#
+@set Panels=inherit
+&SHOW Panels=think oob(%0,Panel.Set,json(object,id,json(string,here),title,json(string,name(loc(%0))),items,json(array,json(object,type,json(string,buttons),label,json(string,Exits),items,u(EXITS,%0)))))
+&EXITS Panels=\[[iter(lexits(loc(%0)),json(object,label,json(string,name(##)),command,json(string,goto [name(##)])),,\,)]\]
+```
+
+`docs/` gets a complete one that works in any game: the place, its exits as buttons, and who is there.
+
+### On the page
+
+- Wide screen: a column at the right of the text, which the player can hide. Telephone: closed above the text, one touch opens it. The choice stays in the browser.
+- The width of the text changes with the column, so `width()` stays right.
+- Screen readers: the panels are regions with a title, and the gauges say their values. They never interrupt the reading of the text.
+- The panels go away with the player: logout, or connection closed.
+
+### Security
+
+- **A name chosen by a player must never be a `command` alone**: an exit with the name of a command would run it for whoever clicks. The example writes `goto <name>`. The help must say it.
+- The texts only go in the page with `textContent`. No HTML, address, picture or style comes from the game.
+- Limits: 12 panels, 50 items in each, 100 lines in a list, 200 places and 400 links in a map, 500 characters in a text. What is over is not shown. The game cannot send more than 8000 characters in a message.
+- A wrong message is ignored, and written in the console of the browser to help the author of the game.
+
+### Work, in this order
+
+1. The panels in the client, without the map: `gauge`, `timer`, `value`, `text`, `list`, `buttons`
+2. The map
+3. `help PANELS` and the complete example in `docs/`
+
+### Not in this format
+
+The look of the site itself (logo, colors, welcome text beside the game) is another subject: it must not need a player who is connected.
+
 ## Leave as it is, unless there is a need
 
 - `conf_nametabs.c`: mostly tables.
