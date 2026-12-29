@@ -7181,6 +7181,9 @@ performed and the walk down the list stops.
   - Another check is performed for modules intercepting the command.
  
   If nothing has been matched, a 'Huh?' message is returned.
+  If somebody typed the command, another line gives the commands and the
+  exits with a name that looks like it. Those that the player cannot use or
+  see are left out, and so are the $commands.
  
   Continued in 'help Scan Order6'.
  

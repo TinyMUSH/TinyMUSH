@@ -533,7 +533,24 @@ static void help_write(dbref player, char *topic, HASHTAB *htab, char *filename,
 	}
 	else
 	{
-		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "No entry for '%s'.", topic);
+		SUGGESTIONS names;
+		char *text = XMALLOC(LBUF_SIZE, "text"), *end = text;
+
+		suggest_start(&names, topic);
+
+		for (const char *name = hash_firstkey(htab); name; name = hash_nextkey(htab))
+		{
+			if (!(hashfindflags((char *)(uintptr_t)name, htab) & HASH_ALIAS))
+			{
+				suggest_name(&names, name);
+			}
+		}
+
+		XSAFESPRINTF(text, &end, "No entry for '%s'.", topic);
+		suggest_write(&names, text, &end);
+		*end = '\0';
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s", text);
+		XFREE(text);
 		return;
 	}
 

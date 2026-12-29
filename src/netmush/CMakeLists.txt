@@ -19,7 +19,7 @@ set(NETMUSH_SOURCES
     db_prototypes.h object_prototypes.h player_prototypes.h eval_prototypes.h
     functions_prototypes.h queue_prototypes.h command_prototypes.h cmd_prototypes.h
     core_alloc.c core_backup.c core_characters.c core_digest.c core_dump.c core_events.c core_hashtable.c core_log.c core_main.c core_module_api.c
-    core_object_lists.c core_random.c core_signals.c core_strings.c core_text_cache.c core_timer.c core_version.c
+    core_object_lists.c core_random.c core_signals.c core_strings.c core_suggest.c core_text_cache.c core_timer.c core_version.c
     core_wildcard.c
     conf_core.c conf_directives.c conf_file.c conf_modules.c conf_nametabs.c
     net_api.c net_api_json.c net_api_json.h net_api_requests.c net_api_requests.h
