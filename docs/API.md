@@ -6,7 +6,7 @@ There are two ways in, with the same messages:
 
 | Access | For | Where |
 |---|---|---|
-| Public API | Programs of other computers, web pages | WebSocket, on the port `api_port` |
+| Public API | Players with a web browser, programs of other computers, web pages | WebSocket, on the port `api_port` |
 | [Agent module](../src/modules/agent/README.md) | AI agents, and other programs of the same computer | The Unix socket `netmush.sock` |
 
 ## Public API
@@ -24,7 +24,7 @@ It is off by default. The installation must have the program `netmush-api`: CMak
 
 3. Open this port in [your firewall](../INSTALL.md#open-the-firewall).
 
-The address is then `wss://your.game.address:6224`.
+The address is then `wss://your.game.address:6224` for programs, and `https://your.game.address:6224` for the [web client](#web-client).
 
 | Parameter | Default | Meaning |
 |---|---|---|
@@ -34,12 +34,25 @@ The address is then `wss://your.game.address:6224`.
 
 **Without `tls_certificate`**, nothing is encrypted, so the port only accepts the programs of the same computer, at `ws://127.0.0.1:6224`.
 
+### Web Client
+
+The public API gives a web page with which the players use the game, without installing anything. Open its address in a browser, on a computer or a telephone: `https://your.game.address:6224`. It has:
+
+- the login screen, the creation of characters and the guests, when the game allows them;
+- the colors, and links for the addresses `http` and `https`;
+- a history of the commands with the arrows Up and Down, and Shift+Enter for a new line. The commands that hold a password are not kept;
+- the size of the text, a dark or a light page, and a setting for the screen readers, all kept in the browser.
+
+As with Telnet, a character sees colors only with its flags: `@set me=ansi`, then `color256` or `color24bit`.
+
+The page is a part of `netmush-api`, which reads no file. It loads nothing from other sites, and the browser refuses any other script. Its source is in `src/netmush/slaves/client/`: build and install the game again after a change.
+
 ### Behind a Web Server
 
 Your web server can give the API to its visitors, with its own certificate. Do not set `tls_certificate`, and set `api_proxy 127.0.0.1`: the game then takes the address of each client in the header `X-Forwarded-For`. Without this, all the clients have the address of the web server, and the rules on the sites are useless. For nginx:
 
 ```nginx
-location /game {
+location /game/ {
     proxy_pass http://127.0.0.1:6224;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
@@ -49,13 +62,15 @@ location /game {
 }
 ```
 
+The web client is then at `https://your.site/game/`, with the last `/`.
+
 The game believes this header only from the address in `api_proxy`. It reads the last address of the list.
 
 ### Security
 
 - A session needs the name and password of a player. It has the permissions, quotas and idle timeout of this player, nothing more.
 - The site rules, `retry_limit`, `conn_timeout` and `max_players` apply, as with Telnet.
-- The connection has 10 seconds to ask for WebSocket. Until then, the game does not know it, and one address can have 20 of them.
+- The connection has 10 seconds to ask for WebSocket or for the page. Until then, the game does not know it, and one address can have 20 of them.
 - There is no cookie: another web site cannot use the session of a visitor.
 - The texts of the game come from its players. **A web page must never write them as HTML**: use `textContent`.
 

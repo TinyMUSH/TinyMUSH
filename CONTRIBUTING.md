@@ -178,7 +178,7 @@ The code is C17. It compiles without a new warning.
   | `command_` | how commands work: parsing, permissions, hooks, `@list` |
   | `cmd_` | the commands themselves: `cmd_look.c` |
 
-  `src/netmush/slaves/` has the slaves: the programs that the game starts, and that stop with it. `control.c` is common to all: start, and messages with the game. `dns.c` makes `netmush-dns` and `password.c` makes `netmush-password`. `telnet.c` makes `netmush-telnet`, and `netmush-tls` with `tls.c`. `ssh.c` makes `netmush-ssh`. `api.c` makes `netmush-api`, with `tls.c` too. They share `connection.c`, and the functions of the characters with the server.
+  `src/netmush/slaves/` has the slaves: the programs that the game starts, and that stop with it. `control.c` is common to all: start, and messages with the game. `dns.c` makes `netmush-dns` and `password.c` makes `netmush-password`. `telnet.c` makes `netmush-telnet`, and `netmush-tls` with `tls.c`. `ssh.c` makes `netmush-ssh`. `api.c` makes `netmush-api`, with `tls.c` too, and with the web client: `client.cmake` puts the files of `client/` in the program. In these files, write the texts of the game with `textContent`, never as HTML. They share `connection.c`, and the functions of the characters with the server.
 
   These programs read no file of the game: they ask it for their settings. `messages.h` describes what they say to each other. To give them a new setting, add its name there and a line to the table `settings` of `net_slaves.c`. Both sides ignore the names that they do not know, so only change `MESSAGES_VERSION` when an old program would misunderstand a message.
 

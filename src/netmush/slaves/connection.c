@@ -596,7 +596,7 @@ void end_client(CLIENT *c)
 	close_game(c);
 	c->opening = false;
 	c->client_ended = true;
-	c->deadline = clock_now() + FINISH_TIME;
+	c->deadline = clock_now() + START_TIME;
 }
 
 /** @brief Tell if there are too many clients that the game does not know, or too many from this address */

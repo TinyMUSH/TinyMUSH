@@ -282,7 +282,7 @@ tail -f game/logs/netmush.log
 | `netmush-telnet` | Connections of the players |
 | `netmush-ssh` | The same with [SSH](#ssh), if the game accepts it |
 | `netmush-tls` | Telnet [with TLS](#telnet-with-tls), if the game accepts it |
-| `netmush-api` | [Public API](#public-api) for programs and web pages, if the game accepts it |
+| `netmush-api` | [Public API](#public-api) and web client, if the game accepts it |
 | `netmush-dns` | Finds the names of the hosts of the players |
 | `netmush-password` | Hashes the passwords, which takes time on purpose |
 
@@ -358,7 +358,7 @@ install -o tinymush -m 600 "$RENEWED_LINEAGE/fullchain.pem" "$RENEWED_LINEAGE/pr
 
 ## Public API
 
-Programs and web pages can use the game from other computers, with WebSocket. It is off by default. [docs/API.md](docs/API.md) explains how to start it, and describes its messages.
+Players can use the game with a web browser, and programs with WebSocket, from other computers. It is off by default. [docs/API.md](docs/API.md) explains how to start it, and describes its messages.
 
 ## SQL
 

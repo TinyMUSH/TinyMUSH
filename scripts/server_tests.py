@@ -139,6 +139,7 @@ import termios
 import threading
 import time
 import traceback
+import urllib.request
 import unicodedata
 import zlib
 from concurrent.futures import ThreadPoolExecutor
@@ -3300,7 +3301,8 @@ def test_public_api(new_server, checks):
     checks.check("hello", client.message().get("event") == "hello")
     client.close()
 
-    for name, request, status in (("a page", b"GET / HTTP/1.1\r\nHost: x\r\n\r\n", 426), ("another version", ask(version="8"), 426), ("a short key", ask(key="abcd"), 400),
+    for name, request, status in (("the page", b"GET / HTTP/1.1\r\nHost: x\r\n\r\n", 200), ("the page of a web server", b"GET /a/game/?x=/y HTTP/1.1\r\nHost: x\r\n\r\n", 200),
+                                  ("another page", b"GET /../netmush.conf HTTP/1.1\r\nHost: x\r\n\r\n", 404), ("no path", b"GET x HTTP/1.1\r\nHost: x\r\n\r\n", 404), ("another protocol", ask(upgrade="h2c"), 426), ("another version", ask(version="8"), 426), ("a short key", ask(key="abcd"), 400),
                                   ("a wrong key", ask(key="*" * 22 + "=="), 400), ("no key", ask().replace(b"Sec-WebSocket-Key", b"X"), 400), ("POST", ask(first="POST / HTTP/1.1"), 405),
                                   ("HTTP/1.0", ask(first="GET / HTTP/1.0"), 400), ("not HTTP", b"connect #1 potrzebie\r\n\r\n", 400), ("a byte 0", b"GET /\0" + ask()[5:], 400),
                                   ("a long header", ask("X: " + "a" * 9000 + "\r\n"), 431), ("no upgrade", ask(connection="close"), 426)):
@@ -3308,6 +3310,15 @@ def test_public_api(new_server, checks):
         found = client.answer()
         checks.check(f"{name}: {status}", found.startswith(f"HTTP/1.1 {status} "), repr(found[:200]))
         client.close()
+
+    # The files of the page come whole, and nothing else can run in it
+    sources = os.path.join(SCRIPTS, "..", "src", "netmush", "slaves", "client")
+
+    for name, path, kind in (("index.html", "/", "text/html"), ("client.css", "/client.css", "text/css"), ("client.js", "/client.js", "text/javascript")):
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=TIMEOUT) as answer:
+            policy = answer.headers["Content-Security-Policy"]
+            checks.check(name, answer.read().decode("latin-1") == read_file(os.path.join(sources, name)) and answer.headers.get_content_type() == kind and
+                         "default-src 'none'" in policy and "unsafe" not in policy, str(answer.headers))
 
     # Some clients are slow, or leave: the game does not hear of them
     before = wizard.run("think work [slaves(api,work)]")
@@ -3471,6 +3482,12 @@ def test_public_api(new_server, checks):
             return repr(error)
 
     checks.check("TLS", wait_for(lambda: isinstance(secure(), RawWebSocket)), str(secure()))
+
+    with socket.create_connection(("127.0.0.1", port), timeout=TIMEOUT) as plain, context.wrap_socket(plain, server_hostname="first.example") as page:
+        page.sendall(b"GET / HTTP/1.1\r\nHost: first.example\r\n\r\n")
+        found = b"".join(iter(lambda: page.recv(4096), b""))
+
+    checks.check("the page with TLS", found.startswith(b"HTTP/1.1 200 ") and found.endswith(b"</html>\n"), repr(found[-200:]))
     client = secure("X-Forwarded-For: 10.1.2.3\r\n")
     checks.check("this header is ignored without api_proxy", client.message().get("event") == "hello")
     client.send(1, b'{"id":1,"op":"login","name":"Joe","password":"Same12-pass"}')
