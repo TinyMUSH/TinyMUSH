@@ -1,21 +1,23 @@
-# API Module
+# Agent Module
 
-Lets programs on the same computer use the game without Telnet: bots, web gateways, administration scripts, tests. A program logs in as a player and sends the commands that this player could type. It gets the output of each command separately from what happens around the player.
+Lets AI agents, and other programs on the same computer, use the game without Telnet: bots, administration scripts, tests. A program logs in as a player and sends the commands that this player could type. It gets the output of each command separately from what happens around the player.
 
 ## Setup
 
 In `netmush.conf`:
 
 ```
-module api
+module agent
 ```
 
 | Directive | Default | Meaning |
 |-----------|---------|---------|
-| `api_socket` | `netmush.sock` | Unix socket. A relative path starts from the game directory. The name must end with `.sock`. An existing file with this name is replaced. |
-| `api_max_sessions` | `16` | Sessions open at the same time |
+| `agent_socket` | `netmush.sock` | Unix socket. A relative path starts from the game directory. The name must end with `.sock`. An existing file with this name is replaced. |
+| `agent_max_sessions` | `16` | Sessions open at the same time |
 
 Restart the server after adding the module.
+
+This module was called `api`. The old names, `module api`, `api_socket` and `api_max_sessions`, still work.
 
 **Security:**
 - Only the system account that runs the server, and root, can open the socket. It is not reachable from the network.
@@ -53,7 +55,7 @@ scripts/tinymush_client.py --name Joe game/netmush.sock look "say Hello"
 
 [scripts/tinymush_mcp.py](../../../scripts/tinymush_mcp.py) is an MCP server: it lets an AI assistant such as Claude play a character. It only needs Python 3, on the same computer and with the same account as the game.
 
-1. Load the api module, then create an ordinary character for the assistant: `@pcreate Robot=<password>`
+1. Load the agent module, then create an ordinary character for the assistant: `@pcreate Robot=<password>`
 2. Put the password in a file that only you can read:
 
    ```bash
@@ -157,7 +159,7 @@ They add these fields to the response:
 | `get` | `object`, `value`. The value is not evaluated. It is `null` if the attribute is not set, or if the player cannot see it. It can come from the parent of the object. |
 | `set` | `object` |
 | `examine` | `object`, `type` (`room`, `thing`, `exit` or `player`), `owner`, `examinable`, `attributes` (the names that this player can read), and `name` if the player can see it |
-| `who` | `players`: for each connection `player`, `name`, `connected` and `idle` in seconds, `doing`. With the `see_hidden` power, `hidden` too. With the `expanded_who` power, or for wizards and royalty, `location`, `commands` and `host`, `via` (`Telnet`, `SSH` or `API`) too. |
+| `who` | `players`: for each connection `player`, `name`, `connected` and `idle` in seconds, `doing`. With the `see_hidden` power, `hidden` too. With the `expanded_who` power, or for wizards and royalty, `location`, `commands` and `host`, `via` (`Telnet`, `SSH`, or `Agent` for this module) too. |
 
 If `examinable` is true, `examine` also gives `flags`, `parent`, `zone`, `money`, `created` and `modified` (Unix times), and:
 

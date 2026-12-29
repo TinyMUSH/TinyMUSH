@@ -64,7 +64,7 @@ Tests:
     backspace    the two codes that erase a character
     twoconnections  commands of the login screen, with two connections
     utf8input    what players type in UTF-8 or Latin-1, names, passwords, flatfiles
-    utf8api      characters outside of ASCII in the api module
+    utf8api      characters outside of ASCII in the agent module
     visitors     short lines and Telnet options without end, before login
     latealarm    the timer of a game where nobody types
     manyarrivals 100 connections while the server is busy
@@ -81,8 +81,8 @@ Tests:
     commands     commands and functions which crashed or skipped a permission
     program      @program and @quitprogram
     restartcommands  lines typed before a restart that did not run yet
-    api          the api module and its Python client, hostile requests
-    requests     operations of the api module on attributes, objects and players
+    api          the agent module and its Python client, hostile requests
+    requests     operations of the agent module on attributes, objects and players
     mcp          the MCP server for AI assistants
     sites        permit_site, forbid_site and the other site rules
     ipv6         IPv6 on the same ports: addresses, site rules, names, limits, restart
@@ -99,7 +99,7 @@ Tests:
     linkhome     exits and droptos that lead to HOME
     network      colors, announcements, WHO, @boot/port, idle players
     backup       @backup: an archive with the database and the configuration
-    regression   all the scripts/regression/*.conf files, through the api module
+    regression   all the scripts/regression/*.conf files, through the agent module
 
 A test also fails if the server stops, hangs, or if AddressSanitizer reports an
 error (when the server is built with -fsanitize=address).
@@ -228,12 +228,12 @@ class Server:
         raise Failure("server does not accept connections")
 
     def start_api(self):
-        """Run the server and wait for the socket of the api module too: it opens just after the port."""
+        """Run the server and wait for the socket of the agent module too: it opens just after the port."""
         self.start()
         path = os.path.join(self.dir, "netmush.sock")
 
         if not wait_for(lambda: os.path.exists(path)):
-            raise Failure("the api module does not open its socket")
+            raise Failure("the agent module does not open its socket")
 
         return path
 
@@ -4912,9 +4912,9 @@ def test_utf8_input(new_server, checks):
 
 
 def test_utf8_api(new_server, checks):
-    """The api module: always UTF-8, whatever the mode; it accepts more than ASCII only in the UTF-8 mode."""
+    """The agent module: always UTF-8, whatever the mode; it accepts more than ASCII only in the UTF-8 mode."""
     server = new_server("main", start=False)
-    config = read_file(server.config) + "\nmodule api\nplayer_queue_limit 2000\n"
+    config = read_file(server.config) + "\nmodule agent\nplayer_queue_limit 2000\n"
     text = "déjà 日本 e\u0301"
 
     for mode in ("legacy", "utf-8"):
@@ -7358,7 +7358,7 @@ def test_startup(new_server, checks):
 
     # Settings that are too small are increased. The first start creates the database.
     write_file(server.config, config + "\nhash_factor 1\nmax_command_arguments 5\nmax_player_name_length 10\n"
-               f"connect_file {server.dir}/welcome.txt\nmodule api\n")
+               f"connect_file {server.dir}/welcome.txt\nmodule agent\n")
     write_file(os.path.join(server.dir, "welcome.txt"), "Our own welcome text\n")
     write_file(output, "")
     server.start()
@@ -7372,7 +7372,7 @@ def test_startup(new_server, checks):
     visitor.close()
     client = god(server)
     text = client.run("@version")
-    checks.check("modules", all(f"Module {name}" in text for name in ("mail", "comsys", "api")), text)
+    checks.check("modules", all(f"Module {name}" in text for name in ("mail", "comsys", "agent")), text)
     checks.check("help", "help" in client.run("help help").lower())
     checks.check("qhelp", "No entry" not in client.run("qhelp"))
     client.run("@pcreate Zoe=Same12-pass")
@@ -8516,7 +8516,7 @@ def test_api(new_server, checks):
     checks.check("no socket without the module", not os.path.exists(path))
     players(server, "Joe", "Ann")
     server.stop()
-    write_file(server.config, read_file(server.config) + "\ncharset legacy\nmodule api\napi_max_sessions 4\nplayer_queue_limit 2000\nqueue_active_chunk 100\n")
+    write_file(server.config, read_file(server.config) + "\ncharset legacy\nmodule agent\nagent_max_sessions 4\nplayer_queue_limit 2000\nqueue_active_chunk 100\n")
     server.start()
     checks.check("socket only for its owner", stat.S_IMODE(os.stat(path).st_mode) == 0o600)
 
@@ -8535,11 +8535,30 @@ def test_api(new_server, checks):
     wrong = new_server("wrong", start=False)
     important = os.path.join(wrong.dir, "important.db")
     write_file(important, "data")
-    write_file(wrong.config, read_file(wrong.config) + "\nmodule api\napi_socket important.db\n")
+    write_file(wrong.config, read_file(wrong.config) + "\nmodule agent\nagent_socket important.db\n")
     wrong.start()
-    checks.check("api_socket that is another file", read_file(important) == "data")
+    checks.check("agent_socket that is another file", read_file(important) == "data")
     checks.check("error in the log", "must end with .sock" in read_file(os.path.join(wrong.dir, "output.log")))
     wrong.stop()
+
+    # The names of before, for the configurations that have them
+    old = new_server("old", start=False)
+    write_file(old.config, read_file(old.config) + "\nmodule api\nmodule agent\napi_socket old.sock\napi_max_sessions 1\n")
+    old.start()
+    old_path, log = os.path.join(old.dir, "old.sock"), read_file(os.path.join(old.dir, "output.log"))
+    checks.check("socket of module api", stat.S_ISSOCK(os.stat(old_path).st_mode) and not os.path.exists(os.path.join(old.dir, "netmush.sock")))
+    checks.check("the log gives the new name", "is now called agent" in log, log[-600:])
+
+    with TinyMUSH(old_path, TIMEOUT) as first:
+        first.login("#1", GOD_PASSWORD)
+        checks.check("both names, one module", str(first.command("@version")).count("Module agent") == 1)
+
+        try:
+            checks.check("limit with its old name", not TinyMUSH(old_path, TIMEOUT))
+        except (ApiError, OSError) as error:
+            checks.check("limit with its old name", "full" in str(error), repr(error))
+
+    old.stop()
 
     god_api, joe = TinyMUSH(path, TIMEOUT), TinyMUSH(path, TIMEOUT)
     checks.check("hello", joe.hello["protocol"] == 1 and joe.hello["game"], str(joe.hello))
@@ -8677,7 +8696,7 @@ def test_api(new_server, checks):
 
 def test_requests(new_server, checks):
     server = new_server("main", start=False)
-    write_file(server.config, read_file(server.config) + "\ncharset legacy\nmodule api\ncommand_quota_increment 50\n")
+    write_file(server.config, read_file(server.config) + "\ncharset legacy\nmodule agent\ncommand_quota_increment 50\n")
     path = server.start_api()
     players(server, "Joe", "Ann")
     wizard, joe, ann = (TinyMUSH(path, TIMEOUT) for _ in range(3))
@@ -8772,7 +8791,7 @@ def test_requests(new_server, checks):
     checks.check("who", set(names) >= {"Joe", "Ann", "Wizard"} and names["Ann"]["doing"] == "Testing" and names["Ann"]["player"] == ann_number and
                  not {"host", "via", "location", "hidden"} & set(names["Ann"]), str(names))
     names = {p["name"]: p for p in wizard.who()}
-    checks.check("who by a wizard", names["Joe"]["location"] == "#0" and names["Joe"]["host"] == "api" and names["Joe"]["via"] == "API", str(names))
+    checks.check("who by a wizard", names["Joe"]["location"] == "#0" and names["Joe"]["host"] == "local" and names["Joe"]["via"] == "Agent", str(names))
     wizard.command("@set me=dark")
     checks.check("hidden player", "Wizard" not in {p["name"] for p in joe.who()} and "Wizard" in {p["name"] for p in wizard.who()})
 
@@ -8861,7 +8880,7 @@ class McpClient:
 
 def test_mcp(new_server, checks):
     server = new_server("main", start=False)
-    write_file(server.config, read_file(server.config) + "\nmodule api\n")
+    write_file(server.config, read_file(server.config) + "\nmodule agent\n")
     path = server.start_api()
     wizard, ann = players(server, "Ann")
     wizard.run("@pcreate Robot=Same12-pass")
@@ -9466,9 +9485,9 @@ def test_notify(new_server, checks):
 
 
 def test_command_log(new_server, checks):
-    """log all_commands and log suspect_commands, for typed commands and for requests to the api module."""
+    """log all_commands and log suspect_commands, for typed commands and for requests to the agent module."""
     server = new_server("main", start=False)
-    write_file(server.config, read_file(server.config) + "\nmodule api\n")
+    write_file(server.config, read_file(server.config) + "\nmodule agent\n")
     server.start()
     wizard, joe, eve = players(server, "Joe", "Eve")
     wizard.run("@set *Eve=SUSPECT")
@@ -9743,7 +9762,7 @@ def test_charges(new_server, checks):
 def test_building(new_server, checks):
     """@dig, @open, @link, @parent, @create, @clone, @pcreate, @robot and @destroy."""
     server = new_server("main", start=False)
-    write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_max 100000\ninstant_recycle no\nplayer_quota 100\n"
+    write_file(server.config, read_file(server.config) + "\nmodule agent\ncommand_quota_max 100000\ninstant_recycle no\nplayer_quota 100\n"
                "machine_command_cost 2000000000\ndig_cost 10\nopen_cost 2\nlink_cost 1\ncreate_min_cost 10\ncreate_max_cost 505\nfind_money_chance 0\nsacrifice_adjust 0\nsacrifice_factor 1\n")
     server.start()
     wizard, joe, ann = players(server, "Joe", "Ann")
@@ -9928,7 +9947,7 @@ def test_building(new_server, checks):
 def test_inheritance(new_server, checks):
     """Attributes in the database: names, inheritance, lists of attributes, and after a restart."""
     server = new_server("main", start=False)
-    write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_max 100000\nparent_recursion_limit 3\npropdir_limit 2\n"
+    write_file(server.config, read_file(server.config) + "\nmodule agent\ncommand_quota_max 100000\nparent_recursion_limit 3\npropdir_limit 2\n"
                "attr_type _SEE_* visual\nattr_type _KEEP_* no_inherit\n")
     server.start()
     wizard, joe, ann = players(server, "Joe", "Ann")
@@ -10101,7 +10120,7 @@ def test_inheritance(new_server, checks):
 def test_walking(new_server, checks):
     """Commands that go through the database or a list."""
     server = new_server("main", start=False)
-    write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_max 100000\nfind_money_chance 0\naccess @find !disabled\n")
+    write_file(server.config, read_file(server.config) + "\nmodule agent\ncommand_quota_max 100000\nfind_money_chance 0\naccess @find !disabled\n")
     server.start()
     wizard, joe, ann = players(server, "Joe", "Ann")
 
@@ -10304,7 +10323,7 @@ def test_walking(new_server, checks):
 def test_objects(new_server, checks):
     """Names and numbers of objects, control through a zone, @fixdb, @attribute, and what @restart keeps."""
     server = new_server("main", start=False)
-    write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_max 100000\nfind_money_chance 0\n")
+    write_file(server.config, read_file(server.config) + "\nmodule agent\ncommand_quota_max 100000\nfind_money_chance 0\n")
     server.start()
     wizard, joe, ann = players(server, "Joe", "Ann")
 
@@ -10469,7 +10488,7 @@ def test_objects(new_server, checks):
 def test_listings(new_server, checks):
     """@list, and the settings that change the permissions and aliases of commands and attributes."""
     server = new_server("main_with_a_long_directory_name_for_the_help_files_0123456789", start=False)
-    write_file(server.config, read_file(server.config) + "\nmodule api\nmodule mail\ncommand_quota_max 100000\nfind_money_chance 0\nattr_type _SEEN_* visual\n"
+    write_file(server.config, read_file(server.config) + "\nmodule agent\nmodule mail\ncommand_quota_max 100000\nfind_money_chance 0\nattr_type _SEEN_* visual\n"
                "alias census @stats/all\nalias numbers @stats\nkill_min_cost 20\nkill_max_cost 20\nkill_guarantee_cost 100\n")
     server.start()
     checks.check("no duplicate in the installed aliases", "already exists" not in read_file(os.path.join(server.dir, "output.log")))
@@ -10838,7 +10857,7 @@ def regression_test(config, telnet=False):
     def test(new_server, checks):
         server = new_server("main", start=False)
         # Without this quota, each session would run one command a second after the first 100
-        write_file(server.config, read_file(server.config) + "\nmodule api\ncommand_quota_max 1000000\n")
+        write_file(server.config, read_file(server.config) + "\nmodule agent\ncommand_quota_max 1000000\n")
         path = server.start_api()
         env = dict(os.environ, TINY_HOST="127.0.0.1", TINY_PORT=str(server.port), TINY_USER="#1", TINY_PASS=GOD_PASSWORD,
                    TINY_SOCKET="" if telnet else path)

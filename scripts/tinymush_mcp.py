@@ -2,8 +2,8 @@
 """
 MCP server for TinyMUSH: lets an AI assistant play a character.
 
-It connects to the api module of a running game, so the character has its usual
-permissions and nothing more. See src/modules/api/README.md.
+It connects to the agent module of a running game, so the character has its usual
+permissions and nothing more. See src/modules/agent/README.md.
 
 The MCP client starts it, and gives it the password in TINYMUSH_PASSWORD or in
 a file that only its owner can read:

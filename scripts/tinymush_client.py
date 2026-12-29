@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Python client for the api module of TinyMUSH.
+Python client for the agent module of TinyMUSH.
 
 As a library:
 
@@ -15,7 +15,7 @@ standard input. The password is read from TINYMUSH_PASSWORD, or asked:
 
     scripts/tinymush_client.py --name Joe game/netmush.sock look "say Hello"
 
-The protocol is described in src/modules/api/README.md.
+The protocol is described in src/modules/agent/README.md.
 """
 
 import argparse

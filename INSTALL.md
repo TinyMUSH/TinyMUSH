@@ -198,7 +198,7 @@ Modules are enabled/disabled in `modules.cmake`:
 # List modules here; enable by leaving uncommented, disable by prefixing with '#'
 add_subdirectory(src/modules/mail)
 add_subdirectory(src/modules/comsys)
-add_subdirectory(src/modules/api)
+add_subdirectory(src/modules/agent)
 add_subdirectory(src/modules/sql)
 #add_subdirectory(src/modules/skeleton)
 ```
@@ -217,7 +217,7 @@ module mail
 module comsys
 ```
 
-The [api module](src/modules/api/README.md) is compiled but not loaded by default. It lets local programs use the game without Telnet. So is the module for [SQL](#sql).
+The [agent module](src/modules/agent/README.md) is compiled but not loaded by default. It lets local programs use the game without Telnet. So is the module for [SQL](#sql).
 
 See [docs/Code/MODULES_DEVELOPMENT.md](docs/Code/MODULES_DEVELOPMENT.md) for module development.
 
@@ -546,7 +546,7 @@ TinyMUSH/
 │   ├── CONVERTING.md      Conversion from TinyMUX and TinyMUSH 2.2
 │   ├── Code/              Development documentation
 │   └── Historical/        History of the old versions
-└── scripts/               Tests, and clients of the api module
+└── scripts/               Tests, and clients of the agent module
     └── regression/        Regression tests
 ```
 

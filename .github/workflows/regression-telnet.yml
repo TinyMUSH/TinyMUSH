@@ -2,7 +2,7 @@ name: Regression Tests (Telnet)
 
 # The regression configs through Telnet, like a player. This is slow, because the
 # test program waits after each command. server-tests.yml runs the same configs
-# through the api module, for each pull request.
+# through the agent module, for each pull request.
 
 on:
   schedule:

@@ -5,13 +5,13 @@ TinyMUSH regression test runner.
 Reads a config file listing commands to run, each with a text that its output
 must contain. There are two ways to talk to the game:
 
-- the api module, with --socket. The game tells when a command is done, so
+- the agent module, with --socket. The game tells when a command is done, so
   nothing is lost and nobody waits. This is much faster, and only needs Python.
 - Telnet, without --socket. It works with a remote game, and tests what a player
   receives. Nothing marks the end of an output: the runner waits for a silence.
 
 Dependencies:
-- the api module in the game, for --socket (see src/modules/api/README.md)
+- the agent module in the game, for --socket (see src/modules/agent/README.md)
 - telnetlib3, for Telnet only (install with: pip install -r scripts/requirements.txt)
 
 Env vars:
@@ -68,7 +68,7 @@ DISCONNECTING = {
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="TinyMUSH regression test runner")
     parser.add_argument("--config", "-c", default=DEFAULT_CONFIG, help="Path to the test config file")
-    parser.add_argument("--socket", "-s", default=os.getenv("TINY_SOCKET"), help="Socket of the api module, such as game/netmush.sock (default: use Telnet)")
+    parser.add_argument("--socket", "-s", default=os.getenv("TINY_SOCKET"), help="Socket of the agent module, such as game/netmush.sock (default: use Telnet)")
     parser.add_argument("--allow-disconnect", action="store_true", help="Run commands that may close the session")
     parser.add_argument("--auto-shutdown", action="store_true", help="Automatically issue a @shutdown command when the test suite concludes")
     parser.add_argument("--delay", "-d", type=float, default=0.2, help="Delay between commands in seconds, with Telnet (default: 0.2)")
@@ -162,7 +162,7 @@ class TelnetSession:
 
 
 class ApiSession:
-    """Talks to the game through its api module."""
+    """Talks to the game through its agent module."""
 
     def __init__(self, path: str):
         self.name = path

@@ -723,31 +723,32 @@ All of it is in `netmush-telnet`. The clients that do not know these options see
 
 ## Step 12: the public API
 
-The API leaves the modules. Its connections go to a program, `netmush-api`, which also accepts WebSocket: a browser cannot open a connection of Telnet or SSH, but it can open this one. The goal after that is a client in HTML5.
+Two accesses, for two uses, with the same operations:
+
+- **`netmush-api`**, a slave: the public API, for the outside. It speaks WebSocket: a browser cannot open a connection of Telnet or SSH, but it can open this one. The goal after that is a client in HTML5.
+- **The module `agent`**, which was the module `api`: the access of the AI agents, and of the other programs of the same computer, through the Unix socket `netmush.sock`. The MCP server and the tests use it.
 
 ### What stays in the game
 
-`eval`, `get`, `set`, `examine`, `who`, the commands and the logins read the database and check permissions: they run in the server. The files of the module become `net_api*.c`. Everything that comes from the network stays in the program: WebSocket, TLS, sizes, texts that are not valid.
+`eval`, `get`, `set`, `examine`, `who`, the commands and the logins read the database and check permissions: they run in the server, in `net_api*.c`, for both accesses. Permissions are written once. Everything that comes from the network stays in the slave: WebSocket, TLS, sizes, texts that are not valid.
 
-Between the two, the messages are those of today: one JSON object by line. A client of today sees no difference.
+### Choices
 
-### Proposed choices
-
-| Subject | Proposal |
+| Subject | Choice |
 |---|---|
-| Local socket | It stays, with the same messages: the tests, the MCP server and the scripts use it. `netmush-api` carries it too |
+| Existing configurations | `module api`, `api_socket` and `api_max_sessions` still work. The log tells the new name of the module |
 | WebSocket | One JSON object by message, the same as on the local socket |
 | Port | `api_port`, 0 by default: nothing is public without it |
 | Encryption | `wss` with `tls_certificate`. Without a certificate, only `127.0.0.1`, for a web server that adds TLS |
-| Configurations that exist | `module api` still works: it opens the local socket, and the log tells the new name |
+| Operations | Allowed from the network with the permissions of the player. A parameter refuses `eval`, `get`, `set` and `examine` |
 | Page of the client | Built in `netmush-api`, which gives it on the same port. No file is read, so no other one can be asked |
 
 ### Work, in this order
 
-Each part has its branch, and leaves a game that works.
+Each part leaves a game that works.
 
-1. **The program**: the API out of the modules, `netmush-api` with the local socket only. The tests of today must pass without a change
-2. **WebSocket**: `api_port`, TLS, limits, and the same tests through it
+1. **The separation** (done): the operations in the server, the module `agent` for the local socket. The tests of before pass with `module api`
+2. **WebSocket**: `netmush-api`, `api_port`, TLS, limits, and the same tests through it
 3. **What a client for players needs**: login screen, creation of a character, guests, hidden password, size of the screen, data of GMCP in both directions, commands without an answer
 4. **The client in HTML5**: text with its colors, input with a history, telephones, screen readers. Then what GMCP allows
 
@@ -757,7 +758,6 @@ Each part has its branch, and leaves a game that works.
 - Behind a web server, all the clients have its address. Only believe `X-Forwarded-For` if it comes from an address that the configuration names.
 - No cookie: a login needs the name and the password, so another site cannot use the session of a player. The header `Origin` can also be limited.
 - Limits before the login: sessions of one address, size of a message, time to log in. A client that does not read is disconnected.
-- `eval`, `get`, `set` and `examine` can be refused to the clients of the network, with a parameter.
 - The page never writes the text of the game as HTML: a player must not be able to send a script to another one.
 
 ### Checks

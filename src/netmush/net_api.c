@@ -8,7 +8,7 @@
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
- * Requests, responses and events are JSON objects, one by line. The module api opens these sessions for the
+ * Requests, responses and events are JSON objects, one by line. The module agent opens these sessions for the
  * programs of this computer. See its README.md for the protocol.
  */
 

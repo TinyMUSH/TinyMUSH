@@ -77,8 +77,8 @@
      Commands     - The number of commands that the player has entered during
                     this session (not counting machine commands).
  
-     Via          - How the player is connected: Telnet, SSH, or API for a
-                    program that uses the api module.
+     Via          - How the player is connected: Telnet, SSH, or Agent for a
+                    program that uses the agent module.
  
      Host flags   - Located between the Via and Host fields:
                     F(forbidden), R(registration), +(suspect), G(no guest).
@@ -1430,7 +1430,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   initial_size
 
 & PARAM FILES
-  api_socket               backup_home              badsite_file
+  agent_socket             backup_home              badsite_file
   binary_home              common_text_home         connect_file
   connect_reg_file         database_home            divert_log
   down_file                full_file                guest_file
@@ -1443,7 +1443,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   wizard_motd_file
 
 & PARAM LIMITS
-  api_max_sessions                        building_limit
+  agent_max_sessions                      building_limit
   command_invocation_limit                command_recursion_limit
   conn_timeout                            earn_limit
   forwardlist_limit                       function_cpu_limit
@@ -1593,6 +1593,31 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   on an object in the master room). If this parameter is NO, then 
   uselocks are not checked with added commands are matched.
  
+& api_max_sessions
+& agent_max_sessions
+  Config parameter: agent_max_sessions <number>.  Default: 16
+ 
+  Specifies how many programs can use the agent module at the same time. This
+  parameter only exists when the agent module is loaded.
+ 
+  Its old name, api_max_sessions, still works.
+ 
+  See also: agent_socket, module.
+ 
+& api_socket
+& agent_socket
+  Config parameter: agent_socket <path>.  Default: netmush.sock
+ 
+  Specifies the Unix socket through which programs on the same computer use
+  the agent module. A relative path starts from the directory of the game. The
+  name must end with .sock. This parameter only exists when the agent module is
+  loaded.
+  This parameter can only be set in the configuration file.
+ 
+  Its old name, api_socket, still works.
+ 
+  See also: agent_max_sessions, module.
+ 
 & alias
   Config parameter: alias <new> <old>.
   Defines the command <new> to be an alias of the command <old>.
@@ -1603,25 +1628,6 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   Specifies whether or not players are permitted to use ANSI colors
   in their text.
- 
-& api_max_sessions
-  Config parameter: api_max_sessions <number>.  Default: 16
- 
-  Specifies how many programs can use the api module at the same time. This
-  parameter only exists when the api module is loaded.
- 
-  See also: api_socket, module.
- 
-& api_socket
-  Config parameter: api_socket <path>.  Default: netmush.sock
- 
-  Specifies the Unix socket through which programs on the same computer use
-  the api module. A relative path starts from the directory of the game. The
-  name must end with .sock. This parameter only exists when the api module is
-  loaded.
-  This parameter can only be set in the configuration file.
- 
-  See also: api_max_sessions, module.
  
 & attr_access
   Config parameter: attr_access <attr> [!]<privilege> [[!]<privilege>]...

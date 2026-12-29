@@ -1,7 +1,7 @@
 /**
- * @file api.c
+ * @file agent.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Lets local programs use the game without Telnet
+ * @brief Lets AI agents, and the other programs of this computer, use the game
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -27,41 +27,44 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-#define API_SOCKET_END ".sock" /*!< End of the name of the socket */
+#define AGENT_SOCKET_END ".sock" /*!< End of the name of the socket */
 
-MODVER mod_api_version = {
+MODVER mod_agent_version = {
     .version = "1.0.0.0",
     .author = "TinyMUSH development team",
     .email = "tinymush@googlegroups.com",
     .url = "https://github.com/TinyMUSH/",
-    .description = "API for local programs",
+    .description = "Access for AI agents and local programs",
     .copyright = "Copyright (C) 1989-2025 TinyMUSH development team",
 };
 
-struct mod_api_confstorage
+struct mod_agent_confstorage
 {
     char *socket;     /*!< Path of the socket, from the game directory */
     int max_sessions; /*!< Sessions open at the same time */
-} mod_api_config;
+} mod_agent_config;
 
-CONF mod_api_conftable[] = {
-    {(char *)"api_socket", cf_string, CA_STATIC, CA_GOD, (int *)&mod_api_config.socket, MBUF_SIZE},
-    {(char *)"api_max_sessions", cf_int, CA_GOD, CA_WIZARD, &mod_api_config.max_sessions, 0},
+/* The names with api are those of the module before v4.0.0.1323: the configurations of the games have them */
+CONF mod_agent_conftable[] = {
+    {(char *)"agent_socket", cf_string, CA_STATIC, CA_GOD, (int *)&mod_agent_config.socket, MBUF_SIZE},
+    {(char *)"agent_max_sessions", cf_int, CA_GOD, CA_WIZARD, &mod_agent_config.max_sessions, 0},
+    {(char *)"api_socket", cf_string, CA_STATIC, CA_GOD, (int *)&mod_agent_config.socket, MBUF_SIZE},
+    {(char *)"api_max_sessions", cf_int, CA_GOD, CA_WIZARD, &mod_agent_config.max_sessions, 0},
     {NULL, NULL, 0, 0, NULL, 0}};
 
 static int listener = -1;
 static char *listener_path = NULL;
 static int sessions = 0;
-static SESSION_HANDLER module_handler; /*!< The one of the API, with what this module adds */
+static SESSION_HANDLER agent_handler; /*!< The one of the API, with what this module adds */
 
-static void module_closed(DESC *d, int reason)
+static void agent_closed(DESC *d, int reason)
 {
     api_handler.closed(d, reason);
     sessions--;
 }
 
 /** @brief A program connects to the socket */
-static void _api_accept(int fd, void *data __attribute__((unused)))
+static void agent_accept(int fd, void *data __attribute__((unused)))
 {
     static const char busy[] = "{\"event\":\"closed\",\"reason\":\"full\"}\n";
     int client = accept(fd, NULL, NULL);
@@ -71,17 +74,17 @@ static void _api_accept(int fd, void *data __attribute__((unused)))
         return;
     }
 
-    if (sessions < mod_api_config.max_sessions && api_session_open(client, "api", &module_handler))
+    if (sessions < mod_agent_config.max_sessions && api_session_open(client, "local", &agent_handler))
     {
         sessions++;
         return;
     }
 
-    log_write(LOG_NET, "API", "FULL", "Session refused, %d already open", sessions);
+    log_write(LOG_NET, "AGENT", "FULL", "Session refused, %d already open", sessions);
 
     if (send(client, busy, sizeof(busy) - 1, MSG_DONTWAIT) < 0)
     {
-        log_perror("API", "FAIL", NULL, "send");
+        log_perror("AGENT", "FAIL", NULL, "send");
     }
 
     close(client);
@@ -91,31 +94,32 @@ static void _api_accept(int fd, void *data __attribute__((unused)))
  * Start and stop
  */
 
-void mod_api_init(void)
+void mod_agent_init(void)
 {
-    mod_api_config.socket = XSTRDUP("netmush.sock", "mod_api_config.socket");
-    mod_api_config.max_sessions = 16;
-    module_handler = api_handler;
-    module_handler.closed = module_closed;
+    mod_agent_config.socket = XSTRDUP("netmush.sock", "mod_agent_config.socket");
+    mod_agent_config.max_sessions = 16;
+    agent_handler = api_handler;
+    agent_handler.name = "Agent";
+    agent_handler.closed = agent_closed;
 }
 
 /** @brief Called when the game is loaded, also after a restart */
-void mod_api_cleanup_startup(void)
+void mod_agent_cleanup_startup(void)
 {
     struct sockaddr_un address;
     mode_t mask = 0;
     int fd = -1, bound = -1;
-    char *path = (mod_api_config.socket[0] == '/') ? XSTRDUP(mod_api_config.socket, "path") : XASPRINTF("path", "%s/%s", mushconf.game_home, mod_api_config.socket);
+    char *path = (mod_agent_config.socket[0] == '/') ? XSTRDUP(mod_agent_config.socket, "path") : XASPRINTF("path", "%s/%s", mushconf.game_home, mod_agent_config.socket);
 
-    size_t len = strlen(path), end = sizeof(API_SOCKET_END) - 1;
+    size_t len = strlen(path), end = sizeof(AGENT_SOCKET_END) - 1;
 
     memset(&address, 0, sizeof(address));
     address.sun_family = AF_UNIX;
 
     /* The name must end this way because the file is removed below: a mistake must not cost the database */
-    if (len >= sizeof(address.sun_path) || len <= end || strcmp(path + len - end, API_SOCKET_END))
+    if (len >= sizeof(address.sun_path) || len <= end || strcmp(path + len - end, AGENT_SOCKET_END))
     {
-        log_write(LOG_ALWAYS, "API", "FAIL", "api_socket must end with " API_SOCKET_END " and have at most %d characters: %s", (int)sizeof(address.sun_path) - 1, path);
+        log_write(LOG_ALWAYS, "AGENT", "FAIL", "agent_socket must end with " AGENT_SOCKET_END " and have at most %d characters: %s", (int)sizeof(address.sun_path) - 1, path);
         XFREE(path);
         return;
     }
@@ -133,9 +137,9 @@ void mod_api_cleanup_startup(void)
         umask(mask);
     }
 
-    if (bound < 0 || listen(fd, 5) < 0 || !fd_watch_add(fd, _api_accept, NULL))
+    if (bound < 0 || listen(fd, 5) < 0 || !fd_watch_add(fd, agent_accept, NULL))
     {
-        log_perror("API", "FAIL", path, "Cannot open the socket");
+        log_perror("AGENT", "FAIL", path, "Cannot open the socket");
 
         if (bound == 0)
         {
@@ -153,11 +157,11 @@ void mod_api_cleanup_startup(void)
 
     listener = fd;
     listener_path = path;
-    log_write(LOG_STARTUP, "API", "INIT", "Listening on %s", path);
+    log_write(LOG_STARTUP, "AGENT", "INIT", "Listening on %s", path);
 }
 
 /** @brief Called when the server stops or restarts */
-void mod_api_shutdown(void)
+void mod_agent_shutdown(void)
 {
     if (listener >= 0)
     {

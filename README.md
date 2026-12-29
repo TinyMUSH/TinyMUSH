@@ -92,7 +92,7 @@ In the game, `help` describes the commands and functions, and `wizhelp` those of
 | [Flatfile Format](docs/Code/FLATFILE_FORMAT.md) | What a flatfile contains |
 | [Source code documentation](https://tinymush.github.io/TinyMUSH/) | Made by Doxygen from the source code |
 
-**Modules:** [mail](src/modules/mail/) and [comsys](src/modules/comsys/) (channels) are loaded by default. [api](src/modules/api/README.md) is compiled, but not loaded. [skeleton](src/modules/skeleton/README.md) is an example to copy.
+**Modules:** [mail](src/modules/mail/) and [comsys](src/modules/comsys/) (channels) are loaded by default. [agent](src/modules/agent/README.md), for AI agents and local programs, is compiled, but not loaded. [skeleton](src/modules/skeleton/README.md) is an example to copy.
 
 ## Project History
 
