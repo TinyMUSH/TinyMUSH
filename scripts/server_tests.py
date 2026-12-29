@@ -4026,6 +4026,15 @@ def test_public_api(new_server, checks):
     wizard.read_until(b"Restart finished.")
     wizard.run("think ready")
 
+    # The slave stays during the restart, and learns the new parameter just after it
+    def proxy_known():
+        client = RawWebSocket(port, None, "X-Forwarded-For: unknown\r\n")
+        found = client.answer()
+        client.close()
+        return " 400 " in found
+
+    checks.check("the slave knows the web server", wait_for(proxy_known))
+
     for headers, expected in (("X-Forwarded-For: 10.9.9.9, 192.0.2.7\r\n", "192.0.2.7"), ("X-Forwarded-For: 192.0.2.8\r\nx-forwarded-for: 2001:db8::5\r\n", "2001:db8::5"), ("", "127.0.0.1")):
         client = RawWebSocket(port, None, headers)
         client.answer()
