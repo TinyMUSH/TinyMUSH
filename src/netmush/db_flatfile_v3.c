@@ -401,6 +401,8 @@ static void read_flags(FILE *f, const FLATFILE_CONTENT *content, dbref i)
 		s_Powers(i, f1);
 		s_Powers2(i, f2);
 	}
+
+	move_old_module_bits(i);
 }
 
 /**
@@ -756,7 +758,7 @@ static int db_write_object_out(FILE *f, dbref i, int db_format, int flags, int *
 
 	if (flags & V_XFLAGS)
 	{
-		putref(f, Flags2(i));
+		putref(f, old_flags2(i));
 	}
 
 	if (flags & V_3FLAGS)
@@ -766,8 +768,8 @@ static int db_write_object_out(FILE *f, dbref i, int db_format, int flags, int *
 
 	if (flags & V_POWERS)
 	{
-		putref(f, Powers(i));
-		putref(f, Powers2(i));
+		putref(f, old_powers(i));
+		putref(f, old_powers2(i));
 	}
 
 	if (flags & V_TIMESTAMPS)

@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 28, 2026, after v4.0.0.1309.
+Updated on December 28, 2026, after v4.0.0.1311.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -53,14 +53,14 @@ Updated on December 28, 2026, after v4.0.0.1309.
 - All of step 7: the UTF-8 mode
 - Step 8: the connections, with SSH, IPv6 and the slaves
 - Step 9: SQL, with SQLite, PostgreSQL and MySQL/MariaDB
+- Step 10: the flags and powers of the modules
 
-**Next:** [step 10](#step-10-flags-and-powers-of-the-modules), the flags and powers of the modules.
+**Next:** nothing is planned.
 
 **Remaining:**
 
 | Subject | State |
 |---|---|
-| Flags and powers of the modules | planned: see [step 10](#step-10-flags-and-powers-of-the-modules) |
 | 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
 | `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change | only when there is a need |
 | Access to the API from the network | later: see [step 8](#step-8-the-connections) |
@@ -670,45 +670,25 @@ Each part has its branch and its pull request. Each one but the first has its ve
 
 ## Step 10: flags and powers of the modules
 
-Nothing is written yet. A module must have its own list of flags and powers. Today they are all in `gen_flags[]` and `gen_powers[]` of the server, also when the module is not there:
+A module has its own flags and powers. Before, they were all in the tables of the server, also when the module was not there: `comm_all` for `comsys`, `use_sql` for `sql`, and `PLAYER_MAILS` for `mail`. There was little room left: 10 bits and 9 letters for the flags, 26 bits for the powers.
 
-| Name | Kind | Module | Used by the server itself |
-|---|---|---|---|
-| `comm_all` | power | `comsys` | no |
-| `use_sql` (old name `use_module`) | power | `sql` | the permission `CA_MODULE_OK` of the commands |
-| `PLAYER_MAILS` | flag, set by the game only | `mail` | no |
+### How it works
 
-`announce` stays in the server: it is for `@wall`.
+- [object_module_flags.c](../../src/netmush/object_module_flags.c) has all of it. A module gives its tables to `register_flags()` and `register_powers()`: see the [guide of the modules](../../docs/Code/MODULES_DEVELOPMENT.md#flags-and-powers).
+- **Two words of each object are only for the modules**: 32 flags and 32 powers. Those of the server stay as they were.
+- The server chooses the bits. The database only knows the names, in one record of its own, so the records of the objects do not change. To have more room later, only the size of the words changes.
+- What belongs to a module that is not loaded is kept, and not shown.
+- The three old bits are moved when they come from a database or a flatfile, of any version. They must never have another use: an old file can still have them.
+- The flatfile writes `module:name`. The three old names stay without a module, so an older version can read the flatfile of a game that has no other one.
 
-### Choices
+### Choices that changed on the way
 
-1. **A module declares a table for its flags and one for its powers**, as it does for its commands: name, letter of the flag, who can set it, who can see it. The server adds them when it loads the module. `@set`, `@power`, `hasflag()`, `haspower()`, `@list` and the others then work without knowing the module.
-2. **The server chooses the bit, not the module.** Two modules of different authors would choose the same one. The database keeps the list "module, name, bit", so that a bit never changes its meaning, whatever the order of the modules is.
-3. **The players keep the names of today**: `@power bob=comm_all`. If a name or a letter is already used, the log says it and the module does not start.
-4. **Without its module, a flag or a power does nothing and is not shown, but it is not lost.** It is there again when the module comes back.
-5. **A module has a function to test its own**, instead of a macro of the server such as `Comm_All()`.
-6. The room is limited: a part of the bits that are free is for the modules, and a module that asks too many is refused with a clear message.
+- `CA_MODULE_OK`, the permission `sql_ok`, stays: softcode and configurations can use it. The server asks the power of the module `sql`.
+- `@list powers` and `examine` show the powers of the modules after those of the server.
 
-### Migration
+### To go back to an older version
 
-- **Database**: the three names keep their bit of today. When a database without the list is read, the server writes these three lines in it. Nobody loses a power, and there is nothing to do by hand.
-- **Old flatfiles** (TinyMUSH 3, first versions of 4.0): they have bits, with the same meaning. Nothing changes.
-- **Flatfile of 4.0**: it has names. The list of the modules goes in its header, and a flag of a module is written with the name of its module, such as `sql:use_sql`. The names without a module (`comm_all`, `use_sql`, `use_module`, `PLAYER_MAILS`) can still be read. A name of a module that is not loaded is kept, not refused.
-- **To go back to an older version**: it does not know the names with a module. Restore the backup made before the upgrade. The release notes must say it.
-
-### Work, in this order
-
-1. Tests of what exists, on the server of today: the three names in `@power`, `@set`, `examine`, `@decompile`, `@list`, the functions, and the flatfiles of each format.
-2. The tables of the modules, the list in the database and in the flatfile, with the test module.
-3. Move `use_sql`, `comm_all` and `PLAYER_MAILS`, one commit each. `CA_MODULE_OK` goes away: the module checks its own power.
-4. The guide of the modules, the help, and the example `skeleton`.
-
-### Checks
-
-- A database and a flatfile of the version before, with the three names set, give the same result after the upgrade, with the modules loaded or not.
-- A module removed, then back, with other modules loaded meanwhile: the same objects have the same powers.
-- Two modules with the same name or the same letter. Too many flags. A damaged list.
-- `dbconvert` and `@backup`, which have no module loaded.
+The old version does not know the new record: these flags and powers are lost there. Restore the backup made before the upgrade.
 
 ## Leave as it is, unless there is a need
 

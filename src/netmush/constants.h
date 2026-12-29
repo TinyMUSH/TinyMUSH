@@ -879,6 +879,7 @@
 #define FLAG_WORD1 0x0 /*!< 1st word of flags. */
 #define FLAG_WORD2 0x1 /*!< 2nd word of flags. */
 #define FLAG_WORD3 0x2 /*!< 3rd word of flags. */
+#define FLAG_MODULE 0x4 /*!< Flags of the modules. */
 
 /**
  * Object types
@@ -955,7 +956,7 @@
 #define CONTROL_OK 0x00400000     /*!< ControlLk specifies who ctrls me */
 #define CONSTANT_ATTRS 0x00800000 /*!< Can't set attrs on this object */
 #define VACATION 0x01000000
-#define PLAYER_MAILS 0x02000000 /*!< Mail message in progress */
+#define OLD_PLAYER_MAILS 0x02000000 /*!< Until v4.0.0.1309: now a flag of the module mail. Do not use this bit again */
 #define HTML 0x04000000         /*!< Player supports HTML */
 #define BLIND 0x08000000        /*!< Suppress has arrived / left msgs */
 #define SUSPECT 0x10000000      /*!< Report some activities to wizards */
@@ -1502,6 +1503,7 @@
  */
 
 #define POWER_EXT 0x1 /*!< Lives in extended powers word */
+#define POWER_MODULE 0x2 /*!< Power of a module */
 /**
  * First word of powers
  *
@@ -1525,7 +1527,7 @@
 #define POW_MDARK_ATTR 0x00010000  /*!< Can read AF_MDARK attrs */
 #define POW_WIZ_ATTR 0x00020000    /*!< Can write AF_WIZARD attrs */
 #define POW_FREE_ATTR 0x00040000   /*!< Not used - Available */
-#define POW_COMM_ALL 0x00080000    /*!< Channel wiz */
+#define OLD_COMM_ALL 0x00080000    /*!< Until v4.0.0.1309: now a power of the module comsys. Do not use this bit again */
 #define POW_SEE_QUEUE 0x00100000   /*!< Player can see the entire queue */
 #define POW_SEE_HIDDEN 0x00200000  /*!< Player can see hidden players on WHO list */
 #define POW_WATCH 0x00400000       /*!< Player can set or clear WATCHER */
@@ -1546,7 +1548,7 @@
 #define POW_LINKVAR 0x00000002    /*!< Can link an exit to "variable" */
 #define POW_LINKTOANY 0x00000004  /*!< Can link to any object */
 #define POW_OPENANYLOC 0x00000008 /*!< Can open from anywhere */
-#define POW_USE_MODULE 0x00000010 /*!< use_sql: can use the module sql */
+#define OLD_USE_MODULE 0x00000010 /*!< Until v4.0.0.1309: use_sql, now a power of the module sql. Do not use this bit again */
 #define OLD_USE_SQL "use_module"  /*!< Name of this power from TinyMUSH 4.0 alpha to v4.0.0.1294 */
 #define POW_LINKHOME 0x00000020   /*!< Can link object to any home */
 #define POW_CLOAK 0x00000040      /*!< Can vanish from sight via DARK */
@@ -1598,6 +1600,7 @@
 #define DBTYPE_OBJECT 3            /*!< Object structure */
 #define DBTYPE_ATRNUM 4            /*!< Attribute number to name map */
 #define DBTYPE_MODULETYPE 5        /*!< DBTYPE to module name map */
+#define DBTYPE_MODULEFLAGS 6       /*!< Flags and powers of the modules */
 #define DBTYPE_RESERVED 0x0000FFFF /*!< Numbers >= are free for use by user code (modules) */
 #define DBTYPE_END 0xFFFFFFFF      /*!< Highest type */
 

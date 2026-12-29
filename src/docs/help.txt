@@ -13562,7 +13562,7 @@ Topic: SQL SERVERS
   builder		Can build, if the builder power is enabled.
   chown_anything	Can @chown anything to anyone.
   cloak			Can be DARK and unseen, even if a listening object.
-  comm_all		Like a wizard with respect to channels.
+  comm_all		Like a wizard with respect to channels. (Module comsys.)
   control_all		Can modify any object in the database. (God-set only.)
   expanded_who		Sees the wizard-formatted WHO, and SESSION commands.
   find_unfindable	Can locate unfindable people.
@@ -13595,8 +13595,11 @@ Topic: SQL SERVERS
   tel_anywhere		Can teleport anywhere.
   tel_anything		Can teleport anything (includes tel_anywhere)
   unkillable		Cannot be killed with the 'kill' command.
-  use_sql		Can use @sql and sql(). (God-set only.)
+  use_sql		Can use @sql and sql(). (God-set only. Module sql.)
   watch_logins		Can set or reset the WATCHER flag on themselves.
+ 
+  A power of a module only exists while this module is loaded. Other modules
+  can add their own: '@list powers' shows all those of this game.
  
   See also: @power
  

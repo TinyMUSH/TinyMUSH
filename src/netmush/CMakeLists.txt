@@ -29,7 +29,7 @@ set(NETMUSH_SOURCES
     db_flatfile.c db_flatfile_v3.c db_flatfile_v4.c db_fwdlist.c db_module.c db_objects.c db_propdir.c db_records.c db_restart.c
     db_serialization.c db_storage.c db_upgrade.c db_user_attributes.c db_values.c db_zone.c
     object_attr_match.c object_costs.c object_flags.c object_lifecycle.c object_locate.c object_locks.c
-    object_locks_parse.c object_locks_unparse.c object_match.c object_messages.c object_names.c object_notify.c
+    object_locks_parse.c object_locks_unparse.c object_match.c object_messages.c object_module_flags.c object_names.c object_notify.c
     object_powers.c object_utils.c
     player_cache.c player_main.c player_sshkeys.c
     eval_gender.c eval_main.c eval_parse.c eval_regs.c eval_subst.c eval_tcache.c

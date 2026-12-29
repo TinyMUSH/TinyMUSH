@@ -27,6 +27,13 @@
  * Constants.
  */
 
+/** Powers of this module */
+static MODULE_POWER mod_comsys_powers[] = {
+    {"comm_all", CA_WIZARD, CA_PUBLIC, 0}, /*!< Channel wizard */
+    {NULL, 0, 0, 0}};
+
+#define Comm_All(c) (Has_module_power(c, mod_comsys_powers[0]) || Wizard(c))
+
 #define NO_CHAN_MSG "That is not a valid channel name."
 
 #define CHAN_FLAG_PUBLIC 0x00000010
@@ -3031,6 +3038,7 @@ void mod_comsys_init(void)
         mod_comsys_version.copyright = (char *)"unknown";
 
     register_hashtables(mod_comsys_hashtable, mod_comsys_nhashtable);
+    register_powers("comsys", mod_comsys_powers);
     register_commands(mod_comsys_cmdtable);
     register_functions(mod_comsys_functable);
 }

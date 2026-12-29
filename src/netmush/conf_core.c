@@ -244,6 +244,7 @@ void cf_init(void)
 	mushconf.stripped_flags.word1 = IMMORTAL | INHERIT | ROYALTY | WIZARD;
 	mushconf.stripped_flags.word2 = BLIND | CONNECTED | GAGGED | HEAD_FLAG | SLAVE | STOP_MATCH | SUSPECT | UNINSPECTED;
 	mushconf.stripped_flags.word3 = 0;
+	mushconf.stripped_flags.module = 0;
 	mushconf.vattr_flags = 0;
 	mushconf.vattr_flag_list = NULL;
 	mushconf.flag_sep = XSTRDUP("_", "mushconf.flag_sep");
@@ -938,9 +939,7 @@ CF_Result cf_set_flags(int *vp, char *str, long extra, dbref player, char *cmd)
 
 	if (str == NULL)
 	{
-		fset->word1 = 0;
-		fset->word2 = 0;
-		fset->word3 = 0;
+		*fset = (FLAGSET){0};
 		return CF_Success;
 	}
 
@@ -960,23 +959,10 @@ CF_Result cf_set_flags(int *vp, char *str, long extra, dbref player, char *cmd)
 		{
 			if (success == 0)
 			{
-				fset->word1 = 0;
-				fset->word2 = 0;
-				fset->word3 = 0;
+				*fset = (FLAGSET){0};
 			}
 
-			if (fp->flagflag & FLAG_WORD3)
-			{
-				fset->word3 |= fp->flagvalue;
-			}
-			else if (fp->flagflag & FLAG_WORD2)
-			{
-				fset->word2 |= fp->flagvalue;
-			}
-			else
-			{
-				fset->word1 |= fp->flagvalue;
-			}
+			*flagset_word(fset, fp) |= fp->flagvalue;
 
 			success++;
 		}
@@ -991,9 +977,7 @@ CF_Result cf_set_flags(int *vp, char *str, long extra, dbref player, char *cmd)
 
 	if ((success == 0) && (failure == 0))
 	{
-		fset->word1 = 0;
-		fset->word2 = 0;
-		fset->word3 = 0;
+		*fset = (FLAGSET){0};
 		return CF_Success;
 	}
 

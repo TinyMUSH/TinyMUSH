@@ -31,6 +31,13 @@
  * Configuration.
  */
 
+/** Flags of this module */
+static MODULE_FLAG mod_mail_flags[] = {
+    {"PLAYER_MAILS", '`', CA_GOD, CA_GOD | CA_NO_DECOMP, 0}, /*!< Mail message in progress */
+    {NULL, 0, 0, 0, 0}};
+
+#define Sending_Mail(x) Has_module_flag(x, mod_mail_flags[0])
+
 #define MAIL_STATS 1     /* Mail stats */
 #define MAIL_DSTATS 2    /* More mail stats */
 #define MAIL_FSTATS 3    /* Even more mail stats */
@@ -3394,7 +3401,7 @@ static int do_expmail_start(dbref player, char *arg, char *arg2, char *subject)
     atr_add_raw(player, A_MAILSUB, subject);
     atr_add_raw(player, A_MAILFLAGS, "0");
     atr_clr(player, A_MAILMSG);
-    Flags2(player) |= PLAYER_MAILS;
+    set_module_flag(player, &mod_mail_flags[0], true);
 
     if (ccnames && *ccnames)
     {
@@ -3954,12 +3961,12 @@ void do_expmail_stop(dbref player, int flags)
     XFREE(mailmsg);
     XFREE(mailsub);
     XFREE(mailflags);
-    Flags2(player) &= ~PLAYER_MAILS;
+    set_module_flag(player, &mod_mail_flags[0], false);
 }
 
 static void do_expmail_abort(dbref player)
 {
-    Flags2(player) &= ~PLAYER_MAILS;
+    set_module_flag(player, &mod_mail_flags[0], false);
     notify(player, "MAIL: Message aborted.");
 }
 
@@ -4696,6 +4703,7 @@ void mod_mail_init(void)
     mod_mail_version.url = XSTRDUP(TINYMUSH_HOMEPAGE_URL, "mod_mail_version.url");
     mod_mail_version.description = XSTRDUP("Mail system for TinyMUSH", "mod_mail_version.description");
     mod_mail_version.copyright = XSTRDUP(TINYMUSH_COPYRIGHT, "mod_mail_version.copyright");
+    register_flags("mail", mod_mail_flags);
     register_commands(mod_mail_cmdtable);
     register_prefix_cmds("-~");
     register_functions(mod_mail_functable);

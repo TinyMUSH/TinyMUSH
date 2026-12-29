@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 28, 2026, for v4.0.0.1309.
+Last review: December 28, 2026, for v4.0.0.1311.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,12 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1311
+- **A module can have its own flags and powers**, apart from those of the server: see the [guide of the modules](docs/Code/MODULES_DEVELOPMENT.md#flags-and-powers). If the module is not loaded, they do nothing and are not shown, but they are not lost.
+- `comm_all` now belongs to the module `comsys`, `use_sql` to `sql`, and `PLAYER_MAILS` to `mail`. **The players and objects that have them keep them**, from a database or a flatfile of any version. `examine` and `@list powers` show them after the powers of the server.
+- **Make a backup before the upgrade: to go back to an older version, restore it.** An older version does not see these three in the new database.
+- A module that was built for an older version must be built again.
 
 ### v4.0.0.1309
 - **The module `sql` can use a PostgreSQL, MySQL or MariaDB server** instead of SQLite, for example the one of a web site: `sql_engine` is `sqlite`, `pgsql`, `mysql` or `mariadb`. Each one needs its library before the build: see [INSTALL.md](INSTALL.md#sql-with-a-server). `@backup` does not have the database of a server.

@@ -310,6 +310,8 @@ static void initialize_objects(dbref first, dbref last)
         s_Flags(thing, (TYPE_GARBAGE | GOING));
         s_Powers(thing, 0);
         s_Powers2(thing, 0);
+        s_Module_flags(thing, 0);
+        s_Module_powers(thing, 0);
         s_Location(thing, NOTHING);
         s_Contents(thing, NOTHING);
         s_Exits(thing, NOTHING);
@@ -511,6 +513,8 @@ void db_grow(dbref newtop)
             s_Flags3(i, 0);
             s_Powers(i, 0);
             s_Powers2(i, 0);
+            s_Module_flags(i, 0);
+            s_Module_powers(i, 0);
             s_Location(i, NOTHING);
             s_Contents(i, NOTHING);
             s_Exits(i, NOTHING);
@@ -603,6 +607,8 @@ void db_make_minimal(void)
     s_Flags3(0, 0);
     s_Powers(0, 0);
     s_Powers2(0, 0);
+    s_Module_flags(0, 0);
+    s_Module_powers(0, 0);
     s_Location(0, NOTHING);
     s_Exits(0, NOTHING);
     s_Link(0, NOTHING);
@@ -622,6 +628,8 @@ void db_make_minimal(void)
     s_Flags3(obj, 0);
     s_Powers(obj, 0);
     s_Powers2(obj, 0);
+    s_Module_flags(obj, 0);
+    s_Module_powers(obj, 0);
     s_Pennies(obj, 1000);
 
     /**

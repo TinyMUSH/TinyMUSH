@@ -33,7 +33,11 @@ static int ph_any(dbref target, dbref player, POWER power, int fpowers, int rese
     POWER current;
     POWER newvalue;
 
-    if (fpowers & POWER_EXT)
+    if (fpowers & POWER_MODULE)
+    {
+        s_Module_powers(target, reset ? (Module_powers(target) & ~power) : (Module_powers(target) | power));
+    }
+    else if (fpowers & POWER_EXT)
     {
         /* Memoize read to avoid redundant macro calls */
         current = Powers2(target);
@@ -132,7 +136,7 @@ static int ph_privileged(dbref target, dbref player, POWER power, int fpowers, i
         }
 
         /* Memoize power read to avoid redundant macro calls in both branches */
-        POWER player_power = (fpowers & POWER_EXT) ? Powers2(player) : Powers(player);
+        POWER player_power = (fpowers & POWER_MODULE) ? Module_powers(player) : (fpowers & POWER_EXT) ? Powers2(player) : Powers(player);
 
         if (player_power & power)
         {
@@ -158,7 +162,6 @@ POWERENT gen_powers[] = {
     {(char *)"builder", POW_BUILDER, POWER_EXT, 0, ph_wiz},
     {(char *)"chown_anything", POW_CHOWN_ANY, 0, 0, ph_wiz},
     {(char *)"cloak", POW_CLOAK, POWER_EXT, 0, ph_god},
-    {(char *)"comm_all", POW_COMM_ALL, 0, 0, ph_wiz},
     {(char *)"control_all", POW_CONTROL_ALL, 0, 0, ph_god},
     {(char *)"expanded_who", POW_WIZARD_WHO, 0, 0, ph_wiz},
     {(char *)"find_unfindable", POW_FIND_UNFIND, 0, 0, ph_wiz},
@@ -187,11 +190,38 @@ POWERENT gen_powers[] = {
     {(char *)"tel_anywhere", POW_TEL_ANYWHR, 0, 0, ph_wiz},
     {(char *)"tel_anything", POW_TEL_UNRST, 0, 0, ph_wiz},
     {(char *)"unkillable", POW_UNKILLABLE, 0, 0, ph_wiz},
-    {(char *)"use_sql", POW_USE_MODULE, POWER_EXT, 0, ph_god},
     {(char *)"watch_logins", POW_WATCH, 0, 0, ph_wiz},
     {NULL, 0, POWER_EXT, 0, 0}};
 
 /* *INDENT-ON* */
+
+/** @brief Function that sets the powers of a module: set is CA_PUBLIC, CA_ADMIN, CA_WIZARD or CA_GOD */
+int (*power_handler(int set))(dbref, dbref, int, int, int)
+{
+    return (set == CA_PUBLIC) ? ph_any : (set == CA_WIZARD) ? ph_wiz : (set == CA_ADMIN) ? ph_wizroy : ph_god;
+}
+
+/** @brief The next power, those of the server first, then those of the modules that are loaded. NULL: the first one */
+static POWERENT *next_power(const POWERENT *fp)
+{
+    if (!fp)
+    {
+        return gen_powers;
+    }
+
+    if (!(fp->powerpower & POWER_MODULE) && fp[1].powername)
+    {
+        return (POWERENT *)fp + 1;
+    }
+
+    return next_module_power(fp);
+}
+
+/** @brief The word of an object where a power is */
+static POWER power_word(dbref thing, const POWERENT *fp)
+{
+    return (fp->powerpower & POWER_MODULE) ? Module_powers(thing) : (fp->powerpower & POWER_EXT) ? Powers2(thing) : Powers(thing);
+}
 
 /*
  * ---------------------------------------------------------------------------
@@ -206,12 +236,9 @@ void init_powertab(void)
     for (fp = gen_powers; fp->powername; fp++)
     {
         hashadd((char *)fp->powername, (int *)fp, &mushstate.powers_htab, 0);
-
-        if (!strcmp(fp->powername, "use_sql"))
-        {
-            hashadd((char *)OLD_USE_SQL, (int *)fp, &mushstate.powers_htab, HASH_ALIAS);
-        }
     }
+
+    init_module_powers();
 }
 
 /*
@@ -236,7 +263,7 @@ void display_powertab(dbref player)
     is_wizard = Wizard(player);
     is_god = God(player);
 
-    for (fp = gen_powers; fp->powername; fp++)
+    for (fp = next_power(NULL); fp; fp = next_power(fp))
     {
         if ((fp->listperm & CA_WIZARD) && !is_wizard)
         {
@@ -257,11 +284,10 @@ void display_powertab(dbref player)
     XFREE(buf);
 }
 
-static POWERENT *find_power(dbref thing, const char *powername)
+/** @brief Search for a power, also one of a module that is not loaded: the configuration can come before its module */
+static POWERENT *lookup_power(const char *powername)
 {
     /* Build a lowercase, trimmed token without modifying the input.
-     * The 'thing' parameter is unused; this function performs a global lookup
-     * regardless of the object passed, consistent with the hash table design.
      */
     char namebuf[SBUF_SIZE];
     size_t i = 0;
@@ -307,6 +333,14 @@ static POWERENT *find_power(dbref thing, const char *powername)
     return (POWERENT *)hashfind(namebuf, &mushstate.powers_htab);
 }
 
+/** @brief Search for a power that exists now: not one of a module that is not loaded */
+static POWERENT *find_power(const char *powername)
+{
+    POWERENT *fp = lookup_power(powername);
+
+    return (fp && module_power_is_loaded(fp)) ? fp : NULL;
+}
+
 int decode_power(dbref player, char *powername, POWERSET *pset)
 {
     POWERENT *pent;
@@ -316,8 +350,7 @@ int decode_power(dbref player, char *powername, POWERSET *pset)
         return 0;
     }
 
-    pset->word1 = 0;
-    pset->word2 = 0;
+    *pset = (POWERSET){0};
 
     if (!powername || !*powername)
     {
@@ -327,7 +360,7 @@ int decode_power(dbref player, char *powername, POWERSET *pset)
     /* Use find_power to ensure case-insensitive lookup without mutating input.
      * find_power handles trimming and case normalization internally.
      */
-    pent = find_power(GOD, powername);
+    pent = find_power(powername);
 
     if (!pent)
     {
@@ -335,7 +368,11 @@ int decode_power(dbref player, char *powername, POWERSET *pset)
         return 0;
     }
 
-    if (pent->powerpower & POWER_EXT)
+    if (pent->powerpower & POWER_MODULE)
+    {
+        pset->module = pent->powervalue;
+    }
+    else if (pent->powerpower & POWER_EXT)
     {
         pset->word2 = pent->powervalue;
     }
@@ -387,7 +424,7 @@ void power_set(dbref target, dbref player, char *power, int key)
         return;
     }
 
-    fp = find_power(target, power);
+    fp = find_power(power);
 
     if (fp == NULL)
     {
@@ -427,25 +464,14 @@ int has_power(dbref player, dbref it, char *powername)
     POWERENT *fp;
     POWER fv;
 
-    fp = find_power(it, powername);
+    fp = find_power(powername);
 
     if (fp == NULL)
     {
         return 0;
     }
 
-    /* Conditionally read only the required power bank to minimize macro overhead.
-     * Unlike power_description which iterates and needs both, has_power checks a single
-     * power once, so unconditional memoization would be wasteful.
-     */
-    if (fp->powerpower & POWER_EXT)
-    {
-        fv = Powers2(it);
-    }
-    else
-    {
-        fv = Powers(it);
-    }
+    fv = power_word(it, fp);
 
     if (fv & fp->powervalue)
     {
@@ -474,7 +500,6 @@ char *power_description(dbref player, dbref target)
 {
     char *buff, *bp;
     POWERENT *fp;
-    POWER f1, f2;
     POWER fv;
     int is_wizard, is_god;
 
@@ -491,22 +516,13 @@ char *power_description(dbref player, dbref target)
      */
     XSAFEMBSTR((char *)"Powers:", buff, &bp);
 
-    /* Memoize power reads and permission checks for efficiency */
-    f1 = Powers(target);
-    f2 = Powers2(target);
+    /* Memoize permission checks for efficiency */
     is_wizard = Wizard(player);
     is_god = God(player);
 
-    for (fp = gen_powers; fp->powername; fp++)
+    for (fp = next_power(NULL); fp; fp = next_power(fp))
     {
-        if (fp->powerpower & POWER_EXT)
-        {
-            fv = f2;
-        }
-        else
-        {
-            fv = f1;
-        }
+        fv = power_word(target, fp);
 
         if (fv & fp->powervalue)
         {
@@ -539,16 +555,12 @@ char *power_description(dbref player, dbref target)
 
 void decompile_powers(dbref player, dbref thing, char *thingname)
 {
-    POWER f1, f2;
     POWERENT *fp;
     char *buf;
     /*
      * Report generic powers.
      * thingname is assumed non-NULL from caller; it will be ansi_strip_ansi'd once for output.
      */
-    f1 = Powers(thing);
-    f2 = Powers2(thing);
-
     /* Strip ANSI codes once before the loop instead of repeatedly inside */
     buf = ansi_strip_ansi(thingname);
     if (!buf)
@@ -556,11 +568,8 @@ void decompile_powers(dbref player, dbref thing, char *thingname)
         return;
     }
 
-    for (fp = gen_powers; fp->powername; fp++)
+    for (fp = next_power(NULL); fp; fp = next_power(fp))
     {
-        /* Memoize POWER_EXT check to avoid redundant bitwise operations */
-        int is_ext = (fp->powerpower & POWER_EXT);
-
         /*
          * Skip if we shouldn't decompile this power
          */
@@ -573,19 +582,9 @@ void decompile_powers(dbref player, dbref thing, char *thingname)
          * Skip if this power is not set
          */
 
-        if (is_ext)
+        if (!(power_word(thing, fp) & fp->powervalue))
         {
-            if (!(f2 & fp->powervalue))
-            {
-                continue;
-            }
-        }
-        else
-        {
-            if (!(f1 & fp->powervalue))
-            {
-                continue;
-            }
+            continue;
         }
 
         /*
@@ -647,7 +646,7 @@ int cf_power_access(int *vp, char *str, long extra, dbref player, char *cmd)
         *p = (char)tolower((unsigned char)*p);
     }
 
-    if ((fp = find_power(GOD, fstr)) == NULL)
+    if ((fp = lookup_power(fstr)) == NULL)
     {
         cf_log(player, "CNF", "NFND", cmd, "%s %s not found", "No such power", fstr);
         return -1;
@@ -692,6 +691,8 @@ int cf_power_access(int *vp, char *str, long extra, dbref player, char *cmd)
         cf_log(player, "CNF", "NFND", cmd, "%s %s not found", "Power access", permstr);
         return -1;
     }
+
+    module_power_has_access(fp);
 
     return 0;
 }

@@ -128,12 +128,14 @@ void do_chzone(dbref player, dbref cause, int key, const char *name, const char 
 			s_Flags(thing, Flags(thing) & ~mushconf.stripped_flags.word1);
 			s_Flags2(thing, Flags2(thing) & ~mushconf.stripped_flags.word2);
 			s_Flags3(thing, Flags3(thing) & ~mushconf.stripped_flags.word3);
+			s_Module_flags(thing, Module_flags(thing) & ~mushconf.stripped_flags.module);
 		}
 
 		if (!(key & CHZONE_NOSTRIP) || !God(player))
 		{
 			s_Powers(thing, 0);
 			s_Powers2(thing, 0);
+			s_Module_powers(thing, 0);
 		}
 	}
 
@@ -367,6 +369,7 @@ void do_chown(dbref player, dbref cause, int key, char *name, char *newown)
 				s_Flags(thing, (Flags(thing) & ~(CHOWN_OK | mushconf.stripped_flags.word1)) | HALT);
 				s_Flags2(thing, (Flags2(thing) & ~(mushconf.stripped_flags.word2)));
 				s_Flags3(thing, (Flags3(thing) & ~(mushconf.stripped_flags.word3)));
+				s_Module_flags(thing, Module_flags(thing) & ~mushconf.stripped_flags.module);
 			}
 
 			/*
@@ -377,6 +380,7 @@ void do_chown(dbref player, dbref cause, int key, char *name, char *newown)
 			{
 				s_Powers(thing, 0);
 				s_Powers2(thing, 0);
+				s_Module_powers(thing, 0);
 			}
 
 			halt_que(NOTHING, thing);
@@ -394,7 +398,7 @@ void do_chown(dbref player, dbref cause, int key, char *name, char *newown)
 int chown_all(dbref from_player, dbref to_player, dbref acting_player, int key)
 {
 	register int i, count = 0, q_t = 0, q_p = 0, q_r = 0, q_e = 0;
-	int fword1, fword2, fword3, strip_powers;
+	int fword1, fword2, fword3, module_flags, strip_powers;
 
 	if (!isPlayer(from_player))
 	{
@@ -428,12 +432,14 @@ int chown_all(dbref from_player, dbref to_player, dbref acting_player, int key)
 
 		fword2 = 0;
 		fword3 = 0;
+		module_flags = 0;
 	}
 	else
 	{
 		fword1 = CHOWN_OK | mushconf.stripped_flags.word1;
 		fword2 = mushconf.stripped_flags.word2;
 		fword3 = mushconf.stripped_flags.word3;
+		module_flags = mushconf.stripped_flags.module;
 	}
 
 	for (i = 0; i < mushstate.db_top; i++)
@@ -474,11 +480,13 @@ int chown_all(dbref from_player, dbref to_player, dbref acting_player, int key)
 			s_Flags(i, (Flags(i) & ~fword1) | HALT);
 			s_Flags2(i, Flags2(i) & ~fword2);
 			s_Flags3(i, Flags3(i) & ~fword3);
+			s_Module_flags(i, Module_flags(i) & ~module_flags);
 
 			if (strip_powers)
 			{
 				s_Powers(i, 0);
 				s_Powers2(i, 0);
+				s_Module_powers(i, 0);
 			}
 
 			count++;

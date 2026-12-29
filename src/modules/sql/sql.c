@@ -68,6 +68,9 @@ CONF mod_sql_conftable[] = {
 	{NULL, NULL, 0, 0, NULL, 0}};
 
 /** @brief The engines, each with its slave */
+/* Powers of this module. The server checks it, for the permission sql_ok */
+static MODULE_POWER mod_sql_powers[] = {{"use_sql", CA_GOD, CA_PUBLIC, 0}, {NULL, 0, 0, 0}};
+
 typedef struct
 {
 	const char *name;
@@ -1090,6 +1093,7 @@ void mod_sql_init(void)
 	mod_sql_config.reconnect = 1;
 	mod_sql_config.wait = 200;
 	mod_sql_config.timeout = 60;
+	register_powers("sql", mod_sql_powers);
 	register_commands(mod_sql_cmdtable);
 	register_functions(mod_sql_functable);
 }

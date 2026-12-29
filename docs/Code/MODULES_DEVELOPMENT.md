@@ -12,6 +12,7 @@ A module has access to everything in the server. An error in a module can crash 
 - [Configuration](#configuration)
 - [Commands](#commands)
 - [Functions](#functions)
+- [Flags and Powers](#flags-and-powers)
 - [Hash Tables](#hash-tables)
 - [Hooks](#hooks)
 - [Data](#data)
@@ -170,6 +171,36 @@ FUN mod_hello_functable[] = {
 ```
 
 The name must be in uppercase. The third field is the number of arguments. With `FN_VARARGS` in the fourth one, this number is not checked: look at `nfargs`.
+
+## Flags and Powers
+
+A module can have its own flags and powers. They are not in the same place as those of the server, and the server chooses their bits:
+
+```c
+static MODULE_FLAG mod_hello_flags[] = {
+    {"POLITE", 0, CA_PUBLIC, CA_PUBLIC, 0},
+    {NULL, 0, 0, 0, 0}};
+
+static MODULE_POWER mod_hello_powers[] = {
+    {"greet_all", CA_WIZARD, CA_PUBLIC, 0},
+    {NULL, 0, 0, 0}};
+
+/* In init() */
+register_flags("hello", mod_hello_flags);
+register_powers("hello", mod_hello_powers);
+
+/* Later */
+if (Has_module_flag(thing, mod_hello_flags[0])) ...
+if (Has_module_power(player, mod_hello_powers[0]) || Wizard(player)) ...
+set_module_flag(thing, &mod_hello_flags[0], true);
+```
+
+- A flag has a name in uppercase, a letter or 0, who can set it, and who can see it. A power has a name in lowercase, and the same without the letter. Leave the last field at 0: the server fills it.
+- Who can set it is `CA_PUBLIC` (whoever controls the object), `CA_ADMIN` (wizards and royalty), `CA_WIZARD` or `CA_GOD`. Who can see it is `CA_PUBLIC`, `CA_WIZARD` or `CA_GOD`. Add `CA_NO_DECOMP` to hide it from `@decompile`.
+- `@set`, `@power`, `hasflag()`, `haspower()`, `@search`, `@list` and the others know them.
+- The letters that remain free are `'`, `(`, `)`, `/`, `[`, `\`, `]`, `{` and `}`. Most flags do not need one.
+- These functions return `false` if a name or a letter is already used, or if there is no more room: all the modules together have 32 flags and 32 powers. The log says why. The test of a refused power is always false.
+- The database and the flatfile keep the names, with the name of the module. If the module is not loaded, its flags and powers do nothing and are not shown, but they are there again when it comes back. **Do not change the name of a module or of a flag** once a game uses it.
 
 ## Hash Tables
 
