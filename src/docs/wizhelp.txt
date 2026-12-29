@@ -1457,7 +1457,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   function_invocation_limit               function_recursion_limit
   gridsize_limit                          idle_timeout
   instance_limit                          lag_maximum
-  lock_recursion_limit                    max_command_arguments
+  lock_recursion_limit                    login_fail_limit
+  login_fail_period                       max_command_arguments
   max_global_registers                    max_player_name_length
   max_players                             notify_recursion_limit
   number_guests                           output_limit
@@ -2847,6 +2848,20 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Defines <alias> as an alias for the logged-out command (DOING, QUIT, etc.)
   <command>.
  
+& login_fail_limit
+& login_fail_period
+  Config parameter: login_fail_limit <count>.  Default: 10
+  Config parameter: login_fail_period <seconds>.  Default: 60
+  An address can have <count> wrong passwords in <seconds>, on all its
+  connections: Telnet, SSH and the web. Then the server refuses its passwords,
+  even the right ones, and says how long to wait. It forgets the wrong
+  passwords one by one: with the defaults, one every 6 seconds.
+ 
+  The players who are connected, the guests and the SSH keys are not concerned.
+  An IPv6 network of 64 bits counts as one address. If many players share one
+  address, such as a school, use a higher <count>. With 0, there is no limit.
+  See also: retry_limit.
+ 
 & look_obey_terse
   Config parameter: look_obey_terse <yes/no>.  Default: Yes
   Indicates whether or not the 'look' command obeys the TERSE flag when
@@ -3452,7 +3467,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Config parameter: retry_limit <count>.  Default: 3
   Specifies the number of times that a user is allowed to try to connect to
   an existing player before being disconnected.
-  See also: conn_timeout.
+  See also: conn_timeout, login_fail_limit.
  
 & robot_cost
   Config parameter: robot_cost <amount>.  Default: 1000

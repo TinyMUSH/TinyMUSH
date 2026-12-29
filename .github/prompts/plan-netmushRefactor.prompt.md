@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1352.
+Updated on December 29, 2026, after v4.0.0.1354.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -954,6 +954,28 @@ Measured on the Release build, with texts of 2000 characters, half of them with 
 3. The web client: `send:`, `prompt:`, the setting: **done**
 4. The function `clickable()`, with its help: **done**, with the test `clickable`. It is not named `link()` because `link()` already exists, and does the same as `@link`
 5. Random texts and random cuts on the AddressSanitizer build, and the same output as before for a client without links: **done**. This found a color read from a memory that nothing had filled, in `table()` and `tables()`
+
+## Step 16: ideas from TinyMUX
+
+Approved. [TinyMUX](https://github.com/brazilofmux/tinymux), by Brazilofmux, comes from the same family, and its license is compatible with ours. These ideas are worth taking, with the names that it uses, so that a softcode can go from one server to the other. Give credit to it for each one.
+
+1. **Limit the wrong passwords of each address**: done, in `net_login_limit.c`, with the test `loginlimit`. `retry_limit` closes a connection, but a program can connect again.
+2. **History of the channels**, in the module `comsys`, and functions to read the channels and the mail. The panels of the web client can then show them. To decide first: how many messages, for which channels, and who can read them.
+3. **Small functions** that we do not have, such as `digest()`, `chr()`, `ord()`, `encode64()`, `decode64()`, `printf()`, `sortkey()`, `strdistance()`, `firstof()` and `median()`. Compare with TinyMUX and PennMUSH before writing each one: same name, same arguments, same result.
+
+### Choices for the wrong passwords
+
+- **Count the addresses, never the characters.** The names are public: with a limit for each character, anybody could keep a player out of the game.
+- **Refuse, never make the visitor wait.** The server has one thread: a pause would stop the game for everybody.
+- **The refusal comes before the password is read**, so it does not tell if it was right, and costs no hash.
+- **An IPv6 network of 64 bits is one address**, as for the other limits.
+- **A login that works erases nothing.** Otherwise, the owner of a character could try the passwords of the others.
+- **The table has 512 places and never grows.** When it is full, the address with the fewest wrong passwords leaves.
+- It does not stop an attack from thousands of addresses. Good passwords do.
+
+### Not taken
+
+The compiler of softcode (JIT), Lua in the server, SQLite as the storage of the game, and clients for each system: too much to maintain for what they give here.
 
 ## Leave as it is, unless there is a need
 

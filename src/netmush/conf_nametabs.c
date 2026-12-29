@@ -914,6 +914,8 @@ CONF conftable[] = {
     {(char *)"log", cf_modify_bits, CA_GOD, CA_DISABLED, &mushconf.log_options, (long)logoptions_nametab},
     {(char *)"log_home", cf_string, CA_STATIC, CA_GOD, (int *)&mushconf.log_home, MBUF_SIZE},
     {(char *)"log_options", cf_modify_bits, CA_GOD, CA_DISABLED, &mushconf.log_info, (long)logdata_nametab},
+    {(char *)"login_fail_limit", cf_int, CA_GOD, CA_WIZARD, &mushconf.login_fail_limit, 0},
+    {(char *)"login_fail_period", cf_int, CA_GOD, CA_WIZARD, &mushconf.login_fail_period, 0},
     {(char *)"logout_cmd_access", cf_ntab_access, CA_GOD, CA_DISABLED, (int *)logout_cmdtable, (long)access_nametab},
     {(char *)"logout_cmd_alias", cf_alias, CA_GOD, CA_DISABLED, (int *)&mushstate.logout_cmd_htab, (long)"Logged-out command"},
     {(char *)"look_obey_terse", cf_bool, CA_GOD, CA_PUBLIC, &mushconf.terse_look, (long)"look obeys the TERSE flag"},

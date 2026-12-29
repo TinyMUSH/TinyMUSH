@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1352.
+Last review: December 29, 2026, for v4.0.0.1354.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1354
+- **Limit for the wrong passwords of an address.** After 10 wrong passwords in a minute, on all its connections (Telnet, SSH and the web), the server refuses the passwords of an address and says how long to wait: about 6 seconds for each new one. Before, `retry_limit` only closed the connection, and a program could connect again. The players who are connected, the guests and the SSH keys are not concerned. If many players share one address, use a higher `login_fail_limit`. See `wizhelp login_fail_limit`. The idea comes from [TinyMUX](https://github.com/brazilofmux/tinymux), by Brazilofmux.
 
 ### v4.0.0.1352
 - **Security:** `rand()`, `die()`, `lrand()`, `shuffle()`, `scramble()`, `choose()` and the other random choices of the game now use the random numbers of the system. Before, they started from the time of the last start and the address of a variable. A player could find this start in a few seconds, with `starttime()` and a few results of `lrand()`, then know all the next numbers. If your softcode made passwords with these functions, change them. The passwords of the players were never made this way.

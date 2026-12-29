@@ -237,6 +237,7 @@ static void list_params(dbref player)
 	raw_notify(player, "%-19s %d", "Allowance", mushconf.paylimit);
 	raw_notify(player, "%-19s %d", "Trace levels", mushconf.trace_limit);
 	raw_notify(player, "%-19s %d", "Connect tries", mushconf.retry_limit);
+	raw_notify(player, "%-19s %d", "Wrong passwords", mushconf.login_fail_limit);
 	if (mushconf.max_players >= 0)
 	{
 		raw_notify(player, "%-19s %d", "Logins", mushconf.max_players);
@@ -254,6 +255,7 @@ static void list_params(dbref player)
 	raw_notify(player, "%-19s %d", "Idle", mushconf.idle_timeout);
 	raw_notify(player, "%-19s %d", "Connect", mushconf.conn_timeout);
 	raw_notify(player, "%-19s %d", "Tries", mushconf.retry_limit);
+	raw_notify(player, "%-19s %d", "Wrong passwords", mushconf.login_fail_period);
 	raw_notify(player, "%-19s %d", "Lag", mushconf.max_cmdsecs);
 
 	raw_notify(player, "\r\n%-19s %s", "Money", "Value");
