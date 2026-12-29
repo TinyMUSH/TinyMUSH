@@ -1043,6 +1043,8 @@ typedef struct confdata
     int conn_timeout;          /*!< Allow this long to connect before booting */
     int idle_interval;         /*!< when to check for idle users */
     int retry_limit;           /*!< close conn after this many bad logins */
+    int login_fail_limit;      /*!< Wrong passwords of an address in login_fail_period, 0 for no limit */
+    int login_fail_period;     /*!< Seconds to forget them */
     int output_limit;          /*!< Max # chars queued for output */
     int paycheck;              /*!< players earn this much each day connected */
     int paystart;              /*!< new players start with this much money */

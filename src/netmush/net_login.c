@@ -836,7 +836,9 @@ int check_connect(DESC *d, char *msg)
 
 	if (!strncmp(command, "co", 2) || !strncmp(command, "cd", 2))
 	{
-		if (!by_key && (string_prefix(user, mushconf.guest_basename)) && Good_obj(mushconf.guest_char) && (mushconf.control_flags & CF_LOGIN))
+		bool is_guest = !by_key && string_prefix(user, mushconf.guest_basename) && Good_obj(mushconf.guest_char) && (mushconf.control_flags & CF_LOGIN);
+
+		if (is_guest)
 		{
 			if ((p = make_guest(d)) == NULL)
 			{
@@ -873,7 +875,9 @@ int check_connect(DESC *d, char *msg)
 
 		char login_addr[INET6_ADDRSTRLEN];
 		address_text(&d->address, login_addr);
-		player = by_key ? owner : connect_player(user, password, d->addr, d->username, login_addr);
+		/* The answer must not tell if the password is right: do not look at it */
+		int wait = (by_key || is_guest) ? 0 : login_wait(&d->address);
+		player = by_key ? owner : wait ? NOTHING : connect_player(user, password, d->addr, d->username, login_addr);
 
 		if (by_key && player != NOTHING)
 		{
@@ -885,12 +889,27 @@ int check_connect(DESC *d, char *msg)
 			/*
 			 * Not a player, or wrong password
 			 */
-			queue_rawstring(d, NULL, connect_fail);
+			if (wait)
+			{
+				char *text = XASPRINTF("text", "Too many wrong passwords from your address. Try again in %d second%s.\r\n", wait, (wait == 1) ? "" : "s");
+
+				queue_rawstring(d, NULL, text);
+				XFREE(text);
+			}
+			else
+			{
+				queue_rawstring(d, NULL, connect_fail);
+
+				if (!by_key && !is_guest)
+				{
+					login_failed(&d->address);
+				}
+			}
 
 			/* Somebody who types "cn <name> <password>", as with "connect", must not have a password in the log */
 			size_t shown = (asked && lookup_player(NOTHING, user, 0) == NOTHING) ? strcspn(user, " ") : strlen(user);
 
-			log_write(LOG_LOGIN | LOG_SECURITY, "CON", "BAD", "[%d/%s] Failed connect to '%.*s%s'", d->descriptor, d->addr, (int)shown, user, user[shown] ? " ***" : "");
+			log_write(LOG_LOGIN | LOG_SECURITY, "CON", "BAD", "[%d/%s] Failed connect to '%.*s%s'%s", d->descriptor, d->addr, (int)shown, user, user[shown] ? " ***" : "", wait ? " (too many wrong passwords)" : "");
 			user[3800] = '\0';
 
 			if (--(d->retries_left) <= 0)

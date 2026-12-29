@@ -122,6 +122,8 @@ void cf_init(void)
 	mushconf.conn_timeout = 120;
 	mushconf.idle_interval = 60;
 	mushconf.retry_limit = 3;
+	mushconf.login_fail_limit = 10;
+	mushconf.login_fail_period = 60;
 	mushconf.output_limit = 16384;
 	mushconf.paycheck = 0;
 	mushconf.paystart = 0;

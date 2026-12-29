@@ -73,7 +73,7 @@ The game believes this header only from the address in `api_proxy`. It reads the
 ### Security
 
 - A session needs the name and password of a player. It has the permissions, quotas and idle timeout of this player, nothing more.
-- The site rules, `retry_limit`, `conn_timeout` and `max_players` apply, as with Telnet.
+- The site rules, `retry_limit`, `login_fail_limit`, `conn_timeout` and `max_players` apply, as with Telnet.
 - The connection has 10 seconds to ask for WebSocket or for the page. Until then, the game does not know it, and one address can have 20 of them.
 - There is no cookie: another web site cannot use the session of a visitor.
 - The texts of the game come from its players. **A web page must never write them as HTML**: use `textContent`.

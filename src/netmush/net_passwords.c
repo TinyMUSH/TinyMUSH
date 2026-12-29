@@ -386,7 +386,7 @@ static void read_login_command(DESC *d, const char *command)
 	if (!strncmp(word, "co", 2) || !strncmp(word, "cd", 2))
 	{
 		/* It gives another name and another password to the guests */
-		if (!(Good_obj(mushconf.guest_char) && string_prefix(user, mushconf.guest_basename)) && (player = lookup_player(NOTHING, user, 0)) != NOTHING)
+		if (!(Good_obj(mushconf.guest_char) && string_prefix(user, mushconf.guest_basename)) && !login_wait(&d->address) && (player = lookup_player(NOTHING, user, 0)) != NOTHING)
 		{
 			send_request(d, player, password, NULL);
 		}

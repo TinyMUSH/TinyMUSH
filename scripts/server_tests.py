@@ -1986,6 +1986,86 @@ def test_refused_logins(new_server, checks):
     checks.check("a block of output that is too small", "abc" in wizard.run("think abc"))
 
 
+def test_login_limit(new_server, checks):
+    """The wrong passwords of an address are counted on all its connections."""
+    secret, failed, refused = "Same12-pass", "Either that player does not exist", "Too many wrong passwords from your address. Try again in "
+    server = new_server("loginlimit", start=False)
+    port = server.port + API_PORT
+    write_file(server.config, read_file(server.config) + f"\ncommand_quota_max 100000\nlogin_fail_limit 5\nlogin_fail_period 1000\napi_port {port}\n")
+    server.start()
+    wizard = god(server)
+    wizard.run(f"@pcreate Joe={secret}")
+    wizard.run(f"@pcreate Model={secret}")
+    wizard.run("@admin guest_char_num=[pmatch(*Model)]")
+
+    def visitor(*lines, address="127.0.0.1"):
+        """Send lines, one after the answer of the other. Returns the answers."""
+        answers = []
+
+        with socket.create_connection(("127.0.0.1", server.port), TIMEOUT, source_address=(address, 0)) as sock:
+            sock.settimeout(TIMEOUT)
+
+            for line in lines:
+                sock.sendall(f"{line}\r\nthink [add(12340,5)]\r\n".encode())
+                text = b""
+
+                # Who is not connected only gets the login screen for the second line
+                while not any(word in text for word in (b"Either that", b"from your address", b"12345")) or not text.endswith(b"\n"):
+                    part = sock.recv(4096)
+
+                    if not part:
+                        break
+
+                    text += part
+
+                answers.append(text.decode(errors="replace"))
+
+        return answers
+
+    checks.check("a login that works", failed not in visitor(f"connect Joe {secret}")[0])
+    found = visitor("connect Joe wrong", "connect Nobody wrong")
+    checks.check("wrong passwords", all(failed in text for text in found), repr(found))
+    checks.check("a login that works erases nothing", failed not in visitor(f"connect Joe {secret}")[0])
+    found = [visitor("connect Joe wrong")[0] for _ in range(3)]
+    checks.check("up to the limit", all(failed in text for text in found), repr(found))
+    found = visitor("connect Joe wrong")[0]
+    checks.check("over the limit, with a new connection", refused in found and failed not in found, repr(found))
+    seconds = re.search(r"again in (\d+) second", found)
+    checks.check("the time to wait", seconds and 150 < int(seconds.group(1)) <= 201, repr(found))
+    checks.check("the right password is refused too", refused in visitor(f"connect Joe {secret}")[0])
+    checks.check("cd", refused in visitor(f"cd Joe {secret}")[0])
+    checks.check("the one of #1 too", refused in visitor(f"connect #1 {GOD_PASSWORD}")[0])
+    checks.check("the refusals are not counted", int(re.search(r"again in (\d+)", visitor("connect Joe wrong")[0]).group(1)) <= 201)
+
+    if has_local_address("127.0.0.2"):
+        checks.check("another address", failed not in visitor(f"connect Joe {secret}", address="127.0.0.2")[0])
+
+    checks.check("the players who are connected", "12345" in wizard.run("think [add(12340,5)]"))
+    checks.check("no limit to create", refused not in visitor(f"create Jim {secret}")[0] and "#-1" not in wizard.run("think pmatch(*Jim)"))
+    checks.check("no limit for the guests", refused not in visitor("connect guest guest")[0])
+
+    if os.path.exists(os.path.join(server.dir, "netmush-api")):
+        checks.check("the slave", wait_for(lambda: "running" in wizard.run("think slaves(api,state)")))
+        client = RawWebSocket(port)
+        client.answer()
+        client.message()
+        client.send(1, json.dumps({"id": 1, "op": "login", "name": "Joe", "password": secret}).encode())
+        found = client.message()
+        checks.check("the web", found.get("ok") is False and found["error"] == "login_failed" and refused in str(found), str(found))
+        client.close()
+
+    log = read_file(os.path.join(server.dir, "logs", "netmush.log"))
+    checks.check("the log", "Failed connect to 'Joe' (too many wrong passwords)" in log and secret not in log)
+    found = visitor(*["connect Joe wrong"] * 4)
+    checks.check("retry_limit", all(refused in text for text in found[:3]) and refused not in found[3], repr(found))
+    wizard.run("@admin login_fail_period=5")
+    checks.check("after the time to wait", wait_for(lambda: refused not in visitor(f"connect Joe {secret}")[0]))
+    wizard.run("@admin login_fail_period=1000")
+    wizard.run("@admin login_fail_limit=0")
+    checks.check("no limit with 0", all(failed in visitor("connect Joe wrong")[0] for _ in range(8)))
+    checks.check("nothing was counted", wizard.run("@admin login_fail_limit=5") is not None and refused not in visitor(f"connect Joe {secret}")[0])
+
+
 def test_cron_edges(new_server, checks):
     """@cron with huge numbers and wrong days, @crondel with or without an attribute."""
     server = new_server("cronedges")
@@ -3038,6 +3118,18 @@ def test_ssh_keys(new_server, checks):
     checks.check("not for an agent", enters("Joe", "ed25519") is None)
     wizard.run("@set *Joe=!agent")
     checks.check("a player again", enters("Joe", "ed25519") == "Joe")
+
+    # An address with too many wrong passwords can still use a key
+    wizard.run("@admin login_fail_limit=1")
+    client = SSHClient(server, "Joe", options=("-o", "NumberOfPasswordPrompts=3"))
+
+    for word in (other, secret, secret):
+        client.read_until(b"assword: ")
+        client.send(word)
+
+    found = client.end()
+    checks.check("too many wrong passwords", found[1] == 255 and b"Too many wrong passwords from your address" in found[0], repr(found))
+    checks.check("a key is not concerned", enters("Joe", "ed25519") == "Joe")
 
 
 def test_ssh_whole_lines(new_server, checks):
@@ -6259,7 +6351,7 @@ def test_visitors(new_server, checks):
 def test_logins(new_server, checks):
     """Checking passwords takes time: the game goes on, and everyone gets a turn."""
     server = new_server("main", start=False)
-    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\nlogin_fail_limit 0\n")
     server.start()
     client = god(server)
     client.run("@pcreate Joe=Same12-pass")
@@ -7557,7 +7649,9 @@ def test_long_values(new_server, checks):
 
 
 def test_malformed(new_server, checks):
-    server = new_server("main")
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\nlogin_fail_limit 0\n")
+    server.start()
     seed = 90
     rng = random.Random(seed)
     pieces = [b"connect ", b"create ", b"WHO ", b'"', b"\\", b"\xff\xfa\x18\x00", b"\xff\xf0", b"\xff\xfb\x1f",
@@ -7657,7 +7751,9 @@ def test_passwords(new_server, checks):
     with open(path, "w", encoding="latin-1", newline="") as f:
         f.write(text)
 
-    server = new_server("old", ["--load-flatfile", path])
+    server = new_server("old", start=False)
+    write_file(server.config, read_file(server.config) + "\nlogin_fail_limit 0\n")
+    server.start(["--load-flatfile", path])
     checks.check("#1 can connect", can_login(server, "#1", GOD_PASSWORD))
     checks.check("#1 wrong password", not can_login(server, "#1", GOD_PASSWORD + "x"))
     checks.check("#1 hash refused", not can_login(server, "#1", god_hash))
@@ -13046,6 +13142,7 @@ TESTS = {
     "readyentries": test_ready_entries,
     "queueedges": test_queue_edges,
     "refusedlogins": test_refused_logins,
+    "loginlimit": test_login_limit,
     "cronedges": test_cron_edges,
     "lockpaths": test_lock_paths,
     "possessives": test_possessives,
