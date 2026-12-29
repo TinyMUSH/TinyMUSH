@@ -261,6 +261,22 @@ static char **list_texts(void)
 		}
 	}
 
+	for (int page = LOGIN_PAGE_NONE + 1; page < LOGIN_PAGE_COUNT; page++)
+	{
+		const int nums[] = {FC_CONN, FC_CONN_REG};
+
+		for (size_t i = 0; i < sizeof(nums) / sizeof(nums[0]); i++)
+		{
+			char *name = login_page_path(nums[i], page);
+
+			if (name)
+			{
+				texts = add_array_with_cap(texts, name, &count, &cap);
+				XFREE(name);
+			}
+		}
+	}
+
 	if (mushconf.have_pueblo == 1 && mushconf.htmlconn_file)
 	{
 		char *name = find_text_file(mushconf.htmlconn_file, "");

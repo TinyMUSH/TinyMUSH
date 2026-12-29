@@ -1931,7 +1931,36 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   to the MUSH if registration is not enabled.  This file normally contains
   help on how to connect to or create a character, as well as the WHO and QUIT
   commands.
+ 
+  Another file can add a text for those who use one protocol: see 'wizhelp
+  login screens'.
   See also: connect_reg_file
+ 
+& login screens
+  Topic: login screens
+ 
+  Everybody sees the text of connect_file first. Then comes the text of the
+  protocol, if the game has this file next to it:
+ 
+    connect_telnet.txt   Telnet. The password can be read on the network: a
+                         good place to give the ports of TLS and SSH.
+    connect_tls.txt      Telnet with TLS.
+    connect_ssh.txt      SSH, for those who come as 'guest' or 'new'. The
+                         others log in before they see a text.
+    connect_web.txt      The web client, and the others that use WebSocket.
+                         The web client has a form for the name.
+    connect_agent.txt    The programs that use the module agent.
+ 
+  Put in connect.txt what is good for all of them, such as the name of the
+  game, and the rest in the other files. None of them is required.
+ 
+  It is the same for connect_reg_file: register_telnet.txt, register_ssh.txt
+  and so on. If you gave another name to the main file, the name of the
+  protocol comes before its extension: welcome.txt and welcome_ssh.txt.
+ 
+  Use @readcache after you add, change or remove one of these files.
+ 
+  See also: connect_file, connect_reg_file, html_connect_file, @readcache.
 
 & connect_reg_file
   Config parameter: connect_reg_file <path>.  Default: docs/register.txt
@@ -1940,7 +1969,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   help on how to get a character (usually by sending e-mail to one of the
   wizards), how to connect to an existing character, as well as the WHO and
   QUIT commands.
-  See also: connect_file
+  See also: connect_file, login screens
 
 & db_commit_interval
   Config parameter: db_commit_interval <secs>.  Default: 5.

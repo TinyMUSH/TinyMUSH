@@ -1259,6 +1259,19 @@
 #define FC_LAST 11
 
 /**
+ * Part of the login screen that is only for one protocol.  These _must_ track
+ * protocol_names in core_text_cache.c
+ *
+ */
+#define LOGIN_PAGE_NONE 0
+#define LOGIN_PAGE_TELNET 1
+#define LOGIN_PAGE_TLS 2
+#define LOGIN_PAGE_SSH 3
+#define LOGIN_PAGE_WEB 4
+#define LOGIN_PAGE_AGENT 5
+#define LOGIN_PAGE_COUNT 6
+
+/**
  * @brief Game constants
  *
  */

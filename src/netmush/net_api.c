@@ -885,6 +885,7 @@ const SESSION_HANDLER api_handler = {
     .prompt = _api_prompt,
     .data = _api_data_event,
     .closed = _api_closed,
+    .login_page = LOGIN_PAGE_AGENT,
 };
 
 /** @brief Model of the AI that plays, or NULL if the program of this session did not tell that it is one. Only for the sessions of the API */
@@ -905,6 +906,7 @@ SESSION_HANDLER api_network_handler = {
     .prompt = _api_prompt,
     .data = _api_data_event,
     .closed = _api_closed,
+    .login_page = LOGIN_PAGE_WEB,
 };
 
 /** @brief First message of a session */

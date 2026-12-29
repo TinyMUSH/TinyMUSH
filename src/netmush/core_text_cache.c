@@ -44,6 +44,22 @@ static FCACHE fcache[] = {
     {NULL, NULL, NULL}};
 
 /**
+ * @brief Names of the protocols in the files of the login screen, by LOGIN_PAGE_...
+ *
+ */
+static const char *protocol_names[LOGIN_PAGE_COUNT] = {NULL, "telnet", "tls", "ssh", "web", "agent"};
+
+/**
+ * @brief Text after connect_file and connect_reg_file, for the clients of one protocol. NULL if there is none.
+ *
+ */
+static struct
+{
+    int num;                           /*!< Text that it completes */
+    FBLOCK *fileblock[LOGIN_PAGE_COUNT]; /*!< By LOGIN_PAGE_... */
+} login_pages[] = {{FC_CONN, {NULL}}, {FC_CONN_REG, {NULL}}};
+
+/**
  * @brief Find a text file: first where the game keeps its own texts, then among those that several games share
  *
  * @param name      Path from the configuration. A relative one starts from the current directory, or from text_home.
@@ -88,6 +104,44 @@ char *find_text_file(const char *name, const char *extension)
         }
 
         XFREE(common);
+    }
+
+    return path;
+}
+
+/**
+ * @brief Find the text that completes a login screen for one protocol: connect_ssh.txt for connect.txt
+ *
+ * @param num  FC_CONN or FC_CONN_REG
+ * @param page LOGIN_PAGE_...
+ * @return Path of the file, to free, or NULL if there is none
+ */
+char *login_page_path(int num, int page)
+{
+    const char *name = *fcache[num].filename;
+
+    if (!name || !*name)
+    {
+        return NULL;
+    }
+
+    const char *base = strrchr(name, '/');
+    const char *extension = strrchr(base ? base : name, '.');
+
+    if (!extension)
+    {
+        extension = name + strlen(name);
+    }
+
+    char *wanted = XASPRINTF("wanted", "%.*s_%s", (int)(extension - name), name, protocol_names[page]);
+    char *path = find_text_file(wanted, extension);
+
+    XFREE(wanted);
+
+    if (access(path, R_OK) != 0)
+    {
+        XFREE(path);
+        return NULL;
     }
 
     return path;
@@ -322,23 +376,18 @@ void fcache_rawdump(int fd, int num)
 }
 
 /**
- * @brief Dump a file to a descriptor
+ * @brief Dump a cached text to a descriptor
  *
  * @param d Descriptor
- * @param num Index of the file in the file cache
+ * @param block First block of the text, can be NULL
  */
-void fcache_dump(DESC *d, int num)
+static void dump_blocks(DESC *d, FBLOCK *block)
 {
     FBLOCK *fp;
     size_t size = 1;
     char *text = NULL, *end = NULL;
 
-    if ((num < 0) || (num > FC_LAST))
-    {
-        return;
-    }
-
-    for (fp = fcache[num].fileblock; fp != NULL; fp = fp->hdr.nxt)
+    for (fp = block; fp != NULL; fp = fp->hdr.nxt)
     {
         size += fp->hdr.nchars;
     }
@@ -346,7 +395,7 @@ void fcache_dump(DESC *d, int num)
     /* A character can be in two blocks */
     text = end = XMALLOC(size, "text");
 
-    for (fp = fcache[num].fileblock; fp != NULL; fp = fp->hdr.nxt)
+    for (fp = block; fp != NULL; fp = fp->hdr.nxt)
     {
         XMEMCPY(end, fp->data, fp->hdr.nchars);
         end += fp->hdr.nchars;
@@ -354,6 +403,41 @@ void fcache_dump(DESC *d, int num)
 
     *end = '\0';
     queue_file(d, text);
+}
+
+/**
+ * @brief Dump a file to a descriptor
+ *
+ * @param d Descriptor
+ * @param num Index of the file in the file cache
+ */
+void fcache_dump(DESC *d, int num)
+{
+    if ((num < 0) || (num > FC_LAST))
+    {
+        return;
+    }
+
+    dump_blocks(d, fcache[num].fileblock);
+}
+
+/**
+ * @brief Dump what completes a login screen for the protocol of a client, if there is something
+ *
+ * @param d Descriptor
+ * @param num FC_CONN or FC_CONN_REG
+ */
+void login_page_dump(DESC *d, int num)
+{
+    for (size_t i = 0; i < sizeof(login_pages) / sizeof(login_pages[0]); i++)
+    {
+        FBLOCK *block = login_pages[i].fileblock[d->handler->login_page];
+
+        if (login_pages[i].num == num && block)
+        {
+            dump_blocks(d, block);
+        }
+    }
 }
 
 /**
@@ -422,6 +506,25 @@ void fcache_load(dbref player)
             XSAFELBSTR((char *)fp->desc, buff, &bufc);
             XSAFELBSTR((char *)"...", buff, &bufc);
             XSAFELBSTR(sbuf, buff, &bufc);
+        }
+    }
+
+    /* These files are optional: nothing is said about those that do not exist */
+    for (size_t n = 0; n < sizeof(login_pages) / sizeof(login_pages[0]); n++)
+    {
+        for (int page = LOGIN_PAGE_NONE + 1; page < LOGIN_PAGE_COUNT; page++)
+        {
+            char *path = login_page_path(login_pages[n].num, page);
+
+            i = fcache_read(&login_pages[n].fileblock[page], path);
+
+            if (path && i >= 0 && (player != NOTHING) && !Quiet(player))
+            {
+                XSPRINTF(sbuf, "  %s/%s...%d", fcache[login_pages[n].num].desc, protocol_names[page], i);
+                XSAFELBSTR(sbuf, buff, &bufc);
+            }
+
+            XFREE(path);
         }
     }
 

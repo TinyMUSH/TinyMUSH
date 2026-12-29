@@ -681,6 +681,7 @@ typedef struct session_handler
     bool (*accept)(struct descriptor_data *d, dbref player);                      /*!< Last word on a login whose password is right. If it returns false, it told why. NULL accepts everybody */
     const char *encrypted;                                                        /*!< Nobody can read it on the network: the word of terminfo() for it, or NULL */
     bool terminal;                                                                /*!< Somebody reads it: it has the login screen, stays during a restart, and loses its oldest text if it is too slow */
+    int login_page;                                                               /*!< LOGIN_PAGE_...: its own part of the login screen, or 0 */
 } SESSION_HANDLER;
 
 /** @brief Characters that a client can show */

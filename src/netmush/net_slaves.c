@@ -394,9 +394,9 @@ static void slave_closed(DESC *d, int reason __attribute__((unused)))
 	.data = slave_data,                                                                                                                         \
 	.terminal = true
 
-static const SESSION_HANDLER telnet_handler = {.name = "Telnet", SLAVE_FUNCTIONS};
-static const SESSION_HANDLER ssh_handler = {.name = "SSH", SLAVE_FUNCTIONS, .login = slave_login, .encrypted = "ssh"};
-static const SESSION_HANDLER tls_handler = {.name = "TLS", SLAVE_FUNCTIONS, .encrypted = "ssl"}; /* The word of PennMUSH */
+static const SESSION_HANDLER telnet_handler = {.name = "Telnet", SLAVE_FUNCTIONS, .login_page = LOGIN_PAGE_TELNET};
+static const SESSION_HANDLER ssh_handler = {.name = "SSH", SLAVE_FUNCTIONS, .login = slave_login, .encrypted = "ssh", .login_page = LOGIN_PAGE_SSH};
+static const SESSION_HANDLER tls_handler = {.name = "TLS", SLAVE_FUNCTIONS, .encrypted = "ssl", .login_page = LOGIN_PAGE_TLS}; /* The word of PennMUSH */
 
 /** @brief Go on with a session that a restart kept */
 void slave_resume(DESC *d)
