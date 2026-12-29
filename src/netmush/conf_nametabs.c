@@ -372,6 +372,11 @@ static NAMETAB verb_sw[] = {
     {(char *)"speech", 1, CA_PUBLIC, VERB_SPEECH | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
+static NAMETAB wcheck_sw[] = {
+    {(char *)"all", 1, CA_WIZARD, WCHECK_ALL},
+    {(char *)"me", 1, CA_PUBLIC, WCHECK_ME},
+    {NULL, 0, 0, 0}};
+
 static NAMETAB wall_sw[] = {
     {(char *)"emit", 1, CA_PUBLIC, SAY_WALLEMIT},
     {(char *)"no_prefix", 1, CA_PUBLIC, SAY_NOTAG | SW_MULTIPLE},
@@ -731,6 +736,8 @@ CMDENT command_table[] = {
     {(char *)"@verb", verb_sw, CA_GBL_INTERP | CA_NO_SLAVE, 0, CS_TWO_ARG | CS_ARGV | CS_INTERP | CS_STRIP_AROUND, NULL, NULL, NULL, {do_verb}},
     {(char *)"@wait", wait_sw, CA_GBL_INTERP, 0, CS_TWO_ARG | CS_CMDARG | CS_NOINTERP | CS_STRIP_AROUND, NULL, NULL, NULL, {cque_do_wait}},
     {(char *)"@wall", wall_sw, CA_PUBLIC, SAY_SHOUT, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_say}},
+    {(char *)"@warnings", NULL, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_warnings}},
+    {(char *)"@wcheck", wcheck_sw, CA_NO_GUEST, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_wcheck}},
     {(char *)"@wipe", NULL, CA_NO_SLAVE | CA_NO_GUEST | CA_GBL_BUILD, 0, CS_ONE_ARG | CS_INTERP | CS_FUNCTION, NULL, NULL, NULL, {do_wipe}},
     {(char *)"drop", drop_sw, CA_NO_SLAVE | CA_CONTENTS | CA_LOCATION | CA_NO_GUEST, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_drop}},
     {(char *)"enter", enter_sw, CA_LOCATION, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_enter}},
@@ -1120,6 +1127,7 @@ ATTR attr[] = {
     {"Ause", A_AUSE, AF_DEFAULT | AF_NOPROG, NULL},
     {"Away", A_AWAY, AF_DEFAULT | AF_NOPROG, NULL},
     {"Charges", A_CHARGES, AF_NOPROG, NULL},
+    {"BuildWarnings", A_WARNINGS, AF_NOPROG, NULL},
     {"ChownLock", A_LCHOWN, AF_NOPROG | AF_NOCMD | AF_IS_LOCK, NULL},
     {"Comment", A_COMMENT, AF_NOPROG | AF_MDARK | AF_WIZARD, NULL},
     {"Conformat", A_LCON_FMT, AF_DEFAULT | AF_NOPROG, NULL},

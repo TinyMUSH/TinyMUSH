@@ -542,14 +542,17 @@ static bool db_is_dirty(void)
 /**
  * @brief Commit what is written. If it fails, everything is written again later.
  */
-void db_commit(void)
+bool db_commit(void)
 {
 	if (dddb_commit() != 0)
 	{
 		/* The names of the objects are attributes too */
 		attrib_set_dirty();
 		db_set_dirty();
+		return false;
 	}
+
+	return true;
 }
 
 /**

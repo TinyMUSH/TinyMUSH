@@ -21,6 +21,21 @@
 #include <string.h>
 #include <ctype.h>
 
+/** @brief Give a new name to an object, and tell it to the softcode. The names of players are also in a table */
+void rename_object(dbref player, dbref thing, char *name)
+{
+	char *before = XSTRDUP(Name(thing), "before");
+
+	s_Name(thing, name);
+
+	if (strcmp(before, Name(thing)))
+	{
+		run_event(player, "OBJECT`RENAME", "#%d\n%s\n%s", thing, Name(thing), before);
+	}
+
+	XFREE(before);
+}
+
 void do_name(dbref player, dbref cause, int key, const char *name, char *newname)
 {
 	dbref thing;
@@ -83,7 +98,7 @@ void do_name(dbref player, dbref cause, int key, const char *name, char *newname
 			delete_player_name(thing, old_name_mut);
 			XFREE(old_name_mut);
 		}
-		s_Name(thing, buff);
+		rename_object(player, thing, buff);
 		add_player_name(thing, Name(thing));
 
 		if (!Quiet(player) && !Quiet(thing))
@@ -106,7 +121,7 @@ void do_name(dbref player, dbref cause, int key, const char *name, char *newname
 		/*
 		 * everything ok, change the name
 		 */
-		s_Name(thing, newname);
+		rename_object(player, thing, newname);
 
 		if (!Quiet(player) && !Quiet(thing))
 		{

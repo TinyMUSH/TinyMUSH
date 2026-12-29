@@ -521,8 +521,8 @@ Other:
 @colormap	@cron		@crondel	@crontab	@decompile
 @doing		@entrances	@find		@floaters	@last	
 @list		@listcommands	@listmotd	@password	@reference
-@search		@sshkey		@stats		@sweep		examine
-inventory
+@search		@sshkey		@stats		@sweep		@warnings
+@wcheck		examine		inventory
 kill		look		score		version		CHARSET
 DOING		IDLE		INFO		LOGOUT		OUTPUTPREFIX
 OUTPUTSUFFIX	PUEBLOCLIENT	QUIT		SESSION		WHO
@@ -3811,6 +3811,66 @@ See also: JUMP_OK, FIXED, home, @lock
   or the ps() function.
  
   See also: @drain, @notify, @ps, ps(), SEMAPHORES.
+ 
+& @warnings
+& WARNINGS
+  Command: @warnings <object>[=<list>]
+ 
+  Chooses the warnings that @wcheck gives about an object that you control.
+  Without <list>, it shows them. <list> has one or more of these names:
+ 
+    exit-unlinked   exit that goes nowhere
+    exit-oneway     exit without a way back
+    exit-multiple   exit with several ways back
+    exit-msgs       exit without a success, osuccess, odrop or fail message
+    exit-desc       exit without a description
+    room-desc       room without a description
+    thing-msgs      thing without a success, osuccess, drop, odrop or fail
+                    message
+    thing-desc      thing without a description
+    my-desc         player without a description
+    lock-checks     lock that names something that does not exist
+ 
+    serious         exit-unlinked, room-desc, thing-desc, my-desc, lock-checks
+    normal          serious, exit-oneway, exit-multiple, exit-msgs
+    extra           normal, thing-msgs
+    all             all of them
+    none            none of them
+ 
+  Continued in 'help @warnings2'.
+ 
+& @warnings2
+  With '!', a warning is left out: 'normal !exit-msgs'.
+ 
+  An object that has no list uses the one of its owner. A player who has none
+  gets 'normal'. '@warnings <object>=default' erases the list of an object.
+ 
+  Examples:
+    > @warnings me=extra !exit-oneway
+    > @warnings Trapdoor=none
+ 
+  See also: @wcheck.
+ 
+& @wcheck
+  Command: @wcheck <object>
+           @wcheck/me
+           @wcheck/all
+ 
+  Looks for what is missing in what you built, such as a description or the
+  way back of an exit. It changes nothing: these are only advices.
+ 
+  With an object, it looks at this one. With /me, or without anything, it
+  looks at all your objects, for the price of a @search. Wizards can look at
+  everything with /all. 200 warnings are shown at most.
+ 
+  You choose the warnings with @warnings. To look at an object that is not
+  yours, you must control it or see everything, and your own list is used.
+ 
+  The messages can come from a parent or from the default objects of the game.
+  Exits that are DARK need no message and no description. What you carry and
+  what is in the master room is not seen, and needs no description either.
+ 
+  See also: @warnings, @entrances, @search, @sweep.
  
 & @wipe
   Command: @wipe <object>[/<wild-attr>]

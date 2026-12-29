@@ -6939,6 +6939,99 @@ def test_small_functions(new_server, checks):
     server.stop()
 
 
+def test_warnings(new_server, checks):
+    """@wcheck says what is missing in what the players build, and @warnings chooses the warnings."""
+    server = new_server("warnings", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard = god(server)
+    wizard.run("@pcreate Joe=joepass")
+    wizard.run("@quota/set *Joe=100")
+    wizard.run("@set *Joe=wizard")
+    joe = Client(server, ("Joe", "joepass"))
+
+    def made(call):
+        return "#" + re.search(r"#(\d+)>", joe.run(f"think <[{call}]>")).group(1)
+
+    def warnings(what=""):
+        """Name of the warnings about each object, and the last line."""
+        lines = joe.run(f"@wcheck{what}").rsplit("<done", 1)[0].strip().split("\r\n")
+        return [re.sub(r"^.*?: ([a-z]+-[a-z]+): .*", r"\1", line) for line in lines[:-1]], lines[-1], lines
+
+    cave, hall = made("create(Cave,,r)"), made("create(Hall,,r)")
+    checks.check("a room", warnings(f" {cave}")[:2] == (["room-desc"], "1 warning."), repr(warnings(f" {cave}")))
+    joe.run(f"@desc {cave}=Dark.")
+    checks.check("a complete room", warnings(f" {cave}")[:2] == ([], "0 warnings."), repr(warnings(f" {cave}")))
+    joe.run(f"@teleport me={cave}")
+    joe.run("@open North")
+    north = "#" + re.search(r"#(\d+)>", joe.run("think <[lexits(here)]>")).group(1)
+    checks.check("an exit without destination", warnings(f" {north}")[0] == ["exit-unlinked", "exit-msgs"], repr(warnings(f" {north}")))
+    joe.run(f"@link {north}={hall}")
+    found = warnings(f" {north}")
+    checks.check("an exit without way back", found[0] == ["exit-msgs", "exit-oneway"] and "without: Succ Osucc Odrop." in found[2][0], repr(found))
+
+    for name in ("succ", "osucc", "odrop"):
+        joe.run(f"@{name} {north}=x")
+
+    joe.run(f"@teleport me={hall}")
+    joe.run(f"@open South={cave}")
+    checks.check("an exit with its way back", warnings(f" {north}")[0] == [], repr(warnings(f" {north}")))
+    joe.run(f"@open Up={cave}")
+    checks.check("an exit with two ways back", warnings(f" {north}")[0] == ["exit-multiple"], repr(warnings(f" {north}")))
+    joe.run(f"@lock {north}=me")
+    checks.check("a lock without fail message", warnings(f" {north}")[0] == ["exit-msgs", "exit-multiple"], repr(warnings(f" {north}")))
+    joe.run(f"@set {north}=dark")
+    checks.check("a dark exit", warnings(f" {north}")[0] == ["exit-multiple"], repr(warnings(f" {north}")))
+
+    # Choices
+    joe.run("think create(Box,10)")
+    joe.run("drop Box")
+    checks.check("a thing", warnings(" Box")[0] == ["thing-desc"], repr(warnings(" Box")))
+    checks.check("shown", "default (those of the owner)" in joe.run("@warnings Box") and "default (normal)" in joe.run("@warnings me"))
+    checks.check("extra", "Set." in joe.run("@warnings me=extra !thing-desc") and warnings(" Box")[0] == ["thing-msgs"], repr(warnings(" Box")))
+    checks.check("shown when it is set", "Warnings: extra !thing-desc" in joe.run("@warnings me"))
+    joe.run("@warnings Box=none")
+    checks.check("none", warnings(" Box")[0] == [], repr(warnings(" Box")))
+    joe.run("@warnings Box=!room-desc")
+    checks.check("only a negation", warnings(" Box")[0] == ["thing-desc"], repr(warnings(" Box")))
+    joe.run("@warnings Box=default")
+    checks.check("default", warnings(" Box")[0] == ["thing-msgs"], repr(warnings(" Box")))
+    found = joe.run("@warnings me=normal nosuch")
+    checks.check("an unknown name", "no warning named 'nosuch'" in found and "extra !thing-desc" in joe.run("@warnings me"), repr(found))
+    joe.run("@warnings me=normal " + "é" * 200 + "x" * 200)
+    joe.run("@warnings me=default")
+
+    # Locks
+    ball = made("create(Ball,10)")
+    joe.run("@desc Box=A box.")
+    joe.run("&test me=1")
+
+    for lock, expected in ((f"={ball}", "0"), (f"{ball}|(me&!+{ball})", "0"), ("sex:f*", "0"), ("test/1", "1"), (f"@{ball}", "1")):
+        joe.run(f"@lock/use Box={lock}")
+        found = warnings(" Box")
+        checks.check(f"lock {lock}", len(found[0]) == int(expected) and set(found[0]) <= {"lock-checks"}, repr(found))
+
+    joe.run(f"@lock/use Box=me|(sex:f&={ball})")
+    joe.run(f"@destroy/instant/override {ball}")
+    found = warnings(" Box")
+    checks.check("lock with a destroyed object", found[0] == ["lock-checks"] and f"UseLock names {ball}, which does not exist." in found[2][0], repr(found))
+    joe.run("@unlock/use Box")
+
+    # All the objects
+    found = warnings("/me")
+    checks.check("@wcheck/me", {"my-desc", "room-desc", "exit-msgs"} <= set(found[0]) and warnings()[0] == found[0], repr(found))
+    joe.run("think iter(lnum(250),create(T##,,r))")
+    found = warnings("/me")
+    checks.check("a limit", len(found[0]) == 201 and "Only the first 200" in found[2][200] and int(found[1].split()[0]) > 200, repr(found[2][-3:]))
+    wizard.run("@set *Joe=!wizard")
+    checks.check("@wcheck/all is for wizards", "Permission denied" in joe.run("@wcheck/all") and "warning" in wizard.run("@wcheck/all"))
+    checks.check("the object of another", "Permission denied" in joe.run("@wcheck #0") and "Permission denied" in joe.run("@warnings #0=none"))
+
+    joe.close()
+    wizard.close()
+    server.stop()
+
+
 def test_events(new_server, checks):
     """The events of the game run the attributes of one object."""
     server = new_server("events", start=False)
@@ -7000,6 +7093,19 @@ def test_events(new_server, checks):
     visitor.send("connect Joe b")
     checks.check("no event after the limit", not told("SOCKET`LOGINFAIL", 1))
     visitor.close()
+
+    # The names, flags and powers. Nothing if nothing changes
+    for name in ("OBJECT`RENAME", "OBJECT`FLAG"):
+        wizard.run(f"&{name} {handler}=&told_{name.replace('`', '_')} me=<{name}|%0|%1|%2|%3|%4|%#>")
+
+    for command, name, expected in ((f"@name {ball}=Big Ball", "OBJECT`RENAME", f"{ball}|Big Ball|Ball|||#1"), (f"@name {joe}=Jim", "OBJECT`RENAME", f"{joe}|Jim|Joe|||#1"),
+                                    (f"@name {joe}=Jim", "OBJECT`RENAME", None), (f"@set {ball}=dark", "OBJECT`FLAG", f"{ball}|DARK|FLAG|1|SET|#1"), (f"@set {ball}=dark", "OBJECT`FLAG", None),
+                                    (f"think set({ball},!dark)", "OBJECT`FLAG", f"{ball}|DARK|FLAG|0|CLEARED|#1"), (f"@power {joe}=no_such_power", "OBJECT`FLAG", None),
+                                    (f"@power {joe}=long_fingers", "OBJECT`FLAG", f"{joe}|long_fingers|POWER|1|SET|#1"), (f"@name {joe}=Joe", "OBJECT`RENAME", f"{joe}|Joe|Jim|||#1"),
+                                    (f"@name {ball}=Ball", "OBJECT`RENAME", f"{ball}|Ball|Big Ball|||#1")):
+        wizard.run(command)
+        found = told(name, 5 if expected else 0.5)
+        checks.check(f"{name}: {command}", found == (f"<{name}|{expected}>" if expected else ""), repr(found))
 
     # The destruction
     wizard.run(f"@destroy/instant/override {ball}")
@@ -8693,7 +8799,13 @@ def refused_writes(server, checks):
     checks.check("start", wait_for(lambda: accepts(server)))
     client = god(server)
     client.run("&NOTE me=kept")
-    client.run("@dump")
+    client.run("think create(Handler,10)")
+    client.run("@admin event_handler=[num(Handler)]")
+    client.run("&DUMP`COMPLETE Handler=&told me=complete %1")
+    client.run("&DUMP`ERROR Handler=&told me=error %1 %2")
+    checks.check("@dump", "Done" in client.run("@dump"))
+    told = lambda expected: wait_for(lambda: f"<{expected}>" in client.run("think <[get(Handler/told)]>"))
+    checks.check("DUMP`COMPLETE", told("complete 0"), client.run("ex Handler"))
 
     # Files cannot become larger than this, as on a full disk
     hard = resource.prlimit(server.process.pid, resource.RLIMIT_FSIZE)[1]
@@ -8704,13 +8816,22 @@ def refused_writes(server, checks):
         client.run(f"&A{i} Box=" + "y" * 7000)
 
     checks.check("error in the log", wait_for(lambda: "lmdb_commit" in read_file(os.path.join(server.dir, "logs", "netmush.log")), 15))
+    found = client.run("@dump")
+    checks.check("@dump: refused", "not saved" in found and "Done" not in found, repr(found))
+    checks.check("DUMP`ERROR", told("error 0 WRITE"), client.run("ex Handler"))
+    client.run("@admin fork_dump=yes")
+    client.run("&NOTE me=kept")
+    client.run("@dump")
+    checks.check("DUMP`ERROR of another process", told("error 1 EXIT 1"), client.run("ex Handler"))
+    client.run("@admin fork_dump=no")
     resource.prlimit(server.process.pid, resource.RLIMIT_FSIZE, (hard, hard))
+    checks.check("DUMP`COMPLETE again", "Done" in client.run("@dump") and told("complete 0"), client.run("ex Handler"))
     time.sleep(7)
     server.process.kill()
     server.process.wait()
     server.start()
     client = god(server)
-    found = client.run("think <[get(me/note)]> <[name(#2)]> <[strlen(get(#2/a59))]>")
+    found = client.run("think <[get(me/note)]> <[name(#3)]> <[strlen(get(#3/a59))]>")
     checks.check("written when the disk has room again", found.startswith("<kept> <Box> <7000>"), found)
     client.close()
     server.stop()
@@ -12357,7 +12478,13 @@ def test_backup_failures(new_server, checks):
         clean(folder)
         client = god(server)
         client.run("&NOTE me=kept")
+        client.run("think create(Handler,10)")
+        client.run("@admin event_handler=[num(Handler)]")
+        client.run("&BACKUP`COMPLETE Handler=&told me=complete")
+        client.run("&BACKUP`ERROR Handler=&told me=error %0 %#")
         found = client.run("@backup")
+        told = client.run("think <[get(Handler/told)]>")
+        checks.check(f"{name}: BACKUP`ERROR", "<error Backup failed. #1>" in told, repr(told))
         checks.check(f"{name}: message", reason in found and "Backup failed" in found and "Backup finished" not in found, found)
         path = os.path.join(folder, flat)
         checks.check(f"{name}: flatfile kept", os.path.exists(path) and "kept" in read_file(path) and FLAT_END.search(read_file(path)))
@@ -13565,6 +13692,7 @@ TESTS = {
     "renamememory": test_rename_memory,
     "quotafix": test_quota_fix,
     "otherfunctions": test_other_functions,
+    "warnings": test_warnings,
     "events": test_events,
     "smallfunctions": test_small_functions,
     "plainfunctions": test_plain_functions,

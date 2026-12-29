@@ -415,7 +415,7 @@ void do_toad(dbref player, dbref cause, int key, char *toad, char *newowner)
 	delete_player_name(victim, Name(victim));
 	*buf = '\0'; /* Clear buffer for reuse */
 	XSPRINTF(buf, "a slimy toad named %s", Name(victim));
-	s_Name(victim, buf);
+	rename_object(player, victim, buf);
 	XFREE(buf);
 	/*
 	 * Zap the aliases too

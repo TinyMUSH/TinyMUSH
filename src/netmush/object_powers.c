@@ -435,7 +435,14 @@ void power_set(dbref target, dbref player, char *power, int key)
     /*
      * Invoke the power handler, and print feedback
      */
+    const POWER before = power_word(target, fp);
+
     result = fp->handler(target, player, fp->powervalue, fp->powerpower, negate);
+
+    if (power_word(target, fp) != before)
+    {
+        run_event(player, "OBJECT`FLAG", "#%d\n%s\nPOWER\n%d\n%s", target, fp->powername, !negate, negate ? "CLEARED" : "SET");
+    }
 
     if (!result)
     {

@@ -58,7 +58,7 @@ extern bool atr_get_info(dbref thing, int atr, dbref *owner, int *flags);
 extern char *atr_pget_str(char *s, dbref thing, int atr, dbref *owner, int *flags, int *alen);
 extern char *atr_pget(dbref thing, int atr, dbref *owner, int *flags, int *alen);
 extern int atr_pget_info(dbref thing, int atr, dbref *owner, int *flags);
-extern int db_sync_attributes(void);
+extern bool db_sync_attributes(void);
 
 /* db_backend_gdbm.c */
 #ifdef USE_GDBM
@@ -157,7 +157,7 @@ extern PROPDIR *propdir_get(dbref thing);
 /* db_records.c */
 extern int db_read(void);
 extern dbref db_write(void);
-extern void db_commit(void);
+extern bool db_commit(void);
 extern void db_save_changes(void);
 
 /* db_restart.c */

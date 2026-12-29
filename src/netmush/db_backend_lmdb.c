@@ -86,6 +86,9 @@ static void lmdb_leave(void)
     lmdb_busy = 0;
 }
 
+/* Some writes were lost since the last lmdb_commit(), which has to tell it */
+static bool lmdb_lost = false;
+
 static int lmdb_commit(void);
 static int lmdb_commit_batch(void);
 
@@ -97,7 +100,8 @@ static void lmdb_setsync(int flag)
         return;
     }
 
-    lmdb_commit();
+    /* Keep it for the caller of dddb_commit(), who can write again */
+    lmdb_lost = lmdb_commit() != 0;
 
     /* Note: mdb_env_set_flags can only change certain flags after open */
     rc = mdb_env_set_flags(lmdb_env, MDB_NOSYNC, flag == 0);
@@ -192,6 +196,7 @@ static int lmdb_commit_batch(void)
     if ((rc = mdb_txn_commit(txn)) != 0)
     {
         log_write(LOG_ALWAYS, "DB", "FAIL", "lmdb_commit: the last changes are not written, and can be lost: %s", mdb_strerror(rc));
+        lmdb_lost = true;
         return 1;
     }
 
@@ -207,7 +212,10 @@ static int lmdb_commit(void)
         return 1;
     }
 
-    rc = lmdb_commit_batch();
+    lmdb_commit_batch();
+    /* Also those of the commits between two writes, when the transaction was too big */
+    rc = lmdb_lost;
+    lmdb_lost = false;
     lmdb_leave();
     return rc;
 }
@@ -266,6 +274,7 @@ static int lmdb_write_end(int rc, const char *what)
         if (rc != MDB_BAD_VALSIZE && rc != EINVAL)
         {
             log_write(LOG_ALWAYS, "DB", "FAIL", "The last changes of attributes are lost");
+            lmdb_lost = true;
             mdb_txn_abort(lmdb_batch);
             lmdb_batch = NULL;
             lmdb_batch_size = 0;

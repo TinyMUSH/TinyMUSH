@@ -59,8 +59,10 @@ void do_dump(dbref player, dbref cause, int key)
 	fork_and_dump(player, cause, key);
 }
 
-void dump_database_internal(int dump_type)
+/** @brief Write the database, or a copy of it. Returns false if it is not complete: the log says why */
+bool dump_database_internal(int dump_type)
 {
+	bool done = true;
 	char *tmpfile = XMALLOC(MAXPATHLEN, "tmpfile");
 	MODULE *mp;
 	/*
@@ -82,12 +84,12 @@ void dump_database_internal(int dump_type)
 	{
 	case DUMP_DB_CRASH:
 		XSPRINTF(tmpfile, "%s/%s.CRASH", mushconf.bakhome, mushconf.db_file);
-		db_flatfile_save(tmpfile);
+		done = db_flatfile_save(tmpfile);
 		break;
 
 	case DUMP_DB_RESTART:
 		db_write();
-		db_commit();
+		done = db_commit();
 		break;
 
 	case DUMP_DB_FLATFILE:
@@ -115,6 +117,7 @@ void dump_database_internal(int dump_type)
 
 		if (!db_flatfile_save(tmpfile))
 		{
+			done = false;
 			break;
 		}
 
@@ -136,7 +139,7 @@ void dump_database_internal(int dump_type)
 
 	default:
 		db_write();
-		db_commit();
+		done = db_commit();
 	}
 
 	if (dump_type != DUMP_DB_FLATFILE)
@@ -158,23 +161,28 @@ void dump_database_internal(int dump_type)
 		}
 	}
 	XFREE(tmpfile);
+	return done;
 }
 
 void dump_database(void)
 {
+	bool done = true;
+
 	mushstate.epoch++;
 	mushstate.dumping = 1;
 	log_write(LOG_DBSAVES, "DMP", "DUMP", "Dumping: %s.#%d#", mushconf.db_file, mushstate.epoch);
 	al_store(); /* Persist any in-memory attribute list before sync */
 	pcache_sync();
-	db_sync_attributes();
-	dump_database_internal(DUMP_DB_NORMAL);
-	log_write(LOG_DBSAVES, "DMP", "DONE", "Dump complete: %s.#%d#", mushconf.db_file, mushstate.epoch);
+	done = db_sync_attributes();
+	done = dump_database_internal(DUMP_DB_NORMAL) && done;
+	log_write(LOG_DBSAVES, "DMP", done ? "DONE" : "FAIL", done ? "Dump complete: %s.#%d#" : "Dump failed: %s.#%d#", mushconf.db_file, mushstate.epoch);
 	mushstate.dumping = 0;
 }
 
 void fork_and_dump(dbref player, dbref cause, int key)
 {
+	bool done = true;
+
 	if (mushconf.dump_msg)
 	{
 		raw_broadcast(0, "%s", mushconf.dump_msg);
@@ -201,7 +209,7 @@ void fork_and_dump(dbref player, dbref cause, int key)
 	}
 
 	/* Also for a flatfile: with fork_dump, the child must not write to the database of its parent */
-	db_sync_attributes();
+	done = db_sync_attributes();
 
 	if (!(key & DUMP_FLATFILE))
 	{
@@ -234,16 +242,16 @@ void fork_and_dump(dbref player, dbref cause, int key)
 		{
 			if (key & DUMP_FLATFILE)
 			{
-				dump_database_internal(DUMP_DB_FLATFILE);
+				done = dump_database_internal(DUMP_DB_FLATFILE) && done;
 			}
 			else
 			{
-				dump_database_internal(DUMP_DB_NORMAL);
+				done = dump_database_internal(DUMP_DB_NORMAL) && done;
 			}
 
 			if (mushconf.fork_dump)
 			{
-				_exit(EXIT_SUCCESS);
+				_exit(done ? EXIT_SUCCESS : EXIT_FAILURE);
 			}
 		}
 		else if (mushstate.dumper < 0)
@@ -270,12 +278,19 @@ void fork_and_dump(dbref player, dbref cause, int key)
 	/* With another process, it is not finished: see mushstate.dump_status */
 	if (!mushconf.fork_dump)
 	{
-		run_event(NOTHING, "DUMP`COMPLETE", "%s\n0", mushconf.postdump_msg ? mushconf.postdump_msg : "");
+		if (done)
+		{
+			run_event(NOTHING, "DUMP`COMPLETE", "%s\n0", mushconf.postdump_msg ? mushconf.postdump_msg : "");
+		}
+		else
+		{
+			run_event(NOTHING, "DUMP`ERROR", "%s\n0\nWRITE", "The database is not saved.");
+		}
 	}
 
 	if (!Quiet(player) && (player != NOTHING))
 	{
-		notify(player, "Done");
+		notify(player, done ? "Done" : "The database is not saved: see the log.");
 	}
 }
 

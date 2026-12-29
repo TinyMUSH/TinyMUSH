@@ -317,7 +317,7 @@
 #define A_PROPDIR 231     /*!< Property directory dbref list */
 #define A_SSHKEYS 232     /*!< Public keys for SSH (only meaningful for players) */
 #define A_ACLIENTDATA 233 /*!< Actions when the client of a player sends data (GMCP) */
-#define A_FREE234 234     /*!< Unused */
+#define A_WARNINGS 234    /*!< Warnings wanted about an object: see cmd_warnings.c */
 #define A_FREE235 235     /*!< Unused */
 #define A_FREE236 236     /*!< Unused */
 #define A_FREE237 237     /*!< Unused */
@@ -724,6 +724,8 @@
 #define SWITCH_NOW 4            /*!< Execute case(s) immediately, no queueing */
 #define SSHKEY_ADD 1            /*!< Add a key */
 #define SSHKEY_REMOVE 2         /*!< Remove a key */
+#define WCHECK_ALL 1            /*!< Check all the objects */
+#define WCHECK_ME 2             /*!< Check all the objects of the player */
 #define SWEEP_ME 1              /*!< Check my inventory */
 #define SWEEP_HERE 2            /*!< Check my location */
 #define SWEEP_COMMANDS 4        /*!< Check for $-commands */
