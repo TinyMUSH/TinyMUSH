@@ -3518,6 +3518,46 @@ def test_table_colors(new_server, checks):
         checks.check(expression, len(texts) == 1 and texts.pop().startswith(expected), repr(seen)[:500])
 
 
+def test_random_numbers(new_server, checks):
+    """The random numbers come from the system: no setting and no start gives the same ones twice."""
+    series = []
+    os.environ["TINYMUSH_RNG_SEED"] = "5"
+
+    try:
+        for part in ("one", "two"):
+            server = new_server(part, start=False)
+            write_file(server.config, read_file(server.config) + "\nrng_seed 5\ncommand_quota_max 100000\nfunction_invocation_limit 100000\n")
+            server.start()
+            wizard = god(server)
+            series.append(wizard.run("think [lrand(1,1000000,20)]").split("\r\n")[0])
+    finally:
+        del os.environ["TINYMUSH_RNG_SEED"]
+
+    checks.check("two starts", len(series[0].split()) == 20 and series[0] != series[1], str(series))
+
+    def value(expression):
+        return wizard.run(f"think <[{expression}]>").split(">")[0][1:]
+
+    # Each number has the same chance. Such a difference comes less than once in a million runs
+    for expression, faces in (("lrand(1,6,3000)", 6), ("iter(lnum(1000),rand(10))", 10), ("iter(lnum(1000),die(1,6))", 6), ("iter(lnum(1000),choose(a b c,1 1 1))", 3), ("iter(lnum(300),first(shuffle(a b c d)))", 4)):
+        words = [word for _ in range(5) for word in value(expression).split()]
+        expected = len(words) / faces
+        gap = sum((words.count(word) - expected) ** 2 / expected for word in set(words))
+        checks.check(expression, len(set(words)) == faces and gap < 50, f"{gap} {set(words)}")
+
+    # Large and small ranges
+    for low, high in ((-2147483648, 2147483647), (0, 9999999999), (-9223372036854775808, 9223372036854775807), (-3, -2)):
+        found = [int(word) for word in value(f"lrand({low},{high},50)").split()]
+        middle = (low + high) // 2
+        checks.check(f"lrand({low},{high})", len(found) == 50 and low <= min(found) <= middle < max(found) <= high, str(found))
+
+    found = [int(value("rand(4294967297)")) for _ in range(30)]
+    checks.check("rand() over 32 bits", 1000000 < max(found) <= 4294967296, str(found))
+
+    for expression, expected in (("rand(1)", "0"), ("rand(0)", "0"), ("rand(-5)", "0"), ("die(3,1)", "3"), ("die(1,0)", "0"), ("die(1,4294967297)", "#-1 NUMBER OUT OF RANGE"), ("lrand(5,4,3)", ""), ("lrand(7,7,3)", "7 7 7"), ("choose(a b,0 0)", ""), ("choose(a b,0 3)", "b"), ("scramble(aaa)", "aaa")):
+        checks.check(expression, value(expression) == expected, value(expression))
+
+
 def test_panels(new_server, checks):
     """The example of docs/PANELS.md, as it is written: the place of a player, its exits and who is there."""
     server = new_server("main", start=False)
@@ -13127,6 +13167,7 @@ TESTS = {
     "panels": test_panels,
     "clickable": test_clickable,
     "pueblolinks": test_pueblo_links,
+    "randomnumbers": test_random_numbers,
     "tablecolors": test_table_colors,
     "terminalcodes": test_terminal_codes,
     "publicapi": test_public_api,

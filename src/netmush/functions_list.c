@@ -45,9 +45,8 @@ static const ColorState color_none = {0};
 void fun_lrand(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	Delim osep;
-	int n_times = 0, r_bot = 0, r_top = 0, i = 0;
-	double n_range = 0.0;
-	unsigned int tmp = 0;
+	int n_times = 0, i = 0;
+	long r_bot = 0, r_top = 0;
 	char *bb_p = NULL;
 
 	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 3, 4, 4, DELIM_STRING | DELIM_NULL | DELIM_CRLF, &osep))
@@ -67,8 +66,8 @@ void fun_lrand(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 		n_times = LBUF_SIZE;
 	}
 
-	r_bot = (int)strtol(fargs[0], (char **)NULL, 10);
-	r_top = (int)strtol(fargs[1], (char **)NULL, 10);
+	r_bot = strtol(fargs[0], (char **)NULL, 10);
+	r_top = strtol(fargs[1], (char **)NULL, 10);
 
 	if (r_top < r_bot)
 	{
@@ -91,7 +90,6 @@ void fun_lrand(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 		return;
 	}
 
-	n_range = (double)r_top - r_bot + 1;
 	bb_p = *bufc;
 
 	for (i = 0; i < n_times; i++)
@@ -101,9 +99,7 @@ void fun_lrand(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 			print_separator(&osep, buff, bufc);
 		}
 
-		tmp = (unsigned int)random_range(0, (n_range)-1);
-
-		XSAFELTOS(buff, bufc, (long)r_bot + tmp, LBUF_SIZE);
+		XSAFELTOS(buff, bufc, (long)((unsigned long)r_bot + random_range(0, (unsigned long)r_top - (unsigned long)r_bot)), LBUF_SIZE);
 	}
 }
 

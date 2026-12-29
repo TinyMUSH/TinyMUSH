@@ -252,19 +252,8 @@ static bool random_salt(char *salt, size_t len)
 {
     static const char itoa64[] = "./ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     unsigned char rnd[32];
-    FILE *f = NULL;
-    size_t got = 0;
 
-    if (len > sizeof(rnd) || (f = fopen("/dev/urandom", "rb")) == NULL)
-    {
-        return false;
-    }
-
-    setvbuf(f, NULL, _IONBF, 0);
-    got = fread(rnd, 1, len, f);
-    fclose(f);
-
-    if (got != len)
+    if (len > sizeof(rnd) || !random_bytes(rnd, len))
     {
         return false;
     }

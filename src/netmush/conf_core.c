@@ -39,7 +39,6 @@ void cf_init(void)
 {
 	mushstate.modules_list = NULL;
 	mushstate.modloaded = XMALLOC(MBUF_SIZE, "mushstate.modloaded");
-	mushconf.rng_seed = -1;
 	mushconf.port = 6250;
 	mushconf.ssh_port = 0;
 	mushconf.tls_port = 0;
