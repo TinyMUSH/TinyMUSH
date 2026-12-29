@@ -98,7 +98,7 @@ sudo cmake --install build-system
 |---|---|
 | `/usr/local/bin` | `netmush`, the [programs that it starts](#check-that-it-runs) (`netmush-telnet`, `netmush-ssh`, `netmush-tls`, `netmush-dns`, `netmush-password`) and `tinymush-create` |
 | `/usr/local/lib/tinymush/modules` | Modules. Some systems have another name for `lib`, such as `lib64` |
-| `/usr/local/share/tinymush` | Texts, templates of the configuration, converters |
+| `/usr/local/share/tinymush` | Texts, templates of the configuration, converters, ports for the firewall UFW |
 | `/usr/local/lib/systemd/system` | The service `tinymush@.service` |
 
 ### Create a Game
@@ -249,6 +249,23 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now tinymush
 ```
 
+### Open the Firewall
+
+The players come from the internet only if your firewall accepts the ports of the game. For UFW, the firewall of Ubuntu and Debian, `game/ufw/tinymush` describes them (`/usr/local/share/tinymush/ufw/tinymush` in a system installation). If your ports are not 6250, 6222 and 6223, change them in the copy:
+
+```bash
+sudo cp game/ufw/tinymush /etc/ufw/applications.d/
+sudo ufw allow TinyMUSH           # Telnet
+sudo ufw allow "TinyMUSH SSH"     # only with ssh_port
+sudo ufw allow "TinyMUSH TLS"     # only with tls_port
+sudo ufw status
+```
+
+- If UFW was not active, accept your own access to the computer before you type `sudo ufw enable`, for example with `sudo ufw allow OpenSSH`.
+- These rules are for IPv4 and IPv6. If you change a port later, change it in `/etc/ufw/applications.d/tinymush` too, then type `sudo ufw app update TinyMUSH` (or the name of the other profile) and `sudo ufw reload`: without the second command, nothing changes.
+- With firewalld: `sudo firewall-cmd --permanent --add-port=6250/tcp`, then `sudo firewall-cmd --reload`.
+- Many hosting companies have a firewall of their own: open the same ports on their web site.
+
 ### Check That It Runs
 
 ```bash
@@ -284,7 +301,7 @@ With Telnet, everybody on the way can read the passwords and the rest. SSH encry
 
 1. Install `libssh` ([prerequisites](#prerequisites)) before you build. CMake then says `SSH: netmush-ssh`, and the installation has the program `netmush-ssh`.
 2. Give it a port in `configs/netmush.conf`, for example `ssh_port 6222`, then `@restart`.
-3. Open this port in your firewall.
+3. Open this port in [your firewall](#open-the-firewall).
 
 The players connect with:
 
@@ -319,7 +336,7 @@ Most clients made for MUSHes do not have SSH, but many have TLS (also called SSL
    tls_key tls/privkey.pem
    ```
 
-5. Open this port in your firewall.
+5. Open this port in [your firewall](#open-the-firewall).
 
 Only root can read the files of Let's Encrypt, so the game cannot use them directly. With `certbot`, a script in `/etc/letsencrypt/renewal-hooks/deploy/` copies them after each renewal. Give it the right to run, and change the address, the account and the directory:
 
@@ -397,7 +414,7 @@ A new game accepts IPv4 and IPv6 on the same ports. A game made before v4.0.0.12
 1. Look at the site rules of `configs/netmush.conf` (`forbid_site`, `register_site`...). **A rule for IPv4 addresses does not stop IPv6**: a game that only forbids IPv4 networks becomes open to IPv6. `0.0.0.0/0` is everybody, and `::/0` all of IPv6. See `wizhelp site lists`.
 2. Write `ipv6 yes` in `configs/netmush.conf`.
 3. Stop the game, then start it again. `@restart` is not enough.
-4. Open the ports for IPv6 in your firewall, then give the name of the game an `AAAA` record.
+4. Open the ports for IPv6 in [your firewall](#open-the-firewall), then give the name of the game an `AAAA` record.
 
 ## Configuration Files
 
@@ -522,7 +539,8 @@ TinyMUSH/
 │   ├── configs/           Configuration templates
 │   ├── scripts/           Converters for old databases
 │   ├── docs/              Help files and texts of the game
-│   └── systemd/           systemd service templates
+│   ├── systemd/           systemd service templates
+│   └── ufw/               Ports of the game, for the firewall UFW
 ├── docs/
 │   ├── FAQ.md             Questions of game administrators
 │   ├── CONVERTING.md      Conversion from TinyMUX and TinyMUSH 2.2
@@ -556,7 +574,8 @@ game/
 ├── logs/                   Server logs
 ├── modules/                Compiled module .so files
 ├── scripts/                Converters for old databases
-└── systemd/                systemd service file
+├── systemd/                systemd service file
+└── ufw/                    Ports of the game, for the firewall UFW
 ```
 
 ## Backup and Recovery

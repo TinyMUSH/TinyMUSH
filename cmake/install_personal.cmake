@@ -67,6 +67,7 @@ install_symlink(netmush recover)
 install_symlink(netmush dbconvert)
 install(DIRECTORY ${CMAKE_SOURCE_DIR}/src/scripts DESTINATION . USE_SOURCE_PERMISSIONS)
 install(DIRECTORY ${CMAKE_BINARY_DIR}/systemd DESTINATION . USE_SOURCE_PERMISSIONS)
+install(FILES ${CMAKE_SOURCE_DIR}/src/ufw/tinymush DESTINATION ufw)
 
 # Erases the game. A directory that is not one, such as /usr/local or a home directory, is refused
 add_custom_target(install-fresh

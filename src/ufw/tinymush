@@ -1,0 +1,17 @@
+# TinyMUSH for the firewall UFW: copy this file to /etc/ufw/applications.d/
+# The ports are those of the examples: change them if netmush.conf has others.
+
+[TinyMUSH]
+title=TinyMUSH, Telnet
+description=Multi-player text game: Telnet, which is not encrypted (port in netmush.conf)
+ports=6250/tcp
+
+[TinyMUSH SSH]
+title=TinyMUSH, SSH
+description=Multi-player text game: SSH (ssh_port in netmush.conf)
+ports=6222/tcp
+
+[TinyMUSH TLS]
+title=TinyMUSH, Telnet with TLS
+description=Multi-player text game: Telnet with TLS (tls_port in netmush.conf)
+ports=6223/tcp

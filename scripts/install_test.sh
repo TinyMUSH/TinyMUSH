@@ -40,6 +40,7 @@ done
 for f in netmush-telnet netmush-dns netmush-password; do
 	[ -x "$game/$f" ] || fail "the first installation has no $f"
 done
+grep -q "^\[TinyMUSH\]" "$game/ufw/tinymush" || fail "the first installation has no profile for UFW"
 for f in recover dbconvert; do
 	[ "$(readlink -f "$game/$f")" = "$(readlink -f "$game/netmush")" ] || fail "$f is not a link to netmush"
 done
