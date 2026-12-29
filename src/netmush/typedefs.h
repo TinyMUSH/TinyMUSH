@@ -1120,6 +1120,7 @@ typedef struct confdata
     int you_say;               /*!< Show 'You say' to the player */
     int c_cmd_subst;           /*!< Is %c last command or ansi? */
     int player_name_min;       /*!< Minimum length of a player name */
+    dbref event_handler;       /*!< Object whose attributes are the events of the game: see core_events.c */
     dbref master_room;         /*!< Room containing default cmds/exits/etc */
     dbref player_proto;        /*!< Player prototype to clone */
     dbref room_proto;          /*!< Room prototype to clone */
@@ -1289,6 +1290,8 @@ typedef struct statedata
     HASHTAB *hfile_hashes;               /*!< Pointer to an array of index hashtables */
     dbref curr_enactor;                  /*!< Who initiated the current command */
     dbref curr_player;                   /*!< Who is running the current command */
+    dbref queue_player;                  /*!< Whose entry of the queue is running, or NOTHING */
+    int dump_status;                     /*!< How the process of the last dump ended, plus 1: see waitpid(). 0 once it is told */
     char *curr_cmd;                      /*!< The current command */
     int alarm_triggered;                 /*!< Has periodic alarm signal occurred? */
     time_t now;                          /*!< What time is it now? */

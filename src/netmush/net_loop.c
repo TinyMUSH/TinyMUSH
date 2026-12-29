@@ -26,6 +26,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <signal.h>
+#include <sys/wait.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
@@ -138,6 +139,22 @@ void bsd_main_event_loop(int port)
 			do_restart(GOD, GOD, 0);
 		}
 		/* We've gotten a signal to dump the database: dispatch() will do it */
+		if (mushstate.dump_status)
+		{
+			int status = mushstate.dump_status - 1;
+
+			mushstate.dump_status = 0;
+
+			if (status == 0)
+			{
+				run_event(NOTHING, "DUMP`COMPLETE", "%s\n1", mushconf.postdump_msg ? mushconf.postdump_msg : "");
+			}
+			else
+			{
+				run_event(NOTHING, "DUMP`ERROR", "%s\n1\n%s %d", "The database is not saved.", WIFSIGNALED(status) ? "SIGNAL" : "EXIT", WIFSIGNALED(status) ? WTERMSIG(status) : WEXITSTATUS(status));
+			}
+		}
+
 		if (mushstate.dump_signal_flag)
 		{
 			mushstate.dump_signal_flag = 0;

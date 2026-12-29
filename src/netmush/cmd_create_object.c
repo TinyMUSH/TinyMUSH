@@ -332,6 +332,7 @@ void create_do_pcreate(dbref player, dbref cause, int key, char *name, char *pas
         s_Flags3(newplayer, Flags3(newplayer) | AI_AGENT);
     }
 
+    run_event(player, "PLAYER`CREATE", "#%d\n%s\n%s\n", newplayer, Name(newplayer), isrobot ? "robot" : "pcreate");
     nname = log_getname(newplayer);
 
     if (isrobot)

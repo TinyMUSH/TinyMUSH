@@ -30,6 +30,12 @@
 
 dbref create_obj(dbref player, int objtype, const char *name, int cost)
 {
+	return create_obj_from(player, objtype, name, cost, NOTHING);
+}
+
+/** @brief As create_obj(), for the clone of an object */
+dbref create_obj_from(dbref player, int objtype, const char *name, int cost, dbref source)
+{
 	dbref obj, owner;
 	dbref parent = NOTHING;
 	dbref proto = NOTHING;
@@ -387,6 +393,19 @@ dbref create_obj(dbref player, int objtype, const char *name, int cost)
 		}
 	}
 
+	/* A player has its own event, once it is complete */
+	if (objtype != TYPE_PLAYER)
+	{
+		if (source == NOTHING)
+		{
+			run_event(player, "OBJECT`CREATE", "#%d\n", obj);
+		}
+		else
+		{
+			run_event(player, "OBJECT`CREATE", "#%d\n#%d", obj, source);
+		}
+	}
+
 	return obj;
 }
 
@@ -511,6 +530,7 @@ void destroy_obj(dbref player, dbref obj)
 		}
 	}
 
+	run_event(player, "OBJECT`DESTROY", "#%d\n%s\n%s\n#%d\n#%d\n#%d", obj, Name(obj), object_types[Typeof(obj)].name, owner, Parent(obj), Zone(obj));
 	pcache_forget(obj);
 	atr_free(obj);
 	s_Name(obj, NULL);

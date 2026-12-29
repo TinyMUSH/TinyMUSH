@@ -843,6 +843,7 @@ CONF conftable[] = {
     {(char *)"exit_proto", cf_dbref, CA_GOD, CA_PUBLIC, &mushconf.exit_proto, NOTHING},
     {(char *)"exit_attr_defaults", cf_dbref, CA_GOD, CA_PUBLIC, &mushconf.exit_defobj, NOTHING},
     {(char *)"exit_quota", cf_int, CA_GOD, CA_PUBLIC, &mushconf.exit_quota, 0},
+    {(char *)"event_handler", cf_dbref, CA_GOD, CA_WIZARD, &mushconf.event_handler, NOTHING},
     {(char *)"events_daily_hour", cf_int, CA_GOD, CA_PUBLIC, &mushconf.events_daily_hour, 0},
     {(char *)"fascist_teleport", cf_bool, CA_GOD, CA_PUBLIC, &mushconf.fascist_tport, (long)"@teleport source restricted to control or JUMP_OK"},
     {(char *)"fixed_home_message", cf_string, CA_STATIC, CA_PUBLIC, (int *)&mushconf.fixed_home_msg, MBUF_SIZE},

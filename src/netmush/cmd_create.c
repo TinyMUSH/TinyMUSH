@@ -840,7 +840,7 @@ void create_do_clone(dbref player, dbref cause, int key, char *name, char *arg2)
 
     /* Create clone object */
     clone_name = ((arg2 && *arg2) && ok_name(arg2)) ? arg2 : Name(thing);
-    clone = create_obj(new_owner, Typeof(thing), clone_name, cost);
+    clone = create_obj_from(new_owner, Typeof(thing), clone_name, cost, thing);
 
     if (clone == NOTHING)
     {

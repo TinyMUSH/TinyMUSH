@@ -398,7 +398,9 @@ int cque_do_top(int ncmds)
 				mushstate.rdata = copy_gdata(mushstate.qfirst->gdata, "do_top");
 
 				mushstate.cmd_invk_ctr = 0;
+				mushstate.queue_player = player;
 				process_cmdline(player, mushstate.qfirst->cause, mushstate.qfirst->comm, mushstate.qfirst->env, mushstate.qfirst->nargs, mushstate.qfirst);
+				mushstate.queue_player = NOTHING;
 			}
 		}
 

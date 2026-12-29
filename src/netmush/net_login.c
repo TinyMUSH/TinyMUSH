@@ -569,6 +569,7 @@ static void announce_connect(dbref player, DESC *d, const char *reason)
 	}
 
 	announce_connattr(d, player, loc, reason, num, A_ACONNECT);
+	run_event(player, "PLAYER`CONNECT", "#%d\n%d\n%d", player, num, d->descriptor);
 
 	/* They stay for the next login of this connection, after LOGOUT */
 	for (const char *data = d->client_data; data && *data; data = strchr(data, '\n') + 1)
@@ -607,8 +608,11 @@ void announce_disconnect(dbref player, DESC *d, const char *reason)
 {
 	dbref loc, temp;
 	int num, key;
-	char *buf;
+	char *buf, address[INET6_ADDRSTRLEN];
+	const time_t now = time(NULL);
 	DESC *dtemp;
+
+	address_text(&d->address, address);
 
 	if (Suspect(player))
 	{
@@ -674,6 +678,7 @@ void announce_disconnect(dbref player, DESC *d, const char *reason)
 	}
 
 	announce_connattr(d, player, loc, reason, num, A_ADISCONNECT);
+	run_event(player, "PLAYER`DISCONNECT", "#%d\n%d\n%d\n%s\n%s\n%d\n%ld\n%ld\n%d/%d/%d", player, num, Hidden(player) ? 1 : 0, reason, address, d->descriptor, (long)(now - d->connected_at), (long)(now - d->last_time), d->input_tot, d->output_tot, d->command_count);
 
 	if (num < 1)
 	{
@@ -900,10 +905,10 @@ int check_connect(DESC *d, char *msg)
 			{
 				queue_rawstring(d, NULL, connect_fail);
 
-				if (!by_key && !is_guest)
-				{
-					login_failed(&d->address);
-				}
+				int count = (by_key || is_guest) ? 0 : login_failed(&d->address);
+
+				/* Not after the limit, and never the name: somebody can type a password there */
+				run_event(NOTHING, "SOCKET`LOGINFAIL", "%d\n%s\n%d\n%s\n#%d", d->descriptor, login_addr, count, by_key ? "invalid key" : "invalid password", lookup_player(NOTHING, user, 0));
 			}
 
 			/* Somebody who types "cn <name> <password>", as with "connect", must not have a password in the log */
@@ -928,6 +933,8 @@ int check_connect(DESC *d, char *msg)
 		}
 		else if ((d->handler && d->handler->accept) ? !d->handler->accept(d, player) : Agent(player))
 		{
+			run_event(NOTHING, "SOCKET`LOGINFAIL", "%d\n%s\n0\nrefused for this kind of connection\n#%d", d->descriptor, login_addr, player);
+
 			if (!d->handler || !d->handler->accept)
 			{
 				queue_rawstring(d, NULL, "An AI plays this character: only its program can use it.\r\n");
@@ -1126,6 +1133,7 @@ int check_connect(DESC *d, char *msg)
 				d->connected_at = time(NULL);
 				d->player = player;
 				fcache_dump(d, FC_CREA_NEW);
+				run_event(NOTHING, "PLAYER`CREATE", "#%d\n%s\ncreate\n%d", player, Name(player), d->descriptor);
 				announce_connect(player, d, bsd_conn_message_string(R_CREATE));
 			}
 		}

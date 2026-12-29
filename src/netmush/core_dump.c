@@ -249,6 +249,7 @@ void fork_and_dump(dbref player, dbref cause, int key)
 		else if (mushstate.dumper < 0)
 		{
 			log_perror("DMP", "FORK", NULL, "fork()");
+			run_event(NOTHING, "DUMP`ERROR", "%s\n1\nFORK", "The database is not saved.");
 		}
 	}
 
@@ -264,6 +265,12 @@ void fork_and_dump(dbref player, dbref cause, int key)
 		{
 			raw_broadcast(0, "%s", mushconf.postdump_msg);
 		}
+	}
+
+	/* With another process, it is not finished: see mushstate.dump_status */
+	if (!mushconf.fork_dump)
+	{
+		run_event(NOTHING, "DUMP`COMPLETE", "%s\n0", mushconf.postdump_msg ? mushconf.postdump_msg : "");
 	}
 
 	if (!Quiet(player) && (player != NOTHING))
