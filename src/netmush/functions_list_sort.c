@@ -87,7 +87,10 @@ static int c_comp(const void *s1, const void *s2)
  */
 static int arec_comp(const void *s1, const void *s2)
 {
-	return utf8_order(((A_RECORD *)s1)->str, ((A_RECORD *)s2)->str, false);
+	int order = utf8_order(((A_RECORD *)s1)->str, ((A_RECORD *)s2)->str, false);
+
+	/* The same everywhere: qsort() can move equal elements */
+	return order ? order : ((A_RECORD *)s1)->pos - ((A_RECORD *)s2)->pos;
 }
 
 /**
@@ -103,7 +106,10 @@ static int arec_comp(const void *s1, const void *s2)
  */
 static int crec_comp(const void *s1, const void *s2)
 {
-	return utf8_order(((A_RECORD *)s1)->str, ((A_RECORD *)s2)->str, true);
+	int order = utf8_order(((A_RECORD *)s1)->str, ((A_RECORD *)s2)->str, true);
+
+	/* The same everywhere: qsort() can move equal elements */
+	return order ? order : ((A_RECORD *)s1)->pos - ((A_RECORD *)s2)->pos;
 }
 
 /**
@@ -129,7 +135,7 @@ static int f_comp(const void *s1, const void *s2)
 		return -1;
 	}
 
-	return 0;
+	return ((F_RECORD *)s1)->pos - ((F_RECORD *)s2)->pos;
 }
 
 /**
@@ -156,7 +162,7 @@ static int i_comp(const void *s1, const void *s2)
 		return -1;
 	}
 
-	return 0;
+	return ((I_RECORD *)s1)->pos - ((I_RECORD *)s2)->pos;
 }
 
 /**
@@ -735,3 +741,254 @@ void fun_sortby(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	XFREE(ptrs);
 }
 
+/** @brief Type of a sort, with also the letters of TinyMUX: '?' to guess, 'c' without the case */
+static int key_type(char *fargs[], int nfargs, int position, char *keys[], int count)
+{
+	const char letter = (nfargs >= position) ? *fargs[position - 1] : '\0';
+
+	return (letter == '?') ? get_list_type(fargs, 0, position, keys, count) : (tolower((unsigned char)letter) == 'c') ? NOCASE_LIST : get_list_type(fargs, nfargs, position, keys, count);
+}
+
+/**
+ * @brief sortkey([&lt;obj&gt;/]&lt;attr&gt;, &lt;list&gt;[, &lt;type&gt;[, &lt;delim&gt;[, &lt;output delim&gt;]]]): sort a list by what the attribute gives
+ *        for each element. Each element is evaluated once, not at each comparison as in sortby().
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller DBref of caller
+ * @param cause DBref of cause
+ * @param fargs Function's arguments
+ * @param nfargs Number of function's arguments
+ * @param cargs Command's arguments
+ * @param ncargs Number of command's arguments
+ */
+void fun_sortkey(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	char *atext = NULL, *list = NULL, **items = NULL, **keys = NULL;
+	Delim isep, osep;
+	int count = 0, done = 0, aflags = 0, alen = 0, anum = NOTHING;
+	dbref thing = player, aowner = NOTHING;
+
+	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, 5, 4, DELIM_STRING, &isep))
+	{
+		return;
+	}
+
+	if (nfargs < 5)
+	{
+		copy_delim(&osep, &isep);
+	}
+	else if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 5, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+	{
+		return;
+	}
+
+	if (string_prefix(fargs[0], "#lambda/"))
+	{
+		atext = XMALLOC(LBUF_SIZE, "atext");
+		XSTRCPY(atext, fargs[0] + 8);
+	}
+	else
+	{
+		ATTR *ap = NULL;
+
+		if (!parse_attrib(player, fargs[0], &thing, &anum, 0))
+		{
+			thing = player;
+			ap = atr_str(fargs[0]);
+		}
+		else if (anum != NOTHING && Good_obj(thing))
+		{
+			ap = atr_num(anum);
+		}
+
+		if (!ap)
+		{
+			return;
+		}
+
+		atext = atr_pget(thing, ap->number, &aowner, &aflags, &alen);
+
+		if (!*atext || !See_attr(player, thing, ap, aowner, aflags))
+		{
+			XFREE(atext);
+			return;
+		}
+	}
+
+	list = XMALLOC(LBUF_SIZE, "list");
+	XSTRCPY(list, fargs[1]);
+	count = list2arr(&items, LBUF_SIZE / 2, list, &isep);
+	keys = XCALLOC(count + 1, sizeof(char *), "keys");
+
+	for (; done < count && mushstate.func_invk_ctr <= mushconf.func_invk_lim && mushstate.func_nest_lev <= mushconf.func_nest_lim && !Too_Much_CPU(); done++)
+	{
+		char *code = XMALLOC(LBUF_SIZE, "code"), *key = XMALLOC(LBUF_SIZE, "key"), *next = code, *end = key;
+
+		XSTRCPY(code, atext);
+		eval_expression_string(key, &end, thing, player, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &next, &items[done], 1);
+		*end = '\0';
+		keys[done] = XSTRDUP(key, "keys");
+		XFREE(code);
+		XFREE(key);
+	}
+
+	/* Without all the keys, there is no order */
+	if (done == count && count > 0)
+	{
+		int type = key_type(fargs, nfargs, 3, keys, count);
+		char **sorted = XCALLOC(count, sizeof(char *), "sorted"), **copy = XCALLOC(count, sizeof(char *), "copy");
+
+		/* do_asort() can also change the order of what it gets */
+		XMEMCPY(copy, keys, count * sizeof(char *));
+
+		int *order = do_asort(copy, count, type, SORT_POS);
+
+		for (int i = 0; i < count; i++)
+		{
+			sorted[i] = items[order ? order[i] - 1 : i];
+		}
+
+		arr2list(sorted, count, buff, bufc, &osep);
+		XFREE(order);
+		XFREE(copy);
+		XFREE(sorted);
+	}
+
+	for (int i = 0; i < done; i++)
+	{
+		XFREE(keys[i]);
+	}
+
+	XFREE(keys);
+	XFREE(items);
+	XFREE(list);
+	XFREE(atext);
+}
+
+/** An element of unique(): two equal elements have the same key */
+typedef struct
+{
+	char *key;
+	int position;
+} UNIQUE_ITEM;
+
+static int unique_comp(const void *first, const void *second)
+{
+	const UNIQUE_ITEM *item1 = first, *item2 = second;
+	int order = strcmp(item1->key, item2->key);
+
+	return order ? order : item1->position - item2->position;
+}
+
+/** @brief Write an element so that two equal ones, for this type of sort, are the same text */
+static char *unique_key(char *item, char type)
+{
+	char *key = NULL;
+	long double number = 0;
+
+	switch (tolower((unsigned char)type))
+	{
+	case 'i':
+	case 'c':
+		key = XMALLOC(LBUF_SIZE, "key");
+		utf8_fold(item, key, LBUF_SIZE);
+		return key;
+
+	case 'n':
+		return XASPRINTF("key", "%lld", strtoll(item, NULL, 10));
+
+	case 'd':
+		return XASPRINTF("key", "%d", dbnum(item));
+
+	case 'f':
+		number = strtold(item, NULL);
+		return XASPRINTF("key", "%La", (number == 0) ? 0.0L : number);
+
+	default:
+		return XSTRDUP(item, "key");
+	}
+}
+
+/**
+ * @brief unique(&lt;list&gt;[, &lt;type&gt;[, &lt;delim&gt;[, &lt;output delim&gt;]]]): a list without the elements that are already before,
+ *        in the same order
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller DBref of caller
+ * @param cause DBref of cause
+ * @param fargs Function's arguments
+ * @param nfargs Number of function's arguments
+ * @param cargs Command's arguments
+ * @param ncargs Number of command's arguments
+ */
+void fun_unique(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	char *list = NULL, **items = NULL;
+	Delim isep, osep;
+	int count = 0, left = 0;
+
+	if (nfargs == 0)
+	{
+		return;
+	}
+
+	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 1, 4, 3, DELIM_STRING, &isep))
+	{
+		return;
+	}
+
+	if (nfargs < 4)
+	{
+		copy_delim(&osep, &isep);
+	}
+	else if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+	{
+		return;
+	}
+
+	list = XMALLOC(LBUF_SIZE, "list");
+	XSTRCPY(list, fargs[0]);
+	count = list2arr(&items, LBUF_SIZE / 2, list, &isep);
+
+	UNIQUE_ITEM *sorted = XCALLOC(count + 1, sizeof(UNIQUE_ITEM), "sorted");
+
+	for (int i = 0; i < count; i++)
+	{
+		sorted[i].key = unique_key(items[i], (nfargs > 1) ? *fargs[1] : '\0');
+		sorted[i].position = i;
+	}
+
+	qsort(sorted, count, sizeof(UNIQUE_ITEM), unique_comp);
+
+	/* The equal ones are now together, with the first one of the list first */
+	for (int i = 1, first = 0; i < count; i++)
+	{
+		if (!strcmp(sorted[i].key, sorted[first].key))
+		{
+			items[sorted[i].position] = NULL;
+		}
+		else
+		{
+			first = i;
+		}
+	}
+
+	for (int i = 0; i < count; i++)
+	{
+		XFREE(sorted[i].key);
+
+		if (items[i])
+		{
+			items[left++] = items[i];
+		}
+	}
+
+	arr2list(items, left, buff, bufc, &osep);
+	XFREE(sorted);
+	XFREE(items);
+	XFREE(list);
+}

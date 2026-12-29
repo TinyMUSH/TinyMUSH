@@ -119,6 +119,40 @@ size_t utf8_size(const char *text)
 }
 
 /**
+ * @brief Write the character that has this number
+ *
+ * @param code Number in Unicode, valid
+ * @param out  Room for 4 bytes. There is no zero at the end
+ * @return size_t Bytes written
+ */
+size_t utf8_write_code(long code, char *out)
+{
+	return (size_t)utf8proc_encode_char((utf8proc_int32_t)code, (utf8proc_uint8_t *)out);
+}
+
+/**
+ * @brief Number of the first code of a text. A character can have several codes
+ *
+ * @param text Text, not empty
+ * @param size Its bytes
+ * @return long Number in Unicode, or the one of the byte if it is not valid
+ */
+long utf8_read_code(const char *text, size_t *size)
+{
+	utf8proc_int32_t code = 0;
+
+	*size = read_code(text, &code);
+
+	if (code < 0 || *size == 0)
+	{
+		*size = 1;
+		return (unsigned char)*text;
+	}
+
+	return code;
+}
+
+/**
  * @brief Number of characters of a text
  *
  * @param text Text, without colors
@@ -891,6 +925,24 @@ size_t utf8_clean(char *text, size_t room, bool latin1)
 	free(codes);
 	free(copy);
 	return len;
+}
+
+/** @brief Tell if a text is valid and has only characters that a player can type, composed or not */
+bool utf8_is_allowed(const char *text)
+{
+	utf8proc_int32_t code = 0, previous = 0;
+
+	for (size_t size = 0; *text; text += size, previous = code)
+	{
+		size = read_code(text, &code);
+
+		if (code < 0 || size == 0 || (code >= 0x80 && is_forbidden(code, previous)))
+		{
+			return false;
+		}
+	}
+
+	return true;
 }
 
 /** @brief Tell if a text is already as utf8_clean() would write it */

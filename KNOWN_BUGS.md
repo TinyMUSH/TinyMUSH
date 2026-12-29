@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1356.
+Last review: December 29, 2026, for v4.0.0.1358.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,16 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1358
+- **New functions**, with the names of [TinyMUX](https://github.com/brazilofmux/tinymux), by Brazilofmux, so that a softcode can go from one server to the other. Each one has its help:
+  - texts: `chr()`, `ord()`, `printf()`, `strdistance()`;
+  - lists and choices: `sortkey()`, much faster than `sortby()` for a long list, `unique()`, `firstof()`, `allof()`, `strfirstof()`, `strallof()`;
+  - statistics: `mean()`, `median()`, `stddev()`;
+  - exchanges with other programs: `digest()`, `hmac()`, `crc32()`, `encode64()`, `decode64()`. They need no other library.
+- `printf()` never cuts a value that is longer than its width. TinyMUX does.
+- If your game already defines one of these names with `@function`, the server now refuses this definition and uses its own function. Compare the two, or give another name to yours.
+- Equal elements keep their order in `sort()` on every system, not only on Linux.
 
 ### v4.0.0.1356
 - **History of the channels.** The owner of a channel can keep its last messages: `@channel/history <channel>=<number>`. The members who can receive then read them with `<alias> last [<count>]`, even those sent before they joined. A channel keeps nothing by default, its members see when its history starts or stops, and `@clist/full` shows an `H`. The softcode has `crecall()` and `cbuffer()`, with the names of [TinyMUX](https://github.com/brazilofmux/tinymux). The new parameter `channel_history_limit` is the most messages that a channel can keep: 200 by default. See `help @channel4`.

@@ -755,3 +755,101 @@ void fun_lmin(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     }
 }
 
+/**
+ * @brief mean(&lt;number&gt;[, &lt;number&gt;...]): average of numbers
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller DBref of caller
+ * @param cause DBref of cause
+ * @param fargs Function's arguments
+ * @param nfargs Number of function's arguments
+ * @param cargs Command's arguments
+ * @param ncargs Number of command's arguments
+ */
+void fun_mean(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    long double sum = 0.0;
+
+    for (int i = 0; i < nfargs; i++)
+    {
+        sum += strtold(fargs[i], (char **)NULL);
+    }
+
+    if (nfargs < 1)
+    {
+        XSAFELBSTR("#-1 TOO FEW ARGUMENTS", buff, bufc);
+        return;
+    }
+
+    fval(buff, bufc, sum / nfargs, FPTS_DIG);
+}
+
+static int number_comp(const void *first, const void *second)
+{
+    long double number1 = *(const long double *)first, number2 = *(const long double *)second;
+
+    return (number1 > number2) - (number1 < number2);
+}
+
+/**
+ * @brief median(&lt;number&gt;[, &lt;number&gt;...]): number in the middle, or the average of the two in the middle
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller DBref of caller
+ * @param cause DBref of cause
+ * @param fargs Function's arguments
+ * @param nfargs Number of function's arguments
+ * @param cargs Command's arguments
+ * @param ncargs Number of command's arguments
+ */
+void fun_median(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    if (nfargs < 1)
+    {
+        XSAFELBSTR("#-1 TOO FEW ARGUMENTS", buff, bufc);
+        return;
+    }
+
+    long double *numbers = XCALLOC(nfargs, sizeof(long double), "numbers");
+
+    for (int i = 0; i < nfargs; i++)
+    {
+        numbers[i] = strtold(fargs[i], (char **)NULL);
+    }
+
+    qsort(numbers, nfargs, sizeof(long double), number_comp);
+    fval(buff, bufc, (nfargs % 2) ? numbers[nfargs / 2] : (numbers[nfargs / 2 - 1] + numbers[nfargs / 2]) / 2, FPTS_DIG);
+    XFREE(numbers);
+}
+
+/**
+ * @brief stddev(&lt;number&gt;[, &lt;number&gt;...]): standard deviation of a sample (Welford), 0 for less than two numbers
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller DBref of caller
+ * @param cause DBref of cause
+ * @param fargs Function's arguments
+ * @param nfargs Number of function's arguments
+ * @param cargs Command's arguments
+ * @param ncargs Number of command's arguments
+ */
+void fun_stddev(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    long double mean = 0.0, squares = 0.0;
+
+    for (int i = 0; i < nfargs; i++)
+    {
+        long double number = strtold(fargs[i], (char **)NULL), before = number - mean;
+
+        mean += before / (i + 1);
+        squares += before * (number - mean);
+    }
+
+    fval(buff, bufc, (nfargs < 2) ? 0.0 : sqrtl(squares / (nfargs - 1)), FPTS_DIG);
+}

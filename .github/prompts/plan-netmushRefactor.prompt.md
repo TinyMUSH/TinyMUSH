@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1356.
+Updated on December 29, 2026, after v4.0.0.1358.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -961,7 +961,7 @@ Approved. [TinyMUX](https://github.com/brazilofmux/tinymux), by Brazilofmux, com
 
 1. **Limit the wrong passwords of each address**: done, in `net_login_limit.c`, with the test `loginlimit`. `retry_limit` closes a connection, but a program can connect again.
 2. **History of the channels**: done, in the module `comsys`, with the test `channelhistory`. `crecall()` and `cbuffer()` read it. Functions for the panels to read the mail remain to be studied: `mail()` and `mailfrom()` already exist.
-3. **Small functions** that we do not have, such as `digest()`, `chr()`, `ord()`, `encode64()`, `decode64()`, `printf()`, `sortkey()`, `strdistance()`, `firstof()` and `median()`. Compare with TinyMUX and PennMUSH before writing each one: same name, same arguments, same result.
+3. **Small functions**: done, in `functions_string_chars.c`, `functions_string_encode.c` and the files of the lists and numbers, with the test `smallfunctions`.
 
 ### Choices for the wrong passwords
 
@@ -981,6 +981,15 @@ Approved. [TinyMUX](https://github.com/brazilofmux/tinymux), by Brazilofmux, com
 - **It is saved with the channels**, in the version 5 of their file. A game without any history still writes the version 4, which older servers read.
 - A message has its author, for the flag `NOSPOOF`. It has no author any more once this object is destroyed: another one can take its number.
 - TinyMUX keeps the messages in attributes of an object. Here, a channel has no object.
+
+### Choices for the small functions
+
+- **The digests are written in the server**, in `core_digest.c`: a game does not need OpenSSL for them. The checksums of the backups use the same code.
+- **`printf()` never cuts a value to its width**, as the help of TinyMUX says, but not its code. `.<n>` cuts.
+- **`chr()` and `decode64()` give only what a player can type**, and colors for `decode64()`. Otherwise a softcode could send commands to the terminals of the others.
+- **`encode64()` refuses a text whose answer is too long.** A part of the answer would be the code of another text.
+- **`strdistance()` takes 1000 characters at most**: its time grows with the square of the length.
+- **`sortkey()` evaluates its attribute once for each element**, and keeps the order of the equal ones.
 
 ### Not taken
 

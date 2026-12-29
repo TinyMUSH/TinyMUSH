@@ -18,8 +18,8 @@ set(NETMUSH_SOURCES
     core_prototypes.h conf_prototypes.h net_prototypes.h ansi_prototypes.h
     db_prototypes.h object_prototypes.h player_prototypes.h eval_prototypes.h
     functions_prototypes.h queue_prototypes.h command_prototypes.h cmd_prototypes.h
-    core_alloc.c core_backup.c core_characters.c core_dump.c core_hashtable.c core_log.c core_main.c core_module_api.c
-    core_object_lists.c core_random.c core_sha256.c core_signals.c core_strings.c core_text_cache.c core_timer.c core_version.c
+    core_alloc.c core_backup.c core_characters.c core_digest.c core_dump.c core_hashtable.c core_log.c core_main.c core_module_api.c
+    core_object_lists.c core_random.c core_signals.c core_strings.c core_text_cache.c core_timer.c core_version.c
     core_wildcard.c
     conf_core.c conf_directives.c conf_file.c conf_modules.c conf_nametabs.c
     net_api.c net_api_json.c net_api_json.h net_api_requests.c net_api_requests.h
@@ -42,6 +42,7 @@ set(NETMUSH_SOURCES
     functions_misc_time.c functions_object.c functions_object_attrs.c functions_object_contents.c
     functions_object_flags.c functions_object_locks.c functions_object_search.c functions_object_speak.c
     functions_string.c functions_string_align.c functions_string_ansi.c functions_string_border.c
+    functions_string_chars.c functions_string_encode.c
     functions_string_check.c functions_string_crypto.c functions_string_format.c functions_string_links.c
     functions_string_search.c
     functions_table.c functions_vars.c functions_vars_grids.c functions_vars_regex.c functions_vars_registers.c
