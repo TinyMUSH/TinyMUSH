@@ -144,6 +144,10 @@ enum
 	SLAVES
 };
 
+/* net_api.c */
+extern const SESSION_HANDLER api_handler;
+extern bool api_session_open(int fd, const char *addr, const SESSION_HANDLER *handler);
+
 /* net_session.c */
 extern bool fd_watch_add(int fd, void (*ready)(int fd, void *data), void *data);
 extern void fd_watch_remove(int fd);

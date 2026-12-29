@@ -1,7 +1,7 @@
 /**
- * @file api_json.h
+ * @file net_api_json.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief The part of JSON that the api module needs
+ * @brief The part of JSON that the API needs
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
