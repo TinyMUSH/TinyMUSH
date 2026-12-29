@@ -56,7 +56,7 @@ Updated on December 28, 2026, after v4.0.0.1318.
 - Step 10: the flags and powers of the modules
 - Step 11: the additions to Telnet, with TLS
 
-**Next:** nothing is planned
+**Next:** step 12, the public API
 
 **Remaining:**
 
@@ -64,7 +64,7 @@ Updated on December 28, 2026, after v4.0.0.1318.
 |---|---|
 | 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
 | `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change | only when there is a need |
-| Access to the API from the network | later: see [step 8](#step-8-the-connections) |
+| Access to the API from the network | see [step 12](#step-12-the-public-api) |
 | Native Windows version | dropped after a trial that passed the tests: the softcode was about three times slower than on Linux. On Windows, use WSL2 |
 
 ## Step 1: the files that mix several roles
@@ -461,7 +461,7 @@ players ── SSH ─────> netmush-ssh ─────┴── local c
 3. **An upgrade closes the connections.** Everybody connects again. So the game and its programs always have the same version. A `@restart` without a new version keeps the players.
 4. **`ssh Name@game` logs in as this player.** The names `guest` and `new` lead to the login screen, so a player called `new` has to use this screen.
 5. **Keep our Telnet decoder**, instead of `libtelnet`: that library seems archived since 2024, is not in Homebrew, and mostly does what our tested decoder already does.
-6. **The `api` module stays in the server.** Its operations run in the game, and it already has a local connection. A third program is only useful for an access from the network.
+6. **The `api` module stays in the server.** Its operations run in the game, and it already has a local connection. A third program is only useful for an access from the network: this is now [step 12](#step-12-the-public-api), which changes this choice.
 7. **The game is one process, without threads.** What takes time is in a program apart: `netmush-dns` for the names of the hosts, `netmush-password` for the hashes.
 8. **No program reads the configuration nor the files of the game.** It asks the game, which decides what each one can have: only `netmush-ssh` gets the key of the server.
 9. **The messages can grow without being written again.** A value has a name and any length. Both sides ignore what they do not know, and a new setting is one line in a table.
@@ -538,7 +538,7 @@ players ── SSH ─────> netmush-ssh ─────┴── local c
    - The parameter `ipv6` is off for the games that exist, because their site rules for IPv4 do not stop IPv6. New games have it.
    - `0.0.0.0/0` is everybody, `::/0` only IPv6. The limits on the passwords count a network of 64 bits as one visitor.
    - Test: `ipv6`. It gives false addresses to the clients, so that it does not need a network.
-8. **Later**: access to the API from the network.
+8. Access to the API from the network: see [step 12](#step-12-the-public-api).
 
 Each part has its branch and its pull request. No version between the start of part 2 and the end of its tests.
 
@@ -720,6 +720,51 @@ All of it is in `netmush-telnet`. The clients that do not know these options see
 - Tests: `telnetcompression`, `telnetstatus`, `telnettls`, `clientdata`, `json`.
 - JSON: the same answer as the module `json` of Python on random texts.
 - Random options, texts and disconnections on the AddressSanitizer build.
+
+## Step 12: the public API
+
+The API leaves the modules. Its connections go to a program, `netmush-api`, which also accepts WebSocket: a browser cannot open a connection of Telnet or SSH, but it can open this one. The goal after that is a client in HTML5.
+
+### What stays in the game
+
+`eval`, `get`, `set`, `examine`, `who`, the commands and the logins read the database and check permissions: they run in the server. The files of the module become `net_api*.c`. Everything that comes from the network stays in the program: WebSocket, TLS, sizes, texts that are not valid.
+
+Between the two, the messages are those of today: one JSON object by line. A client of today sees no difference.
+
+### Proposed choices
+
+| Subject | Proposal |
+|---|---|
+| Local socket | It stays, with the same messages: the tests, the MCP server and the scripts use it. `netmush-api` carries it too |
+| WebSocket | One JSON object by message, the same as on the local socket |
+| Port | `api_port`, 0 by default: nothing is public without it |
+| Encryption | `wss` with `tls_certificate`. Without a certificate, only `127.0.0.1`, for a web server that adds TLS |
+| Configurations that exist | `module api` still works: it opens the local socket, and the log tells the new name |
+| Page of the client | Built in `netmush-api`, which gives it on the same port. No file is read, so no other one can be asked |
+
+### Work, in this order
+
+Each part has its branch, and leaves a game that works.
+
+1. **The program**: the API out of the modules, `netmush-api` with the local socket only. The tests of today must pass without a change
+2. **WebSocket**: `api_port`, TLS, limits, and the same tests through it
+3. **What a client for players needs**: login screen, creation of a character, guests, hidden password, size of the screen, data of GMCP in both directions, commands without an answer
+4. **The client in HTML5**: text with its colors, input with a history, telephones, screen readers. Then what GMCP allows
+
+### Security
+
+- An open port brings anybody: the limits of the logins, the site rules, the quotas and `max_players` apply as with Telnet, with the real address of the client.
+- Behind a web server, all the clients have its address. Only believe `X-Forwarded-For` if it comes from an address that the configuration names.
+- No cookie: a login needs the name and the password, so another site cannot use the session of a player. The header `Origin` can also be limited.
+- Limits before the login: sessions of one address, size of a message, time to log in. A client that does not read is disconnected.
+- `eval`, `get`, `set` and `examine` can be refused to the clients of the network, with a parameter.
+- The page never writes the text of the game as HTML: a player must not be able to send a script to another one.
+
+### Checks
+
+- The tests of the API on both kinds of connection, and the fragments, sizes and wrong messages of WebSocket.
+- Random messages on the AddressSanitizer build.
+- The client in real browsers.
 
 ## Leave as it is, unless there is a need
 
