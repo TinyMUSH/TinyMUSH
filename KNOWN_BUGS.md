@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1316.
+Last review: December 29, 2026, for v4.0.0.1318.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,12 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1318
+- **Data for the game clients (GMCP)**, to draw a map or bars of health for example. The function `oob()` sends them, and the new attribute `@aclientdata` runs when a client sends some. The server only carries them: each game decides what they are. See `help GMCP`.
+- New functions `json()` and `json_query()`, to write and read these data.
+- `terminfo()` has the word `gmcp` for the clients that accept them.
+- An object that already has an attribute of its own named `ACLIENTDATA` must give it another name.
 
 ### v4.0.0.1316
 - **Telnet with TLS**, for the players whose client does not have SSH: everything is encrypted, also the passwords. It is off by default, and needs a certificate, for example of Let's Encrypt: see [INSTALL.md](INSTALL.md#telnet-with-tls). New parameters `tls_port`, `tls_certificate` and `tls_key`. The new program `netmush-tls` carries these connections.

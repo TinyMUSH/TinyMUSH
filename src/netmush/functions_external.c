@@ -270,11 +270,95 @@ void fun_terminfo(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 		}
 	}
 
+	if (d->flags & DS_DATA)
+	{
+		XSAFELBSTR(" gmcp", buff, bufc);
+	}
+
 	if (d->handler->encrypted)
 	{
 		XSAFELBCHR(' ', buff, bufc);
 		XSAFELBSTR(d->handler->encrypted, buff, bufc);
 	}
+}
+
+/** @brief oob(<players>, <name>[, <JSON text>]): send data to the clients of players (GMCP). Returns how many get it */
+void fun_oob(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	char *json = NULL, *data = NULL, *next = NULL;
+	int count = 0;
+	bool refused = false;
+	size_t size = 0;
+
+	(void)caller;
+	(void)cause;
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 3, buff, bufc) || !check_command(player, "@pemit", buff, bufc, cargs, ncargs))
+	{
+		return;
+	}
+
+	size = strlen(fargs[1]);
+
+	if (!size || size >= SBUF_SIZE || strspn(fargs[1], DATA_NAME_CHARACTERS) != size)
+	{
+		XSAFELBSTR("#-1 INVALID NAME", buff, bufc);
+		return;
+	}
+
+	json = ansi_strip_ansi((nfargs > 2) ? fargs[2] : "");
+
+	if (*json && !json_is_valid(json))
+	{
+		XSAFELBSTR("#-1 INVALID JSON", buff, bufc);
+		XFREE(json);
+		return;
+	}
+
+	/* In JSON, these are only between two parts */
+	for (char *at = json; (at = strpbrk(at, "\r\n\t")) != NULL; at++)
+	{
+		*at = ' ';
+	}
+
+	data = XASPRINTF("data", "%s%s%s", fargs[1], *json ? " " : "", json);
+
+	for (char *name = strtok_r(fargs[0], " ", &next); name; name = strtok_r(NULL, " ", &next))
+	{
+		dbref target = lookup_player(player, name, 1);
+
+		if (!Good_obj(target))
+		{
+			continue;
+		}
+
+		if (target != player && !Controls(player, target))
+		{
+			refused = true;
+			continue;
+		}
+
+		for (DESC *d = descriptor_list; d; d = d->next)
+		{
+			if ((d->flags & DS_CONNECTED) && (d->flags & DS_DATA) && d->player == target)
+			{
+				send_client_data(d, data);
+				count++;
+			}
+		}
+	}
+
+	if (refused && !count)
+	{
+		XSAFENOPERM(buff, bufc);
+	}
+	else
+	{
+		XSAFELTOS(buff, bufc, count, LBUF_SIZE);
+	}
+
+	XFREE(json);
+	XFREE(data);
 }
 
 /**

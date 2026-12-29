@@ -33,7 +33,7 @@ set(NETMUSH_SOURCES
     object_powers.c object_utils.c
     player_cache.c player_main.c player_sshkeys.c
     eval_gender.c eval_main.c eval_parse.c eval_regs.c eval_subst.c eval_tcache.c
-    functions_external.c functions_helpers.c functions_iter.c functions_iter_apply.c functions_iter_compose.c
+    functions_external.c functions_helpers.c functions_iter.c functions_iter_apply.c functions_iter_compose.c functions_json.c
     functions_list.c functions_list_advanced.c functions_list_edit.c functions_list_filter.c
     functions_list_sets.c functions_list_sort.c functions_list_tables.c functions_list_utils.c functions_math.c
     functions_math_arith.c functions_math_bitwise.c functions_math_compare.c functions_math_logic.c

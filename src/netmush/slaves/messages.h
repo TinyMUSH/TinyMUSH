@@ -116,6 +116,8 @@
 #define LINE_PASSWORD 'P' /*!< Its password. The game answers with MESSAGE_LOGIN */
 #define LINE_KEY 'K'	  /*!< "0key" to know if this public key in base64 is one of the player, or "1key" to log in: the client has its private key. Also after LINE_LOGIN, with the same answer */
 #define LINE_WELCOME 'W'  /*!< This client wants the login screen: such a slave does not get it before */
+#define LINE_DATA_WANTED 'O' /*!< "1" if the client accepts the data of the game (GMCP), "0" if it no longer does */
+#define LINE_DATA 'D'	  /*!< Data of the client: a name, then a space and a JSON text, or nothing. In UTF-8, the slave did not check it */
 #define LINE_LOG 'G'	 /*!< Text for the log */
 
 /* Connection of a player, to the slave */
@@ -125,11 +127,19 @@
 #define MESSAGE_HIDE 'H'	/*!< "1": do not show the next line typed, a password, and send it even if it is empty. "0": show what is typed again */
 #define MESSAGE_LOGIN 'A'	/*!< Answer to LINE_PASSWORD or LINE_KEY: "1" or "0" */
 
+#define MESSAGE_DATA 'D'	/*!< Data for the client, as LINE_DATA: "length start", the length of all of it, then its start */
+#define MESSAGE_DATA_PART 'd' /*!< What follows. Without all its parts, it is not sent: the game loses its oldest text when a client is too slow */
+
 /* What a client can do: the values of the Mud Terminal Type Standard (MTTS) */
 #define TERMINAL_ANSI 1
 #define TERMINAL_256 8
 #define TERMINAL_SCREEN_READER 64
 #define TERMINAL_TRUECOLOR 256
+
+#define MAX_CLIENT_DATA 8192 /*!< Longest LINE_DATA */
+
+/** Characters of the name of a data (GMCP) */
+#define DATA_NAME_CHARACTERS "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._"
 
 #define TERMINAL_NAME_SIZE 41 /*!< Room for the name of a client, with its end */
 

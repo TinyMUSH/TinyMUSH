@@ -208,44 +208,12 @@ static bool is_hidden_login(const char *msg)
 	return (length == 2 && !strncasecmp(msg, "cn", 2)) || (length == 3 && !strncasecmp(msg, "cnd", 3));
 }
 
-static void announce_connattr(DESC *d, dbref player, dbref loc, const char *reason, int num, int attr)
+/** @brief Run an attribute of a player, and the same of the master room, of the zone and of their objects, with the player as enactor */
+static void run_global_attr(dbref player, dbref loc, int attr, char *argv[], int argn)
 {
 	dbref aowner, obj, zone;
-	int aflags, alen, argn;
+	int aflags, alen;
 	char *buf;
-	char *argv[7];
-	/*
-	 * Pass session information on the stack:
-	 * *   %0 - reason message
-	 * *   %1 - current number of connections
-	 * *   %2 - connect time
-	 * *   %3 - last input
-	 * *   %4 - number of commands entered
-	 * *   %5 - bytes input
-	 * *   %6 - bytes output
-	 */
-	argv[0] = (char *)reason;
-	argv[1] = XMALLOC(SBUF_SIZE, "argv[1]");
-	XSPRINTF(argv[1], "%d", num);
-
-	if (attr == A_ADISCONNECT)
-	{
-		argn = 7;
-		argv[2] = XMALLOC(SBUF_SIZE, "argv[2]");
-		argv[3] = XMALLOC(SBUF_SIZE, "argv[3]");
-		argv[4] = XMALLOC(SBUF_SIZE, "argv[4]");
-		argv[5] = XMALLOC(SBUF_SIZE, "argv[5]");
-		argv[6] = XMALLOC(SBUF_SIZE, "argv[6]");
-		XSPRINTF(argv[2], "%ld", (long)d->connected_at);
-		XSPRINTF(argv[3], "%ld", (long)d->last_time);
-		XSPRINTF(argv[4], "%d", d->command_count);
-		XSPRINTF(argv[5], "%d", d->input_tot);
-		XSPRINTF(argv[6], "%d", d->output_tot);
-	}
-	else
-	{
-		argn = 2;
-	}
 
 	buf = atr_pget(player, attr, &aowner, &aflags, &alen);
 
@@ -335,7 +303,46 @@ static void announce_connattr(DESC *d, dbref player, dbref loc, const char *reas
 			XFREE(buf);
 		}
 	}
+}
 
+static void announce_connattr(DESC *d, dbref player, dbref loc, const char *reason, int num, int attr)
+{
+	int argn;
+	char *argv[7];
+	/*
+	 * Pass session information on the stack:
+	 * *   %0 - reason message
+	 * *   %1 - current number of connections
+	 * *   %2 - connect time
+	 * *   %3 - last input
+	 * *   %4 - number of commands entered
+	 * *   %5 - bytes input
+	 * *   %6 - bytes output
+	 */
+	argv[0] = (char *)reason;
+	argv[1] = XMALLOC(SBUF_SIZE, "argv[1]");
+	XSPRINTF(argv[1], "%d", num);
+
+	if (attr == A_ADISCONNECT)
+	{
+		argn = 7;
+		argv[2] = XMALLOC(SBUF_SIZE, "argv[2]");
+		argv[3] = XMALLOC(SBUF_SIZE, "argv[3]");
+		argv[4] = XMALLOC(SBUF_SIZE, "argv[4]");
+		argv[5] = XMALLOC(SBUF_SIZE, "argv[5]");
+		argv[6] = XMALLOC(SBUF_SIZE, "argv[6]");
+		XSPRINTF(argv[2], "%ld", (long)d->connected_at);
+		XSPRINTF(argv[3], "%ld", (long)d->last_time);
+		XSPRINTF(argv[4], "%d", d->command_count);
+		XSPRINTF(argv[5], "%d", d->input_tot);
+		XSPRINTF(argv[6], "%d", d->output_tot);
+	}
+	else
+	{
+		argn = 2;
+	}
+
+	run_global_attr(player, loc, attr, argv, argn);
 	XFREE(argv[1]);
 
 	if (attr == A_ADISCONNECT)
@@ -346,6 +353,71 @@ static void announce_connattr(DESC *d, dbref player, dbref loc, const char *reas
 		XFREE(argv[5]);
 		XFREE(argv[6]);
 	}
+}
+
+/** @brief Give the data of a client to the softcode: \@aclientdata */
+static void run_client_data(DESC *d, const char *data)
+{
+	size_t size = strcspn(data, " ");
+	char *argv[2] = {XASPRINTF("argv[0]", "%.*s", (int)size, data), XSTRDUP(data + size + strspn(data + size, " "), "argv[1]")};
+
+	run_global_attr(d->player, Location(d->player), A_ACLIENTDATA, argv, 2);
+	XFREE(argv[0]);
+	XFREE(argv[1]);
+}
+
+/**
+ * @brief Use the data that a client sent (GMCP): a name, then a space and a JSON text, or nothing
+ *
+ * What is not valid is ignored. The clients tell what they can do as soon as they are connected: keep it until
+ * the login. After it, each one counts as a command in the quota of the connection.
+ */
+void read_client_data(DESC *d, const char *data)
+{
+	const char *json = data + strspn(data, DATA_NAME_CHARACTERS);
+	char *plain = NULL;
+
+	if (json == data || json - data >= SBUF_SIZE || (*json && *json != ' ') || strchr(data, 0x7F) || !utf8_is_valid(data))
+	{
+		return;
+	}
+
+	json += strspn(json, " ");
+
+	if (*json && !json_is_valid(json))
+	{
+		return;
+	}
+
+	/* A game in the legacy mode has no such characters, and the others only take those that a player can type */
+	if (!utf8_is_ascii(data) && (mushconf.charset != CHARSET_UTF8 || !utf8_is_clean(data)))
+	{
+		data = plain = json_to_ascii(data);
+	}
+
+	if (strlen(data) >= LBUF_SIZE)
+	{
+		XFREE(plain);
+		return;
+	}
+
+	if (d->flags & DS_CONNECTED)
+	{
+		if (d->quota > 0)
+		{
+			d->quota--;
+			run_client_data(d, data);
+		}
+	}
+	else if ((d->client_data ? strlen(d->client_data) : 0) + strlen(data) < MAX_CLIENT_DATA)
+	{
+		char *before = d->client_data;
+
+		d->client_data = XASPRINTF("d->client_data", "%s%s\n", before ? before : "", data);
+		XFREE(before);
+	}
+
+	XFREE(plain);
 }
 
 static void announce_connect(dbref player, DESC *d, const char *reason)
@@ -491,6 +563,16 @@ static void announce_connect(dbref player, DESC *d, const char *reason)
 	}
 
 	announce_connattr(d, player, loc, reason, num, A_ACONNECT);
+
+	/* They stay for the next login of this connection, after LOGOUT */
+	for (const char *data = d->client_data; data && *data; data = strchr(data, '\n') + 1)
+	{
+		char *line = XASPRINTF("line", "%.*s", (int)strcspn(data, "\n"), data);
+
+		run_client_data(d, line);
+		XFREE(line);
+	}
+
 	char conn_time_buf[26];
 	struct tm conn_time_tm;
 	localtime_r(&mushstate.now, &conn_time_tm);

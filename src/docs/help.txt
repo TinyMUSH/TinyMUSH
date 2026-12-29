@@ -223,7 +223,7 @@ Continued in 'help Attributes2'.
  
 & Attributes2
  
-@aconnect:	@aconnect, @adisconnect
+@aconnect:	@aconnect, @adisconnect, @aclientdata
 @forwardlist:	@filter, @forwardlist, @infilter, @inprefix, @prefix
 @listen:	@listen, @aahear, @ahear, @amhear
 Charges:        @charges, @runout
@@ -1884,6 +1884,55 @@ Example:
  
   See also: ZONE OBJECTS
   
+& GMCP
+  Topic: GMCP
+ 
+  Many clients can exchange data with a game, apart from the text that the
+  player sees: to draw a map, bars of health, or a list of the players. This
+  protocol is GMCP, and works with Telnet, with or without TLS.
+ 
+  Each message has a name, such as Room.Info, and often a value in JSON.
+ 
+  The server only carries these messages: the softcode of each game decides
+  which ones it sends, and what it does with those of the clients.
+    oob()           sends a message to the clients of players.
+    @aclientdata    runs when a client sends one.
+    json()          writes a value in JSON.
+    json_query()    reads one.
+    terminfo()      has the word gmcp if the client accepts them.
+ 
+  Example, on an object of the Master Room:
+    @aclientdata Data=@switch %0=Char.Items.Inv,
+      {think oob(%#,Char.Items.List,json(object,location,json(string,inv),
+      count,json(number,words(lcon(%#)))))}
+ 
+  See also: oob(), @aclientdata, json(), json_query(), terminfo().
+ 
+& @aclientdata
+  Command: @aclientdata <player> = <command-list>
+  Attribute: Aclientdata
+ 
+  Sets the actions to be taken by a player when their client sends data to the
+  game: see 'help GMCP'. %0 is the name of the message, and %1 its value in
+  JSON, or nothing. Read it with json_query().
+ 
+  As with @aconnect, the objects of the Master Room and of the zone of the
+  player's location also run this attribute, with the player as the Enactor.
+ 
+  The clients tell their name and what they can do as soon as they are
+  connected, before the login: these messages come right after @aconnect.
+ 
+  A client can send anything, so do not trust these values more than what a
+  player types. The server ignores a message that is not valid JSON, or longer
+  than 8000 characters. Each one counts as a command in the limit of commands
+  of the connection, and those over this limit are lost.
+ 
+  Example:
+    @aclientdata me=@switch %0=Core.Hello,
+      think Your client: [json_query(%1,unescape,client)]
+ 
+  See also: GMCP, oob(), json_query(), @aconnect.
+ 
 & @aclone
 & @clone
   Command: @clone[/<switches>] <object>[=<newname/cost>]
@@ -6072,7 +6121,8 @@ See also: @link, @open.
        starttime()	version()
  
   Other:
-	die()		helptext()	lnum()		lrand()
+	die()		helptext()	json()		json_query()
+	lnum()		lrand()		oob()
 	rand()		sql()		sqlescape()	sqlsemaphore()
 	sqltrigger()
   
@@ -8997,6 +9047,52 @@ performed and the walk down the list stops.
  
   See also: strcat(), join().
  
+& JSON()
+  Function: json(<type>[, <value>...])
+ 
+  Returns a value written in JSON, for example for oob():
+    json(string,<text>)             the text, without its colors
+    json(number,<number>)
+    json(boolean,<value>)           true or false
+    json(null)
+    json(array[,<json>...])         a list of values in JSON
+    json(object[,<key>,<json>...])  values in JSON, each one with its name
+ 
+  If a value is not valid, or if the result is too long, it returns an error
+  that starts with #-1.
+ 
+  Example:
+    > think json(object,name,json(string,Joe "J" Doe),hp,json(number,42))
+    {"name":"Joe \"J\" Doe","hp":42}
+ 
+  See also: json_query(), oob(), GMCP.
+ 
+& JSON_QUERY()
+  Function: json_query(<json>, <action>[, <key>...])
+ 
+  Reads a value in JSON. With <key>, it reads the value that has this key in an
+  object, or this number in an array: the first one is 0. With several keys,
+  each one looks inside the value of the previous one. The actions are:
+    get        the value, in JSON
+    unescape   the same, but a string is given as a normal text
+    type       string, number, boolean, null, array or object
+    size       how many values an array or an object has. 1 for the others,
+               and 0 for null
+    keys       the keys of an object, as an array in JSON
+    exists     1 if there is such a value, or 0
+ 
+  Get, unescape and type return nothing if there is no such value.
+ 
+  Examples, if v(data) is {"name":"Joe","items":[{"id":7},{"id":9}]}:
+    > think json_query(v(data),unescape,name)
+    Joe
+    > think json_query(v(data),get,items,1,id)
+    9
+ 
+  The text of a string can have been chosen by a player: see 'help escape()'.
+ 
+  See also: json(), GMCP.
+ 
 & JOIN()
   Function: join(<output delim>,<string1>[,<string2>[,<stringN>]])
  
@@ -11010,6 +11106,7 @@ performed and the walk down the list stops.
     xterm256      - 256 colors
     truecolor     - 24-bit colors
     screenreader  - the player uses a screen reader
+    gmcp          - the client accepts data from the game: see 'help GMCP'
     ssh           - the player uses SSH: the connection is encrypted
     ssl           - the player uses TLS: the connection is encrypted
   You must have the Expanded_Who power, be a Wizard or Royalty, or control the
@@ -12023,6 +12120,23 @@ performed and the walk down the list stops.
   possible.
  
   See also: x(), setx(), store(), lvars().
+ 
+& OOB()
+  Function: oob(<players>, <name>[, <json>])
+ 
+  This side-effect function sends data to the clients of a list of players: see
+  'help GMCP'. <name> is the name of the message: letters, digits, and the
+  characters . - _ only. <json> is its value: json() writes it.
+ 
+  Only yourself and the players that you control can receive them. The function
+  returns the number of connections that did: a client that does not accept
+  these data receives nothing.
+ 
+  Example:
+    > think oob(me,Char.Vitals,json(object,hp,json(number,42)))
+    1
+ 
+  See also: GMCP, json(), @aclientdata, terminfo().
  
 & OEMIT()
   Function:  oemit(<target>, <string>)

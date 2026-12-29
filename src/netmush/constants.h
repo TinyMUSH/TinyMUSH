@@ -315,7 +315,7 @@
 #define A_PAGEGROUP 230   /*!< Last paged as part of this group */
 #define A_PROPDIR 231     /*!< Property directory dbref list */
 #define A_SSHKEYS 232     /*!< Public keys for SSH (only meaningful for players) */
-#define A_FREE233 233     /*!< Unused */
+#define A_ACLIENTDATA 233 /*!< Actions when the client of a player sends data (GMCP) */
 #define A_FREE234 234     /*!< Unused */
 #define A_FREE235 235     /*!< Unused */
 #define A_FREE236 236     /*!< Unused */
@@ -1406,6 +1406,7 @@
 #define DS_PUEBLOCLIENT 0x0004 /*!< Client is Pueblo-enhanced. */
 #define DS_LATIN1 0x0008       /*!< Client reads Latin-1 */
 #define DS_ASCII 0x0010        /*!< Client reads ASCII */
+#define DS_DATA 0x0020         /*!< Client accepts data (GMCP) */
 
 /**
  * Site flags

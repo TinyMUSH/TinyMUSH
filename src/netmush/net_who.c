@@ -589,7 +589,7 @@ char *describe_game(void)
 	{
 		const char *name;
 		const char *value;
-	} known[] = {{"CODEBASE", codebase}, {"FAMILY", "TinyMUD"}, {"ANSI", "1"}, {"XTERM_256_COLORS", "1"}, {"XTERM_TRUE_COLORS", "1"}, {"UTF-8", (mushconf.charset == CHARSET_UTF8) ? "1" : "0"}, {"PUEBLO", mushconf.have_pueblo ? "1" : "0"}};
+	} known[] = {{"CODEBASE", codebase}, {"FAMILY", "TinyMUD"}, {"GMCP", "1"}, {"ANSI", "1"}, {"XTERM_256_COLORS", "1"}, {"XTERM_TRUE_COLORS", "1"}, {"UTF-8", (mushconf.charset == CHARSET_UTF8) ? "1" : "0"}, {"PUEBLO", mushconf.have_pueblo ? "1" : "0"}};
 
 	XSNPRINTF(codebase, sizeof(codebase), "TinyMUSH %d.%d", mushstate.version.major, mushstate.version.minor);
 	add_description(buff, &bufc, "NAME", mushconf.mush_name);

@@ -671,6 +671,8 @@ FUN flist[] = {
     /**
      * - J -
      */
+    {"JSON", fun_json, 0, FN_VARARGS, CA_PUBLIC, NULL},
+    {"JSON_QUERY", fun_json_query, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"JOIN", fun_join, 0, FN_VARARGS, CA_PUBLIC, NULL},
     /**
      * - K -
@@ -787,6 +789,7 @@ FUN flist[] = {
     {"PARENT", fun_parent, 1, 0, CA_PUBLIC, NULL},
     {"PARSE", perform_loop, 0, FN_VARARGS | FN_NO_EVAL, CA_PUBLIC, NULL},
     {"PEEK", handle_pop, 0, FN_VARARGS | FN_STACKFX | POP_PEEK, CA_PUBLIC, NULL},
+    {"OOB", fun_oob, 0, FN_VARARGS | FN_OUTFX, CA_PUBLIC, NULL},
     {"PEMIT", fun_pemit, 2, FN_OUTFX, CA_PUBLIC, NULL},
     {"PFIND", fun_pfind, 1, 0, CA_PUBLIC, NULL},
     {"PI", fun_pi, 1, 0, CA_PUBLIC, NULL},
