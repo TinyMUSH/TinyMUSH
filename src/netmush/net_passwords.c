@@ -556,6 +556,15 @@ const char *login_known_new_hash(const char *password)
 }
 
 /**
+ * @brief Forget the password of a new character that was typed once
+ */
+void login_forget_first(DESC *d)
+{
+	free_secret(d->login_first);
+	d->login_first = NULL;
+}
+
+/**
  * @brief Forget the answer of netmush-password, once the command used it or when the connection closes
  */
 void login_forget(DESC *d)

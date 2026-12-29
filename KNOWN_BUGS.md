@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1393.
+Last review: December 29, 2026, for v4.0.0.1396.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1396
+- A player who is destroyed (`@nuke`, `@destroy/override`) is disconnected at once, and cannot log in any more. Before, they could play until the next cleaning of the database
+- **`create <name>` asks for the password twice, and hides it**, as `cn` does for a login. If the two are not the same, the game asks again; an empty line cancels. `create <name> <password>` works as before. See `help login create`
 
 ### v4.0.0.1393
 - The line `This world is Pueblo 1.0 enhanced` is no longer the first thing that the clients of SSH, of the web and of the module `agent` see. Pueblo, which needs it, uses Telnet

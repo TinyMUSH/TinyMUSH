@@ -211,7 +211,7 @@ static void read_line(DESC *d, char *line)
 		{
 			XFREE(d->login_name);
 			d->login_name = XSTRDUP(line + 1, "d->login_name");
-			d->login_dark = false;
+			d->login_kind = LOGIN_KIND_CONNECT;
 			d->login_asked = true;
 		}
 		break;
@@ -1436,7 +1436,7 @@ void slaves_save(FILE *f)
 			}
 
 			address_text(&d->address, address);
-			fprintf(f, "%d %d %d %s %d %d %d %d %d ", d->descriptor, handler_number(d->handler), d->login_asked, address, d->width, d->height, d->terminal_colors, d->login_dark, count);
+			fprintf(f, "%d %d %d %s %d %d %d %d %d ", d->descriptor, handler_number(d->handler), d->login_asked, address, d->width, d->height, d->terminal_colors, d->login_kind, count);
 			putstring(f, ((SLAVE_SESSION *)d->session_data)->start);
 			putstring(f, d->terminal_name);
 			putstring(f, d->login_name);
@@ -1467,7 +1467,7 @@ static int kept_socket(int fd)
 void slaves_load(FILE *f)
 {
 	bool same = true, known = true;
-	int descriptor = -1, number = 0, asked = 0, width = 0, height = 0, colors = 0, dark = 0, count = 0;
+	int descriptor = -1, number = 0, asked = 0, width = 0, height = 0, colors = 0, kind = 0, count = 0;
 	char address[INET6_ADDRSTRLEN] = ""; /* Before v4.0.0.1294, a number */
 
 	for (SLAVE_PROCESS *p = slaves; p < slaves + CONNECTION_SLAVES; p++)
@@ -1508,7 +1508,7 @@ void slaves_load(FILE *f)
 	}
 
 	/* The file of another version can have less numbers: its connections are closed below */
-	while (known && fscanf(f, "%d %d %d %45s %d %d %d %d %d ", &descriptor, &number, &asked, address, &width, &height, &colors, &dark, &count) == 9)
+	while (known && fscanf(f, "%d %d %d %45s %d %d %d %d %d ", &descriptor, &number, &asked, address, &width, &height, &colors, &kind, &count) == 9)
 	{
 		char *start = getstring(f, true), *terminal = getstring(f, true), *login = getstring(f, true);
 		DESC *typist = NULL;
@@ -1522,7 +1522,7 @@ void slaves_load(FILE *f)
 				session_keep(descriptor, false);
 				d->width = width;
 				d->height = height;
-				d->login_dark = dark != 0;
+				d->login_kind = kind;
 				set_terminal(d, colors, terminal);
 
 				if (asked)
@@ -1532,7 +1532,7 @@ void slaves_load(FILE *f)
 				}
 				else if (*login)
 				{
-					/* The next line is still a password: it must not become a command */
+					/* The next line is still a password: it must not become a command. A new one is asked twice again: this file never has it */
 					d->login_name = XSTRDUP(login, "d->login_name");
 				}
 
