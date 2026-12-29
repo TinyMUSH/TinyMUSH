@@ -318,16 +318,16 @@
 #define A_SSHKEYS 232     /*!< Public keys for SSH (only meaningful for players) */
 #define A_ACLIENTDATA 233 /*!< Actions when the client of a player sends data (GMCP) */
 #define A_WARNINGS 234    /*!< Warnings wanted about an object: see cmd_warnings.c */
-#define A_FREE235 235     /*!< Unused */
-#define A_FREE236 236     /*!< Unused */
-#define A_FREE237 237     /*!< Unused */
-#define A_FREE238 238     /*!< Unused */
-#define A_FREE239 239     /*!< Unused */
-#define A_FREE240 240     /*!< Unused */
-#define A_FREE241 241     /*!< Unused */
-#define A_FREE242 242     /*!< Unused */
-#define A_FREE243 243     /*!< Unused */
-#define A_FREE244 244     /*!< Unused */
+#define A_LINHERIT 235    /*!< Default lock of the children that have none: see object_lock() */
+#define A_LIDROP 236      /*!< DropLock of the children that have none */
+#define A_LIENTER 237     /*!< EnterLock of the children that have none */
+#define A_LIGIVE 238      /*!< GiveLock of the children that have none */
+#define A_LILEAVE 239     /*!< LeaveLock of the children that have none */
+#define A_LIRECEIVE 240   /*!< ReceiveLock of the children that have none */
+#define A_LISPEECH 241    /*!< SpeechLock of the children that have none */
+#define A_LITELOUT 242    /*!< TeloutLock of the children that have none */
+#define A_LITPORT 243     /*!< TportLock of the children that have none */
+#define A_LIUSE 244       /*!< UseLock of the children that have none */
 #define A_FREE245 245     /*!< Unused */
 #define A_FREE246 246     /*!< Unused */
 #define A_FREE247 247     /*!< Unused */
@@ -423,6 +423,7 @@
 #define CA_PLAYER 0x40000000   /*!< Invoker must be a player */
 #define CF_DARK 0x80000000     /*!< Command doesn't show up in list */
 
+#define LOCK_INHERIT 0x00001000  /*!< \@lock/inherit: the lock is for the children. The rest of the key is a lock */
 #define SW_MULTIPLE 0x80000000   /*!< This sw may be spec'd w/others */
 #define SW_GOT_UNIQUE 0x40000000 /*!< Already have a unique option */
 #define SW_NOEVAL 0x20000000     /*!< Don't parse args before calling handler (typically via a switch alias) */

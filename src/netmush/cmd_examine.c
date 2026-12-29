@@ -356,6 +356,31 @@ static void _examine_key(dbref player, dbref thing)
 	XFREE(text);
 }
 
+/** @brief Show the locks that an object has from its parents. */
+static void _examine_inherited_locks(dbref player, dbref thing)
+{
+	for (const ATTR *type = attr; Good_obj(Parent(thing)) && type->name; type++)
+	{
+		dbref source = NOTHING;
+		char *text = children_lock(type->number) ? object_lock(thing, type->number, &source) : NULL;
+
+		if (Good_obj(source) && source != thing)
+		{
+			const bool visible = Examinable(player, source);
+			BOOLEXP *lock = boolexp_parse(player, text, 1);
+			char *key = visible ? unparse_boolexp(player, lock) : NULL;
+			char *from = unparse_object(player, source, 0);
+
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Inherited %s: %s (from %s)", type->number == A_LOCK ? "key" : type->name, visible ? key : "*HIDDEN*", from);
+			XFREE(from);
+			XFREE(key);
+			boolexp_free(lock);
+		}
+
+		XFREE(text);
+	}
+}
+
 /** @brief Show the dates of an object. */
 static void _examine_dates(dbref player, dbref thing, time_t access_time)
 {
@@ -527,6 +552,7 @@ void do_examine(dbref player, dbref cause, int key, char *name)
 	if (control)
 	{
 		_examine_key(player, thing);
+		_examine_inherited_locks(player, thing);
 		_examine_dates(player, thing, access_time);
 		_examine_relations(player, thing);
 	}

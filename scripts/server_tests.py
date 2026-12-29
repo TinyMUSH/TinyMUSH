@@ -6939,6 +6939,158 @@ def test_small_functions(new_server, checks):
     server.stop()
 
 
+def test_inherit_lock(new_server, checks):
+    """@lock/inherit on a parent locks its children that have no lock, and not the parent itself."""
+    server = new_server("inheritlock", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def made(call):
+        return "#" + re.search(r"#(\d+)>", wizard.run(f"think <[{call}]>")).group(1)
+
+    def passes(what, who="*Joe"):
+        return wizard.run(f"think <[elock({what},{who})]>").split(">")[0][1:]
+
+    hall, cave = made("create(Hall,,r)"), made("create(Cave,,r)")
+    base, doors, box = made("create(Base,10)"), made("create(Doors,10)"), made("create(Box,10)")
+    wizard.run(f"@tel me={hall}")
+    wizard.run(f"@tel *Joe={hall}")
+
+    for name in ("North", "South"):
+        wizard.run(f"@open {name}={cave}")
+
+    north, south = (made(f"locate(me,{name},e)") for name in ("North", "South"))
+
+    for thing in (north, south, box):
+        wizard.run(f"@parent {thing}={doors}")
+
+    wizard.run(f"@parent {doors}={base}")
+    wizard.run(f"@lock {doors}=me")
+    checks.check("the lock of the parent is for itself", (passes(doors), passes(north)) == ("0", "1"))
+    checks.check("set", "Locked." in wizard.run(f"@lock/inherit {doors}=me"))
+    checks.check("the children", [passes(x) for x in (north, south, box)] == ["0"] * 3)
+    checks.check("another lock", passes(f"{box}/use") == "1" and passes(f"{box}/inherit") == "1")
+    wizard.run(f"@unlock {doors}")
+    checks.check("not for the parent itself", passes(doors) == "1")
+    checks.check("lock() tells what is on the object", "<|*" in wizard.run(f"think <[lock({north})]|[lock({doors}/inherit)]>"), wizard.run(f"think <[lock({north})]|[lock({doors}/inherit)]>"))
+
+    # In the game
+    wizard.run(f"@fail {doors}=Closed door.")
+    found = joe.run("north")
+    checks.check("closed", "Closed door." in found and hall in joe.run("think [loc(me)]"), found)
+    wizard.run(f"drop {box}")
+    checks.check("a thing", "Closed door." in joe.run("get Box"))
+    found = wizard.run(f"examine {north}")
+    checks.check("examine", re.search(r"Key: \*UNLOCKED\*.*\r\nInherited key: \S+ \(from Doors\(" + doors, found) is not None, found)
+    checks.check("examine the parent", "Inherited key" not in wizard.run(f"examine {doors}"))
+    wizard.run(f"@set {north}=visual")
+    found = joe.run("examine north")
+    checks.check("examine hides the key of a parent", "Inherited key: *HIDDEN* (from " in found, found)
+
+    # The own lock of a child comes first, then the nearest parent
+    wizard.run(f"@lock {south}=*Joe")
+    checks.check("own lock", passes(south) == "1" and "Closed" not in joe.run("south") and cave in joe.run("think [loc(me)]"))
+    wizard.run(f"@tel *Joe={hall}")
+    wizard.run(f"@unlock {south}")
+    wizard.run(f"@lock/inherit {base}=*Joe")
+    checks.check("the nearest parent", passes(north) == "0" and passes(doors) == "1")
+    checks.check("removed", "Unlocked." in wizard.run(f"@unlock/inherit {doors}") and passes(north) == "1" and passes(north, cave) == "0")
+    checks.check("examine a parent further away", "(from Base(" + base in wizard.run(f"examine {north}"))
+    wizard.run(f"@unlock/inherit {base}")
+    checks.check("no lock any more", passes(north, cave) == "1" and "Inherited key" not in wizard.run(f"examine {north}"))
+
+    # The attribute of an evaluation lock is that of the child, or of the parent
+    wizard.run(f"&OPEN {doors}=0")
+    wizard.run(f"@lock/inherit {doors}=OPEN/1")
+    checks.check("evaluation", passes(north) == "0")
+    wizard.run(f"&OPEN {south}=1")
+    checks.check("evaluation with the attribute of the child", (passes(north), passes(south)) == ("0", "1"))
+
+    # It is evaluated for the child: %! and 'me' are the exit, not its parent
+    wizard.run(f"&WHERE {doors}=[strmatch(%!:[num(me)]:[name(me)],{north}:{north}:North)]")
+    wizard.run(f"@lock/inherit {doors}=WHERE/1")
+    checks.check("evaluated for the child", (passes(north), passes(south)) == ("1", "0"))
+    wizard.run(f"&WHERE {doors}=[t(match(name(me),South))]")
+    joe.run("south")
+    checks.check("evaluated for the child, in the game", cave in joe.run("think [loc(me)]"))
+    wizard.run(f"@tel *Joe={hall}")
+    wizard.run(f"@lock/inherit {doors}=OPEN/1")
+
+    # A lock that names another one takes what counts there
+    ball = made("create(Ball,10)")
+    wizard.run(f"@lock {ball}=@{north}")
+    checks.check("indirect", passes(ball) == "0")
+    wizard.run(f"&OPEN {doors}=1")
+    checks.check("indirect, open", passes(ball) == "1")
+    wizard.run(f"&OPEN {doors}=0")
+    wizard.run(f"@lock {ball}=@{ball}")
+    wizard.run(f"@parent {ball}={doors}")
+    wizard.run(f"@lock/inherit {doors}=@{north}")
+    checks.check("a lock that names itself", passes(north) == "0" and "<alive>" in wizard.run("think <alive>"))
+    wizard.run(f"@unlock {ball}")
+
+    # @wcheck, @decompile and @clone
+    wizard.run(f"@lock/inherit {doors}=OPEN/1")
+    wizard.run(f"@fail {doors}")
+    found = wizard.run(f"@wcheck {north}")
+    checks.check("@wcheck", "has a lock, without: Fail." in found, found)
+    wizard.run(f"&NOTHERE {north}=1")
+    wizard.run(f"@lock/inherit {doors}=NOTHERE/1")
+    checks.check("@wcheck: the attribute can be on the children", "lock-checks" not in wizard.run(f"@wcheck {doors}"))
+    found = wizard.run(f"@decompile {doors}")
+    line = re.search(r"@lock/Inherit/DefaultLock Doors=NOTHERE/1", found, re.I)
+    checks.check("@decompile", line is not None, found)
+    checks.check("@decompile again", line is not None and "Locked." in wizard.run(line.group(0).replace("Doors", doors)))
+
+    # The other locks that the children can have
+    rules, bag = made("create(Rules,10)"), made("create(Bag,10)")
+    wizard.run(f"@parent {bag}={rules}")
+
+    for lock in ("drop", "enter", "give", "leave", "receive", "speech", "telout", "tport", "use"):
+        wizard.run(f"@lock/{lock} {rules}=me")
+        before = passes(f"{bag}/{lock}")
+        wizard.run(f"@unlock/{lock} {rules}")
+        found = wizard.run(f"@lock/inherit/{lock} {rules}=me")
+        checks.check(f"/{lock}", (before, passes(f"{bag}/{lock}"), passes(f"{rules}/{lock}"), passes(bag)) == ("1", "0", "1", "1") and "Locked." in found, found)
+        checks.check(f"/{lock}: lock()", "<|*" in wizard.run(f"think <[lock({bag}/{lock})]|[lock({rules}/inherit/{lock})]>"))
+        checks.check(f"/{lock}: examine", re.search(rf"Inherited {lock}lock: \S+ \(from Rules\({rules}", wizard.run(f"examine {bag}"), re.I) is not None)
+        found = wizard.run(f"@decompile {rules}")
+        checks.check(f"/{lock}: @decompile", re.search(rf"@lock/Inherit/{lock}Lock Rules=", found, re.I) is not None, found)
+        wizard.run(f"@lock/{lock} {bag}=*Joe")
+        checks.check(f"/{lock}: own lock", passes(f"{bag}/{lock}") == "1")
+        wizard.run(f"@unlock/{lock} {bag}")
+        wizard.run(f"@unlock/{lock}/inherit {rules}")
+        checks.check(f"/{lock}: removed", passes(f"{bag}/{lock}") == "1")
+
+    for lock in ("control", "chown", "link", "open", "parent", "dark", "page", "user", "known"):
+        found = wizard.run(f"@lock/inherit/{'user' if lock == 'user' else lock + 'lock'} {rules}=me")
+        checks.check(f"/{lock} is not inherited", "cannot inherit this lock" in found, found)
+
+    checks.check("not in the functions either", "#-1 LOCK NOT FOUND" in wizard.run(f"think [lock({rules}/inherit/controllock)]"))
+    checks.check("two locks", "#-1 LOCK NOT FOUND" in wizard.run(f"think [elock({bag}/use/enter,*Joe)]") and "Illegal" in wizard.run(f"@lock/use/enter {rules}=me"))
+    wizard.run(f"@set {bag}=enter_ok")
+    wizard.run(f"&CMD {rules}=$zap:@pemit %#=Zapped by %!.")
+    wizard.run(f"@set {bag}=commands")
+    wizard.run(f"drop {bag}")
+    found = joe.run("zap")
+    checks.check("a command of the parent", f"Zapped by {bag}." in found or joe.read_until(f"Zapped by {bag}.".encode()) is not None, found)
+    wizard.run(f"@lock/inherit/use {rules}=me")
+    checks.check("use, in the game", "Huh?" in joe.run("zap") and "can't figure out" in joe.run("use Bag"))
+    wizard.run(f"@lock/inherit/enter {rules}=me")
+    joe.run("enter Bag")
+    checks.check("enter, in the game", f"<{hall}>" in joe.run("think <[loc(me)]>"))
+    wizard.run(f"@unlock/inherit/enter {rules}")
+    joe.run("enter Bag")
+    checks.check("enter, without the lock", f"<{bag}>" in joe.run("think <[loc(me)]>"))
+    wizard.run(f"@lock/inherit/leave {rules}=me")
+    joe.run("leave")
+    checks.check("leave, in the game", f"<{bag}>" in joe.run("think <[loc(me)]>"))
+    joe.close()
+    wizard.close()
+    server.stop()
+
+
 def test_warnings(new_server, checks):
     """@wcheck says what is missing in what the players build, and @warnings chooses the warnings."""
     server = new_server("warnings", start=False)
@@ -13721,6 +13873,7 @@ TESTS = {
     "align": test_align,
     "ucall": test_ucall,
     "commandmemory": test_command_memory,
+    "inheritlock": test_inherit_lock,
     "think": test_think,
     "matching": test_matching,
     "zoneexits": test_zone_exits,

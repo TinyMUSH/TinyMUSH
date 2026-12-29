@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1368.
+Updated on December 29, 2026, after v4.0.0.1370.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -1029,6 +1029,15 @@ The functions of step 16 follow TinyMUX:
 - `hmac()` takes the text, the key, then the algorithm. PennMUSH takes the algorithm, the key, then the text.
 - `unique()` removes all the elements that are already before. PennMUSH only removes those that follow each other.
 - `digest()` and `hmac()` answer in upper case. PennMUSH answers in lower case, and has `digest(list)`.
+
+## Step 18: a lock for the children
+
+Done: `@lock/inherit`, with `object_lock()` in `object_locks.c` and the test `inheritlock`. A lock on a parent can close all the doors that depend on it.
+
+- **It is a lock apart** (`InheritLock`, `InheritUseLock`...). The default lock also says who can take an object: if it were inherited, to protect a parent would close all its exits. In TinyMUSH 3.2 and TinyMUX, no lock is inherited. In PennMUSH, all are, unless they are private.
+- **The locks that say what one can do with an object**: default, drop, give, receive, enter, leave, use, speech, tport and telout. Not those that give rights over it (control, chown, link, open, parent): the owner of a parent must not give away the children of the others.
+- **The key is evaluated for the child**, and the lock of the child replaces the one of its parents.
+- **One function tells the lock that counts**: `object_lock()`. Do not read the attribute of a lock directly, except to show or copy what is on the object.
 
 ## Leave as it is, unless there is a need
 

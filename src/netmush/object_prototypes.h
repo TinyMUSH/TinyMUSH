@@ -75,6 +75,9 @@ extern int nearby(dbref player, dbref thing);
 
 /* object_locks.c */
 extern bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b);
+extern int children_lock(int lock);
+extern int lock_of_children(int attr);
+extern char *object_lock(dbref thing, int lock, dbref *source);
 extern int could_doit(dbref player, dbref thing, int locknum);
 
 /* object_locks_parse.c */

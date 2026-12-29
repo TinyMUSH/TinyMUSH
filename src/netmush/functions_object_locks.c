@@ -106,7 +106,9 @@ void fun_elock(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	}
 	else
 	{
-		tbuf = atr_get(it, attr->number, &aowner, &aflags, &alen);
+		/* The owner and the flags are only needed for what is not a lock */
+		atr_get_info(it, attr->number, &aowner, &aflags);
+		tbuf = object_lock(it, attr->number, NULL);
 
 		if ((attr->flags & AF_IS_LOCK) || Read_attr(player, it, attr, aowner, aflags))
 		{
