@@ -287,6 +287,7 @@ static void list_params(dbref player)
 
 	if (Wizard(player))
 	{
+		raw_notify(player, "%-19s #%d", "Event Handler", mushconf.event_handler);
 		raw_notify(player, "%-19s #%d", "Guest Char", mushconf.guest_char);
 		raw_notify(player, "%-19s #%d", "GuestStart", mushconf.guest_start_room);
 		raw_notify(player, "%-19s #%d", "Freelist", mushstate.freelist);

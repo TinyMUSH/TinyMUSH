@@ -6939,6 +6939,104 @@ def test_small_functions(new_server, checks):
     server.stop()
 
 
+def test_events(new_server, checks):
+    """The events of the game run the attributes of one object."""
+    server = new_server("events", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\nlogin_fail_limit 3\nretry_limit 100\n")
+    server.start()
+    wizard = god(server)
+    handler = "#" + re.search(r"#(\d+)", wizard.run("think <[create(Handler,10)]>")).group(1)
+
+    def told(name, seconds=5):
+        """What the last event with this name gave. It is erased."""
+        wait_for(lambda: f"<{name}" in wizard.run(f"think [get({handler}/told_{name.replace('`', '_')})]"), seconds)
+        found = wizard.run(f"think [get({handler}/told_{name.replace('`', '_')})]").rsplit("<done", 1)[0].strip()
+        wizard.run(f"&told_{name.replace('`', '_')} {handler}")
+        return found
+
+    names = ("PLAYER`CREATE", "PLAYER`CONNECT", "PLAYER`DISCONNECT", "SOCKET`LOGINFAIL", "OBJECT`CREATE", "OBJECT`DESTROY", "DUMP`COMPLETE", "BACKUP`COMPLETE")
+
+    for name in names:
+        wizard.run(f"&{name} {handler}=&told_{name.replace('`', '_')} me=<{name}|%0|%1|%2|%3|%4|%5|%6|%7|%8|%#>")
+
+    wizard.run("think create(Before,10)")
+    checks.check("nothing without event_handler", not told("OBJECT`CREATE", 0.5))
+    found = wizard.run(f"@admin event_handler={handler}")
+    checks.check("event_handler", f"<{handler}>" in wizard.run("think <[config(event_handler)]>"), repr(found))
+    wizard.run(f"@destroy/instant/override {handler}")
+    checks.check("the object is protected", "<Handler>" in wizard.run(f"think <[name({handler})]>"))
+
+    # Players
+    wizard.run("@pcreate Joe=joepass")
+    joe = re.search(r"#\d+", wizard.run("think [num(*Joe)]")).group(0)
+    found = told("PLAYER`CREATE")
+    checks.check("PLAYER`CREATE", found == f"<PLAYER`CREATE|{joe}|Joe|pcreate|||||||#1>", repr(found))
+    client = Client(server, ("Joe", "joepass"))
+    client.run("think ready")
+    found = told("PLAYER`CONNECT")
+    checks.check("PLAYER`CONNECT", re.fullmatch(rf"<PLAYER`CONNECT\|{joe}\|1\|\d+\|+{joe}>", found), repr(found))
+    client.run("think create(Ball,10)")
+    ball = re.search(r"#\d+", wizard.run("think [locate(*Joe,Ball,i)]"))
+    ball = ball.group(0) if ball else "?"
+    found = told("OBJECT`CREATE")
+    checks.check("OBJECT`CREATE", found == f"<OBJECT`CREATE|{ball}|||||||||{joe}>", repr(found))
+    client.run("@clone Ball")
+    found = told("OBJECT`CREATE")
+    checks.check("OBJECT`CREATE of a clone", re.fullmatch(rf"<OBJECT`CREATE\|#\d+\|{ball}\|+{joe}>", found) and f"|{ball}|{ball}|" not in found, repr(found))
+    client.close()
+    found = told("PLAYER`DISCONNECT")
+    checks.check("PLAYER`DISCONNECT", re.fullmatch(rf"<PLAYER`DISCONNECT\|{joe}\|0\|0\|[^|]+\|[0-9a-f.:]+\|\d+\|\d+\|\d+\|\d+/\d+/\d+\|{joe}>", found), repr(found))
+
+    # A wrong password: never what was typed. Not after the limit
+    visitor = Client(server)
+    visitor.send("connect Joe wrongsecret")
+    found = told("SOCKET`LOGINFAIL")
+    checks.check("SOCKET`LOGINFAIL", re.fullmatch(rf"<SOCKET`LOGINFAIL\|\d+\|[0-9a-f.:]+\|1\|invalid password\|{joe}\|+{handler}>", found) and "secret" not in found, repr(found))
+    visitor.send("connect secretname secret")
+    found = told("SOCKET`LOGINFAIL")
+    checks.check("SOCKET`LOGINFAIL of an unknown name", "|2|invalid password|#-1|" in found and "secret" not in found, repr(found))
+    visitor.send("connect Joe a")
+    told("SOCKET`LOGINFAIL")
+    visitor.send("connect Joe b")
+    checks.check("no event after the limit", not told("SOCKET`LOGINFAIL", 1))
+    visitor.close()
+
+    # The destruction
+    wizard.run(f"@destroy/instant/override {ball}")
+    found = told("OBJECT`DESTROY")
+    checks.check("OBJECT`DESTROY", re.fullmatch(rf"<OBJECT`DESTROY\|{ball}\|Ball\|THING\|{joe}\|#-1\|#-1\|+#\d+>", found), repr(found))
+
+    # What the object does is not an event: it would go on forever
+    count = lambda: int(re.search(r"<(\d+)>", wizard.run("think <[words(search(eval=1))]>")).group(1))
+    wizard.run(f"&OBJECT`CREATE {handler}=@create Another")
+    before = count()
+    wizard.run("think create(First,10)")
+    wait_for(lambda: count() >= before + 2)
+    time.sleep(0.5)
+    checks.check("no endless event", count() == before + 2, f"{before} then {count()}")
+
+    # An attribute without commands, a parent, then a halted object
+    wizard.run(f"&told_x {handler}")
+    wizard.run(f"&OBJECT`CREATE {handler}=&told_OBJECT_CREATE me=<OBJECT`CREATE>")
+    wizard.run(f"@set {handler}/OBJECT`CREATE=no_command")
+    wizard.run("think create(Second,10)")
+    checks.check("no_command", not told("OBJECT`CREATE", 0.5))
+
+    # Saves
+    wizard.run("@dump")
+    found = told("DUMP`COMPLETE")
+    checks.check("DUMP`COMPLETE", found.startswith("<DUMP`COMPLETE|"), repr(found))
+    wizard.run("@admin fork_dump=yes")
+    wizard.run("@dump")
+    found = told("DUMP`COMPLETE")
+    checks.check("DUMP`COMPLETE of another process", re.match(r"<DUMP`COMPLETE\|[^|]*\|1\|", found), repr(found))
+    wizard.run("@backup")
+    found = told("BACKUP`COMPLETE", 20)
+    checks.check("BACKUP`COMPLETE", found.startswith("<BACKUP`COMPLETE|Backup finished.|"), repr(found))
+    wizard.close()
+    server.stop()
+
+
 def test_plain_functions(new_server, checks):
     """A text without color stays a text without color: a hidden code would make it different from itself."""
     server = new_server("plain", start=False)
@@ -13467,6 +13565,7 @@ TESTS = {
     "renamememory": test_rename_memory,
     "quotafix": test_quota_fix,
     "otherfunctions": test_other_functions,
+    "events": test_events,
     "smallfunctions": test_small_functions,
     "plainfunctions": test_plain_functions,
     "coloredfunctions": test_colored_functions,

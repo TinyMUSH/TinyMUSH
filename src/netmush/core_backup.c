@@ -827,6 +827,7 @@ int backup_mush(dbref player, dbref cause, int key)
 	free_files(backup.keys);
 	log_write(LOG_ALWAYS, "BCK", "INFO", done ? "Backup done" : "Backup failed");
 	backup_announce(&backup, done ? "Backup finished." : "Backup failed.");
+	run_event(player, done ? "BACKUP`COMPLETE" : "BACKUP`ERROR", "%s", done ? "Backup finished." : "Backup failed.");
 	return done ? 0 : -1;
 }
 

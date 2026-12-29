@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1358.
+Last review: December 29, 2026, for v4.0.0.1361.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1361
+- **Events of the game.** A softcode can act when something happens: a player is created, connects or leaves, a password is wrong, an object is created or destroyed, a dump or a backup ends or fails. The new parameter `event_handler` names one object, and each event is an attribute of it, such as `` PLAYER`CONNECT ``. There is none by default. See `wizhelp events`. The idea and the names come from [PennMUSH](https://github.com/pennmush/pennmush).
+- The help of `digest()`, `hmac()` and `unique()` says how they differ from those of PennMUSH.
 
 ### v4.0.0.1358
 - **New functions**, with the names of [TinyMUX](https://github.com/brazilofmux/tinymux), by Brazilofmux, so that a softcode can go from one server to the other. Each one has its help:

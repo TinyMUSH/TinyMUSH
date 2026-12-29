@@ -142,6 +142,7 @@ static void _bsd_signal_handler(int sig)
 			{
 				mushstate.dumping = 0;
 				mushstate.dumper = 0;
+				mushstate.dump_status = stat + 1;
 			}
 		}
 

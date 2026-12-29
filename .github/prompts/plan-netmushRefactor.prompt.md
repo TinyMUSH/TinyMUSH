@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1358.
+Updated on December 29, 2026, after v4.0.0.1361.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -999,12 +999,19 @@ The compiler of softcode (JIT), Lua in the server, SQLite as the storage of the 
 
 Approved. [PennMUSH](https://github.com/pennmush/pennmush) comes from the same family too. Use the same names and the same results when nothing of ours is in the way, and give credit to it for each one. Read its code and its license before taking more than an idea.
 
-1. **An object that receives the events of the game**, such as a connection, a wrong password, an object created or destroyed, or a backup: a softcode can act without a change in the server. In PennMUSH, `event_handler` names the object, and each event is an attribute of it.
+1. **An object that receives the events of the game**: done, in `core_events.c`, with the test `events`. A softcode can act without a change in the server.
 2. **A check of what the players build**, `@warnings` and `@wcheck` in PennMUSH: descriptions, messages or return exits that are missing.
 3. **Small functions**: `tr()`, `wrap()`, `letq()`, `isjson()`, `json_mod()`, `textsearch()`, `strinsert()` and `spellnum()`. First look whether one of ours already does it under another name: then an alias or a line in the help is enough.
 4. **Suggestions for typing errors**, in the topics of the help and the names of functions, with the distance of `strdistance()`.
 
-Before writing 1, choose the events, who can name the object, and what stops an event that causes itself. An event must never carry a password.
+### Choices for the events
+
+- **Only God names the object**, with `event_handler`: it sees the addresses of the players. It cannot be destroyed while it has this role, because its number would go to another object.
+- **An event tells, it does not prevent.** The attribute runs from the queue, after what happened: the server never waits for the softcode.
+- **What the object does itself is not an event.** Otherwise an object that creates another one when an object is created would never stop.
+- **A wrong password never gives what was typed**: a password can be in the place of the name. There is no event any more once the address has reached its limit.
+- **The moves, the flags and the names have no event**, unlike in PennMUSH: there would be too many. Add one only if a game needs it.
+- When another process does the dump, the event waits for its end, and it is the main loop that tells it, not the signal.
 
 Pages written in softcode (`@respond` in PennMUSH) are not approved: they need their own study for the security, through `netmush-api`.
 

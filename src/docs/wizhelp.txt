@@ -1507,9 +1507,10 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   tls_port                                structure_delimiter_string
 
 & PARAM OBJECTS
-  default_home             exit_attr_defaults       exit_flags
-  exit_parent              exit_proto               guest_char_num
-  guest_nuker              guest_starting_room      master_room
+  default_home             event_handler            exit_attr_defaults
+  exit_flags               exit_parent              exit_proto
+  guest_char_num           guest_nuker              guest_starting_room
+  master_room
   player_attr_defaults     player_flags             player_parent
   player_proto             player_starting_home     player_starting_room
   robot_flags              room_attr_defaults       room_flags
@@ -2192,6 +2193,75 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   don't find money lying in the streets.
   See also: find_money_chance, paycheck.
 
+& event_handler
+  Config parameter: event_handler <dbref>.  Default: (none)
+ 
+  The object that receives the events of the game, such as a connection or
+  a backup. Only God can choose it. It cannot be destroyed as long as this
+  parameter names it. See 'wizhelp events'.
+ 
+& EVENTS
+  Topic: Events of the game
+ 
+  A softcode can act when something happens in the game. Create an object,
+  name it in the configuration, and give it an attribute with the name of
+  each event that you want:
+ 
+    > @create Event Handler
+    > @admin event_handler=[num(Event Handler)]
+    > &PLAYER`CREATE Event Handler=@wall/wizard New player: %1 (%0)
+ 
+  @admin only lasts until the next start: also write event_handler in
+  netmush.conf.
+ 
+  The attribute runs from the queue, just after the event. It cannot prevent
+  it. %# is who caused it, or the object itself when it is the game. For the
+  list of the events, see 'wizhelp events2'.
+ 
+  - The owner of the object sees the addresses of the players. Only a wizard
+    should own it. Otherwise it also has the queue limit of a player.
+  - What the object does itself is not an event. If it makes another object
+    act, take care that this does not go on forever.
+  - The names and texts come from players: see 'help escape()'.
+  - @set <object>/<attribute>=no_command, or @halt, stops an event.
+ 
+  See also: event_handler, 'help @cron', 'help @startup', events2.
+ 
+& EVENTS2
+  Topic: List of the events
+ 
+  The names are those of PennMUSH, except BACKUP. A value can be empty.
+ 
+  PLAYER`CREATE      %0 player, %1 name, %2 create, pcreate or robot,
+                     %3 descriptor, for create
+  PLAYER`CONNECT     %0 player, %1 number of connections, %2 descriptor
+  PLAYER`DISCONNECT  %0 player, %1 connections that remain, %2 1 if hidden,
+                     %3 reason, %4 address, %5 descriptor, %6 seconds
+                     connected, %7 seconds idle, %8 bytes received/bytes
+                     sent/commands
+  SOCKET`LOGINFAIL   %0 descriptor, %1 address, %2 recent wrong passwords of
+                     this address, %3 reason, %4 player, or #-1
+  OBJECT`CREATE      %0 object, %1 the original, if it is a clone. Not for
+                     the players.
+  OBJECT`DESTROY     %0 number that the object had, %1 name, %2 type, %3
+                     owner, %4 parent, %5 zone
+  DUMP`COMPLETE      %0 message, %1 1 if another process did it
+  DUMP`ERROR         %0 message, %1 as above, %2 why
+  BACKUP`COMPLETE    %0 message
+  BACKUP`ERROR       %0 message
+ 
+  SOCKET`LOGINFAIL never gives what the visitor typed: it can be a password.
+  It stops once the address has reached login_fail_limit.
+  OBJECT`DESTROY comes when the object really disappears, some minutes after
+  @destroy. The guests have PLAYER`CONNECT, but no PLAYER`CREATE.
+ 
+  Examples:
+    > &DUMP`ERROR Event Handler=@wall/wizard %0 %2
+    > &SOCKET`LOGINFAIL Event Handler=@switch gt(%2,5)=1,
+      @wall/wizard Many wrong passwords from %1.
+ 
+  See also: events, login_fail_limit.
+ 
 & events_daily_hour
   Config parameter: events_daily_hour <hour>.  Default: 7
  

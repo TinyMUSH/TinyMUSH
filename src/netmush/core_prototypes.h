@@ -75,6 +75,9 @@ extern void fork_and_dump(dbref player, dbref cause, int key);
 extern void call_all_modules_nocache(char *xfn);
 extern int load_game(void);
 
+/* core_events.c */
+extern void run_event(dbref cause, const char *name, const char *format, ...) PRINTF_FORMAT(3, 4);
+
 /* core_hashtable.c */
 extern void hashinit(HASHTAB *htab, int size, int flags);
 extern void hashreset(HASHTAB *htab);

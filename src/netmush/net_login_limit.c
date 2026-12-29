@@ -109,12 +109,12 @@ int login_wait(const struct in6_addr *address)
 	return (extra > 0) ? (int)(extra * time_to_forget()) + 1 : 0;
 }
 
-/** @brief Count a wrong password */
-void login_failed(const struct in6_addr *address)
+/** @brief Count a wrong password. Returns how many this address has now, 0 if there is no limit */
+int login_failed(const struct in6_addr *address)
 {
 	if (!is_limited())
 	{
-		return;
+		return 0;
 	}
 
 	const struct in6_addr visitor = address_visitor(address);
@@ -139,4 +139,5 @@ void login_failed(const struct in6_addr *address)
 	}
 
 	found->count++;
+	return (int)(found->count + 0.5);
 }

@@ -221,6 +221,7 @@ void cf_init(void)
 	mushconf.start_home = NOTHING;
 	mushconf.default_home = NOTHING;
 	mushconf.master_room = NOTHING;
+	mushconf.event_handler = NOTHING;
 	mushconf.player_proto = NOTHING;
 	mushconf.room_proto = NOTHING;
 	mushconf.exit_proto = NOTHING;
@@ -324,6 +325,8 @@ void cf_init(void)
 	mushstate.configfiles = 0;
 	mushstate.hfile_hashes = NULL;
 	mushstate.curr_player = NOTHING;
+	mushstate.queue_player = NOTHING;
+	mushstate.dump_status = 0;
 	mushstate.curr_enactor = NOTHING;
 	mushstate.curr_cmd = (char *)"< none >";
 	mushstate.shutdown_flag = 0;

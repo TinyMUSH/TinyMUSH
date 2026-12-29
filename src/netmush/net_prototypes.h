@@ -84,7 +84,7 @@ extern int check_connect(DESC *d, char *msg);
 
 /* net_login_limit.c */
 extern int login_wait(const struct in6_addr *address);
-extern void login_failed(const struct in6_addr *address);
+extern int login_failed(const struct in6_addr *address);
 
 /* net_passwords.c */
 extern void passwords_ready(void);
