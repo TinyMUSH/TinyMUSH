@@ -404,6 +404,11 @@ char *json_to_ascii(const char *text)
 /** @brief json(<type>[, <value>...]): write a JSON value */
 void fun_json(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, MAX_NFARGS, buff, bufc))
+	{
+		return;
+	}
+
 	const char *type = fargs[0], *error = NULL;
 	char *text = XMALLOC(LBUF_SIZE, "text"), *end = text;
 	bool object = !strcasecmp(type, "object");
@@ -517,7 +522,7 @@ static const char *find_item(const char *text, char *wanted)
 /** @brief json_query(<json>, <what>[, <key>...]): read a JSON value, or one that is inside of it */
 void fun_json_query(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	const char *value = skip_spaces(fargs[0]), *what = NULL, *key = NULL, *item = NULL, *end = NULL;
+	const char *value = NULL, *what = NULL, *key = NULL, *item = NULL, *end = NULL;
 
 	(void)player;
 	(void)caller;
@@ -530,6 +535,7 @@ void fun_json_query(char *buff, char **bufc, dbref player, dbref caller, dbref c
 		return;
 	}
 
+	value = skip_spaces(fargs[0]);
 	what = fargs[1];
 
 	if (!json_is_valid(value))
