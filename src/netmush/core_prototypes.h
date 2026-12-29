@@ -69,7 +69,7 @@ extern int copy_file(char *src, char *dst, int flag);
 
 /* core_dump.c */
 extern void do_dump(dbref player, dbref cause, int key);
-extern void dump_database_internal(int dump_type);
+extern bool dump_database_internal(int dump_type);
 extern void dump_database(void);
 extern void fork_and_dump(dbref player, dbref cause, int key);
 extern void call_all_modules_nocache(char *xfn);

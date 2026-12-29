@@ -41,6 +41,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
+### v4.0.0.1364
+- **A dump that fails no longer loses changes.** With LMDB, if the disk refused the writes during `@dump`, the server forgot that these changes were still to be written. They were lost at the next stop, even if the disk had room again. Only the writes between two dumps were kept and written again.
+- `@dump` says when the database is not saved, in place of `Done`, and runs `` DUMP`ERROR ``. In v4.0.0.1361, it ran `` DUMP`COMPLETE ``.
+
 ### v4.0.0.1361
 - **Events of the game.** A softcode can act when something happens: a player is created, connects or leaves, a password is wrong, an object is created or destroyed, a dump or a backup ends or fails. The new parameter `event_handler` names one object, and each event is an attribute of it, such as `` PLAYER`CONNECT ``. There is none by default. See `wizhelp events`. The idea and the names come from [PennMUSH](https://github.com/pennmush/pennmush).
 - The help of `digest()`, `hmac()` and `unique()` says how they differ from those of PennMUSH.

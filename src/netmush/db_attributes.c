@@ -299,8 +299,11 @@ static char *db_attribute_fetch(UDB_ANAME *okey)
     return pipe_get_attrib(okey->attrnum, okey->object);
 }
 
-int db_sync_attributes(void)
+/** @brief Write the changes of the attributes. Returns false if they are not written: they stay to be written */
+bool db_sync_attributes(void)
 {
+    bool done = true;
+
     if (mushstate.standalone || mushstate.restarting)
     {
         dddb_setsync(0);
@@ -308,7 +311,7 @@ int db_sync_attributes(void)
 
     db_lock();
     attrib_sync();
-    dddb_commit();
+    done = db_commit();
     db_unlock();
 
     if (mushstate.standalone || mushstate.restarting)
@@ -316,7 +319,7 @@ int db_sync_attributes(void)
         dddb_setsync(1);
     }
 
-    return 0;
+    return done;
 }
 
 /**
