@@ -1676,7 +1676,8 @@ def test_saved_objects(new_server, checks):
 
     # A new attribute must not have the text of another one
     client.run("&other Chest=x")
-    checks.check("new attribute", client.run("think <[get(me/other)]>").startswith("<>"))
+    found = client.run("think <[get(me/other)]>")  # "Joe has disconnected." can come first
+    checks.check("new attribute", "<>" in found, repr(found[:300]))
 
     # Only the destruction of an object changed its block
     client.run("@destroy/instant New")
