@@ -3322,6 +3322,35 @@ def test_links(new_server, checks):
     checks.check("after a restart", "\x1b]8;;send:goto%20Red%20door" in joe.run("look"))
 
 
+def test_terminal_codes(new_server, checks):
+    """Nobody can send to the others a code that commands their terminal: only the colors pass."""
+    codes = ("\x1b]8;;send:quit\x1b\\click\x1b]8;;\x1b\\", "\x1b]0;title\x07", "\x1b[2J\x1b[H", "\x1b[6n", "\x1bc", "\x1b[1;5r", "\x1bP1$r0m\x1b\\", "\x1b[>4;1m", "\x1b[?25l", "\x1b", "\x1b[", "\x1b[31")
+    color = re.compile("\x1b\\[[0-9;]*m")
+
+    for colors in ("yes", "no"):
+        server = new_server(f"colors-{colors}", start=False)
+        write_file(server.config, read_file(server.config) + f"\nmodule agent\ncommand_quota_max 100000\nansi_colors {colors}\n")
+        path = server.start_api()
+        wizard = god(server)
+        wizard.run("@pcreate Joe=Mot2passe-long")
+        agent = TinyMUSH(path, TIMEOUT)
+        agent.login("Joe", "Mot2passe-long")
+
+        for flags in (("!ansi", "!color256", "!color24bit"), ("ansi", "!color256", "!color24bit"), ("ansi", "color256", "!color24bit"), ("ansi", "color256", "color24bit"), ("ansi", "nobleed", "color24bit")):
+            for flag in flags:
+                wizard.run(f"@set me={flag}")
+
+            for code in codes:
+                agent.command(f"say A{code}Z")
+                wizard.send(f"@pemit me=B{code}Z")
+                seen = wizard.run("think end")
+                checks.check(f"{colors} {flags[1:]} {code!r}", "\x1b" not in color.sub("", seen) and 'Joe says "A' in seen and "\nB" in seen, repr(seen))
+
+        agent.command("say A\x1b[31mred\x1b[0mZ")
+        checks.check(f"{colors}: the colors pass", re.search("A\x1b\\[[0-9;]+mred\x1b\\[[0-9;]+mZ", wizard.run("think end")))
+        agent.close()
+
+
 def test_panels(new_server, checks):
     """The example of docs/PANELS.md, as it is written: the place of a player, its exits and who is there."""
     server = new_server("main", start=False)
@@ -12930,6 +12959,7 @@ TESTS = {
     "links": test_links,
     "panels": test_panels,
     "pueblolinks": test_pueblo_links,
+    "terminalcodes": test_terminal_codes,
     "publicapi": test_public_api,
     "mcp": test_mcp,
     "agentrules": test_agent_rules,

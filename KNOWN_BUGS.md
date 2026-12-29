@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1345.
+Last review: December 29, 2026, for v4.0.0.1347.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.1208, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.1347, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -40,6 +40,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1347
+- **Security:** Only the codes of colors go to the clients. The players with the flag `COLOR24BIT`, and everybody with `ansi_colors no`, also received the other codes of terminal that somebody typed in a text: such a code can clear the screen, change the title of the window, or make a false link. In v4.0.0.1345, a click on a false link could send a command.
 
 ### v4.0.0.1345
 - **Commands in the text**: with the web client, and with the clients that say so such as Mudlet, a click on an exit, a player or an object of `look`, or on a topic of the help, types its command. The other clients receive the same text as before. See `help CLICKS`. A room with an `@exitformat` or a `@conformat` has no links for now.
