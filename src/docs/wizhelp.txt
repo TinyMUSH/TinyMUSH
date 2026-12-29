@@ -1877,6 +1877,14 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   whose name has accents can no longer type it. A flatfile with characters
   outside of ASCII cannot be loaded by a server older than this parameter.
 
+& channel_history_limit
+  Config parameter: channel_history_limit <number>.  Default: 200
+ 
+  The most messages that a channel can keep: see 'help @channel4'. The owner
+  of each channel chooses, and a new channel keeps none. With 0, no channel
+  can keep messages. If you lower it, the oldest messages are lost.
+  This parameter only exists if the comsys module is loaded.
+ 
 & check_interval
   Config parameter: check_interval <secs>.  Default: 600.
   Specifies how often (in seconds) the database is to be automatically

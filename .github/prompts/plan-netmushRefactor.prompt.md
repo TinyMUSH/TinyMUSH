@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1354.
+Updated on December 29, 2026, after v4.0.0.1356.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -960,7 +960,7 @@ Measured on the Release build, with texts of 2000 characters, half of them with 
 Approved. [TinyMUX](https://github.com/brazilofmux/tinymux), by Brazilofmux, comes from the same family, and its license is compatible with ours. These ideas are worth taking, with the names that it uses, so that a softcode can go from one server to the other. Give credit to it for each one.
 
 1. **Limit the wrong passwords of each address**: done, in `net_login_limit.c`, with the test `loginlimit`. `retry_limit` closes a connection, but a program can connect again.
-2. **History of the channels**, in the module `comsys`, and functions to read the channels and the mail. The panels of the web client can then show them. To decide first: how many messages, for which channels, and who can read them.
+2. **History of the channels**: done, in the module `comsys`, with the test `channelhistory`. `crecall()` and `cbuffer()` read it. Functions for the panels to read the mail remain to be studied: `mail()` and `mailfrom()` already exist.
 3. **Small functions** that we do not have, such as `digest()`, `chr()`, `ord()`, `encode64()`, `decode64()`, `printf()`, `sortkey()`, `strdistance()`, `firstof()` and `median()`. Compare with TinyMUX and PennMUSH before writing each one: same name, same arguments, same result.
 
 ### Choices for the wrong passwords
@@ -972,6 +972,15 @@ Approved. [TinyMUX](https://github.com/brazilofmux/tinymux), by Brazilofmux, com
 - **A login that works erases nothing.** Otherwise, the owner of a character could try the passwords of the others.
 - **The table has 512 places and never grows.** When it is full, the address with the fewest wrong passwords leaves.
 - It does not stop an attack from thousands of addresses. Good passwords do.
+
+### Choices for the history of the channels
+
+- **No history by default.** The owner chooses for each channel, up to `channel_history_limit`. The players do not expect their words to be kept, so the members are told when it starts, and those who join too.
+- **Only the members who can receive can read it**, wizards included: they have to join, and the others see it. They also read what was said before they joined.
+- **Only what people say is kept**, not who comes and goes: this would fill the history, and tell when somebody was there.
+- **It is saved with the channels**, in the version 5 of their file. A game without any history still writes the version 4, which older servers read.
+- A message has its author, for the flag `NOSPOOF`. It has no author any more once this object is destroyed: another one can take its number.
+- TinyMUX keeps the messages in attributes of an object. Here, a channel has no object.
 
 ### Not taken
 

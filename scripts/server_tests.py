@@ -9065,6 +9065,175 @@ def test_channels(new_server, checks):
     damaged_files(new_server, checks, "comsys", text, works)
 
 
+def test_channel_history(new_server, checks):
+    """A channel keeps its last messages, if its owner wants it, and only its members can read them."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ndb_commit_interval 1\n")
+    server.start()
+    wizard = god(server)
+
+    for name in ("Joe", "Ann", "Bob"):
+        wizard.run(f"@pcreate {name}=Same12-pass")
+
+    joe, ann, bob = (Client(server, (name, "Same12-pass")) for name in ("Joe", "Ann", "Bob"))
+
+    for client in (joe, ann, bob, wizard):
+        client.run("think")
+
+    def says(client, command, expected, name=None):
+        found = client.run(command).partition("<done")[0].strip()
+        checks.check(name or command, found == expected, repr(found))
+
+    def recalls(client, command, *expected, name=None):
+        """The texts that "last" shows, without their times."""
+        found = client.run(command).partition("<done")[0].strip().split("\r\n")
+        texts = [re.sub(r"^\([A-Z][a-z][a-z] \d\d \d\d:\d\d\) ", "", line) for line in found[1:-1]]
+        checks.check(name or command, texts == list(expected) and "last messages" in found[0] and all(line[0] == "(" for line in found[1:-1]), repr(found))
+
+    # No history by default, and who can change it
+    joe.run("pub nobody keeps this")
+    says(joe, "pub last", "Channel Public keeps no messages.", "none by default")
+    says(joe, "think <[cbuffer(Public)]> <[crecall(Public)]>", "<0> <>")
+    says(joe, "@channel/history Public=5", "Permission denied.")
+    says(wizard, "@channel/history Public=many", "That is not a reasonable number of messages.")
+    says(wizard, "@channel/history Public=-1", "That is not a reasonable number of messages.")
+    says(wizard, "@channel/history Public=201", "A channel can keep 200 messages at most.")
+    found = wizard.run("@channel/history Public=3")
+    checks.check("on", "Set." in found, repr(found))
+    ann.run("think")
+    checks.check("the members know it", "[Public] This channel now keeps its last messages for its members." in joe.run("think"))
+    checks.check("@clist", "History: the last 3 messages" in wizard.run("@clist Public"))
+    found = joe.run("@clist/full")
+    checks.check("@clist/full", re.search(r"Public +P--JXRjxrH ---", found) and re.search(r"Guests +P--JXRjxr  ---", found), repr(found))
+
+    # The messages, but not who comes and goes
+    recalls(joe, "pub last", name="empty")
+    joe.run("pub one")
+    ann.run("pub off")
+    ann.run("pub on")
+    recalls(ann, "pub last", '[Public] Joe says, "one"')
+    joe.run("pub :waves")
+    ann.run("pub ;'s hat")
+    wizard.run("@cemit Public=four")
+    joe.run("think")
+    expected = ("[Public] Joe waves", "[Public] Ann's hat", "[Public] four")
+    recalls(joe, "pub last", *expected, name="the oldest one is gone")
+    recalls(joe, "pub last 2", *expected[1:])
+    recalls(joe, "pub last   99 ", *expected)
+    recalls(joe, "pub last 0")
+    says(joe, "think crecall(Public)", expected[2])
+    says(joe, "think crecall(Public,2)", "\r\n".join(expected[1:]))
+    says(joe, "think crecall(Public,9,|)", "|".join(expected))
+    says(joe, "think crecall(Public,9,--)", "--".join(expected))
+    says(joe, "think <[crecall(Public,-1)][crecall(Public,0)]>", "<>")
+    found = joe.run("think crecall(Public,1,|,1)")
+    checks.check("with the time", re.match(r"\d{10} \[Public\] four", found) and abs(int(found[:10]) - time.time()) < 60, repr(found))
+    says(joe, "think crecall(Nothing)", "#-1 CHANNEL NOT FOUND")
+
+    # These are messages to send
+    for text in ("last chance", "last 5 minutes", "lasting", "last -1", "Last"):
+        checks.check(f"say: {text}", f'[Public] Joe says, "{text}"' in joe.run(f"pub {text}"))
+
+    # Who can read
+    wizard.run("@ccreate Secret")
+    wizard.run("@channel/history Secret=50")
+    wizard.run("@channel/set Secret=!p_receive")
+    wizard.run("@channel/lock/receive Secret=*Joe")
+    wizard.run("addcom s=Secret")
+    wizard.run("s before")
+    bob.run("think")
+    says(bob, "think crecall(Secret,9)", "#-1 NOT ON CHANNEL", "not a member")
+    says(bob, "think cbuffer(Secret)", "#-1 NO PERMISSION TO USE")
+    found = joe.run("addcom s=Secret")
+    checks.check("who joins knows it", "This channel keeps its last messages. To read them: s last" in found, repr(found))
+    recalls(joe, "s last", '[Secret] Wizard says, "before"', name="messages from before")
+    says(joe, "think cbuffer(Secret)", "50")
+    ann.run("addcom s=Secret")
+    says(ann, "s last", "You cannot receive on that channel.", "a member who cannot receive")
+    says(ann, "think crecall(Secret,9)", "#-1 NOT ON CHANNEL", "crecall() for a member who cannot receive")
+    joe.run("s off")
+    recalls(joe, "s last", '[Secret] Wizard says, "before"', name="a member who is off")
+    joe.run("delcom s")
+    says(joe, "think crecall(Secret,9)", "#-1 NOT ON CHANNEL", "after leaving")
+    joe.run("addcom s=Secret")
+
+    # Colors, long texts, links, NOSPOOF
+    wizard.run("@set me=ansi")
+    wizard.run("think cemit(Secret,[ansi(hr,red)][clickable(look,here)])")
+    raw = wizard.run("think crecall(Secret,1,|)[crecall(Secret,1,|)]")
+    checks.check("colors, without the link", raw.count("\x1b[91;1mred\x1b[0mhere\x1b[0m") == 2, repr(raw))
+    wizard.run("think cemit(Secret,[repeat(x,7990)])")
+    says(wizard, "think strlen(crecall(Secret))", "7990")
+    wizard.run("think cemit(Secret,a%rb%t\"c\\\\d)")
+    wizard.run("@channel/lock/receive Secret=")
+    wizard.run("@channel/set Secret=p_receive")
+    ann.run("s hello")
+    wizard.run("@set me=nospoof")
+    number = re.search(r"#\d+", wizard.run("think num(*Ann)")).group(0)
+    recalls(wizard, "s last 1", f'[Ann({number})] [Secret] Ann says, "hello"', name="NOSPOOF")
+
+    # Saved, also when the server is killed
+    texts = "think <[crecall(Secret,50,|,1)]>"
+    before = wizard.run(texts)
+    checks.check("something to save", before.count("|") == 4, repr(before[-300:]))
+    path = module_file(server, "comsys")
+    wait_for(lambda: '\"hello\"' in read_file(path))
+    checks.check("version of the file", read_file(path).startswith("+V5\n"))
+    server.process.kill()
+    server.process.wait()
+    server.start()
+    wizard = god(server)
+    after = wizard.run(texts)
+    checks.check("the same after a restart", before.partition("<done")[0] == after.partition("<done")[0], repr((before[-200:], after[-200:])))
+    recalls(wizard, "s last 1", f'[Ann({number})] [Secret] Ann says, "hello"', name="NOSPOOF after a restart")
+    wizard.run("@destroy/instant/override *Ann")
+    checks.check("Ann is destroyed", "#-1" in wizard.run("think num(*Ann)"))
+    recalls(wizard, "s last 1", '[Secret] Ann says, "hello"', name="the author is destroyed")
+
+    # The limit of the game
+    wizard.run("@admin channel_history_limit=2")
+    says(wizard, "think <[cbuffer(Secret)]> <[words(crecall(Secret,50,|),|)]>", "<2> <2>", "a lower limit")
+    wizard.run("@admin channel_history_limit=0")
+    says(wizard, "s last", "Channel Secret keeps no messages.", "no history in this game")
+    says(wizard, "@channel/history Secret=1", "A channel can keep 0 messages at most.")
+    wizard.run("@admin channel_history_limit=200")
+
+    # Off: the messages are erased, and the file is again one of an older version
+    found = wizard.run("@channel/history Secret=0") + wizard.run("think")
+    checks.check("off", "This channel no longer keeps its messages. The old ones are erased." in found, repr(found))
+    wizard.run("@channel/history Secret=9")
+    says(wizard, "think <[crecall(Secret,9)]>", "<>", "nothing is left")
+    wizard.run("@channel/history Secret=0")
+    wizard.run("@channel/history Public=0")
+    checks.check("the old format", wait_for(lambda: read_file(path).startswith("+V4\n") and "Secret" in read_file(path)))
+    wizard.run("@channel/history Secret=9")
+    wizard.run("s kept")
+    wizard.run("s too")
+    wizard.close()
+    server.stop()
+    text = read_file(path)
+
+    # A damaged file gives what is left
+    line = '"[Secret] Wizard says, \\"kept\\""\n'
+    checks.check("the line to damage", line in text, repr(text[:400]))
+
+    for name, damaged, left in (("a line too many", text.replace(line, line + "garbage\n"), 2), ("no time", re.sub(r"\d{10}\n1\n" + re.escape(line), line, text), 2), ("a letter for the author", re.sub(r"(\d{10}\n)1(\n" + re.escape(line) + ")", r"\1x\2", text), 2),
+                                ("no text", text.replace(line, ""), 1), ("a negative size", re.sub(r"\n9\n(\d{10}\n)", r"\n-9\n\1", text), 0), ("cut", text[:text.index(line) + 5], None)):
+        checks.check(f"{name}: different", damaged != text)
+        write_file(path, damaged)
+        server.start()
+        wizard = god(server)
+        found = wizard.run("think <[words(crecall(Secret,50,|),|)]>")
+
+        if left is None:
+            checks.check(name, "Public" in wizard.run("@clist"))
+        else:
+            checks.check(name, f"<{left}>" in found and "Public" in wizard.run("@clist") and "Secret" in wizard.run("comlist"), repr(found))
+
+        wizard.close()
+        server.stop()
+
+
 def test_channel_locks(new_server, checks):
     """A damaged lock in the channel file gives no permission, and the rest of the file is kept."""
     server = new_server("locks")
@@ -13249,6 +13418,7 @@ TESTS = {
     "crashrestart": test_crash_restart,
     "mail": test_mail,
     "channels": test_channels,
+    "channelhistory": test_channel_history,
     "dbconvert": test_dbconvert,
     "dbconvertmodules": test_dbconvert_modules,
     "flatnumbers": test_flat_numbers,
