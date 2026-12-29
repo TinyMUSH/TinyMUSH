@@ -1,8 +1,8 @@
 & help
  
 This is the helpfile format of version 2.008 of Amberyl's MUSH Manual.
-Some very tiny edits have been made to correct information that is now
-egregiously out of date.
+The TinyMUSH project has corrected it for TinyMUSH 4.0, with the
+permission of the author: see 'man edition'.
  
 This manual is divided into five sections (labeled with Roman numerals),
 but there are around fifteen subsections total. This helpfile is divided
@@ -18,11 +18,12 @@ Sections are accessed as follows:
  
 For a list of sections, type 'man list'.
 For some caveats, type 'man caveats'.
+For what was changed in this edition, type 'man edition'.
 For credit information, type 'man credits'.
  
 & caveats
  
-This manual was written back in 1995. Over four years later, the
+This manual was written back in 1995. Decades later, the
 information within it is not entirely current. Though most of the
 information, particularly the basic information, is still relevant
 and more or less correct, details and common practices have changed
@@ -32,9 +33,49 @@ of topics in the manual may seem a little odd to current readers,
 due to the change in MUSH culture over those years. Read at your
 own risk.
   
-The author is presently at work on a from-scratch rewrite of the
-manual, reflecting TinyMUSH 3.0 and current MUSH coding and
-administration practices.
+What was wrong for TinyMUSH 4.0 has been corrected, but the manual
+does not try to teach everything that was added since 1995. For the
+precise syntax of a command or a function, and for the newer ones,
+the reference is 'help'; for administrators, 'wizhelp'.
+ 
+& edition
+ 
+This edition of version 2.008 was corrected in December 2026 by the
+TinyMUSH project, for TinyMUSH 4.0, with the permission of Lydia Leong.
+The manual is still hers, and so is its copyright; the mistakes made
+while correcting it are ours.
+ 
+How to read the version numbers:
+ 
+ 2.0   TinyMUSH. What is said of 2.0 is also true of 4.0, unless a
+       sentence about 4.0 says something else.
+ 2.2   TinyMUSH too. 4.0 is its descendant, and has these features
+       unless a sentence about 4.0 says something else.
+ 1.50  PennMUSH. It has changed a lot since; for a current PennMUSH,
+       read its own help.
+ 4.0   The server that you are using. All the sentences about 4.0
+       were added in this edition.
+ 
+(Continued in 'man edition2'.)
+ 
+& edition2
+ 
+What was changed:
+ 
+ - Commands that do not exist in TinyMUSH 4.0 are marked as such, and
+   the command to use is given.
+ - The examples work on TinyMUSH 4.0. Its messages may still differ
+   a little from what is printed here.
+ - Some pages had a number that did not follow the page before them.
+   They were renumbered.
+ - The tables of contents name the commands of TinyMUSH.
+ 
+The history of MUSH, the opinions, the chapter about wizards and the
+notice of the author ('man README') were not changed. The addresses,
+the sites and the games that are named are those of 1995.
+ 
+Please report the errors of this edition to the TinyMUSH project:
+ https://github.com/TinyMUSH/TinyMUSH/issues
  
 & credits
  
@@ -45,15 +86,18 @@ for their hard work.
 & list
  
 The following main topics are available for viewing:
-README, Introduction, I, II, III, IV, V, wizeth, index1, index2, index3
+README, Edition, Introduction, I, II, III, IV, V, wiz-ethics, index1,
+index2, index3
  
 README is the readme file that comes along with the manual, describing
 copyright information and whatnot.
  
+Edition says what was changed for TinyMUSH 4.0.
+ 
 Introduction contains a main table of contents and a description of the
 manual.
  
-Wizeth contains an expanded version of the author's speech on wiz ethics.
+Wiz-ethics contains an expanded version of the author's speech on wiz ethics.
 The index# sections have an index of examples.
  
 For a table of contents, you should read man intro. Partial tables of
@@ -77,10 +121,10 @@ Introduction: A brief history of MUSH. Configurations and server differences.
         Common terms used on MUSHes.
         The format of this manual.
  1.2  Getting started
-        Looking around: look, examine, @decompile, TERSE, MYOPIC, @grep
+        Looking around: look, examine, @decompile, TERSE, MYOPIC, GREP()
         Communications: ", :, @emits, page, whisper, basic flags and @set,
            HAVEN, GAGGED, NOSPOOF
-        Going places: JUMP_OK, @tel, @whereis, UNFINDABLE
+        Going places: JUMP_OK, @tel, LOC(), UNFINDABLE
  
 (Continued in 'man I1'.)
  
@@ -91,6 +135,7 @@ MUSH Manual Version 2.008
               TinyMUSH version 2.0.10 patchlevel 5
               PennMUSH version 1.50 patchlevel 12
               MudCore Starter Database version 1.0
+  Corrected for TinyMUSH version 4.0 in 2026 (see 'man edition')
   Copyright 1993, 1994, 1995, 1996, 1997, 1998, 1999,
             Lydia Leong (lwl@godlike.com / Amberyl)
  
@@ -103,14 +148,14 @@ Introduction: A brief history of MUSH. Configurations and server differences.
         Common terms used on MUSHes.
         The format of this manual.
  1.2  Basic commands
-         Looking around: look, examine, @decompile, TERSE, MYOPIC, @grep
+         Looking around: look, examine, @decompile, TERSE, MYOPIC, GREP()
          Communications: ", :, @emits, page, whisper, basic flags and @set,
             HAVEN, GAGGED, NOSPOOF
  
 (Continued in 'man intro2'.)
  
 & intro2
-         Going places: JUMP_OK, @tel, @whereis, UNFINDABLE
+         Going places: JUMP_OK, @tel, LOC(), UNFINDABLE
          Objects: get, drop, give, ENTER_OK, inventory
          Command syntax, @set and flags, special commands, @list
  1.3  Attributes: @desc, @succ, @fail, @drop, @kill, IMMORTAL, @move, @sex
@@ -135,7 +180,7 @@ Introduction: A brief history of MUSH. Configurations and server differences.
 Section II: Building and an introduction to programming
  
 3. Building.
- 3.1  Creating a room: @dig, FLOATING flag
+ 3.1  Creating a room: @dig, FLOATING flag, @floaters
  3.2  Connecting rooms: @open, @link and @unlink, LINK_OK flag, @entrances
  3.3  Refinements: ABODE and JUMP_OK flags, drop-tos and STICKY flag on rooms
  3.4  Exit conventions and the TRANSPARENT flag
@@ -146,7 +191,7 @@ Section II: Building and an introduction to programming
  4.3  The queue: @ps, @wait, and @halt. HALT flag
  4.4  Decision making: @switch
  4.5  Other ways of triggering: @use and @startup
- 4.6  User-defined commands:  $command, @scan, @verb
+ 4.6  User-defined commands:  $command, COMMANDS flag, @verb
  4.7  Introduction to functions: ADD() and other math, RAND(), TIME()
  4.8  Do it!  --  falcon control
  
@@ -178,6 +223,7 @@ Section III: Programming applications
 & intro5
  6.6  Debugging: PUPPET and VERBOSE
  6.7  On the New Programming Style
+ 6.8  Hints and tips
 7. MUSH Programming: QuickStart Guide
  7.1  Basic syntax
  7.2  Conditional and loop constructs
@@ -188,9 +234,9 @@ Section IV: A Guide for Administrators
  
 8. Owning and seeing everything
   8.1  Special privileges, ROYALTY, and Powers
-  8.2  Attribute ownership - @atrchown and @atrlock
+  8.2  Attribute ownership - @chown and @lock
   8.3  Object ownership - @chown and @chownall
-  8.4  The queue - @ps and @allhalt, @kick
+  8.4  The queue - @ps and @halt/all, @kick
   8.5  The database - @entrances, @find, @search, and @stats
   8.6  A note about security and privacy
   8.7  The Master Room and command processing
@@ -201,13 +247,13 @@ Section IV: A Guide for Administrators
 & intro6
   9.1  Talking to other wizards: @wizwall and @wizemit
   9.2  Messages: @wall, @listmotd, @motd, and @wizmotd
-  9.3  Locking out players: @login and @rejectmotd
+  9.3  Locking out players: @enable, @disable and @motd/down
   9.4  Dealing with players: @newpassword, @pcreate, @boot, @toad, and @destroy
   9.5  Dumping the database: @dump and @shutdown
 10. Database control
-  10.1  Quota system: limited object creation - @allquota, @quota, and @squota
+  10.1  Quota system: limited object creation - @quota
   10.2  Money control: give and @poor
-  10.3  Consistency checking: @dbck and @purge, @dump/paranoid, @cut, @fixdb
+  10.3  Consistency checking: @dbck, @cut, @fixdb
 11. Zones
   11.1  Object zones
   11.2  Parent room zones
@@ -530,6 +576,7 @@ a command (for example, whether @switch matches all cases or just the
 first one).
  
    --  Amberyl (lwl@godlike.com)
+ 
 & 1
 1. The Basics
  
@@ -589,7 +636,9 @@ Client: a program which replaces telnet. Clients are designed specifically
         available with ordinary telnet, such as macros, logging, hiliting,
         and the ability to switch between several worlds very quickly. Two
         popular clients are TinyTalk and TinyFugue. The latter is an improved
-        version of the former. Both run under UNIX.
+        version of the former. Both run under UNIX. (Those are of 1995;
+        current ones, like Mudlet, run on most systems, and TinyMUSH 4.0
+        has a client for web browsers.)
 Mark: the unit of currency on Pern. Other places use Pennies, Credits,
         Dollars, or even Cookies. The cost of an action varies from nothing to
         100 Marks, for commands which are computationally expensive. Players
@@ -687,7 +736,7 @@ exits. You can also use "examine/brief" to see just the owner's name.
 (Continued in 'man 1.2.3'.)
  
 & 1.2.3
-1.50 has the "brief" command. This is like "examine", except
+1.50 and 4.0 have the "brief" command. This is like "examine", except
 that brief shows all object information EXCEPT for attributes.
  
 In 2.0, if the config directive "examine_public_attrs" is on,
@@ -745,6 +794,10 @@ MudCore provides a similar command, called +grep. This performs a
 similar task, though it only prints out the list of attribute names
 that contain the pattern, rather than printing out the attributes
 themselves. The syntax is, "+grep <object>[/<attributes>] = <pattern>".
+ 
+4.0 does not have @grep, but it has functions: "think grep(<object>,
+<attributes>,<text>)" shows the names of the attributes which contain
+<text>. WILDGREP() does the same with a wildcard pattern.
  
 (Continued in 'man 1.2.6'.)
  
@@ -824,7 +877,8 @@ similar things.
  
 In 1.50, most messages like "<person> <speech action> <message>" will
 include a comma - i.e, 'Annalyn says, "Hi."' or 'Annalyn whispers, "Hi."'
-In 2.0, this comma is missing, for historical reasons.
+In 2.0, this comma is missing, for historical reasons. In 4.0, it
+depends on the configuration.
  
 * * * * *
  
@@ -832,7 +886,7 @@ In 1.50, if you want to send a private message to yourself, you
 can "think <expression>". Pronoun substitution and function evaluation
 is performed. The equivalent command for 2.0 is "@pemit me=<expression>";
 you can achieve a similar effect with "@pemit/silent me=<expression>"
-in 1.50, but "think" is easier to type.
+in 1.50, but "think" is easier to type. 4.0 also has "think".
  
 (Continued in 'man 1.2.10'.)
  
@@ -861,7 +915,7 @@ players connected (for page) or the things in the room (for whisper).
 (Continued in 'man 1.2.11'.)
  
 & 1.2.11
-"Lastpage" is supported in 1.50; to send a message to the person that
+"Lastpage" is supported in 1.50 and 4.0; to send a message to the person that
 you last paged, type "p =<message>" or "p <message>". "p" by itself
 will tell you the name of the person whom you paged last. Try to be
 careful with this, since it's easy to mis-type when trying to page
@@ -883,10 +937,10 @@ how to set a page lock.
 (Continued in 'man 1.2.12'.)
  
 & 1.2.12
-In 2.0, only page locks can be used to block pages. Players who fail
-the page lock will be told, "That player is not accepting pages.", or,
-if the target player has a @reject attribute set, the message in that
-attribute.
+In 2.0, only page locks can be used to block pages; the HAVEN flag and
+the @haven attribute are of no use for this. Players who fail the page
+lock will be told, "Sorry, <player> is not accepting pages.", or, if the
+target player has a @reject attribute set, the message in that attribute.
  
 Specifically, to prevent a single person from paging you, use,
 "@lock/page me=!*<player>". To prevent everyone except a single
@@ -1039,6 +1093,9 @@ name of the player's location, and, if the room is JUMP_OK or is
 controlled by you, the number of the location. If you can teleport to
 that room, you can go to the player by using "@tel loc(*player)".
  
+4.0 does not have this command, but the LOC() function gives the number
+of the location: "think loc(*<player>)". The player is not told.
+ 
 Some people find being "@whereis"'ed annoying. Generally, it is rude
 to "@whereis" people that you don't know, or to "@whereis" them
 without following up with a page message of some sort, explaining why
@@ -1051,6 +1108,7 @@ Players can prevent others from finding out where they are by setting
 themselves UNFINDABLE. In this case, the locating player is told,
 "That player wishes to have some privacy."  and the player who is set
 UNFINDABLE is notified, "<Your name> tried to locate you and failed."
+(In 4.0, the LOC() function returns #-1, and nobody is notified.)
  
 The UNFINDABLE flag can also be set on rooms. Anything inside an
 UNFINDABLE room cannot be located by mortals. Paranoid players and
@@ -1092,8 +1150,8 @@ control it.
 & 1.2.22
 You can give someone an object or money by using the "give" command,
 i.e., "give <person>=<object>" or "give <person>=<amount of money>".
-In 1.50, the person must be set ENTER_OK in order for them to receive
-things.  In 2.0, the giver must also pass the recipient's ReceiveLock,
+The person must be set ENTER_OK in order for them to receive objects
+(1.50 and 4.0). In 2.0, the giver must also pass the recipient's ReceiveLock,
 and the giver must pass the objects' GiveLock.
  
 To get a list of objects you are carrying, do an "inventory"
@@ -1140,7 +1198,8 @@ found by doing a "@list options" in 2.0, and an "@config" in 1.50.  In
 2.0, Wizards may change this value on themselves by setting their
 @timeout attribute. Wizards who exceed the inactivity limit for
 mortals are automatically set DARK. (In 1.50, this only occurs if the
-Wizard is already set UNFINDABLE).
+Wizard is already set UNFINDABLE; in 4.0, only if the MUSH is
+configured so.)
  
 2.0's "@list" command can be used to find lists of all the commands,
 flags, attributes, configuration parameters, options, command
@@ -1168,8 +1227,8 @@ F'jon whispers "Fine."
 > p jyrax=Hello.
 You paged Jyrax with 'Hello.'.
 Jyrax pages: Hello!
-> @whereis Jyrax
-Jyrax is at: Ramp of Ruatha Hold.
+> think name(loc(*Jyrax))
+Ramp of Ruatha Hold
 ===============================================
  
 & 1.3
@@ -1217,7 +1276,7 @@ Note that many people find @odescs and @adescs rather irritating.  In
 general, one should never use both (the above is for demonstration
 purposes only). If you want to be notified that a person is looking at
 you, one useful thing is: "@adesc me=@pemit me=%N just looked at you."
-(or, in 1.50, "@adesc me=think %N just looked at you.")  The
+(or, in 1.50 and 4.0, "@adesc me=think %N just looked at you.")  The
 abbreviation %N is explained in detail later; it means "eNactor Name",
 and is the name of the person who triggered off the action.
  
@@ -1407,7 +1466,7 @@ This copies <old attrib> from <old obj>, setting it into <new attrib>
 on <new obj>.
  
 This somewhat clumsy method can be worked around by using a built-in
-command -- @mvattr, and, in 1.50, @cpattr.
+command -- @mvattr, and, in 1.50 and 4.0, @cpattr.
  
 "@mvattr <object>=<old name>,<new 1>,<new 2>,<etc.>" will move an
 attribute.  Moving an attribute always wipes it out. If you want to
@@ -1416,7 +1475,7 @@ copy the attribute, you must move it to itself as well, using
 (Continued in 'man 1.4.4'.)
  
 & 1.4.4
-In 1.50, there is, in addition to the @mvattr, a copy command:
+In 1.50 and 4.0, there is, in addition to the @mvattr, a copy command:
 @cpattr <obj>/<attr>=<obj1>/<attr1>,<obj2>/<attr2>,<etc.>
 This copies <attr> from <obj> to <attrN> on <objN>. You can specify a
 large number of object-attribute pairs (limited only by the MUSH
@@ -1541,6 +1600,10 @@ you no longer need them, or they will clutter the database. MUDs have
 a history of going down due to database bloat, so it is important to
 try to conserve space. You will also get back whatever amount of money
 it cost you to create the object.
+ 
+In 4.0, the object is not destroyed at once, unless it is DESTROY_OK: it
+is set GOING, and goes away some minutes later. If you change your mind,
+"@set <object>=!GOING" saves it. "@destroy/instant" does not wait.
  
 If you want anyone to be able to destroy your object, you should set
 it DESTROY_OK. This is useful for objects which are meant to be
@@ -1973,7 +2036,8 @@ with the "ancestors" passing their traits down to the child.
 In 2.0, objects also inherit any exits that their parents might have;
 these show up on the "Obvious Exits" list. In neither version of MUSH
 do objects inherit the locks or flags of the parent. Certain special
-attributes, like @startup, are also not inherited.
+attributes, like @startup, are also not inherited. (In 4.0, a parent can
+let its children use some of its locks: see 'help @lock inherit'.)
  
 Because in almost every regard, the child is identical to the parent,
 cloning becomes almost unnecessary; instead of using @clone, @create
@@ -2012,8 +2076,8 @@ something uses up charges, if an @a-action is specified (see the
 section on @verb later in the manual; basically, this command defines
 @attr/@oattr/@aattr-like triplets).  Note that an object runs out when
 the number of charges is equal to 0. In other words, an object with
-@charges 2 can be used 3 times before it executes the @runout (the
-@runout is executed immediately after the third use of the object).
+@charges 2 can be used 2 times. The third use executes the @runout, and
+not the usual action list.
  
 (Continued in 'man 2.6.2'.)
  
@@ -2052,7 +2116,6 @@ Dropped.
 > get mug
 Mug of Klah has left.
 Taken.
-You drink some of the klah.
 Mug of Klah is now empty.
 Empty Mug shatters.
 You get your 10 Mark deposit back for Empty Mug.
@@ -2132,6 +2195,8 @@ Dropped.
 [ The first * matches %0, the second * matches %1. This is the "stack",
   described in more detail later. ]
 Echo - Set.
+> @set echo=monitor                      [ 1.50: @set echo=listener ]
+Set.
 > "Testing.
 You say, "Testing."
 You hear an echo... Testing. Testing. Testing....
@@ -2189,7 +2254,7 @@ For example, if the <key> is locked to obj1|obj2, then <object> will also
 be locked to obj1|obj2.
  
 Ownership locks allow you to lock to all objects with the same
-owner. @lock <object>=+<key> only allows someone with the same owner as
+owner. @lock <object>=$<key> only allows someone with the same owner as
 <key> to pass the lock.
  
 * * * * *
@@ -2281,9 +2346,9 @@ probably also want to leave yourself page-unlocked. A page lock is useful
 if you don't want someone to page you but you don't want to set yourself
 HAVEN (and thereby block out all pages).
  
-(Continued in 'man 2.8.9'.)
+(Continued in 'man 2.8.8'.)
  
-& 2.8.9
+& 2.8.8
                         ----------
  
 Changing ownership of an object:  occasionally, you may want to give
@@ -2303,9 +2368,9 @@ when the object is dropped, it will return to you.
  
                         ----------
  
-(Continued in 'man 2.8.10'.)
+(Continued in 'man 2.8.9'.)
  
-& 2.8.10
+& 2.8.9
 If, somehow, you manage to lose one of your objects, the @find and
 @search commands can be very useful. @find <string> will search the database
 for all objects and rooms that you control whose names contain <string>.
@@ -2313,7 +2378,8 @@ for all objects and rooms that you control whose names contain <string>.
 This command costs (usually) 100 pennies, since it is computationally
 expensive. The exact cost can be found by "@list costs" (in 2.0) or
 "@config" (in 1.50). The cost for "@find" is the standard cost for all
-computationally expensive commands on a MUSH.
+computationally expensive commands on a MUSH. The configuration that
+comes with 4.0 disables @find: use @search.
  
 "@find <string>=<first dbref>,<last dbref>" will allow you to limit the
 dbref range searched. This version of the command will check every object
@@ -2328,9 +2394,9 @@ restricted to certain classes - type (rooms, exits, objects, players),
 name (search for a string, like @find), and flags. @search is generally
 faster than @find.
  
-(Continued in 'man 2.8.11'.)
+(Continued in 'man 2.8.10'.)
  
-& 2.8.11
+& 2.8.10
 The scope of a @search may be limited in a fashion similar to @find.
 The range must be the _last_ argument to @search. For example:
 "@search flags=p,100,500" would find all objects with the 'p' (PUPPET)
@@ -2350,9 +2416,9 @@ To get a count of how many objects you own, use "@stats". In 2.0,
 returns a breakdown of what you own. 2.0 @stats breakdowns cost the same
 as @find, so be careful with it.
  
-(Continued in 'man 2.8.12'.)
+(Continued in 'man 2.8.11'.)
  
-& 2.8.12
+& 2.8.11
 In 1.50, "@stats" returns a breakdown of types in the database.
 "@stats me" returns a breakdown of what you own. Wizards can use
 "@stats <player>" to get a breakdown of what any player owns.
@@ -2406,7 +2472,7 @@ Section II: Building and an introduction to programming
 Table of Contents:
  
 3. Building.
- 3.1  Creating a room: @dig, FLOATING flag
+ 3.1  Creating a room: @dig, FLOATING flag, @floaters
  3.2  Connecting rooms: @open, @link and @unlink, LINK_OK flag, @entrances
  3.3  Refinements: ABODE and JUMP_OK flags, drop-tos and STICKY flag on rooms
  3.4  Exit conventions and the TRANSPARENT flag
@@ -2421,7 +2487,7 @@ Table of Contents:
  
 & II1
  4.5  Other ways of triggering: @use and @startup
- 4.6  User-defined commands: $command, @scan, @verb
+ 4.6  User-defined commands: $command, COMMANDS flag, @verb
  4.7  Introduction to functions: ADD() and other math, RAND(), TIME()
  4.8  Do it!  --  falcon control
  
@@ -2454,7 +2520,9 @@ own a room, you should first @dig <Room name> and then @tel to that room.
 (Or use @dig/teleport, which builds the room then moves you there).
 You can then build off that room. If your room is not linked to something,
 however, you will occasionally get the message "You own a disconnected room,
-<Room name>."  To avoid this, set the room FLOATING.
+<Room name>."  To avoid this, set the room FLOATING. (4.0 does not send
+this message, and does not have this flag. The command "@floaters" shows
+your disconnected rooms.)
  
 
 =============================
@@ -2528,8 +2596,8 @@ restricting the range on @find.
 3.3   Refinements
  
 If you want people to be able to @teleport to your room, set it
-JUMP_OK. Beware - if you are in a JUMP_OK room and someone does a @whereis
-on you, the room number will be listed, and that person will be able to
+JUMP_OK. Beware - if you are in a JUMP_OK room and someone locates you,
+with @whereis in 1.50 or with LOC() in 4.0, that person will be able to
 @tel to your location, so if you don't want unexpected visitors dropping
 in, it might be best not to set the room JUMP_OK.
  
@@ -2619,7 +2687,7 @@ messages or exits). This is useful for creating the illusion of an archway
 or similar portal, where it makes logical sense to be able to look through
 it into the next room.
  
-In 1.50, the TRANSPARENT flag can also be set on rooms. This causes
+In 1.50 and 4.0, the TRANSPARENT flag can also be set on rooms. This causes
 the obvious exits in the room to be displayed with each exit on a line
 by itself, giving the destination room. For example, you might have:
  
@@ -2645,7 +2713,7 @@ Issue the following commands:
 @dig/teleport Living Room
 [ The room will be dug and you will be moved into it. Note its dbref number ]
 @set here=FLOATING
-[ Suppresses disconnected room warnings ]
+[ Suppresses disconnected room warnings. Skip this line in 4.0 ]
 @desc here=<whatever the room looks like>
 @dig Workroom=Workroom;w;work;south;s,Living Room;lr;living;north;n;out;o
 go workroom
@@ -2739,7 +2807,8 @@ be evaluated as a string.
  
 &4.1.4
 1.50 provides the additional registers wa-wz and xa-xz. These behave
-in a manner identical to va-vz.
+in a manner identical to va-vz. In 4.0, they are ordinary attributes: set
+them with "&wa me=<text>", and read them with [v(wa)], not with %wa.
  
 Percent substitutions should always be used instead of functions,
 where possible. In fact, you should ALWAYS use the percent substitution,
@@ -2767,6 +2836,7 @@ return, %t is a tab character, and %b is a blank space. To show a literal
 newline), and functions like STRLEN() will count it as two.
  
 Finally, there are temporary storage "registers", also numbered 0 through 9.
+(4.0 adds the letters a through z, and names: see 'help SETQ()'.)
 They are set via the function SETQ(), and retrieved via the function R(),
 or through the %q-substitution. The values set via SETQ() are preserved
 through the entire command list associated with a given command. SETQ()
@@ -2839,6 +2909,8 @@ performing the GET_EVAL(); the enactor of a U() is the original enactor.
 You say "#3"
 > @create Test
 Test created as object #1034
+> @set test=commands             [ see section 4.6 for this flag ]
+Set.
 > @va test=Enactor: %# -- Me: %!
 Set.
 > @vb test=$test: @pemit %#=Get_Eval: [get_eval(me/va)]%rU: [u(va)]
@@ -3105,12 +3177,12 @@ Dropped.
 > "Dog, sit
 You say "Dog, sit"
 Dog sits down.
-> "Dog, play dead"
+> "Dog, play dead
 You say "Dog, play dead"
  
 (Continued in 'man 4.4.4'.)
  
-&4.4.5
+&4.4.4
 Dog flops onto the ground.
 > "Dog, roll over
 You say "Dog, roll over"
@@ -3124,19 +3196,20 @@ It is frequently useful to be able to trigger an object without having
 to pick it up, drop it, or have it listen for something. Therefore, MUSH
 provides for "using" objects.
  
-The attributes @use, @ouse, and @ause are associated with the "use"
-command. "use <object>" triggers these three registers (note the absence of
-the @ sign in triggering). An object can only be used if there is something in
-the @ause register. The person who uses the object is shown the message in the
-@use; the other people in the room see the @ouse message. The @ause command
-list is executed. This, in essence, works just like "get" and "drop" - the
-command "use" has simply been added.
+The attributes @use, @ouse, and @ause are associated with the "use" command.
+"use <object>" triggers these three registers (note the absence of the @
+sign in triggering). An object can only be used if there is something in the
+@ause register (in 4.0, one of @use, @ouse and @ause is enough). The person
+who uses the object is shown the message in the @use; the other people in
+the room see the @ouse message. The @ause command list is executed. This, in
+essence, works just like "get" and "drop" - the command "use" has simply
+been added.
  
 (Continued in 'man 4.5.2'.)
  
 &4.5.2
 ========================================
-[ Example 4.4:  Bubbly pie revisited ]
+[ Example 4.5:  Bubbly pie revisited ]
 [ @using the bubbly pie performs an "eating action" and destroy. ]
 > @create Bubbly pie
 Bubbly pie created as object #30216
@@ -3150,12 +3223,12 @@ Bubbly pie has left.
 ========================================
  
 
-Another way to trigger an object is to set its @startup. The commands
-in the @startup attribute are executed whenever the MUSH is restarted.
-This is useful for objects that need to run continuously, such as clocks.
-Objects with a @startup attribute are automatically given the STARTUP flag,
-represented by "z". This flag is simply used for internal accounting and
-does not affect anything else.
+Another way to trigger an object is to set its @startup. The commands in the
+@startup attribute are executed whenever the MUSH is restarted. This is
+useful for objects that need to run continuously, such as clocks. Objects
+with a @startup attribute are automatically given the STARTUP flag,
+represented by "z" (in 4.0, HAS_STARTUP, represented by "="). This flag is
+simply used for internal accounting and does not affect anything else.
  
 &4.6
 4.6   User-defined commands
@@ -3173,6 +3246,11 @@ These commands may be set on any register or non-standard attribute.
 The syntax is:  @<attribute> <object>=$<command>: <action list>
 The command may take arguments by using * or ?, etc., in a format similar to
 that use by @ahear/@listen.
+ 
+In 4.0, unless the MUSH is configured otherwise, the object must also
+have the COMMANDS flag: "@set <object>=commands". Without it, the server
+does not look for $commands on the object, and you get a "Huh?". This is
+true for every example of this manual which defines a $command.
  
 (Continued in 'man 4.6.2'.)
  
@@ -3202,7 +3280,9 @@ always trigger $commands on an object one is carrying or is in the same room.
 [ This object is a tray of food which you can "eat", "drink" and "discard" ]
 > @create Tray of Food
 Tray of Food created as object #482
-> @va food=$eat: @emit %N takes a slice of bread off the try and eats it.
+> @set food=commands
+Set.
+> @va food=$eat: @emit %N takes a slice of bread off the tray and eats it.
 Set.
 > @vb food=$drink: @emit %N takes a cup of water off the tray and drinks it.
 Set.
@@ -3228,7 +3308,8 @@ all possible matches on your location, its contents, yourself, your
 inventory, the zone or parent room of your location, your personal
 zone, and the master room. It will display the name of any objects
 which have commands which could match that string, followed by the
-number of commands matched in brackets.
+number of commands matched in brackets. 4.0 does not have this command.
+"@sweep/commands" shows the objects around you which have $commands.
  
 MudCore provides for similar functionality, via its '+scan' command.
 It checks for matches, starting from a specific object, and lists
@@ -3319,6 +3400,8 @@ arguments (just like LISP arithmetic operators). For example,
 [ An object that performs arithmetic ]
 > @create Abacus
 Abacus created as object #19831
+> @set abacus=commands
+Set.
 > @va abacus=$*+*: @emit The sum of %0 and %1 is [add(%0,%1)].
 Set.
 > @vb abacus=$*-*: @emit The difference of %0 and %1 is [sub(%0,%1)].
@@ -3410,6 +3493,7 @@ Issue the following commands:
  
 @create <FL>'s controller
 [ Then lock it, desc it, etc. ]
+@set controller=commands
  
 (Continued in 'man 4.8.2'.)
  
@@ -3663,6 +3747,7 @@ Enter the following commands:
 @idesc <#wagon>=<description>
 @listen <#wagon>=*
 @create Wagon controller
+@set control=commands
 @lock control=me
 drop control
  
@@ -3849,7 +3934,7 @@ return "pear:green".
 There are two functions related to EXTRACT() and MATCH(), which operate
 on multiple elements of lists. They're called ELEMENTS() and MATCHALL().
 "matchall(list, wildcard)" will return the element numbers of all elements
-of the list which match. "extractall(list of words, list of numbers)"
+of the list which match. "elements(list of words, list of numbers)"
 will return the elements of the list which correspond to the given list
 of numbers. These two functions can thus be combined to locate, and then
 grab, multiple elements of a list.
@@ -3899,7 +3984,8 @@ When you examine something, a locked attribute will have a "+"
 sign next to it. Attributes such as LAST are owned and locked to God;
 mortals may not change them. VISUAL attributes will be marked with "v",
 NO_COMMAND attributes will be marked with "$", and NO_INHERIT attributes
-will be marked with "i".
+will be marked with "i". (In 4.0, "V" and "I". There are also more than
+three flags: see 'help Attribute Flags'.)
  
 (Continued in 'man 6.2.3'.)
  
@@ -4250,8 +4336,8 @@ the first character of the string. The parser's handling of the escape
 character is reliable and consistent; another less reliable character
 which can act as an escape is the percent "%" character.
  
-&6.7
-6.7   Debugging
+&6.6
+6.6   Debugging
 One of the things that is sadly lacking from MUSH is an easy way
 to debug objects. One is often reduced to having an object say registers
 out loud, or setting the object PUPPET.
@@ -4272,9 +4358,9 @@ The VERBOSE flag has been provided for debugging purposes. It
 displays the commands getting executed, which is useful for checking
 evaluation order and the like.
  
-(Continued in 'man 6.7.2'.)
+(Continued in 'man 6.6.2'.)
  
-&6.7.2
+&6.6.2
 In 2.0, it displays all commands executed by the object to the
 object's owner, in the format <object name>] <command>. The output can be
 slightly messy, especially if @switches are involved. When it goes to
@@ -4291,9 +4377,9 @@ form of the arguments to the command.
  
 * * * * *
  
-(Continued in 'man 6.7.3'.)
+(Continued in 'man 6.6.3'.)
  
-&6.7.3
+&6.6.3
 In 1.50, there is a flag called DEBUG. Objects set DEBUG cause their
 owner to be notified of the results every call to the parser that that object
 makes. If used in conjunction with the VERBOSE flag, it can pinpoint
@@ -4314,8 +4400,8 @@ terms of execution order, @dolist simply repeats its command sequence on
 each item in the list, completing the command sequence for each item before
 beginning on the next.
  
-&6.8
-6.8   On the New Programming Style
+&6.7
+6.7   On the New Programming Style
 The power of MUSH has increased dramatically in the past six months.
 Things that used to be difficult or slow are now fairly easy to do, mostly
 through the addition of new commands and functions.
@@ -4327,7 +4413,9 @@ it, via the function ITER() or the  1.50 command @map. These functions
 (The terminology comes from the LISP programming language).
  
 ITER() and @dolist both use the "##" token to signify replacement,
-so it is fairly difficult to easily combine the two.
+so it is fairly difficult to easily combine the two. (In 4.0, use %i0
+instead of "##" within ITER(): it returns the element of the innermost
+ITER(), %i1 the one of the ITER() around it, and so on.)
  
 1.50's @map command maps a function onto a list, placing the
 new list into the MAPLIST attribute on the object executing the @map.
@@ -4336,9 +4424,9 @@ as a command version of the ITER() function provided by both MUSH
 versions. This command, however, is rather redundant and is likely to
 go away in future versions of 1.50; new programs should avoid its use.
  
-(Continued in 'man 6.8.2'.)
+(Continued in 'man 6.7.2'.)
  
-&6.8.2
+&6.7.2
 * * * * *
  
 Among the more useful complex list processing functions are
@@ -4351,9 +4439,9 @@ The SWITCH() function also enables one to do the equivalent of
 @switch on a pattern, but instead of triggering an action, the SWITCH()
 function returns a string.
  
-(Continued in 'man 6.8.3'.)
+(Continued in 'man 6.7.3'.)
  
-&6.8.3
+&6.7.3
 The final major improvement is the U() function in 2.0 (also called
 UFUN() in 1.50. In 1.50, UFUN() also has a close relative, ZFUN()). This
 is a "user-defined function", which generally consists of a bunch of
@@ -4372,12 +4460,12 @@ to generate a word. The object is then @forced to execute the attribute
 named that word, via the V() function.
  
 Concatenation is merely a matter of leaving out things such as square
-brackets [] in the appropriate places. Under 1.50, the STRCAT() function can
+brackets [] in the appropriate places. Under 1.50 or 4.0, STRCAT() can
 also be used to explicitly concatenate strings.
  
-(Continued in 'man 6.8.4'.)
+(Continued in 'man 6.7.4'.)
  
-&6.8.4
+&6.7.4
 A very simple example of "standard" style vs. switchless coding
 follows. Let's suppose we want an object to respond with one of three
 different, randomly selected, messages, when someone types something.
@@ -4397,9 +4485,9 @@ really any more complicated -- there is a "cat" object upon which you
 wish to place a "pet cat" command which will get the cat to respond
 with a random action:
  
-(Continued in 'man 6.8.5'.)
+(Continued in 'man 6.7.5'.)
  
-&6.8.5
+&6.7.5
 Standard style:
  &PET_CAT cat=$pet cat:@switch [rand(3)]=
  
@@ -4411,7 +4499,7 @@ Switchless style:
  &PET_CAT cat=$pet cat:@emit [s(v(PETMSG[rand(3)]))]
  &PETMSG0 cat=The cat purrs when %N pets her.
  &PETMSG1 cat=The kitty blinks at %N.
- &PETMSSG2 cat=The cat arches her back and hisses at %N.
+ &PETMSG2 cat=The cat arches her back and hisses at %N.
  
 
 In this particular example, the "switchless" style is wasteful;
@@ -4420,9 +4508,9 @@ The switchless style is useful when you have a very complex function with
 many possible outcomes, or need to run one huge batch of commands at a time,
 and want to avoid use of multiple @triggers.
  
-(Continued in 'man 6.8.6'.)
+(Continued in 'man 6.7.6'.)
  
-&6.8.6
+&6.7.6
 The switchless style for objects like this, however, does make it
 quite easy to expand upon the basic object. For example, to add more
 responses to the cat, one merey has to change the "rand(3)" to, say,
@@ -4439,9 +4527,9 @@ monster function. This can contribute to server lag. One should thus
 save switchless programming for those objects that really require the
 speed provided by the switchless style.
  
-(Continued in 'man 6.8.7'.)
+(Continued in 'man 6.7.7'.)
  
-&6.8.7
+&6.7.7
 Do note that it is presently trendy to brag that a given program uses
 no @switches (or SWITCH()es, or whatever the unpopular function of the
 week happens to be). One should be careful to always choose the method
@@ -4463,9 +4551,9 @@ The '%' character is most often used for "percent substitutions":
 %N, %r, %va, etc.  When it is not being used for that purpose, though,
 it, too, acts like an escape character.
  
-(Continued in 'man 6.8.8'.)
+(Continued in 'man 6.7.8'.)
  
-&6.8.8
+&6.7.8
 The curly braces {}  are used to group commands. Also, in "weird"
 functions which cause a second pass through the parser (such as ITER())
 the curly braces are used to delimit functions that should not be
@@ -4487,8 +4575,8 @@ For further details on complex programming in this style, as well
 as notes on efficiency and further parser details, consult the final
 sections of this manual.
  
-&6.9
-6.9   Hints and tips
+&6.8
+6.8   Hints and tips
 This is by no means a complete guide to MUSH. The code is constantly
 changing, and new features are constantly being implemented. There are far
 more commands and functions available than can be covered in a manual like
@@ -4566,8 +4654,8 @@ constructs such as FOLD and SETQ.
  
 &7.2
 7.2    Conditional and Loop Constructs
-There is no IF-THEN-ELSE construct in MUSH. Instead, there is
-a command called @switch, which takes the format:
+There is no IF-THEN-ELSE command in MUSH (4.0 has a function, IFELSE()).
+Instead, there is a command called @switch, which takes the format:
  
 @switch <variable>=<condition1>,<action1>,
                    <condition2>,<action2>, ...
@@ -4577,9 +4665,9 @@ This is equivalent to the SWITCH-CASE construct in languages such as C
 and Pascal. Wildcard patterns are allowed in both the variable and the
 conditions, thus making this a fairly powerful construct.
  
-MUSH also lacks an equivalent of the FOR and WHILE constructs.
+MUSH also lacks commands equivalent to the FOR and WHILE constructs.
 Unfortunately, this type of structure is much more difficult to duplicate
-in MUSH. The closest is equivalent is the command @dolist, with syntax
+in MUSH. The closest equivalent is the command @dolist, with syntax
 @dolist <list>=<action>, which performs an action repeatedly, substituting
 an element of <list> for the token '##' within <action>, each time.
 Thus, if you wanted to @create five items named 1, 2, 3, 4, and 5, you
@@ -4633,16 +4721,16 @@ Section IV: Wizard's supplement
  
 8. Owning and seeing everything
   8.1  Special privileges, ROYALTY, and Powers
-  8.2  Attribute ownership - @atrchown and @atrlock
+  8.2  Attribute ownership - @chown and @lock
   8.3  Object ownership - @chown and @chownall
-  8.4  The queue - @ps and @allhalt
+  8.4  The queue - @ps and @halt/all
   8.5  The database - @entrances, @find, @search, and @stats
   8.6  A note about security and privacy
   8.7  The Master Room and command processing
 9. Wiz-specific commands
   9.1  Talking to other wizards: @wizwall and @wizemit
   9.2  Messages: @wall, @listmotd, @motd, and @wizmotd
-  9.3  Locking out players: @login and @rejectmotd
+  9.3  Locking out players: @enable, @disable and @motd/down
   9.4  Dealing with players: @newpassword, @pcreate, @boot, @toad, and @destroy
   9.5  Dumping the database: @dump and @shutdown
  
@@ -4650,9 +4738,9 @@ Section IV: Wizard's supplement
  
 &IV1
 10. Database control
-  10.1 Quota system: limited object creation - @allquota, @quota, and @squota
+  10.1 Quota system: limited object creation - @quota
   10.2 Money control: give and @poor
-  10.3 Consistency checking: @dbck and @purge, @dump/paranoid, @cut, @fixdb
+  10.3 Consistency checking: @dbck, @cut, @fixdb
 11. Zones
   11.1 Object zones
   11.2 Parent room zones
@@ -4669,12 +4757,12 @@ Section IV: Wizard's supplement
 &IV2
 This section was written with the 1.50 wizard in mind. If something is
 mentioned that doesn't exist in 2.0, and you're only interested in 2.0,
-ignore it.  If you're going to play with the 2.0 wizard commands that
-aren't covered in this section, you probably know what you're doing and
-therefore don't really need those commands covered in this manual anyway.
-All wizards, however, will probably find something useful in section 12,
-which provides general rules for wizarding. Mortals may find it interesting
-reading.
+ignore it; the command of TinyMUSH 4.0 is given next to it.  If you're going
+to play with the 2.0 wizard commands that aren't covered in this section,
+you probably know what you're doing and therefore don't really need those
+commands covered in this manual anyway. All wizards, however, will probably
+find something useful in section 12, which provides general rules for
+wizarding. Mortals may find it interesting reading.
  
 &8
 8.  Owning and seeing everything
@@ -4721,7 +4809,7 @@ Pern version 1.14 introduced a ROYALTY flag (which can optionally be
 turned off at compile-time). This flag is settable by wizards. Objects
 ROYALTY can examine and teleport like wizards, but have no other wizard
 powers; all of the statements about wizards above also apply to ROYALTY.
-This flag does not exist in 2.0.
+This flag does not exist in 2.0, but it does in 4.0.
  
 (Continued in 'man 8.1.3'.)
  
@@ -4742,8 +4830,11 @@ powers has all the abilities of a ROYALTY, and more, except for the
 @rwall command.  Therefore, prudence should be exercised in granting
 special powers.
  
+TinyMUSH has powers too, set with "@power <object>=<power>". Their names
+differ: "@list powers" gives them, and 'wizhelp' explains them.
+ 
 &8.2
-8.2     Attribute ownership - @atrchown and @atrlock
+8.2     Attribute ownership - @chown and @lock
 Attributes may be owned independently of objects. An unlocked
 attribute can be changed by the owner of the object. A locked attribute
 may only be changed by the owner of that attribute. Locked and unlocked
@@ -4779,9 +4870,9 @@ difficult to reverse, especially if the recipient owns a lot of objects
 himself.
  
 &8.4
-8.4     The queue - @ps and @allhalt
-Wizards can use @ps all to see the contents of the entire queue, or
-@ps *<player> to see the queue for one specific player.
+8.4     The queue - @ps and @halt/all
+Wizards can use @ps all (in 2.0, @ps/all) to see the contents of the entire
+queue, or @ps *<player> to see the queue for one specific player.
  
 When the queue is very full, or a machine is looping so badly or
 triggering so many objects that simply halting it is not feasible, the
@@ -4804,7 +4895,8 @@ wizard, printing out all the objects he owns. @search with any arguments,
 however, looks through the entire database, not just the wizard's objects.
 If you are looking for something, always try to do a @search instead of a
 @find, especially if you are on a 2.0 MUSH. @search which is restricted
-to a player is _considerably_ faster than @find.
+to a player is _considerably_ faster than @find. (The configuration that
+comes with 4.0 disables @find.)
  
 &8.6
 8.6      A note about security and privacy. DARK.
@@ -4837,7 +4929,8 @@ Occasionally, one tends to act before thinking, but a wizard should try to
 act with courtesy.
  
 Also, remember that in 2.0, wizards who exceed the idle time normally
-granted to mortals before an inactivity-timeout boot are set DARK.
+granted to mortals before an inactivity-timeout boot are set DARK (in 4.0,
+only if the idle_wiz_dark parameter is on).
 Wizards are also booted for inactivity, but can set their @timeout
 attribute to an arbitrarily high value; they will not be booted until
 that @timeout has expired. Wizards who are DARK from inactivity have a
@@ -4873,6 +4966,7 @@ The 2.0 evaluation order:
 - Exits in the current room.
 - Exits in the master room
 - Internal commands.
+- Enter and leave aliases (4.0).
  
 (Continued in 'man 8.7.2'.)
  
@@ -4883,7 +4977,9 @@ The 2.0 evaluation order:
    - Your location (the room itself)
    - You (optionally)
 - $-commands in the ZONE chain of the player's location
+- Exits and $-commands of the zone of the player's location (4.0)
 - $-commands in the ZONE chain of the player himself
+- $-commands on the zone of the player himself (4.0)
 - $-commands in the following places, all checked in parallel:
    - Objects in the master room.
    - The master room itself.
@@ -5003,9 +5099,9 @@ should then log in and change his password to something else that the wizard
 doesn't know. Never @newpassword a player without his knowledge, unless
 it's an emergency.
  
-@pcreate is a command which only works if the MUSH is compiled under
-registration. @preate <player>=<password>  creates a player with the name and
-password. You may not create two players with the same name.
+@pcreate is a command which, in 1.50, only works if the MUSH is compiled
+under registration. @pcreate <player>=<password>  creates a player with the
+name and password. You may not create two players with the same name.
  
 * * * * *
  
@@ -5020,7 +5116,7 @@ page them with a warning five minutes before doing the @boot.
 @boot has another use -- killing off sessions of players who
 are unable to disconnect, due to network problems. Generally, in this
 case it is best to use "@boot/port", which allows you to boot a specific
-question. In 1.50, the wizard WHO shows descriptor numbers; in 2.0, you
+connection. In 1.50, the wizard WHO shows descriptor numbers; in 2.0, you
 must use the SESSION command to get the descriptor number of a connection.
 "@boot/port <descriptor number>" then closes that specific connection.
 Players will often request to have "frozen", dead, connections @booted.
@@ -5049,7 +5145,8 @@ Be careful with @destroy #<dbref>. There is no check to see who the
 object belongs to or what it is - be _very_ certain that you have the right
 object number, or you may end up irretrievably blowing up an object which
 represents hours of programming. There is no way to retrieve @destroyed
-objects other than rooms (which may be set !GOING). 1.50 prevents this
+objects other than rooms (which may be set !GOING; in 4.0, this saves any
+object, as long as it has not been recycled yet). 1.50 prevents this
 somewhat by forcing wizards to use @nuke to destroy objects which do not
 belong to them; please don't use @nuke as your standard command for
 destruction, or you'll defeat the purpose of this safeguard!
@@ -5067,7 +5164,7 @@ writes, and other assorted undesired effects.
  
 In 2.0, you don't generally need to worry about doing dumps, as the
 disk database is saved fairly often and loss from crashes tends to be
-minimal.
+minimal. For a copy to keep elsewhere, 4.0 has the @backup command.
  
 The command "@shutdown" shuts down the MUSH. It first does a @dump,
 gives all connected players the name of the wizard who did the
@@ -5084,7 +5181,7 @@ damage will be permanent. In such a dire situation, you have two options:
 find the God (or other person with direct access to the MUSH account) and
 have him "kill -9" the process, or do a "@shutdown/abort". This will cause
 the MUSH to dump core and die, allowing for the damage to be assessed later
-by someone skliled with a debugger.
+by someone skilled with a debugger.
  
 & 10
 10.      Database control
@@ -5101,6 +5198,11 @@ objects the player owns and his remaining quota, and then sets his quota to
 <limit> minus the current number of objects he owns. If the limit is 0, then
 @squota works identically to @quota.
  
+In 2.0, there is only @quota, with switches: "@quota/set <player>=<limit>"
+sets the quota of a player, "@quota/all" shows the quotas of everybody,
+and "@quota/all <limit>" sets them. The limit is the total: the server
+subtracts the objects which are already owned.
+ 
 & 10.2
 10.2     Money control
 Wizards have unlimited money, and can freely give out money to
@@ -5116,7 +5218,8 @@ The commands @purge and @dbck will probably not be used by most
 wizards. They check the database for corruption: @purge checks the destroyed
 object list and makes sure that all the objects on that list are really
 there; @dbck forces the database to run an internal cleanup and consistency
-check every ten minutes. @dbck automatically executes @purge.
+check every ten minutes. @dbck automatically executes @purge. (In 4.0,
+there is no @purge: @dbck does everything.)
  
 In 1.50, if, for some reason, your database is corrupted but the
 game is still up (usually through a bug in the internal compression routines),
@@ -5147,8 +5250,20 @@ or crash the server.
 & 11
 11.      Zones
  
-This section only applies to PennMUSH 1.50.  Please see a later section
-of this manual for a description of Zones in TinyMUSH 2.2.
+This section was written for PennMUSH 1.50.  Please see a later section
+of this manual ('man 13.4') for a description of Zones in TinyMUSH 2.2.
+ 
+TinyMUSH 4.0 has both kinds of zones. Zone objects and parent rooms work
+mostly as described here, with these differences:
+ 
+ - It is the control lock of the ZMO which counts ("@lock/control"), not
+   its enter lock.
+ - It only gives control over the objects set CONTROL_OK.
+ - There is no @zemit and no @chzoneall.
+ - The ZONE flag does not make a ZoneMaster of a player (11.3): it is the
+   flag described in 13.4.
+ 
+See 'help Zone Objects' and 'help Zone Control'.
  
 & 11.1
 11.1     Object zones
@@ -5370,7 +5485,8 @@ a player who owns stuff; that is a decision for God to make. Just do a
 & 12.3
 12.3       When to use wiz commands
  
-@allhalt:  This is an emergency-only command. It will halt all commands on
+@allhalt:  (In 2.0, this is @halt/all.)
+           This is an emergency-only command. It will halt all commands on
            all objects, and clears out the wait queue. If there are any
            objects which need to run continuously, this command should be
            used as a last resort. Try to be considerate and retrigger objects
@@ -5386,7 +5502,7 @@ a player who owns stuff; that is a decision for God to make. Just do a
            All GOING objects get recycled. Unless you know what you're
            doing, there's no real point to doing one.
 @purge:    This checks the destroyed object list for corruption. It's
-           normally done as part of a @dbck.
+           normally done as part of a @dbck. 4.0 does not have it.
  
 (Continued in 'man 12.3.1'.)
  
@@ -5396,7 +5512,8 @@ a player who owns stuff; that is a decision for God to make. Just do a
            it will probably cause quite a bit of lag. Otherwise, @wizwall
            that you're doing a dump, so the other wizards know not to do
            one right after you do.
-@login:    You can turn MUSH logins on and off with this command. Unless
+@login:    (In 2.0, these are "@enable logins" and "@disable logins".)
+           You can turn MUSH logins on and off with this command. Unless
            you've got some kind of emergency which necessitates locking out
            all players, don't use this. More importantly, don't forget to
            turn logins back on after the emergency is over.
@@ -5583,8 +5700,8 @@ on the total number of queue cycles needed to execute a complex program.
  
 The switchless style relies very heavily on string concatenation.
 This can be accomplished by using the square brackets to force immediate
-evaluation of the expression within the brackets. 1.50 also provides the
-STRCAT() function, which explicitly concatenates strings.
+evaluation of the expression within the brackets. 1.50 and 4.0 also provide
+the STRCAT() function, which explicitly concatenates strings.
  
 * * * * *
  
@@ -5606,7 +5723,7 @@ The switchless style method would be:
  &DO_PET_CAT cat=$pet cat: @emit [s(v(PETMSG[rand(3)]))]
  &PETMSG0 cat=The cat purrs when %N pets her.
  &PETMSG1 cat=The kitty blinks at %N.
- &PETMSSG2 cat=The cat arches her back and hisses at %N.
+ &PETMSG2 cat=The cat arches her back and hisses at %N.
  
 The brackets around the 'rand(3)' forces that evaluation to be done
 immediately; the result is then concatenated with PETMSG. Thus, if
@@ -5667,7 +5784,7 @@ then figures out how to parse the rest of the string you typed. Most
 of the time, arguments are run directly through the parser and the
 results handed to the command handler. There are several major exceptions
 to this. The most notable of these are @switch and @dolist. In @switch,
-he first argument (the variable to switch on) is evaluated; the comma-
+the first argument (the variable to switch on) is evaluated; the comma-
 separated arguments are not. @switch evaluates these arguments as needed.
 For the @dolist command, the first argument (the list to use) is evaluated
 immediately. Then, a find-and-replace is done on the second argument,
@@ -5759,7 +5876,8 @@ ITER() generates the list "1, 10, 83, 4," but this is NOT equivalent
 to "MAX(1, 10, 83, 4, 25)"; the erroneous use of ITER() instead causes
 MAX() to look for the maximum of "1, 10, 83, 4," (which turns into "1")
 and "25". There are several ways of getting around this; see the
-discussions on ITER() and FOLD() for examples.
+discussions on ITER() and FOLD() for examples. (4.0 also has LMAX(),
+LMIN(), LADD() and others, which take a list.)
  
 * * * * *
  
@@ -5792,14 +5910,18 @@ numbers be "more random", you may want to try a method such as using
 a very large value of N, and then using a MOD() call to bring it into
 the appropriate range. For example, to generate a number from 0 to 9,
 one can use "rand(10)"; however, one will get a better random distribution
-via "mod(rand(1000),10)".
+via "mod(rand(1000),10)". (This is no longer true in 4.0: its random
+numbers come from the operating system, and "rand(10)" is as good as it
+gets.)
  
 & 13.4
 13.4    Zones in TinyMUSH 2.2
  
 Zones in TinyMUSH 2.2 are somewhat different from PennMUSH 1.50 Zones,
 and therefore deserve a separate explanation. This section only applies
-if Zones are permitted by the MUSH's configuration.
+if Zones are permitted by the MUSH's configuration (in 4.0, by the
+parameter local_master_rooms). 4.0 also has the zones made with @chzone:
+see 'man 11'.
  
 If you are standing in a room, type a command which is not matched by
 an exit, or locally, or internally, and the parent of your current
@@ -5975,12 +6097,12 @@ In this example, %0 is "Test string", and %1 is "Neat". Note that
 those values are only true within TEST, though. For example, values
 passed by @trigger are unchanged:
  
-> &TEST me=%0 has [words(%0)] words.
+> &TEST me=%0 has [words(%0)] words
 > &ACT me=say %0 %1 %2 - [u(TEST,%1)] - %0
-> @trigger me/act={a 1}, {b 2 3}, {c 4 5 6}
-You say, "a 1 b 2 3 c 4 5 6 - b 2 3 has 3 words - a 1
+> @trigger me/act=a 1, b 2 3, c 4 5 6
+You say, "a 1 b 2 3 c 4 5 6 - b 2 3 has 3 words - a 1"
  
->From the @trigger, %0 is "a 1", %1 is "b 2 3", and %2 is "c 4 5 6".
+From the @trigger, %0 is "a 1", %1 is "b 2 3", and %2 is "c 4 5 6".
 In the TEST evaluation, %0 is "b 2 3", since that was the parameter
 passed to it. But when we return to evaluating the output of the
 @trigger, %0 is still "a 1"; the value of %0 in the U() evaluation
@@ -6077,7 +6199,7 @@ example of this is HASATTRIB - the determination of whether or not
 an attribute exists on a certain object. If the attribute exists,
 it evaluates to 1; if not, it evaluates to 0. The code for this is
 simple:  &HASATTRIB_FN object=[switch(get(%0/%1),,0,1)]
-It is then called via [u(HASATTRIB,object,attribute)]. If the
+It is then called via [u(HASATTRIB_FN,object,attribute)]. If the
 GET() returns nothing, then there's no such attribute, and the
 evaluation is 0. Otherwise, it's 1.
  
@@ -6357,11 +6479,12 @@ do not get truncated. Both of these functions take an optional third
 argument, which specifies the fill character to use; if no third
 argument is given, a space is used. Thus, if you want to %0 to start
 at column 1, %1 to start at column 20, and %2 to start at column 45,
-the expression "[ljust(%0,19)][ljust(%1,24)]%2" will work.
+the expression "[ljust(%0,19)][ljust(%1,24)]%2" will work. (4.0 also has
+functions for whole columns: see 'help COLUMNS()' and 'help TABLE()'.)
  
 (Continued in 'man 14.3.1'.)
  
-& 14.3.2
+& 14.3.1
 * * * * *
  
 In old versions of 2.0, a slightly clumsier method must be used. The SPACE()
@@ -6383,9 +6506,9 @@ can be avoided by defining RJUST and LJUST as U() functions:
 The extra overhead of invoking another U() function generally is less
 than that of computing a large function evaluation.
  
-(Continued in 'man 14.3.3'.)
+(Continued in 'man 14.3.2'.)
  
-& 14.3.3
+& 14.3.2
 Related to the SPACE() function is the REPEAT() function,
 which repeats an arbitrary string a given number of times. The
 strings are concatenated with each other, without spaces separating
@@ -6404,9 +6527,9 @@ of output into fields.
 One common formatting task is the formatting of poses, says, and the like,
 for arbitrary commands. Suppose, for example, that you have a chat system,
 which takes a command of the format, "$chat *". You want the following:
-(Continued in 'man 14.3.4'.)
+(Continued in 'man 14.3.3'.)
  
-& 14.3.4
+& 14.3.3
 chat Hi!          ==>  Fire says "Hi!"
 chat :waves.      ==>  Fire waves.
 chat ;'s idling.  ==>  Fire's idling.
@@ -6463,7 +6586,7 @@ of a list for which a certain expression is true. For example, the
 construction "[iter(v(list),switch(u(FILTER_FN,##),1,##,))]" is quite
 common. It means "return all those elements of the list contained in
 the attribute LIST, for which FILTER_FN evaluates to 1."
-Because this construction is very frequently used, 1.50 provides a
+Because this construction is very frequently used, MUSH provides a
 more efficient short form, via the FILTER() function. The first
 argument to FILTER() is an attribute or object/attribute pair (just
 like U()'s first argument), and the second argument is a list. FILTER()
@@ -6509,7 +6632,7 @@ result.
  
 This technique works, in general, for converting any space-separated
 list to a comma-separated list to be passed to a function which requires
-comma-separated arguments.
+comma-separated arguments. (For this example, 4.0 has LMAX().)
  
 & 14.5
 14.5    Recursion
@@ -6583,7 +6706,8 @@ REST() function.
 This is considerably faster than the "pure" recursive method, and has
 the additional advantage of not running us up against the function
 recursion limit. Under a normal recursion limit, our first try at
-writing the factorial function fails when n is greater than 9; using
+writing the factorial function fails when n is greater than 9 (the limits
+of 4.0 are higher, but they exist: see "@list params"); using
 FOLD(), we don't hit the recursion limit at all, since the nesting
 is never more than 3 functions deep (1 is the U() call to FACTORIAL_FN,
 2 is the call to FOLD(), and 3 is the call to MUL()).
@@ -6677,7 +6801,7 @@ one can find the maximum of the numbers in it using this code:
  
 (Continued in 'man 14.5.8'.)
  
-& 14.5.9
+& 14.5.8
 Recursion is a very natural technique for generating output
 which follows a clearly defined pattern. Unfortunately, due to the
 function recursion and invocation limits, it is frequently not a
@@ -6737,6 +6861,7 @@ into a U().
 One alternative to using U() parameters to avoid evaluating an
 expression twice is the SETQ()/R() function combination. There are ten
 "registers", 0 through 9, which can be used for temporary storage.
+(4.0 adds the letters a through z, and names.)
 The registers are local to a command list -- that is, they persist
 through more than one queue cycle, within the direct chain of
 evaluation, as triggered by a $command, attribute/oattribute/attribute,
@@ -6750,16 +6875,15 @@ to this function.
 (Continued in 'man 15.1.3'.)
  
 & 15.1.3
-The order of parser evaluation definitely makes a difference
-when using SETQ(). It is advisable to put all SETQ() functions at
-the beginning of any function evaluation; expressions are evaluated
-left to right, outside to inside, and you can check whether or not
-values are being set in the order you think they are via use of the
-DEBUG flag, but for clarity, SETQ() expressions should be placed
-at the beginning of the string. Also, you should make sure that
-nested U() functions don't attempt to use the same registers; remember
-that registers are local to a command evaluation, _not_ to a function
-evaluation.
+The order of parser evaluation definitely makes a difference when using
+SETQ(). It is advisable to put all SETQ() functions at the beginning of any
+function evaluation; expressions are evaluated left to right, outside to
+inside, and you can check whether or not values are being set in the order
+you think they are via use of the DEBUG flag (TRACE in 2.0), but for
+clarity, SETQ() expressions should be placed at the beginning of the string.
+Also, you should make sure that nested U() functions don't attempt to use
+the same registers; remember that registers are local to a command
+evaluation, _not_ to a function evaluation.
  
 If you need to have nested U() functions that re-use registers (for
 example, you have some extremely complex computations that require
@@ -6883,9 +7007,9 @@ command (rather than referring to a queue cycle as one iteration of
 the loop given above, since that's a purely internal measure). Every
 command that an object gives is put on the end of the queue.
  
-(Continued in 'man 15.2.3'.)
+(Continued in 'man 15.2.2'.)
  
-& 15.2.3
+& 15.2.2
 * * * * *
  
 Certain commands "nest" other commands. For example, the @switch command
@@ -6905,9 +7029,9 @@ However, nested action lists are considered part of command they are
 part of, and are not queued up until that command is executed. For
 example: "@emit 0; @switch %0=foo, {@emit yes; @emit YES},
 {@emit no; @emit NO}; @emit 1" is queued as the following:
-(Continued in 'man 15.2.4'.)
+(Continued in 'man 15.2.3'.)
  
-& 15.2.4
+& 15.2.3
 @emit 0
 @switch %0=foo, {@emit yes; @emit YES}, {@emit no; @emit NO}
 @emit 1
@@ -6927,9 +7051,9 @@ comes after the @switch.
 This behavior also applies to @dolist, @force, @wait, @trigger,
 and all other commands which execute other commands. This can be acutely
 obvious when you have a construction like:
-(Continued in 'man 15.2.5'.)
+(Continued in 'man 15.2.4'.)
  
-& 15.2.5
+& 15.2.4
 @emit Begin; @dolist a b c=@emit ##; @emit End
  
 This produces:
@@ -6944,6 +7068,11 @@ That behavior is extremely important when you have commands which must
 execute only _after_ all commands in a @dolist has finished executing;
 in that type of case, a @wait, either timed or semaphore, is usually
 the best solution.
+ 
+4.0 has another one: the switch "/now". With "@dolist/now", "@switch/now"
+or "@trigger/now", the actions are executed at once, before the next
+command of the list, and not put at the end of the queue. The example
+above, with "@dolist/now", produces Begin, a, b, c, End.
  
 & 15.3
 15.3    Pipelining
@@ -7076,9 +7205,9 @@ style is best when it eliminates large numbers of nested @switch's;
 other uses, especially those involving recursion, should be carefully
 considered before being used.
  
-(Continued in 'man 15.3.3'.)
+(Continued in 'man 15.4.4'.)
  
-& 15.3.3
+& 15.4.4
 ----------
  
 That's the end of this manual; I hope it's been helpful. Please remember
@@ -7495,3 +7624,6 @@ are always appreciated.
  
         -- Lydia Leong (lwl@godlike.com)
            May 22nd, 1995
+ 
+[ Added in 2026: this copy was corrected for TinyMUSH 4.0 by the TinyMUSH
+  project, with the permission of the author. See 'man edition'. ]

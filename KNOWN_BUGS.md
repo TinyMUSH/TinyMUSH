@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1381.
+Last review: December 29, 2026, for v4.0.0.1384.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1384
+- **The MUSH Manual is corrected for TinyMUSH 4.0** (`man`). The manual of Lydia Leong (Amberyl) is from 1995. With her permission, it now says what to use when a command does not exist here, its examples work, and its links go to the right pages. `man edition` says what was changed.
+- Two links of the help lead to the right pages: `help regexp syntax8` and `help 3.0 upgrade mux6`.
 
 ### v4.0.0.1381
 - `edit()` and `@edit` find a text written with a color such as `%xr`. They only found those written with `ansi()`.

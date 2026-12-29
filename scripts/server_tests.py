@@ -7008,6 +7008,39 @@ def test_suggestions(new_server, checks):
     server.stop()
 
 
+def test_help_pages(new_server, checks):
+    """The pages of the help files: no title twice, each continued page exists and comes next, and the game shows them."""
+    pages = {}
+
+    for name in ("help", "wizhelp", "mushman"):
+        with open(os.path.join(SCRIPTS, "..", "src", "docs", name + ".txt"), encoding="latin-1") as file:
+            parts = re.split(r"(?m)^& *", file.read())[1:]
+
+        titles = [part.split("\n", 1)[0].strip().lower() for part in parts]
+        pages[name] = titles
+        twice = sorted({title for title in titles if titles.count(title) > 1})
+        checks.check(f"{name}: no title twice", not twice, str(twice))
+        links = [(title, link.lower(), following) for title, part, following in zip(titles, parts, titles[1:] + [""])
+                 for link in re.findall(r"[Cc]ontinued in '(?:wizhelp|help|man) ([^']+)'", part)]
+        wrong = [link for link in links if link[1] not in titles]
+        checks.check(f"{name}: the continued pages exist", len(links) > 10 and not wrong, f"{len(links)} {wrong[:5]}")
+
+        # In the manual, the pages are read in their order
+        if name == "mushman":
+            wrong = [link for link in links if link[1] != link[2] and link[0] != "i"]
+            checks.check("mushman: the continued page comes next", not wrong, str(wrong[:5]))
+
+    server = new_server("helppages", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+    wrong = [title for title in pages["mushman"] if "No entry for" in client.run("man " + title)]
+    checks.check("the game shows all the pages of the manual", len(pages["mushman"]) > 300 and not wrong, str(wrong[:5]))
+    checks.check("the edition of the manual", "Lydia Leong" in client.run("man edition") and "man edition" in client.run("man help"))
+    client.close()
+    server.stop()
+
+
 def test_colored_edit(new_server, checks):
     """edit() with colors in the text to find, however the color is written."""
     server = new_server("colorededit")
@@ -14032,6 +14065,7 @@ TESTS = {
     "commandmemory": test_command_memory,
     "emptycalls": test_empty_calls,
     "suggestions": test_suggestions,
+    "helppages": test_help_pages,
     "colorededit": test_colored_edit,
     "changedtexts": test_changed_texts,
     "inheritlock": test_inherit_lock,
