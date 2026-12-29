@@ -4,6 +4,9 @@
  * @brief netmush-api: the public API, by WebSocket, for programs and web pages
  * @version 4.0
  *
+ * It also gives a web page, which is a client for the players: see the directory client. This page is in
+ * the program, which reads no file.
+ *
  * It carries JSON texts between a client and net_api.c, and does not read them: one message of
  * WebSocket is one line for the game. See docs/API.md. The protocols are those of RFC 9112 (HTTP) and
  * RFC 6455 (WebSocket). tls.c encrypts, if the game has a certificate.
@@ -17,6 +20,7 @@
 #include "connection.h"
 #include "messages.h"
 #include "tls.h"
+#include "api_client.h" /* Made by client.cmake, with the files of the directory client */
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -359,17 +363,63 @@ static void read_frames(CLIENT *c, STATE *s, const char *data, size_t size)
  * Request of HTTP that starts the connection
  */
 
-/** @brief Refuse a request, and close the connection */
-static void refuse(CLIENT *c, const char *status, const char *headers, const char *text)
+/** @brief Answer a request, and close the connection */
+static void answer_with(CLIENT *c, const char *status, const char *type, const char *headers, const char *content, size_t size)
 {
-	char answer[512];
-	int size = snprintf(answer, sizeof(answer),
-						"HTTP/1.1 %s\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: %zu\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n%s\r\n%s", status,
-						strlen(text), headers, text);
+	char start[1024];
+	int length = snprintf(start, sizeof(start),
+						  "HTTP/1.1 %s\r\nContent-Type: %s; charset=utf-8\r\nContent-Length: %zu\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n%s\r\n", status, type, size,
+						  headers);
 
-	send_client(c, answer, (size_t)size);
+	send_client(c, start, (size_t)length);
+	send_client(c, content, size);
 	((STATE *)c->state)->ended = true;
 	end_client(c);
+}
+
+/** @brief Refuse a request */
+static void refuse(CLIENT *c, const char *status, const char *headers, const char *text)
+{
+	answer_with(c, status, "text/plain", headers, text, strlen(text));
+}
+
+/** Only what this program gives can run in the page, and only this program gets what it sends. No other site can show it in a frame */
+#define PAGE_HEADERS                                                                                                                                        \
+	"Cache-Control: no-cache\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\n"                                                                    \
+	"Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; " \
+	"frame-ancestors 'none'\r\n"
+
+/** @brief Give a file of the web client. A web server in front of us can add directories to its name */
+static void send_page(CLIENT *c, const char *path)
+{
+	static const struct
+	{
+		const char *name;
+		const char *type;
+		const unsigned char *content;
+		size_t size;
+	} files[] = {
+		{"", "text/html", index_html, sizeof(index_html)},
+		{"client.css", "text/css", client_css, sizeof(client_css)},
+		{"client.js", "text/javascript", client_js, sizeof(client_js)},
+	};
+	size_t length = strcspn(path, " ?"), start = length;
+
+	while (start && path[start - 1] != '/')
+	{
+		start--;
+	}
+
+	for (size_t i = 0; start && i < sizeof(files) / sizeof(files[0]); i++)
+	{
+		if (length - start == strlen(files[i].name) && !strncmp(path + start, files[i].name, length - start))
+		{
+			answer_with(c, "200 OK", files[i].type, PAGE_HEADERS, (const char *)files[i].content, files[i].size);
+			return;
+		}
+	}
+
+	refuse(c, "404 Not Found", "", "There is nothing here.\n");
 }
 
 /** @brief Value of a header: the last one with this name, without its spaces, or NULL. Changes nothing */
@@ -494,6 +544,10 @@ static void use_request(CLIENT *c, STATE *s)
 	else if (strncmp(lines, "GET ", 4))
 	{
 		refuse(c, "405 Method Not Allowed", "Allow: GET\r\n", "This port is for WebSocket.\n");
+	}
+	else if (!upgrade)
+	{
+		send_page(c, lines + 4);
 	}
 	else if (!list_has(upgrade, "websocket") || !list_has(connection, "upgrade"))
 	{

@@ -371,22 +371,25 @@ static void run_client_data(DESC *d, const char *data)
  *
  * What is not valid is ignored. The clients tell what they can do as soon as they are connected: keep it until
  * the login. After it, each one counts as a command in the quota of the connection.
+ *
+ * @return false if they are not valid, or too many
  */
-void read_client_data(DESC *d, const char *data)
+bool read_client_data(DESC *d, const char *data)
 {
 	const char *json = data + strspn(data, DATA_NAME_CHARACTERS);
 	char *plain = NULL;
+	bool used = false;
 
 	if (json == data || json - data >= SBUF_SIZE || (*json && *json != ' ') || strchr(data, 0x7F) || !utf8_is_valid(data))
 	{
-		return;
+		return false;
 	}
 
 	json += strspn(json, " ");
 
 	if (*json && !json_is_valid(json))
 	{
-		return;
+		return false;
 	}
 
 	/* A game in the legacy mode has no such characters, and the others only take those that a player can type */
@@ -398,7 +401,7 @@ void read_client_data(DESC *d, const char *data)
 	if (strlen(data) >= LBUF_SIZE)
 	{
 		XFREE(plain);
-		return;
+		return false;
 	}
 
 	if (d->flags & DS_CONNECTED)
@@ -406,6 +409,7 @@ void read_client_data(DESC *d, const char *data)
 		if (d->quota > 0)
 		{
 			d->quota--;
+			used = true;
 			run_client_data(d, data);
 		}
 	}
@@ -415,9 +419,11 @@ void read_client_data(DESC *d, const char *data)
 
 		d->client_data = XASPRINTF("d->client_data", "%s%s\n", before ? before : "", data);
 		XFREE(before);
+		used = true;
 	}
 
 	XFREE(plain);
+	return used;
 }
 
 static void announce_connect(dbref player, DESC *d, const char *reason)

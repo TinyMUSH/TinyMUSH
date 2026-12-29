@@ -111,8 +111,8 @@ typedef struct
 	char *start;
 } SLAVE_SESSION;
 
-/** @brief Keep the name of a client and what it can do. The softcode reads it: refuse a name that the slave must not send */
-static void set_terminal(DESC *d, int colors, const char *name)
+/** @brief Keep the name of a client and what it can do. The softcode reads it: refuse a name with other characters */
+void set_terminal(DESC *d, int colors, const char *name)
 {
 	size_t size = strlen(name);
 
@@ -127,7 +127,7 @@ static void set_terminal(DESC *d, int colors, const char *name)
 }
 
 /** @brief Send data to a client that accepts them (GMCP): a name, then a space and a JSON text, or nothing */
-void send_client_data(DESC *d, const char *data)
+static void slave_data(DESC *d, const char *data)
 {
 	enum
 	{
@@ -391,6 +391,7 @@ static void slave_closed(DESC *d, int reason __attribute__((unused)))
 
 #define SLAVE_FUNCTIONS                                                                                                                       \
 	.input = slave_input, .output = slave_output, .closed = slave_closed, .prompt = slave_prompt, .charset = slave_charset, .hide = slave_hide, \
+	.data = slave_data,                                                                                                                         \
 	.terminal = true
 
 static const SESSION_HANDLER telnet_handler = {.name = "Telnet", SLAVE_FUNCTIONS};
@@ -1063,6 +1064,7 @@ void slaves_start(void)
 	open_port(&slaves[TLS_SLAVE], mushconf.tls_port, false, "OpenSSL");
 
 	/* Without encryption, the passwords must not go through a network */
+	api_network_handler.encrypted = *mushconf.tls_certificate ? "ssl" : NULL;
 	open_port(&slaves[API_SLAVE], mushconf.api_port, !*mushconf.tls_certificate, "OpenSSL");
 
 	for (SLAVE_PROCESS *p = slaves; p < slaves + slave_count; p++)

@@ -1889,7 +1889,8 @@ Example:
  
   Many clients can exchange data with a game, apart from the text that the
   player sees: to draw a map, bars of health, or a list of the players. This
-  protocol is GMCP, and works with Telnet, with or without TLS.
+  protocol is GMCP, and works with Telnet, with or without TLS. The clients of the
+  public API have the same.
  
   Each message has a name, such as Room.Info, and often a value in JSON.
  

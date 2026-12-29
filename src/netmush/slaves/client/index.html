@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark light">
+<title>TinyMUSH</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="client.css">
+<script src="client.js" defer></script>
+</head>
+<body>
+<header>
+  <h1 id="game">TinyMUSH</h1>
+  <p id="status" role="status">Connecting…</p>
+  <button type="button" id="open-settings">Settings</button>
+</header>
+
+<main id="output" role="log" aria-label="Text of the game" tabindex="0"></main>
+<button type="button" id="below" hidden>New text below</button>
+
+<form id="login" hidden>
+  <div class="fields">
+    <label>Name <input id="name" name="username" autocomplete="username" autocapitalize="words" spellcheck="false" maxlength="60" required></label>
+    <label>Password <input id="password" name="password" type="password" autocomplete="current-password" required></label>
+    <label id="again-label" hidden>Password again <input id="again" type="password" autocomplete="new-password"></label>
+  </div>
+  <label id="new-label" class="choice" hidden><input id="new" type="checkbox"> Create a new character</label>
+  <div class="actions">
+    <button type="submit" id="connect">Connect</button>
+    <button type="button" id="guest" hidden>Enter as a guest</button>
+  </div>
+  <p id="login-error" role="alert"></p>
+</form>
+
+<form id="typing" hidden>
+  <label for="line" class="hidden-label">Command</label>
+  <textarea id="line" rows="1" autocapitalize="off" autocomplete="off" autocorrect="off" enterkeyhint="send"></textarea>
+  <button type="submit">Send</button>
+</form>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <form method="dialog">
+    <h2 id="settings-title">Settings</h2>
+    <label>Size of the text <input id="size" type="range" min="11" max="26" step="1"></label>
+    <label>Colors
+      <select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select>
+    </label>
+    <label class="choice"><input id="echo" type="checkbox"> Show what I type</label>
+    <label class="choice"><input id="reader" type="checkbox"> I use a screen reader</label>
+    <button type="submit">Close</button>
+  </form>
+</dialog>
+<noscript><p>This page needs JavaScript. The game also accepts Telnet and MUD clients.</p></noscript>
+</body>
+</html>

@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1328.
+Updated on December 29, 2026, after v4.0.0.1333.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -750,9 +750,14 @@ Each part leaves a game that works.
 1. **The separation** (done): the operations in the server, the module `agent` for the local socket. The tests of before pass with `module api`
 2. **WebSocket** (done): `netmush-api`, `api_port`, TLS, limits, and the same tests through it. [docs/API.md](../../docs/API.md) describes it
    - The slave tells the game that a client is there only once WebSocket is accepted. A page or a robot takes no place in the game
-   - The header `Origin` is not checked: there is no cookie to protect. To see again with the page of part 4
-3. **What a client for players needs**: login screen, creation of a character, guests, hidden password, size of the screen, data of GMCP in both directions, commands without an answer
-4. **The client in HTML5**: text with its colors, input with a history, telephones, screen readers. Then what GMCP allows
+   - The header `Origin` is not checked: there is no cookie to protect. The page of part 4 changes nothing to that: it keeps no session
+3. **What a client for players needs** (done): login screen, creation of a character, guests, prompts, size of the screen and colors, data of GMCP in both directions
+   - A password needs no message to hide it: the client sends it in its own field, never as a typed line
+   - No commands without an answer: a client shows `output` and the events the same way
+4. **The client in HTML5** (done): text with its colors, input with a history, telephones, screen readers
+   - Three files without any library, in `src/netmush/slaves/client/`. `client.cmake` puts them in `netmush-api`
+   - The colors follow the flags of the character, as with Telnet
+   - Not done: a use of the data of GMCP, such as a map
 
 ### Security
 

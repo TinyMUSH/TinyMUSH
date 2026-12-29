@@ -55,8 +55,14 @@ if(USE_TLS AND OPENSSL_FOUND)
 
     # The public API. OpenSSL also calculates its answers
     message(STATUS "API: netmush-api, with OpenSSL ${OPENSSL_VERSION}")
-    add_executable(netmush-api ${CONNECTION_SOURCES} api.c tls.c tls.h)
-    target_include_directories(netmush-api PRIVATE ${UTF8PROC_INCLUDE_DIR})
+    set(CLIENT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/client)
+    set(CLIENT_HEADER ${CMAKE_CURRENT_BINARY_DIR}/api_client.h)
+    add_custom_command(OUTPUT ${CLIENT_HEADER}
+        COMMAND ${CMAKE_COMMAND} -DOUTPUT=${CLIENT_HEADER} -DDIRECTORY=${CLIENT_DIRECTORY} -P ${CMAKE_CURRENT_SOURCE_DIR}/client.cmake
+        DEPENDS client.cmake ${CLIENT_DIRECTORY}/index.html ${CLIENT_DIRECTORY}/client.css ${CLIENT_DIRECTORY}/client.js
+        VERBATIM)
+    add_executable(netmush-api ${CONNECTION_SOURCES} api.c ${CLIENT_HEADER} tls.c tls.h)
+    target_include_directories(netmush-api PRIVATE ${UTF8PROC_INCLUDE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
     target_link_libraries(netmush-api PRIVATE ${UTF8PROC_LIBRARY} OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
     install(TARGETS netmush-api DESTINATION ${TINYMUSH_BINARY_DIRECTORY})
 elseif(USE_TLS)

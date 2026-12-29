@@ -1624,6 +1624,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   the game: see docs/API.md. With 0, there is none. The installation must have the
   program netmush-api. The protocol is WebSocket.
  
+  A web browser gets a client for the players at the same port:
+  https://<address of the game>:<port>
+ 
   It uses the certificate of 'tls_certificate'. Without a certificate, nothing
   is encrypted, and only the programs of the same computer can use this port.
   WHO shows API to the wizards for these players.

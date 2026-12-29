@@ -340,9 +340,9 @@ void fun_oob(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 
 		for (DESC *d = descriptor_list; d; d = d->next)
 		{
-			if ((d->flags & DS_CONNECTED) && (d->flags & DS_DATA) && d->player == target)
+			if ((d->flags & DS_CONNECTED) && (d->flags & DS_DATA) && d->handler->data && d->player == target)
 			{
-				send_client_data(d, data);
+				d->handler->data(d, data);
 				count++;
 			}
 		}

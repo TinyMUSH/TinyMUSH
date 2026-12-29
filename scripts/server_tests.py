@@ -84,6 +84,7 @@ Tests:
     api          the agent module and its Python client, hostile requests
     requests     operations of the agent module on attributes, objects and players
     networkrequests  the same through the public API
+    playerclient API for the clients of the players: login screen, guests, prompts, data
     publicapi    public API: HTTP, WebSocket, limits, addresses, TLS, restarts
     mcp          the MCP server for AI assistants
     sites        permit_site, forbid_site and the other site rules
@@ -138,6 +139,7 @@ import termios
 import threading
 import time
 import traceback
+import urllib.request
 import unicodedata
 import zlib
 from concurrent.futures import ThreadPoolExecutor
@@ -3047,10 +3049,15 @@ def test_ssh_whole_lines(new_server, checks):
     for number in range(25):
         joe.sock.sendall(b"think ha")
         joe.read_until(b"think ha")
-        wizard.send("think [iter(lnum(100),pemit(*Joe,<##>[repeat(0123456789,400)]))]")
+        wizard.send(f"think [iter(lnum(100),pemit(*Joe,<##>[repeat(0123456789,400)]))][pemit(*Joe,all {number})]")
         joe.sock.sendall(b"lf\n")
         joe.send(f"think end {number}")
         found = joe.read_until(f"\r\nend {number}\r\n".encode())
+
+        # These are two connections: the game can read the line of Joe first
+        if f"all {number}\r\n".encode() not in found:
+            found += joe.read_until(f"all {number}\r\n".encode())
+
         cut += [(number, n) for n in range(100) if not re.search(rb"(\r\n|\r\x1b\[J)<%d>(0123456789){400}\r\n" % n, found)]
 
     checks.check("no text cut", not cut, str(cut[:10]))
@@ -3149,6 +3156,126 @@ class RawWebSocket:
         self.sock.close()
 
 
+def test_player_client(new_server, checks):
+    """What the API gives to a client for players: login screen, creation, guests, prompts, screen, data."""
+    server = new_server("main", start=False)
+    network = os.path.exists(os.path.join(server.dir, "netmush-api"))
+    config = read_file(server.config) + f"\nmodule agent\ncommand_quota_max 100000\napi_port {server.port + API_PORT if network else 0}\n"
+    write_file(server.config, config)
+    path = server.start_api()
+    url = f"ws://127.0.0.1:{server.port + API_PORT}" if network else path
+    wizard = god(server)
+
+    def refused(client, code, op, **fields):
+        try:
+            found = client.request(op, **fields)
+        except ApiError as error:
+            found = error.code
+
+        checks.check(f"{op} {str(fields)[:60]}: {code}", found == code, str(found)[:200])
+
+    def data(client, timeout=1.5):
+        return [(event["name"], event.get("value")) for event in client.events(timeout) if event["event"] == "data"]
+
+    # The login screen
+    joe = TinyMUSH(url, TIMEOUT)
+    found = joe.request("welcome")
+    checks.check("login screen", "connect" in " ".join(found["output"]).lower() and found["create"] is True and found["guests"] is False, str(found))
+    refused(joe, "login_failed", "guest")
+    refused(joe, "create_failed", "create", name="Joe", password="")
+    refused(joe, "create_failed", "create", name="Joe x\ny", password="Same12-pass")
+    refused(joe, "create_failed", "create", name="here", password="Same12-pass")
+    refused(joe, "missing_field", "create", name="Joe")
+
+    # The client describes itself, before the login
+    joe.request("client", name="Test-1.0", width=132, height=50, colors="truecolor", screen_reader=True, data=True)
+    joe.request("data", name="Core.Hello", value={"client": "Test", "list": [1, {"a": "}\"]"}]})
+    found = joe.request("create", name="Joe", password="Same12-pass")
+    checks.check("create", found["name"] == "Joe" and found["player"].startswith("#") and found["output"], str(found))
+    checks.check("the client", joe.eval("[terminfo(me)] [width(me)] [height(me)]") == "Test-1.0 ansi xterm256 truecolor screenreader gmcp 132 50", joe.eval("[terminfo(me)] [width(me)] [height(me)]"))
+    joe.request("client", width=80, colors="none", screen_reader=False)
+    checks.check("only what it names", joe.eval("[terminfo(me)] [width(me)] [height(me)]") == "Test-1.0 gmcp 80 50", joe.eval("[terminfo(me)] [width(me)] [height(me)]"))
+
+    for fields in ({"name": "a b"}, {"name": "[x]"}, {"name": "x" * 41}, {"name": "a\0b"}, {"width": -1}, {"width": 1.5}, {"width": 10000}, {"width": "80"}, {"colors": "red"}, {"colors": 256}, {"data": 1},
+                   {"screen_reader": "true"}, {"data": None}):
+        refused(joe, "invalid_field", "client", **fields)
+
+    refused(joe, "invalid_json", "client", width=[80])
+    checks.check("a wrong field changes nothing", joe.eval("[terminfo(me)] [width(me)]") == "Test-1.0 gmcp 80")
+
+    for op, fields in (("welcome", {}), ("guest", {}), ("create", {"name": "Ann", "password": "Same12-pass"})):
+        refused(joe, "already_logged_in", op, **fields)
+
+    # Data both ways
+    joe.command("&ACLIENTDATA me=think got <%0> <%1>")
+    joe.request("data", name="Char.Ask", value={"what": ["hp", 1.5, None]})
+    joe.request("data", name="Char.Text", value="hello")
+    joe.request("data", name="Char.Nothing")
+    found = [event["text"] for event in joe.events(2) if event["event"] == "text"]
+    checks.check("data for the softcode", found == ['got <Char.Ask> <{"what": ["hp", 1.5, null]}>', 'got <Char.Text> <"hello">', "got <Char.Nothing> <>"], str(found))
+    refused(joe, "missing_field", "data", value=1)
+    refused(joe, "invalid_field", "data", name="a b", value=1)
+    refused(joe, "invalid_field", "data", name="", value=1)
+    refused(joe, "invalid_field", "data", name="Big", value="x" * 40000)
+    checks.check("nothing else", not [event for event in joe.events(0.5) if "got" in event.get("text", "")])
+
+    for text in ('{"id":1,"op":"data","name":"A","value":{"a":}}', '{"id":1,"op":"data","name":"A","value":[1}}', '{"id":1,"op":"data","name":"A","value":{"a":"\\x"}}',
+                 '{"id":1,"op":"data","name":"A","value":{1:2}}'):
+        joe.sock.sendall(text.encode() + b"\n")
+        found = joe._read(time.monotonic() + TIMEOUT)  # pylint: disable=protected-access
+        checks.check(f"wrong JSON {text[30:]}", found.get("error") in ("invalid_field", "invalid_json"), str(found))
+
+    checks.check("oob()", "sent 1" in wizard.run('think sent [oob(*Joe,Char.Vitals,json(object,hp,json(number,3)))]'))
+    wizard.run("think [oob(*Joe,Char.Empty)]")
+    found = data(joe)
+    checks.check("data for the client", found == [("Char.Vitals", {"hp": 3}), ("Char.Empty", None)], str(found))
+    joe.request("client", data=False)
+    checks.check("no longer wanted", "sent 0" in wizard.run("think sent [oob(*Joe,Char.Vitals,1)]") and data(joe, 0.5) == [])
+
+    # Prompts
+    wizard.run("&PROG me=@pemit %#=answer <%0>")
+    wizard.run("@program *Joe=me/PROG")
+    found = [event for event in joe.events(1) if event.get("prompt")]
+    checks.check("prompt in an event", [event["text"] for event in found] == ["> "], str(found))
+    found = joe.request("command", text="|think x")
+    checks.check("prompt in an answer", found["output"] == ["x", "> "] and found.get("prompt") is True, str(found))
+    found = joe.request("command", text="blue")
+    checks.check("no prompt", "prompt" not in found and "answer <blue>" in found["output"] + [event.get("text") for event in joe.events(1)], str(found))
+
+    # LOGOUT gives the login screen back
+    joe.command("LOGOUT")
+    checks.check("login screen after LOGOUT", joe.request("welcome")["ok"] and "create_failed" == refused_code(joe, "create", name="Joe", password="Same12-pass"))
+    checks.check("log in again", joe.login("Joe", "Same12-pass")["name"] == "Joe")
+
+    # The same on the socket of the agent module, with guests and a site where nobody can create a player
+    local = TinyMUSH(path, TIMEOUT)
+    checks.check("on the local socket", local.request("welcome")["create"] is True and local.request("create", name="Ann", password="Same12-pass")["name"] == "Ann")
+    wizard.run("@pcreate Guest=guest12-Pass")
+    guest = re.search(r"number #(\d+)", wizard.run("think number [num(*Guest)]")).group(1)
+    wizard.send("@shutdown")
+    wizard.close()
+    server.process.wait(TIMEOUT)
+    write_file(server.config, config + f"\nguest_char_num {guest}\nregister_site 127.0.0.1 255.255.255.255\n")
+    server.start_api()
+    client = TinyMUSH(url, TIMEOUT)
+    found = client.request("welcome")
+    checks.check("guests, and no creation", found["guests"] is True and found["create"] is not network, str(found))
+
+    if network:
+        refused(client, "create_failed", "create", name="Eve", password="Same12-pass")
+
+    found = client.request("guest")
+    checks.check("a guest", found["ok"] and found["name"], str(found))
+    checks.check("no password in the log", "Same12-pass" not in all_logs(server))
+
+
+def refused_code(client, op, **fields):
+    try:
+        return client.request(op, **fields)
+    except ApiError as error:
+        return error.code
+
+
 def test_public_api(new_server, checks):
     """The public API: requests of HTTP, frames of WebSocket, limits, address of the clients, TLS and restarts."""
     server = new_server("main", start=False)
@@ -3179,7 +3306,8 @@ def test_public_api(new_server, checks):
     checks.check("hello", client.message().get("event") == "hello")
     client.close()
 
-    for name, request, status in (("a page", b"GET / HTTP/1.1\r\nHost: x\r\n\r\n", 426), ("another version", ask(version="8"), 426), ("a short key", ask(key="abcd"), 400),
+    for name, request, status in (("the page", b"GET / HTTP/1.1\r\nHost: x\r\n\r\n", 200), ("the page of a web server", b"GET /a/game/?x=/y HTTP/1.1\r\nHost: x\r\n\r\n", 200),
+                                  ("another page", b"GET /../netmush.conf HTTP/1.1\r\nHost: x\r\n\r\n", 404), ("no path", b"GET x HTTP/1.1\r\nHost: x\r\n\r\n", 404), ("another protocol", ask(upgrade="h2c"), 426), ("another version", ask(version="8"), 426), ("a short key", ask(key="abcd"), 400),
                                   ("a wrong key", ask(key="*" * 22 + "=="), 400), ("no key", ask().replace(b"Sec-WebSocket-Key", b"X"), 400), ("POST", ask(first="POST / HTTP/1.1"), 405),
                                   ("HTTP/1.0", ask(first="GET / HTTP/1.0"), 400), ("not HTTP", b"connect #1 potrzebie\r\n\r\n", 400), ("a byte 0", b"GET /\0" + ask()[5:], 400),
                                   ("a long header", ask("X: " + "a" * 9000 + "\r\n"), 431), ("no upgrade", ask(connection="close"), 426)):
@@ -3187,6 +3315,15 @@ def test_public_api(new_server, checks):
         found = client.answer()
         checks.check(f"{name}: {status}", found.startswith(f"HTTP/1.1 {status} "), repr(found[:200]))
         client.close()
+
+    # The files of the page come whole, and nothing else can run in it
+    sources = os.path.join(SCRIPTS, "..", "src", "netmush", "slaves", "client")
+
+    for name, path, kind in (("index.html", "/", "text/html"), ("client.css", "/client.css", "text/css"), ("client.js", "/client.js", "text/javascript")):
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=TIMEOUT) as answer:
+            policy = answer.headers["Content-Security-Policy"]
+            checks.check(name, answer.read().decode("latin-1") == read_file(os.path.join(sources, name)) and answer.headers.get_content_type() == kind and
+                         "default-src 'none'" in policy and "unsafe" not in policy, str(answer.headers))
 
     # Some clients are slow, or leave: the game does not hear of them
     before = wizard.run("think work [slaves(api,work)]")
@@ -3350,6 +3487,12 @@ def test_public_api(new_server, checks):
             return repr(error)
 
     checks.check("TLS", wait_for(lambda: isinstance(secure(), RawWebSocket)), str(secure()))
+
+    with socket.create_connection(("127.0.0.1", port), timeout=TIMEOUT) as plain, context.wrap_socket(plain, server_hostname="first.example") as page:
+        page.sendall(b"GET / HTTP/1.1\r\nHost: first.example\r\n\r\n")
+        found = b"".join(iter(lambda: page.recv(4096), b""))
+
+    checks.check("the page with TLS", found.startswith(b"HTTP/1.1 200 ") and found.endswith(b"</html>\n"), repr(found[-200:]))
     client = secure("X-Forwarded-For: 10.1.2.3\r\n")
     checks.check("this header is ignored without api_proxy", client.message().get("event") == "hello")
     client.send(1, b'{"id":1,"op":"login","name":"Joe","password":"Same12-pass"}')
@@ -12400,6 +12543,7 @@ TESTS = {
     "api": test_api,
     "requests": test_requests,
     "networkrequests": test_network_requests,
+    "playerclient": test_player_client,
     "publicapi": test_public_api,
     "mcp": test_mcp,
     "sites": test_sites,
