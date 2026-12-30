@@ -6,6 +6,94 @@
   Comm_All power or are a Wizard. The channel header is not prepended
   to the message.
  
+& CHANINFO()
+  Function:  chaninfo(<channel>, <field>)
+ 
+  Returns one information about a channel that you see: see channels().
+  <field> is:
+ 
+    name         its name
+    header       the text before its messages
+    desc         its description
+    owner        the dbref of its owner
+    flags        letters: P public, L loud, S spoof; J, X and R if the players
+                 can join, transmit and receive; j, x and r for the objects
+    charge       what a message costs
+    users        how many players and objects have joined it
+    msgs         how many messages were sent on it
+    buffer       how many messages it keeps, as cbuffer()
+    canjoin      1 if you can join it, or 0
+    cantransmit  1 if you can speak on it, or 0
+    canreceive   1 if you can hear it, or 0
+ 
+  Example:
+    > think chaninfo(Public, users)
+    15
+ 
+  See also: channels(), chanusers(), chanuser().
+ 
+& CHANNELS()
+  Function:  channels([<owner>][, <delimiter>[, <offset>[, <limit>]]])
+ 
+  Returns the names of the channels that you see: those of '@clist', and those
+  that you have joined. If <owner> is given, and is not 'all', only the
+  channels of this player are returned.
+ 
+  The names are separated by <delimiter>, or by a space. <offset> channels are
+  skipped, and <limit> names are returned at most: a <limit> of 0 is no limit.
+ 
+  Examples:
+    > think channels()
+    Public Guests Staff
+    > think channels(all, |, 1, 1)
+    Guests
+ 
+  See also: chaninfo(), comlist().
+ 
+& CHANUSER()
+  Function:  chanuser(<channel>, <player>, <field>)
+ 
+  Returns one information about a player or an object on a channel. An object
+  is given by its dbref. <field> is:
+ 
+    dbref   its dbref
+    name    its name
+    title   its title on this channel: see 'help comtitle'
+    status  On if it listens, or Off
+    alias   its alias for this channel. You must control the player, or have
+            the Comm_All power
+ 
+  You can ask about yourself, about those that you control, and about those
+  that chanusers() shows you.
+ 
+  Example:
+    > think chanuser(Public, me, alias)
+    pub
+ 
+  See also: chanusers(), comalias(), comtitle().
+ 
+& CHANUSERS()
+  Function:  chanusers(<channel>[, <delimiter>[, <field>[, <offset>
+                       [, <limit>]]]])
+ 
+  Returns who is on a channel. <field> is one of those of chanuser(): the
+  answer is a list of dbrefs if there is none. Only those who have the
+  Comm_All power can ask for the aliases.
+ 
+  The owner of the channel, and those who have the Comm_All power, see
+  everybody who has joined it. The others must be on the channel, and see
+  those who listen now, as with '<alias> who'.
+ 
+  <offset> and <limit> are those of channels().
+ 
+  Examples:
+    > think chanusers(Public)
+    #1 #42 #87
+    > think chanusers(Public, |, name)
+    Wizard|Ann|Joe
+ 
+  See also: chanuser(), chaninfo(), cwho(), cwhoall().
+ 
 & COMALIAS()
   Function:  comalias(<player>)
  
@@ -421,9 +509,10 @@ See the individual help entries for comsys commands for details.
 & COMSYS FUNCTIONS
   Topic: Comsys Functions
  
-	cbuffer()	cemit()		comalias()	comdesc()
-	comheader()	cominfo()	comlist()	comowner()
-	comtitle()	crecall()	cwho()		cwhoall()
+  cbuffer()     cemit()       chaninfo()    channels()    chanuser()
+  chanusers()   comalias()    comdesc()     comheader()   cominfo()
+  comlist()     comowner()    comtitle()    crecall()     cwho()
+  cwhoall()
  
   These functions are only enabled if the comsys module is enabled.
  

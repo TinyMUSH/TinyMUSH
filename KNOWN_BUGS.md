@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1431.
+Last review: December 30, 2026, for v4.0.0.1434.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1434
+- **Functions for the mail**: `maillist()`, `mailcount()`, `mailinfo()` and `mailsubj()` read a mailbox, and `mailsend()` sends a message. Only #1 reads the text of somebody else's message, as with `mail()`.
+- **Functions for the channels**: `channels()`, `chaninfo()`, `chanusers()` and `chanuser()`. They show what the player already sees with `@clist` and `<alias> who`.
+- These functions come from TinyMUX. Thanks to its author, Brazilofmux. Two differences: `mailsend()` sends in the name of the object that calls it, not in the name of its owner; and `chanusers()` only shows those who listen, unless you own the channel or have the power `comm_all`.
 
 ### v4.0.0.1431
 - **A module that was compiled for another version is refused**, and the log tells why. The server used to load it, then crashed. This happened after an upgrade to v4.0.0.1427 of a game with the line `module api`, when an old `modules/libapi.so` was still there: write `module agent`, and remove this file.

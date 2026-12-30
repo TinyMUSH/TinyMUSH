@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 30, 2026, after v4.0.0.1431.
+Updated on December 30, 2026, after v4.0.0.1434.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -1102,6 +1102,18 @@ Done.
 - **The types of the functions with side effects** (`FN_DBFX`, `FN_QFX`, `FN_OUTFX`, `FN_VARFX`, `FN_STACKFX`) were checked with the call graph of GCC (`-fcallgraph-info`), from each function of the softcode to what writes, sends or queues. A new function that has an effect needs its type in the table, and a line in the test `nofx`.
 - Not in the list, as in TinyMUSH 3: `search()`, `stats()` and `entrances()`, which can cost money, and `setq()`, which only changes registers (`private()` and `localize()` are for this).
 - **No old names for what version 4 added.** The aliases of the module `agent` are gone. Before a name is removed, look for all its forms in the configurations of real games: `module api` was still there, and an old `libapi.so` crashed the server. A module now has the version that it was compiled with (`cmake/module_versions.cmake`), and the server refuses the others. Those that help the games of TinyMUSH 3, TinyMUX or PennMUSH stay.
+
+## Step 24: more functions and commands of TinyMUX
+
+A second comparison with TinyMUX, of all its functions and commands. In this order:
+
+- **A. Mail and channels. Done.** `maillist()`, `mailcount()`, `mailinfo()`, `mailsubj()`, `mailsend()`, `channels()`, `chaninfo()`, `chanusers()`, `chanuser()`. The fields have the names of TinyMUX. A function never shows more than the command that already exists: a hidden channel looks like one that does not exist, and a hidden player like one who is not there. `mailsend()` sends in the name of the object that calls it: otherwise any object without `INHERIT` could write in the name of its owner.
+- **C. Tools for softcode.** `@scan`, `@hook/list`, `@function/list`, `parenmatch()`, `lcmds()`, `lockencode()`, `lockdecode()`.
+- **D. Small functions**, and the switches `page/blind`, `@oemit/list`, `@teleport/list`, `@dolist/break`, `@trigger/notify`.
+- **E. Other names** for what already exists, for softcode that comes from TinyMUX.
+- **B. Paths.** `route()`, `lrooms()`, `@walk`, `@patrol`.
+
+Not to take: Lua, JIT, reality levels, `@email`, `@icmd`, `@dbclean`.
 
 ## Leave as it is, unless there is a need
 
