@@ -5776,6 +5776,20 @@ class SqlServer:
             except ProcessLookupError:
                 pass
 
+            # The signal stops the threads one by one: another one can still answer during a moment
+            if number == signal.SIGSTOP:
+                wait_for(lambda: self.is_stopped(pid))
+
+    @staticmethod
+    def is_stopped(pid):
+        """True if no thread of this process runs."""
+        tasks = glob.glob(f"/proc/{pid}/task/*/stat")
+
+        if tasks:
+            return all(read_file(path).rpartition(")")[2].split()[0] in "TtZX" for path in tasks)
+
+        return subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, check=False).stdout.strip()[:1] in ("T", "Z", "")
+
     def stop(self):
         if self.process and self.process.poll() is None:
             self.signal(signal.SIGCONT)
