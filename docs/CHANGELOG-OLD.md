@@ -1,4 +1,17 @@
-# Table of Contents
+# Changes in the Old Versions
+
+The change logs of TinyMUSH 2 and 3 and of TinyMUX 1, which were merged to make TinyMUSH 3. [CHANGELOG.md](../CHANGELOG.md) has those of TinyMUSH 4, and [AUTHORS.md](../AUTHORS.md) the people behind each version.
+
+| Version | First beta | Release | Last patchlevel |
+|---|---|---|---|
+| TinyMUSH 3.0 | September 27, 1999 | December 1, 2000 | 4, June 8, 2002 |
+| TinyMUSH 3.1 | May 8, 2002 | June 21, 2004 | 6, January 12, 2009 |
+| TinyMUSH 3.2 | February 23, 2009 | June 6, 2011 | |
+| TinyMUSH 3.3 | alpha only, from September 20, 2012 | never: abandoned for TinyMUSH 4 | |
+| TinyMUSH 4.0 | alpha, since November 26, 2023 | in development | |
+
+The source code of the versions up to 3.2 is in [Historical-TinyMUSH](https://github.com/TinyMUSH/Historical-TinyMUSH), and the one of 3.3 in the history of this repository, with the tags `v3.3.0.2` to `v3.3.0.12`.
+
 - [TinyMUSH 3](#tinymush-3)
   - [TinyMUSH 3.3](#tinymush-33)
   - [TinyMUSH 3.2](#tinymush-32)
@@ -16,17 +29,165 @@
   - [TinyMUSH 2.2](#tinymush-22)
   - [TinyMUSH 2.0](#tinymush-20)
 
-
 # TinyMUSH 3
+
 ## TinyMUSH 3.3
 
-TinyMUSH 3.3 was never released.
+**TinyMUSH 3.3 was never released: it was abandoned, and its code became TinyMUSH 4.** It had twelve alpha versions between 2012 and 2020, by Eddy Beaupré. The work went on in 2021, then the build changed to CMake on November 26, 2023: from there, the version is 4.0.
+
+TinyMUSH 4 has kept most of what follows. It replaced the rest: QDBM and Autotools are gone, and the programs apart are back.
+
+### New for the games
+
+- Colors: the 256 colors of xterm, with `%x<text>/<background>`, `ansi()` and the flag `COLOR256`. RGB values are accepted too.
+- `@backup` makes a backup of the whole game while it runs. The signal `SIGINT` does it too, for example from cron, and so does each start.
+- The server does by itself what the script `Startmush` did: go to the background, refuse to start twice, create a database, load the one of a crash or of a `kill`.
+- The server indexes the help files when it reads them: `mkindx` is no longer needed.
+- Pueblo, the number of global registers and of arguments, the length of the names and the size of the output are parameters of the configuration, and no longer options of the build.
+
+### For the installation
+
+- `netmush` reads its paths in its configuration file. The databases of the modules have the name of the game, so that several games can share a directory.
+- `dbconvert` and `recover` are part of `netmush`.
+- The source moved to Git, with a new organization of the directories.
+
+### Inside the server
+
+- ANSI C prototypes for all the functions, and a source that compiles without warnings with GCC and Clang.
+- An interface to build modules outside the source of the server, and the version of each module in `@version`. SQL became the module `db_sql`.
+- One interface for the log, `printf()` formats in the functions that send messages, and strings without a fixed size.
+- PCRE, then GDBM, are those of the system. GDBM and QDBM were in the source until alpha 10, and QDBM was the default from alpha 6.
+- The memory pools are gone (alpha 11), and a new manager finds the buffers that overflow (alpha 12).
+- After alpha 12, a thread replaced the program that looked for the names of the hosts.
+
+### Alpha versions
+
+| Version | Date | Main changes |
+|---|---|---|
+| Alpha 1 | September 20, 2012 | Autoconf, modules, `db_sql` |
+| Alpha 2 | September 27, 2012 | ANSI C, interface of the modules |
+| Alpha 3 | October 22, 2012 | Paths, start and recovery without scripts, `@backup` |
+| Alpha 4 | January 2, 2013 | Interface of the log, end of `tmprintf()` |
+| Alpha 5 | September 21, 2014 | 256 colors, PCRE of the system, crashes fixed |
+| Alpha 6 | September 21, 2014 | QDBM by default |
+| Alpha 7 | September 27, 2014 | More parameters instead of options of the build |
+| Alpha 8 | October 18, 2014 | `dbconvert` and `recover` in `netmush` |
+| Alpha 9 | June 6, 2015 | One library for QDBM and GDBM, prototypes made automatically |
+| Alpha 10 | October 31, 2020 | GDBM of the system, end of QDBM |
+| Alpha 11 | November 3, 2020 | End of the memory pools |
+| Alpha 12 | December 29, 2020 | New memory manager, `edit()` and colors fixed, no warning left |
 
 ## TinyMUSH 3.2
 
-TinyMUSH 3.2 beta 1 was released on February 23rd, 2009.
+TinyMUSH 3.2 is the last released version of TinyMUSH 3, and the reference for the behavior of TinyMUSH 4. Almost all of it is the work of Lydia Leong. The names in brackets tell which version brought a bug.
 
-The "full", gamma release of TinyMUSH 3.2 is dated June 6th, 2011.
+### 3.2 -- June 6th, 2011
+
+  - Enhancement: New config parameter player_name_minlength is the minimum length of a player's name or @alias.
+
+  - Enhancement: SQL drivers for PostgreSQL and SQLite3, contributed by kaganeko.
+
+  - Enhancement: @version shows wizards the operating system.
+
+  - Bugfix: Input to a pending @program is checked for before a new one is set.
+
+  - Bugfix: The name conflict of stpcpy() with the system's own function is gone (Mac OS X 10.6.5).
+
+  - Bugfix: Compilation warnings.
+
+### 3.2 beta 3 -- June 1st, 2010
+
+  - Enhancement: New @include command allows the inline inclusion of the action list from another attribute. Idea from PennMUSH.
+
+  - Enhancement: New /optimize switch to @dump does an optimized dump (allows occasional optimized saves without using the opt_frequency parameter).
+
+  - Enhancement: New functions align() and lalign() do newspaper-style column formatting. Idea from PennMUSH.
+
+  - Enhancement: New function benchmark() for benchmarking softcode. Idea from PennMUSH.
+
+  - Enhancement: New function bound() constrains a number between a minimum and maximum. Idea from RhostMUSH.
+
+  - Enhancement: New function diffpos() string-comparison function.
+
+  - Enhancement: elements() now supports a slicing syntax, including negative numbers (N positions from end) and <start>:<end>:<step>
+
+  - Enhancement: New function exclude() is an inverse form of elements().
+
+  - Enhancement: New function etimefmt(), inspired by PennMUSH, formats a time interval in seconds, in terms of days, hours, minutes, and seconds.
+
+  - Enhancement: New functions for coordinate grids; grid() etc.
+
+  - Enhancement: New function ibreak() breaks out of a loop used by iter() and related functions. Idea from RhostMUSH.
+
+  - Enhancement: New function join() joins strings without extraneous delimiters. Useful for appending and so forth.
+
+  - Enhancement: lattr() can take an optional <start> and <count>, allowing extraction of results too long for a single buffer.
+
+  - Enhancement: New functions ltrue() and lfalse() test boolean-true and boolean-false on lists.
+
+  - Enhancement: New function qsub() provides "safe" string substitutions using local register data.
+
+  - Enhancement: New function stripchars() for string-editing.
+
+  - Enhancement: New function tokens() processes complex lists.
+
+  - Enhancement: Justification indicators on table(). Idea from PennMUSH.
+
+  - Enhancement: New function unmatchall() is a reverse matchall(), which gets the element numbers of list items that don't match a pattern.
+
+  - Enhancement: New functions vand(), vor(), vxor() perform boolean logic between lists.
+
+  - Bugfix: baseconv() handles negative numbers. [3.2b1; Penn]
+
+  - Bugfix: itext2() is properly accessible. [3.1p6]
+
+  - Misc: Updated copyright.
+
+### 3.2 beta 2 -- March 2nd, 2009
+
+  - Enhancement: nofx() function selectively prevents function side-effects.
+
+  - Enhancement: sandbox() function combines functionality of objcall(), ucall(), and nofx() into a general selective-limitation function.
+
+  - Enhancement: New config parameter info_text allows you to add arbitrary fields to INFO output. Idea from Talvo.
+
+  - Bugfix: Fixed ucall()-related memory leaks. [3.2b1]
+
+  - Bugfix: Fixed a bug in Makefile.in that prevented building more then one module. [3.2a2]
+
+  - Bugfix: Non-hackish way to detect gettimeofday() on MacOS X. [2.0]
+
+  - Misc: Updated autoconf to version 2.62.
+
+  - Misc: Updated Libtool to version 1.5.26.
+
+  - Misc: Updated SHTool to version 2.0.8.
+
+  - Misc: Updated gdbm to version 1.8.3.
+
+  - Fix: Fixed gdbm tools to work with gdbm 1.8.3.
+
+### 3.2 beta 1 -- February 23rd, 2009
+
+  - Feature: All objects have a creation timestamp, accessible via the creation() function. This requires a database upgrade.
+
+  - Feature: PennMUSH-style object IDs (objIDs) are supported, using the unique combination of dbref and creation time. Almost anything that can take dbrefs can take an objID. New functions objid() and isobjid(). New substitution %: gives objID of the enactor.
+
+  - Enhancement: Queue entries now have a process ID (PID). You can adjust the wait time of something on the wait queue with @wait/pid, or remove an individual queue entry with @halt/pid. @ps now shows PID entries, and information about the queue can be obtained via the ps() function. New param queue_max_size controls the maximum size of the queue.
+
+  - Enhancement: @wait/until allows specifying a particular time in seconds since the epoch.
+
+  - Enhancement: New function ucall() allows selective preservation and restoration of local registers in a u()-style call.
+
+  - Enhancement: New function baseconv() does numeric base conversions.
+
+  - Enhancement: New function esc() is a lighter-weight escape()-like function, intended just for dealing with string substitution.
+
+  - Enhancement: New function isalnum() checks if a string is alphanumeric.
+
+  - Bugfix: Specifying an overly long wait time no longer causes the command to execute immediately. [2.0]
+
+  - Bugfix: When the wait queue is processed, all expired waits are executed (rather than only one such command done per second). [2.0]
 
 ## TinyMUSH 3.1
 
