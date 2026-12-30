@@ -201,6 +201,10 @@ class Failure(Exception):
     """The server did not behave as expected."""
 
 
+# The tests that check the backups keep the compression of a real game
+COMPRESSED_BACKUPS = ("backup", "backupfailures", "fulldisk", "startup")
+
+
 class Server:
     """A server running on its own copy of the game directory."""
 
@@ -228,6 +232,10 @@ class Server:
         text = text.replace(home, self.dir)
         text = re.sub(r"(?m)^port\s.*", f"port {port}", text)
 
+        # A server makes a backup when it starts, and compressing it is 90 % of the work of a start
+        if name.split("-")[0] not in COMPRESSED_BACKUPS:
+            text = re.sub(r"(?m)^backup_compress\s.*", "backup_compress cf", text)
+
         with open(self.config, "w", encoding="latin-1") as f:
             f.write(text)
 
@@ -247,6 +255,9 @@ class Server:
 
     def start(self, args=()):
         """Run the server and wait until it accepts connections."""
+        if accepts(self):
+            raise Failure(f"port {self.port} is already used by another program")
+
         self.launch(args)
         end = time.time() + 60
 
@@ -13118,6 +13129,8 @@ def test_channel_history(new_server, checks):
     wizard = god(server)
     after = wizard.run(texts)
     checks.check("the same after a restart", before.partition("<done")[0] == after.partition("<done")[0], repr((before[-200:], after[-200:])))
+    # The flag may be newer than the last save
+    wizard.run("@set me=nospoof")
     recalls(wizard, "s last 1", f'[Ann({number})] [Secret] Ann says, "hello"', name="NOSPOOF after a restart")
     wizard.run("@destroy/instant/override *Ann")
     checks.check("Ann is destroyed", "#-1" in wizard.run("think num(*Ann)"))
@@ -17474,6 +17487,11 @@ TESTS = {
 }
 
 
+# These tests take the longest, mostly to wait: they start first, so that nothing waits for them at the end
+LONGEST = ("crashrestart", "frozenslaves", "telnettls", "savedmodules", "shutdown", "paths", "panels", "malformed", "groupedcommits",
+           "publicapi", "wholecommands", "sqlmysql", "slavemessages", "websounds", "sqlpgsql", "fulldisk", "busyport")
+
+
 def run_test(name, test, game, workdir, port):
     """Run one test. Returns its Checks object and how long it took."""
     checks = Checks()
@@ -17575,7 +17593,8 @@ def main():
     parser.add_argument("game", help="installed game directory (it is not modified)")
     parser.add_argument("--only", nargs="+", choices=[*TESTS, "regression"], default=list(TESTS),
                         help="tests to run (default: all but regression)")
-    parser.add_argument("--jobs", type=int, default=5, help="tests to run at the same time (default: 5)")
+    parser.add_argument("--jobs", type=int, default=min(16, 4 * (os.cpu_count() or 1)),
+                        help="tests to run at the same time (default: 4 for each processor, at most 16)")
     parser.add_argument("--telnet", action="store_true", help="run the regression tests through Telnet (needs telnetlib3)")
     parser.add_argument("--port", type=int, default=20000, help="first port to use (default: 20000)")
     parser.add_argument("--keep", action="store_true", help="keep the server directories, to read their logs")
@@ -17607,11 +17626,11 @@ def main():
 
     try:
         with ThreadPoolExecutor(args.jobs) as pool:
-            running = [(name, pool.submit(run_test, name, test, game, workdir, args.port + i * 20))
-                       for i, (name, test) in enumerate(tests.items())]
+            running = {name: pool.submit(run_test, name, tests[name], game, workdir, args.port + i * 20)
+                       for i, name in enumerate(sorted(tests, key=lambda name: name not in LONGEST))}
 
-            for name, future in running:
-                checks, seconds = future.result()
+            for name in tests:
+                checks, seconds = running[name].result()
                 failed += bool(checks.failed)
                 state = "FAILED" if checks.failed else "ok"
                 print(f"{state:6} {name}: {checks.passed} passed, {len(checks.failed)} failed ({seconds:.0f}s)", flush=True)
