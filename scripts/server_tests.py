@@ -3122,7 +3122,10 @@ def test_bbs(new_server, checks):
     # Anonymous authors
     wizard.run("@bbnewgroup Whispers")
     says(wizard, "@bbconfig whis/anonymous=A voice", "anonymous=A voice")
-    joe.run("&BB_SIG me=-- Joe himself")
+    says(joe, "@bbsig", "no signature")
+    says(joe, "@bbsig/clear", "no signature")
+    joe.run("&BB_SIG me=-- old attribute")
+    says(joe, "@bbsig -- %n [add(1,1)]himself", "saved: -- %n [add(1,1)]himself", "\r\n-- Joe 2himself")
     joe.run("@bbpost whis/Psst=quiet words")
     says(max_, "@bbread whis/1", "A voice", "quiet words", no=("by Joe", "Author:  Joe", "himself"))
     says(max_, "@bbsearch whis/joe", "No message")
@@ -3131,7 +3134,24 @@ def test_bbs(new_server, checks):
     says(joe, "@bbmove whis/1 to 2", "is now 2/")
     says(max_, "@bbread 2/u", "Psst\r\nAuthor:  A voice\r\n")
     says(joe, "@bbpost 2/Signed=words", "posted")
-    says(max_, "@bbread 2/u", "words\r\n-- Joe himself")
+    says(max_, "@bbread 2/u", "words\r\n-- Joe 2himself", no=("old attribute",))
+
+    # The softcode of a signature only makes a text, for its author
+    for code in ("set(me,hurt:1)", "force(me,&hurt me=1)", "trigger(me/hurtme)", "wait(0,&hurt me=1)", "pemit(me,hurt)", "write(me/hurt,x)", "setx(hurt,1)", "push(hurt)", "gridset(hurt,1,1)", "command(@name,me,Hurt)", "sandbox(me,,,,lit(#lambda/set(me,hurt:1)))"):
+        found = ann.run(f"@bbsig a[{code}]b")
+        checks.check(f"signature: {code}", "a#-1 PERMISSION DENIEDb" in found, found)
+
+    says(ann, "think <[get(me/hurt)][x(hurt)][items()]>", "<0>")
+    says(ann, "@bbsig <%#|[controls(me,*Wizard)]|%q0[setr(0,own)]>", f"<{ann.run('think %#').split()[0]}|0|own>")
+    ann.run("@set me=!quiet")
+    ann.run("&post me=think setq(0,kept);@bbpost 2/Registers=x;think after=%q0")
+    ann.send("@trigger me/post")
+    checks.check("registers of the command", b"after=kept" in ann.read_until(b"after=kept"))
+    says(max_, "@bbread 2/u", "|0|own>", no=("kept",))
+    says(ann, "@bbsig/clear", "is gone")
+    says(ann, "@bbpost 2/Without=words", "posted")
+    says(max_, "@bbread 2/u", "words\r\n===")
+    says(wizard, "@force Robot=@bbsig x", no=("saved",))
 
     # Colors and codes in a title, a text that is too long
     says(joe, "@bbpost 2/[ansi(r,Red)]%r title=[clickable(quit,here)]", "posted")
@@ -3180,6 +3200,7 @@ def test_bbs(new_server, checks):
     max_.run("think ready")
     checks.check("after @restart", before == [max_.run(command).split("<done")[0] for command in commands] + [wizard.run("@bbconfig").split("<done")[0]])
     says(joe, "@bbproof", "words of before")
+    says(joe, "@bbsig", "Your signature: -- %n [add(1,1)]himself")
 
     # The number of a destroyed player goes to another one
     number = re.search(r"#(\d+)", wizard.run("think [pmatch(Joe)]")).group(1)
@@ -3190,6 +3211,7 @@ def test_bbs(new_server, checks):
     says(eve, "@bbread 1", "Joe", " U ", no=("Eve",))
     says(eve, "@bbremove 1/1", "only remove your own")
     says(eve, "@bbproof", "not writing")
+    says(eve, "@bbsig", "no signature")
     says(wizard, "@bbcleargroup whis", "whole name")
     says(wizard, "@bbcleargroup whispers", "Group 4, Whispers, and its 0 messages")
     says(wizard, "@bbread 1", "News")
@@ -7356,24 +7378,28 @@ def test_forced_commands(new_server, checks):
     found = ann.run("@mail 1") + ann.run("@mail 2")
     checks.check("the signature sends another message", found.count("inner text") == 1 and found.count("outer text") == 1 and alive(), found)
 
-    # Bulletin board: the signature removes the message in progress, or the group
+    # Bulletin board: the signature cannot run a command
     if "BBS:" in wizard.run("@bbnewgroup One") + wizard.run("@bbnewgroup Two"):
-        joe.run("&bb_sig me=before[force(me,@bbtoss)]after")
+        joe.run("@bbsig before[force(me,@bbtoss)]after")
         joe.run("@bbpost 1/kept title")
         joe.run("@bbwrite kept text")
         found = joe.run("@bbpost")
         checks.check("the signature removes the message", "posted in One" in found and alive(), found)
-        checks.check("another command is refused", "Another command is in progress" in found, found)
         found = joe.run("@bbread 1/1")
-        checks.check("the message is complete", "kept title" in found and "kept text" in found and "beforeafter" in found, found)
-        joe.run("&bb_sig me=[force(me,@bbpost 1/again=again)]")
+        checks.check("the message is complete", "kept title" in found and "kept text" in found and "before#-1 PERMISSION DENIEDafter" in found, found)
+        joe.run("@bbsig [force(me,@bbpost 1/again=again)]")
         joe.run("@bbpost 1/once=once")
         found = joe.run("@bbread 1")
         checks.check("the signature does not post", "again" not in found and "once" in found, found)
-        wizard.run("&bb_sig me=[force(me,@bbcleargroup 2)]")
+        wizard.run("@bbsig [force(me,@bbcleargroup 2)]")
         found = wizard.run("@bbpost 2/title=text") + wizard.run("@bblist")
         checks.check("the signature does not destroy the group", "posted in Two" in found and re.search(r"2 +Two", found) is not None and alive(), found)
-        joe.run("&bb_sig me")
+        joe.run("@bbsig/clear")
+        wizard.run("&trap me=1[force(%#,@bbsig again)]")
+        wizard.run("@bbwritelock One=(trap/1)")
+        found = joe.run("@bbpost 1/last=text")
+        checks.check("another command is refused", "Another command is in progress" in found and "posted in One" in found and alive(), found)
+        checks.check("no signature was made", "no signature" in joe.run("@bbsig"))
 
     # Channels: a lock destroys the channel that it protects
     for lock, command in (("join", "addcom b=Chan"), ("transmit", "a hello"), ("receive", "a hello")):
@@ -9075,7 +9101,9 @@ def test_zone_exits(new_server, checks):
 
 def test_nofx(new_server, checks):
     """nofx() and sandbox() stop the functions that change the database or send a text."""
-    server = new_server("main")
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
     client = god(server)
     denied = "#-1 PERMISSION DENIED"
     client.run("@ccreate Test")
@@ -9113,8 +9141,9 @@ def test_nofx(new_server, checks):
             ("s", "dup empty items lstack peek pop popn push swap toss")):
         for name in names.split():
             for limit in limits:
-                found = [think(f"[nofx({limit},{name}({','.join(['a'] * count)}))]") for count in (0, 1, 2, 3, 4)]
-                checks.check(f"nofx({limit},{name}())", any(f"<{denied}>" in text for text in found), found[1])
+                calls = "|".join(f"[nofx({limit},{name}({','.join(['a'] * count)}))]" for count in range(5))
+                found = think(calls)
+                checks.check(f"nofx({limit},{name}())", denied in found, found)
 
     found = think("[nofx(d,force(me,@create Hidden))][nofx(o,force(me,think out))]")
     checks.check("a forced command does not go around the limits", "Hidden" not in found and "out\r" not in found, found)

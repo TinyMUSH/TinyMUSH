@@ -32,7 +32,7 @@
 #define BBS_NAME_SIZE 40    /*!< Bytes of the name of a group, and of the one of an anonymous author */
 #define BBS_TITLE_SIZE 120  /*!< Bytes of the title of a message */
 #define BBS_DAY 86400
-#define BBS_SIGNATURE "BB_SIG" /*!< Attribute of a player, added to their messages */
+#define BBS_SIG_CLEAR 1 /*!< @bbsig/clear */
 #define BBS_FILE_END "*** END OF DUMP ***"
 
 MODVER mod_bbs_version = {
@@ -123,8 +123,17 @@ typedef struct bbs_draft
     struct bbs_draft *next;
 } BBS_DRAFT;
 
+/** @brief Softcode of a player, whose result is added to their messages */
+typedef struct bbs_signature
+{
+    dbref player;
+    char *text;
+    struct bbs_signature *next;
+} BBS_SIGNATURE;
+
 static BBS_GROUP *groups = NULL;
 static BBS_DRAFT *drafts = NULL;
+static BBS_SIGNATURE *signatures = NULL;
 static int default_days = 0;
 static int auto_timeout = 1;
 static bool command_running = false; /*!< See BBS_COMMAND() */
@@ -204,6 +213,47 @@ static void remove_draft(BBS_DRAFT *draft)
         {
             *link = draft->next;
             free_draft(draft);
+            return;
+        }
+    }
+}
+
+static BBS_SIGNATURE *find_signature(dbref player)
+{
+    BBS_SIGNATURE *signature = signatures;
+
+    while (signature && signature->player != player)
+    {
+        signature = signature->next;
+    }
+
+    return signature;
+}
+
+/** @brief New signature of a player, without a text. The last of the list, so that the order in the file does not change */
+static BBS_SIGNATURE *add_signature(dbref player)
+{
+    BBS_SIGNATURE *signature = (BBS_SIGNATURE *)XCALLOC(1, sizeof(BBS_SIGNATURE), "signature"), **link = &signatures;
+
+    while (*link)
+    {
+        link = &(*link)->next;
+    }
+
+    signature->player = player;
+    *link = signature;
+    return signature;
+}
+
+static void remove_signature(BBS_SIGNATURE *signature)
+{
+    for (BBS_SIGNATURE **link = &signatures; *link; link = &(*link)->next)
+    {
+        if (*link == signature)
+        {
+            *link = signature->next;
+            XFREE_LATER(signature->text);
+            XFREE_LATER(signature);
             return;
         }
     }
@@ -595,7 +645,7 @@ static void end_command(const bool *started)
 /**
  * @brief First line of each command.
  *
- * A command evaluates softcode: locks, signatures, and the locks of the players who receive a text.
+ * A command evaluates softcode: the locks of the groups, and those of the players who receive a text.
  * This softcode can use force(), but not to change the board under the command that evaluates it.
  */
 #define BBS_COMMAND(player) \
@@ -1251,26 +1301,72 @@ static bool can_post(dbref player, const BBS_GROUP *group)
     return true;
 }
 
-/** @brief Signature of a player, for XFREE(): what the attribute BB_SIG gives */
-static char *signature(dbref player)
+/**
+ * @brief What the softcode of a signature gives, for XFREE()
+ *
+ * It is evaluated for its author, but it only makes a text: the functions with side effects are refused, and it has its
+ * own registers.
+ */
+static char *evaluate_signature(dbref player, const char *signature)
 {
-    ATTR *attribute = atr_str((char *)BBS_SIGNATURE);
-    dbref owner = NOTHING;
-    int flags = 0, length = 0;
-    char *text = NULL, *result = XMALLOC(LBUF_SIZE, "result"), *end = result, *rest = NULL;
+    char *text = XSTRDUP(signature, "text"), *rest = text, *result = XMALLOC(LBUF_SIZE, "result"), *end = result;
+    GDATA *registers = mushstate.rdata;
+    const int limits = mushstate.f_limitmask;
 
-    *result = '\0';
+    mushstate.rdata = NULL;
+    mushstate.f_limitmask |= FN_DBFX | FN_QFX | FN_OUTFX | FN_VARFX | FN_STACKFX;
+    eval_expression_string(result, &end, player, player, player, EV_STRIP | EV_FCHECK | EV_EVAL, &rest, NULL, 0);
+    *end = '\0';
+    mushstate.f_limitmask = limits;
+    free_gdata(mushstate.rdata);
+    mushstate.rdata = registers;
+    remove_link_codes(result);
+    XFREE(text);
+    return result;
+}
 
-    if (attribute)
+static void do_bbsig(dbref player, dbref cause __attribute__((unused)), int key, char *text)
+{
+    BBS_COMMAND(player);
+
+    BBS_SIGNATURE *signature = NULL;
+    char *result = NULL;
+
+    if (!is_reader(player))
     {
-        text = atr_pget(player, attribute->number, &owner, &flags, &length);
-        rest = text;
-        eval_expression_string(result, &end, player, player, player, EV_STRIP | EV_FCHECK | EV_EVAL, &rest, NULL, 0);
-        *end = '\0';
-        XFREE(text);
+        return;
     }
 
-    return result;
+    signature = find_signature(player);
+
+    if (key & BBS_SIG_CLEAR)
+    {
+        remove_signature(signature);
+        notify_quiet(player, signature ? "BBS: Your signature is gone." : "BBS: You have no signature.");
+        return;
+    }
+
+    if (*text)
+    {
+        if (!signature)
+        {
+            signature = add_signature(player);
+        }
+
+        XFREE(signature->text);
+        signature->text = XSTRDUP(text, "signature->text");
+    }
+    else if (!signature)
+    {
+        notify_quiet(player, "BBS: You have no signature. Write one with @bbsig <text>.");
+        return;
+    }
+
+    result = evaluate_signature(player, signature->text);
+    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, *text ? "BBS: Signature saved: %s" : "BBS: Your signature: %s", signature->text);
+    notify_quiet(player, "BBS: Under your messages, it gives:");
+    notify_quiet(player, *result ? result : "(nothing)");
+    XFREE(result);
 }
 
 /** @brief Post a message: it is new for everybody but its author */
@@ -1281,9 +1377,11 @@ static void post_message(dbref player, BBS_GROUP *group, const char *title, cons
 
     XSAFELBSTR(text, body, &end);
 
-    if (!group->anonymous)
+    const BBS_SIGNATURE *signature = group->anonymous ? NULL : find_signature(player);
+
+    if (signature)
     {
-        char *added = signature(player);
+        char *added = evaluate_signature(player, signature->text);
 
         if (*added)
         {
@@ -1339,7 +1437,7 @@ static void do_bbpost(dbref player, dbref cause __attribute__((unused)), int key
         else if ((group = group_by_number(draft->group)) != NULL && can_post(player, group))
         {
             post_message(player, group, draft->title, draft->text);
-            /* The softcode of the signature can use these commands */
+            /* The softcode of a lock can destroy the player */
             if ((draft = find_draft(player)) != NULL)
             {
                 remove_draft(draft);
@@ -2138,6 +2236,13 @@ void mod_bbs_dump_database(FILE *f)
         putstring(f, draft->text);
     }
 
+    for (const BBS_SIGNATURE *signature = signatures; signature; signature = signature->next)
+    {
+        fprintf(f, "S\n");
+        putref(f, signature->player);
+        putstring(f, signature->text);
+    }
+
     fprintf(f, "%s\n", BBS_FILE_END);
 }
 
@@ -2289,6 +2394,24 @@ static bool read_draft(FILE *f)
     return true;
 }
 
+static bool read_signature(FILE *f)
+{
+    dbref player = getref(f);
+    char *text = getstring(f, true);
+    const bool good = !feof(f);
+
+    if (good && *text && isPlayer(player) && !find_signature(player))
+    {
+        add_signature(player)->text = text;
+    }
+    else
+    {
+        XFREE(text);
+    }
+
+    return good;
+}
+
 void mod_bbs_load_database(FILE *f)
 {
     char *line = getstring(f, false);
@@ -2324,6 +2447,10 @@ void mod_bbs_load_database(FILE *f)
         else if (!strcmp(line, "D"))
         {
             good = read_draft(f);
+        }
+        else if (!strcmp(line, "S"))
+        {
+            good = read_signature(f);
         }
         else
         {
@@ -2391,6 +2518,8 @@ void mod_bbs_destroy_player(dbref player __attribute__((unused)), dbref victim)
         remove_draft(draft);
     }
 
+    remove_signature(find_signature(victim));
+
     for (BBS_GROUP *group = groups; group; group = group->next)
     {
         if (group->owner == victim)
@@ -2423,6 +2552,10 @@ void mod_bbs_destroy_player(dbref player __attribute__((unused)), dbref victim)
 #define BBS_READS CA_NO_SLAVE
 #define BBS_WRITES (CA_NO_SLAVE | CA_NO_GUEST)
 
+static NAMETAB bbsig_sw[] = {
+    {(char *)"clear", 1, CA_PUBLIC, BBS_SIG_CLEAR},
+    {NULL, 0, 0, 0}};
+
 CMDENT mod_bbs_cmdtable[] = {
     {(char *)"@bbread", NULL, BBS_READS, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_bbread}},
     {(char *)"@bbcatchup", NULL, BBS_READS, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_bbcatchup}},
@@ -2437,6 +2570,8 @@ CMDENT mod_bbs_cmdtable[] = {
     {(char *)"@bb", NULL, BBS_WRITES, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_bbwrite}},
     {(char *)"@bbedit", NULL, BBS_WRITES, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_bbedit}},
     {(char *)"@bbproof", NULL, BBS_WRITES, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_bbproof}},
+    /* As for an attribute, what a player types is kept without evaluation */
+    {(char *)"@bbsig", bbsig_sw, BBS_WRITES, 0, CS_ONE_ARG, NULL, NULL, NULL, {do_bbsig}},
     {(char *)"@bbtoss", NULL, BBS_WRITES, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_bbtoss}},
     {(char *)"@bbremove", NULL, BBS_WRITES, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_bbremove}},
     {(char *)"@bbmove", NULL, BBS_WRITES, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_bbmove}},

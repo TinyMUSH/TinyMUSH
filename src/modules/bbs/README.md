@@ -26,6 +26,7 @@ A wizard then makes the groups:
 - `@bblock` and `@bbwritelock` also accept all the keys of `@lock`. This replaces the attributes `CANREAD` and `CANWRITE`.
 - A group that a player cannot read does not exist for them: they cannot write there either.
 - The game tells the unread messages at the connection. `@bbscan` is no longer needed in `@aconnect`.
+- The signature is in the board too, set with `@bbsig <text>` in place of the attribute `BB_SIG`. Its softcode can only make a text: the functions that have an effect are refused.
 - Only players use the board, not objects.
 - The messages of a board in softcode are not converted.
 

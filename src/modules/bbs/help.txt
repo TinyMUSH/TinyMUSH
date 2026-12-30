@@ -13,6 +13,7 @@
   @bblist                      All the groups, also those that you left.
   @bbpost <group>/<title>=<text>
                                Writes a message. See 'help @bbpost'.
+  @bbsig <text>                Your signature. See 'help @bbsig'.
   @bbremove, @bbmove, @bbtimeout, @bbedit
                                Your own messages. See 'help @bbremove'.
   @bbjoin, @bbleave, @bbnotify
@@ -63,7 +64,6 @@
 & @bbwrite
 & @bbproof
 & @bbtoss
-& BB_SIG
   Command: @bbpost <group>/<title>=<text>
            @bbpost <group>/<title>
            @bbwrite <text>
@@ -80,12 +80,26 @@
   @bbedit replaces a text by another one. @bbpost alone then posts the
   message, and @bbtoss forgets it. You can disconnect in between.
  
-  If you have an attribute BB_SIG, it is added to your messages, except in the
-  groups where the authors are anonymous:
+  See also: bbs, @bbremove, @bbsig.
  
-    &BB_SIG me=-- %n, of the north tower
+& @bbsig
+  Command: @bbsig <text>
+           @bbsig
+           @bbsig/clear
  
-  See also: bbs, @bbremove.
+  Saves your signature: a text that is added at the end of your messages,
+  except in the groups where the authors are anonymous. Without a text, shows
+  your signature. /clear removes it.
+ 
+  <text> can have functions. They are evaluated each time that you post:
+ 
+    @bbsig -- %n, on [first(time())]
+ 
+  A signature only makes a text. The functions that change something, send a
+  text, run a command, or use the variables, the grids or the stack return
+  #-1 PERMISSION DENIED, as with nofx().
+ 
+  See also: @bbpost, nofx().
  
 & @bbremove
 & @bbmove
