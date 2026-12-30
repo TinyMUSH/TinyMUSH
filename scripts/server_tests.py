@@ -10803,6 +10803,18 @@ def test_startup(new_server, checks):
     client.close()
     server.stop()
 
+    # After a crash, another program can have the number of the server: here, a program that works elsewhere
+    pid_file = os.path.join(server.dir, "netmush.pid")
+
+    with subprocess.Popen(["sleep", "300"], cwd="/") as other:
+        try:
+            write_file(pid_file, f"{other.pid}\n")
+            server.start()
+            checks.check("number used by another program", server.pid() == server.process.pid, read_file(pid_file))
+            server.stop()
+        finally:
+            other.kill()
+
     # The log of a previous run is kept
     write_file(main_log, "previous run\n")
     time.sleep(1)
