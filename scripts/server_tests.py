@@ -120,6 +120,7 @@ Tests:
     modulehelp   the help of a module, only there while the module is loaded
     loginpages   the part of the login screen that is only for one protocol
     backup       @backup: an archive with the database and the configuration
+    semaphores   macOS: nothing of LMDB stays in the system after the tests
     regression   all the scripts/regression/*.conf files, through the agent module
 
 A test also fails if the server stops, hangs, or if AddressSanitizer reports an
@@ -135,6 +136,7 @@ Usage:
 import html
 import argparse
 import base64
+import ctypes
 import errno
 import fcntl
 import glob
@@ -5866,7 +5868,7 @@ def test_sql_softcode(new_server, checks):
     def backup():
         for name in os.listdir(folder):
             path = os.path.join(folder, name)
-            shutil.rmtree(path) if os.path.isdir(path) else os.unlink(path)
+            remove_tree(path) if os.path.isdir(path) else os.unlink(path)
         said = client.run("@backup")
         return said, [os.path.join(folder, name) for name in os.listdir(folder)]
 
@@ -5998,7 +6000,7 @@ class SqlServer:
 
     def close(self):
         self.stop()
-        shutil.rmtree(self.dir, ignore_errors=True)
+        remove_tree(self.dir)
 
 
 def sql_engine(new_server, checks, engine):
@@ -6325,7 +6327,7 @@ def test_module_flags(new_server, checks):
         # A file changed by hand has no checksum
         text = re.sub(rb"(?m)^\+END .*\n", b"+END\n", text) if name in ("an older one", "bits") else text
         for path in glob.glob(os.path.join(server.dir, "db", "netmush.db*")):
-            shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+            remove_tree(path) if os.path.isdir(path) else os.remove(path)
         result = subprocess.run(["./dbconvert", "-d", "db", "-q", *(["-3"] if name == "TinyMUSH 3" else []), "db/netmush.db"], cwd=server.dir, input=text, capture_output=True, timeout=TIMEOUT, check=False)
         client = start("first", "glow", "sql")
         checks.check(f"import of {name}", wanted in state(client), f"{state(client)} {result.stderr[-300:]}")
@@ -7609,7 +7611,7 @@ def test_whole_commands(new_server, checks):
     alive = 0
 
     for extra in range(14):
-        shutil.rmtree(database)
+        remove_tree(database)
         shutil.copytree(saved, database)
         server.start()
         client = god(server)
@@ -12303,7 +12305,7 @@ def test_flat_numbers(new_server, checks):
         left = glob.glob(os.path.join(server.dir, "db", "unused*"))
 
         for path in left:
-            shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+            remove_tree(path) if os.path.isdir(path) else os.remove(path)
 
         return result.returncode, result.stdout.decode("latin-1"), result.stderr.decode("latin-1"), bool(left)
 
@@ -15081,6 +15083,19 @@ def test_backup(new_server, checks):
     server.stop()
 
 
+def test_semaphores(new_server, checks):
+    """macOS: the test program removes what LMDB leaves in the system when a server is killed."""
+    server = new_server("main")
+    lmdb = bool(glob.glob(os.path.join(server.dir, "**", "lock.mdb"), recursive=True))
+    server.kill()
+    expected = 2 if lmdb and sys.platform == "darwin" else 0
+    count = remove_semaphores(server.dir)
+    checks.check("removed", count == expected, f"{count}, not {expected}")
+    checks.check("nothing remains", remove_semaphores(server.dir) == 0)
+    server.start()
+    checks.check("the database opens again", "ok" in god(server).run("think ok"))
+
+
 def test_backup_failures(new_server, checks):
     """A backup that fails says so, and keeps the flatfiles; a backup asked by a signal has the last changes."""
     flat = "netmush.db.FLAT"
@@ -15153,7 +15168,7 @@ def test_backup_failures(new_server, checks):
     checks.check("full disk: no archive", not any(name.endswith("z") for name in os.listdir(folder)), repr(os.listdir(folder)))
 
     # The directory disappears
-    shutil.rmtree(folder)
+    remove_tree(folder)
     found = client.run("@backup")
     checks.check("no directory", "Unable to write the flatfiles" in found and "Backup failed" in found and "Backup finished" not in found, found)
     client.close()
@@ -16420,6 +16435,7 @@ TESTS = {
     "network": test_network,
     "backup": test_backup,
     "backupfailures": test_backup_failures,
+    "semaphores": test_semaphores,
 }
 
 
@@ -16454,6 +16470,43 @@ def run_test(name, test, game, workdir, port):
 OWNER_FILE = "owner.pid"  # In the directory of a run: the process that uses it
 
 
+def remove_semaphores(directory):
+    """macOS: remove the semaphores of the databases of this directory. Returns how many.
+
+    LMDB makes two for each database, and leaves them when its server is killed. The system has a maximum (kern.posix.sem.max):
+    then no server can open a database, and LMDB says "No space left on device"."""
+    if sys.platform != "darwin":
+        return 0
+
+    system = ctypes.CDLL(None)
+    digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;<=>?@^_`{|}~"
+    count = 0
+
+    for path in glob.glob(os.path.join(glob.escape(directory), "**", "lock.mdb"), recursive=True):
+        # Their names come from the lock file, as in mdb_env_setup_locks() of LMDB 1.0
+        file = os.stat(path)
+        value = 0xcbf29ce484222325
+
+        for byte in struct.pack("=iIQ", file.st_dev, 0, file.st_ino):
+            value = (value ^ byte) * 0x100000001b3 % 2**64
+
+        name = ""
+
+        while value:
+            value, digit = divmod(value, 85)
+            name += digits[digit]
+
+        count += sum(system.sem_unlink(f"/MDB{kind}{name}".encode()) == 0 for kind in "rw")
+
+    return count
+
+
+def remove_tree(directory):
+    """Delete a directory that can have databases."""
+    remove_semaphores(directory)
+    shutil.rmtree(directory, ignore_errors=True)
+
+
 def remove_run(workdir):
     """Stop the programs that still run from this directory, then delete it."""
     listing = subprocess.run(["ps", "-axww", "-o", "pid=,args="], capture_output=True, text=True, errors="replace", check=False).stdout
@@ -16467,7 +16520,7 @@ def remove_run(workdir):
             except OSError:
                 pass
 
-    shutil.rmtree(workdir, ignore_errors=True)
+    remove_tree(workdir)
 
 
 def remove_old_runs():
