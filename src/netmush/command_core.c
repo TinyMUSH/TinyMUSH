@@ -706,6 +706,11 @@ static void cmdent_two_args(CMDRUN *run)
 	char empty[1] = "";
 	char *text = parse_to(&run->arg, '=', EV_STRIP_TS);
 
+	if (!run->arg && (run->cmdp->callseq & CS_ASKS))
+	{
+		run->key |= KEY_ASKS;
+	}
+
 	if (!run->arg || !*run->arg)
 	{
 		run->arg = empty;
