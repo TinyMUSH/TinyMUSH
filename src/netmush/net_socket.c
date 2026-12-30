@@ -24,7 +24,8 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-#define PORT_TRIES 10 /*!< Tenths of a second */
+#define PORT_TRIES 100       /*!< At startup, tenths of a second to wait for the ports in use, all together */
+#define PORT_TRIES_RESTART 10 /*!< The same for the new ports of a restart: the players wait too */
 
 /**
  * @brief Create the TCP socket of the server and reserve its port
@@ -95,8 +96,17 @@ static int _bsd_socket_create(int port, bool local)
 	/* Bind socket to address */
 	int refused = bind(sock_fd, address, size);
 
-	/* The connection program of a server that just stopped releases the port a moment after it */
-	for (int i = 0; refused < 0 && errno == EADDRINUSE && i < PORT_TRIES; i++)
+	/* The connection program of a server that was killed releases the port a moment after it, more on a busy computer */
+	static int waited = 0;
+	int limit = mushstate.restarting ? PORT_TRIES_RESTART : PORT_TRIES;
+
+	if (refused < 0 && errno == EADDRINUSE && waited < limit)
+	{
+		log_write(LOG_ALWAYS, "NET", "WAIT", "Port %d is in use: waiting for it, %d seconds at most.", port, (limit - waited + 9) / 10);
+		errno = EADDRINUSE;
+	}
+
+	for (; refused < 0 && errno == EADDRINUSE && waited < limit; waited++)
 	{
 		usleep(100000);
 		refused = bind(sock_fd, address, size);
