@@ -5358,6 +5358,10 @@ def test_sql(new_server, checks):
     checks.check("many long sql()", found.count("#-1") == 50 and time.time() - start < 1, time.time() - start)
     checks.check("a new command waits again", "<1>" in value("SELECT 1"))
     client.run("&QUERY me=INSERT INTO test SELECT 'x', 'x', x + 1000 FROM (WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c) SELECT x FROM c)")
+    for limit, name in (("d", "sql"), ("d", "sqltrigger"), ("q", "sqltrigger"), ("d", "sqlsemaphore"), ("q", "sqlsemaphore"), ("d", "sqldisconnect"), ("d", "sqlconnect")):
+        arguments = "" if "connect" in name else "SELECT 1"
+        checks.check(f"nofx({limit},{name}())", "<#-1 PERMISSION DENIED>" in client.run(f"think <[nofx({limit},{name}({arguments}))]>"))
+
     checks.check("canceled write", "<#-1>" in client.run("think <[sql(v(QUERY))]>") and "<3>" in value("SELECT count(*) FROM test"))
     for query in ("SELECT 'a' LIKE printf('%.900000c', '%')", "SELECT length(zeroblob(900000000))", "SELECT max(length(randomblob(1000000))) FROM test, test a, test b, test c, test d, test e, test f"):
         start = time.time()
@@ -9096,6 +9100,24 @@ def test_nofx(new_server, checks):
         reply = think(f"[nofx({others},{call})]")
         checks.check(f"{name}: other limits", denied not in reply and (name != "cemit" or "hello" in reply), reply)
         checks.check(f"{name}: done", f"<{after}>" in think(state), think(state))
+
+    # Every function with an effect, and the letters that stop it. The first argument is enough: it is not called
+    for limits, names in (
+            ("d", "command create link set tel wipe"),
+            ("dv", "write"),
+            ("dqo", "force"),
+            ("q", "trigger wait"),
+            ("o", "benchmark cemit list list2 loop oemit oob pemit remit"),
+            ("v", "clearvars construct delimit destruct grid gridmake gridset gridsize let linstances load lstructures lvars"),
+            ("v", "modify read regparse regparsei setx store structure unload unstructure wildparse x xvars z"),
+            ("s", "dup empty items lstack peek pop popn push swap toss")):
+        for name in names.split():
+            for limit in limits:
+                found = [think(f"[nofx({limit},{name}({','.join(['a'] * count)}))]") for count in (0, 1, 2, 3, 4)]
+                checks.check(f"nofx({limit},{name}())", any(f"<{denied}>" in text for text in found), found[1])
+
+    found = think("[nofx(d,force(me,@create Hidden))][nofx(o,force(me,think out))]")
+    checks.check("a forced command does not go around the limits", "Hidden" not in found and "out\r" not in found, found)
 
     client.close()
     server.stop()

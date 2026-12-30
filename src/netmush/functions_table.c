@@ -514,7 +514,7 @@ FUN flist[] = {
     {"BASECONV", fun_baseconv, 3, 0, CA_PUBLIC, NULL},
     {"BEEP", fun_beep, 0, 0, CA_WIZARD, NULL},
     {"BEFORE", fun_before, 0, FN_VARARGS, CA_PUBLIC, NULL},
-    {"BENCHMARK", fun_benchmark, 2, FN_NO_EVAL, CA_PUBLIC, NULL},
+    {"BENCHMARK", fun_benchmark, 2, FN_NO_EVAL | FN_OUTFX, CA_PUBLIC, NULL},
     {"BNAND", fun_bnand, 2, 0, CA_PUBLIC, NULL},
     {"BOUND", fun_bound, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"BOR", fun_bor, 2, 0, CA_PUBLIC, NULL},
@@ -612,7 +612,7 @@ FUN flist[] = {
     {"FLOOR", fun_floor, 1, 0, CA_PUBLIC, NULL},
     {"FLOORDIV", fun_floordiv, 2, 0, CA_PUBLIC, NULL},
     {"FOLD", fun_fold, 0, FN_VARARGS, CA_PUBLIC, NULL},
-    {"FORCE", fun_force, 2, FN_QFX, CA_PUBLIC, NULL},
+    {"FORCE", fun_force, 2, FN_QFX | FN_DBFX | FN_OUTFX, CA_PUBLIC, NULL},
     {"FOREACH", fun_foreach, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"FULLNAME", handle_name, 1, NAMEFN_FULLNAME, CA_PUBLIC, NULL},
     /**
@@ -624,10 +624,10 @@ FUN flist[] = {
     {"GRABALL", fun_graball, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"GREP", perform_grep, 0, FN_VARARGS | GREP_EXACT, CA_PUBLIC, NULL},
     {"GREPI", perform_grep, 0, FN_VARARGS | GREP_EXACT | REG_CASELESS, CA_PUBLIC, NULL},
-    {"GRID", fun_grid, 0, FN_VARARGS, CA_PUBLIC, NULL},
-    {"GRIDMAKE", fun_gridmake, 0, FN_VARARGS, CA_PUBLIC, NULL},
-    {"GRIDSET", fun_gridset, 0, FN_VARARGS, CA_PUBLIC, NULL},
-    {"GRIDSIZE", fun_gridsize, 0, 0, CA_PUBLIC, NULL},
+    {"GRID", fun_grid, 0, FN_VARARGS | FN_VARFX, CA_PUBLIC, NULL},
+    {"GRIDMAKE", fun_gridmake, 0, FN_VARARGS | FN_VARFX, CA_PUBLIC, NULL},
+    {"GRIDSET", fun_gridset, 0, FN_VARARGS | FN_VARFX, CA_PUBLIC, NULL},
+    {"GRIDSIZE", fun_gridsize, 0, FN_VARFX, CA_PUBLIC, NULL},
     {"GROUP", fun_group, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"GT", fun_gt, 2, 0, CA_PUBLIC, NULL},
     {"GTE", fun_gte, 2, 0, CA_PUBLIC, NULL},
@@ -995,7 +995,7 @@ FUN flist[] = {
     {"WORDS", fun_words, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"WRAP", fun_wrap, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"WRITABLE", fun_writable, 2, 0, CA_PUBLIC, NULL},
-    {"WRITE", fun_write, 2, FN_VARFX, CA_PUBLIC, NULL},
+    {"WRITE", fun_write, 2, FN_VARFX | FN_DBFX, CA_PUBLIC, NULL},
     /**
      * - X -
      */
