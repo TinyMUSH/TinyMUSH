@@ -13,7 +13,7 @@
  * module, reads its input and sends its output. A module can also ask the main
  * loop to watch a descriptor.
  *
- * See docs/Code/MODULES_DEVELOPMENT.md.
+ * See docs/Code/MODULES.md.
  */
 
 #include "config.h"

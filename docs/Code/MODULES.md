@@ -61,7 +61,7 @@ The source file starts with the headers of the server:
 #include "prototypes.h"
 ```
 
-Then read [Memory and Strings](ALLOC_DOCUMENTATION.md): modules follow the same rules as the server.
+Then read [Memory and Strings](MEMORY.md): modules follow the same rules as the server.
 
 ## Names
 
@@ -158,7 +158,7 @@ CMDENT mod_hello_cmdtable[] = {
     {(char *)NULL, NULL, 0, 0, 0, NULL, NULL, NULL, {NULL}}};
 ```
 
-The name must be in lowercase. The [commands reference](COMMANDS_AND_REGISTRIES_REFERENCE.md#commands) lists the permissions, the call types, the parameters that each type gives to the function, and the switches.
+The name must be in lowercase. The [commands reference](COMMANDS.md#commands) lists the permissions, the call types, the parameters that each type gives to the function, and the switches.
 
 For a command of one character stuck to its argument, such as `-text`, add `CS_LEADIN` to `CS_ONE_ARG`, then call `register_prefix_cmds("-")` after `register_commands()`. The mail module does this.
 
@@ -615,7 +615,7 @@ The program itself uses `control.c` and `messages.c` of `src/netmush/slaves/`. T
 
 ## Tests
 
-Compile with `-DCMAKE_BUILD_TYPE=Debug` and [AddressSanitizer](ALLOC_DOCUMENTATION.md#find-a-problem), and test on a separate game. Try at least:
+Compile with `-DCMAKE_BUILD_TYPE=Debug` and [AddressSanitizer](MEMORY.md#find-a-problem), and test on a separate game. Try at least:
 
 - the commands and functions without argument, with too many, and with very long ones;
 - a player without rights, a guest, and an object that was destroyed;

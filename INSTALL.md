@@ -8,6 +8,12 @@
 - [Module Configuration](#module-configuration)
 - [Starting the Server](#starting-the-server)
 - [Initial Setup](#initial-setup)
+- [SSH](#ssh)
+- [Telnet with TLS](#telnet-with-tls)
+- [Public API](#public-api)
+- [SQL](#sql)
+- [IPv6](#ipv6)
+- [Configuration Files](#configuration-files)
 - [Common Issues](#common-issues)
 - [Database Restoration](#database-restoration)
 - [Directory Structure](#directory-structure)
@@ -36,9 +42,7 @@ The game listens on port **6250**. The password of God (#1) is **potrzebie**: [c
 
 ### Ubuntu and Debian
 
-```bash
-sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev zlib1g-dev libssl-dev
-```
+The line `sudo apt install` of the [Quick Start](#quick-start) has everything.
 
 ### macOS (Homebrew)
 
@@ -220,7 +224,7 @@ module comsys
 
 The [agent module](src/modules/agent/README.md) is compiled but not loaded by default. It lets local programs use the game without Telnet. So are the module for [SQL](#sql) and the [bulletin board](src/modules/bbs/README.md).
 
-See [docs/Code/MODULES_DEVELOPMENT.md](docs/Code/MODULES_DEVELOPMENT.md) for module development.
+See [docs/Code/MODULES.md](docs/Code/MODULES.md) for module development.
 
 ## Starting the Server
 
@@ -551,12 +555,8 @@ TinyMUSH/
 │   ├── docs/              Help files and texts of the game
 │   ├── systemd/           systemd service templates
 │   └── ufw/               Ports of the game, for the firewall UFW
-├── docs/
-│   ├── API.md             API for programs and web pages
-│   ├── FAQ.md             Questions of game administrators
-│   ├── CONVERTING.md      Conversion from TinyMUX and TinyMUSH 2.2
-│   ├── Code/              Development documentation
-│   └── Historical/        History of the old versions
+├── docs/                   Documents: README.md lists them
+│   └── Code/              For those who change the server
 └── scripts/               Tests, and clients of the agent module
     └── regression/        Regression tests
 ```
@@ -640,7 +640,7 @@ To write only the flatfiles, `backups/netmush.db.FLAT` and those of the modules,
 
 ## Upgrading
 
-1. Read [KNOWN_BUGS.md](KNOWN_BUGS.md) for what changed.
+1. Read [CHANGELOG.md](CHANGELOG.md#versions) for what changed.
 2. Make a backup with `@backup`, then stop the server with `@shutdown`.
 3. In the root of the sources:
 
@@ -655,4 +655,4 @@ To write only the flatfiles, `backups/netmush.db.FLAT` and those of the modules,
 
 ## More Help
 
-[Questions](docs/FAQ.md), [known bugs](KNOWN_BUGS.md), [security](SECURITY.md), [issues](https://github.com/TinyMUSH/TinyMUSH/issues), or tinymush@googlegroups.com. To work on the server itself, see [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
+[All the documents](docs/README.md), [questions](docs/FAQ.md), [known bugs](KNOWN_BUGS.md), [security](SECURITY.md), [issues](https://github.com/TinyMUSH/TinyMUSH/issues), or tinymush@googlegroups.com. To work on the server itself, see [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).

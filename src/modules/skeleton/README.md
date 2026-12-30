@@ -2,7 +2,7 @@
 
 A small working module to copy when you start a new one. It has a configuration parameter, a command, a softcode function and a hash table.
 
-The [Module Development Guide](../../../docs/Code/MODULES_DEVELOPMENT.md) explains the tables, the hooks, the storage and the network API. This page only covers the copy.
+The [Module Development Guide](../../../docs/Code/MODULES.md) explains the tables, the hooks, the storage and the network API. This page only covers the copy.
 
 ## Create Your Module
 

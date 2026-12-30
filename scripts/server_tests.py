@@ -9791,6 +9791,68 @@ def test_penn_help(new_server, checks):
     checks.check("no tree of attributes", value("get(me/TREE`LEAF)") == "leaf")
 
 
+def test_document_links(new_server, checks):
+    """The documents name files and titles that exist, and docs/README.md lists them all."""
+    root = os.path.abspath(os.path.join(SCRIPTS, ".."))
+    folders = [root] + [os.path.join(root, name) for name in ("docs", "docker", "src", ".github")]
+    paths = glob.glob(os.path.join(root, "*.md"))
+
+    for folder in folders[1:]:
+        paths += glob.glob(os.path.join(folder, "**", "*.md"), recursive=True)
+
+    def read(path):
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+
+    # An example is not a title nor a link
+    texts = {os.path.abspath(path): re.sub(r"^ *```.*?^ *```", "", read(path), flags=re.M | re.S) for path in paths}
+
+    def titles(text):
+        """The names that GitHub gives to the titles."""
+        found, count = set(), {}
+
+        for title in re.findall(r"^#{1,6} +(.*?) *$", text, re.M):
+            title = re.sub(r"\[(.*?)\]\(.*?\)", r"\1", title).lower()
+            name = re.sub(r"[^\w\- ]", "", title).replace(" ", "-")
+            found.add(f"{name}-{count[name]}" if name in count else name)
+            count[name] = count.get(name, 0) + 1
+
+        return found
+
+    checks.check("there are documents", len(texts) > 20, str(len(texts)))
+
+    for path, text in sorted(texts.items()):
+        wrong = []
+
+        for link in re.findall(r"\]\(([^)\s]+)\)", re.sub(r"`[^`\n]*`", "", text)):
+            if re.match(r"[a-z]+:", link):
+                continue
+
+            name, _, title = link.partition("#")
+            target = os.path.abspath(os.path.join(os.path.dirname(path), name)) if name else path
+
+            if not os.path.exists(target) or (title and (target not in texts or title not in titles(texts[target]))):
+                wrong.append(link)
+
+        checks.check(f"the links of {os.path.relpath(path, root)}", not wrong, repr(wrong))
+
+    index = os.path.join(root, "docs", "README.md")
+    listed = {os.path.abspath(os.path.join(root, "docs", link.partition("#")[0])) for link in re.findall(r"\]\(([^)\s]+)\)", texts[index])}
+    missing = [os.path.relpath(path, root) for path in texts if path not in listed | {index, os.path.join(root, "README.md"), os.path.join(root, "CLAUDE.md")}]
+    checks.check("docs/README.md lists every document", not missing, repr(missing))
+
+    # The help, the configuration and the comments also name documents
+    wrong = []
+
+    for pattern in ("src/docs/*.txt", "src/configs/*", "src/modules/*/*.txt", "src/**/*.c", "src/**/*.h", "src/**/*.js", "scripts/*.py"):
+        for path in glob.glob(os.path.join(root, pattern), recursive=True):
+            for name in re.findall(r"\bdocs/[\w/-]+\.md\b", read_file(path)):
+                if not os.path.exists(os.path.join(root, name)):
+                    wrong.append(f"{os.path.relpath(path, root)}: {name}")
+
+    checks.check("the documents named elsewhere", not wrong, repr(wrong))
+
+
 def test_help_pages(new_server, checks):
     """The pages of the help files: no title twice, each continued page exists and comes next, and the game shows them."""
     pages = {}
@@ -17334,6 +17396,7 @@ TESTS = {
     "emptycalls": test_empty_calls,
     "suggestions": test_suggestions,
     "helppages": test_help_pages,
+    "documentlinks": test_document_links,
     "pennhelp": test_penn_help,
     "moduleversions": test_module_versions,
     "modulehelp": test_module_help,

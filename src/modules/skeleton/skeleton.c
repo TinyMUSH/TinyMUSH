@@ -13,7 +13,7 @@
  * 4. Add the directory to modules.cmake, then build and install
  * 5. Add "module mymodule" to netmush.conf
  *
- * See README.md, and docs/Code/MODULES_DEVELOPMENT.md for the complete guide.
+ * See README.md, and docs/Code/MODULES.md for the complete guide.
  */
 
 #include "config.h"

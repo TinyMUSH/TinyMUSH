@@ -76,17 +76,7 @@ Feature requests are welcome! Please:
 
 ### Prerequisites
 
-Install required dependencies:
-
-**Ubuntu/Debian:**
-```bash
-apt install build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev git
-```
-
-**macOS:**
-```bash
-brew install cmake lmdb gdbm pcre2 utf8proc libxcrypt git
-```
+Install the [libraries and tools of the installation guide](INSTALL.md#prerequisites), all of them: the tests skip what was not built.
 
 **Optional but recommended:**
 ```bash
@@ -217,7 +207,7 @@ void show_owner(dbref player, dbref thing)
 
 Everything that comes from the network, from a player or from a file can be wrong or hostile.
 
-- Allocate and write strings with the macros described in [Memory and Strings](docs/Code/ALLOC_DOCUMENTATION.md), not with `malloc()`, `free()`, `strcpy()`, `strcat()` or `sprintf()`.
+- Allocate and write strings with the macros described in [Memory and Strings](docs/Code/MEMORY.md), not with `malloc()`, `free()`, `strcpy()`, `strcat()` or `sprintf()`.
 - Never use a text that comes from a player as a format: write `"%s", text`.
 - Check an object with `Good_obj()` before you use it, and the permissions of the player before you act.
 - Any softcode that you run can destroy an object or close a connection. Check them again after it.
@@ -225,12 +215,7 @@ Everything that comes from the network, from a player or from a file can be wron
 
 ### Documents for Developers
 
-| Document | Content |
-|---|---|
-| [Memory and Strings](docs/Code/ALLOC_DOCUMENTATION.md) | allocation, strings, how to find memory errors |
-| [Commands and Registries](docs/Code/COMMANDS_AND_REGISTRIES_REFERENCE.md) | how to add a command, function, flag, power or attribute |
-| [Module Development Guide](docs/Code/MODULES_DEVELOPMENT.md) | how to extend the server without changing it |
-| [Flatfile Format](docs/Code/FLATFILE_FORMAT.md) | what a flatfile contains, line by line |
+[docs/README.md](docs/README.md#change-the-server) lists them: modules, commands, memory, flatfiles, and the choices behind the server. Read the part of [DESIGN.md](docs/Code/DESIGN.md) about what you change.
 
 ## Testing
 
@@ -253,7 +238,7 @@ python3 scripts/regression_test.py -c scripts/regression/functions_math.conf
 
 The commands run as #1 and change the game: do not use a game that matters.
 
-For a change in memory management or in the network code, also run the server tests on a build with [AddressSanitizer](docs/Code/ALLOC_DOCUMENTATION.md#find-a-problem). GitHub does it for each pull request.
+For a change in memory management or in the network code, also run the server tests on a build with [AddressSanitizer](docs/Code/MEMORY.md#find-a-problem). GitHub does it for each pull request.
 
 `scripts/telnet_decoder.py` shows the Telnet negotiation of a server.
 
@@ -268,7 +253,7 @@ For a change in memory management or in the network code, also run the server te
 
 2. Make your changes, with their tests.
 3. [Run all the tests](#running-tests).
-4. Update the documentation: the help in `src/docs/`, or in the directory of the module, and [KNOWN_BUGS.md](KNOWN_BUGS.md) for a bug that you fix.
+4. Update the documentation: the help in `src/docs/`, or in the directory of the module, and [CHANGELOG.md](CHANGELOG.md) for what changes in the game. A new document needs a line in [docs/README.md](docs/README.md).
 5. Commit. Say what changed and why, and name the issue if there is one: `Fixes #123`.
 6. Push the branch to your fork with `git push origin fix/my-subject`, then open the pull request on GitHub. Describe the change, what you tested, and what the owners of a game must do, if anything.
 
@@ -281,11 +266,11 @@ For a change in memory management or in the network code, also run the server te
 
 ## Module Development
 
-The [skeleton module](src/modules/skeleton/README.md) is there to be copied. The [Module Development Guide](docs/Code/MODULES_DEVELOPMENT.md) explains the rest.
+The [skeleton module](src/modules/skeleton/README.md) is there to be copied. The [Module Development Guide](docs/Code/MODULES.md) explains the rest.
 
 ## Getting Help
 
-- **Documentation**: Check [docs/](docs/) directory
+- **Documentation**: [docs/README.md](docs/README.md)
 - **Issues**: Search [GitHub issues](https://github.com/TinyMUSH/TinyMUSH/issues)
 - **Email**: tinymush@googlegroups.com
 

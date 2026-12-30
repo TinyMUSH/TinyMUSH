@@ -53,49 +53,32 @@ connect #1 potrzebie
 - **Several games** can share one installation of the server, with their own data, configuration and texts
 - **Modules** in C, to add commands, functions or network protocols without a change to the server
 - **Restart** without losing the connections, with `@restart`, and after a crash when it is possible
-- **API** for local programs: bots, web gateways, administration scripts, and AI assistants that play a character
+- **Web client** in the browser, with panels, mail, bulletin board and sounds, once the public API is on
+- **Encrypted connections** with SSH and TLS, optional in the build
+- **SQL** for the softcode, with SQLite, PostgreSQL or MariaDB
+- **API** for programs: bots, web pages, administration scripts, and AI assistants that play a character
 
 ## What Changed Since TinyMUSH 3
 
 - The build uses CMake, and the code is C17.
 - LMDB replaces GDBM. GDBM still works, but it is at the end of its life: do not choose it for a new game. See [how to change](INSTALL.md#change-the-database).
 - Flatfiles have a new format, with a checksum: a damaged file is refused. The flatfiles of TinyMUSH 3 can still be loaded.
-- Colors can have 24 bits.
-- Memory is checked, and each change is tested with AddressSanitizer, hostile input and damaged files.
+- Texts can have all the characters of Unicode, and colors 24 bits.
+- Players can connect with a web browser, SSH or TLS, and not only with Telnet.
+- Each change is tested with AddressSanitizer, hostile input and damaged files.
 
 The softcode must work as in TinyMUSH 3.2. If it does not, [tell us](https://github.com/TinyMUSH/TinyMUSH/issues).
 
 ## Documentation
 
+**[docs/README.md](docs/README.md) lists every document.** The main ones:
+
+- [INSTALL.md](INSTALL.md): installation, configuration, backups, upgrades
+- [SECURITY.md](SECURITY.md): how to protect a game, and to report a vulnerability
+- [CHANGELOG.md](CHANGELOG.md): what is new, and what each version changed
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to change the server
+
 In the game, `help` describes the commands and functions, and `wizhelp` those of the wizards and the configuration.
-
-**To run a game:**
-
-| Document | Content |
-|----------|---------|
-| [INSTALL.md](INSTALL.md) | Installation, configuration, backups, upgrades |
-| [docs/FAQ.md](docs/FAQ.md) | Lost password, log files, guests, marker flags and other questions |
-| [docs/API.md](docs/API.md) | The web client, and the API for programs and web pages |
-| [docs/PANELS.md](docs/PANELS.md) | The panels of the web client: gauges, buttons, map |
-| [docs/SOUNDS.md](docs/SOUNDS.md) | The sounds and the music of the web client |
-| [docs/CONVERTING.md](docs/CONVERTING.md) | Conversion of a TinyMUX or TinyMUSH 2.2 database |
-| [docker/README.md](docker/README.md) | The game in a container |
-| [SECURITY.md](SECURITY.md) | How to protect a game, and to report a vulnerability |
-| [KNOWN_BUGS.md](KNOWN_BUGS.md) | Open problems, and what each version fixed |
-| [NEWS.md](NEWS.md) | The main new features |
-
-**To change the server:**
-
-| Document | Content |
-|----------|---------|
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Code guidelines, tests, pull requests |
-| [Module Development Guide](docs/Code/MODULES_DEVELOPMENT.md) | How to write a module |
-| [Commands and Registries](docs/Code/COMMANDS_AND_REGISTRIES_REFERENCE.md) | How to add a command, function, flag, power or attribute |
-| [Memory and Strings](docs/Code/ALLOC_DOCUMENTATION.md) | Allocation and strings |
-| [Flatfile Format](docs/Code/FLATFILE_FORMAT.md) | What a flatfile contains |
-| [Source code documentation](https://tinymush.github.io/TinyMUSH/) | Made by Doxygen from the source code |
-
-**Modules:** [mail](src/modules/mail/) and [comsys](src/modules/comsys/) (channels) are loaded by default. [agent](src/modules/agent/README.md), for AI agents and local programs, is compiled, but not loaded. [bbs](src/modules/bbs/README.md), a bulletin board, is compiled, but not loaded either. [skeleton](src/modules/skeleton/README.md) is an example to copy.
 
 ## Project History
 
@@ -107,7 +90,7 @@ TinyMUSH 3 came from the merger of TinyMUSH 2.2 and TinyMUX, by:
 - Scott Dorr (since 3.0 beta 23)
 - Eddy Beaupré (since 3.1 p1, and TinyMUSH 4)
 
-Its versions are 3.0 (the merger), 3.1 and 3.2. Version 3.3 was never released. The [changes of the old versions](docs/Historical/ChangeLog.History.md) and [everybody who took part](AUTHORS.md) have their own pages.
+Its versions are 3.0 (the merger), 3.1 and 3.2. Version 3.3 was never released: it was abandoned, and its code became TinyMUSH 4. The [changes of the old versions](docs/CHANGELOG-OLD.md) and [everybody who took part](AUTHORS.md) have their own pages.
 
 ## Help and Contributions
 
