@@ -1,8 +1,10 @@
-## Plan: incremental refactoring of src/netmush
+# Plan of the work on TinyMUSH
 
 Updated on December 30, 2026, after v4.0.0.1466.
 
-**Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
+What is done, what remains, and why each choice was made. The first steps were the refactoring of `src/netmush`, hence the name of this page.
+
+**Goal of the refactoring:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
 ## Rules
 
@@ -35,320 +37,61 @@ Updated on December 30, 2026, after v4.0.0.1466.
 
 ## Status
 
-`src/netmush` has 174 `.c` files and about 101,000 lines. 14 files have more than 1000 lines.
+All the steps are finished. In version 1466, `src/netmush` has 200 `.c` files and about 118,000 lines, without the slaves. 23 files have more than 1000 lines.
 
-**Done:**
-- Functions: `funstring`, `funstring_format`, `funmath`, `funmisc`, `funiter`, `funlist`, `funlist_advanced`
-- Objects: `object`, `predicates`, `look`, `look_content`
-- Evaluator: `eval`, with `eval_parse`, `eval_regs`, `eval_tcache`, `eval_gender` and `eval_subst`
-- Commands: `command.c` replaced by `command_core`, `command_access`, `command_hooks` and `command_admin`, then removed
-- All of step 1: `game`, `netcommon`, `db_flatfile`
-- All of step 2: `set`, `create`, `db_attributes`, `walkdb`, `db_objects`, `command_admin`, `ansi`
-- All of step 3: the twelve functions that were too long
-- All of step 4: the check of the functions of the game
-- All of step 5: the names of the files, the split headers, the private functions
-- All of step 6: the reading of the whole source
-- After the steps: the passwords of `create`, `@password` and the guests are calculated in the thread of the logins, and the modules `mail`, `comsys` and `api` are read, as in step 6
-
-- All of step 7: the UTF-8 mode
-- Step 8: the connections, with SSH, IPv6 and the slaves
-- Step 9: SQL, with SQLite, PostgreSQL and MySQL/MariaDB
-- Step 10: the flags and powers of the modules
-- Step 11: the additions to Telnet, with TLS
-
-**Next:** step 12, the public API
-
-**Remaining:**
-
-| Subject | State |
+| Steps | Subject |
 |---|---|
-| 55 functions of more than 200 lines, the longest of 427 lines (`check_dead_refs()`) | only when there is a need |
-| `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change | only when there is a need |
-| Access to the API from the network | see [step 12](#step-12-the-public-api) |
-| Native Windows version | dropped after a trial that passed the tests: the softcode was about three times slower than on Linux. On Windows, use WSL2 |
+| 1 to 6 | The files, the functions, and the reading of the whole source |
+| 7 | UTF-8 |
+| 8 to 15 | Connections, SQL, flags of the modules, Telnet, public API, characters of the AI, panels, links |
+| 16, 17, 24 | Ideas from TinyMUX and PennMUSH |
+| 18 to 23 | Inherited locks, help of the modules, login screens, bulletin board, review with random commands, signatures |
 
-## Step 1: the files that mix several roles
+### To do
 
-### 1. game.c: done
-
-`game.c` (4060 lines) is split into `notify.c`, `attr_match.c`, `backup.c`, `dump.c`, `dbconvert.c` and `game.c`. Its `main` function was split in step 3.
-
-### 2. netcommon.c: done
-
-`netcommon.c` (3399 lines) is split into `net_output.c`, `net_login.c`, `net_who.c`, `net_site.c` and `netcommon.c`.
-
-### 3. db_flatfile.c: done
-
-`db_flatfile.c` (2422 lines) is split into `db_boolexp.c` (locks), `db_upgrade.c` (old formats), `db_records.c` (records of the database), `db_module.c` (files of the modules) and `db_flatfile.c`.
-
-## Step 2: the other big files
-
-Decide how to split a file after reading it.
-
-| File | Lines before | Status | Split into |
-|------|--------------|--------|------------|
-| `set.c` | 2022 | done | `set_attr` (attributes), `set_name` (names, aliases), `set_owner` (owner, zone), `set_lock` (locks), `set` |
-| `create.c` | 1782 | done | `create_object` (`@create`, `@pcreate`, `@robot`, `@parent`), `create_destroy` (`@destroy`), `create` (`@dig`, `@open`, `@link`, `@clone`) |
-| `db_attributes.c` | 1713 | done | `db_attr_names` (names and numbers), `db_attr_list` (lists of the attributes of an object), `db_attributes` (read, write, inheritance) |
-| `walkdb.c` | 1703 | done | `walkdb_search` (`@search`, `@mark`, `search()`), `walkdb_mark` (marks, `@floaters`), `olist` (lists of objects), `walkdb` (`@dolist`, `@find`, `@stats`, `@chownall`) |
-| `db_objects.c` | 1681 | done | `db_admin` (`@fixdb`, `@attribute`), `db_values` (object numbers, values in the files), `db_restart` (state kept by `@restart`), `db_zone` (control through the zone), `db_objects` (names, size of the database) |
-| `command_admin.c` | 1996 | done | `command_list` (`@list`: commands and attributes), `command_stats` (`@list`: tables, process, memory), `command_conf` (permissions and aliases in the configuration), `command_admin` (`@list`, costs, parameters) |
-| `ansi.c` | 3826 | done | `ansi_color` (table of colors, search for the nearest one), `ansi_parse` (colors written by the players, `%x`), `ansi_sequence` (reads the ANSI sequences), `ansi_mushcode` (conversion to MUSHcode), `ansi` (sequences sent to the terminal) |
-
-## Step 3: the functions that are too long
-
-Moving a function of 600 lines does not make it clearer. This work changes the code: one function for each pull request, after its file was split.
-
-| Function | File | Lines, about | Status |
-|----------|------|--------------|--------|
-| `main` | `game.c` | 710 | done: 100 lines and 21 small functions, test `startup` |
-| `perform_align` | `funstring_align.c` | 610 | done: 50 lines and 10 small functions, test `align` |
-| `handle_ucall` | `funvars_registers.c` | 590 | done: 60 lines and 6 small functions, test `ucall` |
-| `db_read_flatfile` | `db_flatfile.c` | 580 | done: 90 lines and 10 small functions, tests `oldformats` and `flatnumbers` |
-| `process_command` | `command_core.c` | 560 | done: `execute_command()`, 50 lines, and 20 small functions, test `matching` |
-| `_notify_check_va` | `notify.c` | 540 | done: 30 lines and 18 small functions, tests `delivery` and `listening` |
-| `backup_mush` | `backup.c` | 480 | done: 30 lines and 19 small functions, tests `backup` and `backupfailures` |
-| `_eval_expand_percent` | `eval_subst.c` | 480 | done: 159 lines (a simple `switch`) and 8 small functions, tests `substitutions` and `percentcolors` |
-| `do_examine` | `look_scan.c` | 470 | done: 80 lines and 13 small functions, tests `examining` and `examineothers` |
-| `search_setup` | `walkdb_search.c` | 450 | done: 37 lines, 6 small functions and a table of the classes, test `searchclasses` |
-| `process_cmdent` | `command_core.c` | 440 | done: 43 lines, 13 small functions and a `CMDRUN` structure, tests `commandforms` and `wildcards` |
-| `list_memory` | `command_stats.c` | 440 | done: 22 lines, a table of the lines to show and 30 very small functions, test `memorylist` |
-
-## Step 4: check each function of the game
-
-The split is finished. What remains is to make sure that the 431 functions that the players can call answer as before, and that none of them puts the server in danger.
-
-### Method
-
-1. **Compare with TinyMUSH 3.2**: the same random calls on both servers. A difference is a bug, unless the help or a decision explains it. TinyMUSH 3.2 only runs on an isolated network.
-2. **Run the examples of the help** and compare the answers.
-3. **Call all the functions at random**, nested, with AddressSanitizer: long texts, colors, empty arguments, extreme numbers. Look for memory errors, for a server that stops answering, and for memory that grows.
-4. Each defect is fixed with a test that fails on the old server.
-
-### Progress
-
-| Part | Status |
-|------|--------|
-| Functions that 3.2 also has, random calls | done: about 780,000 calls, then 1.2 million with the colors shown |
-| Examples of the help | done: 534 examples |
-| Nested calls with AddressSanitizer | done: about 4.4 million calls by an ordinary player, the last 820,000 without error |
-| Functions without any test, functions of the `mail` and `comsys` modules | done: test `otherfunctions` |
-| Functions that change the game, used by a wizard (`create()`, `set()`, `tel()`, `force()`...) | done: about 15,000 calls compared with 3.2, by #1 and by a player, with the state of the game after each call |
-| Functions that depend on the time, on chance or on the connections | done: about 1.8 million calls for the dates, distribution of the random numbers, two connections of the same player |
-| Commands, at random with AddressSanitizer | done: about 300,000 commands by a player and a wizard, no error |
-| Commands, compared with 3.2 | done: about 57,000 commands by #1 and by a player, with the channels and the mail |
-| Pueblo mode (`HTML` flag, `PUEBLOCLIENT`), compared with 3.2 | done: about 19,000 commands, no defect |
-| Memory lost by the commands and the functions (`@list raw_memory`) | done: about 3,100 calls |
-| Before the login: waiting lines, Telnet options, refused addresses, many or slow visitors | done: tests `visitors`, `manyarrivals`, `slowdns` |
-
-### Defects found
-
-Fixed in v4.0.0.1052 (branch `fix/names-and-dates`), tests `renamememory` and `otherfunctions`: the day of the month in the dates (`Jan 01` instead of `Jan  1`), `lrand()` with a negative limit (already in 3.2), and the old name of an object, which was never released.
-
-Fixed in v4.0.0.1047, tests `commandanswers`, `quotafix`, `channeladmin` and `functionmemory`: `@quota/fix`, `@cdestroy` without any alias, the total of `@cwho/all`, the name of the exits in `@decompile` and `@sweep`, rooms without description, messages in an object that you carry, and the memory lost by `look`, the mail and seven functions.
-
-Differences with 3.2 that we keep: `think` evaluates its text only once in the queue (security fix); `set()` copies an attribute that the player can read, as `@set` does; `@create`, `give`, `@notify`, `@kick`, `@quota` and `@channel/charge` refuse a number that is not written correctly; `examine` shows the description only once; `@mail/replyall` also answers when the sender is the only recipient; `@list` shows tables.
-
-Fixed in v4.0.0.1040 (branch `fix/functions`), tests `functionlimits`, `asbefore`, `plainfunctions`, `coloredfunctions` and `otherfunctions`:
-
-- `table()`: a number of columns that is zero or huge.
-- Separator of 128 characters, one too many, in the functions that accept one.
-- `div()` rounded instead of truncating.
-- `and()`, `or()`, `xor()`, `not()`, `cand()`, `cor()`, `land()` and `lor()` took a negative number as false.
-- `before()` gave an empty text if the text to find was longer than the other one.
-- `stripchars()` required its third argument, which is optional.
-- `secure()`, `escape()` and `esc()` damaged the texts with colors.
-- After an unknown function, the end of the call was shown.
-- `pi()`, `e()` and the trigonometry in degrees only had the precision of a `double`: `asind(1)` gave 90.0000000000000035.
-- `left()`, `mid()`, `before()`, `delete()` and `strtrunc()` added an invisible code to a text without color: `switch(left(abc,1),a,yes,no)` answered `no`. The comparison with 3.2 did not see it, because the test player did not show the colors.
-- `reverse()` and `scramble()` cut the long texts with colors, and left some bold text.
-- `comsys`: a command of the maximum length was copied without its final zero.
-- `convsecs()` and `timefmt()`: dates out of the calendar.
-- Separator of one character without a final zero, which `extract()` compares as a text.
-- `qsub()` with an empty name, `ansipos()` outside of the text.
-- Slowness: `__xfind()` read the list of all the memory blocks of the server. They are now also in a tree sorted by address. The search for the nearest color keeps its last answers.
-
-The option `-ftrivial-auto-var-init=pattern` fills the local variables that are not initialized: it shows errors that depended on chance. The CI now uses it with AddressSanitizer.
-
-### Writes of LMDB
-
-Decided and done (v4.0.0.1047, test `groupedcommits`): the writes share a transaction. It is committed after `db_commit_interval` seconds (5 by default), at each dump and before each close. `MDB_NOSYNC` was rejected: a power failure could damage the whole database. If the server crashes in the middle of a write, the transaction is abandoned.
-
-Extended in v4.0.0.1063 (branch `fix/save-objects`), tests `savedobjects`, `wholecommands` and `fulldisk`: the objects, the flags and the names of attributes are written with the attributes. The commit takes place in the main loop, between two commands. Before, it came after 1,000 writes, sometimes in the middle of a command: an object that was only half created crashed the server when its number was used again. To measure this damage, do not count the messages of `@dbck` after `@destroy/instant`: it also gives some when nothing was killed.
-
-Extended to the modules in v4.0.0.1079 (branch `feature/save-modules`, test `savedmodules`): `db_module_save_changes()` asks the modules for their data, compares the checksum, and only writes what changed. The interval is at least 100 times the duration of the operation. 85 kills at random: no damaged file. For 100,000 messages (54 MB), the operation stops the server for 0.8 second, at most every 80 seconds.
-
-### Format of the flatfiles
-
-First step done (v4.0.0.1067, branch `feature/module-flatfiles`, test `moduleflatfiles`): one file for each module, with a header made of `name value` lines, a size and a checksum. The header names the flatfile of the game written at the same time. `docs/Code/MODULES_DEVELOPMENT.md` describes the format.
-
-Second step done (v4.0.0.1072, branch `feature/flatfile-format`, test `flatformat`): the main format has the same envelope, fields with names, and the flags, powers and attributes by name. `docs/Code/FLATFILE_FORMAT.md` describes it, and its code is in `db_flatfile4.c`. The old formats can still be read, and `dbconvert -3` still writes the one of TinyMUSH 3. About 24,000 files damaged at random: no crash. A conversion to the other format and back loses nothing.
-
-Third step done (v4.0.0.1075, branch `feature/dbconvert-modules`, test `dbconvertmodules`): `dbconvert --file` also writes the flatfiles of the modules, copied from their file in `db/`, next to the database.
-
-To do: TinyMUSH 4 will have a Legacy mode and a UTF-8 mode one day. The header already names the character set, but the LMDB or GDBM database does not yet. See [step 7](#step-7-utf-8).
-
-## Found on the way, to fix separately
-
-Done: the code that was not used is removed, `wizhelp.txt` describes the parameters that exist, and the parameters that did not work are fixed (v4.0.0.1029).
-
-Small defects fixed (v4.0.0.1085, branch `fix/small-defects-2`, test `smalldefects`): the names of `let()`, the false `DAMAG` alerts when a room is destroyed, the names of the signals in the log, `SIGXFSZ`, the flatfiles of the modules that are not loaded.
-
-Fixed next (v4.0.0.1089, branch `fix/signal-in-log`, test `signalinlog`): after a crash in the middle of a line of the log, the log now has the name of the signal, instead of `Recursive logging request`.
-
-Then (v4.0.0.1093, branch `fix/dns-queue`, tests `slowdns` and `manyarrivals`): the DNS thread uses a list with a lock instead of a System V queue, and the queue of the waiting connections goes from 5 to `SOMAXCONN`.
-
-Then (v4.0.0.1100, branch `fix/small-defects-3`, test `smalldefects`): `round()` and `translate()` answer as 3.2, the help of `dbconvert` is correct, and there is no compiler warning any more.
-
-Check of what happens before the login (v4.0.0.1104, branch `fix/before-login`, test `visitors`): waiting lines, Telnet options, refused addresses, many or slow visitors.
-
-Then (v4.0.0.1108, branch `feature/password-thread`, test `logins`): a thread hashes the passwords of the players who log in (`login_thread.c`). To do: `create`, `@password` and the guests still hash in the main loop.
-
-Review of `alloc.c` (branch `perf/alloc`, test `rawmemory`): the last block found is remembered, the string functions only write the text and its end, and a text that is too long always ends inside its block. 1.5 million random calls gave the same results as the old code, apart from these texts that did not end. Measured on ten kinds of commands: 25% less processor time.
-
-## Step 5: the organization of the files
-
-The files stay in one directory. The start of a name says to which group a file belongs, and no name has an obscure abbreviation.
-
-1. **Rename the files: done** (branch `refactor/file-names`). 122 files have a new name. The code did not change: the machine code of the 166 files is the same as before, in the Release and Debug builds. The rest of this plan, KNOWN_BUGS.md and the old change logs keep the names of their time. The table is below.
-2. **Split the files that mix several roles: done** (branch `refactor/split-mixed-files`). The functions did not change: each has the same machine code as before, apart from the line numbers recorded with the memory blocks and the padding.
-   - `predicates.c`: `object_costs.c`, `object_names.c`, and functions added to `object_utils.c`, `object_locks.c`, `object_notify.c` and `core_strings.c`
-   - `predicates_commands.c`: `cmd_flow.c` (`@switch`, `@end`), `cmd_hook.c`, `cmd_addcommand.c`
-   - `predicates_eval.c`: `object_messages.c` (`did_it()`), `cmd_verb.c`, `cmd_redirect.c`, and functions added to `cmd_flow.c`, `cmd_set_name.c` and `cmd_wizard.c`
-   - `predicates_locate.c` is now `object_locate.c`, and `predicates_prog.c` is `cmd_program.c`
-   - `walkdb.c`: `cmd_stats.c`, and functions added to `cmd_flow.c` (`@dolist`), `cmd_search.c` (`@find`) and `cmd_set_owner.c` (`@chownall`)
-   - `functions_object_locks.c` and `functions_object_search.c`: `functions_object_contents.c` (`lcon()`, `lexits()`, `entrances()`), and functions added to `functions_object.c` (`home()`, `money()`, `type()`, `hastype()`)
-3. **One header for each group: done** (branch `refactor/split-prototypes`). `prototypes.h` only includes the twelve `<prefix>_prototypes.h`, each of which can also be used alone. A short name such as `db.h` was avoided: Berkeley DB has the same. Each declaration is in the section of the file that has the function, checked with the compiled objects. 10 double declarations and 2 without a function are removed. The machine code does not change.
-   Also done (branch `refactor/flatfile-common`): `db_flatfile.c` has what is common to all the flatfile formats, `db_flatfile_v3.c` the old formats and `db_flatfile_v4.c` the present one. In the table below, the old `db_flatfile.c` is the whole code of that time.
-4. **`static`: done** (branch `refactor/static-functions`). 213 functions and about 100 variables and tables that only one file uses are now `static`: the server shows 1,137 names to the modules instead of 1,458. The functions that the modules use stay public, and so does the API of the modules, even if no module of this repository uses it. Six functions that nothing used are removed.
-
-`typedefs.h`, `constants.h` and `macros.h` stay as they are.
-
-| Old name | New name |
+| Subject | Detail |
 |---|---|
-| `alloc.c` | `core_alloc.c` |
-| `ansi.c` | `ansi_terminal.c` |
-| `api.c` | `core_module_api.c` |
-| `attr_match.c` | `object_attr_match.c` |
-| `backup.c` | `core_backup.c` |
-| `boolexp.c` | `object_locks.c` |
-| `boolexp_parse.c` | `object_locks_parse.c` |
-| `bsd.c` | `net_loop.c` |
-| `bsd_connection.c` | `net_connection.c` |
-| `bsd_dns.c` | `net_dns.c` |
-| `bsd_io.c` | `net_io.c` |
-| `bsd_signals.c` | `core_signals.c` |
-| `bsd_socket.c` | `net_socket.c` |
-| `command_admin.c` | `command_list_settings.c` |
-| `command_list.c` | `command_list_names.c` |
-| `command_stats.c` | `command_list_server.c` |
-| `conf.c` | `conf_file.c` |
-| `conf_data.c` | `conf_directives.c` |
-| `cque.c` | `queue_main.c` |
-| `cque_entry.c` | `queue_entry.c` |
-| `cque_exec.c` | `queue_exec.c` |
-| `cque_halt.c` | `queue_halt.c` |
-| `cque_notify.c` | `queue_notify.c` |
-| `cque_queue.c` | `queue_list.c` |
-| `cque_wait.c` | `queue_wait.c` |
-| `create.c` | `cmd_create.c` |
-| `create_destroy.c` | `cmd_destroy.c` |
-| `create_object.c` | `cmd_create_object.c` |
-| `db_filehelpers.c` | `db_files.c` |
-| `db_flatfile.c` | `db_flatfile_v3.c`, and `db_flatfile.c` for the common part |
-| `db_flatfile4.c` | `db_flatfile_v4.c` |
-| `dbconvert.c` | `db_convert.c` |
-| `dump.c` | `core_dump.c` |
-| `eval.c` | `eval_main.c` |
-| `file_c.c` | `core_text_cache.c` |
-| `flags.c` | `object_flags.c` |
-| `fnhelper.c` | `functions_helpers.c` |
-| `functions.c` | `functions_table.c` |
-| `funext.c` | `functions_external.c` |
-| `funiter.c` | `functions_iter.c` |
-| `funiter_apply.c` | `functions_iter_apply.c` |
-| `funiter_compose.c` | `functions_iter_compose.c` |
-| `funlist.c` | `functions_list.c` |
-| `funlist_advanced.c` | `functions_list_advanced.c` |
-| `funlist_edit.c` | `functions_list_edit.c` |
-| `funlist_filter.c` | `functions_list_filter.c` |
-| `funlist_sets.c` | `functions_list_sets.c` |
-| `funlist_sort.c` | `functions_list_sort.c` |
-| `funlist_tables.c` | `functions_list_tables.c` |
-| `funlist_utils.c` | `functions_list_utils.c` |
-| `funmath.c` | `functions_math.c` |
-| `funmath_arith.c` | `functions_math_arith.c` |
-| `funmath_bitwise.c` | `functions_math_bitwise.c` |
-| `funmath_compare.c` | `functions_math_compare.c` |
-| `funmath_logic.c` | `functions_math_logic.c` |
-| `funmath_trig.c` | `functions_math_trig.c` |
-| `funmath_vector.c` | `functions_math_vector.c` |
-| `funmisc.c` | `functions_misc.c` |
-| `funmisc_action.c` | `functions_misc_action.c` |
-| `funmisc_time.c` | `functions_misc_time.c` |
-| `funobj.c` | `functions_object.c` |
-| `funobj_attrs.c` | `functions_object_attrs.c` |
-| `funobj_flags.c` | `functions_object_flags.c` |
-| `funobj_locks.c` | `functions_object_locks.c` |
-| `funobj_search.c` | `functions_object_search.c` |
-| `funobj_speak.c` | `functions_object_speak.c` |
-| `funstring.c` | `functions_string.c` |
-| `funstring_align.c` | `functions_string_align.c` |
-| `funstring_ansi.c` | `functions_string_ansi.c` |
-| `funstring_border.c` | `functions_string_border.c` |
-| `funstring_check.c` | `functions_string_check.c` |
-| `funstring_crypto.c` | `functions_string_crypto.c` |
-| `funstring_format.c` | `functions_string_format.c` |
-| `funstring_search.c` | `functions_string_search.c` |
-| `funvars.c` | `functions_vars.c` |
-| `funvars_grids.c` | `functions_vars_grids.c` |
-| `funvars_regex.c` | `functions_vars_regex.c` |
-| `funvars_registers.c` | `functions_vars_registers.c` |
-| `funvars_stacks.c` | `functions_vars_stacks.c` |
-| `funvars_struct_core.c` | `functions_vars_struct_core.c` |
-| `funvars_struct_ops.c` | `functions_vars_struct_ops.c` |
-| `funvars_xvars.c` | `functions_vars_xvars.c` |
-| `game.c` | `core_main.c` |
-| `help.c` | `cmd_help.c` |
-| `htab.c` | `core_hashtable.c` |
-| `log.c` | `core_log.c` |
-| `login_thread.c` | `net_login_thread.c` |
-| `look.c` | `cmd_look.c` |
-| `look_content.c` | `cmd_look_content.c` |
-| `look_decomp.c` | `cmd_decompile.c` |
-| `look_pretty.c` | `cmd_look_pretty.c` |
-| `look_scan.c` | `cmd_examine.c` |
-| `look_sweep.c` | `cmd_sweep.c` |
-| `match.c` | `object_match.c` |
-| `mguests.c` | `net_guests.c` |
-| `move.c` | `cmd_move.c` |
-| `nametabs.c` | `conf_nametabs.c` |
-| `netcommon.c` | `net_descriptors.c` |
-| `notify.c` | `object_notify.c` |
-| `object.c` | `object_lifecycle.c` |
-| `object_check.c` | `db_check.c` |
-| `olist.c` | `core_object_lists.c` |
-| `player.c` | `player_main.c` |
-| `player_c.c` | `player_cache.c` |
-| `powers.c` | `object_powers.c` |
-| `quota.c` | `cmd_quota.c` |
-| `rob.c` | `cmd_money.c` |
-| `session.c` | `net_session.c` |
-| `set.c` | `cmd_set.c` |
-| `set_attr.c` | `cmd_set_attr.c` |
-| `set_lock.c` | `cmd_set_lock.c` |
-| `set_name.c` | `cmd_set_name.c` |
-| `set_owner.c` | `cmd_set_owner.c` |
-| `speech.c` | `cmd_speech.c` |
-| `string_util.c` | `core_strings.c` |
-| `timer.c` | `core_timer.c` |
-| `unparse.c` | `object_locks_unparse.c` |
-| `vattr.c` | `db_user_attributes.c` |
-| `version.c` | `core_version.c` |
-| `walkdb_mark.c` | `cmd_mark.c` |
-| `walkdb_search.c` | `cmd_search.c` |
-| `wild.c` | `core_wildcard.c` |
-| `wiz.c` | `cmd_wizard.c` |
+| A crash can prevent the next start | `isrunning()` in `core_main.c` only asks if the process of the file `netmush.pid` exists. After a crash or a power failure, another program can have this number: the server then says that it already runs. Remove the file to start |
+
+### Not decided
+
+Ideas noted on the way. Nothing starts without a decision.
+
+- A mail panel in the web client. The functions for it exist since step 24.
+- The look of the site of the web client: logo, colors, welcome text. See step 14.
+- Sounds in the web client, with `Client.Media` of GMCP.
+- The conversion of a bulletin board written in softcode to the module `bbs`.
+- The web client tried in more browsers.
+
+### Only when there is a need
+
+- 49 functions of more than 200 lines, the longest of 428 lines (`check_dead_refs()`).
+- `atr_str()` and `atr_num()` answer with a static buffer, that the next call can change.
+- `conf_nametabs.c` is mostly tables. Splitting the other files of more than 1000 lines is only useful if you already work on them.
+
+### Dropped
+
+- Native Windows version: a trial passed the tests, but the softcode was about three times slower than on Linux. On Windows, use WSL2.
+- What was not taken from TinyMUX and PennMUSH: see steps 16, 17 and 24.
+
+## Steps 1 to 5: the files and the functions
+
+Finished. The details, with the table of the old and new names of the files, are in the history of this page: `git show v4.0.0.1460:.github/prompts/plan-netmushRefactor.prompt.md`. KNOWN_BUGS.md and the old change logs keep the names of their time.
+
+1. **The files that mixed several roles**, then **the other big files**, are split.
+2. **The twelve longest functions** are cut into small ones, each with a test.
+3. **The functions of the game** were compared with TinyMUSH 3.2 on random calls, tried with AddressSanitizer, and with the examples of the help.
+4. **The names of the files** start with their group. Each group has its header, `<prefix>_prototypes.h`, and what only one file uses is `static`. `typedefs.h`, `constants.h` and `macros.h` stay as they are.
+
+What to remember:
+
+- **Differences with 3.2 that we keep**: `think` evaluates its text only once in the queue (security fix); `set()` copies an attribute that the player can read, as `@set` does; `@create`, `give`, `@notify`, `@kick`, `@quota` and `@channel/charge` refuse a number that is not written correctly; `examine` shows the description only once; `@mail/replyall` also answers when the sender is the only recipient; `@list` shows tables.
+- **Writes of LMDB**: they share a transaction, committed after `db_commit_interval` seconds, at each dump and before each close, always between two commands. `MDB_NOSYNC` was rejected: a power failure could damage the whole database.
+- **Files of the modules**: `db_module_save_changes()` only writes what changed, at an interval of at least 100 times the duration of the operation.
+- **To measure the damage of a crash**, do not count the messages of `@dbck` after `@destroy/instant`: it also gives some when nothing was killed.
+- **Flatfiles**: [FLATFILE_FORMAT.md](../../docs/Code/FLATFILE_FORMAT.md) describes the format. The old ones can still be read, and `dbconvert -3` writes the one of TinyMUSH 3.
+- **A comparison must show the colors.** `left()` added an invisible code to a plain text, and the test player did not see it.
+- `-ftrivial-auto-var-init=pattern` fills the local variables that are not initialized. The CI uses it with AddressSanitizer.
 
 ## Step 6: read the whole source
 
@@ -395,7 +138,7 @@ What the phases taught:
 
 ## Step 7: UTF-8
 
-The four parts are done. Unlike the other steps, this one changes what players see. The analysis of December 28, 2026 read the code and tried UTF-8 texts on a copy of the game.
+The four parts are done. Unlike the other steps, this one changes what players see. The parser of the softcode has almost nothing to change: the names of commands, functions, flags and attributes stay in ASCII.
 
 ### Choices
 
@@ -405,12 +148,6 @@ The four parts are done. Unlike the other steps, this one changes what players s
 4. **The names of players can have accents**, but not letters of several alphabets in one name: a Cyrillic letter can look like a Latin one.
 
 The width on the screen is another number: `日` is one character on two columns.
-
-### Today
-
-- The input only keeps ASCII, as in TinyMUSH 3, in `net_io.c` and in the `api` module. So the databases should be nearly all in ASCII, which is already valid UTF-8. Check it when a database is opened: a flatfile changed by hand can hold other bytes.
-- `strlen()` counts bytes, and `left()`, `mid()`, `reverse()` and a long `repeat()` cut characters. `ucstr()` leaves the accents in lower case, `sort()` puts them after `z`, and names cannot have them. `words()` and `edit()` already work.
-- The parser of the softcode has almost nothing to change. The names of commands, functions, flags and attributes stay in ASCII.
 
 ### Work, in this order
 
@@ -446,7 +183,7 @@ The input opens last, so that no broken text enters a database.
 
 ## Step 8: the connections
 
-All is done, except the access to the API from the network. The goal was to accept SSH, and to take the protocols of the players out of the server. Each protocol has its own program, which the game starts:
+All is done. The goal was to accept SSH, and to take the protocols of the players out of the server. Each protocol has its own program, which the game starts:
 
 ```
 players ── Telnet ──> netmush-telnet ──┐
@@ -466,7 +203,7 @@ players ── SSH ─────> netmush-ssh ─────┴── local c
 8. **No program reads the configuration nor the files of the game.** It asks the game, which decides what each one can have: only `netmush-ssh` gets the key of the server.
 9. **The messages can grow without being written again.** A value has a name and any length. Both sides ignore what they do not know, and a new setting is one line in a table.
 
-### Today
+### Where the code is
 
 - These programs are the slaves of the game: they are in `src/netmush/slaves/`. `control.c`, `messages.c` and `messages.h` are common to all. `connection.c` and `connection_terminal.c` are common to the programs of the players, and `telnet.c` and `ssh.c` are their protocols. `dns.c` and `password.c` are the two others.
 - In the server, `net_slaves.c` starts the programs, answers their questions, and is the `SESSION_HANDLER` of their clients. `net_dns.c` and `net_passwords.c` keep the requests in order, and send them one at a time.
@@ -538,7 +275,6 @@ players ── SSH ─────> netmush-ssh ─────┴── local c
    - The parameter `ipv6` is off for the games that exist, because their site rules for IPv4 do not stop IPv6. New games have it.
    - `0.0.0.0/0` is everybody, `::/0` only IPv6. The limits on the passwords count a network of 64 bits as one visitor.
    - Test: `ipv6`. It gives false addresses to the clients, so that it does not need a network.
-8. Access to the API from the network: see [step 12](#step-12-the-public-api).
 
 Each part has its branch and its pull request. No version between the start of part 2 and the end of its tests.
 
@@ -566,19 +302,13 @@ netmush + module sql ── control connection ──> netmush-sqlite, netmush-p
 
 ### Choices
 
-1. **A module, `sql`, with its slave.** A game without SQL loads nothing. The module never talks to a database itself: it is in the process of the game, which a long query would stop, and a crash of a library too. The old module `db_sql` is not compiled, and its own comment says that it does not work: it goes away, with its support of mSQL. `module db_sql` still works in an old configuration, and loads the new one.
+1. **A module, `sql`, with its slave.** A game without SQL loads nothing. The module never talks to a database itself: it is in the process of the game, which a long query would stop, and a crash of a library too. The old module `db_sql`, which did not work, is gone, with its support of mSQL. `module db_sql` still works in an old configuration, and loads the new one.
 2. **One slave for each engine**, optional in the build as `netmush-ssh`: a game only needs the library that it uses. The parameter `sql_engine` chooses one: `sqlite` by default, `pgsql` or `mysql`.
 3. **SQLite first**, with all the common part. Then PostgreSQL, then MySQL/MariaDB. Each part is complete: we can stop after any of them.
 4. **`@sql` never waits.** Its result comes when it is ready.
 5. **`sql()` waits, but not for long.** The evaluator needs the answer at once. After the time of `sql_wait`, 200 milliseconds by default, the query is canceled and the function returns `#-1`. With `sql_wait 0`, `sql()` always returns `#-1`: the game then never waits for SQL.
 6. **Only God and the power `use_sql`** can send queries, as in TinyMUSH 3: the flag `WIZARD` is not enough.
 7. **Only SQLite is tested on GitHub.** The tests of PostgreSQL and MariaDB run on our computers, before each version that touches SQL. SQLite covers the common part, so most of the code.
-
-### Today
-
-- `src/modules/db_sql` has the old module and its drivers. The help still describes its commands and its parameters.
-- Defects that the new code must not have: `@sql` says `NULL` for a field that has a value, and never shows the first field. `sqldisconect()` has a wrong name and connects. A lost connection stops the game for up to 3 seconds.
-- The help says `use_sql`, but the power is now called `use_module`. It has the same bit as in TinyMUSH 3, so the players of an old database still have it.
 
 ### What the softcode sees
 
@@ -601,7 +331,7 @@ netmush + module sql ── control connection ──> netmush-sqlite, netmush-p
   think sqlsemaphore(me/RESULT, SELECT name FROM players, me/SQLDONE) ; @wait me/SQLDONE=@pemit %#=[get(me/RESULT)]
   ```
 
-  The order does not matter: a semaphore that is notified before its `@wait` does not block it. Checked with the server of today.
+  The order does not matter: a semaphore that is notified before its `@wait` does not block it. Checked on a server.
 - For `sqlsemaphore()`, the player must be able to set the attribute, and to notify the semaphore, as for `@set` and `@notify`. An error writes `#-1` and its text in the attribute, and notifies too: nobody waits forever.
 - The power is called `use_sql` again. `use_module` stays as another name.
 
@@ -628,7 +358,7 @@ netmush + module sql ── control connection ──> netmush-sqlite, netmush-p
 ### In the game
 
 - The module keeps the requests, as `net_dns.c` and `net_passwords.c` do.
-- The list of the slaves is fixed today. A module must be able to add its own: name, settings that it can ask, function for its answers. It then has the watchdog, the new starts and `@list slaves` for free.
+- A module adds its own slave: name, settings that it can ask, function for its answers. It then has the watchdog, the new starts and `@list slaves` for free.
 - While `sql()` waits, the game only reads this slave. The results of the other queries that come at this moment stay in a list: an attribute must never be triggered in the middle of an evaluation.
 - The player, the object or the attribute can be gone when a result comes: check them again then.
 - A `@restart` or a crash cancels the queries that wait. Their attributes are not triggered nor written. The commands that wait for a semaphore are lost at a restart too, so none stays behind.
@@ -663,8 +393,8 @@ Each part has its branch and its pull request. Each one but the first has its ve
 
 ### Risks
 
-- **The game does wait for `sql()`**, up to the limit. The help must advise `sqltrigger()`, `sqlsemaphore()` or `@sql/trigger` for what is not a fast search.
-- **With a server, a canceled write can still be done**, if the connection is lost at the wrong moment. The help must say it.
+- **The game does wait for `sql()`**, up to the limit. The help advises `sqltrigger()`, `sqlsemaphore()` or `@sql/trigger` for what is not a fast search.
+- **With a server, a canceled write can still be done**, if the connection is lost at the wrong moment. The help says it.
 - **SQL written with the texts of the players.** `sqlescape()` helps, but the softcode has to use it.
 - **The syntax of SQL depends on the engine.** The game sends the query as it is: softcode written for MySQL can need changes for SQLite.
 - GitHub does not see an error in the slaves of PostgreSQL and MySQL: never publish a change of SQL without the local tests.
@@ -757,7 +487,7 @@ Each part leaves a game that works.
 4. **The client in HTML5** (done): text with its colors, input with a history, telephones, screen readers
    - Three files without any library, in `src/netmush/slaves/client/`. `client.cmake` puts them in `netmush-api`
    - The colors follow the flags of the character, as with Telnet
-   - Not done: a use of the data of GMCP, such as a map
+   - The data of GMCP show panels: see [step 14](#step-14-panels-in-the-web-client)
 
 ### Security
 
@@ -935,7 +665,7 @@ A link hides what it does behind a text. In a game, most of the texts come from 
 8. **A link always ends** with its line, even when the text is cut at 8000 characters. A link that stays open would take the text of the others.
 9. **The player can refuse them**, with a setting of the web client. Mudlet has its own.
 
-What remains possible: a player can copy a text with a `send:` link of a trusted object, and give it another label. So the help of `clickable()` must say: never put in a link something that cannot be undone, ask for a confirmation.
+What remains possible: a player can copy a text with a `send:` link of a trusted object, and give it another label. So the help of `clickable()` says: never put in a link something that cannot be undone, ask for a confirmation.
 
 ### How the text keeps a link
 
@@ -960,7 +690,7 @@ Measured on the Release build, with texts of 2000 characters, half of them with 
 Approved. [TinyMUX](https://github.com/brazilofmux/tinymux), by Brazilofmux, comes from the same family, and its license is compatible with ours. These ideas are worth taking, with the names that it uses, so that a softcode can go from one server to the other. Give credit to it for each one.
 
 1. **Limit the wrong passwords of each address**: done, in `net_login_limit.c`, with the test `loginlimit`. `retry_limit` closes a connection, but a program can connect again.
-2. **History of the channels**: done, in the module `comsys`, with the test `channelhistory`. `crecall()` and `cbuffer()` read it. Functions for the panels to read the mail remain to be studied: `mail()` and `mailfrom()` already exist.
+2. **History of the channels**: done, in the module `comsys`, with the test `channelhistory`. `crecall()` and `cbuffer()` read it. The functions that read the mail came with step 24.
 3. **Small functions**: done, in `functions_string_chars.c`, `functions_string_encode.c` and the files of the lists and numbers, with the test `smallfunctions`.
 
 ### Choices for the wrong passwords
@@ -1080,7 +810,7 @@ Done: the module `bbs`, which does what Myrddin's BBS does in softcode. The test
 - **The locks are the keys of `@lock`**, with the two short forms of the softcode, `flag/<flag>` and `<attribute>/<value>`. Who cannot read a group does not know that it exists.
 - **What was read is kept by the identifier of the message**, never by its number, which changes when another message goes away.
 - **An anonymous author stays so everywhere**: lists, searches, notifications, and after a move. Only the administrators see the name.
-- **Not done**: functions for the softcode, and the conversion of the messages of a board in softcode.
+- **The functions for the softcode** came with step 23. The conversion of a board written in softcode does not exist.
 
 ## Step 22: a review with random commands
 
@@ -1115,8 +845,3 @@ A second comparison with TinyMUX, of all its functions and commands. In this ord
 - **History of the connections. Done** (`net_history.c`). `connlog()` and `addrlog()`, and the commands `@connlog` and `@addrlog`, off by default: `connection_log`, `connection_log_days`. TinyMUX keeps it in SQLite; here it is a text file beside the database, `<name>.connlog`, out of the backups and flatfiles. A dbref that is used again must never show the addresses of the previous player: `history_forget()` when a player is destroyed or becomes a toad, and `connlog()` ignores what is older than the player.
 
 Not to take: Lua, JIT, reality levels, `@email`, `@icmd`, `@dbclean`, and `@protect`: our aliases, 10 for each player, already reserve names.
-
-## Leave as it is, unless there is a need
-
-- `conf_nametabs.c`: mostly tables.
-- The other files between 1000 and 1600 lines. Splitting them is only useful if you already work on them.
