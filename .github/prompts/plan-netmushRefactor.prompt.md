@@ -37,7 +37,7 @@ What is done, what remains, and why each choice was made. The first steps were t
 
 ## Status
 
-All the steps are finished. In version 1466, `src/netmush` has 200 `.c` files and about 118,000 lines, without the slaves. 23 files have more than 1000 lines.
+All the steps below are finished. In version 1466, `src/netmush` has 200 `.c` files and about 118,000 lines, without the slaves. 23 files have more than 1000 lines.
 
 | Steps | Subject |
 |---|---|
@@ -53,14 +53,17 @@ All the steps are finished. In version 1466, `src/netmush` has 200 `.c` files an
 |---|---|
 | A crash can prevent the next start | `isrunning()` in `core_main.c` only asks if the process of the file `netmush.pid` exists. After a crash or a power failure, another program can have this number: the server then says that it already runs. Remove the file to start |
 
+### Decided, not started
+
+- **Mail and bulletin board in the web client**: a panel for each. The functions of the modules `mail` and `bbs` that read them exist since steps 23 and 24.
+- **Sounds in the web client**, with `Client.Media` of GMCP. The player must be able to turn them off.
+
 ### Not decided
 
 Ideas noted on the way. Nothing starts without a decision.
 
-- A mail panel in the web client. The functions for it exist since step 24.
 - The look of the site of the web client: logo, colors, welcome text. See step 14.
-- Sounds in the web client, with `Client.Media` of GMCP.
-- The conversion of a bulletin board written in softcode to the module `bbs`.
+- A tool that imports the old messages of a board in softcode, such as the one of Myrddin, into the module `bbs`. For a game that comes to TinyMUSH 4 with its board.
 - The web client tried in more browsers.
 
 ### Only when there is a need
@@ -810,7 +813,7 @@ Done: the module `bbs`, which does what Myrddin's BBS does in softcode. The test
 - **The locks are the keys of `@lock`**, with the two short forms of the softcode, `flag/<flag>` and `<attribute>/<value>`. Who cannot read a group does not know that it exists.
 - **What was read is kept by the identifier of the message**, never by its number, which changes when another message goes away.
 - **An anonymous author stays so everywhere**: lists, searches, notifications, and after a move. Only the administrators see the name.
-- **The functions for the softcode** came with step 23. The conversion of a board written in softcode does not exist.
+- **The functions for the softcode** came with step 23. Nothing imports the messages of a board in softcode yet.
 
 ## Step 22: a review with random commands
 
