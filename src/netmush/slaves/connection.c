@@ -8,7 +8,7 @@
  * The game starts these slaves, see messages.h. They know nothing of the game: they carry lines
  * and texts. They read and write no file, except the sounds of api.c, and stop when the game stops.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *

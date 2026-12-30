@@ -12,7 +12,7 @@
  * texts copy, cut and end as they do for the colors. Only queue_message() writes the command, from a table in
  * memory. The numbers are drawn at random: nobody can write by hand the code of a link that they did not receive.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *

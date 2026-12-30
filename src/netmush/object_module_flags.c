@@ -9,7 +9,7 @@
  * server chooses the bits. These bits can be others the next time, so the database and the flatfile only
  * know the names. What belongs to a module that is not loaded is kept, but nobody sees it.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *

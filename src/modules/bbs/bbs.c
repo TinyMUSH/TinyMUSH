@@ -8,7 +8,7 @@
  * The commands are those of Myrddin's BBS, a bulletin board in softcode. This is another program, that only shares
  * its commands.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *

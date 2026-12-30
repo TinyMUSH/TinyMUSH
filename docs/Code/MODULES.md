@@ -85,7 +85,7 @@ MODVER mod_hello_version = {
     .email = "you@example.com",
     .url = "https://example.com/",
     .description = "Says hello",
-    .copyright = "Copyright (C) 2026 Your name",
+    .copyright = "Copyright (C) 2027 Your name",
 };
 ```
 

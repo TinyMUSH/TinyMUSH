@@ -8,7 +8,7 @@
  * The program for SSH checks that a client has the private key. The game only tells if the public key is
  * one of the player. A_SSHKEYS holds them as in their files, "type base64 comment", with '|' between two keys.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *

@@ -27,7 +27,7 @@
  *
  * All texts are in UTF-8, or without a known character set when the game is in the legacy mode.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *

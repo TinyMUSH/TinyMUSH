@@ -8,7 +8,7 @@
  * It uses the functions of the library of MariaDB that do not wait: each one starts, then goes on when the
  * server sent something.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *

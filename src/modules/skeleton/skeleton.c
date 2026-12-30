@@ -47,7 +47,7 @@ MODVER mod_skeleton_version = {
     .email = "tinymush@googlegroups.com",
     .url = "https://github.com/TinyMUSH/",
     .description = "Skeleton module - template for new modules",
-    .copyright = "Copyright (C) 1989-2026 TinyMUSH development team",
+    .copyright = "Copyright (C) 1989-2027 TinyMUSH development team",
 };
 
 /**

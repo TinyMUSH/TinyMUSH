@@ -10,7 +10,7 @@
  * finds here the hashes that it needs. If they are not here, for example because "\@password" comes from an
  * object or because the slave does not run, the main loop hashes the passwords itself.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *

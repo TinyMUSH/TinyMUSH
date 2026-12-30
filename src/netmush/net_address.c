@@ -9,7 +9,7 @@
  * that accepts both, but everybody sees and types 1.2.3.4. The address :: is the one of a session that does
  * not come from the network.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *

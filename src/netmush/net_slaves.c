@@ -9,7 +9,7 @@
  * the socket of the port, and starts it again if it stops. Two others do what takes time: the names of
  * the hosts, and the hashes of the passwords. See src/netmush/slaves/messages.h.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
