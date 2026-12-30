@@ -13129,6 +13129,8 @@ def test_channel_history(new_server, checks):
     wizard = god(server)
     after = wizard.run(texts)
     checks.check("the same after a restart", before.partition("<done")[0] == after.partition("<done")[0], repr((before[-200:], after[-200:])))
+    # The flag may be newer than the last save
+    wizard.run("@set me=nospoof")
     recalls(wizard, "s last 1", f'[Ann({number})] [Secret] Ann says, "hello"', name="NOSPOOF after a restart")
     wizard.run("@destroy/instant/override *Ann")
     checks.check("Ann is destroyed", "#-1" in wizard.run("think num(*Ann)"))
@@ -17591,7 +17593,8 @@ def main():
     parser.add_argument("game", help="installed game directory (it is not modified)")
     parser.add_argument("--only", nargs="+", choices=[*TESTS, "regression"], default=list(TESTS),
                         help="tests to run (default: all but regression)")
-    parser.add_argument("--jobs", type=int, default=5, help="tests to run at the same time (default: 5)")
+    parser.add_argument("--jobs", type=int, default=min(16, 4 * (os.cpu_count() or 1)),
+                        help="tests to run at the same time (default: 4 for each processor, at most 16)")
     parser.add_argument("--telnet", action="store_true", help="run the regression tests through Telnet (needs telnetlib3)")
     parser.add_argument("--port", type=int, default=20000, help="first port to use (default: 20000)")
     parser.add_argument("--keep", action="store_true", help="keep the server directories, to read their logs")
