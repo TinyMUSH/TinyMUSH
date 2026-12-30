@@ -1061,3 +1061,56 @@ void fun_parenmatch(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	XFREE(depths);
 	XFREE(attribute);
 }
+
+/** @brief brackets(<text>): how many [ ] ( ) { } */
+void fun_brackets(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	static const char kinds[] = "[](){}";
+	int counts[sizeof(kinds)] = {0};
+
+	(void)player;
+	(void)caller;
+	(void)cause;
+	(void)nfargs;
+	(void)cargs;
+	(void)ncargs;
+
+	for (const char *text = fargs[0]; *text; text++)
+	{
+		const char *kind = strchr(kinds, *text);
+
+		if (kind)
+		{
+			counts[kind - kinds]++;
+		}
+	}
+
+	XSAFESPRINTF(buff, bufc, "%d %d %d %d %d %d", counts[0], counts[1], counts[2], counts[3], counts[4], counts[5]);
+}
+
+/** @brief decompose(<text>): the softcode that gives this text once it is evaluated */
+void fun_decompose(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	char *code = translate_string_ansi(fargs[0], 1);
+	size_t length = strlen(code);
+
+	(void)player;
+	(void)caller;
+	(void)cause;
+	(void)nfargs;
+	(void)cargs;
+	(void)ncargs;
+
+	/* The evaluator removes a space at the start, and one at the end */
+	const bool first = *code == ' ', last = length > 1 && code[length - 1] == ' ';
+
+	if (last)
+	{
+		code[length - 1] = '\0';
+	}
+
+	XSAFELBSTR(first ? "%b" : "", buff, bufc);
+	XSAFELBSTR(code + first, buff, bufc);
+	XSAFELBSTR(last ? "%b" : "", buff, bufc);
+	XFREE(code);
+}

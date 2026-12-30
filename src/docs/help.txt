@@ -6513,6 +6513,7 @@ See also: @link, @open.
  
   Time:
 	convsecs()	convtime()	etimefmt()	secs()
+	timestring()	stringsecs()	timecalc()	secscalc()
 	exptime()	writetime()
 	time()		timefmt()	moon()
  
@@ -6580,6 +6581,8 @@ See also: @link, @open.
 	ansipos()	art()		beep()		cat()
 	clickable()	foreach()	join()		parenmatch()	pos()
 	speak()		spellnum()	strcat()	strlen()	valid()
+	ordinal()	fraction()	brackets()	decompose()
+	colors()
 	vwidth()
 	wordpos()
  
@@ -10214,6 +10217,33 @@ performed and the walk down the list stops.
  
   See also: edit(), translate(), stripchars().
  
+& COLORS()
+  Function: colors()
+            colors(<pattern>)
+            colors(<codes>,<format>)
+ 
+  Without argument, returns the names of the colors. With a <pattern>, those
+  that match, with 'color16' to 'color255' too.
+ 
+  With a <format>, returns the color of <codes> in this form. <codes> is what
+  ansi() accepts, or a name, with the background after a '/':
+ 
+    hex, x         #ff0000
+    rgb, r         255 0 0
+    xterm256, d    the nearest of the 256 colors of xterm
+    xterm256x, h   the same, in base 16
+    16color, c     the letter of the nearest ANSI color, and h if it is bright
+    name           the names of exactly this color
+ 
+  Examples:
+    > think colors(*yellow*)
+    > think colors(brightyellow,hex)
+    #ffff00
+    > think colors(#ff0000/blue,16color)
+    rhB
+ 
+  See also: ansi().
+ 
 & TRANSLATE()
   Function: translate(<string>[,<type>])
  
@@ -11825,6 +11855,32 @@ performed and the walk down the list stops.
     > say edit(Foo bar bletch, space(), X)
     You say, "FooXbarXbletch"
 
+& BRACKETS()
+  Function: brackets(<text>)
+ 
+  Counts the brackets of <text>, in this order: [ ] ( ) { }. To see which one
+  is missing, use parenmatch().
+ 
+  Example:
+    > &CODE me=[ansi(h,a test)] of { brackets()
+    > think brackets(v(CODE))
+    1 1 2 2 1 0
+ 
+  See also: parenmatch(), lit().
+ 
+& DECOMPOSE()
+  Function: decompose(<text>)
+ 
+  Returns the softcode that gives exactly <text> once it is evaluated, with
+  its colors, its spaces and its lines. It is translate() with, also, the
+  space at the start and at the end.
+ 
+  Example:
+    > think decompose(two[space(2)][ansi(r,red)] %[x%])
+    two%b %xrred%xn %[x%]
+ 
+  See also: translate(), escape(), secure().
+ 
 & PARENMATCH()
   Function: parenmatch(<text>)
             parenmatch(<object>/<attribute>)
@@ -13791,6 +13847,80 @@ performed and the walk down the list stops.
  
   See also: creation(), lastmod(), time().
  
+& TIMESTRING()
+  Function: timestring(<seconds>[,<pad>])
+ 
+  Returns a duration in days, hours, minutes and seconds, in columns. If <pad>
+  is 1, the days, hours and minutes are always there. If it is 2, they also
+  have two digits.
+ 
+  Examples:
+    > think timestring(301)
+     5m  1s
+    > think timestring(301,2)
+    00d 00h 05m 01s
+ 
+  See also: stringsecs(), exptime(), etimefmt().
+ 
+& STRINGSECS()
+  Function: stringsecs(<duration>)
+ 
+  Returns the seconds of a duration such as that of timestring(). The letters
+  are y (365 days), w, d, h, m and s. A number alone is in seconds. The months
+  of exptime() are refused, because their length changes.
+ 
+  Examples:
+    > think stringsecs(5m 1s)
+    301
+    > think stringsecs(3y 2m 7d 5h 23m)
+    95232300
+ 
+  See also: timestring(), etimefmt().
+ 
+& TIMECALC()
+& SECSCALC()
+  Function: timecalc(<date>[,<modifier>]...)
+            secscalc(<date>[,<modifier>]...)
+ 
+  Change a date. timecalc() returns it as time(), and secscalc() as secs().
+  <date> is one of:
+ 
+    now
+    YYYY-MM-DD, with or without an hour after it: 2026-07-14 20:30:00
+    HH:MM or HH:MM:SS, for January 1, 2000
+    a number of seconds, if the first modifier is 'unixepoch'
+    a Julian day
+ 
+  The date is in universal time (UTC), and must be in the years 0 to 9999.
+  A day that is not in the month goes on in the next one.
+  The modifiers apply one after the other: see 'help TIMECALC2'.
+ 
+  Examples:
+    > think timecalc(2026-07-14,+1 month,start of month)
+    Sat Aug  1 00:00:00 2026
+    > think timecalc(now,localtime)
+    Wed Dec 30 15:20:11 2026
+ 
+  See also: time(), secs(), timefmt(), convtime().
+ 
+& TIMECALC2
+  The modifiers of timecalc() and secscalc() are:
+ 
+    3 days, -1.5 hours     add some seconds, minutes, hours, days, months or
+                           years. January 31 and a month is March 3, or 2
+    +HH:MM, -HH:MM:SS      add or remove some hours
+    +YYYY-MM-DD            add or remove years, months and days, with or
+                           without hours after them
+    start of day           midnight. Also: start of month, start of year
+    weekday <number>       the next day of the week that is this number, or
+                           today: 0 is Sunday
+    localtime              from UTC to the time of the server
+    utc                    from the time of the server to UTC
+ 
+  Examples, the last day of this month, and the first Monday of October:
+    > think timecalc(now,start of month,+1 month,-1 day)
+    > think timecalc(now,start of year,+9 months,weekday 1)
+ 
 & EXPTIME()
 & WRITETIME()
   Functions: exptime(<seconds>)
@@ -13806,7 +13936,7 @@ performed and the walk down the list stops.
     > think writetime(123456)
     1 day 10 hours 17 minutes 36 seconds
  
-  See also: etimefmt(), timefmt().
+  See also: etimefmt(), timefmt(), timestring().
  
 & LPLAYERS()
 & LTHINGS()
@@ -14668,6 +14798,31 @@ performed and the walk down the list stops.
     Here we are Saving the day again
     > think stripchars(Try~this~out.,~,%b)
     Try this out.
+ 
+& ORDINAL()
+  Function: ordinal(<integer>)
+ 
+  Returns the place of an integer in English words.
+ 
+  Example:
+    > think ordinal(1) and ordinal(42)
+    first and forty-second
+ 
+  See also: spellnum(), roman().
+ 
+& FRACTION()
+  Function: fraction(<number>[,<whole>])
+ 
+  Returns the simplest fraction that is <number>, or very near. If <whole> is
+  true, what is before the point is apart.
+ 
+  Examples:
+    > think fraction(.75)
+    3/4
+    > think fraction(2.75) or fraction(2.75,1)
+    11/4 or 2 3/4
+ 
+  See also: spellnum(), fdiv(), round().
  
 & SPELLNUM()
   Function: spellnum(<number>)

@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1498.
+Last review: December 30, 2026, for v4.0.0.1501.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1501
+- New functions that come from PennMUSH, for dates and durations: `timecalc()` and `secscalc()`, which add to a date or find the start of a month, `timestring()` and `stringsecs()`.
+- For numbers and texts: `ordinal()`, `fraction()`, `brackets()`, `colors()`, and `decompose()`, the softcode that gives a text with its colors and its spaces.
 
 ### v4.0.0.1498
 - New functions that come from PennMUSH, for conditions: `cond()`, `condall()`, `ncond()`, `ncondall()`.

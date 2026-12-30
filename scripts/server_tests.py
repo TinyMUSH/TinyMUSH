@@ -16,6 +16,7 @@ Tests:
     softcodetools  @scan, @hook/list, lcmds(), parenmatch(), lockencode(), lockdecode()
     softcodecontrol  @retry, testlock(), lockfilter(), scan(), lpids(), pidinfo(), ldelete()
     listsregexps cond(), reswitch(), reglmatch(), setsymdiff(), randextract(), namegrab()...
+    texttime     timestring(), timecalc(), ordinal(), fraction(), colors(), decompose()...
     nofx         functions stopped by nofx() and sandbox()
     longvalues   texts and numbers that do not fit in their buffer
     malformed    random network input from many short connections
@@ -8245,6 +8246,106 @@ def test_softcode_control(new_server, checks):
     joe.run("@set Bell=visual")
     gives("[scan(hey there)]", all_.replace(f" {number}/OLD", ""), ann)
     gives("[scan(me,hey there,self)]", "", ann)
+
+
+def test_text_time(new, checks):
+    """The functions for texts, dates and durations that come from PennMUSH."""
+    server = new("main", start=False)
+    # More commands than the quota of a player
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 10000\ncommand_quota_increment 10000\n")
+    server.start()
+    client = god(server)
+
+    def gives(call, expected):
+        found = client.run(f"think <[{call}]>").rsplit("<done", 1)[0]
+        checks.check(call, f"<{expected}>" in found, repr(found)[:300])
+
+    integer, wrong_date = "#-1 ARGUMENT MUST BE INTEGER", "#-1 DATE ERROR"
+
+    # Durations
+    for call, expected in (("timestring(301)", " 5m  1s"), ("timestring(301,1)", "0d  0h  5m  1s"), ("timestring(301,2)", "00d 00h 05m 01s"), ("timestring(0)", " 0s"), ("timestring(90061)", "1d  1h  1m  1s"), ("timestring(7200)", " 2h  0m  0s"),
+                           ("timestring(-1)", "#-1 ARGUMENT MUST BE POSITIVE INTEGER"), ("timestring(x)", "#-1 ARGUMENT MUST BE POSITIVE INTEGER"),
+                           ("stringsecs(5m 1s)", 301), ("stringsecs(3y 2m 7d 5h 23m)", 95232300), ("stringsecs(1W 10)", 604810), ("stringsecs(5m1s)", 301), ("stringsecs(timestring(123456))", 123456)):
+        gives(call, expected)
+
+    for text in ("", "1M", "5x", "m", "-5m", "5 m", "9999999999999999y", "99999999999999999999"):
+        gives(f"stringsecs({text})", "#-1 INVALID TIMESTRING")
+
+    # Dates. SQLite gives the same answers
+    for call, expected in (("2026-07-14,+1 month,start of month", "Sat Aug  1 00:00:00 2026"), ("2024-01-31,1 month", "Sat Mar  2 00:00:00 2024"), ("2023-01-31,1 month", "Fri Mar  3 00:00:00 2023"), ("2024-02-29 12:34:56,-1 year", "Wed Mar  1 12:34:56 2023"),
+                           ("2026-12-30T10:00,weekday 0", "Sun Jan  3 10:00:00 2027"), ("2026-12-30,weekday 3", "Wed Dec 30 00:00:00 2026"), ("2026-12-30,-1.5 days", "Mon Dec 28 12:00:00 2026"), ("12:30", "Sat Jan  1 12:30:00 2000"), ("0,unixepoch", "Thu Jan  1 00:00:00 1970"),
+                           ("-1,unixepoch", "Wed Dec 31 23:59:59 1969"), ("2451545", "Sat Jan  1 12:00:00 2000"), ("2026-01-01,+0001-02-03 04:05", "Thu Mar  4 04:05:00 2027"), ("2026-01-01,-00:00:01", "Wed Dec 31 23:59:59 2025"), ("2026-05-06,start of year,1.5 months", "Mon Feb 16 00:00:00 2026"),
+                           ("2026-12-30 23:59:59.999,start of day", "Wed Dec 30 00:00:00 2026"), ("9999-12-31", "Fri Dec 31 00:00:00 9999"), ("0000-01-01", "Sat Jan  1 00:00:00 0")):
+        gives(f"timecalc({call})", expected if expected != "Sat Jan  1 00:00:00 0" else "Sat Jan  1 00:00:00 0000")
+
+    gives("timecalc()", "#-1 TOO FEW ARGUMENTS")
+
+    for text in ("x", "2026-13-01", "2026-00-01", "2026-1-1", "2026-01-32", "25:00", "12:60", "9999-12-31,1 day", "0000-01-01,-1 second", "now,1 week", "now,weekday 7", "now,start of week", "now,99999999999999 days", "now,", "99999999999999,unixepoch", "nan", "1e400"):
+        gives(f"timecalc({text})", wrong_date)
+
+    gives("secscalc(2026-12-30 12:00)", 1798632000)
+    gives("lte(abs(sub(secscalc(now),secs())),1)", 1)
+    gives("lte(abs(sub(convtime(timecalc(now,localtime)),secs())),1)", 1)
+    gives("secscalc(2026-07-14 10:00,localtime,utc)", 1784023200)
+
+    # Numbers in words, and fractions
+    for number, expected in ((0, "zeroth"), (1, "first"), (2, "second"), (3, "third"), (5, "fifth"), (8, "eighth"), (9, "ninth"), (12, "twelfth"), (20, "twentieth"), (42, "forty-second"), (100, "one hundredth"), (1234, "twelve hundred thirty-fourth"),
+                             (1000000, "one millionth"), (-1, "negative first"), ("1.5", integer), ("x", integer), ("", integer), ("9" * 16, "#-1 ARGUMENT MUST BE A NUMBER")):
+        gives(f"ordinal({number})", expected)
+
+    for call, expected in ((".75", "3/4"), ("2", "2"), ("2.75", "11/4"), ("2.75,1", "2 3/4"), ("-2.75,1", "-2 3/4"), ("-.5", "-1/2"), ("0", "0"), ("0.3333333333333", "1/3"), ("3,1", "3"), ("0.99999999999999", "1"), ("1.99999999999999,1", "2"),
+                           ("1000000000000000000", "1000000000000000000"), ("x", "#-1 ARGUMENT MUST BE NUMBER"), ("0.1", "1/10")):
+        gives(f"fraction({call})", expected)
+
+    # Brackets, and the softcode that gives a text
+    for flag in ("ANSI", "COLOR256", "COLOR24BIT"):
+        client.run(f"@set me={flag}")
+
+    client.run("&CODE me=[ansi(h,a test)] of { brackets()")
+    gives("brackets(v(CODE))", "1 1 2 2 1 0")
+    gives("brackets()", "0 0 0 0 0 0")
+    gives("decompose(two[space(2)][ansi(r,red)] %[x%])", "two%b %xrred%xn %[x%]")
+
+    def seen(text):
+        """Each character, with its colors and effects."""
+        found, state = [], {}
+
+        for codes, character in re.findall(r"\x1b\[([\d;]*)m|([^\x1b])", text, re.S):
+            if character:
+                found.append((character, frozenset(state.items())))
+                continue
+
+            numbers = [int(code or 0) for code in codes.split(";")]
+
+            while numbers:
+                code = numbers.pop(0)
+                kind = "back" if code // 10 in (4, 10) else "text" if code // 10 in (3, 9) else code
+
+                if not code:
+                    state = {}
+                elif code in (38, 48):
+                    size = 4 if numbers[0] == 2 else 2
+                    state[kind], numbers = tuple(numbers[:size]), numbers[size:]
+                else:
+                    state[kind] = code
+
+        return found
+
+    # The same text and the same colors. Their codes can be written in another way
+    for text in ("%b%ba%b%b", "%b", "%[add(1,1)%]%%x%\\", "a%r%tb%r", "%ba[ansi(hr,b )]%b", "%{a;b%,%}", "[ansi(#123456/#654321,x)]y", "[ansi(rBu,x)][ansi(g,y)]z"):
+        found = client.run(f"think setq(0,{text})<%q0<=>[s(decompose(%q0))]>").rsplit("<done", 1)[0]
+        before, _, after = found.partition("<=>")
+        before, after = seen(before[1:]), seen(after.rstrip("\r\n")[:-1])
+        checks.check("decompose() " + text, before and before == after, repr(found)[:300])
+
+    # Colors
+    for call, expected in (("brightyellow,hex", "#ffff00"), ("+brightyellow,x", "#ffff00"), ("#ff0000,rgb", "255 0 0"), ("#ff0000/blue,16color", "rhB"), ("r,rgb", "128 0 0"), ("hr/<white>,c", "rhW"), ("#ff0000,xterm256", 196), ("color200,h", "c8"), ("/#000080,name", "/blue navy"),
+                           ("#010203,name", "#-1 NO MATCHING COLOR NAME"), ("zork,hex", "#-1 INVALID COLOR"), (",hex", "#-1 INVALID COLOR"), ("u,hex", "#-1 INVALID COLOR"), ("red,zork", "#-1 INVALID ARGUMENT"), ("nosuch*", "")):
+        gives(f"colors({call})", expected)
+
+    names = re.search(r"<([^>]*)>", client.run("think <[colors()]>")).group(1).split()
+    checks.check("colors()", len(names) > 100 and "red" in names and "color16" not in names, str(names)[:200])
+    checks.check("colors(*yellow*)", "greenyellow" in client.run("think colors(*yellow*)"))
 
 
 def test_lists_regexps(new, checks):
@@ -16638,6 +16739,7 @@ TESTS = {
     "softcodetools": test_softcode_tools,
     "softcodecontrol": test_softcode_control,
     "listsregexps": test_lists_regexps,
+    "texttime": test_text_time,
     "queuedetails": test_queue_details,
     "plainfunctions": test_plain_functions,
     "coloredfunctions": test_colored_functions,
