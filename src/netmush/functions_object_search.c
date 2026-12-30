@@ -813,3 +813,62 @@ void fun_lastcreate(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	XSAFELBCHR('#', buff, bufc);
 	XSAFELTOS(buff, bufc, obj_list[obj_type], LBUF_SIZE);
 }
+
+/** @brief lcmds(<object>[/<pattern>][, <delimiter>[, <type>]]): patterns of the $-commands of an object, or of its ^-listens */
+void fun_lcmds(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	Delim osep;
+	dbref thing = NOTHING;
+	char type = AMATCH_CMD;
+	bool first = true;
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 3, buff, bufc) ||
+		!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+	{
+		return;
+	}
+
+	if (nfargs > 2 && *fargs[2])
+	{
+		type = *fargs[2];
+
+		if ((type != AMATCH_CMD && type != AMATCH_LISTEN) || fargs[2][1])
+		{
+			XSAFELBSTR("#-1 UNKNOWN TYPE", buff, bufc);
+			return;
+		}
+	}
+
+	olist_push();
+
+	/* As lattr(): only the attributes that can be read */
+	if (parse_attrib_wild(player, fargs[0], &thing, 0, 0, 1, 1))
+	{
+		for (int attr = olist_first(); attr != NOTHING; attr = olist_next())
+		{
+			dbref aowner = NOTHING;
+			int aflags = 0, alen = 0;
+			ATTR *ap = atr_num(attr);
+			char *text = atr_get(thing, attr, &aowner, &aflags, &alen);
+
+			if (ap && !((ap->flags | aflags) & AF_NOPROG) && *text == type && cut_pattern(text))
+			{
+				if (!first)
+				{
+					print_separator(&osep, buff, bufc);
+				}
+
+				XSAFELBSTR(text + 1, buff, bufc);
+				first = false;
+			}
+
+			XFREE(text);
+		}
+	}
+	else
+	{
+		XSAFENOMATCH(buff, bufc);
+	}
+
+	olist_pop();
+}

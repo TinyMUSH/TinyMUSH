@@ -190,6 +190,7 @@ static NAMETAB hook_sw[] = {
     {(char *)"preserve", 3, CA_GOD, HOOK_PRESERVE},
     {(char *)"nopreserve", 1, CA_GOD, HOOK_NOPRESERVE},
     {(char *)"private", 3, CA_GOD, HOOK_PRIVATE},
+    {(char *)"list", 1, CA_GOD, HOOK_LIST},
     {NULL, 0, 0, 0}};
 
 static NAMETAB leave_sw[] = {
@@ -326,6 +327,13 @@ static NAMETAB stats_sw[] = {
     {(char *)"all", 1, CA_PUBLIC, STAT_ALL},
     {(char *)"me", 1, CA_PUBLIC, STAT_ME},
     {(char *)"player", 1, CA_PUBLIC, STAT_PLAYER},
+    {NULL, 0, 0, 0}};
+
+static NAMETAB scan_sw[] = {
+    {(char *)"globals", 1, CA_PUBLIC, SCAN_GLOBALS | SW_MULTIPLE},
+    {(char *)"room", 1, CA_PUBLIC, SCAN_ROOM | SW_MULTIPLE},
+    {(char *)"self", 1, CA_PUBLIC, SCAN_SELF | SW_MULTIPLE},
+    {(char *)"zone", 1, CA_PUBLIC, SCAN_ZONE | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
 static NAMETAB sweep_sw[] = {
@@ -719,6 +727,7 @@ CMDENT command_table[] = {
     {(char *)"@reference", reference_sw, CA_PUBLIC, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_reference}},
     {(char *)"@restart", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_restart}},
     {(char *)"@robot", NULL, CA_NO_SLAVE | CA_GBL_BUILD | CA_NO_GUEST | CA_PLAYER, PCRE_ROBOT, CS_TWO_ARG, NULL, NULL, NULL, {create_do_pcreate}},
+    {(char *)"@scan", scan_sw, CA_PUBLIC, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_scan}},
     {(char *)"@search", NULL, CA_PUBLIC, SRCH_SEARCH, CS_ONE_ARG | CS_NOINTERP, NULL, NULL, NULL, {do_search}},
     {(char *)"@set", set_sw, CA_NO_SLAVE | CA_GBL_BUILD | CA_NO_GUEST, 0, CS_TWO_ARG, NULL, NULL, NULL, {do_set}},
     {(char *)"@shutdown", shutdown_sw, CA_WIZARD, 0, CS_ONE_ARG, NULL, NULL, NULL, {do_shutdown}},

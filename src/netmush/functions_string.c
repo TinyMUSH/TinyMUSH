@@ -974,3 +974,90 @@ void fun_beep(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 {
 	XSAFELBCHR(BEEP_CHAR, buff, bufc);
 }
+
+/** @brief Text of the attribute that <object>/<attribute> names, if the player can read it. To release with XFREE() */
+static char *named_attribute(dbref player, char *name)
+{
+	dbref thing = NOTHING, aowner = NOTHING;
+	int atr = NOTHING, aflags = 0, alen = 0;
+	char *text = NULL;
+
+	if (strchr(name, '/') && parse_attrib(player, name, &thing, &atr, 0) && atr != NOTHING)
+	{
+		ATTR *ap = atr_num(atr);
+
+		text = atr_pget(thing, atr, &aowner, &aflags, &alen);
+
+		if (!ap || !See_attr(player, thing, ap, aowner, aflags))
+		{
+			XFREE(text);
+			text = NULL;
+		}
+	}
+
+	return text;
+}
+
+/**
+ * @brief parenmatch(<text>): give a color to each pair of brackets, by depth. Those that are alone are red
+ *
+ * The text is not evaluated. Without brackets, it can be the name of an attribute.
+ */
+void fun_parenmatch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	static const char *const colors[] = {"\033[32m", "\033[33m", "\033[34m", "\033[35m", "\033[36m", "\033[37m"};
+	const char *const openers = "([{", *const closers = ")]}";
+	char *attribute = strpbrk(fargs[0], "([{)]}") ? NULL : named_attribute(player, fargs[0]);
+	const char *const text = attribute ? attribute : fargs[0];
+	const size_t length = strlen(text);
+	int *depths = (int *)XCALLOC(length + 1, sizeof(int), "depths"); /* From 1. 0 is no bracket, or one that is alone */
+	size_t *open = (size_t *)XCALLOC(length + 1, sizeof(size_t), "open");
+	int count = 0;
+
+	for (size_t i = 0; i < length; i++)
+	{
+		const char *closer = strchr(closers, text[i]);
+
+		if (strchr(openers, text[i]))
+		{
+			open[count++] = i;
+		}
+		else if (closer)
+		{
+			int match = count - 1;
+
+			while (match >= 0 && text[open[match]] != openers[closer - closers])
+			{
+				match--;
+			}
+
+			/* Those that were opened after it are alone */
+			if (match >= 0)
+			{
+				count = match;
+				depths[open[match]] = depths[i] = match + 1;
+			}
+		}
+	}
+
+	for (size_t i = 0; i < length; i++)
+	{
+		const bool bracket = strchr(openers, text[i]) || strchr(closers, text[i]);
+
+		/* No color rather than half of its code, when the answer is almost full */
+		if (bracket && *bufc - buff < LBUF_SIZE - 16)
+		{
+			XSAFELBSTR(depths[i] ? colors[(depths[i] - 1) % 6] : "\033[31m", buff, bufc);
+			XSAFELBCHR(text[i], buff, bufc);
+			XSAFELBSTR(C_ANSI_NORMAL_SEQ, buff, bufc);
+		}
+		else
+		{
+			XSAFELBCHR(text[i], buff, bufc);
+		}
+	}
+
+	XFREE(open);
+	XFREE(depths);
+	XFREE(attribute);
+}

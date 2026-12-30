@@ -520,8 +520,8 @@ Other:
 @colormap	@cron		@crondel	@crontab	@decompile
 @doing		@entrances	@find		@floaters	@last	
 @list		@listcommands	@listmotd	@password	@reference
-@search		@sshkey		@stats		@sweep		@warnings
-@wcheck		examine		inventory
+@scan		@search		@sshkey		@stats		@sweep
+@warnings	@wcheck		examine		inventory
 kill		look		score		version		CHARSET
 DOING		IDLE		INFO		LOGOUT		OUTPUTPREFIX
 OUTPUTSUFFIX	PUEBLOCLIENT	QUIT		SESSION		WHO
@@ -3478,6 +3478,35 @@ Example:
   robots.
   See also: OUTPUTPREFIX, OUTPUTSUFFIX, ROBOT, OBJECT TYPES.
 
+& @scan
+  Command: @scan[/<switches>] <command>
+ 
+  Tells which objects have a $-command that matches <command>, and in which
+  attributes, without running it. If a command does nothing, or if the wrong
+  object answers, this shows why.
+ 
+  It looks where the game looks, in the same order:
+     /self    - You, and what you carry.
+     /room    - The place where you are, and what is in it.
+     /zone    - The zones, if nothing above answers.
+     /globals - The master room, if nothing above answers.
+ 
+  Without a switch, all these places are searched. The commands that come from
+  a parent are found too. Some objects match but do not answer: @scan tells
+  why, for example because the flag COMMANDS is missing.
+ 
+  You only see the attributes that you can examine. The commands of the game
+  itself come before all these.
+ 
+  Example:
+    > @scan +hello there
+    You, and what you carry:
+      Box(#12): CMD_HELLO
+    The master room, if nothing above answers:
+      Globals(#20): CMD_HELLO CMD_ALL
+ 
+  See also: $-COMMANDS, @sweep, lcmds(), COMMANDS.
+ 
 & @search
   Command: @search [<player>] [<class>=<restriction>[,<low>[,<high>]]]
  
@@ -6176,7 +6205,8 @@ See also: @link, @open.
  
 	aposs()		default()	edefault()	eval()
 	get()		get_eval()	grep()		grepi()
-	hasattr()	hasattrp()	lattr()		nattr()
+	hasattr()	hasattrp()	lattr()		lcmds()
+	nattr()
 	obj()		objcall()	objeval()	poss()		
 	regrep()	regrepi()	subj()		u()		
 	udefault()	ulocal()	uprivate()	v()
@@ -6194,7 +6224,7 @@ See also: @link, @open.
 	knows()
 	lastaccess()	lastcreate()	lastmod()	lcon()
 	lexits()	loc()		locate()	lock()
-	lparent()	lwho()
+	lockdecode()	lockencode()	lparent()	lwho()
 	money()		moves()		name()		nearby()
 	next()		num()		objid()		objmem()
 	orflags()
@@ -6378,8 +6408,8 @@ See also: @link, @open.
   
   Other:
 	ansipos()	art()		beep()		cat()
-	clickable()	foreach()	join()		pos()		speak()		
-	spellnum()	strcat()	strlen()	valid()
+	clickable()	foreach()	join()		parenmatch()	pos()
+	speak()		spellnum()	strcat()	strlen()	valid()
 	wordpos()
  
 & STRUCTURE FUNCTIONS
@@ -7422,6 +7452,35 @@ performed and the walk down the list stops.
   Returns the named lock on <object>.  If you don't specify the lock to get,
   the default lock is returned.  You must control <object>.
 
+& LOCKENCODE()
+  Function: lockencode(<key>)
+ 
+  Checks a key, as @lock does, and returns it with the dbrefs of its objects:
+  it can be kept in an attribute, and still works after a change of name. If
+  the key is wrong, the function returns #-1 I DON'T UNDERSTAND THAT KEY.
+ 
+  Example:
+    > think lockencode(*Ann|sex:f*)
+    (#42)|Sex:f*
+ 
+  See also: lockdecode(), elockstr(), @lock.
+ 
+& LOCKDECODE()
+  Function: lockdecode(<encoded key>)
+ 
+  Returns a key written by lockencode() as lock() writes it: with the names of
+  the players.
+ 
+  A '(' at the start of an argument begins the name of a function. Read the
+  key from an attribute, or from a register.
+ 
+  Example:
+    > think set(me,KEY:[lockencode(*Ann|sex:f*)])
+    > think lockdecode(v(KEY))
+    *Ann|Sex:f*
+ 
+  See also: lockencode(), lock().
+ 
 & elock()
   Function: elock(<object>[/<whichlock>], <actor>)
  
@@ -9717,6 +9776,25 @@ performed and the walk down the list stops.
     > say xcon(me,3,3)
     You say, "#700 #108 #223"
  
+& LCMDS()
+  Function: lcmds(<object>[/<wild-pattern>][, <odelim>[, <type>]])
+ 
+  Returns the patterns of the $-commands of <object>, separated by a space, or
+  by <odelim>. A pattern can have spaces itself: '|' is often a better choice.
+  If <wild-pattern> is given, only the attributes with these names are read.
+  If <type> is ^, the patterns are those of the ^-listens.
+ 
+  You only see the attributes that you can examine. Those of the parents of
+  <object> are not in the list.
+ 
+  Example:
+    > &CMD_HELLO box=$+hello *:@emit Hello, %0!
+    > &CMD_BYE box=$+bye:@emit Bye!
+    > think lcmds(box, |)
+    +hello *|+bye
+ 
+  See also: @scan, lattr().
+ 
 & LCON()
   Function: lcon(<object>[, <odelim>])
  
@@ -11412,6 +11490,25 @@ performed and the walk down the list stops.
     > say edit(Foo bar bletch, space(), X)
     You say, "FooXbarXbletch"
 
+& PARENMATCH()
+  Function: parenmatch(<text>)
+            parenmatch(<object>/<attribute>)
+ 
+  Shows the brackets ( ), [ ] and { } of <text> in color, to help you find
+  those that are missing. The two brackets of a pair have the same color,
+  which depends on how deep they are. A bracket that is alone is red.
+ 
+  <text> is not evaluated. In the second form, it is the text of an attribute
+  that you can examine.
+ 
+  You need the flag ANSI to see the colors.
+ 
+  Examples:
+    > think [parenmatch(add(mul(1,2),3))]
+    > think [parenmatch(me/CMD_HELLO)]
+ 
+  See also: lit(), examine.
+ 
 & PARENT()
   Function: parent(<obj>)
  

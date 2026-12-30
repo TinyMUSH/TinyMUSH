@@ -19,10 +19,79 @@
 #include "prototypes.h"
 
 #include <ctype.h>
+#include <stdlib.h>
+#include <string.h>
 
 /* ---------------------------------------------------------------------------
  * Command hooks.
  */
+
+/** @brief Add a hook to the line of @hook/list */
+static void add_hook(const HOOKENT *hook, const char *name, char *line, char **end)
+{
+	if (hook)
+	{
+		ATTR *ap = atr_num(hook->atr);
+
+		XSAFELBSTR(name, line, end);
+		XSAFELBSTR(" #", line, end);
+		XSAFELTOS(line, end, hook->thing, LBUF_SIZE);
+		XSAFELBCHR('/', line, end);
+		XSAFELBSTR(ap ? (char *)ap->name : "(deleted attribute)", line, end);
+	}
+}
+
+static int compare_commands(const void *a, const void *b)
+{
+	const CMDENT *first = *(CMDENT *const *)a, *second = *(CMDENT *const *)b;
+	int order = strcmp(first->cmdname, second->cmdname);
+
+	return order ? order : (first > second) - (first < second);
+}
+
+/** @brief List the commands that have hooks. An alias is the same command as its original name */
+static void list_hooks(dbref player, char *pattern)
+{
+	CMDENT **list = (CMDENT **)XCALLOC(mushstate.command_htab.entries + 1, sizeof(CMDENT *), "list");
+	int count = 0, shown = 0;
+
+	for (CMDENT *cmdp = (CMDENT *)hash_firstentry(&mushstate.command_htab); cmdp && count < mushstate.command_htab.entries; cmdp = (CMDENT *)hash_nextentry(&mushstate.command_htab))
+	{
+		if (!(cmdp->callseq & CS_ADDED) && (cmdp->pre_hook || cmdp->post_hook || cmdp->userperms))
+		{
+			list[count++] = cmdp;
+		}
+	}
+
+	qsort(list, count, sizeof(CMDENT *), compare_commands);
+
+	for (int i = 0; i < count; i++)
+	{
+		if ((i > 0 && list[i] == list[i - 1]) || (pattern && *pattern && !quick_wild(pattern, list[i]->cmdname)))
+		{
+			continue;
+		}
+
+		char *line = XTEXT(LBUF_SIZE, "line"), *end = line;
+
+		XSAFELBSTR(list[i]->cmdname, line, &end);
+		XSAFELBCHR(':', line, &end);
+		add_hook(list[i]->pre_hook, " before", line, &end);
+		add_hook(list[i]->post_hook, " after", line, &end);
+		add_hook(list[i]->userperms, " permit", line, &end);
+		XSAFELBSTR((list[i]->callseq & CS_PRESERVE) ? " (preserve)" : ((list[i]->callseq & CS_PRIVATE) ? " (private)" : ""), line, &end);
+		notify(player, line);
+		XFREE(line);
+		shown++;
+	}
+
+	if (!shown)
+	{
+		notify(player, "No hooks found.");
+	}
+
+	XFREE(list);
+}
 
 void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
 {
@@ -36,6 +105,12 @@ void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
 	for (p = cmdname; p && *p; p++)
 	{
 		*p = tolower(*p);
+	}
+
+	if (key & HOOK_LIST)
+	{
+		list_hooks(player, cmdname);
+		return;
 	}
 
 	if (!cmdname || ((cmdp = (CMDENT *)hashfind(cmdname, &mushstate.command_htab)) == NULL) || (cmdp->callseq & CS_ADDED))

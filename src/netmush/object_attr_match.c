@@ -127,6 +127,97 @@ int regexp_match(char *pattern, char *str, int case_opt, char *args[], int nargs
  * atr_match: Check attribute list for wild card matches and queue them.
  */
 
+/**
+ * @brief Cut a $-command or a ^-listen after its pattern: at the first ':' that is not escaped
+ *
+ * @param text Text of the attribute. Its pattern starts at the second character
+ * @return What to run, or NULL if this is not a command
+ */
+char *cut_pattern(char *text)
+{
+	for (char *s = text + 1; *s; s++)
+	{
+		if (*s == ':' && *(s - 1) != '\\')
+		{
+			*s = '\0';
+			return s + 1;
+		}
+	}
+
+	return NULL;
+}
+
+/** @brief Compare a text with a pattern, in the way that the flags of its attribute say */
+static bool pattern_matches(char *pattern, char *text, int aflags, char *args[])
+{
+	return (!(aflags & (AF_REGEXP | AF_RMATCH)) && wild(pattern, text, args, NUM_ENV_VARS)) ||
+		   ((aflags & AF_REGEXP) && regexp_match(pattern, text, (aflags & AF_CASE) ? 0 : PCRE2_CASELESS, args, NUM_ENV_VARS)) ||
+		   ((aflags & AF_RMATCH) && register_match(pattern, text, args, NUM_ENV_VARS));
+}
+
+/**
+ * @brief Find the $-commands of an object that match a text, without running them
+ *
+ * Call it for the object, then for its parents. nhashflush() must empty mushstate.parent_htab before.
+ *
+ * @param player	Who asks: only the attributes that this object can see are named
+ * @param thing		Object, or parent
+ * @param text		Command
+ * @param is_parent	Is it a parent? What an object below has, and the private attributes, are then ignored
+ * @param count		Number of attributes that match
+ * @return Their names, to release with XFREE()
+ */
+char *matching_commands(dbref player, dbref thing, char *text, bool is_parent, int *count)
+{
+	char *names = XTEXT(LBUF_SIZE, "names"), *end = names, *buff = XTEXT(LBUF_SIZE, "buff"), *as = NULL;
+
+	*count = 0;
+	atr_push();
+
+	for (int attr = atr_head(thing, &as); attr; attr = atr_next(&as))
+	{
+		ATTR *ap = atr_num(attr);
+		char *args[NUM_ENV_VARS] = {NULL};
+		dbref aowner = NOTHING;
+		int aflags = 0, alen = 0;
+
+		if (!ap || (ap->flags & AF_NOPROG) || (is_parent && ((ap->flags & AF_PRIVATE) || nhashfind(ap->number, &mushstate.parent_htab))))
+		{
+			continue;
+		}
+
+		atr_get_str(buff, thing, attr, &aowner, &aflags, &alen);
+
+		if (is_parent && (aflags & AF_PRIVATE))
+		{
+			continue;
+		}
+
+		nhashadd(ap->number, (int *)&mushstate.parent_htab, &mushstate.parent_htab);
+
+		if (buff[0] != AMATCH_CMD || (aflags & AF_NOPROG) || !See_attr(player, thing, ap, aowner, aflags) || !cut_pattern(buff) || !pattern_matches(buff + 1, text, aflags, args))
+		{
+			continue;
+		}
+
+		if ((*count)++)
+		{
+			XSAFELBCHR(' ', names, &end);
+		}
+
+		XSAFELBSTR((char *)ap->name, names, &end);
+
+		for (int i = 0; i < NUM_ENV_VARS; i++)
+		{
+			XFREE(args[i]);
+		}
+	}
+
+	atr_pop();
+	XFREE(buff);
+	return names;
+}
+
 static int atr_match1(dbref thing, dbref parent, dbref player, char type, char *str, char *raw_str, int check_exclude, int hash_insert)
 {
 	dbref aowner;
@@ -205,17 +296,14 @@ static int atr_match1(dbref thing, dbref parent, dbref player, char type, char *
 		 * decode it: search for first un escaped :
 		 */
 
-		for (s = buff + 1; *s && ((*s != ':') || (*(s - 1) == '\\')); s++)
-			;
+		s = cut_pattern(buff);
 
-		if (!*s)
+		if (!s)
 		{
 			continue;
 		}
 
-		*s++ = 0;
-
-		if ((!(aflags & (AF_REGEXP | AF_RMATCH)) && wild(buff + 1, ((aflags & AF_NOPARSE) ? raw_str : str), args, NUM_ENV_VARS)) || ((aflags & AF_REGEXP) && regexp_match(buff + 1, ((aflags & AF_NOPARSE) ? raw_str : str), ((aflags & AF_CASE) ? 0 : PCRE2_CASELESS), args, NUM_ENV_VARS)) || ((aflags & AF_RMATCH) && register_match(buff + 1, ((aflags & AF_NOPARSE) ? raw_str : str), args, NUM_ENV_VARS)))
+		if (pattern_matches(buff + 1, (aflags & AF_NOPARSE) ? raw_str : str, aflags, args))
 		{
 			match = 1;
 
@@ -264,7 +352,10 @@ int atr_match(dbref thing, dbref player, char type, char *str, char *raw_str, in
 	match = 0;
 
 	if (!check_parents || Orphan(thing))
-		return atr_match1(thing, thing, player, type, str, raw_str, 0, 0);
+	{
+		/* A lock that refuses is not a match */
+		return atr_match1(thing, thing, player, type, str, raw_str, 0, 0) > 0;
+	}
 
 	/*
 	 * Check parents, ignoring halted objects
