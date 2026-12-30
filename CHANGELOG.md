@@ -42,6 +42,10 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1542
+
+- `help credits` names those who wrote TinyMUSH 4 and TinyMUSH 3, and `help credits2` has four more names. [AUTHORS.md](AUTHORS.md) now tells who did what in 3.2, 3.3 and 4.0.
+
 ### v4.0.0.1511
 
 - **Security: the links of `@function`, `@addcommand` and `@hook` outlived their object.** The number of a destroyed object is used again: if an administrator destroyed an object and left such a link, it went to the next object with this number, and could run the softcode of any player, with the rights of the caller for `@function`. These links now stop with their object: the function gives nothing, the hook does nothing, and a command with `@hook/permit` is refused to everybody but #1.

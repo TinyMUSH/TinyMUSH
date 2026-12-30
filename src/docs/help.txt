@@ -6333,9 +6333,13 @@ You can check how much money you have by typing 'score'.
 & CREDITS
   Topic: CREDITS
  
-  TinyMUSH 3 is a fusion of TinyMUSH 2.2 and TinyMUX, and so we must
-  thank everyone associated with those projects, as well as the original
-  TinyMUSH 2.0 and its predecessors.
+  TinyMUSH 4 is written by Eddy Beaupre (Tyr), with code by Aline Abler,
+  Scott Dorr and Paul Munn, and ideas from TinyMUX, PennMUSH and RhostMUSH.
+ 
+  TinyMUSH 3 is the work of Lydia Leong, David Passmore, Robby Griffin,
+  Scott Dorr and Eddy Beaupre. It is a fusion of TinyMUSH 2.2 and TinyMUX,
+  and so we must thank everyone associated with those projects, as well as
+  the original TinyMUSH 2.0 and its predecessors.
  
   TinyMUSH 2.0 is derived from Larry Foard's TinyMUSH (which was itself 
   derived from TinyMUD, written by Jim Aspnes). TinyMUSH 2.0, written by
@@ -6357,15 +6361,19 @@ You can check how much money you have by typing 'score'.
 Significant code, ideas, bugfixes, and support have been contributed
 over the years by many people, including, in alphabetical order:
  
-Stephen Dennis		Dean Gaudet		Stephen J. Kiernan
-Andrew Molitor		T. Alexander Popiel	Marcus Ranum
-Alan Schwartz		Jennifer Smith		Russ Smith
-Deborah Wilson-Hooker	Airam@Generations	Ambar@Pern
+Stephen Dennis		Adam Dray		Dean Gaudet
+Stephen J. Kiernan	Andrew Molitor		T. Alexander Popiel
+Marcus Ranum		Alan Schwartz		Jennifer Smith
+Russ Smith		Susan Tussing		Deborah Wilson-Hooker
+Airam@Generations	Ambar@Pern		Ashen-Shugar
 Coyote@TinyTIM		Dreamline@Horizons	Ethaniel@BTech3056
 Evinar			Furie@DungeonMUSH	Harlock@StarWarsII
-Hcobb@TinyTIM		Jellan@Pern		Kalkin@DarkZone
-Kayan Telva@BTech3056	Mike@StarWars		Miritha@Pern
-R'nice@TinyTIM		Sh'dow@Pern		Sketch@TinyTIM
+Hcobb@TinyTIM		Jellan@Pern		kaganeko
+Kalkin@DarkZone		Kayan Telva@BTech3056	Mike@StarWars
+Miritha@Pern		R'nice@TinyTIM		Sh'dow@Pern
+Sketch@TinyTIM
+ 
+The file AUTHORS.md of the source tells who did what.
  
 & Enactor
  
