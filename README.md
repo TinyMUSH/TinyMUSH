@@ -77,6 +77,7 @@ The softcode must work as in TinyMUSH 3.2. If it does not, [tell us](https://git
 - [SECURITY.md](SECURITY.md): how to protect a game, and to report a vulnerability
 - [CHANGELOG.md](CHANGELOG.md): what is new, and what each version changed
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to change the server
+- [Source code documentation](https://tinymush.github.io/TinyMUSH/): every function and structure of the server, made by Doxygen from `master`
 
 In the game, `help` describes the commands and functions, and `wizhelp` those of the wizards and the configuration.
 
