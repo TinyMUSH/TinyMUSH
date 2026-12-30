@@ -3236,6 +3236,11 @@ def test_bbs(new_server, checks):
     says(guest, "@bbpost 2/A=B", "Permission denied")
     says(guest, "think <[bbgroup(2,name)] [bbgroup(2,write)] [bbpost(2/A,B)]>", "<News of the north 0 #-1 PERMISSION DENIED>")
     guest.close()
+
+    # The room is told later, through the program for Telnet: this text must not come in the middle of what is compared below
+    for client in (wizard, max_):
+        client.read_until(b" has disconnected.")
+
     says(wizard, "@bbread 2", no=("Robot",))
 
     # The power, and a group that is full
@@ -3256,7 +3261,8 @@ def test_bbs(new_server, checks):
     wizard.read_until(b"Restart finished.")
     wizard.run("think ready")
     max_.run("think ready")
-    checks.check("after @restart", before == [max_.run(command).split("<done")[0] for command in commands] + [wizard.run("@bbconfig").split("<done")[0]])
+    after = [max_.run(command).split("<done")[0] for command in commands] + [wizard.run("@bbconfig").split("<done")[0]]
+    checks.check("after @restart", before == after, repr([pair for pair in zip(before, after) if pair[0] != pair[1]]))
     says(joe, "@bbproof", "words of before")
     says(joe, "@bbsig", "Your signature: -- %n [add(1,1)]himself")
 
