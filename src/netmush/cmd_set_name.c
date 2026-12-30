@@ -18,6 +18,7 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <stdbool.h>
 #include <string.h>
 #include <ctype.h>
 
@@ -34,6 +35,59 @@ void rename_object(dbref player, dbref thing, char *name)
 	}
 
 	XFREE(before);
+}
+
+/** @brief Tell if two names are the same for the index of the players */
+static bool same_player_name(const char *name, const char *other)
+{
+	char *key = player_key(name), *other_key = player_key(other);
+	const bool same = !strcmp(key, other_key);
+
+	XFREE(key);
+	XFREE(other_key);
+	return same;
+}
+
+/** @brief Remove from the index of the players the aliases of this list */
+static void delete_player_aliases(dbref thing, const char *list)
+{
+	char *copy = XSTRDUP(list, "copy"), *next = NULL;
+
+	for (char *name = strtok_r(copy, ";", &next); name; name = strtok_r(NULL, ";", &next))
+	{
+		delete_player_name(thing, name);
+	}
+
+	XFREE(copy);
+}
+
+/**
+ * @brief Put the name of a player among its aliases, in place of the alias that becomes its name
+ *
+ * The player keeps both names: nobody can take the old one.
+ */
+static void swap_name_and_alias(dbref thing, const char *newname)
+{
+	dbref aowner;
+	int aflags, alen;
+	char *aliases = atr_get(thing, A_ALIAS, &aowner, &aflags, &alen), *next = NULL;
+	char *text = XMALLOC(LBUF_SIZE, "text"), *end = text;
+
+	*text = '\0';
+
+	for (char *name = strtok_r(aliases, ";", &next); name; name = strtok_r(NULL, ";", &next))
+	{
+		if (end != text)
+		{
+			XSAFELBCHR(';', text, &end);
+		}
+
+		XSAFELBSTR(same_player_name(name, newname) ? Name(thing) : name, text, &end);
+	}
+
+	atr_add(thing, A_ALIAS, text, aowner, aflags);
+	XFREE(text);
+	XFREE(aliases);
 }
 
 void do_name(dbref player, dbref cause, int key, const char *name, char *newname)
@@ -62,6 +116,8 @@ void do_name(dbref player, dbref cause, int key, const char *name, char *newname
 	{
 		buff = trim_spaces((char *)newname);
 		const char *old_name = Name(thing);
+		const dbref user = lookup_player(NOTHING, buff, 0);
+		const bool changes = string_compare(buff, old_name);
 
 		if (!ok_player_name(buff) || !badname_check(buff))
 		{
@@ -69,7 +125,7 @@ void do_name(dbref player, dbref cause, int key, const char *name, char *newname
 			XFREE(buff);
 			return;
 		}
-		else if (string_compare(buff, old_name) && (lookup_player(NOTHING, buff, 0) != NOTHING))
+		else if (changes && user != NOTHING && user != thing)
 		{
 			/*
 			 * string_compare allows changing foo to Foo, etc.
@@ -91,8 +147,16 @@ void do_name(dbref player, dbref cause, int key, const char *name, char *newname
 			raw_broadcast(WIZARD, "[Suspect] %s renamed to %s", Name(thing), buff);
 		}
 
+		/* The name was an alias of this player */
+		const bool swaps = changes && user == thing && !same_player_name(buff, old_name);
+
+		if (swaps)
+		{
+			swap_name_and_alias(thing, buff);
+		}
+
 		/* delete_player_name expects a mutable string; duplicate safely */
-		if (old_name)
+		if (old_name && !swaps)
 		{
 			char *old_name_mut = XSTRDUP((char *)old_name, "do_name old_name_mut");
 			delete_player_name(thing, old_name_mut);
@@ -103,7 +167,7 @@ void do_name(dbref player, dbref cause, int key, const char *name, char *newname
 
 		if (!Quiet(player) && !Quiet(thing))
 		{
-			notify_quiet(player, "Name set.");
+			notify_quiet(player, swaps ? "Name set. The old name is now an alias." : "Name set.");
 		}
 
 		XFREE(buff);
@@ -137,148 +201,107 @@ void do_name(dbref player, dbref cause, int key, const char *name, char *newname
  * * do_alias: Make an alias for a player or object.
  */
 
-static void set_player_aliases(dbref player, dbref target, char *oldalias, char *list, int aflags)
+static void set_player_aliases(dbref player, dbref target, const char *oldalias, const char *list, int aflags)
 {
-	int i, j, n_aliases, retcode;
-	char *tmp_buf, *cpa__p, *cpa__tokp, *p, *tokp, *alias_ptrs[LBUF_SIZE / 2];
-	char *alias_buf = XMALLOC(LBUF_SIZE, "alias_buf");
-	char *oldalias_copy;
-	/*
-	 * Clear out the original alias, so we can rewrite a new alias
-	 * * that uses the same names, if necessary.
-	 */
+	char *names[LBUF_SIZE / 2];
+	char *copy = XSTRDUP(list, "copy"), *next = NULL;
+	int count = 0;
+	bool ok = true;
 
-	oldalias_copy = XSTRDUP(oldalias, "oldalias_copy");
-	for (cpa__p = strtok_r(oldalias_copy, ";", &cpa__tokp); cpa__p; cpa__p = strtok_r(NULL, ";", &cpa__tokp))
+	/* Check everything first: after an error, the old aliases stay, and nobody can take them */
+	for (char *word = strtok_r(copy, ";", &next); word && ok; word = strtok_r(NULL, ";", &next))
 	{
-		delete_player_name((target), cpa__p);
-	}
-	XFREE(oldalias_copy);
+		char *name = trim_spaces(word);
 
-	/*
-	 * Don't nibble the original buffer. Copy it all into an array, because
-	 * * we have to eat leading and trailing spaces.
-	 */
-	retcode = 1;
-
-	tmp_buf = XSTRDUP(list, "tmp_buf");
-	for (n_aliases = 0, p = strtok_r(tmp_buf, ";", &tokp); p; p = strtok_r(NULL, ";", &tokp))
-	{
-		/* Skip empty or whitespace-only tokens early to reduce work */
-		char *t = trim_spaces(p);
-		if (!*t)
+		if (!*name)
 		{
-			XFREE(t);
+			XFREE(name);
 			continue;
 		}
-		if (n_aliases >= mushconf.max_player_aliases)
+
+		if (count >= mushconf.max_player_aliases)
 		{
 			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "You cannot have more than %d aliases.", mushconf.max_player_aliases);
-			retcode = 0;
+			XFREE(name);
+			ok = false;
 			break;
 		}
 
-		alias_ptrs[n_aliases++] = t;
-	}
-	XFREE(tmp_buf);
+		const dbref user = lookup_player(NOTHING, name, 0);
 
-	/*
-	 * Enforce player name regulations.
-	 */
+		if (user != NOTHING && (user != target || same_player_name(name, Name(target))))
+		{
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "The name '%s' is already in use.", name);
+			ok = false;
+		}
+		else if (!badname_check(name) || !ok_player_name(name))
+		{
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "You cannot use '%s' as an alias.", name);
+			ok = false;
+		}
 
-	for (i = 0; retcode && (i < n_aliases); i++)
-	{
-		if (lookup_player(NOTHING, alias_ptrs[i], 0) != NOTHING)
+		for (int i = 0; ok && i < count; i++)
 		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "The name '%s' is already in use.", alias_ptrs[i]);
-			retcode = 0;
-		}
-		else if (!(badname_check(alias_ptrs[i]) && ok_player_name(alias_ptrs[i])))
-		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "You cannot use '%s' as an alias.", alias_ptrs[i]);
-			retcode = 0;
-		}
-		else
-		{
-			/*
-			 * Make sure this alias doesn't duplicate another in the list.
-			 */
-			for (j = i + 1; retcode && (j < n_aliases); j++)
+			if (same_player_name(name, names[i]))
 			{
-				if (!strcasecmp(alias_ptrs[i], alias_ptrs[j]))
-				{
-					notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "You have duplicated '%s' in your alias list.", alias_ptrs[i]);
-					retcode = 0;
-				}
+				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "You have duplicated '%s' in your alias list.", names[i]);
+				ok = false;
 			}
 		}
+
+		names[count++] = name;
 	}
 
-	/*
-	 * Construct a new alias list, with spaces removed.
-	 */
+	XFREE(copy);
 
-	for (i = 0, p = alias_buf; retcode && (i < n_aliases); i++)
+	if (ok)
 	{
-		if (add_player_name(target, alias_ptrs[i]))
+		char *text = XMALLOC(LBUF_SIZE, "text"), *end = text;
+
+		delete_player_aliases(target, oldalias);
+		*text = '\0';
+
+		for (int i = 0; i < count; i++)
 		{
-			if (p != alias_buf)
+			add_player_name(target, names[i]);
+
+			if (i)
 			{
-				XSAFELBCHR(';', alias_buf, &p);
+				XSAFELBCHR(';', text, &end);
 			}
 
-			XSAFELBSTR(alias_ptrs[i], alias_buf, &p);
+			XSAFELBSTR(names[i], text, &end);
 		}
-		else
-		{
-			retcode = 0;
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "The alias '%s' is already in use or is illegal.", alias_ptrs[i]);
 
-			/*
-			 * Ugh. Now we have to delete aliases we added up 'til now.
-			 */
-
-			for (j = 0; j < i; j++)
-			{
-				delete_player_name(target, alias_ptrs[j]);
-			}
-		}
-	}
-
-	/*
-	 * Free memory allocated by trim_spaces().
-	 */
-
-	for (i = 0; i < n_aliases; i++)
-	{
-		XFREE(alias_ptrs[i]);
-	}
-
-	/*
-	 * Twiddle the alias attribute on the object. Note that we have to
-	 * * do this regardless of the outcome, since we wiped out the original
-	 * * aliases from the player name table earlier.
-	 */
-
-	if (retcode)
-	{
-		atr_add(target, A_ALIAS, alias_buf, Owner(player), aflags);
+		atr_add(target, A_ALIAS, text, Owner(player), aflags);
+		XFREE(text);
 
 		if (!Quiet(player))
 		{
 			notify_quiet(player, "Alias set.");
 		}
-
-		/* Free allocated alias buffer after successful set */
-		XFREE(alias_buf);
 	}
 	else
 	{
-		atr_clr(target, A_ALIAS);
-		notify_quiet(player, "Alias cleared due to error.");
+		notify_quiet(player, "Alias not changed.");
+	}
 
-		/* Free allocated alias buffer on error path */
-		XFREE(alias_buf);
+	for (int i = 0; i < count; i++)
+	{
+		XFREE(names[i]);
+	}
+}
+
+/** @brief Show the aliases of a player, for a command without '=' */
+static void show_alias(dbref player, dbref thing, const char *alias)
+{
+	if (*alias)
+	{
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "Alias of %s: %s", Name(thing), alias);
+	}
+	else
+	{
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%s has no alias.", Name(thing));
 	}
 }
 
@@ -287,7 +310,7 @@ void do_alias(dbref player, dbref cause, int key, char *name, char *alias)
 	dbref thing, aowner;
 	int aflags, alen;
 	ATTR *ap;
-	char *oldalias, *trimalias, *cpa__p, *cpa__tokp;
+	char *oldalias, *trimalias;
 
 	if ((thing = match_controlled(player, name)) == NOTHING)
 	{
@@ -319,20 +342,18 @@ void do_alias(dbref player, dbref cause, int key, char *name, char *alias)
 			XFREE(trimalias);
 			XFREE(oldalias);
 		}
+		else if (key & KEY_ASKS)
+		{
+			show_alias(player, thing, oldalias);
+			XFREE(trimalias);
+			XFREE(oldalias);
+		}
 		else if (!*trimalias)
 		{
 			/*
 			 * New alias is null, just clear it
 			 */
-			char *oldalias_copy = XSTRDUP(oldalias, "oldalias_copy");
-
-			for (cpa__p = strtok_r(oldalias_copy, ";", &cpa__tokp); cpa__p; cpa__p = strtok_r(NULL, ";", &cpa__tokp))
-			{
-				delete_player_name((thing), cpa__p);
-			}
-
-			XFREE(oldalias_copy);
-
+			delete_player_aliases(thing, oldalias);
 			atr_clr(thing, A_ALIAS);
 
 			if (!Quiet(player))

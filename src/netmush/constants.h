@@ -374,6 +374,8 @@
 #define CS_ACTOR 0x10000        /*!< \@addcommand executed by player, not obj */
 #define CS_PRIVATE 0x20000      /*!< For hooks, use private global registers */
 #define CS_INTERP_RAW 0x40000   /*!< When typed by a player, interpret the argument but do not strip braces */
+#define CS_ASKS 0x80000         /*!< Without '=', the command only shows something: its key gets KEY_ASKS */
+#define KEY_ASKS 0x10000000     /*!< Key of a CS_ASKS command that has no '=' */
 
 /**
  * @brief Command permission flags

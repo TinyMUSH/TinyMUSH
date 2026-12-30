@@ -3090,7 +3090,10 @@ Type 'help @lock locks' for a list of the different types of locks.
   letters with accents, or letters of another alphabet. All its letters must
   come from the same alphabet, because some look the same.
 
-  See also: CHARSET.
+  The old name of a player is free for the others. To keep it, first make the
+  new name an alias: the two names then change places.
+
+  See also: @alias, CHARSET.
 
 & @notify
   Command: @notify[/<switches>] <object>[/<attribute>][=<count>]
@@ -4121,6 +4124,8 @@ See also: JUMP_OK, FIXED, home, @lock
 
 & @alias
   Command: @alias <player> = <name>[;<alias 2>;<alias 3>;<alias N>]
+           @alias <player>
+           @alias <player> =
   Attribute: Alias
  
   Provides one or more alternate names by which the player is known. The
@@ -4128,11 +4133,22 @@ See also: JUMP_OK, FIXED, home, @lock
   by commands that only take player names (such as page or @stats). This
   attribute is not otherwise meaningful for non-players.
  
+  An alias reserves the name: nobody else can create a character with it, take
+  it with @name, or have it as an alias.
+ 
+  Without '=', the command shows the alias. With nothing after the '=', it
+  removes it. The new list replaces the old one.
+ 
   When setting an alias, the alias is checked to see that it is both a legal
-  player name and not already in use.  Only if both checks succeed is the
-  alias set. To ensure that these checks are performed, this attribute can
+  player name and not already in use.  Only if both checks succeed for all the
+  names is the alias set; otherwise, the old one stays. To ensure that these checks are performed, this attribute can
   be modified only through the @alias command (i.e., it cannot be changed
   by @edit and similar commands).
+ 
+  A player can take one of these aliases as a name with @name. The old name
+  becomes an alias in its place, so that the player keeps both.
+ 
+  See also: @name.
  
 & @asuccess
   Command: @asuccess <object> = <command-list>
