@@ -21,6 +21,7 @@ extern int get_gender(dbref player);
 
 /* eval_main.c */
 extern void mundane_char_table_init(void);
+extern void set_regexp_tokens(REGEXP_TOKENS *tokens);
 extern void stack_init(void);
 extern bool stack_is_full(void);
 extern void eval_expression_string(char *buff, char **bufc, dbref player, dbref caller, dbref cause, int eval, char **dstr, char *cargs[], int ncargs);

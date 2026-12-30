@@ -65,8 +65,7 @@ extern void _eval_expand_percent(char **dstr, char *buff, char **bufc,
  * Mundane-character lookup table
  *
  * Inverted logic: 1 = mundane (not special), 0 = always special,
- * 2 = conditionally mundane (special only inside loop/switch context),
- * 3 = the same inside reswitch().
+ * 2 = conditionally mundane (special only inside loop/switch context).
  * --------------------------------------------------------------------------- */
 
 /**
@@ -99,7 +98,6 @@ void mundane_char_table_init(void)
 	mundane_char_table['\\'] = 0;
 	mundane_char_table['{'] = 0;
 	mundane_char_table['#'] = 2; /* Conditionally mundane (special in loop/switch) */
-	mundane_char_table['$'] = 3; /* Conditionally mundane (special in reswitch) */
 }
 
 /**
@@ -114,9 +112,20 @@ void mundane_char_table_init(void)
  */
 static bool mundane_char(unsigned char ch)
 {
-	const unsigned char kind = mundane_char_table[ch];
+	return mundane_char_table[ch] == 2 ? !(mushstate.in_loop || mushstate.in_switch) : mundane_char_table[ch];
+}
 
-	return kind < 2 ? kind : (kind == 2) ? !(mushstate.in_loop || mushstate.in_switch) : !mushstate.regexp_tokens;
+/**
+ * @brief Start or stop the replacement of $0 to $9 and $<name>, for reswitch()
+ *
+ * The table changes, so that the test of each character costs nothing more.
+ *
+ * @param tokens	What to replace them with, or NULL
+ */
+void set_regexp_tokens(REGEXP_TOKENS *tokens)
+{
+	mushstate.regexp_tokens = tokens;
+	mundane_char_table['$'] = (tokens == NULL);
 }
 
 /* ---------------------------------------------------------------------------

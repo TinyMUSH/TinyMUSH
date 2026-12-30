@@ -1,6 +1,6 @@
 # Plan of the work on TinyMUSH
 
-Updated on December 30, 2026, after v4.0.0.1497.
+Updated on December 30, 2026, after v4.0.0.1498.
 
 What is done, what remains, and why each choice was made. The first steps were the refactoring of `src/netmush`, hence the name of this page.
 
@@ -877,7 +877,7 @@ Rules of this step:
 - **`testlock()` uses our keys**, those of `@lock`, and not those of PennMUSH (`TYPE^PLAYER`).
 - **No `fn()`**: it calls the original function when `@function` replaced it. Here `@function` refuses the name of a function of the server.
 - **`scan()` shares the search of `@scan`** (`scan_places()`), but only gives what would really answer.
-- **`$1` of `reswitch()` is a token of the evaluator**, as `#$`: the text of a player is never evaluated again. It only exists in the text of this `reswitch()`, not in the attributes that it calls (`REGEXP_TOKENS`).
+- **`$1` of `reswitch()` is a token of the evaluator**, as `#$`: the text of a player is never evaluated again. It only exists in the text of this `reswitch()`, not in the attributes that it calls (`REGEXP_TOKENS`). `set_regexp_tokens()` changes the table of the special characters, so that the other texts are as fast as before.
 - **`reglmatchall()` puts spaces between the positions**, as our `matchall()`. PennMUSH uses the delimiter of the list.
 - **Same name, other meaning: ours stay**, because they follow TinyMUSH 3 or TinyMUX: `linsert()`, `lreplace()`, `trim()`, `squish()`, `inc()`, `dec()`, `unique()`, `hmac()`. A table for those who come from PennMUSH will tell the differences.
 

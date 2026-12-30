@@ -1044,10 +1044,10 @@ void perform_reswitch(char *buff, char **bufc, dbref player, dbref caller, dbref
 
             found = true;
             mushstate.switch_token = text;
-            mushstate.regexp_tokens = &tokens;
+            set_regexp_tokens(&tokens);
             code = fargs[i + 1];
             eval_expression_string(buff, bufc, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &code, cargs, ncargs);
-            mushstate.regexp_tokens = save_regexp;
+            set_regexp_tokens(save_regexp);
             mushstate.switch_token = save_token;
         }
 
