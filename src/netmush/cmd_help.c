@@ -26,8 +26,14 @@
 #include <errno.h>
 #include <unistd.h>
 
-/* Functions used to build indexes */
-
+/**
+ * @brief Write in the index the topics of an entry of a help file
+ *
+ * @param wfp     Index
+ * @param pos     End of the entry in the help file
+ * @param entries Topics
+ * @return 0 if it worked, -1 if not
+ */
 static int helpmkindx_dump_entries(FILE *wfp, long pos, help_indx_list *entries)
 {
 	int truepos;
@@ -94,6 +100,14 @@ char *helpindex_path(const char *helpfile)
 	return XASPRINTF("path", "%s.indx", helpfile);
 }
 
+/**
+ * @brief Make the index of a help file
+ *
+ * @param player   Who gets the messages
+ * @param confcmd  Name of the parameter
+ * @param helpfile File, without `.txt`
+ * @return 0 if it worked, -1 if not
+ */
 int helpmkindx(dbref player, char *confcmd, char *helpfile)
 {
 	long pos;
@@ -397,6 +411,11 @@ static void help_topics_read(int number)
 	hashreset(htab);
 }
 
+/**
+ * @brief Make and read the indexes of all the help files
+ *
+ * @param player Who gets the messages, or NOTHING
+ */
 void helpindex_load(dbref player)
 {
 	if (!mushstate.hfiletab)
@@ -468,6 +487,7 @@ static void find_module_helps(void)
 	}
 }
 
+/** @brief Prepare the help files when the server starts */
 void helpindex_init(void)
 {
 	/*
@@ -701,6 +721,15 @@ static void show_module_pages(dbref player, HASHTAB *htab, int eval, const char 
 	XFREE(others);
 }
 
+/**
+ * @brief Show a topic, or the list of those that look like it
+ *
+ * @param player  Who asks
+ * @param topic   Topic
+ * @param htab    Index
+ * @param eval    Evaluate the text
+ * @param command Command of this help file
+ */
 static void help_write(dbref player, char *topic, HASHTAB *htab, int eval, const char *command)
 {
 	char *p, *result;

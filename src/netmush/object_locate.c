@@ -27,9 +27,13 @@
 #include <unistd.h>
 #include <dlfcn.h>
 
-/* ---------------------------------------------------------------------------
+/**
+ * @brief Choose between two results of a search, when none is an object
+ *
+ * @param old First result
+ * @param new Second one
+ * @return The one that says more: NOPERM, then AMBIGUOUS, then NOTHING
  */
-
 static dbref promote_dflt(dbref old, dbref new)
 {
 	switch (new)
@@ -56,6 +60,17 @@ static dbref promote_dflt(dbref old, dbref new)
 	return NOTHING;
 }
 
+/**
+ * @brief The work of match_possessed(), which calls itself for each `'s`
+ *
+ * @param player      Who searches
+ * @param thing       Where to search
+ * @param target      Text
+ * @param dflt        Result found before
+ * @param check_enter Only search in objects that the player can enter
+ * @param tries       Count of the searches, which has a limit
+ * @return The object, NOTHING, AMBIGUOUS or NOPERM
+ */
 static dbref match_possessed_in(dbref player, dbref thing, char *target, dbref dflt, int check_enter, int *tries)
 {
 	dbref result, result1;
@@ -224,6 +239,16 @@ static dbref match_possessed_in(dbref player, dbref thing, char *target, dbref d
 	return dflt;
 }
 
+/**
+ * @brief Look for something that belongs to another object: `Joe's bag's key`
+ *
+ * @param player      Who searches
+ * @param thing       Where to search
+ * @param target      Text
+ * @param dflt        Result found before: if it is an object, nothing is done
+ * @param check_enter Only search in objects that the player can enter
+ * @return The object, NOTHING, AMBIGUOUS or NOPERM
+ */
 dbref match_possessed(dbref player, dbref thing, char *target, dbref dflt, int check_enter)
 {
 	int tries = 0;
@@ -304,6 +329,15 @@ void parse_range(char **name, dbref *low_bound, dbref *high_bound)
 	}
 }
 
+/**
+ * @brief Read the object of `\<object>/\<rest>`
+ *
+ * @param player Who types it
+ * @param thing  Text, cut at the `/`
+ * @param after  Gets the rest, or NULL without a `/`
+ * @param it     Gets the object
+ * @return true if the object exists
+ */
 int parse_thing_slash(dbref player, char *thing, char **after, dbref *it)
 {
 	char *str;
@@ -379,6 +413,17 @@ static int find_lock(dbref player, char *name)
 	return !inherit ? lock : children_lock(lock) ? children_lock(lock) : -1;
 }
 
+/**
+ * @brief Read `\<object>` or `\<object>/\<lock>`
+ *
+ * @param player Who types it
+ * @param what   Text
+ * @param it     Gets the object
+ * @param attr   Gets the lock, the default one if there is no name
+ * @param errmsg Buffer for an error
+ * @param bufc   Where to write next in it
+ * @return 0 after an error
+ */
 int get_obj_and_lock(dbref player, char *what, dbref *it, ATTR **attr, char *errmsg, char **bufc)
 {
 	char *str, *tbuf;
@@ -503,6 +548,14 @@ dbref where_room(dbref what)
 	return NOTHING;
 }
 
+/**
+ * @brief Can a player know where an object is?
+ *
+ * @param player Player
+ * @param it     Object
+ * @param cause  Object that started everything
+ * @return 1 or 0
+ */
 int locatable(dbref player, dbref it, dbref cause)
 {
 	dbref loc_it, room_it, player_loc;

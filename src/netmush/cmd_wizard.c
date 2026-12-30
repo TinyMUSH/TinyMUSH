@@ -28,6 +28,15 @@
 /* Forward declaration from player_main.c for modern password hashing */
 extern char *hash_password(const char *password);
 
+/**
+ * @brief The command \@teleport
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    TELEPORT_*
+ * @param arg1   Object, or the destination of the player
+ * @param arg2   Destination
+ */
 void do_teleport(dbref player, dbref cause, int key, char *arg1, char *arg2)
 {
 	if (key & TELEPORT_LIST)
@@ -440,6 +449,15 @@ void do_toad(dbref player, dbref cause, int key, char *toad, char *newowner)
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%d connection%s closed.", count, (count == 1 ? "" : "s"));
 }
 
+/**
+ * @brief The command \@newpassword
+ *
+ * @param player   Who types it
+ * @param cause    Object that started everything
+ * @param key      Not used
+ * @param name     Player
+ * @param password New password
+ */
 void do_newpassword(dbref player, dbref cause, int key, char *name, char *password)
 {
 	dbref victim;
@@ -503,6 +521,14 @@ void do_newpassword(dbref player, dbref cause, int key, char *name, char *passwo
 	}
 }
 
+/**
+ * @brief The command \@boot: disconnect a player
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    BOOT_*
+ * @param name   Player, or number of a connection
+ */
 void do_boot(dbref player, dbref cause, int key, char *name)
 {
 	dbref victim;

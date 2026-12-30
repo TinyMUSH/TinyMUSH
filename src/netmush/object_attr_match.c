@@ -218,6 +218,20 @@ char *matching_commands(dbref player, dbref thing, char *text, bool is_parent, i
 	return names;
 }
 
+/**
+ * @brief Look for a command or a listen in the attributes that an object has itself, and run it
+ *
+ * @param thing         Object that runs it
+ * @param parent        Object that has the attributes: the same, or one of its parents
+ * @param player        Who speaks
+ * @param type          `$` or `^`
+ * @param str           Text
+ * @param raw_str       Text before its spaces were removed
+ * @param check_exclude Leave out what a child already has, or does not inherit
+ * @param hash_insert   Remember them, for the next parent
+ * @param hook          How to run them, or NULL for the queue
+ * @return 1 if something was found, 0 if not, -1 if the object cannot be used
+ */
 static int atr_match1(dbref thing, dbref parent, dbref player, char type, char *str, char *raw_str, int check_exclude, int hash_insert, const MATCHHOOK *hook)
 {
 	dbref aowner;
@@ -341,6 +355,18 @@ static int atr_match1(dbref thing, dbref parent, dbref player, char type, char *
 	return (match);
 }
 
+/**
+ * @brief As atr_match(), in the way that \@hook asks
+ *
+ * @param thing         Object
+ * @param player        Who speaks
+ * @param type          `$` or `^`
+ * @param str           Text
+ * @param raw_str       Text before its spaces were removed
+ * @param check_parents Also look in the parents
+ * @param hook          How to run them, or NULL for the queue
+ * @return More than 0 if something was found
+ */
 static int atr_match_with(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parents, const MATCHHOOK *hook)
 {
 	int match, lev, result, exclude, insert;
@@ -397,6 +423,17 @@ static int atr_match_with(dbref thing, dbref player, char type, char *str, char 
 	return match;
 }
 
+/**
+ * @brief Look for the commands or the listens of an object that fit a text, and run them
+ *
+ * @param thing         Object
+ * @param player        Who speaks
+ * @param type          `$` or `^`
+ * @param str           Text
+ * @param raw_str       Text before its spaces were removed
+ * @param check_parents Also look in the parents
+ * @return More than 0 if something was found
+ */
 int atr_match(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parents)
 {
 	return atr_match_with(thing, player, type, str, raw_str, check_parents, NULL);
@@ -451,6 +488,11 @@ int list_check(dbref thing, dbref player, char type, char *str, char *raw_str, i
 	return match;
 }
 
+/**
+ * @brief Can this object hear: is it connected, a puppet, or does it listen?
+ *
+ * @return 1 or 0
+ */
 int Hearer(dbref thing)
 {
 	char *as, *buff, *s;

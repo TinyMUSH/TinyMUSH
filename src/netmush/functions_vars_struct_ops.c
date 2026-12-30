@@ -23,6 +23,7 @@
 #include <string.h>
 #include <pcre2.h>
 
+/** @brief modify(\<instance>,\<components>,\<values>[,\<separator>]): change some values of an instance */
 void fun_modify(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     char *tbuf, *cbuf;
@@ -158,6 +159,16 @@ void fun_modify(char *buff, char **bufc, dbref player, dbref caller, dbref cause
     XFREE(cbuf);
 }
 
+/**
+ * @brief Write the values of an instance as a text
+ *
+ * @param player        Object that has the instance
+ * @param buff          Buffer of the result
+ * @param bufc          Where to write next in it
+ * @param inst_name     Instance
+ * @param sep           Character between the values
+ * @param use_def_delim Use the separator of the structure, not `sep`
+ */
 static void unload_structure(dbref player, char *buff, char **bufc, char *inst_name, char sep, int use_def_delim)
 {
     char *tbuf = XMALLOC(SBUF_SIZE, "tbuf");
@@ -229,6 +240,7 @@ static void unload_structure(dbref player, char *buff, char **bufc, char *inst_n
     XFREE(tbuf);
 }
 
+/** @brief unload(\<instance>[,\<separator>]): values of an instance */
 void fun_unload(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     Delim isep;
@@ -246,6 +258,7 @@ void fun_unload(char *buff, char **bufc, dbref player, dbref caller, dbref cause
     unload_structure(player, buff, bufc, fargs[0], isep.str[0], (nfargs != 2) ? 1 : 0);
 }
 
+/** @brief write(\<object>/\<attribute>,\<text>): set an attribute, for read() */
 void fun_write(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     dbref it, aowner;
@@ -287,6 +300,7 @@ void fun_write(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     }
 }
 
+/** @brief destruct(\<instance>): remove an instance */
 void fun_destruct(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     char *tbuf = XMALLOC(SBUF_SIZE, "tbuf");
@@ -358,6 +372,7 @@ void fun_destruct(char *buff, char **bufc, dbref player, dbref caller, dbref cau
     XFREE(tbuf);
 }
 
+/** @brief unstructure(\<structure>): remove the definition of a structure */
 void fun_unstructure(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     char *tbuf = XMALLOC(SBUF_SIZE, "tbuf");
@@ -452,16 +467,19 @@ void fun_unstructure(char *buff, char **bufc, dbref player, dbref caller, dbref 
     XFREE(tbuf);
 }
 
+/** @brief lstructures(): names of the structures of the object */
 void fun_lstructures(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     print_htab_matches(player, &mushstate.structs_htab, buff, bufc);
 }
 
+/** @brief linstances(): names of the instances of the object */
 void fun_linstances(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     print_htab_matches(player, &mushstate.instance_htab, buff, bufc);
 }
 
+/** @brief Remove all the structures and instances of an object */
 void structure_clr(dbref thing)
 {
     /*

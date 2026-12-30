@@ -19,6 +19,7 @@
 #include "externs.h"
 #include "prototypes.h"
 
+/** @brief Tell a player that the marks cannot be used, because the server uses them */
 void er_mark_disabled(dbref player)
 {
 	notify(player, "The mark commands are not allowed while DB cleaning is enabled.");
@@ -73,6 +74,14 @@ static void mark_place(dbref start)
 	XFREE(stack);
 }
 
+/**
+ * @brief The command \@floaters: rooms that nothing leads to
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    FLOATERS_*
+ * @param name   Player
+ */
 void do_floaters(dbref player, dbref cause, int key, char *name)
 {
 	dbref owner, i, total;

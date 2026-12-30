@@ -323,6 +323,11 @@ static void initialize_objects(dbref first, dbref last)
     }
 }
 
+/**
+ * @brief Make room for more objects
+ *
+ * @param newtop New number of objects
+ */
 void db_grow(dbref newtop)
 {
     int newsize = 0, oldsize = 0, marksize = 0, delta = 0;

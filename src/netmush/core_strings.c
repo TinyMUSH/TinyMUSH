@@ -849,10 +849,7 @@ const char *skip_whitespace(const char *pBuf)
 	return pBuf;
 }
 
-/* ---------------------------------------------------------------------------
- * is_integer, is_number: see if string contains just a number.
- */
-
+/** @brief Is this text a whole number? Spaces around it are accepted */
 bool is_integer(char *str)
 {
 	str = (char *) skip_whitespace(str);
@@ -890,6 +887,11 @@ bool is_integer(char *str)
 	return *str ? false : true;
 }
 
+/**
+ * @brief Is this text a number? Spaces around it are accepted
+ *
+ * @return 1 or 0
+ */
 int is_number(char *str)
 {
 	int got_one;

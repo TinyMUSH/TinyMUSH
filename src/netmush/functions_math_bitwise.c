@@ -53,6 +53,7 @@ static long long shift_left(long long number, long long count)
     return (count > 63) ? 0 : (long long)((unsigned long long)number << count);
 }
 
+/** @brief Move the bits of a number to the right, or to the left if the count is negative */
 static long long shift_right(long long number, long long count)
 {
     if (count < 0)

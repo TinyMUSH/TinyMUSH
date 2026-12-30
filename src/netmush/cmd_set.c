@@ -19,6 +19,11 @@
 #include "externs.h"
 #include "prototypes.h"
 
+/**
+ * @brief Find an object that the player controls. If not, tell them
+ *
+ * @return The object, or NOTHING
+ */
 dbref match_controlled(dbref player, const char *name)
 {
 	dbref mat;
@@ -37,6 +42,11 @@ dbref match_controlled(dbref player, const char *name)
 	}
 }
 
+/**
+ * @brief As match_controlled(), without a message
+ *
+ * @return The object, or NOTHING
+ */
 dbref match_controlled_quiet(dbref player, const char *name)
 {
 	dbref mat;
@@ -54,6 +64,11 @@ dbref match_controlled_quiet(dbref player, const char *name)
 	}
 }
 
+/**
+ * @brief Find an object that the player controls, or that has the same owner. If not, tell them
+ *
+ * @return The object, or NOTHING
+ */
 dbref match_affected(dbref player, const char *name)
 {
 	dbref mat;
@@ -317,6 +332,15 @@ void do_set(dbref player, dbref cause, int key, char *name, char *flag)
 	flag_set(thing, player, flag, key);
 }
 
+/**
+ * @brief The command \@power
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param name   Object
+ * @param flag   Power, with `!` to remove it
+ */
 void do_power(dbref player, dbref cause, int key, char *name, char *flag)
 {
 	dbref thing;
@@ -339,6 +363,16 @@ void do_power(dbref player, dbref cause, int key, char *name, char *flag)
 	power_set(thing, player, flag, key);
 }
 
+/**
+ * @brief The command \@trigger: run an attribute
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    TRIG_*
+ * @param object `\<object>/\<attribute>`
+ * @param argv   Arguments, `%0` to `%9`
+ * @param nargs  How many
+ */
 void do_trigger(dbref player, dbref cause, int key, char *object, char *argv[], int nargs)
 {
 	dbref thing;
@@ -378,6 +412,14 @@ void do_trigger(dbref player, dbref cause, int key, char *object, char *argv[], 
 	}
 }
 
+/**
+ * @brief The command `use`
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param object Object
+ */
 void do_use(dbref player, dbref cause, int key, char *object)
 {
 	char *df_use, *df_ouse, *temp, *bp;

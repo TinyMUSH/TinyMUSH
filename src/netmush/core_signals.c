@@ -449,11 +449,17 @@ static inline void _bsd_signal_log(const char *signame)
 	log_write(LOG_PROBLEMS, "SIG", "CATCH", "Caught signal %s", signame);
 }
 
+/** @brief Choose what each signal does */
 void bsd_signal_enable(void)
 {
 	_bsd_signal_setup();
 }
 
+/**
+ * @brief Write in the log that a signal came
+ *
+ * @param signame Its name
+ */
 void bsd_signal_log(const char *signame)
 {
 	_bsd_signal_log(signame);

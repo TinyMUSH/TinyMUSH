@@ -311,6 +311,7 @@ static void receive(const char *name, char *value)
 	pthread_mutex_unlock(&mutex);
 }
 
+/** @brief Start of a slave of SQL, or of a copy of the database for a backup */
 int main(int argc, char *argv[])
 {
 	pthread_attr_t attributes;

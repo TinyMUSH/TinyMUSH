@@ -296,6 +296,7 @@ XSAFELBSTR(escape_buffer, buff, bufc);
 }
 }
 
+/** @brief stripansi(\<text>): the text without its colors */
 void fun_stripansi(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 ColorSequence sequences;

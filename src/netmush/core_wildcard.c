@@ -128,12 +128,13 @@ static int check_literals(char *tstr, char *dstr)
 	return 1;
 }
 
-/* ---------------------------------------------------------------------------
- * quick_wild: do a wildcard match, without remembering the wild data.
+/**
+ * @brief The work of quick_wild(), which calls itself
  *
- * This routine will cause crashes if fed NULLs instead of strings.
+ * @param tstr Pattern
+ * @param dstr Text
+ * @return 1 if it fits, 0 if not, -1 if it takes too long
  */
-
 static int real_quick_wild(char *tstr, char *dstr)
 {
 	int st;
@@ -279,6 +280,13 @@ static int real_quick_wild(char *tstr, char *dstr)
 	return 0;
 }
 
+/**
+ * @brief Does a text fit a pattern with `*` and `?`? Upper and lower case are the same
+ *
+ * @param tstr Pattern
+ * @param dstr Text
+ * @return 1 or 0
+ */
 int quick_wild(char *tstr, char *dstr)
 {
 	int st;
@@ -309,16 +317,14 @@ static size_t keep_character(char *arg, const char *data)
 	return size;
 }
 
-/* ---------------------------------------------------------------------------
- * wild1: INTERNAL: do a wildcard match, remembering the wild data.
+/**
+ * @brief The work of wild1(), which calls itself. Do not call it directly
  *
- * DO NOT CALL THIS FUNCTION DIRECTLY - DOING SO MAY RESULT IN
- * SERVER CRASHES AND IMPROPER ARGUMENT RETURN.
- *
- * Side Effect: this routine modifies the 'arglist' global
- * variable.
+ * @param tstr Pattern
+ * @param dstr Text
+ * @param arg  First place to fill in the global list of arguments
+ * @return 1 if it fits, 0 if not, -1 if it takes too long
  */
-
 static int real_wild1(char *tstr, char *dstr, int arg)
 {
 	char *datapos;
@@ -642,6 +648,14 @@ static int real_wild1(char *tstr, char *dstr, int arg)
 	}
 }
 
+/**
+ * @brief Does a text fit a pattern? Keep what each wildcard stands for
+ *
+ * @param tstr Pattern
+ * @param dstr Text
+ * @param arg  First place to fill in the global list of arguments
+ * @return 1 or 0
+ */
 static int wild1(char *tstr, char *dstr, int arg)
 {
 	int st;

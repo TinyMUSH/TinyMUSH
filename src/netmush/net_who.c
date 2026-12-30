@@ -24,8 +24,12 @@
 #include <ctype.h>
 #include <string.h>
 
-#define WHO_SITE 56 /*!< Column of the site in the WHO of the wizards */
-
+#define WHO_SITE 56/**
+ * @brief Write a time in the long form: `2d 03:04` or `03:04`
+ *
+ * @param dt Time in seconds
+ * @return Text, to free with XFREE()
+ */
 static char *time_format_1(time_t dt)
 {
 	// Removed: register struct tm *delta;
@@ -51,6 +55,12 @@ static char *time_format_1(time_t dt)
 	return buf;
 }
 
+/**
+ * @brief Write a time in the short form: `2d`, `3h`, `4m` or `5s`
+ *
+ * @param dt Time in seconds
+ * @return Text, to free with XFREE()
+ */
 static char *time_format_2(time_t dt)
 {
 	char *buf = XMALLOC(MBUF_SIZE, "buf");
@@ -116,11 +126,13 @@ DESC *fetch_connection(dbref target, int port_num)
 	return found;
 }
 
-/* ---------------------------------------------------------------------------
- * fetch_idle, fetch_connect: Return smallest idle time/largest connect time
- * for a player (or -1 if not logged in)
+/**
+ * @brief Shortest time since a player typed something
+ *
+ * @param target   Player
+ * @param port_num Number of a connection, or -1 for all those of the player
+ * @return Seconds, or -1 if they are not connected
  */
-
 int fetch_idle(dbref target, int port_num)
 {
 	DESC *d;
@@ -162,6 +174,13 @@ int fetch_idle(dbref target, int port_num)
 	return result;
 }
 
+/**
+ * @brief Longest time since a player connected
+ *
+ * @param target   Player
+ * @param port_num Number of a connection, or -1 for all those of the player
+ * @return Seconds, or -1 if they are not connected
+ */
 int fetch_connect(dbref target, int port_num)
 {
 	DESC *d;
@@ -203,6 +222,12 @@ int fetch_connect(dbref target, int port_num)
 	return result;
 }
 
+/**
+ * @brief Name of a player, cut for the columns of WHO
+ *
+ * @param player Player
+ * @return Name, to free with XFREE()
+ */
 static char *trimmed_name(dbref player)
 {
 	const int NAME_TRIM_LEN = 16;
@@ -248,6 +273,13 @@ static char *shown_site(const DESC *d, int width)
 	return site;
 }
 
+/**
+ * @brief Show who is online: WHO, DOING and SESSION
+ *
+ * @param e     Connection that asks
+ * @param match Start of the names to show, or nothing for all
+ * @param key   CMD_WHO, CMD_DOING or CMD_SESSION
+ */
 void dump_users(DESC *e, char *match, int key)
 {
 	DESC *d;
@@ -517,6 +549,11 @@ static int count_visible(DESC *viewer)
 	return count;
 }
 
+/**
+ * @brief Answer to INFO: name of the game, uptime, number of players
+ *
+ * @param call_by Connection that asks
+ */
 void dump_info(DESC *call_by)
 {
 	LINKEDLIST *llp;
@@ -698,6 +735,14 @@ char *sane_doing(char *arg, char *name)
 	return result;
 }
 
+/**
+ * @brief The command \@doing
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    DOING_*
+ * @param arg    Text to show in WHO
+ */
 void do_doing(dbref player, dbref cause, int key, char *arg)
 {
 	DESC *d;

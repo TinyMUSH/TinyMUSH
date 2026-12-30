@@ -420,6 +420,14 @@ static bool boolexp_eval_atr(dbref player, dbref thing, dbref from, char *key)
 	return result;
 }
 
+/**
+ * @brief Does an object pass a lock?
+ *
+ * @param player Object that tries
+ * @param thing  Object that has the lock
+ * @param from   Object that the lock was read from: the same, or a parent
+ * @param b      Lock
+ */
 bool boolexp_eval(dbref player, dbref thing, dbref from, BOOLEXP *b)
 {
 	/* The count is for the whole lock, with the locks that it names */
@@ -524,6 +532,14 @@ char *object_lock(dbref thing, int lock, dbref *source)
 	return key;
 }
 
+/**
+ * @brief Does an object pass one of the locks of another one?
+ *
+ * @param player  Object that tries
+ * @param thing   Object that has the lock
+ * @param locknum Attribute of the lock
+ * @return 1 or 0
+ */
 int could_doit(dbref player, dbref thing, int locknum)
 {
 	char *key;

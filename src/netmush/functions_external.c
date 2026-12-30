@@ -767,6 +767,11 @@ typedef struct
 	int bits; /*!< Size of the address, or 0 if the text is not one */
 } NET_ADDRESS;
 
+/**
+ * @brief Read an address, IPv4 or IPv6
+ *
+ * @return Address. Its size is 0 if the text is not valid
+ */
 static NET_ADDRESS read_address(const char *text)
 {
 	NET_ADDRESS address = {.family = strchr(text, ':') ? AF_INET6 : AF_INET};

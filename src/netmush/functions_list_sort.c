@@ -800,6 +800,7 @@ typedef struct
 	int position;
 } UNIQUE_ITEM;
 
+/** @brief Order of two words, then of their places, for qsort() */
 static int unique_comp(const void *first, const void *second)
 {
 	const UNIQUE_ITEM *item1 = first, *item2 = second;

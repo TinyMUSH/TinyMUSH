@@ -87,6 +87,7 @@ static int compare_items(const char *s1, const char *s2, int sort_type, long *ip
 	}
 }
 
+/** @brief setunion(), setdiff(), setinter() and their variants */
 void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	Delim isep, osep;

@@ -24,6 +24,13 @@
 #include <sys/utsname.h>
 #include <dlfcn.h>
 
+/**
+ * @brief The command \@version: server and modules
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param extra  Not used
+ */
 void do_version(dbref player, dbref cause, int extra)
 {
     MODVER *mver;
@@ -83,6 +90,7 @@ void do_version(dbref player, dbref cause, int extra)
     }
 }
 
+/** @brief Write the version as a text, from its parts */
 static void format_version(void)
 {
     static char buf[MBUF_SIZE];
@@ -103,6 +111,7 @@ static void format_version(void)
     mushstate.version.versioninfo = XSTRDUP(buf, "mushstate.version.versioninfo");
 }
 
+/** @brief Find the version of this server */
 void init_version(void)
 {
     /* TinyMUSH 4.0 version scheme : Major.Minor.Patch.Tweak-Status
@@ -130,6 +139,7 @@ void init_version(void)
     format_version();
 }
 
+/** @brief Write the version in the log */
 void log_version(void)
 {
     log_write(LOG_ALWAYS, "INI", "START", "TinyMUSH version %s", mushstate.version.versioninfo);

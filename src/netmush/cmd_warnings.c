@@ -368,6 +368,13 @@ static int count_exits(dbref from, dbref to)
 	return count;
 }
 
+/**
+ * @brief Look for what is missing in an exit
+ *
+ * @param check Who asks, and what
+ * @param exit  Exit
+ * @param flags WARN_*
+ */
 static void check_exit(CHECK *check, dbref exit, int flags)
 {
 	/* For an exit, Exits() is where it is, and Location() where it goes */

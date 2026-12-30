@@ -24,6 +24,11 @@
 
 static void *dlopen_format(const char *filename, ...) PRINTF_FORMAT(1, 2);
 
+/**
+ * @brief Parameter `module`: load a module
+ *
+ * @param modname Name of the module
+ */
 CF_Result cf_module(int *vp, char *modname, long extra, dbref player, char *cmd)
 {
 	MODULE *mp = NULL;
@@ -132,6 +137,12 @@ CF_Result cf_module(int *vp, char *modname, long extra, dbref player, char *cmd)
 	return CF_Success;
 }
 
+/**
+ * @brief Open a library
+ *
+ * @param filename Its name, as printf()
+ * @return The library, or NULL
+ */
 static void *dlopen_format(const char *filename, ...)
 {
 	char stackbuf[256];
@@ -185,6 +196,13 @@ static void *dlopen_format(const char *filename, ...)
 	return dlhandle;
 }
 
+/**
+ * @brief Find a function or a table in a library
+ *
+ * @param place  Library
+ * @param symbol Its name, as printf()
+ * @return Its address, or NULL
+ */
 void *dlsym_format(void *place, const char *symbol, ...)
 {
 	char stackbuf[256];

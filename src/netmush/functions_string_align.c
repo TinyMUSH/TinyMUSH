@@ -522,6 +522,7 @@ static void perform_align(int n_cols, char **raw_colstrs, char **data, const cha
 	XFREE(layout.columns);
 }
 
+/** @brief align(\<widths>,\<text>[,...][,\<filler>[,\<column separator>[,\<row separator>]]]): texts in columns */
 void fun_align(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char **raw_colstrs;
@@ -581,6 +582,10 @@ void fun_align(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	XFREE(raw_colstrs);
 }
 
+/**
+ * @brief lalign(\<widths>,\<texts>[,\<separator>[,\<filler>[,\<column separator>[,\<row separator>]]]]): as align(),
+ * with the texts in a list
+ */
 void fun_lalign(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char **raw_colstrs, **data;

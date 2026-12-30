@@ -56,6 +56,7 @@ static LOGIN_CHECK *requests = NULL; /*!< In the order of their turns */
 static LOGIN_CHECK *working = NULL;	 /*!< The one that netmush-password has: only one, so that the order stays here */
 static unsigned long current_turn = 0;
 
+/** @brief Erase a password, and free it */
 static void free_secret(char *secret)
 {
 	if (secret)
@@ -66,6 +67,7 @@ static void free_secret(char *secret)
 	XFREE(secret);
 }
 
+/** @brief Free a request, and erase its passwords */
 static void free_check(LOGIN_CHECK *check)
 {
 	free_secret(check->password);

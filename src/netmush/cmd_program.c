@@ -114,6 +114,13 @@ void handle_prog(DESC *d, char *message)
 	XFREE(cmd);
 }
 
+/**
+ * @brief Can this player use \@program on another one? If not, tell why
+ *
+ * @param player Who types it
+ * @param doer   The other one
+ * @return 1 or 0
+ */
 static int ok_program(dbref player, dbref doer)
 {
 	if ((!(Prog(player) || Prog(Owner(player))) && !Controls(player, doer)) || (God(doer) && !God(player)))
@@ -137,6 +144,14 @@ static int ok_program(dbref player, dbref doer)
 	return 1;
 }
 
+/**
+ * @brief The command \@quitprogram
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param name   Player, or nothing for themselves
+ */
 void do_quitprog(dbref player, dbref cause, int key, char *name)
 {
 	DESC *d;
@@ -200,6 +215,15 @@ void do_quitprog(dbref player, dbref cause, int key, char *name)
 	notify(doer, "Your @program has been terminated.");
 }
 
+/**
+ * @brief The command \@program: the next line that a player types runs an attribute
+ *
+ * @param player  Who types it
+ * @param cause   Object that started everything
+ * @param key     Not used
+ * @param name    Player
+ * @param command `[\<prompt>:]\<object>/\<attribute>`
+ */
 void do_prog(dbref player, dbref cause, int key, char *name, char *command)
 {
 	DESC *d;

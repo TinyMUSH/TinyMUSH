@@ -41,6 +41,19 @@ static MONTHDAYS mdtab[] = {
 	{(char *)"Dec", 31}};
 
 
+/**
+ * @brief Write a time as a clock, `1:02:03`
+ *
+ * @param buff     Buffer of the result
+ * @param bufc     Where to write next in it
+ * @param width    Width of each number
+ * @param cdays    Days
+ * @param chours   Hours
+ * @param cmins    Minutes
+ * @param csecs    Seconds
+ * @param zero_pad Fill with zeros, not with spaces
+ * @param hidezero Leave out the first numbers that are zero
+ */
 static void emit_clock_time(char *buff, char **bufc, int width, int cdays, int chours, int cmins, int csecs, bool zero_pad, bool hidezero)
 {
 	if (!hidezero || (cdays != 0))
@@ -64,6 +77,18 @@ static void emit_clock_time(char *buff, char **bufc, int width, int cdays, int c
 	XSAFESPRINTF(buff, bufc, zero_pad ? "%0*d" : "%*d", width, csecs);
 }
 
+/**
+ * @brief Read what comes between `$` and the letter in a format of etimefmt()
+ *
+ * @param p          Format. It goes to the letter
+ * @param width      Gets the width
+ * @param hidezero   Leave out a number that is zero
+ * @param hideearly  Leave out the first numbers that are zero
+ * @param showsuffix Show the unit
+ * @param clockfmt   As a clock
+ * @param usecap     Use the total, not the rest of the larger unit
+ * @return The letter
+ */
 static char parse_etimefmt_flags(char **p, int *width, int *hidezero, int *hideearly, int *showsuffix, int *clockfmt, int *usecap)
 {
 	char *s = *p;

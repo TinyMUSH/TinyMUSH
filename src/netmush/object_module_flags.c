@@ -106,11 +106,13 @@ POWERENT *next_module_power(const POWERENT *fp)
 	return NULL;
 }
 
+/** @brief Is the module of this flag loaded? Always true for those of the server */
 bool module_flag_is_loaded(const FLAGENT *fp)
 {
 	return !(fp->flagflag & FLAG_MODULE) || flag_owners[fp - module_flags].loaded;
 }
 
+/** @brief Is the module of this power loaded? Always true for those of the server */
 bool module_power_is_loaded(const POWERENT *fp)
 {
 	return !(fp->powerpower & POWER_MODULE) || power_owners[fp - module_powers].loaded;
@@ -125,6 +127,7 @@ void module_flag_has_access(const FLAGENT *fp)
 	}
 }
 
+/** @brief Remember that the configuration chose who can set the power of a module */
 void module_power_has_access(const POWERENT *fp)
 {
 	if (fp->powerpower & POWER_MODULE)

@@ -51,6 +51,7 @@ static double clock_seconds(void)
 	return (double)now.tv_sec + (double)now.tv_nsec / 1e9;
 }
 
+/** @brief Is there a limit for the wrong passwords in this game? */
 static bool is_limited(void)
 {
 	return mushconf.login_fail_limit > 0 && mushconf.login_fail_period > 0;

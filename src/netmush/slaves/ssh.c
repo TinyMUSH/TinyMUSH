@@ -124,6 +124,7 @@ static void make_key(void)
 	}
 }
 
+/** @brief Start libssh, and ask the game for the key of the server */
 static void ssh_start(void)
 {
 	if (ssh_init() != SSH_OK)
@@ -239,6 +240,7 @@ static ssh_channel open_channel(ssh_session session, void *data)
 	return s->channel;
 }
 
+/** @brief The window of the client changes its size. Called by libssh */
 static int resize_terminal(ssh_session session __attribute__((unused)), ssh_channel channel __attribute__((unused)), int width, int height, int pixel_width __attribute__((unused)),
 						   int pixel_height __attribute__((unused)), void *data)
 {
@@ -249,6 +251,7 @@ static int resize_terminal(ssh_session session __attribute__((unused)), ssh_chan
 	return SSH_OK;
 }
 
+/** @brief The client asks for a terminal. Called by libssh */
 static int open_terminal(ssh_session session, ssh_channel channel, const char *term, int width, int height, int pixel_width, int pixel_height, void *data)
 {
 	CLIENT *c = data;
@@ -262,6 +265,7 @@ static int open_terminal(ssh_session session, ssh_channel channel, const char *t
 	return resize_terminal(session, channel, width, height, pixel_width, pixel_height, data);
 }
 
+/** @brief The client asks to start. Called by libssh */
 static int open_shell(ssh_session session __attribute__((unused)), ssh_channel channel __attribute__((unused)), void *data)
 {
 	((SSH *)((CLIENT *)data)->state)->shell = true;
@@ -466,6 +470,12 @@ static void echo(CLIENT *c, const char *text, size_t size)
 	}
 }
 
+/**
+ * @brief Erase characters of the line that the client types
+ *
+ * @param c     Client
+ * @param width How many columns
+ */
 static void erase(CLIENT *c, int width)
 {
 	for (; width > 0; width--)
@@ -761,6 +771,13 @@ static void ssh_text(CLIENT *c, const char *text)
 	}
 }
 
+/**
+ * @brief Message of the game for the terminal of the client
+ *
+ * @param c       Client
+ * @param type    MESSAGE_*
+ * @param content Rest of the message
+ */
 static void ssh_message_of_game(CLIENT *c, char type, const char *content)
 {
 	SSH *s = (SSH *)c->state;
@@ -829,6 +846,7 @@ static bool ssh_finish(CLIENT *c, bool now)
 	return true;
 }
 
+/** @brief Free what SSH kept for a client */
 static void ssh_closed(CLIENT *c)
 {
 	SSH *s = (SSH *)c->state;

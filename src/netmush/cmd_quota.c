@@ -92,10 +92,16 @@ void save_quota(int q_list[], dbref player, int qtype)
 	atr_add_raw(player, qtype, buf);
 }
 
-/* ---------------------------------------------------------------------------
- * mung_quota, show_quota, do_quota: Manage quotas.
+/**
+ * @brief Count the objects of a player, in quota
+ *
+ * @param player Player
+ * @param aq     Gets the total
+ * @param rq     For the rooms
+ * @param eq     For the exits
+ * @param tq     For the things
+ * @param pq     For the players
  */
-
 static void count_objquota(dbref player, int *aq, int *rq, int *eq, int *tq, int *pq)
 {
 	int a = 0, r = 0, e = 0, t = 0, p = 0;
@@ -180,6 +186,14 @@ static void count_objquota(dbref player, int *aq, int *rq, int *eq, int *tq, int
 	*pq = p;
 }
 
+/**
+ * @brief Change the quota of a player
+ *
+ * @param player Player
+ * @param qtype  QTYPE_*
+ * @param value  Quota
+ * @param key    QUOTA_REM to change what is left, or else the whole
+ */
 static void adjust_quota(dbref player, int qtype, int value, int key)
 {
 	int aq, rq;
@@ -255,6 +269,13 @@ static void adjust_quota(dbref player, int qtype, int value, int key)
 	save_quota(rq_list, player, A_RQUOTA);
 }
 
+/**
+ * @brief Change the quota of a player, of all types if needed, or repair it
+ *
+ * @param player Player
+ * @param key    QUOTA_*
+ * @param value  Quota
+ */
 static void mung_quotas(dbref player, int key, int value)
 {
 	int xq, rooms, exits, things, players;
@@ -319,6 +340,12 @@ static void mung_quotas(dbref player, int key, int value)
 	}
 }
 
+/**
+ * @brief Show the line of a player in \@quota
+ *
+ * @param player Who asks
+ * @param victim Player
+ */
 static void show_quota(dbref player, dbref victim)
 {
 	int q_list[5], rq_list[5], dq_list[5], i;
@@ -374,6 +401,7 @@ static void show_quota(dbref player, dbref victim)
 	}
 }
 
+/** @brief Show the titles of the columns of \@quota */
 static void show_quota_header(dbref player)
 {
 	if (!Good_obj(player))
@@ -389,6 +417,15 @@ static void show_quota_header(dbref player)
 	}
 }
 
+/**
+ * @brief The command \@quota
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    QUOTA_*
+ * @param arg1   Player, or the quota
+ * @param arg2   Quota
+ */
 void do_quota(dbref player, dbref cause, int key, char *arg1, char *arg2)
 {
 	dbref who = NOTHING, i = NOTHING;

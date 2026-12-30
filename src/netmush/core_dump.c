@@ -28,11 +28,13 @@
 #include <sys/param.h>
 #include <sys/stat.h>
 
-/*
- * used to allocate storage for temporary stuff, cleared before command
- * execution
+/**
+ * @brief The command \@dump
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    DUMP_*
  */
-
 void do_dump(dbref player, dbref cause, int key)
 {
 	/* Log the optimization, and keep it when it is asked for */
@@ -165,6 +167,7 @@ bool dump_database_internal(int dump_type)
 	return done;
 }
 
+/** @brief Write the whole database before the server stops */
 void dump_database(void)
 {
 	bool done = true;
@@ -180,6 +183,13 @@ void dump_database(void)
 	mushstate.dumping = 0;
 }
 
+/**
+ * @brief Write the database while the game goes on: a dump of \@dump, or of the timer
+ *
+ * @param player Who asks, or NOTHING
+ * @param cause  Object that started everything
+ * @param key    DUMP_*
+ */
 void fork_and_dump(dbref player, dbref cause, int key)
 {
 	bool done = true;
@@ -295,6 +305,11 @@ void fork_and_dump(dbref player, dbref cause, int key)
 	}
 }
 
+/**
+ * @brief Call a function of all the modules that have it
+ *
+ * @param xfn Name, without `mod_\<module>_`
+ */
 void call_all_modules_nocache(char *xfn)
 {
 	MODULE *mp;
@@ -315,6 +330,11 @@ void call_all_modules_nocache(char *xfn)
 	XFREE(s);
 }
 
+/**
+ * @brief Read the database, then the files of the modules
+ *
+ * @return 0 if it worked, -1 if not
+ */
 int load_game(void)
 {
 	FILE *f;

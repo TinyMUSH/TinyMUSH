@@ -91,6 +91,15 @@ static void swap_name_and_alias(dbref thing, const char *newname)
 	XFREE(aliases);
 }
 
+/**
+ * @brief The command \@name
+ *
+ * @param player  Who types it
+ * @param cause   Object that started everything
+ * @param key     Not used
+ * @param name    Object
+ * @param newname New name
+ */
 void do_name(dbref player, dbref cause, int key, const char *name, char *newname)
 {
 	dbref thing;
@@ -197,11 +206,15 @@ void do_name(dbref player, dbref cause, int key, const char *name, char *newname
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * do_alias: Make an alias for a player or object.
+/**
+ * @brief Change the aliases of a player, if all are valid
+ *
+ * @param player   Who types it
+ * @param target   Player
+ * @param oldalias Old aliases
+ * @param list     New ones, separated by semicolons
+ * @param aflags   Flags of the attribute
  */
-
 static void set_player_aliases(dbref player, dbref target, const char *oldalias, const char *list, int aflags)
 {
 	char *names[LBUF_SIZE / 2];
@@ -306,6 +319,15 @@ static void show_alias(dbref player, dbref thing, const char *alias)
 	}
 }
 
+/**
+ * @brief The command \@alias
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param name   Object
+ * @param alias  Aliases
+ */
 void do_alias(dbref player, dbref cause, int key, char *name, char *alias)
 {
 	dbref thing, aowner;

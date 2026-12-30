@@ -94,6 +94,7 @@ static void log_certificate(void)
 	ERR_clear_error();
 }
 
+/** @brief Ask the game for the certificate */
 void tls_start(void)
 {
 	control_ask(VALUE_CERTIFICATE);
@@ -128,6 +129,12 @@ bool tls_value(const char *name, const char *value)
 	return true;
 }
 
+/**
+ * @brief Start the encryption with a client that just connected
+ *
+ * @param c Client
+ * @return false after an error
+ */
 bool tls_opened(CLIENT *c)
 {
 	SSL *session = context ? SSL_new(context) : NULL;
@@ -256,6 +263,7 @@ bool tls_finish(CLIENT *c, bool now)
 	return true;
 }
 
+/** @brief Free what the encryption kept for a client */
 void tls_closed(CLIENT *c)
 {
 	SSL_free((SSL *)c->secure);

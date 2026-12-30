@@ -21,6 +21,15 @@
 
 #include <string.h>
 
+/**
+ * @brief The command \@chzone
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param name   Object
+ * @param newobj Zone, or `none`
+ */
 void do_chzone(dbref player, dbref cause, int key, const char *name, const char *newobj)
 {
 	dbref thing;
@@ -393,6 +402,15 @@ void do_chown(dbref player, dbref cause, int key, char *name, char *newown)
 	}
 }
 
+/**
+ * @brief Give all the objects of a player to another one
+ *
+ * @param from_player   Old owner
+ * @param to_player     New owner
+ * @param acting_player Who does it
+ * @param key           CHOWN_*
+ * @return Number of objects
+ */
 int chown_all(dbref from_player, dbref to_player, dbref acting_player, int key)
 {
 	register int i, count = 0, q_t = 0, q_p = 0, q_r = 0, q_e = 0;
@@ -501,6 +519,15 @@ int chown_all(dbref from_player, dbref to_player, dbref acting_player, int key)
 	return count;
 }
 
+/**
+ * @brief The command \@chownall
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    CHOWN_*
+ * @param from   Old owner
+ * @param to     New owner
+ */
 void do_chownall(dbref player, dbref cause, int key, char *from, char *to)
 {
 	int count;

@@ -278,6 +278,7 @@ bool engine_is_lost(void *connection)
 	return ((CONNECTION *)connection)->lost;
 }
 
+/** @brief Close the database */
 void engine_close(void *connection)
 {
 	CONNECTION *c = connection;

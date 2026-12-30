@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+/** @brief Name of a file without its directory */
 static inline const char *filename_only(const char *path)
 {
 	if (!path)
@@ -205,6 +206,12 @@ static inline MEMTRACK **__xplace(XBLOCKS *blocks, const void *ptr)
 	return &blocks->place[(size_t)((((uint64_t)(uintptr_t)ptr >> 3) * 0x9E3779B97F4A7C15ULL) >> 32) & blocks->mask];
 }
 
+/**
+ * @brief Add a block to the table that finds them by address
+ *
+ * @param blocks Table
+ * @param mtrk   Block
+ */
 static inline void __xblocks_put(XBLOCKS *blocks, MEMTRACK *mtrk)
 {
 	MEMTRACK **place = __xplace(blocks, mtrk->bptr);

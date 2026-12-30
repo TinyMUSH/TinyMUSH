@@ -214,6 +214,7 @@ static void forget_client_data(TELNET *t)
 	t->client_data = NULL;
 }
 
+/** @brief Free what Telnet kept for a client */
 static void telnet_closed(CLIENT *c)
 {
 	TELNET *t = (TELNET *)c->state;
@@ -537,6 +538,13 @@ static const char *negotiation_name(unsigned char command)
 	return (command == DO) ? "DO" : (command == DONT) ? "DONT" : (command == WILL) ? "WILL" : "WONT";
 }
 
+/**
+ * @brief Send a Telnet command of three bytes
+ *
+ * @param c       Client
+ * @param command WILL, WONT, DO or DONT
+ * @param option  Option
+ */
 static void send_option(CLIENT *c, unsigned char command, unsigned char option)
 {
 	const char bytes[3] = {(char)IAC, (char)command, (char)option};
@@ -922,6 +930,13 @@ static void telnet_text(CLIENT *c, const char *text)
 	send_text(c, &t->terminal, text);
 }
 
+/**
+ * @brief Message of the game for the terminal of the client
+ *
+ * @param c       Client
+ * @param type    MESSAGE_*
+ * @param content Rest of the message
+ */
 static void telnet_message(CLIENT *c, char type, const char *content)
 {
 	TELNET *t = (TELNET *)c->state;

@@ -23,6 +23,7 @@
 #include <ctype.h>
 #include <string.h>
 
+/** @brief lock(\<object>[/\<lock>]): text of a lock */
 void fun_lock(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	dbref it = NOTHING, aowner = NOTHING;

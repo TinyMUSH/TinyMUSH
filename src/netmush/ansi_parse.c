@@ -26,6 +26,13 @@
 #include <string.h>
 #include <strings.h>
 
+/**
+ * @brief Read a number of a color, `123` or `#7b`
+ *
+ * @param token Text
+ * @param value Result
+ * @return false if it is not between 0 and 255
+ */
 static bool parse_color_value(const char *token, uint8_t *value)
 {
     if (!token || !value)

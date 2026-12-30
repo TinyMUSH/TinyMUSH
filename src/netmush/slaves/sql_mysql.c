@@ -40,6 +40,11 @@ typedef struct
 
 const char *const engine_settings[] = {VALUE_SQL_DATABASE, VALUE_SQL_HOST, VALUE_SQL_PORT, VALUE_SQL_USERNAME, VALUE_SQL_PASSWORD, NULL};
 
+/**
+ * @brief Prepare the library
+ *
+ * @return false after an error
+ */
 bool engine_start(void)
 {
 	return mysql_library_init(0, NULL, NULL) == 0;
@@ -326,6 +331,7 @@ bool engine_is_lost(void *connection)
 	return c->lost || poll(&server, 1, 0) != 0;
 }
 
+/** @brief Close a connection to the database */
 void engine_close(void *connection)
 {
 	CONNECTION *c = connection;

@@ -198,6 +198,14 @@ static void sweep_check(dbref player, dbref what, int key, int is_loc)
 	}
 }
 
+/**
+ * @brief The command \@sweep: who can hear what is said here
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    SWEEP_*
+ * @param where  Place, or nothing
+ */
 void do_sweep(dbref player, dbref cause, int key, char *where)
 {
 	dbref here, sweeploc;

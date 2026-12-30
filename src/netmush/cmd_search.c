@@ -402,6 +402,13 @@ int search_setup(dbref player, char *searchfor, SEARCH *parm)
 	return 1;
 }
 
+/**
+ * @brief Make the list of the objects that a search asks for
+ *
+ * @param player Who searches
+ * @param cause  Object that started everything
+ * @param parm   Search
+ */
 void search_perform(dbref player, dbref cause, SEARCH *parm)
 {
 	FLAG thing1flags, thing2flags, thing3flags;
@@ -584,6 +591,12 @@ void search_perform(dbref player, dbref cause, SEARCH *parm)
 	mushstate.func_invk_ctr = save_invk_ctr;
 }
 
+/**
+ * @brief Mark the objects that were found, or remove their mark
+ *
+ * @param player Who searches
+ * @param key    SRCH_MARK or SRCH_UNMARK
+ */
 static void search_mark(dbref player, int key)
 {
 	dbref thing;
@@ -623,6 +636,14 @@ static void search_mark(dbref player, int key)
 	return;
 }
 
+/**
+ * @brief The commands \@search, \@mark and \@unmark
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    SRCH_*
+ * @param arg    Search
+ */
 void do_search(dbref player, dbref cause, int key, char *arg)
 {
 	int flag, destitute;

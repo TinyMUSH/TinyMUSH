@@ -22,10 +22,15 @@
 #include <ctype.h>
 #include <string.h>
 
-/* ---------------------------------------------------------------------------
- * Command overriding and friends.
+/**
+ * @brief The command \@addcommand
+ *
+ * @param player  Who types it
+ * @param cause   Object that started everything
+ * @param key     ADDCMD_*
+ * @param name    Name of the command
+ * @param command `\<object>/\<attribute>`
  */
-
 void do_addcommand(dbref player, dbref cause, int key, char *name, char *command)
 {
 	CMDENT *old, *cmd;
@@ -155,6 +160,14 @@ void do_addcommand(dbref player, dbref cause, int key, char *name, char *command
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Command %s added.", name);
 }
 
+/**
+ * @brief The command \@listcommands
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param name   Command, or nothing for all
+ */
 void do_listcommands(dbref player, dbref cause, int key, char *name)
 {
 	CMDENT *old;
@@ -240,6 +253,15 @@ void do_listcommands(dbref player, dbref cause, int key, char *name)
 	}
 }
 
+/**
+ * @brief The command \@delcommand
+ *
+ * @param player  Who types it
+ * @param cause   Object that started everything
+ * @param key     Not used
+ * @param name    Name of the command
+ * @param command `\<object>/\<attribute>`, or nothing for all
+ */
 void do_delcommand(dbref player, dbref cause, int key, char *name, char *command)
 {
 	CMDENT *old, *cmd;

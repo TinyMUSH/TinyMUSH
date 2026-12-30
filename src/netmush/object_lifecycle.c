@@ -693,10 +693,7 @@ void divest_object(dbref thing)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * empty_obj, purge_going: Get rid of GOING objects in the db.
- */
-
+/** @brief Send home what an object contains, and destroy its exits, before it is destroyed */
 void empty_obj(dbref obj)
 {
 	dbref targ, next;
@@ -765,10 +762,7 @@ void empty_obj(dbref obj)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * destroy_exit, destroy_thing, destroy_player
- */
-
+/** @brief Destroy an exit, now */
 void destroy_exit(dbref exit)
 {
 	dbref loc;
@@ -777,6 +771,7 @@ void destroy_exit(dbref exit)
 	destroy_obj(NOTHING, exit);
 }
 
+/** @brief Destroy a thing, now */
 void destroy_thing(dbref thing)
 {
 	move_via_generic(thing, NOTHING, Owner(thing), 0);
@@ -784,6 +779,7 @@ void destroy_thing(dbref thing)
 	destroy_obj(NOTHING, thing);
 }
 
+/** @brief Destroy a player, now: their objects are destroyed or change owner */
 void destroy_player(dbref victim)
 {
 	dbref aowner, player;
@@ -839,6 +835,7 @@ void destroy_player(dbref victim)
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "(%d objects @chowned to you)", count);
 }
 
+/** @brief Destroy the objects marked by \@destroy */
 void purge_going(void)
 {
 	dbref i;

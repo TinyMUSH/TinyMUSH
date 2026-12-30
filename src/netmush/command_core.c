@@ -892,6 +892,19 @@ static bool cmdent_replaced(const CMDRUN *run)
 	return replaced;
 }
 
+/**
+ * @brief Check the permissions of a command, read its switches and its arguments, run it, and its hooks
+ *
+ * @param cmdp        Command
+ * @param switchp     Switches, or NULL
+ * @param player      Object that runs it
+ * @param cause       Object that started everything
+ * @param interactive Typed by a player, not from the queue
+ * @param arg         Text after the command
+ * @param unp_command Whole line, before it was evaluated
+ * @param cargs       `%0` to `%9`
+ * @param ncargs      How many
+ */
 static void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool interactive, char *arg, char *unp_command, char *cargs[], int ncargs)
 {
 	CMDRUN run = {cmdp, switchp, player, cause, interactive, arg, unp_command, cargs, ncargs, 0, 0};
@@ -1716,6 +1729,16 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 	return preserve_cmd;
 }
 
+/**
+ * @brief Run a list of commands separated by semicolons or pipes
+ *
+ * @param player  Object that runs them
+ * @param cause   Object that started everything
+ * @param cmdline Commands
+ * @param args    `%0` to `%9`
+ * @param nargs   How many
+ * @param qent    Entry of the queue that runs, or NULL
+ */
 void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int nargs, BQUE *qent)
 {
 	char *cmdsave = NULL, *save_poutnew = NULL, *save_poutbufc = NULL, *save_pout = NULL;

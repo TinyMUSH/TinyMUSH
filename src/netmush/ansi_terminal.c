@@ -354,11 +354,15 @@ void xsafe_ansi_normal(char *buff, char **bufc)
     }
 }
 
-/*
- * The following functions were moved from string_ansi.c to consolidate ANSI
- * helpers in a single translation unit.
+/**
+ * @brief Write the sequence that gives a color
+ *
+ * @param attr     Color
+ * @param ansi     Can the client show colors?
+ * @param xterm    Can it show 256 colors?
+ * @param write_fn Function that gets the sequence
+ * @param ctx      Argument for this function
  */
-
 static void convert_color_to_sequence(const ColorState *attr, bool ansi, bool xterm,
                                       void (*write_fn)(const char *data, size_t len, void *ctx),
                                       void *ctx)
@@ -456,6 +460,15 @@ typedef struct LevelAnsiStreamContext
     void *flush_ctx;
 } LevelAnsiStreamContext;
 
+/**
+ * @brief Send a buffer when it is almost full
+ *
+ * @param p_ptr           Where to write next in the buffer
+ * @param buf             Buffer
+ * @param flush_threshold Send it from this size
+ * @param flush_fn        Function that gets the text
+ * @param ctx             Argument for this function
+ */
 static inline void flush_if_needed(char **p_ptr, char *buf, size_t flush_threshold,
                                    void (*flush_fn)(const char *data, size_t len, void *ctx),
                                    void *ctx)
@@ -469,6 +482,13 @@ static inline void flush_if_needed(char **p_ptr, char *buf, size_t flush_thresho
     }
 }
 
+/**
+ * @brief Add bytes to the buffer of level_ansi_stream()
+ *
+ * @param data Bytes
+ * @param len  How many
+ * @param ctx  LevelAnsiStreamContext
+ */
 static void level_ansi_stream_write(const char *data, size_t len, void *ctx)
 {
     LevelAnsiStreamContext *context = (LevelAnsiStreamContext *)ctx;
@@ -499,6 +519,16 @@ static const char *color_code_end(const char *s)
     return (*s == 'm') ? s + 1 : NULL;
 }
 
+/**
+ * @brief Send a text with only the colors that the client can show
+ *
+ * @param s          Text
+ * @param ansi       Can the client show colors?
+ * @param xterm      256 colors?
+ * @param truecolors All of them?
+ * @param flush_fn   Function that gets each part of the text
+ * @param ctx        Argument for this function
+ */
 void level_ansi_stream(const char *s, bool ansi, bool xterm, bool truecolors,
                void (*flush_fn)(const char *data, size_t len, void *ctx), void *ctx)
 {
@@ -563,6 +593,13 @@ void level_ansi_stream(const char *s, bool ansi, bool xterm, bool truecolors,
     }
 }
 
+/**
+ * @brief Which colors can be used for a player?
+ *
+ * @param player Object that runs the code
+ * @param cause  Object that started everything: it decides, if there is one
+ * @return ColorType*
+ */
 ColorType resolve_color_type(dbref player, dbref cause)
 {
 	dbref target = (cause != NOTHING) ? cause : player;

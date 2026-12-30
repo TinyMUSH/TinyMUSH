@@ -361,6 +361,7 @@ bool dbconvert_write(char *file, int format, int version, bool modules)
 	return !modules || db_module_flat_export(file);
 }
 
+/** @brief Show the options of the program `dbconvert` */
 void usage_dbconvert(void)
 {
 	fprintf(stderr, "  -f, --config=<filename>   config file\n");
@@ -690,6 +691,11 @@ int dbconvert(int argc, char *argv[])
 	exit(written ? EXIT_SUCCESS : EXIT_FAILURE);
 }
 
+/**
+ * @brief Replace the database with a flatfile when the server starts
+ *
+ * @param flat Flatfile
+ */
 void recover_flatfile(char *flat)
 {
 	int db_ver, db_format, db_flags, setflags, clrflags;

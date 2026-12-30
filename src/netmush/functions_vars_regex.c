@@ -29,6 +29,7 @@ static int after_code(const char *text, int offset)
     return offset + (text[offset] ? (int)utf8_code_size(text + offset) : 1);
 }
 
+/** @brief regedit(), regeditall() and those without case: replace what a regular expression finds */
 void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     pcre2_code *re;

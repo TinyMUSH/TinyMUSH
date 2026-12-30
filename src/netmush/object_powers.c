@@ -218,11 +218,7 @@ void init_powertab(void)
     init_module_powers();
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * display_powers: display available powers.
- */
-
+/** @brief Show the powers that the player can see: \@list powers */
 void display_powertab(dbref player)
 {
     char *buf, *bp;
@@ -318,6 +314,14 @@ static POWERENT *find_power(const char *powername)
     return (fp && module_power_is_loaded(fp)) ? fp : NULL;
 }
 
+/**
+ * @brief Find a power by its name. If there is none, tell the player
+ *
+ * @param player    Player
+ * @param powername Name
+ * @param pset      Result
+ * @return 0 if it does not exist
+ */
 int decode_power(dbref player, char *powername, POWERSET *pset)
 {
     POWERENT *pent;

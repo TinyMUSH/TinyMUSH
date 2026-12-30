@@ -123,7 +123,12 @@ static int _bsd_socket_create(int port, bool local)
 	return sock_fd;
 }
 
-/* Public exports for bsd_main.c and net_connection.c */
+/**
+ * @brief Open a port of the server
+ *
+ * @param port Port
+ * @return Descriptor, or -1
+ */
 int bsd_socket_create(int port)
 {
 	return _bsd_socket_create(port, false);

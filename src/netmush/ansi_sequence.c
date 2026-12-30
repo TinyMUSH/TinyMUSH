@@ -353,6 +353,14 @@ bool ansi_parse_ansi_to_sequences(const char *input, ColorSequence *sequences)
     return true;
 }
 
+/**
+ * @brief Write a color as MUSHcode, `%xr`
+ *
+ * @param state Color
+ * @param plain The text before has no color
+ * @param buff  Buffer of the result
+ * @param bp    Where to write next in it
+ */
 static void append_mush_from_state(const ColorState *state, bool plain, char *buff, char **bp)
 {
     /* Go back to normal first, unless the text before has no color: "%xrred%xn", as in TinyMUSH 3 */
@@ -364,6 +372,13 @@ static void append_mush_from_state(const ColorState *state, bool plain, char *bu
     XFREE(mush);
 }
 
+/**
+ * @brief Read a sequence, and change a color with it, even if a part of it is not valid
+ *
+ * @param ptr   Text. It goes after the sequence
+ * @param state Color
+ * @return false if there is no valid sequence here
+ */
 static bool parse_and_apply_ansi_sequence(const char **ptr, ColorState *state)
 {
     if (!ptr || !*ptr || **ptr != C_ANSI_ESC)
@@ -400,6 +415,13 @@ static bool parse_and_apply_ansi_sequence(const char **ptr, ColorState *state)
     return true;
 }
 
+/**
+ * @brief Read a sequence, and change a color with it only if it is valid
+ *
+ * @param ptr   Text. It goes after the sequence
+ * @param state Color
+ * @return false if there is no valid sequence here: nothing changes
+ */
 bool ansi_apply_sequence(const char **ptr, ColorState *state)
 {
     if (!ptr || !*ptr || !state)
@@ -781,6 +803,11 @@ ColorState ansi_parse_sequence(const char **ansi_ptr)
     return state;
 }
 
+/**
+ * @brief Go after a sequence
+ *
+ * @param s Text, at the start of a sequence
+ */
 void skip_esccode(char **s)
 {
     char *p = *s + 1;

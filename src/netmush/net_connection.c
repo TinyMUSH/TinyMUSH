@@ -308,7 +308,12 @@ static void _bsd_conn_shutdown(DESC *d, int reason)
 	}
 }
 
-/* Public exports for bsd_main.c */
+/**
+ * @brief Close a connection, or only log out its player
+ *
+ * @param d      Connection
+ * @param reason R_*
+ */
 void bsd_conn_shutdown(DESC *d, int reason)
 {
 	_bsd_conn_shutdown(d, reason);

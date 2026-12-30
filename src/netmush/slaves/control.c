@@ -41,6 +41,11 @@ void *allocate(size_t size)
 /** @brief The threads of a slave share the connection: the messages of a value must follow each other */
 static pthread_mutex_t sending = PTHREAD_MUTEX_INITIALIZER;
 
+/**
+ * @brief Send a message to the game
+ *
+ * @return false after an error
+ */
 static bool send_control(const char message[CONTROL_SIZE])
 {
 	ssize_t sent = 0;

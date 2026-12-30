@@ -22,6 +22,12 @@
 #include <ctype.h>
 #include <string.h>
 
+/**
+ * @brief Show the raw data of an object: \@examine/debug
+ *
+ * @param player Who looks
+ * @param thing  Object
+ */
 static void debug_examine(dbref player, dbref thing)
 {
 	dbref aowner;
@@ -112,6 +118,14 @@ static void debug_examine(dbref player, dbref thing)
 	}
 }
 
+/**
+ * @brief Show the attributes of the current list
+ *
+ * @param player     Who looks
+ * @param thing      Object
+ * @param do_parent  Also those of the parents
+ * @param is_special How to show them: 0 usual, 1 as with /pretty, 2 as with /pairs
+ */
 static void exam_wildattrs(dbref player, dbref thing, int do_parent, int is_special)
 {
 	int atr = NOTHING, aflags = 0, alen = 0, got_any = 0;

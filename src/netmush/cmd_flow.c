@@ -21,6 +21,18 @@
 
 #include <string.h>
 
+/**
+ * @brief The command \@switch
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    SWITCH_*
+ * @param expr   Text to compare
+ * @param args   Patterns and commands, in turn
+ * @param nargs  How many
+ * @param cargs  `%0` to `%9`
+ * @param ncargs How many
+ */
 void do_switch(dbref player, dbref cause, int key, char *expr, char *args[], int nargs, char *cargs[], int ncargs)
 {
 	int a, any, now;
@@ -204,6 +216,14 @@ void do_comment(dbref player, dbref cause, int key)
 {
 }
 
+/**
+ * @brief The command \@eval: it does nothing, its argument was already evaluated
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param str    Text
+ */
 void do_eval(dbref player, dbref cause, int key, char *str)
 {
 }

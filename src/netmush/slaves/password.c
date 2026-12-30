@@ -40,6 +40,11 @@ enum
 	REQUESTS
 };
 
+/**
+ * @brief Erase a password or a hash that the game sent
+ *
+ * @param which Its place in the request
+ */
 static void forget(int which)
 {
 	if (request[which].text)
@@ -67,6 +72,12 @@ static bool answer(const char *name, int password, int setting)
 	return right;
 }
 
+/**
+ * @brief Read a value that the game sent. The last one starts the work
+ *
+ * @param name  Name
+ * @param value Value, which is erased
+ */
 static void receive(const char *name, char *value)
 {
 	if (!value)
@@ -103,6 +114,7 @@ static void receive(const char *name, char *value)
 	}
 }
 
+/** @brief Start of netmush-password */
 int main(int argc, char *argv[])
 {
 	if (!control_start(argc, argv))

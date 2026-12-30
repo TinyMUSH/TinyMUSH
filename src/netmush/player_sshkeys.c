@@ -57,6 +57,11 @@ static const char *next_key(const char *list, SSH_KEY *key)
 	return *end ? end + 1 : end;
 }
 
+/**
+ * @brief Text of the attribute with the SSH keys of a player
+ *
+ * @return Text, to free with XFREE()
+ */
 static char *player_keys(dbref player)
 {
 	dbref aowner = NOTHING;
@@ -65,6 +70,7 @@ static char *player_keys(dbref player)
 	return atr_get(player, A_SSHKEYS, &aowner, &aflags, &alen);
 }
 
+/** @brief Number of SSH keys of a player */
 int count_ssh_keys(dbref player)
 {
 	SSH_KEY key;
@@ -80,6 +86,12 @@ int count_ssh_keys(dbref player)
 	return count;
 }
 
+/**
+ * @brief Does the player have this SSH key?
+ *
+ * @param player Player
+ * @param data   Key, without its type nor its comment
+ */
 static bool has_key(dbref player, const char *data)
 {
 	SSH_KEY key;
@@ -212,6 +224,7 @@ static void show_key(dbref player, const char *text, int number, const SSH_KEY *
 				 key->comment_size, key->comment);
 }
 
+/** @brief Show the SSH keys of a player to them */
 static void list_keys(dbref player)
 {
 	SSH_KEY key;
@@ -310,6 +323,12 @@ static void add_key(dbref player, char *password, const char *line)
 	XFREE(type);
 }
 
+/**
+ * @brief Remove an SSH key of a player
+ *
+ * @param player Player
+ * @param number Number of the key in the list
+ */
 static void remove_key(dbref player, const char *number)
 {
 	SSH_KEY key;

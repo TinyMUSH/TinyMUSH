@@ -43,6 +43,7 @@ BOOLEXP *boolexp_alloc(void)
 	return b;
 }
 
+/** @brief XFREE(), as a function */
 static void free_now(void *block)
 {
 	XFREE(block);

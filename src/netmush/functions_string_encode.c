@@ -29,6 +29,14 @@
 
 static const char base64_digits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
+/**
+ * @brief Write a digest in hexadecimal, or an error if there is none
+ *
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ * @param result Digest
+ * @param size   Its length, 0 if its type is not known
+ */
 static void write_digest(char *buff, char **bufc, const unsigned char *result, size_t size)
 {
 	if (size == 0)

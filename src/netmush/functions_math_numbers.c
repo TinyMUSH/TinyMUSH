@@ -75,6 +75,7 @@ void fun_atan2(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	fval(buff, bufc, (unit == 'd') ? angle / half_turn * 180 : (unit == 'g') ? angle / half_turn * 200 : angle, FPTS_DIG);
 }
 
+/** @brief Order of two numbers, for qsort() */
 static int compare_numbers(const void *a, const void *b)
 {
 	const long double x = *(const long double *)a, y = *(const long double *)b;
@@ -82,6 +83,12 @@ static int compare_numbers(const void *a, const void *b)
 	return (x > y) - (x < y);
 }
 
+/**
+ * @brief Sum of numbers
+ *
+ * @param numbers Numbers
+ * @param count   How many
+ */
 static long double add_numbers(const long double *numbers, int count)
 {
 	long double sum = 0;

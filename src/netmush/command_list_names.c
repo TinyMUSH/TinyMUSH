@@ -24,6 +24,7 @@
 #include <stdbool.h>
 #include <string.h>
 
+/** @brief Show the commands that the player can use: \@list commands */
 void list_cmdtable(dbref player)
 {
 	CMDENT *cmdp = NULL, *modcmds = NULL;

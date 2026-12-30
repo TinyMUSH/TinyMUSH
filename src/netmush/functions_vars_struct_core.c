@@ -23,6 +23,7 @@
 #include <string.h>
 #include <pcre2.h>
 
+/** @brief structure(\<name>,\<components>,\<types>,\<defaults>[,\<separators>]): define a structure */
 void fun_structure(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     Delim isep; /* delim for default values */
@@ -359,6 +360,7 @@ void fun_structure(char *buff, char **bufc, dbref player, dbref caller, dbref ca
     XFREE(tbuf);
 }
 
+/** @brief construct(\<instance>,\<structure>[,\<components>,\<values>]): create an instance */
 void fun_construct(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     Delim isep;
@@ -666,6 +668,18 @@ void fun_construct(char *buff, char **bufc, dbref player, dbref caller, dbref ca
     XFREE(tbuf);
 }
 
+/**
+ * @brief Create an instance from the text that unload_structure() writes
+ *
+ * @param player        Object that gets the instance
+ * @param buff          Buffer of the result
+ * @param bufc          Where to write next in it
+ * @param inst_name     Instance
+ * @param str_name      Structure
+ * @param raw_text      Values
+ * @param sep           Character between the values
+ * @param use_def_delim Use the separator of the structure, not `sep`
+ */
 static void load_structure(dbref player, char *buff, char **bufc, char *inst_name, char *str_name, char *raw_text, char sep, int use_def_delim)
 {
     char *tbuf = XMALLOC(SBUF_SIZE, "tbuf");
@@ -856,6 +870,7 @@ static void load_structure(dbref player, char *buff, char **bufc, char *inst_nam
     XFREE(tbuf);
 }
 
+/** @brief load(\<instance>,\<structure>,\<text>[,\<separator>]): create an instance from a text */
 void fun_load(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     Delim isep;
@@ -873,6 +888,7 @@ void fun_load(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     load_structure(player, buff, bufc, fargs[0], fargs[1], fargs[2], isep.str[0], (nfargs != 4) ? 1 : 0);
 }
 
+/** @brief read(\<object>/\<attribute>,\<instance>,\<structure>): create an instance from an attribute */
 void fun_read(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     dbref it, aowner;
@@ -890,6 +906,7 @@ void fun_read(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     XFREE(atext);
 }
 
+/** @brief delimit(\<object>/\<attribute>,\<output separator>[,\<separator>]): list of an attribute, such as those of write(), with another separator */
 void fun_delimit(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     dbref it, aowner;
@@ -949,6 +966,7 @@ void fun_delimit(char *buff, char **bufc, dbref player, dbref caller, dbref caus
     XFREE(ptrs);
 }
 
+/** @brief z(\<instance>,\<component>): value of a component */
 void fun_z(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     char *tbuf = XMALLOC(SBUF_SIZE, "tbuf");

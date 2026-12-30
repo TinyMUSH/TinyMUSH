@@ -256,10 +256,7 @@ void fun_stripchars(char *buff, char **bufc, dbref player, dbref caller, dbref c
 		}
 	}
 }
-/*---------------------------------------------------------------------------
- * encrypt() and decrypt(): From DarkZone.
- */
-
+/** @brief Only keep the characters of a key that can be used, in place */
 static void crunch_code(char *code)
 {
 	char *in, *out;
@@ -284,6 +281,15 @@ static void crunch_code(char *code)
 	*out = '\0';
 }
 
+/**
+ * @brief Encrypt or decrypt a text, in a simple way that protects nothing important
+ *
+ * @param buff Buffer of the result
+ * @param bufc Where to write next in it
+ * @param code Key, which is changed
+ * @param text Text
+ * @param type 1 to encrypt, 0 to decrypt
+ */
 static void crypt_code(char *buff, char **bufc, char *code, char *text, int type)
 {
 	char *p, *q;
@@ -341,11 +347,13 @@ static void crypt_code(char *buff, char **bufc, char *code, char *text, int type
 	}
 }
 
+/** @brief encrypt(\<text>,\<key>) */
 void fun_encrypt(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	crypt_code(buff, bufc, fargs[1], fargs[0], 1);
 }
 
+/** @brief decrypt(\<text>,\<key>) */
 void fun_decrypt(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	crypt_code(buff, bufc, fargs[1], fargs[0], 0);
@@ -356,7 +364,7 @@ void fun_decrypt(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  * fun_scramble:  randomizes the letters in a string.
  */
 
-/* Borrowed from PennMUSH 1.50 */
+/** @brief scramble(\<text>): its characters in a random order. From PennMUSH 1.50 */
 void fun_scramble(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	ColorState *states = NULL;

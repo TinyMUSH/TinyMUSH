@@ -47,6 +47,7 @@ static void add_hook(const HOOKENT *hook, const char *name, char *line, char **e
 	}
 }
 
+/** @brief Order of two commands by name, for qsort() */
 static int compare_commands(const void *a, const void *b)
 {
 	const CMDENT *first = *(CMDENT *const *)a, *second = *(CMDENT *const *)b;
@@ -180,6 +181,15 @@ static void set_replacing_hook(dbref player, int key, CMDENT *cmdp, char *target
 	notify(player, "Hook added.");
 }
 
+/**
+ * @brief The command \@hook
+ *
+ * @param player  Who types it
+ * @param cause   Object that started everything
+ * @param key     HOOK_*
+ * @param cmdname Command
+ * @param target  `\<object>/\<attribute>`
+ */
 void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
 {
 	CMDENT *cmdp;

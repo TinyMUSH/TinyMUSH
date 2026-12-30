@@ -31,8 +31,7 @@
 #include <string.h>
 #include <limits.h>
 
-/* And something to free all the goo on an Obj, as well as the Obj.*/
-
+/** @brief Free an object of the cache, and its attributes */
 static void objfree(UDB_OBJECT *o)
 {
     int i;
@@ -257,6 +256,13 @@ static int find_attrib_slot(int anam, UDB_OBJECT *obj, int *insertion_point)
     return -1;
 }
 
+/**
+ * @brief Text of an attribute of an object in memory
+ *
+ * @param anam Attribute
+ * @param obj  Object
+ * @return Text of the object, not to free, or NULL
+ */
 static char *obj_get_attrib(int anam, UDB_OBJECT *obj)
 {
     if (!obj->atrs || obj->at_count <= 0)
@@ -268,6 +274,13 @@ static char *obj_get_attrib(int anam, UDB_OBJECT *obj)
     return (idx >= 0) ? (char *)obj->atrs[idx].data : NULL;
 }
 
+/**
+ * @brief Change an attribute of an object in memory
+ *
+ * @param anam  Attribute
+ * @param obj   Object
+ * @param value Text, which now belongs to the object
+ */
 static void obj_set_attrib(int anam, UDB_OBJECT *obj, char *value)
 {
     int insert_at = 0;
@@ -313,6 +326,7 @@ static void obj_set_attrib(int anam, UDB_OBJECT *obj, char *value)
     obj->atrs = a;
 }
 
+/** @brief Remove an attribute of an object in memory */
 static void obj_del_attrib(int anam, UDB_OBJECT *obj)
 {
     if (!obj->at_count || !obj->atrs)
@@ -450,6 +464,13 @@ static UDB_OBJECT *get_free_objpipe(unsigned int obj)
     return mushstate.objpipes[j];
 }
 
+/**
+ * @brief Read an attribute
+ *
+ * @param anum Attribute
+ * @param obj  Object
+ * @return Copy of the text, to free with XFREE(), or NULL
+ */
 char *pipe_get_attrib(int anum, unsigned int obj)
 {
     UDB_OBJECT *object;
@@ -468,6 +489,13 @@ char *pipe_get_attrib(int anum, unsigned int obj)
     }
 }
 
+/**
+ * @brief Write an attribute. It goes to the database later
+ *
+ * @param anum  Attribute
+ * @param obj   Object
+ * @param value Text. It is copied
+ */
 void pipe_set_attrib(int anum, unsigned int obj, char *value)
 {
     UDB_OBJECT *object;
@@ -482,6 +510,12 @@ void pipe_set_attrib(int anum, unsigned int obj, char *value)
     return;
 }
 
+/**
+ * @brief Delete an attribute. It goes to the database later
+ *
+ * @param anum Attribute
+ * @param obj  Object
+ */
 void pipe_del_attrib(int anum, unsigned int obj)
 {
     UDB_OBJECT *object;
@@ -494,6 +528,7 @@ void pipe_del_attrib(int anum, unsigned int obj)
     return;
 }
 
+/** @brief Write to the database the objects of the cache that changed */
 void attrib_sync(void)
 {
     UDB_DATA key, data;

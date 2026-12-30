@@ -175,6 +175,14 @@ static inline int get_hash_value(HASHKEY key, HASHTAB *htab)
     }
 }
 
+/**
+ * @brief Are two keys the same?
+ *
+ * @param a     Key
+ * @param b     Key
+ * @param htype HT_STR for texts, or else numbers
+ * @return 1 or 0
+ */
 static inline int key_matches(HASHKEY a, HASHKEY b, int htype)
 {
     if (htype == HT_STR)
@@ -505,6 +513,12 @@ void hashdelete_generic(HASHKEY key, HASHTAB *htab)
     }
 }
 
+/**
+ * @brief Remove all the entries that have this value
+ *
+ * @param old  Value
+ * @param htab Table
+ */
 void hashdelall(int *old, HASHTAB *htab)
 {
     int hval;
@@ -685,6 +699,13 @@ int hashrepl_generic(HASHKEY key, int *hashdata, HASHTAB *htab)
     return 0;
 }
 
+/**
+ * @brief Replace a value in all the entries that have it
+ *
+ * @param old  Value
+ * @param new  New value
+ * @param htab Table
+ */
 void hashreplall(int *old, int *new, HASHTAB *htab)
 {
     int hval;
@@ -732,6 +753,12 @@ int *hash_firstentry(HASHTAB *htab)
     return NULL;
 }
 
+/**
+ * @brief Next value, after hash_firstentry()
+ *
+ * @param htab Table
+ * @return The value, or NULL at the end
+ */
 int *hash_nextentry(HASHTAB *htab)
 {
     int hval;
@@ -824,6 +851,12 @@ HASHKEY hash_firstkey_generic(HASHTAB *htab)
     return null_key;
 }
 
+/**
+ * @brief Next key, after hash_firstkey_generic()
+ *
+ * @param htab Table
+ * @return The key: NULL, or -1 for numbers, at the end
+ */
 HASHKEY hash_nextkey_generic(HASHTAB *htab)
 {
     int hval;

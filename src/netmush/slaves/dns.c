@@ -64,6 +64,7 @@ static void receive(const char *name, char *value)
 	pthread_detach(thread);
 }
 
+/** @brief Start of netmush-dns */
 int main(int argc, char *argv[])
 {
 	if (!control_start(argc, argv))

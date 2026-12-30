@@ -65,10 +65,13 @@ int site_check(const struct in6_addr *host, SITE *site_list)
 	return flag;
 }
 
-/* --------------------------------------------------------------------------
- * list_sites: Display information in a site list
+/**
+ * @brief Name of the rule of a list of sites
+ *
+ * @param strtype S_SUSPECT or S_ACCESS
+ * @param flag    H_*
+ * @return Name
  */
-
 static const char *stat_string(int strtype, int flag)
 {
 	const char *str;
@@ -148,6 +151,17 @@ static int address_width(const SITE *site_list, int width)
 	return width;
 }
 
+/**
+ * @brief Show a list of sites
+ *
+ * @param player     Who asks
+ * @param site_list  List
+ * @param header_txt Name of the list
+ * @param stat_type  S_SUSPECT or S_ACCESS
+ * @param width      Width of the column of the addresses
+ * @param header     Show the titles first
+ * @param footer     Show a line at the end
+ */
 static void list_sites(dbref player, SITE *site_list, const char *header_txt, int stat_type, int width, bool header, bool footer)
 {
 	if (header)

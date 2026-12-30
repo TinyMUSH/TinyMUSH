@@ -35,6 +35,14 @@ static void registers_changed(void)
     mushstate.rdata->dirty = (int)++changes;
 }
 
+/**
+ * @brief Set a global register
+ *
+ * @param funcname Name of the caller, for the memory tracking
+ * @param name     Name of the register, one character or more
+ * @param data     Value. An empty one removes a register with a long name
+ * @return Length of the value, -1 if the name is not valid, -2 if there are too many registers
+ */
 int set_register(const char *funcname, char *name, char *data)
 {
     /*
@@ -314,6 +322,13 @@ int set_register(const char *funcname, char *name, char *data)
     return len;
 }
 
+/**
+ * @brief Value of a register
+ *
+ * @param g Registers
+ * @param r Name of the register. It can be changed to lower case
+ * @return The value, or NULL
+ */
 static char *get_register(GDATA *g, char *r)
 {
     /*
@@ -371,6 +386,7 @@ static char *get_register(GDATA *g, char *r)
     return NULL;
 }
 
+/** @brief setq(\<register>,\<value>[,...]): set registers */
 void fun_setq(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int result, count, i;
@@ -433,6 +449,7 @@ void fun_setq(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     }
 }
 
+/** @brief setr(\<register>,\<value>): set a register, and return the value */
 void fun_setr(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int result;
@@ -485,6 +502,13 @@ void fun_unsetq(char *buff, char **bufc, dbref player, dbref caller, dbref cause
     registers_changed();
 }
 
+/**
+ * @brief Write the value of a global register
+ *
+ * @param regname Name of the register
+ * @param buff    Buffer of the result
+ * @param bufc    Where to write next in it
+ */
 static void read_register(char *regname, char *buff, char **bufc)
 {
     int regnum;
@@ -532,6 +556,7 @@ static void read_register(char *regname, char *buff, char **bufc)
     }
 }
 
+/** @brief r(\<register>): value of a register */
 void fun_r(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     read_register(fargs[0], buff, bufc);
@@ -744,10 +769,12 @@ void fun_qsub(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     }
 }
 
-/*---------------------------------------------------------------------------
- * fun_nofx: Prevent certain types of side-effects.
+/**
+ * @brief Read the first argument of nofx()
+ *
+ * @param lstr Letters, one for each type of side effect
+ * @return FN_* bits, or -1 if a letter is not known
  */
-
 static int calc_limitmask(char *lstr)
 {
     char *p;
@@ -799,6 +826,7 @@ static int calc_limitmask(char *lstr)
     return lmask;
 }
 
+/** @brief nofx(\<types>,\<text>): evaluate a text without some side effects */
 void fun_nofx(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int save_state, lmask;
@@ -818,23 +846,14 @@ void fun_nofx(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     mushstate.f_limitmask = save_state;
 }
 
-/*
- * ---------------------------------------------------------------------------
- * ucall: Call a u-function, passing through only certain local registers,
- * and restoring certain local registers afterwards.
+/**
+ * @brief Is this word in the list? Upper and lower case are the same
  *
- * ucall(<register names to pass thru>,<registers to keep local>,<o/a>,<args>)
- * sandbox(<object>,<limiter>,<reg pass>,<reg keep>,<o/a>,<args>)
- *
- * Registers to pass through to function @_ to pass through all, @_ <list> to
- * pass through all except <list> blank to pass through none, <list> to pass
- * through just those Registers whose value should be local (restored to
- * value pre-function call) @_ to restore all, @_ <list> to restore all
- * except <list> blank to restore none, <list> to keep just those on the list
- * @_! to return to original values (like a uprivate() would) @_! <list> to
- * return to original values, keeping new values on <list>
+ * @param word        Word
+ * @param list        List
+ * @param list_length How many words it has
+ * @return 1 or 0
  */
-
 static char is_in_array(char *word, char **list, int list_length)
 {
     int n;

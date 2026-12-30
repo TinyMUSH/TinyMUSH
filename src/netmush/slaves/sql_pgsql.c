@@ -33,6 +33,7 @@ typedef struct
 
 const char *const engine_settings[] = {VALUE_SQL_DATABASE, VALUE_SQL_HOST, VALUE_SQL_PORT, VALUE_SQL_USERNAME, VALUE_SQL_PASSWORD, NULL};
 
+/** @brief Can this library be used by two threads? */
 bool engine_start(void)
 {
 	return PQisthreadsafe();
@@ -328,6 +329,7 @@ bool engine_is_lost(void *connection)
 	return c->lost || PQstatus(c->link) != CONNECTION_OK;
 }
 
+/** @brief Close a connection to the database */
 void engine_close(void *connection)
 {
 	CONNECTION *c = connection;

@@ -102,6 +102,11 @@ dbref olist_first(void)
 	return mushstate.olist->cblock->data[mushstate.olist->citm++];
 }
 
+/**
+ * @brief Next object of the list, after olist_first()
+ *
+ * @return The object, or NOTHING at the end
+ */
 dbref olist_next(void)
 {
 	dbref thing;
