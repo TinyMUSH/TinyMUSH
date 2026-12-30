@@ -44,7 +44,8 @@ typedef struct tracemem_header
     char *magic; /* Not aligned: only read and write it with memcpy() */
     struct tracemem_header *next;
     struct tracemem_header *prev;
-    struct tracemem_header *left;  /* Tree of the blocks, sorted by address */
+    struct tracemem_header *same;  /* Next block with the same place in the table of the blocks */
+    struct tracemem_header *left;  /* Tree of the blocks, sorted by address. Its own address: not in the tree yet */
     struct tracemem_header *right;
 } __attribute__((aligned(MEMTRACK_ALIGNMENT))) MEMTRACK;
 

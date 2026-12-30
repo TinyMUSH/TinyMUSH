@@ -148,7 +148,7 @@ char *xtbuf = XTEXT(SBUF_SIZE, "xtbuf");
 dbref aowner = NOTHING;
 int at_space = 1, nfargs = 0, gender = -1, i = 0, j = 0, alldone = 0, aflags = 0, alen = 0, feval = 0;
 int is_trace = Trace(player) && !(eval & EV_NOTRACE), is_top = 0, save_count = 0;
-int ansi = 0, nchar = 0, navail = 0;
+int ansi = 0, nchar = 0;
 bool hilite_mode = false; /*!< Track hilite/bright mode for color codes */
 FUN *fp = NULL;
 UFUN *ufp = NULL;
@@ -196,11 +196,7 @@ do
 nchar++;
 } while (mundane_char((unsigned char)*(++mundane)));
 
-p = *bufc;
-navail = LBUF_SIZE - 1 - (p - buff);
-nchar = (nchar > navail) ? (int)utf8_cut(*dstr, navail) : nchar;
-XMEMCPY(p, *dstr, nchar);
-*bufc = p + nchar;
+XSAFESTRNCAT(buff, bufc, *dstr, nchar, LBUF_SIZE - 1);
 *dstr = mundane;
 at_space = 0;
 }
