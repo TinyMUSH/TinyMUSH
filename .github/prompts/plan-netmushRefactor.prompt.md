@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1420.
+Updated on December 30, 2026, after v4.0.0.1425.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -1092,6 +1092,15 @@ Done: the whole server called at random, on the builds with AddressSanitizer, UB
 - **The allocator** finds a block from its start with a table. The tree sorted by address is only for a pointer to the middle of a block, and receives the new blocks when it is needed.
 - **Compare what the witnesses see**, not only the author of the command. About 14,000 random commands run on TinyMUSH 3.2 and here, with three other players and all the messages set (`@osucc`, `@oleave`...), found two lines sent to the wrong player.
 - **`XTEXT()` for a buffer that receives a text, `XMALLOC()` for the rest**: the second one clears all the block.
+
+## Step 23: signatures, and the functions with side effects
+
+Done.
+
+- **`@bbsig` keeps the signature in the file of the bulletin board**, in records `S` after the drafts. It is evaluated at each message, with all the limits of `nofx()` and its own registers: a signature makes a text, and nothing else.
+- **The types of the functions with side effects** (`FN_DBFX`, `FN_QFX`, `FN_OUTFX`, `FN_VARFX`, `FN_STACKFX`) were checked with the call graph of GCC (`-fcallgraph-info`), from each function of the softcode to what writes, sends or queues. A new function that has an effect needs its type in the table, and a line in the test `nofx`.
+- Not in the list, as in TinyMUSH 3: `search()`, `stats()` and `entrances()`, which can cost money, and `setq()`, which only changes registers (`private()` and `localize()` are for this).
+- **No old names for what version 4 added.** The aliases of the module `agent` are gone. Those that help the games of TinyMUSH 3, TinyMUX or PennMUSH stay.
 
 ## Leave as it is, unless there is a need
 
