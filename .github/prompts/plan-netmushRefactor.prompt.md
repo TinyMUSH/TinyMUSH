@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 29, 2026, after v4.0.0.1398.
+Updated on December 29, 2026, after v4.0.0.1414.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -1081,6 +1081,16 @@ Done: the module `bbs`, which does what Myrddin's BBS does in softcode. The test
 - **What was read is kept by the identifier of the message**, never by its number, which changes when another message goes away.
 - **An anonymous author stays so everywhere**: lists, searches, notifications, and after a move. Only the administrators see the name.
 - **Not done**: functions for the softcode, and the conversion of the messages of a board in softcode.
+
+## Step 22: a review with random commands
+
+Done: the whole server called at random, on the builds with AddressSanitizer, UBSan and ThreadSanitizer. The new tests are `sortshiftgrid` and `forcedcommands`.
+
+- **A command can run in the middle of another one.** `force()` does not wait, and nearly every function that tells something to a player evaluates a lock. What lives longer than a command (a connection, a channel, a message, an added command) is freed with `XFREE_LATER()`: the main loop does it when no command is running.
+- **After softcode, look again** at what it can change: the number of a free place, the end of a list, the name of a channel.
+- **Each command has its own limits, and gives back those of the command that called it.** `stack_is_full()` is the last guard, because the limits count functions, commands and locks apart.
+- **The allocator** finds a block from its start with a table. The tree sorted by address is only for a pointer to the middle of a block, and receives the new blocks when it is needed.
+- **`XTEXT()` for a buffer that receives a text, `XMALLOC()` for the rest**: the second one clears all the block.
 
 ## Leave as it is, unless there is a need
 

@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1398.
+Last review: December 29, 2026, for v4.0.0.1414.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.1372, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.1414, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -40,6 +40,20 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1414
+A review of the whole server, with commands and functions called at random.
+- **Security: a connected player could stop the server**, with softcode that runs commands in the middle of another command, such as `force()` in a function, a lock or a signature. Details will follow in an advisory.
+- **Softcode is about twice as fast** on usual lists, tables and texts: the server finds its blocks of memory with a table, and does not clear buffers that it will write.
+- `sortby()` took many seconds on a long list of equal elements, and nobody could play meanwhile. It is now as fast as with other lists.
+- A function that runs a command with `force()` keeps its own limits after it. `function_cpu_limit` counts the time of the whole command that the player typed.
+- The signature of a `@mail` can send another `@mail`: the two texts were the same.
+- `shl()` and `shr()` with a negative or huge number, and `gridset()` with a huge position, have a defined result.
+- `crecall()` accepts any number of messages.
+- `@readcache` makes the indexes of the help again, as it says.
+- Telnet: the end of a line works when it comes in two packets. The bytes of a connection are right after 2 GB.
+- SQL: a long result is read faster, a new SQLite database opens without an error, and the memory of the procedures of MySQL is freed.
+- `qhelp modules` lists the modules that are loaded, and says where their help is.
 
 ### v4.0.0.1398
 - **New module `bbs`: a bulletin board**, with commands like those of Myrddin's BBS, but with a `@` (`@bbread`, `@bbpost`, `@bbscan`...): the commands with a `+` stay free for the softcode. It has groups with locks, anonymous groups, messages that go away after some days, and tells the unread messages at the connection. It is compiled, but not loaded: add `module bbs` to `netmush.conf`, then see `help bbs` and `wizhelp bbs`. It does not convert the messages of a board in softcode. See [its page](src/modules/bbs/README.md)
