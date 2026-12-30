@@ -159,6 +159,11 @@ void raw_notify(dbref player, const char *format, ...)
 	XFREE(msg);
 }
 
+/**
+ * @brief End a line that raw_notify_html() or another function started
+ *
+ * @param player Who gets it
+ */
 void raw_notify_newline(dbref player)
 {
 	DESC *d;
@@ -410,6 +415,12 @@ typedef struct PostprocessStreamContext
 	void *flush_ctx;
 } PostprocessStreamContext;
 
+/**
+ * @brief Number of the ANSI code of the color of the text
+ *
+ * @param state Color
+ * @return 30 to 37 or 90 to 97, or -1 if there is none
+ */
 static inline int postprocess_fg_sgr_from_state(const ColorState *state)
 {
 	if (!state || state->foreground.is_set != ColorStatusSet)
@@ -431,6 +442,12 @@ static inline int postprocess_fg_sgr_from_state(const ColorState *state)
 	return -1;
 }
 
+/**
+ * @brief Number of the ANSI code of the color of the background
+ *
+ * @param state Color
+ * @return 40 to 47 or 100 to 107, or -1 if there is none
+ */
 static inline int postprocess_bg_sgr_from_state(const ColorState *state)
 {
 	if (!state || state->background.is_set != ColorStatusSet)
@@ -452,6 +469,12 @@ static inline int postprocess_bg_sgr_from_state(const ColorState *state)
 	return -1;
 }
 
+/**
+ * @brief Change one of the 8 basic colors of a state
+ *
+ * @param state Color to change
+ * @param sgr   Number of an ANSI code. Those that are not a basic color do nothing
+ */
 static inline void postprocess_apply_sgr_to_state(ColorState *state, int sgr)
 {
 	if (!state)
@@ -475,6 +498,7 @@ static inline void postprocess_apply_sgr_to_state(ColorState *state, int sgr)
 	}
 }
 
+/** @brief Send what the buffer has */
 static inline void postprocess_flush(PostprocessStreamContext *ctx)
 {
 	size_t used = (size_t)(ctx->out_ptr - ctx->out_buf);
@@ -485,6 +509,13 @@ static inline void postprocess_flush(PostprocessStreamContext *ctx)
 	}
 }
 
+/**
+ * @brief Add bytes to the buffer, and send it each time that it is full
+ *
+ * @param ctx  Text being sent
+ * @param data Bytes
+ * @param len  How many
+ */
 static inline void postprocess_emit_block(PostprocessStreamContext *ctx, const char *data, size_t len)
 {
 	while (len > 0)
@@ -509,6 +540,11 @@ static inline void postprocess_emit_block(PostprocessStreamContext *ctx, const c
 	}
 }
 
+/**
+ * @brief Send the escape sequence just read, with the colors that \@colormap changed
+ *
+ * @param ctx Text being sent
+ */
 static void postprocess_emit_sequence(PostprocessStreamContext *ctx)
 {
 	ctx->seq_buf[ctx->seq_len] = '\0';
@@ -572,6 +608,13 @@ static void postprocess_emit_sequence(PostprocessStreamContext *ctx)
 	ctx->seq_len = 0;
 }
 
+/**
+ * @brief Send a part of a text, and change its colors. A sequence can start in a part and end in the next
+ *
+ * @param data    Text
+ * @param len     Its length
+ * @param context PostprocessStreamContext
+ */
 static void postprocess_stream_write(const char *data, size_t len, void *context)
 {
 	PostprocessStreamContext *ctx = (PostprocessStreamContext *)context;
@@ -604,6 +647,7 @@ static void postprocess_stream_write(const char *data, size_t len, void *context
 	}
 }
 
+/** @brief End a text: send what is left, even an incomplete sequence */
 static void postprocess_stream_finish(PostprocessStreamContext *ctx)
 {
 	if (ctx->seq_len > 0)
@@ -615,6 +659,12 @@ static void postprocess_stream_finish(PostprocessStreamContext *ctx)
 	postprocess_flush(ctx);
 }
 
+/**
+ * @brief Send a text to a connection, in the colors and the characters that it accepts
+ *
+ * @param d      Connection
+ * @param format As printf(), or NULL when the first argument is the text
+ */
 void queue_string(DESC *d, const char *format, ...)
 {
 	va_list ap;
@@ -677,6 +727,12 @@ void queue_string(DESC *d, const char *format, ...)
 	XFREE(msg);
 }
 
+/**
+ * @brief Send a text to a connection, without changing its colors
+ *
+ * @param d      Connection
+ * @param format As printf(), or NULL when the first argument is the text
+ */
 void queue_rawstring(DESC *d, const char *format, ...)
 {
 	char *msg = XTEXT(LBUF_SIZE, "msg");
@@ -697,6 +753,11 @@ void queue_rawstring(DESC *d, const char *format, ...)
 	XFREE(msg);
 }
 
+/**
+ * @brief Free what a connection has to send and to run
+ *
+ * @param d Connection
+ */
 void freeqs(DESC *d)
 {
 	TBLOCK *tb, *tnext;

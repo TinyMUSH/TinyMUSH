@@ -192,6 +192,12 @@ void save_command(DESC *d, const char *text)
 	d->input_tail = command;
 }
 
+/**
+ * @brief Keep the text of OUTPUTPREFIX or OUTPUTSUFFIX, or forget it if there is none
+ *
+ * @param userstring Text to change, NULL if there is none
+ * @param command    What the player typed after the command
+ */
 static void set_userstring(char **userstring, const char *command)
 {
 	while (*command && isascii(*command) && isspace(*command))
@@ -245,6 +251,7 @@ void desc_reload(dbref player)
 	}
 }
 
+/** @brief Disconnect who is idle for too long, and who does not log in */
 void check_idle(void)
 {
 	DESC *d, *dnext;
@@ -281,6 +288,7 @@ void check_idle(void)
 	}
 }
 
+/** @brief Make the table of the commands of the login screen: WHO, QUIT */
 void init_logout_cmdtab(void)
 {
 	NAMETAB *cp;
@@ -300,6 +308,13 @@ void init_logout_cmdtab(void)
 /** @brief Connection whose command runs now. A command can close it: only compare it with those that are open */
 static DESC *typing = NULL;
 
+/**
+ * @brief Run a command of the login screen that needs nothing else
+ *
+ * @param d   Connection
+ * @param key CMD_*
+ * @param arg Text after the command
+ */
 static void logged_out_internal(DESC *d, int key, char *arg)
 {
 	switch (key)
@@ -405,6 +420,13 @@ bool desc_is_active(const DESC *d)
 	return false;
 }
 
+/**
+ * @brief Run a line typed on a connection: a command of the login screen, a login, or a command of the game
+ *
+ * @param d       Connection
+ * @param command Line
+ * @param first   Not used
+ */
 void do_command(DESC *d, char *command, int first)
 {
 	dbref player = d->player;
@@ -579,6 +601,16 @@ void do_command(DESC *d, char *command, int first)
 	mushstate.debug_cmd = cmdsave;
 }
 
+/**
+ * @brief Commands of the login screen typed by a connected player, such as WHO
+ *
+ * It acts on the connection used last, except PUEBLOCLIENT, for all those of the player.
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    CMD_*
+ * @param arg    Text after the command
+ */
 void logged_out(dbref player, dbref cause, int key, char *arg)
 {
 	DESC *d, *dlast;
@@ -637,6 +669,7 @@ static CBLK *full_command(CBLK *command)
 	return block;
 }
 
+/** @brief Run the lines that the players typed, one for each connection at each turn, while their quota allows it */
 void process_commands(void)
 {
 	int nprocessed;

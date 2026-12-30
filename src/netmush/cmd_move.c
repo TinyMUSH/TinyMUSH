@@ -983,10 +983,13 @@ void do_drop(dbref player, dbref cause, int key, char *name)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * do_enter, do_leave: The enter and leave commands.
+/**
+ * @brief Make a player enter an object, if its lock allows it
+ *
+ * @param player Who enters
+ * @param thing  Object
+ * @param quiet  HUSH_ENTER for no message to the others, or 0
  */
-
 void do_enter_internal(dbref player, dbref thing, int quiet)
 {
     dbref loc;
@@ -1022,6 +1025,14 @@ void do_enter_internal(dbref player, dbref thing, int quiet)
     }
 }
 
+/**
+ * @brief The command `enter`
+ *
+ * @param player Who enters
+ * @param cause  Object that started everything
+ * @param key    MOVE_QUIET or 0
+ * @param what   Name of the object
+ */
 void do_enter(dbref player, dbref cause, int key, char *what)
 {
     dbref thing;
@@ -1060,6 +1071,13 @@ void do_enter(dbref player, dbref cause, int key, char *what)
     return;
 }
 
+/**
+ * @brief The command `leave`
+ *
+ * @param player Who leaves
+ * @param cause  Object that started everything
+ * @param key    MOVE_QUIET or 0
+ */
 void do_leave(dbref player, dbref cause, int key)
 {
     dbref loc;
