@@ -1283,6 +1283,14 @@ typedef struct
     bool git_dirty;        /*!< Git dirty flag */
 } versioninfo;
 
+/** @brief What the evaluator needs for $0 to $9 in the result of reswitch() */
+typedef struct regexp_tokens
+{
+    struct pcre2_real_match_data_8 *match; /*!< What the regular expression found */
+    dbref player;                          /*!< Who evaluates this reswitch() */
+    char **cargs;                          /*!< With these arguments */
+} REGEXP_TOKENS;
+
 typedef struct statedata
 {
     int record_players;                  /*!< The maximum # of player logged on */
@@ -1400,6 +1408,7 @@ typedef struct statedata
     int loop_break[MAX_ITER_NESTING];    /*!< Kill this iter() loop? */
     int in_switch;                       /*!< In a switch() statement? */
     char *switch_token;                  /*!< Value of #$ */
+    REGEXP_TOKENS *regexp_tokens;        /*!< Values of $0 to $9 in reswitch(), or NULL */
     int func_nest_lev;                   /*!< Current nesting of functions */
     int func_invk_ctr;                   /*!< Functions invoked so far by this command */
     int ntfy_nest_lev;                   /*!< Current nesting of notifys */

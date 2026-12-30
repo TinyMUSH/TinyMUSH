@@ -446,6 +446,55 @@ void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 				i1++;
 			}
 		}
+
+		break;
+
+	case SET_SYMDIFF: /*!< Copy elements that are only in one of the lists */
+		/* An empty list has one empty word */
+		n1 = (n1 == 1 && !*ptrs1[0]) ? 0 : n1;
+		n2 = (n2 == 1 && !*ptrs2[0]) ? 0 : n2;
+
+		while ((i1 < n1) || (i2 < n2))
+		{
+			if (i1 >= n1)
+			{
+				val = 1;
+			}
+			else if (i2 >= n2)
+			{
+				val = -1;
+			}
+			else
+			{
+				val = compare_items(ptrs1[i1], ptrs2[i2], sort_type, &ip1[i1], &ip2[i2], &fp1[i1], &fp2[i2]);
+			}
+
+			XSTRCPY(oldstr, (val > 0) ? ptrs2[i2] : ptrs1[i1]);
+
+			if (val)
+			{
+				if (*bufc != bb_p)
+				{
+					print_separator(&osep, buff, bufc);
+				}
+
+				XSAFELBSTR(oldstr, buff, bufc);
+			}
+
+			/* Two numbers can be equal with another text: 1 and 01 */
+			i1 += (val <= 0);
+			i2 += (val >= 0);
+
+			while ((i1 < n1) && !strcmp(ptrs1[i1], oldstr))
+			{
+				i1++;
+			}
+
+			while ((i2 < n2) && !strcmp(ptrs2[i2], oldstr))
+			{
+				i2++;
+			}
+		}
 	}
 
 	if ((sort_type == NUMERIC_LIST) || (sort_type == DBREF_LIST))

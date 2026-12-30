@@ -15,6 +15,7 @@ Tests:
     think        a text is evaluated once, whoever it comes from
     softcodetools  @scan, @hook/list, lcmds(), parenmatch(), lockencode(), lockdecode()
     softcodecontrol  @retry, testlock(), lockfilter(), scan(), lpids(), pidinfo(), ldelete()
+    listsregexps cond(), reswitch(), reglmatch(), setsymdiff(), randextract(), namegrab()...
     nofx         functions stopped by nofx() and sandbox()
     longvalues   texts and numbers that do not fit in their buffer
     malformed    random network input from many short connections
@@ -8244,6 +8245,91 @@ def test_softcode_control(new_server, checks):
     joe.run("@set Bell=visual")
     gives("[scan(hey there)]", all_.replace(f" {number}/OLD", ""), ann)
     gives("[scan(me,hey there,self)]", "", ann)
+
+
+def test_lists_regexps(new, checks):
+    """The functions for lists and regular expressions that come from PennMUSH."""
+    server = new("main", start=False)
+    # More commands than the quota of a player
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 10000\ncommand_quota_increment 10000\n")
+    server.start()
+    wizard = god(server)
+    wizard.run("@pcreate Joe=joepass12")
+    joe = Client(server, ("Joe", "joepass12"))
+
+    def gives(text, expected, client=joe):
+        found = client.run(f"think <{text}>").rsplit("<done", 1)[0]
+        checks.check(text, f"<{expected}>" in found, repr(found)[:300])
+
+    # cond()
+    for call, expected in (("cond(0,a,#-1,b,#1,c,d)", "c"), ("cond(0,a,,b,d)", "d"), ("cond(0,a)", ""), ("cond(1,a,setq(0,no),b)%q0", "a"), ("condall(1,a,0,b,1,c,d)", "ac"), ("condall(0,a,0,b,d)", "d"),
+                           ("ncond(1,a,0,b,0,c)", "b"), ("ncondall(1,a,0,b,,c,d)", "bc"), ("ncondall(1,a,d)", "d"), ("cond(1,add(1,1))", "2"), ("cond(1)", "#-1 TOO FEW ARGUMENTS")):
+        gives(f"[{call}]", expected)
+
+    # reswitch()
+    for call, expected in (("reswitch(give 12 coins,give (\\\\\\\\d+) (.*),$2: $1,?)", "coins: 12"), ("reswitch(abc,x,1,B,2,b,3,4)", "3"), ("reswitchi(abc,x,1,B,2,b,3,4)", "2"), ("reswitch(abc,x,1,4 $1 #$)", "4 $1 abc"),
+                           ("reswitchall(hello,^h,H,l+,$0,z,Z,no)", "Hll"), ("reswitchalli(HELLO,^h,$0,l+,$0,z,Z,no)", "HLL"), ("reswitch(John 7,(?P<who>\\\\\\\\w+) (.),$<who>$2$9$<no>$x$<)", "John7$x$<"),
+                           ("reswitch(abc,(b),strlen($0$1#$))", "5"), ("reswitch(abc,(b),\\\\$1)", "$1"), ("reswitch(ab,(.)(.),reswitch(xy,(.)(.),$2$1)$2$1)", "yxba"), ("reswitch(ab,(.)(.),iter(1 2,##$2))", "1b 2b"),
+                           ("reswitch(abc,+,1,b,2,3)", "2"), ("reswitch(a)", ""), ("reswitch(été,^(...)$,$1)", "été")):
+        gives(f"[{call}]", expected)
+
+    joe.run("&PRICE me=$1 for %0")
+    gives("[reswitch(ab,(.)(.),u(me/PRICE,$2))]", "$1 for b")
+    # What a player wrote is never evaluated
+    typed = "[setq(0,bad)]%#,{a;b})"
+    joe.run("&TEXT me=" + typed)
+    joe.run("&RE_GIVE me=^give (\\d+) (.*)$")
+    gives("[reswitch(get(me/TEXT),^(.*)$,$1/[strlen($1)]/$0/#$)]|%q0", f"{typed}/{len(typed)}/{typed}/{typed}|")
+    gives("[reswitch(give 12 coins,v(RE_GIVE),$2: $1,?)]", "coins: 12")
+    gives("costs $5 $0 $<x>", "costs $5 $0 $<x>")
+
+    # The other functions with regular expressions
+    for call, expected in (("isregexp(a+b)", 1), ("isregexp(+)", 0), ("isregexp()", 1), ("reglmatch(I am testing a test,test)", 3), ("reglmatch(a b,z)", 0), ("reglmatch(a b,B)", 0), ("reglmatchi(a b,B)", 2), ("reglmatch(a|b,b,|)", 2),
+                           ("reglmatchall(I am testing a test,test)", "3 5"), ("reglmatchall(a|b|ab,b,|)", "2 3"), ("reglmatchall(a|b|ab,b,|,-)", "2-3"), ("reglmatchall(a b,z)", ""), ("reglmatchalli(a b B,B)", "2 3"), ("reglmatchall(a b B,+)", "")):
+        gives(f"[{call}]", expected)
+
+    joe.run("@create Mold")
+    joe.run("@create Ball")
+    joe.run("&FN_A Mold=1")
+    joe.run("&FN_B Ball=1")
+    joe.run("@parent Ball=Mold")
+    gives("[reglattr(Ball,^fn_)]", "FN_B")
+    gives("[sort(reglattrp(Ball,^fn_))]", "FN_A FN_B")
+
+    # Sets and vectors
+    for call, expected in (("setsymdiff(foo baz gleep bar,bar moof gleep)", "baz foo moof"), ("setsymdiff(a a b,b b c c)", "a c"), ("setsymdiff(a b,a b)", ""), ("setsymdiff(,b a)", "a b"), ("setsymdiff(a b,)", "a b"), ("setsymdiff(,)", ""),
+                           ("setsymdiff(a|b,b|c,|)", "a|c"), ("setsymdiff(a|b,b|c,|,-)", "a-c"), ("lsymdiff(1 10 9,9 2,n)", "1 2 10"), ("lsymdiff(1 5,01 7,n)", "5 7"), ("lsymdiff(#1 #20,#3 #20,d)", "#1 #3"), ("lsymdiff(1.5 2,2 0.5,f,,+)", "0.5+1.5"),
+                           ("vmin(1 2 3,4 1 2)", "1 1 2"), ("vmax(1 2 3,4 1 2)", "4 2 3"), ("vmax(1.5|-2,1|-3,|,-)", "1.5--2"), ("vmin(1 2,1)", "#-1 VECTORS MUST BE SAME DIMENSIONS")):
+        gives(f"[{call}]", expected)
+
+    # randextract()
+    gives("[randextract(a)][randextract(,3)][randextract(a b,0)][randextract(a b,-1)]", "a")
+    gives("[randextract(a b,1,,x)]", "#-1 INVALID ARGUMENT")
+    gives("[sort(randextract(d b c a,9))]", "a b c d")
+    gives("[words(randextract(d b c a,3))]", 3)
+    gives("[words(randextract(a b,50,,D))]", 50)
+    gives("[strlen(randextract(a,9,,d,--))]", 25)
+    gives("[strmatch(a|b|c|d|,*[randextract(a|b|c|d,2,|,L)]|*)]", 1)
+    found = {joe.run("think <[randextract(a b c,2)]>").rsplit("<done", 1)[0].strip() for _ in range(80)}
+    checks.check("randextract() gives all the pairs", len(found) == 6, str(found))
+
+    # namegrab()
+    joe.run("@create Red Ball")
+    joe.run("@create Hidden Ball")
+    ball, red, hidden, me = (re.search(r"<(#\d+)>", joe.run(f"think <[num({name})]>")).group(1) for name in ("Ball", "Red Ball", "Hidden Ball", "me"))
+    list_ = f"#99999 what {red} {ball} {hidden} {me}"
+
+    for call, expected in ((f"namegrab({list_},ball)", ball), (f"namegrab({list_},red)", red), (f"namegrab({list_},all)", ""), (f"namegrab({list_},{hidden})", hidden), (f"namegrab({list_},)", ""),
+                           (f"namegraball({list_},ball)", f"{red} {ball} {hidden}"), (f"namegraball({list_},)", f"{red} {ball} {hidden} {me}"), (f"namegraball({red}|{ball},b,|)", f"{red}|{ball}")):
+        gives(f"[{call}]", expected)
+
+    wizard.run("@create Secret Ball")
+    secret = re.search(r"<(#\d+)>", wizard.run("think <[num(Secret Ball)]>")).group(1)
+    gives(f"[namegrab({secret},secret)]", secret, wizard)
+    wizard.run("@dig Vault")
+    wizard.run(f"@tel {secret}=[search(name=Vault)]")
+    wizard.run("@admin read_remote_name=no")
+    gives(f"[namegrab({secret},secret)]", "")
 
 
 def test_queue_details(new_server, checks):
@@ -16551,6 +16637,7 @@ TESTS = {
     "orphanzone": test_orphan_zone,
     "softcodetools": test_softcode_tools,
     "softcodecontrol": test_softcode_control,
+    "listsregexps": test_lists_regexps,
     "queuedetails": test_queue_details,
     "plainfunctions": test_plain_functions,
     "coloredfunctions": test_colored_functions,

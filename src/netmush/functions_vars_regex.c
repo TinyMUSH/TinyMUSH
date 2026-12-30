@@ -895,3 +895,222 @@ void perform_grep(char *buff, char **bufc, dbref player, dbref caller, dbref cau
  * grid(<y range>,<x range>[,<odelim for row elems>][,<odelim between rows>])
  */
 
+/** @brief Compile a regular expression. If it is wrong, tell the player why and return NULL, as regmatch() */
+static pcre2_code *compile_regexp(dbref player, const char *pattern, uint32_t options, const char *text)
+{
+    int error = 0;
+    PCRE2_SIZE offset = 0;
+    pcre2_code *re = pcre2_compile((PCRE2_SPTR)pattern, PCRE2_ZERO_TERMINATED, options | regex_options(pattern, text), &error, &offset, NULL);
+
+    if (!re)
+    {
+        PCRE2_UCHAR message[SBUF_SIZE * 4];
+
+        pcre2_get_error_message(error, message, sizeof(message));
+        notify_quiet(player, (char *)message);
+    }
+
+    return re;
+}
+
+/** @brief isregexp(<text>): is it a valid regular expression? */
+void fun_isregexp(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    int error = 0;
+    PCRE2_SIZE offset = 0;
+    pcre2_code *re = pcre2_compile((PCRE2_SPTR)fargs[0], PCRE2_ZERO_TERMINATED, regex_options(fargs[0], NULL), &error, &offset, NULL);
+
+    (void)player;
+    (void)caller;
+    (void)cause;
+    (void)nfargs;
+    (void)cargs;
+    (void)ncargs;
+
+    XSAFEBOOL(buff, bufc, re != NULL);
+    pcre2_code_free(re);
+}
+
+/** @brief reglmatch(<list>, <regexp>[, <delim>]): the place of the first word that matches. reglmatchall(): all of them */
+void perform_reglmatch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    const int flag = Func_Flags(fargs);
+    const bool all = flag & REG_MATCH_ALL;
+    Delim isep, osep;
+    char *start = *bufc;
+    int place = 1;
+
+    if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, all ? 4 : 3, 3, DELIM_STRING, &isep))
+    {
+        return;
+    }
+
+    /* As matchall(): a space, and not the delimiter of the list */
+    if (nfargs < 4)
+    {
+        osep = SPACE_DELIM;
+    }
+    else if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+    {
+        return;
+    }
+
+    pcre2_code *re = compile_regexp(player, fargs[1], flag & REG_CASELESS, fargs[0]);
+
+    if (re)
+    {
+        pcre2_jit_compile(re, PCRE2_JIT_COMPLETE);
+
+        pcre2_match_data *match = pcre2_match_data_create_from_pattern(re, NULL);
+        char *list = trim_space_sep(fargs[0], &isep);
+
+        for (; list && !Too_Much_CPU(); place++)
+        {
+            char *word = split_token(&list, &isep);
+
+            if (pcre2_match(re, (PCRE2_SPTR)word, strlen(word), 0, 0, match, NULL) < 0)
+            {
+                continue;
+            }
+
+            if (*bufc != start)
+            {
+                print_separator(&osep, buff, bufc);
+            }
+
+            XSAFELTOS(buff, bufc, place, LBUF_SIZE);
+
+            if (!all)
+            {
+                break;
+            }
+        }
+
+        pcre2_match_data_free(match);
+        pcre2_code_free(re);
+    }
+
+    if (!all && *bufc == start)
+    {
+        XSAFELBCHR('0', buff, bufc);
+    }
+}
+
+/**
+ * @brief reswitch(<text>, <regexp>, <result>[, ...][, <default>]): switch() with regular expressions. From PennMUSH
+ *
+ * The evaluator replaces $0 to $9 and $<name> in the result, as #$: what they give is not evaluated.
+ */
+void perform_reswitch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    const int flag = Func_Flags(fargs);
+    char *text = NULL, *end = NULL, *code = NULL, *save_token = mushstate.switch_token;
+    REGEXP_TOKENS *save_regexp = mushstate.regexp_tokens;
+    bool found = false;
+    int i = 1;
+
+    if (nfargs < 2)
+    {
+        return;
+    }
+
+    text = end = XTEXT(LBUF_SIZE, "text");
+    code = fargs[0];
+    eval_expression_string(text, &end, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &code, cargs, ncargs);
+    mushstate.in_switch++;
+
+    for (; i + 1 < nfargs && !Too_Much_CPU() && (!found || (flag & REG_MATCH_ALL)); i += 2)
+    {
+        char *pattern = XTEXT(LBUF_SIZE, "pattern");
+
+        end = pattern;
+        code = fargs[i];
+        eval_expression_string(pattern, &end, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &code, cargs, ncargs);
+
+        pcre2_code *re = compile_regexp(player, pattern, flag & REG_CASELESS, text);
+
+        XFREE(pattern);
+
+        if (!re)
+        {
+            continue;
+        }
+
+        pcre2_match_data *match = pcre2_match_data_create_from_pattern(re, NULL);
+
+        if (pcre2_match(re, (PCRE2_SPTR)text, strlen(text), 0, 0, match, NULL) >= 0)
+        {
+            REGEXP_TOKENS tokens = {match, player, cargs};
+
+            found = true;
+            mushstate.switch_token = text;
+            mushstate.regexp_tokens = &tokens;
+            code = fargs[i + 1];
+            eval_expression_string(buff, bufc, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &code, cargs, ncargs);
+            mushstate.regexp_tokens = save_regexp;
+            mushstate.switch_token = save_token;
+        }
+
+        pcre2_match_data_free(match);
+        pcre2_code_free(re);
+    }
+
+    if (!found && i < nfargs)
+    {
+        mushstate.switch_token = text;
+        code = fargs[i];
+        eval_expression_string(buff, bufc, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &code, cargs, ncargs);
+        mushstate.switch_token = save_token;
+    }
+
+    mushstate.in_switch--;
+    XFREE(text);
+}
+
+/**
+ * @brief Replace $0 to $9 and $<name> in the result of reswitch()
+ *
+ * Only in the text of this reswitch(): an attribute that it calls has its own arguments.
+ *
+ * @param dstr Text, on the $. Left on the last character of the token
+ * @return true if there was a token here
+ */
+bool eval_regexp_token(char *buff, char **bufc, dbref player, char *cargs[], char **dstr)
+{
+    const REGEXP_TOKENS *tokens = mushstate.regexp_tokens;
+    char *name = *dstr + 1, *end = name;
+    PCRE2_UCHAR *value = NULL;
+    PCRE2_SIZE size = 0;
+
+    if (!tokens || tokens->player != player || tokens->cargs != cargs)
+    {
+        return false;
+    }
+
+    if (isdigit((unsigned char)*name))
+    {
+        pcre2_substring_get_bynumber(tokens->match, (uint32_t)(*name - '0'), &value, &size);
+    }
+    else if (*name == '<' && (end = strchr(name, '>')) && end - name - 1 > 0 && end - name - 1 < SBUF_SIZE)
+    {
+        char group[SBUF_SIZE];
+
+        XMEMCPY(group, name + 1, (size_t)(end - name - 1));
+        group[end - name - 1] = '\0';
+        pcre2_substring_get_byname(tokens->match, (PCRE2_SPTR)group, &value, &size);
+    }
+    else
+    {
+        return false;
+    }
+
+    /* A group that is not there gives nothing */
+    if (value)
+    {
+        XSAFELBSTR((char *)value, buff, bufc);
+        pcre2_substring_free(value);
+    }
+
+    *dstr = end;
+    return true;
+}

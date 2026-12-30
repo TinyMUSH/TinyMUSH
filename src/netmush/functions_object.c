@@ -783,3 +783,73 @@ void fun_hastype(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		break;
 	};
 }
+
+/**
+ * @brief namegrab(<dbrefs>, <name>[, <delim>]): the object of a list that has this name. namegraball(): all of them
+ *
+ * As in PennMUSH: a dbref first, then a whole name, then the start of a word of the name.
+ */
+void handle_namegrab(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	const bool all = Is_Func(REG_MATCH_ALL);
+	Delim isep;
+	char *list = NULL, *start = *bufc;
+	dbref exact = NOTHING, partial = NOTHING;
+
+	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, 3, 3, DELIM_STRING, &isep))
+	{
+		return;
+	}
+
+	const dbref wanted = (*fargs[1] == NUMBER_TOKEN) ? parse_dbref(fargs[1] + 1) : NOTHING;
+
+	list = trim_space_sep(fargs[0], &isep);
+
+	while (list && !Too_Much_CPU())
+	{
+		char *word = split_token(&list, &isep);
+		const dbref thing = (*word == NUMBER_TOKEN) ? parse_dbref(word + 1) : NOTHING;
+
+		/* The names that name() would give */
+		if (!Good_obj(thing) || (!mushconf.read_rem_name && !nearby_or_control(player, thing) && !isPlayer(thing) && !Long_Fingers(player)))
+		{
+			continue;
+		}
+
+		const char *name = PureName(thing);
+		const bool same = thing == wanted || !strcasecmp(name, fargs[1]) || (isExit(thing) && matches_exit_from_list(fargs[1], (char *)name));
+
+		if (!same && *fargs[1] && !string_match(name, fargs[1]))
+		{
+			continue;
+		}
+
+		if (all)
+		{
+			if (*bufc != start)
+			{
+				print_separator(&isep, buff, bufc);
+			}
+
+			XSAFESPRINTF(buff, bufc, "#%d", thing);
+		}
+		else if (thing == wanted)
+		{
+			exact = thing;
+			break;
+		}
+		else if (same && exact == NOTHING)
+		{
+			exact = thing;
+		}
+		else if (!same && *fargs[1] && partial == NOTHING)
+		{
+			partial = thing;
+		}
+	}
+
+	if (!all && (exact != NOTHING || partial != NOTHING))
+	{
+		XSAFESPRINTF(buff, bufc, "#%d", (exact != NOTHING) ? exact : partial);
+	}
+}

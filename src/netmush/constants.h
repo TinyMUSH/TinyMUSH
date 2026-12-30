@@ -1099,6 +1099,7 @@
 #define SET_UNION 0
 #define SET_INTERSECT 1
 #define SET_DIFF 2
+#define SET_SYMDIFF 3
 #define SET_TYPE 0x10 /*!< set type is given, don't autodetect */
 /**
  * from process_tables (tables, rtables, ctables):
@@ -1132,6 +1133,8 @@
  *
  */
 #define FIRSTOF_ALL 0x01  /*!< all the good arguments, not only the first */
+#define COND_ALL 0x01     /*!< condall: all the results, not only the first */
+#define COND_FALSE 0x02   /*!< ncond: the results of the conditions that are false */
 #define FIRSTOF_TEXT 0x02 /*!< a text that is not empty is good, not only a true one */
 
 /**
@@ -1147,6 +1150,8 @@
 #define VEC_OR 7
 #define VEC_AND 8
 #define VEC_XOR 9
+#define VEC_MIN 10
+#define VEC_MAX 11
 /**
  * from handle_vector (vmag, vunit):
  *

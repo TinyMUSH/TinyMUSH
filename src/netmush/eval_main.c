@@ -65,7 +65,8 @@ extern void _eval_expand_percent(char **dstr, char *buff, char **bufc,
  * Mundane-character lookup table
  *
  * Inverted logic: 1 = mundane (not special), 0 = always special,
- * 2 = conditionally mundane (special only inside loop/switch context).
+ * 2 = conditionally mundane (special only inside loop/switch context),
+ * 3 = the same inside reswitch().
  * --------------------------------------------------------------------------- */
 
 /**
@@ -98,6 +99,7 @@ void mundane_char_table_init(void)
 	mundane_char_table['\\'] = 0;
 	mundane_char_table['{'] = 0;
 	mundane_char_table['#'] = 2; /* Conditionally mundane (special in loop/switch) */
+	mundane_char_table['$'] = 3; /* Conditionally mundane (special in reswitch) */
 }
 
 /**
@@ -112,7 +114,9 @@ void mundane_char_table_init(void)
  */
 static bool mundane_char(unsigned char ch)
 {
-	return mundane_char_table[ch] == 2 ? !(mushstate.in_loop || mushstate.in_switch) : mundane_char_table[ch];
+	const unsigned char kind = mundane_char_table[ch];
+
+	return kind < 2 ? kind : (kind == 2) ? !(mushstate.in_loop || mushstate.in_switch) : !mushstate.regexp_tokens;
 }
 
 /* ---------------------------------------------------------------------------
@@ -649,6 +653,17 @@ else
 (*dstr)--;
 XSAFELBCHR(**dstr, buff, bufc);
 }
+}
+
+break;
+
+case '$':
+/* Only in the result of a reswitch() */
+at_space = 0;
+
+if (!eval_regexp_token(buff, bufc, player, cargs, dstr))
+{
+XSAFELBCHR(**dstr, buff, bufc);
 }
 
 break;
