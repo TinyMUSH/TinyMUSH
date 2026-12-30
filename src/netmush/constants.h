@@ -328,7 +328,7 @@
 #define A_LITELOUT 242    /*!< TeloutLock of the children that have none */
 #define A_LITPORT 243     /*!< TportLock of the children that have none */
 #define A_LIUSE 244       /*!< UseLock of the children that have none */
-#define A_FREE245 245     /*!< Unused */
+#define A_LFOLLOW 245     /*!< Who may follow this object: see cmd_follow.c */
 #define A_FREE246 246     /*!< Unused */
 #define A_FREE247 247     /*!< Unused */
 #define A_FREE248 248     /*!< Unused */
@@ -750,6 +750,19 @@
 #define TELEPORT_DEFAULT 1      /*!< Emit all messages */
 #define TELEPORT_QUIET 2        /*!< Teleport in quietly */
 #define TELEPORT_LIST 4         /*!< Teleport a list of objects */
+
+#define FORMAT_CHAT 0    /*!< \@chatformat */
+#define FORMAT_PAGE 1    /*!< \@pageformat */
+#define FORMAT_OUTPAGE 2 /*!< \@outpageformat */
+
+#define FOLLOW_STOP 1    /*!< Do not follow anymore */
+#define FOLLOW_DISMISS 2 /*!< Do not be followed anymore */
+
+#define GREPCMD_WILD 1    /*!< The pattern has wildcards */
+#define GREPCMD_REGEXP 2  /*!< The pattern is a regular expression */
+#define GREPCMD_NOCASE 4  /*!< Ignore the case */
+#define GREPCMD_PRINT 8   /*!< Show the values */
+#define GREPCMD_PARENT 16 /*!< Look at the attributes of the parents too */
 
 #define WALK_PATROL 1 /*!< Go from room to room without end */
 #define WALK_STOP 2   /*!< Stop */
@@ -1258,6 +1271,7 @@
 #define CONTENTS_THINGS 0x02  /*!< lthings, nthings: only the things */
 #define CONTENTS_COUNT 0x04   /*!< nplayers, nthings, ncon: only return how many */
 #define DURATION_NAMES 0x01   /*!< writetime: with the names of the units */
+#define FOLLOW_FOLLOWERS 0x01 /*!< followers(), and not following() */
 #define URL_PERCENT 0x01    /*!< urlencode, urldecode: a space is %20, and + is itself */
 #define TIMECALC_DATE 0x01  /*!< timecalc: a date as time(), and not seconds */
 #define LOCFN_WHERE 0x01     /*!< loc: where() vs. loc() */

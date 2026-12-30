@@ -61,6 +61,16 @@ extern void queue_notify(dbref player, dbref cause, char *cargs[], int ncargs);
 /* cmd_walk.c */
 extern void do_walk(dbref player, dbref cause, int key, char *what, char *where);
 extern int walk_halt(dbref owner, dbref object);
+extern void do_follow(dbref player, dbref cause, int key, char *what);
+extern void follow_leader(dbref leader, dbref from, dbref way);
+extern void follow_forget(dbref object);
+extern void follow_list(dbref object, bool followers, char *buff, char **bufc);
+extern void do_grep(dbref player, dbref cause, int key, char *what, char *pattern);
+extern char *message_format(dbref thing, dbref speaker, const char *name, char *args[], int nargs);
+extern void message_send(const MESSAGE *message, dbref player, dbref who);
+extern void message_send_inside(const MESSAGE *message, dbref player, dbref place, const dbref *except, int count);
+extern void do_message(dbref player, dbref cause, int key, char *list, char *args[], int nargs);
+extern void do_message_format(dbref player, dbref cause, int key, char *what, char *text);
 extern void walk_do_second(void);
 
 /* cmd_help.c */
@@ -135,6 +145,7 @@ extern int search_setup(dbref player, char *searchfor, SEARCH *parm);
 extern void search_perform(dbref player, dbref cause, SEARCH *parm);
 extern void do_search(dbref player, dbref cause, int key, char *arg);
 extern void do_find(dbref player, dbref cause, int key, char *name);
+extern void do_whereis(dbref player, dbref cause, int key, char *name);
 
 /* cmd_set.c */
 extern dbref match_controlled(dbref player, const char *name);
@@ -178,7 +189,8 @@ extern void do_think(dbref player, dbref cause, int key, char *message);
 extern void do_say(dbref player, dbref cause, int key, char *message);
 extern void do_page(dbref player, dbref cause, int key, char *tname, char *message);
 extern void do_reply_page(dbref player, dbref cause, int key, char *msg);
-extern void do_pemit_list(dbref player, char *list, const char *message, int do_contents);
+extern void do_pemit_list(dbref player, char *list, const char *message, int do_contents, const MESSAGE *format);
+extern void do_oemit_list(dbref player, char *list, const char *message, int flags, const MESSAGE *format);
 extern void do_pemit(dbref player, dbref cause, int key, char *recipient, char *message);
 
 /* cmd_stats.c */

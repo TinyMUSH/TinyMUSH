@@ -506,6 +506,32 @@ See the individual help entries for comsys commands for details.
   to <channel>. If the /noheader switch is specified, then the channel
   name is not prepended to the message.
  
+& @chatformat
+& CHATFORMAT
+  Command: @chatformat <object>=<format>
+  Attribute: Chatformat
+ 
+  Gives the form of the messages that you receive from the channels. An empty
+  result shows nothing.
+ 
+    %0 - The name of the channel
+    %1 - The usual message
+    %2 - The dbref of the speaker
+    %3 - '"' for a text, ':' or ';' for a pose, '|' for @cemit, '@' for the
+         channel itself: who comes, who goes
+    %4 - The text as it was typed
+    %5 - The name of the speaker, if the channel does not hide it
+    %6 - The title of the speaker on this channel
+ 
+  The first three are those of TinyMUX. The history of a channel keeps the
+  usual messages.
+ 
+  Example:
+    > @chatformat me=[switch(%0,Public,ansi(g,%1),%1)]
+ 
+  See also: @channel, @pageformat, speak().
+ 
+
 & COMSYS FUNCTIONS
   Topic: Comsys Functions
  

@@ -1,6 +1,6 @@
 # Plan of the work on TinyMUSH
 
-Updated on December 30, 2026, after v4.0.0.1504.
+Updated on December 30, 2026, after v4.0.0.1507.
 
 What is done, what remains, and why each choice was made. The first steps were the refactoring of `src/netmush`, hence the name of this page.
 
@@ -869,7 +869,7 @@ A second comparison with PennMUSH (commit `8b6305b`), of all its functions and c
 - **B. Lists and regular expressions.** `ldelete()` with several positions, `reswitch()`, `reglmatch()`, `reglattrp()`, `isregexp()`, `cond()`, `setsymdiff()`, `randextract()`, `namegrab()`, `vmin()`, `vmax()`, and their variants: **done**, with the test `listsregexps`. `reglattr()` was already there. `lsymdiff()` is ours: `setsymdiff()` with a sort type, as `ldiff()`.
 - **C. Text and time.** `timestring()`, `stringsecs()`, `timecalc()`, `secscalc()`, `ordinal()`, `fraction()`, `colors()`, `decompose()`, `brackets()`: **done**, with the test `texttime`.
 - **E. Other names** for what already exists: `randword()`, `playermem()`, `soundslike()`, `trimtiny()`, `urlencode()`, `urldecode()`, `semipose`, `@atrchown`, the switches `/inline`, `/preserve` and `/silent`, some flags: **done**, with the test `pennnames`. `@if` and `@ifelse` are not other names: there is no such command here, `@switch` and `@assert` do it.
-- **D. Scenes and players.** `@message` with `@pageformat` and `@chatformat`; `follow`, `unfollow`, `dismiss`, `desert`; `@grep`, `@whereis`.
+- **D. Scenes and players.** `@message` with `@pageformat`, `@outpageformat` and `@chatformat`; `@follow`; `@grep`, `@whereis`: **done**, with the test `scenes`. What remains of this step: `@hook/override`, and the table for those who come from PennMUSH.
 
 Rules of this step:
 
@@ -882,6 +882,10 @@ Rules of this step:
 - **`timecalc()` does not need SQLite**, which PennMUSH uses: it is in a program apart here. Its dates and modifiers were compared with SQLite.
 - **`/inline` is `/now` where the meaning is the same.** In PennMUSH the commands share the registers of the caller, and `@break` stops the caller too: `@dolist/inline` is `/now/break`, and `@trigger/inline` does not save the registers (`TRIG_INLINE`). `/nobreak`, `/localize`, `/clearregs` and `/inplace` are not there.
 - **Not an other name when the meaning differs**: `@squota` takes `+` and `-` in PennMUSH, and `isint()`, `ucstr2()`, `nand()` have no equal here.
+- **`Pageformat`, `Outpageformat` and `Chatformat` are attributes of the users**, found by name, as `CHATFORMAT` in TinyMUX: there are few numbers left for those of the server, and a game that comes from there keeps them. `message_format()` gives each recipient its own number of functions: the format of a player cannot spoil the message of the others. A format that sends a message gets the usual form.
+- **`com_message_as()` makes its list of recipients first**: a format can leave the channel, or destroy it.
+- **`follow` and the others are only aliases** of `@follow`: a command of the server would hide the `$follow *` of a game. Nothing is in the database, as for `@walk`. PennMUSH also has messages (`@ofollow`, `@afollow`...), not here.
+- **`@message` runs an attribute as `u()`**: the sender must be able to read it. `/spoof` and `/nospoof` of PennMUSH are not there.
 - **Same name, other meaning: ours stay**, because they follow TinyMUSH 3 or TinyMUX: `linsert()`, `lreplace()`, `trim()`, `squish()`, `inc()`, `dec()`, `unique()`, `hmac()`. A table for those who come from PennMUSH will tell the differences.
 
 Not to take: `@respond`, `@sitelock` and `@config`, which we have in another form; `checkpass()` and `pcreate()`, for security; `buy`, `@suggest`, `accent()`, `ns...()`, `@recycle`.

@@ -407,129 +407,146 @@ static void update_comwho(CHANNEL *chp)
     }
 }
 
-static void com_message(CHANNEL *chp, char *msg, dbref cause)
+/** What Chatformat gets about something that was said */
+typedef struct
 {
-    int i;
-    CHANWHO *wp;
-    char *mp, msg_ns[LBUF_SIZE];
-    char *mh, *mh_ns;
-    mh = mh_ns = NULL;
+    const char *type;  /*!< " for a text, : or ; for a pose, | for @cemit, @ for the channel itself */
+    const char *text;  /*!< Text as it was typed */
+    const char *name;  /*!< Name of the speaker, or nothing if the channel hides it */
+    const char *title; /*!< Title of the speaker on this channel */
+} COMTEXT;
+
+/** @brief Write who really sent a message, for those with the flag NOSPOOF */
+static void com_source(dbref cause, char *buff, char **bufc)
+{
+    XSAFELBCHR('[', buff, bufc);
+    safe_name(cause, buff, bufc);
+    XSAFELBCHR('(', buff, bufc);
+    XSAFELBCHR('#', buff, bufc);
+    XSAFELTOS(buff, bufc, cause, LBUF_SIZE - 1);
+    XSAFELBCHR(')', buff, bufc);
+
+    if (Good_obj(cause) && cause != Owner(cause))
+    {
+        XSAFELBCHR('{', buff, bufc);
+        safe_name(Owner(cause), buff, bufc);
+        XSAFELBCHR('}', buff, bufc);
+    }
+
+    if (cause != mushstate.curr_enactor)
+    {
+        XSAFELBSTR("<-(#", buff, bufc);
+        XSAFELTOS(buff, bufc, cause, LBUF_SIZE - 1);
+        XSAFELBCHR(')', buff, bufc);
+    }
+
+    XSAFELBSTR("] ", buff, bufc);
+}
+
+/** @brief Send a text to a player, with the entities of HTML if the client of this player needs them */
+static void com_tell(dbref player, const char *text)
+{
+    if (mushconf.have_pueblo == 1 && Html(player))
+    {
+        char *html = XMALLOC(LBUF_SIZE, "html");
+        html_escape(text, html, 0);
+        raw_notify(player, "%s", html);
+        XFREE(html);
+    }
+    else
+    {
+        raw_notify(player, "%s", text);
+    }
+}
+
+/**
+ * @brief Send a message to those who listen to a channel, each one in the form of its Chatformat
+ *
+ * @param chp Channel. The softcode of the locks and of the formats can destroy it
+ * @param msg Usual message
+ * @param cause Who speaks
+ * @param said What was said, or NULL for a message of the channel itself
+ */
+static void com_message_as(CHANNEL *chp, char *msg, dbref cause, const COMTEXT *said)
+{
+    static const COMTEXT nobody = {"@", NULL, "", ""};
+    char *source = NULL, speaker[SBUF_SIZE];
+    int count = 0;
+
     if (chp->num_sent < INT_MAX)
         chp->num_sent++;
-    mp = NULL;
 
     if (!chp->connect_who)
         return;
 
-    for (i = 0; i < chp->num_connected; i++)
+    said = said ? said : &nobody;
+    XSPRINTF(speaker, "#%d", cause);
+
+    /* The list first: what follows can change it */
+    dbref *who = XCALLOC(chp->num_connected + 1, sizeof(dbref), "who");
+    char *args[] = {XSTRDUP(chp->name, "args"), msg, speaker, XSTRDUP(said->type, "args"), XSTRDUP(said->text ? said->text : msg, "args"), XSTRDUP(said->name, "args"), XSTRDUP(said->title, "args")};
+
+    for (int i = 0; i < chp->num_connected; i++)
     {
-        wp = chp->connect_who[i];
-        if (!wp)
-            continue;
+        CHANWHO *wp = chp->connect_who[i];
 
-        if (wp->is_listening && ok_recvchannel(wp->player, chp))
+        if (wp && wp->is_listening && ok_recvchannel(wp->player, chp))
         {
-            if (isPlayer(wp->player))
-            {
-                if (Nospoof(wp->player) && (wp->player != cause) &&
-                    (wp->player != mushstate.curr_enactor) &&
-                    (wp->player != mushstate.curr_player))
-                {
-                    if (!mp)
-                    {
-                        mp = msg_ns;
-                        XSAFELBCHR('[', msg_ns, &mp);
-                        safe_name(cause, msg_ns, &mp);
-                        XSAFELBCHR('(', msg_ns, &mp);
-                        XSAFELBCHR('#', msg_ns, &mp);
-                        XSAFELTOS(msg_ns, &mp, cause, LBUF_SIZE - 1);
-                        XSAFELBCHR(')', msg_ns, &mp);
-
-                        if (Good_obj(cause) && cause != Owner(cause))
-                        {
-                            XSAFELBCHR('{', msg_ns, &mp);
-                            safe_name(Owner(cause), msg_ns, &mp);
-                            XSAFELBCHR('}', msg_ns, &mp);
-                        }
-
-                        if (cause != mushstate.curr_enactor)
-                        {
-                            XSAFELBSTR("<-(#", msg_ns, &mp);
-                            XSAFELTOS(msg_ns, &mp, cause, LBUF_SIZE - 1);
-                            XSAFELBCHR(')', msg_ns, &mp);
-                        }
-
-                        XSAFELBSTR("] ", msg_ns, &mp);
-                        XSAFELBSTR(msg, msg_ns, &mp);
-                    }
-
-                    if (mushconf.have_pueblo != 1)
-                    {
-                        raw_notify(wp->player, "%s", msg_ns);
-                    }
-                    else
-                    {
-
-                        if (Html(wp->player))
-                        {
-                            if (!mh_ns)
-                            {
-                                mh_ns = XMALLOC(LBUF_SIZE, "mh_ns");
-                                if (mh_ns)
-                                {
-                                    html_escape(msg_ns, mh_ns, 0);
-                                }
-                            }
-
-                            raw_notify(wp->player, "%s", mh_ns);
-                        }
-                        else
-                        {
-                            raw_notify(wp->player, "%s", msg_ns);
-                        }
-                    }
-                }
-                else
-                {
-                    if (mushconf.have_pueblo != 1)
-                    {
-                        raw_notify(wp->player, "%s", msg);
-                    }
-                    else
-                    {
-
-                        if (Html(wp->player))
-                        {
-                            if (!mh)
-                            {
-                                mh = XMALLOC(LBUF_SIZE, "mh");
-                                if (mh)
-                                {
-                                    html_escape(msg, mh, 0);
-                                }
-                            }
-
-                            raw_notify(wp->player, "%s", mh);
-                        }
-                        else
-                        {
-                            raw_notify(wp->player, "%s", msg);
-                        }
-                    }
-                }
-            }
-            else
-            {
-                notify_with_cause(wp->player, cause, msg);
-            }
+            who[count++] = wp->player;
         }
     }
 
-    if (mh)
-        XFREE(mh);
+    for (int i = 0; i < count; i++)
+    {
+        const dbref player = who[i];
 
-    if (mh_ns)
-        XFREE(mh_ns);
+        if (!Good_obj(player))
+        {
+            continue;
+        }
+
+        char *formatted = message_format(player, cause, "CHATFORMAT", args, 7);
+        const char *text = formatted ? formatted : msg;
+
+        if (!*text && formatted)
+        {
+            XFREE(formatted);
+            continue;
+        }
+
+        if (!isPlayer(player))
+        {
+            notify_with_cause(player, cause, text);
+        }
+        else if (Nospoof(player) && (player != cause) && (player != mushstate.curr_enactor) && (player != mushstate.curr_player))
+        {
+            char *end = source = XMALLOC(LBUF_SIZE, "source");
+            com_source(cause, source, &end);
+            XSAFELBSTR(text, source, &end);
+            com_tell(player, source);
+            XFREE(source);
+        }
+        else
+        {
+            com_tell(player, text);
+        }
+
+        XFREE(formatted);
+    }
+
+    XFREE(who);
+    XFREE(args[0]);
+
+    for (int i = 3; i < 7; i++)
+    {
+        XFREE(args[i]);
+    }
+}
+
+/** @brief Send a message of the channel itself: who comes, who goes... */
+static void com_message(CHANNEL *chp, char *msg, dbref cause)
+{
+    com_message_as(chp, msg, cause, NULL);
 }
 
 /* --------------------------------------------------------------------------
@@ -587,9 +604,9 @@ static void add_history(CHANNEL *chp, time_t sent, dbref sender, char *text)
 }
 
 /** @brief Send what somebody said, and keep it if the channel has a history. Who comes and goes is not kept */
-static void say_on_channel(CHANNEL *chp, char *msg, dbref cause)
+static void say_on_channel(CHANNEL *chp, char *msg, dbref cause, const COMTEXT *said)
 {
-    com_message(chp, msg, cause);
+    com_message_as(chp, msg, cause, said);
 
     if (history_size(chp) > 0)
     {
@@ -1052,7 +1069,11 @@ static void process_comsys(dbref player, char *arg, COMALIAS *cap)
             {
                 XSNPRINTF(s, LBUF_SIZE * 2, "%s %s says, \"%s\"", cap->channel->header, (name_buf) ? name_buf : Name(player), arg);
             }
-            say_on_channel(cap->channel, s, player);
+
+            const COMTEXT said = {(*arg == ':') ? ":" : ((*arg == ';') ? ";" : "\""), (*arg == ':' || *arg == ';') ? arg + 1 : arg,
+                                  (cap->title && (cap->channel->flags & CHAN_FLAG_SPOOF)) ? "" : Name(player), cap->title ? cap->title : ""};
+
+            say_on_channel(cap->channel, s, player, &said);
             XFREE(s);
             return;
         }
@@ -1970,15 +1991,17 @@ void do_cemit(dbref player, dbref cause __attribute__((unused)), int key, char *
     find_channel(player, chan_name, chp);
     check_owned_channel(player, chp);
 
+    const COMTEXT said = {"|", str, "", ""};
+
     if (key & CEMIT_NOHEADER)
-        say_on_channel(chp, str, player);
+        say_on_channel(chp, str, player, &said);
     else
     {
         s = XMALLOC(LBUF_SIZE, "do_cemit.s");
         if (s)
         {
             XSNPRINTF(s, LBUF_SIZE, "%s %s", chp->header, str);
-            say_on_channel(chp, s, player);
+            say_on_channel(chp, s, player, &said);
             XFREE(s);
         }
     }
@@ -2426,6 +2449,7 @@ NAMETAB cwho_sw[] = {
 
 CMDENT mod_comsys_cmdtable[] = {
     {(char *)"@cboot", cboot_sw, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG, NULL, NULL, NULL, {do_cboot}},
+    {(char *)"@chatformat", NULL, CA_NO_GUEST | CA_NO_SLAVE, FORMAT_CHAT, CS_TWO_ARG, NULL, NULL, NULL, {do_message_format}},
     {(char *)"@ccreate", NULL, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_ONE_ARG, NULL, NULL, NULL, {do_ccreate}},
     {(char *)"@cdestroy", NULL, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_ONE_ARG, NULL, NULL, NULL, {do_cdestroy}},
     {(char *)"@cemit", cemit_sw, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG, NULL, NULL, NULL, {do_cemit}},
@@ -3337,7 +3361,9 @@ void fun_cemit(char *buff, char **bufc, dbref player, dbref caller __attribute__
 {
     CHANNEL *chp;
     Grab_Channel(player);
-    say_on_channel(chp, fargs[1], player);
+    const COMTEXT said = {"|", fargs[1], "", ""};
+
+    say_on_channel(chp, fargs[1], player, &said);
 }
 
 /* crecall(<channel>[, <count>[, <separator>[, <with times>]]]) */

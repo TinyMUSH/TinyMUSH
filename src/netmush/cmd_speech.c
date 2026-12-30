@@ -913,6 +913,8 @@ void do_page(dbref player, dbref cause, int key, char *tname, char *message)
 	omessage = omp = XMALLOC(LBUF_SIZE, "omessage");
 	imessage = imp = XMALLOC(LBUF_SIZE, ".imessage");
 
+	const char *kind = (*message == ':' || *message == ';') ? ((*message == ':') ? ":" : ";") : "\"";
+
 	switch (*message)
 	{
 	case '\0':
@@ -965,6 +967,22 @@ void do_page(dbref player, dbref cause, int key, char *tname, char *message)
 
 	XFREE(clean_tname);
 
+	/* What Pageformat and Outpageformat get */
+	char *everybody = XMALLOC(LBUF_SIZE, "everybody"), *ep = everybody, one[SBUF_SIZE], type[2] = "\"";
+	char *alias = atr_pget(player, A_ALIAS, &aowner, &aflags, &alen);
+
+	type[0] = *kind;
+
+	for (i = 0; i < n_dbrefs; i++)
+	{
+		if (dbrefs_array[i] != NOTHING)
+		{
+			XSAFESPRINTF(everybody, &ep, "%s#%d", (ep == everybody) ? "" : " ", dbrefs_array[i]);
+		}
+	}
+
+	*ep = '\0';
+
 	/*
 	 * Send the message out, checking for idlers
 	 */
@@ -973,7 +991,17 @@ void do_page(dbref player, dbref cause, int key, char *tname, char *message)
 	{
 		if (dbrefs_array[i] != NOTHING)
 		{
-			notify_with_cause(dbrefs_array[i], player, omessage);
+			XSPRINTF(one, "#%d", dbrefs_array[i]); /* Nobody knows who else got a blind page */
+
+			char *args[] = {message, type, alias, blind ? one : everybody, omessage};
+			char *formatted = message_format(dbrefs_array[i], player, "PAGEFORMAT", args, 5);
+
+			if (!formatted || *formatted)
+			{
+				notify_with_cause(dbrefs_array[i], player, formatted ? formatted : omessage);
+			}
+
+			XFREE(formatted);
 			page_return(player, dbrefs_array[i], "Idle", A_IDLE, NULL);
 		}
 	}
@@ -983,7 +1011,17 @@ void do_page(dbref player, dbref cause, int key, char *tname, char *message)
 	/*
 	 * Tell the sender
 	 */
-	notify(player, imessage);
+	char *args[] = {message, type, alias, everybody, imessage};
+	char *formatted = message_format(player, player, "OUTPAGEFORMAT", args, 5);
+
+	if (!formatted || *formatted)
+	{
+		notify(player, formatted ? formatted : imessage);
+	}
+
+	XFREE(formatted);
+	XFREE(alias);
+	XFREE(everybody);
 	XFREE(imessage);
 }
 
@@ -1007,7 +1045,7 @@ static void whisper_pose(dbref player, dbref target, char *message)
 	XFREE(buff);
 }
 
-void do_pemit_list(dbref player, char *list, const char *message, int do_contents)
+void do_pemit_list(dbref player, char *list, const char *message, int do_contents, const MESSAGE *format)
 {
 	/*
 	 * Send a message to a list of dbrefs. To avoid repeated generation *
@@ -1021,7 +1059,7 @@ void do_pemit_list(dbref player, char *list, const char *message, int do_content
 	int nseen = mushstate.db_top; /* The softcode run by a message may create objects */
 	char *seen;
 
-	if (!message || !*message || !list || !*list)
+	if ((!format && (!message || !*message)) || !list || !*list)
 	{
 		return;
 	}
@@ -1103,7 +1141,18 @@ void do_pemit_list(dbref player, char *list, const char *message, int do_content
 			/*
 			 * fine, send the message
 			 */
-			if (do_contents && Has_contents(who))
+			if (format)
+			{
+				if (do_contents)
+				{
+					message_send_inside(format, player, who, NULL, 0);
+				}
+				else
+				{
+					message_send(format, player, who);
+				}
+			}
+			else if (do_contents && Has_contents(who))
 			{
 				notify_all_from_inside(who, player, message);
 			}
@@ -1123,7 +1172,7 @@ void do_pemit_list(dbref player, char *list, const char *message, int do_content
 }
 
 /** @brief @oemit/list: send a message to the place of the first object of a list, but not to the objects of the list */
-static void do_oemit_list(dbref player, char *list, const char *message, int flags)
+void do_oemit_list(dbref player, char *list, const char *message, int flags, const MESSAGE *format)
 {
 	dbref *except = XCALLOC(LBUF_SIZE / 2, sizeof(dbref), "except"), loc = NOTHING;
 	int count = 0;
@@ -1151,7 +1200,15 @@ static void do_oemit_list(dbref player, char *list, const char *message, int fla
 		}
 	}
 
-	notify_except_list(loc, player, except, count, flags, message);
+	if (format)
+	{
+		message_send_inside(format, player, loc, except, count);
+	}
+	else
+	{
+		notify_except_list(loc, player, except, count, flags, message);
+	}
+
 	XFREE(except);
 }
 
@@ -1173,13 +1230,13 @@ void do_pemit(dbref player, dbref cause, int key, char *recipient, char *message
 
 	if ((key & PEMIT_LIST) && (key & PEMIT_ACTION) == PEMIT_OEMIT)
 	{
-		do_oemit_list(player, recipient, message, ((key & PEMIT_SPEECH) ? MSG_SPEECH : 0) | ((key & PEMIT_MOVE) ? MSG_MOVE : 0));
+		do_oemit_list(player, recipient, message, ((key & PEMIT_SPEECH) ? MSG_SPEECH : 0) | ((key & PEMIT_MOVE) ? MSG_MOVE : 0), NULL);
 		return;
 	}
 
 	if (key & PEMIT_LIST)
 	{
-		do_pemit_list(player, recipient, message, do_contents);
+		do_pemit_list(player, recipient, message, do_contents, NULL);
 		return;
 	}
 

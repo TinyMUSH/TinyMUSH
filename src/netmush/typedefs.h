@@ -664,6 +664,8 @@ struct descriptor_data;
  *
  * None of these functions may free the session: use session_close().
  */
+typedef struct message MESSAGE; /*!< What \@message sends: see cmd_message.c */
+
 typedef struct session_handler
 {
     const char *name;                                                             /*!< For the logs, and for WHO: 6 characters at most */
