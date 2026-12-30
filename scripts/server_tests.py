@@ -11272,24 +11272,21 @@ def test_api(new_server, checks):
     checks.check("error in the log", "must end with .sock" in read_file(os.path.join(wrong.dir, "output.log")))
     wrong.stop()
 
-    # The names of before, for the configurations that have them
-    old = new_server("old", start=False)
-    write_file(old.config, read_file(old.config) + "\nmodule api\nmodule agent\napi_socket old.sock\napi_max_sessions 1\n")
-    old.start()
-    old_path, log = os.path.join(old.dir, "old.sock"), read_file(os.path.join(old.dir, "output.log"))
-    checks.check("socket of module api", stat.S_ISSOCK(os.stat(old_path).st_mode) and not os.path.exists(os.path.join(old.dir, "netmush.sock")))
-    checks.check("the log gives the new name", "is now called agent" in log, log[-600:])
+    # The limit of the sessions
+    full = new_server("full", start=False)
+    write_file(full.config, read_file(full.config) + "\nmodule agent\nagent_socket full.sock\nagent_max_sessions 1\n")
+    full.start()
+    full_path = os.path.join(full.dir, "full.sock")
 
-    with TinyMUSH(old_path, TIMEOUT) as first:
+    with TinyMUSH(full_path, TIMEOUT) as first:
         first.login("#1", GOD_PASSWORD)
-        checks.check("both names, one module", str(first.command("@version")).count("Module agent") == 1)
 
         try:
-            checks.check("limit with its old name", not TinyMUSH(old_path, TIMEOUT))
+            checks.check("agent_max_sessions", not TinyMUSH(full_path, TIMEOUT))
         except (ApiError, OSError) as error:
-            checks.check("limit with its old name", "full" in str(error), repr(error))
+            checks.check("agent_max_sessions", "full" in str(error), repr(error))
 
-    old.stop()
+    full.stop()
 
     god_api, joe = TinyMUSH(path, TIMEOUT), TinyMUSH(path, TIMEOUT)
     checks.check("hello", joe.hello["protocol"] == 1 and joe.hello["game"], str(joe.hello))

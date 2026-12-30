@@ -65,13 +65,6 @@ CF_Result cf_module(int *vp, char *modname, long extra, dbref player, char *cmd)
 		name = "sql";
 	}
 
-	/* Its name before v4.0.0.1328. The API is now the one of the network */
-	if (strcmp(name, "api") == 0)
-	{
-		log_write(LOG_ALWAYS, "CNF", "MOD", "The module api is now called agent: write 'module agent' in the configuration");
-		name = "agent";
-	}
-
 	for (iter = mushstate.modules_list; iter != NULL; iter = iter->next)
 	{
 		if (strcmp(iter->modname, name) == 0)
