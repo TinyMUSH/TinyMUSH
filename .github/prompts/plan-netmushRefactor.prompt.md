@@ -1,6 +1,6 @@
 # Plan of the work on TinyMUSH
 
-Updated on December 30, 2026, after v4.0.0.1501.
+Updated on December 30, 2026, after v4.0.0.1504.
 
 What is done, what remains, and why each choice was made. The first steps were the refactoring of `src/netmush`, hence the name of this page.
 
@@ -868,7 +868,7 @@ A second comparison with PennMUSH (commit `8b6305b`), of all its functions and c
 - **A. Control and tools for softcode.** `@retry`, `testlock()`, `lockfilter()`, `scan()`, `lpids()`, `pidinfo()`: **done**, with the test `softcodecontrol`. `@hook/override` and `@hook/extend` are the largest part, and wait until the end.
 - **B. Lists and regular expressions.** `ldelete()` with several positions, `reswitch()`, `reglmatch()`, `reglattrp()`, `isregexp()`, `cond()`, `setsymdiff()`, `randextract()`, `namegrab()`, `vmin()`, `vmax()`, and their variants: **done**, with the test `listsregexps`. `reglattr()` was already there. `lsymdiff()` is ours: `setsymdiff()` with a sort type, as `ldiff()`.
 - **C. Text and time.** `timestring()`, `stringsecs()`, `timecalc()`, `secscalc()`, `ordinal()`, `fraction()`, `colors()`, `decompose()`, `brackets()`: **done**, with the test `texttime`.
-- **E. Other names** for what already exists: `urlencode()`, `urldecode()`, `@ifelse`, `semipose`...
+- **E. Other names** for what already exists: `randword()`, `playermem()`, `soundslike()`, `trimtiny()`, `urlencode()`, `urldecode()`, `semipose`, `@atrchown`, the switches `/inline`, `/preserve` and `/silent`, some flags: **done**, with the test `pennnames`. `@if` and `@ifelse` are not other names: there is no such command here, `@switch` and `@assert` do it.
 - **D. Scenes and players.** `@message` with `@pageformat` and `@chatformat`; `follow`, `unfollow`, `dismiss`, `desert`; `@grep`, `@whereis`.
 
 Rules of this step:
@@ -880,6 +880,8 @@ Rules of this step:
 - **`$1` of `reswitch()` is a token of the evaluator**, as `#$`: the text of a player is never evaluated again. It only exists in the text of this `reswitch()`, not in the attributes that it calls (`REGEXP_TOKENS`). `set_regexp_tokens()` changes the table of the special characters, so that the other texts are as fast as before.
 - **`reglmatchall()` puts spaces between the positions**, as our `matchall()`. PennMUSH uses the delimiter of the list.
 - **`timecalc()` does not need SQLite**, which PennMUSH uses: it is in a program apart here. Its dates and modifiers were compared with SQLite.
+- **`/inline` is `/now` where the meaning is the same.** In PennMUSH the commands share the registers of the caller, and `@break` stops the caller too: `@dolist/inline` is `/now/break`, and `@trigger/inline` does not save the registers (`TRIG_INLINE`). `/nobreak`, `/localize`, `/clearregs` and `/inplace` are not there.
+- **Not an other name when the meaning differs**: `@squota` takes `+` and `-` in PennMUSH, and `isint()`, `ucstr2()`, `nand()` have no equal here.
 - **Same name, other meaning: ours stay**, because they follow TinyMUSH 3 or TinyMUX: `linsert()`, `lreplace()`, `trim()`, `squish()`, `inc()`, `dec()`, `unique()`, `hmac()`. A table for those who come from PennMUSH will tell the differences.
 
 Not to take: `@respond`, `@sitelock` and `@config`, which we have in another form; `checkpass()` and `pcreate()`, for security; `buy`, `@suggest`, `accent()`, `ns...()`, `@recycle`.

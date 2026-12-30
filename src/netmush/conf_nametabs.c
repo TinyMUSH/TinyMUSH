@@ -37,14 +37,17 @@ static NAMETAB attrib_sw[] = {
 static NAMETAB boot_sw[] = {
     {(char *)"port", 1, CA_WIZARD, BOOT_PORT | SW_MULTIPLE},
     {(char *)"quiet", 1, CA_WIZARD, BOOT_QUIET | SW_MULTIPLE},
+    {(char *)"silent", 1, CA_WIZARD, BOOT_QUIET | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
 static NAMETAB chown_sw[] = {
     {(char *)"nostrip", 1, CA_WIZARD, CHOWN_NOSTRIP},
+    {(char *)"preserve", 1, CA_WIZARD, CHOWN_NOSTRIP},
     {NULL, 0, 0, 0}};
 
 static NAMETAB chzone_sw[] = {
     {(char *)"nostrip", 1, CA_WIZARD, CHZONE_NOSTRIP},
+    {(char *)"preserve", 1, CA_WIZARD, CHZONE_NOSTRIP},
     {NULL, 0, 0, 0}};
 
 static NAMETAB clone_sw[] = {
@@ -83,6 +86,7 @@ static NAMETAB dolist_sw[] = {
     {(char *)"space", 1, CA_PUBLIC, DOLIST_SPACE},
     {(char *)"notify", 1, CA_PUBLIC, DOLIST_NOTIFY | SW_MULTIPLE},
     {(char *)"now", 1, CA_PUBLIC, DOLIST_NOW | SW_MULTIPLE},
+    {(char *)"inline", 1, CA_PUBLIC, DOLIST_NOW | DOLIST_BREAK | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
 static NAMETAB drop_sw[] = {
@@ -145,6 +149,7 @@ static NAMETAB floaters_sw[] = {
 
 static NAMETAB force_sw[] = {
     {(char *)"now", 1, CA_PUBLIC, FRC_NOW | SW_MULTIPLE},
+    {(char *)"inline", 1, CA_PUBLIC, FRC_NOW | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
 static NAMETAB fpose_sw[] = {
@@ -173,6 +178,7 @@ static NAMETAB get_sw[] = {
 
 static NAMETAB give_sw[] = {
     {(char *)"quiet", 1, CA_WIZARD, GIVE_QUIET},
+    {(char *)"silent", 1, CA_WIZARD, GIVE_QUIET},
     {NULL, 0, 0, 0}};
 
 static NAMETAB goto_sw[] = {
@@ -358,6 +364,7 @@ static NAMETAB switch_sw[] = {
     {(char *)"default", 1, CA_PUBLIC, SWITCH_DEFAULT},
     {(char *)"first", 1, CA_PUBLIC, SWITCH_ONE},
     {(char *)"now", 1, CA_PUBLIC, SWITCH_NOW | SW_MULTIPLE},
+    {(char *)"inline", 1, CA_PUBLIC, SWITCH_NOW | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
 static NAMETAB teleport_sw[] = {
@@ -380,6 +387,7 @@ static NAMETAB trig_sw[] = {
     {(char *)"quiet", 1, CA_PUBLIC, TRIG_QUIET},
     {(char *)"notify", 1, CA_PUBLIC, TRIG_NOTIFY | SW_MULTIPLE},
     {(char *)"now", 1, CA_PUBLIC, TRIG_NOW | SW_MULTIPLE},
+    {(char *)"inline", 1, CA_PUBLIC, TRIG_NOW | TRIG_INLINE | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
 static NAMETAB verb_sw[] = {

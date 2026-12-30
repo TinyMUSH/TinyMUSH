@@ -331,7 +331,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   more than once, then all connections to that player are severed.
  
   The following switches are available:
-    /quiet - Don't give the booted player any special notice.
+    /quiet - Don't give the booted player any special notice. /silent is
+             another name.
     /port  - Disconnects only a specific port (port numbers may be obtained
              from the SESSION command).  In this case <player> must be a
              number.
@@ -351,6 +352,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   powers stripped from them. The /nostrip flag, when used by God,
   preserves all special flags and powers; if used by anyone else, it
   preserves everything except for the WIZARD flag, and powers.
+  /preserve is another name of /nostrip.
  
   See also: @chown, stripped_flags.
  
