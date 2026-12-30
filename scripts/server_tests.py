@@ -291,7 +291,7 @@ class Server:
             self.process.kill()
             self.process.wait()
 
-        # After a crash, the server starts again by itself in the background.
+        # After a crash or a @restart, the server goes on in the background, with another number.
         try:
             with open(os.path.join(self.dir, "netmush.pid"), encoding="ascii") as f:
                 pid = int(f.read())
@@ -300,6 +300,7 @@ class Server:
 
             if self.dir in command.stdout:
                 os.kill(pid, signal.SIGKILL)
+                wait_for(lambda: not is_running(pid), 5)  # Otherwise the next one can still see it, and refuse to start
         except (OSError, ValueError):
             pass
 
