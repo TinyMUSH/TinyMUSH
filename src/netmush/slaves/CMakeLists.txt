@@ -59,7 +59,7 @@ if(USE_TLS AND OPENSSL_FOUND)
     set(CLIENT_HEADER ${CMAKE_CURRENT_BINARY_DIR}/api_client.h)
     add_custom_command(OUTPUT ${CLIENT_HEADER}
         COMMAND ${CMAKE_COMMAND} -DOUTPUT=${CLIENT_HEADER} -DDIRECTORY=${CLIENT_DIRECTORY} -P ${CMAKE_CURRENT_SOURCE_DIR}/client.cmake
-        DEPENDS client.cmake ${CLIENT_DIRECTORY}/index.html ${CLIENT_DIRECTORY}/client.css ${CLIENT_DIRECTORY}/client.js ${CLIENT_DIRECTORY}/panels.js ${CLIENT_DIRECTORY}/messages.js
+        DEPENDS client.cmake ${CLIENT_DIRECTORY}/index.html ${CLIENT_DIRECTORY}/client.css ${CLIENT_DIRECTORY}/client.js ${CLIENT_DIRECTORY}/panels.js ${CLIENT_DIRECTORY}/messages.js ${CLIENT_DIRECTORY}/sounds.js
         VERBATIM)
     add_executable(netmush-api ${CONNECTION_SOURCES} api.c ${CLIENT_HEADER} tls.c tls.h)
     target_include_directories(netmush-api PRIVATE ${UTF8PROC_INCLUDE_DIR} ${CMAKE_CURRENT_BINARY_DIR})

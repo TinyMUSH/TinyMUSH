@@ -17,7 +17,7 @@
 
   /* ---- Settings: only on this computer ---- */
 
-  const settings = {size: 15, theme: "dark", echo: true, reader: false, links: true, panels: true, panelsNarrow: false};
+  const settings = {size: 15, theme: "dark", echo: true, reader: false, links: true, panels: true, panelsNarrow: false, sound: false, volume: 50, captions: false};
 
   try {
     const kept = JSON.parse(localStorage.getItem("tinymush") || "{}");
@@ -39,6 +39,10 @@
     $("echo").checked = settings.echo;
     $("reader").checked = settings.reader;
     $("links").checked = settings.links;
+    $("volume").value = settings.volume;
+    $("captions").checked = settings.captions;
+    $("sound").setAttribute("aria-pressed", settings.sound);
+    $("sound").textContent = settings.sound ? "Sound on" : "Sound off";
     describe();
   }
 
@@ -56,8 +60,11 @@
     settings.echo = $("echo").checked;
     settings.reader = $("reader").checked;
     settings.links = $("links").checked;
+    settings.volume = Number($("volume").value);
+    settings.captions = $("captions").checked;
     keepSettings();
     applySettings();
+    sounds.apply();
   }
 
   /* ---- Text of the game, with its colors ---- */
@@ -397,6 +404,7 @@
     } else if (message.event === "data") {
       panels.receive(message.name, message.value);
       messages.receive(message.name, message.value);
+      sounds.receive(message.name, message.value);
     } else if (message.event === "closed") {
       reason = message.reason;
     }
@@ -477,6 +485,17 @@
     showPanels();
   });
 
+  /* ---- Sounds: the button comes with the first one of the game ---- */
+
+  const sounds = createSounds(settings, (caption) => addLine(`[${caption}]`, "notice"), () => { $("sound").hidden = false; });
+
+  $("sound").addEventListener("click", () => {
+    settings.sound = !settings.sound;
+    keepSettings();
+    applySettings();
+    sounds.apply();
+  });
+
   const panels = createPanels($("game-panels"), typeFor, (count) => {
     panelCount = count;
     showPanels();
@@ -493,7 +512,7 @@
 
   /* What this client knows. The game receives it after the login, and then sends its panels */
   function introduce() {
-    request("data", {name: "Core.Supports.Set", value: ["Panel 1"]});
+    request("data", {name: "Core.Supports.Set", value: ["Panel 1", "Client.Media 1"]});
   }
 
   /* ---- Size of the screen ---- */
@@ -562,6 +581,7 @@
     player = null;
     panels.clear();
     messages.clear();
+    sounds.clear();
     typing.hidden = true;
     login.hidden = false;
     goToEnd();

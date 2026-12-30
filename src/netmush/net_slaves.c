@@ -728,6 +728,22 @@ static char *proxy_setting(void)
 	return XSTRDUP(mushconf.api_proxy, "setting");
 }
 
+/** @brief Full path of the directory of the sounds, or an empty value if there is none */
+static char *sounds_setting(void)
+{
+	char *path = *mushconf.api_sounds ? realpath(mushconf.api_sounds, NULL) : NULL;
+
+	if (*mushconf.api_sounds && !path)
+	{
+		log_write(LOG_ALWAYS, "NET", "PROG", "Cannot use api_sounds '%s': %s", mushconf.api_sounds, strerror(errno));
+	}
+
+	char *setting = XSTRDUP(path ? path : "", "setting");
+
+	free(path);
+	return setting;
+}
+
 /** @brief What the slaves can ask. To give them a new setting, add a line here and its name in messages.h */
 static const struct
 {
@@ -741,6 +757,7 @@ static const struct
 	{VALUE_CERTIFICATE, 1U << TLS_SLAVE | 1U << API_SLAVE, true, certificate_setting},
 	{VALUE_ENCRYPTED, 1U << API_SLAVE, false, encrypted_setting},
 	{VALUE_PROXY, 1U << API_SLAVE, true, proxy_setting},
+	{VALUE_SOUNDS, 1U << API_SLAVE, true, sounds_setting},
 	{VALUE_STATUS, 1U << TELNET_SLAVE | 1U << TLS_SLAVE, false, describe_game},
 };
 

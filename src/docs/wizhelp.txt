@@ -1474,7 +1474,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 
 & PARAM MISCELLANEOUS
   api_operations                          api_port
-  api_proxy
+  api_proxy                               api_sounds
   backup_compress                         backup_extension
   backup_extract                          backup_util
   concentrator_port                       dbref_flag_sep
@@ -1627,6 +1627,18 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   The game then takes the address of each client in the header X-Forwarded-For
   that this server adds. It ignores this header from any other address. Without
   this parameter, all these clients have the address of the web server.
+ 
+  This parameter can only be set in the configuration file.
+ 
+  See also: api_port.
+ 
+& api_sounds
+  Config parameter: api_sounds <directory>
+ 
+  Specifies the directory of the sounds that the web client can play. Anybody
+  can download the files whose name ends with .mp3, .ogg, .opus, .wav, .m4a or
+  .flac, also in the directories inside of it. Without this parameter, there is
+  none. The softcode chooses the sounds: see 'help SOUNDS'.
  
   This parameter can only be set in the configuration file.
  

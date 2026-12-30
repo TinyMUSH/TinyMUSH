@@ -820,6 +820,7 @@ CONF conftable[] = {
     {(char *)"api_operations", cf_bool, CA_GOD, CA_PUBLIC, &mushconf.api_operations, (long)"The API of the network has eval, get, set and examine"},
     {(char *)"api_port", cf_int, CA_STATIC, CA_PUBLIC, &mushconf.api_port, 0},
     {(char *)"api_proxy", cf_string, CA_STATIC, CA_GOD, (int *)&mushconf.api_proxy, MBUF_SIZE},
+    {(char *)"api_sounds", cf_string, CA_STATIC, CA_GOD, (int *)&mushconf.api_sounds, MBUF_SIZE},
     {(char *)"ansi_colors", cf_bool, CA_GOD, CA_PUBLIC, &mushconf.ansi_colors, (long)"ANSI color codes enabled"},
     {(char *)"attr_access", cf_attr_access, CA_GOD, CA_DISABLED, NULL, (long)attraccess_nametab},
     {(char *)"attr_alias", cf_alias, CA_GOD, CA_DISABLED, (int *)&mushstate.attr_name_htab, (long)"Attribute"},

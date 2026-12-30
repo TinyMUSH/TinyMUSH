@@ -5,7 +5,7 @@
  * @version 4.0
  *
  * The game starts these slaves, see messages.h. They know nothing of the game: they carry lines
- * and texts. They read and write no file, and stop when the game stops.
+ * and texts. They read and write no file, except the sounds of api.c, and stop when the game stops.
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
@@ -596,7 +596,17 @@ void end_client(CLIENT *c)
 	close_game(c);
 	c->opening = false;
 	c->client_ended = true;
-	c->deadline = clock_now() + START_TIME;
+	give_time(c);
+}
+
+/** @brief A client that is not in the game, or not any more, has this time to go on */
+void give_time(CLIENT *c)
+{
+	/* stop() already gave the last moment */
+	if (!stopping)
+	{
+		c->deadline = clock_now() + START_TIME;
+	}
 }
 
 /** @brief Tell if there are too many clients that the game does not know, or too many from this address */

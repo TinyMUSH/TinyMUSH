@@ -30,6 +30,7 @@ The address is then `wss://your.game.address:6224` for programs, and `https://yo
 |---|---|---|
 | `api_port` | `0` | Port, or 0 for no public API |
 | `api_operations` | `yes` | Accept `eval`, `get`, `set` and `examine`. With `no`, a client only has the commands of the game, `who`, and the operations of the [mail and the bulletin board](#mail-and-bulletin-board) |
+| `api_sounds` | | Directory of the sounds of the web client: see [Sounds](SOUNDS.md) |
 | `api_proxy` | | Address of the web server in front of the API: see below |
 
 **Without `tls_certificate`**, nothing is encrypted, so the port only accepts the programs of the same computer, at `ws://127.0.0.1:6224`.
@@ -44,11 +45,12 @@ The public API gives a web page with which the players use the game, without ins
 - a history of the commands with the arrows Up and Down, and Shift+Enter for a new line. The commands that hold a password are not kept;
 - the mail and the bulletin board beside the text, when the modules `mail` and `bbs` are loaded: read, write, answer and delete, with the number of unread messages. There is nothing to install in the game;
 - panels beside the text, when the softcode of the game sends some: gauges, timers, lists, buttons, a map. See [Panels](PANELS.md);
+- sounds and music, when the softcode sends some and the player turns them on. See [Sounds](SOUNDS.md);
 - the size of the text, a dark or a light page, and a setting for the screen readers, all kept in the browser.
 
 As with Telnet, a character sees colors only with its flags: `@set me=ansi`, then `color256` or `color24bit`.
 
-The page is a part of `netmush-api`, which reads no file. It loads nothing from other sites, and the browser refuses any other script. Its source is in `src/netmush/slaves/client/`: build and install the game again after a change.
+The page is a part of `netmush-api`, which only reads the sounds of `api_sounds`. It loads nothing from other sites, and the browser refuses any other script. Its source is in `src/netmush/slaves/client/`: build and install the game again after a change.
 
 ### Behind a Web Server
 

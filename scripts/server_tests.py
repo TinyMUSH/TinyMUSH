@@ -96,6 +96,7 @@ Tests:
     program      @program and @quitprogram
     restartcommands  lines typed before a restart that did not run yet
     moduleoperations  the operations of the API of the modules mail and bbs
+    websounds    the sounds of the web client: which files, slow clients
     api          the agent module and its Python client, hostile requests
     requests     operations of the agent module on attributes, objects and players
     networkrequests  the same through the public API
@@ -4689,7 +4690,7 @@ def test_public_api(new_server, checks):
     # The files of the page come whole, and nothing else can run in it
     sources = os.path.join(SCRIPTS, "..", "src", "netmush", "slaves", "client")
 
-    for name, path, kind in (("index.html", "/", "text/html"), ("client.css", "/client.css", "text/css"), ("client.js", "/client.js", "text/javascript"), ("panels.js", "/panels.js", "text/javascript"), ("messages.js", "/messages.js", "text/javascript")):
+    for name, path, kind in (("index.html", "/", "text/html"), ("client.css", "/client.css", "text/css"), ("client.js", "/client.js", "text/javascript"), ("panels.js", "/panels.js", "text/javascript"), ("messages.js", "/messages.js", "text/javascript"), ("sounds.js", "/sounds.js", "text/javascript")):
         with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=TIMEOUT) as answer:
             policy = answer.headers["Content-Security-Policy"]
             checks.check(name, answer.read().decode("latin-1") == read_file(os.path.join(sources, name)) and answer.headers.get_content_type() == kind and
@@ -6836,6 +6837,143 @@ def test_utf8_input(new_server, checks):
     with open(damaged, "wb") as f:
         f.write(text.replace(b"charset utf-8 ", b"charset koi8-r"))
     checks.check("unknown character set: refused", other.refuses_to_start(["--load-flatfile", damaged]))
+
+
+def test_web_sounds(new_server, checks):
+    """The sounds of the web client: only the audio files of api_sounds, whole, also for a slow client."""
+    server = new_server("main", start=False)
+
+    if not os.path.exists(os.path.join(server.dir, "netmush-api")):
+        checks.check("skipped: no netmush-api", True)
+        return
+
+    port = server.port + API_PORT
+    base = read_file(server.config) + f"\ncommand_quota_max 100000\nretry_limit 3\napi_port {port}\n"
+    root = os.path.join(server.dir, "media")
+    large = os.urandom(3000000)
+    write_file(server.config, base)
+    os.makedirs(os.path.join(root, "rain", "night"))
+    os.makedirs(os.path.join(root, "directory.mp3"))
+    os.makedirs(os.path.join(root, ".git"))
+
+    for name, content in (("bell.mp3", b"bell"), ("large.wav", large), ("rain/night/Soft_1.OGG", b"rain"), ("empty.mp3", b""), ("notes.txt", b"x"), ("noend", b"x"), (".hidden.mp3", b"x"), (".git/a.mp3", b"x"), ("..mp3", b"x")):
+        with open(os.path.join(root, name), "wb") as file:
+            file.write(content)
+
+    with open(os.path.join(root, "huge.wav"), "wb") as file:
+        file.truncate(16777217)
+
+    with open(os.path.join(server.dir, "secret.mp3"), "wb") as file:
+        file.write(b"secret")
+
+    os.symlink("../secret.mp3", os.path.join(root, "link.mp3"))
+    os.symlink("..", os.path.join(root, "up"))
+    os.mkfifo(os.path.join(root, "pipe.mp3"))
+
+    def get(path):
+        """Status, type and content"""
+        with socket.create_connection(("127.0.0.1", port), TIMEOUT) as sock:
+            sock.sendall(b"GET " + path.encode() + b" HTTP/1.1\r\nHost: x\r\n\r\n")
+            data = b""
+
+            while part := sock.recv(65536):
+                data += part
+
+        head, _, content = data.partition(b"\r\n\r\n")
+        kind = re.search(rb"Content-Type: (.*)", head)
+        return int(head.split()[1]), kind and kind.group(1).decode().strip(), content
+
+    server.start()
+    wizard = god(server)
+    wait_for(lambda: "running" in wizard.run("think slaves(api,state)"))
+    checks.check("none without api_sounds", get("/sounds/bell.mp3")[0] == 404 and get("/")[0] == 200)
+    write_file(server.config, base + "api_sounds media\n")
+    wizard.send("@restart")
+    wizard.read_until(b"Restart finished.")
+    checks.check("a restart gives the directory", wait_for(lambda: get("/sounds/bell.mp3") == (200, "audio/mpeg", b"bell")), str(get("/sounds/bell.mp3")))
+    checks.check("in a directory, behind a web server", get("/a/game/sounds/rain/night/Soft_1.OGG?x=1") == (200, "audio/ogg", b"rain"))
+    checks.check("a large one", get("/sounds/large.wav") == (200, "audio/wav", large))
+
+    for path in ("", "none.mp3", "notes.txt", "noend", "empty.mp3", "huge.wav", "pipe.mp3", "link.mp3", "up/secret.mp3", "../secret.mp3", "rain/../bell.mp3", "rain/../../secret.mp3", "%2e%2e/secret.mp3", "/bell.mp3", "rain//night/Soft_1.OGG",
+                 "/etc/passwd", ".hidden.mp3", ".git/a.mp3", "..mp3", "directory.mp3", "directory.mp3/", "bell.mp3/", "bell.mp3/x.mp3", "rain", "rain/", "rain/night", "./bell.mp3", "bell.mp3\\", "bell.mp3;", "a" * 125 + ".mp3", "a/" * 60 + "a.mp3", "a/" * 200 + "a.mp3"):
+        found = get("/sounds/" + path)
+        checks.check(f"refused: {path[:40]}", found[0] == 404 and b"secret" not in found[2], str(found)[:200])
+
+    # The clients that wait only keep a part of the file in memory, and do not stop the others
+    pid = slave_process(server, "netmush-api")
+    before = resident_memory(pid)
+    slow = [socket.create_connection(("127.0.0.1", port), TIMEOUT) for _ in range(15)]
+
+    for sock in slow:
+        sock.sendall(b"GET /sounds/large.wav HTTP/1.1\r\nHost: x\r\n\r\n")
+
+    checks.check("the others are served", all(get("/sounds/bell.mp3")[0] == 200 for _ in range(20)))
+    after = resident_memory(pid)
+    checks.check("memory", (after - before) * 1024 < 15 * 3000000 // 2 or "libasan" in read_file(f"/proc/{pid}/maps"), f"{before} {after}")  # AddressSanitizer keeps what is released
+    data, end = b"", time.time() + 12
+
+    while part := slow[0].recv(300000):  # Longer than the time of a client that does nothing
+        data += part
+        time.sleep(0.9 if time.time() < end else 0)
+
+    checks.check("a slow client has everything", data.endswith(large[-1000:]) and len(data) > len(large), str(len(data)))
+    checks.check("those who read nothing are closed", wait_for(lambda: len(os.listdir(f"/proc/{pid}/fd")) < 15 if os.path.isdir(f"/proc/{pid}/fd") else True))
+
+    for sock in slow:
+        sock.close()
+
+    # The examples of docs/SOUNDS.md, as they are written
+    blocks = re.findall(r"```mush\n(.*?)```", read_file(os.path.join(SCRIPTS, "..", "docs", "SOUNDS.md")), re.S)
+
+    for line in ("@dig Attic", "@admin master_room=[search(rooms=Attic)]", "@dig Hall", "@open Hall;hall;h=[search(rooms=Hall)]", "@dig Cellar", "@tel me=[search(rooms=Hall)]", "@open Cellar;c=[search(rooms=Cellar)]", *blocks[2].splitlines(),
+                 "@tel me=[search(rooms=Cellar)]", *blocks[2].splitlines(), "@open Out;out=#0", "@tel me=#0", *blocks[0].splitlines(), "@pcreate Joe=Same12-pass", *blocks[1].splitlines()):
+        wizard.run(line)
+
+    joe = TinyMUSH(f"ws://127.0.0.1:{port}", TIMEOUT)
+    joe.request("client", data=True)
+    joe.login("Joe", "Same12-pass")
+    media = lambda: [(event["name"], event["value"]) for event in joe.events(1) if event["event"] == "data" and event["name"].startswith("Client.")]
+    stop, play = ("Client.Media.Stop", {"key": "place"}), ("Client.Media.Play", {"name": "weather/rain.mp3", "type": "music", "loops": -1, "key": "place", "volume": 30})
+    joe.request("data", name="Core.Supports.Set", value=["Client.Media 1"])
+    checks.check("after the login, a room without music", media() == [stop])
+    joe.command("ring bell")
+    found = media()
+    checks.check("the bell", found == [("Client.Media.Play", {"name": "bell.mp3", "caption": "A bell"})], str(found))
+
+    for command, wanted in (("hall", play), ("cellar", play), ("out", stop)):
+        joe.command(command)
+        found = media()
+        checks.check(f"music of the place: {command}", found == [wanted], str(found))
+
+    joe.close()
+    write_file(server.config, base + "api_sounds none\n")
+    wizard.send("@restart")
+    wizard.read_until(b"Restart finished.")
+    checks.check("a directory that does not exist", wait_for(lambda: get("/sounds/bell.mp3")[0] == 404) and "Cannot use api_sounds" in all_logs(server))
+    wizard.close()
+
+    # The same with TLS
+    if shutil.which("openssl"):
+        server = new_server("tls", start=False)
+        port = server.port + API_PORT
+        shutil.copytree(root, os.path.join(server.dir, "media"), symlinks=True, ignore=shutil.ignore_patterns("pipe.mp3", "huge.wav"))
+        files = os.path.join(server.dir, "certificates")
+        make_certificates(files, ["first.example"])
+        write_file(server.config, read_file(server.config) + f"\napi_port {port}\napi_sounds media\ntls_certificate {files}/first.example.crt\ntls_key {files}/first.example.key\n")
+        server.start()
+        context = ssl._create_unverified_context()
+
+        def fetch():
+            with urllib.request.urlopen(f"https://127.0.0.1:{port}/sounds/large.wav", timeout=TIMEOUT, context=context) as answer:
+                return answer.read()
+
+        def works():
+            try:
+                return fetch() == large
+            except OSError:
+                return False
+
+        checks.check("with TLS", wait_for(works))
 
 
 def test_utf8_api(new_server, checks):
@@ -16254,6 +16392,7 @@ TESTS = {
     "playerclient": test_player_client,
     "links": test_links,
     "panels": test_panels,
+    "websounds": test_web_sounds,
     "moduleoperations": test_module_operations,
     "clickable": test_clickable,
     "pueblolinks": test_pueblo_links,

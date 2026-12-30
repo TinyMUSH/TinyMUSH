@@ -77,6 +77,7 @@ In the game, `help` describes the commands and functions, and `wizhelp` those of
 | [docs/FAQ.md](docs/FAQ.md) | Lost password, log files, guests, marker flags and other questions |
 | [docs/API.md](docs/API.md) | The web client, and the API for programs and web pages |
 | [docs/PANELS.md](docs/PANELS.md) | The panels of the web client: gauges, buttons, map |
+| [docs/SOUNDS.md](docs/SOUNDS.md) | The sounds and the music of the web client |
 | [docs/CONVERTING.md](docs/CONVERTING.md) | Conversion of a TinyMUX or TinyMUSH 2.2 database |
 | [docker/README.md](docker/README.md) | The game in a container |
 | [SECURITY.md](SECURITY.md) | How to protect a game, and to report a vulnerability |

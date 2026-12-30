@@ -65,7 +65,7 @@ input:not([type="checkbox"], [type="range"]), select, textarea { width: 100%; pa
   #middle { flex-direction: column-reverse; }
   #reading { min-height: 0; }
   header { gap: .5rem; }
-  header button { padding: .3rem .6rem; }
+  header button { padding: .3rem .5rem; white-space: nowrap; }
   #panels { width: auto; max-height: 45%; border-left: 0; border-bottom: 1px solid var(--line); }
 }
 .panel + .panel { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--line); }

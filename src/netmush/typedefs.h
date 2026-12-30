@@ -999,6 +999,7 @@ typedef struct confdata
     char *tls_certificate;     /*!< file with the certificate for TLS */
     char *tls_key;             /*!< file with its key, or an empty name if it is in the same file */
     int api_port;              /*!< port for the public API, 0 if there is none */
+    char *api_sounds;          /*!< directory of the sounds that the web client can play, or an empty name */
     char *api_proxy;           /*!< address of a web server that gives the ones of its clients to the API, or an empty name */
     int api_operations;        /*!< the API of the network has the operations of the softcode */
     int ssh_port;              /*!< port for SSH, 0 if there is none */

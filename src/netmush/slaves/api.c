@@ -5,7 +5,7 @@
  * @version 4.0
  *
  * It also gives a web page, which is a client for the players: see the directory client. This page is in
- * the program, which reads no file.
+ * the program. The only files that it reads are the sounds of this page, in the directory api_sounds.
  *
  * It carries JSON texts between a client and net_api.c, and does not read them: one message of
  * WebSocket is one line for the game. See docs/API.md. The protocols are those of RFC 9112 (HTTP) and
@@ -24,6 +24,7 @@
 
 #include <arpa/inet.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <openssl/evp.h>
 #include <stdint.h>
@@ -32,11 +33,16 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #define MAX_REQUEST 8192	   /*!< Longest request of HTTP, with its headers */
 #define MAX_TEXT 65536		   /*!< Longest message of a client: the longest request of the game */
 #define MAX_CONTROL 125		   /*!< Longest ping, pong or close: a rule of the protocol */
 #define MAX_PONGS 4096		   /*!< No more answers to pings when these bytes wait for a client */
+#define MAX_SOUND 16777216	   /*!< Largest file of a sound */
+#define MAX_SOUND_NAME 128	   /*!< Longest name of a sound, with its directories */
+#define SOUND_PART 65536	   /*!< Bytes of a sound that wait for a client: the next ones stay in the file */
 #define HANDSHAKE_KEY 24	   /*!< Length of the key of a client: 16 bytes in base64 */
 #define HANDSHAKE_SHA 20	   /*!< Size of a SHA-1 */
 #define HANDSHAKE_ID "258EAFA5-E914-47DA-95CA-C5AB0DC85B11" /*!< From RFC 6455 */
@@ -87,10 +93,13 @@ typedef struct
 	char *text;				  /*!< This message, or NULL */
 	size_t text_size;
 	size_t text_room;
+	int sound;				  /*!< File that goes to this client, if sound_left is not 0 */
+	size_t sound_left;		  /*!< Bytes to read in it */
 } STATE;
 
 static bool encryption_known = false, encrypted = false, certificate_seen = false, proxy_known = false;
 static bool has_proxy = false;
+static int sounds = -1;		  /*!< Directory of the sounds, or -1 */
 static struct in6_addr proxy; /*!< Web server that gives the address of its clients */
 
 /* ---------------------------------------------------------------------------
@@ -363,24 +372,30 @@ static void read_frames(CLIENT *c, STATE *s, const char *data, size_t size)
  * Request of HTTP that starts the connection
  */
 
-/** @brief Answer a request, and close the connection */
-static void answer_with(CLIENT *c, const char *status, const char *type, const char *headers, const char *content, size_t size)
+/** @brief Send the start of an answer, and accept nothing more from this client */
+static void start_answer(CLIENT *c, const char *status, const char *type, const char *headers, size_t size)
 {
 	char start[1024];
 	int length = snprintf(start, sizeof(start),
-						  "HTTP/1.1 %s\r\nContent-Type: %s; charset=utf-8\r\nContent-Length: %zu\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n%s\r\n", status, type, size,
+						  "HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n%s\r\n", status, type, size,
 						  headers);
 
 	send_client(c, start, (size_t)length);
-	send_client(c, content, size);
 	((STATE *)c->state)->ended = true;
 	end_client(c);
+}
+
+/** @brief Answer a request, and close the connection */
+static void answer_with(CLIENT *c, const char *status, const char *type, const char *headers, const char *content, size_t size)
+{
+	start_answer(c, status, type, headers, size);
+	send_client(c, content, size);
 }
 
 /** @brief Refuse a request */
 static void refuse(CLIENT *c, const char *status, const char *headers, const char *text)
 {
-	answer_with(c, status, "text/plain", headers, text, strlen(text));
+	answer_with(c, status, "text/plain; charset=utf-8", headers, text, strlen(text));
 }
 
 /** Only what this program gives can run in the page, and only this program gets what it sends. No other site can show it in a frame */
@@ -388,6 +403,131 @@ static void refuse(CLIENT *c, const char *status, const char *headers, const cha
 	"Cache-Control: no-cache\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\n"                                                                    \
 	"Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; " \
 	"frame-ancestors 'none'\r\n"
+
+/** @brief Type of a sound, from the end of its name. NULL if it is not a sound */
+static const char *sound_type(const char *name)
+{
+	static const struct
+	{
+		const char *end;
+		const char *type;
+	} types[] = {{".mp3", "audio/mpeg"}, {".ogg", "audio/ogg"}, {".opus", "audio/ogg"}, {".wav", "audio/wav"}, {".m4a", "audio/mp4"}, {".flac", "audio/flac"}};
+	const char *end = strrchr(name, '.');
+
+	for (size_t i = 0; end && i < sizeof(types) / sizeof(types[0]); i++)
+	{
+		if (!strcasecmp(end, types[i].end))
+		{
+			return types[i].type;
+		}
+	}
+
+	return NULL;
+}
+
+/**
+ * @brief Open a file of the directory of the sounds, or of a directory in it
+ *
+ * Nothing goes out of it: no name starts with a point, and a symbolic link is refused.
+ */
+static int open_sound(char *name)
+{
+	int directory = sounds, file = -1;
+
+	for (char *part = name, *next = NULL; part; part = next)
+	{
+		size_t size = strcspn(part, "/");
+
+		next = part[size] ? part + size + 1 : NULL;
+		part[size] = '\0';
+
+		if (*part && *part != '.' && strspn(part, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-") == size)
+		{
+			/* O_NONBLOCK: this name can be the one of a pipe */
+			file = openat(directory, part, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW | (next ? O_DIRECTORY : 0));
+		}
+
+		if (directory != sounds)
+		{
+			close(directory);
+		}
+
+		if (file < 0 || !next)
+		{
+			return file;
+		}
+
+		directory = file;
+		file = -1;
+	}
+
+	return -1;
+}
+
+/** @brief Give a sound. path: its name, after the directory of the page */
+static void send_sound(CLIENT *c, const char *path)
+{
+	STATE *s = (STATE *)c->state;
+	size_t size = strcspn(path, " ?");
+	char name[MAX_SOUND_NAME + 1] = "";
+	const char *type = NULL;
+	struct stat info;
+	int file = -1;
+
+	if (sounds >= 0 && size <= MAX_SOUND_NAME)
+	{
+		memcpy(name, path, size);
+		name[size] = '\0';
+		type = sound_type(name);
+		file = type ? open_sound(name) : -1;
+	}
+
+	if (file < 0 || fstat(file, &info) < 0 || !S_ISREG(info.st_mode) || info.st_size <= 0 || info.st_size > MAX_SOUND)
+	{
+		if (file >= 0)
+		{
+			close(file);
+		}
+
+		refuse(c, "404 Not Found", "", "There is no such sound.\n");
+		return;
+	}
+
+	start_answer(c, "200 OK", type, "Cache-Control: max-age=3600\r\n", (size_t)info.st_size);
+	s->sound = file;
+	s->sound_left = (size_t)info.st_size;
+}
+
+/** @brief Read the next part of a sound, once the client has the one before. Returns false if the file cannot be read */
+static bool read_sound(CLIENT *c, STATE *s)
+{
+	static char data[SOUND_PART];
+	const char *text = NULL;
+
+	if (!s->sound_left || client_waiting(c, &text))
+	{
+		return true;
+	}
+
+	ssize_t got = read(s->sound, data, (s->sound_left < sizeof(data)) ? s->sound_left : sizeof(data));
+
+	if (got <= 0)
+	{
+		return false; /* The file is shorter now: the client must see that a part is missing */
+	}
+
+	send_client(c, data, (size_t)got);
+	give_time(c);
+	c->again = true;
+	s->sound_left -= (size_t)got;
+
+	if (!s->sound_left)
+	{
+		close(s->sound);
+	}
+
+	return true;
+}
 
 /** @brief Give a file of the web client. A web server in front of us can add directories to its name */
 static void send_page(CLIENT *c, const char *path)
@@ -399,13 +539,21 @@ static void send_page(CLIENT *c, const char *path)
 		const unsigned char *content;
 		size_t size;
 	} files[] = {
-		{"", "text/html", index_html, sizeof(index_html)},
-		{"client.css", "text/css", client_css, sizeof(client_css)},
-		{"client.js", "text/javascript", client_js, sizeof(client_js)},
-		{"panels.js", "text/javascript", panels_js, sizeof(panels_js)},
-		{"messages.js", "text/javascript", messages_js, sizeof(messages_js)},
+		{"", "text/html; charset=utf-8", index_html, sizeof(index_html)},
+		{"client.css", "text/css; charset=utf-8", client_css, sizeof(client_css)},
+		{"client.js", "text/javascript; charset=utf-8", client_js, sizeof(client_js)},
+		{"panels.js", "text/javascript; charset=utf-8", panels_js, sizeof(panels_js)},
+		{"messages.js", "text/javascript; charset=utf-8", messages_js, sizeof(messages_js)},
+		{"sounds.js", "text/javascript; charset=utf-8", sounds_js, sizeof(sounds_js)},
 	};
 	size_t length = strcspn(path, " ?"), start = length;
+	const char *sound = strstr(path, "/sounds/");
+
+	if (sound && sound < path + length)
+	{
+		send_sound(c, sound + strlen("/sounds/"));
+		return;
+	}
 
 	while (start && path[start - 1] != '/')
 	{
@@ -624,6 +772,7 @@ static void api_start(void)
 {
 	control_ask(VALUE_ENCRYPTED);
 	control_ask(VALUE_PROXY);
+	control_ask(VALUE_SOUNDS);
 }
 
 static bool api_value(const char *name, const char *value)
@@ -647,6 +796,15 @@ static bool api_value(const char *name, const char *value)
 		{
 			log_text("api_proxy is not an address: it is ignored");
 		}
+	}
+	else if (!strcmp(name, VALUE_SOUNDS))
+	{
+		if (sounds >= 0)
+		{
+			close(sounds);
+		}
+
+		sounds = (value && *value) ? open(value, O_RDONLY | O_CLOEXEC | O_DIRECTORY) : -1;
 	}
 	else if (tls_value(name, value))
 	{
@@ -721,7 +879,7 @@ static bool plain_exchange(CLIENT *c)
 
 static bool api_exchange(CLIENT *c)
 {
-	return encrypted ? tls_exchange(c) : plain_exchange(c);
+	return (encrypted ? tls_exchange(c) : plain_exchange(c)) && read_sound(c, (STATE *)c->state);
 }
 
 /** @brief Send a text of the game. A message is a line: it can come in several parts, which are as many frames */
@@ -767,6 +925,11 @@ static void api_closed(CLIENT *c)
 
 	free(s->request);
 	forget_text(s);
+
+	if (s->sound_left)
+	{
+		close(s->sound);
+	}
 
 	if (encrypted)
 	{
