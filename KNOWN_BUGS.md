@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1454.
+Last review: December 30, 2026, for v4.0.0.1460.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1460
+- `@alias`: a player lost all their aliases when one name of the new list was refused, and anybody could then take them. The old aliases now stay.
+- `@alias me`, without `=`, shows the aliases. It removed them. To remove them, type `@alias me=`.
+- `@name`: a player can take one of their own aliases as a name. The old name becomes an alias in its place, so that nobody else can take it.
 
 ### v4.0.0.1454
 - New functions from TinyMUX: `route()` finds the shortest path between two rooms, and `lrooms()` lists the rooms around another one.
