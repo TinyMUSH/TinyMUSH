@@ -632,7 +632,7 @@ static const CHANMSG *last_messages(CHANNEL *chp, int count)
 
     const CHANMSG *message = chp->history;
 
-    for (int skip = chp->history_count - count; message && skip > 0; skip--)
+    for (int skip = chp->history_count - ((count > 0) ? count : 0); message && skip > 0; skip--)
     {
         message = message->next;
     }
