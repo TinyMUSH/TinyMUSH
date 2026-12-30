@@ -1006,6 +1006,7 @@ static bool connect_again(void)
 	return slave >= 0 && slave_runs(slave);
 }
 
+/** @brief Stop the slave, and end the queries that wait with an error */
 static void disconnect(void)
 {
 	static const SQL_RESULT result = {.status = SQL_ERROR, .text = SQL_NO_DATABASE};
@@ -1022,6 +1023,7 @@ static void disconnect(void)
 	}
 }
 
+/** @brief The command \@sqlconnect */
 static void do_sqlconnect(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
 	if (!connect_again())
@@ -1030,11 +1032,13 @@ static void do_sqlconnect(dbref player, dbref cause __attribute__((unused)), int
 	}
 }
 
+/** @brief The command \@sqldisconnect */
 static void do_sqldisconnect(dbref player __attribute__((unused)), dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
 	disconnect();
 }
 
+/** @brief sqlconnect(): start the slave again */
 static void fun_sqlconnect(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[] __attribute__((unused)), int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
 	if (!connect_again())
@@ -1044,6 +1048,7 @@ static void fun_sqlconnect(char *buff, char **bufc, dbref player, dbref caller _
 	}
 }
 
+/** @brief sqldisconnect(): stop the slave */
 static void fun_sqldisconnect(char *buff __attribute__((unused)), char **bufc __attribute__((unused)), dbref player __attribute__((unused)), dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[] __attribute__((unused)), int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
 	disconnect();
@@ -1071,10 +1076,7 @@ static FUN mod_sql_functable[] = {
 	{"SQLDISCONNECT", fun_sqldisconnect, 0, FN_DBFX | FN_QFX, CA_WIZARD | CA_GOD, NULL},
 	{NULL, NULL, 0, 0, 0, NULL}};
 
-/* --------------------------------------------------------------------------
- * Start
- */
-
+/** @brief Start of the module: settings, powers, commands and functions */
 void mod_sql_init(void)
 {
 	use_server_version(&mod_sql_version, "SQL databases for the softcode");

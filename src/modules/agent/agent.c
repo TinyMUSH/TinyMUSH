@@ -53,8 +53,7 @@ CONF mod_agent_conftable[] = {
 static int listener = -1;
 static char *listener_path = NULL;
 static int sessions = 0;
-static SESSION_HANDLER agent_handler; /*!< The one of the API, with what this module adds */
-
+static SESSION_HANDLER agent_handler;/** @brief A session ends */
 static void agent_closed(DESC *d, int reason)
 {
     api_handler.closed(d, reason);
@@ -126,10 +125,7 @@ static void agent_accept(int fd, void *data __attribute__((unused)))
     close(client);
 }
 
-/* ---------------------------------------------------------------------------
- * Start and stop
- */
-
+/** @brief Start of the module: settings, and the session handler */
 void mod_agent_init(void)
 {
     use_server_version(&mod_agent_version, "Access for AI agents and local programs");
