@@ -85,7 +85,7 @@ void fun_fold(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
      *
      */
     cp = curr = fargs[1];
-    atextbuf = XMALLOC(LBUF_SIZE, "atextbuf");
+    atextbuf = XTEXT(LBUF_SIZE, "atextbuf");
     XMEMCPY(atextbuf, atext, alen);
     atextbuf[alen] = '\0';
 
@@ -102,7 +102,7 @@ void fun_fold(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     {
         clist[0] = fargs[2];
         clist[1] = split_token(&cp, &isep);
-        result = bp = XMALLOC(LBUF_SIZE, "result");
+        result = bp = XTEXT(LBUF_SIZE, "result");
         str = atextbuf;
         eval_expression_string(result, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, clist, 3);
         i++;
@@ -111,7 +111,7 @@ void fun_fold(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     {
         clist[0] = split_token(&cp, &isep);
         clist[1] = split_token(&cp, &isep);
-        result = bp = XMALLOC(LBUF_SIZE, "fun_fold");
+        result = bp = XTEXT(LBUF_SIZE, "fun_fold");
         str = atextbuf;
         eval_expression_string(result, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, clist, 3);
         i += 2;
@@ -128,7 +128,7 @@ void fun_fold(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
         XSAFELTOS(clist[2], &op, i, LBUF_SIZE);
         XMEMCPY(atextbuf, atext, alen);
         atextbuf[alen] = '\0';
-        result = bp = XMALLOC(LBUF_SIZE, "bp");
+        result = bp = XTEXT(LBUF_SIZE, "bp");
         str = atextbuf;
         eval_expression_string(result, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, clist, 3);
         XSTRCPY(rstore, result);
@@ -213,7 +213,7 @@ void handle_filter(char *buff, char **bufc, dbref player, dbref caller, dbref ca
      *
      */
     cp = curr = trim_space_sep(fargs[1], &isep);
-    atextbuf = XMALLOC(LBUF_SIZE, "atextbuf");
+    atextbuf = XTEXT(LBUF_SIZE, "atextbuf");
     objs[1] = XMALLOC(SBUF_SIZE, "objs[1]");
     bb_p = *bufc;
     i = 1;
@@ -225,7 +225,7 @@ void handle_filter(char *buff, char **bufc, dbref player, dbref caller, dbref ca
         XSAFELTOS(objs[1], &op, i, LBUF_SIZE);
         XMEMCPY(atextbuf, atext, alen);
         atextbuf[alen] = '\0';
-        result = bp = XMALLOC(LBUF_SIZE, "bp");
+        result = bp = XTEXT(LBUF_SIZE, "bp");
         str = atextbuf;
         eval_expression_string(result, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, objs, 2);
 
@@ -328,7 +328,7 @@ void fun_map(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
      *
      */
     cp = trim_space_sep(fargs[1], &isep);
-    atextbuf = XMALLOC(LBUF_SIZE, "atextbuf");
+    atextbuf = XTEXT(LBUF_SIZE, "atextbuf");
     objs[1] = XMALLOC(SBUF_SIZE, "objs[1]");
     bb_p = *bufc;
     i = 1;
@@ -436,7 +436,7 @@ void fun_mix(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
         }
     }
 
-    atextbuf = XMALLOC(LBUF_SIZE, "atextbuf");
+    atextbuf = XTEXT(LBUF_SIZE, "atextbuf");
 
     for (wc = 0; (wc < nwords) && (mushstate.func_invk_ctr < mushconf.func_invk_lim) && !Too_Much_CPU(); wc++)
     {
@@ -532,7 +532,7 @@ void fun_step(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     }
 
     cp = trim_space_sep(fargs[1], &isep);
-    atextbuf = XMALLOC(LBUF_SIZE, "atextbuf");
+    atextbuf = XTEXT(LBUF_SIZE, "atextbuf");
     bb_p = *bufc;
 
     while (cp && (mushstate.func_invk_ctr < mushconf.func_invk_lim) && !Too_Much_CPU())

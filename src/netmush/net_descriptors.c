@@ -652,7 +652,7 @@ void logged_out(dbref player, dbref cause, int key, char *arg)
  */
 static CBLK *full_command(CBLK *command)
 {
-	CBLK *block = (CBLK *)XMALLOC(sizeof(CBLK), "block");
+	CBLK *block = (CBLK *)XTEXT(sizeof(CBLK), "block") /* Only its text would need to be clear */;
 
 	block->hdr.nxt = NULL;
 	XMEMCPY(block->cmd, command->cmd, strlen(command->cmd) + 1);

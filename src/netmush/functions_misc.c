@@ -34,7 +34,7 @@ static void handle_switch_wild(char *buff, char **bufc, dbref player, dbref call
 		return;
 	}
 
-	mbuff = bp = XMALLOC(LBUF_SIZE, "bp");
+	mbuff = bp = XTEXT(LBUF_SIZE, "bp");
 	str = fargs[0];
 	eval_expression_string(mbuff, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
 
@@ -43,7 +43,7 @@ static void handle_switch_wild(char *buff, char **bufc, dbref player, dbref call
 
 	for (i = 1; (i < nfargs - 1) && fargs[i] && fargs[i + 1]; i += 2)
 	{
-		tbuff = bp = XMALLOC(LBUF_SIZE, "bp");
+		tbuff = bp = XTEXT(LBUF_SIZE, "bp");
 		str = fargs[i];
 		eval_expression_string(tbuff, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
 
@@ -90,13 +90,13 @@ static void handle_switch_exact(char *buff, char **bufc, dbref player, dbref cal
 		return;
 	}
 
-	mbuff = bp = XMALLOC(LBUF_SIZE, "bp");
+	mbuff = bp = XTEXT(LBUF_SIZE, "bp");
 	str = fargs[0];
 	eval_expression_string(mbuff, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
 
 	for (i = 1; (i < nfargs - 1) && fargs[i] && fargs[i + 1]; i += 2)
 	{
-		tbuff = bp = XMALLOC(LBUF_SIZE, "bp");
+		tbuff = bp = XTEXT(LBUF_SIZE, "bp");
 		str = fargs[i];
 		eval_expression_string(tbuff, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
 
@@ -230,7 +230,7 @@ void handle_ifelse(char *buff, char **bufc, dbref player, dbref caller, dbref ca
 		}
 	}
 
-	mbuff = bp = XMALLOC(LBUF_SIZE, "bp");
+	mbuff = bp = XTEXT(LBUF_SIZE, "bp");
 	str = fargs[0];
 	eval_expression_string(mbuff, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
 
@@ -730,7 +730,7 @@ void fun_benchmark(char *buff, char **bufc, dbref player, dbref caller, dbref ca
 	 * Evaluate our times argument
 	 *
 	 */
-	tp = nstr = XMALLOC(LBUF_SIZE, "nstr");
+	tp = nstr = XTEXT(LBUF_SIZE, "nstr");
 	s = fargs[1];
 	eval_expression_string(nstr, &tp, player, caller, cause, EV_EVAL | EV_STRIP | EV_FCHECK, &s, cargs, ncargs);
 	times = (int)strtol(nstr, (char **)NULL, 10);

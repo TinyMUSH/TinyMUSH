@@ -303,7 +303,7 @@ void do_ufun(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 		thing = player;
 		anum = NOTHING;
 		ap = NULL;
-		atext = XMALLOC(LBUF_SIZE, "lambda.atext");
+		atext = XTEXT(LBUF_SIZE, "lambda.atext");
 		alen = strlen((fargs[0]) + 8);
 		__xstrcpy(atext, fargs[0] + 8);
 		atext[alen] = '\0';
@@ -436,7 +436,7 @@ void fun_objcall(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		thing = player;
 		anum = NOTHING;
 		ap = NULL;
-		atext = XMALLOC(LBUF_SIZE, "lambda.atext");
+		atext = XTEXT(LBUF_SIZE, "lambda.atext");
 		alen = strlen((fargs[1]) + 8);
 		__xstrcpy(atext, fargs[1] + 8);
 		atext[alen] = '\0';
@@ -543,7 +543,7 @@ void fun_letq(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 
 		for (int j = 0; j < 2; j++)
 		{
-			char *str = fargs[i + j], *end = parts[j] = XMALLOC(LBUF_SIZE, "parts");
+			char *str = fargs[i + j], *end = parts[j] = XTEXT(LBUF_SIZE, "parts");
 
 			eval_expression_string(parts[j], &end, player, caller, cause, EV_FCHECK | EV_STRIP | EV_EVAL, &str, cargs, ncargs);
 			*end = '\0';
@@ -616,7 +616,7 @@ void fun_default(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	int attrib = 0, aflags = 0, alen = 0;
 	ATTR *attr = NULL;
 	char *objname = NULL, *atr_gotten = NULL, *bp = NULL, *str = fargs[0];
-	objname = bp = XMALLOC(LBUF_SIZE, "objname");
+	objname = bp = XTEXT(LBUF_SIZE, "objname");
 
 	eval_expression_string(objname, &bp, player, caller, cause, EV_EVAL | EV_STRIP | EV_FCHECK, &str, cargs, ncargs);
 
@@ -683,7 +683,7 @@ void fun_edefault(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	ATTR *attr = NULL;
 	char *objname = NULL, *atr_gotten = NULL, *bp = NULL, *str = fargs[0];
 
-	objname = bp = XMALLOC(LBUF_SIZE, "objname");
+	objname = bp = XTEXT(LBUF_SIZE, "objname");
 
 	eval_expression_string(objname, &bp, player, caller, cause, EV_EVAL | EV_STRIP | EV_FCHECK, &str, cargs, ncargs);
 
@@ -760,7 +760,7 @@ void fun_udefault(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	}
 
 	str = fargs[0];
-	objname = bp = XMALLOC(LBUF_SIZE, "objname");
+	objname = bp = XTEXT(LBUF_SIZE, "objname");
 	eval_expression_string(objname, &bp, player, caller, cause, EV_EVAL | EV_STRIP | EV_FCHECK, &str, cargs, ncargs);
 
 	/**
@@ -799,7 +799,7 @@ void fun_udefault(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 				{
 					if ((i < nfargs) && fargs[i])
 					{
-						bp = xargs[j] = XMALLOC(LBUF_SIZE, "xargs[j]");
+						bp = xargs[j] = XTEXT(LBUF_SIZE, "xargs[j]");
 						str = fargs[i];
 						eval_expression_string(xargs[j], &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
 					}
@@ -885,7 +885,7 @@ void fun_objeval(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		return;
 	}
 
-	name = bp = XMALLOC(LBUF_SIZE, "bp");
+	name = bp = XTEXT(LBUF_SIZE, "bp");
 	str = fargs[0];
 	eval_expression_string(name, &bp, player, caller, cause, EV_FCHECK | EV_STRIP | EV_EVAL, &str, cargs, ncargs);
 	obj = match_thing(player, name);

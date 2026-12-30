@@ -411,7 +411,7 @@ void handle_sort(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	 * Convert the list to an array
 	 *
 	 */
-	list = XMALLOC(LBUF_SIZE, "list");
+	list = XTEXT(LBUF_SIZE, "list");
 	XSTRCPY(list, fargs[0]);
 	nitems = list2arr(&ptrs, LBUF_SIZE / 2, list, &isep);
 	sort_type = get_list_type(fargs, nfargs, 2, ptrs, nitems);
@@ -477,7 +477,7 @@ void handle_sort(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  */
 static int u_comp(const void *s1, const void *s2, char *cbuff, dbref thing, dbref player, dbref cause)
 {
-	char *result, *tbuf, *elems[2], *bp;
+	char *result, *tbuf, *next, *elems[2], *bp;
 	int n;
 
 	if ((mushstate.func_invk_ctr > mushconf.func_invk_lim) || (mushstate.func_nest_lev > mushconf.func_nest_lim) || Too_Much_CPU())
@@ -485,12 +485,13 @@ static int u_comp(const void *s1, const void *s2, char *cbuff, dbref thing, dbre
 		return 0;
 	}
 
-	tbuf = XMALLOC(LBUF_SIZE, "tbuf");
+	tbuf = XTEXT(LBUF_SIZE, "tbuf");
 	elems[0] = (char *)s1;
 	elems[1] = (char *)s2;
 	XSTRCPY(tbuf, cbuff);
-	result = bp = XMALLOC(LBUF_SIZE, "result");
-	eval_expression_string(result, &bp, thing, player, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &tbuf, elems, 2);
+	next = tbuf;
+	result = bp = XTEXT(LBUF_SIZE, "result");
+	eval_expression_string(result, &bp, thing, player, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &next, elems, 2);
 	n = (int)strtol(result, (char **)NULL, 10);
 	XFREE(result);
 	XFREE(tbuf);
@@ -611,7 +612,7 @@ void fun_sortby(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		thing = player;
 		anum = NOTHING;
 		ap = NULL;
-		atext = XMALLOC(LBUF_SIZE, "lambda.atext");
+		atext = XTEXT(LBUF_SIZE, "lambda.atext");
 		alen = strlen(fargs[0] + 8);
 		__xstrcpy(atext, fargs[0] + 8);
 		atext[alen] = '\0';
@@ -644,7 +645,7 @@ void fun_sortby(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		}
 	}
 
-	list = XMALLOC(LBUF_SIZE, "list");
+	list = XTEXT(LBUF_SIZE, "list");
 	XSTRCPY(list, fargs[1]);
 	nptrs = list2arr(&ptrs, LBUF_SIZE / 2, list, &isep);
 
@@ -710,7 +711,7 @@ void fun_sortkey(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
 	if (string_prefix(fargs[0], "#lambda/"))
 	{
-		atext = XMALLOC(LBUF_SIZE, "atext");
+		atext = XTEXT(LBUF_SIZE, "atext");
 		XSTRCPY(atext, fargs[0] + 8);
 	}
 	else
@@ -741,14 +742,14 @@ void fun_sortkey(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		}
 	}
 
-	list = XMALLOC(LBUF_SIZE, "list");
+	list = XTEXT(LBUF_SIZE, "list");
 	XSTRCPY(list, fargs[1]);
 	count = list2arr(&items, LBUF_SIZE / 2, list, &isep);
 	keys = XCALLOC(count + 1, sizeof(char *), "keys");
 
 	for (; done < count && mushstate.func_invk_ctr <= mushconf.func_invk_lim && mushstate.func_nest_lev <= mushconf.func_nest_lim && !Too_Much_CPU(); done++)
 	{
-		char *code = XMALLOC(LBUF_SIZE, "code"), *key = XMALLOC(LBUF_SIZE, "key"), *next = code, *end = key;
+		char *code = XTEXT(LBUF_SIZE, "code"), *key = XTEXT(LBUF_SIZE, "key"), *next = code, *end = key;
 
 		XSTRCPY(code, atext);
 		eval_expression_string(key, &end, thing, player, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &next, &items[done], 1);
@@ -816,7 +817,7 @@ static char *unique_key(char *item, char type)
 	{
 	case 'i':
 	case 'c':
-		key = XMALLOC(LBUF_SIZE, "key");
+		key = XTEXT(LBUF_SIZE, "key");
 		utf8_fold(item, key, LBUF_SIZE);
 		return key;
 
@@ -874,7 +875,7 @@ void fun_unique(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		return;
 	}
 
-	list = XMALLOC(LBUF_SIZE, "list");
+	list = XTEXT(LBUF_SIZE, "list");
 	XSTRCPY(list, fargs[0]);
 	count = list2arr(&items, LBUF_SIZE / 2, list, &isep);
 

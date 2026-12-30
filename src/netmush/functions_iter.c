@@ -51,7 +51,7 @@ int load_iter_attrib(dbref player, char *farg, dbref *thing, ATTR **ap, char **a
     if (string_prefix(farg, "#lambda/"))
     {
         *thing = player;
-        *atext = XMALLOC(LBUF_SIZE, "lambda.atext");
+        *atext = XTEXT(LBUF_SIZE, "lambda.atext");
         *alen = strlen(farg + 8);
         __xstrcpy(*atext, farg + 8);
         (*atext)[*alen] = '\0';
@@ -144,7 +144,7 @@ void perform_loop(char *buff, char **bufc, dbref player, dbref caller, dbref cau
         }
     }
 
-    dp = cp = curr = XMALLOC(LBUF_SIZE, "curr");
+    dp = cp = curr = XTEXT(LBUF_SIZE, "curr");
     str = fargs[0];
     eval_expression_string(curr, &dp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
     cp = trim_space_sep(cp, &isep);
@@ -178,7 +178,7 @@ void perform_loop(char *buff, char **bufc, dbref player, dbref caller, dbref cau
         }
         else
         {
-            dp = result = XMALLOC(LBUF_SIZE, "result");
+            dp = result = XTEXT(LBUF_SIZE, "result");
             eval_expression_string(result, &dp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
             notify(cause, result);
             XFREE(result);
@@ -347,7 +347,7 @@ void perform_iter(char *buff, char **bufc, dbref player, dbref caller, dbref cau
      * The list argument is unevaluated. Go evaluate it.
      *
      */
-    input_p = lp = list_str = XMALLOC(LBUF_SIZE, "list_str");
+    input_p = lp = list_str = XTEXT(LBUF_SIZE, "list_str");
     str = fargs[0];
     eval_expression_string(list_str, &lp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
     input_p = trim_space_sep(input_p, &isep);
@@ -358,7 +358,7 @@ void perform_iter(char *buff, char **bufc, dbref player, dbref caller, dbref cau
      */
     if (two_flag)
     {
-        input_p2 = lp2 = list_str2 = XMALLOC(LBUF_SIZE, "list_str2");
+        input_p2 = lp2 = list_str2 = XTEXT(LBUF_SIZE, "list_str2");
         str = fargs[1];
         eval_expression_string(list_str2, &lp2, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
         input_p2 = trim_space_sep(input_p2, &isep);
@@ -414,7 +414,7 @@ void perform_iter(char *buff, char **bufc, dbref player, dbref caller, dbref cau
         }
 
         mushstate.loop_number[cur_lev] += 1;
-        work_buf = XMALLOC(LBUF_SIZE, "work_buf");
+        work_buf = XTEXT(LBUF_SIZE, "work_buf");
 
         /**
          * we might nibble this
@@ -436,7 +436,7 @@ void perform_iter(char *buff, char **bufc, dbref player, dbref caller, dbref cau
         }
         else
         {
-            dp = result = XMALLOC(LBUF_SIZE, "result");
+            dp = result = XTEXT(LBUF_SIZE, "result");
             eval_expression_string(result, &dp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
 
             if (need_bool)

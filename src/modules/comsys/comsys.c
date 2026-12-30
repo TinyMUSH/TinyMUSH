@@ -339,7 +339,7 @@ COMALIAS *lookup_calias(dbref player, char *alias_str)
 {
     char *s;
     COMALIAS *cas;
-    s = XMALLOC(LBUF_SIZE, "s");
+    s = XTEXT(LBUF_SIZE, "s");
     if (!s)
     {
         return NULL;

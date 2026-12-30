@@ -386,7 +386,7 @@ static void cmdent_interp(CMDRUN *run)
  */
 static char *cmdent_eval(const CMDRUN *run, char *text, int flags)
 {
-	char *result = XMALLOC(LBUF_SIZE, "result"), *bp = result;
+	char *result = XTEXT(LBUF_SIZE, "result"), *bp = result;
 
 	eval_expression_string(result, &bp, run->player, run->cause, run->cause, flags | EV_FCHECK | EV_TOP, &text, run->cargs, run->ncargs);
 	return result;
@@ -401,7 +401,7 @@ static char *cmdent_eval(const CMDRUN *run, char *text, int flags)
 static char *added_command_text(const CMDRUN *run)
 {
 	bool leadin = (run->cmdp->callseq & CS_LEADIN) != 0;
-	char *text = XMALLOC(LBUF_SIZE, "text"), *bp = text;
+	char *text = XTEXT(LBUF_SIZE, "text"), *bp = text;
 	const char *args = run->unp_command + (leadin ? 1 : strcspn(run->unp_command, " "));
 
 	const char *name = (leadin && !*args) ? run->unp_command : run->cmdp->cmdname;
@@ -937,7 +937,7 @@ static bool use_matched_exit(const COMMAND_CALL *call, int divest)
 
 		if (cmdp)
 		{
-			char *buf = XMALLOC(LBUF_SIZE, "buf"), *bp = buf;
+			char *buf = XTEXT(LBUF_SIZE, "buf"), *bp = buf;
 
 			XSAFELBSTR(cmdp->cmdname, buf, &bp);
 			XSAFELBCHR(' ', buf, &bp);
@@ -1362,8 +1362,8 @@ static bool try_modules_no_match(const COMMAND_CALL *call, char *text)
  */
 static bool try_evaluated(const COMMAND_CALL *call)
 {
-	char *text = XMALLOC(LBUF_SIZE, "text"), *bp = text;
-	char *command = XMALLOC(LBUF_SIZE, "command"), *str = command;
+	char *text = XTEXT(LBUF_SIZE, "text"), *bp = text;
+	char *command = XTEXT(LBUF_SIZE, "command"), *str = command;
 	bool found = false;
 
 	XSTRCPY(command, call->command);
@@ -1478,7 +1478,7 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 		abort();
 	}
 
-	preserve_cmd = XMALLOC(LBUF_SIZE, "preserve_cmd");
+	preserve_cmd = XTEXT(LBUF_SIZE, "preserve_cmd");
 	XSTRCPY(preserve_cmd, skip_whitespace(command));
 
 	if (mushstate.cmd_invk_ctr != mushconf.cmd_invk_lim)
