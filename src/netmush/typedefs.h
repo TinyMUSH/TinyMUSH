@@ -53,8 +53,19 @@ typedef struct tracemem_header
 typedef struct hookentry
 {
     dbref thing;
-    int atr;
+    int atr;  /*!< Attribute, or NOTHING for all the $-commands of the object */
+    bool now; /*!< Run the $-command at once, not from the queue */
+    time_t created; /*!< When the object was created, for @hook/override and @hook/extend */
 } HOOKENT;
+
+/** How a hook runs the $-commands of an object: see atr_match_hook() */
+typedef struct matchhook
+{
+    int atr;                                  /*!< Only this attribute, or NOTHING */
+    bool now;                                 /*!< Run it at once */
+    void (*evaluate)(void *data, char *args[]); /*!< Called with what the pattern found, before the $-command runs */
+    void *data;
+} MATCHHOOK;
 
 typedef struct key_linked_list
 {
@@ -619,6 +630,8 @@ typedef struct cmdentry
         void (*handler)();
         ADDENT *added;
     } info;
+    HOOKENT *override; /*!< $-command to run in place of the command */
+    HOOKENT *extend;   /*!< $-command to run when a switch is unknown */
 } CMDENT;
 
 /**

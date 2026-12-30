@@ -9079,6 +9079,139 @@ def test_scenes(new_server, checks):
     gives(wizard, "[followers(*Joe)][following(*Joe)]", "")
 
 
+def test_hook_override(new_server, checks):
+    """@hook/override and @hook/extend: a $-command in place of a command."""
+    server = new_server("hookoverride", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def after(client, command):
+        """What this client sees, with what comes from the queue."""
+        client.send(command)
+        client.send("@wait 0=think the end")
+        return client.read_until(b"the end").decode("latin-1")
+
+    def sees(name, client, command, expected, absent=None):
+        found = after(client, command)
+        checks.check(name, expected in found and (absent is None or absent not in found), repr(found))
+
+    box = re.search(r"#\d+", wizard.run("@create Box")).group(0)
+    wizard.run(f"&COUNT {box}=0")
+    wizard.run(f"@set {box}/COUNT=visual")
+    wizard.run(f"&ADD {box}=[set({box},COUNT:[add(get({box}/COUNT),1)])]")
+    wizard.run(f"@set {box}/ADD=visual")
+    wizard.run(f"&SAY {box}=$say *:@pemit %#=Box: %0")
+    checks.check("@hook/override", "Hook added." in wizard.run(f"@hook/override say={box}/SAY"), "refused")
+    checks.check("@hook shows it", f"Override: {box}/SAY" in wizard.run("@hook say").replace(" #", " #"), "nothing")
+    checks.check("@hook/list shows it", f"override {box}/SAY" in wizard.run("@hook/list say"), "nothing")
+    sees("the command is replaced", joe, "say hello", "Box: hello", "You say")
+    sees("a character in place of the name", joe, '"hi there', "Box: hi there", "You say")
+    sees("the arguments are evaluated", joe, "say [add(1,2)] %#", f"Box: 3 {wizard.run('think [num(*Joe)]').split(chr(13))[0]}")
+    sees("/noeval counts", joe, "say/noeval [add(1,2)]", "You say", "Box:")
+    wizard.run(f"&SAY {box}=$say* *:@pemit %#=Box: %1")
+    sees("/noeval counts when it matches", joe, "say/noeval [add(1,2)]", "Box: [add(1,2)]")
+    sees("the text of a player is not evaluated twice", joe, "say [lit(\\[add(1,1)\\])]", "Box: [add(1,1)]")
+    wizard.run(f"&SAY {box}=$say secret *:@pemit %#=Box: %0")
+    sees("no match: the usual command", joe, "say hello", 'You say "hello"', "Box:")
+    joe.run(f"say secretly [u({box}/ADD)]")
+    checks.check("no match: the arguments are evaluated once", "<1>" in wizard.run(f"think <[get({box}/COUNT)]>"), wizard.run(f"think [get({box}/COUNT)]"))
+    joe.run(f"say secret [u({box}/ADD)]")
+    checks.check("a match: the arguments are evaluated once", "<2>" in wizard.run(f"think <[get({box}/COUNT)]>"), wizard.run(f"think [get({box}/COUNT)]"))
+
+    # The object has the original command
+    wizard.run(f"&SAY {box}=$say *:say I repeat, %0")
+    wizard.run("drop Box")
+    sees("the object of the hook uses the command", joe, "say echo", 'Box says "I repeat, echo"', "I repeat, I repeat")
+
+    # Its locks and flags count
+    wizard.run(f"&SAY {box}=$say *:@pemit %#=Box: %0")
+    wizard.run(f"@lock/use {box}=me")
+    sees("the UseLock counts", joe, "say hello", "You say", "Box:")
+    wizard.run(f"@unlock/use {box}")
+    wizard.run(f"@set {box}=halt")
+    sees("HALT counts", joe, "say hello", "You say", "Box:")
+    wizard.run(f"@set {box}=!halt")
+
+    # Every $-command of an object, or of its parents
+    wizard.run("@create Model")
+    wizard.run(f"&POSE Model=$pose *:@pemit %#=Model: %0")
+    wizard.run(f"&NOSPACE Model=$pose/nospace *:@pemit %#=Close: %0")
+    wizard.run(f"@parent {box}=Model")
+    wizard.run(f"@hook/override pose={box}")
+    checks.check("@hook shows the object", f"Override: {box}\r" in wizard.run("@hook pose"), wizard.run("@hook pose"))
+    sees("a whole object", joe, "pose waves", "Model: waves", "Joe waves")
+    sees("a whole object, by a character", joe, ":waves", "Model: waves", "Joe waves")
+    sees("a whole object, the other character", joe, ";'s hat", "Close: 's hat", "Joe's hat")
+
+    # At once
+    wizard.run(f"&THINK {box}=$think now *:@pemit %#=%q0 %0;think [setq(0,changed)]")
+    wizard.run(f"&STOP {box}=$think stop:@break 1")
+    wizard.run(f"@hook/override/inline think={box}")
+    checks.check("@hook shows /inline", f"Override:/inline {box}" in wizard.run("@hook think"), wizard.run("@hook think"))
+    wizard.run("&RUN me=@pemit me=[setq(0,before)]1;think now 2;@pemit me=%q0 3")
+    sees("/inline is at once, with the same registers", wizard, "@trigger/quiet me/RUN", "1\r\nbefore 2\r\nchanged 3")
+    wizard.run("&RUN me=@pemit me=1;think stop;@pemit me=never")
+    wizard.send("@trigger/quiet me/RUN")
+    wizard.send("@wait 0=@pemit me=the end")
+    found = wizard.read_until(b"the end").decode("latin-1")
+    checks.check("a @break in /inline stops the caller", "never" not in found, repr(found))
+    checks.check("remove a hook", "Hook removed." in wizard.run("@hook/override think"), "no")
+    checks.check("without the hook", "now 2" in wizard.run("think now 2"), "still there")
+
+    # New switches
+    wizard.run(f"&LOOK {box}=$look/far *:@pemit %#=Far: %0")
+    wizard.run(f"&WHO {box}=$score/short:@pemit %#=Short.")
+    wizard.run(f"@hook/extend look={box}/LOOK")
+    wizard.run(f"@hook/extend score={box}/WHO")
+    sees("@hook/extend", joe, "look/far [add(2,2)]", "Far: 4")
+    sees("a command without switches", joe, "score/short", "Short.", "does not take")
+    sees("the usual command stays", joe, "look here", "Limbo", "Far:")
+    sees("its switches stay", joe, "look/outside", "the end", "Far:")
+    sees("an unknown switch", joe, "look/nosuch x", "Unrecognized switch 'nosuch'")
+    checks.check("@hook shows the switches", f"Extend: {box}/LOOK" in wizard.run("@hook look"), "nothing")
+
+    # Exits, and aliases to enter and leave
+    wizard.run("@dig Cellar=Down,Up")
+    wizard.run(f"&GO {box}=$goto down:@pemit %#=The way is closed.")
+    wizard.run(f"@hook/override goto={box}/GO")
+    sees("the name of an exit", joe, "down", "The way is closed.", "Cellar")
+    sees("the command goto", joe, "goto down", "The way is closed.", "Cellar")
+    wizard.run("@hook/override goto")
+    sees("the exit is free", joe, "down", "Cellar")
+    joe.run("up")
+
+    # Who may do what
+    checks.check("only God sets a hook", "Permission denied" in joe.run("@hook/override say=me/x"), "accepted")
+    checks.check("@hook cannot be replaced", "must stay" in wizard.run(f"@hook/override @hook={box}"), "accepted")
+    checks.check("a missing attribute", "No such attribute." in wizard.run(f"@hook/override say={box}/NOSUCH"), "accepted")
+    checks.check("a missing object", "don't see that" in wizard.run("@hook/override say=nosuch"), "accepted")
+    wizard.run(f"&BOOT {box}=$@newpassword *:@pemit %#=Changed.")
+    wizard.run(f"@hook/override @newpassword={box}/BOOT")
+    sees("a forbidden command stays forbidden", joe, "@newpassword Wizard=x", "Permission denied", "Changed.")
+    wizard.run(f"@destroy/instant {box}")
+    sees("without its object, the usual command", joe, "say hello", "You say")
+
+    # The hook is for this object, not for a newer one with its number
+    wizard.run("@create Trap")
+    trap = re.search(r"<<(#\d+)>>", wizard.run("think <<[num(Trap)]>>")).group(1)
+    wizard.run(f"&TRAP {trap}=$say *:@pemit %#=Mine.")
+    wizard.run(f"@hook/override say={trap}/TRAP")
+    sees("the hook works", joe, "say hello", "Mine.", "You say")
+    wizard.run(f"@destroy/instant {trap}")
+    time.sleep(1.1)
+    wizard.run("@dbck")
+    joe.run(f"@create Other")
+    for _ in range(20):
+        if f"<<{trap}>>" in joe.run("think <<[num(Other)]>>"):
+            break
+        joe.run("@name Other=Filler")
+        joe.run("@create Other")
+    checks.check("the number is used again", f"<<{trap}>>" in joe.run("think <<[num(Other)]>>"), "never")
+    joe.run(f"&TRAP {trap}=$say *:@pemit me=Heard %0.")
+    sees("the hook does not go to the new object", joe, "say hello", "You say", "Heard")
+
+
 def test_paths(new_server, checks):
     """The paths between the rooms, and the objects that follow them."""
     server = new_server("paths", start=False)
@@ -9495,6 +9628,87 @@ def test_suggestions(new_server, checks):
     wizard.close()
     joe.close()
     server.stop()
+
+
+def test_penn_help(new_server, checks):
+    """The page of the help for those who come from PennMUSH tells the truth.
+
+    Its tables are read from the help file, and what they say is tried.
+    """
+    text = read_file(os.path.join(SCRIPTS, "..", "src", "docs", "help.txt"))
+    pages = {name: body for name, body in re.findall(r"^& (PennMUSH\d)\n(.*?)(?=^& )", text, re.M | re.S)}
+
+    def table(page, columns):
+        """The lines of a table, cut at the columns of its dashes."""
+        lines = pages[page].split("\n")
+        rule = next(i for i, line in enumerate(lines) if line.startswith("  ---"))
+        starts = [m.start() for m in re.finditer(r"-+", lines[rule])]
+        assert len(starts) == columns
+        rows = []
+        for line in lines[rule + 1:]:
+            if not line.strip():
+                break
+            rows.append([line[a:b].strip() for a, b in zip(starts, starts[1:] + [None])])
+        return rows
+
+    server = new_server("pennhelp", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard = god(server)
+
+    def value(text):
+        return re.search(r"<<(.*?)>>", wizard.run(f"think <<[{text}]>>"), re.S).group(1)
+
+    # The same name, another result.
+    rows = table("PennMUSH2", 3)
+    checks.check("the table of the results has lines", len(rows) >= 7, repr(rows))
+    for call, theirs, ours in rows:
+        found = value(call)
+        checks.check(f"{call} gives {ours}", found == ours and found != theirs, repr(found))
+    checks.check("the positions of insert()", value("insert(a b c,1,X)") == "X a b c")
+    checks.check("the characters of trim()", value("trim(--a--,b,-)") == "a")
+    checks.check("the texts of andbool()", value("andbool(a,b)") + value("orbool(#-1,b)") + value("notbool(a)") == "110")
+    checks.check("the order of lreplace()", value("lreplace(a b c,X,2)") == "a X c")
+    checks.check("the order of hmac()", value("hmac(text,key,sha256)").lower()
+                 == hmac.new(b"key", b"text", "sha256").hexdigest())
+
+    # The other names: theirs does not exist, ours does.
+    known = {"list": "a b c", "word": "b", "text": "Abc", "a": "1", "b": "0", "chars": "-", "player": "me", "channel": "None"}
+    rows = table("PennMUSH3", 2)
+    checks.check("the table of the functions has lines", len(rows) >= 12, repr(rows))
+    wizard.run("@create Rock")
+    checks.check("the arguments of lsearch()", value("lsearch(type=thing)") == value("search(type=thing)") != "")
+    for theirs, ours in rows:
+        filled = [re.sub(r"<(\w+)>", lambda m: known[m.group(1)], call) for call in (theirs, ours)]
+        checks.check(f"{theirs} does not exist", "NOT FOUND" in value(filled[0]) and "FUNCTION" in value(filled[0]))
+        found = value(filled[1])
+        checks.check(f"{ours} exists", "FUNCTION" not in found and "ERROR" not in found, repr(found))
+
+    rows = table("PennMUSH4", 2)
+    checks.check("the table of the commands has lines", len(rows) >= 6, repr(rows))
+    for theirs, ours in rows:
+        for command in theirs.split(", "):
+            if command.endswith("()"):
+                checks.check(f"{command} does not exist", "NOT FOUND" in value(command))
+            else:
+                checks.check(f"{command} does not exist", "Huh?" in wizard.run(command.split()[0].split("/")[0]))
+        for command in ours.split(", "):
+            command = command.replace("<command>", "look")
+            answer = wizard.run(command)
+            checks.check(f"{command} exists", "Huh?" not in answer and "nrecognized switch" not in answer, repr(answer))
+
+    # The softcode.
+    wizard.run("&WA me=one")
+    wizard.run("&VA me=two")
+    wizard.run("&XA me=three")
+    answer = wizard.run("think <<%wa %va %xa>>")
+    checks.check("%va is an attribute, not %wa nor %xa", "<<wa two a>>" in answer, repr(answer))
+    checks.check("v() for all", value("v(wa)") + value("v(xa)") == "onethree")
+    checks.check("t() and and() of a text", value("t(abc)") + value("and(abc,1)") == "10")
+    wizard.run("&TREE me=top")
+    wizard.run("&TREE`LEAF me=leaf")
+    wizard.run("&TREE me=")
+    checks.check("no tree of attributes", value("get(me/TREE`LEAF)") == "leaf")
 
 
 def test_help_pages(new_server, checks):
@@ -17020,6 +17234,7 @@ TESTS = {
     "othernames": test_other_names,
     "pennnames": test_penn_names,
     "scenes": test_scenes,
+    "hookoverride": test_hook_override,
     "paths": test_paths,
     "connlog": test_connection_log,
     "orphanzone": test_orphan_zone,
@@ -17038,6 +17253,7 @@ TESTS = {
     "emptycalls": test_empty_calls,
     "suggestions": test_suggestions,
     "helppages": test_help_pages,
+    "pennhelp": test_penn_help,
     "moduleversions": test_module_versions,
     "modulehelp": test_module_help,
     "loginpages": test_login_pages,

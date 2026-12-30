@@ -215,6 +215,9 @@ static NAMETAB hook_sw[] = {
     {(char *)"nopreserve", 1, CA_GOD, HOOK_NOPRESERVE},
     {(char *)"private", 3, CA_GOD, HOOK_PRIVATE},
     {(char *)"list", 1, CA_GOD, HOOK_LIST},
+    {(char *)"override", 1, CA_GOD, HOOK_OVERRIDE},
+    {(char *)"extend", 1, CA_GOD, HOOK_EXTEND},
+    {(char *)"inline", 1, CA_GOD, HOOK_INLINE | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
 static NAMETAB leave_sw[] = {

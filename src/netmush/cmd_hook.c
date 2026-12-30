@@ -31,13 +31,18 @@ static void add_hook(const HOOKENT *hook, const char *name, char *line, char **e
 {
 	if (hook)
 	{
-		ATTR *ap = atr_num(hook->atr);
+		ATTR *ap = (hook->atr == NOTHING) ? NULL : atr_num(hook->atr);
 
 		XSAFELBSTR(name, line, end);
+		XSAFELBSTR(hook->now ? "/inline" : "", line, end);
 		XSAFELBSTR(" #", line, end);
 		XSAFELTOS(line, end, hook->thing, LBUF_SIZE);
-		XSAFELBCHR('/', line, end);
-		XSAFELBSTR(ap ? (char *)ap->name : "(deleted attribute)", line, end);
+
+		if (hook->atr != NOTHING)
+		{
+			XSAFELBCHR('/', line, end);
+			XSAFELBSTR(ap ? (char *)ap->name : "(deleted attribute)", line, end);
+		}
 	}
 }
 
@@ -57,7 +62,7 @@ static void list_hooks(dbref player, char *pattern)
 
 	for (CMDENT *cmdp = (CMDENT *)hash_firstentry(&mushstate.command_htab); cmdp && count < mushstate.command_htab.entries; cmdp = (CMDENT *)hash_nextentry(&mushstate.command_htab))
 	{
-		if (!(cmdp->callseq & CS_ADDED) && (cmdp->pre_hook || cmdp->post_hook || cmdp->userperms))
+		if (!(cmdp->callseq & CS_ADDED) && (cmdp->pre_hook || cmdp->post_hook || cmdp->userperms || cmdp->override || cmdp->extend))
 		{
 			list[count++] = cmdp;
 		}
@@ -79,6 +84,8 @@ static void list_hooks(dbref player, char *pattern)
 		add_hook(list[i]->pre_hook, " before", line, &end);
 		add_hook(list[i]->post_hook, " after", line, &end);
 		add_hook(list[i]->userperms, " permit", line, &end);
+		add_hook(list[i]->override, " override", line, &end);
+		add_hook(list[i]->extend, " extend", line, &end);
 		XSAFELBSTR((list[i]->callseq & CS_PRESERVE) ? " (preserve)" : ((list[i]->callseq & CS_PRIVATE) ? " (private)" : ""), line, &end);
 		notify(player, line);
 		XFREE(line);
@@ -91,6 +98,85 @@ static void list_hooks(dbref player, char *pattern)
 	}
 
 	XFREE(list);
+}
+
+/** @brief Tell which $-commands take the place of a command, if there are some */
+static void show_replacing_hook(dbref player, const HOOKENT *hook, const char *name)
+{
+	if (hook)
+	{
+		char *line = XMALLOC(LBUF_SIZE, "line"), *end = line;
+
+		add_hook(hook, name, line, &end);
+		*end = '\0';
+		notify(player, line);
+		XFREE(line);
+	}
+}
+
+/**
+ * @brief @hook/override and @hook/extend: the hooks with $-commands
+ *
+ * @param player Who sets the hook
+ * @param key Switches
+ * @param cmdp Command
+ * @param target Object, or object/attribute. Nothing to remove the hook
+ */
+static void set_replacing_hook(dbref player, int key, CMDENT *cmdp, char *target)
+{
+	HOOKENT **where = (key & HOOK_OVERRIDE) ? &cmdp->override : &cmdp->extend;
+	dbref thing = NOTHING, aowner = NOTHING;
+	int atr = NOTHING, aflags = 0;
+
+	if (!target || !*target)
+	{
+		XFREE_LATER(*where);
+		*where = NULL;
+		notify(player, "Hook removed.");
+		return;
+	}
+
+	if (!strcmp(cmdp->cmdname, "@hook"))
+	{
+		notify(player, "This command must stay: you could not remove the hook.");
+		return;
+	}
+
+	if (!strchr(target, '/'))
+	{
+		init_match(player, target, NOTYPE);
+		match_everything(MAT_EXIT_PARENTS);
+
+		if ((thing = noisy_match_result()) == NOTHING)
+		{
+			return;
+		}
+	}
+	else if (!parse_attrib(player, target, &thing, &atr, 0) || !Good_obj(thing))
+	{
+		notify(player, NOMATCH_MESSAGE);
+		return;
+	}
+	else if (atr == NOTHING || !atr_num(atr))
+	{
+		notify(player, "No such attribute.");
+		return;
+	}
+
+	if (!Controls(player, thing) || (atr != NOTHING && (atr_get_info(thing, atr, &aowner, &aflags), !See_attr(player, thing, atr_num(atr), aowner, aflags))))
+	{
+		notify(player, NOPERM_MESSAGE);
+		return;
+	}
+
+	HOOKENT *hook = (HOOKENT *)XMALLOC(sizeof(HOOKENT), "hook");
+	hook->thing = thing;
+	hook->atr = atr;
+	hook->now = (key & HOOK_INLINE) != 0;
+	hook->created = CreateTime(thing);
+	XFREE_LATER(*where);
+	*where = hook;
+	notify(player, "Hook added.");
 }
 
 void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
@@ -178,6 +264,8 @@ void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
 			notify(player, "User Permissions: none");
 		}
 
+		show_replacing_hook(player, cmdp->override, "Override:");
+		show_replacing_hook(player, cmdp->extend, "Extend:");
 		return;
 	}
 
@@ -205,6 +293,12 @@ void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
 		cmdp->callseq &= ~CS_PRESERVE;
 		cmdp->callseq |= CS_PRIVATE;
 		notify(player, "Hooks will use private global registers.");
+		return;
+	}
+
+	if (key & (HOOK_OVERRIDE | HOOK_EXTEND))
+	{
+		set_replacing_hook(player, key, cmdp, target);
 		return;
 	}
 
@@ -297,6 +391,7 @@ void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
 	hp = (HOOKENT *)XMALLOC(sizeof(HOOKENT), "hp");
 	hp->thing = thing;
 	hp->atr = atr;
+	hp->now = false;
 
 	/*
 	 * If that kind of hook already existed, get rid of it. Put in the

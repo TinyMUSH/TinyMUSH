@@ -114,6 +114,8 @@ void init_cmdtab(void)
 		cp->callseq = CS_TWO_ARG; /* Standard cmd obj=value format */
 		cp->pre_hook = NULL;
 		cp->post_hook = NULL;
+		cp->override = NULL;
+		cp->extend = NULL;
 		cp->userperms = NULL;
 		cp->info.handler = do_setattr; /* All attribute setters use same handler */
 
@@ -744,6 +746,152 @@ static void cmdent_two_args(CMDRUN *run)
  * @param cargs		  %0 to %9
  * @param ncargs	  Number of cargs
  */
+/** @brief Evaluate what the pattern of a hook found, as the arguments of the command would be */
+static void hook_evaluate(void *data, char *args[])
+{
+	const CMDRUN *run = data;
+
+	for (int i = 0; (i < NUM_ENV_VARS) && (run->interp & EV_EVAL); i++)
+	{
+		if (args[i])
+		{
+			char *value = cmdent_eval(run, args[i], run->interp);
+
+			XFREE(args[i]);
+			args[i] = value;
+		}
+	}
+}
+
+/**
+ * @brief Try the $-command of a hook in place of a command
+ *
+ * The pattern is compared to the command as it was typed, and only what it found is evaluated: when
+ * it does not match, the command evaluates its arguments, and nothing runs twice. The object of the
+ * hook has the original command: its $-command can use it.
+ *
+ * @param run Command, before its arguments are evaluated
+ * @param hook Hook, or NULL
+ * @param text Command with its full name, its switches and its arguments
+ * @return true if the $-command took the place of the command
+ */
+static bool cmdent_hook(const CMDRUN *run, const HOOKENT *hook, char *text)
+{
+	/* The object of the hook, and not a newer one that has its number */
+	if (!hook || !Good_obj(hook->thing) || (hook->thing == run->player) || (CreateTime(hook->thing) != hook->created))
+	{
+		return false;
+	}
+
+	CMDRUN copy = *run;
+	copy.key = 0;
+
+	/* The switches are not read yet: the one that prevents the evaluation counts here too */
+	if (run->switchp && run->cmdp->switches)
+	{
+		char *names = XSTRDUP(run->switchp, "names"), *next = NULL;
+
+		for (char *name = strtok_r(names, "/", &next); name; name = strtok_r(NULL, "/", &next))
+		{
+			const int key = search_nametab(run->player, run->cmdp->switches, name);
+
+			copy.key |= (key >= 0) ? (key & SW_NOEVAL) : 0;
+		}
+
+		XFREE(names);
+	}
+
+	cmdent_interp(&copy);
+
+	const MATCHHOOK match = {hook->atr, hook->now, hook_evaluate, &copy};
+
+	return atr_match_hook(hook->thing, run->player, text, &match);
+}
+
+/** @brief Is there a switch that this command does not have? */
+static bool cmdent_unknown_switch(const CMDRUN *run)
+{
+	bool unknown = false;
+
+	if (run->switchp)
+	{
+		char *names = XSTRDUP(run->switchp, "names"), *next = NULL;
+
+		for (char *name = strtok_r(names, "/", &next); name && !unknown; name = strtok_r(NULL, "/", &next))
+		{
+			unknown = !run->cmdp->switches || (search_nametab(run->player, run->cmdp->switches, name) == -1);
+		}
+
+		XFREE(names);
+	}
+
+	return unknown;
+}
+
+/** @brief The command that a character replaces: a hook of 'say' is also for "text */
+static const char *leadin_name(const CMDRUN *run)
+{
+	switch (*run->cmdp->cmdname)
+	{
+	case '"':
+		return "say";
+
+	case ':':
+		return (run->unp_command[0] && run->unp_command[1] == ' ') ? "pose/nospace" : "pose";
+
+	case ';':
+		return "pose/nospace";
+
+	case '\\':
+		return "@emit";
+
+	default:
+		return NULL;
+	}
+}
+
+/**
+ * @brief Try the hooks that take the place of a command: \@hook/override and \@hook/extend
+ *
+ * @return true if a $-command ran: there is nothing more to do
+ */
+static bool cmdent_replaced(const CMDRUN *run)
+{
+	const CMDENT *cmdp = run->cmdp;
+	char *text = NULL;
+	bool replaced = false;
+
+	if (cmdp->override || (cmdp->extend && cmdent_unknown_switch(run)))
+	{
+		const HOOKENT *extend = cmdent_unknown_switch(run) ? cmdp->extend : NULL;
+
+		text = added_command_text(run);
+		replaced = cmdent_hook(run, cmdp->override, text) || cmdent_hook(run, extend, text);
+	}
+	else if (cmdp->callseq & CS_LEADIN)
+	{
+		const char *name = leadin_name(run);
+		char word[SBUF_SIZE];
+
+		if (name)
+		{
+			XSTRCPY(word, name);
+			word[strcspn(word, "/")] = '\0';
+
+			const CMDENT *full = (CMDENT *)hashfind(word, &mushstate.command_htab);
+
+			if (full && !(full->callseq & CS_ADDED) && full->override)
+			{
+				text = XASPRINTF("text", "%s %s", name, skip_whitespace(run->unp_command + 1));
+				replaced = cmdent_hook(run, full->override, text);
+			}
+		}
+	}
+
+	XFREE(text);
+	return replaced;
+}
+
 static void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref cause, bool interactive, char *arg, char *unp_command, char *cargs[], int ncargs)
 {
 	CMDRUN run = {cmdp, switchp, player, cause, interactive, arg, unp_command, cargs, ncargs, 0, 0};
@@ -755,7 +903,7 @@ static void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref caus
 		return;
 	}
 
-	if (!cmdent_allowed(&run) || !cmdent_switches(&run))
+	if (!cmdent_allowed(&run) || (!added && cmdent_replaced(&run)) || !cmdent_switches(&run))
 	{
 		return;
 	}
@@ -921,6 +1069,29 @@ static void run_hook(const COMMAND_CALL *call, const CMDENT *cmdp, HOOKENT *hook
 }
 
 /**
+ * @brief Try the \@hook/override of a command that moves, when an exit or an alias replaces its name
+ *
+ * @param call Command being executed
+ * @param cmdp Command: goto, enter or leave
+ * @param where What comes after its name, or NULL
+ * @return true if a $-command took its place
+ */
+static bool run_override(const COMMAND_CALL *call, CMDENT *cmdp, const char *where)
+{
+	if ((cmdp->callseq & CS_ADDED) || !cmdp->override)
+	{
+		return false;
+	}
+
+	const CMDRUN run = {cmdp, NULL, call->player, call->cause, call->interactive, NULL, NULL, call->args, call->nargs, 0, 0};
+	char *text = XASPRINTF("text", "%s%s%s", cmdp->cmdname, where ? " " : "", where ? where : "");
+	const bool replaced = cmdent_hook(&run, cmdp->override, text);
+
+	XFREE(text);
+	return replaced;
+}
+
+/**
  * @brief Go through the exit that was just matched, if any
  *
  * @param call		Command being executed
@@ -952,7 +1123,7 @@ static bool use_matched_exit(const COMMAND_CALL *call, int divest)
 			XFREE(buf);
 		}
 	}
-	else
+	else if (!run_override(call, goto_cmdp, call->command))
 	{
 		run_hook(call, goto_cmdp, goto_cmdp->pre_hook);
 		move_exit(call->player, exit, divest, NOGO_MESSAGE, 0);
@@ -1108,9 +1279,13 @@ static bool try_move_aliases(const COMMAND_CALL *call, char *text)
 
 	if (check_cmd_access(player, leave_cmdp, call->args, call->nargs) && is_alias(Location(player), A_LALIAS, text))
 	{
-		run_hook(call, leave_cmdp, leave_cmdp->pre_hook);
-		do_leave(player, player, 0);
-		run_hook(call, leave_cmdp, leave_cmdp->post_hook);
+		if (!run_override(call, leave_cmdp, NULL))
+		{
+			run_hook(call, leave_cmdp, leave_cmdp->pre_hook);
+			do_leave(player, player, 0);
+			run_hook(call, leave_cmdp, leave_cmdp->post_hook);
+		}
+
 		return true;
 	}
 
@@ -1120,9 +1295,17 @@ static bool try_move_aliases(const COMMAND_CALL *call, char *text)
 		{
 			if (is_alias(thing, A_EALIAS, text))
 			{
-				run_hook(call, enter_cmdp, enter_cmdp->pre_hook);
-				do_enter_internal(player, thing, 0);
-				run_hook(call, enter_cmdp, enter_cmdp->post_hook);
+				char number[SBUF_SIZE];
+
+				XSPRINTF(number, "#%d", thing);
+
+				if (!run_override(call, enter_cmdp, number))
+				{
+					run_hook(call, enter_cmdp, enter_cmdp->pre_hook);
+					do_enter_internal(player, thing, 0);
+					run_hook(call, enter_cmdp, enter_cmdp->post_hook);
+				}
+
 				return true;
 			}
 		}

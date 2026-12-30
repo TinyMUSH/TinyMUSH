@@ -1,6 +1,6 @@
 # Plan of the work on TinyMUSH
 
-Updated on December 30, 2026, after v4.0.0.1507.
+Updated on December 30, 2026, after v4.0.0.1509.
 
 What is done, what remains, and why each choice was made. The first steps were the refactoring of `src/netmush`, hence the name of this page.
 
@@ -865,11 +865,12 @@ Done, with the test `websounds` and [docs/SOUNDS.md](../../docs/SOUNDS.md) for t
 
 A second comparison with PennMUSH (commit `8b6305b`), of all its functions and commands. The examples of its help were run here too: they show the functions that have the same name and another meaning. In this order:
 
-- **A. Control and tools for softcode.** `@retry`, `testlock()`, `lockfilter()`, `scan()`, `lpids()`, `pidinfo()`: **done**, with the test `softcodecontrol`. `@hook/override` and `@hook/extend` are the largest part, and wait until the end.
+- **A. Control and tools for softcode.** `@retry`, `testlock()`, `lockfilter()`, `scan()`, `lpids()`, `pidinfo()`: **done**, with the test `softcodecontrol`. `@hook/override` and `@hook/extend`: **done** last, with the test `hookoverride`.
 - **B. Lists and regular expressions.** `ldelete()` with several positions, `reswitch()`, `reglmatch()`, `reglattrp()`, `isregexp()`, `cond()`, `setsymdiff()`, `randextract()`, `namegrab()`, `vmin()`, `vmax()`, and their variants: **done**, with the test `listsregexps`. `reglattr()` was already there. `lsymdiff()` is ours: `setsymdiff()` with a sort type, as `ldiff()`.
 - **C. Text and time.** `timestring()`, `stringsecs()`, `timecalc()`, `secscalc()`, `ordinal()`, `fraction()`, `colors()`, `decompose()`, `brackets()`: **done**, with the test `texttime`.
 - **E. Other names** for what already exists: `randword()`, `playermem()`, `soundslike()`, `trimtiny()`, `urlencode()`, `urldecode()`, `semipose`, `@atrchown`, the switches `/inline`, `/preserve` and `/silent`, some flags: **done**, with the test `pennnames`. `@if` and `@ifelse` are not other names: there is no such command here, `@switch` and `@assert` do it.
-- **D. Scenes and players.** `@message` with `@pageformat`, `@outpageformat` and `@chatformat`; `@follow`; `@grep`, `@whereis`: **done**, with the test `scenes`. What remains of this step: `@hook/override`, and the table for those who come from PennMUSH.
+- **D. Scenes and players.** `@message` with `@pageformat`, `@outpageformat` and `@chatformat`; `@follow`; `@grep`, `@whereis`: **done**, with the test `scenes`.
+- **The table for those who come from PennMUSH**: **done**, `help PennMUSH`. The test `pennhelp` reads its tables in the help and tries each line.
 
 Rules of this step:
 
@@ -886,6 +887,9 @@ Rules of this step:
 - **`com_message_as()` makes its list of recipients first**: a format can leave the channel, or destroy it.
 - **`follow` and the others are only aliases** of `@follow`: a command of the server would hide the `$follow *` of a game. Nothing is in the database, as for `@walk`. PennMUSH also has messages (`@ofollow`, `@afollow`...), not here.
 - **`@message` runs an attribute as `u()`**: the sender must be able to read it. `/spoof` and `/nospoof` of PennMUSH are not there.
-- **Same name, other meaning: ours stay**, because they follow TinyMUSH 3 or TinyMUX: `linsert()`, `lreplace()`, `trim()`, `squish()`, `inc()`, `dec()`, `unique()`, `hmac()`. A table for those who come from PennMUSH will tell the differences.
+- **Same name, other meaning: ours stay**, because they follow TinyMUSH 3 or TinyMUX: `linsert()`, `lreplace()`, `trim()`, `squish()`, `inc()`, `dec()`, `unique()`, `hmac()`. `help PennMUSH` tells the differences.
+- **A `$`-command that replaces a command** (`cmdent_replaced()`) is compared to the text as it was typed, with the full name of the command and its switches. Only what it captured is evaluated, once, as the arguments of the command would be. If nothing matches, nothing was evaluated, and the usual command runs.
+- **The object of `@hook/override` always has the usual command**, so its `$`-command can call it without a loop. `@hook` itself cannot be replaced.
+- **`@hook/override` gives no right**: who cannot use a command does not reach the hook. It takes none either: a command that checks the player in its own code, such as `@boot`, no longer does when it is replaced. The help says so.
 
 Not to take: `@respond`, `@sitelock` and `@config`, which we have in another form; `checkpass()` and `pcreate()`, for security; `buy`, `@suggest`, `accent()`, `ns...()`, `@recycle`.

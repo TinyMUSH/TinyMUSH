@@ -575,6 +575,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   '@hook/before <command>', '@hook/after <command>', and
   '@hook/permit <command>' delete those respective hooks.
  
+  '@hook/override' and '@hook/extend' replace a command with a $-command: see
+  'wizhelp @hook7'.
+ 
   '@hook/list' shows the hooks of all the commands. '@hook/list <pattern>'
   only shows those of the commands with these names: '@hook/list @c*'.
  
@@ -653,6 +656,64 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
     > @name me=Wizard
     > @pemit me=Test
     Test
+ 
+  Continued in 'wizhelp @hook7'.
+ 
+& @hook7
+& @hook/override
+& @hook/extend
+ 
+  '@hook/override <command>=<object>[/<attribute>]' looks for a $-command in
+  this attribute, or in all those of <object> and of its parents. If one of
+  them matches, it runs and the command does not. If not, the command does what
+  it always does.
+ 
+  '@hook/extend <command>=<object>[/<attribute>]' does this only when the
+  command has a switch that it does not know: you can add new ones.
+ 
+  With /inline, the $-command runs at once and not from the queue: it has the
+  registers of the caller, and a @break stops the caller too.
+ 
+  '@hook/override <command>' and '@hook/extend <command>' remove the hook.
+ 
+  Continued in 'wizhelp @hook8'.
+ 
+& @hook8
+ 
+  The pattern has the full name of the command: '$say *' is also for "text, and
+  '$pose *', '$pose/nospace *' and '$@emit *' for the other characters. It is
+  '$goto *' for the name of an exit. It is compared to the command as it was
+  typed: then what it found is evaluated as the command would do. With the flag
+  no_parse, the attribute gets it as it was typed.
+ 
+  The UseLock of <object> and its flag HALT count. It does not need the flag
+  COMMANDS. When <object> is destroyed, the usual command comes back.
+ 
+  <object> itself always has the usual command: its $-command can use it.
+ 
+  Who cannot use a command at all does not reach the hook. But some commands
+  look at the rights of the player by themselves, such as @boot: a $-command
+  that replaces them must do it too.
+ 
+  Continued in 'wizhelp @hook9'.
+ 
+& @hook9
+ 
+  Examples:
+ 
+    > &SAY #10=$say *:@remit %L=%N [if(hasflag(%#,SLAVE),whispers,says)] "%0"
+    > @hook/override say=#10/SAY
+    > say hello
+    Wizard says "hello"
+ 
+    > &LOOK_FAR #10=$look/far *:@pemit %#=You look at %0 with a telescope.
+    > @hook/extend look=#10/LOOK_FAR
+    > look/far the island
+    You look at the island with a telescope.
+ 
+  @addcommand also replaces a command, but always, and for every switch.
+ 
+  See also: @addcommand, $-commands, @break, SWITCHES.
  
 & internalgoto
   Command: internalgoto

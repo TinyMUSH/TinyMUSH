@@ -218,7 +218,7 @@ char *matching_commands(dbref player, dbref thing, char *text, bool is_parent, i
 	return names;
 }
 
-static int atr_match1(dbref thing, dbref parent, dbref player, char type, char *str, char *raw_str, int check_exclude, int hash_insert)
+static int atr_match1(dbref thing, dbref parent, dbref player, char type, char *str, char *raw_str, int check_exclude, int hash_insert, const MATCHHOOK *hook)
 {
 	dbref aowner;
 	int match, attr, aflags, alen, i;
@@ -248,6 +248,11 @@ static int atr_match1(dbref thing, dbref parent, dbref player, char type, char *
 		 */
 
 		if (!ap || (ap->flags & AF_NOPROG))
+		{
+			continue;
+		}
+
+		if (hook && (hook->atr != NOTHING) && (hook->atr != attr))
 		{
 			continue;
 		}
@@ -307,7 +312,12 @@ static int atr_match1(dbref thing, dbref parent, dbref player, char type, char *
 		{
 			match = 1;
 
-			if (aflags & AF_NOW)
+			if (hook && !(aflags & AF_NOPARSE))
+			{
+				hook->evaluate(hook->data, args);
+			}
+
+			if ((aflags & AF_NOW) || (hook && hook->now))
 			{
 				process_cmdline(thing, player, s, args, NUM_ENV_VARS, NULL);
 			}
@@ -331,17 +341,18 @@ static int atr_match1(dbref thing, dbref parent, dbref player, char type, char *
 	return (match);
 }
 
-int atr_match(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parents)
+static int atr_match_with(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parents, const MATCHHOOK *hook)
 {
 	int match, lev, result, exclude, insert;
 	dbref parent;
 
 	/*
 	 * If thing is halted, or it doesn't have a COMMANDS flag and we're
-	 * we're doing a $-match, don't check it.
+	 * we're doing a $-match, don't check it. A hook names its object: it
+	 * does not need the flag.
 	 */
 
-	if (((type == AMATCH_CMD) && !Has_Commands(thing) && mushconf.req_cmds_flag) || Halted(thing))
+	if (((type == AMATCH_CMD) && !hook && !Has_Commands(thing) && mushconf.req_cmds_flag) || Halted(thing))
 	{
 		return 0;
 	}
@@ -354,7 +365,7 @@ int atr_match(dbref thing, dbref player, char type, char *str, char *raw_str, in
 	if (!check_parents || Orphan(thing))
 	{
 		/* A lock that refuses is not a match */
-		return atr_match1(thing, thing, player, type, str, raw_str, 0, 0) > 0;
+		return atr_match1(thing, thing, player, type, str, raw_str, 0, 0, hook) > 0;
 	}
 
 	/*
@@ -370,7 +381,7 @@ int atr_match(dbref thing, dbref player, char type, char *str, char *raw_str, in
 			insert = 0;
 		}
 
-		result = atr_match1(thing, parent, player, type, str, raw_str, exclude, insert);
+		result = atr_match1(thing, parent, player, type, str, raw_str, exclude, insert, hook);
 
 		if (result > 0)
 		{
@@ -384,6 +395,27 @@ int atr_match(dbref thing, dbref player, char type, char *str, char *raw_str, in
 		exclude = 1;
 	}
 	return match;
+}
+
+int atr_match(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parents)
+{
+	return atr_match_with(thing, player, type, str, raw_str, check_parents, NULL);
+}
+
+/**
+ * @brief Run the $-commands of a hook that match a command
+ *
+ * The locks and the flags of the object count, as for its other $-commands.
+ *
+ * @param thing Object
+ * @param player Who typed the command
+ * @param text Command, not evaluated
+ * @param hook Which attribute, and how
+ * @return bool false if nothing matched: the command does what it always does
+ */
+bool atr_match_hook(dbref thing, dbref player, char *text, const MATCHHOOK *hook)
+{
+	return atr_match_with(thing, player, AMATCH_CMD, text, text, 1, hook) > 0;
 }
 
 /* match a list of things, using the no_command flag */
