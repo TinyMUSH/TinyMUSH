@@ -6205,7 +6205,8 @@ See also: @link, @open.
  
 	aposs()		default()	edefault()	eval()
 	get()		get_eval()	grep()		grepi()
-	hasattr()	hasattrp()	lattr()		lcmds()
+	hasattr()	hasattrp()	lattr()		lattrp()
+	reglattr()	lcmds()		crc32obj()
 	nattr()
 	obj()		objcall()	objeval()	poss()		
 	regrep()	regrepi()	subj()		u()		
@@ -6246,7 +6247,7 @@ See also: @link, @open.
  
   Registers:
 	lregs()		qsub()		qvars()		r()	
-	setq()		setr()
+	setq()		setr()		unsetq()
  
   Side-effect functions:
 	command()	create()	force()		link()		
@@ -6294,7 +6295,8 @@ See also: @link, @open.
  
   Other:
  	delimit()	itemize()	lpos()		tokens()
-	words()
+	words()		linsert()	delextract()	zip()
+	pickrand()	caplist()	lmath()		distribute()
   
 & MATH FUNCTIONS
   Topic: Math and Logic Functions
@@ -6310,7 +6312,8 @@ See also: @link, @open.
 	lfalse()	ltrue()
  
   Miscellaneous:
-	add()		abs()		baseconv()	bound()
+	add()		abs()		baseconv()	between()
+	bound()		fmod()		pack()		roman()		unpack()
 	ceil()		dec()		dist2d()	dist3d()	
 	div()		e()		exp()		fdiv()		
 	floor()		floordiv()	inc()		ladd()		
@@ -6326,16 +6329,16 @@ See also: @link, @open.
   Topic: Advanced Math Functions
  
   Bitfield manipulation:
-	band()		bnand()		bor()
+	band()		bnand()		bor()		bxor()
 	shl()		shr()
  
   Trigonometry:
 	acos()		acosd()		asin()		asind()
-	atan()		atand()		cos()		cosd()
+	atan()		atan2()		atand()		cos()		cosd()
 	sin()		sind()		tan()		tand()
  
   Vectors:
-	vadd()		vand()		vdim()		vdot()
+	vadd()		vand()		vcross()	vdim()		vdot()
 	vmag()		vmul()		vor()		vsub()
 	vunit()		vxor()
  
@@ -6344,24 +6347,25 @@ See also: @link, @open.
  
   Conditionals:
 	allof()		firstof()	strallof()	strfirstof()
-	case()		ifelse()	iffalse()	iftrue()
+	case()		caseall()	ifelse()
+	iffalse()	iftrue()
 	ifzero()	nonzero()	switch()	switchall()
 	usefalse()	usetrue()
  
   Time:
 	convsecs()	convtime()	etimefmt()	secs()
-	time()		timefmt()
+	time()		timefmt()	moon()
  
   MUSH state data:
        config()		connrecord()	hasmodule()	modules()
        mudname()	mushname()	restarts()	restarttime()
-       starttime()	version()
+       starttime()	version()	motd()		poll()
  
   Other:
 	die()		helptext()	textsearch()
 	isjson()	json()		json_mod()	json_query()
 	lnum()		lrand()		oob()
-	rand()
+	rand()		subnetmatch()
   
 & STRING FUNCTIONS
   Topic: String Functions
@@ -6369,7 +6373,8 @@ See also: @link, @open.
   String comparison:
 	alphamax()	alphamin()	comp()		diffpos()
 	strdistance()
-	isalnum()	isdbref()	isnum()		isword()	
+	isalnum()	isalpha()	isdbref()	isdigit()
+	isnum()		isword()	soundex()	soundlike()
 	regmatch()	regmatchi()	streq()		strmatch()
 	wildmatch()
   
@@ -6380,7 +6385,9 @@ See also: @link, @open.
   String alteration:
 	chomp()		delete()	edit()		merge()
 	regedit()	regediti()	regeditall()	regeditalli()
-	reverse()	scramble()	strinsert()	tr()
+	reverse()	scramble()	garble()	strinsert()
+	strreplace()	stripaccents()	tr()
+	strdiff()	strinter()	strunique()
  
   Characters, formats and codes:
 	chr()		crc32()		decode64()	digest()
@@ -6403,6 +6410,7 @@ See also: @link, @open.
 	capstr()	lcstr()		ucstr()
 	repeat()	space()		squish()	trim()		
 	border()	cborder()	rborder()	wrap()
+	wrapcolumns()
 	ljust()		center()	rjust()
 	tables()	ctables()	rtables()
   
@@ -6410,6 +6418,7 @@ See also: @link, @open.
 	ansipos()	art()		beep()		cat()
 	clickable()	foreach()	join()		parenmatch()	pos()
 	speak()		spellnum()	strcat()	strlen()	valid()
+	vwidth()
 	wordpos()
  
 & STRUCTURE FUNCTIONS
@@ -12860,6 +12869,424 @@ performed and the walk down the list stops.
      You say, "1"
      > say isword(Test123)
      You say, "0"
+ 
+& ATAN2()
+  Function: atan2(<y>,<x>[,<units>])
+ 
+  Returns the angle between the X axis and the point (<x>,<y>), in the four
+  quarters of the circle. <units> is 'radians' (default), 'degrees' or
+  'gradians', or only their first letter.
+ 
+  Example:
+    > think atan2(1,-1,degrees)
+    135
+ 
+  See also: atan(), vdot().
+ 
+& BETWEEN()
+  Function: between(<low>,<high>,<number>[,<inclusive>])
+ 
+  Returns 1 if <number> is between <low> and <high>, and 0 if it is not. The
+  two limits are only good if <inclusive> is true.
+ 
+  Examples:
+    > think between(1,10,5) between(1,10,10) between(1,10,10,1)
+    1 0 1
+ 
+  See also: bound(), gt(), lt().
+ 
+& BXOR()
+  Function: bxor(<number>[,<number>...])
+ 
+  Returns the exclusive OR of the bits of the numbers: it changes in the
+  first one the bits that are 1 in the others.
+ 
+  Example:
+    > think bxor(922,785)
+    139
+ 
+  See also: band(), bnand(), bor(), shl(), shr().
+ 
+& CAPLIST()
+  Function: caplist(<list>[,<delim>[,<odelim>]])
+ 
+  Writes a title: the first letter of each word becomes a capital. Small words
+  such as 'a', 'the', 'and' or 'of' are in lower case, but not at the start or
+  at the end. The other letters do not change.
+ 
+  Example:
+    > think caplist(a tale of two cities)
+    A Tale of Two Cities
+ 
+  See also: capstr(), lcstr(), ucstr().
+ 
+& CASEALL()
+  Function: caseall(<text>,<text 1>,<result 1>[,<text 2>,<result 2>]...
+                    [,<default>])
+ 
+  As case(), but returns the results of all the texts that are the same as
+  <text>, one after the other. In a result, #$ is <text>.
+ 
+  Example:
+    > think caseall(b,a,1,b,2,b,3,none)
+    23
+ 
+  See also: case(), switchall().
+ 
+& CRC32OBJ()
+  Function: crc32obj(<object>)
+ 
+  Returns a number that depends on the attributes of <object> that you can
+  read. If it changed, one of them changed. You must be able to examine the
+  object.
+ 
+  See also: crc32(), lattr().
+ 
+& DELEXTRACT()
+  Function: delextract(<list>,<first>,<count>[,<delim>])
+ 
+  Returns <list> without <count> words from the position <first>: it removes
+  what extract() gives. The first word is 1.
+ 
+  Example:
+    > think delextract(a b c d e,2,2)
+    a d e
+ 
+  See also: extract(), ldelete(), remove().
+ 
+& DISTRIBUTE()
+  Function: distribute(<points>,<bins>[,<odelim>])
+ 
+  Shares <points> at random between <bins>, and returns the list of what each
+  one received. There are 1,000,000 points and 2,000 bins at most.
+ 
+  Example:
+    > think distribute(100,5)
+    25 16 17 22 20
+ 
+  See also: die(), lrand(), rand().
+ 
+& FMOD()
+  Function: fmod(<number>,<divisor>)
+ 
+  Returns what remains of the division of two numbers, that can have
+  decimals. The result has the sign of <number>.
+ 
+  Example:
+    > think fmod(6.5,2.5)
+    1.5
+ 
+  See also: fdiv(), mod().
+ 
+& GARBLE()
+  Function: garble(<text>,<percent>)
+ 
+  Returns <text> with about <percent> percent of its characters replaced by
+  others at random, as a bad radio. The spaces do not change.
+ 
+  Example:
+    > think garble(Send help to the third moon,20)
+    S8nd help to t:e thirP moo^
+ 
+  See also: scramble().
+ 
+& ISALPHA()
+  Function: isalpha(<string>)
+ 
+  Returns 1 if all the characters of <string> are letters, and 0 if they are
+  not. As isword(), but an empty string gives 0.
+ 
+  See also: isalnum(), isdigit(), isword().
+ 
+& ISDIGIT()
+  Function: isdigit(<string>)
+ 
+  Returns 1 if all the characters of <string> are digits, and 0 if they are
+  not, or if there is none. A sign or a decimal point is not a digit: see
+  isnum().
+ 
+  See also: isalnum(), isalpha(), isnum().
+ 
+& LATTRP()
+  Function: lattrp(<object>[/<wild-pattern>][,<odelim>])
+            lattrp(<object>[/<wild-pattern>],<start>,<count>[,<odelim>])
+ 
+  As lattr(), but with the attributes of the parents of <object>.
+ 
+  See also: hasattrp(), lattr(), reglattr().
+ 
+& LINSERT()
+  Function: linsert(<list>,<position>,<word>[,<delim>])
+ 
+  Puts a word in a list. The first position is 0, when it is 1 for insert().
+  A position under 0 is the start, and a position too high is the end.
+ 
+  Example:
+    > think linsert(red blue green,1,yellow)
+    red yellow blue green
+ 
+  See also: insert(), ldelete(), replace().
+ 
+& LMATH()
+  Function: lmath(<operation>,<list>[,<delim>])
+ 
+  Does an operation on the numbers of a list:
+    add, sum     the sum                  mean, avg   the average
+    sub          the first minus others   median      the middle number
+    mul          the product              stddev      the standard deviation
+    div          the first divided by the others
+    mod          the same, but what remains of the division of integers
+    min, max     the lowest or the highest
+ 
+  The list is all the population for stddev, when it is a sample of it for
+  the function stddev().
+ 
+  Example:
+    > think lmath(sub,100|25|10,|)
+    65
+ 
+  See also: ladd(), lmax(), lmin(), mean(), median(), stddev().
+ 
+& MOON()
+  Function: moon([<secs>[,<numeric>]])
+ 
+  Returns the phase of the moon, now or at the time <secs>. If <numeric> is
+  true, it is the percentage of the moon that we see, with a minus sign when
+  it goes down.
+ 
+  Examples:
+    > think moon(948100000)
+    The Moon is Waxing Gibbous (81% of Full)
+    > think moon(948100000,1)
+    81
+ 
+  See also: secs(), timefmt().
+ 
+& MOTD()
+  Function: motd()
+ 
+  Returns the message of the day, that wizards set with @motd.
+ 
+  See also: poll().
+ 
+& PACK()
+  Function: pack(<number>[,<radix>[,<baseconv>]])
+ 
+  Writes an integer with <radix> digits, from 2 to 64. It is 64 by default,
+  which gives a short text. The digits are 0-9, A-Z, a-z, @ and $, as in the
+  bulletin board of Myrddin. If <baseconv> is true, they are the ones of
+  baseconv().
+ 
+  Examples:
+    > think pack(629126998)
+    bVxTM
+    > think pack(629126998,16)
+    257FB756
+ 
+  See also: baseconv(), unpack().
+ 
+& PICKRAND()
+  Function: pickrand(<list>[,<delim>])
+ 
+  Returns a word of <list> at random.
+ 
+  Example:
+    > think pickrand(red blue green)
+    blue
+ 
+  See also: lrand(), rand(), shuffle().
+ 
+& POLL()
+  Function: poll()
+ 
+  Returns the title of the last column of WHO, that wizards set with @poll.
+ 
+  See also: doing(), motd().
+ 
+& REGLATTR()
+  Function: reglattr(<object>,<regexp>[,<odelim>])
+ 
+  Returns the names of the attributes of <object> that match a regular
+  expression, in upper or lower case. As lattr(), it only gives those that
+  you can read.
+ 
+  Example:
+    > think reglattr(me,^(cmd|fn)_)
+    CMD_LOOK FN_TITLE
+ 
+  See also: lattr(), lattrp(), regmatch().
+ 
+& ROMAN()
+  Function: roman(<number>)
+ 
+  Writes a number from 1 to 3999 with the digits of the Romans.
+ 
+  Example:
+    > think roman(1999)
+    MCMXCIX
+ 
+  See also: spellnum().
+ 
+& SOUNDEX()
+  Function: soundex(<word>)
+ 
+  Returns a code of four characters, that is often the same for the words that
+  sound alike in English. The accents do not count.
+ 
+  Example:
+    > think soundex(smith) soundex(smyth)
+    S530 S530
+ 
+  See also: soundlike(), strdistance().
+ 
+& SOUNDLIKE()
+  Function: soundlike(<word>,<word>)
+ 
+  Returns 1 if two words have the same code of soundex(), and 0 if they do
+  not.
+ 
+  See also: soundex(), strdistance().
+ 
+& STRDIFF()
+  Function: strdiff(<string>,<other>)
+ 
+  Returns the characters of <string> that are not in <other>, each one only
+  once and without its color.
+ 
+  Example:
+    > think strdiff(hello,world)
+    he
+ 
+  See also: strinter(), strunique().
+ 
+& STRINTER()
+  Function: strinter(<string>,<other>)
+ 
+  Returns the characters of <string> that are also in <other>, each one only
+  once and without its color.
+ 
+  Example:
+    > think strinter(hello,world)
+    lo
+ 
+  See also: strdiff(), strunique().
+ 
+& STRIPACCENTS()
+  Function: stripaccents(<string>)
+ 
+  Returns <string> without its accents. A character that has nothing near it
+  in ASCII becomes a '?' for each column that it takes.
+ 
+  See also: chr(), ord(), stripansi().
+ 
+& STRREPLACE()
+  Function: strreplace(<string>,<first>,<count>,<text>)
+ 
+  Puts <text> in the place of <count> characters of <string>. The first
+  character is 0.
+ 
+  Example:
+    > think strreplace(abcdef,1,2,XYZ)
+    aXYZdef
+ 
+  See also: delete(), mid(), strinsert().
+ 
+& STRUNIQUE()
+  Function: strunique(<string>)
+ 
+  Returns the characters of <string>, each one only once and without its
+  color.
+ 
+  Example:
+    > think strunique(banana)
+    ban
+ 
+  See also: strdiff(), strinter(), unique().
+ 
+& SUBNETMATCH()
+  Function: subnetmatch(<address>,<network>/<bits>)
+            subnetmatch(<address>,<network>,<mask>)
+ 
+  Returns 1 if an address of the internet is in a network, and 0 if it is
+  not. Both can be IPv4 or IPv6.
+ 
+  Examples:
+    > think subnetmatch(192.168.1.50,192.168.1.0/24)
+    1
+    > think subnetmatch(10.0.0.1,10.0.0.0,255.0.0.0)
+    1
+ 
+& UNPACK()
+  Function: unpack(<text>[,<radix>[,<baseconv>]])
+ 
+  Reads a number that pack() wrote, with the same <radix> and <baseconv>.
+ 
+  Example:
+    > think unpack(bVxTM)
+    629126998
+ 
+  See also: baseconv(), pack().
+ 
+& UNSETQ()
+  Function: unsetq([<register>[,<register>...]])
+ 
+  Clears some registers of setq(), or all of them if you give none.
+ 
+  Example:
+    > think setq(0,a,1,b)[unsetq(0)]<%q0><%q1>
+    <><b>
+ 
+  See also: lregs(), setq().
+ 
+& VCROSS()
+  Function: vcross(<vector>,<vector>[,<delim>[,<odelim>]])
+ 
+  Returns the cross product of two vectors of three numbers: a vector at a
+  right angle to both.
+ 
+  Example:
+    > think vcross(1 0 0,0 1 0)
+    0 0 1
+ 
+  See also: vdot(), vmul().
+ 
+& VWIDTH()
+  Function: vwidth(<string>)
+ 
+  Returns the number of columns that <string> takes on the screen, when
+  strlen() counts its characters. A character of Chinese or an emoji takes
+  two columns.
+ 
+  See also: strlen().
+ 
+& WRAPCOLUMNS()
+  Function: wrapcolumns(<text>,<width>,<columns>[,<just>[,<left>[,<middle>
+                        [,<right>[,<order>]]]]])
+ 
+  Puts a text in <columns> columns of <width> characters, as in a newspaper.
+  <just> is L, R or C: at the left (default), at the right or in the center.
+  <left>, <middle> and <right> are the borders of each line, and the text
+  between two columns. The columns are filled one after the other, or line by
+  line if <order> is 1.
+ 
+  Example:
+    > think wrapcolumns(one two three four,5,2,L,|,|,|)
+    |one  |three|
+    |two  |four |
+ 
+  See also: columns(), table(), wrap().
+ 
+& ZIP()
+  Function: zip(<list 1>,<list 2>[,<delim>[,<odelim>]])
+ 
+  Returns the words of two lists in turn: one of the first, one of the second.
+  The end of the longer list comes last.
+ 
+  Example:
+    > think zip(a b c,1 2 3)
+    a 1 b 2 c 3
+ 
+  See also: mix().
  
 & ISALNUM()
   Function: isalnum(<string>)

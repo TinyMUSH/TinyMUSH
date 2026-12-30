@@ -256,6 +256,14 @@ void handle_vectors(char *buff, char **bufc, dbref player, dbref caller, dbref c
         return;
     }
 
+    if (oper == VEC_CROSS && n != 3)
+    {
+        XSAFELBSTR("#-1 VECTORS MUST BE DIMENSION OF 3", buff, bufc);
+        XFREE(v1);
+        XFREE(v2);
+        return;
+    }
+
     switch (oper)
     {
     case VEC_ADD:
@@ -373,9 +381,6 @@ void handle_vectors(char *buff, char **bufc, dbref player, dbref caller, dbref c
         /**
          * dot product: (a,b,c) . (d,e,f) = ad + be + cf
          *
-         * no cross product implementation yet: it would be
-         * (a,b,c) x (d,e,f) = (bf - ce, cd - af, ae - bd)
-         *
          */
         scalar = 0;
 
@@ -385,6 +390,22 @@ void handle_vectors(char *buff, char **bufc, dbref player, dbref caller, dbref c
         }
 
         fval(buff, bufc, scalar, FPTS_DIG);
+        break;
+
+    case VEC_CROSS:
+        /* (a,b,c) x (d,e,f) = (bf - ce, cd - af, ae - bd) */
+        for (int i = 0; i < 3; i++)
+        {
+            const int next = (i + 1) % 3, last = (i + 2) % 3;
+
+            if (i)
+            {
+                print_separator(&osep, buff, bufc);
+            }
+
+            fval(buff, bufc, strtold(v1[next], (char **)NULL) * strtold(v2[last], (char **)NULL) - strtold(v1[last], (char **)NULL) * strtold(v2[next], (char **)NULL), FPTS_DIG);
+        }
+
         break;
 
     default:

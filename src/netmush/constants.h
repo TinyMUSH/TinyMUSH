@@ -1130,7 +1130,7 @@
 #define VEC_SUB 1
 #define VEC_MUL 2
 #define VEC_DOT 3
-#define VEC_CROSS 4 /*!< not implemented */
+#define VEC_CROSS 4
 #define VEC_OR 7
 #define VEC_AND 8
 #define VEC_XOR 9
@@ -1234,6 +1234,7 @@
  *
  */
 #define LATTR_COUNT 0x01     /*!< nattr: just return attribute count */
+#define LATTR_PARENT 0x02    /*!< lattrp: with the attributes of the parents */
 #define LOCFN_WHERE 0x01     /*!< loc: where() vs. loc() */
 #define NAMEFN_FULLNAME 0x01 /*!< name: fullname() vs. name() */
 #define CHECK_PARENTS 0x01   /*!< hasattrp: recurse up the parent chain */

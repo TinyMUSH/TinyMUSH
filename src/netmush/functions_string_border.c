@@ -474,3 +474,86 @@ void fun_wrap(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 	write_lines(fargs[0], &lines, buff, bufc);
 }
 
+/** @brief Read an optional argument that is a number, between two limits */
+static int read_limited(char *fargs[], int nfargs, int number, int low, int high)
+{
+	const long value = (nfargs > number) ? strtol(fargs[number], NULL, 10) : low;
+
+	return (value < low) ? low : (value > high) ? high : (int)value;
+}
+
+/**
+ * @brief wrapcolumns(&lt;text&gt;, &lt;width&gt;, &lt;columns&gt;[, &lt;just&gt;[, &lt;left&gt;[, &lt;middle&gt;[, &lt;right&gt;[, &lt;order&gt;]]]]]): put a text in columns, as a newspaper
+ */
+void fun_wrapcolumns(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 3, 8, buff, bufc))
+	{
+		return;
+	}
+
+	LINES lines = {.width = read_limited(fargs, nfargs, 1, 1, LBUF_SIZE - 1), .separator = "\n"};
+	const int columns = read_limited(fargs, nfargs, 2, 1, LBUF_SIZE / 2), just = (nfargs > 3) ? tolower((unsigned char)*fargs[3]) : 'l';
+	const char *left = (nfargs > 4) ? fargs[4] : "", *middle = (nfargs > 5) ? fargs[5] : "", *right = (nfargs > 6) ? fargs[6] : "";
+	const bool across = nfargs > 7 && strtol(fargs[7], NULL, 10);
+	char *text = XMALLOC(LBUF_SIZE, "text"), *end = text, **cells = XMALLOC(LBUF_SIZE * sizeof(char *), "cells");
+	int count = 0;
+
+	lines.first_width = lines.width;
+	lines.just = (just == 'r') ? JUST_RIGHT : (just == 'c') ? JUST_CENTER : JUST_LEFT;
+	*text = '\0';
+
+	if (*fargs[0])
+	{
+		write_lines(fargs[0], &lines, text, &end);
+	}
+
+	for (char *line = *text ? text : NULL, *next = NULL; line; line = next)
+	{
+		next = strchr(line, '\n');
+
+		if (next)
+		{
+			*next++ = '\0';
+		}
+
+		cells[count++] = line;
+	}
+
+	const int rows = (count + columns - 1) / columns;
+
+	for (int row = 0; row < rows; row++)
+	{
+		if (row)
+		{
+			XSAFECRLF(buff, bufc);
+		}
+
+		XSAFELBSTR(left, buff, bufc);
+
+		/* Nothing more can be written once the buffer is full */
+		for (int column = 0; column < columns && *bufc - buff < LBUF_SIZE - 1; column++)
+		{
+			const long cell = across ? (long)row * columns + column : (long)column * rows + row;
+
+			if (column)
+			{
+				XSAFELBSTR(middle, buff, bufc);
+			}
+
+			if (cell < count)
+			{
+				XSAFELBSTR(cells[cell], buff, bufc);
+			}
+			else
+			{
+				fill_columns(buff, bufc, NULL, 0, lines.width);
+			}
+		}
+
+		XSAFELBSTR(right, buff, bufc);
+	}
+
+	XFREE(cells);
+	XFREE(text);
+}
