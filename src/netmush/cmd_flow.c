@@ -258,6 +258,15 @@ void bind_and_queue(dbref player, dbref cause, char *action, char *argstr, char 
 	XFREE(command2);
 }
 
+/** @brief Queue a \@notify of the player, after the commands that are already there */
+void queue_notify(dbref player, dbref cause, char *cargs[], int ncargs)
+{
+	char *command = XSTRDUP("@notify me", "command");
+
+	cque_wait_que(player, cause, 0, NOTHING, A_SEMAPHORE, command, cargs, ncargs, mushstate.rdata);
+	XFREE(command);
+}
+
 /*
  * New @dolist.  i.e.:
  * * @dolist #12 #34 #45 #123 #34644=@emit [name(##)]
@@ -268,7 +277,7 @@ void bind_and_queue(dbref player, dbref cause, char *action, char *argstr, char 
 
 void do_dolist(dbref player, dbref cause, int key, char *list, char *command, char *cargs[], int ncargs)
 {
-	char *tbuf, *curr, *objstring, delimiter = ' ';
+	char *curr, *objstring, delimiter = ' ';
 	int number = 0, now;
 
 	if (!list || *list == '\0')
@@ -305,14 +314,16 @@ void do_dolist(dbref player, dbref cause, int key, char *list, char *command, ch
 			number++;
 			objstring = parse_to(&curr, delimiter, EV_STRIP);
 			bind_and_queue(player, cause, command, objstring, cargs, ncargs, number, now);
+
+			if (now && (key & DOLIST_BREAK) && mushstate.break_called)
+			{
+				break;
+			}
 		}
 	}
 
 	if (key & DOLIST_NOTIFY)
 	{
-		tbuf = XMALLOC(LBUF_SIZE, "tbuf");
-		XSTRCPY(tbuf, (char *)"@notify me");
-		cque_wait_que(player, cause, 0, NOTHING, A_SEMAPHORE, tbuf, cargs, ncargs, mushstate.rdata);
-		XFREE(tbuf);
+		queue_notify(player, cause, cargs, ncargs);
 	}
 }

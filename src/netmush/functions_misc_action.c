@@ -113,12 +113,24 @@ void fun_link(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
  */
 void fun_tel(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
+	int key = 0;
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 3, buff, bufc))
+	{
+		return;
+	}
+
 	if (!check_command(player, "@teleport", buff, bufc, cargs, ncargs))
 	{
 		return;
 	}
 
-	do_teleport(player, cause, 0, fargs[0], fargs[1]);
+	if (nfargs > 2)
+	{
+		key = (strchr(fargs[2], 'q') ? TELEPORT_QUIET : 0) | (strchr(fargs[2], 'l') ? TELEPORT_LIST : 0);
+	}
+
+	do_teleport(player, cause, key, fargs[0], fargs[1]);
 }
 
 /**

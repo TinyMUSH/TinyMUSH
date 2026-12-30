@@ -1509,6 +1509,9 @@ the message paged normally.
 If the /noeval switch is specified, functions and percent-substitutions
 are not evaluated.
  
+With the /blind switch, the players do not see who else receives the page,
+and their reply only goes to you.
+ 
 Continued in 'help page2'.
   
 & page2  
@@ -2318,6 +2321,8 @@ Example:
     /delimit - List elements are separated by <delimiter>.
     /notify  - Queues a "@notify me" after all the @dolist'd commands.
     /now     - Commands are run immediately rather than placed on the queue.
+    /break   - With /now, a @break in <action> also stops the loop, and the
+               commands that follow the @dolist.
  
   '@iter' is the same as '@dolist/now'.
  
@@ -3126,6 +3131,8 @@ Emits <message> to everyone in <mobile>'s location, except for <mobile>.
  
 Available switches:
  
+  /list   - <mobile> is a list of objects, separated by spaces. None of them
+            receives the message, which goes to the location of the first.
   /noeval - Send the message unparsed.
   /speech - Explicitly mark the message as speech, causing PRESENCE
             permissions to be checked.
@@ -3656,7 +3663,8 @@ exit. (Note that '@teleport home' is not equivalent to the 'home'
 command.)
  
 The /quiet switch suppresses most messages. The /loud switch shows them:
-this is the default.
+this is the default. With the /list switch, <mobile> is a list of objects,
+separated by spaces.
  
 If you are set FIXED, or your owner is set FIXED, and you are not able
 to teleport anywhere (you are not a Wizard or Royalty and you do not
@@ -3750,6 +3758,7 @@ See also: JUMP_OK, FIXED, home, @lock
  
   The @trigger command supports the following switches:
      /quiet     - Omit 'Triggered.' messages.
+     /notify    - Queue a '@notify me' after the commands of the action list.
      /now       - Perform the action list immediately rather than placing
                   it on the queue.
  
@@ -12409,10 +12418,11 @@ performed and the walk down the list stops.
   identically to the command '@link <object>=<destination>'.
  
 & TEL()
-  Function: tel(<object>,<destination>)
+  Function: tel(<object>,<destination>[,<options>])
  
   This side-effect function teleports an object from one place to another,
   behaving identically to the command '@tel <object>=<destination>'.
+  <options> can have a 'q' for /quiet and an 'l' for /list.
  
 & WIPE()
   Function: wipe(<object>[/<wild-attr>])

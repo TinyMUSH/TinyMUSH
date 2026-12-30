@@ -78,6 +78,7 @@ static NAMETAB doing_sw[] = {
     {NULL, 0, 0, 0}};
 
 static NAMETAB dolist_sw[] = {
+    {(char *)"break", 1, CA_PUBLIC, DOLIST_BREAK | SW_MULTIPLE},
     {(char *)"delimit", 1, CA_PUBLIC, DOLIST_DELIMIT},
     {(char *)"space", 1, CA_PUBLIC, DOLIST_SPACE},
     {(char *)"notify", 1, CA_PUBLIC, DOLIST_NOTIFY | SW_MULTIPLE},
@@ -257,7 +258,13 @@ static NAMETAB notify_sw[] = {
     {(char *)"first", 1, CA_PUBLIC, NFY_NFY},
     {NULL, 0, 0, 0}};
 
+static NAMETAB page_sw[] = {
+    {(char *)"blind", 1, CA_PUBLIC, PAGE_BLIND | SW_MULTIPLE},
+    {(char *)"noeval", 1, CA_PUBLIC, SW_NOEVAL | SW_MULTIPLE},
+    {NULL, 0, 0, 0}};
+
 static NAMETAB oemit_sw[] = {
+    {(char *)"list", 1, CA_PUBLIC, PEMIT_LIST | SW_MULTIPLE},
     {(char *)"noeval", 1, CA_PUBLIC, SW_NOEVAL | SW_MULTIPLE},
     {(char *)"speech", 1, CA_PUBLIC, PEMIT_SPEECH | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
@@ -354,6 +361,7 @@ static NAMETAB switch_sw[] = {
     {NULL, 0, 0, 0}};
 
 static NAMETAB teleport_sw[] = {
+    {(char *)"list", 1, CA_PUBLIC, TELEPORT_LIST | SW_MULTIPLE},
     {(char *)"loud", 1, CA_PUBLIC, TELEPORT_DEFAULT},
     {(char *)"quiet", 1, CA_PUBLIC, TELEPORT_QUIET},
     {NULL, 0, 0, 0}};
@@ -370,6 +378,7 @@ static NAMETAB toad_sw[] = {
 
 static NAMETAB trig_sw[] = {
     {(char *)"quiet", 1, CA_PUBLIC, TRIG_QUIET},
+    {(char *)"notify", 1, CA_PUBLIC, TRIG_NOTIFY | SW_MULTIPLE},
     {(char *)"now", 1, CA_PUBLIC, TRIG_NOW | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
@@ -760,7 +769,7 @@ CMDENT command_table[] = {
     {(char *)"kill", NULL, CA_NO_GUEST | CA_NO_SLAVE, KILL_KILL, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_kill}},
     {(char *)"leave", leave_sw, CA_LOCATION, 0, CS_NO_ARGS | CS_INTERP, NULL, NULL, NULL, {do_leave}},
     {(char *)"look", look_sw, CA_LOCATION, LOOK_LOOK, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_look}},
-    {(char *)"page", noeval_sw, CA_NO_SLAVE, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_page}},
+    {(char *)"page", page_sw, CA_NO_SLAVE, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_page}},
     {(char *)"pose", pose_sw, CA_LOCATION | CA_NO_SLAVE, SAY_POSE, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_say}},
     {(char *)"reply", noeval_sw, CA_NO_SLAVE, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_reply_page}},
     {(char *)"say", noeval_sw, CA_LOCATION | CA_NO_SLAVE, SAY_SAY, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_say}},

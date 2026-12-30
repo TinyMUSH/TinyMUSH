@@ -7930,6 +7930,82 @@ def test_more_functions(new_server, checks):
     checks.check("lattrp: not for all", "CMD" not in joe.run(f"think <[lattrp({number})]>"))
 
 
+def test_more_switches(new_server, checks):
+    """page/blind, @oemit/list, @teleport/list, @dolist/break and @trigger/notify."""
+    server = new_server("moreswitches", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe, ann, bob = players(server, "Joe", "Ann", "Bob")
+
+    for client in (joe, ann, bob):
+        wizard.run(f"@tel *{client.run('think [name(me)]').split()[0]}=here")
+
+    for client in (joe, ann, bob):
+        client.run("think ready")
+
+    # Who else is paged
+    wizard.run("page Joe Ann=hello")
+    checks.check("page: the list", "To (Joe, Ann), " in joe.run("think"), "")
+    ann.run("think")
+    found = wizard.run("page/blind Joe Ann=secret")
+    checks.check("page/blind: the author sees the list", "(Joe, Ann)" in found, found)
+    found = joe.run("think")
+    checks.check("page/blind: the others do not", "pages: secret" in found and "Ann" not in found, found)
+    ann.run("think")
+    wizard.run("page/blind Joe Ann=:waves")
+    found = joe.run("think")
+    checks.check("page/blind: a pose", "From afar, " in found and "waves" in found and "Ann" not in found, found)
+    ann.run("think")
+    joe.run("reply answer")
+    checks.check("page/blind: a reply only goes to its author", "answer" in wizard.run("think") and "answer" not in ann.run("think"))
+    checks.check("page/blind/noeval", "[add(1,1)]" in wizard.run("page/blind/noeval Joe Ann=[add(1,1)]"))
+    joe.run("think")
+    ann.run("think")
+
+    # Everybody except a list
+    wizard.run("@oemit/list *Joe *Ann=a noise")
+    checks.check("@oemit/list", ["a noise" in client.run("think") for client in (joe, ann, bob)] == [False, False, True])
+    found = wizard.run("@oemit/list *Joe nosuch=a second noise")
+    checks.check("@oemit/list: an unknown name", "Emit except to whom?" in found and ["a second noise" in client.run("think") for client in (joe, ann, bob)] == [False, True, True], found)
+    checks.check("@oemit/list: nobody", "a third noise" not in wizard.run("@oemit/list nosuch=a third noise"))
+    checks.check("@oemit/list: a % stays", "100%s" in wizard.run("@oemit/list/noeval *Joe=100%s"))
+
+    # Several objects at once
+    wizard.run("@dig Attic")
+    attic = re.search(r"#\d+", wizard.run("think [search(rooms=Attic)]")).group(0)
+
+    for name in ("Lamp", "Rope", "Coin", "Nail"):
+        wizard.run(f"@create {name}")
+
+    wizard.run(f"@teleport/list/quiet Lamp nosuch Rope={attic}")
+    checks.check("@teleport/list", f"<{attic} {attic}>" in wizard.run("think <[loc(Lamp)] [loc(Rope)]>") or f"<2>" in wizard.run(f"think <[words(lcon({attic}))]>"))
+    checks.check("@teleport/list: no place", "Teleport them to where?" in wizard.run("@teleport/list Coin Nail"))
+    wizard.run(f"think [tel(Coin Nail,{attic},ql)]")
+    checks.check("tel() with a list", "<4>" in wizard.run(f"think <[words(lcon({attic}))]>"))
+    joe.run("@create Cup")
+    joe.run(f"@teleport/list Cup *Bob={attic}")
+    checks.check("@teleport/list: the same rights", "<4>" in wizard.run(f"think <[words(lcon({attic}))]>"))
+
+    # The end of a loop
+    wizard.run("&loop me=@dolist/now 1 2 3={@pemit %#=[add(#@,10)];@break eq(##,2);@pemit %#=[add(#@,20)]};@pemit %#=after")
+    wizard.run("&stop me=@dolist/now/break 1 2 3={@pemit %#=[add(#@,10)];@break eq(##,2);@pemit %#=[add(#@,20)]};@pemit %#=after;@wait 0=@pemit %#=never")
+    wizard.run("&all me=@dolist/now/break 1 2={@pemit %#=[add(#@,10)]};@pemit %#=after")
+    wizard.send("@trigger/quiet me/loop")
+    found = wizard.read_until(b"after").decode()
+    checks.check("@dolist/now", found.split() == ["11", "21", "12", "13", "23", "after"], found)
+    wizard.send("@trigger/quiet me/stop")
+    wizard.send("@trigger/quiet me/all")
+    found = wizard.read_until(b"after").decode()
+    checks.check("@dolist/now/break", found.split() == ["11", "21", "12", "11", "12", "after"], found)
+
+    # A semaphore after the commands
+    wizard.run("@wait me=@pemit me=third")
+    wizard.run("&two me=@pemit %#=first;@pemit %#=second")
+    wizard.send("@trigger/quiet/notify me/two")
+    found = wizard.read_until(b"third").decode()
+    checks.check("@trigger/notify", found.split() == ["first", "second", "Notified.", "third"], found)
+
+
 def test_small_functions(new_server, checks):
     """The small functions that come from TinyMUX: characters, choices, sorts, statistics, digests and base64."""
     server = new_server("smallfunctions", start=False)
@@ -15547,6 +15623,7 @@ TESTS = {
     "events": test_events,
     "smallfunctions": test_small_functions,
     "morefunctions": test_more_functions,
+    "moreswitches": test_more_switches,
     "orphanzone": test_orphan_zone,
     "softcodetools": test_softcode_tools,
     "plainfunctions": test_plain_functions,
