@@ -7662,6 +7662,27 @@ def test_other_functions(new_server, checks):
     server.stop()
 
 
+def test_orphan_zone(new_server, checks):
+    """A zone with the flag ORPHAN whose lock refuses a player does not swallow the commands."""
+    server = new_server("main")
+    wizard, joe = players(server, "Joe")
+
+    for command in ("@create Territory", "@set Territory=commands", "&A Territory=$+zone:@pemit %#=zone", "@chzone here=Territory", "@lock/use Territory=me", "@create Everywhere", "@set Everywhere=commands", "&A Everywhere=$+all:@pemit %#=global"):
+        found = wizard.run(command)
+        checks.check(command, "I don't" not in found, repr(found))
+
+    room = re.search(r"number (\d+)", wizard.run("@dig Master"))[1]
+    wizard.run(f"@admin master_room=#{room}")
+    wizard.run(f"@tel Everywhere=#{room}")
+
+    for flag in ("!orphan", "orphan"):
+        wizard.run(f"@set Territory={flag}")
+        joe.send("+all")
+        checks.check(f"master room, {flag}", b"global" in joe.read_until(b"global"))
+        checks.check(f"unknown command, {flag}", "Huh?" in joe.run("+nothing"))
+        checks.check(f"command of the zone, {flag}", "Huh?" in joe.run("+zone"))
+
+
 def test_small_functions(new_server, checks):
     """The small functions that come from TinyMUX: characters, choices, sorts, statistics, digests and base64."""
     server = new_server("smallfunctions", start=False)
@@ -15277,6 +15298,7 @@ TESTS = {
     "warnings": test_warnings,
     "events": test_events,
     "smallfunctions": test_small_functions,
+    "orphanzone": test_orphan_zone,
     "plainfunctions": test_plain_functions,
     "coloredfunctions": test_colored_functions,
     "substitutions": test_substitutions,

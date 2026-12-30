@@ -264,7 +264,10 @@ int atr_match(dbref thing, dbref player, char type, char *str, char *raw_str, in
 	match = 0;
 
 	if (!check_parents || Orphan(thing))
-		return atr_match1(thing, thing, player, type, str, raw_str, 0, 0);
+	{
+		/* A lock that refuses is not a match */
+		return atr_match1(thing, thing, player, type, str, raw_str, 0, 0) > 0;
+	}
 
 	/*
 	 * Check parents, ignoring halted objects
