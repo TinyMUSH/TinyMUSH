@@ -243,7 +243,7 @@ dbref color_target = (cause != NOTHING) ? cause : player; // Prefer enactor flag
 char escape_buffer[256];
 size_t escape_offset = 0;
 
-// Vérifier si les couleurs ANSI sont activées
+// Are the ANSI colors on?
 if (!mushconf.ansi_colors)
 {
 XSAFELBSTR(fargs[1], buff, bufc);

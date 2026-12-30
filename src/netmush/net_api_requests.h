@@ -16,6 +16,7 @@
 
 #define API_FIELDS_MAX 3 /*!< Strings that an operation needs */
 
+/** @brief Operation of the API */
 typedef struct api_operation
 {
     const char *name;    /*!< What the client writes in "op" */

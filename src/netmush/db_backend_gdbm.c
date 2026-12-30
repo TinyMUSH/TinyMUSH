@@ -39,7 +39,9 @@
 static char *gdbm_dbfile = DEFAULT_DBMCHUNKFILE;
 static int gdbm_db_initted = 0;
 static GDBM_FILE gdbm_dbp = (GDBM_FILE)0;
-static char *gdbm_replaced = NULL;/** @brief Write a fatal error of GDBM in the log */
+static char *gdbm_replaced = NULL;
+
+/** @brief Write a fatal error of GDBM in the log */
 static void mushgdbm_error_handler(const char *msg)
 {
     log_write(LOG_ALWAYS, "DB", "ERROR", "GDBM error: %s", msg);

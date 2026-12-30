@@ -9721,6 +9721,66 @@ def test_suggestions(new_server, checks):
     server.stop()
 
 
+def test_source_comments(new_server, checks):
+    """Every file and every function of the source has a Doxygen comment, with the right names."""
+    source = os.path.abspath(os.path.join(SCRIPTS, "..", "src"))
+    paths = [path for name in ("netmush", "modules") for path in glob.glob(os.path.join(source, name, "**", "*.[ch]"), recursive=True)]
+
+    with open(os.path.join(source, "doxygen.dox"), encoding="utf-8") as f:
+        topics = set(re.findall(r"@defgroup (\w+)", f.read()))
+
+    blank = lambda match: re.sub(r"[^\n]", " ", match[0])
+    tokens = re.compile(r"""/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'""", re.S)
+    checks.check("there is a source", len(paths) > 200 and len(topics) > 10, f"{len(paths)} files, {len(topics)} topics")
+    functions, missing, wrong, headers = 0, [], [], []
+
+    for path in sorted(paths):
+        name = os.path.relpath(path, source)
+
+        with open(path, encoding="latin-1") as f:
+            text = f.read()
+
+        start = re.match(r"\s*/\*\*.*?\*/", text, re.S)
+        topic = start and re.search(r"@ingroup (\w+)", start[0])
+
+        if not topic or topic[1] not in topics or f"@file {os.path.basename(path)}" not in start[0]:
+            headers.append(name)
+
+        # Only the code: the same length, without comments, texts and directives
+        ends = {match.end(): match[0] for match in tokens.finditer(text)}
+        code = tokens.sub(blank, text)
+        code = re.sub(r"^[ \t]*#(?:[^\n\\]|\\.|\\\n)*", blank, code, flags=re.M | re.S)
+        depth, begin = 0, 0
+
+        for brace in re.finditer(r"[{};]", code):
+            if brace[0] == "{":
+                head = code[begin:brace.start()]
+                found = re.match(r"\s*[\w\s*(),]*?[\s*](\w+)\s*\((.*)\)\s*$", head, re.S) if depth == 0 and "=" not in head else None
+
+                if found:
+                    functions += 1
+                    before = begin + len(head) - len(head.lstrip())
+                    comment = ends.get(len(text[:before].rstrip()), "")
+                    known = set(re.findall(r"\w+", found[2]))
+
+                    if not re.match(r"/\*\*\s", comment):
+                        missing.append(f"{name}: {found[1]}")
+
+                    wrong += [f"{name}: {found[1]}: {param}" for param in re.findall(r"@param(?:\[[^\]]*\])?\s+(\w+)", comment) if param not in known]
+
+                depth += 1
+            elif brace[0] == "}":
+                depth -= 1
+
+            if depth == 0:
+                begin = brace.end()
+
+    checks.check("the functions were found", functions > 2500, str(functions))
+    checks.check("every file has a comment, with its name and a topic of doxygen.dox", not headers, ", ".join(headers[:20]))
+    checks.check("every function has a comment", not missing, ", ".join(missing[:20]))
+    checks.check("no comment describes a parameter that does not exist", not wrong, ", ".join(wrong[:20]))
+
+
 def test_penn_help(new_server, checks):
     """The page of the help for those who come from PennMUSH tells the truth.
 
@@ -17410,6 +17470,7 @@ TESTS = {
     "suggestions": test_suggestions,
     "helppages": test_help_pages,
     "documentlinks": test_document_links,
+    "sourcecomments": test_source_comments,
     "pennhelp": test_penn_help,
     "moduleversions": test_module_versions,
     "modulehelp": test_module_help,

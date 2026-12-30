@@ -5,7 +5,7 @@
  */
 
 #ifndef TLS_H
-#define TLS_H
+#define TLS_H /*!< This file is included once */
 
 #include "connection.h"
 

@@ -180,7 +180,7 @@ extern const int C_ANSI_NUM;
 
 #define LINK_CODE_START "\033[=" /**< Starts the code of a link in the texts of the game: a number of net_links.c, then an m */
 #define LINK_CODE_SIZE 26        /**< Longest code of a link, with its end */
-#define C_ANSI_ESC '\033'
+#define C_ANSI_ESC '\033' /*!< First character of a sequence */
 //#define C_ANSI_CSI '['
 extern const char C_ANSI_CSI;
 

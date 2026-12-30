@@ -182,7 +182,7 @@ The code is C17. It compiles without a new warning.
 - Keep the indentation of the file that you change. Most files use tabs, some use 4 spaces.
 - Put braces on their own line, also around a single statement.
 - Write comments with `/* */`. Explain why the code does something, when it is not obvious.
-- Document the public functions with Doxygen.
+- Document every function with Doxygen, also the static ones, and put each file in a topic of `src/doxygen.dox` with `@ingroup`: the test `sourcecomments` checks it. Describe the parameters, except those that all the commands or all the functions of the softcode have.
 
 ```c
 /**

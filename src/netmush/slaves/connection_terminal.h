@@ -25,7 +25,7 @@ typedef struct terminal
 	bool hidden;			/*!< Do not show what is typed */
 	bool line_wanted;		/*!< Send the next line even if it is empty */
 	int width;				/*!< Size of the screen that the game knows */
-	int height;
+	int height; /*!< Its lines */
 	char *line;		/*!< Line that is not finished, in LBUF_SIZE bytes, or NULL */
 	char *line_end; /*!< Its end */
 } TERMINAL;

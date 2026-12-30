@@ -36,24 +36,25 @@ typedef int POWER;
  */
 typedef struct tracemem_header
 {
-    size_t size;
-    void *bptr;
-    const char *file;
-    int line;
-    int later; /* 1 once it is given to XFREE_LATER() */
-    const char *function;
-    const char *var;
-    char *magic; /* Not aligned: only read and write it with memcpy() */
-    struct tracemem_header *next;
-    struct tracemem_header *prev;
-    struct tracemem_header *same;  /* Next block with the same place in the table of the blocks */
-    struct tracemem_header *left;  /* Tree of the blocks, sorted by address. Its own address: not in the tree yet */
-    struct tracemem_header *right;
+    size_t size; /*!< Size that was asked for */
+    void *bptr; /*!< The memory that the caller got */
+    const char *file; /*!< File of the source that asked for it */
+    int line; /*!< Line in this file */
+    int later; /*!< 1 once it is given to XFREE_LATER() */
+    const char *function; /*!< Function that asked for it */
+    const char *var; /*!< What it is for */
+    char *magic; /*!< Not aligned: only read and write it with memcpy() */
+    struct tracemem_header *next; /*!< Next block, in the order of the requests */
+    struct tracemem_header *prev; /*!< Previous block */
+    struct tracemem_header *same;  /*!< Next block with the same place in the table of the blocks */
+    struct tracemem_header *left;  /*!< Tree of the blocks, sorted by address. Its own address: not in the tree yet */
+    struct tracemem_header *right; /*!< See `left` */
 } __attribute__((aligned(MEMTRACK_ALIGNMENT))) MEMTRACK;
 
+/** @brief What \@hook runs for a command, or what a permission of a command asks */
 typedef struct hookentry
 {
-    dbref thing;
+    dbref thing; /*!< Object that has the attribute */
     int atr;  /*!< Attribute, or NOTHING for all the $-commands of the object */
     bool now; /*!< Run the $-command at once, not from the queue */
     time_t created; /*!< When the object was created: see same_object() */
@@ -65,48 +66,54 @@ typedef struct matchhook
     int atr;                                  /*!< Only this attribute, or NOTHING */
     bool now;                                 /*!< Run it at once */
     void (*evaluate)(void *data, char *args[]); /*!< Called with what the pattern found, before the $-command runs */
-    void *data;
+    void *data; /*!< First argument of the functions */
 } MATCHHOOK;
 
+/** @brief List of names with a number */
 typedef struct key_linked_list
 {
-    char *name;
-    int data;
-    struct key_linked_list *next;
+    char *name; /*!< Name */
+    int data; /*!< Number */
+    struct key_linked_list *next; /*!< Next one, or NULL */
 } KEYLIST;
 
+/** @brief List of names with a text */
 typedef struct str_linked_list
 {
-    char *name;
-    char *value;
-    struct str_linked_list *next;
+    char *name; /*!< Name */
+    char *value; /*!< Text */
+    struct str_linked_list *next; /*!< Next one, or NULL */
 } LINKEDLIST;
 
+/** @brief Function of a module that decides a permission */
 typedef struct named_function
 {
-    char *fn_name;
-    int (*handler)(dbref);
+    char *fn_name; /*!< Its name in the configuration */
+    int (*handler)(dbref); /*!< The function: true if this object can */
 } NAMEDFUNC;
 
+/** @brief Functions of modules that decide a permission of a command or of a function */
 typedef struct external_funcs
 {
-    int num_funcs;
-    NAMEDFUNC **ext_funcs;
+    int num_funcs; /*!< How many */
+    NAMEDFUNC **ext_funcs; /*!< The functions */
 } EXTFUNCS;
 
+/** @brief Global registers */
 typedef struct global_register_data
 {
-    int q_alloc;
-    char **q_regs;
-    int *q_lens;
-    int xr_alloc;
-    char **x_names;
-    char **x_regs;
-    int *x_lens;
-    int dirty;
+    int q_alloc; /*!< Room for the registers of one character */
+    char **q_regs; /*!< Values of the registers of one character */
+    int *q_lens; /*!< Their lengths */
+    int xr_alloc; /*!< Room for the registers with a long name */
+    char **x_names; /*!< Their names */
+    char **x_regs; /*!< Their values */
+    int *x_lens; /*!< Their lengths */
+    int dirty; /*!< Changes each time that a register changes */
 } GDATA;
 
 typedef struct bque BQUE; /*!< Command queue */
+/** @brief List of commands that waits in the queue */
 struct bque
 {
     BQUE *next;              /*!< pointer to next command */
@@ -129,9 +136,9 @@ struct bque
  */
 typedef enum CF_RESULT
 {
-    CF_Failure = -1,
-    CF_Success,
-    CF_Partial
+    CF_Failure = -1, /*!< Refused */
+    CF_Success, /*!< Accepted */
+    CF_Partial /*!< Accepted in part, or added to a list */
 } CF_Result;
 
 /**
@@ -156,6 +163,7 @@ typedef CF_Result (*cf_interpreter_t)(int *vp, char *str, long extra, dbref play
 
 typedef char boolexp_type;
 
+/** @brief Attribute */
 typedef struct attr
 {
     const char *name;                             /*!< This has to be first.  braindeath. */
@@ -169,14 +177,16 @@ extern ATTR attr[];
 extern ATTR **anum_table;
 
 typedef struct boolexp BOOLEXP;
+/** @brief Part of a lock: a tree */
 struct boolexp
 {
-    boolexp_type type;
-    BOOLEXP *sub1;
-    BOOLEXP *sub2;
+    boolexp_type type; /*!< BOOLEXP_* */
+    BOOLEXP *sub1; /*!< First part, for BOOLEXP_AND, BOOLEXP_OR and those that have one */
+    BOOLEXP *sub2; /*!< Second part, for BOOLEXP_AND and BOOLEXP_OR */
     dbref thing; /*!< thing refers to an object */
 };
 
+/** @brief Object of the database */
 typedef struct object
 {
     dbref location;     /*!< PLAYER, THING: where it is */
@@ -224,6 +234,7 @@ typedef struct object
  *
  */
 // typedef struct dump_object DUMPOBJ;
+/** @brief Object, as it is written in the database */
 typedef struct dump_object
 {
     dbref location;     /*!< PLAYER, THING: where it is */
@@ -254,16 +265,18 @@ typedef struct dump_object
 
 typedef char *NAME; /*!< Name type */
 
+/** @brief Log file of a kind of messages */
 typedef struct logfiletable
 {
-    int log_flag;
-    FILE *fileptr;
-    char *filename;
+    int log_flag; /*!< LOG_* */
+    FILE *fileptr; /*!< File, or NULL for the usual one */
+    char *filename; /*!< Its name */
 } LOGFILETAB;
 
+/** @brief Number in a hash table */
 typedef struct numbertable
 {
-    int num;
+    int num; /*!< The number */
 } NUMBERTAB;
 
 /**
@@ -275,21 +288,23 @@ typedef struct filecache_hdr FCACHE;
 typedef struct filecache_block_hdr FBLKHDR;
 typedef struct filecache_block FBLOCK;
 
+/** @brief Text of the login screen, kept in memory */
 struct filecache_hdr
 {
-    char **filename;
-    FBLOCK *fileblock;
-    const char *desc;
+    char **filename; /*!< Parameter that has the name of its file */
+    FBLOCK *fileblock; /*!< Text */
+    const char *desc; /*!< Name for the messages */
 };
 
+/** @brief Part of such a text */
 struct filecache_block
 {
     struct filecache_block_hdr
     {
-        struct filecache_block *nxt;
-        int nchars;
-    } hdr;
-    char data[MBUF_SIZE - sizeof(FBLKHDR)];
+        struct filecache_block *nxt; /*!< Next part, or NULL */
+        int nchars; /*!< How many bytes this one has */
+    } hdr; /*!< Header */
+    char data[MBUF_SIZE - sizeof(FBLKHDR)]; /*!< Bytes */
 };
 
 /**
@@ -310,6 +325,7 @@ typedef struct power_entry
     int (*handler)(dbref, dbref, int, int, int); /*!< Handler for setting/clearing this flag */
 } POWERENT;
 
+/** @brief Powers of an object */
 typedef struct powerset
 {
     POWER word1; /*!< First word for power */
@@ -349,6 +365,7 @@ typedef struct module_flag
     FLAG bit;         /*!< Filled by the server. 0 if it refused this flag */
 } MODULE_FLAG;
 
+/** @brief Power that a module gives to register_powers() */
 typedef struct module_power
 {
     const char *name; /*!< Lowercase letters, digits and _ */
@@ -363,17 +380,18 @@ typedef struct module_power
  */
 typedef struct object_entry
 {
-    const char *name;
-    char lett;
-    int perm;
-    int flags;
+    const char *name; /*!< Name of the type */
+    char lett; /*!< Letter after the number of an object */
+    int perm; /*!< Who can see it: CA_* */
+    int flags; /*!< What this type has: OF_* */
 } OBJENT;
 
+/** @brief Flags of an object */
 typedef struct flagset
 {
-    FLAG word1;
-    FLAG word2;
-    FLAG word3;
+    FLAG word1; /*!< First word, with the type */
+    FLAG word2; /*!< Second word */
+    FLAG word3; /*!< Third word */
     FLAG module; /*!< Flags of the modules */
 } FLAGSET;
 
@@ -382,6 +400,7 @@ typedef struct flagset
  *
  */
 
+/** @brief Function of the softcode */
 typedef struct fun
 {
     const char *name;                                                               /*!< Function name */
@@ -392,6 +411,7 @@ typedef struct fun
     EXTFUNCS *xperms;                                                               /*!< Extended access to function */
 } FUN;
 
+/** @brief Function made by \@function */
 typedef struct ufun
 {
     char *name;         /*!< Function name */
@@ -403,23 +423,27 @@ typedef struct ufun
     struct ufun *next;  /*!< Next ufun in chain */
 } UFUN;
 
+/** @brief Separator of a list */
 typedef struct delim
 {
-    size_t len;
-    char str[MAX_DELIM_LEN];
+    size_t len; /*!< Its length */
+    char str[MAX_DELIM_LEN]; /*!< Its text */
 } Delim;
 
+/** @brief Variable of setx() */
 typedef struct var_entry
 {
     char *text; /*!< variable text */
 } VARENT;
 
+/** @brief Component of a structure */
 typedef struct component_def
 {
     int (*typer_func)(char *); /*!< type-checking handler */
     char *def_val;             /*!< default value */
 } COMPONENT;
 
+/** @brief Definition of a structure */
 typedef struct structure_def
 {
     char *s_name;        /*!< name of the structure */
@@ -433,34 +457,39 @@ typedef struct structure_def
     char *defs_base;     /*!< pointer for later freeing */
 } STRUCTDEF;
 
+/** @brief Instance of a structure */
 typedef struct instance_def
 {
     STRUCTDEF *datatype; /*!< pointer to structure data type def */
 } INSTANCE;
 
+/** @brief Value of a component of an instance */
 typedef struct data_def
 {
-    char *text;
+    char *text; /*!< Value */
 } STRUCTDATA;
 
 typedef struct object_stack OBJSTACK;
+/** @brief Item of the stack of an object */
 struct object_stack
 {
-    char *data;
-    OBJSTACK *next;
+    char *data; /*!< Text */
+    OBJSTACK *next; /*!< Item under this one, or NULL */
 };
 
+/** @brief Grid of an object */
 typedef struct object_grid
 {
-    int rows;
-    int cols;
-    char ***data;
+    int rows; /*!< How many rows */
+    int cols; /*!< How many columns */
+    char ***data; /*!< Texts, by row then by column. NULL for an empty cell */
 } OBJGRID;
 
+/** @brief All the functions that modules give for the permissions */
 typedef struct object_xfuncs
 {
-    NAMEDFUNC **func;
-    int count;
+    NAMEDFUNC **func; /*!< The functions */
+    int count; /*!< How many */
 } OBJXFUNCS;
 
 /**
@@ -469,19 +498,19 @@ typedef struct object_xfuncs
  */
 typedef struct search_type
 {
-    int s_wizard;
-    dbref s_owner;
-    dbref s_rst_owner;
-    int s_rst_type;
-    FLAGSET s_fset;
-    POWERSET s_pset;
-    dbref s_parent;
-    dbref s_zone;
-    char *s_rst_name;
-    char *s_rst_eval;
-    char *s_rst_ufuntxt;
-    int low_bound;
-    int high_bound;
+    int s_wizard; /*!< The player can see all the objects */
+    dbref s_owner; /*!< Player who searches */
+    dbref s_rst_owner; /*!< Owner of the objects, or ANY_OWNER */
+    int s_rst_type; /*!< Type of the objects, or NOTYPE */
+    FLAGSET s_fset; /*!< Flags of the objects */
+    POWERSET s_pset; /*!< Powers of the objects */
+    dbref s_parent; /*!< Parent of the objects, or NOTHING */
+    dbref s_zone; /*!< Zone of the objects, or NOTHING */
+    char *s_rst_name; /*!< Start of their name, or NULL */
+    char *s_rst_eval; /*!< Text that must be true for them, or NULL */
+    char *s_rst_ufuntxt; /*!< The same, from an attribute, or NULL */
+    int low_bound; /*!< First object */
+    int high_bound; /*!< Last object */
 } SEARCH;
 
 /**
@@ -490,14 +519,14 @@ typedef struct search_type
  */
 typedef struct stats_type
 {
-    int s_total;
-    int s_rooms;
-    int s_exits;
-    int s_things;
-    int s_players;
-    int s_going;
-    int s_garbage;
-    int s_unknown;
+    int s_total; /*!< All */
+    int s_rooms; /*!< Rooms */
+    int s_exits; /*!< Exits */
+    int s_things; /*!< Things */
+    int s_players; /*!< Players */
+    int s_going; /*!< Objects that will be destroyed */
+    int s_garbage; /*!< Numbers without an object */
+    int s_unknown; /*!< Objects with a type that does not exist */
 } STATS;
 
 /**
@@ -505,6 +534,7 @@ typedef struct stats_type
  *
  */
 
+/** @brief Topic, in the index of a help file */
 typedef struct
 {
     long pos;                       /*!< index into help file */
@@ -537,10 +567,11 @@ struct help_entry
     const char *file; /*!< Path of the text, without its extension. It is not freed with the entry */
 };
 
+/** @brief List of topics, while the index is made */
 typedef struct _help_indx_list
 {
-    help_indx entry;
-    struct _help_indx_list *next;
+    help_indx entry; /*!< Topic */
+    struct _help_indx_list *next; /*!< Next one, or NULL */
 } help_indx_list;
 
 /**
@@ -548,43 +579,47 @@ typedef struct _help_indx_list
  *
  */
 
+/** @brief Key of a hash table */
 typedef union
 {
-    char *s;
-    int i;
+    char *s; /*!< Text */
+    int i; /*!< Number */
 } HASHKEY;
 
+/** @brief Entry of a hash table */
 typedef struct hashentry
 {
-    HASHKEY target;
-    int *data;
-    int flags;
-    struct hashentry *next;
+    HASHKEY target; /*!< Key */
+    int *data; /*!< Value */
+    int flags; /*!< HASH_* */
+    struct hashentry *next; /*!< Next entry in the same place, or NULL */
 } HASHENT;
 
+/** @brief Hash table */
 typedef struct hashtable
 {
-    int hashsize;
-    int mask;
-    int checks;
-    int scans;
-    int max_scan;
-    int hits;
-    int entries;
-    int deletes;
-    int nulls;
-    int flags;
-    HASHENT **entry;
+    int hashsize; /*!< Number of places, a power of 2 */
+    int mask; /*!< Bits that give the place */
+    int checks; /*!< Entries looked at, since the statistics started */
+    int scans; /*!< Searches */
+    int max_scan; /*!< Most entries looked at in one search */
+    int hits; /*!< Searches that found something */
+    int entries; /*!< Entries now */
+    int deletes; /*!< Entries removed */
+    int nulls; /*!< Places without an entry */
+    int flags; /*!< HT_* */
+    HASHENT **entry; /*!< The places */
     int last_hval;       /*!< Used for hashfirst & hashnext. */
     HASHENT *last_entry; /*!< like last_hval */
 } HASHTAB;
 
+/** @brief Hash table of a module */
 typedef struct mod_hashes
 {
-    char *tabname;
-    HASHTAB *htab;
-    int size_factor;
-    int min_size;
+    char *tabname; /*!< Name for \@list hashstats */
+    HASHTAB *htab; /*!< Table */
+    int size_factor; /*!< First size, multiplied by the parameter `hash_factor` */
+    int min_size; /*!< Smallest size */
 } MODHASHES;
 
 /**
@@ -604,30 +639,32 @@ typedef struct name_table
  *
  */
 
+/** @brief Attribute that \@addcommand gives to a command */
 typedef struct addedentry
 {
-    dbref thing;
+    dbref thing; /*!< Object that has it */
     time_t created; /*!< When the object was created: see same_object() */
-    int atr;
-    char *name;
-    struct addedentry *next;
+    int atr; /*!< Attribute */
+    char *name; /*!< Name of the command */
+    struct addedentry *next; /*!< Next one for this command, or NULL */
 } ADDENT;
 
+/** @brief Command */
 typedef struct cmdentry
 {
-    char *cmdname;
-    NAMETAB *switches;
-    int perms;
-    int extra;
-    int callseq;
-    HOOKENT *userperms;
-    HOOKENT *pre_hook;
-    HOOKENT *post_hook;
+    char *cmdname; /*!< Name */
+    NAMETAB *switches; /*!< Its switches, or NULL */
+    int perms; /*!< Who can use it: CA_* */
+    int extra; /*!< First value of the key that its function gets */
+    int callseq; /*!< How to read its arguments and to call it: CS_* */
+    HOOKENT *userperms; /*!< Attribute that says who can use it, or NULL */
+    HOOKENT *pre_hook; /*!< What runs before it, or NULL */
+    HOOKENT *post_hook; /*!< What runs after it, or NULL */
     union
     {
-        void (*handler)();
-        ADDENT *added;
-    } info;
+        void (*handler)(); /*!< Its function */
+        ADDENT *added; /*!< Its attributes, with CS_ADDED */
+    } info; /*!< What it runs */
     HOOKENT *override; /*!< $-command to run in place of the command */
     HOOKENT *extend;   /*!< $-command to run when a switch is unknown */
 } CMDENT;
@@ -637,46 +674,51 @@ typedef struct cmdentry
  *
  */
 
+/** @brief Header of a line that waits */
 typedef struct cmd_block_hdr
 {
-    struct cmd_block *nxt;
+    struct cmd_block *nxt; /*!< Next line, or NULL */
 } CBLKHDR;
 
+/** @brief Line that a client typed, and that waits */
 typedef struct cmd_block
 {
-    CBLKHDR hdr;
-    char cmd[LBUF_SIZE - sizeof(CBLKHDR)];
+    CBLKHDR hdr; /*!< Header */
+    char cmd[LBUF_SIZE - sizeof(CBLKHDR)]; /*!< Line */
 } CBLK;
 
+/** @brief Header of a part of the text for a client */
 typedef struct text_block_hdr
 {
-    struct text_block *nxt;
-    char *start;
-    char *end;
-    int nchars;
+    struct text_block *nxt; /*!< Next part, or NULL */
+    char *start; /*!< First byte that is not sent */
+    char *end; /*!< Where to write next */
+    int nchars; /*!< Bytes that are not sent */
 } TBLKHDR;
 
+/** @brief Part of the text that waits for a client */
 typedef struct text_block
 {
-    TBLKHDR hdr;
-    char *data;
+    TBLKHDR hdr; /*!< Header */
+    char *data; /*!< Bytes */
 } TBLOCK;
 
+/** @brief What \@program keeps while it waits for a line */
 typedef struct prog_data
 {
-    dbref wait_cause;
-    GDATA *wait_data;
+    dbref wait_cause; /*!< Object that started it */
+    GDATA *wait_data; /*!< Global registers */
 } PROG;
 
 struct descriptor_data;
+
+typedef struct message MESSAGE; /*!< What \@message sends: see cmd_message.c */
 
 /**
  * @brief Protocol of a connection: Telnet, or the one that a module gives to session_open()
  *
  * None of these functions may free the session: use session_close().
  */
-typedef struct message MESSAGE; /*!< What \@message sends: see cmd_message.c */
-
 typedef struct session_handler
 {
     const char *name;                                                             /*!< For the logs, and for WHO: 6 characters at most */
@@ -702,9 +744,9 @@ typedef struct session_handler
 /** @brief Characters that a client can show */
 typedef enum
 {
-    CLIENT_UTF8,
-    CLIENT_LATIN1,
-    CLIENT_ASCII
+    CLIENT_UTF8, /*!< UTF-8 */
+    CLIENT_LATIN1, /*!< ISO 8859-1 */
+    CLIENT_ASCII /*!< ASCII */
 } CLIENT_CHARSET;
 
 /** A part of a text that types a command */
@@ -719,16 +761,17 @@ typedef struct
 /** Links of a text, for notify_links(). It starts with zeros */
 typedef struct
 {
-    TEXT_LINK *link;
-    size_t count;
-    size_t room;
+    TEXT_LINK *link; /*!< The links */
+    size_t count; /*!< How many */
+    size_t room; /*!< Room for them */
 } TEXT_LINKS;
 
+/** @brief Connection of a client */
 typedef struct descriptor_data
 {
-    int descriptor;
-    int flags;
-    int retries_left;
+    int descriptor; /*!< Descriptor, which is also its number in WHO */
+    int flags; /*!< DS_* */
+    int retries_left; /*!< Wrong passwords that it can still type */
     unsigned long login_id; /*!< Request that waits for the hash of a password, 0 if none */
     unsigned long login_turn; /*!< Turn of this request */
     bool login_ready;       /*!< The hash is known */
@@ -749,37 +792,37 @@ typedef struct descriptor_data
     int terminal_colors;    /*!< Sum of the TERMINAL_ values */
     char *terminal_name;    /*!< Name of the client, NULL if not known */
     char *client_data;      /*!< Data that the client sent before the login, one in each line: they wait for it. NULL if there are none */
-    int command_count;
-    int timeout;
-    int host_info;
-    char addr[51];
-    char username[11];
-    char *doing;
-    dbref player;
-    int *colormap;
-    char *output_prefix;
-    char *output_suffix;
-    int output_size;
-    long long output_tot;
-    long long output_lost;
-    TBLOCK *output_head;
-    TBLOCK *output_tail;
-    int input_size;
-    long long input_tot;
-    long long input_lost;
-    CBLK *input_head;
-    CBLK *input_tail;
-    time_t connected_at;
-    time_t last_time;
-    int quota;
-    PROG *program_data;
+    int command_count; /*!< Commands typed */
+    int timeout; /*!< Seconds without a command before it is closed */
+    int host_info; /*!< What the rules of sites say of its address: H_* */
+    char addr[51]; /*!< Name of its address, or the address */
+    char username[11]; /*!< Name of the user at this address, or an empty text */
+    char *doing; /*!< Text of \@doing */
+    dbref player; /*!< Player, or NOTHING on the login screen */
+    int *colormap; /*!< Colors changed by \@colormap, or NULL */
+    char *output_prefix; /*!< Text before the answer to a command, or NULL */
+    char *output_suffix; /*!< Text after it, or NULL */
+    int output_size; /*!< Bytes that wait to be sent */
+    long long output_tot; /*!< Bytes sent */
+    long long output_lost; /*!< Bytes thrown away: the client was too slow */
+    TBLOCK *output_head; /*!< First part of the text that waits */
+    TBLOCK *output_tail; /*!< Last part */
+    int input_size; /*!< Bytes typed that wait */
+    long long input_tot; /*!< Bytes typed */
+    long long input_lost; /*!< Bytes thrown away: a line was too long */
+    CBLK *input_head; /*!< First line that waits */
+    CBLK *input_tail; /*!< Last one */
+    time_t connected_at; /*!< When it connected */
+    time_t last_time; /*!< When the last command was typed, or 0 */
+    int quota; /*!< Commands that it can still run now */
+    PROG *program_data; /*!< \@program that waits for a line, or NULL */
     struct in6_addr address;        /*!< Address of the client, :: if it does not come from the network: see net_address.c */
     const SESSION_HANDLER *handler; /*!< Protocol of the client */
     void *session_data;             /*!< Data of this protocol */
     int close_reason;               /*!< Session to close by the main loop, 0 if not */
-    struct descriptor_data *hashnext;
-    struct descriptor_data *next;
-    struct descriptor_data **prev;
+    struct descriptor_data *hashnext; /*!< Next connection of the same player, or NULL */
+    struct descriptor_data *next; /*!< Next connection, or NULL */
+    struct descriptor_data **prev; /*!< Place that points to this one */
 } DESC;
 
 /**
@@ -795,8 +838,8 @@ typedef struct descriptor_data
  */
 typedef struct udb_aname
 {
-    unsigned int object;
-    unsigned int attrnum;
+    unsigned int object; /*!< Object */
+    unsigned int attrnum; /*!< Attribute */
 } UDB_ANAME;
 
 /**
@@ -806,8 +849,8 @@ typedef struct udb_aname
 typedef struct udb_attrib
 {
     int attrnum; /*!< MUSH specific identifier */
-    int size;
-    char *data;
+    int size; /*!< Size of the text, with its end */
+    char *data; /*!< Text */
 } UDB_ATTRIB;
 
 /**
@@ -817,36 +860,39 @@ typedef struct udb_attrib
  */
 typedef struct udb_object
 {
-    unsigned int name;
-    time_t counter;
-    int dirty;
-    int at_count;
-    UDB_ATTRIB *atrs;
+    unsigned int name; /*!< Number of the object */
+    time_t counter; /*!< When it was last used: the oldest one leaves the cache */
+    int dirty; /*!< It must be written to the database */
+    int at_count; /*!< How many attributes */
+    UDB_ATTRIB *atrs; /*!< Attributes, sorted by number */
 } UDB_OBJECT;
 
+/** @brief Not used */
 typedef struct udb_cache
 {
-    void *keydata;
-    int keylen;
-    void *data;
-    int datalen;
-    unsigned int type;
-    unsigned int flags;
-    struct udb_cache *nxt;
-    struct udb_cache *prvfree;
-    struct udb_cache *nxtfree;
+    void *keydata; /*!< Not used */
+    int keylen; /*!< Not used */
+    void *data; /*!< Not used */
+    int datalen; /*!< Not used */
+    unsigned int type; /*!< Not used */
+    unsigned int flags; /*!< Not used */
+    struct udb_cache *nxt; /*!< Not used */
+    struct udb_cache *prvfree; /*!< Not used */
+    struct udb_cache *nxtfree; /*!< Not used */
 } UDB_CACHE;
 
+/** @brief Not used */
 typedef struct udb_chain
 {
-    UDB_CACHE *head;
-    UDB_CACHE *tail;
+    UDB_CACHE *head; /*!< Not used */
+    UDB_CACHE *tail; /*!< Not used */
 } UDB_CHAIN;
 
+/** @brief Key or value of the database */
 typedef struct udb_data
 {
-    void *dptr;
-    int dsize;
+    void *dptr; /*!< Bytes */
+    int dsize; /*!< How many */
 } UDB_DATA;
 
 /**
@@ -854,6 +900,7 @@ typedef struct udb_data
  *
  */
 
+/** @brief Search of an object by its name */
 typedef struct match_state
 {
     int confidence;      /*!< How confident are we?  CON_xx */
@@ -891,38 +938,41 @@ typedef struct module_slave
     void (*stopped)(void);                                /*!< It stopped: the answers that did not come will never come */
 } MODULE_SLAVE;
 
+/** @brief What a module says of itself */
 typedef struct module_version_info
 {
-    char *version;
-    char *author;
-    char *email;
-    char *url;
-    char *description;
-    char *copyright;
+    char *version; /*!< Version */
+    char *author; /*!< Author */
+    char *email; /*!< Address of the author */
+    char *url; /*!< Web page */
+    char *description; /*!< What it does */
+    char *copyright; /*!< Copyright notice */
 } MODVER;
 
+/** @brief Module that is loaded, and its functions that the server calls. Each can be NULL */
 typedef struct module_linked_list
 {
-    char *modname;
-    void *handle;
-    struct module_linked_list *next;
-    int (*process_command)(dbref, dbref, int, char *, char *[], int);
-    int (*process_no_match)(dbref, dbref, int, char *, char *, char *[], int);
-    int (*did_it)(dbref, dbref, dbref, int, const char *, int, const char *, int, int, char *[], int, int);
-    void (*create_obj)(dbref, dbref);
-    void (*destroy_obj)(dbref, dbref);
-    void (*create_player)(dbref, dbref, int, int);
-    void (*destroy_player)(dbref, dbref);
-    void (*announce_connect)(dbref, const char *, int);
-    void (*announce_disconnect)(dbref, const char *, int);
-    void (*examine)(dbref, dbref, dbref, int, int);
-    void (*dump_database)(FILE *);
-    void (*db_write)(void);
-    void (*db_grow)(int, int);
-    void (*db_write_flatfile)(FILE *);
-    void (*do_second)(void);
-    void (*cache_put_notify)(UDB_DATA, unsigned int);
-    void (*cache_del_notify)(UDB_DATA, unsigned int);
+    char *modname; /*!< Name */
+    void *handle; /*!< Library */
+    struct module_linked_list *next; /*!< Next module, or NULL */
+    int (*process_command)(dbref, dbref, int, char *, char *[], int); /*!< A line, before the commands of the server. Not 0: the module ran it */
+    int (*process_no_match)(dbref, dbref, int, char *, char *, char *[], int); /*!< A line that nothing understood. Not 0: the module ran it */
+    int (*did_it)(dbref, dbref, dbref, int, const char *, int, const char *, int, int, char *[], int, int); /*!< An object is used: see did_it() */
+    void (*create_obj)(dbref, dbref); /*!< An object is created */
+    void (*destroy_obj)(dbref, dbref); /*!< An object is destroyed */
+    void (*create_player)(dbref, dbref, int, int); /*!< A player is created */
+    void (*destroy_player)(dbref, dbref); /*!< A player is destroyed */
+    void (*announce_connect)(dbref, const char *, int); /*!< A player connects */
+    void (*announce_disconnect)(dbref, const char *, int); /*!< A player disconnects */
+    void (*examine)(dbref, dbref, dbref, int, int); /*!< Somebody examines an object */
+    void (*dump_database)(FILE *); /*!< Write the data of the module to its file */
+    void (*db_write)(void); /*!< The database is written */
+    void (*db_grow)(int, int); /*!< There are more objects */
+    void (*db_write_flatfile)(FILE *); /*!< A flatfile is written */
+    void (*do_second)(void); /*!< Once per second */
+    void (*cache_put_notify)(UDB_DATA, unsigned int); /*!< An attribute changes */
+    void (*cache_del_notify)(UDB_DATA, unsigned int); /*!< An attribute is deleted */
+    /** What the module says of itself */
     MODVER(*version)
     (dbref, dbref, int);
     bool saved_known;    /*!< saved_crc is that of the file in db/ */
@@ -930,11 +980,12 @@ typedef struct module_linked_list
     unsigned int saved_crc; /*!< CRC-32 of the data in the file */
 } MODULE;
 
+/** @brief Function that a module gives to the others */
 typedef struct api_function_data
 {
-    const char *name;
-    const char *param_fmt;
-    void (*handler)(void *, void *);
+    const char *name; /*!< Name */
+    const char *param_fmt; /*!< Its parameters */
+    void (*handler)(void *, void *); /*!< The function */
 } API_FUNCTION;
 
 /**
@@ -951,6 +1002,7 @@ typedef struct confparm
     long extra;           /*!< extra data for interpreter */
 } CONF;
 
+/** @brief Configuration: a field for each parameter */
 typedef struct confdata
 {
     int cache_size;            /*!< Maximum size of cache */
@@ -1215,6 +1267,7 @@ typedef struct confdata
     char *struct_dstr;         /*!< Delim string used for struct 'examine' */
 } CONFDATA;
 
+/** @brief Rule of access, for a list of addresses */
 typedef struct site_data
 {
     struct site_data *next; /*!< Next site in chain */
@@ -1225,12 +1278,14 @@ typedef struct site_data
 } SITE;
 
 typedef struct objlist_block OBLOCK;
+/** @brief Part of a list of objects */
 struct objlist_block
 {
-    struct objlist_block *next;
-    dbref data[(LBUF_SIZE - sizeof(OBLOCK *)) / sizeof(dbref)];
+    struct objlist_block *next; /*!< Next part, or NULL */
+    dbref data[(LBUF_SIZE - sizeof(OBLOCK *)) / sizeof(dbref)]; /*!< Objects */
 };
 
+/** @brief List of objects, in the stack of these lists */
 typedef struct objlist_stack
 {
     struct objlist_stack *next; /*!< Next object list in stack */
@@ -1246,37 +1301,42 @@ typedef struct objlist_stack
 // Previously a fixed-size struct; now a pointer to bytes for correctness.
 typedef char MARKBYTE;
 
+/** @brief List of the attributes of an object, while it is read */
 typedef struct alist
 {
-    char *data;
-    int len;
-    struct alist *next;
+    char *data; /*!< Attributes */
+    int len; /*!< Size of `data` */
+    struct alist *next; /*!< List that was read before this one, or NULL */
 } ALIST;
 
+/** @brief Pattern of the names that nobody can have */
 typedef struct badname_struc
 {
-    char *name;
-    struct badname_struc *next;
+    char *name; /*!< Pattern */
+    struct badname_struc *next; /*!< Next one, or NULL */
 } BADNAME;
 
+/** @brief Forward list of an object */
 typedef struct forward_list
 {
-    int count;
-    int *data;
+    int count; /*!< How many objects */
+    int *data; /*!< Objects */
 } FWDLIST;
 
+/** @brief Property directories of an object */
 typedef struct propdir_list
 {
-    int count;
-    int *data;
+    int count; /*!< How many objects */
+    int *data; /*!< Objects */
 } PROPDIR;
 
+/** @brief State of a version */
 typedef enum release_status
 {
-    RELEASE_ALPHA,
-    RELEASE_BETA,
-    RELEASE_CANDIDATE,
-    RELEASE_STABLE
+    RELEASE_ALPHA, /*!< Alpha */
+    RELEASE_BETA, /*!< Beta */
+    RELEASE_CANDIDATE, /*!< Release candidate */
+    RELEASE_STABLE /*!< Stable */
 } RELEASE_STATUS;
 
 /**
@@ -1304,6 +1364,7 @@ typedef struct regexp_tokens
     char **cargs;                          /*!< With these arguments */
 } REGEXP_TOKENS;
 
+/** @brief State of the server while it runs */
 typedef struct statedata
 {
     int record_players;                  /*!< The maximum # of player logged on */
@@ -1455,29 +1516,32 @@ typedef struct statedata
  *
  */
 
+/** @brief Login */
 typedef struct hostdtm
 {
-    char *host;
-    char *dtm;
+    char *host; /*!< From where */
+    char *dtm; /*!< When */
 } HOSTDTM;
 
+/** @brief Last logins of a player */
 typedef struct logindata
 {
-    HOSTDTM good[NUM_GOOD];
-    HOSTDTM bad[NUM_BAD];
-    int tot_good;
-    int tot_bad;
-    int new_bad;
+    HOSTDTM good[NUM_GOOD]; /*!< Those that worked */
+    HOSTDTM bad[NUM_BAD]; /*!< Those that failed */
+    int tot_good; /*!< How many worked, since the player exists */
+    int tot_bad; /*!< How many failed */
+    int new_bad; /*!< How many failed since the last one that worked */
 } LDATA;
 
+/** @brief What the server often needs about a player */
 typedef struct player_cache
 {
-    dbref player;
-    int money;
-    int queue;
-    int qmax;
-    int cflags;
-    struct player_cache *next;
+    dbref player; /*!< Player */
+    int money; /*!< Money */
+    int queue; /*!< Commands in the queue */
+    int qmax; /*!< Most commands in the queue, or -1 for the usual limit */
+    int cflags; /*!< PF_* */
+    struct player_cache *next; /*!< Next player, or NULL */
 } PCACHE;
 
 /**
@@ -1485,6 +1549,7 @@ typedef struct player_cache
  *
  */
 
+/** @brief Attribute of the user */
 typedef struct user_attribute
 {
     char *name; /*!< Name of user attribute */
@@ -1497,24 +1562,27 @@ typedef struct user_attribute
  *
  */
 
+/** @brief Element of a list of numbers, to sort it */
 typedef struct f_record
 {
-    double data;
-    char *str;
-    int pos;
+    double data; /*!< Number */
+    char *str; /*!< Text */
+    int pos; /*!< Its place in the list */
 } F_RECORD;
 
+/** @brief Element of a list of whole numbers, to sort it */
 typedef struct i_record
 {
-    long data;
-    char *str;
-    int pos;
+    long data; /*!< Number */
+    char *str; /*!< Text */
+    int pos; /*!< Its place in the list */
 } I_RECORD;
 
+/** @brief Element of a list of texts, to sort it */
 typedef struct a_record
 {
-    char *str;
-    int pos;
+    char *str; /*!< Text */
+    int pos; /*!< Its place in the list */
 } A_RECORD;
 
 /**
@@ -1523,8 +1591,8 @@ typedef struct a_record
  */
 typedef struct monthdays
 {
-    char *month;
-    int day;
+    char *month; /*!< Name of the month */
+    int day; /*!< How many days */
 } MONTHDAYS;
 
 /**
@@ -1532,25 +1600,28 @@ typedef struct monthdays
  *
  */
 
+/** @brief Not used */
 typedef struct
 {
-    float x;
-    float y;
-    float z;
+    float x; /*!< Not used */
+    float y; /*!< Not used */
+    float z; /*!< Not used */
 } xyzColor;
 
+/** @brief Not used */
 typedef struct
 {
-    float l;
-    float a;
-    float b;
+    float l; /*!< Not used */
+    float a; /*!< Not used */
+    float b; /*!< Not used */
 } CIELABColor;
 
+/** @brief Not used */
 typedef struct
 {
-    uint8_t r;
-    uint8_t g;
-    uint8_t b;
+    uint8_t r; /*!< Not used */
+    uint8_t g; /*!< Not used */
+    uint8_t b; /*!< Not used */
 } rgbColor;
 
 /* Color scheme membership flags */
@@ -1558,60 +1629,67 @@ typedef struct
 #define COLOR_SCHEME_XTERM 0x02 /*!< Member of xterm 256-color palette */
 #define COLOR_SCHEME_CSS 0x04   /*!< Member of CSS named colors */
 
+/** @brief Not used */
 typedef enum COLOR_TYPE
 {
-    COLOR_TYPE_NONE,
-    COLOR_TYPE_ANSI,
-    COLOR_TYPE_XTERM,
-    COLOR_TYPE_TRUECOLOR
+    COLOR_TYPE_NONE, /*!< Not used */
+    COLOR_TYPE_ANSI, /*!< Not used */
+    COLOR_TYPE_XTERM, /*!< Not used */
+    COLOR_TYPE_TRUECOLOR /*!< Not used */
 } COLOR_TYPE;
 
+/** @brief Not used */
 typedef struct COLORDEF
 {
-    COLOR_TYPE type; /* Type of color */
-    bool is_bg;      /* Is this a background color? */
+    COLOR_TYPE type; /*!< Type of color */
+    bool is_bg;      /*!< Is this a background color? */
     union
     {
-        uint8_t ansi_index;  /* 0-15 */
-        uint8_t xterm_index; /* 0-255 */
-        rgbColor truecolor;  /* 24-bit RGB */
-    } value;
+        uint8_t ansi_index;  /*!< 0-15 */
+        uint8_t xterm_index; /*!< 0-255 */
+        rgbColor truecolor;  /*!< 24-bit RGB */
+    } value; /*!< Not used */
 } COLORDEF;
 
+/** @brief Not used */
 typedef struct
 {
-    char *name;
-    rgbColor rgb;
+    char *name; /*!< Not used */
+    rgbColor rgb; /*!< Not used */
     CIELABColor lab; /*!< Pre-computed CIELAB coordinates for color matching */
     uint8_t schemes; /*!< Bit flags indicating scheme membership (COLOR_SCHEME_*) */
 } COLORINFO;
 
+/** @brief Not used */
 typedef struct
 {
-    float deltaE;
-    COLORINFO color;
+    float deltaE; /*!< Not used */
+    COLORINFO color; /*!< Not used */
 } COLORMATCH;
 
+/** @brief Not used */
 typedef enum
 {
-    ANSICOLORTYPE_NONE,
-    ANSICOLORTYPE_STANDARD,
-    ANSICOLORTYPE_XTERM,
-    ANSICOLORTYPE_TRUECOLORS
+    ANSICOLORTYPE_NONE, /*!< Not used */
+    ANSICOLORTYPE_STANDARD, /*!< Not used */
+    ANSICOLORTYPE_XTERM, /*!< Not used */
+    ANSICOLORTYPE_TRUECOLORS /*!< Not used */
 } ANSICOLORTYPES;
 
+/** @brief Not used */
 typedef struct
 {
-    ANSICOLORTYPES type;
-    rgbColor rgb;
-    uint8_t xterm_index; /* Original xterm index (0-255) when type is ANSICOLORTYPE_XTERM */
+    ANSICOLORTYPES type; /*!< Not used */
+    rgbColor rgb; /*!< Not used */
+    uint8_t xterm_index; /*!< Original xterm index (0-255) when type is ANSICOLORTYPE_XTERM */
 } VT100COLOR;
 
+/** @brief Not used */
 typedef struct
 {
-    VT100COLOR foreground;
-    VT100COLOR background;
-    bool reset;
+    VT100COLOR foreground; /*!< Not used */
+    VT100COLOR background; /*!< Not used */
+    bool reset; /*!< Not used */
 } VT100ATTR;
 
 /**

@@ -51,6 +51,11 @@ jobs:
       - name: Build documentation
         run: doxygen .github/Doxyfile
 
+      - name: Show the warnings
+        run: |
+          sort -u build/docs/doxygen-warnings.log | sed "s|$PWD/||" | head -n 200
+          echo "$(sort -u build/docs/doxygen-warnings.log | wc -l) warnings" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Verify HTML output exists
         run: test -d build/docs/doxygen/html
 
