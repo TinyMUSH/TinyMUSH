@@ -1,6 +1,6 @@
 # Plan of the work on TinyMUSH
 
-Updated on December 30, 2026, after v4.0.0.1474.
+Updated on December 30, 2026, after v4.0.0.1478.
 
 What is done, what remains, and why each choice was made. The first steps were the refactoring of `src/netmush`, hence the name of this page.
 
@@ -45,11 +45,11 @@ All the steps below are finished. In version 1466, `src/netmush` has 200 `.c` fi
 | 7 | UTF-8 |
 | 8 to 15 | Connections, SQL, flags of the modules, Telnet, public API, characters of the AI, panels, links |
 | 16, 17, 24 | Ideas from TinyMUX and PennMUSH |
+| 25 | Mail and bulletin board in the web client |
 | 18 to 23 | Inherited locks, help of the modules, login screens, bulletin board, review with random commands, signatures |
 
 ### Decided, not started
 
-- **Mail and bulletin board in the web client**: a panel for each. The functions of the modules `mail` and `bbs` that read them exist since steps 23 and 24.
 - **Sounds in the web client**, with `Client.Media` of GMCP. The player must be able to turn them off.
 
 ### Not decided
@@ -842,3 +842,13 @@ A second comparison with TinyMUX, of all its functions and commands. In this ord
 - **History of the connections. Done** (`net_history.c`). `connlog()` and `addrlog()`, and the commands `@connlog` and `@addrlog`, off by default: `connection_log`, `connection_log_days`. TinyMUX keeps it in SQLite; here it is a text file beside the database, `<name>.connlog`, out of the backups and flatfiles. A dbref that is used again must never show the addresses of the previous player: `history_forget()` when a player is destroyed or becomes a toad, and `connlog()` ignores what is older than the player.
 
 Not to take: Lua, JIT, reality levels, `@email`, `@icmd`, `@dbclean`, and `@protect`: our aliases, 10 for each player, already reserve names.
+
+## Step 25: mail and bulletin board in the web client
+
+Done, with the test `moduleoperations`. A part for each one beside the text, under the panels of the softcode.
+
+- **The modules give the operations**, with `register_operations()` (`net_api_requests.c`): `mail_*` in `mail.c`, `board_*` in `bbs.c`. No softcode to install, and no text of a command to parse. Without the module the client hears `unknown_op`, and shows nothing.
+- **They do no more than the commands**: same access, same locks, same anonymous authors. That is why `api_operations no` does not refuse them. The texts are never evaluated, and the logs only have the name of the operation.
+- **`mail` and `post` name the messages, not `id`**, which is the number of the request. A message of the mail receives its number when the server starts, and it is not saved.
+- **`Mail.Changed` and `Board.Changed`** use the way of `oob()`: the clients of GMCP receive them too.
+- **The page** (`slaves/client/messages.js`) keeps a draft when the connection is cut, but only for the same player. It keeps the older pages of a list only if nothing is missing between them.
