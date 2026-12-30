@@ -617,9 +617,16 @@ void did_it(dbref player, dbref thing, int what, const char *def, int owhat, con
 
 		if (ctrl_flags & (VERB_NOW | TRIG_NOW))
 		{
-			preserve = save_global_regs("did_it_save2");
-			process_cmdline(thing, player, tp, args, nargs, NULL);
-			restore_global_regs("did_it_restore2", preserve);
+			if (ctrl_flags & TRIG_INLINE)
+			{
+				process_cmdline(thing, player, tp, args, nargs, NULL);
+			}
+			else
+			{
+				preserve = save_global_regs("did_it_save2");
+				process_cmdline(thing, player, tp, args, nargs, NULL);
+				restore_global_regs("did_it_restore2", preserve);
+			}
 		}
 		else
 		{

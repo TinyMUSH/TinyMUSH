@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1501.
+Last review: December 30, 2026, for v4.0.0.1503.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,12 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1503
+- Names of PennMUSH for what is already here. Functions: `playermem()`, `randword()`, `soundslike()`, `trimtiny()`. Switches: `/inline` of `@dolist`, `@force`, `@switch` and `@trigger`; `/preserve` of `@chown`, `@chownall` and `@chzone`; `/silent` of `@boot` and `give`.
+- New functions `urlencode()` and `urldecode()`: they write a space as `%20`, and `url_escape()` as `+`.
+- `@trigger/inline` shares the registers with the caller, and `@trigger/now` does not.
+- In `alias.conf`: `semipose`, `@atrchown`, the flags `color`, `debug`, `dest_ok`, `tel_ok` and `trust`, the power `quotas`. An update keeps the `alias.conf` of a game: copy these lines there if you want them.
 
 ### v4.0.0.1501
 - New functions that come from PennMUSH, for dates and durations: `timecalc()` and `secscalc()`, which add to a date or find the start of a month, `timestring()` and `stringsecs()`.

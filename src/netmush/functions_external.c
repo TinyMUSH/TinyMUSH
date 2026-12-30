@@ -636,12 +636,14 @@ void fun_url_escape(char *buff, char **bufc, dbref player, dbref caller, dbref c
 {
 
 	const char *msg_orig = NULL;
+	const bool percent = Is_Func(URL_PERCENT);
+	char *plain = percent ? ansi_strip_ansi(fargs[0] ? fargs[0] : "") : NULL; /* The codes of the colors have no place in an address */
 	int ret = 0;
 	char *tbuf = XMALLOC(SBUF_SIZE, "tbuf");
 
-	for (msg_orig = fargs[0]; msg_orig && *msg_orig && !ret; msg_orig++)
+	for (msg_orig = percent ? plain : fargs[0]; msg_orig && *msg_orig && !ret; msg_orig++)
 	{
-		if (escaped_chars(*msg_orig) || (*msg_orig & 0x80))
+		if (percent ? ((*msg_orig & 0x80) || (!isalnum((unsigned char)*msg_orig) && !strchr("-._~", *msg_orig))) : (escaped_chars(*msg_orig) || (*msg_orig & 0x80)))
 		{
 			XSPRINTF(tbuf, "%%%02X", (unsigned char)*msg_orig);
 			ret = XSAFELBSTR(tbuf, buff, bufc);
@@ -655,6 +657,7 @@ void fun_url_escape(char *buff, char **bufc, dbref player, dbref caller, dbref c
 			ret = XSAFELBCHR(*msg_orig, buff, bufc);
 		}
 	}
+	XFREE(plain);
 	XFREE(tbuf);
 }
 
@@ -684,7 +687,7 @@ void fun_url_unescape(char *buff, char **bufc, dbref player, dbref caller, dbref
 		switch (*msg_orig)
 		{
 		case '+':
-			ret = XSAFELBCHR(' ', buff, bufc);
+			ret = XSAFELBCHR(Is_Func(URL_PERCENT) ? '+' : ' ', buff, bufc);
 			msg_orig++;
 			break;
 

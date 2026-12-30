@@ -8794,6 +8794,80 @@ def test_other_names(new_server, checks):
     gives(wizard, f"[nplayers({attic})]", "2")
 
 
+def test_penn_names(new_server, checks):
+    """The names of PennMUSH for our functions, switches, commands, flags and powers."""
+    server = new_server("pennnames", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def gives(text, expected, client=wizard):
+        found = client.run(f"think <{text}>").rsplit("<done", 1)[0]
+        checks.check(text, f"<{expected}>" in found, repr(found))
+
+    # Functions
+    gives("[urlencode(a b-c._~!'/?&=+$#)]", "a%20b-c._~%21%27%2F%3F%26%3D%2B%24%23")
+    gives("[urlencode(\xc3\xa9)]/[urlencode(ansi(r,red))]/[urlencode()]", "%C3%A9/red/")
+    gives("[urldecode(a%%20b+c%%2B)]/[urldecode(urlencode(x y+z & 100%%))]/[urldecode()]", "a b+c+/x y+z & 100%/")
+    gives("[url_escape(a b~)]/[url_unescape(a+b)]", "a+b%7E/a b")
+    gives("[randword(red red)] [randword(red|red,|)] [soundslike(robin,robbin)][soundslike(cat,dog)]", "red red 10")
+    gives("[trimtiny(--a--,l,-)]/[trimtiny(--a--,b,-)]", "a--/a")
+    gives("[eq(playermem(me),playmem(me))]", "1")
+
+    # /inline: at once, with the same registers, and @break stops the caller too
+    share, stop = "think in:%q0;think [setq(0,changed)]", "@break 1"
+    wizard.run(f"&SHARE me={share}")
+    wizard.run(f"&STOP me={stop}")
+
+    def caller(text):
+        """What a list of actions shows, until its end."""
+        wizard.run(f"&RUN me={text}")
+        wizard.send("@trigger/quiet me/RUN")
+        wizard.send("@wait 0=think later")
+        return wizard.read_until(b"later").decode("latin-1")
+
+    for name, shares, stops in (
+            ("@force", f"@force/inline me={{{share}}}", f"@force/inline me={{{stop}}}"), ("@trigger", "@trigger/inline me/SHARE", "@trigger/inline me/STOP"),
+            ("@switch", f"@switch/inline 1=1,{{{share}}}", f"@switch/inline 1=1,{{{stop}}}"), ("@dolist", f"@dolist/inline a={{{share}}}", f"@dolist/inline a b={{think <##>;{stop}}}")):
+        found = caller(f"think [setq(0,before)];{shares};think after:%q0")
+        checks.check(f"{name}/inline is immediate and shares the registers", "in:before" in found and "after:changed" in found, repr(found))
+        found = caller(f"think first;{stops};think never")
+        checks.check(f"a @break in {name}/inline stops the caller", "first" in found and "never" not in found and "<b>" not in found, repr(found))
+
+    found = caller("think [setq(0,before)];@trigger/now me/SHARE;think after:%q0")
+    checks.check("@trigger/now keeps the registers of the caller", "in:before" in found and "after:before" in found, repr(found))
+
+    # Commands
+    checks.check("semipose", "Wizard's hat" in wizard.run("semipose 's hat"), "no pose")
+    box = re.search(r"#\d+", wizard.run("@create Box")).group(0)
+    wizard.run(f"&COLOUR {box}=red")
+    wizard.run(f"@atrchown {box}/COLOUR=*Joe")
+    gives(f"[strmatch(owner({box}/COLOUR),num(*Joe))]", "1")
+
+    # /preserve keeps the flags
+    for command, kept in ((f"@chown {box}=*Joe", "0"), (f"@chown/preserve {box}=*Joe", "1"), (f"@chzone {box}={box}", "0"), (f"@chzone/preserve {box}={box}", "1")):
+        wizard.run(f"@chown {box}=me")
+        wizard.run(f"@set {box}=inherit")
+        wizard.run(command)
+        gives(f"[hasflag({box},inherit)]", kept)
+
+    # Flags and powers
+    for name, ours in (("color", "ansi"), ("colour", "ansi"), ("debug", "trace"), ("dest_ok", "destroy_ok"), ("tel_ok", "jump_ok"), ("telok", "jump_ok"), ("trust", "inherit")):
+        wizard.run(f"@set {box}=!{ours}")
+        wizard.run(f"@set {box}={name}")
+        gives(f"[hasflag({box},{ours})]", "1")
+
+    wizard.run("@power *Joe=quotas")
+    gives("[haspower(*Joe,quota)]", "1")
+
+    # Without a message for the player
+    joe.run("think ready")
+    wizard.run("give/silent *Joe=5")
+    checks.check("give/silent", "gives you" not in joe.run("think quiet"), "a message")
+    wizard.run("@boot/silent *Joe")
+    gives("[conn(*Joe)]", "-1")
+
+
 def test_paths(new_server, checks):
     """The paths between the rooms, and the objects that follow them."""
     server = new_server("paths", start=False)
@@ -16733,6 +16807,7 @@ TESTS = {
     "morefunctions": test_more_functions,
     "moreswitches": test_more_switches,
     "othernames": test_other_names,
+    "pennnames": test_penn_names,
     "paths": test_paths,
     "connlog": test_connection_log,
     "orphanzone": test_orphan_zone,

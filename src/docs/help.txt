@@ -870,8 +870,8 @@ You must have sufficient money to cover the amount that you are giving
 someone else. Wizards, those set IMMORTAL, and those with the
 Free_Money power are considered to have infinite money.
  
-If the recipient of money is a player, the /quiet switch suppresses
-any messages; otherwise, you will be told that you have given the
+If the recipient of money is a player, the /quiet switch (or /silent)
+suppresses any messages; otherwise, you will be told that you have given the
 player money, and the player will be told that you've given him money.
  
 Continued in 'help give3'.
@@ -1597,6 +1597,8 @@ Available switches:
               (i.e., display '<name><message>').
    /noeval  - Don't evaluate <message>.
  
+'semipose' is the same as 'pose/nospace'.
+ 
 Continued in 'help pose2'.
  
 & pose2
@@ -1873,6 +1875,8 @@ Example:
   by God, special flags and powers are not stripped; if anyone else 
   specifies /nostrip, only the WIZARD flag and powers will be stripped.
  
+  /preserve is another name of /nostrip. '@atrchown' is the same as '@chown'.
+ 
   Continued in 'help @chown2'.
  
 & @chown2
@@ -1908,6 +1912,8 @@ Example:
   /nostrip switch is specified. If /nostrip is specified by God, special
   flags and powers are not stripped; if anyone else specifies /nostrip,
   only the WIZARD flag and powers will be stripped.
+ 
+  /preserve is another name of /nostrip.
  
   See also: ZONE OBJECTS
   
@@ -2351,6 +2357,7 @@ Example:
     /now     - Commands are run immediately rather than placed on the queue.
     /break   - With /now, a @break in <action> also stops the loop, and the
                commands that follow the @dolist.
+    /inline  - The same as /now/break.
  
   '@iter' is the same as '@dolist/now'.
  
@@ -2599,7 +2606,7 @@ See also: @femit, @fsay, say, @force
   of the command, '#<number> <command>'.
  
   If the /now switch is used, the command is run immediately rather than
-  being placed on the queue.
+  being placed on the queue. /inline is another name of /now.
  
   See also: puppets.
 
@@ -3722,7 +3729,7 @@ Example:
      /first - Perform only the actionlist associated with the first target
               that matches <string>.
      /now   - If an actionlist is to be performed, do so immediately rather
-              than placing it on the queue.
+              than placing it on the queue. /inline is another name.
  
   '@branch' is the same as '@switch/now'.
  
@@ -3875,6 +3882,8 @@ See also: JUMP_OK, FIXED, home, @lock
      /notify    - Queue a '@notify me' after the commands of the action list.
      /now       - Perform the action list immediately rather than placing
                   it on the queue.
+     /inline    - The same as /now, and the action list also reads and
+                  changes the registers (%q0...) of the caller.
  
   '@call' is the same as '@trigger/now/quiet'.
   
@@ -6379,7 +6388,7 @@ See also: @link, @open.
 	next()		num()		objid()		objmem()
 	orflags()
 	owner()		parent()	pfind()		pidinfo()
-	playmem()
+	playmem()	playermem()
 	pmatch()	ports()		programmer()	ps()
 	rloc()		room()		route()		scan()
 	search()
@@ -6452,6 +6461,7 @@ See also: @link, @open.
  	delimit()	itemize()	lpos()		tokens()
 	words()		linsert()	delextract()	zip()
 	pickrand()	caplist()	lmath()		distribute()
+	randword()
 	randextract()	namegrab()	namegraball()
   
 & MATH FUNCTIONS
@@ -6537,7 +6547,7 @@ See also: @link, @open.
 	isalnum()	isalpha()	isdbref()	isdigit()
 	isnum()		isword()	soundex()	soundlike()
 	regmatch()	regmatchi()	streq()		strmatch()
-	isregexp()
+	isregexp()	soundslike()
 	wildmatch()
   
   String extraction:
@@ -6555,6 +6565,7 @@ See also: @link, @open.
 	chr()		crc32()		decode64()	digest()
 	encode64()	hmac()		ord()		printf()
 	html_escape()	html_unescape()	url_escape()	url_unescape()
+	urlencode()	urldecode()
  
   Continued in 'help String Functions2'.
  
@@ -6571,7 +6582,8 @@ See also: @link, @open.
   Formatting:
 	align()		lalign()	columns()	table()
 	capstr()	lcstr()		ucstr()
-	repeat()	space()		squish()	trim()		
+	repeat()	space()		squish()	trim()
+	trimtiny()
 	border()	cborder()	rborder()	wrap()
 	wrapcolumns()
 	ljust()		center()	rjust()
@@ -6774,7 +6786,28 @@ See also: @link, @open.
   < > # % { } | \ ^ ~ [ ] ' ; / ? : @ = & " +
   Spaces are also converted to '+' by url_escape().
  
-  See also: Pueblo.
+  See also: urlencode(), Pueblo.
+
+& URLENCODE()
+& URLDECODE()
+  Function: urlencode(<string>)
+  Function: urldecode(<string>)
+ 
+  urlencode() writes <string> so that it can be a part of a web address: only
+  the letters, the digits and - . _ ~ stay. The others become % and two
+  hexadecimal digits, and the colors are removed. urldecode() does the
+  opposite.
+ 
+  url_escape() is older: it writes a space as '+', and lets more characters
+  stay.
+ 
+  Examples:
+    > think urlencode(Moon & stars)
+    Moon%20%26%20stars
+    > think urldecode(Moon%%20%%26%%20stars)
+    Moon & stars
+ 
+  See also: url_escape(), encode64().
 
 & Delimiters
  
@@ -13155,7 +13188,9 @@ performed and the walk down the list stops.
   See also:  trim()
 
 & TRIM()
+& TRIMTINY()
   Function: trim(<string> [,<trim style> [,<trim string>]])
+  Function: trimtiny(<string> [,<trim style> [,<trim string>]])
  
   This function will trim trailing and/or lead characters on the string
   that you specify.  <trim character> specifies the character to trim (default
@@ -13584,7 +13619,9 @@ performed and the walk down the list stops.
   See also: pickrand(), shuffle(), extract(), lrand().
  
 & PICKRAND()
+& RANDWORD()
   Function: pickrand(<list>[,<delim>])
+  Function: randword(<list>[,<delim>])
  
   Returns a word of <list> at random.
  
@@ -13684,7 +13721,9 @@ performed and the walk down the list stops.
   See also: soundlike(), strdistance().
  
 & SOUNDLIKE()
+& SOUNDSLIKE()
   Function: soundlike(<word>,<word>)
+  Function: soundslike(<word>,<word>)
  
   Returns 1 if two words have the same code of soundex(), and 0 if they do
   not.
@@ -14741,7 +14780,9 @@ performed and the walk down the list stops.
   cannot examine.
  
 & PLAYMEM()
+& PLAYERMEM()
   Function: playmem(<player>)
+  Function: playermem(<player>)
  
   Returns the sum total of the size, in bytes, of all objects in the 
   database that are owned by <player> (equivalent to doing an objmem()

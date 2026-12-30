@@ -369,7 +369,7 @@ void do_trigger(dbref player, dbref cause, int key, char *object, char *argv[], 
 	}
 
 
-	did_it(player, thing, A_NULL, NULL, A_NULL, NULL, attrib, key & TRIG_NOW, argv, nargs, 0);
+	did_it(player, thing, A_NULL, NULL, A_NULL, NULL, attrib, key & (TRIG_NOW | TRIG_INLINE), argv, nargs, 0);
 
 	if (key & TRIG_NOTIFY)
 	{

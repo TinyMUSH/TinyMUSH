@@ -762,6 +762,7 @@
 #define TRIG_QUIET 1            /*!< Don't display 'Triggered.' message. */
 #define TRIG_NOW 2              /*!< Run immediately, no queueing */
 #define TRIG_NOTIFY 4           /*!< queue a '\@notify me' at the end */
+#define TRIG_INLINE 32          /*!< With TRIG_NOW, the commands use the registers of the caller */
 #define TWARP_QUEUE 1           /*!< Warp the wait and sem queues */
 #define TWARP_DUMP 2            /*!< Warp the dump interval */
 #define TWARP_CLEAN 4           /*!< Warp the cleaning interval */
@@ -1257,6 +1258,7 @@
 #define CONTENTS_THINGS 0x02  /*!< lthings, nthings: only the things */
 #define CONTENTS_COUNT 0x04   /*!< nplayers, nthings, ncon: only return how many */
 #define DURATION_NAMES 0x01   /*!< writetime: with the names of the units */
+#define URL_PERCENT 0x01    /*!< urlencode, urldecode: a space is %20, and + is itself */
 #define TIMECALC_DATE 0x01  /*!< timecalc: a date as time(), and not seconds */
 #define LOCFN_WHERE 0x01     /*!< loc: where() vs. loc() */
 #define NAMEFN_FULLNAME 0x01 /*!< name: fullname() vs. name() */
