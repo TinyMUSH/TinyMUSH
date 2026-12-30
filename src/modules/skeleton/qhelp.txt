@@ -1,0 +1,5 @@
+& Module skeleton
+skeleton
+  An example of a module, for programmers.
+  Details:    'help skeleton'
+ 

@@ -7618,6 +7618,7 @@ def test_module_help(new_server, checks):
 
     # A module of another game: its text comes from the directory of the texts
     docs = os.path.join(server.dir, "docs")
+    alone = read_file(os.path.join(docs, "qhelp_sql.txt"))
     write_file(os.path.join(docs, "help_sql.txt"), read_file(os.path.join(docs, "help_sql.txt")) + "& @lin\nA title that is an abbreviation\n& @dig\nNot this one\n")
 
     for loaded in ((), ("comsys",), ("mail", "sql", "agent", "comsys")):
@@ -7635,6 +7636,15 @@ def test_module_help(new_server, checks):
         checks.check(f"a pattern, loaded: {loaded}", ("@malias2" in client.run("help @mal*")) == ("mail" in loaded))
         checks.check(f"the other pages, loaded: {loaded}", "Command: @link" in client.run("help @link") and "PARAM AGENT" in client.run("help modules") and "Building" in client.run("qhelp"))
 
+        # qhelp Modules: the page of each module that is loaded, and every page that it names is there
+        found = client.run("qhelp modules")
+        named = re.findall(r"'((?:q|wiz)?help [^']+)'", found)
+        missing = [command for command in named if "No entry for" in client.run(command)]
+        checks.check(f"qhelp Modules, loaded: {loaded}", [name for name in topics if f"\n{name}\r\n" in found] == [name for name in topics if name in loaded], repr(found))
+        checks.check(f"the pages that it names, loaded: {loaded}", not missing and len(named) >= 2 * len(loaded), str(missing))
+        checks.check(f"an abbreviation of qhelp Modules, loaded: {loaded}", client.run("qhelp module").split("<done")[0] == found.split("<done")[0])
+        checks.check(f"help Modules has no other page, loaded: {loaded}", "Other modules" not in client.run("help modules"))
+
         if "sql" in loaded:
             checks.check("a title that is an abbreviation of another one", "abbreviation" in client.run("help @lin"))
             checks.check("the first page is kept", "Not this one" not in client.run("help @dig"))
@@ -7645,7 +7655,9 @@ def test_module_help(new_server, checks):
             wait_for(lambda: any(listing(path).returncode == 0 for path in archives()), 30)
             names = {os.path.basename(name) for path in archives() for name in listing(path).stdout.split()}
             checks.check("the backup has the texts", {"help.txt", "help_mail.txt", "help_sql.txt", "wizhelp_agent.txt", "qhelp_comsys.txt"} <= names, repr(sorted(names)))
+            write_file(os.path.join(docs, "qhelp_sql.txt"), alone.replace("Module sql", "Something"))
             client.run("@readcache")
+            checks.check("a module without this page is named", "Other modules, without a page here: sql\r\n" in client.run("qhelp modules"))
             checks.check("after @readcache", "Command: @sql" in client.run("help @sql") and "Command: addcom" in client.run("help addco"))
         else:
             checks.check(f"an abbreviation, loaded: {loaded}", "Command: @link" in client.run("help @lin"))

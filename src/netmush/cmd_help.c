@@ -588,91 +588,14 @@ static void show_help_line(dbref player, const char *line, const char *command, 
 	notify_links(player, line, &links);
 }
 
-static void help_write(dbref player, char *topic, HASHTAB *htab, int eval, const char *command)
+/** @brief Show one page of a help file */
+static void show_help_page(dbref player, const struct help_entry *entry, HASHTAB *htab, int eval, const char *command)
 {
 	bool list = false;
 	FILE *fp;
-	char *p, *line, *result, *str, *bp, *filename;
-	int entry_offset;
-	struct help_entry *htab_entry;
-	char matched = 0;
-	char *topic_list, *buffp;
+	char *p, *line, *result = NULL, *str, *bp, *filename;
 
-	if (*topic == '\0')
-	{
-		topic = (char *)"help";
-	}
-	else
-		for (p = topic; *p; p++)
-		{
-			*p = tolower((unsigned char)*p);
-		}
-
-	htab_entry = (struct help_entry *)hashfind(topic, htab);
-
-	if (htab_entry)
-	{
-		entry_offset = htab_entry->pos;
-	}
-	else if (strpbrk(topic, "*?\\"))
-	{
-		matched = 0;
-
-		for (result = hash_firstkey(htab); result != NULL; result = hash_nextkey(htab))
-		{
-			if (!(hashfindflags(result, htab) & HASH_ALIAS) && quick_wild(topic, result))
-			{
-				if (matched == 0)
-				{
-					matched = 1;
-					topic_list = XMALLOC(LBUF_SIZE, "topic_list");
-					buffp = topic_list;
-				}
-
-				XSAFELBSTR(result, topic_list, &buffp);
-				XSAFELBCHR(' ', topic_list, &buffp);
-				XSAFELBCHR(' ', topic_list, &buffp);
-			}
-		}
-
-		if (matched == 0)
-		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "No entry for '%s'.", topic);
-		}
-		else
-		{
-			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Here are the entries which match '%s':", topic);
-			*buffp = '\0';
-			notify(player, topic_list);
-			XFREE(topic_list);
-		}
-
-		return;
-	}
-	else
-	{
-		SUGGESTIONS names;
-		char *text = XMALLOC(LBUF_SIZE, "text"), *end = text;
-
-		suggest_start(&names, topic);
-
-		for (const char *name = hash_firstkey(htab); name; name = hash_nextkey(htab))
-		{
-			if (!(hashfindflags((char *)(uintptr_t)name, htab) & HASH_ALIAS))
-			{
-				suggest_name(&names, name);
-			}
-		}
-
-		XSAFESPRINTF(text, &end, "No entry for '%s'.", topic);
-		suggest_write(&names, text, &end);
-		*end = '\0';
-		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s", text);
-		XFREE(text);
-		return;
-	}
-
-	filename = XASPRINTF("filename", "%s.txt", htab_entry->file);
+	filename = XASPRINTF("filename", "%s.txt", entry->file);
 
 	if ((fp = tf_fopen(filename, O_RDONLY)) == NULL)
 	{
@@ -682,7 +605,7 @@ static void help_write(dbref player, char *topic, HASHTAB *htab, int eval, const
 		return;
 	}
 
-	if (fseek(fp, entry_offset, 0) < 0L)
+	if (fseek(fp, entry->pos, 0) < 0L)
 	{
 		notify(player, "Sorry, that function is temporarily unavailable.");
 		log_write(LOG_PROBLEMS, "HLP", "SEEK", "Seek error in file %s.", filename);
@@ -736,6 +659,132 @@ static void help_write(dbref player, char *topic, HASHTAB *htab, int eval, const
 	if (eval)
 	{
 		XFREE(result);
+	}
+}
+
+/**
+ * @brief Complete the page "Modules" with the page "Module <name>" of each module that is loaded
+ *
+ * This is for the help files where the modules have such a page. The other modules are only named.
+ */
+static void show_module_pages(dbref player, HASHTAB *htab, int eval, const char *command)
+{
+	char *others = XMALLOC(LBUF_SIZE, "others"), *end = others;
+	bool any = false;
+
+	for (MODULE *mp = mushstate.modules_list; mp; mp = mp->next)
+	{
+		char *title = XASPRINTF("title", "module %s", mp->modname);
+		const struct help_entry *entry = (struct help_entry *)hashfind(title, htab);
+
+		if (entry)
+		{
+			show_help_page(player, entry, htab, eval, command);
+			any = true;
+		}
+		else
+		{
+			XSAFESPRINTF(others, &end, " %s", mp->modname);
+		}
+
+		XFREE(title);
+	}
+
+	*end = '\0';
+
+	if (any && *others)
+	{
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Other modules, without a page here:%s", others);
+	}
+
+	XFREE(others);
+}
+
+static void help_write(dbref player, char *topic, HASHTAB *htab, int eval, const char *command)
+{
+	char *p, *result;
+	struct help_entry *htab_entry;
+	char matched = 0;
+	char *topic_list, *buffp;
+
+	if (*topic == '\0')
+	{
+		topic = (char *)"help";
+	}
+	else
+		for (p = topic; *p; p++)
+		{
+			*p = tolower((unsigned char)*p);
+		}
+
+	htab_entry = (struct help_entry *)hashfind(topic, htab);
+
+	if (!htab_entry && strpbrk(topic, "*?\\"))
+	{
+		matched = 0;
+
+		for (result = hash_firstkey(htab); result != NULL; result = hash_nextkey(htab))
+		{
+			if (!(hashfindflags(result, htab) & HASH_ALIAS) && quick_wild(topic, result))
+			{
+				if (matched == 0)
+				{
+					matched = 1;
+					topic_list = XMALLOC(LBUF_SIZE, "topic_list");
+					buffp = topic_list;
+				}
+
+				XSAFELBSTR(result, topic_list, &buffp);
+				XSAFELBCHR(' ', topic_list, &buffp);
+				XSAFELBCHR(' ', topic_list, &buffp);
+			}
+		}
+
+		if (matched == 0)
+		{
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "No entry for '%s'.", topic);
+		}
+		else
+		{
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Here are the entries which match '%s':", topic);
+			*buffp = '\0';
+			notify(player, topic_list);
+			XFREE(topic_list);
+		}
+
+		return;
+	}
+	else if (!htab_entry)
+	{
+		SUGGESTIONS names;
+		char *text = XMALLOC(LBUF_SIZE, "text"), *end = text;
+
+		suggest_start(&names, topic);
+
+		for (const char *name = hash_firstkey(htab); name; name = hash_nextkey(htab))
+		{
+			if (!(hashfindflags((char *)(uintptr_t)name, htab) & HASH_ALIAS))
+			{
+				suggest_name(&names, name);
+			}
+		}
+
+		XSAFESPRINTF(text, &end, "No entry for '%s'.", topic);
+		suggest_write(&names, text, &end);
+		*end = '\0';
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s", text);
+		XFREE(text);
+		return;
+	}
+
+	show_help_page(player, htab_entry, htab, eval, command);
+
+	/* The abbreviations of a title have their own entry, for the same page */
+	const struct help_entry *modules = (struct help_entry *)hashfind((char *)"modules", htab);
+
+	if (modules && modules->pos == htab_entry->pos && !strcmp(modules->file, htab_entry->file))
+	{
+		show_module_pages(player, htab, eval, command);
 	}
 }
 

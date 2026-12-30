@@ -221,6 +221,8 @@ install_module_help(<name>)
 
 The format is the one of the files of `src/docs/`: a line `& <title>`, then the text of the page. Two pages cannot have the same title, even in different files: the server keeps the first one, and the log says so. It reads the main file first. List the parameters of the module in a page `PARAM <NAME>` of `wizhelp.txt`.
 
+Write a page `Module <name>` of a few lines in `qhelp.txt`: what the module is for, and where its help is. `qhelp Modules` shows this page of each module that is loaded. Without it, it only gives the name of the module.
+
 The server looks for these files when it starts. `@readcache` reads them again after a change, but does not find a new file: use `@restart`. `helptext()`, `textsearch()` and `@backup` know them. A module that was compiled elsewhere only needs its text in the directory of `help.txt`.
 
 ## Hash Tables
