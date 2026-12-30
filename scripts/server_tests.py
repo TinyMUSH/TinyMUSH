@@ -14,7 +14,7 @@ Tests:
     commandmemory memory and current command of the lists of commands
     think        a text is evaluated once, whoever it comes from
     softcodetools  @scan, @hook/list, lcmds(), parenmatch(), lockencode(), lockdecode()
-    softcodecontrol  @retry and testlock()
+    softcodecontrol  @retry, testlock(), lockfilter(), scan(), lpids(), pidinfo(), ldelete()
     nofx         functions stopped by nofx() and sandbox()
     longvalues   texts and numbers that do not fit in their buffer
     malformed    random network input from many short connections
@@ -8079,7 +8079,7 @@ def test_orphan_zone(new_server, checks):
 
 
 def test_softcode_control(new_server, checks):
-    """@retry and testlock()."""
+    """@retry, testlock(), lockfilter(), scan(), lpids(), pidinfo() and ldelete()."""
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ncommand_invocation_limit 300\n")
     server.start()
@@ -8159,6 +8159,91 @@ def test_softcode_control(new_server, checks):
     wizard.run("@set Hidden=unfindable")
     found = joe.run(f"think <[testlock(me,{hidden})]>")
     checks.check("an object that cannot be located", "PERMISSION DENIED" in found or "NO MATCH" in found, repr(found))
+
+    def gives(text, expected, client=joe):
+        found = client.run(f"think <{text}>").rsplit("<done", 1)[0]
+        checks.check(text, f"<{expected}>" in found, repr(found)[:300])
+
+    # lockfilter()
+    me, ann_number = (re.search(r"<(#\d+)>", client.run("think <[num(me)]>")).group(1) for client in (joe, ann))
+    everyone = f"#1 {me} {number} nobody #99999 {ann_number}"
+    wizard.run("@power *Ann=!pass_locks")
+
+    # The wizard is in a hidden place
+    for key, expected in (("rule/1", ann_number), ("!=me", f"{number} {ann_number}"), ("*Ann|=me", f"{me} {ann_number}"), ("sex:z", ""), ("&", "#-1 INVALID KEY")):
+        gives(f"[lockfilter({key},{everyone})]", expected)
+
+    gives(f"[lockfilter(=me|*Ann,{me}|{number}|{ann_number},|)]", f"{me}|{ann_number}")
+    gives(f"[lockfilter(=me|{hidden},{hidden} {me})]", me)
+    gives("[lockfilter(me,)]", "")
+
+    # ldelete(): several positions, from the end too, and another output delimiter
+    for call, expected in (("a b c d,2 3", "a d"), ("a b c d,3 2 3", "a d"), ("a b c d,-1", "a b c"), ("a b c d,1 -1", "b c"), ("a b c d,-9 9 0", "a b c d"), ("a|b|c|d,2 4,|", "a|c"), ("a|b|c|d,2,|,-", "a-c-d"),
+                           ("a b c,1 2 3", ""), ("a b c,2", "a c"), ("a b c,0", "a b c"), ("a b c,9", "a b c"), ("a b c,", "a b c"), ("a b c,x", "a b c"), (",1", ""), ("foo bar baz boing,3,,%b~%b", "foo ~ bar ~ boing"),
+                           ("lemon|orange|pear|apple,2 3,|", "lemon|apple")):
+        gives(f"[ldelete({call})]", expected)
+
+    # lpids() and pidinfo()
+    joe.run("@halt")
+    joe.run("&WAIT Bell=@wait 500=think later, %0")
+    joe.run("@trigger/now Bell/WAIT=x")
+    joe.run("@wait Bell=think signal")
+    joe.run("@wait Bell/500=think both")
+    joe.run("&COUNT Bell=0")
+    joe.run("@wait Bell/COUNT=think named")
+    pids = re.search(r"<([\d ]*)>", joe.run("think <[lpids()]>")).group(1).split()
+    checks.check("lpids()", len(pids) == 4, str(pids))
+    wait, signal_, both, named = (pids + [""] * 4)[:4]
+    gives("[lpids(me,wait)]", wait)
+    gives("[lpids(me,semaphore)]", f"{signal_} {both} {named}")
+    gives("[lpids(Bell,independent)]", wait)
+    gives("[lpids(Bell,semaphore independent)]", "")
+    gives("[words(lpids(Bell))]", 4)
+    gives("[lpids(me,other)]", "#-1 INVALID ARGUMENT")
+    gives(f"[lpids({me})]", "#-1 PERMISSION DENIED", ann)
+    gives("[lpids()]", "", ann)
+    gives("[lpids(all)]", "", ann)
+    checks.check("lpids() of a wizard", set(pids) <= set(re.search(r"<([\d ]*)>", wizard.run("think <[lpids()]>")).group(1).split()))
+    found = joe.run(f"think <[pidinfo({wait})]>")
+    checks.check("pidinfo()", re.search(rf"<wait {number} (49\d|500) #-1 #-1 think later, %0>", found), repr(found))
+    gives(f"[pidinfo({signal_},queue object attribute time,|)]", f"semaphore|{number}|Semaphore|-1")
+    gives(f"[pidinfo({named},attribute executor)]", f"COUNT {me}")
+    checks.check("pidinfo(): time of a semaphore", re.search(r"<(49\d|500)>", joe.run(f"think <[pidinfo({both},time)]>")))
+    gives(f"[pidinfo({wait},command)]", "#-1 PERMISSION DENIED", ann)
+    gives("[pidinfo(99999)]", "#-1 INVALID PID")
+    gives("[pidinfo(x)]", "#-1 INVALID PID")
+    gives(f"[pidinfo({wait},zork)]", "#-1 INVALID FIELD")
+
+    # scan()
+    joe.run("@create Mold")
+    joe.run("&OLD Mold=$hey there:think")
+    joe.run("@parent Bell=Mold")
+    joe.run("&HEY Bell=$hey *:think")
+    joe.run("&HEY2 Bell=$h*:think")
+    joe.run("@create Plain")
+    joe.run("&HEY Plain=$hey *:think")
+    all_ = f"{number}/HEY {number}/HEY2 {number}/OLD"
+    gives("[scan(hey there)]", all_)
+    gives(f"[scan({me},hey there)]", all_)
+    gives("[scan(me,hey there,inventory)]", all_)
+    gives("[scan(me,hey there,self break)]", all_)
+    gives("[scan(me,hey there,me room zone globals)]", "")
+    gives("[scan(me,hey there,somewhere)]", "#-1 INVALID ARGUMENT")
+    gives("[scan(nothing at all)]", "")
+    gives("[scan()]", "#-1 FUNCTION (SCAN) EXPECTS BETWEEN 1 AND 3 ARGUMENTS BUT GOT 0")
+    gives("[scan(*Ann,hey there)]", "#-1 PERMISSION DENIED")
+    gives("[scan(*Joe,hey there)]", all_, wizard)
+    joe.run("@lock/use Bell=*Ann")
+    gives("[scan(hey there)]", "", joe)
+    joe.run("@unlock/use Bell")
+    joe.run("drop Bell")
+    wizard.run("@tel *Ann=[loc(*Joe)]")
+    gives("[scan(hey there)]", all_ if "visual" in joe.run("think [flags(Bell)]") else "", ann)
+    joe.run("@set Bell=visual")
+    gives("[scan(hey there)]", all_.replace(f" {number}/OLD", ""), ann)
+    gives("[scan(me,hey there,self)]", "", ann)
+
+
 def test_queue_details(new_server, checks):
     """ps(<PID>): the commands of the objects that the player controls."""
     server = new_server("main")

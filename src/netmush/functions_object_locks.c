@@ -221,6 +221,52 @@ void fun_testlock(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	boolexp_free(key);
 }
 
+/** @brief lockfilter(<key>, <dbrefs>[, <delim>]): the objects of a list that would pass a lock with this key */
+void fun_lockfilter(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	Delim isep;
+	char *list = NULL, *start = *bufc;
+
+	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, 3, 3, DELIM_STRING, &isep))
+	{
+		return;
+	}
+
+	BOOLEXP *key = boolexp_parse(player, fargs[0], false);
+
+	if (key == TRUE_BOOLEXP)
+	{
+		XSAFELBSTR("#-1 INVALID KEY", buff, bufc);
+		return;
+	}
+
+	list = trim_space_sep(fargs[1], &isep);
+
+	while (list && !Too_Much_CPU())
+	{
+		char *word = split_token(&list, &isep);
+		dbref thing = (*word == NUMBER_TOKEN) ? parse_dbref(word + 1) : NOTHING;
+
+		/* What testlock() refuses is not in the answer */
+		if (!Good_obj(thing) || (!nearby_or_control(player, thing) && !locatable(player, thing, cause)))
+		{
+			continue;
+		}
+
+		if (Pass_Locks(thing) || boolexp_eval(thing, player, player, key))
+		{
+			if (*bufc != start)
+			{
+				print_separator(&isep, buff, bufc);
+			}
+
+			XSAFESPRINTF(buff, bufc, "#%d", thing);
+		}
+	}
+
+	boolexp_free(key);
+}
+
 /*
  * ---------------------------------------------------------------------------
  * fun_xcon:

@@ -22,6 +22,7 @@
 #include <ctype.h>
 #include <string.h>
 #include <sys/time.h>
+#include <time.h>
 
 static void (*handler_fun_command_no_args)(dbref, dbref, int);
 static void (*handler_fun_command_one_args)(dbref, dbref, int, char *);
@@ -857,4 +858,164 @@ void fun_ps(char *buff, char **bufc, dbref player, dbref caller, dbref cause, ch
 	list_qpids(player_targ, obj_targ, mushstate.qlfirst, buff, bufc, bb_p);
 	list_qpids(player_targ, obj_targ, mushstate.qwait, buff, bufc, bb_p);
 	list_qpids(player_targ, obj_targ, mushstate.qsemfirst, buff, bufc, bb_p);
+}
+
+/**
+ * @brief lpids([<object>[, <types>]]): the commands that wait, of the objects that have the same owner
+ *
+ * The types: wait, semaphore, and independent for this object only.
+ */
+void fun_lpids(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	bool waits = false, semaphores = false, independent = false;
+	dbref thing = See_Queue(player) ? NOTHING : player, owner = NOTHING;
+	char *types = NULL, *start = *bufc;
+
+	(void)caller;
+	(void)cause;
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 0, 2, buff, bufc))
+	{
+		return;
+	}
+
+	if (nfargs > 0 && *fargs[0] && strcasecmp(fargs[0], "all"))
+	{
+		thing = match_thing(player, fargs[0]);
+
+		if (!Good_obj(thing))
+		{
+			XSAFENOMATCH(buff, bufc);
+			return;
+		}
+
+		if (!See_Queue(player) && !Controls(player, thing))
+		{
+			XSAFENOPERM(buff, bufc);
+			return;
+		}
+	}
+
+	types = (nfargs > 1) ? trim_space_sep(fargs[1], &SPACE_DELIM) : NULL;
+
+	while (types && *types)
+	{
+		char *type = split_token(&types, &SPACE_DELIM);
+
+		if (!strcasecmp(type, "wait"))
+		{
+			waits = true;
+		}
+		else if (!strcasecmp(type, "semaphore"))
+		{
+			semaphores = true;
+		}
+		else if (!strcasecmp(type, "independent"))
+		{
+			independent = true;
+		}
+		else
+		{
+			XSAFELBSTR("#-1 INVALID ARGUMENT", buff, bufc);
+			return;
+		}
+	}
+
+	if (thing != NOTHING && !independent)
+	{
+		owner = Owner(thing);
+		thing = NOTHING;
+	}
+
+	if (waits || !semaphores)
+	{
+		list_qpids(owner, thing, mushstate.qwait, buff, bufc, start);
+	}
+
+	if (semaphores || !waits)
+	{
+		list_qpids(owner, thing, mushstate.qsemfirst, buff, bufc, start);
+	}
+}
+
+/** @brief pidinfo(<PID>[, <fields>[, <output delimiter>]]): one command of the queue. The fields are those of PennMUSH */
+void fun_pidinfo(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	char all[] = "queue executor time object attribute command", *fields = NULL, *start = *bufc;
+	const char *separator = (nfargs > 2) ? fargs[2] : " ";
+	BQUE *entry = NULL;
+
+	(void)caller;
+	(void)cause;
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 3, buff, bufc))
+	{
+		return;
+	}
+
+	if (is_integer(fargs[0]))
+	{
+		entry = (BQUE *)nhashfind((int)strtol(fargs[0], NULL, 10), &mushstate.qpid_htab);
+	}
+
+	/* A stopped command has no object any more */
+	if (!entry || !Good_obj(entry->player))
+	{
+		XSAFELBSTR("#-1 INVALID PID", buff, bufc);
+		return;
+	}
+
+	if (!See_Queue(player) && !Controls(player, entry->player))
+	{
+		XSAFENOPERM(buff, bufc);
+		return;
+	}
+
+	fields = trim_space_sep((nfargs > 1 && *fargs[1]) ? fargs[1] : all, &SPACE_DELIM);
+
+	while (fields && *fields)
+	{
+		char *field = split_token(&fields, &SPACE_DELIM);
+		bool semaphore = Good_obj(entry->sem);
+		ATTR *attr = semaphore ? atr_num(entry->attr ? entry->attr : A_SEMAPHORE) : NULL;
+
+		if (*bufc != start)
+		{
+			XSAFELBSTR((char *)separator, buff, bufc);
+		}
+
+		if (!strcasecmp(field, "queue"))
+		{
+			XSAFELBSTR(semaphore ? "semaphore" : "wait", buff, bufc);
+		}
+		else if (!strcasecmp(field, "executor") || !strcasecmp(field, "player"))
+		{
+			XSAFESPRINTF(buff, bufc, "#%d", entry->player);
+		}
+		else if (!strcasecmp(field, "time"))
+		{
+			/* The clock that @wait reads: mushstate.now can be one second late */
+			long left = (long)(entry->waittime - time(NULL));
+
+			XSAFELTOS(buff, bufc, (entry->waittime <= 0) ? -1 : (left > 0) ? left : 0, LBUF_SIZE);
+		}
+		else if (!strcasecmp(field, "object"))
+		{
+			XSAFESPRINTF(buff, bufc, "#%d", semaphore ? entry->sem : NOTHING);
+		}
+		else if (!strcasecmp(field, "attribute"))
+		{
+			XSAFELBSTR(attr ? (char *)attr->name : "#-1", buff, bufc);
+		}
+		else if (!strcasecmp(field, "command"))
+		{
+			XSAFELBSTR(entry->comm, buff, bufc);
+		}
+		else
+		{
+			*bufc = start;
+			XSAFELBSTR("#-1 INVALID FIELD", buff, bufc);
+			return;
+		}
+	}
 }

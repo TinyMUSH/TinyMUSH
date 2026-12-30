@@ -3589,7 +3589,7 @@ Example:
     The master room, if nothing above answers:
       Globals(#20): CMD_HELLO CMD_ALL
  
-  See also: $-COMMANDS, @sweep, lcmds(), COMMANDS.
+  See also: $-COMMANDS, @sweep, lcmds(), scan(), COMMANDS.
  
 & @search
   Command: @search [<player>] [<class>=<restriction>[,<low>[,<high>]]]
@@ -6373,13 +6373,16 @@ See also: @link, @open.
 	ctime()		mtime()		lplayers()	lthings()
 	nplayers()	nthings()	ncon()		lrooms()
 	lexits()	loc()		locate()	lock()
-	lockdecode()	lockencode()	lparent()	lwho()
+	lockdecode()	lockencode()	lockfilter()	lparent()
+	lpids()		lwho()
 	money()		moves()		name()		nearby()
 	next()		num()		objid()		objmem()
 	orflags()
-	owner()		parent()	pfind()		playmem()
+	owner()		parent()	pfind()		pidinfo()
+	playmem()
 	pmatch()	ports()		programmer()	ps()
-	rloc()		room()		route()		search()
+	rloc()		room()		route()		scan()
+	search()
 	sees()
 	session()	slaves()	stats()		terminfo()
 	testlock()	type()		visible()	where()
@@ -7669,7 +7672,7 @@ performed and the walk down the list stops.
      > say elockstr(me, #4, #4|#5)
      You say, "1"
  
-  See also: elock(), testlock()
+  See also: elock(), testlock(), lockfilter()
  
 & testlock()
   Function: testlock(<key>, <object>)
@@ -7687,7 +7690,22 @@ performed and the walk down the list stops.
  
   This function comes from PennMUSH, where the keys have other forms.
  
-  See also: elockstr(), elock(), @lock keys.
+  See also: lockfilter(), elockstr(), elock(), @lock keys.
+ 
+& lockfilter()
+  Function: lockfilter(<key>,<dbrefs>[,<delim>])
+ 
+  Returns those of the <dbrefs> that would pass a lock with this <key>: see
+  testlock(). It is faster than testlock() in filter(). What is not a dbref,
+  or that you cannot locate, is not in the answer.
+ 
+  Example:
+    > think iter(lockfilter(sex:f*,lwho()),name(##))
+    Ann Kate
+ 
+  This function comes from PennMUSH, where the keys have other forms.
+ 
+  See also: testlock(), filter(), @lock keys.
  
 & LWHO()
   Function: lwho()
@@ -11930,6 +11948,23 @@ performed and the walk down the list stops.
     > say shuffle(foo-bar-baz-gleep,-,+)
     You say, "baz+foo+gleep+bar"
  
+& SCAN()
+  Function: scan(<command>)
+            scan(<looker>,<command>[,<places>])
+ 
+  Returns the attributes that would answer if <looker>, you by default, typed
+  <command>: '#12/CMD_HELLO #20/CMD_ALL'. Unlike @scan, it leaves out those
+  that match but do not answer, for example because of a lock. You must control
+  <looker>, and you only see the attributes that you can examine.
+ 
+  <places> is a list of: me, inventory, self (both), room, zone, globals, all.
+  With 'break', the search stops after the first place that answers, as the
+  game does for the zones and the master room.
+ 
+  A command that comes from a parent is shown on the object that has it.
+ 
+  See also: @scan, lcmds().
+ 
 & SCRAMBLE()
   Function:  scramble(<string>)
  
@@ -13021,18 +13056,38 @@ performed and the walk down the list stops.
   See also: extract(), insert(), ldelete().
 
 & LDELETE()
-  Function: ldelete(<list>, <pos>[, <sep>])
+  Function: ldelete(<list>,<positions>[,<delim>[,<output delim>]])
  
-  This function removes a word from <list> by position.
-  <delim> may be used to specify a delimiter other than a space.
+  Removes the words of <list> that are at these <positions>, separated by
+  spaces. The first word is 1, and -1 is the last one. A position where there
+  is no word is ignored.
  
   Examples:
-    > say ldelete(This is not a test, 3)
-    You say, "This is a test"
-    > say ldelete(Yet@Another@Mundane@List, 3, @)
-    You say, "Yet@Another@List"
-  See also: extract(), insert(), replace().
-
+    > think ldelete(This is not a test,3)
+    This is a test
+    > think ldelete(Yet@Another@Mundane@List,2 3,@)
+    Yet@List
+    > think ldelete(a b c d,1 -1)
+    b c
+ 
+  See also: elements(), extract(), insert(), replace().
+ 
+& LPIDS()
+  Function: lpids([<object>[,<types>]])
+ 
+  Returns the numbers of the commands that wait in the queue, for all the
+  objects that have the same owner as <object>: yours by default. <types> is a
+  list of:
+ 
+    wait         those that wait for a time
+    semaphore    those that wait for a semaphore
+    independent  only those of <object> itself
+ 
+  You must control <object>. With the See_Queue power, 'all' or nothing gives
+  the commands of everybody.
+ 
+  See also: pidinfo(), ps(), @ps, @wait.
+ 
 & LREPLACE()
   Function: lreplace(<list>, <replacements>, <positions>[, <sep>[, <osep>]])
  
@@ -13751,6 +13806,28 @@ performed and the walk down the list stops.
   If the target player is not connected, or is not in a @program, this
   function returns #-1. You must be able to examine the player, or
   this function returns #-1.
+ 
+& PIDINFO()
+  Function: pidinfo(<PID>[,<fields>[,<output delim>]])
+ 
+  Tells about a command that waits in the queue. <fields> is a list of:
+ 
+    queue      wait, or semaphore
+    executor   the object that will run the command
+    time       in how many seconds, or -1
+    object     the object of the semaphore, or #-1
+    attribute  the attribute of the semaphore, or #-1
+    command    the text of the command
+ 
+  Without <fields>, all are there, in this order. You must control the object
+  that will run the command, or have the See_Queue power.
+ 
+  Example:
+    > @wait 60=think Done
+    > think pidinfo(lpids(),time command)
+    60 think Done
+ 
+  See also: lpids(), ps(), @ps, @wait.
  
 & PS()
   ps([<object> | <player> | <PID>])

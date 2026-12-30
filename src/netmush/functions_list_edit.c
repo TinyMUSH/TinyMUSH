@@ -58,21 +58,66 @@ static inline void copy_delim(Delim *dest, const Delim *src)
  * @param player DBref of player (unused)
  * @param caller DBref of caller (unused)
  * @param cause DBref of cause (unused)
- * @param fargs Function arguments: [0]=list, [1]=position (1-based), [2]=optional delimiter
+ * @param fargs Function arguments: [0]=list, [1]=positions (1-based, or from the end if negative), [2]=optional delimiter, [3]=optional output delimiter
  * @param nfargs Number of function arguments
  * @param cargs Command arguments (unused)
  * @param ncargs Number of command arguments (unused)
  */
 void fun_ldelete(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	Delim isep;
+	Delim isep, osep;
+	char **words = NULL, **positions = NULL, *end = NULL;
+	int count = 0, npos = 0, kept = 0;
+	long position = 0;
 
-	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, 3, 3, DELIM_STRING, &isep))
+	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, 4, 3, DELIM_STRING, &isep))
 	{
 		return;
 	}
 
-	do_itemfuns(buff, bufc, fargs[0], (int)strtol(fargs[1], (char **)NULL, 10), NULL, &isep, IF_DELETE);
+	if (nfargs < 4)
+	{
+		copy_delim(&osep, &isep);
+		position = strtol(fargs[1], &end, 10);
+
+		/* One position from the start: the rest of the list does not change at all */
+		if (position >= 0 && !*Eat_Spaces(end))
+		{
+			do_itemfuns(buff, bufc, fargs[0], (int)position, NULL, &isep, IF_DELETE);
+			return;
+		}
+	}
+	else if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+	{
+		return;
+	}
+
+	count = list2arr(&words, LBUF_SIZE / 2, fargs[0], &isep);
+	npos = list2arr(&positions, LBUF_SIZE / 2, fargs[1], &SPACE_DELIM);
+
+	/* The positions are those of the list that was given: remove nothing before all are read */
+	for (int i = 0; i < npos; i++)
+	{
+		position = strtol(positions[i], NULL, 10);
+		position = (position < 0) ? position + count : position - 1;
+
+		if (position >= 0 && position < count)
+		{
+			words[position] = NULL;
+		}
+	}
+
+	for (int i = 0; i < count; i++)
+	{
+		if (words[i])
+		{
+			words[kept++] = words[i];
+		}
+	}
+
+	arr2list(words, kept, buff, bufc, &osep);
+	XFREE(words);
+	XFREE(positions);
 }
 
 /**

@@ -865,8 +865,8 @@ Done, with the test `websounds` and [docs/SOUNDS.md](../../docs/SOUNDS.md) for t
 
 A second comparison with PennMUSH (commit `8b6305b`), of all its functions and commands. The examples of its help were run here too: they show the functions that have the same name and another meaning. In this order:
 
-- **A. Control and tools for softcode.** `@retry` and `testlock()`: **done**, with the test `softcodecontrol`. Then `lockfilter()`, `scan()`, `lpids()`, `pidinfo()`, `fn()`. `@hook/override` and `@hook/extend` are the largest part, and wait until the end.
-- **B. Lists and regular expressions.** First a fix: `ldelete()` must remove all the positions that it receives, as in TinyMUX and PennMUSH, and takes an output delimiter. Then `reswitch()`, `reglmatch()`, `reglattr()`, `isregexp()`, `cond()`, `setsymdiff()`, `randextract()`, `namegrab()`, `vmin()`, `vmax()`.
+- **A. Control and tools for softcode.** `@retry`, `testlock()`, `lockfilter()`, `scan()`, `lpids()`, `pidinfo()`: **done**, with the test `softcodecontrol`. `@hook/override` and `@hook/extend` are the largest part, and wait until the end.
+- **B. Lists and regular expressions.** `ldelete()` removes all the positions that it receives, as in TinyMUX and PennMUSH: **done**. Then `reswitch()`, `reglmatch()`, `reglattr()`, `isregexp()`, `cond()`, `setsymdiff()`, `randextract()`, `namegrab()`, `vmin()`, `vmax()`.
 - **C. Text and time.** `timestring()`, `stringsecs()`, `timecalc()`, `secscalc()`, `ordinal()`, `fraction()`, `colors()`, `decompose()`, `brackets()`.
 - **E. Other names** for what already exists: `urlencode()`, `urldecode()`, `@ifelse`, `semipose`...
 - **D. Scenes and players.** `@message` with `@pageformat` and `@chatformat`; `follow`, `unfollow`, `dismiss`, `desert`; `@grep`, `@whereis`.
@@ -875,6 +875,8 @@ Rules of this step:
 
 - **`@retry` belongs to one list of actions**, the one where it is: `process_cmdline()` starts it again after the command. `parse_to()` cuts the text that it reads, so the list keeps a copy. The limit of the commands stops a loop without end.
 - **`testlock()` uses our keys**, those of `@lock`, and not those of PennMUSH (`TYPE^PLAYER`).
+- **No `fn()`**: it calls the original function when `@function` replaced it. Here `@function` refuses the name of a function of the server.
+- **`scan()` shares the search of `@scan`** (`scan_places()`), but only gives what would really answer.
 - **Same name, other meaning: ours stay**, because they follow TinyMUSH 3 or TinyMUX: `linsert()`, `lreplace()`, `trim()`, `squish()`, `inc()`, `dec()`, `unique()`, `hmac()`. A table for those who come from PennMUSH will tell the differences.
 
 Not to take: `@respond`, `@sitelock` and `@config`, which we have in another form; `checkpass()` and `pcreate()`, for security; `buy`, `@suggest`, `accent()`, `ns...()`, `@recycle`.
