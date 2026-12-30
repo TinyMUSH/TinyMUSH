@@ -359,7 +359,9 @@ Continued in 'help @malias2'.
   the first form except it applies to another player.
   The last form returns the number of messages the evaluating player has.
   Only wizards can use the second and third forms of the function
-  on other players.
+  on other players, and only #1 can use the third one.
+ 
+  See also: maillist(), mailinfo(), mailcount(), mailsend().
  
 & MAILFROM()
 
@@ -367,4 +369,93 @@ Continued in 'help @malias2'.
  
   Returns the dbref # of the player who sent you <msg #>. Wizards may
   specify mailfrom(<player>,<msg #>).
+ 
+  See also: mailinfo(), mailsubj().
+ 
+& MAILCOUNT()
+
+  Function: mailcount([<player>])
+ 
+  Returns the number of messages in your current folder. Wizards may name
+  another player.
+ 
+  See also: maillist(), mail().
+ 
+& MAILLIST()
+
+  Function: maillist([<player>][, <offset>[, <limit>]])
+ 
+  Returns the numbers of the messages in your current folder: those that
+  mail(), mailinfo() and @mail understand. Wizards may name another player.
+ 
+  <offset> messages are skipped, and <limit> numbers are returned at most. A
+  <limit> of 0, or none, is no limit.
+ 
+  Examples:
+    > think maillist()
+    1 2 3 4 5
+    > think maillist(, 2, 2)
+    3 4
+    > think iter(maillist(), ##: [mailsubj(##)],, %r)
+    1: Meeting
+    2: Re: Meeting
+ 
+  See also: mailcount(), mailinfo().
+ 
+& MAILINFO()
+
+  Function: mailinfo(<msg #>, <field>[, <player>])
+ 
+  Returns one information about a message of your current folder. <field> is:
+ 
+    from     the player who sent it
+    to       the player who received it: the owner of the mailbox
+    tolist   everybody it was sent to: players, and names of mail aliases
+    cc       those who received a carbon copy
+    subject  its subject
+    time     when it was sent, as time() writes it
+    body     its text
+    size     the size of its text, in bytes
+    read     1 if it was read, or 0
+    flags    letters: R read, U urgent, C cleared, T tagged, F forwarded,
+             P replied, S safe, M mass
+ 
+  The players are dbrefs. This function does not mark the message as read.
+ 
+  Wizards may name another <player>, but only #1 may read the text of
+  somebody else's message.
+ 
+  Example:
+    > think name(mailinfo(1, from)): [mailinfo(1, subject)]
+    Ann: Meeting
+ 
+  See also: maillist(), mailsubj(), mail().
+ 
+& MAILSUBJ()
+
+  Function: mailsubj(<msg #>)
+            mailsubj(<player>, <msg #>)
+ 
+  Returns the subject of a message of your current folder. Only wizards may
+  use the second form on other players.
+ 
+  See also: mailinfo(), mailfrom().
+ 
+& MAILSEND()
+
+  Function: mailsend(<player-list>, <subject>, <text>)
+ 
+  This side-effect function sends a message, like '@mail/quick', and returns
+  the number of players who received it. <player-list> is the same as for
+  @mail: see 'help mail-players'. If one of its names is wrong, nothing is
+  sent, and the function returns an error that begins with #-1.
+ 
+  The message comes from the object that calls the function, and has its
+  @signature. Guests cannot use this function.
+ 
+  Example:
+    > think mailsend(Ann Bob, Meeting, We meet at 3pm.)
+    2
+ 
+  See also: @mail, mailinfo().
  

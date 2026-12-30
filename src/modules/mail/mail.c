@@ -121,7 +121,7 @@ static char *get_folder_name(dbref, int);
 static char *mail_list_time(char *);
 static char *make_numlist(dbref, char *);
 static char *make_namelist(dbref, char *);
-static void mail_to_list(dbref, char *, char *, char *, char *, char *, int, int);
+static int mail_to_list(dbref, char *, char *, char *, char *, char *, int, int);
 static void do_edit_msg(dbref, char *, char *);
 static void do_mail_proof(dbref);
 static void do_mail_to(dbref, char *, int);
@@ -3757,7 +3757,8 @@ void do_mail_quick(dbref player, char *arg1, char *arg2)
     XFREE(tolist);
 }
 
-void mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char *subject, char *message, int flags, int silent)
+/** @brief Send a message to lists of players, and return how many received it */
+static int mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char *subject, char *message, int flags, int silent)
 {
     char *head, *tail, spot, *list, *bp, *s;
     struct malias *m;
@@ -3766,7 +3767,7 @@ void mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char 
 
     if (!tolist || !*tolist)
     {
-        return;
+        return 0;
     }
 
     /* Room for the three lists: a number that is cut would be another player */
@@ -3832,7 +3833,7 @@ void mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char 
                 delete_mail_message(number);
                 XFREE(list);
                 XFREE(recip_array);
-                return;
+                return 0;
             }
 
             for (i = 0; i < m->numrecep; i++)
@@ -3849,7 +3850,7 @@ void mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char 
                             delete_mail_message(number);
                             XFREE(list);
                             XFREE(recip_array);
-                            return;
+                            return 0;
                         }
 
                         recip_array = tmp;
@@ -3886,7 +3887,7 @@ void mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char 
                         delete_mail_message(number);
                         XFREE(list);
                         XFREE(recip_array);
-                        return;
+                        return 0;
                     }
 
                     recip_array = tmp;
@@ -3944,6 +3945,7 @@ void mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char 
     delete_mail_message(number);
     XFREE(list);
     XFREE(recip_array);
+    return j;
 }
 
 void do_expmail_stop(dbref player, int flags)
@@ -4572,9 +4574,259 @@ void fun_mailfrom(char *buff, char **bufc, dbref player, dbref caller __attribut
     XSAFELBSTR("#-1 NO SUCH MESSAGE", buff, bufc);
 }
 
+/**
+ * @brief Player whose mailbox a function reads
+ *
+ * @param name     Name given to the function: the one who calls it if there is none
+ * @param god_only Only God reads this in the mailbox of somebody else
+ * @return NOTHING after an error, which is written in the answer
+ */
+static dbref mailbox_owner(dbref player, const char *name, bool god_only, char *buff, char **bufc)
+{
+    dbref owner = (name && *name) ? lookup_player(player, (char *)name, 1) : player;
+
+    if (owner == NOTHING)
+    {
+        XSAFELBSTR("#-1 NO SUCH PLAYER", buff, bufc);
+    }
+    else if (owner != player && !(god_only ? God(player) : Wizard(player)))
+    {
+        XSAFENOPERM(buff, bufc);
+        owner = NOTHING;
+    }
+
+    return owner;
+}
+
+/** @brief Message of the current folder of a player. The answer has the error if there is none */
+static struct mail *mailbox_message(dbref owner, const char *number, char *buff, char **bufc)
+{
+    int num = (int)strtol(number, NULL, 10);
+    struct mail *mp = (num > 0 && isPlayer(owner)) ? mail_fetch(owner, num) : NULL;
+
+    if (!mp)
+    {
+        XSAFELBSTR("#-1 NO SUCH MESSAGE", buff, bufc);
+    }
+
+    return mp;
+}
+
+/** @brief Write a list of recipients: the dbrefs of the players, and the names of the aliases */
+static void safe_recipients(const char *list, char *buff, char **bufc)
+{
+    bool word = false;
+
+    for (; *list; list++)
+    {
+        if (*list != ' ' && !word && *list != '*')
+        {
+            XSAFELBCHR('#', buff, bufc);
+        }
+
+        word = (*list != ' ');
+        XSAFELBCHR(*list, buff, bufc);
+    }
+}
+
+/** @brief mailcount([<player>]): number of messages in the current folder */
+static void fun_mailcount(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+{
+    dbref owner = NOTHING;
+    int read = 0, unread = 0, cleared = 0;
+
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 0, 1, buff, bufc) || (owner = mailbox_owner(player, nfargs ? fargs[0] : NULL, false, buff, bufc)) == NOTHING)
+    {
+        return;
+    }
+
+    if (isPlayer(owner))
+    {
+        count_mail(owner, player_folder(owner), &read, &unread, &cleared);
+    }
+
+    XSAFELTOS(buff, bufc, read + unread, LBUF_SIZE);
+}
+
+/** @brief maillist([<player>][, <offset>[, <limit>]]): numbers of the messages of the current folder */
+static void fun_maillist(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+{
+    dbref owner = NOTHING;
+    int read = 0, unread = 0, cleared = 0;
+
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 0, 3, buff, bufc) || (owner = mailbox_owner(player, nfargs ? fargs[0] : NULL, false, buff, bufc)) == NOTHING)
+    {
+        return;
+    }
+
+    if (isPlayer(owner))
+    {
+        count_mail(owner, player_folder(owner), &read, &unread, &cleared);
+    }
+
+    long count = read + unread, offset = (nfargs > 1) ? strtol(fargs[1], NULL, 10) : 0, limit = (nfargs > 2) ? strtol(fargs[2], NULL, 10) : 0;
+
+    offset = (offset < 0) ? 0 : offset;
+
+    if (offset < count && limit > 0 && limit < count - offset)
+    {
+        count = offset + limit;
+    }
+
+    /* A number that is cut would be another message */
+    for (long number = offset + 1; offset < count && number <= count && *bufc - buff < LBUF_SIZE - SBUF_SIZE; number++)
+    {
+        if (number > offset + 1)
+        {
+            XSAFELBCHR(' ', buff, bufc);
+        }
+
+        XSAFELTOS(buff, bufc, number, LBUF_SIZE);
+    }
+}
+
+/** @brief mailinfo(<number>, <field>[, <player>]): one information about a message */
+static void fun_mailinfo(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+{
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 3, buff, bufc))
+    {
+        return;
+    }
+
+    const char *field = fargs[1];
+    dbref owner = mailbox_owner(player, (nfargs > 2) ? fargs[2] : NULL, !strcasecmp(field, "body"), buff, bufc);
+    struct mail *mp = (owner == NOTHING) ? NULL : mailbox_message(owner, fargs[0], buff, bufc);
+
+    if (!mp)
+    {
+        return;
+    }
+
+    if (!strcasecmp(field, "from") || !strcasecmp(field, "to"))
+    {
+        XSAFELBCHR('#', buff, bufc);
+        XSAFELTOS(buff, bufc, strcasecmp(field, "to") ? mp->from : mp->to, LBUF_SIZE);
+    }
+    else if (!strcasecmp(field, "tolist"))
+    {
+        safe_recipients(mp->tolist, buff, bufc);
+    }
+    else if (!strcasecmp(field, "cc"))
+    {
+        safe_recipients(mp->cclist, buff, bufc);
+    }
+    else if (!strcasecmp(field, "subject"))
+    {
+        XSAFELBSTR(mp->subject, buff, bufc);
+    }
+    else if (!strcasecmp(field, "time"))
+    {
+        XSAFELBSTR(mp->time, buff, bufc);
+    }
+    else if (!strcasecmp(field, "body"))
+    {
+        XSAFELBSTR(get_mail_message(mp->number), buff, bufc);
+    }
+    else if (!strcasecmp(field, "size"))
+    {
+        XSAFELTOS(buff, bufc, (long)strlen(get_mail_message(mp->number)), LBUF_SIZE);
+    }
+    else if (!strcasecmp(field, "read"))
+    {
+        XSAFELTOS(buff, bufc, Read(mp) ? 1 : 0, LBUF_SIZE);
+    }
+    else if (!strcasecmp(field, "flags"))
+    {
+        /* The letters of TinyMUX, then ours */
+        const struct
+        {
+            int flag;
+            char letter;
+        } letters[] = {{M_ISREAD, 'R'}, {M_URGENT, 'U'}, {M_CLEARED, 'C'}, {M_TAG, 'T'}, {M_FORWARD, 'F'}, {M_REPLY, 'P'}, {M_SAFE, 'S'}, {M_MASS, 'M'}};
+
+        for (size_t i = 0; i < sizeof(letters) / sizeof(letters[0]); i++)
+        {
+            if (mp->read & letters[i].flag)
+            {
+                XSAFELBCHR(letters[i].letter, buff, bufc);
+            }
+        }
+    }
+    else
+    {
+        XSAFELBSTR("#-1 UNKNOWN FIELD", buff, bufc);
+    }
+}
+
+/** @brief mailsubj([<player>, ]<number>): subject of a message */
+static void fun_mailsubj(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+{
+    dbref owner = NOTHING;
+    struct mail *mp = NULL;
+
+    if (fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 2, buff, bufc) &&
+        (owner = mailbox_owner(player, (nfargs > 1) ? fargs[0] : NULL, false, buff, bufc)) != NOTHING &&
+        (mp = mailbox_message(owner, fargs[nfargs - 1], buff, bufc)) != NULL)
+    {
+        XSAFELBSTR(mp->subject, buff, bufc);
+    }
+}
+
+/** @brief mailsend(<players>, <subject>, <text>): send a message, and return the number of players who received it */
+static void fun_mailsend(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+{
+    static bool sending = false;
+    char *tolist = NULL;
+
+    /* The signature of the sender and the @mail of who receives are softcode */
+    if (sending)
+    {
+        XSAFELBSTR("#-1 MAIL ALREADY IN PROGRESS", buff, bufc);
+    }
+    else if (!*fargs[0])
+    {
+        XSAFELBSTR("#-1 NO RECIPIENTS", buff, bufc);
+    }
+    else if (!*fargs[1])
+    {
+        XSAFELBSTR("#-1 NO SUBJECT", buff, bufc);
+    }
+    else if (!*fargs[2])
+    {
+        XSAFELBSTR("#-1 NO MESSAGE", buff, bufc);
+    }
+    else if ((tolist = make_numlist(player, fargs[0])) == NULL)
+    {
+        XSAFELBSTR("#-1 NO VALID RECIPIENTS", buff, bufc);
+    }
+    else
+    {
+        sending = true;
+
+        int count = mail_to_list(player, tolist, NULL, NULL, fargs[1], fargs[2], 0, 1);
+
+        sending = false;
+        XFREE(tolist);
+
+        if (count)
+        {
+            XSAFELTOS(buff, bufc, count, LBUF_SIZE);
+        }
+        else
+        {
+            XSAFELBSTR("#-1 NO VALID RECIPIENTS", buff, bufc);
+        }
+    }
+}
+
 FUN mod_mail_functable[] = {
     {"MAIL", fun_mail, 0, FN_VARARGS, CA_PUBLIC, NULL},
+    {"MAILCOUNT", fun_mailcount, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"MAILFROM", fun_mailfrom, 0, FN_VARARGS, CA_PUBLIC, NULL},
+    {"MAILINFO", fun_mailinfo, 0, FN_VARARGS, CA_PUBLIC, NULL},
+    {"MAILLIST", fun_maillist, 0, FN_VARARGS, CA_PUBLIC, NULL},
+    {"MAILSEND", fun_mailsend, 3, FN_DBFX | FN_OUTFX, CA_NO_SLAVE | CA_NO_GUEST, NULL},
+    {"MAILSUBJ", fun_mailsubj, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {NULL, NULL, 0, 0, 0, NULL}};
 
 /* --------------------------------------------------------------------------

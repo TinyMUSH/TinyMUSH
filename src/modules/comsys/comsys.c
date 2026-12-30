@@ -3412,9 +3412,326 @@ void fun_cbuffer(char *buff, char **bufc, dbref player, dbref caller __attribute
     }
 }
 
+/** @brief Does this player or object know that the channel exists? Those who are on it do, and those who see it in @clist */
+static bool sees_channel(dbref player, CHANNEL *chp)
+{
+    return (chp->flags & CHAN_FLAG_PUBLIC) || Comm_All(player) || chp->owner == player || is_onchannel(player, chp);
+}
+
+/** @brief Channel of this name. The answer has the error if there is none: a hidden channel is not told apart */
+static CHANNEL *visible_channel(dbref player, char *name, char *buff, char **bufc)
+{
+    CHANNEL *chp = lookup_channel(name);
+
+    if (!chp || !sees_channel(player, chp))
+    {
+        XSAFELBSTR("#-1 CHANNEL NOT FOUND", buff, bufc);
+        return NULL;
+    }
+
+    return chp;
+}
+
+/**
+ * @brief Does this player or object see that somebody is on a channel?
+ *
+ * Its owner sees everybody, as with cwhoall(). The others see what "<alias> who" shows them.
+ *
+ * @param on_channel Is the one who looks on the channel?
+ */
+static bool sees_member(dbref player, CHANNEL *chp, const CHANWHO *wp, bool on_channel)
+{
+    return Comm_All(player) || chp->owner == player || wp->player == player ||
+           (on_channel && wp->is_listening && (!isPlayer(wp->player) || (Connected(wp->player) && (!Hidden(wp->player) || See_Hidden(player)))));
+}
+
+/** What chanuser() and chanusers() tell about somebody */
+typedef enum
+{
+    MEMBER_DBREF,
+    MEMBER_NAME,
+    MEMBER_TITLE,
+    MEMBER_STATUS,
+    MEMBER_ALIAS,
+    MEMBER_UNKNOWN
+} MEMBER_FIELD;
+
+static MEMBER_FIELD member_field(const char *name)
+{
+    static const char *const names[] = {"dbref", "name", "title", "status", "alias"};
+    int field = 0;
+
+    while (field < MEMBER_UNKNOWN && strcasecmp(name, names[field]))
+    {
+        field++;
+    }
+
+    return (MEMBER_FIELD)field;
+}
+
+static void safe_member(const CHANNEL *chp, const CHANWHO *wp, MEMBER_FIELD field, char *buff, char **bufc)
+{
+    if (field == MEMBER_DBREF)
+    {
+        XSAFELBCHR('#', buff, bufc);
+        XSAFELTOS(buff, bufc, wp->player, LBUF_SIZE);
+    }
+    else if (field == MEMBER_NAME)
+    {
+        safe_name(wp->player, buff, bufc);
+    }
+    else if (field == MEMBER_STATUS)
+    {
+        XSAFELBSTR(wp->is_listening ? "On" : "Off", buff, bufc);
+    }
+    else
+    {
+        /* Several aliases can lead to the same channel: the first one that is found */
+        for (const COMLIST *entry = lookup_clist(wp->player); entry; entry = entry->next)
+        {
+            if (entry->alias_ptr && entry->alias_ptr->channel == chp)
+            {
+                const char *text = (field == MEMBER_ALIAS) ? entry->alias_ptr->alias : entry->alias_ptr->title;
+
+                if (text)
+                {
+                    XSAFELBSTR(text, buff, bufc);
+                }
+
+                return;
+            }
+        }
+    }
+}
+
+/** @brief Read an offset and a limit, from 0: a limit of 0 is no limit */
+static void read_range(char *fargs[], int nfargs, int first, long *offset, long *limit)
+{
+    *offset = (nfargs > first) ? strtol(fargs[first], NULL, 10) : 0;
+    *limit = (nfargs > first + 1) ? strtol(fargs[first + 1], NULL, 10) : 0;
+    *offset = (*offset < 0) ? 0 : *offset;
+    *limit = (*limit <= 0) ? LONG_MAX : *limit;
+}
+
+/** @brief channels([<owner>][, <delimiter>[, <offset>[, <limit>]]]): names of the channels */
+static void fun_channels(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    Delim osep;
+    dbref owner = NOTHING;
+    long offset = 0, limit = 0;
+    bool first = true;
+
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 0, 4, buff, bufc) ||
+        !delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+    {
+        return;
+    }
+
+    if (nfargs && *fargs[0] && strcasecmp(fargs[0], "all") && (owner = lookup_player(player, fargs[0], 1)) == NOTHING)
+    {
+        XSAFELBSTR("#-1 NO SUCH PLAYER", buff, bufc);
+        return;
+    }
+
+    read_range(fargs, nfargs, 2, &offset, &limit);
+
+    for (CHANNEL *chp = (CHANNEL *)hash_firstentry(&mod_comsys_comsys_htab); chp != NULL && limit > 0; chp = (CHANNEL *)hash_nextentry(&mod_comsys_comsys_htab))
+    {
+        if ((owner != NOTHING && chp->owner != owner) || !sees_channel(player, chp) || offset-- > 0)
+        {
+            continue;
+        }
+
+        if (!first)
+        {
+            print_separator(&osep, buff, bufc);
+        }
+
+        XSAFELBSTR(chp->name, buff, bufc);
+        first = false;
+        limit--;
+    }
+}
+
+/** @brief chaninfo(<channel>, <field>): one information about a channel */
+static void fun_chaninfo(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+{
+    CHANNEL *chp = visible_channel(player, fargs[0], buff, bufc);
+    const char *field = fargs[1];
+
+    if (!chp)
+    {
+        return;
+    }
+
+    const struct
+    {
+        const char *name;
+        long value;
+    } numbers[] = {{"charge", chp->charge}, {"users", chp->num_who}, {"msgs", chp->num_sent}, {"buffer", history_size(chp)}};
+
+    for (size_t i = 0; i < sizeof(numbers) / sizeof(numbers[0]); i++)
+    {
+        if (!strcasecmp(field, numbers[i].name))
+        {
+            XSAFELTOS(buff, bufc, numbers[i].value, LBUF_SIZE);
+            return;
+        }
+    }
+
+    if (!strcasecmp(field, "name"))
+    {
+        XSAFELBSTR(chp->name, buff, bufc);
+    }
+    else if (!strcasecmp(field, "header"))
+    {
+        XSAFELBSTR(chp->header ? chp->header : "", buff, bufc);
+    }
+    else if (!strcasecmp(field, "desc"))
+    {
+        XSAFELBSTR(chp->descrip ? chp->descrip : "", buff, bufc);
+    }
+    else if (!strcasecmp(field, "owner"))
+    {
+        XSAFELBCHR('#', buff, bufc);
+        XSAFELTOS(buff, bufc, chp->owner, LBUF_SIZE);
+    }
+    else if (!strcasecmp(field, "flags"))
+    {
+        /* The letters of @clist/full */
+        const struct
+        {
+            unsigned int flag;
+            char letter;
+        } letters[] = {{CHAN_FLAG_PUBLIC, 'P'}, {CHAN_FLAG_LOUD, 'L'}, {CHAN_FLAG_SPOOF, 'S'}, {CHAN_FLAG_P_JOIN, 'J'}, {CHAN_FLAG_P_TRANS, 'X'}, {CHAN_FLAG_P_RECV, 'R'}, {CHAN_FLAG_O_JOIN, 'j'}, {CHAN_FLAG_O_TRANS, 'x'}, {CHAN_FLAG_O_RECV, 'r'}};
+
+        for (size_t i = 0; i < sizeof(letters) / sizeof(letters[0]); i++)
+        {
+            if (chp->flags & letters[i].flag)
+            {
+                XSAFELBCHR(letters[i].letter, buff, bufc);
+            }
+        }
+    }
+    /* A lock can have softcode, which can destroy the channel: nothing of it is read after */
+    else if (!strcasecmp(field, "canjoin"))
+    {
+        XSAFELTOS(buff, bufc, ok_joinchannel(player, chp) ? 1 : 0, LBUF_SIZE);
+    }
+    else if (!strcasecmp(field, "cantransmit"))
+    {
+        XSAFELTOS(buff, bufc, ok_sendchannel(player, chp) ? 1 : 0, LBUF_SIZE);
+    }
+    else if (!strcasecmp(field, "canreceive"))
+    {
+        XSAFELTOS(buff, bufc, ok_recvchannel(player, chp) ? 1 : 0, LBUF_SIZE);
+    }
+    else
+    {
+        XSAFELBSTR("#-1 UNKNOWN FIELD", buff, bufc);
+    }
+}
+
+/** @brief chanusers(<channel>[, <delimiter>[, <field>[, <offset>[, <limit>]]]]): who is on a channel */
+static void fun_chanusers(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    CHANNEL *chp = NULL;
+    MEMBER_FIELD field = MEMBER_DBREF;
+    Delim osep;
+    long offset = 0, limit = 0;
+    bool first = true;
+
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 5, buff, bufc) ||
+        !delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF) ||
+        (chp = visible_channel(player, fargs[0], buff, bufc)) == NULL)
+    {
+        return;
+    }
+
+    const bool on_channel = is_onchannel(player, chp);
+
+    if (nfargs > 2 && *fargs[2] && (field = member_field(fargs[2])) == MEMBER_UNKNOWN)
+    {
+        XSAFELBSTR("#-1 UNKNOWN FIELD", buff, bufc);
+        return;
+    }
+
+    if ((!on_channel && !Comm_All(player) && chp->owner != player) || (field == MEMBER_ALIAS && !Comm_All(player)))
+    {
+        XSAFELBSTR("#-1 NO PERMISSION TO USE", buff, bufc);
+        return;
+    }
+
+    read_range(fargs, nfargs, 3, &offset, &limit);
+
+    for (const CHANWHO *wp = chp->who; wp && limit > 0; wp = wp->next)
+    {
+        if (!sees_member(player, chp, wp, on_channel) || offset-- > 0)
+        {
+            continue;
+        }
+
+        if (!first)
+        {
+            print_separator(&osep, buff, bufc);
+        }
+
+        safe_member(chp, wp, field, buff, bufc);
+        first = false;
+        limit--;
+    }
+}
+
+/** @brief chanuser(<channel>, <player>, <field>): one information about somebody on a channel */
+static void fun_chanuser(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+{
+    CHANNEL *chp = visible_channel(player, fargs[0], buff, bufc);
+
+    if (!chp)
+    {
+        return;
+    }
+
+    const MEMBER_FIELD field = member_field(fargs[2]);
+    const bool on_channel = is_onchannel(player, chp);
+    dbref who = lookup_player(player, fargs[1], 1);
+    const CHANWHO *wp = chp->who;
+
+    if (who == NOTHING && *fargs[1] == NUMBER_TOKEN)
+    {
+        who = parse_dbref(fargs[1] + 1); /* An object */
+    }
+
+    while (wp && (wp->player != who || !(Controls(player, who) || sees_member(player, chp, wp, on_channel))))
+    {
+        wp = wp->next;
+    }
+
+    if (field == MEMBER_UNKNOWN)
+    {
+        XSAFELBSTR("#-1 UNKNOWN FIELD", buff, bufc);
+    }
+    else if (!wp)
+    {
+        XSAFELBSTR("#-1 NOT ON CHANNEL", buff, bufc);
+    }
+    else if (field == MEMBER_ALIAS && who != player && !Controls(player, who) && !Comm_All(player))
+    {
+        XSAFELBSTR("#-1 NO PERMISSION TO USE", buff, bufc);
+    }
+    else
+    {
+        safe_member(chp, wp, field, buff, bufc);
+    }
+}
+
 FUN mod_comsys_functable[] = {
     {"CBUFFER", fun_cbuffer, 1, 0, CA_PUBLIC, NULL},
     {"CEMIT", fun_cemit, 2, FN_OUTFX, CA_PUBLIC, NULL},
+    {"CHANINFO", fun_chaninfo, 2, 0, CA_PUBLIC, NULL},
+    {"CHANNELS", fun_channels, 0, FN_VARARGS, CA_PUBLIC, NULL},
+    {"CHANUSER", fun_chanuser, 3, 0, CA_PUBLIC, NULL},
+    {"CHANUSERS", fun_chanusers, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"COMALIAS", fun_comalias, 1, 0, CA_PUBLIC, NULL},
     {"COMDESC", fun_comdesc, 1, 0, CA_PUBLIC, NULL},
     {"COMHEADER", fun_comheader, 1, 0, CA_PUBLIC, NULL},

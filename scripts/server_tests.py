@@ -20,6 +20,7 @@ Tests:
     connections  connections closed by QUIT, @boot or a piped command
     limit        more connections than the server can handle
     flatfile     --load-flatfile with good, missing, invalid and truncated files
+    mailfunctions, channelfunctions  functions of the mail and the channels
     moduleflatfiles  flatfiles of the mail and the channels
     flatformat   the format of the flatfiles: names, checksum, changes by hand
     formats      text with printf() conversions, on channels and elsewhere
@@ -9252,11 +9253,11 @@ def test_nofx(new_server, checks):
 
     # Every function with an effect, and the letters that stop it. The first argument is enough: it is not called
     for limits, names in (
-            ("d", "command create link set tel wipe"),
+            ("d", "command create link mailsend set tel wipe"),
             ("dv", "write"),
             ("dqo", "force"),
             ("q", "trigger wait"),
-            ("o", "benchmark cemit list list2 loop oemit oob pemit remit"),
+            ("o", "benchmark cemit list list2 loop oemit oob pemit remit mailsend"),
             ("v", "clearvars construct delimit destruct grid gridmake gridset gridsize let linstances load lstructures lvars"),
             ("v", "modify read regparse regparsei setx store structure unload unstructure wildparse x xvars z"),
             ("s", "dup empty items lstack peek pop popn push swap toss")):
@@ -10744,6 +10745,190 @@ def test_channels(new_server, checks):
         client.close()
 
     damaged_files(new_server, checks, "comsys", text, works)
+
+
+def test_mail_functions(new_server, checks):
+    """Functions that read a mailbox and send messages."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe, ann, bob = players(server, "Joe", "Ann", "Bob")
+    dbref = {name: wizard.run(f"think <[num(*{name})]>").partition("<")[2].partition(">")[0] for name in ("Joe", "Ann", "Bob")}
+
+    def gives(client, text, expected, name=None):
+        found = client.run(f"think <{text}>").rsplit("<done", 1)[0]
+        checks.check(name or text, f"<{expected}>" in found, repr(found))
+
+    # An empty mailbox, and one that belongs to an object
+    gives(ann, "[mailcount()] [maillist()] [mailinfo(1,subject)] [mailsubj(1)]", "0  #-1 NO SUCH MESSAGE #-1 NO SUCH MESSAGE")
+    joe.run("@create Box")
+    joe.run("&ASK Box=[mailcount()][maillist()] [mailinfo(1,from)]")
+    joe.run("&MAILER Box=[mailsend(Ann,From a box,Hi)]")
+    gives(joe, "[objeval(Box,u(Box/ASK))]", "0 #-1 NO SUCH MESSAGE")
+
+    # Sending
+    gives(joe, "[mailsend(Ann Bob,First,Hello, both)]", "#-1 FUNCTION (MAILSEND) EXPECTS 3 ARGUMENTS BUT GOT 4")
+    gives(joe, "[mailsend(Ann Bob,First,Hello both)]", "2")
+    checks.check("who receives is told", "You have a new message from Joe" in ann.run("think"))
+    gives(joe, "[mailsend(,a,b)] [mailsend(Ann,,b)] [mailsend(Ann,a,)]", "#-1 NO RECIPIENTS #-1 NO SUBJECT #-1 NO MESSAGE")
+    gives(joe, "[mailsend(Ann Nobody,a,b)] [mailsend(*none,a,b)]", "#-1 NO VALID RECIPIENTS #-1 NO VALID RECIPIENTS")
+    gives(ann, "[mailcount()]", "1", "nothing is sent if a name is wrong")
+    joe.run("@malias *team=Ann Bob")
+    gives(joe, "[mailsend(*team Ann,Second,To the team)]", "2")
+    gives(joe, "[nofx(d,mailsend(Ann,a,b))] [nofx(o,mailsend(Ann,a,b))]", "#-1 PERMISSION DENIED #-1 PERMISSION DENIED")
+    gives(joe, "[objeval(Box,u(Box/MAILER))]", "1")
+    gives(ann, "[strmatch(mailinfo(3,from),[num(*Joe)])]", "0", "an object sends in its own name")
+    joe.run("@pcreate Guest")
+    joe.run("@mail Bob=Being written")
+    gives(joe, "[mailsend(Ann,Fourth,Meanwhile)]", "1")
+    joe.run("-The text")
+    joe.run("--")
+    gives(bob, "[mailsubj(3)]", "Being written", "the message that was being written is intact")
+
+    # Reading
+    gives(ann, "[mailcount()] [maillist()]", "4 1 2 3 4")
+    gives(ann, "[maillist(,1,2)]/[maillist(,3)]/[maillist(me,9)]/[maillist(,-5,1)]/[maillist(,0,0)]", "2 3/4//1/1 2 3 4")
+    gives(ann, "[mailinfo(1,from)] [mailinfo(1,to)] [mailinfo(1,TOLIST)] [mailinfo(1,cc)]", f"{dbref['Joe']} {dbref['Ann']} {dbref['Ann']} {dbref['Bob']} ")
+    gives(ann, "[mailinfo(2,tolist)] [mailinfo(2,subject)] [mailsubj(me,2)]", f"*team {dbref['Ann']} Second Second")
+    gives(ann, "[trim(mailinfo(1,body))] [strmatch(mail(1),mailinfo(1,body))] [eq(mailinfo(1,size),strlen(mail(1)))]", "Hello both 1 1")
+    gives(ann, "[lt(sub(secs(),convtime(mailinfo(1,time))),100)]", "1")
+    gives(ann, "[mailinfo(1,read)][mailinfo(1,flags)]", "0", "a function does not mark a message as read")
+    ann.run("@mail/read 1")
+    ann.run("@mail/tag 1")
+    ann.run("@mail/safe 1")
+    gives(ann, "[mailinfo(1,read)][mailinfo(1,flags)]", "1RTS")
+    gives(ann, "[mailinfo(1,color)] [mailinfo(0,from)] [mailinfo(99,from)] [mailinfo(-1,from)]", "#-1 UNKNOWN FIELD" + 3 * " #-1 NO SUCH MESSAGE")
+    joe.run("@mail Ann=Copies")
+    joe.run("@mail/cc Bob")
+    joe.run("@mail/bcc Wizard")
+    joe.run("-Text")
+    joe.run("--")
+    gives(ann, "[mailinfo(5,tolist)] [mailinfo(5,cc)] [mailinfo(5,bcc)]", f"{dbref['Ann']} {dbref['Bob']} #-1 UNKNOWN FIELD", "a blind copy stays blind")
+
+    # The current folder
+    ann.run("@mail/file 2=1")
+    gives(ann, "[mailcount()] [mailsubj(2)]", "4 From a box")
+    ann.run("@mail/folder 1")
+    gives(ann, "[mailcount()] [maillist()] [mailsubj(1)]", "1 1 Second")
+    ann.run("@mail/folder 0")
+
+    # The mailbox of somebody else
+    no = "#-1 PERMISSION DENIED"
+    gives(bob, "[mailcount(Ann)] [maillist(Ann)] [mailinfo(1,subject,Ann)] [mailinfo(1,body,Ann)] [mailsubj(Ann,1)]", " ".join([no] * 5))
+    gives(bob, "[mailcount(Nobody)]", "#-1 NO SUCH PLAYER")
+    gives(wizard, "[mailcount(Ann)] [mailinfo(1,subject,Ann)] [trim(mailinfo(1,body,Ann))]", "4 First Hello both")
+    wizard.run("@set *Bob=wizard")
+    gives(bob, "[mailcount(Ann)] [mailsubj(Ann,1)] [mailinfo(1,body,Ann)] [mail(Ann,1)]", f"4 First {no} {no}", "a wizard does not read the texts")
+    wizard.run("@set *Bob=!wizard")
+
+    # Softcode that is evaluated during the sending must not send again
+    joe.run("@signature me=[mailsend(Ann,Loop,x)][setq(0,sent)]")
+    ann.run("@mailsucc me=[mailsend(Joe,Loop,x)]")
+    before = wizard.run("think <[mailcount(Ann)] [mailcount(Joe)]>")
+    gives(joe, "[mailsend(Ann,Once,y)]", "1")
+    gives(wizard, "[mailcount(Ann)] [mailcount(Joe)]", "5 0", f"no loop (before: {before!r})")
+    joe.run("@signature me")
+
+    # Slaves and guests cannot send, and long lists are not cut in a number
+    wizard.run("@set *Bob=slave")
+    gives(wizard, "[objeval(*Bob,mailsend(Ann,a,b))]", no, "a slave cannot send")
+    wizard.run("@set *Bob=!slave")
+    gives(wizard, "[objeval(*Bob,mailsend(Joe,a,b))]", "1")
+    for start in range(0, 2100, 300):
+        wizard.run(f"think [iter(lnum(300),null(mailsend(Bob,Many,x)))]")
+    found = bob.run("think <[maillist()]>").rsplit("<done", 1)[0]
+    numbers = re.search(r"<([0-9 ]*)>", found)
+    checks.check("a long list", numbers and [int(n) for n in numbers[1].split()] == list(range(1, len(numbers[1].split()) + 1)), repr(found[-200:]))
+
+
+def test_channel_functions(new_server, checks):
+    """Functions about the channels, and who sees what."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe, ann, bob = players(server, "Joe", "Ann", "Bob")
+    dbref = {name: wizard.run(f"think <[num(*{name})]>").partition("<")[2].partition(">")[0] for name in ("Joe", "Ann", "Bob")}
+    none, no, off = "#-1 CHANNEL NOT FOUND", "#-1 NO PERMISSION TO USE", "#-1 NOT ON CHANNEL"
+
+    def gives(client, text, expected, name=None):
+        found = client.run(f"think <{text}>").rsplit("<done", 1)[0]
+        checks.check(name or text, f"<{expected}>" in found, repr(found))
+
+    wizard.run("@ccreate Staff")
+    wizard.run("@channel/set Staff=!public")
+    wizard.run("@channel/set Staff=p_join")
+    wizard.run("@channel/set Staff=p_receive")
+    wizard.run("@channel/set Staff=!p_transmit")
+    wizard.run("@channel/desc Staff=For the staff")
+    wizard.run("@channel/charge Staff=3")
+    wizard.run("addcom st=Staff")
+
+    # Which channels are seen
+    gives(joe, "[sort(channels())] [sort(channels(all))]", "Guests Public Guests Public")
+    gives(wizard, "[sort(channels())]", "Guests Public Staff")
+    gives(joe, "[chaninfo(Staff,name)] [chanusers(Staff)] [chanuser(Staff,me,name)] [chaninfo(Nothing,name)]", " ".join([none] * 4), "a hidden channel is as one that does not exist")
+    joe.run("addcom s=Staff")
+    gives(joe, "[sort(channels())]", "Guests Public Staff", "who joined a hidden channel sees it")
+    wizard.run("@channel/owner Staff=Joe")
+    gives(joe, "[channels(me)] [channels(Joe)] [channels(Ann)]", "Staff Staff ")
+    gives(joe, "[channels(Nobody)]", "#-1 NO SUCH PLAYER")
+    gives(joe, "[words(channels(,|),|)] [words(channels(,,0,2))] [words(channels(,,2))] [words(channels(,,-9,1))] [channels(,,9)]", "3 2 1 1 ")
+    gives(joe, "[strmatch(channels(all,|),[channels(,,0,1)]|[channels(,,1,1)]|[channels(,,2,1)])]", "1")
+
+    # A channel
+    gives(joe, "[chaninfo(Staff,name)]/[chaninfo(Staff,DESC)]/[chaninfo(Staff,owner)]/[chaninfo(Staff,flags)]/[chaninfo(Staff,charge)]/[chaninfo(Staff,users)]/[chaninfo(Staff,buffer)]",
+          f"Staff/For the staff/{dbref['Joe']}/JRjxr/3/2/0")
+    gives(joe, "[strmatch(chaninfo(Staff,header),*Staff*)] [chaninfo(Staff,color)]", "1 #-1 UNKNOWN FIELD")
+    gives(joe, "[setq(0,chaninfo(Public,msgs))][cemit(Public,x)][sub(chaninfo(Public,msgs),%q0)]", "#-1 NO PERMISSION TO USE0")
+    gives(wizard, "[setq(0,chaninfo(Public,msgs))][cemit(Public,x)][sub(chaninfo(Public,msgs),%q0)]", "1", "messages are counted")
+    gives(joe, "[chaninfo(Staff,canjoin)][chaninfo(Staff,cantransmit)][chaninfo(Staff,canreceive)]", "101")
+    joe.run("@create Radio")
+    joe.run("&ASK Radio=[chaninfo(Public,name)] [chaninfo(Staff,name)]")
+    gives(joe, "[objeval(Radio,u(Radio/ASK))]", f"Public {none}", "an object does not see what its owner sees")
+
+    # Who is on it
+    gives(wizard, "[setdiff(chanusers(Public),#1 [num(*Joe)] [num(*Ann)] [num(*Bob)])]", "")
+    ann.run("addcom s=Staff")
+    ann.run("comtitle s=the Red")
+    gives(joe, "[sort(chanusers(Staff,|,name),,|)]", "Ann|Joe|Wizard")
+    gives(joe, "[sort(chanusers(Staff,%b,status))] [words(chanusers(Staff,,,1))] [words(chanusers(Staff,,,1,1))]", "On On On 2 1")
+    gives(joe, "[chanuser(Staff,Ann,title)] [chanuser(Staff,Ann,status)] [chanuser(Staff,Ann,dbref)]", f"the Red On {dbref['Ann']}")
+    gives(joe, "[chanuser(Staff,Ann,alias)] [chanuser(Staff,me,alias)] [chanusers(Staff,,alias)]", f"{no} s {no}")
+    gives(wizard, "[chanuser(Staff,Ann,alias)] [sort(chanusers(Staff,,alias))]", "s s s st")
+    gives(joe, "[chanusers(Staff,,color)] [chanuser(Staff,me,color)] [chanuser(Staff,Bob,name)]", f"#-1 UNKNOWN FIELD #-1 UNKNOWN FIELD {off}")
+    gives(bob, "[words(chanusers(Public))]", "3", "a member lists a public channel")
+    bob.run("delcom pub")
+    gives(bob, "[chaninfo(Public,name)] [chanusers(Public)] [chanuser(Public,Ann,status)]", f"Public {no} {off}", "who is not on a public channel does not see who is")
+
+    # A member sees those who listen, as "<alias> who"; the owner sees everybody
+    ann.run("s off")
+    gives(joe, "[chanuser(Staff,Ann,status)]", "Off")
+    gives(ann, "[chanuser(Staff,me,status)] [words(chanusers(Staff))]", "Off 3", "who does not listen still sees the others")
+    bob.run("addcom s=Staff")
+    gives(bob, "[chanuser(Staff,Ann,status)] [words(chanusers(Staff))]", f"{off} 3")
+    ann.run("s on")
+    wizard.run("@set me=dark")
+    wizard.run("@set *Ann=dark")
+    found = bob.run("think <[chanusers(Staff,|,name)]>").rsplit("<done", 1)[0]
+    checks.check("a hidden player stays hidden", "Bob" in found and "Joe" in found and "Wizard" not in found, repr(found))
+    gives(bob, "[chanuser(Staff,Wizard,status)] [chanuser(Staff,#1,name)]", f"{off} {off}")
+
+    # An object on a channel
+    wizard.run("@channel/set Staff=o_join")
+    wizard.run("@channel/set Staff=o_receive")
+    joe.run("@force Radio=addcom r=Staff")
+    gives(joe, "[chanuser(Staff,num(Radio),name)] [chanuser(Staff,num(Radio),alias)]", "Radio r")
+    gives(bob, "[chanuser(Staff,#99999,name)] [chanuser(Staff,#-1,name)] [chanuser(Staff,,name)]", f"{off} {off} {off}")
+
+    # The softcode of a lock can destroy the channel
+    wizard.run("@ccreate Trap")
+    wizard.run("addcom tr=Trap")
+    for flag in ("p_join", "p_transmit", "p_receive"):
+        wizard.run(f"@channel/set Trap=!{flag}")
+    wizard.run("&TRAP me=[force(me,@cdestroy Trap)]1")
+    wizard.run("@channel/lock/join Trap=TRAP/1")
+    wizard.run("@channel/set Trap=public")
+    gives(joe, "[chaninfo(Trap,canjoin)] [chaninfo(Trap,name)]", f"1 {none}", "a lock that destroys its channel")
 
 
 def test_channel_history(new_server, checks):
@@ -15125,6 +15310,8 @@ TESTS = {
     "mail": test_mail,
     "channels": test_channels,
     "channelhistory": test_channel_history,
+    "mailfunctions": test_mail_functions,
+    "channelfunctions": test_channel_functions,
     "dbconvert": test_dbconvert,
     "dbconvertmodules": test_dbconvert_modules,
     "flatnumbers": test_flat_numbers,
