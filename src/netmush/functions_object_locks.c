@@ -346,3 +346,68 @@ void fun_writable(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	atr_pget_info(thing, atr, &aowner, &aflags);
 	XSAFEBOOL(buff, bufc, Set_attr(it, thing, ap, aflags));
 }
+
+/** @brief Does a key name something that is not an object, as "#-1"? */
+static bool has_bad_object(const BOOLEXP *b)
+{
+	for (; b != TRUE_BOOLEXP && (b->type == BOOLEXP_AND || b->type == BOOLEXP_OR); b = b->sub2)
+	{
+		if (has_bad_object(b->sub1))
+		{
+			return true;
+		}
+	}
+
+	while (b != TRUE_BOOLEXP && b->type != BOOLEXP_CONST)
+	{
+		if (b->type == BOOLEXP_ATR || b->type == BOOLEXP_EVAL)
+		{
+			return false; /* Here, sub1 is a text */
+		}
+
+		if (b->type == BOOLEXP_AND || b->type == BOOLEXP_OR)
+		{
+			return has_bad_object(b);
+		}
+
+		b = b->sub1;
+	}
+
+	return b != TRUE_BOOLEXP && b->thing < 0;
+}
+
+/** @brief Read a key, and write it again in another form */
+static void convert_key(char *buff, char **bufc, dbref player, const char *key, bool internal, char *(*unparse)(dbref, BOOLEXP *))
+{
+	if (!*key)
+	{
+		return;
+	}
+
+	BOOLEXP *okey = boolexp_parse(player, key, internal);
+
+	if (okey == TRUE_BOOLEXP || has_bad_object(okey))
+	{
+		boolexp_free(okey);
+		XSAFELBSTR("#-1 I DON'T UNDERSTAND THAT KEY", buff, bufc);
+		return;
+	}
+
+	char *text = unparse(player, okey);
+
+	boolexp_free(okey);
+	XSAFELBSTR(text, buff, bufc);
+	XFREE(text);
+}
+
+/** @brief lockencode(<key>): check a key as @lock does, and write it with dbrefs */
+void fun_lockencode(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	convert_key(buff, bufc, player, fargs[0], false, unparse_boolexp_quiet);
+}
+
+/** @brief lockdecode(<encoded key>): write a key as lock() does, with the names of the players */
+void fun_lockdecode(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	convert_key(buff, bufc, player, fargs[0], true, unparse_boolexp_function);
+}

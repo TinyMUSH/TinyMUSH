@@ -559,6 +559,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   '@hook/before <command>', '@hook/after <command>', and
   '@hook/permit <command>' delete those respective hooks.
  
+  '@hook/list' shows the hooks of all the commands. '@hook/list <pattern>'
+  only shows those of the commands with these names: '@hook/list @c*'.
+ 
   Continued in 'wizhelp @hook3'.
  
 & @hook3

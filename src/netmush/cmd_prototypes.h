@@ -178,6 +178,7 @@ extern int get_stats(dbref player, dbref who, STATS *info);
 extern void do_stats(dbref player, dbref cause, int key, char *name);
 
 /* cmd_sweep.c */
+extern void do_scan(dbref player, dbref cause, int key, char *text);
 extern void do_sweep(dbref player, dbref cause, int key, char *where);
 
 /* cmd_verb.c */

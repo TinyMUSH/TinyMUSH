@@ -701,6 +701,7 @@ FUN flist[] = {
     {"LASTCREATE", fun_lastcreate, 2, 0, CA_PUBLIC, NULL},
     {"LASTMOD", handle_timestamp, 1, TIMESTAMP_MOD, CA_PUBLIC, NULL},
     {"LATTR", handle_lattr, 0, FN_VARARGS, CA_PUBLIC, NULL},
+    {"LCMDS", fun_lcmds, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"LCON", fun_lcon, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"LCSTR", fun_lcstr, -1, 0, CA_PUBLIC, NULL},
     {"LDELETE", fun_ldelete, 0, FN_VARARGS, CA_PUBLIC, NULL},
@@ -727,6 +728,8 @@ FUN flist[] = {
     {"LOCATE", fun_locate, 3, 0, CA_PUBLIC, NULL},
     {"LOCALIZE", fun_localize, 1, FN_NO_EVAL, CA_PUBLIC, NULL},
     {"LOCK", fun_lock, 1, 0, CA_PUBLIC, NULL},
+    {"LOCKDECODE", fun_lockdecode, 1, 0, CA_PUBLIC, NULL},
+    {"LOCKENCODE", fun_lockencode, 1, 0, CA_PUBLIC, NULL},
     {"LOG", fun_log, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"LPARENT", fun_lparent, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"LOOP", perform_loop, 0, FN_VARARGS | FN_NO_EVAL | FN_OUTFX | LOOP_NOTIFY, CA_PUBLIC, NULL},
@@ -800,6 +803,7 @@ FUN flist[] = {
     /**
      * - P -
      */
+    {"PARENMATCH", fun_parenmatch, -1, FN_NO_EVAL, CA_PUBLIC, NULL},
     {"PARENT", fun_parent, 1, 0, CA_PUBLIC, NULL},
     {"PARSE", perform_loop, 0, FN_VARARGS | FN_NO_EVAL, CA_PUBLIC, NULL},
     {"PEEK", handle_pop, 0, FN_VARARGS | FN_STACKFX | POP_PEEK, CA_PUBLIC, NULL},

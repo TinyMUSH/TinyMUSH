@@ -13,6 +13,7 @@ Tests:
     ucall        registers and restrictions of ucall() and sandbox()
     commandmemory memory and current command of the lists of commands
     think        a text is evaluated once, whoever it comes from
+    softcodetools  @scan, @hook/list, lcmds(), parenmatch(), lockencode(), lockdecode()
     nofx         functions stopped by nofx() and sandbox()
     longvalues   texts and numbers that do not fit in their buffer
     malformed    random network input from many short connections
@@ -7683,6 +7684,139 @@ def test_orphan_zone(new_server, checks):
         checks.check(f"command of the zone, {flag}", "Huh?" in joe.run("+zone"))
 
 
+def test_softcode_tools(new_server, checks):
+    """@scan, @hook/list, lcmds(), parenmatch(), lockencode() and lockdecode()."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+    no_flag, halted, locked = ("[ignored: the object has no COMMANDS flag]", "[ignored: the object is HALT]", "[ignored: you do not pass its UseLock]")
+    carried, here, zones, master = ("You, and what you carry:", "The place where you are, and what is in it:",
+                                    "The zones, if nothing above answers:", "The master room, if nothing above answers:")
+
+    def says(client, command, *expected, name=None):
+        found = client.run(command).rsplit("<done", 1)[0].strip().split("\r\n")
+        checks.check(name or command, found == list(expected), repr(found))
+
+    def scan(client, command):
+        """The answer, without the flags of the objects."""
+        return re.sub(r"\((#\d+)[^)]*\)", r"(\1)", client.run(command))
+
+    def number(name):
+        return wizard.run(f"think <[num({name})]>").partition("<")[2].partition(">")[0]
+
+    wizard.run("@set me=!ansi")
+    for command in ("@create Parent", "@create Box", "@parent Box=Parent", "@set Box=commands", "&HI Box=$+hi *:@pemit %#=ran", "@set Box/HI=now", "&RX Box=$^\\+h(.*)$:think", "@set Box/RX=regexp",
+                    "&HEAR Box=^* says *:think", "&HI Parent=$+hi there:think masked", "&UP Parent=$+hi there:think", "&MINE Parent=$+hi there:think",
+                    "@set Parent/MINE=no_inherit", "&OFF Box=$+hi there:think", "@set Box/OFF=no_command", "&NOTE Box=+hi there"):
+        wizard.run(command)
+
+    box, parent = number("Box"), number("Parent")
+    line = f"  Box({box}): "
+
+    # What matches, and what the server then runs
+    found = scan(wizard, "@scan/self +hi there")
+    checks.check("@scan/self", f"{line}HI RX" in found and f"{line}UP, from its parent Parent({parent})\r\n" in found and "ran" not in found, repr(found))
+    checks.check("the pattern of a child hides the one of its parent", "HI, from" not in found and "OFF" not in found and "NOTE" not in found, repr(found))
+    checks.check("it was found where the server finds it", "ran" in wizard.run("+hi there"))
+    says(wizard, "@scan/self +nothing", "Nothing that you can examine answers to that.")
+    says(wizard, "@scan", "Which command do you want to find?")
+    wizard.run("drop Parent")
+    checks.check("two switches", carried in scan(wizard, "@scan/self/room +hi there") and here in scan(wizard, "@scan/self/room +hi there"))
+
+    # Why an object that matches does not answer
+    wizard.run("@set Box=!commands")
+    checks.check("no COMMANDS flag", f"  Box({box}): HI RX {no_flag}" in scan(wizard, "@scan/self +hi there"))
+    checks.check("nothing runs", "ran" not in wizard.run("+hi there"))
+    wizard.run("@set Box=commands")
+    wizard.run("@set Box=halt")
+    checks.check("halted", halted in scan(wizard, "@scan/self +hi there"))
+    wizard.run("@set Box=!halt")
+
+    # Somebody else sees what they can examine
+    wizard.run("drop Box")
+    joe.run("think")
+    says(joe, "@scan/room +hi there", "Nothing that you can examine answers to that.", name="nothing is told about the objects of others")
+    wizard.run("@set Box/HI=visual")
+    says(joe, "@scan/room +hi there", here, f"  Box: HI", name="a visual attribute")
+    wizard.run("@lock/use Box=me")
+    says(joe, "@scan/room +hi there", here, f"  Box: HI {locked}", name="a use lock")
+    checks.check("the lock counts", "ran" not in joe.run("+hi there"))
+    wizard.run("@unlock/use Box")
+
+    # The master room, whose objects do not use their parents, and a zone
+    wizard.run("@dig Master")
+    room = number("*Wizard") and re.search(r"number (\d+)", wizard.run("@dig Globals"))[1]
+    wizard.run(f"@admin master_room=#{room}")
+    wizard.run(f"@tel Box=#{room}")
+    found = scan(wizard, "@scan +hi there")
+    checks.check("master room", master in found and f"{line}HI RX" in found and "from its parent" not in found.split(master)[-1], repr(found))
+    says(wizard, "@scan/zone +hi there", "Nothing that you can examine answers to that.")
+    wizard.run("@create Zone")
+    wizard.run("@set Zone=commands")
+    wizard.run("&Z Zone=$+hi *:@pemit %#=in the zone")
+    wizard.run("@set Zone/Z=now")
+    wizard.run("@chzone here=Zone")
+    found = scan(wizard, "@scan/zone +hi there")
+    checks.check("zone", zones in found and f"Zone({number('Zone')}): Z" in found, repr(found))
+    checks.check("the zone is before the master room", "in the zone" in wizard.run("+hi there"))
+
+    # @hook/list
+    says(wizard, "@hook/list", "No hooks found.")
+    wizard.run("&B me=1")
+    wizard.run("&DEL me=1")
+    wizard.run("@hook/before look=me/B")
+    wizard.run("@hook/after look=me/DEL")
+    wizard.run("@hook/preserve look")
+    wizard.run("@hook/permit @create=me/B")
+    says(wizard, "@hook/list", "@create: permit #1/B", "look: before #1/B after #1/DEL (preserve)", name="@hook/list, each command once")
+    says(wizard, "@hook/list @C*", "@create: permit #1/B")
+    says(wizard, "@hook/list zz", "No hooks found.")
+    checks.check("@hook/list by a player", "Permission denied." in joe.run("@hook/list"))
+    wizard.run("@hook/before look")
+    wizard.run("@hook/after look")
+
+    # lcmds()
+    wizard.run(f"@tel {box}=me")
+    says(wizard, "think <[lcmds(Box/H*)]> <[lcmds(Box/HI,|,$)]> <[lcmds(Box,|,^)]> <[lcmds(Parent,|)]>", "<+hi *> <+hi *> <* says *> <+hi there|+hi there|+hi there>")
+    says(wizard, "think <[lcmds(Nothing)]> <[lcmds(Box,,x)]> <[lcmds(Box/NOTE)]> <[words(lcmds(Box,|),|)]>", "<#-1 NO MATCH> <#-1 UNKNOWN TYPE> <> <2>")
+    says(joe, f"think <[lcmds({box},|)]>", "<+hi *>", name="only what can be read")
+
+    # Keys
+    wizard.run("think [set(me,KEY:[lockencode(*Joe|sex:m*&!me)])]")
+    joes = number("*Joe")
+    says(wizard, "think <[v(KEY)]> <[lockdecode(v(KEY))]>", f"<({joes})|Sex:m*&!(#1)> <*Joe|Sex:m*&!*Wizard>")
+    says(wizard, "think <[lockencode()]> <[lockdecode()]>", "<> <>")
+    wizard.run("&BAD me=#-1 NOTHING")
+    wrong = "#-1 I DON'T UNDERSTAND THAT KEY"
+    says(wizard, "think <[lockdecode(garbage)]> <[lockdecode(v(BAD))]> <[lockdecode(sex:m|[v(BAD)])]>", " ".join([f"<{wrong}>"] * 3))
+    says(wizard, "think <[lockencode(me&)]>", "I don't see  here.", f"<{wrong}>")
+    says(wizard, "think <[lockencode(nobody)]>", "I don't see nobody here.", f"<{wrong}>")
+    says(wizard, "think <[lockdecode(#99999)]>", "<#99999>")
+
+    # parenmatch()
+    wizard.run("@set me=ansi")
+    colors = {name: f"\x1b[3{code}m" for name, code in (("red", 1), ("green", 2), ("yellow", 3), ("blue", 4))}
+
+    def shown(text):
+        """The text, with the first letter of the color before each bracket."""
+        found = wizard.run("think <" + text + ">").rsplit("<done", 1)[0].strip().replace("\x1b[0m", "")
+        for name, code in colors.items():
+            found = found.replace(code, "~" + name[0])
+        return found
+
+    for text, expected in (("[parenmatch(add(mul(1,2),3))]", "<add~g(mul~y(1,2~y),3~g)>"), ("[parenmatch(a[b{c}])]", "<a~g[b~y{c~y}~g]>"), ("[parenmatch(no bracket)]", "<no bracket>")):
+        found = shown(text)
+        checks.check(text, found == expected, repr(found))
+
+    wizard.run("think [set(me,CODE:[chr(40)]a[chr(91)]b[chr(41)]c[chr(41)])]")
+    found = shown("[parenmatch(me/CODE)]")
+    checks.check("an attribute, with brackets that are alone", found == "<~g(a~r[b~g)c~r)>", repr(found))
+    wizard.run("&SECRET Box=add(1")
+    found = joe.run(f"think <[parenmatch({box}/SECRET)]>")
+    checks.check("an attribute that cannot be read", f"<{box}/SECRET>" in found, repr(found))
+
+
 def test_small_functions(new_server, checks):
     """The small functions that come from TinyMUX: characters, choices, sorts, statistics, digests and base64."""
     server = new_server("smallfunctions", start=False)
@@ -15299,6 +15433,7 @@ TESTS = {
     "events": test_events,
     "smallfunctions": test_small_functions,
     "orphanzone": test_orphan_zone,
+    "softcodetools": test_softcode_tools,
     "plainfunctions": test_plain_functions,
     "coloredfunctions": test_colored_functions,
     "substitutions": test_substitutions,

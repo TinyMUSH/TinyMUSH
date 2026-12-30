@@ -638,6 +638,7 @@
 #define HOOK_NOPRESERVE 8       /*!< don't preserve global regs */
 #define HOOK_PERMIT 16          /*!< user-defined permissions */
 #define HOOK_PRIVATE 32         /*!< private global regs */
+#define HOOK_LIST 64            /*!< list the hooks of all the commands */
 #define KILL_KILL 1             /*!< gives victim insurance */
 #define KILL_SLAY 2             /*!< no insurance */
 #define LOOK_LOOK 1             /*!< list desc (and succ/fail if room) */
@@ -727,6 +728,11 @@
 #define SSHKEY_REMOVE 2         /*!< Remove a key */
 #define WCHECK_ALL 1            /*!< Check all the objects */
 #define WCHECK_ME 2             /*!< Check all the objects of the player */
+#define SCAN_SELF 1             /*!< The player, and what it carries */
+#define SCAN_ROOM 2             /*!< The location, and what is in it */
+#define SCAN_ZONE 4             /*!< The zones */
+#define SCAN_GLOBALS 8          /*!< The master room */
+
 #define SWEEP_ME 1              /*!< Check my inventory */
 #define SWEEP_HERE 2            /*!< Check my location */
 #define SWEEP_COMMANDS 4        /*!< Check for $-commands */
