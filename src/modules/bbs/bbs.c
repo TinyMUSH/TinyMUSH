@@ -35,14 +35,7 @@
 #define BBS_SIG_CLEAR 1 /*!< @bbsig/clear */
 #define BBS_FILE_END "*** END OF DUMP ***"
 
-MODVER mod_bbs_version = {
-    .version = "1.0.0.0",
-    .author = "TinyMUSH development team",
-    .email = "tinymush@googlegroups.com",
-    .url = "https://github.com/TinyMUSH/",
-    .description = "Bulletin board",
-    .copyright = "Copyright (C) 1989-2026 TinyMUSH development team",
-};
+MODVER mod_bbs_version;
 
 static struct
 {
@@ -2942,6 +2935,7 @@ FUN mod_bbs_functable[] = {
 
 void mod_bbs_init(void)
 {
+    use_server_version(&mod_bbs_version, "Bulletin board");
     mod_bbs_config.connect_scan = 1;
     mod_bbs_config.max_messages = 1000;
     register_powers("bbs", mod_bbs_powers);

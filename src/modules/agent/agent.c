@@ -34,14 +34,7 @@
 #define AGENT_MODEL "AI_MODEL"   /*!< Attribute with the model of the AI, as it told it */
 #define AGENT_SOCKET_END ".sock" /*!< End of the name of the socket */
 
-MODVER mod_agent_version = {
-    .version = "1.0.0.0",
-    .author = "TinyMUSH development team",
-    .email = "tinymush@googlegroups.com",
-    .url = "https://github.com/TinyMUSH/",
-    .description = "Access for AI agents and local programs",
-    .copyright = "Copyright (C) 1989-2025 TinyMUSH development team",
-};
+MODVER mod_agent_version;
 
 struct mod_agent_confstorage
 {
@@ -138,6 +131,7 @@ static void agent_accept(int fd, void *data __attribute__((unused)))
 
 void mod_agent_init(void)
 {
+    use_server_version(&mod_agent_version, "Access for AI agents and local programs");
     mod_agent_config.socket = XSTRDUP("netmush.sock", "mod_agent_config.socket");
     mod_agent_config.max_sessions = 16;
     agent_handler = api_handler;

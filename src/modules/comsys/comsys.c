@@ -3484,30 +3484,7 @@ void mod_comsys_init(void)
     if (!mod_comsys_config.guests_calias)
         mod_comsys_config.guests_calias = (char *)"g";
 
-    mod_comsys_version.version = XSTRDUP(mushstate.version.versioninfo, "mod_comsys_init.mod_comsys_version.version");
-    if (!mod_comsys_version.version)
-        mod_comsys_version.version = (char *)"unknown";
-
-    mod_comsys_version.author = XSTRDUP(TINYMUSH_AUTHOR, "mod_comsys_init.mod_comsys_version.author");
-    if (!mod_comsys_version.author)
-        mod_comsys_version.author = (char *)"unknown";
-
-    mod_comsys_version.email = XSTRDUP(TINYMUSH_CONTACT, "mod_comsys_init.mod_comsys_version.email");
-    if (!mod_comsys_version.email)
-        mod_comsys_version.email = (char *)"unknown";
-
-    mod_comsys_version.url = XSTRDUP(TINYMUSH_HOMEPAGE_URL, "mod_comsys_init.mod_comsys_version.url");
-    if (!mod_comsys_version.url)
-        mod_comsys_version.url = (char *)"unknown";
-
-    mod_comsys_version.description = XSTRDUP("Communication system for TinyMUSH", "mod_comsys_init.mod_comsys_version.description");
-    if (!mod_comsys_version.description)
-        mod_comsys_version.description = (char *)"Communication system for TinyMUSH";
-
-    mod_comsys_version.copyright = XSTRDUP(TINYMUSH_COPYRIGHT, "mod_comsys_init.mod_comsys_version.copyright");
-    if (!mod_comsys_version.copyright)
-        mod_comsys_version.copyright = (char *)"unknown";
-
+    use_server_version(&mod_comsys_version, "Communication system for TinyMUSH");
     register_hashtables(mod_comsys_hashtable, mod_comsys_nhashtable);
     register_powers("comsys", mod_comsys_powers);
     register_commands(mod_comsys_cmdtable);

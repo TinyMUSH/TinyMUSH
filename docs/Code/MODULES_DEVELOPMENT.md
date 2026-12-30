@@ -89,6 +89,8 @@ MODVER mod_hello_version = {
 };
 ```
 
+The modules of the distribution have the version of the server: they leave this structure empty, and call `use_server_version(&mod_<name>_version, "<description>")` in their `init` function.
+
 ## Initialization
 
 `mod_<name>_init()` runs as soon as the module is loaded. The rest of the configuration is not read yet, and the database is not open. Set the default values, and register the tables:

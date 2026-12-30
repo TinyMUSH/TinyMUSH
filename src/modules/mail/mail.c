@@ -4709,12 +4709,7 @@ void mod_mail_init(void)
     mod_mail_config.mail_db_size = 0;
     mod_mail_config.mail_freelist = 0;
 
-    mod_mail_version.version = XSTRDUP(mushstate.version.versioninfo, "mod_mail_version.version");
-    mod_mail_version.author = XSTRDUP(TINYMUSH_AUTHOR, "mod_mail_version.author");
-    mod_mail_version.email = XSTRDUP(TINYMUSH_CONTACT, "mod_mail_version.email");
-    mod_mail_version.url = XSTRDUP(TINYMUSH_HOMEPAGE_URL, "mod_mail_version.url");
-    mod_mail_version.description = XSTRDUP("Mail system for TinyMUSH", "mod_mail_version.description");
-    mod_mail_version.copyright = XSTRDUP(TINYMUSH_COPYRIGHT, "mod_mail_version.copyright");
+    use_server_version(&mod_mail_version, "Mail system for TinyMUSH");
     register_flags("mail", mod_mail_flags);
     register_commands(mod_mail_cmdtable);
     register_prefix_cmds("-~");

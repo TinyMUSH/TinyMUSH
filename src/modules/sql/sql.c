@@ -31,14 +31,7 @@
 #define SQL_GRACE 50		  /*!< Milliseconds that the slave has to say that it canceled a query */
 #define SQL_NO_DATABASE "No SQL database connection."
 
-MODVER mod_sql_version = {
-	.version = "1.0.0.0",
-	.author = "TinyMUSH development team",
-	.email = "tinymush@googlegroups.com",
-	.url = "https://github.com/TinyMUSH/",
-	.description = "SQL databases for the softcode",
-	.copyright = "Copyright (C) 1989-2026 TinyMUSH development team",
-};
+MODVER mod_sql_version;
 
 static struct
 {
@@ -1083,6 +1076,7 @@ static FUN mod_sql_functable[] = {
 
 void mod_sql_init(void)
 {
+	use_server_version(&mod_sql_version, "SQL databases for the softcode");
 	mod_sql_config.engine = XSTRDUP("sqlite", "mod_sql_config.engine");
 	mod_sql_config.database = XSTRDUP("netmush", "mod_sql_config.database");
 	mod_sql_config.host = XSTRDUP("127.0.0.1", "mod_sql_config.host");
