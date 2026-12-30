@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1434.
+Last review: December 30, 2026, for v4.0.0.1440.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,12 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1440
+- **`@scan <command>`** tells which objects have a `$-command` that matches, without running it, and why some of them do not answer: no flag `COMMANDS`, flag `HALT`, or a `UseLock` that refuses. See `help @scan`.
+- **`@hook/list`** shows the hooks of all the commands.
+- **New functions**: `lcmds()` lists the commands of an object, `parenmatch()` shows the brackets of a text or of an attribute in color, `lockencode()` and `lockdecode()` check a key and convert it. These tools come from TinyMUX. Thanks to its author, Brazilofmux.
+- A zone object with the flag `ORPHAN` whose `UseLock` refused a player swallowed the commands of this player: the commands of the master room did not work, and an unknown command had no answer.
 
 ### v4.0.0.1434
 - **Functions for the mail**: `maillist()`, `mailcount()`, `mailinfo()` and `mailsubj()` read a mailbox, and `mailsend()` sends a message. Only #1 reads the text of somebody else's message, as with `mail()`.
