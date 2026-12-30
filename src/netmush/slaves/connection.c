@@ -70,6 +70,7 @@ static struct
 	char message[CONTROL_SIZE];
 } opening = {.client = -1};
 
+/** @brief Seconds of a clock that nobody can change, to measure times */
 static time_t clock_now(void)
 {
 	struct timespec now;
@@ -87,11 +88,13 @@ static long clock_precise(void)
 	return (long)now.tv_sec * 1000 + now.tv_nsec / 1000000;
 }
 
+/** @brief Number of bytes that a buffer keeps */
 static size_t waiting(const BUFFER *buffer)
 {
 	return buffer->end - buffer->start;
 }
 
+/** @brief Add bytes to a buffer, which grows as needed */
 static void append(BUFFER *buffer, const char *data, size_t size)
 {
 	if (buffer->room - buffer->end < size)
@@ -132,6 +135,7 @@ static void append(BUFFER *buffer, const char *data, size_t size)
 	}
 }
 
+/** @brief Empty a buffer, and free its memory */
 static void discard(BUFFER *buffer)
 {
 	free(buffer->data);
@@ -250,6 +254,12 @@ void client_sent(CLIENT *c, size_t size)
 	}
 }
 
+/**
+ * @brief Make a descriptor never wait, and not go to other programs
+ *
+ * @param fd Descriptor
+ * @return false after an error
+ */
 static bool prepare(int fd)
 {
 	return fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK) >= 0 && fcntl(fd, F_SETFD, FD_CLOEXEC) >= 0;
@@ -270,6 +280,7 @@ static void close_copy(CLIENT *c)
 	}
 }
 
+/** @brief Close the connection with the client. What it did not receive yet is lost */
 static void close_client(CLIENT *c)
 {
 	if (c->client >= 0)
@@ -283,6 +294,7 @@ static void close_client(CLIENT *c)
 	discard(&c->to_client);
 }
 
+/** @brief Close the connection with the game */
 static void close_game(CLIENT *c)
 {
 	close_copy(c);
@@ -509,12 +521,27 @@ static bool make_connection(int pair[2])
 	return true;
 }
 
+/**
+ * @brief Write the message that tells the game about a new client
+ *
+ * @param message Message
+ * @param address Address of the client
+ * @param port    Its port
+ */
 static void write_opening(char message[CONTROL_SIZE], const char *address, int port)
 {
 	memset(message, 0, CONTROL_SIZE);
 	snprintf(message, CONTROL_SIZE, "%c%s %d", CONTROL_OPEN, address, port);
 }
 
+/**
+ * @brief Add a client whose connections are open
+ *
+ * @param client Descriptor of the client
+ * @param game   Descriptor of the connection to the game
+ * @param copy   Descriptor of a copy of the connection, for a protocol that needs it
+ * @return The client
+ */
 static CLIENT *add_client(int client, int game, int copy)
 {
 	CLIENT *c = allocate(sizeof(CLIENT));
@@ -643,6 +670,7 @@ static void start_client(int fd, const char *address, int port)
 	snprintf(c->address, sizeof(c->address), "%s", address);
 }
 
+/** @brief Forget the client whose connection to the game is not done yet */
 static void drop_opening(void)
 {
 	if (opening.client >= 0)
@@ -824,6 +852,7 @@ static void serve(CLIENT *c, short client_events, short game_events, time_t now)
 	}
 }
 
+/** @brief Free the clients whose two connections are closed */
 static void remove_closed_clients(void)
 {
 	for (CLIENT **link = &clients; *link;)
@@ -863,6 +892,10 @@ static struct pollfd wait_for_client(const CLIENT *c)
 	return wait_for(c->client, !c->client_ended && !waiting(&c->to_game), waiting(&c->to_client));
 }
 
+/**
+ * @brief Wait for the network, and give what comes to the protocol, until the game asks to stop and the last client
+ * leaves
+ */
 static void main_loop(void)
 {
 	struct pollfd *list = NULL;
@@ -940,6 +973,7 @@ static void main_loop(void)
 	free(list);
 }
 
+/** @brief Start of a connection slave. The game gives it the control connection and the port, already open */
 int main(int argc, char *argv[])
 {
 	if (!control_start(argc, argv) || !prepare(CONTROL_DESCRIPTOR) || !prepare(LISTENER_DESCRIPTOR))

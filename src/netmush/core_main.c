@@ -142,6 +142,12 @@ static bool complete_flatfile(const char *path)
 	return complete;
 }
 
+/**
+ * @brief Load the flatfile that the server wrote when it was killed or when it crashed, if it is complete and newer
+ * than the database, then rename it with a date
+ *
+ * @param flag HANDLE_FLAT_KILL or HANDLE_FLAT_CRASH
+ */
 static void handlestartupflatfiles(int flag)
 {
 	char *db, *flat, *db_bak, *flat_bak;
@@ -377,6 +383,13 @@ static void report_timecheck(dbref player, int yes_screen, int yes_log, int yes_
 	}
 }
 
+/**
+ * @brief The command \@timecheck: processor time used by each object
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    TIMECHK_*
+ */
 void do_timecheck(dbref player, dbref cause, int key)
 {
 	int yes_screen, yes_log, yes_clear;
@@ -412,6 +425,12 @@ void do_timecheck(dbref player, dbref cause, int key)
 	report_timecheck(player, yes_screen, yes_log, yes_clear);
 }
 
+/**
+ * @brief Write the number of this process in a file
+ *
+ * @param fn File
+ * @return The number, even if the file could not be written
+ */
 static pid_t write_pidfile(char *fn)
 {
 	FILE *f;
@@ -432,6 +451,12 @@ static pid_t write_pidfile(char *fn)
 	return (pid);
 }
 
+/**
+ * @brief Create a temporary file and open it
+ *
+ * @param template Its name, which ends with `XXXXXX`: they are replaced
+ * @return The file, or NULL
+ */
 FILE *fmkstemp(char *template)
 {
 	FILE *fp;
@@ -451,6 +476,12 @@ FILE *fmkstemp(char *template)
 	return (fp);
 }
 
+/**
+ * @brief Write who stopped the server, and why
+ *
+ * @param player  Who stopped it, or NOTHING
+ * @param message Why, or NULL
+ */
 void write_status_file(dbref player, char *message)
 {
 	int fd, size;
@@ -491,6 +522,14 @@ void write_status_file(dbref player, char *message)
 	tf_close(fd);
 }
 
+/**
+ * @brief The command \@shutdown
+ *
+ * @param player  Who types it, or NOTHING for the server itself
+ * @param cause   Object that started everything
+ * @param key     SHUTDN_*
+ * @param message Why
+ */
 void do_shutdown(dbref player, dbref cause, int key, char *message)
 {
 	char *name;
@@ -617,17 +656,20 @@ void do_logwrite(dbref player, dbref cause, int key, char *msgtype, char *messag
 	notify_quiet(player, "Logged.");
 }
 
-/*
- * ----------------------------------------------------------------------
- * Database and startup stuff.
+/**
+ * @brief The command \@readcache: read the help and the text files again
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
  */
-
 void do_readcache(dbref player, dbref cause, int key)
 {
 	helpindex_load(player);
 	fcache_load(player);
 }
 
+/** @brief Read the forward lists and the property directories of all the objects, and run the `Startup` attributes */
 static void process_preload(void)
 {
 	dbref thing, parent, aowner;
@@ -735,6 +777,12 @@ static void process_preload(void)
 	XFREE(tbuf);
 }
 
+/**
+ * @brief Show the options of a program
+ *
+ * @param prog  Its name
+ * @param which 0 for the server, or another program in the same file
+ */
 void usage(char *prog, int which)
 {
 	fprintf(stderr, "\n%s\n\n", mushstate.version.versioninfo);
@@ -1630,6 +1678,7 @@ int main(int argc, char *argv[])
 	exit(EXIT_SUCCESS);
 }
 
+/** @brief Allow as many open files as the system accepts */
 static void init_rlimit(void)
 {
 	struct rlimit *rlp;

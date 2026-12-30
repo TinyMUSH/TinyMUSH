@@ -23,12 +23,19 @@ static HASHTAB pcache_htab;
 
 static PCACHE *pcache_head;
 
+/** @brief Prepare the cache: the money and the queue of the players, which change too often for their attributes */
 void pcache_init(void)
 {
     nhashinit(&pcache_htab, 15 * mushconf.hash_factor);
     pcache_head = NULL;
 }
 
+/**
+ * @brief Read the attributes of a player again
+ *
+ * @param player Player
+ * @param pp     Entry of the cache
+ */
 static void pcache_reload1(dbref player, PCACHE *pp)
 {
     char *cp;
@@ -69,6 +76,12 @@ static void pcache_reload1(dbref player, PCACHE *pp)
     }
 }
 
+/**
+ * @brief Find a player in the cache, or add them
+ *
+ * @param player Player
+ * @return Entry of the cache
+ */
 static PCACHE *pcache_find(dbref player)
 {
     PCACHE *pp;
@@ -91,6 +104,7 @@ static PCACHE *pcache_find(dbref player)
     return pp;
 }
 
+/** @brief Read the attributes of a player again, after someone changed them */
 void pcache_reload(dbref player)
 {
     PCACHE *pp;
@@ -125,6 +139,7 @@ void pcache_forget(dbref player)
     XFREE(pp);
 }
 
+/** @brief Write to the attributes of the player what changed in the cache */
 static void pcache_save(PCACHE *pp)
 {
     char *tbuf;
@@ -152,6 +167,7 @@ static void pcache_save(PCACHE *pp)
     pp->cflags &= ~(PF_MONEY_CH | PF_QMAX_CH);
 }
 
+/** @brief Remove from the cache the players who were not used since the last time */
 void pcache_trim(void)
 {
     PCACHE *pp, *pplast, *ppnext;
@@ -197,6 +213,7 @@ void pcache_trim(void)
     }
 }
 
+/** @brief Write to the attributes all that changed in the cache */
 void pcache_sync(void)
 {
     PCACHE *pp, *ppnext;
@@ -216,6 +233,13 @@ void pcache_sync(void)
     }
 }
 
+/**
+ * @brief Change the number of commands of a player in the queue
+ *
+ * @param player Player
+ * @param adj    Number to add. 0 only reads it
+ * @return The new number
+ */
 int a_Queue(dbref player, int adj)
 {
     PCACHE *pp;
@@ -232,6 +256,7 @@ int a_Queue(dbref player, int adj)
     }
 }
 
+/** @brief Set the number of commands of a player in the queue */
 void s_Queue(dbref player, int val)
 {
     PCACHE *pp;
@@ -243,6 +268,7 @@ void s_Queue(dbref player, int val)
     }
 }
 
+/** @brief Largest number of commands that a player can have in the queue */
 int QueueMax(dbref player)
 {
     PCACHE *pp;
@@ -271,6 +297,7 @@ int QueueMax(dbref player)
     return m;
 }
 
+/** @brief Money of an object */
 int Pennies(dbref obj)
 {
     PCACHE *pp;
@@ -298,6 +325,7 @@ int Pennies(dbref obj)
     return 0;
 }
 
+/** @brief Set the money of an object */
 void s_Pennies(dbref obj, int howfew)
 {
     PCACHE *pp;

@@ -37,16 +37,30 @@ static char *stringblock = (char *)0;
 
 static int stringblock_hwm = 0;
 
+/** @brief Make the table of the user-named attributes */
 void vattr_init(void)
 {
     hashinit(&mushstate.vattr_name_htab, VATTR_HASH_SIZE, HT_STR | HT_KEYREF);
 }
 
+/**
+ * @brief Find a user-named attribute
+ *
+ * @param name Its name, in upper case
+ * @return The attribute, or NULL
+ */
 VATTR *vattr_find(char *name)
 {
     return (VATTR *)hashfind(name, &mushstate.vattr_name_htab);
 }
 
+/**
+ * @brief Create a user-named attribute, with the next free number
+ *
+ * @param name  Its name. It is changed to upper case
+ * @param flags Its flags
+ * @return The attribute, or NULL if the name is not valid
+ */
 VATTR *vattr_alloc(char *name, int flags)
 {
     int number;
@@ -61,6 +75,14 @@ VATTR *vattr_alloc(char *name, int flags)
     return (vattr_define(name, number, flags));
 }
 
+/**
+ * @brief Create a user-named attribute with a number that is known
+ *
+ * @param name   Its name. It is changed to upper case, and cut if it is too long
+ * @param number Its number
+ * @param flags  Its flags
+ * @return The attribute, the one that already has this name, or NULL if the name is not valid
+ */
 VATTR *vattr_define(char *name, int number, int flags)
 {
     VATTR *vp;
@@ -96,6 +118,11 @@ VATTR *vattr_define(char *name, int number, int flags)
     return (vp);
 }
 
+/**
+ * @brief Forget a user-named attribute
+ *
+ * @param name Its name. It is changed to upper case
+ */
 void vattr_delete(char *name)
 {
     VATTR *vp;
@@ -122,6 +149,13 @@ void vattr_delete(char *name)
     return;
 }
 
+/**
+ * @brief Change the name of a user-named attribute
+ *
+ * @param name    Old name
+ * @param newname New name. Both are changed to upper case
+ * @return The attribute, or NULL
+ */
 VATTR *vattr_rename(char *name, char *newname)
 {
     VATTR *vp;
@@ -166,11 +200,22 @@ VATTR *vattr_rename(char *name, char *newname)
     return (vp);
 }
 
+/**
+ * @brief First user-named attribute, to read them all
+ *
+ * @return The attribute, or NULL
+ */
 VATTR *vattr_first(void)
 {
     return (VATTR *)hash_firstentry(&mushstate.vattr_name_htab);
 }
 
+/**
+ * @brief Next user-named attribute
+ *
+ * @param vp The one before, or NULL to start
+ * @return The attribute, or NULL
+ */
 VATTR *vattr_next(VATTR *vp)
 {
     if (vp == NULL)
@@ -181,6 +226,7 @@ VATTR *vattr_next(VATTR *vp)
     return ((VATTR *)hash_nextentry(&mushstate.vattr_name_htab));
 }
 
+/** @brief Change a text to upper case, in place */
 static void fixcase(char *name)
 {
     char *cp = name;

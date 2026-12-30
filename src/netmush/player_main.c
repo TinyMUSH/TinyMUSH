@@ -45,6 +45,12 @@ static int grab_number(char **text)
     return number ? (int)strtol(number, (char **)NULL, 10) : 0;
 }
 
+/**
+ * @brief Read the last logins from the attribute that keeps them
+ *
+ * @param atrbuf Text of the attribute. It is cut into words, which the result uses
+ * @param info   Result
+ */
 static void decrypt_logindata(char *atrbuf, LDATA *info)
 {
     int i;
@@ -86,6 +92,12 @@ static void decrypt_logindata(char *atrbuf, LDATA *info)
     }
 }
 
+/**
+ * @brief Write the last logins as the text of an attribute
+ *
+ * @param atrbuf Text of the attribute
+ * @param info   Logins
+ */
 static void encrypt_logindata(char *atrbuf, LDATA *info)
 {
     char *bp, nullc;
@@ -752,10 +764,13 @@ void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpas
     }
 }
 
-/* ---------------------------------------------------------------------------
- * do_last Display login history data.
+/**
+ * @brief Show a line of \@last: a place and a date
+ *
+ * @param player   Who asks
+ * @param dtm_str  Date
+ * @param host_str Place
  */
-
 static void disp_from_on(dbref player, char *dtm_str, char *host_str)
 {
     if (dtm_str && *dtm_str && host_str && *host_str)
@@ -764,6 +779,14 @@ static void disp_from_on(dbref player, char *dtm_str, char *host_str)
     }
 }
 
+/**
+ * @brief The command \@last: the last logins of a player
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param who    Name of a player, `me`, or nothing
+ */
 void do_last(dbref player, dbref cause, int key, char *who)
 {
     dbref target, aowner;
@@ -829,11 +852,13 @@ char *player_key(const char *name)
     return key;
 }
 
-/* ---------------------------------------------------------------------------
- * add_player_name, delete_player_name, lookup_player:
- * Manage playername->dbref mapping
+/**
+ * @brief Add a name, or an alias, to the table of the players
+ *
+ * @param player Player
+ * @param name   Name
+ * @return false if another player has it
  */
-
 int add_player_name(dbref player, char *name)
 {
     int stat;
@@ -884,6 +909,13 @@ int add_player_name(dbref player, char *name)
     return stat;
 }
 
+/**
+ * @brief Remove a name from the table of the players
+ *
+ * @param player Player who must have it, or NOTHING for anybody
+ * @param name   Name
+ * @return false if it was not there
+ */
 int delete_player_name(dbref player, char *name)
 {
     dbref *p;
@@ -903,6 +935,14 @@ int delete_player_name(dbref player, char *name)
     return 1;
 }
 
+/**
+ * @brief Find a player by name, `*name`, `#number` or `me`
+ *
+ * @param doer      Who asks
+ * @param name      Name
+ * @param check_who Also try the start of the names of who is connected
+ * @return The player, or NOTHING
+ */
 dbref lookup_player(dbref doer, char *name, int check_who)
 {
     dbref *p, thing;
@@ -980,6 +1020,7 @@ dbref lookup_player(dbref doer, char *name, int check_who)
     return thing;
 }
 
+/** @brief Fill the table of the players with their names and aliases, when the server starts */
 void load_player_names(void)
 {
     dbref aowner;
@@ -1014,10 +1055,11 @@ void load_player_names(void)
     XFREE(alias);
 }
 
-/* ---------------------------------------------------------------------------
- * badname_add, badname_check, badname_list: Add/look for/display bad names.
+/**
+ * @brief Add a forbidden name of player
+ *
+ * @param bad_name Name, which can have wildcards
  */
-
 void badname_add(char *bad_name)
 {
     BADNAME *bp;
@@ -1030,6 +1072,7 @@ void badname_add(char *bad_name)
     mushstate.badname_head = bp;
 }
 
+/** @brief Remove a forbidden name */
 void badname_remove(char *bad_name)
 {
     BADNAME *bp, *backp;
@@ -1058,6 +1101,12 @@ void badname_remove(char *bad_name)
     }
 }
 
+/**
+ * @brief Is this name allowed?
+ *
+ * @param bad_name Name of a player
+ * @return 0 if it is forbidden
+ */
 int badname_check(char *bad_name)
 {
     BADNAME *bp;
@@ -1078,6 +1127,12 @@ int badname_check(char *bad_name)
     return 1;
 }
 
+/**
+ * @brief Show the forbidden names
+ *
+ * @param player Who asks
+ * @param prefix Text before the list
+ */
 void badname_list(dbref player, const char *prefix)
 {
     BADNAME *bp;

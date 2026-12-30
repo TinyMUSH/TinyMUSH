@@ -83,6 +83,13 @@ static void _api_send(DESC *d, TEXT *message)
     text_free(message);
 }
 
+/**
+ * @brief Start the answer to a request
+ *
+ * @param message Answer
+ * @param id      What the request gave to know its answer, in JSON
+ * @param ok      Did it work?
+ */
 static void _api_start_response(TEXT *message, const char *id, bool ok)
 {
     text_puts(message, "\"id\":");
@@ -90,6 +97,14 @@ static void _api_start_response(TEXT *message, const char *id, bool ok)
     text_puts(message, ok ? ",\"ok\":true" : ",\"ok\":false");
 }
 
+/**
+ * @brief Answer to a request with an error
+ *
+ * @param d      Connection
+ * @param id     What the request gave to know its answer
+ * @param error  Short name of the error
+ * @param detail Explanation
+ */
 static void _api_error(DESC *d, const char *id, const char *error, const char *detail)
 {
     TEXT message = {0};
@@ -99,6 +114,7 @@ static void _api_error(DESC *d, const char *id, const char *error, const char *d
     _api_send(d, &message);
 }
 
+/** @brief Add the number and the name of a player */
 static void _api_add_player(TEXT *message, dbref player)
 {
     char number[32];
@@ -126,6 +142,7 @@ static void _api_add_line(TEXT *message, const char *line, size_t len)
     json_add_string(message, line, len);
 }
 
+/** @brief Add the text that the command showed, as a list of lines */
 static void _api_add_output(TEXT *message, API_SESSION *s)
 {
     const char *p = s->output.data, *end = p + s->output.len;
@@ -194,6 +211,7 @@ static void _api_flush(DESC *d)
     }
 }
 
+/** @brief Send an event that has only a name */
 static void _api_simple_event(DESC *d, const char *event)
 {
     TEXT message = {0};
@@ -224,6 +242,13 @@ static const JSON_FIELD *_api_get_string(DESC *d, const char *id, const JSON_OBJ
     return field;
 }
 
+/**
+ * @brief Run the command of a request
+ *
+ * @param d       Connection
+ * @param s       Session
+ * @param request Request, with the field `text`
+ */
 static void _api_command(DESC *d, API_SESSION *s, const JSON_OBJECT *request)
 {
     const JSON_FIELD *text = _api_get_string(d, s->id, request, "text");
@@ -515,6 +540,14 @@ static void _api_operation(DESC *d, API_SESSION *s, const API_OPERATION *operati
     }
 }
 
+/**
+ * @brief Read a line and run the request that it contains
+ *
+ * @param d    Connection
+ * @param s    Session
+ * @param line Line, in JSON
+ * @param len  Its length
+ */
 static void _api_request(DESC *d, API_SESSION *s, const char *line, size_t len)
 {
     const API_OPERATION *operation = NULL;
@@ -676,10 +709,12 @@ static void _api_respond(DESC *d, API_SESSION *s)
     _api_send(d, &message);
 }
 
-/* ---------------------------------------------------------------------------
- * Functions called by the server
+/**
+ * @brief Read what a program sent. The functions from here to the end are those of the SESSION_HANDLER
+ *
+ * @param d Connection
+ * @return false if the connection is closed
  */
-
 static bool _api_input(DESC *d)
 {
     API_SESSION *s = (API_SESSION *)d->session_data;
@@ -708,6 +743,7 @@ static bool _api_input(DESC *d)
     return true;
 }
 
+/** @brief Keep the text of the running command for its answer. The other texts become events */
 static void _api_output(DESC *d, const char *data, size_t len)
 {
     API_SESSION *s = (API_SESSION *)d->session_data;
@@ -784,6 +820,13 @@ static void _api_data_event(DESC *d, const char *data)
     _api_send(d, &message);
 }
 
+/**
+ * @brief Send data to the programs of a player that ask for them: GMCP
+ *
+ * @param player Player
+ * @param data   `\<package> \<JSON>`
+ * @return Number of connections that received them
+ */
 int send_client_data(dbref player, const char *data)
 {
     int count = 0;
@@ -800,6 +843,7 @@ int send_client_data(dbref player, const char *data)
     return count;
 }
 
+/** @brief A command starts: keep what it shows for its answer */
 static void _api_command_begin(DESC *d)
 {
     API_SESSION *s = (API_SESSION *)d->session_data;
@@ -843,6 +887,7 @@ static bool _api_run(DESC *d, const char *command)
     return true;
 }
 
+/** @brief A command ends: send its answer, then read the next request */
 static void _api_command_end(DESC *d)
 {
     API_SESSION *s = (API_SESSION *)d->session_data;
@@ -859,6 +904,7 @@ static void _api_command_end(DESC *d)
     _api_handle_input(d, s);
 }
 
+/** @brief The session ends: tell why to the program, and free what it used */
 static void _api_closed(DESC *d, int reason)
 {
     API_SESSION *s = (API_SESSION *)d->session_data;

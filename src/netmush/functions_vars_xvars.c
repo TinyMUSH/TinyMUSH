@@ -23,11 +23,16 @@
 #include <string.h>
 #include <pcre2.h>
 
-/*
- * --------------------------------------------------------------------------
- * Auxiliary stuff for structures and variables.
+/**
+ * @brief Write the names that an object has in a table shared by all: its variables, structures
+ *
+ * It reads the whole table, which is slow.
+ *
+ * @param obj  Object
+ * @param htab Table, whose keys are `\<number>.\<name>`
+ * @param buff Buffer of the result
+ * @param bufc Where to write next in it
  */
-
 void print_htab_matches(dbref obj, HASHTAB *htab, char *buff, char **bufc)
 {
     /*
@@ -63,20 +68,13 @@ void print_htab_matches(dbref obj, HASHTAB *htab, char *buff, char **bufc)
     XFREE(tbuf);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * fun_x: Returns a variable. x(<variable name>) fun_setx: Sets a variable.
- * setx(<variable name>,<value>) fun_store: Sets and returns a variable.
- * store(<variable name>,<value>) fun_xvars: Takes a list, parses it, sets it
- * into variables. xvars(<space-separated variable list>,<list>,<delimiter>)
- * fun_let: Takes a list of variables and their values, sets them, executes a
- * function, and clears out the variables. (Scheme/ML-like.) If <list> is
- * empty, the values are reset to null. let(<space-separated var
- * list>,<list>,<body>,<delimiter>) fun_lvars: Shows a list of variables
- * associated with that object. fun_clearvars: Clears all variables
- * associated with that object.
+/**
+ * @brief Set or remove a variable of an object
+ *
+ * @param obj  Object
+ * @param name Name of the variable. Upper and lower case are the same
+ * @param data Its value. An empty one removes the variable
  */
-
 void set_xvar(dbref obj, char *name, char *data)
 {
     VARENT *xvar;
@@ -182,6 +180,13 @@ void set_xvar(dbref obj, char *name, char *data)
     XFREE(tbuf);
 }
 
+/**
+ * @brief Remove some variables of an object
+ *
+ * @param obj        Object
+ * @param xvar_names Names of the variables
+ * @param n_xvars    How many
+ */
 static void clear_xvars(dbref obj, char **xvar_names, int n_xvars)
 {
     /*
@@ -234,6 +239,11 @@ static void clear_xvars(dbref obj, char **xvar_names, int n_xvars)
     XFREE(tbuf);
 }
 
+/**
+ * @brief Remove all the variables of an object
+ *
+ * @param player Object
+ */
 void xvars_clr(dbref player)
 {
     char *tbuf = XMALLOC(SBUF_SIZE, "tbuf");
@@ -292,6 +302,7 @@ void xvars_clr(dbref player)
     XFREE(tbuf);
 }
 
+/** @brief x(\<variable>): value of a variable of the object */
 void fun_x(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     VARENT *xvar;
@@ -319,17 +330,20 @@ void fun_x(char *buff, char **bufc, dbref player, dbref caller, dbref cause, cha
     XFREE(tbuf);
 }
 
+/** @brief setx(\<variable>,\<value>): set a variable of the object */
 void fun_setx(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     set_xvar(player, fargs[0], fargs[1]);
 }
 
+/** @brief store(\<variable>,\<value>): set a variable of the object, and return the value */
 void fun_store(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     set_xvar(player, fargs[0], fargs[1]);
     XSAFELBSTR(fargs[1], buff, bufc);
 }
 
+/** @brief xvars(\<variables>,\<list>[,\<delimiter>]): set each variable to an element of the list */
 void fun_xvars(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     char **xvar_names, **elems = NULL;
@@ -395,6 +409,10 @@ void fun_xvars(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     XFREE(elems);
 }
 
+/**
+ * @brief let(\<variables>,\<list>,\<text>[,\<delimiter>]): evaluate a text with these variables, which then get their
+ * old values back
+ */
 void fun_let(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     char **xvar_names, **elems = NULL;
@@ -553,11 +571,13 @@ void fun_let(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
     XFREE(pre);
 }
 
+/** @brief lvars(): names of the variables of the object */
 void fun_lvars(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     print_htab_matches(player, &mushstate.vars_htab, buff, bufc);
 }
 
+/** @brief clearvars(): remove all the variables of the object */
 void fun_clearvars(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     /*
@@ -567,11 +587,12 @@ void fun_clearvars(char *buff, char **bufc, dbref player, dbref caller, dbref ca
     xvars_clr(player);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * Structures.
+/**
+ * @brief Is it only one character? A type of the components of structures, as the four next ones
+ *
+ * @param str Text to test
+ * @return 1 or 0
  */
-
 int istype_char(char *str)
 {
     if (*str && utf8_size(str) == strlen(str))
@@ -584,6 +605,12 @@ int istype_char(char *str)
     }
 }
 
+/**
+ * @brief Is it the number of an object that exists, `#123`?
+ *
+ * @param str Text to test
+ * @return 1 or 0
+ */
 int istype_dbref(char *str)
 {
     dbref it;
@@ -602,16 +629,34 @@ int istype_dbref(char *str)
     return 0;
 }
 
+/**
+ * @brief Is it a whole number?
+ *
+ * @param str Text to test
+ * @return 1 or 0
+ */
 int istype_int(char *str)
 {
     return (is_integer(str));
 }
 
+/**
+ * @brief Is it a number?
+ *
+ * @param str Text to test
+ * @return 1 or 0
+ */
 int istype_float(char *str)
 {
     return (is_number(str));
 }
 
+/**
+ * @brief Is it a text without spaces?
+ *
+ * @param str Text to test
+ * @return 1 or 0
+ */
 int istype_string(char *str)
 {
     char *p;

@@ -103,10 +103,14 @@ static bool has_proxy = false;
 static int sounds = -1;		  /*!< Directory of the sounds, or -1 */
 static struct in6_addr proxy; /*!< Web server that gives the address of its clients */
 
-/* ---------------------------------------------------------------------------
- * Frames
+/**
+ * @brief Send a WebSocket frame
+ *
+ * @param c     Client
+ * @param first First byte: its type, and FRAME_END
+ * @param data  Content
+ * @param size  Its length
  */
-
 static void send_frame(CLIENT *c, int first, const char *data, size_t size)
 {
 	unsigned char header[10] = {(unsigned char)first};
@@ -131,6 +135,12 @@ static void send_frame(CLIENT *c, int first, const char *data, size_t size)
 	send_client(c, data, size);
 }
 
+/**
+ * @brief Tell the client that the connection ends, once
+ *
+ * @param c      Client
+ * @param reason CLOSE_*, or CLOSE_NOTHING for none
+ */
 static void send_close(CLIENT *c, int reason)
 {
 	const char data[2] = {(char)(reason >> 8), (char)(reason & 0xFF)};
@@ -151,6 +161,7 @@ static void end_with(CLIENT *c, int reason)
 	end_client(c);
 }
 
+/** @brief Free the message that the client is sending */
 static void forget_text(STATE *s)
 {
 	free(s->text);
@@ -327,6 +338,14 @@ static int use_frame(CLIENT *c, STATE *s)
 	}
 }
 
+/**
+ * @brief Read the WebSocket frames that came. One can come in several parts
+ *
+ * @param c    Client
+ * @param s    Its state
+ * @param data Bytes
+ * @param size How many
+ */
 static void read_frames(CLIENT *c, STATE *s, const char *data, size_t size)
 {
 	int reason = 0;
@@ -765,10 +784,10 @@ static size_t read_request(CLIENT *c, STATE *s, const char *data, size_t size)
 	return used;
 }
 
-/* ---------------------------------------------------------------------------
- * Functions called by connection.c
+/**
+ * @brief Ask the game for the settings of the API. The functions from here to the end are those of the protocol,
+ * called by connection.c
  */
-
 static void api_start(void)
 {
 	control_ask(VALUE_ENCRYPTED);
@@ -776,6 +795,13 @@ static void api_start(void)
 	control_ask(VALUE_SOUNDS);
 }
 
+/**
+ * @brief Read a setting that the game sent
+ *
+ * @param name  Name
+ * @param value Value, or NULL if there is none
+ * @return true once everything needed is known
+ */
 static bool api_value(const char *name, const char *value)
 {
 	if (!strcmp(name, VALUE_ENCRYPTED) && !encryption_known)
@@ -815,11 +841,17 @@ static bool api_value(const char *name, const char *value)
 	return encryption_known && proxy_known && (!encrypted || certificate_seen);
 }
 
+/**
+ * @brief A client is connected: start its encryption
+ *
+ * @return false after an error
+ */
 static bool api_opened(CLIENT *c)
 {
 	return !encrypted || tls_opened(c);
 }
 
+/** @brief Read what the client sent: first an HTTP request, then WebSocket frames */
 static void api_input(CLIENT *c, const char *data, size_t size)
 {
 	STATE *s = (STATE *)c->state;
@@ -878,6 +910,11 @@ static bool plain_exchange(CLIENT *c)
 	return true;
 }
 
+/**
+ * @brief Read from the client, and write to it
+ *
+ * @return false if the connection is closed
+ */
 static bool api_exchange(CLIENT *c)
 {
 	return (encrypted ? tls_exchange(c) : plain_exchange(c)) && read_sound(c, (STATE *)c->state);
@@ -899,6 +936,7 @@ static void api_text(CLIENT *c, const char *text)
 	}
 }
 
+/** @brief Message of the game for the terminal of the client: the API has none, so nothing is done */
 static void api_message(CLIENT *c, char type, const char *content)
 {
 	(void)c;
@@ -906,6 +944,13 @@ static void api_message(CLIENT *c, char type, const char *content)
 	(void)content;
 }
 
+/**
+ * @brief Say goodbye to the client before its connection closes
+ *
+ * @param c   Client
+ * @param now Do not wait anymore
+ * @return true once the connection can be closed
+ */
 static bool api_finish(CLIENT *c, bool now)
 {
 	STATE *s = (STATE *)c->state;
@@ -920,6 +965,7 @@ static bool api_finish(CLIENT *c, bool now)
 	return !encrypted || tls_finish(c, now);
 }
 
+/** @brief Free what the API kept for a client */
 static void api_closed(CLIENT *c)
 {
 	STATE *s = (STATE *)c->state;

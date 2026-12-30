@@ -27,6 +27,18 @@ static void show_a_desc(dbref player, dbref loc, const char *msg);
 /* ColorState constants used by view_atr */
 static const ColorState color_hilite = {.highlight = ColorStatusSet};
 
+/**
+ * @brief Show an attribute
+ *
+ * @param player     Who looks
+ * @param thing      Object
+ * @param ap         Attribute
+ * @param raw_text   Its text, as it is in the database
+ * @param aowner     Its owner
+ * @param aflags     Its flags
+ * @param skip_tag   Do not show its name
+ * @param is_special Format, for \@decompile and `examine/pretty`
+ */
 void view_atr(dbref player, dbref thing, ATTR *ap, char *raw_text, dbref aowner, int aflags, int skip_tag, int is_special)
 {
 	char *text = NULL, *buf = NULL, *bp = NULL, *bb_p = NULL;
@@ -396,6 +408,16 @@ void view_atr(dbref player, dbref thing, ATTR *ap, char *raw_text, dbref aowner,
 	XFREE(flag_buf);
 }
 
+/**
+ * @brief Show the attributes that an object has itself
+ *
+ * @param player        Who looks
+ * @param thing         Object that has the attributes
+ * @param othing        Object that is looked at: the same, or one of its children
+ * @param check_exclude Leave out those that a child already has, or does not inherit
+ * @param hash_insert   Remember them, for the next parent
+ * @param is_special    Format, as for view_atr()
+ */
 static void look_atrs1(dbref player, dbref thing, dbref othing, int check_exclude, int hash_insert, int is_special)
 {
 	dbref aowner = NOTHING;
@@ -460,6 +482,14 @@ static void look_atrs1(dbref player, dbref thing, dbref othing, int check_exclud
 	XFREE(cattr);
 }
 
+/**
+ * @brief Show the attributes of an object
+ *
+ * @param player        Who looks
+ * @param thing         Object
+ * @param check_parents Also show those of its parents
+ * @param is_special    Format, as for view_atr()
+ */
 void look_atrs(dbref player, dbref thing, int check_parents, int is_special)
 {
 	dbref parent = NOTHING;
@@ -488,6 +518,13 @@ void look_atrs(dbref player, dbref thing, int check_parents, int is_special)
 	}
 }
 
+/**
+ * @brief Show an object that is not a place: its name, its description, and its visible attributes
+ *
+ * @param player     Who looks
+ * @param thing      Object
+ * @param obey_terse Leave out the description if the player is TERSE
+ */
 static void look_simple(dbref player, dbref thing, int obey_terse)
 {
 	char *buff = NULL;
@@ -532,6 +569,13 @@ static void look_simple(dbref player, dbref thing, int obey_terse)
 	}
 }
 
+/**
+ * @brief Show the description of an object, and do what goes with it
+ *
+ * @param player Who looks
+ * @param loc    Object
+ * @param msg    Text when there is no description, or NULL
+ */
 static void show_a_desc(dbref player, dbref loc, const char *msg)
 {
 	char *got2 = NULL;
@@ -587,6 +631,13 @@ static void show_a_desc(dbref player, dbref loc, const char *msg)
 	}
 }
 
+/**
+ * @brief Show the description of an object, in the form that suits the player
+ *
+ * @param player Who looks
+ * @param loc    Object
+ * @param key    LK_*
+ */
 void show_desc(dbref player, dbref loc, int key)
 {
 	char *got = NULL;
@@ -653,6 +704,13 @@ void show_desc(dbref player, dbref loc, int key)
 	}
 }
 
+/**
+ * @brief Show a place: its name, its description, its exits and its contents
+ *
+ * @param player Who looks
+ * @param loc    Place
+ * @param key    LK_*
+ */
 void look_in(dbref player, dbref loc, int key)
 {
 	int pattr = 0, oattr = 0, aattr = 0, is_terse = 0, showkey = 0;
@@ -784,6 +842,14 @@ void look_in(dbref player, dbref loc, int key)
 	}
 }
 
+/**
+ * @brief Look at the place where the player is, or outside of it
+ *
+ * @param player   Who looks
+ * @param thing    Place
+ * @param key      LOOK_*
+ * @param look_key LK_*
+ */
 static void look_here(dbref player, dbref thing, int key, int look_key)
 {
 	if (!Good_obj(thing))
@@ -809,6 +875,14 @@ static void look_here(dbref player, dbref thing, int key, int look_key)
 	look_in(player, thing, look_key);
 }
 
+/**
+ * @brief The command `look`
+ *
+ * @param player Who looks
+ * @param cause  Object that started everything
+ * @param key    LOOK_*
+ * @param name   Object, or nothing for the place
+ */
 void do_look(dbref player, dbref cause, int key, char *name)
 {
 	dbref thing = NOTHING, loc = NOTHING, look_key = 0;

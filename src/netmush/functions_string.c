@@ -725,11 +725,7 @@ void fun_translate(char *buff, char **bufc, dbref player, dbref caller, dbref ca
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * String concatenation.
- */
-
+/** @brief cat(\<text>[,...]): the texts with a space between them */
 void fun_cat(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	int i;
@@ -742,6 +738,7 @@ void fun_cat(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 	}
 }
 
+/** @brief strcat(\<text>[,...]): the texts one after the other */
 void fun_strcat(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	int i;
@@ -753,6 +750,7 @@ void fun_strcat(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	}
 }
 
+/** @brief join(\<separator>,\<text>[,...]): the texts that are not empty, with a separator between them */
 void fun_join(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	Delim osep;
@@ -785,16 +783,13 @@ void fun_join(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * Misc functions.
- */
-
+/** @brief strlen(\<text>): number of characters, without the colors */
 void fun_strlen(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	XSAFELTOS(buff, bufc, ansi_strip_ansi_len(fargs[0]), LBUF_SIZE);
 }
 
+/** @brief delete(\<text>,\<first>,\<count>): the text without some of its characters */
 void fun_delete(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	ColorState *states = NULL;
@@ -841,11 +836,7 @@ void fun_delete(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * Misc PennMUSH-derived functions.
- */
-
+/** @brief lit(\<text>): the text, not evaluated */
 void fun_lit(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	/*
@@ -854,6 +845,7 @@ void fun_lit(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 	XSAFELBSTR(fargs[0], buff, bufc);
 }
 
+/** @brief art(\<word>): the article of an English word, `a` or `an` */
 void fun_art(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	/*
@@ -886,6 +878,7 @@ void fun_art(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 	}
 }
 
+/** @brief alphamax(\<text>[,...]): the last text in alphabetical order */
 void fun_alphamax(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *amax;
@@ -910,6 +903,7 @@ void fun_alphamax(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	XSAFELBSTR(amax, buff, bufc);
 }
 
+/** @brief alphamin(\<text>[,...]): the first text in alphabetical order */
 void fun_alphamin(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *amin;
@@ -934,6 +928,7 @@ void fun_alphamin(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	XSAFELBSTR(amin, buff, bufc);
 }
 
+/** @brief valid(\<type>,\<text>): can this text be the name of an object, an attribute, a player...? */
 void fun_valid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	/*
@@ -962,6 +957,7 @@ void fun_valid(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	}
 }
 
+/** @brief beep(): the character that makes a terminal ring */
 void fun_beep(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	XSAFELBCHR(BEEP_CHAR, buff, bufc);

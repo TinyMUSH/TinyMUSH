@@ -36,6 +36,7 @@
 CONFDATA mushconf;
 STATEDATA mushstate;
 
+/** @brief Give its default value to each parameter, and its first value to the state of the server */
 void cf_init(void)
 {
 	mushstate.modules_list = NULL;
@@ -402,6 +403,15 @@ void cf_init(void)
 	mushstate.rdata = NULL;
 }
 
+/**
+ * @brief Write an error of the configuration in the log, or show it to the player who caused it
+ *
+ * @param player    Who changes the configuration
+ * @param primary   First code of the line of the log
+ * @param secondary Second code
+ * @param cmd       Name of the parameter
+ * @param format    As printf()
+ */
 void cf_log(dbref player, const char *primary, const char *secondary, char *cmd, const char *format, ...)
 {
 	char *prefixed_format = XASPRINTF("prefixed_format", "%s: %s", cmd, format);
@@ -421,6 +431,15 @@ void cf_log(dbref player, const char *primary, const char *secondary, char *cmd,
 	XFREE(prefixed_format);
 }
 
+/**
+ * @brief Result of a parameter that takes several words
+ *
+ * @param player  Who changes it
+ * @param cmd     Name of the parameter
+ * @param success How many words were accepted
+ * @param failure How many were refused
+ * @return CF_Success, CF_Partial, or CF_Failure when nothing was accepted
+ */
 static CF_Result _cf_status_from_succfail(dbref player, char *cmd, int success, int failure)
 {
 	if (success > 0)
@@ -436,6 +455,7 @@ static CF_Result _cf_status_from_succfail(dbref player, char *cmd, int success, 
 	return CF_Failure;
 }
 
+/** @brief Parameter that nobody can change */
 CF_Result cf_const(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	(void)vp;
@@ -446,6 +466,11 @@ CF_Result cf_const(int *vp, char *str, long extra, dbref player, char *cmd)
 	return CF_Failure;
 }
 
+/**
+ * @brief Parameter that is a number
+ *
+ * @param extra Largest value, or 0 for no limit
+ */
 CF_Result cf_int(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	char *endptr = NULL;
@@ -481,6 +506,11 @@ CF_Result cf_int(int *vp, char *str, long extra, dbref player, char *cmd)
 	return CF_Success;
 }
 
+/**
+ * @brief Parameter that divides something: a number, but never 0
+ *
+ * @param extra Largest value, or 0 for no limit
+ */
 CF_Result cf_int_factor(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	char *endptr = NULL;
@@ -522,6 +552,11 @@ CF_Result cf_int_factor(int *vp, char *str, long extra, dbref player, char *cmd)
 	return CF_Success;
 }
 
+/**
+ * @brief Parameter that is an object
+ *
+ * @param extra Object that replaces one that does not exist. With NOTHING, the parameter can also be NOTHING
+ */
 CF_Result cf_dbref(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	char *endptr = NULL;
@@ -572,6 +607,7 @@ CF_Result cf_dbref(int *vp, char *str, long extra, dbref player, char *cmd)
 	return CF_Failure;
 }
 
+/** @brief Parameter that is yes or no */
 CF_Result cf_bool(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	char *start = str;
@@ -609,6 +645,11 @@ CF_Result cf_bool(int *vp, char *str, long extra, dbref player, char *cmd)
 	return CF_Success;
 }
 
+/**
+ * @brief Parameter that is a word of a list
+ *
+ * @param extra NAMETAB with the words and their values
+ */
 CF_Result cf_option(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	NAMETAB *options = (NAMETAB *)extra;
@@ -652,6 +693,11 @@ CF_Result cf_option(int *vp, char *str, long extra, dbref player, char *cmd)
 	return CF_Success;
 }
 
+/**
+ * @brief Parameter that is a text
+ *
+ * @param extra Size of the buffer: the longest text and its end
+ */
 CF_Result cf_string(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	char *start = str;
@@ -696,6 +742,11 @@ CF_Result cf_string(int *vp, char *str, long extra, dbref player, char *cmd)
 	return retval;
 }
 
+/**
+ * @brief Parameter that sets or clears flags, by name: `name` or `!name`
+ *
+ * @param extra NAMETAB with the names
+ */
 CF_Result cf_modify_bits(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	NAMETAB *ntab = (NAMETAB *)extra;
@@ -752,6 +803,15 @@ CF_Result cf_modify_bits(int *vp, char *str, long extra, dbref player, char *cmd
 	return _cf_status_from_succfail(player, cmd, success, failure);
 }
 
+/**
+ * @brief Add or remove a function of a module that decides on a permission
+ *
+ * @param fn_name Name of the function
+ * @param fn_ptr  Function
+ * @param xfuncs  List to change
+ * @param negate  true to remove it
+ * @return true if the list changed
+ */
 static bool _cf_modify_xfuncs(char *fn_name, int (*fn_ptr)(dbref), EXTFUNCS **xfuncs, bool negate)
 {
 	NAMEDFUNC *np = NULL, **tp = NULL;
@@ -836,6 +896,16 @@ static bool _cf_modify_xfuncs(char *fn_name, int (*fn_ptr)(dbref), EXTFUNCS **xf
 	return true;
 }
 
+/**
+ * @brief Read permissions: names of a table, or functions of the modules
+ *
+ * @param perms  Permissions to change
+ * @param xperms Functions of the modules to change
+ * @param str    Names, with `!` before those to remove
+ * @param ntab   Table of the names
+ * @param player Who changes them
+ * @param cmd    Name of the parameter
+ */
 CF_Result cf_parse_ext_access(int *perms, EXTFUNCS **xperms, char *str, NAMETAB *ntab, dbref player, char *cmd)
 {
 	char *sp = NULL, *tokst = NULL, *cp = NULL, *ostr = NULL, *s = NULL;
@@ -943,6 +1013,7 @@ CF_Result cf_parse_ext_access(int *perms, EXTFUNCS **xperms, char *str, NAMETAB 
 	return _cf_status_from_succfail(player, cmd, success, failure);
 }
 
+/** @brief Parameter that is a set of flags of objects */
 CF_Result cf_set_flags(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	char *sp = NULL, *tokst = NULL;
@@ -1004,6 +1075,11 @@ CF_Result cf_set_flags(int *vp, char *str, long extra, dbref player, char *cmd)
 	return CF_Failure;
 }
 
+/**
+ * @brief Parameters `bad_name` and `good_name`: add a forbidden name of player, or remove it
+ *
+ * @param extra 0 to add the name, 1 to remove it
+ */
 CF_Result cf_badname(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	char *start = str;

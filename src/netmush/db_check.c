@@ -26,11 +26,16 @@
 
 static int check_type;
 
-/* ---------------------------------------------------------------------------
- * Log_pointer_err, Log_header_err, Log_simple_damage: Write errors to the
- * log file.
+/**
+ * @brief Write in the log that a list of objects is damaged
+ *
+ * @param prior   Object before in the list, or NOTHING
+ * @param obj     Object with the list
+ * @param loc     Its place, or NOTHING
+ * @param ref     Object that should not be there
+ * @param reftype What this object is
+ * @param errtype What is wrong
  */
-
 static void Log_pointer_err(dbref prior, dbref obj, dbref loc, dbref ref, const char *reftype, const char *errtype)
 {
 	const char *obj_type, *ref_type;
@@ -57,6 +62,16 @@ static void Log_pointer_err(dbref prior, dbref obj, dbref loc, dbref ref, const 
 	XFREE(ref_name);
 }
 
+/**
+ * @brief Write in the log that a field of an object is wrong
+ *
+ * @param obj       Object
+ * @param loc       Its place, or NOTHING
+ * @param val       Value of the field
+ * @param is_object Is this value an object?
+ * @param valtype   Name of the field
+ * @param errtype   What is wrong
+ */
 void Log_header_err(dbref obj, dbref loc, dbref val, int is_object, const char *valtype, const char *errtype)
 {
 	const char *obj_type, *val_type;
@@ -104,6 +119,13 @@ void Log_header_err(dbref obj, dbref loc, dbref val, int is_object, const char *
 	XFREE(obj_name);
 }
 
+/**
+ * @brief Write in the log that something is wrong with an object
+ *
+ * @param obj     Object
+ * @param loc     Its place, or NOTHING
+ * @param errtype What is wrong
+ */
 void Log_simple_err(dbref obj, dbref loc, const char *errtype)
 {
 	const char *obj_type;
@@ -126,10 +148,13 @@ void Log_simple_err(dbref obj, dbref loc, const char *errtype)
 	XFREE(obj_name);
 }
 
-/* ---------------------------------------------------------------------------
- * check_dead_refs: Look for references to GOING or illegal objects.
+/**
+ * @brief Check the money of an object
+ *
+ * @param thing Object
+ * @param limit Most that it should have
+ * @param qual  Name of the field, for the log
  */
-
 static void check_pennies(dbref thing, int limit, const char *qual)
 {
 	int j;
@@ -163,6 +188,7 @@ static void check_pennies(dbref thing, int limit, const char *qual)
 	}
 }
 
+/** @brief Look for the parents, zones, owners and lists that point to an object that is destroyed or does not exist */
 static void check_dead_refs(void)
 {
 	dbref targ, owner, i, j;
@@ -603,22 +629,14 @@ static bool is_going_place(dbref place)
 	return Good_obj(place) && !isExit(place) && Going(place);
 }
 
-/* ---------------------------------------------------------------------------
- * check_loc_exits, check_exit_chains: Validate the exits chains
- * of objects and attempt to correct problems.  The following errors are
- * found and corrected:
- *      Location not in database                        - skip it.
- *      Location GOING                                  - skip it.
- *      Location not a PLAYER, ROOM, or THING           - skip it.
- *      Location already visited                        - skip it.
- *      Exit/next pointer not in database               - NULL it.
- *      Member is not an EXIT                           - terminate chain.
- *      Member is GOING                                 - destroy exit.
- *      Member already checked (is in another list)     - terminate chain.
- *      Member in another chain (recursive check)       - terminate chain.
- *      Location of member is not specified location    - reset it.
+/**
+ * @brief Check the exits of an object, and repair their list
+ *
+ * It removes from the list what is not an exit, is not in the database, is being destroyed, or already is in another
+ * list. It corrects an exit that gives another place as its own.
+ *
+ * @param loc Object. One already marked was checked
  */
-
 static void check_loc_exits(dbref loc)
 {
 	dbref exit, back, temp, exitloc, dest;
@@ -823,6 +841,7 @@ static void check_loc_exits(dbref loc)
 	return;
 }
 
+/** @brief Check the exits of all the objects, then look for the exits that are in no list */
 static void check_exit_chains(void)
 {
 	for (dbref i = 0; i < ((mushstate.db_top + 7) >> 3); i++)
@@ -890,6 +909,13 @@ static bool is_in_contents(dbref place, dbref obj)
 	return false;
 }
 
+/**
+ * @brief Decide what to do with an object of a list of contents that says that it is elsewhere
+ *
+ * @param obj  Object. It becomes NOTHING if the list must stop there
+ * @param back Object before it in the list
+ * @param loc  Place whose contents are checked
+ */
 static void check_misplaced_obj(dbref *obj, dbref back, dbref loc)
 {
 	dbref claimed_loc;
@@ -938,6 +964,11 @@ static void check_misplaced_obj(dbref *obj, dbref back, dbref loc)
 	return;
 }
 
+/**
+ * @brief Check the contents of an object, and repair their list
+ *
+ * @param loc Object
+ */
 static void check_loc_contents(dbref loc)
 {
 	dbref obj, back, temp;
@@ -1094,6 +1125,7 @@ static void check_loc_contents(dbref loc)
 	return;
 }
 
+/** @brief Check the contents of all the objects, then look for the objects that are in no list */
 static void check_contents_chains(void)
 {
 	for (dbref i = 0; i < ((mushstate.db_top + 7) >> 3); i++)

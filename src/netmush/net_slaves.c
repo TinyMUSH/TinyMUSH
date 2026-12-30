@@ -334,6 +334,13 @@ static void slave_output(DESC *d, const char *data, size_t len)
 	}
 }
 
+/**
+ * @brief Send a message to the slave of a player, in the middle of their text
+ *
+ * @param d       Connection
+ * @param type    MESSAGE_*
+ * @param content Rest of the message
+ */
 static void send_message(DESC *d, char type, const char *content)
 {
 	char message[SBUF_SIZE];
@@ -341,17 +348,20 @@ static void send_message(DESC *d, char type, const char *content)
 	queue_raw(d, message, XSNPRINTF(message, sizeof(message), "%c%c%s\n", 0, type, content));
 }
 
+/** @brief Send a prompt: a text without the end of a line */
 static void slave_prompt(DESC *d, const char *text)
 {
 	queue_write(d, text, (int)strlen(text));
 	send_message(d, MESSAGE_PROMPT, "");
 }
 
+/** @brief Ask the slave to hide what the player types, for a password, or to show it again */
 static void slave_hide(DESC *d, bool hidden)
 {
 	send_message(d, MESSAGE_HIDE, hidden ? "1" : "0");
 }
 
+/** @brief Tell the slave if the login was accepted */
 static void slave_login(DESC *d, bool accepted)
 {
 	send_message(d, MESSAGE_LOGIN, accepted ? "1" : "0");
@@ -378,6 +388,7 @@ static const char *slave_charset(DESC *d, const char *name)
 	return (d->flags & DS_LATIN1) ? "Latin-1" : (d->flags & DS_ASCII) ? "ASCII" : "UTF-8";
 }
 
+/** @brief Forget what net_slaves.c keeps for a connection */
 static void slave_closed(DESC *d, int reason __attribute__((unused)))
 {
 	SLAVE_SESSION *session = (SLAVE_SESSION *)d->session_data;
@@ -560,6 +571,12 @@ static void slave_stopped(SLAVE_PROCESS *p)
 	}
 }
 
+/**
+ * @brief Send a message on the control connection of a slave. A slave that cannot get it is taken as stopped
+ *
+ * @param p       Slave
+ * @param message Message
+ */
 static void send_control(SLAVE_PROCESS *p, const char message[CONTROL_SIZE])
 {
 	if (write(p->control, message, CONTROL_SIZE) != CONTROL_SIZE)
@@ -647,6 +664,7 @@ static void save_ssh_key(const char *name __attribute__((unused)), const char *k
 	XFREE(path);
 }
 
+/** @brief Identify the files of the TLS certificate, to know when they are replaced */
 static CERTIFICATE_FILES certificate_files(void)
 {
 	const char *names[] = {mushconf.tls_certificate, mushconf.tls_key};
@@ -1627,37 +1645,43 @@ static int slave_work(const SLAVE_PROCESS *p)
 	return count;
 }
 
-/* What slaves() can tell. To add something, add a function and a line */
+/** @brief Write the state of a slave. What slaves() can tell: to add something, add a function and a line */
 static void write_state(const SLAVE_PROCESS *p, char *buff, char **bufc)
 {
 	XSAFELBSTR(slave_state(p), buff, bufc);
 }
 
+/** @brief Write the process number of a slave, 0 if it is stopped */
 static void write_pid(const SLAVE_PROCESS *p, char *buff, char **bufc)
 {
 	XSAFELTOS(buff, bufc, (p->control >= 0) ? p->pid : 0, LBUF_SIZE);
 }
 
+/** @brief Write when a slave started, 0 if it is stopped */
 static void write_started(const SLAVE_PROCESS *p, char *buff, char **bufc)
 {
 	XSAFELTOS(buff, bufc, (p->control >= 0) ? (long)p->started : 0, LBUF_SIZE);
 }
 
+/** @brief Write how many times a slave stopped */
 static void write_stops(const SLAVE_PROCESS *p, char *buff, char **bufc)
 {
 	XSAFELTOS(buff, bufc, p->stops, LBUF_SIZE);
 }
 
+/** @brief Write how much work a slave has: players or requests */
 static void write_work(const SLAVE_PROCESS *p, char *buff, char **bufc)
 {
 	XSAFELTOS(buff, bufc, slave_work(p), LBUF_SIZE);
 }
 
+/** @brief Write how many times a slave was replaced because it did not answer */
 static void write_hangs(const SLAVE_PROCESS *p, char *buff, char **bufc)
 {
 	XSAFELTOS(buff, bufc, p->hangs, LBUF_SIZE);
 }
 
+/** @brief Write the time that a slave took for its last answer, -1 if it is stopped */
 static void write_delay(const SLAVE_PROCESS *p, char *buff, char **bufc)
 {
 	XSAFELTOS(buff, bufc, (p->control >= 0) ? p->delay : -1, LBUF_SIZE);
