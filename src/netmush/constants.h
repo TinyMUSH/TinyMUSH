@@ -1257,6 +1257,7 @@
 #define CONTENTS_THINGS 0x02  /*!< lthings, nthings: only the things */
 #define CONTENTS_COUNT 0x04   /*!< nplayers, nthings, ncon: only return how many */
 #define DURATION_NAMES 0x01   /*!< writetime: with the names of the units */
+#define TIMECALC_DATE 0x01  /*!< timecalc: a date as time(), and not seconds */
 #define LOCFN_WHERE 0x01     /*!< loc: where() vs. loc() */
 #define NAMEFN_FULLNAME 0x01 /*!< name: fullname() vs. name() */
 #define CHECK_PARENTS 0x01   /*!< hasattrp: recurse up the parent chain */

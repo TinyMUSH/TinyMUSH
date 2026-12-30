@@ -853,3 +853,76 @@ void fun_stddev(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 
     fval(buff, bufc, (nfargs < 2) ? 0.0 : sqrtl(squares / (nfargs - 1)), FPTS_DIG);
 }
+
+/**
+ * @brief fraction(<number>[, <whole>]): the simplest fraction that is this number, or very near
+ *
+ * It is a continued fraction, which stops at a ten-billionth of the number.
+ */
+void fun_fraction(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    long double before = 1, denominator_before = 0, denominator = 1, whole = 0;
+
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 2, buff, bufc))
+    {
+        return;
+    }
+
+    if (!is_number(fargs[0]))
+    {
+        XSAFELBSTR("#-1 ARGUMENT MUST BE NUMBER", buff, bufc);
+        return;
+    }
+
+    const long double value = strtold(fargs[0], NULL);
+    long double number = fabsl(value), numerator = 0, rest = 0;
+
+    /* Too large to have a fraction, or not a number */
+    if (!(number < 1e15L))
+    {
+        fval(buff, bufc, value, 0);
+        return;
+    }
+
+    if (nfargs > 1 && xlate(fargs[1]))
+    {
+        whole = floorl(number);
+        number -= whole;
+    }
+
+    numerator = floorl(number);
+    rest = number - numerator;
+
+    for (int i = 0; i < 64 && fabsl(number - numerator / denominator) > 1e-10L && rest > 0; i++)
+    {
+        const long double inverse = 1 / rest, part = floorl(inverse), numerator_next = part * numerator + before, denominator_next = part * denominator + denominator_before;
+
+        before = numerator;
+        denominator_before = denominator;
+        numerator = numerator_next;
+        denominator = denominator_next;
+        rest = inverse - part;
+    }
+
+    /* A rest such as 0.99999999999 is one more */
+    if (denominator == 1)
+    {
+        whole += numerator;
+        numerator = 0;
+    }
+
+    if (value < 0 && (whole > 0 || numerator > 0))
+    {
+        XSAFELBCHR('-', buff, bufc);
+    }
+
+    if (whole > 0 || numerator == 0)
+    {
+        XSAFESPRINTF(buff, bufc, "%.0Lf%s", whole, (numerator > 0) ? " " : "");
+    }
+
+    if (numerator > 0)
+    {
+        XSAFESPRINTF(buff, bufc, "%.0Lf/%.0Lf", numerator, denominator);
+    }
+}

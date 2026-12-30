@@ -21,6 +21,8 @@
 #include <stdbool.h>
 #include <ctype.h>
 #include <string.h>
+#include <limits.h>
+#include <math.h>
 #include <sys/time.h>
 
 static MONTHDAYS mdtab[] = {
@@ -1026,4 +1028,418 @@ void handle_duration(char *buff, char **bufc, dbref player, dbref caller, dbref 
 
 		first = false;
 	}
+}
+
+/** @brief timestring(<seconds>[, <pad>]): a duration in days, hours, minutes and seconds, in columns */
+void fun_timestring(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 2, buff, bufc))
+	{
+		return;
+	}
+
+	const long long wanted = is_integer(fargs[0]) ? strtoll(fargs[0], NULL, 10) : -1;
+	const long pad = (nfargs > 1) ? strtol(fargs[1], NULL, 10) : 0;
+
+	(void)player;
+	(void)caller;
+	(void)cause;
+	(void)cargs;
+	(void)ncargs;
+
+	if (wanted < 0)
+	{
+		XSAFELBSTR("#-1 ARGUMENT MUST BE POSITIVE INTEGER", buff, bufc);
+		return;
+	}
+
+	const long long days = wanted / 86400;
+	const int hours = (int)(wanted / 3600 % 24), minutes = (int)(wanted / 60 % 60), seconds = (int)(wanted % 60);
+
+	if (pad == 2)
+	{
+		XSAFESPRINTF(buff, bufc, "%02lldd %02dh %02dm %02ds", days, hours, minutes, seconds);
+	}
+	else if (pad || days)
+	{
+		XSAFESPRINTF(buff, bufc, "%lldd %2dh %2dm %2ds", days, hours, minutes, seconds);
+	}
+	else if (hours)
+	{
+		XSAFESPRINTF(buff, bufc, "%2dh %2dm %2ds", hours, minutes, seconds);
+	}
+	else if (minutes)
+	{
+		XSAFESPRINTF(buff, bufc, "%2dm %2ds", minutes, seconds);
+	}
+	else
+	{
+		XSAFESPRINTF(buff, bufc, "%2ds", seconds);
+	}
+}
+
+/** @brief stringsecs(<duration>): the seconds of a duration such as 1d 2h 5m 10s */
+void fun_stringsecs(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	static const char letters[] = "ywdhms";
+	static const long long seconds[] = {31536000, 604800, 86400, 3600, 60, 1};
+	const char *text = fargs[0] + strspn(fargs[0], " ");
+	long long total = 0;
+	bool good = *text;
+
+	(void)player;
+	(void)caller;
+	(void)cause;
+	(void)nfargs;
+	(void)cargs;
+	(void)ncargs;
+
+	while (good && *text)
+	{
+		char *end = NULL;
+		const long long number = isdigit((unsigned char)*text) ? strtoll(text, &end, 10) : -1;
+
+		/* strtoll() gives its largest number when there are too many digits */
+		if (number < 0 || number == LLONG_MAX)
+		{
+			good = false;
+			break;
+		}
+
+		/* The M of exptime() is a month: it has no fixed duration. A number alone is in seconds */
+		const char *letter = (*end && *end != ' ') ? strchr(letters, (*end == 'M') ? '?' : tolower((unsigned char)*end)) : letters + 5;
+		long long part = 0;
+
+		good = letter && !__builtin_mul_overflow(number, seconds[letter ? letter - letters : 0], &part) && !__builtin_add_overflow(total, part, &total);
+		text = end + (*end && *end != ' ');
+		text += strspn(text, " ");
+	}
+
+	if (good)
+	{
+		XSAFESPRINTF(buff, bufc, "%lld", total);
+	}
+	else
+	{
+		XSAFELBSTR("#-1 INVALID TIMESTRING", buff, bufc);
+	}
+}
+
+#define DAY_MS 86400000LL
+#define EPOCH_JULIAN 2440587.5 /*!< January 1, 1970 in Julian days */
+
+/** @brief A date of timecalc(). The month can go out of 1 to 12, and the day out of the month: civil_to_ms() accepts them */
+typedef struct
+{
+	long long year;
+	long long month;
+	long long day;
+	long long ms; /*!< In the day */
+} CIVIL;
+
+/** @brief Divide, and round down also when the number is negative */
+static long long divide_down(long long number, long long by)
+{
+	return number / by - (number % by < 0);
+}
+
+/** @brief Milliseconds since January 1, 1970, in the Gregorian calendar */
+static long long civil_to_ms(CIVIL civil)
+{
+	/* The year starts in March, so that a leap day is at its end */
+	const long long months = civil.year * 12 + civil.month - 3, year = divide_down(months, 12), month = months - year * 12;
+	const long long days = year * 365 + divide_down(year, 4) - divide_down(year, 100) + divide_down(year, 400) + (153 * month + 2) / 5 + civil.day - 1;
+
+	/* 719468 days from March 1 of the year 0 */
+	return (days - 719468) * DAY_MS + civil.ms;
+}
+
+/** @brief The opposite of civil_to_ms() */
+static CIVIL ms_to_civil(long long ms)
+{
+	const long long days = divide_down(ms, DAY_MS), shifted = days + 719468, era = divide_down(shifted, 146097), day = shifted - era * 146097;
+	const long long year = (day - day / 1460 + day / 36524 - day / 146096) / 365, rest = day - (365 * year + year / 4 - year / 100), month = (5 * rest + 2) / 153;
+
+	return (CIVIL){year + era * 400 + (month >= 10), (month < 10) ? month + 3 : month - 9, rest - (153 * month + 2) / 5 + 1, ms - days * DAY_MS};
+}
+
+/** @brief Read exactly some digits, and the separator before them if there is one */
+static bool read_digits(const char **text, char separator, int count, long long *value)
+{
+	const char *at = *text;
+
+	if (separator && *at++ != separator)
+	{
+		return false;
+	}
+
+	*value = 0;
+
+	for (int i = 0; i < count; i++, at++)
+	{
+		if (!isdigit((unsigned char)*at))
+		{
+			return false;
+		}
+
+		*value = *value * 10 + *at - '0';
+	}
+
+	*text = at;
+	return true;
+}
+
+/** @brief Read HH:MM, HH:MM:SS or HH:MM:SS.SSS until the end of the text */
+static bool read_clock(const char *text, long long *ms)
+{
+	long long hours = 0, minutes = 0, seconds = 0;
+	double fraction = 0;
+
+	if (!read_digits(&text, 0, 2, &hours) || !read_digits(&text, ':', 2, &minutes) || hours > 24 || minutes > 59)
+	{
+		return false;
+	}
+
+	if (*text == ':')
+	{
+		if (!read_digits(&text, ':', 2, &seconds) || seconds > 59)
+		{
+			return false;
+		}
+
+		if (*text == '.' && isdigit((unsigned char)text[1]))
+		{
+			const size_t digits = strspn(text + 1, "0123456789");
+
+			fraction = strtod(text, NULL);
+			text += digits + 1;
+		}
+	}
+
+	*ms = ((hours * 60 + minutes) * 60 + seconds) * 1000 + (long long)(fraction * 1000 + 0.5);
+	return !text[strspn(text, " ")];
+}
+
+/** @brief Read YYYY-MM-DD, alone or before an hour. The month and the day are not checked */
+static bool read_civil(const char *text, CIVIL *civil)
+{
+	*civil = (CIVIL){0};
+
+	if (!read_digits(&text, 0, 4, &civil->year) || !read_digits(&text, '-', 2, &civil->month) || !read_digits(&text, '-', 2, &civil->day))
+	{
+		return false;
+	}
+
+	const size_t spaces = (*text == 'T') ? 1 : strspn(text, " ");
+
+	return !text[spaces] || (spaces && read_clock(text + spaces, &civil->ms));
+}
+
+/** @brief Apply one modifier of timecalc() to a date. Those of SQLite, that PennMUSH uses */
+static bool modify_time(long long *ms, const char *text)
+{
+	static const struct
+	{
+		const char *name;
+		double most; /*!< Limit of the number: nothing useful is over it */
+		double seconds;
+		int months;
+	} units[] = {{"second", 464269060800.0, 1, 0}, {"minute", 7737817680.0, 60, 0}, {"hour", 128963628.0, 3600, 0}, {"day", 5373485.0, 86400, 0}, {"month", 176546.0, 2592000, 1}, {"year", 14713.0, 31536000, 12}};
+	CIVIL civil = ms_to_civil(*ms), shift = {0};
+	const time_t seconds = (time_t)divide_down(*ms, 1000);
+	struct tm tm;
+
+	if (!strcasecmp(text, "localtime"))
+	{
+		if (!localtime_r(&seconds, &tm))
+		{
+			return false;
+		}
+
+		*ms = civil_to_ms((CIVIL){tm.tm_year + 1900LL, tm.tm_mon + 1, tm.tm_mday, ((tm.tm_hour * 60LL + tm.tm_min) * 60 + tm.tm_sec) * 1000 + civil.ms % 1000});
+		return true;
+	}
+
+	if (!strcasecmp(text, "utc"))
+	{
+		const int clock = (int)(civil.ms / 1000);
+
+		tm = (struct tm){.tm_year = (int)civil.year - 1900, .tm_mon = (int)civil.month - 1, .tm_mday = (int)civil.day, .tm_hour = clock / 3600, .tm_min = clock / 60 % 60, .tm_sec = clock % 60, .tm_isdst = -1};
+		*ms = (long long)mktime(&tm) * 1000 + civil.ms % 1000;
+		return true;
+	}
+
+	if (!strncasecmp(text, "start of ", 9))
+	{
+		const char *what = text + 9;
+		const bool year = !strcasecmp(what, "year"), month = year || !strcasecmp(what, "month");
+
+		civil = (CIVIL){civil.year, year ? 1 : civil.month, month ? 1 : civil.day, 0};
+		*ms = civil_to_ms(civil);
+		return month || !strcasecmp(what, "day");
+	}
+
+	if (!strncasecmp(text, "weekday ", 8))
+	{
+		const char *what = text + 8 + strspn(text + 8, " ");
+		const long long today = ((divide_down(*ms, DAY_MS) + 4) % 7 + 7) % 7;
+
+		if (*what < '0' || *what > '6' || what[1])
+		{
+			return false;
+		}
+
+		*ms += ((*what - '0' - today + 7) % 7) * DAY_MS;
+		return true;
+	}
+
+	const int sign = (*text == '-') ? -1 : 1;
+	const char *number = text + (*text == '+' || *text == '-');
+
+	/* HH:MM, +HH:MM, +YYYY-MM-DD, +YYYY-MM-DD HH:MM */
+	if (read_clock(number, &shift.ms))
+	{
+		*ms += sign * shift.ms;
+		return true;
+	}
+
+	if (number != text && read_civil(number, &shift))
+	{
+		if (shift.month > 11 || shift.day > 30)
+		{
+			return false;
+		}
+
+		civil.year += sign * shift.year;
+		civil.month += sign * shift.month;
+		*ms = civil_to_ms(civil) + sign * (shift.day * DAY_MS + shift.ms);
+		return true;
+	}
+
+	/* 3 days, -1.5 hours */
+	const size_t length = strspn(number, "0123456789.");
+	const char *unit = number + length + strspn(number + length, " ");
+
+	if (!length || !strpbrk(number, "0123456789") || strspn(number + strcspn(number, "."), ".") > 1)
+	{
+		return false;
+	}
+
+	for (size_t i = 0; i < sizeof(units) / sizeof(units[0]); i++)
+	{
+		const size_t name = strlen(units[i].name);
+		double value = sign * strtod(number, NULL);
+
+		if (strncasecmp(unit, units[i].name, name) || (unit[name] && strcasecmp(unit + name, "s")))
+		{
+			continue;
+		}
+
+		if (value > units[i].most || value < -units[i].most)
+		{
+			return false;
+		}
+
+		/* A month or a year is on the calendar. What is after the point is in days */
+		if (units[i].months)
+		{
+			civil.month += (long long)value * units[i].months;
+			*ms = civil_to_ms(civil);
+			value -= (double)(long long)value;
+		}
+
+		*ms += (long long)(value * 1000 * units[i].seconds + ((value < 0) ? -0.5 : 0.5));
+		return true;
+	}
+
+	return false;
+}
+
+/**
+ * @brief timecalc(<date>[, <modifier>...]) and secscalc(): a date after some changes
+ *
+ * PennMUSH gives this work to SQLite. Here it is in a program apart, so these are its rules without it.
+ */
+void handle_timecalc(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	static const char *const days[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+	static const char *const months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+	const long long first = civil_to_ms((CIVIL){0, 1, 1, 0}), last = civil_to_ms((CIVIL){10000, 1, 1, 0});
+	const long long day_zero = -(long long)(EPOCH_JULIAN * (double)DAY_MS); /* The date can be before the year 0 between two modifiers */
+	CIVIL civil = {0};
+	long long ms = 0;
+	int next = 1;
+	bool good = true;
+
+	(void)player;
+	(void)caller;
+	(void)cause;
+	(void)cargs;
+	(void)ncargs;
+
+	if (nfargs < 1)
+	{
+		XSAFELBSTR("#-1 TOO FEW ARGUMENTS", buff, bufc);
+		return;
+	}
+
+	const char *text = fargs[0] + strspn(fargs[0], " ");
+
+	if (!strcasecmp(text, "now"))
+	{
+		ms = (long long)mushstate.now * 1000;
+	}
+	else if (read_clock(text, &ms))
+	{
+		ms += civil_to_ms((CIVIL){2000, 1, 1, 0});
+	}
+	else if (read_civil(text, &civil))
+	{
+		good = civil.month >= 1 && civil.month <= 12 && civil.day >= 1 && civil.day <= 31;
+		ms = civil_to_ms(civil);
+	}
+	else if (*text && is_number((char *)text))
+	{
+		const double number = strtod(text, NULL);
+
+		if (nfargs > 1 && !strcasecmp(fargs[1], "unixepoch"))
+		{
+			next = 2;
+			good = number > -1e11 && number < 1e12;
+			ms = good ? (long long)floor(number * 1000 + 0.5) : 0;
+		}
+		else
+		{
+			good = number >= 0 && number < 5373484.5;
+			ms = good ? (long long)(number * (double)DAY_MS + 0.5) + day_zero : 0;
+		}
+	}
+	else
+	{
+		good = false;
+	}
+
+	for (; good && next < nfargs; next++)
+	{
+		good = ms >= day_zero && ms < last && modify_time(&ms, fargs[next]);
+	}
+
+	if (!good || ms < first || ms >= last)
+	{
+		XSAFELBSTR("#-1 DATE ERROR", buff, bufc);
+		return;
+	}
+
+	if (!Is_Func(TIMECALC_DATE))
+	{
+		XSAFESPRINTF(buff, bufc, "%lld", divide_down(ms, 1000));
+		return;
+	}
+
+	const int day = (int)(((divide_down(ms, DAY_MS) + 4) % 7 + 7) % 7);
+
+	civil = ms_to_civil(ms);
+	const int clock = (int)(civil.ms / 1000);
+
+	XSAFESPRINTF(buff, bufc, "%s %s %2d %02d:%02d:%02d %04d", days[day], months[civil.month - 1], (int)civil.day, clock / 3600, clock / 60 % 60, clock % 60, (int)civil.year);
 }

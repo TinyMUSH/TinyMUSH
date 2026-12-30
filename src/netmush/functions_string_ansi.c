@@ -316,3 +316,149 @@ else
 XSAFELBSTR(fargs[0], buff, bufc);
 }
 }
+
+/** @brief Read a color of colors(): a name, with or without + or < >, or what ansi() accepts */
+static void read_color(ColorState *color, const char *text, bool is_background)
+{
+	const size_t start = strspn(text, "+<"), length = strcspn(text + start, ">");
+
+	for (const ColorEntry *entry = colorDefinitions; length && entry->name; entry++)
+	{
+		if (strlen(entry->name) == length && !strncasecmp(entry->name, text + start, length))
+		{
+			ansi_get_color_from_rgb(color, entry->truecolor, is_background);
+
+			/* The color of a name is known: do not look for the closest one */
+			ColorInfo *info = is_background ? &color->background : &color->foreground;
+
+			info->ansi_index = entry->ansi_index;
+			info->xterm_index = entry->xterm_index;
+			return;
+		}
+	}
+
+	if (*text)
+	{
+		ansi_parse_color_from_string(color, text, is_background);
+	}
+}
+
+/** @brief The names color16 to color255 only repeat a number */
+static bool is_numbered_color(const char *name)
+{
+	return !strncmp(name, "color", 5) && isdigit((unsigned char)name[5]);
+}
+
+/** @brief colors(): the names of the colors. colors(<pattern>): some of them. colors(<codes>, <format>): a color in another form */
+void fun_colors(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	static const char *const formats[][2] = {{"hex", "x"}, {"rgb", "r"}, {"xterm256", "d"}, {"xterm256x", "h"}, {"16color", "c"}, {"name", "name"}};
+	const size_t count = sizeof(formats) / sizeof(formats[0]);
+	char *start = *bufc;
+	size_t format = 0;
+
+	(void)player;
+	(void)caller;
+	(void)cause;
+	(void)cargs;
+	(void)ncargs;
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 0, 2, buff, bufc))
+	{
+		return;
+	}
+
+	if (nfargs < 2)
+	{
+		for (const ColorEntry *entry = colorDefinitions; entry->name; entry++)
+		{
+			if ((nfargs && *fargs[0]) ? quick_wild(fargs[0], entry->name) : !is_numbered_color(entry->name))
+			{
+				XSAFELBSTR((*bufc == start) ? "" : " ", buff, bufc);
+				XSAFELBSTR(entry->name, buff, bufc);
+			}
+		}
+
+		return;
+	}
+
+	while (format < count && strcasecmp(fargs[1], formats[format][0]) && strcasecmp(fargs[1], formats[format][1]))
+	{
+		format++;
+	}
+
+	if (format == count)
+	{
+		XSAFELBSTR("#-1 INVALID ARGUMENT", buff, bufc);
+		return;
+	}
+
+	ColorState color = {0};
+	char *background = strchr(fargs[0], '/');
+
+	if (background)
+	{
+		*background++ = '\0';
+		read_color(&color, background, true);
+	}
+
+	read_color(&color, fargs[0], false);
+
+	const ColorInfo *const infos[] = {&color.foreground, &color.background};
+
+	if (color.foreground.is_set != ColorStatusSet && color.background.is_set != ColorStatusSet)
+	{
+		XSAFELBSTR("#-1 INVALID COLOR", buff, bufc);
+		return;
+	}
+
+	for (int i = 0; i < 2; i++)
+	{
+		const ColorInfo *info = infos[i];
+		const ColorRGB rgb = info->truecolor;
+		bool found = false;
+
+		if (info->is_set != ColorStatusSet)
+		{
+			continue;
+		}
+
+		/* As ansi(): the background after a /, but its letters are capitals */
+		if (i && format != 4)
+		{
+			XSAFELBCHR('/', buff, bufc);
+		}
+
+		switch (format)
+		{
+		case 0:
+			XSAFESPRINTF(buff, bufc, "#%02x%02x%02x", rgb.r, rgb.g, rgb.b);
+			break;
+		case 1:
+			XSAFESPRINTF(buff, bufc, "%d %d %d", rgb.r, rgb.g, rgb.b);
+			break;
+		case 2:
+			XSAFESPRINTF(buff, bufc, "%d", info->xterm_index);
+			break;
+		case 3:
+			XSAFESPRINTF(buff, bufc, "%x", info->xterm_index);
+			break;
+		case 4:
+			XSAFELBCHR((i ? "XRGYBMCW" : "xrgybmcw")[info->ansi_index & 7], buff, bufc);
+			XSAFELBSTR((!i && (info->ansi_index > 7 || color.highlight == ColorStatusSet)) ? "h" : "", buff, bufc);
+			break;
+		default:
+			for (const ColorEntry *entry = colorDefinitions; entry->name; entry++)
+			{
+				if (entry->truecolor.r == rgb.r && entry->truecolor.g == rgb.g && entry->truecolor.b == rgb.b && !is_numbered_color(entry->name))
+				{
+					XSAFELBSTR(found ? " " : "", buff, bufc);
+					XSAFELBSTR(entry->name, buff, bufc);
+					found = true;
+				}
+			}
+
+			XSAFELBSTR(found ? "" : "#-1 NO MATCHING COLOR NAME", buff, bufc);
+		}
+	}
+}

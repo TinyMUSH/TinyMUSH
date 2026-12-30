@@ -362,3 +362,60 @@ void fun_spellnum(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 		XSAFESPRINTF(buff, bufc, " %s%s%sth%s", parts[part], (part && group) ? "-" : "", thousands[group], (fraction == 1) ? "" : "s");
 	}
 }
+
+/** @brief ordinal(<integer>): its place in English words, such as twenty-first */
+void fun_ordinal(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	static const char *const irregular[][2] = {{"one", "first"}, {"two", "second"}, {"three", "third"}, {"five", "fifth"}, {"eight", "eighth"}, {"nine", "ninth"}, {"twelve", "twelfth"}};
+	char *text = NULL, *end = NULL, *word = NULL;
+
+	if (!is_integer(fargs[0]))
+	{
+		XSAFELBSTR("#-1 ARGUMENT MUST BE INTEGER", buff, bufc);
+		return;
+	}
+
+	text = end = XTEXT(LBUF_SIZE, "text");
+	fun_spellnum(text, &end, player, caller, cause, fargs, nfargs, cargs, ncargs);
+	*end = '\0';
+
+	/* Too many digits */
+	if (*text == '#')
+	{
+		XSAFELBSTR(text, buff, bufc);
+		XFREE(text);
+		return;
+	}
+
+	/* Only the last word changes */
+	word = end;
+
+	while (word > text && isalpha((unsigned char)word[-1]))
+	{
+		word--;
+	}
+
+	XSAFESTRNCAT(buff, bufc, text, (size_t)(word - text), LBUF_SIZE);
+
+	for (size_t i = 0; i < sizeof(irregular) / sizeof(irregular[0]); i++)
+	{
+		if (!strcmp(word, irregular[i][0]))
+		{
+			XSAFELBSTR((char *)irregular[i][1], buff, bufc);
+			XFREE(text);
+			return;
+		}
+	}
+
+	if (end[-1] == 'y')
+	{
+		end[-1] = '\0';
+		XSAFESPRINTF(buff, bufc, "%sieth", word);
+	}
+	else
+	{
+		XSAFESPRINTF(buff, bufc, "%sth", word);
+	}
+
+	XFREE(text);
+}
