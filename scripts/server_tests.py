@@ -3359,7 +3359,8 @@ class SSHClient(Client):
             command += ["-i", key]
 
         command.append(f"{name}@{host}")
-        self.pid, self.fd = pty.fork()
+        with COPY_LOCK:
+            self.pid, self.fd = pty.fork()
 
         if self.pid == 0:
             fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", *size, 0, 0))
