@@ -95,6 +95,7 @@ Tests:
     commands     commands and functions which crashed or skipped a permission
     program      @program and @quitprogram
     restartcommands  lines typed before a restart that did not run yet
+    moduleoperations  the operations of the API of the modules mail and bbs
     api          the agent module and its Python client, hostile requests
     requests     operations of the agent module on attributes, objects and players
     networkrequests  the same through the public API
@@ -4328,6 +4329,203 @@ def test_panels(new_server, checks):
     checks.check("a new value", found == [{"id": "status", "values": {"health": 37}}], str(found))
 
 
+def test_module_operations(new_server, checks):
+    """The operations of the API that the modules mail and bbs give, for the panels of the web client."""
+    secret = "Same12-pass"
+    server = new_server("main", start=False)
+    config = re.sub(r"(?m)^module\s.*$", "", read_file(server.config)) + "\ncommand_quota_max 100000\napi_operations no\nretry_limit 100\n"
+    network = os.path.exists(os.path.join(server.dir, "netmush-api"))
+    write_file(server.config, config + "module agent\nmodule mail\nmodule bbs\nlog all_commands\n" + (f"api_port {server.port + API_PORT}\n" if network else ""))
+    path = server.start_api()
+    url = f"ws://127.0.0.1:{server.port + API_PORT}" if network else path
+    wizard = god(server)
+
+    for name in ("Joe", "Ann", "Big Ben", "Visitor"):
+        wizard.run(f"@pcreate {name}={secret}")
+
+    def enter(name, where=path):
+        client = TinyMUSH(where, TIMEOUT)
+        client.request("client", data=True)
+        client.login(name, secret)
+        client.events(0.3)
+        return client
+
+    def refused(client, code, op, **fields):
+        found = None
+
+        try:
+            found = client.request(op, **fields)
+        except ApiError as error:
+            found = error.code
+
+        checks.check(f"{op} {str(fields)[:60]}: {code}", found == code, str(found)[:200])
+
+    def changes(client, timeout=0.7):
+        return [(event["name"], event["value"]) for event in client.events(timeout) if event["event"] == "data"]
+
+    # From the outside: api_operations is no, but these ones do no more than the commands
+    joe, ann, ben = enter("Joe", url), enter("Ann"), enter("Big Ben")
+
+    if network:
+        refused(joe, "not_allowed", "eval", text="1")
+
+    # Mail
+    found = joe.request("mail_list")
+    checks.check("no mail", (found["messages"], found["count"], found["unread"], found["more"], found["folder"]) == ([], 0, 0, False, 0), str(found))
+    text = "Hello [name(me)] %r <b>{x}\n\n  second; line\\\n"
+    found = ann.request("mail_send", to="Joe", subject="First %n", text=text)
+    checks.check("sent", found["recipients"] == 1 and not found.get("output"), str(found))
+    checks.check("told of new mail", changes(joe) == [("Mail.Changed", {"unread": 1})] and changes(ann) == [])
+    found = joe.request("mail_list")
+    first = found["messages"][0]
+    checks.check("a message in the list", (first["name"], first["subject"], first["read"], first["cleared"], first["urgent"], first["number"], found["unread"]) == ("Ann", "First %n", False, False, False, 1, 1)
+                 and re.fullmatch(r"#\d+", first["from"]) and abs(first["sent"] - time.time()) < 60 and "text" not in first, str(found))
+    found = joe.request("mail_read", mail=first["mail"])
+    checks.check("the text is not evaluated", found["text"].rstrip() == text.rstrip() and found["to"] == "Joe" and found["cc"] == "" and found["read"] is True, repr(found))
+    checks.check("told of the reading", changes(joe) == [("Mail.Changed", {"unread": 0})])
+    joe.request("mail_read", mail=first["mail"])
+    checks.check("nothing changes the second time", changes(joe) == [])
+    found = joe.request("mail_send", to='Ann "Big Ben" joe Ann', subject="To several", text="x")
+    checks.check("several recipients", found["recipients"] == 3 and changes(ben) == [("Mail.Changed", {"unread": 1})], str(found))
+    found = ben.request("mail_read", mail=ben.request("mail_list")["messages"][0]["mail"])
+    checks.check("their names", found["to"] == "Ann, Big Ben, Joe, Ann", str(found))
+
+    for name in ("mail_read", "mail_clear", "mail_unclear"):
+        refused(ann, "not_found", name, mail=first["mail"])  # The message of somebody else
+
+        for wrong in (0, -1, 99999999999999999999, 4294967296 + first["mail"], 1.5, "1", None):
+            refused(joe, "not_found", name, mail=wrong)
+
+        refused(joe, "not_found", name)
+
+    for wrong in (-1, "x", 1.5):
+        refused(joe, "invalid_field", "mail_list", before=wrong)
+
+    refused(joe, "missing_field", "mail_send", to="Ann", subject="x")
+    refused(joe, "invalid_field", "mail_send", to="  ", subject="x", text="x")
+    refused(joe, "invalid_field", "mail_send", to="Ann", subject=" ", text="x")
+    refused(joe, "invalid_field", "mail_send", to="Ann", subject="x", text=" \n")
+    refused(joe, "invalid_text", "mail_send", to="Ann", subject="a\nb", text="x")
+    refused(joe, "invalid_text", "mail_send", to="Ann", subject="x", text="a\x1b[31mb")
+    refused(joe, "invalid_text", "mail_send", to="Ann", subject="x", text="a\0b")
+    refused(joe, "too_long", "mail_send", to="Ann", subject="x", text="x" * 40000)
+    refused(joe, "too_long", "mail_send", to="Ann", subject="x" * 2000, text="x")
+    refused(joe, "too_long", "mail_send", to="Ann " * 9000, subject="x", text="x")
+    refused(joe, "not_sent", "mail_send", to="Nobody", subject="x", text="x")
+    checks.check("nothing was sent", ann.request("mail_list")["count"] == 1)
+
+    # The commands and the operations see the same thing
+    changes(joe)
+    joe.command("@mail/read 2")
+    checks.check("told of a command", changes(joe) == [("Mail.Changed", {"unread": 0})])
+    joe.request("mail_clear", mail=first["mail"])
+    checks.check("cleared", joe.request("mail_list")["messages"][1]["cleared"] is True)
+    joe.request("mail_unclear", mail=first["mail"])
+    checks.check("not cleared any more", joe.request("mail_list")["messages"][1]["cleared"] is False)
+    joe.request("mail_clear", mail=first["mail"])
+    joe.command("@mail/purge")
+    found = joe.request("mail_list")
+    checks.check("the numbers change, not the ids", [(entry["number"], entry["subject"]) for entry in found["messages"]] == [(1, "To several")], str(found))
+    refused(joe, "not_found", "mail_read", mail=first["mail"])
+    ann.command("@mail/quick Joe/[ansi(r,Red)] subject=[ansi(g,Green)] text")
+    changes(joe)
+    joe.command("@set me=ansi")
+    found = joe.request("mail_read", mail=joe.request("mail_list")["messages"][0]["mail"])
+    checks.check("colors", found["subject"] == "Red subject" and "\x1b[" in found["text"] and "Green" in found["text"], repr(found))
+
+    for number in range(105):
+        ann.request("mail_send", to="Visitor", subject=f"n{number}", text="x")
+
+    guest = enter("Visitor")
+    found = guest.request("mail_list")
+    checks.check("a page", [entry["subject"] for entry in found["messages"]] == [f"n{number}" for number in range(104, 4, -1)] and found["more"] is True and found["unread"] == found["count"] == 105, str(found)[:300])
+    found = guest.request("mail_list", before=found["messages"][-1]["mail"])
+    checks.check("the next page", [entry["subject"] for entry in found["messages"]] == ["n4", "n3", "n2", "n1", "n0"] and found["more"] is False and found["count"] == 105, str(found)[:300])
+
+    # Board
+    for line in ("@bbnewgroup News", "@bbnewgroup Secrets", "@bblock 2=flag/WIZARD", "@bbnewgroup Rules", "@bbwritelock 3=flag/WIZARD", "@bbnewgroup Masks", "@bbconfig 4/anonymous=Somebody"):
+        wizard.run(line)
+
+    groups = {entry["name"]: entry for entry in joe.request("board_groups")["groups"]}
+    checks.check("the groups that a player can read", list(groups) == ["News", "Rules", "Masks"] and groups["News"] == {"group": 1, "name": "News", "count": 0, "unread": 0, "joined": True, "writable": True} and groups["Rules"]["writable"] is False, str(groups))
+    changes(joe), changes(ann)
+    found = joe.request("board_post", group=1, title="Party %n", text=text)
+    checks.check("posted", found["number"] == 1, str(found))
+    post = found["post"]
+    checks.check("told of a new message", changes(ann) == [("Board.Changed", {"group": 1})] and changes(joe) == [("Board.Changed", {"group": 1})])
+    found = ann.request("board_list", group=1)
+    entry = found["messages"][0]
+    checks.check("a message of the board", (entry["post"], entry["number"], entry["title"], entry["name"], entry["read"], found["name"], found["writable"], found["more"]) == (post, 1, "Party %n", "Joe", False, "News", True, False)
+                 and abs(entry["posted"] - time.time()) < 60 and joe.request("board_list", group=1)["messages"][0]["read"] is True, str(found))
+    found = ann.request("board_read", group=1, post=post)
+    checks.check("read", found["text"].rstrip() == text.rstrip() and found["own"] is False and found["days"] == 0 and joe.request("board_read", group=1, post=post)["own"] is True, repr(found))
+    checks.check("told of the reading of the board", changes(ann) == [("Board.Changed", {"group": 1})] and changes(joe) == [])
+    refused(ann, "no_permission", "board_remove", group=1, post=post)
+    refused(ann, "no_permission", "board_post", group=3, title="x", text="x")
+
+    for op, more in (("board_list", {}), ("board_read", {"post": post}), ("board_catchup", {}), ("board_post", {"title": "x", "text": "x"}), ("board_remove", {"post": post})):
+        for group in (2, 0, 9, -1, "1", 1.5, 99999999999999999999):  # 2 exists: the answer is the same
+            refused(ann, "not_found", op, group=group, **more)
+
+    refused(ann, "not_found", "board_read", group=1, post=post + 1)
+    refused(ann, "not_found", "board_read", group=3, post=post)
+    refused(ann, "invalid_field", "board_list", group=1, before="x")
+    refused(ann, "missing_field", "board_post", group=1, title="x")
+    refused(ann, "invalid_field", "board_post", group=1, title=" ", text="x")
+    refused(ann, "invalid_text", "board_post", group=1, title="a\nb", text="x")
+    refused(ann, "too_long", "board_post", group=1, title="x" * 200, text="x")
+    refused(ann, "too_long", "board_post", group=1, title="x", text="x" * 40000)
+    ann.request("board_post", group=4, title="Mask", text="x")
+    checks.check("anonymous", joe.request("board_list", group=4)["messages"][0]["name"] == "Somebody" and "Ann" not in json.dumps(joe.request("board_read", group=4, post=ann.request("board_list", group=4)["messages"][0]["post"])))
+    ann.request("board_post", group=1, title="Second", text="x")
+    checks.check("unread", joe.request("board_groups")["groups"][0]["unread"] == 1)
+    joe.command("@bbnotify 1=off")
+    joe.command("@bbleave 4")
+    changes(joe)
+    ann.request("board_post", group=1, title="Third", text="x")
+    ann.request("board_post", group=4, title="Left", text="x")
+    checks.check("a quiet group changes too, not one that they left", changes(joe) == [("Board.Changed", {"group": 1})])
+    joe.request("board_catchup", group=1)
+    found = {entry["name"]: entry for entry in joe.request("board_groups")["groups"]}
+    checks.check("all read", found["News"]["unread"] == 0 and found["Masks"]["joined"] is False, str(found))
+    joe.request("board_remove", group=1, post=post)
+    checks.check("removed", [entry["title"] for entry in ann.request("board_list", group=1)["messages"]] == ["Third", "Second"])
+    refused(joe, "not_found", "board_remove", group=1, post=post)
+    changes(joe)
+    ann.command("@bbpost 1/Fourth=By a command")
+    joe.command("@bbread 1/3")
+    checks.check("told of the commands", changes(joe) == [("Board.Changed", {"group": 1})] * 2)
+
+    # The locks are softcode: it cannot use the board while an operation runs
+    wizard.run("&CHECK me=[bbpost(1/Inside,x)]")
+    wizard.run("@bblock 3=CHECK/x")
+    count = ann.request("board_list", group=1)["count"]
+    ann.request("board_groups")
+    checks.check("no message from a lock", ann.request("board_list", group=1)["count"] == count)
+
+    # The access to the commands decides
+    wizard.run("@admin access=@mail wizard")
+    wizard.run("@admin access=@bbpost wizard")
+    refused(joe, "no_permission", "mail_list")
+    refused(joe, "no_permission", "board_post", group=1, title="x", text="x")
+    checks.check("not writable", not any(entry["writable"] for entry in joe.request("board_groups")["groups"]))
+
+    # The logs have no private text, and without the modules nobody knows these operations
+    logs = all_logs(server)
+    checks.check("logs", "api mail_send" in logs and "api board_post" in logs and "second; line" not in logs, str(len(logs)))
+
+    for client in (joe, ann, ben, guest, wizard):
+        client.close()
+
+    server.stop()
+    write_file(server.config, config + "module agent\n")
+    server.start_api()
+    joe = enter("Joe")
+    refused(joe, "unknown_op", "mail_list")
+    refused(joe, "unknown_op", "board_groups")
+    joe.close()
+
+
 def test_player_client(new_server, checks):
     """What the API gives to a client for players: login screen, creation, guests, prompts, screen, data."""
     server = new_server("main", start=False)
@@ -4491,7 +4689,7 @@ def test_public_api(new_server, checks):
     # The files of the page come whole, and nothing else can run in it
     sources = os.path.join(SCRIPTS, "..", "src", "netmush", "slaves", "client")
 
-    for name, path, kind in (("index.html", "/", "text/html"), ("client.css", "/client.css", "text/css"), ("client.js", "/client.js", "text/javascript"), ("panels.js", "/panels.js", "text/javascript")):
+    for name, path, kind in (("index.html", "/", "text/html"), ("client.css", "/client.css", "text/css"), ("client.js", "/client.js", "text/javascript"), ("panels.js", "/panels.js", "text/javascript"), ("messages.js", "/messages.js", "text/javascript")):
         with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=TIMEOUT) as answer:
             policy = answer.headers["Content-Security-Policy"]
             checks.check(name, answer.read().decode("latin-1") == read_file(os.path.join(sources, name)) and answer.headers.get_content_type() == kind and
@@ -16056,6 +16254,7 @@ TESTS = {
     "playerclient": test_player_client,
     "links": test_links,
     "panels": test_panels,
+    "moduleoperations": test_module_operations,
     "clickable": test_clickable,
     "pueblolinks": test_pueblo_links,
     "randomnumbers": test_random_numbers,

@@ -169,6 +169,7 @@ enum
 };
 
 /* net_api.c */
+extern int send_client_data(dbref player, const char *data); /*!< A name, then a space and a JSON text, or nothing. Returns how many clients get it */
 extern const SESSION_HANDLER api_handler;
 extern SESSION_HANDLER api_network_handler; /*!< slaves_start() tells if it is encrypted */
 extern const char *api_ai_model(const DESC *d);

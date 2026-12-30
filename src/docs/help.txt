@@ -1922,7 +1922,8 @@ Example:
   Each message has a name, such as Room.Info, and often a value in JSON.
  
   The server only carries these messages: the softcode of each game decides
-  which ones it sends, and what it does with those of the clients.
+  which ones it sends, and what it does with those of the clients. The modules
+  mail and bbs also send Mail.Changed and Board.Changed: see docs/API.md.
     oob()           sends a message to the clients of players.
     @aclientdata    runs when a client sends one.
     json()          writes a value in JSON.

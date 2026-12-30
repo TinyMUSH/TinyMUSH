@@ -8,13 +8,14 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="client.css">
 <script src="panels.js" defer></script>
+<script src="messages.js" defer></script>
 <script src="client.js" defer></script>
 </head>
 <body>
 <header>
   <h1 id="game">TinyMUSH</h1>
   <p id="status" role="status">Connecting…</p>
-  <button type="button" id="show-panels" aria-controls="panels" aria-expanded="false" hidden>Panels</button>
+  <button type="button" id="show-panels" aria-controls="panels" aria-expanded="false" hidden>Panels<span id="unread"></span></button>
   <button type="button" id="open-settings">Settings</button>
 </header>
 
@@ -23,7 +24,10 @@
     <main id="output" role="log" aria-label="Text of the game" tabindex="0"></main>
     <button type="button" id="below" hidden>New text below</button>
   </div>
-  <aside id="panels" aria-label="Panels" hidden></aside>
+  <aside id="panels" aria-label="Panels" hidden>
+    <div id="game-panels"></div>
+    <div id="messages"></div>
+  </aside>
 </div>
 
 <form id="login" hidden>

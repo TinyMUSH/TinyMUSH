@@ -21,6 +21,8 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include "net_api_requests.h"
+
 #include <ctype.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -894,6 +896,27 @@ static void show_rule(dbref player, char character)
  * Reading
  */
 
+/** @brief Tell the clients of a player that the messages of a group changed for them */
+static void board_changed(dbref player, const BBS_GROUP *group)
+{
+    char data[64];
+
+    XSNPRINTF(data, sizeof(data), "Board.Changed {\"group\":%d}", group->number);
+    send_client_data(player, data);
+}
+
+static void mark_all_read(BBS_GROUP *group, dbref player)
+{
+    BBS_MEMBER *member = get_member(group, player);
+
+    for (int i = 0; i < group->count; i++)
+    {
+        mark_read(member, group->messages[i]->id);
+    }
+
+    board_changed(player, group);
+}
+
 static void show_groups(dbref player)
 {
     bool any = false;
@@ -1049,6 +1072,11 @@ static void do_bbread(dbref player, dbref cause __attribute__((unused)), int key
         mark_read(get_member(group, player), ids[i]);
     }
 
+    if (count > 0)
+    {
+        board_changed(player, group);
+    }
+
     XFREE(ids);
 }
 
@@ -1081,12 +1109,7 @@ static void do_bbcatchup(dbref player, dbref cause __attribute__((unused)), int 
                 continue;
             }
 
-            BBS_MEMBER *member = get_member(group, player);
-
-            for (int i = 0; i < group->count; i++)
-            {
-                mark_read(member, group->messages[i]->id);
-            }
+            mark_all_read(group, player);
 
             if (!all)
             {
@@ -1214,6 +1237,7 @@ static void set_left(dbref player, char *arg, bool left)
     }
 
     get_member(group, player)->left = left;
+    board_changed(player, group);
     notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, left ? "BBS: You left %s." : "BBS: You joined %s.", group->name);
 }
 
@@ -1263,6 +1287,7 @@ static void do_bbnotify(dbref player, dbref cause __attribute__((unused)), int k
  * Writing
  */
 
+/** @brief Tell everybody about the last message of a group, but not its author */
 static void announce_message(const BBS_GROUP *group, dbref author)
 {
     const BBS_MESSAGE *message = group->messages[group->count - 1];
@@ -1279,7 +1304,14 @@ static void announce_message(const BBS_GROUP *group, dbref author)
             told = (before->flags & DS_CONNECTED) && before->player == player;
         }
 
-        if (told || ((member = find_member(group, player)) != NULL && (member->left || member->quiet)) || !can_read(player, group))
+        if (told || ((member = find_member(group, player)) != NULL && member->left) || !can_read(player, group))
+        {
+            continue;
+        }
+
+        board_changed(player, group);
+
+        if (member && member->quiet)
         {
             continue;
         }
@@ -1417,6 +1449,7 @@ static void post_message(dbref player, BBS_GROUP *group, const char *title, cons
     XFREE(body);
     add_message(group, message);
     mark_read(get_member(group, player), message->id);
+    board_changed(player, group);
 }
 
 /** @brief Tell the author and the others about the message that post_message() added */
@@ -1713,6 +1746,7 @@ static void do_bbremove(dbref player, dbref cause __attribute__((unused)), int k
 
     if (removed > 0)
     {
+        board_changed(player, group);
         notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "BBS: %d message%s removed from %s.", removed, removed == 1 ? "" : "s", group->name);
     }
 
@@ -2497,6 +2531,269 @@ static void fun_bbpost(char *buff, char **bufc, dbref player, dbref caller __att
 }
 
 /* ---------------------------------------------------------------------------
+ * Operations of the API: the board panel of the web client uses them
+ */
+
+#define BBS_PAGE 100 /*!< Messages in one answer of board_list */
+
+/** @brief First line of each operation, as BBS_COMMAND() */
+#define BBS_OPERATION(player, reply) \
+    const bool command_started __attribute__((cleanup(end_command))) = begin_command(player); \
+    if (!command_started) \
+    return api_fail(reply, "busy", "Another command of the bulletin board is in progress.")
+
+/** @brief Group of a request, NULL with an error in the reply if this player cannot read it */
+static BBS_GROUP *requested_group(dbref player, const JSON_OBJECT *request, TEXT *reply)
+{
+    long number = api_read_number(request, "group", INT_MAX);
+    BBS_GROUP *group = number > 0 ? group_by_number((int)number) : NULL;
+
+    if (!group || !can_read(player, group))
+    {
+        api_fail(reply, "not_found", "There is no such group.");
+        return NULL;
+    }
+
+    return group;
+}
+
+/** @brief Position of the message of a request, -1 with an error in the reply if there is none */
+static int requested_message(const BBS_GROUP *group, const JSON_OBJECT *request, TEXT *reply)
+{
+    long id = api_read_number(request, "post", UINT_MAX);
+    int position = id >= 0 ? message_position(group, (unsigned int)id) : -1;
+
+    if (position < 0)
+    {
+        api_fail(reply, "not_found", "There is no such message.");
+    }
+
+    return position;
+}
+
+/** @brief board_groups: those that the player can read */
+static bool run_board_groups(dbref player, const JSON_OBJECT *request __attribute__((unused)), TEXT *reply)
+{
+    BBS_OPERATION(player, reply);
+
+    bool writes = api_can_use(player, "@bbpost"), first = true;
+
+    api_add_name(reply, "groups");
+    text_puts(reply, "[");
+
+    for (const BBS_GROUP *group = groups; group; group = group->next)
+    {
+        char start[64];
+
+        if (!can_read(player, group))
+        {
+            continue;
+        }
+
+        XSNPRINTF(start, sizeof(start), "%s{\"group\":%d", first ? "" : ",", group->number);
+        text_puts(reply, start);
+        first = false;
+        api_add_text(reply, "name", group->name);
+        api_add_number(reply, "count", group->count);
+        api_add_number(reply, "unread", count_unread(group, player));
+        api_add_bool(reply, "joined", follows(group, player));
+        api_add_bool(reply, "writable", writes && can_write(player, group));
+        text_puts(reply, "}");
+    }
+
+    text_puts(reply, "]");
+    return true;
+}
+
+/** @brief What a list and a message both have */
+static void describe_message(TEXT *reply, dbref player, const BBS_MESSAGE *message, const BBS_MEMBER *member)
+{
+    char *name = author_name(player, message);
+
+    api_add_text(reply, "title", message->title);
+    api_add_text(reply, "name", name);
+    api_add_number(reply, "posted", (long long)message->posted);
+    api_add_bool(reply, "read", has_read(member, message->id));
+    XFREE(name);
+}
+
+/** @brief board_list: the messages of a group, the last ones first */
+static bool run_board_list(dbref player, const JSON_OBJECT *request, TEXT *reply)
+{
+    BBS_OPERATION(player, reply);
+
+    long before = json_find(request, "before") ? api_read_number(request, "before", UINT_MAX) : UINT_MAX;
+    const BBS_GROUP *group = requested_group(player, request, reply);
+    int written = 0;
+
+    if (!group)
+    {
+        return false;
+    }
+
+    if (before < 0)
+    {
+        return api_fail(reply, "invalid_field", "'before' is the number 'post' of a message.");
+    }
+
+    const BBS_MEMBER *member = find_member(group, player);
+
+    api_add_text(reply, "name", group->name);
+    api_add_number(reply, "count", group->count);
+    api_add_bool(reply, "writable", api_can_use(player, "@bbpost") && can_write(player, group));
+    api_add_name(reply, "messages");
+    text_puts(reply, "[");
+
+    for (int i = group->count - 1; i >= 0 && written <= BBS_PAGE; i--)
+    {
+        if (group->messages[i]->id < (unsigned long)before && written++ < BBS_PAGE)
+        {
+            char start[64];
+
+            XSNPRINTF(start, sizeof(start), "%s{\"post\":%u", written > 1 ? "," : "", group->messages[i]->id);
+            text_puts(reply, start);
+            api_add_number(reply, "number", i + 1);
+            describe_message(reply, player, group->messages[i], member);
+            text_puts(reply, "}");
+        }
+    }
+
+    text_puts(reply, "]");
+    api_add_bool(reply, "more", written > BBS_PAGE);
+    return true;
+}
+
+/** @brief board_read: a message, which is then read */
+static bool run_board_read(dbref player, const JSON_OBJECT *request, TEXT *reply)
+{
+    BBS_OPERATION(player, reply);
+
+    BBS_GROUP *group = requested_group(player, request, reply);
+    int position = group ? requested_message(group, request, reply) : -1;
+
+    if (position < 0)
+    {
+        return false;
+    }
+
+    const BBS_MESSAGE *message = group->messages[position];
+    BBS_MEMBER *member = get_member(group, player);
+    bool unread = !has_read(member, message->id);
+
+    mark_read(member, message->id);
+    api_add_number(reply, "number", position + 1);
+    describe_message(reply, player, message, member);
+    api_add_number(reply, "days", message->days);
+    api_add_bool(reply, "own", owns_message(player, message) && api_can_use(player, "@bbremove"));
+    api_add_colored_text(reply, "text", player, message->text);
+
+    if (unread)
+    {
+        board_changed(player, group);
+    }
+
+    return true;
+}
+
+/** @brief board_catchup: all the messages of a group are read */
+static bool run_board_catchup(dbref player, const JSON_OBJECT *request, TEXT *reply)
+{
+    BBS_OPERATION(player, reply);
+
+    BBS_GROUP *group = requested_group(player, request, reply);
+
+    if (!group)
+    {
+        return false;
+    }
+
+    mark_all_read(group, player);
+    return true;
+}
+
+/** @brief board_post: the text is not evaluated */
+static bool run_board_post(dbref player, const JSON_OBJECT *request, TEXT *reply)
+{
+    BBS_OPERATION(player, reply);
+
+    const JSON_FIELD *title = json_find(request, "title"), *lines = json_find(request, "text");
+    BBS_GROUP *group = requested_group(player, request, reply);
+    TEXT text = {0};
+    char *line = NULL;
+
+    if (!group)
+    {
+        return false;
+    }
+
+    if (!api_is_plain(title, "") || !api_is_plain(lines, "\t\r\n"))
+    {
+        return api_fail(reply, "invalid_text", "A text has a character that the game does not accept.");
+    }
+
+    if (!title->value[strspn(title->value, " ")] || !lines->value[strspn(lines->value, " \t\r\n")])
+    {
+        return api_fail(reply, "invalid_field", "A message needs a title and a text.");
+    }
+
+    if (!can_write(player, group))
+    {
+        return api_fail(reply, "no_permission", "You cannot write in this group.");
+    }
+
+    if (is_full(group))
+    {
+        return api_fail(reply, "full", "This group is full.");
+    }
+
+    if (title->len > BBS_TITLE_SIZE || !api_read_lines(lines, &text))
+    {
+        return api_fail(reply, "too_long", "The message is too long.");
+    }
+
+    line = one_line(title->value, BBS_TITLE_SIZE);
+    post_message(player, group, line, text.data);
+    api_add_number(reply, "post", group->messages[group->count - 1]->id);
+    api_add_number(reply, "number", group->count);
+    announce_message(group, player);
+    XFREE(line);
+    text_free(&text);
+    return true;
+}
+
+/** @brief board_remove: a message of this player, or any one for who administers the board */
+static bool run_board_remove(dbref player, const JSON_OBJECT *request, TEXT *reply)
+{
+    BBS_OPERATION(player, reply);
+
+    BBS_GROUP *group = requested_group(player, request, reply);
+    int position = group ? requested_message(group, request, reply) : -1;
+
+    if (position < 0)
+    {
+        return false;
+    }
+
+    if (!owns_message(player, group->messages[position]))
+    {
+        return api_fail(reply, "no_permission", "You can only remove your own messages.");
+    }
+
+    free_message(take_message(group, position));
+    board_changed(player, group);
+    return true;
+}
+
+static const API_OPERATION mod_bbs_operations[] = {
+    {"board_groups", "@bbread", run_board_groups, {NULL}, true, true},
+    {"board_list", "@bbread", run_board_list, {NULL}, true, true},
+    {"board_read", "@bbread", run_board_read, {NULL}, true, true},
+    {"board_catchup", "@bbcatchup", run_board_catchup, {NULL}, true, true},
+    {"board_post", "@bbpost", run_board_post, {"title", "text"}, true, true},
+    {"board_remove", "@bbremove", run_board_remove, {NULL}, true, true},
+    {NULL, NULL, NULL, {NULL}, false, false}};
+
+/* ---------------------------------------------------------------------------
  * File
  */
 
@@ -2941,4 +3238,5 @@ void mod_bbs_init(void)
     register_powers("bbs", mod_bbs_powers);
     register_commands(mod_bbs_cmdtable);
     register_functions(mod_bbs_functable);
+    register_operations("bbs", mod_bbs_operations);
 }

@@ -60,7 +60,7 @@ input:not([type="checkbox"], [type="range"]), select, textarea { width: 100%; pa
 #line { resize: none; max-height: 30dvh; line-height: 1.4; }
 .hidden-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* Panels: beside the text, or above it on a telephone */
-#panels { width: 19rem; overflow-y: auto; overscroll-behavior: contain; padding: .6rem .8rem; background: var(--bar); border-left: 1px solid var(--line); font-size: .9375rem; overflow-wrap: anywhere; }
+#panels { position: relative; width: 19rem; overflow-y: auto; overscroll-behavior: contain; padding: .6rem .8rem; background: var(--bar); border-left: 1px solid var(--line); font-size: .9375rem; overflow-wrap: anywhere; }
 @media (max-width: 47.99rem) {
   #middle { flex-direction: column-reverse; }
   #reading { min-height: 0; }
@@ -84,6 +84,25 @@ input:not([type="checkbox"], [type="range"]), select, textarea { width: 100%; pa
 .list button { padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: .15em; }
 .list li + li { margin-top: .25rem; }
 @media (pointer: coarse) { .list li + li { margin-top: .6rem; } }
+/* Mail and bulletin board */
+#game-panels:not(:empty) + #messages:not(:empty) { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+#messages h2 { margin: 0; }
+#messages h2 button { width: 100%; padding: .2rem 0; border: 0; background: none; font: inherit; text-align: left; }
+#messages h2 button::before { content: "▸"; display: inline-block; width: 1.2em; color: var(--quiet); }
+#messages h2 button[aria-expanded="true"]::before { content: "▾"; }
+#messages h3 { margin: .8rem 0 .3rem; font-size: 1rem; }
+.count { color: var(--accent); font-weight: 600; }
+.about { margin: 0; color: var(--quiet); font-size: .8125rem; }
+.letters { margin: .6rem 0; padding: 0; list-style: none; }
+.letters li + li { margin-top: .6rem; }
+.letters button { padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: .15em; }
+.unread button { font-weight: 700; }
+.unread button::before { content: "● "; color: var(--accent); }
+.gone button { color: var(--quiet); font-weight: 400; }
+.letter { margin-top: .7rem; padding-top: .7rem; border-top: 1px solid var(--line); font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; font-size: .875rem; white-space: pre-wrap; }
+.messages label { display: block; margin-top: .6rem; }
+.messages textarea { resize: vertical; }
+.problem { margin: .4rem 0 0; color: var(--bad); }
 /* A map: the player moves it with the finger, the mouse or the arrows */
 .map-view { max-height: 14rem; margin-top: .3rem; overflow: auto; background: var(--ground); border: 1px solid var(--line); border-radius: 4px; }
 .ground { position: relative; margin: 0 auto; }

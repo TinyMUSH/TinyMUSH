@@ -23,17 +23,8 @@
 #include "net_api_requests.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
-
-#define API_FIELDS_MAX 3 /*!< Strings that an operation needs */
-
-struct api_operation
-{
-    const char *name;
-    const char *command; /*!< The player needs access to this command */
-    bool (*run)(dbref player, const JSON_OBJECT *request, TEXT *reply);
-    const char *fields[API_FIELDS_MAX + 1];
-};
 
 /* ---------------------------------------------------------------------------
  * Parts of the reply
@@ -47,13 +38,13 @@ void api_add_error(TEXT *message, const char *error, const char *detail)
     json_add_string(message, detail, strlen(detail));
 }
 
-static bool _fail(TEXT *reply, const char *error, const char *detail)
+bool api_fail(TEXT *reply, const char *error, const char *detail)
 {
     api_add_error(reply, error, detail);
     return false;
 }
 
-static void _add_name(TEXT *reply, const char *name)
+void api_add_name(TEXT *reply, const char *name)
 {
     text_puts(reply, ",\"");
     text_puts(reply, name);
@@ -61,7 +52,7 @@ static void _add_name(TEXT *reply, const char *name)
 }
 
 /** @brief Add a text of the game: its lines end with \n instead of \r\n */
-static void _add_text(TEXT *reply, const char *name, const char *value)
+void api_add_text(TEXT *reply, const char *name, const char *value)
 {
     TEXT text = {0};
 
@@ -73,21 +64,27 @@ static void _add_text(TEXT *reply, const char *name, const char *value)
         }
     }
 
-    _add_name(reply, name);
+    api_add_name(reply, name);
     json_add_string(reply, text.data ? text.data : "", text.len);
     text_free(&text);
 }
 
-static void _add_number(TEXT *reply, const char *name, long long value)
+void api_add_number(TEXT *reply, const char *name, long long value)
 {
     char number[32];
 
     snprintf(number, sizeof(number), "%lld", value);
-    _add_name(reply, name);
+    api_add_name(reply, name);
     text_puts(reply, number);
 }
 
-static void _add_dbref_value(TEXT *reply, dbref object)
+void api_add_bool(TEXT *reply, const char *name, bool value)
+{
+    api_add_name(reply, name);
+    text_puts(reply, value ? "true" : "false");
+}
+
+void api_add_dbref_value(TEXT *reply, dbref object)
 {
     char number[32];
 
@@ -95,16 +92,16 @@ static void _add_dbref_value(TEXT *reply, dbref object)
     text_puts(reply, (object == NOTHING) ? "null" : number);
 }
 
-static void _add_dbref(TEXT *reply, const char *name, dbref object)
+void api_add_dbref(TEXT *reply, const char *name, dbref object)
 {
-    _add_name(reply, name);
-    _add_dbref_value(reply, object);
+    api_add_name(reply, name);
+    api_add_dbref_value(reply, object);
 }
 
 /** @brief Add the seconds since then. The clock of the server only moves between commands. */
 static void _add_elapsed(TEXT *reply, const char *name, time_t since)
 {
-    _add_number(reply, name, (mushstate.now > since) ? (long long)(mushstate.now - since) : 0);
+    api_add_number(reply, name, (mushstate.now > since) ? (long long)(mushstate.now - since) : 0);
 }
 
 /** @brief Add a list of objects, such as the contents of a room */
@@ -112,14 +109,14 @@ static void _add_dbref_list(TEXT *reply, const char *name, dbref first)
 {
     dbref object = first;
 
-    _add_name(reply, name);
+    api_add_name(reply, name);
     text_puts(reply, "[");
 
     /* A damaged list can be endless */
     for (int count = 0; Good_obj(object) && count < mushstate.db_top; count++)
     {
         text_puts(reply, count ? "," : "");
-        _add_dbref_value(reply, object);
+        api_add_dbref_value(reply, object);
 
         if (Next(object) == object)
         {
@@ -133,7 +130,7 @@ static void _add_dbref_list(TEXT *reply, const char *name, dbref first)
 }
 
 /** @brief Add a text with the colors that this player sees */
-static void _add_colored_text(TEXT *reply, const char *name, dbref player, const char *value)
+void api_add_colored_text(TEXT *reply, const char *name, dbref player, const char *value)
 {
     char *text = convert_mush_to_ansi(value, resolve_color_type(player, player));
     char *escape = text ? strchr(text, '\033') : NULL;
@@ -144,7 +141,7 @@ static void _add_colored_text(TEXT *reply, const char *name, dbref player, const
         *escape = '\0';
     }
 
-    _add_text(reply, name, text ? text : "");
+    api_add_text(reply, name, text ? text : "");
     XFREE(text);
 }
 
@@ -183,6 +180,46 @@ bool api_is_plain(const JSON_FIELD *field, const char *controls)
     return utf8_is_ascii(field->value) || (mushconf.charset == CHARSET_UTF8 && utf8_is_clean(field->value));
 }
 
+long api_read_number(const JSON_OBJECT *request, const char *name, long max)
+{
+    const JSON_FIELD *field = json_find(request, name);
+    long value = 0;
+
+    if (!field || field->type != JSON_NUMBER || strspn(field->value, "0123456789") != field->len || field->len > 18)
+    {
+        return -1;
+    }
+
+    value = strtol(field->value, NULL, 10);
+    return value <= max ? value : -1;
+}
+
+/** @brief Text of several lines, as the game keeps it: they end with \r\n. False if it is too long */
+bool api_read_lines(const JSON_FIELD *field, TEXT *text)
+{
+    for (const char *p = field->value; *p; p++)
+    {
+        if (*p == '\n')
+        {
+            text_add(text, "\r\n", 2);
+        }
+        else if (*p != '\r')
+        {
+            text_add(text, p, 1);
+        }
+    }
+
+    text_add(text, "", 1);
+
+    if (text->len > LBUF_SIZE - 1)
+    {
+        text_free(text);
+        return false;
+    }
+
+    return true;
+}
+
 /** @brief Find the object of a request, like the commands do */
 static dbref _find_object(dbref player, const JSON_OBJECT *request)
 {
@@ -202,7 +239,7 @@ static dbref _find_object(dbref player, const JSON_OBJECT *request)
 
 static bool _object_not_found(TEXT *reply)
 {
-    return _fail(reply, "not_found", "There is no such object here, or several.");
+    return api_fail(reply, "not_found", "There is no such object here, or several.");
 }
 
 static bool _is_attribute_name(const JSON_FIELD *field)
@@ -222,19 +259,19 @@ static bool _run_eval(dbref player, const JSON_OBJECT *request, TEXT *reply)
 
     if (!api_is_plain(text, "\t\a\033"))
     {
-        return _fail(reply, "invalid_text", "The text is one line, and has a character that the game does not accept.");
+        return api_fail(reply, "invalid_text", "The text is one line, and has a character that the game does not accept.");
     }
 
     if (text->len >= LBUF_SIZE)
     {
-        return _fail(reply, "too_long", "The text is too long.");
+        return api_fail(reply, "too_long", "The text is too long.");
     }
 
     source = str = XSTRDUP(text->value, "source");
     buff = bufc = XMALLOC(LBUF_SIZE, "buff");
     eval_expression_string(buff, &bufc, player, player, player, EV_FCHECK | EV_EVAL | EV_TOP, &str, (char **)NULL, 0);
     remove_link_codes(buff);
-    _add_colored_text(reply, "value", player, buff);
+    api_add_colored_text(reply, "value", player, buff);
     XFREE(buff);
     XFREE(source);
     return true;
@@ -256,13 +293,13 @@ static bool _run_get(dbref player, const JSON_OBJECT *request, TEXT *reply)
 
     if (!_is_attribute_name(name))
     {
-        return _fail(reply, "invalid_attribute", "This is not the name of an attribute.");
+        return api_fail(reply, "invalid_attribute", "This is not the name of an attribute.");
     }
 
     attribute = XSTRDUP(name->value, "attribute");
     attr = atr_str(attribute);
     XFREE(attribute);
-    _add_dbref(reply, "object", thing);
+    api_add_dbref(reply, "object", thing);
 
     if (attr)
     {
@@ -272,11 +309,11 @@ static bool _run_get(dbref player, const JSON_OBJECT *request, TEXT *reply)
     /* Do not tell a hidden attribute from a missing one */
     if (value && *value && See_attr(player, thing, attr, aowner, aflags))
     {
-        _add_text(reply, "value", value);
+        api_add_text(reply, "value", value);
     }
     else
     {
-        _add_name(reply, "value");
+        api_add_name(reply, "value");
         text_puts(reply, "null");
     }
 
@@ -296,7 +333,7 @@ static bool _run_set(dbref player, const JSON_OBJECT *request, TEXT *reply)
 
     if (!api_is_plain(value, "\t\a\033\r\n"))
     {
-        return _fail(reply, "invalid_text", "The value has a character that the game does not accept.");
+        return api_fail(reply, "invalid_text", "The value has a character that the game does not accept.");
     }
 
     if ((thing = _find_object(player, request)) == NOTHING)
@@ -313,28 +350,12 @@ static bool _run_set(dbref player, const JSON_OBJECT *request, TEXT *reply)
 
     if (number <= 0)
     {
-        return _fail(reply, "invalid_attribute", "This is not a good name for an attribute.");
+        return api_fail(reply, "invalid_attribute", "This is not a good name for an attribute.");
     }
 
-    /* The lines of the game end with \r\n */
-    for (const char *p = value->value; *p; p++)
+    if (!api_read_lines(value, &text))
     {
-        if (*p == '\n')
-        {
-            text_add(&text, "\r\n", 2);
-        }
-        else if (*p != '\r')
-        {
-            text_add(&text, p, 1);
-        }
-    }
-
-    text_add(&text, "", 1);
-
-    if (text.len > LBUF_SIZE - 1)
-    {
-        text_free(&text);
-        return _fail(reply, "too_long", "The value is too long.");
+        return api_fail(reply, "too_long", "The value is too long.");
     }
 
     atr_pget_info(thing, number, &aowner, &aflags);
@@ -351,10 +372,10 @@ static bool _run_set(dbref player, const JSON_OBJECT *request, TEXT *reply)
 
     if (!done)
     {
-        return _fail(reply, "no_permission", "You cannot give this value to this attribute.");
+        return api_fail(reply, "no_permission", "You cannot give this value to this attribute.");
     }
 
-    _add_dbref(reply, "object", thing);
+    api_add_dbref(reply, "object", thing);
     return true;
 }
 
@@ -364,7 +385,7 @@ static void _add_attributes(TEXT *reply, dbref player, dbref thing)
     char *list = NULL;
     bool first = true;
 
-    _add_name(reply, "attributes");
+    api_add_name(reply, "attributes");
     text_puts(reply, "[");
 
     for (int number = atr_head(thing, &list); number; number = atr_next(&list))
@@ -400,22 +421,21 @@ static bool _run_examine(dbref player, const JSON_OBJECT *request, TEXT *reply)
     }
 
     all = Examinable(player, thing);
-    _add_dbref(reply, "object", thing);
-    _add_text(reply, "type", (Typeof(thing) <= TYPE_PLAYER) ? types[Typeof(thing)] : "other");
-    _add_dbref(reply, "owner", Owner(thing));
-    _add_name(reply, "examinable");
-    text_puts(reply, all ? "true" : "false");
+    api_add_dbref(reply, "object", thing);
+    api_add_text(reply, "type", (Typeof(thing) <= TYPE_PLAYER) ? types[Typeof(thing)] : "other");
+    api_add_dbref(reply, "owner", Owner(thing));
+    api_add_bool(reply, "examinable", all);
 
     if (all || mushconf.read_rem_name || nearby_or_control(player, thing) || isPlayer(thing))
     {
-        _add_colored_text(reply, "name", player, Name(thing));
+        api_add_colored_text(reply, "name", player, Name(thing));
     }
 
     if (!all)
     {
         if (Has_location(thing) && locatable(player, thing, player))
         {
-            _add_dbref(reply, "location", Location(thing));
+            api_add_dbref(reply, "location", Location(thing));
         }
 
         _add_attributes(reply, player, thing);
@@ -423,29 +443,29 @@ static bool _run_examine(dbref player, const JSON_OBJECT *request, TEXT *reply)
     }
 
     flags = unparse_flags(player, thing);
-    _add_text(reply, "flags", flags);
+    api_add_text(reply, "flags", flags);
     XFREE(flags);
 
     if (isRoom(thing))
     {
-        _add_dbref(reply, "dropto", Dropto(thing));
+        api_add_dbref(reply, "dropto", Dropto(thing));
     }
     else if (isExit(thing))
     {
-        _add_dbref(reply, "source", Exits(thing));
-        _add_dbref(reply, "destination", Location(thing));
+        api_add_dbref(reply, "source", Exits(thing));
+        api_add_dbref(reply, "destination", Location(thing));
     }
     else
     {
-        _add_dbref(reply, "location", Location(thing));
-        _add_dbref(reply, "home", Home(thing));
+        api_add_dbref(reply, "location", Location(thing));
+        api_add_dbref(reply, "home", Home(thing));
     }
 
-    _add_dbref(reply, "parent", Parent(thing));
-    _add_dbref(reply, "zone", Zone(thing));
-    _add_number(reply, "money", Pennies(thing));
-    _add_number(reply, "created", (long long)CreateTime(thing));
-    _add_number(reply, "modified", (long long)ModTime(thing));
+    api_add_dbref(reply, "parent", Parent(thing));
+    api_add_dbref(reply, "zone", Zone(thing));
+    api_add_number(reply, "money", Pennies(thing));
+    api_add_number(reply, "created", (long long)CreateTime(thing));
+    api_add_number(reply, "modified", (long long)ModTime(thing));
 
     if (!isExit(thing))
     {
@@ -462,7 +482,7 @@ static bool _run_who(dbref player, const JSON_OBJECT *request, TEXT *reply)
 {
     bool first = true;
 
-    _add_name(reply, "players");
+    api_add_name(reply, "players");
     text_puts(reply, "[");
 
     for (DESC *d = descriptor_list; d; d = d->next)
@@ -474,24 +494,23 @@ static bool _run_who(dbref player, const JSON_OBJECT *request, TEXT *reply)
 
         text_puts(reply, first ? "{\"player\":" : ",{\"player\":");
         first = false;
-        _add_dbref_value(reply, d->player);
-        _add_text(reply, "name", Name(d->player));
+        api_add_dbref_value(reply, d->player);
+        api_add_text(reply, "name", Name(d->player));
         _add_elapsed(reply, "connected", d->connected_at);
         _add_elapsed(reply, "idle", d->last_time);
-        _add_colored_text(reply, "doing", player, d->doing ? d->doing : "");
+        api_add_colored_text(reply, "doing", player, d->doing ? d->doing : "");
 
         if (See_Hidden(player))
         {
-            _add_name(reply, "hidden");
-            text_puts(reply, Hidden(d->player) ? "true" : "false");
+            api_add_bool(reply, "hidden", Hidden(d->player));
         }
 
         if (Wizard_Who(player))
         {
-            _add_dbref(reply, "location", Location(d->player));
-            _add_number(reply, "commands", d->command_count);
-            _add_text(reply, "host", d->addr);
-            _add_text(reply, "via", d->handler->name);
+            api_add_dbref(reply, "location", Location(d->player));
+            api_add_number(reply, "commands", d->command_count);
+            api_add_text(reply, "host", d->addr);
+            api_add_text(reply, "via", d->handler->name);
         }
 
         text_puts(reply, "}");
@@ -502,20 +521,44 @@ static bool _run_who(dbref player, const JSON_OBJECT *request, TEXT *reply)
 }
 
 static const API_OPERATION operations[] = {
-    {"eval", "think", _run_eval, {"text"}},
-    {"get", "examine", _run_get, {"object", "attribute"}},
-    {"set", "&", _run_set, {"object", "attribute", "value"}},
-    {"examine", "examine", _run_examine, {"object"}},
-    {"who", "who", _run_who, {NULL}},
+    {"eval", "think", _run_eval, {"text"}, false, false},
+    {"get", "examine", _run_get, {"object", "attribute"}, false, false},
+    {"set", "&", _run_set, {"object", "attribute", "value"}, false, false},
+    {"examine", "examine", _run_examine, {"object"}, false, false},
+    {"who", "who", _run_who, {NULL}, true, false},
+    {NULL, NULL, NULL, {NULL}, false, false},
 };
+
+/** Those of the modules */
+static const API_OPERATION **tables = NULL;
+static int table_count = 0;
+
+bool register_operations(const char *module, const API_OPERATION *table)
+{
+    for (const API_OPERATION *operation = table; operation->name; operation++)
+    {
+        if (api_find_operation(operation->name))
+        {
+            log_write(LOG_ALWAYS, "MOD", "API", "Module %s: the operation %s is already used", module, operation->name);
+            return false;
+        }
+    }
+
+    tables = (const API_OPERATION **)XREALLOC(tables, (table_count + 1) * sizeof(*tables), "tables");
+    tables[table_count++] = table;
+    return true;
+}
 
 const API_OPERATION *api_find_operation(const char *name)
 {
-    for (size_t i = 0; i < sizeof(operations) / sizeof(operations[0]); i++)
+    for (int i = -1; i < table_count; i++)
     {
-        if (!strcmp(operations[i].name, name))
+        for (const API_OPERATION *operation = i < 0 ? operations : tables[i]; operation->name; operation++)
         {
-            return &operations[i];
+            if (!strcmp(operation->name, name))
+            {
+                return operation;
+            }
         }
     }
 
@@ -545,7 +588,7 @@ char *api_describe(const API_OPERATION *operation, const JSON_OBJECT *request)
     text_puts(&text, "api ");
     text_puts(&text, operation->name);
 
-    for (const char *const *name = operation->fields; *name; name++)
+    for (const char *const *name = operation->fields; *name && !operation->quiet; name++)
     {
         const JSON_FIELD *field = json_find(request, *name);
 
@@ -571,16 +614,20 @@ char *api_describe(const API_OPERATION *operation, const JSON_OBJECT *request)
     return line;
 }
 
-bool api_run_operation(const API_OPERATION *operation, dbref player, const JSON_OBJECT *request, TEXT *reply)
+bool api_can_use(dbref player, const char *command)
 {
-    char *name = XSTRDUP(operation->command, "name");
-    CMDENT *command = (CMDENT *)hashfind(name, &mushstate.command_htab);
+    char *name = XSTRDUP(command, "name");
+    CMDENT *entry = (CMDENT *)hashfind(name, &mushstate.command_htab);
 
     XFREE(name);
+    return entry && check_cmd_access(player, entry, NULL, 0);
+}
 
-    if (!command || !check_cmd_access(player, command, NULL, 0))
+bool api_run_operation(const API_OPERATION *operation, dbref player, const JSON_OBJECT *request, TEXT *reply)
+{
+    if (!api_can_use(player, operation->command))
     {
-        return _fail(reply, "no_permission", "This player cannot use the matching command.");
+        return api_fail(reply, "no_permission", "This player cannot use the matching command.");
     }
 
     return operation->run(player, request, reply);

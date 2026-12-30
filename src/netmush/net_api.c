@@ -591,7 +591,7 @@ static void _api_request(DESC *d, API_SESSION *s, const char *line, size_t len)
         }
         else if ((operation = api_find_operation(op->value)) != NULL)
         {
-            if (d->handler == &api_network_handler && !mushconf.api_operations && strcmp(op->value, "who"))
+            if (d->handler == &api_network_handler && !mushconf.api_operations && !operation->open)
             {
                 _api_error(d, s->id, "not_allowed", "This game only accepts it from its own computer.");
             }
@@ -602,7 +602,7 @@ static void _api_request(DESC *d, API_SESSION *s, const char *line, size_t len)
         }
         else
         {
-            _api_error(d, s->id, "unknown_op", "The operations are: welcome, login, create, guest, client, data, command, eval, get, set, examine, who, ping, quit.");
+            _api_error(d, s->id, "unknown_op", "The operations are: welcome, login, create, guest, client, data, command, eval, get, set, examine, who, ping, quit, and those of the modules.");
         }
     }
 
@@ -781,6 +781,22 @@ static void _api_data_event(DESC *d, const char *data)
     }
 
     _api_send(d, &message);
+}
+
+int send_client_data(dbref player, const char *data)
+{
+    int count = 0;
+
+    for (DESC *d = descriptor_list; d; d = d->next)
+    {
+        if ((d->flags & DS_CONNECTED) && (d->flags & DS_DATA) && d->handler->data && d->player == player)
+        {
+            d->handler->data(d, data);
+            count++;
+        }
+    }
+
+    return count;
 }
 
 static void _api_command_begin(DESC *d)

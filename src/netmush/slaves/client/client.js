@@ -238,6 +238,42 @@
     below.hidden = true;
   }
 
+  /* A text of the game in an element: its links, colors, then the other sequences and controls, which are not for a page */
+  function addGameText(row, text) {
+    let start = 0, place = row;
+
+    for (const found of text.matchAll(/\x1b\]8;[^;\x07\x1b]*;([^\x07\x1b]*)(?:\x07|\x1b\\)|\x1b\[([0-9;:]*)m|\x1b\[[0-9;:?]*[ -/]*[@-~]|\x1b[^[]?|[\x00-\x08\x0b-\x1f\x7f]/g)) {
+      if (found.index > start) {
+        addText(place, text.slice(start, found.index), place !== row);
+      }
+
+      if (found[1] !== undefined) {
+        const link = readLink(found[1]);
+
+        place = link ? makeLink(row, link) : row;
+      }
+
+      if (found[2] !== undefined) {
+        changeStyle(found[2]);
+      }
+
+      start = found.index + found[0].length;
+    }
+
+    if (start < text.length) {
+      addText(place, text.slice(start), place !== row);
+    }
+  }
+
+  /* The same, for a text that is not in the flow of the game: its colors stay in it */
+  function addOtherText(row, text) {
+    const before = style;
+
+    style = plain();
+    addGameText(row, text);
+    style = before;
+  }
+
   function addLine(text, kind) {
     const follow = atEnd(), row = document.createElement("div");
 
@@ -245,30 +281,7 @@
       row.className = kind;
       row.textContent = text;
     } else {
-      let start = 0, place = row;
-
-      // The links of the game, colors, then the other sequences and controls, which are not for a page
-      for (const found of text.matchAll(/\x1b\]8;[^;\x07\x1b]*;([^\x07\x1b]*)(?:\x07|\x1b\\)|\x1b\[([0-9;:]*)m|\x1b\[[0-9;:?]*[ -/]*[@-~]|\x1b[^[]?|[\x00-\x08\x0b-\x1f\x7f]/g)) {
-        if (found.index > start) {
-          addText(place, text.slice(start, found.index), place !== row);
-        }
-
-        if (found[1] !== undefined) {
-          const link = readLink(found[1]);
-
-          place = link ? makeLink(row, link) : row;
-        }
-
-        if (found[2] !== undefined) {
-          changeStyle(found[2]);
-        }
-
-        start = found.index + found[0].length;
-      }
-
-      if (start < text.length) {
-        addText(place, text.slice(start), place !== row);
-      }
+      addGameText(row, text);
     }
 
     output.append(row);
@@ -289,7 +302,8 @@
   let socket = null, opening = null, lastId = 0, player = null, reason = "", retry = 0, timer = 0;
   const waiting = new Map();
 
-  function request(op, fields = {}) {
+  /* quiet: the page itself shows what a refusal says */
+  function request(op, fields = {}, quiet = false) {
     return new Promise((resolve) => {
       if (!socket || socket.readyState !== WebSocket.OPEN) {
         resolve({ok: false, error: "closed", message: "There is no connection to the game."});
@@ -298,7 +312,7 @@
 
       const id = ++lastId;
 
-      waiting.set(id, resolve);
+      waiting.set(id, {answer: resolve, quiet});
       socket.send(JSON.stringify({...fields, id, op}));
     });
   }
@@ -336,10 +350,14 @@
         } else if (message.event) {
           useEvent(message);
         } else if (waiting.has(message.id)) {
-          const answer = waiting.get(message.id);
+          const {answer, quiet} = waiting.get(message.id);
 
           waiting.delete(message.id);
-          showOutput(message);
+
+          if (message.ok || !quiet) {
+            showOutput(message);
+          }
+
           answer(message);
         }
       };
@@ -348,7 +366,7 @@
         socket = null;
         resolve(false);
 
-        for (const answer of waiting.values()) {
+        for (const {answer} of waiting.values()) {
           answer({ok: false, error: "closed", message: "The connection is closed."});
         }
 
@@ -378,6 +396,7 @@
       welcome();
     } else if (message.event === "data") {
       panels.receive(message.name, message.value);
+      messages.receive(message.name, message.value);
     } else if (message.event === "closed") {
       reason = message.reason;
     }
@@ -426,14 +445,16 @@
 
   const NARROW = "(max-width: 47.99rem)"; // The same as in client.css
   const isNarrow = () => matchMedia(NARROW).matches;
-  let panelCount = 0;
+  let panelCount = 0, partCount = 0;
 
   function showPanels() {
     const open = isNarrow() ? settings.panelsNarrow : settings.panels;
 
-    $("show-panels").hidden = !panelCount;
+    const count = panelCount + partCount;
+
+    $("show-panels").hidden = !count;
     $("show-panels").setAttribute("aria-expanded", open);
-    $("panels").hidden = !panelCount || !open;
+    $("panels").hidden = !count || !open;
   }
 
   /* A click types a command, always shown in the text */
@@ -450,7 +471,13 @@
     }
   }
 
-  const panels = createPanels($("panels"), typeFor, (count) => {
+  const messages = createMessages($("messages"), (op, fields) => request(op, fields, true), addOtherText, (count, unread) => {
+    partCount = count;
+    $("unread").textContent = unread ? ` (${unread} unread)` : "";
+    showPanels();
+  });
+
+  const panels = createPanels($("game-panels"), typeFor, (count) => {
     panelCount = count;
     showPanels();
   });
@@ -534,6 +561,7 @@
   function leave() {
     player = null;
     panels.clear();
+    messages.clear();
     typing.hidden = true;
     login.hidden = false;
     goToEnd();
@@ -565,6 +593,7 @@
     typing.hidden = false;
     line.focus();
     goToEnd();
+    messages.start(player);
   }
 
   login.addEventListener("submit", (event) => {

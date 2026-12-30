@@ -207,6 +207,41 @@ set_module_flag(thing, &mod_hello_flags[0], true);
 - These functions return `false` if a name or a letter is already used, or if there is no more room: all the modules together have 32 flags and 32 powers. The log says why. The test of a refused power is always false.
 - The database and the flatfile keep the names, with the name of the module. If the module is not loaded, its flags and powers do nothing and are not shown, but they are there again when it comes back. **Do not change the name of a module or of a flag** once a game uses it.
 
+## Operations of the API
+
+A module can add operations to the [API](../API.md), for the web client and the programs. `mail` and `bbs` do it. The table ends with an empty name, and stays in memory:
+
+```c
+#include "net_api_requests.h"
+
+static bool run_hello_count(dbref player, const JSON_OBJECT *request, TEXT *reply)
+{
+    long group = api_read_number(request, "group", INT_MAX);
+
+    if (group < 0)
+    {
+        return api_fail(reply, "invalid_field", "'group' is a number.");
+    }
+
+    api_add_number(reply, "count", count_hellos(player, group));
+    return true;
+}
+
+static const API_OPERATION mod_hello_operations[] = {
+    {"hello_count", "hello", run_hello_count, {NULL}, true, false},
+    {NULL, NULL, NULL, {NULL}, false, false}};
+
+/* In mod_hello_init() */
+register_operations("hello", mod_hello_operations);
+```
+
+- Start each name with the one of the module. The second text is a command: only the players who have access to it can use the operation. The function must also do the checks of this command.
+- Then come the strings that a request must have. The server refuses the request without them. Check the other fields yourself: `json_find()` returns NULL if there is none. `id` is not for you: it is the number of the request.
+- Then, `true` if the operation does no more than the commands of the game: it works even with `api_operations no`. Then, `true` if the request has a private text: the logs only have the name of the operation.
+- Check the texts with `api_is_plain()`. `api_read_lines()` gives a text of several lines as the game keeps it.
+- The function runs like a command, in the queue of the player. The notices that it sends go in the `output` of the response.
+- `send_client_data(player, "Hello.Changed {\"count\":3}")` tells the clients of a player that something changed.
+
 ## Help
 
 The help of a module is in its own directory, not in `src/docs/`: a player only sees it while the module is loaded.

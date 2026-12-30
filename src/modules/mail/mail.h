@@ -74,6 +74,7 @@ struct mail
     dbref to;
     dbref from;
     int number;
+    unsigned int id; /*!< For the API: it never changes, until the server restarts */
     char *time;
     char *subject;
     char *tolist;
