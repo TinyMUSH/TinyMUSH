@@ -83,7 +83,7 @@ What to remember:
 - **Writes of LMDB**: they share a transaction, committed after `db_commit_interval` seconds, at each dump and before each close, always between two commands. `MDB_NOSYNC` was rejected: a power failure could damage the whole database.
 - **Files of the modules**: `db_module_save_changes()` only writes what changed, at an interval of at least 100 times the duration of the operation.
 - **To measure the damage of a crash**, do not count the messages of `@dbck` after `@destroy/instant`: it also gives some when nothing was killed.
-- **Flatfiles**: [FLATFILE_FORMAT.md](../../docs/Code/FLATFILE_FORMAT.md) describes the format. The old ones can still be read, and `dbconvert -3` writes the one of TinyMUSH 3.
+- **Flatfiles**: [FLATFILE_FORMAT.md](FLATFILE_FORMAT.md) describes the format. The old ones can still be read, and `dbconvert -3` writes the one of TinyMUSH 3.
 - **A comparison must show the colors.** `left()` added an invisible code to a plain text, and the test player did not see it.
 - `-ftrivial-auto-var-init=pattern` fills the local variables that are not initialized. The CI uses it with AddressSanitizer.
 
@@ -399,7 +399,7 @@ A module has its own flags and powers. Before, they were all in the tables of th
 
 ### How it works
 
-- [object_module_flags.c](../../src/netmush/object_module_flags.c) has all of it. A module gives its tables to `register_flags()` and `register_powers()`: see the [guide of the modules](../../docs/Code/MODULES_DEVELOPMENT.md#flags-and-powers).
+- [object_module_flags.c](../../src/netmush/object_module_flags.c) has all of it. A module gives its tables to `register_flags()` and `register_powers()`: see the [guide of the modules](MODULES.md#flags-and-powers).
 - **Two words of each object are only for the modules**: 32 flags and 32 powers. Those of the server stay as they were.
 - The server chooses the bits. The database only knows the names, in one record of its own, so the records of the objects do not change. To have more room later, only the size of the words changes.
 - What belongs to a module that is not loaded is kept, and not shown.
@@ -472,7 +472,7 @@ Two accesses, for two uses, with the same operations:
 Each part leaves a game that works.
 
 1. **The separation** (done): the operations in the server, the module `agent` for the local socket. The tests of before pass with `module api`
-2. **WebSocket** (done): `netmush-api`, `api_port`, TLS, limits, and the same tests through it. [docs/API.md](../../docs/API.md) describes it
+2. **WebSocket** (done): `netmush-api`, `api_port`, TLS, limits, and the same tests through it. [docs/API.md](../API.md) describes it
    - The slave tells the game that a client is there only once WebSocket is accepted. A page or a robot takes no place in the game
    - The header `Origin` is not checked: there is no cookie to protect. The page of part 4 changes nothing to that: it keeps no session
 3. **What a client for players needs** (done): login screen, creation of a character, guests, prompts, size of the screen and colors, data of GMCP in both directions
@@ -513,7 +513,7 @@ The server cannot recognize an AI that uses an ordinary character without saying
 
 ## Step 14: panels in the web client
 
-**Done**, with [docs/PANELS.md](../../docs/PANELS.md) for the authors of games. The web client shows panels beside the text: gauges, values, a map, buttons. This client is the first site of every new game, so it knows nothing of any game: the softcode says what to show, and the client only draws it.
+**Done**, with [docs/PANELS.md](../PANELS.md) for the authors of games. The web client shows panels beside the text: gauges, values, a map, buttons. This client is the first site of every new game, so it knows nothing of any game: the softcode says what to show, and the client only draws it.
 
 ### Choices
 
@@ -852,7 +852,7 @@ Done, with the test `moduleoperations`. A part for each one beside the text, und
 
 ## Step 26: sounds in the web client
 
-Done, with the test `websounds` and [docs/SOUNDS.md](../../docs/SOUNDS.md) for the authors of games. The test runs its examples as they are written.
+Done, with the test `websounds` and [docs/SOUNDS.md](../SOUNDS.md) for the authors of games. The test runs its examples as they are written.
 
 - **The protocol is the one of Mudlet**, `Client.Media`, version 1. The softcode already had what it needs: `oob()`.
 - **The files come from the game only.** The page ignores `url`: whoever chooses an address could learn the addresses of the players. `netmush-api` reads the directory `api_sounds`: only audio names, no name that starts with a point, no symbolic link, 16 MiB at most.

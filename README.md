@@ -89,9 +89,9 @@ In the game, `help` describes the commands and functions, and `wizhelp` those of
 | Document | Content |
 |----------|---------|
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Code guidelines, tests, pull requests |
-| [Module Development Guide](docs/Code/MODULES_DEVELOPMENT.md) | How to write a module |
-| [Commands and Registries](docs/Code/COMMANDS_AND_REGISTRIES_REFERENCE.md) | How to add a command, function, flag, power or attribute |
-| [Memory and Strings](docs/Code/ALLOC_DOCUMENTATION.md) | Allocation and strings |
+| [Module Development Guide](docs/Code/MODULES.md) | How to write a module |
+| [Commands and Registries](docs/Code/COMMANDS.md) | How to add a command, function, flag, power or attribute |
+| [Memory and Strings](docs/Code/MEMORY.md) | Allocation and strings |
 | [Flatfile Format](docs/Code/FLATFILE_FORMAT.md) | What a flatfile contains |
 | [Source code documentation](https://tinymush.github.io/TinyMUSH/) | Made by Doxygen from the source code |
 
@@ -107,7 +107,7 @@ TinyMUSH 3 came from the merger of TinyMUSH 2.2 and TinyMUX, by:
 - Scott Dorr (since 3.0 beta 23)
 - Eddy Beaupré (since 3.1 p1, and TinyMUSH 4)
 
-Its versions are 3.0 (the merger), 3.1 and 3.2. Version 3.3 was never released. The [changes of the old versions](docs/Historical/ChangeLog.History.md) and [everybody who took part](AUTHORS.md) have their own pages.
+Its versions are 3.0 (the merger), 3.1 and 3.2. Version 3.3 was never released. The [changes of the old versions](docs/CHANGELOG-OLD.md) and [everybody who took part](AUTHORS.md) have their own pages.
 
 ## Help and Contributions
 

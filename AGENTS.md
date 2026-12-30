@@ -60,4 +60,4 @@ The version is `4.0.0.<number of commits since the tag v4.0.0.0>`. Its tag is on
 
 ## Work in Progress
 
-[plan-netmushRefactor.prompt.md](.github/prompts/plan-netmushRefactor.prompt.md) lists the work done on `src/netmush`, what remains, and the rules for this work.
+[PLAN.md](docs/Code/PLAN.md) lists the work done on `src/netmush`, what remains, and the rules for this work.

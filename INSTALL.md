@@ -220,7 +220,7 @@ module comsys
 
 The [agent module](src/modules/agent/README.md) is compiled but not loaded by default. It lets local programs use the game without Telnet. So are the module for [SQL](#sql) and the [bulletin board](src/modules/bbs/README.md).
 
-See [docs/Code/MODULES_DEVELOPMENT.md](docs/Code/MODULES_DEVELOPMENT.md) for module development.
+See [docs/Code/MODULES.md](docs/Code/MODULES.md) for module development.
 
 ## Starting the Server
 

@@ -217,7 +217,7 @@ void show_owner(dbref player, dbref thing)
 
 Everything that comes from the network, from a player or from a file can be wrong or hostile.
 
-- Allocate and write strings with the macros described in [Memory and Strings](docs/Code/ALLOC_DOCUMENTATION.md), not with `malloc()`, `free()`, `strcpy()`, `strcat()` or `sprintf()`.
+- Allocate and write strings with the macros described in [Memory and Strings](docs/Code/MEMORY.md), not with `malloc()`, `free()`, `strcpy()`, `strcat()` or `sprintf()`.
 - Never use a text that comes from a player as a format: write `"%s", text`.
 - Check an object with `Good_obj()` before you use it, and the permissions of the player before you act.
 - Any softcode that you run can destroy an object or close a connection. Check them again after it.
@@ -227,9 +227,9 @@ Everything that comes from the network, from a player or from a file can be wron
 
 | Document | Content |
 |---|---|
-| [Memory and Strings](docs/Code/ALLOC_DOCUMENTATION.md) | allocation, strings, how to find memory errors |
-| [Commands and Registries](docs/Code/COMMANDS_AND_REGISTRIES_REFERENCE.md) | how to add a command, function, flag, power or attribute |
-| [Module Development Guide](docs/Code/MODULES_DEVELOPMENT.md) | how to extend the server without changing it |
+| [Memory and Strings](docs/Code/MEMORY.md) | allocation, strings, how to find memory errors |
+| [Commands and Registries](docs/Code/COMMANDS.md) | how to add a command, function, flag, power or attribute |
+| [Module Development Guide](docs/Code/MODULES.md) | how to extend the server without changing it |
 | [Flatfile Format](docs/Code/FLATFILE_FORMAT.md) | what a flatfile contains, line by line |
 
 ## Testing
@@ -253,7 +253,7 @@ python3 scripts/regression_test.py -c scripts/regression/functions_math.conf
 
 The commands run as #1 and change the game: do not use a game that matters.
 
-For a change in memory management or in the network code, also run the server tests on a build with [AddressSanitizer](docs/Code/ALLOC_DOCUMENTATION.md#find-a-problem). GitHub does it for each pull request.
+For a change in memory management or in the network code, also run the server tests on a build with [AddressSanitizer](docs/Code/MEMORY.md#find-a-problem). GitHub does it for each pull request.
 
 `scripts/telnet_decoder.py` shows the Telnet negotiation of a server.
 
@@ -281,7 +281,7 @@ For a change in memory management or in the network code, also run the server te
 
 ## Module Development
 
-The [skeleton module](src/modules/skeleton/README.md) is there to be copied. The [Module Development Guide](docs/Code/MODULES_DEVELOPMENT.md) explains the rest.
+The [skeleton module](src/modules/skeleton/README.md) is there to be copied. The [Module Development Guide](docs/Code/MODULES.md) explains the rest.
 
 ## Getting Help
 
