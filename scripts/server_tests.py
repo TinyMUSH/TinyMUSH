@@ -8798,6 +8798,8 @@ def test_penn_names(new_server, checks):
     """The names of PennMUSH for our functions, switches, commands, flags and powers."""
     server = new_server("pennnames", start=False)
     write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    # A game that was updated keeps its own alias.conf
+    shutil.copy(os.path.join(SCRIPTS, "..", "src", "configs", "alias.conf"), os.path.join(server.dir, "configs", "alias.conf"))
     server.start()
     wizard, joe = players(server, "Joe")
 

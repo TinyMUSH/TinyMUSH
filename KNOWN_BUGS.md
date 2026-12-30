@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1503.
+Last review: December 30, 2026, for v4.0.0.1504.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -41,7 +41,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### v4.0.0.1503
+### v4.0.0.1504
 - Names of PennMUSH for what is already here. Functions: `playermem()`, `randword()`, `soundslike()`, `trimtiny()`. Switches: `/inline` of `@dolist`, `@force`, `@switch` and `@trigger`; `/preserve` of `@chown`, `@chownall` and `@chzone`; `/silent` of `@boot` and `give`.
 - New functions `urlencode()` and `urldecode()`: they write a space as `%20`, and `url_escape()` as `+`.
 - `@trigger/inline` shares the registers with the caller, and `@trigger/now` does not.
