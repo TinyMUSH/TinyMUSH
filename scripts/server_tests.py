@@ -11349,7 +11349,10 @@ def test_api(new_server, checks):
                           ("crash", lambda: os.kill(server.pid(), signal.SIGSEGV))):
         restart()
         # Only a restart can say it, but the client always notices
-        checks.check(f"{name}: closed event", ("closed" in texts(joe, 3)) == (name == "@restart"))
+        if name == "@restart":
+            checks.check(f"{name}: closed event", wait_for(lambda: "closed" in texts(joe)))
+        else:
+            checks.check(f"{name}: closed event", "closed" not in texts(joe, 3))
 
         try:
             joe.request("ping")
