@@ -9006,7 +9006,7 @@ performed and the walk down the list stops.
   <number> by <count> times.
  
   This is equivalent to mul(<number>, power(2, <count>)), but is
-  faster.
+  faster. A negative <count> shifts to the right.
  
   Example:
     > say [shl(16, 2)]
@@ -9021,7 +9021,7 @@ performed and the walk down the list stops.
   <number> by <count> times.
  
   This is equivalent to div(<number>, power(2, <count>)), but is
-  faster.
+  faster. A negative <count> shifts to the left.
  
   Example:
     > say [shr(16, 2)]

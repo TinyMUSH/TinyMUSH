@@ -24,6 +24,45 @@
 #include <ctype.h>
 
 /**
+ * @brief Shift a number to the right, for any count
+ *
+ * C does not define a shift by a negative count or by 64 bits and more: the
+ * result depended on the processor. A negative count shifts to the left.
+ *
+ * @param number	Number
+ * @param count		Number of bits
+ * @return Shifted number
+ */
+static long long shift_right(long long number, long long count);
+
+/**
+ * @brief Shift a number to the left, for any count
+ *
+ * @param number	Number
+ * @param count		Number of bits, to the right when it is negative
+ * @return Shifted number
+ */
+static long long shift_left(long long number, long long count)
+{
+    if (count < 0)
+    {
+        return shift_right(number, (count < -63) ? 64 : -count);
+    }
+
+    return (count > 63) ? 0 : (long long)((unsigned long long)number << count);
+}
+
+static long long shift_right(long long number, long long count)
+{
+    if (count < 0)
+    {
+        return shift_left(number, (count < -63) ? 64 : -count);
+    }
+
+    return number >> ((count > 63) ? 63 : count);
+}
+
+/**
  * @brief This function returns the result of leftwards bit-shifting &lt;number&gt;
  *        by &lt;count&gt; times.
  *
@@ -39,7 +78,7 @@
  */
 void fun_shl(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-    fval(buff, bufc, strtoll(fargs[0], (char **)NULL, 10) << strtoll(fargs[1], (char **)NULL, 10), 0);
+    fval(buff, bufc, shift_left(strtoll(fargs[0], (char **)NULL, 10), strtoll(fargs[1], (char **)NULL, 10)), 0);
 }
 
 /**
@@ -58,7 +97,7 @@ void fun_shl(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
  */
 void fun_shr(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-    fval(buff, bufc, strtoll(fargs[0], (char **)NULL, 10) >> strtoll(fargs[1], (char **)NULL, 10), 0);
+    fval(buff, bufc, shift_right(strtoll(fargs[0], (char **)NULL, 10), strtoll(fargs[1], (char **)NULL, 10)), 0);
 }
 
 /**

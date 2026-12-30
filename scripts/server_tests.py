@@ -7233,6 +7233,35 @@ def test_function_memory(new_server, checks):
         checks.check(f"{call} works", found.lower() == expected, repr(found))
 
 
+def test_sort_shift_grid(new_server, checks):
+    """The work of sortby() is limited, and shifts and grids accept extreme numbers."""
+    server = new_server("sortshift", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\nfunction_invocation_limit 100000\n")
+    server.start()
+    wizard = god(server)
+
+    def value(text):
+        return wizard.run(f"think <[{text}]>").split("\r\n")[0]
+
+    for command in ("&same me=[setq(9,add(%q9,1))]0", "&num me=sub(%0,%1)", "&len me=sub(strlen(%0),strlen(%1))", "&down me=sub(%1,%0)", "&wrong me=-1"):
+        wizard.run(command)
+
+    # Equal elements: one comparison for each pair would be 19900
+    count = int(re.sub(r"\D", "", value("setq(9,0)][strlen(sortby(same,repeat(a%b,199)a))]-[%q9").split("-")[-1]) or 99999)
+    checks.check("sorting 200 equal elements needs less than 200 * 8 comparisons", count < 1600, str(count))
+
+    for text, expected in (("sortby(num,3 1 2 10 -4 7 7 0)", "-4 0 1 2 3 7 7 10"), ("sortby(down,3 1 2 10 -4 7 7 0)", "10 7 7 3 2 1 0 -4"),
+                           ("sortby(len,ccc bb a dd e fff)", "a e bb dd ccc fff"), ("sortby(num,shuffle(lnum(150)))", " ".join(map(str, range(150)))),
+                           ("words(sortby(wrong,lnum(100)))", "100"), ("sortby(num,2|1|3,|)", "1|2|3"), ("sortby(num,2 1 3,,|)", "1|2|3"), ("sortby(num,5)", "5"),
+                           ("shl(16,2)", "64"), ("shr(16,2)", "4"), ("shl(-3,2)", "-12"), ("shr(-16,2)", "-4"), ("shl(1,40)", "1099511627776"), ("shl(5,0)", "5"),
+                           ("shl(1,64)", "0"), ("shl(1,1000)", "0"), ("shr(5,64)", "0"), ("shr(-5,64)", "-1"), ("shl(16,-2)", "4"), ("shr(16,-2)", "64"),
+                           ("shl(1,-9223372036854775808)", "0"), ("shr(1,-9223372036854775808)", "0"),
+                           ("gridmake(2,2,a b|c d,,|)", ""), ("grid(1,1)", "a"), ("grid(2,2)", "d"), ("grid(0,1)", ""), ("grid(-2147483648,1)", ""), ("grid(4294967297,1)", ""),
+                           ("grid(1 -2147483648,1 2)", "a b"), ("gridset(-2147483648,1,x)", "#-1 GOT 1 OUT OF RANGE ERRORS"), ("grid(1,1)", "a")):
+        found = value(text)
+        checks.check(text[:60], found.replace("\r", "").strip("<>").split("\n")[0].rstrip() == expected, repr(found))
+
+
 def test_rename_memory(new_server, checks):
     """The old name of an object is freed, but not while a command still uses it."""
     server = new_server("rename", start=False)
@@ -14690,6 +14719,7 @@ TESTS = {
     "channeladmin": test_channel_admin,
     "functionmemory": test_function_memory,
     "renamememory": test_rename_memory,
+    "sortshiftgrid": test_sort_shift_grid,
     "quotafix": test_quota_fix,
     "otherfunctions": test_other_functions,
     "warnings": test_warnings,
