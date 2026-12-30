@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1481.
+Last review: December 30, 2026, for v4.0.0.1487.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1487
+- `ps(<PID>)` follows the same rule as the list of the queue: you must control the object that runs the command, or have the See_Queue power.
+- The test program removes the semaphores that LMDB leaves on macOS.
 
 ### v4.0.0.1481
 - The web client plays sounds and music: the softcode sends them with `oob()`, as `Client.Media` of GMCP, which Mudlet also knows. The files come from the directory of the new parameter `api_sounds`, empty by default. Nothing plays before the player clicks on "Sound off", and the settings have the volume and a description of the sounds in the text. See [docs/SOUNDS.md](docs/SOUNDS.md), `help SOUNDS` and `wizhelp api_sounds`.
