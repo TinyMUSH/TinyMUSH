@@ -15921,6 +15921,37 @@ def run_test(name, test, game, workdir, port):
     return checks, time.time() - started
 
 
+OWNER_FILE = "owner.pid"  # In the directory of a run: the process that uses it
+
+
+def remove_run(workdir):
+    """Stop the programs that still run from this directory, then delete it."""
+    listing = subprocess.run(["ps", "-axww", "-o", "pid=,args="], capture_output=True, text=True, errors="replace", check=False).stdout
+
+    for line in listing.splitlines():
+        pid, _, command = line.strip().partition(" ")
+
+        if workdir + os.sep in command and int(pid) != os.getpid():
+            try:
+                os.kill(int(pid), signal.SIGKILL)
+            except OSError:
+                pass
+
+    shutil.rmtree(workdir, ignore_errors=True)
+
+
+def remove_old_runs():
+    """Clean up after the runs that were killed: their servers would keep their ports."""
+    for path in glob.glob(os.path.join(os.path.realpath(tempfile.gettempdir()), "tinymush-tests-*", OWNER_FILE)):
+        try:
+            os.kill(int(read_file(path)), 0)
+        except ProcessLookupError:
+            print(f"Removing what an interrupted run left: {os.path.dirname(path)}", flush=True)
+            remove_run(os.path.dirname(path))
+        except (OSError, ValueError):
+            pass
+
+
 def main():
     parser = argparse.ArgumentParser(description="TinyMUSH server tests")
     parser.add_argument("game", help="installed game directory (it is not modified)")
@@ -15942,8 +15973,19 @@ def main():
         configs = sorted(glob.glob(os.path.join(SCRIPTS, "regression", "*.conf")), key=os.path.getsize, reverse=True)
         tests.update({os.path.basename(c)[:-5]: regression_test(c, args.telnet) for c in configs})
 
+    remove_old_runs()
     workdir = os.path.realpath(tempfile.mkdtemp(prefix="tinymush-tests-"))  # /tmp is a link on macOS
     failed = 0
+
+    def interrupted(number, _frame):
+        remove_run(workdir)
+        os._exit(128 + number)
+
+    if not args.keep:
+        write_file(os.path.join(workdir, OWNER_FILE), str(os.getpid()))
+
+        for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            signal.signal(number, interrupted)
 
     try:
         with ThreadPoolExecutor(args.jobs) as pool:
@@ -15962,7 +16004,7 @@ def main():
         if args.keep:
             print(f"Server directories: {workdir}")
         else:
-            shutil.rmtree(workdir, ignore_errors=True)
+            remove_run(workdir)
 
     print(f"{len(tests) - failed} of {len(tests)} tests passed")
     return 1 if failed else 0
