@@ -27,7 +27,8 @@ A wizard then makes the groups:
 - A group that a player cannot read does not exist for them: they cannot write there either.
 - The game tells the unread messages at the connection. `@bbscan` is no longer needed in `@aconnect`.
 - The signature is in the board too, set with `@bbsig <text>` in place of the attribute `BB_SIG`. Its softcode can only make a text: the functions that have an effect are refused.
-- Only players use the board, not objects.
+- Only players use the commands, not objects.
+- The softcode reads and writes messages with functions: `bbgroups()`, `bbgroup()`, `bbmessages()`, `bbmessage()` and `bbpost()`. See `help bbs functions`.
 - The messages of a board in softcode are not converted.
 
 A game can keep its board in softcode next to this module: they have different commands and different messages.

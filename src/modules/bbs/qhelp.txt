@@ -2,7 +2,7 @@
 bbs
   A bulletin board: messages for everybody, sorted in groups.
   First look: 'qhelp BBS'
-  Details:    'help bbs', 'wizhelp bbs'
+  Details:    'help bbs', 'help bbs functions', 'wizhelp bbs'
  
 & BBS
  

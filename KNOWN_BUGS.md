@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1425.
+Last review: December 30, 2026, for v4.0.0.1426.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -41,7 +41,8 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
-### v4.0.0.1425
+### v4.0.0.1426
+- **Functions for the bulletin board**: `bbgroups()`, `bbgroup()`, `bbmessages()` and `bbmessage()` read it, and `bbpost()` posts a message. See `help bbs functions`.
 - **The signature of the bulletin board is now in the board**: set it with `@bbsig <text>`, see it with `@bbsig`, remove it with `@bbsig/clear`. The attribute `BB_SIG` is not used any more: copy its text in `@bbsig`. The softcode of a signature still works, but the functions with side effects return `#-1 PERMISSION DENIED`.
 - **`nofx()` and `sandbox()` stop all the functions that they must stop.** With `D`: `write()`, which writes an attribute, and the functions of SQL. With `D` or `O`: `force()`, whose command does anything at once. With `V`: the functions for grids. With `O`: `benchmark()`.
 - The old names of the module `agent` do not work any more: write `module agent`, `agent_socket` and `agent_max_sessions` in place of `module api`, `api_socket` and `api_max_sessions`. The parameters of the public API, such as `api_port`, do not change.

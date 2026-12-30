@@ -682,16 +682,18 @@ static bool is_admin(dbref player)
 }
 
 /**
- * @brief Find a group by its number, its name or the start of its name. Tells the player if there is none
+ * @brief Find a group by its number, its name or the start of its name
  *
  * A group that the player cannot read does not exist for them.
+ *
+ * @param several Set to true if the name is the start of several names
  */
-static BBS_GROUP *find_group(dbref player, char *name)
+static BBS_GROUP *search_group(dbref player, char *name, bool *several)
 {
     BBS_GROUP *found = NULL;
     long number = 0;
-    bool several = false;
 
+    *several = false;
     name = trimmed(name);
     number = read_number(name, INT_MAX);
 
@@ -709,31 +711,44 @@ static BBS_GROUP *find_group(dbref player, char *name)
             return group;
         }
 
-        several = found != NULL;
+        *several = found != NULL;
         found = found ? found : group;
 
-        if (several)
+        if (*several)
         {
             /* An exact name can still come */
             for (group = group->next; group; group = group->next)
             {
                 if (!utf8_strcasecmp(group->name, name) && can_read(player, group))
                 {
+                    *several = false;
                     return group;
                 }
             }
 
-            notify_quiet(player, "BBS: Several groups start with this name.");
             return NULL;
         }
     }
 
-    if (!found)
+    return found;
+}
+
+/** @brief search_group(), for a command: tells the player if there is none */
+static BBS_GROUP *find_group(dbref player, char *name)
+{
+    bool several = false;
+    BBS_GROUP *group = search_group(player, name, &several);
+
+    if (several)
     {
-        notify_quiet(player, *name ? "BBS: There is no such group. See @bblist." : "BBS: Which group? See @bblist.");
+        notify_quiet(player, "BBS: Several groups start with this name.");
+    }
+    else if (!group)
+    {
+        notify_quiet(player, *trimmed(name) ? "BBS: There is no such group. See @bblist." : "BBS: Which group? See @bblist.");
     }
 
-    return found;
+    return group;
 }
 
 /**
@@ -1283,6 +1298,11 @@ static void announce_message(const BBS_GROUP *group, dbref author)
     }
 }
 
+static bool is_full(const BBS_GROUP *group)
+{
+    return group->count >= mod_bbs_config.max_messages || group->next_id == UINT_MAX;
+}
+
 /** @brief Can this player add a message to this group now? Tells why not */
 static bool can_post(dbref player, const BBS_GROUP *group)
 {
@@ -1292,7 +1312,7 @@ static bool can_post(dbref player, const BBS_GROUP *group)
         return false;
     }
 
-    if (group->count >= mod_bbs_config.max_messages || group->next_id == UINT_MAX)
+    if (is_full(group))
     {
         notify_quiet(player, "BBS: This group is full.");
         return false;
@@ -1404,6 +1424,11 @@ static void post_message(dbref player, BBS_GROUP *group, const char *title, cons
     XFREE(body);
     add_message(group, message);
     mark_read(get_member(group, player), message->id);
+}
+
+/** @brief Tell the author and the others about the message that post_message() added */
+static void tell_message(dbref player, const BBS_GROUP *group)
+{
     notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "BBS: Message %d/%d posted in %s.", group->number, group->count, group->name);
     announce_message(group, player);
 }
@@ -1437,6 +1462,7 @@ static void do_bbpost(dbref player, dbref cause __attribute__((unused)), int key
         else if ((group = group_by_number(draft->group)) != NULL && can_post(player, group))
         {
             post_message(player, group, draft->title, draft->text);
+            tell_message(player, group);
             /* The softcode of a lock can destroy the player */
             if ((draft = find_draft(player)) != NULL)
             {
@@ -1467,6 +1493,7 @@ static void do_bbpost(dbref player, dbref cause __attribute__((unused)), int key
     else if (*text)
     {
         post_message(player, group, title, text);
+        tell_message(player, group);
     }
     else if (draft)
     {
@@ -2155,6 +2182,328 @@ static void do_bbconfig(dbref player, dbref cause __attribute__((unused)), int k
 }
 
 /* ---------------------------------------------------------------------------
+ * Functions
+ */
+
+/**
+ * @brief First line of each function that reads the board
+ *
+ * The softcode of a lock can call it while a command runs: it only reads. This lock cannot change the board either.
+ */
+#define BBS_FUNCTION \
+    const bool function_started __attribute__((cleanup(end_command))) = !command_running; \
+    command_running = true
+
+/**
+ * @brief Player for whom a function reads or writes the board. Writes an error if there is none
+ *
+ * An object has no messages: it uses the board for its owner, if it has their rights.
+ */
+static dbref function_reader(dbref player, char *name, char *buff, char **bufc)
+{
+    dbref reader = isPlayer(player) ? player : Owner(player);
+
+    if (name && *trimmed(name) && (reader = lookup_player(player, trimmed(name), 1)) == NOTHING)
+    {
+        XSAFELBSTR("#-1 NO SUCH PLAYER", buff, bufc);
+        return NOTHING;
+    }
+
+    if (reader != player && !Controls(player, reader))
+    {
+        XSAFENOPERM(buff, bufc);
+        return NOTHING;
+    }
+
+    return reader;
+}
+
+/** @brief search_group(), for a function: writes an error if there is none */
+static BBS_GROUP *function_group(dbref reader, char *name, char *buff, char **bufc)
+{
+    bool several = false;
+    BBS_GROUP *group = search_group(reader, name, &several);
+
+    if (!group)
+    {
+        XSAFELBSTR(several ? "#-1 SEVERAL GROUPS" : "#-1 NO SUCH GROUP", buff, bufc);
+    }
+
+    return group;
+}
+
+static void add_number(long number, bool *first, char *buff, char **bufc)
+{
+    if (!*first)
+    {
+        XSAFELBCHR(' ', buff, bufc);
+    }
+
+    *first = false;
+    XSAFELTOS(buff, bufc, number, LBUF_SIZE);
+}
+
+/** @brief bbgroups([<player>]): numbers of the groups that a player can read */
+static void fun_bbgroups(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+{
+    BBS_FUNCTION;
+
+    dbref reader = NOTHING;
+    bool first = true;
+
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 0, 1, buff, bufc) || (reader = function_reader(player, nfargs > 0 ? fargs[0] : NULL, buff, bufc)) == NOTHING)
+    {
+        return;
+    }
+
+    for (const BBS_GROUP *group = groups; group; group = group->next)
+    {
+        if (can_read(reader, group))
+        {
+            add_number(group->number, &first, buff, bufc);
+        }
+    }
+}
+
+/** @brief bbgroup(<group>, <what>[, <player>]): something about a group */
+static void fun_bbgroup(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+{
+    BBS_FUNCTION;
+
+    const BBS_GROUP *group = NULL;
+    const BBS_MEMBER *member = NULL;
+    const char *what = NULL;
+    dbref reader = NOTHING;
+    long number = 0;
+
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 3, buff, bufc) || (reader = function_reader(player, nfargs > 2 ? fargs[2] : NULL, buff, bufc)) == NOTHING || (group = function_group(reader, fargs[0], buff, bufc)) == NULL)
+    {
+        return;
+    }
+
+    member = find_member(group, reader);
+    what = trimmed(fargs[1]);
+
+    if (!strcasecmp(what, "name"))
+    {
+        XSAFELBSTR(group->name, buff, bufc);
+        return;
+    }
+
+    if (!strcasecmp(what, "anonymous"))
+    {
+        XSAFELBSTR(group->anonymous ? group->anonymous : "", buff, bufc);
+        return;
+    }
+
+    if (!strcasecmp(what, "number"))
+    {
+        number = group->number;
+    }
+    else if (!strcasecmp(what, "messages"))
+    {
+        number = group->count;
+    }
+    else if (!strcasecmp(what, "unread"))
+    {
+        number = count_unread(group, reader);
+    }
+    else if (!strcasecmp(what, "last"))
+    {
+        number = group->count > 0 ? (long)group->messages[group->count - 1]->posted : 0;
+    }
+    else if (!strcasecmp(what, "timeout"))
+    {
+        number = group->days;
+    }
+    else if (!strcasecmp(what, "write"))
+    {
+        number = can_write(reader, group);
+    }
+    else if (!strcasecmp(what, "joined"))
+    {
+        number = !member || !member->left;
+    }
+    else if (!strcasecmp(what, "notify"))
+    {
+        number = !member || (!member->left && !member->quiet);
+    }
+    else
+    {
+        XSAFELBSTR("#-1 UNKNOWN FIELD", buff, bufc);
+        return;
+    }
+
+    XSAFELTOS(buff, bufc, number, LBUF_SIZE);
+}
+
+/** @brief bbmessages(<group>[, <all|unread>[, <player>]]): numbers of the messages of a group */
+static void fun_bbmessages(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+{
+    BBS_FUNCTION;
+
+    const BBS_GROUP *group = NULL;
+    const BBS_MEMBER *member = NULL;
+    const char *which = "all";
+    dbref reader = NOTHING;
+    bool first = true, unread = false;
+
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 3, buff, bufc) || (reader = function_reader(player, nfargs > 2 ? fargs[2] : NULL, buff, bufc)) == NOTHING || (group = function_group(reader, fargs[0], buff, bufc)) == NULL)
+    {
+        return;
+    }
+
+    if (nfargs > 1 && *trimmed(fargs[1]))
+    {
+        which = trimmed(fargs[1]);
+    }
+
+    unread = !strcasecmp(which, "unread");
+
+    if (!unread && strcasecmp(which, "all"))
+    {
+        XSAFELBSTR("#-1 USE ALL OR UNREAD", buff, bufc);
+        return;
+    }
+
+    member = find_member(group, reader);
+
+    for (int i = 0; i < group->count; i++)
+    {
+        if (!unread || !has_read(member, group->messages[i]->id))
+        {
+            add_number(i + 1, &first, buff, bufc);
+        }
+    }
+}
+
+/** @brief bbmessage(<group>/<number>, <what>[, <player>]): something about a message. It stays unread */
+static void fun_bbmessage(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+{
+    BBS_FUNCTION;
+
+    const BBS_GROUP *group = NULL;
+    const BBS_MESSAGE *message = NULL;
+    const char *what = NULL;
+    char *position = NULL, *name = NULL;
+    dbref reader = NOTHING;
+    long number = 0;
+
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 3, buff, bufc) || (reader = function_reader(player, nfargs > 2 ? fargs[2] : NULL, buff, bufc)) == NOTHING)
+    {
+        return;
+    }
+
+    position = cut_at(fargs[0], '/');
+
+    if ((group = function_group(reader, fargs[0], buff, bufc)) == NULL)
+    {
+        return;
+    }
+
+    number = position ? read_number(trimmed(position), INT_MAX) : 0;
+
+    if (number < 1 || number > group->count)
+    {
+        XSAFELBSTR("#-1 NO SUCH MESSAGE", buff, bufc);
+        return;
+    }
+
+    message = group->messages[number - 1];
+    what = trimmed(fargs[1]);
+
+    if (!strcasecmp(what, "title"))
+    {
+        XSAFELBSTR(message->title, buff, bufc);
+    }
+    else if (!strcasecmp(what, "text"))
+    {
+        XSAFELBSTR(message->text, buff, bufc);
+    }
+    else if (!strcasecmp(what, "name"))
+    {
+        name = author_name(reader, message);
+        XSAFELBSTR(name, buff, bufc);
+        XFREE(name);
+    }
+    else if (!strcasecmp(what, "author"))
+    {
+        /* Who wrote in an anonymous group is a secret */
+        XSAFELBCHR('#', buff, bufc);
+        XSAFELTOS(buff, bufc, (!message->alias || owns_message(reader, message)) ? message->author : NOTHING, LBUF_SIZE);
+    }
+    else if (!strcasecmp(what, "posted"))
+    {
+        XSAFELTOS(buff, bufc, (long)message->posted, LBUF_SIZE);
+    }
+    else if (!strcasecmp(what, "timeout"))
+    {
+        XSAFELTOS(buff, bufc, message->days, LBUF_SIZE);
+    }
+    else if (!strcasecmp(what, "unread"))
+    {
+        XSAFELTOS(buff, bufc, !has_read(find_member(group, reader), message->id), LBUF_SIZE);
+    }
+    else
+    {
+        XSAFELBSTR("#-1 UNKNOWN FIELD", buff, bufc);
+    }
+}
+
+/** @brief bbpost(<group>/<title>, <text>[, <player>]): post a message, and return its number */
+static void fun_bbpost(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+{
+    if (command_running)
+    {
+        XSAFELBSTR("#-1 ANOTHER COMMAND IS IN PROGRESS", buff, bufc);
+        return;
+    }
+
+    BBS_FUNCTION;
+
+    BBS_GROUP *group = NULL;
+    char *title = NULL;
+    dbref reader = NOTHING;
+
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 3, buff, bufc) || (reader = function_reader(player, nfargs > 2 ? fargs[2] : NULL, buff, bufc)) == NOTHING)
+    {
+        return;
+    }
+
+    title = cut_at(fargs[0], '/');
+
+    if ((group = function_group(reader, fargs[0], buff, bufc)) == NULL)
+    {
+        return;
+    }
+
+    title = one_line(title ? title : "", BBS_TITLE_SIZE);
+
+    if (!*title || !*fargs[1])
+    {
+        XSAFELBSTR("#-1 A MESSAGE NEEDS A TITLE AND A TEXT", buff, bufc);
+    }
+    else if (!can_write(reader, group))
+    {
+        XSAFENOPERM(buff, bufc);
+    }
+    else if (is_full(group))
+    {
+        XSAFELBSTR("#-1 GROUP FULL", buff, bufc);
+    }
+    else
+    {
+        post_message(reader, group, title, fargs[1]);
+        XSAFELTOS(buff, bufc, group->number, LBUF_SIZE);
+        XSAFELBCHR('/', buff, bufc);
+        XSAFELTOS(buff, bufc, group->count, LBUF_SIZE);
+        announce_message(group, reader);
+    }
+
+    XFREE(title);
+}
+
+/* ---------------------------------------------------------------------------
  * File
  */
 
@@ -2583,10 +2932,19 @@ CMDENT mod_bbs_cmdtable[] = {
     {(char *)"@bbconfig", NULL, BBS_WRITES, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_bbconfig}},
     {(char *)NULL, NULL, 0, 0, 0, NULL, NULL, NULL, {NULL}}};
 
+FUN mod_bbs_functable[] = {
+    {"BBGROUPS", fun_bbgroups, 0, FN_VARARGS, CA_PUBLIC, NULL},
+    {"BBGROUP", fun_bbgroup, 0, FN_VARARGS, CA_PUBLIC, NULL},
+    {"BBMESSAGES", fun_bbmessages, 0, FN_VARARGS, CA_PUBLIC, NULL},
+    {"BBMESSAGE", fun_bbmessage, 0, FN_VARARGS, CA_PUBLIC, NULL},
+    {"BBPOST", fun_bbpost, 0, FN_VARARGS | FN_DBFX | FN_OUTFX, CA_NO_SLAVE | CA_NO_GUEST, NULL},
+    {NULL, NULL, 0, 0, 0, NULL}};
+
 void mod_bbs_init(void)
 {
     mod_bbs_config.connect_scan = 1;
     mod_bbs_config.max_messages = 1000;
     register_powers("bbs", mod_bbs_powers);
     register_commands(mod_bbs_cmdtable);
+    register_functions(mod_bbs_functable);
 }

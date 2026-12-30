@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 30, 2026, after v4.0.0.1425.
+Updated on December 30, 2026, after v4.0.0.1426.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -1098,6 +1098,7 @@ Done: the whole server called at random, on the builds with AddressSanitizer, UB
 Done.
 
 - **`@bbsig` keeps the signature in the file of the bulletin board**, in records `S` after the drafts. It is evaluated at each message, with all the limits of `nofx()` and its own registers: a signature makes a text, and nothing else.
+- **Functions of the board.** They see what the player sees: locks, anonymous authors, unread messages. An object works for its owner only if it controls them. The softcode of a lock can read the board while a command runs, and `bbpost()` is then refused.
 - **The types of the functions with side effects** (`FN_DBFX`, `FN_QFX`, `FN_OUTFX`, `FN_VARFX`, `FN_STACKFX`) were checked with the call graph of GCC (`-fcallgraph-info`), from each function of the softcode to what writes, sends or queues. A new function that has an effect needs its type in the table, and a line in the test `nofx`.
 - Not in the list, as in TinyMUSH 3: `search()`, `stats()` and `entrances()`, which can cost money, and `setq()`, which only changes registers (`private()` and `localize()` are for this).
 - **No old names for what version 4 added.** The aliases of the module `agent` are gone. Those that help the games of TinyMUSH 3, TinyMUX or PennMUSH stay.
