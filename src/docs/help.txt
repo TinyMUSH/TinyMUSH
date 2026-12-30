@@ -493,8 +493,8 @@ pose		reply		say		think		whisper
  
 Movement:
  
-@teleport	drop		enter		get		give
-goto		home		leave
+@patrol		@teleport	@walk		drop		enter
+get		give		goto		home		leave
  
 Database alteration:
  
@@ -3649,6 +3649,43 @@ Example:
  
   '@branch' is the same as '@switch/now'.
  
+& @WALK
+& @PATROL
+  Command: @walk[/<switches>] <object>=<room>
+           @patrol[/<switches>] <object>=<room> <room>...
+           @walk/stop <object>
+ 
+  Makes an object travel by itself, one exit per second. With @walk it goes to
+  <room> and stops. With @patrol it goes from each room to the next one, then
+  again to the first, without end: give two rooms or more, by their dbrefs.
+ 
+  You must control the object, and it must be a thing in a room. It takes the
+  shortest path between the rooms that have the flag NAVIGABLE, as route()
+  does, and passes the exits as if it typed their names: the locks, the
+  messages and the actions of the exits and of the rooms work as usual.
+ 
+  You are told when the object arrives, and when an exit stops it. @walk then
+  ends, but a patrol waits until the exit lets it pass. If the map changes,
+  the object looks for another path.
+ 
+  Switches:
+    /locked   Look at the lock of each exit first: if it is closed, the object
+              does not try it, and nobody sees the fail messages of the exit.
+    /quiet    Tell you nothing. The messages of the exits that the object
+              controls are not shown either.
+    /stop     End the travel. @halt, the HALTED flag, a new travel and the
+              destruction of the object end it too.
+ 
+  A travel does not survive a restart of the server: use @startup to begin a
+  patrol again. A player cannot have more objects that travel than commands in
+  the queue.
+ 
+  Example:
+    > @patrol Guard=#120 #131 #127
+    Guard begins patrolling 3 rooms.
+ 
+  See also: route(), lrooms(), NAVIGABLE, @halt, @startup.
+ 
 & @teleport
  
 Command:  @teleport[/quiet] [<mobile>=] <destination obj>
@@ -4812,6 +4849,15 @@ Example: @sex me = female
   nobody can play it with Telnet, SSH or the web, and it cannot be a wizard.
   hastype(*<player>, AGENT) finds it, and so does '@search type=agents'. Only
   #1 can change this flag.
+ 
+& NAVIGABLE
+  Flag: NAVIGABLE     (rooms)
+ 
+  This room is part of the map that route(), @walk and @patrol use to find
+  their paths. Anyone can then know which exits lead to it, except those that
+  are DARK. Leave the flag out of the private rooms.
+ 
+  See also: route(), @walk.
  
 & ABODE
   Flag: ABODE (A)
@@ -6234,7 +6280,7 @@ See also: @link, @open.
 	knows()
 	lastaccess()	lastcreate()	lastmod()	lcon()
 	ctime()		mtime()		lplayers()	lthings()
-	nplayers()	nthings()	ncon()
+	nplayers()	nthings()	ncon()		lrooms()
 	lexits()	loc()		locate()	lock()
 	lockdecode()	lockencode()	lparent()	lwho()
 	money()		moves()		name()		nearby()
@@ -6242,7 +6288,8 @@ See also: @link, @open.
 	orflags()
 	owner()		parent()	pfind()		playmem()
 	pmatch()	ports()		programmer()	ps()
-	rloc()		room()		search()	sees()
+	rloc()		room()		route()		search()
+	sees()
 	session()	slaves()	stats()		terminfo()
 	type()		visible()	where()		width()
 	writable()	xcon()		zone()		zwho()
@@ -9857,6 +9904,23 @@ performed and the walk down the list stops.
     You say, "#302 #10 #9 #8 #6"
   See also: lcon(), @dolist, PARENT OBJECTS.
 
+& LROOMS()
+  Function: lrooms(<room>[, <depth>[, <all>]])
+ 
+  Returns the rooms around <room>: those where its exits lead, and those of
+  its parents, if you see these exits. With <depth>, it goes on through the
+  exits of these rooms, up to <depth> exits away (1 by default, at most 50).
+  If <all> is 0, only the rooms that are exactly <depth> exits away are
+  returned.
+ 
+  The list only has the rooms that you can examine, and the one where you are.
+ 
+  Example:
+    > say lrooms(here) / [lrooms(here, 2, 0)]
+    You say, "#12 #63 / #70 #82"
+ 
+  See also: lexits(), route(), entrances().
+ 
 & ENTRANCES()
   Function: entrances([<loc>[,<type>[,<low>[,<high>]]]])
  
@@ -13150,6 +13214,33 @@ performed and the walk down the list stops.
     CMD_LOOK FN_TITLE
  
   See also: lattr(), lattrp(), regmatch().
+ 
+& ROUTE()
+  Function: route(<from>, <to>[, <options>])
+ 
+  Returns the exit to take in the room <from> to go to the room <to> by the
+  shortest path. The path only goes through rooms that have the flag
+  NAVIGABLE, <from> and <to> included, and through exits that always lead to
+  the same room. A DARK exit is only used if you can examine it.
+ 
+  <options> is a list of these words:
+    path       Return all the exits to take, in order.
+    distance   Return the number of exits to take.
+    locked     Check that the first exit lets you pass now.
+    rebuild    Accepted for TinyMUX, and does nothing here.
+ 
+  The locks of the other exits are not checked: they can change before you
+  come to them.
+ 
+  Errors: #-1 NOT NAVIGABLE, #-1 NO ROUTE, #-1 EXIT IMPASSABLE, #-1 if <from>
+  and <to> are the same room (the path is then empty, and the distance 0), and
+  #-2 for an unknown option or something that is not a room.
+ 
+  Example:
+    > say route(#120, #131) / [route(#120, #131, path)]
+    You say, "#140 / #140 #152 #163"
+ 
+  See also: @walk, lrooms(), lexits(), NAVIGABLE.
  
 & ROMAN()
   Function: roman(<number>)

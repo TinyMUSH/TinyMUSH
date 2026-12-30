@@ -761,6 +761,7 @@ FUN flist[] = {
     {"LRAND", fun_lrand, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"LREGS", fun_lregs, 0, 0, CA_PUBLIC, NULL},
     {"LREPLACE", fun_lreplace, 0, FN_VARARGS, CA_PUBLIC, NULL},
+    {"LROOMS", fun_lrooms, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"LSTACK", fun_lstack, 0, FN_VARARGS | FN_STACKFX, CA_PUBLIC, NULL},
     {"LSTRUCTURES", fun_lstructures, 0, FN_VARFX, CA_PUBLIC, NULL},
     {"LT", fun_lt, 2, 0, CA_PUBLIC, NULL},
@@ -900,6 +901,7 @@ FUN flist[] = {
     {"ROMAN", fun_roman, 1, 0, CA_PUBLIC, NULL},
     {"ROOM", fun_room, 1, 0, CA_PUBLIC, NULL},
     {"ROUND", fun_round, 2, 0, CA_PUBLIC, NULL},
+    {"ROUTE", fun_route, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"RPAD", fun_rjust, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"RTABLES", process_tables, 0, FN_VARARGS | JUST_RIGHT, CA_PUBLIC, NULL},
     /**

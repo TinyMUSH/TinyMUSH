@@ -39,7 +39,7 @@ set(NETMUSH_SOURCES
     functions_list_sets.c functions_list_sort.c functions_list_tables.c functions_list_utils.c functions_math.c
     functions_math_arith.c functions_math_bitwise.c functions_math_compare.c functions_math_logic.c
     functions_math_numbers.c functions_math_trig.c functions_math_vector.c functions_misc.c functions_misc_action.c
-    functions_misc_time.c functions_object.c functions_object_attrs.c functions_object_contents.c
+    functions_misc_time.c functions_object.c functions_object_attrs.c functions_object_contents.c functions_object_route.c
     functions_object_flags.c functions_object_locks.c functions_object_search.c functions_object_speak.c
     functions_string.c functions_string_align.c functions_string_ansi.c functions_string_border.c
     functions_string_change.c functions_string_letters.c functions_string_chars.c functions_string_encode.c
@@ -53,7 +53,7 @@ set(NETMUSH_SOURCES
     cmd_addcommand.c cmd_create.c cmd_create_object.c cmd_decompile.c cmd_destroy.c cmd_examine.c cmd_flow.c
     cmd_help.c cmd_hook.c cmd_look.c cmd_look_content.c cmd_look_pretty.c cmd_mark.c cmd_money.c cmd_move.c
     cmd_program.c cmd_quota.c cmd_redirect.c cmd_search.c cmd_set.c cmd_set_attr.c cmd_set_lock.c
-    cmd_scan.c cmd_set_name.c cmd_set_owner.c cmd_speech.c cmd_stats.c cmd_sweep.c cmd_verb.c cmd_warnings.c cmd_wizard.c
+    cmd_scan.c cmd_set_name.c cmd_set_owner.c cmd_speech.c cmd_stats.c cmd_sweep.c cmd_verb.c cmd_walk.c cmd_warnings.c cmd_wizard.c
 )
 
 # Add backend-specific source files

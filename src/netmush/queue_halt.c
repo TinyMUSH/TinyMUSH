@@ -108,6 +108,7 @@ int halt_que(dbref player, dbref object)
 
 	numhalted = 0;
 	halt_all = ((player == NOTHING) && (object == NOTHING)) ? 1 : 0;
+	walk_halt(player, object);
 
 	if (halt_all)
 	{
