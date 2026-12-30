@@ -121,6 +121,19 @@ static long long ask_number(sqlite3 *db, const char *query)
 	return number;
 }
 
+/** @brief Use the mode WAL. Returns false if it failed */
+static bool use_wal(sqlite3 *db, LANE *lane)
+{
+	int result = sqlite3_exec(db, "PRAGMA journal_mode=WAL", NULL, NULL, NULL);
+
+	while (result == SQLITE_BUSY && wait_lock(lane, 0))
+	{
+		result = sqlite3_exec(db, "PRAGMA journal_mode=WAL", NULL, NULL, NULL);
+	}
+
+	return result == SQLITE_OK;
+}
+
 /** @brief Open the database, and create it if there is none. Returns NULL if it failed */
 void *engine_open(LANE *lane, char *error)
 {
@@ -136,9 +149,10 @@ void *engine_open(LANE *lane, char *error)
 		return NULL;
 	}
 
-	/* The mode WAL lets one connection write while the other reads */
+	/* The mode WAL lets one connection write while the other reads. A new file goes to this mode only once: if both
+	 * connections ask for it at the same time, SQLite refuses one of them without a call to wait_lock() */
 	if (sqlite3_open_v2(database, &c->db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX, NULL) != SQLITE_OK || sqlite3_busy_handler(c->db, wait_lock, lane) != SQLITE_OK ||
-		sqlite3_exec(c->db, "PRAGMA journal_mode=WAL", NULL, NULL, NULL) != SQLITE_OK || (page = ask_number(c->db, "PRAGMA page_size")) <= 0)
+		!use_wal(c->db, lane) || (page = ask_number(c->db, "PRAGMA page_size")) <= 0)
 	{
 		snprintf(error, ERROR_SIZE, "Cannot open the SQL database: %s", c->db ? sqlite3_errmsg(c->db) : "no memory");
 		log_text(error);
