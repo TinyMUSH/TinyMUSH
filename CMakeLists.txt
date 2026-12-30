@@ -197,9 +197,8 @@ function(install_module_help module)
     endif()
 
     foreach(name help wizhelp qhelp)
-        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${name}.txt")
-            install(FILES ${name}.txt DESTINATION "${directory}" RENAME "${name}_${module}.txt")
-        endif()
+        # OPTIONAL is decided at each installation: a file that is added later needs no new configuration
+        install(FILES ${name}.txt DESTINATION "${directory}" RENAME "${name}_${module}.txt" OPTIONAL)
     endforeach()
 endfunction()
 
