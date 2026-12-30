@@ -13771,6 +13771,7 @@ performed and the walk down the list stops.
   <state> is blank, a wait time in seconds, the dbref of a semaphore,
   <semaphore>/<attribute>, or <semaphore>/<wait time>; and <command>
   is the text of the command associated with that queue entry.
+  You must control <doer>, or have the See_Queue power.
  
   See also: @ps
  
