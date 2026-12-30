@@ -33,6 +33,20 @@ dbref create_obj(dbref player, int objtype, const char *name, int cost)
 	return create_obj_from(player, objtype, name, cost, NOTHING);
 }
 
+/**
+ * @brief Is this still the object that something in memory was linked to?
+ *
+ * The number of a destroyed object is used again. \@function, \@addcommand and \@hook keep the time
+ * when their object was created, to know it from a newer one.
+ *
+ * @param thing   Number of the object
+ * @param created When the object of the link was created
+ */
+bool same_object(dbref thing, time_t created)
+{
+	return Good_obj(thing) && CreateTime(thing) == created;
+}
+
 /** @brief As create_obj(), for the clone of an object */
 dbref create_obj_from(dbref player, int objtype, const char *name, int cost, dbref source)
 {

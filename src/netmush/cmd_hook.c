@@ -391,6 +391,7 @@ void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
 	hp = (HOOKENT *)XMALLOC(sizeof(HOOKENT), "hp");
 	hp->thing = thing;
 	hp->atr = atr;
+	hp->created = CreateTime(thing);
 	hp->now = false;
 
 	/*

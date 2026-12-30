@@ -316,6 +316,12 @@ static bool check_userdef_access(dbref player, HOOKENT *hookp, char *cargs[], in
 	GDATA *preserve = NULL;
 	bool result = false;
 
+	/* Without its object, nobody has the permission */
+	if (!same_object(hookp->thing, hookp->created))
+	{
+		return false;
+	}
+
 	/* Retrieve permission attribute from the specified object */
 	tstr = atr_get(hookp->thing, hookp->atr, &aowner, &aflags, &alen);
 

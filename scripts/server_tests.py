@@ -9212,6 +9212,86 @@ def test_hook_override(new_server, checks):
     sees("the hook does not go to the new object", joe, "say hello", "You say", "Heard")
 
 
+def test_object_links(new_server, checks):
+    """The links of @function, @addcommand and @hook are for an object, not for a newer one with its number."""
+    server = new_server("objectlinks", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def number(client, name):
+        return re.search(r"<<(.*?)>>", client.run(f"think <<[num({name})]>>")).group(1)
+
+    def value(client, text):
+        return re.search(r"<<(.*?)>>", client.run(f"think <<[{text}]>>"), re.S).group(1)
+
+    def tool():
+        """An object with a link of each kind."""
+        wizard.run("@create Tool")
+        thing = number(wizard, "Tool")
+
+        for name, text in (("PLAIN", "plain"), ("PRIV", "priv"), ("ADDED", "$zork:@pemit %#=Added."), ("BEFORE", "[pemit(%#,Before.)]"), ("AFTER", "[pemit(%#,After.)]"), ("PERMIT", "1")):
+            wizard.run(f"&{name} {thing}={text}")
+
+        for command in (f"@function plain={thing}/PLAIN", f"@function/privileged priv={thing}/PRIV", f"@addcommand zork={thing}/ADDED",
+                        f"@hook/before look={thing}/BEFORE", f"@hook/after look={thing}/AFTER", f"@hook/permit score={thing}/PERMIT"):
+            wizard.run(command)
+
+        return thing
+
+    def works(text):
+        checks.check(f"functions {text}", value(wizard, "plain()") + value(joe, "priv()") == "plainpriv")
+        checks.check(f"added command {text}", "Added." in joe.run("zork"))
+        looked = joe.run("look")
+        checks.check(f"hooks {text}", "Before." in looked and "After." in looked, looked)
+        checks.check(f"permission {text}", "Pennies" in joe.run("score"))
+
+    thing = tool()
+    works("at first")
+    wizard.run(f"@destroy/instant {thing}")
+    time.sleep(1.1)
+    wizard.run("@dbck")
+    checks.check("permission without its object", "Permission denied" in joe.run("score"), joe.run("score"))
+
+    # The number goes to an object of Joe, with the same attributes
+    for i in range(20):
+        joe.run(f"@create Mine{i}")
+
+        if number(joe, f"Mine{i}") == thing:
+            break
+
+    checks.check("the number is used again", number(joe, f"Mine{i}") == thing)
+
+    for name, text in (("PLAIN", "theirs"), ("PRIV", "theirs"), ("ADDED", "$zork:@pemit %#=Theirs."), ("BEFORE", "[pemit(%#,Theirs.)]"), ("AFTER", "[pemit(%#,Theirs.)]"), ("PERMIT", "1")):
+        joe.run(f"&{name} {thing}={text}")
+
+    checks.check("the new object has its attributes", value(joe, f"get({thing}/PLAIN)") == "theirs")
+    checks.check("functions", value(wizard, "plain()") + value(wizard, "priv()") == "", value(wizard, "plain()") + value(wizard, "priv()"))
+    # The text of a $ command comes from the queue: wait for something later in the queue
+    wizard.send("zork")
+    wizard.send("@wait 0=think LATER")
+    checks.check("added command", b"Theirs." not in wizard.read_until(b"LATER"))
+    looked = wizard.run("look")
+    checks.check("hooks", "Theirs." not in looked and "Limbo" in looked, looked)
+    checks.check("permission", "Permission denied" in joe.run("score"), joe.run("score"))
+    checks.check("not for #1", "Pennies" in wizard.run("score"))
+
+    # New links to the same number and attribute
+    wizard.run(f"@chown {thing}=me")
+    wizard.run(f"@set {thing}=!halt")
+
+    for name, text in (("PLAIN", "plain"), ("PRIV", "priv"), ("ADDED", "$zork:@pemit %#=Added."), ("BEFORE", "[pemit(%#,Before.)]"), ("AFTER", "[pemit(%#,After.)]")):
+        wizard.run(f"&{name} {thing}={text}")
+
+    for command in (f"@function plain={thing}/PLAIN", f"@function/privileged priv={thing}/PRIV",
+                    f"@hook/before look={thing}/BEFORE", f"@hook/after look={thing}/AFTER", f"@hook/permit score={thing}/PERMIT"):
+        wizard.run(command)
+
+    answer = wizard.run(f"@addcommand zork={thing}/ADDED")
+    checks.check("@addcommand again", "already added" not in answer, answer)
+    works("again")
+
+
 def test_paths(new_server, checks):
     """The paths between the rooms, and the objects that follow them."""
     server = new_server("paths", start=False)
@@ -17235,6 +17315,7 @@ TESTS = {
     "pennnames": test_penn_names,
     "scenes": test_scenes,
     "hookoverride": test_hook_override,
+    "objectlinks": test_object_links,
     "paths": test_paths,
     "connlog": test_connection_log,
     "orphanzone": test_orphan_zone,

@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1509.
+Last review: December 30, 2026, for v4.0.0.1511.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.1487, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.1511, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -40,6 +40,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1511
+
+- **Security: the links of `@function`, `@addcommand` and `@hook` outlived their object.** The number of a destroyed object is used again: if an administrator destroyed an object and left such a link, it went to the next object with this number, and could run the softcode of any player, with the rights of the caller for `@function`. These links now stop with their object: the function gives nothing, the hook does nothing, and a command with `@hook/permit` is refused to everybody but #1.
 
 ### v4.0.0.1509
 
