@@ -1,24 +1,72 @@
+# Authors and Contributors
+
+The people who made TinyMUSH, from the newest version to the oldest. Names with an `@` or in parentheses are those used in the games or on GitHub. [CHANGELOG.md](CHANGELOG.md) and [CHANGELOG-OLD.md](docs/CHANGELOG-OLD.md) tell what each version changed.
+
+If your name is missing or wrong, please [open an issue](https://github.com/TinyMUSH/TinyMUSH/issues): it is a mistake, not a choice.
+
 # TinyMUSH 4.0 Credits
 
-Thanks to the following people, who contributed patches or helped to solve issues:
+TinyMUSH 4.0 is written by Eddy Beaupré ("Tyr"), who maintains it, from the code of 3.3.
 
-- Lydia Leong, for a lot of good advice.
+These people contributed code:
+
+- Aline Abler (HappyTetrahedron): the flag `OPEN_OK` and its lock, fixes in the locks, the substitutions, the regular expressions and the colors, and the first automatic regression tests. Their many precise reports also led to fixes in `choose()`, `@trigger`, `@ps` and the flatfiles.
+- Scott Dorr ("Myrddin", firstmagic), of the TinyMUSH 3 team: the build on macOS.
+- Paul Munn (pmunn): the Docker image.
+
+These people reported problems that were then fixed:
+
+- cksmith, who found why `queue_write()` could block the server, and how to fix it.
+- imipak and csKarl: the default lock.
+- codesmithKarl: the move to PCRE2.
+- mcdent: the build on Linux.
+
+We also thank:
+
+- Lydia Leong ("Amberyl"), for a lot of good advice, and for the permission to bring the MUSH Manual up to date.
+- Stephen Dennis (Brazilofmux), author of [TinyMUX](https://github.com/brazilofmux/tinymux), where many of our new functions and commands come from: those for the mail and the channels, the history of the channels and of the connections, `@scan`, `route()`, `@walk` and `@patrol`, and dozens of small functions.
+- Ashen-Shugar, of RhostMUSH, for the discussions and the ideas that came out of them.
+- The developers of [PennMUSH](https://github.com/pennmush/pennmush), whose work inspired another part of what is new: `@hook/override`, `@retry`, `@message`, `@follow`, the events of the game, the warnings about buildings, `reswitch()`, `timecalc()`, and many names of functions.
+
+AI assistants, GitHub Copilot and Claude, helped to write and review code, tests and documents, under the direction of Eddy Beaupré. The commits name them.
 
 # TinyMUSH 3.3 Credits
 
-Thanks to the following people, who contributed patches or helped to solve issues:
+TinyMUSH 3.3 is the work of Eddy Beaupré ("Tyr"), from 2012 to 2021. It was never released: its code became TinyMUSH 4.
+
+These people contributed patches or helped to solve issues:
 
 - Susan Tussing, who fixed some issues with structures.
-- Stephen Dennis, who pointed out an old bug in mail.c dating from TinyMUX 1.6.
-- Ashen-Shugar, who is continuously pointing out new bugs, and throws in an idea now and then.
+- Adam Dray (adamdray), who tested the builds on macOS, Debian and Ubuntu, and found the cause of an error in the booleans.
+- belisariussmith, who helped to look for the causes of these problems.
+- CrypticalCode0, who proposed data types with a fixed width.
+- Arenlor and moxventura: the build with OpenSSL 1.1.
+- jaybird1905: the build on macOS.
+- mrsenile (colors), psc943 (memory), callicrates (a wrong archive) and ericdaltman (SQL), for their reports.
+
+We also thank:
+
+- Stephen Dennis (Brazilofmux), author of TinyMUX, who pointed out an old bug in mail.c dating from TinyMUX 1.6.
+- Ashen-Shugar, of RhostMUSH, who is continuously pointing out new bugs, and throws in an idea now and then.
 
 # TinyMUSH 3.2 Credits
 
-TinyMUSH 3.2 is primarily the work of Lydia Leong, who wrote almost all (if not all) of the new features and enhancements. Things change as we grow older, priorities too, and she still finds the time to keep an eye on the software, and to enhance it when she can or gets new ideas.
+TinyMUSH 3.2 is primarily the work of Lydia Leong ("Amberyl"), who wrote almost all of the new features and enhancements: the object IDs, the process IDs of the queue, `@include`, and dozens of functions. Things change as we grow older, priorities too, and she still finds the time to keep an eye on the software, and to enhance it when she can or gets new ideas.
 
 I know, these are not the usual credits, but I think Lydia deserves a release in her name, to celebrate her many years of involvement in the MU* community.
 
 Keep up the good work, Lydia. Thanks for everything you have done.
+
+The other contributors are:
+
+- Eddy Beaupré ("Tyr"): the build tools, GDBM 1.8.3, fixes for macOS, the operating system in `@version`, and the final release of June 2011.
+- kaganeko: the SQL drivers for PostgreSQL and SQLite 3.
+
+Some ideas came from others:
+
+- PennMUSH: the object IDs, `@include`, `align()`, `benchmark()`, `baseconv()`, `etimefmt()` and the justification of `table()`.
+- RhostMUSH: `bound()` and `ibreak()`.
+- Talvo: the parameter `info_text`.
 
 # TinyMUSH 3.0 Credits
 
