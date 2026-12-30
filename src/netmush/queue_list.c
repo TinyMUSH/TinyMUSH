@@ -2,6 +2,7 @@
  * @file queue_list.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Queue display and administrative commands
+ * @ingroup queue
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -30,7 +31,7 @@
  * Iterates through a queue (player, object, wait, or semaphore) and displays entries
  * matching player_targ/obj_targ filters. Supports three detail modes: summary (count only),
  * brief (one line per entry), and long (multi-line with arguments and enactor). Used by
- * cque_do_ps() to implement the @ps command for queue inspection and monitoring.
+ * cque_do_ps() to implement the \@ps command for queue inspection and monitoring.
  *
  * Display modes (key parameter):
  * - PS_SUMM: Count matching entries without displaying individual commands
@@ -185,9 +186,9 @@ static void cque_show_que(dbref player, int key, BQUE *queue, int *qtot, int *qe
 }
 
 /**
- * @brief Command interface for displaying queue status and entries (@ps command).
+ * @brief Command interface for displaying queue status and entries (\@ps command).
  *
- * Implements the @ps command that displays pending commands across all four queue types
+ * Implements the \@ps command that displays pending commands across all four queue types
  * (player, object, wait, semaphore) with filtering by player/object ownership. Supports
  * three detail levels (brief, summary, long) and optional "all queues" mode for wizards.
  * Delegates to cque_show_que() for each queue type, then displays aggregate statistics.
@@ -220,7 +221,7 @@ static void cque_show_que(dbref player, int key, BQUE *queue, int *qtot, int *qe
  * Invalid switch combinations notify player with "Illegal combination of switches."
  * Permission denied on PS_ALL without See_Queue shows NOPERM_MESSAGE.
  *
- * @param player DBref of player issuing the @ps command
+ * @param player DBref of player issuing the \@ps command
  * @param cause  DBref of cause object (unused, for command interface consistency)
  * @param key    Command flags: PS_BRIEF/PS_SUMM/PS_LONG for detail, PS_ALL for global view
  * @param target Target specification: player/object name to filter, or empty for self
@@ -357,9 +358,9 @@ static bool _cque_parse_queue_arg(const char *arg, int *val)
 }
 
 /**
- * @brief Administrative command interface for manual queue manipulation (@queue command).
+ * @brief Administrative command interface for manual queue manipulation (\@queue command).
  *
- * Implements the @queue command with two operational modes: QUEUE_KICK for forced command
+ * Implements the \@queue command with two operational modes: QUEUE_KICK for forced command
  * execution, and QUEUE_WARP for time manipulation of wait/semaphore queues. Provides
  * wizard-level control over queue processing for debugging, performance testing, and
  * emergency queue management. Temporarily enables CF_DEQUEUE flag if disabled to ensure
@@ -394,7 +395,7 @@ static bool _cque_parse_queue_arg(const char *arg, int *val)
  * - QUEUE_WARP negative: "WaitQ timer set back X seconds."
  * - QUEUE_WARP zero: "Object queue appended to player queue."
  *
- * @param player DBref of player issuing the @queue command (typically wizard)
+ * @param player DBref of player issuing the \@queue command (typically wizard)
  * @param cause  DBref of cause object (unused, for command interface consistency)
  * @param key    Operation mode: QUEUE_KICK for forced execution, QUEUE_WARP for time adjustment
  * @param arg    String argument: command count for QUEUE_KICK, time offset for QUEUE_WARP

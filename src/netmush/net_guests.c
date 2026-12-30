@@ -2,6 +2,7 @@
  * @file net_guests.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Guest account pool management and multiguest login handling
+ * @ingroup net
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

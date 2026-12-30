@@ -2,6 +2,7 @@
  * @file cmd_move.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Movement commands, teleportation, and location transition handling
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

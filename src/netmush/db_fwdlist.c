@@ -2,6 +2,7 @@
  * @file db_fwdlist.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Forward list management for AUDIBLE attribute propagation
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

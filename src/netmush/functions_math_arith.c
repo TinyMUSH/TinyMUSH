@@ -2,6 +2,7 @@
  * @file functions_math_arith.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Arithmetic division built-ins: sub, div, floordiv, fdiv, modulo, remainder
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

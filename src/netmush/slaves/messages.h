@@ -2,6 +2,7 @@
  * @file messages.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief What the game and its slaves say to each other
+ * @ingroup slaves
  * @version 4.0
  *
  * The game starts one slave for each protocol of the players. Two kinds of local connections join them:

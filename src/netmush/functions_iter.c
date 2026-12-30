@@ -2,6 +2,7 @@
  * @file functions_iter.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Core iteration functions (perform_loop, perform_iter, iter context accessors)
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

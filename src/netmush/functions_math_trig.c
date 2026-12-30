@@ -2,6 +2,7 @@
  * @file functions_math_trig.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Transcendental and scientific math functions: trig, log, power, base conversion
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

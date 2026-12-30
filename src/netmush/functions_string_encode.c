@@ -2,6 +2,7 @@
  * @file functions_string_encode.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Digests and base64, to exchange texts with other programs
+ * @ingroup functions
  * @version 4.0
  *
  * The names and the results are those of TinyMUX.

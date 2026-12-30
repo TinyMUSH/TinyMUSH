@@ -2,6 +2,7 @@
  * @file db_flatfile_v4.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Flatfile of TinyMUSH 4: named fields, flags, powers and attributes, with a checksum
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

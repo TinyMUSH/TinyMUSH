@@ -2,6 +2,7 @@
  * @file object_attr_match.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Matching of $-commands and ^-listens on objects
+ * @ingroup object
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

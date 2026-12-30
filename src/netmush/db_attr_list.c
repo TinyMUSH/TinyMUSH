@@ -2,6 +2,7 @@
  * @file db_attr_list.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Lists of the attributes of an object, and work on all of its attributes
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

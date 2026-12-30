@@ -1,7 +1,8 @@
 /**
  * @file command_list_server.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief @list for the server itself: hash tables, help files, process, memory
+ * @brief \@list for the server itself: hash tables, help files, process, memory
+ * @ingroup command
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

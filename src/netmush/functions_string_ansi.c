@@ -2,6 +2,7 @@
  * @file functions_string_ansi.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief ANSI color string operations
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -240,14 +241,14 @@ XSAFELBSTR(fargs[1], buff, bufc);
 return;
 }
 
-// Vérifier les arguments
+// Check the arguments
 if (!fargs[0] || !*fargs[0] || !fargs[1])
 {
 XSAFELBSTR(fargs[1], buff, bufc);
 return;
 }
 
-// Déterminer le type de couleur supporté par le joueur
+// Find which colors the player can see
 if (color_target != NOTHING && Color24Bit(color_target))
 {
 color_type = ColorTypeTrueColor;
@@ -262,29 +263,29 @@ color_type = ColorTypeAnsi; // Use basic ANSI instead of XTerm
 }
 else
 {
-// Si le joueur n'a pas de préférence, utiliser la configuration par défaut
+// The player has no preference: use the default
 color_type = ColorTypeNone;
 }
 
-// Parser la spécification de couleur
+// Read the color
 if (!ansi_parse_color_from_string(&color_state, fargs[0], false))
 {
-// Si le parsing échoue, retourner le texte sans couleur
+// Not a color: give the text without color
 XSAFELBSTR(fargs[1], buff, bufc);
 return;
 }
 
-// Générer la séquence d'échappement pour la couleur
+// Write the escape sequence of the color
 to_ansi_escape_sequence(escape_buffer, sizeof(escape_buffer), &escape_offset, &color_state, color_type);
 if (escape_offset > 0)
 {
 XSAFELBSTR(escape_buffer, buff, bufc);
 }
 
-// Ajouter le texte
+// Add the text
 XSAFELBSTR(fargs[1], buff, bufc);
 
-// Générer la séquence de reset
+// Write the sequence that ends the color
 ColorState reset_state = {0};
 reset_state.reset = ColorStatusReset;
 escape_offset = 0;

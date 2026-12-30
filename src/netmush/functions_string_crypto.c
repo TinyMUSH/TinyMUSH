@@ -2,6 +2,7 @@
  * @file functions_string_crypto.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Security and encoding functions
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

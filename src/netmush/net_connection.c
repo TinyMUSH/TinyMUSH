@@ -2,6 +2,7 @@
  * @file net_connection.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Connection management and lifecycle for client descriptors
+ * @ingroup net
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

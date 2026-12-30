@@ -2,6 +2,7 @@
  * @file ssh.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief SSH: encryption, login, and the line editor that a Telnet client has and an SSH one does not
+ * @ingroup slaves
  * @version 4.0
  *
  * "ssh Name@game" logs in as this player: the game checks the password, with its usual limits, or knows

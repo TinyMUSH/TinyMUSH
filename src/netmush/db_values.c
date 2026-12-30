@@ -2,6 +2,7 @@
  * @file db_values.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Object numbers in a text, and values in the flatfiles
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

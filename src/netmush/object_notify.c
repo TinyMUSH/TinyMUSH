@@ -2,6 +2,7 @@
  * @file object_notify.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Message delivery to objects: listening, filters, forwarding and nospoof
+ * @ingroup object
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

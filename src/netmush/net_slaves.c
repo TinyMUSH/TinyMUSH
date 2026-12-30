@@ -2,6 +2,7 @@
  * @file net_slaves.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Slaves that the game starts: control connection, settings, and the sessions of the players
+ * @ingroup net
  * @version 4.0
  *
  * Each protocol of the players has its own slave, in src/netmush/slaves. The game starts it, gives it
@@ -1728,7 +1729,7 @@ void fun_slaves(char *buff, char **bufc, dbref player __attribute__((unused)), d
 	}
 }
 
-/** @brief Show the slaves: "@list slaves" */
+/** @brief Show the slaves: "\@list slaves" */
 void list_slaves(dbref player)
 {
 	raw_notify(player, "%-16s %-7s %8s %-11s %5s %5s %8s %s", "Slave", "State", "Process", "Started", "Stops", "Hangs", "Answer", "Work");

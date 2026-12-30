@@ -2,6 +2,7 @@
  * @file dns.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Find the names of the addresses: a search can take several seconds, and the game goes on meanwhile
+ * @ingroup slaves
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.

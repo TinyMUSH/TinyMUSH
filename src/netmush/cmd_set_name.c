@@ -2,6 +2,7 @@
  * @file cmd_set_name.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Names, aliases and references of objects and players: \@name, \@alias, \@reference
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

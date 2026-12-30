@@ -2,6 +2,7 @@
  * @file functions_string_change.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Texts made from other texts: other characters, a text inside another one, numbers in words
+ * @ingroup functions
  * @version 4.0
  *
  * tr(), strinsert() and spellnum() come from PennMUSH. Where TinyMUX does something else, the results are its own.

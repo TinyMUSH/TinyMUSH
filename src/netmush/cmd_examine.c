@@ -2,6 +2,7 @@
  * @file cmd_examine.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Debug examine and do_examine commands
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

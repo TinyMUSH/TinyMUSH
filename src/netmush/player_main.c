@@ -2,6 +2,7 @@
  * @file player_main.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Player lifecycle management: creation, connection handling, quotas, and idle checks
+ * @ingroup player
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

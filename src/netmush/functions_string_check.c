@@ -2,6 +2,7 @@
  * @file functions_string_check.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief String validation built-ins.
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

@@ -2,6 +2,7 @@
  * @file eval_main.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Core expression evaluator for TinyMUSH
+ * @ingroup eval
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

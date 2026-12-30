@@ -2,6 +2,7 @@
  * @file db_backend_gdbm.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief GDBM database backend implementation and recovery tools
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

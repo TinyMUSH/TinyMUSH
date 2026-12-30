@@ -2,6 +2,7 @@
  * @file bbs.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Module for a bulletin board: groups of messages that the players read, write and subscribe to
+ * @ingroup modules
  * @version 4.0
  *
  * The commands are those of Myrddin's BBS, a bulletin board in softcode. This is another program, that only shares
@@ -34,7 +35,7 @@
 #define BBS_NAME_SIZE 40    /*!< Bytes of the name of a group, and of the one of an anonymous author */
 #define BBS_TITLE_SIZE 120  /*!< Bytes of the title of a message */
 #define BBS_DAY 86400
-#define BBS_SIG_CLEAR 1 /*!< @bbsig/clear */
+#define BBS_SIG_CLEAR 1 /*!< \@bbsig/clear */
 #define BBS_FILE_END "*** END OF DUMP ***"
 
 MODVER mod_bbs_version;
@@ -2013,7 +2014,7 @@ static char *lock_text(dbref player, const BBS_LOCK *lock)
     return lock->key ? unparse_boolexp(player, lock->key) : XSTRDUP("none", "text");
 }
 
-/** @brief Change a lock: flag/<flag>, <attribute>/<value>, any lock of @lock, or nothing to remove it */
+/** @brief Change a lock: flag/<flag>, <attribute>/<value>, any lock of \@lock, or nothing to remove it */
 static void change_lock(dbref player, char *arg, char *value, bool write)
 {
     BBS_GROUP *group = is_admin(player) ? find_group(player, arg) : NULL;

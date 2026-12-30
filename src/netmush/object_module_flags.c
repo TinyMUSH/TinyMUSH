@@ -2,6 +2,7 @@
  * @file object_module_flags.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Flags and powers of the modules
+ * @ingroup object
  * @version 4.0
  *
  * They have their own words in the objects, apart from those of the server. A module declares names, and the

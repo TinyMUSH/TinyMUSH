@@ -1,7 +1,8 @@
 /**
  * @file cmd_flow.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Commands that choose, repeat or evaluate others: @switch, @end, @dolist, @include, @eval
+ * @brief Commands that choose, repeat or evaluate others: \@switch, \@end, \@dolist, \@include, \@eval
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

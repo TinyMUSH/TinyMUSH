@@ -2,6 +2,7 @@
  * @file agent.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Lets AI agents, and the other programs of this computer, use the game
+ * @ingroup modules
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -11,7 +12,7 @@
  * The module listens on a Unix socket that only the account of the server can
  * open. net_api.c of the server does the rest. See README.md for the protocol.
  *
- * An AI only plays the characters made with @pcreate/agent, which come in here and
+ * An AI only plays the characters made with \@pcreate/agent, which come in here and
  * nowhere else. It tells its model when it logs in, and the module writes it in the
  * attribute AI_MODEL, which everybody can see.
  */

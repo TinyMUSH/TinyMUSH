@@ -2,6 +2,7 @@
  * @file functions_math_bitwise.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Bitwise integer built-ins: shl, shr, band, bor, bnand
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

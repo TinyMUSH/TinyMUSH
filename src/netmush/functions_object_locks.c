@@ -2,6 +2,7 @@
  * @file functions_object_locks.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Object-focused built-ins: locks, and what a player can see, find or change
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -484,7 +485,7 @@ static void convert_key(char *buff, char **bufc, dbref player, const char *key, 
 	XFREE(text);
 }
 
-/** @brief lockencode(<key>): check a key as @lock does, and write it with dbrefs */
+/** @brief lockencode(<key>): check a key as \@lock does, and write it with dbrefs */
 void fun_lockencode(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	convert_key(buff, bufc, player, fargs[0], false, unparse_boolexp_quiet);

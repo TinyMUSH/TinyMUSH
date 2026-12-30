@@ -2,6 +2,7 @@
  * @file cmd_create_object.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief New things, players and robots, and parents: \@create, \@pcreate, \@robot, \@parent
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -24,9 +25,9 @@
 #include <string.h>
 
 /**
- * @brief Command handler for @parent: set or clear an object's parent for attribute inheritance.
+ * @brief Command handler for \@parent: set or clear an object's parent for attribute inheritance.
  *
- * Implements the @parent command to establish parent-child relationships for attribute
+ * Implements the \@parent command to establish parent-child relationships for attribute
  * inheritance. Validates that the player controls the target object, has permission to
  * set the specified parent, and prevents circular parent chain references. Supports
  * clearing parent by specifying empty pname.
@@ -48,7 +49,7 @@
  * - Does not require Parentable() check (always allowed)
  * - Notifies player "Parent cleared." unless both object and player have Quiet flag
  *
- * @param player    DBref of player issuing @parent command (must control target)
+ * @param player    DBref of player issuing \@parent command (must control target)
  * @param cause     DBref of cause (usually equals player; used in logging/triggers)
  * @param key       Command switches (not used in current implementation)
  * @param tname     Target object specification (name, alias, DBref to set parent for)
@@ -132,9 +133,9 @@ void create_do_parent(dbref player, dbref cause, int key, char *tname, char *pna
 }
 
 /**
- * @brief Command handler for @create: make a new tangible object (TYPE_THING) with optional cost.
+ * @brief Command handler for \@create: make a new tangible object (TYPE_THING) with optional cost.
  *
- * Implements the @create command to create a new thing object with specified name and optional
+ * Implements the \@create command to create a new thing object with specified name and optional
  * initial cost (represented as pennies/endowment). Validates input parameters, creates the object,
  * places it in player's inventory, sets default home location, and notifies player of success.
  * The cost parameter determines initial money value the thing possesses.
@@ -161,7 +162,7 @@ void create_do_parent(dbref player, dbref cause, int key, char *tname, char *pna
  * - Cost within system limits (enforced by create_obj or configuration)
  * - Zero cost allowed (creates "worthless" thing)
  *
- * @param player    DBref of player issuing @create command (becomes owner)
+ * @param player    DBref of player issuing \@create command (becomes owner)
  * @param cause     DBref of cause (usually equals player; used in logging/triggers)
  * @param key       Command switches (not used in current implementation)
  * @param name      Thing name specification (non-empty, valid characters required)
@@ -240,9 +241,9 @@ void create_do_create(dbref player, dbref cause, int key, char *name, char *cost
 }
 
 /**
- * @brief Command handler for @pcreate: create new player characters or robot objects.
+ * @brief Command handler for \@pcreate: create new player characters or robot objects.
  *
- * Implements the @pcreate command to create new player characters or robot objects with
+ * Implements the \@pcreate command to create new player characters or robot objects with
  * specified name and password. Distinguishes between regular players and robots via command
  * switches, placing them in appropriate starting locations. Logs all creation attempts
  * (success or failure) for administrative audit trails.
@@ -278,7 +279,7 @@ void create_do_create(dbref player, dbref cause, int key, char *name, char *cost
  * - All allocations freed via XFREE() in both success and failure paths
  * - Three allocated strings: cname (creator), nname (new player), newname (munged)
  *
- * @param player    DBref of player issuing @pcreate command (becomes creator)
+ * @param player    DBref of player issuing \@pcreate command (becomes creator)
  * @param cause     DBref of cause (usually equals player; used in logging/triggers)
  * @param key       Command switches: PCRE_ROBOT creates robot, PCRE_AGENT the character of an AI, otherwise creates player
  * @param name      Name for new player/robot (must be valid, non-duplicate)

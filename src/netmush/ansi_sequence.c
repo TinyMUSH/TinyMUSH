@@ -2,6 +2,7 @@
  * @file ansi_sequence.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Reading of the ANSI sequences in a text
+ * @ingroup ansi
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

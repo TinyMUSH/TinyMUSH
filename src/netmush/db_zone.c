@@ -2,6 +2,7 @@
  * @file db_zone.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Control of an object through its zone
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

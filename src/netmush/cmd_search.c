@@ -1,7 +1,8 @@
 /**
  * @file cmd_search.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Search of the database: @search, @mark and search()
+ * @brief Search of the database: \@search, \@mark and search()
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -355,7 +356,7 @@ static bool _search_allowed(dbref player, SEARCH *parm)
 }
 
 /**
- * @brief Read the argument of @search, @mark and search().
+ * @brief Read the argument of \@search, \@mark and search().
  *
  * @param player    DBref of the player
  * @param searchfor `[<player>] [<class>=<restriction>[,<low>[,<high>]]]`. It is changed, and
@@ -914,7 +915,7 @@ void do_find(dbref player, dbref cause, int key, char *name)
 	notify(player, "***End of List***");
 }
 
-/** @brief @whereis: tell where a player is, and tell the player who asked */
+/** @brief \@whereis: tell where a player is, and tell the player who asked */
 void do_whereis(dbref player, dbref cause, int key, char *name)
 {
 	const dbref target = *name ? lookup_player(player, name, 1) : NOTHING;

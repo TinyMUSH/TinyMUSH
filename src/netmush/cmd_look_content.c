@@ -2,6 +2,7 @@
  * @file cmd_look_content.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Score, inventory, entrances, and look helper functions
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

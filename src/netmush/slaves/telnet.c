@@ -2,6 +2,7 @@
  * @file telnet.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief netmush-telnet: lines, options and character sets of the Telnet clients
+ * @ingroup slaves
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.

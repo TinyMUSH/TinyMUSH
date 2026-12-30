@@ -2,6 +2,7 @@
  * @file cmd_set_lock.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Locks of objects and attributes: \@lock, \@unlock
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

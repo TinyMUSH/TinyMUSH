@@ -2,6 +2,7 @@
  * @file sql.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Module for SQL: a slave talks to the database, so that a long query never stops the game
+ * @ingroup modules
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
@@ -25,7 +26,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#define SQL_MAX_REQUESTS 1000 /*!< Queries of @sql that can wait */
+#define SQL_MAX_REQUESTS 1000 /*!< Queries of \@sql that can wait */
 #define SQL_MAX_WAIT 5000	  /*!< Largest sql_wait: the game does nothing else meanwhile */
 #define SQL_MAX_TIMEOUT 3600  /*!< Largest sql_timeout */
 #define SQL_GRACE 50		  /*!< Milliseconds that the slave has to say that it canceled a query */
@@ -86,7 +87,7 @@ typedef struct
 /** @brief What to do with a result */
 enum
 {
-	SQL_SHOW,	  /*!< @sql: show it to the player */
+	SQL_SHOW,	  /*!< \@sql: show it to the player */
 	SQL_TRIGGER,  /*!< Trigger an attribute with it */
 	SQL_SEMAPHORE /*!< Write it in an attribute, and notify a semaphore */
 };
@@ -117,7 +118,7 @@ typedef struct
 } SQL_RESULT;
 
 static int slave = -1;
-static bool disconnected = false; /*!< By @sqldisconnect, or never connected */
+static bool disconnected = false; /*!< By \@sqldisconnect, or never connected */
 static SQL_REQUEST *requests = NULL;
 static long last_number = 0;
 static long quick = 0;		 /*!< Query of sql() that the slave did not answer, or 0. The game can have stopped waiting for it */
@@ -295,7 +296,7 @@ static void tell_touched(dbref player, long touched)
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "SQL query touched %ld %s.", touched, (touched == 1) ? "row" : "rows");
 }
 
-/** @brief Show the result of @sql */
+/** @brief Show the result of \@sql */
 static void show_result(dbref player, const SQL_RESULT *result)
 {
 	const char *next = result->text;
@@ -366,7 +367,7 @@ static long send_query(const char *name, long milliseconds, const char *query)
 	return sent ? number : 0;
 }
 
-/** @brief Send the first query of @sql, if the slave does none */
+/** @brief Send the first query of \@sql, if the slave does none */
 static void send_next(void)
 {
 	if (requests && !requests->number && slave >= 0 && slave_runs(slave))
@@ -775,7 +776,7 @@ static void add_request(dbref player, const SQL_REQUEST *request, const char *qu
 	send_next();
 }
 
-/** @brief Find the attribute to trigger, with the rights of @trigger. Tells the player if it cannot be used */
+/** @brief Find the attribute to trigger, with the rights of \@trigger. Tells the player if it cannot be used */
 static bool find_trigger(dbref player, char *name, SQL_REQUEST *request)
 {
 	char *mine = XASPRINTF("mine", "me/%s", name);
@@ -825,7 +826,7 @@ static bool find_attribute(dbref player, dbref thing, const char *name, int *num
 	return true;
 }
 
-/** @brief Find the attribute for the result, with the rights of @set, and the semaphore, with those of @notify */
+/** @brief Find the attribute for the result, with the rights of \@set, and the semaphore, with those of \@notify */
 static bool find_semaphore(dbref player, char *name, char *semaphore, SQL_REQUEST *request)
 {
 	char *attribute = NULL, *object = NULL;
@@ -872,7 +873,7 @@ static bool find_semaphore(dbref player, char *name, char *semaphore, SQL_REQUES
 }
 
 /**
- * @brief @sql <query>, @sql/trigger <object>/<attribute>=<query>, or @sql/semaphore <object>/<attribute>,<semaphore>=<query>
+ * @brief \@sql <query>, \@sql/trigger <object>/<attribute>=<query>, or \@sql/semaphore <object>/<attribute>,<semaphore>=<query>
  */
 static void do_sql(dbref player, dbref cause __attribute__((unused)), int key, char *query)
 {

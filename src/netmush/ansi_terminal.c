@@ -2,6 +2,7 @@
  * @file ansi_terminal.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief ANSI sequences for the terminal of each player
+ * @ingroup ansi
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

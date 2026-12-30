@@ -2,6 +2,7 @@
  * @file core_dump.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Database dumps and loading
+ * @ingroup core
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -34,12 +35,12 @@
 
 void do_dump(dbref player, dbref cause, int key)
 {
-	/* Journaliser et garder l'optimisation lorsqu'elle est demandée explicitement */
+	/* Log the optimization, and keep it when it is asked for */
 	if (key & DUMP_OPTIMIZE)
 	{
 		if (mushstate.dumping)
 		{
-			/* Dump déjà en cours: refuser l'optimisation et consigner */
+			/* A dump is already running: refuse the optimization, and log it */
 			log_write(LOG_DBSAVES, "DMP", "OPT", "Refusing optimize: dump already in progress");
 			notify(player, "Dumping. Please try again later.");
 			return;
@@ -215,7 +216,7 @@ void fork_and_dump(dbref player, dbref cause, int key)
 	{
 		if ((key & DUMP_OPTIMIZE) || (mushconf.dbopt_interval && (mushstate.epoch % mushconf.dbopt_interval == 0)))
 		{
-            /* Journaliser le début/fin de l'optimisation côté commande */
+            /* Log the start and the end of the optimization by the command */
             log_write(LOG_DBSAVES, "DMP", "OPT", "Optimize start: %s.#%d#", mushconf.db_file, mushstate.epoch);
 			dddb_optimize();
             log_write(LOG_DBSAVES, "DMP", "OPT", "Optimize done: %s.#%d#", mushconf.db_file, mushstate.epoch);

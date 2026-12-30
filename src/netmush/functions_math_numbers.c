@@ -2,6 +2,7 @@
  * @file functions_math_numbers.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Small functions on numbers: lists, ranges, other ways to write a number, and the moon
+ * @ingroup functions
  * @version 4.0
  *
  * These functions come from TinyMUX.

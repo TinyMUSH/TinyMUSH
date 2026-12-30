@@ -2,6 +2,7 @@
  * @file conf_file.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Configuration file handling, helpfile loading, and runtime dispatch
+ * @ingroup conf
  * @version 4.0
  */
 

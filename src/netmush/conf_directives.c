@@ -2,6 +2,7 @@
  * @file conf_directives.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Configuration helpers for aliases, info fields, logging diversion, sites, and access control
+ * @ingroup conf
  * @version 4.0
  *
  * Contains configuration interpreters and helpers related to hash-table aliases,

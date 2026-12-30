@@ -2,6 +2,7 @@
  * @file command_core.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Command initialization, parsing, dispatch, and execution engine
+ * @ingroup command
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -201,7 +202,7 @@ void reset_prefix_cmds(void)
 }
 
 /**
- * @brief Tell if an attribute still belongs to a command made by @addcommand.
+ * @brief Tell if an attribute still belongs to a command made by \@addcommand.
  *
  * The softcode of a command may delete the command itself.
  */

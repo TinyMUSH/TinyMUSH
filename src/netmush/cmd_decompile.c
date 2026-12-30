@@ -2,6 +2,7 @@
  * @file cmd_decompile.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Object decomposition and VRML URL helpers (do_decomp, show_vrml_url)
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

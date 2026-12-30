@@ -2,6 +2,7 @@
  * @file object_match.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Name matching and object resolution utilities for commands and locks
+ * @ingroup object
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

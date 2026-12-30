@@ -2,6 +2,7 @@
  * @file functions_vars_stacks.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Object stack functions
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

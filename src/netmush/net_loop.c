@@ -2,6 +2,7 @@
  * @file net_loop.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Main server loop and core network event processing
+ * @ingroup net
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

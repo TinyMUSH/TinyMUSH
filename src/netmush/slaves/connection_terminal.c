@@ -2,6 +2,7 @@
  * @file connection_terminal.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief The person behind a client, whatever the protocol: the line typed, the characters, the screen
+ * @ingroup slaves
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.

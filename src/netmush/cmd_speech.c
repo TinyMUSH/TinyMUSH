@@ -2,6 +2,7 @@
  * @file cmd_speech.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Speaking commands (say/pose/page/emit) and message formatting helpers
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -1171,7 +1172,7 @@ void do_pemit_list(dbref player, char *list, const char *message, int do_content
 	XFREE(seen);
 }
 
-/** @brief @oemit/list: send a message to the place of the first object of a list, but not to the objects of the list */
+/** @brief \@oemit/list: send a message to the place of the first object of a list, but not to the objects of the list */
 void do_oemit_list(dbref player, char *list, const char *message, int flags, const MESSAGE *format)
 {
 	dbref *except = XCALLOC(LBUF_SIZE / 2, sizeof(dbref), "except"), loc = NOTHING;

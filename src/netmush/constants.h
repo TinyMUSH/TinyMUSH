@@ -2,6 +2,7 @@
  * @file constants.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Global numeric and string constants for flags, limits, and parser tokens
+ * @ingroup headers
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -1021,7 +1022,7 @@
 #define COLOR24BIT 0x00000400    /*!< Player support XTERM 24 bit colors */
 #define OPEN_OK 0x00000800       /*!< anybody can open exits in this room */
 #define AI_AGENT 0x00001000      /*!< Character of an AI: only the module agent brings it in, and it is never a wizard */
-#define NAVIGABLE 0x00002000     /*!< route(), @walk and @patrol can use this room */
+#define NAVIGABLE 0x00002000     /*!< route(), \@walk and \@patrol can use this room */
 #define FLAG_RES06 0x00004000
 #define FLAG_RES07 0x00008000
 #define FLAG_RES08 0x00010000

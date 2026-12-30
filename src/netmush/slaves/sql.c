@@ -2,12 +2,13 @@
  * @file sql.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Send queries to a SQL database: they can take a long time, and the game goes on meanwhile
+ * @ingroup slaves
  * @version 4.0
  *
  * The main thread only reads the game. Two others have a connection to the database each: one for sql(),
- * which the game waits for, and one for @sql. A long @sql does not delay sql().
+ * which the game waits for, and one for \@sql. A long \@sql does not delay sql().
  *
- * With the arguments "copy <database> <copy>", this program only makes a copy of the database, for @backup.
+ * With the arguments "copy <database> <copy>", this program only makes a copy of the database, for \@backup.
  *
  * Each request says how long it can take. This slave cancels it by itself after that, and always answers.
  *

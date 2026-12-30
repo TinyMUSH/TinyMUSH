@@ -2,6 +2,7 @@
  * @file sql_pgsql.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief PostgreSQL, for netmush-pgsql. What a query can do depends on the rights of the account
+ * @ingroup slaves
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
@@ -335,7 +336,7 @@ void engine_close(void *connection)
 	free(c);
 }
 
-/** @brief @backup does not have the databases of a server: their own tools do it */
+/** @brief \@backup does not have the databases of a server: their own tools do it */
 bool engine_copy(const char *database __attribute__((unused)), const char *copy __attribute__((unused)))
 {
 	return false;

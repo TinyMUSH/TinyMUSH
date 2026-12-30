@@ -2,6 +2,7 @@
  * @file cmd_help.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Help, news, and +help retrieval and display commands
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

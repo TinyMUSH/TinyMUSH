@@ -3,6 +3,7 @@
  * @file functions_string.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief String manipulation built-ins: core string operations, case handling, comparison, and utility functions
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

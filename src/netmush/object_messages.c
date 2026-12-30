@@ -2,6 +2,7 @@
  * @file object_messages.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Messages and actions of an object: its attributes such as SUCC, OSUCC and ASUCC
+ * @ingroup object
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

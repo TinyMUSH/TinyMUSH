@@ -2,6 +2,7 @@
  * @file net_api.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Sessions of the programs that use the game without Telnet
+ * @ingroup net
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

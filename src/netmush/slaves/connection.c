@@ -2,6 +2,7 @@
  * @file connection.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Common part of the connection slaves: clients, connections to the game, main loop
+ * @ingroup slaves
  * @version 4.0
  *
  * The game starts these slaves, see messages.h. They know nothing of the game: they carry lines

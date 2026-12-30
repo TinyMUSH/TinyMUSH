@@ -2,6 +2,7 @@
  * @file functions_external.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Built-in functions that rely on external processes, sockets, or system calls
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -746,7 +747,7 @@ void fun_url_unescape(char *buff, char **bufc, dbref player, dbref caller, dbref
 	XFREE(tbuf);
 }
 
-/** @brief motd(): the message of the day of @motd */
+/** @brief motd(): the message of the day of \@motd */
 void fun_motd(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	XSAFELBSTR(mushconf.motd_msg, buff, bufc);

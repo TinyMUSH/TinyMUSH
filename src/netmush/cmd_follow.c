@@ -1,7 +1,8 @@
 /**
  * @file cmd_follow.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Players and objects that follow another one from place to place: @follow
+ * @brief Players and objects that follow another one from place to place: \@follow
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -220,7 +221,7 @@ void follow_leader(dbref leader, dbref from, dbref way)
 	XFREE(group);
 }
 
-/** @brief @follow: follow somebody, or stop */
+/** @brief \@follow: follow somebody, or stop */
 void do_follow(dbref player, dbref cause, int key, char *what)
 {
 	dbref leader = NOTHING;

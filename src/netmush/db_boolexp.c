@@ -2,6 +2,7 @@
  * @file db_boolexp.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Boolean expressions (locks) in the files: flatfile, and channels
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

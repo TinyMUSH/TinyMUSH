@@ -2,6 +2,7 @@
  * @file db_convert.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief The dbconvert program, and the parts of recover that do not depend on the database backend
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

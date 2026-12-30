@@ -2,6 +2,7 @@
  * @file command_conf.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Settings that change the permissions and aliases of commands and attributes
+ * @ingroup command
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

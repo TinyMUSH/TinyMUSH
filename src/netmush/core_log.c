@@ -2,6 +2,7 @@
  * @file core_log.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Logging subsystem: event reporting, file rotation, and audit helpers
+ * @ingroup core
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -1294,7 +1295,7 @@ static void archive_main_log(void)
 /**
  * @brief Perform log file rotation by archiving current logs and creating fresh ones.
  *
- * This is a command handler function that implements the @logrotate administrative
+ * This is a command handler function that implements the \@logrotate administrative
  * command. It archives all active log files by copying them to timestamped backup
  * files and then reopening fresh log files for continued logging. This allows
  * administrators to prevent log files from growing indefinitely while preserving
@@ -1348,7 +1349,7 @@ static void archive_main_log(void)
  * // Creates backups: netmush.log.260114.123456, commands.log.260114.123456, etc.
  * @endcode
  *
- * @param player The dbref of the player/wizard executing the @logrotate command.
+ * @param player The dbref of the player/wizard executing the \@logrotate command.
  *               Used for: logging the rotation event, sending notification messages,
  *               and access control (caller should verify wizard permissions).
  * @param cause The dbref of the object that caused this command to execute.

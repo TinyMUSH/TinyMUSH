@@ -2,6 +2,7 @@
  * @file cmd_look.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Look/examine commands and rendering of room, object, and player descriptions
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

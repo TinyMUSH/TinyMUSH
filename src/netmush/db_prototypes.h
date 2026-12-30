@@ -2,6 +2,7 @@
  * @file db_prototypes.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Functions of the files db_*.c: database, attributes, flatfiles, checks
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

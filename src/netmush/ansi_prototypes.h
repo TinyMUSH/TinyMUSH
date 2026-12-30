@@ -2,6 +2,7 @@
  * @file ansi_prototypes.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Functions of the files ansi_*.c: colors, the others are in ansi.h
+ * @ingroup ansi
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

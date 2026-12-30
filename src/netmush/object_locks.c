@@ -2,6 +2,7 @@
  * @file object_locks.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Evaluation functions for boolean expressions
+ * @ingroup object
  * @version 4.0
  */
 
@@ -14,10 +15,10 @@
 
 #include <string.h>
 
-/** Indirections (@other) followed by the current lock, the locks that it names included. */
+/** Indirections (\@other) followed by the current lock, the locks that it names included. */
 static int lock_indirections = 0;
 
-/** The object whose lock uses the lock of another one (@other), for %@ in the attributes of an evaluation lock. */
+/** The object whose lock uses the lock of another one (\@other), for %@ in the attributes of an evaluation lock. */
 static dbref lock_originator = NOTHING;
 
 static bool boolexp_eval_atr(dbref player, dbref thing, dbref from, char *key);

@@ -2,6 +2,7 @@
  * @file player_sshkeys.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Public keys of the players, to log in with SSH without a password
+ * @ingroup player
  * @version 4.0
  *
  * The program for SSH checks that a client has the private key. The game only tells if the public key is

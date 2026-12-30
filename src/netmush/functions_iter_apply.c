@@ -2,6 +2,7 @@
  * @file functions_iter_apply.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Higher-order iteration functions (fold, filter, map, mix, step)
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

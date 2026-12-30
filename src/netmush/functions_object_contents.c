@@ -2,6 +2,7 @@
  * @file functions_object_contents.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Object-focused built-ins: contents, exits and entrances
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

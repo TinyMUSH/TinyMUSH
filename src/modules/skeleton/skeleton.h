@@ -1,6 +1,7 @@
 /**
  * @file skeleton.h
  * @brief Skeleton module header - use as template for new modules
+ * @ingroup modules
  * @version 1.0
  */
 

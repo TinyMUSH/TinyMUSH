@@ -2,6 +2,7 @@
  * @file net_links.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Commands in the text: a click types them. The clients that say so receive them as OSC 8 links
+ * @ingroup net
  * @version 4.0
  *
  * A command goes through the evaluation, with the rights of the player who clicks: link_command() writes the

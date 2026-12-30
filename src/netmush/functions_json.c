@@ -1,5 +1,6 @@
 /**
  * @file functions_json.c
+ * @ingroup functions
  * @brief JSON for the softcode: json(), json_query(), json_mod(), isjson(), and the texts of GMCP
  *
  * A JSON text is only checked and read in place, never stored in another form: the server only carries it.

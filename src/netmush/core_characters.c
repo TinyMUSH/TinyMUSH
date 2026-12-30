@@ -2,6 +2,7 @@
  * @file core_characters.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Characters of UTF-8 texts: limits, width on the screen and case
+ * @ingroup core
  * @version 4.0
  *
  * A character is what the player sees. Unicode calls it a grapheme cluster: a letter with its

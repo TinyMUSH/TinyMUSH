@@ -2,6 +2,7 @@
  * @file core_version.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Build/version banner helpers exposed to the engine and players
+ * @ingroup core
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

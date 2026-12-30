@@ -2,6 +2,7 @@
  * @file conf_core.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Core configuration defaults, logging, and scalar handlers
+ * @ingroup conf
  * @version 4.0
  *
  * Holds initialization of global configuration/state, logging helpers, and

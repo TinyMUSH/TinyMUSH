@@ -2,6 +2,7 @@
  * @file queue_wait.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Wait queue management and timed command execution
+ * @ingroup queue
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -302,7 +303,7 @@ static void cque_do_wait_pid(dbref player, int key, char *pidstr, char *timestr)
 }
 
 /**
- * @brief Read the time of @wait, in seconds from now.
+ * @brief Read the time of \@wait, in seconds from now.
  *
  * @param text Number: anything after its whole part is ignored
  * @param key  WAIT_UNTIL when the time is a date

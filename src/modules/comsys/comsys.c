@@ -2,6 +2,7 @@
  * @file comsys.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief DarkZone-style channel subsystem for player-to-player communication
+ * @ingroup modules
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -410,7 +411,7 @@ static void update_comwho(CHANNEL *chp)
 /** What Chatformat gets about something that was said */
 typedef struct
 {
-    const char *type;  /*!< " for a text, : or ; for a pose, | for @cemit, @ for the channel itself */
+    const char *type;  /*!< " for a text, : or ; for a pose, | for \@cemit, @ for the channel itself */
     const char *text;  /*!< Text as it was typed */
     const char *name;  /*!< Name of the speaker, or nothing if the channel hides it */
     const char *title; /*!< Title of the speaker on this channel */
@@ -3450,7 +3451,7 @@ void fun_cbuffer(char *buff, char **bufc, dbref player, dbref caller __attribute
     }
 }
 
-/** @brief Does this player or object know that the channel exists? Those who are on it do, and those who see it in @clist */
+/** @brief Does this player or object know that the channel exists? Those who are on it do, and those who see it in \@clist */
 static bool sees_channel(dbref player, CHANNEL *chp)
 {
     return (chp->flags & CHAN_FLAG_PUBLIC) || Comm_All(player) || chp->owner == player || is_onchannel(player, chp);

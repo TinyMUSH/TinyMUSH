@@ -2,6 +2,7 @@
  * @file net_address.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Addresses of the clients, IPv4 and IPv6
+ * @ingroup net
  * @version 4.0
  *
  * All of them are kept as IPv6. An IPv4 address is then ::ffff:1.2.3.4, as the system gives it on a port

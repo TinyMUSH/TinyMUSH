@@ -1,7 +1,8 @@
 /**
  * @file cmd_scan.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Find which objects answer to a command, without running it: @scan and scan()
+ * @brief Find which objects answer to a command, without running it: \@scan and scan()
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -34,7 +35,7 @@ typedef struct scan
 	char *text;		   /*!< Command that is searched */
 	const char *title; /*!< Place that is searched, until it is shown */
 	int found;		   /*!< Number of attributes that match */
-	char *buff;		   /*!< For scan(): what it returns. NULL for @scan */
+	char *buff;		   /*!< For scan(): what it returns. NULL for \@scan */
 	char **bufc;	   /*!< Its end */
 	char *start;	   /*!< Its start */
 } SCAN;

@@ -2,6 +2,7 @@
  * @file net_who.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Who is online: WHO, DOING, SESSION, INFO and the matching functions
+ * @ingroup net
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

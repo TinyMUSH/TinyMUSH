@@ -1,5 +1,6 @@
 /**
  * @file tls.c
+ * @ingroup slaves
  * @brief TLS between a client and netmush-tls, or netmush-api, with OpenSSL
  *
  * telnet.c or api.c does the rest: once decrypted, the bytes are those of any other client.

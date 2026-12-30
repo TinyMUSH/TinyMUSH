@@ -2,6 +2,7 @@
  * @file core_suggest.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Find the names that look like one with a typing error
+ * @ingroup core
  * @version 4.0
  *
  * For the topics of the help, the functions and the commands. The idea comes from PennMUSH.

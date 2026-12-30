@@ -1,7 +1,8 @@
 /**
  * @file cmd_stats.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Number of objects of each type: @stats
+ * @brief Number of objects of each type: \@stats
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

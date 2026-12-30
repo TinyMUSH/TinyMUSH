@@ -2,6 +2,7 @@
  * @file sql_mysql.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief MySQL and MariaDB, for netmush-mysql. What a query can do depends on the rights of the account
+ * @ingroup slaves
  * @version 4.0
  *
  * It uses the functions of the library of MariaDB that do not wait: each one starts, then goes on when the
@@ -337,7 +338,7 @@ void engine_close(void *connection)
 	free(c);
 }
 
-/** @brief @backup does not have the databases of a server: their own tools do it */
+/** @brief \@backup does not have the databases of a server: their own tools do it */
 bool engine_copy(const char *database __attribute__((unused)), const char *copy __attribute__((unused)))
 {
 	return false;

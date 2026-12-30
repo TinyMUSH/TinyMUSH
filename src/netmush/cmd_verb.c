@@ -1,7 +1,8 @@
 /**
  * @file cmd_verb.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief The command @verb
+ * @brief The command \@verb
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

@@ -1,7 +1,8 @@
 /**
  * @file cmd_walk.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Objects that travel by themselves, one exit per second: @walk, @patrol
+ * @brief Objects that travel by themselves, one exit per second: \@walk, \@patrol
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -29,7 +30,7 @@ typedef struct walk
 	dbref object;	   /*!< Who travels */
 	dbref player;	   /*!< Who asked */
 	int key;		   /*!< Switches of the command */
-	dbref *stops;	   /*!< Rooms to visit: only one for @walk */
+	dbref *stops;	   /*!< Rooms to visit: only one for \@walk */
 	int nstops;		   /*!< Number of these rooms */
 	int stop;		   /*!< The one where it goes now */
 	dbref *path;	   /*!< Exits to take to go there, or NULL */
@@ -305,7 +306,7 @@ static int walk_count(dbref owner)
 	return count;
 }
 
-/** @brief @walk <object>=<room> and @patrol <object>=<room> <room>... */
+/** @brief \@walk <object>=<room> and \@patrol <object>=<room> <room>... */
 void do_walk(dbref player, dbref cause, int key, char *what, char *where)
 {
 	const bool patrol = key & WALK_PATROL;

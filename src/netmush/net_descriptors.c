@@ -2,6 +2,7 @@
  * @file net_descriptors.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Descriptors of the players, and the commands that they send
+ * @ingroup net
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -385,7 +386,7 @@ static void logged_out_internal(DESC *d, int key, char *arg)
 /**
  * @brief Tell if a descriptor is still open.
  *
- * Running a command can close any connection (QUIT, @boot...), which frees its
+ * Running a command can close any connection (QUIT, \@boot...), which frees its
  * descriptor. Call this before using a descriptor again after a command.
  *
  * @param d Descriptor to look for, only its address is used

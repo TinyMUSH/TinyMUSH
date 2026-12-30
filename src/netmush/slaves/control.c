@@ -2,6 +2,7 @@
  * @file control.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Control connection, on the side of the slaves
+ * @ingroup slaves
  * @version 4.0
  *
  * A slave never reads the configuration nor the files of the game: it asks the game for what it needs.

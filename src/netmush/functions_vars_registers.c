@@ -2,6 +2,7 @@
  * @file functions_vars_registers.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Q-register management functions
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -875,7 +876,7 @@ static void copy_registers(GDATA *from, char *names)
  * @brief Keep only the registers to pass to the called code
  *
  * @param preserve Registers of the caller
- * @param which    Empty for none, "@_" for all, "@_ names" for all but these, or the names
+ * @param which    Empty for none, "\@_" for all, "\@_ names" for all but these, or the names
  */
 static void ucall_pass_registers(GDATA *preserve, char *which)
 {
@@ -1008,8 +1009,8 @@ static void ucall_restore_except(GDATA *preserve, char *except)
  * @brief Restore the registers of the caller after the call
  *
  * @param preserve Registers of the caller, freed here
- * @param which    Empty for none, "@_" for those that had a value, "@_ names" for the
- *                 same but these, "@_!" for all, "@_! names" for all but these, or the names
+ * @param which    Empty for none, "\@_" for those that had a value, "\@_ names" for the
+ *                 same but these, "\@_!" for all, "\@_! names" for all but these, or the names
  */
 static void ucall_restore_registers(GDATA *preserve, char *which)
 {

@@ -2,6 +2,7 @@
  * @file mail.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Interfaces and data structures for the PennMUSH-style mail subsystem
+ * @ingroup modules
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

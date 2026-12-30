@@ -2,6 +2,7 @@
  * @file core_events.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Events of the game, such as a connection or a backup, given to the softcode of one object
+ * @ingroup core
  * @version 4.0
  *
  * The parameter event_handler names the object. Each event is an attribute of it, with the names of PennMUSH.

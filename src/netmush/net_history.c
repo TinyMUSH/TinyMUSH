@@ -2,6 +2,7 @@
  * @file net_history.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief History of the connections: connlog(), addrlog(), \@connlog, \@addrlog
+ * @ingroup net
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

@@ -1,7 +1,8 @@
 /**
  * @file cmd_message.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Messages that each recipient can have in another form: Pageformat, Chatformat, @message
+ * @brief Messages that each recipient can have in another form: Pageformat, Chatformat, \@message
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -21,7 +22,7 @@
 #include <stdbool.h>
 #include <string.h>
 
-/** What @message sends: the result of an attribute, for each recipient */
+/** What \@message sends: the result of an attribute, for each recipient */
 struct message
 {
 	dbref cause;		  /*!< Who started this */
@@ -152,7 +153,7 @@ void do_message_format(dbref player, dbref cause, int key, char *what, char *tex
 }
 
 /**
- * @brief Send the message of @message to one object
+ * @brief Send the message of \@message to one object
  *
  * The attribute runs as in u(): as the object that has it, if the sender can read it.
  *
@@ -202,7 +203,7 @@ void message_send(const MESSAGE *message, dbref player, dbref who)
 }
 
 /**
- * @brief Send the message of @message to a place and to those who are there
+ * @brief Send the message of \@message to a place and to those who are there
  *
  * @param message Message
  * @param player Who sends it
@@ -256,7 +257,7 @@ void message_send_inside(const MESSAGE *message, dbref player, dbref place, cons
 }
 
 /**
- * @brief @message: send to each recipient the result of an attribute
+ * @brief \@message: send to each recipient the result of an attribute
  *
  * @param player Who sends it
  * @param cause Who started this

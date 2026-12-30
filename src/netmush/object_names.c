@@ -2,6 +2,7 @@
  * @file object_names.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Rules for the names of objects, players, exits and attributes, and for passwords
+ * @ingroup object
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

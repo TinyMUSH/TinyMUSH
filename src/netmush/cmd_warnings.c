@@ -2,6 +2,7 @@
  * @file cmd_warnings.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Look for what is missing in what the players build: \@warnings and \@wcheck
+ * @ingroup cmd
  * @version 4.0
  *
  * The idea and the names of the warnings are those of PennMUSH.

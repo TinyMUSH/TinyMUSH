@@ -2,6 +2,7 @@
  * @file sql.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Common part of the slaves of SQL, and what each engine gives to it
+ * @ingroup slaves
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.

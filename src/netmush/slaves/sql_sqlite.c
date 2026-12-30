@@ -2,6 +2,7 @@
  * @file sql_sqlite.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief SQLite, for netmush-sqlite. A query can only touch the database of the game, and no other file
+ * @ingroup slaves
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.

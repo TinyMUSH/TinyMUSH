@@ -2,6 +2,7 @@
  * @file functions_string_format.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Text padding and justification functions (SPACE, LJUST, RJUST, CENTER, LEFT, RIGHT, REPEAT)
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

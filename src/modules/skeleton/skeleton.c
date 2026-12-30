@@ -1,6 +1,7 @@
 /**
  * @file skeleton.c
  * @brief Skeleton module - complete template for new modules
+ * @ingroup modules
  * @version 1.0
  *
  * A working module with a configuration parameter, a command, a function and a

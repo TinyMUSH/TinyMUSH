@@ -2,6 +2,7 @@
  * @file conf_modules.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Module loading helpers and shared library symbol resolution
+ * @ingroup conf
  * @version 4.0
  */
 

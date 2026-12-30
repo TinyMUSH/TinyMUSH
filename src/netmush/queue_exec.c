@@ -2,6 +2,7 @@
  * @file queue_exec.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Command execution and scheduling operations
+ * @ingroup queue
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -181,7 +182,7 @@ int cque_que_next(void)
  * commands ready to execute. Performs three queue management operations in order:
  * low-priority queue promotion, wait queue expiration processing, and semaphore timeout
  * handling. This function implements the core time-based command scheduling mechanism
- * that enables @wait, timed semaphores, and object action throttling.
+ * that enables \@wait, timed semaphores, and object action throttling.
  *
  * Processing sequence:
  * 1. Low-priority queue promotion: Moves entire object queue (qlfirst/qllast) to end of

@@ -2,6 +2,7 @@
  * @file db_storage.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Abstract database backend interface for GDBM and LMDB
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

@@ -2,6 +2,7 @@
  * @file functions_misc_action.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Game action side-effect functions
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -209,7 +210,7 @@ void fun_remit(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	do_pemit_list(player, fargs[0], fargs[1], 1, NULL);
 }
 
-/** @brief message(<recipients>, <usual message>, [<object>/]<attribute>[, <arg0>[, ... , <arg9>[, <switches>]]]): @message */
+/** @brief message(<recipients>, <usual message>, [<object>/]<attribute>[, <arg0>[, ... , <arg9>[, <switches>]]]): \@message */
 void fun_message(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	int key = 0;

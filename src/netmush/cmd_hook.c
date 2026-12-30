@@ -1,7 +1,8 @@
 /**
  * @file cmd_hook.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Hooks and permissions of commands: @hook
+ * @brief Hooks and permissions of commands: \@hook
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -26,7 +27,7 @@
  * Command hooks.
  */
 
-/** @brief Add a hook to the line of @hook/list */
+/** @brief Add a hook to the line of \@hook/list */
 static void add_hook(const HOOKENT *hook, const char *name, char *line, char **end)
 {
 	if (hook)
@@ -115,7 +116,7 @@ static void show_replacing_hook(dbref player, const HOOKENT *hook, const char *n
 }
 
 /**
- * @brief @hook/override and @hook/extend: the hooks with $-commands
+ * @brief \@hook/override and \@hook/extend: the hooks with $-commands
  *
  * @param player Who sets the hook
  * @param key Switches

@@ -1,7 +1,8 @@
 /**
  * @file cmd_program.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Interactive programs: @program, @quitprogram
+ * @brief Interactive programs: \@program, \@quitprogram
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

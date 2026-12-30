@@ -1,7 +1,8 @@
 /**
  * @file command_list_names.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief @list for the commands and the attributes: names, permissions, switches
+ * @brief \@list for the commands and the attributes: names, permissions, switches
+ * @ingroup command
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -165,7 +166,7 @@ static void helper_list_cmdaccess(dbref player, CMDENT *ctab)
  * Prints a header row, then lists:
  * - All built-in commands visible to the caller
  * - Commands exported by loaded modules
- * - Attribute-setter commands ("@attr") that exist in the command table
+ * - Attribute-setter commands ("\@attr") that exist in the command table
  *
  * Entries hidden by `CF_DARK` or failing `check_access()` are skipped so the
  * output only shows commands the player can actually run or inspect.

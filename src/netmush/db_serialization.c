@@ -3,6 +3,7 @@
  * @file db_serialization.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief UDB object serialization shared by both backends: load/store bundled attributes and walk them efficiently.
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

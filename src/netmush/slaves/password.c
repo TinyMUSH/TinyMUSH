@@ -2,6 +2,7 @@
  * @file password.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Hash the passwords: a good hash is slow on purpose, and the game goes on meanwhile
+ * @ingroup slaves
  * @version 4.0
  *
  * The game keeps the order of the requests, and compares the hashes. This slave knows no player.

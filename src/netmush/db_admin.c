@@ -1,7 +1,8 @@
 /**
  * @file db_admin.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Direct work on the database: @fixdb and @attribute
+ * @brief Direct work on the database: \@fixdb and \@attribute
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

@@ -2,6 +2,7 @@
  * @file core_wildcard.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Wildcard/globbing utilities for pattern matching in strings and commands
+ * @ingroup core
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

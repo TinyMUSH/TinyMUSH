@@ -2,6 +2,7 @@
  * @file db_files.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief File and pipe manipulation helpers for database I/O
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

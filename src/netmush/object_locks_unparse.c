@@ -2,6 +2,7 @@
  * @file object_locks_unparse.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Render locks and boolean expressions to printable strings for output and decompile
+ * @ingroup object
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

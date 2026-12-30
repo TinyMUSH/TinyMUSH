@@ -2,6 +2,7 @@
  * @file functions_string_letters.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Small functions on the characters of a text: sets of characters, sounds, accents and noise
+ * @ingroup functions
  * @version 4.0
  *
  * These functions come from TinyMUX.

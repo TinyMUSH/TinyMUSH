@@ -2,6 +2,7 @@
  * @file db_records.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Objects and attribute names in the database: reading and writing their records
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

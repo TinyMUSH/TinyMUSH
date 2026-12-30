@@ -2,6 +2,7 @@
  * @file object_locks_parse.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Parsing functions for boolean expressions
+ * @ingroup object
  * @version 4.0
  */
 
@@ -342,7 +343,7 @@ static inline BOOLEXP *_boolexp_parse_L(char **pBuf, dbref parse_player, bool pa
 
 /**
  * @ingroup boolexp_parsing_internal
- * @brief Parses a factor in boolean expressions: F -> !F | @L | =L | +L | $L | L
+ * @brief Parses a factor in boolean expressions: F -> !F | \@L | =L | +L | $L | L
  *
  * This function parses factors in boolean expressions according to the grammar rule F.
  * Factors can be unary operators applied to other factors or leaf nodes (L).
@@ -577,7 +578,7 @@ static inline BOOLEXP *_boolexp_parse_E(char **pBuf, dbref parse_player, bool pa
  * It implements a recursive descent parser that follows the grammar:
  * - E (Expression): T | E | T  (terms combined with OR)
  * - T (Term): F & T | F        (factors combined with AND)
- * - F (Factor): !F | @L | =L | +L | $L | L  (unary operators or leaf nodes)
+ * - F (Factor): !F | \@L | =L | +L | $L | L  (unary operators or leaf nodes)
  * - L (Leaf): (E) | object_identifier  (parenthesized expressions or identifiers)
  *
  * The parser supports various lock types including object references (#dbref), attribute checks (attr:value),

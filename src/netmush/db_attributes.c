@@ -3,6 +3,7 @@
  * @file db_attributes.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Attributes in the database: storing, reading, and inheriting them
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

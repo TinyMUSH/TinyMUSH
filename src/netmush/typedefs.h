@@ -2,6 +2,7 @@
  * @file typedefs.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Core typedefs for dbrefs, flags, buffers, and engine data structures
+ * @ingroup headers
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -134,22 +135,17 @@ typedef enum CF_RESULT
 } CF_Result;
 
 /**
- * @brief Type de callback pour les interpréteurs de directives de configuration
+ * @brief Function that reads the value of a configuration parameter
  *
- * Signature standard pour les interpréteurs `cf_*` : prennent l'adresse de 
- * la valeur (`vp`), une chaîne d'arguments (`str`), un champ additionnel (`extra`), 
- * l'initiateur (`player`) et le nom de la directive (`cmd`).
+ * This is the usual form of the cf_*() functions. CONF keeps a pointer without the arguments, because some of them
+ * have another first argument: cf_site() takes a `long **`.
  *
- * @note Ce typedef documente la signature standard, mais la structure CONF utilise
- *       `int (*interpreter)()` pour supporter les variantes polymorphiques (cf_site 
- *       utilise `long **` au lieu de `int *`).
- *
- * @param vp    Pointeur vers la valeur configurée (généralement `int *` ou `long **`)
- * @param str   Chaîne d'arguments de la directive
- * @param extra Données supplémentaires du descripteur de directive
- * @param player Objet initiateur de la directive
- * @param cmd   Nom de la directive en cours de traitement
- * @return CF_Result (CF_Success, CF_Partial, CF_Failure)
+ * @param vp     Where to store the value: often an `int *` or a `char **`
+ * @param str    Value written in the configuration file, or given to \@admin
+ * @param extra  Meaning depends on the function: a size, a table of names, a flag...
+ * @param player Who changes the parameter, or NOTHING while the configuration files are read
+ * @param cmd    Name of the parameter
+ * @return CF_Success, CF_Partial if only a part of the value was accepted, or CF_Failure
  */
 typedef CF_Result (*cf_interpreter_t)(int *vp, char *str, long extra, dbref player, char *cmd);
 
@@ -349,7 +345,7 @@ typedef struct module_flag
     const char *name; /*!< Uppercase letters, digits and _ */
     char letter;      /*!< Shown after the number of the object, or 0 */
     int set;          /*!< Who can set it: CA_PUBLIC, CA_ADMIN, CA_WIZARD or CA_GOD */
-    int see;          /*!< Who can see it: CA_PUBLIC, CA_WIZARD or CA_GOD, and CA_NO_DECOMP to hide it from @decompile */
+    int see;          /*!< Who can see it: CA_PUBLIC, CA_WIZARD or CA_GOD, and CA_NO_DECOMP to hide it from \@decompile */
     FLAG bit;         /*!< Filled by the server. 0 if it refused this flag */
 } MODULE_FLAG;
 
@@ -887,7 +883,7 @@ typedef struct match_state
 typedef struct module_slave
 {
     const char *name;                                     /*!< Its file: "netmush-" and a name */
-    const char *unit;                                     /*!< What work() counts, for "@list slaves". NULL for "requests" */
+    const char *unit;                                     /*!< What work() counts, for "\@list slaves". NULL for "requests" */
     int (*work)(void);                                    /*!< Number of requests that wait */
     char *(*setting)(const char *name);                   /*!< Text of a setting that it asks, from XSTRDUP(), or NULL if it cannot have it */
     void (*answer)(const char *name, const char *value);  /*!< It sent this value */
@@ -960,12 +956,12 @@ typedef struct confdata
     int cache_size;            /*!< Maximum size of cache */
     int cache_width;           /*!< Number of cache cells */
     int paylimit;              /*!< getting money gets hard over this much */
-    int digcost;               /*!< cost of @dig command */
+    int digcost;               /*!< cost of \@dig command */
     int linkcost;              /*!< cost of @link command */
-    int opencost;              /*!< cost of @open command */
-    int robotcost;             /*!< cost of @robot command */
-    int createmin;             /*!< default (and minimum) cost of @create cmd */
-    int createmax;             /*!< max cost of @create command */
+    int opencost;              /*!< cost of \@open command */
+    int robotcost;             /*!< cost of \@robot command */
+    int createmin;             /*!< default (and minimum) cost of \@create cmd */
+    int createmax;             /*!< max cost of \@create command */
     int quotas;                /*!< TRUE = have building quotas */
     int room_quota;            /*!< quota needed to make a room */
     int exit_quota;            /*!< quota needed to make an exit */
@@ -984,15 +980,15 @@ typedef struct confdata
     int log_diversion;         /*!< What logs get diverted? */
     uint8_t markdata[8];       /*!< Masks for marking/unmarking */
     int ntfy_nest_lim;         /*!< Max nesting of notifys */
-    int fwdlist_lim;           /*!< Max objects in @forwardlist */
-    int propdir_lim;           /*!< Max objects in @propdir */
+    int fwdlist_lim;           /*!< Max objects in \@forwardlist */
+    int propdir_lim;           /*!< Max objects in \@propdir */
     int dbopt_interval;        /*!< Optimize db every N dumps */
     char *dbhome;              /*!< Database home directory */
     char *txthome;             /*!< Text files home directory */
     char *common_txthome;      /*!< Text files used when txthome does not have them, or empty */
     char *binhome;             /*!< Binary home directory */
     char *bakhome;             /*!< Backup home directory */
-    char *status_file;         /*!< Where to write arg to @shutdown */
+    char *status_file;         /*!< Where to write arg to \@shutdown */
     char *config_file;         /*!< MUSH's config file */
     char *config_home;         /*!< MUSH's config directory */
     char *log_file;            /*!< MUSH's log file */
@@ -1025,8 +1021,8 @@ typedef struct confdata
     int conc_port;             /*!< concentrator port */
     int init_size;             /*!< initial db size */
     int output_block_size;     /*!< Block size of output */
-    int use_global_aconn;      /*!< Do we want to use global @aconn code? */
-    int global_aconn_uselocks; /*!< global @aconn obeys uselocks? */
+    int use_global_aconn;      /*!< Do we want to use global \@aconn code? */
+    int global_aconn_uselocks; /*!< global \@aconn obeys uselocks? */
     int have_guest;            /*!< Do we wish to allow a GUEST character? */
     int guest_char;            /*!< player num of prototype GUEST character */
     int guest_nuker;           /*!< Wiz who nukes the GUEST characters. */
@@ -1053,8 +1049,8 @@ typedef struct confdata
     char *wizmotd_msg;         /*!< Login message for wizards only */
     char *downmotd_msg;        /*!< Settable 'logins disabled' message */
     char *fullmotd_msg;        /*!< Settable 'Too many players' message */
-    char *dump_msg;            /*!< Message displayed when @dump-ing */
-    char *postdump_msg;        /*!< Message displayed after @dump-ing */
+    char *dump_msg;            /*!< Message displayed when \@dump-ing */
+    char *postdump_msg;        /*!< Message displayed after \@dump-ing */
     char *fixed_home_msg;      /*!< Message displayed when going home and FIXED */
     char *fixed_tel_msg;       /*!< Message displayed when teleporting and FIXED */
     char *huh_msg;             /*!< Message displayed when a Huh? is gotten */
@@ -1073,7 +1069,7 @@ typedef struct confdata
     int dump_interval;         /*!< interval between checkpoint dumps in secs */
     int db_commit_interval;    /*!< seconds between two commits of the attributes, 0 for each change (LMDB) */
     int check_interval;        /*!< interval between db check/cleans in secs */
-    int events_daily_hour;     /*!< At what hour should @daily be executed? */
+    int events_daily_hour;     /*!< At what hour should \@daily be executed? */
     int dump_offset;           /*!< when to take first checkpoint dump */
     int check_offset;          /*!< when to perform first check and clean */
     int idle_timeout;          /*!< Boot off players idle this long in secs */
@@ -1098,13 +1094,13 @@ typedef struct confdata
     int killguarantee;         /*!< cost of kill cmd that guarantees success */
     int pagecost;              /*!< cost of @page command */
     int searchcost;            /*!< cost of commands that search the whole DB */
-    int waitcost;              /*!< cost of @wait (refunded when finishes) */
+    int waitcost;              /*!< cost of \@wait (refunded when finishes) */
     int building_limit;        /*!< max number of objects in the db */
     int queuemax;              /*!< max commands a player may have in queue */
     int queue_chunk;           /*!< # cmds to run from queue when idle */
     int active_q_chunk;        /*!< # cmds to run from queue when active */
     int machinecost;           /*!< One in mc+1 cmds costs 1 penny (POW2-1) */
-    int clone_copy_cost;       /*!< Does @clone copy value? */
+    int clone_copy_cost;       /*!< Does \@clone copy value? */
     int use_hostname;          /*!< TRUE = use machine NAME rather than quad */
     int typed_quotas;          /*!< TRUE = use quotas by type */
     int ex_flags;              /*!< TRUE = show flags on examine */
@@ -1121,16 +1117,16 @@ typedef struct confdata
     int see_own_dark;          /*!< Do you see your own dark stuff? */
     int idle_wiz_dark;         /*!< Do idling wizards get set dark? */
     int visible_wizzes;        /*!< Do dark wizards show up on contents? */
-    int pemit_players;         /*!< Can you @pemit to faraway players? */
-    int pemit_any;             /*!< Can you @pemit to ANY remote object? */
-    int addcmd_match_blindly;  /*!< Does @addcommand produce a Huh? if syntax issues mean no wildcard is matched? */
-    int addcmd_obey_stop;      /*!< Does @addcommand still multiple match on STOP objs? */
-    int addcmd_obey_uselocks;  /*!< Does @addcommand obey uselocks? */
+    int pemit_players;         /*!< Can you \@pemit to faraway players? */
+    int pemit_any;             /*!< Can you \@pemit to ANY remote object? */
+    int addcmd_match_blindly;  /*!< Does \@addcommand produce a Huh? if syntax issues mean no wildcard is matched? */
+    int addcmd_obey_stop;      /*!< Does \@addcommand still multiple match on STOP objs? */
+    int addcmd_obey_uselocks;  /*!< Does \@addcommand obey uselocks? */
     int lattr_oldstyle;        /*!< Bad lattr() return empty or #-1 NO MATCH? */
     int bools_oldstyle;        /*!< TinyMUSH 2.x and TinyMUX bools */
     int match_mine;            /*!< Should you check yourself for $-commands? */
     int match_mine_pl;         /*!< Should players check selves for $-cmds? */
-    int switch_df_all;         /*!< Should @switch match all by default? */
+    int switch_df_all;         /*!< Should \@switch match all by default? */
     int fascist_objeval;       /*!< Does objeval() require victim control? */
     int fascist_tport;         /*!< Src of teleport must be owned/JUMP_OK */
     int terse_look;            /*!< Does manual look obey TERSE */
@@ -1178,7 +1174,7 @@ typedef struct confdata
     FLAGSET exit_flags;        /*!< Flags exits start with */
     FLAGSET thing_flags;       /*!< Flags things start with */
     FLAGSET robot_flags;       /*!< Flags robots start with */
-    FLAGSET stripped_flags;    /*!< Flags stripped by @clone and @chown */
+    FLAGSET stripped_flags;    /*!< Flags stripped by \@clone and \@chown */
     char *flag_sep;            /*!< Separator of dbref from marker flags */
     char *mush_name;           /*!< Name of the Mush */
     char *mush_shortname;      /*!< Shorter name, for log */
@@ -1198,7 +1194,7 @@ typedef struct confdata
     int max_cmdsecs;           /*!< Threshhold for real time taken by command */
     int control_flags;         /*!< Global runtime control flags */
     int wild_times_lim;        /*!< Max recursions in wildcard match */
-    int cmd_nest_lim;          /*!< Max nesting of commands like @switch/now */
+    int cmd_nest_lim;          /*!< Max nesting of commands like \@switch/now */
     int cmd_invk_lim;          /*!< Max commands in one queue entry */
     int func_nest_lim;         /*!< Max nesting of functions */
     int func_invk_lim;         /*!< Max funcs invoked by a command */
@@ -1430,13 +1426,13 @@ typedef struct statedata
     int func_invk_ctr;                   /*!< Functions invoked so far by this command */
     int ntfy_nest_lev;                   /*!< Current nesting of notifys */
     int lock_nest_lev;                   /*!< Current nesting of lock evals */
-    int cmd_nest_lev;                    /*!< Current nesting of commands like @sw/now */
+    int cmd_nest_lev;                    /*!< Current nesting of commands like \@sw/now */
     int cmd_invk_ctr;                    /*!< Commands invoked so far by this qentry */
     int wild_times_lev;                  /*!< Wildcard matching tries. */
     GDATA *rdata;                        /*!< Global register data */
     int zone_nest_num;                   /*!< Global current zone nest position */
     bool vattrs_deleted;                 /*!< A user attribute was deleted, and the table is not saved yet */
-    int break_called;                    /*!< Boolean flag for @break and @assert */
+    int break_called;                    /*!< Boolean flag for \@break and \@assert */
     bool retry_called;                   /*!< \@retry: the list of actions in progress starts again */
     char **retry_args;                   /*!< Its new arguments, or NULL to keep the same */
     int retry_nargs;                     /*!< How many */

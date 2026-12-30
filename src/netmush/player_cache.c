@@ -2,6 +2,7 @@
  * @file player_cache.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Player cache for hostname/character lookups and login throttling
+ * @ingroup player
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

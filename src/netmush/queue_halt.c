@@ -2,6 +2,7 @@
  * @file queue_halt.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Queue halt operations and command processing
+ * @ingroup queue
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

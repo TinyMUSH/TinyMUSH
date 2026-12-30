@@ -2,6 +2,7 @@
  * @file eval_regs.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Global register save/restore for the expression evaluator
+ * @ingroup eval
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

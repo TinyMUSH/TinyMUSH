@@ -2,6 +2,7 @@
  * @file core_digest.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Digests of texts: MD5 (RFC 1321), SHA-1 and SHA-2 (FIPS 180-4), HMAC (RFC 2104), and CRC-32
+ * @ingroup core
  * @version 4.0
  *
  * They are for the backups, and for the softcode, to exchange texts with other programs. The passwords of the

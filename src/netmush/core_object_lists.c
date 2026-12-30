@@ -2,6 +2,7 @@
  * @file core_object_lists.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Lists of objects or attributes, on a stack
+ * @ingroup core
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

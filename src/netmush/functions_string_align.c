@@ -2,6 +2,7 @@
  * @file functions_string_align.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Column-alignment functions (ALIGN, LALIGN)
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

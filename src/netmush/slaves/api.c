@@ -2,6 +2,7 @@
  * @file api.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief netmush-api: the public API, by WebSocket, for programs and web pages
+ * @ingroup slaves
  * @version 4.0
  *
  * It also gives a web page, which is a client for the players: see the directory client. This page is in

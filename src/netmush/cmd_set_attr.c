@@ -2,6 +2,7 @@
  * @file cmd_set_attr.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Attributes: setting, copying, editing and wiping them, and parsing <object>/<attribute>
+ * @ingroup cmd
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

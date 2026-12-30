@@ -2,6 +2,7 @@
  * @file functions_string_border.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Text border-formatting functions (BORDER, CBORDER, RBORDER, WRAP)
+ * @ingroup functions
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

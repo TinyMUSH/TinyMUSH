@@ -2,6 +2,7 @@
  * @file net_api_json.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief The part of JSON that the API needs
+ * @ingroup net
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

@@ -2,6 +2,7 @@
  * @file net_login_limit.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Limit the wrong passwords of each address
+ * @ingroup net
  * @version 4.0
  *
  * retry_limit closes a connection, but nothing stops a program that connects again. Here, each address can have

@@ -2,6 +2,7 @@
  * @file core_alloc.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Tracked memory allocation, leak detection, and buffer safety helpers
+ * @ingroup core
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.

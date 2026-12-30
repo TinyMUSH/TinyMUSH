@@ -2,6 +2,7 @@
  * @file functions_string_chars.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Characters and their numbers, texts with a format, distance between two texts
+ * @ingroup functions
  * @version 4.0
  *
  * The names and the results are those of TinyMUX.

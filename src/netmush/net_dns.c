@@ -2,6 +2,7 @@
  * @file net_dns.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Names of the hosts of the players: the requests to netmush-dns, and its answers
+ * @ingroup net
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2026 TinyMUSH development team.

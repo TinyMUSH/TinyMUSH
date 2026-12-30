@@ -2,6 +2,7 @@
  * @file db_objects.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Core object management: database growth, names, initialization
+ * @ingroup db
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
