@@ -5,7 +5,7 @@ The TinyMUD copyright follows below. PennMUSH, TinyMUSH 2.0, TinyMUSH 2.2, and T
 # TinyMUSH Copyright: The "Artistic License"
 
     TinyMUSH Source Code:
-        Copyright (c) 2011 - 2021,  TinyMUSH development team.
+        Copyright (c) 2011 - 2026,  TinyMUSH development team.
         Copyright (c) 2004 - 2010,  by Lydia Leong, David Passmore, Robby Griffin, 
                                     Scott Dorr, and Eddy Beaupre.
         Copyright (c) 2001 - 2003,  by Lydia Leong, David Passmore,

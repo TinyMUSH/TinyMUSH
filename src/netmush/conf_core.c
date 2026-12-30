@@ -9,7 +9,7 @@
  * the common scalar configuration interpreters (int/bool/string/dbref/bitset).
  * Also contains shared helpers for extended access parsing.
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  */
