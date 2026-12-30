@@ -355,6 +355,8 @@ int cf_cmd_alias(int *vp, char *str, long extra, dbref player, char *cmd)
 		/* Hook pointers are intentionally not inherited; see note below. */
 		cmd2->pre_hook = NULL;
 		cmd2->post_hook = NULL;
+		cmd2->override = NULL;
+		cmd2->extend = NULL;
 		cmd2->userperms = NULL;
 		cmd2->info.handler = cmdp->info.handler;
 

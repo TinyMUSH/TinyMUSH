@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1507.
+Last review: December 30, 2026, for v4.0.0.1509.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1509
+
+- **`@hook/override` and `@hook/extend`** replace a command, or give it new switches, with a `$`-command. The idea comes from PennMUSH.
+- **`help PennMUSH`** tells those who come from PennMUSH what is different here.
 
 ### v4.0.0.1507
 - Each player can choose the form of the pages (`@pageformat`, `@outpageformat`) and of the messages of the channels (`@chatformat`). The attributes have the names of PennMUSH and TinyMUX: `Chatformat` starts with the three arguments of TinyMUX.

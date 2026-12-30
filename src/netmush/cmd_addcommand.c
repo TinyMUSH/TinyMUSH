@@ -115,6 +115,8 @@ void do_addcommand(dbref player, dbref cause, int key, char *name, char *command
 		cmd->extra = 0;
 		cmd->pre_hook = NULL;
 		cmd->post_hook = NULL;
+		cmd->override = NULL;
+		cmd->extend = NULL;
 		cmd->userperms = NULL;
 		cmd->callseq = CS_ADDED | CS_ONE_ARG | ((old && (old->callseq & CS_LEADIN)) ? CS_LEADIN : 0) | ((key & ADDCMD_PRESERVE) ? CS_ACTOR : 0);
 		add = (ADDENT *)XMALLOC(sizeof(ADDENT), "add");

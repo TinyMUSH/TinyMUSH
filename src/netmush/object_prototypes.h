@@ -25,6 +25,7 @@ extern int regexp_match(char *pattern, char *str, int case_opt, char *args[], in
 extern char *cut_pattern(char *text);
 extern char *matching_commands(dbref player, dbref thing, char *text, bool is_parent, int *count);
 extern int atr_match(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parents);
+extern bool atr_match_hook(dbref thing, dbref player, char *text, const MATCHHOOK *hook);
 extern int list_check(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parent, int *stop_status);
 extern int Hearer(dbref thing);
 

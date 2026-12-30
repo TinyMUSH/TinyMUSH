@@ -644,6 +644,9 @@
 #define HOOK_PERMIT 16          /*!< user-defined permissions */
 #define HOOK_PRIVATE 32         /*!< private global regs */
 #define HOOK_LIST 64            /*!< list the hooks of all the commands */
+#define HOOK_OVERRIDE 128       /*!< a $-command in place of the command */
+#define HOOK_EXTEND 256         /*!< a $-command for the unknown switches */
+#define HOOK_INLINE 512         /*!< with these two: at once, not from the queue */
 #define KILL_KILL 1             /*!< gives victim insurance */
 #define KILL_SLAY 2             /*!< no insurance */
 #define LOOK_LOOK 1             /*!< list desc (and succ/fail if room) */

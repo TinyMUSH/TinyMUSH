@@ -557,7 +557,8 @@ Locks			LOOPING			Matching
 Modules			MONEY			Moving
 OBJECT TYPES		ObjIDs			PARENT OBJECTS
 Patchlevel		PIPING			Propdirs		
-PUEBLO			PUPPETS			REGEXPS			
+PennMUSH		PUEBLO			PUPPETS
+REGEXPS
 ROBBERY			Scan Order		SEARCH CLASSES		
 SEMAPHORES		Slices			SPOOFING
 STACK			SUBSTITUTIONS		SUCCESS			
@@ -5942,6 +5943,99 @@ don't want it that way. For example:
  
   If the user types 'attack Bob with sword', %0 is 'Bob' and '%1' is 'sword',
   plus r(weapon) (or %q<weapon> ) is also 'sword'.
+ 
+& PennMUSH
+  Topic: For those who come from PennMUSH
+ 
+  Many functions and commands are the same, and some of ours come from there.
+  This help tells what is different. It has these pages:
+ 
+    PennMUSH2 - The same name, but another result
+    PennMUSH3 - Functions that have another name here
+    PennMUSH4 - Commands that have another name here
+    PennMUSH5 - How the softcode is different
+ 
+  See also: @hook, @function.
+ 
+& PennMUSH2
+  Topic: The same name, but another result
+ 
+  Function                    PennMUSH            Here
+  --------------------------  ------------------  ------------------
+  and(a,b)                    1                   0
+  dec(hi3)                    hi2                 -1
+  inc(hi3)                    hi4                 1
+  linsert(a b c,1,X)          X a b c             a X b c
+  squish(..a..b..,.)          a.b                 .a.b.
+  trim(--a--,-)               a                   --a--
+  unique(a b a b)             a b a b             a b
+ 
+  insert(a b c,1,X) gives X a b c in both. For trim(), the characters come
+  last here: trim(--a--,b,-). and(), or() and not() only know numbers here:
+  andbool(), orbool() and notbool() take the texts.
+ 
+  The order of the arguments is not the same for these:
+    lreplace(<list>,<new words>,<positions>)
+    hmac(<text>,<key>,<algorithm>)
+ 
+  Continued in 'help PennMUSH3'.
+ 
+& PennMUSH3
+  Topic: Functions that have another name here
+ 
+  PennMUSH                    Here
+  --------------------------  ----------------------------------
+  cflags(<channel>)           chaninfo(<channel>,flags)
+  cowner(<channel>)           comowner(<channel>)
+  element(<list>,<word>)      match(<list>,<word>)
+  elist(<list>)               itemize(<list>)
+  lcstr2(<text>)              lcstr(stripansi(<text>))
+  lstats(<player>)            stats(<player>)
+  nand(<a>,<b>)               not(and(<a>,<b>))
+  nor(<a>,<b>)                not(or(<a>,<b>))
+  nwho()                      words(lwho())
+  sha0(<text>)                digest(sha1,<text>)
+  trimpenn(<text>,<chars>)    trim(<text>,b,<chars>)
+  ucstr2(<text>)              ucstr(stripansi(<text>))
+ 
+  lsearch() is another name of search() here, with its arguments:
+  lsearch(type=thing) and not lsearch(all,type,thing).
+ 
+  sha0() and sha1 do not give the same digest: sha0 is too weak to be here.
+ 
+  Continued in 'help PennMUSH4'.
+ 
+& PennMUSH4
+  Topic: Commands that have another name here
+ 
+  PennMUSH                    Here
+  --------------------------  ----------------------------------
+  @command/add                @addcommand
+  @command <command>          @hook <command>
+  @config                     @list options, @admin
+  @if, @ifelse                @switch, @assert, @break
+  @nspemit, nspemit()         @pemit
+  @sitelock                   @list site_information, @admin
+  @squota                     @quota/set
+ 
+  @switch without a switch follows the configuration of the game here: write
+  /first or /all.
+ 
+  Continued in 'help PennMUSH5'.
+ 
+& PennMUSH5
+  Topic: How the softcode is different
+ 
+  - An object needs the flag COMMANDS for its $-commands to work.
+  - The name of an attribute can have a `, but there is no tree: what is set on
+    A does nothing to A`B.
+  - and(), or() and not() want numbers: a text is false. t(abc) is 1.
+  - %va to %vz are attributes, but not %wa to %wz nor %xa to %xz: %x is a
+    color, as in %xr. v(wa) and v(xa) work for all.
+  - %=, %? and %u do not exist.
+  - @hook/override has no /nobreak, /localize, /clearregs nor /inplace.
+ 
+  See also: SUBSTITUTIONS, COMMANDS, @hook.
  
 & PIPING
   Topic: PIPING
