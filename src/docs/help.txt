@@ -6791,7 +6791,8 @@ The capabilities of the core MUSH server can be extended via the use of
 runtime-loadable modules. A MUSH can also have modules of its own, for
 instance a "hard-coded" 3-D space system.
  
-The 'version' command lists the modules that are loaded.
+The 'version' command lists the modules that are loaded, and 'qhelp Modules'
+says what each one does and where its help is.
  
 The help of a module is only there while the module is loaded. The modules
 that come with TinyMUSH:
@@ -9005,7 +9006,7 @@ performed and the walk down the list stops.
   <number> by <count> times.
  
   This is equivalent to mul(<number>, power(2, <count>)), but is
-  faster.
+  faster. A negative <count> shifts to the right.
  
   Example:
     > say [shl(16, 2)]
@@ -9020,7 +9021,7 @@ performed and the walk down the list stops.
   <number> by <count> times.
  
   This is equivalent to div(<number>, power(2, <count>)), but is
-  faster.
+  faster. A negative <count> shifts to the left.
  
   Example:
     > say [shr(16, 2)]

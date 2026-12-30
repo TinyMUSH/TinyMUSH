@@ -282,8 +282,8 @@ void do_delcommand(dbref player, dbref cause, int key, char *name, char *command
 				/*
 				 * Delete it!
 				 */
-				XFREE(prev->name);
-				XFREE(prev);
+				XFREE_LATER(prev->name);
+				XFREE_LATER(prev);
 			}
 
 			hashdelete(name, &mushstate.command_htab);
@@ -315,8 +315,8 @@ void do_delcommand(dbref player, dbref cause, int key, char *name, char *command
 				hashdelall((int *)old, &mushstate.command_htab);
 			}
 
-			XFREE(old->cmdname);
-			XFREE(old);
+			XFREE_LATER(old->cmdname);
+			XFREE_LATER(old);
 			reset_prefix_cmds();
 			notify(player, "Done");
 			XFREE(s1);
@@ -331,7 +331,7 @@ void do_delcommand(dbref player, dbref cause, int key, char *name, char *command
 					/*
 					 * Delete it!
 					 */
-					XFREE(nextp->name);
+					XFREE_LATER(nextp->name);
 
 					if (!prev)
 					{
@@ -366,20 +366,20 @@ void do_delcommand(dbref player, dbref cause, int key, char *name, char *command
 								hashdelall((int *)old, &mushstate.command_htab);
 							}
 
-							XFREE(old->cmdname);
-							XFREE(old);
-							XFREE(nextp);
+							XFREE_LATER(old->cmdname);
+							XFREE_LATER(old);
+							XFREE_LATER(nextp);
 						}
 						else
 						{
 							old->info.added = nextp->next;
-							XFREE(nextp);
+							XFREE_LATER(nextp);
 						}
 					}
 					else
 					{
 						prev->next = nextp->next;
-						XFREE(nextp);
+						XFREE_LATER(nextp);
 					}
 
 					reset_prefix_cmds();

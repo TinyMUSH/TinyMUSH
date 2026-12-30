@@ -8,7 +8,9 @@ The server allocates memory and writes strings through the macros of `src/netmus
 |----|-----|
 | Allocate, always filled with zeros | `XMALLOC(size, "name")`, `XCALLOC(count, size, "name")` |
 | Resize | `ptr = XREALLOC(ptr, size, "name")` |
+| Allocate a buffer for a text: only the first bytes are zero | `XTEXT(size, "name")` |
 | Free | `XFREE(ptr)` |
+| Free when no command is running | `XFREE_LATER(ptr)` |
 | Copy a string to a new block | `XSTRDUP(s, "name")` |
 | Format to a new block | `XASPRINTF("name", "format", ...)` |
 | Format to an existing block | `XSNPRINTF(s, size, "format", ...)` |
@@ -33,6 +35,7 @@ XFREE(buff);
 - A size of 0 returns NULL. `XREALLOC(ptr, 0, "name")` frees the block and returns NULL.
 - `XCALLOC()` returns NULL if `count * size` is too large for a `size_t`. `XMALLOC(count * size, ...)` cannot see that this product is too large.
 - `XREALLOC()` fills the added bytes with zeros. It returns NULL and keeps the block if there is not enough memory. A block that is not recorded stays so.
+- Use `XFREE_LATER()` for what lives longer than a command: a connection, a channel, a message, an added command. A lock, a format or a signature is softcode, and `force()` can remove such a thing in the middle of the command that uses it. The block keeps its content until the main loop, and giving it twice is not an error.
 - `XFREE()` does nothing with NULL. It does not set the pointer to NULL: do it yourself if the pointer remains visible.
 
 **The macros whose name starts with `XN`** (`XNMALLOC`, `XNSTRDUP`, `XNASPRINTF` and so on) allocate blocks that are not recorded. Free these with `free()`: `XFREE()` does not find them, and leaves them allocated without a message.
@@ -120,7 +123,7 @@ Each recorded block has a header in front of it (`MEMTRACK`, in `typedefs.h`) wi
         ^ pointer that you receive
 ```
 
-All the headers form a linked list, for `@list raw_memory`, and a balanced tree, to find the block of an address. The last block found is remembered: a series of `XSAFELBCHR()` in the same buffer does not search again. For an address that is not in a block, such as an array on the stack, each call searches in the tree.
+All the headers form a linked list, for `@list raw_memory`, and a table, to find a block from its start. A balanced tree, sorted by address, finds the block of a pointer to its middle: a new block only enters it when such a pointer is looked for. The last block found is remembered: a series of `XSAFELBCHR()` in the same buffer does not search again. For an address that is not in a block, such as an array on the stack, each call searches in the tree.
 
 A changed marker proves that something wrote past the end. The check happens after the fact: it helps to find a bug, it does not prevent it.
 

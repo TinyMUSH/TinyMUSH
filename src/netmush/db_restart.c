@@ -243,7 +243,7 @@ void load_restart_db(void)
         ndescriptors++;
         d = XMALLOC(sizeof(DESC), "d");
         d->descriptor = val;
-        d->flags = getref(f);
+        d->flags = getref(f) & ~DS_CLOSING; /* A lock can restart the game while a connection ends */
         d->connected_at = (time_t)getlong(f);
         d->retries_left = mushconf.retry_limit;
         d->login_id = 0;

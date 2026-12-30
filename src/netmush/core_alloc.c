@@ -120,14 +120,30 @@ static inline bool __xmagic_ok(const MEMTRACK *mtrk)
  * a game has hundreds of thousands of them, and most functions look for some.
  *
  * It is a treap: a binary search tree that stays balanced because each parent has a higher priority
- * than its children, and priorities look random. The list of mushstate.raw_allocs has the same blocks.
+ * than its children, and priorities look random.
+ *
+ * Only a pointer to the middle of a block needs it. Most blocks are freed before anything looks for
+ * such a pointer: the last ones of the list mushstate.raw_allocs, which has all the blocks, are not in
+ * the tree yet. __xfind() adds them when it needs the tree. Until then, their field left is their own address.
  */
 static MEMTRACK *__xtree = NULL;
+
+/** The tracked blocks by the address of their data, which is the pointer that nearly all the calls have. */
+typedef struct
+{
+	size_t mask; /*!< Number of places, a power of 2, minus 1 */
+	MEMTRACK *place[];
+} XBLOCKS;
+
+#define XBLOCKS_FIRST 16384 /*!< Places at the start */
+
+static XBLOCKS *__xblocks = NULL;
+static size_t __xblocks_count = 0;
 
 /** The last block that __xfind() found. Most calls look for the same one as before, such as a buffer that a function fills. */
 static MEMTRACK *__xlast = NULL;
 
-/** The tree is being changed: a signal handler cannot use it before __xtree_repair(). */
+/** The tree or the table is being changed: a signal handler cannot use them before __xtree_repair(). */
 static volatile sig_atomic_t __xtree_busy = 0;
 
 /** @brief Priority of a block: its address, well mixed. */
@@ -182,6 +198,78 @@ static void __xtree_add(MEMTRACK *mtrk)
 	__xtree_busy = 0;
 }
 
+/** Place in the table for this address. */
+static inline MEMTRACK **__xplace(XBLOCKS *blocks, const void *ptr)
+{
+	return &blocks->place[(size_t)((((uint64_t)(uintptr_t)ptr >> 3) * 0x9E3779B97F4A7C15ULL) >> 32) & blocks->mask];
+}
+
+static inline void __xblocks_put(XBLOCKS *blocks, MEMTRACK *mtrk)
+{
+	MEMTRACK **place = __xplace(blocks, mtrk->bptr);
+
+	mtrk->same = *place;
+	*place = mtrk;
+}
+
+/**
+ * @brief Add a block to the table, which grows with the number of blocks.
+ *
+ * Without memory for the table, the blocks that are not in it are found with the tree.
+ */
+static void __xblocks_add(MEMTRACK *mtrk)
+{
+	XBLOCKS *old = __xblocks;
+
+	__xblocks_count++;
+
+	if (!old || __xblocks_count > old->mask)
+	{
+		size_t places = old ? (old->mask + 1) * 2 : XBLOCKS_FIRST;
+		XBLOCKS *blocks = (XBLOCKS *)calloc(1, sizeof(XBLOCKS) + places * sizeof(MEMTRACK *));
+
+		if (blocks)
+		{
+			blocks->mask = places - 1;
+
+			for (size_t i = 0; old && i <= old->mask; i++)
+			{
+				for (MEMTRACK *block = old->place[i], *next = NULL; block; block = next)
+				{
+					next = block->same;
+					__xblocks_put(blocks, block);
+				}
+			}
+
+			__xblocks = blocks;
+			free(old);
+		}
+	}
+
+	if (__xblocks)
+	{
+		__xblocks_put(__xblocks, mtrk);
+	}
+}
+
+/** Remove a block from the table, if it is there. */
+static void __xblocks_remove(MEMTRACK *mtrk)
+{
+	MEMTRACK **link = __xblocks ? __xplace(__xblocks, mtrk->bptr) : NULL;
+
+	__xblocks_count--;
+
+	while (link && *link && *link != mtrk)
+	{
+		link = &(*link)->same;
+	}
+
+	if (link && *link)
+	{
+		*link = mtrk->same;
+	}
+}
+
 /** @brief Add a block to the list and to the tree. */
 static void __xtrack(MEMTRACK *mtrk)
 {
@@ -197,7 +285,10 @@ static void __xtrack(MEMTRACK *mtrk)
 	}
 
 	mushstate.raw_allocs = mtrk;
-	__xtree_add(mtrk);
+	mtrk->left = mtrk; // Not in the tree yet
+	__xblocks_add(mtrk);
+	atomic_signal_fence(memory_order_seq_cst);
+	__xtree_busy = 0;
 }
 
 /** @brief Remove a block from the list and from the tree. */
@@ -225,6 +316,16 @@ static void __xuntrack(MEMTRACK *mtrk)
 	if (mtrk->next)
 	{
 		mtrk->next->prev = mtrk->prev;
+	}
+
+	__xblocks_remove(mtrk);
+
+	if (left == mtrk)
+	{
+		// It never was in the tree
+		atomic_signal_fence(memory_order_seq_cst);
+		__xtree_busy = 0;
+		return;
 	}
 
 	while (*link != mtrk)
@@ -272,9 +373,20 @@ void __xtree_repair(void)
 	__xtree = NULL;
 	__xlast = NULL;
 
+	if (__xblocks)
+	{
+		memset(__xblocks->place, 0, (__xblocks->mask + 1) * sizeof(MEMTRACK *));
+	}
+
 	for (MEMTRACK *mtrk = mushstate.raw_allocs; mtrk; prev = mtrk, mtrk = mtrk->next)
 	{
 		mtrk->prev = prev;
+
+		if (__xblocks)
+		{
+			__xblocks_put(__xblocks, mtrk);
+		}
+
 		__xtree_add(mtrk);
 	}
 }
@@ -286,6 +398,7 @@ static void *__xregister(MEMTRACK *mtrk, size_t size, const char *file, int line
 	mtrk->size = size;
 	mtrk->file = file;
 	mtrk->line = line;
+	mtrk->later = 0;
 	mtrk->function = function;
 	mtrk->var = var;
 	mtrk->magic = (char *)mtrk->bptr + size;
@@ -474,7 +587,8 @@ void *__xrealloc(void *ptr, size_t size, const char *file, int line, const char 
 		return NULL;
 	}
 
-	if (XMALLOC_IS_ALIGNED && var && ptr == mtrk->bptr)
+	// A block that waits in xfree_waiting() stays where it is: the text goes in a new one
+	if (XMALLOC_IS_ALIGNED && var && ptr == mtrk->bptr && !mtrk->later)
 	{
 		// The block can move: nothing may point to it meanwhile
 		__xuntrack(mtrk);
@@ -523,14 +637,34 @@ void *__xrealloc(void *ptr, size_t size, const char *file, int line, const char 
  */
 MEMTRACK *__xfind(void *ptr)
 {
-	MEMTRACK *node = __xtree, *found = __xlast;
+	MEMTRACK *node = NULL, *found = __xlast;
+
+	if (!ptr)
+	{
+		return NULL;
+	}
 
 	if (found && (uintptr_t)ptr >= (uintptr_t)found->bptr && (uintptr_t)ptr < (uintptr_t)found->magic)
 	{
 		return found;
 	}
 
-	found = NULL;
+	for (found = __xblocks ? *__xplace(__xblocks, ptr) : NULL; found; found = found->same)
+	{
+		if (found->bptr == ptr)
+		{
+			__xlast = found;
+			return found;
+		}
+	}
+
+	// Not the start of a block. The newest blocks, at the start of the list, can miss in the tree
+	for (MEMTRACK *mtrk = mushstate.raw_allocs; mtrk && mtrk->left == mtrk; mtrk = mtrk->next)
+	{
+		__xtree_add(mtrk);
+	}
+
+	node = __xtree;
 
 	// The last block that starts before the pointer is the only one that can hold it
 	while (node)
@@ -588,7 +722,7 @@ int __xfree(void *ptr)
 	MEMTRACK *mtrk = __xfind(ptr);
 	int overrun = 0;
 
-	if (mtrk)
+	if (mtrk && !mtrk->later)
 	{
 		if (!__xmagic_ok(mtrk))
 		{
@@ -601,6 +735,63 @@ int __xfree(void *ptr)
 	}
 
 	return overrun;
+}
+
+static MEMTRACK **__xwaiting = NULL; /* Blocks to free when no command is running */
+static size_t __xwaiting_count = 0;
+static size_t __xwaiting_size = 0;
+
+/**
+ * @brief Free a block when no command is running.
+ *
+ * A command can run in the middle of another one: a lock, a format or a signature is softcode, and
+ * force() does not wait. Nearly every function that tells something to a player evaluates a lock.
+ * What lives longer than a command (a connection, a channel, a message...) must not disappear while
+ * a function that called this softcode still uses it.
+ *
+ * The block keeps its content until then. Giving it several times is the same as once.
+ *
+ * @param ptr Pointer to the allocation, or NULL.
+ */
+void __xfree_later(void *ptr)
+{
+	MEMTRACK *mtrk = __xfind(ptr);
+
+	if (!mtrk || mtrk->later)
+	{
+		return;
+	}
+
+	if (__xwaiting_count == __xwaiting_size)
+	{
+		size_t size = __xwaiting_size ? __xwaiting_size * 2 : 64;
+		MEMTRACK **longer = (MEMTRACK **)realloc(__xwaiting, size * sizeof(MEMTRACK *));
+
+		if (!longer)
+		{
+			return; /* It stays there: better than to free it too early */
+		}
+
+		__xwaiting = longer;
+		__xwaiting_size = size;
+	}
+
+	mtrk->later = 1;
+	__xwaiting[__xwaiting_count++] = mtrk;
+}
+
+/**
+ * @brief Free the blocks that XFREE_LATER() received. Only call it when no command is running.
+ */
+void xfree_waiting(void)
+{
+	while (__xwaiting_count > 0)
+	{
+		MEMTRACK *mtrk = __xwaiting[--__xwaiting_count];
+
+		mtrk->later = 0;
+		__xfree(mtrk->bptr);
+	}
 }
 
 /**
@@ -856,6 +1047,7 @@ char *__xsafesprintf(char *buff, char **bufp, const char *format, ...)
 	va_list ap;
 
 	va_start(ap, format);
+	__xfind(buff); // Remembered, to find the block of *bufp at once
 	*bufp += __xvsprintf(*bufp, format, ap);
 	va_end(ap);
 	return (buff);
@@ -933,6 +1125,7 @@ char *__xstrcat(char *dest, const char *src)
 {
 	if (dest)
 	{
+		__xfind(dest); // As in __xsafesprintf()
 		__xstpcpy(dest + strlen(dest), src);
 	}
 
@@ -955,6 +1148,8 @@ char *__xstrncat(char *dest, const char *src, size_t n)
 {
 	if (dest)
 	{
+		__xfind(dest); // As in __xsafesprintf()
+
 		char *end = dest + strlen(dest);
 		size_t space = __xspace(end), size = strnlen(src, (n < space) ? n : space - 1);
 

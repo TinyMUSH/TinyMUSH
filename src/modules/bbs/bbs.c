@@ -127,6 +127,7 @@ static BBS_GROUP *groups = NULL;
 static BBS_DRAFT *drafts = NULL;
 static int default_days = 0;
 static int auto_timeout = 1;
+static bool command_running = false; /*!< See BBS_COMMAND() */
 
 /* ---------------------------------------------------------------------------
  * Data
@@ -134,25 +135,25 @@ static int auto_timeout = 1;
 
 static void free_lock(BBS_LOCK *lock)
 {
-    XFREE(lock->flag);
-    boolexp_free(lock->key);
+    XFREE_LATER(lock->flag);
+    boolexp_free_later(lock->key);
     lock->flag = NULL;
     lock->key = NULL;
 }
 
 static void free_message(BBS_MESSAGE *message)
 {
-    XFREE(message->name);
-    XFREE(message->alias);
-    XFREE(message->title);
-    XFREE(message->text);
-    XFREE(message);
+    XFREE_LATER(message->name);
+    XFREE_LATER(message->alias);
+    XFREE_LATER(message->title);
+    XFREE_LATER(message->text);
+    XFREE_LATER(message);
 }
 
 static void free_member(BBS_MEMBER *member)
 {
-    XFREE(member->ranges);
-    XFREE(member);
+    XFREE_LATER(member->ranges);
+    XFREE_LATER(member);
 }
 
 static void free_group(BBS_GROUP *group)
@@ -170,17 +171,17 @@ static void free_group(BBS_GROUP *group)
 
     free_lock(&group->read);
     free_lock(&group->write);
-    XFREE(group->messages);
-    XFREE(group->name);
-    XFREE(group->anonymous);
-    XFREE(group);
+    XFREE_LATER(group->messages);
+    XFREE_LATER(group->name);
+    XFREE_LATER(group->anonymous);
+    XFREE_LATER(group);
 }
 
 static void free_draft(BBS_DRAFT *draft)
 {
-    XFREE(draft->title);
-    XFREE(draft->text);
-    XFREE(draft);
+    XFREE_LATER(draft->title);
+    XFREE_LATER(draft->text);
+    XFREE_LATER(draft);
 }
 
 static BBS_DRAFT *find_draft(dbref player)
@@ -570,6 +571,38 @@ static char *cut_at(char *text, char separator)
     return found;
 }
 
+/** @brief For BBS_COMMAND(): false if a command of the board is in progress */
+static bool begin_command(dbref player)
+{
+    if (command_running)
+    {
+        raw_notify(player, "BBS: Another command is in progress."); /* notify() could evaluate the same lock again */
+        return false;
+    }
+
+    command_running = true;
+    return true;
+}
+
+static void end_command(const bool *started)
+{
+    if (*started)
+    {
+        command_running = false;
+    }
+}
+
+/**
+ * @brief First line of each command.
+ *
+ * A command evaluates softcode: locks, signatures, and the locks of the players who receive a text.
+ * This softcode can use force(), but not to change the board under the command that evaluates it.
+ */
+#define BBS_COMMAND(player) \
+    const bool command_started __attribute__((cleanup(end_command))) = begin_command(player); \
+    if (!command_started) \
+    return
+
 /** @brief Only the players use the board: an object has no messages of its own */
 static bool is_reader(dbref player)
 {
@@ -905,6 +938,8 @@ static void show_message(dbref player, const BBS_GROUP *group, int position)
 
 static void do_bbread(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
+    BBS_COMMAND(player);
+
     char *list = NULL;
     BBS_GROUP *group = NULL;
     unsigned int *ids = NULL;
@@ -961,6 +996,8 @@ static void do_bbread(dbref player, dbref cause __attribute__((unused)), int key
 
 static void do_bbcatchup(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
+    BBS_COMMAND(player);
+
     char *rest = NULL;
     bool all = false;
 
@@ -1008,6 +1045,8 @@ static void do_bbcatchup(dbref player, dbref cause __attribute__((unused)), int 
 
 static void do_bbscan(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
+    BBS_COMMAND(player);
+
     bool any = false;
 
     if (!is_reader(player))
@@ -1041,6 +1080,8 @@ static void do_bbscan(dbref player, dbref cause __attribute__((unused)), int key
 
 static void do_bblist(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
+    BBS_COMMAND(player);
+
     if (!is_reader(player))
     {
         return;
@@ -1073,6 +1114,8 @@ static void do_bblist(dbref player, dbref cause __attribute__((unused)), int key
 
 static void do_bbsearch(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
+    BBS_COMMAND(player);
+
     char *author = cut_at(arg, '/');
     BBS_GROUP *group = NULL;
 
@@ -1118,16 +1161,22 @@ static void set_left(dbref player, char *arg, bool left)
 
 static void do_bbleave(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
+    BBS_COMMAND(player);
+
     set_left(player, arg, true);
 }
 
 static void do_bbjoin(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
+    BBS_COMMAND(player);
+
     set_left(player, arg, false);
 }
 
 static void do_bbnotify(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
 {
+    BBS_COMMAND(player);
+
     BBS_GROUP *group = NULL;
     bool on = false;
 
@@ -1263,6 +1312,8 @@ static void post_message(dbref player, BBS_GROUP *group, const char *title, cons
 
 static void do_bbpost(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *text)
 {
+    BBS_COMMAND(player);
+
     BBS_DRAFT *draft = NULL;
     BBS_GROUP *group = NULL;
     char *title = NULL;
@@ -1353,6 +1404,8 @@ static BBS_DRAFT *own_draft(dbref player)
 
 static void do_bbwrite(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *text)
 {
+    BBS_COMMAND(player);
+
     BBS_DRAFT *draft = own_draft(player);
 
     if (!draft)
@@ -1381,6 +1434,8 @@ static void do_bbwrite(dbref player, dbref cause __attribute__((unused)), int ke
 
 static void do_bbproof(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
+    BBS_COMMAND(player);
+
     const BBS_DRAFT *draft = own_draft(player);
     const BBS_GROUP *group = draft ? group_by_number(draft->group) : NULL;
 
@@ -1399,6 +1454,8 @@ static void do_bbproof(dbref player, dbref cause __attribute__((unused)), int ke
 
 static void do_bbtoss(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
+    BBS_COMMAND(player);
+
     BBS_DRAFT *draft = own_draft(player);
 
     if (draft)
@@ -1439,6 +1496,8 @@ static bool replace_text(dbref player, char **target, char *from, char *to, bool
 
 static void do_bbedit(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *change)
 {
+    BBS_COMMAND(player);
+
     char *to = cut_at(change, '/'), *list = NULL;
     BBS_DRAFT *draft = NULL;
     BBS_GROUP *group = NULL;
@@ -1495,6 +1554,8 @@ static void do_bbedit(dbref player, dbref cause __attribute__((unused)), int key
 
 static void do_bbremove(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
+    BBS_COMMAND(player);
+
     char *list = cut_at(arg, '/');
     BBS_GROUP *group = NULL;
     unsigned int *ids = NULL;
@@ -1542,6 +1603,8 @@ static void do_bbremove(dbref player, dbref cause __attribute__((unused)), int k
 
 static void do_bbmove(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
+    BBS_COMMAND(player);
+
     char *number = cut_at(arg, '/'), *target = NULL;
     BBS_GROUP *from = NULL, *to = NULL;
 
@@ -1618,6 +1681,8 @@ static void do_bbmove(dbref player, dbref cause __attribute__((unused)), int key
 
 static void do_bbtimeout(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
 {
+    BBS_COMMAND(player);
+
     char *list = cut_at(arg, '/');
     BBS_GROUP *group = NULL;
     unsigned int *ids = NULL;
@@ -1709,6 +1774,8 @@ static char *group_name(dbref player, const char *text, const BBS_GROUP *renamed
 
 static void do_bbnewgroup(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
+    BBS_COMMAND(player);
+
     char *name = NULL;
     int number = 1;
 
@@ -1743,6 +1810,8 @@ static void do_bbnewgroup(dbref player, dbref cause __attribute__((unused)), int
 
 static void do_bbcleargroup(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
+    BBS_COMMAND(player);
+
     BBS_GROUP *group = is_admin(player) ? find_group(player, arg) : NULL;
 
     if (!group)
@@ -1863,11 +1932,15 @@ static void change_lock(dbref player, char *arg, char *value, bool write)
 
 static void do_bblock(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
 {
+    BBS_COMMAND(player);
+
     change_lock(player, arg, value, false);
 }
 
 static void do_bbwritelock(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
 {
+    BBS_COMMAND(player);
+
     change_lock(player, arg, value, true);
 }
 
@@ -1884,6 +1957,8 @@ static void show_config(dbref player, const BBS_GROUP *group)
 
 static void do_bbconfig(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
 {
+    BBS_COMMAND(player);
+
     char *parameter = NULL, *name = NULL;
     BBS_GROUP *group = NULL;
     int days = 0;
@@ -2283,6 +2358,8 @@ void mod_bbs_do_second(void)
 
 void mod_bbs_announce_connect(dbref player, const char *reason __attribute__((unused)), int num __attribute__((unused)))
 {
+    BBS_COMMAND(player);
+
     int unread = 0, count = 0;
 
     if (!mod_bbs_config.connect_scan)

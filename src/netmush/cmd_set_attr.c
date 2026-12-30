@@ -246,7 +246,7 @@ void do_mvattr(dbref player, dbref cause, int key, char *what, char *args[], int
 			else
 			{
 				/* The check, such as the one of @forwardlist, removes from the text what it refuses */
-				char *text = XMALLOC(LBUF_SIZE, "text");
+				char *text = XTEXT(LBUF_SIZE, "text");
 
 				XSTRCPY(text, astr);
 
@@ -333,7 +333,7 @@ int parse_attrib(dbref player, char *str, dbref *thing, int *atr, int ok_structs
 	/*
 	 * Break apart string into obj and attr.  Return on failure
 	 */
-	buff = XMALLOC(LBUF_SIZE, "buff");
+	buff = XTEXT(LBUF_SIZE, "buff");
 	XSTRCPY(buff, str);
 
 	if (!parse_thing_slash(player, buff, &str, thing))
@@ -449,7 +449,7 @@ int parse_attrib_wild(dbref player, char *str, dbref *thing, int check_parents, 
 		return 0;
 	}
 
-	buff = XMALLOC(LBUF_SIZE, "buff");
+	buff = XTEXT(LBUF_SIZE, "buff");
 	XSTRCPY(buff, str);
 
 	/*

@@ -306,7 +306,8 @@ bool engine_query(LANE *lane, void *data, const char *query, long *touched, char
 		c->lost = true;
 	}
 
-	if (result && !mysql_more_results(c->link))
+	/* Its last row was read: this does not wait for the server, even if another result follows */
+	if (result && mysql_eof(result))
 	{
 		mysql_free_result(result);
 	}

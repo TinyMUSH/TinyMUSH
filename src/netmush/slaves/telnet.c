@@ -119,6 +119,7 @@ typedef struct telnet
 	int colors;			   /*!< Sum of the TERMINAL_ values */
 	char name[TERMINAL_NAME_SIZE]; /*!< Name of the client: its first answer */
 	char last_name[TERMINAL_NAME_SIZE]; /*!< Its last answer */
+	bool after_cr;		   /*!< The last byte was a carriage return: a line feed after it, even much later, is the same end of line */
 	int negotiations;	   /*!< Options that the client asked for */
 	int subnegotiation;	   /*!< Bytes read in a subnegotiation, 0 outside of one */
 	int command_size;	   /*!< Bytes of a command that is not complete yet */
@@ -717,12 +718,13 @@ static void telnet_input(CLIENT *c, const char *data, size_t size)
 	static char bytes[sizeof(((TELNET *)NULL)->command) + CLIENT_READ];
 	TELNET *t = (TELNET *)c->state;
 	const char *end = bytes + t->command_size + size;
-	bool after_cr = false;
+	bool after_cr = t->after_cr;
 
 	/* The start of a Telnet command came with the previous bytes */
 	memcpy(bytes, t->command, (size_t)t->command_size);
 	memcpy(bytes + t->command_size, data, size);
 	t->command_size = 0;
+	t->after_cr = false;
 
 	for (const char *at = bytes; at < end; at++)
 	{
@@ -802,6 +804,7 @@ static void telnet_input(CLIENT *c, const char *data, size_t size)
 		if (ch == '\n' || ch == '\r')
 		{
 			after_cr = ch == '\r';
+			t->after_cr = after_cr && at + 1 == end;
 			finish_line(c, &t->terminal);
 		}
 		else if (ch == '\b' || ch == 0x7F)

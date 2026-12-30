@@ -85,10 +85,10 @@ void fwdlist_set(dbref thing, FWDLIST *ifp)
     {
         if (xfp->data)
         {
-            XFREE(xfp->data);
+            XFREE_LATER(xfp->data);
         }
 
-        XFREE(xfp);
+        XFREE_LATER(xfp);
         stat = nhashrepl(thing, (int *)fp, &mushstate.fwdlist_htab);
     }
     else
@@ -129,10 +129,10 @@ void fwdlist_clr(dbref thing)
     {
         if (xfp->data)
         {
-            XFREE(xfp->data);
+            XFREE_LATER(xfp->data);
         }
 
-        XFREE(xfp);
+        XFREE_LATER(xfp);
         nhashdelete(thing, &mushstate.fwdlist_htab);
     }
 }

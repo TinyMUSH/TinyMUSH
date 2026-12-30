@@ -39,12 +39,14 @@ typedef struct tracemem_header
     void *bptr;
     const char *file;
     int line;
+    int later; /* 1 once it is given to XFREE_LATER() */
     const char *function;
     const char *var;
     char *magic; /* Not aligned: only read and write it with memcpy() */
     struct tracemem_header *next;
     struct tracemem_header *prev;
-    struct tracemem_header *left;  /* Tree of the blocks, sorted by address */
+    struct tracemem_header *same;  /* Next block with the same place in the table of the blocks */
+    struct tracemem_header *left;  /* Tree of the blocks, sorted by address. Its own address: not in the tree yet */
     struct tracemem_header *right;
 } __attribute__((aligned(MEMTRACK_ALIGNMENT))) MEMTRACK;
 
@@ -745,13 +747,13 @@ typedef struct descriptor_data
     char *output_prefix;
     char *output_suffix;
     int output_size;
-    int output_tot;
-    int output_lost;
+    long long output_tot;
+    long long output_lost;
     TBLOCK *output_head;
     TBLOCK *output_tail;
     int input_size;
-    int input_tot;
-    int input_lost;
+    long long input_tot;
+    long long input_lost;
     CBLK *input_head;
     CBLK *input_tail;
     time_t connected_at;

@@ -1,0 +1,37 @@
+& Module bbs
+bbs
+  A bulletin board: messages for everybody, sorted in groups.
+  First look: 'qhelp BBS'
+  Details:    'help bbs', 'wizhelp bbs'
+ 
+& BBS
+ 
+QuickHelp: BBS
+ 
+@bblist
+  Lists the groups of messages.
+ 
+@bbscan
+  Tells where there are messages that you did not read.
+ 
+@bbread <group>
+  Lists the messages of a group. <group> is its number, or its name.
+ 
+@bbread <group>/<number>
+  Reads a message.
+ 
+@bbread <group>/u
+  Reads all those that you did not read in this group.
+ 
+@bbpost <group>/<title> = <text>
+  Writes a message. The players who follow the group are told.
+ 
+@bbremove <group>/<number>
+  Removes one of your messages.
+ 
+@bbleave <group>
+  You are not told about this group any more. '@bbjoin <group>' brings you
+  back.
+ 
+Type 'help bbs' for all the commands.
+ 

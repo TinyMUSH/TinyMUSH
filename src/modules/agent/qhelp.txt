@@ -1,0 +1,6 @@
+& Module agent
+agent
+  Lets AI agents and local programs play a character. It has no commands for
+  the players.
+  Details:    'help AGENT', 'wizhelp PARAM AGENT'
+ 

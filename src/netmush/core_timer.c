@@ -237,7 +237,6 @@ int call_cron(dbref player, dbref thing, int attrib, char *timestr)
     }
 
     crp = (CRONTAB *)XMALLOC(sizeof(CRONTAB), "crp");
-    memset(crp, 0, sizeof(CRONTAB));
     crp->obj = thing;
     crp->atr = attrib;
     crp->cronstr = XSTRDUP(timestr, "crp->cronstr");

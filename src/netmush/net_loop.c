@@ -192,8 +192,9 @@ void bsd_main_event_loop(int port)
 			mushstate.backup_flag = 0;
 			fork_and_backup();
 		}
-		/* No command is running: nothing uses the old names anymore */
+		/* No command is running: nothing uses the old names anymore, nor what the commands removed */
 		free_old_names();
+		xfree_waiting();
 		db_save_changes();
 		/* test for events */
 		dispatch();

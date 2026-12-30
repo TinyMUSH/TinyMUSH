@@ -58,7 +58,7 @@ void fun_foreach(char *buff, char **bufc, dbref player, dbref caller, dbref caus
         return;
     }
 
-    atextbuf = XMALLOC(LBUF_SIZE, "atextbuf");
+    atextbuf = XTEXT(LBUF_SIZE, "atextbuf");
     cbuf[0] = XMALLOC(LBUF_SIZE, "cbuf[0]");
     cp = Eat_Spaces(fargs[1]);
 
@@ -215,8 +215,8 @@ void fun_munge(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
      * Copy our lists and chop them up.
      *
      */
-    list1 = XMALLOC(LBUF_SIZE, "list1");
-    list2 = XMALLOC(LBUF_SIZE, "list2");
+    list1 = XTEXT(LBUF_SIZE, "list1");
+    list2 = XTEXT(LBUF_SIZE, "list2");
     XSTRCPY(list1, fargs[1]);
     XSTRCPY(list2, fargs[2]);
     nptrs1 = list2arr(&ptrs1, LBUF_SIZE / 2, list1, &isep);
@@ -242,7 +242,7 @@ void fun_munge(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     st[1] = XMALLOC(LBUF_SIZE, "st[1]");
     bp = st[1];
     print_separator(&isep, st[1], &bp);
-    bp = rlist = XMALLOC(LBUF_SIZE, "rlist");
+    bp = rlist = XTEXT(LBUF_SIZE, "rlist");
     str = atext;
     eval_expression_string(rlist, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, st, 2);
 
@@ -377,7 +377,7 @@ void fun_while(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
      *
      */
     cp = trim_space_sep(fargs[2], &isep);
-    atextbuf = XMALLOC(LBUF_SIZE, "atextbuf");
+    atextbuf = XTEXT(LBUF_SIZE, "atextbuf");
 
     if (!is_same)
     {

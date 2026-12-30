@@ -37,6 +37,8 @@
 #include <stdbool.h>
 #include <ctype.h>
 #include <string.h>
+#include <stdint.h>
+#include <sys/resource.h>
 
 /* ---------------------------------------------------------------------------
  * Forward declarations for eval-internal helpers defined in sibling modules.
@@ -117,6 +119,39 @@ static bool mundane_char(unsigned char ch)
  * Core expression evaluator
  * --------------------------------------------------------------------------- */
 
+static uintptr_t stack_start = 0; /*!< Place of the stack when the server starts */
+static size_t stack_limit = 0;    /*!< What the evaluation can use of the stack, in bytes */
+
+/** @brief Learn the size of the stack. main() calls it first */
+void stack_init(void)
+{
+	const size_t most = 64 * 1024 * 1024;
+	struct rlimit limit;
+	size_t size = 8 * 1024 * 1024;
+
+	if (getrlimit(RLIMIT_STACK, &limit) == 0)
+	{
+		size = (limit.rlim_cur == RLIM_INFINITY || limit.rlim_cur > most) ? most : (size_t)limit.rlim_cur;
+	}
+
+	stack_start = (uintptr_t)__builtin_frame_address(0);
+	stack_limit = size / 4 * 3;
+}
+
+/**
+ * @brief Is there too little left of the stack to go deeper?
+ *
+ * The limits of recursion count the functions, the commands and the locks, each apart. Softcode can
+ * mix them: a function runs a command, whose lock evaluates functions... The rest of the stack is
+ * for what the last function calls.
+ */
+bool stack_is_full(void)
+{
+	const uintptr_t now = (uintptr_t)__builtin_frame_address(0);
+
+	return stack_limit && ((now < stack_start) ? stack_start - now : now - stack_start) > stack_limit;
+}
+
 /**
  * @brief Evaluate an expression string in place, expanding substitutions and functions.
  *
@@ -148,7 +183,7 @@ char *xtbuf = XTEXT(SBUF_SIZE, "xtbuf");
 dbref aowner = NOTHING;
 int at_space = 1, nfargs = 0, gender = -1, i = 0, j = 0, alldone = 0, aflags = 0, alen = 0, feval = 0;
 int is_trace = Trace(player) && !(eval & EV_NOTRACE), is_top = 0, save_count = 0;
-int ansi = 0, nchar = 0, navail = 0;
+int ansi = 0, nchar = 0;
 bool hilite_mode = false; /*!< Track hilite/bright mode for color codes */
 FUN *fp = NULL;
 UFUN *ufp = NULL;
@@ -157,6 +192,14 @@ GDATA *preserve = NULL;
 if (*dstr == NULL)
 {
 **bufc = '\0';
+XFREE(xtbuf);
+return;
+}
+
+if (stack_is_full())
+{
+XSAFELBSTR("#-1 FUNCTION RECURSION LIMIT EXCEEDED", buff, bufc);
+*dstr += strlen(*dstr);
 XFREE(xtbuf);
 return;
 }
@@ -196,11 +239,7 @@ do
 nchar++;
 } while (mundane_char((unsigned char)*(++mundane)));
 
-p = *bufc;
-navail = LBUF_SIZE - 1 - (p - buff);
-nchar = (nchar > navail) ? (int)utf8_cut(*dstr, navail) : nchar;
-XMEMCPY(p, *dstr, nchar);
-*bufc = p + nchar;
+XSAFESTRNCAT(buff, bufc, *dstr, nchar, LBUF_SIZE - 1);
 *dstr = mundane;
 at_space = 0;
 }

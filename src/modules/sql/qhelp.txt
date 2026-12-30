@@ -1,0 +1,5 @@
+& Module sql
+sql
+  A database that the softcode can use. You need the power use_sql.
+  Details:    'help @sql', 'help sql()', 'wizhelp PARAM SQL'
+ 

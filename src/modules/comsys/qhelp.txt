@@ -1,3 +1,9 @@
+& Module comsys
+comsys
+  Channels, to talk with players who are in other places.
+  First look: 'qhelp Comsys'
+  Details:    'help comsys', 'help comsys functions'
+ 
 & Comsys
   
 QuickHelp:  ComSys

@@ -78,7 +78,7 @@ void do_redirect(dbref player, dbref cause, int key, char *from_name, char *to_n
 				notify_check(np->num, np->num, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Output from %s(#%d) is no longer being redirected to you.", Name(from_ref), from_ref);
 			}
 
-			XFREE(np);
+			XFREE_LATER(np);
 			nhashdelete(from_ref, &mushstate.redir_htab);
 		}
 
@@ -112,7 +112,7 @@ void do_redirect(dbref player, dbref cause, int key, char *from_name, char *to_n
 	if (np)
 	{
 		nhashdelete(from_ref, &mushstate.redir_htab);
-		XFREE(np);
+		XFREE_LATER(np);
 	}
 
 	/*

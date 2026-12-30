@@ -1,12 +1,13 @@
 & help
  
-This is the TinyMUSH 3 quick-reference help facility.
+This is the TinyMUSH quick-reference help facility.
 Type 'help' if you'd like the detailed help entries instead.
  
 The available topics and commands in QuickHelp:
  
   Building
   Exits
+  Modules
   Objects
   Permissions
   Rooms
@@ -17,7 +18,8 @@ The available topics and commands in QuickHelp:
   @lock
   @open
  
-If this MUSH has channels, type 'qhelp Comsys' for QuickHelp on them.
+A MUSH can have more commands, such as mail, channels or a bulletin board.
+Type 'qhelp Modules' to see those of this MUSH and where their help is.
  
 Type 'qhelp <topic or command>' for QuickHelp on something.
 For example, 'qhelp @dig' will show the QuickHelp on the @dig command.
@@ -48,6 +50,14 @@ unlock them.
 QuickHelp: Exits
  
   This topic hasn't been written yet.
+ 
+& Modules
+ 
+QuickHelp: Modules
+ 
+Modules add commands to a MUSH. Each one brings its own help: 'help' for the
+players, and sometimes 'qhelp' for a first look and 'wizhelp' for the
+administrators. The modules of this MUSH:
  
 & Objects
  
@@ -183,7 +193,7 @@ page <player> = <message>
 page <player 1> <player 2> <etc.> = <message>
   You can send a page to multiple players at the same time.
   
-You can also find more information in 'qhelp Comsys'.
+If this MUSH has channels, 'qhelp Comsys' says how to talk on them.
  
 & Vehicles
  

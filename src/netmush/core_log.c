@@ -838,7 +838,7 @@ void _log_write_va(const char *file, int line, int key, const char *primary, con
 		/* Write to log file - start_log() guarantees log_fp is valid */
 		write_to_logfile(log_fp, output_str);
 
-		XFREE(str1);
+		free(str1); // Not tracked: XFREE() would not free it
 		free(str);
 
 		end_log();

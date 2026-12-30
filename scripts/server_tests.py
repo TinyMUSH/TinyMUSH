@@ -48,6 +48,9 @@ Tests:
     telnettls    Telnet with TLS: certificate, renewal, restarts, clients without TLS
     hiddenlogin  cn and cnd, passwords that nobody shows
     hiddencreate create <name>, which asks for the password twice and hides it
+    forcedcommands  softcode that runs commands in the middle of another one
+    destroyedleaves  an object that is destroyed leaves its place
+    tellsother       messages for the other player of whisper and page
     nuke         players that are destroyed: disconnected at once, and kept out
     bbs          the bulletin board: groups, messages, locks, what each player read, and its file
     ssh          logins with ssh, line editor, restarts, nothing else than the game
@@ -1652,8 +1655,31 @@ def test_saved_objects(new_server, checks):
     write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ndb_commit_interval 1\ndestroy_going_now no\n")
     server.start()
 
+    folder = os.path.join(server.dir, "db")
+
+    def state():
+        """What a save changes: the start of the files, where LMDB counts its transactions, and their dates for GDBM."""
+        found = []
+
+        for place, _, names in os.walk(folder):
+            for name in names:
+                if "lock" not in name:
+                    with open(os.path.join(place, name), "rb") as file:
+                        found.append((name, file.read(8192), os.fstat(file.fileno()).st_mtime_ns))
+
+        return found
+
+    def saved(before):
+        """True if there was a save, and it is finished."""
+        now = state()
+        time.sleep(1)
+        return now != before and state() == now
+
     def restart():
-        time.sleep(3)
+        """Kill the server once it has saved everything. On a slow disk, it waits longer between two saves."""
+        before = state()
+        client.run("&saved me=[secs()]")
+        checks.check("saved without @dump", wait_for(lambda: saved(before), 120))
         server.process.kill()
         server.process.wait()
         server.start()
@@ -2790,6 +2816,17 @@ def test_hidden_create(new_server, checks):
         player.send(f'connect "{name}" {secret}')
         checks.check(f"{name}: connect", f"<{name}>" in player.run("think <[name(me)]>"))
         player.close()
+
+    # The two bytes of the end of the line come one after the other: this is one line, not an empty one after it
+    player = Client(server)
+    player.read_until(b"QUIT")
+
+    for part in (b"create Cut\r", b"\n", secret.encode() + b"\r", b"\n", secret.encode() + b"\r\n"):
+        player.sock.sendall(part)
+        time.sleep(0.2)
+
+    checks.check("a line end in two parts", "<Cut>" in player.run("think <[name(me)]>") and exists("Cut"))
+    player.close()
 
     # Two passwords that are not the same: from the start again. Then a refused one, and an empty line
     player = ask("create Max")
@@ -5695,6 +5732,21 @@ def sql_engine_checks(server, checks, engine, database):
         # It took more time than the query. Not changed for @sql
         checks.check("no JIT for sql()", "<off>" in value("SHOW jit") and "Field 1: on" in ask("SHOW jit", "Field 1: on"))
 
+    if mysql:
+        # The results of a procedure were not freed: 2.4 MB for these calls
+        database.admin("CREATE PROCEDURE game.answer() SELECT 42, repeat('x', 2000)")
+        size = lambda: int(subprocess.check_output(["ps", "-o", "rss=", "-p", str(slave_process(server, program))], text=True))
+        checks.check("procedure", "<42 " in value("CALL answer()"))
+        before = size()
+
+        for _ in range(300):
+            value("CALL answer()")
+
+        with open(os.path.join(server.dir, program), "rb") as file:
+            keeps_memory = b"__asan_init" in file.read()  # On purpose, for its checks
+
+        checks.check("memory of the results of procedures", keeps_memory or size() - before < 1000, f"{before} {size()}")
+
     # Errors, one query at a time, nothing that stays in the connection
     checks.check("error", "nowhere" in value("SELECT a FROM nowhere") and "<#-1>" in value("SELECT a FROM nowhere"))
     checks.check("one query", "<#-1>" in value("DELETE FROM test; DELETE FROM test") and "<3>" in value("SELECT count(*) FROM test"))
@@ -7222,6 +7274,180 @@ def test_function_memory(new_server, checks):
         checks.check(f"{call} works", found.lower() == expected, repr(found))
 
 
+def test_tells_other(new_server, checks):
+    """whisper with a pose, and @idle, @away, @reject: one message for each player, not two for the same one."""
+    server = new_server("tellsother")
+    god_client, ann, joe = players(server, "Ann", "Joe")
+
+    for client in (ann, joe):
+        god_client.run(f"@teleport *{'Ann' if client is ann else 'Joe'}=#0")
+        client.run("think ready")
+
+    def both(command):
+        """What Ann reads after her command, and what Joe reads."""
+        mine = ann.run(command)
+        return mine, joe.run("think ready")
+
+    for text, seen in ((":waves", "Ann waves"), (";'s here", "Ann's here")):
+        mine, other = both(f"whisper Joe={text}")
+        checks.check(f"whisper {text}: the author", f'Joe senses "{seen}"' in mine and "You sense" not in mine, repr(mine))
+        checks.check(f"whisper {text}: the other player", f"You sense {seen}" in other, repr(other))
+
+    joe.run("@idle me=back soon, %N")
+    mine, other = both("page Joe=hello")
+    checks.check("@idle: the author", "Idle message from Joe: back soon, Ann" in mine and "sent to" not in mine, repr(mine))
+    checks.check("@idle: the other player", "Idle message sent to Ann." in other, repr(other))
+
+    joe.run("@reject me=busy")
+    joe.run("@lock/page me=#1")
+    mine, other = both("page Joe=hello")
+    checks.check("@reject: the author", "Reject message from Joe: busy" in mine and "sent to" not in mine, repr(mine))
+    checks.check("@reject: the other player", "Reject message sent to Ann." in other, repr(other))
+
+
+def test_destroyed_leaves(new_server, checks):
+    """An object that is destroyed leaves the place where it was, as in TinyMUSH 3."""
+    server = new_server("destroyedleaves")
+    wizard, joe = players(server, "Joe")
+    wizard.run("@create Box")
+    wizard.run("drop Box")
+    wizard.run("@oleave here=goes out.")
+    wizard.run("@aleave here=@pemit #1=ALEAVE %#")
+    joe.run("think ready")
+    found = wizard.run("@destroy/instant Box") + wizard.read_until(b"ALEAVE #").decode("latin-1")
+    seen = joe.run("think end")
+    checks.check("the others see it leave", "Box goes out." in seen and "Box has left." in seen, seen)
+    checks.check("@aleave", "ALEAVE #" in found, found)
+    checks.check("no error in the log", "Invalid destination" not in read_file(os.path.join(server.dir, "logs", "netmush.log")))
+    wizard.run("@oleave here")
+    wizard.run("@aleave here")
+    wizard.run("@destroy/instant *Joe")
+    checks.check("the server still answers", "end" in wizard.run("think end"))
+
+
+def test_forced_commands(new_server, checks):
+    """Softcode that runs commands in the middle of another one, with force(): it can remove what this one uses."""
+    server = new_server("forcedcommands", start=False)
+    write_file(server.config, read_file(server.config) + "\nmodule mail\nmodule comsys\nmodule bbs\ncommand_quota_max 100000\nretry_limit 100\n")
+    server.start()
+    wizard, joe, ann = players(server, "Joe", "Ann")
+    alive = lambda: "still here" in wizard.run("think still here")
+
+    # Each command had its own count of the recursion, and lost the one of the command that called it
+    joe.run("&tree me=[force(me,think x[u(me/tree)][u(me/tree)])]")
+    found = joe.run("think [u(me/tree)]")
+    checks.check("recursion with two branches stops", "LIMIT EXCEEDED" in found and alive(), found[-200:])
+    joe.run("&chain me=[force(me,think x[u(me/chain)])]")
+    found = joe.run("think [u(me/chain)]")
+    checks.check("recursion with one branch stops", 40 < len(re.findall(r"^x", found, re.M)) < 60 and alive(), found[-200:])
+    joe.run("&depth me=[fdepth()][force(me,think inside)][fdepth()]")
+    found = joe.run("think [u(me/depth)]")
+    checks.check("a forced command gives the depth back", "inside\r\n22\r\n" in found, found)
+    found = joe.run("think " + "[" * 7000 + "x" + "]" * 7000)
+    checks.check("deep brackets", alive(), found[-100:])
+
+    # Mail: the signature sends another message
+    joe.run("@signature me=[ifelse(v(sent),,[set(me,sent:1)][force(me,@mail/quick Ann/inner=inner text)])]-- Joe")
+    joe.run("@mail/quick Ann/outer=outer text")
+    found = ann.run("@mail 1") + ann.run("@mail 2")
+    checks.check("the signature sends another message", found.count("inner text") == 1 and found.count("outer text") == 1 and alive(), found)
+
+    # Bulletin board: the signature removes the message in progress, or the group
+    if "BBS:" in wizard.run("@bbnewgroup One") + wizard.run("@bbnewgroup Two"):
+        joe.run("&bb_sig me=before[force(me,@bbtoss)]after")
+        joe.run("@bbpost 1/kept title")
+        joe.run("@bbwrite kept text")
+        found = joe.run("@bbpost")
+        checks.check("the signature removes the message", "posted in One" in found and alive(), found)
+        checks.check("another command is refused", "Another command is in progress" in found, found)
+        found = joe.run("@bbread 1/1")
+        checks.check("the message is complete", "kept title" in found and "kept text" in found and "beforeafter" in found, found)
+        joe.run("&bb_sig me=[force(me,@bbpost 1/again=again)]")
+        joe.run("@bbpost 1/once=once")
+        found = joe.run("@bbread 1")
+        checks.check("the signature does not post", "again" not in found and "once" in found, found)
+        wizard.run("&bb_sig me=[force(me,@bbcleargroup 2)]")
+        found = wizard.run("@bbpost 2/title=text") + wizard.run("@bblist")
+        checks.check("the signature does not destroy the group", "posted in Two" in found and re.search(r"2 +Two", found) is not None and alive(), found)
+        joe.run("&bb_sig me")
+
+    # Channels: a lock destroys the channel that it protects
+    for lock, command in (("join", "addcom b=Chan"), ("transmit", "a hello"), ("receive", "a hello")):
+        wizard.run("@ccreate Chan")
+        wizard.run("@channel/owner Chan=*Joe")
+
+        for flag in ("p_join", "p_transmit", "p_receive"):
+            wizard.run(f"@channel/set Chan=!{flag}")
+
+        wizard.run("addcom a=Chan")
+        joe.run("&gone me=1[force(me,@cdestroy Chan)]")
+        joe.run("addcom a=Chan")
+        wizard.run("@channel/set Chan=p_join")
+        joe.run("addcom a=Chan")
+        ann.run("addcom a=Chan")
+        wizard.run("@channel/set Chan=!p_join")
+
+        for each in ("transmit", "receive", "join"):
+            joe.run(f"@channel/lock/{each} Chan=" + ("gone/1" if each == lock else "sex:*|!sex:*"))
+
+        found = ann.run("clearcom") if lock == "join" else ""
+        found += ann.run(command)
+        gone = wizard.run("@clist Chan")
+        checks.check(f"the {lock} lock destroys the channel", "Chan" not in ann.run("comlist") and alive(), found + gone)
+        wizard.run("@cdestroy Chan")
+
+    # A connection closed by what the new player looks at
+    wizard.run("@set here=INHERIT")
+    wizard.run("@desc here=Welcome[force(me,@boot %#)]")
+    wizard.run("@pcreate Max=Same12-pass")
+    client = Client(server, ("Max", "Same12-pass"))
+
+    try:
+        found = client.read_until(b"never")
+    except (Failure, OSError):
+        found = b""
+
+    checks.check("a player booted while connecting", alive() and "Max" not in wizard.run("WHO"), str(found))
+    wizard.run("@desc here=Quiet")
+
+    # A command, a hook and an attribute that disappear while they run
+    wizard.run("&code me=$vanish:think [force(me,@delcommand vanish)][force(me,@hook/nobefore think)]done")
+    wizard.run("@addcommand vanish=me/code")
+    wizard.run("&hook me=[force(me,@hook/nobefore think)]")
+    wizard.run("@hook/before think=me/hook")
+    found = wizard.run("vanish")
+    checks.check("a command that removes itself", alive(), found)
+
+
+def test_sort_shift_grid(new_server, checks):
+    """The work of sortby() is limited, and shifts and grids accept extreme numbers."""
+    server = new_server("sortshift", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\nfunction_invocation_limit 100000\n")
+    server.start()
+    wizard = god(server)
+
+    def value(text):
+        return wizard.run(f"think <[{text}]>").split("\r\n")[0]
+
+    for command in ("&same me=[setq(9,add(%q9,1))]0", "&num me=sub(%0,%1)", "&len me=sub(strlen(%0),strlen(%1))", "&down me=sub(%1,%0)", "&wrong me=-1"):
+        wizard.run(command)
+
+    # Equal elements: one comparison for each pair would be 19900
+    count = int(re.sub(r"\D", "", value("setq(9,0)][strlen(sortby(same,repeat(a%b,199)a))]-[%q9").split("-")[-1]) or 99999)
+    checks.check("sorting 200 equal elements needs less than 200 * 8 comparisons", count < 1600, str(count))
+
+    for text, expected in (("sortby(num,3 1 2 10 -4 7 7 0)", "-4 0 1 2 3 7 7 10"), ("sortby(down,3 1 2 10 -4 7 7 0)", "10 7 7 3 2 1 0 -4"),
+                           ("sortby(len,ccc bb a dd e fff)", "a e bb dd ccc fff"), ("sortby(num,shuffle(lnum(150)))", " ".join(map(str, range(150)))),
+                           ("words(sortby(wrong,lnum(100)))", "100"), ("sortby(num,2|1|3,|)", "1|2|3"), ("sortby(num,2 1 3,,|)", "1|2|3"), ("sortby(num,5)", "5"),
+                           ("shl(16,2)", "64"), ("shr(16,2)", "4"), ("shl(-3,2)", "-12"), ("shr(-16,2)", "-4"), ("shl(1,40)", "1099511627776"), ("shl(5,0)", "5"),
+                           ("shl(1,64)", "0"), ("shl(1,1000)", "0"), ("shr(5,64)", "0"), ("shr(-5,64)", "-1"), ("shl(16,-2)", "4"), ("shr(16,-2)", "64"),
+                           ("shl(1,-9223372036854775808)", "0"), ("shr(1,-9223372036854775808)", "0"),
+                           ("gridmake(2,2,a b|c d,,|)", ""), ("grid(1,1)", "a"), ("grid(2,2)", "d"), ("grid(0,1)", ""), ("grid(-2147483648,1)", ""), ("grid(4294967297,1)", ""),
+                           ("grid(1 -2147483648,1 2)", "a b"), ("gridset(-2147483648,1,x)", "#-1 GOT 1 OUT OF RANGE ERRORS"), ("grid(1,1)", "a")):
+        found = value(text)
+        checks.check(text[:60], found.replace("\r", "").strip("<>").split("\n")[0].rstrip() == expected, repr(found))
+
+
 def test_rename_memory(new_server, checks):
     """The old name of an object is freed, but not while a command still uses it."""
     server = new_server("rename", start=False)
@@ -7618,6 +7844,7 @@ def test_module_help(new_server, checks):
 
     # A module of another game: its text comes from the directory of the texts
     docs = os.path.join(server.dir, "docs")
+    alone = read_file(os.path.join(docs, "qhelp_sql.txt"))
     write_file(os.path.join(docs, "help_sql.txt"), read_file(os.path.join(docs, "help_sql.txt")) + "& @lin\nA title that is an abbreviation\n& @dig\nNot this one\n")
 
     for loaded in ((), ("comsys",), ("mail", "sql", "agent", "comsys")):
@@ -7635,6 +7862,15 @@ def test_module_help(new_server, checks):
         checks.check(f"a pattern, loaded: {loaded}", ("@malias2" in client.run("help @mal*")) == ("mail" in loaded))
         checks.check(f"the other pages, loaded: {loaded}", "Command: @link" in client.run("help @link") and "PARAM AGENT" in client.run("help modules") and "Building" in client.run("qhelp"))
 
+        # qhelp Modules: the page of each module that is loaded, and every page that it names is there
+        found = client.run("qhelp modules")
+        named = re.findall(r"'((?:q|wiz)?help [^']+)'", found)
+        missing = [command for command in named if "No entry for" in client.run(command)]
+        checks.check(f"qhelp Modules, loaded: {loaded}", [name for name in topics if f"\n{name}\r\n" in found] == [name for name in topics if name in loaded], repr(found))
+        checks.check(f"the pages that it names, loaded: {loaded}", not missing and len(named) >= 2 * len(loaded), str(missing))
+        checks.check(f"an abbreviation of qhelp Modules, loaded: {loaded}", client.run("qhelp module").split("<done")[0] == found.split("<done")[0])
+        checks.check(f"help Modules has no other page, loaded: {loaded}", "Other modules" not in client.run("help modules"))
+
         if "sql" in loaded:
             checks.check("a title that is an abbreviation of another one", "abbreviation" in client.run("help @lin"))
             checks.check("the first page is kept", "Not this one" not in client.run("help @dig"))
@@ -7645,7 +7881,9 @@ def test_module_help(new_server, checks):
             wait_for(lambda: any(listing(path).returncode == 0 for path in archives()), 30)
             names = {os.path.basename(name) for path in archives() for name in listing(path).stdout.split()}
             checks.check("the backup has the texts", {"help.txt", "help_mail.txt", "help_sql.txt", "wizhelp_agent.txt", "qhelp_comsys.txt"} <= names, repr(sorted(names)))
+            write_file(os.path.join(docs, "qhelp_sql.txt"), alone.replace("Module sql", "Something"))
             client.run("@readcache")
+            checks.check("a module without this page is named", "Other modules, without a page here: sql\r\n" in client.run("qhelp modules"))
             checks.check("after @readcache", "Command: @sql" in client.run("help @sql") and "Command: addcom" in client.run("help addco"))
         else:
             checks.check(f"an abbreviation, loaded: {loaded}", "Command: @link" in client.run("help @lin"))
@@ -11166,7 +11404,10 @@ def test_api(new_server, checks):
                           ("crash", lambda: os.kill(server.pid(), signal.SIGSEGV))):
         restart()
         # Only a restart can say it, but the client always notices
-        checks.check(f"{name}: closed event", ("closed" in texts(joe, 3)) == (name == "@restart"))
+        if name == "@restart":
+            checks.check(f"{name}: closed event", wait_for(lambda: "closed" in texts(joe)))
+        else:
+            checks.check(f"{name}: closed event", "closed" not in texts(joe, 3))
 
         try:
             joe.request("ping")
@@ -14667,6 +14908,10 @@ TESTS = {
     "channeladmin": test_channel_admin,
     "functionmemory": test_function_memory,
     "renamememory": test_rename_memory,
+    "sortshiftgrid": test_sort_shift_grid,
+    "forcedcommands": test_forced_commands,
+    "destroyedleaves": test_destroyed_leaves,
+    "tellsother": test_tells_other,
     "quotafix": test_quota_fix,
     "otherfunctions": test_other_functions,
     "warnings": test_warnings,

@@ -276,7 +276,7 @@ void look_contents(dbref player, dbref loc, const char *contents_name, int style
 
 	if (mushconf.have_pueblo == 1)
 	{
-		html_buff = XMALLOC(LBUF_SIZE, "html_cp");
+		html_buff = XTEXT(LBUF_SIZE, "html_cp");
 		if (!html_buff)
 		{
 			return;

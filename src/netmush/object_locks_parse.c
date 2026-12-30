@@ -42,6 +42,48 @@ BOOLEXP *boolexp_alloc(void)
 	return b;
 }
 
+static void free_now(void *block)
+{
+	XFREE(block);
+}
+
+/** @brief Free a lock and all its parts, with one of the two functions that free a block */
+static void free_tree(BOOLEXP *b, void (*release)(void *))
+{
+	/* The right side of a list of terms is the rest of the list */
+	while (b != TRUE_BOOLEXP && (b->type == BOOLEXP_AND || b->type == BOOLEXP_OR))
+	{
+		BOOLEXP *rest = b->sub2;
+
+		free_tree(b->sub1, release);
+		release(b);
+		b = rest;
+	}
+
+	if (b == TRUE_BOOLEXP)
+		return;
+
+	switch (b->type)
+	{
+	case BOOLEXP_NOT:
+	case BOOLEXP_CARRY:
+	case BOOLEXP_IS:
+	case BOOLEXP_OWNER:
+	case BOOLEXP_INDIR:
+		free_tree(b->sub1, release);
+		break;
+	case BOOLEXP_ATR:
+	case BOOLEXP_EVAL:
+		/* Here, sub1 is a text */
+		release(b->sub1);
+		break;
+	case BOOLEXP_CONST:
+		break;
+	}
+
+	release(b);
+}
+
 /**
  * @ingroup boolexp_memory
  * @brief Frees a BOOLEXP structure and all its sub-expressions recursively.
@@ -58,38 +100,13 @@ BOOLEXP *boolexp_alloc(void)
  */
 void boolexp_free(BOOLEXP *b)
 {
-	/* The right side of a list of terms is the rest of the list */
-	while (b != TRUE_BOOLEXP && (b->type == BOOLEXP_AND || b->type == BOOLEXP_OR))
-	{
-		BOOLEXP *rest = b->sub2;
+	free_tree(b, free_now);
+}
 
-		boolexp_free(b->sub1);
-		XFREE(b);
-		b = rest;
-	}
-
-	if (b == TRUE_BOOLEXP)
-		return;
-
-	switch (b->type)
-	{
-	case BOOLEXP_NOT:
-	case BOOLEXP_CARRY:
-	case BOOLEXP_IS:
-	case BOOLEXP_OWNER:
-	case BOOLEXP_INDIR:
-		boolexp_free(b->sub1);
-		break;
-	case BOOLEXP_ATR:
-	case BOOLEXP_EVAL:
-		/* Here, sub1 is a text */
-		XFREE(b->sub1);
-		break;
-	case BOOLEXP_CONST:
-		break;
-	}
-
-	XFREE(b);
+/** @brief The same, when no command is running. For a lock that is kept in memory: evaluating it can remove it */
+void boolexp_free_later(BOOLEXP *b)
+{
+	free_tree(b, __xfree_later);
 }
 
 /**

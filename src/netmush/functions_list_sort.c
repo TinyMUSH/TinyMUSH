@@ -411,7 +411,7 @@ void handle_sort(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	 * Convert the list to an array
 	 *
 	 */
-	list = XMALLOC(LBUF_SIZE, "list");
+	list = XTEXT(LBUF_SIZE, "list");
 	XSTRCPY(list, fargs[0]);
 	nitems = list2arr(&ptrs, LBUF_SIZE / 2, list, &isep);
 	sort_type = get_list_type(fargs, nfargs, 2, ptrs, nitems);
@@ -457,7 +457,7 @@ void handle_sort(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  * follows: negative if `s1 < s2`, zero if equal, positive if `s1 > s2`.
  *
  * Important: this function is designed to be used with the internal
- * `sane_qsort()` routine (which accepts extra context parameters) and is
+ * `u_merge_sort()` routine (which accepts extra context parameters) and is
  * NOT compatible with the standard library `qsort()` comparator signature.
  *
  * Resource and safety notes:
@@ -477,12 +477,7 @@ void handle_sort(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  */
 static int u_comp(const void *s1, const void *s2, char *cbuff, dbref thing, dbref player, dbref cause)
 {
-	/**
-	 * Note that this function is for use in conjunction with our own
-	 * sane_qsort routine, NOT with the standard library qsort!
-	 *
-	 */
-	char *result, *tbuf, *elems[2], *bp;
+	char *result, *tbuf, *next, *elems[2], *bp;
 	int n;
 
 	if ((mushstate.func_invk_ctr > mushconf.func_invk_lim) || (mushstate.func_nest_lev > mushconf.func_nest_lim) || Too_Much_CPU())
@@ -490,12 +485,13 @@ static int u_comp(const void *s1, const void *s2, char *cbuff, dbref thing, dbre
 		return 0;
 	}
 
-	tbuf = XMALLOC(LBUF_SIZE, "tbuf");
+	tbuf = XTEXT(LBUF_SIZE, "tbuf");
 	elems[0] = (char *)s1;
 	elems[1] = (char *)s2;
 	XSTRCPY(tbuf, cbuff);
-	result = bp = XMALLOC(LBUF_SIZE, "result");
-	eval_expression_string(result, &bp, thing, player, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &tbuf, elems, 2);
+	next = tbuf;
+	result = bp = XTEXT(LBUF_SIZE, "result");
+	eval_expression_string(result, &bp, thing, player, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &next, elems, 2);
 	n = (int)strtol(result, (char **)NULL, 10);
 	XFREE(result);
 	XFREE(tbuf);
@@ -503,117 +499,44 @@ static int u_comp(const void *s1, const void *s2, char *cbuff, dbref thing, dbre
 }
 
 /**
- * @brief Andrew Molitor's quicksort variant tolerant of non-transitive comparators.
+ * @brief Merge sort for sortby(), tolerant of any answer of the comparator.
  *
- * This routine sorts an array of pointers in-place using a randomized
- * pivot-based partitioning algorithm that does not require the comparator to
- * satisfy strict transitivity. It is intended for use when the comparison
- * function may depend on external context and therefore can produce
- * comparisons that violate a>b => b<a. The algorithm partitions elements
- * around a pivot chosen at random, swaps pointers in-place, and recursively
- * sorts partitions. Tail recursion is converted to iteration to reduce stack
- * usage.
+ * The comparison is softcode: it can contradict itself, or always give the
+ * same answer. A merge sort ends after at most n log n comparisons whatever
+ * they answer, and keeps the order of the elements that are equal.
  *
- * Comparator contract:
- * - The provided @p compare callback must have the signature
- *   `int compare(const void *a, const void *b, char *cbuff, dbref, dbref, dbref)`
- *   and should return negative if `a < b`, zero if `a == b`, positive if
- *   `a > b` (semantics are determined by the caller-provided comparator).
- * - The additional parameters `cbuff`, `thing`, `player`, and `cause` are
- *   forwarded to @p compare unchanged and may be used by user-defined
- *   comparison expressions.
- *
- * Notes and limitations:
- * - Sorting is performed by swapping `void *` pointers; element data is not
- *   copied. The caller is responsible for pointer validity for the duration
- *   of the call.
- * - The routine is not inherently thread-safe; concurrent calls must ensure
- *   the comparator and context are safe for parallel use.
- * - Average complexity is O(n log n); worst-case is O(n^2), but randomized
- *   pivot selection reduces the likelihood of adversarial worst-cases.
- *
- * @param array Array of pointers to sort (modified in-place)
- * @param left Index of the leftmost element to sort (0-based)
- * @param right Index of the rightmost element to sort (0-based)
- * @param compare Function pointer to comparator with extended context
- * @param cbuff User-supplied comparison buffer (forwarded to @p compare)
- * @param thing DBref passed to @p compare as context
- * @param player DBref passed to @p compare as context
- * @param cause DBref passed to @p compare as context
+ * @param array   Array of pointers to sort (modified in-place)
+ * @param work    Array of the same size, for the work
+ * @param count   Number of elements
+ * @param cbuff   User-supplied comparison expression (forwarded to u_comp())
+ * @param thing   DBref passed to u_comp() as context
+ * @param player  DBref passed to u_comp() as context
+ * @param cause   DBref passed to u_comp() as context
  */
-static void sane_qsort(void *array[], int left, int right, int (*compare)(const void *, const void *, char *, dbref, dbref, dbref), char *cbuff, dbref thing, dbref player, dbref cause)
+static void u_merge_sort(char *array[], char *work[], int count, char *cbuff, dbref thing, dbref player, dbref cause)
 {
-	/*
-	 *
-	 */
-	int i, last;
-	void *tmp;
-loop:
+	int half = count / 2, left = 0, right = half, out = 0;
 
-	if (left >= right)
+	if (count < 2)
 	{
 		return;
 	}
 
-	/**
-	 * Pick something at random at swap it into the leftmost slot
-	 * This is the pivot, we'll put it back in the right spot later
-	 *
-	 */
-	i = random_range(0, (1 + (right - left)) - 1);
-	tmp = array[left + i];
-	array[left + i] = array[left];
-	array[left] = tmp;
-	last = left;
+	u_merge_sort(array, work, half, cbuff, thing, player, cause);
+	u_merge_sort(array + half, work, count - half, cbuff, thing, player, cause);
 
-	for (i = left + 1; i <= right; i++)
+	while (left < half && right < count)
 	{
-		/**
-		 * Walk the array, looking for stuff that's less than our
-		 * pivot. If it is, swap it with the next thing along
-		 *
-		 */
-		if ((*compare)(array[i], array[left], cbuff, thing, player, cause) < 0)
-		{
-			last++;
-
-			if (last == i)
-			{
-				continue;
-			}
-
-			tmp = array[last];
-			array[last] = array[i];
-			array[i] = tmp;
-		}
+		work[out++] = (u_comp(array[right], array[left], cbuff, thing, player, cause) < 0) ? array[right++] : array[left++];
 	}
 
-	/**
-	 * Now we put the pivot back, it's now in the right spot, we never
-	 * need to look at it again, trust me.
-	 *
-	 */
-	tmp = array[last];
-	array[last] = array[left];
-	array[left] = tmp;
+	while (left < half)
+	{
+		work[out++] = array[left++];
+	}
 
-	/**
-	 * At this point everything underneath the 'last' index is < the
-	 * entry at 'last' and everything above it is not < it.
-	 *
-	 */
-	if ((last - left) < (right - last))
-	{
-		sane_qsort(array, left, last - 1, compare, cbuff, thing, player, cause);
-		left = last + 1;
-		goto loop;
-	}
-	else
-	{
-		sane_qsort(array, last + 1, right, compare, cbuff, thing, player, cause);
-		right = last - 1;
-		goto loop;
-	}
+	/* What remains on the right is already in its place */
+	memcpy(array, work, out * sizeof(char *));
 }
 
 /**
@@ -622,7 +545,7 @@ loop:
  * Sorts the list provided in @p fargs[1] using a user-defined comparison
  * expression supplied either as an attribute name in @p fargs[0] or as a
  * lambda string beginning with "#lambda/". The attribute text (or lambda
- * body) is retrieved and passed as the comparison buffer to `sane_qsort()`
+ * body) is retrieved and passed as the comparison buffer to `u_merge_sort()`
  * via the `u_comp()` wrapper. The user expression will be evaluated with the
  * two elements under comparison bound as the evaluation arguments; it must
  * return a numeric result interpreted as negative if the first element is
@@ -638,7 +561,7 @@ loop:
  * Resource notes:
  * - The attribute text (or lambda body) is copied into a temporary buffer
  *   and freed before returning.
- * - Sorting uses `sane_qsort()` which swaps pointer values in-place; the
+ * - Sorting uses `u_merge_sort()` which moves the pointers only; the
  *   elements pointed to must remain valid during the call.
  * - The comparator evaluation respects function invocation and nesting
  *   limits; excessive usage may cause the comparator to return 0.
@@ -689,7 +612,7 @@ void fun_sortby(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		thing = player;
 		anum = NOTHING;
 		ap = NULL;
-		atext = XMALLOC(LBUF_SIZE, "lambda.atext");
+		atext = XTEXT(LBUF_SIZE, "lambda.atext");
 		alen = strlen(fargs[0] + 8);
 		__xstrcpy(atext, fargs[0] + 8);
 		atext[alen] = '\0';
@@ -722,7 +645,7 @@ void fun_sortby(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		}
 	}
 
-	list = XMALLOC(LBUF_SIZE, "list");
+	list = XTEXT(LBUF_SIZE, "list");
 	XSTRCPY(list, fargs[1]);
 	nptrs = list2arr(&ptrs, LBUF_SIZE / 2, list, &isep);
 
@@ -732,7 +655,9 @@ void fun_sortby(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		 * pointless to sort less than 2 elements
 		 *
 		 */
-		sane_qsort((void **)ptrs, 0, nptrs - 1, u_comp, atext, thing, player, cause);
+		char **work = XCALLOC(nptrs, sizeof(char *), "work");
+		u_merge_sort(ptrs, work, nptrs, atext, thing, player, cause);
+		XFREE(work);
 	}
 
 	arr2list(ptrs, nptrs, buff, bufc, &osep);
@@ -786,7 +711,7 @@ void fun_sortkey(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
 	if (string_prefix(fargs[0], "#lambda/"))
 	{
-		atext = XMALLOC(LBUF_SIZE, "atext");
+		atext = XTEXT(LBUF_SIZE, "atext");
 		XSTRCPY(atext, fargs[0] + 8);
 	}
 	else
@@ -817,14 +742,14 @@ void fun_sortkey(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		}
 	}
 
-	list = XMALLOC(LBUF_SIZE, "list");
+	list = XTEXT(LBUF_SIZE, "list");
 	XSTRCPY(list, fargs[1]);
 	count = list2arr(&items, LBUF_SIZE / 2, list, &isep);
 	keys = XCALLOC(count + 1, sizeof(char *), "keys");
 
 	for (; done < count && mushstate.func_invk_ctr <= mushconf.func_invk_lim && mushstate.func_nest_lev <= mushconf.func_nest_lim && !Too_Much_CPU(); done++)
 	{
-		char *code = XMALLOC(LBUF_SIZE, "code"), *key = XMALLOC(LBUF_SIZE, "key"), *next = code, *end = key;
+		char *code = XTEXT(LBUF_SIZE, "code"), *key = XTEXT(LBUF_SIZE, "key"), *next = code, *end = key;
 
 		XSTRCPY(code, atext);
 		eval_expression_string(key, &end, thing, player, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &next, &items[done], 1);
@@ -892,7 +817,7 @@ static char *unique_key(char *item, char type)
 	{
 	case 'i':
 	case 'c':
-		key = XMALLOC(LBUF_SIZE, "key");
+		key = XTEXT(LBUF_SIZE, "key");
 		utf8_fold(item, key, LBUF_SIZE);
 		return key;
 
@@ -950,7 +875,7 @@ void fun_unique(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		return;
 	}
 
-	list = XMALLOC(LBUF_SIZE, "list");
+	list = XTEXT(LBUF_SIZE, "list");
 	XSTRCPY(list, fargs[0]);
 	count = list2arr(&items, LBUF_SIZE / 2, list, &isep);
 

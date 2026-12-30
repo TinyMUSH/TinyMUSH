@@ -1,0 +1,39 @@
+& Module mail
+mail
+  Letters to other players, that they can read when they connect.
+  First look: 'qhelp Mail'
+  Details:    'help @mail', 'help @malias', 'help mail()'
+ 
+& Mail
+ 
+QuickHelp: Mail
+ 
+@mail <player> = <subject>
+  Starts a letter to <player>. You can name several players.
+ 
+-<text>
+  Adds a text to the letter that you are writing. Use it as often as you need.
+ 
+--
+  Sends the letter.
+ 
+@mail/proof
+  Shows the letter that you are writing.
+ 
+@mail/abort
+  Forgets the letter that you are writing.
+ 
+@mail
+  Lists the letters that you received.
+ 
+@mail <number>
+  Reads one of them.
+ 
+@mail/reply <number>
+  Starts an answer. Write it with '-<text>', and send it with '--'.
+ 
+@mail/clear <number>
+  Marks a letter to be deleted. It goes away when you disconnect.
+ 
+Type 'help @mail' for the folders, the lists of players and all the rest.
+ 

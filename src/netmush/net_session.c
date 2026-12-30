@@ -262,7 +262,7 @@ int session_site(DESC *d)
 /** @brief Send a text that waits for an answer on the same line */
 void session_prompt(DESC *d, const char *text)
 {
-	if (d->handler->prompt)
+	if (d->handler->prompt && !(d->flags & DS_CLOSED))
 	{
 		d->handler->prompt(d, text);
 	}
@@ -275,7 +275,7 @@ void session_prompt(DESC *d, const char *text)
 /** @brief Hide the next line typed, because it is a password, or show what is typed again */
 void session_hide(DESC *d, bool hidden)
 {
-	if (d->handler->hide)
+	if (d->handler->hide && !(d->flags & DS_CLOSED))
 	{
 		d->handler->hide(d, hidden);
 	}

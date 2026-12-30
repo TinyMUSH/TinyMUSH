@@ -429,7 +429,7 @@ void dump_users(DESC *e, char *match, int key)
 					char *trn = trimmed_name(d->player);
 					char *tf1 = time_format_1(mushstate.now - d->connected_at);
 					char *tf2 = time_format_2(mushstate.now - d->last_time);
-					XSPRINTF(buf, "%-*s%9s %4s%5d%5d%6d%10d%6d%6d%10d\r\n", FIELD(trn, 16), tf1, tf2, d->descriptor, d->input_size, d->input_lost, d->input_tot, d->output_size, d->output_lost, d->output_tot);
+					XSPRINTF(buf, "%-*s%9s %4s%5d%5d%6lld%10lld%6d%6lld%10lld\r\n", FIELD(trn, 16), tf1, tf2, d->descriptor, d->input_size, d->input_lost, d->input_tot, d->output_size, d->output_lost, d->output_tot);
 					XFREE(tf1);
 					XFREE(tf2);
 					XFREE(trn);
@@ -836,7 +836,7 @@ void make_sessioninfo(dbref player, dbref target, int port_num, char *buff, char
 			{
 				if (Wizard_Who(player) || Controls(player, d->player))
 				{
-					XSNPRINTF(s, MBUF_SIZE, "%d %d %d", d->command_count, d->input_tot, d->output_tot);
+					XSNPRINTF(s, MBUF_SIZE, "%d %lld %lld", d->command_count, d->input_tot, d->output_tot);
 					XSAFELBSTR(s, buff, bufc);
 					XFREE(s);
 					return;

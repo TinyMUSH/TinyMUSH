@@ -23,6 +23,19 @@
 #include <pcre2.h>
 
 /**
+ * @brief Read the number of a row or of a column
+ *
+ * @param text	Number, from 1
+ * @return Index from 0, -1 if it cannot be the number of a row
+ */
+static int grid_index(const char *text)
+{
+    long number = strtol(text, (char **)NULL, 10);
+
+    return ((number < 1) || (number > INT_MAX)) ? -1 : (int)(number - 1);
+}
+
+/**
  * @brief Put a text in a cell of a grid. An empty text empties the cell.
  */
 static void grid_put(OBJGRID *ogp, int row, int col, const char *text)
@@ -281,8 +294,8 @@ void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
     if ((isep.len == 1) && *fargs[0] && !strchr(fargs[0], isep.str[0]) && *fargs[1] && !strchr(fargs[1], isep.str[0]))
     {
-        r = (int)strtol(fargs[0], (char **)NULL, 10) - 1;
-        c = (int)strtol(fargs[1], (char **)NULL, 10) - 1;
+        r = grid_index(fargs[0]);
+        c = grid_index(fargs[1]);
 
         if ((r < 0) || (c < 0) || (r >= ogp->rows) || (c >= ogp->cols))
         {
@@ -362,8 +375,8 @@ void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 
     if (fargs[0] && *fargs[0] && !strchr(fargs[0], ' ') && fargs[1] && *fargs[1] && !strchr(fargs[1], ' '))
     {
-        r = (int)strtol(fargs[0], (char **)NULL, 10) - 1;
-        c = (int)strtol(fargs[1], (char **)NULL, 10) - 1;
+        r = grid_index(fargs[0]);
+        c = grid_index(fargs[1]);
 
         if (!((r < 0) || (c < 0) || (r >= ogp->rows) || (c >= ogp->cols) || (ogp->data[r][c] == NULL)))
         {
@@ -440,7 +453,7 @@ void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
             {
                 for (i = 0; i < n_x && *bufc - buff < LBUF_SIZE - 1; i++)
                 {
-                    c = (int)strtol(x_elems[i], (char **)NULL, 10) - 1;
+                    c = grid_index(x_elems[i]);
                     if (i != 0)
                     {
                         print_separator(&csep, buff, bufc);
@@ -462,7 +475,7 @@ void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
                 print_separator(&rsep, buff, bufc);
             }
 
-            r = (int)strtol(y_elems[j], (char **)NULL, 10) - 1;
+            r = grid_index(y_elems[j]);
 
             if (!((r < 0) || (r >= ogp->rows)))
             {
@@ -484,7 +497,7 @@ void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
                 {
                     for (i = 0; i < n_x && *bufc - buff < LBUF_SIZE - 1; i++)
                     {
-                        c = (int)strtol(x_elems[i], (char **)NULL, 10) - 1;
+                        c = grid_index(x_elems[i]);
                         if (i != 0)
                         {
                             print_separator(&csep, buff, bufc);
