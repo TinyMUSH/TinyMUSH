@@ -5706,6 +5706,21 @@ def sql_engine_checks(server, checks, engine, database):
         # It took more time than the query. Not changed for @sql
         checks.check("no JIT for sql()", "<off>" in value("SHOW jit") and "Field 1: on" in ask("SHOW jit", "Field 1: on"))
 
+    if mysql:
+        # The results of a procedure were not freed: 2.4 MB for these calls
+        database.admin("CREATE PROCEDURE game.answer() SELECT 42, repeat('x', 2000)")
+        size = lambda: int(subprocess.check_output(["ps", "-o", "rss=", "-p", str(slave_process(server, program))], text=True))
+        checks.check("procedure", "<42 " in value("CALL answer()"))
+        before = size()
+
+        for _ in range(300):
+            value("CALL answer()")
+
+        with open(os.path.join(server.dir, program), "rb") as file:
+            keeps_memory = b"__asan_init" in file.read()  # On purpose, for its checks
+
+        checks.check("memory of the results of procedures", keeps_memory or size() - before < 1000, f"{before} {size()}")
+
     # Errors, one query at a time, nothing that stays in the connection
     checks.check("error", "nowhere" in value("SELECT a FROM nowhere") and "<#-1>" in value("SELECT a FROM nowhere"))
     checks.check("one query", "<#-1>" in value("DELETE FROM test; DELETE FROM test") and "<3>" in value("SELECT count(*) FROM test"))
