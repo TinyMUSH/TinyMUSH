@@ -50,13 +50,10 @@ struct mod_agent_confstorage
     char *ai_notice;  /*!< Shown to who looks at the character of an AI, nothing if empty */
 } mod_agent_config;
 
-/* The names with api are those of the module before v4.0.0.1328: the configurations of the games have them */
 CONF mod_agent_conftable[] = {
     {(char *)"agent_socket", cf_string, CA_STATIC, CA_GOD, (int *)&mod_agent_config.socket, MBUF_SIZE},
     {(char *)"agent_max_sessions", cf_int, CA_GOD, CA_WIZARD, &mod_agent_config.max_sessions, 0},
     {(char *)"agent_ai_notice", cf_string, CA_GOD, CA_PUBLIC, (int *)&mod_agent_config.ai_notice, MBUF_SIZE},
-    {(char *)"api_socket", cf_string, CA_STATIC, CA_GOD, (int *)&mod_agent_config.socket, MBUF_SIZE},
-    {(char *)"api_max_sessions", cf_int, CA_GOD, CA_WIZARD, &mod_agent_config.max_sessions, 0},
     {NULL, NULL, 0, 0, NULL, 0}};
 
 static int listener = -1;

@@ -18,8 +18,6 @@ module agent
 
 Restart the server after adding the module.
 
-This module was called `api`. The old names, `module api`, `api_socket` and `api_max_sessions`, still work.
-
 **Security:**
 - Only the system account that runs the server, and root, can open the socket. It is not reachable from the network: for this, the game has the [public API](../../../docs/API.md).
 - A session needs the name and password of a player. It has the permissions, quotas and idle timeout of this player, nothing more.

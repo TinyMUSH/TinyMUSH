@@ -13,6 +13,7 @@
   @bblist                      All the groups, also those that you left.
   @bbpost <group>/<title>=<text>
                                Writes a message. See 'help @bbpost'.
+  @bbsig <text>                Your signature. See 'help @bbsig'.
   @bbremove, @bbmove, @bbtimeout, @bbedit
                                Your own messages. See 'help @bbremove'.
   @bbjoin, @bbleave, @bbnotify
@@ -24,6 +25,7 @@
   These commands look like those of Myrddin's BBS, a bulletin board in
   softcode for TinyMUSH, TinyMUX and PennMUSH, with a @ in place of the +.
  
+  The softcode has functions to read and write messages: 'help bbs functions'.
   The wizards have other commands: 'wizhelp bbs'.
  
 & @bbread
@@ -63,7 +65,6 @@
 & @bbwrite
 & @bbproof
 & @bbtoss
-& BB_SIG
   Command: @bbpost <group>/<title>=<text>
            @bbpost <group>/<title>
            @bbwrite <text>
@@ -80,12 +81,26 @@
   @bbedit replaces a text by another one. @bbpost alone then posts the
   message, and @bbtoss forgets it. You can disconnect in between.
  
-  If you have an attribute BB_SIG, it is added to your messages, except in the
-  groups where the authors are anonymous:
+  See also: bbs, @bbremove, @bbsig.
  
-    &BB_SIG me=-- %n, of the north tower
+& @bbsig
+  Command: @bbsig <text>
+           @bbsig
+           @bbsig/clear
  
-  See also: bbs, @bbremove.
+  Saves your signature: a text that is added at the end of your messages,
+  except in the groups where the authors are anonymous. Without a text, shows
+  your signature. /clear removes it.
+ 
+  <text> can have functions. They are evaluated each time that you post:
+ 
+    @bbsig -- %n, on [first(time())]
+ 
+  A signature only makes a text. The functions that change something, send a
+  text, run a command, or use the variables, the grids or the stack return
+  #-1 PERMISSION DENIED, as with nofx().
+ 
+  See also: @bbpost, nofx().
  
 & @bbremove
 & @bbmove
@@ -131,6 +146,54 @@
   @bblist shows all the groups, with the time that their messages stay.
  
   See also: bbs, @bbread.
+ 
+& BBS FUNCTIONS
+& BBGROUPS()
+& BBGROUP()
+& BBMESSAGES()
+& BBMESSAGE()
+& BBPOST()
+  Function: bbgroups([<player>])
+            bbgroup(<group>, <what>[, <player>])
+            bbmessages(<group>[, <all|unread>[, <player>]])
+            bbmessage(<group>/<number>, <what>[, <player>])
+            bbpost(<group>/<title>, <text>[, <player>])
+ 
+  bbgroups() returns the numbers of the groups that you can read, and
+  bbmessages() those of the messages of a group: all, or only the unread ones.
+ 
+  bbgroup() returns one thing about a group:
+    number, name, messages (how many), unread (how many), write (1 if you can
+    write there), joined (1 if you follow it), notify (1 if you are told of
+    new messages), last (time of the last message, in seconds), timeout (in
+    days, 0 for none), anonymous (the name of all the authors, or nothing).
+ 
+  bbmessage() returns one thing about a message:
+    title, text, name (of its author), author (their dbref, #-1 if it is
+    hidden or if they do not exist any more), posted (in seconds), timeout (in
+    days), unread (1 or 0). The message stays unread.
+ 
+  bbpost() posts a message, with your signature, and returns its number, such
+  as 2/15. Like @bbpost, it is not for the guests. nofx() stops it.
+ 
+  Continued in 'help BBS FUNCTIONS2'.
+ 
+& BBS FUNCTIONS2
+  The functions work for you, or for a <player> that you control.
+ 
+  An object has no messages of its own. It works for its owner, and needs the
+  flag INHERIT for this. An object whose commands are for everybody gives %#
+  as <player>, and needs the flag WIZARD. An object of #1 never works for #1.
+ 
+  Example, the titles of what you did not read:
+    > think iter(bbgroups(), iter(bbmessages(##, unread),
+      %r[itext(1)]/##: [bbmessage([itext(1)]/##, title)],,), , )
+ 
+  In case of an error, they return a text that starts with #-1, such as
+  #-1 NO SUCH GROUP, #-1 SEVERAL GROUPS, #-1 NO SUCH MESSAGE or
+  #-1 PERMISSION DENIED.
+ 
+  See also: bbs, @bbread, @bbpost, iter(), convsecs(), nofx().
  
 & bbs_admin
   Power: bbs_admin

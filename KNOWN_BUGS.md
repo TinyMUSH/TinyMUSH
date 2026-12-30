@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 29, 2026, for v4.0.0.1420.
+Last review: December 30, 2026, for v4.0.0.1427.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -41,9 +41,15 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
+### v4.0.0.1427
+- **Functions for the bulletin board**: `bbgroups()`, `bbgroup()`, `bbmessages()` and `bbmessage()` read it, and `bbpost()` posts a message. See `help bbs functions`.
+- **The signature of the bulletin board is now in the board**: set it with `@bbsig <text>`, see it with `@bbsig`, remove it with `@bbsig/clear`. The attribute `BB_SIG` is not used any more: copy its text in `@bbsig`. The softcode of a signature still works, but the functions with side effects return `#-1 PERMISSION DENIED`.
+- **`nofx()` and `sandbox()` stop all the functions that they must stop.** With `D`: `write()`, which writes an attribute, and the functions of SQL. With `D` or `O`: `force()`, whose command does anything at once. With `V`: the functions for grids. With `O`: `benchmark()`.
+- The old names of the module `agent` do not work any more: write `module agent`, `agent_socket` and `agent_max_sessions` in place of `module api`, `api_socket` and `api_max_sessions`. The parameters of the public API, such as `api_port`, do not change.
+
 ### v4.0.0.1420
 A review of the whole server, with commands and functions called at random.
-- **Security: a connected player could stop the server**, with softcode that runs commands in the middle of another command, such as `force()` in a function, a lock or a signature. Details will follow in an advisory.
+- **Security: any player could crash the server** ([GHSA-p67g-2f27-87qg](https://github.com/TinyMUSH/TinyMUSH/security/advisories/GHSA-p67g-2f27-87qg)), with softcode that runs commands in the middle of another command, such as `force()` in a function, a lock or a signature.
 - **Softcode is about twice as fast** on usual lists, tables and texts: the server finds its blocks of memory with a table, and does not clear buffers that it will write.
 - `sortby()` took many seconds on a long list of equal elements, and nobody could play meanwhile. It is now as fast as with other lists.
 - A function that runs a command with `force()` keeps its own limits after it. `function_cpu_limit` counts the time of the whole command that the player typed.
@@ -91,7 +97,7 @@ A review of the whole server, with commands and functions called at random.
 - **Eight new functions.** `tr()` replaces characters by others, `strinsert()` puts a text inside another one, `spellnum()` writes a number in words, `wrap()` cuts a text in lines, `letq()` gives values to registers for one expression, `isjson()` and `json_mod()` check and change JSON, and `textsearch()` searches the texts of the help. They come from [PennMUSH](https://github.com/pennmush/pennmush) and [TinyMUX](https://github.com/brazilofmux/tinymux). A game that already has an `@function` with one of these names now uses the one of the server. See their help.
 
 ### v4.0.0.1372
-- `json()` and `json_query()` check that they have arguments.
+- **Security: any player could crash the server** ([GHSA-rf3g-mj9x-wgvc](https://github.com/TinyMUSH/TinyMUSH/security/advisories/GHSA-rf3g-mj9x-wgvc)), with `json()` or `json_query()` without an argument.
 
 ### v4.0.0.1370
 - **A parent can lock its children.** `@lock/inherit <parent>=<key>` gives a lock to all the children that have none, such as the exits of a base. It also works for nine other locks, such as `@lock/inherit/use`. The lock of the parent still protects only the parent. Nothing changes for a game that does not use it. See `help @lock inherit`.
@@ -168,7 +174,7 @@ A review of the whole server, with commands and functions called at random.
 ### v4.0.0.1328
 - **Public API, by WebSocket**, for the programs of other computers and for web pages: log in as a player, send commands, read and change objects as data. It is off by default. New parameters `api_port`, `api_operations` and `api_proxy`. The new program `netmush-api` carries these connections. See [docs/API.md](docs/API.md).
 - It uses the certificate of `tls_certificate`. Without one, only the programs of the same computer can use it.
-- **The module `api` is now called `agent`**: it is for AI agents and local programs. An old configuration still works: `module api`, `api_socket` and `api_max_sessions` are accepted, and the log tells the new name. In the `WHO` of the wizards, its sessions show `Agent` and `local` in the place of `API` and `api`.
+- **The module `api` is now called `agent`**: it is for AI agents and local programs. The old names `module api`, `api_socket` and `api_max_sessions` worked until v4.0.0.1420. In the `WHO` of the wizards, its sessions show `Agent` and `local` in the place of `API` and `api`.
 - The Python client `scripts/tinymush_client.py` accepts the address of a public API.
 - The profile for the firewall UFW has the port of the API.
 - Fixed: a certificate replaced in the same second as the previous one was not seen.

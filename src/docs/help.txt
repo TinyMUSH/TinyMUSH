@@ -11377,11 +11377,17 @@ performed and the walk down the list stops.
   functions on the exclusion list. <exclusions list> is not evaluated. The
   exclusion types (which can be arbitrarily combined) are as follows:
  
-  D: Excludes functions that modify the database, such as create() or set().
+  D: Excludes functions that modify the database, such as create() or set(),
+     and those that use the external SQL database.
   Q: Excludes functions that queue commands, such as trigger().
   O: Excludes functions that have output side-effects, such as pemit().
-  V: Excludes structure and variable functions. %_<var> will return nothing.
+  V: Excludes structure, variable and grid functions. %_<var> will return
+     nothing.
   S: Excludes stack functions.
+ 
+  force() runs its command at once, and this command can do anything: D, Q
+  and O each exclude it. The commands that wait in the queue are not limited:
+  to be sure that nothing changes later, exclude Q with D.
  
   Excluded functions will return #-1 PERMISSION DENIED. This is a useful
   way of temporarily securing an evaluation from side-effects. (If you
@@ -13701,8 +13707,8 @@ performed and the walk down the list stops.
   This side-effect function behaves identically to the command
   '@force <object>=<action>'.
  
-  Note that <action> is threaded normally onto the command queue, and
-  is thus not instantaneously executed.
+  <action> is executed at once, before the rest of the expression. To put it
+  in the command queue instead, use wait() or trigger().
  
 & NULL()
   Function: null(<string>)

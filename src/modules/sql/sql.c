@@ -1068,13 +1068,13 @@ static CMDENT mod_sql_cmdtable[] = {
 	{(char *)NULL, NULL, 0, 0, 0, NULL, NULL, NULL, {NULL}}};
 
 static FUN mod_sql_functable[] = {
-	{"SQL", fun_sql, 0, FN_VARARGS, CA_MODULE_OK, NULL},
+	{"SQL", fun_sql, 0, FN_VARARGS | FN_DBFX, CA_MODULE_OK, NULL},
 	{"SQLESCAPE", fun_sqlescape, 1, 0, CA_PUBLIC, NULL},
-	{"SQLSEMAPHORE", fun_sqlsemaphore, 0, FN_VARARGS, CA_MODULE_OK, NULL},
-	{"SQLTRIGGER", fun_sqltrigger, 0, FN_VARARGS, CA_MODULE_OK, NULL},
-	{"SQLINIT", fun_sqlconnect, 0, 0, CA_WIZARD | CA_GOD, NULL},
-	{"SQLCONNECT", fun_sqlconnect, 0, 0, CA_WIZARD | CA_GOD, NULL},
-	{"SQLDISCONNECT", fun_sqldisconnect, 0, 0, CA_WIZARD | CA_GOD, NULL},
+	{"SQLSEMAPHORE", fun_sqlsemaphore, 0, FN_VARARGS | FN_DBFX | FN_QFX, CA_MODULE_OK, NULL},
+	{"SQLTRIGGER", fun_sqltrigger, 0, FN_VARARGS | FN_DBFX | FN_QFX, CA_MODULE_OK, NULL},
+	{"SQLINIT", fun_sqlconnect, 0, FN_DBFX, CA_WIZARD | CA_GOD, NULL},
+	{"SQLCONNECT", fun_sqlconnect, 0, FN_DBFX, CA_WIZARD | CA_GOD, NULL},
+	{"SQLDISCONNECT", fun_sqldisconnect, 0, FN_DBFX | FN_QFX, CA_WIZARD | CA_GOD, NULL},
 	{NULL, NULL, 0, 0, 0, NULL}};
 
 /* --------------------------------------------------------------------------
