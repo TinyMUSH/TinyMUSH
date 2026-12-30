@@ -519,6 +519,7 @@ static void announce_connect(dbref player, DESC *d, const char *reason)
 	char *buf = NULL;
 	DESC *dtemp = NULL, *dtemp_next = NULL;
 	desc_addhash(d);
+	history_connect(d);
 
 	for (dtemp = descriptor_list, dtemp_next = ((dtemp != NULL) ? dtemp->next : NULL); dtemp; dtemp = dtemp_next, dtemp_next = ((dtemp_next != NULL) ? dtemp_next->next : NULL))
 		if (dtemp->flags & DS_CONNECTED)
@@ -699,6 +700,7 @@ void announce_disconnect(dbref player, DESC *d, const char *reason)
 	DESC *dtemp;
 
 	address_text(&d->address, address);
+	history_disconnect(d, reason);
 
 	if (Suspect(player))
 	{

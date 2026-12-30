@@ -447,6 +447,7 @@ void do_toad(dbref player, dbref cause, int key, char *toad, char *newowner)
 
 	XFREE(buf);
 	count = boot_off(victim, (char *)"You have been turned into a slimy toad!");
+	history_forget(victim);
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%d connection%s closed.", count, (count == 1 ? "" : "s"));
 }
 

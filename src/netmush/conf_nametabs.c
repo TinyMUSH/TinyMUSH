@@ -847,6 +847,8 @@ CONF conftable[] = {
     {(char *)"command_recursion_limit", cf_int, CA_GOD, CA_PUBLIC, &mushconf.cmd_nest_lim, 0},
     {(char *)"common_text_home", cf_string, CA_STATIC, CA_GOD, (int *)&mushconf.common_txthome, MBUF_SIZE},
     {(char *)"concentrator_port", cf_int, CA_STATIC, CA_WIZARD, &mushconf.conc_port, 0},
+    {(char *)"connection_log", cf_bool, CA_GOD, CA_PUBLIC, &mushconf.connection_log, (long)"Keep a history of the connections and their addresses"},
+    {(char *)"connection_log_days", cf_int, CA_GOD, CA_PUBLIC, &mushconf.connection_log_days, 0},
     {(char *)"config_access", cf_cf_access, CA_GOD, CA_DISABLED, NULL, (long)access_nametab},
     {(char *)"config_read_access", cf_cf_access, CA_GOD, CA_DISABLED, (int *)1, (long)access_nametab},
     {(char *)"conn_timeout", cf_int, CA_GOD, CA_WIZARD, &mushconf.conn_timeout, 0},
