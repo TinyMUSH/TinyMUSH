@@ -469,6 +469,7 @@ FLAGENT gen_flags[] = {
     {"COLOR256", COLOR256, ':', FLAG_WORD3, 0, fh_any},
     {"COLOR24BIT", COLOR24BIT, ';', FLAG_WORD3, 0, fh_any},
     {"OPEN_OK", OPEN_OK, '%', FLAG_WORD3, 0, fh_any},
+    {"NAVIGABLE", NAVIGABLE, 0, FLAG_WORD3, 0, fh_any},
     {"AGENT", AI_AGENT, 0, FLAG_WORD3, CA_NO_DECOMP, fh_agent},
     {NULL, 0, ' ', 0, 0, NULL}};
 

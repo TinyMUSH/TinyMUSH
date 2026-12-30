@@ -66,6 +66,7 @@ Tests:
     morefunctions lists, characters, numbers, attributes and registers
     moreswitches  page/blind, @oemit/list, @teleport/list, @dolist/break, @trigger/notify
     othernames    other names of the functions, times, contents of a place
+    paths         route(), lrooms(), @walk and @patrol
     moduleslave  a module that adds its own slave
     moduleflags  flags and powers of the modules, with and without the module
     sql          the module sql, with SQLite
@@ -8052,6 +8053,141 @@ def test_other_names(new_server, checks):
     gives(wizard, f"[nplayers({attic})]", "2")
 
 
+def test_paths(new_server, checks):
+    """The paths between the rooms, and the objects that follow them."""
+    server = new_server("paths", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def make(command):
+        return re.findall(r"#\d+", wizard.run(command).rsplit("<done", 1)[0])[-1]
+
+    def number(text):
+        return re.search(r"#-?\d+", wizard.run(f"think [{text}]")).group(0)
+
+    def gives(client, text, expected):
+        found = client.run(f"think <{text}>").rsplit("<done", 1)[0]
+        checks.check(text, f"<{expected}>" in found, repr(found))
+
+    def link(place, name, to):
+        wizard.run(f"@tel me={place}")
+        wizard.run(f"@open {name}={to}")
+        return number(f"first(lexits({place}))")
+
+    # A - B - C - D, a long way A - E - F - D, a secret shorter way A - D, and Island without exits
+    for name in ("A", "B", "C", "D", "E", "F", "Island", "Parent"):
+        wizard.run(f"@dig Room{name}")
+
+    a, b, c, d, e, f, island, parent = [number(f"search(rooms=Room{name})") for name in ("A", "B", "C", "D", "E", "F", "Island", "Parent")]
+    ab, bc, cd = link(a, "toB", b), link(b, "toC", c), link(c, "toD", d)
+    ae, ef, fd = link(a, "toE", e), link(e, "toF", f), link(f, "toD", d)
+    link(d, "toA", a)
+
+    # The rooms take part only if they are NAVIGABLE
+    gives(wizard, f"[route({a},{d})]", "#-1 NOT NAVIGABLE")
+
+    for room in (a, b, c, d, e, island):
+        wizard.run(f"@set {room}=navigable")
+
+    gives(wizard, f"[hasflag({a},navigable)][hasflag({f},navigable)]", "10")
+    gives(wizard, f"[route({a},{d})]|[route({a},{d},distance)]|[route({a},{d},path)]", f"{ab}|3|{ab} {bc} {cd}")
+    gives(wizard, f"[route({b},{d},path rebuild)]|[route({b},{d},Locked)]", f"{bc} {cd}|{bc}")
+    gives(wizard, f"[route({a},{a})]|[route({a},{a},distance)]|[route({a},{a},path)]", "#-1|0|")
+    gives(wizard, f"[route({a},{island})]|[route({a},{f})]|[route({a},{d},fast)]|[route(me,{d})]|[route(nosuch,{d})]", "#-1 NO ROUTE|#-1 NOT NAVIGABLE|#-2|#-2|#-1 NO MATCH")
+    gives(joe, f"[route({a},{d},path)]", f"{ab} {bc} {cd}")
+
+    # A secret way is not told to those who cannot examine it
+    secret = link(a, "secret", d)
+    gives(joe, f"[route({a},{d},path)]", secret)
+    wizard.run(f"@set {secret}=dark")
+    gives(joe, f"[route({a},{d},path)]", f"{ab} {bc} {cd}")
+    gives(wizard, f"[route({a},{d},path)]", secret)
+    wizard.run(f"@destroy/instant {secret}")
+    gives(wizard, f"[route({a},{d},path)]", f"{ab} {bc} {cd}")
+
+    # Locks, and the exits of a parent
+    wizard.run(f"@lock {ab}=#1")
+    gives(joe, f"[route({a},{d})]|[route({a},{d},locked)]", f"{ab}|#-1 EXIT IMPASSABLE")
+    gives(wizard, f"[route({a},{d},locked)]", ab)
+    wizard.run(f"@unlock {ab}")
+    out = link(parent, "out", a)
+    wizard.run(f"@parent {island}={parent}")
+    gives(wizard, f"[route({island},{b},path)]", f"{out} {ab}")
+
+    # The rooms around another one
+    def sorted_rooms(*rooms):
+        return " ".join(sorted(rooms, key=lambda room: int(room[1:])))
+
+    gives(wizard, f"[lrooms({a})]|[lrooms({a},2)]|[lrooms({a},2,0)]|[lrooms({a},0)]", f"{sorted_rooms(b, e)}|{sorted_rooms(b, c, e, f)}|{sorted_rooms(c, f)}|")
+    gives(wizard, f"[lrooms({island})]|[lrooms({a},50)]", f"{a}|{sorted_rooms(b, c, d, e, f)}")
+    gives(wizard, f"[lrooms(me)]|[lrooms({a},51)]|[lrooms({a},-1)]", "#-1 FIRST ARGUMENT MUST BE A ROOM|#-1 SECOND ARGUMENT IS TOO LARGE|#-1 SECOND ARGUMENT MUST BE A POSITIVE NUMBER")
+    gives(joe, f"[lrooms({a},5)]", "")
+    wizard.run(f"@set {b}=visual")
+    gives(joe, f"[lrooms({a},5)]", b)
+
+    # Walk
+    robot = make("@create Robot")
+    where = f"[loc({robot})]"
+
+    def text_of(client, marker):
+        found = client.read_until(marker).decode()
+        checks.check(marker.decode(), True)
+        return found
+
+    wizard.run(f"@tel {robot}={a}")
+    wizard.run(f"@walk {robot}={d}")
+    text_of(wizard, b"has arrived at its destination.")
+    gives(wizard, where, d)
+
+    for command, answer in (
+            (f"@walk me={a}", "Only things can walk."), (f"@walk {robot}=", "Walk where?"), (f"@patrol {robot}={a}", "A patrol needs two rooms or more."), (f"@patrol {robot}={a} {robot}", "is not a room."),
+            (f"@walk/stop {robot}", "It is not walking.")):
+        found = wizard.run(command)
+        checks.check(command, answer in found, found)
+
+    checks.check("@walk needs the control", "Permission denied" in joe.run(f"@walk {robot}={a}"))
+    wizard.run(f"@walk {robot}={f}")
+    text_of(wizard, b"can't find a route from here.")
+
+    # It stops when asked, also by @halt, and a path that disappears does not stop it
+    def stays():
+        before = number(f"loc({robot})")
+        time.sleep(2.5)
+        return before == number(f"loc({robot})")
+
+    wizard.run(f"@patrol {robot}={a} {c}")
+    checks.check("it patrols", wait_for(lambda: number(f"loc({robot})") == c) and wait_for(lambda: number(f"loc({robot})") == a))
+    checks.check("@patrol/stop", "Patrol cancelled." in wizard.run(f"@patrol/stop {robot}") and stays())
+    wizard.run(f"@patrol/quiet {robot}={a} {c}")
+    wizard.run(f"@halt {robot}")
+    checks.check("@halt", stays())
+    wizard.run(f"@tel {robot}={a}")
+
+    # A closed door: @walk gives up, @patrol waits
+    wizard.run(f"@lock {bc}=#1")
+    wizard.run(f"@walk/locked {robot}={d}")
+    text_of(wizard, b"was blocked at an exit.")
+    gives(wizard, where, b)
+    checks.check("it gave up", "not walking" in wizard.run(f"@walk/stop {robot}"))
+    wizard.run(f"@patrol/locked {robot}={c} {a}")
+    text_of(wizard, b"was blocked at an exit.")
+    wizard.run(f"@unlock {bc}")
+    checks.check("the patrol goes on when the door opens", wait_for(lambda: number(f"loc({robot})") == c))
+
+    # The softcode of an exit can stop the travel, or destroy the traveler
+    wizard.run(f"@patrol/stop {robot}")
+    wizard.run(f"@tel {robot}={a}")
+    wizard.run(f"@succ {ab}=[force(me,@walk/stop {robot})]")
+    wizard.run(f"@walk {robot}={d}")
+    checks.check("stopped by an exit", wait_for(lambda: number(f"loc({robot})") == b) and stays())
+    wizard.run(f"@succ {ab}=[force(me,@destroy/instant {robot})]")
+    wizard.run(f"@tel {robot}={a}")
+    wizard.run(f"@walk {robot}={d}")
+    checks.check("destroyed by an exit", wait_for(lambda: "GARBAGE" in wizard.run(f"think [type({robot})]") or "#-1" in wizard.run(f"think [type({robot})]")))
+    gives(wizard, "alive", "alive")
+
+
 def test_small_functions(new_server, checks):
     """The small functions that come from TinyMUX: characters, choices, sorts, statistics, digests and base64."""
     server = new_server("smallfunctions", start=False)
@@ -15671,6 +15807,7 @@ TESTS = {
     "morefunctions": test_more_functions,
     "moreswitches": test_more_switches,
     "othernames": test_other_names,
+    "paths": test_paths,
     "orphanzone": test_orphan_zone,
     "softcodetools": test_softcode_tools,
     "plainfunctions": test_plain_functions,

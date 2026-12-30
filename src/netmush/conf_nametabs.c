@@ -411,6 +411,12 @@ static NAMETAB warp_sw[] = {
     {(char *)"events", 1, CA_WIZARD, TWARP_EVENTS | SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
+static NAMETAB walk_sw[] = {
+    {(char *)"locked", 1, CA_PUBLIC, WALK_LOCKED | SW_MULTIPLE},
+    {(char *)"quiet", 1, CA_PUBLIC, WALK_QUIET | SW_MULTIPLE},
+    {(char *)"stop", 1, CA_PUBLIC, WALK_STOP | SW_MULTIPLE},
+    {NULL, 0, 0, 0}};
+
 static NAMETAB wait_sw[] = {
     {(char *)"pid", 1, CA_PUBLIC, WAIT_PID | SW_MULTIPLE},
     {(char *)"until", 1, CA_PUBLIC, WAIT_UNTIL | SW_MULTIPLE},
@@ -722,6 +728,7 @@ CMDENT command_table[] = {
     {(char *)"@open", open_sw, CA_NO_SLAVE | CA_GBL_BUILD | CA_CONTENTS | CA_NO_GUEST, 0, CS_TWO_ARG | CS_ARGV | CS_INTERP, NULL, NULL, NULL, {create_do_open}},
     {(char *)"@parent", NULL, CA_NO_SLAVE | CA_GBL_BUILD | CA_NO_GUEST, 0, CS_TWO_ARG | CS_FUNCTION, NULL, NULL, NULL, {create_do_parent}},
     {(char *)"@password", NULL, CA_NO_GUEST, PASS_MINE, CS_TWO_ARG, NULL, NULL, NULL, {do_password}},
+    {(char *)"@patrol", walk_sw, CA_NO_SLAVE | CA_NO_GUEST, WALK_PATROL, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_walk}},
     {(char *)"@pcreate", pcreate_sw, CA_WIZARD | CA_GBL_BUILD, PCRE_PLAYER, CS_TWO_ARG, NULL, NULL, NULL, {create_do_pcreate}},
     {(char *)"@pemit", pemit_sw, CA_NO_GUEST | CA_NO_SLAVE, PEMIT_PEMIT, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_pemit}},
     {(char *)"@npemit", pemit_sw, CA_NO_GUEST | CA_NO_SLAVE, PEMIT_PEMIT, CS_TWO_ARG | CS_UNPARSE | CS_NOSQUISH, NULL, NULL, NULL, {do_pemit}},
@@ -754,6 +761,7 @@ CMDENT command_table[] = {
     {(char *)"@unlock", lock_sw, CA_NO_SLAVE, 0, CS_ONE_ARG | CS_INTERP | CS_FUNCTION, NULL, NULL, NULL, {do_unlock}},
     {(char *)"@verb", verb_sw, CA_GBL_INTERP | CA_NO_SLAVE, 0, CS_TWO_ARG | CS_ARGV | CS_INTERP | CS_STRIP_AROUND, NULL, NULL, NULL, {do_verb}},
     {(char *)"@wait", wait_sw, CA_GBL_INTERP, 0, CS_TWO_ARG | CS_CMDARG | CS_NOINTERP | CS_STRIP_AROUND, NULL, NULL, NULL, {cque_do_wait}},
+    {(char *)"@walk", walk_sw, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_walk}},
     {(char *)"@wall", wall_sw, CA_PUBLIC, SAY_SHOUT, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_say}},
     {(char *)"@warnings", NULL, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_warnings}},
     {(char *)"@wcheck", wcheck_sw, CA_NO_GUEST, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_wcheck}},

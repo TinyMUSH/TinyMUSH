@@ -56,6 +56,11 @@ extern void bind_and_queue(dbref player, dbref cause, char *action, char *argstr
 extern void do_dolist(dbref player, dbref cause, int key, char *list, char *command, char *cargs[], int ncargs);
 extern void queue_notify(dbref player, dbref cause, char *cargs[], int ncargs);
 
+/* cmd_walk.c */
+extern void do_walk(dbref player, dbref cause, int key, char *what, char *where);
+extern int walk_halt(dbref owner, dbref object);
+extern void walk_do_second(void);
+
 /* cmd_help.c */
 extern int helpmkindx(dbref player, char *confcmd, char *helpfile);
 extern char *helpindex_path(const char *helpfile);

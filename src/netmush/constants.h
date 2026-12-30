@@ -748,6 +748,11 @@
 #define TELEPORT_DEFAULT 1      /*!< Emit all messages */
 #define TELEPORT_QUIET 2        /*!< Teleport in quietly */
 #define TELEPORT_LIST 4         /*!< Teleport a list of objects */
+
+#define WALK_PATROL 1 /*!< Go from room to room without end */
+#define WALK_STOP 2   /*!< Stop */
+#define WALK_QUIET 4  /*!< Do not tell what happens */
+#define WALK_LOCKED 8 /*!< Look at the lock of an exit before */
 #define TIMECHK_RESET 1         /*!< Reset all counters to zero */
 #define TIMECHK_SCREEN 2        /*!< Write info to screen */
 #define TIMECHK_LOG 4           /*!< Write info to log */
@@ -997,7 +1002,7 @@
 #define COLOR24BIT 0x00000400    /*!< Player support XTERM 24 bit colors */
 #define OPEN_OK 0x00000800       /*!< anybody can open exits in this room */
 #define AI_AGENT 0x00001000      /*!< Character of an AI: only the module agent brings it in, and it is never a wizard */
-#define FLAG_RES05 0x00002000
+#define NAVIGABLE 0x00002000     /*!< route(), @walk and @patrol can use this room */
 #define FLAG_RES06 0x00004000
 #define FLAG_RES07 0x00008000
 #define FLAG_RES08 0x00010000

@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1451.
+Last review: December 30, 2026, for v4.0.0.1454.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1454
+- New functions from TinyMUX: `route()` finds the shortest path between two rooms, and `lrooms()` lists the rooms around another one.
+- New commands from TinyMUX: `@walk` sends an object to a room, one exit per second, and `@patrol` makes it go around several rooms. `@halt` stops them.
+- New flag `NAVIGABLE`: these paths only go through the rooms that have it. Thanks to Brazilofmux, the author of TinyMUX.
 
 ### v4.0.0.1451
 - **Other names of functions**, for softcode that comes from TinyMUX: `if()` is `ifelse()`, `strdelete()` is `delete()`, `textfile()` is `helptext()`, `listq()` is `lregs()`, and `lpad()`, `rpad()` and `cpad()` are `ljust()`, `rjust()` and `center()`.

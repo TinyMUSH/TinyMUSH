@@ -556,6 +556,7 @@ void dispatch(void)
     mushstate.alarm_triggered = 0;
     mushstate.now = time(NULL);
     cque_do_second();
+    walk_do_second();
 
     /*
      * Module API hook
