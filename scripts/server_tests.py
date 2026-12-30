@@ -8891,7 +8891,7 @@ def test_command_memory(new_server, checks):
     checks.check("%m after inner commands", "hook <@dolist/now 1 2=think inner>" in found, found)
     wizard.run("@hook/after @dolist")
     wizard.run("@desc here=room <%m>")
-    client.run("@wait 1=think queued")
+    client.send("@wait 1=think queued")  # run() could read the answer on a slow computer
     client.read_until(b"queued")
     late = Client(server, ("Joe", "Same12-pass"))
     found = late.run("think ready")
