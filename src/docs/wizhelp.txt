@@ -1214,12 +1214,11 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & @readcache
   Command: @readcache
  
-  Reads the commonly-used text files and helpfile indexes into an internal
-  cache, destroying the prior contents of the cache. Use this command
-  whenever you change one of the text files.
+  Reads the commonly-used text files into an internal cache, destroying the
+  prior contents of the cache, and makes the indexes of the helpfiles again.
+  Use this command whenever you change one of the text files or a helpfile.
  
-  If you change a helpfile, use @restart instead: only this makes its
-  index again.
+  A new helpfile needs @restart.
  
 & @restart
   Command: @restart

@@ -406,6 +406,15 @@ void helpindex_load(dbref player)
 		return;
 	}
 
+	/* @readcache: the texts can have changed since the start, and the places of the pages with them */
+	if (player != NOTHING)
+	{
+		for (int i = 0; help_text_path(i); i++)
+		{
+			helpmkindx(NOTHING, (char *)"@readcache", (char *)(uintptr_t)help_text_path(i));
+		}
+	}
+
 	for (int i = 0; i < mushstate.helpfiles; i++)
 	{
 		help_topics_read(i);
