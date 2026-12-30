@@ -1374,22 +1374,54 @@ static bool try_evaluated(const COMMAND_CALL *call)
 	return found;
 }
 
+/** Limits that a command has for itself */
+typedef struct command_limits
+{
+	int func_nest_lev;
+	int func_invk_ctr;
+	int f_limitmask;
+	int ntfy_nest_lev;
+	int lock_nest_lev;
+} COMMAND_LIMITS;
+
 /**
  * @brief Reset the limits of recursion and time, for a new command
+ *
+ * A function or a lock can run a command, with force() for example. The time then goes on: it is for
+ * the whole command that the player typed.
+ *
+ * @return Limits of the command in progress, for restore_limits()
  */
-static void reset_limits(void)
+static COMMAND_LIMITS reset_limits(void)
 {
+	const COMMAND_LIMITS before = {mushstate.func_nest_lev, mushstate.func_invk_ctr, mushstate.f_limitmask, mushstate.ntfy_nest_lev, mushstate.lock_nest_lev};
+
+	if (before.func_nest_lev <= 0 && before.lock_nest_lev <= 0)
+	{
+		mushstate.slave_waited = 0;
+
+		if (mushconf.func_cpu_lim > 0)
+		{
+			mushstate.cputime_base = clock();
+		}
+	}
+
 	mushstate.func_nest_lev = 0;
 	mushstate.func_invk_ctr = 0;
-	mushstate.slave_waited = 0;
 	mushstate.f_limitmask = 0;
 	mushstate.ntfy_nest_lev = 0;
 	mushstate.lock_nest_lev = 0;
+	return before;
+}
 
-	if (mushconf.func_cpu_lim > 0)
-	{
-		mushstate.cputime_base = clock();
-	}
+/** @brief Give back its limits to the command in progress. Without this, its recursion has no end */
+static void restore_limits(const COMMAND_LIMITS *before)
+{
+	mushstate.func_nest_lev = before->func_nest_lev;
+	mushstate.func_invk_ctr = before->func_invk_ctr;
+	mushstate.f_limitmask = before->f_limitmask;
+	mushstate.ntfy_nest_lev = before->ntfy_nest_lev;
+	mushstate.lock_nest_lev = before->lock_nest_lev;
 }
 
 /**
@@ -1416,7 +1448,6 @@ static void execute_command(COMMAND_CALL *call)
 
 	log_command(log_command_key(player), Suspect(player) ? "SUSP" : "ALL", player, call->command);
 	s_Accessed(player);
-	reset_limits();
 	show_command(player, call->interactive, call->command);
 
 	/* Eat leading whitespace, and space-compress if configured */
@@ -1485,7 +1516,11 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 	{
 		mushstate.cmd_invk_ctr++;
 		mushstate.debug_cmd = (char *)"< process_command >";
+
+		const COMMAND_LIMITS before = reset_limits();
+
 		execute_command(&(COMMAND_CALL){player, cause, interactive, command, preserve_cmd, args, nargs});
+		restore_limits(&before);
 		mushstate.debug_cmd = debug_cmd;
 		mushstate.curr_cmd = curr_cmd;
 	}
@@ -1502,7 +1537,7 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 	struct timeval begin_time, end_time, obj_time;
 	struct rusage b_usage, e_usage;
 
-	if (mushstate.cmd_nest_lev == mushconf.cmd_nest_lim)
+	if (mushstate.cmd_nest_lev == mushconf.cmd_nest_lim || stack_is_full())
 	{
 		return;
 	}

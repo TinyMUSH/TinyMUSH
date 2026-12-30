@@ -1519,6 +1519,7 @@ int main(int argc, char *argv[])
 	 * Do this first, before anything gets a chance to allocate memory.
 	 */
 	mushstate.raw_allocs = NULL;
+	stack_init();
 	umask(077); /* Keep things to us by default */
 	init_version();
 	/*
