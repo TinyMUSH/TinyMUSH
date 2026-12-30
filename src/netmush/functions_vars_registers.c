@@ -451,6 +451,39 @@ void fun_setr(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     }
 }
 
+/** @brief unsetq([&lt;register&gt;...]): clear some registers, or all of them */
+void fun_unsetq(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    const bool all = !nfargs || (nfargs == 1 && !*fargs[0]);
+
+    for (int i = 0; !all && i < nfargs; i++)
+    {
+        set_register("fun_unsetq", fargs[i], "");
+    }
+
+    if (!all || !mushstate.rdata)
+    {
+        return;
+    }
+
+    for (int i = 0; i < mushstate.rdata->q_alloc; i++)
+    {
+        XFREE(mushstate.rdata->q_regs[i]);
+        mushstate.rdata->q_regs[i] = NULL;
+        mushstate.rdata->q_lens[i] = 0;
+    }
+
+    for (int i = 0; i < mushstate.rdata->xr_alloc; i++)
+    {
+        XFREE(mushstate.rdata->x_names[i]);
+        XFREE(mushstate.rdata->x_regs[i]);
+        mushstate.rdata->x_names[i] = mushstate.rdata->x_regs[i] = NULL;
+        mushstate.rdata->x_lens[i] = 0;
+    }
+
+    registers_changed();
+}
+
 static void read_register(char *regname, char *buff, char **bufc)
 {
     int regnum;

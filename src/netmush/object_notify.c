@@ -903,6 +903,33 @@ void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, 
 	XFREE(msg);
 }
 
+/** @brief Send a message to a place and to its contents, except some objects */
+void notify_except_list(dbref loc, dbref player, const dbref *except, int count, int flags, const char *message)
+{
+	/* The destination of an exit may be HOME, or a variable */
+	if (!Good_obj(loc) || !message || !*message)
+	{
+		return;
+	}
+
+	for (dbref thing = loc, next = NOTHING; thing != NOTHING; thing = next)
+	{
+		bool found = false;
+
+		next = (thing == loc) ? Contents(loc) : (Next(thing) != thing) ? Next(thing) : NOTHING;
+
+		for (int i = 0; i < count && !found; i++)
+		{
+			found = except[i] == thing;
+		}
+
+		if (!found)
+		{
+			notify_check(thing, player, ((thing == loc) ? MSG_ME_ALL | MSG_F_UP | MSG_S_INSIDE | MSG_NBR_EXITS_A : MSG_ME | MSG_F_DOWN | MSG_S_OUTSIDE) | flags, "%s", message);
+		}
+	}
+}
+
 /* ---------------------------------------------------------------------------
  * handle_ears: Generate the 'grows ears' and 'loses ears' messages.
  */

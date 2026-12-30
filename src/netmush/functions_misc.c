@@ -23,7 +23,7 @@
 #include <string.h>
 #include <sys/time.h>
 
-static void handle_switch_wild(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs, bool return_all)
+static void handle_switch_wild(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs, bool return_all, bool exact)
 {
 	int i = 0;
 	bool got_one = false;
@@ -47,7 +47,7 @@ static void handle_switch_wild(char *buff, char **bufc, dbref player, dbref call
 		str = fargs[i];
 		eval_expression_string(tbuff, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
 
-		if (quick_wild(tbuff, mbuff))
+		if (exact ? !strcmp(tbuff, mbuff) : quick_wild(tbuff, mbuff))
 		{
 			got_one = true;
 			XFREE(tbuff);
@@ -144,7 +144,7 @@ static void handle_switch_exact(char *buff, char **bufc, dbref player, dbref cal
  */
 void fun_switchall(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	handle_switch_wild(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, true);
+	handle_switch_wild(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, true, false);
 }
 
 /**
@@ -169,7 +169,7 @@ void fun_switchall(char *buff, char **bufc, dbref player, dbref caller, dbref ca
  */
 void fun_switch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	handle_switch_wild(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, false);
+	handle_switch_wild(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, false, false);
 }
 
 /**
@@ -193,6 +193,12 @@ void fun_switch(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 void fun_case(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	handle_switch_exact(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs);
+}
+
+/** @brief caseall(&lt;text&gt;, &lt;text1&gt;, &lt;result1&gt;...[, &lt;default&gt;]): the results of all the texts that are the same */
+void fun_caseall(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	handle_switch_wild(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, true, true);
 }
 
 /**

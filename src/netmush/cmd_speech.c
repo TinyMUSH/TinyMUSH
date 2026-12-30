@@ -604,7 +604,7 @@ static int page_check(dbref player, dbref target)
 
 void do_page(dbref player, dbref cause, int key, char *tname, char *message)
 {
-	/* key is 1 if this is a reply page */
+	const bool blind = key & PAGE_BLIND;
 	char *dbref_list, *ddp;
 	char *clean_tname, *tnp;
 	char *omessage, *omp, *imessage, *imp;
@@ -624,7 +624,7 @@ void do_page(dbref player, dbref cause, int key, char *tname, char *message)
 	 * * 'page foo=' from 'page foo' -- both result in a valid tname.
 	 */
 
-	if (!key && !*message)
+	if (!(key & PAGE_REPLY) && !*message)
 	{
 		if (mushconf.page_req_equals)
 		{
@@ -643,7 +643,7 @@ void do_page(dbref player, dbref cause, int key, char *tname, char *message)
 		/*
 		 * Clean junk objects out of their lastpaged dbref list
 		 */
-		if (key)
+		if (key & PAGE_REPLY)
 			dbref_list = atr_get(player, A_PAGEGROUP, &aowner, &aflags, &alen);
 		else
 			dbref_list = atr_get(player, A_LASTPAGE, &aowner, &aflags, &alen);
@@ -823,7 +823,7 @@ void do_page(dbref player, dbref cause, int key, char *tname, char *message)
 	{
 		if (!*message)
 		{
-			if (key)
+			if (key & PAGE_REPLY)
 				notify(player, "You have not been paged by anyone.");
 			else
 			{
@@ -852,7 +852,8 @@ void do_page(dbref player, dbref cause, int key, char *tname, char *message)
 	dbref_list = ddp = XMALLOC(LBUF_SIZE, "dbref_list");
 	XSAFELTOS(dbref_list, &ddp, player, LBUF_SIZE);
 
-	for (i = 0; i < n_dbrefs; i++)
+	/* After a blind page, a reply only goes to its author */
+	for (i = 0; i < n_dbrefs && !blind; i++)
 	{
 		if (dbrefs_array[i] != NOTHING)
 		{
@@ -926,7 +927,7 @@ void do_page(dbref player, dbref cause, int key, char *tname, char *message)
 		message++;
 		XSAFELBSTR("From afar, ", omessage, &omp);
 
-		if (count != 1)
+		if (count != 1 && !blind)
 		{
 			XSAFESPRINTF(omessage, &omp, "to %s: ", clean_tname);
 		}
@@ -939,7 +940,7 @@ void do_page(dbref player, dbref cause, int key, char *tname, char *message)
 		message++;
 		XSAFELBSTR("From afar, ", omessage, &omp);
 
-		if (count != 1)
+		if (count != 1 && !blind)
 		{
 			XSAFESPRINTF(omessage, &omp, "to %s: ", clean_tname);
 		}
@@ -953,7 +954,7 @@ void do_page(dbref player, dbref cause, int key, char *tname, char *message)
 		//[[fallthrough]];
 		__attribute__((fallthrough));
 	default:
-		if (count != 1)
+		if (count != 1 && !blind)
 		{
 			XSAFESPRINTF(omessage, &omp, "To %s, ", clean_tname);
 		}
@@ -988,7 +989,7 @@ void do_page(dbref player, dbref cause, int key, char *tname, char *message)
 
 void do_reply_page(dbref player, dbref cause, int key, char *msg)
 {
-	do_page(player, cause, 1, NULL, msg);
+	do_page(player, cause, key | PAGE_REPLY, NULL, msg);
 }
 
 /*
@@ -1121,6 +1122,39 @@ void do_pemit_list(dbref player, char *list, const char *message, int do_content
 	XFREE(seen);
 }
 
+/** @brief @oemit/list: send a message to the place of the first object of a list, but not to the objects of the list */
+static void do_oemit_list(dbref player, char *list, const char *message, int flags)
+{
+	dbref *except = XCALLOC(LBUF_SIZE / 2, sizeof(dbref), "except"), loc = NOTHING;
+	int count = 0;
+	char *next = NULL;
+
+	for (char *name = strtok_r(list, " ", &next); name; name = strtok_r(NULL, " ", &next))
+	{
+		init_match(player, name, TYPE_PLAYER);
+		match_everything(0);
+
+		const dbref target = match_result();
+
+		if (!Good_obj(target))
+		{
+			notify(player, (target == AMBIGUOUS) ? "I don't know who you mean!" : "Emit except to whom?");
+		}
+		else if (!nearby(player, target) && !Long_Fingers(player) && !Controls(player, target))
+		{
+			notify(player, "You are too far away to do that.");
+		}
+		else
+		{
+			loc = count ? loc : Location(target);
+			except[count++] = target;
+		}
+	}
+
+	notify_except_list(loc, player, except, count, flags, message);
+	XFREE(except);
+}
+
 void do_pemit(dbref player, dbref cause, int key, char *recipient, char *message)
 {
 	dbref target, loc;
@@ -1135,6 +1169,12 @@ void do_pemit(dbref player, dbref cause, int key, char *recipient, char *message
 	else
 	{
 		do_contents = 0;
+	}
+
+	if ((key & PEMIT_LIST) && (key & PEMIT_ACTION) == PEMIT_OEMIT)
+	{
+		do_oemit_list(player, recipient, message, ((key & PEMIT_SPEECH) ? MSG_SPEECH : 0) | ((key & PEMIT_MOVE) ? MSG_MOVE : 0));
+		return;
 	}
 
 	if (key & PEMIT_LIST)

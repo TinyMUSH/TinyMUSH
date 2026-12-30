@@ -22,6 +22,9 @@
 #include <ctype.h>
 #include <string.h>
 
+#define PCRE2_CODE_UNIT_WIDTH 8
+#include <pcre2.h>
+
 /**
  * @brief Returns the dbref number of the object, which must be in the same
  *         room as the object executing num.
@@ -416,7 +419,7 @@ void handle_lattr(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	 */
 	olist_push();
 
-	if (parse_attrib_wild(player, fargs[0], &thing, 0, 0, 1, 1))
+	if (parse_attrib_wild(player, fargs[0], &thing, Is_Func(LATTR_PARENT) ? 1 : 0, 0, 1, 1))
 	{
 		bb_p = *bufc;
 
@@ -868,6 +871,98 @@ void fun_lcmds(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	else
 	{
 		XSAFENOMATCH(buff, bufc);
+	}
+
+	olist_pop();
+}
+
+/** @brief reglattr(&lt;object&gt;, &lt;regexp&gt;[, &lt;odelim&gt;]): the attributes with a name that matches a regular expression */
+void fun_reglattr(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	Delim osep;
+	dbref thing = NOTHING;
+	int error = 0;
+	PCRE2_SIZE offset = 0;
+	bool first = true;
+
+	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, 3, 3, DELIM_STRING | DELIM_NULL | DELIM_CRLF, &osep))
+	{
+		return;
+	}
+
+	pcre2_code *re = pcre2_compile((PCRE2_SPTR)fargs[1], PCRE2_ZERO_TERMINATED, PCRE2_CASELESS | regex_options(fargs[1], NULL), &error, &offset, NULL);
+
+	if (!re)
+	{
+		PCRE2_UCHAR text[SBUF_SIZE * 2];
+
+		pcre2_get_error_message(error, text, sizeof(text));
+		XSAFESPRINTF(buff, bufc, "#-1 REGEXP ERROR %s", (char *)text);
+		return;
+	}
+
+	pcre2_match_data *match = pcre2_match_data_create_from_pattern(re, NULL);
+
+	olist_push();
+
+	/* As lattr(): only the attributes that can be read */
+	if (parse_attrib_wild(player, fargs[0], &thing, 0, 0, 1, 1))
+	{
+		for (int number = olist_first(); number != NOTHING; number = olist_next())
+		{
+			const ATTR *attr = atr_num(number);
+
+			if (attr && pcre2_match(re, (PCRE2_SPTR)attr->name, PCRE2_ZERO_TERMINATED, 0, 0, match, NULL) >= 0)
+			{
+				if (!first)
+				{
+					print_separator(&osep, buff, bufc);
+				}
+
+				XSAFELBSTR((char *)attr->name, buff, bufc);
+				first = false;
+			}
+		}
+	}
+	else
+	{
+		XSAFENOMATCH(buff, bufc);
+	}
+
+	olist_pop();
+	pcre2_match_data_free(match);
+	pcre2_code_free(re);
+}
+
+/** @brief crc32obj(&lt;object&gt;): a number that changes with the attributes of an object that the player can read */
+void fun_crc32obj(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	dbref thing = NOTHING;
+	uint32_t crc = 0;
+
+	olist_push();
+
+	if (!parse_attrib_wild(player, fargs[0], &thing, 0, 0, 1, 1))
+	{
+		XSAFENOMATCH(buff, bufc);
+	}
+	else if (!Examinable(player, thing))
+	{
+		XSAFENOPERM(buff, bufc);
+	}
+	else
+	{
+		for (int number = olist_first(); number != NOTHING; number = olist_next())
+		{
+			dbref owner = NOTHING;
+			int flags = 0, length = 0;
+			char *text = atr_get(thing, number, &owner, &flags, &length);
+
+			crc = digest_crc32(crc, text);
+			XFREE(text);
+		}
+
+		XSAFELTOS(buff, bufc, (long)crc, LBUF_SIZE);
 	}
 
 	olist_pop();

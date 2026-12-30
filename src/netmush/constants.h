@@ -591,6 +591,9 @@
 #define DOLIST_DELIMIT 1        /*!< expect custom delimiter */
 #define DOLIST_NOTIFY 2         /*!< queue a '\@notify me' at the end */
 #define DOLIST_NOW 4            /*!< Run commands immediately, no queueing */
+#define DOLIST_BREAK 8          /*!< A \@break in the commands stops the loop, and the commands after it */
+#define PAGE_REPLY 1            /*!< Answer to the last page */
+#define PAGE_BLIND 2            /*!< Do not tell who else is paged */
 #define DOING_MESSAGE 0         /*!< Set my DOING message */
 #define DOING_HEADER 1          /*!< Set the DOING header */
 #define DOING_POLL 2            /*!< List DOING header */
@@ -672,6 +675,7 @@
 #define PEMIT_FEMIT 5           /*!< force controlled obj to emit */
 #define PEMIT_FPOSE 6           /*!< force controlled obj to pose */
 #define PEMIT_FPOSE_NS 7        /*!< force controlled obj to pose w/o space */
+#define PEMIT_ACTION 7          /*!< mask to select one of the above */
 #define PEMIT_CONTENTS 8        /*!< Send to contents (additive) */
 #define PEMIT_HERE 16           /*!< Send to location (\@femit, additive) */
 #define PEMIT_ROOM 32           /*!< Send to containing rm (\@femit, additive) */
@@ -743,12 +747,14 @@
 #define SWEEP_VERBOSE 256       /*!< Display what pattern matches */
 #define TELEPORT_DEFAULT 1      /*!< Emit all messages */
 #define TELEPORT_QUIET 2        /*!< Teleport in quietly */
+#define TELEPORT_LIST 4         /*!< Teleport a list of objects */
 #define TIMECHK_RESET 1         /*!< Reset all counters to zero */
 #define TIMECHK_SCREEN 2        /*!< Write info to screen */
 #define TIMECHK_LOG 4           /*!< Write info to log */
 #define TOAD_NO_CHOWN 1         /*!< Don't change ownership */
 #define TRIG_QUIET 1            /*!< Don't display 'Triggered.' message. */
 #define TRIG_NOW 2              /*!< Run immediately, no queueing */
+#define TRIG_NOTIFY 4           /*!< queue a '\@notify me' at the end */
 #define TWARP_QUEUE 1           /*!< Warp the wait and sem queues */
 #define TWARP_DUMP 2            /*!< Warp the dump interval */
 #define TWARP_CLEAN 4           /*!< Warp the cleaning interval */
@@ -1130,7 +1136,7 @@
 #define VEC_SUB 1
 #define VEC_MUL 2
 #define VEC_DOT 3
-#define VEC_CROSS 4 /*!< not implemented */
+#define VEC_CROSS 4
 #define VEC_OR 7
 #define VEC_AND 8
 #define VEC_XOR 9
@@ -1234,6 +1240,7 @@
  *
  */
 #define LATTR_COUNT 0x01     /*!< nattr: just return attribute count */
+#define LATTR_PARENT 0x02    /*!< lattrp: with the attributes of the parents */
 #define LOCFN_WHERE 0x01     /*!< loc: where() vs. loc() */
 #define NAMEFN_FULLNAME 0x01 /*!< name: fullname() vs. name() */
 #define CHECK_PARENTS 0x01   /*!< hasattrp: recurse up the parent chain */

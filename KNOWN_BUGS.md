@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1444.
+Last review: December 30, 2026, for v4.0.0.1448.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,14 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1448
+- **36 small functions** that come from TinyMUX. Thanks to its author, Brazilofmux. See their help.
+  - Lists: `linsert()`, `delextract()`, `zip()`, `pickrand()`, `caplist()`, `lmath()`, `distribute()`.
+  - Characters: `strreplace()`, `strunique()`, `strdiff()`, `strinter()`, `stripaccents()`, `vwidth()`, `wrapcolumns()`, `garble()`, `soundex()`, `soundlike()`, `isalpha()`, `isdigit()`.
+  - Numbers: `between()`, `bxor()`, `fmod()`, `atan2()`, `vcross()`, `pack()`, `unpack()`, `roman()`, `moon()`.
+  - Attributes, registers and others: `reglattr()`, `lattrp()`, `crc32obj()`, `unsetq()`, `caseall()`, `subnetmatch()`, `motd()`, `poll()`.
+- **New switches**: `page/blind` does not tell who else is paged, `@oemit/list` and `@teleport/list` take several objects, `@dolist/now/break` stops the loop at a `@break`, and `@trigger/notify` queues a `@notify`. `tel()` has options for `/quiet` and `/list`.
 
 ### v4.0.0.1444
 - After a crash, the game could refuse to start on a busy computer, because the connection program of the old game still used the port. It now waits for the port, 10 seconds at most, and tells it in the log.

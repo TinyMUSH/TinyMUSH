@@ -158,4 +158,15 @@ void fun_bnand(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     fval(buff, bufc, strtoll(fargs[0], (char **)NULL, 10) & ~(strtoll(fargs[1], (char **)NULL, 10)), 0);
 }
 
+/** @brief bxor(&lt;number&gt;[, &lt;number&gt;...]): exclusive OR between the bits of some numbers */
+void fun_bxor(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    long long result = 0;
 
+    for (int i = 0; i < nfargs; i++)
+    {
+        result ^= strtoll(fargs[i], (char **)NULL, 10);
+    }
+
+    fval(buff, bufc, result, 0);
+}

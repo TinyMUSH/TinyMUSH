@@ -19,6 +19,9 @@
 #include "prototypes.h"
 #include "slaves/messages.h"
 
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
 #include <stdbool.h>
 #include <ctype.h>
 #include <string.h>
@@ -745,4 +748,102 @@ void fun_url_unescape(char *buff, char **bufc, dbref player, dbref caller, dbref
 	}
 
 	XFREE(tbuf);
+}
+
+/** @brief motd(): the message of the day of @motd */
+void fun_motd(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	XSAFELBSTR(mushconf.motd_msg, buff, bufc);
+}
+
+/** @brief poll(): the text over the last column of WHO */
+void fun_poll(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	XSAFELBSTR(mushstate.doing_hdr, buff, bufc);
+}
+
+/** @brief An address of the internet, IPv4 or IPv6 */
+typedef struct
+{
+	unsigned char bytes[sizeof(struct in6_addr)];
+	int family;
+	int bits; /*!< Size of the address, or 0 if the text is not one */
+} NET_ADDRESS;
+
+static NET_ADDRESS read_address(const char *text)
+{
+	NET_ADDRESS address = {.family = strchr(text, ':') ? AF_INET6 : AF_INET};
+
+	if (inet_pton(address.family, text, address.bytes) == 1)
+	{
+		address.bits = (address.family == AF_INET6) ? 128 : 32;
+	}
+
+	return address;
+}
+
+/** @brief subnetmatch(&lt;address&gt;, &lt;network&gt;/&lt;bits&gt;) or (&lt;address&gt;, &lt;network&gt;, &lt;mask&gt;): tell if an address is in a network */
+void fun_subnetmatch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 3, buff, bufc))
+	{
+		return;
+	}
+
+	char *slash = (nfargs == 2) ? strchr(fargs[1], '/') : NULL;
+
+	if (nfargs == 2 && !slash)
+	{
+		XSAFELBSTR("#-1 INVALID CIDR NOTATION", buff, bufc);
+		return;
+	}
+
+	if (slash)
+	{
+		*slash++ = '\0';
+	}
+
+	const NET_ADDRESS address = read_address(fargs[0]), network = read_address(fargs[1]);
+	NET_ADDRESS mask = {0};
+
+	if (!address.bits || !network.bits)
+	{
+		XSAFELBSTR(address.bits ? "#-1 INVALID NETWORK ADDRESS" : "#-1 INVALID IP ADDRESS", buff, bufc);
+		return;
+	}
+
+	if (slash)
+	{
+		const long bits = is_integer(slash) ? strtol(slash, NULL, 10) : -1;
+
+		if (bits < 0 || bits > network.bits)
+		{
+			XSAFELBSTR("#-1 INVALID PREFIX LENGTH", buff, bufc);
+			return;
+		}
+
+		for (long i = 0; i < bits; i++)
+		{
+			mask.bytes[i / 8] |= (unsigned char)(0x80 >> (i % 8));
+		}
+	}
+	else
+	{
+		mask = read_address(fargs[2]);
+
+		if (!mask.bits || mask.family != network.family)
+		{
+			XSAFELBSTR("#-1 INVALID NETMASK", buff, bufc);
+			return;
+		}
+	}
+
+	bool same = address.family == network.family;
+
+	for (int i = 0; same && i < network.bits / 8; i++)
+	{
+		same = !((address.bytes[i] ^ network.bytes[i]) & mask.bytes[i]);
+	}
+
+	XSAFEBOOL(buff, bufc, same);
 }

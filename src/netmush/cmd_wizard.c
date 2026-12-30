@@ -29,6 +29,24 @@ extern char *hash_password(const char *password);
 
 void do_teleport(dbref player, dbref cause, int key, char *arg1, char *arg2)
 {
+	if (key & TELEPORT_LIST)
+	{
+		char *next = NULL;
+
+		if (!arg2 || !*arg2)
+		{
+			notify_quiet(player, "Teleport them to where?");
+			return;
+		}
+
+		for (char *name = strtok_r(arg1, " ", &next); name; name = strtok_r(NULL, " ", &next))
+		{
+			do_teleport(player, cause, key & ~TELEPORT_LIST, name, arg2);
+		}
+
+		return;
+	}
+
 	dbref victim, destination, loc, exitloc;
 	char *to;
 	int hush = 0;

@@ -54,6 +54,7 @@ extern void do_eval(dbref player, dbref cause, int key, char *str);
 extern void do_include(dbref player, dbref cause, int key, char *object, char *argv[], int nargs, char *cargs[], int ncargs);
 extern void bind_and_queue(dbref player, dbref cause, char *action, char *argstr, char *cargs[], int ncargs, int number, int now);
 extern void do_dolist(dbref player, dbref cause, int key, char *list, char *command, char *cargs[], int ncargs);
+extern void queue_notify(dbref player, dbref cause, char *cargs[], int ncargs);
 
 /* cmd_help.c */
 extern int helpmkindx(dbref player, char *confcmd, char *helpfile);

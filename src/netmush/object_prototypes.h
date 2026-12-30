@@ -135,6 +135,7 @@ extern void _notify_check_va(dbref target, dbref sender, int key, const char *fo
 extern void notify_check(dbref target, dbref sender, int key, const char *format, ...) PRINTF_FORMAT(4, 5);
 extern void notify_except(dbref loc, dbref player, dbref exception, int flags, const char *format, ...) PRINTF_FORMAT(5, 6);
 extern void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, const char *format, ...) PRINTF_FORMAT(6, 7);
+extern void notify_except_list(dbref loc, dbref player, const dbref *except, int count, int flags, const char *message);
 extern void handle_ears(dbref thing, int could_hear, int can_hear);
 
 /* object_powers.c */

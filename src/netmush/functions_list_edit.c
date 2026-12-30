@@ -17,6 +17,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
+#include "ansi.h"
 
 #include <ctype.h>
 #include <string.h>
@@ -524,3 +525,224 @@ void fun_splice(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	}
 }
 
+/** @brief Cut a list in words. The array must be freed. An empty list has no word, when list2arr() finds an empty one */
+static int split_words(char ***words, char *list, const Delim *isep)
+{
+	const int count = list2arr(words, LBUF_SIZE, list, isep);
+
+	return (count == 1 && !*(*words)[0]) ? 0 : count;
+}
+
+/** @brief linsert(&lt;list&gt;, &lt;position&gt;, &lt;word&gt;[, &lt;delim&gt;]): as insert(), but the first position is 0, and every position is good */
+void fun_linsert(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	Delim isep;
+	char **words = NULL;
+
+	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 3, 4, 4, DELIM_STRING, &isep))
+	{
+		return;
+	}
+
+	const int count = split_words(&words, fargs[0], &isep);
+	const long wanted = strtol(fargs[1], NULL, 10);
+	const int position = (wanted < 0) ? 0 : (wanted > count) ? count : (int)wanted;
+
+	for (int i = 0; i <= count; i++)
+	{
+		if (i)
+		{
+			print_separator(&isep, buff, bufc);
+		}
+
+		XSAFELBSTR((i < position) ? words[i] : (i == position) ? fargs[2] : words[i - 1], buff, bufc);
+	}
+
+	XFREE(words);
+}
+
+/** @brief delextract(&lt;list&gt;, &lt;first&gt;, &lt;count&gt;[, &lt;delim&gt;]): remove the words that extract() gives */
+void fun_delextract(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	Delim isep;
+	char **words = NULL;
+	bool first = true;
+
+	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 3, 4, 4, DELIM_STRING, &isep))
+	{
+		return;
+	}
+
+	const long wanted = strtol(fargs[1], NULL, 10), start = (wanted < 1) ? 0 : wanted - 1, removed = strtol(fargs[2], NULL, 10);
+
+	if (removed < 1)
+	{
+		XSAFELBSTR(fargs[0], buff, bufc);
+		return;
+	}
+
+	const int count = split_words(&words, fargs[0], &isep);
+
+	for (int i = 0; i < count; i++)
+	{
+		if (i < start || i - start >= removed)
+		{
+			if (!first)
+			{
+				print_separator(&isep, buff, bufc);
+			}
+
+			XSAFELBSTR(words[i], buff, bufc);
+			first = false;
+		}
+	}
+
+	XFREE(words);
+}
+
+/** @brief zip(&lt;list&gt;, &lt;list&gt;[, &lt;delim&gt;[, &lt;odelim&gt;]]): one word of each list in turn */
+void fun_zip(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	Delim isep, osep;
+	char **words[2] = {NULL, NULL};
+	int counts[2];
+	bool first = true;
+
+	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, 4, 3, DELIM_STRING, &isep))
+	{
+		return;
+	}
+
+	copy_delim(&osep, &isep);
+
+	if (nfargs > 3 && !delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+	{
+		return;
+	}
+
+	for (int list = 0; list < 2; list++)
+	{
+		counts[list] = split_words(&words[list], fargs[list], &isep);
+	}
+
+	for (int i = 0; i < counts[0] || i < counts[1]; i++)
+	{
+		for (int list = 0; list < 2; list++)
+		{
+			if (i < counts[list])
+			{
+				if (!first)
+				{
+					print_separator(&osep, buff, bufc);
+				}
+
+				XSAFELBSTR(words[list][i], buff, bufc);
+				first = false;
+			}
+		}
+	}
+
+	XFREE(words[0]);
+	XFREE(words[1]);
+}
+
+/** @brief pickrand(&lt;list&gt;[, &lt;delim&gt;]): a word of a list at random */
+void fun_pickrand(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	Delim isep;
+	char **words = NULL;
+
+	if (!nfargs)
+	{
+		return;
+	}
+
+	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 1, 2, 2, DELIM_STRING, &isep))
+	{
+		return;
+	}
+
+	const int count = split_words(&words, fargs[0], &isep);
+
+	if (count)
+	{
+		XSAFELBSTR(words[random_range(0, (uint64_t)count - 1)], buff, bufc);
+	}
+
+	XFREE(words);
+}
+
+/** @brief Tell if a word of a title stays in lower case */
+static bool is_small_word(const char *word)
+{
+	static const char *const small_words[] = {"a", "an", "and", "as", "at", "but", "by", "for", "if", "in", "is", "it", "nor", "of", "on", "or", "so", "the", "to", "via", "vs"};
+	char *plain = ansi_strip_ansi(word);
+	bool found = false;
+
+	for (size_t i = 0; i < sizeof(small_words) / sizeof(small_words[0]) && !found; i++)
+	{
+		found = !strcasecmp(plain, small_words[i]);
+	}
+
+	XFREE(plain);
+	return found;
+}
+
+/** @brief caplist(&lt;list&gt;[, &lt;delim&gt;[, &lt;odelim&gt;]]): write the words of a title, with their capitals */
+void fun_caplist(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	Delim isep, osep;
+	char **words = NULL;
+
+	if (!nfargs)
+	{
+		return;
+	}
+
+	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 1, 3, 2, DELIM_STRING, &isep))
+	{
+		return;
+	}
+
+	copy_delim(&osep, &isep);
+
+	if (nfargs > 2 && !delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 3, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+	{
+		return;
+	}
+
+	const int count = split_words(&words, fargs[0], &isep);
+
+	for (int i = 0; i < count; i++)
+	{
+		if (i)
+		{
+			print_separator(&osep, buff, bufc);
+		}
+
+		char *at = *bufc;
+		const bool small = i && i < count - 1 && is_small_word(words[i]);
+
+		XSAFELBSTR(words[i], buff, bufc);
+
+		while (*at == C_ANSI_ESC)
+		{
+			skip_esccode(&at);
+		}
+
+		if (small)
+		{
+			/* The end of a color code also has a letter: only change the word */
+			for (; at < *bufc && *at != C_ANSI_ESC; at++)
+			{
+				*at = (char)tolower((unsigned char)*at);
+			}
+		}
+		else
+		{
+			utf8_capitalize(at, bufc, LBUF_SIZE - 1 - (*bufc - buff));
+		}
+	}
+
+	XFREE(words);
+}

@@ -7850,6 +7850,162 @@ def test_softcode_tools(new_server, checks):
     checks.check("an attribute that cannot be read", f"<{box}/SECRET>" in found, repr(found))
 
 
+def test_more_functions(new_server, checks):
+    """The functions of TinyMUX for lists, characters, numbers, attributes and registers."""
+    server = new_server("morefunctions", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    client = god(server)
+
+    def ask(call):
+        """The answer to a function. The client gives the bytes of a text as latin-1."""
+        found = client.run(f"think <[{call}]>".encode().decode("latin-1")).encode("latin-1").decode("utf-8", "replace")
+        return found.rsplit("<done", 1)[0].replace("\r", "").strip("\n")
+
+    client.run("@create Parent Box")
+    client.run("@create Child Box")
+    client.run("@parent Child Box=Parent Box")
+    client.run("&CMD_LOOK Child Box=one")
+    client.run("&CMD_SAY Child Box=two")
+    client.run("&OLD_DATA Parent Box=three")
+    client.run("@motd Hello to all")
+    client.run("@poll What now?")
+
+    for call, expected in (
+            # Lists
+            ("linsert(red blue green,1,yellow)", "red yellow blue green"), ("linsert(a|b|c,5,z,|)", "a|b|c|z"), ("linsert(a b,-3,z)", "z a b"), ("linsert(,0,a)", "a"),
+            ("delextract(a b c d e,2,2)", "a d e"), ("delextract(a|b|c|d,1,1,|)", "b|c|d"), ("delextract(a b c,2,0)", "a b c"), ("delextract(a b c,-5,1)", "b c"), ("delextract(a b c,2,9223372036854775807)", "a"),
+            ("zip(a b c,1 2 3)", "a 1 b 2 c 3"), ("zip(a b c,1 2)", "a 1 b 2 c"), ("zip(x|y,a|b,|)", "x|a|y|b"), ("zip(x|y,a|b,|,-)", "x-a-y-b"), ("zip(,)", ""), ("zip(,1 2)", "1 2"),
+            ("pickrand(a)", "a"), ("pickrand()", ""), ("pickrand(a b|a b,|)", "a b"), ("strmatch(pickrand(ax bx),?x)", "1"),
+            ("caplist(the quick brown fox)", "The Quick Brown Fox"), ("caplist(a TALE OF two cities)", "A TALE of Two Cities"), ("caplist(up to|\u00e9t\u00e9 of|on,|,-)", "Up to-\u00c9t\u00e9 of-On"),
+            ("stripansi(caplist(a [ansi(r,OF)] b))", "A of B"), ("caplist()", ""),
+            # Characters
+            ("strreplace(abcdef,1,2,XYZ)", "aXYZdef"), ("strreplace(abc,9,1,Z)", "abcZ"), ("strreplace(abc,-1,-1,Z)", "Zabc"), ("strreplace(\u00e9t\u00e9,1,1,T)", "\u00e9T\u00e9"), ("strreplace(abc,1,99,)", "a"),
+            ("strunique(banana)", "ban"), ("strunique([ansi(r,ab)]a\u00e9\u00e9)", "ab\u00e9"), ("strunique()", ""), ("strdiff(abcdef,bdf)", "ace"), ("strdiff(hello,world)", "he"), ("strdiff(aab,)", "ab"),
+            ("strinter(abcdef,bdf)", "bdf"), ("strinter(hello,world)", "lo"), ("strinter(\u00e9a,\u00e9)", "\u00e9"), ("strinter(abc,)", ""),
+            ("stripaccents(caf\u00e9)", "cafe"), ("stripaccents(\u4e2d)", "??"), ("stripaccents(\u0153uf)", "oeuf"), ("vwidth(Hello)", "5"), ("vwidth(ansi(r,\u4e2da))", "3"), ("vwidth()", "0"),
+            ("garble(hello world,0)", "hello world"), ("strlen(garble(hello world,100))", "11"), ("mid(garble(aaaaa b,100),5,1)", " "), ("garble(ansi(r,\u00e9),-5)", "\u00e9"),
+            ("soundex(foobar)", "F160"), ("soundex(\u00c9mile)", "E540"), ("soundex(a b)", "#-1 FUNCTION (SOUNDEX) REQUIRES A SINGLE WORD ARGUMENT"), ("soundex(1a)", "#-1 FUNCTION (SOUNDEX) REQUIRES A SINGLE WORD ARGUMENT"),
+            ("soundlike(smith,smyth)", "1"), ("soundlike(smith,jones)", "0"), ("soundlike(smith,)", "#-1 FUNCTION (SOUNDLIKE) REQUIRES SINGLE WORD ARGUMENTS"),
+            ("isalpha(H\u00e9llo)", "1"), ("isalpha(Hello1)", "0"), ("isalpha()", "0"), ("isdigit(12345)", "1"), ("isdigit(-5)", "0"), ("isdigit(1a)", "0"), ("isdigit()", "0"),
+            ("wrapcolumns(aa bb cc dd ee,2,2,L,<,|,>)", "<aa|dd>\n<bb|ee>\n<cc|  >"), ("wrapcolumns(aa bb cc,2,2,L,,-,,1)", "aa-bb\ncc-  "), ("wrapcolumns(a b,3,2,R)", "a b   "), ("wrapcolumns(ab a,3,1,C)", "ab \n a "),
+            ("wrapcolumns(,5,2)", ""), ("strlen(wrapcolumns(a,99999,99999))", "16383"),
+            # Numbers
+            ("lmath(add,1 2 3 4 5)", "15"), ("lmath(mul,2 3 4)", "24"), ("lmath(mean,10 20 30)", "20"), ("lmath(median,7 1 5 3)", "4"), ("lmath(sub,100|25|10,|)", "65"), ("lmath(div,100 5 2)", "10"), ("lmath(div,1 0)", "#-1 DIVIDE BY ZERO"),
+            ("lmath(mod,17 5)", "2"), ("lmath(mod,-7 5)", "-2"), ("mod(-7,5)", "-2"), ("lmath(mod,5 0.5)", "#-1 DIVIDE BY ZERO"), ("lmath(min,3 -1 2)", "-1"), ("lmath(MAX,3 -1 2)", "3"), ("lmath(stddev,2 4 4 4 5 5 7 9)", "2"),
+            ("lmath(add,)", "0"), ("lmath(nosuch,1)", "#-1 UNKNOWN OPERATION"),
+            ("roman(1999)", "MCMXCIX"), ("roman(3888)", "MMMDCCCLXXXVIII"), ("roman(4000)", "#-1 ARGUMENT OUT OF RANGE"), ("roman(0)", "#-1 ARGUMENT MUST BE A POSITIVE NUMBER"), ("roman(x)", "#-1 ARGUMENT MUST BE A POSITIVE NUMBER"),
+            ("between(1,10,5)", "1"), ("between(1,10,1)", "0"), ("between(1,10,1,1)", "1"), ("bxor(922,785)", "139"), ("bxor(1,2,4)", "7"), ("fmod(6.5,2.5)", "1.5"), ("fmod(1,0)", "#-1 DIVIDE BY ZERO"),
+            ("round(atan2(1,-1),4)", "2.3562"), ("atan2(1,-1,degrees)", "135"), ("atan2(1,0,g)", "100"), ("vcross(1 2 3,2 3 4)", "-1 2 -1"), ("vcross(1|0|0,0|1|0,|,-)", "0-0-1"), ("vcross(1 2,3 4)", "#-1 VECTORS MUST BE DIMENSION OF 3"),
+            ("pack(629126998)", "bVxTM"), ("pack(629126998,16)", "257FB756"), ("pack(-629126998)", "-bVxTM"), ("pack(0)", "0"), ("pack(x)", "#-1 ARGUMENT MUST BE A NUMBER"), ("pack(1,65)", "#-1 RADIX MUST BE A NUMBER BETWEEN 2 and 64"),
+            ("strmatch(pack(12345,64,1),baseconv(12345,10,64))", "1"), ("pack(-1,64,1)", "#-1 NEGATIVE NUMBER IS NOT REPRESENTABLE IN OUTPUT RADIX"), ("unpack(bVxTM)", "629126998"), ("unpack(1111,2)", "15"), ("unpack(12,2)", "#-1 NUMBER IS NOT VALID FOR INPUT RADIX"),
+            ("unpack(pack(-9223372036854775808))", "-9223372036854775808"), ("unpack($$$$$$$$$$$$)", "#-1 NUMBER TOO LARGE"), ("unpack(pack(12345,64,1),64,1)", "12345"), ("unpack(1 2)", "#-1 NUMBER IS NOT VALID FOR INPUT RADIX"),
+            ("ladd(distribute(100,5))", "100"), ("words(distribute(100,5,|),|)", "5"), ("distribute(3,1)", "3"), ("distribute(1,0)", "#-1 ARGUMENT OUT OF RANGE"), ("distribute(1000001,1)", "#-1 ARGUMENT OUT OF RANGE"), ("distribute(x,1)", "#-1 ARGUMENTS MUST BE INTEGERS"),
+            ("moon(947182440)", "The Moon is New"), ("moon(948458161)", "The Moon is Full"), ("moon(947820301,1)", "50"), ("moon(949096022,1)", "-50"), ("moon(947820301)", "The Moon is Waxing Half (50% of Full)"), ("strmatch(moon(),The Moon is *)", "1"), ("moon(inf)", "#-1 ARGUMENT OUT OF RANGE"),
+            # Attributes, addresses and texts of the game
+            ("reglattr(Child Box,^cmd)", "CMD_LOOK CMD_SAY"), ("reglattr(Child Box,SAY$|LOOK$,-)", "CMD_LOOK-CMD_SAY"), ("reglattr(Child Box,data)", ""), ("strmatch(reglattr(me,%[),#-1 REGEXP ERROR *)", "1"), ("reglattr(nosuch,a)", "#-1 NO MATCH"),
+            ("lattr(Child Box/*_*)", "CMD_LOOK CMD_SAY"), ("lattrp(Child Box/*_*)", "CMD_LOOK CMD_SAY OLD_DATA"), ("lattrp(Child Box/*_*,2,1)", "CMD_SAY"),
+            ("strmatch(crc32obj(Child Box),crc32obj(Child Box))", "1"), ("crc32obj(nosuch)", "#-1 NO MATCH"),
+            ("subnetmatch(192.168.1.50,192.168.1.0/24)", "1"), ("subnetmatch(192.168.2.50,192.168.1.0/24)", "0"), ("subnetmatch(10.0.0.1,10.0.0.0,255.0.0.0)", "1"), ("subnetmatch(1.2.3.4,0.0.0.0/0)", "1"), ("subnetmatch(2001:db8::5,2001:db8::/32)", "1"),
+            ("subnetmatch(2001:db9::5,2001:db8::/32)", "0"), ("subnetmatch(1.2.3.4,::/0)", "0"), ("subnetmatch(1.2.3,1.2.3.0/24)", "#-1 INVALID IP ADDRESS"), ("subnetmatch(1.2.3.4,1.2.3.0)", "#-1 INVALID CIDR NOTATION"),
+            ("subnetmatch(1.2.3.4,x/8)", "#-1 INVALID NETWORK ADDRESS"), ("subnetmatch(1.2.3.4,1.2.3.0/33)", "#-1 INVALID PREFIX LENGTH"), ("subnetmatch(1.2.3.4,1.2.3.0,::)", "#-1 INVALID NETMASK"),
+            ("motd()", "Hello to all"), ("poll()", "What now?"),
+            # Results and registers
+            ("caseall(a,a,1,b,2,a,3,x)", "13"), ("caseall(b,a,1,x#$)", "xb"), ("caseall(a*,ab,1,no)", "no"), ("caseall(ab,a*,1,no)", "no"), ("switchall(ab,a*,1,*b,2,no)", "12"),
+            ("setq(0,a,1,b,name,c)[unsetq(0,name)]%q0-%q1-[r(name)]", "-b-"), ("setq(0,a,1,b,name,c)[unsetq()]%q0-%q1-[r(name)]-[lregs()]", "---"), ("unsetq()[setr(name,d)]%q<name>", "dd"), ("unsetq(nosuch)", "")):
+        found = ask(call)
+        checks.check(call, found == f"<{expected}>", found)
+
+    before = ask("crc32obj(Child Box)")
+    client.run("&CMD_SAY Child Box=new")
+    checks.check("crc32obj: a change", re.fullmatch(r"<\d+>", before) and ask("crc32obj(Child Box)") != before, before)
+
+    # They read as much as the other functions, no more
+    client.run("@pcreate Joe=Same12-pass")
+    joe = Client(server)
+    joe.send("connect Joe Same12-pass")
+    number = re.search(r"#\d+", client.run("think [num(Child Box)]")).group(0)
+    checks.check("crc32obj: not for all", "#-1" in joe.run(f"think <[crc32obj({number})]>"))
+    checks.check("reglattr: not for all", "CMD" not in joe.run(f"think <[reglattr({number},.)]>"))
+    checks.check("lattrp: not for all", "CMD" not in joe.run(f"think <[lattrp({number})]>"))
+
+
+def test_more_switches(new_server, checks):
+    """page/blind, @oemit/list, @teleport/list, @dolist/break and @trigger/notify."""
+    server = new_server("moreswitches", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe, ann, bob = players(server, "Joe", "Ann", "Bob")
+
+    for client in (joe, ann, bob):
+        wizard.run(f"@tel *{client.run('think [name(me)]').split()[0]}=here")
+
+    for client in (joe, ann, bob):
+        client.run("think ready")
+
+    # Who else is paged
+    wizard.run("page Joe Ann=hello")
+    checks.check("page: the list", "To (Joe, Ann), " in joe.run("think"), "")
+    ann.run("think")
+    found = wizard.run("page/blind Joe Ann=secret")
+    checks.check("page/blind: the author sees the list", "(Joe, Ann)" in found, found)
+    found = joe.run("think")
+    checks.check("page/blind: the others do not", "pages: secret" in found and "Ann" not in found, found)
+    ann.run("think")
+    wizard.run("page/blind Joe Ann=:waves")
+    found = joe.run("think")
+    checks.check("page/blind: a pose", "From afar, " in found and "waves" in found and "Ann" not in found, found)
+    ann.run("think")
+    joe.run("reply answer")
+    checks.check("page/blind: a reply only goes to its author", "answer" in wizard.run("think") and "answer" not in ann.run("think"))
+    checks.check("page/blind/noeval", "[add(1,1)]" in wizard.run("page/blind/noeval Joe Ann=[add(1,1)]"))
+    joe.run("think")
+    ann.run("think")
+
+    # Everybody except a list
+    wizard.run("@oemit/list *Joe *Ann=a noise")
+    checks.check("@oemit/list", ["a noise" in client.run("think") for client in (joe, ann, bob)] == [False, False, True])
+    found = wizard.run("@oemit/list *Joe nosuch=a second noise")
+    checks.check("@oemit/list: an unknown name", "Emit except to whom?" in found and ["a second noise" in client.run("think") for client in (joe, ann, bob)] == [False, True, True], found)
+    checks.check("@oemit/list: nobody", "a third noise" not in wizard.run("@oemit/list nosuch=a third noise"))
+    checks.check("@oemit/list: a % stays", "100%s" in wizard.run("@oemit/list/noeval *Joe=100%s"))
+
+    # Several objects at once
+    wizard.run("@dig Attic")
+    attic = re.search(r"#\d+", wizard.run("think [search(rooms=Attic)]")).group(0)
+
+    for name in ("Lamp", "Rope", "Coin", "Nail"):
+        wizard.run(f"@create {name}")
+
+    wizard.run(f"@teleport/list/quiet Lamp nosuch Rope={attic}")
+    checks.check("@teleport/list", f"<{attic} {attic}>" in wizard.run("think <[loc(Lamp)] [loc(Rope)]>") or f"<2>" in wizard.run(f"think <[words(lcon({attic}))]>"))
+    checks.check("@teleport/list: no place", "Teleport them to where?" in wizard.run("@teleport/list Coin Nail"))
+    wizard.run(f"think [tel(Coin Nail,{attic},ql)]")
+    checks.check("tel() with a list", "<4>" in wizard.run(f"think <[words(lcon({attic}))]>"))
+    joe.run("@create Cup")
+    joe.run(f"@teleport/list Cup *Bob={attic}")
+    checks.check("@teleport/list: the same rights", "<4>" in wizard.run(f"think <[words(lcon({attic}))]>"))
+
+    # The end of a loop
+    wizard.run("&loop me=@dolist/now 1 2 3={@pemit %#=[add(#@,10)];@break eq(##,2);@pemit %#=[add(#@,20)]};@pemit %#=after")
+    wizard.run("&stop me=@dolist/now/break 1 2 3={@pemit %#=[add(#@,10)];@break eq(##,2);@pemit %#=[add(#@,20)]};@pemit %#=after;@wait 0=@pemit %#=never")
+    wizard.run("&all me=@dolist/now/break 1 2={@pemit %#=[add(#@,10)]};@pemit %#=after")
+    wizard.send("@trigger/quiet me/loop")
+    found = wizard.read_until(b"after").decode()
+    checks.check("@dolist/now", found.split() == ["11", "21", "12", "13", "23", "after"], found)
+    wizard.send("@trigger/quiet me/stop")
+    wizard.send("@trigger/quiet me/all")
+    found = wizard.read_until(b"after").decode()
+    checks.check("@dolist/now/break", found.split() == ["11", "21", "12", "11", "12", "after"], found)
+
+    # A semaphore after the commands
+    wizard.run("@wait me=@pemit me=third")
+    wizard.run("&two me=@pemit %#=first;@pemit %#=second")
+    wizard.send("@trigger/quiet/notify me/two")
+    found = wizard.read_until(b"third").decode()
+    checks.check("@trigger/notify", found.split() == ["first", "second", "Notified.", "third"], found)
+
+
 def test_small_functions(new_server, checks):
     """The small functions that come from TinyMUX: characters, choices, sorts, statistics, digests and base64."""
     server = new_server("smallfunctions", start=False)
@@ -15466,6 +15622,8 @@ TESTS = {
     "warnings": test_warnings,
     "events": test_events,
     "smallfunctions": test_small_functions,
+    "morefunctions": test_more_functions,
+    "moreswitches": test_more_switches,
     "orphanzone": test_orphan_zone,
     "softcodetools": test_softcode_tools,
     "plainfunctions": test_plain_functions,
