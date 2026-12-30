@@ -160,16 +160,13 @@ static char *dflt_from_msg(dbref sender, dbref sendloc)
 	return tbuff;
 }
 
-/*
- * Do HTML escaping, converting < to &lt;, etc.  'dest' needs to be allocated
- * & freed by the caller.
+/**
+ * @brief Do HTML escaping, converting < to &lt;, etc
  *
- * If you're using this to append to a string, you can pass in the
- * safe_{str|chr} (char **) so we can just do the append directly, saving you
- * an XMALLOC(LBUF_SIZE, )...XFREE().  If you want us to append from the start of
- * 'dest', just pass in a 0 for 'destp'.
+ * 'dest' needs to be allocated & freed by the caller. If you're using this to append to a string, you can pass in the
+ * safe_{str|chr} (char **) so we can just do the append directly, saving you an XMALLOC(LBUF_SIZE, )...XFREE(). If you
+ * want us to append from the start of 'dest', just pass in a 0 for 'destp'.
  */
-
 void html_escape(const char *src, char *dest, char **destp)
 {
 	const char *msg_orig;
@@ -930,10 +927,7 @@ void notify_except_list(dbref loc, dbref player, const dbref *except, int count,
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * handle_ears: Generate the 'grows ears' and 'loses ears' messages.
- */
-
+/** @brief Generate the 'grows ears' and 'loses ears' messages */
 void handle_ears(dbref thing, int could_hear, int can_hear)
 {
 	char *buff, *bp;

@@ -536,11 +536,7 @@ void fun_r(char *buff, char **bufc, dbref player, dbref caller, dbref cause, cha
     read_register(fargs[0], buff, bufc);
 }
 
-/*
- * --------------------------------------------------------------------------
- * lregs: List all the non-empty q-registers.
- */
-
+/** @brief List all the non-empty q-registers */
 void fun_lregs(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int i;
@@ -582,12 +578,10 @@ void fun_lregs(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     }
 }
 
-/*
- * --------------------------------------------------------------------------
- * wildmatch: Set the results of a wildcard match into the global registers.
- * wildmatch(<string>,<wildcard pattern>,<register list>)
+/**
+ * @brief Set the results of a wildcard match into the global registers. wildmatch(\<string>,\<wildcard
+ * pattern>,\<register list>)
  */
-
 void fun_wildmatch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int i, nqregs;
@@ -626,12 +620,10 @@ void fun_wildmatch(char *buff, char **bufc, dbref player, dbref caller, dbref ca
     XFREE(qregs);
 }
 
-/*
- * --------------------------------------------------------------------------
- * qvars: Set the contents of a list into a named list of global registers
- * qvars(<register list>,<list of elements>[,<input delim>])
+/**
+ * @brief Set the contents of a list into a named list of global registers qvars(\<register list>,\<list of
+ * elements>[,\<input delim>])
  */
-
 void fun_qvars(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int i, nqregs, n_elems;
@@ -690,11 +682,11 @@ void fun_qvars(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     XFREE(elems);
 }
 
-/*---------------------------------------------------------------------------
- * fun_qsub: "Safe" substitution using $name$ dollar-variables.
- *           Can specify beginning and ending variable markers.
+/**
+ * @brief "Safe" substitution using $name$ dollar-variables
+ *
+ * Can specify beginning and ending variable markers.
  */
-
 void fun_qsub(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     char *nextp, *strp;

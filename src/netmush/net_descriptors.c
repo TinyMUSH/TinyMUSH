@@ -25,10 +25,7 @@
 #include <ctype.h>
 #include <string.h>
 
-/* ---------------------------------------------------------------------------
- * timeval_sub: return difference between two times as a timeval
- */
-
+/** @brief Return difference between two times as a timeval */
 struct timeval timeval_sub(struct timeval now, struct timeval then)
 {
 	now.tv_sec -= then.tv_sec;
@@ -43,19 +40,13 @@ struct timeval timeval_sub(struct timeval now, struct timeval then)
 	return now;
 }
 
-/* ---------------------------------------------------------------------------
- * msec_diff: return difference between two times in milliseconds
- */
-
+/** @brief Return difference between two times in milliseconds */
 int msec_diff(struct timeval now, struct timeval then)
 {
 	return ((now.tv_sec - then.tv_sec) * 1000 + (now.tv_usec - then.tv_usec) / 1000);
 }
 
-/* ---------------------------------------------------------------------------
- * msec_add: add milliseconds to a timeval
- */
-
+/** @brief Add milliseconds to a timeval */
 struct timeval msec_add(struct timeval t, int x)
 {
 	t.tv_sec += x / 1000;
@@ -70,10 +61,7 @@ struct timeval msec_add(struct timeval t, int x)
 	return t;
 }
 
-/* ---------------------------------------------------------------------------
- * update_quotas: Update timeslice quotas
- */
-
+/** @brief Update timeslice quotas */
 struct timeval update_quotas(struct timeval last, struct timeval current)
 {
 	int nslices;
@@ -96,10 +84,7 @@ struct timeval update_quotas(struct timeval last, struct timeval current)
 	return msec_add(last, nslices * mushconf.timeslice);
 }
 
-/* ---------------------------------------------------------------------------
- * clearstrings: clear out prefix and suffix strings
- */
-
+/** @brief Clear out prefix and suffix strings */
 void clearstrings(DESC *d)
 {
 	if (!d)
@@ -120,10 +105,7 @@ void clearstrings(DESC *d)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * desc_addhash: Add a net descriptor to its player hash list.
- */
-
+/** @brief Add a net descriptor to its player hash list */
 void desc_addhash(DESC *d)
 {
 	dbref player;
@@ -143,10 +125,7 @@ void desc_addhash(DESC *d)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * desc_delhash: Remove a net descriptor from its player hash list.
- */
-
+/** @brief Remove a net descriptor from its player hash list */
 void desc_delhash(DESC *d)
 {
 	DESC *hdesc, *last;
@@ -238,10 +217,7 @@ static void set_userstring(char **userstring, const char *command)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * desc_reload: Reload parts of net descriptor that are based on db info.
- */
-
+/** @brief Reload parts of net descriptor that are based on db info */
 void desc_reload(dbref player)
 {
 	DESC *d;
@@ -755,10 +731,7 @@ void process_commands(void)
 	mushstate.debug_cmd = cmdsave;
 }
 
-/* ---------------------------------------------------------------------------
- * get_programmer: Get the dbref of the controlling programmer, if any.
- */
-
+/** @brief Get the dbref of the controlling programmer, if any */
 dbref get_programmer(dbref target)
 {
 	DESC *d, *dnext;
@@ -774,12 +747,11 @@ dbref get_programmer(dbref target)
 	return NOTHING;
 }
 
-/* ---------------------------------------------------------------------------
- * find_connected_name: Resolve a playername from the list of connected
- * players using prefix matching.  We only return a match if the prefix
- * was unique.
+/**
+ * @brief Resolve a playername from the list of connected players using prefix matching
+ *
+ * We only return a match if the prefix was unique.
  */
-
 dbref find_connected_name(dbref player, char *name)
 {
 	DESC *d, *dnext;
@@ -809,13 +781,12 @@ dbref find_connected_name(dbref player, char *name)
 	return found;
 }
 
-/* ---------------------------------------------------------------------------
- * find_connected_ambiguous: Resolve a playername from the list of connected
- * players using prefix matching.  If the prefix is non-unique, we return
- * the AMBIGUOUS token; if it does not exist, we return the NOTHING token.
- * was unique.
+/**
+ * @brief Resolve a playername from the list of connected players using prefix matching
+ *
+ * If the prefix is non-unique, we return the AMBIGUOUS token; if it does not exist, we return the NOTHING token. was
+ * unique.
  */
-
 dbref find_connected_ambiguous(dbref player, char *name)
 {
 	DESC *d, *dnext;

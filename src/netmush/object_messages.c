@@ -20,12 +20,11 @@
 
 #include <string.h>
 
-/* ---------------------------------------------------------------------------
- * master_attr: Get the evaluated text string of a master attribute.
- *              Note that this returns an lbuf, which must be freed by
- *              the caller.
+/**
+ * @brief Get the evaluated text string of a master attribute
+ *
+ * Note that this returns an lbuf, which must be freed by the caller.
  */
-
 char *master_attr(dbref player, dbref thing, int what, char **sargs, int nsargs, int *f_ptr)
 {
 	/*
@@ -231,10 +230,7 @@ char *master_attr(dbref player, dbref thing, int what, char **sargs, int nsargs,
 	return buff;
 }
 
-/* ---------------------------------------------------------------------------
- * did_it: Have player do something to/with thing
- */
-
+/** @brief Have player do something to/with thing */
 void did_it(dbref player, dbref thing, int what, const char *def, int owhat, const char *odef, int awhat, int ctrl_flags, char *args[], int nargs, int msg_key)
 {
 	GDATA *preserve = NULL;

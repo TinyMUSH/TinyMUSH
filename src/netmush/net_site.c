@@ -22,15 +22,13 @@
 #include <string.h>
 #include <arpa/inet.h>
 
-/* ---------------------------------------------------------------------------
- * site_check: Check for site flags in a site list.
+/**
+ * @brief Check for site flags in a site list
  *
- * The first entry that matches decides if the site is permitted, needs a
- * registration or is forbidden (or for the other list, if it is suspect).
- * guest_site is another question: it is added to the answer, unless a
- * permit_site matched before it.
+ * The first entry that matches decides if the site is permitted, needs a registration or is forbidden (or for the
+ * other list, if it is suspect). guest_site is another question: it is added to the answer, unless a permit_site
+ * matched before it.
  */
-
 int site_check(const struct in6_addr *host, SITE *site_list)
 {
 	SITE *this;
@@ -183,10 +181,7 @@ static void list_sites(dbref player, SITE *site_list, const char *header_txt, in
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * list_siteinfo: List information about specially-marked sites.
- */
-
+/** @brief List information about specially-marked sites */
 void list_siteinfo(dbref player)
 {
 	const int width = address_width(mushstate.suspect_list, address_width(mushstate.access_list, 19));

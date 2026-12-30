@@ -45,11 +45,7 @@
 #define BACKEND_FILE_HELP "-D, --dbfile=<filename>   database file"
 #endif
 
-/*
- * ---------------------------------------------------------------------------
- * info: display info about the file being read or written.
- */
-
+/** @brief Display info about the file being read or written */
 void info(int fmt, int flags, int ver)
 {
 	const char *cp;

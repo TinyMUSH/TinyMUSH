@@ -28,11 +28,7 @@ static char **arglist; /* argument return space */
 
 static int numargs; /* argument return size */
 
-/* ---------------------------------------------------------------------------
- * check_literals: All literals in a wildcard pattern must appear in the
- *                 data string, or no match is possible.
- */
-
+/** @brief All literals in a wildcard pattern must appear in the data string, or no match is possible */
 static int check_literals(char *tstr, char *dstr)
 {
 	char pattern[LBUF_SIZE * 2], data[LBUF_SIZE * 2], *dp, *ep; /* Some letters are longer in lower case */
@@ -666,15 +662,11 @@ static int wild1(char *tstr, char *dstr, int arg)
 	return st;
 }
 
-/* ---------------------------------------------------------------------------
- * wild: do a wildcard match, remembering the wild data.
+/**
+ * @brief Do a wildcard match, remembering the wild data
  *
- * This routine will cause crashes if fed NULLs instead of strings.
- *
- * This function may crash if XTEXT(LBUF_SIZE, ) fails.
- *
- * Side Effect: this routine modifies the 'arglist' and 'numargs'
- * global variables.
+ * This routine will cause crashes if fed NULLs instead of strings. This function may crash if XTEXT(LBUF_SIZE, )
+ * fails. Side Effect: this routine modifies the 'arglist' and 'numargs' global variables.
  */
 int wild(char *tstr, char *dstr, char *args[], int nargs)
 {
@@ -787,9 +779,8 @@ int wild(char *tstr, char *dstr, char *args[], int nargs)
 	return value;
 }
 
-/* ---------------------------------------------------------------------------
- * wild_match: do either an order comparison or a wildcard match,
- * remembering the wild data, if wildcard match is done.
+/**
+ * @brief Do either an order comparison or a wildcard match, remembering the wild data, if wildcard match is done
  *
  * This routine will cause crashes if fed NULLs instead of strings.
  */
@@ -825,11 +816,7 @@ int wild_match(char *tstr, char *dstr)
 	return quick_wild(tstr, dstr);
 }
 
-/* ----------------------------------------------------------------------
- * register_match: Do a wildcard match, setting the wild data into the
- * global registers.
- */
-
+/** @brief Do a wildcard match, setting the wild data into the global registers */
 int register_match(char *tstr, char *dstr, char *args[], int nargs)
 {
 	size_t tsize, dsize;

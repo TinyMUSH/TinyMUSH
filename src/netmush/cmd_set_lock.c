@@ -40,11 +40,7 @@ static int lock_from_key(dbref player, int key)
 	return number;
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * do_lock: Set a lock on an object or attribute.
- */
-
+/** @brief Set a lock on an object or attribute */
 void do_lock(dbref player, dbref cause, int key, char *name, char *keytext)
 {
 	dbref thing, aowner;
@@ -150,11 +146,7 @@ void do_lock(dbref player, dbref cause, int key, char *name, char *keytext)
 	boolexp_free(okey);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * Remove a lock from an object of attribute.
- */
-
+/** @brief Remove a lock from an object of attribute */
 void do_unlock(dbref player, dbref cause, int key, char *name)
 {
 	dbref thing, aowner;

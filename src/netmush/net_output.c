@@ -76,7 +76,7 @@ void queue_file(DESC *d, char *text)
 	XFREE(text);
 }
 
-/* raw_notify_html() -- raw_notify() without the newline */
+/** @brief Raw_notify() without the newline */
 void raw_notify_html(dbref player, const char *format, ...)
 {
 	DESC *d;
@@ -119,10 +119,7 @@ void raw_notify_html(dbref player, const char *format, ...)
 	XFREE(msg);
 }
 
-/* ---------------------------------------------------------------------------
- * raw_notify: write a message to a player
- */
-
+/** @brief Write a message to a player */
 void raw_notify(dbref player, const char *format, ...)
 {
 	DESC *d;
@@ -182,10 +179,7 @@ void raw_notify_newline(dbref player)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * raw_broadcast: Send message to players who have indicated flags
- */
-
+/** @brief Send message to players who have indicated flags */
 void raw_broadcast(int inflags, char *template, ...)
 {
 	char *buff = XTEXT(LBUF_SIZE, "buff");
@@ -258,10 +252,7 @@ void raw_broadcast(int inflags, char *template, ...)
 	XFREE(buff);
 }
 
-/* ---------------------------------------------------------------------------
- * queue_write: Add text to the output queue for the indicated descriptor.
- */
-
+/** @brief Add text to the output queue for the indicated descriptor */
 void queue_write(DESC *d, const char *b, int n)
 {
 	if (n <= 0 || (d->flags & DS_CLOSED))
@@ -273,11 +264,10 @@ void queue_write(DESC *d, const char *b, int n)
 	d->handler->output(d, b, (size_t)n);
 }
 
-/* ---------------------------------------------------------------------------
- * queue_raw: Add data to the output queue, without going through the protocol
- * of the client. session_write() already limits the size of theirs.
+/**
+ * @brief Add data to the output queue, without going through the protocol of the client. session_write() already
+ * limits the size of theirs
  */
-
 void queue_raw(DESC *d, const char *b, int n)
 {
 	int left;
@@ -746,10 +736,7 @@ void freeqs(DESC *d)
 	login_forget(d);
 }
 
-/* ---------------------------------------------------------------------------
- * do_colormap: Remap ANSI colors in output.
- */
-
+/** @brief Remap ANSI colors in output */
 void do_colormap(dbref player, dbref cause, int key, char *fstr, char *tstr)
 {
 	DESC *d;

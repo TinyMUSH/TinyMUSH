@@ -127,12 +127,11 @@ static void encrypt_logindata(char *atrbuf, LDATA *info)
     XFREE(bp);
 }
 
-/* ---------------------------------------------------------------------------
- * record_login: Record successful or failed login attempt.
- * If successful, report last successful login and number of failures since
- * last successful login.
+/**
+ * @brief Record successful or failed login attempt
+ *
+ * If successful, report last successful login and number of failures since last successful login.
  */
-
 void record_login(dbref player, int isgood, char *ldate, char *lhost, char *lusername)
 {
     LDATA login_info;
@@ -600,10 +599,7 @@ void log_in_player(dbref player, char *ip_addr)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * connect_player: Try to connect to an existing player.
- */
-
+/** @brief Try to connect to an existing player */
 dbref connect_player(char *name, char *password, char *host, char *username, char *ip_addr)
 {
     dbref player;
@@ -646,10 +642,7 @@ dbref connect_player(char *name, char *password, char *host, char *username, cha
     return player;
 }
 
-/* ---------------------------------------------------------------------------
- * create_player: Create a new player.
- */
-
+/** @brief Create a new player */
 dbref create_player(char *name, char *password, dbref creator, int isrobot, int isguest)
 {
     dbref player;
@@ -723,10 +716,7 @@ bool is_password(dbref player, char *password)
     return right;
 }
 
-/* ---------------------------------------------------------------------------
- * do_password: Change the password for a player
- */
-
+/** @brief Change the password for a player */
 void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpass)
 {
     if (!is_password(player, oldpass))

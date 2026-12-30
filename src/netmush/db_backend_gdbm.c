@@ -202,7 +202,11 @@ static bool mushgdbm_close(void)
     return true;
 }
 
-/* Go on in a new file. The old one stays until the commit: nothing is lost if the new content cannot be loaded. */
+/**
+ * @brief Go on in a new file
+ *
+ * The old one stays until the commit: nothing is lost if the new content cannot be loaded.
+ */
 static int gdbm_clear(void)
 {
     if (!gdbm_db_initted || gdbm_replaced || !mushgdbm_close())

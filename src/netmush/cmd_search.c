@@ -21,7 +21,7 @@
 #include <ctype.h>
 #include <string.h>
 
-/* Helper to batch notifications: flush accumulated lines in outbuf */
+/** @brief Helper to batch notifications: flush accumulated lines in outbuf */
 static void flush_lines(dbref player, char *outbuf, char **bp)
 {
 	if (*bp > outbuf)
@@ -32,7 +32,11 @@ static void flush_lines(dbref player, char *outbuf, char **bp)
 	}
 }
 
-/* Add a complete line to outbuf. If there is no room for it, send what is there first. */
+/**
+ * @brief Add a complete line to outbuf
+ *
+ * If there is no room for it, send what is there first.
+ */
 static void add_line(dbref player, char *outbuf, char **bp, char *line)
 {
 	if (strlen(line) >= (size_t)(LBUF_SIZE - 1 - (*bp - outbuf)))
@@ -883,10 +887,7 @@ void do_search(dbref player, dbref cause, int key, char *arg)
 	olist_pop();
 }
 
-/*
- * Regular @find command
- */
-
+/** @brief Regular \@find command */
 void do_find(dbref player, dbref cause, int key, char *name)
 {
 	dbref i, low_bound, high_bound;

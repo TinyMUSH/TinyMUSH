@@ -121,11 +121,11 @@ static void promote_match(dbref what, int confidence)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * This function removes repeated spaces from the template to which object
- * names are being matched.  It also removes initial and terminal spaces.
+/**
+ * @brief This function removes repeated spaces from the template to which object names are being matched
+ *
+ * It also removes initial and terminal spaces.
  */
-
 static void munge_space_for_match(const char *name)
 {
     char *q;
@@ -208,8 +208,7 @@ void match_player(void)
     }
 }
 
-/* returns object dbref associated with named reference, else NOTHING */
-
+/** @brief Returns object dbref associated with named reference, else NOTHING */
 static dbref absolute_nref(char *str)
 {
     char *p, *q;
@@ -288,8 +287,7 @@ static dbref absolute_nref(char *str)
     return nref;
 }
 
-/* returns nnn if name = #nnn, else NOTHING */
-
+/** @brief Returns nnn if name = #nnn, else NOTHING */
 static dbref absolute_name(int need_pound)
 {
     dbref match;
@@ -813,8 +811,7 @@ dbref match_result(void)
     }
 }
 
-/* use this if you don't care about ambiguity */
-
+/** @brief Use this if you don't care about ambiguity */
 dbref last_match_result(void)
 {
     return md.match;

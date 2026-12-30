@@ -513,11 +513,7 @@ int parse_attrib_wild(dbref player, char *str, dbref *thing, int check_parents, 
 	return 1;
 }
 
-/*
- * ---------------------------------------------------------------------------
- * do_edit: Modify attributes.
- */
-
+/** @brief Modify attributes */
 void do_edit(dbref player, dbref cause, int key, char *it, char *args[], int nargs)
 {
 	dbref thing, aowner;
@@ -680,11 +676,7 @@ void do_wipe(dbref player, dbref cause, int key, char *it)
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * do_setvattr: Set a user-named (or possibly a predefined) attribute.
- */
-
+/** @brief Set a user-named (or possibly a predefined) attribute */
 void do_setvattr(dbref player, dbref cause, int key, char *arg1, char *arg2)
 {
 	char *s;

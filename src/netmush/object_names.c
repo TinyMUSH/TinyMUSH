@@ -246,10 +246,7 @@ int ok_password(const char *password, dbref player)
 	return 1;
 }
 
-/* ---------------------------------------------------------------------------
- * ok_exit_name: Make sure an exit name contains no blank components.
- */
-
+/** @brief Make sure an exit name contains no blank components */
 int ok_exit_name(const char *name)
 {
 	char *p, *lastp, *s;

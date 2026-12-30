@@ -29,7 +29,7 @@ void er_mark_disabled(dbref player)
  * do_floaters: Report floating rooms.
  */
 
-/* Iterative marking to avoid deep recursion on complex exit graphs */
+/** @brief Iterative marking to avoid deep recursion on complex exit graphs */
 static void mark_place(dbref start)
 {
 	if (!Good_obj(start))
@@ -160,11 +160,7 @@ void do_floaters(dbref player, dbref cause, int key, char *name)
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%d floating %s found.", total, (total == 1) ? "room" : "rooms");
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * do_markall: set or clear the mark bits of all objects in the db.
- */
-
+/** @brief Set or clear the mark bits of all objects in the db */
 void do_markall(dbref player, dbref cause, int key)
 {
 	int i;
@@ -196,11 +192,7 @@ void do_markall(dbref player, dbref cause, int key)
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * do_apply_marked: Perform a command for each marked obj in the db.
- */
-
+/** @brief Perform a command for each marked obj in the db */
 void do_apply_marked(dbref player, dbref cause, int key, char *command, char *cargs[], int ncargs)
 {
 	char *buff;

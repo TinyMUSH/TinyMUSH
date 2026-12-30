@@ -124,10 +124,7 @@ void do_switch(dbref player, dbref cause, int key, char *expr, char *args[], int
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * do_end: Stop processing an action list, based on a conditional.
- */
-
+/** @brief Stop processing an action list, based on a conditional */
 void do_end(dbref player, dbref cause, int key, char *condstr, char *cmdstr, char *args[], int nargs)
 {
 	int k = key & ENDCMD_ASSERT;
@@ -197,11 +194,11 @@ void do_retry(dbref player, dbref cause, int key, char *condition, char *argv[],
 	mushstate.retry_called = true;
 }
 
-/* ---------------------------------------------------------------------------
- * do_comment: Implement the @@ (comment) command. Very cpu-intensive :-)
- * do_eval is similar, except it gets passed on arg.
+/**
+ * @brief Implement the @@ (comment) command
+ *
+ * Very cpu-intensive :-) do_eval is similar, except it gets passed on arg.
  */
-
 void do_comment(dbref player, dbref cause, int key)
 {
 }
@@ -210,15 +207,14 @@ void do_eval(dbref player, dbref cause, int key, char *str)
 {
 }
 
-/* ---------------------------------------------------------------------------
- * do_include: Run included text. This is very similar to a @trigger/now,
- * except that we only need to be able to read the attr, not control the
- * object, and it uses the original stack by default. If we get passed args,
- * we replace the entirety of the included text, just like a @trigger/now.
- * Also, unlike a trigger, we remain the thing running the action, and we
- * do not deplete charges.
+/**
+ * @brief Run included text
+ *
+ * This is very similar to a \@trigger/now, except that we only need to be able to read the attr, not control the
+ * object, and it uses the original stack by default. If we get passed args, we replace the entirety of the included
+ * text, just like a \@trigger/now. Also, unlike a trigger, we remain the thing running the action, and we do not
+ * deplete charges.
  */
-
 void do_include(dbref player, dbref cause, int key, char *object, char *argv[], int nargs, char *cargs[], int ncargs)
 {
 	dbref thing, aowner;
@@ -287,11 +283,11 @@ void do_include(dbref player, dbref cause, int key, char *object, char *argv[], 
 	XFREE(act);
 }
 
-/*
- * Bind occurances of the universal var in ACTION to ARG, then run ACTION.
- * * Cmds run in low-prio Q after a 1 sec delay for the first one.
+/**
+ * @brief Bind occurances of the universal var in ACTION to ARG, then run ACTION
+ *
+ * Cmds run in low-prio Q after a 1 sec delay for the first one.
  */
-
 void bind_and_queue(dbref player, dbref cause, char *action, char *argstr, char *cargs[], int ncargs, int number, int now)
 {
 	char *command, *command2; /* allocated by replace_string */
@@ -320,14 +316,12 @@ void queue_notify(dbref player, dbref cause, char *cargs[], int ncargs)
 	XFREE(command);
 }
 
-/*
- * New @dolist.  i.e.:
- * * @dolist #12 #34 #45 #123 #34644=@emit [name(##)]
- * *
- * * New switches added 12/92, /space (default) delimits list using spaces,
- * * and /delimit allows specification of a delimiter.
+/**
+ * @brief New \@dolist. i.e.: \@dolist #12 #34 #45 #123 #34644=\@emit [name(##)]
+ *
+ * New switches added 12/92, /space (default) delimits list using spaces, and /delimit allows specification of a
+ * delimiter.
  */
-
 void do_dolist(dbref player, dbref cause, int key, char *list, char *command, char *cargs[], int ncargs)
 {
 	char *curr, *objstring, delimiter = ' ';

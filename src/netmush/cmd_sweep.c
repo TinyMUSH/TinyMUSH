@@ -21,8 +21,7 @@
 #include <ctype.h>
 #include <string.h>
 
-/* check the current location for bugs */
-
+/** @brief Check the current location for bugs */
 static void sweep_check(dbref player, dbref what, int key, int is_loc)
 {
 	dbref aowner = NOTHING, parent = NOTHING;

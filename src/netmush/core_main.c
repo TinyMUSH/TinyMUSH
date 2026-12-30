@@ -110,10 +110,7 @@ static pid_t isrunning(char *pidfile)
 	return 0;
 }
 
-/*
- * CHeck if a file exist
- */
-
+/** @brief CHeck if a file exist */
 static int fileexist(char *file)
 {
 	int fp;
@@ -239,11 +236,7 @@ static void handlestartupflatfiles(int flag)
 	XFREE(flat_bak);
 }
 
-/*
- * ----------------------------------------------------------------------
- * Hashtable resize.
- */
-
+/** @brief Hashtable resize */
 void do_hashresize(dbref player, dbref cause, int key)
 {
 	MODULE *mp;
@@ -302,11 +295,7 @@ void do_hashresize(dbref player, dbref cause, int key)
 	}
 }
 
-/*
- * ----------------------------------------------------------------------
- * Reporting of CPU information.
- */
-
+/** @brief Reporting of CPU information */
 static void report_timecheck(dbref player, int yes_screen, int yes_log, int yes_clear)
 {
 	int thing, obj_counted;
@@ -586,11 +575,7 @@ void do_shutdown(dbref player, dbref cause, int key, char *message)
 	return;
 }
 
-/*
- * ----------------------------------------------------------------------
- * Write message to logfile.
- */
-
+/** @brief Write message to logfile */
 void do_logwrite(dbref player, dbref cause, int key, char *msgtype, char *message)
 {
 	const char *mt;

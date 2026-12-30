@@ -20,10 +20,7 @@
 
 #include <stdbool.h>
 
-/* ---------------------------------------------------------------------------
- * do_redirect: Redirect PUPPET, TRACE, VERBOSE output to another player.
- */
-
+/** @brief Redirect PUPPET, TRACE, VERBOSE output to another player */
 void do_redirect(dbref player, dbref cause, int key, char *from_name, char *to_name)
 {
 	dbref from_ref, to_ref;

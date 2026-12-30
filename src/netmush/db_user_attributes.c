@@ -193,11 +193,11 @@ static void fixcase(char *name)
     return;
 }
 
-/*
- * Some goop for efficiently storing strings we expect to
- * keep forever. There is no freeing mechanism.
+/**
+ * @brief Some goop for efficiently storing strings we expect to keep forever
+ *
+ * There is no freeing mechanism.
  */
-
 static char *store_string(char *str)
 {
     int len;

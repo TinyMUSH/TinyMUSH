@@ -20,11 +20,7 @@
 
 #include <stdbool.h>
 
-/* ---------------------------------------------------------------------------
- * process_leave_loc: Generate messages and actions resulting from leaving
- * a place.
- */
-
+/** @brief Generate messages and actions resulting from leaving a place */
 static void process_leave_loc(dbref thing, dbref dest, dbref cause, int canhear, int hush)
 {
     dbref loc;
@@ -100,11 +96,7 @@ static void process_leave_loc(dbref thing, dbref dest, dbref cause, int canhear,
     }
 }
 
-/* ---------------------------------------------------------------------------
- * process_enter_loc: Generate messages and actions resulting from entering
- * a place.
- */
-
+/** @brief Generate messages and actions resulting from entering a place */
 static void process_enter_loc(dbref thing, dbref src, dbref cause, int canhear, int hush)
 {
     dbref loc;
@@ -159,11 +151,11 @@ static void process_enter_loc(dbref thing, dbref src, dbref cause, int canhear, 
     }
 }
 
-/* ---------------------------------------------------------------------------
- * move_object: Physically move an object from one place to another.
+/**
+ * @brief Physically move an object from one place to another
+ *
  * Does not generate any messages or actions.
  */
-
 void move_object(dbref thing, dbref dest)
 {
     dbref src;
@@ -229,8 +221,7 @@ void move_object(dbref thing, dbref dest)
  * process_sacrifice_dropto: Check for and process droptos.
  */
 
-/* send_dropto: Send an object through the dropto of a room */
-
+/** @brief Send an object through the dropto of a room */
 static void send_dropto(dbref thing, dbref player)
 {
     dbref dest, loc;
@@ -254,10 +245,7 @@ static void send_dropto(dbref thing, dbref player)
     divest_object(thing);
 }
 
-/* process_sticky_dropto: Call when an object leaves the room to see if
- * we should empty the room
- */
-
+/** @brief Call when an object leaves the room to see if we should empty the room */
 static void process_sticky_dropto(dbref loc, dbref player)
 {
     dbref dropto, thing, next;
@@ -320,8 +308,7 @@ static void process_sticky_dropto(dbref loc, dbref player)
     }
 }
 
-/* process_dropped_dropto: Check what to do when someone drops an object. */
-
+/** @brief Check what to do when someone drops an object */
 static void process_dropped_dropto(dbref thing, dbref player)
 {
     dbref loc, dropto;
@@ -355,11 +342,7 @@ static void process_dropped_dropto(dbref thing, dbref player)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * move_via_generic: Generic move routine, generates standard messages and
- * actions.
- */
-
+/** @brief Generic move routine, generates standard messages and actions */
 void move_via_generic(dbref thing, dbref dest, dbref cause, int hush)
 {
     dbref src;
@@ -383,10 +366,7 @@ void move_via_generic(dbref thing, dbref dest, dbref cause, int hush)
     process_enter_loc(thing, src, cause, canhear, hush);
 }
 
-/* ---------------------------------------------------------------------------
- * move_via_exit: Exit move routine, generic + exit messages + dropto check.
- */
-
+/** @brief Exit move routine, generic + exit messages + dropto check */
 static void move_via_exit(dbref thing, dbref dest, dbref cause, dbref exit, int hush)
 {
     dbref src;
@@ -434,11 +414,7 @@ static void move_via_exit(dbref thing, dbref dest, dbref cause, dbref exit, int 
     }
 }
 
-/* ---------------------------------------------------------------------------
- * move_via_teleport: Teleport move routine, generic + teleport messages +
- * divestiture + dropto check.
- */
-
+/** @brief Teleport move routine, generic + teleport messages + divestiture + dropto check */
 int move_via_teleport(dbref thing, dbref dest, dbref cause, int hush)
 {
     dbref src, curr;
@@ -519,10 +495,7 @@ int move_via_teleport(dbref thing, dbref dest, dbref cause, int hush)
     return 1;
 }
 
-/* ---------------------------------------------------------------------------
- * find_var_dest: Find a variable exit destination (DESTINATION attr).
- */
-
+/** @brief Find a variable exit destination (DESTINATION attr) */
 static dbref find_var_dest(dbref player, dbref exit)
 {
     char *buf, *ebuf, *ep, *str;
@@ -562,10 +535,7 @@ static dbref find_var_dest(dbref player, dbref exit)
     return dest_room;
 }
 
-/* ---------------------------------------------------------------------------
- * move_exit: Try to move a player through an exit.
- */
-
+/** @brief Try to move a player through an exit */
 void move_exit(dbref player, dbref exit, int divest, const char *failmsg, int hush)
 {
     dbref loc;
@@ -650,10 +620,7 @@ void move_exit(dbref player, dbref exit, int divest, const char *failmsg, int hu
     }
 }
 
-/* ---------------------------------------------------------------------------
- * do_move: Move from one place to another via exits or 'home'.
- */
-
+/** @brief Move from one place to another via exits or 'home' */
 void do_move(dbref player, dbref cause, int key, char *direction)
 {
     dbref exit, loc;
@@ -752,10 +719,7 @@ void do_move(dbref player, dbref cause, int key, char *direction)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * do_get: Get an object.
- */
-
+/** @brief Get an object */
 void do_get(dbref player, dbref cause, int key, char *what)
 {
     dbref thing, playerloc, thingloc;
@@ -905,10 +869,7 @@ void do_get(dbref player, dbref cause, int key, char *what)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * do_drop: Drop an object.
- */
-
+/** @brief Drop an object */
 void do_drop(dbref player, dbref cause, int key, char *name)
 {
     dbref loc, exitloc, thing;

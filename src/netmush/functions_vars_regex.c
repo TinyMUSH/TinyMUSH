@@ -181,12 +181,10 @@ void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref 
     pcre2_code_free(re);
 }
 
-/*
- * --------------------------------------------------------------------------
- * wildparse: Set the results of a wildcard match into named variables.
- * wildparse(<string>,<pattern>,<list of variable names>)
+/**
+ * @brief Set the results of a wildcard match into named variables. wildparse(\<string>,\<pattern>,\<list of variable
+ * names>)
  */
-
 void fun_wildparse(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int i, nqregs;
@@ -222,13 +220,11 @@ void fun_wildparse(char *buff, char **bufc, dbref player, dbref caller, dbref ca
     XFREE(qregs);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * perform_regparse: Slurp a string into up to ten named variables ($0 - $9).
- * REGPARSE, REGPARSEI. Unlike regmatch(), this returns no value.
- * regparse(string, pattern, named vars)
+/**
+ * @brief Slurp a string into up to ten named variables ($0 - $9). REGPARSE, REGPARSEI
+ *
+ * Unlike regmatch(), this returns no value. regparse(string, pattern, named vars)
  */
-
 void perform_regparse(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int i, nqregs;
@@ -291,12 +287,11 @@ void perform_regparse(char *buff, char **bufc, dbref player, dbref caller, dbref
     XFREE(matchbuf);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * perform_regrab: Like grab() and graball(), but with a regexp pattern.
+/**
+ * @brief Like grab() and graball(), but with a regexp pattern
+ *
  * REGRAB, REGRABI. Derived from PennMUSH.
  */
-
 void perform_regrab(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     Delim isep, osep;
@@ -394,23 +389,15 @@ void perform_regrab(char *buff, char **bufc, dbref player, dbref caller, dbref c
     pcre2_code_free(re);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * perform_regmatch: Return 0 or 1 depending on whether or not a regular
- * expression matches a string. If a third argument is specified, dump the
- * results of a regexp pattern match into a set of arbitrary r()-registers.
- * REGMATCH, REGMATCHI
+/**
+ * @brief Return 0 or 1 depending on whether or not a regular expression matches a string
  *
- * regmatch(string, pattern, list of registers) If the number of matches exceeds
- * the registers, those bits are tossed out. If -1 is specified as a register
- * number, the matching bit is tossed. Therefore, if the list is "-1 0 3 5",
- * the regexp $0 is tossed, and the regexp $1, $2, and $3 become r(0), r(3),
- * and r(5), respectively.
- *
- * PCRE modifications adapted from PennMUSH.
- *
+ * If a third argument is specified, dump the results of a regexp pattern match into a set of arbitrary r()-registers.
+ * REGMATCH, REGMATCHI regmatch(string, pattern, list of registers) If the number of matches exceeds the registers,
+ * those bits are tossed out. If -1 is specified as a register number, the matching bit is tossed. Therefore, if the
+ * list is "-1 0 3 5", the regexp $0 is tossed, and the regexp $1, $2, and $3 become r(0), r(3), and r(5),
+ * respectively. PCRE modifications adapted from PennMUSH.
  */
-
 void perform_regmatch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int case_option;
@@ -493,15 +480,13 @@ void perform_regmatch(char *buff, char **bufc, dbref player, dbref caller, dbref
     XFREE(qregs);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * fun_until: Much like while(), but operates on multiple lists ala mix().
- * until(eval_fn,cond_fn,list1,list2,compare_str,delim,output delim) The
- * delimiter terminators are MANDATORY. The termination condition is a REGEXP
- * match (thus allowing this to be also used as 'eval until a termination
+/**
+ * @brief Much like while(), but operates on multiple lists ala mix().
+ * until(eval_fn,cond_fn,list1,list2,compare_str,delim,output delim) The delimiter terminators are MANDATORY
+ *
+ * The termination condition is a REGEXP match (thus allowing this to be also used as 'eval until a termination
  * condition is NOT met').
  */
-
 void fun_until(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     Delim isep, osep;
@@ -744,13 +729,10 @@ void fun_until(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     }
 }
 
-/*
- * ---------------------------------------------------------------------------
- * perform_grep: grep (exact match), wildgrep (wildcard match), regrep
- * (regexp match), and case-insensitive versions. (There is no
- * case-insensitive wildgrep, since all wildcard matches are caseless.)
+/**
+ * @brief Grep (exact match), wildgrep (wildcard match), regrep (regexp match), and case-insensitive versions. (There
+ * is no case-insensitive wildgrep, since all wildcard matches are caseless.)
  */
-
 void perform_grep(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int grep_type, caseless;

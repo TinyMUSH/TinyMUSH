@@ -409,10 +409,7 @@ void do_alias(dbref player, dbref cause, int key, char *name, char *alias)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * do_reference: Manipulate nrefs.
- */
-
+/** @brief Manipulate nrefs */
 void do_reference(dbref player, dbref cause, int key, char *ref_name, char *obj_name)
 {
 	HASHENT *hptr;

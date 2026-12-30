@@ -230,10 +230,7 @@ dbref match_possessed(dbref player, dbref thing, char *target, dbref dflt, int c
 	return match_possessed_in(player, thing, target, dflt, check_enter, &tries);
 }
 
-/* ---------------------------------------------------------------------------
- * parse_range: break up <what>,<low>,<high> syntax
- */
-
+/** @brief Break up \<what>,\<low>,\<high> syntax */
 void parse_range(char **name, dbref *low_bound, dbref *high_bound)
 {
 	char *buff1, *buff2;
@@ -434,11 +431,10 @@ int get_obj_and_lock(dbref player, char *what, dbref *it, ATTR **attr, char *err
 	return 1;
 }
 
-/* ---------------------------------------------------------------------------
- * where_is: Returns place where obj is linked into a list.
- * ie. location for players/things, source for exits, NOTHING for rooms.
+/**
+ * @brief Returns place where obj is linked into a list. ie. location for players/things, source for exits, NOTHING for
+ * rooms
  */
-
 dbref where_is(dbref what)
 {
 	dbref loc;
@@ -468,11 +464,11 @@ dbref where_is(dbref what)
 	return loc;
 }
 
-/* ---------------------------------------------------------------------------
- * where_room: Return room containing player, or NOTHING if no room or
- * recursion exceeded.  If player is a room, returns itself.
+/**
+ * @brief Return room containing player, or NOTHING if no room or recursion exceeded
+ *
+ * If player is a room, returns itself.
  */
-
 dbref where_room(dbref what)
 {
 	int count;
@@ -561,11 +557,7 @@ int locatable(dbref player, dbref it, dbref cause)
 	return 0;
 }
 
-/* ---------------------------------------------------------------------------
- * nearby: Check if thing is nearby player (in inventory, in same room, or
- * IS the room.
- */
-
+/** @brief Check if thing is nearby player (in inventory, in same room, or IS the room */
 int nearby(dbref player, dbref thing)
 {
 	int thing_loc, player_loc;

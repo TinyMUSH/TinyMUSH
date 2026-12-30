@@ -266,11 +266,7 @@ void fun_right(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * fun_repeat: repeats a string
- */
-
+/** @brief Repeats a string */
 void fun_repeat(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	int times, len, i, maxtimes;

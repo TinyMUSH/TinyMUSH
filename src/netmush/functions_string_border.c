@@ -356,13 +356,11 @@ static void write_lines(char *text, const LINES *lines, char *buff, char **bufc)
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * perform_border: Turn a string of words into a bordered paragraph: BORDER,
- * CBORDER, RBORDER border(<words>,<width without margins>[,<L margin
- * fill>[,<R margin fill>]])
+/**
+ * @brief Turn a string of words into a bordered paragraph
+ *
+ * BORDER, CBORDER, RBORDER border(\<words>,\<width without margins>[,\<L margin fill>[,\<R margin fill>]])
  */
-
 void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	LINES lines = {0};

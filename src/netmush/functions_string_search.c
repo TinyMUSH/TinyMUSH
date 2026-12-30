@@ -299,11 +299,7 @@ cleanup_before:
 		XFREE(needle_text);
 	}
 }
-/*
- * ---------------------------------------------------------------------------
- * fun_pos: Find a word in a string
- */
-
+/** @brief Find a word in a string */
 void fun_pos(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *needle = ansi_strip_ansi(fargs[0]), *text = ansi_strip_ansi(fargs[1]);
@@ -326,13 +322,10 @@ void fun_pos(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 	XFREE(text);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * fun_lpos: Find all occurrences of a character in a string, and return a
- * space-separated list of the positions, starting at 0. i.e.,
- * lpos(a-bc-def-g,-) ==> 1 4 8
+/**
+ * @brief Find all occurrences of a character in a string, and return a space-separated list of the positions, starting
+ * at 0. i.e., lpos(a-bc-def-g,-) ==> 1 4 8
  */
-
 void fun_lpos(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *s, *bb_p, *buf, *wanted;
@@ -377,12 +370,7 @@ void fun_lpos(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 	XFREE(buf);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * diffpos: Return the position of the first character where s1 and s2 are
- * different.
- */
-
+/** @brief Return the position of the first character where s1 and s2 are different */
 void fun_diffpos(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	int i;
@@ -419,12 +407,7 @@ void fun_diffpos(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	XSAFELTOS(buff, bufc, -1, LBUF_SIZE);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * Take a character position and return which word that char is in.
- * wordpos(<string>, <charpos>)
- */
-
+/** @brief Take a character position and return which word that char is in. wordpos(\<string>, \<charpos>) */
 void fun_wordpos(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	int charpos, i;
@@ -470,12 +453,10 @@ void fun_wordpos(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	return;
 }
 
-/*
- * ---------------------------------------------------------------------------
- * Take a character position and return what color that character would be.
- * ansipos(<string>, <charpos>[, <type>])
+/**
+ * @brief Take a character position and return what color that character would be. ansipos(\<string>, \<charpos>[,
+ * \<type>])
  */
-
 void fun_ansipos(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	ColorSequence sequences;

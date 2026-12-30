@@ -614,11 +614,7 @@ static void reverse_bytes(char *text, ColorState *states, int start, int end)
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * fun_reverse: reverse a string
- */
-
+/** @brief Reverse a string */
 void fun_reverse(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	ColorState *states = NULL;
@@ -645,11 +641,7 @@ void fun_reverse(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	XFREE(stripped);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * fun_mid: mid(foobar,2,3) returns oba
- */
-
+/** @brief Mid(foobar,2,3) returns oba */
 void fun_mid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	ColorState *states = NULL;
@@ -694,13 +686,12 @@ cleanup_mid:
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * fun_translate: Takes a string and a second argument. If the second
- * argument is 0 or s, control characters are converted to spaces. If it's 1
- * or p, they're converted to percent substitutions.
+/**
+ * @brief Takes a string and a second argument
+ *
+ * If the second argument is 0 or s, control characters are converted to spaces. If it's 1 or p, they're converted to
+ * percent substitutions.
  */
-
 void fun_translate(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 

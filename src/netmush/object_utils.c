@@ -102,10 +102,7 @@ dbref clone_home(dbref player, dbref thing)
 	return new_home(player);
 }
 
-/* ---------------------------------------------------------------------------
- * update_newobjs: Update a player's most-recently-created objects.
- */
-
+/** @brief Update a player's most-recently-created objects */
 void update_newobjs(dbref player, dbref obj_num, int obj_type)
 {
 	int i, aowner, aflags, alen;
@@ -183,10 +180,7 @@ dbref remove_first(dbref head, dbref thing)
 	return head;
 }
 
-/* ---------------------------------------------------------------------------
- * reverse_list: Reverse the order of members in a list.
- */
-
+/** @brief Reverse the order of members in a list */
 dbref reverse_list(dbref list)
 {
 	dbref newlist, rest;
@@ -209,10 +203,7 @@ dbref reverse_list(dbref list)
 	return newlist;
 }
 
-/* ---------------------------------------------------------------------------
- * member - indicate if thing is in list
- */
-
+/** @brief Indicate if thing is in list */
 int member(dbref thing, dbref list)
 {
 	int count = 0;

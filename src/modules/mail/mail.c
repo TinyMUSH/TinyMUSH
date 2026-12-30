@@ -157,11 +157,11 @@ struct malias **malias;
 
 static const char mail_missing[] = "MAIL: This mail message does not exist in the database. Please alert your admin.";
 
-/*
- * mail_name - name of a player found in a message or an alias. The player may
- * not exist anymore: the mail file and the database are separate files.
+/**
+ * @brief Name of a player found in a message or an alias
+ *
+ * The player may not exist anymore: the mail file and the database are separate files.
  */
-
 static char *mail_name(dbref who)
 {
     return Good_dbref(who) ? Name(who) : (char *)"*UNKNOWN*";
@@ -176,11 +176,10 @@ static bool mail_connected(dbref who, dbref viewer)
  * Handling functions for the database of mail messages.
  */
 
-/*
- * mail_db_grow - We keep a database of mail text, so if we send a message to
- * more than one player, we won't have to duplicate the text.
+/**
+ * @brief We keep a database of mail text, so if we send a message to more than one player, we won't have to duplicate
+ * the text
  */
-
 static void mail_db_grow(int newtop)
 {
     int newsize, i;
@@ -241,11 +240,7 @@ static void mail_db_grow(int newtop)
     mod_mail_config.mail_db_size = newsize;
 }
 
-/*
- * make_mail_freelist - move the freelist to the first empty slot in the mail
- * * database.
- */
-
+/** @brief Move the freelist to the first empty slot in the mail database */
 static void make_mail_freelist(void)
 {
     int i;
@@ -263,11 +258,7 @@ static void make_mail_freelist(void)
     mod_mail_config.mail_freelist = i;
 }
 
-/*
- * add_mail_message - adds a new text message to the mail database, and returns
- * * a unique number for that message.
- */
-
+/** @brief Adds a new text message to the mail database, and returns a unique number for that message */
 static int add_mail_message(dbref player, char *message)
 {
     int number;
@@ -306,10 +297,7 @@ static int add_mail_message(dbref player, char *message)
     return number;
 }
 
-/*
- * add_mail_message_nosig - used for reading in old style messages from disk
- */
-
+/** @brief Used for reading in old style messages from disk */
 static int add_mail_message_nosig(char *message)
 {
     int number;
@@ -326,31 +314,20 @@ static int add_mail_message_nosig(char *message)
     return number;
 }
 
-/*
- * new_mail_message - used for reading messages in from disk which already have
- * * a number assigned to them.
- */
-
+/** @brief Used for reading messages in from disk which already have a number assigned to them */
 static void new_mail_message(char *message, int number)
 {
     mod_mail_config.mail_list[number].message = XSTRDUP(message, "mod_mail_config.mail_list[number].message");
     remove_link_codes(mod_mail_config.mail_list[number].message);
 }
 
-/*
- * add_count - increments the reference count for any particular message
- */
-
+/** @brief Increments the reference count for any particular message */
 static void add_count(int number)
 {
     mod_mail_config.mail_list[number].count++;
 }
 
-/*
- * delete_mail_message - decrements the reference count for a message, and
- * * deletes the message if the counter reaches 0.
- */
-
+/** @brief Decrements the reference count for a message, and deletes the message if the counter reaches 0 */
 static void delete_mail_message(int number)
 {
     mod_mail_config.mail_list[number].count--;
@@ -363,11 +340,11 @@ static void delete_mail_message(int number)
     }
 }
 
-/*
- * get_mail_message - returns the text for a particular number. This text
- * should NOT be modified.
+/**
+ * @brief Returns the text for a particular number
+ *
+ * This text should NOT be modified.
  */
-
 char *get_mail_message(int number)
 {
     if (number < 0 || number >= mod_mail_config.mail_db_top || mod_mail_config.mail_list[number].message == NULL)
@@ -378,10 +355,11 @@ char *get_mail_message(int number)
     return mod_mail_config.mail_list[number].message;
 }
 
-/*
- * free_mail - frees a message which is not in a list. Softcode can do it in the middle of a command that uses it
+/**
+ * @brief Frees a message which is not in a list
+ *
+ * Softcode can do it in the middle of a command that uses it
  */
-
 static void free_mail(struct mail *mp)
 {
     XFREE_LATER(mp->subject);
@@ -392,12 +370,11 @@ static void free_mail(struct mail *mp)
     XFREE_LATER(mp);
 }
 
-/*
- * remove_mail - removes a message from the mailbox of its recipient. The
- * recipient must not keep an empty entry in the hash table: new messages could
- * not be added anymore.
+/**
+ * @brief Removes a message from the mailbox of its recipient
+ *
+ * The recipient must not keep an empty entry in the hash table: new messages could not be added anymore.
  */
-
 static void remove_mail(struct mail *mp)
 {
     /* Already done, by the softcode that a command evaluated */
@@ -443,9 +420,7 @@ static void remove_mail(struct mail *mp)
  * do_mail_change_folder - change current folder
  *-------------------------------------------------------------------------*/
 
-/*
- * Change or rename a folder
- */
+/** @brief Change or rename a folder */
 void do_mail_change_folder(dbref player, char *fld, char *newname)
 {
     int pfld;
@@ -530,10 +505,7 @@ void do_mail_unclear(dbref player, char *msglist)
     do_mail_flags(player, msglist, M_CLEARED, 1);
 }
 
-/*
- * adjust the flags of a set of messages
- */
-
+/** @brief Adjust the flags of a set of messages */
 static void do_mail_flags(dbref player, char *msglist, mail_flag flag, int negate)
 {
     struct mail *mp;
@@ -602,10 +574,7 @@ static void do_mail_flags(dbref player, char *msglist, mail_flag flag, int negat
     }
 }
 
-/*
- * Change a message's folder
- */
-
+/** @brief Change a message's folder */
 void do_mail_file(dbref player, char *msglist, char *folder)
 {
     struct mail *mp;
@@ -654,10 +623,7 @@ void do_mail_file(dbref player, char *msglist, char *folder)
     }
 }
 
-/*
- * print a mail message(s)
- */
-
+/** @brief Print a mail message(s) */
 void do_mail_read(dbref player, char *msglist)
 {
     struct mail *mp;
@@ -1270,11 +1236,7 @@ struct mail *mail_fetch(dbref player, int num)
     return NULL;
 }
 
-/*
- * returns count of read, unread, & cleared messages as rcount, ucount,
- * * ccount
- */
-
+/** @brief Returns count of read, unread, & cleared messages as rcount, ucount, ccount */
 void count_mail(dbref player, int folder, int *rcount, int *ucount, int *ccount)
 {
     struct mail *mp;
@@ -1699,10 +1661,7 @@ void do_mail_stats(dbref player, char *name, int full)
     return;
 }
 
-/*-------------------------------------------------------------------------*
- *   Main mail routine for @mail w/o a switch
- *-------------------------------------------------------------------------*/
-
+/** @brief Main mail routine for \@mail w/o a switch */
 void do_mail_stub(dbref player, char *arg1, char *arg2)
 {
     if (Typeof(player) != TYPE_PLAYER)
@@ -2225,11 +2184,10 @@ void mod_mail_load_database(FILE *fp)
     }
 }
 
-/*
- * next_folder - reads one "number:NAME:number" word of the list of folders, and
- * returns what follows it, or NULL at the end of the list.
+/**
+ * @brief Reads one "number:NAME:number" word of the list of folders, and returns what follows it, or NULL at the end
+ * of the list
  */
-
 static char *next_folder(char *list, char **word, int *len, int *number, char **name, int *namelen)
 {
     char *end;
@@ -3019,11 +2977,7 @@ struct malias *get_malias(dbref player, char *alias)
     return NULL;
 }
 
-/*
- * ok_malias_name - an alias is one word: the lists of recipients are separated
- * by spaces, and the mail file has one name by line.
- */
-
+/** @brief An alias is one word: the lists of recipients are separated by spaces, and the mail file has one name by line */
 static bool ok_malias_name(const char *name)
 {
     const char *p;
@@ -3039,10 +2993,7 @@ static bool ok_malias_name(const char *name)
     return p != name;
 }
 
-/*
- * malias_grow - makes room for one more alias
- */
-
+/** @brief Makes room for one more alias */
 static void malias_grow(void)
 {
     struct malias **nm;
@@ -3264,10 +3215,7 @@ void do_malias_list_all(dbref player)
     notify(player, "*****  End of Mail Aliases *****");
 }
 
-/*
- * malias_line - reads one whole line, without its end
- */
-
+/** @brief Reads one whole line, without its end */
 static bool malias_line(FILE *fp, char *buffer)
 {
     char *end;

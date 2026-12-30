@@ -650,11 +650,7 @@ void dispatch(void)
     mushstate.debug_cmd = cmdsave;
 }
 
-/*
- * ---------------------------------------------------------------------------
- * do_timewarp: Adjust various internal timers.
- */
-
+/** @brief Adjust various internal timers */
 void do_timewarp(dbref player, dbref cause, int key, char *arg)
 {
     int secs;

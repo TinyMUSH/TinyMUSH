@@ -761,10 +761,7 @@ void do_doing(dbref player, dbref cause, int key, char *arg)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * make_ulist: Make a list of connected user numbers for the LWHO function.
- */
-
+/** @brief Make a list of connected user numbers for the LWHO function */
 void make_ulist(dbref player, char *buff, char **bufc)
 {
 	char *cp;
@@ -789,10 +786,7 @@ void make_ulist(dbref player, char *buff, char **bufc)
 		}
 }
 
-/* ---------------------------------------------------------------------------
- * make_portlist: Make a list of ports for PORTS().
- */
-
+/** @brief Make a list of ports for PORTS() */
 void make_portlist(dbref player, dbref target, char *buff, char **bufc)
 {
 	DESC *d, *dnext;
@@ -819,11 +813,11 @@ void make_portlist(dbref player, dbref target, char *buff, char **bufc)
 	XFREE(s);
 }
 
-/* ---------------------------------------------------------------------------
- * make_sessioninfo: Return information about a port, for SESSION().
+/**
+ * @brief Return information about a port, for SESSION()
+ *
  * List of numbers: command_count input_tot output_tot
  */
-
 void make_sessioninfo(dbref player, dbref target, int port_num, char *buff, char **bufc)
 {
 	DESC *d, *dnext;
@@ -857,10 +851,7 @@ void make_sessioninfo(dbref player, dbref target, int port_num, char *buff, char
 	XFREE(s);
 }
 
-/* ---------------------------------------------------------------------------
- * get_doing: Return the DOING string of a player.
- */
-
+/** @brief Return the DOING string of a player */
 char *get_doing(dbref target, int port_num)
 {
 	DESC *d;

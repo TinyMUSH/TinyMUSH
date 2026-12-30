@@ -1117,10 +1117,7 @@ static void check_contents_chains(void)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * do_dbck: Perform a database consistency check and clean up damage.
- */
-
+/** @brief Perform a database consistency check and clean up damage */
 void do_dbck(dbref player, dbref cause, int key)
 {
 	check_type = key;

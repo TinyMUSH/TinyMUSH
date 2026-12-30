@@ -24,10 +24,7 @@
  * * olist_push, olist_pop, olist_add, olist_first, olist_next
  */
 
-/*
- * olist_push: Create a new object list at the top of the object list stack
- */
-
+/** @brief Create a new object list at the top of the object list stack */
 void olist_push(void)
 {
 	OLSTK *ol;
@@ -41,10 +38,7 @@ void olist_push(void)
 	ol->citm = 0;
 }
 
-/*
- * olist_pop: Pop one entire list off the object list stack
- */
-
+/** @brief Pop one entire list off the object list stack */
 void olist_pop(void)
 {
 	OLSTK *ol;
@@ -61,10 +55,7 @@ void olist_pop(void)
 	mushstate.olist = ol;
 }
 
-/*
- * olist_add: Add an entry to the object list
- */
-
+/** @brief Add an entry to the object list */
 void olist_add(dbref item)
 {
 	OBLOCK *op;
@@ -92,10 +83,7 @@ void olist_add(dbref item)
 	op->data[mushstate.olist->count++] = item;
 }
 
-/*
- * olist_first: Return the first entry in the object list
- */
-
+/** @brief Return the first entry in the object list */
 dbref olist_first(void)
 {
 	if (!mushstate.olist->head)

@@ -119,7 +119,7 @@ static void lmdb_setsync(int flag)
     }
 }
 
-/* Grow the LMDB mapsize to accommodate additional writes */
+/** @brief Grow the LMDB mapsize to accommodate additional writes */
 static int lmdb_grow_mapsize(size_t minimum)
 {
     MDB_envinfo info;
@@ -179,7 +179,7 @@ static int lmdb_grow_mapsize(size_t minimum)
     return 0;
 }
 
-/* Commit the shared transaction, if there is one */
+/** @brief Commit the shared transaction, if there is one */
 static int lmdb_commit_batch(void)
 {
     MDB_txn *txn = lmdb_batch;
@@ -220,15 +220,17 @@ static int lmdb_commit(void)
     return rc;
 }
 
-/* The shared transaction is big enough to commit it before the end of db_commit_interval */
+/** @brief The shared transaction is big enough to commit it before the end of db_commit_interval */
 static bool lmdb_is_full(void)
 {
     return lmdb_batch_size >= LMDB_BATCH_FULL;
 }
 
-/*
- * Get the shared transaction, ready for a write of this size. A transaction that fills the map
- * is lost as a whole, so the map must grow before that. It can only grow between transactions.
+/**
+ * @brief Get the shared transaction, ready for a write of this size
+ *
+ * A transaction that fills the map is lost as a whole, so the map must grow before that. It can only grow between
+ * transactions.
  */
 static MDB_txn *lmdb_write_begin(size_t size)
 {
@@ -263,7 +265,7 @@ static MDB_txn *lmdb_write_begin(size_t size)
     return lmdb_batch;
 }
 
-/* End a write: commit it now if writes are not grouped */
+/** @brief End a write: commit it now if writes are not grouped */
 static int lmdb_write_end(int rc, const char *what)
 {
     if (rc != 0 && rc != MDB_NOTFOUND)
@@ -651,7 +653,7 @@ static int lmdb_del(UDB_DATA gamekey, unsigned int type)
     return rc;
 }
 
-/* In the same transaction as the next writes: if the server stops before they are committed, nothing is lost */
+/** @brief In the same transaction as the next writes: if the server stops before they are committed, nothing is lost */
 static int lmdb_clear(void)
 {
     MDB_txn *txn = NULL;

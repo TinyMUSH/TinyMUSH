@@ -123,8 +123,7 @@ static UDB_OBJECT *unroll_obj(const char *data, int size)
     return o;
 }
 
-/* Rollup an object structure into a single buffer for a write to disk. */
-
+/** @brief Rollup an object structure into a single buffer for a write to disk */
 static char *rollup_obj(UDB_OBJECT *o)
 {
     int i;
@@ -199,8 +198,7 @@ static char *rollup_obj(UDB_OBJECT *o)
     return data;
 }
 
-/* Return the size, on disk, the thing is going to take up.*/
-
+/** @brief Return the size, on disk, the thing is going to take up */
 int obj_siz(UDB_OBJECT *o)
 {
     int i;
@@ -215,8 +213,7 @@ int obj_siz(UDB_OBJECT *o)
     return (siz);
 }
 
-/* Routines to manipulate attributes within the object structure */
-
+/** @brief Routines to manipulate attributes within the object structure */
 static int find_attrib_slot(int anam, UDB_OBJECT *obj, int *insertion_point)
 {
     if (!obj || obj->at_count <= 0 || !obj->atrs)
@@ -355,8 +352,7 @@ static void obj_del_attrib(int anam, UDB_OBJECT *obj)
  * the object which is being read or written to changes, we have to
  * dump the current object, and bring in the new one. */
 
-/* read_obj: read the attributes of an object, which can have none */
-
+/** @brief Read the attributes of an object, which can have none */
 static UDB_OBJECT *read_obj(unsigned int obj)
 {
     UDB_DATA key, data;
@@ -389,8 +385,7 @@ static UDB_OBJECT *read_obj(unsigned int obj)
     return object;
 }
 
-/* get_free_objpipe: return an object pipeline */
-
+/** @brief Return an object pipeline */
 static UDB_OBJECT *get_free_objpipe(unsigned int obj)
 {
     UDB_DATA key, data;
@@ -521,7 +516,7 @@ void attrib_sync(void)
     }
 }
 
-/* The last writes were lost: write again the objects that are still in memory */
+/** @brief The last writes were lost: write again the objects that are still in memory */
 void attrib_set_dirty(void)
 {
     for (int i = 0; i < NUM_OBJPIPES; i++)

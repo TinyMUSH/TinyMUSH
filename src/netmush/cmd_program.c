@@ -26,12 +26,12 @@
 #include <unistd.h>
 #include <dlfcn.h>
 
-/* @program 'glues' a user's input to a command. Once executed, the first
- * string input from any of the doer's logged in descriptors will be
- * substituted in <command> as %0. Commands already queued by the doer
- * will be processed normally.
+/**
+ * @brief \@program 'glues' a user's input to a command
+ *
+ * Once executed, the first string input from any of the doer's logged in descriptors will be substituted in \<command>
+ * as %0. Commands already queued by the doer will be processed normally.
  */
-
 void handle_prog(DESC *d, char *message)
 {
 	DESC *all;

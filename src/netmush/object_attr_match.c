@@ -42,12 +42,11 @@ uint32_t regex_options(const char *pattern, const char *text)
 	return PCRE2_UTF | PCRE2_UCP | PCRE2_MATCH_INVALID_UTF | PCRE2_NEVER_BACKSLASH_C;
 }
 
-/*
- * ----------------------------------------------------------------------
- * regexp_match: Load a regular expression match and insert it into
- * registers. PCRE modifications adapted from PennMUSH.
+/**
+ * @brief Load a regular expression match and insert it into registers
+ *
+ * PCRE modifications adapted from PennMUSH.
  */
-
 int regexp_match(char *pattern, char *str, int case_opt, char *args[], int nargs)
 {
 	int i;
@@ -418,8 +417,7 @@ bool atr_match_hook(dbref thing, dbref player, char *text, const MATCHHOOK *hook
 	return atr_match_with(thing, player, AMATCH_CMD, text, text, 1, hook) > 0;
 }
 
-/* match a list of things, using the no_command flag */
-
+/** @brief Match a list of things, using the no_command flag */
 int list_check(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parent, int *stop_status)
 {
 	int match;

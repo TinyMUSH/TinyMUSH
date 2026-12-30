@@ -272,11 +272,7 @@ void do_teleport(dbref player, dbref cause, int key, char *arg1, char *arg2)
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * do_force_prefixed: Interlude to do_force for the # command
- */
-
+/** @brief Interlude to do_force for the # command */
 void do_force_prefixed(dbref player, dbref cause, int key, char *command, char *args[], int nargs)
 {
 	char *cp;
@@ -295,11 +291,7 @@ void do_force_prefixed(dbref player, dbref cause, int key, char *command, char *
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * do_force: Force an object to do something.
- */
-
+/** @brief Force an object to do something */
 void do_force(dbref player, dbref cause, int key, char *what, char *command, char *args[], int nargs)
 {
 	dbref victim;
@@ -321,11 +313,7 @@ void do_force(dbref player, dbref cause, int key, char *what, char *command, cha
 		cque_wait_que(victim, player, 0, NOTHING, 0, command, args, nargs, mushstate.rdata);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * do_toad: Turn a player into an object.
- */
-
+/** @brief Turn a player into an object */
 void do_toad(dbref player, dbref cause, int key, char *toad, char *newowner)
 {
 	dbref victim, recipient, loc, aowner;
@@ -635,11 +623,7 @@ void do_boot(dbref player, dbref cause, int key, char *name)
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
-  do_poor: Reduce the wealth of anyone over a specified amount.
- */
-
+/** @brief Reduce the wealth of anyone over a specified amount */
 void do_poor(dbref player, dbref cause, int key, char *arg1)
 {
 	dbref a;
@@ -680,11 +664,7 @@ void do_poor(dbref player, dbref cause, int key, char *arg1)
 	/* Note: Function is silent by design (wizard bulk operation) */
 }
 
-/*
- * ---------------------------------------------------------------------------
- * do_cut: Chop off a contents or exits chain after the named item.
- */
-
+/** @brief Chop off a contents or exits chain after the named item */
 void do_cut(dbref player, dbref cause, int key, char *thing)
 {
 	dbref object;
@@ -707,10 +687,7 @@ void do_cut(dbref player, dbref cause, int key, char *thing)
 	}
 }
 
-/* --------------------------------------------------------------------------
- * do_motd: Wizard-settable message of the day (displayed on connect)
- */
-
+/** @brief Wizard-settable message of the day (displayed on connect) */
 void do_motd(dbref player, dbref cause, int key, char *message)
 {
 	int is_brief;
@@ -907,10 +884,7 @@ void do_motd(dbref player, dbref cause, int key, char *message)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * do_global: enable or disable global control flags
- */
-
+/** @brief Enable or disable global control flags */
 void do_global(dbref player, dbref cause, int key, char *flag)
 {
 	int flagvalue;
@@ -960,10 +934,7 @@ void do_global(dbref player, dbref cause, int key, char *flag)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * do_restart: Restarts the game.
- */
-
+/** @brief Restarts the game */
 void do_restart(dbref player, dbref cause, int key)
 {
 	MODULE *mp = NULL;

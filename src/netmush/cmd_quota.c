@@ -26,10 +26,11 @@ static const char *MSG_INVALID_QUOTA = "Invalid quota value (must be a number)."
 static const char *MSG_QUOTA_OUT_OF_RANGE = "Quota value out of range.";
 static const char *MSG_ILLEGAL_QUOTA = "Illegal quota value.";
 
-/* ---------------------------------------------------------------------------
- * load_quota: Load a quota into an array. Expects A_QUOTA or A_RQUOTA.
+/**
+ * @brief Load a quota into an array
+ *
+ * Expects A_QUOTA or A_RQUOTA.
  */
-
 void load_quota(int q_list[], dbref player, int qtype)
 {
 	int i, aowner, aflags, alen;
@@ -75,9 +76,7 @@ void load_quota(int q_list[], dbref player, int qtype)
 	XFREE(quota_str);
 }
 
-/* ---------------------------------------------------------------------------
- * save_quota: turns a quota array into an attribute.
- */
+/** @brief Turns a quota array into an attribute */
 void save_quota(int q_list[], dbref player, int qtype)
 {
 	/* Validate player to prevent database corruption */

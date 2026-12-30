@@ -371,11 +371,11 @@ static size_t htab_size(const HASHTAB *htab, size_t (*data_size)(const void *dat
 	return size;
 }
 
-/*
- * Size of the data of an entry, for htab_size(). A name that is also the key
- * of the entry is not counted again.
+/**
+ * @brief Size of the data of an entry, for htab_size()
+ *
+ * A name that is also the key of the entry is not counted again.
  */
-
 static size_t command_size(const void *data)
 {
 	const CMDENT *cmd = data;

@@ -74,11 +74,7 @@ dbref match_affected(dbref player, const char *name)
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * do_unlink: Unlink an exit from its destination or remove a dropto.
- */
-
+/** @brief Unlink an exit from its destination or remove a dropto */
 void do_unlink(dbref player, dbref cause, int key, char *name)
 {
 	dbref exit;
@@ -131,11 +127,7 @@ void do_unlink(dbref player, dbref cause, int key, char *name)
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * do_set: Set flags or attributes on objects, or flags on attributes.
- */
-
+/** @brief Set flags or attributes on objects, or flags on attributes */
 void do_set(dbref player, dbref cause, int key, char *name, char *flag)
 {
 	dbref thing, thing2, aowner;

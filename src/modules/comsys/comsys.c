@@ -2592,7 +2592,11 @@ static void comsys_data_update(CHANNEL *chp, dbref obj)
     XFREE(key);
 }
 
-/* Read a lock, and the end of its line. Since version 3, a line with only '-' follows. */
+/**
+ * @brief Read a lock, and the end of its line
+ *
+ * Since version 3, a line with only '-' follows.
+ */
 static bool read_channel_lock(FILE *fp, BOOLEXP **lock, int com_ver)
 {
     bool good;
@@ -2605,9 +2609,11 @@ static bool read_channel_lock(FILE *fp, BOOLEXP **lock, int com_ver)
     return good;
 }
 
-/* Read the three locks of a channel. If one is damaged or missing, they may
- * all be shifted: none is kept, which gives no permission, and the file is
- * read up to the line '<' that ends the channel.
+/**
+ * @brief Read the three locks of a channel
+ *
+ * If one is damaged or missing, they may all be shifted: none is kept, which gives no permission, and the file is read
+ * up to the line '<' that ends the channel.
  */
 static bool read_channel_locks(FILE *fp, CHANNEL *chp, int com_ver)
 {
@@ -2645,7 +2651,11 @@ static bool read_channel_locks(FILE *fp, CHANNEL *chp, int com_ver)
     return false;
 }
 
-/* Read the messages that a channel keeps, up to the line '<' that ends it. Returns false if they are damaged. */
+/**
+ * @brief Read the messages that a channel keeps, up to the line '<' that ends it
+ *
+ * Returns false if they are damaged.
+ */
 static bool read_history(FILE *fp, CHANNEL *chp)
 {
     bool good = true;
@@ -2706,7 +2716,7 @@ static bool read_history(FILE *fp, CHANNEL *chp)
     return good;
 }
 
-/* Returns false if a part of the file is damaged */
+/** @brief Returns false if a part of the file is damaged */
 static bool read_comsys(FILE *fp, int com_ver)
 {
     bool damaged = false;
@@ -3060,9 +3070,11 @@ void mod_comsys_make_minimal(void)
     }
 }
 
-/* Reads the whole file, up to its last complete record. Each channel and each
- * alias ends with a line containing only '<'. What is missing at the end is
- * added, so that a truncated file gives everything that can be saved.
+/**
+ * @brief Reads the whole file, up to its last complete record
+ *
+ * Each channel and each alias ends with a line containing only '<'. What is missing at the end is added, so that a
+ * truncated file gives everything that can be saved.
  */
 static char *comsys_file_text(FILE *fp, bool *damaged)
 {

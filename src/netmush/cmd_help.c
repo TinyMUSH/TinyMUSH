@@ -788,10 +788,7 @@ static void help_write(dbref player, char *topic, HASHTAB *htab, int eval, const
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * help_helper: Write entry into a buffer for a function.
- */
-
+/** @brief Write entry into a buffer for a function */
 void help_helper(dbref player, int hf_num, int eval, char *topic, char *buff, char **bufc)
 {
 	char *tbuf = NULL;
@@ -1010,10 +1007,7 @@ void help_search(int hf_num, const char *pattern, const char *separator, char *b
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * do_help: display information from new-format news and help files
- */
-
+/** @brief Display information from new-format news and help files */
 void do_help(dbref player, dbref cause, int key, char *message)
 {
 	int hf_num = key & ~HELP_RAWHELP;

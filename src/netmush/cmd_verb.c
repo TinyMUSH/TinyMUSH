@@ -18,11 +18,7 @@
 #include "externs.h"
 #include "prototypes.h"
 
-/*
- * ---------------------------------------------------------------------------
- * * do_verb: Command interface to did_it.
- */
-
+/** @brief Command interface to did_it */
 void do_verb(dbref player, dbref cause, int key, char *victim_str, char *args[], int nargs)
 {
 	dbref actor, victim, aowner;

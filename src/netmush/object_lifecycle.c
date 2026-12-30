@@ -23,11 +23,7 @@
 #include <string.h>
 #include <unistd.h>
 
-/* ---------------------------------------------------------------------------
- * create_obj: Create an object of the indicated type IF the player can
- * afford it.
- */
-
+/** @brief Create an object of the indicated type IF the player can afford it */
 dbref create_obj(dbref player, int objtype, const char *name, int cost)
 {
 	return create_obj_from(player, objtype, name, cost, NOTHING);
@@ -423,11 +419,11 @@ dbref create_obj_from(dbref player, int objtype, const char *name, int cost, dbr
 	return obj;
 }
 
-/* ---------------------------------------------------------------------------
- * destroy_obj: Destroy an object.  Assumes it has already been removed from
- * all lists and has no contents or exits.
+/**
+ * @brief Destroy an object
+ *
+ * Assumes it has already been removed from all lists and has no contents or exits.
  */
-
 void destroy_obj(dbref player, dbref obj)
 {
 	dbref owner;
@@ -568,10 +564,7 @@ void destroy_obj(dbref player, dbref obj)
 	s_Zone(obj, NOTHING);
 }
 
-/* ---------------------------------------------------------------------------
- * do_freelist: Grab a garbage object, and move it to the top of the freelist.
- */
-
+/** @brief Grab a garbage object, and move it to the top of the freelist */
 void do_freelist(dbref player, dbref cause, int key, char *str)
 {
 	dbref i, thing;
@@ -646,10 +639,7 @@ void do_freelist(dbref player, dbref cause, int key, char *str)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * make_freelist: Build a freelist
- */
-
+/** @brief Build a freelist */
 void make_freelist(void)
 {
 	mushstate.freelist = NOTHING;
@@ -681,10 +671,7 @@ void make_freelist(void)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * divest_object: Get rid of KEY contents of object.
- */
-
+/** @brief Get rid of KEY contents of object */
 void divest_object(dbref thing)
 {
 	dbref curr, temp;
