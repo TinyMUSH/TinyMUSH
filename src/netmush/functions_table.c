@@ -558,11 +558,13 @@ FUN flist[] = {
     {"CORBOOL", handle_logic, 0, FN_VARARGS | FN_NO_EVAL | LOGIC_OR | LOGIC_BOOL, CA_PUBLIC, NULL},
     {"COS", handle_trig, 1, TRIG_CO, CA_PUBLIC, NULL},
     {"COSD", handle_trig, 1, TRIG_CO | TRIG_DEG, CA_PUBLIC, NULL},
+    {"CPAD", fun_center, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"CRC32", fun_crc32, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"CRC32OBJ", fun_crc32obj, 1, 0, CA_PUBLIC, NULL},
     {"CREATE", fun_create, 0, FN_VARARGS | FN_DBFX, CA_PUBLIC, NULL},
     {"CREATION", handle_timestamp, 1, TIMESTAMP_CRE, CA_PUBLIC, NULL},
     {"CTABLES", process_tables, 0, FN_VARARGS | JUST_CENTER, CA_PUBLIC, NULL},
+    {"CTIME", handle_object_time, 0, FN_VARARGS, CA_PUBLIC, NULL},
     /**
      * - D -
      */
@@ -605,6 +607,7 @@ FUN flist[] = {
     {"EXP", fun_exp, 1, 0, CA_PUBLIC, NULL},
     {"EXTRACT", fun_extract, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"EVAL", fun_eval, 0, FN_VARARGS | GET_EVAL | GET_XARGS, CA_PUBLIC, NULL},
+    {"EXPTIME", handle_duration, 1, 0, CA_PUBLIC, NULL},
     /**
      * - F -
      */
@@ -663,6 +666,7 @@ FUN flist[] = {
      */
     {"IBREAK", fun_ibreak, 1, 0, CA_PUBLIC, NULL},
     {"IDLE", handle_conninfo, 1, CONNINFO_IDLE, CA_PUBLIC, NULL},
+    {"IF", handle_ifelse, 0, IFELSE_BOOL | FN_VARARGS | FN_NO_EVAL, CA_PUBLIC, NULL},
     {"IFELSE", handle_ifelse, 0, IFELSE_BOOL | FN_VARARGS | FN_NO_EVAL, CA_PUBLIC, NULL},
     {"IFTRUE", handle_ifelse, 0, IFELSE_TOKEN | IFELSE_BOOL | FN_VARARGS | FN_NO_EVAL, CA_PUBLIC, NULL},
     {"IFFALSE", handle_ifelse, 0, IFELSE_FALSE | IFELSE_TOKEN | IFELSE_BOOL | FN_VARARGS | FN_NO_EVAL, CA_PUBLIC, NULL},
@@ -732,6 +736,7 @@ FUN flist[] = {
     {"LINSERT", fun_linsert, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"LINSTANCES", fun_linstances, 0, FN_VARFX, CA_PUBLIC, NULL},
     {"LINTER", handle_sets, 0, FN_VARARGS | SET_TYPE | SET_INTERSECT, CA_PUBLIC, NULL},
+    {"LISTQ", fun_lregs, 0, 0, CA_PUBLIC, NULL},
     {"LJUST", fun_ljust, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"LMATH", fun_lmath, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"LMAX", fun_lmax, 0, FN_VARARGS, CA_PUBLIC, NULL},
@@ -750,6 +755,8 @@ FUN flist[] = {
     {"LOOP", perform_loop, 0, FN_VARARGS | FN_NO_EVAL | FN_OUTFX | LOOP_NOTIFY, CA_PUBLIC, NULL},
     {"LOR", handle_logic, 0, FN_VARARGS | LOGIC_LIST | LOGIC_OR, CA_PUBLIC, NULL},
     {"LORBOOL", handle_logic, 0, FN_VARARGS | LOGIC_LIST | LOGIC_OR | LOGIC_BOOL, CA_PUBLIC, NULL},
+    {"LPAD", fun_ljust, 0, FN_VARARGS, CA_PUBLIC, NULL},
+    {"LPLAYERS", handle_contents, 1, CONTENTS_PLAYERS, CA_PUBLIC, NULL},
     {"LPOS", fun_lpos, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"LRAND", fun_lrand, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"LREGS", fun_lregs, 0, 0, CA_PUBLIC, NULL},
@@ -758,6 +765,7 @@ FUN flist[] = {
     {"LSTRUCTURES", fun_lstructures, 0, FN_VARFX, CA_PUBLIC, NULL},
     {"LT", fun_lt, 2, 0, CA_PUBLIC, NULL},
     {"LTE", fun_lte, 2, 0, CA_PUBLIC, NULL},
+    {"LTHINGS", handle_contents, 1, CONTENTS_THINGS, CA_PUBLIC, NULL},
     {"LTRUE", handle_listbool, 0, FN_VARARGS | IFELSE_BOOL, CA_PUBLIC, NULL},
     {"LUNION", handle_sets, 0, FN_VARARGS | SET_TYPE | SET_UNION, CA_PUBLIC, NULL},
     {"LVARS", fun_lvars, 0, FN_VARFX, CA_PUBLIC, NULL},
@@ -783,6 +791,7 @@ FUN flist[] = {
     {"MOON", fun_moon, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"MOTD", fun_motd, 0, 0, CA_PUBLIC, NULL},
     {"MOVES", handle_okpres, 2, PRESFN_MOVES, CA_PUBLIC, NULL},
+    {"MTIME", handle_object_time, 0, FN_VARARGS | TIMESTAMP_MOD, CA_PUBLIC, NULL},
     {"MUDNAME", fun_mushname, 0, 0, CA_PUBLIC, NULL},
     {"MUSHNAME", fun_mushname, 0, 0, CA_PUBLIC, NULL},
     {"MUL", fun_mul, 0, FN_VARARGS, CA_PUBLIC, NULL},
@@ -793,6 +802,7 @@ FUN flist[] = {
     {"NAME", handle_name, 1, 0, CA_PUBLIC, NULL},
     {"NATTR", handle_lattr, 1, LATTR_COUNT, CA_PUBLIC, NULL},
     {"NCOMP", fun_ncomp, 2, 0, CA_PUBLIC, NULL},
+    {"NCON", handle_contents, 1, CONTENTS_COUNT, CA_PUBLIC, NULL},
     {"NEARBY", fun_nearby, 2, 0, CA_PUBLIC, NULL},
     {"NEQ", fun_neq, 2, 0, CA_PUBLIC, NULL},
     {"NESCAPE", fun_escape, -1, FN_NO_EVAL, CA_PUBLIC, NULL},
@@ -801,7 +811,9 @@ FUN flist[] = {
     {"NONZERO", handle_ifelse, 0, FN_VARARGS | FN_NO_EVAL, CA_PUBLIC, NULL},
     {"NOT", fun_not, 1, 0, CA_PUBLIC, NULL},
     {"NOTBOOL", fun_notbool, 1, 0, CA_PUBLIC, NULL},
+    {"NPLAYERS", handle_contents, 1, CONTENTS_PLAYERS | CONTENTS_COUNT, CA_PUBLIC, NULL},
     {"NSECURE", fun_secure, -1, FN_NO_EVAL, CA_PUBLIC, NULL},
+    {"NTHINGS", handle_contents, 1, CONTENTS_THINGS | CONTENTS_COUNT, CA_PUBLIC, NULL},
     {"NULL", fun_null, 1, 0, CA_PUBLIC, NULL},
     {"NUM", fun_num, 1, 0, CA_PUBLIC, NULL},
     /**
@@ -888,6 +900,7 @@ FUN flist[] = {
     {"ROMAN", fun_roman, 1, 0, CA_PUBLIC, NULL},
     {"ROOM", fun_room, 1, 0, CA_PUBLIC, NULL},
     {"ROUND", fun_round, 2, 0, CA_PUBLIC, NULL},
+    {"RPAD", fun_rjust, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"RTABLES", process_tables, 0, FN_VARARGS | JUST_RIGHT, CA_PUBLIC, NULL},
     /**
      * - S -
@@ -932,6 +945,7 @@ FUN flist[] = {
     {"STORE", fun_store, 2, FN_VARFX, CA_PUBLIC, NULL},
     {"STRALLOF", handle_firstof, 0, FN_VARARGS | FN_NO_EVAL | FIRSTOF_ALL | FIRSTOF_TEXT, CA_PUBLIC, NULL},
     {"STRCAT", fun_strcat, 0, FN_VARARGS, CA_PUBLIC, NULL},
+    {"STRDELETE", fun_delete, 3, 0, CA_PUBLIC, NULL},
     {"STRDIFF", fun_strdiff, 2, 0, CA_PUBLIC, NULL},
     {"STRDISTANCE", fun_strdistance, 2, 0, CA_PUBLIC, NULL},
     {"STREQ", fun_streq, 2, 0, CA_PUBLIC, NULL},
@@ -941,6 +955,7 @@ FUN flist[] = {
     {"STRLEN", fun_strlen, -1, 0, CA_PUBLIC, NULL},
     {"STRINSERT", fun_strinsert, 3, 0, CA_PUBLIC, NULL},
     {"STRINTER", fun_strinter, 2, 0, CA_PUBLIC, NULL},
+    {"STRIP", fun_strip, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"STRIPACCENTS", fun_stripaccents, 1, 0, CA_PUBLIC, NULL},
     {"STRMATCH", fun_strmatch, 2, 0, CA_PUBLIC, NULL},
     {"STRREPLACE", fun_strreplace, 4, 0, CA_PUBLIC, NULL},
@@ -965,6 +980,7 @@ FUN flist[] = {
     {"TEL", fun_tel, 0, FN_VARARGS | FN_DBFX, CA_PUBLIC, NULL},
     {"TEXTSEARCH", fun_textsearch, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"TERMINFO", fun_terminfo, 1, 0, CA_PUBLIC, NULL},
+    {"TEXTFILE", fun_helptext, 2, 0, CA_PUBLIC, NULL},
     {"TIME", fun_time, 0, 0, CA_PUBLIC, NULL},
     {"TIMEFMT", fun_timefmt, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"TOKENS", fun_tokens, 0, FN_VARARGS, CA_PUBLIC, NULL},
@@ -1035,6 +1051,7 @@ FUN flist[] = {
     {"WRAPCOLUMNS", fun_wrapcolumns, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"WRITABLE", fun_writable, 2, 0, CA_PUBLIC, NULL},
     {"WRITE", fun_write, 2, FN_VARFX | FN_DBFX, CA_PUBLIC, NULL},
+    {"WRITETIME", handle_duration, 1, DURATION_NAMES, CA_PUBLIC, NULL},
     /**
      * - X -
      */
