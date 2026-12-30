@@ -63,6 +63,9 @@ Tests:
     otherslaves  netmush-dns and netmush-password: restarts, crashes, without them
     frozenslaves  slaves that run, but do not answer
     busyport      a port that another program still uses at startup
+    morefunctions lists, characters, numbers, attributes and registers
+    moreswitches  page/blind, @oemit/list, @teleport/list, @dolist/break, @trigger/notify
+    othernames    other names of the functions, times, contents of a place
     moduleslave  a module that adds its own slave
     moduleflags  flags and powers of the modules, with and without the module
     sql          the module sql, with SQLite
@@ -8006,6 +8009,49 @@ def test_more_switches(new_server, checks):
     checks.check("@trigger/notify", found.split() == ["first", "second", "Notified.", "third"], found)
 
 
+def test_other_names(new_server, checks):
+    """The names of TinyMUX for our functions, and its functions about times and the contents of a place."""
+    server = new_server("othernames", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe, ann = players(server, "Joe", "Ann")
+    wizard.run("@dig Attic")
+    attic = re.search(r"#\d+", wizard.run("think [search(rooms=Attic)]")).group(0)
+
+    def gives(client, text, expected):
+        found = client.run(f"think <{text}>").rsplit("<done", 1)[0]
+        checks.check(text, f"<{expected}>" in found, repr(found))
+
+    for call, expected in (
+            ("[if(1,yes,no)][if(0,yes,no)][if(0,yes)]", "yesno"), ("[if(1,a,setq(0,bad))]%q0", "a"), ("[strdelete(abcdef,1,2)]", "adef"), ("[strmatch(textfile(help,say),helptext(help,say))]", "1"),
+            ("[setq(0,a,x,b)][listq()]", "0 x"), ("[lpad(foo,6)]|[rpad(foo,6)]|[cpad(a,5,-)]|[lpad(abcdef,3)]", "foo   |   foo|--a--|abcdef"),
+            ("[exptime(45)] [exptime(12345)] [exptime(123456)]", "45s 3h 25m 45s 1d 10h 17m 36s"), ("[exptime(0)] [exptime(-5)] [exptime(60)]", "0s 0s 1m"), ("[exptime(34791470)]", "1y 1M 1w 1s"),
+            ("[writetime(123456)]", "1 day 10 hours 17 minutes 36 seconds"), ("[writetime(0)]/[writetime(1)]/[writetime(7200)]", "0 seconds/1 second/2 hours"),
+            ("[strip(This is a test,is)]", "Th  a tet"), ("[strip(ansi(r,red))]", "red"), ("[strip(ansi(r,\xc3\xa9t\xc3\xa9),t)]", "\xc3\xa9\xc3\xa9"), ("[strip(,a)]", ""),
+            ("[strmatch(ctime(),convsecs(creation(me)))]", "1"), (f"[strmatch(mtime({attic}),convsecs(lastmod({attic})))]", "1"), ("[ctime(nosuch)]", "#-1 NO MATCH")):
+        gives(wizard, call, expected)
+
+    gives(joe, f"[ctime({attic})]/[mtime({attic})]/[ncon({attic})]/[lplayers({attic})]", "/".join(["#-1 PERMISSION DENIED"] * 4))
+
+    # What is in a place
+    lamp, rope = [re.search(r"#\d+", wizard.run(f"@create {name}")).group(0) for name in ("Lamp", "Rope")]
+    wizard.run("@pcreate Sleeper=Same12-pass")
+
+    for name in (lamp, rope, "*Sleeper", "*Joe", "*Ann"):
+        wizard.run(f"@tel {name}={attic}")
+
+    gives(wizard, f"[ncon({attic})] [nthings({attic})] [nplayers({attic})]", "5 2 2")
+    gives(wizard, f"[setdiff(lthings({attic}),{lamp} {rope})][setdiff({lamp} {rope},lthings({attic}))]", "")
+    gives(wizard, f"[words(lplayers({attic}))][setdiff([num(*Joe)] [num(*Ann)],lplayers({attic}))]", "2")
+    gives(joe, "[ncon(here)] [nthings(here)] [nplayers(here)]", "5 2 2")
+    gives(joe, "[ncon(nosuch)]/[lthings(me)]/[ncon(me)]", "#-1 NO MATCH//0")
+
+    # Who hides
+    wizard.run("@set *Ann=dark")
+    gives(joe, "[nplayers(here)][strmatch(lplayers(here),num(me))]", "11")
+    gives(wizard, f"[nplayers({attic})]", "2")
+
+
 def test_small_functions(new_server, checks):
     """The small functions that come from TinyMUX: characters, choices, sorts, statistics, digests and base64."""
     server = new_server("smallfunctions", start=False)
@@ -15624,6 +15670,7 @@ TESTS = {
     "smallfunctions": test_small_functions,
     "morefunctions": test_more_functions,
     "moreswitches": test_more_switches,
+    "othernames": test_other_names,
     "orphanzone": test_orphan_zone,
     "softcodetools": test_softcode_tools,
     "plainfunctions": test_plain_functions,

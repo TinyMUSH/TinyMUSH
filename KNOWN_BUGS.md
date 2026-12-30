@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1448.
+Last review: December 30, 2026, for v4.0.0.1451.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1451
+- **Other names of functions**, for softcode that comes from TinyMUX: `if()` is `ifelse()`, `strdelete()` is `delete()`, `textfile()` is `helptext()`, `listq()` is `lregs()`, and `lpad()`, `rpad()` and `cpad()` are `ljust()`, `rjust()` and `center()`.
+- **New functions** that come from TinyMUX too: `ctime()` and `mtime()`, `exptime()` and `writetime()`, `lplayers()`, `lthings()`, `nplayers()`, `nthings()` and `ncon()`, and `strip()`. Thanks to its author, Brazilofmux.
 
 ### v4.0.0.1448
 - **36 small functions** that come from TinyMUX. Thanks to its author, Brazilofmux. See their help.

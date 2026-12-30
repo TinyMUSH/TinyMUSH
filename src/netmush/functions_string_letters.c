@@ -264,3 +264,25 @@ void fun_isdigit(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 {
 	check_characters(fargs[0], is_digit, buff, bufc);
 }
+
+/** @brief strip(&lt;string&gt;[, &lt;characters&gt;]): a text without its colors, and without some characters */
+void fun_strip(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 2, buff, bufc))
+	{
+		return;
+	}
+
+	char *text = ansi_strip_ansi(fargs[0]), *removed = ansi_strip_ansi((nfargs > 1) ? fargs[1] : "");
+
+	for (const char *at = text; *at; at += utf8_size(at))
+	{
+		if (!utf8_contains(removed, at, utf8_size(at)))
+		{
+			XSAFESTRNCAT(buff, bufc, at, utf8_size(at), LBUF_SIZE);
+		}
+	}
+
+	XFREE(text);
+	XFREE(removed);
+}

@@ -952,3 +952,78 @@ void fun_restarttime(char *buff, char **bufc, dbref player, dbref caller, dbref 
 	strftime(temp, sizeof(temp), "%a %b %e %H:%M:%S %Y", &tm_buf);
 	XSAFELBSTR(temp, buff, bufc);
 }
+
+/** @brief ctime([&lt;object&gt;]) and mtime([&lt;object&gt;]): when an object was made or changed, as time() writes it */
+void handle_object_time(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	char text[SBUF_SIZE];
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 0, 1, buff, bufc))
+	{
+		return;
+	}
+
+	const dbref thing = nfargs ? match_thing(player, fargs[0]) : player;
+
+	if (!Good_obj(thing))
+	{
+		XSAFENOMATCH(buff, bufc);
+	}
+	else if (!Examinable(player, thing))
+	{
+		XSAFENOPERM(buff, bufc);
+	}
+	else
+	{
+		XSAFELBSTR(format_date(Is_Func(TIMESTAMP_MOD) ? ModTime(thing) : CreateTime(thing), text, sizeof(text)) ? text : "#-1 INVALID TIME", buff, bufc);
+	}
+}
+
+/** @brief exptime(&lt;seconds&gt;) and writetime(&lt;seconds&gt;): a duration, with the first letter of the units or their names */
+void handle_duration(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	static const struct
+	{
+		long seconds;
+		char letter;
+		const char *name;
+	} units[] = {{31556926, 'y', "year"}, {2629743, 'M', "month"}, {604800, 'w', "week"}, {86400, 'd', "day"}, {3600, 'h', "hour"}, {60, 'm', "minute"}, {1, 's', "second"}};
+	const size_t count = sizeof(units) / sizeof(units[0]);
+	const long wanted = strtol(fargs[0], NULL, 10);
+	long rest = (wanted < 0) ? 0 : wanted;
+	bool first = true;
+
+	for (size_t i = 0; i < count; i++)
+	{
+		const long number = rest / units[i].seconds;
+
+		rest %= units[i].seconds;
+
+		if (!number && i < count - 1)
+		{
+			continue;
+		}
+
+		/* A null number of seconds is only there when it is alone */
+		if (!number && !first)
+		{
+			break;
+		}
+
+		if (!first)
+		{
+			XSAFELBCHR(' ', buff, bufc);
+		}
+
+		if (Is_Func(DURATION_NAMES))
+		{
+			XSAFESPRINTF(buff, bufc, "%ld %s%s", number, units[i].name, (number == 1) ? "" : "s");
+		}
+		else
+		{
+			XSAFESPRINTF(buff, bufc, "%ld%c", number, units[i].letter);
+		}
+
+		first = false;
+	}
+}

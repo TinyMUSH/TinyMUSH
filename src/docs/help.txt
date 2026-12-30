@@ -6233,6 +6233,8 @@ See also: @link, @open.
 	home()		idle()		inzone()	isobjid()
 	knows()
 	lastaccess()	lastcreate()	lastmod()	lcon()
+	ctime()		mtime()		lplayers()	lthings()
+	nplayers()	nthings()	ncon()
 	lexits()	loc()		locate()	lock()
 	lockdecode()	lockencode()	lparent()	lwho()
 	money()		moves()		name()		nearby()
@@ -6363,6 +6365,7 @@ See also: @link, @open.
  
   Time:
 	convsecs()	convtime()	etimefmt()	secs()
+	exptime()	writetime()
 	time()		timefmt()	moon()
  
   MUSH state data:
@@ -6413,6 +6416,7 @@ See also: @link, @open.
 	esc()		escape()	lit()		nescape()	
 	nsecure()	null()		s()		secure()	
 	subeval()	stripansi()	stripchars()	translate()
+	strip()
  
   Formatting:
 	align()		lalign()	columns()	table()
@@ -7435,6 +7439,7 @@ performed and the walk down the list stops.
  
   See also:  hasflag(), hasflags(), andflags()
 
+& STRDELETE()
 & delete()
   Function: delete(<string>,<first>,<len>)
   Returns <string>, but with <len> characters starting after the character
@@ -7448,6 +7453,8 @@ performed and the walk down the list stops.
     > say delete(Would you like coffee or perhaps tea?, 15, 18)
     You say, "Would you like tea?"
 
+  strdelete() is another name of this function.
+ 
 & diffpos()
   Function: diffpos(<string1>, <string2>)
  
@@ -9702,6 +9709,7 @@ performed and the walk down the list stops.
   otherwise module names are separated by spaces. The list order follows
   the server's internal module list.
 
+& TEXTFILE()
 & HELPTEXT()
   Function: helptext(<help command>, <entry>)
  
@@ -9718,6 +9726,8 @@ performed and the walk down the list stops.
   function must normally have access to <help command>. Also,
   the evaluation of the entry text is carried out as normal,
   as controlled by the conf parameters helpfile / raw_helpfile.
+
+  textfile() is another name of this function.
  
 & TEXTSEARCH()
   Function: textsearch(<help command>, <text>[, <separator>])
@@ -11358,6 +11368,7 @@ performed and the walk down the list stops.
   See also: ifelse(), iftrue(), iffalse(), usetrue(), usefalse(),
             switch(), case().
  
+& IF()
 & IFELSE()
   Function: ifelse(<condition>,<string if true>[,<string if false>])
  
@@ -11380,6 +11391,8 @@ performed and the walk down the list stops.
   
   See also: nonzero(), iftrue(), iffalse(), usetrue(), usefalse(),
             switch(), case(), BOOLEAN VALUES.
+
+  if() is another name of this function.
  
 & IFTRUE()
 & IFFALSE()
@@ -12367,6 +12380,7 @@ performed and the walk down the list stops.
     You say, "15"
   See also: u(), iter(), map(), filter()
 
+& RPAD()
 & RJUST()
   Function: rjust(<string>, <length>[, <fill>])
  
@@ -12389,6 +12403,9 @@ performed and the walk down the list stops.
  
   See also: ljust(), strlen().
 
+  rpad() is another name of this function.
+ 
+& LPAD()
 & LJUST()
   Functions: ljust(<string>, <length>[, <fill>])
  
@@ -12410,6 +12427,8 @@ performed and the walk down the list stops.
     You say, "foo-=--=-"
  
   See also: rjust(), strlen().
+
+  lpad() is another name of this function.
  
 & LINK()
   Function: link(<object>,<destination>)
@@ -12493,6 +12512,7 @@ performed and the walk down the list stops.
  
   See also: LOCAL REGISTERS, setq(), r(), lregs(), qvars(), VARIABLE FUNCTIONS.
  
+& LISTQ()
 & LREGS()
   Function: lregs()
  
@@ -12501,6 +12521,8 @@ performed and the walk down the list stops.
   Example:
     > say [setq(5,apple)][setq(m,banana)][setq(dude,orange)][lregs()]
     > You say, "5 m dude"
+
+  listq() is another name of this function.
  
 & QVARS()
   Function: qvars(<list of registers>,<list of strings>[,<input delim>])
@@ -12733,6 +12755,7 @@ performed and the walk down the list stops.
  
   See also: center(), ljust(), rjust().
 
+& CPAD()
 & CENTER()
   Function: center(<string>, <width>[, <fill>])
  
@@ -12750,6 +12773,8 @@ performed and the walk down the list stops.
     You say, "-=-ZAP-=-"
  
   See also: ljust(), rjust().
+
+  cpad() is another name of this function.
  
 & INSERT()
   Function: insert(<list>, <pos>, <word>[, <sep>])
@@ -13297,6 +13322,68 @@ performed and the walk down the list stops.
     a 1 b 2 c 3
  
   See also: mix().
+ 
+& CTIME()
+& MTIME()
+  Functions: ctime([<object>])
+             mtime([<object>])
+ 
+  Return the time when <object> was made, or changed for the last time, as
+  time() writes it. <object> is you if you do not give it. You must be able to
+  examine it.
+ 
+  Example:
+    > think ctime(me)
+    Mon Oct 08 18:33:03 2001
+ 
+  See also: creation(), lastmod(), time().
+ 
+& EXPTIME()
+& WRITETIME()
+  Functions: exptime(<seconds>)
+             writetime(<seconds>)
+ 
+  Return a duration in years, months, weeks, days, hours, minutes and seconds:
+  exptime() with their first letter (a month is an M), and writetime() with
+  their names.
+ 
+  Examples:
+    > think exptime(123456)
+    1d 10h 17m 36s
+    > think writetime(123456)
+    1 day 10 hours 17 minutes 36 seconds
+ 
+  See also: etimefmt(), timefmt().
+ 
+& LPLAYERS()
+& LTHINGS()
+& NPLAYERS()
+& NTHINGS()
+& NCON()
+  Functions: lplayers(<object>)
+             lthings(<object>)
+             nplayers(<object>)
+             nthings(<object>)
+             ncon(<object>)
+ 
+  lplayers() returns the connected players that are in <object>, and lthings()
+  the things. nplayers() and nthings() return how many there are, and ncon()
+  the number of all the objects. You must be in <object>, or be able to
+  examine it. A player who hides is not in these lists, unless you can see
+  hidden players.
+ 
+  See also: lcon(), lexits(), lwho().
+ 
+& STRIP()
+  Function: strip(<string>[,<characters>])
+ 
+  Returns <string> without its colors, and without all the <characters>.
+ 
+  Example:
+    > think strip(This is a test,is)
+    Th  a tet
+ 
+  See also: stripansi(), stripchars().
  
 & ISALNUM()
   Function: isalnum(<string>)

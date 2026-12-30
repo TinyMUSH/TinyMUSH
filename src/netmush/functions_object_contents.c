@@ -398,3 +398,47 @@ void fun_entrances(char *buff, char **bufc, dbref player, dbref caller, dbref ca
 		XSAFELTOS(buff, bufc, i, LBUF_SIZE);
 	}
 }
+
+/**
+ * @brief lplayers(), lthings(), nplayers(), nthings() and ncon(): list or count what is in a place
+ *
+ * Only the connected players are there, and a player who hides only for those who can see it.
+ */
+void handle_contents(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	const dbref place = match_thing(player, fargs[0]);
+	const bool players = Is_Func(CONTENTS_PLAYERS), things = Is_Func(CONTENTS_THINGS), counted = Is_Func(CONTENTS_COUNT);
+	int count = 0;
+
+	if (!Good_obj(place))
+	{
+		XSAFENOMATCH(buff, bufc);
+		return;
+	}
+
+	if (Has_contents(place) && !Examinable(player, place) && Location(player) != place && place != cause)
+	{
+		XSAFENOPERM(buff, bufc);
+		return;
+	}
+
+	for (dbref thing = Has_contents(place) ? Contents(place) : NOTHING; thing != NOTHING; thing = (Next(thing) != thing) ? Next(thing) : NOTHING)
+	{
+		if ((players && (!isPlayer(thing) || !Connected(thing) || (Hidden(thing) && !See_Hidden(player)))) || (things && !isThing(thing)))
+		{
+			continue;
+		}
+
+		if (!counted)
+		{
+			XSAFESPRINTF(buff, bufc, count ? " #%d" : "#%d", thing);
+		}
+
+		count++;
+	}
+
+	if (counted)
+	{
+		XSAFELTOS(buff, bufc, count, LBUF_SIZE);
+	}
+}
