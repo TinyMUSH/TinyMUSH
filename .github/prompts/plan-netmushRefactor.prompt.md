@@ -1,6 +1,6 @@
 # Plan of the work on TinyMUSH
 
-Updated on December 30, 2026, after v4.0.0.1466.
+Updated on December 30, 2026, after v4.0.0.1473.
 
 What is done, what remains, and why each choice was made. The first steps were the refactoring of `src/netmush`, hence the name of this page.
 
@@ -46,12 +46,6 @@ All the steps below are finished. In version 1466, `src/netmush` has 200 `.c` fi
 | 8 to 15 | Connections, SQL, flags of the modules, Telnet, public API, characters of the AI, panels, links |
 | 16, 17, 24 | Ideas from TinyMUX and PennMUSH |
 | 18 to 23 | Inherited locks, help of the modules, login screens, bulletin board, review with random commands, signatures |
-
-### To do
-
-| Subject | Detail |
-|---|---|
-| A crash can prevent the next start | `isrunning()` in `core_main.c` only asks if the process of the file `netmush.pid` exists. After a crash or a power failure, another program can have this number: the server then says that it already runs. Remove the file to start |
 
 ### Decided, not started
 

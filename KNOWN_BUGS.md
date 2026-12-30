@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1466.
+Last review: December 30, 2026, for v4.0.0.1473.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,9 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1473
+- After a crash or a power failure, the server could refuse to start, and say that it already runs: another program had received the number written in `netmush.pid`. This program must now also work in the directory of the game.
 
 ### v4.0.0.1466
 - New functions from TinyMUX: `connlog()` shows the last connections of a player, and `addrlog()` those that come from an address. The commands `@connlog` and `@addrlog` show the same in columns. Players only see their own connections, wizards see them all. Thanks to Brazilofmux, the author of TinyMUX.
