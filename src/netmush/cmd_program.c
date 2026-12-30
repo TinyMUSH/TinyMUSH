@@ -89,26 +89,27 @@ void handle_prog(DESC *d, char *message)
 		return;
 	}
 
-	/*
-	 * Run the program with the input as %0. This copies the registers, which
-	 * are freed below. Its owner may have been destroyed in the meantime.
-	 */
-	if (Good_obj(all->program_data->wait_cause))
-	{
-		cque_wait_que(all->program_data->wait_cause, d->player, 0, NOTHING, 0, cmd, &message, 1, all->program_data->wait_data);
-	}
+	/* The program ends here, even if something below starts or stops another one */
+	PROG *program = all->program_data;
 
-	free_gdata(all->program_data->wait_data);
-
-	XFREE(all->program_data);
-	/*
-	 * Set info for all player descriptors to NULL
-	 */
 	for (all = (DESC *)nhashfind((int)d->player, &mushstate.desc_htab); all; all = all->hashnext)
 	{
 		all->program_data = NULL;
 	}
+
 	atr_clr(d->player, A_PROGCMD);
+
+	/*
+	 * Run the program with the input as %0. This copies the registers, which
+	 * are freed below. Its owner may have been destroyed in the meantime.
+	 */
+	if (Good_obj(program->wait_cause))
+	{
+		cque_wait_que(program->wait_cause, d->player, 0, NOTHING, 0, cmd, &message, 1, program->wait_data);
+	}
+
+	free_gdata(program->wait_data);
+	XFREE(program);
 	XFREE(cmd);
 }
 

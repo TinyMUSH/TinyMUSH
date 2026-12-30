@@ -83,6 +83,7 @@ extern int could_doit(dbref player, dbref thing, int locknum);
 /* object_locks_parse.c */
 extern BOOLEXP *boolexp_alloc(void);
 extern void boolexp_free(BOOLEXP *b);
+extern void boolexp_free_later(BOOLEXP *b);
 extern BOOLEXP *boolexp_parse(dbref player, const char *buf, bool internal);
 
 /* object_locks_unparse.c */

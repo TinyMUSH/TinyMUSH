@@ -143,7 +143,7 @@ void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
 		{
 			if (cmdp->pre_hook)
 			{
-				XFREE(cmdp->pre_hook);
+				XFREE_LATER(cmdp->pre_hook);
 				cmdp->pre_hook = NULL;
 			}
 
@@ -153,7 +153,7 @@ void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
 		{
 			if (cmdp->post_hook)
 			{
-				XFREE(cmdp->post_hook);
+				XFREE_LATER(cmdp->post_hook);
 				cmdp->post_hook = NULL;
 			}
 
@@ -163,7 +163,7 @@ void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
 		{
 			if (cmdp->userperms)
 			{
-				XFREE(cmdp->userperms);
+				XFREE_LATER(cmdp->userperms);
 				cmdp->userperms = NULL;
 			}
 
@@ -232,7 +232,7 @@ void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
 	{
 		if (cmdp->pre_hook)
 		{
-			XFREE(cmdp->pre_hook);
+			XFREE_LATER(cmdp->pre_hook);
 		}
 
 		cmdp->pre_hook = hp;
@@ -242,7 +242,7 @@ void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
 	{
 		if (cmdp->post_hook)
 		{
-			XFREE(cmdp->post_hook);
+			XFREE_LATER(cmdp->post_hook);
 		}
 
 		cmdp->post_hook = hp;
@@ -252,7 +252,7 @@ void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
 	{
 		if (cmdp->userperms)
 		{
-			XFREE(cmdp->userperms);
+			XFREE_LATER(cmdp->userperms);
 		}
 
 		cmdp->userperms = hp;

@@ -26,6 +26,7 @@
 #define XREALLOC(p, s, v) __xrealloc((void *)(p), s, __FILE__, __LINE__, __func__, v)
 #define XNREALLOC(p, s) __xrealloc((void *)(p), s, NULL, 0, NULL, NULL)
 #define XFREE(p) __xfree((void *)(p))
+#define XFREE_LATER(p) __xfree_later((void *)(p)) /*!< Free it when no command is running */
 #define XHEADER(p) (MEMTRACK *)((char *)(p) - sizeof(MEMTRACK));
 
 /**

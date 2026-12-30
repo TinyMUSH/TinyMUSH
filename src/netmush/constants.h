@@ -1442,6 +1442,8 @@
 #define DS_LATIN1 0x0008       /*!< Client reads Latin-1 */
 #define DS_ASCII 0x0010        /*!< Client reads ASCII */
 #define DS_DATA 0x0020         /*!< Client accepts data (GMCP) */
+#define DS_CLOSING 0x0040      /*!< Connection being closed, or closed: it stays in memory until no command is running */
+#define DS_CLOSED 0x0080       /*!< Connection closed: it is not in the list anymore */
 
 /**
  * Site flags

@@ -60,7 +60,7 @@ static bool format_message(char *msg, const char *format, va_list *ap)
 /** @brief Write a text in the character set of a client: the same text, or a new one. The caller frees it */
 static char *text_for_client(DESC *d, char *text)
 {
-	return (text && d->handler->encode) ? d->handler->encode(d, text) : text;
+	return (text && d->handler->encode && !(d->flags & DS_CLOSED)) ? d->handler->encode(d, text) : text;
 }
 
 /**
@@ -264,7 +264,7 @@ void raw_broadcast(int inflags, char *template, ...)
 
 void queue_write(DESC *d, const char *b, int n)
 {
-	if (n <= 0)
+	if (n <= 0 || (d->flags & DS_CLOSED))
 	{
 		return;
 	}
@@ -284,7 +284,7 @@ void queue_raw(DESC *d, const char *b, int n)
 	char *name;
 	TBLOCK *tp;
 
-	if (n <= 0)
+	if (n <= 0 || (d->flags & DS_CLOSED))
 	{
 		return;
 	}

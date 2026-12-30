@@ -85,10 +85,10 @@ void propdir_set(dbref thing, PROPDIR *ifp)
     {
         if (xfp->data)
         {
-            XFREE(xfp->data);
+            XFREE_LATER(xfp->data);
         }
 
-        XFREE(xfp);
+        XFREE_LATER(xfp);
         stat = nhashrepl(thing, (int *)fp, &mushstate.propdir_htab);
     }
     else
@@ -130,10 +130,10 @@ void propdir_clr(dbref thing)
     {
         if (xfp->data)
         {
-            XFREE(xfp->data);
+            XFREE_LATER(xfp->data);
         }
 
-        XFREE(xfp);
+        XFREE_LATER(xfp);
         nhashdelete(thing, &mushstate.propdir_htab);
     }
 }

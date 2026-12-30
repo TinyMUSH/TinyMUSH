@@ -867,7 +867,7 @@ static const char *create_fail = "Either there is already a player with that nam
 /** @brief Answer a connection program that waits for a login */
 static void answer_login(DESC *d, bool accepted)
 {
-	if (d->login_asked)
+	if (d->login_asked && !(d->flags & DS_CLOSED))
 	{
 		d->login_asked = false;
 		d->handler->login(d, accepted);

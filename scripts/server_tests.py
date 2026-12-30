@@ -48,6 +48,7 @@ Tests:
     telnettls    Telnet with TLS: certificate, renewal, restarts, clients without TLS
     hiddenlogin  cn and cnd, passwords that nobody shows
     hiddencreate create <name>, which asks for the password twice and hides it
+    forcedcommands  softcode that runs commands in the middle of another one
     nuke         players that are destroyed: disconnected at once, and kept out
     bbs          the bulletin board: groups, messages, locks, what each player read, and its file
     ssh          logins with ssh, line editor, restarts, nothing else than the game
@@ -7246,6 +7247,100 @@ def test_function_memory(new_server, checks):
                            ("destruct(in)", "1"), ("unstructure(st)", "1")):
         found = wizard.run(f"think [{call}]").split("\r\n")[0]
         checks.check(f"{call} works", found.lower() == expected, repr(found))
+
+
+def test_forced_commands(new_server, checks):
+    """Softcode that runs commands in the middle of another one, with force(): it can remove what this one uses."""
+    server = new_server("forcedcommands", start=False)
+    write_file(server.config, read_file(server.config) + "\nmodule mail\nmodule comsys\nmodule bbs\ncommand_quota_max 100000\nretry_limit 100\n")
+    server.start()
+    wizard, joe, ann = players(server, "Joe", "Ann")
+    alive = lambda: "still here" in wizard.run("think still here")
+
+    # Each command had its own count of the recursion, and lost the one of the command that called it
+    joe.run("&tree me=[force(me,think x[u(me/tree)][u(me/tree)])]")
+    found = joe.run("think [u(me/tree)]")
+    checks.check("recursion with two branches stops", "LIMIT EXCEEDED" in found and alive(), found[-200:])
+    joe.run("&chain me=[force(me,think x[u(me/chain)])]")
+    found = joe.run("think [u(me/chain)]")
+    checks.check("recursion with one branch stops", 40 < len(re.findall(r"^x", found, re.M)) < 60 and alive(), found[-200:])
+    joe.run("&depth me=[fdepth()][force(me,think inside)][fdepth()]")
+    found = joe.run("think [u(me/depth)]")
+    checks.check("a forced command gives the depth back", "inside\r\n22\r\n" in found, found)
+    found = joe.run("think " + "[" * 7000 + "x" + "]" * 7000)
+    checks.check("deep brackets", alive(), found[-100:])
+
+    # Mail: the signature sends another message
+    joe.run("@signature me=[ifelse(v(sent),,[set(me,sent:1)][force(me,@mail/quick Ann/inner=inner text)])]-- Joe")
+    joe.run("@mail/quick Ann/outer=outer text")
+    found = ann.run("@mail 1") + ann.run("@mail 2")
+    checks.check("the signature sends another message", found.count("inner text") == 1 and found.count("outer text") == 1 and alive(), found)
+
+    # Bulletin board: the signature removes the message in progress, or the group
+    if "BBS:" in wizard.run("@bbnewgroup One") + wizard.run("@bbnewgroup Two"):
+        joe.run("&bb_sig me=before[force(me,@bbtoss)]after")
+        joe.run("@bbpost 1/kept title")
+        joe.run("@bbwrite kept text")
+        found = joe.run("@bbpost")
+        checks.check("the signature removes the message", "posted in One" in found and alive(), found)
+        checks.check("another command is refused", "Another command is in progress" in found, found)
+        found = joe.run("@bbread 1/1")
+        checks.check("the message is complete", "kept title" in found and "kept text" in found and "beforeafter" in found, found)
+        joe.run("&bb_sig me=[force(me,@bbpost 1/again=again)]")
+        joe.run("@bbpost 1/once=once")
+        found = joe.run("@bbread 1")
+        checks.check("the signature does not post", "again" not in found and "once" in found, found)
+        wizard.run("&bb_sig me=[force(me,@bbcleargroup 2)]")
+        found = wizard.run("@bbpost 2/title=text") + wizard.run("@bblist")
+        checks.check("the signature does not destroy the group", "posted in Two" in found and re.search(r"2 +Two", found) is not None and alive(), found)
+        joe.run("&bb_sig me")
+
+    # Channels: a lock destroys the channel that it protects
+    for lock, command in (("join", "addcom b=Chan"), ("transmit", "a hello"), ("receive", "a hello")):
+        wizard.run("@ccreate Chan")
+        wizard.run("@channel/owner Chan=*Joe")
+
+        for flag in ("p_join", "p_transmit", "p_receive"):
+            wizard.run(f"@channel/set Chan=!{flag}")
+
+        wizard.run("addcom a=Chan")
+        joe.run("&gone me=1[force(me,@cdestroy Chan)]")
+        joe.run("addcom a=Chan")
+        wizard.run("@channel/set Chan=p_join")
+        joe.run("addcom a=Chan")
+        ann.run("addcom a=Chan")
+        wizard.run("@channel/set Chan=!p_join")
+
+        for each in ("transmit", "receive", "join"):
+            joe.run(f"@channel/lock/{each} Chan=" + ("gone/1" if each == lock else "sex:*|!sex:*"))
+
+        found = ann.run("clearcom") if lock == "join" else ""
+        found += ann.run(command)
+        gone = wizard.run("@clist Chan")
+        checks.check(f"the {lock} lock destroys the channel", "Chan" not in ann.run("comlist") and alive(), found + gone)
+        wizard.run("@cdestroy Chan")
+
+    # A connection closed by what the new player looks at
+    wizard.run("@set here=INHERIT")
+    wizard.run("@desc here=Welcome[force(me,@boot %#)]")
+    wizard.run("@pcreate Max=Same12-pass")
+    client = Client(server, ("Max", "Same12-pass"))
+
+    try:
+        found = client.read_until(b"never")
+    except (Failure, OSError):
+        found = b""
+
+    checks.check("a player booted while connecting", alive() and "Max" not in wizard.run("WHO"), str(found))
+    wizard.run("@desc here=Quiet")
+
+    # A command, a hook and an attribute that disappear while they run
+    wizard.run("&code me=$vanish:think [force(me,@delcommand vanish)][force(me,@hook/nobefore think)]done")
+    wizard.run("@addcommand vanish=me/code")
+    wizard.run("&hook me=[force(me,@hook/nobefore think)]")
+    wizard.run("@hook/before think=me/hook")
+    found = wizard.run("vanish")
+    checks.check("a command that removes itself", alive(), found)
 
 
 def test_sort_shift_grid(new_server, checks):
@@ -14735,6 +14830,7 @@ TESTS = {
     "functionmemory": test_function_memory,
     "renamememory": test_rename_memory,
     "sortshiftgrid": test_sort_shift_grid,
+    "forcedcommands": test_forced_commands,
     "quotafix": test_quota_fix,
     "otherfunctions": test_other_functions,
     "warnings": test_warnings,

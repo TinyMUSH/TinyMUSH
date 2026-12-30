@@ -162,6 +162,14 @@ static void _bsd_conn_shutdown(DESC *d, int reason)
 	DESC *dtemp = NULL;
 	int conn_time = 0;
 
+	/* What the end of a connection evaluates can close it again */
+	if (d->flags & DS_CLOSING)
+	{
+		return;
+	}
+
+	d->flags |= DS_CLOSING;
+
 	if ((reason == R_LOGOUT) && (session_site(d) & H_FORBIDDEN))
 	{
 		reason = R_QUIT;
@@ -246,7 +254,7 @@ static void _bsd_conn_shutdown(DESC *d, int reason)
 
 	if (reason == R_LOGOUT)
 	{
-		d->flags &= ~DS_CONNECTED;
+		d->flags &= ~(DS_CONNECTED | DS_CLOSING);
 		d->connected_at = time(NULL);
 		d->retries_left = mushconf.retry_limit;
 		d->command_count = 0;
@@ -288,7 +296,13 @@ static void _bsd_conn_shutdown(DESC *d, int reason)
 			d->next->prev = d->prev;
 		}
 
-		XFREE(d);
+		/* Do not let it do anything more: the command that closed it can still know it */
+		d->flags = DS_CLOSING | DS_CLOSED;
+		d->login_name = NULL;
+		d->login_key = NULL;
+		d->terminal_name = NULL;
+		d->client_data = NULL;
+		XFREE_LATER(d);
 		ndescriptors--;
 	}
 }

@@ -274,7 +274,15 @@ static int add_mail_message(dbref player, char *message)
         mail_db_grow(1);
     }
 
+    atrstr = atr_get(player, A_SIGNATURE, &aowner, &aflags, &alen);
+    execstr = bp = XMALLOC(LBUF_SIZE, "execstr");
+    str = atrstr;
+    eval_expression_string(execstr, &bp, player, player, player, EV_STRIP | EV_FCHECK | EV_EVAL, &str, (char **)NULL, 0);
+    s = XMALLOC(LBUF_SIZE, "s");
+    XSNPRINTF(s, LBUF_SIZE, "%s %s", message, execstr);
+
     /*
+     * Look for a place after the signature: its softcode can send mail too.
      * Add an extra bit of protection here
      */
     while (mod_mail_config.mail_list[mod_mail_config.mail_freelist].message != NULL)
@@ -283,12 +291,6 @@ static int add_mail_message(dbref player, char *message)
     }
 
     number = mod_mail_config.mail_freelist;
-    atrstr = atr_get(player, A_SIGNATURE, &aowner, &aflags, &alen);
-    execstr = bp = XMALLOC(LBUF_SIZE, "execstr");
-    str = atrstr;
-    eval_expression_string(execstr, &bp, player, player, player, EV_STRIP | EV_FCHECK | EV_EVAL, &str, (char **)NULL, 0);
-    s = XMALLOC(LBUF_SIZE, "s");
-    XSNPRINTF(s, LBUF_SIZE, "%s %s", message, execstr);
     mod_mail_config.mail_list[number].message = XSTRDUP(s, "mod_mail_config.mail_list[number].message");
     remove_link_codes(mod_mail_config.mail_list[number].message);
     XFREE(s);
@@ -349,7 +351,7 @@ static void delete_mail_message(int number)
 
     if (mod_mail_config.mail_list[number].count < 1)
     {
-        XFREE(mod_mail_config.mail_list[number].message);
+        XFREE_LATER(mod_mail_config.mail_list[number].message);
         mod_mail_config.mail_list[number].message = NULL;
         mod_mail_config.mail_list[number].count = 0;
     }
@@ -371,17 +373,17 @@ char *get_mail_message(int number)
 }
 
 /*
- * free_mail - frees a message which is not in a list
+ * free_mail - frees a message which is not in a list. Softcode can do it in the middle of a command that uses it
  */
 
 static void free_mail(struct mail *mp)
 {
-    XFREE(mp->subject);
-    XFREE(mp->time);
-    XFREE(mp->tolist);
-    XFREE(mp->cclist);
-    XFREE(mp->bcclist);
-    XFREE(mp);
+    XFREE_LATER(mp->subject);
+    XFREE_LATER(mp->time);
+    XFREE_LATER(mp->tolist);
+    XFREE_LATER(mp->cclist);
+    XFREE_LATER(mp->bcclist);
+    XFREE_LATER(mp);
 }
 
 /*
@@ -392,6 +394,12 @@ static void free_mail(struct mail *mp)
 
 static void remove_mail(struct mail *mp)
 {
+    /* Already done, by the softcode that a command evaluated */
+    if (mp->number < 0)
+    {
+        return;
+    }
+
     if (mp->prev != NULL)
     {
         mp->prev->next = mp->next;
@@ -411,6 +419,7 @@ static void remove_mail(struct mail *mp)
     }
 
     delete_mail_message(mp->number);
+    mp->number = -1;
     free_mail(mp);
 }
 
@@ -3037,9 +3046,9 @@ static void malias_grow(void)
 
 static void free_malias(struct malias *m)
 {
-    XFREE(m->name);
-    XFREE(m->desc);
-    XFREE(m);
+    XFREE_LATER(m->name);
+    XFREE_LATER(m->desc);
+    XFREE_LATER(m);
 }
 
 void do_malias_create(dbref player, char *alias, char *tolist)
@@ -4130,7 +4139,7 @@ void do_malias_desc(dbref player, char *alias, char *desc)
     }
     else if ((m->owner != GOD) || ExpMail(player))
     {
-        XFREE(m->desc); /* free it up */
+        XFREE_LATER(m->desc); /* free it up */
 
         if (strlen(desc) > 63)
         {
@@ -4334,7 +4343,7 @@ void do_malias_rename(dbref player, char *alias, char *newname)
         return;
     }
 
-    XFREE(m->name);
+    XFREE_LATER(m->name);
     m->name = (char *)XMALLOC(sizeof(char) * strlen(newname), "m->name");
     XSTRCPY(m->name, newname + 1);
     notify(player, "MAIL: Mailing Alias renamed.");

@@ -32,6 +32,8 @@ extern MEMTRACK *__xfind(void *ptr);
 extern int __xcheck(void *ptr);
 extern void __xtree_repair(void);
 extern int __xfree(void *ptr);
+extern void __xfree_later(void *ptr);
+extern void xfree_waiting(void);
 extern char *__xasprintf(const char *file, int line, const char *function, const char *var, const char *format, ...) PRINTF_FORMAT(5, 6);
 extern char *__xavsprintf(const char *file, int line, const char *function, const char *var, const char *format, va_list va);
 extern int __xsprintf(char *str, const char *format, ...) PRINTF_FORMAT(2, 3);

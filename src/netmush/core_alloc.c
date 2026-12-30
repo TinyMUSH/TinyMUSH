@@ -398,6 +398,7 @@ static void *__xregister(MEMTRACK *mtrk, size_t size, const char *file, int line
 	mtrk->size = size;
 	mtrk->file = file;
 	mtrk->line = line;
+	mtrk->later = 0;
 	mtrk->function = function;
 	mtrk->var = var;
 	mtrk->magic = (char *)mtrk->bptr + size;
@@ -586,7 +587,8 @@ void *__xrealloc(void *ptr, size_t size, const char *file, int line, const char 
 		return NULL;
 	}
 
-	if (XMALLOC_IS_ALIGNED && var && ptr == mtrk->bptr)
+	// A block that waits in xfree_waiting() stays where it is: the text goes in a new one
+	if (XMALLOC_IS_ALIGNED && var && ptr == mtrk->bptr && !mtrk->later)
 	{
 		// The block can move: nothing may point to it meanwhile
 		__xuntrack(mtrk);
@@ -720,7 +722,7 @@ int __xfree(void *ptr)
 	MEMTRACK *mtrk = __xfind(ptr);
 	int overrun = 0;
 
-	if (mtrk)
+	if (mtrk && !mtrk->later)
 	{
 		if (!__xmagic_ok(mtrk))
 		{
@@ -733,6 +735,63 @@ int __xfree(void *ptr)
 	}
 
 	return overrun;
+}
+
+static MEMTRACK **__xwaiting = NULL; /* Blocks to free when no command is running */
+static size_t __xwaiting_count = 0;
+static size_t __xwaiting_size = 0;
+
+/**
+ * @brief Free a block when no command is running.
+ *
+ * A command can run in the middle of another one: a lock, a format or a signature is softcode, and
+ * force() does not wait. Nearly every function that tells something to a player evaluates a lock.
+ * What lives longer than a command (a connection, a channel, a message...) must not disappear while
+ * a function that called this softcode still uses it.
+ *
+ * The block keeps its content until then. Giving it several times is the same as once.
+ *
+ * @param ptr Pointer to the allocation, or NULL.
+ */
+void __xfree_later(void *ptr)
+{
+	MEMTRACK *mtrk = __xfind(ptr);
+
+	if (!mtrk || mtrk->later)
+	{
+		return;
+	}
+
+	if (__xwaiting_count == __xwaiting_size)
+	{
+		size_t size = __xwaiting_size ? __xwaiting_size * 2 : 64;
+		MEMTRACK **longer = (MEMTRACK **)realloc(__xwaiting, size * sizeof(MEMTRACK *));
+
+		if (!longer)
+		{
+			return; /* It stays there: better than to free it too early */
+		}
+
+		__xwaiting = longer;
+		__xwaiting_size = size;
+	}
+
+	mtrk->later = 1;
+	__xwaiting[__xwaiting_count++] = mtrk;
+}
+
+/**
+ * @brief Free the blocks that XFREE_LATER() received. Only call it when no command is running.
+ */
+void xfree_waiting(void)
+{
+	while (__xwaiting_count > 0)
+	{
+		MEMTRACK *mtrk = __xwaiting[--__xwaiting_count];
+
+		mtrk->later = 0;
+		__xfree(mtrk->bptr);
+	}
 }
 
 /**

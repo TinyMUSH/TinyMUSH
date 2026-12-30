@@ -199,11 +199,11 @@ struct com_list
 #define ok_sendchannel(d, c) \
     ok_chanperms((d), (c), CHAN_FLAG_P_TRANS, CHAN_FLAG_O_TRANS, (c)->trans_lock)
 
+/* A message evaluates locks, whose softcode can change the channels: the functions that send it still use what is removed */
 #define clear_chan_alias(n, a) \
-    XFREE((a)->alias);         \
-    if ((a)->title)            \
-        XFREE((a)->title);     \
-    XFREE((a));                \
+    XFREE_LATER((a)->alias);   \
+    XFREE_LATER((a)->title);   \
+    XFREE_LATER((a));          \
     hashdelete((n), &mod_comsys_calias_htab)
 
 /* --------------------------------------------------------------------------
@@ -375,7 +375,7 @@ static void update_comwho(CHANNEL *chp)
     }
 
     if (chp->connect_who)
-        XFREE(chp->connect_who);
+        XFREE_LATER(chp->connect_who);
 
     chp->num_connected = count;
 
@@ -553,8 +553,8 @@ static void trim_history(CHANNEL *chp, int count)
 
         chp->history = oldest->next;
         chp->history_count--;
-        XFREE(oldest->text);
-        XFREE(oldest);
+        XFREE_LATER(oldest->text);
+        XFREE_LATER(oldest);
     }
 
     if (!chp->history)
@@ -784,7 +784,7 @@ static void remove_from_channel(dbref player, CHANNEL *chp, int is_quiet)
         chp->who = wp->next;
     }
 
-    XFREE(wp);
+    XFREE_LATER(wp);
     chp->num_who--;
     update_comwho(chp);
 
@@ -828,7 +828,7 @@ static void zorch_alias_from_list(COMALIAS *cap)
                     nhashdelete((int)cap->player, &mod_comsys_comlist_htab);
             }
 
-            XFREE(cl_ptr);
+            XFREE_LATER(cl_ptr);
             return;
         }
 
@@ -1093,6 +1093,15 @@ void join_channel(dbref player, char *chan_name, char *alias_str, char *title_st
         return;
     }
 
+    /* The softcode of the lock can change the channels, and make this player join */
+    if (lookup_channel(chan_name) != chp || lookup_calias(player, alias_str) != NULL)
+    {
+        notify(player, "You cannot join that channel now.");
+        return;
+    }
+
+    has_joined = is_onchannel(player, chp);
+
     /* Construct the alias. */
     cap = (COMALIAS *)XMALLOC(sizeof(COMALIAS), "join_channel.cap");
     cap->player = player;
@@ -1260,7 +1269,7 @@ void channel_clr(dbref player)
         if (!cl_ptr->alias_ptr)
         {
             next = cl_ptr->next;
-            XFREE(cl_ptr);
+            XFREE_LATER(cl_ptr);
             continue;
         }
 
@@ -1295,7 +1304,7 @@ void channel_clr(dbref player)
         XSNPRINTF(tbuf, SBUF_SIZE, "%d.%s", player, cl_ptr->alias_ptr->alias);
         clear_chan_alias(tbuf, cl_ptr->alias_ptr);
         next = cl_ptr->next;
-        XFREE(cl_ptr);
+        XFREE_LATER(cl_ptr);
     }
 
     nhashdelete((int)player, &mod_comsys_comlist_htab);
@@ -1507,25 +1516,25 @@ static void free_channel(CHANNEL *chp)
     for (wp = chp->who; wp != NULL; wp = next)
     {
         next = wp->next;
-        XFREE(wp);
+        XFREE_LATER(wp);
     }
 
     trim_history(chp, 0);
-    XFREE(chp->connect_who);
-    XFREE(chp->name);
-    XFREE(chp->descrip);
-    XFREE(chp->header);
+    XFREE_LATER(chp->connect_who);
+    XFREE_LATER(chp->name);
+    XFREE_LATER(chp->descrip);
+    XFREE_LATER(chp->header);
+    boolexp_free_later(chp->join_lock);
+    boolexp_free_later(chp->trans_lock);
+    boolexp_free_later(chp->recv_lock);
 
-    if (chp->join_lock)
-        boolexp_free(chp->join_lock);
-
-    if (chp->trans_lock)
-        boolexp_free(chp->trans_lock);
-
-    if (chp->recv_lock)
-        boolexp_free(chp->recv_lock);
-
-    XFREE(chp);
+    /* A command in progress can still have this channel: nobody is on it, and it keeps nothing */
+    chp->who = NULL;
+    chp->num_who = 0;
+    chp->connect_who = NULL;
+    chp->num_connected = 0;
+    chp->history_size = 0;
+    XFREE_LATER(chp);
 }
 
 void do_cdestroy(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *name)
@@ -1553,6 +1562,13 @@ void do_cdestroy(dbref player, dbref cause __attribute__((unused)), int key __at
         com_message(chp, s, player);
         XFREE(s);
     }
+
+    /* The softcode of a lock can do it first */
+    if (lookup_channel(name) != chp)
+    {
+        return;
+    }
+
     htab = &mod_comsys_calias_htab;
     /* One more, because an empty array is NULL */
     alias_array = (COMALIAS **)XCALLOC(htab->entries + 1, sizeof(COMALIAS *), "alias_array");
@@ -1698,21 +1714,21 @@ void do_channel(dbref player, dbref cause __attribute__((unused)), int key, char
             if (key & CHANNEL_JOIN)
             {
                 if (chp->join_lock)
-                    boolexp_free(chp->join_lock);
+                    boolexp_free_later(chp->join_lock);
 
                 chp->join_lock = boolp;
             }
             else if (key & CHANNEL_RECV)
             {
                 if (chp->recv_lock)
-                    boolexp_free(chp->recv_lock);
+                    boolexp_free_later(chp->recv_lock);
 
                 chp->recv_lock = boolp;
             }
             else if (key & CHANNEL_TRANS)
             {
                 if (chp->trans_lock)
-                    boolexp_free(chp->trans_lock);
+                    boolexp_free_later(chp->trans_lock);
 
                 chp->trans_lock = boolp;
             }
@@ -1730,21 +1746,21 @@ void do_channel(dbref player, dbref cause __attribute__((unused)), int key, char
             if (key & CHANNEL_JOIN)
             {
                 if (chp->join_lock)
-                    boolexp_free(chp->join_lock);
+                    boolexp_free_later(chp->join_lock);
 
                 chp->join_lock = NULL;
             }
             else if (key & CHANNEL_RECV)
             {
                 if (chp->recv_lock)
-                    boolexp_free(chp->recv_lock);
+                    boolexp_free_later(chp->recv_lock);
 
                 chp->recv_lock = NULL;
             }
             else if (key & CHANNEL_TRANS)
             {
                 if (chp->trans_lock)
-                    boolexp_free(chp->trans_lock);
+                    boolexp_free_later(chp->trans_lock);
 
                 chp->trans_lock = NULL;
             }
@@ -1826,7 +1842,7 @@ void do_channel(dbref player, dbref cause __attribute__((unused)), int key, char
         }
 
         if (chp->descrip)
-            XFREE(chp->descrip);
+            XFREE_LATER(chp->descrip);
 
         if (arg && *arg)
         {
@@ -1850,7 +1866,7 @@ void do_channel(dbref player, dbref cause __attribute__((unused)), int key, char
             return;
         }
 
-        XFREE(chp->header);
+        XFREE_LATER(chp->header);
 
         if (!arg)
             chp->header = XSTRDUP("", "do_channel.chp->header");
@@ -1911,7 +1927,7 @@ void do_cboot(dbref player, dbref cause __attribute__((unused)), int key, char *
 
                 XSNPRINTF(tbuf, SBUF_SIZE, "%d.%s", thing, cl_ptr->alias_ptr->alias);
                 clear_chan_alias(tbuf, cl_ptr->alias_ptr);
-                XFREE(cl_ptr);
+                XFREE_LATER(cl_ptr);
             }
             else
             {
@@ -2126,7 +2142,7 @@ void do_comtitle(dbref player, dbref cause __attribute__((unused)), int key __at
     }
 
     if (cap->title)
-        XFREE(cap->title);
+        XFREE_LATER(cap->title);
     cap->title = NULL; /* avoid dangling pointer after free */
 
     if (!title || !*title)

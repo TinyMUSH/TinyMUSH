@@ -114,7 +114,7 @@ void vattr_delete(char *name)
         number = vp->number;
         anum_set(number, NULL);
         hashdelete(name, &mushstate.vattr_name_htab);
-        XFREE(vp);
+        XFREE_LATER(vp);
         mushstate.vattrs_deleted = true;
     }
 

@@ -39,6 +39,7 @@ typedef struct tracemem_header
     void *bptr;
     const char *file;
     int line;
+    int later; /* 1 once it is given to XFREE_LATER() */
     const char *function;
     const char *var;
     char *magic; /* Not aligned: only read and write it with memcpy() */
