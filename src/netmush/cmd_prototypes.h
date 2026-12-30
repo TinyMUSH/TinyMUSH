@@ -51,6 +51,8 @@ extern void do_switch(dbref player, dbref cause, int key, char *expr, char *args
 extern void do_end(dbref player, dbref cause, int key, char *condstr, char *cmdstr, char *args[], int nargs);
 extern void do_comment(dbref player, dbref cause, int key);
 extern void do_eval(dbref player, dbref cause, int key, char *str);
+extern void do_retry(dbref player, dbref cause, int key, char *condition, char *argv[], int nargs, char *cargs[], int ncargs);
+extern void free_retry_args(char *args[], int nargs);
 extern void do_include(dbref player, dbref cause, int key, char *object, char *argv[], int nargs, char *cargs[], int ncargs);
 extern void bind_and_queue(dbref player, dbref cause, char *action, char *argstr, char *cargs[], int ncargs, int number, int now);
 extern void do_dolist(dbref player, dbref cause, int key, char *list, char *command, char *cargs[], int ncargs);

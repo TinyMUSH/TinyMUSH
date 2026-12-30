@@ -1411,6 +1411,9 @@ typedef struct statedata
     int zone_nest_num;                   /*!< Global current zone nest position */
     bool vattrs_deleted;                 /*!< A user attribute was deleted, and the table is not saved yet */
     int break_called;                    /*!< Boolean flag for @break and @assert */
+    bool retry_called;                   /*!< \@retry: the list of actions in progress starts again */
+    char **retry_args;                   /*!< Its new arguments, or NULL to keep the same */
+    int retry_nargs;                     /*!< How many */
     int f_limitmask;                     /*!< Flagword for limiter for functions */
     int inpipe;                          /*!< Boolean flag for command piping */
     char *pout;                          /*!< The output of the pipe used in %| */

@@ -1537,6 +1537,8 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 {
 	char *cmdsave = NULL, *save_poutnew = NULL, *save_poutbufc = NULL, *save_pout = NULL;
 	char *cp = NULL, *log_cmdbuf = NULL, *pname = NULL, *lname = NULL;
+	char *actions = NULL, **retry_args = NULL; /* For @retry: the text, which parse_to() cuts, and the new arguments */
+	int retry_nargs = 0;
 	int save_inpipe = 0, numpipes = 0, used_time = 0;
 	dbref save_poutobj = NOTHING, save_enactor = NOTHING, save_player = NOTHING;
 	struct timeval begin_time, end_time, obj_time;
@@ -1559,6 +1561,9 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 	save_poutbufc = mushstate.poutbufc;
 	save_pout = mushstate.pout;
 	mushstate.break_called = 0;
+	mushstate.retry_called = false;
+	actions = cmdline ? XSTRDUP(cmdline, "actions") : NULL;
+	char *copy = NULL;
 
 	while (cmdline && (!qent || qent == mushstate.qfirst) && !mushstate.break_called)
 	{
@@ -1676,9 +1681,29 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 			}
 
 			XFREE(log_cmdbuf);
+
+			if (mushstate.retry_called)
+			{
+				mushstate.retry_called = false;
+
+				if (mushstate.retry_args)
+				{
+					free_retry_args(retry_args, retry_nargs);
+					args = retry_args = mushstate.retry_args;
+					nargs = retry_nargs = mushstate.retry_nargs;
+					mushstate.retry_args = NULL;
+					mushstate.retry_nargs = 0;
+				}
+
+				XFREE(copy);
+				cmdline = copy = XSTRDUP(actions, "copy");
+			}
 		}
 	}
 
+	XFREE(copy);
+	XFREE(actions);
+	free_retry_args(retry_args, retry_nargs);
 	mushstate.debug_cmd = cmdsave;
 	mushstate.curr_enactor = save_enactor;
 	mushstate.curr_player = save_player;

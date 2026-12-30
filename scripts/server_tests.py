@@ -14,6 +14,7 @@ Tests:
     commandmemory memory and current command of the lists of commands
     think        a text is evaluated once, whoever it comes from
     softcodetools  @scan, @hook/list, lcmds(), parenmatch(), lockencode(), lockdecode()
+    softcodecontrol  @retry, testlock(), lockfilter(), scan(), lpids(), pidinfo(), ldelete()
     nofx         functions stopped by nofx() and sandbox()
     longvalues   texts and numbers that do not fit in their buffer
     malformed    random network input from many short connections
@@ -8077,6 +8078,172 @@ def test_orphan_zone(new_server, checks):
         checks.check(f"master room, {flag}", b"global" in joe.read_until(b"global"))
         checks.check(f"unknown command, {flag}", "Huh?" in joe.run("+nothing"))
         checks.check(f"command of the zone, {flag}", "Huh?" in joe.run("+zone"))
+
+
+def test_softcode_control(new_server, checks):
+    """@retry, testlock(), lockfilter(), scan(), lpids(), pidinfo() and ldelete()."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ncommand_invocation_limit 300\n")
+    server.start()
+    wizard, joe, ann = players(server, "Joe", "Ann")
+
+    def says(command, *expected, client=joe, name=None):
+        found = client.run(command).rsplit("<done", 1)[0].strip().replace("\r", "").split("\n")
+        checks.check(name or command, found == list(expected), repr(found)[:400])
+
+    def runs(actions, *expected, args="", name=None):
+        """The list of an attribute. Its last line tells that it is finished."""
+        joe.run(f"&LOOP me={actions}")
+        says(f"@trigger/now me/LOOP={args}", *expected, "Triggered.", name=name or actions)
+
+    # Loops, with the arguments of PennMUSH's help
+    runs("think %0 bottles;@retry gt(%0,1)=dec(%0);think no more", "3 bottles", "2 bottles", "1 bottles", "no more", args="3")
+    runs("@retry words(%0)=rest(%0),add(first(%0),0%1);think %1", "10", args="4 3 2 1")
+    runs("think [setq(0,inc(%q0))]%q0 %0 %1;@retry lt(%q0,3);think end", "1 a b", "2 a b", "3 a b", "end", args="a,b", name="without arguments: the same ones, and the registers stay")
+    runs("think <%0,%1,%2>;@retry strmatch(%0,a)=x", "<a,b,c>", "<x,,>", args="a,b,c", name="the new arguments replace all the old ones")
+    runs("think <%0,%1>;@retry strmatch(%0,a)=,y", "<a,>", "<,y>", args="a", name="the first argument is empty")
+    runs("think <%0>;@retry strmatch(%0,a)={x;[add(1,2)],z}", "<a>", "<x;3,z>", args="a", name="braces keep the commas")
+    runs("@retry 0=[setq(0,bad)];think <%q0>", "<>", name="the arguments of a false condition are not evaluated")
+    runs("think a;@retry;think b;@retry 0;think c", "a", "b", "c", name="false conditions")
+    runs("think %0;@retry lt(%0,2)=inc(%0);@retry lt(%0,4)=add(%0,2);think end", "1", "2", "4", "end", args="1", name="two @retry")
+    runs("think {a;b} \\[x\\];@retry not(%0)=1", "a;b [x]", "a;b [x]", args="0", name="the text of the list is not changed")
+
+    # Only the list where it is
+    runs("think out;@switch/now 1=1,{think in %0;@retry lt(%0,2)=inc(%0)};think after %0", "out", "in 1", "in 2", "after 1", args="1", name="in @switch/now")
+    runs("@dolist/now a b={think ## %0;@retry lt(%0,1)=1};think after %0", "a 0", "a 1", "b 0", "b 1", "after 0", args="0", name="in @dolist/now")
+    joe.run("&PART me=think part %0;@retry lt(%0,2)=inc(%0)")
+    runs("@include me/PART=1;think after %0", "part 1", "part 2", "after x", args="x", name="in @include")
+    runs("think %0;@end gt(%0,2);@retry 1=inc(%0)", "1", "2", "3", args="1", name="@end stops it")
+
+    # Without end: the limit of the commands
+    joe.run("&LOOP me=think x;@retry 1")
+    found = joe.run("@trigger/now me/LOOP")
+    checks.check("an endless loop is stopped", 100 <= found.count("x\r\n") <= 300, str(found.count("x\r\n")))
+    says("@retry 1", "", name="typed by a player")
+    says("@retry 1=a,b", "", name="typed by a player, with arguments")
+    says("think ok", "ok")
+
+    # In the queue
+    joe.run("@create Bell")
+    joe.run("@set Bell=commands")
+    joe.run("&RING Bell=$ring *:@pemit %#=ding %0;@retry gt(%0,1)=dec(%0);@pemit %#=silence")
+    joe.send("ring 3")
+    found = joe.read_until(b"silence\r\n").decode()
+    checks.check("a $ command", re.findall(r"ding \d|silence", found) == ["ding 3", "ding 2", "ding 1", "silence"], repr(found))
+    joe.run("&HALTS Bell=$halts:@pemit %#=once;@halt me;@retry 1")
+    joe.send("halts")
+    joe.read_until(b"once")
+    time.sleep(1)
+    checks.check("@halt stops it", "once" not in joe.run("think ok"))
+
+    # testlock()
+    joe.run("@set me=visual")
+    joe.run("&COLOR Bell=blue")
+    joe.run("&RULE me=[strmatch(name(%#),A*)]")
+    ann.run("&SECRET me=yes")
+    number = re.search(r"#\d+", joe.run("think [num(Bell)]")).group(0)
+
+    for key, thing, expected in (("me", "me", "1"), ("!me", "me", "0"), ("*Ann", "*Ann", "1"), ("*Ann", "me", "0"), ("=me|*Ann", "*Ann", "1"), ("color:b*", "Bell", "1"), ("color:r*", "Bell", "0"), ("+color:b*", "me", "1"),
+                                 (number, "me", "1"), (f"={number}", "me", "0"), ("$me", "Bell", "1"), ("$me", "*Ann", "0"), ("rule/1", "*Ann", "1"), ("rule/1", "me", "0"), ("secret:yes", "*Ann", "0"),
+                                 ("", "me", "#-1 INVALID KEY"), ("\\(me", "me", "#-1 INVALID KEY"), ("&", "me", "#-1 INVALID KEY"), ("me", "nothing", "#-1 NO MATCH")):
+        found = joe.run(f"think <[testlock({key},{thing})]>")
+        checks.check(f"testlock({key},{thing})", f"<{expected}>" in found, repr(found))
+
+    checks.check("without another object", "<1>" in ann.run("think <[testlock(sex:*|me,me)]>"))
+    checks.check("before the power", "<0>" in ann.run("think <[testlock(!me,me)]>"))
+    wizard.run("@power *Ann=pass_locks")
+    checks.check("one that passes all the locks", "<1>" in ann.run("think <[testlock(!me,me)]>"))
+    wizard.run("@dig/teleport Cave")
+    wizard.run("@create Hidden")
+    wizard.run("drop Hidden")
+    hidden = re.search(r"#\d+", wizard.run("think [num(Hidden)]")).group(0)
+    wizard.run("@set here=unfindable")
+    wizard.run("@set Hidden=unfindable")
+    found = joe.run(f"think <[testlock(me,{hidden})]>")
+    checks.check("an object that cannot be located", "PERMISSION DENIED" in found or "NO MATCH" in found, repr(found))
+
+    def gives(text, expected, client=joe):
+        found = client.run(f"think <{text}>").rsplit("<done", 1)[0]
+        checks.check(text, f"<{expected}>" in found, repr(found)[:300])
+
+    # lockfilter()
+    me, ann_number = (re.search(r"<(#\d+)>", client.run("think <[num(me)]>")).group(1) for client in (joe, ann))
+    everyone = f"#1 {me} {number} nobody #99999 {ann_number}"
+    wizard.run("@power *Ann=!pass_locks")
+
+    # The wizard is in a hidden place
+    for key, expected in (("rule/1", ann_number), ("!=me", f"{number} {ann_number}"), ("*Ann|=me", f"{me} {ann_number}"), ("sex:z", ""), ("&", "#-1 INVALID KEY")):
+        gives(f"[lockfilter({key},{everyone})]", expected)
+
+    gives(f"[lockfilter(=me|*Ann,{me}|{number}|{ann_number},|)]", f"{me}|{ann_number}")
+    gives(f"[lockfilter(=me|{hidden},{hidden} {me})]", me)
+    gives("[lockfilter(me,)]", "")
+
+    # ldelete(): several positions, from the end too, and another output delimiter
+    for call, expected in (("a b c d,2 3", "a d"), ("a b c d,3 2 3", "a d"), ("a b c d,-1", "a b c"), ("a b c d,1 -1", "b c"), ("a b c d,-9 9 0", "a b c d"), ("a|b|c|d,2 4,|", "a|c"), ("a|b|c|d,2,|,-", "a-c-d"),
+                           ("a b c,1 2 3", ""), ("a b c,2", "a c"), ("a b c,0", "a b c"), ("a b c,9", "a b c"), ("a b c,", "a b c"), ("a b c,x", "a b c"), (",1", ""), ("foo bar baz boing,3,,%b~%b", "foo ~ bar ~ boing"),
+                           ("lemon|orange|pear|apple,2 3,|", "lemon|apple")):
+        gives(f"[ldelete({call})]", expected)
+
+    # lpids() and pidinfo()
+    joe.run("@halt")
+    joe.run("&WAIT Bell=@wait 500=think later, %0")
+    joe.run("@trigger/now Bell/WAIT=x")
+    joe.run("@wait Bell=think signal")
+    joe.run("@wait Bell/500=think both")
+    joe.run("&COUNT Bell=0")
+    joe.run("@wait Bell/COUNT=think named")
+    pids = re.search(r"<([\d ]*)>", joe.run("think <[lpids()]>")).group(1).split()
+    checks.check("lpids()", len(pids) == 4, str(pids))
+    wait, signal_, both, named = (pids + [""] * 4)[:4]
+    gives("[lpids(me,wait)]", wait)
+    gives("[lpids(me,semaphore)]", f"{signal_} {both} {named}")
+    gives("[lpids(Bell,independent)]", wait)
+    gives("[lpids(Bell,semaphore independent)]", "")
+    gives("[words(lpids(Bell))]", 4)
+    gives("[lpids(me,other)]", "#-1 INVALID ARGUMENT")
+    gives(f"[lpids({me})]", "#-1 PERMISSION DENIED", ann)
+    gives("[lpids()]", "", ann)
+    gives("[lpids(all)]", "", ann)
+    checks.check("lpids() of a wizard", set(pids) <= set(re.search(r"<([\d ]*)>", wizard.run("think <[lpids()]>")).group(1).split()))
+    found = joe.run(f"think <[pidinfo({wait})]>")
+    checks.check("pidinfo()", re.search(rf"<wait {number} (49\d|500) #-1 #-1 think later, %0>", found), repr(found))
+    gives(f"[pidinfo({signal_},queue object attribute time,|)]", f"semaphore|{number}|Semaphore|-1")
+    gives(f"[pidinfo({named},attribute executor)]", f"COUNT {me}")
+    checks.check("pidinfo(): time of a semaphore", re.search(r"<(49\d|500)>", joe.run(f"think <[pidinfo({both},time)]>")))
+    gives(f"[pidinfo({wait},command)]", "#-1 PERMISSION DENIED", ann)
+    gives("[pidinfo(99999)]", "#-1 INVALID PID")
+    gives("[pidinfo(x)]", "#-1 INVALID PID")
+    gives(f"[pidinfo({wait},zork)]", "#-1 INVALID FIELD")
+
+    # scan()
+    joe.run("@create Mold")
+    joe.run("&OLD Mold=$hey there:think")
+    joe.run("@parent Bell=Mold")
+    joe.run("&HEY Bell=$hey *:think")
+    joe.run("&HEY2 Bell=$h*:think")
+    joe.run("@create Plain")
+    joe.run("&HEY Plain=$hey *:think")
+    all_ = f"{number}/HEY {number}/HEY2 {number}/OLD"
+    gives("[scan(hey there)]", all_)
+    gives(f"[scan({me},hey there)]", all_)
+    gives("[scan(me,hey there,inventory)]", all_)
+    gives("[scan(me,hey there,self break)]", all_)
+    gives("[scan(me,hey there,me room zone globals)]", "")
+    gives("[scan(me,hey there,somewhere)]", "#-1 INVALID ARGUMENT")
+    gives("[scan(nothing at all)]", "")
+    gives("[scan()]", "#-1 FUNCTION (SCAN) EXPECTS BETWEEN 1 AND 3 ARGUMENTS BUT GOT 0")
+    gives("[scan(*Ann,hey there)]", "#-1 PERMISSION DENIED")
+    gives("[scan(*Joe,hey there)]", all_, wizard)
+    joe.run("@lock/use Bell=*Ann")
+    gives("[scan(hey there)]", "", joe)
+    joe.run("@unlock/use Bell")
+    joe.run("drop Bell")
+    wizard.run("@tel *Ann=[loc(*Joe)]")
+    gives("[scan(hey there)]", all_ if "visual" in joe.run("think [flags(Bell)]") else "", ann)
+    joe.run("@set Bell=visual")
+    gives("[scan(hey there)]", all_.replace(f" {number}/OLD", ""), ann)
+    gives("[scan(me,hey there,self)]", "", ann)
 
 
 def test_queue_details(new_server, checks):
@@ -16383,6 +16550,7 @@ TESTS = {
     "connlog": test_connection_log,
     "orphanzone": test_orphan_zone,
     "softcodetools": test_softcode_tools,
+    "softcodecontrol": test_softcode_control,
     "queuedetails": test_queue_details,
     "plainfunctions": test_plain_functions,
     "coloredfunctions": test_colored_functions,

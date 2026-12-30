@@ -144,6 +144,59 @@ void do_end(dbref player, dbref cause, int key, char *condstr, char *cmdstr, cha
 	}
 }
 
+/** @brief Free the arguments that \@retry gave to a list of actions */
+void free_retry_args(char *args[], int nargs)
+{
+	for (int i = 0; args && i < nargs; i++)
+	{
+		XFREE(args[i]);
+	}
+
+	XFREE(args);
+}
+
+/**
+ * @brief \@retry <condition>[=<arg>,...]: the list of actions in progress starts again if the condition is true
+ *
+ * process_cmdline() does it, after this command. The arguments replace all those
+ * of the list, as with \@include. They are only evaluated when they are needed.
+ */
+void do_retry(dbref player, dbref cause, int key, char *condition, char *argv[], int nargs, char *cargs[], int ncargs)
+{
+	(void)key;
+
+	/* Typed by a player: there is no list */
+	if (!mushstate.cmd_nest_lev || !xlate(condition))
+	{
+		return;
+	}
+
+	free_retry_args(mushstate.retry_args, mushstate.retry_nargs);
+	mushstate.retry_args = NULL;
+	mushstate.retry_nargs = 0;
+
+	if (nargs > 1 || (nargs == 1 && argv[0] && *argv[0]))
+	{
+		char **args = XCALLOC(nargs, sizeof(char *), "retry_args");
+
+		for (int i = 0; i < nargs; i++)
+		{
+			char *bufc = args[i] = XMALLOC(LBUF_SIZE, "retry_args[i]");
+			char *text = argv[i];
+
+			if (text)
+			{
+				eval_expression_string(args[i], &bufc, player, cause, cause, EV_FCHECK | EV_EVAL | EV_TOP, &text, cargs, ncargs);
+			}
+		}
+
+		mushstate.retry_args = args;
+		mushstate.retry_nargs = nargs;
+	}
+
+	mushstate.retry_called = true;
+}
+
 /* ---------------------------------------------------------------------------
  * do_comment: Implement the @@ (comment) command. Very cpu-intensive :-)
  * do_eval is similar, except it gets passed on arg.

@@ -744,6 +744,7 @@ CMDENT command_table[] = {
     {(char *)"@redirect", NULL, CA_PUBLIC, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_redirect}},
     {(char *)"@reference", reference_sw, CA_PUBLIC, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_reference}},
     {(char *)"@restart", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_restart}},
+    {(char *)"@retry", NULL, CA_GBL_INTERP, 0, CS_TWO_ARG | CS_ARGV | CS_CMDARG | CS_NOINTERP | CS_STRIP_AROUND, NULL, NULL, NULL, {do_retry}},
     {(char *)"@robot", NULL, CA_NO_SLAVE | CA_GBL_BUILD | CA_NO_GUEST | CA_PLAYER, PCRE_ROBOT, CS_TWO_ARG, NULL, NULL, NULL, {create_do_pcreate}},
     {(char *)"@scan", scan_sw, CA_PUBLIC, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_scan}},
     {(char *)"@search", NULL, CA_PUBLIC, SRCH_SEARCH, CS_ONE_ARG | CS_NOINTERP, NULL, NULL, NULL, {do_search}},

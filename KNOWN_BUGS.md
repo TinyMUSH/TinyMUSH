@@ -1,10 +1,10 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1487.
+Last review: December 30, 2026, for v4.0.0.1493.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
-**If you run a version older than v4.0.0.1420, upgrade.** See the [security fixes](#fixed-by-version) below.
+**If you run a version older than v4.0.0.1487, upgrade.** See the [security fixes](#fixed-by-version) below.
 
 ## Open Problems
 
@@ -41,8 +41,14 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 
 ## Fixed by Version
 
+### v4.0.0.1493
+- New command `@retry`, which starts a list of actions again while a condition is true, with new arguments. It comes from PennMUSH, as the functions below.
+- New functions `testlock()` and `lockfilter()`: would this object, or these objects, pass a lock with this key?
+- New function `scan()`: the attributes that would answer to a command. New functions `lpids()` and `pidinfo()`: the commands that wait in the queue.
+- `ldelete()` removes several words at once, counts from the end with negative positions, and takes an output delimiter. It only used the first position before.
+
 ### v4.0.0.1487
-- `ps(<PID>)` follows the same rule as the list of the queue: you must control the object that runs the command, or have the See_Queue power.
+- **Security: any player could read the commands of others in the queue** ([GHSA-7qp2-pc9q-7mjf](https://github.com/TinyMUSH/TinyMUSH/security/advisories/GHSA-7qp2-pc9q-7mjf)). `ps(<PID>)` follows the same rule as the list of the queue: you must control the object that runs the command, or have the See_Queue power.
 - The test program removes the semaphores that LMDB leaves on macOS.
 
 ### v4.0.0.1481

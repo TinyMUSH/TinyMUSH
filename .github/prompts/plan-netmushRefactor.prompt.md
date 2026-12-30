@@ -1,6 +1,6 @@
 # Plan of the work on TinyMUSH
 
-Updated on December 30, 2026, after v4.0.0.1487.
+Updated on December 30, 2026, after v4.0.0.1493.
 
 What is done, what remains, and why each choice was made. The first steps were the refactoring of `src/netmush`, hence the name of this page.
 
@@ -37,7 +37,7 @@ What is done, what remains, and why each choice was made. The first steps were t
 
 ## Status
 
-All the steps below are finished. In version 1466, `src/netmush` has 200 `.c` files and about 118,000 lines, without the slaves. 23 files have more than 1000 lines.
+Steps 1 to 26 are finished. Step 27 is in progress. In version 1466, `src/netmush` has 200 `.c` files and about 118,000 lines, without the slaves. 23 files have more than 1000 lines.
 
 | Steps | Subject |
 |---|---|
@@ -46,6 +46,7 @@ All the steps below are finished. In version 1466, `src/netmush` has 200 `.c` fi
 | 8 to 15 | Connections, SQL, flags of the modules, Telnet, public API, characters of the AI, panels, links |
 | 16, 17, 24 | Ideas from TinyMUX and PennMUSH |
 | 25, 26 | Mail and bulletin board in the web client, and its sounds |
+| 27 | More functions and commands of PennMUSH: in progress |
 | 18 to 23 | Inherited locks, help of the modules, login screens, bulletin board, review with random commands, signatures |
 
 ### Not decided
@@ -859,3 +860,23 @@ Done, with the test `websounds` and [docs/SOUNDS.md](../../docs/SOUNDS.md) for t
 - **The page uses Web Audio, not `<audio>`**: `fetch()` was already allowed by its security policy, there is no need for the requests of parts of files (`Range`), and the fades and the loops are exact. The cost is the memory of a long music.
 - **A browser holds the sounds until a click.** Those that come before are dropped, or they would all play together; only a music without end waits.
 - The version 2 of the protocol (direction, `Update`, `Listener`, `Pause`) is not there.
+
+## Step 27: more functions and commands of PennMUSH
+
+A second comparison with PennMUSH (commit `8b6305b`), of all its functions and commands. The examples of its help were run here too: they show the functions that have the same name and another meaning. In this order:
+
+- **A. Control and tools for softcode.** `@retry`, `testlock()`, `lockfilter()`, `scan()`, `lpids()`, `pidinfo()`: **done**, with the test `softcodecontrol`. `@hook/override` and `@hook/extend` are the largest part, and wait until the end.
+- **B. Lists and regular expressions.** `ldelete()` removes all the positions that it receives, as in TinyMUX and PennMUSH: **done**. Then `reswitch()`, `reglmatch()`, `reglattr()`, `isregexp()`, `cond()`, `setsymdiff()`, `randextract()`, `namegrab()`, `vmin()`, `vmax()`.
+- **C. Text and time.** `timestring()`, `stringsecs()`, `timecalc()`, `secscalc()`, `ordinal()`, `fraction()`, `colors()`, `decompose()`, `brackets()`.
+- **E. Other names** for what already exists: `urlencode()`, `urldecode()`, `@ifelse`, `semipose`...
+- **D. Scenes and players.** `@message` with `@pageformat` and `@chatformat`; `follow`, `unfollow`, `dismiss`, `desert`; `@grep`, `@whereis`.
+
+Rules of this step:
+
+- **`@retry` belongs to one list of actions**, the one where it is: `process_cmdline()` starts it again after the command. `parse_to()` cuts the text that it reads, so the list keeps a copy. The limit of the commands stops a loop without end.
+- **`testlock()` uses our keys**, those of `@lock`, and not those of PennMUSH (`TYPE^PLAYER`).
+- **No `fn()`**: it calls the original function when `@function` replaced it. Here `@function` refuses the name of a function of the server.
+- **`scan()` shares the search of `@scan`** (`scan_places()`), but only gives what would really answer.
+- **Same name, other meaning: ours stay**, because they follow TinyMUSH 3 or TinyMUX: `linsert()`, `lreplace()`, `trim()`, `squish()`, `inc()`, `dec()`, `unique()`, `hmac()`. A table for those who come from PennMUSH will tell the differences.
+
+Not to take: `@respond`, `@sitelock` and `@config`, which we have in another form; `checkpass()` and `pcreate()`, for security; `buy`, `@suggest`, `accent()`, `ns...()`, `@recycle`.
