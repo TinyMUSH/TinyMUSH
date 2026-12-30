@@ -27,6 +27,16 @@ extern char *api_describe(const API_OPERATION *operation, const JSON_OBJECT *req
 /** @brief Run the operation as this player: adds fields to the reply, or an error */
 extern bool api_run_operation(const API_OPERATION *operation, dbref player, const JSON_OBJECT *request, TEXT *reply);
 
+/* The parts of a reply. Each one starts with a comma, except api_add_dbref_value() */
 extern void api_add_error(TEXT *message, const char *error, const char *detail);
+extern bool api_fail(TEXT *reply, const char *error, const char *detail); /*!< api_add_error(), then false */
+extern void api_add_name(TEXT *reply, const char *name);
+extern void api_add_text(TEXT *reply, const char *name, const char *value);
+extern void api_add_number(TEXT *reply, const char *name, long long value);
+extern void api_add_dbref_value(TEXT *reply, dbref object);
+extern void api_add_dbref(TEXT *reply, const char *name, dbref object);
+extern void api_add_colored_text(TEXT *reply, const char *name, dbref player, const char *value);
+
 extern void api_clean(JSON_OBJECT *request);
 extern bool api_is_plain(const JSON_FIELD *field, const char *controls);
+extern bool api_read_lines(const JSON_FIELD *field, TEXT *text);
