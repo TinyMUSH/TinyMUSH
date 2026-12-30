@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 30, 2026, after v4.0.0.1460.
+Updated on December 30, 2026, after v4.0.0.1465.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -1112,6 +1112,7 @@ A second comparison with TinyMUX, of all its functions and commands. In this ord
 - **D. Small functions. Done** (`functions_string_letters.c`, `functions_math_numbers.c`, and the files of the similar functions), and the switches `page/blind`, `@oemit/list`, `@teleport/list`, `@dolist/break`, `@trigger/notify`.
 - **E. Other names. Done**, for what already exists, for softcode that comes from TinyMUX.
 - **B. Paths. Done** (`functions_object_route.c`, `cmd_walk.c`). `route()`, `lrooms()`, `@walk`, `@patrol` and the flag `NAVIGABLE`. TinyMUX keeps tables of the paths; here each search explores the map, 0.2 ms for 4900 rooms, and a travel keeps its path until an exit of it changes.
+- **History of the connections. Done** (`net_history.c`). `connlog()` and `addrlog()`, off by default: `connection_log`, `connection_log_days`. TinyMUX keeps it in SQLite; here it is a text file beside the database, `<name>.connlog`, out of the backups and flatfiles. A dbref that is used again must never show the addresses of the previous player: `history_forget()` when a player is destroyed or becomes a toad, and `connlog()` ignores what is older than the player.
 
 Not to take: Lua, JIT, reality levels, `@email`, `@icmd`, `@dbclean`, and `@protect`: our aliases, 10 for each player, already reserve names.
 
