@@ -1597,8 +1597,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   Specifies whether the clients of 'api_port' can use the operations eval, get,
   set and examine, with the permissions of their player. With No, they only have
-  the commands of the game, and the operation who. The agent module always has
-  them.
+  the commands of the game, the operation who, and those of the modules mail and
+  bbs, which do no more than their commands. The agent module always has them.
  
   See also: api_port.
  

@@ -23,17 +23,8 @@
 #include "net_api_requests.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
-
-#define API_FIELDS_MAX 3 /*!< Strings that an operation needs */
-
-struct api_operation
-{
-    const char *name;
-    const char *command; /*!< The player needs access to this command */
-    bool (*run)(dbref player, const JSON_OBJECT *request, TEXT *reply);
-    const char *fields[API_FIELDS_MAX + 1];
-};
 
 /* ---------------------------------------------------------------------------
  * Parts of the reply
@@ -85,6 +76,12 @@ void api_add_number(TEXT *reply, const char *name, long long value)
     snprintf(number, sizeof(number), "%lld", value);
     api_add_name(reply, name);
     text_puts(reply, number);
+}
+
+void api_add_bool(TEXT *reply, const char *name, bool value)
+{
+    api_add_name(reply, name);
+    text_puts(reply, value ? "true" : "false");
 }
 
 void api_add_dbref_value(TEXT *reply, dbref object)
@@ -181,6 +178,20 @@ bool api_is_plain(const JSON_FIELD *field, const char *controls)
     }
 
     return utf8_is_ascii(field->value) || (mushconf.charset == CHARSET_UTF8 && utf8_is_clean(field->value));
+}
+
+long api_read_number(const JSON_OBJECT *request, const char *name, long max)
+{
+    const JSON_FIELD *field = json_find(request, name);
+    long value = 0;
+
+    if (!field || field->type != JSON_NUMBER || strspn(field->value, "0123456789") != field->len || field->len > 18)
+    {
+        return -1;
+    }
+
+    value = strtol(field->value, NULL, 10);
+    return value <= max ? value : -1;
 }
 
 /** @brief Text of several lines, as the game keeps it: they end with \r\n. False if it is too long */
@@ -413,8 +424,7 @@ static bool _run_examine(dbref player, const JSON_OBJECT *request, TEXT *reply)
     api_add_dbref(reply, "object", thing);
     api_add_text(reply, "type", (Typeof(thing) <= TYPE_PLAYER) ? types[Typeof(thing)] : "other");
     api_add_dbref(reply, "owner", Owner(thing));
-    api_add_name(reply, "examinable");
-    text_puts(reply, all ? "true" : "false");
+    api_add_bool(reply, "examinable", all);
 
     if (all || mushconf.read_rem_name || nearby_or_control(player, thing) || isPlayer(thing))
     {
@@ -492,8 +502,7 @@ static bool _run_who(dbref player, const JSON_OBJECT *request, TEXT *reply)
 
         if (See_Hidden(player))
         {
-            api_add_name(reply, "hidden");
-            text_puts(reply, Hidden(d->player) ? "true" : "false");
+            api_add_bool(reply, "hidden", Hidden(d->player));
         }
 
         if (Wizard_Who(player))
@@ -512,20 +521,44 @@ static bool _run_who(dbref player, const JSON_OBJECT *request, TEXT *reply)
 }
 
 static const API_OPERATION operations[] = {
-    {"eval", "think", _run_eval, {"text"}},
-    {"get", "examine", _run_get, {"object", "attribute"}},
-    {"set", "&", _run_set, {"object", "attribute", "value"}},
-    {"examine", "examine", _run_examine, {"object"}},
-    {"who", "who", _run_who, {NULL}},
+    {"eval", "think", _run_eval, {"text"}, false, false},
+    {"get", "examine", _run_get, {"object", "attribute"}, false, false},
+    {"set", "&", _run_set, {"object", "attribute", "value"}, false, false},
+    {"examine", "examine", _run_examine, {"object"}, false, false},
+    {"who", "who", _run_who, {NULL}, true, false},
+    {NULL, NULL, NULL, {NULL}, false, false},
 };
+
+/** Those of the modules */
+static const API_OPERATION **tables = NULL;
+static int table_count = 0;
+
+bool register_operations(const char *module, const API_OPERATION *table)
+{
+    for (const API_OPERATION *operation = table; operation->name; operation++)
+    {
+        if (api_find_operation(operation->name))
+        {
+            log_write(LOG_ALWAYS, "MOD", "API", "Module %s: the operation %s is already used", module, operation->name);
+            return false;
+        }
+    }
+
+    tables = (const API_OPERATION **)XREALLOC(tables, (table_count + 1) * sizeof(*tables), "tables");
+    tables[table_count++] = table;
+    return true;
+}
 
 const API_OPERATION *api_find_operation(const char *name)
 {
-    for (size_t i = 0; i < sizeof(operations) / sizeof(operations[0]); i++)
+    for (int i = -1; i < table_count; i++)
     {
-        if (!strcmp(operations[i].name, name))
+        for (const API_OPERATION *operation = i < 0 ? operations : tables[i]; operation->name; operation++)
         {
-            return &operations[i];
+            if (!strcmp(operation->name, name))
+            {
+                return operation;
+            }
         }
     }
 
@@ -555,7 +588,7 @@ char *api_describe(const API_OPERATION *operation, const JSON_OBJECT *request)
     text_puts(&text, "api ");
     text_puts(&text, operation->name);
 
-    for (const char *const *name = operation->fields; *name; name++)
+    for (const char *const *name = operation->fields; *name && !operation->quiet; name++)
     {
         const JSON_FIELD *field = json_find(request, *name);
 
@@ -581,14 +614,18 @@ char *api_describe(const API_OPERATION *operation, const JSON_OBJECT *request)
     return line;
 }
 
-bool api_run_operation(const API_OPERATION *operation, dbref player, const JSON_OBJECT *request, TEXT *reply)
+bool api_can_use(dbref player, const char *command)
 {
-    char *name = XSTRDUP(operation->command, "name");
-    CMDENT *command = (CMDENT *)hashfind(name, &mushstate.command_htab);
+    char *name = XSTRDUP(command, "name");
+    CMDENT *entry = (CMDENT *)hashfind(name, &mushstate.command_htab);
 
     XFREE(name);
+    return entry && check_cmd_access(player, entry, NULL, 0);
+}
 
-    if (!command || !check_cmd_access(player, command, NULL, 0))
+bool api_run_operation(const API_OPERATION *operation, dbref player, const JSON_OBJECT *request, TEXT *reply)
+{
+    if (!api_can_use(player, operation->command))
     {
         return api_fail(reply, "no_permission", "This player cannot use the matching command.");
     }

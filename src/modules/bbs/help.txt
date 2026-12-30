@@ -25,6 +25,8 @@
   These commands look like those of Myrddin's BBS, a bulletin board in
   softcode for TinyMUSH, TinyMUX and PennMUSH, with a @ in place of the +.
  
+  The web client shows the bulletin board beside the text of the game.
+ 
   The softcode has functions to read and write messages: 'help bbs functions'.
   The wizards have other commands: 'wizhelp bbs'.
  

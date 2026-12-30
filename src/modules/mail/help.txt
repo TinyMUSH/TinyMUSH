@@ -55,6 +55,8 @@ Continued in 'help @malias2'.
   and receive mail. Pronoun/function substitution is performed on
   any messages you may try to send.
  
+  The web client also shows your mail beside the text of the game.
+ 
   See 'help mail-players' for an explanation of what constitutes a
   valid player list.
  

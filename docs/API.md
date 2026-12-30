@@ -29,7 +29,7 @@ The address is then `wss://your.game.address:6224` for programs, and `https://yo
 | Parameter | Default | Meaning |
 |---|---|---|
 | `api_port` | `0` | Port, or 0 for no public API |
-| `api_operations` | `yes` | Accept `eval`, `get`, `set` and `examine`. With `no`, a client only has the commands of the game and `who` |
+| `api_operations` | `yes` | Accept `eval`, `get`, `set` and `examine`. With `no`, a client only has the commands of the game, `who`, and the operations of the [mail and the bulletin board](#mail-and-bulletin-board) |
 | `api_proxy` | | Address of the web server in front of the API: see below |
 
 **Without `tls_certificate`**, nothing is encrypted, so the port only accepts the programs of the same computer, at `ws://127.0.0.1:6224`.
@@ -42,6 +42,7 @@ The public API gives a web page with which the players use the game, without ins
 - the colors, and links for the addresses `http` and `https`;
 - a click on an exit, an object or a topic of the help types its command. The page shows this command first, and a setting removes these links;
 - a history of the commands with the arrows Up and Down, and Shift+Enter for a new line. The commands that hold a password are not kept;
+- the mail and the bulletin board beside the text, when the modules `mail` and `bbs` are loaded: read, write, answer and delete, with the number of unread messages. There is nothing to install in the game;
 - panels beside the text, when the softcode of the game sends some: gauges, timers, lists, buttons, a map. See [Panels](PANELS.md);
 - the size of the text, a dark or a light page, and a setting for the screen readers, all kept in the browser.
 
@@ -174,6 +175,7 @@ Each request gets one response:
 | `login_failed` | Wrong name or password, or the game refuses this login |
 | `create_failed` | This name or password is not accepted, or nobody can create a player from there. `output` can tell why |
 | `invalid_field` | A field of `client` or `data` has a value that is not accepted. Nothing changed |
+| `not_sent`, `full`, `busy` | The mail or the bulletin board cannot do it. `output` can tell why |
 | `too_many` | Too many `data` for the command quota: wait a moment |
 | `closed` | The session was closed before this request ran, or by it |
 | `not_found` | No object matches this name, or several do |
@@ -243,13 +245,43 @@ If `examinable` is true, `examine` also gives `flags`, `parent`, `zone`, `money`
 
 Otherwise, it gives `location` if the player can find the object.
 
+### Mail and Bulletin Board
+
+The modules `mail` and `bbs` add their own operations. Without the module, the error is `unknown_op`. They do no more than the commands of the game, and need access to the one in the last column, so `api_operations` does not refuse them. The texts are kept as they are: nothing is evaluated.
+
+| Operation | Fields of the request | Fields of the response | Command |
+|---|---|---|---|
+| `mail_list` | `before`, optional | `folder` (the current one), `count`, `unread`, `messages`, `more` | `@mail` |
+| `mail_read` | `mail` | Those of a message, `to`, `cc`, `text`. The message is then read | `@mail` |
+| `mail_send` | `to`, `subject`, `text` | `recipients`: how many players received it | `@mail` |
+| `mail_clear`, `mail_unclear` | `mail` | A cleared message goes away when the player disconnects | `@mail` |
+| `board_groups` | | `groups`: for each one `group` (its number), `name`, `count`, `unread`, `joined`, `writable` | `@bbread` |
+| `board_list` | `group`, and `before`, optional | `name`, `count`, `writable`, `messages`, `more` | `@bbread` |
+| `board_read` | `group`, `post` | Those of a message, `days` before it goes away (0 for never), `own` if the player can remove it, `text`. The message is then read | `@bbread` |
+| `board_catchup` | `group` | Marks all the messages of the group as read | `@bbcatchup` |
+| `board_post` | `group`, `title`, `text` | `post`, `number` | `@bbpost` |
+| `board_remove` | `group`, `post` | | `@bbremove` |
+
+```json
+{"id":20,"op":"mail_send","to":"Ann \"Big Ben\"","subject":"Tonight","text":"At the harbor.\nJoe"}
+{"id":21,"op":"board_read","group":1,"post":17}
+```
+
+- A message of the mail has `mail`, `number`, `from` (`null` if the player does not exist any more), `name`, `subject`, `sent`, `read`, `urgent` and `cleared`. One of the board has `post`, `number`, `title`, `name`, `posted` and `read`. The times are Unix times.
+- `mail` and `post` name a message in the requests, and never change while the game runs. `number` is the one that the commands use: it changes when a message before it goes away. After a restart of the game, ask for the lists again.
+- A list has at most 100 messages, the last ones first. If `more` is true, `before` with the last `mail` or `post` gives the next ones.
+- `to` is written as for `@mail`: names between spaces, `"names with spaces"`, `*aliases` and `#12`.
+- `text` can have several lines. It can have ANSI colors in a response, but not in a request.
+
+A client that accepts data receives `Mail.Changed` with `{"unread":3}` when its mail changes, and `Board.Changed` with `{"group":1}` when a message arrives in a group that the player follows, or when they read one: it is the time to ask for the list again. The clients of Telnet receive the same with GMCP.
+
 ### Events
 
 | Event | Meaning |
 |-------|---------|
 | `{"event":"text","text":"Ann says \"Hi\""}` | A line that is not the output of a command of this session |
 | `{"event":"text","text":"> ","prompt":true}` | The same, but it waits for an answer on the same line |
-| `{"event":"data","name":"Char.Vitals","value":{"hp":3}}` | Data of the softcode, for a client that accepts them. `value` is not always there |
+| `{"event":"data","name":"Char.Vitals","value":{"hp":3}}` | Data of the softcode or of a module, for a client that accepts them. `value` is not always there |
 | `{"event":"logout"}` | The player logged out (`LOGOUT`). The session stays open for another login. |
 | `{"event":"closed","reason":"quit"}` | Last message of the session. The reason is `full` if there are too many sessions, or `refused` if a site rule refuses this address. |
 

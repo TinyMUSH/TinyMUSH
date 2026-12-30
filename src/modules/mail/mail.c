@@ -23,9 +23,12 @@
 #include "prototypes.h"
 
 #include "mail.h"
+#include "net_api_requests.h"
 
 #include <ctype.h>
+#include <limits.h>
 #include <string.h>
+#include <time.h>
 
 /* --------------------------------------------------------------------------
  * Configuration.
@@ -86,6 +89,8 @@ static MODULE_FLAG mod_mail_flags[] = {
 
 MODVER mod_mail_version;
 
+static unsigned int last_mail_id = 0;
+
 HASHTAB mod_mail_msg_htab;
 
 MODHASHES mod_mail_nhashtable[] = {
@@ -107,6 +112,7 @@ CONF mod_mail_conftable[] = {
 
 static int sign(int);
 static void do_mail_flags(dbref, char *, mail_flag, int);
+static void mail_changed(dbref);
 static void send_mail(dbref, dbref, char *, char *, char *, char *, int, mail_flag, int);
 static int player_folder(dbref);
 static int parse_msglist(char *, struct mail_selector *, dbref);
@@ -1337,6 +1343,7 @@ static void send_mail(dbref player, dbref target, char *tolist, char *cclist, ch
      */
     newp = (struct mail *)XMALLOC(sizeof(struct mail), "newp");
     newp->to = target;
+    newp->id = ++last_mail_id;
     newp->from = player;
     newp->tolist = XSTRDUP(tolist, "newp->tolist");
 
@@ -1393,6 +1400,7 @@ static void send_mail(dbref player, dbref target, char *tolist, char *cclist, ch
         notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "MAIL: You sent your message to %s.", Name(target));
 
     notify_check(target, target, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "MAIL: You have a new message from %s.", Name(player));
+    mail_changed(target);
     did_it(player, target, A_MAIL, NULL, A_NULL, NULL, A_AMAIL, 0,
            (char **)NULL, 0, 0);
     return;
@@ -1896,6 +1904,18 @@ void do_mail(dbref player, dbref cause __attribute__((unused)), int key, char *a
         do_mail_safe(player, arg1);
         break;
     }
+
+    switch (key & ~MAIL_QUOTE)
+    {
+    case MAIL_FOLDER:
+    case MAIL_READ:
+    case MAIL_CLEAR:
+    case MAIL_UNCLEAR:
+    case MAIL_PURGE:
+    case MAIL_FILE:
+        mail_changed(player);
+        break;
+    }
 }
 
 void mod_mail_dump_database(FILE *fp)
@@ -2053,6 +2073,7 @@ void mod_mail_load_database(FILE *fp)
 
         mp = (struct mail *)XCALLOC(1, sizeof(struct mail), "mp");
         mp->to = atoi(nbuf1);
+        mp->id = ++last_mail_id;
         mp->from = getref(fp);
 
         if (read_newdb)
@@ -4830,6 +4851,221 @@ FUN mod_mail_functable[] = {
     {NULL, NULL, 0, 0, 0, NULL}};
 
 /* --------------------------------------------------------------------------
+ * Operations of the API: the mail panel of the web client uses them.
+ */
+
+#define MAIL_PAGE 100 /*!< Messages in one answer of mail_list */
+
+/** @brief Tell the clients of a player that their mail changed, with the number of unread messages */
+static void mail_changed(dbref player)
+{
+    int read = 0, unread = 0, cleared = 0;
+    char data[64];
+
+    if (!Connected(player))
+    {
+        return;
+    }
+
+    count_mail(player, player_folder(player), &read, &unread, &cleared);
+    XSNPRINTF(data, sizeof(data), "Mail.Changed {\"unread\":%d}", unread);
+    send_client_data(player, data);
+}
+
+/** @brief Message of a request, in any folder. The reply has the error if there is none */
+static struct mail *requested_mail(dbref player, const JSON_OBJECT *request, TEXT *reply)
+{
+    long id = api_read_number(request, "mail", UINT_MAX);
+    struct mail *mp = (struct mail *)nhashfind((int)player, &mod_mail_msg_htab);
+
+    while (mp && (id < 0 || mp->id != (unsigned long)id))
+    {
+        mp = mp->next;
+    }
+
+    if (!mp)
+    {
+        api_fail(reply, "not_found", "There is no such message.");
+    }
+
+    return mp;
+}
+
+/** @brief What a list and a message both have */
+static void describe_mail(TEXT *reply, struct mail *mp)
+{
+    char *subject = ansi_strip_ansi(mp->subject), *when = XSTRDUP(mp->time, "when");
+    struct tm parts = {0};
+
+    api_add_dbref(reply, "from", (Good_obj(mp->from) && isPlayer(mp->from)) ? mp->from : NOTHING);
+    api_add_text(reply, "name", mail_name(mp->from));
+    api_add_text(reply, "subject", subject);
+
+    if (do_convtime(when, &parts))
+    {
+        parts.tm_isdst = -1;
+        api_add_number(reply, "sent", (long long)mktime(&parts));
+    }
+
+    api_add_bool(reply, "read", Read(mp));
+    api_add_bool(reply, "urgent", Urgent(mp));
+    api_add_bool(reply, "cleared", Cleared(mp));
+    XFREE(subject);
+    XFREE(when);
+}
+
+/** @brief mail_list: the current folder, the last messages first */
+static bool run_mail_list(dbref player, const JSON_OBJECT *request, TEXT *reply)
+{
+    long before = json_find(request, "before") ? api_read_number(request, "before", UINT_MAX) : UINT_MAX;
+    int count = 0, unread = 0, written = 0, i = 0;
+    struct mail **messages = NULL;
+
+    if (before < 0)
+    {
+        return api_fail(reply, "invalid_field", "'before' is the number 'mail' of a message.");
+    }
+
+    messages = folder_messages(player, &count);
+    api_add_number(reply, "folder", player_folder(player));
+    api_add_number(reply, "count", count);
+    api_add_name(reply, "messages");
+    text_puts(reply, "[");
+
+    for (i = count - 1; i >= 0; i--)
+    {
+        unread += Unread(messages[i]) ? 1 : 0;
+
+        if (messages[i]->id < (unsigned long)before && written <= MAIL_PAGE && written++ < MAIL_PAGE)
+        {
+            char start[64];
+
+            XSNPRINTF(start, sizeof(start), "%s{\"mail\":%u", written > 1 ? "," : "", messages[i]->id);
+            text_puts(reply, start);
+            api_add_number(reply, "number", i + 1);
+            describe_mail(reply, messages[i]);
+            text_puts(reply, "}");
+        }
+    }
+
+    text_puts(reply, "]");
+    api_add_number(reply, "unread", unread);
+    api_add_bool(reply, "more", written > MAIL_PAGE);
+    XFREE(messages);
+    return true;
+}
+
+/** @brief mail_read: a message, which is then read */
+static bool run_mail_read(dbref player, const JSON_OBJECT *request, TEXT *reply)
+{
+    struct mail *mp = requested_mail(player, request, reply);
+
+    if (!mp)
+    {
+        return false;
+    }
+
+    char *to = make_namelist(player, mp->tolist), *cc = make_namelist(player, mp->cclist);
+    bool unread = Unread(mp);
+
+    mp->read |= M_ISREAD;
+    describe_mail(reply, mp);
+    api_add_text(reply, "to", to);
+    api_add_text(reply, "cc", cc);
+    api_add_colored_text(reply, "text", player, get_mail_message(mp->number));
+    XFREE(to);
+    XFREE(cc);
+
+    if (unread)
+    {
+        mail_changed(player);
+    }
+
+    return true;
+}
+
+/** @brief mail_clear and mail_unclear: a cleared message goes away when the player disconnects */
+static bool change_cleared(dbref player, const JSON_OBJECT *request, TEXT *reply, bool cleared)
+{
+    struct mail *mp = requested_mail(player, request, reply);
+
+    if (!mp)
+    {
+        return false;
+    }
+
+    mp->read = cleared ? mp->read | M_CLEARED : mp->read & ~M_CLEARED;
+    mail_changed(player);
+    return true;
+}
+
+static bool run_mail_clear(dbref player, const JSON_OBJECT *request, TEXT *reply)
+{
+    return change_cleared(player, request, reply, true);
+}
+
+static bool run_mail_unclear(dbref player, const JSON_OBJECT *request, TEXT *reply)
+{
+    return change_cleared(player, request, reply, false);
+}
+
+/** @brief mail_send: the text is not evaluated */
+static bool run_mail_send(dbref player, const JSON_OBJECT *request, TEXT *reply)
+{
+    const JSON_FIELD *to = json_find(request, "to"), *subject = json_find(request, "subject"), *lines = json_find(request, "text");
+    TEXT text = {0};
+    char *names = NULL, *list = NULL;
+    int count = 0;
+
+    if (!api_is_plain(to, "") || !api_is_plain(subject, "") || !api_is_plain(lines, "\t\r\n"))
+    {
+        return api_fail(reply, "invalid_text", "A text has a character that the game does not accept.");
+    }
+
+    if (!to->value[strspn(to->value, " ")] || !subject->value[strspn(subject->value, " ")] || !lines->value[strspn(lines->value, " \t\r\n")])
+    {
+        return api_fail(reply, "invalid_field", "A message needs a recipient, a subject and a text.");
+    }
+
+    if (to->len >= LBUF_SIZE || subject->len >= MBUF_SIZE || !api_read_lines(lines, &text))
+    {
+        return api_fail(reply, "too_long", "The message is too long.");
+    }
+
+    names = XMALLOC(LBUF_SIZE, "names");
+    XSTRCPY(names, to->value);
+
+    /* They tell the player what is wrong */
+    if ((list = make_numlist(player, names)) != NULL)
+    {
+        char *title = XSTRDUP(subject->value, "title");
+
+        count = mail_to_list(player, list, NULL, NULL, title, text.data, 0, 1);
+        XFREE(title);
+        XFREE(list);
+    }
+
+    XFREE(names);
+    text_free(&text);
+
+    if (!count)
+    {
+        return api_fail(reply, "not_sent", "The message was not sent.");
+    }
+
+    api_add_number(reply, "recipients", count);
+    return true;
+}
+
+static const API_OPERATION mod_mail_operations[] = {
+    {"mail_list", "@mail", run_mail_list, {NULL}, true, true},
+    {"mail_read", "@mail", run_mail_read, {NULL}, true, true},
+    {"mail_clear", "@mail", run_mail_clear, {NULL}, true, true},
+    {"mail_unclear", "@mail", run_mail_unclear, {NULL}, true, true},
+    {"mail_send", "@mail", run_mail_send, {"to", "subject", "text"}, true, true},
+    {NULL, NULL, NULL, {NULL}, false, false}};
+
+/* --------------------------------------------------------------------------
  * Command tables.
  */
 
@@ -4966,5 +5202,6 @@ void mod_mail_init(void)
     register_commands(mod_mail_cmdtable);
     register_prefix_cmds("-~");
     register_functions(mod_mail_functable);
+    register_operations("mail", mod_mail_operations);
     register_hashtables(NULL, mod_mail_nhashtable);
 }
