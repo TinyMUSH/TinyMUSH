@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1460.
+Last review: December 30, 2026, for v4.0.0.1466.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1466
+- New functions from TinyMUX: `connlog()` shows the last connections of a player, and `addrlog()` those that come from an address. The commands `@connlog` and `@addrlog` show the same in columns. Players only see their own connections, wizards see them all. Thanks to Brazilofmux, the author of TinyMUX.
+- **Off by default**, because addresses are personal data. `connection_log yes` turns this history on, and `connection_log_days` says how long to keep it: 30 days by default. See `wizhelp connection_log`.
 
 ### v4.0.0.1460
 - `@alias`: a player lost all their aliases when one name of the new list was refused, and anybody could then take them. The old aliases now stay.

@@ -123,6 +123,8 @@ void cf_init(void)
 	mushconf.idle_interval = 60;
 	mushconf.retry_limit = 3;
 	mushconf.login_fail_limit = 10;
+	mushconf.connection_log = 0;
+	mushconf.connection_log_days = 30;
 	mushconf.login_fail_period = 60;
 	mushconf.output_limit = 16384;
 	mushconf.paycheck = 0;

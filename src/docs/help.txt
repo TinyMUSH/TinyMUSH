@@ -517,11 +517,11 @@ use
  
 Other:
  
-@colormap	@cron		@crondel	@crontab	@decompile
-@doing		@entrances	@find		@floaters	@last	
-@list		@listcommands	@listmotd	@password	@reference
-@scan		@search		@sshkey		@stats		@sweep
-@warnings	@wcheck		examine		inventory
+@colormap	@connlog	@cron		@crondel	@crontab
+@decompile	@doing		@entrances	@find		@floaters
+@last		@list		@listcommands	@listmotd	@password
+@reference	@scan		@search		@sshkey		@stats
+@sweep		@warnings	@wcheck		examine		inventory
 kill		look		score		version		CHARSET
 DOING		IDLE		INFO		LOGOUT		OUTPUTPREFIX
 OUTPUTSUFFIX	PUEBLOCLIENT	QUIT		SESSION		WHO
@@ -2637,6 +2637,18 @@ See also: @femit, @fsay, say, @force
     0:x / 1:y / 2:z
  
   See also: @trigger
+ 
+& @connlog
+  Command: @connlog [<player>][=<limit>]
+ 
+  Shows your last connections: when they began, how long they lasted, how they
+  ended and the address they came from. The last one is first. <limit> is 10 by
+  default, and at most 100.
+ 
+  Only wizards can give the name of another player.
+ 
+  A game only keeps this history if its configuration has connection_log.
+  See also: connlog(), @last, @sshkey.
  
 & @last
   Command: @last <player>
@@ -6287,7 +6299,8 @@ See also: @link, @open.
 & OBJECT FUNCTIONS
   Topic: Object Functions
  
-	andflags()	children()	con()		conn()
+	addrlog()	andflags()	children()	con()
+	conn()		connlog()
 	controls()	creation()	doing()		elock()
 	elockstr()	entrances()	exit()		findable()
 	flags()		fullname()	hasflag()	hasflags()
@@ -11783,6 +11796,37 @@ performed and the walk down the list stops.
   Not all configuration options can be obtained this way; some are protected
   for security reasons, while others don't have a single simple value
   (access directives, for instance).
+ 
+& CONNLOG()
+& ADDRLOG()
+  Function: connlog(<player>[, <limit>])
+            addrlog(<pattern>[, <limit>])
+ 
+  Return the last connections of <player>, or those whose address matches
+  <pattern>, with * and ?. They begin with the last one, one in each line:
+ 
+    <number>|<dbref>|<start>|<end>|<host>|<address>|<reason>
+ 
+  The times are in seconds, as for secs(). <end> is 0 if the player is still
+  connected with it. The <reason> says how it ended: 'quit', 'timeout'...
+  'lost' is for those that a crash of the server ended: <end> is then the time
+  when the server came back. The dbref is #-1 if the player is destroyed.
+ 
+  <limit> is 10 by default, and at most 100.
+ 
+  You can only read your own connections with connlog(). Your objects cannot.
+  Wizards can read those of everybody, and use addrlog().
+ 
+  A game only keeps this history if its configuration has connection_log, and
+  for connection_log_days days: see config(connection_log). Otherwise, the
+  functions return #-1 CONNECTION LOG IS OFF.
+ 
+  Example:
+    > think connlog(me, 2)
+    42|#15|1798640000|0|localhost|127.0.0.1|
+    40|#15|1798630000|1798633600|localhost|127.0.0.1|quit
+ 
+  See also: @connlog, @last, conn(), convsecs(), session().
  
 & CONNRECORD()
   Function:  connrecord()

@@ -22,15 +22,15 @@
   CD             DOING          internalgoto   slay           WHO
   wizhelp
  
-  @addcommand    @admin         @apply_marked  @attribute     @backup     
-  @boot          @chownall      @cut           @dbck          @delcommand
-  @destroy       @disable       @doing         @dump          @enable
-  @fixdb         @freelist      @function      @hashresize    @hook
-  @kick          @list          @listcommands  @list_file     @log
-  @logrotate     @mark          @mark_all      @motd          @newpassword
-  @pcreate       @poor          @quota         @readcache
-  @restart       @shutdown      @timecheck
-  @startslave    @timewarp      @toad          @wall
+  @addcommand    @addrlog       @admin         @apply_marked  @attribute
+  @backup        @boot          @chownall      @cut           @dbck
+  @delcommand    @destroy       @disable       @doing         @dump
+  @enable        @fixdb         @freelist      @function      @hashresize
+  @hook          @kick          @list          @list_file     @listcommands
+  @log           @logrotate     @mark          @mark_all      @motd
+  @newpassword   @pcreate       @poor          @quota         @readcache
+  @restart       @shutdown      @startslave    @timecheck     @timewarp
+  @toad          @wall
  
   @allowance     @comment       @timeout
  
@@ -206,6 +206,20 @@
   aliases are restored to their normal names and actions.
  
   See also: @addcommand, @listcommands.
+ 
+& @addrlog
+  Command: @addrlog <pattern>[=<limit>]
+ 
+  Shows the last connections of all the players whose address, or the name of
+  their computer, matches <pattern>, with * and ?. The last one is first.
+  <limit> is 10 by default, and at most 100.
+ 
+  Example:
+    > @addrlog 192.0.2.*=20
+ 
+  To see those of one player, use @connlog <player>. The game only keeps this
+  history with connection_log.
+  See also: connection_log, connection_log_days, login_fail_limit.
  
 & @admin
   Command: @admin <param>=<value>
@@ -1433,7 +1447,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & PARAM LIMITS
   building_limit
   command_invocation_limit                command_recursion_limit
-  conn_timeout                            earn_limit
+  conn_timeout                            connection_log_days
+  earn_limit
   forwardlist_limit                       function_cpu_limit
   function_invocation_limit               function_recursion_limit
   gridsize_limit                          idle_timeout
@@ -1513,35 +1528,36 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   addcommands_obey_uselocks               ansi_colors
   autozone                                booleans_oldstyle
   c_is_command                            charset
-  clone_copies_cost                       dark_actions
-  dark_sleepers                           examine_flags
-  examine_public_attrs                    exit_calls_move
-  fascist_teleport                        global_aconn_uselocks
-  have_pueblo                             have_zones
-  hostnames                               idle_wiz_dark
-  indent_desc                             instant_recycle
-  lag_check                               lag_check_clk
-  lag_check_cpu                           lattr_default_oldstyle
-  local_master_parents                    local_master_rooms
-  look_obey_terse                         match_own_commands
-  move_match_more                         no_ambiguous_match
-  objeval_requires_control                page_requires_equals
-  pemit_any_object                        pemit_far_players
-  player_listen                           player_match_own_commands
-  player_name_minlength                   player_name_spaces
-  public_flags                            quiet_look
-  quiet_whisper                           quotas
-  read_remote_desc                        read_remote_name
-  require_cmds_flag                       robot_speech
-  safer_passwords                         say_uses_comma
-  say_uses_you                            see_owned_dark
-  signal_action                           space_compress
-  sweep_dark                              switch_default_all
-  terse_shows_contents                    terse_shows_exits
-  terse_shows_move_messages               trace_topdown
-  typed_quotas                            unowned_safe
-  use_global_aconn                        visible_wizards
-  wizard_obeys_linklock                   wizard_obeys_openlock
+  clone_copies_cost                       connection_log
+  dark_actions                            dark_sleepers
+  examine_flags                           examine_public_attrs
+  exit_calls_move                         fascist_teleport
+  global_aconn_uselocks                   have_pueblo
+  have_zones                              hostnames
+  idle_wiz_dark                           indent_desc
+  instant_recycle                         lag_check
+  lag_check_clk                           lag_check_cpu
+  lattr_default_oldstyle                  local_master_parents
+  local_master_rooms                      look_obey_terse
+  match_own_commands                      move_match_more
+  no_ambiguous_match                      objeval_requires_control
+  page_requires_equals                    pemit_any_object
+  pemit_far_players                       player_listen
+  player_match_own_commands               player_name_minlength
+  player_name_spaces                      public_flags
+  quiet_look                              quiet_whisper
+  quotas                                  read_remote_desc
+  read_remote_name                        require_cmds_flag
+  robot_speech                            safer_passwords
+  say_uses_comma                          say_uses_you
+  see_owned_dark                          signal_action
+  space_compress                          sweep_dark
+  switch_default_all                      terse_shows_contents
+  terse_shows_exits                       terse_shows_move_messages
+  trace_topdown                           typed_quotas
+  unowned_safe                            use_global_aconn
+  visible_wizards                         wizard_obeys_linklock
+  wizard_obeys_openlock
 
 & access
   Config parameter: access <command> <permlist>
@@ -2869,6 +2885,25 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   Defines <alias> as an alias for the logged-out command (DOING, QUIT, etc.)
   <command>.
+ 
+& connection_log
+& connection_log_days
+  Config parameter: connection_log <yes/no>.  Default: no
+  Config parameter: connection_log_days <days>.  Default: 30
+  With connection_log, the server keeps the address, the start and the end of
+  each connection of the players, for <days> days after its end. The functions
+  connlog() and addrlog() read them, and the commands @connlog and @addrlog:
+  see 'help connlog()' and 'help @connlog'.
+ 
+  Addresses are personal data: tell your players if you use it. They can see
+  their own connections. The history is in <database>/<name>.connlog, and is
+  neither in the backups nor in the flatfiles. It has 100000 connections at
+  most.
+ 
+  With connection_log no, nothing is added, but what is already there only
+  goes after <days> days. To erase it at once, stop the server and delete the
+  file.
+  See also: login_fail_limit.
  
 & login_fail_limit
 & login_fail_period

@@ -67,6 +67,7 @@ Tests:
     moreswitches  page/blind, @oemit/list, @teleport/list, @dolist/break, @trigger/notify
     othernames    other names of the functions, times, contents of a place
     paths         route(), lrooms(), @walk and @patrol
+    connlog       history of the connections: connlog(), addrlog()
     moduleslave  a module that adds its own slave
     moduleflags  flags and powers of the modules, with and without the module
     sql          the module sql, with SQLite
@@ -8191,6 +8192,146 @@ def test_paths(new_server, checks):
     gives(wizard, "alive", "alive")
 
 
+def test_connection_log(new_server, checks):
+    """The history of the connections: who can read it, and how long the server keeps it."""
+    server = new_server("connlog", start=False)
+    config = read_file(server.config) + "\ncommand_quota_max 100000\n"
+    write_file(server.config, config)
+    path = os.path.join(server.dir, "db", "netmush.connlog")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def rows(client, call):
+        text = client.run(f"think <[{call}]>").rsplit("<done", 1)[0]
+        return [row.split("|") for row in text[text.index("<") + 1:text.rindex(">")].split("\r\n") if row]
+
+    def gives(client, call, expected):
+        found = rows(client, call)
+        checks.check(call, found == [[expected]], found)
+
+    # Off by default: nothing is kept
+    gives(joe, "connlog(me)", "#-1 CONNECTION LOG IS OFF")
+    gives(wizard, "addrlog(*)", "#-1 CONNECTION LOG IS OFF")
+    checks.check("config()", rows(joe, "config(connection_log)] [config(connection_log_days)") == [["0 30"]], rows(joe, "config(connection_log)] [config(connection_log_days)"))
+    checks.check("the commands say it", all("does not keep" in client.run(command) for client, command in ((joe, "@connlog"), (wizard, "@addrlog *"))))
+    checks.check("nothing is written", not os.path.exists(path))
+    server.stop()
+
+    # Two connections of Joe, one of them finished
+    write_file(server.config, config + "connection_log yes\n")
+    server.start()
+    started = int(time.time())
+    wizard = god(server)
+    joe = Client(server, ("Joe", "Same12-pass"))
+    joe.run("think ready")
+    joe.send("QUIT")
+    joe.close()
+    checks.check("the end", wait_for(lambda: rows(wizard, "connlog(*Joe)")[0][3] != "0"))
+    joe = Client(server, ("Joe", "Same12-pass"))
+    joe.run("think ready")
+    found = rows(joe, "connlog(me)")
+    checks.check("two connections, the last one first", len(found) == 2 and int(found[0][0]) == int(found[1][0]) + 1, found)
+    checks.check("fields", all(len(row) == 7 and row[1] == "#2" and row[5] == "127.0.0.1" and row[4] and started <= int(row[2]) <= time.time() for row in found), found)
+    checks.check("still connected", found[0][3] == "0" and found[0][6] == "", found)
+    checks.check("finished", int(found[1][3]) >= int(found[1][2]) and found[1][6] == "quit", found)
+    checks.check("limit", rows(joe, "connlog(me,1)") == found[:1] and rows(joe, "connlog(me,0)") == found[:1] and rows(joe, "connlog(me,9999)") == found)
+    checks.check("only for the server", os.stat(path).st_mode & 0o077 == 0)
+
+    # Who can read
+    gives(joe, "connlog(*Wizard)", "#-1 PERMISSION DENIED")
+    gives(joe, "addrlog(*)", "#-1 PERMISSION DENIED")
+    joe.run("@create Spy")
+    gives(joe, "objeval(Spy,connlog(*Joe))", "#-1 PERMISSION DENIED")
+    gives(wizard, "connlog(nosuch)", "#-1 NO MATCH")
+    checks.check("a wizard", rows(wizard, "connlog(*Joe)") == found)
+    checks.check("addresses", all([row[1] for row in rows(wizard, f"addrlog({pattern})")] == ["#2", "#2", "#1"] for pattern in ("*", "127.0.0.?", "127.*", "127.0.0._")), rows(wizard, "addrlog(127.*)"))
+    checks.check("another address", rows(wizard, "addrlog(10.*)") == [])
+
+    # The commands: the same rules, in columns
+    shown = joe.run("@connlog")
+    line = r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d  "
+    checks.check("@connlog", re.search(line + r"still on  .*127\.0\.0\.1.*\r\n" + line + r"0d 00:00    quit  .*127\.0\.0\.1", shown), shown)
+    checks.check("@connlog with a limit", len(re.findall(line, joe.run("@connlog me=1"))) == 1)
+    checks.check("@connlog of another player", "Permission denied." in joe.run("@connlog *Wizard"))
+    checks.check("@connlog of nobody", "I couldn't find that player." in joe.run("@connlog nosuch"))
+    checks.check("@addrlog of a player", "Permission denied." in joe.run("@addrlog *"))
+    checks.check("@connlog of a wizard", len(re.findall(line, wizard.run("@connlog *Joe"))) == 2)
+    shown = wizard.run("@addrlog 127.*")
+    checks.check("@addrlog", len(re.findall(line, shown)) == 3 and shown.count("Joe(#2)") == 2, shown)
+    checks.check("@addrlog without connections", "No connections found." in wizard.run("@addrlog 10.*"))
+    checks.check("@addrlog without address", "Which address?" in wizard.run("@addrlog"))
+
+    # A restart keeps the connections, a crash ends them
+    wizard.send("@restart")
+    wizard.read_until(b"Restart finished.")
+    wizard.run("think ready")
+    checks.check("after @restart", rows(wizard, "connlog(*Joe)") == found, rows(wizard, "connlog(*Joe)"))
+    server.kill()
+    joe.close()
+    server.start()
+    wizard = god(server)
+    after = rows(wizard, "connlog(*Joe)")
+    checks.check("after a crash", after[0][:3] == found[0][:3] and after[0][3] != "0" and after[0][6] == "lost" and after[1:] == found[1:], after)
+    wizard.close()
+    server.stop()
+    checks.check("a clean stop ends the last ones", not [row for row in read_file(path).splitlines() if row.startswith("C") and f"\nD {row.split()[1]} " not in read_file(path)], read_file(path))
+
+    # The old connections go, the damaged lines too
+    now = int(time.time())
+    day = 86400
+    old, recent = f"C 100 2 {now - 90 * day} 10.0.0.1 old\nD 100 {now - 31 * day} quit\n", f"C 101 2 {now - 90 * day} 10.0.0.2 recent\nD 101 {now - 29 * day} quit\n"
+    damaged = f"C 50 2 {now} 10.0.0.3 order\nC 9223372036854775807 2 {now} 10.0.0.3 number\nD 999 {now} quit\nC 102 2\ngarbage\n\nC 103 2 {now} {'9' * 300} {'x' * 900}\nC 104 2 {now} 10.0.0.4 cut"
+    write_file(path, "+CONNLOG 1 200\n" + old + recent + damaged)
+    server.start()
+    wizard = god(server)
+    kept = rows(wizard, "addrlog(10.*,100)")
+    checks.check("30 days", [row[4] for row in kept if row[4] != "cut"] == ["recent"], kept)
+    checks.check("the numbers go on", rows(wizard, "connlog(me,1)")[0][0] == "200", rows(wizard, "connlog(me,1)"))
+    checks.check("the file has no old address", "10.0.0.1 " not in read_file(path) and "garbage" not in read_file(path), read_file(path))
+    checks.check("told in the log", "netmush.connlog is damaged" in read_file(os.path.join(server.dir, "logs", "netmush.log")))
+    wizard.run("@admin connection_log_days=20")
+    checks.check("fewer days", rows(wizard, "addrlog(10.0.0.2)") == [])
+    wizard.run("@admin connection_log_days=30")
+
+    # A new player with the same dbref does not read the history of a destroyed one
+    wizard.run("@destroy/override/instant *Joe")
+    checks.check("destroyed", rows(wizard, "addrlog(10.0.0.2)")[0][1] == "#-1", rows(wizard, "addrlog(10.0.0.2)"))
+    wizard.close()
+    server.stop()
+    server.start()
+    wizard = god(server)
+    checks.check("also after a new start", rows(wizard, "addrlog(10.0.0.2)")[0][1] == "#-1", rows(wizard, "addrlog(10.0.0.2)"))
+
+    # The same for a toad, and for a player that is more recent than the history
+    for name in ("Ann", "Max"):
+        wizard.run(f"@pcreate {name}=Same12-pass")
+    recent = rows(wizard, "num(*Max)")[0][0]
+    Client(server, ("Ann", "Same12-pass")).close()
+    checks.check("Ann", wait_for(lambda: rows(wizard, "connlog(*Ann)") and rows(wizard, "connlog(*Ann)")[0][3] != "0"), rows(wizard, "connlog(*Ann)"))
+    dbref = rows(wizard, "num(*Ann)")[0][0]
+    wizard.run("@toad *Ann")
+    checks.check("a toad", dbref not in [row[1] for row in rows(wizard, "addrlog(*)")], rows(wizard, "addrlog(*)"))
+    wizard.close()
+    server.stop()
+    write_file(path, read_file(path) + f"C 9000 {recent[1:]} {now - 5 * day} 10.0.0.5 before\nD 9000 {now - 4 * day} quit\n")
+    server.start()
+    wizard = god(server)
+    checks.check("older than the player", len(rows(wizard, "addrlog(10.0.0.5)")) == 1 and rows(wizard, "connlog(*Max)") == [], rows(wizard, "connlog(*Max)"))
+
+    # Off again: nothing is added, but the connections in progress still end
+    other = Client(server, ("Max", "Same12-pass"))
+    other.run("think ready")
+    number = rows(wizard, "connlog(*Max)")[0][0]
+    wizard.run("@admin connection_log=no")
+    gives(wizard, "connlog(me)", "#-1 CONNECTION LOG IS OFF")
+    size = read_file(path).count("\nC ")
+    other.close()
+    checks.check("still ends", wait_for(lambda: f"\nD {number} " in read_file(path)), f"{number}: {read_file(path)[-200:]}")
+    other = Client(server, ("Max", "Same12-pass"))
+    other.run("think ready")
+    checks.check("nothing is added", read_file(path).count("\nC ") == size)
+
+
 def test_small_functions(new_server, checks):
     """The small functions that come from TinyMUX: characters, choices, sorts, statistics, digests and base64."""
     server = new_server("smallfunctions", start=False)
@@ -15831,6 +15972,7 @@ TESTS = {
     "moreswitches": test_more_switches,
     "othernames": test_other_names,
     "paths": test_paths,
+    "connlog": test_connection_log,
     "orphanzone": test_orphan_zone,
     "softcodetools": test_softcode_tools,
     "plainfunctions": test_plain_functions,

@@ -1395,6 +1395,8 @@ static void run_startup(void)
 		load_restart_db();
 	}
 
+	history_load();
+
 	/*
 	 * We have to do an update, even though we're starting up, because
 	 * there may be players connected from a restart, as well as objects.

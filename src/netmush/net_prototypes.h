@@ -82,6 +82,17 @@ extern int boot_off(dbref player, char *message);
 extern int boot_by_port(int port, int no_god, char *message);
 extern int check_connect(DESC *d, char *msg);
 
+/* net_history.c */
+extern void history_connect(const DESC *d);
+extern void history_disconnect(const DESC *d, const char *reason);
+extern void history_forget(dbref player);
+extern void history_do_second(void);
+extern void history_load(void);
+extern void do_connlog(dbref player, dbref cause, int key, char *name, char *limit);
+extern void do_addrlog(dbref player, dbref cause, int key, char *pattern, char *limit);
+extern void fun_connlog(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
+extern void fun_addrlog(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
+
 /* net_login_limit.c */
 extern int login_wait(const struct in6_addr *address);
 extern int login_failed(const struct in6_addr *address);

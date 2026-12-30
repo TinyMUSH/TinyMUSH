@@ -557,6 +557,7 @@ void dispatch(void)
     mushstate.now = time(NULL);
     cque_do_second();
     walk_do_second();
+    history_do_second();
 
     /*
      * Module API hook

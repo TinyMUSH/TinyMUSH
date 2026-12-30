@@ -806,6 +806,7 @@ void destroy_player(dbref victim)
 	}
 
 	boot_off(victim, (char *)"You have been destroyed!");
+	history_forget(victim);
 	halt_que(victim, NOTHING);
 	count = chown_all(victim, player, player, 0);
 	/*
