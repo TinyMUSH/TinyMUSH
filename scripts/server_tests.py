@@ -1778,7 +1778,7 @@ def test_saved_modules(new_server, checks):
     checks.check("title", "Boss" in client.run("comlist"), client.run("comlist"))
 
     # Nothing changes, so nothing is written
-    time.sleep(2.5)
+    checks.check("the files stay the same", quiet())
     before = files()
     client.run("say hello")
     time.sleep(2.5)
@@ -11575,7 +11575,8 @@ def test_channel_history(new_server, checks):
     before = wizard.run(texts)
     checks.check("something to save", before.count("|") == 4, repr(before[-300:]))
     path = module_file(server, "comsys")
-    wait_for(lambda: '\"hello\"' in read_file(path))
+    # On a slow disk, the server waits longer between two saves
+    checks.check("saved", wait_for(lambda: r'\"hello\"' in read_file(path), 120))
     checks.check("version of the file", read_file(path).startswith("+V5\n"))
     server.process.kill()
     server.process.wait()
@@ -11603,7 +11604,7 @@ def test_channel_history(new_server, checks):
     says(wizard, "think <[crecall(Secret,9)]>", "<>", "nothing is left")
     wizard.run("@channel/history Secret=0")
     wizard.run("@channel/history Public=0")
-    checks.check("the old format", wait_for(lambda: read_file(path).startswith("+V4\n") and "Secret" in read_file(path)))
+    checks.check("the old format", wait_for(lambda: read_file(path).startswith("+V4\n") and "Secret" in read_file(path), 120))
     wizard.run("@channel/history Secret=9")
     wizard.run("s kept")
     wizard.run("s too")
@@ -15921,6 +15922,37 @@ def run_test(name, test, game, workdir, port):
     return checks, time.time() - started
 
 
+OWNER_FILE = "owner.pid"  # In the directory of a run: the process that uses it
+
+
+def remove_run(workdir):
+    """Stop the programs that still run from this directory, then delete it."""
+    listing = subprocess.run(["ps", "-axww", "-o", "pid=,args="], capture_output=True, text=True, errors="replace", check=False).stdout
+
+    for line in listing.splitlines():
+        pid, _, command = line.strip().partition(" ")
+
+        if workdir + os.sep in command and int(pid) != os.getpid():
+            try:
+                os.kill(int(pid), signal.SIGKILL)
+            except OSError:
+                pass
+
+    shutil.rmtree(workdir, ignore_errors=True)
+
+
+def remove_old_runs():
+    """Clean up after the runs that were killed: their servers would keep their ports."""
+    for path in glob.glob(os.path.join(os.path.realpath(tempfile.gettempdir()), "tinymush-tests-*", OWNER_FILE)):
+        try:
+            os.kill(int(read_file(path)), 0)
+        except ProcessLookupError:
+            print(f"Removing what an interrupted run left: {os.path.dirname(path)}", flush=True)
+            remove_run(os.path.dirname(path))
+        except (OSError, ValueError):
+            pass
+
+
 def main():
     parser = argparse.ArgumentParser(description="TinyMUSH server tests")
     parser.add_argument("game", help="installed game directory (it is not modified)")
@@ -15942,8 +15974,19 @@ def main():
         configs = sorted(glob.glob(os.path.join(SCRIPTS, "regression", "*.conf")), key=os.path.getsize, reverse=True)
         tests.update({os.path.basename(c)[:-5]: regression_test(c, args.telnet) for c in configs})
 
+    remove_old_runs()
     workdir = os.path.realpath(tempfile.mkdtemp(prefix="tinymush-tests-"))  # /tmp is a link on macOS
     failed = 0
+
+    def interrupted(number, _frame):
+        remove_run(workdir)
+        os._exit(128 + number)
+
+    if not args.keep:
+        write_file(os.path.join(workdir, OWNER_FILE), str(os.getpid()))
+
+        for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            signal.signal(number, interrupted)
 
     try:
         with ThreadPoolExecutor(args.jobs) as pool:
@@ -15962,7 +16005,7 @@ def main():
         if args.keep:
             print(f"Server directories: {workdir}")
         else:
-            shutil.rmtree(workdir, ignore_errors=True)
+            remove_run(workdir)
 
     print(f"{len(tests) - failed} of {len(tests)} tests passed")
     return 1 if failed else 0
