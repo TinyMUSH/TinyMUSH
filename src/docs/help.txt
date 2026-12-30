@@ -232,7 +232,8 @@ Moving:		@move set
 Individual attribute entries:
  
 @allowance	@comment	@conformat	@daily		@exitformat
-@exitto		@nameformat	@newobjs	@sex		@speechformat
+@exitto		@nameformat	@newobjs	@outpageformat	@pageformat
+@sex		@speechformat
 @startup	@timeout	@va
  
 All available attributes can be listed with '@list attributes'.
@@ -488,12 +489,14 @@ Coming soon.
 Messaging:
  
 @@		@emit		@eval		@femit		@fpose
-@fsay		@npemit		@oemit		@pemit		page
+@fsay		@message	@npemit		@oemit		@pemit
+page
 pose		reply		say		think		whisper
  
 Movement:
  
-@patrol		@teleport	@walk		drop		enter
+@follow		@patrol		@teleport	@walk		drop
+enter
 get		give		goto		home		leave
  
 Database alteration:
@@ -519,9 +522,11 @@ Other:
  
 @colormap	@connlog	@cron		@crondel	@crontab
 @decompile	@doing		@entrances	@find		@floaters
+@grep
 @last		@list		@listcommands	@listmotd	@password
 @reference	@scan		@search		@sshkey		@stats
-@sweep		@warnings	@wcheck		examine		inventory
+@sweep		@warnings	@wcheck		@whereis	examine
+inventory
 kill		look		score		version		CHARSET
 DOING		IDLE		INFO		LOGOUT		OUTPUTPREFIX
 OUTPUTSUFFIX	PUEBLOCLIENT	QUIT		SESSION		WHO
@@ -2595,6 +2600,36 @@ See also: @femit, @fsay, say, @force
   If you have permissions to search anyone, you can specify the /all
   switch, which searches for all floating rooms in the database.
  
+& @follow
+& follow
+& unfollow
+& dismiss
+& desert
+& followers
+  Command: @follow [<object>]
+           @follow/stop [<object>]
+           @follow/dismiss [<object>]
+           @follow/desert [<object>]
+ 
+  When you follow a player or a thing, you take the same exits, enter the same
+  objects and leave them, if you are in the same place and you pass the same
+  locks. You do not follow somebody who teleports or goes home, nor somebody
+  who is DARK. You can still go somewhere else on your own.
+ 
+  @follow alone tells who you follow and who follows you.
+ 
+  /stop    - Stop following <object>, or everybody.
+  /dismiss - Make <object>, or everybody, stop following you.
+  /desert  - Both.
+ 
+  Both sides are told each time. @lock/follow controls who may follow you.
+  Nothing is kept when the server stops.
+ 
+  In most games, 'follow', 'unfollow', 'dismiss' and 'desert' are other names
+  for these four commands.
+ 
+  See also: followers(), following(), @lock, @walk.
+
 & @force
   Command: @force[/<switch>] <player/object>=<command>
   
@@ -2609,6 +2644,31 @@ See also: @femit, @fsay, say, @force
   being placed on the queue. /inline is another name of /now.
  
   See also: puppets.
+
+& @grep
+  Command: @grep[/<switches>] <object>[/<attributes>]=<text>
+ 
+  Tells which attributes of <object> have <text>, which is not evaluated: you
+  can look for some code. <attributes> can have wildcards.
+ 
+  The following switches are available:
+    /nocase - Ignore the case.
+    /parent - Look at the attributes of the parents too.
+    /print  - Show the values, with what was found in bright.
+    /regexp - <text> is a regular expression.
+    /wild   - <text> has wildcards, for the whole value. The case is ignored.
+ 
+  /ilist and /iprint are '/list/nocase' and '/print/nocase'. /list is the
+  default.
+ 
+  Examples:
+    > @grep me=[pemit(
+    Matches of '[pemit(' on Joe(#5): DESCRIBE HELLO
+    > @grep/print me/H*=pemit
+    HELLO: [pemit(%#,Hello.)]
+ 
+  See also: grep(), @search, @decompile.
+ 
 
 & @halt
   Command: @halt [<object | player>]
@@ -2839,6 +2899,8 @@ Type 'help @lock locks' for a list of the different types of locks.
      DropLock:     Players/Things: controls who may DROP the object.
      EnterLock:    Players/Things: controls who may ENTER the object if the
                                    object is ENTER_OK.
+     FollowLock:   Players/Things: controls who may follow the object: see
+                                   'help @follow'.
      GiveLock:     Players/Things: controls who may give the object.
      HeardLock:    All:            controls who can hear a PRESENCE object.
      HearsLock:    All:            controls what a PRESENCE object hears.
@@ -3115,6 +3177,32 @@ Type 'help @lock locks' for a list of the different types of locks.
     > @lock message = me | *recipient
     Both you and the player recipient may get the message.
 
+& @message
+& @message2
+  Command: @message[/<switches>] <recipients>=<text>,[<object>/]<attribute>
+                                 [,<arg0>[,<arg1>]...]
+ 
+  Sends to each recipient the result of <object>/<attribute>, evaluated with
+  the arguments as %0, %1... Without <object>, each recipient gets the result
+  of its own attribute. An argument that is only ## becomes the dbref of the
+  recipient.
+ 
+  A recipient gets <text> if there is no such attribute, or if you cannot read
+  it. An empty result sends nothing.
+ 
+  The following switches are available:
+    /noeval - Evaluate nothing before.
+    /oemit  - As @oemit/list: everybody in the place, but not <recipients>.
+    /remit  - As @remit/list: <recipients> are places.
+    /silent - For PennMUSH: there is never a confirmation.
+ 
+  Example, for a language that some players know:
+    > &ELVISH me=[ifelse(hasflag(%1,marker0),%0,scramble(%0))]
+    > @message/remit here=You hear something.,me/ELVISH,Good evening,##
+ 
+  See also: message(), @pemit, @pageformat, speak().
+ 
+
 & @mvattr
   Command: @mvattr <object>=<old>,<new>[,<copy1>]...
   This command moves attributes around on an object.  The attribute <old> is
@@ -3247,6 +3335,29 @@ See also: @emit, @oemit, @npemit, page
      /inventory - Create the exit on yourself.
  
   See also: @dig, @link, LINKING.
+
+& @pageformat
+& @outpageformat
+  Command: @pageformat <object>=<format>
+           @outpageformat <object>=<format>
+  Attributes: Pageformat, Outpageformat
+ 
+  Pageformat gives the form of the pages that you receive, and Outpageformat
+  the form of what you see when you page somebody. An empty result shows
+  nothing.
+ 
+    %0 - The message, without : ; or "
+    %1 - ':' or ';' for a pose, or '"'
+    %2 - The alias of the one who pages
+    %3 - The dbrefs of those who are paged. After a page/blind, only yours.
+    %4 - The usual message
+    %# - The one who pages
+ 
+  Example:
+    > @pageformat me=[ansi(hc,PAGE)] %4
+ 
+  See also: page, @message, speak().
+ 
 
 & @parent
   Command: @parent <object> [=<parent>]
@@ -4101,6 +4212,15 @@ See also: JUMP_OK, FIXED, home, @lock
  
   See also: @warnings, @entrances, @search, @sweep.
  
+& @whereis
+  Command: @whereis <player>
+ 
+  Tells you where a player is, and tells the player that you asked. A player
+  who does not want this can do '@set me=UNFINDABLE'.
+ 
+  See also: UNFINDABLE, loc(), where().
+ 
+
 & @wipe
   Command: @wipe <object>[/<wild-attr>]
  
@@ -6374,7 +6494,8 @@ See also: @link, @open.
 	conn()		connlog()
 	controls()	creation()	doing()		elock()
 	elockstr()	entrances()	exit()		findable()
-	flags()		fullname()	hasflag()	hasflags()
+	flags()		followers()	following()	fullname()
+	hasflag()	hasflags()
 	haspower()	hastype()	hears()		height()
 	home()		idle()		inzone()	isobjid()
 	knows()
@@ -6417,7 +6538,7 @@ See also: @link, @open.
 	wipe()
  
   Output functions:
-  	 oemit()	pemit()		remit()
+  	message()	oemit()		pemit()		remit()
  
 & LIST FUNCTIONS
   Topic: List Functions
@@ -12323,6 +12444,16 @@ performed and the walk down the list stops.
  
   See also: setdiff(), setinter(), sort().
 
+& MESSAGE()
+  Function: message(<recipients>,<text>,[<object>/]<attribute>[,<arg0>[, ...
+                    <arg9>[,<switch>]]])
+ 
+  This side-effect function does the same as @message. <switch> is 'remit' or
+  'oemit': it needs the ten arguments before it, even if they are empty.
+ 
+  See also: @message, pemit(), remit(), oemit().
+ 
+
 & MERGE()
   Function: merge(<string1>,<string2>,<character>)
   
@@ -13157,7 +13288,7 @@ performed and the walk down the list stops.
   as if the command '@pemit/list <list of dbrefs>=<string>' had been
   invoked.
  
-  See also: oemit(), remit().
+  See also: oemit(), remit(), message().
  
 & REMIT()
   Function:  remit(<list of dbrefs>,<string>)
@@ -14994,6 +15125,17 @@ performed and the walk down the list stops.
   carriage-return/newline will be chopped off. This is particularly useful
   for nibbling extra newlines off piped ('%|') output.
  
+& FOLLOWERS()
+& FOLLOWING()
+  Function: followers(<object>)
+  Function: following(<object>)
+ 
+  Return the dbrefs of those who follow <object>, and of those that it
+  follows. You must control <object>.
+ 
+  See also: @follow.
+ 
+
 & FORCE()
   Function: force(<object>, <action>)
  

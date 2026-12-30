@@ -8871,6 +8871,214 @@ def test_penn_names(new_server, checks):
     gives("[conn(*Joe)]", "-1")
 
 
+def test_scenes(new_server, checks):
+    """Formats of the pages and channels, @message, @follow, @grep and @whereis, from PennMUSH."""
+    server = new_server("scenes", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    shutil.copy(os.path.join(SCRIPTS, "..", "src", "configs", "alias.conf"), os.path.join(server.dir, "configs", "alias.conf"))
+    server.start()
+    wizard, joe, ann = players(server, "Joe", "Ann")
+    number = {name: re.search(r"<(#\d+)>", wizard.run(f"think <[num(*{name})]>")).group(1) for name in ("Joe", "Ann", "Wizard")}
+
+    def shows(name, client, expected, absent=None):
+        """What this client received."""
+        found = client.run("think").rsplit("<done", 1)[0]
+        checks.check(name, expected in found and (absent is None or absent not in found), repr(found))
+
+    def gives(client, text, expected):
+        found = client.run(f"think <{text}>").rsplit("<done", 1)[0]
+        checks.check(text, f"<{expected}>" in found, repr(found))
+
+    # Pages
+    joe.run("think")
+    ann.run("think")
+    joe.run("@pageformat me=P(%0|%1|%2|%3|%4)")
+    wizard.run("@alias me=Wiz")
+    wizard.run("page Joe=hello there")
+    shows("Pageformat", joe, f"P(hello there|\"|Wiz|{number['Joe']}|Wizard pages: hello there)", "\nWizard pages")
+    wizard.run("page Joe Ann=:waves")
+    shows("Pageformat of a pose", joe, f"P(waves|:|Wiz|{number['Joe']} {number['Ann']}|From afar, to (Joe, Ann): Wizard waves)")
+    shows("the page of the others does not change", ann, "From afar, to (Joe, Ann): Wizard waves", "P(")
+    wizard.run("page/blind Joe Ann=;'s secret")
+    shows("a blind page does not tell who else got it", joe, f"P('s secret|;|Wiz|{number['Joe']}|", number["Ann"])
+    joe.run("@outpageformat me=O(%0|%1|%3|%4)")
+    checks.check("Outpageformat", f"O(hi|\"|{number['Ann']}|You paged Ann with 'hi'.)" in joe.run("page Ann=hi"), "no format")
+    joe.run("@pageformat me=[setq(0,bad)]")
+    wizard.run("page Joe=nothing")
+    shows("an empty format hides the page", joe, "", "nothing")
+    joe.run("@pageformat me=[iter(lnum(5000),add(1,1))][iter(lnum(5000),add(1,1))][iter(lnum(5000),add(1,1))]")
+    wizard.run("page Joe=still here")
+    shows("a format that takes too much gives the usual page", joe, "Wizard pages: still here")
+    joe.run("@pageformat me=%0[pemit(%#,busy)][force(me,page Wizard=back)]")
+    found = wizard.run("page Joe=loop")
+    shows("a format can send a page", joe, "loop")
+    checks.check("the answer comes once", found.count("Joe pages: back") == 1, repr(found))
+    joe.run("@pageformat me=")
+    joe.run("@outpageformat me=")
+    wizard.run("page Joe=plain")
+    shows("without a format", joe, "Wizard pages: plain")
+
+    # Channels
+    wizard.run("@ccreate Public")
+    wizard.run("@channel/history Public=10")
+
+    for client in (wizard, joe, ann):
+        client.run("addcom pub=Public")
+
+    wizard.run("comtitle pub=Captain")
+    joe.run("@chatformat me=C(%0|%1|%2|%3|%4|%5|%6)")
+    joe.run("think")
+    ann.run("think")
+    wizard.run("pub hello, all")
+    header = "[Public]"
+    shows("Chatformat", joe, f"C(Public|{header} Captain Wizard says, \"hello, all\"|{number['Wizard']}|\"|hello, all|Wizard|Captain)")
+    shows("the channel of the others does not change", ann, f'{header} Captain Wizard says, "hello, all"', "C(")
+    wizard.run("pub :waves")
+    shows("Chatformat of a pose", joe, f"|{number['Wizard']}|:|waves|Wizard|Captain)")
+    wizard.run("@cemit Public=news")
+    shows("Chatformat of @cemit", joe, f"C(Public|{header} news|{number['Wizard']}|||news||)")
+    ann.run("pub off")
+    shows("Chatformat of the channel itself", joe, f"C(Public|{header} Ann has left this channel.|{number['Ann']}|@|")
+    joe.run("@set me=nospoof")
+    wizard.run("pub who am I")
+    shows("NOSPOOF stays", joe, f"[Wizard({number['Wizard']})")
+    joe.run("@set me=!nospoof")
+    joe.run("@chatformat me=[setq(0,x)]")
+    wizard.run("pub unseen")
+    shows("an empty format hides the channel", joe, "", "unseen")
+    checks.check("the history keeps the usual form", 'Captain Wizard says, "unseen"' in joe.run("pub last 10"), "no")
+    joe.run("@chatformat me=[force(me,pub off)]%1")
+    wizard.run("pub leave")
+    shows("a format can leave the channel", joe, "leave")
+    joe.run("@chatformat me=")
+
+    # @message
+    wizard.run("&FMT me=F(%0|%1|%#)")
+    wizard.run("&FMT *Joe=J(%0|%1)")
+    wizard.run("@set *Joe/FMT=visual")
+    joe.run("think")
+    ann.run("think")
+    wizard.run("@message *Joe *Ann=usual,me/FMT,one,##")
+    shows("@message with the attribute of an object", joe, f"F(one|{number['Joe']}|{number['Wizard']})")
+    shows("## is each recipient", ann, f"F(one|{number['Ann']}|{number['Wizard']})")
+    wizard.run("@message *Joe *Ann=usual,FMT,two,x")
+    shows("@message with the attribute of the recipient", joe, "J(two|x)")
+    shows("the usual message without this attribute", ann, "usual", "F(")
+    wizard.run("@message *Joe=usual,#-2/FMT,three,x")
+    shows("#-2 is the recipient", joe, "J(three|x)")
+    wizard.run("think [message(*Joe,usual,me/FMT,four)]")
+    shows("message()", joe, f"F(four||{number['Wizard']})")
+    wizard.run("think [message(here,usual,me/FMT,five,##,,,,,,,,,remit)]")
+    shows("message() with remit", ann, f"F(five|{number['Ann']}|")
+    joe.run("think")
+    wizard.run("@message/oemit *Joe=usual,me/FMT,six")
+    shows("@message/oemit", ann, "F(six|")
+    shows("@message/oemit leaves this one out", joe, "", "six")
+    wizard.run("&HIDDEN *Joe=H(%0)")
+    joe.run("think")
+    ann.run("@message *Joe=usual,HIDDEN,seven")
+    shows("an attribute that the sender cannot read does not run", joe, "usual", "H(")
+    checks.check("@message without an attribute", "Which attribute" in wizard.run("@message *Joe=usual"), "no error")
+
+    # @grep
+    wizard.run("@create Box")
+    wizard.run("@create Model")
+    wizard.run("&ONE Box=Red apple [add(1,1)]")
+    wizard.run("&TWO Box=red.pear")
+    wizard.run("&THREE Model=Red plum")
+    wizard.run("@parent Box=Model")
+
+    for command, expected, absent in (
+            ("@grep Box=Red", "ONE", "TWO"), ("@grep/nocase Box=red", "ONE TWO", "THREE"), ("@grep/ilist Box/T*=RED", "TWO", "ONE"), ("@grep/parent Box=Red", "THREE", "TWO"),
+            ("@grep/regexp Box=r.d.p", "TWO", "ONE"), ("@grep Box=d.p", "TWO", "ONE"), ("@grep Box=[add(1,1)]", "ONE", "TWO"), ("@grep/wild Box=red*le*", "ONE", "TWO"), ("@grep/print Box=apple", "ONE: Red apple", "TWO"),
+            ("@grep Box=nothing", "No matching attributes.", "ONE"), ("@grep/regexp Box=(", "missing", "ONE"), ("@grep nosuch=x", "don't see", "ONE"), ("@grep/wild/regexp Box=x", "Illegal", "ONE")):
+        found = wizard.run(command)
+        checks.check(command, expected in re.sub(r"\x1b\[[0-9;]*m", "", found) and absent not in found, repr(found))
+
+    checks.check("@grep of an object of another", "Permission denied" in joe.run("@grep *Ann=x"), "allowed")
+
+    # @whereis
+    checks.check("@whereis", "Ann is at: Limbo" in joe.run("@whereis Ann"), "not found")
+    shows("the player knows it", ann, "Joe has just located your position.")
+    wizard.run("@dig Attic")
+    attic = re.search(r"#\d+", wizard.run("think [search(rooms=Attic)]")).group(0)
+    wizard.run(f"@tel *Ann={attic}")
+    ann.run("@set me=unfindable")
+    checks.check("@whereis UNFINDABLE", "privacy" in joe.run("@whereis Ann"), "found")
+    shows("the player knows it failed", ann, "Joe tried to locate you and failed.")
+    checks.check("@whereis of nobody", "recognize" in joe.run("@whereis Nosuch"), "found")
+    ann.run("@set me=!unfindable")
+    wizard.run("@tel *Ann=#0")
+
+    # Followers
+    wizard.run(f"@open Up={attic}")
+    wizard.run("@dig Cellar=Down,Out")
+    cellar = re.search(r"#\d+", wizard.run("think [search(rooms=Cellar)]")).group(0)
+    joe.run("think")
+    checks.check("follow", "You begin following Wizard." in joe.run("follow Wizard"), "no")
+    shows("the leader knows it", wizard, "Joe begins following you.")
+    ann.run("follow Joe")
+    gives(wizard, "[followers(me)]/[following(*Ann)]/[followers(*Joe)]", f"{number['Joe']}/{number['Joe']}/{number['Ann']}")
+    gives(joe, "[followers(*Ann)]", "#-1 PERMISSION DENIED")
+    checks.check("follow twice", "already" in joe.run("follow Wizard"), "accepted")
+    checks.check("follow yourself", "yourself" in joe.run("follow me"), "accepted")
+    found = joe.run("follow")
+    checks.check("follow alone", "You are following: Wizard" in found and "You are followed by: Ann" in found, repr(found))
+    wizard.run("down")
+    gives(wizard, f"[loc(me)] [loc(*Joe)] [loc(*Ann)]", f"{cellar} {cellar} {cellar}")
+    shows("the follower knows it", joe, "You follow Wizard.")
+    wizard.run("@lock out=*Wizard|*Ann")
+    wizard.run("out")
+    gives(wizard, "[loc(me)] [loc(*Joe)] [loc(*Ann)]", f"#0 {cellar} {cellar}")
+    wizard.run("@tel me=" + cellar)
+    wizard.run("@unlock out")
+    wizard.run("@tel me=#0")
+    gives(wizard, "[loc(*Joe)]", cellar)
+    wizard.run("down")
+    wizard.run("out")
+    gives(wizard, "[loc(me)] [loc(*Joe)] [loc(*Ann)]", "#0 #0 #0")
+
+    # In an object, and out of it
+    wizard.run("@create Bus")
+    wizard.run("drop Bus")
+    wizard.run("@set Bus=enter_ok")
+    bus = re.search(r"#\d+", wizard.run("think [num(Bus)]")).group(0)
+    wizard.run("enter Bus")
+    gives(wizard, "[loc(*Joe)] [loc(*Ann)]", f"{bus} {bus}")
+    wizard.run("leave")
+    gives(wizard, "[loc(*Joe)] [loc(*Ann)]", "#0 #0")
+
+    # A circle, and an exit that comes back to the same place
+    wizard.run("follow Ann")
+    wizard.run("@open Loop=#0")
+    wizard.run("loop")
+    wizard.run("down")
+    gives(wizard, "[loc(me)] [loc(*Joe)] [loc(*Ann)]", f"{cellar} {cellar} {cellar}")
+    wizard.run("out")
+
+    # The end
+    checks.check("unfollow", "You stop following Wizard." in joe.run("unfollow Wizard"), "no")
+    shows("the leader knows the end", wizard, "Joe stops following you.")
+    checks.check("dismiss", "Ann stops following you." in joe.run("dismiss"), "no")
+    checks.check("dismiss nobody", "Nobody" in joe.run("dismiss Ann"), "no")
+    joe.run("follow Ann")
+    ann.run("desert")
+    gives(wizard, "[followers(*Ann)][following(*Ann)][followers(*Joe)][following(me)]", "")
+    joe.run("@lock/follow me=me")
+    checks.check("FollowLock", "not allowed" in ann.run("follow Joe"), "accepted")
+    joe.run("@unlock/follow me")
+    wizard.run("@create Dog")
+    wizard.run("drop Dog")
+    dog = re.search(r"#\d+", wizard.run("think [num(Dog)]")).group(0)
+    wizard.run("@force/now Dog=follow *Joe")
+    gives(wizard, f"[following({dog})]", number["Joe"])
+    joe.run("follow Dog")
+    joe.run("down")
+    gives(wizard, f"[loc({dog})]", cellar)
+    wizard.run(f"@destroy/instant {dog}")
+    gives(wizard, "[followers(*Joe)][following(*Joe)]", "")
+
+
 def test_paths(new_server, checks):
     """The paths between the rooms, and the objects that follow them."""
     server = new_server("paths", start=False)
@@ -16811,6 +17019,7 @@ TESTS = {
     "moreswitches": test_more_switches,
     "othernames": test_other_names,
     "pennnames": test_penn_names,
+    "scenes": test_scenes,
     "paths": test_paths,
     "connlog": test_connection_log,
     "orphanzone": test_orphan_zone,

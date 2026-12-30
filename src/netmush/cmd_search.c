@@ -912,3 +912,33 @@ void do_find(dbref player, dbref cause, int key, char *name)
 
 	notify(player, "***End of List***");
 }
+
+/** @brief @whereis: tell where a player is, and tell the player who asked */
+void do_whereis(dbref player, dbref cause, int key, char *name)
+{
+	const dbref target = *name ? lookup_player(player, name, 1) : NOTHING;
+
+	if (!Good_obj(target))
+	{
+		notify(player, *name ? "I don't recognize that player." : "Which player?");
+		return;
+	}
+
+	const bool found = Has_location(target) && Good_obj(Location(target)) && locatable(player, target, cause) && (!Hidden(target) || See_Hidden(player));
+
+	if (found)
+	{
+		char *place = unparse_object(player, Location(target), 0);
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%s is at: %s", Name(target), place);
+		XFREE(place);
+	}
+	else
+	{
+		notify(player, "That player wishes to have some privacy.");
+	}
+
+	if (target != player && !See_All(player))
+	{
+		notify_check(target, target, MSG_PUP_ALWAYS | MSG_ME, found ? "%s has just located your position." : "%s tried to locate you and failed.", Name(player));
+	}
+}

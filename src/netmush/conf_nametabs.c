@@ -147,6 +147,12 @@ static NAMETAB floaters_sw[] = {
     {(char *)"all", 1, CA_PUBLIC, FLOATERS_ALL},
     {NULL, 0, 0, 0}};
 
+static NAMETAB follow_sw[] = {
+    {(char *)"desert", 2, CA_PUBLIC, FOLLOW_STOP | FOLLOW_DISMISS},
+    {(char *)"dismiss", 2, CA_PUBLIC, FOLLOW_DISMISS},
+    {(char *)"stop", 1, CA_PUBLIC, FOLLOW_STOP},
+    {NULL, 0, 0, 0}};
+
 static NAMETAB force_sw[] = {
     {(char *)"now", 1, CA_PUBLIC, FRC_NOW | SW_MULTIPLE},
     {(char *)"inline", 1, CA_PUBLIC, FRC_NOW | SW_MULTIPLE},
@@ -185,6 +191,17 @@ static NAMETAB goto_sw[] = {
     {(char *)"quiet", 1, CA_PUBLIC, MOVE_QUIET},
     {NULL, 0, 0, 0}};
 
+static NAMETAB grep_sw[] = {
+    {(char *)"ilist", 2, CA_PUBLIC, GREPCMD_NOCASE | SW_MULTIPLE},
+    {(char *)"iprint", 2, CA_PUBLIC, GREPCMD_PRINT | GREPCMD_NOCASE | SW_MULTIPLE},
+    {(char *)"list", 1, CA_PUBLIC, SW_MULTIPLE},
+    {(char *)"nocase", 1, CA_PUBLIC, GREPCMD_NOCASE | SW_MULTIPLE},
+    {(char *)"parent", 2, CA_PUBLIC, GREPCMD_PARENT | SW_MULTIPLE},
+    {(char *)"print", 2, CA_PUBLIC, GREPCMD_PRINT | SW_MULTIPLE},
+    {(char *)"regexp", 1, CA_PUBLIC, GREPCMD_REGEXP | SW_MULTIPLE},
+    {(char *)"wild", 1, CA_PUBLIC, GREPCMD_WILD | SW_MULTIPLE},
+    {NULL, 0, 0, 0}};
+
 static NAMETAB halt_sw[] = {
     {(char *)"all", 1, CA_PUBLIC, HALT_ALL},
     {(char *)"pid", 1, CA_PUBLIC, HALT_PID},
@@ -215,6 +232,7 @@ NAMETAB lock_sw[] = {
     {(char *)"darklock", 2, CA_PUBLIC, A_LDARK},
     {(char *)"droplock", 2, CA_PUBLIC, A_LDROP},
     {(char *)"enterlock", 1, CA_PUBLIC, A_LENTER},
+    {(char *)"followlock", 1, CA_PUBLIC, A_LFOLLOW},
     {(char *)"givelock", 2, CA_PUBLIC, A_LGIVE},
     {(char *)"heardlock", 5, CA_PUBLIC, A_LHEARD},
     {(char *)"hearslock", 5, CA_PUBLIC, A_LHEARS},
@@ -282,6 +300,13 @@ static NAMETAB open_sw[] = {
 
 static NAMETAB pcreate_sw[] = {
     {(char *)"agent", 1, CA_PUBLIC, PCRE_AGENT},
+    {NULL, 0, 0, 0}};
+
+static NAMETAB message_sw[] = {
+    {(char *)"noeval", 1, CA_PUBLIC, SW_NOEVAL | SW_MULTIPLE},
+    {(char *)"oemit", 1, CA_PUBLIC, PEMIT_OEMIT},
+    {(char *)"remit", 1, CA_PUBLIC, PEMIT_CONTENTS},
+    {(char *)"silent", 1, CA_PUBLIC, SW_MULTIPLE},
     {NULL, 0, 0, 0}};
 
 static NAMETAB pemit_sw[] = {
@@ -706,11 +731,14 @@ CMDENT command_table[] = {
     {(char *)"@eval", NULL, CA_NO_SLAVE, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_eval}},
     {(char *)"@femit", femit_sw, CA_LOCATION | CA_NO_GUEST | CA_NO_SLAVE, PEMIT_FEMIT, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_pemit}},
     {(char *)"@find", NULL, CA_PUBLIC, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_find}},
+    {(char *)"@message", message_sw, CA_NO_GUEST | CA_NO_SLAVE, 0, CS_TWO_ARG | CS_ARGV | CS_INTERP, NULL, NULL, NULL, {do_message}},
     {(char *)"@fixdb", fixdb_sw, CA_GOD, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_fixdb}},
     {(char *)"@floaters", floaters_sw, CA_PUBLIC, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_floaters}},
+    {(char *)"@follow", follow_sw, CA_LOCATION | CA_NO_SLAVE, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_follow}},
     {(char *)"@force", force_sw, CA_NO_SLAVE | CA_GBL_INTERP | CA_NO_GUEST, FRC_COMMAND, CS_TWO_ARG | CS_INTERP | CS_CMDARG, NULL, NULL, NULL, {do_force}},
     {(char *)"@fpose", fpose_sw, CA_LOCATION | CA_NO_SLAVE, PEMIT_FPOSE, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_pemit}},
     {(char *)"@fsay", fsay_sw, CA_LOCATION | CA_NO_SLAVE, PEMIT_FSAY, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_pemit}},
+    {(char *)"@grep", grep_sw, CA_PUBLIC, 0, CS_TWO_ARG | CS_NOINTERP, NULL, NULL, NULL, {do_grep}},
     {(char *)"@freelist", NULL, CA_WIZARD, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_freelist}},
     {(char *)"@function", function_sw, CA_GOD, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_function}},
     {(char *)"@halt", halt_sw, CA_NO_SLAVE, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {cque_do_halt}},
@@ -735,6 +763,8 @@ CMDENT command_table[] = {
     {(char *)"@newpassword", NULL, CA_WIZARD, PASS_ANY, CS_TWO_ARG, NULL, NULL, NULL, {do_newpassword}},
     {(char *)"@notify", notify_sw, CA_GBL_INTERP | CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG, NULL, NULL, NULL, {cque_do_notify}},
     {(char *)"@oemit", oemit_sw, CA_LOCATION | CA_NO_GUEST | CA_NO_SLAVE, PEMIT_OEMIT, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_pemit}},
+    {(char *)"@outpageformat", NULL, CA_NO_GUEST | CA_NO_SLAVE, FORMAT_OUTPAGE, CS_TWO_ARG, NULL, NULL, NULL, {do_message_format}},
+    {(char *)"@pageformat", NULL, CA_NO_GUEST | CA_NO_SLAVE, FORMAT_PAGE, CS_TWO_ARG, NULL, NULL, NULL, {do_message_format}},
     {(char *)"@open", open_sw, CA_NO_SLAVE | CA_GBL_BUILD | CA_CONTENTS | CA_NO_GUEST, 0, CS_TWO_ARG | CS_ARGV | CS_INTERP, NULL, NULL, NULL, {create_do_open}},
     {(char *)"@parent", NULL, CA_NO_SLAVE | CA_GBL_BUILD | CA_NO_GUEST, 0, CS_TWO_ARG | CS_FUNCTION, NULL, NULL, NULL, {create_do_parent}},
     {(char *)"@password", NULL, CA_NO_GUEST, PASS_MINE, CS_TWO_ARG, NULL, NULL, NULL, {do_password}},
@@ -774,6 +804,7 @@ CMDENT command_table[] = {
     {(char *)"@wait", wait_sw, CA_GBL_INTERP, 0, CS_TWO_ARG | CS_CMDARG | CS_NOINTERP | CS_STRIP_AROUND, NULL, NULL, NULL, {cque_do_wait}},
     {(char *)"@walk", walk_sw, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_walk}},
     {(char *)"@wall", wall_sw, CA_PUBLIC, SAY_SHOUT, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_say}},
+    {(char *)"@whereis", NULL, CA_PUBLIC, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_whereis}},
     {(char *)"@warnings", NULL, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_warnings}},
     {(char *)"@wcheck", wcheck_sw, CA_NO_GUEST, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_wcheck}},
     {(char *)"@wipe", NULL, CA_NO_SLAVE | CA_NO_GUEST | CA_GBL_BUILD, 0, CS_ONE_ARG | CS_INTERP | CS_FUNCTION, NULL, NULL, NULL, {do_wipe}},
@@ -1190,6 +1221,7 @@ ATTR attr[] = {
     {"Exitto", A_EXITVARDEST, AF_NOPROG, NULL},
     {"Fail", A_FAIL, AF_DEFAULT | AF_NOPROG, NULL},
     {"Filter", A_FILTER, AF_NOPROG, NULL},
+    {"FollowLock", A_LFOLLOW, AF_NOPROG | AF_NOCMD | AF_IS_LOCK, NULL},
     {"Forwardlist", A_FORWARDLIST, AF_NOPROG, fwdlist_ck},
     {"Gfail", A_GFAIL, AF_DEFAULT | AF_NOPROG, NULL},
     {"GiveLock", A_LGIVE, AF_NOPROG | AF_NOCMD | AF_IS_LOCK, NULL},

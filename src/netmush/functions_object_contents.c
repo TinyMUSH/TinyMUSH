@@ -442,3 +442,22 @@ void handle_contents(char *buff, char **bufc, dbref player, dbref caller, dbref 
 		XSAFELTOS(buff, bufc, count, LBUF_SIZE);
 	}
 }
+
+/** @brief followers(<object>), following(<object>): who follows this object, and who it follows */
+void handle_follow(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	const dbref thing = match_thing(player, fargs[0]);
+
+	if (!Good_obj(thing))
+	{
+		XSAFENOMATCH(buff, bufc);
+	}
+	else if (!Controls(player, thing))
+	{
+		XSAFENOPERM(buff, bufc);
+	}
+	else
+	{
+		follow_list(thing, Is_Func(FOLLOW_FOLLOWERS), buff, bufc);
+	}
+}

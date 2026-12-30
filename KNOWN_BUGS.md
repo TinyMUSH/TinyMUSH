@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1504.
+Last review: December 30, 2026, for v4.0.0.1507.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,12 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1507
+- Each player can choose the form of the pages (`@pageformat`, `@outpageformat`) and of the messages of the channels (`@chatformat`). The attributes have the names of PennMUSH and TinyMUX: `Chatformat` starts with the three arguments of TinyMUX.
+- New command `@message` and function `message()`: each recipient gets the result of an attribute, its own or the one of an object.
+- New command `@follow`, with `/stop`, `/dismiss` and `/desert`, functions `followers()` and `following()`, and `@lock/follow`. Those who follow you take the same exits. `follow`, `unfollow`, `dismiss` and `desert` are in `alias.conf`, which an update does not change: the softcode of a game that has these commands still works.
+- New commands `@grep`, which looks for a text in the attributes of an object, and `@whereis`.
 
 ### v4.0.0.1504
 - Names of PennMUSH for what is already here. Functions: `playermem()`, `randword()`, `soundslike()`, `trimtiny()`. Switches: `/inline` of `@dolist`, `@force`, `@switch` and `@trigger`; `/preserve` of `@chown`, `@chownall` and `@chzone`; `/silent` of `@boot` and `give`.

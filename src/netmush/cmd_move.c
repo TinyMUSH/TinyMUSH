@@ -570,6 +570,7 @@ void move_exit(dbref player, dbref exit, int divest, const char *failmsg, int hu
 {
     dbref loc;
     int oattr, aattr;
+    const dbref from = Location(player);
     loc = Location(exit);
 
     switch (loc)
@@ -626,12 +627,14 @@ void move_exit(dbref player, dbref exit, int divest, const char *failmsg, int hu
                 divest_object(player);
             }
 
+            follow_leader(player, from, exit);
             break;
 
         case TYPE_PLAYER:
         case TYPE_THING:
             move_via_exit(player, loc, NOTHING, exit, hush);
             divest_object(player);
+            follow_leader(player, from, exit);
             break;
 
         case TYPE_EXIT:
@@ -1046,6 +1049,7 @@ void do_enter_internal(dbref player, dbref thing, int quiet)
             move_via_generic(player, thing, NOTHING, oattr);
             divest_object(player);
             process_sticky_dropto(loc, player);
+            follow_leader(player, loc, thing);
         }
     }
     else
@@ -1119,6 +1123,7 @@ void do_leave(dbref player, dbref cause, int key)
         if (Good_obj(dest))
         {
             move_via_generic(player, dest, NOTHING, quiet);
+            follow_leader(player, loc, NOTHING);
         }
         else
         {

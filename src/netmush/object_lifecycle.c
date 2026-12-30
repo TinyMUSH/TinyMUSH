@@ -431,6 +431,8 @@ void destroy_obj(dbref player, dbref obj)
 	owner = Owner(obj);
 	good_owner = Good_owner(owner);
 
+	follow_forget(obj);
+
 	/*
 	 * Halt any pending commands (waiting or semaphore)
 	 */

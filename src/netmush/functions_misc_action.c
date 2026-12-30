@@ -181,7 +181,7 @@ void fun_pemit(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 		return;
 	}
 
-	do_pemit_list(player, fargs[0], fargs[1], 0);
+	do_pemit_list(player, fargs[0], fargs[1], 0, NULL);
 }
 
 /**
@@ -206,7 +206,30 @@ void fun_remit(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 		return;
 	}
 
-	do_pemit_list(player, fargs[0], fargs[1], 1);
+	do_pemit_list(player, fargs[0], fargs[1], 1, NULL);
+}
+
+/** @brief message(<recipients>, <usual message>, [<object>/]<attribute>[, <arg0>[, ... , <arg9>[, <switches>]]]): @message */
+void fun_message(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	int key = 0;
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 3, 14, buff, bufc) || !check_command(player, "@message", buff, bufc, cargs, ncargs))
+	{
+		return;
+	}
+
+	if (nfargs == 14)
+	{
+		char *next = NULL;
+
+		for (char *word = strtok_r(fargs[13], " ", &next); word; word = strtok_r(NULL, " ", &next))
+		{
+			key = !strcasecmp(word, "remit") ? PEMIT_CONTENTS : (!strcasecmp(word, "oemit") ? PEMIT_OEMIT : key);
+		}
+	}
+
+	do_message(player, cause, key, fargs[0], fargs + 1, (nfargs == 14) ? 12 : nfargs - 1);
 }
 
 /**

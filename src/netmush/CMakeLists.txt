@@ -50,8 +50,8 @@ set(NETMUSH_SOURCES
     queue_entry.c queue_exec.c queue_halt.c queue_list.c queue_main.c queue_notify.c queue_wait.c
     command_access.c command_conf.c command_core.c command_hooks.c command_list_names.c command_list_server.c
     command_list_settings.c
-    cmd_addcommand.c cmd_create.c cmd_create_object.c cmd_decompile.c cmd_destroy.c cmd_examine.c cmd_flow.c
-    cmd_help.c cmd_hook.c cmd_look.c cmd_look_content.c cmd_look_pretty.c cmd_mark.c cmd_money.c cmd_move.c
+    cmd_addcommand.c cmd_create.c cmd_create_object.c cmd_decompile.c cmd_destroy.c cmd_examine.c cmd_flow.c cmd_follow.c
+    cmd_grep.c cmd_help.c cmd_hook.c cmd_look.c cmd_look_content.c cmd_look_pretty.c cmd_mark.c cmd_message.c cmd_money.c cmd_move.c
     cmd_program.c cmd_quota.c cmd_redirect.c cmd_search.c cmd_set.c cmd_set_attr.c cmd_set_lock.c
     cmd_scan.c cmd_set_name.c cmd_set_owner.c cmd_speech.c cmd_stats.c cmd_sweep.c cmd_verb.c cmd_walk.c cmd_warnings.c cmd_wizard.c
 )
