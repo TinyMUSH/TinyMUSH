@@ -521,6 +521,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   It is recommended that the Startup attribute for player #1 include code
   to set up all global functions.
  
+  When <object> is destroyed, the function gives nothing.
+ 
   Function definitions may not be removed (aside from shutting down and
   restarting the MUSH, but they may be redefined so that they point to an
   unused attribute.  This command may normally only be invoked by God.

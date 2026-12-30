@@ -57,6 +57,7 @@ extern void decompile_flags(dbref player, dbref thing, char *thingname);
 extern dbref create_obj(dbref player, int objtype, const char *name, int cost);
 extern dbref create_obj_from(dbref player, int objtype, const char *name, int cost, dbref source);
 extern void destroy_obj(dbref player, dbref obj);
+extern bool same_object(dbref thing, time_t created);
 extern void do_freelist(dbref player, dbref cause, int key, char *str);
 extern void make_freelist(void);
 extern void divest_object(dbref thing);

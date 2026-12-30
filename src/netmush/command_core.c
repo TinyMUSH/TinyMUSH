@@ -557,8 +557,8 @@ static void cmdent_added(const CMDRUN *run)
 		dbref thing = added[n].thing, aowner = NOTHING;
 		int aflags = 0, alen = 0;
 
-		/* The softcode of an attribute before this one may have deleted it */
-		if ((n > 0) && !added_command_has(cmdname, thing, added[n].atr))
+		/* The softcode of an attribute before this one may have deleted it, and its object may be gone */
+		if (((n > 0) && !added_command_has(cmdname, thing, added[n].atr)) || !same_object(thing, added[n].created))
 		{
 			continue;
 		}
@@ -777,8 +777,7 @@ static void hook_evaluate(void *data, char *args[])
  */
 static bool cmdent_hook(const CMDRUN *run, const HOOKENT *hook, char *text)
 {
-	/* The object of the hook, and not a newer one that has its number */
-	if (!hook || !Good_obj(hook->thing) || (hook->thing == run->player) || (CreateTime(hook->thing) != hook->created))
+	if (!hook || !same_object(hook->thing, hook->created) || (hook->thing == run->player))
 	{
 		return false;
 	}

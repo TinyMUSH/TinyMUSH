@@ -215,6 +215,7 @@ void do_function(dbref player, dbref cause, int key, char *fname, char *target)
         ufp = (UFUN *)XMALLOC(sizeof(UFUN), "ufp");
         ufp->name = XSTRDUP(np, "ufp->name");
         ufp->obj = obj;
+        ufp->created = CreateTime(obj);
         ufp->atr = atr;
         ufp->perms = CA_PUBLIC;
         ufp->next = NULL;
@@ -244,6 +245,7 @@ void do_function(dbref player, dbref cause, int key, char *fname, char *target)
     }
 
     ufp->obj = obj;
+    ufp->created = CreateTime(obj);
     ufp->atr = atr;
     ufp->flags = 0;
 

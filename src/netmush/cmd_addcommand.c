@@ -71,7 +71,7 @@ void do_addcommand(dbref player, dbref cause, int key, char *name, char *command
 		 */
 		for (nextp = (ADDENT *)old->info.added; nextp != NULL; nextp = nextp->next)
 		{
-			if ((nextp->thing == thing) && (nextp->atr == atr))
+			if ((nextp->thing == thing) && (nextp->atr == atr) && same_object(nextp->thing, nextp->created))
 			{
 				notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s already added.", name);
 				return;
@@ -83,6 +83,7 @@ void do_addcommand(dbref player, dbref cause, int key, char *name, char *command
 		 */
 		add = (ADDENT *)XMALLOC(sizeof(ADDENT), "add");
 		add->thing = thing;
+		add->created = CreateTime(thing);
 		add->atr = atr;
 		add->name = XSTRDUP(name, "add->name");
 		add->next = (ADDENT *)old->info.added;
@@ -121,6 +122,7 @@ void do_addcommand(dbref player, dbref cause, int key, char *name, char *command
 		cmd->callseq = CS_ADDED | CS_ONE_ARG | ((old && (old->callseq & CS_LEADIN)) ? CS_LEADIN : 0) | ((key & ADDCMD_PRESERVE) ? CS_ACTOR : 0);
 		add = (ADDENT *)XMALLOC(sizeof(ADDENT), "add");
 		add->thing = thing;
+		add->created = CreateTime(thing);
 		add->atr = atr;
 		add->name = XSTRDUP(name, "add->name");
 		add->next = NULL;

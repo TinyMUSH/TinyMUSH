@@ -99,6 +99,11 @@ void process_hook(HOOKENT *hp, int save_globs, dbref player, dbref cause, char *
 	dbref aowner = NOTHING;
 	GDATA *preserve = NULL;
 
+	if (!same_object(hp->thing, hp->created))
+	{
+		return;
+	}
+
 	/* Retrieve hook attribute from the specified object */
 	tstr = atr_get(hp->thing, hp->atr, &aowner, &aflags, &alen);
 	str = tstr;

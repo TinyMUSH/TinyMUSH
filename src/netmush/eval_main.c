@@ -506,7 +506,8 @@ XSAFENOPERM(buff, bufc);
 }
 else
 {
-tstr = atr_get(ufp->obj, ufp->atr, &aowner, &aflags, &alen);
+/* Without its object, the function gives nothing */
+tstr = same_object(ufp->obj, ufp->created) ? atr_get(ufp->obj, ufp->atr, &aowner, &aflags, &alen) : XSTRDUP("", "tstr");
 
 if (ufp->flags & FN_PRIV)
 {

@@ -1,6 +1,6 @@
 # Plan of the work on TinyMUSH
 
-Updated on December 30, 2026, after v4.0.0.1509.
+Updated on December 30, 2026, after v4.0.0.1511.
 
 What is done, what remains, and why each choice was made. The first steps were the refactoring of `src/netmush`, hence the name of this page.
 
@@ -889,6 +889,7 @@ Rules of this step:
 - **`@message` runs an attribute as `u()`**: the sender must be able to read it. `/spoof` and `/nospoof` of PennMUSH are not there.
 - **Same name, other meaning: ours stay**, because they follow TinyMUSH 3 or TinyMUX: `linsert()`, `lreplace()`, `trim()`, `squish()`, `inc()`, `dec()`, `unique()`, `hmac()`. `help PennMUSH` tells the differences.
 - **A `$`-command that replaces a command** (`cmdent_replaced()`) is compared to the text as it was typed, with the full name of the command and its switches. Only what it captured is evaluated, once, as the arguments of the command would be. If nothing matches, nothing was evaluated, and the usual command runs.
+- **What keeps the number of an object in memory also keeps the time of its creation** (`same_object()`): the number is used again after the object is destroyed. `@function`, `@addcommand` and `@hook` do, with the test `objectlinks`.
 - **The object of `@hook/override` always has the usual command**, so its `$`-command can call it without a loop. `@hook` itself cannot be replaced.
 - **`@hook/override` gives no right**: who cannot use a command does not reach the hook. It takes none either: a command that checks the player in its own code, such as `@boot`, no longer does when it is replaced. The help says so.
 

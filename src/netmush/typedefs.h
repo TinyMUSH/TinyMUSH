@@ -55,7 +55,7 @@ typedef struct hookentry
     dbref thing;
     int atr;  /*!< Attribute, or NOTHING for all the $-commands of the object */
     bool now; /*!< Run the $-command at once, not from the queue */
-    time_t created; /*!< When the object was created, for @hook/override and @hook/extend */
+    time_t created; /*!< When the object was created: see same_object() */
 } HOOKENT;
 
 /** How a hook runs the $-commands of an object: see atr_match_hook() */
@@ -400,6 +400,7 @@ typedef struct ufun
 {
     char *name;         /*!< Function name */
     dbref obj;          /*!< Object ID */
+    time_t created;     /*!< When the object was created: see same_object() */
     int atr;            /*!< Attribute ID */
     unsigned int flags; /*!< Function flags */
     int perms;          /*!< Access to function */
@@ -610,6 +611,7 @@ typedef struct name_table
 typedef struct addedentry
 {
     dbref thing;
+    time_t created; /*!< When the object was created: see same_object() */
     int atr;
     char *name;
     struct addedentry *next;
