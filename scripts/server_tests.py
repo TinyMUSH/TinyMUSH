@@ -7824,7 +7824,12 @@ def test_destroyed_leaves(new_server, checks):
     wizard.run("@oleave here=goes out.")
     wizard.run("@aleave here=@pemit #1=ALEAVE %#")
     joe.run("think ready")
-    found = wizard.run("@destroy/instant Box") + wizard.read_until(b"ALEAVE #").decode("latin-1")
+    found = wizard.run("@destroy/instant Box")
+
+    # The answer of the queue can come before the end of the command, or after
+    if "ALEAVE #" not in found:
+        found += wizard.read_until(b"ALEAVE #").decode("latin-1")
+
     seen = joe.run("think end")
     checks.check("the others see it leave", "Box goes out." in seen and "Box has left." in seen, seen)
     checks.check("@aleave", "ALEAVE #" in found, found)
