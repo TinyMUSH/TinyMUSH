@@ -25,8 +25,10 @@ We also thank:
 
 - Lydia Leong ("Amberyl"), for a lot of good advice, and for the permission to bring the MUSH Manual up to date.
 - Stephen Dennis (Brazilofmux), author of [TinyMUX](https://github.com/brazilofmux/tinymux), where many of our new functions and commands come from: those for the mail and the channels, the history of the channels and of the connections, `@scan`, `route()`, `@walk` and `@patrol`, and dozens of small functions.
-- Ashen-Shugar, of RhostMUSH, who is continuously pointing out new bugs, and throws in an idea now and then.
+- Ashen-Shugar, of RhostMUSH, for the discussions and the ideas that came out of them.
 - The developers of [PennMUSH](https://github.com/pennmush/pennmush), whose work inspired another part of what is new: `@hook/override`, `@retry`, `@message`, `@follow`, the events of the game, the warnings about buildings, `reswitch()`, `timecalc()`, and many names of functions.
+
+AI assistants, GitHub Copilot and Claude, helped to write and review code, tests and documents, under the direction of Eddy Beaupré. The commits name them.
 
 # TinyMUSH 3.3 Credits
 
