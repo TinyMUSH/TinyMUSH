@@ -48,6 +48,9 @@
 /* Define to the last commit date */
 #define TINYMUSH_GIT_RELEASE_DATE "${TINYMUSH_GIT_RELEASE_DATE}"
 
+/* What a module must have to be loaded: the version of the server that it was compiled with */
+#define TINYMUSH_MODULE_BUILD "${TINYMUSH_MODULE_BUILD}"
+
 /* Define to the git hash of the last commit. */
 #define TINYMUSH_GIT_HASH "${TINYMUSH_GIT_HASH}"
 

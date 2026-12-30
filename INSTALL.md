@@ -470,6 +470,7 @@ This also restores the mail and the channels of the backup. To keep those of `db
 **Module fails to load:**
 - Check `module <name>` is in `netmush.conf`
 - Verify `.so` exists in `game/modules/`
+- If the log says that it was compiled for another version, install it again with `install-upgrade`. An installation tells which files of `game/modules/` it did not write: remove those that you do not use any more
 - Check logs: `tail game/logs/netmush.log`
 
 ## Database Restoration

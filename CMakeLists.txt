@@ -173,6 +173,25 @@ include(CTest)
 enable_testing()
 
 find_program(TAR_BINARY tar)
+
+# What a module must have in common with the server that loads it: see cmake/module_versions.cmake. Outside of git, the
+# version is always the same: the headers, which have the structures, then make the difference
+if(TINYMUSH_GIT_HASH)
+    set(TINYMUSH_MODULE_BUILD "TinyMUSH ${TINYMUSH_GIT_VERSION}-${TINYMUSH_GIT_HASH}")
+else()
+    file(GLOB headers ${CMAKE_SOURCE_DIR}/src/netmush/*.h)
+    set(contents "")
+
+    foreach(header ${headers})
+        file(SHA256 ${header} content)
+        string(APPEND contents ${content})
+    endforeach()
+
+    string(SHA256 contents "${contents}")
+    string(SUBSTRING ${contents} 0 8 contents)
+    set(TINYMUSH_MODULE_BUILD "TinyMUSH ${TINYMUSH_GIT_VERSION}-headers-${contents}")
+endif()
+
 configure_file(${CMAKE_SOURCE_DIR}/src/netmush/config.h.in ${CMAKE_CURRENT_BINARY_DIR}/include/config.h)
 
 include_directories(${CMAKE_SOURCE_DIR}/src/netmush)
@@ -203,6 +222,7 @@ function(install_module_help module)
 endfunction()
 
 include("${CMAKE_SOURCE_DIR}/modules.cmake")
+include("${CMAKE_SOURCE_DIR}/cmake/module_versions.cmake")
 include("${CMAKE_SOURCE_DIR}/cmake/install_${TINYMUSH_INSTALL}.cmake")
 
 add_custom_target(install-upgrade

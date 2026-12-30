@@ -47,6 +47,8 @@ Two files decide what happens to it:
 
 A module is loaded when the server starts, and also after `@restart`. After a change, build with the `install-upgrade` target, then restart.
 
+The server only loads a module that was compiled with the same version and the same commit: with the structures of another version, it would crash. CMake adds the version to each module of `modules.cmake` by itself. If you compile yours in another way, add this line to one of its files: `const char netmush_module_build[] = TINYMUSH_MODULE_BUILD;`. When a module is refused, the log says which version it has.
+
 The source file starts with the headers of the server:
 
 ```c
