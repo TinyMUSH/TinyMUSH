@@ -2791,6 +2791,17 @@ def test_hidden_create(new_server, checks):
         checks.check(f"{name}: connect", f"<{name}>" in player.run("think <[name(me)]>"))
         player.close()
 
+    # The two bytes of the end of the line come one after the other: this is one line, not an empty one after it
+    player = Client(server)
+    player.read_until(b"QUIT")
+
+    for part in (b"create Cut\r", b"\n", secret.encode() + b"\r", b"\n", secret.encode() + b"\r\n"):
+        player.sock.sendall(part)
+        time.sleep(0.2)
+
+    checks.check("a line end in two parts", "<Cut>" in player.run("think <[name(me)]>") and exists("Cut"))
+    player.close()
+
     # Two passwords that are not the same: from the start again. Then a refused one, and an empty line
     player = ask("create Max")
     reply(player, secret, again)
