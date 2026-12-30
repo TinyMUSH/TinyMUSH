@@ -546,7 +546,7 @@ static void page_return(dbref player, dbref target, const char *tag, int anum, c
 			struct tm tp;
 			localtime_r(&t, &tp);
 			notify_check(player, target, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s message from %s: %s", tag, Name(target), str2);
-			notify_check(player, target, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%d:%02d] %s message sent to %s.", tp.tm_hour, tp.tm_min, tag, Name(player));
+			notify_check(target, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "[%d:%02d] %s message sent to %s.", tp.tm_hour, tp.tm_min, tag, Name(player));
 		}
 
 		XFREE(str2);
@@ -1002,7 +1002,7 @@ static void whisper_pose(dbref player, dbref target, char *message)
 	buff = XMALLOC(LBUF_SIZE, "buff");
 	XSTRCPY(buff, Name(player));
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s senses \"%s%s\"", Name(target), buff, message);
-	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "You sense %s%s", buff, message);
+	notify_check(target, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "You sense %s%s", buff, message);
 	XFREE(buff);
 }
 

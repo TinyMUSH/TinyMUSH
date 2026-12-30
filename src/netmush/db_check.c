@@ -1142,7 +1142,7 @@ void do_dbck(dbref player, dbref cause, int key)
 
 		if (!Quiet(player))
 		{
-			notify(player, "Done");
+			notify(player, "Done.");
 		}
 	}
 }

@@ -50,6 +50,7 @@ Tests:
     hiddencreate create <name>, which asks for the password twice and hides it
     forcedcommands  softcode that runs commands in the middle of another one
     destroyedleaves  an object that is destroyed leaves its place
+    tellsother       messages for the other player of whisper and page
     nuke         players that are destroyed: disconnected at once, and kept out
     bbs          the bulletin board: groups, messages, locks, what each player read, and its file
     ssh          logins with ssh, line editor, restarts, nothing else than the game
@@ -7248,6 +7249,37 @@ def test_function_memory(new_server, checks):
                            ("destruct(in)", "1"), ("unstructure(st)", "1")):
         found = wizard.run(f"think [{call}]").split("\r\n")[0]
         checks.check(f"{call} works", found.lower() == expected, repr(found))
+
+
+def test_tells_other(new_server, checks):
+    """whisper with a pose, and @idle, @away, @reject: one message for each player, not two for the same one."""
+    server = new_server("tellsother")
+    god_client, ann, joe = players(server, "Ann", "Joe")
+
+    for client in (ann, joe):
+        god_client.run(f"@teleport *{'Ann' if client is ann else 'Joe'}=#0")
+        client.run("think ready")
+
+    def both(command):
+        """What Ann reads after her command, and what Joe reads."""
+        mine = ann.run(command)
+        return mine, joe.run("think ready")
+
+    for text, seen in ((":waves", "Ann waves"), (";'s here", "Ann's here")):
+        mine, other = both(f"whisper Joe={text}")
+        checks.check(f"whisper {text}: the author", f'Joe senses "{seen}"' in mine and "You sense" not in mine, repr(mine))
+        checks.check(f"whisper {text}: the other player", f"You sense {seen}" in other, repr(other))
+
+    joe.run("@idle me=back soon, %N")
+    mine, other = both("page Joe=hello")
+    checks.check("@idle: the author", "Idle message from Joe: back soon, Ann" in mine and "sent to" not in mine, repr(mine))
+    checks.check("@idle: the other player", "Idle message sent to Ann." in other, repr(other))
+
+    joe.run("@reject me=busy")
+    joe.run("@lock/page me=#1")
+    mine, other = both("page Joe=hello")
+    checks.check("@reject: the author", "Reject message from Joe: busy" in mine and "sent to" not in mine, repr(mine))
+    checks.check("@reject: the other player", "Reject message sent to Ann." in other, repr(other))
 
 
 def test_destroyed_leaves(new_server, checks):
@@ -14856,6 +14888,7 @@ TESTS = {
     "sortshiftgrid": test_sort_shift_grid,
     "forcedcommands": test_forced_commands,
     "destroyedleaves": test_destroyed_leaves,
+    "tellsother": test_tells_other,
     "quotafix": test_quota_fix,
     "otherfunctions": test_other_functions,
     "warnings": test_warnings,
