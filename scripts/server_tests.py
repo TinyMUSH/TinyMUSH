@@ -291,7 +291,7 @@ class Server:
             self.process.kill()
             self.process.wait()
 
-        # After a crash, the server starts again by itself in the background.
+        # After a crash or a @restart, the server goes on in the background, with another number.
         try:
             with open(os.path.join(self.dir, "netmush.pid"), encoding="ascii") as f:
                 pid = int(f.read())
@@ -300,6 +300,7 @@ class Server:
 
             if self.dir in command.stdout:
                 os.kill(pid, signal.SIGKILL)
+                wait_for(lambda: not is_running(pid), 5)  # Otherwise the next one can still see it, and refuse to start
         except (OSError, ValueError):
             pass
 
@@ -5776,6 +5777,20 @@ class SqlServer:
             except ProcessLookupError:
                 pass
 
+            # The signal stops the threads one by one: another one can still answer during a moment
+            if number == signal.SIGSTOP:
+                wait_for(lambda: self.is_stopped(pid))
+
+    @staticmethod
+    def is_stopped(pid):
+        """True if no thread of this process runs."""
+        tasks = glob.glob(f"/proc/{pid}/task/*/stat")
+
+        if tasks:
+            return all(read_file(path).rpartition(")")[2].split()[0] in "TtZX" for path in tasks)
+
+        return subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, check=False).stdout.strip()[:1] in ("T", "Z", "")
+
     def stop(self):
         if self.process and self.process.poll() is None:
             self.signal(signal.SIGCONT)
@@ -10802,6 +10817,18 @@ def test_startup(new_server, checks):
     server.process = first
     client.close()
     server.stop()
+
+    # After a crash, another program can have the number of the server: here, a program that works elsewhere
+    pid_file = os.path.join(server.dir, "netmush.pid")
+
+    with subprocess.Popen(["sleep", "300"], cwd="/") as other:
+        try:
+            write_file(pid_file, f"{other.pid}\n")
+            server.start()
+            checks.check("number used by another program", server.pid() == server.process.pid, read_file(pid_file))
+            server.stop()
+        finally:
+            other.kill()
 
     # The log of a previous run is kept
     write_file(main_log, "previous run\n")

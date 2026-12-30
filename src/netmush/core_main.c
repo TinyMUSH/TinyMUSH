@@ -30,6 +30,10 @@
 #include <sys/stat.h>
 #include <sys/resource.h>
 #include <signal.h>
+#include <limits.h>
+#ifdef __APPLE__
+#include <libproc.h>
+#endif
 
 static void init_rlimit(void);
 
@@ -39,13 +43,34 @@ extern LOGFILETAB logfds_table[];
 const lt_dlsymlist lt_preloaded_symbols[] = {{0, (lt_ptr_t)0}};
 #endif
 
-/*
- * Used to figure out if netmush is already running. Since there's
- * so many differences between sysctl implementation, i prefer to
- * call pgrep. If every system would do like FreeBSD and implement
- * PIDFILE(3), the world would be a better place!
+/**
+ * @brief Does this process work in the directory of this game?
+ *
+ * After a crash or a power failure, another program can have the number written in the file, even the server
+ * of another game. When the system does not tell, the answer is yes: two servers must never share a database.
  */
+static bool works_here(pid_t pid)
+{
+	struct stat here, there;
+	char path[PATH_MAX];
 
+#ifdef __APPLE__
+	struct proc_vnodepathinfo info;
+
+	if (proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, sizeof(info)) != (int)sizeof(info))
+	{
+		return true;
+	}
+
+	snprintf(path, sizeof(path), "%s", info.pvi_cdir.vip_path);
+#else
+	snprintf(path, sizeof(path), "/proc/%ld/cwd", (long)pid);
+#endif
+
+	return stat(mushconf.game_home, &here) != 0 || stat(path, &there) != 0 || (here.st_dev == there.st_dev && here.st_ino == there.st_ino);
+}
+
+/** @brief Number of the process of this game if it already runs, 0 otherwise */
 static pid_t isrunning(char *pidfile)
 {
 	FILE *fp;
@@ -75,7 +100,7 @@ static pid_t isrunning(char *pidfile)
 
 	fclose(fp);
 	pid = (pid_t)strtol(buff, (char **)NULL, 10);
-	if (pid > 0 && kill(pid, 0) == 0)
+	if (pid > 0 && kill(pid, 0) == 0 && works_here(pid))
 	{
 		XFREE(buff);
 		return pid;

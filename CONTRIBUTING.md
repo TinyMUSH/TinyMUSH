@@ -41,7 +41,7 @@ When filing a bug report, include:
 **Example:**
 
 ```
-**TinyMUSH Version:** 4.0.0.1466
+**TinyMUSH Version:** 4.0.0.1474
 **OS:** Ubuntu 24.04 LTS
 **Build:** Debug build with default CMake options
 
