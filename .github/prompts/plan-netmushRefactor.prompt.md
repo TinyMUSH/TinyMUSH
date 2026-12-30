@@ -1,6 +1,6 @@
 # Plan of the work on TinyMUSH
 
-Updated on December 30, 2026, after v4.0.0.1478.
+Updated on December 30, 2026, after v4.0.0.1481.
 
 What is done, what remains, and why each choice was made. The first steps were the refactoring of `src/netmush`, hence the name of this page.
 
@@ -45,12 +45,8 @@ All the steps below are finished. In version 1466, `src/netmush` has 200 `.c` fi
 | 7 | UTF-8 |
 | 8 to 15 | Connections, SQL, flags of the modules, Telnet, public API, characters of the AI, panels, links |
 | 16, 17, 24 | Ideas from TinyMUX and PennMUSH |
-| 25 | Mail and bulletin board in the web client |
+| 25, 26 | Mail and bulletin board in the web client, and its sounds |
 | 18 to 23 | Inherited locks, help of the modules, login screens, bulletin board, review with random commands, signatures |
-
-### Decided, not started
-
-- **Sounds in the web client**, with `Client.Media` of GMCP. The player must be able to turn them off.
 
 ### Not decided
 
@@ -852,3 +848,14 @@ Done, with the test `moduleoperations`. A part for each one beside the text, und
 - **`mail` and `post` name the messages, not `id`**, which is the number of the request. A message of the mail receives its number when the server starts, and it is not saved.
 - **`Mail.Changed` and `Board.Changed`** use the way of `oob()`: the clients of GMCP receive them too.
 - **The page** (`slaves/client/messages.js`) keeps a draft when the connection is cut, but only for the same player. It keeps the older pages of a list only if nothing is missing between them.
+
+## Step 26: sounds in the web client
+
+Done, with the test `websounds` and [docs/SOUNDS.md](../../docs/SOUNDS.md) for the authors of games. The test runs its examples as they are written.
+
+- **The protocol is the one of Mudlet**, `Client.Media`, version 1. The softcode already had what it needs: `oob()`.
+- **The files come from the game only.** The page ignores `url`: whoever chooses an address could learn the addresses of the players. `netmush-api` reads the directory `api_sounds`: only audio names, no name that starts with a point, no symbolic link, 16 MiB at most.
+- **It sends a file by parts of 64 KB**, the next one once the client has the one before. A client that waits costs little memory, and one that reads nothing is closed after 10 seconds.
+- **The page uses Web Audio, not `<audio>`**: `fetch()` was already allowed by its security policy, there is no need for the requests of parts of files (`Range`), and the fades and the loops are exact. The cost is the memory of a long music.
+- **A browser holds the sounds until a click.** Those that come before are dropped, or they would all play together; only a music without end waits.
+- The version 2 of the protocol (direction, `Update`, `Listener`, `Pause`) is not there.
