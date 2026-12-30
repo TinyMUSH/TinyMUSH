@@ -2053,7 +2053,10 @@ def test_login_limit(new_server, checks):
 
                 # Who is not connected only gets the login screen for the second line
                 while not any(word in text for word in (b"Either that", b"from your address", b"12345")) or not text.endswith(b"\n"):
-                    part = sock.recv(4096)
+                    try:
+                        part = sock.recv(4096)
+                    except ConnectionResetError:
+                        part = b""  # The server closed the connection before it read our second line
 
                     if not part:
                         break
