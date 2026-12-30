@@ -6351,7 +6351,7 @@ See also: @link, @open.
 	aposs()		default()	edefault()	eval()
 	get()		get_eval()	grep()		grepi()
 	hasattr()	hasattrp()	lattr()		lattrp()
-	reglattr()	lcmds()		crc32obj()
+	reglattr()	lcmds()		crc32obj()	reglattrp()
 	nattr()
 	obj()		objcall()	objeval()	poss()		
 	regrep()	regrepi()	subj()		u()		
@@ -6425,6 +6425,7 @@ See also: @link, @open.
  
   Matching:
 	match()		matchall()	member()	unmatchall()
+	reglmatch()	reglmatchi()	reglmatchall()	reglmatchalli()
  
   Continued in 'help List Functions2'.
  
@@ -6444,12 +6445,14 @@ See also: @link, @open.
 	isort()		group()		ldiff()		linter()	
 	lunion()	revwords()	shuffle()	sort()
 	sortby()	sortkey()	setdiff()	setinter()
+	setsymdiff()	lsymdiff()
 	setunion()	unique()
  
   Other:
  	delimit()	itemize()	lpos()		tokens()
 	words()		linsert()	delextract()	zip()
 	pickrand()	caplist()	lmath()		distribute()
+	randextract()	namegrab()	namegraball()
   
 & MATH FUNCTIONS
   Topic: Math and Logic Functions
@@ -6493,6 +6496,7 @@ See also: @link, @open.
   Vectors:
 	vadd()		vand()		vcross()	vdim()		vdot()
 	vmag()		vmul()		vor()		vsub()
+	vmax()		vmin()
 	vunit()		vxor()
  
 & MISC FUNCTIONS
@@ -6503,6 +6507,8 @@ See also: @link, @open.
 	case()		caseall()	ifelse()
 	iffalse()	iftrue()
 	ifzero()	nonzero()	switch()	switchall()
+	cond()		condall()	ncond()		ncondall()
+	reswitch()	reswitchi()	reswitchall()	reswitchalli()
 	usefalse()	usetrue()
  
   Time:
@@ -6530,6 +6536,7 @@ See also: @link, @open.
 	isalnum()	isalpha()	isdbref()	isdigit()
 	isnum()		isword()	soundex()	soundlike()
 	regmatch()	regmatchi()	streq()		strmatch()
+	isregexp()
 	wildmatch()
   
   String extraction:
@@ -8390,6 +8397,20 @@ performed and the walk down the list stops.
     > @pemit me=vmul(1 2 3,2 3 4)
       2 6 12
  
+& VMAX()
+& VMIN()
+  vmax(<vector>,<vector>[,<delim>][,<output delim>])
+  vmin(<vector>,<vector>[,<delim>][,<output delim>])
+ 
+  Return the largest, or the smallest, of each pair of numbers of two vectors
+  of the same dimensions.
+ 
+  Examples:
+    > think vmax(1 2 3,4 1 2)
+    4 2 3
+    > think vmin(1 2 3,4 1 2)
+    1 1 2
+ 
 & VSUB()
   vsub(<vector>,<vector>[,<delim>][,<output delim>])
  
@@ -8844,6 +8865,40 @@ performed and the walk down the list stops.
   substring would simply be discarded, thogh %q5 would still be '30'.
  
   See also: strmatch(), regmatch(), regmatchi(), wildparse().
+ 
+& ISREGEXP()
+  Function: isregexp(<text>)
+ 
+  Returns 1 if <text> is a valid regular expression, and 0 if not.
+ 
+  Example:
+    > think isregexp(a+b) isregexp(+)
+    1 0
+ 
+  See also: regmatch(), REGEXPS.
+ 
+& REGLMATCH()
+& REGLMATCHI()
+& REGLMATCHALL()
+& REGLMATCHALLI()
+  Function: reglmatch(<list>,<regexp>[,<delim>])
+            reglmatchi(<list>,<regexp>[,<delim>])
+            reglmatchall(<list>,<regexp>[,<delim>][,<output delim>])
+            reglmatchalli(<list>,<regexp>[,<delim>][,<output delim>])
+ 
+  These are match() and matchall() with a regular expression. reglmatch()
+  returns the position of the first word that matches, or 0. reglmatchall()
+  returns the positions of all of them, separated by spaces unless you give
+  an <output delim>. With an 'i' at the end of the name, upper and lower case
+  are the same.
+ 
+  Examples:
+    > think reglmatch(I am testing a test,test)
+    3
+    > think reglmatchall(I am testing a test,test)
+    3 5
+ 
+  See also: match(), matchall(), regrab(), regmatch(), REGEXPS.
  
 & REGMATCH()
   Function:  regmatch(<string>,<regexp>[,<register list>])
@@ -11513,7 +11568,44 @@ performed and the walk down the list stops.
     > say switch(words(foo bar baz),0,No words,1,1 word,#$ words)
     You say, "3 words"
  
-  See also: @switch, switchall(), match().
+  See also: @switch, switchall(), reswitch(), cond(), match().
+ 
+& RESWITCH()
+& RESWITCHI()
+& RESWITCHALL()
+& RESWITCHALLI()
+  Function: reswitch(<str>,<regexp1>,<res1>[,<regexp2>,<res2>]...[,<dflt>])
+ 
+  This is switch() with regular expressions. It returns the result of the
+  first <regexp> that matches <str>, or <dflt> if none does. reswitchall()
+  returns the results of all of those that match. With an 'i' at the end of
+  the name, upper and lower case are the same.
+ 
+  In a result, '#$' is <str>, '$0' is what <regexp> matched, '$1' to '$9' are
+  the groups in parentheses, and '$<name>' is the group (?P<name>...). Write
+  '\\$1' for the text $1. These texts are not evaluated: a player who types
+  brackets cannot run softcode with them. The attributes that the result
+  calls, with u() for example, do not see '$1': give it as an argument.
+ 
+  See 'help RESWITCH2' for the backslashes and examples.
+ 
+  See also: switch(), regmatch(), regedit(), REGEXPS.
+ 
+& RESWITCH2
+  The regular expressions of reswitch() are evaluated first, as the patterns
+  of switch(), and lose their backslashes. Put those that have some in an
+  attribute, or write '\\\\d' for \d and '\\\[' for [.
+ 
+  Examples:
+    > &RE_GIVE me=^give (\d+) (.*)$
+    > think reswitch(give 12 coins,v(RE_GIVE),$2: $1,?)
+    coins: 12
+    > think reswitch(give 12 coins,^give (\\\\d+) (.*)$,$2: $1,?)
+    coins: 12
+    > think reswitchall(hello,^h,H,l+,L,z,Z)
+    HL
+ 
+  See also: switch(), regmatch(), regedit(), REGEXPS.
  
 & SWITCHALL()
   Function: switch(<str>[,<pat1>,<res1>]...[,<dflt>])
@@ -11562,6 +11654,23 @@ performed and the walk down the list stops.
  
   See also: ifelse(), iftrue(), iffalse(), usetrue(), usefalse(),
             switch(), case().
+ 
+& COND()
+& CONDALL()
+& NCOND()
+& NCONDALL()
+  Function: cond(<cond1>,<res1>[,<cond2>,<res2>]...[,<dflt>])
+ 
+  Evaluates the conditions one after the other, and returns the result of the
+  first one that is true, or <dflt> if none is. What follows is not evaluated.
+  condall() evaluates them all, and returns all the results whose condition is
+  true. ncond() and ncondall() look for the conditions that are false.
+ 
+  Example:
+    > think cond(gt(%0,100),hot,gt(%0,50),warm,cold)
+    cold
+ 
+  See also: ifelse(), switch(), firstof(), BOOLEAN VALUES.
  
 & IF()
 & IFELSE()
@@ -12059,8 +12168,23 @@ performed and the walk down the list stops.
     > say setdiff(foo-baz-gleep-bar, bar-moof-gleep,-,+)
     You say, "baz+foo"
  
-  See also: setinter(), setunion(), sort().
+  See also: setinter(), setunion(), setsymdiff(), sort().
 
+& SETSYMDIFF()
+& LSYMDIFF()
+  Function: setsymdiff(<list1>, <list2>[, <delim>][, <output delim>])
+  Function: lsymdiff(<list1>, <list2>[,<sort type>][,<delim>][,<output delim>])
+ 
+  Returns the symmetric difference of two sets: the elements that are only in
+  one of the lists, and not in both. The list that is returned is sorted. See
+  setdiff() for the delimiters and the sort type.
+ 
+  Example:
+    > say setsymdiff(foo baz gleep bar, bar moof gleep)
+    You say, "baz foo moof"
+ 
+  See also: setdiff(), setinter(), setunion().
+ 
 & SETINTER()
 & LINTER()
   Function: setinter(<list1>, <list2>[, <delim>][, <output delim>])
@@ -13311,7 +13435,7 @@ performed and the walk down the list stops.
  
   As lattr(), but with the attributes of the parents of <object>.
  
-  See also: hasattrp(), lattr(), reglattr().
+  See also: hasattrp(), lattr(), reglattr(), reglattrp().
  
 & LINSERT()
   Function: linsert(<list>,<position>,<word>[,<delim>])
@@ -13383,6 +13507,26 @@ performed and the walk down the list stops.
  
   See also: baseconv(), unpack().
  
+& RANDEXTRACT()
+  Function: randextract(<list>[,<count>[,<delim>[,<type>[,<output delim>]]]])
+ 
+  Returns <count> words of <list> at random, 1 by default. <type> is:
+ 
+    R   each word only once, the default
+    L   words that follow each other in the list, from one at random
+    D   the same word can come back
+ 
+  There are fewer words than <count> when the list is too short, or, with L,
+  when its end comes first.
+ 
+  Examples:
+    > think randextract(red green blue white,2)
+    blue red
+    > think randextract(heads tails,5,,D)
+    tails heads heads tails heads
+ 
+  See also: pickrand(), shuffle(), extract(), lrand().
+ 
 & PICKRAND()
   Function: pickrand(<list>[,<delim>])
  
@@ -13401,12 +13545,31 @@ performed and the walk down the list stops.
  
   See also: doing(), motd().
  
+& NAMEGRAB()
+& NAMEGRABALL()
+  Function: namegrab(<dbrefs>,<name>[,<delim>])
+            namegraball(<dbrefs>,<name>[,<delim>])
+ 
+  namegrab() returns the first object of the list that <name> could mean: the
+  one with this dbref, or else with this whole name, or else with a name
+  where a word starts with <name>. For an exit, each of its names counts.
+  namegraball() returns all of those that match, or all the objects if <name>
+  is empty. The objects whose name() you cannot get are left out.
+ 
+  Example, with a Red Ball #12 and a Ball #15:
+    > think namegrab(#12 #15,ball) and namegraball(#12 #15,ball)
+    #15 and #12 #15
+ 
+  See also: name(), locate(), num(), grab().
+ 
 & REGLATTR()
+& REGLATTRP()
   Function: reglattr(<object>,<regexp>[,<odelim>])
+            reglattrp(<object>,<regexp>[,<odelim>])
  
   Returns the names of the attributes of <object> that match a regular
   expression, in upper or lower case. As lattr(), it only gives those that
-  you can read.
+  you can read. reglattrp() also gives those of the parents.
  
   Example:
     > think reglattr(me,^(cmd|fn)_)

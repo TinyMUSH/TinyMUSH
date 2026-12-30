@@ -115,6 +115,19 @@ static bool mundane_char(unsigned char ch)
 	return mundane_char_table[ch] == 2 ? !(mushstate.in_loop || mushstate.in_switch) : mundane_char_table[ch];
 }
 
+/**
+ * @brief Start or stop the replacement of $0 to $9 and $<name>, for reswitch()
+ *
+ * The table changes, so that the test of each character costs nothing more.
+ *
+ * @param tokens	What to replace them with, or NULL
+ */
+void set_regexp_tokens(REGEXP_TOKENS *tokens)
+{
+	mushstate.regexp_tokens = tokens;
+	mundane_char_table['$'] = (tokens == NULL);
+}
+
 /* ---------------------------------------------------------------------------
  * Core expression evaluator
  * --------------------------------------------------------------------------- */
@@ -649,6 +662,17 @@ else
 (*dstr)--;
 XSAFELBCHR(**dstr, buff, bufc);
 }
+}
+
+break;
+
+case '$':
+/* Only in the result of a reswitch() */
+at_space = 0;
+
+if (!eval_regexp_token(buff, bufc, player, cargs, dstr))
+{
+XSAFELBCHR(**dstr, buff, bufc);
 }
 
 break;

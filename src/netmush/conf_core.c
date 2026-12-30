@@ -389,6 +389,7 @@ void cf_init(void)
 	mushstate.loop_break[0] = 0;
 	mushstate.in_switch = 0;
 	mushstate.switch_token = NULL;
+	mushstate.regexp_tokens = NULL;
 	mushstate.break_called = 0;
 	mushstate.f_limitmask = 0;
 	mushstate.inpipe = 0;

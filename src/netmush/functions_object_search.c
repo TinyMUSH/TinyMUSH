@@ -906,7 +906,7 @@ void fun_reglattr(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	olist_push();
 
 	/* As lattr(): only the attributes that can be read */
-	if (parse_attrib_wild(player, fargs[0], &thing, 0, 0, 1, 1))
+	if (parse_attrib_wild(player, fargs[0], &thing, Is_Func(LATTR_PARENT) ? 1 : 0, 0, 1, 1))
 	{
 		for (int number = olist_first(); number != NOTHING; number = olist_next())
 		{

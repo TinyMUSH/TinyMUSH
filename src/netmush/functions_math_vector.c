@@ -288,6 +288,22 @@ void handle_vectors(char *buff, char **bufc, dbref player, dbref caller, dbref c
 
         break;
 
+    case VEC_MIN:
+    case VEC_MAX:
+        for (int i = 0; i < n; i++)
+        {
+            const long double a = strtold(v1[i], (char **)NULL), b = strtold(v2[i], (char **)NULL);
+
+            if (i)
+            {
+                print_separator(&osep, buff, bufc);
+            }
+
+            fval(buff, bufc, ((oper == VEC_MIN) == (a < b)) ? a : b, FPTS_DIG);
+        }
+
+        break;
+
     case VEC_OR:
         XSAFEBOOL(buff, bufc, xlate(v1[0]) || xlate(v2[0]));
 

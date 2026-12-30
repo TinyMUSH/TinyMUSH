@@ -348,3 +348,52 @@ void handle_firstof(char *buff, char **bufc, dbref player, dbref caller, dbref c
     XFREE(text);
     XFREE(separator);
 }
+
+/**
+ * @brief cond(<condition>, <result>[, ...][, <default>]): the result of the first condition that is true
+ *
+ * condall() gives all of them. ncond() and ncondall() want conditions that are false. From PennMUSH.
+ */
+void handle_cond(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+    const int flag = Func_Flags(fargs);
+    bool found = false;
+    char *code = NULL;
+    int i = 0;
+
+    if (nfargs < 2)
+    {
+        XSAFELBSTR("#-1 TOO FEW ARGUMENTS", buff, bufc);
+        return;
+    }
+
+    for (; i + 1 < nfargs && !Too_Much_CPU(); i += 2)
+    {
+        char *text = XTEXT(LBUF_SIZE, "text"), *end = text;
+
+        code = fargs[i];
+        eval_expression_string(text, &end, player, caller, cause, EV_EVAL | EV_STRIP | EV_FCHECK, &code, cargs, ncargs);
+
+        const bool good = (*text && xlate(text)) == !(flag & COND_FALSE);
+
+        XFREE(text);
+
+        if (good)
+        {
+            found = true;
+            code = fargs[i + 1];
+            eval_expression_string(buff, bufc, player, caller, cause, EV_EVAL | EV_STRIP | EV_FCHECK, &code, cargs, ncargs);
+
+            if (!(flag & COND_ALL))
+            {
+                return;
+            }
+        }
+    }
+
+    if (!found && i < nfargs)
+    {
+        code = fargs[i];
+        eval_expression_string(buff, bufc, player, caller, cause, EV_EVAL | EV_STRIP | EV_FCHECK, &code, cargs, ncargs);
+    }
+}

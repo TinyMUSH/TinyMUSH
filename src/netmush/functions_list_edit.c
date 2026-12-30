@@ -717,6 +717,81 @@ void fun_pickrand(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	XFREE(words);
 }
 
+/**
+ * @brief randextract(<list>[, <count>[, <delim>[, <type>[, <osep>]]]]): some words of a list at random. From PennMUSH
+ *
+ * The types: R, each word once. L, words that follow each other. D, the same word can come back.
+ */
+void fun_randextract(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	Delim isep, osep;
+	char **words = NULL;
+
+	if (!nfargs)
+	{
+		return;
+	}
+
+	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 1, 5, 3, DELIM_STRING, &isep))
+	{
+		return;
+	}
+
+	if (nfargs < 5)
+	{
+		copy_delim(&osep, &isep);
+	}
+	else if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 5, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+	{
+		return;
+	}
+
+	const char type = (nfargs > 3 && *fargs[3]) ? (char)toupper((unsigned char)*fargs[3]) : 'R';
+	long count = (nfargs > 1 && *fargs[1]) ? strtol(fargs[1], NULL, 10) : 1;
+
+	if (!strchr("RLD", type))
+	{
+		XSAFELBSTR("#-1 INVALID ARGUMENT", buff, bufc);
+		return;
+	}
+
+	const int total = split_words(&words, fargs[0], &isep);
+	const int first = (total && type == 'L') ? (int)random_range(0, (uint64_t)total - 1) : 0;
+
+	/* Without duplicates, the list is the limit. With them, it is the size of a buffer */
+	const long most = (type == 'D') ? LBUF_SIZE : total - first;
+
+	count = (count < most) ? count : most;
+
+	for (long i = 0; total && i < count && *bufc - buff < LBUF_SIZE - 1 && !Too_Much_CPU(); i++)
+	{
+		long pick = first + i;
+
+		if (type != 'L')
+		{
+			pick = (long)random_range((type == 'R') ? (uint64_t)i : 0, (uint64_t)total - 1);
+		}
+
+		if (i)
+		{
+			print_separator(&osep, buff, bufc);
+		}
+
+		XSAFELBSTR(words[pick], buff, bufc);
+
+		/* What was taken goes before the words that remain */
+		if (type == 'R')
+		{
+			char *taken = words[pick];
+
+			words[pick] = words[i];
+			words[i] = taken;
+		}
+	}
+
+	XFREE(words);
+}
+
 /** @brief Tell if a word of a title stays in lower case */
 static bool is_small_word(const char *word)
 {
