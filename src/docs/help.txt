@@ -1935,7 +1935,8 @@ Example:
       {think oob(%#,Char.Items.List,json(object,location,json(string,inv),
       count,json(number,words(lcon(%#)))))}
  
-  See also: PANELS, oob(), @aclientdata, json(), json_query(), terminfo().
+  See also: PANELS, SOUNDS, oob(), @aclientdata, json(), json_query(),
+  terminfo().
  
 & CLICKS
   Topic: CLICKS
@@ -2004,6 +2005,32 @@ Example:
   ready to use: the place of the player, its exits and who is there.
  
   See also: GMCP, oob(), @aclientdata, json().
+ 
+& SOUNDS
+  Topic: SOUNDS
+ 
+  The web client can play sounds and music, from the files that the wizards of
+  the game put there. The softcode sends them with oob(), as data of GMCP that
+  Mudlet also knows:
+    Client.Media.Play    plays a file. Fields: name, type (sound or music),
+                         volume (1 to 100), loops (-1: without end), key,
+                         tag, priority, caption, fadein, fadeout.
+    Client.Media.Stop    stops all, or those with this name, type, key or tag.
+    Client.Media.Load    loads a file that will be useful soon.
+ 
+  Example, on an object that belongs to a wizard and has the flags INHERIT and
+  COMMANDS:
+    &RING Bell=$ring bell:@emit The bell rings.;
+      think oob(lcon(loc(me)),Client.Media.Play,json(object,
+      name,json(string,bell.mp3),caption,json(string,A bell)))
+ 
+  Nothing plays before the player clicks on 'Sound off' in the page. The
+  settings have the volume, and can show the captions in the text.
+ 
+  The file docs/SOUNDS.md of the source has all the details, and an example for
+  a music that depends on the place.
+ 
+  See also: GMCP, PANELS, oob(), @aclientdata, json(), wizhelp api_sounds.
  
 & @aclientdata
   Command: @aclientdata <player> = <command-list>

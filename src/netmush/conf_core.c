@@ -44,6 +44,7 @@ void cf_init(void)
 	mushconf.tls_port = 0;
 	mushconf.api_port = 0;
 	mushconf.api_proxy = XSTRDUP("", "mushconf.api_proxy");
+	mushconf.api_sounds = XSTRDUP("", "mushconf.api_sounds");
 	mushconf.api_operations = 1;
 	mushconf.tls_certificate = XSTRDUP("", "mushconf.tls_certificate");
 	mushconf.tls_key = XSTRDUP("", "mushconf.tls_key");

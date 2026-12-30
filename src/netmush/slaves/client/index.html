@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="client.css">
 <script src="panels.js" defer></script>
 <script src="messages.js" defer></script>
+<script src="sounds.js" defer></script>
 <script src="client.js" defer></script>
 </head>
 <body>
@@ -16,6 +17,7 @@
   <h1 id="game">TinyMUSH</h1>
   <p id="status" role="status">Connecting…</p>
   <button type="button" id="show-panels" aria-controls="panels" aria-expanded="false" hidden>Panels<span id="unread"></span></button>
+  <button type="button" id="sound" aria-pressed="false" hidden>Sound off</button>
   <button type="button" id="open-settings">Settings</button>
 </header>
 
@@ -59,6 +61,8 @@
     </label>
     <label class="choice"><input id="echo" type="checkbox"> Show what I type</label>
     <label class="choice"><input id="links" type="checkbox"> Click on exits, objects and topics</label>
+    <label>Volume of the sounds <input id="volume" type="range" min="0" max="100" step="5"></label>
+    <label class="choice"><input id="captions" type="checkbox"> Describe the sounds in the text</label>
     <label class="choice"><input id="reader" type="checkbox"> I use a screen reader</label>
     <button type="submit">Close</button>
   </form>

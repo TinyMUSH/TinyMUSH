@@ -86,5 +86,6 @@ extern void send_text_line(CLIENT *c, char type, const char *text);
 extern bool is_utf8(const char *text);
 extern void open_game(CLIENT *c);
 extern void end_client(CLIENT *c);
+extern void give_time(CLIENT *c);
 extern size_t client_waiting(CLIENT *c, const char **data);
 extern void client_sent(CLIENT *c, size_t size);
