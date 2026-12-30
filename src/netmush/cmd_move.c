@@ -45,7 +45,7 @@ static void process_leave_loc(dbref thing, dbref dest, dbref cause, int canhear,
             return;
         }
     }
-    else if (!Good_obj(dest))
+    else if (dest != NOTHING && !Good_obj(dest)) /* NOTHING: it is being destroyed */
     {
         log_write(LOG_PROBLEMS, "BUG", "MOVE", "process_leave_loc: Invalid destination #%d from object #%d", dest, thing);
         return;

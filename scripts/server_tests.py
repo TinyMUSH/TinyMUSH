@@ -49,6 +49,7 @@ Tests:
     hiddenlogin  cn and cnd, passwords that nobody shows
     hiddencreate create <name>, which asks for the password twice and hides it
     forcedcommands  softcode that runs commands in the middle of another one
+    destroyedleaves  an object that is destroyed leaves its place
     nuke         players that are destroyed: disconnected at once, and kept out
     bbs          the bulletin board: groups, messages, locks, what each player read, and its file
     ssh          logins with ssh, line editor, restarts, nothing else than the game
@@ -7247,6 +7248,26 @@ def test_function_memory(new_server, checks):
                            ("destruct(in)", "1"), ("unstructure(st)", "1")):
         found = wizard.run(f"think [{call}]").split("\r\n")[0]
         checks.check(f"{call} works", found.lower() == expected, repr(found))
+
+
+def test_destroyed_leaves(new_server, checks):
+    """An object that is destroyed leaves the place where it was, as in TinyMUSH 3."""
+    server = new_server("destroyedleaves")
+    wizard, joe = players(server, "Joe")
+    wizard.run("@create Box")
+    wizard.run("drop Box")
+    wizard.run("@oleave here=goes out.")
+    wizard.run("@aleave here=@pemit #1=ALEAVE %#")
+    joe.run("think ready")
+    found = wizard.run("@destroy/instant Box") + wizard.read_until(b"ALEAVE #").decode("latin-1")
+    seen = joe.run("think end")
+    checks.check("the others see it leave", "Box goes out." in seen and "Box has left." in seen, seen)
+    checks.check("@aleave", "ALEAVE #" in found, found)
+    checks.check("no error in the log", "Invalid destination" not in read_file(os.path.join(server.dir, "logs", "netmush.log")))
+    wizard.run("@oleave here")
+    wizard.run("@aleave here")
+    wizard.run("@destroy/instant *Joe")
+    checks.check("the server still answers", "end" in wizard.run("think end"))
 
 
 def test_forced_commands(new_server, checks):
@@ -14831,6 +14852,7 @@ TESTS = {
     "renamememory": test_rename_memory,
     "sortshiftgrid": test_sort_shift_grid,
     "forcedcommands": test_forced_commands,
+    "destroyedleaves": test_destroyed_leaves,
     "quotafix": test_quota_fix,
     "otherfunctions": test_other_functions,
     "warnings": test_warnings,
