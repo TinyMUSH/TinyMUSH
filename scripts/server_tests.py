@@ -1655,8 +1655,31 @@ def test_saved_objects(new_server, checks):
     write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ndb_commit_interval 1\ndestroy_going_now no\n")
     server.start()
 
+    folder = os.path.join(server.dir, "db")
+
+    def state():
+        """What a save changes: the start of the files, where LMDB counts its transactions, and their dates for GDBM."""
+        found = []
+
+        for place, _, names in os.walk(folder):
+            for name in names:
+                if "lock" not in name:
+                    with open(os.path.join(place, name), "rb") as file:
+                        found.append((name, file.read(8192), os.fstat(file.fileno()).st_mtime_ns))
+
+        return found
+
+    def saved(before):
+        """True if there was a save, and it is finished."""
+        now = state()
+        time.sleep(1)
+        return now != before and state() == now
+
     def restart():
-        time.sleep(3)
+        """Kill the server once it has saved everything. On a slow disk, it waits longer between two saves."""
+        before = state()
+        client.run("&saved me=[secs()]")
+        checks.check("saved without @dump", wait_for(lambda: saved(before), 120))
         server.process.kill()
         server.process.wait()
         server.start()
