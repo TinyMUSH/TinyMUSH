@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1427.
+Last review: December 30, 2026, for v4.0.0.1431.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,11 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1431
+- **A module that was compiled for another version is refused**, and the log tells why. The server used to load it, then crashed. This happened after an upgrade to v4.0.0.1427 of a game with the line `module api`, when an old `modules/libapi.so` was still there: write `module agent`, and remove this file.
+- `install-upgrade` tells which files of the directory of the modules it did not write.
+- The modules `agent`, `bbs` and `sql` have the version of the server in `@version`, as `mail` and `comsys`: they are parts of the same distribution.
 
 ### v4.0.0.1427
 - **Functions for the bulletin board**: `bbgroups()`, `bbgroup()`, `bbmessages()` and `bbmessage()` read it, and `bbpost()` posts a message. See `help bbs functions`.

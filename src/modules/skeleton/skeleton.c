@@ -39,6 +39,7 @@
  * Module version information.
  * Update these values when you release a new version.
  */
+/* Version of your own module. Those of the distribution call use_server_version() in their init function instead */
 MODVER mod_skeleton_version = {
     .version = "1.0.0.0",
     .author = "TinyMUSH development team",

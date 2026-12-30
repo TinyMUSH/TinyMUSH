@@ -1,0 +1,3 @@
+/* Written by CMake, and compiled with each module: see cmake/module_versions.cmake */
+
+const char netmush_module_build[] = "${TINYMUSH_MODULE_BUILD}";

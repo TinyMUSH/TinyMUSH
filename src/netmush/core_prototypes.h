@@ -137,6 +137,7 @@ extern void *request_api_function(char *api_name, char *fn_name);
 extern void register_commands(CMDENT *cmdtab);
 extern void register_prefix_cmds(const char *cmdchars);
 extern void register_functions(FUN *functab);
+extern void use_server_version(MODVER *version, const char *description);
 extern void register_hashtables(MODHASHES *htab, MODHASHES *ntab);
 extern unsigned int register_dbtype(char *modname);
 

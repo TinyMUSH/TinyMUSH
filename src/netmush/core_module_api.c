@@ -24,6 +24,22 @@
 extern CMDENT *prefix_cmds[256];
 
 /**
+ * @brief Give the version, the author and the addresses of the server to a module of the distribution
+ *
+ * @param version		Version of the module, empty
+ * @param description	What the module does
+ */
+void use_server_version(MODVER *version, const char *description)
+{
+	version->version = XSTRDUP(mushstate.version.versioninfo, "version->version");
+	version->author = XSTRDUP(TINYMUSH_AUTHOR, "version->author");
+	version->email = XSTRDUP(TINYMUSH_CONTACT, "version->email");
+	version->url = XSTRDUP(TINYMUSH_HOMEPAGE_URL, "version->url");
+	version->description = XSTRDUP(description, "version->description");
+	version->copyright = XSTRDUP(TINYMUSH_COPYRIGHT, "version->copyright");
+}
+
+/**
  * @brief Register a module
  *
  * @param module_name	Module name

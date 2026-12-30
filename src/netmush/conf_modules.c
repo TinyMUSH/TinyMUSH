@@ -29,6 +29,7 @@ CF_Result cf_module(int *vp, char *modname, long extra, dbref player, char *cmd)
 	MODULE *iter = NULL;
 	void *handle = NULL;
 	void (*initptr)(void) = NULL;
+	const char *build = NULL;
 	char *name = modname;
 	char *end = NULL;
 
@@ -79,6 +80,16 @@ CF_Result cf_module(int *vp, char *modname, long extra, dbref player, char *cmd)
 	if (!handle)
 	{
 		cf_log(player, "CNF", "MOD", cmd, "Loading of %s/lib%s.so failed: %s", mushconf.modules_home, name, dlerror());
+		return CF_Failure;
+	}
+
+	/* A module uses the structures of the server: with those of another version, it crashes it */
+	build = (const char *)dlsym(handle, "netmush_module_build");
+
+	if (!build || strcmp(build, TINYMUSH_MODULE_BUILD) != 0)
+	{
+		log_write(LOG_ALWAYS, "CNF", "MOD", "Module %s is not loaded: %s/lib%s.so was compiled for %s, and this server is %s. Install the module again, or remove it from the configuration.", name, mushconf.modules_home, name, build ? build : "an unknown version", TINYMUSH_MODULE_BUILD);
+		dlclose(handle);
 		return CF_Failure;
 	}
 

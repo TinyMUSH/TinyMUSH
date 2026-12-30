@@ -5271,17 +5271,27 @@ while True:
 """
 
 
+def module_build(server):
+    """The version that a module must have to be loaded, which CMake gives to those of the server"""
+    with open(os.path.join(server.dir, "modules", "libmail.so"), "rb") as f:
+        return re.search(rb"TinyMUSH \d+\.\d+\.\d+\.\d+-[0-9a-z-]+(?=\0)", f.read()).group().decode()
+
+
+def build_module(server, name, code):
+    """Compile a module without CMake, as its author could do"""
+    source, library = os.path.join(server.dir, f"{name}.c"), os.path.join(server.dir, "modules", f"lib{name}.so")
+    write_file(source, code + f'\nconst char netmush_module_build[] = "{module_build(server)}";\n')
+    subprocess.run([shutil.which("cc") or shutil.which("gcc"), "-shared", "-fPIC", "-o", library, source, *(["-undefined", "dynamic_lookup"] if sys.platform == "darwin" else [])], check=True)
+
+
 def test_module_slave(new_server, checks):
     """A module adds its own slave."""
     server = new_server("main", start=False)
-    compiler = shutil.which("cc") or shutil.which("gcc")
 
-    if not compiler:
+    if not (shutil.which("cc") or shutil.which("gcc")):
         return
 
-    source, library = os.path.join(server.dir, "example.c"), os.path.join(server.dir, "modules", "libexample.so")
-    write_file(source, SLAVE_MODULE)
-    subprocess.run([compiler, "-shared", "-fPIC", "-o", library, source, *(["-undefined", "dynamic_lookup"] if sys.platform == "darwin" else [])], check=True)
+    build_module(server, "example", SLAVE_MODULE)
     path = os.path.join(server.dir, "netmush-example")
     write_file(path, EXAMPLE_SLAVE.replace("{python}", sys.executable))
     os.chmod(path, 0o755)
@@ -5959,9 +5969,7 @@ FLAGS_MODULE = r"""
 
 def build_flags_module(server, name, flags="", powers="", many=0):
     """Compile a module that has these flags and powers"""
-    source, library = os.path.join(server.dir, f"{name}.c"), os.path.join(server.dir, "modules", f"lib{name}.so")
-    write_file(source, FLAGS_MODULE.replace("NAME", name).replace("FLAGS {", flags + " {").replace("POWERS {", powers + " {").replace("MANY", str(many)))
-    subprocess.run([shutil.which("cc") or shutil.which("gcc"), "-shared", "-fPIC", "-o", library, source, *(["-undefined", "dynamic_lookup"] if sys.platform == "darwin" else [])], check=True)
+    build_module(server, name, FLAGS_MODULE.replace("NAME", name).replace("FLAGS {", flags + " {").replace("POWERS {", powers + " {").replace("MANY", str(many)))
 
 
 def test_module_flags(new_server, checks):
@@ -7919,6 +7927,61 @@ def test_login_pages(new_server, checks):
         if name != "agent":  # The local socket has no address
             found = shown(name)
             checks.check(f"registration, {name}", set(found) == {"Common register", f"Only register {name}"}, repr(found))
+
+
+def test_module_versions(new_server, checks):
+    """A module compiled for another version is refused, and the server starts without it."""
+    server = new_server("moduleversions", start=False)
+    write_file(server.config, re.sub(r"(?m)^module\s.*$", "", read_file(server.config)) + "\nmodule mail\nmodule comsys\n")
+    path = os.path.join(server.dir, "modules", "libmail.so")
+    log = os.path.join(server.dir, "output.log")
+
+    with open(path, "rb") as f:
+        good = f.read()
+
+    build = module_build(server).encode()
+    old = build[:-1] + (b"0" if build[-1:] != b"0" else b"1")
+    cases = [("another version", good.replace(build + b"\0", old + b"\0"), old.decode())]
+
+    # A module from before this check does not have this symbol. AddressSanitizer uses its name elsewhere in the file
+    if sys.platform != "darwin" and b"__odr_asan" not in good:
+        cases.append(("no version", good.replace(b"netmush_module_build", b"netmush_module_other"), "an unknown version"))
+
+    for name, content, text in cases:
+        os.remove(path)
+
+        with open(path, "wb") as f:
+            f.write(content)
+
+        server.start()
+        client = god(server)
+        found = client.run("@version")
+        checks.check(f"{name}: refused", "Module mail" not in found and "Module comsys" in found and "Huh?" in client.run("@mail"), found[-600:])
+        checks.check(f"{name}: in the log", "Module mail is not loaded" in read_file(log) and text in read_file(log), read_file(log)[-1500:])
+        client.close()
+        server.stop()
+
+    os.remove(path)
+
+    with open(path, "wb") as f:
+        f.write(good)
+
+    server.start()
+    client = god(server)
+    found = client.run("@version")
+    checks.check("the right version", "Module mail" in found)
+
+    # The modules of the distribution have the version of the server
+    client.close()
+    server.stop()
+    write_file(server.config, read_file(server.config) + "module agent\nmodule sql\nmodule bbs\n")
+    server.start()
+    client = god(server)
+    found = client.run("@version")
+    versions = re.findall(r"Version : (.*?)\r", found)
+    checks.check("the same version for all", len(versions) == 6 and len(set(versions)) == 1, found)
+    client.close()
+    server.stop()
 
 
 def test_module_help(new_server, checks):
@@ -15033,6 +15096,7 @@ TESTS = {
     "emptycalls": test_empty_calls,
     "suggestions": test_suggestions,
     "helppages": test_help_pages,
+    "moduleversions": test_module_versions,
     "modulehelp": test_module_help,
     "loginpages": test_login_pages,
     "colorededit": test_colored_edit,
