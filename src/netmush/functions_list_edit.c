@@ -571,7 +571,13 @@ void fun_splice(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	}
 }
 
-/** @brief Cut a list in words. The array must be freed. An empty list has no word, when list2arr() finds an empty one */
+/**
+ * @brief Cut a list in words. The array must be freed. An empty list has no word, when list2arr() finds an empty one
+ *
+ * @param words Gets the array
+ * @param list  List, which is changed
+ * @param isep  Its separator
+ */
 static int split_words(char ***words, char *list, const Delim *isep)
 {
 	const int count = list2arr(words, LBUF_SIZE, list, isep);

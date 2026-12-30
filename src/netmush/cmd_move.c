@@ -21,7 +21,15 @@
 
 #include <stdbool.h>
 
-/** @brief Generate messages and actions resulting from leaving a place */
+/**
+ * @brief Generate messages and actions resulting from leaving a place
+ *
+ * @param thing   Object that moves
+ * @param dest    Destination
+ * @param cause   Object that started everything
+ * @param canhear It hears, so the others see it leave
+ * @param hush    HUSH_*: which messages not to send
+ */
 static void process_leave_loc(dbref thing, dbref dest, dbref cause, int canhear, int hush)
 {
     dbref loc;
@@ -97,7 +105,15 @@ static void process_leave_loc(dbref thing, dbref dest, dbref cause, int canhear,
     }
 }
 
-/** @brief Generate messages and actions resulting from entering a place */
+/**
+ * @brief Generate messages and actions resulting from entering a place
+ *
+ * @param thing   Object that moves
+ * @param src     Where it comes from
+ * @param cause   Object that started everything
+ * @param canhear It hears, so the others see it come
+ * @param hush    HUSH_*: which messages not to send
+ */
 static void process_enter_loc(dbref thing, dbref src, dbref cause, int canhear, int hush)
 {
     dbref loc;
@@ -343,7 +359,14 @@ static void process_dropped_dropto(dbref thing, dbref player)
     }
 }
 
-/** @brief Generic move routine, generates standard messages and actions */
+/**
+ * @brief Generic move routine, generates standard messages and actions
+ *
+ * @param thing Object that moves
+ * @param dest  Destination
+ * @param cause Object that started everything
+ * @param hush  HUSH_*: which messages not to send
+ */
 void move_via_generic(dbref thing, dbref dest, dbref cause, int hush)
 {
     dbref src;
@@ -367,7 +390,15 @@ void move_via_generic(dbref thing, dbref dest, dbref cause, int hush)
     process_enter_loc(thing, src, cause, canhear, hush);
 }
 
-/** @brief Exit move routine, generic + exit messages + dropto check */
+/**
+ * @brief Exit move routine, generic + exit messages + dropto check
+ *
+ * @param thing Object that moves
+ * @param dest  Destination
+ * @param cause Object that started everything
+ * @param exit  Exit
+ * @param hush  HUSH_*: which messages not to send
+ */
 static void move_via_exit(dbref thing, dbref dest, dbref cause, dbref exit, int hush)
 {
     dbref src;
@@ -415,7 +446,14 @@ static void move_via_exit(dbref thing, dbref dest, dbref cause, dbref exit, int 
     }
 }
 
-/** @brief Teleport move routine, generic + teleport messages + divestiture + dropto check */
+/**
+ * @brief Teleport move routine, generic + teleport messages + divestiture + dropto check
+ *
+ * @param thing Object that moves
+ * @param dest  Destination
+ * @param cause Object that started everything
+ * @param hush  HUSH_*: which messages not to send
+ */
 int move_via_teleport(dbref thing, dbref dest, dbref cause, int hush)
 {
     dbref src, curr;
@@ -536,7 +574,15 @@ static dbref find_var_dest(dbref player, dbref exit)
     return dest_room;
 }
 
-/** @brief Try to move a player through an exit */
+/**
+ * @brief Try to move a player through an exit
+ *
+ * @param player  Object that moves
+ * @param exit    Exit
+ * @param divest  Lose the keys when it goes to a room, as it does everywhere else
+ * @param failmsg Message if it cannot
+ * @param hush    HUSH_*: which messages not to send
+ */
 void move_exit(dbref player, dbref exit, int divest, const char *failmsg, int hush)
 {
     dbref loc;

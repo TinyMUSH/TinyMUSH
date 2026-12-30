@@ -143,7 +143,15 @@ void do_unlink(dbref player, dbref cause, int key, char *name)
 	}
 }
 
-/** @brief Set flags or attributes on objects, or flags on attributes */
+/**
+ * @brief Set flags or attributes on objects, or flags on attributes
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param name   Object, or `\<object>/\<attribute>`
+ * @param flag   Flag, with `!` to remove it, or `\<attribute>:\<text>`
+ */
 void do_set(dbref player, dbref cause, int key, char *name, char *flag)
 {
 	dbref thing, thing2, aowner;

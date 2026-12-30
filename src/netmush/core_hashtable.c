@@ -81,7 +81,13 @@ static int get_hashmask(int *size)
     return (int)tsize - 1;
 }
 
-/** @brief Initialize a new hash table */
+/**
+ * @brief Initialize a new hash table
+ *
+ * @param htab  Table
+ * @param size  Number of places
+ * @param flags HT_STR, HT_NUM, HT_KEYREF
+ */
 void hashinit(HASHTAB *htab, int size, int flags)
 {
     /* Guard against NULL hash table pointer */
@@ -200,7 +206,13 @@ static inline int key_matches(HASHKEY a, HASHKEY b, int htype)
     }
 }
 
-/** @brief Safely update hash statistics with overflow protection */
+/**
+ * @brief Safely update hash statistics with overflow protection
+ *
+ * @param htab      Table
+ * @param numchecks Number of entries looked at
+ * @param is_hit    Something was found
+ */
 static inline void update_hash_stats(HASHTAB *htab, int numchecks, int is_hit)
 {
     if (is_hit)
@@ -352,6 +364,11 @@ int hashfindflags_generic(HASHKEY key, HASHTAB *htab)
  * @brief Add a new entry to a hash table
  *
  * Works for both string and numeric hashtables.
+ *
+ * @param key      Key
+ * @param hashdata Value
+ * @param htab     Table
+ * @param flags    HASH_*
  */
 CF_Result hashadd_generic(HASHKEY key, int *hashdata, HASHTAB *htab, int flags)
 {
@@ -582,7 +599,12 @@ void hashdelall(int *old, HASHTAB *htab)
     htab->last_hval = 0;
 }
 
-/** @brief Free all the entries in a hashtable */
+/**
+ * @brief Free all the entries in a hashtable
+ *
+ * @param htab Table
+ * @param size New number of places, or 0 to keep it
+ */
 void hashflush(HASHTAB *htab, int size)
 {
     HASHENT *hent, *thent;
@@ -657,6 +679,10 @@ void hashflush(HASHTAB *htab, int size)
  * @brief Replace the data part of a hash entry
  *
  * Works for both string and numeric hashtables.
+ *
+ * @param key      Key
+ * @param hashdata New value
+ * @param htab     Table
  */
 int hashrepl_generic(HASHKEY key, int *hashdata, HASHTAB *htab)
 {
@@ -930,6 +956,9 @@ HASHKEY hash_nextkey_generic(HASHTAB *htab)
 /**
  * @brief Resize a hash table, to adjust the number of slots to be a power of 2 appropriate to the number of entries in
  * it
+ *
+ * @param htab     Table
+ * @param min_size Smallest number of places
  */
 void hashresize(HASHTAB *htab, int min_size)
 {
@@ -1055,7 +1084,13 @@ void hashresize(HASHTAB *htab, int min_size)
      */
 }
 
-/** @brief Search a name table for a match and return the flag value */
+/**
+ * @brief Search a name table for a match and return the flag value
+ *
+ * @param player   Who does it
+ * @param ntab     Table of names
+ * @param flagname Name, or its start
+ */
 int search_nametab(dbref player, NAMETAB *ntab, char *flagname)
 {
     NAMETAB *nt;
@@ -1083,7 +1118,13 @@ int search_nametab(dbref player, NAMETAB *ntab, char *flagname)
     return -1;
 }
 
-/** @brief Search a name table for a match and return a pointer to it */
+/**
+ * @brief Search a name table for a match and return a pointer to it
+ *
+ * @param player   Who does it
+ * @param ntab     Table of names
+ * @param flagname Name, or its start
+ */
 NAMETAB *find_nametab_ent(dbref player, NAMETAB *ntab, char *flagname)
 {
     NAMETAB *nt;
@@ -1107,7 +1148,13 @@ NAMETAB *find_nametab_ent(dbref player, NAMETAB *ntab, char *flagname)
     return NULL;
 }
 
-/** @brief Search a name table for a match by flag value and return a pointer to it */
+/**
+ * @brief Search a name table for a match by flag value and return a pointer to it
+ *
+ * @param player Who does it
+ * @param ntab   Table of names
+ * @param flag   Value
+ */
 NAMETAB *find_nametab_ent_flag(dbref player, NAMETAB *ntab, int flag)
 {
     NAMETAB *nt;
@@ -1131,7 +1178,14 @@ NAMETAB *find_nametab_ent_flag(dbref player, NAMETAB *ntab, int flag)
     return NULL;
 }
 
-/** @brief Print out the names of the entries in a name table */
+/**
+ * @brief Print out the names of the entries in a name table
+ *
+ * @param player       Who does it
+ * @param ntab         Table of names
+ * @param list_if_none Show the title even without a name
+ * @param format       Title, as printf()
+ */
 void display_nametab(dbref player, NAMETAB *ntab, bool list_if_none, const char *format, ...)
 {
     char *prefix, *buf, *bp, *cp;
@@ -1197,7 +1251,18 @@ display_done:
     XFREE(prefix);
 }
 
-/** @brief Print values for flags defined in name table */
+/**
+ * @brief Print values for flags defined in name table
+ *
+ * @param player     Who does it
+ * @param ntab       Table of names
+ * @param flagword   Bits
+ * @param prefix     Title of the names
+ * @param state      Title of the values
+ * @param true_text  Text for a bit that is set
+ * @param false_text Text for the others
+ * @param show_sep   Show a line at the end
+ */
 void interp_nametab(dbref player, NAMETAB *ntab, int flagword, char *prefix, char *state, char *true_text, char *false_text, bool show_sep)
 {
     NAMETAB *nt = ntab;
@@ -1227,7 +1292,15 @@ void interp_nametab(dbref player, NAMETAB *ntab, int flagword, char *prefix, cha
     }
 }
 
-/** @brief Print values for flags defined in name table */
+/**
+ * @brief Print values for flags defined in name table
+ *
+ * @param player       Who does it
+ * @param ntab         Table of names
+ * @param flagword     Bits
+ * @param list_if_none Show the title even without a name
+ * @param format       Title, as printf()
+ */
 void listset_nametab(dbref player, NAMETAB *ntab, int flagword, bool list_if_none, char *format, ...)
 {
     char *prefix, *buf, *bp, *cp;

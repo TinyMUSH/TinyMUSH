@@ -23,7 +23,12 @@
 #include <string.h>
 #include <pcre2.h>
 
-/** @brief Place after the code that starts here. At the end of the text, it is after this end */
+/**
+ * @brief Place after the code that starts here. At the end of the text, it is after this end
+ *
+ * @param text   Text
+ * @param offset Place in the text
+ */
 static int after_code(const char *text, int offset)
 {
     return offset + (text[offset] ? (int)utf8_code_size(text + offset) : 1);
@@ -879,7 +884,14 @@ void perform_grep(char *buff, char **bufc, dbref player, dbref caller, dbref cau
  * grid(<y range>,<x range>[,<odelim for row elems>][,<odelim between rows>])
  */
 
-/** @brief Compile a regular expression. If it is wrong, tell the player why and return NULL, as regmatch() */
+/**
+ * @brief Compile a regular expression. If it is wrong, tell the player why and return NULL, as regmatch()
+ *
+ * @param player  Who does it
+ * @param pattern Pattern
+ * @param options PCRE2_*
+ * @param text    Text that will be compared
+ */
 static pcre2_code *compile_regexp(dbref player, const char *pattern, uint32_t options, const char *text)
 {
     int error = 0;
@@ -1057,6 +1069,10 @@ void perform_reswitch(char *buff, char **bufc, dbref player, dbref caller, dbref
  * Only in the text of this reswitch(): an attribute that it calls has its own arguments.
  *
  * @param dstr Text, on the $. Left on the last character of the token
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ * @param player Object that runs it
+ * @param cargs  `%0` to `%9`
  * @return true if there was a token here
  */
 bool eval_regexp_token(char *buff, char **bufc, dbref player, char *cargs[], char **dstr)

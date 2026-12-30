@@ -187,6 +187,10 @@ static char *dflt_from_msg(dbref sender, dbref sendloc)
  * 'dest' needs to be allocated & freed by the caller. If you're using this to append to a string, you can pass in the
  * safe_{str|chr} (char **) so we can just do the append directly, saving you an XMALLOC(LBUF_SIZE, )...XFREE(). If you
  * want us to append from the start of 'dest', just pass in a 0 for 'destp'.
+ *
+ * @param src   Text
+ * @param dest  Buffer
+ * @param destp Where to write next in it, or NULL
  */
 void html_escape(const char *src, char *dest, char **destp)
 {
@@ -940,7 +944,16 @@ void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, 
 	XFREE(msg);
 }
 
-/** @brief Send a message to a place and to its contents, except some objects */
+/**
+ * @brief Send a message to a place and to its contents, except some objects
+ *
+ * @param loc     Place
+ * @param player  Who does it
+ * @param except  Those who do not get it
+ * @param count   How many
+ * @param flags   MSG_* to add
+ * @param message Text
+ */
 void notify_except_list(dbref loc, dbref player, const dbref *except, int count, int flags, const char *message)
 {
 	/* The destination of an exit may be HOME, or a variable */
@@ -967,7 +980,13 @@ void notify_except_list(dbref loc, dbref player, const dbref *except, int count,
 	}
 }
 
-/** @brief Generate the 'grows ears' and 'loses ears' messages */
+/**
+ * @brief Generate the 'grows ears' and 'loses ears' messages
+ *
+ * @param thing      Object
+ * @param could_hear It heard before
+ * @param can_hear   It hears now
+ */
 void handle_ears(dbref thing, int could_hear, int can_hear)
 {
 	char *buff, *bp;

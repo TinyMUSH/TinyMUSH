@@ -118,7 +118,13 @@ dbref clone_home(dbref player, dbref thing)
 	return new_home(player);
 }
 
-/** @brief Update a player's most-recently-created objects */
+/**
+ * @brief Update a player's most-recently-created objects
+ *
+ * @param player   Who does it
+ * @param obj_num  New object
+ * @param obj_type TYPE_*
+ */
 void update_newobjs(dbref player, dbref obj_num, int obj_type)
 {
 	int i, aowner, aflags, alen;

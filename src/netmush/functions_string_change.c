@@ -38,7 +38,12 @@ typedef struct
 	int count;
 } CHARACTER_SET;
 
-/** @brief Tell if two characters are the ends of a range: a-z, A-Z, 0-9, or a-Z for all the letters */
+/**
+ * @brief Tell if two characters are the ends of a range: a-z, A-Z, 0-9, or a-Z for all the letters
+ *
+ * @param first First character
+ * @param last  Last one
+ */
 static bool is_range(char first, char last)
 {
 	const bool digits = isdigit((unsigned char)first) && isdigit((unsigned char)last);
@@ -224,7 +229,14 @@ void fun_strinsert(char *buff, char **bufc, dbref player, dbref caller, dbref ca
 	XFREE(text);
 }
 
-/** @brief Write a word of a number, with a space before it if it is not the first one */
+/**
+ * @brief Write a word of a number, with a space before it if it is not the first one
+ *
+ * @param word  Word
+ * @param first Is it the first one? It becomes false
+ * @param buff  Buffer of the result
+ * @param bufc  Where to write next in it
+ */
 static void spell_word(const char *word, bool *first, char *buff, char **bufc)
 {
 	if (!*first)
@@ -236,7 +248,14 @@ static void spell_word(const char *word, bool *first, char *buff, char **bufc)
 	XSAFELBSTR(word, buff, bufc);
 }
 
-/** @brief Write a number under 100, or nothing for 0 */
+/**
+ * @brief Write a number under 100, or nothing for 0
+ *
+ * @param number Number
+ * @param first  Is it the first word? It becomes false
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ */
 static void spell_tens(int number, bool *first, char *buff, char **bufc)
 {
 	static const char *const units[] = {"", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"};
@@ -260,7 +279,14 @@ static void spell_tens(int number, bool *first, char *buff, char **bufc)
 
 static const char *const thousands[] = {"", "thousand", "million", "billion", "trillion"};
 
-/** @brief Write an integer in words, or nothing for 0 */
+/**
+ * @brief Write an integer in words, or nothing for 0
+ *
+ * @param number Number
+ * @param first  Is it the first word? It becomes false
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ */
 static void spell_integer(long long number, bool *first, char *buff, char **bufc)
 {
 	long long unit = 1000000000000LL;

@@ -24,7 +24,15 @@
 #include <stdbool.h>
 #include <string.h>
 
-/** @brief Write a value with what the expression matches in bright. A value that has its own colors stays as it is */
+/**
+ * @brief Write a value with what the expression matches in bright. A value that has its own colors stays as it is
+ *
+ * @param code  Regular expression
+ * @param match Its memory
+ * @param value Value
+ * @param buff  Buffer of the result
+ * @param bufc  Where to write next in it
+ */
 static void grep_highlight(pcre2_code *code, pcre2_match_data *match, const char *value, char *buff, char **bufc)
 {
 	const size_t length = strlen(value);

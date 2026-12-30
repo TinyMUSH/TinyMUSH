@@ -153,7 +153,12 @@ static void send_close(CLIENT *c, int reason)
 	}
 }
 
-/** @brief End the connection, and tell why */
+/**
+ * @brief End the connection, and tell why
+ *
+ * @param c      Client
+ * @param reason CLOSE_*
+ */
 static void end_with(CLIENT *c, int reason)
 {
 	send_close(c, reason);
@@ -224,7 +229,13 @@ static int read_header(STATE *s)
 	return (s->left > MAX_TEXT - s->text_size) ? CLOSE_LENGTH : 0;
 }
 
-/** @brief Use a part of the content of a frame */
+/**
+ * @brief Use a part of the content of a frame
+ *
+ * @param s    State of the client
+ * @param data Data
+ * @param size Its size
+ */
 static void read_content(STATE *s, const char *data, size_t size)
 {
 	const unsigned char *mask = s->header + s->header_size - 4;
@@ -392,7 +403,15 @@ static void read_frames(CLIENT *c, STATE *s, const char *data, size_t size)
  * Request of HTTP that starts the connection
  */
 
-/** @brief Send the start of an answer, and accept nothing more from this client */
+/**
+ * @brief Send the start of an answer, and accept nothing more from this client
+ *
+ * @param c       Client
+ * @param status  Status of HTTP
+ * @param type    Type of the content
+ * @param headers Other headers
+ * @param size    Size of the content
+ */
 static void start_answer(CLIENT *c, const char *status, const char *type, const char *headers, size_t size)
 {
 	char start[1024];
@@ -405,14 +424,30 @@ static void start_answer(CLIENT *c, const char *status, const char *type, const 
 	end_client(c);
 }
 
-/** @brief Answer a request, and close the connection */
+/**
+ * @brief Answer a request, and close the connection
+ *
+ * @param c       Client
+ * @param status  Status of HTTP
+ * @param type    Type of the content
+ * @param headers Other headers
+ * @param content Content
+ * @param size    Its size
+ */
 static void answer_with(CLIENT *c, const char *status, const char *type, const char *headers, const char *content, size_t size)
 {
 	start_answer(c, status, type, headers, size);
 	send_client(c, content, size);
 }
 
-/** @brief Refuse a request */
+/**
+ * @brief Refuse a request
+ *
+ * @param c       Client
+ * @param status  Status of HTTP
+ * @param headers Other headers
+ * @param text    Text
+ */
 static void refuse(CLIENT *c, const char *status, const char *headers, const char *text)
 {
 	answer_with(c, status, "text/plain; charset=utf-8", headers, text, strlen(text));
@@ -484,7 +519,12 @@ static int open_sound(char *name)
 	return -1;
 }
 
-/** @brief Give a sound. path: its name, after the directory of the page */
+/**
+ * @brief Give a sound. path: its name, after the directory of the page
+ *
+ * @param c    Client
+ * @param path Name of the sound, after the directory of the page
+ */
 static void send_sound(CLIENT *c, const char *path)
 {
 	STATE *s = (STATE *)c->state;
@@ -549,7 +589,12 @@ static bool read_sound(CLIENT *c, STATE *s)
 	return true;
 }
 
-/** @brief Give a file of the web client. A web server in front of us can add directories to its name */
+/**
+ * @brief Give a file of the web client. A web server in front of us can add directories to its name
+ *
+ * @param c    Client
+ * @param path Address that the client asked for
+ */
 static void send_page(CLIENT *c, const char *path)
 {
 	static const struct
@@ -592,7 +637,12 @@ static void send_page(CLIENT *c, const char *path)
 	refuse(c, "404 Not Found", "", "There is nothing here.\n");
 }
 
-/** @brief Value of a header: the last one with this name, without its spaces, or NULL. Changes nothing */
+/**
+ * @brief Value of a header: the last one with this name, without its spaces, or NULL. Changes nothing
+ *
+ * @param lines Headers
+ * @param name  Name
+ */
 static char *find_header(char *lines, const char *name)
 {
 	size_t length = strlen(name);
@@ -628,7 +678,12 @@ static char *find_header(char *lines, const char *name)
 	return value;
 }
 
-/** @brief Tell if a list, with commas, has a word */
+/**
+ * @brief Tell if a list, with commas, has a word
+ *
+ * @param list Value of a header
+ * @param word Word
+ */
 static bool list_has(const char *list, const char *word)
 {
 	while (list && *list)
@@ -648,7 +703,12 @@ static bool list_has(const char *list, const char *word)
 	return false;
 }
 
-/** @brief Read an address. An IPv4 address becomes ::ffff:1.2.3.4, as in the game */
+/**
+ * @brief Read an address. An IPv4 address becomes ::ffff:1.2.3.4, as in the game
+ *
+ * @param text    Text
+ * @param address Gets the address
+ */
 static bool read_address(const char *text, struct in6_addr *address)
 {
 	char mapped[INET6_ADDRSTRLEN + 8];
@@ -657,7 +717,13 @@ static bool read_address(const char *text, struct in6_addr *address)
 	return inet_pton(AF_INET6, strchr(text, ':') ? text : mapped, address) == 1;
 }
 
-/** @brief Find the address of a client: the web server in front of us adds it after those that the client can write. Returns false if it is not valid */
+/**
+ * @brief Find the address of a client: the web server in front of us adds it after those that the client can write. Returns false if it is not valid
+ *
+ * @param lines   Headers
+ * @param address Gets the address, as a text
+ * @param size    Size of this buffer
+ */
 static bool find_address(char *lines, char *address, size_t size)
 {
 	struct in6_addr found;
@@ -745,7 +811,14 @@ static void use_request(CLIENT *c, STATE *s)
 	free(version);
 }
 
-/** @brief Read a part of the request. Returns the number of bytes used */
+/**
+ * @brief Read a part of the request. Returns the number of bytes used
+ *
+ * @param c    Client
+ * @param s    State of the client
+ * @param data Data
+ * @param size Its size
+ */
 static size_t read_request(CLIENT *c, STATE *s, const char *data, size_t size)
 {
 	size_t used = 0;
@@ -851,7 +924,13 @@ static bool api_opened(CLIENT *c)
 	return !encrypted || tls_opened(c);
 }
 
-/** @brief Read what the client sent: first an HTTP request, then WebSocket frames */
+/**
+ * @brief Read what the client sent: first an HTTP request, then WebSocket frames
+ *
+ * @param c    Client
+ * @param data Data
+ * @param size Its size
+ */
 static void api_input(CLIENT *c, const char *data, size_t size)
 {
 	STATE *s = (STATE *)c->state;
@@ -920,7 +999,12 @@ static bool api_exchange(CLIENT *c)
 	return (encrypted ? tls_exchange(c) : plain_exchange(c)) && read_sound(c, (STATE *)c->state);
 }
 
-/** @brief Send a text of the game. A message is a line: it can come in several parts, which are as many frames */
+/**
+ * @brief Send a text of the game. A message is a line: it can come in several parts, which are as many frames
+ *
+ * @param c    Client
+ * @param text Text
+ */
 static void api_text(CLIENT *c, const char *text)
 {
 	STATE *s = (STATE *)c->state;
@@ -936,7 +1020,13 @@ static void api_text(CLIENT *c, const char *text)
 	}
 }
 
-/** @brief Message of the game for the terminal of the client: the API has none, so nothing is done */
+/**
+ * @brief Message of the game for the terminal of the client: the API has none, so nothing is done
+ *
+ * @param c       Client
+ * @param type    MESSAGE_*
+ * @param content Text of the message
+ */
 static void api_message(CLIENT *c, char type, const char *content)
 {
 	(void)c;

@@ -49,6 +49,9 @@ static FD_WATCH *watches = NULL;
  * @brief Choose if a descriptor stays open when this process runs another program
  *
  * Only the new server of a restart needs it: a program that we run must not keep it.
+ *
+ * @param fd   Descriptor
+ * @param keep Keep it open
  */
 bool session_keep(int fd, bool keep)
 {
@@ -165,7 +168,13 @@ void fd_watch_dispatch(fd_set *input_set)
 	}
 }
 
-/** @brief Add a connection, logged out, to those of the game */
+/**
+ * @brief Add a connection, logged out, to those of the game
+ *
+ * @param fd      Descriptor
+ * @param handler Functions of the protocol
+ * @param data    What the protocol keeps
+ */
 static DESC *_session_add(int fd, const SESSION_HANDLER *handler, void *data)
 {
 	DESC *d = XMALLOC(sizeof(DESC), "d");
@@ -260,7 +269,12 @@ int session_site(DESC *d)
 	return IN6_IS_ADDR_UNSPECIFIED(&d->address) ? 0 : site_check(&d->address, mushstate.access_list) | site_check(&d->address, mushstate.suspect_list);
 }
 
-/** @brief Send a text that waits for an answer on the same line */
+/**
+ * @brief Send a text that waits for an answer on the same line
+ *
+ * @param d    Connection
+ * @param text Text
+ */
 void session_prompt(DESC *d, const char *text)
 {
 	if (d->handler->prompt && !(d->flags & DS_CLOSED))
@@ -273,7 +287,12 @@ void session_prompt(DESC *d, const char *text)
 	}
 }
 
-/** @brief Hide the next line typed, because it is a password, or show what is typed again */
+/**
+ * @brief Hide the next line typed, because it is a password, or show what is typed again
+ *
+ * @param d      Connection
+ * @param hidden Hide it, or show it
+ */
 void session_hide(DESC *d, bool hidden)
 {
 	if (d->handler->hide && !(d->flags & DS_CLOSED))

@@ -377,6 +377,9 @@ static void send_request(DESC *d, dbref player, const char *password, const char
 
 /**
  * @brief Find the passwords of a "connect" or "create" command, or the one that follows "cn"
+ *
+ * @param d       Connection
+ * @param command Line, or password
  */
 static void read_login_command(DESC *d, const char *command)
 {
@@ -415,6 +418,9 @@ static void read_login_command(DESC *d, const char *command)
 
 /**
  * @brief Find the passwords of a "\@password" command, or the one of "\@sshkey/add"
+ *
+ * @param d       Connection
+ * @param command Line, or password
  */
 static void read_password_command(DESC *d, const char *command)
 {

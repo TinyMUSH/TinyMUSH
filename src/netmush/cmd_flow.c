@@ -137,7 +137,17 @@ void do_switch(dbref player, dbref cause, int key, char *expr, char *args[], int
 	}
 }
 
-/** @brief Stop processing an action list, based on a conditional */
+/**
+ * @brief Stop processing an action list, based on a conditional
+ *
+ * @param player  Who does it
+ * @param cause   Object that started everything
+ * @param key     ENDCMD_*
+ * @param condstr Condition, or value
+ * @param cmdstr  Commands to run before it stops
+ * @param args    `%0` to `%9`
+ * @param nargs   How many
+ */
 void do_end(dbref player, dbref cause, int key, char *condstr, char *cmdstr, char *args[], int nargs)
 {
 	int k = key & ENDCMD_ASSERT;
@@ -154,7 +164,12 @@ void do_end(dbref player, dbref cause, int key, char *condstr, char *cmdstr, cha
 	}
 }
 
-/** @brief Free the arguments that \@retry gave to a list of actions */
+/**
+ * @brief Free the arguments that \@retry gave to a list of actions
+ *
+ * @param args  Arguments
+ * @param nargs How many
+ */
 void free_retry_args(char *args[], int nargs)
 {
 	for (int i = 0; args && i < nargs; i++)
@@ -170,6 +185,15 @@ void free_retry_args(char *args[], int nargs)
  *
  * process_cmdline() does it, after this command. The arguments replace all those
  * of the list, as with \@include. They are only evaluated when they are needed.
+ *
+ * @param player    Who does it
+ * @param cause     Object that started everything
+ * @param key       Switches
+ * @param condition Condition
+ * @param argv      New arguments
+ * @param nargs     How many
+ * @param cargs     `%0` to `%9`
+ * @param ncargs    How many
  */
 void do_retry(dbref player, dbref cause, int key, char *condition, char *argv[], int nargs, char *cargs[], int ncargs)
 {
@@ -235,6 +259,15 @@ void do_eval(dbref player, dbref cause, int key, char *str)
  * object, and it uses the original stack by default. If we get passed args, we replace the entirety of the included
  * text, just like a \@trigger/now. Also, unlike a trigger, we remain the thing running the action, and we do not
  * deplete charges.
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param object `\<object>/\<attribute>`
+ * @param argv   Arguments
+ * @param nargs  How many
+ * @param cargs  `%0` to `%9`
+ * @param ncargs How many
  */
 void do_include(dbref player, dbref cause, int key, char *object, char *argv[], int nargs, char *cargs[], int ncargs)
 {
@@ -308,6 +341,15 @@ void do_include(dbref player, dbref cause, int key, char *object, char *argv[], 
  * @brief Bind occurances of the universal var in ACTION to ARG, then run ACTION
  *
  * Cmds run in low-prio Q after a 1 sec delay for the first one.
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param action Commands, with `##`
+ * @param argstr What `##` becomes
+ * @param cargs  `%0` to `%9`
+ * @param ncargs How many
+ * @param number What `#@` becomes
+ * @param now    Run it now, not from the queue
  */
 void bind_and_queue(dbref player, dbref cause, char *action, char *argstr, char *cargs[], int ncargs, int number, int now)
 {
@@ -342,6 +384,14 @@ void queue_notify(dbref player, dbref cause, char *cargs[], int ncargs)
  *
  * New switches added 12/92, /space (default) delimits list using spaces, and /delimit allows specification of a
  * delimiter.
+ *
+ * @param player  Who does it
+ * @param cause   Object that started everything
+ * @param key     Switches
+ * @param list    Words
+ * @param command Commands for each word, with `##` and `#@`
+ * @param cargs   `%0` to `%9`
+ * @param ncargs  How many
  */
 void do_dolist(dbref player, dbref cause, int key, char *list, char *command, char *cargs[], int ncargs)
 {

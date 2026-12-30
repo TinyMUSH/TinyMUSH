@@ -25,7 +25,14 @@
 
 static const ColorState color_none = {0};
 
-/** @brief Text of the POSIX strerror_r(), which fills the buffer and returns 0 */
+/**
+ * @brief Text of the POSIX strerror_r(), which fills the buffer and returns 0
+ *
+ * @param result What strerror_r() returned
+ * @param errnum Error
+ * @param buffer Buffer
+ * @param size   Its size
+ */
 static inline const char *posix_error_text(int result, int errnum, char *buffer, size_t size)
 {
 	if (result != 0)
@@ -36,7 +43,14 @@ static inline const char *posix_error_text(int result, int errnum, char *buffer,
 	return buffer;
 }
 
-/** @brief Text of the GNU strerror_r(), which returns it and may not use the buffer */
+/**
+ * @brief Text of the GNU strerror_r(), which returns it and may not use the buffer
+ *
+ * @param result What strerror_r() returned
+ * @param errnum Error
+ * @param buffer Buffer
+ * @param size   Its size
+ */
 static inline const char *gnu_error_text(const char *result, int errnum, char *buffer, size_t size)
 {
 	return result ? result : posix_error_text(-1, errnum, buffer, size);

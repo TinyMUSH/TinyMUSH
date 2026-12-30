@@ -31,6 +31,10 @@ static const char *MSG_ILLEGAL_QUOTA = "Illegal quota value.";
  * @brief Load a quota into an array
  *
  * Expects A_QUOTA or A_RQUOTA.
+ *
+ * @param q_list Gets the five quotas, by QTYPE_*
+ * @param player Who does it
+ * @param qtype  A_QUOTA or A_RQUOTA
  */
 void load_quota(int q_list[], dbref player, int qtype)
 {
@@ -77,7 +81,13 @@ void load_quota(int q_list[], dbref player, int qtype)
 	XFREE(quota_str);
 }
 
-/** @brief Turns a quota array into an attribute */
+/**
+ * @brief Turns a quota array into an attribute
+ *
+ * @param q_list The five quotas, by QTYPE_*
+ * @param player Who does it
+ * @param qtype  A_QUOTA or A_RQUOTA
+ */
 void save_quota(int q_list[], dbref player, int qtype)
 {
 	/* Validate player to prevent database corruption */

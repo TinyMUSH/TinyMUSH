@@ -109,7 +109,14 @@ char *link_command(const char *verb, dbref thing, const char *holder, const char
 	return XASPRINTF("command", "%s #%d", verb, thing);
 }
 
-/** @brief Make a link of a part of a text. The links must be added in the order of the text */
+/**
+ * @brief Make a link of a part of a text. The links must be added in the order of the text
+ *
+ * @param links   Links
+ * @param start   First byte
+ * @param end     Byte after the last one
+ * @param command Command of the link
+ */
 void add_link(TEXT_LINKS *links, size_t start, size_t end, const char *command)
 {
 	if (links->count == links->room)
@@ -121,7 +128,13 @@ void add_link(TEXT_LINKS *links, size_t start, size_t end, const char *command)
 	links->link[links->count++] = (TEXT_LINK){start, end, XSTRDUP(command, "command"), false};
 }
 
-/** @brief Send a text to a player, as notify(). The clients that want links have them, the others and the puppets have the text. The links are released */
+/**
+ * @brief Send a text to a player, as notify(). The clients that want links have them, the others and the puppets have the text. The links are released
+ *
+ * @param player Who does it
+ * @param text   Text
+ * @param links  Links
+ */
 void notify_links(dbref player, const char *text, TEXT_LINKS *links)
 {
 	const TEXT_LINKS *before = current;
@@ -196,7 +209,12 @@ static const KNOWN_LINK *find_link(uint64_t number)
 	return (link && number && link->number == number) ? link : NULL;
 }
 
-/** @brief Find the links of clickable() in a text. A link never goes on the next line */
+/**
+ * @brief Find the links of clickable() in a text. A link never goes on the next line
+ *
+ * @param text  Text
+ * @param links Links
+ */
 static void read_links(const char *text, TEXT_LINKS *links)
 {
 	const KNOWN_LINK *link = NULL;
@@ -236,7 +254,14 @@ static void read_links(const char *text, TEXT_LINKS *links)
 	}
 }
 
-/** @brief Send a part of a text, with its colors */
+/**
+ * @brief Send a part of a text, with its colors
+ *
+ * @param d     Connection
+ * @param text  Text
+ * @param start First byte
+ * @param end   Byte after the last one
+ */
 static void queue_part(DESC *d, const char *text, size_t start, size_t end)
 {
 	if (start < end)
@@ -250,7 +275,12 @@ static void queue_part(DESC *d, const char *text, size_t start, size_t end)
 	}
 }
 
-/** @brief Start a link of OSC 8. Nothing in the address can end it, or be an option of the client */
+/**
+ * @brief Start a link of OSC 8. Nothing in the address can end it, or be an option of the client
+ *
+ * @param d    Connection
+ * @param link Link
+ */
 static void queue_link(DESC *d, const TEXT_LINK *link)
 {
 	static const char digits[] = "0123456789ABCDEF";
@@ -274,7 +304,12 @@ static void queue_link(DESC *d, const TEXT_LINK *link)
 	queue_rawstring(d, "\033]8;;%s:%s\033\\", link->prompt ? "prompt" : "send", address);
 }
 
-/** @brief Start a link of Pueblo, which always sends the command */
+/**
+ * @brief Start a link of Pueblo, which always sends the command
+ *
+ * @param d    Connection
+ * @param link Link
+ */
 static void queue_pueblo_link(DESC *d, const TEXT_LINK *link)
 {
 	char *command = XTEXT(LBUF_SIZE, "command");
@@ -291,6 +326,9 @@ static void queue_pueblo_link(DESC *d, const TEXT_LINK *link)
  * @brief Send a message to a client, with its links if it wants them
  *
  * The softcode can send other messages during this one: only the text of notify_links() has its links.
+ *
+ * @param d    Connection
+ * @param text Text
  */
 void queue_message(DESC *d, const char *text)
 {

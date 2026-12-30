@@ -17,7 +17,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-/** @brief Erase a secret. The compiler cannot skip it, and macOS has no explicit_bzero() */
+/**
+ * @brief Erase a secret. The compiler cannot skip it, and macOS has no explicit_bzero()
+ *
+ * @param secret Secret
+ * @param size   Its size
+ */
 void erase_secret(void *secret, size_t size)
 {
 	volatile unsigned char *byte = secret;

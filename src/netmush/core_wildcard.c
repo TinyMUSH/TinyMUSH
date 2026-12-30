@@ -29,7 +29,12 @@ static char **arglist; /* argument return space */
 
 static int numargs; /* argument return size */
 
-/** @brief All literals in a wildcard pattern must appear in the data string, or no match is possible */
+/**
+ * @brief All literals in a wildcard pattern must appear in the data string, or no match is possible
+ *
+ * @param tstr Pattern
+ * @param dstr Text
+ */
 static int check_literals(char *tstr, char *dstr)
 {
 	char pattern[LBUF_SIZE * 2], data[LBUF_SIZE * 2], *dp, *ep; /* Some letters are longer in lower case */
@@ -307,7 +312,12 @@ int quick_wild(char *tstr, char *dstr)
 	return st;
 }
 
-/** @brief Keep the character matched by a '?', and return its number of bytes */
+/**
+ * @brief Keep the character matched by a '?', and return its number of bytes
+ *
+ * @param arg  Buffer of the argument
+ * @param data Text, at this character
+ */
 static size_t keep_character(char *arg, const char *data)
 {
 	size_t size = utf8_size(data);
@@ -682,6 +692,11 @@ static int wild1(char *tstr, char *dstr, int arg)
  *
  * This routine will cause crashes if fed NULLs instead of strings. This function may crash if XTEXT(LBUF_SIZE, )
  * fails. Side Effect: this routine modifies the 'arglist' and 'numargs' global variables.
+ *
+ * @param tstr  Pattern
+ * @param dstr  Text
+ * @param args  Gets what each wildcard found
+ * @param nargs How many at most
  */
 int wild(char *tstr, char *dstr, char *args[], int nargs)
 {
@@ -798,6 +813,9 @@ int wild(char *tstr, char *dstr, char *args[], int nargs)
  * @brief Do either an order comparison or a wildcard match, remembering the wild data, if wildcard match is done
  *
  * This routine will cause crashes if fed NULLs instead of strings.
+ *
+ * @param tstr Pattern
+ * @param dstr Text
  */
 int wild_match(char *tstr, char *dstr)
 {
@@ -831,7 +849,14 @@ int wild_match(char *tstr, char *dstr)
 	return quick_wild(tstr, dstr);
 }
 
-/** @brief Do a wildcard match, setting the wild data into the global registers */
+/**
+ * @brief Do a wildcard match, setting the wild data into the global registers
+ *
+ * @param tstr  Pattern
+ * @param dstr  Text
+ * @param args  Gets what each wildcard found
+ * @param nargs How many at most
+ */
 int register_match(char *tstr, char *dstr, char *args[], int nargs)
 {
 	size_t tsize, dsize;

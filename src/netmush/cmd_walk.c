@@ -268,7 +268,15 @@ void walk_do_second(void)
 	mushstate.debug_cmd = cmdsave;
 }
 
-/** @brief Read the rooms to visit. Return their number, or 0 if one of them is wrong */
+/**
+ * @brief Read the rooms to visit. Return their number, or 0 if one of them is wrong
+ *
+ * @param player Who does it
+ * @param key    Switches
+ * @param text   List, which is changed
+ * @param stops  Gets the rooms
+ * @param max    How many at most
+ */
 static int walk_read_stops(dbref player, int key, char *text, dbref *stops, int max)
 {
 	int count = 0;
@@ -306,7 +314,15 @@ static int walk_count(dbref owner)
 	return count;
 }
 
-/** @brief \@walk <object>=<room> and \@patrol <object>=<room> <room>... */
+/**
+ * @brief \@walk <object>=<room> and \@patrol <object>=<room> <room>...
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param what   Object
+ * @param where  Room, or rooms for \@patrol
+ */
 void do_walk(dbref player, dbref cause, int key, char *what, char *where)
 {
 	const bool patrol = key & WALK_PATROL;

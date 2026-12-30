@@ -91,7 +91,14 @@ void follow_forget(dbref object)
 	unfollow(NOTHING, object, true);
 }
 
-/** @brief Write the numbers of those who follow an object, or of those that it follows */
+/**
+ * @brief Write the numbers of those who follow an object, or of those that it follows
+ *
+ * @param object    Object
+ * @param followers Those who follow it, not those that it follows
+ * @param buff      Buffer of the result
+ * @param bufc      Where to write next in it
+ */
 void follow_list(dbref object, bool followers, char *buff, char **bufc)
 {
 	const char *start = *bufc;
@@ -134,7 +141,13 @@ static void follow_show(dbref player, bool followers)
 	XFREE(names);
 }
 
-/** @brief Can this follower go with that leader now? */
+/**
+ * @brief Can this follower go with that leader now?
+ *
+ * @param follower Object that follows
+ * @param leader   Object that goes
+ * @param place    Where they were
+ */
 static bool can_follow(dbref follower, dbref leader, dbref place)
 {
 	return Good_obj(follower) && !Going(follower) && Location(follower) == place && (isPlayer(follower) ? Connected(follower) : (isThing(follower) && !Halted(follower))) && (!Dark(leader) || Controls(follower, leader));

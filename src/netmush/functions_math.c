@@ -787,7 +787,12 @@ void fun_mean(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     fval(buff, bufc, sum / nfargs, FPTS_DIG);
 }
 
-/** @brief Order of two numbers, for qsort() */
+/**
+ * @brief Order of two numbers, for qsort()
+ *
+ * @param first  Number
+ * @param second The other one
+ */
 static int number_comp(const void *first, const void *second)
 {
     long double number1 = *(const long double *)first, number2 = *(const long double *)second;

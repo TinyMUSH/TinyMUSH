@@ -282,7 +282,12 @@ static MDB_txn *lmdb_write_begin(size_t size)
     return lmdb_batch;
 }
 
-/** @brief End a write: commit it now if writes are not grouped */
+/**
+ * @brief End a write: commit it now if writes are not grouped
+ *
+ * @param rc   Result of the write
+ * @param what What was written, for the log
+ */
 static int lmdb_write_end(int rc, const char *what)
 {
     if (rc != 0 && rc != MDB_NOTFOUND)

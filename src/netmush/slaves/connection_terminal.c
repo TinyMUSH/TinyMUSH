@@ -38,7 +38,13 @@ void forget_line(TERMINAL *t)
 	t->line = t->line_end = NULL;
 }
 
-/** @brief Add a byte to the line */
+/**
+ * @brief Add a byte to the line
+ *
+ * @param c  Client
+ * @param t  Terminal
+ * @param ch Byte
+ */
 void type_character(CLIENT *c, TERMINAL *t, char ch)
 {
 	if (!t->line)
@@ -56,7 +62,13 @@ void type_character(CLIENT *c, TERMINAL *t, char ch)
 	}
 }
 
-/** @brief Change the character set of a client, and tell it to the game */
+/**
+ * @brief Change the character set of a client, and tell it to the game
+ *
+ * @param c       Client
+ * @param t       Terminal
+ * @param charset Character set
+ */
 static void set_charset(CLIENT *c, TERMINAL *t, CLIENT_CHARSET charset)
 {
 	if (t->charset != charset)
@@ -66,7 +78,14 @@ static void set_charset(CLIENT *c, TERMINAL *t, CLIENT_CHARSET charset)
 	}
 }
 
-/** @brief Take the character set that a client names. Returns false if we do not know it */
+/**
+ * @brief Take the character set that a client names. Returns false if we do not know it
+ *
+ * @param c    Client
+ * @param t    Terminal
+ * @param name Name, without an end
+ * @param size Its length
+ */
 bool choose_charset(CLIENT *c, TERMINAL *t, const char *name, size_t size)
 {
 	int charset = utf8_find_charset(name, size);
@@ -81,7 +100,12 @@ bool choose_charset(CLIENT *c, TERMINAL *t, const char *name, size_t size)
 	return true;
 }
 
-/** @brief Take the character set that the player chose, from a MESSAGE_CHARSET */
+/**
+ * @brief Take the character set that the player chose, from a MESSAGE_CHARSET
+ *
+ * @param t       Terminal
+ * @param content Text of the message
+ */
 void read_charset(TERMINAL *t, const char *content)
 {
 	if (*content >= '0' + CLIENT_UTF8 && *content <= '0' + CLIENT_ASCII)
@@ -131,7 +155,12 @@ static void clean_line(CLIENT *c, TERMINAL *t, bool full)
 	utf8_clean(line, LINE_ROOM, t->charset_chosen && t->charset == CLIENT_LATIN1);
 }
 
-/** @brief Send the line to the game, unless it is empty and nobody waits for it. Most clients send whole lines: keep no memory */
+/**
+ * @brief Send the line to the game, unless it is empty and nobody waits for it. Most clients send whole lines: keep no memory
+ *
+ * @param c Client
+ * @param t Terminal
+ */
 void finish_line(CLIENT *c, TERMINAL *t)
 {
 	if (t->line)
@@ -175,7 +204,13 @@ int erase_character(TERMINAL *t)
 	return width;
 }
 
-/** @brief Send a text of the game to a client, in its character set */
+/**
+ * @brief Send a text of the game to a client, in its character set
+ *
+ * @param c    Client
+ * @param t    Terminal
+ * @param text Text
+ */
 void send_text(CLIENT *c, const TERMINAL *t, const char *text)
 {
 	/* In the legacy mode, the bytes go as they are */
@@ -191,7 +226,14 @@ void send_text(CLIENT *c, const TERMINAL *t, const char *text)
 	free(converted);
 }
 
-/** @brief Tell the size of the screen to the game, if it changed */
+/**
+ * @brief Tell the size of the screen to the game, if it changed
+ *
+ * @param c      Client
+ * @param t      Terminal
+ * @param width  Columns
+ * @param height Lines
+ */
 void set_screen(CLIENT *c, TERMINAL *t, int width, int height)
 {
 	if (width != t->width || height != t->height)
@@ -202,7 +244,13 @@ void set_screen(CLIENT *c, TERMINAL *t, int width, int height)
 	}
 }
 
-/** @brief Name of a client with only the characters that the game takes, in TERMINAL_NAME_SIZE bytes */
+/**
+ * @brief Name of a client with only the characters that the game takes, in TERMINAL_NAME_SIZE bytes
+ *
+ * @param name Gets the name
+ * @param data Name that the client gave
+ * @param size Its size
+ */
 void terminal_name(char *name, const char *data, size_t size)
 {
 	size_t length = 0;

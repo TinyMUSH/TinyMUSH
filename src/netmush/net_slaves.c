@@ -112,7 +112,13 @@ typedef struct
 	char *start;
 } SLAVE_SESSION;
 
-/** @brief Keep the name of a client and what it can do. The softcode reads it: refuse a name with other characters */
+/**
+ * @brief Keep the name of a client and what it can do. The softcode reads it: refuse a name with other characters
+ *
+ * @param d      Connection
+ * @param colors How many colors it can show
+ * @param name   Its name
+ */
 void set_terminal(DESC *d, int colors, const char *name)
 {
 	size_t size = strlen(name);
@@ -127,7 +133,12 @@ void set_terminal(DESC *d, int colors, const char *name)
 	d->terminal_name = size ? XSTRDUP(name, "d->terminal_name") : NULL;
 }
 
-/** @brief Send data to a client that accepts them (GMCP): a name, then a space and a JSON text, or nothing */
+/**
+ * @brief Send data to a client that accepts them (GMCP): a name, then a space and a JSON text, or nothing
+ *
+ * @param d    Connection
+ * @param data Data
+ */
 static void slave_data(DESC *d, const char *data)
 {
 	enum
@@ -154,7 +165,12 @@ static void slave_data(DESC *d, const char *data)
 	}
 }
 
-/** @brief Read a line of a slave about a client */
+/**
+ * @brief Read a line of a slave about a client
+ *
+ * @param d    Connection
+ * @param line Line, without its end
+ */
 static void read_line(DESC *d, char *line)
 {
 	unsigned int received = 0, lost = 0;
@@ -315,7 +331,13 @@ static bool slave_input(DESC *d)
 	return true;
 }
 
-/** @brief Send text to a client. The byte 0 starts a message: a text cannot have it */
+/**
+ * @brief Send text to a client. The byte 0 starts a message: a text cannot have it
+ *
+ * @param d    Connection
+ * @param data Data
+ * @param len  Its length
+ */
 static void slave_output(DESC *d, const char *data, size_t len)
 {
 	while (len)
@@ -348,26 +370,46 @@ static void send_message(DESC *d, char type, const char *content)
 	queue_raw(d, message, XSNPRINTF(message, sizeof(message), "%c%c%s\n", 0, type, content));
 }
 
-/** @brief Send a prompt: a text without the end of a line */
+/**
+ * @brief Send a prompt: a text without the end of a line
+ *
+ * @param d    Connection
+ * @param text Text
+ */
 static void slave_prompt(DESC *d, const char *text)
 {
 	queue_write(d, text, (int)strlen(text));
 	send_message(d, MESSAGE_PROMPT, "");
 }
 
-/** @brief Ask the slave to hide what the player types, for a password, or to show it again */
+/**
+ * @brief Ask the slave to hide what the player types, for a password, or to show it again
+ *
+ * @param d      Connection
+ * @param hidden Hide it, or show it
+ */
 static void slave_hide(DESC *d, bool hidden)
 {
 	send_message(d, MESSAGE_HIDE, hidden ? "1" : "0");
 }
 
-/** @brief Tell the slave if the login was accepted */
+/**
+ * @brief Tell the slave if the login was accepted
+ *
+ * @param d        Connection
+ * @param accepted The player is connected
+ */
 static void slave_login(DESC *d, bool accepted)
 {
 	send_message(d, MESSAGE_LOGIN, accepted ? "1" : "0");
 }
 
-/** @brief Name of the character set of a client, once changed if there is a name */
+/**
+ * @brief Name of the character set of a client, once changed if there is a name
+ *
+ * @param d    Connection
+ * @param name New character set, or NULL
+ */
 static const char *slave_charset(DESC *d, const char *name)
 {
 	if (*name)
@@ -388,7 +430,12 @@ static const char *slave_charset(DESC *d, const char *name)
 	return (d->flags & DS_LATIN1) ? "Latin-1" : (d->flags & DS_ASCII) ? "ASCII" : "UTF-8";
 }
 
-/** @brief Forget what net_slaves.c keeps for a connection */
+/**
+ * @brief Forget what net_slaves.c keeps for a connection
+ *
+ * @param d      Connection
+ * @param reason R_*
+ */
 static void slave_closed(DESC *d, int reason __attribute__((unused)))
 {
 	SLAVE_SESSION *session = (SLAVE_SESSION *)d->session_data;
@@ -417,7 +464,13 @@ void slave_resume(DESC *d)
 	d->session_data = XMALLOC(sizeof(SLAVE_SESSION), "session_data");
 }
 
-/** @brief Open the session of a client that a slave accepted */
+/**
+ * @brief Open the session of a client that a slave accepted
+ *
+ * @param p       Slave
+ * @param fd      Descriptor
+ * @param content Address and port of the client
+ */
 static void open_client(const SLAVE_PROCESS *p, int fd, const char *content)
 {
 	static const char received[] = {0, MESSAGE_RECEIVED, '\n'};
@@ -586,7 +639,13 @@ static void send_control(SLAVE_PROCESS *p, const char message[CONTROL_SIZE])
 	}
 }
 
-/** @brief Send a value to a slave. Returns false if it does not run, or no longer reads: slaves_update() then starts it again */
+/**
+ * @brief Send a value to a slave. Returns false if it does not run, or no longer reads: slaves_update() then starts it again
+ *
+ * @param p     Slave
+ * @param name  Name
+ * @param value Value
+ */
 static bool send_value(SLAVE_PROCESS *p, const char *name, const char *value)
 {
 	char message[CONTROL_SIZE];
@@ -795,7 +854,12 @@ static const struct
 	{VALUE_DONE, PASSWORD_SLAVE, passwords_answer},
 };
 
-/** @brief Send settings to a slave: the one that it asks, or without a name those that a restart can change */
+/**
+ * @brief Send settings to a slave: the one that it asks, or without a name those that a restart can change
+ *
+ * @param p    Slave
+ * @param name Name of a setting, or NULL
+ */
 static void send_settings(SLAVE_PROCESS *p, const char *name)
 {
 	bool found = false;
@@ -943,6 +1007,11 @@ static void close_slave(SLAVE_PROCESS *p)
  * @brief Open the port of SSH, TLS or the API, if the configuration has one
  *
  * Without it, the game still has Telnet: a problem is only written in the log.
+ *
+ * @param p       Slave
+ * @param port    Port
+ * @param local   Only for this computer
+ * @param library What the slave needs, or NULL
  */
 static void open_port(SLAVE_PROCESS *p, int port, bool local, const char *library)
 {
@@ -1015,7 +1084,13 @@ bool slave_runs(int which)
 	return slaves[which].control >= 0;
 }
 
-/** @brief Send a value to a slave. Returns false if it does not run, or stopped */
+/**
+ * @brief Send a value to a slave. Returns false if it does not run, or stopped
+ *
+ * @param which Place of the slave in the table
+ * @param name  Name
+ * @param value Value
+ */
 bool slave_send(int which, const char *name, const char *value)
 {
 	return send_value(&slaves[which], name, value);
@@ -1239,7 +1314,13 @@ void slaves_prepare(fd_set *input_set)
 	}
 }
 
-/** @brief Use a value that a slave sent */
+/**
+ * @brief Use a value that a slave sent
+ *
+ * @param p     Slave
+ * @param name  Name
+ * @param value Value
+ */
 static void use_value(SLAVE_PROCESS *p, const char *name, const char *value)
 {
 	if (!strcmp(name, VALUE_PONG))

@@ -32,7 +32,14 @@ static void log_problem(const char *problem)
 	ERR_clear_error();
 }
 
-/** @brief A key with a password cannot be used: nobody is there to type it, and OpenSSL must not try */
+/**
+ * @brief A key with a password cannot be used: nobody is there to type it, and OpenSSL must not try
+ *
+ * @param password Not used
+ * @param size     Not used
+ * @param writing  Not used
+ * @param data     Not used
+ */
 static int no_password(char *password, int size, int writing, void *data)
 {
 	(void)password;
@@ -42,7 +49,12 @@ static int no_password(char *password, int size, int writing, void *data)
 	return 0;
 }
 
-/** @brief Read the certificate, those that signed it, and the key. In any order: the PEM format names each part */
+/**
+ * @brief Read the certificate, those that signed it, and the key. In any order: the PEM format names each part
+ *
+ * @param new_context Gets the certificate and the key
+ * @param text        They, in the PEM format
+ */
 static bool read_certificate(SSL_CTX *new_context, const char *text)
 {
 	BIO *certificates = BIO_new_mem_buf(text, -1), *keys = BIO_new_mem_buf(text, -1);
@@ -151,7 +163,12 @@ bool tls_opened(CLIENT *c)
 	return true;
 }
 
-/** @brief See if OpenSSL only waits for the network. Returns false if the client is gone */
+/**
+ * @brief See if OpenSSL only waits for the network. Returns false if the client is gone
+ *
+ * @param c      Client
+ * @param result What OpenSSL returned
+ */
 static bool can_go_on(CLIENT *c, int result)
 {
 	switch (SSL_get_error((SSL *)c->secure, result))
@@ -249,7 +266,12 @@ bool tls_exchange(CLIENT *c)
 	return write_text(c);
 }
 
-/** @brief Tell the client that this is the end, and not a cut in the network */
+/**
+ * @brief Tell the client that this is the end, and not a cut in the network
+ *
+ * @param c   Client
+ * @param now Do not wait for the client
+ */
 bool tls_finish(CLIENT *c, bool now)
 {
 	(void)now;

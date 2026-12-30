@@ -321,7 +321,12 @@ static int add_mail_message_nosig(char *message)
     return number;
 }
 
-/** @brief Used for reading messages in from disk which already have a number assigned to them */
+/**
+ * @brief Used for reading messages in from disk which already have a number assigned to them
+ *
+ * @param message Text
+ * @param number  Its number
+ */
 static void new_mail_message(char *message, int number)
 {
     mod_mail_config.mail_list[number].message = XSTRDUP(message, "mod_mail_config.mail_list[number].message");
@@ -427,7 +432,13 @@ static void remove_mail(struct mail *mp)
  * do_mail_change_folder - change current folder
  *-------------------------------------------------------------------------*/
 
-/** @brief Change or rename a folder */
+/**
+ * @brief Change or rename a folder
+ *
+ * @param player  Who does it
+ * @param fld     Folder
+ * @param newname New name, or nothing to go to the folder
+ */
 void do_mail_change_folder(dbref player, char *fld, char *newname)
 {
     int pfld;
@@ -542,7 +553,14 @@ void do_mail_unclear(dbref player, char *msglist)
     do_mail_flags(player, msglist, M_CLEARED, 1);
 }
 
-/** @brief Adjust the flags of a set of messages */
+/**
+ * @brief Adjust the flags of a set of messages
+ *
+ * @param player  Who does it
+ * @param msglist Messages
+ * @param flag    M_*
+ * @param negate  Remove the flag
+ */
 static void do_mail_flags(dbref player, char *msglist, mail_flag flag, int negate)
 {
     struct mail *mp;
@@ -611,7 +629,13 @@ static void do_mail_flags(dbref player, char *msglist, mail_flag flag, int negat
     }
 }
 
-/** @brief Change a message's folder */
+/**
+ * @brief Change a message's folder
+ *
+ * @param player  Who does it
+ * @param msglist Messages
+ * @param folder  New folder
+ */
 void do_mail_file(dbref player, char *msglist, char *folder)
 {
     struct mail *mp;
@@ -1320,7 +1344,15 @@ struct mail *mail_fetch(dbref player, int num)
     return NULL;
 }
 
-/** @brief Returns count of read, unread, & cleared messages as rcount, ucount, ccount */
+/**
+ * @brief Returns count of read, unread, & cleared messages as rcount, ucount, ccount
+ *
+ * @param player Who does it
+ * @param folder Folder
+ * @param rcount Gets the messages read
+ * @param ucount Those not read
+ * @param ccount Those cleared
+ */
 void count_mail(dbref player, int folder, int *rcount, int *ucount, int *ccount)
 {
     struct mail *mp;
@@ -1780,7 +1812,13 @@ void do_mail_stats(dbref player, char *name, int full)
     return;
 }
 
-/** @brief Main mail routine for \@mail w/o a switch */
+/**
+ * @brief Main mail routine for \@mail w/o a switch
+ *
+ * @param player Who does it
+ * @param arg1   Before the `=`
+ * @param arg2   After the `=`
+ */
 void do_mail_stub(dbref player, char *arg1, char *arg2)
 {
     if (Typeof(player) != TYPE_PLAYER)
@@ -2317,6 +2355,13 @@ void mod_mail_load_database(FILE *fp)
 /**
  * @brief Reads one "number:NAME:number" word of the list of folders, and returns what follows it, or NULL at the end
  * of the list
+ *
+ * @param list    Where we are in the list
+ * @param word    Gets the start of the word
+ * @param len     Gets its length
+ * @param number  Gets the number of the folder
+ * @param name    Gets its name, without an end
+ * @param namelen Gets the length of the name
  */
 static char *next_folder(char *list, char **word, int *len, int *number, char **name, int *namelen)
 {
@@ -3452,7 +3497,12 @@ void do_malias_list_all(dbref player)
     notify(player, "*****  End of Mail Aliases *****");
 }
 
-/** @brief Reads one whole line, without its end */
+/**
+ * @brief Reads one whole line, without its end
+ *
+ * @param fp     File
+ * @param buffer Gets the line, of LBUF_SIZE
+ */
 static bool malias_line(FILE *fp, char *buffer)
 {
     char *end;
@@ -4012,7 +4062,18 @@ void do_mail_quick(dbref player, char *arg1, char *arg2)
     XFREE(tolist);
 }
 
-/** @brief Send a message to lists of players, and return how many received it */
+/**
+ * @brief Send a message to lists of players, and return how many received it
+ *
+ * @param player  Who does it
+ * @param tolist  Numbers of the players
+ * @param cclist  Those of the copies
+ * @param bcclist Those of the hidden copies
+ * @param subject Subject
+ * @param message Text
+ * @param flags   M_*
+ * @param silent  Do not tell the sender
+ */
 static int mail_to_list(dbref player, char *tolist, char *cclist, char *bcclist, char *subject, char *message, int flags, int silent)
 {
     char *head, *tail, spot, *list, *bp, *s;
@@ -4911,6 +4972,9 @@ void fun_mailfrom(char *buff, char **bufc, dbref player, dbref caller __attribut
  *
  * @param name     Name given to the function: the one who calls it if there is none
  * @param god_only Only God reads this in the mailbox of somebody else
+ * @param player Who asks
+ * @param buff   Buffer for an error
+ * @param bufc   Where to write next in it
  * @return NOTHING after an error, which is written in the answer
  */
 static dbref mailbox_owner(dbref player, const char *name, bool god_only, char *buff, char **bufc)
@@ -4930,7 +4994,14 @@ static dbref mailbox_owner(dbref player, const char *name, bool god_only, char *
     return owner;
 }
 
-/** @brief Message of the current folder of a player. The answer has the error if there is none */
+/**
+ * @brief Message of the current folder of a player. The answer has the error if there is none
+ *
+ * @param owner  Player
+ * @param number Number of the message
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ */
 static struct mail *mailbox_message(dbref owner, const char *number, char *buff, char **bufc)
 {
     int num = (int)strtol(number, NULL, 10);
@@ -5436,7 +5507,13 @@ CMDENT mod_mail_cmdtable[] = {
     {(char *)"~", NULL, CA_NO_GUEST | CA_NO_SLAVE | CF_DARK, 0, CS_ONE_ARG | CS_INTERP | CS_LEADIN, NULL, NULL, NULL, {do_prepend}},
     {(char *)NULL, NULL, 0, 0, 0, NULL, NULL, NULL, {NULL}}};
 
-/** @brief A player connects: tell them about their mail. The functions from here to the end are called by the server */
+/**
+ * @brief A player connects: tell them about their mail. The functions from here to the end are called by the server
+ *
+ * @param player Who does it
+ * @param reason Why
+ * @param num    Number of connections of the player
+ */
 void mod_mail_announce_connect(dbref player, char *reason __attribute__((unused)), int num __attribute__((unused)))
 {
     check_mail(player, 0, 0);
@@ -5447,7 +5524,13 @@ void mod_mail_announce_connect(dbref player, char *reason __attribute__((unused)
     }
 }
 
-/** @brief A player disconnects: remove the messages that they marked with \@mail/clear */
+/**
+ * @brief A player disconnects: remove the messages that they marked with \@mail/clear
+ *
+ * @param player Who does it
+ * @param reason Why
+ * @param num    Number of connections of the player
+ */
 void mod_mail_announce_disconnect(dbref player, char *reason __attribute__((unused)), int num __attribute__((unused)))
 {
     do_mail_purge(player);

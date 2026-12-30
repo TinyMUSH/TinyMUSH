@@ -27,7 +27,14 @@
  * Command hooks.
  */
 
-/** @brief Add a hook to the line of \@hook/list */
+/**
+ * @brief Add a hook to the line of \@hook/list
+ *
+ * @param hook Hook
+ * @param name `before`, `after`...
+ * @param line Line
+ * @param end  Where to write next in it
+ */
 static void add_hook(const HOOKENT *hook, const char *name, char *line, char **end)
 {
 	if (hook)
@@ -47,7 +54,12 @@ static void add_hook(const HOOKENT *hook, const char *name, char *line, char **e
 	}
 }
 
-/** @brief Order of two commands by name, for qsort() */
+/**
+ * @brief Order of two commands by name, for qsort()
+ *
+ * @param a Place of a command
+ * @param b Place of the other one
+ */
 static int compare_commands(const void *a, const void *b)
 {
 	const CMDENT *first = *(CMDENT *const *)a, *second = *(CMDENT *const *)b;
@@ -102,7 +114,13 @@ static void list_hooks(dbref player, char *pattern)
 	XFREE(list);
 }
 
-/** @brief Tell which $-commands take the place of a command, if there are some */
+/**
+ * @brief Tell which $-commands take the place of a command, if there are some
+ *
+ * @param player Who does it
+ * @param hook   Hook
+ * @param name   `ignore`, `override`...
+ */
 static void show_replacing_hook(dbref player, const HOOKENT *hook, const char *name)
 {
 	if (hook)

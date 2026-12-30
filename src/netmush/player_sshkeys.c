@@ -122,7 +122,13 @@ dbref find_ssh_key(char *name, const char *data)
 	return (player != NOTHING && has_key(player, data)) ? player : NOTHING;
 }
 
-/** @brief Decode base64, in its only right form: a key is compared as text. Returns the size, or 0 if it is wrong */
+/**
+ * @brief Decode base64, in its only right form: a key is compared as text. Returns the size, or 0 if it is wrong
+ *
+ * @param text   Text
+ * @param length Its length
+ * @param data   Gets the bytes
+ */
 static size_t decode(const char *text, size_t length, unsigned char *data)
 {
 	static const char digits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -167,6 +173,10 @@ static size_t decode(const char *text, size_t length, unsigned char *data)
  * @brief Check that a key is complete
  *
  * It is a list of texts, each after its length. The first one is the type.
+ *
+ * @param type   Type of the key
+ * @param text   Text
+ * @param length Its length
  */
 static bool is_key(const char *type, const char *text, size_t length)
 {
@@ -215,7 +225,14 @@ static bool is_key(const char *type, const char *text, size_t length)
 	return right && expected && parts == expected && (strcmp(type, "ssh-rsa") || last >= MIN_RSA_SIZE);
 }
 
-/** @brief Show a key. The end is enough to know it: the start is the same for all the keys of a type */
+/**
+ * @brief Show a key. The end is enough to know it: the start is the same for all the keys of a type
+ *
+ * @param player Who does it
+ * @param text   Text to write first
+ * @param number Its number in the list
+ * @param key    Switches
+ */
 static void show_key(dbref player, const char *text, int number, const SSH_KEY *key)
 {
 	int shown = (key->data_size < SHOWN_END) ? key->data_size : SHOWN_END;
@@ -244,7 +261,13 @@ static void list_keys(dbref player)
 	XFREE(list);
 }
 
-/** @brief Add the line of a public key file */
+/**
+ * @brief Add the line of a public key file
+ *
+ * @param player   Who does it
+ * @param password Password of the player
+ * @param line     Line of the file
+ */
 static void add_key(dbref player, char *password, const char *line)
 {
 	if (!is_password(player, password))
@@ -374,7 +397,15 @@ static void remove_key(dbref player, const char *number)
 	XFREE(list);
 }
 
-/** @brief Command \@sshkey: show, add or remove the keys of the player */
+/**
+ * @brief Command \@sshkey: show, add or remove the keys of the player
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param first  Before the `=`
+ * @param second After the `=`
+ */
 void do_sshkey(dbref player, dbref cause __attribute__((unused)), int key, char *first, char *second)
 {
 	if (key == SSHKEY_ADD)

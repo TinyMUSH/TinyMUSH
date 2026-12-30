@@ -470,6 +470,10 @@ CF_Result cf_const(int *vp, char *str, long extra, dbref player, char *cmd)
  * @brief Parameter that is a number
  *
  * @param extra Largest value, or 0 for no limit
+ * @param vp     Where to write the value
+ * @param str    Text
+ * @param player Who does it
+ * @param cmd    Name of the parameter
  */
 CF_Result cf_int(int *vp, char *str, long extra, dbref player, char *cmd)
 {
@@ -510,6 +514,10 @@ CF_Result cf_int(int *vp, char *str, long extra, dbref player, char *cmd)
  * @brief Parameter that divides something: a number, but never 0
  *
  * @param extra Largest value, or 0 for no limit
+ * @param vp     Where to write the value
+ * @param str    Text
+ * @param player Who does it
+ * @param cmd    Name of the parameter
  */
 CF_Result cf_int_factor(int *vp, char *str, long extra, dbref player, char *cmd)
 {
@@ -556,6 +564,10 @@ CF_Result cf_int_factor(int *vp, char *str, long extra, dbref player, char *cmd)
  * @brief Parameter that is an object
  *
  * @param extra Object that replaces one that does not exist. With NOTHING, the parameter can also be NOTHING
+ * @param vp     Where to write the value
+ * @param str    Text
+ * @param player Who does it
+ * @param cmd    Name of the parameter
  */
 CF_Result cf_dbref(int *vp, char *str, long extra, dbref player, char *cmd)
 {
@@ -649,6 +661,10 @@ CF_Result cf_bool(int *vp, char *str, long extra, dbref player, char *cmd)
  * @brief Parameter that is a word of a list
  *
  * @param extra NAMETAB with the words and their values
+ * @param vp     Where to write the value
+ * @param str    Text
+ * @param player Who does it
+ * @param cmd    Name of the parameter
  */
 CF_Result cf_option(int *vp, char *str, long extra, dbref player, char *cmd)
 {
@@ -697,6 +713,10 @@ CF_Result cf_option(int *vp, char *str, long extra, dbref player, char *cmd)
  * @brief Parameter that is a text
  *
  * @param extra Size of the buffer: the longest text and its end
+ * @param vp     Where to write the value
+ * @param str    Text
+ * @param player Who does it
+ * @param cmd    Name of the parameter
  */
 CF_Result cf_string(int *vp, char *str, long extra, dbref player, char *cmd)
 {
@@ -746,6 +766,10 @@ CF_Result cf_string(int *vp, char *str, long extra, dbref player, char *cmd)
  * @brief Parameter that sets or clears flags, by name: `name` or `!name`
  *
  * @param extra NAMETAB with the names
+ * @param vp     Where to write the value
+ * @param str    Text
+ * @param player Who does it
+ * @param cmd    Name of the parameter
  */
 CF_Result cf_modify_bits(int *vp, char *str, long extra, dbref player, char *cmd)
 {
@@ -1079,6 +1103,10 @@ CF_Result cf_set_flags(int *vp, char *str, long extra, dbref player, char *cmd)
  * @brief Parameters `bad_name` and `good_name`: add a forbidden name of player, or remove it
  *
  * @param extra 0 to add the name, 1 to remove it
+ * @param vp     Where to write the value
+ * @param str    Text
+ * @param player Who does it
+ * @param cmd    Name of the parameter
  */
 CF_Result cf_badname(int *vp, char *str, long extra, dbref player, char *cmd)
 {

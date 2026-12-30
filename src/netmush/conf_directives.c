@@ -83,6 +83,9 @@ static bool _cf_alias_ensure_hashtab(HASHTAB *htab)
  *
  * @param vp  Table
  * @param str `\<alias> \<name>`
+ * @param extra  Not used
+ * @param player Who does it
+ * @param cmd    Name of the parameter
  */
 CF_Result cf_alias(int *vp, char *str, long extra, dbref player, char *cmd)
 {
@@ -243,6 +246,10 @@ static LINKEDLIST *_conf_infotext_find(const char *name, LINKEDLIST **prev_out)
  * @brief Parameter `infotext`: a line of the answer of INFO, or nothing to remove it
  *
  * @param str `\<name> \<text>`
+ * @param vp     Where to write the value
+ * @param extra  What the table of the parameters gives
+ * @param player Who does it
+ * @param cmd    Name of the parameter
  */
 CF_Result cf_infotext(int *vp, char *str, long extra, dbref player, char *cmd)
 {
@@ -317,6 +324,10 @@ CF_Result cf_infotext(int *vp, char *str, long extra, dbref player, char *cmd)
  * @brief Parameter that sends a type of messages of the log to its own file
  *
  * @param str `\<type> \<file>`
+ * @param vp     Where to write the value
+ * @param extra  What the table of the parameters gives
+ * @param player Who does it
+ * @param cmd    Name of the parameter
  */
 CF_Result cf_divert_log(int *vp, char *str, long extra, dbref player, char *cmd)
 {
@@ -416,6 +427,8 @@ CF_Result cf_divert_log(int *vp, char *str, long extra, dbref player, char *cmd)
  * @param vp    List of rules, a `SITE **`
  * @param str   `\<address>/\<bits>`, or `\<address> \<mask>`
  * @param extra Flags of the rule
+ * @param player Who does it
+ * @param cmd    Name of the parameter
  */
 CF_Result cf_site(int *vp, char *str, long extra, dbref player, char *cmd)
 {
@@ -594,6 +607,9 @@ static CF_Result _cf_cf_access(CONF *tp, dbref player, int *vp, char *ap, char *
  *
  * @param vp  Not NULL for reading, NULL for writing
  * @param str `\<parameter> \<permissions>`
+ * @param extra  What the table of the parameters gives
+ * @param player Who does it
+ * @param cmd    Name of the parameter
  */
 CF_Result cf_cf_access(int *vp, char *str, long extra, dbref player, char *cmd)
 {

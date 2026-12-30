@@ -136,7 +136,15 @@ char *message_format(dbref thing, dbref speaker, const char *name, char *args[],
 	return result;
 }
 
-/** @brief Set Pageformat, Outpageformat or Chatformat: their attributes are not of the server, so they need commands */
+/**
+ * @brief Set Pageformat, Outpageformat or Chatformat: their attributes are not of the server, so they need commands
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    FORMAT_*
+ * @param what   Object, or nothing
+ * @param text   Format, or nothing to remove it
+ */
 void do_message_format(dbref player, dbref cause, int key, char *what, char *text)
 {
 	char name[SBUF_SIZE];

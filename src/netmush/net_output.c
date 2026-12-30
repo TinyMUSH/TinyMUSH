@@ -58,7 +58,12 @@ static bool format_message(char *msg, const char *format, va_list *ap)
 	return true;
 }
 
-/** @brief Write a text in the character set of a client: the same text, or a new one. The caller frees it */
+/**
+ * @brief Write a text in the character set of a client: the same text, or a new one. The caller frees it
+ *
+ * @param d    Connection
+ * @param text Text
+ */
 static char *text_for_client(DESC *d, char *text)
 {
 	return (text && d->handler->encode && !(d->flags & DS_CLOSED)) ? d->handler->encode(d, text) : text;
@@ -77,7 +82,12 @@ void queue_file(DESC *d, char *text)
 	XFREE(text);
 }
 
-/** @brief Raw_notify() without the newline */
+/**
+ * @brief Raw_notify() without the newline
+ *
+ * @param player Who does it
+ * @param format As printf(), or NULL when the first argument is the text
+ */
 void raw_notify_html(dbref player, const char *format, ...)
 {
 	DESC *d;
@@ -120,7 +130,12 @@ void raw_notify_html(dbref player, const char *format, ...)
 	XFREE(msg);
 }
 
-/** @brief Write a message to a player */
+/**
+ * @brief Write a message to a player
+ *
+ * @param player Who does it
+ * @param format As printf(), or NULL when the first argument is the text
+ */
 void raw_notify(dbref player, const char *format, ...)
 {
 	DESC *d;
@@ -185,7 +200,12 @@ void raw_notify_newline(dbref player)
 	}
 }
 
-/** @brief Send message to players who have indicated flags */
+/**
+ * @brief Send message to players who have indicated flags
+ *
+ * @param inflags  Flag that a player must have, or 0 for all
+ * @param template As printf()
+ */
 void raw_broadcast(int inflags, char *template, ...)
 {
 	char *buff = XTEXT(LBUF_SIZE, "buff");
@@ -258,7 +278,13 @@ void raw_broadcast(int inflags, char *template, ...)
 	XFREE(buff);
 }
 
-/** @brief Add text to the output queue for the indicated descriptor */
+/**
+ * @brief Add text to the output queue for the indicated descriptor
+ *
+ * @param d Connection
+ * @param b Text
+ * @param n Its length
+ */
 void queue_write(DESC *d, const char *b, int n)
 {
 	if (n <= 0 || (d->flags & DS_CLOSED))
@@ -273,6 +299,10 @@ void queue_write(DESC *d, const char *b, int n)
 /**
  * @brief Add data to the output queue, without going through the protocol of the client. session_write() already
  * limits the size of theirs
+ *
+ * @param d Connection
+ * @param b Bytes
+ * @param n How many
  */
 void queue_raw(DESC *d, const char *b, int n)
 {
@@ -389,7 +419,11 @@ void queue_raw(DESC *d, const char *b, int n)
 }
 
 /**
- * Callback helper for level_ansi_stream - writes chunks directly to queue
+ * @brief Callback helper for level_ansi_stream - writes chunks directly to queue
+ *
+ * @param data    Data
+ * @param len     Its length
+ * @param context Connection
  */
 static void queue_write_callback(const char *data, size_t len, void *context)
 {
@@ -798,7 +832,15 @@ void freeqs(DESC *d)
 	login_forget(d);
 }
 
-/** @brief Remap ANSI colors in output */
+/**
+ * @brief Remap ANSI colors in output
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param fstr   Color to change
+ * @param tstr   Color to show instead
+ */
 void do_colormap(dbref player, dbref cause, int key, char *fstr, char *tstr)
 {
 	DESC *d;

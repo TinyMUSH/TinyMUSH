@@ -134,7 +134,14 @@ typedef struct telnet
 } TELNET;
 
 #ifdef HAVE_ZLIB
-/** @brief Compress bytes for a client. mode: Z_NO_FLUSH, Z_SYNC_FLUSH so that the client can read them all, or Z_FINISH for the last ones */
+/**
+ * @brief Compress bytes for a client. mode: Z_NO_FLUSH, Z_SYNC_FLUSH so that the client can read them all, or Z_FINISH for the last ones
+ *
+ * @param c    Client
+ * @param data Data
+ * @param size Its size
+ * @param mode Z_NO_FLUSH, Z_SYNC_FLUSH or Z_FINISH
+ */
 static void compress_bytes(CLIENT *c, const char *data, size_t size, int mode)
 {
 	static char packed[CLIENT_READ];
@@ -186,7 +193,14 @@ static void start_compression(CLIENT *c)
 	t->compressed = z;
 }
 
-/** @brief Compress what goes to a client that wants it */
+/**
+ * @brief Compress what goes to a client that wants it
+ *
+ * @param c    Client
+ * @param data Data
+ * @param size Its size
+ * @param now  Send all, even what zlib keeps for later
+ */
 static void telnet_pack(CLIENT *c, const char *data, size_t size, bool now)
 {
 	TELNET *t = (TELNET *)c->state;
@@ -236,13 +250,24 @@ static void telnet_closed(CLIENT *c)
 #endif
 }
 
-/** @brief Send Telnet commands to a client */
+/**
+ * @brief Send Telnet commands to a client
+ *
+ * @param c       Client
+ * @param command Bytes
+ * @param size    How many
+ */
 static void send_command(CLIENT *c, const char *command, int size)
 {
 	send_client(c, command, (size_t)size);
 }
 
-/** @brief Keep a byte of a subnegotiation */
+/**
+ * @brief Keep a byte of a subnegotiation
+ *
+ * @param t    Telnet of a client
+ * @param byte Byte
+ */
 static void add_option_byte(TELNET *t, char byte)
 {
 	int longest = t->client_data ? LONGEST_DATA : MAX_SUBNEGOTIATION;
@@ -294,7 +319,13 @@ static void ask_environment(CLIENT *c)
 	send_command(c, request, sizeof(request) - 1);
 }
 
-/** @brief Read the settings of the client: for each one a type, its name, ENVIRONMENT_VALUE, and its value */
+/**
+ * @brief Read the settings of the client: for each one a type, its name, ENVIRONMENT_VALUE, and its value
+ *
+ * @param c    Client
+ * @param data Data
+ * @param size Its size
+ */
 static void read_environment(CLIENT *c, const char *data, size_t size)
 {
 	TELNET *t = (TELNET *)c->state;
@@ -343,7 +374,13 @@ static void read_environment(CLIENT *c, const char *data, size_t size)
 	}
 }
 
-/** @brief Read a name of the client, and ask for the next one */
+/**
+ * @brief Read a name of the client, and ask for the next one
+ *
+ * @param c    Client
+ * @param data Data
+ * @param size Its size
+ */
 static void read_terminal(CLIENT *c, const char *data, size_t size)
 {
 	TELNET *t = (TELNET *)c->state;
@@ -416,7 +453,13 @@ static void take_client_data(CLIENT *c)
 	}
 }
 
-/** @brief Read data that the game sends, in one or several messages. A new start forgets the data that lost a part */
+/**
+ * @brief Read data that the game sends, in one or several messages. A new start forgets the data that lost a part
+ *
+ * @param c       Client
+ * @param first   It is the first message
+ * @param content Data, after its size in the first message
+ */
 static void read_game_data(CLIENT *c, bool first, const char *content)
 {
 	static const char start[] = {(char)IAC, (char)SB, (char)TELNET_DATA}, end[] = {(char)IAC, (char)SE};
@@ -552,14 +595,26 @@ static void send_option(CLIENT *c, unsigned char command, unsigned char option)
 	send_command(c, bytes, sizeof(bytes));
 }
 
-/** @brief Answer a negotiation, and write it in the log */
+/**
+ * @brief Answer a negotiation, and write it in the log
+ *
+ * @param c       Client
+ * @param command WILL, WONT, DO or DONT
+ * @param option  Option
+ */
 static void answer(CLIENT *c, unsigned char command, unsigned char option)
 {
 	send_game(c, LINE_LOG, "Server sent %s %d (0x%02X)", negotiation_name(command), option, option);
 	send_option(c, command, option);
 }
 
-/** @brief A client accepts one of our options, or asks for it before our offer: this one needs an answer */
+/**
+ * @brief A client accepts one of our options, or asks for it before our offer: this one needs an answer
+ *
+ * @param c       Client
+ * @param offered Did we offer it?
+ * @param option  Option
+ */
 static void accept_option(CLIENT *c, bool *offered, unsigned char option)
 {
 	if (!*offered)
@@ -569,7 +624,12 @@ static void accept_option(CLIENT *c, bool *offered, unsigned char option)
 	}
 }
 
-/** @brief Send the description of the game to a client that waits for it */
+/**
+ * @brief Send the description of the game to a client that waits for it
+ *
+ * @param c      Client
+ * @param status Description, as the game sends it
+ */
 static void send_status(CLIENT *c, const char *status)
 {
 	static const char start[] = {(char)IAC, (char)SB, TELNET_STATUS}, end[] = {(char)IAC, (char)SE};
@@ -611,6 +671,10 @@ static bool telnet_value(const char *name, const char *value)
  * @brief Answer a client that offers or asks for an option: without an answer, some wait forever
  *
  * WONT and DONT need no answer.
+ *
+ * @param c       Client
+ * @param command WILL, WONT, DO or DONT
+ * @param option  Option
  */
 static void negotiate(CLIENT *c, unsigned char command, unsigned char option)
 {
@@ -721,6 +785,10 @@ static void negotiate(CLIENT *c, unsigned char command, unsigned char option)
  * - Other commands: removed
  *
  * Empty lines are ignored, unless the game waits for a password. The bytes over 127 are only text in the UTF-8 mode.
+ *
+ * @param c    Client
+ * @param data Data
+ * @param size Its size
  */
 static void telnet_input(CLIENT *c, const char *data, size_t size)
 {
@@ -888,6 +956,9 @@ static void offer_options(CLIENT *c)
  * @brief Hide what is typed, or show it again
  *
  * The client does not show what is typed when the server says that it does it. A client without Telnet still shows it.
+ *
+ * @param c      Client
+ * @param hidden Hide it, or show it
  */
 static void hide_line(CLIENT *c, bool hidden)
 {
@@ -915,7 +986,12 @@ static void hide_line(CLIENT *c, bool hidden)
 	t->echo_accepted = false;
 }
 
-/** @brief Send a text of the game to a client, in its character set */
+/**
+ * @brief Send a text of the game to a client, in its character set
+ *
+ * @param c    Client
+ * @param text Text
+ */
 static void telnet_text(CLIENT *c, const char *text)
 {
 	TELNET *t = (TELNET *)c->state;

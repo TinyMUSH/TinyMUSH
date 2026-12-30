@@ -1163,7 +1163,12 @@ typedef struct
 	long long ms; /*!< In the day */
 } CIVIL;
 
-/** @brief Divide, and round down also when the number is negative */
+/**
+ * @brief Divide, and round down also when the number is negative
+ *
+ * @param number Number
+ * @param by     Divisor, more than 0
+ */
 static long long divide_down(long long number, long long by)
 {
 	return number / by - (number % by < 0);
@@ -1189,7 +1194,14 @@ static CIVIL ms_to_civil(long long ms)
 	return (CIVIL){year + era * 400 + (month >= 10), (month < 10) ? month + 3 : month - 9, rest - (153 * month + 2) / 5 + 1, ms - days * DAY_MS};
 }
 
-/** @brief Read exactly some digits, and the separator before them if there is one */
+/**
+ * @brief Read exactly some digits, and the separator before them if there is one
+ *
+ * @param text      Where we are in the text
+ * @param separator Character, or 0
+ * @param count     How many digits
+ * @param value     Gets the number
+ */
 static bool read_digits(const char **text, char separator, int count, long long *value)
 {
 	const char *at = *text;
@@ -1215,7 +1227,12 @@ static bool read_digits(const char **text, char separator, int count, long long 
 	return true;
 }
 
-/** @brief Read HH:MM, HH:MM:SS or HH:MM:SS.SSS until the end of the text */
+/**
+ * @brief Read HH:MM, HH:MM:SS or HH:MM:SS.SSS until the end of the text
+ *
+ * @param text Text
+ * @param ms   Gets the milliseconds
+ */
 static bool read_clock(const char *text, long long *ms)
 {
 	long long hours = 0, minutes = 0, seconds = 0;
@@ -1246,7 +1263,12 @@ static bool read_clock(const char *text, long long *ms)
 	return !text[strspn(text, " ")];
 }
 
-/** @brief Read YYYY-MM-DD, alone or before an hour. The month and the day are not checked */
+/**
+ * @brief Read YYYY-MM-DD, alone or before an hour. The month and the day are not checked
+ *
+ * @param text  Text
+ * @param civil Gets the date
+ */
 static bool read_civil(const char *text, CIVIL *civil)
 {
 	*civil = (CIVIL){0};
@@ -1261,7 +1283,12 @@ static bool read_civil(const char *text, CIVIL *civil)
 	return !text[spaces] || (spaces && read_clock(text + spaces, &civil->ms));
 }
 
-/** @brief Apply one modifier of timecalc() to a date. Those of SQLite, that PennMUSH uses */
+/**
+ * @brief Apply one modifier of timecalc() to a date. Those of SQLite, that PennMUSH uses
+ *
+ * @param ms   Date in milliseconds, which is changed
+ * @param text Modifier
+ */
 static bool modify_time(long long *ms, const char *text)
 {
 	static const struct

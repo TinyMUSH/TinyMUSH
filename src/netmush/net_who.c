@@ -96,6 +96,8 @@ static char *time_format_2(time_t dt)
 /**
  * @brief Find a connection that is logged in: the one of a port, or the last one that a player used
  *
+ * @param target   Player
+ * @param port_num Number of a connection, or -1
  * @return NULL if there is none
  */
 DESC *fetch_connection(dbref target, int port_num)
@@ -241,6 +243,9 @@ static char *trimmed_name(dbref player)
  *
  * The end of a long name is cut. An IPv6 address without its end would be another one: if the screen has
  * no room for it, its network takes its place, as a site rule needs it.
+ *
+ * @param d     Connection
+ * @param width Columns of the screen
  */
 static char *shown_site(const DESC *d, int width)
 {
@@ -863,6 +868,12 @@ void make_portlist(dbref player, dbref target, char *buff, char **bufc)
  * @brief Return information about a port, for SESSION()
  *
  * List of numbers: command_count input_tot output_tot
+ *
+ * @param player   Who does it
+ * @param target   Player
+ * @param port_num Number of a connection, or -1
+ * @param buff     Buffer of the result
+ * @param bufc     Where to write next in it
  */
 void make_sessioninfo(dbref player, dbref target, int port_num, char *buff, char **bufc)
 {
@@ -897,7 +908,12 @@ void make_sessioninfo(dbref player, dbref target, int port_num, char *buff, char
 	XFREE(s);
 }
 
-/** @brief Return the DOING string of a player */
+/**
+ * @brief Return the DOING string of a player
+ *
+ * @param target   Player
+ * @param port_num Number of a connection, or -1
+ */
 char *get_doing(dbref target, int port_num)
 {
 	DESC *d;

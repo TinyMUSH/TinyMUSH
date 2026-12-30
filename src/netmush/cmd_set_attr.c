@@ -582,7 +582,16 @@ int parse_attrib_wild(dbref player, char *str, dbref *thing, int check_parents, 
 	return 1;
 }
 
-/** @brief Modify attributes */
+/**
+ * @brief Modify attributes
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param it     `\<object>/\<pattern>`
+ * @param args   Text to search, and what to put instead
+ * @param nargs  How many
+ */
 void do_edit(dbref player, dbref cause, int key, char *it, char *args[], int nargs)
 {
 	dbref thing, aowner;
@@ -753,7 +762,15 @@ void do_wipe(dbref player, dbref cause, int key, char *it)
 	}
 }
 
-/** @brief Set a user-named (or possibly a predefined) attribute */
+/**
+ * @brief Set a user-named (or possibly a predefined) attribute
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param arg1   `&\<attribute> \<object>`
+ * @param arg2   Text
+ */
 void do_setvattr(dbref player, dbref cause, int key, char *arg1, char *arg2)
 {
 	char *s;

@@ -114,7 +114,12 @@ static inline uint64_t right64(uint64_t value, unsigned count)
 	return value >> count | value << (64 - count);
 }
 
-/** @brief Read a number, with its highest byte first */
+/**
+ * @brief Read a number, with its highest byte first
+ *
+ * @param bytes Bytes
+ * @param size  How many
+ */
 static inline uint64_t read_number(const unsigned char *bytes, size_t size)
 {
 	uint64_t value = 0;
@@ -358,7 +363,12 @@ static void digest_add(DIGEST *digest, const void *data, size_t size)
 	}
 }
 
-/** @brief Write the result, of type->size bytes */
+/**
+ * @brief Write the result, of type->size bytes
+ *
+ * @param digest Computation
+ * @param result Gets the result
+ */
 static void digest_end(DIGEST *digest, unsigned char *result)
 {
 	const DIGEST_TYPE *type = digest->type;
@@ -529,7 +539,12 @@ bool sha256_file(const char *path, char text[SHA256_SIZE])
 	return complete;
 }
 
-/** @brief CRC-32 of a text, as in zip and PNG. To go on with another text, give the result of the one before, or 0 */
+/**
+ * @brief CRC-32 of a text, as in zip and PNG. To go on with another text, give the result of the one before, or 0
+ *
+ * @param crc  0, or the result for the text before
+ * @param text Text
+ */
 uint32_t digest_crc32(uint32_t crc, const char *text)
 {
 	crc = ~crc;

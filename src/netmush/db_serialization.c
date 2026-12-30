@@ -213,7 +213,13 @@ int obj_siz(UDB_OBJECT *o)
     return (siz);
 }
 
-/** @brief Routines to manipulate attributes within the object structure */
+/**
+ * @brief Routines to manipulate attributes within the object structure
+ *
+ * @param anam            Attribute
+ * @param obj             Object
+ * @param insertion_point Gets the place where it should be, or NULL
+ */
 static int find_attrib_slot(int anam, UDB_OBJECT *obj, int *insertion_point)
 {
     if (!obj || obj->at_count <= 0 || !obj->atrs)
@@ -326,7 +332,12 @@ static void obj_set_attrib(int anam, UDB_OBJECT *obj, char *value)
     obj->atrs = a;
 }
 
-/** @brief Remove an attribute of an object in memory */
+/**
+ * @brief Remove an attribute of an object in memory
+ *
+ * @param anam Attribute
+ * @param obj  Object
+ */
 static void obj_del_attrib(int anam, UDB_OBJECT *obj)
 {
     if (!obj->at_count || !obj->atrs)

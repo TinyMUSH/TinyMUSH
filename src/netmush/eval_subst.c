@@ -69,7 +69,15 @@ static void _percent_dbref(dbref thing, char *buff, char **bufc)
 	XSAFELTOS(buff, bufc, thing, LBUF_SIZE);
 }
 
-/** @brief Color: `%x<code>`, and `%c<code>` when it is not the last command. */
+/**
+ * @brief Color: `%x<code>`, and `%c<code>` when it is not the last command.
+ *
+ * @param dstr        Where we are in the text
+ * @param buff        Buffer of the result
+ * @param bufc        Where to write next in it
+ * @param hilite_mode Becomes true for a bright color
+ * @param ansi        Becomes 1 after a color, 0 after a reset
+ */
 static void _percent_color(char **dstr, char *buff, char **bufc, bool *hilite_mode, int *ansi)
 {
 	ColorState color = {0};
@@ -106,7 +114,15 @@ static void _percent_color(char **dstr, char *buff, char **bufc, bool *hilite_mo
 	}
 }
 
-/** @brief Attribute of the executor: `%=<name>`, the equivalent of v(name). */
+/**
+ * @brief Attribute of the executor: `%=<name>`, the equivalent of v(name).
+ *
+ * @param dstr   Where we are in the text
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ * @param player Who does it
+ * @param xtbuf  Buffer for the name
+ */
 static void _percent_attribute(char **dstr, char *buff, char **bufc, dbref player, char *xtbuf)
 {
 	char *xtp = xtbuf;
@@ -169,7 +185,15 @@ static void _percent_va(char **dstr, char *buff, char **bufc, dbref player)
 	XFREE(text);
 }
 
-/** @brief Variable set by setx(): `%_a` or `%_<name>`. */
+/**
+ * @brief Variable set by setx(): `%_a` or `%_<name>`.
+ *
+ * @param dstr   Where we are in the text
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ * @param player Who does it
+ * @param xtbuf  Buffer for the name
+ */
 static void _percent_variable(char **dstr, char *buff, char **bufc, dbref player, char *xtbuf)
 {
 	char *xtp = xtbuf;
@@ -215,7 +239,14 @@ static void _percent_variable(char **dstr, char *buff, char **bufc, dbref player
 	}
 }
 
-/** @brief Register: `%q0` to `%qz`, or `%q<name>`. */
+/**
+ * @brief Register: `%q0` to `%qz`, or `%q<name>`.
+ *
+ * @param dstr  Where we are in the text
+ * @param buff  Buffer of the result
+ * @param bufc  Where to write next in it
+ * @param xtbuf Buffer for the name
+ */
 static void _percent_register(char **dstr, char *buff, char **bufc, char *xtbuf)
 {
 	char *xtp = xtbuf;
@@ -258,6 +289,11 @@ static void _percent_register(char **dstr, char *buff, char **bufc, char *xtbuf)
 /**
  * @brief Text of a loop: `%i0` or `%j0` counts back from the current loop,
  * `%i-0` or `%j-0` counts from the first one.
+ *
+ * @param dstr   Where we are in the text
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ * @param tokens Texts of the loops
  */
 static void _percent_loop_text(char **dstr, char *buff, char **bufc, char *tokens[])
 {

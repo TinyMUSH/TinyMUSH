@@ -35,7 +35,14 @@ typedef struct
 	const char *separator; /*!< Between two lines, or NULL for an end of line */
 } LINES;
 
-/** @brief Cut a text in lines, between its words. The text is changed */
+/**
+ * @brief Cut a text in lines, between its words. The text is changed
+ *
+ * @param text  Text
+ * @param lines How to write them
+ * @param buff  Buffer of the result
+ * @param bufc  Where to write next in it
+ */
 static void write_lines(char *text, const LINES *lines, char *buff, char **bufc)
 {
 	char *sl = NULL, *el = NULL, *sw = NULL, *ew = NULL, *buf = NULL;
@@ -391,7 +398,14 @@ void perform_border(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	write_lines(fargs[0], &lines, buff, bufc);
 }
 
-/** @brief Read a width of wrap(). Returns the one by default if there is none, or 0 if it is not valid */
+/**
+ * @brief Read a width of wrap(). Returns the one by default if there is none, or 0 if it is not valid
+ *
+ * @param fargs      Arguments
+ * @param nfargs     How many
+ * @param number     Number of the argument, from 0
+ * @param by_default Value without it
+ */
 static int read_width(char *fargs[], int nfargs, int number, int by_default)
 {
 	if (nfargs <= number || !*fargs[number])
@@ -473,7 +487,15 @@ void fun_wrap(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 	write_lines(fargs[0], &lines, buff, bufc);
 }
 
-/** @brief Read an optional argument that is a number, between two limits */
+/**
+ * @brief Read an optional argument that is a number, between two limits
+ *
+ * @param fargs  Arguments
+ * @param nfargs How many
+ * @param number Number of the argument, from 0
+ * @param low    Smallest value, and the one by default
+ * @param high   Largest value
+ */
 static int read_limited(char *fargs[], int nfargs, int number, int low, int high)
 {
 	const long value = (nfargs > number) ? strtol(fargs[number], NULL, 10) : low;

@@ -144,6 +144,12 @@ static void encrypt_logindata(char *atrbuf, LDATA *info)
  * @brief Record successful or failed login attempt
  *
  * If successful, report last successful login and number of failures since last successful login.
+ *
+ * @param player    Who does it
+ * @param isgood    The login worked
+ * @param ldate     Date
+ * @param lhost     Name of the address
+ * @param lusername Name of the user there
  */
 void record_login(dbref player, int isgood, char *ldate, char *lhost, char *lusername)
 {
@@ -612,7 +618,15 @@ void log_in_player(dbref player, char *ip_addr)
     }
 }
 
-/** @brief Try to connect to an existing player */
+/**
+ * @brief Try to connect to an existing player
+ *
+ * @param name     Name
+ * @param password Password
+ * @param host     Name of the address
+ * @param username Name of the user there
+ * @param ip_addr  Address
+ */
 dbref connect_player(char *name, char *password, char *host, char *username, char *ip_addr)
 {
     dbref player;
@@ -655,7 +669,15 @@ dbref connect_player(char *name, char *password, char *host, char *username, cha
     return player;
 }
 
-/** @brief Create a new player */
+/**
+ * @brief Create a new player
+ *
+ * @param name     Name
+ * @param password Password
+ * @param creator  Who creates it
+ * @param isrobot  It is a robot
+ * @param isguest  It is a guest
+ */
 dbref create_player(char *name, char *password, dbref creator, int isrobot, int isguest)
 {
     dbref player;
@@ -729,7 +751,15 @@ bool is_password(dbref player, char *password)
     return right;
 }
 
-/** @brief Change the password for a player */
+/**
+ * @brief Change the password for a player
+ *
+ * @param player  Who does it
+ * @param cause   Object that started everything
+ * @param key     Switches
+ * @param oldpass Password now
+ * @param newpass New one
+ */
 void do_password(dbref player, dbref cause, int key, char *oldpass, char *newpass)
 {
     if (!is_password(player, oldpass))

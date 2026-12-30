@@ -219,7 +219,13 @@ static void exam_wildattrs(dbref player, dbref thing, int do_parent, int is_spec
 	}
 }
 
-/** @brief Show an object after a title, such as `Home: Limbo(#0R)`. */
+/**
+ * @brief Show an object after a title, such as `Home: Limbo(#0R)`.
+ *
+ * @param player Who does it
+ * @param title  Title
+ * @param thing  Object
+ */
 static void _examine_object(dbref player, const char *title, dbref thing)
 {
 	char *name = unparse_object(player, thing, 0);
@@ -228,7 +234,13 @@ static void _examine_object(dbref player, const char *title, dbref thing)
 	XFREE(name);
 }
 
-/** @brief Show a title, then the objects of a list. */
+/**
+ * @brief Show a title, then the objects of a list.
+ *
+ * @param player Who does it
+ * @param title  Title
+ * @param first  First object
+ */
 static void _examine_list(dbref player, const char *title, dbref first)
 {
 	notify(player, title);
@@ -275,6 +287,10 @@ static void _examine_owner(dbref player, dbref thing)
 /**
  * @brief Find the object to examine. For `object/attribute`, show the attributes.
  *
+ * @param player     Who does it
+ * @param name       Object, or `\<object>/\<pattern>`
+ * @param do_parent  Also the attributes of the parents
+ * @param is_special 0 usual, 1 for /pretty, 2 for /pairs
  * @return The object, or NOTHING when there is nothing more to do
  */
 static dbref _examine_find(dbref player, char *name, int do_parent, int is_special)
@@ -323,7 +339,14 @@ static void _examine_header(dbref player, dbref thing)
 	}
 }
 
-/** @brief Show the description of an object, if the player is near enough. */
+/**
+ * @brief Show the description of an object, if the player is near enough.
+ *
+ * @param player     Who does it
+ * @param thing      Object
+ * @param control    The player can examine it
+ * @param is_special 0 usual, 1 for /pretty, 2 for /pairs
+ */
 static void _examine_description(dbref player, dbref thing, int control, int is_special)
 {
 	dbref aowner = NOTHING;
@@ -396,7 +419,13 @@ static void _examine_inherited_locks(dbref player, dbref thing)
 	}
 }
 
-/** @brief Show the dates of an object. */
+/**
+ * @brief Show the dates of an object.
+ *
+ * @param player      Who does it
+ * @param thing       Object
+ * @param access_time Last use, read before this command changed it
+ */
 static void _examine_dates(dbref player, dbref thing, time_t access_time)
 {
 	char date[26], accessed[26];

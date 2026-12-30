@@ -38,6 +38,11 @@ static int grid_index(const char *text)
 
 /**
  * @brief Put a text in a cell of a grid. An empty text empties the cell.
+ *
+ * @param ogp  Grid
+ * @param row  Row, from 0
+ * @param col  Column, from 0
+ * @param text Text
  */
 static void grid_put(OBJGRID *ogp, int row, int col, const char *text)
 {

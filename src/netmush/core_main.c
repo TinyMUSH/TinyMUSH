@@ -302,7 +302,14 @@ void do_hashresize(dbref player, dbref cause, int key)
 	}
 }
 
-/** @brief Reporting of CPU information */
+/**
+ * @brief Reporting of CPU information
+ *
+ * @param player     Who does it
+ * @param yes_screen Show it to the player
+ * @param yes_log    Write it in the log
+ * @param yes_clear  Start again from zero
+ */
 static void report_timecheck(dbref player, int yes_screen, int yes_log, int yes_clear)
 {
 	int thing, obj_counted;
@@ -615,7 +622,15 @@ void do_shutdown(dbref player, dbref cause, int key, char *message)
 	return;
 }
 
-/** @brief Write message to logfile */
+/**
+ * @brief Write message to logfile
+ *
+ * @param player  Who does it
+ * @param cause   Object that started everything
+ * @param key     Switches
+ * @param msgtype First code of the line, or the message
+ * @param message Message
+ */
 void do_logwrite(dbref player, dbref cause, int key, char *msgtype, char *message)
 {
 	const char *mt;

@@ -28,6 +28,10 @@ static void *dlopen_format(const char *filename, ...) PRINTF_FORMAT(1, 2);
  * @brief Parameter `module`: load a module
  *
  * @param modname Name of the module
+ * @param vp     Where to write the value
+ * @param extra  What the table of the parameters gives
+ * @param player Who does it
+ * @param cmd    Name of the parameter
  */
 CF_Result cf_module(int *vp, char *modname, long extra, dbref player, char *cmd)
 {

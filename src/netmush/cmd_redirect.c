@@ -21,7 +21,15 @@
 
 #include <stdbool.h>
 
-/** @brief Redirect PUPPET, TRACE, VERBOSE output to another player */
+/**
+ * @brief Redirect PUPPET, TRACE, VERBOSE output to another player
+ *
+ * @param player    Who does it
+ * @param cause     Object that started everything
+ * @param key       Switches
+ * @param from_name Object
+ * @param to_name   Player who gets it, or nothing to stop
+ */
 void do_redirect(dbref player, dbref cause, int key, char *from_name, char *to_name)
 {
 	dbref from_ref, to_ref;

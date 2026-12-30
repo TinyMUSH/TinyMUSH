@@ -41,7 +41,15 @@ static int lock_from_key(dbref player, int key)
 	return number;
 }
 
-/** @brief Set a lock on an object or attribute */
+/**
+ * @brief Set a lock on an object or attribute
+ *
+ * @param player  Who does it
+ * @param cause   Object that started everything
+ * @param key     Which lock: its attribute
+ * @param name    Object, or `\<object>/\<attribute>`
+ * @param keytext Lock
+ */
 void do_lock(dbref player, dbref cause, int key, char *name, char *keytext)
 {
 	dbref thing, aowner;

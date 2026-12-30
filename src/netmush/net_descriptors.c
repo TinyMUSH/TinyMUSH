@@ -26,7 +26,12 @@
 #include <ctype.h>
 #include <string.h>
 
-/** @brief Return difference between two times as a timeval */
+/**
+ * @brief Return difference between two times as a timeval
+ *
+ * @param now  Later time
+ * @param then Earlier time
+ */
 struct timeval timeval_sub(struct timeval now, struct timeval then)
 {
 	now.tv_sec -= then.tv_sec;
@@ -41,13 +46,23 @@ struct timeval timeval_sub(struct timeval now, struct timeval then)
 	return now;
 }
 
-/** @brief Return difference between two times in milliseconds */
+/**
+ * @brief Return difference between two times in milliseconds
+ *
+ * @param now  Later time
+ * @param then Earlier time
+ */
 int msec_diff(struct timeval now, struct timeval then)
 {
 	return ((now.tv_sec - then.tv_sec) * 1000 + (now.tv_usec - then.tv_usec) / 1000);
 }
 
-/** @brief Add milliseconds to a timeval */
+/**
+ * @brief Add milliseconds to a timeval
+ *
+ * @param t Time
+ * @param x Milliseconds
+ */
 struct timeval msec_add(struct timeval t, int x)
 {
 	t.tv_sec += x / 1000;
@@ -62,7 +77,12 @@ struct timeval msec_add(struct timeval t, int x)
 	return t;
 }
 
-/** @brief Update timeslice quotas */
+/**
+ * @brief Update timeslice quotas
+ *
+ * @param last    Time of the last call
+ * @param current Time now
+ */
 struct timeval update_quotas(struct timeval last, struct timeval current)
 {
 	int nslices;

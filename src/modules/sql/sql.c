@@ -153,7 +153,12 @@ static bool read_result(const char *value, SQL_RESULT *result)
 	return true;
 }
 
-/** @brief Copy a text of the database, without what a player cannot type, and with the line ends of the game */
+/**
+ * @brief Copy a text of the database, without what a player cannot type, and with the line ends of the game
+ *
+ * @param text Text
+ * @param size Its size
+ */
 static char *clean_text(const char *text, size_t size)
 {
 	char *copy = XMALLOC(size + 1, "copy"), *clean = NULL, *end = NULL;
@@ -255,7 +260,15 @@ static void tell_error(dbref player, const SQL_RESULT *result)
 	XFREE(text);
 }
 
-/** @brief Write the rows in a buffer, with separators. Returns their number */
+/**
+ * @brief Write the rows in a buffer, with separators. Returns their number
+ *
+ * @param result Answer of the database
+ * @param rows   Separator of the rows
+ * @param fields Separator of the fields
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ */
 static int write_rows(const SQL_RESULT *result, const Delim *rows, const Delim *fields, char *buff, char **bufc)
 {
 	const char *next = result->text;
@@ -350,7 +363,13 @@ static bool is_connected(void)
 	return slave >= 0 && slave_runs(slave);
 }
 
-/** @brief Send a query. Returns its number, or 0 if the slave stopped */
+/**
+ * @brief Send a query. Returns its number, or 0 if the slave stopped
+ *
+ * @param name         Kind of query, VALUE_SQL_*
+ * @param milliseconds Longest time
+ * @param query        Query
+ */
 static long send_query(const char *name, long milliseconds, const char *query)
 {
 	long number = ++last_number;
@@ -633,7 +652,12 @@ static const char *refuse_query(const char *query)
 	return utf8_is_valid(query) ? NULL : "This SQL query has characters that are not valid.";
 }
 
-/** @brief Send a query, and wait for its answer. Returns it, for XFREE(), or NULL with the reason */
+/**
+ * @brief Send a query, and wait for its answer. Returns it, for XFREE(), or NULL with the reason
+ *
+ * @param query Query
+ * @param error Gets the error, or NULL
+ */
 static char *ask(const char *query, const char **error)
 {
 	long left = mod_sql_config.wait - mushstate.slave_waited / 1000;
@@ -674,7 +698,13 @@ static char *ask(const char *query, const char **error)
 	return answer;
 }
 
-/** @brief Read the separators of the rows and of the fields: the arguments first and first + 1 of a function */
+/**
+ * @brief Read the separators of the rows and of the fields: the arguments first and first + 1 of a function
+ *
+ * @param first  Number of the first argument
+ * @param rows   Gets the separator of the rows
+ * @param fields Gets the separator of the fields
+ */
 static bool read_delims(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs, int first, Delim *rows, Delim *fields)
 {
 	const int flags = DELIM_STRING | DELIM_NULL | DELIM_CRLF;
@@ -797,7 +827,14 @@ static bool find_trigger(dbref player, char *name, SQL_REQUEST *request)
 	return true;
 }
 
-/** @brief Find an attribute that the player can set, and create its name. Tells the player if it cannot be used */
+/**
+ * @brief Find an attribute that the player can set, and create its name. Tells the player if it cannot be used
+ *
+ * @param player Who does it
+ * @param thing  Object
+ * @param name   Name
+ * @param number Gets the attribute
+ */
 static bool find_attribute(dbref player, dbref thing, const char *name, int *number)
 {
 	dbref owner = NOTHING;
@@ -826,7 +863,14 @@ static bool find_attribute(dbref player, dbref thing, const char *name, int *num
 	return true;
 }
 
-/** @brief Find the attribute for the result, with the rights of \@set, and the semaphore, with those of \@notify */
+/**
+ * @brief Find the attribute for the result, with the rights of \@set, and the semaphore, with those of \@notify
+ *
+ * @param player    Who does it
+ * @param name      `\<object>/\<attribute>`
+ * @param semaphore Semaphore, or nothing
+ * @param request   Request
+ */
 static bool find_semaphore(dbref player, char *name, char *semaphore, SQL_REQUEST *request)
 {
 	char *attribute = NULL, *object = NULL;

@@ -584,7 +584,13 @@ static void com_message_as(CHANNEL *chp, char *msg, dbref cause, const COMTEXT *
     }
 }
 
-/** @brief Send a message of the channel itself: who comes, who goes... */
+/**
+ * @brief Send a message of the channel itself: who comes, who goes...
+ *
+ * @param chp   Channel
+ * @param msg   Text
+ * @param cause Object that started everything
+ */
 static void com_message(CHANNEL *chp, char *msg, dbref cause)
 {
     com_message_as(chp, msg, cause, NULL);
@@ -602,7 +608,12 @@ static int history_size(const CHANNEL *chp)
     return (chp->history_size < limit) ? chp->history_size : limit;
 }
 
-/** @brief Forget the oldest messages, until this number is left */
+/**
+ * @brief Forget the oldest messages, until this number is left
+ *
+ * @param chp   Channel
+ * @param count How many to keep
+ */
 static void trim_history(CHANNEL *chp, int count)
 {
     while (chp->history && chp->history_count > count)
@@ -621,7 +632,14 @@ static void trim_history(CHANNEL *chp, int count)
     }
 }
 
-/** @brief Add a message at the end. The text then belongs to the channel */
+/**
+ * @brief Add a message at the end. The text then belongs to the channel
+ *
+ * @param chp    Channel
+ * @param sent   When
+ * @param sender Who said it
+ * @param text   Text
+ */
 static void add_history(CHANNEL *chp, time_t sent, dbref sender, char *text)
 {
     CHANMSG *message = (CHANMSG *)XMALLOC(sizeof(CHANMSG), "message");
@@ -644,7 +662,14 @@ static void add_history(CHANNEL *chp, time_t sent, dbref sender, char *text)
     chp->history_count++;
 }
 
-/** @brief Send what somebody said, and keep it if the channel has a history. Who comes and goes is not kept */
+/**
+ * @brief Send what somebody said, and keep it if the channel has a history. Who comes and goes is not kept
+ *
+ * @param chp   Channel
+ * @param msg   Text as it is shown
+ * @param cause Object that started everything
+ * @param said  The same in parts, for the formats
+ */
 static void say_on_channel(CHANNEL *chp, char *msg, dbref cause, const COMTEXT *said)
 {
     com_message_as(chp, msg, cause, said);
@@ -683,7 +708,12 @@ static bool can_recall(dbref player, CHANNEL *chp)
     return is_onchannel(player, chp) && ok_recvchannel(player, chp);
 }
 
-/** @brief First of the last messages of a channel */
+/**
+ * @brief First of the last messages of a channel
+ *
+ * @param chp   Channel
+ * @param count How many
+ */
 static const CHANMSG *last_messages(CHANNEL *chp, int count)
 {
     trim_history(chp, history_size(chp));
@@ -698,7 +728,13 @@ static const CHANMSG *last_messages(CHANNEL *chp, int count)
     return message;
 }
 
-/** @brief Show the last messages: "<alias> last" */
+/**
+ * @brief Show the last messages: "<alias> last"
+ *
+ * @param player Who does it
+ * @param chp    Channel
+ * @param count  How many
+ */
 static void show_history(dbref player, CHANNEL *chp, int count)
 {
     if (!can_recall(player, chp))
@@ -765,7 +801,12 @@ static void show_history(dbref player, CHANNEL *chp, int count)
     XFREE(html);
 }
 
-/** @brief Tell if a text is "last" or "last <number>", and read the number. Anything else is a message to send */
+/**
+ * @brief Tell if a text is "last" or "last <number>", and read the number. Anything else is a message to send
+ *
+ * @param text  Text
+ * @param count Gets the number
+ */
 static bool is_recall(const char *text, int *count)
 {
     if (strncmp(text, "last", 4))
@@ -1422,7 +1463,13 @@ static CHANNEL **list_channels(int *count)
     return list;
 }
 
-/** @brief A player connects: tell their channels. Called by the server */
+/**
+ * @brief A player connects: tell their channels. Called by the server
+ *
+ * @param player Who does it
+ * @param reason Why
+ * @param num    Number of connections of the player
+ */
 void mod_comsys_announce_connect(dbref player, const char *reason __attribute__((unused)), int num __attribute__((unused)))
 {
     CHANNEL **channels, *chp;
@@ -1460,7 +1507,13 @@ void mod_comsys_announce_connect(dbref player, const char *reason __attribute__(
     XFREE(channels);
 }
 
-/** @brief A player disconnects: tell their channels. Called by the server */
+/**
+ * @brief A player disconnects: tell their channels. Called by the server
+ *
+ * @param player Who does it
+ * @param reason Why
+ * @param num    Number of connections of the player
+ */
 void mod_comsys_announce_disconnect(dbref player, const char *reason __attribute__((unused)), int num __attribute__((unused)))
 {
     CHANNEL **channels, *chp;
@@ -2770,6 +2823,10 @@ static void comsys_data_update(CHANNEL *chp, dbref obj)
  * @brief Read a lock, and the end of its line
  *
  * Since version 3, a line with only '-' follows.
+ *
+ * @param fp      File
+ * @param lock    Gets the lock
+ * @param com_ver Version of the file
  */
 static bool read_channel_lock(FILE *fp, BOOLEXP **lock, int com_ver)
 {
@@ -2788,6 +2845,10 @@ static bool read_channel_lock(FILE *fp, BOOLEXP **lock, int com_ver)
  *
  * If one is damaged or missing, they may all be shifted: none is kept, which gives no permission, and the file is read
  * up to the line '<' that ends the channel.
+ *
+ * @param fp      File
+ * @param chp     Channel
+ * @param com_ver Version of the file
  */
 static bool read_channel_locks(FILE *fp, CHANNEL *chp, int com_ver)
 {
@@ -2890,7 +2951,12 @@ static bool read_history(FILE *fp, CHANNEL *chp)
     return good;
 }
 
-/** @brief Returns false if a part of the file is damaged */
+/**
+ * @brief Returns false if a part of the file is damaged
+ *
+ * @param fp      File
+ * @param com_ver Version of the file
+ */
 static bool read_comsys(FILE *fp, int com_ver)
 {
     bool damaged = false;
@@ -3251,6 +3317,9 @@ void mod_comsys_make_minimal(void)
  *
  * Each channel and each alias ends with a line containing only '<'. What is missing at the end is added, so that a
  * truncated file gives everything that can be saved.
+ *
+ * @param fp      File
+ * @param damaged Becomes true if a part is damaged
  */
 static char *comsys_file_text(FILE *fp, bool *damaged)
 {
@@ -3664,6 +3733,9 @@ static CHANNEL *visible_channel(dbref player, char *name, char *buff, char **buf
  * Its owner sees everybody, as with cwhoall(). The others see what "<alias> who" shows them.
  *
  * @param on_channel Is the one who looks on the channel?
+ * @param player Who asks
+ * @param chp    Channel
+ * @param wp     Member
  */
 static bool sees_member(dbref player, CHANNEL *chp, const CHANWHO *wp, bool on_channel)
 {
@@ -3744,7 +3816,15 @@ static void safe_member(const CHANNEL *chp, const CHANWHO *wp, MEMBER_FIELD fiel
     }
 }
 
-/** @brief Read an offset and a limit, from 0: a limit of 0 is no limit */
+/**
+ * @brief Read an offset and a limit, from 0: a limit of 0 is no limit
+ *
+ * @param fargs  Arguments
+ * @param nfargs How many
+ * @param first  Argument of the offset, from 0
+ * @param offset Gets the offset
+ * @param limit  Gets the limit
+ */
 static void read_range(char *fargs[], int nfargs, int first, long *offset, long *limit)
 {
     *offset = (nfargs > first) ? strtol(fargs[first], NULL, 10) : 0;

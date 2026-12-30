@@ -189,6 +189,10 @@ CF_Result cf_raw_helpfile(int *vp, char *str, long extra, dbref player, char *cm
  * @brief Read a configuration file, one parameter for each line. Only while the server starts
  *
  * @param filename File
+ * @param vp     Where to write the value
+ * @param extra  What the table of the parameters gives
+ * @param player Who does it
+ * @param cmd    Name of the parameter
  */
 CF_Result cf_include(int *vp, char *filename, long extra, dbref player, char *cmd)
 {

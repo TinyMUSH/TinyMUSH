@@ -513,6 +513,9 @@ static _Noreturn void recover_failed(const char *reason)
 
 /**
  * @brief Report a record that gdbm_recover() cannot read
+ *
+ * @param data Not used
+ * @param fmt  As printf()
  */
 static void recover_warning(void *data __attribute__((unused)), const char *fmt, ...)
 {
@@ -527,6 +530,9 @@ static void recover_warning(void *data __attribute__((unused)), const char *fmt,
 
 /**
  * @brief Copy a file. Exits if it cannot.
+ *
+ * @param infile  File
+ * @param outfile Its copy
  */
 static void recover_copy(const char *infile, const char *outfile)
 {

@@ -113,20 +113,38 @@ void api_add_dbref_value(TEXT *reply, dbref object)
     text_puts(reply, (object == NOTHING) ? "null" : number);
 }
 
-/** @brief Add a field with the number of an object to a reply */
+/**
+ * @brief Add a field with the number of an object to a reply
+ *
+ * @param reply  Answer
+ * @param name   Name of the field
+ * @param object Object
+ */
 void api_add_dbref(TEXT *reply, const char *name, dbref object)
 {
     api_add_name(reply, name);
     api_add_dbref_value(reply, object);
 }
 
-/** @brief Add the seconds since then. The clock of the server only moves between commands. */
+/**
+ * @brief Add the seconds since then. The clock of the server only moves between commands.
+ *
+ * @param reply Answer
+ * @param name  Name of the field
+ * @param since Date
+ */
 static void _add_elapsed(TEXT *reply, const char *name, time_t since)
 {
     api_add_number(reply, name, (mushstate.now > since) ? (long long)(mushstate.now - since) : 0);
 }
 
-/** @brief Add a list of objects, such as the contents of a room */
+/**
+ * @brief Add a list of objects, such as the contents of a room
+ *
+ * @param reply Answer
+ * @param name  Name of the field
+ * @param first First object
+ */
 static void _add_dbref_list(TEXT *reply, const char *name, dbref first)
 {
     dbref object = first;
@@ -186,7 +204,12 @@ void api_clean(JSON_OBJECT *request)
     }
 }
 
-/** @brief Tell if a text has only the characters that Telnet accepts, and these */
+/**
+ * @brief Tell if a text has only the characters that Telnet accepts, and these
+ *
+ * @param field    Field of the request
+ * @param controls Other characters accepted
+ */
 bool api_is_plain(const JSON_FIELD *field, const char *controls)
 {
     for (size_t i = 0; i < field->len; i++)
@@ -224,7 +247,12 @@ long api_read_number(const JSON_OBJECT *request, const char *name, long max)
     return value <= max ? value : -1;
 }
 
-/** @brief Text of several lines, as the game keeps it: they end with \r\n. False if it is too long */
+/**
+ * @brief Text of several lines, as the game keeps it: they end with \r\n. False if it is too long
+ *
+ * @param field Field of the request
+ * @param text  Text to complete
+ */
 bool api_read_lines(const JSON_FIELD *field, TEXT *text)
 {
     for (const char *p = field->value; *p; p++)

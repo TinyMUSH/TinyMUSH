@@ -82,7 +82,12 @@ bool lane_is_quick(const LANE *lane)
 	return lane == &lanes[0];
 }
 
-/** @brief Milliseconds that the query still has, or most if it is less: to look again if this program must stop */
+/**
+ * @brief Milliseconds that the query still has, or most if it is less: to look again if this program must stop
+ *
+ * @param lane Thread, with its connection
+ * @param most Longest time to wait
+ */
 int time_left(const LANE *lane, int most)
 {
 	long long left = lane->end - clock_now();

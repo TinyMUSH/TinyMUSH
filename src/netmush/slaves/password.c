@@ -55,7 +55,13 @@ static void forget(int which)
 	}
 }
 
-/** @brief Hash a password and send the result, empty if it failed. Returns true if it is the one of the setting */
+/**
+ * @brief Hash a password and send the result, empty if it failed. Returns true if it is the one of the setting
+ *
+ * @param name     Name of the answer
+ * @param password Place of the password in the request
+ * @param setting  Place of the hash that gives the way to do it
+ */
 static bool answer(const char *name, int password, int setting)
 {
 	const char *hash = NULL;

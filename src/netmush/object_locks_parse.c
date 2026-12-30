@@ -49,7 +49,12 @@ static void free_now(void *block)
 	XFREE(block);
 }
 
-/** @brief Free a lock and all its parts, with one of the two functions that free a block */
+/**
+ * @brief Free a lock and all its parts, with one of the two functions that free a block
+ *
+ * @param b       Lock
+ * @param release Function that frees a block
+ */
 static void free_tree(BOOLEXP *b, void (*release)(void *))
 {
 	/* The right side of a list of terms is the rest of the list */

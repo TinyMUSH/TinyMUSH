@@ -24,7 +24,14 @@
 #include <string.h>
 #include <unistd.h>
 
-/** @brief Create an object of the indicated type IF the player can afford it */
+/**
+ * @brief Create an object of the indicated type IF the player can afford it
+ *
+ * @param player  Who does it
+ * @param objtype TYPE_*
+ * @param name    Name
+ * @param cost    Price of a thing. The others have a fixed one
+ */
 dbref create_obj(dbref player, int objtype, const char *name, int cost)
 {
 	return create_obj_from(player, objtype, name, cost, NOTHING);
@@ -44,7 +51,15 @@ bool same_object(dbref thing, time_t created)
 	return Good_obj(thing) && CreateTime(thing) == created;
 }
 
-/** @brief As create_obj(), for the clone of an object */
+/**
+ * @brief As create_obj(), for the clone of an object
+ *
+ * @param player  Who does it
+ * @param objtype TYPE_*
+ * @param name    Name
+ * @param cost    Price of a thing. The others have a fixed one
+ * @param source  Object copied, or NOTHING
+ */
 dbref create_obj_from(dbref player, int objtype, const char *name, int cost, dbref source)
 {
 	dbref obj, owner;

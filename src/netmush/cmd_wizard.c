@@ -282,7 +282,16 @@ void do_teleport(dbref player, dbref cause, int key, char *arg1, char *arg2)
 	}
 }
 
-/** @brief Interlude to do_force for the # command */
+/**
+ * @brief Interlude to do_force for the # command
+ *
+ * @param player  Who does it
+ * @param cause   Object that started everything
+ * @param key     Switches
+ * @param command Line, with the number of the object first
+ * @param args    Arguments
+ * @param nargs   How many
+ */
 void do_force_prefixed(dbref player, dbref cause, int key, char *command, char *args[], int nargs)
 {
 	char *cp;
@@ -301,7 +310,17 @@ void do_force_prefixed(dbref player, dbref cause, int key, char *command, char *
 	}
 }
 
-/** @brief Force an object to do something */
+/**
+ * @brief Force an object to do something
+ *
+ * @param player  Who does it
+ * @param cause   Object that started everything
+ * @param key     Switches
+ * @param what    Object
+ * @param command Command
+ * @param args    Arguments
+ * @param nargs   How many
+ */
 void do_force(dbref player, dbref cause, int key, char *what, char *command, char *args[], int nargs)
 {
 	dbref victim;
@@ -323,7 +342,15 @@ void do_force(dbref player, dbref cause, int key, char *what, char *command, cha
 		cque_wait_que(victim, player, 0, NOTHING, 0, command, args, nargs, mushstate.rdata);
 }
 
-/** @brief Turn a player into an object */
+/**
+ * @brief Turn a player into an object
+ *
+ * @param player   Who does it
+ * @param cause    Object that started everything
+ * @param key      Switches
+ * @param toad     Player
+ * @param newowner Who gets their objects
+ */
 void do_toad(dbref player, dbref cause, int key, char *toad, char *newowner)
 {
 	dbref victim, recipient, loc, aowner;

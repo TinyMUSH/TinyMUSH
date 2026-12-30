@@ -678,7 +678,13 @@ void fun_extract(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	}
 }
 
-/** @brief Find a character of this number of bytes in a text, or return NULL */
+/**
+ * @brief Find a character of this number of bytes in a text, or return NULL
+ *
+ * @param text      Text
+ * @param character Character
+ * @param size      Its number of bytes
+ */
 static char *find_character(char *text, const char *character, size_t size)
 {
 	while (*text && !utf8_match(text, character, size))

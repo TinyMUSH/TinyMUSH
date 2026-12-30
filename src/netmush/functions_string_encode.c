@@ -159,7 +159,12 @@ void fun_encode64(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	}
 }
 
-/** @brief Tell if the bytes are a text that the game can have: colors, but no other command of a terminal */
+/**
+ * @brief Tell if the bytes are a text that the game can have: colors, but no other command of a terminal
+ *
+ * @param text   Text
+ * @param length Its length
+ */
 static bool is_game_text(const char *text, size_t length)
 {
 	if (strlen(text) != length || (!utf8_is_ascii(text) && (mushconf.charset != CHARSET_UTF8 || !utf8_is_allowed(text))))

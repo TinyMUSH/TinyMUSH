@@ -147,6 +147,12 @@ void parse_connect(const char *msg, char *command, char *user, char *pass)
  * @brief Read a line of the login screen, as parse_connect(). After "cn <name>", the line is the password
  *
  * After "create <name>", it is one only if the same was typed before: until then, the command is empty.
+ *
+ * @param d       Connection
+ * @param msg     Line
+ * @param command Gets the first word
+ * @param user    Gets the name
+ * @param pass    Gets the password
  */
 void read_login(DESC *d, const char *msg, char *command, char *user, char *pass)
 {
@@ -308,7 +314,15 @@ static bool new_password_again(DESC *d, const char *msg)
 	return !same;
 }
 
-/** @brief Run an attribute of a player, and the same of the master room, of the zone and of their objects, with the player as enactor */
+/**
+ * @brief Run an attribute of a player, and the same of the master room, of the zone and of their objects, with the player as enactor
+ *
+ * @param player Who does it
+ * @param loc    Place of the player
+ * @param attr   Attribute
+ * @param argv   Arguments
+ * @param argn   Number of arguments
+ */
 static void run_global_attr(dbref player, dbref loc, int attr, char *argv[], int argn)
 {
 	dbref aowner, obj, zone;
@@ -465,7 +479,12 @@ static void announce_connattr(DESC *d, dbref player, dbref loc, const char *reas
 	}
 }
 
-/** @brief Give the data of a client to the softcode: \@aclientdata */
+/**
+ * @brief Give the data of a client to the softcode: \@aclientdata
+ *
+ * @param d    Connection
+ * @param data Data
+ */
 static void run_client_data(DESC *d, const char *data)
 {
 	size_t size = strcspn(data, " ");
@@ -482,6 +501,8 @@ static void run_client_data(DESC *d, const char *data)
  * What is not valid is ignored. The clients tell what they can do as soon as they are connected: keep it until
  * the login. After it, each one counts as a command in the quota of the connection.
  *
+ * @param d    Connection
+ * @param data Data
  * @return false if they are not valid, or too many
  */
 bool read_client_data(DESC *d, const char *data)
@@ -934,7 +955,12 @@ static void failconn(const char *logcode, const char *logtype, const char *logre
 static const char *connect_fail = "Either that player does not exist, or has a different password.\r\n";
 static const char *create_fail = "Either there is already a player with that name, or that name is illegal.\r\n";
 
-/** @brief Answer a connection program that waits for a login */
+/**
+ * @brief Answer a connection program that waits for a login
+ *
+ * @param d        Connection
+ * @param accepted The player is connected
+ */
 static void answer_login(DESC *d, bool accepted)
 {
 	if (d->login_asked && !(d->flags & DS_CLOSED))

@@ -462,7 +462,16 @@ static bool has_bad_object(const BOOLEXP *b)
 	return b != TRUE_BOOLEXP && b->thing < 0;
 }
 
-/** @brief Read a key, and write it again in another form */
+/**
+ * @brief Read a key, and write it again in another form
+ *
+ * @param buff     Buffer of the result
+ * @param bufc     Where to write next in it
+ * @param player   Who does it
+ * @param key      Switches
+ * @param internal Write it with numbers, not with names
+ * @param unparse  Lock
+ */
 static void convert_key(char *buff, char **bufc, dbref player, const char *key, bool internal, char *(*unparse)(dbref, BOOLEXP *))
 {
 	if (!*key)

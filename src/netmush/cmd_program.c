@@ -32,6 +32,9 @@
  *
  * Once executed, the first string input from any of the doer's logged in descriptors will be substituted in \<command>
  * as %0. Commands already queued by the doer will be processed normally.
+ *
+ * @param d       Connection
+ * @param message Line that the player typed
  */
 void handle_prog(DESC *d, char *message)
 {

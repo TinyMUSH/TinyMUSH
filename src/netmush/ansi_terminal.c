@@ -214,7 +214,12 @@ ColorStatus to_ansi_escape_sequence(char *buffer, size_t buffer_size, size_t *of
     return state;
 }
 
-/** @brief Write the code that starts a link in a text of the game, or ends it with 0. The text needs LINK_CODE_SIZE bytes */
+/**
+ * @brief Write the code that starts a link in a text of the game, or ends it with 0. The text needs LINK_CODE_SIZE bytes
+ *
+ * @param code Buffer of the code
+ * @param link Number of the link, or 0
+ */
 void link_code(char *code, uint64_t link)
 {
     if (link)
@@ -235,6 +240,11 @@ void link_code(char *code, uint64_t link)
  * reset (ESC[0m) before applying the target state to keep the transition safe.
  *
  * Caller must free the returned buffer with XFREE().
+ *
+ * @param from          Color before
+ * @param to            Color after
+ * @param type          Colors that the client can show
+ * @param no_default_bg Do not use the codes of the default background
  */
 char *ansi_transition_colorstate(const ColorState from, const ColorState to, ColorType type, bool no_default_bg)
 {

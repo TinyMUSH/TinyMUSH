@@ -94,7 +94,13 @@ static size_t waiting(const BUFFER *buffer)
 	return buffer->end - buffer->start;
 }
 
-/** @brief Add bytes to a buffer, which grows as needed */
+/**
+ * @brief Add bytes to a buffer, which grows as needed
+ *
+ * @param buffer Buffer
+ * @param data   Data
+ * @param size   Its size
+ */
 static void append(BUFFER *buffer, const char *data, size_t size)
 {
 	if (buffer->room - buffer->end < size)
@@ -148,7 +154,12 @@ static bool is_temporary(int error)
 	return error == EAGAIN || error == EWOULDBLOCK || error == EINTR;
 }
 
-/** @brief Write what waits. Returns false after an error */
+/**
+ * @brief Write what waits. Returns false after an error
+ *
+ * @param fd     Descriptor
+ * @param buffer Buffer
+ */
 static bool flush(int fd, BUFFER *buffer)
 {
 	while (waiting(buffer))
@@ -168,13 +179,25 @@ static bool flush(int fd, BUFFER *buffer)
 	return true;
 }
 
-/** @brief Add bytes that go to a client as they are */
+/**
+ * @brief Add bytes that go to a client as they are
+ *
+ * @param c    Client
+ * @param data Data
+ * @param size Its size
+ */
 void add_client_bytes(CLIENT *c, const char *data, size_t size)
 {
 	append(&c->to_client, data, size);
 }
 
-/** @brief Send bytes to a client */
+/**
+ * @brief Send bytes to a client
+ *
+ * @param c    Client
+ * @param data Data
+ * @param size Its size
+ */
 void send_client(CLIENT *c, const char *data, size_t size)
 {
 	if (c->client >= 0 && protocol.pack)
@@ -197,7 +220,13 @@ void for_each_client(void (*use)(CLIENT *c, const char *value), const char *valu
 	}
 }
 
-/** @brief Send a line to the game, about a client */
+/**
+ * @brief Send a line to the game, about a client
+ *
+ * @param c      Client
+ * @param type   MESSAGE_*
+ * @param format As printf()
+ */
 void send_game(CLIENT *c, char type, const char *format, ...)
 {
 	char line[MAX_MESSAGE];
@@ -211,7 +240,12 @@ void send_game(CLIENT *c, char type, const char *format, ...)
 	append(&c->to_game, line, strlen(line));
 }
 
-/** @brief Send to the game a line that a player typed */
+/**
+ * @brief Send to the game a line that a player typed
+ *
+ * @param c    Client
+ * @param line Line
+ */
 void send_line(CLIENT *c, const char *line)
 {
 	char start[64];
@@ -222,7 +256,13 @@ void send_line(CLIENT *c, const char *line)
 	c->received = c->lost = 0;
 }
 
-/** @brief Send to the game a line whose text can be longer than the ones of send_game() */
+/**
+ * @brief Send to the game a line whose text can be longer than the ones of send_game()
+ *
+ * @param c    Client
+ * @param type MESSAGE_*
+ * @param text Text
+ */
 void send_text_line(CLIENT *c, char type, const char *text)
 {
 	append(&c->to_game, &type, 1);
@@ -236,14 +276,24 @@ bool is_utf8(const char *text)
 	return utf8_is_ascii(text) || utf8_is_valid(text);
 }
 
-/** @brief Text that waits for the client: for exchange() */
+/**
+ * @brief Text that waits for the client: for exchange()
+ *
+ * @param c    Client
+ * @param data Gets the text
+ */
 size_t client_waiting(CLIENT *c, const char **data)
 {
 	*data = c->to_client.data + c->to_client.start;
 	return waiting(&c->to_client);
 }
 
-/** @brief exchange() sent bytes of this text */
+/**
+ * @brief exchange() sent bytes of this text
+ *
+ * @param c    Client
+ * @param size Its size
+ */
 void client_sent(CLIENT *c, size_t size)
 {
 	c->to_client.start += size;
@@ -394,7 +444,14 @@ static size_t read_text(CLIENT *c, char *data, size_t size, bool more)
 	return 0;
 }
 
-/** @brief Give the text that waited for the end of its line, or for the other bytes of a character */
+/**
+ * @brief Give the text that waited for the end of its line, or for the other bytes of a character
+ *
+ * @param c    Client
+ * @param more Bytes that came
+ * @param size How many
+ * @param part It is not the end of the text
+ */
 static void use_text(CLIENT *c, const char *more, size_t size, bool part)
 {
 	size_t total = c->text_size + size, kept = 0;
@@ -483,7 +540,12 @@ static void read_client(CLIENT *c)
 	protocol.input(c, data, (size_t)got);
 }
 
-/** @brief Give the end of a connection to the game. Returns false if it must wait */
+/**
+ * @brief Give the end of a connection to the game. Returns false if it must wait
+ *
+ * @param message_text Message
+ * @param end          Descriptor
+ */
 static bool send_end(char message_text[CONTROL_SIZE], int end)
 {
 	union
@@ -654,7 +716,13 @@ static bool is_refused(const char *address)
 	return count >= MAX_STARTING || same >= MAX_STARTING_ADDRESS;
 }
 
-/** @brief A new client, for a protocol that opens_later */
+/**
+ * @brief A new client, for a protocol that opens_later
+ *
+ * @param fd      Descriptor
+ * @param address Its address
+ * @param port    Its port
+ */
 static void start_client(int fd, const char *address, int port)
 {
 	if (is_refused(address) || !prepare(fd))
@@ -784,7 +852,14 @@ static void lose_client(CLIENT *c)
 	}
 }
 
-/** @brief Read and write for a client, then close what is finished */
+/**
+ * @brief Read and write for a client, then close what is finished
+ *
+ * @param c             Client
+ * @param client_events What poll() says of the client
+ * @param game_events   What it says of the game
+ * @param now           Time
+ */
 static void serve(CLIENT *c, short client_events, short game_events, time_t now)
 {
 	if (game_events && c->game >= 0 && waiting(&c->to_client) < CLIENT_WAITING)
@@ -874,7 +949,13 @@ static void remove_closed_clients(void)
 	}
 }
 
-/** @brief What to wait for on a descriptor. Nothing: poll() must ignore it, even its errors */
+/**
+ * @brief What to wait for on a descriptor. Nothing: poll() must ignore it, even its errors
+ *
+ * @param fd     Descriptor
+ * @param input  Something to read
+ * @param output Something to write
+ */
 static struct pollfd wait_for(int fd, bool input, bool output)
 {
 	return (struct pollfd){.fd = (input || output) ? fd : -1, .events = (short)((input ? POLLIN : 0) | (output ? POLLOUT : 0))};

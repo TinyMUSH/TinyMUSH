@@ -103,7 +103,12 @@ static const char *flag_name(const FLAGENT *fp, char *buff)
 	return fp->flagname;
 }
 
-/** @brief Order of two attributes by name, for qsort() */
+/**
+ * @brief Order of two attributes by name, for qsort()
+ *
+ * @param a Place of an attribute
+ * @param b Place of the other one
+ */
 static int compare_attrs(const void *a, const void *b)
 {
 	return strcasecmp((*(ATTR *const *)a)->name, (*(ATTR *const *)b)->name);
@@ -234,7 +239,12 @@ static void put_bytes(WRITER *w, const char *text, size_t len)
 	w->len += len;
 }
 
-/** @brief Add a text to the line, as it is */
+/**
+ * @brief Add a text to the line, as it is
+ *
+ * @param w    Writer
+ * @param text Text
+ */
 static void put_text(WRITER *w, const char *text)
 {
 	put_bytes(w, text, strlen(text));
@@ -242,6 +252,9 @@ static void put_text(WRITER *w, const char *text)
 
 /**
  * @brief Add a short text to the line
+ *
+ * @param w      Writer
+ * @param format As printf()
  */
 static void put_format(WRITER *w, const char *format, ...)
 {
@@ -341,7 +354,13 @@ static void put_date(WRITER *w, const char *field, time_t date)
 	end_line(w);
 }
 
-/** @brief Write a line with a number */
+/**
+ * @brief Write a line with a number
+ *
+ * @param w      Writer
+ * @param field  Name of the line
+ * @param number Number
+ */
 static void put_number(WRITER *w, const char *field, int number)
 {
 	put_format(w, "%s %d", field, number);
@@ -350,6 +369,9 @@ static void put_number(WRITER *w, const char *field, int number)
 
 /**
  * @brief Write the flags of an attribute, separated by commas
+ *
+ * @param w     Writer
+ * @param flags AF_*
  */
 static void put_attr_flags(WRITER *w, int flags)
 {
@@ -371,7 +393,13 @@ static void put_attr_flags(WRITER *w, int flags)
 	}
 }
 
-/** @brief Write the names of the flags or powers of the modules of an object */
+/**
+ * @brief Write the names of the flags or powers of the modules of an object
+ *
+ * @param w      Writer
+ * @param powers The powers, not the flags
+ * @param i      Object
+ */
 static void put_module_names(WRITER *w, bool powers, dbref i)
 {
 	char name[MBUF_SIZE];
@@ -459,6 +487,9 @@ static void put_powers(WRITER *w, dbref i)
 
 /**
  * @brief Read an owner or flags in the text of an attribute, as atr_encode() writes them
+ *
+ * @param text   Where we are in the text
+ * @param number Gets the number
  */
 static bool read_info(const char **text, int *number)
 {
@@ -668,6 +699,8 @@ typedef struct
 /**
  * @brief Say why a file is refused
  *
+ * @param r      Reader
+ * @param format As printf()
  * @return false
  */
 static bool refuse(const READER *r, const char *format, ...)
@@ -988,6 +1021,10 @@ static bool read_attr_flags(char *text, int *flags)
 
 /**
  * @brief Read bits without a name, such as word2:0x40
+ *
+ * @param text  Word
+ * @param words Bits to complete
+ * @param count How many words of bits
  */
 static bool read_word(const char *text, int *words, int count)
 {
@@ -1087,6 +1124,10 @@ static bool read_powers(READER *r, char *text, dbref i)
 
 /**
  * @brief Read an attribute of an object, after its &
+ *
+ * @param r    Reader
+ * @param name Name, with its owner and its flags
+ * @param i    Object
  */
 static bool read_attribute(READER *r, char *name, dbref i)
 {
@@ -1212,6 +1253,9 @@ static void clear_object(dbref i)
 
 /**
  * @brief Read an object, until its end
+ *
+ * @param r Reader
+ * @param i Object
  */
 static bool read_object(READER *r, dbref i)
 {
@@ -1376,6 +1420,9 @@ static bool read_object(READER *r, dbref i)
 
 /**
  * @brief Read the definition of an attribute, after its first word
+ *
+ * @param r    Reader
+ * @param text Rest of the line
  */
 static bool read_definition(READER *r, char *text)
 {

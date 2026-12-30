@@ -1075,6 +1075,11 @@ static void ucall_restore_registers(GDATA *preserve, char *which)
  * @param aflags Flags of the attribute
  * @param args   Arguments of the code
  * @param nargs  Number of arguments
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ * @param player Object that runs it
+ * @param cause  Object that started everything
+ * @param atext  Text to evaluate
  */
 static void ucall_run(char *buff, char **bufc, dbref obj, dbref player, dbref cause, char *atext, int aflags, char *args[], int nargs)
 {

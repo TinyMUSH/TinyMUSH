@@ -256,7 +256,13 @@ dbref match_possessed(dbref player, dbref thing, char *target, dbref dflt, int c
 	return match_possessed_in(player, thing, target, dflt, check_enter, &tries);
 }
 
-/** @brief Break up \<what>,\<low>,\<high> syntax */
+/**
+ * @brief Break up \<what>,\<low>,\<high> syntax
+ *
+ * @param name       Text. It is cut before the first comma
+ * @param low_bound  Gets the first object
+ * @param high_bound Gets the last one
+ */
 void parse_range(char **name, dbref *low_bound, dbref *high_bound)
 {
 	char *buff1, *buff2;

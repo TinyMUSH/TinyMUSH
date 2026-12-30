@@ -37,6 +37,7 @@
  * player connections.
  *
  * @param port The port number to bind to (1-65535). Should be a valid, unused port.
+ * @param local Only for this computer
  * @return int The file descriptor of the created socket on success, -1 on failure.
  *
  * @note The socket is configured with SO_REUSEADDR to allow quick restarts

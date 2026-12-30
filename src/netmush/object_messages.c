@@ -25,6 +25,13 @@
  * @brief Get the evaluated text string of a master attribute
  *
  * Note that this returns an lbuf, which must be freed by the caller.
+ *
+ * @param player Who does it
+ * @param thing  Object
+ * @param what   Attribute
+ * @param sargs  Arguments
+ * @param nsargs How many
+ * @param f_ptr  Gets the flags of the attribute, or NULL
  */
 char *master_attr(dbref player, dbref thing, int what, char **sargs, int nsargs, int *f_ptr)
 {
@@ -231,7 +238,21 @@ char *master_attr(dbref player, dbref thing, int what, char **sargs, int nsargs,
 	return buff;
 }
 
-/** @brief Have player do something to/with thing */
+/**
+ * @brief Have player do something to/with thing
+ *
+ * @param player     Who does it
+ * @param thing      Object
+ * @param what       Attribute shown to the player
+ * @param def        Its default text
+ * @param owhat      Attribute shown to the others
+ * @param odef       Its default text
+ * @param awhat      Attribute that runs
+ * @param ctrl_flags VERB_*
+ * @param args       `%0` to `%9`
+ * @param nargs      How many
+ * @param msg_key    MSG_* to add
+ */
 void did_it(dbref player, dbref thing, int what, const char *def, int owhat, const char *odef, int awhat, int ctrl_flags, char *args[], int nargs, int msg_key)
 {
 	GDATA *preserve = NULL;

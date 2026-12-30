@@ -40,7 +40,13 @@ typedef struct scan
 	char *start;	   /*!< Its start */
 } SCAN;
 
-/** @brief Return the attributes of an object that match: #1/ATTR #1/OTHER */
+/**
+ * @brief Return the attributes of an object that match: #1/ATTR #1/OTHER
+ *
+ * @param scan  What to search
+ * @param thing Object
+ * @param names Buffer of the list
+ */
 static void return_matches(SCAN *scan, dbref thing, char *names)
 {
 	while (names && *names)
@@ -58,7 +64,15 @@ static void return_matches(SCAN *scan, dbref thing, char *names)
 	}
 }
 
-/** @brief Show what matches on an object, or on one of its parents */
+/**
+ * @brief Show what matches on an object, or on one of its parents
+ *
+ * @param scan   What to search
+ * @param thing  Object
+ * @param parent Object that has the attributes
+ * @param names  Attributes found
+ * @param note   Text to add
+ */
 static void show_matches(SCAN *scan, dbref thing, dbref parent, const char *names, const char *note)
 {
 	char *name = unparse_object(scan->player, thing, 0), *from = (parent == thing) ? NULL : unparse_object(scan->player, parent, 0);
@@ -78,6 +92,8 @@ static void show_matches(SCAN *scan, dbref thing, dbref parent, const char *name
  * @brief Search on an object, in the order of atr_match()
  *
  * @param check_parents Does the server look at the parents of this object?
+ * @param scan  What to search
+ * @param thing Object
  */
 static void scan_object(SCAN *scan, dbref thing, bool check_parents)
 {
@@ -134,7 +150,13 @@ static void scan_object(SCAN *scan, dbref thing, bool check_parents)
 	}
 }
 
-/** @brief Search on the objects that another one contains */
+/**
+ * @brief Search on the objects that another one contains
+ *
+ * @param scan          What to search
+ * @param container     Place
+ * @param check_parents Also on the parents
+ */
 static void scan_contents(SCAN *scan, dbref container, bool check_parents)
 {
 	for (dbref thing = Contents(container); thing != NOTHING; thing = (Next(thing) == thing) ? NOTHING : Next(thing))
@@ -146,7 +168,13 @@ static void scan_contents(SCAN *scan, dbref container, bool check_parents)
 	}
 }
 
-/** @brief Search in the parents of an object that are zones, as match_parent_zones() */
+/**
+ * @brief Search in the parents of an object that are zones, as match_parent_zones()
+ *
+ * @param scan          What to search
+ * @param thing         Object
+ * @param check_parents Also on the parents
+ */
 static void scan_parent_zones(SCAN *scan, dbref thing, bool check_parents)
 {
 	dbref parent = Parent(thing);
@@ -160,7 +188,12 @@ static void scan_parent_zones(SCAN *scan, dbref thing, bool check_parents)
 	}
 }
 
-/** @brief Search in the zones of the player and of the location, as try_softcode() */
+/**
+ * @brief Search in the zones of the player and of the location, as try_softcode()
+ *
+ * @param scan     What to search
+ * @param location Place of the player
+ */
 static void scan_zones(SCAN *scan, dbref location)
 {
 	dbref player = scan->player, zone = Good_obj(location) ? Zone(location) : NOTHING;
@@ -204,6 +237,7 @@ static void scan_zones(SCAN *scan, dbref location)
  *
  * @param key	Places
  * @param stop	Stop after the first place that has an answer
+ * @param scan What to search
  */
 static void scan_places(SCAN *scan, int key, bool stop)
 {

@@ -29,6 +29,9 @@
  * The first entry that matches decides if the site is permitted, needs a registration or is forbidden (or for the
  * other list, if it is suspect). guest_site is another question: it is added to the answer, unless a permit_site
  * matched before it.
+ *
+ * @param host      Address
+ * @param site_list Rules
  */
 int site_check(const struct in6_addr *host, SITE *site_list)
 {
@@ -137,7 +140,12 @@ static int mask_bits(const struct in6_addr *mask)
 	return address_equal(mask, &prefix) ? bits : -1;
 }
 
-/** @brief Width of the longest address in a list, to align the columns */
+/**
+ * @brief Width of the longest address in a list, to align the columns
+ *
+ * @param site_list Rules
+ * @param width     Width of the other lists
+ */
 static int address_width(const SITE *site_list, int width)
 {
 	for (const SITE *this = site_list; this; this = this->next)

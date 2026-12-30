@@ -70,7 +70,12 @@ typedef struct api_session
  * Messages to the client
  */
 
-/** @brief Send a message, without its braces and end of line */
+/**
+ * @brief Send a message, without its braces and end of line
+ *
+ * @param d       Connection
+ * @param message Message
+ */
 static void _api_send(DESC *d, TEXT *message)
 {
     TEXT line = {0};
@@ -125,7 +130,13 @@ static void _api_add_player(TEXT *message, dbref player)
     json_add_string(message, Name(player), strlen(Name(player)));
 }
 
-/** @brief Add a line of the game, without what only concerns Telnet */
+/**
+ * @brief Add a line of the game, without what only concerns Telnet
+ *
+ * @param message Message
+ * @param line    Line
+ * @param len     Its length
+ */
 static void _api_add_line(TEXT *message, const char *line, size_t len)
 {
     /* End of a prompt: IAC GA */
@@ -142,7 +153,12 @@ static void _api_add_line(TEXT *message, const char *line, size_t len)
     json_add_string(message, line, len);
 }
 
-/** @brief Add the text that the command showed, as a list of lines */
+/**
+ * @brief Add the text that the command showed, as a list of lines
+ *
+ * @param message Message
+ * @param s       Session
+ */
 static void _api_add_output(TEXT *message, API_SESSION *s)
 {
     const char *p = s->output.data, *end = p + s->output.len;
@@ -183,7 +199,13 @@ static void _api_add_output(TEXT *message, API_SESSION *s)
     s->truncated = false;
 }
 
-/** @brief Send a line that is not the output of a command of this session */
+/**
+ * @brief Send a line that is not the output of a command of this session
+ *
+ * @param d      Connection
+ * @param s      Session
+ * @param prompt It waits for an answer on the same line
+ */
 static void _api_text_event(DESC *d, API_SESSION *s, bool prompt)
 {
     TEXT message = {0};
@@ -211,7 +233,12 @@ static void _api_flush(DESC *d)
     }
 }
 
-/** @brief Send an event that has only a name */
+/**
+ * @brief Send an event that has only a name
+ *
+ * @param d     Connection
+ * @param event Name of the event
+ */
 static void _api_simple_event(DESC *d, const char *event)
 {
     TEXT message = {0};
@@ -226,7 +253,14 @@ static void _api_simple_event(DESC *d, const char *event)
  * Requests
  */
 
-/** @brief Get a string of a request, or answer with an error */
+/**
+ * @brief Get a string of a request, or answer with an error
+ *
+ * @param d       Connection
+ * @param id      Number of the request
+ * @param request Request
+ * @param name    Name of the field
+ */
 static const JSON_FIELD *_api_get_string(DESC *d, const char *id, const JSON_OBJECT *request, const char *name)
 {
     const JSON_FIELD *field = json_find(request, name);
@@ -276,7 +310,14 @@ static void _api_command(DESC *d, API_SESSION *s, const JSON_OBJECT *request)
     }
 }
 
-/** @brief Log in, or create a player */
+/**
+ * @brief Log in, or create a player
+ *
+ * @param d       Connection
+ * @param s       Session
+ * @param request Request
+ * @param create  Create a player
+ */
 static void _api_login(DESC *d, API_SESSION *s, const JSON_OBJECT *request, bool create)
 {
     const char *refusal = create ? "create_failed" : "login_failed";
@@ -376,7 +417,13 @@ static void _api_welcome(DESC *d, API_SESSION *s)
     _api_send(d, &message);
 }
 
-/** @brief Read a size of the screen. Returns false if it is not one */
+/**
+ * @brief Read a size of the screen. Returns false if it is not one
+ *
+ * @param request Request
+ * @param name    Name of the field
+ * @param size    Gets the size
+ */
 static bool _api_get_size(const JSON_OBJECT *request, const char *name, int *size)
 {
     const JSON_FIELD *field = json_find(request, name);
@@ -395,7 +442,13 @@ static bool _api_get_size(const JSON_OBJECT *request, const char *name, int *siz
     return true;
 }
 
-/** @brief Read true or false. Returns false if it is something else */
+/**
+ * @brief Read true or false. Returns false if it is something else
+ *
+ * @param request Request
+ * @param name    Name of the field
+ * @param choice  Gets the answer
+ */
 static bool _api_get_choice(const JSON_OBJECT *request, const char *name, bool *choice)
 {
     const JSON_FIELD *field = json_find(request, name);
@@ -514,7 +567,14 @@ static bool _api_is_nested(const JSON_OBJECT *request)
     return false;
 }
 
-/** @brief Queue an operation like a command, for the same quota and order. Takes the request. */
+/**
+ * @brief Queue an operation like a command, for the same quota and order. Takes the request.
+ *
+ * @param d         Connection
+ * @param s         Session
+ * @param operation Operation
+ * @param request   Request
+ */
 static void _api_operation(DESC *d, API_SESSION *s, const API_OPERATION *operation, JSON_OBJECT *request)
 {
     const char *missing = api_missing_field(operation, request);
@@ -743,7 +803,13 @@ static bool _api_input(DESC *d)
     return true;
 }
 
-/** @brief Keep the text of the running command for its answer. The other texts become events */
+/**
+ * @brief Keep the text of the running command for its answer. The other texts become events
+ *
+ * @param d    Connection
+ * @param data Data
+ * @param len  Its length
+ */
 static void _api_output(DESC *d, const char *data, size_t len)
 {
     API_SESSION *s = (API_SESSION *)d->session_data;
@@ -785,7 +851,12 @@ static void _api_output(DESC *d, const char *data, size_t len)
     }
 }
 
-/** @brief Send a text that waits for an answer on the same line */
+/**
+ * @brief Send a text that waits for an answer on the same line
+ *
+ * @param d    Connection
+ * @param text Text
+ */
 static void _api_prompt(DESC *d, const char *text)
 {
     API_SESSION *s = (API_SESSION *)d->session_data;
@@ -802,7 +873,12 @@ static void _api_prompt(DESC *d, const char *text)
     }
 }
 
-/** @brief Data of the softcode for the client: a name, then a space and a JSON text, or nothing */
+/**
+ * @brief Data of the softcode for the client: a name, then a space and a JSON text, or nothing
+ *
+ * @param d    Connection
+ * @param data Data
+ */
 static void _api_data_event(DESC *d, const char *data)
 {
     TEXT message = {0};
@@ -852,7 +928,12 @@ static void _api_command_begin(DESC *d)
     s->running = true;
 }
 
-/** @brief Run the operation of this session, if it waits for one */
+/**
+ * @brief Run the operation of this session, if it waits for one
+ *
+ * @param d       Connection
+ * @param command The line that _api_operation() queued
+ */
 static bool _api_run(DESC *d, const char *command)
 {
     API_SESSION *s = (API_SESSION *)d->session_data;
@@ -904,7 +985,12 @@ static void _api_command_end(DESC *d)
     _api_handle_input(d, s);
 }
 
-/** @brief The session ends: tell why to the program, and free what it used */
+/**
+ * @brief The session ends: tell why to the program, and free what it used
+ *
+ * @param d      Connection
+ * @param reason R_*
+ */
 static void _api_closed(DESC *d, int reason)
 {
     API_SESSION *s = (API_SESSION *)d->session_data;

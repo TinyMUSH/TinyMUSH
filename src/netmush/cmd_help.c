@@ -353,6 +353,9 @@ static void helpindex_read(HASHTAB *htab, const char *file, char ***topics, int 
 
 /**
  * @brief Add the abbreviations of a title: its first letters, except those that another title already has
+ *
+ * @param htab  Table
+ * @param topic Title
  */
 static void add_abbreviations(HASHTAB *htab, char *topic)
 {
@@ -514,7 +517,16 @@ static const char *help_command(int hf_num)
 	return NULL;
 }
 
-/** @brief Make a link of a part of a line, if it is a topic */
+/**
+ * @brief Make a link of a part of a line, if it is a topic
+ *
+ * @param links   Links
+ * @param line    Line
+ * @param start   Start of the part
+ * @param end     End of the part
+ * @param command Command of this help file
+ * @param htab    Table
+ */
 static void add_topic(TEXT_LINKS *links, const char *line, const char *start, const char *end, const char *command, HASHTAB *htab)
 {
 	char topic[SBUF_SIZE];
@@ -557,6 +569,10 @@ static void add_topic(TEXT_LINKS *links, const char *line, const char *start, co
  * They are after "See also:", with commas between them, and in any place as 'help topic'.
  *
  * @param list The lines of "See also:", which go on until an empty line
+ * @param player  Who asks
+ * @param line    Line
+ * @param command Command of this help file
+ * @param htab    Its index
  */
 static void show_help_line(dbref player, const char *line, const char *command, HASHTAB *htab, bool *list)
 {
@@ -609,7 +625,15 @@ static void show_help_line(dbref player, const char *line, const char *command, 
 	notify_links(player, line, &links);
 }
 
-/** @brief Show one page of a help file */
+/**
+ * @brief Show one page of a help file
+ *
+ * @param player  Who does it
+ * @param entry   Page
+ * @param htab    Table
+ * @param eval    Evaluate the text
+ * @param command Command of this help file
+ */
 static void show_help_page(dbref player, const struct help_entry *entry, HASHTAB *htab, int eval, const char *command)
 {
 	bool list = false;
@@ -687,6 +711,11 @@ static void show_help_page(dbref player, const struct help_entry *entry, HASHTAB
  * @brief Complete the page "Modules" with the page "Module <name>" of each module that is loaded
  *
  * This is for the help files where the modules have such a page. The other modules are only named.
+ *
+ * @param player  Who does it
+ * @param htab    Table
+ * @param eval    Evaluate the text
+ * @param command Command of this help file
  */
 static void show_module_pages(dbref player, HASHTAB *htab, int eval, const char *command)
 {
@@ -818,7 +847,16 @@ static void help_write(dbref player, char *topic, HASHTAB *htab, int eval, const
 	}
 }
 
-/** @brief Write entry into a buffer for a function */
+/**
+ * @brief Write entry into a buffer for a function
+ *
+ * @param player Who does it
+ * @param hf_num Number of the help file
+ * @param eval   Evaluate the text
+ * @param topic  Topic
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ */
 void help_helper(dbref player, int hf_num, int eval, char *topic, char *buff, char **bufc)
 {
 	char *tbuf = NULL;

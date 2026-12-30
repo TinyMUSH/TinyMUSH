@@ -142,27 +142,48 @@ bool can_use_sql(dbref player)
 	return (Module_powers(player) & module_powers[SEED_USE_SQL].powervalue) != 0;
 }
 
-/** @brief Change the flags of the modules of an object */
+/**
+ * @brief Change the flags of the modules of an object
+ *
+ * @param thing Object
+ * @param flags Flags
+ */
 void s_Module_flags(dbref thing, FLAG flags)
 {
 	dirty = dirty || flags != db[thing].module_flags;
 	db[thing].module_flags = flags;
 }
 
-/** @brief Change the powers of the modules of an object */
+/**
+ * @brief Change the powers of the modules of an object
+ *
+ * @param thing  Object
+ * @param powers Powers
+ */
 void s_Module_powers(dbref thing, POWER powers)
 {
 	dirty = dirty || powers != db[thing].module_powers;
 	db[thing].module_powers = powers;
 }
 
-/** @brief Set or clear a flag of a module, for this module */
+/**
+ * @brief Set or clear a flag of a module, for this module
+ *
+ * @param thing Object
+ * @param flag  Flag, as it was registered
+ * @param on    Set it, and do not clear it
+ */
 void set_module_flag(dbref thing, const MODULE_FLAG *flag, bool on)
 {
 	s_Module_flags(thing, on ? (Module_flags(thing) | flag->bit) : (Module_flags(thing) & ~flag->bit));
 }
 
-/** @brief Tell if the name of a module, or of one of its flags or powers, can go in a record and in a flatfile */
+/**
+ * @brief Tell if the name of a module, or of one of its flags or powers, can go in a record and in a flatfile
+ *
+ * @param name       Name
+ * @param wrong_case Test of a letter that is not accepted: islower() or isupper()
+ */
 static bool is_name(const char *name, int (*wrong_case)(int))
 {
 	size_t size = 0;
@@ -180,7 +201,12 @@ static bool is_name(const char *name, int (*wrong_case)(int))
 	return size > 0 && size < SBUF_SIZE;
 }
 
-/** @brief Find a flag of a module, or add its name. Returns its place, or -1 if there is no more room */
+/**
+ * @brief Find a flag of a module, or add its name. Returns its place, or -1 if there is no more room
+ *
+ * @param module Name of the module
+ * @param name   Name
+ */
 static int find_flag_place(const char *module, const char *name)
 {
 	for (int i = 0; i < flag_count; i++)
@@ -201,7 +227,12 @@ static int find_flag_place(const char *module, const char *name)
 	return flag_count++;
 }
 
-/** @brief The same for the powers */
+/**
+ * @brief The same for the powers
+ *
+ * @param module Name of the module
+ * @param name   Name
+ */
 static int find_power_place(const char *module, const char *name)
 {
 	for (int i = 0; i < power_count; i++)
@@ -222,7 +253,14 @@ static int find_power_place(const char *module, const char *name)
 	return power_count++;
 }
 
-/** @brief Say why a flag or a power of a module does not exist */
+/**
+ * @brief Say why a flag or a power of a module does not exist
+ *
+ * @param module Name of the module
+ * @param kind   `flag` or `power`
+ * @param name   Name
+ * @param reason Why
+ */
 static void log_refused(const char *module, const char *kind, const char *name, const char *reason)
 {
 	log_write(LOG_ALWAYS, "MOD", "FLAG", "Module %s: %s %s refused: %s", module, kind, name ? name : "", reason);
@@ -308,7 +346,12 @@ bool register_flags(const char *module, MODULE_FLAG *table)
 	return good;
 }
 
-/** @brief Add the powers of a module, as register_flags() */
+/**
+ * @brief Add the powers of a module, as register_flags()
+ *
+ * @param module Name of the module
+ * @param table  Its powers
+ */
 bool register_powers(const char *module, MODULE_POWER *table)
 {
 	bool good = true;
@@ -568,7 +611,12 @@ bool module_flags_write(void)
 	return written;
 }
 
-/** @brief Bits of the record that this server gives to other places */
+/**
+ * @brief Bits of the record that this server gives to other places
+ *
+ * @param word   Bits of the record
+ * @param places Place of each bit in this server
+ */
 static unsigned int translate_bits(unsigned int word, const int *places)
 {
 	unsigned int found = 0;

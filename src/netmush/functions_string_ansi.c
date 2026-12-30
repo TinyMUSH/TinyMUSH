@@ -36,6 +36,9 @@
  */
 /**
  * @brief Check if two colors look the same. A color that was reset looks like one never set.
+ *
+ * @param a Color
+ * @param b The other one
  */
 static bool _colorinfo_equal(const ColorInfo *a, const ColorInfo *b)
 {
@@ -104,7 +107,13 @@ XFREE(seq);
 }
 }
 
-/** @brief Tell if a part of a text has links */
+/**
+ * @brief Tell if a part of a text has links
+ *
+ * @param states Color of each byte
+ * @param start  First byte
+ * @param end    Byte after the last one
+ */
 static bool has_links(const ColorState *states, int start, int end)
 {
 	for (int i = start; i < end; i++)
@@ -319,7 +328,13 @@ XSAFELBSTR(fargs[0], buff, bufc);
 }
 }
 
-/** @brief Read a color of colors(): a name, with or without + or < >, or what ansi() accepts */
+/**
+ * @brief Read a color of colors(): a name, with or without + or < >, or what ansi() accepts
+ *
+ * @param color         Gets the color
+ * @param text          Text
+ * @param is_background It is the background
+ */
 static void read_color(ColorState *color, const char *text, bool is_background)
 {
 	const size_t start = strspn(text, "+<"), length = strcspn(text + start, ">");

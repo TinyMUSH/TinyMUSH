@@ -205,6 +205,10 @@ void reset_prefix_cmds(void)
  * @brief Tell if an attribute still belongs to a command made by \@addcommand.
  *
  * The softcode of a command may delete the command itself.
+ *
+ * @param name  Name
+ * @param thing Object
+ * @param atr   Attribute
  */
 static bool added_command_has(const char *name, dbref thing, int atr)
 {
@@ -385,6 +389,9 @@ static void cmdent_interp(CMDRUN *run)
 /**
  * @brief Evaluate an argument of a command.
  *
+ * @param run   Command that runs
+ * @param text  Text
+ * @param flags EV_*
  * @return Result, to be freed by the caller
  */
 static char *cmdent_eval(const CMDRUN *run, char *text, int flags)
@@ -747,7 +754,12 @@ static void cmdent_two_args(CMDRUN *run)
  * @param cargs		  %0 to %9
  * @param ncargs	  Number of cargs
  */
-/** @brief Evaluate what the pattern of a hook found, as the arguments of the command would be */
+/**
+ * @brief Evaluate what the pattern of a hook found, as the arguments of the command would be
+ *
+ * @param data The command, a CMDRUN
+ * @param args What each wildcard found, which is replaced by its value
+ */
 static void hook_evaluate(void *data, char *args[])
 {
 	const CMDRUN *run = data;

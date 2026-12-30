@@ -198,7 +198,12 @@ static bool is_visitor(const char *name)
 	return !strcasecmp(name, "guest") || !strcasecmp(name, "new");
 }
 
-/** @brief Tell if the game can take a name or a password as a line */
+/**
+ * @brief Tell if the game can take a name or a password as a line
+ *
+ * @param text Text
+ * @param room Room for it in the message
+ */
 static bool is_line(const char *text, size_t room)
 {
 	size_t size = strlen(text);
@@ -219,7 +224,12 @@ static bool is_line(const char *text, size_t room)
 	return true;
 }
 
-/** @brief The client asks for the only thing that it can have: a session with the game */
+/**
+ * @brief The client asks for the only thing that it can have: a session with the game
+ *
+ * @param session Session of libssh
+ * @param data    Client
+ */
 static ssh_channel open_channel(ssh_session session, void *data)
 {
 	CLIENT *c = data;
@@ -240,7 +250,17 @@ static ssh_channel open_channel(ssh_session session, void *data)
 	return s->channel;
 }
 
-/** @brief The window of the client changes its size. Called by libssh */
+/**
+ * @brief The window of the client changes its size. Called by libssh
+ *
+ * @param session      Session of libssh
+ * @param channel      Channel of libssh
+ * @param width        Columns
+ * @param height       Lines
+ * @param pixel_width  Not used
+ * @param pixel_height Not used
+ * @param data         Client
+ */
 static int resize_terminal(ssh_session session __attribute__((unused)), ssh_channel channel __attribute__((unused)), int width, int height, int pixel_width __attribute__((unused)),
 						   int pixel_height __attribute__((unused)), void *data)
 {
@@ -251,7 +271,18 @@ static int resize_terminal(ssh_session session __attribute__((unused)), ssh_chan
 	return SSH_OK;
 }
 
-/** @brief The client asks for a terminal. Called by libssh */
+/**
+ * @brief The client asks for a terminal. Called by libssh
+ *
+ * @param session      Session of libssh
+ * @param channel      Channel of libssh
+ * @param term         Name of the terminal
+ * @param width        Columns
+ * @param height       Lines
+ * @param pixel_width  Not used
+ * @param pixel_height Not used
+ * @param data         Client
+ */
 static int open_terminal(ssh_session session, ssh_channel channel, const char *term, int width, int height, int pixel_width, int pixel_height, void *data)
 {
 	CLIENT *c = data;
@@ -265,7 +296,13 @@ static int open_terminal(ssh_session session, ssh_channel channel, const char *t
 	return resize_terminal(session, channel, width, height, pixel_width, pixel_height, data);
 }
 
-/** @brief The client asks to start. Called by libssh */
+/**
+ * @brief The client asks to start. Called by libssh
+ *
+ * @param session Session of libssh
+ * @param channel Channel of libssh
+ * @param data    Client
+ */
 static int open_shell(ssh_session session __attribute__((unused)), ssh_channel channel __attribute__((unused)), void *data)
 {
 	((SSH *)((CLIENT *)data)->state)->shell = true;
@@ -291,7 +328,13 @@ static void accept_login(CLIENT *c, ssh_message request)
 	ssh_message_auth_reply_success(request, 0);
 }
 
-/** @brief Ask the game to check a password. Returns false if the answer is no at once */
+/**
+ * @brief Ask the game to check a password. Returns false if the answer is no at once
+ *
+ * @param c        Client
+ * @param name     Player
+ * @param password Password
+ */
 static bool ask_game(CLIENT *c, const char *name, const char *password)
 {
 	if (!is_line(name, MAX_NAME) || !password || !is_line(password, MAX_PASSWORD))
@@ -305,7 +348,13 @@ static bool ask_game(CLIENT *c, const char *name, const char *password)
 	return true;
 }
 
-/** @brief Ask the game about a public key. Returns false if the answer is no at once */
+/**
+ * @brief Ask the game about a public key. Returns false if the answer is no at once
+ *
+ * @param c       Client
+ * @param name    Player
+ * @param request Request
+ */
 static bool ask_key(CLIENT *c, const char *name, ssh_message request)
 {
 	SSH *s = (SSH *)c->state;
@@ -459,7 +508,13 @@ static int line_width(const TERMINAL *t)
 	return width;
 }
 
-/** @brief Show what is typed */
+/**
+ * @brief Show what is typed
+ *
+ * @param c    Client
+ * @param text Text
+ * @param size Its size
+ */
 static void echo(CLIENT *c, const char *text, size_t size)
 {
 	SSH *s = (SSH *)c->state;
@@ -484,7 +539,12 @@ static void erase(CLIENT *c, int width)
 	}
 }
 
-/** @brief Read the byte of an escape sequence: the arrows and the other keys do nothing. Returns false if it is not one */
+/**
+ * @brief Read the byte of an escape sequence: the arrows and the other keys do nothing. Returns false if it is not one
+ *
+ * @param s  Terminal of SSH
+ * @param ch Byte
+ */
 static bool read_sequence(SSH *s, unsigned char ch)
 {
 	switch (s->sequence)
@@ -510,7 +570,12 @@ static bool read_sequence(SSH *s, unsigned char ch)
 	}
 }
 
-/** @brief Read a key. Returns false if the player leaves */
+/**
+ * @brief Read a key. Returns false if the player leaves
+ *
+ * @param c  Client
+ * @param ch Byte
+ */
 static bool read_key(CLIENT *c, unsigned char ch)
 {
 	SSH *s = (SSH *)c->state;
@@ -713,7 +778,12 @@ static bool ssh_exchange(CLIENT *c)
 	return ssh_is_connected(s->session) && !(ssh_get_status(s->session) & (SSH_CLOSED | SSH_CLOSED_ERROR));
 }
 
-/** @brief Keep the start of a text of the game, on one line, for a client that has no screen yet */
+/**
+ * @brief Keep the start of a text of the game, on one line, for a client that has no screen yet
+ *
+ * @param s    Terminal of SSH
+ * @param text Text
+ */
 static void keep_text(SSH *s, const char *text)
 {
 	size_t length = strlen(s->last_text);
@@ -731,7 +801,12 @@ static void keep_text(SSH *s, const char *text)
 	s->last_text[length] = '\0';
 }
 
-/** @brief Send a text of the game. It must not cut the line that is typed: erase it, and write it again after */
+/**
+ * @brief Send a text of the game. It must not cut the line that is typed: erase it, and write it again after
+ *
+ * @param c    Client
+ * @param text Text
+ */
 static void ssh_text(CLIENT *c, const char *text)
 {
 	SSH *s = (SSH *)c->state;
@@ -818,6 +893,9 @@ static void ssh_message_of_game(CLIENT *c, char type, const char *content)
  * @brief The game closed the connection, and its last text is sent
  *
  * A client that sees the end of its session closes the connection itself. If we do it before, it shows an error.
+ *
+ * @param c   Client
+ * @param now Do not wait for the client
  */
 static bool ssh_finish(CLIENT *c, bool now)
 {

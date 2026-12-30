@@ -325,7 +325,12 @@ int utf8_width_in(const char *text, size_t size, int space)
 	return (width > space) ? space : width;
 }
 
-/** @brief Number of columns of the characters at the start of a text */
+/**
+ * @brief Number of columns of the characters at the start of a text
+ *
+ * @param text Text
+ * @param len  Number of bytes
+ */
 static int columns_of(const char *text, size_t len)
 {
 	int width = 0;

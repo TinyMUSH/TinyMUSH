@@ -156,7 +156,12 @@ static int wait_server(LANE *lane, CONNECTION *c, int status, bool cancels)
 	return ((server.revents & (POLLIN | POLLHUP | POLLERR)) ? MYSQL_WAIT_READ : 0) | ((server.revents & POLLOUT) ? MYSQL_WAIT_WRITE : 0) | ((server.revents & POLLPRI) ? MYSQL_WAIT_EXCEPT : 0);
 }
 
-/** @brief Connect to the server. Returns NULL if it failed */
+/**
+ * @brief Connect to the server. Returns NULL if it failed
+ *
+ * @param lane  Thread, with its connection
+ * @param error Buffer for an error
+ */
 void *engine_open(LANE *lane, char *error)
 {
 	CONNECTION *c = allocate(sizeof(CONNECTION));
@@ -185,7 +190,13 @@ void *engine_open(LANE *lane, char *error)
 	return c;
 }
 
-/** @brief Send a query, and wait for the start of its answer. Returns false if it failed */
+/**
+ * @brief Send a query, and wait for the start of its answer. Returns false if it failed
+ *
+ * @param lane  Thread, with its connection
+ * @param c     Connection
+ * @param query Query
+ */
 static bool send_query(LANE *lane, CONNECTION *c, const char *query)
 {
 	int failed = 1, status = mysql_real_query_start(&failed, c->link, query, strlen(query));
@@ -198,7 +209,13 @@ static bool send_query(LANE *lane, CONNECTION *c, const char *query)
 	return !c->lost && !failed;
 }
 
-/** @brief Read the next row. Returns NULL at the end, or if it failed */
+/**
+ * @brief Read the next row. Returns NULL at the end, or if it failed
+ *
+ * @param lane   Thread, with its connection
+ * @param c      Connection
+ * @param result Answer in progress
+ */
 static MYSQL_ROW next_row(LANE *lane, CONNECTION *c, MYSQL_RES *result)
 {
 	MYSQL_ROW row = NULL;
@@ -344,7 +361,12 @@ void engine_close(void *connection)
 	free(c);
 }
 
-/** @brief \@backup does not have the databases of a server: their own tools do it */
+/**
+ * @brief \@backup does not have the databases of a server: their own tools do it
+ *
+ * @param database Not used
+ * @param copy     Not used
+ */
 bool engine_copy(const char *database __attribute__((unused)), const char *copy __attribute__((unused)))
 {
 	return false;

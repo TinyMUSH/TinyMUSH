@@ -1267,7 +1267,15 @@ void do_pemit_list(dbref player, char *list, const char *message, int do_content
 	XFREE(seen);
 }
 
-/** @brief \@oemit/list: send a message to the place of the first object of a list, but not to the objects of the list */
+/**
+ * @brief \@oemit/list: send a message to the place of the first object of a list, but not to the objects of the list
+ *
+ * @param player  Who does it
+ * @param list    Objects
+ * @param message Text
+ * @param flags   MSG_* to add
+ * @param format  Format of the message, or NULL
+ */
 void do_oemit_list(dbref player, char *list, const char *message, int flags, const MESSAGE *format)
 {
 	dbref *except = XCALLOC(LBUF_SIZE / 2, sizeof(dbref), "except"), loc = NOTHING;

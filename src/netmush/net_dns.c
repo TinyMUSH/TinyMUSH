@@ -108,7 +108,12 @@ void dns_stopped(void)
 	}
 }
 
-/** @brief Give its name to the sessions of an address */
+/**
+ * @brief Give its name to the sessions of an address
+ *
+ * @param ip       Address
+ * @param hostname Its name
+ */
 static void set_host_name(const struct in6_addr *ip, const char *hostname)
 {
 	for (DESC *d = descriptor_list; d; d = d->next)

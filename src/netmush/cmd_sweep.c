@@ -22,7 +22,14 @@
 #include <ctype.h>
 #include <string.h>
 
-/** @brief Check the current location for bugs */
+/**
+ * @brief Check the current location for bugs
+ *
+ * @param player Who does it
+ * @param what   Object
+ * @param key    SWEEP_*
+ * @param is_loc It is the place, not something in it
+ */
 static void sweep_check(dbref player, dbref what, int key, int is_loc)
 {
 	dbref aowner = NOTHING, parent = NOTHING;

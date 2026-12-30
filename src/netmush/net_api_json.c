@@ -34,7 +34,12 @@ typedef struct json_reader
     char *out;
 } JSON_READER;
 
-/** @brief Length of the valid UTF-8 character at p, 0 if it is not one */
+/**
+ * @brief Length of the valid UTF-8 character at p, 0 if it is not one
+ *
+ * @param p   Text
+ * @param end Its end
+ */
 static int _utf8_length(const char *p, const char *end)
 {
     const unsigned char *s = (const unsigned char *)p;
@@ -83,6 +88,8 @@ static void _skip_spaces(JSON_READER *r)
 /**
  * @brief Read this character, if it is the next one
  *
+ * @param r Reader
+ * @param c Character
  * @return false if it is another one: nothing is read
  */
 static bool _take(JSON_READER *r, char c)
@@ -96,7 +103,12 @@ static bool _take(JSON_READER *r, char c)
     return false;
 }
 
-/** @brief Read the four digits of a \u escape */
+/**
+ * @brief Read the four digits of a \u escape
+ *
+ * @param r    Reader
+ * @param code Gets the number
+ */
 static bool _read_hex4(JSON_READER *r, unsigned int *code)
 {
     *code = 0;
@@ -559,7 +571,12 @@ void text_add(TEXT *text, const char *data, size_t len)
     text->len += len;
 }
 
-/** @brief Add a C string to a text */
+/**
+ * @brief Add a C string to a text
+ *
+ * @param text Text to complete
+ * @param data Data
+ */
 void text_puts(TEXT *text, const char *data)
 {
     text_add(text, data, strlen(data));
@@ -581,6 +598,10 @@ void text_free(TEXT *text)
  *
  * The game does not check its texts: bytes that are not UTF-8 are taken as
  * Latin-1, so the message is always valid.
+ *
+ * @param text Text to complete
+ * @param data Text of the game
+ * @param len  Its length
  */
 void json_add_string(TEXT *text, const char *data, size_t len)
 {

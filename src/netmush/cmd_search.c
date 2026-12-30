@@ -22,7 +22,13 @@
 #include <ctype.h>
 #include <string.h>
 
-/** @brief Helper to batch notifications: flush accumulated lines in outbuf */
+/**
+ * @brief Helper to batch notifications: flush accumulated lines in outbuf
+ *
+ * @param player Who does it
+ * @param outbuf Buffer
+ * @param bp     Where to write next in it
+ */
 static void flush_lines(dbref player, char *outbuf, char **bp)
 {
 	if (*bp > outbuf)
@@ -37,6 +43,11 @@ static void flush_lines(dbref player, char *outbuf, char **bp)
  * @brief Add a complete line to outbuf
  *
  * If there is no room for it, send what is there first.
+ *
+ * @param player Who does it
+ * @param outbuf Buffer
+ * @param bp     Where to write next in it
+ * @param line   Line
  */
 static void add_line(dbref player, char *outbuf, char **bp, char *line)
 {
@@ -164,7 +175,13 @@ static void _search_split(char **arg, char **pname, char **searchtype)
 	}
 }
 
-/** @brief Find the owner of the objects to search. */
+/**
+ * @brief Find the owner of the objects to search.
+ *
+ * @param player Who does it
+ * @param pname  Name, or nothing for the player
+ * @param parm   Search
+ */
 static bool _search_owner(dbref player, char *pname, SEARCH *parm)
 {
 	if (!*pname)
@@ -200,7 +217,13 @@ static bool _search_owner(dbref player, char *pname, SEARCH *parm)
 	return true;
 }
 
-/** @brief Search a type of object: `type=<name>`. */
+/**
+ * @brief Search a type of object: `type=<name>`.
+ *
+ * @param player Who does it
+ * @param name   Type
+ * @param parm   Search
+ */
 static bool _search_type(dbref player, char *name, SEARCH *parm)
 {
 	if (!*name)
@@ -222,7 +245,13 @@ static bool _search_type(dbref player, char *name, SEARCH *parm)
 	return false;
 }
 
-/** @brief Get the text of a u-function, `<object>/<attribute>`. */
+/**
+ * @brief Get the text of a u-function, `<object>/<attribute>`.
+ *
+ * @param player Who does it
+ * @param name   `\<object>/\<attribute>`
+ * @param parm   Search
+ */
 static bool _search_ufunction(dbref player, char *name, SEARCH *parm)
 {
 	dbref thing, aowner;

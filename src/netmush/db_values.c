@@ -211,13 +211,23 @@ void putstring(FILE *f, const char *s)
     fprintf(f, "\"\n");
 }
 
-/** @brief Write a number on a line of a flatfile */
+/**
+ * @brief Write a number on a line of a flatfile
+ *
+ * @param f File
+ * @param d Number
+ */
 void putref(FILE *f, int d)
 {
     fprintf(f, "%d\n", d);
 }
 
-/** @brief Write a long number on a line of a flatfile */
+/**
+ * @brief Write a long number on a line of a flatfile
+ *
+ * @param f File
+ * @param l Number
+ */
 void putlong(FILE *f, long l)
 {
     fprintf(f, "%ld\n", l);

@@ -153,7 +153,15 @@ void do_chzone(dbref player, dbref cause, int key, const char *name, const char 
 	s_Modified(thing);
 }
 
-/** @brief Change ownership of an object or attribute */
+/**
+ * @brief Change ownership of an object or attribute
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param name   Object, or `\<object>/\<attribute>`
+ * @param newown New owner
+ */
 void do_chown(dbref player, dbref cause, int key, char *name, char *newown)
 {
 	dbref thing, owner, aowner;

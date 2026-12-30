@@ -47,6 +47,12 @@ uint32_t regex_options(const char *pattern, const char *text)
  * @brief Load a regular expression match and insert it into registers
  *
  * PCRE modifications adapted from PennMUSH.
+ *
+ * @param pattern  Pattern
+ * @param str      Text
+ * @param case_opt PCRE2_CASELESS, or 0
+ * @param args     Gets what the parts found
+ * @param nargs    How many at most
  */
 int regexp_match(char *pattern, char *str, int case_opt, char *args[], int nargs)
 {
@@ -147,7 +153,14 @@ char *cut_pattern(char *text)
 	return NULL;
 }
 
-/** @brief Compare a text with a pattern, in the way that the flags of its attribute say */
+/**
+ * @brief Compare a text with a pattern, in the way that the flags of its attribute say
+ *
+ * @param pattern Pattern
+ * @param text    Text
+ * @param aflags  Flags of the attribute
+ * @param args    Gets what the parts found
+ */
 static bool pattern_matches(char *pattern, char *text, int aflags, char *args[])
 {
 	return (!(aflags & (AF_REGEXP | AF_RMATCH)) && wild(pattern, text, args, NUM_ENV_VARS)) ||
@@ -455,7 +468,17 @@ bool atr_match_hook(dbref thing, dbref player, char *text, const MATCHHOOK *hook
 	return atr_match_with(thing, player, AMATCH_CMD, text, text, 1, hook) > 0;
 }
 
-/** @brief Match a list of things, using the no_command flag */
+/**
+ * @brief Match a list of things, using the no_command flag
+ *
+ * @param thing        First object of the list
+ * @param player       Who speaks
+ * @param type         `$` or `^`
+ * @param str          Text
+ * @param raw_str      Text before its spaces were removed
+ * @param check_parent Also look in the parents
+ * @param stop_status  Becomes 1 if an object says to stop
+ */
 int list_check(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parent, int *stop_status)
 {
 	int match;

@@ -325,7 +325,12 @@ int Pennies(dbref obj)
     return 0;
 }
 
-/** @brief Set the money of an object */
+/**
+ * @brief Set the money of an object
+ *
+ * @param obj    Object
+ * @param howfew Money
+ */
 void s_Pennies(dbref obj, int howfew)
 {
     PCACHE *pp;
