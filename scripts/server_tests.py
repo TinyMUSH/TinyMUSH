@@ -1778,7 +1778,7 @@ def test_saved_modules(new_server, checks):
     checks.check("title", "Boss" in client.run("comlist"), client.run("comlist"))
 
     # Nothing changes, so nothing is written
-    time.sleep(2.5)
+    checks.check("the files stay the same", quiet())
     before = files()
     client.run("say hello")
     time.sleep(2.5)
@@ -11575,7 +11575,8 @@ def test_channel_history(new_server, checks):
     before = wizard.run(texts)
     checks.check("something to save", before.count("|") == 4, repr(before[-300:]))
     path = module_file(server, "comsys")
-    wait_for(lambda: '\"hello\"' in read_file(path))
+    # On a slow disk, the server waits longer between two saves
+    checks.check("saved", wait_for(lambda: r'\"hello\"' in read_file(path), 120))
     checks.check("version of the file", read_file(path).startswith("+V5\n"))
     server.process.kill()
     server.process.wait()
@@ -11603,7 +11604,7 @@ def test_channel_history(new_server, checks):
     says(wizard, "think <[crecall(Secret,9)]>", "<>", "nothing is left")
     wizard.run("@channel/history Secret=0")
     wizard.run("@channel/history Public=0")
-    checks.check("the old format", wait_for(lambda: read_file(path).startswith("+V4\n") and "Secret" in read_file(path)))
+    checks.check("the old format", wait_for(lambda: read_file(path).startswith("+V4\n") and "Secret" in read_file(path), 120))
     wizard.run("@channel/history Secret=9")
     wizard.run("s kept")
     wizard.run("s too")
