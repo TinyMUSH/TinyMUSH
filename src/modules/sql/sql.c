@@ -225,7 +225,7 @@ static char read_item(const char **next, char **text)
 
 	size = strtoul(*next + 1, &start, 10);
 
-	if (*start != ':' || size > strlen(start + 1))
+	if (*start != ':' || strnlen(start + 1, size) < size)
 	{
 		return 0;
 	}
