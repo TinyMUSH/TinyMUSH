@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 30, 2026, after v4.0.0.1451.
+Updated on December 30, 2026, after v4.0.0.1454.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -1111,7 +1111,7 @@ A second comparison with TinyMUX, of all its functions and commands. In this ord
 - **C. Tools for softcode. Done.** `@scan`, `@hook/list`, `parenmatch()`, `lcmds()`, `lockencode()`, `lockdecode()`. `@function/list` already existed. `@scan` (`cmd_scan.c`) looks in the order of `try_softcode()`: change both together. A script that sets objects, parents, locks and patterns at random, then compares what `@scan` tells with what the server runs, found an old bug of the zones and one in `@scan`.
 - **D. Small functions. Done** (`functions_string_letters.c`, `functions_math_numbers.c`, and the files of the similar functions), and the switches `page/blind`, `@oemit/list`, `@teleport/list`, `@dolist/break`, `@trigger/notify`.
 - **E. Other names. Done**, for what already exists, for softcode that comes from TinyMUX.
-- **B. Paths.** `route()`, `lrooms()`, `@walk`, `@patrol`.
+- **B. Paths. Done** (`functions_object_route.c`, `cmd_walk.c`). `route()`, `lrooms()`, `@walk`, `@patrol` and the flag `NAVIGABLE`. TinyMUX keeps tables of the paths; here each search explores the map, 0.2 ms for 4900 rooms, and a travel keeps its path until an exit of it changes.
 
 Not to take: Lua, JIT, reality levels, `@email`, `@icmd`, `@dbclean`.
 
