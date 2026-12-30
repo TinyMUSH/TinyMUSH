@@ -1,7 +1,7 @@
 /**
  * @file net_history.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief History of the connections: connlog(), addrlog()
+ * @brief History of the connections: connlog(), addrlog(), \@connlog, \@addrlog
  * @version 4.0
  *
  * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
@@ -418,31 +418,148 @@ void history_load(void)
 	history_write();
 }
 
+/** @brief How many connections to give: <limit>, or 10 without it */
+static int history_limit(const char *limit)
+{
+	const long left = (limit && *limit) ? strtol(limit, NULL, 10) : HISTORY_SHOWN;
+
+	return (left < 1) ? 1 : (left > HISTORY_SHOWN_MAX) ? HISTORY_SHOWN_MAX : (int)left;
+}
+
+/** @brief The patterns of TinyMUX are those of SQL: % and _ are also accepted */
+static void history_pattern(char *pattern)
+{
+	for (char *c = pattern; *c; c++)
+	{
+		*c = (*c == '%') ? '*' : (*c == '_') ? '?' : *c;
+	}
+}
+
 /**
- * @brief Write the connections that match, from the last one. Either a player, or a pattern of address
+ * @brief Find the previous connection that matches. Either those of a player, or a pattern of address
  *
  * The connections older than the player are those of somebody else, who had this dbref in another database.
+ *
+ * @param from Look before this one: history_count to begin with the last connection. Set to the one found
  */
-static void history_show(char *buff, char **bufc, dbref player, char *pattern, const char *limit)
+static const CONNECTION *history_find(int *from, dbref player, char *pattern)
 {
-	long left = limit ? strtol(limit, NULL, 10) : HISTORY_SHOWN;
 	const time_t oldest = oldest_end();
-	const char *separator = "";
 
-	left = (left < 1) ? 1 : (left > HISTORY_SHOWN_MAX) ? HISTORY_SHOWN_MAX : left;
-
-	for (int i = history_count - 1; i >= 0 && left > 0; i--)
+	while (--*from >= 0)
 	{
-		CONNECTION *c = history[i];
+		CONNECTION *c = history[*from];
 
-		if ((c->end && c->end < oldest) || (pattern ? !quick_wild(pattern, c->address) && !quick_wild(pattern, c->host) : c->player != player || c->start < CreateTime(player)))
+		if (c->end && c->end < oldest)
 		{
 			continue;
 		}
 
+		if (pattern ? quick_wild(pattern, c->address) || quick_wild(pattern, c->host) : c->player == player && c->start >= CreateTime(player))
+		{
+			return c;
+		}
+	}
+
+	return NULL;
+}
+
+/** @brief Write the connections that match, for the functions */
+static void history_show(char *buff, char **bufc, dbref player, char *pattern, const char *limit)
+{
+	const CONNECTION *c;
+	const char *separator = "";
+	int from = history_count;
+
+	for (int left = history_limit(limit); left > 0 && (c = history_find(&from, player, pattern)) != NULL; left--)
+	{
 		XSAFESPRINTF(buff, bufc, "%s%ld|#%d|%lld|%lld|%s|%s|%s", separator, c->number, c->player, (long long)c->start, (long long)c->end, c->host, c->address, c->reason);
 		separator = "\r\n";
-		left--;
+	}
+}
+
+/** @brief Show the connections that match, for the commands */
+static void history_list(dbref player, dbref target, char *pattern, const char *limit)
+{
+	const CONNECTION *c;
+	int from = history_count, shown = 0;
+
+	for (int left = history_limit(limit); left > 0 && (c = history_find(&from, target, pattern)) != NULL; left--)
+	{
+		char start[SBUF_SIZE] = "?", lasted[SBUF_SIZE] = "still on";
+		struct tm tm;
+
+		if (localtime_r(&c->start, &tm))
+		{
+			strftime(start, sizeof(start), "%Y-%m-%d %H:%M:%S", &tm);
+		}
+
+		if (c->end)
+		{
+			const long long minutes = (c->end > c->start) ? (long long)(c->end - c->start) / 60 : 0;
+			snprintf(lasted, sizeof(lasted), "%lldd %02lld:%02lld", minutes / 1440, minutes / 60 % 24, minutes % 60);
+		}
+
+		if (!shown++)
+		{
+			notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-19s  %-10s  %-9s  %s", "Connected", "Lasted", "Ended by", pattern ? "From, player" : "From");
+		}
+
+		char *who = !pattern ? XSTRDUP("", "who") : Good_obj(c->player) ? XASPRINTF("who", "  %s(#%d)", PureName(c->player), c->player) : XSTRDUP("  (destroyed)", "who");
+		notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-19s  %-10s  %-9s  %s%s%s%s", start, lasted, c->reason, c->address, strcmp(c->host, c->address) ? "  " : "", strcmp(c->host, c->address) ? c->host : "", who);
+		XFREE(who);
+	}
+
+	if (!shown)
+	{
+		notify(player, "No connections found.");
+	}
+}
+
+/** @brief Can this player read the history of the target? */
+static bool history_allowed(dbref player, dbref target)
+{
+	return target == player || Wizard(player);
+}
+
+/** @brief \@connlog [<player>][=<limit>]: the last connections of a player */
+void do_connlog(dbref player, dbref cause, int key, char *name, char *limit)
+{
+	const dbref target = *name ? lookup_player(player, name, 1) : player;
+
+	if (!Good_obj(target) || !isPlayer(target))
+	{
+		notify(player, "I couldn't find that player.");
+	}
+	else if (!history_allowed(player, target))
+	{
+		notify(player, NOPERM_MESSAGE);
+	}
+	else if (!mushconf.connection_log)
+	{
+		notify(player, "This game does not keep a history of the connections.");
+	}
+	else
+	{
+		history_list(player, target, NULL, limit);
+	}
+}
+
+/** @brief \@addrlog <pattern>[=<limit>]: the last connections from some addresses. For the wizards */
+void do_addrlog(dbref player, dbref cause, int key, char *pattern, char *limit)
+{
+	if (!*pattern)
+	{
+		notify(player, "Which address? You can use * and ?.");
+	}
+	else if (!mushconf.connection_log)
+	{
+		notify(player, "This game does not keep a history of the connections.");
+	}
+	else
+	{
+		history_pattern(pattern);
+		history_list(player, NOTHING, pattern, limit);
 	}
 }
 
@@ -460,7 +577,7 @@ void fun_connlog(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	{
 		XSAFENOMATCH(buff, bufc);
 	}
-	else if (target != player && !Wizard(player))
+	else if (!history_allowed(player, target))
 	{
 		XSAFENOPERM(buff, bufc);
 	}
@@ -492,12 +609,7 @@ void fun_addrlog(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	}
 	else
 	{
-		/* The patterns of TinyMUX are those of SQL */
-		for (char *c = fargs[0]; *c; c++)
-		{
-			*c = (*c == '%') ? '*' : (*c == '_') ? '?' : *c;
-		}
-
+		history_pattern(fargs[0]);
 		history_show(buff, bufc, NOTHING, fargs[0], (nfargs > 1) ? fargs[1] : NULL);
 	}
 }

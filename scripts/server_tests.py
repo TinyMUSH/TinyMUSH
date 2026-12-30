@@ -8213,6 +8213,7 @@ def test_connection_log(new_server, checks):
     gives(joe, "connlog(me)", "#-1 CONNECTION LOG IS OFF")
     gives(wizard, "addrlog(*)", "#-1 CONNECTION LOG IS OFF")
     checks.check("config()", rows(joe, "config(connection_log)] [config(connection_log_days)") == [["0 30"]], rows(joe, "config(connection_log)] [config(connection_log_days)"))
+    checks.check("the commands say it", all("does not keep" in client.run(command) for client, command in ((joe, "@connlog"), (wizard, "@addrlog *"))))
     checks.check("nothing is written", not os.path.exists(path))
     server.stop()
 
@@ -8245,6 +8246,20 @@ def test_connection_log(new_server, checks):
     checks.check("a wizard", rows(wizard, "connlog(*Joe)") == found)
     checks.check("addresses", all([row[1] for row in rows(wizard, f"addrlog({pattern})")] == ["#2", "#2", "#1"] for pattern in ("*", "127.0.0.?", "127.*", "127.0.0._")), rows(wizard, "addrlog(127.*)"))
     checks.check("another address", rows(wizard, "addrlog(10.*)") == [])
+
+    # The commands: the same rules, in columns
+    shown = joe.run("@connlog")
+    line = r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d  "
+    checks.check("@connlog", re.search(line + r"still on  .*127\.0\.0\.1.*\r\n" + line + r"0d 00:00    quit  .*127\.0\.0\.1", shown), shown)
+    checks.check("@connlog with a limit", len(re.findall(line, joe.run("@connlog me=1"))) == 1)
+    checks.check("@connlog of another player", "Permission denied." in joe.run("@connlog *Wizard"))
+    checks.check("@connlog of nobody", "I couldn't find that player." in joe.run("@connlog nosuch"))
+    checks.check("@addrlog of a player", "Permission denied." in joe.run("@addrlog *"))
+    checks.check("@connlog of a wizard", len(re.findall(line, wizard.run("@connlog *Joe"))) == 2)
+    shown = wizard.run("@addrlog 127.*")
+    checks.check("@addrlog", len(re.findall(line, shown)) == 3 and shown.count("Joe(#2)") == 2, shown)
+    checks.check("@addrlog without connections", "No connections found." in wizard.run("@addrlog 10.*"))
+    checks.check("@addrlog without address", "Which address?" in wizard.run("@addrlog"))
 
     # A restart keeps the connections, a crash ends them
     wizard.send("@restart")

@@ -22,15 +22,15 @@
   CD             DOING          internalgoto   slay           WHO
   wizhelp
  
-  @addcommand    @admin         @apply_marked  @attribute     @backup     
-  @boot          @chownall      @cut           @dbck          @delcommand
-  @destroy       @disable       @doing         @dump          @enable
-  @fixdb         @freelist      @function      @hashresize    @hook
-  @kick          @list          @listcommands  @list_file     @log
-  @logrotate     @mark          @mark_all      @motd          @newpassword
-  @pcreate       @poor          @quota         @readcache
-  @restart       @shutdown      @timecheck
-  @startslave    @timewarp      @toad          @wall
+  @addcommand    @addrlog       @admin         @apply_marked  @attribute
+  @backup        @boot          @chownall      @cut           @dbck
+  @delcommand    @destroy       @disable       @doing         @dump
+  @enable        @fixdb         @freelist      @function      @hashresize
+  @hook          @kick          @list          @list_file     @listcommands
+  @log           @logrotate     @mark          @mark_all      @motd
+  @newpassword   @pcreate       @poor          @quota         @readcache
+  @restart       @shutdown      @startslave    @timecheck     @timewarp
+  @toad          @wall
  
   @allowance     @comment       @timeout
  
@@ -206,6 +206,20 @@
   aliases are restored to their normal names and actions.
  
   See also: @addcommand, @listcommands.
+ 
+& @addrlog
+  Command: @addrlog <pattern>[=<limit>]
+ 
+  Shows the last connections of all the players whose address, or the name of
+  their computer, matches <pattern>, with * and ?. The last one is first.
+  <limit> is 10 by default, and at most 100.
+ 
+  Example:
+    > @addrlog 192.0.2.*=20
+ 
+  To see those of one player, use @connlog <player>. The game only keeps this
+  history with connection_log.
+  See also: connection_log, connection_log_days, login_fail_limit.
  
 & @admin
   Command: @admin <param>=<value>
@@ -2878,7 +2892,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Config parameter: connection_log_days <days>.  Default: 30
   With connection_log, the server keeps the address, the start and the end of
   each connection of the players, for <days> days after its end. The functions
-  connlog() and addrlog() read them: see 'help connlog()'.
+  connlog() and addrlog() read them, and the commands @connlog and @addrlog:
+  see 'help connlog()' and 'help @connlog'.
  
   Addresses are personal data: tell your players if you use it. They can see
   their own connections. The history is in <database>/<name>.connlog, and is

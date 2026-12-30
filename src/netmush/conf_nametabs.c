@@ -661,6 +661,7 @@ NAMETAB logout_cmdtable[] = {
 CMDENT command_table[] = {
     {(char *)"@@", NULL, CA_PUBLIC, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_comment}},
     {(char *)"@addcommand", addcmd_sw, CA_GOD, 0, CS_TWO_ARG, NULL, NULL, NULL, {do_addcommand}},
+    {(char *)"@addrlog", NULL, CA_WIZARD, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_addrlog}},
     {(char *)"@admin", NULL, CA_WIZARD, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {cf_do_admin}},
     {(char *)"@alias", NULL, CA_NO_GUEST | CA_NO_SLAVE, 0, CS_TWO_ARG | CS_ASKS, NULL, NULL, NULL, {do_alias}},
     {(char *)"@apply_marked", NULL, CA_WIZARD | CA_GBL_INTERP, 0, CS_ONE_ARG | CS_CMDARG | CS_NOINTERP | CS_STRIP_AROUND, NULL, NULL, NULL, {do_apply_marked}},
@@ -671,6 +672,7 @@ CMDENT command_table[] = {
     {(char *)"@chzone", chzone_sw, CA_NO_SLAVE | CA_NO_GUEST | CA_GBL_BUILD, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_chzone}},
     {(char *)"@clone", clone_sw, CA_NO_SLAVE | CA_GBL_BUILD | CA_CONTENTS | CA_NO_GUEST, 0, CS_TWO_ARG | CS_INTERP | CS_FUNCTION, NULL, NULL, NULL, {create_do_clone}},
     {(char *)"@colormap", NULL, CA_PUBLIC, 0, CS_TWO_ARG, NULL, NULL, NULL, {do_colormap}},
+    {(char *)"@connlog", NULL, CA_PUBLIC, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_connlog}},
     {(char *)"@cpattr", NULL, CA_NO_SLAVE | CA_NO_GUEST | CA_GBL_BUILD, 0, CS_TWO_ARG | CS_ARGV, NULL, NULL, NULL, {do_cpattr}},
     {(char *)"@create", NULL, CA_NO_SLAVE | CA_GBL_BUILD | CA_CONTENTS | CA_NO_GUEST, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {create_do_create}},
     {(char *)"@cron", NULL, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_cron}},

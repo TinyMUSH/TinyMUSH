@@ -88,6 +88,8 @@ extern void history_disconnect(const DESC *d, const char *reason);
 extern void history_forget(dbref player);
 extern void history_do_second(void);
 extern void history_load(void);
+extern void do_connlog(dbref player, dbref cause, int key, char *name, char *limit);
+extern void do_addrlog(dbref player, dbref cause, int key, char *pattern, char *limit);
 extern void fun_connlog(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_addrlog(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
