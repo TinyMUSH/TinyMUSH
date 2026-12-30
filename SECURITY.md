@@ -78,19 +78,10 @@ The databases, the flatfiles, the backups and the logs contain private messages 
 
 ### Network
 
-- Only open the ports of the game in the firewall: 6250 by default, and the one of `ssh_port` if you use it.
+- Only open the ports of the game in the firewall: 6250 by default, and those of `ssh_port`, `tls_port` and `api_port` if you use them.
 - `forbid_site` in `netmush.conf` refuses connections from an address, and `register_site` keeps it from creating characters. With `ipv6 yes`, write rules for IPv6 too: those for IPv4 addresses do not stop it.
 - Telnet is not encrypted: passwords cross the network as they are. [SSH](INSTALL.md#ssh) encrypts them. Keep `db/ssh_host_key` and the backups, which have a copy, secret: who has this key can pretend to be your game.
-- TinyMUSH has no TLS. A program such as `stunnel` can add it on another port:
-
-  ```ini
-  [tinymush]
-  accept = 6251
-  connect = 127.0.0.1:6250
-  cert = /path/to/certificate.pem
-  ```
-
-  All the players who use this port then come from the same address, `127.0.0.1`: the site rules cannot tell them apart.
+- [TLS](INSTALL.md#telnet-with-tls) encrypts Telnet and the public API, on their own ports. Only the account of the game must be able to read the key of the certificate.
 
 ### Modules
 
@@ -100,7 +91,7 @@ A module can do everything that the server does. Only load those that you trust 
 
 - Make [backups](INSTALL.md#backup-and-recovery) each day, keep copies elsewhere, and try to restore one from time to time.
 - Update the server, and the libraries of the system: LMDB or GDBM, PCRE2, libcrypt.
-- To learn about new versions, watch the repository on GitHub. [KNOWN_BUGS.md](KNOWN_BUGS.md#fixed-by-version) lists the security fixes of each version.
+- To learn about new versions, watch the repository on GitHub. [CHANGELOG.md](CHANGELOG.md#versions) has the security fixes of each version.
 
 ## What to Report in Private
 
