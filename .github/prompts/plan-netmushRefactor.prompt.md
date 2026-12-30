@@ -1,6 +1,6 @@
 ## Plan: incremental refactoring of src/netmush
 
-Updated on December 30, 2026, after v4.0.0.1427.
+Updated on December 30, 2026, after v4.0.0.1431.
 
 **Goal:** files that each have one clear role, with no visible change of behavior. Size is a hint, not a goal: about 1000 lines per file, unless the content is a table or belongs together.
 
@@ -1101,7 +1101,7 @@ Done.
 - **Functions of the board.** They see what the player sees: locks, anonymous authors, unread messages. An object works for its owner only if it controls them. The softcode of a lock can read the board while a command runs, and `bbpost()` is then refused.
 - **The types of the functions with side effects** (`FN_DBFX`, `FN_QFX`, `FN_OUTFX`, `FN_VARFX`, `FN_STACKFX`) were checked with the call graph of GCC (`-fcallgraph-info`), from each function of the softcode to what writes, sends or queues. A new function that has an effect needs its type in the table, and a line in the test `nofx`.
 - Not in the list, as in TinyMUSH 3: `search()`, `stats()` and `entrances()`, which can cost money, and `setq()`, which only changes registers (`private()` and `localize()` are for this).
-- **No old names for what version 4 added.** The aliases of the module `agent` are gone. Those that help the games of TinyMUSH 3, TinyMUX or PennMUSH stay.
+- **No old names for what version 4 added.** The aliases of the module `agent` are gone. Before a name is removed, look for all its forms in the configurations of real games: `module api` was still there, and an old `libapi.so` crashed the server. A module now has the version that it was compiled with (`cmake/module_versions.cmake`), and the server refuses the others. Those that help the games of TinyMUSH 3, TinyMUX or PennMUSH stay.
 
 ## Leave as it is, unless there is a need
 
