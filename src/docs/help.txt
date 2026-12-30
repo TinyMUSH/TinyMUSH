@@ -512,8 +512,8 @@ Program execution:
  
 @dolist		@drain		@end		@force		@halt
 @include	@notify		@program	@ps		@quitprogram
-@redirect	@switch		@trigger	@verb		@wait
-use
+@redirect	@retry		@switch		@trigger	@verb
+@wait		use
  
 Other:
  
@@ -3528,6 +3528,40 @@ Example:
   robots.
   See also: OUTPUTPREFIX, OUTPUTSUFFIX, ROBOT, OBJECT TYPES.
 
+& @retry
+  Command: @retry <condition>[=<arg0>[,<arg1>[,<argN>]]]
+ 
+  If <condition> is true, the list of actions starts again from its first
+  command, at once, without going through the queue. If it is false, the list
+  goes on after @retry.
+ 
+  With arguments, they replace %0, %1... for the next time. All the old ones
+  go away, as with @include. They are only evaluated if <condition> is true.
+  The registers (%q0...) keep their values.
+ 
+  Examples:
+    > &SING me=$sing *:say %0 bottles!;@retry gt(%0,1)=dec(%0);say No more!
+    > sing 2
+    You say "2 bottles!"
+    You say "1 bottles!"
+    You say "No more!"
+ 
+  Continued in 'help @retry2'.
+ 
+& @retry2
+ 
+  - @retry only repeats the list where it is. In '@switch/now 1=1,{think a;
+    @retry 0}', this list is 'think a;@retry 0'. The same goes for @dolist/now,
+    @trigger/now and @include. Without /now, @switch and @end put their actions
+    in the queue: they are then another list.
+  - Change something each time, or the condition stays true. The server stops
+    such a list after command_invocation_limit commands: see '@list params'.
+  - Typed directly by a player, it does nothing.
+ 
+  This command comes from PennMUSH.
+ 
+  See also: LOOPING, @end, @include, @dolist, @switch.
+ 
 & @scan
   Command: @scan[/<switches>] <command>
  
@@ -6348,7 +6382,8 @@ See also: @link, @open.
 	rloc()		room()		route()		search()
 	sees()
 	session()	slaves()	stats()		terminfo()
-	type()		visible()	where()		width()
+	testlock()	type()		visible()	where()
+	width()
 	writable()	xcon()		zone()		zwho()
  
 & EVAL FUNCTIONS
@@ -6875,7 +6910,10 @@ enclosed in a lit().
   Looping can be a problem when it goes on without stopping.  The @ps command
   can be used to see if you are looping.  Beware!  A looping machine that
   isn't @halt'ed will drain your money supply while you are away!
-  See also: @halt, @ps.
+ 
+  @retry repeats a list of actions without going through the queue.
+ 
+  See also: @halt, @ps, @retry.
  
 & ObjIDs
  
@@ -7631,7 +7669,25 @@ performed and the walk down the list stops.
      > say elockstr(me, #4, #4|#5)
      You say, "1"
  
-  See also: elock()
+  See also: elock(), testlock()
+ 
+& testlock()
+  Function: testlock(<key>, <object>)
+ 
+  Checks if <object> would pass a lock with this <key>, written as for @lock.
+  The lock is the one of the object that calls the function: no other object
+  is needed. You must be able to locate <object>. Returns 0 or 1, or #-1 with
+  an error string.
+ 
+  Examples:
+    > think testlock(sex:f*,*Ann)
+    1
+    > think testlock(!me,me)
+    0
+ 
+  This function comes from PennMUSH, where the keys have other forms.
+ 
+  See also: elockstr(), elock(), @lock keys.
  
 & LWHO()
   Function: lwho()

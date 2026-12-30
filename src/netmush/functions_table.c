@@ -982,6 +982,7 @@ FUN flist[] = {
     {"TAN", handle_trig, 1, TRIG_TAN, CA_PUBLIC, NULL},
     {"TAND", handle_trig, 1, TRIG_TAN | TRIG_DEG, CA_PUBLIC, NULL},
     {"TEL", fun_tel, 0, FN_VARARGS | FN_DBFX, CA_PUBLIC, NULL},
+    {"TESTLOCK", fun_testlock, 2, 0, CA_PUBLIC, NULL},
     {"TEXTSEARCH", fun_textsearch, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"TERMINFO", fun_terminfo, 1, 0, CA_PUBLIC, NULL},
     {"TEXTFILE", fun_helptext, 2, 0, CA_PUBLIC, NULL},

@@ -183,6 +183,44 @@ void fun_elockstr(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	}
 }
 
+/**
+ * @brief testlock(<key>, <object>): would this object pass a lock with this key?
+ *
+ * The lock is on the object that calls: no need to have another one, unlike elockstr().
+ */
+void fun_testlock(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	dbref victim = match_thing(player, fargs[1]);
+
+	(void)caller;
+	(void)nfargs;
+	(void)cargs;
+	(void)ncargs;
+
+	if (!Good_obj(victim))
+	{
+		XSAFENOMATCH(buff, bufc);
+		return;
+	}
+
+	if (!nearby_or_control(player, victim) && !locatable(player, victim, cause))
+	{
+		XSAFENOPERM(buff, bufc);
+		return;
+	}
+
+	BOOLEXP *key = boolexp_parse(player, fargs[0], false);
+
+	if (key == TRUE_BOOLEXP)
+	{
+		XSAFELBSTR("#-1 INVALID KEY", buff, bufc);
+		return;
+	}
+
+	XSAFEBOOL(buff, bufc, Pass_Locks(victim) || boolexp_eval(victim, player, player, key));
+	boolexp_free(key);
+}
+
 /*
  * ---------------------------------------------------------------------------
  * fun_xcon:
