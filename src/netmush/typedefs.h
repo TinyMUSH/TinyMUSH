@@ -867,27 +867,6 @@ typedef struct udb_object
     UDB_ATTRIB *atrs; /*!< Attributes, sorted by number */
 } UDB_OBJECT;
 
-/** @brief Not used */
-typedef struct udb_cache
-{
-    void *keydata; /*!< Not used */
-    int keylen; /*!< Not used */
-    void *data; /*!< Not used */
-    int datalen; /*!< Not used */
-    unsigned int type; /*!< Not used */
-    unsigned int flags; /*!< Not used */
-    struct udb_cache *nxt; /*!< Not used */
-    struct udb_cache *prvfree; /*!< Not used */
-    struct udb_cache *nxtfree; /*!< Not used */
-} UDB_CACHE;
-
-/** @brief Not used */
-typedef struct udb_chain
-{
-    UDB_CACHE *head; /*!< Not used */
-    UDB_CACHE *tail; /*!< Not used */
-} UDB_CHAIN;
-
 /** @brief Key or value of the database */
 typedef struct udb_data
 {
@@ -1594,103 +1573,6 @@ typedef struct monthdays
     char *month; /*!< Name of the month */
     int day; /*!< How many days */
 } MONTHDAYS;
-
-/**
- * @brief Ansi and color conversion typedefs
- *
- */
-
-/** @brief Not used */
-typedef struct
-{
-    float x; /*!< Not used */
-    float y; /*!< Not used */
-    float z; /*!< Not used */
-} xyzColor;
-
-/** @brief Not used */
-typedef struct
-{
-    float l; /*!< Not used */
-    float a; /*!< Not used */
-    float b; /*!< Not used */
-} CIELABColor;
-
-/** @brief Not used */
-typedef struct
-{
-    uint8_t r; /*!< Not used */
-    uint8_t g; /*!< Not used */
-    uint8_t b; /*!< Not used */
-} rgbColor;
-
-/* Color scheme membership flags */
-#define COLOR_SCHEME_ANSI 0x01  /*!< Member of standard 16 ANSI colors */
-#define COLOR_SCHEME_XTERM 0x02 /*!< Member of xterm 256-color palette */
-#define COLOR_SCHEME_CSS 0x04   /*!< Member of CSS named colors */
-
-/** @brief Not used */
-typedef enum COLOR_TYPE
-{
-    COLOR_TYPE_NONE, /*!< Not used */
-    COLOR_TYPE_ANSI, /*!< Not used */
-    COLOR_TYPE_XTERM, /*!< Not used */
-    COLOR_TYPE_TRUECOLOR /*!< Not used */
-} COLOR_TYPE;
-
-/** @brief Not used */
-typedef struct COLORDEF
-{
-    COLOR_TYPE type; /*!< Type of color */
-    bool is_bg;      /*!< Is this a background color? */
-    union
-    {
-        uint8_t ansi_index;  /*!< 0-15 */
-        uint8_t xterm_index; /*!< 0-255 */
-        rgbColor truecolor;  /*!< 24-bit RGB */
-    } value; /*!< Not used */
-} COLORDEF;
-
-/** @brief Not used */
-typedef struct
-{
-    char *name; /*!< Not used */
-    rgbColor rgb; /*!< Not used */
-    CIELABColor lab; /*!< Pre-computed CIELAB coordinates for color matching */
-    uint8_t schemes; /*!< Bit flags indicating scheme membership (COLOR_SCHEME_*) */
-} COLORINFO;
-
-/** @brief Not used */
-typedef struct
-{
-    float deltaE; /*!< Not used */
-    COLORINFO color; /*!< Not used */
-} COLORMATCH;
-
-/** @brief Not used */
-typedef enum
-{
-    ANSICOLORTYPE_NONE, /*!< Not used */
-    ANSICOLORTYPE_STANDARD, /*!< Not used */
-    ANSICOLORTYPE_XTERM, /*!< Not used */
-    ANSICOLORTYPE_TRUECOLORS /*!< Not used */
-} ANSICOLORTYPES;
-
-/** @brief Not used */
-typedef struct
-{
-    ANSICOLORTYPES type; /*!< Not used */
-    rgbColor rgb; /*!< Not used */
-    uint8_t xterm_index; /*!< Original xterm index (0-255) when type is ANSICOLORTYPE_XTERM */
-} VT100COLOR;
-
-/** @brief Not used */
-typedef struct
-{
-    VT100COLOR foreground; /*!< Not used */
-    VT100COLOR background; /*!< Not used */
-    bool reset; /*!< Not used */
-} VT100ATTR;
 
 /**
  * @brief Command handler function pointer types
