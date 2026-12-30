@@ -62,6 +62,7 @@ Tests:
     slowclient   a client that does not read its output
     otherslaves  netmush-dns and netmush-password: restarts, crashes, without them
     frozenslaves  slaves that run, but do not answer
+    busyport      a port that another program still uses at startup
     moduleslave  a module that adds its own slave
     moduleflags  flags and powers of the modules, with and without the module
     sql          the module sql, with SQLite
@@ -127,6 +128,7 @@ Usage:
 import html
 import argparse
 import base64
+import errno
 import fcntl
 import glob
 import hashlib
@@ -6117,6 +6119,37 @@ def test_module_flags(new_server, checks):
     joe = Client(server)
     joe.run("connect Joe Same12-pass")
     checks.check("power_access before the module", "Permission denied" in joe.run(f"@power #{number}=comm_all") and "Set." in client.run("@power Plain=channels"), joe.run(f"@power #{number}=comm_all"))
+
+
+def test_busy_port(new_server, checks):
+    """The Telnet program of a killed game can keep the port for a few seconds: the next game waits for it."""
+    server = new_server("main")
+    old = slave_process(server)
+    os.kill(old, signal.SIGSTOP)
+    os.kill(server.pid(), signal.SIGKILL)
+    server.kill()
+    late = threading.Timer(4, os.kill, (old, signal.SIGCONT))
+    late.start()
+
+    try:
+        server.start()
+        checks.check("the game waits for the port", can_login(server, "#1", GOD_PASSWORD))
+    except Failure as error:
+        checks.check("the game waits for the port", False, str(error))
+    finally:
+        late.join()
+
+    # Another game keeps it: this one gives up, and tells why. macOS accepts an IPv6 program next to one that only has IPv4
+    other = new_server("other", start=False)
+    both = socket.has_dualstack_ipv6()
+
+    with socket.create_server(("", other.port), family=socket.AF_INET6 if both else socket.AF_INET, dualstack_ipv6=both):
+        other.launch()
+        checks.check("the game stops", wait_for(lambda: other.process.poll() is not None, 40))
+
+    text = read_file(os.path.join(other.dir, "output.log"))
+    checks.check("the real reason", os.strerror(errno.EADDRINUSE) in text and "Unknown error" not in text, text[-600:])
+    checks.check("the wait is announced", f"Port {other.port} is in use" in text, text[-600:])
 
 
 def test_frozen_slaves(new_server, checks):
@@ -15405,6 +15438,7 @@ TESTS = {
     "slowclient": test_slow_client,
     "otherslaves": test_other_slaves,
     "frozenslaves": test_frozen_slaves,
+    "busyport": test_busy_port,
     "moduleslave": test_module_slave,
     "moduleflags": test_module_flags,
     "sql": test_sql,

@@ -24,8 +24,27 @@
 
 static const ColorState color_none = {0};
 
+/** @brief Text of the POSIX strerror_r(), which fills the buffer and returns 0 */
+static inline const char *posix_error_text(int result, int errnum, char *buffer, size_t size)
+{
+	if (result != 0)
+	{
+		snprintf(buffer, size, "Unknown error %d", errnum);
+	}
+
+	return buffer;
+}
+
+/** @brief Text of the GNU strerror_r(), which returns it and may not use the buffer */
+static inline const char *gnu_error_text(const char *result, int errnum, char *buffer, size_t size)
+{
+	return result ? result : posix_error_text(-1, errnum, buffer, size);
+}
+
 /**
  * @brief Thread-safe wrapper for strerror
+ *
+ * The C library decides which strerror_r() we have: the GNU one on most Linux systems, the POSIX one elsewhere.
  *
  * @param errnum Error number
  * @return const char* Error message string
@@ -33,11 +52,8 @@ static const ColorState color_none = {0};
 const char *safe_strerror(int errnum)
 {
 	static __thread char errbuf[256];
-	if (strerror_r(errnum, errbuf, sizeof(errbuf)) != 0)
-	{
-		snprintf(errbuf, sizeof(errbuf), "Unknown error %d", errnum);
-	}
-	return errbuf;
+
+	return _Generic(strerror_r(errnum, errbuf, sizeof(errbuf)), char *: gnu_error_text, default: posix_error_text)(strerror_r(errnum, errbuf, sizeof(errbuf)), errnum, errbuf, sizeof(errbuf));
 }
 
 /**

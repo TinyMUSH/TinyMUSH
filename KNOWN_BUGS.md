@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1440.
+Last review: December 30, 2026, for v4.0.0.1444.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open, then what each version fixed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -40,6 +40,10 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Type `CHARSET Latin-1` once after you connect.
 
 ## Fixed by Version
+
+### v4.0.0.1444
+- After a crash, the game could refuse to start on a busy computer, because the connection program of the old game still used the port. It now waits for the port, 10 seconds at most, and tells it in the log.
+- On Linux, the log showed the errors of the system as "Unknown error 98" instead of their text, such as "Address already in use".
 
 ### v4.0.0.1440
 - **`@scan <command>`** tells which objects have a `$-command` that matches, without running it, and why some of them do not answer: no flag `COMMANDS`, flag `HALT`, or a `UseLock` that refuses. See `help @scan`.

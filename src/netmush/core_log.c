@@ -646,9 +646,7 @@ static void end_log(void)
  *
  * Operation sequence:
  * 1. Captures the current errno value immediately to preserve it
- * 2. Converts errno to string using XSI-compliant strerror_r():
- *    - Thread-safe error string conversion
- *    - Falls back to "Unknown error N" if strerror_r fails
+ * 2. Converts errno to string with safe_strerror(), which is thread-safe
  * 3. Validates failing_object parameter (replaces NULL with "(null)")
  * 4. Formats the log message based on presence of extra context:
  *    - With extra: "(<extra>) <failing_object>: <error_string>"
@@ -678,7 +676,6 @@ static void end_log(void)
  *
  * @note The errno value is captured at function entry to ensure it's not overwritten by subsequent calls.
  * @note Always logs with LOG_ALWAYS priority, ensuring critical system errors are never filtered.
- * @note Uses XSI-compliant strerror_r (returns int) for thread-safe errno translation.
  * @note This is an internal function; use the log_perror() macro instead for automatic file/line tracking.
  *
  * @warning Do not call this function directly; use the log_perror() macro to ensure
@@ -689,12 +686,11 @@ static void end_log(void)
  * @see _log_write()
  * @see log_write()
  * @see end_log()
- * @see strerror_r()
+ * @see safe_strerror()
  */
 void _log_perror(const char *file, int line, const char *primary, const char *secondary, const char *extra, const char *failing_object)
 {
     int my_errno = errno;
-    char errbuf[512];  /* Increased buffer size for longer error messages */
 
     /* Validate critical parameters */
     if (!primary)
@@ -707,22 +703,14 @@ void _log_perror(const char *file, int line, const char *primary, const char *se
         failing_object = "(null)";
     }
 
-    /* Use XSI-compliant strerror_r (returns int).
-     * Note: GNU version returns char* - this code assumes XSI.
-     */
-    if (strerror_r(my_errno, errbuf, sizeof(errbuf)) != 0)
-    {
-        snprintf(errbuf, sizeof(errbuf), "Unknown error %d", my_errno);
-    }
-
     /* Build format string and log in one call */
     if (extra && *extra)
     {
-        _log_write(file, line, LOG_ALWAYS, primary, secondary, "(%s) %s: %s", extra, failing_object, errbuf);
+        _log_write(file, line, LOG_ALWAYS, primary, secondary, "(%s) %s: %s", extra, failing_object, safe_strerror(my_errno));
     }
     else
     {
-        _log_write(file, line, LOG_ALWAYS, primary, secondary, "%s: %s", failing_object, errbuf);
+        _log_write(file, line, LOG_ALWAYS, primary, secondary, "%s: %s", failing_object, safe_strerror(my_errno));
     }
 }
 

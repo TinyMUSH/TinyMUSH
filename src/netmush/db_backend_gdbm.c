@@ -650,13 +650,8 @@ int dbrecover(int argc, char *argv[])
 	 */
 	if (stat(infile, &buf))
 	{
-		char errbuf[256];
 		int err = errno;
-		if (strerror_r(err, errbuf, sizeof(errbuf)) != 0)
-		{
-			snprintf(errbuf, sizeof(errbuf), "Unknown error %d", err);
-		}
-		fprintf(stderr, "Fatal error in stat (%s): %s\n", infile, errbuf);
+		fprintf(stderr, "Fatal error in stat (%s): %s\n", infile, safe_strerror(err));
 		exit(EXIT_FAILURE);
 	}
 
@@ -686,13 +681,8 @@ int dbrecover(int argc, char *argv[])
 		}
 		else
 		{
-			char errbuf[256];
 			int err = errno;
-			if (strerror_r(err, errbuf, sizeof(errbuf)) != 0)
-			{
-				snprintf(errbuf, sizeof(errbuf), "Unknown error %d", err);
-			}
-			fprintf(stderr, "Fatal error in gdbm_open (%s): %s\n", outfile, errbuf);
+			fprintf(stderr, "Fatal error in gdbm_open (%s): %s\n", outfile, safe_strerror(err));
 		}
 		exit(EXIT_FAILURE);
 	}
@@ -700,13 +690,8 @@ int dbrecover(int argc, char *argv[])
 
 	if (!f)
 	{
-		char errbuf[256];
 		int err = errno;
-		if (strerror_r(err, errbuf, sizeof(errbuf)) != 0)
-		{
-			snprintf(errbuf, sizeof(errbuf), "Unknown error %d", err);
-		}
-		fprintf(stderr, "Fatal error opening input file (%s): %s\n", infile, errbuf);
+		fprintf(stderr, "Fatal error opening input file (%s): %s\n", infile, safe_strerror(err));
 		gdbm_close(dbp);
 		exit(EXIT_FAILURE);
 	}
@@ -851,13 +836,8 @@ int dbrecover(int argc, char *argv[])
 						}
 						else
 						{
-							char errbuf[256];
 							int err = errno;
-							if (strerror_r(err, errbuf, sizeof(errbuf)) != 0)
-							{
-								snprintf(errbuf, sizeof(errbuf), "Unknown error %d", err);
-							}
-							fprintf(stderr, "Fatal error in gdbm_store (%s): %s\n", outfile, errbuf);
+							fprintf(stderr, "Fatal error in gdbm_store (%s): %s\n", outfile, safe_strerror(err));
 						}
 						XFREE(key.dptr);
 						key.dptr = NULL;
