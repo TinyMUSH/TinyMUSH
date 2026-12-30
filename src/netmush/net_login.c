@@ -420,8 +420,8 @@ static void announce_connattr(DESC *d, dbref player, dbref loc, const char *reas
 		XSPRINTF(argv[2], "%ld", (long)d->connected_at);
 		XSPRINTF(argv[3], "%ld", (long)d->last_time);
 		XSPRINTF(argv[4], "%d", d->command_count);
-		XSPRINTF(argv[5], "%d", d->input_tot);
-		XSPRINTF(argv[6], "%d", d->output_tot);
+		XSPRINTF(argv[5], "%lld", d->input_tot);
+		XSPRINTF(argv[6], "%lld", d->output_tot);
 	}
 	else
 	{
@@ -764,7 +764,7 @@ void announce_disconnect(dbref player, DESC *d, const char *reason)
 	}
 
 	announce_connattr(d, player, loc, reason, num, A_ADISCONNECT);
-	run_event(player, "PLAYER`DISCONNECT", "#%d\n%d\n%d\n%s\n%s\n%d\n%ld\n%ld\n%d/%d/%d", player, num, Hidden(player) ? 1 : 0, reason, address, d->descriptor, (long)(now - d->connected_at), (long)(now - d->last_time), d->input_tot, d->output_tot, d->command_count);
+	run_event(player, "PLAYER`DISCONNECT", "#%d\n%d\n%d\n%s\n%s\n%d\n%ld\n%ld\n%lld/%lld/%d", player, num, Hidden(player) ? 1 : 0, reason, address, d->descriptor, (long)(now - d->connected_at), (long)(now - d->last_time), d->input_tot, d->output_tot, d->command_count);
 
 	if (num < 1)
 	{

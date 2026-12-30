@@ -183,11 +183,11 @@ static void _bsd_conn_shutdown(DESC *d, int reason)
 				fcache_dump(d, FC_QUIT);
 			}
 
-			log_write(LOG_NET | LOG_LOGIN, "NET", "DISC", "[%d/%s] Logout by %s <%s: %d cmds, %d bytes in, %d bytes out, %d secs>", d->descriptor, d->addr, buff, bsd_conn_reason_string(reason), d->command_count, d->input_tot, d->output_tot, conn_time);
+			log_write(LOG_NET | LOG_LOGIN, "NET", "DISC", "[%d/%s] Logout by %s <%s: %d cmds, %lld bytes in, %lld bytes out, %d secs>", d->descriptor, d->addr, buff, bsd_conn_reason_string(reason), d->command_count, d->input_tot, d->output_tot, conn_time);
 		}
 		else
 		{
-			log_write(LOG_NET | LOG_LOGIN, "NET", "LOGO", "[%d/%s] Logout by %s <%s: %d cmds, %d bytes in, %d bytes out, %d secs>", d->descriptor, d->addr, buff, bsd_conn_reason_string(reason), d->command_count, d->input_tot, d->output_tot, conn_time);
+			log_write(LOG_NET | LOG_LOGIN, "NET", "LOGO", "[%d/%s] Logout by %s <%s: %d cmds, %lld bytes in, %lld bytes out, %d secs>", d->descriptor, d->addr, buff, bsd_conn_reason_string(reason), d->command_count, d->input_tot, d->output_tot, conn_time);
 		}
 		/* If requested, write an accounting record of the form: Plyr# Flags Cmds ConnTime Loc Money [Site] \<DiscRsn\> Name */
 		now = mushstate.now - d->connected_at;

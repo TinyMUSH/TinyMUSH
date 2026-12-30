@@ -745,13 +745,13 @@ typedef struct descriptor_data
     char *output_prefix;
     char *output_suffix;
     int output_size;
-    int output_tot;
-    int output_lost;
+    long long output_tot;
+    long long output_lost;
     TBLOCK *output_head;
     TBLOCK *output_tail;
     int input_size;
-    int input_tot;
-    int input_lost;
+    long long input_tot;
+    long long input_lost;
     CBLK *input_head;
     CBLK *input_tail;
     time_t connected_at;

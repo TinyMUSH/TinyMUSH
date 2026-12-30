@@ -180,8 +180,8 @@ static void read_line(DESC *d, char *line)
 			return;
 		}
 
-		d->input_tot += (int)received;
-		d->input_lost += (int)lost;
+		d->input_tot += (long long)received;
+		d->input_lost += (long long)lost;
 		d->input_size += (int)strlen(line) + 1;
 		save_command(d, line);
 		break;
