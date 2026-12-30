@@ -24,16 +24,6 @@
 #include <math.h>
 #include <ctype.h>
 
-/**
- * @brief Shift a number to the right, for any count
- *
- * C does not define a shift by a negative count or by 64 bits and more: the
- * result depended on the processor. A negative count shifts to the left.
- *
- * @param number	Number
- * @param count		Number of bits
- * @return Shifted number
- */
 static long long shift_right(long long number, long long count);
 
 /**

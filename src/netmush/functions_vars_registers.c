@@ -923,7 +923,7 @@ static void ucall_pass_registers(GDATA *preserve, char *which)
  * @brief Find the code to call
  *
  * @param player Object that calls
- * @param what   [object/]attribute, or #lambda/code
+ * @param what   `[<object>/]<attribute>`, or `#lambda/<code>`
  * @param thing  Receives the object that has the code
  * @param aflags Receives the flags of the attribute
  * @return char* Code, to be freed, or NULL if there is none or it is not visible

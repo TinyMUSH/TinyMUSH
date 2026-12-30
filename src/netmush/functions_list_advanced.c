@@ -54,8 +54,10 @@ static inline void copy_delim(Delim *dest, const Delim *src)
  * @brief a combination of extract() and match(), sortof. We grab the
  * single element that we match.
  *
+ * @code
  * grab(Test:1 Ack:2 Foof:3,*:2)    => Ack:2
- * grab(Test-1+Ack-2+Foof-3,*o*,+)  => Ack:2
+ * grab(Test-1+Ack-2+Foof-3,*o*,+)  => Foof-3
+ * @endcode
  *
  * fun_graball: Ditto, but like matchall() rather than match(). We grab all the
  * elements that match, and we can take an output delimiter.

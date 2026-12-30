@@ -30,10 +30,11 @@
 
 #define MAX_BLOCK 128 /*!< Bytes of the longest block */
 
+/** @brief How to compute a digest */
 typedef enum
 {
-	DIGEST_MD5,
-	DIGEST_SHA1,
+	DIGEST_MD5, /*!< MD5 */
+	DIGEST_SHA1, /*!< SHA-1 */
 	DIGEST_SHA2, /*!< With words of 32 bits */
 	DIGEST_SHA2_LONG /*!< With words of 64 bits */
 } DIGEST_KIND;

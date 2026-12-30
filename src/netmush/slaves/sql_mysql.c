@@ -156,12 +156,7 @@ static int wait_server(LANE *lane, CONNECTION *c, int status, bool cancels)
 	return ((server.revents & (POLLIN | POLLHUP | POLLERR)) ? MYSQL_WAIT_READ : 0) | ((server.revents & POLLOUT) ? MYSQL_WAIT_WRITE : 0) | ((server.revents & POLLPRI) ? MYSQL_WAIT_EXCEPT : 0);
 }
 
-/**
- * @brief Connect to the server. Returns NULL if it failed
- *
- * @param lane  Thread, with its connection
- * @param error Buffer for an error
- */
+/** @brief Connect to the server. Returns NULL if it failed */
 void *engine_open(LANE *lane, char *error)
 {
 	CONNECTION *c = allocate(sizeof(CONNECTION));
@@ -249,16 +244,7 @@ static bool is_simple(const char *query)
 	return false;
 }
 
-/**
- * @brief Do a query, and give its rows to the lane
- *
- * @param lane    Lane
- * @param data    Connection
- * @param query   Text of one query
- * @param touched Receives the number of rows that it changed
- * @param error   Receives the error
- * @return bool false if it failed
- */
+/** @brief Do a query, and give its rows to the lane. Returns false if it failed */
 bool engine_query(LANE *lane, void *data, const char *query, long *touched, char *error)
 {
 	CONNECTION *c = data;
@@ -361,12 +347,7 @@ void engine_close(void *connection)
 	free(c);
 }
 
-/**
- * @brief \@backup does not have the databases of a server: their own tools do it
- *
- * @param database Not used
- * @param copy     Not used
- */
+/** @brief \@backup does not have the databases of a server: their own tools do it */
 bool engine_copy(const char *database __attribute__((unused)), const char *copy __attribute__((unused)))
 {
 	return false;

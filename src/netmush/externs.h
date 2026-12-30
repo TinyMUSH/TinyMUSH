@@ -29,8 +29,8 @@ extern int sock;
 extern int maxd;
 extern int ndescriptors;
 
-extern CONFDATA mushconf;
-extern STATEDATA mushstate;
+extern CONFDATA mushconf; /*!< Configuration of the game */
+extern STATEDATA mushstate; /*!< State of the server */
 
 /**
  * @brief Name Tables

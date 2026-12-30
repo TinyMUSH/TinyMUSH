@@ -741,20 +741,6 @@ static void cmdent_two_args(CMDRUN *run)
 }
 
 /**
- * @brief Run a command found in the command table: check the access, read the
- *        switches and the arguments, then call the hooks and the handler.
- *
- * @param cmdp		  Command
- * @param switchp	  Switches, or NULL
- * @param player	  Who runs the command
- * @param cause		  Who caused it
- * @param interactive Typed by a player, not run by a queue
- * @param arg		  Text of the arguments, modified here
- * @param unp_command Command as it was entered
- * @param cargs		  %0 to %9
- * @param ncargs	  Number of cargs
- */
-/**
  * @brief Evaluate what the pattern of a hook found, as the arguments of the command would be
  *
  * @param data The command, a CMDRUN

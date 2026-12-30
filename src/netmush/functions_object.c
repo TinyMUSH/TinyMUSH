@@ -584,20 +584,6 @@ void handle_pronoun(char *buff, char **bufc, dbref player, dbref caller, dbref c
 }
 
 /**
- * @brief Handle locks
- *
- * @param buff Output buffer
- * @param bufc Output buffer tracker
- * @param player DBref of player
- * @param caller Not used
- * @param cause Not used
- * @param fargs Function's arguments
- * @param nfargs Not used
- * @param cargs Not used
- * @param ncargs Not used
- */
-
-/**
  * @brief Return an object's home
  *
  * @param buff Output buffer

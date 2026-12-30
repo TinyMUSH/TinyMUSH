@@ -21,9 +21,9 @@
 #include <sys/time.h>
 #include <netinet/in.h>
 
-typedef int dbref;
-typedef int FLAG;
-typedef int POWER;
+typedef int dbref; /*!< Number of an object, or NOTHING, AMBIGUOUS, HOME or NOPERM */
+typedef int FLAG; /*!< Word of flags */
+typedef int POWER; /*!< Word of powers */
 
 /**
  * @brief Memory tracking header structure

@@ -39,6 +39,7 @@
 #define API_OUTPUT_MAX (1024 * 1024)          /*!< Longest output of a command */
 #define API_EVENT_MAX (2 * LBUF_SIZE)         /*!< Longest line in an event */
 
+/** @brief What a session waits for */
 typedef enum api_wait
 {
     WAIT_NOTHING, /*!< Ready for the next request */

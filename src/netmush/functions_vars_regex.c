@@ -995,7 +995,7 @@ void perform_reglmatch(char *buff, char **bufc, dbref player, dbref caller, dbre
 /**
  * @brief reswitch(\<text>, \<regexp>, \<result>[, ...][, \<default>]): switch() with regular expressions. From PennMUSH
  *
- * The evaluator replaces $0 to $9 and $\<name> in the result, as #$: what they give is not evaluated.
+ * The evaluator replaces `$0` to `$9` and `$<name>` in the result, as `#$`: what they give is not evaluated.
  */
 void perform_reswitch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {

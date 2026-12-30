@@ -25,7 +25,7 @@
 /**
  * @brief Options to compile a regular expression for UTF-8 texts
  *
- * PCRE2 counts codes: a '.' can be a part of a character made of several ones, and \X is what the player sees.
+ * PCRE2 counts codes: a '.' can be a part of a character made of several ones, and `\X` is what the player sees.
  *
  * @param pattern Regular expression
  * @param text    Text to search, or NULL if it is not known yet

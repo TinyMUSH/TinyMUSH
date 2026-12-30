@@ -299,7 +299,7 @@ static dbref absolute_nref(char *str)
     return nref;
 }
 
-/** @brief Returns nnn if name = #nnn, else NOTHING */
+/** @brief Object of a name like `#123`, or NOTHING */
 static dbref absolute_name(int need_pound)
 {
     dbref match;
