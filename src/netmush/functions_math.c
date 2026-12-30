@@ -862,7 +862,7 @@ void fun_stddev(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 }
 
 /**
- * @brief fraction(<number>[, <whole>]): the simplest fraction that is this number, or very near
+ * @brief fraction(\<number>[, \<whole>]): the simplest fraction that is this number, or very near
  *
  * It is a continued fraction, which stops at a ten-billionth of the number.
  */

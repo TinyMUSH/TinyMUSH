@@ -225,7 +225,7 @@ void fun_shuffle(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  * corresponding word from &lt;new words&gt;. This is basically a mass-edit. This
  * is an EXACT, not a case-insensitive or wildcarded, match.
  *
- * ledit(<list of words>,<old words>,<new words>[,<delim>[,<output delim>]])
+ * ledit(\<list of words>,\<old words>,\<new words>[,\<delim>[,\<output delim>]])
  *
  * @param buff Output buffer
  * @param bufc Output buffer tracker
@@ -411,7 +411,7 @@ void fun_itemize(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 /**
  * @brief Weighted random choice from a list.
  *
- * choose(<list of items>,<list of weights>,<input delim>)
+ * choose(\<list of items>,\<list of weights>,\<input delim>)
  *
  * @param buff Output buffer
  * @param bufc Output buffer tracker

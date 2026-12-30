@@ -69,7 +69,7 @@ void api_add_name(TEXT *reply, const char *name)
     text_puts(reply, "\":");
 }
 
-/** @brief Add a text of the game: its lines end with \n instead of \r\n */
+/** @brief Add a text of the game: its lines end with \\n instead of \\r\\n */
 void api_add_text(TEXT *reply, const char *name, const char *value)
 {
     TEXT text = {0};
@@ -248,7 +248,7 @@ long api_read_number(const JSON_OBJECT *request, const char *name, long max)
 }
 
 /**
- * @brief Text of several lines, as the game keeps it: they end with \r\n. False if it is too long
+ * @brief Text of several lines, as the game keeps it: they end with \\r\\n. False if it is too long
  *
  * @param field Field of the request
  * @param text  Text to complete

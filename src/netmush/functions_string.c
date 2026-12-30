@@ -642,7 +642,7 @@ void fun_reverse(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	XFREE(stripped);
 }
 
-/** @brief Mid(foobar,2,3) returns oba */
+/** @brief mid(\<text>,\<start>,\<length>): a part of a text. mid(foobar,2,3) returns oba */
 void fun_mid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	ColorState *states = NULL;
@@ -963,7 +963,7 @@ void fun_beep(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 	XSAFELBCHR(BEEP_CHAR, buff, bufc);
 }
 
-/** @brief Text of the attribute that <object>/<attribute> names, if the player can read it. To release with XFREE() */
+/** @brief Text of the attribute that \<object>/\<attribute> names, if the player can read it. To release with XFREE() */
 static char *named_attribute(dbref player, char *name)
 {
 	dbref thing = NOTHING, aowner = NOTHING;
@@ -987,7 +987,7 @@ static char *named_attribute(dbref player, char *name)
 }
 
 /**
- * @brief parenmatch(<text>): give a color to each pair of brackets, by depth. Those that are alone are red
+ * @brief parenmatch(\<text>): give a color to each pair of brackets, by depth. Those that are alone are red
  *
  * The text is not evaluated. Without brackets, it can be the name of an attribute.
  */
@@ -1050,7 +1050,7 @@ void fun_parenmatch(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	XFREE(attribute);
 }
 
-/** @brief brackets(<text>): how many [ ] ( ) { } */
+/** @brief brackets(\<text>): how many [ ] ( ) { } */
 void fun_brackets(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	static const char kinds[] = "[](){}";
@@ -1076,7 +1076,7 @@ void fun_brackets(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	XSAFESPRINTF(buff, bufc, "%d %d %d %d %d %d", counts[0], counts[1], counts[2], counts[3], counts[4], counts[5]);
 }
 
-/** @brief decompose(<text>): the softcode that gives this text once it is evaluated */
+/** @brief decompose(\<text>): the softcode that gives this text once it is evaluated */
 void fun_decompose(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *code = translate_string_ansi(fargs[0], 1);

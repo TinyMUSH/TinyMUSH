@@ -900,7 +900,7 @@ static void _api_data_event(DESC *d, const char *data)
  * @brief Send data to the programs of a player that ask for them: GMCP
  *
  * @param player Player
- * @param data   `\<package> \<JSON>`
+ * @param data   `<package> <JSON>`
  * @return Number of connections that received them
  */
 int send_client_data(dbref player, const char *data)

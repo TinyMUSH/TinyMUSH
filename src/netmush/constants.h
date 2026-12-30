@@ -502,7 +502,7 @@
 #define BOOLEXP_NOT 2 /*!< Not this part */
 #define BOOLEXP_CONST 3 /*!< This object, or something that carries it */
 #define BOOLEXP_ATR 4 /*!< An attribute with this value */
-#define BOOLEXP_INDIR 5 /*!< `\@`: the lock of another object */
+#define BOOLEXP_INDIR 5 /*!< `@`: the lock of another object */
 #define BOOLEXP_CARRY 6 /*!< `+`: something that carries this object */
 #define BOOLEXP_IS 7 /*!< `=`: this object itself */
 #define BOOLEXP_OWNER 8 /*!< `$`: something with the same owner */

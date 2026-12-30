@@ -729,7 +729,7 @@ static const CHANMSG *last_messages(CHANNEL *chp, int count)
 }
 
 /**
- * @brief Show the last messages: "<alias> last"
+ * @brief Show the last messages: "\<alias> last"
  *
  * @param player Who does it
  * @param chp    Channel
@@ -802,7 +802,7 @@ static void show_history(dbref player, CHANNEL *chp, int count)
 }
 
 /**
- * @brief Tell if a text is "last" or "last <number>", and read the number. Anything else is a message to send
+ * @brief Tell if a text is "last" or "last \<number>", and read the number. Anything else is a message to send
  *
  * @param text  Text
  * @param count Gets the number
@@ -3730,7 +3730,7 @@ static CHANNEL *visible_channel(dbref player, char *name, char *buff, char **buf
 /**
  * @brief Does this player or object see that somebody is on a channel?
  *
- * Its owner sees everybody, as with cwhoall(). The others see what "<alias> who" shows them.
+ * Its owner sees everybody, as with cwhoall(). The others see what "\<alias> who" shows them.
  *
  * @param on_channel Is the one who looks on the channel?
  * @param player Who asks
@@ -3833,7 +3833,7 @@ static void read_range(char *fargs[], int nfargs, int first, long *offset, long 
     *limit = (*limit <= 0) ? LONG_MAX : *limit;
 }
 
-/** @brief channels([<owner>][, <delimiter>[, <offset>[, <limit>]]]): names of the channels */
+/** @brief channels([\<owner>][, \<delimiter>[, \<offset>[, \<limit>]]]): names of the channels */
 static void fun_channels(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     Delim osep;
@@ -3873,7 +3873,7 @@ static void fun_channels(char *buff, char **bufc, dbref player, dbref caller, db
     }
 }
 
-/** @brief chaninfo(<channel>, <field>): one information about a channel */
+/** @brief chaninfo(\<channel>, \<field>): one information about a channel */
 static void fun_chaninfo(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp = visible_channel(player, fargs[0], buff, bufc);
@@ -3952,7 +3952,7 @@ static void fun_chaninfo(char *buff, char **bufc, dbref player, dbref caller __a
     }
 }
 
-/** @brief chanusers(<channel>[, <delimiter>[, <field>[, <offset>[, <limit>]]]]): who is on a channel */
+/** @brief chanusers(\<channel>[, \<delimiter>[, \<field>[, \<offset>[, \<limit>]]]]): who is on a channel */
 static void fun_chanusers(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     CHANNEL *chp = NULL;
@@ -4002,7 +4002,7 @@ static void fun_chanusers(char *buff, char **bufc, dbref player, dbref caller, d
     }
 }
 
-/** @brief chanuser(<channel>, <player>, <field>): one information about somebody on a channel */
+/** @brief chanuser(\<channel>, \<player>, \<field>): one information about somebody on a channel */
 static void fun_chanuser(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp = visible_channel(player, fargs[0], buff, bufc);

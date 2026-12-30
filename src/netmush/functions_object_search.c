@@ -370,8 +370,8 @@ void handle_lattr(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	{
 		/**
 		 * We have two possible syntaxes:
-		 * lattr(<whatever>[,<odelim>])
-		 * lattr(<whatever>,<start>,<count>[,<odelim>])
+		 * lattr(\<whatever>[,\<odelim>])
+		 * lattr(\<whatever>,\<start>,\<count>[,\<odelim>])
 		 *
 		 */
 		if (nfargs > 2)
@@ -818,7 +818,7 @@ void fun_lastcreate(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	XSAFELTOS(buff, bufc, obj_list[obj_type], LBUF_SIZE);
 }
 
-/** @brief lcmds(<object>[/<pattern>][, <delimiter>[, <type>]]): patterns of the $-commands of an object, or of its ^-listens */
+/** @brief lcmds(\<object>[/\<pattern>][, \<delimiter>[, \<type>]]): patterns of the $-commands of an object, or of its ^-listens */
 void fun_lcmds(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	Delim osep;

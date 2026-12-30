@@ -786,7 +786,7 @@ void fun_hastype(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 }
 
 /**
- * @brief namegrab(<dbrefs>, <name>[, <delim>]): the object of a list that has this name. namegraball(): all of them
+ * @brief namegrab(\<dbrefs>, \<name>[, \<delim>]): the object of a list that has this name. namegraball(): all of them
  *
  * As in PennMUSH: a dbref first, then a whole name, then the start of a word of the name.
  */

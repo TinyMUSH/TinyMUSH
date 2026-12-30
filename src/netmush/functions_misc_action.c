@@ -210,7 +210,7 @@ void fun_remit(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	do_pemit_list(player, fargs[0], fargs[1], 1, NULL);
 }
 
-/** @brief message(<recipients>, <usual message>, [<object>/]<attribute>[, <arg0>[, ... , <arg9>[, <switches>]]]): \@message */
+/** @brief message(\<recipients>, \<usual message>, [\<object>/]\<attribute>[, \<arg0>[, ... , \<arg9>[, \<switches>]]]): \@message */
 void fun_message(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	int key = 0;
@@ -885,7 +885,7 @@ void fun_ps(char *buff, char **bufc, dbref player, dbref caller, dbref cause, ch
 }
 
 /**
- * @brief lpids([<object>[, <types>]]): the commands that wait, of the objects that have the same owner
+ * @brief lpids([\<object>[, \<types>]]): the commands that wait, of the objects that have the same owner
  *
  * The types: wait, semaphore, and independent for this object only.
  */
@@ -962,7 +962,7 @@ void fun_lpids(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	}
 }
 
-/** @brief pidinfo(<PID>[, <fields>[, <output delimiter>]]): one command of the queue. The fields are those of PennMUSH */
+/** @brief pidinfo(\<PID>[, \<fields>[, \<output delimiter>]]): one command of the queue. The fields are those of PennMUSH */
 void fun_pidinfo(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char all[] = "queue executor time object attribute command", *fields = NULL, *start = *bufc;

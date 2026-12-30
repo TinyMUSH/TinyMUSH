@@ -713,7 +713,7 @@ static bool read_delims(char *buff, char **bufc, dbref player, dbref caller, dbr
 		   delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, (nfargs > first) ? first + 1 : first, fields, flags);
 }
 
-/** @brief sql(<query>[, <delim>][, <field delim>]) */
+/** @brief sql(\<query>[, \<delim>][, \<field delim>]) */
 static void fun_sql(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	Delim row_delim, field_delim;
@@ -867,7 +867,7 @@ static bool find_attribute(dbref player, dbref thing, const char *name, int *num
  * @brief Find the attribute for the result, with the rights of \@set, and the semaphore, with those of \@notify
  *
  * @param player    Who does it
- * @param name      `\<object>/\<attribute>`
+ * @param name      `<object>/<attribute>`
  * @param semaphore Semaphore, or nothing
  * @param request   Request
  */
@@ -917,7 +917,7 @@ static bool find_semaphore(dbref player, char *name, char *semaphore, SQL_REQUES
 }
 
 /**
- * @brief \@sql <query>, \@sql/trigger <object>/<attribute>=<query>, or \@sql/semaphore <object>/<attribute>,<semaphore>=<query>
+ * @brief \@sql \<query>, \@sql/trigger \<object>/\<attribute>=\<query>, or \@sql/semaphore \<object>/\<attribute>,\<semaphore>=\<query>
  */
 static void do_sql(dbref player, dbref cause __attribute__((unused)), int key, char *query)
 {
@@ -968,7 +968,7 @@ static void do_sql(dbref player, dbref cause __attribute__((unused)), int key, c
 	}
 }
 
-/** @brief sqltrigger(<object>/<attribute>, <query>[, <delim>][, <field delim>]) */
+/** @brief sqltrigger(\<object>/\<attribute>, \<query>[, \<delim>][, \<field delim>]) */
 static void fun_sqltrigger(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	SQL_REQUEST request = {0};
@@ -989,7 +989,7 @@ static void fun_sqltrigger(char *buff, char **bufc, dbref player, dbref caller, 
 	add_request(player, &request, fargs[1]);
 }
 
-/** @brief sqlsemaphore(<object>/<attribute>, <query>, <semaphore>[, <delim>][, <field delim>]) */
+/** @brief sqlsemaphore(\<object>/\<attribute>, \<query>, \<semaphore>[, \<delim>][, \<field delim>]) */
 static void fun_sqlsemaphore(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	SQL_REQUEST request = {0};
@@ -1010,7 +1010,7 @@ static void fun_sqlsemaphore(char *buff, char **bufc, dbref player, dbref caller
 	add_request(player, &request, fargs[1]);
 }
 
-/** @brief sqlescape(<text>): the text can go between two ' of a query */
+/** @brief sqlescape(\<text>): the text can go between two ' of a query */
 static void fun_sqlescape(char *buff, char **bufc, dbref player __attribute__((unused)), dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
 	/* Cut in the middle of two ', the text would end the one of the query */

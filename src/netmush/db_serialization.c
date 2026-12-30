@@ -214,7 +214,7 @@ int obj_siz(UDB_OBJECT *o)
 }
 
 /**
- * @brief Routines to manipulate attributes within the object structure
+ * @brief Place of an attribute in an object in memory, or -1
  *
  * @param anam            Attribute
  * @param obj             Object

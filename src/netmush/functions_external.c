@@ -286,7 +286,7 @@ void fun_terminfo(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	}
 }
 
-/** @brief oob(<players>, <name>[, <JSON text>]): send data to the clients of players (GMCP). Returns how many get it */
+/** @brief oob(\<players>, \<name>[, \<JSON text>]): send data to the clients of players (GMCP). Returns how many get it */
 void fun_oob(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *json = NULL, *data = NULL, *next = NULL;

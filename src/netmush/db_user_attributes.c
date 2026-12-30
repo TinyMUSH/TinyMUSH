@@ -241,7 +241,7 @@ static void fixcase(char *name)
 }
 
 /**
- * @brief Some goop for efficiently storing strings we expect to keep forever
+ * @brief Keep a text until the server stops, without the cost of a block for each one
  *
  * There is no freeing mechanism.
  */

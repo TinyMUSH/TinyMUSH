@@ -366,7 +366,7 @@ int call_cron(dbref player, dbref thing, int attrib, char *timestr)
  * @param player  Who types it
  * @param cause   Object that started everything
  * @param key     Not used
- * @param objstr  `\<object>/\<attribute>`
+ * @param objstr  `<object>/<attribute>`
  * @param timestr When
  */
 void do_cron(dbref player, dbref cause, int key, char *objstr, char *timestr)
@@ -457,7 +457,7 @@ int cron_clr(dbref thing, int attr)
  * @param player Who types it
  * @param cause  Object that started everything
  * @param key    Not used
- * @param objstr `\<object>` or `\<object>/\<attribute>`
+ * @param objstr `<object>` or `<object>/<attribute>`
  */
 void do_crondel(dbref player, dbref cause, int key, char *objstr)
 {

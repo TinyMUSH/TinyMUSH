@@ -117,7 +117,7 @@ static bool mundane_char(unsigned char ch)
 }
 
 /**
- * @brief Start or stop the replacement of $0 to $9 and $<name>, for reswitch()
+ * @brief Start or stop the replacement of $0 to $9 and $\<name>, for reswitch()
  *
  * The table changes, so that the test of each character costs nothing more.
  *

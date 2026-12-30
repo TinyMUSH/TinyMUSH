@@ -351,7 +351,7 @@ void handle_firstof(char *buff, char **bufc, dbref player, dbref caller, dbref c
 }
 
 /**
- * @brief cond(<condition>, <result>[, ...][, <default>]): the result of the first condition that is true
+ * @brief cond(\<condition>, \<result>[, ...][, \<default>]): the result of the first condition that is true
  *
  * condall() gives all of them. ncond() and ncondall() want conditions that are false. From PennMUSH.
  */

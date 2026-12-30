@@ -298,7 +298,7 @@ void do_scan(dbref player, dbref cause __attribute__((unused)), int key, char *t
 	}
 }
 
-/** @brief scan([<looker>,] <command>[, <places>]): the attributes that would answer to a command */
+/** @brief scan([\<looker>,] \<command>[, \<places>]): the attributes that would answer to a command */
 void fun_scan(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	static const struct

@@ -1009,7 +1009,7 @@ typedef struct confdata
     int cache_width;           /*!< Number of cache cells */
     int paylimit;              /*!< getting money gets hard over this much */
     int digcost;               /*!< cost of \@dig command */
-    int linkcost;              /*!< cost of @link command */
+    int linkcost;              /*!< cost of \@link command */
     int opencost;              /*!< cost of \@open command */
     int robotcost;             /*!< cost of \@robot command */
     int createmin;             /*!< default (and minimum) cost of \@create cmd */
@@ -1197,7 +1197,7 @@ typedef struct confdata
     int safer_passwords;       /*!< enforce reasonably good password choices? */
     int space_compress;        /*!< Convert multiple spaces into one space */
     int instant_recycle;       /*!< Do destroy_ok objects get insta-nuke? */
-    int dark_actions;          /*!< Trigger @a-actions even when dark? */
+    int dark_actions;          /*!< Trigger \@a-actions even when dark? */
     int no_ambiguous_match;    /*!< match_result() -> last_match_result() */
     int exit_calls_move;       /*!< Matching an exit in the main command parser invokes the 'move' command. */
     int move_match_more;       /*!< Exit matches in 'move' parse like the main command parser (local, global, zone; pick random on ambiguous). */

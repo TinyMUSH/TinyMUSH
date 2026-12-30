@@ -29,7 +29,7 @@
  * @param cause   Object that started everything
  * @param key     ADDCMD_*
  * @param name    Name of the command
- * @param command `\<object>/\<attribute>`
+ * @param command `<object>/<attribute>`
  */
 void do_addcommand(dbref player, dbref cause, int key, char *name, char *command)
 {
@@ -260,7 +260,7 @@ void do_listcommands(dbref player, dbref cause, int key, char *name)
  * @param cause   Object that started everything
  * @param key     Not used
  * @param name    Name of the command
- * @param command `\<object>/\<attribute>`, or nothing for all
+ * @param command `<object>/<attribute>`, or nothing for all
  */
 void do_delcommand(dbref player, dbref cause, int key, char *name, char *command)
 {

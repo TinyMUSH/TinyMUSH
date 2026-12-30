@@ -708,7 +708,7 @@ static void show_help_page(dbref player, const struct help_entry *entry, HASHTAB
 }
 
 /**
- * @brief Complete the page "Modules" with the page "Module <name>" of each module that is loaded
+ * @brief Complete the page "Modules" with the page "Module \<name>" of each module that is loaded
  *
  * This is for the help files where the modules have such a page. The other modules are only named.
  *

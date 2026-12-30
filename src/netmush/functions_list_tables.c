@@ -570,7 +570,7 @@ static void perform_tables(dbref player, char *list, int n_cols, int col_widths[
 		}
 
 		tables_helper(savep, &ansi_state, n_cols, col_widths, lead_str, trail_str, list_sep, field_sep, pad_char, buff, bufc, just);
-		savep = p + ((p[1] == '\n') ? 2 : 1); /*!< must skip '\n' too */
+		savep = p + ((p[1] == '\n') ? 2 : 1); /*!< must skip '\\n' too */
 		p = strchr(savep, '\r');
 	}
 

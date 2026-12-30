@@ -315,7 +315,7 @@ static int walk_count(dbref owner)
 }
 
 /**
- * @brief \@walk <object>=<room> and \@patrol <object>=<room> <room>...
+ * @brief \@walk \<object>=\<room> and \@patrol \<object>=\<room> \<room>...
  *
  * @param player Who does it
  * @param cause  Object that started everything

@@ -1102,8 +1102,8 @@ static void ucall_run(char *buff, char **bufc, dbref obj, dbref player, dbref ca
 /**
  * @brief ucall() and sandbox(): call an attribute with a choice of registers
  *
- * ucall(<pass>, <restore>, <what>[, <args>])
- * sandbox(<object>, <limits>, <pass>, <restore>, <what>[, <args>])
+ * ucall(\<pass>, \<restore>, \<what>[, \<args>])
+ * sandbox(\<object>, \<limits>, \<pass>, \<restore>, \<what>[, \<args>])
  */
 void handle_ucall(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {

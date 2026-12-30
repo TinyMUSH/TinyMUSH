@@ -1147,7 +1147,7 @@ static void show_message(dbref player, const BBS_GROUP *group, int position)
  * @param player Who types it
  * @param cause  Object that started everything
  * @param key    Not used
- * @param arg    `\<group>/\<messages>`, `\<group>` or nothing
+ * @param arg    `<group>/<messages>`, `<group>` or nothing
  */
 static void do_bbread(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
@@ -1341,7 +1341,7 @@ static void do_bblist(dbref player, dbref cause __attribute__((unused)), int key
  * @param player Who types it
  * @param cause  Object that started everything
  * @param key    Not used
- * @param arg    `\<group>/\<author>`
+ * @param arg    `<group>/<author>`
  */
 static void do_bbsearch(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
@@ -1645,7 +1645,7 @@ static void tell_message(dbref player, const BBS_GROUP *group)
  * @param player Who types it
  * @param cause  Object that started everything
  * @param key    Not used
- * @param arg    `\<group>/\<title>`, or nothing to end a message
+ * @param arg    `<group>/<title>`, or nothing to end a message
  * @param text   Text, or nothing to start a message
  */
 static void do_bbpost(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *text)
@@ -1851,8 +1851,8 @@ static bool replace_text(dbref player, char **target, char *from, char *to, bool
  * @param player Who types it
  * @param cause  Object that started everything
  * @param key    Not used
- * @param arg    `\<group>/\<message>`, or nothing
- * @param change `\<old>/\<new>`
+ * @param arg    `<group>/<message>`, or nothing
+ * @param change `<old>/<new>`
  */
 static void do_bbedit(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *change)
 {
@@ -1918,7 +1918,7 @@ static void do_bbedit(dbref player, dbref cause __attribute__((unused)), int key
  * @param player Who types it
  * @param cause  Object that started everything
  * @param key    Not used
- * @param arg    `\<group>/\<messages>`
+ * @param arg    `<group>/<messages>`
  */
 static void do_bbremove(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
@@ -1976,7 +1976,7 @@ static void do_bbremove(dbref player, dbref cause __attribute__((unused)), int k
  * @param player Who types it
  * @param cause  Object that started everything
  * @param key    Not used
- * @param arg    `\<group>/\<message> to \<group>`
+ * @param arg    `<group>/<message> to <group>`
  */
 static void do_bbmove(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
@@ -2062,7 +2062,7 @@ static void do_bbmove(dbref player, dbref cause __attribute__((unused)), int key
  * @param player Who types it
  * @param cause  Object that started everything
  * @param key    Not used
- * @param arg    `\<group>/\<messages>`
+ * @param arg    `<group>/<messages>`
  * @param value  Days
  */
 static void do_bbtimeout(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
@@ -2256,7 +2256,7 @@ static char *lock_text(dbref player, const BBS_LOCK *lock)
 }
 
 /**
- * @brief Change a lock: flag/<flag>, <attribute>/<value>, any lock of \@lock, or nothing to remove it
+ * @brief Change a lock: flag/\<flag>, \<attribute>/\<value>, any lock of \@lock, or nothing to remove it
  *
  * @param player Who does it
  * @param arg    Group
@@ -2365,7 +2365,7 @@ static void show_config(dbref player, const BBS_GROUP *group)
  * @param player Who types it
  * @param cause  Object that started everything
  * @param key    Not used
- * @param arg    `\<group>/\<setting>`, a group or a setting
+ * @param arg    `<group>/<setting>`, a group or a setting
  * @param value  New value
  */
 static void do_bbconfig(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
@@ -2546,7 +2546,7 @@ static void add_number(long number, bool *first, char *buff, char **bufc)
     XSAFELTOS(buff, bufc, number, LBUF_SIZE);
 }
 
-/** @brief bbgroups([<player>]): numbers of the groups that a player can read */
+/** @brief bbgroups([\<player>]): numbers of the groups that a player can read */
 static void fun_bbgroups(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     BBS_FUNCTION;
@@ -2568,7 +2568,7 @@ static void fun_bbgroups(char *buff, char **bufc, dbref player, dbref caller __a
     }
 }
 
-/** @brief bbgroup(<group>, <what>[, <player>]): something about a group */
+/** @brief bbgroup(\<group>, \<what>[, \<player>]): something about a group */
 static void fun_bbgroup(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     BBS_FUNCTION;
@@ -2640,7 +2640,7 @@ static void fun_bbgroup(char *buff, char **bufc, dbref player, dbref caller __at
     XSAFELTOS(buff, bufc, number, LBUF_SIZE);
 }
 
-/** @brief bbmessages(<group>[, <all|unread>[, <player>]]): numbers of the messages of a group */
+/** @brief bbmessages(\<group>[, \<all|unread>[, \<player>]]): numbers of the messages of a group */
 static void fun_bbmessages(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     BBS_FUNCTION;
@@ -2680,7 +2680,7 @@ static void fun_bbmessages(char *buff, char **bufc, dbref player, dbref caller _
     }
 }
 
-/** @brief bbmessage(<group>/<number>, <what>[, <player>]): something about a message. It stays unread */
+/** @brief bbmessage(\<group>/\<number>, \<what>[, \<player>]): something about a message. It stays unread */
 static void fun_bbmessage(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     BBS_FUNCTION;
@@ -2753,7 +2753,7 @@ static void fun_bbmessage(char *buff, char **bufc, dbref player, dbref caller __
     }
 }
 
-/** @brief bbpost(<group>/<title>, <text>[, <player>]): post a message, and return its number */
+/** @brief bbpost(\<group>/\<title>, \<text>[, \<player>]): post a message, and return its number */
 static void fun_bbpost(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     if (command_running)

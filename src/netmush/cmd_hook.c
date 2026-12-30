@@ -206,7 +206,7 @@ static void set_replacing_hook(dbref player, int key, CMDENT *cmdp, char *target
  * @param cause   Object that started everything
  * @param key     HOOK_*
  * @param cmdname Command
- * @param target  `\<object>/\<attribute>`
+ * @param target  `<object>/<attribute>`
  */
 void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
 {

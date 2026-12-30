@@ -366,7 +366,7 @@ static bool is_numbered_color(const char *name)
 	return !strncmp(name, "color", 5) && isdigit((unsigned char)name[5]);
 }
 
-/** @brief colors(): the names of the colors. colors(<pattern>): some of them. colors(<codes>, <format>): a color in another form */
+/** @brief colors(): the names of the colors. colors(\<pattern>): some of them. colors(\<codes>, \<format>): a color in another form */
 void fun_colors(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	static const char *const formats[][2] = {{"hex", "x"}, {"rgb", "r"}, {"xterm256", "d"}, {"xterm256x", "h"}, {"16color", "c"}, {"name", "name"}};

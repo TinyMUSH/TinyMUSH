@@ -112,7 +112,7 @@ static dbref _create_parse_linkable_room(dbref player, char *room_name)
  *
  * @note Thread-safe: No (modifies location's exit list, charges pennies, calls create_obj)
  * @note Notifies player quietly on success ("Opened.") and on error conditions
- * @note Creates exit even if linking fails; player can link later with @link command
+ * @note Creates exit even if linking fails; player can link later with \@link command
  * @attention Validates permissions but does not check SAFE flag (not SAFE-protected)
  * @attention linkcost charged if linking succeeds, but not if exit creation fails
  *
@@ -355,7 +355,7 @@ static void _create_link_exit(dbref player, dbref exit, dbref dest)
 }
 
 /**
- * @brief Command handler for @link: set exit destinations, player/thing homes, or room droptos.
+ * @brief Command handler for \@link: set exit destinations, player/thing homes, or room droptos.
  *
  * Unified command dispatcher that handles linking for three different object types with
  * distinct behaviors. Resolves target object, validates permissions, and applies appropriate
@@ -389,7 +389,7 @@ static void _create_link_exit(dbref player, dbref exit, dbref dest)
  * - TYPE_GARBAGE objects rejected with NOPERM_MESSAGE
  * - Unknown types logged with BUG level
  *
- * @param player    DBref of player issuing @link command (must control target object)
+ * @param player    DBref of player issuing \@link command (must control target object)
  * @param cause     DBref of cause (usually equals player; used in logging/triggers)
  * @param key       Command switches (not used in current implementation)
  * @param what      Target object specification (name, alias, DBref to link/unlink)

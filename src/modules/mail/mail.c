@@ -4014,7 +4014,7 @@ static char *make_numlist(dbref player, char *arg)
  * @brief The command \@mail/quick: send a message at once
  *
  * @param player Who types it
- * @param arg1   `\<recipients>/\<subject>`
+ * @param arg1   `<recipients>/<subject>`
  * @param arg2   Text
  */
 void do_mail_quick(dbref player, char *arg1, char *arg2)
@@ -5032,7 +5032,7 @@ static void safe_recipients(const char *list, char *buff, char **bufc)
     }
 }
 
-/** @brief mailcount([<player>]): number of messages in the current folder */
+/** @brief mailcount([\<player>]): number of messages in the current folder */
 static void fun_mailcount(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     dbref owner = NOTHING;
@@ -5051,7 +5051,7 @@ static void fun_mailcount(char *buff, char **bufc, dbref player, dbref caller __
     XSAFELTOS(buff, bufc, read + unread, LBUF_SIZE);
 }
 
-/** @brief maillist([<player>][, <offset>[, <limit>]]): numbers of the messages of the current folder */
+/** @brief maillist([\<player>][, \<offset>[, \<limit>]]): numbers of the messages of the current folder */
 static void fun_maillist(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     dbref owner = NOTHING;
@@ -5088,7 +5088,7 @@ static void fun_maillist(char *buff, char **bufc, dbref player, dbref caller __a
     }
 }
 
-/** @brief mailinfo(<number>, <field>[, <player>]): one information about a message */
+/** @brief mailinfo(\<number>, \<field>[, \<player>]): one information about a message */
 static void fun_mailinfo(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 3, buff, bufc))
@@ -5161,7 +5161,7 @@ static void fun_mailinfo(char *buff, char **bufc, dbref player, dbref caller __a
     }
 }
 
-/** @brief mailsubj([<player>, ]<number>): subject of a message */
+/** @brief mailsubj([\<player>, ]\<number>): subject of a message */
 static void fun_mailsubj(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     dbref owner = NOTHING;
@@ -5175,7 +5175,7 @@ static void fun_mailsubj(char *buff, char **bufc, dbref player, dbref caller __a
     }
 }
 
-/** @brief mailsend(<players>, <subject>, <text>): send a message, and return the number of players who received it */
+/** @brief mailsend(\<players>, \<subject>, \<text>): send a message, and return the number of players who received it */
 static void fun_mailsend(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     static bool sending = false;

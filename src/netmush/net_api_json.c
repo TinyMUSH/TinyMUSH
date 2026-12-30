@@ -104,7 +104,7 @@ static bool _take(JSON_READER *r, char c)
 }
 
 /**
- * @brief Read the four digits of a \u escape
+ * @brief Read the four digits of a \\u escape
  *
  * @param r    Reader
  * @param code Gets the number
@@ -136,7 +136,7 @@ static bool _read_hex4(JSON_READER *r, unsigned int *code)
     return true;
 }
 
-/** @brief Decode what follows \u. It never becomes longer than the escape. */
+/** @brief Decode what follows \\u. It never becomes longer than the escape. */
 static bool _read_unicode(JSON_READER *r)
 {
     unsigned int code = 0, low = 0;

@@ -909,7 +909,7 @@ static pcre2_code *compile_regexp(dbref player, const char *pattern, uint32_t op
     return re;
 }
 
-/** @brief isregexp(<text>): is it a valid regular expression? */
+/** @brief isregexp(\<text>): is it a valid regular expression? */
 void fun_isregexp(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int error = 0;
@@ -927,7 +927,7 @@ void fun_isregexp(char *buff, char **bufc, dbref player, dbref caller, dbref cau
     pcre2_code_free(re);
 }
 
-/** @brief reglmatch(<list>, <regexp>[, <delim>]): the place of the first word that matches. reglmatchall(): all of them */
+/** @brief reglmatch(\<list>, \<regexp>[, \<delim>]): the place of the first word that matches. reglmatchall(): all of them */
 void perform_reglmatch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     const int flag = Func_Flags(fargs);
@@ -993,9 +993,9 @@ void perform_reglmatch(char *buff, char **bufc, dbref player, dbref caller, dbre
 }
 
 /**
- * @brief reswitch(<text>, <regexp>, <result>[, ...][, <default>]): switch() with regular expressions. From PennMUSH
+ * @brief reswitch(\<text>, \<regexp>, \<result>[, ...][, \<default>]): switch() with regular expressions. From PennMUSH
  *
- * The evaluator replaces $0 to $9 and $<name> in the result, as #$: what they give is not evaluated.
+ * The evaluator replaces $0 to $9 and $\<name> in the result, as #$: what they give is not evaluated.
  */
 void perform_reswitch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
@@ -1064,7 +1064,7 @@ void perform_reswitch(char *buff, char **bufc, dbref player, dbref caller, dbref
 }
 
 /**
- * @brief Replace $0 to $9 and $<name> in the result of reswitch()
+ * @brief Replace $0 to $9 and $\<name> in the result of reswitch()
  *
  * Only in the text of this reswitch(): an attribute that it calls has its own arguments.
  *

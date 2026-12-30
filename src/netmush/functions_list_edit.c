@@ -725,7 +725,7 @@ void fun_pickrand(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 }
 
 /**
- * @brief randextract(<list>[, <count>[, <delim>[, <type>[, <osep>]]]]): some words of a list at random. From PennMUSH
+ * @brief randextract(\<list>[, \<count>[, \<delim>[, \<type>[, \<osep>]]]]): some words of a list at random. From PennMUSH
  *
  * The types: R, each word once. L, words that follow each other. D, the same word can come back.
  */

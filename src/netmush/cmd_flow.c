@@ -181,7 +181,7 @@ void free_retry_args(char *args[], int nargs)
 }
 
 /**
- * @brief \@retry <condition>[=<arg>,...]: the list of actions in progress starts again if the condition is true
+ * @brief \@retry \<condition>[=\<arg>,...]: the list of actions in progress starts again if the condition is true
  *
  * process_cmdline() does it, after this command. The arguments replace all those
  * of the list, as with \@include. They are only evaluated when they are needed.
@@ -263,7 +263,7 @@ void do_eval(dbref player, dbref cause, int key, char *str)
  * @param player Who does it
  * @param cause  Object that started everything
  * @param key    Switches
- * @param object `\<object>/\<attribute>`
+ * @param object `<object>/<attribute>`
  * @param argv   Arguments
  * @param nargs  How many
  * @param cargs  `%0` to `%9`
@@ -338,7 +338,7 @@ void do_include(dbref player, dbref cause, int key, char *object, char *argv[], 
 }
 
 /**
- * @brief Bind occurances of the universal var in ACTION to ARG, then run ACTION
+ * @brief Put a word in the place of each `##` of some commands, then run them
  *
  * Cmds run in low-prio Q after a 1 sec delay for the first one.
  *
@@ -380,10 +380,9 @@ void queue_notify(dbref player, dbref cause, char *cargs[], int ncargs)
 }
 
 /**
- * @brief New \@dolist. i.e.: \@dolist #12 #34 #45 #123 #34644=\@emit [name(##)]
+ * @brief The command \@dolist: run commands for each word of a list, `@dolist #12 #34=@emit [name(##)]`
  *
- * New switches added 12/92, /space (default) delimits list using spaces, and /delimit allows specification of a
- * delimiter.
+ * With /delimit, the first word is the separator of the list. Without it, a space is.
  *
  * @param player  Who does it
  * @param cause   Object that started everything

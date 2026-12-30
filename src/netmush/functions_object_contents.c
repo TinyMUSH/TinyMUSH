@@ -444,7 +444,7 @@ void handle_contents(char *buff, char **bufc, dbref player, dbref caller, dbref 
 	}
 }
 
-/** @brief followers(<object>), following(<object>): who follows this object, and who it follows */
+/** @brief followers(\<object>), following(\<object>): who follows this object, and who it follows */
 void handle_follow(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	const dbref thing = match_thing(player, fargs[0]);

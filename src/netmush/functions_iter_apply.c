@@ -472,7 +472,7 @@ void fun_mix(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 /**
  * @brief A little like a fusion of iter() and mix(), it takes elements of
  *        a list X at a time and passes them into a single function as %0, %1,
- *        etc. step(<attribute>,<list>,<step size>,<delim>,<outdelim>)
+ *        etc. step(\<attribute>,\<list>,\<step size>,\<delim>,\<outdelim>)
  *
  * @param buff Output buffer
  * @param bufc Output buffer tracker

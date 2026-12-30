@@ -36,7 +36,7 @@ validate_math_args(const char *func_name, int nfargs, int min_args, int max_args
 }
 
 /**
- * @brief Returns the square root of <number>.
+ * @brief Returns the square root of \<number>.
  *
  * @param buff Output buffer
  * @param bufc Output buffer tracker

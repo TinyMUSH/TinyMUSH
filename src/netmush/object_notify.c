@@ -160,7 +160,7 @@ static char *add_prefix(dbref object, dbref player, int prefix, const char *msg,
  *
  * @param sender  Who speaks
  * @param sendloc Their place
- * @return `From \<place>,`, to free with XFREE()
+ * @return `From <place>,`, to free with XFREE()
  */
 static char *dflt_from_msg(dbref sender, dbref sendloc)
 {

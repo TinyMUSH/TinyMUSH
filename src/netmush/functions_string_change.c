@@ -390,7 +390,7 @@ void fun_spellnum(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	}
 }
 
-/** @brief ordinal(<integer>): its place in English words, such as twenty-first */
+/** @brief ordinal(\<integer>): its place in English words, such as twenty-first */
 void fun_ordinal(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	static const char *const irregular[][2] = {{"one", "first"}, {"two", "second"}, {"three", "third"}, {"five", "fifth"}, {"eight", "eighth"}, {"nine", "ninth"}, {"twelve", "twelfth"}};

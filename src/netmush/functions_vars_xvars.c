@@ -29,7 +29,7 @@
  * It reads the whole table, which is slow.
  *
  * @param obj  Object
- * @param htab Table, whose keys are `\<number>.\<name>`
+ * @param htab Table, whose keys are `<number>.<name>`
  * @param buff Buffer of the result
  * @param bufc Where to write next in it
  */

@@ -30,7 +30,7 @@ static const char *skip_spaces(const char *text)
 	return text + strspn(text, " \t\r\n");
 }
 
-/** @brief Read the 4 digits of \u, or return -1 */
+/** @brief Read the 4 digits of \\u, or return -1 */
 static int read_code(const char *text)
 {
 	int code = 0;
@@ -378,7 +378,7 @@ static void quote_text(const char *text, char *buff, char **bufc)
 	XFREE(plain);
 }
 
-/** @brief Write each character that is not ASCII as \u: a game in the legacy mode can then have this text. For XFREE() */
+/** @brief Write each character that is not ASCII as \\u: a game in the legacy mode can then have this text. For XFREE() */
 char *json_to_ascii(const char *text)
 {
 	char *result = XMALLOC(strlen(text) * 6 + 1, "result"), *end = result;
@@ -414,7 +414,7 @@ char *json_to_ascii(const char *text)
 	return result;
 }
 
-/** @brief json(<type>[, <value>...]): write a JSON value */
+/** @brief json(\<type>[, \<value>...]): write a JSON value */
 void fun_json(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, MAX_NFARGS, buff, bufc))
@@ -558,7 +558,7 @@ static const char *type_name(const char *value)
 	}
 }
 
-/** @brief json_query(<json>, <what>[, <key>...]): read a JSON value, or one that is inside of it */
+/** @brief json_query(\<json>, \<what>[, \<key>...]): read a JSON value, or one that is inside of it */
 void fun_json_query(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	const char *value = NULL, *what = NULL, *key = NULL, *item = NULL, *end = NULL;
@@ -647,7 +647,7 @@ void fun_json_query(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	}
 }
 
-/** @brief isjson(<text>[, <type>]): tell if a text is valid JSON, and has this type */
+/** @brief isjson(\<text>[, \<type>]): tell if a text is valid JSON, and has this type */
 void fun_isjson(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	static const char *const types[] = {"string", "number", "object", "array", "null", "boolean", "true", "false"};
@@ -1103,7 +1103,7 @@ static void write_patched(const char *text, const char *patch, char *buff, char 
 	XSAFELBCHR('}', buff, bufc);
 }
 
-/** @brief json_mod(<json>, <action>, <path>[, <value>]): change a JSON value */
+/** @brief json_mod(\<json>, \<action>, \<path>[, \<value>]): change a JSON value */
 void fun_json_mod(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	static const struct

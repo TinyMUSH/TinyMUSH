@@ -31,7 +31,7 @@ static CF_Result cf_set(char *cp, char *ap, dbref player);
  *
  * @param player  Who changes the configuration
  * @param confcmd Name of the parameter
- * @param str     `\<command> \<file>`
+ * @param str     `<command> <file>`
  * @param is_raw  Show the text without evaluating it
  */
 CF_Result cf_add_helpfile(dbref player, char *confcmd, char *str, bool is_raw)

@@ -10,7 +10,7 @@
  *            as specified in the COPYING file.
  *
  * Nested function calls inside the evaluator need to preserve the caller's
- * q-register (%q0-%qZ) and named x-register (%q<name>) state so that
+ * q-register (%q0-%qZ) and named x-register (%q\<name>) state so that
  * functions marked FN_PRES or FN_NOREGS do not corrupt the outer context.
  *
  * Public API:

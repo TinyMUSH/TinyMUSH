@@ -111,7 +111,7 @@ static pid_t isrunning(char *pidfile)
 	return 0;
 }
 
-/** @brief CHeck if a file exist */
+/** @brief Tell if a file exists */
 static int fileexist(char *file)
 {
 	int fp;

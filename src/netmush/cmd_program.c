@@ -225,7 +225,7 @@ void do_quitprog(dbref player, dbref cause, int key, char *name)
  * @param cause   Object that started everything
  * @param key     Not used
  * @param name    Player
- * @param command `[\<prompt>:]\<object>/\<attribute>`
+ * @param command `[<prompt>:]<object>/<attribute>`
  */
 void do_prog(dbref player, dbref cause, int key, char *name, char *command)
 {

@@ -1,7 +1,7 @@
 /**
  * @file object_locate.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Where an object is, and objects named in a command: <object>/<attribute>, possessive names, ranges
+ * @brief Where an object is, and objects named in a command: \<object>/\<attribute>, possessive names, ranges
  * @ingroup object
  * @version 4.0
  *
@@ -336,7 +336,7 @@ void parse_range(char **name, dbref *low_bound, dbref *high_bound)
 }
 
 /**
- * @brief Read the object of `\<object>/\<rest>`
+ * @brief Read the object of `<object>/<rest>`
  *
  * @param player Who types it
  * @param thing  Text, cut at the `/`
@@ -420,7 +420,7 @@ static int find_lock(dbref player, char *name)
 }
 
 /**
- * @brief Read `\<object>` or `\<object>/\<lock>`
+ * @brief Read `<object>` or `<object>/<lock>`
  *
  * @param player Who types it
  * @param what   Text

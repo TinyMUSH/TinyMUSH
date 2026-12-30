@@ -288,7 +288,7 @@ static void _examine_owner(dbref player, dbref thing)
  * @brief Find the object to examine. For `object/attribute`, show the attributes.
  *
  * @param player     Who does it
- * @param name       Object, or `\<object>/\<pattern>`
+ * @param name       Object, or `<object>/<pattern>`
  * @param do_parent  Also the attributes of the parents
  * @param is_special 0 usual, 1 for /pretty, 2 for /pairs
  * @return The object, or NOTHING when there is nothing more to do

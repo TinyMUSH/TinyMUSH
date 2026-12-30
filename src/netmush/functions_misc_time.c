@@ -1056,7 +1056,7 @@ void handle_duration(char *buff, char **bufc, dbref player, dbref caller, dbref 
 	}
 }
 
-/** @brief timestring(<seconds>[, <pad>]): a duration in days, hours, minutes and seconds, in columns */
+/** @brief timestring(\<seconds>[, \<pad>]): a duration in days, hours, minutes and seconds, in columns */
 void fun_timestring(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 2, buff, bufc))
@@ -1104,7 +1104,7 @@ void fun_timestring(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	}
 }
 
-/** @brief stringsecs(<duration>): the seconds of a duration such as 1d 2h 5m 10s */
+/** @brief stringsecs(\<duration>): the seconds of a duration such as 1d 2h 5m 10s */
 void fun_stringsecs(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	static const char letters[] = "ywdhms";
@@ -1409,7 +1409,7 @@ static bool modify_time(long long *ms, const char *text)
 }
 
 /**
- * @brief timecalc(<date>[, <modifier>...]) and secscalc(): a date after some changes
+ * @brief timecalc(\<date>[, \<modifier>...]) and secscalc(): a date after some changes
  *
  * PennMUSH gives this work to SQLite. Here it is in a program apart, so these are its rules without it.
  */

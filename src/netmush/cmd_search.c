@@ -249,7 +249,7 @@ static bool _search_type(dbref player, char *name, SEARCH *parm)
  * @brief Get the text of a u-function, `<object>/<attribute>`.
  *
  * @param player Who does it
- * @param name   `\<object>/\<attribute>`
+ * @param name   `<object>/<attribute>`
  * @param parm   Search
  */
 static bool _search_ufunction(dbref player, char *name, SEARCH *parm)

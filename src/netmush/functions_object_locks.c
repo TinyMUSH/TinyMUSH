@@ -186,7 +186,7 @@ void fun_elockstr(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 }
 
 /**
- * @brief testlock(<key>, <object>): would this object pass a lock with this key?
+ * @brief testlock(\<key>, \<object>): would this object pass a lock with this key?
  *
  * The lock is on the object that calls: no need to have another one, unlike elockstr().
  */
@@ -223,7 +223,7 @@ void fun_testlock(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	boolexp_free(key);
 }
 
-/** @brief lockfilter(<key>, <dbrefs>[, <delim>]): the objects of a list that would pass a lock with this key */
+/** @brief lockfilter(\<key>, \<dbrefs>[, \<delim>]): the objects of a list that would pass a lock with this key */
 void fun_lockfilter(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	Delim isep;
@@ -495,13 +495,13 @@ static void convert_key(char *buff, char **bufc, dbref player, const char *key, 
 	XFREE(text);
 }
 
-/** @brief lockencode(<key>): check a key as \@lock does, and write it with dbrefs */
+/** @brief lockencode(\<key>): check a key as \@lock does, and write it with dbrefs */
 void fun_lockencode(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	convert_key(buff, bufc, player, fargs[0], false, unparse_boolexp_quiet);
 }
 
-/** @brief lockdecode(<encoded key>): write a key as lock() does, with the names of the players */
+/** @brief lockdecode(\<encoded key>): write a key as lock() does, with the names of the players */
 void fun_lockdecode(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	convert_key(buff, bufc, player, fargs[0], true, unparse_boolexp_function);

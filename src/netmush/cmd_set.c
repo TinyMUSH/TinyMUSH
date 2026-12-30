@@ -149,8 +149,8 @@ void do_unlink(dbref player, dbref cause, int key, char *name)
  * @param player Who does it
  * @param cause  Object that started everything
  * @param key    Switches
- * @param name   Object, or `\<object>/\<attribute>`
- * @param flag   Flag, with `!` to remove it, or `\<attribute>:\<text>`
+ * @param name   Object, or `<object>/<attribute>`
+ * @param flag   Flag, with `!` to remove it, or `<attribute>:<text>`
  */
 void do_set(dbref player, dbref cause, int key, char *name, char *flag)
 {
@@ -377,7 +377,7 @@ void do_power(dbref player, dbref cause, int key, char *name, char *flag)
  * @param player Who types it
  * @param cause  Object that started everything
  * @param key    TRIG_*
- * @param object `\<object>/\<attribute>`
+ * @param object `<object>/<attribute>`
  * @param argv   Arguments, `%0` to `%9`
  * @param nargs  How many
  */

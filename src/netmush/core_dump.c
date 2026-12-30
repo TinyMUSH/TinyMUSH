@@ -308,7 +308,7 @@ void fork_and_dump(dbref player, dbref cause, int key)
 /**
  * @brief Call a function of all the modules that have it
  *
- * @param xfn Name, without `mod_\<module>_`
+ * @param xfn Name, without `mod_<module>_`
  */
 void call_all_modules_nocache(char *xfn)
 {

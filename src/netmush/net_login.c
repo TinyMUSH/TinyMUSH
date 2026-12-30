@@ -144,9 +144,9 @@ void parse_connect(const char *msg, char *command, char *user, char *pass)
 }
 
 /**
- * @brief Read a line of the login screen, as parse_connect(). After "cn <name>", the line is the password
+ * @brief Read a line of the login screen, as parse_connect(). After "cn \<name>", the line is the password
  *
- * After "create <name>", it is one only if the same was typed before: until then, the command is empty.
+ * After "create \<name>", it is one only if the same was typed before: until then, the command is empty.
  *
  * @param d       Connection
  * @param msg     Line
@@ -180,7 +180,7 @@ void read_login(DESC *d, const char *msg, char *command, char *user, char *pass)
 }
 
 /**
- * @brief Start a login whose password comes in the next line, with "cn <name>" or "cnd <name>"
+ * @brief Start a login whose password comes in the next line, with "cn \<name>" or "cnd \<name>"
  *
  * @param d   Connection
  * @param msg Line typed. A name can have spaces, with or without quotes
@@ -222,7 +222,7 @@ static bool ask_password(DESC *d, const char *msg)
 	return true;
 }
 
-/** @brief Tell if a line of the login screen is "cn <name>" or "cnd <name>" */
+/** @brief Tell if a line of the login screen is "cn \<name>" or "cnd \<name>" */
 static bool is_hidden_login(const char *msg)
 {
 	size_t length = 0;
@@ -237,7 +237,7 @@ static bool is_hidden_login(const char *msg)
 }
 
 /**
- * @brief Start the creation of a character whose password comes in the next two lines, with "create <name>"
+ * @brief Start the creation of a character whose password comes in the next two lines, with "create \<name>"
  *
  * @param d   Connection
  * @param msg Line typed

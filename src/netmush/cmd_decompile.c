@@ -28,7 +28,7 @@
  * @param player Who types it
  * @param cause  Object that started everything
  * @param key    DECOMP_*
- * @param name   Object, or `\<object>/\<pattern>`
+ * @param name   Object, or `<object>/<pattern>`
  * @param qual   Name to use for the object
  */
 void do_decomp(dbref player, dbref cause, int key, char *name, char *qual)

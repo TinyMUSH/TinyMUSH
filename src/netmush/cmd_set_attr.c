@@ -1,7 +1,7 @@
 /**
  * @file cmd_set_attr.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Attributes: setting, copying, editing and wiping them, and parsing <object>/<attribute>
+ * @brief Attributes: setting, copying, editing and wiping them, and parsing \<object>/\<attribute>
  * @ingroup cmd
  * @version 4.0
  *
@@ -110,7 +110,7 @@ void do_setattr(dbref player, dbref cause, int attrnum, char *name, char *attrte
  * @param player  Who types it
  * @param cause   Object that started everything
  * @param key     Not used
- * @param oldpair `\<object>/\<attribute>`
+ * @param oldpair `<object>/<attribute>`
  * @param newpair Where to copy it, in the same form
  * @param nargs   How many
  */
@@ -355,7 +355,7 @@ void do_mvattr(dbref player, dbref cause, int key, char *what, char *args[], int
 }
 
 /**
- * @brief Read `\<object>/\<attribute>`
+ * @brief Read `<object>/<attribute>`
  *
  * @param player     Who types it
  * @param str        Text
@@ -496,7 +496,7 @@ static void find_wild_attrs(dbref player, dbref thing, char *str, int check_excl
 }
 
 /**
- * @brief Read `\<object>/\<pattern>`, and make the list of the attributes that fit
+ * @brief Read `<object>/<pattern>`, and make the list of the attributes that fit
  *
  * @param player        Who types it
  * @param str           Text
@@ -588,7 +588,7 @@ int parse_attrib_wild(dbref player, char *str, dbref *thing, int check_parents, 
  * @param player Who does it
  * @param cause  Object that started everything
  * @param key    Switches
- * @param it     `\<object>/\<pattern>`
+ * @param it     `<object>/<pattern>`
  * @param args   Text to search, and what to put instead
  * @param nargs  How many
  */
@@ -703,7 +703,7 @@ void do_edit(dbref player, dbref cause, int key, char *it, char *args[], int nar
  * @param player Who types it
  * @param cause  Object that started everything
  * @param key    Not used
- * @param it     `\<object>/\<pattern>`
+ * @param it     `<object>/<pattern>`
  */
 void do_wipe(dbref player, dbref cause, int key, char *it)
 {
@@ -768,7 +768,7 @@ void do_wipe(dbref player, dbref cause, int key, char *it)
  * @param player Who does it
  * @param cause  Object that started everything
  * @param key    Switches
- * @param arg1   `&\<attribute> \<object>`
+ * @param arg1   `&<attribute> <object>`
  * @param arg2   Text
  */
 void do_setvattr(dbref player, dbref cause, int key, char *arg1, char *arg2)
