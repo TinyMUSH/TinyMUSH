@@ -120,6 +120,7 @@ Tests:
     modulehelp   the help of a module, only there while the module is loaded
     loginpages   the part of the login screen that is only for one protocol
     backup       @backup: an archive with the database and the configuration
+    queuedetails ps(<PID>): who can read a command of the queue
     regression   all the scripts/regression/*.conf files, through the agent module
 
 A test also fails if the server stops, hangs, or if AddressSanitizer reports an
@@ -8074,6 +8075,35 @@ def test_orphan_zone(new_server, checks):
         checks.check(f"master room, {flag}", b"global" in joe.read_until(b"global"))
         checks.check(f"unknown command, {flag}", "Huh?" in joe.run("+nothing"))
         checks.check(f"command of the zone, {flag}", "Huh?" in joe.run("+zone"))
+
+
+def test_queue_details(new_server, checks):
+    """ps(<PID>): the commands of the objects that the player controls."""
+    server = new_server("main")
+    wizard, joe, ann = players(server, "Joe", "Ann")
+    joe.run("@create Box")
+    joe.run("&GO Box=@wait 500=think from the box")
+    joe.run("@trigger/now Box/GO")
+    joe.run("@wait me=think from Joe")
+    wizard.run("@wait 500=think from the wizard")
+
+    def number(name):
+        """The entry of an object: only the wizard sees them all."""
+        for pid in re.search(r"<([\d ]*)>", wizard.run("think <[ps()]>")).group(1).split():
+            if f"from {name}" in wizard.run(f"think <[ps({pid})]>"):
+                return pid
+
+        raise Failure(f"no command from {name}")
+
+    box, his, wizards = number("the box"), number("Joe"), number("the wizard")
+
+    for name, client, pid, seen in (("his object", joe, box, True), ("himself", joe, his, True), ("another player", ann, box, False), ("another player, a semaphore", ann, his, False),
+                                    ("a wizard", joe, wizards, False), ("the wizard sees all", wizard, his, True), ("no such number", joe, "99999", False)):
+        found = client.run(f"think <[ps({pid})]>")
+        checks.check(name, ("from" in found) if seen else "<>" in found, repr(found))
+
+    wizard.run("@power *Ann=see_queue")
+    checks.check("with the power", "from the wizard" in ann.run(f"think <[ps({wizards})]>"))
 
 
 def test_softcode_tools(new_server, checks):
@@ -16338,6 +16368,7 @@ TESTS = {
     "connlog": test_connection_log,
     "orphanzone": test_orphan_zone,
     "softcodetools": test_softcode_tools,
+    "queuedetails": test_queue_details,
     "plainfunctions": test_plain_functions,
     "coloredfunctions": test_colored_functions,
     "substitutions": test_substitutions,

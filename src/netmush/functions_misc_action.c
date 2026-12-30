@@ -767,7 +767,8 @@ void fun_ps(char *buff, char **bufc, dbref player, dbref caller, dbref cause, ch
 		qpid = (int)strtol(fargs[0], (char **)NULL, 10);
 		qptr = (BQUE *)nhashfind(qpid, &mushstate.qpid_htab);
 
-		if (qptr == NULL)
+		/* The same rights as for the list, and the same answer as for a number that does not exist */
+		if (qptr == NULL || (!See_Queue(player) && !(Good_obj(qptr->player) && Controls(player, qptr->player))))
 		{
 			return;
 		}
