@@ -2,9 +2,10 @@
  * @file core_backup.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Backups of the game, and copies of files
+ * @ingroup core
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -35,8 +36,15 @@
  * Miscellaneous startup/stop routines.
  */
 
-#define CHECKSUMS "SHA256SUMS" /*!< Checksums of the files of a backup */
-
+#define CHECKSUMS "SHA256SUMS"/**
+ * @brief Add a copy of a text to a list that grows as needed
+ *
+ * @param b   List
+ * @param s   Text
+ * @param i   Number of texts, which is changed
+ * @param cap Room of the list, which is changed, or NULL if it is not known
+ * @return The list, which can be at another place
+ */
 static char **add_array_with_cap(char **b, char *s, int *i, int *cap)
 {
 	int capacity = (cap ? *cap : 0);
@@ -76,11 +84,27 @@ static char **add_array_with_cap(char **b, char *s, int *i, int *cap)
 	return (b);
 }
 
+/**
+ * @brief Add a copy of a text to a list
+ *
+ * @param b List
+ * @param s Text
+ * @param i Number of texts, which is changed
+ * @return The list, which can be at another place
+ */
 char **add_array(char **b, char *s, int *i)
 {
 	return add_array_with_cap(b, s, i, NULL);
 }
 
+/**
+ * @brief Copy a file to a directory, under the same name
+ *
+ * @param src  File
+ * @param dst  Directory
+ * @param flag 1 to delete the first file
+ * @return 0 if it worked
+ */
 static int backup_copy(char *src, char *dst, int flag)
 {
 	char *fn, *rp;
@@ -100,6 +124,11 @@ static int backup_copy(char *src, char *dst, int flag)
 	return (i);
 }
 
+/**
+ * @brief Date and time for the name of a file, `20261230-173000`
+ *
+ * @return Text, to free with XFREE()
+ */
 char *mktimestamp(void)
 {
 	struct tm t;
@@ -109,11 +138,19 @@ char *mktimestamp(void)
 	return XASPRINTF("buff", "%04d%02d%02d-%02d%02d%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
 }
 
+/**
+ * @brief The command \@backup
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ */
 void do_backup_mush(dbref player, dbref cause, int key)
 {
 	backup_mush(player, cause, key);
 }
 
+/** @brief Make a backup in another process, so that the game goes on */
 void fork_and_backup(void)
 {
 	pid_t child;
@@ -847,6 +884,14 @@ int backup_mush(dbref player, dbref cause, int key)
 	return done ? 0 : -1;
 }
 
+/**
+ * @brief Copy a file
+ *
+ * @param src  File
+ * @param dst  Its copy
+ * @param flag 1 to delete the first file
+ * @return 0 if it worked
+ */
 int copy_file(char *src, char *dst, int flag)
 {
 	FILE *fsrc, *fdst;

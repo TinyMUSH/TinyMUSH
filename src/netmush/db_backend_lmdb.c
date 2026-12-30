@@ -2,9 +2,10 @@
  * @file db_backend_lmdb.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief LMDB database backend implementation
+ * @ingroup db
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -68,6 +69,11 @@ static size_t lmdb_batch_size = 0;    /* Estimated size of the pages that it cha
  */
 static volatile sig_atomic_t lmdb_busy = 0;
 
+/**
+ * @brief Start an operation. A signal in the middle of one must not start another one
+ *
+ * @return false if one is already running
+ */
 static bool lmdb_enter(void)
 {
     if (lmdb_busy)
@@ -80,6 +86,7 @@ static bool lmdb_enter(void)
     return true;
 }
 
+/** @brief End an operation */
 static void lmdb_leave(void)
 {
     atomic_signal_fence(memory_order_seq_cst);
@@ -92,6 +99,11 @@ static bool lmdb_lost = false;
 static int lmdb_commit(void);
 static int lmdb_commit_batch(void);
 
+/**
+ * @brief Choose if each commit waits for the disk
+ *
+ * @param flag 1 to wait, 0 not to
+ */
 static void lmdb_setsync(int flag)
 {
     int rc;
@@ -119,7 +131,7 @@ static void lmdb_setsync(int flag)
     }
 }
 
-/* Grow the LMDB mapsize to accommodate additional writes */
+/** @brief Grow the LMDB mapsize to accommodate additional writes */
 static int lmdb_grow_mapsize(size_t minimum)
 {
     MDB_envinfo info;
@@ -179,7 +191,7 @@ static int lmdb_grow_mapsize(size_t minimum)
     return 0;
 }
 
-/* Commit the shared transaction, if there is one */
+/** @brief Commit the shared transaction, if there is one */
 static int lmdb_commit_batch(void)
 {
     MDB_txn *txn = lmdb_batch;
@@ -203,6 +215,11 @@ static int lmdb_commit_batch(void)
     return 0;
 }
 
+/**
+ * @brief Commit the shared transaction
+ *
+ * @return 0 if nothing was lost since the last call
+ */
 static int lmdb_commit(void)
 {
     int rc;
@@ -220,15 +237,17 @@ static int lmdb_commit(void)
     return rc;
 }
 
-/* The shared transaction is big enough to commit it before the end of db_commit_interval */
+/** @brief The shared transaction is big enough to commit it before the end of db_commit_interval */
 static bool lmdb_is_full(void)
 {
     return lmdb_batch_size >= LMDB_BATCH_FULL;
 }
 
-/*
- * Get the shared transaction, ready for a write of this size. A transaction that fills the map
- * is lost as a whole, so the map must grow before that. It can only grow between transactions.
+/**
+ * @brief Get the shared transaction, ready for a write of this size
+ *
+ * A transaction that fills the map is lost as a whole, so the map must grow before that. It can only grow between
+ * transactions.
  */
 static MDB_txn *lmdb_write_begin(size_t size)
 {
@@ -263,7 +282,12 @@ static MDB_txn *lmdb_write_begin(size_t size)
     return lmdb_batch;
 }
 
-/* End a write: commit it now if writes are not grouped */
+/**
+ * @brief End a write: commit it now if writes are not grouped
+ *
+ * @param rc   Result of the write
+ * @param what What was written, for the log
+ */
 static int lmdb_write_end(int rc, const char *what)
 {
     if (rc != 0 && rc != MDB_NOTFOUND)
@@ -286,6 +310,11 @@ static int lmdb_write_end(int rc, const char *what)
     return (!mushstate.standalone && mushconf.db_commit_interval <= 0) ? lmdb_commit_batch() : 0;
 }
 
+/**
+ * @brief Nothing: LMDB does it by itself
+ *
+ * @return Always 0
+ */
 static int lmdb_optimize(void)
 {
     /* LMDB doesn't require manual optimization like GDBM */
@@ -329,6 +358,11 @@ static void explain_other_version(const char *tmpdir)
     }
 }
 
+/**
+ * @brief Open the database, or create it
+ *
+ * @return 0 if it worked
+ */
 static int lmdb_init(void)
 {
     char *tmpfile;
@@ -464,6 +498,12 @@ static int lmdb_init(void)
     return (0);
 }
 
+/**
+ * @brief Choose the file, before lmdb_init()
+ *
+ * @param fil File
+ * @return 0 if it worked, 1 if the database is already open
+ */
 static int lmdb_setfile(char *fil)
 {
     char *xp;
@@ -483,6 +523,11 @@ static int lmdb_setfile(char *fil)
     return (0);
 }
 
+/**
+ * @brief Commit what is left, and close the database
+ *
+ * @return false if something could not be written
+ */
 static bool lmdb_close(void)
 {
     log_write(LOG_ALWAYS, "DB", "INFO", "LMDB: closing %s", lmdb_dbfile);
@@ -504,6 +549,13 @@ static bool lmdb_close(void)
     return true;
 }
 
+/**
+ * @brief Read a record
+ *
+ * @param gamekey Key
+ * @param type    DBTYPE_*: each type has its own keys
+ * @return The record, to free with XFREE(), or a NULL pointer
+ */
 static UDB_DATA lmdb_get(UDB_DATA gamekey, unsigned int type)
 {
     UDB_DATA gamedata;
@@ -569,6 +621,14 @@ static UDB_DATA lmdb_get(UDB_DATA gamekey, unsigned int type)
     return gamedata;
 }
 
+/**
+ * @brief Write a record
+ *
+ * @param gamekey  Key
+ * @param gamedata Record
+ * @param type     DBTYPE_*
+ * @return 0 if it worked
+ */
 static int lmdb_put(UDB_DATA gamekey, UDB_DATA gamedata, unsigned int type)
 {
     MDB_txn *txn = NULL;
@@ -611,6 +671,13 @@ static int lmdb_put(UDB_DATA gamekey, UDB_DATA gamedata, unsigned int type)
     return rc;
 }
 
+/**
+ * @brief Delete a record
+ *
+ * @param gamekey Key
+ * @param type    DBTYPE_*
+ * @return 0 if it worked
+ */
 static int lmdb_del(UDB_DATA gamekey, unsigned int type)
 {
     MDB_txn *txn = NULL;
@@ -651,7 +718,7 @@ static int lmdb_del(UDB_DATA gamekey, unsigned int type)
     return rc;
 }
 
-/* In the same transaction as the next writes: if the server stops before they are committed, nothing is lost */
+/** @brief In the same transaction as the next writes: if the server stops before they are committed, nothing is lost */
 static int lmdb_clear(void)
 {
     MDB_txn *txn = NULL;

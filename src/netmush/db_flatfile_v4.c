@@ -2,9 +2,10 @@
  * @file db_flatfile_v4.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Flatfile of TinyMUSH 4: named fields, flags, powers and attributes, with a checksum
+ * @ingroup db
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -102,6 +103,12 @@ static const char *flag_name(const FLAGENT *fp, char *buff)
 	return fp->flagname;
 }
 
+/**
+ * @brief Order of two attributes by name, for qsort()
+ *
+ * @param a Place of an attribute
+ * @param b Place of the other one
+ */
 static int compare_attrs(const void *a, const void *b)
 {
 	return strcasecmp((*(ATTR *const *)a)->name, (*(ATTR *const *)b)->name);
@@ -213,6 +220,13 @@ typedef struct
 	size_t room;
 } WRITER;
 
+/**
+ * @brief Add bytes to the line, and make it bigger if needed
+ *
+ * @param w    File being written
+ * @param text Bytes to add
+ * @param len  How many
+ */
 static void put_bytes(WRITER *w, const char *text, size_t len)
 {
 	if (w->len + len > w->room)
@@ -225,6 +239,12 @@ static void put_bytes(WRITER *w, const char *text, size_t len)
 	w->len += len;
 }
 
+/**
+ * @brief Add a text to the line, as it is
+ *
+ * @param w    Writer
+ * @param text Text
+ */
 static void put_text(WRITER *w, const char *text)
 {
 	put_bytes(w, text, strlen(text));
@@ -232,6 +252,9 @@ static void put_text(WRITER *w, const char *text)
 
 /**
  * @brief Add a short text to the line
+ *
+ * @param w      Writer
+ * @param format As printf()
  */
 static void put_format(WRITER *w, const char *format, ...)
 {
@@ -244,6 +267,12 @@ static void put_format(WRITER *w, const char *format, ...)
 	put_text(w, buff);
 }
 
+/**
+ * @brief Add a text between quotes, with its special characters as `\\n`, `\\e`
+ *
+ * @param w    File being written
+ * @param text Text, or NULL for an empty one
+ */
 static void put_quoted(WRITER *w, const char *text)
 {
 	put_text(w, "\"");
@@ -287,6 +316,7 @@ static void put_quoted(WRITER *w, const char *text)
 	put_text(w, "\"");
 }
 
+/** @brief Write the line, and add it to the checksums */
 static void end_line(WRITER *w)
 {
 	put_text(w, "\n");
@@ -298,6 +328,13 @@ static void end_line(WRITER *w)
 	w->len = 0;
 }
 
+/**
+ * @brief Write a line with a date, in UTC
+ *
+ * @param w     File being written
+ * @param field Name of the field
+ * @param date  Date. If its year does not have 4 digits, the number of seconds is written
+ */
 static void put_date(WRITER *w, const char *field, time_t date)
 {
 	char buff[64];
@@ -317,6 +354,13 @@ static void put_date(WRITER *w, const char *field, time_t date)
 	end_line(w);
 }
 
+/**
+ * @brief Write a line with a number
+ *
+ * @param w      Writer
+ * @param field  Name of the line
+ * @param number Number
+ */
 static void put_number(WRITER *w, const char *field, int number)
 {
 	put_format(w, "%s %d", field, number);
@@ -325,6 +369,9 @@ static void put_number(WRITER *w, const char *field, int number)
 
 /**
  * @brief Write the flags of an attribute, separated by commas
+ *
+ * @param w     Writer
+ * @param flags AF_*
  */
 static void put_attr_flags(WRITER *w, int flags)
 {
@@ -346,7 +393,13 @@ static void put_attr_flags(WRITER *w, int flags)
 	}
 }
 
-/** @brief Write the names of the flags or powers of the modules of an object */
+/**
+ * @brief Write the names of the flags or powers of the modules of an object
+ *
+ * @param w      Writer
+ * @param powers The powers, not the flags
+ * @param i      Object
+ */
 static void put_module_names(WRITER *w, bool powers, dbref i)
 {
 	char name[MBUF_SIZE];
@@ -358,6 +411,12 @@ static void put_module_names(WRITER *w, bool powers, dbref i)
 	}
 }
 
+/**
+ * @brief Write the flags of an object, by name
+ *
+ * @param w File being written
+ * @param i Object
+ */
 static void put_flags(WRITER *w, dbref i)
 {
 	/* The flags of the present time are not kept */
@@ -390,6 +449,12 @@ static void put_flags(WRITER *w, dbref i)
 	end_line(w);
 }
 
+/**
+ * @brief Write the powers of an object, by name
+ *
+ * @param w File being written
+ * @param i Object
+ */
 static void put_powers(WRITER *w, dbref i)
 {
 	int words[2] = {Powers(i), Powers2(i)};
@@ -422,6 +487,9 @@ static void put_powers(WRITER *w, dbref i)
 
 /**
  * @brief Read an owner or flags in the text of an attribute, as atr_encode() writes them
+ *
+ * @param text   Where we are in the text
+ * @param number Gets the number
  */
 static bool read_info(const char **text, int *number)
 {
@@ -441,6 +509,13 @@ static bool read_info(const char **text, int *number)
 	return true;
 }
 
+/**
+ * @brief Write an attribute: its name, owner, flags and text
+ *
+ * @param w      File being written
+ * @param i      Object
+ * @param number Attribute
+ */
 static void put_attribute(WRITER *w, dbref i, int number)
 {
 	const char *name = attr_name(number);
@@ -481,6 +556,12 @@ static void put_attribute(WRITER *w, dbref i, int number)
 	}
 }
 
+/**
+ * @brief Write an object and its attributes
+ *
+ * @param w File being written
+ * @param i Object
+ */
 static void put_object(WRITER *w, dbref i)
 {
 	char *list = NULL;
@@ -618,6 +699,8 @@ typedef struct
 /**
  * @brief Say why a file is refused
  *
+ * @param r      Reader
+ * @param format As printf()
  * @return false
  */
 static bool refuse(const READER *r, const char *format, ...)
@@ -749,6 +832,14 @@ bool flat4_check(FILE *f)
 	return ok;
 }
 
+/**
+ * @brief Read a whole number, without anything else around it
+ *
+ * @param text   Text to read
+ * @param first  Smallest number accepted
+ * @param number Result
+ * @return false if this is not such a number
+ */
 static bool read_number(const char *text, int first, int *number)
 {
 	char *end = NULL;
@@ -766,6 +857,13 @@ static bool read_number(const char *text, int first, int *number)
 	return true;
 }
 
+/**
+ * @brief Read the unknown bits of a word of flags, `0x...`, and add them to the others
+ *
+ * @param text  Text to read
+ * @param value Where the bits are added
+ * @return false if this is not such a number
+ */
 static bool read_hex(const char *text, int *value)
 {
 	unsigned int bits = 0;
@@ -780,6 +878,13 @@ static bool read_hex(const char *text, int *value)
 	return true;
 }
 
+/**
+ * @brief Read a date written by put_date()
+ *
+ * @param text Text to read
+ * @param date Result
+ * @return false if it is not a date
+ */
 static bool read_date(const char *text, time_t *date)
 {
 	struct tm utc = {0};
@@ -879,6 +984,13 @@ static bool read_quoted(char **text, char **after)
 	return true;
 }
 
+/**
+ * @brief Read the flags of an attribute, separated by commas
+ *
+ * @param text  List of names. It is cut into words
+ * @param flags Result
+ * @return false if a name is not known
+ */
 static bool read_attr_flags(char *text, int *flags)
 {
 	char *next = NULL;
@@ -909,6 +1021,10 @@ static bool read_attr_flags(char *text, int *flags)
 
 /**
  * @brief Read bits without a name, such as word2:0x40
+ *
+ * @param text  Word
+ * @param words Bits to complete
+ * @param count How many words of bits
  */
 static bool read_word(const char *text, int *words, int count)
 {
@@ -923,6 +1039,14 @@ static bool read_word(const char *text, int *words, int count)
 	return read_hex(text + 6, &words[word]);
 }
 
+/**
+ * @brief Read the flags of an object
+ *
+ * @param r    File being read
+ * @param text List of names. It is cut into words
+ * @param i    Object
+ * @return false after an error
+ */
 static bool read_flags(READER *r, char *text, dbref i)
 {
 	int words[3] = {0, 0, 0};
@@ -960,6 +1084,14 @@ static bool read_flags(READER *r, char *text, dbref i)
 	return true;
 }
 
+/**
+ * @brief Read the powers of an object
+ *
+ * @param r    File being read
+ * @param text List of names. It is cut into words
+ * @param i    Object
+ * @return false after an error
+ */
 static bool read_powers(READER *r, char *text, dbref i)
 {
 	int words[2] = {0, 0};
@@ -992,6 +1124,10 @@ static bool read_powers(READER *r, char *text, dbref i)
 
 /**
  * @brief Read an attribute of an object, after its &
+ *
+ * @param r    Reader
+ * @param name Name, with its owner and its flags
+ * @param i    Object
  */
 static bool read_attribute(READER *r, char *name, dbref i)
 {
@@ -1117,6 +1253,9 @@ static void clear_object(dbref i)
 
 /**
  * @brief Read an object, until its end
+ *
+ * @param r Reader
+ * @param i Object
  */
 static bool read_object(READER *r, dbref i)
 {
@@ -1281,6 +1420,9 @@ static bool read_object(READER *r, dbref i)
 
 /**
  * @brief Read the definition of an attribute, after its first word
+ *
+ * @param r    Reader
+ * @param text Rest of the line
  */
 static bool read_definition(READER *r, char *text)
 {
@@ -1381,6 +1523,12 @@ static bool read_header(READER *r)
 	return false;
 }
 
+/**
+ * @brief Read the whole file, after its first line
+ *
+ * @param r File being read
+ * @return false if a part of it is wrong: nothing must be kept
+ */
 static bool read_all(READER *r)
 {
 	dbref i = NOTHING, last = NOTHING;

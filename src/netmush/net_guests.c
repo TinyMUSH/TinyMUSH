@@ -2,9 +2,10 @@
  * @file net_guests.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Guest account pool management and multiguest login handling
+ * @ingroup net
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -20,6 +21,12 @@
 
 #include <string.h>
 
+/**
+ * @brief Create a guest
+ *
+ * @param num Number of the guest
+ * @return The player, or NOTHING
+ */
 static dbref create_guest(int num)
 {
     dbref player, aowner;
@@ -195,6 +202,11 @@ static dbref create_guest(int num)
     return player;
 }
 
+/**
+ * @brief Destroy a guest who left
+ *
+ * @param guest Player
+ */
 static void destroy_guest(dbref guest)
 {
     char *s;
@@ -220,6 +232,12 @@ static void destroy_guest(dbref guest)
     destroy_obj(mushconf.guest_nuker, guest);
 }
 
+/**
+ * @brief Find a guest for a new connection, or create one
+ *
+ * @param d Connection
+ * @return Name of the guest, to free with XFREE(), or NULL
+ */
 char *make_guest(DESC *d)
 {
     int i, slot;

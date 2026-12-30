@@ -2,9 +2,10 @@
  * @file cmd_examine.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Debug examine and do_examine commands
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -21,6 +22,12 @@
 #include <ctype.h>
 #include <string.h>
 
+/**
+ * @brief Show the raw data of an object: \@examine/debug
+ *
+ * @param player Who looks
+ * @param thing  Object
+ */
 static void debug_examine(dbref player, dbref thing)
 {
 	dbref aowner;
@@ -111,6 +118,14 @@ static void debug_examine(dbref player, dbref thing)
 	}
 }
 
+/**
+ * @brief Show the attributes of the current list
+ *
+ * @param player     Who looks
+ * @param thing      Object
+ * @param do_parent  Also those of the parents
+ * @param is_special How to show them: 0 usual, 1 as with /pretty, 2 as with /pairs
+ */
 static void exam_wildattrs(dbref player, dbref thing, int do_parent, int is_special)
 {
 	int atr = NOTHING, aflags = 0, alen = 0, got_any = 0;
@@ -204,7 +219,13 @@ static void exam_wildattrs(dbref player, dbref thing, int do_parent, int is_spec
 	}
 }
 
-/** @brief Show an object after a title, such as `Home: Limbo(#0R)`. */
+/**
+ * @brief Show an object after a title, such as `Home: Limbo(#0R)`.
+ *
+ * @param player Who does it
+ * @param title  Title
+ * @param thing  Object
+ */
 static void _examine_object(dbref player, const char *title, dbref thing)
 {
 	char *name = unparse_object(player, thing, 0);
@@ -213,7 +234,13 @@ static void _examine_object(dbref player, const char *title, dbref thing)
 	XFREE(name);
 }
 
-/** @brief Show a title, then the objects of a list. */
+/**
+ * @brief Show a title, then the objects of a list.
+ *
+ * @param player Who does it
+ * @param title  Title
+ * @param first  First object
+ */
 static void _examine_list(dbref player, const char *title, dbref first)
 {
 	notify(player, title);
@@ -260,6 +287,10 @@ static void _examine_owner(dbref player, dbref thing)
 /**
  * @brief Find the object to examine. For `object/attribute`, show the attributes.
  *
+ * @param player     Who does it
+ * @param name       Object, or `<object>/<pattern>`
+ * @param do_parent  Also the attributes of the parents
+ * @param is_special 0 usual, 1 for /pretty, 2 for /pairs
  * @return The object, or NOTHING when there is nothing more to do
  */
 static dbref _examine_find(dbref player, char *name, int do_parent, int is_special)
@@ -308,7 +339,14 @@ static void _examine_header(dbref player, dbref thing)
 	}
 }
 
-/** @brief Show the description of an object, if the player is near enough. */
+/**
+ * @brief Show the description of an object, if the player is near enough.
+ *
+ * @param player     Who does it
+ * @param thing      Object
+ * @param control    The player can examine it
+ * @param is_special 0 usual, 1 for /pretty, 2 for /pairs
+ */
 static void _examine_description(dbref player, dbref thing, int control, int is_special)
 {
 	dbref aowner = NOTHING;
@@ -381,7 +419,13 @@ static void _examine_inherited_locks(dbref player, dbref thing)
 	}
 }
 
-/** @brief Show the dates of an object. */
+/**
+ * @brief Show the dates of an object.
+ *
+ * @param player      Who does it
+ * @param thing       Object
+ * @param access_time Last use, read before this command changed it
+ */
 static void _examine_dates(dbref player, dbref thing, time_t access_time)
 {
 	char date[26], accessed[26];

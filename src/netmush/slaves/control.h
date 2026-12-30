@@ -2,9 +2,10 @@
  * @file control.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Control connection, on the side of the slaves
+ * @ingroup slaves
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *

@@ -2,11 +2,12 @@
  * @file functions_string_encode.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Digests and base64, to exchange texts with other programs
+ * @ingroup functions
  * @version 4.0
  *
  * The names and the results are those of TinyMUX.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -28,6 +29,14 @@
 
 static const char base64_digits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
+/**
+ * @brief Write a digest in hexadecimal, or an error if there is none
+ *
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ * @param result Digest
+ * @param size   Its length, 0 if its type is not known
+ */
 static void write_digest(char *buff, char **bufc, const unsigned char *result, size_t size)
 {
 	if (size == 0)
@@ -150,7 +159,12 @@ void fun_encode64(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	}
 }
 
-/** @brief Tell if the bytes are a text that the game can have: colors, but no other command of a terminal */
+/**
+ * @brief Tell if the bytes are a text that the game can have: colors, but no other command of a terminal
+ *
+ * @param text   Text
+ * @param length Its length
+ */
 static bool is_game_text(const char *text, size_t length)
 {
 	if (strlen(text) != length || (!utf8_is_ascii(text) && (mushconf.charset != CHARSET_UTF8 || !utf8_is_allowed(text))))

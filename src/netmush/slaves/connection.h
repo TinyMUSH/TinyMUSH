@@ -2,9 +2,10 @@
  * @file connection.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Common part of the connection slaves
+ * @ingroup slaves
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -22,7 +23,7 @@
 /** @brief Bytes that wait to be sent */
 typedef struct buffer
 {
-	char *data;
+	char *data; /*!< Bytes */
 	size_t start; /*!< First byte that waits */
 	size_t end;	  /*!< After the last one */
 	size_t room;  /*!< Size of data */
@@ -51,7 +52,7 @@ typedef struct client
 	char address[INET6_ADDRSTRLEN]; /*!< Its address, with opens_later */
 	int port;			   /*!< Its port */
 	bool opening;		   /*!< The game must still get the end of its connection */
-	struct client *next;
+	struct client *next; /*!< Next client, or NULL */
 } CLIENT;
 
 /** @brief A protocol */
@@ -72,7 +73,7 @@ typedef struct protocol
 	void (*closed)(CLIENT *c);										 /*!< Frees what the state holds, not the state */
 } PROTOCOL;
 
-#define CLIENT_READ 16384
+#define CLIENT_READ 16384 /*!< Bytes read at once from a client */
 
 extern const PROTOCOL protocol; /*!< The one of this slave */
 extern bool utf8_mode;			/*!< The texts of the game are in UTF-8 */

@@ -2,9 +2,10 @@
  * @file functions_list.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief List manipulation built-ins: set operations, joins, sorting, and selection
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -677,7 +678,13 @@ void fun_extract(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	}
 }
 
-/** @brief Find a character of this number of bytes in a text, or return NULL */
+/**
+ * @brief Find a character of this number of bytes in a text, or return NULL
+ *
+ * @param text      Text
+ * @param character Character
+ * @param size      Its number of bytes
+ */
 static char *find_character(char *text, const char *character, size_t size)
 {
 	while (*text && !utf8_match(text, character, size))

@@ -2,9 +2,10 @@
  * @file core_signals.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Signal handling for the server loop
+ * @ingroup core
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -448,11 +449,17 @@ static inline void _bsd_signal_log(const char *signame)
 	log_write(LOG_PROBLEMS, "SIG", "CATCH", "Caught signal %s", signame);
 }
 
+/** @brief Choose what each signal does */
 void bsd_signal_enable(void)
 {
 	_bsd_signal_setup();
 }
 
+/**
+ * @brief Write in the log that a signal came
+ *
+ * @param signame Its name
+ */
 void bsd_signal_log(const char *signame)
 {
 	_bsd_signal_log(signame);

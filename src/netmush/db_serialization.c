@@ -3,9 +3,10 @@
  * @file db_serialization.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief UDB object serialization shared by both backends: load/store bundled attributes and walk them efficiently.
+ * @ingroup db
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms of the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -30,8 +31,7 @@
 #include <string.h>
 #include <limits.h>
 
-/* And something to free all the goo on an Obj, as well as the Obj.*/
-
+/** @brief Free an object of the cache, and its attributes */
 static void objfree(UDB_OBJECT *o)
 {
     int i;
@@ -123,8 +123,7 @@ static UDB_OBJECT *unroll_obj(const char *data, int size)
     return o;
 }
 
-/* Rollup an object structure into a single buffer for a write to disk. */
-
+/** @brief Rollup an object structure into a single buffer for a write to disk */
 static char *rollup_obj(UDB_OBJECT *o)
 {
     int i;
@@ -199,8 +198,7 @@ static char *rollup_obj(UDB_OBJECT *o)
     return data;
 }
 
-/* Return the size, on disk, the thing is going to take up.*/
-
+/** @brief Return the size, on disk, the thing is going to take up */
 int obj_siz(UDB_OBJECT *o)
 {
     int i;
@@ -215,8 +213,13 @@ int obj_siz(UDB_OBJECT *o)
     return (siz);
 }
 
-/* Routines to manipulate attributes within the object structure */
-
+/**
+ * @brief Place of an attribute in an object in memory, or -1
+ *
+ * @param anam            Attribute
+ * @param obj             Object
+ * @param insertion_point Gets the place where it should be, or NULL
+ */
 static int find_attrib_slot(int anam, UDB_OBJECT *obj, int *insertion_point)
 {
     if (!obj || obj->at_count <= 0 || !obj->atrs)
@@ -259,6 +262,13 @@ static int find_attrib_slot(int anam, UDB_OBJECT *obj, int *insertion_point)
     return -1;
 }
 
+/**
+ * @brief Text of an attribute of an object in memory
+ *
+ * @param anam Attribute
+ * @param obj  Object
+ * @return Text of the object, not to free, or NULL
+ */
 static char *obj_get_attrib(int anam, UDB_OBJECT *obj)
 {
     if (!obj->atrs || obj->at_count <= 0)
@@ -270,6 +280,13 @@ static char *obj_get_attrib(int anam, UDB_OBJECT *obj)
     return (idx >= 0) ? (char *)obj->atrs[idx].data : NULL;
 }
 
+/**
+ * @brief Change an attribute of an object in memory
+ *
+ * @param anam  Attribute
+ * @param obj   Object
+ * @param value Text, which now belongs to the object
+ */
 static void obj_set_attrib(int anam, UDB_OBJECT *obj, char *value)
 {
     int insert_at = 0;
@@ -315,6 +332,12 @@ static void obj_set_attrib(int anam, UDB_OBJECT *obj, char *value)
     obj->atrs = a;
 }
 
+/**
+ * @brief Remove an attribute of an object in memory
+ *
+ * @param anam Attribute
+ * @param obj  Object
+ */
 static void obj_del_attrib(int anam, UDB_OBJECT *obj)
 {
     if (!obj->at_count || !obj->atrs)
@@ -355,8 +378,7 @@ static void obj_del_attrib(int anam, UDB_OBJECT *obj)
  * the object which is being read or written to changes, we have to
  * dump the current object, and bring in the new one. */
 
-/* read_obj: read the attributes of an object, which can have none */
-
+/** @brief Read the attributes of an object, which can have none */
 static UDB_OBJECT *read_obj(unsigned int obj)
 {
     UDB_DATA key, data;
@@ -389,8 +411,7 @@ static UDB_OBJECT *read_obj(unsigned int obj)
     return object;
 }
 
-/* get_free_objpipe: return an object pipeline */
-
+/** @brief Return an object pipeline */
 static UDB_OBJECT *get_free_objpipe(unsigned int obj)
 {
     UDB_DATA key, data;
@@ -454,6 +475,13 @@ static UDB_OBJECT *get_free_objpipe(unsigned int obj)
     return mushstate.objpipes[j];
 }
 
+/**
+ * @brief Read an attribute
+ *
+ * @param anum Attribute
+ * @param obj  Object
+ * @return Copy of the text, to free with XFREE(), or NULL
+ */
 char *pipe_get_attrib(int anum, unsigned int obj)
 {
     UDB_OBJECT *object;
@@ -472,6 +500,13 @@ char *pipe_get_attrib(int anum, unsigned int obj)
     }
 }
 
+/**
+ * @brief Write an attribute. It goes to the database later
+ *
+ * @param anum  Attribute
+ * @param obj   Object
+ * @param value Text. It is copied
+ */
 void pipe_set_attrib(int anum, unsigned int obj, char *value)
 {
     UDB_OBJECT *object;
@@ -486,6 +521,12 @@ void pipe_set_attrib(int anum, unsigned int obj, char *value)
     return;
 }
 
+/**
+ * @brief Delete an attribute. It goes to the database later
+ *
+ * @param anum Attribute
+ * @param obj  Object
+ */
 void pipe_del_attrib(int anum, unsigned int obj)
 {
     UDB_OBJECT *object;
@@ -498,6 +539,7 @@ void pipe_del_attrib(int anum, unsigned int obj)
     return;
 }
 
+/** @brief Write to the database the objects of the cache that changed */
 void attrib_sync(void)
 {
     UDB_DATA key, data;
@@ -521,7 +563,7 @@ void attrib_sync(void)
     }
 }
 
-/* The last writes were lost: write again the objects that are still in memory */
+/** @brief The last writes were lost: write again the objects that are still in memory */
 void attrib_set_dirty(void)
 {
     for (int i = 0; i < NUM_OBJPIPES; i++)

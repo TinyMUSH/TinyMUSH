@@ -2,9 +2,10 @@
  * @file db_values.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Object numbers in a text, and values in the flatfiles
+ * @ingroup db
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -210,11 +211,23 @@ void putstring(FILE *f, const char *s)
     fprintf(f, "\"\n");
 }
 
+/**
+ * @brief Write a number on a line of a flatfile
+ *
+ * @param f File
+ * @param d Number
+ */
 void putref(FILE *f, int d)
 {
     fprintf(f, "%d\n", d);
 }
 
+/**
+ * @brief Write a long number on a line of a flatfile
+ *
+ * @param f File
+ * @param l Number
+ */
 void putlong(FILE *f, long l)
 {
     fprintf(f, "%ld\n", l);

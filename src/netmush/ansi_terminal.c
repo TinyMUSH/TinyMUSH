@@ -2,9 +2,10 @@
  * @file ansi_terminal.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief ANSI sequences for the terminal of each player
+ * @ingroup ansi
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  */
@@ -213,7 +214,12 @@ ColorStatus to_ansi_escape_sequence(char *buffer, size_t buffer_size, size_t *of
     return state;
 }
 
-/** @brief Write the code that starts a link in a text of the game, or ends it with 0. The text needs LINK_CODE_SIZE bytes */
+/**
+ * @brief Write the code that starts a link in a text of the game, or ends it with 0. The text needs LINK_CODE_SIZE bytes
+ *
+ * @param code Buffer of the code
+ * @param link Number of the link, or 0
+ */
 void link_code(char *code, uint64_t link)
 {
     if (link)
@@ -234,6 +240,11 @@ void link_code(char *code, uint64_t link)
  * reset (ESC[0m) before applying the target state to keep the transition safe.
  *
  * Caller must free the returned buffer with XFREE().
+ *
+ * @param from          Color before
+ * @param to            Color after
+ * @param type          Colors that the client can show
+ * @param no_default_bg Do not use the codes of the default background
  */
 char *ansi_transition_colorstate(const ColorState from, const ColorState to, ColorType type, bool no_default_bg)
 {
@@ -353,11 +364,15 @@ void xsafe_ansi_normal(char *buff, char **bufc)
     }
 }
 
-/*
- * The following functions were moved from string_ansi.c to consolidate ANSI
- * helpers in a single translation unit.
+/**
+ * @brief Write the sequence that gives a color
+ *
+ * @param attr     Color
+ * @param ansi     Can the client show colors?
+ * @param xterm    Can it show 256 colors?
+ * @param write_fn Function that gets the sequence
+ * @param ctx      Argument for this function
  */
-
 static void convert_color_to_sequence(const ColorState *attr, bool ansi, bool xterm,
                                       void (*write_fn)(const char *data, size_t len, void *ctx),
                                       void *ctx)
@@ -455,6 +470,15 @@ typedef struct LevelAnsiStreamContext
     void *flush_ctx;
 } LevelAnsiStreamContext;
 
+/**
+ * @brief Send a buffer when it is almost full
+ *
+ * @param p_ptr           Where to write next in the buffer
+ * @param buf             Buffer
+ * @param flush_threshold Send it from this size
+ * @param flush_fn        Function that gets the text
+ * @param ctx             Argument for this function
+ */
 static inline void flush_if_needed(char **p_ptr, char *buf, size_t flush_threshold,
                                    void (*flush_fn)(const char *data, size_t len, void *ctx),
                                    void *ctx)
@@ -468,6 +492,13 @@ static inline void flush_if_needed(char **p_ptr, char *buf, size_t flush_thresho
     }
 }
 
+/**
+ * @brief Add bytes to the buffer of level_ansi_stream()
+ *
+ * @param data Bytes
+ * @param len  How many
+ * @param ctx  LevelAnsiStreamContext
+ */
 static void level_ansi_stream_write(const char *data, size_t len, void *ctx)
 {
     LevelAnsiStreamContext *context = (LevelAnsiStreamContext *)ctx;
@@ -498,6 +529,16 @@ static const char *color_code_end(const char *s)
     return (*s == 'm') ? s + 1 : NULL;
 }
 
+/**
+ * @brief Send a text with only the colors that the client can show
+ *
+ * @param s          Text
+ * @param ansi       Can the client show colors?
+ * @param xterm      256 colors?
+ * @param truecolors All of them?
+ * @param flush_fn   Function that gets each part of the text
+ * @param ctx        Argument for this function
+ */
 void level_ansi_stream(const char *s, bool ansi, bool xterm, bool truecolors,
                void (*flush_fn)(const char *data, size_t len, void *ctx), void *ctx)
 {
@@ -562,6 +603,13 @@ void level_ansi_stream(const char *s, bool ansi, bool xterm, bool truecolors,
     }
 }
 
+/**
+ * @brief Which colors can be used for a player?
+ *
+ * @param player Object that runs the code
+ * @param cause  Object that started everything: it decides, if there is one
+ * @return ColorType*
+ */
 ColorType resolve_color_type(dbref player, dbref cause)
 {
 	dbref target = (cause != NOTHING) ? cause : player;

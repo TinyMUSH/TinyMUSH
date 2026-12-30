@@ -2,9 +2,10 @@
  * @file core_alloc.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Tracked memory allocation, leak detection, and buffer safety helpers
+ * @ingroup core
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -25,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+/** @brief Name of a file without its directory */
 static inline const char *filename_only(const char *path)
 {
 	if (!path)
@@ -198,12 +200,23 @@ static void __xtree_add(MEMTRACK *mtrk)
 	__xtree_busy = 0;
 }
 
-/** Place in the table for this address. */
+/**
+ * @brief Place in the table for this address.
+ *
+ * @param blocks Table
+ * @param ptr    Address
+ */
 static inline MEMTRACK **__xplace(XBLOCKS *blocks, const void *ptr)
 {
 	return &blocks->place[(size_t)((((uint64_t)(uintptr_t)ptr >> 3) * 0x9E3779B97F4A7C15ULL) >> 32) & blocks->mask];
 }
 
+/**
+ * @brief Add a block to the table that finds them by address
+ *
+ * @param blocks Table
+ * @param mtrk   Block
+ */
 static inline void __xblocks_put(XBLOCKS *blocks, MEMTRACK *mtrk)
 {
 	MEMTRACK **place = __xplace(blocks, mtrk->bptr);
@@ -391,7 +404,16 @@ void __xtree_repair(void)
 	}
 }
 
-/** @brief Fill the header of a new block, and track it. */
+/**
+ * @brief Fill the header of a new block, and track it.
+ *
+ * @param mtrk     Block
+ * @param size     Size asked for
+ * @param file     File of the caller
+ * @param line     Its line
+ * @param function Its function
+ * @param var      What the block is for
+ */
 static void *__xregister(MEMTRACK *mtrk, size_t size, const char *file, int line, const char *function, const char *var)
 {
 	mtrk->bptr = (void *)((char *)mtrk + sizeof(MEMTRACK));
@@ -408,7 +430,15 @@ static void *__xregister(MEMTRACK *mtrk, size_t size, const char *file, int line
 	return mtrk->bptr;
 }
 
-/** @brief Allocate a block for a caller that fills it: its memory is not set to zero. */
+/**
+ * @brief Allocate a block for a caller that fills it: its memory is not set to zero.
+ *
+ * @param size     Size asked for
+ * @param file     File of the caller
+ * @param line     Its line
+ * @param function Its function
+ * @param var      What the block is for
+ */
 static void *__xalloc_raw(size_t size, const char *file, int line, const char *function, const char *var)
 {
 	MEMTRACK *mtrk = NULL;
@@ -1540,7 +1570,13 @@ size_t total_rawmemory(void)
  *
  */
 
-/** @brief Number of characters that can still be added to a buffer, without the end of the text. */
+/**
+ * @brief Number of characters that can still be added to a buffer, without the end of the text.
+ *
+ * @param dest  Buffer
+ * @param destp Where to write next in it
+ * @param size  Size of the buffer
+ */
 static inline size_t __xroom(const char *dest, const char *destp, size_t size)
 {
 	size_t space = __xspace(dest), used = (size_t)(destp - dest);

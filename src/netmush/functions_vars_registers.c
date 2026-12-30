@@ -2,9 +2,10 @@
  * @file functions_vars_registers.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Q-register management functions
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -34,6 +35,14 @@ static void registers_changed(void)
     mushstate.rdata->dirty = (int)++changes;
 }
 
+/**
+ * @brief Set a global register
+ *
+ * @param funcname Name of the caller, for the memory tracking
+ * @param name     Name of the register, one character or more
+ * @param data     Value. An empty one removes a register with a long name
+ * @return Length of the value, -1 if the name is not valid, -2 if there are too many registers
+ */
 int set_register(const char *funcname, char *name, char *data)
 {
     /*
@@ -313,6 +322,13 @@ int set_register(const char *funcname, char *name, char *data)
     return len;
 }
 
+/**
+ * @brief Value of a register
+ *
+ * @param g Registers
+ * @param r Name of the register. It can be changed to lower case
+ * @return The value, or NULL
+ */
 static char *get_register(GDATA *g, char *r)
 {
     /*
@@ -370,6 +386,7 @@ static char *get_register(GDATA *g, char *r)
     return NULL;
 }
 
+/** @brief setq(\<register>,\<value>[,...]): set registers */
 void fun_setq(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int result, count, i;
@@ -432,6 +449,7 @@ void fun_setq(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     }
 }
 
+/** @brief setr(\<register>,\<value>): set a register, and return the value */
 void fun_setr(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int result;
@@ -484,6 +502,13 @@ void fun_unsetq(char *buff, char **bufc, dbref player, dbref caller, dbref cause
     registers_changed();
 }
 
+/**
+ * @brief Write the value of a global register
+ *
+ * @param regname Name of the register
+ * @param buff    Buffer of the result
+ * @param bufc    Where to write next in it
+ */
 static void read_register(char *regname, char *buff, char **bufc)
 {
     int regnum;
@@ -531,16 +556,13 @@ static void read_register(char *regname, char *buff, char **bufc)
     }
 }
 
+/** @brief r(\<register>): value of a register */
 void fun_r(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     read_register(fargs[0], buff, bufc);
 }
 
-/*
- * --------------------------------------------------------------------------
- * lregs: List all the non-empty q-registers.
- */
-
+/** @brief List all the non-empty q-registers */
 void fun_lregs(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int i;
@@ -582,12 +604,10 @@ void fun_lregs(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     }
 }
 
-/*
- * --------------------------------------------------------------------------
- * wildmatch: Set the results of a wildcard match into the global registers.
- * wildmatch(<string>,<wildcard pattern>,<register list>)
+/**
+ * @brief Set the results of a wildcard match into the global registers. wildmatch(\<string>,\<wildcard
+ * pattern>,\<register list>)
  */
-
 void fun_wildmatch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int i, nqregs;
@@ -626,12 +646,10 @@ void fun_wildmatch(char *buff, char **bufc, dbref player, dbref caller, dbref ca
     XFREE(qregs);
 }
 
-/*
- * --------------------------------------------------------------------------
- * qvars: Set the contents of a list into a named list of global registers
- * qvars(<register list>,<list of elements>[,<input delim>])
+/**
+ * @brief Set the contents of a list into a named list of global registers qvars(\<register list>,\<list of
+ * elements>[,\<input delim>])
  */
-
 void fun_qvars(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int i, nqregs, n_elems;
@@ -690,11 +708,11 @@ void fun_qvars(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     XFREE(elems);
 }
 
-/*---------------------------------------------------------------------------
- * fun_qsub: "Safe" substitution using $name$ dollar-variables.
- *           Can specify beginning and ending variable markers.
+/**
+ * @brief "Safe" substitution using $name$ dollar-variables
+ *
+ * Can specify beginning and ending variable markers.
  */
-
 void fun_qsub(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     char *nextp, *strp;
@@ -751,10 +769,12 @@ void fun_qsub(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     }
 }
 
-/*---------------------------------------------------------------------------
- * fun_nofx: Prevent certain types of side-effects.
+/**
+ * @brief Read the first argument of nofx()
+ *
+ * @param lstr Letters, one for each type of side effect
+ * @return FN_* bits, or -1 if a letter is not known
  */
-
 static int calc_limitmask(char *lstr)
 {
     char *p;
@@ -806,6 +826,7 @@ static int calc_limitmask(char *lstr)
     return lmask;
 }
 
+/** @brief nofx(\<types>,\<text>): evaluate a text without some side effects */
 void fun_nofx(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int save_state, lmask;
@@ -825,23 +846,14 @@ void fun_nofx(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     mushstate.f_limitmask = save_state;
 }
 
-/*
- * ---------------------------------------------------------------------------
- * ucall: Call a u-function, passing through only certain local registers,
- * and restoring certain local registers afterwards.
+/**
+ * @brief Is this word in the list? Upper and lower case are the same
  *
- * ucall(<register names to pass thru>,<registers to keep local>,<o/a>,<args>)
- * sandbox(<object>,<limiter>,<reg pass>,<reg keep>,<o/a>,<args>)
- *
- * Registers to pass through to function @_ to pass through all, @_ <list> to
- * pass through all except <list> blank to pass through none, <list> to pass
- * through just those Registers whose value should be local (restored to
- * value pre-function call) @_ to restore all, @_ <list> to restore all
- * except <list> blank to restore none, <list> to keep just those on the list
- * @_! to return to original values (like a uprivate() would) @_! <list> to
- * return to original values, keeping new values on <list>
+ * @param word        Word
+ * @param list        List
+ * @param list_length How many words it has
+ * @return 1 or 0
  */
-
 static char is_in_array(char *word, char **list, int list_length)
 {
     int n;
@@ -883,7 +895,7 @@ static void copy_registers(GDATA *from, char *names)
  * @brief Keep only the registers to pass to the called code
  *
  * @param preserve Registers of the caller
- * @param which    Empty for none, "@_" for all, "@_ names" for all but these, or the names
+ * @param which    Empty for none, "\@_" for all, "\@_ names" for all but these, or the names
  */
 static void ucall_pass_registers(GDATA *preserve, char *which)
 {
@@ -911,7 +923,7 @@ static void ucall_pass_registers(GDATA *preserve, char *which)
  * @brief Find the code to call
  *
  * @param player Object that calls
- * @param what   [object/]attribute, or #lambda/code
+ * @param what   `[<object>/]<attribute>`, or `#lambda/<code>`
  * @param thing  Receives the object that has the code
  * @param aflags Receives the flags of the attribute
  * @return char* Code, to be freed, or NULL if there is none or it is not visible
@@ -1016,8 +1028,8 @@ static void ucall_restore_except(GDATA *preserve, char *except)
  * @brief Restore the registers of the caller after the call
  *
  * @param preserve Registers of the caller, freed here
- * @param which    Empty for none, "@_" for those that had a value, "@_ names" for the
- *                 same but these, "@_!" for all, "@_! names" for all but these, or the names
+ * @param which    Empty for none, "\@_" for those that had a value, "\@_ names" for the
+ *                 same but these, "\@_!" for all, "\@_! names" for all but these, or the names
  */
 static void ucall_restore_registers(GDATA *preserve, char *which)
 {
@@ -1063,6 +1075,11 @@ static void ucall_restore_registers(GDATA *preserve, char *which)
  * @param aflags Flags of the attribute
  * @param args   Arguments of the code
  * @param nargs  Number of arguments
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ * @param player Object that runs it
+ * @param cause  Object that started everything
+ * @param atext  Text to evaluate
  */
 static void ucall_run(char *buff, char **bufc, dbref obj, dbref player, dbref cause, char *atext, int aflags, char *args[], int nargs)
 {
@@ -1085,8 +1102,8 @@ static void ucall_run(char *buff, char **bufc, dbref obj, dbref player, dbref ca
 /**
  * @brief ucall() and sandbox(): call an attribute with a choice of registers
  *
- * ucall(<pass>, <restore>, <what>[, <args>])
- * sandbox(<object>, <limits>, <pass>, <restore>, <what>[, <args>])
+ * ucall(\<pass>, \<restore>, \<what>[, \<args>])
+ * sandbox(\<object>, \<limits>, \<pass>, \<restore>, \<what>[, \<args>])
  */
 void handle_ucall(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {

@@ -2,9 +2,10 @@
  * @file net_output.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Output to connections: queues, colors and raw messages
+ * @ingroup net
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -57,7 +58,12 @@ static bool format_message(char *msg, const char *format, va_list *ap)
 	return true;
 }
 
-/** @brief Write a text in the character set of a client: the same text, or a new one. The caller frees it */
+/**
+ * @brief Write a text in the character set of a client: the same text, or a new one. The caller frees it
+ *
+ * @param d    Connection
+ * @param text Text
+ */
 static char *text_for_client(DESC *d, char *text)
 {
 	return (text && d->handler->encode && !(d->flags & DS_CLOSED)) ? d->handler->encode(d, text) : text;
@@ -76,7 +82,12 @@ void queue_file(DESC *d, char *text)
 	XFREE(text);
 }
 
-/* raw_notify_html() -- raw_notify() without the newline */
+/**
+ * @brief Raw_notify() without the newline
+ *
+ * @param player Who does it
+ * @param format As printf(), or NULL when the first argument is the text
+ */
 void raw_notify_html(dbref player, const char *format, ...)
 {
 	DESC *d;
@@ -119,10 +130,12 @@ void raw_notify_html(dbref player, const char *format, ...)
 	XFREE(msg);
 }
 
-/* ---------------------------------------------------------------------------
- * raw_notify: write a message to a player
+/**
+ * @brief Write a message to a player
+ *
+ * @param player Who does it
+ * @param format As printf(), or NULL when the first argument is the text
  */
-
 void raw_notify(dbref player, const char *format, ...)
 {
 	DESC *d;
@@ -161,6 +174,11 @@ void raw_notify(dbref player, const char *format, ...)
 	XFREE(msg);
 }
 
+/**
+ * @brief End a line that raw_notify_html() or another function started
+ *
+ * @param player Who gets it
+ */
 void raw_notify_newline(dbref player)
 {
 	DESC *d;
@@ -182,10 +200,12 @@ void raw_notify_newline(dbref player)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * raw_broadcast: Send message to players who have indicated flags
+/**
+ * @brief Send message to players who have indicated flags
+ *
+ * @param inflags  Flag that a player must have, or 0 for all
+ * @param template As printf()
  */
-
 void raw_broadcast(int inflags, char *template, ...)
 {
 	char *buff = XTEXT(LBUF_SIZE, "buff");
@@ -258,10 +278,13 @@ void raw_broadcast(int inflags, char *template, ...)
 	XFREE(buff);
 }
 
-/* ---------------------------------------------------------------------------
- * queue_write: Add text to the output queue for the indicated descriptor.
+/**
+ * @brief Add text to the output queue for the indicated descriptor
+ *
+ * @param d Connection
+ * @param b Text
+ * @param n Its length
  */
-
 void queue_write(DESC *d, const char *b, int n)
 {
 	if (n <= 0 || (d->flags & DS_CLOSED))
@@ -273,11 +296,14 @@ void queue_write(DESC *d, const char *b, int n)
 	d->handler->output(d, b, (size_t)n);
 }
 
-/* ---------------------------------------------------------------------------
- * queue_raw: Add data to the output queue, without going through the protocol
- * of the client. session_write() already limits the size of theirs.
+/**
+ * @brief Add data to the output queue, without going through the protocol of the client. session_write() already
+ * limits the size of theirs
+ *
+ * @param d Connection
+ * @param b Bytes
+ * @param n How many
  */
-
 void queue_raw(DESC *d, const char *b, int n)
 {
 	int left;
@@ -393,7 +419,11 @@ void queue_raw(DESC *d, const char *b, int n)
 }
 
 /**
- * Callback helper for level_ansi_stream - writes chunks directly to queue
+ * @brief Callback helper for level_ansi_stream - writes chunks directly to queue
+ *
+ * @param data    Data
+ * @param len     Its length
+ * @param context Connection
  */
 static void queue_write_callback(const char *data, size_t len, void *context)
 {
@@ -419,6 +449,12 @@ typedef struct PostprocessStreamContext
 	void *flush_ctx;
 } PostprocessStreamContext;
 
+/**
+ * @brief Number of the ANSI code of the color of the text
+ *
+ * @param state Color
+ * @return 30 to 37 or 90 to 97, or -1 if there is none
+ */
 static inline int postprocess_fg_sgr_from_state(const ColorState *state)
 {
 	if (!state || state->foreground.is_set != ColorStatusSet)
@@ -440,6 +476,12 @@ static inline int postprocess_fg_sgr_from_state(const ColorState *state)
 	return -1;
 }
 
+/**
+ * @brief Number of the ANSI code of the color of the background
+ *
+ * @param state Color
+ * @return 40 to 47 or 100 to 107, or -1 if there is none
+ */
 static inline int postprocess_bg_sgr_from_state(const ColorState *state)
 {
 	if (!state || state->background.is_set != ColorStatusSet)
@@ -461,6 +503,12 @@ static inline int postprocess_bg_sgr_from_state(const ColorState *state)
 	return -1;
 }
 
+/**
+ * @brief Change one of the 8 basic colors of a state
+ *
+ * @param state Color to change
+ * @param sgr   Number of an ANSI code. Those that are not a basic color do nothing
+ */
 static inline void postprocess_apply_sgr_to_state(ColorState *state, int sgr)
 {
 	if (!state)
@@ -484,6 +532,7 @@ static inline void postprocess_apply_sgr_to_state(ColorState *state, int sgr)
 	}
 }
 
+/** @brief Send what the buffer has */
 static inline void postprocess_flush(PostprocessStreamContext *ctx)
 {
 	size_t used = (size_t)(ctx->out_ptr - ctx->out_buf);
@@ -494,6 +543,13 @@ static inline void postprocess_flush(PostprocessStreamContext *ctx)
 	}
 }
 
+/**
+ * @brief Add bytes to the buffer, and send it each time that it is full
+ *
+ * @param ctx  Text being sent
+ * @param data Bytes
+ * @param len  How many
+ */
 static inline void postprocess_emit_block(PostprocessStreamContext *ctx, const char *data, size_t len)
 {
 	while (len > 0)
@@ -518,6 +574,11 @@ static inline void postprocess_emit_block(PostprocessStreamContext *ctx, const c
 	}
 }
 
+/**
+ * @brief Send the escape sequence just read, with the colors that \@colormap changed
+ *
+ * @param ctx Text being sent
+ */
 static void postprocess_emit_sequence(PostprocessStreamContext *ctx)
 {
 	ctx->seq_buf[ctx->seq_len] = '\0';
@@ -581,6 +642,13 @@ static void postprocess_emit_sequence(PostprocessStreamContext *ctx)
 	ctx->seq_len = 0;
 }
 
+/**
+ * @brief Send a part of a text, and change its colors. A sequence can start in a part and end in the next
+ *
+ * @param data    Text
+ * @param len     Its length
+ * @param context PostprocessStreamContext
+ */
 static void postprocess_stream_write(const char *data, size_t len, void *context)
 {
 	PostprocessStreamContext *ctx = (PostprocessStreamContext *)context;
@@ -613,6 +681,7 @@ static void postprocess_stream_write(const char *data, size_t len, void *context
 	}
 }
 
+/** @brief End a text: send what is left, even an incomplete sequence */
 static void postprocess_stream_finish(PostprocessStreamContext *ctx)
 {
 	if (ctx->seq_len > 0)
@@ -624,6 +693,12 @@ static void postprocess_stream_finish(PostprocessStreamContext *ctx)
 	postprocess_flush(ctx);
 }
 
+/**
+ * @brief Send a text to a connection, in the colors and the characters that it accepts
+ *
+ * @param d      Connection
+ * @param format As printf(), or NULL when the first argument is the text
+ */
 void queue_string(DESC *d, const char *format, ...)
 {
 	va_list ap;
@@ -686,6 +761,12 @@ void queue_string(DESC *d, const char *format, ...)
 	XFREE(msg);
 }
 
+/**
+ * @brief Send a text to a connection, without changing its colors
+ *
+ * @param d      Connection
+ * @param format As printf(), or NULL when the first argument is the text
+ */
 void queue_rawstring(DESC *d, const char *format, ...)
 {
 	char *msg = XTEXT(LBUF_SIZE, "msg");
@@ -706,6 +787,11 @@ void queue_rawstring(DESC *d, const char *format, ...)
 	XFREE(msg);
 }
 
+/**
+ * @brief Free what a connection has to send and to run
+ *
+ * @param d Connection
+ */
 void freeqs(DESC *d)
 {
 	TBLOCK *tb, *tnext;
@@ -746,10 +832,15 @@ void freeqs(DESC *d)
 	login_forget(d);
 }
 
-/* ---------------------------------------------------------------------------
- * do_colormap: Remap ANSI colors in output.
+/**
+ * @brief Remap ANSI colors in output
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param fstr   Color to change
+ * @param tstr   Color to show instead
  */
-
 void do_colormap(dbref player, dbref cause, int key, char *fstr, char *tstr)
 {
 	DESC *d;

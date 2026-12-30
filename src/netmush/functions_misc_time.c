@@ -2,9 +2,10 @@
  * @file functions_misc_time.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Time and date functions
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -40,6 +41,19 @@ static MONTHDAYS mdtab[] = {
 	{(char *)"Dec", 31}};
 
 
+/**
+ * @brief Write a time as a clock, `1:02:03`
+ *
+ * @param buff     Buffer of the result
+ * @param bufc     Where to write next in it
+ * @param width    Width of each number
+ * @param cdays    Days
+ * @param chours   Hours
+ * @param cmins    Minutes
+ * @param csecs    Seconds
+ * @param zero_pad Fill with zeros, not with spaces
+ * @param hidezero Leave out the first numbers that are zero
+ */
 static void emit_clock_time(char *buff, char **bufc, int width, int cdays, int chours, int cmins, int csecs, bool zero_pad, bool hidezero)
 {
 	if (!hidezero || (cdays != 0))
@@ -63,6 +77,18 @@ static void emit_clock_time(char *buff, char **bufc, int width, int cdays, int c
 	XSAFESPRINTF(buff, bufc, zero_pad ? "%0*d" : "%*d", width, csecs);
 }
 
+/**
+ * @brief Read what comes between `$` and the letter in a format of etimefmt()
+ *
+ * @param p          Format. It goes to the letter
+ * @param width      Gets the width
+ * @param hidezero   Leave out a number that is zero
+ * @param hideearly  Leave out the first numbers that are zero
+ * @param showsuffix Show the unit
+ * @param clockfmt   As a clock
+ * @param usecap     Use the total, not the rest of the larger unit
+ * @return The letter
+ */
 static char parse_etimefmt_flags(char **p, int *width, int *hidezero, int *hideearly, int *showsuffix, int *clockfmt, int *usecap)
 {
 	char *s = *p;
@@ -1030,7 +1056,7 @@ void handle_duration(char *buff, char **bufc, dbref player, dbref caller, dbref 
 	}
 }
 
-/** @brief timestring(<seconds>[, <pad>]): a duration in days, hours, minutes and seconds, in columns */
+/** @brief timestring(\<seconds>[, \<pad>]): a duration in days, hours, minutes and seconds, in columns */
 void fun_timestring(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 2, buff, bufc))
@@ -1078,7 +1104,7 @@ void fun_timestring(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	}
 }
 
-/** @brief stringsecs(<duration>): the seconds of a duration such as 1d 2h 5m 10s */
+/** @brief stringsecs(\<duration>): the seconds of a duration such as 1d 2h 5m 10s */
 void fun_stringsecs(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	static const char letters[] = "ywdhms";
@@ -1137,7 +1163,12 @@ typedef struct
 	long long ms; /*!< In the day */
 } CIVIL;
 
-/** @brief Divide, and round down also when the number is negative */
+/**
+ * @brief Divide, and round down also when the number is negative
+ *
+ * @param number Number
+ * @param by     Divisor, more than 0
+ */
 static long long divide_down(long long number, long long by)
 {
 	return number / by - (number % by < 0);
@@ -1163,7 +1194,14 @@ static CIVIL ms_to_civil(long long ms)
 	return (CIVIL){year + era * 400 + (month >= 10), (month < 10) ? month + 3 : month - 9, rest - (153 * month + 2) / 5 + 1, ms - days * DAY_MS};
 }
 
-/** @brief Read exactly some digits, and the separator before them if there is one */
+/**
+ * @brief Read exactly some digits, and the separator before them if there is one
+ *
+ * @param text      Where we are in the text
+ * @param separator Character, or 0
+ * @param count     How many digits
+ * @param value     Gets the number
+ */
 static bool read_digits(const char **text, char separator, int count, long long *value)
 {
 	const char *at = *text;
@@ -1189,7 +1227,12 @@ static bool read_digits(const char **text, char separator, int count, long long 
 	return true;
 }
 
-/** @brief Read HH:MM, HH:MM:SS or HH:MM:SS.SSS until the end of the text */
+/**
+ * @brief Read HH:MM, HH:MM:SS or HH:MM:SS.SSS until the end of the text
+ *
+ * @param text Text
+ * @param ms   Gets the milliseconds
+ */
 static bool read_clock(const char *text, long long *ms)
 {
 	long long hours = 0, minutes = 0, seconds = 0;
@@ -1220,7 +1263,12 @@ static bool read_clock(const char *text, long long *ms)
 	return !text[strspn(text, " ")];
 }
 
-/** @brief Read YYYY-MM-DD, alone or before an hour. The month and the day are not checked */
+/**
+ * @brief Read YYYY-MM-DD, alone or before an hour. The month and the day are not checked
+ *
+ * @param text  Text
+ * @param civil Gets the date
+ */
 static bool read_civil(const char *text, CIVIL *civil)
 {
 	*civil = (CIVIL){0};
@@ -1235,7 +1283,12 @@ static bool read_civil(const char *text, CIVIL *civil)
 	return !text[spaces] || (spaces && read_clock(text + spaces, &civil->ms));
 }
 
-/** @brief Apply one modifier of timecalc() to a date. Those of SQLite, that PennMUSH uses */
+/**
+ * @brief Apply one modifier of timecalc() to a date. Those of SQLite, that PennMUSH uses
+ *
+ * @param ms   Date in milliseconds, which is changed
+ * @param text Modifier
+ */
 static bool modify_time(long long *ms, const char *text)
 {
 	static const struct
@@ -1356,7 +1409,7 @@ static bool modify_time(long long *ms, const char *text)
 }
 
 /**
- * @brief timecalc(<date>[, <modifier>...]) and secscalc(): a date after some changes
+ * @brief timecalc(\<date>[, \<modifier>...]) and secscalc(): a date after some changes
  *
  * PennMUSH gives this work to SQLite. Here it is in a program apart, so these are its rules without it.
  */

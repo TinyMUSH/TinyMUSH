@@ -1,10 +1,11 @@
 /**
  * @file tls.h
+ * @ingroup slaves
  * @brief TLS between a client and a slave: the functions that telnet.c and api.c give to connection.c
  */
 
 #ifndef TLS_H
-#define TLS_H
+#define TLS_H /*!< This file is included once */
 
 #include "connection.h"
 

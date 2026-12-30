@@ -1,10 +1,11 @@
 /**
  * @file cmd_grep.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Look for a text in the attributes of an object: @grep
+ * @brief Look for a text in the attributes of an object: \@grep
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -23,7 +24,15 @@
 #include <stdbool.h>
 #include <string.h>
 
-/** @brief Write a value with what the expression matches in bright. A value that has its own colors stays as it is */
+/**
+ * @brief Write a value with what the expression matches in bright. A value that has its own colors stays as it is
+ *
+ * @param code  Regular expression
+ * @param match Its memory
+ * @param value Value
+ * @param buff  Buffer of the result
+ * @param bufc  Where to write next in it
+ */
 static void grep_highlight(pcre2_code *code, pcre2_match_data *match, const char *value, char *buff, char **bufc)
 {
 	const size_t length = strlen(value);
@@ -49,7 +58,7 @@ static void grep_highlight(pcre2_code *code, pcre2_match_data *match, const char
 }
 
 /**
- * @brief @grep: names, or values, of the attributes that have a text
+ * @brief \@grep: names, or values, of the attributes that have a text
  *
  * @param player Who asks
  * @param cause Who started this

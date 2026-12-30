@@ -2,11 +2,12 @@
  * @file cmd_warnings.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Look for what is missing in what the players build: \@warnings and \@wcheck
+ * @ingroup cmd
  * @version 4.0
  *
  * The idea and the names of the warnings are those of PennMUSH.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -132,7 +133,12 @@ static void read_warnings(const char *text, int *flags, char *unknown)
 	}
 }
 
-/** @brief Warnings that an object asks for itself. Returns false if it does not say */
+/**
+ * @brief Warnings that an object asks for itself. Returns false if it does not say
+ *
+ * @param thing Object
+ * @param flags Gets WARN_*
+ */
 static bool own_warnings(dbref thing, int *flags)
 {
 	int aflags = 0, alen = 0;
@@ -171,7 +177,12 @@ static void PRINTF_FORMAT(4, 5) warn(CHECK *check, dbref thing, const char *name
 	XFREE(text);
 }
 
-/** @brief Tell if an object has this message, on itself, a parent, or the object with the default ones */
+/**
+ * @brief Tell if an object has this message, on itself, a parent, or the object with the default ones
+ *
+ * @param thing Object
+ * @param attr  Attribute
+ */
 static bool has_text(dbref thing, int attr)
 {
 	const dbref defaults[] = {mushconf.room_defobj, mushconf.thing_defobj, mushconf.exit_defobj, mushconf.player_defobj};
@@ -194,7 +205,15 @@ static bool has_text(dbref thing, int attr)
 	return found;
 }
 
-/** @brief Tell the names of the messages that are missing, among those of a list that ends with 0 */
+/**
+ * @brief Tell the names of the messages that are missing, among those of a list that ends with 0
+ *
+ * @param check Who asks, and what
+ * @param thing Object
+ * @param name  Name of the warning
+ * @param what  Start of the message
+ * @param attrs Attributes, until 0
+ */
 static void check_messages(CHECK *check, dbref thing, const char *name, const char *what, const int attrs[])
 {
 	char missing[MBUF_SIZE] = "", *end = missing;
@@ -226,7 +245,13 @@ static bool has_lock(dbref thing)
 	return found;
 }
 
-/** @brief Look at the messages of the exits and things, for those who pass their lock and those who do not */
+/**
+ * @brief Look at the messages of the exits and things, for those who pass their lock and those who do not
+ *
+ * @param check Who asks, and what
+ * @param thing Object
+ * @param name  Name of the warning
+ */
 static void check_use(CHECK *check, dbref thing, const char *name)
 {
 	static const int exit_messages[] = {A_SUCC, A_OSUCC, A_ODROP, 0}, thing_messages[] = {A_SUCC, A_OSUCC, A_DROP, A_ODROP, 0}, fail[] = {A_FAIL, 0};
@@ -251,7 +276,15 @@ static void check_use(CHECK *check, dbref thing, const char *name)
 	XFREE(key);
 }
 
-/** @brief Look at the parts of a lock */
+/**
+ * @brief Look at the parts of a lock
+ *
+ * @param check   Who asks, and what
+ * @param thing   Object that has the lock
+ * @param name    Name of the lock
+ * @param lock    Lock, or a part of it
+ * @param inherit The children use it too
+ */
 static void check_lock(CHECK *check, dbref thing, const char *name, const BOOLEXP *lock, bool inherit)
 {
 	dbref target = NOTHING;
@@ -319,7 +352,12 @@ static void check_lock(CHECK *check, dbref thing, const char *name, const BOOLEX
 	}
 }
 
-/** @brief Look at all the locks of an object. Those of its parents are told for the parents */
+/**
+ * @brief Look at all the locks of an object. Those of its parents are told for the parents
+ *
+ * @param check Who asks, and what
+ * @param thing Object
+ */
 static void check_locks(CHECK *check, dbref thing)
 {
 	for (const ATTR *type = attr; type->name; type++)
@@ -367,6 +405,13 @@ static int count_exits(dbref from, dbref to)
 	return count;
 }
 
+/**
+ * @brief Look for what is missing in an exit
+ *
+ * @param check Who asks, and what
+ * @param exit  Exit
+ * @param flags WARN_*
+ */
 static void check_exit(CHECK *check, dbref exit, int flags)
 {
 	/* For an exit, Exits() is where it is, and Location() where it goes */
@@ -410,7 +455,12 @@ static void check_exit(CHECK *check, dbref exit, int flags)
 	}
 }
 
-/** @brief Look at one object, with the warnings that it or its owner asks for, or those of somebody else who reads it */
+/**
+ * @brief Look at one object, with the warnings that it or its owner asks for, or those of somebody else who reads it
+ *
+ * @param check Who asks, and what
+ * @param thing Object
+ */
 static void check_object(CHECK *check, dbref thing)
 {
 	int flags = WARN_NORMAL;
@@ -531,7 +581,15 @@ void do_wcheck(dbref player, dbref cause, int key, char *name)
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%d warning%s.", check.count, (check.count == 1) ? "" : "s");
 }
 
-/** @brief \@warnings: show or choose the warnings of an object, or those of all the objects of a player */
+/**
+ * @brief \@warnings: show or choose the warnings of an object, or those of all the objects of a player
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param name   Object, or nothing
+ * @param list   Warnings
+ */
 void do_warnings(dbref player, dbref cause, int key, char *name, char *list)
 {
 	char unknown[SBUF_SIZE];

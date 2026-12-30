@@ -2,12 +2,13 @@
  * @file bbs.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Module for a bulletin board: groups of messages that the players read, write and subscribe to
+ * @ingroup modules
  * @version 4.0
  *
  * The commands are those of Myrddin's BBS, a bulletin board in softcode. This is another program, that only shares
  * its commands.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -34,7 +35,7 @@
 #define BBS_NAME_SIZE 40    /*!< Bytes of the name of a group, and of the one of an anonymous author */
 #define BBS_TITLE_SIZE 120  /*!< Bytes of the title of a message */
 #define BBS_DAY 86400
-#define BBS_SIG_CLEAR 1 /*!< @bbsig/clear */
+#define BBS_SIG_CLEAR 1 /*!< \@bbsig/clear */
 #define BBS_FILE_END "*** END OF DUMP ***"
 
 MODVER mod_bbs_version;
@@ -133,10 +134,7 @@ static int default_days = 0;
 static int auto_timeout = 1;
 static bool command_running = false; /*!< See BBS_COMMAND() */
 
-/* ---------------------------------------------------------------------------
- * Data
- */
-
+/** @brief Remove a permission: everybody has it then */
 static void free_lock(BBS_LOCK *lock)
 {
     XFREE_LATER(lock->flag);
@@ -145,6 +143,7 @@ static void free_lock(BBS_LOCK *lock)
     lock->key = NULL;
 }
 
+/** @brief Free a message, once no command uses it */
 static void free_message(BBS_MESSAGE *message)
 {
     XFREE_LATER(message->name);
@@ -154,12 +153,14 @@ static void free_message(BBS_MESSAGE *message)
     XFREE_LATER(message);
 }
 
+/** @brief Free what the group knows of a player */
 static void free_member(BBS_MEMBER *member)
 {
     XFREE_LATER(member->ranges);
     XFREE_LATER(member);
 }
 
+/** @brief Free a group, its messages and its members */
 static void free_group(BBS_GROUP *group)
 {
     for (int i = 0; i < group->count; i++)
@@ -181,6 +182,7 @@ static void free_group(BBS_GROUP *group)
     XFREE_LATER(group);
 }
 
+/** @brief Free a message being written */
 static void free_draft(BBS_DRAFT *draft)
 {
     XFREE_LATER(draft->title);
@@ -188,6 +190,11 @@ static void free_draft(BBS_DRAFT *draft)
     XFREE_LATER(draft);
 }
 
+/**
+ * @brief Find the message that a player is writing
+ *
+ * @return The message, or NULL
+ */
 static BBS_DRAFT *find_draft(dbref player)
 {
     BBS_DRAFT *draft = drafts;
@@ -200,6 +207,7 @@ static BBS_DRAFT *find_draft(dbref player)
     return draft;
 }
 
+/** @brief Forget a message being written */
 static void remove_draft(BBS_DRAFT *draft)
 {
     for (BBS_DRAFT **link = &drafts; *link; link = &(*link)->next)
@@ -213,6 +221,11 @@ static void remove_draft(BBS_DRAFT *draft)
     }
 }
 
+/**
+ * @brief Find the signature of a player
+ *
+ * @return The signature, or NULL
+ */
 static BBS_SIGNATURE *find_signature(dbref player)
 {
     BBS_SIGNATURE *signature = signatures;
@@ -240,6 +253,7 @@ static BBS_SIGNATURE *add_signature(dbref player)
     return signature;
 }
 
+/** @brief Forget a signature */
 static void remove_signature(BBS_SIGNATURE *signature)
 {
     for (BBS_SIGNATURE **link = &signatures; *link; link = &(*link)->next)
@@ -254,6 +268,11 @@ static void remove_signature(BBS_SIGNATURE *signature)
     }
 }
 
+/**
+ * @brief Find a group by its number
+ *
+ * @return The group, or NULL
+ */
 static BBS_GROUP *group_by_number(long number)
 {
     BBS_GROUP *group = groups;
@@ -266,6 +285,7 @@ static BBS_GROUP *group_by_number(long number)
     return group;
 }
 
+/** @brief Add a group to the list, in the order of the numbers */
 static void add_group(BBS_GROUP *group)
 {
     BBS_GROUP **link = &groups;
@@ -279,6 +299,12 @@ static void add_group(BBS_GROUP *group)
     *link = group;
 }
 
+/**
+ * @brief Add a message at the end of a group
+ *
+ * @param group   Group
+ * @param message Message
+ */
 static void add_message(BBS_GROUP *group, BBS_MESSAGE *message)
 {
     if (group->count == group->size)
@@ -290,7 +316,12 @@ static void add_message(BBS_GROUP *group, BBS_MESSAGE *message)
     group->messages[group->count++] = message;
 }
 
-/** @brief Position of a message, from 0, or -1 */
+/**
+ * @brief Position of a message, from 0, or -1
+ *
+ * @param group Group
+ * @param id    Number of the message, which never changes
+ */
 static int message_position(const BBS_GROUP *group, unsigned int id)
 {
     int low = 0, high = group->count - 1;
@@ -317,10 +348,13 @@ static int message_position(const BBS_GROUP *group, unsigned int id)
     return -1;
 }
 
-/* ---------------------------------------------------------------------------
- * What each player read
+/**
+ * @brief Find what a group knows of a player: the messages that they read, and if they left it
+ *
+ * @param group  Group
+ * @param player Player
+ * @return What it knows, or NULL
  */
-
 static BBS_MEMBER *find_member(const BBS_GROUP *group, dbref player)
 {
     BBS_MEMBER *member = group->members;
@@ -333,7 +367,12 @@ static BBS_MEMBER *find_member(const BBS_GROUP *group, dbref player)
     return member;
 }
 
-/** @brief Position of the first range that ends at this message or after it */
+/**
+ * @brief Position of the first range that ends at this message or after it
+ *
+ * @param member Reader
+ * @param id     Number of the message, which never changes
+ */
 static int range_position(const BBS_MEMBER *member, unsigned int id)
 {
     int low = 0, high = member->count;
@@ -355,6 +394,12 @@ static int range_position(const BBS_MEMBER *member, unsigned int id)
     return low;
 }
 
+/**
+ * @brief Did this member read a message?
+ *
+ * @param member What the group knows of the player, or NULL
+ * @param id     Number of the message in the file: it never changes
+ */
 static bool has_read(const BBS_MEMBER *member, unsigned int id)
 {
     if (!member)
@@ -367,6 +412,14 @@ static bool has_read(const BBS_MEMBER *member, unsigned int id)
     return i < member->count && member->ranges[i].first <= id;
 }
 
+/**
+ * @brief Add a range to the messages that a member read
+ *
+ * @param member Member
+ * @param i      Place of the range in the list
+ * @param first  First message
+ * @param last   Last message
+ */
 static void insert_range(BBS_MEMBER *member, int i, unsigned int first, unsigned int last)
 {
     if (member->count == member->size)
@@ -384,7 +437,12 @@ static void insert_range(BBS_MEMBER *member, int i, unsigned int first, unsigned
     member->count++;
 }
 
-/** @brief A message is read, or gone: the ranges that touch become one */
+/**
+ * @brief A message is read, or gone: the ranges that touch become one
+ *
+ * @param member Reader
+ * @param id     Number of the message, which never changes
+ */
 static void mark_read(BBS_MEMBER *member, unsigned int id)
 {
     int i = range_position(member, id);
@@ -458,6 +516,7 @@ static BBS_MEMBER *get_member(BBS_GROUP *group, dbref player)
     return member;
 }
 
+/** @brief Count the messages of a group that a player did not read */
 static int count_unread(const BBS_GROUP *group, dbref player)
 {
     const BBS_MEMBER *member = find_member(group, player);
@@ -471,6 +530,7 @@ static int count_unread(const BBS_GROUP *group, dbref player)
     return count;
 }
 
+/** @brief Is the player subscribed to the group? They are, until they leave it */
 static bool follows(const BBS_GROUP *group, dbref player)
 {
     const BBS_MEMBER *member = find_member(group, player);
@@ -478,7 +538,12 @@ static bool follows(const BBS_GROUP *group, dbref player)
     return !member || !member->left;
 }
 
-/** @brief Take a message out of its group. It still exists */
+/**
+ * @brief Take a message out of its group. It still exists
+ *
+ * @param group    Group
+ * @param position Its place, from 0
+ */
 static BBS_MESSAGE *take_message(BBS_GROUP *group, int position)
 {
     BBS_MESSAGE *message = group->messages[position];
@@ -527,10 +592,13 @@ static void remove_old_messages(void)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * Permissions, and what the players type
+/**
+ * @brief Does the player have a permission of the group?
+ *
+ * @param player Player
+ * @param group  Group
+ * @param lock   Permission to read or to write
  */
-
 static bool passes(dbref player, const BBS_GROUP *group, const BBS_LOCK *lock)
 {
     dbref thing = Good_obj(group->owner) ? group->owner : GOD;
@@ -548,6 +616,7 @@ static bool passes(dbref player, const BBS_GROUP *group, const BBS_LOCK *lock)
     return !lock->key || boolexp_eval(player, thing, thing, lock->key);
 }
 
+/** @brief Can the player read the group? */
 static bool can_read(dbref player, const BBS_GROUP *group)
 {
     return passes(player, group, &group->read);
@@ -559,7 +628,12 @@ static bool can_write(dbref player, const BBS_GROUP *group)
     return !Guest(player) && can_read(player, group) && passes(player, group, &group->write);
 }
 
-/** @brief Read a whole number. Returns -1 if the text is something else */
+/**
+ * @brief Read a whole number. Returns -1 if the text is something else
+ *
+ * @param text Text
+ * @param max  Largest number accepted
+ */
 static long read_number(const char *text, long max)
 {
     long value = 0;
@@ -603,7 +677,12 @@ static char *trimmed(char *text)
     return text;
 }
 
-/** @brief Cut a text in two at a character. The second part is NULL if there is none */
+/**
+ * @brief Cut a text in two at a character. The second part is NULL if there is none
+ *
+ * @param text      Text
+ * @param separator Character
+ */
 static char *cut_at(char *text, char separator)
 {
     char *found = strchr(text, separator);
@@ -629,6 +708,11 @@ static bool begin_command(dbref player)
     return true;
 }
 
+/**
+ * @brief A command ends: another one can run
+ *
+ * @param started Did this command really start?
+ */
 static void end_command(const bool *started)
 {
     if (*started)
@@ -660,6 +744,7 @@ static bool is_reader(dbref player)
     return true;
 }
 
+/** @brief Is this a player who manages the board? If not, tell them */
 static bool is_admin(dbref player)
 {
     if (!is_reader(player))
@@ -682,6 +767,8 @@ static bool is_admin(dbref player)
  * A group that the player cannot read does not exist for them.
  *
  * @param several Set to true if the name is the start of several names
+ * @param player Who reads
+ * @param name   Name, its start, or a number
  */
 static BBS_GROUP *search_group(dbref player, char *name, bool *several)
 {
@@ -752,6 +839,9 @@ static BBS_GROUP *find_group(dbref player, char *name)
  * The positions change when a message goes away: the identifiers do not.
  *
  * @param count Number of messages
+ * @param player Who reads
+ * @param group  Group
+ * @param list   Numbers and ranges
  * @return Identifiers, in the order of the group, for XFREE(). NULL if there is an error, which the player knows
  */
 static unsigned int *read_list(dbref player, const BBS_GROUP *group, char *list, int *count)
@@ -833,7 +923,12 @@ static int read_days(dbref player, char *text)
     return (int)days;
 }
 
-/** @brief Text of one line, without colors, for a title or a name. For XFREE() */
+/**
+ * @brief Text of one line, without colors, for a title or a name. For XFREE()
+ *
+ * @param text Text
+ * @param max  Largest number of characters
+ */
 static char *one_line(const char *text, size_t max)
 {
     char *plain = ansi_strip_ansi(text), *line = NULL;
@@ -870,11 +965,19 @@ static char *author_name(dbref player, const BBS_MESSAGE *message)
     return Bbs_Admin(player) ? XASPRINTF("name", "%s (%s)", message->alias, name) : XSTRDUP(message->alias, "name");
 }
 
+/** @brief Can the player change this message: is it theirs, or do they manage the board? */
 static bool owns_message(dbref player, const BBS_MESSAGE *message)
 {
     return message->author == player || Bbs_Admin(player);
 }
 
+/**
+ * @brief Write the date of a message
+ *
+ * @param when Date
+ * @param text Result
+ * @param size Size of the result
+ */
 static void message_date(time_t when, char *text, size_t size)
 {
     struct tm parts;
@@ -883,6 +986,12 @@ static void message_date(time_t when, char *text, size_t size)
     strftime(text, size, "%a %b %d %Y", &parts);
 }
 
+/**
+ * @brief Show a horizontal line
+ *
+ * @param player    Who looks
+ * @param character Character to repeat
+ */
 static void show_rule(dbref player, char character)
 {
     char line[79];
@@ -905,6 +1014,7 @@ static void board_changed(dbref player, const BBS_GROUP *group)
     send_client_data(player, data);
 }
 
+/** @brief Mark all the messages of a group as read by a player */
 static void mark_all_read(BBS_GROUP *group, dbref player)
 {
     BBS_MEMBER *member = get_member(group, player);
@@ -917,6 +1027,7 @@ static void mark_all_read(BBS_GROUP *group, dbref player)
     board_changed(player, group);
 }
 
+/** @brief Show the groups that the player follows, with the number of messages */
 static void show_groups(dbref player)
 {
     bool any = false;
@@ -957,7 +1068,13 @@ static void show_groups(dbref player)
     show_rule(player, '=');
 }
 
-/** @brief Show the titles of a group: all, or those of one author */
+/**
+ * @brief Show the titles of a group: all, or those of one author
+ *
+ * @param player Who does it
+ * @param group  Group
+ * @param author Name of the author, or NULL for all
+ */
 static void show_titles(dbref player, const BBS_GROUP *group, const char *author)
 {
     const BBS_MEMBER *member = find_member(group, player);
@@ -995,6 +1112,13 @@ static void show_titles(dbref player, const BBS_GROUP *group, const char *author
     show_rule(player, '=');
 }
 
+/**
+ * @brief Show a message
+ *
+ * @param player   Who reads
+ * @param group    Group
+ * @param position Place of the message in the group, from 0
+ */
 static void show_message(dbref player, const BBS_GROUP *group, int position)
 {
     const BBS_MESSAGE *message = group->messages[position];
@@ -1017,6 +1141,14 @@ static void show_message(dbref player, const BBS_GROUP *group, int position)
     XFREE(name);
 }
 
+/**
+ * @brief The command \@bbread: show the groups, the messages of one, or some messages
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param arg    `<group>/<messages>`, `<group>` or nothing
+ */
 static void do_bbread(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
     BBS_COMMAND(player);
@@ -1080,6 +1212,14 @@ static void do_bbread(dbref player, dbref cause __attribute__((unused)), int key
     XFREE(ids);
 }
 
+/**
+ * @brief The command \@bbcatchup: mark all the messages of some groups as read
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param arg    Groups, or `all`
+ */
 static void do_bbcatchup(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
     BBS_COMMAND(player);
@@ -1124,6 +1264,7 @@ static void do_bbcatchup(dbref player, dbref cause __attribute__((unused)), int 
     }
 }
 
+/** @brief The command \@bbscan: show where there are messages to read */
 static void do_bbscan(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
     BBS_COMMAND(player);
@@ -1159,6 +1300,7 @@ static void do_bbscan(dbref player, dbref cause __attribute__((unused)), int key
     }
 }
 
+/** @brief The command \@bblist: show the groups, even those that the player left */
 static void do_bblist(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
     BBS_COMMAND(player);
@@ -1193,6 +1335,14 @@ static void do_bblist(dbref player, dbref cause __attribute__((unused)), int key
     show_rule(player, '=');
 }
 
+/**
+ * @brief The command \@bbsearch: show the messages of an author
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param arg    `<group>/<author>`
+ */
 static void do_bbsearch(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
     BBS_COMMAND(player);
@@ -1217,10 +1367,13 @@ static void do_bbsearch(dbref player, dbref cause __attribute__((unused)), int k
     }
 }
 
-/* ---------------------------------------------------------------------------
- * Subscriptions
+/**
+ * @brief Leave a group, or join it again
+ *
+ * @param player Player
+ * @param arg    Group
+ * @param left   true to leave it
  */
-
 static void set_left(dbref player, char *arg, bool left)
 {
     BBS_GROUP *group = is_reader(player) ? find_group(player, arg) : NULL;
@@ -1241,6 +1394,7 @@ static void set_left(dbref player, char *arg, bool left)
     notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, left ? "BBS: You left %s." : "BBS: You joined %s.", group->name);
 }
 
+/** @brief The command \@bbleave */
 static void do_bbleave(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
     BBS_COMMAND(player);
@@ -1248,6 +1402,7 @@ static void do_bbleave(dbref player, dbref cause __attribute__((unused)), int ke
     set_left(player, arg, true);
 }
 
+/** @brief The command \@bbjoin */
 static void do_bbjoin(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
     BBS_COMMAND(player);
@@ -1255,6 +1410,15 @@ static void do_bbjoin(dbref player, dbref cause __attribute__((unused)), int key
     set_left(player, arg, false);
 }
 
+/**
+ * @brief The command \@bbnotify: hear of the new messages of a group, or not
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param arg    Group
+ * @param value  `on` or `off`
+ */
 static void do_bbnotify(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
 {
     BBS_COMMAND(player);
@@ -1323,6 +1487,7 @@ static void announce_message(const BBS_GROUP *group, dbref author)
     }
 }
 
+/** @brief Is there no room for another message in the group? */
 static bool is_full(const BBS_GROUP *group)
 {
     return group->count >= mod_bbs_config.max_messages || group->next_id == UINT_MAX;
@@ -1370,6 +1535,14 @@ static char *evaluate_signature(dbref player, const char *signature)
     return result;
 }
 
+/**
+ * @brief The command \@bbsig: text added after the messages of the player
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    BBS_SIG_CLEAR to remove it, or 0
+ * @param text   Signature, or nothing to see it
+ */
 static void do_bbsig(dbref player, dbref cause __attribute__((unused)), int key, char *text)
 {
     BBS_COMMAND(player);
@@ -1414,7 +1587,14 @@ static void do_bbsig(dbref player, dbref cause __attribute__((unused)), int key,
     XFREE(result);
 }
 
-/** @brief Post a message: it is new for everybody but its author */
+/**
+ * @brief Post a message: it is new for everybody but its author
+ *
+ * @param player Who does it
+ * @param group  Group
+ * @param title  Title
+ * @param text   Text
+ */
 static void post_message(dbref player, BBS_GROUP *group, const char *title, const char *text)
 {
     BBS_MESSAGE *message = (BBS_MESSAGE *)XCALLOC(1, sizeof(BBS_MESSAGE), "message");
@@ -1459,6 +1639,15 @@ static void tell_message(dbref player, const BBS_GROUP *group)
     announce_message(group, player);
 }
 
+/**
+ * @brief The command \@bbpost: post a message, start one, or post the one being written
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param arg    `<group>/<title>`, or nothing to end a message
+ * @param text   Text, or nothing to start a message
+ */
 static void do_bbpost(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *text)
 {
     BBS_COMMAND(player);
@@ -1553,6 +1742,7 @@ static BBS_DRAFT *own_draft(dbref player)
     return draft;
 }
 
+/** @brief The command \@bbwrite: add text to the message being written */
 static void do_bbwrite(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *text)
 {
     BBS_COMMAND(player);
@@ -1583,6 +1773,7 @@ static void do_bbwrite(dbref player, dbref cause __attribute__((unused)), int ke
     notify_quiet(player, "BBS: Text added.");
 }
 
+/** @brief The command \@bbproof: show the message being written */
 static void do_bbproof(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
     BBS_COMMAND(player);
@@ -1603,6 +1794,7 @@ static void do_bbproof(dbref player, dbref cause __attribute__((unused)), int ke
     show_rule(player, '=');
 }
 
+/** @brief The command \@bbtoss: forget the message being written */
 static void do_bbtoss(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
     BBS_COMMAND(player);
@@ -1616,7 +1808,15 @@ static void do_bbtoss(dbref player, dbref cause __attribute__((unused)), int key
     }
 }
 
-/** @brief Replace a text by another one in a text. Tells the player if it is not there */
+/**
+ * @brief Replace a text by another one in a text. Tells the player if it is not there
+ *
+ * @param player Who does it
+ * @param target Text, which is replaced
+ * @param from   What to search
+ * @param to     What to put instead
+ * @param title  It is a title: one line
+ */
 static bool replace_text(dbref player, char **target, char *from, char *to, bool title)
 {
     char *result = NULL, *line = NULL;
@@ -1645,6 +1845,15 @@ static bool replace_text(dbref player, char **target, char *from, char *to, bool
     return changed;
 }
 
+/**
+ * @brief The command \@bbedit: replace a text in a message, or in the one being written
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param arg    `<group>/<message>`, or nothing
+ * @param change `<old>/<new>`
+ */
 static void do_bbedit(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *change)
 {
     BBS_COMMAND(player);
@@ -1703,6 +1912,14 @@ static void do_bbedit(dbref player, dbref cause __attribute__((unused)), int key
     }
 }
 
+/**
+ * @brief The command \@bbremove: remove messages
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param arg    `<group>/<messages>`
+ */
 static void do_bbremove(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
     BBS_COMMAND(player);
@@ -1753,6 +1970,14 @@ static void do_bbremove(dbref player, dbref cause __attribute__((unused)), int k
     XFREE(ids);
 }
 
+/**
+ * @brief The command \@bbmove: move a message to another group
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param arg    `<group>/<message> to <group>`
+ */
 static void do_bbmove(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
     BBS_COMMAND(player);
@@ -1831,6 +2056,15 @@ static void do_bbmove(dbref player, dbref cause __attribute__((unused)), int key
     notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "BBS: The message is now %d/%d, in %s.", to->number, to->count, to->name);
 }
 
+/**
+ * @brief The command \@bbtimeout: choose when messages expire
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param arg    `<group>/<messages>`
+ * @param value  Days
+ */
 static void do_bbtimeout(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
 {
     BBS_COMMAND(player);
@@ -1895,7 +2129,13 @@ static void do_bbtimeout(dbref player, dbref cause __attribute__((unused)), int 
  * Commands of the wizards
  */
 
-/** @brief Name of a group, for XFREE(). Tells the player and returns NULL if it is not good */
+/**
+ * @brief Name of a group, for XFREE(). Tells the player and returns NULL if it is not good
+ *
+ * @param player  Who does it
+ * @param text    Text
+ * @param renamed Group that changes its name, or NULL for a new one
+ */
 static char *group_name(dbref player, const char *text, const BBS_GROUP *renamed)
 {
     char *name = one_line(text, BBS_NAME_SIZE);
@@ -1924,6 +2164,7 @@ static char *group_name(dbref player, const char *text, const BBS_GROUP *renamed
     return name;
 }
 
+/** @brief The command \@bbnewgroup: create a group */
 static void do_bbnewgroup(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
     BBS_COMMAND(player);
@@ -1960,6 +2201,7 @@ static void do_bbnewgroup(dbref player, dbref cause __attribute__((unused)), int
     log_write(LOG_ALWAYS, "BBS", "GROUP", "%s(#%d) created group %d, %s", Name(player), player, number, name);
 }
 
+/** @brief The command \@bbcleargroup: remove a group and its messages */
 static void do_bbcleargroup(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
     BBS_COMMAND(player);
@@ -2013,7 +2255,14 @@ static char *lock_text(dbref player, const BBS_LOCK *lock)
     return lock->key ? unparse_boolexp(player, lock->key) : XSTRDUP("none", "text");
 }
 
-/** @brief Change a lock: flag/<flag>, <attribute>/<value>, any lock of @lock, or nothing to remove it */
+/**
+ * @brief Change a lock: flag/\<flag>, \<attribute>/\<value>, any lock of \@lock, or nothing to remove it
+ *
+ * @param player Who does it
+ * @param arg    Group
+ * @param value  Lock
+ * @param write  The lock to write, not the one to read
+ */
 static void change_lock(dbref player, char *arg, char *value, bool write)
 {
     BBS_GROUP *group = is_admin(player) ? find_group(player, arg) : NULL;
@@ -2082,6 +2331,7 @@ static void change_lock(dbref player, char *arg, char *value, bool write)
     XFREE(text);
 }
 
+/** @brief The command \@bblock: choose who can read a group */
 static void do_bblock(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
 {
     BBS_COMMAND(player);
@@ -2089,6 +2339,7 @@ static void do_bblock(dbref player, dbref cause __attribute__((unused)), int key
     change_lock(player, arg, value, false);
 }
 
+/** @brief The command \@bbwritelock: choose who can write in a group */
 static void do_bbwritelock(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
 {
     BBS_COMMAND(player);
@@ -2096,6 +2347,7 @@ static void do_bbwritelock(dbref player, dbref cause __attribute__((unused)), in
     change_lock(player, arg, value, true);
 }
 
+/** @brief Show the settings of a group */
 static void show_config(dbref player, const BBS_GROUP *group)
 {
     char *read = lock_text(player, &group->read), *write = lock_text(player, &group->write);
@@ -2107,6 +2359,15 @@ static void show_config(dbref player, const BBS_GROUP *group)
     XFREE(write);
 }
 
+/**
+ * @brief The command \@bbconfig: show or change a setting, of the board or of a group
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param arg    `<group>/<setting>`, a group or a setting
+ * @param value  New value
+ */
 static void do_bbconfig(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
 {
     BBS_COMMAND(player);
@@ -2245,7 +2506,14 @@ static dbref function_reader(dbref player, char *name, char *buff, char **bufc)
     return reader;
 }
 
-/** @brief search_group(), for a function: writes an error if there is none */
+/**
+ * @brief search_group(), for a function: writes an error if there is none
+ *
+ * @param reader Who reads
+ * @param name   Name
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ */
 static BBS_GROUP *function_group(dbref reader, char *name, char *buff, char **bufc)
 {
     bool several = false;
@@ -2259,6 +2527,14 @@ static BBS_GROUP *function_group(dbref reader, char *name, char *buff, char **bu
     return group;
 }
 
+/**
+ * @brief Add a number to a list of the softcode
+ *
+ * @param number Number
+ * @param first  Is it the first one? It becomes false
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ */
 static void add_number(long number, bool *first, char *buff, char **bufc)
 {
     if (!*first)
@@ -2270,7 +2546,7 @@ static void add_number(long number, bool *first, char *buff, char **bufc)
     XSAFELTOS(buff, bufc, number, LBUF_SIZE);
 }
 
-/** @brief bbgroups([<player>]): numbers of the groups that a player can read */
+/** @brief bbgroups([\<player>]): numbers of the groups that a player can read */
 static void fun_bbgroups(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     BBS_FUNCTION;
@@ -2292,7 +2568,7 @@ static void fun_bbgroups(char *buff, char **bufc, dbref player, dbref caller __a
     }
 }
 
-/** @brief bbgroup(<group>, <what>[, <player>]): something about a group */
+/** @brief bbgroup(\<group>, \<what>[, \<player>]): something about a group */
 static void fun_bbgroup(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     BBS_FUNCTION;
@@ -2364,7 +2640,7 @@ static void fun_bbgroup(char *buff, char **bufc, dbref player, dbref caller __at
     XSAFELTOS(buff, bufc, number, LBUF_SIZE);
 }
 
-/** @brief bbmessages(<group>[, <all|unread>[, <player>]]): numbers of the messages of a group */
+/** @brief bbmessages(\<group>[, \<all|unread>[, \<player>]]): numbers of the messages of a group */
 static void fun_bbmessages(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     BBS_FUNCTION;
@@ -2404,7 +2680,7 @@ static void fun_bbmessages(char *buff, char **bufc, dbref player, dbref caller _
     }
 }
 
-/** @brief bbmessage(<group>/<number>, <what>[, <player>]): something about a message. It stays unread */
+/** @brief bbmessage(\<group>/\<number>, \<what>[, \<player>]): something about a message. It stays unread */
 static void fun_bbmessage(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     BBS_FUNCTION;
@@ -2477,7 +2753,7 @@ static void fun_bbmessage(char *buff, char **bufc, dbref player, dbref caller __
     }
 }
 
-/** @brief bbpost(<group>/<title>, <text>[, <player>]): post a message, and return its number */
+/** @brief bbpost(\<group>/\<title>, \<text>[, \<player>]): post a message, and return its number */
 static void fun_bbpost(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     if (command_running)
@@ -2605,7 +2881,14 @@ static bool run_board_groups(dbref player, const JSON_OBJECT *request __attribut
     return true;
 }
 
-/** @brief What a list and a message both have */
+/**
+ * @brief What a list and a message both have
+ *
+ * @param reply   Answer to complete
+ * @param player  Who does it
+ * @param message Message
+ * @param member  Reader
+ */
 static void describe_message(TEXT *reply, dbref player, const BBS_MESSAGE *message, const BBS_MEMBER *member)
 {
     char *name = author_name(player, message);
@@ -2793,10 +3076,12 @@ static const API_OPERATION mod_bbs_operations[] = {
     {"board_remove", "@bbremove", run_board_remove, {NULL}, true, true},
     {NULL, NULL, NULL, {NULL}, false, false}};
 
-/* ---------------------------------------------------------------------------
- * File
+/**
+ * @brief Write a permission in the file
+ *
+ * @param f    File
+ * @param lock Permission
  */
-
 static void put_lock(FILE *f, const BBS_LOCK *lock)
 {
     putstring(f, lock->flag);
@@ -2804,6 +3089,13 @@ static void put_lock(FILE *f, const BBS_LOCK *lock)
     fprintf(f, "-\n");
 }
 
+/**
+ * @brief Read a permission of the file
+ *
+ * @param f    File
+ * @param lock Permission
+ * @return false if it is damaged
+ */
 static bool get_lock(FILE *f, BBS_LOCK *lock)
 {
     lock->flag = getstring(f, true);
@@ -2817,6 +3109,7 @@ static bool get_lock(FILE *f, BBS_LOCK *lock)
     return getboolexp(f, &lock->key) && getc(f) == '-' && getc(f) == '\n';
 }
 
+/** @brief Write the file of the board: called by the server at each dump */
 void mod_bbs_dump_database(FILE *f)
 {
     fprintf(f, "+V1\n");
@@ -2899,6 +3192,11 @@ static char *get_optional(FILE *f)
     return text;
 }
 
+/**
+ * @brief Read a group of the file
+ *
+ * @return The group, or NULL if it is damaged
+ */
 static BBS_GROUP *read_group(FILE *f)
 {
     BBS_GROUP *group = (BBS_GROUP *)XCALLOC(1, sizeof(BBS_GROUP), "group");
@@ -2925,6 +3223,13 @@ static BBS_GROUP *read_group(FILE *f)
     return group;
 }
 
+/**
+ * @brief Read a message of the file
+ *
+ * @param f     File
+ * @param group Its group
+ * @return false if it is damaged
+ */
 static bool read_message(FILE *f, BBS_GROUP *group)
 {
     BBS_MESSAGE *message = (BBS_MESSAGE *)XCALLOC(1, sizeof(BBS_MESSAGE), "message");
@@ -2954,6 +3259,13 @@ static bool read_message(FILE *f, BBS_GROUP *group)
     return true;
 }
 
+/**
+ * @brief Read what a group knows of a player
+ *
+ * @param f     File
+ * @param group Group
+ * @return false if it is damaged
+ */
 static bool read_member(FILE *f, BBS_GROUP *group)
 {
     BBS_MEMBER *member = (BBS_MEMBER *)XCALLOC(1, sizeof(BBS_MEMBER), "member");
@@ -3003,6 +3315,11 @@ static bool read_member(FILE *f, BBS_GROUP *group)
     return true;
 }
 
+/**
+ * @brief Read a message being written
+ *
+ * @return false if it is damaged
+ */
 static bool read_draft(FILE *f)
 {
     BBS_DRAFT *draft = (BBS_DRAFT *)XCALLOC(1, sizeof(BBS_DRAFT), "draft"), **link = &drafts;
@@ -3033,6 +3350,11 @@ static bool read_draft(FILE *f)
     return true;
 }
 
+/**
+ * @brief Read a signature
+ *
+ * @return false if it is damaged
+ */
 static bool read_signature(FILE *f)
 {
     dbref player = getref(f);
@@ -3051,6 +3373,7 @@ static bool read_signature(FILE *f)
     return good;
 }
 
+/** @brief Read the file of the board: called by the server when it starts */
 void mod_bbs_load_database(FILE *f)
 {
     char *line = getstring(f, false);
@@ -3107,10 +3430,7 @@ void mod_bbs_load_database(FILE *f)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * Hooks
- */
-
+/** @brief Remove the messages that expired, each minute. The functions from here to the end are called by the server */
 void mod_bbs_do_second(void)
 {
     static time_t next = 0;
@@ -3122,6 +3442,13 @@ void mod_bbs_do_second(void)
     }
 }
 
+/**
+ * @brief A player connects: tell them how many messages they have not read
+ *
+ * @param player Who does it
+ * @param reason Why
+ * @param num    Number of connections of the player
+ */
 void mod_bbs_announce_connect(dbref player, const char *reason __attribute__((unused)), int num __attribute__((unused)))
 {
     BBS_COMMAND(player);
@@ -3230,6 +3557,7 @@ FUN mod_bbs_functable[] = {
     {"BBPOST", fun_bbpost, 0, FN_VARARGS | FN_DBFX | FN_OUTFX, CA_NO_SLAVE | CA_NO_GUEST, NULL},
     {NULL, NULL, 0, 0, 0, NULL}};
 
+/** @brief Start of the module: settings, commands, functions, powers and operations of the API */
 void mod_bbs_init(void)
 {
     use_server_version(&mod_bbs_version, "Bulletin board");

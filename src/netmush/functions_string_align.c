@@ -2,9 +2,10 @@
  * @file functions_string_align.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Column-alignment functions (ALIGN, LALIGN)
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -156,6 +157,9 @@ static const char *align_parse_column(const char *spec, ALIGN_COLUMN *column)
  * @brief Write the fill character, within the limits of the buffer
  *
  * @param count How many columns. Nothing is written if it is negative.
+ * @param layout Columns
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
  */
 static void align_fill(const ALIGN_LAYOUT *layout, int count, char *buff, char **bufc)
 {
@@ -243,6 +247,7 @@ static void align_find_word_start(ALIGN_COLUMN *column)
  * @brief Move word_end to the end of the word at word_start. A word longer than the column is cut.
  *
  * @param width Width of the column on this line
+ * @param column Column
  */
 static void align_find_word_end(ALIGN_COLUMN *column, int width)
 {
@@ -352,6 +357,8 @@ static void align_find_line(ALIGN_COLUMN *column, int width)
  * @param layout All the columns
  * @param i Number of the column
  * @param width Width of the column on this line
+ * @param buff Buffer of the result
+ * @param bufc Where to write next in it
  */
 static void align_print_line(const ALIGN_LAYOUT *layout, int i, int width, char *buff, char **bufc)
 {
@@ -429,6 +436,8 @@ static void align_next_line(ALIGN_LAYOUT *layout, int i)
  *
  * @param layout All the columns
  * @param i Number of the column, which must not be merged
+ * @param buff Buffer of the result
+ * @param bufc Where to write next in it
  */
 static void align_write_column(ALIGN_LAYOUT *layout, int i, char *buff, char **bufc)
 {
@@ -468,6 +477,8 @@ static void align_write_column(ALIGN_LAYOUT *layout, int i, char *buff, char **b
  * @param row_sep Separator between rows
  * @param buff Output buffer
  * @param bufc Output buffer tracker
+ * @param player Object that runs it
+ * @param cause  Object that started everything
  */
 static void perform_align(int n_cols, char **raw_colstrs, char **data, const char *fillc, Delim col_sep, Delim row_sep, char *buff, char **bufc, dbref player, dbref cause)
 {
@@ -521,6 +532,7 @@ static void perform_align(int n_cols, char **raw_colstrs, char **data, const cha
 	XFREE(layout.columns);
 }
 
+/** @brief align(\<widths>,\<text>[,...][,\<filler>[,\<column separator>[,\<row separator>]]]): texts in columns */
 void fun_align(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char **raw_colstrs;
@@ -580,6 +592,10 @@ void fun_align(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	XFREE(raw_colstrs);
 }
 
+/**
+ * @brief lalign(\<widths>,\<texts>[,\<separator>[,\<filler>[,\<column separator>[,\<row separator>]]]]): as align(),
+ * with the texts in a list
+ */
 void fun_lalign(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char **raw_colstrs, **data;

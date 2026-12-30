@@ -1,10 +1,11 @@
 /**
  * @file object_locate.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Where an object is, and objects named in a command: <object>/<attribute>, possessive names, ranges
+ * @brief Where an object is, and objects named in a command: \<object>/\<attribute>, possessive names, ranges
+ * @ingroup object
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -26,9 +27,13 @@
 #include <unistd.h>
 #include <dlfcn.h>
 
-/* ---------------------------------------------------------------------------
+/**
+ * @brief Choose between two results of a search, when none is an object
+ *
+ * @param old First result
+ * @param new Second one
+ * @return The one that says more: NOPERM, then AMBIGUOUS, then NOTHING
  */
-
 static dbref promote_dflt(dbref old, dbref new)
 {
 	switch (new)
@@ -55,6 +60,17 @@ static dbref promote_dflt(dbref old, dbref new)
 	return NOTHING;
 }
 
+/**
+ * @brief The work of match_possessed(), which calls itself for each `'s`
+ *
+ * @param player      Who searches
+ * @param thing       Where to search
+ * @param target      Text
+ * @param dflt        Result found before
+ * @param check_enter Only search in objects that the player can enter
+ * @param tries       Count of the searches, which has a limit
+ * @return The object, NOTHING, AMBIGUOUS or NOPERM
+ */
 static dbref match_possessed_in(dbref player, dbref thing, char *target, dbref dflt, int check_enter, int *tries)
 {
 	dbref result, result1;
@@ -223,6 +239,16 @@ static dbref match_possessed_in(dbref player, dbref thing, char *target, dbref d
 	return dflt;
 }
 
+/**
+ * @brief Look for something that belongs to another object: `Joe's bag's key`
+ *
+ * @param player      Who searches
+ * @param thing       Where to search
+ * @param target      Text
+ * @param dflt        Result found before: if it is an object, nothing is done
+ * @param check_enter Only search in objects that the player can enter
+ * @return The object, NOTHING, AMBIGUOUS or NOPERM
+ */
 dbref match_possessed(dbref player, dbref thing, char *target, dbref dflt, int check_enter)
 {
 	int tries = 0;
@@ -230,10 +256,13 @@ dbref match_possessed(dbref player, dbref thing, char *target, dbref dflt, int c
 	return match_possessed_in(player, thing, target, dflt, check_enter, &tries);
 }
 
-/* ---------------------------------------------------------------------------
- * parse_range: break up <what>,<low>,<high> syntax
+/**
+ * @brief Break up \<what>,\<low>,\<high> syntax
+ *
+ * @param name       Text. It is cut before the first comma
+ * @param low_bound  Gets the first object
+ * @param high_bound Gets the last one
  */
-
 void parse_range(char **name, dbref *low_bound, dbref *high_bound)
 {
 	char *buff1, *buff2;
@@ -306,6 +335,15 @@ void parse_range(char **name, dbref *low_bound, dbref *high_bound)
 	}
 }
 
+/**
+ * @brief Read the object of `<object>/<rest>`
+ *
+ * @param player Who types it
+ * @param thing  Text, cut at the `/`
+ * @param after  Gets the rest, or NULL without a `/`
+ * @param it     Gets the object
+ * @return true if the object exists
+ */
 int parse_thing_slash(dbref player, char *thing, char **after, dbref *it)
 {
 	char *str;
@@ -381,6 +419,17 @@ static int find_lock(dbref player, char *name)
 	return !inherit ? lock : children_lock(lock) ? children_lock(lock) : -1;
 }
 
+/**
+ * @brief Read `<object>` or `<object>/<lock>`
+ *
+ * @param player Who types it
+ * @param what   Text
+ * @param it     Gets the object
+ * @param attr   Gets the lock, the default one if there is no name
+ * @param errmsg Buffer for an error
+ * @param bufc   Where to write next in it
+ * @return 0 after an error
+ */
 int get_obj_and_lock(dbref player, char *what, dbref *it, ATTR **attr, char *errmsg, char **bufc)
 {
 	char *str, *tbuf;
@@ -434,11 +483,10 @@ int get_obj_and_lock(dbref player, char *what, dbref *it, ATTR **attr, char *err
 	return 1;
 }
 
-/* ---------------------------------------------------------------------------
- * where_is: Returns place where obj is linked into a list.
- * ie. location for players/things, source for exits, NOTHING for rooms.
+/**
+ * @brief Returns place where obj is linked into a list. ie. location for players/things, source for exits, NOTHING for
+ * rooms
  */
-
 dbref where_is(dbref what)
 {
 	dbref loc;
@@ -468,11 +516,11 @@ dbref where_is(dbref what)
 	return loc;
 }
 
-/* ---------------------------------------------------------------------------
- * where_room: Return room containing player, or NOTHING if no room or
- * recursion exceeded.  If player is a room, returns itself.
+/**
+ * @brief Return room containing player, or NOTHING if no room or recursion exceeded
+ *
+ * If player is a room, returns itself.
  */
-
 dbref where_room(dbref what)
 {
 	int count;
@@ -506,6 +554,14 @@ dbref where_room(dbref what)
 	return NOTHING;
 }
 
+/**
+ * @brief Can a player know where an object is?
+ *
+ * @param player Player
+ * @param it     Object
+ * @param cause  Object that started everything
+ * @return 1 or 0
+ */
 int locatable(dbref player, dbref it, dbref cause)
 {
 	dbref loc_it, room_it, player_loc;
@@ -561,11 +617,7 @@ int locatable(dbref player, dbref it, dbref cause)
 	return 0;
 }
 
-/* ---------------------------------------------------------------------------
- * nearby: Check if thing is nearby player (in inventory, in same room, or
- * IS the room.
- */
-
+/** @brief Check if thing is nearby player (in inventory, in same room, or IS the room */
 int nearby(dbref player, dbref thing)
 {
 	int thing_loc, player_loc;

@@ -2,13 +2,14 @@
  * @file net_address.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Addresses of the clients, IPv4 and IPv6
+ * @ingroup net
  * @version 4.0
  *
  * All of them are kept as IPv6. An IPv4 address is then ::ffff:1.2.3.4, as the system gives it on a port
  * that accepts both, but everybody sees and types 1.2.3.4. The address :: is the one of a session that does
  * not come from the network.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -31,7 +32,12 @@ bool address_is_ipv4(const struct in6_addr *address)
 	return IN6_IS_ADDR_V4MAPPED(address);
 }
 
-/** @brief Read an address typed as 1.2.3.4 or 2001:db8::1 */
+/**
+ * @brief Read an address typed as 1.2.3.4 or 2001:db8::1
+ *
+ * @param text    Text
+ * @param address Gets the address
+ */
 bool address_read(const char *text, struct in6_addr *address)
 {
 	struct in_addr ipv4;
@@ -47,7 +53,12 @@ bool address_read(const char *text, struct in6_addr *address)
 	return inet_pton(AF_INET6, text, address) == 1;
 }
 
-/** @brief Write an address as a player reads it */
+/**
+ * @brief Write an address as a player reads it
+ *
+ * @param address Address
+ * @param text    Gets the text
+ */
 void address_text(const struct in6_addr *address, char text[INET6_ADDRSTRLEN])
 {
 	if (address_is_ipv4(address))
@@ -60,13 +71,23 @@ void address_text(const struct in6_addr *address, char text[INET6_ADDRSTRLEN])
 	}
 }
 
-/** @brief Tell if two addresses are the same */
+/**
+ * @brief Tell if two addresses are the same
+ *
+ * @param a Address
+ * @param b The other one
+ */
 bool address_equal(const struct in6_addr *a, const struct in6_addr *b)
 {
 	return !memcmp(a, b, sizeof(*a));
 }
 
-/** @brief Only keep the bits of an address that a mask has */
+/**
+ * @brief Only keep the bits of an address that a mask has
+ *
+ * @param address Address
+ * @param mask    Mask
+ */
 struct in6_addr address_mask(const struct in6_addr *address, const struct in6_addr *mask)
 {
 	struct in6_addr result;

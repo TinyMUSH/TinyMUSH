@@ -2,14 +2,15 @@
  * @file net_passwords.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Hash the passwords that are typed, without stopping the game
+ * @ingroup net
  * @version 4.0
  *
- * A good hash is slow on purpose: about 50 milliseconds. The "connect", "create" or "@password" command of
+ * A good hash is slow on purpose: about 50 milliseconds. The "connect", "create" or "\@password" command of
  * a connection stays the first of its queue while netmush-password works. The connection then runs it as usual, and
- * finds here the hashes that it needs. If they are not here, for example because "@password" comes from an
+ * finds here the hashes that it needs. If they are not here, for example because "\@password" comes from an
  * object or because the slave does not run, the main loop hashes the passwords itself.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -55,6 +56,7 @@ static LOGIN_CHECK *requests = NULL; /*!< In the order of their turns */
 static LOGIN_CHECK *working = NULL;	 /*!< The one that netmush-password has: only one, so that the order stays here */
 static unsigned long current_turn = 0;
 
+/** @brief Erase a password, and free it */
 static void free_secret(char *secret)
 {
 	if (secret)
@@ -65,6 +67,7 @@ static void free_secret(char *secret)
 	XFREE(secret);
 }
 
+/** @brief Free a request, and erase its passwords */
 static void free_check(LOGIN_CHECK *check)
 {
 	free_secret(check->password);
@@ -374,6 +377,9 @@ static void send_request(DESC *d, dbref player, const char *password, const char
 
 /**
  * @brief Find the passwords of a "connect" or "create" command, or the one that follows "cn"
+ *
+ * @param d       Connection
+ * @param command Line, or password
  */
 static void read_login_command(DESC *d, const char *command)
 {
@@ -411,7 +417,10 @@ static void read_login_command(DESC *d, const char *command)
 }
 
 /**
- * @brief Find the passwords of a "@password" command, or the one of "@sshkey/add"
+ * @brief Find the passwords of a "\@password" command, or the one of "\@sshkey/add"
+ *
+ * @param d       Connection
+ * @param command Line, or password
  */
 static void read_password_command(DESC *d, const char *command)
 {

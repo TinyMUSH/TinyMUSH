@@ -2,9 +2,10 @@
  * @file sql_sqlite.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief SQLite, for netmush-sqlite. A query can only touch the database of the game, and no other file
+ * @ingroup slaves
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -58,7 +59,12 @@ static int is_over(void *data)
 	return query_is_over(data);
 }
 
-/** @brief The database is locked: by the other thread, or by another program. Returns 0 to give up */
+/**
+ * @brief The database is locked: by the other thread, or by another program. Returns 0 to give up
+ *
+ * @param data  Thread, a LANE
+ * @param count How many times it was called for this lock
+ */
 static int wait_lock(void *data, int count __attribute__((unused)))
 {
 	if (query_is_over(data))
@@ -70,7 +76,16 @@ static int wait_lock(void *data, int count __attribute__((unused)))
 	return 1;
 }
 
-/** @brief Tell if a query can do an action. Those that open a file, or that change the connection, are refused */
+/**
+ * @brief Tell if a query can do an action. Those that open a file, or that change the connection, are refused
+ *
+ * @param data   Connection
+ * @param action SQLITE_*
+ * @param first  Depends on the action
+ * @param second Depends on the action
+ * @param third  Name of the database
+ * @param fourth Trigger or view that does it
+ */
 static int allow(void *data, int action, const char *first, const char *second, const char *third __attribute__((unused)), const char *fourth __attribute__((unused)))
 {
 	/* They only tell something, but the last one */
@@ -106,7 +121,12 @@ static int allow(void *data, int action, const char *first, const char *second, 
 	return SQLITE_DENY;
 }
 
-/** @brief Read a number that a PRAGMA gives, or -1 */
+/**
+ * @brief Read a number that a PRAGMA gives, or -1
+ *
+ * @param db    Database
+ * @param query Query
+ */
 static long long ask_number(sqlite3 *db, const char *query)
 {
 	sqlite3_stmt *statement = NULL;
@@ -121,7 +141,12 @@ static long long ask_number(sqlite3 *db, const char *query)
 	return number;
 }
 
-/** @brief Use the mode WAL. Returns false if it failed */
+/**
+ * @brief Use the mode WAL. Returns false if it failed
+ *
+ * @param db   Database
+ * @param lane Thread, with its connection
+ */
 static bool use_wal(sqlite3 *db, LANE *lane)
 {
 	int result = sqlite3_exec(db, "PRAGMA journal_mode=WAL", NULL, NULL, NULL);
@@ -134,7 +159,12 @@ static bool use_wal(sqlite3 *db, LANE *lane)
 	return result == SQLITE_OK;
 }
 
-/** @brief Open the database, and create it if there is none. Returns NULL if it failed */
+/**
+ * @brief Open the database, and create it if there is none. Returns NULL if it failed
+ *
+ * @param lane  Thread, with its connection
+ * @param error Buffer for an error
+ */
 void *engine_open(LANE *lane, char *error)
 {
 	const char *database = setting(VALUE_SQL_DATABASE);
@@ -172,7 +202,12 @@ void *engine_open(LANE *lane, char *error)
 	return c;
 }
 
-/** @brief Tell if there is another query after the first one: a comment is not one */
+/**
+ * @brief Tell if there is another query after the first one: a comment is not one
+ *
+ * @param db   Database
+ * @param rest Text after the first query
+ */
 static bool has_more(sqlite3 *db, const char *rest)
 {
 	sqlite3_stmt *statement = NULL;
@@ -277,6 +312,7 @@ bool engine_is_lost(void *connection)
 	return ((CONNECTION *)connection)->lost;
 }
 
+/** @brief Close the database */
 void engine_close(void *connection)
 {
 	CONNECTION *c = connection;
@@ -285,7 +321,12 @@ void engine_close(void *connection)
 	free(c);
 }
 
-/** @brief Make a coherent copy of a database, also while others use it. Writes the errors on its output */
+/**
+ * @brief Make a coherent copy of a database, also while others use it. Writes the errors on its output
+ *
+ * @param database File
+ * @param copy     Its copy
+ */
 bool engine_copy(const char *database, const char *copy)
 {
 	sqlite3 *from = NULL, *to = NULL;

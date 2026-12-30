@@ -1,6 +1,7 @@
 /**
  * @file skeleton.c
  * @brief Skeleton module - complete template for new modules
+ * @ingroup modules
  * @version 1.0
  *
  * A working module with a configuration parameter, a command, a function and a
@@ -46,7 +47,7 @@ MODVER mod_skeleton_version = {
     .email = "tinymush@googlegroups.com",
     .url = "https://github.com/TinyMUSH/",
     .description = "Skeleton module - template for new modules",
-    .copyright = "Copyright (C) 1989-2025 TinyMUSH development team",
+    .copyright = "Copyright (C) 1989-2027 TinyMUSH development team",
 };
 
 /**
@@ -63,8 +64,8 @@ HASHTAB mod_skeleton_data_htab;
 
 /**
  * Module hash table list.
- * The server finds this table by its name: mod_<name>_hashtable for the tables
- * whose keys are strings, mod_<name>_nhashtable when they are numbers.
+ * The server finds this table by its name: mod_\<name>_hashtable for the tables
+ * whose keys are strings, mod_\<name>_nhashtable when they are numbers.
  */
 MODHASHES mod_skeleton_hashtable[] = {
     {"Skeleton data", &mod_skeleton_data_htab, 100, 8},
@@ -200,7 +201,7 @@ void mod_do_skeleton_function(char *buff, char **bufc, dbref player, dbref calle
  * Called once when the server starts and loads the module.
  * Initialize all module resources, hash tables, and default configuration here.
  *
- * IMPORTANT: This function MUST be named mod_<modulename>_init()
+ * IMPORTANT: This function MUST be named mod_\<modulename>_init()
  */
 void mod_skeleton_init(void)
 {

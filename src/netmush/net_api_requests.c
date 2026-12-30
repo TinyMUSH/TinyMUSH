@@ -2,9 +2,10 @@
  * @file net_api_requests.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Requests of the API that read or change the game directly
+ * @ingroup net
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -26,10 +27,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* ---------------------------------------------------------------------------
- * Parts of the reply
+/**
+ * @brief Add an error to a reply
+ *
+ * @param message Reply
+ * @param error   Short name of the error, for the program
+ * @param detail  Explanation, for a person
  */
-
 void api_add_error(TEXT *message, const char *error, const char *detail)
 {
     text_puts(message, ",\"error\":\"");
@@ -38,12 +42,26 @@ void api_add_error(TEXT *message, const char *error, const char *detail)
     json_add_string(message, detail, strlen(detail));
 }
 
+/**
+ * @brief Add an error to a reply, and give the result of an operation that failed
+ *
+ * @param reply  Reply
+ * @param error  Short name of the error
+ * @param detail Explanation
+ * @return Always false
+ */
 bool api_fail(TEXT *reply, const char *error, const char *detail)
 {
     api_add_error(reply, error, detail);
     return false;
 }
 
+/**
+ * @brief Add the name of a field to a reply. Its value must follow
+ *
+ * @param reply Reply
+ * @param name  Name, without a character that JSON must escape
+ */
 void api_add_name(TEXT *reply, const char *name)
 {
     text_puts(reply, ",\"");
@@ -51,7 +69,7 @@ void api_add_name(TEXT *reply, const char *name)
     text_puts(reply, "\":");
 }
 
-/** @brief Add a text of the game: its lines end with \n instead of \r\n */
+/** @brief Add a text of the game: its lines end with \\n instead of \\r\\n */
 void api_add_text(TEXT *reply, const char *name, const char *value)
 {
     TEXT text = {0};
@@ -69,6 +87,7 @@ void api_add_text(TEXT *reply, const char *name, const char *value)
     text_free(&text);
 }
 
+/** @brief Add a field with a number to a reply */
 void api_add_number(TEXT *reply, const char *name, long long value)
 {
     char number[32];
@@ -78,12 +97,14 @@ void api_add_number(TEXT *reply, const char *name, long long value)
     text_puts(reply, number);
 }
 
+/** @brief Add a field with true or false to a reply */
 void api_add_bool(TEXT *reply, const char *name, bool value)
 {
     api_add_name(reply, name);
     text_puts(reply, value ? "true" : "false");
 }
 
+/** @brief Add the number of an object, `"#123"`, or null for NOTHING */
 void api_add_dbref_value(TEXT *reply, dbref object)
 {
     char number[32];
@@ -92,19 +113,38 @@ void api_add_dbref_value(TEXT *reply, dbref object)
     text_puts(reply, (object == NOTHING) ? "null" : number);
 }
 
+/**
+ * @brief Add a field with the number of an object to a reply
+ *
+ * @param reply  Answer
+ * @param name   Name of the field
+ * @param object Object
+ */
 void api_add_dbref(TEXT *reply, const char *name, dbref object)
 {
     api_add_name(reply, name);
     api_add_dbref_value(reply, object);
 }
 
-/** @brief Add the seconds since then. The clock of the server only moves between commands. */
+/**
+ * @brief Add the seconds since then. The clock of the server only moves between commands.
+ *
+ * @param reply Answer
+ * @param name  Name of the field
+ * @param since Date
+ */
 static void _add_elapsed(TEXT *reply, const char *name, time_t since)
 {
     api_add_number(reply, name, (mushstate.now > since) ? (long long)(mushstate.now - since) : 0);
 }
 
-/** @brief Add a list of objects, such as the contents of a room */
+/**
+ * @brief Add a list of objects, such as the contents of a room
+ *
+ * @param reply Answer
+ * @param name  Name of the field
+ * @param first First object
+ */
 static void _add_dbref_list(TEXT *reply, const char *name, dbref first)
 {
     dbref object = first;
@@ -164,7 +204,12 @@ void api_clean(JSON_OBJECT *request)
     }
 }
 
-/** @brief Tell if a text has only the characters that Telnet accepts, and these */
+/**
+ * @brief Tell if a text has only the characters that Telnet accepts, and these
+ *
+ * @param field    Field of the request
+ * @param controls Other characters accepted
+ */
 bool api_is_plain(const JSON_FIELD *field, const char *controls)
 {
     for (size_t i = 0; i < field->len; i++)
@@ -180,6 +225,14 @@ bool api_is_plain(const JSON_FIELD *field, const char *controls)
     return utf8_is_ascii(field->value) || (mushconf.charset == CHARSET_UTF8 && utf8_is_clean(field->value));
 }
 
+/**
+ * @brief Read a number of a request
+ *
+ * @param request Request
+ * @param name    Field
+ * @param max     Largest number accepted
+ * @return The number, or -1 if it is missing, negative, not whole or too large
+ */
 long api_read_number(const JSON_OBJECT *request, const char *name, long max)
 {
     const JSON_FIELD *field = json_find(request, name);
@@ -194,7 +247,12 @@ long api_read_number(const JSON_OBJECT *request, const char *name, long max)
     return value <= max ? value : -1;
 }
 
-/** @brief Text of several lines, as the game keeps it: they end with \r\n. False if it is too long */
+/**
+ * @brief Text of several lines, as the game keeps it: they end with \\r\\n. False if it is too long
+ *
+ * @param field Field of the request
+ * @param text  Text to complete
+ */
 bool api_read_lines(const JSON_FIELD *field, TEXT *text)
 {
     for (const char *p = field->value; *p; p++)
@@ -237,11 +295,18 @@ static dbref _find_object(dbref player, const JSON_OBJECT *request)
     return (Good_obj(thing) && Typeof(thing) != TYPE_GARBAGE) ? thing : NOTHING;
 }
 
+/**
+ * @brief Add to a reply the error for an object that was not found
+ *
+ * @param reply Reply
+ * @return Always false
+ */
 static bool _object_not_found(TEXT *reply)
 {
     return api_fail(reply, "not_found", "There is no such object here, or several.");
 }
 
+/** @brief Can this text be the name of an attribute? */
 static bool _is_attribute_name(const JSON_FIELD *field)
 {
     return field->len > 0 && field->len < VNAME_SIZE && api_is_plain(field, "") && !strpbrk(field->value, " /");
@@ -533,6 +598,13 @@ static const API_OPERATION operations[] = {
 static const API_OPERATION **tables = NULL;
 static int table_count = 0;
 
+/**
+ * @brief Add the operations of a module to the API
+ *
+ * @param module Name of the module
+ * @param table  Its operations. The last one has no name
+ * @return false if a name is already used: nothing is added
+ */
 bool register_operations(const char *module, const API_OPERATION *table)
 {
     for (const API_OPERATION *operation = table; operation->name; operation++)
@@ -549,6 +621,12 @@ bool register_operations(const char *module, const API_OPERATION *table)
     return true;
 }
 
+/**
+ * @brief Find an operation of the server or of a module
+ *
+ * @param name Its name
+ * @return The operation, or NULL
+ */
 const API_OPERATION *api_find_operation(const char *name)
 {
     for (int i = -1; i < table_count; i++)
@@ -565,6 +643,13 @@ const API_OPERATION *api_find_operation(const char *name)
     return NULL;
 }
 
+/**
+ * @brief Find a text that an operation needs and that the request does not have
+ *
+ * @param operation Operation
+ * @param request   Request
+ * @return Name of the first missing field, or NULL if there is none
+ */
 const char *api_missing_field(const API_OPERATION *operation, const JSON_OBJECT *request)
 {
     for (const char *const *name = operation->fields; *name; name++)
@@ -580,6 +665,13 @@ const char *api_missing_field(const API_OPERATION *operation, const JSON_OBJECT 
     return NULL;
 }
 
+/**
+ * @brief Write a request as a line for the log
+ *
+ * @param operation Operation. Some are quiet: only their name is written
+ * @param request   Request
+ * @return Line to free with XFREE()
+ */
 char *api_describe(const API_OPERATION *operation, const JSON_OBJECT *request)
 {
     TEXT text = {0};
@@ -614,6 +706,12 @@ char *api_describe(const API_OPERATION *operation, const JSON_OBJECT *request)
     return line;
 }
 
+/**
+ * @brief Can the player use this command? The operations of the API ask for the permission of a command
+ *
+ * @param player  Player
+ * @param command Name of the command
+ */
 bool api_can_use(dbref player, const char *command)
 {
     char *name = XSTRDUP(command, "name");
@@ -623,6 +721,15 @@ bool api_can_use(dbref player, const char *command)
     return entry && check_cmd_access(player, entry, NULL, 0);
 }
 
+/**
+ * @brief Run an operation, if the player can use its command
+ *
+ * @param operation Operation
+ * @param player    Player
+ * @param request   Request
+ * @param reply     Reply, where the operation adds its fields
+ * @return false if there is an error in the reply
+ */
 bool api_run_operation(const API_OPERATION *operation, dbref player, const JSON_OBJECT *request, TEXT *reply)
 {
     if (!api_can_use(player, operation->command))

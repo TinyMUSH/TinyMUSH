@@ -1,10 +1,11 @@
 /**
  * @file command_list_server.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief @list for the server itself: hash tables, help files, process, memory
+ * @brief \@list for the server itself: hash tables, help files, process, memory
+ * @ingroup command
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -371,11 +372,11 @@ static size_t htab_size(const HASHTAB *htab, size_t (*data_size)(const void *dat
 	return size;
 }
 
-/*
- * Size of the data of an entry, for htab_size(). A name that is also the key
- * of the entry is not counted again.
+/**
+ * @brief Size of the data of an entry, for htab_size()
+ *
+ * A name that is also the key of the entry is not counted again.
  */
-
 static size_t command_size(const void *data)
 {
 	const CMDENT *cmd = data;
@@ -397,16 +398,19 @@ static size_t command_size(const void *data)
 	return size;
 }
 
+/** @brief Size of a command of the login screen, for htab_size() */
 static size_t logout_command_size(const void *data)
 {
 	return sizeof(NAMETAB) + text_size(((const NAMETAB *)data)->name);
 }
 
+/** @brief Size of a built-in function, for htab_size() */
 static size_t function_size(const void *data __attribute__((unused)))
 {
 	return sizeof(FUN);
 }
 
+/** @brief Size of the functions of a name made by \@function, for htab_size() */
 static size_t ufunction_size(const void *data)
 {
 	size_t size = 0;
@@ -419,45 +423,49 @@ static size_t ufunction_size(const void *data)
 	return size;
 }
 
+/** @brief Size of a flag, for htab_size() */
 static size_t flag_size(const void *data __attribute__((unused)))
 {
 	return sizeof(FLAGENT);
 }
 
+/** @brief Size of a power, for htab_size() */
 static size_t power_size(const void *data __attribute__((unused)))
 {
 	return sizeof(POWERENT);
 }
 
+/** @brief Size of an entry of a help file, for htab_size() */
 static size_t help_size(const void *data __attribute__((unused)))
 {
 	return sizeof(struct help_entry);
 }
 
+/** @brief Size of a user-named attribute, for htab_size() */
 static size_t vattr_size(const void *data __attribute__((unused)))
 {
 	return sizeof(VATTR);
 }
 
+/** @brief Size of a built-in attribute, for htab_size() */
 static size_t attr_size(const void *data)
 {
 	return sizeof(ATTR) + text_size(((const ATTR *)data)->name);
 }
 
-/*
- * One function for each line of @list memory
- */
-
+/** @brief Memory of the objects, without their names and attributes. One function for each line of \@list memory */
 static size_t mem_objects(void)
 {
 	return mushstate.db_top * sizeof(OBJ);
 }
 
+/** @brief Memory of the configuration and of the state of the server */
 static size_t mem_settings(void)
 {
 	return sizeof(CONFDATA) + sizeof(STATEDATA);
 }
 
+/** @brief Memory of the objects whose attributes were used last */
 static size_t mem_pipelines(void)
 {
 	size_t size = 0;
@@ -473,6 +481,7 @@ static size_t mem_pipelines(void)
 	return size;
 }
 
+/** @brief Memory of the names, with and without colors */
 static size_t mem_names(void)
 {
 	size_t size = sizeof(NAME *) * mushstate.db_top * 2;
@@ -485,36 +494,43 @@ static size_t mem_names(void)
 	return size;
 }
 
+/** @brief Memory of the table of the commands */
 static size_t mem_commands(void)
 {
 	return htab_size(&mushstate.command_htab, command_size);
 }
 
+/** @brief Memory of the table of the commands of the login screen */
 static size_t mem_logout_commands(void)
 {
 	return htab_size(&mushstate.logout_cmd_htab, logout_command_size);
 }
 
+/** @brief Memory of the table of the built-in functions */
 static size_t mem_functions(void)
 {
 	return htab_size(&mushstate.func_htab, function_size);
 }
 
+/** @brief Memory of the functions made by \@function */
 static size_t mem_ufunctions(void)
 {
 	return htab_size(&mushstate.ufunc_htab, ufunction_size);
 }
 
+/** @brief Memory of the table of the flags */
 static size_t mem_flags(void)
 {
 	return htab_size(&mushstate.flags_htab, flag_size);
 }
 
+/** @brief Memory of the table of the powers */
 static size_t mem_powers(void)
 {
 	return htab_size(&mushstate.powers_htab, power_size);
 }
 
+/** @brief Memory of the indexes of the help files */
 static size_t mem_helpfiles(void)
 {
 	size_t size = 0;
@@ -527,21 +543,25 @@ static size_t mem_helpfiles(void)
 	return size;
 }
 
+/** @brief Memory of the names of the user-named attributes */
 static size_t mem_vattrs(void)
 {
 	return htab_size(&mushstate.vattr_name_htab, vattr_size);
 }
 
+/** @brief Memory of the names of the built-in attributes */
 static size_t mem_attrs(void)
 {
 	return htab_size(&mushstate.attr_name_htab, attr_size);
 }
 
+/** @brief Memory of the table that finds an attribute by its number */
 static size_t mem_attr_numbers(void)
 {
 	return sizeof(ATTR *) * anum_alc_top;
 }
 
+/** @brief Memory of the stacks of the objects */
 static size_t mem_stacks(void)
 {
 	size_t size = 0;
@@ -557,6 +577,7 @@ static size_t mem_stacks(void)
 	return size;
 }
 
+/** @brief Memory of the grids of the objects */
 static size_t mem_grids(void)
 {
 	size_t size = 0;
@@ -577,6 +598,7 @@ static size_t mem_grids(void)
 	return size;
 }
 
+/** @brief Memory of the variables of the objects */
 static size_t mem_xvars(void)
 {
 	size_t size = 0;
@@ -589,6 +611,7 @@ static size_t mem_xvars(void)
 	return size;
 }
 
+/** @brief Memory of the definitions of structures */
 static size_t mem_structures(void)
 {
 	size_t size = 0;
@@ -611,6 +634,7 @@ static size_t mem_structures(void)
 	return size;
 }
 
+/** @brief Memory of the values in the structures */
 static size_t mem_structure_data(void)
 {
 	size_t size = 0;

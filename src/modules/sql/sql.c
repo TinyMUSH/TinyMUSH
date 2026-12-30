@@ -2,9 +2,10 @@
  * @file sql.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Module for SQL: a slave talks to the database, so that a long query never stops the game
+ * @ingroup modules
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -25,7 +26,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#define SQL_MAX_REQUESTS 1000 /*!< Queries of @sql that can wait */
+#define SQL_MAX_REQUESTS 1000 /*!< Queries of \@sql that can wait */
 #define SQL_MAX_WAIT 5000	  /*!< Largest sql_wait: the game does nothing else meanwhile */
 #define SQL_MAX_TIMEOUT 3600  /*!< Largest sql_timeout */
 #define SQL_GRACE 50		  /*!< Milliseconds that the slave has to say that it canceled a query */
@@ -86,7 +87,7 @@ typedef struct
 /** @brief What to do with a result */
 enum
 {
-	SQL_SHOW,	  /*!< @sql: show it to the player */
+	SQL_SHOW,	  /*!< \@sql: show it to the player */
 	SQL_TRIGGER,  /*!< Trigger an attribute with it */
 	SQL_SEMAPHORE /*!< Write it in an attribute, and notify a semaphore */
 };
@@ -117,7 +118,7 @@ typedef struct
 } SQL_RESULT;
 
 static int slave = -1;
-static bool disconnected = false; /*!< By @sqldisconnect, or never connected */
+static bool disconnected = false; /*!< By \@sqldisconnect, or never connected */
 static SQL_REQUEST *requests = NULL;
 static long last_number = 0;
 static long quick = 0;		 /*!< Query of sql() that the slave did not answer, or 0. The game can have stopped waiting for it */
@@ -152,7 +153,12 @@ static bool read_result(const char *value, SQL_RESULT *result)
 	return true;
 }
 
-/** @brief Copy a text of the database, without what a player cannot type, and with the line ends of the game */
+/**
+ * @brief Copy a text of the database, without what a player cannot type, and with the line ends of the game
+ *
+ * @param text Text
+ * @param size Its size
+ */
 static char *clean_text(const char *text, size_t size)
 {
 	char *copy = XMALLOC(size + 1, "copy"), *clean = NULL, *end = NULL;
@@ -254,7 +260,15 @@ static void tell_error(dbref player, const SQL_RESULT *result)
 	XFREE(text);
 }
 
-/** @brief Write the rows in a buffer, with separators. Returns their number */
+/**
+ * @brief Write the rows in a buffer, with separators. Returns their number
+ *
+ * @param result Answer of the database
+ * @param rows   Separator of the rows
+ * @param fields Separator of the fields
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ */
 static int write_rows(const SQL_RESULT *result, const Delim *rows, const Delim *fields, char *buff, char **bufc)
 {
 	const char *next = result->text;
@@ -295,7 +309,7 @@ static void tell_touched(dbref player, long touched)
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "SQL query touched %ld %s.", touched, (touched == 1) ? "row" : "rows");
 }
 
-/** @brief Show the result of @sql */
+/** @brief Show the result of \@sql */
 static void show_result(dbref player, const SQL_RESULT *result)
 {
 	const char *next = result->text;
@@ -349,7 +363,13 @@ static bool is_connected(void)
 	return slave >= 0 && slave_runs(slave);
 }
 
-/** @brief Send a query. Returns its number, or 0 if the slave stopped */
+/**
+ * @brief Send a query. Returns its number, or 0 if the slave stopped
+ *
+ * @param name         Kind of query, VALUE_SQL_*
+ * @param milliseconds Longest time
+ * @param query        Query
+ */
 static long send_query(const char *name, long milliseconds, const char *query)
 {
 	long number = ++last_number;
@@ -366,7 +386,7 @@ static long send_query(const char *name, long milliseconds, const char *query)
 	return sent ? number : 0;
 }
 
-/** @brief Send the first query of @sql, if the slave does none */
+/** @brief Send the first query of \@sql, if the slave does none */
 static void send_next(void)
 {
 	if (requests && !requests->number && slave >= 0 && slave_runs(slave))
@@ -632,7 +652,12 @@ static const char *refuse_query(const char *query)
 	return utf8_is_valid(query) ? NULL : "This SQL query has characters that are not valid.";
 }
 
-/** @brief Send a query, and wait for its answer. Returns it, for XFREE(), or NULL with the reason */
+/**
+ * @brief Send a query, and wait for its answer. Returns it, for XFREE(), or NULL with the reason
+ *
+ * @param query Query
+ * @param error Gets the error, or NULL
+ */
 static char *ask(const char *query, const char **error)
 {
 	long left = mod_sql_config.wait - mushstate.slave_waited / 1000;
@@ -673,7 +698,13 @@ static char *ask(const char *query, const char **error)
 	return answer;
 }
 
-/** @brief Read the separators of the rows and of the fields: the arguments first and first + 1 of a function */
+/**
+ * @brief Read the separators of the rows and of the fields: the arguments first and first + 1 of a function
+ *
+ * @param first  Number of the first argument
+ * @param rows   Gets the separator of the rows
+ * @param fields Gets the separator of the fields
+ */
 static bool read_delims(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs, int first, Delim *rows, Delim *fields)
 {
 	const int flags = DELIM_STRING | DELIM_NULL | DELIM_CRLF;
@@ -682,7 +713,7 @@ static bool read_delims(char *buff, char **bufc, dbref player, dbref caller, dbr
 		   delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, (nfargs > first) ? first + 1 : first, fields, flags);
 }
 
-/** @brief sql(<query>[, <delim>][, <field delim>]) */
+/** @brief sql(\<query>[, \<delim>][, \<field delim>]) */
 static void fun_sql(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	Delim row_delim, field_delim;
@@ -775,7 +806,7 @@ static void add_request(dbref player, const SQL_REQUEST *request, const char *qu
 	send_next();
 }
 
-/** @brief Find the attribute to trigger, with the rights of @trigger. Tells the player if it cannot be used */
+/** @brief Find the attribute to trigger, with the rights of \@trigger. Tells the player if it cannot be used */
 static bool find_trigger(dbref player, char *name, SQL_REQUEST *request)
 {
 	char *mine = XASPRINTF("mine", "me/%s", name);
@@ -796,7 +827,14 @@ static bool find_trigger(dbref player, char *name, SQL_REQUEST *request)
 	return true;
 }
 
-/** @brief Find an attribute that the player can set, and create its name. Tells the player if it cannot be used */
+/**
+ * @brief Find an attribute that the player can set, and create its name. Tells the player if it cannot be used
+ *
+ * @param player Who does it
+ * @param thing  Object
+ * @param name   Name
+ * @param number Gets the attribute
+ */
 static bool find_attribute(dbref player, dbref thing, const char *name, int *number)
 {
 	dbref owner = NOTHING;
@@ -825,7 +863,14 @@ static bool find_attribute(dbref player, dbref thing, const char *name, int *num
 	return true;
 }
 
-/** @brief Find the attribute for the result, with the rights of @set, and the semaphore, with those of @notify */
+/**
+ * @brief Find the attribute for the result, with the rights of \@set, and the semaphore, with those of \@notify
+ *
+ * @param player    Who does it
+ * @param name      `<object>/<attribute>`
+ * @param semaphore Semaphore, or nothing
+ * @param request   Request
+ */
 static bool find_semaphore(dbref player, char *name, char *semaphore, SQL_REQUEST *request)
 {
 	char *attribute = NULL, *object = NULL;
@@ -872,7 +917,7 @@ static bool find_semaphore(dbref player, char *name, char *semaphore, SQL_REQUES
 }
 
 /**
- * @brief @sql <query>, @sql/trigger <object>/<attribute>=<query>, or @sql/semaphore <object>/<attribute>,<semaphore>=<query>
+ * @brief \@sql \<query>, \@sql/trigger \<object>/\<attribute>=\<query>, or \@sql/semaphore \<object>/\<attribute>,\<semaphore>=\<query>
  */
 static void do_sql(dbref player, dbref cause __attribute__((unused)), int key, char *query)
 {
@@ -923,7 +968,7 @@ static void do_sql(dbref player, dbref cause __attribute__((unused)), int key, c
 	}
 }
 
-/** @brief sqltrigger(<object>/<attribute>, <query>[, <delim>][, <field delim>]) */
+/** @brief sqltrigger(\<object>/\<attribute>, \<query>[, \<delim>][, \<field delim>]) */
 static void fun_sqltrigger(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	SQL_REQUEST request = {0};
@@ -944,7 +989,7 @@ static void fun_sqltrigger(char *buff, char **bufc, dbref player, dbref caller, 
 	add_request(player, &request, fargs[1]);
 }
 
-/** @brief sqlsemaphore(<object>/<attribute>, <query>, <semaphore>[, <delim>][, <field delim>]) */
+/** @brief sqlsemaphore(\<object>/\<attribute>, \<query>, \<semaphore>[, \<delim>][, \<field delim>]) */
 static void fun_sqlsemaphore(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	SQL_REQUEST request = {0};
@@ -965,7 +1010,7 @@ static void fun_sqlsemaphore(char *buff, char **bufc, dbref player, dbref caller
 	add_request(player, &request, fargs[1]);
 }
 
-/** @brief sqlescape(<text>): the text can go between two ' of a query */
+/** @brief sqlescape(\<text>): the text can go between two ' of a query */
 static void fun_sqlescape(char *buff, char **bufc, dbref player __attribute__((unused)), dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
 	/* Cut in the middle of two ', the text would end the one of the query */
@@ -1005,6 +1050,7 @@ static bool connect_again(void)
 	return slave >= 0 && slave_runs(slave);
 }
 
+/** @brief Stop the slave, and end the queries that wait with an error */
 static void disconnect(void)
 {
 	static const SQL_RESULT result = {.status = SQL_ERROR, .text = SQL_NO_DATABASE};
@@ -1021,6 +1067,7 @@ static void disconnect(void)
 	}
 }
 
+/** @brief The command \@sqlconnect */
 static void do_sqlconnect(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
 	if (!connect_again())
@@ -1029,11 +1076,13 @@ static void do_sqlconnect(dbref player, dbref cause __attribute__((unused)), int
 	}
 }
 
+/** @brief The command \@sqldisconnect */
 static void do_sqldisconnect(dbref player __attribute__((unused)), dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
 	disconnect();
 }
 
+/** @brief sqlconnect(): start the slave again */
 static void fun_sqlconnect(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[] __attribute__((unused)), int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
 	if (!connect_again())
@@ -1043,6 +1092,7 @@ static void fun_sqlconnect(char *buff, char **bufc, dbref player, dbref caller _
 	}
 }
 
+/** @brief sqldisconnect(): stop the slave */
 static void fun_sqldisconnect(char *buff __attribute__((unused)), char **bufc __attribute__((unused)), dbref player __attribute__((unused)), dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[] __attribute__((unused)), int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
 	disconnect();
@@ -1070,10 +1120,7 @@ static FUN mod_sql_functable[] = {
 	{"SQLDISCONNECT", fun_sqldisconnect, 0, FN_DBFX | FN_QFX, CA_WIZARD | CA_GOD, NULL},
 	{NULL, NULL, 0, 0, 0, NULL}};
 
-/* --------------------------------------------------------------------------
- * Start
- */
-
+/** @brief Start of the module: settings, powers, commands and functions */
 void mod_sql_init(void)
 {
 	use_server_version(&mod_sql_version, "SQL databases for the softcode");

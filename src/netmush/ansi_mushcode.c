@@ -2,9 +2,10 @@
  * @file ansi_mushcode.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Conversion between colors and MUSHcode
+ * @ingroup ansi
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -64,7 +65,7 @@ bool color_state_is_set(const ColorState *color)
 /**
  * @brief Generates the percent substitutions of a ColorState, such as %xh%xr.
  *
- * A color without a letter is written %x<#rrggbb>. The substitutions apply to
+ * A color without a letter is written `%x<#rrggbb>`. The substitutions apply to
  * a normal text: they start with %xn if the state has a reset.
  *
  * @param color The color state.
@@ -111,7 +112,7 @@ char *color_state_to_mush_code(const ColorState *color)
 /**
  * @brief Generates the codes of a ColorState for ansi(), such as hrB.
  *
- * A color without a letter is written #rrggbb, after a / for the background.
+ * A color without a letter is written `#rrggbb`, after a / for the background.
  *
  * @param color The color state.
  * @return A newly allocated string with the codes.

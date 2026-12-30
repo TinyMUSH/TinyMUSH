@@ -2,9 +2,10 @@
  * @file comsys.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief DarkZone-style channel subsystem for player-to-player communication
+ * @ingroup modules
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -206,10 +207,11 @@ struct com_list
     XFREE_LATER((a));          \
     hashdelete((n), &mod_comsys_calias_htab)
 
-/* --------------------------------------------------------------------------
- * Basic channel utilities.
+/**
+ * @brief Is this object a member of the channel, connected or not?
+ *
+ * @return 1 or 0
  */
-
 static int is_onchannel(dbref player, CHANNEL *chp)
 {
     CHANWHO *wp;
@@ -223,6 +225,11 @@ static int is_onchannel(dbref player, CHANNEL *chp)
     return 0;
 }
 
+/**
+ * @brief Is this object connected, and does it listen to the channel?
+ *
+ * @return 1 or 0
+ */
 static int is_listenchannel(dbref player, CHANNEL *chp)
 {
     int i;
@@ -239,6 +246,11 @@ static int is_listenchannel(dbref player, CHANNEL *chp)
     return 0;
 }
 
+/**
+ * @brief Does this member listen to the channel, connected or not?
+ *
+ * @return 1 or 0
+ */
 static int is_listening_disconn(dbref player, CHANNEL *chp)
 {
     CHANWHO *wp;
@@ -252,6 +264,15 @@ static int is_listening_disconn(dbref player, CHANNEL *chp)
     return 0;
 }
 
+/**
+ * @brief Can this text be the name of a channel, an alias or a title?
+ *
+ * @param str       Text
+ * @param maxlen    Size of the buffer that keeps it
+ * @param ok_spaces Accept spaces
+ * @param ok_ansi   Accept colors
+ * @return 1 or 0
+ */
 static int ok_channel_string(char *str, int maxlen, int ok_spaces, int ok_ansi)
 {
     char *p;
@@ -274,6 +295,12 @@ static int ok_channel_string(char *str, int maxlen, int ok_spaces, int ok_ansi)
     return 1;
 }
 
+/**
+ * @brief Copy a title, and end its colors
+ *
+ * @param title Title
+ * @return The copy. The next call replaces it
+ */
 static char *munge_comtitle(char *title)
 {
     static char tbuf[MBUF_SIZE];
@@ -295,6 +322,16 @@ static char *munge_comtitle(char *title)
     return tbuf;
 }
 
+/**
+ * @brief Does the channel allow something to this object?
+ *
+ * @param player Object
+ * @param chp    Channel
+ * @param pflag  Flag of the channel that allows it to players
+ * @param oflag  The one that allows it to objects
+ * @param c_lock Lock that also allows it
+ * @return 1 or 0
+ */
 static int ok_chanperms(dbref player, CHANNEL *chp, int pflag, int oflag, BOOLEXP *c_lock)
 {
     if (Comm_All(player))
@@ -335,6 +372,13 @@ static int ok_chanperms(dbref player, CHANNEL *chp, int pflag, int oflag, BOOLEX
     return 0;
 }
 
+/**
+ * @brief Find an alias of a player
+ *
+ * @param player    Player
+ * @param alias_str Alias
+ * @return The alias, or NULL
+ */
 COMALIAS *lookup_calias(dbref player, char *alias_str)
 {
     char *s;
@@ -350,10 +394,7 @@ COMALIAS *lookup_calias(dbref player, char *alias_str)
     return (cas);
 }
 
-/* --------------------------------------------------------------------------
- * More complex utilities.
- */
-
+/** @brief Make again the list of the members of a channel who are connected */
 static void update_comwho(CHANNEL *chp)
 {
     /* We have to call this every time a channel is joined or left,
@@ -410,7 +451,7 @@ static void update_comwho(CHANNEL *chp)
 /** What Chatformat gets about something that was said */
 typedef struct
 {
-    const char *type;  /*!< " for a text, : or ; for a pose, | for @cemit, @ for the channel itself */
+    const char *type;  /*!< " for a text, : or ; for a pose, | for \@cemit, @ for the channel itself */
     const char *text;  /*!< Text as it was typed */
     const char *name;  /*!< Name of the speaker, or nothing if the channel hides it */
     const char *title; /*!< Title of the speaker on this channel */
@@ -543,7 +584,13 @@ static void com_message_as(CHANNEL *chp, char *msg, dbref cause, const COMTEXT *
     }
 }
 
-/** @brief Send a message of the channel itself: who comes, who goes... */
+/**
+ * @brief Send a message of the channel itself: who comes, who goes...
+ *
+ * @param chp   Channel
+ * @param msg   Text
+ * @param cause Object that started everything
+ */
 static void com_message(CHANNEL *chp, char *msg, dbref cause)
 {
     com_message_as(chp, msg, cause, NULL);
@@ -561,7 +608,12 @@ static int history_size(const CHANNEL *chp)
     return (chp->history_size < limit) ? chp->history_size : limit;
 }
 
-/** @brief Forget the oldest messages, until this number is left */
+/**
+ * @brief Forget the oldest messages, until this number is left
+ *
+ * @param chp   Channel
+ * @param count How many to keep
+ */
 static void trim_history(CHANNEL *chp, int count)
 {
     while (chp->history && chp->history_count > count)
@@ -580,7 +632,14 @@ static void trim_history(CHANNEL *chp, int count)
     }
 }
 
-/** @brief Add a message at the end. The text then belongs to the channel */
+/**
+ * @brief Add a message at the end. The text then belongs to the channel
+ *
+ * @param chp    Channel
+ * @param sent   When
+ * @param sender Who said it
+ * @param text   Text
+ */
 static void add_history(CHANNEL *chp, time_t sent, dbref sender, char *text)
 {
     CHANMSG *message = (CHANMSG *)XMALLOC(sizeof(CHANMSG), "message");
@@ -603,7 +662,14 @@ static void add_history(CHANNEL *chp, time_t sent, dbref sender, char *text)
     chp->history_count++;
 }
 
-/** @brief Send what somebody said, and keep it if the channel has a history. Who comes and goes is not kept */
+/**
+ * @brief Send what somebody said, and keep it if the channel has a history. Who comes and goes is not kept
+ *
+ * @param chp   Channel
+ * @param msg   Text as it is shown
+ * @param cause Object that started everything
+ * @param said  The same in parts, for the formats
+ */
 static void say_on_channel(CHANNEL *chp, char *msg, dbref cause, const COMTEXT *said)
 {
     com_message_as(chp, msg, cause, said);
@@ -642,7 +708,12 @@ static bool can_recall(dbref player, CHANNEL *chp)
     return is_onchannel(player, chp) && ok_recvchannel(player, chp);
 }
 
-/** @brief First of the last messages of a channel */
+/**
+ * @brief First of the last messages of a channel
+ *
+ * @param chp   Channel
+ * @param count How many
+ */
 static const CHANMSG *last_messages(CHANNEL *chp, int count)
 {
     trim_history(chp, history_size(chp));
@@ -657,7 +728,13 @@ static const CHANMSG *last_messages(CHANNEL *chp, int count)
     return message;
 }
 
-/** @brief Show the last messages: "<alias> last" */
+/**
+ * @brief Show the last messages: "\<alias> last"
+ *
+ * @param player Who does it
+ * @param chp    Channel
+ * @param count  How many
+ */
 static void show_history(dbref player, CHANNEL *chp, int count)
 {
     if (!can_recall(player, chp))
@@ -724,7 +801,12 @@ static void show_history(dbref player, CHANNEL *chp, int count)
     XFREE(html);
 }
 
-/** @brief Tell if a text is "last" or "last <number>", and read the number. Anything else is a message to send */
+/**
+ * @brief Tell if a text is "last" or "last \<number>", and read the number. Anything else is a message to send
+ *
+ * @param text  Text
+ * @param count Gets the number
+ */
 static bool is_recall(const char *text, int *count)
 {
     if (strncmp(text, "last", 4))
@@ -767,6 +849,13 @@ static void forget_sender(dbref sender)
     }
 }
 
+/**
+ * @brief Remove a member from a channel, and tell the others
+ *
+ * @param player   Member, whose aliases are already gone
+ * @param chp      Channel
+ * @param is_quiet Tell nothing to the others
+ */
 static void remove_from_channel(dbref player, CHANNEL *chp, int is_quiet)
 {
     /* We assume that the player's channel aliases have already been
@@ -818,6 +907,7 @@ static void remove_from_channel(dbref player, CHANNEL *chp, int is_quiet)
     }
 }
 
+/** @brief Remove an alias from the list of its player */
 static void zorch_alias_from_list(COMALIAS *cap)
 {
     COMLIST *clist, *cl_ptr, *prev;
@@ -853,6 +943,13 @@ static void zorch_alias_from_list(COMALIAS *cap)
     }
 }
 
+/**
+ * @brief Run what follows an alias: `on`, `off`, `who`, `last`, or a text to say
+ *
+ * @param player Who types it
+ * @param arg    What follows the alias
+ * @param cap    Alias
+ */
 static void process_comsys(dbref player, char *arg, COMALIAS *cap)
 {
     CHANWHO *wp;
@@ -1080,10 +1177,14 @@ static void process_comsys(dbref player, char *arg, COMALIAS *cap)
     }
 }
 
-/* --------------------------------------------------------------------------
- * Other externally-exposed utilities.
+/**
+ * @brief Make a player join a channel, or give them one more alias for it
+ *
+ * @param player    Player
+ * @param chan_name Channel
+ * @param alias_str Alias
+ * @param title_str Title, or NULL
  */
-
 void join_channel(dbref player, char *chan_name, char *alias_str, char *title_str)
 {
     CHANNEL *chp;
@@ -1262,6 +1363,7 @@ void join_channel(dbref player, char *chan_name, char *alias_str, char *title_st
     }
 }
 
+/** @brief Remove an object from all its channels, with its aliases */
 void channel_clr(dbref player)
 {
     CHANNEL **ch_array;
@@ -1361,6 +1463,13 @@ static CHANNEL **list_channels(int *count)
     return list;
 }
 
+/**
+ * @brief A player connects: tell their channels. Called by the server
+ *
+ * @param player Who does it
+ * @param reason Why
+ * @param num    Number of connections of the player
+ */
 void mod_comsys_announce_connect(dbref player, const char *reason __attribute__((unused)), int num __attribute__((unused)))
 {
     CHANNEL **channels, *chp;
@@ -1398,6 +1507,13 @@ void mod_comsys_announce_connect(dbref player, const char *reason __attribute__(
     XFREE(channels);
 }
 
+/**
+ * @brief A player disconnects: tell their channels. Called by the server
+ *
+ * @param player Who does it
+ * @param reason Why
+ * @param num    Number of connections of the player
+ */
 void mod_comsys_announce_disconnect(dbref player, const char *reason __attribute__((unused)), int num __attribute__((unused)))
 {
     CHANNEL **channels, *chp;
@@ -1432,6 +1548,7 @@ void mod_comsys_announce_disconnect(dbref player, const char *reason __attribute
     XFREE(channels);
 }
 
+/** @brief Make again the lists of the members who are connected, for all the channels */
 void update_comwho_all(void)
 {
     CHANNEL *chp;
@@ -1444,6 +1561,12 @@ void update_comwho_all(void)
     }
 }
 
+/**
+ * @brief Give all the channels of a player to another one
+ *
+ * @param from_player Old owner
+ * @param to_player   New owner
+ */
 void comsys_chown(dbref from_player, dbref to_player)
 {
     CHANNEL *chp;
@@ -1457,10 +1580,14 @@ void comsys_chown(dbref from_player, dbref to_player)
     }
 }
 
-/* --------------------------------------------------------------------------
- * Comsys commands: channel administration.
+/**
+ * @brief The command \@ccreate: create a channel
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param name   Name of the channel
  */
-
 void do_ccreate(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *name)
 {
     CHANNEL *chp;
@@ -1530,6 +1657,7 @@ void do_ccreate(dbref player, dbref cause __attribute__((unused)), int key __att
     notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Channel %s created.", name);
 }
 
+/** @brief Free a channel, its members and its messages, once no command uses it */
 static void free_channel(CHANNEL *chp)
 {
     CHANWHO *wp, *next;
@@ -1558,6 +1686,14 @@ static void free_channel(CHANNEL *chp)
     XFREE_LATER(chp);
 }
 
+/**
+ * @brief The command \@cdestroy
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param name   Channel
+ */
 void do_cdestroy(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *name)
 {
     CHANNEL *chp;
@@ -1643,6 +1779,15 @@ void do_cdestroy(dbref player, dbref cause __attribute__((unused)), int key __at
     notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Channel %s destroyed.", name);
 }
 
+/**
+ * @brief The command \@channel: change the settings of a channel
+ *
+ * @param player    Who types it
+ * @param cause     Object that started everything
+ * @param key       CHANNEL_*
+ * @param chan_name Channel
+ * @param arg       New value
+ */
 void do_channel(dbref player, dbref cause __attribute__((unused)), int key, char *chan_name, char *arg)
 {
     CHANNEL *chp;
@@ -1908,6 +2053,15 @@ void do_channel(dbref player, dbref cause __attribute__((unused)), int key, char
     }
 }
 
+/**
+ * @brief The command \@cboot: remove a member from a channel
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    CBOOT_QUIET or 0
+ * @param name   Channel
+ * @param objstr Member
+ */
 void do_cboot(dbref player, dbref cause __attribute__((unused)), int key, char *name, char *objstr)
 {
     CHANNEL *chp;
@@ -1984,6 +2138,15 @@ void do_cboot(dbref player, dbref cause __attribute__((unused)), int key, char *
     }
 }
 
+/**
+ * @brief The command \@cemit: send a text on a channel, without the name of who types it
+ *
+ * @param player    Who types it
+ * @param cause     Object that started everything
+ * @param key       CEMIT_NOHEADER or 0
+ * @param chan_name Channel
+ * @param str       Text
+ */
 void do_cemit(dbref player, dbref cause __attribute__((unused)), int key, char *chan_name, char *str)
 {
     CHANNEL *chp;
@@ -2007,6 +2170,14 @@ void do_cemit(dbref player, dbref cause __attribute__((unused)), int key, char *
     }
 }
 
+/**
+ * @brief The command \@cwho: show the members of a channel
+ *
+ * @param player    Who types it
+ * @param cause     Object that started everything
+ * @param key       CWHO_ALL for those who are not connected too
+ * @param chan_name Channel
+ */
 void do_cwho(dbref player, dbref cause __attribute__((unused)), int key, char *chan_name)
 {
     CHANNEL *chp;
@@ -2056,10 +2227,16 @@ void do_cwho(dbref player, dbref cause __attribute__((unused)), int key, char *c
     notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Counted %d %s and %d %s on channel %s.", p_count, (p_count == 1) ? "player" : "players", o_count, (o_count == 1) ? "object" : "objects", chp->name);
 }
 
-/* --------------------------------------------------------------------------
- * Comsys commands: player-usable.
+/**
+ * @brief The command `addcom`: join a channel
+ *
+ * @param player    Who types it
+ * @param cause     Object that started everything
+ * @param key       Not used
+ * @param alias_str Alias
+ * @param args      Channel, and title
+ * @param nargs     How many
  */
-
 void do_addcom(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *alias_str, char *args[], int nargs)
 {
     char *chan_name, *title_str;
@@ -2084,6 +2261,14 @@ void do_addcom(dbref player, dbref cause __attribute__((unused)), int key __attr
     join_channel(player, chan_name, alias_str, title_str);
 }
 
+/**
+ * @brief The command `delcom`: remove an alias, and leave the channel if it was the last one
+ *
+ * @param player    Who types it
+ * @param cause     Object that started everything
+ * @param key       Not used
+ * @param alias_str Alias
+ */
 void do_delcom(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *alias_str)
 {
     COMALIAS *cap;
@@ -2141,12 +2326,22 @@ void do_delcom(dbref player, dbref cause __attribute__((unused)), int key __attr
     }
 }
 
+/** @brief The command `clearcom`: leave all the channels */
 void do_clearcom(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
     notify(player, "You remove yourself from all channels.");
     channel_clr(player);
 }
 
+/**
+ * @brief The command `comtitle`: change the title on a channel
+ *
+ * @param player    Who types it
+ * @param cause     Object that started everything
+ * @param key       Not used
+ * @param alias_str Alias
+ * @param title     Title
+ */
 void do_comtitle(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *alias_str, char *title)
 {
     COMALIAS *cap;
@@ -2191,6 +2386,14 @@ void do_comtitle(dbref player, dbref cause __attribute__((unused)), int key __at
     notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Title set to '%s' on channel %s.", cap->title, cap->channel->name);
 }
 
+/**
+ * @brief The command \@clist: show the channels, or the settings of one
+ *
+ * @param player    Who types it
+ * @param cause     Object that started everything
+ * @param key       CLIST_FULL or 0
+ * @param chan_name Channel, or nothing for all
+ */
 void do_clist(dbref player, dbref cause __attribute__((unused)), int key, char *chan_name)
 {
     CHANNEL *chp;
@@ -2322,6 +2525,7 @@ void do_clist(dbref player, dbref cause __attribute__((unused)), int key, char *
     }
 }
 
+/** @brief The command `comlist`: show the aliases of the player */
 void do_comlist(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
     COMLIST *clist, *cl_ptr;
@@ -2353,6 +2557,14 @@ void do_comlist(dbref player, dbref cause __attribute__((unused)), int key __att
     notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "You have %d channel %s.", count, (count == 1) ? "alias" : "aliases");
 }
 
+/**
+ * @brief The command `allcom`: do the same thing on all the channels of the player
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param cmd    What would follow an alias
+ */
 void do_allcom(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *cmd)
 {
     COMLIST *clist, *cl_ptr;
@@ -2371,6 +2583,17 @@ void do_allcom(dbref player, dbref cause __attribute__((unused)), int key __attr
     }
 }
 
+/**
+ * @brief Look for an alias in a line that a player typed. Called by the server before the commands
+ *
+ * @param player      Who types it
+ * @param cause       Object that started everything
+ * @param interactive Not used
+ * @param in_cmd      Line
+ * @param args        Not used
+ * @param nargs       Not used
+ * @return 1 if it was an alias, 0 if not
+ */
 int mod_comsys_process_command(dbref player, dbref cause __attribute__((unused)), int interactive __attribute__((unused)), char *in_cmd, char *args[] __attribute__((unused)), int nargs __attribute__((unused)))
 {
     /* Return 1 if we got something, 0 if we didn't. */
@@ -2464,10 +2687,7 @@ CMDENT mod_comsys_cmdtable[] = {
     {(char *)"delcom", NULL, CA_NO_SLAVE, 0, CS_ONE_ARG, NULL, NULL, NULL, {do_delcom}},
     {(char *)NULL, NULL, 0, 0, 0, NULL, NULL, NULL, {NULL}}};
 
-/* --------------------------------------------------------------------------
- * Initialization, and other fun with files.
- */
-
+/** @brief Write the file of the channels: called by the server at each dump */
 void mod_comsys_dump_database(FILE *fp)
 {
     CHANNEL *chp;
@@ -2533,6 +2753,7 @@ void mod_comsys_dump_database(FILE *fp)
     fprintf(fp, "*** END OF DUMP ***\n");
 }
 
+/** @brief Convert the flags of a channel of TinyMUX */
 static void comsys_flag_convert(CHANNEL *chp)
 {
     /* Convert MUX-style comsys flags to the new style. */
@@ -2567,6 +2788,12 @@ static void comsys_flag_convert(CHANNEL *chp)
     chp->flags = new_flags;
 }
 
+/**
+ * @brief Copy the locks and the description of a channel of TinyMUX from its object
+ *
+ * @param chp Channel
+ * @param obj Object
+ */
 static void comsys_data_update(CHANNEL *chp, dbref obj)
 {
     /* Copy data from a MUX channel object to a new-style channel. */
@@ -2592,7 +2819,15 @@ static void comsys_data_update(CHANNEL *chp, dbref obj)
     XFREE(key);
 }
 
-/* Read a lock, and the end of its line. Since version 3, a line with only '-' follows. */
+/**
+ * @brief Read a lock, and the end of its line
+ *
+ * Since version 3, a line with only '-' follows.
+ *
+ * @param fp      File
+ * @param lock    Gets the lock
+ * @param com_ver Version of the file
+ */
 static bool read_channel_lock(FILE *fp, BOOLEXP **lock, int com_ver)
 {
     bool good;
@@ -2605,9 +2840,15 @@ static bool read_channel_lock(FILE *fp, BOOLEXP **lock, int com_ver)
     return good;
 }
 
-/* Read the three locks of a channel. If one is damaged or missing, they may
- * all be shifted: none is kept, which gives no permission, and the file is
- * read up to the line '<' that ends the channel.
+/**
+ * @brief Read the three locks of a channel
+ *
+ * If one is damaged or missing, they may all be shifted: none is kept, which gives no permission, and the file is read
+ * up to the line '<' that ends the channel.
+ *
+ * @param fp      File
+ * @param chp     Channel
+ * @param com_ver Version of the file
  */
 static bool read_channel_locks(FILE *fp, CHANNEL *chp, int com_ver)
 {
@@ -2645,7 +2886,11 @@ static bool read_channel_locks(FILE *fp, CHANNEL *chp, int com_ver)
     return false;
 }
 
-/* Read the messages that a channel keeps, up to the line '<' that ends it. Returns false if they are damaged. */
+/**
+ * @brief Read the messages that a channel keeps, up to the line '<' that ends it
+ *
+ * Returns false if they are damaged.
+ */
 static bool read_history(FILE *fp, CHANNEL *chp)
 {
     bool good = true;
@@ -2706,7 +2951,12 @@ static bool read_history(FILE *fp, CHANNEL *chp)
     return good;
 }
 
-/* Returns false if a part of the file is damaged */
+/**
+ * @brief Returns false if a part of the file is damaged
+ *
+ * @param fp      File
+ * @param com_ver Version of the file
+ */
 static bool read_comsys(FILE *fp, int com_ver)
 {
     bool damaged = false;
@@ -2991,6 +3241,7 @@ static bool read_comsys(FILE *fp, int com_ver)
     return !damaged;
 }
 
+/** @brief Remove from the channels the objects that do not exist: the file and the database can have different dates */
 static void sanitize_comsys(void)
 {
     /* Because we can run into situations where the comsys db and
@@ -3040,6 +3291,7 @@ static void sanitize_comsys(void)
     XFREE(ptab);
 }
 
+/** @brief Create the public channel of a new game */
 void mod_comsys_make_minimal(void)
 {
     CHANNEL *chp;
@@ -3060,9 +3312,14 @@ void mod_comsys_make_minimal(void)
     }
 }
 
-/* Reads the whole file, up to its last complete record. Each channel and each
- * alias ends with a line containing only '<'. What is missing at the end is
- * added, so that a truncated file gives everything that can be saved.
+/**
+ * @brief Reads the whole file, up to its last complete record
+ *
+ * Each channel and each alias ends with a line containing only '<'. What is missing at the end is added, so that a
+ * truncated file gives everything that can be saved.
+ *
+ * @param fp      File
+ * @param damaged Becomes true if a part is damaged
  */
 static char *comsys_file_text(FILE *fp, bool *damaged)
 {
@@ -3123,6 +3380,7 @@ static char *comsys_file_text(FILE *fp, bool *damaged)
     return text;
 }
 
+/** @brief Read the file of the channels: called by the server when it starts */
 void mod_comsys_load_database(FILE *fp)
 {
     char *text, *endptr;
@@ -3199,6 +3457,7 @@ void mod_comsys_load_database(FILE *fp)
         return;                                               \
     }
 
+/** @brief comlist([\<separator>]): names of the public channels, and of those that the player owns */
 void fun_comlist(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     CHANNEL *chp;
@@ -3234,6 +3493,7 @@ void fun_comlist(char *buff, char **bufc, dbref player, dbref caller, dbref caus
     }
 }
 
+/** @brief cwho(\<channel>): members who are connected */
 void fun_cwho(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
@@ -3264,6 +3524,7 @@ void fun_cwho(char *buff, char **bufc, dbref player, dbref caller __attribute__(
     }
 }
 
+/** @brief cwhoall(\<channel>): all the members */
 void fun_cwhoall(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
@@ -3282,6 +3543,7 @@ void fun_cwhoall(char *buff, char **bufc, dbref player, dbref caller __attribute
     }
 }
 
+/** @brief comowner(\<channel>): owner of a channel */
 void fun_comowner(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
@@ -3290,6 +3552,7 @@ void fun_comowner(char *buff, char **bufc, dbref player, dbref caller __attribut
     XSAFELTOS(buff, bufc, chp->owner, LBUF_SIZE);
 }
 
+/** @brief comdesc(\<channel>): description of a channel */
 void fun_comdesc(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
@@ -3299,6 +3562,7 @@ void fun_comdesc(char *buff, char **bufc, dbref player, dbref caller __attribute
         XSAFELBSTR(chp->descrip, buff, bufc);
 }
 
+/** @brief comheader(\<channel>): header of the messages of a channel */
 void fun_comheader(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
@@ -3308,6 +3572,7 @@ void fun_comheader(char *buff, char **bufc, dbref player, dbref caller __attribu
         XSAFELBSTR(chp->header, buff, bufc);
 }
 
+/** @brief comalias(\<player>): aliases of a player */
 void fun_comalias(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     dbref target;
@@ -3334,6 +3599,7 @@ void fun_comalias(char *buff, char **bufc, dbref player, dbref caller __attribut
     }
 }
 
+/** @brief cominfo(\<player>,\<alias>): channel of an alias */
 void fun_cominfo(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     dbref target;
@@ -3346,6 +3612,7 @@ void fun_cominfo(char *buff, char **bufc, dbref player, dbref caller __attribute
         XSAFELBSTR((char *)"#-1 INVALID CHANNEL", buff, bufc);
 }
 
+/** @brief comtitle(\<player>,\<alias>): title of a player for an alias */
 void fun_comtitle(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     dbref target;
@@ -3357,6 +3624,7 @@ void fun_comtitle(char *buff, char **bufc, dbref player, dbref caller __attribut
         XSAFELBSTR(cap->title, buff, bufc);
 }
 
+/** @brief cemit(\<channel>,\<text>): send a text on a channel */
 void fun_cemit(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
@@ -3366,7 +3634,7 @@ void fun_cemit(char *buff, char **bufc, dbref player, dbref caller __attribute__
     say_on_channel(chp, fargs[1], player, &said);
 }
 
-/* crecall(<channel>[, <count>[, <separator>[, <with times>]]]) */
+/** @brief crecall(\<channel>[,\<count>[,\<separator>[,\<with times>]]]): last messages of a channel */
 void fun_crecall(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     CHANNEL *chp = NULL;
@@ -3420,6 +3688,7 @@ void fun_crecall(char *buff, char **bufc, dbref player, dbref caller, dbref caus
     }
 }
 
+/** @brief cbuffer(\<channel>): how many messages a channel keeps */
 void fun_cbuffer(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp = lookup_channel(fargs[0]);
@@ -3438,7 +3707,7 @@ void fun_cbuffer(char *buff, char **bufc, dbref player, dbref caller __attribute
     }
 }
 
-/** @brief Does this player or object know that the channel exists? Those who are on it do, and those who see it in @clist */
+/** @brief Does this player or object know that the channel exists? Those who are on it do, and those who see it in \@clist */
 static bool sees_channel(dbref player, CHANNEL *chp)
 {
     return (chp->flags & CHAN_FLAG_PUBLIC) || Comm_All(player) || chp->owner == player || is_onchannel(player, chp);
@@ -3461,9 +3730,12 @@ static CHANNEL *visible_channel(dbref player, char *name, char *buff, char **buf
 /**
  * @brief Does this player or object see that somebody is on a channel?
  *
- * Its owner sees everybody, as with cwhoall(). The others see what "<alias> who" shows them.
+ * Its owner sees everybody, as with cwhoall(). The others see what "\<alias> who" shows them.
  *
  * @param on_channel Is the one who looks on the channel?
+ * @param player Who asks
+ * @param chp    Channel
+ * @param wp     Member
  */
 static bool sees_member(dbref player, CHANNEL *chp, const CHANWHO *wp, bool on_channel)
 {
@@ -3482,6 +3754,11 @@ typedef enum
     MEMBER_UNKNOWN
 } MEMBER_FIELD;
 
+/**
+ * @brief Read the name of what is asked about a member
+ *
+ * @return The field, or MEMBER_UNKNOWN
+ */
 static MEMBER_FIELD member_field(const char *name)
 {
     static const char *const names[] = {"dbref", "name", "title", "status", "alias"};
@@ -3495,6 +3772,15 @@ static MEMBER_FIELD member_field(const char *name)
     return (MEMBER_FIELD)field;
 }
 
+/**
+ * @brief Write something about a member
+ *
+ * @param chp   Channel
+ * @param wp    Member
+ * @param field What to write
+ * @param buff  Buffer of the result
+ * @param bufc  Where to write next in it
+ */
 static void safe_member(const CHANNEL *chp, const CHANWHO *wp, MEMBER_FIELD field, char *buff, char **bufc)
 {
     if (field == MEMBER_DBREF)
@@ -3530,7 +3816,15 @@ static void safe_member(const CHANNEL *chp, const CHANWHO *wp, MEMBER_FIELD fiel
     }
 }
 
-/** @brief Read an offset and a limit, from 0: a limit of 0 is no limit */
+/**
+ * @brief Read an offset and a limit, from 0: a limit of 0 is no limit
+ *
+ * @param fargs  Arguments
+ * @param nfargs How many
+ * @param first  Argument of the offset, from 0
+ * @param offset Gets the offset
+ * @param limit  Gets the limit
+ */
 static void read_range(char *fargs[], int nfargs, int first, long *offset, long *limit)
 {
     *offset = (nfargs > first) ? strtol(fargs[first], NULL, 10) : 0;
@@ -3539,7 +3833,7 @@ static void read_range(char *fargs[], int nfargs, int first, long *offset, long 
     *limit = (*limit <= 0) ? LONG_MAX : *limit;
 }
 
-/** @brief channels([<owner>][, <delimiter>[, <offset>[, <limit>]]]): names of the channels */
+/** @brief channels([\<owner>][, \<delimiter>[, \<offset>[, \<limit>]]]): names of the channels */
 static void fun_channels(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     Delim osep;
@@ -3579,7 +3873,7 @@ static void fun_channels(char *buff, char **bufc, dbref player, dbref caller, db
     }
 }
 
-/** @brief chaninfo(<channel>, <field>): one information about a channel */
+/** @brief chaninfo(\<channel>, \<field>): one information about a channel */
 static void fun_chaninfo(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp = visible_channel(player, fargs[0], buff, bufc);
@@ -3658,7 +3952,7 @@ static void fun_chaninfo(char *buff, char **bufc, dbref player, dbref caller __a
     }
 }
 
-/** @brief chanusers(<channel>[, <delimiter>[, <field>[, <offset>[, <limit>]]]]): who is on a channel */
+/** @brief chanusers(\<channel>[, \<delimiter>[, \<field>[, \<offset>[, \<limit>]]]]): who is on a channel */
 static void fun_chanusers(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     CHANNEL *chp = NULL;
@@ -3708,7 +4002,7 @@ static void fun_chanusers(char *buff, char **bufc, dbref player, dbref caller, d
     }
 }
 
-/** @brief chanuser(<channel>, <player>, <field>): one information about somebody on a channel */
+/** @brief chanuser(\<channel>, \<player>, \<field>): one information about somebody on a channel */
 static void fun_chanuser(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp = visible_channel(player, fargs[0], buff, bufc);
@@ -3770,15 +4064,20 @@ FUN mod_comsys_functable[] = {
     {"CWHOALL", fun_cwhoall, 1, 0, CA_PUBLIC, NULL},
     {NULL, NULL, 0, 0, 0, NULL}};
 
-/* --------------------------------------------------------------------------
- * Initialization.
- */
-
+/** @brief The server started. The functions from here to the end are called by it */
 void mod_comsys_cleanup_startup(void)
 {
     update_comwho_all();
 }
 
+/**
+ * @brief A player is created: make them join the public channel, or the one of the guests
+ *
+ * @param creator Who creates them
+ * @param player  New player
+ * @param isrobot Not used
+ * @param isguest Are they a guest?
+ */
 void mod_comsys_create_player(dbref creator __attribute__((unused)), dbref player, int isrobot __attribute__((unused)), int isguest)
 {
     if (isguest && (player != 1))
@@ -3795,18 +4094,21 @@ void mod_comsys_create_player(dbref creator __attribute__((unused)), dbref playe
     }
 }
 
+/** @brief An object is destroyed: remove it from the channels, and from the authors of the messages */
 void mod_comsys_destroy_obj(dbref player __attribute__((unused)), dbref obj)
 {
     channel_clr(obj);
     forget_sender(obj);
 }
 
+/** @brief A player is destroyed: give their channels to who destroys them */
 void mod_comsys_destroy_player(dbref player, dbref victim)
 {
     if (Good_obj(player))
         comsys_chown(victim, Owner(player));
 }
 
+/** @brief Start of the module: settings, commands, functions and operations of the API */
 void mod_comsys_init(void)
 {
     mod_comsys_config.history_limit = 200;

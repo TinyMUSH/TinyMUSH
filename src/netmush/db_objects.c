@@ -2,9 +2,10 @@
  * @file db_objects.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Core object management: database growth, names, initialization
+ * @ingroup db
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -322,6 +323,11 @@ static void initialize_objects(dbref first, dbref last)
     }
 }
 
+/**
+ * @brief Make room for more objects
+ *
+ * @param newtop New number of objects
+ */
 void db_grow(dbref newtop)
 {
     int newsize = 0, oldsize = 0, marksize = 0, delta = 0;

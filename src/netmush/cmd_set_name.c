@@ -2,9 +2,10 @@
  * @file cmd_set_name.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Names, aliases and references of objects and players: \@name, \@alias, \@reference
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -22,7 +23,13 @@
 #include <string.h>
 #include <ctype.h>
 
-/** @brief Give a new name to an object, and tell it to the softcode. The names of players are also in a table */
+/**
+ * @brief Give a new name to an object, and tell it to the softcode. The names of players are also in a table
+ *
+ * @param player Who does it
+ * @param thing  Object
+ * @param name   Name
+ */
 void rename_object(dbref player, dbref thing, char *name)
 {
 	char *before = XSTRDUP(Name(thing), "before");
@@ -37,7 +44,12 @@ void rename_object(dbref player, dbref thing, char *name)
 	XFREE(before);
 }
 
-/** @brief Tell if two names are the same for the index of the players */
+/**
+ * @brief Tell if two names are the same for the index of the players
+ *
+ * @param name  Name
+ * @param other The other name
+ */
 static bool same_player_name(const char *name, const char *other)
 {
 	char *key = player_key(name), *other_key = player_key(other);
@@ -48,7 +60,12 @@ static bool same_player_name(const char *name, const char *other)
 	return same;
 }
 
-/** @brief Remove from the index of the players the aliases of this list */
+/**
+ * @brief Remove from the index of the players the aliases of this list
+ *
+ * @param thing Player
+ * @param list  Aliases, separated by semicolons
+ */
 static void delete_player_aliases(dbref thing, const char *list)
 {
 	char *copy = XSTRDUP(list, "copy"), *next = NULL;
@@ -65,6 +82,9 @@ static void delete_player_aliases(dbref thing, const char *list)
  * @brief Put the name of a player among its aliases, in place of the alias that becomes its name
  *
  * The player keeps both names: nobody can take the old one.
+ *
+ * @param thing   Player
+ * @param newname New name
  */
 static void swap_name_and_alias(dbref thing, const char *newname)
 {
@@ -90,6 +110,15 @@ static void swap_name_and_alias(dbref thing, const char *newname)
 	XFREE(aliases);
 }
 
+/**
+ * @brief The command \@name
+ *
+ * @param player  Who types it
+ * @param cause   Object that started everything
+ * @param key     Not used
+ * @param name    Object
+ * @param newname New name
+ */
 void do_name(dbref player, dbref cause, int key, const char *name, char *newname)
 {
 	dbref thing;
@@ -196,11 +225,15 @@ void do_name(dbref player, dbref cause, int key, const char *name, char *newname
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * do_alias: Make an alias for a player or object.
+/**
+ * @brief Change the aliases of a player, if all are valid
+ *
+ * @param player   Who types it
+ * @param target   Player
+ * @param oldalias Old aliases
+ * @param list     New ones, separated by semicolons
+ * @param aflags   Flags of the attribute
  */
-
 static void set_player_aliases(dbref player, dbref target, const char *oldalias, const char *list, int aflags)
 {
 	char *names[LBUF_SIZE / 2];
@@ -292,7 +325,13 @@ static void set_player_aliases(dbref player, dbref target, const char *oldalias,
 	}
 }
 
-/** @brief Show the aliases of a player, for a command without '=' */
+/**
+ * @brief Show the aliases of a player, for a command without '='
+ *
+ * @param player Who does it
+ * @param thing  Player
+ * @param alias  Its aliases
+ */
 static void show_alias(dbref player, dbref thing, const char *alias)
 {
 	if (*alias)
@@ -305,6 +344,15 @@ static void show_alias(dbref player, dbref thing, const char *alias)
 	}
 }
 
+/**
+ * @brief The command \@alias
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param name   Object
+ * @param alias  Aliases
+ */
 void do_alias(dbref player, dbref cause, int key, char *name, char *alias)
 {
 	dbref thing, aowner;
@@ -409,10 +457,15 @@ void do_alias(dbref player, dbref cause, int key, char *name, char *alias)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * do_reference: Manipulate nrefs.
+/**
+ * @brief Manipulate nrefs
+ *
+ * @param player   Who does it
+ * @param cause    Object that started everything
+ * @param key      Switches
+ * @param ref_name Name, or the player whose names to list
+ * @param obj_name Object, or nothing to remove the name
  */
-
 void do_reference(dbref player, dbref cause, int key, char *ref_name, char *obj_name)
 {
 	HASHENT *hptr;

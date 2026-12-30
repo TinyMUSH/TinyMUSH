@@ -2,9 +2,10 @@
  * @file core_timer.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Timer queue management for periodic tasks, alarms, and delayed execution
+ * @ingroup core
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -42,6 +43,7 @@ struct cron_entry
 
 static CRONTAB *cron_head = NULL;
 
+/** @brief Run the entries of \@cron that are for this minute */
 static void check_cron(void)
 {
     // Removed: struct tm *ltime;
@@ -81,6 +83,16 @@ static void check_cron(void)
     }
 }
 
+/**
+ * @brief Read a field of the time of \@cron: `*`, numbers, `1-5`, `*``/10`
+ *
+ * @param player Who gets the message of an error
+ * @param bits   Result, one bit for each value
+ * @param low    Smallest value
+ * @param high   Largest value
+ * @param bufp   Text to read
+ * @return What follows this field, or NULL after an error
+ */
 static char *parse_cronlist(dbref player, unsigned char *bits, int low, int high, char *bufp)
 {
     long i, n_begin, n_end, step_size;
@@ -218,6 +230,15 @@ static char *parse_cronlist(dbref player, unsigned char *bits, int low, int high
     return bufp;
 }
 
+/**
+ * @brief Add an entry to \@cron
+ *
+ * @param player  Who gets the message of an error
+ * @param thing   Object
+ * @param attrib  Attribute to run
+ * @param timestr Five fields: minute, hour, day, month, day of the week
+ * @return 0 if it worked, -1 if it is already there, 1 if the time is not valid
+ */
 int call_cron(dbref player, dbref thing, int attrib, char *timestr)
 {
     int errcode;
@@ -339,6 +360,15 @@ int call_cron(dbref player, dbref thing, int attrib, char *timestr)
     return 1;
 }
 
+/**
+ * @brief The command \@cron
+ *
+ * @param player  Who types it
+ * @param cause   Object that started everything
+ * @param key     Not used
+ * @param objstr  `<object>/<attribute>`
+ * @param timestr When
+ */
 void do_cron(dbref player, dbref cause, int key, char *objstr, char *timestr)
 {
     dbref thing;
@@ -378,6 +408,13 @@ void do_cron(dbref player, dbref cause, int key, char *objstr, char *timestr)
     }
 }
 
+/**
+ * @brief Remove entries of \@cron
+ *
+ * @param thing Object
+ * @param attr  Attribute, or NOTHING for all those of the object
+ * @return How many were removed
+ */
 int cron_clr(dbref thing, int attr)
 {
     CRONTAB *crp, *next, *prev;
@@ -414,6 +451,14 @@ int cron_clr(dbref thing, int attr)
     return count;
 }
 
+/**
+ * @brief The command \@crondel
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param objstr `<object>` or `<object>/<attribute>`
+ */
 void do_crondel(dbref player, dbref cause, int key, char *objstr)
 {
     dbref thing;
@@ -458,6 +503,14 @@ void do_crondel(dbref player, dbref cause, int key, char *objstr)
     notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Removed %d cron entries.", count);
 }
 
+/**
+ * @brief The command \@crontab: show the entries of \@cron
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param objstr Object, or nothing for all that the player can see
+ */
 void do_crontab(dbref player, dbref cause, int key, char *objstr)
 {
     dbref thing;
@@ -518,10 +571,7 @@ void do_crontab(dbref player, dbref cause, int key, char *objstr)
     notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Matched %d cron %s.", count, (count == 1) ? "entry" : "entries");
 }
 
-/* ---------------------------------------------------------------------------
- * General timer things.
- */
-
+/** @brief Choose when the first dump, the first check and the others happen, and start the alarm */
 void init_timer(void)
 {
     mushstate.now = time(NULL);
@@ -538,6 +588,7 @@ void init_timer(void)
     alarm(1);
 }
 
+/** @brief Do what must be done now: queue, dump, check of the database, idle players, \@cron... Only after an alarm */
 void dispatch(void)
 {
     char *cmdsave;
@@ -650,11 +701,7 @@ void dispatch(void)
     mushstate.debug_cmd = cmdsave;
 }
 
-/*
- * ---------------------------------------------------------------------------
- * do_timewarp: Adjust various internal timers.
- */
-
+/** @brief Adjust various internal timers */
 void do_timewarp(dbref player, dbref cause, int key, char *arg)
 {
     int secs;

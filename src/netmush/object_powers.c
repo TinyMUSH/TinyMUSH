@@ -2,9 +2,10 @@
  * @file object_powers.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Power bit definitions, parsing, and permission checks
+ * @ingroup object
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -23,11 +24,15 @@
 #include <ctype.h>
 #include <string.h>
 
-/*
- * ---------------------------------------------------------------------------
- * * ph_any: set or clear indicated bit, no security checking
+/**
+ * @brief Set or clear indicated bit, no security checking
+ *
+ * @param target  Object
+ * @param player  Who does it
+ * @param power   Power
+ * @param fpowers 1 for the second word of powers, 0 for the first
+ * @param reset   Clear it, and do not set it
  */
-
 static int ph_any(dbref target, dbref player, POWER power, int fpowers, int reset)
 {
     POWER current;
@@ -55,11 +60,15 @@ static int ph_any(dbref target, dbref player, POWER power, int fpowers, int rese
     return 1;
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * ph_god: only GOD may set or clear the bit
+/**
+ * @brief Only GOD may set or clear the bit
+ *
+ * @param target  Object
+ * @param player  Who does it
+ * @param power   Power
+ * @param fpowers 1 for the second word of powers, 0 for the first
+ * @param reset   Clear it, and do not set it
  */
-
 static int ph_god(dbref target, dbref player, POWER power, int fpowers, int reset)
 {
     if (!God(player))
@@ -70,11 +79,15 @@ static int ph_god(dbref target, dbref player, POWER power, int fpowers, int rese
     return (ph_any(target, player, power, fpowers, reset));
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * ph_wiz: only WIZARDS (or GOD) may set or clear the bit
+/**
+ * @brief Only WIZARDS (or GOD) may set or clear the bit
+ *
+ * @param target  Object
+ * @param player  Who does it
+ * @param power   Power
+ * @param fpowers 1 for the second word of powers, 0 for the first
+ * @param reset   Clear it, and do not set it
  */
-
 static int ph_wiz(dbref target, dbref player, POWER power, int fpowers, int reset)
 {
     if (!Wizard(player) && !God(player))
@@ -85,11 +98,15 @@ static int ph_wiz(dbref target, dbref player, POWER power, int fpowers, int rese
     return (ph_any(target, player, power, fpowers, reset));
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * ph_wizroy: only WIZARDS, ROYALTY, (or GOD) may set or clear the bit
+/**
+ * @brief Only WIZARDS, ROYALTY, (or GOD) may set or clear the bit
+ *
+ * @param target  Object
+ * @param player  Who does it
+ * @param power   Power
+ * @param fpowers 1 for the second word of powers, 0 for the first
+ * @param reset   Clear it, and do not set it
  */
-
 static int ph_wizroy(dbref target, dbref player, POWER power, int fpowers, int reset)
 {
     if (!WizRoy(player) && !God(player))
@@ -100,11 +117,15 @@ static int ph_wizroy(dbref target, dbref player, POWER power, int fpowers, int r
     return (ph_any(target, player, power, fpowers, reset));
 }
 
-/* ---------------------------------------------------------------------------
- * ph_restrict_player: Only Wizards can set this on players, but
- * ordinary players can set it on other types of objects.
+/**
+ * @brief Only Wizards can set this on players, but ordinary players can set it on other types of objects
+ *
+ * @param target  Object
+ * @param player  Who does it
+ * @param power   Power
+ * @param fpowers 1 for the second word of powers, 0 for the first
+ * @param reset   Clear it, and do not set it
  */
-
 static int ph_restrict_player(dbref target, dbref player, POWER power, int fpowers, int reset)
 {
     if (isPlayer(target) && !Wizard(player) && !God(player))
@@ -115,12 +136,18 @@ static int ph_restrict_player(dbref target, dbref player, POWER power, int fpowe
     return (ph_any(target, player, power, fpowers, reset));
 }
 
-/* ---------------------------------------------------------------------------
- * ph_privileged: You can set this power on a non-player object, if you
- * yourself have this power and are a player who owns themselves (i.e.,
- * no robots). Only God can set this on a player.
+/**
+ * @brief You can set this power on a non-player object, if you yourself have this power and are a player who owns
+ * themselves (i.e., no robots)
+ *
+ * Only God can set this on a player.
+ *
+ * @param target  Object
+ * @param player  Who does it
+ * @param power   Power
+ * @param fpowers 1 for the second word of powers, 0 for the first
+ * @param reset   Clear it, and do not set it
  */
-
 static int ph_privileged(dbref target, dbref player, POWER power, int fpowers, int reset)
 {
     if (!God(player))
@@ -223,11 +250,7 @@ static POWER power_word(dbref thing, const POWERENT *fp)
     return (fp->powerpower & POWER_MODULE) ? Module_powers(thing) : (fp->powerpower & POWER_EXT) ? Powers2(thing) : Powers(thing);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * init_powertab: initialize power hash tables.
- */
-
+/** @brief Initialize power hash tables */
 void init_powertab(void)
 {
     POWERENT *fp;
@@ -241,11 +264,7 @@ void init_powertab(void)
     init_module_powers();
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * display_powers: display available powers.
- */
-
+/** @brief Show the powers that the player can see: \@list powers */
 void display_powertab(dbref player)
 {
     char *buf, *bp;
@@ -341,6 +360,14 @@ static POWERENT *find_power(const char *powername)
     return (fp && module_power_is_loaded(fp)) ? fp : NULL;
 }
 
+/**
+ * @brief Find a power by its name. If there is none, tell the player
+ *
+ * @param player    Player
+ * @param powername Name
+ * @param pset      Result
+ * @return 0 if it does not exist
+ */
 int decode_power(dbref player, char *powername, POWERSET *pset)
 {
     POWERENT *pent;
@@ -384,11 +411,14 @@ int decode_power(dbref player, char *powername, POWERSET *pset)
     return 1;
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * power_set: Set or clear a specified power on an object.
+/**
+ * @brief Set or clear a specified power on an object
+ *
+ * @param target Object
+ * @param player Who does it
+ * @param power  Power, with `!` to remove it
+ * @param key    Switches
  */
-
 void power_set(dbref target, dbref player, char *power, int key)
 {
     POWERENT *fp;
@@ -461,11 +491,13 @@ void power_set(dbref target, dbref player, char *power, int key)
     return;
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * has_power: does object have power visible to player?
+/**
+ * @brief Does object have power visible to player?
+ *
+ * @param player    Who does it
+ * @param it        Object
+ * @param powername Power
  */
-
 int has_power(dbref player, dbref it, char *powername)
 {
     POWERENT *fp;
@@ -498,11 +530,7 @@ int has_power(dbref player, dbref it, char *powername)
     return 0;
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * power_description: Return an mbuf containing the type and powers on thing.
- */
-
+/** @brief Return an mbuf containing the type and powers on thing */
 char *power_description(dbref player, dbref target)
 {
     char *buff, *bp;
@@ -555,11 +583,13 @@ char *power_description(dbref player, dbref target)
     return buff;
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * decompile_powers: Produce commands to set powers on target.
+/**
+ * @brief Produce commands to set powers on target
+ *
+ * @param player    Who does it
+ * @param thing     Object
+ * @param thingname Name to write for the object
  */
-
 void decompile_powers(dbref player, dbref thing, char *thingname)
 {
     POWERENT *fp;
@@ -613,11 +643,11 @@ void decompile_powers(dbref player, dbref thing, char *thingname)
     XFREE(buf);
 }
 
-/* ---------------------------------------------------------------------------
- * cf_power_access: Modify who can set a power. Basically like
- * cf_flag_access.
+/**
+ * @brief Modify who can set a power
+ *
+ * Basically like cf_flag_access.
  */
-
 int cf_power_access(int *vp, char *str, long extra, dbref player, char *cmd)
 {
     char *fstr, *permstr, *tokst;

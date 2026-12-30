@@ -2,9 +2,10 @@
  * @file core_dump.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Database dumps and loading
+ * @ingroup core
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -27,19 +28,21 @@
 #include <sys/param.h>
 #include <sys/stat.h>
 
-/*
- * used to allocate storage for temporary stuff, cleared before command
- * execution
+/**
+ * @brief The command \@dump
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    DUMP_*
  */
-
 void do_dump(dbref player, dbref cause, int key)
 {
-	/* Journaliser et garder l'optimisation lorsqu'elle est demandée explicitement */
+	/* Log the optimization, and keep it when it is asked for */
 	if (key & DUMP_OPTIMIZE)
 	{
 		if (mushstate.dumping)
 		{
-			/* Dump déjà en cours: refuser l'optimisation et consigner */
+			/* A dump is already running: refuse the optimization, and log it */
 			log_write(LOG_DBSAVES, "DMP", "OPT", "Refusing optimize: dump already in progress");
 			notify(player, "Dumping. Please try again later.");
 			return;
@@ -164,6 +167,7 @@ bool dump_database_internal(int dump_type)
 	return done;
 }
 
+/** @brief Write the whole database before the server stops */
 void dump_database(void)
 {
 	bool done = true;
@@ -179,6 +183,13 @@ void dump_database(void)
 	mushstate.dumping = 0;
 }
 
+/**
+ * @brief Write the database while the game goes on: a dump of \@dump, or of the timer
+ *
+ * @param player Who asks, or NOTHING
+ * @param cause  Object that started everything
+ * @param key    DUMP_*
+ */
 void fork_and_dump(dbref player, dbref cause, int key)
 {
 	bool done = true;
@@ -215,7 +226,7 @@ void fork_and_dump(dbref player, dbref cause, int key)
 	{
 		if ((key & DUMP_OPTIMIZE) || (mushconf.dbopt_interval && (mushstate.epoch % mushconf.dbopt_interval == 0)))
 		{
-            /* Journaliser le début/fin de l'optimisation côté commande */
+            /* Log the start and the end of the optimization by the command */
             log_write(LOG_DBSAVES, "DMP", "OPT", "Optimize start: %s.#%d#", mushconf.db_file, mushstate.epoch);
 			dddb_optimize();
             log_write(LOG_DBSAVES, "DMP", "OPT", "Optimize done: %s.#%d#", mushconf.db_file, mushstate.epoch);
@@ -294,6 +305,11 @@ void fork_and_dump(dbref player, dbref cause, int key)
 	}
 }
 
+/**
+ * @brief Call a function of all the modules that have it
+ *
+ * @param xfn Name, without `mod_<module>_`
+ */
 void call_all_modules_nocache(char *xfn)
 {
 	MODULE *mp;
@@ -314,6 +330,11 @@ void call_all_modules_nocache(char *xfn)
 	XFREE(s);
 }
 
+/**
+ * @brief Read the database, then the files of the modules
+ *
+ * @return 0 if it worked, -1 if not
+ */
 int load_game(void)
 {
 	FILE *f;

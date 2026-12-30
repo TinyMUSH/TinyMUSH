@@ -2,9 +2,10 @@
  * @file net_socket.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Socket creation and configuration for the server loop
+ * @ingroup net
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -36,6 +37,7 @@
  * player connections.
  *
  * @param port The port number to bind to (1-65535). Should be a valid, unused port.
+ * @param local Only for this computer
  * @return int The file descriptor of the created socket on success, -1 on failure.
  *
  * @note The socket is configured with SO_REUSEADDR to allow quick restarts
@@ -122,7 +124,12 @@ static int _bsd_socket_create(int port, bool local)
 	return sock_fd;
 }
 
-/* Public exports for bsd_main.c and net_connection.c */
+/**
+ * @brief Open a port of the server
+ *
+ * @param port Port
+ * @return Descriptor, or -1
+ */
 int bsd_socket_create(int port)
 {
 	return _bsd_socket_create(port, false);

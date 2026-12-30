@@ -2,9 +2,10 @@
  * @file net_prototypes.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Functions of the files net_*.c: connections, input and output, login, WHO
+ * @ingroup net
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -158,14 +159,14 @@ extern void fun_slaves(char *buff, char **bufc, dbref player, dbref caller, dbre
 /** @brief The slaves of net_slaves.c. Every game has Telnet, and SSH, TLS or the API if it has a port for them */
 enum
 {
-	TELNET_SLAVE,
-	SSH_SLAVE,
-	TLS_SLAVE,
-	API_SLAVE,
+	TELNET_SLAVE, /*!< Telnet */
+	SSH_SLAVE, /*!< SSH */
+	TLS_SLAVE, /*!< Telnet with TLS */
+	API_SLAVE, /*!< API and web client */
 	CONNECTION_SLAVES, /*!< Number of those above, which have clients: a restart keeps them */
-	DNS_SLAVE = CONNECTION_SLAVES,
-	PASSWORD_SLAVE,
-	SLAVES
+	DNS_SLAVE = CONNECTION_SLAVES, /*!< Names of the addresses */
+	PASSWORD_SLAVE, /*!< Passwords */
+	SLAVES /*!< Number of all these */
 };
 
 /* net_api.c */

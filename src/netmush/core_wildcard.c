@@ -2,9 +2,10 @@
  * @file core_wildcard.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Wildcard/globbing utilities for pattern matching in strings and commands
+ * @ingroup core
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  * @copyright Copyright (c) 1993 by T. Alexander Popiel
@@ -28,11 +29,12 @@ static char **arglist; /* argument return space */
 
 static int numargs; /* argument return size */
 
-/* ---------------------------------------------------------------------------
- * check_literals: All literals in a wildcard pattern must appear in the
- *                 data string, or no match is possible.
+/**
+ * @brief All literals in a wildcard pattern must appear in the data string, or no match is possible
+ *
+ * @param tstr Pattern
+ * @param dstr Text
  */
-
 static int check_literals(char *tstr, char *dstr)
 {
 	char pattern[LBUF_SIZE * 2], data[LBUF_SIZE * 2], *dp, *ep; /* Some letters are longer in lower case */
@@ -131,12 +133,13 @@ static int check_literals(char *tstr, char *dstr)
 	return 1;
 }
 
-/* ---------------------------------------------------------------------------
- * quick_wild: do a wildcard match, without remembering the wild data.
+/**
+ * @brief The work of quick_wild(), which calls itself
  *
- * This routine will cause crashes if fed NULLs instead of strings.
+ * @param tstr Pattern
+ * @param dstr Text
+ * @return 1 if it fits, 0 if not, -1 if it takes too long
  */
-
 static int real_quick_wild(char *tstr, char *dstr)
 {
 	int st;
@@ -282,6 +285,13 @@ static int real_quick_wild(char *tstr, char *dstr)
 	return 0;
 }
 
+/**
+ * @brief Does a text fit a pattern with `*` and `?`? Upper and lower case are the same
+ *
+ * @param tstr Pattern
+ * @param dstr Text
+ * @return 1 or 0
+ */
 int quick_wild(char *tstr, char *dstr)
 {
 	int st;
@@ -302,7 +312,12 @@ int quick_wild(char *tstr, char *dstr)
 	return st;
 }
 
-/** @brief Keep the character matched by a '?', and return its number of bytes */
+/**
+ * @brief Keep the character matched by a '?', and return its number of bytes
+ *
+ * @param arg  Buffer of the argument
+ * @param data Text, at this character
+ */
 static size_t keep_character(char *arg, const char *data)
 {
 	size_t size = utf8_size(data);
@@ -312,16 +327,14 @@ static size_t keep_character(char *arg, const char *data)
 	return size;
 }
 
-/* ---------------------------------------------------------------------------
- * wild1: INTERNAL: do a wildcard match, remembering the wild data.
+/**
+ * @brief The work of wild1(), which calls itself. Do not call it directly
  *
- * DO NOT CALL THIS FUNCTION DIRECTLY - DOING SO MAY RESULT IN
- * SERVER CRASHES AND IMPROPER ARGUMENT RETURN.
- *
- * Side Effect: this routine modifies the 'arglist' global
- * variable.
+ * @param tstr Pattern
+ * @param dstr Text
+ * @param arg  First place to fill in the global list of arguments
+ * @return 1 if it fits, 0 if not, -1 if it takes too long
  */
-
 static int real_wild1(char *tstr, char *dstr, int arg)
 {
 	char *datapos;
@@ -645,6 +658,14 @@ static int real_wild1(char *tstr, char *dstr, int arg)
 	}
 }
 
+/**
+ * @brief Does a text fit a pattern? Keep what each wildcard stands for
+ *
+ * @param tstr Pattern
+ * @param dstr Text
+ * @param arg  First place to fill in the global list of arguments
+ * @return 1 or 0
+ */
 static int wild1(char *tstr, char *dstr, int arg)
 {
 	int st;
@@ -666,15 +687,16 @@ static int wild1(char *tstr, char *dstr, int arg)
 	return st;
 }
 
-/* ---------------------------------------------------------------------------
- * wild: do a wildcard match, remembering the wild data.
+/**
+ * @brief Do a wildcard match, remembering the wild data
  *
- * This routine will cause crashes if fed NULLs instead of strings.
+ * This routine will cause crashes if fed NULLs instead of strings. This function may crash if XTEXT(LBUF_SIZE, )
+ * fails. Side Effect: this routine modifies the 'arglist' and 'numargs' global variables.
  *
- * This function may crash if XTEXT(LBUF_SIZE, ) fails.
- *
- * Side Effect: this routine modifies the 'arglist' and 'numargs'
- * global variables.
+ * @param tstr  Pattern
+ * @param dstr  Text
+ * @param args  Gets what each wildcard found
+ * @param nargs How many at most
  */
 int wild(char *tstr, char *dstr, char *args[], int nargs)
 {
@@ -787,11 +809,13 @@ int wild(char *tstr, char *dstr, char *args[], int nargs)
 	return value;
 }
 
-/* ---------------------------------------------------------------------------
- * wild_match: do either an order comparison or a wildcard match,
- * remembering the wild data, if wildcard match is done.
+/**
+ * @brief Do either an order comparison or a wildcard match, remembering the wild data, if wildcard match is done
  *
  * This routine will cause crashes if fed NULLs instead of strings.
+ *
+ * @param tstr Pattern
+ * @param dstr Text
  */
 int wild_match(char *tstr, char *dstr)
 {
@@ -825,11 +849,14 @@ int wild_match(char *tstr, char *dstr)
 	return quick_wild(tstr, dstr);
 }
 
-/* ----------------------------------------------------------------------
- * register_match: Do a wildcard match, setting the wild data into the
- * global registers.
+/**
+ * @brief Do a wildcard match, setting the wild data into the global registers
+ *
+ * @param tstr  Pattern
+ * @param dstr  Text
+ * @param args  Gets what each wildcard found
+ * @param nargs How many at most
  */
-
 int register_match(char *tstr, char *dstr, char *args[], int nargs)
 {
 	size_t tsize, dsize;

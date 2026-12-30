@@ -2,9 +2,10 @@
  * @file cmd_speech.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Speaking commands (say/pose/page/emit) and message formatting helpers
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -20,6 +21,12 @@
 
 #include <string.h>
 
+/**
+ * @brief Can the player speak here? If not, tell them why
+ *
+ * @param player Who speaks
+ * @return 1 or 0
+ */
 static int sp_ok(dbref player)
 {
 	if (Gagged(player) && (!(Wizard(player))))
@@ -49,6 +56,15 @@ static int sp_ok(dbref player)
 	return 1;
 }
 
+/**
+ * @brief Send a text to all who are connected, or to those who have a flag
+ *
+ * @param target  Flags of who gets it, or 0 for everybody
+ * @param prefix  Text before the name
+ * @param flags   SAY_NOTAG for no prefix
+ * @param player  Who speaks
+ * @param message Text after the name
+ */
 static void say_shout(int target, const char *prefix, int flags, dbref player, char *message)
 {
 	if (flags & SAY_NOTAG)
@@ -67,12 +83,31 @@ static const char *broadcast_msg = "Broadcast: ";
 
 static const char *admin_msg = "Admin: ";
 
+/**
+ * @brief The command `think`
+ *
+ * @param player  Who types it
+ * @param cause   Object that started everything
+ * @param key     Not used
+ * @param message Text
+ */
 void do_think(dbref player, dbref cause, int key, char *message)
 {
 	/* The text is already evaluated: never do it again, as it may come from another player */
 	notify(player, message);
 }
 
+/**
+ * @brief Show what is said as the attribute SPEECHFORMAT of an object wants it
+ *
+ * @param player  Who runs the command
+ * @param speaker Who speaks
+ * @param loc     Place
+ * @param thing   Object that has the attribute: the speaker or the place
+ * @param message What is said
+ * @param key     SAY_*
+ * @return 0 if the attribute gives nothing: the usual form must be used
+ */
 static int check_speechformat(dbref player, dbref speaker, dbref loc, dbref thing, char *message, int key)
 {
 	char *sargs[2], *buff;
@@ -134,6 +169,15 @@ static int check_speechformat(dbref player, dbref speaker, dbref loc, dbref thin
 	return 0;
 }
 
+/**
+ * @brief Show what is said in a place, in the form chosen by the speaker, by the place, or in the usual one
+ *
+ * @param player  Who runs the command
+ * @param speaker Who speaks
+ * @param loc     Place
+ * @param message What is said
+ * @param key     SAY_*
+ */
 static void format_speech(dbref player, dbref speaker, dbref loc, char *message, int key)
 {
 	if (H_Speechmod(speaker) && check_speechformat(player, speaker, loc, speaker, message, key))
@@ -181,6 +225,14 @@ static void format_speech(dbref player, dbref speaker, dbref loc, char *message,
 	}
 }
 
+/**
+ * @brief The commands `say`, `pose`, \@emit, \@wall and the others that speak
+ *
+ * @param player  Who speaks
+ * @param cause   Object that started everything
+ * @param key     SAY_*
+ * @param message Text
+ */
 void do_say(dbref player, dbref cause, int key, char *message)
 {
 	dbref loc;
@@ -512,6 +564,15 @@ void do_say(dbref player, dbref cause, int key, char *message)
  * * Page-pose code from shadow@prelude.cc.purdue.
  */
 // void page_return( dbref player, dbref target, const char *tag, int anum, const char *dflt )
+/**
+ * @brief Send to a player the answer of who they page: AWAY, IDLE, REJECT
+ *
+ * @param player Who pages
+ * @param target Who is paged
+ * @param tag    Name of the answer, for the message
+ * @param anum   Attribute with the answer
+ * @param format Answer without this attribute, as printf()
+ */
 static void page_return(dbref player, dbref target, const char *tag, int anum, const char *format, ...)
 {
 	dbref aowner;
@@ -560,6 +621,13 @@ static void page_return(dbref player, dbref target, const char *tag, int anum, c
 	XFREE(dflt);
 }
 
+/**
+ * @brief Can this player be paged? If not, tell why. The page is paid here
+ *
+ * @param player Who pages
+ * @param target Who is paged
+ * @return 1 or 0
+ */
 static int page_check(dbref player, dbref target)
 {
 	if (!payfor(player, Guest(player) ? 0 : mushconf.pagecost))
@@ -602,6 +670,15 @@ static int page_check(dbref player, dbref target)
 	return 0;
 }
 
+/**
+ * @brief The command `page`
+ *
+ * @param player  Who pages
+ * @param cause   Object that started everything
+ * @param key     PAGE_*
+ * @param tname   Names of the players, or NULL for the last ones
+ * @param message Text
+ */
 void do_page(dbref player, dbref cause, int key, char *tname, char *message)
 {
 	const bool blind = key & PAGE_BLIND;
@@ -1025,16 +1102,26 @@ void do_page(dbref player, dbref cause, int key, char *tname, char *message)
 	XFREE(imessage);
 }
 
+/**
+ * @brief The command `reply`: page who paged last, and the others of this page
+ *
+ * @param player Who answers
+ * @param cause  Object that started everything
+ * @param key    PAGE_*
+ * @param msg    Text
+ */
 void do_reply_page(dbref player, dbref cause, int key, char *msg)
 {
 	do_page(player, cause, key | PAGE_REPLY, NULL, msg);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * do_pemit: Messages to specific players, or to all but specific players.
+/**
+ * @brief Send a whispered pose
+ *
+ * @param player  Who whispers
+ * @param target  Who gets it
+ * @param message Text after the name
  */
-
 static void whisper_pose(dbref player, dbref target, char *message)
 {
 	char *buff;
@@ -1045,6 +1132,15 @@ static void whisper_pose(dbref player, dbref target, char *message)
 	XFREE(buff);
 }
 
+/**
+ * @brief Send a message to each object of a list
+ *
+ * @param player      Who sends it
+ * @param list        Names or numbers of the objects. It is cut into words
+ * @param message     Text
+ * @param do_contents Also send it to the contents of each object
+ * @param format      Form that each recipient can change, or NULL
+ */
 void do_pemit_list(dbref player, char *list, const char *message, int do_contents, const MESSAGE *format)
 {
 	/*
@@ -1171,7 +1267,15 @@ void do_pemit_list(dbref player, char *list, const char *message, int do_content
 	XFREE(seen);
 }
 
-/** @brief @oemit/list: send a message to the place of the first object of a list, but not to the objects of the list */
+/**
+ * @brief \@oemit/list: send a message to the place of the first object of a list, but not to the objects of the list
+ *
+ * @param player  Who does it
+ * @param list    Objects
+ * @param message Text
+ * @param flags   MSG_* to add
+ * @param format  Format of the message, or NULL
+ */
 void do_oemit_list(dbref player, char *list, const char *message, int flags, const MESSAGE *format)
 {
 	dbref *except = XCALLOC(LBUF_SIZE / 2, sizeof(dbref), "except"), loc = NOTHING;
@@ -1212,6 +1316,15 @@ void do_oemit_list(dbref player, char *list, const char *message, int flags, con
 	XFREE(except);
 }
 
+/**
+ * @brief The commands \@pemit, \@oemit, `whisper` and the others that send a message to an object
+ *
+ * @param player    Who sends it
+ * @param cause     Object that started everything
+ * @param key       PEMIT_*
+ * @param recipient Name of the object, or a list
+ * @param message   Text
+ */
 void do_pemit(dbref player, dbref cause, int key, char *recipient, char *message)
 {
 	dbref target, loc;

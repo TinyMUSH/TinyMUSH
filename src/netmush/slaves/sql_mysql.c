@@ -2,12 +2,13 @@
  * @file sql_mysql.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief MySQL and MariaDB, for netmush-mysql. What a query can do depends on the rights of the account
+ * @ingroup slaves
  * @version 4.0
  *
  * It uses the functions of the library of MariaDB that do not wait: each one starts, then goes on when the
  * server sent something.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -39,6 +40,11 @@ typedef struct
 
 const char *const engine_settings[] = {VALUE_SQL_DATABASE, VALUE_SQL_HOST, VALUE_SQL_PORT, VALUE_SQL_USERNAME, VALUE_SQL_PASSWORD, NULL};
 
+/**
+ * @brief Prepare the library
+ *
+ * @return false after an error
+ */
 bool engine_start(void)
 {
 	return mysql_library_init(0, NULL, NULL) == 0;
@@ -179,7 +185,13 @@ void *engine_open(LANE *lane, char *error)
 	return c;
 }
 
-/** @brief Send a query, and wait for the start of its answer. Returns false if it failed */
+/**
+ * @brief Send a query, and wait for the start of its answer. Returns false if it failed
+ *
+ * @param lane  Thread, with its connection
+ * @param c     Connection
+ * @param query Query
+ */
 static bool send_query(LANE *lane, CONNECTION *c, const char *query)
 {
 	int failed = 1, status = mysql_real_query_start(&failed, c->link, query, strlen(query));
@@ -192,7 +204,13 @@ static bool send_query(LANE *lane, CONNECTION *c, const char *query)
 	return !c->lost && !failed;
 }
 
-/** @brief Read the next row. Returns NULL at the end, or if it failed */
+/**
+ * @brief Read the next row. Returns NULL at the end, or if it failed
+ *
+ * @param lane   Thread, with its connection
+ * @param c      Connection
+ * @param result Answer in progress
+ */
 static MYSQL_ROW next_row(LANE *lane, CONNECTION *c, MYSQL_RES *result)
 {
 	MYSQL_ROW row = NULL;
@@ -226,16 +244,7 @@ static bool is_simple(const char *query)
 	return false;
 }
 
-/**
- * @brief Do a query, and give its rows to the lane
- *
- * @param lane    Lane
- * @param data    Connection
- * @param query   Text of one query
- * @param touched Receives the number of rows that it changed
- * @param error   Receives the error
- * @return bool false if it failed
- */
+/** @brief Do a query, and give its rows to the lane. Returns false if it failed */
 bool engine_query(LANE *lane, void *data, const char *query, long *touched, char *error)
 {
 	CONNECTION *c = data;
@@ -325,6 +334,7 @@ bool engine_is_lost(void *connection)
 	return c->lost || poll(&server, 1, 0) != 0;
 }
 
+/** @brief Close a connection to the database */
 void engine_close(void *connection)
 {
 	CONNECTION *c = connection;
@@ -337,7 +347,7 @@ void engine_close(void *connection)
 	free(c);
 }
 
-/** @brief @backup does not have the databases of a server: their own tools do it */
+/** @brief \@backup does not have the databases of a server: their own tools do it */
 bool engine_copy(const char *database __attribute__((unused)), const char *copy __attribute__((unused)))
 {
 	return false;

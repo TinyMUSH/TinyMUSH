@@ -2,9 +2,10 @@
  * @file functions_vars_stacks.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Object stack functions
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -27,11 +28,7 @@
  * Auxiliary functions for stacks.
  */
 
-/*
- * ---------------------------------------------------------------------------
- * Object stack functions.
- */
-
+/** @brief Empty the stack of an object */
 void stack_clr(dbref thing)
 {
     OBJSTACK *sp, *tp, *xp;
@@ -52,6 +49,13 @@ void stack_clr(dbref thing)
     }
 }
 
+/**
+ * @brief Give its first element to the stack of an object
+ *
+ * @param thing Object
+ * @param sp    First element, or NULL to remove the stack
+ * @return false if it did not work
+ */
 static int stack_set(dbref thing, OBJSTACK *sp)
 {
     OBJSTACK *xsp;
@@ -88,6 +92,7 @@ static int stack_set(dbref thing, OBJSTACK *sp)
     return 1;
 }
 
+/** @brief empty([\<object>]): empty a stack */
 void fun_empty(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     dbref it;
@@ -118,6 +123,7 @@ void fun_empty(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     stack_clr(it);
 }
 
+/** @brief items([\<object>]): number of elements of a stack */
 void fun_items(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     dbref it;
@@ -143,6 +149,7 @@ void fun_items(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     XSAFELTOS(buff, bufc, StackCount(it), LBUF_SIZE);
 }
 
+/** @brief push([\<object>,]\<text>): put a text on a stack */
 void fun_push(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     dbref it;
@@ -210,6 +217,7 @@ void fun_push(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     }
 }
 
+/** @brief dup([\<object>,][\<position>]): put again on a stack a copy of one of its elements */
 void fun_dup(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     dbref it;
@@ -289,6 +297,7 @@ void fun_dup(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
     }
 }
 
+/** @brief swap([\<object>]): exchange the two first elements of a stack */
 void fun_swap(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     dbref it;
@@ -331,6 +340,7 @@ void fun_swap(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     stack_set(it, tp);
 }
 
+/** @brief pop(), peek() and toss(): take, read or throw away an element of a stack */
 void handle_pop(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     dbref it;
@@ -418,6 +428,7 @@ void handle_pop(char *buff, char **bufc, dbref player, dbref caller, dbref cause
     }
 }
 
+/** @brief popn(\<object>,\<first>,\<count>[,\<separator>]): take several elements of a stack */
 void fun_popn(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     dbref it;
@@ -515,6 +526,7 @@ void fun_popn(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     }
 }
 
+/** @brief lstack([\<object>][,\<separator>]): all the elements of a stack */
 void fun_lstack(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     Delim osep;

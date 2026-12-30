@@ -2,9 +2,10 @@
  * @file functions_vars_grids.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Grid data structure functions
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -37,6 +38,11 @@ static int grid_index(const char *text)
 
 /**
  * @brief Put a text in a cell of a grid. An empty text empties the cell.
+ *
+ * @param ogp  Grid
+ * @param row  Row, from 0
+ * @param col  Column, from 0
+ * @param text Text
  */
 static void grid_put(OBJGRID *ogp, int row, int col, const char *text)
 {
@@ -44,6 +50,12 @@ static void grid_put(OBJGRID *ogp, int row, int col, const char *text)
     ogp->data[row][col] = (text && *text) ? XSTRDUP(text, "gp->data[gr][gc]") : NULL;
 }
 
+/**
+ * @brief Free the grid of an object
+ *
+ * @param thing Object
+ * @param ogp   Its grid, or NULL
+ */
 static void grid_free(dbref thing, OBJGRID *ogp)
 {
     int r, c;
@@ -69,6 +81,10 @@ static void grid_free(dbref thing, OBJGRID *ogp)
     }
 }
 
+/**
+ * @brief gridmake(\<rows>,\<columns>[,\<text>[,\<column separator>[,\<row separator>]]]): create the grid of the
+ * object
+ */
 void fun_gridmake(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     OBJGRID *ogp;
@@ -190,6 +206,7 @@ void fun_gridmake(char *buff, char **bufc, dbref player, dbref caller, dbref cau
     XFREE(rbuf);
 }
 
+/** @brief gridsize(): number of rows and columns */
 void fun_gridsize(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     OBJGRID *ogp = ((OBJGRID *)nhashfind(player, &mushstate.objgrid_htab));
@@ -262,6 +279,7 @@ static int *grid_positions(const char *text, const Delim *sep, int limit, int *c
     return positions;
 }
 
+/** @brief gridset(\<rows>,\<columns>,\<value>[,\<separator>]): set some places of the grid */
 void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     OBJGRID *ogp;
@@ -338,6 +356,7 @@ void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref caus
     }
 }
 
+/** @brief grid([\<rows>[,\<columns>[,\<column separator>[,\<row separator>]]]]): read the grid, or a part of it */
 void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     Delim csep, rsep;

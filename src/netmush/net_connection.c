@@ -2,9 +2,10 @@
  * @file net_connection.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Connection management and lifecycle for client descriptors
+ * @ingroup net
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -307,7 +308,12 @@ static void _bsd_conn_shutdown(DESC *d, int reason)
 	}
 }
 
-/* Public exports for bsd_main.c */
+/**
+ * @brief Close a connection, or only log out its player
+ *
+ * @param d      Connection
+ * @param reason R_*
+ */
 void bsd_conn_shutdown(DESC *d, int reason)
 {
 	_bsd_conn_shutdown(d, reason);

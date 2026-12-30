@@ -1,10 +1,11 @@
 /**
  * @file cmd_flow.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Commands that choose, repeat or evaluate others: @switch, @end, @dolist, @include, @eval
+ * @brief Commands that choose, repeat or evaluate others: \@switch, \@end, \@dolist, \@include, \@eval
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -20,6 +21,18 @@
 
 #include <string.h>
 
+/**
+ * @brief The command \@switch
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    SWITCH_*
+ * @param expr   Text to compare
+ * @param args   Patterns and commands, in turn
+ * @param nargs  How many
+ * @param cargs  `%0` to `%9`
+ * @param ncargs How many
+ */
 void do_switch(dbref player, dbref cause, int key, char *expr, char *args[], int nargs, char *cargs[], int ncargs)
 {
 	int a, any, now;
@@ -124,10 +137,17 @@ void do_switch(dbref player, dbref cause, int key, char *expr, char *args[], int
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * do_end: Stop processing an action list, based on a conditional.
+/**
+ * @brief Stop processing an action list, based on a conditional
+ *
+ * @param player  Who does it
+ * @param cause   Object that started everything
+ * @param key     ENDCMD_*
+ * @param condstr Condition, or value
+ * @param cmdstr  Commands to run before it stops
+ * @param args    `%0` to `%9`
+ * @param nargs   How many
  */
-
 void do_end(dbref player, dbref cause, int key, char *condstr, char *cmdstr, char *args[], int nargs)
 {
 	int k = key & ENDCMD_ASSERT;
@@ -144,7 +164,12 @@ void do_end(dbref player, dbref cause, int key, char *condstr, char *cmdstr, cha
 	}
 }
 
-/** @brief Free the arguments that \@retry gave to a list of actions */
+/**
+ * @brief Free the arguments that \@retry gave to a list of actions
+ *
+ * @param args  Arguments
+ * @param nargs How many
+ */
 void free_retry_args(char *args[], int nargs)
 {
 	for (int i = 0; args && i < nargs; i++)
@@ -156,10 +181,19 @@ void free_retry_args(char *args[], int nargs)
 }
 
 /**
- * @brief \@retry <condition>[=<arg>,...]: the list of actions in progress starts again if the condition is true
+ * @brief \@retry \<condition>[=\<arg>,...]: the list of actions in progress starts again if the condition is true
  *
  * process_cmdline() does it, after this command. The arguments replace all those
  * of the list, as with \@include. They are only evaluated when they are needed.
+ *
+ * @param player    Who does it
+ * @param cause     Object that started everything
+ * @param key       Switches
+ * @param condition Condition
+ * @param argv      New arguments
+ * @param nargs     How many
+ * @param cargs     `%0` to `%9`
+ * @param ncargs    How many
  */
 void do_retry(dbref player, dbref cause, int key, char *condition, char *argv[], int nargs, char *cargs[], int ncargs)
 {
@@ -197,28 +231,44 @@ void do_retry(dbref player, dbref cause, int key, char *condition, char *argv[],
 	mushstate.retry_called = true;
 }
 
-/* ---------------------------------------------------------------------------
- * do_comment: Implement the @@ (comment) command. Very cpu-intensive :-)
- * do_eval is similar, except it gets passed on arg.
+/**
+ * @brief Implement the @@ (comment) command
+ *
+ * Very cpu-intensive :-) do_eval is similar, except it gets passed on arg.
  */
-
 void do_comment(dbref player, dbref cause, int key)
 {
 }
 
+/**
+ * @brief The command \@eval: it does nothing, its argument was already evaluated
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param str    Text
+ */
 void do_eval(dbref player, dbref cause, int key, char *str)
 {
 }
 
-/* ---------------------------------------------------------------------------
- * do_include: Run included text. This is very similar to a @trigger/now,
- * except that we only need to be able to read the attr, not control the
- * object, and it uses the original stack by default. If we get passed args,
- * we replace the entirety of the included text, just like a @trigger/now.
- * Also, unlike a trigger, we remain the thing running the action, and we
- * do not deplete charges.
+/**
+ * @brief Run included text
+ *
+ * This is very similar to a \@trigger/now, except that we only need to be able to read the attr, not control the
+ * object, and it uses the original stack by default. If we get passed args, we replace the entirety of the included
+ * text, just like a \@trigger/now. Also, unlike a trigger, we remain the thing running the action, and we do not
+ * deplete charges.
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param object `<object>/<attribute>`
+ * @param argv   Arguments
+ * @param nargs  How many
+ * @param cargs  `%0` to `%9`
+ * @param ncargs How many
  */
-
 void do_include(dbref player, dbref cause, int key, char *object, char *argv[], int nargs, char *cargs[], int ncargs)
 {
 	dbref thing, aowner;
@@ -287,11 +337,20 @@ void do_include(dbref player, dbref cause, int key, char *object, char *argv[], 
 	XFREE(act);
 }
 
-/*
- * Bind occurances of the universal var in ACTION to ARG, then run ACTION.
- * * Cmds run in low-prio Q after a 1 sec delay for the first one.
+/**
+ * @brief Put a word in the place of each `##` of some commands, then run them
+ *
+ * Cmds run in low-prio Q after a 1 sec delay for the first one.
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param action Commands, with `##`
+ * @param argstr What `##` becomes
+ * @param cargs  `%0` to `%9`
+ * @param ncargs How many
+ * @param number What `#@` becomes
+ * @param now    Run it now, not from the queue
  */
-
 void bind_and_queue(dbref player, dbref cause, char *action, char *argstr, char *cargs[], int ncargs, int number, int now)
 {
 	char *command, *command2; /* allocated by replace_string */
@@ -320,14 +379,19 @@ void queue_notify(dbref player, dbref cause, char *cargs[], int ncargs)
 	XFREE(command);
 }
 
-/*
- * New @dolist.  i.e.:
- * * @dolist #12 #34 #45 #123 #34644=@emit [name(##)]
- * *
- * * New switches added 12/92, /space (default) delimits list using spaces,
- * * and /delimit allows specification of a delimiter.
+/**
+ * @brief The command \@dolist: run commands for each word of a list, `@dolist #12 #34=@emit [name(##)]`
+ *
+ * With /delimit, the first word is the separator of the list. Without it, a space is.
+ *
+ * @param player  Who does it
+ * @param cause   Object that started everything
+ * @param key     Switches
+ * @param list    Words
+ * @param command Commands for each word, with `##` and `#@`
+ * @param cargs   `%0` to `%9`
+ * @param ncargs  How many
  */
-
 void do_dolist(dbref player, dbref cause, int key, char *list, char *command, char *cargs[], int ncargs)
 {
 	char *curr, *objstring, delimiter = ' ';

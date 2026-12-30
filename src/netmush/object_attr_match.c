@@ -2,9 +2,10 @@
  * @file object_attr_match.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Matching of $-commands and ^-listens on objects
+ * @ingroup object
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -24,7 +25,7 @@
 /**
  * @brief Options to compile a regular expression for UTF-8 texts
  *
- * PCRE2 counts codes: a '.' can be a part of a character made of several ones, and \X is what the player sees.
+ * PCRE2 counts codes: a '.' can be a part of a character made of several ones, and `\X` is what the player sees.
  *
  * @param pattern Regular expression
  * @param text    Text to search, or NULL if it is not known yet
@@ -42,12 +43,17 @@ uint32_t regex_options(const char *pattern, const char *text)
 	return PCRE2_UTF | PCRE2_UCP | PCRE2_MATCH_INVALID_UTF | PCRE2_NEVER_BACKSLASH_C;
 }
 
-/*
- * ----------------------------------------------------------------------
- * regexp_match: Load a regular expression match and insert it into
- * registers. PCRE modifications adapted from PennMUSH.
+/**
+ * @brief Load a regular expression match and insert it into registers
+ *
+ * PCRE modifications adapted from PennMUSH.
+ *
+ * @param pattern  Pattern
+ * @param str      Text
+ * @param case_opt PCRE2_CASELESS, or 0
+ * @param args     Gets what the parts found
+ * @param nargs    How many at most
  */
-
 int regexp_match(char *pattern, char *str, int case_opt, char *args[], int nargs)
 {
 	int i;
@@ -147,7 +153,14 @@ char *cut_pattern(char *text)
 	return NULL;
 }
 
-/** @brief Compare a text with a pattern, in the way that the flags of its attribute say */
+/**
+ * @brief Compare a text with a pattern, in the way that the flags of its attribute say
+ *
+ * @param pattern Pattern
+ * @param text    Text
+ * @param aflags  Flags of the attribute
+ * @param args    Gets what the parts found
+ */
 static bool pattern_matches(char *pattern, char *text, int aflags, char *args[])
 {
 	return (!(aflags & (AF_REGEXP | AF_RMATCH)) && wild(pattern, text, args, NUM_ENV_VARS)) ||
@@ -218,6 +231,20 @@ char *matching_commands(dbref player, dbref thing, char *text, bool is_parent, i
 	return names;
 }
 
+/**
+ * @brief Look for a command or a listen in the attributes that an object has itself, and run it
+ *
+ * @param thing         Object that runs it
+ * @param parent        Object that has the attributes: the same, or one of its parents
+ * @param player        Who speaks
+ * @param type          `$` or `^`
+ * @param str           Text
+ * @param raw_str       Text before its spaces were removed
+ * @param check_exclude Leave out what a child already has, or does not inherit
+ * @param hash_insert   Remember them, for the next parent
+ * @param hook          How to run them, or NULL for the queue
+ * @return 1 if something was found, 0 if not, -1 if the object cannot be used
+ */
 static int atr_match1(dbref thing, dbref parent, dbref player, char type, char *str, char *raw_str, int check_exclude, int hash_insert, const MATCHHOOK *hook)
 {
 	dbref aowner;
@@ -341,6 +368,18 @@ static int atr_match1(dbref thing, dbref parent, dbref player, char type, char *
 	return (match);
 }
 
+/**
+ * @brief As atr_match(), in the way that \@hook asks
+ *
+ * @param thing         Object
+ * @param player        Who speaks
+ * @param type          `$` or `^`
+ * @param str           Text
+ * @param raw_str       Text before its spaces were removed
+ * @param check_parents Also look in the parents
+ * @param hook          How to run them, or NULL for the queue
+ * @return More than 0 if something was found
+ */
 static int atr_match_with(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parents, const MATCHHOOK *hook)
 {
 	int match, lev, result, exclude, insert;
@@ -397,6 +436,17 @@ static int atr_match_with(dbref thing, dbref player, char type, char *str, char 
 	return match;
 }
 
+/**
+ * @brief Look for the commands or the listens of an object that fit a text, and run them
+ *
+ * @param thing         Object
+ * @param player        Who speaks
+ * @param type          `$` or `^`
+ * @param str           Text
+ * @param raw_str       Text before its spaces were removed
+ * @param check_parents Also look in the parents
+ * @return More than 0 if something was found
+ */
 int atr_match(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parents)
 {
 	return atr_match_with(thing, player, type, str, raw_str, check_parents, NULL);
@@ -418,8 +468,17 @@ bool atr_match_hook(dbref thing, dbref player, char *text, const MATCHHOOK *hook
 	return atr_match_with(thing, player, AMATCH_CMD, text, text, 1, hook) > 0;
 }
 
-/* match a list of things, using the no_command flag */
-
+/**
+ * @brief Match a list of things, using the no_command flag
+ *
+ * @param thing        First object of the list
+ * @param player       Who speaks
+ * @param type         `$` or `^`
+ * @param str          Text
+ * @param raw_str      Text before its spaces were removed
+ * @param check_parent Also look in the parents
+ * @param stop_status  Becomes 1 if an object says to stop
+ */
 int list_check(dbref thing, dbref player, char type, char *str, char *raw_str, int check_parent, int *stop_status)
 {
 	int match;
@@ -452,6 +511,11 @@ int list_check(dbref thing, dbref player, char type, char *str, char *raw_str, i
 	return match;
 }
 
+/**
+ * @brief Can this object hear: is it connected, a puppet, or does it listen?
+ *
+ * @return 1 or 0
+ */
 int Hearer(dbref thing)
 {
 	char *as, *buff, *s;

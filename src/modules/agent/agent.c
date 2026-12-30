@@ -2,16 +2,17 @@
  * @file agent.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Lets AI agents, and the other programs of this computer, use the game
+ * @ingroup modules
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
  * The module listens on a Unix socket that only the account of the server can
  * open. net_api.c of the server does the rest. See README.md for the protocol.
  *
- * An AI only plays the characters made with @pcreate/agent, which come in here and
+ * An AI only plays the characters made with \@pcreate/agent, which come in here and
  * nowhere else. It tells its model when it logs in, and the module writes it in the
  * attribute AI_MODEL, which everybody can see.
  */
@@ -52,8 +53,14 @@ CONF mod_agent_conftable[] = {
 static int listener = -1;
 static char *listener_path = NULL;
 static int sessions = 0;
-static SESSION_HANDLER agent_handler; /*!< The one of the API, with what this module adds */
+static SESSION_HANDLER agent_handler;
 
+/**
+ * @brief A session ends
+ *
+ * @param d      Connection
+ * @param reason R_*
+ */
 static void agent_closed(DESC *d, int reason)
 {
     api_handler.closed(d, reason);
@@ -98,7 +105,12 @@ static bool agent_accept_player(DESC *d, dbref player)
     return true;
 }
 
-/** @brief A program connects to the socket */
+/**
+ * @brief A program connects to the socket
+ *
+ * @param fd   Descriptor
+ * @param data Not used
+ */
 static void agent_accept(int fd, void *data __attribute__((unused)))
 {
     static const char busy[] = "{\"event\":\"closed\",\"reason\":\"full\"}\n";
@@ -125,10 +137,7 @@ static void agent_accept(int fd, void *data __attribute__((unused)))
     close(client);
 }
 
-/* ---------------------------------------------------------------------------
- * Start and stop
- */
-
+/** @brief Start of the module: settings, and the session handler */
 void mod_agent_init(void)
 {
     use_server_version(&mod_agent_version, "Access for AI agents and local programs");
@@ -141,7 +150,22 @@ void mod_agent_init(void)
     mod_agent_config.ai_notice = XSTRDUP("An AI plays this character.", "mod_agent_config.ai_notice");
 }
 
-/** @brief Tell who looks at a character that an AI plays it */
+/**
+ * @brief Tell who looks at a character that an AI plays it
+ *
+ * @param player     Who does it
+ * @param thing      Character looked at
+ * @param master     Master object of its type
+ * @param what       Attribute shown to the player
+ * @param def        Its default text
+ * @param owhat      Attribute shown to the others
+ * @param odef       Its default text
+ * @param awhat      Attribute that runs
+ * @param ctrl_flags VERB_*
+ * @param args       Not used
+ * @param nargs      Not used
+ * @param msg_key    Not used
+ */
 int mod_agent_did_it(dbref player, dbref thing, dbref master __attribute__((unused)), int what __attribute__((unused)), const char *def __attribute__((unused)), int owhat __attribute__((unused)),
                      const char *odef __attribute__((unused)), int awhat, int ctrl_flags __attribute__((unused)), char *args[] __attribute__((unused)), int nargs __attribute__((unused)), int msg_key __attribute__((unused)))
 {

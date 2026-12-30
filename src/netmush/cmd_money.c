@@ -2,9 +2,10 @@
  * @file cmd_money.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Economy and combat commands: give/take currency, kill/rob interactions
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -21,6 +22,15 @@
 #include <string.h>
 #include <limits.h>
 
+/**
+ * @brief The commands `kill` and `slay`
+ *
+ * @param player   Who types it
+ * @param cause    Object that started everything
+ * @param key      KILL_*
+ * @param what     Victim
+ * @param costchar Money to pay: the more, the better the chance
+ */
 void do_kill(dbref player, dbref cause, int key, char *what, char *costchar)
 {
 	dbref victim;
@@ -253,11 +263,14 @@ void do_kill(dbref player, dbref cause, int key, char *what, char *costchar)
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * give_thing, give_money, do_give: Give away money or things.
+/**
+ * @brief Give an object to someone
+ *
+ * @param giver     Who gives
+ * @param recipient Who gets it
+ * @param key       GIVE_*
+ * @param what      Object
  */
-
 static void give_thing(dbref giver, dbref recipient, int key, char *what)
 {
 	dbref thing;
@@ -350,6 +363,14 @@ static void give_thing(dbref giver, dbref recipient, int key, char *what)
 	did_it(recipient, thing, A_SUCC, NULL, A_OSUCC, NULL, A_ASUCC, 0, (char **)NULL, 0, MSG_MOVE);
 }
 
+/**
+ * @brief Give money to someone, or buy something from an object
+ *
+ * @param giver     Who gives
+ * @param recipient Who gets it
+ * @param key       GIVE_*
+ * @param amount    Money
+ */
 static void give_money(dbref giver, dbref recipient, int key, int amount)
 {
 	dbref aowner;
@@ -519,6 +540,15 @@ static void give_money(dbref giver, dbref recipient, int key, int amount)
 	return;
 }
 
+/**
+ * @brief The command `give`
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    GIVE_*
+ * @param who    Who gets it
+ * @param amnt   Money, or an object
+ */
 void do_give(dbref player, dbref cause, int key, char *who, char *amnt)
 {
 	dbref recipient;

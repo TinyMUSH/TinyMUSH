@@ -2,16 +2,17 @@
  * @file sql.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Send queries to a SQL database: they can take a long time, and the game goes on meanwhile
+ * @ingroup slaves
  * @version 4.0
  *
  * The main thread only reads the game. Two others have a connection to the database each: one for sql(),
- * which the game waits for, and one for @sql. A long @sql does not delay sql().
+ * which the game waits for, and one for \@sql. A long \@sql does not delay sql().
  *
- * With the arguments "copy <database> <copy>", this program only makes a copy of the database, for @backup.
+ * With the arguments "copy \<database> \<copy>", this program only makes a copy of the database, for \@backup.
  *
  * Each request says how long it can take. This slave cancels it by itself after that, and always answers.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -81,7 +82,12 @@ bool lane_is_quick(const LANE *lane)
 	return lane == &lanes[0];
 }
 
-/** @brief Milliseconds that the query still has, or most if it is less: to look again if this program must stop */
+/**
+ * @brief Milliseconds that the query still has, or most if it is less: to look again if this program must stop
+ *
+ * @param lane Thread, with its connection
+ * @param most Longest time to wait
+ */
 int time_left(const LANE *lane, int most)
 {
 	long long left = lane->end - clock_now();
@@ -310,6 +316,7 @@ static void receive(const char *name, char *value)
 	pthread_mutex_unlock(&mutex);
 }
 
+/** @brief Start of a slave of SQL, or of a copy of the database for a backup */
 int main(int argc, char *argv[])
 {
 	pthread_attr_t attributes;

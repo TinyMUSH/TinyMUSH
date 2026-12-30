@@ -2,9 +2,10 @@
  * @file db_module.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Files of the modules: opening, safe replacement, copy of a damaged file, flatfiles
+ * @ingroup db
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -369,6 +370,9 @@ static long long path_crc(const char *path, uint32_t *crc)
 
 /**
  * @brief Path of the flatfile of a module, in the directory of the flatfile of the game
+ *
+ * @param mp       Module
+ * @param gamefile Flatfile of the game
  */
 static char *flat_path(const MODULE *mp, const char *gamefile)
 {
@@ -381,6 +385,10 @@ static char *flat_path(const MODULE *mp, const char *gamefile)
 /**
  * @brief Write the header of the flatfile of a module
  *
+ * @param f         File
+ * @param mp        Module
+ * @param game_size Size of the flatfile of the game
+ * @param game_crc  Its CRC-32
  * @return Place of the name of the character set
  */
 static long write_flat_header(FILE *f, MODULE *mp, long long game_size, uint32_t game_crc)
@@ -457,6 +465,9 @@ static bool mark_charset(FILE *f, const char *path, long charset_at)
 
 /**
  * @brief Copy a whole file at the end of another
+ *
+ * @param path File
+ * @param out  File to complete
  */
 static bool copy_content(const char *path, FILE *out)
 {
@@ -724,6 +735,10 @@ static const char *read_flat(FILE *f, const char *modname, FLAT_INFO *info)
 
 /**
  * @brief Put the content of the flatfile of a module in its file, in db/. The previous file is kept with .old
+ *
+ * @param mp   Module
+ * @param in   Flatfile, after its header
+ * @param info Its header
  */
 static bool install_flat(MODULE *mp, FILE *in, const FLAT_INFO *info)
 {

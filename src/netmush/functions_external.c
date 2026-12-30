@@ -2,9 +2,10 @@
  * @file functions_external.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Built-in functions that rely on external processes, sockets, or system calls
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -285,7 +286,7 @@ void fun_terminfo(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	}
 }
 
-/** @brief oob(<players>, <name>[, <JSON text>]): send data to the clients of players (GMCP). Returns how many get it */
+/** @brief oob(\<players>, \<name>[, \<JSON text>]): send data to the clients of players (GMCP). Returns how many get it */
 void fun_oob(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *json = NULL, *data = NULL, *next = NULL;
@@ -746,7 +747,7 @@ void fun_url_unescape(char *buff, char **bufc, dbref player, dbref caller, dbref
 	XFREE(tbuf);
 }
 
-/** @brief motd(): the message of the day of @motd */
+/** @brief motd(): the message of the day of \@motd */
 void fun_motd(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	XSAFELBSTR(mushconf.motd_msg, buff, bufc);
@@ -766,6 +767,11 @@ typedef struct
 	int bits; /*!< Size of the address, or 0 if the text is not one */
 } NET_ADDRESS;
 
+/**
+ * @brief Read an address, IPv4 or IPv6
+ *
+ * @return Address. Its size is 0 if the text is not valid
+ */
 static NET_ADDRESS read_address(const char *text)
 {
 	NET_ADDRESS address = {.family = strchr(text, ':') ? AF_INET6 : AF_INET};

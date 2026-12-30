@@ -2,9 +2,10 @@
  * @file cmd_look_pretty.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Pretty-print and paren-colorisation helpers for look output
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -140,6 +141,13 @@ void pairs_print(dbref player, char *atext, char *buff, char **bufc)
 	XFREE(str);
 }
 
+/**
+ * @brief Write softcode with one command on each line, and with an indentation
+ *
+ * @param dest Buffer of the result
+ * @param cp   Where to write next in it
+ * @param p    Softcode
+ */
 static void pretty_format(char *dest, char **cp, char *p)
 {
 	/*
@@ -250,6 +258,13 @@ static void pretty_format(char *dest, char **cp, char *p)
 	}
 }
 
+/**
+ * @brief Write an attribute in the way of \@examine/pretty
+ *
+ * @param dest Buffer of the result
+ * @param name Name of the attribute, written first
+ * @param text Its text
+ */
 void pretty_print(char *dest, char *name, char *text)
 {
 	char *cp, *p, *word;

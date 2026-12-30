@@ -2,13 +2,14 @@
  * @file core_digest.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Digests of texts: MD5 (RFC 1321), SHA-1 and SHA-2 (FIPS 180-4), HMAC (RFC 2104), and CRC-32
+ * @ingroup core
  * @version 4.0
  *
  * They are for the backups, and for the softcode, to exchange texts with other programs. The passwords of the
  * players use crypt().
  * They are written here, so that a game has them without another library.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -29,10 +30,11 @@
 
 #define MAX_BLOCK 128 /*!< Bytes of the longest block */
 
+/** @brief How to compute a digest */
 typedef enum
 {
-	DIGEST_MD5,
-	DIGEST_SHA1,
+	DIGEST_MD5, /*!< MD5 */
+	DIGEST_SHA1, /*!< SHA-1 */
 	DIGEST_SHA2, /*!< With words of 32 bits */
 	DIGEST_SHA2_LONG /*!< With words of 64 bits */
 } DIGEST_KIND;
@@ -95,22 +97,30 @@ static const uint64_t sha2_constants[80] = {
 	0x28db77f523047d84ULL, 0x32caab7b40c72493ULL, 0x3c9ebe0a15c9bebcULL, 0x431d67c49c100d4cULL,
 	0x4cc5d4becb3e42b6ULL, 0x597f299cfc657e2aULL, 0x5fcb6fab3ad6faecULL, 0x6c44198c4a475817ULL};
 
+/** @brief Turn the bits of a number to the left */
 static inline uint32_t left32(uint32_t value, unsigned count)
 {
 	return value << count | value >> (32 - count);
 }
 
+/** @brief Turn the bits of a number to the right */
 static inline uint32_t right32(uint32_t value, unsigned count)
 {
 	return value >> count | value << (32 - count);
 }
 
+/** @brief Turn the bits of a 64 bits number to the right */
 static inline uint64_t right64(uint64_t value, unsigned count)
 {
 	return value >> count | value << (64 - count);
 }
 
-/** @brief Read a number, with its highest byte first */
+/**
+ * @brief Read a number, with its highest byte first
+ *
+ * @param bytes Bytes
+ * @param size  How many
+ */
 static inline uint64_t read_number(const unsigned char *bytes, size_t size)
 {
 	uint64_t value = 0;
@@ -123,6 +133,12 @@ static inline uint64_t read_number(const unsigned char *bytes, size_t size)
 	return value;
 }
 
+/**
+ * @brief Add a block to a MD5 digest
+ *
+ * @param state State of the digest
+ * @param block 64 bytes
+ */
 static void md5_block(uint64_t state[], const unsigned char *block)
 {
 	static const unsigned char turns[4][4] = {{7, 12, 17, 22}, {5, 9, 14, 20}, {4, 11, 16, 23}, {6, 10, 15, 21}};
@@ -170,6 +186,12 @@ static void md5_block(uint64_t state[], const unsigned char *block)
 	state[3] = (uint32_t)(state[3] + d);
 }
 
+/**
+ * @brief Add a block to a SHA-1 digest
+ *
+ * @param state State of the digest
+ * @param block 64 bytes
+ */
 static void sha1_block(uint64_t state[], const unsigned char *block)
 {
 	uint32_t words[80], a = (uint32_t)state[0], b = (uint32_t)state[1], c = (uint32_t)state[2], d = (uint32_t)state[3], e = (uint32_t)state[4];
@@ -198,6 +220,12 @@ static void sha1_block(uint64_t state[], const unsigned char *block)
 	state[4] = (uint32_t)(state[4] + e);
 }
 
+/**
+ * @brief Add a block to a SHA-224 or SHA-256 digest
+ *
+ * @param state State of the digest
+ * @param block 64 bytes
+ */
 static void sha2_block(uint64_t state[], const unsigned char *block)
 {
 	uint32_t words[64], v[8];
@@ -234,6 +262,12 @@ static void sha2_block(uint64_t state[], const unsigned char *block)
 	}
 }
 
+/**
+ * @brief Add a block to a SHA-384 or SHA-512 digest
+ *
+ * @param state State of the digest
+ * @param block 128 bytes
+ */
 static void sha2_long_block(uint64_t state[], const unsigned char *block)
 {
 	uint64_t words[80], v[8];
@@ -267,6 +301,7 @@ static void sha2_long_block(uint64_t state[], const unsigned char *block)
 	}
 }
 
+/** @brief Add the full block to the digest, whatever its type */
 static void digest_block(DIGEST *digest)
 {
 	switch (digest->type->kind)
@@ -289,6 +324,12 @@ static void digest_block(DIGEST *digest)
 	}
 }
 
+/**
+ * @brief Start a digest
+ *
+ * @param digest Digest
+ * @param type   Algorithm
+ */
 static void digest_start(DIGEST *digest, const DIGEST_TYPE *type)
 {
 	digest->type = type;
@@ -296,6 +337,13 @@ static void digest_start(DIGEST *digest, const DIGEST_TYPE *type)
 	memcpy(digest->state, type->start, sizeof(digest->state));
 }
 
+/**
+ * @brief Add bytes to a digest
+ *
+ * @param digest Digest
+ * @param data   Bytes
+ * @param size   How many
+ */
 static void digest_add(DIGEST *digest, const void *data, size_t size)
 {
 	const unsigned char *bytes = data;
@@ -316,7 +364,12 @@ static void digest_add(DIGEST *digest, const void *data, size_t size)
 	}
 }
 
-/** @brief Write the result, of type->size bytes */
+/**
+ * @brief Write the result, of type->size bytes
+ *
+ * @param digest Computation
+ * @param result Gets the result
+ */
 static void digest_end(DIGEST *digest, unsigned char *result)
 {
 	const DIGEST_TYPE *type = digest->type;
@@ -487,7 +540,12 @@ bool sha256_file(const char *path, char text[SHA256_SIZE])
 	return complete;
 }
 
-/** @brief CRC-32 of a text, as in zip and PNG. To go on with another text, give the result of the one before, or 0 */
+/**
+ * @brief CRC-32 of a text, as in zip and PNG. To go on with another text, give the result of the one before, or 0
+ *
+ * @param crc  0, or the result for the text before
+ * @param text Text
+ */
 uint32_t digest_crc32(uint32_t crc, const char *text)
 {
 	crc = ~crc;

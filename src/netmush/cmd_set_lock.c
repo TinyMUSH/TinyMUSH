@@ -2,9 +2,10 @@
  * @file cmd_set_lock.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Locks of objects and attributes: \@lock, \@unlock
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -40,11 +41,15 @@ static int lock_from_key(dbref player, int key)
 	return number;
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * do_lock: Set a lock on an object or attribute.
+/**
+ * @brief Set a lock on an object or attribute
+ *
+ * @param player  Who does it
+ * @param cause   Object that started everything
+ * @param key     Which lock: its attribute
+ * @param name    Object, or `<object>/<attribute>`
+ * @param keytext Lock
  */
-
 void do_lock(dbref player, dbref cause, int key, char *name, char *keytext)
 {
 	dbref thing, aowner;
@@ -150,11 +155,7 @@ void do_lock(dbref player, dbref cause, int key, char *name, char *keytext)
 	boolexp_free(okey);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * Remove a lock from an object of attribute.
- */
-
+/** @brief Remove a lock from an object of attribute */
 void do_unlock(dbref player, dbref cause, int key, char *name)
 {
 	dbref thing, aowner;

@@ -2,9 +2,10 @@
  * @file functions_math_bitwise.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Bitwise integer built-ins: shl, shr, band, bor, bnand
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -23,16 +24,6 @@
 #include <math.h>
 #include <ctype.h>
 
-/**
- * @brief Shift a number to the right, for any count
- *
- * C does not define a shift by a negative count or by 64 bits and more: the
- * result depended on the processor. A negative count shifts to the left.
- *
- * @param number	Number
- * @param count		Number of bits
- * @return Shifted number
- */
 static long long shift_right(long long number, long long count);
 
 /**
@@ -52,6 +43,12 @@ static long long shift_left(long long number, long long count)
     return (count > 63) ? 0 : (long long)((unsigned long long)number << count);
 }
 
+/**
+ * @brief Move the bits of a number to the right, or to the left if the count is negative
+ *
+ * @param number Number
+ * @param count  How many places
+ */
 static long long shift_right(long long number, long long count)
 {
     if (count < 0)

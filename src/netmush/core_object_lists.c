@@ -2,9 +2,10 @@
  * @file core_object_lists.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Lists of objects or attributes, on a stack
+ * @ingroup core
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -24,10 +25,7 @@
  * * olist_push, olist_pop, olist_add, olist_first, olist_next
  */
 
-/*
- * olist_push: Create a new object list at the top of the object list stack
- */
-
+/** @brief Create a new object list at the top of the object list stack */
 void olist_push(void)
 {
 	OLSTK *ol;
@@ -41,10 +39,7 @@ void olist_push(void)
 	ol->citm = 0;
 }
 
-/*
- * olist_pop: Pop one entire list off the object list stack
- */
-
+/** @brief Pop one entire list off the object list stack */
 void olist_pop(void)
 {
 	OLSTK *ol;
@@ -61,10 +56,7 @@ void olist_pop(void)
 	mushstate.olist = ol;
 }
 
-/*
- * olist_add: Add an entry to the object list
- */
-
+/** @brief Add an entry to the object list */
 void olist_add(dbref item)
 {
 	OBLOCK *op;
@@ -92,10 +84,7 @@ void olist_add(dbref item)
 	op->data[mushstate.olist->count++] = item;
 }
 
-/*
- * olist_first: Return the first entry in the object list
- */
-
+/** @brief Return the first entry in the object list */
 dbref olist_first(void)
 {
 	if (!mushstate.olist->head)
@@ -113,6 +102,11 @@ dbref olist_first(void)
 	return mushstate.olist->cblock->data[mushstate.olist->citm++];
 }
 
+/**
+ * @brief Next object of the list, after olist_first()
+ *
+ * @return The object, or NOTHING at the end
+ */
 dbref olist_next(void)
 {
 	dbref thing;

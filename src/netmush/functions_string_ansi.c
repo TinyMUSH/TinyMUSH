@@ -2,9 +2,10 @@
  * @file functions_string_ansi.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief ANSI color string operations
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -35,6 +36,9 @@
  */
 /**
  * @brief Check if two colors look the same. A color that was reset looks like one never set.
+ *
+ * @param a Color
+ * @param b The other one
  */
 static bool _colorinfo_equal(const ColorInfo *a, const ColorInfo *b)
 {
@@ -103,7 +107,13 @@ XFREE(seq);
 }
 }
 
-/** @brief Tell if a part of a text has links */
+/**
+ * @brief Tell if a part of a text has links
+ *
+ * @param states Color of each byte
+ * @param start  First byte
+ * @param end    Byte after the last one
+ */
 static bool has_links(const ColorState *states, int start, int end)
 {
 	for (int i = start; i < end; i++)
@@ -233,21 +243,21 @@ dbref color_target = (cause != NOTHING) ? cause : player; // Prefer enactor flag
 char escape_buffer[256];
 size_t escape_offset = 0;
 
-// Vérifier si les couleurs ANSI sont activées
+// Are the ANSI colors on?
 if (!mushconf.ansi_colors)
 {
 XSAFELBSTR(fargs[1], buff, bufc);
 return;
 }
 
-// Vérifier les arguments
+// Check the arguments
 if (!fargs[0] || !*fargs[0] || !fargs[1])
 {
 XSAFELBSTR(fargs[1], buff, bufc);
 return;
 }
 
-// Déterminer le type de couleur supporté par le joueur
+// Find which colors the player can see
 if (color_target != NOTHING && Color24Bit(color_target))
 {
 color_type = ColorTypeTrueColor;
@@ -262,29 +272,29 @@ color_type = ColorTypeAnsi; // Use basic ANSI instead of XTerm
 }
 else
 {
-// Si le joueur n'a pas de préférence, utiliser la configuration par défaut
+// The player has no preference: use the default
 color_type = ColorTypeNone;
 }
 
-// Parser la spécification de couleur
+// Read the color
 if (!ansi_parse_color_from_string(&color_state, fargs[0], false))
 {
-// Si le parsing échoue, retourner le texte sans couleur
+// Not a color: give the text without color
 XSAFELBSTR(fargs[1], buff, bufc);
 return;
 }
 
-// Générer la séquence d'échappement pour la couleur
+// Write the escape sequence of the color
 to_ansi_escape_sequence(escape_buffer, sizeof(escape_buffer), &escape_offset, &color_state, color_type);
 if (escape_offset > 0)
 {
 XSAFELBSTR(escape_buffer, buff, bufc);
 }
 
-// Ajouter le texte
+// Add the text
 XSAFELBSTR(fargs[1], buff, bufc);
 
-// Générer la séquence de reset
+// Write the sequence that ends the color
 ColorState reset_state = {0};
 reset_state.reset = ColorStatusReset;
 escape_offset = 0;
@@ -295,6 +305,7 @@ XSAFELBSTR(escape_buffer, buff, bufc);
 }
 }
 
+/** @brief stripansi(\<text>): the text without its colors */
 void fun_stripansi(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 ColorSequence sequences;
@@ -317,7 +328,13 @@ XSAFELBSTR(fargs[0], buff, bufc);
 }
 }
 
-/** @brief Read a color of colors(): a name, with or without + or < >, or what ansi() accepts */
+/**
+ * @brief Read a color of colors(): a name, with or without + or < >, or what ansi() accepts
+ *
+ * @param color         Gets the color
+ * @param text          Text
+ * @param is_background It is the background
+ */
 static void read_color(ColorState *color, const char *text, bool is_background)
 {
 	const size_t start = strspn(text, "+<"), length = strcspn(text + start, ">");
@@ -349,7 +366,7 @@ static bool is_numbered_color(const char *name)
 	return !strncmp(name, "color", 5) && isdigit((unsigned char)name[5]);
 }
 
-/** @brief colors(): the names of the colors. colors(<pattern>): some of them. colors(<codes>, <format>): a color in another form */
+/** @brief colors(): the names of the colors. colors(\<pattern>): some of them. colors(\<codes>, \<format>): a color in another form */
 void fun_colors(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	static const char *const formats[][2] = {{"hex", "x"}, {"rgb", "r"}, {"xterm256", "d"}, {"xterm256x", "h"}, {"16color", "c"}, {"name", "name"}};

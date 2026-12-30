@@ -2,9 +2,10 @@
  * @file ansi_parse.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Colors written by the players: names, numbers and letters, %x substitutions
+ * @ingroup ansi
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -25,6 +26,13 @@
 #include <string.h>
 #include <strings.h>
 
+/**
+ * @brief Read a number of a color, `123` or `#7b`
+ *
+ * @param token Text
+ * @param value Result
+ * @return false if it is not between 0 and 255
+ */
 static bool parse_color_value(const char *token, uint8_t *value)
 {
     if (!token || !value)

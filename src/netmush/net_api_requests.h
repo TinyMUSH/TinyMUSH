@@ -2,9 +2,10 @@
  * @file net_api_requests.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Requests of the API that read or change the game directly
+ * @ingroup net
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  */
@@ -15,6 +16,7 @@
 
 #define API_FIELDS_MAX 3 /*!< Strings that an operation needs */
 
+/** @brief Operation of the API */
 typedef struct api_operation
 {
     const char *name;    /*!< What the client writes in "op" */

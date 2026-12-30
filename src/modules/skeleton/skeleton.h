@@ -1,6 +1,7 @@
 /**
  * @file skeleton.h
  * @brief Skeleton module header - use as template for new modules
+ * @ingroup modules
  * @version 1.0
  */
 
@@ -13,9 +14,10 @@
  * Add your custom parameters here and reference them in the config table.
  */
 
+/** @brief Configuration of the module */
 struct mod_skeleton_confstorage
 {
-    int enabled;                    /* Is the module enabled? */
+    int enabled;                    /*!< Is the module enabled? */
 };
 
 /* External configuration storage */

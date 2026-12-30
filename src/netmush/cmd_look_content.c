@@ -2,9 +2,10 @@
  * @file cmd_look_content.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Score, inventory, entrances, and look helper functions
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -21,6 +22,14 @@
 #include <ctype.h>
 #include <string.h>
 
+/**
+ * @brief Show an attribute of an object to a player
+ *
+ * @param player Who looks
+ * @param thing  Object
+ * @param what   Attribute
+ * @return 1 if there is something to show, 0 if not
+ */
 int did_attr(dbref player, dbref thing, int what)
 {
 	/*
@@ -40,6 +49,13 @@ int did_attr(dbref player, dbref thing, int what)
 	return 0;
 }
 
+/**
+ * @brief Show the exits of a place
+ *
+ * @param player    Who looks
+ * @param loc       Place
+ * @param exit_name Title of the list
+ */
 void look_exits(dbref player, dbref loc, const char *exit_name)
 {
 	dbref thing = NOTHING, parent = NOTHING;
@@ -250,6 +266,14 @@ void look_exits(dbref player, dbref loc, const char *exit_name)
 		XFREE(buff1);
 }
 
+/**
+ * @brief Show the contents of a place or of an object
+ *
+ * @param player        Who looks
+ * @param loc           Place
+ * @param contents_name Title of the list
+ * @param style         CONTENTS_*
+ */
 void look_contents(dbref player, dbref loc, const char *contents_name, int style)
 {
 	dbref thing = NOTHING, can_see_loc = NOTHING;
@@ -354,11 +378,13 @@ void look_contents(dbref player, dbref loc, const char *contents_name, int style
 	}
 }
 
+/** @brief The command `score`: money of the player */
 void do_score(dbref player, dbref cause, int key)
 {
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "You have %d %s.", Pennies(player), (Pennies(player) == 1) ? mushconf.one_coin : mushconf.many_coins);
 }
 
+/** @brief The command `inventory`: what the player carries */
 void do_inventory(dbref player, dbref cause, int key)
 {
 	char *buff = NULL, *e = NULL;
@@ -413,6 +439,14 @@ void do_inventory(dbref player, dbref cause, int key)
 	do_score(player, player, 0);
 }
 
+/**
+ * @brief The command \@entrances: what leads to an object
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param name   Object, with the first and the last number to look at
+ */
 void do_entrances(dbref player, dbref cause, int key, char *name)
 {
 	dbref thing = NOTHING, i = NOTHING, j = NOTHING;

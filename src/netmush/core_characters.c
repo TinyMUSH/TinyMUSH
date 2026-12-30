@@ -2,6 +2,7 @@
  * @file core_characters.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Characters of UTF-8 texts: limits, width on the screen and case
+ * @ingroup core
  * @version 4.0
  *
  * A character is what the player sees. Unicode calls it a grapheme cluster: a letter with its
@@ -9,7 +10,7 @@
  *
  * All these functions accept any text. A byte that is not valid UTF-8 is a character by itself.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -324,7 +325,12 @@ int utf8_width_in(const char *text, size_t size, int space)
 	return (width > space) ? space : width;
 }
 
-/** @brief Number of columns of the characters at the start of a text */
+/**
+ * @brief Number of columns of the characters at the start of a text
+ *
+ * @param text Text
+ * @param len  Number of bytes
+ */
 static int columns_of(const char *text, size_t len)
 {
 	int width = 0;

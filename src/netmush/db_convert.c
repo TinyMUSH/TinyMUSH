@@ -2,9 +2,10 @@
  * @file db_convert.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief The dbconvert program, and the parts of recover that do not depend on the database backend
+ * @ingroup db
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -45,11 +46,13 @@
 #define BACKEND_FILE_HELP "-D, --dbfile=<filename>   database file"
 #endif
 
-/*
- * ---------------------------------------------------------------------------
- * info: display info about the file being read or written.
+/**
+ * @brief Display info about the file being read or written
+ *
+ * @param fmt   F_*
+ * @param flags V_* and others
+ * @param ver   Version of the format
  */
-
 void info(int fmt, int flags, int ver)
 {
 	const char *cp;
@@ -364,6 +367,7 @@ bool dbconvert_write(char *file, int format, int version, bool modules)
 	return !modules || db_module_flat_export(file);
 }
 
+/** @brief Show the options of the program `dbconvert` */
 void usage_dbconvert(void)
 {
 	fprintf(stderr, "  -f, --config=<filename>   config file\n");
@@ -693,6 +697,11 @@ int dbconvert(int argc, char *argv[])
 	exit(written ? EXIT_SUCCESS : EXIT_FAILURE);
 }
 
+/**
+ * @brief Replace the database with a flatfile when the server starts
+ *
+ * @param flat Flatfile
+ */
 void recover_flatfile(char *flat)
 {
 	int db_ver, db_format, db_flags, setflags, clrflags;

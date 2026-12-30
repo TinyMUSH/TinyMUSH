@@ -2,9 +2,10 @@
  * @file functions_list_edit.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief List editing functions
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -570,7 +571,13 @@ void fun_splice(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	}
 }
 
-/** @brief Cut a list in words. The array must be freed. An empty list has no word, when list2arr() finds an empty one */
+/**
+ * @brief Cut a list in words. The array must be freed. An empty list has no word, when list2arr() finds an empty one
+ *
+ * @param words Gets the array
+ * @param list  List, which is changed
+ * @param isep  Its separator
+ */
 static int split_words(char ***words, char *list, const Delim *isep)
 {
 	const int count = list2arr(words, LBUF_SIZE, list, isep);
@@ -718,7 +725,7 @@ void fun_pickrand(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 }
 
 /**
- * @brief randextract(<list>[, <count>[, <delim>[, <type>[, <osep>]]]]): some words of a list at random. From PennMUSH
+ * @brief randextract(\<list>[, \<count>[, \<delim>[, \<type>[, \<osep>]]]]): some words of a list at random. From PennMUSH
  *
  * The types: R, each word once. L, words that follow each other. D, the same word can come back.
  */

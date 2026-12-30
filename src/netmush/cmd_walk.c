@@ -1,10 +1,11 @@
 /**
  * @file cmd_walk.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Objects that travel by themselves, one exit per second: @walk, @patrol
+ * @brief Objects that travel by themselves, one exit per second: \@walk, \@patrol
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -29,7 +30,7 @@ typedef struct walk
 	dbref object;	   /*!< Who travels */
 	dbref player;	   /*!< Who asked */
 	int key;		   /*!< Switches of the command */
-	dbref *stops;	   /*!< Rooms to visit: only one for @walk */
+	dbref *stops;	   /*!< Rooms to visit: only one for \@walk */
 	int nstops;		   /*!< Number of these rooms */
 	int stop;		   /*!< The one where it goes now */
 	dbref *path;	   /*!< Exits to take to go there, or NULL */
@@ -267,7 +268,15 @@ void walk_do_second(void)
 	mushstate.debug_cmd = cmdsave;
 }
 
-/** @brief Read the rooms to visit. Return their number, or 0 if one of them is wrong */
+/**
+ * @brief Read the rooms to visit. Return their number, or 0 if one of them is wrong
+ *
+ * @param player Who does it
+ * @param key    Switches
+ * @param text   List, which is changed
+ * @param stops  Gets the rooms
+ * @param max    How many at most
+ */
 static int walk_read_stops(dbref player, int key, char *text, dbref *stops, int max)
 {
 	int count = 0;
@@ -305,7 +314,15 @@ static int walk_count(dbref owner)
 	return count;
 }
 
-/** @brief @walk <object>=<room> and @patrol <object>=<room> <room>... */
+/**
+ * @brief \@walk \<object>=\<room> and \@patrol \<object>=\<room> \<room>...
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param what   Object
+ * @param where  Room, or rooms for \@patrol
+ */
 void do_walk(dbref player, dbref cause, int key, char *what, char *where)
 {
 	const bool patrol = key & WALK_PATROL;

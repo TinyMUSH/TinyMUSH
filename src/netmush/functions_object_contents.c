@@ -2,9 +2,10 @@
  * @file functions_object_contents.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Object-focused built-ins: contents, exits and entrances
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -443,7 +444,7 @@ void handle_contents(char *buff, char **bufc, dbref player, dbref caller, dbref 
 	}
 }
 
-/** @brief followers(<object>), following(<object>): who follows this object, and who it follows */
+/** @brief followers(\<object>), following(\<object>): who follows this object, and who it follows */
 void handle_follow(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	const dbref thing = match_thing(player, fargs[0]);

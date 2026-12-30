@@ -2,9 +2,10 @@
  * @file functions_math_logic.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Logical and boolean operations: not, and, or, xor, list boolean evaluation
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -350,7 +351,7 @@ void handle_firstof(char *buff, char **bufc, dbref player, dbref caller, dbref c
 }
 
 /**
- * @brief cond(<condition>, <result>[, ...][, <default>]): the result of the first condition that is true
+ * @brief cond(\<condition>, \<result>[, ...][, \<default>]): the result of the first condition that is true
  *
  * condall() gives all of them. ncond() and ncondall() want conditions that are false. From PennMUSH.
  */

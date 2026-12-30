@@ -2,9 +2,10 @@
  * @file prototypes.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief All the public functions of the server, one header for each group of files
+ * @ingroup headers
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *

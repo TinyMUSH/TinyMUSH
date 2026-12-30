@@ -2,9 +2,10 @@
  * @file net_dns.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Names of the hosts of the players: the requests to netmush-dns, and its answers
+ * @ingroup net
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -107,7 +108,12 @@ void dns_stopped(void)
 	}
 }
 
-/** @brief Give its name to the sessions of an address */
+/**
+ * @brief Give its name to the sessions of an address
+ *
+ * @param ip       Address
+ * @param hostname Its name
+ */
 static void set_host_name(const struct in6_addr *ip, const char *hostname)
 {
 	for (DESC *d = descriptor_list; d; d = d->next)

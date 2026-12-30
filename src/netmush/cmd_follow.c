@@ -1,10 +1,11 @@
 /**
  * @file cmd_follow.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Players and objects that follow another one from place to place: @follow
+ * @brief Players and objects that follow another one from place to place: \@follow
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -90,7 +91,14 @@ void follow_forget(dbref object)
 	unfollow(NOTHING, object, true);
 }
 
-/** @brief Write the numbers of those who follow an object, or of those that it follows */
+/**
+ * @brief Write the numbers of those who follow an object, or of those that it follows
+ *
+ * @param object    Object
+ * @param followers Those who follow it, not those that it follows
+ * @param buff      Buffer of the result
+ * @param bufc      Where to write next in it
+ */
 void follow_list(dbref object, bool followers, char *buff, char **bufc)
 {
 	const char *start = *bufc;
@@ -133,7 +141,13 @@ static void follow_show(dbref player, bool followers)
 	XFREE(names);
 }
 
-/** @brief Can this follower go with that leader now? */
+/**
+ * @brief Can this follower go with that leader now?
+ *
+ * @param follower Object that follows
+ * @param leader   Object that goes
+ * @param place    Where they were
+ */
 static bool can_follow(dbref follower, dbref leader, dbref place)
 {
 	return Good_obj(follower) && !Going(follower) && Location(follower) == place && (isPlayer(follower) ? Connected(follower) : (isThing(follower) && !Halted(follower))) && (!Dark(leader) || Controls(follower, leader));
@@ -220,7 +234,7 @@ void follow_leader(dbref leader, dbref from, dbref way)
 	XFREE(group);
 }
 
-/** @brief @follow: follow somebody, or stop */
+/** @brief \@follow: follow somebody, or stop */
 void do_follow(dbref player, dbref cause, int key, char *what)
 {
 	dbref leader = NOTHING;

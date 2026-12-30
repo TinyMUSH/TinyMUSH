@@ -2,13 +2,14 @@
  * @file core_suggest.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Find the names that look like one with a typing error
+ * @ingroup core
  * @version 4.0
  *
  * For the topics of the help, the functions and the commands. The idea comes from PennMUSH.
  *
  * A name is only given to somebody who can use it: whoever calls this checks it.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -102,7 +103,12 @@ void suggest_start(SUGGESTIONS *found, const char *wanted)
 	found->errors = (length < SHORTEST_NAME || length > MAX_SUGGESTED) ? -1 : (length <= SMALL_NAME) ? 1 : 2;
 }
 
-/** @brief Could this name be the right one? Quick for those that cannot */
+/**
+ * @brief Could this name be the right one? Quick for those that cannot
+ *
+ * @param found Names found
+ * @param name  Name
+ */
 bool suggest_is_close(const SUGGESTIONS *found, const char *name)
 {
 	const size_t size1 = name_length(found->wanted), size2 = name_length(name);
@@ -116,7 +122,12 @@ bool suggest_is_close(const SUGGESTIONS *found, const char *name)
 	return count_errors(found->wanted, size1, name, size2) <= limit;
 }
 
-/** @brief Keep a name if it is one of the nearest. In alphabetical order, whatever the order of the calls */
+/**
+ * @brief Keep a name if it is one of the nearest. In alphabetical order, whatever the order of the calls
+ *
+ * @param found Names found
+ * @param name  Name
+ */
 void suggest_name(SUGGESTIONS *found, const char *name)
 {
 	if (!suggest_is_close(found, name))

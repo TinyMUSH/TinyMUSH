@@ -2,9 +2,10 @@
  * @file cmd_create.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Rooms, exits, links and copies: \@dig, \@open, \@link, \@clone
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -111,7 +112,7 @@ static dbref _create_parse_linkable_room(dbref player, char *room_name)
  *
  * @note Thread-safe: No (modifies location's exit list, charges pennies, calls create_obj)
  * @note Notifies player quietly on success ("Opened.") and on error conditions
- * @note Creates exit even if linking fails; player can link later with @link command
+ * @note Creates exit even if linking fails; player can link later with \@link command
  * @attention Validates permissions but does not check SAFE flag (not SAFE-protected)
  * @attention linkcost charged if linking succeeds, but not if exit creation fails
  *
@@ -187,9 +188,9 @@ static void _create_open_exit(dbref player, dbref loc, char *direction, char *li
 }
 
 /**
- * @brief Command handler for @open: create new exits with optional back-linking.
+ * @brief Command handler for \@open: create new exits with optional back-linking.
  *
- * Implements the @open command to create one or two linked exits. This is the top-level
+ * Implements the \@open command to create one or two linked exits. This is the top-level
  * command dispatcher that determines whether to create an exit in the current room or
  * player's inventory, and optionally creates a corresponding back-link in the destination.
  *
@@ -205,7 +206,7 @@ static void _create_open_exit(dbref player, dbref loc, char *direction, char *li
  * - nlinks >= 2: Forward exit to dest, back-link from dest back to loc using exit number
  * - Back-link direction taken from links[1], destination stringified as room number
  *
- * @param player     DBref of player issuing @open command (must be able to open in location)
+ * @param player     DBref of player issuing \@open command (must be able to open in location)
  * @param cause      DBref of cause (usually equals player; used in logging/triggers)
  * @param key        Command switches: OPEN_INVENTORY creates exit in inventory instead of location
  * @param direction  Name/direction for primary exit (e.g., "north", "out", "portal")
@@ -354,7 +355,7 @@ static void _create_link_exit(dbref player, dbref exit, dbref dest)
 }
 
 /**
- * @brief Command handler for @link: set exit destinations, player/thing homes, or room droptos.
+ * @brief Command handler for \@link: set exit destinations, player/thing homes, or room droptos.
  *
  * Unified command dispatcher that handles linking for three different object types with
  * distinct behaviors. Resolves target object, validates permissions, and applies appropriate
@@ -388,7 +389,7 @@ static void _create_link_exit(dbref player, dbref exit, dbref dest)
  * - TYPE_GARBAGE objects rejected with NOPERM_MESSAGE
  * - Unknown types logged with BUG level
  *
- * @param player    DBref of player issuing @link command (must control target object)
+ * @param player    DBref of player issuing \@link command (must control target object)
  * @param cause     DBref of cause (usually equals player; used in logging/triggers)
  * @param key       Command switches (not used in current implementation)
  * @param what      Target object specification (name, alias, DBref to link/unlink)
@@ -549,9 +550,9 @@ void create_do_link(dbref player, dbref cause, int key, char *what, char *where)
 }
 
 /**
- * @brief Command handler for @dig: create a new room with optional exits and automatic teleport.
+ * @brief Command handler for \@dig: create a new room with optional exits and automatic teleport.
  *
- * Implements the @dig command to create a new room in the game world. Supports optional
+ * Implements the \@dig command to create a new room in the game world. Supports optional
  * creation of forward/back-link exits connecting the player's current location to the new
  * room, and optional automatic teleportation to the newly created room. Note that rooms
  * can be created without requiring knowledge of player's current location.
@@ -573,11 +574,11 @@ void create_do_link(dbref player, dbref cause, int key, char *what, char *where)
  * - Exit creation failures do not prevent room creation or subsequent exit attempts
  *
  * Teleportation behavior:
- * - Only executed if DIG_TELEPORT flag set (e.g., @dig/teleport)
+ * - Only executed if DIG_TELEPORT flag set (e.g., \@dig/teleport)
  * - Uses move_via_teleport() to transport player to new room
  * - Teleport respects normal movement restrictions (e.g., JUMP_OK, control checks)
  *
- * @param player    DBref of player issuing @dig command (becomes owner of new room)
+ * @param player    DBref of player issuing \@dig command (becomes owner of new room)
  * @param cause     DBref of cause (usually equals player; used in logging/triggers)
  * @param key       Command switches: DIG_TELEPORT teleports player to room after creation
  * @param name      Name of room to create (non-empty required; must pass ok_name() checks)
@@ -643,9 +644,9 @@ void create_do_dig(dbref player, dbref cause, int key, char *name, char *args[],
 }
 
 /**
- * @brief Command handler for @clone: duplicate an existing object with optional customizations.
+ * @brief Command handler for \@clone: duplicate an existing object with optional customizations.
  *
- * Implements the @clone command to create an exact or customized copy of an existing object.
+ * Implements the \@clone command to create an exact or customized copy of an existing object.
  * Supports cloning of different object types (THING, ROOM, EXIT) with extensive control over
  * ownership, attributes, flags, and cost. Handles complex permission checks, parent linking,
  * and object relocation. Created clone placed in player's location or inventory based on type.
@@ -691,7 +692,7 @@ void create_do_dig(dbref player, dbref cause, int key, char *name, char *args[],
  * - Same owner: Triggers A_ACLONE attribute handler (did_it call)
  * - Different owner: Sets HALTED flag (prevents execution)
  *
- * @param player    DBref of player issuing @clone command
+ * @param player    DBref of player issuing \@clone command
  * @param cause     DBref of cause (usually equals player; used in logging/triggers)
  * @param key       Command switches: bitmask of CLONE_INVENTORY, CLONE_SET_COST, CLONE_PRESERVE, etc.
  * @param name      Source object specification (name, alias, DBref to clone)

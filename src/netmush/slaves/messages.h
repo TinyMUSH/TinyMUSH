@@ -2,6 +2,7 @@
  * @file messages.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief What the game and its slaves say to each other
+ * @ingroup slaves
  * @version 4.0
  *
  * The game starts one slave for each protocol of the players. Two kinds of local connections join them:
@@ -26,7 +27,7 @@
  *
  * All texts are in UTF-8, or without a known character set when the game is in the legacy mode.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -40,10 +41,10 @@
 #define MESSAGES_VERSION "5"
 
 /* Descriptors that a slave inherits */
-#define CONTROL_DESCRIPTOR 3
+#define CONTROL_DESCRIPTOR 3 /*!< Its connection with the game */
 #define LISTENER_DESCRIPTOR 4 /*!< Socket of the port: the game keeps it while a slave starts again */
 
-#define CONTROL_SIZE 256
+#define CONTROL_SIZE 256 /*!< Size of a message */
 
 /* Control connection, both ways */
 #define CONTROL_PART '+'  /*!< "name text": a value that goes on in the next message */
@@ -85,30 +86,30 @@
 #define VALUE_NEW_SETTING "new_setting"	  /*!< Settings of crypt() for it */
 #define VALUE_GO "go"					  /*!< The request is complete */
 #define VALUE_HASH "hash"				  /*!< To the game: hash of VALUE_PASSWORD, empty if it failed */
-#define VALUE_OLD_HASH "old_hash"
-#define VALUE_NEW_HASH "new_hash"
+#define VALUE_OLD_HASH "old_hash" /*!< Answer: hash of the old password */
+#define VALUE_NEW_HASH "new_hash" /*!< Answer: hash of the new password */
 #define VALUE_DONE "done" /*!< The answer is complete */
 
 /* Values for the slaves of SQL. The two kinds of requests have their connection to the database: a long one does not delay the others */
 #define VALUE_SQL_DATABASE "sql_database" /*!< To the slave: name of the database. For SQLite, the path of its file */
 #define VALUE_SQL_HOST "sql_host"		  /*!< The same for the engines that have a server. */
 #define VALUE_SQL_PORT "sql_port"		  /*!< 0: the usual one */
-#define VALUE_SQL_USERNAME "sql_username"
-#define VALUE_SQL_PASSWORD "sql_password"
+#define VALUE_SQL_USERNAME "sql_username" /*!< User of the database */
+#define VALUE_SQL_PASSWORD "sql_password" /*!< Password of this user */
 #define VALUE_SQL_QUICK "sql_quick"		  /*!< "number milliseconds query": the game waits for this one. Canceled after this time */
 #define VALUE_SQL_LONG "sql_long"		  /*!< The same, for a query that can take time */
 #define VALUE_SQL_RESULT "sql_result"	  /*!< To the game: "number status touched rows", the number of the request, a status below, the rows that it changed, and the result, or the text of the error */
 
 /* Status of a result */
-#define SQL_DONE 'D'
+#define SQL_DONE 'D' /*!< It worked */
 #define SQL_CUT 'C'	  /*!< Done, but its result is too long: its end is missing */
 #define SQL_LATE 'L'  /*!< Canceled after its time */
 #define SQL_ERROR 'E' /*!< The database refused it */
 
 /* A result has SQL_ROW before each row, and for each of its fields SQL_NULL, or SQL_FIELD with "length:text" */
-#define SQL_ROW 'R'
-#define SQL_FIELD 'F'
-#define SQL_NULL 'N'
+#define SQL_ROW 'R' /*!< A new row */
+#define SQL_FIELD 'F' /*!< A field, then its text */
+#define SQL_NULL 'N' /*!< A field without a value */
 
 #define MAX_VALUE 65536 /*!< A longer value is dropped */
 
@@ -136,10 +137,10 @@
 #define MESSAGE_DATA_PART 'd' /*!< What follows. Without all its parts, it is not sent: the game loses its oldest text when a client is too slow */
 
 /* What a client can do: the values of the Mud Terminal Type Standard (MTTS) */
-#define TERMINAL_ANSI 1
-#define TERMINAL_256 8
-#define TERMINAL_SCREEN_READER 64
-#define TERMINAL_TRUECOLOR 256
+#define TERMINAL_ANSI 1 /*!< Can show colors */
+#define TERMINAL_256 8 /*!< Can show 256 colors */
+#define TERMINAL_SCREEN_READER 64 /*!< Somebody listens to the text */
+#define TERMINAL_TRUECOLOR 256 /*!< Can show all the colors */
 #define TERMINAL_LINKS 4096 /*!< Not in MTTS: the client types the command of an OSC 8 link, with send: and prompt: */
 
 #define MAX_CLIENT_DATA 8192 /*!< Longest LINE_DATA */
@@ -155,8 +156,8 @@
 /** @brief A value that comes in several messages. It starts with zeros */
 typedef struct
 {
-	char *text;
-	size_t size;
+	char *text; /*!< Text, or NULL */
+	size_t size; /*!< Its size */
 } VALUE;
 
 /* messages.c */

@@ -2,11 +2,12 @@
  * @file functions_string_letters.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Small functions on the characters of a text: sets of characters, sounds, accents and noise
+ * @ingroup functions
  * @version 4.0
  *
  * These functions come from TinyMUX.
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -28,7 +29,13 @@
 #define CHARACTER_SLOTS (LBUF_SIZE * 2) /*!< Twice the characters of a text: there is always a free slot */
 #define SOUNDEX_SIZE 5
 
-/** @brief Slot of a character in a table of the characters already seen: its own, or a free one */
+/**
+ * @brief Slot of a character in a table of the characters already seen: its own, or a free one
+ *
+ * @param slots Table
+ * @param at    Character
+ * @param size  Its number of bytes
+ */
 static const char **find_character(const char **slots, const char *at, size_t size)
 {
 	uint32_t slot = 2166136261U;
@@ -52,6 +59,8 @@ static const char **find_character(const char **slots, const char *at, size_t si
  * @param text Text
  * @param other Another text, or NULL
  * @param in_other Only write the characters that are in the other text, or only those that are not
+ * @param buff Buffer of the result
+ * @param bufc Where to write next in it
  */
 static void write_characters(const char *text, const char *other, bool in_other, char *buff, char **bufc)
 {
@@ -234,7 +243,14 @@ void fun_soundlike(char *buff, char **bufc, dbref player, dbref caller, dbref ca
 	XSAFEBOOL(buff, bufc, !strcmp(code1, code2));
 }
 
-/** @brief Write 1 if a text has characters, and if they are all of a kind */
+/**
+ * @brief Write 1 if a text has characters, and if they are all of a kind
+ *
+ * @param text    Text
+ * @param is_good Test of a character
+ * @param buff    Buffer of the result
+ * @param bufc    Where to write next in it
+ */
 static void check_characters(const char *text, bool (*is_good)(const char *), char *buff, char **bufc)
 {
 	bool good = *text != '\0';

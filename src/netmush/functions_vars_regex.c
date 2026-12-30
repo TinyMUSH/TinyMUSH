@@ -2,9 +2,10 @@
  * @file functions_vars_regex.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Regular expression and grep functions
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -22,12 +23,18 @@
 #include <string.h>
 #include <pcre2.h>
 
-/** @brief Place after the code that starts here. At the end of the text, it is after this end */
+/**
+ * @brief Place after the code that starts here. At the end of the text, it is after this end
+ *
+ * @param text   Text
+ * @param offset Place in the text
+ */
 static int after_code(const char *text, int offset)
 {
     return offset + (text[offset] ? (int)utf8_code_size(text + offset) : 1);
 }
 
+/** @brief regedit(), regeditall() and those without case: replace what a regular expression finds */
 void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     pcre2_code *re;
@@ -181,12 +188,10 @@ void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref 
     pcre2_code_free(re);
 }
 
-/*
- * --------------------------------------------------------------------------
- * wildparse: Set the results of a wildcard match into named variables.
- * wildparse(<string>,<pattern>,<list of variable names>)
+/**
+ * @brief Set the results of a wildcard match into named variables. wildparse(\<string>,\<pattern>,\<list of variable
+ * names>)
  */
-
 void fun_wildparse(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int i, nqregs;
@@ -222,13 +227,11 @@ void fun_wildparse(char *buff, char **bufc, dbref player, dbref caller, dbref ca
     XFREE(qregs);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * perform_regparse: Slurp a string into up to ten named variables ($0 - $9).
- * REGPARSE, REGPARSEI. Unlike regmatch(), this returns no value.
- * regparse(string, pattern, named vars)
+/**
+ * @brief Slurp a string into up to ten named variables ($0 - $9). REGPARSE, REGPARSEI
+ *
+ * Unlike regmatch(), this returns no value. regparse(string, pattern, named vars)
  */
-
 void perform_regparse(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int i, nqregs;
@@ -291,12 +294,11 @@ void perform_regparse(char *buff, char **bufc, dbref player, dbref caller, dbref
     XFREE(matchbuf);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * perform_regrab: Like grab() and graball(), but with a regexp pattern.
+/**
+ * @brief Like grab() and graball(), but with a regexp pattern
+ *
  * REGRAB, REGRABI. Derived from PennMUSH.
  */
-
 void perform_regrab(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     Delim isep, osep;
@@ -394,23 +396,15 @@ void perform_regrab(char *buff, char **bufc, dbref player, dbref caller, dbref c
     pcre2_code_free(re);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * perform_regmatch: Return 0 or 1 depending on whether or not a regular
- * expression matches a string. If a third argument is specified, dump the
- * results of a regexp pattern match into a set of arbitrary r()-registers.
- * REGMATCH, REGMATCHI
+/**
+ * @brief Return 0 or 1 depending on whether or not a regular expression matches a string
  *
- * regmatch(string, pattern, list of registers) If the number of matches exceeds
- * the registers, those bits are tossed out. If -1 is specified as a register
- * number, the matching bit is tossed. Therefore, if the list is "-1 0 3 5",
- * the regexp $0 is tossed, and the regexp $1, $2, and $3 become r(0), r(3),
- * and r(5), respectively.
- *
- * PCRE modifications adapted from PennMUSH.
- *
+ * If a third argument is specified, dump the results of a regexp pattern match into a set of arbitrary r()-registers.
+ * REGMATCH, REGMATCHI regmatch(string, pattern, list of registers) If the number of matches exceeds the registers,
+ * those bits are tossed out. If -1 is specified as a register number, the matching bit is tossed. Therefore, if the
+ * list is "-1 0 3 5", the regexp $0 is tossed, and the regexp $1, $2, and $3 become r(0), r(3), and r(5),
+ * respectively. PCRE modifications adapted from PennMUSH.
  */
-
 void perform_regmatch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int case_option;
@@ -493,15 +487,13 @@ void perform_regmatch(char *buff, char **bufc, dbref player, dbref caller, dbref
     XFREE(qregs);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * fun_until: Much like while(), but operates on multiple lists ala mix().
- * until(eval_fn,cond_fn,list1,list2,compare_str,delim,output delim) The
- * delimiter terminators are MANDATORY. The termination condition is a REGEXP
- * match (thus allowing this to be also used as 'eval until a termination
+/**
+ * @brief Much like while(), but operates on multiple lists ala mix().
+ * until(eval_fn,cond_fn,list1,list2,compare_str,delim,output delim) The delimiter terminators are MANDATORY
+ *
+ * The termination condition is a REGEXP match (thus allowing this to be also used as 'eval until a termination
  * condition is NOT met').
  */
-
 void fun_until(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     Delim isep, osep;
@@ -744,13 +736,10 @@ void fun_until(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     }
 }
 
-/*
- * ---------------------------------------------------------------------------
- * perform_grep: grep (exact match), wildgrep (wildcard match), regrep
- * (regexp match), and case-insensitive versions. (There is no
- * case-insensitive wildgrep, since all wildcard matches are caseless.)
+/**
+ * @brief Grep (exact match), wildgrep (wildcard match), regrep (regexp match), and case-insensitive versions. (There
+ * is no case-insensitive wildgrep, since all wildcard matches are caseless.)
  */
-
 void perform_grep(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int grep_type, caseless;
@@ -895,7 +884,14 @@ void perform_grep(char *buff, char **bufc, dbref player, dbref caller, dbref cau
  * grid(<y range>,<x range>[,<odelim for row elems>][,<odelim between rows>])
  */
 
-/** @brief Compile a regular expression. If it is wrong, tell the player why and return NULL, as regmatch() */
+/**
+ * @brief Compile a regular expression. If it is wrong, tell the player why and return NULL, as regmatch()
+ *
+ * @param player  Who does it
+ * @param pattern Pattern
+ * @param options PCRE2_*
+ * @param text    Text that will be compared
+ */
 static pcre2_code *compile_regexp(dbref player, const char *pattern, uint32_t options, const char *text)
 {
     int error = 0;
@@ -913,7 +909,7 @@ static pcre2_code *compile_regexp(dbref player, const char *pattern, uint32_t op
     return re;
 }
 
-/** @brief isregexp(<text>): is it a valid regular expression? */
+/** @brief isregexp(\<text>): is it a valid regular expression? */
 void fun_isregexp(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     int error = 0;
@@ -931,7 +927,7 @@ void fun_isregexp(char *buff, char **bufc, dbref player, dbref caller, dbref cau
     pcre2_code_free(re);
 }
 
-/** @brief reglmatch(<list>, <regexp>[, <delim>]): the place of the first word that matches. reglmatchall(): all of them */
+/** @brief reglmatch(\<list>, \<regexp>[, \<delim>]): the place of the first word that matches. reglmatchall(): all of them */
 void perform_reglmatch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     const int flag = Func_Flags(fargs);
@@ -997,9 +993,9 @@ void perform_reglmatch(char *buff, char **bufc, dbref player, dbref caller, dbre
 }
 
 /**
- * @brief reswitch(<text>, <regexp>, <result>[, ...][, <default>]): switch() with regular expressions. From PennMUSH
+ * @brief reswitch(\<text>, \<regexp>, \<result>[, ...][, \<default>]): switch() with regular expressions. From PennMUSH
  *
- * The evaluator replaces $0 to $9 and $<name> in the result, as #$: what they give is not evaluated.
+ * The evaluator replaces `$0` to `$9` and `$<name>` in the result, as `#$`: what they give is not evaluated.
  */
 void perform_reswitch(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
@@ -1068,11 +1064,15 @@ void perform_reswitch(char *buff, char **bufc, dbref player, dbref caller, dbref
 }
 
 /**
- * @brief Replace $0 to $9 and $<name> in the result of reswitch()
+ * @brief Replace $0 to $9 and $\<name> in the result of reswitch()
  *
  * Only in the text of this reswitch(): an attribute that it calls has its own arguments.
  *
  * @param dstr Text, on the $. Left on the last character of the token
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ * @param player Object that runs it
+ * @param cargs  `%0` to `%9`
  * @return true if there was a token here
  */
 bool eval_regexp_token(char *buff, char **bufc, dbref player, char *cargs[], char **dstr)

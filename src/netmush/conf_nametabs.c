@@ -2,9 +2,10 @@
  * @file conf_nametabs.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Command/flag/switch name tables and lookup helpers
+ * @ingroup conf
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *

@@ -2,9 +2,10 @@
  * @file net_site.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Site rules: permit_site, forbid_site and the other lists
+ * @ingroup net
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -22,15 +23,16 @@
 #include <string.h>
 #include <arpa/inet.h>
 
-/* ---------------------------------------------------------------------------
- * site_check: Check for site flags in a site list.
+/**
+ * @brief Check for site flags in a site list
  *
- * The first entry that matches decides if the site is permitted, needs a
- * registration or is forbidden (or for the other list, if it is suspect).
- * guest_site is another question: it is added to the answer, unless a
- * permit_site matched before it.
+ * The first entry that matches decides if the site is permitted, needs a registration or is forbidden (or for the
+ * other list, if it is suspect). guest_site is another question: it is added to the answer, unless a permit_site
+ * matched before it.
+ *
+ * @param host      Address
+ * @param site_list Rules
  */
-
 int site_check(const struct in6_addr *host, SITE *site_list)
 {
 	SITE *this;
@@ -66,10 +68,13 @@ int site_check(const struct in6_addr *host, SITE *site_list)
 	return flag;
 }
 
-/* --------------------------------------------------------------------------
- * list_sites: Display information in a site list
+/**
+ * @brief Name of the rule of a list of sites
+ *
+ * @param strtype S_SUSPECT or S_ACCESS
+ * @param flag    H_*
+ * @return Name
  */
-
 static const char *stat_string(int strtype, int flag)
 {
 	const char *str;
@@ -135,7 +140,12 @@ static int mask_bits(const struct in6_addr *mask)
 	return address_equal(mask, &prefix) ? bits : -1;
 }
 
-/** @brief Width of the longest address in a list, to align the columns */
+/**
+ * @brief Width of the longest address in a list, to align the columns
+ *
+ * @param site_list Rules
+ * @param width     Width of the other lists
+ */
 static int address_width(const SITE *site_list, int width)
 {
 	for (const SITE *this = site_list; this; this = this->next)
@@ -149,6 +159,17 @@ static int address_width(const SITE *site_list, int width)
 	return width;
 }
 
+/**
+ * @brief Show a list of sites
+ *
+ * @param player     Who asks
+ * @param site_list  List
+ * @param header_txt Name of the list
+ * @param stat_type  S_SUSPECT or S_ACCESS
+ * @param width      Width of the column of the addresses
+ * @param header     Show the titles first
+ * @param footer     Show a line at the end
+ */
 static void list_sites(dbref player, SITE *site_list, const char *header_txt, int stat_type, int width, bool header, bool footer)
 {
 	if (header)
@@ -183,10 +204,7 @@ static void list_sites(dbref player, SITE *site_list, const char *header_txt, in
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * list_siteinfo: List information about specially-marked sites.
- */
-
+/** @brief List information about specially-marked sites */
 void list_siteinfo(dbref player)
 {
 	const int width = address_width(mushstate.suspect_list, address_width(mushstate.access_list, 19));

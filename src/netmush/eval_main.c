@@ -2,9 +2,10 @@
  * @file eval_main.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Core expression evaluator for TinyMUSH
+ * @ingroup eval
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -116,7 +117,7 @@ static bool mundane_char(unsigned char ch)
 }
 
 /**
- * @brief Start or stop the replacement of $0 to $9 and $<name>, for reswitch()
+ * @brief Start or stop the replacement of $0 to $9 and $\<name>, for reswitch()
  *
  * The table changes, so that the test of each character costs nothing more.
  *

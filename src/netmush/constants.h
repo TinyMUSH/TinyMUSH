@@ -2,9 +2,10 @@
  * @file constants.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Global numeric and string constants for flags, limits, and parser tokens
+ * @ingroup headers
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -348,7 +349,7 @@
  *
  */
 
-#define NOGO_MESSAGE "You can't go that way."
+#define NOGO_MESSAGE "You can't go that way." /*!< Message for an exit that goes nowhere */
 
 /**
  * @brief Command handler call conventions
@@ -391,6 +392,7 @@
 #define CA_MODULE_OK 0x00000040 /*!< Must have MODULE_OK power */
 #define CA_ADMIN 0x00000080     /*!< Wizard or royal */
 
+/** Those who can: one of them is enough */
 #define CA_ISPRIV_MASK (CA_GOD | CA_WIZARD | CA_BUILDER | CA_IMMORTAL | CA_STAFF | CA_HEAD | CA_ADMIN | CA_MODULE_OK)
 
 #define CA_NO_HAVEN 0x00000100   /*!< Not by HAVEN players */
@@ -399,19 +401,20 @@
 #define CA_NO_SUSPECT 0x00000800 /*!< Not by SUSPECT players */
 #define CA_NO_GUEST 0x00001000   /*!< Not by GUEST players */
 
-#define CA_ISNOT_MASK (CA_NO_HAVEN | CA_NO_ROBOT | CA_NO_SLAVE | CA_NO_SUSPECT | CA_NO_GUEST)
+#define CA_ISNOT_MASK (CA_NO_HAVEN | CA_NO_ROBOT | CA_NO_SLAVE | CA_NO_SUSPECT | CA_NO_GUEST) /*!< Those who cannot */
 
-#define CA_MARKER0 0x00002000
-#define CA_MARKER1 0x00004000
-#define CA_MARKER2 0x00008000
-#define CA_MARKER3 0x00010000
-#define CA_MARKER4 0x00020000
-#define CA_MARKER5 0x00040000
-#define CA_MARKER6 0x00080000
-#define CA_MARKER7 0x00100000
-#define CA_MARKER8 0x00200000
-#define CA_MARKER9 0x00400000
+#define CA_MARKER0 0x00002000 /*!< Has the flag MARKER0 */
+#define CA_MARKER1 0x00004000 /*!< Has the flag MARKER1 */
+#define CA_MARKER2 0x00008000 /*!< Has the flag MARKER2 */
+#define CA_MARKER3 0x00010000 /*!< Has the flag MARKER3 */
+#define CA_MARKER4 0x00020000 /*!< Has the flag MARKER4 */
+#define CA_MARKER5 0x00040000 /*!< Has the flag MARKER5 */
+#define CA_MARKER6 0x00080000 /*!< Has the flag MARKER6 */
+#define CA_MARKER7 0x00100000 /*!< Has the flag MARKER7 */
+#define CA_MARKER8 0x00200000 /*!< Has the flag MARKER8 */
+#define CA_MARKER9 0x00400000 /*!< Has the flag MARKER9 */
 
+/** All the marker flags */
 #define CA_MARKER_MASK (CA_MARKER0 | CA_MARKER1 | CA_MARKER2 | CA_MARKER3 | CA_MARKER4 | CA_MARKER5 | CA_MARKER6 | CA_MARKER7 | CA_MARKER8 | CA_MARKER9)
 
 #define CA_GBL_BUILD 0x00800000  /*!< Requires the global BUILDING flag */
@@ -430,38 +433,38 @@
 #define SW_GOT_UNIQUE 0x40000000 /*!< Already have a unique option */
 #define SW_NOEVAL 0x20000000     /*!< Don't parse args before calling handler (typically via a switch alias) */
 
-#define LIST_ATTRIBUTES 1
-#define LIST_COMMANDS 2
-#define LIST_COSTS 3
-#define LIST_FLAGS 4
-#define LIST_FUNCTIONS 5
-#define LIST_GLOBALS 6
-#define LIST_ALLOCATOR 7
-#define LIST_LOGGING 8
-#define LIST_DF_FLAGS 9
-#define LIST_PERMS 10
-#define LIST_ATTRPERMS 11
-#define LIST_OPTIONS 12
-#define LIST_HASHSTATS 13
-#define LIST_BUFTRACE 14
-#define LIST_CONF_PERMS 15
-#define LIST_SITEINFO 16
-#define LIST_POWERS 17
-#define LIST_SWITCHES 18
-#define LIST_VATTRS 19
-#define LIST_DB_STATS 20
-#define LIST_PROCESS 21
-#define LIST_BADNAMES 22
-#define LIST_CACHEOBJS 23
-#define LIST_TEXTFILES 24
-#define LIST_PARAMS 25
-#define LIST_CF_RPERMS 26
-#define LIST_ATTRTYPES 27
-#define LIST_FUNCPERMS 28
-#define LIST_MEMORY 29
-#define LIST_CACHEATTRS 30
-#define LIST_RAWMEM 31
-#define LIST_SLAVES 32
+#define LIST_ATTRIBUTES 1 /*!< \@list attributes */
+#define LIST_COMMANDS 2 /*!< \@list commands */
+#define LIST_COSTS 3 /*!< \@list costs */
+#define LIST_FLAGS 4 /*!< \@list flags */
+#define LIST_FUNCTIONS 5 /*!< \@list functions */
+#define LIST_GLOBALS 6 /*!< \@list globals */
+#define LIST_ALLOCATOR 7 /*!< \@list allocations */
+#define LIST_LOGGING 8 /*!< \@list logging */
+#define LIST_DF_FLAGS 9 /*!< \@list default_flags */
+#define LIST_PERMS 10 /*!< \@list permissions */
+#define LIST_ATTRPERMS 11 /*!< \@list attr_permissions */
+#define LIST_OPTIONS 12 /*!< \@list options */
+#define LIST_HASHSTATS 13 /*!< \@list hashstats */
+#define LIST_BUFTRACE 14 /*!< \@list buffers */
+#define LIST_CONF_PERMS 15 /*!< \@list config_permissions */
+#define LIST_SITEINFO 16 /*!< \@list site_information */
+#define LIST_POWERS 17 /*!< \@list powers */
+#define LIST_SWITCHES 18 /*!< \@list switches */
+#define LIST_VATTRS 19 /*!< \@list user_attributes */
+#define LIST_DB_STATS 20 /*!< \@list db_stats */
+#define LIST_PROCESS 21 /*!< \@list process */
+#define LIST_BADNAMES 22 /*!< \@list bad_names */
+#define LIST_CACHEOBJS 23 /*!< \@list cache */
+#define LIST_TEXTFILES 24 /*!< \@list textfiles */
+#define LIST_PARAMS 25 /*!< \@list params */
+#define LIST_CF_RPERMS 26 /*!< \@list config_read_perms */
+#define LIST_ATTRTYPES 27 /*!< \@list attr_types */
+#define LIST_FUNCPERMS 28 /*!< \@list func_permissions */
+#define LIST_MEMORY 29 /*!< \@list memory */
+#define LIST_CACHEATTRS 30 /*!< \@list cache_attrs */
+#define LIST_RAWMEM 31 /*!< \@list raw_memory */
+#define LIST_SLAVES 32 /*!< \@list slaves */
 
 /**
  * @brief Database constants
@@ -473,8 +476,8 @@
 #define RS_NEW_STRINGS 0x00000008    /*!< Restart DB has new strings informations */
 #define RS_COUNT_REBOOTS 0x00000010  /*!< Restart DB has reboot count */
 
-#define HANDLE_FLAT_CRASH 1
-#define HANDLE_FLAT_KILL 2
+#define HANDLE_FLAT_CRASH 1 /*!< The flatfile that the server wrote when it crashed */
+#define HANDLE_FLAT_KILL 2 /*!< The one that it wrote when a signal stopped it */
 
 /**
  * Database R/W flags.
@@ -495,24 +498,24 @@
  *
  */
 #define BOOLEXP_AND 0
-#define BOOLEXP_OR 1
-#define BOOLEXP_NOT 2
-#define BOOLEXP_CONST 3
-#define BOOLEXP_ATR 4
-#define BOOLEXP_INDIR 5
-#define BOOLEXP_CARRY 6
-#define BOOLEXP_IS 7
-#define BOOLEXP_OWNER 8
-#define BOOLEXP_EVAL 9
+#define BOOLEXP_OR 1 /*!< One of the two parts */
+#define BOOLEXP_NOT 2 /*!< Not this part */
+#define BOOLEXP_CONST 3 /*!< This object, or something that carries it */
+#define BOOLEXP_ATR 4 /*!< An attribute with this value */
+#define BOOLEXP_INDIR 5 /*!< `@`: the lock of another object */
+#define BOOLEXP_CARRY 6 /*!< `+`: something that carries this object */
+#define BOOLEXP_IS 7 /*!< `=`: this object itself */
+#define BOOLEXP_OWNER 8 /*!< `$`: something with the same owner */
+#define BOOLEXP_EVAL 9 /*!< An attribute of the object, once evaluated, with this value */
 
 /**
  * @brief Boolexp decompile formats
  *
  */
-#define F_EXAMINE 1   /** Normal */
-#define F_QUIET 2     /** Binary for db dumps */
-#define F_DECOMPILE 3 /** \@decompile output */
-#define F_FUNCTION 4  /** [lock()] output */
+#define F_EXAMINE 1   /*!< Normal */
+#define F_QUIET 2     /*!< Binary for db dumps */
+#define F_DECOMPILE 3 /*!< \@decompile output */
+#define F_FUNCTION 4  /*!< [lock()] output */
 
 /**
  * @brief Database format information
@@ -861,25 +864,31 @@
  *
  */
 #define LK_IDESC 0x0001
-#define LK_OBEYTERSE 0x0002
-#define LK_SHOWATTR 0x0004
-#define LK_SHOWEXIT 0x0008
-#define LK_SHOWVRML 0x0010
+#define LK_OBEYTERSE 0x0002 /*!< Less text for a player with the flag TERSE */
+#define LK_SHOWATTR 0x0004 /*!< Show the attributes that can be seen */
+#define LK_SHOWEXIT 0x0008 /*!< Show the exits */
+#define LK_SHOWVRML 0x0010 /*!< Show the address of the VRML world */
 
-#define CONTENTS_LOCAL 0
-#define CONTENTS_NESTED 1
-#define CONTENTS_REMOTE 2
+#define CONTENTS_LOCAL 0 /*!< Of the place where the player is */
+#define CONTENTS_NESTED 1 /*!< Of something near the player */
+#define CONTENTS_REMOTE 2 /*!< Of something that is far */
 
 /**
  * Match related
  *
  */
 
+/** Match is near me */
 #define CON_LOCAL 0x01    /* Match is near me */
+/** Match is of requested type */
 #define CON_TYPE 0x02     /* Match is of requested type */
+/** I pass the lock on match */
 #define CON_LOCK 0x04     /* I pass the lock on match */
+/** Name given is the full name */
 #define CON_COMPLETE 0x08 /* Name given is the full name */
+/** Name is a special token */
 #define CON_TOKEN 0x10    /* Name is a special token */
+/** Name is a dbref */
 #define CON_DBREF 0x20    /* Name is a dbref */
 
 /**
@@ -887,10 +896,10 @@
  *
  */
 #define QTYPE_ALL 0
-#define QTYPE_ROOM 1
-#define QTYPE_EXIT 2
-#define QTYPE_THING 3
-#define QTYPE_PLAYER 4
+#define QTYPE_ROOM 1 /*!< Rooms */
+#define QTYPE_EXIT 2 /*!< Exits */
+#define QTYPE_THING 3 /*!< Things */
+#define QTYPE_PLAYER 4 /*!< Players */
 /**
  * Signal handling directives
  *
@@ -902,15 +911,15 @@
  *
  */
 #define DUMP_DB_NORMAL 0
-#define DUMP_DB_CRASH 1
-#define DUMP_DB_RESTART 2
-#define DUMP_DB_FLATFILE 3
+#define DUMP_DB_CRASH 1 /*!< The server crashed */
+#define DUMP_DB_RESTART 2 /*!< Before a restart */
+#define DUMP_DB_FLATFILE 3 /*!< Only a flatfile */
 /**
  * Constant messages
  *
  */
 #define CANNOT_HEAR_MSG "That target cannot hear you."
-#define NOT_PRESENT_MSG "That target is not present."
+#define NOT_PRESENT_MSG "That target is not present." /*!< Message for something that is not here */
 
 /**
  * @brief Flags constants
@@ -927,14 +936,14 @@
  *
  */
 #define TYPE_ROOM 0x0
-#define TYPE_THING 0x1
-#define TYPE_EXIT 0x2
-#define TYPE_PLAYER 0x3
-#define TYPE_ZONE 0x4
-#define TYPE_GARBAGE 0x5
+#define TYPE_THING 0x1 /*!< Thing */
+#define TYPE_EXIT 0x2 /*!< Exit */
+#define TYPE_PLAYER 0x3 /*!< Player */
+#define TYPE_ZONE 0x4 /*!< Not used */
+#define TYPE_GARBAGE 0x5 /*!< Number without an object */
 #define GOODTYPE 0x5 /*!< Values less than this pass Good_obj check */
-#define NOTYPE 0x7
-#define TYPE_MASK 0x7
+#define NOTYPE 0x7 /*!< Any type, for a search */
+#define TYPE_MASK 0x7 /*!< Bits of the type in the first word of flags */
 /**
  * First word of flags
  *
@@ -981,22 +990,22 @@
 #define HAS_LISTEN 0x00000040  /*!< Internal: LISTEN attr set */
 #define HAS_FWDLIST 0x00000080 /*!< Internal: FORWARDLIST attr set */
 #define AUDITORIUM 0x00000100  /*!< Should we check the SpeechLock? */
-#define ANSI 0x00000200
-#define HEAD_FLAG 0x00000400
-#define FIXED 0x00000800
-#define UNINSPECTED 0x00001000
+#define ANSI 0x00000200 /*!< Sees colors */
+#define HEAD_FLAG 0x00000400 /*!< Can do what the configuration gives to `head` */
+#define FIXED 0x00000800 /*!< Cannot go home nor teleport */
+#define UNINSPECTED 0x00001000 /*!< Only for the softcode of a game */
 #define ZONE_PARENT 0x00002000 /*!< Check as local master room */
-#define DYNAMIC 0x00004000
-#define NOBLEED 0x00008000
-#define STAFF 0x00010000
-#define HAS_DAILY 0x00020000
-#define GAGGED 0x00040000
+#define DYNAMIC 0x00004000 /*!< Not used by the server */
+#define NOBLEED 0x00008000 /*!< Its colors do not go on after its texts */
+#define STAFF 0x00010000 /*!< Can do what the configuration gives to `staff` */
+#define HAS_DAILY 0x00020000 /*!< Has the attribute Daily */
+#define GAGGED 0x00040000 /*!< Cannot speak */
 #define HAS_COMMANDS 0x00080000   /*!< Check it for $commands */
 #define STOP_MATCH 0x00100000     /*!< Stop matching commands if found */
 #define BOUNCE 0x00200000         /*!< Forward messages to contents */
 #define CONTROL_OK 0x00400000     /*!< ControlLk specifies who ctrls me */
 #define CONSTANT_ATTRS 0x00800000 /*!< Can't set attrs on this object */
-#define VACATION 0x01000000
+#define VACATION 0x01000000 /*!< The player is away for a long time */
 #define OLD_PLAYER_MAILS 0x02000000 /*!< Until v4.0.0.1309: now a flag of the module mail. Do not use this bit again */
 #define HTML 0x04000000         /*!< Player supports HTML */
 #define BLIND 0x08000000        /*!< Suppress has arrived / left msgs */
@@ -1021,25 +1030,25 @@
 #define COLOR24BIT 0x00000400    /*!< Player support XTERM 24 bit colors */
 #define OPEN_OK 0x00000800       /*!< anybody can open exits in this room */
 #define AI_AGENT 0x00001000      /*!< Character of an AI: only the module agent brings it in, and it is never a wizard */
-#define NAVIGABLE 0x00002000     /*!< route(), @walk and @patrol can use this room */
-#define FLAG_RES06 0x00004000
-#define FLAG_RES07 0x00008000
-#define FLAG_RES08 0x00010000
-#define FLAG_RES09 0x00020000
-#define FLAG_RES10 0x00040000
-#define FLAG_RES11 0x00080000
-#define FLAG_RES12 0x00100000
-#define FLAG_RES13 0x00200000
+#define NAVIGABLE 0x00002000     /*!< route(), \@walk and \@patrol can use this room */
+#define FLAG_RES06 0x00004000 /*!< Not used */
+#define FLAG_RES07 0x00008000 /*!< Not used */
+#define FLAG_RES08 0x00010000 /*!< Not used */
+#define FLAG_RES09 0x00020000 /*!< Not used */
+#define FLAG_RES10 0x00040000 /*!< Not used */
+#define FLAG_RES11 0x00080000 /*!< Not used */
+#define FLAG_RES12 0x00100000 /*!< Not used */
+#define FLAG_RES13 0x00200000 /*!< Not used */
 #define MARK_0 0x00400000 /*!< User-defined flags */
-#define MARK_1 0x00800000
-#define MARK_2 0x01000000
-#define MARK_3 0x02000000
-#define MARK_4 0x04000000
-#define MARK_5 0x08000000
-#define MARK_6 0x10000000
-#define MARK_7 0x20000000
-#define MARK_8 0x40000000
-#define MARK_9 0x80000000
+#define MARK_1 0x00800000 /*!< User-defined flag MARKER1 */
+#define MARK_2 0x01000000 /*!< User-defined flag MARKER2 */
+#define MARK_3 0x02000000 /*!< User-defined flag MARKER3 */
+#define MARK_4 0x04000000 /*!< User-defined flag MARKER4 */
+#define MARK_5 0x08000000 /*!< User-defined flag MARKER5 */
+#define MARK_6 0x10000000 /*!< User-defined flag MARKER6 */
+#define MARK_7 0x20000000 /*!< User-defined flag MARKER7 */
+#define MARK_8 0x40000000 /*!< User-defined flag MARKER8 */
+#define MARK_9 0x80000000 /*!< User-defined flag MARKER9 */
 #define MARK_FLAGS 0xffc00000 /*!< Bitwise-or of all marker flags */
 
 #define OF_CONTENTS 0x0001 /*!< Object has contents: Contents() */
@@ -1059,35 +1068,37 @@
  *
  */
 
-#define MAX_NFARGS 30
+#define MAX_NFARGS 30 /*!< Most arguments of a function */
 
 /**
  * @brief List management
  *
  */
 #define ALPHANUM_LIST 1
-#define NUMERIC_LIST 2
-#define DBREF_LIST 3
-#define FLOAT_LIST 4
-#define NOCASE_LIST 5
+#define NUMERIC_LIST 2 /*!< Whole numbers */
+#define DBREF_LIST 3 /*!< Object numbers */
+#define FLOAT_LIST 4 /*!< Numbers */
+#define NOCASE_LIST 5 /*!< Texts, where upper and lower case are the same */
 
-#define IF_DELETE 0
-#define IF_REPLACE 1
-#define IF_INSERT 2
+#define IF_DELETE 0 /*!< Remove it */
+#define IF_REPLACE 1 /*!< Put something in its place */
+#define IF_INSERT 2 /*!< Put something before it */
 
 /**
  * @brief String trimming
  *
  */
 #define TRIM_L 0x1
-#define TRIM_R 0x2
+#define TRIM_R 0x2 /*!< At the end */
 
 /**
  * @brief encode() and decode() copy over only alphanumeric chars
  *
  */
 #define CRYPTCODE_LO 32  /* space */
+/** Last character: tilde */
 #define CRYPTCODE_HI 126 /* tilde */
+/** How many characters */
 #define CRYPTCODE_MOD 95 /* count of printable ascii chars */
 
 /**
@@ -1106,17 +1117,17 @@
  *
  */
 #define SORT_OPER 0x0f /*!< mask to select sort operation bits */
-#define SORT_ITEMS 0
-#define SORT_POS 1
+#define SORT_ITEMS 0 /*!< Give the elements */
+#define SORT_POS 1 /*!< Give their places */
 /**
  * from handle_sets (setunion, setdiff, setinter, lunion, ldiff, linter):
  *
  */
 #define SET_OPER 0x0f /*!< mask to select set operation bits */
-#define SET_UNION 0
-#define SET_INTERSECT 1
-#define SET_DIFF 2
-#define SET_SYMDIFF 3
+#define SET_UNION 0 /*!< In one of the two lists */
+#define SET_INTERSECT 1 /*!< In both */
+#define SET_DIFF 2 /*!< In the first one only */
+#define SET_SYMDIFF 3 /*!< In one of the two, not in both */
 #define SET_TYPE 0x10 /*!< set type is given, don't autodetect */
 /**
  * from process_tables (tables, rtables, ctables):
@@ -1125,12 +1136,12 @@
  *
  */
 #define JUST_TYPE 0x0f /*!< mask to select justification bits */
-#define JUST_LEFT 0x01
-#define JUST_RIGHT 0x02
-#define JUST_CENTER 0x04
-#define JUST_REPEAT 0x10
-#define JUST_COALEFT 0x20
-#define JUST_COARIGHT 0x40
+#define JUST_LEFT 0x01 /*!< On the left */
+#define JUST_RIGHT 0x02 /*!< On the right */
+#define JUST_CENTER 0x04 /*!< In the middle */
+#define JUST_REPEAT 0x10 /*!< Repeat the column on each line */
+#define JUST_COALEFT 0x20 /*!< An empty line gives its room to the column on the left */
+#define JUST_COARIGHT 0x40 /*!< An empty line gives its room to the column on the right */
 /**
  * from handle_logic (and, or, andbool, orbool, land, lor, landbool, lorbool,
  * cand, cor, candbool, corbool, xor, xorbool):
@@ -1139,9 +1150,9 @@
  *
  */
 #define LOGIC_OPER 0x0f /*!< mask to select boolean operation bits */
-#define LOGIC_AND 0
-#define LOGIC_OR 1
-#define LOGIC_XOR 2
+#define LOGIC_AND 0 /*!< All */
+#define LOGIC_OR 1 /*!< One at least */
+#define LOGIC_XOR 2 /*!< An odd number */
 #define LOGIC_BOOL 0x10 /*!< interpret operands as boolean, not int */
 #define LOGIC_LIST 0x40 /*!< operands come in a list, not separately */
 
@@ -1159,22 +1170,22 @@
  *
  */
 #define VEC_OPER 0x0f /*!< mask to select vector operation bits */
-#define VEC_ADD 0
-#define VEC_SUB 1
-#define VEC_MUL 2
-#define VEC_DOT 3
-#define VEC_CROSS 4
-#define VEC_OR 7
-#define VEC_AND 8
-#define VEC_XOR 9
-#define VEC_MIN 10
-#define VEC_MAX 11
+#define VEC_ADD 0 /*!< Sum */
+#define VEC_SUB 1 /*!< Difference */
+#define VEC_MUL 2 /*!< Product, by a number or place by place */
+#define VEC_DOT 3 /*!< Dot product */
+#define VEC_CROSS 4 /*!< Cross product */
+#define VEC_OR 7 /*!< Or, place by place */
+#define VEC_AND 8 /*!< And, place by place */
+#define VEC_XOR 9 /*!< Exclusive or, place by place */
+#define VEC_MIN 10 /*!< Smallest number, place by place */
+#define VEC_MAX 11 /*!< Largest number, place by place */
 /**
  * from handle_vector (vmag, vunit):
  *
  */
 #define VEC_MAG 5
-#define VEC_UNIT 6
+#define VEC_UNIT 6 /*!< Vector of the same direction, with a length of 1 */
 /**
  * from perform_loop (loop, parse):
  * from perform_iter (list, iter, whentrue, whenfalse, istrue, isfalse):
@@ -1221,9 +1232,9 @@
 #define REG_CASELESS 0x08  /*!< XXX must equal PCRE2_CASELESS */
 #define REG_MATCH_ALL 0x02 /*!< operate on all matches in a list */
 #define REG_TYPE 0x0c      /*!< mask to select grep type bits */
-#define GREP_EXACT 0
-#define GREP_WILD 4
-#define GREP_REGEXP 8
+#define GREP_EXACT 0 /*!< A text */
+#define GREP_WILD 4 /*!< A pattern */
+#define GREP_REGEXP 8 /*!< A regular expression */
 /**
  * from handle_trig (sin, cos, tan, asin, acos, atan, sind, cosd, tand, asind, acosd, atand):
  *
@@ -1239,9 +1250,9 @@
  *
  */
 #define PRONOUN_OBJ 0
-#define PRONOUN_POSS 1
-#define PRONOUN_SUBJ 2
-#define PRONOUN_APOSS 3
+#define PRONOUN_POSS 1 /*!< his, her, its, their */
+#define PRONOUN_SUBJ 2 /*!< he, she, it, they */
+#define PRONOUN_APOSS 3 /*!< his, hers, its, theirs */
 /**
  * from do_ufun():
  *
@@ -1294,18 +1305,18 @@
  *
  */
 #define FC_CONN 0
-#define FC_CONN_SITE 1
-#define FC_CONN_DOWN 2
-#define FC_CONN_FULL 3
-#define FC_CONN_GUEST 4
-#define FC_CONN_REG 5
-#define FC_CREA_NEW 6
-#define FC_CREA_REG 7
-#define FC_MOTD 8
-#define FC_WIZMOTD 9
-#define FC_QUIT 10
-#define FC_CONN_HTML 11
-#define FC_LAST 11
+#define FC_CONN_SITE 1 /*!< Refused address */
+#define FC_CONN_DOWN 2 /*!< Logins are closed */
+#define FC_CONN_FULL 3 /*!< Too many players */
+#define FC_CONN_GUEST 4 /*!< For the guests */
+#define FC_CONN_REG 5 /*!< Login screen of the addresses that cannot create a character */
+#define FC_CREA_NEW 6 /*!< For a new character */
+#define FC_CREA_REG 7 /*!< This address cannot create a character */
+#define FC_MOTD 8 /*!< Message of the day */
+#define FC_WIZMOTD 9 /*!< Message of the day of the wizards */
+#define FC_QUIT 10 /*!< When a player leaves */
+#define FC_CONN_HTML 11 /*!< Login screen of Pueblo */
+#define FC_LAST 11 /*!< Last of these numbers */
 
 /**
  * Part of the login screen that is only for one protocol.  These _must_ track
@@ -1313,12 +1324,12 @@
  *
  */
 #define LOGIN_PAGE_NONE 0
-#define LOGIN_PAGE_TELNET 1
-#define LOGIN_PAGE_TLS 2
-#define LOGIN_PAGE_SSH 3
-#define LOGIN_PAGE_WEB 4
-#define LOGIN_PAGE_AGENT 5
-#define LOGIN_PAGE_COUNT 6
+#define LOGIN_PAGE_TELNET 1 /*!< Telnet */
+#define LOGIN_PAGE_TLS 2 /*!< Telnet with TLS */
+#define LOGIN_PAGE_SSH 3 /*!< SSH */
+#define LOGIN_PAGE_WEB 4 /*!< Web client */
+#define LOGIN_PAGE_AGENT 5 /*!< AI agent */
+#define LOGIN_PAGE_COUNT 6 /*!< How many */
 
 /**
  * What a hidden password is for.  The file of a restart has these numbers
@@ -1338,26 +1349,26 @@
  *
  */
 #define NOT_TOKEN '!'
-#define AND_TOKEN '&'
-#define OR_TOKEN '|'
-#define LOOKUP_TOKEN '*'
-#define NUMBER_TOKEN '#'
+#define AND_TOKEN '&' /*!< And */
+#define OR_TOKEN '|' /*!< Or */
+#define LOOKUP_TOKEN '*' /*!< A player anywhere in the game */
+#define NUMBER_TOKEN '#' /*!< An object by its number */
 #define INDIR_TOKEN '@' /*!< One of these two should go. */
 #define CARRY_TOKEN '+' /*!< One of these two should go. */
-#define IS_TOKEN '='
-#define OWNER_TOKEN '$'
+#define IS_TOKEN '=' /*!< This object itself */
+#define OWNER_TOKEN '$' /*!< Something with the same owner */
 /**
  * matching attribute tokens
  *
  */
 #define AMATCH_CMD '$'
-#define AMATCH_LISTEN '^'
+#define AMATCH_LISTEN '^' /*!< Attribute that listens */
 /**
  * delimiters for various things
  *
  */
 #define EXIT_DELIMITER ';'
-#define ARG_DELIMITER '='
+#define ARG_DELIMITER '=' /*!< Between the two arguments of a command */
 /**
  * These chars get replaced by the current item from a list in commands and
  * functions that do iterative replacement, such as \@apply_marked, dolist,
@@ -1365,7 +1376,7 @@
  *
  */
 #define BOUND_VAR "##"
-#define LISTPLACE_VAR "#@"
+#define LISTPLACE_VAR "#@" /*!< Place of this word in the list */
 /**
  * This token is similar, marking the first argument in a switch.
  *
@@ -1386,7 +1397,7 @@
  *
  */
 #define GENERIC_STRUCT_DELIM '\f' /*!< form feed char */
-#define GENERIC_STRUCT_STRDELIM "\f"
+#define GENERIC_STRUCT_STRDELIM "\f" /*!< As a text */
 /**
  * amount of object endowment, based on cost
  *
@@ -1422,9 +1433,9 @@
  *
  */
 
-#define LINE_SIZE 90
+#define LINE_SIZE 90 /*!< Longest line of a help file that is read at once */
 
-#define TOPIC_NAME_LEN 30
+#define TOPIC_NAME_LEN 30 /*!< Longest title of a topic */
 
 /**
  * @brief HTab constants
@@ -1470,19 +1481,19 @@
 
 /* Logged out command table definitions */
 
-#define CMD_QUIT 1
-#define CMD_WHO 2
-#define CMD_DOING 3
-#define CMD_PREFIX 5
-#define CMD_SUFFIX 6
-#define CMD_LOGOUT 7
-#define CMD_SESSION 8
-#define CMD_PUEBLOCLIENT 9
-#define CMD_INFO 10
-#define CMD_CHARSET 11
+#define CMD_QUIT 1 /*!< QUIT */
+#define CMD_WHO 2 /*!< WHO */
+#define CMD_DOING 3 /*!< DOING */
+#define CMD_PREFIX 5 /*!< OUTPUTPREFIX */
+#define CMD_SUFFIX 6 /*!< OUTPUTSUFFIX */
+#define CMD_LOGOUT 7 /*!< LOGOUT */
+#define CMD_SESSION 8 /*!< SESSION */
+#define CMD_PUEBLOCLIENT 9 /*!< PUEBLOCLIENT */
+#define CMD_INFO 10 /*!< INFO */
+#define CMD_CHARSET 11 /*!< CHARSET */
 
-#define CMD_MASK 0xff
-#define CMD_NOxFIX 0x100
+#define CMD_MASK 0xff /*!< Bits of these numbers */
+#define CMD_NOxFIX 0x100 /*!< Without the prefix and the suffix of the player */
 
 /* flags in the flag field */
 #define DS_CONNECTED 0x0001    /*!< player is connected */
@@ -1499,16 +1510,16 @@
  *
  */
 #define S_SUSPECT 1
-#define S_ACCESS 2
+#define S_ACCESS 2 /*!< Rules of access */
 
 /**
  * @brief Match constants
  *
  */
 
-#define NOMATCH_MESSAGE "I don't see that here."
-#define AMBIGUOUS_MESSAGE "I don't know which one you mean!"
-#define NOPERM_MESSAGE "Permission denied."
+#define NOMATCH_MESSAGE "I don't see that here." /*!< Message when nothing has this name */
+#define AMBIGUOUS_MESSAGE "I don't know which one you mean!" /*!< Message when several objects have this name */
+#define NOPERM_MESSAGE "Permission denied." /*!< Message when it is not permitted */
 
 #define MAT_NO_EXITS 1     /*!< Don't check for exits */
 #define MAT_EXIT_PARENTS 2 /*!< Check for exits in parents */
@@ -1645,7 +1656,7 @@
  *
  */
 
-#define STRING_EMPTY ""
+#define STRING_EMPTY "" /*!< Empty text */
 
 /**
  * ANSI control codes for various neat-o terminal effects.
@@ -1691,16 +1702,16 @@
 #define DBTYPE_RESERVED 0x0000FFFF /*!< Numbers >= are free for use by user code (modules) */
 #define DBTYPE_END 0xFFFFFFFF      /*!< Highest type */
 
-#define DEFAULT_DBMCHUNKFILE "netmush"
+#define DEFAULT_DBMCHUNKFILE "netmush" /*!< Name of the database without a configuration */
 
 /**
  * @brief Player cache related
  *
  */
 #define PF_DEAD 0x0001
-#define PF_REF 0x0002
-#define PF_MONEY_CH 0x0004
-#define PF_QMAX_CH 0x0008
+#define PF_REF 0x0002 /*!< Used since the last clean-up */
+#define PF_MONEY_CH 0x0004 /*!< The money changed: write it */
+#define PF_QMAX_CH 0x0008 /*!< The limit of the queue changed */
 
 /**
  * @brief User attributes constants
@@ -1708,36 +1719,36 @@
  */
 
 #ifndef VATTR_HASH_SIZE /*!< must be a power of two */
-#define VATTR_HASH_SIZE 8192
+#define VATTR_HASH_SIZE 8192 /*!< Places of the table of the attribute names */
 #endif
 
-#define VNAME_SIZE 32
+#define VNAME_SIZE 32 /*!< Longest name of an attribute, with its end */
 
 /**
  * @brief Cron constants
  *
  */
 #define FIRST_MINUTE 0
-#define LAST_MINUTE 59
+#define LAST_MINUTE 59 /*!< Last minute */
 
-#define FIRST_HOUR 0
-#define LAST_HOUR 23
+#define FIRST_HOUR 0 /*!< First hour */
+#define LAST_HOUR 23 /*!< Last hour */
 
-#define FIRST_DOM 1
-#define LAST_DOM 31
+#define FIRST_DOM 1 /*!< First day of the month */
+#define LAST_DOM 31 /*!< Last day of the month */
 
-#define FIRST_MONTH 1
-#define LAST_MONTH 12
+#define FIRST_MONTH 1 /*!< First month */
+#define LAST_MONTH 12 /*!< Last month */
 
 /**
  * @note on DOW, 0 and 7 are both Sunday, for compatibility reasons.
  *
  */
 #define FIRST_DOW 0
-#define LAST_DOW 7
+#define LAST_DOW 7 /*!< Sunday again */
 
-#define DOM_STAR 0x01
-#define DOW_STAR 0x02
+#define DOM_STAR 0x01 /*!< Any day of the month */
+#define DOW_STAR 0x02 /*!< Any day of the week */
 
 /**
  * @brief Floating point precision
@@ -1745,8 +1756,8 @@
  */
 
 /* Arm has 33 digits: the answers must be the same as on Intel, which has 18 */
-#define FPTS_DIG ((LDBL_DIG < 18 ? LDBL_DIG : 18) - 1)
+#define FPTS_DIG ((LDBL_DIG < 18 ? LDBL_DIG : 18) - 1) /*!< Digits of a number that a function writes */
 
 /* The constants of math.h only have the precision of a double */
-#define PI_LONG 3.14159265358979323846264338327950288L
-#define E_LONG 2.71828182845904523536028747135266250L
+#define PI_LONG 3.14159265358979323846264338327950288L /*!< The number pi */
+#define E_LONG 2.71828182845904523536028747135266250L /*!< The number e */

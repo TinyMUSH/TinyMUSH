@@ -2,9 +2,10 @@
  * @file cmd_sweep.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Sweep command helpers (sweep_check, do_sweep)
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -21,8 +22,14 @@
 #include <ctype.h>
 #include <string.h>
 
-/* check the current location for bugs */
-
+/**
+ * @brief Check the current location for bugs
+ *
+ * @param player Who does it
+ * @param what   Object
+ * @param key    SWEEP_*
+ * @param is_loc It is the place, not something in it
+ */
 static void sweep_check(dbref player, dbref what, int key, int is_loc)
 {
 	dbref aowner = NOTHING, parent = NOTHING;
@@ -198,6 +205,14 @@ static void sweep_check(dbref player, dbref what, int key, int is_loc)
 	}
 }
 
+/**
+ * @brief The command \@sweep: who can hear what is said here
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    SWEEP_*
+ * @param where  Place, or nothing
+ */
 void do_sweep(dbref player, dbref cause, int key, char *where)
 {
 	dbref here, sweeploc;

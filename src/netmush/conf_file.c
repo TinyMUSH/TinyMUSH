@@ -2,6 +2,7 @@
  * @file conf_file.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Configuration file handling, helpfile loading, and runtime dispatch
+ * @ingroup conf
  * @version 4.0
  */
 
@@ -25,6 +26,14 @@
 
 static CF_Result cf_set(char *cp, char *ap, dbref player);
 
+/**
+ * @brief Add a help file, and the command that reads it
+ *
+ * @param player  Who changes the configuration
+ * @param confcmd Name of the parameter
+ * @param str     `<command> <file>`
+ * @param is_raw  Show the text without evaluating it
+ */
 CF_Result cf_add_helpfile(dbref player, char *confcmd, char *str, bool is_raw)
 {
 	CMDENT *cmdp = NULL;
@@ -160,6 +169,7 @@ CF_Result cf_add_helpfile(dbref player, char *confcmd, char *str, bool is_raw)
 	return 0;
 }
 
+/** @brief Parameter `helpfile` */
 CF_Result cf_helpfile(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	(void)vp;
@@ -167,6 +177,7 @@ CF_Result cf_helpfile(int *vp, char *str, long extra, dbref player, char *cmd)
 	return cf_add_helpfile(player, cmd, str, 0);
 }
 
+/** @brief Parameter `raw_helpfile` */
 CF_Result cf_raw_helpfile(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	(void)vp;
@@ -174,6 +185,15 @@ CF_Result cf_raw_helpfile(int *vp, char *str, long extra, dbref player, char *cm
 	return cf_add_helpfile(player, cmd, str, 1);
 }
 
+/**
+ * @brief Read a configuration file, one parameter for each line. Only while the server starts
+ *
+ * @param filename File
+ * @param vp     Where to write the value
+ * @param extra  What the table of the parameters gives
+ * @param player Who does it
+ * @param cmd    Name of the parameter
+ */
 CF_Result cf_include(int *vp, char *filename, long extra, dbref player, char *cmd)
 {
 	FILE *fp = NULL;
@@ -303,6 +323,14 @@ CF_Result cf_include(int *vp, char *filename, long extra, dbref player, char *cm
 	return CF_Success;
 }
 
+/**
+ * @brief Give its value to a parameter that was found, if the player can change it
+ *
+ * @param cp     Name of the parameter
+ * @param ap     Value
+ * @param player Who changes it
+ * @param tp     Parameter
+ */
 static CF_Result _cf_set(char *cp, char *ap, dbref player, CONF *tp)
 {
 	CF_Result result = CF_Failure;
@@ -361,6 +389,13 @@ static CF_Result _cf_set(char *cp, char *ap, dbref player, CONF *tp)
 	return result;
 }
 
+/**
+ * @brief Find a parameter of the server or of a module, and give it a value
+ *
+ * @param cp     Name of the parameter
+ * @param ap     Value
+ * @param player Who changes it
+ */
 static CF_Result cf_set(char *cp, char *ap, dbref player)
 {
 	CONF *tp = NULL, *ctab = NULL;
@@ -410,6 +445,15 @@ static CF_Result cf_set(char *cp, char *ap, dbref player)
 	return CF_Failure;
 }
 
+/**
+ * @brief The command \@admin
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param extra  Not used
+ * @param kw     Name of the parameter
+ * @param value  Value
+ */
 void cf_do_admin(dbref player, dbref cause, int extra, char *kw, char *value)
 {
 	(void)cause;
@@ -429,6 +473,11 @@ void cf_do_admin(dbref player, dbref cause, int extra, char *kw, char *value)
 	}
 }
 
+/**
+ * @brief Read the main configuration file
+ *
+ * @param fn File
+ */
 CF_Result cf_read(char *fn)
 {
 	if (fn == NULL)
@@ -440,6 +489,11 @@ CF_Result cf_read(char *fn)
 	return cf_include(NULL, fn, 0, 0, "init");
 }
 
+/**
+ * @brief Replace the objects of the configuration that do not exist
+ *
+ * @param ctab Table of parameters
+ */
 static void _cf_verify_table(CONF *ctab)
 {
 	CONF *tp = NULL;
@@ -476,6 +530,7 @@ static void _cf_verify_table(CONF *ctab)
 	}
 }
 
+/** @brief Replace the objects of the configuration that do not exist, for the server and the modules */
 void cf_verify(void)
 {
 	CONF *ctab = NULL;
@@ -490,6 +545,14 @@ void cf_verify(void)
 	}
 }
 
+/**
+ * @brief Write the value of a parameter, if the player can read it
+ *
+ * @param player Who asks
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ * @param tp     Parameter
+ */
 static void _cf_display(dbref player, char *buff, char **bufc, CONF *tp)
 {
 	NAMETAB *opt = NULL;
@@ -536,6 +599,14 @@ static void _cf_display(dbref player, char *buff, char **bufc, CONF *tp)
 	return;
 }
 
+/**
+ * @brief Find a parameter, and write its value: config()
+ *
+ * @param player     Who asks
+ * @param param_name Name of the parameter
+ * @param buff       Buffer of the result
+ * @param bufc       Where to write next in it
+ */
 void cf_display(dbref player, char *param_name, char *buff, char **bufc)
 {
 	CONF *tp = NULL, *ctab = NULL;
@@ -586,6 +657,7 @@ void cf_display(dbref player, char *param_name, char *buff, char **bufc)
 	XSAFENOMATCH(buff, bufc);
 }
 
+/** @brief Show a line of \@list options */
 static void _list_option_entry(dbref player, CONF *tp)
 {
 	char status = (*(tp->loc) ? 'Y' : 'N');
@@ -594,6 +666,11 @@ static void _list_option_entry(dbref player, CONF *tp)
 	raw_notify(player, "%-25s %c %s?", tp->pname, status, desc);
 }
 
+/**
+ * @brief Show the parameters that are yes or no: \@list options
+ *
+ * @param player Who asks
+ */
 void list_options(dbref player)
 {
 	CONF *tp = NULL, *ctab = NULL;

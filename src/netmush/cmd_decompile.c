@@ -2,9 +2,10 @@
  * @file cmd_decompile.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Object decomposition and VRML URL helpers (do_decomp, show_vrml_url)
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -21,6 +22,15 @@
 #include <ctype.h>
 #include <string.h>
 
+/**
+ * @brief The command \@decompile: commands that make the object again
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    DECOMP_*
+ * @param name   Object, or `<object>/<pattern>`
+ * @param qual   Name to use for the object
+ */
 void do_decomp(dbref player, dbref cause, int key, char *name, char *qual)
 {
 	BOOLEXP *bexp = NULL;
@@ -244,6 +254,12 @@ void do_decomp(dbref player, dbref cause, int key, char *name, char *qual)
 	olist_pop();
 }
 
+/**
+ * @brief Show the address of the VRML world of a place, to a client that uses HTML
+ *
+ * @param thing      Who looks
+ * @param loc        Place
+ */
 void show_vrml_url(dbref thing, dbref loc)
 {
 	char *vrml_url = NULL;

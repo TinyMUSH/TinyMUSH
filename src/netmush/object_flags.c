@@ -2,9 +2,10 @@
  * @file object_flags.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Flag table definitions and utilities for setting/checking object flags
+ * @ingroup object
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -127,7 +128,15 @@ static int fh_wiz(dbref target, dbref player, FLAG flag, int fflags, int reset)
     return (fh_any(target, player, flag, fflags, reset));
 }
 
-/** @brief WIZARD, for GOD, and ROYALTY, for the wizards. An AI has neither: what players write could mislead it */
+/**
+ * @brief WIZARD, for GOD, and ROYALTY, for the wizards. An AI has neither: what players write could mislead it
+ *
+ * @param target Object
+ * @param player Who does it
+ * @param flag   Flag
+ * @param fflags FLAG_WORD2 or FLAG_WORD3 for the other words of flags, 0 for the first
+ * @param reset  Clear it, and do not set it
+ */
 static int fh_powerful(dbref target, dbref player, FLAG flag, int fflags, int reset)
 {
     if (Agent(target) && !reset)
@@ -139,7 +148,15 @@ static int fh_powerful(dbref target, dbref player, FLAG flag, int fflags, int re
     return (flag == WIZARD) ? fh_god(target, player, flag, fflags, reset) : fh_wiz(target, player, flag, fflags, reset);
 }
 
-/** @brief Only GOD makes an AI agent of a player, or the opposite. A guest and a powerful player cannot be one */
+/**
+ * @brief Only GOD makes an AI agent of a player, or the opposite. A guest and a powerful player cannot be one
+ *
+ * @param target Object
+ * @param player Who does it
+ * @param flag   Flag
+ * @param fflags FLAG_WORD2 or FLAG_WORD3 for the other words of flags, 0 for the first
+ * @param reset  Clear it, and do not set it
+ */
 static int fh_agent(dbref target, dbref player, FLAG flag, int fflags, int reset)
 {
     if (!isPlayer(target) || (!reset && (God(target) || WizRoy(target) || Guest(target))))
@@ -512,7 +529,12 @@ static FLAG flag_word(dbref thing, const FLAGENT *fp)
     return (fp->flagflag & FLAG_MODULE) ? Module_flags(thing) : (fp->flagflag & FLAG_WORD3) ? Flags3(thing) : (fp->flagflag & FLAG_WORD2) ? Flags2(thing) : Flags(thing);
 }
 
-/** @brief The word of a set of flags where a flag is */
+/**
+ * @brief The word of a set of flags where a flag is
+ *
+ * @param fset Flags
+ * @param fp   Flag
+ */
 FLAG *flagset_word(FLAGSET *fset, const FLAGENT *fp)
 {
     return (fp->flagflag & FLAG_MODULE) ? &fset->module : (fp->flagflag & FLAG_WORD3) ? &fset->word3 : (fp->flagflag & FLAG_WORD2) ? &fset->word2 : &fset->word1;

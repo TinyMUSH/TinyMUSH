@@ -2,9 +2,10 @@
  * @file core_module_api.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Module-facing API hooks for commands, functions, and game integration
+ * @ingroup core
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -238,7 +239,7 @@ unsigned int register_dbtype(char *modname)
 		 */
 		data.dptr = &mushstate.moduletype_top;
 		data.dsize = sizeof(unsigned int);
-		/* Verrouiller lors de l'écriture pour éviter les courses */
+		/* Lock while writing, to avoid a race */
 		db_lock();
 		db_put(key, data, DBTYPE_MODULETYPE);
 		db_unlock();

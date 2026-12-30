@@ -2,11 +2,12 @@
  * @file password.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Hash the passwords: a good hash is slow on purpose, and the game goes on meanwhile
+ * @ingroup slaves
  * @version 4.0
  *
  * The game keeps the order of the requests, and compares the hashes. This slave knows no player.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -39,6 +40,11 @@ enum
 	REQUESTS
 };
 
+/**
+ * @brief Erase a password or a hash that the game sent
+ *
+ * @param which Its place in the request
+ */
 static void forget(int which)
 {
 	if (request[which].text)
@@ -49,7 +55,13 @@ static void forget(int which)
 	}
 }
 
-/** @brief Hash a password and send the result, empty if it failed. Returns true if it is the one of the setting */
+/**
+ * @brief Hash a password and send the result, empty if it failed. Returns true if it is the one of the setting
+ *
+ * @param name     Name of the answer
+ * @param password Place of the password in the request
+ * @param setting  Place of the hash that gives the way to do it
+ */
 static bool answer(const char *name, int password, int setting)
 {
 	const char *hash = NULL;
@@ -66,6 +78,12 @@ static bool answer(const char *name, int password, int setting)
 	return right;
 }
 
+/**
+ * @brief Read a value that the game sent. The last one starts the work
+ *
+ * @param name  Name
+ * @param value Value, which is erased
+ */
 static void receive(const char *name, char *value)
 {
 	if (!value)
@@ -102,6 +120,7 @@ static void receive(const char *name, char *value)
 	}
 }
 
+/** @brief Start of netmush-password */
 int main(int argc, char *argv[])
 {
 	if (!control_start(argc, argv))

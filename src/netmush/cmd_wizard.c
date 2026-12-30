@@ -2,9 +2,10 @@
  * @file cmd_wizard.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Wizard/admin commands for control, security, and game maintenance
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -27,6 +28,15 @@
 /* Forward declaration from player_main.c for modern password hashing */
 extern char *hash_password(const char *password);
 
+/**
+ * @brief The command \@teleport
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    TELEPORT_*
+ * @param arg1   Object, or the destination of the player
+ * @param arg2   Destination
+ */
 void do_teleport(dbref player, dbref cause, int key, char *arg1, char *arg2)
 {
 	if (key & TELEPORT_LIST)
@@ -272,11 +282,16 @@ void do_teleport(dbref player, dbref cause, int key, char *arg1, char *arg2)
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * do_force_prefixed: Interlude to do_force for the # command
+/**
+ * @brief Interlude to do_force for the # command
+ *
+ * @param player  Who does it
+ * @param cause   Object that started everything
+ * @param key     Switches
+ * @param command Line, with the number of the object first
+ * @param args    Arguments
+ * @param nargs   How many
  */
-
 void do_force_prefixed(dbref player, dbref cause, int key, char *command, char *args[], int nargs)
 {
 	char *cp;
@@ -295,11 +310,17 @@ void do_force_prefixed(dbref player, dbref cause, int key, char *command, char *
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * do_force: Force an object to do something.
+/**
+ * @brief Force an object to do something
+ *
+ * @param player  Who does it
+ * @param cause   Object that started everything
+ * @param key     Switches
+ * @param what    Object
+ * @param command Command
+ * @param args    Arguments
+ * @param nargs   How many
  */
-
 void do_force(dbref player, dbref cause, int key, char *what, char *command, char *args[], int nargs)
 {
 	dbref victim;
@@ -321,11 +342,15 @@ void do_force(dbref player, dbref cause, int key, char *what, char *command, cha
 		cque_wait_que(victim, player, 0, NOTHING, 0, command, args, nargs, mushstate.rdata);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * do_toad: Turn a player into an object.
+/**
+ * @brief Turn a player into an object
+ *
+ * @param player   Who does it
+ * @param cause    Object that started everything
+ * @param key      Switches
+ * @param toad     Player
+ * @param newowner Who gets their objects
  */
-
 void do_toad(dbref player, dbref cause, int key, char *toad, char *newowner)
 {
 	dbref victim, recipient, loc, aowner;
@@ -451,6 +476,15 @@ void do_toad(dbref player, dbref cause, int key, char *toad, char *newowner)
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%d connection%s closed.", count, (count == 1 ? "" : "s"));
 }
 
+/**
+ * @brief The command \@newpassword
+ *
+ * @param player   Who types it
+ * @param cause    Object that started everything
+ * @param key      Not used
+ * @param name     Player
+ * @param password New password
+ */
 void do_newpassword(dbref player, dbref cause, int key, char *name, char *password)
 {
 	dbref victim;
@@ -514,6 +548,14 @@ void do_newpassword(dbref player, dbref cause, int key, char *name, char *passwo
 	}
 }
 
+/**
+ * @brief The command \@boot: disconnect a player
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    BOOT_*
+ * @param name   Player, or number of a connection
+ */
 void do_boot(dbref player, dbref cause, int key, char *name)
 {
 	dbref victim;
@@ -635,11 +677,7 @@ void do_boot(dbref player, dbref cause, int key, char *name)
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
-  do_poor: Reduce the wealth of anyone over a specified amount.
- */
-
+/** @brief Reduce the wealth of anyone over a specified amount */
 void do_poor(dbref player, dbref cause, int key, char *arg1)
 {
 	dbref a;
@@ -680,11 +718,7 @@ void do_poor(dbref player, dbref cause, int key, char *arg1)
 	/* Note: Function is silent by design (wizard bulk operation) */
 }
 
-/*
- * ---------------------------------------------------------------------------
- * do_cut: Chop off a contents or exits chain after the named item.
- */
-
+/** @brief Chop off a contents or exits chain after the named item */
 void do_cut(dbref player, dbref cause, int key, char *thing)
 {
 	dbref object;
@@ -707,10 +741,7 @@ void do_cut(dbref player, dbref cause, int key, char *thing)
 	}
 }
 
-/* --------------------------------------------------------------------------
- * do_motd: Wizard-settable message of the day (displayed on connect)
- */
-
+/** @brief Wizard-settable message of the day (displayed on connect) */
 void do_motd(dbref player, dbref cause, int key, char *message)
 {
 	int is_brief;
@@ -907,10 +938,7 @@ void do_motd(dbref player, dbref cause, int key, char *message)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * do_global: enable or disable global control flags
- */
-
+/** @brief Enable or disable global control flags */
 void do_global(dbref player, dbref cause, int key, char *flag)
 {
 	int flagvalue;
@@ -960,10 +988,7 @@ void do_global(dbref player, dbref cause, int key, char *flag)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * do_restart: Restarts the game.
- */
-
+/** @brief Restarts the game */
 void do_restart(dbref player, dbref cause, int key)
 {
 	MODULE *mp = NULL;

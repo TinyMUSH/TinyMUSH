@@ -2,20 +2,21 @@
  * @file net_history.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief History of the connections: connlog(), addrlog(), \@connlog, \@addrlog
+ * @ingroup net
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
  * With connection_log, the server keeps the address and the times of each connection for
- * connection_log_days days. They are in memory, and in <dbhome>/<name>.connlog. Each event adds a line
+ * connection_log_days days. They are in memory, and in \<dbhome>/\<name>.connlog. Each event adds a line
  * to this file, and the server writes it again without the old lines when it starts, then as they expire:
  *
- *   +CONNLOG 1 <next number>
- *   C <number> <player> <time> <address or -> <host>    A player connects
- *   D <number> <time> <reason>                          This connection ends
- *   X <player>                                          This player is destroyed or a toad: the dbref can be used again
+ *   +CONNLOG 1 \<next number>
+ *   C \<number> \<player> \<time> \<address or -> \<host>    A player connects
+ *   D \<number> \<time> \<reason>                          This connection ends
+ *   X \<player>                                          This player is destroyed or a toad: the dbref can be used again
  *
  * The backups and the flatfiles do not have this file, so that they do not keep addresses for longer.
  */
@@ -77,7 +78,13 @@ static time_t oldest_end(void)
 	return time(NULL) - (time_t)((mushconf.connection_log_days > 0) ? mushconf.connection_log_days : 0) * 86400;
 }
 
-/** @brief Copy a word that comes from the outside: a separator of the file or of the functions becomes '?' */
+/**
+ * @brief Copy a word that comes from the outside: a separator of the file or of the functions becomes '?'
+ *
+ * @param to   Buffer
+ * @param size Its size
+ * @param from Word
+ */
 static void copy_word(char *to, size_t size, const char *from)
 {
 	size_t length = 0;
@@ -91,7 +98,15 @@ static void copy_word(char *to, size_t size, const char *from)
 	to[length] = '\0';
 }
 
-/** @brief Add a connection at the end of the history */
+/**
+ * @brief Add a connection at the end of the history
+ *
+ * @param number  Number of the connection
+ * @param player  Who does it
+ * @param start   When it started
+ * @param address Address
+ * @param host    Name of the address
+ */
 static CONNECTION *history_append(long number, dbref player, time_t start, const char *address, const char *host)
 {
 	if (history_count >= history_room)
@@ -134,7 +149,12 @@ static int history_prune(void)
 	return removed;
 }
 
-/** @brief Write one connection, and its end */
+/**
+ * @brief Write one connection, and its end
+ *
+ * @param f File
+ * @param c Connection
+ */
 static void write_connection(FILE *f, const CONNECTION *c)
 {
 	fprintf(f, "C %ld %d %lld %s %s\n", c->number, c->player, (long long)c->start, c->address, c->host);
@@ -232,7 +252,13 @@ static CONNECTION *find_open(const DESC *d)
 	return NULL;
 }
 
-/** @brief Note the end of a connection, in memory */
+/**
+ * @brief Note the end of a connection, in memory
+ *
+ * @param c      Connection
+ * @param end    When
+ * @param reason Why
+ */
 static void end_connection(CONNECTION *c, time_t end, const char *reason)
 {
 	c->end = end;
@@ -256,7 +282,12 @@ void history_connect(const DESC *d)
 	XFREE(line);
 }
 
-/** @brief The connection of a player ends. It is noted even if connection_log is now off */
+/**
+ * @brief The connection of a player ends. It is noted even if connection_log is now off
+ *
+ * @param d      Connection
+ * @param reason Why
+ */
 void history_disconnect(const DESC *d, const char *reason)
 {
 	CONNECTION *c = find_open(d);
@@ -418,7 +449,7 @@ void history_load(void)
 	history_write();
 }
 
-/** @brief How many connections to give: <limit>, or 10 without it */
+/** @brief How many connections to give: \<limit>, or 10 without it */
 static int history_limit(const char *limit)
 {
 	const long left = (limit && *limit) ? strtol(limit, NULL, 10) : HISTORY_SHOWN;
@@ -441,6 +472,8 @@ static void history_pattern(char *pattern)
  * The connections older than the player are those of somebody else, who had this dbref in another database.
  *
  * @param from Look before this one: history_count to begin with the last connection. Set to the one found
+ * @param player  Who asks
+ * @param pattern Pattern of the addresses, or NULL
  */
 static const CONNECTION *history_find(int *from, dbref player, char *pattern)
 {
@@ -464,7 +497,15 @@ static const CONNECTION *history_find(int *from, dbref player, char *pattern)
 	return NULL;
 }
 
-/** @brief Write the connections that match, for the functions */
+/**
+ * @brief Write the connections that match, for the functions
+ *
+ * @param buff    Buffer of the result
+ * @param bufc    Where to write next in it
+ * @param player  Who does it
+ * @param pattern Pattern
+ * @param limit   How many, or from which date
+ */
 static void history_show(char *buff, char **bufc, dbref player, char *pattern, const char *limit)
 {
 	const CONNECTION *c;
@@ -478,7 +519,14 @@ static void history_show(char *buff, char **bufc, dbref player, char *pattern, c
 	}
 }
 
-/** @brief Show the connections that match, for the commands */
+/**
+ * @brief Show the connections that match, for the commands
+ *
+ * @param player  Who does it
+ * @param target  Object
+ * @param pattern Pattern
+ * @param limit   How many, or from which date
+ */
 static void history_list(dbref player, dbref target, char *pattern, const char *limit)
 {
 	const CONNECTION *c;
@@ -522,7 +570,15 @@ static bool history_allowed(dbref player, dbref target)
 	return target == player || Wizard(player);
 }
 
-/** @brief \@connlog [<player>][=<limit>]: the last connections of a player */
+/**
+ * @brief \@connlog [\<player>][=\<limit>]: the last connections of a player
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param name   Player, or nothing
+ * @param limit  How many, or from which date
+ */
 void do_connlog(dbref player, dbref cause, int key, char *name, char *limit)
 {
 	const dbref target = *name ? lookup_player(player, name, 1) : player;
@@ -545,7 +601,15 @@ void do_connlog(dbref player, dbref cause, int key, char *name, char *limit)
 	}
 }
 
-/** @brief \@addrlog <pattern>[=<limit>]: the last connections from some addresses. For the wizards */
+/**
+ * @brief \@addrlog \<pattern>[=\<limit>]: the last connections from some addresses. For the wizards
+ *
+ * @param player  Who does it
+ * @param cause   Object that started everything
+ * @param key     Switches
+ * @param pattern Pattern of the addresses
+ * @param limit   How many, or from which date
+ */
 void do_addrlog(dbref player, dbref cause, int key, char *pattern, char *limit)
 {
 	if (!*pattern)
@@ -563,7 +627,7 @@ void do_addrlog(dbref player, dbref cause, int key, char *pattern, char *limit)
 	}
 }
 
-/** @brief connlog(<player>[, <limit>]): the last connections of a player, for this player and the wizards */
+/** @brief connlog(\<player>[, \<limit>]): the last connections of a player, for this player and the wizards */
 void fun_connlog(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 2, buff, bufc))
@@ -591,7 +655,7 @@ void fun_connlog(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	}
 }
 
-/** @brief addrlog(<pattern>[, <limit>]): the last connections from some addresses, for the wizards */
+/** @brief addrlog(\<pattern>[, \<limit>]): the last connections from some addresses, for the wizards */
 void fun_addrlog(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 2, buff, bufc))

@@ -2,9 +2,10 @@
  * @file functions_list_sets.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief List set operations
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -86,6 +87,7 @@ static int compare_items(const char *s1, const char *s2, int sort_type, long *ip
 	}
 }
 
+/** @brief setunion(), setdiff(), setinter() and their variants */
 void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	Delim isep, osep;

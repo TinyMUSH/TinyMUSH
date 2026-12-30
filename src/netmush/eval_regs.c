@@ -2,14 +2,15 @@
  * @file eval_regs.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Global register save/restore for the expression evaluator
+ * @ingroup eval
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
  * Nested function calls inside the evaluator need to preserve the caller's
- * q-register (%q0-%qZ) and named x-register (%q<name>) state so that
+ * q-register (%q0-%qZ) and named x-register (%q\<name>) state so that
  * functions marked FN_PRES or FN_NOREGS do not corrupt the outer context.
  *
  * Public API:

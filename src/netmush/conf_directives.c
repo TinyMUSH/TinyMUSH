@@ -2,6 +2,7 @@
  * @file conf_directives.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Configuration helpers for aliases, info fields, logging diversion, sites, and access control
+ * @ingroup conf
  * @version 4.0
  *
  * Contains configuration interpreters and helpers related to hash-table aliases,
@@ -27,6 +28,12 @@
 #include <string.h>
 #include <unistd.h>
 
+/**
+ * @brief Make a table of the server now, if an alias needs it before its time
+ *
+ * @param htab Table
+ * @return false if this table cannot be made here
+ */
 static bool _cf_alias_ensure_hashtab(HASHTAB *htab)
 {
 	bool initialized = false;
@@ -71,6 +78,15 @@ static bool _cf_alias_ensure_hashtab(HASHTAB *htab)
 	return ((htab->entry != NULL) && (htab->hashsize > 0));
 }
 
+/**
+ * @brief Parameters `alias`, `flag_alias`...: another name for an entry of a table
+ *
+ * @param vp  Table
+ * @param str `<alias> <name>`
+ * @param extra  Not used
+ * @param player Who does it
+ * @param cmd    Name of the parameter
+ */
 CF_Result cf_alias(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	HASHTAB *htab = (HASHTAB *)vp;
@@ -191,6 +207,13 @@ CF_Result cf_alias(int *vp, char *str, long extra, dbref player, char *cmd)
 	return hashadd(alias_start, cp, htab, HASH_ALIAS);
 }
 
+/**
+ * @brief Find a text added by `infotext`
+ *
+ * @param name     Its name
+ * @param prev_out Gets the entry before it in the list, or NULL. Can be NULL
+ * @return The entry, or NULL
+ */
 static LINKEDLIST *_conf_infotext_find(const char *name, LINKEDLIST **prev_out)
 {
 	LINKEDLIST *prev = NULL;
@@ -219,6 +242,15 @@ static LINKEDLIST *_conf_infotext_find(const char *name, LINKEDLIST **prev_out)
 	return NULL;
 }
 
+/**
+ * @brief Parameter `infotext`: a line of the answer of INFO, or nothing to remove it
+ *
+ * @param str `<name> <text>`
+ * @param vp     Where to write the value
+ * @param extra  What the table of the parameters gives
+ * @param player Who does it
+ * @param cmd    Name of the parameter
+ */
 CF_Result cf_infotext(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	LINKEDLIST *prev = NULL;
@@ -288,6 +320,15 @@ CF_Result cf_infotext(int *vp, char *str, long extra, dbref player, char *cmd)
 	return CF_Partial;
 }
 
+/**
+ * @brief Parameter that sends a type of messages of the log to its own file
+ *
+ * @param str `<type> <file>`
+ * @param vp     Where to write the value
+ * @param extra  What the table of the parameters gives
+ * @param player Who does it
+ * @param cmd    Name of the parameter
+ */
 CF_Result cf_divert_log(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	char *type_str = NULL, *file_str = NULL, *tokst = NULL;
@@ -380,6 +421,15 @@ CF_Result cf_divert_log(int *vp, char *str, long extra, dbref player, char *cmd)
 	return CF_Success;
 }
 
+/**
+ * @brief Parameters `permit_site`, `forbid_site`...: rule for some addresses
+ *
+ * @param vp    List of rules, a `SITE **`
+ * @param str   `<address>/<bits>`, or `<address> <mask>`
+ * @param extra Flags of the rule
+ * @param player Who does it
+ * @param cmd    Name of the parameter
+ */
 CF_Result cf_site(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	SITE **site_list = (SITE **)vp;
@@ -508,6 +558,16 @@ CF_Result cf_site(int *vp, char *str, long extra, dbref player, char *cmd)
 	return CF_Success;
 }
 
+/**
+ * @brief Change who can write or read a parameter
+ *
+ * @param tp     Parameter
+ * @param player Who changes it
+ * @param vp     Not NULL for reading, NULL for writing
+ * @param ap     Permissions
+ * @param cmd    Name of the parameter being set
+ * @param extra  Not used
+ */
 static CF_Result _cf_cf_access(CONF *tp, dbref player, int *vp, char *ap, char *cmd, long extra)
 {
 	const char *access_type = ((long)vp) ? "read" : "write";
@@ -542,6 +602,15 @@ static CF_Result _cf_cf_access(CONF *tp, dbref player, int *vp, char *ap, char *
 	}
 }
 
+/**
+ * @brief Parameters `config_access` and `config_read_access`
+ *
+ * @param vp  Not NULL for reading, NULL for writing
+ * @param str `<parameter> <permissions>`
+ * @param extra  What the table of the parameters gives
+ * @param player Who does it
+ * @param cmd    Name of the parameter
+ */
 CF_Result cf_cf_access(int *vp, char *str, long extra, dbref player, char *cmd)
 {
 	CONF *tp = NULL, *ctab = NULL;
@@ -603,6 +672,11 @@ CF_Result cf_cf_access(int *vp, char *str, long extra, dbref player, char *cmd)
 	return CF_Failure;
 }
 
+/**
+ * @brief Show who can change each parameter: \@list config_permissions
+ *
+ * @param player Who asks
+ */
 void list_cf_access(dbref player)
 {
 	CONF *tp = NULL, *ctab = NULL;
@@ -641,6 +715,11 @@ void list_cf_access(dbref player)
 	notify(player, "-------------------------------------------------------------------------------");
 }
 
+/**
+ * @brief Show who can read each parameter: \@list config_read_perms
+ *
+ * @param player Who asks
+ */
 void list_cf_read_access(dbref player)
 {
 	CONF *tp = NULL, *ctab = NULL;

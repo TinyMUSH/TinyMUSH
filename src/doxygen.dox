@@ -1,0 +1,156 @@
+/**
+@mainpage The Source Code of TinyMUSH
+
+TinyMUSH is a server for text games that several players share, written in C17. These pages come from the comments of
+its source code. For the other documents, start with the
+[index of the documentation](https://github.com/TinyMUSH/TinyMUSH/blob/master/docs/README.md), and read
+[CONTRIBUTING.md](https://github.com/TinyMUSH/TinyMUSH/blob/master/CONTRIBUTING.md) before you change something.
+
+@section main_topics Where to Look
+
+The first word of the name of a file tells its subject. Each one has a page, with its files:
+
+| Files | Subject |
+|---|---|
+| `core_*.c` | @ref core : start and stop, memory, texts, log, backups, signals |
+| `conf_*.c` | @ref conf : configuration files and modules |
+| `net_*.c` | @ref net : connections of the players, their output, logins, slaves, API |
+| `command_*.c` | @ref command : table of the commands, their permissions, how one is found and run |
+| `cmd_*.c` | @ref cmd : what each command does |
+| `queue_*.c` | @ref queue : commands that wait for their turn |
+| `eval_*.c` | @ref eval : evaluation of the softcode |
+| `functions_*.c` | @ref functions : functions of the softcode |
+| `object_*.c` | @ref object : flags, powers, locks, names, messages of the objects |
+| `player_*.c` | @ref player : passwords, logins, SSH keys |
+| `db_*.c` | @ref db : attributes, database files, flatfiles |
+| `ansi_*.c` | @ref ansi : colors |
+| `slaves/` | @ref slaves : programs that the game starts |
+| `src/modules/` | @ref modules : mail, channels, bulletin board, SQL, AI agents |
+| `*.h` | @ref headers : types, constants and macros that all share |
+
+@section main_life The Life of the Server
+
+1. main() reads the command line and the configuration, opens the database, runs the `Startup` attributes, then goes to
+   the background.
+2. bsd_main_event_loop() turns until the server stops. Each turn, it waits for the network or the next alarm, reads what
+   came, runs the commands that are ready, and writes the answers.
+3. A line typed by a player goes to process_command(), which looks for an exit, a built-in command, then a `$-command`
+   of an object. process_cmdent() checks the permissions, evaluates the arguments and calls the `do_*()` function.
+4. eval_expression_string() replaces the `%` substitutions and runs the functions between brackets: the `fun_*()`.
+5. What a command starts later goes to the queue: cque_do_top() runs it.
+
+The server has one thread for all this: a command that takes long stops everybody. What can be slow, such as the names of
+the hosts or the hashes of the passwords, is done by a slave.
+
+@section main_rules What to Know First
+
+- An object is a number, a #dbref. The macros of macros.h read and change it: Name(), Owner(), Flags(), Location()...
+- Check a number with Good_obj() before you use it: it can come from a player, or be the one of a destroyed object.
+- Memory comes from XMALLOC() and its family, and goes with XFREE(). They know the size of each block, and
+  XSAFELBSTR() and the others never write after the end of a buffer.
+- #mushconf has the configuration, and #mushstate the state of the server.
+
+@section main_arguments Arguments That Come Back Everywhere
+
+The functions called through a table all have the same arguments: their comments only tell what is special.
+
+A function of the softcode is `fun_name(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs)`:
+
+| Argument | Meaning |
+|---|---|
+| `buff`, `bufc` | Buffer of the result, and where to write next in it. Use the `XSAFE...()` macros |
+| `player` | Object that runs the code: its permissions count |
+| `caller` | Object that called the function of the user, with u() for example |
+| `cause` | Object that started everything, `%#` |
+| `fargs`, `nfargs` | Arguments of the function, and their number |
+| `cargs`, `ncargs` | Arguments of the command around it, `%0` to `%9`, and their number |
+
+A command is `do_name(player, cause, key, ...)`:
+
+| Argument | Meaning |
+|---|---|
+| `player` | Object that runs the command |
+| `cause` | Object that started everything |
+| `key` | Switches, and the variant of the command when several share a function |
+| the others | Text before `=`, then after it, or a list of arguments with their number |
+
+A function that reads a parameter is a #cf_interpreter_t.
+*/
+
+/** @defgroup core Core
+ * @brief Start and stop of the server, and the tools that the other parts use: memory, texts, tables, log, backups */
+
+/** @defgroup conf Configuration
+ * @brief Reads the configuration files, and loads the modules
+ *
+ * Each parameter is a line of the table `conftable`: its name, the cf_*() function that reads its value, who can change
+ * it, who can read it, and where the value goes in #mushconf. */
+
+/** @defgroup net Network
+ * @brief Connections of the players, what they type and receive, their login, and the slaves
+ *
+ * The server does not speak Telnet nor SSH itself. A slave does it for each protocol, and gives lines of text to the
+ * game: net_slaves.c talks to them, and net_session.c hides the protocol from the rest of the server. */
+
+/** @defgroup command Command Engine
+ * @brief Finds the command that a player typed, checks the permissions, reads its arguments, and runs it */
+
+/** @defgroup cmd Commands
+ * @brief What the built-in commands do: the do_*() functions, called by process_cmdent() */
+
+/** @defgroup queue Queue
+ * @brief Commands that wait: for their turn, for a time, or for a semaphore */
+
+/** @defgroup eval Evaluation
+ * @brief Replaces the substitutions of a text, and runs the functions that it contains */
+
+/** @defgroup functions Functions
+ * @brief Built-in functions of the softcode: the fun_*() functions, listed in the table of functions_table.c */
+
+/** @defgroup object Objects
+ * @brief Flags, powers, locks, names, messages, and life of the objects */
+
+/** @defgroup boolexp_internal Locks: Attributes
+ * @ingroup object
+ * @brief Tests of the attributes that a lock names */
+
+/** @defgroup boolexp_evaluation Locks: Evaluation
+ * @ingroup object
+ * @brief Does an object pass a lock? */
+
+/** @defgroup boolexp_memory Locks: Memory
+ * @ingroup object
+ * @brief Allocation of the trees that keep the locks */
+
+/** @defgroup boolexp_parsing Locks: Parsing
+ * @ingroup object
+ * @brief Makes the tree of a lock from its text */
+
+/** @defgroup boolexp_parsing_internal Locks: Parts of the Parser
+ * @ingroup boolexp_parsing
+ * @brief One function for each level of the grammar of the locks */
+
+/** @defgroup player Players
+ * @brief Characters of the players: creation, passwords, logins and SSH keys */
+
+/** @defgroup db Database
+ * @brief Objects and attributes, in memory and on the disk, and the flatfiles
+ *
+ * db_storage.c hides the engine, LMDB or GDBM: the rest of the server does not know which one is used. */
+
+/** @defgroup ansi Colors
+ * @brief Colors: names, sequences for the terminals, conversion to and from the MUSHcode */
+
+/** @defgroup slaves Slaves
+ * @brief Programs that the game starts and watches: one for each protocol, and one for each slow task
+ *
+ * A slave talks to the game by a control connection, with the messages of messages.h. */
+
+/** @defgroup modules Modules
+ * @brief Libraries that add commands and functions to a game, loaded by the configuration
+ *
+ * [MODULES.md](https://github.com/TinyMUSH/TinyMUSH/blob/master/docs/Code/MODULES.md) tells how to write one. The module
+ * `skeleton` is an example to copy. */
+
+/** @defgroup headers Headers
+ * @brief Types, constants, macros and declarations that all the files share */

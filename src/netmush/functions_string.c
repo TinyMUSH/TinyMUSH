@@ -3,9 +3,10 @@
  * @file functions_string.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief String manipulation built-ins: core string operations, case handling, comparison, and utility functions
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -614,11 +615,7 @@ static void reverse_bytes(char *text, ColorState *states, int start, int end)
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * fun_reverse: reverse a string
- */
-
+/** @brief Reverse a string */
 void fun_reverse(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	ColorState *states = NULL;
@@ -645,11 +642,7 @@ void fun_reverse(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	XFREE(stripped);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * fun_mid: mid(foobar,2,3) returns oba
- */
-
+/** @brief mid(\<text>,\<start>,\<length>): a part of a text. mid(foobar,2,3) returns oba */
 void fun_mid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	ColorState *states = NULL;
@@ -694,13 +687,12 @@ cleanup_mid:
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * fun_translate: Takes a string and a second argument. If the second
- * argument is 0 or s, control characters are converted to spaces. If it's 1
- * or p, they're converted to percent substitutions.
+/**
+ * @brief Takes a string and a second argument
+ *
+ * If the second argument is 0 or s, control characters are converted to spaces. If it's 1 or p, they're converted to
+ * percent substitutions.
  */
-
 void fun_translate(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 
@@ -733,11 +725,7 @@ void fun_translate(char *buff, char **bufc, dbref player, dbref caller, dbref ca
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * String concatenation.
- */
-
+/** @brief cat(\<text>[,...]): the texts with a space between them */
 void fun_cat(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	int i;
@@ -750,6 +738,7 @@ void fun_cat(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 	}
 }
 
+/** @brief strcat(\<text>[,...]): the texts one after the other */
 void fun_strcat(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	int i;
@@ -761,6 +750,7 @@ void fun_strcat(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	}
 }
 
+/** @brief join(\<separator>,\<text>[,...]): the texts that are not empty, with a separator between them */
 void fun_join(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	Delim osep;
@@ -793,16 +783,13 @@ void fun_join(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * Misc functions.
- */
-
+/** @brief strlen(\<text>): number of characters, without the colors */
 void fun_strlen(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	XSAFELTOS(buff, bufc, ansi_strip_ansi_len(fargs[0]), LBUF_SIZE);
 }
 
+/** @brief delete(\<text>,\<first>,\<count>): the text without some of its characters */
 void fun_delete(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	ColorState *states = NULL;
@@ -849,11 +836,7 @@ void fun_delete(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * Misc PennMUSH-derived functions.
- */
-
+/** @brief lit(\<text>): the text, not evaluated */
 void fun_lit(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	/*
@@ -862,6 +845,7 @@ void fun_lit(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 	XSAFELBSTR(fargs[0], buff, bufc);
 }
 
+/** @brief art(\<word>): the article of an English word, `a` or `an` */
 void fun_art(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	/*
@@ -894,6 +878,7 @@ void fun_art(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 	}
 }
 
+/** @brief alphamax(\<text>[,...]): the last text in alphabetical order */
 void fun_alphamax(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *amax;
@@ -918,6 +903,7 @@ void fun_alphamax(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	XSAFELBSTR(amax, buff, bufc);
 }
 
+/** @brief alphamin(\<text>[,...]): the first text in alphabetical order */
 void fun_alphamin(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *amin;
@@ -942,6 +928,7 @@ void fun_alphamin(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	XSAFELBSTR(amin, buff, bufc);
 }
 
+/** @brief valid(\<type>,\<text>): can this text be the name of an object, an attribute, a player...? */
 void fun_valid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	/*
@@ -970,12 +957,13 @@ void fun_valid(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	}
 }
 
+/** @brief beep(): the character that makes a terminal ring */
 void fun_beep(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	XSAFELBCHR(BEEP_CHAR, buff, bufc);
 }
 
-/** @brief Text of the attribute that <object>/<attribute> names, if the player can read it. To release with XFREE() */
+/** @brief Text of the attribute that \<object>/\<attribute> names, if the player can read it. To release with XFREE() */
 static char *named_attribute(dbref player, char *name)
 {
 	dbref thing = NOTHING, aowner = NOTHING;
@@ -999,7 +987,7 @@ static char *named_attribute(dbref player, char *name)
 }
 
 /**
- * @brief parenmatch(<text>): give a color to each pair of brackets, by depth. Those that are alone are red
+ * @brief parenmatch(\<text>): give a color to each pair of brackets, by depth. Those that are alone are red
  *
  * The text is not evaluated. Without brackets, it can be the name of an attribute.
  */
@@ -1062,7 +1050,7 @@ void fun_parenmatch(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	XFREE(attribute);
 }
 
-/** @brief brackets(<text>): how many [ ] ( ) { } */
+/** @brief brackets(\<text>): how many [ ] ( ) { } */
 void fun_brackets(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	static const char kinds[] = "[](){}";
@@ -1088,7 +1076,7 @@ void fun_brackets(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	XSAFESPRINTF(buff, bufc, "%d %d %d %d %d %d", counts[0], counts[1], counts[2], counts[3], counts[4], counts[5]);
 }
 
-/** @brief decompose(<text>): the softcode that gives this text once it is evaluated */
+/** @brief decompose(\<text>): the softcode that gives this text once it is evaluated */
 void fun_decompose(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *code = translate_string_ansi(fargs[0], 1);

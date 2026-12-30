@@ -2,9 +2,10 @@
  * @file cmd_destroy.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Destruction of objects: \@destroy
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -261,9 +262,9 @@ static bool _create_can_destroy_player(dbref player, dbref victim)
 }
 
 /**
- * @brief Command handler for @destroy: remove objects from the database with permission validation.
+ * @brief Command handler for \@destroy: remove objects from the database with permission validation.
  *
- * Implements the @destroy command to permanently remove or queue for removal objects from the
+ * Implements the \@destroy command to permanently remove or queue for removal objects from the
  * database. Performs multi-stage permission validation including control checks, SAFE flag
  * protection, special object protection, and type-specific validation. Supports both instant
  * destruction and queued destruction modes. Handles exits, players, rooms, things, and garbage
@@ -288,7 +289,7 @@ static bool _create_can_destroy_player(dbref player, dbref victim)
  * 1. Match status validation: Returns early if no valid object matched
  * 2. SAFE flag protection: Blocks destruction unless DEST_OVERRIDE switch used
  *    - Exception: DESTROY_OK things bypass SAFE protection
- *    - Notification: "Sorry, that object is protected. Use @destroy/override to destroy it."
+ *    - Notification: "Sorry, that object is protected. Use \@destroy/override to destroy it."
  * 3. Special object protection: Calls create_destroyable() to check system objects
  *    - Protects dbref 0, God, configuration table references
  *    - Notification: "You can't destroy that!"
@@ -325,7 +326,7 @@ static bool _create_can_destroy_player(dbref player, dbref victim)
  * - Other types notify player with MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN
  * - Different owner than player: Additional notification with owner name
  *
- * @param player    DBref of player issuing @destroy command
+ * @param player    DBref of player issuing \@destroy command
  * @param cause     DBref of cause (usually equals player; used in logging/triggers)
  * @param key       Command switches: bitmask of DEST_OVERRIDE (ignore SAFE), DEST_INSTANT (immediate)
  * @param what      Object name/alias/DBref specification to destroy

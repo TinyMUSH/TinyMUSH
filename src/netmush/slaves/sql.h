@@ -2,9 +2,10 @@
  * @file sql.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Common part of the slaves of SQL, and what each engine gives to it
+ * @ingroup slaves
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -15,8 +16,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#define ERROR_SIZE 512
-#define TRANSACTION_ERROR "A transaction cannot stay open: each SQL query is one by itself."
+#define ERROR_SIZE 512 /*!< Longest error */
+#define TRANSACTION_ERROR "A transaction cannot stay open: each SQL query is one by itself." /*!< Error for a transaction */
 
 /** @brief One connection to the database, in its thread. It does one query at a time */
 typedef struct lane LANE;

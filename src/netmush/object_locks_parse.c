@@ -2,6 +2,7 @@
  * @file object_locks_parse.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Parsing functions for boolean expressions
+ * @ingroup object
  * @version 4.0
  */
 
@@ -42,12 +43,18 @@ BOOLEXP *boolexp_alloc(void)
 	return b;
 }
 
+/** @brief XFREE(), as a function */
 static void free_now(void *block)
 {
 	XFREE(block);
 }
 
-/** @brief Free a lock and all its parts, with one of the two functions that free a block */
+/**
+ * @brief Free a lock and all its parts, with one of the two functions that free a block
+ *
+ * @param b       Lock
+ * @param release Function that frees a block
+ */
 static void free_tree(BOOLEXP *b, void (*release)(void *))
 {
 	/* The right side of a list of terms is the rest of the list */
@@ -342,7 +349,7 @@ static inline BOOLEXP *_boolexp_parse_L(char **pBuf, dbref parse_player, bool pa
 
 /**
  * @ingroup boolexp_parsing_internal
- * @brief Parses a factor in boolean expressions: F -> !F | @L | =L | +L | $L | L
+ * @brief Parses a factor in boolean expressions: F -> !F | \@L | =L | +L | $L | L
  *
  * This function parses factors in boolean expressions according to the grammar rule F.
  * Factors can be unary operators applied to other factors or leaf nodes (L).
@@ -577,7 +584,7 @@ static inline BOOLEXP *_boolexp_parse_E(char **pBuf, dbref parse_player, bool pa
  * It implements a recursive descent parser that follows the grammar:
  * - E (Expression): T | E | T  (terms combined with OR)
  * - T (Term): F & T | F        (factors combined with AND)
- * - F (Factor): !F | @L | =L | +L | $L | L  (unary operators or leaf nodes)
+ * - F (Factor): !F | \@L | =L | +L | $L | L  (unary operators or leaf nodes)
  * - L (Leaf): (E) | object_identifier  (parenthesized expressions or identifiers)
  *
  * The parser supports various lock types including object references (#dbref), attribute checks (attr:value),

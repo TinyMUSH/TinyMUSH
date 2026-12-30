@@ -2,9 +2,10 @@
  * @file functions_list_sort.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief List sort functions
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -666,7 +667,15 @@ void fun_sortby(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	XFREE(ptrs);
 }
 
-/** @brief Type of a sort, with also the letters of TinyMUX: '?' to guess, 'c' without the case */
+/**
+ * @brief Type of a sort, with also the letters of TinyMUX: '?' to guess, 'c' without the case
+ *
+ * @param fargs    Arguments
+ * @param nfargs   How many
+ * @param position Number of the argument, from 1
+ * @param keys     Elements of the list
+ * @param count    How many
+ */
 static int key_type(char *fargs[], int nfargs, int position, char *keys[], int count)
 {
 	const char letter = (nfargs >= position) ? *fargs[position - 1] : '\0';
@@ -799,6 +808,12 @@ typedef struct
 	int position;
 } UNIQUE_ITEM;
 
+/**
+ * @brief Order of two words, then of their places, for qsort()
+ *
+ * @param first  UNIQUE_ITEM
+ * @param second The other one
+ */
 static int unique_comp(const void *first, const void *second)
 {
 	const UNIQUE_ITEM *item1 = first, *item2 = second;
@@ -807,7 +822,12 @@ static int unique_comp(const void *first, const void *second)
 	return order ? order : item1->position - item2->position;
 }
 
-/** @brief Write an element so that two equal ones, for this type of sort, are the same text */
+/**
+ * @brief Write an element so that two equal ones, for this type of sort, are the same text
+ *
+ * @param item Element
+ * @param type Type of the sort
+ */
 static char *unique_key(char *item, char type)
 {
 	char *key = NULL;

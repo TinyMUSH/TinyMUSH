@@ -2,9 +2,10 @@
  * @file functions_string_format.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Text padding and justification functions (SPACE, LJUST, RJUST, CENTER, LEFT, RIGHT, REPEAT)
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -266,11 +267,7 @@ void fun_right(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * fun_repeat: repeats a string
- */
-
+/** @brief Repeats a string */
 void fun_repeat(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	int times, len, i, maxtimes;

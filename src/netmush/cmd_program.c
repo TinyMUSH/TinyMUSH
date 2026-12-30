@@ -1,10 +1,11 @@
 /**
  * @file cmd_program.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Interactive programs: @program, @quitprogram
+ * @brief Interactive programs: \@program, \@quitprogram
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -26,12 +27,15 @@
 #include <unistd.h>
 #include <dlfcn.h>
 
-/* @program 'glues' a user's input to a command. Once executed, the first
- * string input from any of the doer's logged in descriptors will be
- * substituted in <command> as %0. Commands already queued by the doer
- * will be processed normally.
+/**
+ * @brief \@program 'glues' a user's input to a command
+ *
+ * Once executed, the first string input from any of the doer's logged in descriptors will be substituted in \<command>
+ * as %0. Commands already queued by the doer will be processed normally.
+ *
+ * @param d       Connection
+ * @param message Line that the player typed
  */
-
 void handle_prog(DESC *d, char *message)
 {
 	DESC *all;
@@ -113,6 +117,13 @@ void handle_prog(DESC *d, char *message)
 	XFREE(cmd);
 }
 
+/**
+ * @brief Can this player use \@program on another one? If not, tell why
+ *
+ * @param player Who types it
+ * @param doer   The other one
+ * @return 1 or 0
+ */
 static int ok_program(dbref player, dbref doer)
 {
 	if ((!(Prog(player) || Prog(Owner(player))) && !Controls(player, doer)) || (God(doer) && !God(player)))
@@ -136,6 +147,14 @@ static int ok_program(dbref player, dbref doer)
 	return 1;
 }
 
+/**
+ * @brief The command \@quitprogram
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param name   Player, or nothing for themselves
+ */
 void do_quitprog(dbref player, dbref cause, int key, char *name)
 {
 	DESC *d;
@@ -199,6 +218,15 @@ void do_quitprog(dbref player, dbref cause, int key, char *name)
 	notify(doer, "Your @program has been terminated.");
 }
 
+/**
+ * @brief The command \@program: the next line that a player types runs an attribute
+ *
+ * @param player  Who types it
+ * @param cause   Object that started everything
+ * @param key     Not used
+ * @param name    Player
+ * @param command `[<prompt>:]<object>/<attribute>`
+ */
 void do_prog(dbref player, dbref cause, int key, char *name, char *command)
 {
 	DESC *d;

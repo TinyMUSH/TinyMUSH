@@ -2,9 +2,10 @@
  * @file connection_terminal.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief The person behind a client, whatever the protocol: the line typed, the characters, the screen
+ * @ingroup slaves
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -24,7 +25,7 @@ typedef struct terminal
 	bool hidden;			/*!< Do not show what is typed */
 	bool line_wanted;		/*!< Send the next line even if it is empty */
 	int width;				/*!< Size of the screen that the game knows */
-	int height;
+	int height; /*!< Its lines */
 	char *line;		/*!< Line that is not finished, in LBUF_SIZE bytes, or NULL */
 	char *line_end; /*!< Its end */
 } TERMINAL;

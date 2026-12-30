@@ -2,9 +2,10 @@
  * @file object_utils.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Lists of contents, homes, and the last objects created
+ * @ingroup object
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -23,11 +24,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* ---------------------------------------------------------------------------
- * can_set_home, new_home, clone_home:
- * Routines for validating and determining homes.
+/**
+ * @brief Can this object have this home?
+ *
+ * @param player Who sets it
+ * @param thing  Object
+ * @param home   Home
  */
-
 bool can_set_home(dbref player, dbref thing, dbref home)
 {
 	if (!Good_obj(player) || !Good_obj(home) || (thing == home))
@@ -54,6 +57,12 @@ bool can_set_home(dbref player, dbref thing, dbref home)
 	return false;
 }
 
+/**
+ * @brief Find a home: the place of an object, or the home of its owner, or the default one
+ *
+ * @param player Object that needs a home, or the creator of a new one
+ * @return The home
+ */
 dbref new_home(dbref player)
 {
 	dbref loc;
@@ -89,6 +98,13 @@ dbref new_home(dbref player)
 	return 0;
 }
 
+/**
+ * @brief Find a home for the copy of an object
+ *
+ * @param player Who copies it
+ * @param thing  First object
+ * @return Its home, or what new_home() gives
+ */
 dbref clone_home(dbref player, dbref thing)
 {
 	dbref loc;
@@ -102,10 +118,13 @@ dbref clone_home(dbref player, dbref thing)
 	return new_home(player);
 }
 
-/* ---------------------------------------------------------------------------
- * update_newobjs: Update a player's most-recently-created objects.
+/**
+ * @brief Update a player's most-recently-created objects
+ *
+ * @param player   Who does it
+ * @param obj_num  New object
+ * @param obj_type TYPE_*
  */
-
 void update_newobjs(dbref player, dbref obj_num, int obj_type)
 {
 	int i, aowner, aflags, alen;
@@ -152,16 +171,26 @@ void update_newobjs(dbref player, dbref obj_num, int obj_type)
 	XFREE(tbuf);
 }
 
-/* ---------------------------------------------------------------------------
- * insert_first, remove_first: Insert or remove objects from lists.
+/**
+ * @brief Add an object at the start of a list
+ *
+ * @param head  First object of the list
+ * @param thing Object to add
+ * @return New first object
  */
-
 dbref insert_first(dbref head, dbref thing)
 {
 	s_Next(thing, head);
 	return thing;
 }
 
+/**
+ * @brief Remove an object from a list
+ *
+ * @param head  First object of the list
+ * @param thing Object to remove
+ * @return New first object
+ */
 dbref remove_first(dbref head, dbref thing)
 {
 	dbref prev;
@@ -183,10 +212,7 @@ dbref remove_first(dbref head, dbref thing)
 	return head;
 }
 
-/* ---------------------------------------------------------------------------
- * reverse_list: Reverse the order of members in a list.
- */
-
+/** @brief Reverse the order of members in a list */
 dbref reverse_list(dbref list)
 {
 	dbref newlist, rest;
@@ -209,10 +235,7 @@ dbref reverse_list(dbref list)
 	return newlist;
 }
 
-/* ---------------------------------------------------------------------------
- * member - indicate if thing is in list
- */
-
+/** @brief Indicate if thing is in list */
 int member(dbref thing, dbref list)
 {
 	int count = 0;

@@ -2,11 +2,12 @@
  * @file functions_string_chars.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Characters and their numbers, texts with a format, distance between two texts
+ * @ingroup functions
  * @version 4.0
  *
  * The names and the results are those of TinyMUX.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -137,7 +138,15 @@ void fun_ord(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 	XFREE(text);
 }
 
-/** @brief Write the first bytes of a text without its colors, with the colors that they had */
+/**
+ * @brief Write the first bytes of a text without its colors, with the colors that they had
+ *
+ * @param buff   Buffer of the result
+ * @param bufc   Where to write next in it
+ * @param text   Text
+ * @param states Color of each byte
+ * @param size   How many bytes
+ */
 static void write_start(char *buff, char **bufc, const char *text, const ColorState *states, size_t size)
 {
 	emit_colored_range(text, states, 0, (int)size, color_normal, color_normal, ColorTypeTrueColor, buff, bufc);
@@ -297,7 +306,12 @@ void fun_printf(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	}
 }
 
-/** @brief Cut a text in characters. Returns their number, or -1 if there are too many */
+/**
+ * @brief Cut a text in characters. Returns their number, or -1 if there are too many
+ *
+ * @param text   Text
+ * @param starts Gets the start of each character, and the end of the text
+ */
 static int split_characters(const char *text, const char *starts[])
 {
 	int count = 0;

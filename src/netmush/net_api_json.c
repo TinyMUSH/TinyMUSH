@@ -2,9 +2,10 @@
  * @file net_api_json.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief The part of JSON that the API needs
+ * @ingroup net
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -33,7 +34,12 @@ typedef struct json_reader
     char *out;
 } JSON_READER;
 
-/** @brief Length of the valid UTF-8 character at p, 0 if it is not one */
+/**
+ * @brief Length of the valid UTF-8 character at p, 0 if it is not one
+ *
+ * @param p   Text
+ * @param end Its end
+ */
 static int _utf8_length(const char *p, const char *end)
 {
     const unsigned char *s = (const unsigned char *)p;
@@ -70,6 +76,7 @@ static int _utf8_length(const char *p, const char *end)
     return len;
 }
 
+/** @brief Go to the next character that is not a space */
 static void _skip_spaces(JSON_READER *r)
 {
     while (r->p < r->end && (*r->p == ' ' || *r->p == '\t' || *r->p == '\r' || *r->p == '\n'))
@@ -78,6 +85,13 @@ static void _skip_spaces(JSON_READER *r)
     }
 }
 
+/**
+ * @brief Read this character, if it is the next one
+ *
+ * @param r Reader
+ * @param c Character
+ * @return false if it is another one: nothing is read
+ */
 static bool _take(JSON_READER *r, char c)
 {
     if (r->p < r->end && *r->p == c)
@@ -89,7 +103,12 @@ static bool _take(JSON_READER *r, char c)
     return false;
 }
 
-/** @brief Read the four digits of a \u escape */
+/**
+ * @brief Read the four digits of a \\u escape
+ *
+ * @param r    Reader
+ * @param code Gets the number
+ */
 static bool _read_hex4(JSON_READER *r, unsigned int *code)
 {
     *code = 0;
@@ -117,7 +136,7 @@ static bool _read_hex4(JSON_READER *r, unsigned int *code)
     return true;
 }
 
-/** @brief Decode what follows \u. It never becomes longer than the escape. */
+/** @brief Decode what follows \\u. It never becomes longer than the escape. */
 static bool _read_unicode(JSON_READER *r)
 {
     unsigned int code = 0, low = 0;
@@ -163,6 +182,14 @@ static bool _read_unicode(JSON_READER *r)
     return true;
 }
 
+/**
+ * @brief Read a text between quotes, and decode it
+ *
+ * @param r     Text being read
+ * @param value Text, without quotes and with an end
+ * @param len   Its length
+ * @return false if it is not valid
+ */
 static bool _read_string(JSON_READER *r, char **value, size_t *len)
 {
     static const char escapes[] = "\"\\/bfnrt", decoded[] = "\"\\/\b\f\n\r\t";
@@ -230,11 +257,17 @@ static bool _read_string(JSON_READER *r, char **value, size_t *len)
     return _take(r, '"');
 }
 
+/** @brief Is the next character a digit? */
 static bool _is_digit(const JSON_READER *r)
 {
     return r->p < r->end && *r->p >= '0' && *r->p <= '9';
 }
 
+/**
+ * @brief Read all the digits that follow
+ *
+ * @return false if there is none
+ */
 static bool _read_digits(JSON_READER *r)
 {
     if (!_is_digit(r))
@@ -250,6 +283,11 @@ static bool _read_digits(JSON_READER *r)
     return true;
 }
 
+/**
+ * @brief Read a number, as JSON defines it
+ *
+ * @return false if it is not valid
+ */
 static bool _read_number(JSON_READER *r)
 {
     _take(r, '-');
@@ -277,6 +315,11 @@ static bool _read_number(JSON_READER *r)
     return true;
 }
 
+/**
+ * @brief Read true, false or null
+ *
+ * @return false if it is something else
+ */
 static bool _read_literal(JSON_READER *r)
 {
     static const char *literals[] = {"true", "false", "null"};
@@ -332,6 +375,13 @@ static bool _read_nested(JSON_READER *r)
     return false;
 }
 
+/**
+ * @brief Read the value of a field, of any type
+ *
+ * @param r     Text being read
+ * @param field Where to put it
+ * @return false if it is not valid
+ */
 static bool _read_value(JSON_READER *r, JSON_FIELD *field)
 {
     field->raw = r->p;
@@ -368,6 +418,13 @@ static bool _read_value(JSON_READER *r, JSON_FIELD *field)
     return true;
 }
 
+/**
+ * @brief Read a whole object
+ *
+ * @param r      Text being read
+ * @param object Where to put its fields
+ * @return false if it is not valid, or has too many fields
+ */
 static bool _read_object(JSON_READER *r, JSON_OBJECT *object)
 {
     _skip_spaces(r);
@@ -446,6 +503,7 @@ bool json_parse(JSON_OBJECT *object, const char *line, size_t len)
     return _read_object(&reader, object);
 }
 
+/** @brief Free an object read by json_parse() */
 void json_free(JSON_OBJECT *object)
 {
     XFREE(object->storage);
@@ -453,6 +511,13 @@ void json_free(JSON_OBJECT *object)
     object->count = 0;
 }
 
+/**
+ * @brief Find a field of an object
+ *
+ * @param object Object
+ * @param name   Name of the field
+ * @return The field, or NULL
+ */
 const JSON_FIELD *json_find(const JSON_OBJECT *object, const char *name)
 {
     for (int i = 0; i < object->count; i++)
@@ -466,6 +531,13 @@ const JSON_FIELD *json_find(const JSON_OBJECT *object, const char *name)
     return NULL;
 }
 
+/**
+ * @brief Add bytes to a text, which grows as needed
+ *
+ * @param text Text. A TEXT full of zeros is an empty one
+ * @param data Bytes
+ * @param len  How many
+ */
 void text_add(TEXT *text, const char *data, size_t len)
 {
     if (len == 0)
@@ -499,11 +571,18 @@ void text_add(TEXT *text, const char *data, size_t len)
     text->len += len;
 }
 
+/**
+ * @brief Add a C string to a text
+ *
+ * @param text Text to complete
+ * @param data Data
+ */
 void text_puts(TEXT *text, const char *data)
 {
     text_add(text, data, strlen(data));
 }
 
+/** @brief Free a text. It is then empty, and can be used again */
 void text_free(TEXT *text)
 {
     if (text->data)
@@ -519,6 +598,10 @@ void text_free(TEXT *text)
  *
  * The game does not check its texts: bytes that are not UTF-8 are taken as
  * Latin-1, so the message is always valid.
+ *
+ * @param text Text to complete
+ * @param data Text of the game
+ * @param len  Its length
  */
 void json_add_string(TEXT *text, const char *data, size_t len)
 {

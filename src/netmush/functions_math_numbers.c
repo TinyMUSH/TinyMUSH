@@ -2,11 +2,12 @@
  * @file functions_math_numbers.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Small functions on numbers: lists, ranges, other ways to write a number, and the moon
+ * @ingroup functions
  * @version 4.0
  *
  * These functions come from TinyMUX.
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -74,6 +75,12 @@ void fun_atan2(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	fval(buff, bufc, (unit == 'd') ? angle / half_turn * 180 : (unit == 'g') ? angle / half_turn * 200 : angle, FPTS_DIG);
 }
 
+/**
+ * @brief Order of two numbers, for qsort()
+ *
+ * @param a Number
+ * @param b The other one
+ */
 static int compare_numbers(const void *a, const void *b)
 {
 	const long double x = *(const long double *)a, y = *(const long double *)b;
@@ -81,6 +88,12 @@ static int compare_numbers(const void *a, const void *b)
 	return (x > y) - (x < y);
 }
 
+/**
+ * @brief Sum of numbers
+ *
+ * @param numbers Numbers
+ * @param count   How many
+ */
 static long double add_numbers(const long double *numbers, int count)
 {
 	long double sum = 0;

@@ -1,10 +1,11 @@
 /**
  * @file cmd_hook.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Hooks and permissions of commands: @hook
+ * @brief Hooks and permissions of commands: \@hook
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -26,7 +27,14 @@
  * Command hooks.
  */
 
-/** @brief Add a hook to the line of @hook/list */
+/**
+ * @brief Add a hook to the line of \@hook/list
+ *
+ * @param hook Hook
+ * @param name `before`, `after`...
+ * @param line Line
+ * @param end  Where to write next in it
+ */
 static void add_hook(const HOOKENT *hook, const char *name, char *line, char **end)
 {
 	if (hook)
@@ -46,6 +54,12 @@ static void add_hook(const HOOKENT *hook, const char *name, char *line, char **e
 	}
 }
 
+/**
+ * @brief Order of two commands by name, for qsort()
+ *
+ * @param a Place of a command
+ * @param b Place of the other one
+ */
 static int compare_commands(const void *a, const void *b)
 {
 	const CMDENT *first = *(CMDENT *const *)a, *second = *(CMDENT *const *)b;
@@ -100,7 +114,13 @@ static void list_hooks(dbref player, char *pattern)
 	XFREE(list);
 }
 
-/** @brief Tell which $-commands take the place of a command, if there are some */
+/**
+ * @brief Tell which $-commands take the place of a command, if there are some
+ *
+ * @param player Who does it
+ * @param hook   Hook
+ * @param name   `ignore`, `override`...
+ */
 static void show_replacing_hook(dbref player, const HOOKENT *hook, const char *name)
 {
 	if (hook)
@@ -115,7 +135,7 @@ static void show_replacing_hook(dbref player, const HOOKENT *hook, const char *n
 }
 
 /**
- * @brief @hook/override and @hook/extend: the hooks with $-commands
+ * @brief \@hook/override and \@hook/extend: the hooks with $-commands
  *
  * @param player Who sets the hook
  * @param key Switches
@@ -179,6 +199,15 @@ static void set_replacing_hook(dbref player, int key, CMDENT *cmdp, char *target
 	notify(player, "Hook added.");
 }
 
+/**
+ * @brief The command \@hook
+ *
+ * @param player  Who types it
+ * @param cause   Object that started everything
+ * @param key     HOOK_*
+ * @param cmdname Command
+ * @param target  `<object>/<attribute>`
+ */
 void do_hook(dbref player, dbref cause, int key, char *cmdname, char *target)
 {
 	CMDENT *cmdp;

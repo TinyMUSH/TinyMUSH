@@ -2,9 +2,10 @@
  * @file ansi_color.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Table of the colors, and search of the closest one
+ * @ingroup ansi
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *

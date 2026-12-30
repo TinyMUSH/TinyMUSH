@@ -2,9 +2,10 @@
  * @file functions_math.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Numeric and logic built-ins: arithmetic, trig, bitwise, and statistics helpers
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -786,6 +787,12 @@ void fun_mean(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
     fval(buff, bufc, sum / nfargs, FPTS_DIG);
 }
 
+/**
+ * @brief Order of two numbers, for qsort()
+ *
+ * @param first  Number
+ * @param second The other one
+ */
 static int number_comp(const void *first, const void *second)
 {
     long double number1 = *(const long double *)first, number2 = *(const long double *)second;
@@ -855,7 +862,7 @@ void fun_stddev(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 }
 
 /**
- * @brief fraction(<number>[, <whole>]): the simplest fraction that is this number, or very near
+ * @brief fraction(\<number>[, \<whole>]): the simplest fraction that is this number, or very near
  *
  * It is a continued fraction, which stops at a ten-billionth of the number.
  */

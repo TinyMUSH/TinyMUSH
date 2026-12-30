@@ -2,9 +2,10 @@
  * @file net_who.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Who is online: WHO, DOING, SESSION, INFO and the matching functions
+ * @ingroup net
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -23,8 +24,12 @@
 #include <ctype.h>
 #include <string.h>
 
-#define WHO_SITE 56 /*!< Column of the site in the WHO of the wizards */
-
+#define WHO_SITE 56/**
+ * @brief Write a time in the long form: `2d 03:04` or `03:04`
+ *
+ * @param dt Time in seconds
+ * @return Text, to free with XFREE()
+ */
 static char *time_format_1(time_t dt)
 {
 	// Removed: register struct tm *delta;
@@ -50,6 +55,12 @@ static char *time_format_1(time_t dt)
 	return buf;
 }
 
+/**
+ * @brief Write a time in the short form: `2d`, `3h`, `4m` or `5s`
+ *
+ * @param dt Time in seconds
+ * @return Text, to free with XFREE()
+ */
 static char *time_format_2(time_t dt)
 {
 	char *buf = XMALLOC(MBUF_SIZE, "buf");
@@ -85,6 +96,8 @@ static char *time_format_2(time_t dt)
 /**
  * @brief Find a connection that is logged in: the one of a port, or the last one that a player used
  *
+ * @param target   Player
+ * @param port_num Number of a connection, or -1
  * @return NULL if there is none
  */
 DESC *fetch_connection(dbref target, int port_num)
@@ -115,11 +128,13 @@ DESC *fetch_connection(dbref target, int port_num)
 	return found;
 }
 
-/* ---------------------------------------------------------------------------
- * fetch_idle, fetch_connect: Return smallest idle time/largest connect time
- * for a player (or -1 if not logged in)
+/**
+ * @brief Shortest time since a player typed something
+ *
+ * @param target   Player
+ * @param port_num Number of a connection, or -1 for all those of the player
+ * @return Seconds, or -1 if they are not connected
  */
-
 int fetch_idle(dbref target, int port_num)
 {
 	DESC *d;
@@ -161,6 +176,13 @@ int fetch_idle(dbref target, int port_num)
 	return result;
 }
 
+/**
+ * @brief Longest time since a player connected
+ *
+ * @param target   Player
+ * @param port_num Number of a connection, or -1 for all those of the player
+ * @return Seconds, or -1 if they are not connected
+ */
 int fetch_connect(dbref target, int port_num)
 {
 	DESC *d;
@@ -202,6 +224,12 @@ int fetch_connect(dbref target, int port_num)
 	return result;
 }
 
+/**
+ * @brief Name of a player, cut for the columns of WHO
+ *
+ * @param player Player
+ * @return Name, to free with XFREE()
+ */
 static char *trimmed_name(dbref player)
 {
 	const int NAME_TRIM_LEN = 16;
@@ -215,6 +243,9 @@ static char *trimmed_name(dbref player)
  *
  * The end of a long name is cut. An IPv6 address without its end would be another one: if the screen has
  * no room for it, its network takes its place, as a site rule needs it.
+ *
+ * @param d     Connection
+ * @param width Columns of the screen
  */
 static char *shown_site(const DESC *d, int width)
 {
@@ -247,6 +278,13 @@ static char *shown_site(const DESC *d, int width)
 	return site;
 }
 
+/**
+ * @brief Show who is online: WHO, DOING and SESSION
+ *
+ * @param e     Connection that asks
+ * @param match Start of the names to show, or nothing for all
+ * @param key   CMD_WHO, CMD_DOING or CMD_SESSION
+ */
 void dump_users(DESC *e, char *match, int key)
 {
 	DESC *d;
@@ -516,6 +554,11 @@ static int count_visible(DESC *viewer)
 	return count;
 }
 
+/**
+ * @brief Answer to INFO: name of the game, uptime, number of players
+ *
+ * @param call_by Connection that asks
+ */
 void dump_info(DESC *call_by)
 {
 	LINKEDLIST *llp;
@@ -697,6 +740,14 @@ char *sane_doing(char *arg, char *name)
 	return result;
 }
 
+/**
+ * @brief The command \@doing
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    DOING_*
+ * @param arg    Text to show in WHO
+ */
 void do_doing(dbref player, dbref cause, int key, char *arg)
 {
 	DESC *d;
@@ -761,10 +812,7 @@ void do_doing(dbref player, dbref cause, int key, char *arg)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * make_ulist: Make a list of connected user numbers for the LWHO function.
- */
-
+/** @brief Make a list of connected user numbers for the LWHO function */
 void make_ulist(dbref player, char *buff, char **bufc)
 {
 	char *cp;
@@ -789,10 +837,7 @@ void make_ulist(dbref player, char *buff, char **bufc)
 		}
 }
 
-/* ---------------------------------------------------------------------------
- * make_portlist: Make a list of ports for PORTS().
- */
-
+/** @brief Make a list of ports for PORTS() */
 void make_portlist(dbref player, dbref target, char *buff, char **bufc)
 {
 	DESC *d, *dnext;
@@ -819,11 +864,17 @@ void make_portlist(dbref player, dbref target, char *buff, char **bufc)
 	XFREE(s);
 }
 
-/* ---------------------------------------------------------------------------
- * make_sessioninfo: Return information about a port, for SESSION().
+/**
+ * @brief Return information about a port, for SESSION()
+ *
  * List of numbers: command_count input_tot output_tot
+ *
+ * @param player   Who does it
+ * @param target   Player
+ * @param port_num Number of a connection, or -1
+ * @param buff     Buffer of the result
+ * @param bufc     Where to write next in it
  */
-
 void make_sessioninfo(dbref player, dbref target, int port_num, char *buff, char **bufc)
 {
 	DESC *d, *dnext;
@@ -857,10 +908,12 @@ void make_sessioninfo(dbref player, dbref target, int port_num, char *buff, char
 	XFREE(s);
 }
 
-/* ---------------------------------------------------------------------------
- * get_doing: Return the DOING string of a player.
+/**
+ * @brief Return the DOING string of a player
+ *
+ * @param target   Player
+ * @param port_num Number of a connection, or -1
  */
-
 char *get_doing(dbref target, int port_num)
 {
 	DESC *d;

@@ -2,9 +2,10 @@
  * @file object_notify.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Message delivery to objects: listening, filters, forwarding and nospoof
+ * @ingroup object
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -21,12 +22,15 @@
 #include <string.h>
 #include <pcre2.h>
 
-/*
- * ---------------------------------------------------------------------------
- * notify_check: notifies the object #target of the message msg, and
- * optionally notify the contents, neighbors, and location also.
+/**
+ * @brief Can a message go through a filter?
+ *
+ * @param object Object that hears it
+ * @param player Who speaks
+ * @param filter Attribute with the patterns
+ * @param msg    Message
+ * @return 0 if a pattern fits: the message must stop here
  */
-
 static int check_filter(dbref object, dbref player, int filter, const char *msg)
 {
 	int aflags, alen;
@@ -108,6 +112,16 @@ static int check_filter(dbref object, dbref player, int filter, const char *msg)
 	return (1);
 }
 
+/**
+ * @brief Add the prefix of an object to a message
+ *
+ * @param object Object
+ * @param player Who speaks
+ * @param prefix Attribute with the prefix
+ * @param msg    Message
+ * @param dflt   Prefix without this attribute
+ * @return Text, to free with XFREE()
+ */
 static char *add_prefix(dbref object, dbref player, int prefix, const char *msg, const char *dflt)
 {
 	int aflags, alen;
@@ -141,6 +155,13 @@ static char *add_prefix(dbref object, dbref player, int prefix, const char *msg,
 	return (buf);
 }
 
+/**
+ * @brief Usual prefix of a message that comes from another place
+ *
+ * @param sender  Who speaks
+ * @param sendloc Their place
+ * @return `From <place>,`, to free with XFREE()
+ */
 static char *dflt_from_msg(dbref sender, dbref sendloc)
 {
 	char *tp, *tbuff;
@@ -160,16 +181,17 @@ static char *dflt_from_msg(dbref sender, dbref sendloc)
 	return tbuff;
 }
 
-/*
- * Do HTML escaping, converting < to &lt;, etc.  'dest' needs to be allocated
- * & freed by the caller.
+/**
+ * @brief Do HTML escaping, converting < to &lt;, etc
  *
- * If you're using this to append to a string, you can pass in the
- * safe_{str|chr} (char **) so we can just do the append directly, saving you
- * an XMALLOC(LBUF_SIZE, )...XFREE().  If you want us to append from the start of
- * 'dest', just pass in a 0 for 'destp'.
+ * 'dest' needs to be allocated & freed by the caller. If you're using this to append to a string, you can pass in the
+ * safe_{str|chr} (char **) so we can just do the append directly, saving you an XMALLOC(LBUF_SIZE, )...XFREE(). If you
+ * want us to append from the start of 'dest', just pass in a 0 for 'destp'.
+ *
+ * @param src   Text
+ * @param dest  Buffer
+ * @param destp Where to write next in it, or NULL
  */
-
 void html_escape(const char *src, char *dest, char **destp)
 {
 	const char *msg_orig;
@@ -803,6 +825,15 @@ void notify_check(dbref target, dbref sender, int key, const char *format, ...)
 	va_end(ap);
 }
 
+/**
+ * @brief Send a message to a place and its contents, except to one object
+ *
+ * @param loc       Place
+ * @param player    Who sends it
+ * @param exception Who does not get it
+ * @param flags     MSG_* to add
+ * @param format    As printf(), or NULL when the first argument is the text
+ */
 void notify_except(dbref loc, dbref player, dbref exception, int flags, const char *format, ...)
 {
 	dbref first;
@@ -853,6 +884,16 @@ void notify_except(dbref loc, dbref player, dbref exception, int flags, const ch
 	XFREE(msg);
 }
 
+/**
+ * @brief Send a message to a place and its contents, except to two objects
+ *
+ * @param loc    Place
+ * @param player Who sends it
+ * @param exc1   Who does not get it
+ * @param exc2   Who does not get it either
+ * @param flags  MSG_* to add
+ * @param format As printf(), or NULL when the first argument is the text
+ */
 void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, const char *format, ...)
 {
 	dbref first;
@@ -903,7 +944,16 @@ void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, 
 	XFREE(msg);
 }
 
-/** @brief Send a message to a place and to its contents, except some objects */
+/**
+ * @brief Send a message to a place and to its contents, except some objects
+ *
+ * @param loc     Place
+ * @param player  Who does it
+ * @param except  Those who do not get it
+ * @param count   How many
+ * @param flags   MSG_* to add
+ * @param message Text
+ */
 void notify_except_list(dbref loc, dbref player, const dbref *except, int count, int flags, const char *message)
 {
 	/* The destination of an exit may be HOME, or a variable */
@@ -930,10 +980,13 @@ void notify_except_list(dbref loc, dbref player, const dbref *except, int count,
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * handle_ears: Generate the 'grows ears' and 'loses ears' messages.
+/**
+ * @brief Generate the 'grows ears' and 'loses ears' messages
+ *
+ * @param thing      Object
+ * @param could_hear It heard before
+ * @param can_hear   It hears now
  */
-
 void handle_ears(dbref thing, int could_hear, int can_hear)
 {
 	char *buff, *bp;

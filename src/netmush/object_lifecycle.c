@@ -2,9 +2,10 @@
  * @file object_lifecycle.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Object lifecycle helpers: creation, ownership, locks, attributes, and linkage
+ * @ingroup object
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -23,11 +24,14 @@
 #include <string.h>
 #include <unistd.h>
 
-/* ---------------------------------------------------------------------------
- * create_obj: Create an object of the indicated type IF the player can
- * afford it.
+/**
+ * @brief Create an object of the indicated type IF the player can afford it
+ *
+ * @param player  Who does it
+ * @param objtype TYPE_*
+ * @param name    Name
+ * @param cost    Price of a thing. The others have a fixed one
  */
-
 dbref create_obj(dbref player, int objtype, const char *name, int cost)
 {
 	return create_obj_from(player, objtype, name, cost, NOTHING);
@@ -47,7 +51,15 @@ bool same_object(dbref thing, time_t created)
 	return Good_obj(thing) && CreateTime(thing) == created;
 }
 
-/** @brief As create_obj(), for the clone of an object */
+/**
+ * @brief As create_obj(), for the clone of an object
+ *
+ * @param player  Who does it
+ * @param objtype TYPE_*
+ * @param name    Name
+ * @param cost    Price of a thing. The others have a fixed one
+ * @param source  Object copied, or NOTHING
+ */
 dbref create_obj_from(dbref player, int objtype, const char *name, int cost, dbref source)
 {
 	dbref obj, owner;
@@ -423,11 +435,11 @@ dbref create_obj_from(dbref player, int objtype, const char *name, int cost, dbr
 	return obj;
 }
 
-/* ---------------------------------------------------------------------------
- * destroy_obj: Destroy an object.  Assumes it has already been removed from
- * all lists and has no contents or exits.
+/**
+ * @brief Destroy an object
+ *
+ * Assumes it has already been removed from all lists and has no contents or exits.
  */
-
 void destroy_obj(dbref player, dbref obj)
 {
 	dbref owner;
@@ -568,10 +580,7 @@ void destroy_obj(dbref player, dbref obj)
 	s_Zone(obj, NOTHING);
 }
 
-/* ---------------------------------------------------------------------------
- * do_freelist: Grab a garbage object, and move it to the top of the freelist.
- */
-
+/** @brief Grab a garbage object, and move it to the top of the freelist */
 void do_freelist(dbref player, dbref cause, int key, char *str)
 {
 	dbref i, thing;
@@ -646,10 +655,7 @@ void do_freelist(dbref player, dbref cause, int key, char *str)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * make_freelist: Build a freelist
- */
-
+/** @brief Build a freelist */
 void make_freelist(void)
 {
 	mushstate.freelist = NOTHING;
@@ -681,10 +687,7 @@ void make_freelist(void)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * divest_object: Get rid of KEY contents of object.
- */
-
+/** @brief Get rid of KEY contents of object */
 void divest_object(dbref thing)
 {
 	dbref curr, temp;
@@ -705,10 +708,7 @@ void divest_object(dbref thing)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * empty_obj, purge_going: Get rid of GOING objects in the db.
- */
-
+/** @brief Send home what an object contains, and destroy its exits, before it is destroyed */
 void empty_obj(dbref obj)
 {
 	dbref targ, next;
@@ -777,10 +777,7 @@ void empty_obj(dbref obj)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * destroy_exit, destroy_thing, destroy_player
- */
-
+/** @brief Destroy an exit, now */
 void destroy_exit(dbref exit)
 {
 	dbref loc;
@@ -789,6 +786,7 @@ void destroy_exit(dbref exit)
 	destroy_obj(NOTHING, exit);
 }
 
+/** @brief Destroy a thing, now */
 void destroy_thing(dbref thing)
 {
 	move_via_generic(thing, NOTHING, Owner(thing), 0);
@@ -796,6 +794,7 @@ void destroy_thing(dbref thing)
 	destroy_obj(NOTHING, thing);
 }
 
+/** @brief Destroy a player, now: their objects are destroyed or change owner */
 void destroy_player(dbref victim)
 {
 	dbref aowner, player;
@@ -851,6 +850,7 @@ void destroy_player(dbref victim)
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "(%d objects @chowned to you)", count);
 }
 
+/** @brief Destroy the objects marked by \@destroy */
 void purge_going(void)
 {
 	dbref i;

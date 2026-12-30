@@ -2,9 +2,10 @@
  * @file dns.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Find the names of the addresses: a search can take several seconds, and the game goes on meanwhile
+ * @ingroup slaves
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -63,6 +64,7 @@ static void receive(const char *name, char *value)
 	pthread_detach(thread);
 }
 
+/** @brief Start of netmush-dns */
 int main(int argc, char *argv[])
 {
 	if (!control_start(argc, argv))

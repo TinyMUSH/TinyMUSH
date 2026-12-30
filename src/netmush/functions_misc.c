@@ -2,9 +2,10 @@
  * @file functions_misc.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Miscellaneous built-in functions: control flow, system info, and evaluation
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -23,6 +24,12 @@
 #include <string.h>
 #include <sys/time.h>
 
+/**
+ * @brief switch() and those like it: evaluate the text after the pattern that fits
+ *
+ * @param return_all Evaluate all those that fit, not only the first
+ * @param exact      Compare the texts, without wildcards
+ */
 static void handle_switch_wild(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs, bool return_all, bool exact)
 {
 	int i = 0;
@@ -80,6 +87,7 @@ static void handle_switch_wild(char *buff, char **bufc, dbref player, dbref call
 	mushstate.switch_token = save_token;
 }
 
+/** @brief case(): evaluate the text after the one that is the same */
 static void handle_switch_exact(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	int i = 0;

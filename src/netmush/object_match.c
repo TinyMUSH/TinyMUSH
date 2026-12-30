@@ -2,9 +2,10 @@
  * @file object_match.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Name matching and object resolution utilities for commands and locks
+ * @ingroup object
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -23,6 +24,7 @@
 
 static MSTATE md;
 
+/** @brief Prepare the state of the searches, once, when the server starts */
 void init_mstate(void)
 {
     md.confidence = 0;
@@ -41,6 +43,15 @@ void init_mstate(void)
     XMEMSET(md.string, 0, LBUF_SIZE);
 }
 
+/**
+ * @brief Keep an object that was found, if it is a better answer than the one before
+ *
+ * Among answers with the same confidence, one is chosen at random. They are counted: match_result() can then say that
+ * the name is ambiguous.
+ *
+ * @param what       Object found
+ * @param confidence CON_* bits: how sure this answer is
+ */
 static void promote_match(dbref what, int confidence)
 {
     /*
@@ -121,11 +132,11 @@ static void promote_match(dbref what, int confidence)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * This function removes repeated spaces from the template to which object
- * names are being matched.  It also removes initial and terminal spaces.
+/**
+ * @brief This function removes repeated spaces from the template to which object names are being matched
+ *
+ * It also removes initial and terminal spaces.
  */
-
 static void munge_space_for_match(const char *name)
 {
     char *q;
@@ -182,6 +193,7 @@ static void munge_space_for_match(const char *name)
     }
 }
 
+/** @brief Look for a player: by number, or by name after a `*` */
 void match_player(void)
 {
     dbref match;
@@ -208,8 +220,7 @@ void match_player(void)
     }
 }
 
-/* returns object dbref associated with named reference, else NOTHING */
-
+/** @brief Returns object dbref associated with named reference, else NOTHING */
 static dbref absolute_nref(char *str)
 {
     char *p, *q;
@@ -288,8 +299,7 @@ static dbref absolute_nref(char *str)
     return nref;
 }
 
-/* returns nnn if name = #nnn, else NOTHING */
-
+/** @brief Object of a name like `#123`, or NOTHING */
 static dbref absolute_name(int need_pound)
 {
     dbref match;
@@ -334,6 +344,7 @@ static dbref absolute_name(int need_pound)
     return NOTHING;
 }
 
+/** @brief Look for the object of a number, `#123` */
 void match_absolute(void)
 {
     if (md.confidence >= CON_DBREF)
@@ -347,6 +358,7 @@ void match_absolute(void)
     }
 }
 
+/** @brief Look for the object of a number written without `#` */
 static void match_numeric(void)
 {
     dbref match;
@@ -364,6 +376,7 @@ static void match_numeric(void)
     }
 }
 
+/** @brief Does the player name themselves, with `me`? */
 void match_me(void)
 {
     if (md.confidence >= CON_DBREF)
@@ -383,6 +396,7 @@ void match_me(void)
     }
 }
 
+/** @brief Accept `home`, which gives HOME: not an object, but a special value */
 static void match_home(void)
 {
     if (md.confidence >= CON_DBREF)
@@ -397,6 +411,7 @@ static void match_home(void)
     }
 }
 
+/** @brief Look for the place of the player: `here`, its number or its name */
 void match_here(void)
 {
     dbref loc;
@@ -439,6 +454,12 @@ void match_here(void)
     }
 }
 
+/**
+ * @brief Look for a name in a list of contents
+ *
+ * @param first First object of the list
+ * @param local CON_LOCAL if the list is near the player, or 0
+ */
 static void match_list(dbref first, int local)
 {
     char *namebuf;
@@ -491,6 +512,7 @@ static void match_list(dbref first, int local)
     }
 }
 
+/** @brief Look in what the player carries */
 void match_possession(void)
 {
     dbref contents;
@@ -507,6 +529,7 @@ void match_possession(void)
     }
 }
 
+/** @brief Look in the contents of the place of the player */
 void match_neighbor(void)
 {
     dbref loc, contents;
@@ -528,6 +551,14 @@ void match_neighbor(void)
     }
 }
 
+/**
+ * @brief Look for an exit, by its name or one of its aliases
+ *
+ * @param loc     Object whose exits are read: the place, or one of its parents
+ * @param baseloc Place where the search started
+ * @param local   CON_LOCAL if the exits are near the player, or 0
+ * @return true if the number of a visible exit was found: the search can stop
+ */
 static bool match_exit_internal(dbref loc, dbref baseloc, int local)
 {
     if (!Good_obj(loc) || !Has_exits(loc))
@@ -597,6 +628,7 @@ static bool match_exit_internal(dbref loc, dbref baseloc, int local)
     return result;
 }
 
+/** @brief Look for an exit of the place of the player */
 void match_exit(void)
 {
     dbref loc;
@@ -621,6 +653,7 @@ void match_exit(void)
     (void)match_exit_internal(loc, loc, CON_LOCAL);
 }
 
+/** @brief Look for an exit of the place of the player, and of its parents */
 void match_exit_with_parents(void)
 {
     dbref loc, parent;
@@ -661,6 +694,7 @@ void match_exit_with_parents(void)
     }
 }
 
+/** @brief Look for an exit that the player carries */
 void match_carried_exit(void)
 {
     if (md.confidence >= CON_DBREF)
@@ -674,6 +708,7 @@ void match_carried_exit(void)
     }
 }
 
+/** @brief Look for an exit that the player carries, or that their parents have */
 void match_carried_exit_with_parents(void)
 {
     dbref parent;
@@ -708,6 +743,7 @@ void match_carried_exit_with_parents(void)
     }
 }
 
+/** @brief Look for an exit of the master room */
 void match_master_exit(void)
 {
     if (md.confidence >= CON_DBREF)
@@ -721,6 +757,7 @@ void match_master_exit(void)
     }
 }
 
+/** @brief Look for an exit of the zone of the place of the player */
 void match_zone_exit(void)
 {
     if (md.confidence >= CON_DBREF)
@@ -740,6 +777,11 @@ void match_zone_exit(void)
     }
 }
 
+/**
+ * @brief Look everywhere that is usual: the player, the place, numbers, contents and exits
+ *
+ * @param key MAT_* bits: what to add to the search, or to leave out
+ */
 void match_everything(int key)
 {
     /*
@@ -798,6 +840,11 @@ void match_everything(int key)
     match_possession();
 }
 
+/**
+ * @brief Give the result of the search
+ *
+ * @return The object, NOTHING, or AMBIGUOUS if several objects fit and the game refuses to choose
+ */
 dbref match_result(void)
 {
     switch (md.count)
@@ -813,13 +860,19 @@ dbref match_result(void)
     }
 }
 
-/* use this if you don't care about ambiguity */
-
+/** @brief Use this if you don't care about ambiguity */
 dbref last_match_result(void)
 {
     return md.match;
 }
 
+/**
+ * @brief Tell the player why a search failed
+ *
+ * @param player Who gets the message
+ * @param match  Result of a search
+ * @return The object, or NOTHING after a message
+ */
 dbref match_status(dbref player, dbref match)
 {
     if (!Good_obj(player))
@@ -845,6 +898,11 @@ dbref match_status(dbref player, dbref match)
     return match;
 }
 
+/**
+ * @brief Give the result of the search, with a message to the player if it failed
+ *
+ * @return The object, or NOTHING
+ */
 dbref noisy_match_result(void)
 {
     if (!Good_obj(md.player))
@@ -854,6 +912,11 @@ dbref noisy_match_result(void)
     return match_status(md.player, match_result());
 }
 
+/**
+ * @brief Keep the state of the current search, to do another one in the middle
+ *
+ * @param m_state Where to keep it
+ */
 void save_match_state(MSTATE *m_state)
 {
     if (!m_state)
@@ -884,6 +947,11 @@ void save_match_state(MSTATE *m_state)
     }
 }
 
+/**
+ * @brief Go back to the search that save_match_state() kept
+ *
+ * @param m_state What it kept. Its text is freed
+ */
 void restore_match_state(MSTATE *m_state)
 {
     if (!m_state)
@@ -915,6 +983,13 @@ void restore_match_state(MSTATE *m_state)
     }
 }
 
+/**
+ * @brief Start a search. Then call the match_*() functions, and match_result()
+ *
+ * @param player Who searches
+ * @param name   What they typed
+ * @param type   Preferred type of object, or NOTYPE
+ */
 void init_match(dbref player, const char *name, int type)
 {
     if (!Good_obj(player))
@@ -937,6 +1012,13 @@ void init_match(dbref player, const char *name, int type)
     md.absolute_form = absolute_name(1);
 }
 
+/**
+ * @brief As init_match(), but an object whose lock the player passes is a better answer
+ *
+ * @param player Who searches
+ * @param name   What they typed
+ * @param type   Preferred type of object. With NOTYPE, the locks do not count
+ */
 void init_match_check_keys(dbref player, const char *name, int type)
 {
     init_match(player, name, type);

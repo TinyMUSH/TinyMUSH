@@ -1,10 +1,11 @@
 /**
  * @file cmd_stats.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Number of objects of each type: @stats
+ * @brief Number of objects of each type: \@stats
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -18,11 +19,14 @@
 #include "externs.h"
 #include "prototypes.h"
 
-/*
- * ---------------------------------------------------------------------------
- * * get_stats, do_stats: Get counts of items in the db.
+/**
+ * @brief Count the objects of each type
+ *
+ * @param player Who asks
+ * @param who    Owner, or NOTHING for all
+ * @param info   Result
+ * @return 0 if the player cannot know it, or pay for it
  */
-
 int get_stats(dbref player, dbref who, STATS *info)
 {
 	dbref i;
@@ -97,6 +101,14 @@ int get_stats(dbref player, dbref who, STATS *info)
 	return 1;
 }
 
+/**
+ * @brief The command \@stats
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    STAT_*
+ * @param name   Player
+ */
 void do_stats(dbref player, dbref cause, int key, char *name)
 {
 	/*

@@ -1,10 +1,11 @@
 /**
  * @file cmd_set_attr.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Attributes: setting, copying, editing and wiping them, and parsing <object>/<attribute>
+ * @brief Attributes: setting, copying, editing and wiping them, and parsing \<object>/\<attribute>
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -21,6 +22,17 @@
 #include <ctype.h>
 #include <string.h>
 
+/**
+ * @brief Set an attribute, if the player can, and tell them
+ *
+ * @param player   Who sets it
+ * @param thing    Object
+ * @param attrnum  Attribute
+ * @param attrtext Text
+ * @param key      SET_*
+ * @param buff     Buffer for an error of a function, or NULL
+ * @param bufc     Where to write next in it, or NULL
+ */
 void set_attr_internal(dbref player, dbref thing, int attrnum, char *attrtext, int key, char *buff, char **bufc)
 {
 	dbref aowner;
@@ -68,6 +80,15 @@ void set_attr_internal(dbref player, dbref thing, int attrnum, char *attrtext, i
 	}
 }
 
+/**
+ * @brief The commands that set a built-in attribute: \@desc, \@succ
+ *
+ * @param player   Who types it
+ * @param cause    Object that started everything
+ * @param attrnum  Attribute
+ * @param name     Object
+ * @param attrtext Text
+ */
 void do_setattr(dbref player, dbref cause, int attrnum, char *name, char *attrtext)
 {
 	dbref thing;
@@ -83,6 +104,16 @@ void do_setattr(dbref player, dbref cause, int attrnum, char *name, char *attrte
 	set_attr_internal(player, thing, attrnum, attrtext, 0, NULL, NULL);
 }
 
+/**
+ * @brief The command \@cpattr: copy an attribute
+ *
+ * @param player  Who types it
+ * @param cause   Object that started everything
+ * @param key     Not used
+ * @param oldpair `<object>/<attribute>`
+ * @param newpair Where to copy it, in the same form
+ * @param nargs   How many
+ */
 void do_cpattr(dbref player, dbref cause, int key, char *oldpair, char *newpair[], int nargs)
 {
 	int i, ca, got = 0;
@@ -156,6 +187,16 @@ void do_cpattr(dbref player, dbref cause, int key, char *oldpair, char *newpair[
 	XFREE(newattrs);
 }
 
+/**
+ * @brief The command \@mvattr: change the name of an attribute, and copy it
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param what   Object
+ * @param args   Old name, then the new ones
+ * @param nargs  How many
+ */
 void do_mvattr(dbref player, dbref cause, int key, char *what, char *args[], int nargs)
 {
 	dbref thing, aowner, axowner;
@@ -313,11 +354,16 @@ void do_mvattr(dbref player, dbref cause, int key, char *what, char *args[], int
 	XFREE(astr);
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * parse_attrib, parse_attrib_wild: parse <obj>/<attr> tokens.
+/**
+ * @brief Read `<object>/<attribute>`
+ *
+ * @param player     Who types it
+ * @param str        Text
+ * @param thing      Gets the object
+ * @param atr        Gets the attribute, or NOTHING if the player cannot read it
+ * @param ok_structs Also accept the attributes that are only for the structures
+ * @return 0 if the object is not found
  */
-
 int parse_attrib(dbref player, char *str, dbref *thing, int *atr, int ok_structs)
 {
 	ATTR *attr;
@@ -370,6 +416,17 @@ int parse_attrib(dbref player, char *str, dbref *thing, int *atr, int ok_structs
 	return 1;
 }
 
+/**
+ * @brief Add to the current list the attributes of an object that fit a pattern
+ *
+ * @param player        Who looks
+ * @param thing         Object
+ * @param str           Pattern
+ * @param check_exclude Leave out those that a child already has, or does not inherit
+ * @param hash_insert   Remember them, for the next parent
+ * @param get_locks     Also those that are locks
+ * @param ok_structs    Also those that are only for the structures
+ */
 static void find_wild_attrs(dbref player, dbref thing, char *str, int check_exclude, int hash_insert, int get_locks, int ok_structs)
 {
 	ATTR *attr;
@@ -438,6 +495,18 @@ static void find_wild_attrs(dbref player, dbref thing, char *str, int check_excl
 	atr_pop();
 }
 
+/**
+ * @brief Read `<object>/<pattern>`, and make the list of the attributes that fit
+ *
+ * @param player        Who types it
+ * @param str           Text
+ * @param thing         Gets the object
+ * @param check_parents Also those of the parents
+ * @param get_locks     Also those that are locks
+ * @param df_star       Without a pattern, take them all
+ * @param ok_structs    Also those that are only for the structures
+ * @return 0 if the text is not valid
+ */
 int parse_attrib_wild(dbref player, char *str, dbref *thing, int check_parents, int get_locks, int df_star, int ok_structs)
 {
 	char *buff;
@@ -513,11 +582,16 @@ int parse_attrib_wild(dbref player, char *str, dbref *thing, int check_parents, 
 	return 1;
 }
 
-/*
- * ---------------------------------------------------------------------------
- * do_edit: Modify attributes.
+/**
+ * @brief Modify attributes
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param it     `<object>/<pattern>`
+ * @param args   Text to search, and what to put instead
+ * @param nargs  How many
  */
-
 void do_edit(dbref player, dbref cause, int key, char *it, char *args[], int nargs)
 {
 	dbref thing, aowner;
@@ -623,6 +697,14 @@ void do_edit(dbref player, dbref cause, int key, char *it, char *args[], int nar
 	}
 }
 
+/**
+ * @brief The command \@wipe: remove attributes
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param it     `<object>/<pattern>`
+ */
 void do_wipe(dbref player, dbref cause, int key, char *it)
 {
 	dbref thing, aowner;
@@ -680,11 +762,15 @@ void do_wipe(dbref player, dbref cause, int key, char *it)
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * do_setvattr: Set a user-named (or possibly a predefined) attribute.
+/**
+ * @brief Set a user-named (or possibly a predefined) attribute
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param arg1   `&<attribute> <object>`
+ * @param arg2   Text
  */
-
 void do_setvattr(dbref player, dbref cause, int key, char *arg1, char *arg2)
 {
 	char *s;

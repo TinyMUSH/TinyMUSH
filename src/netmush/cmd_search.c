@@ -1,10 +1,11 @@
 /**
  * @file cmd_search.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Search of the database: @search, @mark and search()
+ * @brief Search of the database: \@search, \@mark and search()
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -21,7 +22,13 @@
 #include <ctype.h>
 #include <string.h>
 
-/* Helper to batch notifications: flush accumulated lines in outbuf */
+/**
+ * @brief Helper to batch notifications: flush accumulated lines in outbuf
+ *
+ * @param player Who does it
+ * @param outbuf Buffer
+ * @param bp     Where to write next in it
+ */
 static void flush_lines(dbref player, char *outbuf, char **bp)
 {
 	if (*bp > outbuf)
@@ -32,7 +39,16 @@ static void flush_lines(dbref player, char *outbuf, char **bp)
 	}
 }
 
-/* Add a complete line to outbuf. If there is no room for it, send what is there first. */
+/**
+ * @brief Add a complete line to outbuf
+ *
+ * If there is no room for it, send what is there first.
+ *
+ * @param player Who does it
+ * @param outbuf Buffer
+ * @param bp     Where to write next in it
+ * @param line   Line
+ */
 static void add_line(dbref player, char *outbuf, char **bp, char *line)
 {
 	if (strlen(line) >= (size_t)(LBUF_SIZE - 1 - (*bp - outbuf)))
@@ -159,7 +175,13 @@ static void _search_split(char **arg, char **pname, char **searchtype)
 	}
 }
 
-/** @brief Find the owner of the objects to search. */
+/**
+ * @brief Find the owner of the objects to search.
+ *
+ * @param player Who does it
+ * @param pname  Name, or nothing for the player
+ * @param parm   Search
+ */
 static bool _search_owner(dbref player, char *pname, SEARCH *parm)
 {
 	if (!*pname)
@@ -195,7 +217,13 @@ static bool _search_owner(dbref player, char *pname, SEARCH *parm)
 	return true;
 }
 
-/** @brief Search a type of object: `type=<name>`. */
+/**
+ * @brief Search a type of object: `type=<name>`.
+ *
+ * @param player Who does it
+ * @param name   Type
+ * @param parm   Search
+ */
 static bool _search_type(dbref player, char *name, SEARCH *parm)
 {
 	if (!*name)
@@ -217,7 +245,13 @@ static bool _search_type(dbref player, char *name, SEARCH *parm)
 	return false;
 }
 
-/** @brief Get the text of a u-function, `<object>/<attribute>`. */
+/**
+ * @brief Get the text of a u-function, `<object>/<attribute>`.
+ *
+ * @param player Who does it
+ * @param name   `<object>/<attribute>`
+ * @param parm   Search
+ */
 static bool _search_ufunction(dbref player, char *name, SEARCH *parm)
 {
 	dbref thing, aowner;
@@ -351,7 +385,7 @@ static bool _search_allowed(dbref player, SEARCH *parm)
 }
 
 /**
- * @brief Read the argument of @search, @mark and search().
+ * @brief Read the argument of \@search, \@mark and search().
  *
  * @param player    DBref of the player
  * @param searchfor `[<player>] [<class>=<restriction>[,<low>[,<high>]]]`. It is changed, and
@@ -397,6 +431,13 @@ int search_setup(dbref player, char *searchfor, SEARCH *parm)
 	return 1;
 }
 
+/**
+ * @brief Make the list of the objects that a search asks for
+ *
+ * @param player Who searches
+ * @param cause  Object that started everything
+ * @param parm   Search
+ */
 void search_perform(dbref player, dbref cause, SEARCH *parm)
 {
 	FLAG thing1flags, thing2flags, thing3flags;
@@ -579,6 +620,12 @@ void search_perform(dbref player, dbref cause, SEARCH *parm)
 	mushstate.func_invk_ctr = save_invk_ctr;
 }
 
+/**
+ * @brief Mark the objects that were found, or remove their mark
+ *
+ * @param player Who searches
+ * @param key    SRCH_MARK or SRCH_UNMARK
+ */
 static void search_mark(dbref player, int key)
 {
 	dbref thing;
@@ -618,6 +665,14 @@ static void search_mark(dbref player, int key)
 	return;
 }
 
+/**
+ * @brief The commands \@search, \@mark and \@unmark
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    SRCH_*
+ * @param arg    Search
+ */
 void do_search(dbref player, dbref cause, int key, char *arg)
 {
 	int flag, destitute;
@@ -883,10 +938,7 @@ void do_search(dbref player, dbref cause, int key, char *arg)
 	olist_pop();
 }
 
-/*
- * Regular @find command
- */
-
+/** @brief Regular \@find command */
 void do_find(dbref player, dbref cause, int key, char *name)
 {
 	dbref i, low_bound, high_bound;
@@ -913,7 +965,7 @@ void do_find(dbref player, dbref cause, int key, char *name)
 	notify(player, "***End of List***");
 }
 
-/** @brief @whereis: tell where a player is, and tell the player who asked */
+/** @brief \@whereis: tell where a player is, and tell the player who asked */
 void do_whereis(dbref player, dbref cause, int key, char *name)
 {
 	const dbref target = *name ? lookup_player(player, name, 1) : NOTHING;

@@ -2,9 +2,10 @@
  * @file functions_iter_apply.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Higher-order iteration functions (fold, filter, map, mix, step)
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -471,7 +472,7 @@ void fun_mix(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 /**
  * @brief A little like a fusion of iter() and mix(), it takes elements of
  *        a list X at a time and passes them into a single function as %0, %1,
- *        etc. step(<attribute>,<list>,<step size>,<delim>,<outdelim>)
+ *        etc. step(\<attribute>,\<list>,\<step size>,\<delim>,\<outdelim>)
  *
  * @param buff Output buffer
  * @param bufc Output buffer tracker

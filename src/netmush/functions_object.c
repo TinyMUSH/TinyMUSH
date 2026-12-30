@@ -2,9 +2,10 @@
  * @file functions_object.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Object-focused built-ins: basic navigation, names, and proximity
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -583,20 +584,6 @@ void handle_pronoun(char *buff, char **bufc, dbref player, dbref caller, dbref c
 }
 
 /**
- * @brief Handle locks
- *
- * @param buff Output buffer
- * @param bufc Output buffer tracker
- * @param player DBref of player
- * @param caller Not used
- * @param cause Not used
- * @param fargs Function's arguments
- * @param nfargs Not used
- * @param cargs Not used
- * @param ncargs Not used
- */
-
-/**
  * @brief Return an object's home
  *
  * @param buff Output buffer
@@ -785,7 +772,7 @@ void fun_hastype(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 }
 
 /**
- * @brief namegrab(<dbrefs>, <name>[, <delim>]): the object of a list that has this name. namegraball(): all of them
+ * @brief namegrab(\<dbrefs>, \<name>[, \<delim>]): the object of a list that has this name. namegraball(): all of them
  *
  * As in PennMUSH: a dbref first, then a whole name, then the start of a word of the name.
  */

@@ -1,10 +1,11 @@
 /**
  * @file cmd_redirect.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief The command @redirect
+ * @brief The command \@redirect
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -20,10 +21,15 @@
 
 #include <stdbool.h>
 
-/* ---------------------------------------------------------------------------
- * do_redirect: Redirect PUPPET, TRACE, VERBOSE output to another player.
+/**
+ * @brief Redirect PUPPET, TRACE, VERBOSE output to another player
+ *
+ * @param player    Who does it
+ * @param cause     Object that started everything
+ * @param key       Switches
+ * @param from_name Object
+ * @param to_name   Player who gets it, or nothing to stop
  */
-
 void do_redirect(dbref player, dbref cause, int key, char *from_name, char *to_name)
 {
 	dbref from_ref, to_ref;

@@ -2,9 +2,10 @@
  * @file core_strings.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Core string utilities: safe buffer operations, munging, and helper routines
+ * @ingroup core
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -24,7 +25,14 @@
 
 static const ColorState color_none = {0};
 
-/** @brief Text of the POSIX strerror_r(), which fills the buffer and returns 0 */
+/**
+ * @brief Text of the POSIX strerror_r(), which fills the buffer and returns 0
+ *
+ * @param result What strerror_r() returned
+ * @param errnum Error
+ * @param buffer Buffer
+ * @param size   Its size
+ */
 static inline const char *posix_error_text(int result, int errnum, char *buffer, size_t size)
 {
 	if (result != 0)
@@ -35,7 +43,14 @@ static inline const char *posix_error_text(int result, int errnum, char *buffer,
 	return buffer;
 }
 
-/** @brief Text of the GNU strerror_r(), which returns it and may not use the buffer */
+/**
+ * @brief Text of the GNU strerror_r(), which returns it and may not use the buffer
+ *
+ * @param result What strerror_r() returned
+ * @param errnum Error
+ * @param buffer Buffer
+ * @param size   Its size
+ */
 static inline const char *gnu_error_text(const char *result, int errnum, char *buffer, size_t size)
 {
 	return result ? result : posix_error_text(-1, errnum, buffer, size);
@@ -848,10 +863,7 @@ const char *skip_whitespace(const char *pBuf)
 	return pBuf;
 }
 
-/* ---------------------------------------------------------------------------
- * is_integer, is_number: see if string contains just a number.
- */
-
+/** @brief Is this text a whole number? Spaces around it are accepted */
 bool is_integer(char *str)
 {
 	str = (char *) skip_whitespace(str);
@@ -889,6 +901,11 @@ bool is_integer(char *str)
 	return *str ? false : true;
 }
 
+/**
+ * @brief Is this text a number? Spaces around it are accepted
+ *
+ * @return 1 or 0
+ */
 int is_number(char *str)
 {
 	int got_one;

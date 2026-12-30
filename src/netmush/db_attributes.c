@@ -3,9 +3,10 @@
  * @file db_attributes.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Attributes in the database: storing, reading, and inheriting them
+ * @ingroup db
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms of the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -222,6 +223,7 @@ static void atr_decode(char *iattr, char *oattr, dbref thing, dbref *owner, int 
     }
 }
 
+/** @brief Tell the modules that an attribute changes */
 static void notify_module_attr_put(UDB_DATA key)
 {
     for (MODULE *mp = mushstate.modules_list; mp != NULL; mp = mp->next)
@@ -233,6 +235,7 @@ static void notify_module_attr_put(UDB_DATA key)
     }
 }
 
+/** @brief Tell the modules that an attribute is deleted */
 static void notify_module_attr_del(UDB_DATA key)
 {
     for (MODULE *mp = mushstate.modules_list; mp != NULL; mp = mp->next)
@@ -255,6 +258,11 @@ static void write_change(void)
     }
 }
 
+/**
+ * @brief Delete an attribute
+ *
+ * @param okey Object and attribute
+ */
 static void db_attribute_delete(UDB_ANAME *okey)
 {
     UDB_DATA key = {okey, sizeof(UDB_ANAME)};
@@ -273,6 +281,12 @@ static void db_attribute_delete(UDB_ANAME *okey)
     db_unlock();
 }
 
+/**
+ * @brief Write an attribute
+ *
+ * @param okey  Object and attribute
+ * @param value Text, which is freed
+ */
 static void db_attribute_store(UDB_ANAME *okey, char *value)
 {
     UDB_DATA key = {okey, sizeof(UDB_ANAME)};
@@ -294,6 +308,12 @@ static void db_attribute_store(UDB_ANAME *okey, char *value)
     XFREE(value);
 }
 
+/**
+ * @brief Read an attribute
+ *
+ * @param okey Object and attribute
+ * @return Text, to free with XFREE(), or NULL
+ */
 static char *db_attribute_fetch(UDB_ANAME *okey)
 {
     return pipe_get_attrib(okey->attrnum, okey->object);

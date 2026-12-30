@@ -2,9 +2,10 @@
  * @file sql_pgsql.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief PostgreSQL, for netmush-pgsql. What a query can do depends on the rights of the account
+ * @ingroup slaves
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -32,24 +33,41 @@ typedef struct
 
 const char *const engine_settings[] = {VALUE_SQL_DATABASE, VALUE_SQL_HOST, VALUE_SQL_PORT, VALUE_SQL_USERNAME, VALUE_SQL_PASSWORD, NULL};
 
+/** @brief Can this library be used by two threads? */
 bool engine_start(void)
 {
 	return PQisthreadsafe();
 }
 
-/** @brief The server says something that nobody asked */
+/**
+ * @brief The server says something that nobody asked
+ *
+ * @param data    Not used
+ * @param message Text
+ */
 static void ignore_notice(void *data __attribute__((unused)), const char *message __attribute__((unused)))
 {
 }
 
-/** @brief Copy an error, without its line end */
+/**
+ * @brief Copy an error, without its line end
+ *
+ * @param error Buffer for an error
+ * @param text  Text
+ */
 static void copy_error(char *error, const char *text)
 {
 	snprintf(error, ERROR_SIZE, "%s", (text && *text) ? text : "The SQL server does not answer.");
 	error[strcspn(error, "\r\n")] = '\0';
 }
 
-/** @brief Wait for the server. Returns false if nothing came in this time */
+/**
+ * @brief Wait for the server. Returns false if nothing came in this time
+ *
+ * @param link         Connection
+ * @param writes       Also wait until we can write
+ * @param milliseconds Longest time
+ */
 static bool wait_server(PGconn *link, bool writes, int milliseconds)
 {
 	struct pollfd server = {.fd = PQsocket(link), .events = (short)(POLLIN | (writes ? POLLOUT : 0))};
@@ -57,7 +75,13 @@ static bool wait_server(PGconn *link, bool writes, int milliseconds)
 	return server.fd >= 0 && poll(&server, 1, milliseconds) > 0;
 }
 
-/** @brief Change a parameter of the connection. An older server can refuse it: the queries work without it */
+/**
+ * @brief Change a parameter of the connection. An older server can refuse it: the queries work without it
+ *
+ * @param lane  Thread, with its connection
+ * @param c     Connection
+ * @param query Query
+ */
 static void set_parameter(LANE *lane, CONNECTION *c, const char *query)
 {
 	PGresult *result = NULL;
@@ -197,7 +221,13 @@ static PGresult *next_result(LANE *lane, CONNECTION *c, bool *canceled)
 	return PQgetResult(c->link);
 }
 
-/** @brief Add the rows of a result. Those that are too many are read and forgotten: to cancel the query would undo its changes */
+/**
+ * @brief Add the rows of a result. Those that are too many are read and forgotten: to cancel the query would undo its changes
+ *
+ * @param lane   Thread, with its connection
+ * @param result Answer of the server
+ * @param full   Becomes true if there are too many rows
+ */
 static void add_rows(LANE *lane, const PGresult *result, bool *full)
 {
 	for (int row = 0; row < PQntuples(result) && !*full; row++)
@@ -211,7 +241,12 @@ static void add_rows(LANE *lane, const PGresult *result, bool *full)
 	}
 }
 
-/** @brief Tell if a query changed something for the next ones of this connection: a parameter, a transaction, a lock */
+/**
+ * @brief Tell if a query changed something for the next ones of this connection: a parameter, a transaction, a lock
+ *
+ * @param link Connection
+ * @param tag  What the server says that it did
+ */
 static bool has_changed(PGconn *link, const char *tag)
 {
 	static const char *const tags[] = {"SET", "RESET", "DISCARD", "LISTEN", "PREPARE", "DECLARE", "LOAD", "DO", "CALL"};
@@ -228,16 +263,7 @@ static bool has_changed(PGconn *link, const char *tag)
 	return !encoding || strcmp(encoding, "UTF8") || !strings || strcmp(strings, "on");
 }
 
-/**
- * @brief Do a query, and give its rows to the lane
- *
- * @param lane    Lane
- * @param data    Connection
- * @param query   Text of one query
- * @param touched Receives the number of rows that it changed
- * @param error   Receives the error
- * @return bool false if it failed
- */
+/** @brief Do a query, and give its rows to the lane. Returns false if it failed */
 bool engine_query(LANE *lane, void *data, const char *query, long *touched, char *error)
 {
 	CONNECTION *c = data;
@@ -327,6 +353,7 @@ bool engine_is_lost(void *connection)
 	return c->lost || PQstatus(c->link) != CONNECTION_OK;
 }
 
+/** @brief Close a connection to the database */
 void engine_close(void *connection)
 {
 	CONNECTION *c = connection;
@@ -335,7 +362,7 @@ void engine_close(void *connection)
 	free(c);
 }
 
-/** @brief @backup does not have the databases of a server: their own tools do it */
+/** @brief \@backup does not have the databases of a server: their own tools do it */
 bool engine_copy(const char *database __attribute__((unused)), const char *copy __attribute__((unused)))
 {
 	return false;

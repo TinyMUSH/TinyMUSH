@@ -1,10 +1,11 @@
 /**
  * @file cmd_mark.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Mark bits of the objects: @mark_all, @apply_marked and @floaters
+ * @brief Mark bits of the objects: \@mark_all, \@apply_marked and \@floaters
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -18,6 +19,7 @@
 #include "externs.h"
 #include "prototypes.h"
 
+/** @brief Tell a player that the marks cannot be used, because the server uses them */
 void er_mark_disabled(dbref player)
 {
 	notify(player, "The mark commands are not allowed while DB cleaning is enabled.");
@@ -29,7 +31,7 @@ void er_mark_disabled(dbref player)
  * do_floaters: Report floating rooms.
  */
 
-/* Iterative marking to avoid deep recursion on complex exit graphs */
+/** @brief Iterative marking to avoid deep recursion on complex exit graphs */
 static void mark_place(dbref start)
 {
 	if (!Good_obj(start))
@@ -72,6 +74,14 @@ static void mark_place(dbref start)
 	XFREE(stack);
 }
 
+/**
+ * @brief The command \@floaters: rooms that nothing leads to
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    FLOATERS_*
+ * @param name   Player
+ */
 void do_floaters(dbref player, dbref cause, int key, char *name)
 {
 	dbref owner, i, total;
@@ -160,11 +170,7 @@ void do_floaters(dbref player, dbref cause, int key, char *name)
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%d floating %s found.", total, (total == 1) ? "room" : "rooms");
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * do_markall: set or clear the mark bits of all objects in the db.
- */
-
+/** @brief Set or clear the mark bits of all objects in the db */
 void do_markall(dbref player, dbref cause, int key)
 {
 	int i;
@@ -196,11 +202,7 @@ void do_markall(dbref player, dbref cause, int key)
 	}
 }
 
-/*
- * ---------------------------------------------------------------------------
- * * do_apply_marked: Perform a command for each marked obj in the db.
- */
-
+/** @brief Perform a command for each marked obj in the db */
 void do_apply_marked(dbref player, dbref cause, int key, char *command, char *cargs[], int ncargs)
 {
 	char *buff;

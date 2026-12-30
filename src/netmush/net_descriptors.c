@@ -2,9 +2,10 @@
  * @file net_descriptors.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Descriptors of the players, and the commands that they send
+ * @ingroup net
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -25,10 +26,12 @@
 #include <ctype.h>
 #include <string.h>
 
-/* ---------------------------------------------------------------------------
- * timeval_sub: return difference between two times as a timeval
+/**
+ * @brief Return difference between two times as a timeval
+ *
+ * @param now  Later time
+ * @param then Earlier time
  */
-
 struct timeval timeval_sub(struct timeval now, struct timeval then)
 {
 	now.tv_sec -= then.tv_sec;
@@ -43,19 +46,23 @@ struct timeval timeval_sub(struct timeval now, struct timeval then)
 	return now;
 }
 
-/* ---------------------------------------------------------------------------
- * msec_diff: return difference between two times in milliseconds
+/**
+ * @brief Return difference between two times in milliseconds
+ *
+ * @param now  Later time
+ * @param then Earlier time
  */
-
 int msec_diff(struct timeval now, struct timeval then)
 {
 	return ((now.tv_sec - then.tv_sec) * 1000 + (now.tv_usec - then.tv_usec) / 1000);
 }
 
-/* ---------------------------------------------------------------------------
- * msec_add: add milliseconds to a timeval
+/**
+ * @brief Add milliseconds to a timeval
+ *
+ * @param t Time
+ * @param x Milliseconds
  */
-
 struct timeval msec_add(struct timeval t, int x)
 {
 	t.tv_sec += x / 1000;
@@ -70,10 +77,12 @@ struct timeval msec_add(struct timeval t, int x)
 	return t;
 }
 
-/* ---------------------------------------------------------------------------
- * update_quotas: Update timeslice quotas
+/**
+ * @brief Update timeslice quotas
+ *
+ * @param last    Time of the last call
+ * @param current Time now
  */
-
 struct timeval update_quotas(struct timeval last, struct timeval current)
 {
 	int nslices;
@@ -96,10 +105,7 @@ struct timeval update_quotas(struct timeval last, struct timeval current)
 	return msec_add(last, nslices * mushconf.timeslice);
 }
 
-/* ---------------------------------------------------------------------------
- * clearstrings: clear out prefix and suffix strings
- */
-
+/** @brief Clear out prefix and suffix strings */
 void clearstrings(DESC *d)
 {
 	if (!d)
@@ -120,10 +126,7 @@ void clearstrings(DESC *d)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * desc_addhash: Add a net descriptor to its player hash list.
- */
-
+/** @brief Add a net descriptor to its player hash list */
 void desc_addhash(DESC *d)
 {
 	dbref player;
@@ -143,10 +146,7 @@ void desc_addhash(DESC *d)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * desc_delhash: Remove a net descriptor from its player hash list.
- */
-
+/** @brief Remove a net descriptor from its player hash list */
 void desc_delhash(DESC *d)
 {
 	DESC *hdesc, *last;
@@ -212,6 +212,12 @@ void save_command(DESC *d, const char *text)
 	d->input_tail = command;
 }
 
+/**
+ * @brief Keep the text of OUTPUTPREFIX or OUTPUTSUFFIX, or forget it if there is none
+ *
+ * @param userstring Text to change, NULL if there is none
+ * @param command    What the player typed after the command
+ */
 static void set_userstring(char **userstring, const char *command)
 {
 	while (*command && isascii(*command) && isspace(*command))
@@ -238,10 +244,7 @@ static void set_userstring(char **userstring, const char *command)
 	}
 }
 
-/* ---------------------------------------------------------------------------
- * desc_reload: Reload parts of net descriptor that are based on db info.
- */
-
+/** @brief Reload parts of net descriptor that are based on db info */
 void desc_reload(dbref player)
 {
 	DESC *d;
@@ -268,6 +271,7 @@ void desc_reload(dbref player)
 	}
 }
 
+/** @brief Disconnect who is idle for too long, and who does not log in */
 void check_idle(void)
 {
 	DESC *d, *dnext;
@@ -304,6 +308,7 @@ void check_idle(void)
 	}
 }
 
+/** @brief Make the table of the commands of the login screen: WHO, QUIT */
 void init_logout_cmdtab(void)
 {
 	NAMETAB *cp;
@@ -323,6 +328,13 @@ void init_logout_cmdtab(void)
 /** @brief Connection whose command runs now. A command can close it: only compare it with those that are open */
 static DESC *typing = NULL;
 
+/**
+ * @brief Run a command of the login screen that needs nothing else
+ *
+ * @param d   Connection
+ * @param key CMD_*
+ * @param arg Text after the command
+ */
 static void logged_out_internal(DESC *d, int key, char *arg)
 {
 	switch (key)
@@ -409,7 +421,7 @@ static void logged_out_internal(DESC *d, int key, char *arg)
 /**
  * @brief Tell if a descriptor is still open.
  *
- * Running a command can close any connection (QUIT, @boot...), which frees its
+ * Running a command can close any connection (QUIT, \@boot...), which frees its
  * descriptor. Call this before using a descriptor again after a command.
  *
  * @param d Descriptor to look for, only its address is used
@@ -428,6 +440,13 @@ bool desc_is_active(const DESC *d)
 	return false;
 }
 
+/**
+ * @brief Run a line typed on a connection: a command of the login screen, a login, or a command of the game
+ *
+ * @param d       Connection
+ * @param command Line
+ * @param first   Not used
+ */
 void do_command(DESC *d, char *command, int first)
 {
 	dbref player = d->player;
@@ -602,6 +621,16 @@ void do_command(DESC *d, char *command, int first)
 	mushstate.debug_cmd = cmdsave;
 }
 
+/**
+ * @brief Commands of the login screen typed by a connected player, such as WHO
+ *
+ * It acts on the connection used last, except PUEBLOCLIENT, for all those of the player.
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    CMD_*
+ * @param arg    Text after the command
+ */
 void logged_out(dbref player, dbref cause, int key, char *arg)
 {
 	DESC *d, *dlast;
@@ -660,6 +689,7 @@ static CBLK *full_command(CBLK *command)
 	return block;
 }
 
+/** @brief Run the lines that the players typed, one for each connection at each turn, while their quota allows it */
 void process_commands(void)
 {
 	int nprocessed;
@@ -755,10 +785,7 @@ void process_commands(void)
 	mushstate.debug_cmd = cmdsave;
 }
 
-/* ---------------------------------------------------------------------------
- * get_programmer: Get the dbref of the controlling programmer, if any.
- */
-
+/** @brief Get the dbref of the controlling programmer, if any */
 dbref get_programmer(dbref target)
 {
 	DESC *d, *dnext;
@@ -774,12 +801,11 @@ dbref get_programmer(dbref target)
 	return NOTHING;
 }
 
-/* ---------------------------------------------------------------------------
- * find_connected_name: Resolve a playername from the list of connected
- * players using prefix matching.  We only return a match if the prefix
- * was unique.
+/**
+ * @brief Resolve a playername from the list of connected players using prefix matching
+ *
+ * We only return a match if the prefix was unique.
  */
-
 dbref find_connected_name(dbref player, char *name)
 {
 	DESC *d, *dnext;
@@ -809,13 +835,12 @@ dbref find_connected_name(dbref player, char *name)
 	return found;
 }
 
-/* ---------------------------------------------------------------------------
- * find_connected_ambiguous: Resolve a playername from the list of connected
- * players using prefix matching.  If the prefix is non-unique, we return
- * the AMBIGUOUS token; if it does not exist, we return the NOTHING token.
- * was unique.
+/**
+ * @brief Resolve a playername from the list of connected players using prefix matching
+ *
+ * If the prefix is non-unique, we return the AMBIGUOUS token; if it does not exist, we return the NOTHING token. was
+ * unique.
  */
-
 dbref find_connected_ambiguous(dbref player, char *name)
 {
 	DESC *d, *dnext;

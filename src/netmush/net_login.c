@@ -2,9 +2,10 @@
  * @file net_login.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Login screen, and announcements of connections and disconnections
+ * @ingroup net
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -24,6 +25,11 @@
 #include <string.h>
 #include <arpa/inet.h>
 
+/**
+ * @brief Show the login screen that suits the protocol of the client
+ *
+ * @param d Connection
+ */
 void welcome_user(DESC *d)
 {
 	const int protocol = d->handler->login_page;
@@ -40,6 +46,14 @@ void welcome_user(DESC *d)
 	login_page_dump(d, page);
 }
 
+/**
+ * @brief Cut a line of the login screen into words
+ *
+ * @param msg     Line
+ * @param command First word
+ * @param user    Second word, or a name between quotes
+ * @param pass    The rest
+ */
 void parse_connect(const char *msg, char *command, char *user, char *pass)
 {
 	char *p;
@@ -130,9 +144,15 @@ void parse_connect(const char *msg, char *command, char *user, char *pass)
 }
 
 /**
- * @brief Read a line of the login screen, as parse_connect(). After "cn <name>", the line is the password
+ * @brief Read a line of the login screen, as parse_connect(). After "cn \<name>", the line is the password
  *
- * After "create <name>", it is one only if the same was typed before: until then, the command is empty.
+ * After "create \<name>", it is one only if the same was typed before: until then, the command is empty.
+ *
+ * @param d       Connection
+ * @param msg     Line
+ * @param command Gets the first word
+ * @param user    Gets the name
+ * @param pass    Gets the password
  */
 void read_login(DESC *d, const char *msg, char *command, char *user, char *pass)
 {
@@ -160,7 +180,7 @@ void read_login(DESC *d, const char *msg, char *command, char *user, char *pass)
 }
 
 /**
- * @brief Start a login whose password comes in the next line, with "cn <name>" or "cnd <name>"
+ * @brief Start a login whose password comes in the next line, with "cn \<name>" or "cnd \<name>"
  *
  * @param d   Connection
  * @param msg Line typed. A name can have spaces, with or without quotes
@@ -202,7 +222,7 @@ static bool ask_password(DESC *d, const char *msg)
 	return true;
 }
 
-/** @brief Tell if a line of the login screen is "cn <name>" or "cnd <name>" */
+/** @brief Tell if a line of the login screen is "cn \<name>" or "cnd \<name>" */
 static bool is_hidden_login(const char *msg)
 {
 	size_t length = 0;
@@ -217,7 +237,7 @@ static bool is_hidden_login(const char *msg)
 }
 
 /**
- * @brief Start the creation of a character whose password comes in the next two lines, with "create <name>"
+ * @brief Start the creation of a character whose password comes in the next two lines, with "create \<name>"
  *
  * @param d   Connection
  * @param msg Line typed
@@ -294,7 +314,15 @@ static bool new_password_again(DESC *d, const char *msg)
 	return !same;
 }
 
-/** @brief Run an attribute of a player, and the same of the master room, of the zone and of their objects, with the player as enactor */
+/**
+ * @brief Run an attribute of a player, and the same of the master room, of the zone and of their objects, with the player as enactor
+ *
+ * @param player Who does it
+ * @param loc    Place of the player
+ * @param attr   Attribute
+ * @param argv   Arguments
+ * @param argn   Number of arguments
+ */
 static void run_global_attr(dbref player, dbref loc, int attr, char *argv[], int argn)
 {
 	dbref aowner, obj, zone;
@@ -391,6 +419,16 @@ static void run_global_attr(dbref player, dbref loc, int attr, char *argv[], int
 	}
 }
 
+/**
+ * @brief Run the ACONNECT or the ADISCONNECT of a player, of the master room and of the zones
+ *
+ * @param d      Connection
+ * @param player Player
+ * @param loc    Place of the player
+ * @param reason Why they disconnect, or how they connect
+ * @param num    Number of connections of the player
+ * @param attr   A_ACONNECT or A_ADISCONNECT
+ */
 static void announce_connattr(DESC *d, dbref player, dbref loc, const char *reason, int num, int attr)
 {
 	int argn;
@@ -441,7 +479,12 @@ static void announce_connattr(DESC *d, dbref player, dbref loc, const char *reas
 	}
 }
 
-/** @brief Give the data of a client to the softcode: \@aclientdata */
+/**
+ * @brief Give the data of a client to the softcode: \@aclientdata
+ *
+ * @param d    Connection
+ * @param data Data
+ */
 static void run_client_data(DESC *d, const char *data)
 {
 	size_t size = strcspn(data, " ");
@@ -458,6 +501,8 @@ static void run_client_data(DESC *d, const char *data)
  * What is not valid is ignored. The clients tell what they can do as soon as they are connected: keep it until
  * the login. After it, each one counts as a command in the quota of the connection.
  *
+ * @param d    Connection
+ * @param data Data
  * @return false if they are not valid, or too many
  */
 bool read_client_data(DESC *d, const char *data)
@@ -512,6 +557,13 @@ bool read_client_data(DESC *d, const char *data)
 	return used;
 }
 
+/**
+ * @brief Tell everybody that a player connects, and do what goes with it
+ *
+ * @param player Player
+ * @param d      Connection
+ * @param reason How they connect
+ */
 static void announce_connect(dbref player, DESC *d, const char *reason)
 {
 	dbref loc = NOTHING, aowner = NOTHING, temp = NOTHING;
@@ -691,6 +743,13 @@ static void announce_connect(dbref player, DESC *d, const char *reason)
 	mushstate.curr_enactor = temp;
 }
 
+/**
+ * @brief Tell everybody that a player disconnects, and do what goes with it
+ *
+ * @param player Player
+ * @param d      Connection
+ * @param reason Why they disconnect
+ */
 void announce_disconnect(dbref player, DESC *d, const char *reason)
 {
 	dbref loc, temp;
@@ -786,6 +845,13 @@ void announce_disconnect(dbref player, DESC *d, const char *reason)
 	desc_delhash(d);
 }
 
+/**
+ * @brief Close all the connections of a player
+ *
+ * @param player  Player
+ * @param message Text to send them before, or NULL
+ * @return Number of connections closed
+ */
 int boot_off(dbref player, char *message)
 {
 	DESC *d = NULL, *dnext = NULL;
@@ -810,6 +876,14 @@ int boot_off(dbref player, char *message)
 	return count;
 }
 
+/**
+ * @brief Close the connection that has this number
+ *
+ * @param port    Number of the connection, as in WHO for the wizards
+ * @param no_god  Do not close one of #1
+ * @param message Text to send before, or NULL
+ * @return Number of connections closed
+ */
 int boot_by_port(int port, int no_god, char *message)
 {
 	DESC *d, *dnext;
@@ -833,6 +907,21 @@ int boot_by_port(int port, int no_god, char *message)
 	return count;
 }
 
+/**
+ * @brief Refuse a login: write it in the log, tell the client, and close the connection
+ *
+ * @param logcode           First code of the line of the log
+ * @param logtype           What was refused
+ * @param logreason         Why
+ * @param d                 Connection
+ * @param disconnect_reason R_*
+ * @param player            Player, or NOTHING
+ * @param filecache         FC_* text to show
+ * @param motd_msg          Message of \@motd to show, or NULL
+ * @param command           Buffer to free
+ * @param user              Buffer to free
+ * @param password          Buffer to free
+ */
 static void failconn(const char *logcode, const char *logtype, const char *logreason, DESC *d, int disconnect_reason, dbref player, int filecache, char *motd_msg, char *command, char *user, char *password)
 {
 	char *name;
@@ -866,7 +955,12 @@ static void failconn(const char *logcode, const char *logtype, const char *logre
 static const char *connect_fail = "Either that player does not exist, or has a different password.\r\n";
 static const char *create_fail = "Either there is already a player with that name, or that name is illegal.\r\n";
 
-/** @brief Answer a connection program that waits for a login */
+/**
+ * @brief Answer a connection program that waits for a login
+ *
+ * @param d        Connection
+ * @param accepted The player is connected
+ */
 static void answer_login(DESC *d, bool accepted)
 {
 	if (d->login_asked && !(d->flags & DS_CLOSED))
@@ -876,6 +970,13 @@ static void answer_login(DESC *d, bool accepted)
 	}
 }
 
+/**
+ * @brief Run a line of the login screen: connect, create, or a line that is not known
+ *
+ * @param d   Connection
+ * @param msg Line
+ * @return false if the connection was closed
+ */
 int check_connect(DESC *d, char *msg)
 {
 	char *command, *user, *password, *buff, *cmdsave, *name;

@@ -2,9 +2,10 @@
  * @file messages.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Values on the control connection: the same code for the game and for its slaves
+ * @ingroup slaves
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -16,7 +17,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-/** @brief Erase a secret. The compiler cannot skip it, and macOS has no explicit_bzero() */
+/**
+ * @brief Erase a secret. The compiler cannot skip it, and macOS has no explicit_bzero()
+ *
+ * @param secret Secret
+ * @param size   Its size
+ */
 void erase_secret(void *secret, size_t size)
 {
 	volatile unsigned char *byte = secret;

@@ -2,9 +2,10 @@
  * @file core_log.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Logging subsystem: event reporting, file rotation, and audit helpers
+ * @ingroup core
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -347,7 +348,7 @@ char *log_command_text(const char *command)
  *
  * Only the first word is kept: the command may be misspelled, or the name forgotten.
  *
- * @param text Text, such as connect <name> <password>
+ * @param text Text, such as connect \<name> \<password>
  * @return Text, to be freed by the caller
  */
 char *log_login_text(const char *text)
@@ -649,8 +650,8 @@ static void end_log(void)
  * 2. Converts errno to string with safe_strerror(), which is thread-safe
  * 3. Validates failing_object parameter (replaces NULL with "(null)")
  * 4. Formats the log message based on presence of extra context:
- *    - With extra: "(<extra>) <failing_object>: <error_string>"
- *    - Without extra: "<failing_object>: <error_string>"
+ *    - With extra: "(\<extra>) \<failing_object>: \<error_string>"
+ *    - Without extra: "\<failing_object>: \<error_string>"
  * 5. Logs with LOG_ALWAYS priority through _log_write()
  *
  * Typical usage pattern (via macro):
@@ -955,7 +956,7 @@ void _log_write(const char *file, int line, int key, const char *primary, const 
  *
  * @warning This is a low-level function intended for internal use by the logging system.
  *          For normal application logging, use log_write() or _log_write() instead.
- * @warning Does not add newlines automatically; caller must include '\n' in format if needed.
+ * @warning Does not add newlines automatically; caller must include '\\n' in format if needed.
  * @warning Does not call start_log() or end_log(); if used outside of those functions,
  *          it may write to an uninitialized or closed log file.
  * @warning The key parameter is a simple boolean selector, NOT a LOG_* bitfield constant.
@@ -1025,13 +1026,13 @@ void log_write_raw(int key, const char *format, ...)
  *    - Allocates a new buffer for the stripped result
  * 3. Frees the intermediate unparsed string with XFREE()
  * 4. Validates the result:
- *    - If ansi_strip_ansi() failed (returned NULL), returns "<error>"
+ *    - If ansi_strip_ansi() failed (returned NULL), returns "\<error>"
  *    - Otherwise returns the sanitized name string
  *
  * Output format examples:
  * - With LOGOPT_FLAGS: "Wizard(#1PW)" - includes name, dbref, type, flags, owner
  * - Without LOGOPT_FLAGS: "#1" - just the database reference number
- * - On error: "<error>" - fallback for allocation/stripping failures
+ * - On error: "\<error>" - fallback for allocation/stripping failures
  *
  * Typical usage pattern:
  * @code
@@ -1046,7 +1047,7 @@ void log_write_raw(int key, const char *format, ...)
  *               Invalid dbrefs are handled by unparse_object functions.
  *
  * @return char* Newly allocated string containing the formatted object name.
- *               NEVER returns NULL - returns "<error>" on failure.
+ *               NEVER returns NULL - returns "\<error>" on failure.
  *               The caller MUST free this buffer using XFREE() after use.
  *
  * @note The returned string is always allocated on the heap and must be freed by the caller.
@@ -1294,7 +1295,7 @@ static void archive_main_log(void)
 /**
  * @brief Perform log file rotation by archiving current logs and creating fresh ones.
  *
- * This is a command handler function that implements the @logrotate administrative
+ * This is a command handler function that implements the \@logrotate administrative
  * command. It archives all active log files by copying them to timestamped backup
  * files and then reopening fresh log files for continued logging. This allows
  * administrators to prevent log files from growing indefinitely while preserving
@@ -1314,14 +1315,14 @@ static void archive_main_log(void)
  *    - Skips if mainlog_fp == stderr (can't rotate stderr)
  *    - Logs the rotation event with player name and rotation number
  *    - Closes mainlog_fp file handle
- *    - Copies current log file to "<logfile>.<timestamp>" backup
+ *    - Copies current log file to "\<logfile>.\<timestamp>" backup
  *    - Reinitializes main log via logfile_init()
  * 4. Facility log files rotation (if any exist in logfds_table):
  *    - Iterates through all configured facility log files
  *    - For each valid file:
  *      * Resets log_fp if it points to this file (avoids dangling pointer)
  *      * Closes the file handle
- *      * Copies to "<filename>.<timestamp>" backup
+ *      * Copies to "\<filename>.\<timestamp>" backup
  *      * Reopens file in append mode
  *      * Sets unbuffered mode with setbuf(NULL)
  *      * Reports errors to stderr if reopen fails
@@ -1336,8 +1337,8 @@ static void archive_main_log(void)
  * - Continues with partial rotation even if individual steps fail
  *
  * Backup naming:
- * - Main log: "<mushconf.log_file>.<timestamp>"
- * - Facility logs: "<lp->filename>.<timestamp>"
+ * - Main log: "\<mushconf.log_file>.\<timestamp>"
+ * - Facility logs: "\<lp->filename>.\<timestamp>"
  * - Timestamp format: YYMMDD.HHMMSS (from mktimestamp())
  *
  * Typical usage:
@@ -1348,7 +1349,7 @@ static void archive_main_log(void)
  * // Creates backups: netmush.log.260114.123456, commands.log.260114.123456, etc.
  * @endcode
  *
- * @param player The dbref of the player/wizard executing the @logrotate command.
+ * @param player The dbref of the player/wizard executing the \@logrotate command.
  *               Used for: logging the rotation event, sending notification messages,
  *               and access control (caller should verify wizard permissions).
  * @param cause The dbref of the object that caused this command to execute.
@@ -1439,13 +1440,13 @@ void do_logrotate(dbref player, dbref cause, int key)
  *      * Resets log_fp if it points to this file (avoids dangling pointer)
  *      * Closes the file handle
  *      * Sets fileptr to NULL to mark as closed
- *      * Copies to "<filename>.<timestamp>" archive
+ *      * Copies to "\<filename>.\<timestamp>" archive
  *      * Frees allocated archive filename string
  * 5. Main log file archiving:
  *    - Skips if mainlog_fp == stderr (can't archive stderr)
  *    - Closes mainlog_fp file handle
  *    - Sets mainlog_fp to NULL to mark as closed
- *    - Copies to "<mushconf.log_file>.<timestamp>" archive
+ *    - Copies to "\<mushconf.log_file>.\<timestamp>" archive
  *    - Frees allocated archive filename string
  * 6. Frees timestamp string
  *
@@ -1458,8 +1459,8 @@ void do_logrotate(dbref player, dbref cause, int key)
  * - Handles timestamp failure by closing without archiving (graceful degradation)
  *
  * Archive naming:
- * - Main log: "<mushconf.log_file>.<timestamp>"
- * - Facility logs: "<lp->filename>.<timestamp>"
+ * - Main log: "\<mushconf.log_file>.\<timestamp>"
+ * - Facility logs: "\<lp->filename>.\<timestamp>"
  * - Timestamp format: YYMMDD.HHMMSS (from mktimestamp())
  *
  * Typical usage:

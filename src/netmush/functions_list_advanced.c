@@ -2,9 +2,10 @@
  * @file functions_list_advanced.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Advanced list operations
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -53,8 +54,10 @@ static inline void copy_delim(Delim *dest, const Delim *src)
  * @brief a combination of extract() and match(), sortof. We grab the
  * single element that we match.
  *
+ * @code
  * grab(Test:1 Ack:2 Foof:3,*:2)    => Ack:2
- * grab(Test-1+Ack-2+Foof-3,*o*,+)  => Ack:2
+ * grab(Test-1+Ack-2+Foof-3,*o*,+)  => Foof-3
+ * @endcode
  *
  * fun_graball: Ditto, but like matchall() rather than match(). We grab all the
  * elements that match, and we can take an output delimiter.
@@ -224,7 +227,7 @@ void fun_shuffle(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  * corresponding word from &lt;new words&gt;. This is basically a mass-edit. This
  * is an EXACT, not a case-insensitive or wildcarded, match.
  *
- * ledit(<list of words>,<old words>,<new words>[,<delim>[,<output delim>]])
+ * ledit(\<list of words>,\<old words>,\<new words>[,\<delim>[,\<output delim>]])
  *
  * @param buff Output buffer
  * @param bufc Output buffer tracker
@@ -410,7 +413,7 @@ void fun_itemize(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 /**
  * @brief Weighted random choice from a list.
  *
- * choose(<list of items>,<list of weights>,<input delim>)
+ * choose(\<list of items>,\<list of weights>,\<input delim>)
  *
  * @param buff Output buffer
  * @param bufc Output buffer tracker

@@ -2,9 +2,10 @@
  * @file core_hashtable.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Hash table implementation used by runtime caches and lookup tables
+ * @ingroup core
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -23,10 +24,7 @@
 #include <string.h>
 #include <limits.h>
 
-/* ---------------------------------------------------------------------------
- * hashval: Compute hash value of a string for a hash table.
- */
-
+/** @brief Compute hash value of a string for a hash table */
 static int hashval(char *str, int hashmask)
 {
     unsigned int hash = 2166136261u; /* FNV-1a offset basis */
@@ -51,10 +49,7 @@ static int hashval(char *str, int hashmask)
     return (hash & hashmask);
 }
 
-/* ----------------------------------------------------------------------
- * get_hashmask: Get hash mask for mask-style hashing.
- */
-
+/** @brief Get hash mask for mask-style hashing */
 static int get_hashmask(int *size)
 {
     unsigned int tsize;
@@ -86,10 +81,13 @@ static int get_hashmask(int *size)
     return (int)tsize - 1;
 }
 
-/* ---------------------------------------------------------------------------
- * hashinit: Initialize a new hash table.
+/**
+ * @brief Initialize a new hash table
+ *
+ * @param htab  Table
+ * @param size  Number of places
+ * @param flags HT_STR, HT_NUM, HT_KEYREF
  */
-
 void hashinit(HASHTAB *htab, int size, int flags)
 {
     /* Guard against NULL hash table pointer */
@@ -139,10 +137,7 @@ void hashinit(HASHTAB *htab, int size, int flags)
     htab->last_hval = 0;
 }
 
-/* ---------------------------------------------------------------------------
- * hashreset: Reset hash table stats.
- */
-
+/** @brief Reset hash table stats */
 void hashreset(HASHTAB *htab)
 {
     if (htab == NULL)
@@ -161,11 +156,11 @@ void hashreset(HASHTAB *htab)
     htab->last_hval = 0;
 }
 
-/* ---------------------------------------------------------------------------
- * get_hash_value: Compute bucket index for a key in a hash table.
+/**
+ * @brief Compute bucket index for a key in a hash table
+ *
  * Handles both string and numeric key types.
  */
-
 static inline int get_hash_value(HASHKEY key, HASHTAB *htab)
 {
     /* This should never happen if callers are correct, but be defensive */
@@ -186,6 +181,14 @@ static inline int get_hash_value(HASHKEY key, HASHTAB *htab)
     }
 }
 
+/**
+ * @brief Are two keys the same?
+ *
+ * @param a     Key
+ * @param b     Key
+ * @param htype HT_STR for texts, or else numbers
+ * @return 1 or 0
+ */
 static inline int key_matches(HASHKEY a, HASHKEY b, int htype)
 {
     if (htype == HT_STR)
@@ -203,10 +206,13 @@ static inline int key_matches(HASHKEY a, HASHKEY b, int htype)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * update_hash_stats: Safely update hash statistics with overflow protection.
+/**
+ * @brief Safely update hash statistics with overflow protection
+ *
+ * @param htab      Table
+ * @param numchecks Number of entries looked at
+ * @param is_hit    Something was found
  */
-
 static inline void update_hash_stats(HASHTAB *htab, int numchecks, int is_hit)
 {
     if (is_hit)
@@ -235,10 +241,7 @@ static inline void update_hash_stats(HASHTAB *htab, int numchecks, int is_hit)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * increment_scans: Safely increment scan counter with overflow protection.
- */
-
+/** @brief Safely increment scan counter with overflow protection */
 static inline void increment_scans(HASHTAB *htab)
 {
     if (htab->scans < INT_MAX)
@@ -253,11 +256,11 @@ static inline void increment_scans(HASHTAB *htab)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * hashfind_generic: Look up an entry in a hash table and return a pointer
- * to its hash data. Works for both string and numeric hash tables.
+/**
+ * @brief Look up an entry in a hash table and return a pointer to its hash data
+ *
+ * Works for both string and numeric hash tables.
  */
-
 int *hashfind_generic(HASHKEY key, HASHTAB *htab)
 {
     int hval, numchecks;
@@ -305,11 +308,11 @@ int *hashfind_generic(HASHKEY key, HASHTAB *htab)
     return NULL;
 }
 
-/* ---------------------------------------------------------------------------
- * hashfindflags_generic: Look up an entry in a hash table and return
- * its flags. Works for both string and numeric hash tables.
+/**
+ * @brief Look up an entry in a hash table and return its flags
+ *
+ * Works for both string and numeric hash tables.
  */
-
 int hashfindflags_generic(HASHKEY key, HASHTAB *htab)
 {
     int hval, numchecks;
@@ -357,11 +360,16 @@ int hashfindflags_generic(HASHKEY key, HASHTAB *htab)
     return 0;
 }
 
-/* ---------------------------------------------------------------------------
- * hashadd_generic: Add a new entry to a hash table. Works for both string
- * and numeric hashtables.
+/**
+ * @brief Add a new entry to a hash table
+ *
+ * Works for both string and numeric hashtables.
+ *
+ * @param key      Key
+ * @param hashdata Value
+ * @param htab     Table
+ * @param flags    HASH_*
  */
-
 CF_Result hashadd_generic(HASHKEY key, int *hashdata, HASHTAB *htab, int flags)
 {
     int hval;
@@ -445,11 +453,11 @@ CF_Result hashadd_generic(HASHKEY key, int *hashdata, HASHTAB *htab, int flags)
     return CF_Success;
 }
 
-/* ---------------------------------------------------------------------------
- * hashdelete_generic: Remove an entry from a hash table. Works for both
- * string and numeric hashtables.
+/**
+ * @brief Remove an entry from a hash table
+ *
+ * Works for both string and numeric hashtables.
  */
-
 void hashdelete_generic(HASHKEY key, HASHTAB *htab)
 {
     int hval;
@@ -522,6 +530,12 @@ void hashdelete_generic(HASHKEY key, HASHTAB *htab)
     }
 }
 
+/**
+ * @brief Remove all the entries that have this value
+ *
+ * @param old  Value
+ * @param htab Table
+ */
 void hashdelall(int *old, HASHTAB *htab)
 {
     int hval;
@@ -585,10 +599,12 @@ void hashdelall(int *old, HASHTAB *htab)
     htab->last_hval = 0;
 }
 
-/* ---------------------------------------------------------------------------
- * hashflush: free all the entries in a hashtable.
+/**
+ * @brief Free all the entries in a hashtable
+ *
+ * @param htab Table
+ * @param size New number of places, or 0 to keep it
  */
-
 void hashflush(HASHTAB *htab, int size)
 {
     HASHENT *hent, *thent;
@@ -659,11 +675,15 @@ void hashflush(HASHTAB *htab, int size)
     htab->last_hval = 0;
 }
 
-/* ---------------------------------------------------------------------------
- * hashrepl_generic: replace the data part of a hash entry. Works for both
- * string and numeric hashtables.
+/**
+ * @brief Replace the data part of a hash entry
+ *
+ * Works for both string and numeric hashtables.
+ *
+ * @param key      Key
+ * @param hashdata New value
+ * @param htab     Table
  */
-
 int hashrepl_generic(HASHKEY key, int *hashdata, HASHTAB *htab)
 {
     HASHENT *hptr;
@@ -705,6 +725,13 @@ int hashrepl_generic(HASHKEY key, int *hashdata, HASHTAB *htab)
     return 0;
 }
 
+/**
+ * @brief Replace a value in all the entries that have it
+ *
+ * @param old  Value
+ * @param new  New value
+ * @param htab Table
+ */
 void hashreplall(int *old, int *new, HASHTAB *htab)
 {
     int hval;
@@ -726,8 +753,7 @@ void hashreplall(int *old, int *new, HASHTAB *htab)
         }
 }
 
-/* Returns the data for the first hash entry in 'htab'. */
-
+/** @brief Returns the data for the first hash entry in 'htab' */
 int *hash_firstentry(HASHTAB *htab)
 {
     int hval;
@@ -753,6 +779,12 @@ int *hash_firstentry(HASHTAB *htab)
     return NULL;
 }
 
+/**
+ * @brief Next value, after hash_firstentry()
+ *
+ * @param htab Table
+ * @return The value, or NULL at the end
+ */
 int *hash_nextentry(HASHTAB *htab)
 {
     int hval;
@@ -807,8 +839,7 @@ int *hash_nextentry(HASHTAB *htab)
     return NULL;
 }
 
-/* Returns the key for the first hash entry in 'htab'. */
-
+/** @brief Returns the key for the first hash entry in 'htab' */
 HASHKEY hash_firstkey_generic(HASHTAB *htab)
 {
     int hval;
@@ -846,6 +877,12 @@ HASHKEY hash_firstkey_generic(HASHTAB *htab)
     return null_key;
 }
 
+/**
+ * @brief Next key, after hash_firstkey_generic()
+ *
+ * @param htab Table
+ * @return The key: NULL, or -1 for numbers, at the end
+ */
 HASHKEY hash_nextkey_generic(HASHTAB *htab)
 {
     int hval;
@@ -916,11 +953,13 @@ HASHKEY hash_nextkey_generic(HASHTAB *htab)
     return null_key;
 }
 
-/* ---------------------------------------------------------------------------
- * hashresize: Resize a hash table, to adjust the number of slots to be
- * a power of 2 appropriate to the number of entries in it.
+/**
+ * @brief Resize a hash table, to adjust the number of slots to be a power of 2 appropriate to the number of entries in
+ * it
+ *
+ * @param htab     Table
+ * @param min_size Smallest number of places
  */
-
 void hashresize(HASHTAB *htab, int min_size)
 {
     int size, i, hval;
@@ -1045,10 +1084,13 @@ void hashresize(HASHTAB *htab, int min_size)
      */
 }
 
-/* ---------------------------------------------------------------------------
- * search_nametab: Search a name table for a match and return the flag value.
+/**
+ * @brief Search a name table for a match and return the flag value
+ *
+ * @param player   Who does it
+ * @param ntab     Table of names
+ * @param flagname Name, or its start
  */
-
 int search_nametab(dbref player, NAMETAB *ntab, char *flagname)
 {
     NAMETAB *nt;
@@ -1076,10 +1118,13 @@ int search_nametab(dbref player, NAMETAB *ntab, char *flagname)
     return -1;
 }
 
-/* ---------------------------------------------------------------------------
- * find_nametab_ent: Search a name table for a match and return a pointer to it.
+/**
+ * @brief Search a name table for a match and return a pointer to it
+ *
+ * @param player   Who does it
+ * @param ntab     Table of names
+ * @param flagname Name, or its start
  */
-
 NAMETAB *find_nametab_ent(dbref player, NAMETAB *ntab, char *flagname)
 {
     NAMETAB *nt;
@@ -1103,11 +1148,13 @@ NAMETAB *find_nametab_ent(dbref player, NAMETAB *ntab, char *flagname)
     return NULL;
 }
 
-/* ---------------------------------------------------------------------------
- * find_nametab_ent_flag: Search a name table for a match by flag value
- * and return a pointer to it.
+/**
+ * @brief Search a name table for a match by flag value and return a pointer to it
+ *
+ * @param player Who does it
+ * @param ntab   Table of names
+ * @param flag   Value
  */
-
 NAMETAB *find_nametab_ent_flag(dbref player, NAMETAB *ntab, int flag)
 {
     NAMETAB *nt;
@@ -1131,10 +1178,14 @@ NAMETAB *find_nametab_ent_flag(dbref player, NAMETAB *ntab, int flag)
     return NULL;
 }
 
-/* ---------------------------------------------------------------------------
- * display_nametab: Print out the names of the entries in a name table.
+/**
+ * @brief Print out the names of the entries in a name table
+ *
+ * @param player       Who does it
+ * @param ntab         Table of names
+ * @param list_if_none Show the title even without a name
+ * @param format       Title, as printf()
  */
-
 void display_nametab(dbref player, NAMETAB *ntab, bool list_if_none, const char *format, ...)
 {
     char *prefix, *buf, *bp, *cp;
@@ -1200,10 +1251,18 @@ display_done:
     XFREE(prefix);
 }
 
-/* ---------------------------------------------------------------------------
- * interp_nametab: Print values for flags defined in name table.
+/**
+ * @brief Print values for flags defined in name table
+ *
+ * @param player     Who does it
+ * @param ntab       Table of names
+ * @param flagword   Bits
+ * @param prefix     Title of the names
+ * @param state      Title of the values
+ * @param true_text  Text for a bit that is set
+ * @param false_text Text for the others
+ * @param show_sep   Show a line at the end
  */
-
 void interp_nametab(dbref player, NAMETAB *ntab, int flagword, char *prefix, char *state, char *true_text, char *false_text, bool show_sep)
 {
     NAMETAB *nt = ntab;
@@ -1233,10 +1292,15 @@ void interp_nametab(dbref player, NAMETAB *ntab, int flagword, char *prefix, cha
     }
 }
 
-/* ---------------------------------------------------------------------------
- * listset_nametab: Print values for flags defined in name table.
+/**
+ * @brief Print values for flags defined in name table
+ *
+ * @param player       Who does it
+ * @param ntab         Table of names
+ * @param flagword     Bits
+ * @param list_if_none Show the title even without a name
+ * @param format       Title, as printf()
  */
-
 void listset_nametab(dbref player, NAMETAB *ntab, int flagword, bool list_if_none, char *format, ...)
 {
     char *prefix, *buf, *bp, *cp;
@@ -1304,10 +1368,7 @@ listset_done:
     XFREE(prefix);
 }
 
-/* ---------------------------------------------------------------------------
- * cf_ntab_access: Change the access on a nametab entry.
- */
-
+/** @brief Change the access on a nametab entry */
 int cf_ntab_access(int *vp, char *str, long extra, dbref player, char *cmd)
 {
     NAMETAB *np;

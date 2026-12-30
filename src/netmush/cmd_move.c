@@ -2,9 +2,10 @@
  * @file cmd_move.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Movement commands, teleportation, and location transition handling
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -20,11 +21,15 @@
 
 #include <stdbool.h>
 
-/* ---------------------------------------------------------------------------
- * process_leave_loc: Generate messages and actions resulting from leaving
- * a place.
+/**
+ * @brief Generate messages and actions resulting from leaving a place
+ *
+ * @param thing   Object that moves
+ * @param dest    Destination
+ * @param cause   Object that started everything
+ * @param canhear It hears, so the others see it leave
+ * @param hush    HUSH_*: which messages not to send
  */
-
 static void process_leave_loc(dbref thing, dbref dest, dbref cause, int canhear, int hush)
 {
     dbref loc;
@@ -100,11 +105,15 @@ static void process_leave_loc(dbref thing, dbref dest, dbref cause, int canhear,
     }
 }
 
-/* ---------------------------------------------------------------------------
- * process_enter_loc: Generate messages and actions resulting from entering
- * a place.
+/**
+ * @brief Generate messages and actions resulting from entering a place
+ *
+ * @param thing   Object that moves
+ * @param src     Where it comes from
+ * @param cause   Object that started everything
+ * @param canhear It hears, so the others see it come
+ * @param hush    HUSH_*: which messages not to send
  */
-
 static void process_enter_loc(dbref thing, dbref src, dbref cause, int canhear, int hush)
 {
     dbref loc;
@@ -159,11 +168,11 @@ static void process_enter_loc(dbref thing, dbref src, dbref cause, int canhear, 
     }
 }
 
-/* ---------------------------------------------------------------------------
- * move_object: Physically move an object from one place to another.
+/**
+ * @brief Physically move an object from one place to another
+ *
  * Does not generate any messages or actions.
  */
-
 void move_object(dbref thing, dbref dest)
 {
     dbref src;
@@ -229,8 +238,7 @@ void move_object(dbref thing, dbref dest)
  * process_sacrifice_dropto: Check for and process droptos.
  */
 
-/* send_dropto: Send an object through the dropto of a room */
-
+/** @brief Send an object through the dropto of a room */
 static void send_dropto(dbref thing, dbref player)
 {
     dbref dest, loc;
@@ -254,10 +262,7 @@ static void send_dropto(dbref thing, dbref player)
     divest_object(thing);
 }
 
-/* process_sticky_dropto: Call when an object leaves the room to see if
- * we should empty the room
- */
-
+/** @brief Call when an object leaves the room to see if we should empty the room */
 static void process_sticky_dropto(dbref loc, dbref player)
 {
     dbref dropto, thing, next;
@@ -320,8 +325,7 @@ static void process_sticky_dropto(dbref loc, dbref player)
     }
 }
 
-/* process_dropped_dropto: Check what to do when someone drops an object. */
-
+/** @brief Check what to do when someone drops an object */
 static void process_dropped_dropto(dbref thing, dbref player)
 {
     dbref loc, dropto;
@@ -355,11 +359,14 @@ static void process_dropped_dropto(dbref thing, dbref player)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * move_via_generic: Generic move routine, generates standard messages and
- * actions.
+/**
+ * @brief Generic move routine, generates standard messages and actions
+ *
+ * @param thing Object that moves
+ * @param dest  Destination
+ * @param cause Object that started everything
+ * @param hush  HUSH_*: which messages not to send
  */
-
 void move_via_generic(dbref thing, dbref dest, dbref cause, int hush)
 {
     dbref src;
@@ -383,10 +390,15 @@ void move_via_generic(dbref thing, dbref dest, dbref cause, int hush)
     process_enter_loc(thing, src, cause, canhear, hush);
 }
 
-/* ---------------------------------------------------------------------------
- * move_via_exit: Exit move routine, generic + exit messages + dropto check.
+/**
+ * @brief Exit move routine, generic + exit messages + dropto check
+ *
+ * @param thing Object that moves
+ * @param dest  Destination
+ * @param cause Object that started everything
+ * @param exit  Exit
+ * @param hush  HUSH_*: which messages not to send
  */
-
 static void move_via_exit(dbref thing, dbref dest, dbref cause, dbref exit, int hush)
 {
     dbref src;
@@ -434,11 +446,14 @@ static void move_via_exit(dbref thing, dbref dest, dbref cause, dbref exit, int 
     }
 }
 
-/* ---------------------------------------------------------------------------
- * move_via_teleport: Teleport move routine, generic + teleport messages +
- * divestiture + dropto check.
+/**
+ * @brief Teleport move routine, generic + teleport messages + divestiture + dropto check
+ *
+ * @param thing Object that moves
+ * @param dest  Destination
+ * @param cause Object that started everything
+ * @param hush  HUSH_*: which messages not to send
  */
-
 int move_via_teleport(dbref thing, dbref dest, dbref cause, int hush)
 {
     dbref src, curr;
@@ -519,10 +534,7 @@ int move_via_teleport(dbref thing, dbref dest, dbref cause, int hush)
     return 1;
 }
 
-/* ---------------------------------------------------------------------------
- * find_var_dest: Find a variable exit destination (DESTINATION attr).
- */
-
+/** @brief Find a variable exit destination (DESTINATION attr) */
 static dbref find_var_dest(dbref player, dbref exit)
 {
     char *buf, *ebuf, *ep, *str;
@@ -562,10 +574,15 @@ static dbref find_var_dest(dbref player, dbref exit)
     return dest_room;
 }
 
-/* ---------------------------------------------------------------------------
- * move_exit: Try to move a player through an exit.
+/**
+ * @brief Try to move a player through an exit
+ *
+ * @param player  Object that moves
+ * @param exit    Exit
+ * @param divest  Lose the keys when it goes to a room, as it does everywhere else
+ * @param failmsg Message if it cannot
+ * @param hush    HUSH_*: which messages not to send
  */
-
 void move_exit(dbref player, dbref exit, int divest, const char *failmsg, int hush)
 {
     dbref loc;
@@ -650,10 +667,7 @@ void move_exit(dbref player, dbref exit, int divest, const char *failmsg, int hu
     }
 }
 
-/* ---------------------------------------------------------------------------
- * do_move: Move from one place to another via exits or 'home'.
- */
-
+/** @brief Move from one place to another via exits or 'home' */
 void do_move(dbref player, dbref cause, int key, char *direction)
 {
     dbref exit, loc;
@@ -752,10 +766,7 @@ void do_move(dbref player, dbref cause, int key, char *direction)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * do_get: Get an object.
- */
-
+/** @brief Get an object */
 void do_get(dbref player, dbref cause, int key, char *what)
 {
     dbref thing, playerloc, thingloc;
@@ -905,10 +916,7 @@ void do_get(dbref player, dbref cause, int key, char *what)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * do_drop: Drop an object.
- */
-
+/** @brief Drop an object */
 void do_drop(dbref player, dbref cause, int key, char *name)
 {
     dbref loc, exitloc, thing;
@@ -1021,10 +1029,13 @@ void do_drop(dbref player, dbref cause, int key, char *name)
     }
 }
 
-/* ---------------------------------------------------------------------------
- * do_enter, do_leave: The enter and leave commands.
+/**
+ * @brief Make a player enter an object, if its lock allows it
+ *
+ * @param player Who enters
+ * @param thing  Object
+ * @param quiet  HUSH_ENTER for no message to the others, or 0
  */
-
 void do_enter_internal(dbref player, dbref thing, int quiet)
 {
     dbref loc;
@@ -1060,6 +1071,14 @@ void do_enter_internal(dbref player, dbref thing, int quiet)
     }
 }
 
+/**
+ * @brief The command `enter`
+ *
+ * @param player Who enters
+ * @param cause  Object that started everything
+ * @param key    MOVE_QUIET or 0
+ * @param what   Name of the object
+ */
 void do_enter(dbref player, dbref cause, int key, char *what)
 {
     dbref thing;
@@ -1098,6 +1117,13 @@ void do_enter(dbref player, dbref cause, int key, char *what)
     return;
 }
 
+/**
+ * @brief The command `leave`
+ *
+ * @param player Who leaves
+ * @param cause  Object that started everything
+ * @param key    MOVE_QUIET or 0
+ */
 void do_leave(dbref player, dbref cause, int key)
 {
     dbref loc;

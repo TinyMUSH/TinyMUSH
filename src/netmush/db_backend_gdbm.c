@@ -2,9 +2,10 @@
  * @file db_backend_gdbm.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief GDBM database backend implementation and recovery tools
+ * @ingroup db
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -38,13 +39,19 @@
 static char *gdbm_dbfile = DEFAULT_DBMCHUNKFILE;
 static int gdbm_db_initted = 0;
 static GDBM_FILE gdbm_dbp = (GDBM_FILE)0;
-static char *gdbm_replaced = NULL; /* File that the open one replaces at the next commit, or NULL */
+static char *gdbm_replaced = NULL;
 
+/** @brief Write a fatal error of GDBM in the log */
 static void mushgdbm_error_handler(const char *msg)
 {
     log_write(LOG_ALWAYS, "DB", "ERROR", "GDBM error: %s", msg);
 }
 
+/**
+ * @brief Choose if each write waits for the disk
+ *
+ * @param flag 1 to wait, 0 not to
+ */
 static void gdbm_setsync(int flag)
 {
     if (gdbm_setopt(gdbm_dbp, GDBM_SYNCMODE, &flag, sizeof(int)) == -1)
@@ -57,6 +64,11 @@ static void gdbm_setsync(int flag)
     }
 }
 
+/**
+ * @brief Make the file smaller, by writing it again
+ *
+ * @return 0 if it worked
+ */
 static int gdbm_optimize(void)
 {
     int rc;
@@ -92,6 +104,11 @@ static void gdbm_explain_damage(const char *path)
     }
 }
 
+/**
+ * @brief Open the database, or create it
+ *
+ * @return 0 if it worked
+ */
 static int gdbm_init(void)
 {
     char *tmpfile;
@@ -164,6 +181,12 @@ static int gdbm_init(void)
     return (0);
 }
 
+/**
+ * @brief Choose the file, before gdbm_init()
+ *
+ * @param fil File
+ * @return 0 if it worked, 1 if the database is already open
+ */
 static int gdbm_setfile(char *fil)
 {
     char *xp;
@@ -183,6 +206,11 @@ static int gdbm_setfile(char *fil)
     return (0);
 }
 
+/**
+ * @brief Write what is left, and close the database
+ *
+ * @return false if something could not be written
+ */
 static bool mushgdbm_close(void)
 {
     log_write(LOG_ALWAYS, "DB", "INFO", "GDBM: closing %s", gdbm_dbfile);
@@ -202,7 +230,11 @@ static bool mushgdbm_close(void)
     return true;
 }
 
-/* Go on in a new file. The old one stays until the commit: nothing is lost if the new content cannot be loaded. */
+/**
+ * @brief Go on in a new file
+ *
+ * The old one stays until the commit: nothing is lost if the new content cannot be loaded.
+ */
 static int gdbm_clear(void)
 {
     if (!gdbm_db_initted || gdbm_replaced || !mushgdbm_close())
@@ -214,6 +246,11 @@ static int gdbm_clear(void)
     return gdbm_init();
 }
 
+/**
+ * @brief Put in place the file started by gdbm_clear(), if there is one
+ *
+ * @return 0 if it worked
+ */
 static int gdbm_commit(void)
 {
     char *newname = NULL;
@@ -241,6 +278,13 @@ static int gdbm_commit(void)
     return rc;
 }
 
+/**
+ * @brief Read a record
+ *
+ * @param gamekey Key
+ * @param type    DBTYPE_*: each type has its own keys
+ * @return The record, to free with XFREE(), or a NULL pointer
+ */
 static UDB_DATA gdbm_get(UDB_DATA gamekey, unsigned int type)
 {
     UDB_DATA gamedata;
@@ -278,6 +322,14 @@ static UDB_DATA gdbm_get(UDB_DATA gamekey, unsigned int type)
     return gamedata;
 }
 
+/**
+ * @brief Write a record
+ *
+ * @param gamekey  Key
+ * @param gamedata Record
+ * @param type     DBTYPE_*
+ * @return 0 if it worked
+ */
 static int gdbm_put(UDB_DATA gamekey, UDB_DATA gamedata, unsigned int type)
 {
     datum dat;
@@ -317,6 +369,13 @@ static int gdbm_put(UDB_DATA gamekey, UDB_DATA gamedata, unsigned int type)
     return (0);
 }
 
+/**
+ * @brief Delete a record
+ *
+ * @param gamekey Key
+ * @param type    DBTYPE_*
+ * @return 0 if it worked
+ */
 static int gdbm_del(UDB_DATA gamekey, unsigned int type)
 {
     datum dat;
@@ -379,6 +438,7 @@ db_backend_t gdbm_backend = {
 
 #ifdef USE_GDBM
 
+/** @brief Show the options of the program `recover` */
 void usage_dbrecover(void)
 {
     fprintf(stderr, "  -i, --input               dbm file to recover, it is not changed\n");
@@ -412,6 +472,7 @@ typedef struct
 							* file. */
 } bucket_element;
 
+/** @brief Write a fatal error of GDBM for the program `recover` */
 static void gdbm_panic(const char *mesg)
 {
 	fprintf(stderr, "GDBM panic: %s\n", mesg);
@@ -454,6 +515,9 @@ static _Noreturn void recover_failed(const char *reason)
 
 /**
  * @brief Report a record that gdbm_recover() cannot read
+ *
+ * @param data Not used
+ * @param fmt  As printf()
  */
 static void recover_warning(void *data __attribute__((unused)), const char *fmt, ...)
 {
@@ -468,6 +532,9 @@ static void recover_warning(void *data __attribute__((unused)), const char *fmt,
 
 /**
  * @brief Copy a file. Exits if it cannot.
+ *
+ * @param infile  File
+ * @param outfile Its copy
  */
 static void recover_copy(const char *infile, const char *outfile)
 {

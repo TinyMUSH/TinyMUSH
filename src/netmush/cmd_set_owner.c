@@ -2,9 +2,10 @@
  * @file cmd_set_owner.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Owners and zones of objects: \@chown, \@chzone
+ * @ingroup cmd
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -20,6 +21,15 @@
 
 #include <string.h>
 
+/**
+ * @brief The command \@chzone
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    Not used
+ * @param name   Object
+ * @param newobj Zone, or `none`
+ */
 void do_chzone(dbref player, dbref cause, int key, const char *name, const char *newobj)
 {
 	dbref thing;
@@ -143,10 +153,15 @@ void do_chzone(dbref player, dbref cause, int key, const char *name, const char 
 	s_Modified(thing);
 }
 
-/* ---------------------------------------------------------------------------
- * do_chown: Change ownership of an object or attribute.
+/**
+ * @brief Change ownership of an object or attribute
+ *
+ * @param player Who does it
+ * @param cause  Object that started everything
+ * @param key    Switches
+ * @param name   Object, or `<object>/<attribute>`
+ * @param newown New owner
  */
-
 void do_chown(dbref player, dbref cause, int key, char *name, char *newown)
 {
 	dbref thing, owner, aowner;
@@ -395,6 +410,15 @@ void do_chown(dbref player, dbref cause, int key, char *name, char *newown)
 	}
 }
 
+/**
+ * @brief Give all the objects of a player to another one
+ *
+ * @param from_player   Old owner
+ * @param to_player     New owner
+ * @param acting_player Who does it
+ * @param key           CHOWN_*
+ * @return Number of objects
+ */
 int chown_all(dbref from_player, dbref to_player, dbref acting_player, int key)
 {
 	register int i, count = 0, q_t = 0, q_p = 0, q_r = 0, q_e = 0;
@@ -503,6 +527,15 @@ int chown_all(dbref from_player, dbref to_player, dbref acting_player, int key)
 	return count;
 }
 
+/**
+ * @brief The command \@chownall
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    CHOWN_*
+ * @param from   Old owner
+ * @param to     New owner
+ */
 void do_chownall(dbref player, dbref cause, int key, char *from, char *to)
 {
 	int count;

@@ -2,9 +2,10 @@
  * @file externs.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Shared extern declarations and globals used across the game engine
+ * @ingroup headers
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -28,8 +29,8 @@ extern int sock;
 extern int maxd;
 extern int ndescriptors;
 
-extern CONFDATA mushconf;
-extern STATEDATA mushstate;
+extern CONFDATA mushconf; /*!< Configuration of the game */
+extern STATEDATA mushstate; /*!< State of the server */
 
 /**
  * @brief Name Tables

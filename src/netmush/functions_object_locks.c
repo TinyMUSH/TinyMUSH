@@ -2,9 +2,10 @@
  * @file functions_object_locks.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Object-focused built-ins: locks, and what a player can see, find or change
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -22,6 +23,7 @@
 #include <ctype.h>
 #include <string.h>
 
+/** @brief lock(\<object>[/\<lock>]): text of a lock */
 void fun_lock(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	dbref it = NOTHING, aowner = NOTHING;
@@ -184,7 +186,7 @@ void fun_elockstr(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 }
 
 /**
- * @brief testlock(<key>, <object>): would this object pass a lock with this key?
+ * @brief testlock(\<key>, \<object>): would this object pass a lock with this key?
  *
  * The lock is on the object that calls: no need to have another one, unlike elockstr().
  */
@@ -221,7 +223,7 @@ void fun_testlock(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	boolexp_free(key);
 }
 
-/** @brief lockfilter(<key>, <dbrefs>[, <delim>]): the objects of a list that would pass a lock with this key */
+/** @brief lockfilter(\<key>, \<dbrefs>[, \<delim>]): the objects of a list that would pass a lock with this key */
 void fun_lockfilter(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	Delim isep;
@@ -460,7 +462,16 @@ static bool has_bad_object(const BOOLEXP *b)
 	return b != TRUE_BOOLEXP && b->thing < 0;
 }
 
-/** @brief Read a key, and write it again in another form */
+/**
+ * @brief Read a key, and write it again in another form
+ *
+ * @param buff     Buffer of the result
+ * @param bufc     Where to write next in it
+ * @param player   Who does it
+ * @param key      Switches
+ * @param internal Write it with numbers, not with names
+ * @param unparse  Lock
+ */
 static void convert_key(char *buff, char **bufc, dbref player, const char *key, bool internal, char *(*unparse)(dbref, BOOLEXP *))
 {
 	if (!*key)
@@ -484,13 +495,13 @@ static void convert_key(char *buff, char **bufc, dbref player, const char *key, 
 	XFREE(text);
 }
 
-/** @brief lockencode(<key>): check a key as @lock does, and write it with dbrefs */
+/** @brief lockencode(\<key>): check a key as \@lock does, and write it with dbrefs */
 void fun_lockencode(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	convert_key(buff, bufc, player, fargs[0], false, unparse_boolexp_quiet);
 }
 
-/** @brief lockdecode(<encoded key>): write a key as lock() does, with the names of the players */
+/** @brief lockdecode(\<encoded key>): write a key as lock() does, with the names of the players */
 void fun_lockdecode(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	convert_key(buff, bufc, player, fargs[0], true, unparse_boolexp_function);

@@ -2,6 +2,7 @@
  * @file net_login_limit.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Limit the wrong passwords of each address
+ * @ingroup net
  * @version 4.0
  *
  * retry_limit closes a connection, but nothing stops a program that connects again. Here, each address can have
@@ -13,7 +14,7 @@
  *
  * The idea and the names of the settings come from TinyMUX, by Brazilofmux.
  *
- * @copyright Copyright (C) 1989-2026 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -50,6 +51,7 @@ static double clock_seconds(void)
 	return (double)now.tv_sec + (double)now.tv_nsec / 1e9;
 }
 
+/** @brief Is there a limit for the wrong passwords in this game? */
 static bool is_limited(void)
 {
 	return mushconf.login_fail_limit > 0 && mushconf.login_fail_period > 0;

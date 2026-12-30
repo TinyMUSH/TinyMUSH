@@ -1,5 +1,6 @@
 /**
  * @file functions_json.c
+ * @ingroup functions
  * @brief JSON for the softcode: json(), json_query(), json_mod(), isjson(), and the texts of GMCP
  *
  * A JSON text is only checked and read in place, never stored in another form: the server only carries it.
@@ -29,7 +30,7 @@ static const char *skip_spaces(const char *text)
 	return text + strspn(text, " \t\r\n");
 }
 
-/** @brief Read the 4 digits of \u, or return -1 */
+/** @brief Read the 4 digits of \\u, or return -1 */
 static int read_code(const char *text)
 {
 	int code = 0;
@@ -120,7 +121,12 @@ static const char *skip_number(const char *text)
 	return text;
 }
 
-/** @brief Find the end of a value, or return NULL if it is not valid. There is no space before it */
+/**
+ * @brief Find the end of a value, or return NULL if it is not valid. There is no space before it
+ *
+ * @param text  Text
+ * @param depth How many values it is inside of
+ */
 static const char *skip_value(const char *text, int depth)
 {
 	static const char *const words[] = {"true", "false", "null"};
@@ -201,7 +207,14 @@ bool json_is_valid(const char *text)
 	return end && !*skip_spaces(end);
 }
 
-/** @brief Give the next key and value of an object, or the next value of an array. Start with the text of the container. Returns false at the end */
+/**
+ * @brief Give the next key and value of an object, or the next value of an array. Start with the text of the container. Returns false at the end
+ *
+ * @param at    Where we are
+ * @param key   Gets the key
+ * @param value Gets the value
+ * @param end   Gets the end of the value
+ */
 static bool next_item(const char **at, const char **key, const char **value, const char **end)
 {
 	const char *text = *at;
@@ -365,7 +378,7 @@ static void quote_text(const char *text, char *buff, char **bufc)
 	XFREE(plain);
 }
 
-/** @brief Write each character that is not ASCII as \u: a game in the legacy mode can then have this text. For XFREE() */
+/** @brief Write each character that is not ASCII as \\u: a game in the legacy mode can then have this text. For XFREE() */
 char *json_to_ascii(const char *text)
 {
 	char *result = XMALLOC(strlen(text) * 6 + 1, "result"), *end = result;
@@ -401,7 +414,7 @@ char *json_to_ascii(const char *text)
 	return result;
 }
 
-/** @brief json(<type>[, <value>...]): write a JSON value */
+/** @brief json(\<type>[, \<value>...]): write a JSON value */
 void fun_json(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, MAX_NFARGS, buff, bufc))
@@ -488,7 +501,12 @@ void fun_json(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 	XFREE(text);
 }
 
-/** @brief Find a value inside of another one, with its key or its number. Returns NULL if there is none */
+/**
+ * @brief Find a value inside of another one, with its key or its number. Returns NULL if there is none
+ *
+ * @param text   Text
+ * @param wanted Key, or number from 0
+ */
 static const char *find_item(const char *text, char *wanted)
 {
 	const char *key = NULL, *value = NULL, *end = NULL, *found = NULL;
@@ -540,7 +558,7 @@ static const char *type_name(const char *value)
 	}
 }
 
-/** @brief json_query(<json>, <what>[, <key>...]): read a JSON value, or one that is inside of it */
+/** @brief json_query(\<json>, \<what>[, \<key>...]): read a JSON value, or one that is inside of it */
 void fun_json_query(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	const char *value = NULL, *what = NULL, *key = NULL, *item = NULL, *end = NULL;
@@ -629,7 +647,7 @@ void fun_json_query(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	}
 }
 
-/** @brief isjson(<text>[, <type>]): tell if a text is valid JSON, and has this type */
+/** @brief isjson(\<text>[, \<type>]): tell if a text is valid JSON, and has this type */
 void fun_isjson(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	static const char *const types[] = {"string", "number", "object", "array", "null", "boolean", "true", "false"};
@@ -701,7 +719,12 @@ static int next_code(const char **at)
 	return code;
 }
 
-/** @brief Tell if two valid strings have the same text, however it is written */
+/**
+ * @brief Tell if two valid strings have the same text, however it is written
+ *
+ * @param first  Text, with its quotes
+ * @param second The other one
+ */
 static bool same_string(const char *first, const char *second)
 {
 	int code = 0;
@@ -759,6 +782,8 @@ typedef struct
 /**
  * @brief Read a path, such as $.name.list[2], $."a key", or $[#] for what comes after the end of an array
  *
+ * @param path File
+ * @param edit Gets the path
  * @return false if the path is not valid. The keys must be freed in all cases
  */
 static bool read_path(const char *path, JSON_EDIT *edit)
@@ -853,7 +878,12 @@ static bool read_path(const char *path, JSON_EDIT *edit)
 	return true;
 }
 
-/** @brief Tell if the rest of a path can be created where there is nothing: in an array, only the first value */
+/**
+ * @brief Tell if the rest of a path can be created where there is nothing: in an array, only the first value
+ *
+ * @param edit  Change, with its path
+ * @param depth Place in the path
+ */
 static bool can_create(const JSON_EDIT *edit, int depth)
 {
 	for (int i = depth; i < edit->count; i++)
@@ -867,7 +897,14 @@ static bool can_create(const JSON_EDIT *edit, int depth)
 	return edit->adds;
 }
 
-/** @brief Write a value that did not exist, inside of what the rest of the path asks for */
+/**
+ * @brief Write a value that did not exist, inside of what the rest of the path asks for
+ *
+ * @param edit  Change, with its path
+ * @param depth Place in the path
+ * @param buff  Buffer of the result
+ * @param bufc  Where to write next in it
+ */
 static void write_created(const JSON_EDIT *edit, int depth, char *buff, char **bufc)
 {
 	for (int i = depth; i < edit->count; i++)
@@ -903,7 +940,15 @@ static long count_items(const char *text)
 	return count;
 }
 
-/** @brief Write a value with the change that the rest of the path asks for */
+/**
+ * @brief Write a value with the change that the rest of the path asks for
+ *
+ * @param text  Value
+ * @param edit  Change, with its path
+ * @param depth Place in the path
+ * @param buff  Buffer of the result
+ * @param bufc  Where to write next in it
+ */
 static void write_edited(const char *text, const JSON_EDIT *edit, int depth, char *buff, char **bufc)
 {
 	const JSON_STEP *step = &edit->steps[depth];
@@ -980,7 +1025,12 @@ static void write_edited(const char *text, const JSON_EDIT *edit, int depth, cha
 	XSAFELBCHR(step->key ? '}' : ']', buff, bufc);
 }
 
-/** @brief Find the value of a key, written in JSON, in an object. Returns NULL if there is none */
+/**
+ * @brief Find the value of a key, written in JSON, in an object. Returns NULL if there is none
+ *
+ * @param text   Text
+ * @param wanted Key, with its quotes
+ */
 static const char *find_key(const char *text, const char *wanted)
 {
 	const char *key = NULL, *value = NULL, *end = NULL;
@@ -1001,6 +1051,8 @@ static const char *find_key(const char *text, const char *wanted)
  *
  * @param text Value to change, or NULL if there is none
  * @param patch Patch
+ * @param buff Buffer of the result
+ * @param bufc Where to write next in it
  */
 static void write_patched(const char *text, const char *patch, char *buff, char **bufc)
 {
@@ -1051,7 +1103,7 @@ static void write_patched(const char *text, const char *patch, char *buff, char 
 	XSAFELBCHR('}', buff, bufc);
 }
 
-/** @brief json_mod(<json>, <action>, <path>[, <value>]): change a JSON value */
+/** @brief json_mod(\<json>, \<action>, \<path>[, \<value>]): change a JSON value */
 void fun_json_mod(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	static const struct

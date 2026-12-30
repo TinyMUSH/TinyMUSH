@@ -2,9 +2,10 @@
  * @file functions_math_trig.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Transcendental and scientific math functions: trig, log, power, base conversion
+ * @ingroup functions
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -35,7 +36,7 @@ validate_math_args(const char *func_name, int nfargs, int min_args, int max_args
 }
 
 /**
- * @brief Returns the square root of <number>.
+ * @brief Returns the square root of \<number>.
  *
  * @param buff Output buffer
  * @param bufc Output buffer tracker

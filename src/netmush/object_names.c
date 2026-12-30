@@ -2,9 +2,10 @@
  * @file object_names.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
  * @brief Rules for the names of objects, players, exits and attributes, and for passwords
+ * @ingroup object
  * @version 4.0
  *
- * @copyright Copyright (C) 1989-2025 TinyMUSH development team.
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
  *            as specified in the COPYING file.
  *
@@ -21,6 +22,11 @@
 #include <ctype.h>
 #include <string.h>
 
+/**
+ * @brief Can this be the name of an object?
+ *
+ * @return 1 or 0
+ */
 int ok_name(const char *name)
 {
 	const char *cp;
@@ -88,6 +94,11 @@ int ok_name(const char *name)
 	return (i);
 }
 
+/**
+ * @brief Can this be the name of a player? The forbidden names are not checked here
+ *
+ * @return 1 or 0
+ */
 int ok_player_name(const char *name)
 {
 	const char *cp, *good_chars;
@@ -139,6 +150,11 @@ int ok_player_name(const char *name)
 	return 1;
 }
 
+/**
+ * @brief Can this be the name of an attribute?
+ *
+ * @return 1 or 0
+ */
 int ok_attr_name(const char *attrname)
 {
 	const char *scan;
@@ -164,6 +180,13 @@ int ok_attr_name(const char *attrname)
 	return 1;
 }
 
+/**
+ * @brief Is this password good enough? If not, tell why
+ *
+ * @param password Password
+ * @param player   Who gets the message
+ * @return 1 or 0
+ */
 int ok_password(const char *password, dbref player)
 {
 	const char *scan;
@@ -246,10 +269,7 @@ int ok_password(const char *password, dbref player)
 	return 1;
 }
 
-/* ---------------------------------------------------------------------------
- * ok_exit_name: Make sure an exit name contains no blank components.
- */
-
+/** @brief Make sure an exit name contains no blank components */
 int ok_exit_name(const char *name)
 {
 	char *p, *lastp, *s;
