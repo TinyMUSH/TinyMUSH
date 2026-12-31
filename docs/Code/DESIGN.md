@@ -16,6 +16,7 @@ Why the server is made as it is, by subject: what each part does, what was chose
 - [Logins](#logins)
 - [Channels, Events and Checks](#channels-events-and-checks)
 - [Locks for the Children](#locks-for-the-children)
+- [Copies of Objects](#copies-of-objects)
 - [Functions and Commands of TinyMUX and PennMUSH](#functions-and-commands-of-tinymux-and-pennmush)
 
 ## The Code of the Server
