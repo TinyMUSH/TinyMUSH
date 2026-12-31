@@ -218,6 +218,7 @@ typedef struct space_body
 
     /* Meetings */
     double dock_range; /**< Up to there, a ship can dock to it, or use it if it is a gate. 0: never */
+    double public;     /**< 1: on every map, as a planet */
     double exit;       /**< Number of the gate where this one goes, or 0 */
     double warn_time;  /**< Seconds before a shock when its softcode is told. 0: never */
     double load;       /**< Mass of what is docked to it: see mod_space_follow() */

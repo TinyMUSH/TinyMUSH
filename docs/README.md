@@ -33,6 +33,7 @@ The softcode is described in the game: start with `help`. `help PennMUSH` is for
 | [agent](../src/modules/agent/README.md) | AI agents and programs of the same computer | no |
 | [bbs](../src/modules/bbs/README.md) | Bulletin board | no |
 | [space](../src/modules/space/README.md) | Ships in space | no |
+| [space/demo](../src/modules/space/demo/README.md) | A small world for it: two ships and their consoles | - |
 | [sql](../src/modules/sql/README.md) | SQL for the softcode | no |
 | [skeleton](../src/modules/skeleton/README.md) | An example to copy, for your own module | not compiled |
 

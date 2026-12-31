@@ -3573,7 +3573,7 @@ def space_flight(new_server, checks, name):
         game.wizard.run(f"&done {ship}")
         does(f"sporder({ship},{order})")
         game.wizard.run("@space/resume Sol")
-        limit = time.time() + TIMEOUT
+        limit = time.time() + TIMEOUT + (2 * float(plan[0]) / number("spsystem(Sol,factor)") if len(plan) == 3 else 0)
 
         while not value(f"get({ship}/done)") and time.time() < limit:
             time.sleep(0.05)
@@ -3652,6 +3652,7 @@ def test_spacepilot(new_server, checks):
         refused(f"sporder(Eagle,{order})")
 
     # From the Moon to a station near the Earth
+    checks.check("a planet without altitude", re.match(r"\d.* done$", value("spplan(Eagle,orbit,Moon)")), value("spplan(Eagle,orbit,Moon)"))
     fly("an orbit from the ground", "Eagle", "orbit,100000")
     checks.check("a round orbit", abs(number("spget(Eagle,lowest)") - 100000) < 3000 and abs(number("spget(Eagle,highest)") - 100000) < 3000, value("spget(Eagle,lowest)] [spget(Eagle,highest)"))
     checks.check("the plan changes nothing", re.match(r"\d", value("spplan(Eagle,goto,Skylab,200)")) and value("spget(Eagle,order)") == "none")
@@ -3785,6 +3786,17 @@ def test_spacecontacts(new_server, checks):
     does("spset(Wall,mass,3000)")
     does("spset(Ram,radius,5)")
     does("spset(Wall,radius,5)")
+
+    # A name with spaces
+    for call in ("star Vega Prime=Empty", "planet Little Ember=Empty"):
+        wizard.run(f"@space/{call}")
+
+    does("spset(Little Ember,orbit,Vega Prime 2e11 0.1)")
+    refused("spset(Little Ember,orbit,Vega 2e11 0.1)")
+    checks.check("a name with spaces", value("spget(Little Ember,primary)") == value("spget(Vega Prime,id)"), value("spget(Little Ember,primary)"))
+
+    for name in ("Little Ember", "Vega Prime"):
+        wizard.run(f"@space/remove {name}")
 
     # Nothing to brake them: 1000 km in a second, for two ships of 5 metres
     does("spset(Dock,position,0 0 1e9)")
@@ -4364,7 +4376,100 @@ def test_spacecombat(new_server, checks):
         found = joe.run(f"think <<[{call}]>>")
         checks.check(f"a player: {call.replace(red, 'Red')}", wanted in found, found)
 
+    game.wizard.run("@space/move Blue=Sol")
+    before = joe.run("think <<[spget(Skylab,sort)][spget(Eagle,sort)]>>")
+    wizard.run("think [spset(Skylab,public,1)]")
+    after = joe.run("think <<[spget(Skylab,sort)]/[spset(Skylab,mass,1)]/[spget(Eagle,sort)]>>")
+    checks.check("a public station", "station" not in before and "ship" not in before and "<<station/#-1 NO SUCH BODY/#-1 NO SUCH BODY>>" in after, (before, after))
     joe.close()
+
+
+def test_spacedemo(new_server, checks):
+    """The demonstration of the space module: two ships with their consoles, a flight, and a fight."""
+    game = space_flight(new_server, checks, "spacedemo")
+    directory = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "modules", "space", "demo")
+
+    if not game or not os.path.exists(directory):
+        checks.check("skipped: no module space, or no sources", True)
+        return
+
+    wizard = game.wizard
+
+    # The world of the other tests has the same names
+    for name in ("Eagle", "Alpha", "Skylab", "Rover", "Moon", "Earth", "Sun"):
+        wizard.run(f"@space/remove {name}")
+
+    wizard.run("@space/delete Sol")
+    sys.path.insert(0, directory)
+    import load
+
+    numbers, errors = load.load(wizard.run)
+    checks.check("everything is created", not errors, errors)
+    wizard.run("@pcreate Kirk=Same12-pass")
+    pilot, captain = wizard, Client(game.server, ("Kirk", "Same12-pass"))
+
+    def says(player, command, *wanted):
+        """Type a command, and wait for these texts: the answers come from the queue."""
+        found, limit = player.run(command), time.time() + 3 * TIMEOUT
+
+        while not all(one in found for one in wanted) and time.time() < limit:
+            time.sleep(0.1)
+            found += player.run("think")
+
+        checks.check(command[:60], all(one in found for one in wanted), found[-600:])
+        return found
+
+    for player, place in ((pilot, "pad"), (captain, "gateway")):
+        wizard.run(f"@tel {'me' if player == pilot else '*Kirk'}={numbers[place]}")
+
+    says(pilot, "board", "Cockpit")
+    says(captain, "board", "Bridge")
+    says(pilot, "+goto Moon", "You are not at a console")
+    says(pilot, "+use left", "You sit down at the Left Console")
+    says(pilot, "+ship", "+goto", "+fire", "+repair")
+    says(pilot, "+nav", "Moon, on the ground", "20000 of 20000 kg")
+    says(pilot, "+map", "Gateway", "Sol Gate", "Belt")
+    says(pilot, "+status", "Hull", "100%")
+    says(pilot, "+power", "reactor", "laser")
+    says(pilot, "+eta dock Gateway", "minutes in space", "done")
+    says(pilot, "out", "Landing Pad")
+    says(pilot, "+nav", "Huh?")
+    says(pilot, "board", "Cockpit")
+    says(pilot, "+use right", "Right Console")
+    says(pilot, "+dock Gateway", "Docking to Gateway", "The ship leaves the ground", "we are docked")
+    says(pilot, "out", "Gateway Station", "Endeavour")
+    wizard.run(f"@tel me={numbers['cockpit']}")
+    says(pilot, "+use left", "You sit down")
+    says(pilot, "+undock", "The clamps open")
+    says(pilot, "+scan", "Endeavour", "Gateway Station")
+    says(pilot, "+hail all=Good day", "You say to all: Good day")
+    says(pilot, "+orbit Moon", "Going to an orbit around Moon")
+    says(pilot, "+stop", "Engines stopped")
+
+    # A crew: each console has its role
+    says(captain, "+use helm", "Helm Console")
+    says(captain, "+fire laser1=c1", "it needs the role tactical")
+    says(captain, "+use tactical", "Tactical Console")
+    says(captain, "+weapons", "torpedoes", "20 left")
+    says(captain, "+course 90", "it needs the role helm")
+    eagle, endeavour = numbers["eagle"], numbers["endeavour"]
+    wizard.run("@space/factor Sol=10")
+    wizard.run(f"think [spset({eagle},orbit,Moon 3050000)][spset({endeavour},torpedoes/energy,3e7)][spset({eagle},laser/share,2)]")
+    wizard.run(f"think iter(front back left right top bottom,spset({eagle},shield/%i0,1e7))")
+    contact = ""
+    limit = time.time() + TIMEOUT
+
+    while not contact and time.time() < limit:
+        time.sleep(0.2)
+        contact = game.value(f"trim(squish(iter(spcontacts({endeavour}),ifelse(strmatch(spcontact({endeavour},%i0,transponder),Eagle*),%i0,))))")
+
+    says(captain, f"+fire torpedoes=c{contact}", "The missile is on its way", "The missile hits")
+    says(pilot, "think", "The ship shakes", "The shield took 33% of it")
+    wizard.run(f"think spset({eagle},engines/health,0.5)")
+    says(pilot, "+repair engines", "begins to work", "repaired up to 75%")
+    says(pilot, "+repair engines", "repaired up to 100%")
+    says(pilot, "+repair engines", "Nothing is broken there")
+    captain.close()
 
 
 def test_bbs(new_server, checks):
@@ -18916,6 +19021,7 @@ TESTS = {
     "spacecontacts": test_spacecontacts,
     "spacesensors": test_spacesensors,
     "spacecombat": test_spacecombat,
+    "spacedemo": test_spacedemo,
     "ssh": test_ssh,
     "sshkeys": test_ssh_keys,
     "sshlines": test_ssh_whole_lines,

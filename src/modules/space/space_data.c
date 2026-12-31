@@ -361,6 +361,7 @@ void mod_space_dump_database(FILE *f)
         write_numbers(f, "landspeed", &body->land_speed, 1);
         write_numbers(f, "dockrange", &body->dock_range, 1);
         write_numbers(f, "exit", &body->exit, 1);
+        write_numbers(f, "public", &body->public, 1);
         write_numbers(f, "sensors", &body->sensors, 1);
         write_numbers(f, "signature", &body->signature, 1);
         write_numbers(f, "glow", &body->glow, 1);
@@ -434,6 +435,7 @@ static bool read_body_line(SPACE_BODY *body, const char *name, const char *value
         {"landspeed", &body->land_speed, 0, LIGHT_SPEED, 1},
         {"dockrange", &body->dock_range, 0, 1e9, 1},
         {"exit", &body->exit, 0, INT32_MAX, 1},
+        {"public", &body->public, 0, 1, 1},
         {"sensors", &body->sensors, 0, 1e21, 1},
         {"signature", &body->signature, 0, 1e30, 1},
         {"glow", &body->glow, 0, 1e30, 1},

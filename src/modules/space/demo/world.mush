@@ -1,0 +1,139 @@
+# A small world for the demonstration: the Earth, the Moon, a station, a gate, a nebula, a belt, and two ships.
+# The lines that begin with '>' are typed once, at the end.
+
+@object space "Space"
+@type room
+&DESC Nothing, in all directions. The ships are here when they are neither docked nor on the ground.
+
+@object gateway "Gateway Station"
+@type room
+&DESC The dock of a station that turns around the Moon. A window shows the ships.
+@object pad "Landing Pad"
+@type room
+&DESC The pad of a small base on the Moon.
+@object gateramp "Board;board ship;in"
+@from gateway
+@parent ramp
+@to variable
+@object padramp "Board;board ship;in"
+@from pad
+@parent ramp
+@to variable
+
+@object moon "Moon"
+&SURFACE #{pad}
+@object station "Gateway"
+&DOCKROOM #{gateway}
+&SPACE`GUEST @remit #{gateway}=[switch(%1,1,A ship docks.,A ship leaves.)]
+&SPACE`HAIL think [sphail(me,all,Gateway to all ships: the dock is open.)]
+@object gate1 "Sol Gate"
+@object gate2 "Vega Gate"
+
+# ---- The Eagle: two consoles that do everything. One person flies it
+
+@object eagle "Eagle One"
+@parent ship
+@in pad
+&ENTRANCE #{cockpit}
+&AWAY #{space}
+@object cockpit "Cockpit"
+@type room
+@zone eagle
+&DESC Two seats, two consoles, and a large window.
+@object eagleout "Airlock;out;airlock"
+@from cockpit
+@parent airlock
+@to variable
+@object left "Left Console"
+@in cockpit
+&ROLES helm sensors tactical engineering communications
+@object right "Right Console"
+@in cockpit
+&ROLES helm sensors tactical engineering communications
+
+# ---- The Endeavour: a console for each role. It needs a crew
+
+@object endeavour "Endeavour"
+@parent ship
+@in gateway
+&ENTRANCE #{bridge}
+&AWAY #{space}
+@object bridge "Bridge"
+@type room
+@zone endeavour
+&DESC The heart of the ship: three consoles around a captain's chair.
+@object engineroom "Engine Room"
+@type room
+@zone endeavour
+&DESC The reactor hums. A console shows its state.
+@object down "Lift Down;lift;down"
+@from bridge
+@to engineroom
+@object up "Lift Up;lift;up"
+@from engineroom
+@to bridge
+@object endeavourout "Airlock;out;airlock"
+@from bridge
+@parent airlock
+@to variable
+@object helm "Helm Console"
+@in bridge
+&ROLES helm
+@object science "Science Console"
+@in bridge
+&ROLES sensors communications
+@object tactical "Tactical Console"
+@in bridge
+&ROLES tactical
+@object engineer "Engineering Console"
+@in engineroom
+&ROLES engineering
+
+# ---- Space
+
+> @space/new Sol=60
+> @space/pause Sol
+> @space/new Vega=10
+> @space/star Sun=Sol
+> @space/planet Earth=Sol
+> @space/set Earth/orbit=Sun 1.496e11 0.0167
+> @space/set Earth/rotation=86164
+> @space/set Earth/airdensity=1.225
+> @space/set Earth/airheight=8500
+> @space/moon Moon=Sol
+> @space/set Moon/orbit=Earth 384400000 0.0549 5.1
+> @space/set Moon/rotation=2360000
+> @space/set Moon/object=#{moon}
+> @space/belt Belt=Sol
+> @space/set Belt/dust=1e-12
+> @space/star Vega Prime=Vega
+> @space/planet Ember=Vega
+> @space/set Ember/orbit=Vega Prime 2e11
+> @space/nebula Veil=Vega
+> @space/set Veil/position=2.2e11 0 0
+> @space/set Veil/radius=1e10
+
+> @space/station #{station}=Sol
+> think [setq(0,#{station})][spset(%q0,orbit,Moon 3000000)][spset(%q0,public,1)][spset(%q0,dockrange,200)][spset(%q0,sensors,5e7)][spset(%q0,signature,25)][spset(%q0,transponder,Gateway Station)]
+> @space/gate #{gate1}=Sol
+> think spset(#{gate1},orbit,Earth 2e8)
+> @space/gate #{gate2}=Vega
+> think spset(#{gate2},orbit,Ember 2e8)
+> think [spset(#{gate1},exit,spget(#{gate2},id))][spset(#{gate2},exit,spget(#{gate1},id))]
+
+# The Eagle never goes faster than light. The Endeavour does
+> @space/ship #{eagle}=Sol
+> think [setq(0,#{eagle})][spset(%q0,mass,15000)][spset(%q0,radius,12)][spset(%q0,fuelmax,20000)][spset(%q0,fuel,20000)][spset(%q0,thrust,700000 300000 300000 300000 500000 200000)][spset(%q0,turnrate,15)][spset(%q0,consumption,1e-6)][spset(%q0,drag,15)]
+> think [setq(0,#{eagle})][spset(%q0,sensors,2e7)][spset(%q0,glow,3)][spset(%q0,hull,2e7)][spset(%q0,warntime,120)][spset(%q0,transponder,Eagle One)][spset(%q0,ground,Moon 45 -30)]
+> think iter(reactor reactor 1e6|battery battery 0|engines engine 4e5|sensors sensors 1e5|shield shield 2e5|laser beam 2e5,spset(#{eagle},install,extract(%i0,1,2)),|)
+> think [spset(#{eagle},reactor/output,1e6)][spset(#{eagle},battery/capacity,1e8)][spset(#{eagle},battery/charge,1e8)][spset(#{eagle},engines/demand,4e5)][spset(#{eagle},sensors/demand,1e5)][spset(#{eagle},shield/demand,1e5)][spset(#{eagle},shield/capacity,1e7)][spset(#{eagle},laser/demand,2e5)][spset(#{eagle},laser/energy,5e7)][spset(#{eagle},laser/range,1e5)][spset(#{eagle},laser/angle,45)]
+
+> @space/ship #{endeavour}=Sol
+> think [setq(0,#{endeavour})][spset(%q0,mass,2e6)][spset(%q0,radius,80)][spset(%q0,fuelmax,1e6)][spset(%q0,fuel,1e6)][spset(%q0,thrust,3e7 1e7 1e7 1e7 1e7 1e7)][spset(%q0,turnrate,4)][spset(%q0,consumption,1e-7)][spset(%q0,maxwarp,8)][spset(%q0,dockrange,100)]
+> think [setq(0,#{endeavour})][spset(%q0,sensors,2e8)][spset(%q0,signature,16)][spset(%q0,glow,30)][spset(%q0,hull,1e9)][spset(%q0,warntime,120)][spset(%q0,transponder,Endeavour)]
+> think iter(reactor reactor|battery battery|engines engine|warpdrive warp|helm helm|sensors sensors|shield shield|laser1 beam|laser2 beam|torpedoes launcher|lifesupport other,spset(#{endeavour},install,%i0),|)
+> think [setq(0,#{endeavour})][spset(%q0,reactor/output,1e8)][spset(%q0,battery/capacity,1e10)][spset(%q0,battery/charge,1e10)][spset(%q0,engines/demand,3e7)][spset(%q0,engines/side,1)][spset(%q0,warpdrive/demand,8e7)][spset(%q0,helm/demand,1e6)][spset(%q0,sensors/demand,5e6)][spset(%q0,lifesupport/demand,2e6)][spset(%q0,lifesupport/share,10)]
+> think [setq(0,#{endeavour})][spset(%q0,shield/demand,2e7)][spset(%q0,shield/capacity,5e8)][iter(laser1 laser2 torpedoes,[spset(%q0,%i0/energy,2e8)][spset(%q0,%i0/demand,1e7)])][spset(%q0,laser1/range,5e5)][spset(%q0,laser2/range,5e5)][spset(%q0,laser1/angle,60)][spset(%q0,laser2/angle,60)][spset(%q0,laser2/heading,180)][spset(%q0,torpedoes/range,5e6)][spset(%q0,torpedoes/push,400)][spset(%q0,torpedoes/ammo,20)]
+> think [spset(#{endeavour},orbit,Moon 3000300)]
+
+> @space/resume Sol

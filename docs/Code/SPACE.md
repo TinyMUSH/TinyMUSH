@@ -125,34 +125,9 @@ A ship detects another one when the signature of the target, divided by the squa
 
 ## What the Softcode Sees
 
-Names to confirm in step 1: they are free in the server, but must also be checked in TinyMUX and PennMUSH. `space()` already exists, and the commands with `+` belong to the softcode.
+Functions that begin with `sp`, the command `@space` for the builders, and events that run an attribute `` SPACE`<EVENT> `` of the object of the ship, like the [events of the game](DESIGN.md#events). `help space engine` and `wizhelp @space` have all of them.
 
-| Function | Gives or does |
-|---|---|
-| `spget(<body>, <what>)` | Place, speed, orientation, mass, fuel, order in progress... |
-| `spset(<body>, <what>, <value>)` | Changes a characteristic |
-| `sporder(<ship>, <order>, <arguments>)` | Gives an order |
-| `spplan(<ship>, <order>, <arguments>)` | Duration, fuel and path of this order, without giving it |
-| `spcontacts(<ship>)`, `spcontact(<ship>, <number>, <what>)` | What it detects |
-| `spline(<ship>, <direction>, <range>)` | The first contact on this line: beams, view |
-| `splist(<system>)`, `spsystem(<system>, <what>)` | Lists, clock, time factor |
-
-The command `@space`, with switches, does what a builder does by hand: create a system, a planet or a ship, move it, stop the time, and check that everything is right.
-
-**Events** run an attribute on the object of the body, as `` SPACE`<EVENT> ``, like the [events of the game](DESIGN.md#events):
-
-| Event | When |
-|---|---|
-| `` SPACE`DONE `` | The order is finished, or cannot be |
-| `` SPACE`CONTACT `` | A contact comes, changes or goes |
-| `` SPACE`WARNING `` | A collision is coming, with the time left |
-| `` SPACE`COLLISION `` | It happened, with the speed and the energy |
-| `` SPACE`DOCK ``, `` SPACE`LAND ``, `` SPACE`LEAVE `` | The ship is docked, landed, or gone |
-| `` SPACE`SPHERE `` | It enters or leaves the gravity of a body |
-| `` SPACE`FUEL `` | The reserve is empty, or passes a limit chosen by the softcode |
-| `` SPACE`JUMP `` | The ship arrived in another system |
-
-An event is in the queue of the owner, with their limits. A ship has a maximum of events per second: when there are too many, the module groups them, and never delays the physics for the softcode.
+An event is in the queue of the owner, with their limits: it comes a second or two after what it tells. Nothing in the physics waits for the softcode, except a lock when a ship docks or uses a gate.
 
 ## The Ship
 
@@ -219,7 +194,7 @@ Each step is a branch, with its tests, its help and the measure of its load. Eac
 4. **Contacts between bodies.** *Written: 1000 ships on low orbits need 3.7 ms per second at a factor of 60. With a much faster clock, some shocks are not seen: the work of a second has a limit.* Collisions, warnings, docking, landing, gates and jumps. *To try: from a pad of the base to a station, and back.*
 5. **Detection.** *Written: 1000 ships, with 200 that have more than 100 contacts each, need 10 ms per second; 5 ms with 60 contacts.* Signatures, contacts, hidden ships, line of sight. *To try: two ships that look for each other behind the Moon.*
 6. **Systems and combat.** *Written: 300 ships with 9 devices each, that shoot, need less than 15 ms per second, sensors included.* Energy, health and level of the systems, beams, missiles, shields and damage. *To try: two ships that fight, and an engineer who chooses between shields and engines.*
-7. **Demonstration.** A small system, and in softcode a parent for the ships, one for the consoles with their roles, to copy and to change. A big ship and a small one use the same. Then the Eagle of Moonbase Alpha, on a copy of the game first.
+7. **Demonstration.** *Written: [demo](../../src/modules/space/demo/README.md). The Eagle of Moonbase Alpha remains.* A small system, and in softcode a parent for the ships, one for the consoles with their roles, to copy and to change. A big ship and a small one use the same. Then the Eagle of Moonbase Alpha, on a copy of the game first.
 
 
 ## Tests

@@ -330,6 +330,8 @@
                    Nothing is left of its hull.
     SPACE`MISSILE  Its missile %0: 'hit', 'miss' or 'shot'. The hull of the
                    goal took %2 joules.
+    SPACE`HAIL     The contact %0 says %1. A 0 is somebody that the ship does
+                   not detect.
     SPACE`JUMP     It went out of the gate %0, after it entered the gate %1.
     SPACE`LEAVE    It left the ground of the planet %0.
     SPACE`SYSTEM   The ship went from the system %1 to the system %0.
@@ -397,7 +399,7 @@
     id, name, object, sort, system
  
   And what only a builder changes: mass, radius, thrust, turnrate, fuelmax,
-  consumption, maxspeed, maxwarp, drag, landspeed, dockrange, exit, warntime,
+  consumption, maxspeed, maxwarp, drag, landspeed, dockrange, exit, public, warntime,
   sensors, signature, glow, hull, damage, hide, dust, inner, height,
   transponder,
   rotation, airdensity and airheight. See 'help spset()'.
@@ -466,6 +468,8 @@
     dockrange      Distance where a ship can dock to it, or use it if it is a
                    gate, in metres. 0: never.
     exit           For a gate: the number of the gate where it leads.
+    public         1: everybody knows where it is and what it is, as a planet.
+                   For a station.
     warntime       Seconds before a shock when it is told. 0: never.
     install        <name> <sort>: a new device. See 'help space devices'.
     uninstall      <name>
@@ -554,6 +558,16 @@
   This function gives the numbers of what a ship detects, the strongest first.
  
   See also: spcontact(), space sensors.
+ 
+& SPHAIL()
+  Function:  sphail(<ship>, <contact>, <text>)
+             sphail(<ship>, all, <text>)
+ 
+  This function speaks to a contact, or to all of them. The ship that hears it
+  runs its attribute SPACE`HAIL. The function gives how many heard it: it does
+  not tell who they are.
+ 
+  See also: spcontacts(), space sensors, space events.
  
 & SPLINE()
   Function:  spline(<ship>, <heading>, <pitch>, <range>[, <width>])

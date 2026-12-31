@@ -111,10 +111,10 @@ static const char *body_name(const SPACE_BODY *body)
     return Good_obj(body->object) ? Name(body->object) : body->name;
 }
 
-/** @brief Can this player know where this body is? The planets are on every map, and the ships are a secret */
+/** @brief Can this player know where this body is? The planets are on every map, the ships are a secret, and the builder chooses for a station */
 static bool can_see(dbref player, const SPACE_BODY *body)
 {
-    return body->sort >= SORT_GATE || can_control(player, body);
+    return body->sort >= SORT_GATE || body->public > 0 || can_control(player, body);
 }
 
 /** @brief A body, by its number, the name of a planet, or its object. NULL if this player cannot see it */
@@ -130,7 +130,7 @@ static SPACE_BODY *see_body(dbref player, char *text)
 
         body = mod_space_bodies;
 
-        while (body && ((id >= 0) ? body->id != id : (body->sort <= SORT_GATE || strcasecmp(body_name(body), text) != 0)))
+        while (body && ((id >= 0) ? body->id != id : ((body->sort <= SORT_GATE && body->public <= 0) || strcasecmp(body_name(body), text) != 0)))
         {
             body = body->next;
         }
@@ -205,6 +205,7 @@ static const SPACE_NUMBER body_numbers[] = {
     {"drag", offsetof(SPACE_BODY, drag), 0, 1e9, 1},
     {"landspeed", offsetof(SPACE_BODY, land_speed), 0, 1e6, 1},
     {"dockrange", offsetof(SPACE_BODY, dock_range), 0, 1e9, 1},
+    {"public", offsetof(SPACE_BODY, public), 0, 1, 1},
     {"exit", offsetof(SPACE_BODY, exit), 0, INT32_MAX, 1},
     {"warntime", offsetof(SPACE_BODY, warn_time), 0, 1e6, 1},
     {"hull", offsetof(SPACE_BODY, hull), 0, 1e29, 1},
@@ -499,17 +500,28 @@ static void settle_system(const SPACE_SYSTEM *system)
     }
 }
 
-/** @brief Read "\<planet> \<numbers>". Gives how many numbers, or -1 */
+/** @brief Read "\<planet> \<numbers>": the name can have spaces. Gives how many numbers, or -1 */
 static int read_place(dbref player, const SPACE_BODY *body, const char *value, SPACE_BODY **planet, double *v, int count)
 {
-    char *text = XSTRDUP(value + strspn(value, " "), "text"), *rest = text + strcspn(text, " ");
+    char *text = XSTRDUP(value + strspn(value, " "), "text");
+    int found = -1;
 
-    if (*rest)
+    *planet = NULL;
+
+    for (char *rest = strchr(text, ' '); rest && found < 0; rest = strchr(rest + 1, ' '))
     {
-        *rest++ = '\0';
+        const int numbers = mod_space_read_numbers(rest, -1e15, 1e15, v, count);
+
+        if (numbers > 0)
+        {
+            *rest = '\0';
+            *planet = see_body(player, text);
+            *rest = ' ';
+            found = *planet ? numbers : -1;
+        }
     }
 
-    *planet = see_body(player, text);
+    XFREE(text);
 
     /* Another body with gravity, in the same system, and not itself around this one */
     for (const SPACE_BODY *next = *planet; next; next = next->primary)
@@ -517,10 +529,7 @@ static int read_place(dbref player, const SPACE_BODY *body, const char *value, S
         *planet = (next == body) ? NULL : *planet;
     }
 
-    const int found = (*planet && (*planet)->gravity > 0 && (*planet)->system == body->system) ? mod_space_read_numbers(rest, -1e15, 1e15, v, count) : -1;
-
-    XFREE(text);
-    return found;
+    return (*planet && (*planet)->gravity > 0 && (*planet)->system == body->system) ? found : -1;
 }
 
 /** @brief spset(\<body>, orbit, ...): a planet moves on it forever, a ship starts on it */
@@ -946,7 +955,7 @@ static const char *give_goal(dbref player, SPACE_BODY *ship, SPACE_ORDER order, 
     bool found = false, high = false;
     int contact = 0;
 
-    if (order >= ORDER_ORBIT && (count == 0 || (order == ORDER_ORBIT && count == 1)))
+    if (order >= ORDER_ORBIT && (count == 0 || (order == ORDER_ORBIT && count == 1 && mod_space_read_number(args[0], -DEEP_RADIUS, DEEP_RADIUS, v))))
     {
         /* Around the planet that attracts it, or on it */
         goal = ship->primary;
@@ -1878,6 +1887,56 @@ SPACE_FUNCTION(fun_spdamage)
     tell_hit(ship, &hit, NULL);
 }
 
+/** @brief sphail(\<ship>, \<contact>|all, \<text>): speak to those that the ship detects. Gives how many hear it */
+SPACE_FUNCTION(fun_sphail)
+{
+    const SPACE_BODY *ship = function_body(player, fargs[0], buff, bufc);
+    char *number = trimmed(fargs[1]), *text = fargs[2];
+    const bool all = !strcasecmp(number, "all");
+    int heard = 0;
+
+    if (!ship)
+    {
+        return;
+    }
+
+    number += (*number == 'c' || *number == 'C');
+
+    if (!all && !mod_space_find_contact(ship, plain_number(number)))
+    {
+        XSAFELBSTR("#-1 NO SUCH CONTACT", buff, bufc);
+        return;
+    }
+
+    /* The values of an event are separated by the ends of lines */
+    for (char *next = text; *next; next++)
+    {
+        *next = (*next == '\n' || *next == '\r') ? ' ' : *next;
+    }
+
+    for (int i = 0; i < ship->contact_count; i++)
+    {
+        const SPACE_CONTACT *contact = &ship->contacts[i];
+        const SPACE_BODY *body = contact->body;
+        int from = 0;
+
+        if (contact->lost || (!all && contact->number != plain_number(number)) || !Good_obj(body->object) || Going(body->object))
+        {
+            continue;
+        }
+
+        for (int j = 0; j < body->contact_count; j++)
+        {
+            from = (body->contacts[j].body == ship && !body->contacts[j].lost) ? body->contacts[j].number : from;
+        }
+
+        run_object_event(body->object, NOTHING, "SPACE`HAIL", "%d\n%s", from, text);
+        heard++;
+    }
+
+    XSAFESPRINTF(buff, bufc, "%d", heard);
+}
+
 /** @brief spline(\<ship>, \<heading>, \<pitch>, \<range>[, \<width>]): the first thing in this direction, from the front of the ship */
 SPACE_FUNCTION(fun_spline)
 {
@@ -2706,6 +2765,7 @@ static FUN mod_space_functable[] = {
     {"SPDAMAGE", fun_spdamage, 0, FN_VARARGS | FN_DBFX, CA_NO_SLAVE | CA_NO_GUEST, NULL},
     {"SPFIRE", fun_spfire, 3, FN_DBFX, CA_NO_SLAVE | CA_NO_GUEST, NULL},
     {"SPGET", fun_spget, 2, 0, CA_PUBLIC, NULL},
+    {"SPHAIL", fun_sphail, 3, FN_DBFX, CA_NO_SLAVE | CA_NO_GUEST, NULL},
     {"SPLIST", fun_splist, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"SPORDER", fun_sporder, 0, FN_VARARGS | FN_DBFX, CA_NO_SLAVE | CA_NO_GUEST, NULL},
     {"SPLINE", fun_spline, 0, FN_VARARGS, CA_NO_SLAVE | CA_NO_GUEST, NULL},

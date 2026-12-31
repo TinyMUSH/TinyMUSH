@@ -361,7 +361,17 @@ void mod_space_hurt(SPACE_BODY *ship, double energy, VECTOR from, SPACE_HIT *hit
             device->health = fmax(0, device->health - strength * (0.5 + 1.5 * mod_space_chance()));
             device->health = (device->health < 0.01) ? 0 : device->health;
             device->level = fmin(device->level, device->health);
-            hit->broken[hit->broken_count++] = i;
+
+            /* Each device once in the list, even if it was hit twice */
+            int place = 0;
+
+            while (place < hit->broken_count && hit->broken[place] != i)
+            {
+                place++;
+            }
+
+            hit->broken[place] = i;
+            hit->broken_count += (place == hit->broken_count);
         }
     }
 

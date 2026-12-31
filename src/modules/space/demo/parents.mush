@@ -1,0 +1,179 @@
+# The parents of the demonstration: a ship, its consoles, a dock, and what the players type.
+# docs in README.md. A line that begins with spaces continues the one before it.
+
+# ---- The ship: it is also the zone of its rooms, so that everybody inside can use its $-commands
+
+@object ship "Ship Parent"
+
+# Numbers for people
+&DIST [switch(1,lt(abs(%0),10000),[round(%0,0)] m,lt(abs(%0),1e9),[round(fdiv(%0,1000),0)] km,lt(abs(%0),1e14),[round(fdiv(%0,149597870700),3)] AU,[round(fdiv(%0,9460730472580800),2)] ly)]
+&SPEED [switch(1,lt(abs(%0),10000),[round(%0,1)] m/s,lt(abs(%0),29979245),[round(fdiv(%0,1000),1)] km/s,[round(fdiv(%0,299792458),3)] c)]
+&TIME [switch(1,lt(%0,120),[round(%0,0)] seconds,lt(%0,7200),[round(fdiv(%0,60),0)] minutes,[round(fdiv(%0,3600),1)] hours)]
+&PERCENT [round(mul(%0,100),0)]%%
+&BAR [setq(9,round(mul(%0,10),0))][ansi(switch(1,gt(%0,0.6),g,gt(%0,0.3),y,r),repeat(=,%q9))][repeat(.,sub(10,%q9))]
+&TITLE [ansi(hc,center(%b[name(me)]: %0%b,72,=))]
+&BODY_NAME [ifelse(t(%0),spget(%0,name),nothing)]
+
+# Consoles: things with ROLES, in a room of the ship. USER is who sits there
+&ALL_CONSOLES [filter(IS_CONSOLE,iter(v(ROOMS),lcon(%i0)))]
+&IS_CONSOLE [and(hastype(%0,THING),hasattrp(%0,ROLES),strmatch(zone(loc(%0)),num(me)))]
+&HAS_ROLE [t(match(get(%0/ROLES),%1))]
+&USER_OF [setq(8,xget(%0,USER))][ifelse(and(t(%q8),strmatch(loc(%q8),loc(%0)),or(hasflag(%q8,CONNECTED),not(hastype(%q8,PLAYER)))),%q8,)]
+&SEAT [first(trim(squish(iter(filter(IS_CONSOLE,lcon(loc(%0))),ifelse(strmatch(ulocal(USER_OF,%i0),%0),%i0,)))))]
+&WITH_ROLE [trim(squish(iter(ulocal(ALL_CONSOLES),ifelse(ulocal(HAS_ROLE,%i0,%0),%i0,))))]
+
+# Tell a role: who sits at its consoles, or the rooms of its consoles when nobody does
+&TELL
+  [setq(0,ulocal(WITH_ROLE,%0))][setq(1,setunion(iter(%q0,ulocal(USER_OF,%i0)),))]
+  [ifelse(t(%q1),pemit(%q1,ansi(hc,<[capstr(%0)]>) %1),remit(setunion(iter(%q0,loc(%i0)),),ansi(c,<[capstr(%0)]>) %1))]
+&TELL_ALL [remit(v(ROOMS),%0)]
+
+# May %0 use the role %1? Empty if so
+&MAY [setq(7,ulocal(SEAT,%0))][ifelse(not(t(%q7)),You are not at a console. Type +use <console>.,ifelse(ulocal(HAS_ROLE,%q7,%1),,The [name(%q7)] cannot do that: it needs the role %1.))]
+# Give an order as %0: %1 is the role, %2 what to answer, and the rest the order
+&ORDER [setq(0,ulocal(MAY,%0,%1))][ifelse(strlen(%q0),%q0,[setq(1,sporder(me,%3,%4))][ifelse(strlen(%q1),ulocal(ERROR,%q1),%2)])]
+&ERROR Impossible: [lcstr(trim(after(%0,#-1)))].
+
+# ---- Everybody
+
+&C_USE $+use *:@pemit %#=[u(DO_USE,%#,%0)]
+&DO_USE [setq(0,first(trim(squish(iter(filter(IS_CONSOLE,lcon(loc(%0))),ifelse(strmatch(name(%i0),*%1*),%i0,))))))][switch(1,not(t(%q0)),There is no such console here.,t(setdiff(ulocal(USER_OF,%q0),%0)),[name(ulocal(USER_OF,%q0))] already uses it.,[ulocal(DO_FREE,%0)][set(%q0,USER:%0)][oemit(%0,[name(%0)] sits down at the [name(%q0)].)]You sit down at the [name(%q0)]: [itemize(get(%q0/ROLES))].)]
+&C_LEAVE $+leave:@pemit %#=[u(DO_FREE,%#)]You are not at any console now.
+&DO_FREE [iter(ulocal(ALL_CONSOLES),ifelse(strmatch(xget(%i0,USER),%0),set(%i0,USER:),))]
+&C_CONSOLES $+consoles:@pemit %#=[u(TITLE,Consoles)][iter(u(ALL_CONSOLES),%r[ljust(name(%i0),24)] [ljust(name(loc(%i0)),16)] [ljust(ifelse(t(u(USER_OF,%i0)),name(u(USER_OF,%i0)),-),14)] [get(%i0/ROLES)],,@@)]
+&C_HELP $+ship:@pemit %#=[u(TITLE,Commands)][iter(v(HELP),%r[first(%i0,:)]:[rest(%i0,:)],|,@@)]
+&HELP all: +use <console>, +leave, +consoles, +status|helm: +nav, +map, +goto, +intercept, +match, +orbit, +land, +dock, +undock, +jump, +course, +face, +speed, +warp, +thrust, +stop, +eta|sensors: +scan, +scan <contact>|tactical: +weapons, +fire <weapon>=<contact>|engineering: +power, +power <device>=<share>, +repair <device>|communications: +hail <contact>=<text>, +transponder <text>
+&C_STATUS $+status:@pemit %#=[u(STATUS)]
+&STATUS
+  [u(TITLE,Status)]
+  %rHull     [ifelse(t(spget(me,hull)),[u(BAR,max(0,sub(1,fdiv(spget(me,damage),spget(me,hull)))))] [u(PERCENT,max(0,sub(1,fdiv(spget(me,damage),spget(me,hull)))))],-)]
+  [iter(u(OF_SORT,shield),%rShield   [iter(front back left right top bottom,%i0 [u(PERCENT,fdiv(spget(me,%i1/%i0),max(1,spget(me,%i1/capacity))))],,%b)],,@@)]
+  %rFuel     [ifelse(t(spget(me,fuelmax)),u(PERCENT,fdiv(spget(me,fuel),spget(me,fuelmax))),-)]
+  %rOrder    [spget(me,order)]
+&OF_SORT [trim(squish(iter(spget(me,devices),ifelse(strmatch(spget(me,%i0/sort),%0),%i0,))))]
+
+# ---- Helm
+
+&C_NAV $+nav:@pemit %#=[u(NAV)]
+&NAV
+  [u(TITLE,Navigation)]
+  %rSystem   [spsystem(spget(me,system),name)][ifelse(t(spget(me,region)),%, inside [u(BODY_NAME,spget(me,region))],)]
+  %rPlace    x [u(DIST,spget(me,x))]%, y [u(DIST,spget(me,y))]%, z [u(DIST,spget(me,z))]
+  %rNear     [u(BODY_NAME,spget(me,primary))][ifelse(t(spget(me,primary)),%, [switch(1,t(spget(me,holder)),ifelse(strmatch(spget(me,holder),spget(me,primary)),on the ground,docked),[u(DIST,spget(me,altitude))] above the ground)],)]
+  [ifelse(gt(spget(me,air),0),%rAir      [round(spget(me,air),4)] kg/m3%, airspeed [u(SPEED,spget(me,airspeed))],)]
+  %rSpeed    [ifelse(gt(spget(me,warp),0),warp [spget(me,warp)],[u(SPEED,spget(me,speed))]%, climb [u(SPEED,spget(me,climb))])]
+  %rHeading  [round(spget(me,heading),1)]%, pitch [round(spget(me,pitch),1)]%, roll [round(spget(me,roll),1)]
+  %rOrder    [spget(me,order)]%rFuel     [round(spget(me,fuel),0)] of [round(spget(me,fuelmax),0)] kg
+&C_MAP $+map:@pemit %#=[u(TITLE,Map)][iter(sortby(BY_DISTANCE,u(PLANETS)),%r[ljust(spget(%i0,name),20)] [ljust(spget(%i0,sort),12)] [rjust(u(DIST,u(AWAY_FROM,%i0)),14)],,@@)]
+&PLANETS [trim(squish(iter(splist(spget(me,system)),ifelse(and(match(ship station,spget(%i0,sort)),not(spget(%i0,public))),,%i0))))]
+&AWAY_FROM [vmag(vsub(spget(%0,position),spget(me,position)))]
+&BY_DISTANCE [comp(0,sub(u(AWAY_FROM,%1),u(AWAY_FROM,%0)),f)]
+&C_GOTO $+goto *:@pemit %#=[u(ORDER,%#,helm,Course set for %0.,goto,%0)]
+&C_INTERCEPT $+intercept *:@pemit %#=[u(ORDER,%#,helm,Intercepting %0.,intercept,%0)]
+&C_MATCH $+match *:@pemit %#=[u(ORDER,%#,helm,Matching the speed of %0.,match,%0)]
+&C_ORBIT $+orbit *:@pemit %#=[u(ORDER,%#,helm,Going to an orbit around %0.,orbit,%0)]
+&C_LAND $+land *:@pemit %#=[u(ORDER,%#,helm,Landing on %0.,land,%0)]
+&C_DOCK $+dock *:@pemit %#=[u(ORDER,%#,helm,Docking to %0.,dock,%0)]
+&C_JUMP $+jump *:@pemit %#=[u(ORDER,%#,helm,Heading for the gate %0.,jump,%0)]
+&C_FACE $+face *:@pemit %#=[u(ORDER,%#,helm,Turning toward %0.,face,%0)]
+&C_COURSE $+course *:@pemit %#=[u(ORDER,%#,helm,Turning to %0.,turn,%0)]
+&C_SPEED $+speed *:@pemit %#=[u(ORDER,%#,helm,Speed %0 m/s.,speed,%0)]
+&C_WARP $+warp *:@pemit %#=[u(ORDER,%#,helm,Warp %0.,warp,%0)]
+&C_THRUST $+thrust *:@pemit %#=[u(ORDER,%#,helm,Thrust %0.,thrust,%0)]
+&C_STOP $+stop:@pemit %#=[u(ORDER,%#,helm,Engines stopped.,stop)]
+&C_UNDOCK $+undock:@pemit %#=[u(ORDER,%#,helm,Undocking.,undock)]
+&C_ETA $+eta * *:@pemit %#=[u(ETA,%#,%0,%1)]
+&ETA [setq(0,ulocal(MAY,%0,helm))][ifelse(strlen(%q0),%q0,[setq(1,spplan(me,%1,%2))][ifelse(strmatch(%q1,#-*),ulocal(ERROR,%q1),[u(TIME,fdiv(first(%q1),spsystem(spget(me,system),factor)))] for you%, [u(TIME,first(%q1))] in space%, [round(extract(%q1,2,1),0)] kg of fuel: [last(%q1)].)])]
+
+# ---- Sensors
+
+&C_SCAN $+scan:@pemit %#=[setq(5,u(MAY,%#,sensors))][ifelse(strlen(%q5),%q5,u(SCAN))]
+&SCAN
+  [u(TITLE,Contacts)][ifelse(t(spcontacts(me)),,%rNothing.)]
+  [iter(spcontacts(me),%r[rjust(c%i0,5)] [ljust(u(LOOKS,%i0),24)] [rjust(u(DIST,spcontact(me,%i0,distance)),12)] [rjust(round(first(spcontact(me,%i0,bearing)),0),5)] [rjust(round(rest(spcontact(me,%i0,bearing)),0),4)]  closing [u(SPEED,spcontact(me,%i0,closing))],,@@)]
+&LOOKS [ifelse(gte(spcontact(me,%0,strength),10),[spcontact(me,%0,sort)] [ifelse(strlen(spcontact(me,%0,transponder)),"[spcontact(me,%0,transponder)]",)],an echo)]
+&C_SCAN_ONE $+scan *:@pemit %#=[setq(5,u(MAY,%#,sensors))][ifelse(strlen(%q5),%q5,u(SCAN_ONE,edit(lcstr(%0),c,)))]
+&SCAN_ONE
+  [ifelse(strmatch(spcontact(me,%0,distance),#-*),There is no such contact.,
+  [u(TITLE,Contact c%0)]%rLooks    [u(LOOKS,%0)]%rStrength [round(spcontact(me,%0,strength),1)]%rDistance [u(DIST,spcontact(me,%0,distance))]
+  %rBearing  [round(first(spcontact(me,%0,bearing)),1)] to the left%, [round(rest(spcontact(me,%0,bearing)),1)] up%rSpeed    [u(SPEED,spcontact(me,%0,speed))]%, closing [u(SPEED,spcontact(me,%0,closing))]
+  %rSize     [ifelse(gte(spcontact(me,%0,strength),10),[u(DIST,mul(2,spcontact(me,%0,radius)))],unknown)])]
+
+# ---- Tactical
+
+&C_WEAPONS $+weapons:@pemit %#=[setq(5,u(MAY,%#,tactical))][ifelse(strlen(%q5),%q5,u(WEAPONS))]
+&WEAPONS [u(TITLE,Weapons)][iter(u(OF_SORT,beam) [u(OF_SORT,launcher)],%r[ljust(%i0,14)] [u(BAR,spget(me,%i0/charge))] charge  [rjust(u(PERCENT,spget(me,%i0/health)),5)] health  [u(DIST,spget(me,%i0/range))][ifelse(strmatch(spget(me,%i0/sort),launcher),%, [spget(me,%i0/ammo)] left,)],,@@)]
+&C_FIRE $+fire *=*:@pemit %#=[setq(5,u(MAY,%#,tactical))][ifelse(strlen(%q5),%q5,u(FIRE,%0,%1))]
+&FIRE [setq(0,spfire(me,%0,%1))][switch(%q0,#-*,ulocal(ERROR,%q0),[ulocal(TELL_ALL,switch(%q0,launched*,A missile leaves the ship.,The %0 fires.))][switch(%q0,hit *,Hit: contact [extract(%q0,2,1)].,miss,Missed.,blocked *,[u(BODY_NAME,rest(%q0))] is in the way.,The missile is on its way.)])]
+
+# ---- Engineering
+
+&C_POWER $+power:@pemit %#=[setq(5,u(MAY,%#,engineering))][ifelse(strlen(%q5),%q5,u(POWER))]
+&POWER
+  [u(TITLE,Energy)]%rMade [spget(me,energymade)] W%, used [spget(me,energyused)] W
+  %r[ljust(Device,14)] [ljust(Sort,10)] [ljust(Health,10)] [rjust(Level,6)] [rjust(Share,6)]
+  [iter(spget(me,devices),%r[ljust(%i0,14)] [ljust(spget(me,%i0/sort),10)] [u(BAR,spget(me,%i0/health))] [rjust(u(PERCENT,spget(me,%i0/level)),6)] [rjust(spget(me,%i0/share),6)],,@@)]
+&C_SHARE $+power *=*:@pemit %#=[setq(5,u(MAY,%#,engineering))][ifelse(strlen(%q5),%q5,u(SHARE,%0,%1))]
+&SHARE [setq(0,spset(me,%0/share,%1))][ifelse(strlen(%q0),ulocal(ERROR,%q0),The %0 now has a share of %1.)]
+&C_REPAIR $+repair *:@switch [setq(5,u(MAY,%#,engineering))][switch(1,t(strlen(%q5)),1,strmatch(spget(me,%0/health),#-*),2,t(v(REPAIRING)),3,gte(spget(me,%0/health),1),4,5)]=1,{@pemit %#=[u(MAY,%#,engineering)]},2,{@pemit %#=There is no such device.},3,{@pemit %#=The team already works on the [v(REPAIRING)].},4,{@pemit %#=Nothing is broken there.},{&REPAIRING me=%0;@pemit %#=The team begins to work on the %0.;@wait [v(REPAIR_TIME)]=@trigger me/REPAIRED=%0}
+&REPAIR_TIME 10
+&REPAIRED &REPAIRING me=;think [setq(0,spset(me,%0/health,min(1,add(spget(me,%0/health),0.25))))][u(TELL,engineering,[capstr(%0)]: [ifelse(strlen(%q0),u(ERROR,%q0),repaired up to [u(PERCENT,spget(me,%0/health))].)])]
+
+# ---- Communications
+
+&C_HAIL $+hail *=*:@pemit %#=[setq(5,u(MAY,%#,communications))][ifelse(strlen(%q5),%q5,u(HAIL,%0,%1))]
+&HAIL [setq(0,sphail(me,%0,%1))][switch(%q0,#-*,ulocal(ERROR,%q0),0,Nobody can hear you.,You say to %0: %1)]
+&C_TRANSPONDER $+transponder *:@pemit %#=[setq(5,u(MAY,%#,communications))][ifelse(strlen(%q5),%q5,ifelse(strlen(spset(me,transponder,%0)),It is too long.,The transponder now says: %0))]
+
+# ---- What the module tells
+
+&DONE_DONE Done: %0.
+&DONE_FUEL No more fuel!
+&DONE_LIMIT We cannot go faster.
+&DONE_IMPOSSIBLE Impossible: %0.
+&DONE_PLANET The warp field stops: we are too close to a planet.
+&DONE_GROUND We are on the ground.
+&DONE_EDGE This is the end of space.
+&DONE_REFUSED They refuse: %0.
+&SPACE`DONE think [u(TELL,helm,u(DONE_[ucstr(%1)],%0))]
+&SPACE`FUEL think [u(TELL,engineering,The tank is empty!)]
+&SPACE`SPHERE think [u(TELL,helm,[ifelse(t(%0),We are now near [u(BODY_NAME,%0)].,We are far from everything.)])]
+&SPACE`AIR think [u(TELL_ALL,ifelse(%0,The hull begins to shake: we enter the air of [u(BODY_NAME,%1)].,The sky becomes black: we are in space.))]
+&SPACE`LAND think [u(TELL_ALL,A soft shock: the ship is on the ground of [u(BODY_NAME,%0)].)][tel(me,u(OUTSIDE,%0,SURFACE))]
+&SPACE`LEAVE think [u(TELL_ALL,The ship leaves the ground.)][tel(me,v(AWAY))]
+&SPACE`COLLISION think [u(TELL_ALL,ansi(hr,A terrible shock throws you to the floor!))][spdamage(me,%2)]
+&SPACE`ALERT think [u(TELL,helm,ansi(hr,Collision in [round(%1,0)] seconds!))]
+&SPACE`DOCK think [u(TELL_ALL,A noise of metal: we are docked.)][tel(me,u(OUTSIDE,%0,DOCKROOM))]
+&SPACE`UNDOCK think [u(TELL_ALL,The clamps open: we are free.)][tel(me,v(AWAY))]
+&SPACE`SYSTEM think [u(TELL,helm,Welcome to [spsystem(%0,name)].)]
+&SPACE`JUMP think [u(TELL_ALL,The stars become lines%, then points again.)]
+&SPACE`REGION think [u(TELL,sensors,[ifelse(t(%0),We are inside [u(BODY_NAME,%0)]: the sensors are blind.,The screens are clear again.)])]
+&SPACE`CONTACT think [setq(0,switch(%1,new,New contact: c%0.,back,Contact c%0 is back.,lost,Contact c%0 is lost.,stronger,ifelse(lt(%2,100),Contact c%0 is clearer: [u(LOOKS,%0)].,)))][ifelse(strlen(%q0),u(TELL,sensors,%q0),)]
+&SPACE`HIT think [u(TELL_ALL,ansi(hy,The ship shakes: hit on the %1!))][u(TELL,tactical,[ifelse(gt(%2,0),The shield took [round(mul(100,fdiv(%2,%0)),0)]%% of it.,The shield did nothing.)] [ifelse(%4,It was c%4.,)])]
+&SPACE`DAMAGE think [u(TELL,engineering,[capstr(%0)]: [ifelse(gt(%1,0),damaged%, [u(PERCENT,%1)] left.,destroyed!)])]
+&SPACE`DESTROYED think [u(TELL_ALL,ansi(hr,Everything becomes dark and silent: the ship is a wreck.))]
+&SPACE`MISSILE think [u(TELL,tactical,switch(%1,hit,The missile hits!,shot,The missile was shot.,The missile is lost.))]
+&SPACE`HAIL think [u(TELL,communications,[ifelse(%0,c%0,Somebody)] says: %1)]
+&SPACE`GUEST think [u(TELL_ALL,ifelse(%1,A ship docks.,A ship leaves.))]
+# The room %1 of the planet or the station %0: SURFACE or DOCKROOM of its object
+&OUTSIDE [setq(9,xget(spget(%0,object),%1))][ifelse(t(%q9),%q9,v(AWAY))]
+
+# Its rooms: again after each change. INSIDE is the use lock: outside, its commands do not answer
+&INSIDE [strmatch(zone(loc(%#)),num(me))]
+&REFIT set(me,ROOMS:[filter(IS_MINE,setunion(v(ENTRANCE),lrooms(v(ENTRANCE),20)))])
+&IS_MINE [strmatch(zone(%0),num(me))]
+
+# ---- The way out of a ship, and into it
+
+@object airlock "Airlock Parent"
+@type exit
+&EXITTO [setq(0,zone(home(me)))][ifelse(strmatch(loc(%q0),xget(%q0,AWAY)),,loc(%q0))]
+&DESC The airlock of the ship. It opens on a dock, or on the ground.
+&FAIL The airlock is closed: there is nothing outside.
+
+@object ramp "Ramp Parent"
+@type exit
+&EXITTO [xget(first(filter(IS_SHIP,lcon(home(me)))),ENTRANCE)]
+&IS_SHIP [hasattr(%0,ENTRANCE)]
+&DESC The way into the first ship that is here.
+&FAIL There is no ship here.
