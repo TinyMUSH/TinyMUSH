@@ -1,10 +1,12 @@
 # Plan of the Work
 
-Updated on December 30, 2026, after v4.0.0.1511.
+Updated on December 30, 2026, after v4.0.0.1549.
 
 What remains to do, and how we work. [DESIGN.md](DESIGN.md) tells how each part was made and why, and [CHANGELOG.md](../../CHANGELOG.md) what each version changed.
 
-**No step is in progress.** The 27 steps of the plan are finished: see [below](#finished-steps).
+**Step 28: the space engine.** A module that simulates ships and planets, with the ship itself in softcode. Its plan is in [SPACE.md](SPACE.md). It is not started.
+
+The 27 steps before it are finished: see [below](#finished-steps).
 
 ## Not decided
 
