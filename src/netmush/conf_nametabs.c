@@ -65,6 +65,18 @@ static NAMETAB decomp_sw[] = {
     {(char *)"pretty", 1, CA_PUBLIC, DECOMP_PRETTY},
     {NULL, 0, 0, 0}};
 
+static NAMETAB recover_sw[] = {
+    {(char *)"list", 1, CA_WIZARD, RECOVER_LIST},
+    {(char *)"purge", 1, CA_WIZARD, RECOVER_PURGE},
+    {NULL, 0, 0, 0}};
+
+static NAMETAB snapshot_sw[] = {
+    {(char *)"compare", 1, CA_PUBLIC, SNAPSHOT_COMPARE},
+    {(char *)"delete", 1, CA_PUBLIC, SNAPSHOT_DELETE},
+    {(char *)"list", 2, CA_PUBLIC, SNAPSHOT_LIST},
+    {(char *)"load", 2, CA_PUBLIC, SNAPSHOT_LOAD},
+    {NULL, 0, 0, 0}};
+
 static NAMETAB destroy_sw[] = {
     {(char *)"instant", 4, CA_PUBLIC, DEST_INSTANT | SW_MULTIPLE},
     {(char *)"override", 8, CA_PUBLIC, DEST_OVERRIDE | SW_MULTIPLE},
@@ -783,6 +795,7 @@ CMDENT command_table[] = {
     {(char *)"@quota", quota_sw, CA_PUBLIC, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_quota}},
     {(char *)"@quitprogram", NULL, CA_PUBLIC, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_quitprog}},
     {(char *)"@readcache", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_readcache}},
+    {(char *)"@recover", recover_sw, CA_WIZARD, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_recover}},
     {(char *)"@redirect", NULL, CA_PUBLIC, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_redirect}},
     {(char *)"@reference", reference_sw, CA_PUBLIC, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_reference}},
     {(char *)"@restart", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_restart}},
@@ -792,6 +805,7 @@ CMDENT command_table[] = {
     {(char *)"@search", NULL, CA_PUBLIC, SRCH_SEARCH, CS_ONE_ARG | CS_NOINTERP, NULL, NULL, NULL, {do_search}},
     {(char *)"@set", set_sw, CA_NO_SLAVE | CA_GBL_BUILD | CA_NO_GUEST, 0, CS_TWO_ARG, NULL, NULL, NULL, {do_set}},
     {(char *)"@shutdown", shutdown_sw, CA_WIZARD, 0, CS_ONE_ARG, NULL, NULL, NULL, {do_shutdown}},
+    {(char *)"@snapshot", snapshot_sw, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_snapshot}},
     {(char *)"@sshkey", sshkey_sw, CA_NO_GUEST | CA_PLAYER, 0, CS_TWO_ARG, NULL, NULL, NULL, {do_sshkey}},
     {(char *)"@stats", stats_sw, CA_PUBLIC, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {do_stats}},
     {(char *)"@startslave", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_startslave}},
@@ -1067,6 +1081,8 @@ CONF conftable[] = {
     {(char *)"raw_helpfile", cf_raw_helpfile, CA_STATIC, CA_DISABLED, NULL, 0},
     {(char *)"read_remote_desc", cf_bool, CA_GOD, CA_PUBLIC, &mushconf.read_rem_desc, (long)"@Desc is public, even to players not nearby"},
     {(char *)"read_remote_name", cf_bool, CA_GOD, CA_PUBLIC, &mushconf.read_rem_name, (long)"Names are public, even to players not nearby"},
+    {(char *)"recover_days", cf_int, CA_GOD, CA_WIZARD, &mushconf.recover_days, 0},
+    {(char *)"recover_size", cf_int, CA_GOD, CA_WIZARD, &mushconf.recover_size, 0},
     {(char *)"register_create_file", cf_string, CA_STATIC, CA_GOD, (int *)&mushconf.regf_file, MBUF_SIZE},
     {(char *)"register_limit", cf_int, CA_GOD, CA_PUBLIC, &mushconf.register_limit, 0},
     {(char *)"register_site", cf_site, CA_GOD, CA_DISABLED, (int *)&mushstate.access_list, H_REGISTRATION},
@@ -1090,6 +1106,7 @@ CONF conftable[] = {
     {(char *)"see_owned_dark", cf_bool, CA_GOD, CA_PUBLIC, &mushconf.see_own_dark, (long)"look shows DARK objects owned by you"},
     {(char *)"signal_action", cf_option, CA_STATIC, CA_GOD, &mushconf.sig_action, (long)sigactions_nametab},
     {(char *)"site_chars", cf_int, CA_GOD, CA_WIZARD, &mushconf.site_chars, MBUF_SIZE - 2},
+    {(char *)"snapshot_limit", cf_int, CA_GOD, CA_PUBLIC, &mushconf.snapshot_limit, 0},
     {(char *)"space_compress", cf_bool, CA_GOD, CA_PUBLIC, &mushconf.space_compress, (long)"Multiple spaces are compressed to a single space"},
     {(char *)"slave_timeout", cf_int, CA_GOD, CA_WIZARD, &mushconf.slave_timeout, 0},
     {(char *)"ssh_port", cf_int, CA_STATIC, CA_PUBLIC, &mushconf.ssh_port, 0},

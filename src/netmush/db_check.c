@@ -1165,6 +1165,7 @@ void do_dbck(dbref player, dbref cause, int key)
 	check_exit_chains();
 	check_contents_chains();
 	purge_going();
+	object_copies_check();
 
 	if (!mushstate.standalone && (player != NOTHING))
 	{

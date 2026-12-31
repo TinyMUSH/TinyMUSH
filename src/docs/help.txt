@@ -524,9 +524,9 @@ Other:
 @decompile	@doing		@entrances	@find		@floaters
 @grep
 @last		@list		@listcommands	@listmotd	@password
-@reference	@scan		@search		@sshkey		@stats
-@sweep		@warnings	@wcheck		@whereis	examine
-inventory
+@reference	@scan		@search		@snapshot	@sshkey
+@stats		@sweep		@warnings	@wcheck		@whereis
+examine		inventory
 kill		look		score		version		CHARSET
 DOING		IDLE		INFO		LOGOUT		OUTPUTPREFIX
 OUTPUTSUFFIX	PUEBLOCLIENT	QUIT		SESSION		WHO
@@ -2286,6 +2286,9 @@ Example:
   protection given by the SAFE flag. Players are always considered SAFE.
   Objects not owned by the destroyer may be considered SAFE, depending
   on the MUSH configuration (see 'wizhelp unowned_safe').
+ 
+  A wizard can give back an object for some time after its destruction: see
+  'wizhelp @recover'.
  
   The following switches are available:
     /instant   - Immediately destroy the object.
@@ -4846,6 +4849,52 @@ else is considered neuter.
  
 Example: @sex me = female
          @sex me = No thank you		[Silly. Treated as neuter.]
+ 
+& @snapshot
+  Command: @snapshot <object>[=<name>]
+           @snapshot/list [<object>]
+           @snapshot/compare <object>=<name>
+           @snapshot/load <object>=<name>
+           @snapshot/delete <object>=<name>
+ 
+  Keeps a copy of the attributes and the locks of an object that you control,
+  to give them back later. Make one before you change your code. <name> has
+  letters without accents, digits, - and _. Without a name, it is the date.
+ 
+  The following switches are available:
+    /list    - List the snapshots of an object, or of all those you control.
+    /compare - Tell what /load would change.
+    /load    - The object has the attributes and the locks of the snapshot
+               again. An attribute that it did not have then is removed.
+    /delete  - Delete the snapshot.
+ 
+  /load does not change the name, the flags, the powers, the parent, the zone
+  or the place of the object. Attributes that you cannot change, such as those
+  of a wizard, stay as they are.
+ 
+  Continued in 'help @snapshot2'.
+ 
+& @snapshot2
+  The objects of a player can have 20 snapshots, unless the MUSH chose another
+  number: see config(snapshot_limit). They stay until you delete them, or
+  until the object is destroyed and cannot come back.
+ 
+  Example:
+    > @snapshot Radio=before
+    Snapshot before of Radio(#58) made.
+    > &power Radio=0
+    > &channel Radio=5
+    > @snapshot/compare Radio=before
+      Changed   POWER
+      Removed   CHANNEL
+    2 attributes would change.
+    > @snapshot/load Radio=before
+      Changed   POWER
+      Removed   CHANNEL
+    2 attributes restored.
+ 
+  This command is an idea from RhostMUSH.
+  See also: @decompile, @edit, @cpattr, @wipe.
  
 & @speechformat
   Attribute: Speechformat

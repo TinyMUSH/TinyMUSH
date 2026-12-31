@@ -24,10 +24,12 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 - The game can run an attribute when something happens: see `wizhelp event_handler`.
 - [SQL](INSTALL.md#sql), with SQLite, PostgreSQL or MariaDB.
 - A [space engine](src/modules/space/README.md): ships, planets and combat, in a module.
+- `@snapshot` keeps the attributes of an object before you change them, and gives them back.
 - `@warnings` and `@wcheck` find what is missing or wrong in what you built.
 
 **For those who run a game**
 
+- `@recover` gives back an object, a room or a player that was destroyed.
 - The database is in LMDB, saved every few seconds. GDBM still works, but it is at the end of its life: see [how to change](INSTALL.md#change-the-database).
 - The [flatfiles](docs/Code/FLATFILE_FORMAT.md) have a checksum, and the mail and the channels have their own. Those of TinyMUSH 3 can still be loaded, and those of TinyMUX and PennMUSH [converted](docs/CONVERTING.md).
 - [Several games](INSTALL.md#several-games-on-one-computer) can share one installation, each with the texts that it wants.
@@ -42,6 +44,12 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 - [Modules](docs/Code/MODULES.md) can have their own flags, powers, help, operations of the API, network protocols, and programs beside the server.
 
 ## Versions
+
+### v4.0.0.1591
+
+- **`@recover` gives back a destroyed object.** The game keeps a copy of each object that is destroyed, for 30 days and up to 50 megabytes. A wizard can list them and give one back, with its number if it is still free, its name, flags, attributes, locks, owner and place. A room comes back with its exits, and a player with their password. See `wizhelp @recover`, and `recover_days`: with 0, nothing is kept, as before.
+- **`@snapshot` keeps the attributes and the locks of an object**, for all those who control it: make one before you change your code, `/compare` tells what changed, and `/load` gives them back. See `help @snapshot`.
+- Both are ideas from RhostMUSH: thanks to its team. The code is ours.
 
 ### v4.0.0.1585
 

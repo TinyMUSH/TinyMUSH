@@ -1470,6 +1470,7 @@ static void run_startup(void)
 	}
 
 	history_load();
+	object_copies_load();
 
 	/*
 	 * We have to do an update, even though we're starting up, because

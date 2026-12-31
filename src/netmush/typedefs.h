@@ -1109,6 +1109,9 @@ typedef struct confdata
     int retry_limit;           /*!< close conn after this many bad logins */
     int connection_log;        /*!< Keep a history of the connections, for connlog() */
     int connection_log_days;   /*!< Days before a connection leaves this history */
+    int recover_days;          /*!< Days before the copy of a destroyed object is lost, 0 for no copy */
+    int recover_size;          /*!< Megabytes that these copies can take */
+    int snapshot_limit;        /*!< Snapshots that a player can keep */
     int login_fail_limit;      /*!< Wrong passwords of an address in login_fail_period, 0 for no limit */
     int login_fail_period;     /*!< Seconds to forget them */
     int output_limit;          /*!< Max # chars queued for output */
@@ -1589,3 +1592,21 @@ typedef void (*handler_cs_two_args_t)(dbref, dbref, int, char *, char *);
 typedef void (*handler_cs_two_args_cmdargs_t)(dbref, dbref, int, char *, char *, char *[], int);
 typedef void (*handler_cs_two_args_argv_t)(dbref, dbref, int, char *, char *[], int);
 typedef void (*handler_cs_two_args_cmdargs_argv_t)(dbref, dbref, int, char *, char *[], int, char *[], int);
+
+/** Copy of an object in a file: a destroyed object for \@recover, or a \@snapshot */
+typedef struct object_copy
+{
+    dbref object;     /*!< Its number */
+    int type;         /*!< Its type */
+    time_t date;      /*!< When the copy was made */
+    time_t created;   /*!< When the object was created */
+    time_t room_date; /*!< For an exit destroyed with its room: date of the copy of this room */
+    dbref owner;      /*!< Its owner at that time */
+    dbref place;      /*!< Where it was */
+    long size;        /*!< Size of the file */
+    char *name;       /*!< Its name */
+    char *label;      /*!< Name of the snapshot, or NULL if the object was destroyed */
+} OBJECT_COPY;
+
+/** What to do with an attribute of a copy: data, number, flags, text */
+typedef void (*OBJECT_COPY_ATTRIBUTE)(void *data, int number, int flags, const char *text);

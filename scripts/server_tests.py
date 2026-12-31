@@ -10946,6 +10946,351 @@ def test_paths(new_server, checks):
     gives(wizard, "alive", "alive")
 
 
+def object_copies(server):
+    """Files of the copies of objects."""
+    path = os.path.join(server.dir, "db", "netmush.objects")
+    return path, sorted(os.listdir(path)) if os.path.isdir(path) else []
+
+
+def test_recover_object(new_server, checks):
+    """@recover gives back a destroyed object, as it was."""
+    server = new_server("recover", start=False)
+    config = read_file(server.config) + "\ncommand_quota_max 100000\nquotas yes\nevent_handler #1\n"
+    write_file(server.config, config)
+    server.start()
+    wizard, joe = players(server, "Joe")
+    wizard.run("@quota/set *Joe=50")
+
+    def value(call, client=None):
+        text = (client or wizard).run(f"think <[{call}]>").rsplit("<done", 1)[0]
+        return text[text.index("<") + 1:text.rindex(">")]
+
+    def made(call, client=joe):
+        return "#" + re.search(r"#(\d+)", value(call, client)).group(1)
+
+    def says(name, client, command, expected):
+        found = client.run(command)
+        checks.check(name, expected in found, found)
+        return found
+
+    hall = made("create(Hall,,r)")
+    box = made("create(Box of Joe,10)")
+    joe.run(f"@teleport me={hall}")
+    joe.run(f"&note {box}=%r[ansi(r,red)] \"quoted\" \\\\ [add(1,2)]")
+    joe.run(f"@set {box}/note=visual")
+    joe.run(f"@lock {box}=me")
+    joe.run(f"@lock/use {box}={hall}")
+    joe.run(f"@listen {box}=*hello*")
+    joe.run(f"@forwardlist {box}={hall}")
+    joe.run(f"@set {box}=puppet")
+    joe.run(f"@parent {box}={hall}")
+    joe.run(f"@link {box}={hall}")
+    joe.run(f"drop {box}")
+    fields = "|".join(f"[{call}]" for call in (f"name({box})", f"flags({box})", f"loc({box})", f"home({box})", f"owner({box})", f"parent({box})", f"objid({box})", f"money({box})",
+                                               f"xget({box},note)", f"flags({box}/note)", f"lock({box})", f"lock({box}/use)", f"xget({box},listen)", f"xget({box},forwardlist)", f"sort(lattr({box}))"))
+    before, quota = value(fields), value("[xget(*Joe,rquota)]|[money(*Joe)]")
+
+    # A thing, in the same place with the same number
+    says("nothing yet", wizard, "@recover", "0 objects to recover.")
+    joe.run(f"@destroy/instant {box}")
+    checks.check("destroyed", value(f"type({box})").startswith("#-1"), value(f"type({box})"))
+    says("only for the wizards", joe, "@recover", "Permission denied")
+    listed = says("list", wizard, "@recover", "1 object to recover.")
+    checks.check("a line of the list", re.search(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d  THING +Joe +" + box + " Box of Joe\r\n", listed), listed)
+    path, files = object_copies(server)
+    checks.check("one file, only for the server", len(files) == 1 and os.stat(path).st_mode & 0o077 == 0 and os.stat(os.path.join(path, files[0])).st_mode & 0o077 == 0, files)
+    says("recovered", wizard, f"@recover {box}", "Recovered: Box of Joe(" + box)
+    checks.check("as it was", value(fields) == before, f"{before!r} {value(fields)!r}")
+    checks.check("its price and its quota", value("[xget(*Joe,rquota)]|[money(*Joe)]") == quota, f"{quota} {value('[xget(*Joe,rquota)]|[money(*Joe)]')}")
+    checks.check("its file is deleted", object_copies(server)[1] == [])
+    says("only once", wizard, f"@recover {box}", "There is no such object")
+    checks.check("it is in the room", box in value(f"lcon({hall})").split(), value(f"lcon({hall})"))
+    joe.run("say hello there")
+    checks.check("the database is right", "error" not in wizard.run("@dbck").lower())
+
+    # @destroy, then the periodic cleaning
+    joe.run(f"@destroy {box}")
+    says("not destroyed yet", wizard, "@recover", "0 objects to recover.")
+    wizard.run("@dbck")
+    says("destroyed by the cleaning", wizard, "@recover", "1 object to recover.")
+    # Another object takes the number
+    wizard.run("@dbck")
+    wizard.run("@dbck")
+    other = made("create(Other,10)")
+    checks.check("the number is used again", other == box, f"{other} {box}")
+    found = says("another number", wizard, f"@recover {box}", f"Another object has its old number, {box}")
+    new = "#" + re.search(r"Box of Joe\(#(\d+)", found).group(1)
+    checks.check("the new one", new != box and value(f"name({box})") == "Other" and value(f"loc({new})") == hall, found)
+    joe.run(f"@destroy/instant {new}")
+    joe.run(f"@destroy/instant {box}")
+    wizard.run("@dbck")
+    wizard.run("@dbck")
+    first = made("create(First,10)")
+    joe.run(f"@destroy/instant {first}")
+    wizard.run("@dbck")
+    wizard.run("@dbck")
+    second = made("create(Second,10)")
+    joe.run(f"@destroy/instant {second}")
+    checks.check("the same number twice", first == second)
+    says("the last one", wizard, "@recover/list Sec*", f" {second} Second")
+    found = says("the one before", wizard, "@recover/list first", "1 object to recover.")
+    exact = re.search(r"#\d+:\d+", found).group(0)
+    says("list of a player", wizard, "@recover/list *=Joe", "4 objects to recover.")
+    says("list of another player", wizard, "@recover/list *=#1", "0 objects to recover.")
+    says("list of nobody", wizard, "@recover/list *=nosuch", "I couldn't find that player.")
+    says("an exact copy, with a new name", wizard, f"@recover {exact}=Renamed", "Recovered: Renamed(")
+    for wrong in ("box", "#", "#99999", "#-1", f"{second}x", f"{second}:", f"{second}:1x", "#99999999999999999999"):
+        says(f"wrong object {wrong}", wizard, f"@recover {wrong}", "There is no such object")
+    says("purge one", wizard, f"@recover/purge {second}", "1 object cannot")
+    says("purge all", wizard, "@recover/purge all", "2 objects cannot")
+    checks.check("no file", object_copies(server)[1] == [], object_copies(server)[1])
+
+    # An exit, then a room with its exits
+    away = made("create(Away,,r)")
+    joe.run(f"@open North;n={away}")
+    north = value(f"lexits({hall})")
+    exits = f"[name({north})]|[loc({north})]|[lexits({hall})]"
+    before = value(exits)
+    joe.run(f"@destroy/instant {north}")
+    checks.check("no exit", value(f"lexits({hall})") == "")
+    says("an exit", wizard, f"@recover {north}", "Recovered: North")
+    checks.check("the exit is as it was", value(exits) == before, f"{before!r} {value(exits)!r}")
+    joe.run(f"@open South={away}")
+    before = value(f"[name({hall})]|[sort(lexits({hall}))]|[xget({hall},desc)]")
+    joe.run(f"@teleport me={away}")
+    joe.run(f"@destroy/instant {hall}")
+    says("a room and two exits", wizard, f"@recover {hall}", "With 2 exits.")
+    checks.check("the room is as it was", value(f"[name({hall})]|[sort(lexits({hall}))]|[xget({hall},desc)]") == before, before)
+    checks.check("the database is still right", "error" not in wizard.run("@dbck").lower() and value(f"words(lexits({hall}))") == "2")
+    wizard.run("@teleport me=#0")
+    joe.run(f"@destroy/instant {hall}")
+    wizard.run("@dbck")
+    wizard.run("@dbck")
+    taken = [made("create(Taken,10)") for _ in range(3)]
+    found = says("a room under another number", wizard, f"@recover {hall}", "With 2 exits.")
+    new = "#" + re.search(r"Hall\(#(\d+)", found).group(1)
+    checks.check("the exits follow it", hall in taken and value(f"words(lexits({new}))") == "2", found)
+    south = value(f"first(lexits({new}))")
+    joe.run(f"@destroy/instant {south}")
+    joe.run(f"@destroy/instant {new}")
+    says("an exit without its room is where the wizard is", wizard, f"@recover {south}", "Recovered: ")
+    checks.check("it is here", south in value("lexits(#0)").split(), value("lexits(#0)"))
+    wizard.run(f"@destroy/instant {south}")
+
+    # What only #1 can give
+    wizard.run("@pcreate Ann=Same12-pass")
+    wizard.run("@quota/set *Ann=50")
+    ann_dbref = value("num(*Ann)")
+    tool = made("create(Tool,10)", wizard)
+    crate = made("create(Crate,10)")
+    wizard.run(f"@set {crate}=wizard")
+    lens = made("create(Lens,10)")
+    wizard.run(f"@power {lens}=control_all")
+    wizard.run("@set *Ann=wizard")
+    ann = Client(server, ("Ann", "Same12-pass"))
+    for thing in (tool, crate, lens):
+        wizard.run(f"@destroy/instant {thing}")
+        says("only #1", ann, f"@recover {thing}", "Only #1 can recover it")
+        checks.check("nothing is made", value(f"type({thing})").startswith("#-1"), value(f"type({thing})"))
+        says("#1 can", wizard, f"@recover {thing}", "Recovered: ")
+    checks.check("with its flag", "W" in value(f"flags({crate})") and value(f"haspower({lens},control_all)") == "1")
+    joe.run(f"@set {taken[2]}=!safe")
+    joe.run(f"@destroy/instant {taken[2]}")
+    says("a wizard can recover the others", ann, f"@recover {taken[2]}", "Recovered: Taken")
+    checks.check("it is still an object of Joe", value(f"owner({taken[2]})") == value("num(*Joe)"))
+
+    # A player: their name, alias, password and quota
+    joe_dbref = value("num(*Joe)")
+    joe.run("@alias me=Jojo;Jay")
+    joe.run("&bio me=Hello")
+    joe.close()
+    wizard.run("@destroy/instant/override *Joe")
+    checks.check("no player", value("num(*Joe)").startswith("#-1"))
+    wizard.run("@pcreate Jay=Same12-pass")
+    wizard.run("@pcreate Joe=Same12-pass")
+    says("the name is taken", ann, f"@recover {joe_dbref}", "The name Joe is already taken.")
+    says("not a name", ann, f"@recover {joe_dbref}=a*b", "This name is not valid.")
+    says("a player", ann, f"@recover {joe_dbref}=Joseph", "Recovered: Joseph")
+    checks.check("their names", value("num(*Jojo)") == value("num(*Joseph)") and value("num(*Jay)") != value("num(*Joseph)") and value("xget(*Joseph,alias)") == "Jojo", value("xget(*Joseph,alias)"))
+    checks.check("their attribute", value("xget(*Joseph,bio)") == "Hello")
+    checks.check("their quota", value("first(xget(*Joseph,rquota))") == "49", value("[xget(*Joseph,quota)]/[xget(*Joseph,rquota)]"))
+    joseph = Client(server, ("Joseph", "Same12-pass"))
+    checks.check("their password", "I am Joseph" in joseph.run("think I am [name(me)]"))
+    joseph.run("@create Hat")
+    checks.check("they can build", value("first(xget(*Joseph,rquota))") == "48", value("xget(*Joseph,rquota)"))
+
+    # The object of a player who does not exist any more is for who recovers it
+    hat = value("num(*Joseph)", joseph) and made("create(Cap,10)", joseph)
+    joseph.run(f"@destroy/instant {hat}")
+    joseph.close()
+    wizard.run("@destroy/instant/override *Joseph")
+    wizard.run("@pcreate Newcomer=Same12-pass")
+    says("without its owner", ann, f"@recover {hat}", "Recovered: Cap")
+    checks.check("a new owner", value(f"owner({hat})") == ann_dbref, value(f"owner({hat})"))
+
+    # After a restart, even for the last number of the database
+    last = max((made("create(Pile,10)", ann) for _ in range(4)), key=lambda number: int(number[1:]))
+    ann.run(f"&note {last}=kept")
+    ann.run(f"@destroy/instant {last}")
+    ann.close()
+    server.stop()
+    path = object_copies(server)[0]
+    write_file(os.path.join(path, "destroyed.5.7"), "+TINYMUSH-OBJECT 1\nnonsense\n")
+    write_file(os.path.join(path, "destroyed.6.7"), "")
+    server.start()
+    wizard = god(server)
+    says("after a restart", wizard, f"@recover {last}", "Recovered: Pile")
+    checks.check("with its attribute", value(f"xget({last},note)") == "kept")
+    checks.check("the free numbers are right", len({made("create(Fill,10)", wizard) for _ in range(6)}) == 6 and value(f"name({last})") == "Pile" and "error" not in wizard.run("@dbck").lower())
+
+    # A damaged file changes nothing
+    wizard.run("@recover/purge all")
+    wizard.run(f"@destroy/instant {last}")
+    name = os.path.join(path, [file for file in object_copies(server)[1] if file.startswith(f"destroyed.{last[1:]}.")][0])
+    content = read_file(name)
+    write_file(name, content.replace("kept", "bad!"))
+    says("a damaged file", wizard, f"@recover {last}", "The copy of this object is damaged.")
+    write_file(name, content)
+    says("the right one", wizard, f"@recover {last}", "Recovered: Pile")
+
+    # The size: the copies of who destroys the most go first
+    wizard.run("@admin recover_size=1")
+    keeper = made("create(Keeper,10)", wizard)
+    ann = Client(server, ("Ann", "Same12-pass"))
+    wizard.run(f"@destroy/instant {keeper}")
+    ann.run("think ready")
+
+    for hundred in range(1, 7):
+        ann.run(f"@dolist lnum({hundred}00,{hundred}49)={{@create Junk##=10;@destroy/instant Junk##}}")
+        wait_for(lambda last=f"Junk{hundred}49": f" {last}" in wizard.run(f"@recover/list {last}"))
+
+    checks.check("300 objects", " Junk649" in wizard.run("@recover/list Junk649"))
+    found = wizard.run("@recover/list")
+    count = int(re.search(r"(\d+) objects? to recover", found).group(1))
+    checks.check("limit of the size", 150 < count <= 257, count)
+    checks.check("the copy of another owner stays", "1 object to recover." in wizard.run("@recover/list Keeper"))
+    checks.check("a list has an end", "And " in found and len(found.split("\r\n")) < 110, len(found.split("\r\n")))
+    checks.check("the size of the directory", len(object_copies(server)[1]) - 2 == count, (len(object_copies(server)[1]), count))
+
+    # Off
+    wizard.run("@admin recover_days=0")
+    says("no more copies", wizard, "@recover/list", "does not keep the destroyed objects")
+    wizard.run(f"@destroy/instant {last}")
+    says("off", wizard, f"@recover {last}", "does not keep the destroyed objects")
+
+
+def test_snapshot(new_server, checks):
+    """@snapshot keeps the attributes and the locks of an object, and gives them back."""
+    server = new_server("snapshot", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\nsnapshot_limit 4\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def value(call, client=None):
+        text = (client or wizard).run(f"think <[{call}]>").rsplit("<done", 1)[0]
+        return text[text.index("<") + 1:text.rindex(">")]
+
+    def says(name, client, command, expected):
+        found = client.run(command)
+        checks.check(name, expected in found, found)
+        return found
+
+    box = "#" + re.search(r"#(\d+)", value("create(Box,10)", joe)).group(1)
+    joe.run(f"&one {box}=[add(1,1)] %r \"x\"")
+    joe.run(f"&two {box}=second")
+    joe.run(f"@lock {box}=me")
+    joe.run(f"@listen {box}=*x*")
+    state = f"[xget({box},one)]|[xget({box},two)]|[xget({box},three)]|[lock({box})]|[lock({box}/use)]|[xget({box},listen)]|[flags({box}/two)]|[flags({box})]"
+    before = value(state)
+
+    says("made", joe, f"@snapshot {box}=First", f"Snapshot first of Box({box}) made.")
+    says("the same name", joe, f"@snapshot {box}=first", "already has a snapshot")
+    for wrong in ("a b", "../x", "a.b", "a/b", "x" * 32, "\u00e9"):
+        says(f"wrong name {wrong}", joe, f"@snapshot {box}={wrong}", "The name of a snapshot has 1 to 31")
+    says("nothing to change", joe, f"@snapshot/compare {box}=first", "0 attributes would change.")
+    says("nothing to load", joe, f"@snapshot/load {box}=first", "0 attributes restored.")
+    joe.run(f"&one {box}=other")
+    joe.run(f"&two {box}")
+    joe.run(f"&three {box}=new")
+    joe.run(f"@unlock {box}")
+    joe.run(f"@lock/use {box}=#0")
+    joe.run(f"@listen {box}")
+    found = says("compare", joe, f"@snapshot/compare {box}=first", "6 attributes would change.")
+    checks.check("what would change", all(re.search(rf"{what} +{name}\r\n", found, re.I) for what, name in (("Changed", "ONE"), ("Added", "TWO"), ("Removed", "THREE"), ("Added", "DefaultLock"), ("Removed", "UseLock"), ("Added", "Listen"))), found)
+    checks.check("compare changes nothing", value(f"xget({box},one)") == "other")
+    says("load", joe, f"@snapshot/load {box}=FIRST", "6 attributes restored.")
+    checks.check("as before", value(state) == before, f"{before!r} {value(state)!r}")
+    joe.run(f"@set {box}/two=no_command")
+    says("a flag of an attribute", joe, f"@snapshot/load {box}=first", "1 attribute restored.")
+    checks.check("the flag is as before", value(state) == before, value(state))
+
+    # What a player cannot change stays
+    joe.run(f"&secret {box}=old")
+    says("another one", joe, f"@snapshot {box}=second", "made.")
+    wizard.run(f"&secret {box}=by the wizard")
+    wizard.run(f"@set {box}/secret=wizard")
+    wizard.run(f"&hidden {box}=not for Joe")
+    wizard.run(f"@set {box}/hidden=wizard")
+    says("not those of a wizard", joe, f"@snapshot/load {box}=second", "You cannot change 2 other attributes.")
+    checks.check("they are the same", value(f"[xget({box},secret)]|[xget({box},hidden)]") == "by the wizard|not for Joe")
+    says("a snapshot with it", wizard, f"@snapshot {box}=third", "made.")
+    wizard.run(f"&hidden {box}")
+    says("a player cannot give it", joe, f"@snapshot/load {box}=third", "You cannot change")
+    checks.check("not there", value(f"xget({box},hidden)") == "")
+    says("a wizard can", wizard, f"@snapshot/load {box}=third", "1 attribute restored.")
+    checks.check("it is back", value(f"xget({box},hidden)") == "not for Joe")
+
+    # Players: never their password, name or money
+    says("a player", joe, "@snapshot me=self", "made.")
+    checks.check("no password in the file", not any("Password" in read_file(os.path.join(object_copies(server)[0], file)) for file in object_copies(server)[1]))
+    wizard.run("@newpassword *Joe=Other34-pass")
+    joe.run("&bio me=x")
+    says("load a player", joe, "@snapshot/load me=self", "1 attribute restored.")
+    second = Client(server, ("Joe", "Other34-pass"))
+    checks.check("the password did not change", "I am Joe" in second.run("think I am [name(me)]"))
+    second.close()
+
+    # Limits and permissions
+    says("limit", joe, f"@snapshot {box}", "can have 4 snapshots.")
+    says("not for a wizard", wizard, f"@snapshot {box}", "made.")
+    wizard.run("@pcreate Ann=Same12-pass")
+    ann = Client(server, ("Ann", "Same12-pass"))
+    for switch in ("", "/list", "/load", "/compare", "/delete"):
+        says(f"another player {switch}", ann, f"@snapshot{switch} {box}=first", "Permission denied.")
+    says("list of another player", ann, "@snapshot/list", "0 snapshots.")
+    found = says("list", joe, f"@snapshot/list {box}", "4 snapshots.")
+    checks.check("a line of the list", re.search(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d  first +Box\(" + box, found), found)
+    says("list of all", joe, "@snapshot/list", "5 snapshots.")
+    says("delete", joe, f"@snapshot/delete {box}=second", "Snapshot deleted.")
+    says("deleted", joe, f"@snapshot/load {box}=second", "has no snapshot with this name")
+    says("no name", joe, f"@snapshot/load {box}", "The name of a snapshot has")
+
+    # They stay with an object that can come back, not with another one that has its number
+    joe.run(f"@destroy/instant {box}")
+    wizard.run("@dbck")
+    wizard.run("@dbck")
+    time.sleep(1.1)  # An object is known by its number and its date
+    other = "#" + re.search(r"#(\d+)", value("create(Other,10)", joe)).group(1)
+    checks.check("the same number", other == box)
+    says("none for the new object", joe, f"@snapshot/list {box}", "0 snapshots.")
+    joe.run(f"@destroy/instant {other}")
+    wizard.run("@dbck")
+    copy = re.search(r"#\d+:\d+", wizard.run("@recover/list Box")).group(0)
+    says("the object comes back", wizard, f"@recover {copy}", "Recovered: Box")
+    says("with its snapshots", joe, f"@snapshot/list {box}", "3 snapshots.")
+    joe.close()
+    server.stop()
+    server.start()
+    wizard = god(server)
+    says("after a restart", wizard, f"@snapshot/list {box}", "3 snapshots.")
+    wizard.run(f"&one {box}=changed")
+    says("load after a restart", wizard, f"@snapshot/load {box}=first", "restored.")
+    checks.check("the text", value(f"xget({box},two)") == "second")
+    wizard.run(f"@destroy/instant {box}")
+    wizard.run("@recover/purge all")
+    checks.check("without the object, they are deleted", [file for file in object_copies(server)[1] if f".{box[1:]}." in file] == [], object_copies(server)[1])
+
+
 def test_connection_log(new_server, checks):
     """The history of the connections: who can read it, and how long the server keeps it."""
     server = new_server("connlog", start=False)
@@ -19377,6 +19722,8 @@ TESTS = {
     "objectlinks": test_object_links,
     "paths": test_paths,
     "connlog": test_connection_log,
+    "recoverobject": test_recover_object,
+    "snapshot": test_snapshot,
     "orphanzone": test_orphan_zone,
     "softcodetools": test_softcode_tools,
     "softcodecontrol": test_softcode_control,

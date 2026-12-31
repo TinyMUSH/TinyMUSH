@@ -583,6 +583,21 @@ char *power_description(dbref player, dbref target)
     return buff;
 }
 
+/** @brief Does an object have a power that only #1 can give? */
+bool powers_need_god(dbref thing)
+{
+    for (const POWERENT *fp = next_power(NULL); fp; fp = next_power(fp))
+    {
+        /* The others are set by the server */
+        if (!(fp->listperm & CA_NO_DECOMP) && (power_word(thing, fp) & fp->powervalue) && (fp->handler == ph_god))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /**
  * @brief Produce commands to set powers on target
  *

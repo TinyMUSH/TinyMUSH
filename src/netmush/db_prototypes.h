@@ -114,6 +114,9 @@ extern void flat4_write(FILE *f, int next, const int *old_table);
 extern bool flat4_detect(FILE *f);
 extern bool flat4_check(FILE *f);
 extern dbref flat4_read(FILE *f);
+extern bool flat4_write_object(FILE *f, const OBJECT_COPY *copy, bool internal);
+extern bool flat4_read_head(FILE *f, OBJECT_COPY *copy);
+extern bool flat4_read_copy(FILE *f, dbref target, OBJECT_COPY_ATTRIBUTE attribute, void *data);
 
 /* db_fwdlist.c */
 extern void fwdlist_set(dbref thing, FWDLIST *ifp);

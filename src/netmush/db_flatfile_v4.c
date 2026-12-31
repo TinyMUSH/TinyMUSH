@@ -36,6 +36,10 @@
  * end
  * +END 1234 89abcdef		size and CRC-32 of all that precedes
  *
+ * The copy of one object (object_copies.c) starts with +TINYMUSH-OBJECT 1, date,
+ * and label for a snapshot or room-destroyed for an exit. Then the object and
+ * +END, as above.
+ *
  * A bit without a name is written as a number, such as 0x40. Who changes a
  * file by hand replaces its last line with +END alone: it is then not checked.
  */
@@ -62,6 +66,7 @@
 
 #define FLAT4_MAGIC "+TINYMUSH-DATABASE "
 #define FLAT4_FORMAT 1
+#define FLAT4_OBJECT "+TINYMUSH-OBJECT 1"
 #define FLAT4_LINE (LBUF_SIZE * 4 + MBUF_SIZE) /* Each character of a text can take 4 */
 #define FLAT4_DATE "%Y-%m-%dT%H:%M:%SZ"
 
@@ -215,6 +220,8 @@ typedef struct
 	uint32_t crc;
 	uint32_t crc_utf8; /*!< The same, if the header says UTF-8 */
 	bool utf8;		   /*!< A line has other characters than those of ASCII */
+	bool single;	   /*!< Copy of one object: only the attributes that have a name */
+	bool internal;	   /*!< With the attributes that nobody sees, such as the password */
 	char *line; /*!< Current line */
 	size_t len;
 	size_t room;
@@ -590,6 +597,17 @@ static void put_object(WRITER *w, dbref i)
 	for (int number = atr_head(i, &list); number; number = atr_next(&list))
 	{
 		/* The name and the money are fields. The server ignores an attribute that it does not know */
+		if (w->single)
+		{
+			const char *name = attr_name(number);
+			const ATTR *ap = atr_num(number);
+
+			if (!name || attr_number(name) != number || !ap || (!w->internal && (ap->flags & AF_INTERNAL)))
+			{
+				continue;
+			}
+		}
+
 		if (number > 0 && number != A_NAME && number != A_MONEY && number != A_LIST && (mushstate.standalone ? number < mushstate.attr_next : (number <= anum_alc_top && atr_num(number))))
 		{
 			put_attribute(w, i, number);
@@ -609,7 +627,7 @@ static void put_object(WRITER *w, dbref i)
  */
 void flat4_write(FILE *f, int next, const int *old_table)
 {
-	WRITER w = {.f = f, .room = LBUF_SIZE};
+	WRITER w = {.f = f, .room = LBUF_SIZE, .internal = true};
 
 	w.line = (char *)XMALLOC(w.room, "line");
 	put_format(&w, "%s%d", FLAT4_MAGIC, FLAT4_FORMAT);
@@ -694,6 +712,9 @@ typedef struct
 	long long size;
 	uint32_t crc;
 	bool quiet;
+	bool single;					/*!< Copy of one object: ignore what this server does not know any more */
+	OBJECT_COPY_ATTRIBUTE attribute; /*!< What to do with the attributes, or NULL to give them to the object */
+	void *data;						/*!< For this function */
 } READER;
 
 /**
@@ -1067,6 +1088,11 @@ static bool read_flags(READER *r, char *text, dbref i)
 		}
 		else if (!read_word(name, words, 3) && !set_module_bit_name(false, i, name))
 		{
+			if (r->single)
+			{
+				continue;
+			}
+
 			return refuse(r, "unknown flag %.40s", name);
 		}
 		else if (words[0] & TYPE_MASK)
@@ -1112,6 +1138,11 @@ static bool read_powers(READER *r, char *text, dbref i)
 		}
 		else if (!read_word(name, words, 2) && !set_module_bit_name(true, i, name))
 		{
+			if (r->single)
+			{
+				continue;
+			}
+
 			return refuse(r, "unknown power %.40s", name);
 		}
 	}
@@ -1149,7 +1180,7 @@ static bool read_attribute(READER *r, char *name, dbref i)
 			return refuse(r, "Invalid attribute number %.40s", name);
 		}
 	}
-	else if (!(number = attr_number(name)))
+	else if (!(number = attr_number(name)) && !(r->single && (number = mkattr(name)) > 0))
 	{
 		return refuse(r, "attribute %.40s is not defined", name);
 	}
@@ -1206,6 +1237,12 @@ static bool read_attribute(READER *r, char *name, dbref i)
 	if (number == A_NAME || number == A_LIST || number == A_MONEY)
 	{
 		return refuse(r, "%.40s is not an attribute", name);
+	}
+
+	if (r->attribute)
+	{
+		(*r->attribute)(r->data, number, flags, text);
+		return true;
 	}
 
 	raw = info ? XASPRINTF("raw", "%c%d:%d:%s", ATR_INFO_CHAR, owner, flags, text) : NULL;
@@ -1613,4 +1650,142 @@ dbref flat4_read(FILE *f)
 
 	XFREE(r.line);
 	return ok ? mushstate.db_top : -1;
+}
+
+/*
+ * ---------------------------------------------------------------------------
+ * Copy of one object
+ */
+
+/**
+ * @brief Write the copy of an object
+ *
+ * @param f        File
+ * @param copy     What to write before the object
+ * @param internal Also the attributes that nobody sees, such as the password
+ * @return false if the file is not complete
+ */
+bool flat4_write_object(FILE *f, const OBJECT_COPY *copy, bool internal)
+{
+	WRITER w = {.f = f, .room = LBUF_SIZE, .single = true, .internal = internal};
+
+	w.line = (char *)XMALLOC(w.room, "line");
+	put_text(&w, FLAT4_OBJECT);
+	end_line(&w);
+	put_date(&w, "date", copy->date);
+
+	if (copy->label)
+	{
+		put_text(&w, "label ");
+		put_quoted(&w, copy->label);
+		end_line(&w);
+	}
+
+	if (copy->room_date)
+	{
+		put_date(&w, "room-destroyed", copy->room_date);
+	}
+
+	put_object(&w, copy->object);
+	fprintf(f, "+END %lld %08x\n", w.size, (unsigned int)w.crc);
+	XFREE(w.line);
+	return !ferror(f);
+}
+
+/**
+ * @brief Read what a copy is, without the rest
+ *
+ * @param f    File
+ * @param copy Gets it. The caller frees its name and its label
+ * @return false if this is not a copy
+ */
+bool flat4_read_head(FILE *f, OBJECT_COPY *copy)
+{
+	READER r = {.f = f, .quiet = true, .single = true, .line = (char *)XMALLOC(FLAT4_LINE, "line")};
+	bool ok = next_line(&r) && !strcmp(r.line, FLAT4_OBJECT);
+	int source = NOTHING;
+
+	copy->object = copy->place = copy->owner = NOTHING;
+	copy->type = -1;
+
+	while (ok && next_line(&r) && *r.line != '&' && *r.line != '+' && strcmp(r.line, "end"))
+	{
+		char *value = strchr(r.line, ' '), *after = NULL;
+
+		if (!value)
+		{
+			continue;
+		}
+
+		*value++ = '\0';
+
+		if (!strcmp(r.line, "name") || !strcmp(r.line, "label"))
+		{
+			char **text = (*r.line == 'n') ? &copy->name : &copy->label;
+
+			ok = !*text && read_quoted(&value, &after);
+			*text = ok ? XSTRDUP(value, "text") : *text;
+		}
+		else if (!strcmp(r.line, "type"))
+		{
+			for (int type = 0; type <= TYPE_MASK; type++)
+			{
+				copy->type = strcmp(type_names[type], value) ? copy->type : type;
+			}
+		}
+		else if (!strcmp(r.line, "date") || !strcmp(r.line, "room-destroyed") || !strcmp(r.line, "created"))
+		{
+			ok = read_date(value, (*r.line == 'd') ? &copy->date : (*r.line == 'r') ? &copy->room_date : &copy->created);
+		}
+		else if (!strcmp(r.line, "object") || !strcmp(r.line, "owner") || !strcmp(r.line, "location") || !strcmp(r.line, "exits"))
+		{
+			ok = read_number(value, INT_MIN, (*r.line == 'l') ? &copy->place : (*r.line == 'e') ? &source : (r.line[1] == 'b') ? &copy->object : &copy->owner);
+		}
+	}
+
+	/* An exit is in the room of its field exits, and its location is where it goes */
+	copy->place = (copy->type == TYPE_EXIT) ? source : copy->place;
+	XFREE(r.line);
+	return ok && copy->object >= 0 && copy->type >= 0 && copy->type < GOODTYPE && copy->name;
+}
+
+/**
+ * @brief Read the object of a copy
+ *
+ * @param f         File
+ * @param target    Object to replace. NOTHING: only the attributes, for the function
+ * @param attribute What to do with each attribute, or NULL to give it to the object
+ * @param data      For this function
+ * @return false if the file is damaged. The object is then not complete
+ */
+bool flat4_read_copy(FILE *f, dbref target, OBJECT_COPY_ATTRIBUTE attribute, void *data)
+{
+	READER r = {.f = f, .single = true, .attribute = attribute, .data = data};
+	bool ok = flat4_check(f);
+
+	r.line = (char *)XMALLOC(FLAT4_LINE, "line");
+
+	while (ok)
+	{
+		ok = next_line(&r);
+
+		if (ok && target != NOTHING && !strncmp(r.line, "object ", 7))
+		{
+			ok = read_object(&r, target);
+			break;
+		}
+
+		if (!ok || !strcmp(r.line, "end") || !strncmp(r.line, "+END", 4))
+		{
+			break;
+		}
+
+		if (target == NOTHING && *r.line == '&')
+		{
+			ok = read_attribute(&r, r.line + 1, NOTHING);
+		}
+	}
+
+	XFREE(r.line);
+	return ok;
 }

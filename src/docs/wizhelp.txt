@@ -29,8 +29,8 @@
   @hook          @kick          @list          @list_file     @listcommands
   @log           @logrotate     @mark          @mark_all      @motd
   @newpassword   @pcreate       @poor          @quota         @readcache
-  @restart       @shutdown      @startslave    @timecheck     @timewarp
-  @toad          @wall
+  @recover       @restart       @shutdown      @startslave    @timecheck
+  @timewarp      @toad          @wall
  
   @allowance     @comment       @timeout
  
@@ -1302,6 +1302,53 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   A new helpfile needs @restart.
  
+& @recover
+  Command: @recover <#object>[=<new name>]
+           @recover[/list] [<name>][=<player>]
+           @recover/purge <#object>
+           @recover/purge all
+ 
+  Gives back an object that was destroyed. The game keeps a copy of each of
+  them for some days: see 'wizhelp recover_days'.
+ 
+  Alone or with /list, it lists them, the last one first: all of them, those
+  whose name matches <name> (with wildcards), or those of a <player>.
+ 
+  The object has again its name, flags, powers, attributes, locks, owner,
+  parent, zone, home and place, and its owner pays for it again. A room comes
+  back with the exits that were destroyed with it. What does not exist any more
+  is replaced: its owner by you, its place by your inventory, and so on.
+ 
+  Continued in 'wizhelp @recover2'.
+ 
+& @recover2
+  Its number is the same if no other object has it now. If not, correct what
+  still uses the old one. When two destroyed objects had the same number, it is
+  for the last one, and the list shows the other one as <#object>:<number>.
+ 
+  Not recovered: what was inside, the exits of other rooms that went there, the
+  commands that waited, and the data of the modules, such as the mail. Its
+  Startup does not run: use @trigger if it needs it.
+ 
+  A player has the same password. If another player took their name, give a new
+  one. The objects that they owned stay to whoever has them now.
+ 
+  Only #1 can recover an object of #1, or one with a flag or a power that only
+  #1 can give, such as WIZARD.
+ 
+  /purge deletes the copy: the object is lost for good.
+ 
+  Examples:
+    > @recover/list *radio*=Joe
+    Destroyed            Type    Owner             Object
+    2026-12-31 11:42:41  THING   Joe               #58 Radio
+    1 object to recover.
+    > @recover #58
+    Recovered: Radio(#58)
+ 
+  This command is an idea from RhostMUSH.
+  See also: recover_days, @destroy, @snapshot.
+ 
 & @restart
   Command: @restart
   
@@ -1525,8 +1572,10 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   number_guests                           output_limit
   parent_recursion_limit                  parse_stack_limit
   player_aliases_limit                    player_queue_limit
-  propdir_limit                           register_limit
-  retry_limit                             stack_limit
+  propdir_limit                           recover_days
+  recover_size                            register_limit
+  retry_limit                             snapshot_limit
+  stack_limit
   structure_limit                         trace_output_limit
   variables_limit                         wildcard_match_limit
   zone_recursion_limit
@@ -3553,6 +3602,21 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   function.
   See also: examine, get().
  
+& recover_days
+& recover_size
+  Config parameter: recover_days <days>.  Default: 30
+  Config parameter: recover_size <megabytes>.  Default: 50
+  How long the game keeps a copy of a destroyed object, for @recover. With 0,
+  it keeps none, and deletes those that it has.
+ 
+  Over <megabytes>, the copies of the owner who has the most of them go first,
+  the oldest ones before the others. A copy takes at least 4 kilobytes.
+ 
+  They are in the directory <database>/<name>.objects, that only the game can
+  read: the copy of a player has their password. They are neither in the
+  backups nor in the flatfiles. Guests are not kept.
+  See also: @recover, snapshot_limit.
+ 
 & register_create_file
   Config parameter: register_create_file <filename>.
   Default: docs/create_reg.txt
@@ -3758,6 +3822,12 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Specifies how many characters of a site name are displayed in WHO for
   Wizards and other privileged users. With 24, a line has 80 columns. A longer
   IPv6 address is shown whole if the screen has room, or else its network.
+ 
+& snapshot_limit
+  Config parameter: snapshot_limit <number>.  Default: 20
+  How many snapshots the objects of a player can have: see 'help @snapshot'.
+  The wizards have no limit. They are in the same directory as the copies of
+  the destroyed objects: see 'wizhelp recover_days'.
  
 & space_compress
   Config parameter: space_compress <yes/no>.  Default: Yes

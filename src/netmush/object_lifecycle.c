@@ -52,6 +52,32 @@ bool same_object(dbref thing, time_t created)
 }
 
 /**
+ * @brief Take the number of the next object: the first one of the freelist, or a new one
+ *
+ * If the object in the freelist is not clean, the freelist is forgotten.
+ */
+dbref free_number(void)
+{
+	dbref obj = mushstate.freelist;
+
+	if (obj != NOTHING)
+	{
+		if (Good_dbref(obj) && IS_CLEAN(obj))
+		{
+			mushstate.freelist = Link(obj);
+			return obj;
+		}
+
+		log_write(LOG_PROBLEMS, "FRL", "DAMAG", "Freelist damaged, bad object #%d.", obj);
+		mushstate.freelist = NOTHING;
+	}
+
+	obj = mushstate.db_top;
+	db_grow(mushstate.db_top + 1);
+	return obj;
+}
+
+/**
  * @brief As create_obj(), for the clone of an object
  *
  * @param player  Who does it
@@ -282,34 +308,7 @@ dbref create_obj_from(dbref player, int objtype, const char *name, int cost, dbr
 		payfees(player, cost, quota, objtype);
 	}
 
-	/*
-	 * Get the first object from the freelist.  If the object is not
-	 * * clean, discard the remainder of the freelist and go get a
-	 * * completely new object.
-	 */
-	obj = NOTHING;
-
-	if (mushstate.freelist != NOTHING)
-	{
-		obj = mushstate.freelist;
-
-		if (Good_dbref(obj) && IS_CLEAN(obj))
-		{
-			mushstate.freelist = Link(obj);
-		}
-		else
-		{
-			log_write(LOG_PROBLEMS, "FRL", "DAMAG", "Freelist damaged, bad object #%d.", obj);
-			obj = NOTHING;
-			mushstate.freelist = NOTHING;
-		}
-	}
-
-	if (obj == NOTHING)
-	{
-		obj = mushstate.db_top;
-		db_grow(mushstate.db_top + 1);
-	}
+	obj = free_number();
 
 	atr_free(obj); /* just in case... */
 	/*
@@ -435,6 +434,72 @@ dbref create_obj_from(dbref player, int objtype, const char *name, int cost, dbr
 	return obj;
 }
 
+/** @brief Empty an object, that becomes garbage. Its number can be used again */
+void make_garbage(dbref obj)
+{
+	pcache_forget(obj);
+	atr_free(obj);
+	s_Name(obj, NULL);
+	s_Flags(obj, (TYPE_GARBAGE | GOING));
+	s_Flags2(obj, 0);
+	s_Flags3(obj, 0);
+	s_Powers(obj, 0);
+	s_Powers2(obj, 0);
+	s_Module_flags(obj, 0);
+	s_Module_powers(obj, 0);
+	s_Location(obj, NOTHING);
+	s_Contents(obj, NOTHING);
+	s_Exits(obj, NOTHING);
+	s_Next(obj, NOTHING);
+	s_Link(obj, NOTHING);
+	s_Owner(obj, GOD);
+	s_Pennies(obj, 0);
+	s_Parent(obj, NOTHING);
+	s_Zone(obj, NOTHING);
+}
+
+/**
+ * @brief Price of an object, and the quota that it uses: what its owner gets back when it is destroyed
+ *
+ * @param obj   Object
+ * @param val   Gets the price
+ * @param quota Gets the quota
+ */
+void object_price(dbref obj, int *val, int *quota)
+{
+	*val = *quota = 1;
+
+	switch (Typeof(obj))
+	{
+	case TYPE_ROOM:
+		*val = mushconf.digcost;
+		*quota = mushconf.room_quota;
+		break;
+
+	case TYPE_THING:
+		*val = OBJECT_DEPOSIT(Pennies(obj));
+		*quota = mushconf.thing_quota;
+		break;
+
+	case TYPE_EXIT:
+		*val = mushconf.opencost;
+		*quota = mushconf.exit_quota;
+		break;
+
+	case TYPE_PLAYER:
+		if (Robot(obj))
+		{
+			*val = mushconf.robotcost;
+		}
+		else
+		{
+			*val = 0;
+		}
+
+		*quota = mushconf.player_quota;
+	}
+}
+
 /**
  * @brief Destroy an object
  *
@@ -498,36 +563,7 @@ void destroy_obj(dbref player, dbref obj)
 
 	if (good_owner && (owner != obj))
 	{
-		switch (Typeof(obj))
-		{
-		case TYPE_ROOM:
-			val = mushconf.digcost;
-			quota = mushconf.room_quota;
-			break;
-
-		case TYPE_THING:
-			val = OBJECT_DEPOSIT(Pennies(obj));
-			quota = mushconf.thing_quota;
-			break;
-
-		case TYPE_EXIT:
-			val = mushconf.opencost;
-			quota = mushconf.exit_quota;
-			break;
-
-		case TYPE_PLAYER:
-			if (Robot(obj))
-			{
-				val = mushconf.robotcost;
-			}
-			else
-			{
-				val = 0;
-			}
-
-			quota = mushconf.player_quota;
-		}
-
+		object_price(obj, &val, &quota);
 		payfees(owner, -val, -quota, Typeof(obj));
 
 		if (!Quiet(owner) && !Quiet(obj))
@@ -559,25 +595,7 @@ void destroy_obj(dbref player, dbref obj)
 	}
 
 	run_event(player, "OBJECT`DESTROY", "#%d\n%s\n%s\n#%d\n#%d\n#%d", obj, Name(obj), object_types[Typeof(obj)].name, owner, Parent(obj), Zone(obj));
-	pcache_forget(obj);
-	atr_free(obj);
-	s_Name(obj, NULL);
-	s_Flags(obj, (TYPE_GARBAGE | GOING));
-	s_Flags2(obj, 0);
-	s_Flags3(obj, 0);
-	s_Powers(obj, 0);
-	s_Powers2(obj, 0);
-	s_Module_flags(obj, 0);
-	s_Module_powers(obj, 0);
-	s_Location(obj, NOTHING);
-	s_Contents(obj, NOTHING);
-	s_Exits(obj, NOTHING);
-	s_Next(obj, NOTHING);
-	s_Link(obj, NOTHING);
-	s_Owner(obj, GOD);
-	s_Pennies(obj, 0);
-	s_Parent(obj, NOTHING);
-	s_Zone(obj, NOTHING);
+	make_garbage(obj);
 }
 
 /** @brief Grab a garbage object, and move it to the top of the freelist */
@@ -772,6 +790,7 @@ void empty_obj(dbref obj)
 		}
 		else
 		{
+			keep_destroyed(targ);
 			destroy_obj(NOTHING, targ);
 		}
 	}
@@ -781,6 +800,7 @@ void empty_obj(dbref obj)
 void destroy_exit(dbref exit)
 {
 	dbref loc;
+	keep_destroyed(exit);
 	loc = Exits(exit);
 	s_Exits(loc, remove_first(Exits(loc), exit));
 	destroy_obj(NOTHING, exit);
@@ -789,9 +809,19 @@ void destroy_exit(dbref exit)
 /** @brief Destroy a thing, now */
 void destroy_thing(dbref thing)
 {
+	keep_destroyed(thing);
 	move_via_generic(thing, NOTHING, Owner(thing), 0);
 	empty_obj(thing);
 	destroy_obj(NOTHING, thing);
+}
+
+/** @brief Destroy a room, now */
+void destroy_room(dbref room)
+{
+	keep_destroyed(room);
+	empty_obj(room);
+	keep_destroyed_end();
+	destroy_obj(NOTHING, room);
 }
 
 /** @brief Destroy a player, now: their objects are destroyed or change owner */
@@ -800,6 +830,7 @@ void destroy_player(dbref victim)
 	dbref aowner, player;
 	int count, aflags, alen;
 	char *buf, *a_dest, *cpa__p, *cpa__tokp;
+	keep_destroyed(victim);
 	/*
 	 * Bye bye...
 	 */
@@ -871,8 +902,7 @@ void purge_going(void)
 			/*
 			 * Room scheduled for destruction... do it
 			 */
-			empty_obj(i);
-			destroy_obj(NOTHING, i);
+			destroy_room(i);
 			break;
 
 		case TYPE_THING:

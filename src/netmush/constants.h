@@ -586,6 +586,12 @@
 #define CLONE_FROM_PARENT 16    /*!< Set parent instead of cloning attrs */
 #define CLONE_NOSTRIP 32        /*!< Don't strip (most) flags from clone */
 #define DBCK_FULL 1             /*!< Do all tests */
+#define RECOVER_LIST 1          /*!< List the destroyed objects */
+#define RECOVER_PURGE 2         /*!< Forget them */
+#define SNAPSHOT_LIST 1         /*!< List the snapshots */
+#define SNAPSHOT_LOAD 2         /*!< Give back the attributes of a snapshot */
+#define SNAPSHOT_COMPARE 4      /*!< Tell what it would change */
+#define SNAPSHOT_DELETE 8       /*!< Delete a snapshot */
 #define DECOMP_PRETTY 1         /*!< pretty-format output */
 #define DEST_ONE 1              /*!< object */
 #define DEST_ALL 2              /*!< owner */

@@ -350,6 +350,12 @@ static void mung_quotas(dbref player, int key, int value)
 	}
 }
 
+/** @brief Set the remaining quota of a player from the total one and from what they own */
+void fix_remaining_quota(dbref player)
+{
+	mung_quotas(player, QUOTA_FIX, 0);
+}
+
 /**
  * @brief Show the line of a player in \@quota
  *

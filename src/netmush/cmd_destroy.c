@@ -475,8 +475,7 @@ void create_do_destroy(dbref player, dbref cause, int key, char *what)
             break;
 
         case TYPE_ROOM:
-            empty_obj(thing);
-            destroy_obj(NOTHING, thing);
+            destroy_room(thing);
             break;
 
         case TYPE_THING:
