@@ -211,8 +211,8 @@ Parameters limit the systems, the bodies, the contacts of a ship, and the steps 
 Each step is a branch, with its tests, its help and the measure of its load. Each ends with something that can be tried in the game. Nothing is published before step 5, unless it is asked.
 
 1. **Bodies and motion.** *Written: 1000 ships need 0.25 ms per second.* The module, systems and clocks, ships with thrust, rotation and fuel, records and flatfiles, rights, `spget()` and `spset()`. *To try: a ship that accelerates, turns, and is still there after a restart.*
-2. **Planets and orbits.** Fixed orbits, orbits of the ships, spheres of gravity, time factor. *To try: an Eagle around the Moon.*
-3. **Navigation.** The orders, `spplan()`, the assisted mode, the end of an order. *To try: from the Earth to the Moon with one order.*
+2. **Planets and orbits.** *Written.* Fixed orbits, orbits of the ships, spheres of gravity, time factor. *To try: an Eagle around the Moon.*
+3. **Navigation.** *Written: 800 ships, with 200 under autopilot, need 1.7 ms per second. A landing costs 2 ms for one second, just before the ground.* The orders, `spplan()`, the assisted mode, the end of an order. *To try: from the Earth to the Moon with one order.*
 4. **Contacts between bodies.** Collisions, warnings, docking, landing, gates and jumps. *To try: from a pad of the base to a station, and back.*
 5. **Detection.** Signatures, contacts, hidden ships, line of sight. *To try: two ships that look for each other behind the Moon.*
 6. **Systems and combat.** Energy, health and level of the systems, beams, missiles, shields and damage. *To try: two ships that fight, and an engineer who chooses between shields and engines.*

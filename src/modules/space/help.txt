@@ -19,8 +19,8 @@
   or needs its engines: see 'help space gravity'.
  
   See also: @space, spget(), spset(), sporder(), splist(), spsystem(),
-  spwarp(), space orders, space directions, space assisted, space gravity,
-  space orbits, space events.
+  spplan(), spwarp(), space orders, space autopilot, space directions, space
+  assisted, space gravity, space orbits, space events.
  
 & space directions
   Topic: Directions in space
@@ -129,12 +129,49 @@
     stop
         Stop the engines and the turn. The ship keeps its speed.
  
+    face, <body>
+        Turn the front of the ship toward this body.
+ 
   A turn takes the shortest way, at the turnrate of the ship.
  
   Example:
   > think sporder(Eagle,turn,90)[sporder(Eagle,thrust,1,0,0,30)]
  
-  See also: sporder(), space events, space directions.
+  See also: sporder(), space autopilot, space events, space directions.
+ 
+& space autopilot
+  Topic: Orders that fly the ship alone
+ 
+  With these orders, the ship turns, accelerates, brakes and goes around the
+  planets by itself. It needs a main engine, a turnrate and fuel.
+ 
+    goto, <body>[, <distance>]
+        Go near this body, and stop there: the ship then has its speed.
+    goto, <x>, <y>, <z>
+        Go to this point of the system. It moves with the planet that attracts
+        the ship when the order is given.
+    match, <body>
+        Take the speed of this body, without going to it.
+    intercept, <body>[, <distance>]
+        Reach this body as fast as possible, without braking.
+    orbit[, <body>][, <altitude>]
+        Enter a round orbit around this planet, or the one that is near.
+    land[, <body>][, <latitude>, <longitude>]
+        Land on this planet, at this place or under the ship.
+ 
+  Distances are in metres, from the surface of the body. Without one, the ship
+  stops at 100 metres of a small body, and out of the air of a planet.
+ 
+  Any other order of sporder(), or 'stop', takes the ship back. The autopilot
+  flies straight and fast: it uses more fuel than a real rocket. It avoids the
+  planets, but not the other ships.
+ 
+  Example:
+  > think spplan(Eagle,land,Moon,45,-30)
+  5400 312.5 done
+  > think sporder(Eagle,land,Moon,45,-30)
+ 
+  See also: sporder(), spplan(), space orders, space events.
  
 & space events
   Topic: Events in space
@@ -142,8 +179,8 @@
   When something happens to a ship, the module runs an attribute of its
   object, with the rights of this object:
  
-    SPACE`DONE     The end of an order. %0 is the order: thrust, speed, warp
-                   or turn. %1 is 'done', 'fuel' (the tank is empty), 'limit'
+    SPACE`DONE     The end of an order. %0 is the order: thrust, speed,
+                   warp, turn, or one of the autopilot. %1 is 'done', 'fuel' (the tank is empty), 'limit'
                    (it cannot go faster), 'impossible' (no engine can do it),
                    'planet' (too close for warp), 'ground' or 'edge' (the end
                    of space).
@@ -286,13 +323,33 @@
   This function gives an order to a ship that you control. It gives nothing,
   or an error. The numbers can also be in one argument, with spaces.
  
-  'help space orders' has the list. At the end of the order, the attribute
-  SPACE`DONE of the ship runs: see 'help space events'.
+  'help space orders' and 'help space autopilot' have the list. At the end of
+  the order, the attribute SPACE`DONE of the ship runs: see 'help space
+  events'.
  
   Example:
   > think sporder(Eagle,speed,1500)
  
-  See also: spget(), space orders, space events.
+  See also: spget(), spplan(), space orders, space autopilot, space events.
+ 
+& SPPLAN()
+  Function:  spplan(<ship>, <order>[, <number>][, <number>]...)
+ 
+  This function tells what an order of sporder() would do, and moves nothing.
+  It gives the time in seconds, the fuel, and the result: a word of
+  SPACE`DONE, or 'long' when the end is too far to be computed.
+ 
+  The time is the one of the system: divide it by its factor to know how long
+  the players wait. The fuel can differ by some percents from the real trip,
+  above all when the factor is high.
+ 
+  The server makes ten plans per second at most, for all the ships.
+ 
+  Example:
+  > think spplan(Eagle,goto,Skylab,200)
+  40320 1790.5 done
+ 
+  See also: sporder(), space autopilot, spsystem().
  
 & SPLIST()
   Function:  splist([<system>])

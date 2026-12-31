@@ -52,7 +52,12 @@ static MODULE_POWER mod_space_powers[] = {{"space_builder", CA_WIZARD, CA_PUBLIC
 static int64_t last_moment = -1;               /**< When the time of the systems passed for the last time */
 static double work_now = 0, work_highest = 0; /**< Milliseconds of work for a second */
 
-static const char *const order_names[] = {"none", "thrust", "speed", "warp"};
+#define MOST_PLANS 10 /**< In a second, for the whole game: a plan can take a few milliseconds */
+
+/** @brief What ends an order */
+#define ENDS (HAPPENED_DONE | HAPPENED_FUEL | HAPPENED_LIMIT | HAPPENED_STUCK | HAPPENED_FIELD | HAPPENED_GROUND | HAPPENED_TURNED)
+
+static const char *const order_names[] = {"none", "thrust", "speed", "warp", "goto", "match", "intercept", "orbit", "land"};
 
 /* ---- Find ---- */
 
@@ -349,7 +354,11 @@ static bool write_property(const SPACE_BODY *body, const char *what, char *buff,
     {
         XSAFELBSTR((body->order == ORDER_SPEED && body->assisted && body->told) ? "hold" : order_names[body->order], buff, bufc);
 
-        if (body->order != ORDER_NONE)
+        if (body->order >= ORDER_GOTO)
+        {
+            XSAFESPRINTF(buff, bufc, " %d", body->goal ? body->goal->id : 0);
+        }
+        else if (body->order != ORDER_NONE)
         {
             XSAFELBCHR(' ', buff, bufc);
             write_numbers(body->wanted, (body->order == ORDER_THRUST) ? 3 : 1, buff, bufc);
@@ -671,11 +680,190 @@ static const char *set_property(dbref player, SPACE_BODY *body, const char *what
     return NULL;
 }
 
+/**
+ * @brief Give an order to the autopilot
+ *
+ * @param player Who gives it: a player can only go to what they see
+ * @param ship   Ship
+ * @param order  One of the orders from ORDER_GOTO
+ * @param args   Body, then numbers
+ * @param count  How many
+ * @return NULL, or the error
+ */
+static const char *give_goal(dbref player, SPACE_BODY *ship, SPACE_ORDER order, char *args[], int count)
+{
+    const int64_t clock = ship->system->clock;
+    double v[3] = {0, 0, 0};
+    int numbers = 0;
+    SPACE_BODY *goal = NULL;
+    bool found = false, high = false;
+
+    if (order >= ORDER_ORBIT && (count == 0 || (order == ORDER_ORBIT && count == 1)))
+    {
+        /* Around the planet that attracts it, or on it */
+        goal = ship->primary;
+    }
+    else if (order == ORDER_GOTO && (count == 3 || (count == 1 && strchr(trimmed(args[0]), ' ') && !see_body(player, args[0]))))
+    {
+        /* A point of the system. It moves with the planet that is there */
+        found = true;
+    }
+    else if (count > 0)
+    {
+        goal = see_body(player, args[0]);
+        found = true;
+        args++;
+        count--;
+    }
+
+    for (int i = 0; i < count; i++)
+    {
+        const int more = mod_space_read_numbers(args[i], -DEEP_RADIUS, DEEP_RADIUS, v + numbers, 3 - numbers);
+
+        if (more < 0)
+        {
+            return "#-1 BAD NUMBER";
+        }
+
+        numbers += more;
+    }
+
+    if (ship->thrust[ENGINE_FORWARD] <= 0 || ship->turn_rate <= 0)
+    {
+        return "#-1 IT NEEDS A MAIN ENGINE AND A TURN RATE";
+    }
+
+    if (goal && (goal == ship || goal->system != ship->system))
+    {
+        return "#-1 IT CANNOT GO THERE";
+    }
+
+    if (order == ORDER_GOTO && !goal && found && numbers == 3)
+    {
+        VECTOR place = {0, 0, 0}, speed;
+
+        goal = ship->primary;
+
+        if (goal)
+        {
+            mod_space_far(goal, clock, &place, &speed);
+        }
+
+        ship->goal_point = mod_space_subtract((VECTOR){v[0], v[1], v[2]}, place);
+        ship->goal_distance = 0;
+    }
+    else if (!goal)
+    {
+        return "#-1 NO SUCH BODY";
+    }
+    else if (order >= ORDER_ORBIT && goal->gravity <= 0)
+    {
+        return "#-1 IT IS NOT A PLANET";
+    }
+    else
+    {
+        const double air = (goal->air_density > 0) ? goal->air_height * AIR_LAYERS : 0;
+
+        high = mod_space_is_heavy(goal);
+
+        /* Without a distance: out of the air, and not far */
+        const double usual = high ? fmax(air * 1.2, goal->radius * ((order == ORDER_ORBIT) ? 0.05 : 0.5)) : (order == ORDER_INTERCEPT) ? ship->radius : 100 + ship->radius;
+
+        if ((numbers > 0 && order != ORDER_LAND && v[0] < 0) || (order == ORDER_LAND && (fabs(v[0]) > 90 || fabs(v[1]) > 360)))
+        {
+            return "#-1 BAD NUMBER";
+        }
+
+        ship->goal_point = (VECTOR){0, 0, 0};
+        ship->goal_distance = goal->radius + ((numbers > 0 && order != ORDER_LAND) ? v[0] : usual);
+    }
+
+    if (order == ORDER_LAND)
+    {
+        VECTOR place, speed;
+
+        /* Without a place: under the ship, or on the side that it sees */
+        mod_space_far(ship, clock, &place, &speed);
+
+        VECTOR center;
+
+        mod_space_far(goal, clock, &center, &speed);
+        place = mod_space_to_ship(mod_space_direction(goal, clock), mod_space_subtract(place, center));
+
+        const double latitude = v[0] * M_PI / 180, longitude = v[1] * M_PI / 180;
+
+        ship->goal_site = (numbers >= 2) ? (VECTOR){cos(latitude) * cos(longitude), cos(latitude) * sin(longitude), sin(latitude)} : mod_space_scale(place, 1 / fmax(1e-3, mod_space_length(place)));
+        ship->goal_distance = goal->radius * 1.5;
+    }
+
+    if (order != ORDER_MATCH && goal)
+    {
+        /* The autopilot flies straight: it cannot save fuel as a real rocket, that turns around the planet for hours */
+        const SPACE_BODY *planet = (goal->gravity > 0) ? goal : goal->primary;
+        VECTOR place, speed;
+
+        mod_space_near(goal, clock, &place, &speed);
+
+        const double distance = !planet ? INFINITY : (planet != goal) ? mod_space_length(place) : (order == ORDER_LAND) ? planet->radius : fmax(planet->radius, ship->goal_distance + mod_space_length(ship->goal_point));
+
+        if (planet && ship->thrust[ENGINE_FORWARD] / mod_space_total_mass(ship) < 1.2 * planet->gravity / (distance * distance))
+        {
+            return "#-1 ITS ENGINE IS TOO WEAK FOR THIS PLANET";
+        }
+    }
+
+    ship->goal = goal;
+    ship->goal_id = 0;
+    ship->order = order;
+    ship->turning = false;
+    ship->holding = ship->told = false;
+    ship->safe = ship->epoch;
+    ship->goal_until = mod_space_pilot_limit(ship);
+    return NULL;
+}
+
 /** @brief sporder(): read the numbers of an order, and give it to the engines */
-static const char *give_order(SPACE_BODY *ship, const char *order, char *args[], int count)
+static const char *give_order(dbref player, SPACE_BODY *ship, const char *order, char *args[], int count)
 {
     double v[4] = {0, 0, 0, -1};
     int numbers = 0;
+
+    if (ship->sort != SORT_SHIP)
+    {
+        return "#-1 IT IS NOT A SHIP";
+    }
+
+    for (int i = ORDER_GOTO; i < ORDER_COUNT; i++)
+    {
+        if (!strcasecmp(order, order_names[i]))
+        {
+            mod_space_settle(ship, ship->system->clock);
+            return give_goal(player, ship, (SPACE_ORDER)i, args, count);
+        }
+    }
+
+    if (!strcasecmp(order, "face"))
+    {
+        SPACE_BODY *goal = (count == 1) ? see_body(player, args[0]) : NULL;
+        VECTOR from, to, speed;
+        double heading = 0, pitch = 0;
+
+        if (!goal || goal == ship || goal->system != ship->system)
+        {
+            return "#-1 NO SUCH BODY";
+        }
+
+        mod_space_far(ship, ship->system->clock, &from, &speed);
+        mod_space_far(goal, ship->system->clock, &to, &speed);
+        to = mod_space_subtract(to, from);
+        heading = atan2(to.y, to.x) * 180 / M_PI;
+        pitch = atan2(to.z, hypot(to.x, to.y)) * 180 / M_PI;
+        v[0] = heading;
+        v[1] = pitch;
+        numbers = 2;
+        order = "turn";
+        count = 0;
+    }
 
     /* Numbers in one argument or in several */
     for (int i = 0; i < count; i++)
@@ -690,9 +878,11 @@ static const char *give_order(SPACE_BODY *ship, const char *order, char *args[],
         numbers += found;
     }
 
-    if (ship->sort != SORT_SHIP)
+    if (ship->order >= ORDER_GOTO && strcasecmp(order, "stop") != 0)
     {
-        return "#-1 IT IS NOT A SHIP";
+        /* The pilot takes the controls back */
+        ship->order = ORDER_NONE;
+        ship->turning = false;
     }
 
     if (ship->holder && (!strcasecmp(order, "turn") || !strcasecmp(order, "rotate") || !strcasecmp(order, "horizon") || !strcasecmp(order, "warp")))
@@ -942,10 +1132,65 @@ SPACE_FUNCTION(fun_sporder)
 
     if (fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 6, buff, bufc) && (body = function_body(player, fargs[0], buff, bufc)) != NULL)
     {
-        const char *error = give_order(body, trimmed(fargs[1]), fargs + 2, nfargs - 2);
+        const char *error = give_order(player, body, trimmed(fargs[1]), fargs + 2, nfargs - 2);
 
         XSAFELBSTR(error ? error : "", buff, bufc);
     }
+}
+
+/**
+ * @brief spplan(\<ship>, \<order>[, \<number>...]): what an order would do
+ *
+ * The same calculation as the real flight, on a copy of the ship. So a plan
+ * costs as much as this flight: each second has a limit.
+ */
+SPACE_FUNCTION(fun_spplan)
+{
+    static time_t second = 0;
+    static int plans = 0;
+    SPACE_BODY *body = NULL;
+
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 6, buff, bufc) || (body = function_body(player, fargs[0], buff, bufc)) == NULL)
+    {
+        return;
+    }
+
+    plans = (second == mushstate.now) ? plans + 1 : 1;
+    second = mushstate.now;
+
+    if (plans > MOST_PLANS)
+    {
+        XSAFELBSTR("#-1 TOO MANY PLANS: TRY AGAIN IN A SECOND", buff, bufc);
+        return;
+    }
+
+    SPACE_BODY copy = *body;
+    const char *error = give_order(player, &copy, trimmed(fargs[1]), fargs + 2, nfargs - 2);
+    const int64_t start = copy.changed = copy.epoch;
+    const double fuel = copy.fuel;
+    int happened = 0;
+
+    if (error)
+    {
+        XSAFELBSTR(error, buff, bufc);
+        return;
+    }
+
+    bool landed = false;
+
+    for (int i = 0; i < 300 && !(happened & ENDS) && (copy.order != ORDER_NONE || copy.turning); i++)
+    {
+        SPACE_REPORT report = {0};
+        const double time = (copy.order >= ORDER_GOTO) ? fmax(5, mod_space_pilot_step(&copy) * 20) : (copy.order == ORDER_THRUST && copy.time_left >= 0) ? copy.time_left : 100;
+
+        happened |= mod_space_advance(&copy, copy.epoch + (int64_t)(fmin(fmax(time, 0.01), 1e9) * SECOND), &report);
+        landed = landed || (nfargs > 1 && !strcasecmp(trimmed(fargs[1]), "land") && report.ground && report.ground == copy.goal && report.speed <= copy.land_speed);
+    }
+
+    write_number((double)(((happened & ENDS) ? copy.changed : copy.epoch) - start) / SECOND, buff, bufc);
+    XSAFELBCHR(' ', buff, bufc);
+    write_number(fuel - copy.fuel, buff, bufc);
+    XSAFELBSTR((happened & (HAPPENED_FUEL | HAPPENED_STUCK)) ? " impossible" : ((happened & HAPPENED_GROUND) && !landed) ? " ground" : (happened & ENDS) ? " done" : " long", buff, bufc);
 }
 
 /** @brief splist([\<system>]): the systems, or the bodies of a system that the player controls */
@@ -1389,6 +1634,11 @@ static void tell(const SPACE_BODY *body, int happened, SPACE_ORDER order, const 
         result = (happened & results[i].happened) ? results[i].result : NULL;
     }
 
+    if (order == ORDER_LAND && (happened & HAPPENED_GROUND) && report->ground == body->goal && report->speed <= body->land_speed)
+    {
+        result = "done";
+    }
+
     if (result && order != ORDER_NONE)
     {
         run_object_event(object, NOTHING, "SPACE`DONE", "%s\n%s", order_names[order], result);
@@ -1514,6 +1764,7 @@ static FUN mod_space_functable[] = {
     {"SPGET", fun_spget, 2, 0, CA_PUBLIC, NULL},
     {"SPLIST", fun_splist, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"SPORDER", fun_sporder, 0, FN_VARARGS | FN_DBFX, CA_NO_SLAVE | CA_NO_GUEST, NULL},
+    {"SPPLAN", fun_spplan, 0, FN_VARARGS, CA_NO_SLAVE | CA_NO_GUEST, NULL},
     {"SPSET", fun_spset, 3, FN_DBFX, CA_NO_SLAVE | CA_NO_GUEST, NULL},
     {"SPSYSTEM", fun_spsystem, 2, 0, CA_PUBLIC, NULL},
     {"SPWARP", fun_spwarp, 1, 0, CA_PUBLIC, NULL},

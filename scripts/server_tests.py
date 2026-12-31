@@ -170,6 +170,7 @@ import termios
 import threading
 import time
 import traceback
+import types
 import urllib.parse
 import urllib.request
 import unicodedata
@@ -3426,8 +3427,8 @@ def test_spaceorbits(new_server, checks):
     fall_speed = math.sqrt(2 * moon * (1 / 1737400 - 1 / 2e6))
     close("with this speed", [float(found[1])], [math.hypot(fall_speed, 2 * math.pi * 1737400 / 2360000)], 1e-4)
     close("and this energy", [float(found[2])], [50 * float(found[1]) ** 2], 1e-5)
-    close("it is on the ground", numbers("spget(Stone,altitude)"), [0], 1)
-    close("and points to the horizon", numbers("spget(Stone,horizon)")[1:], [0, 0], 1)
+    checks.check("it is on the ground", abs(number("spget(Stone,altitude)")) < 1e-3, value("spget(Stone,altitude)"))
+    checks.check("and points to the horizon", all(abs(one) < 1e-6 for one in numbers("spget(Stone,horizon)")[1:]), value("spget(Stone,horizon)"))
     before = numbers("spget(Stone,latitude)] [spget(Stone,longitude)")
     fly(3000)
     after = numbers("spget(Stone,latitude)] [spget(Stone,longitude)")
@@ -3530,6 +3531,210 @@ def test_spaceorbits(new_server, checks):
     wizard.run("@space/set Moon/object=Stone")
     wizard.run("@destroy/instant Stone")
     checks.check("a moon does not need its object", value("spget(Moon,name)") == "Moon", value("spget(Moon,name)"))
+
+
+def space_flight(new_server, checks, name):
+    """A server with the Earth, the Moon, two stations and two ships, and what flies them; None without the module."""
+    server = new_server(name, start=False)
+
+    if not os.path.exists(os.path.join(server.dir, "modules", "libspace.so")) and not os.path.exists(os.path.join(server.dir, "modules", "libspace.dylib")):
+        checks.check("skipped: no module space", True)
+        return None
+
+    write_file(server.config, read_file(server.config) + "\nmodule space\ncommand_quota_max 100000\n")
+    server.start()
+    game = types.SimpleNamespace(server=server, wizard=god(server))
+
+    def value(call):
+        found = re.search(r"<<(.*?)>>", game.wizard.run(f"think <<[{call}]>>"))
+        return found.group(1) if found else ""
+
+    def number(call):
+        try:
+            return float(value(call).split()[0])
+        except (IndexError, ValueError):
+            return float("nan")
+
+    def does(call):
+        found = value(call)
+        checks.check(call[:70], found == "", found)
+
+    def refused(call):
+        found = value(call)
+        checks.check(call[:70], found.startswith("#-1"), found)
+
+    def vector(call):
+        return [float(one) for one in value(call).split()]
+
+    def fly(name, ship, order, result="done"):
+        """Give an order, wait for its end, and compare its time and its fuel with the plan."""
+        plan = value(f"spplan({ship},{order})").split()
+        start, fuel = number("spsystem(Sol,clock)"), number(f"spget({ship},fuel)")
+        game.wizard.run(f"&done {ship}")
+        does(f"sporder({ship},{order})")
+        game.wizard.run("@space/resume Sol")
+        limit = time.time() + TIMEOUT
+
+        while not value(f"get({ship}/done)") and time.time() < limit:
+            time.sleep(0.05)
+
+        game.wizard.run("@space/pause Sol")
+        found = value(f"get({ship}/done)").split("/")
+        checks.check(name, found[:2] == [order.split(",")[0], result], f"{found} plan {plan}")
+
+        if result == "done" and len(found) > 2 and len(plan) == 3:
+            factor = number("spsystem(Sol,factor)")
+            took, burnt = float(found[2]) - start, fuel - number(f"spget({ship},fuel)")
+            checks.check(f"{name}: time of the plan", abs(took - float(plan[0])) < 0.02 * took + 2 * factor, f"{took} {plan}")
+            checks.check(f"{name}: fuel of the plan", abs(burnt - float(plan[1])) < 0.05 * burnt + 1, f"{burnt} {plan}")
+
+    def finished(what=""):
+        """Wait until an order, or the one with this name, is finished."""
+        limit, found = time.time() + TIMEOUT, ""
+
+        while time.time() < limit:
+            found = value("get(Eagle/done)")
+
+            if found and found.startswith(what):
+                break
+
+            time.sleep(0.05)
+
+        game.wizard.run("@space/pause Sol")
+        return found
+
+    game.wizard.run("@space/new Sol=1000")
+    game.wizard.run("@space/pause Sol")
+
+    for command in ("star Sun", "planet Earth", "moon Moon"):
+        game.wizard.run(f"@space/{command}=Sol")
+
+    does("spset(Earth,orbit,Sun 1.496e11 0.0167)")
+    does("spset(Earth,rotation,86164)")
+    does("spset(Earth,airdensity,1.225)")
+    does("spset(Earth,airheight,8500)")
+    does("spset(Moon,orbit,Earth 384400000 0.0549 5.1 0 0 50)")
+    does("spset(Moon,rotation,2360000)")
+
+    for name, sort in (("Eagle", "ship"), ("Alpha", "station"), ("Skylab", "station"), ("Rover", "ship")):
+        game.wizard.run(f"@create {name}")
+        game.wizard.run(f"@space/{sort} {name}=Sol")
+
+    does("spset(Alpha,ground,Moon 45 -30)")
+    does("spset(Skylab,orbit,Earth 6900000 0 28)")
+
+    for what in ("mass,20000", "radius,10", "turnrate,10", "fuelmax,20000", "fuel,20000", "consumption,0.0000001", "drag,20"):
+        does(f"spset(Eagle,{what})")
+    game.wizard.run("&SPACE`DONE Eagle=&done me=%0/%1/[spsystem(Sol,clock)]")
+
+    for one in (value, number, does, refused, vector, fly, finished):
+        setattr(game, one.__name__, one)
+
+    return game
+
+
+def test_spacepilot(new_server, checks):
+    """The autopilot: its refusals, an orbit, and a trip from the Moon to a station of the Earth, as its plan says."""
+    game = space_flight(new_server, checks, "spacepilot")
+
+    if not game:
+        return
+
+    wizard, value, number, does, refused, vector, fly = game.wizard, game.value, game.number, game.does, game.refused, game.vector, game.fly
+
+    refused("sporder(Eagle,goto,Moon)")
+    does("spset(Eagle,thrust,200000)")
+    refused("sporder(Eagle,land,Earth,10,20)")
+    does("spset(Eagle,thrust,600000 200000 200000 200000 400000 100000)")
+    does("spset(Eagle,ground,Moon 45 -29)")
+
+    for order in ("goto", "goto,Nowhere", "goto,Eagle", "goto,Moon,-5", "goto,1,2,x", "orbit,Skylab,1000", "land,Moon,91,0", "land,Alpha", "match", "intercept,9999", "face,Nowhere"):
+        refused(f"sporder(Eagle,{order})")
+
+    # From the Moon to a station near the Earth
+    fly("an orbit from the ground", "Eagle", "orbit,100000")
+    checks.check("a round orbit", abs(number("spget(Eagle,lowest)") - 100000) < 3000 and abs(number("spget(Eagle,highest)") - 100000) < 3000, value("spget(Eagle,lowest)] [spget(Eagle,highest)"))
+    checks.check("the plan changes nothing", re.match(r"\d", value("spplan(Eagle,goto,Skylab,200)")) and value("spget(Eagle,order)") == "none")
+    fly("from the Moon to a station", "Eagle", "goto,Skylab,200")
+    checks.check("around the Earth", value("spget(Eagle,primary)") == value("spget(Earth,id)"))
+    gap = math.dist(vector("spget(Eagle,position)"), vector("spget(Skylab,position)"))
+    checks.check("near the station, after the end of a turn of 1000 seconds", 100 < gap < 5000, gap)
+    drift = math.dist(vector("spget(Eagle,velocity)"), vector("spget(Skylab,velocity)"))
+    checks.check("with the same speed", drift < 10, drift)
+
+
+def test_spacelanding(new_server, checks):
+    """The autopilot: to the ground of a planet, on a given place, and back to the base on the Moon."""
+    game = space_flight(new_server, checks, "spacelanding")
+
+    if not game:
+        return
+
+    wizard, value, number, does, vector, fly = game.wizard, game.value, game.number, game.does, game.vector, game.fly
+    does("spset(Eagle,thrust,600000 200000 200000 200000 400000 100000)")
+    does("spset(Eagle,orbit,Earth 7000000 0 28)")
+
+    # To the ground, on a given place, and back
+    fly("landing", "Eagle", "land,Earth,10,20")
+    checks.check("on the right place", abs(number("spget(Eagle,latitude)") - 10) < 0.01 and abs(number("spget(Eagle,longitude)") - 20) < 0.01, value("spget(Eagle,latitude)] [spget(Eagle,longitude)"))
+    fly("another orbit", "Eagle", "orbit,Moon,50000")
+    wizard.run("@space/factor Sol=200")
+    fly("back to the base", "Eagle", "land,Moon,45,-30")
+    checks.check("on the pad", math.dist(vector("spget(Eagle,position)"), vector("spget(Alpha,position)")) < 500)
+
+
+def test_spaceorders(new_server, checks):
+    """The autopilot: a point, a speed, a direction, another ship, and a restart in flight."""
+    game = space_flight(new_server, checks, "spaceorders")
+
+    if not game:
+        return
+
+    wizard, value, number, does, vector, fly, finished = game.wizard, game.value, game.number, game.does, game.vector, game.fly, game.finished
+    does("spset(Eagle,thrust,600000 200000 200000 200000 400000 100000)")
+
+    # A point, a speed, a direction
+    does("spset(Eagle,orbit,Sun 2e11)")
+    fly("a point", "Eagle", "goto,2.001e11,0,1e6")
+    checks.check("at this point", math.dist(vector("spget(Eagle,position)"), (2.001e11, 0, 1e6)) < 1e7, value("spget(Eagle,position)"))
+    does("spset(Eagle,orbit,Moon 3000000)")
+    does("spset(Eagle,relvelocity,500 100 20)")
+    does("spset(Rover,orbit,Moon 3010000)")
+    wizard.run("@space/factor Sol=5")
+    fly("the same speed", "Eagle", "match,Rover")
+    wizard.run("@space/factor Sol=30")
+    fly("a rendezvous", "Eagle", "goto,Rover,200")
+    gap = math.dist(vector("spget(Eagle,position)"), vector("spget(Rover,position)"))
+    checks.check("near the other ship", 150 < gap < 300, gap)
+    drift = math.dist(vector("spget(Eagle,velocity)"), vector("spget(Rover,velocity)"))
+    checks.check("with its speed", drift < 2, drift)
+    does("sporder(Eagle,face,Moon)")
+    wizard.run("@space/resume Sol")
+    finished("turn")
+    checks.check("it looks at the Moon", number("spget(Eagle,horizon)") == number("spget(Eagle,horizon)") and vector("spget(Eagle,horizon)")[1] < -80, value("spget(Eagle,horizon)"))
+    wizard.run("@space/factor Sol=60")
+    fly("interception", "Eagle", "intercept,Rover,100")
+
+    # The goal goes away
+    does("sporder(Eagle,goto,Rover,50000)")
+    wizard.run("&done Eagle")
+    wizard.run("@space/remove Rover")
+    wizard.run("@space/resume Sol")
+    found = finished()
+    checks.check("the goal does not exist any more", found.startswith("goto/impossible"), found)
+
+    # A flight that a restart does not interrupt
+    does("sporder(Eagle,land,Moon,45,-30)")
+    order = value("spget(Eagle,order)")
+    game.server.stop()
+    game.server.start()
+    wizard = game.wizard = god(game.server)
+    checks.check("the same order after a restart", value("spget(Eagle,order)") == order, value("spget(Eagle,order)"))
+    wizard.run("&done Eagle")
+    wizard.run("@space/factor Sol=3000")
+    wizard.run("@space/resume Sol")
+    found = finished("land")
+    checks.check("and it lands", found.startswith("land/done"), found)
 
 
 def test_bbs(new_server, checks):
@@ -18075,6 +18280,9 @@ TESTS = {
     "bbs": test_bbs,
     "space": test_space,
     "spaceorbits": test_spaceorbits,
+    "spacepilot": test_spacepilot,
+    "spacelanding": test_spacelanding,
+    "spaceorders": test_spaceorders,
     "ssh": test_ssh,
     "sshkeys": test_ssh_keys,
     "sshlines": test_ssh_whole_lines,

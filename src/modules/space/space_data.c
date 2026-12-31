@@ -183,6 +183,16 @@ void mod_space_remove_body(SPACE_BODY *body)
         }
     }
 
+    for (SPACE_BODY *other = mod_space_bodies; other; other = other->next)
+    {
+        if (other->goal == body)
+        {
+            /* The autopilot stops, and says so */
+            other->goal = NULL;
+            other->goal_id = -1;
+        }
+    }
+
     system->center = (system->center == body) ? NULL : system->center;
 
     for (SPACE_BODY **link = &mod_space_bodies; *link; link = &(*link)->next)
@@ -332,13 +342,16 @@ void mod_space_dump_database(FILE *f)
         write_numbers(f, "drag", &body->drag, 1);
         write_numbers(f, "landspeed", &body->land_speed, 1);
         fprintf(f, "around %d\nholder %d\ncenter %d\n", body->primary ? body->primary->id : 0, body->holder ? body->holder->id : 0, body->system->center == body);
+        write_numbers(f, "goaldistance", &body->goal_distance, 1);
+        write_numbers(f, "goalpoint", (const double[]){body->goal_point.x, body->goal_point.y, body->goal_point.z}, 3);
+        write_numbers(f, "goalsite", (const double[]){body->goal_site.x, body->goal_site.y, body->goal_site.z}, 3);
         write_numbers(f, "position", (const double[]){body->position.x, body->position.y, body->position.z}, 3);
         write_numbers(f, "velocity", (const double[]){body->velocity.x, body->velocity.y, body->velocity.z}, 3);
         write_numbers(f, "orientation", (const double[]){o.w, o.x, o.y, o.z}, 4);
         write_numbers(f, "target", (const double[]){t.w, t.x, t.y, t.z}, 4);
         write_numbers(f, "wanted", body->wanted, 3);
         write_numbers(f, "timeleft", &body->time_left, 1);
-        fprintf(f, "state %d %d %d %d %d %d\nend\n", body->order, body->assisted, body->turning, body->holding, body->told, body->in_air);
+        fprintf(f, "goal %d\nuntil %lld\nstate %d %d %d %d %d %d\nend\n", body->goal ? body->goal->id : 0, (long long)body->goal_until, body->order, body->assisted, body->turning, body->holding, body->told, body->in_air);
     }
 }
 
@@ -364,6 +377,7 @@ static bool read_body_line(SPACE_BODY *body, const char *name, const char *value
         {"power", &body->power, 0, 1, 1},
         {"wanted", body->wanted, -LIGHT_SPEED, LIGHT_SPEED, 3},
         {"timeleft", &body->time_left, -1, 1e12, 1},
+        {"goaldistance", &body->goal_distance, 0, 1e21, 1},
         {"rotation", &body->rotation, -1e12, 1e12, 1},
         {"airdensity", &body->air_density, 0, 1e6, 1},
         {"airheight", &body->air_height, 0, 1e9, 1},
@@ -424,14 +438,22 @@ static bool read_body_line(SPACE_BODY *body, const char *name, const char *value
         body->system = system ? system : body->system;
         return system != NULL;
     }
-    else if (!strcmp(name, "position") || !strcmp(name, "velocity"))
+    else if (!strcmp(name, "until"))
+    {
+        body->goal_until = strtoll(value, NULL, 10);
+    }
+    else if (!strcmp(name, "goal"))
+    {
+        body->goal_id = atoi(value);
+    }
+    else if (!strcmp(name, "position") || !strcmp(name, "velocity") || !strcmp(name, "goalpoint") || !strcmp(name, "goalsite"))
     {
         if (mod_space_read_numbers(value, -DEEP_RADIUS, DEEP_RADIUS, v, 3) != 3)
         {
             return false;
         }
 
-        *((*name == 'p') ? &body->position : &body->velocity) = (VECTOR){v[0], v[1], v[2]};
+        *(!strcmp(name, "goalpoint") ? &body->goal_point : !strcmp(name, "goalsite") ? &body->goal_site : (*name == 'p') ? &body->position : &body->velocity) = (VECTOR){v[0], v[1], v[2]};
     }
     else if (!strcmp(name, "orientation") || !strcmp(name, "target"))
     {
@@ -444,7 +466,7 @@ static bool read_body_line(SPACE_BODY *body, const char *name, const char *value
     }
     else if (!strcmp(name, "state"))
     {
-        if (mod_space_read_numbers(value, 0, ORDER_WARP, v, 6) < 5)
+        if (mod_space_read_numbers(value, 0, ORDER_COUNT - 1, v, 6) < 5)
         {
             return false;
         }
@@ -604,6 +626,9 @@ void mod_space_load_database(FILE *f)
         /* The first lines are those of the systems: each body is in the right one now */
         b->primary = (primary && primary != b && mod_space_is_heavy(primary) && primary->system == b->system) ? primary : NULL;
         b->holder = (holder && holder != b && holder->system == b->system) ? holder : NULL;
+        b->goal = (b->goal_id > 0) ? mod_space_find_body(b->goal_id) : NULL;
+        b->order = ((b->goal_id && !b->goal) || (b->order >= ORDER_ORBIT && (!b->goal || !mod_space_is_heavy(b->goal)))) ? ORDER_NONE : b->order;
+        b->goal_id = 0;
         wrong += (b->primary_id != 0 && !b->primary) + (b->holder_id != 0 && !b->holder);
         b->epoch = (b->epoch > b->system->clock || b->epoch < 0) ? b->system->clock : b->epoch;
         b->turning = b->turning && b->turn_rate > 0;

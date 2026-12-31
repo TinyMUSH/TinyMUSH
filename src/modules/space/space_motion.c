@@ -476,7 +476,7 @@ static double pull(const SPACE_BODY *body)
 /** @brief Do its engines work? With warp, the path is a line */
 static bool is_pushing(const SPACE_BODY *body)
 {
-    return body->order == ORDER_THRUST || (body->order == ORDER_SPEED && !body->holding);
+    return body->order == ORDER_THRUST || (body->order == ORDER_SPEED && !body->holding) || body->order >= ORDER_GOTO;
 }
 
 /** @brief Does the air brake it? */
@@ -501,13 +501,35 @@ static double step(SPACE_BODY *body, double longest, int *happened)
     const double gravity = pull(body);
     QUATERNION direction = body->orientation;
     VECTOR coasting = body->velocity;
-    double time = longest;
+    double time = longest, force[3] = {0, 0, 0};
+    const bool pilot = body->order >= ORDER_GOTO;
+
+    if (pilot)
+    {
+        const int result = mod_space_pilot(body, time, force);
+
+        if (result == HAPPENED_GROUND)
+        {
+            return 0;
+        }
+
+        if (result)
+        {
+            /* It takes no time */
+            *happened |= result;
+            body->changed = body->epoch;
+            body->order = ORDER_NONE;
+            body->turning = false;
+            return 0;
+        }
+    }
 
     if (body->turning)
     {
         const double left = angle_between(body->orientation, body->target) / body->turn_rate;
 
-        time = fmin(time, left);
+        /* With a pilot, the direction only changes a little from a step to the next */
+        time = pilot ? time : fmin(time, left);
         direction = turn_toward(body->orientation, body->target, body->turn_rate * time / 2);
     }
 
@@ -521,12 +543,16 @@ static double step(SPACE_BODY *body, double longest, int *happened)
 
     const VECTOR speed = mod_space_to_ship(direction, coasting);
     const double now[3] = {speed.x, speed.y, speed.z}, mass = mod_space_total_mass(body);
-    double force[3] = {0, 0, 0}, missing[3] = {0, 0, 0}, burn = 0;
+    double missing[3] = {0, 0, 0}, burn = 0;
     int reached = -1;
 
     for (int i = 0; i < 3 && is_pushing(body); i++)
     {
-        if (body->order == ORDER_THRUST)
+        if (pilot)
+        {
+            /* Already chosen */
+        }
+        else if (body->order == ORDER_THRUST)
         {
             force[i] = push(body, i, body->wanted[i]);
         }
@@ -593,9 +619,10 @@ static double step(SPACE_BODY *body, double longest, int *happened)
         after = mod_space_to_system(direction, exact);
     }
 
-    const double limit = fmax(mod_space_speed_limit(body), mod_space_length(body->velocity));
+    /* The autopilot counts its speed from its goal */
+    const double limit = pilot ? LIGHT_SPEED * mod_space_config.sublight / 1000 : fmax(mod_space_speed_limit(body), mod_space_length(body->velocity));
 
-    if (body->order == ORDER_SPEED && mod_space_length(after) > limit)
+    if ((pilot || body->order == ORDER_SPEED) && mod_space_length(after) > limit)
     {
         /* While it turns, a ship can have too much speed on two sides at once */
         after = mod_space_scale(after, limit / mod_space_length(after));
@@ -676,7 +703,7 @@ static double step(SPACE_BODY *body, double longest, int *happened)
         {
             body->orientation = body->target;
             body->turning = false;
-            *happened |= HAPPENED_TURNED;
+            *happened |= pilot ? 0 : HAPPENED_TURNED;
         }
     }
 
@@ -733,6 +760,7 @@ static int check_speed(SPACE_BODY *body)
     const int happened = body->told ? 0 : HAPPENED_DONE;
 
     body->told = true;
+    body->changed = body->epoch;
     body->order = body->assisted ? ORDER_SPEED : ORDER_NONE;
     body->holding = body->assisted && gravity <= 0;
     return happened;
@@ -812,10 +840,14 @@ static double look_ahead(const SPACE_BODY *body, int64_t when, const SPACE_LIMIT
 
     const double distance = mod_space_length(place);
 
+    /* With its engines, a ship only comes closer to the ground by its own fall, and the round ground goes away from it */
+    const double speed_up = (limits->push > 0) ? fabs(mod_space_dot(place, speed)) / distance : limits->fastest;
+    const double push_up = (limits->push > 0) ? limits->push + mod_space_dot(speed, speed) / distance : 0;
+
     *met = 0;
     *other = NULL;
 
-#define MEET(gap, tolerance, faster, what)                                                    \
+#define MEET(gap, tolerance, faster, stronger, what)                                          \
     do                                                                                        \
     {                                                                                         \
         if ((gap) <= (tolerance))                                                             \
@@ -823,12 +855,12 @@ static double look_ahead(const SPACE_BODY *body, int64_t when, const SPACE_LIMIT
             *met = (what);                                                                    \
             return 0;                                                                         \
         }                                                                                     \
-        soonest = fmin(soonest, time_to_cross(gap, limits->fastest + (faster), limits->push)); \
+        soonest = fmin(soonest, time_to_cross(gap, faster, stronger));                               \
     } while (0)
 
     if (warp && limits->fastest > 0)
     {
-        MEET(distance - ground * mod_space_config.warp_distance, ground * 1e-3, 0, HAPPENED_FIELD);
+        MEET(distance - ground * mod_space_config.warp_distance, ground * 1e-3, limits->fastest, 0, HAPPENED_FIELD);
     }
     else if (limits->nearest <= ground)
     {
@@ -837,27 +869,27 @@ static double look_ahead(const SPACE_BODY *body, int64_t when, const SPACE_LIMIT
 
         if (height > -1 && mod_space_dot(place, speed) >= 0)
         {
-            soonest = fmin(soonest, time_to_cross(fmax(height, 0.1), limits->fastest, limits->push));
+            soonest = fmin(soonest, time_to_cross(fmax(height, 0.1), speed_up, push_up));
         }
         else
         {
-            MEET(height, 0.1, 0, HAPPENED_GROUND);
+            MEET(height, 0.1, speed_up, push_up, HAPPENED_GROUND);
         }
     }
 
     if (body->in_air)
     {
-        MEET(top + primary->air_height * 0.1 - distance, 1, 0, HAPPENED_NO_AIR);
+        MEET(top + primary->air_height * 0.1 - distance, 1, speed_up, push_up, HAPPENED_NO_AIR);
     }
     else if (!warp && limits->nearest < top)
     {
-        MEET(distance - top, 1, 0, HAPPENED_AIR);
+        MEET(distance - top, 1, speed_up, push_up, HAPPENED_AIR);
     }
 
     /* It leaves a sphere a little farther than where it enters it: it cannot do both without end */
     if (primary->primary && limits->farthest >= primary->sphere)
     {
-        MEET(primary->sphere * 1.01 - distance, primary->sphere * 1e-4, 0, HAPPENED_SPHERE);
+        MEET(primary->sphere * 1.01 - distance, primary->sphere * 1e-4, speed_up, push_up, HAPPENED_SPHERE);
     }
 
     for (SPACE_BODY *child = primary->children; child; child = child->sibling)
@@ -868,7 +900,7 @@ static double look_ahead(const SPACE_BODY *body, int64_t when, const SPACE_LIMIT
 
             mod_space_near(child, when, &center, &speed);
             *other = child;
-            MEET(mod_space_length(mod_space_subtract(place, center)) - child->sphere, child->sphere * 1e-4, child->fastest, HAPPENED_SPHERE);
+            MEET(mod_space_length(mod_space_subtract(place, center)) - child->sphere, child->sphere * 1e-4, limits->fastest + child->fastest, limits->push, HAPPENED_SPHERE);
             *other = NULL;
         }
     }
@@ -917,6 +949,7 @@ static void meet(SPACE_BODY *body, int64_t when, int met, SPACE_BODY *other, int
         report->ground = primary;
         report->speed = mod_space_length(mod_space_subtract(body->velocity, mod_space_ground_speed(primary, body->position)));
         put_down(body, when);
+        body->changed = when;
         break;
 
     default:
@@ -959,8 +992,9 @@ static int stand(SPACE_BODY *body, double time)
 
     for (int i = 0; i < 3; i++)
     {
+        /* The autopilot uses all of them */
         const bool thrust = body->order == ORDER_THRUST;
-        const double force = thrust ? push(body, i, body->wanted[i]) : (i == 0 || body->assisted) ? push(body, i, part[i]) : 0;
+        const double force = thrust ? push(body, i, body->wanted[i]) : (i == 0 || body->assisted || body->order >= ORDER_GOTO) ? push(body, i, part[i]) : 0;
 
         lift += force * part[i];
         burn += thrust ? fabs(force) * body->consumption : 0;
@@ -983,7 +1017,7 @@ static int stand(SPACE_BODY *body, double time)
         return HAPPENED_LIFTED;
     }
 
-    if (body->order == ORDER_SPEED)
+    if (body->order != ORDER_THRUST)
     {
         body->order = ORDER_NONE;
         return HAPPENED_STUCK;
@@ -1035,9 +1069,9 @@ static bool coast(SPACE_BODY *body, int64_t when, int *steps, int *happened, SPA
 static double choose_step(const SPACE_BODY *body, double left, int *met, SPACE_BODY **other)
 {
     const double gravity = pull(body), speed = mod_space_length(body->velocity), distance = mod_space_length(body->position);
-    double longest = left;
+    double longest = (body->order >= ORDER_GOTO) ? fmin(left, mod_space_pilot_step(body)) : left;
 
-    if (body->turning && body->order != ORDER_NONE)
+    if (body->turning && body->order != ORDER_NONE && body->order < ORDER_GOTO)
     {
         /* With thrust or warp, the path depends on the direction at each moment */
         longest = fmin(longest, STEP_ANGLE / body->turn_rate);
@@ -1078,6 +1112,7 @@ int mod_space_advance(SPACE_BODY *body, int64_t when, SPACE_REPORT *report)
 {
     const SPACE_BODY before = *body;
     const double limit = mod_space_speed_limit(body);
+    const int most = mod_space_config.max_steps * ((body->order >= ORDER_GOTO) ? 4 : 1);
     int happened = 0, steps = 0;
 
     if (body->order == ORDER_SPEED)
@@ -1120,17 +1155,27 @@ int mod_space_advance(SPACE_BODY *body, int64_t when, SPACE_REPORT *report)
             meet(body, body->epoch, met, other, &happened, report);
             steps++;
 
-            if (steps < mod_space_config.max_steps * 2)
+            if (steps < most * 2)
             {
                 continue;
             }
         }
 
-        /* Always something, and all of it with the last step */
-        longest = fmax(longest, (steps < mod_space_config.max_steps) ? left / (mod_space_config.max_steps - steps) : left);
+        /* As short as needed for the first half of the steps: a take-off or a landing only needs them during a moment.
+         * Then long enough to finish */
+        if (steps > most / 2)
+        {
+            longest = fmax(longest, (steps < most) ? left / (most - steps) : left);
+        }
+
         steps++;
 
         const double took = step(body, fmin(longest, left), &happened);
+
+        if (body->order == ORDER_NONE && !body->turning)
+        {
+            body->changed = body->epoch + llround(took * SECOND);
+        }
 
         if (took >= left)
         {

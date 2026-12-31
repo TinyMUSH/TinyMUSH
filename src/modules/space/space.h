@@ -50,6 +50,12 @@ typedef enum
     ORDER_THRUST, /**< Part of the thrust in three directions */
     ORDER_SPEED,  /**< Reach a speed toward the front */
     ORDER_WARP,   /**< Faster than light, straight ahead */
+    ORDER_GOTO,   /**< This one and the next ones are for the autopilot: go near a body or a point, and stop */
+    ORDER_MATCH,  /**< Take the speed of a body */
+    ORDER_INTERCEPT, /**< Touch it, as fast as possible */
+    ORDER_ORBIT,  /**< A circular orbit */
+    ORDER_LAND,
+    ORDER_COUNT,
 } SPACE_ORDER;
 
 /** @brief Sort of body */
@@ -155,12 +161,19 @@ typedef struct space_body
     struct space_body *holder;  /**< What it stands on, or NULL */
     int primary_id, holder_id;  /**< Only while the file is read */
     int64_t epoch;
+    int64_t changed; /**< Moment of the last end of an order */
     VECTOR position, velocity;
     QUATERNION orientation;
 
     SPACE_ORDER order;
     double wanted[3];  /**< Parts of the thrust (forward, left, up), speed, or warp factor */
     double time_left;  /**< For ORDER_THRUST, in seconds. Negative: no end */
+    struct space_body *goal; /**< For the autopilot, or NULL: a point of the system */
+    int goal_id;             /**< While the file is read. -1: the goal does not exist any more */
+    int64_t goal_until;      /**< When the autopilot gives up: much later than any normal flight */
+    double goal_distance;    /**< From the center of the goal */
+    VECTOR goal_point;       /**< Added to the place of the goal */
+    VECTOR goal_site;        /**< Where to land: direction from the center, in those of the planet */
     bool holding;      /**< Assisted, with the speed asked: nothing to do until it turns */
     bool told;         /**< The softcode knows that this order is done */
     bool turning;
@@ -244,6 +257,11 @@ extern void mod_space_attach(SPACE_BODY *body, SPACE_SYSTEM *system, VECTOR posi
 extern int mod_space_advance(SPACE_BODY *body, int64_t when, SPACE_REPORT *report);
 extern int mod_space_cross(SPACE_BODY *body);
 extern double mod_space_system_radius(const SPACE_SYSTEM *system);
+
+/* space_pilot.c: no access to the game */
+extern int64_t mod_space_pilot_limit(const SPACE_BODY *ship);
+extern double mod_space_pilot_step(const SPACE_BODY *ship);
+extern int mod_space_pilot(SPACE_BODY *ship, double time, double force[3]);
 
 /* space_orbit.c: no access to the game */
 extern void mod_space_follow_orbit(double gravity, double time, VECTOR *position, VECTOR *velocity);
