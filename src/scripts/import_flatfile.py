@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert the flatfile of a TinyMUX or PennMUSH game into a flatfile of TinyMUSH 4.
+"""Convert the flatfile of a TinyMUX, PennMUSH or RhostMUSH game into a flatfile of TinyMUSH 4.
 
     python3 scripts/import_flatfile.py old.flat new.flat [--channels FILE] [--mail FILE]
 
@@ -7,8 +7,8 @@ The original files are only read. The result can then be loaded with ./netmush -
 has no equivalent is listed at the end: see docs/CONVERTING.md. Any Python since 3.8 is enough, without other modules.
 
 TinyMUX: the versions 1 to 5 of its format, written by TinyMUX 2.x. PennMUSH: the format with labels, since 1.7.7.
-The formats were studied with the sources of TinyMUX by Stephen Dennis (Brazilofmux) and the TinyMUX team, and of
-PennMUSH by its developers. No code comes from them.
+RhostMUSH: the format of its versions 3 and 4. The formats were studied with the sources of TinyMUX by Stephen Dennis
+(Brazilofmux) and the TinyMUX team, of PennMUSH by its developers, and of RhostMUSH by its team. No code comes from them.
 """
 
 import argparse
@@ -137,6 +137,54 @@ PENN_LOCKS = """
 BASIC=DefaultLock ENTER=EnterLock USE=UseLock ZONE=ControlLock PAGE=PageLock TELEPORT=TportLock SPEECH=SpeechLock PARENT=ParentLock LINK=LinkLock
 LEAVE=LeaveLock DROP=DropLock GIVE=GiveLock RECEIVE=ReceiveLock FOLLOW=FollowLock OPEN=OpenLock CHOWN=ChownLock
 """.split()
+
+# RhostMUSH has the numbers of TinyMUX until 125, except two of them, then others
+RHOST_MOVED = """
+96=ControlLock 159=Gfail 160=Ogfail 161=Agfail 162=Rfail 163=Orfail 164=Arfail 165=Dfail 166=Odfail 167=Adfail 168=Tfail 169=Otfail 170=Atfail
+171=Tofail 172=Otofail 174=Atofail 193=Signature 199=SpeechLock 203=DarkLock 217=OpenLock 218=ChownLock 224=Conformat 225=Exitformat 245=Nameformat
+246=Lastip 248=Exitto 2100000005=Amail
+""".split()
+RHOST_OTHER = ["78=PFAIL"] + [f"{129 + i}=Z{chr(65 + i)}" for i in range(26)] + """
+127=GUILD 156=EMAIL 194=ADESC2 195=PAYLIM 196=RSRVDESC2 197=RACE 198=CMDCHECK 200=SFAIL 201=ASFAIL 204=STOUCH 205=SATOUCH 206=SOTOUCH 207=SLISTEN
+208=SALISTEN 209=SOLISTEN 210=STASTE 211=SATASTE 212=SOTASTE 213=SSMELL 214=SASMELL 215=SOSMELL 219=CAPTION 220=ANSINAME 223=RECEIVELIM
+226=DARKEXITFORMAT 229=ALTNAME 231=INVTYPE 236=SAYSTRING 247=SPAMPROTECT 249=PROTECTNAME 250=TITLECAPTION 2100000002=MFAIL 2100000004=WIREQUEUEMAX
+""".split()
+RHOST_LOCKS = """
+157=MailLock 158=ShareLock 189=ZoneToLock 190=TwinkLock 216=DropToLock 230=AltNameLock 234=GiveToLock 235=GetFromLock
+""".split()
+RHOST_WORDS = ("""
+0x8=TRANSPARENT 0x10=WIZARD 0x20=LINK_OK 0x40=DARK 0x80=JUMP_OK 0x100=STICKY 0x200=DESTROY_OK 0x400=HAVEN 0x800=QUIET 0x1000=HALTED 0x2000=TRACE
+0x8000=MONITOR 0x10000=MYOPIC 0x20000=PUPPET 0x40000=CHOWN_OK 0x80000=ENTER_OK 0x100000=VISUAL 0x200000=WIZARD 0x800000=OPAQUE 0x1000000=VERBOSE
+0x2000000=INHERIT 0x4000000=NOSPOOF 0x8000000=ROBOT 0x10000000=SAFE 0x20000000=CONTROL_OK 0x40000000=AUDIBLE 0x80000000=TERSE
+""", """
+0x1=KEY 0x2=ABODE 0x8=UNFINDABLE 0x10=PARENT_OK 0x20=LIGHT 0x100=ROYALTY 0x80000=FIXED 0x2000000=ANSI 0x4000000=ANSI 0x10000000=SUSPECT
+0x20000000=STAFF 0x80000000=SLAVE
+""", "0x2000=STOP", """
+0x8=COMMANDS 0x10=MARKER0 0x20=MARKER1 0x40=MARKER2 0x80=MARKER3 0x100=MARKER4 0x200=MARKER5 0x400=MARKER6 0x800=MARKER7 0x1000=MARKER8
+0x2000=MARKER9 0x4000=BOUNCE 0x100000=BLIND 0x800000=COLOR256 0x8000000=COLOR24BIT
+""")
+# What these flags did is lost: the person who imports the game must know it
+RHOST_LOST = ("", """
+0x400=GUILDMASTER 0x4000=SCLOAK 0x8000=CLOAK 0x10000=FUBAR 0x20000=INDESTRUCTABLE 0x40000=NO_YELL 0x800000=BYEROOM 0x1000000=WANDERER
+""", """
+0x4=NOPOSSESS 0x80=NOEXAMINE 0x100=NOMODIFY 0x200=CMDCHECK 0x800=PRIVATE 0x1000=NOMOVE 0x10000=AUDIT 0x4000000=SPOOF
+0x10000000=ZONECONTENTS 0x20000000=NOWHO 0x40000000=ANONYMOUS
+""", "0x2=LOGIN 0x20000=NONAME 0x40000=ZONEPARENT 0x80000=SPAMMONITOR 0x200000=NOCODE")
+# Two bits for each power, in the third to the fifth words of toggles: 0 is off, and the others are ranks
+RHOST_POWERS = ("""
+0=quota 6=chown_anything 8=expanded_who 10=see_all 14=see_queue 16=free_quota 18=tel_anything 20=tel_anywhere 22=long_fingers 26=boot 28=steal_money
+30=see_queue
+""", """
+2=tel_anywhere 4=tel_anything 8=stat_any 10=announce 16=halt 18=halt 22=unkillable 24=search 28=find_unfindable
+""", "2=hide 6=tel_anywhere 8=see_all")
+RHOST_LOST_POWERS = ("2=CHOWN_ME 4=CHOWN_ANYWHERE 12=NOFORCE 24=NO_BOOT", """
+0=SHUTDOWN 6=PCREATE 12=EXECSCRIPT 14=FREE_PAGE 20=FORMATTING 26=SECURITY 30=WRAITH
+""", "0=PURGE 4=NOWHO 10=API 12=MONITORAPI 14=WIZ_IDLE 16=WIZ_SPOOF 18=USE_FREELIST 20=ANSINAME")
+RHOST_ATTR_FLAGS = """
+0x1=odark 0x2=dark 0x4=wizard 0x8=hidden 0x10=internal 0x40=locked 0x100=no_command 0x200=god 0x400=wizard 0x800=wizard 0x2000=wizard 0x4000=wizard
+0x8000=no_inherit 0x20000=visual 0x80000=hidden 0x200000=no_clone 0x400000=no_parse 0x800000=locked 0x20000000=regexp
+""".split()
+RHOST_LOST_ATTR_FLAGS = "0x1000000=USELOCK 0x8000000=ATRLOCK 0x10000000=LOGGED".split()
 
 MAX_TEXT = 16384 - 1    # LBUF_SIZE of the server, in bytes
 MAX_ATTR_NAME = 31      # VNAME_SIZE
@@ -636,7 +684,7 @@ class Game:
 
             if obj.kind == "player" and not password:
                 self.report.add("PLAYERS WITHOUT A PASSWORD: anybody can connect to them. Give them one, or destroy them, before you open the game", f"{obj.name} ({obj})")
-            elif password and not known_password(password[3]):
+            elif password and password[3] != "*" and not known_password(password[3]):
                 self.report.add("Players whose password has a form that the server cannot check: give them a new one with @newpassword", f"{obj.name} ({obj})")
 
         self.zones()
@@ -932,6 +980,300 @@ class MuxReader:
 
             if found and "CONTROLLOCK" not in objects[zone].attributes:
                 self.game.put(objects[zone], "ControlLock", found[3])
+
+
+# ---------------------------------------------------------------- RhostMUSH
+
+class RhostReader(MuxReader):
+    """The format of TinyMUSH 2, with more words of flags. The texts have no quotes: they end at the first newline without a return before it"""
+
+    HEADER = 0x12200                    # Extended flags, parent and link: all the files of RhostMUSH have them
+    DEEPEST_LOCK = 200
+
+    def __init__(self, reader, game):
+        super().__init__(reader, game)
+        self.same = {k: v for k, v in self.same.items() if k <= 125 and k not in (96, 99)}
+        self.same.update(pairs(RHOST_MOVED, True))
+        self.other = pairs(RHOST_OTHER, True)
+        self.locks = pairs(RHOST_LOCKS, True)
+        self.zone_masters = {}          # number: its ZoneWizLock, or None
+        self.closed = set()             # Players who cannot connect
+
+    def text(self, data):
+        return to_text(data)
+
+    def raw_string(self):
+        """A text, as bytes"""
+        reader = self.reader
+        found = re.compile(rb"(?<!\r)\n").search(reader.data, reader.i)
+
+        if not found:
+            reader.fail("the file is not complete")
+
+        data = reader.data[reader.i:found.start()]
+        reader.i = found.end()
+        return data
+
+    def read(self):
+        reader = self.reader
+        header = int(reader.line()[2:])
+
+        if header & self.HEADER != self.HEADER or header & 0x400:
+            raise ImportFailure("this file does not have all the fields of a game of RhostMUSH")
+
+        self.has_name, self.has_zone, self.has_lock, self.has_money = not header & 0x800, header & 0x100, not header & 0x1000, not header & 0x8000
+
+        while True:
+            c = reader.peek()
+
+            if c == b"+":
+                line = reader.line()
+
+                if line[:2] == b"+A":
+                    flags, name = to_text(self.raw_string()).split(":", 1)
+                    self.names[int(line[2:])] = self.game.name_attribute(name)
+                    self.game.define(self.names[int(line[2:])], int(line[2:]), self.attr_flags(int(flags), name))
+            elif c == b"!":
+                self.read_object()
+            elif c == b"*":
+                break
+            else:
+                reader.fail()
+
+        self.finish()
+
+    def attr_flags(self, value, name):
+        for bit, lost in pairs(RHOST_LOST_ATTR_FLAGS, True).items():
+            if value & bit:
+                self.report.add(f"Attributes with the flag {lost}, which does not exist here", name)
+
+        return sorted({flag for bit, flag in pairs(RHOST_ATTR_FLAGS, True).items() if value & bit})
+
+    def lock(self, depth=0):
+        """The default lock, as a tree. The conditions on an attribute end with a newline"""
+        reader = self.reader
+
+        if depth > self.DEEPEST_LOCK:
+            reader.fail("a lock is too long")
+
+        if reader.peek() == b"\n":
+            return None
+
+        if reader.peek() != b"(":
+            found = re.compile(rb"(\d+)(?:([:/])([^\n]*)\n)?|(\w[^\n:/]*)([:/])([^\n]*)\n").match(reader.data, reader.i)
+
+            if not found:
+                reader.fail("a lock was expected")
+
+            reader.i = found.end()
+            number, sign, value = found.group(1), found.group(2) or found.group(5), found.group(3) if found.group(1) else found.group(6)
+
+            if not sign:
+                return ("is", int(number))
+
+            name = self.attribute_name(int(number)) if number else to_text(found.group(4))
+
+            if not name:
+                reader.fail("a lock has an attribute without a name")
+
+            # In parentheses, the last one can be on the same line
+            return ("attr" if sign == b":" else "eval", name, to_text(value))
+
+        reader.i += 1
+        sign = {b"!": "not", b"=": "same", b"+": "carry", b"$": "owner", b"@": "lock"}.get(reader.peek())
+
+        if sign:
+            reader.i += 1
+
+        tree = self.lock(depth + 1)
+        self.skip_newline()
+
+        if sign == "not":
+            tree = ("not", tree)
+        elif sign:
+            if not tree or tree[0] != "is":
+                reader.fail("a lock has an object that is not a number")
+
+            tree = (sign, tree[1])
+        else:
+            kind = {b"&": "and", b"|": "or"}.get(reader.peek())
+
+            if not kind:
+                reader.fail("a lock was expected")
+
+            reader.i += 1
+            tree = (kind, tree, self.lock(depth + 1))
+            self.skip_newline()
+
+        if reader.peek() != b")":
+            reader.fail("a lock is not complete")
+
+        reader.i += 1
+        return tree
+
+    def skip_newline(self):
+        if self.reader.peek() == b"\n":
+            self.reader.i += 1
+
+    def attribute_name(self, number):
+        return self.names.get(number) or self.same.get(number) or self.other.get(number)
+
+    def read_object(self):
+        reader = self.reader
+        number = int(reader.line()[1:])
+        name = unicodedata.normalize("NFC", self.text(self.raw_string())) if self.has_name else ""
+        location = reader.number()
+        zone = reader.number() if self.has_zone else -1
+        contents, exits, link, following = (reader.number() for _ in range(4))
+        lock = None
+
+        if self.has_lock:
+            lock = self.lock()
+            reader.line()
+
+        owner, parent = reader.number(), reader.number()
+        money = reader.number() if self.has_money else 0
+        flags = [reader.number() & 0xFFFFFFFF for _ in range(4)]
+        toggles = [reader.number() & 0xFFFFFFFF for _ in range(8)]
+        zones = []
+
+        while True:
+            found = reader.number()
+
+            if found == -1:
+                break
+
+            zones.append(found)
+
+        # RECOVER: an object that was destroyed, and that a wizard could still bring back
+        kind = None if flags[0] & 0x4000 or flags[1] & 0x400000 else TYPES.get(flags[0] & 7)
+        obj = Object(number, kind, name)
+        obj.location, obj.contents, obj.exits, obj.link, obj.next = location, contents, exits, link, following
+        obj.owner, obj.parent, obj.money = owner, parent, money
+
+        if kind:
+            self.game.objects[number] = obj
+            self.set_flags(obj, flags, toggles)
+
+            # The list of a zone master is that of its objects
+            if flags[2] & 0x20:
+                self.zone_masters[number] = None
+            else:
+                obj.zone = zones[0] if zones else zone
+
+                if len(zones) > 1:
+                    self.report.add("Objects in several zones: they only keep the first one", str(obj))
+
+            if lock:
+                self.game.put(obj, "DefaultLock", lock_text(lock))
+        elif TYPES.get(flags[0] & 7):
+            self.report.add("Destroyed objects, which the game kept to bring them back: they are not imported", f"{name} (#{number})")
+
+        while reader.peek() == b">":
+            attribute = int(reader.line()[1:])
+            data = self.raw_string()
+
+            if kind:
+                self.attribute(obj, attribute, data)
+
+        if reader.line() != b"<":
+            reader.i -= 1
+            reader.fail()
+
+    def set_flags(self, obj, flags, toggles):
+        for word, names, lost in zip(flags, RHOST_WORDS, RHOST_LOST):
+            for bit, name in pairs(names.split(), True).items():
+                if word & bit:
+                    obj.flag(name)
+
+            for bit, name in pairs(lost.split(), True).items():
+                if word & bit:
+                    self.report.add(f"Flags without equivalent, removed: {name}", str(obj))
+
+        if flags[2] & 1 and obj.kind == "player":
+            self.closed.add(obj.number)
+            self.report.add("Players who could not connect (NOCONNECT): they have no password that works. @newpassword opens them", f"{obj.name} ({obj})")
+
+        if flags[1] & 0x100:
+            self.report.add("Councilors: they are now ROYALTY, which sees everything but controls nothing", f"{obj.name} ({obj})")
+
+        if flags[1] & 0x20000000:
+            self.report.add("Architects: they are now STAFF, with the power to build", f"{obj.name} ({obj})")
+
+        # RhostMUSH looks for commands on all the objects without NO_COMMAND
+        if not flags[2] & 0x8000 and obj.kind != "exit":
+            obj.flag("COMMANDS")
+
+        if obj.kind == "player" and "MONITOR" in obj.flags:
+            obj.flag("WATCHER")
+
+        if toggles[0] & 0x100:          # CPUTIME
+            obj.flag("COST")
+
+        if toggles[1] & 0x8000 and obj.kind == "exit":
+            obj.link = -2               # VARIABLE: the attribute Exitto tells where it leads
+
+        powers = {name for bit, name in ((0x100000, "free_money"), (0x200000, "guest"), (0x20000000, "builder")) if flags[1] & bit}
+
+        for word, names, lost in zip(toggles[2:5], RHOST_POWERS, RHOST_LOST_POWERS):
+            for shift, name in pairs(names.split(), True).items():
+                if word >> shift & 3:
+                    powers.add(name)
+
+                if word >> shift & 3 in (1, 2):
+                    self.report.add("Powers with a level of guildmaster or architect. Here they have no level: check that these objects should have them", f"{obj}/{name}")
+
+            for shift, name in pairs(lost.split(), True).items():
+                if word >> shift & 3:
+                    self.report.add(f"Power without equivalent, removed: {name}", str(obj))
+
+        obj.powers = sorted(powers)
+
+        if any(toggles[5:8]):
+            self.report.add("DEPOWERS: these objects had less rights than their rank or their owner. Nothing does it here: check what they can do", f"{obj.name} ({obj})")
+
+    def attribute(self, obj, number, data):
+        owner, flags = None, 0
+        found = re.match(rb"\x01(-?\d+):(\d+):", data)
+
+        if found:
+            owner, flags, data = int(found.group(1)), int(found.group(2)), data[found.end():]
+
+        text = self.text(data)
+
+        if number == 228:
+            obj.created = parse_date(text)
+        elif number == 227:
+            obj.modified = parse_date(text)
+        elif number == 188:
+            self.zone_masters[obj.number] = text
+        elif number in self.locks:
+            self.report.add(f"Locks without equivalent, removed: {self.locks[number]}", str(obj))
+        elif number in self.names and number >= FIRST_USER_ATTR:
+            self.game.put(obj, self.names[number], self.softcode(text), self.attr_flags(flags, f"{obj}/{self.names[number]}"), owner)
+        elif number in self.same:
+            name = self.same[number]
+            self.game.put(obj, name, text if name[0] == "*" else self.softcode(text), self.attr_flags(flags, f"{obj}/{name}"), owner)
+        elif number in self.other:
+            name = self.game.name_attribute(self.other[number])
+            self.report.add("Attributes of RhostMUSH that do nothing here. They are kept as attributes of the players", f"{obj}/{name}")
+            self.game.put(obj, name, self.softcode(text), self.attr_flags(flags, f"{obj}/{name}"), owner)
+        elif FIRST_USER_ATTR <= number < 2100000000:
+            self.report.add("Attributes without a name, removed", f"{obj}/{number}")
+
+    @staticmethod
+    def softcode(text):
+        """The color is %c or %x, and the other one is the last command: it depends on how the game was built. Before the letter of a color, it is a color"""
+        text = re.sub(r"(?s)(\\.|%%|%[qviw=].)|%[cC](?=[xrgybmcwnhufiXRGYBMCW])", lambda m: m.group(1) or "%x", text)
+        return re.sub(r"(?s)(\\.|%%|%[qviw=].)|%[cCxX]0([xX])([0-9A-Fa-f]{2})", lambda m: m.group(1) or f"%x{'/' if m.group(2) == 'X' else ''}<{int(m.group(3), 16)}>", text)
+
+    def finish(self):
+        for number in self.closed:
+            self.game.put(self.game.objects[number], "*Password", "*")  # The server never accepts it
+
+        for number, lock in self.zone_masters.items():
+            if lock and number in self.game.objects and "CONTROLLOCK" not in self.game.objects[number].attributes:
+                self.game.put(self.game.objects[number], "ControlLock", lock)
 
 
 # ---------------------------------------------------------------- PennMUSH
@@ -1533,15 +1875,21 @@ def detect(reader):
         return PennReader
 
     if re.match(rb"\+V\d+\s+\+[SN]\d", start):
-        raise ImportFailure("this flatfile seems to be from RhostMUSH or TinyMUSH 2, which this program does not know")
+        # The fields of an object of RhostMUSH end with a list of zones, and the list with -1
+        fields = re.search(rb"(?s)\n!\d+\n[^\n]*\n(.*?)\n(?:<|>\d+)\n", reader.data)
 
-    raise ImportFailure("this is not a flatfile of TinyMUX or PennMUSH. With TinyMUX, write one with db_unload. The database of PennMUSH is one: data/outdb.gz")
+        if fields and fields.group(1).endswith(b"\n-1"):
+            return RhostReader
+
+        raise ImportFailure("this flatfile seems to be from TinyMUSH 2: see docs/CONVERTING.md")
+
+    raise ImportFailure("this is not a flatfile of TinyMUX, PennMUSH or RhostMUSH. With TinyMUX, write one with db_unload. The database of PennMUSH is one: data/outdb.gz")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Convert the flatfile of a TinyMUX or PennMUSH game into a flatfile of TinyMUSH 4.",
+    parser = argparse.ArgumentParser(description="Convert the flatfile of a TinyMUX, PennMUSH or RhostMUSH game into a flatfile of TinyMUSH 4.",
                                      epilog="The files of the channels and of the mail are written next to the new flatfile, under the names that the server looks for.")
-    parser.add_argument("old", help="flatfile of TinyMUX (db_unload) or database of PennMUSH (data/outdb.gz)")
+    parser.add_argument("old", help="flatfile of TinyMUX (db_unload) or RhostMUSH (@dump/flat), or database of PennMUSH (data/outdb.gz)")
     parser.add_argument("new", help="flatfile to write: it must not exist")
     parser.add_argument("--channels", metavar="FILE", help="channels: comsys.db of TinyMUX, or data/chatdb.gz of PennMUSH")
     parser.add_argument("--mail", metavar="FILE", help="mail: mail.db of TinyMUX, or data/maildb.gz of PennMUSH")
@@ -1552,6 +1900,10 @@ def main():
     try:
         reader = Reader(options.old)
         kind = detect(reader)
+
+        if kind is RhostReader and (options.channels or options.mail):
+            raise ImportFailure("the mail of RhostMUSH is not known, and its channels are softcode, in the database")
+
         kind(reader, game).read()
         game.finish()
         files = {options.new: finished(game_text(game))}

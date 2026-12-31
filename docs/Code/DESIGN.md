@@ -25,7 +25,7 @@ Why the server is made as it is, by subject: what each part does, what was chose
 - **Writes of LMDB**: they share a transaction, committed after `db_commit_interval` seconds, at each dump and before each close, always between two commands. `MDB_NOSYNC` was rejected: a power failure could damage the whole database.
 - **Files of the modules**: `db_module_save_changes()` only writes what changed, at an interval of at least 100 times the duration of the operation.
 - **To measure the damage of a crash**, do not count the messages of `@dbck` after `@destroy/instant`: it also gives some when nothing was killed.
-- **Games of other servers**: `import_flatfile.py` writes our flatfile, and the server does not read theirs.
+- **Games of other servers**: `import_flatfile.py` writes our flatfile, and the server does not read theirs. A file of RhostMUSH starts like one of TinyMUSH 2: what tells them apart is the list of zones, the last field of its objects, which ends with -1.
   - The numbers of TinyMUX 2 are not ours: `NAMEFORMAT` is our InheritTportLock, `UNICODE` was the flag of the AI. A change of these servers then only concerns a script, and not the start of the game.
   - A lock or a permission that cannot be translated is closed, never opened: `visual` with `nearby` becomes private. A report names each case.
   - The conditions of PennMUSH (`FLAG^WIZARD`) become eval locks: the server has no new type of lock.

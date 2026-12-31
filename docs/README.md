@@ -9,7 +9,7 @@ Every document of TinyMUSH, by what you want to do. In the game, `help` describe
 | [INSTALL.md](../INSTALL.md) | Installation, configuration, SSH, TLS, SQL, IPv6, backups, upgrades |
 | [SECURITY.md](../SECURITY.md) | How to protect a game, and to report a vulnerability |
 | [FAQ.md](FAQ.md) | Lost password, log files, guests, marker flags and other questions |
-| [CONVERTING.md](CONVERTING.md) | Conversion of a game of TinyMUX, PennMUSH or TinyMUSH 2.2 |
+| [CONVERTING.md](CONVERTING.md) | Conversion of a game of TinyMUX, PennMUSH, RhostMUSH or TinyMUSH 2.2 |
 | [docker/README.md](../docker/README.md) | The game in a container |
 | [KNOWN_BUGS.md](../KNOWN_BUGS.md) | The open problems |
 | [CHANGELOG.md](../CHANGELOG.md) | What is new, and what each version changed |

@@ -1,19 +1,19 @@
 # Converting an Old Database
 
-This page is for games that run TinyMUX, PennMUSH or TinyMUSH 2.2. For a game that already runs TinyMUSH 3 or 4, export a flatfile and [load it](../INSTALL.md#loading-from-flatfile): no conversion is needed.
+This page is for games that run TinyMUX, PennMUSH, RhostMUSH or TinyMUSH 2.2. For a game that already runs TinyMUSH 3 or 4, export a flatfile and [load it](../INSTALL.md#loading-from-flatfile): no conversion is needed.
 
-- [TinyMUX 2 and PennMUSH](#tinymux-2-and-pennmush)
+- [TinyMUX 2, PennMUSH and RhostMUSH](#tinymux-2-pennmush-and-rhostmush)
 - [TinyMUX 1.x and TinyMUSH 2.2](#tinymux-1x-and-tinymush-22)
 - [Differences with TinyMUX 1.x](#differences-with-tinymux-1x)
 - [Differences with TinyMUSH 2.2](#differences-with-tinymush-22)
 
-## TinyMUX 2 and PennMUSH
+## TinyMUX 2, PennMUSH and RhostMUSH
 
 `scripts/import_flatfile.py` converts the database, the channels and the mail. It needs Python 3.8 or newer, and only reads the old files.
 
-It was tried with files of TinyMUX 2.14 and PennMUSH 1.8.8. It also knows the older formats of TinyMUX 2, tried with files made for the tests, and those of PennMUSH since 1.7.7. If you have an older PennMUSH, load your database once with a recent one, which writes it again. RhostMUSH is not known.
+It was tried with files of TinyMUX 2.14 and PennMUSH 1.8.8. It also knows the older formats of TinyMUX 2, tried with files made for the tests, and those of PennMUSH since 1.7.7. If you have an older PennMUSH, load your database once with a recent one, which writes it again. For RhostMUSH, it was tried with the two small games that come with the sources of its version 4.
 
-**Do not load a file of TinyMUX 2 directly.** The server refuses those of TinyMUX 2.7 and newer. It cannot tell the older ones from those of TinyMUX 1: it loads them, but some flags, powers and attributes are wrong.
+**Do not load these files directly.** The server refuses those of PennMUSH, of RhostMUSH, and of TinyMUX 2.7 and newer. It cannot tell the older files of TinyMUX 2 from those of TinyMUX 1: it loads them, but some flags, powers and attributes are wrong.
 
 1. Get the files of the old game, while it is stopped:
 
@@ -21,6 +21,7 @@ It was tried with files of TinyMUX 2.14 and PennMUSH 1.8.8. It also knows the ol
    |---|---|---|---|
    | TinyMUX | In `game/data`: `./db_unload netmux game.flat -C comsys.db -m mail.db` writes the three files | `comsys.db` | `mail.db` |
    | PennMUSH | `game/data/outdb.gz` | `game/data/chatdb.gz` | `game/data/maildb.gz` |
+   | RhostMUSH | `@dump/flat` in the game writes `game/data/netrhost.db.flat` | They are softcode, in the database | Not converted |
 
 2. [Install](../INSTALL.md) TinyMUSH 4. In the `game` directory, convert. The channels and the mail are optional:
 
@@ -49,14 +50,20 @@ It was tried with files of TinyMUX 2.14 and PennMUSH 1.8.8. It also knows the ol
 - Zones: the enter lock (TinyMUX) or the zone lock (PennMUSH) becomes the ControlLock of the zone, and its objects get `CONTROL_OK`.
 - Quotas: the same for each type of object. `@quota/fix` then counts the objects.
 - **Passwords**: the players keep theirs. The server replaces the old hash by one of ours when they connect. The exceptions are listed.
+- Ranks and zones of RhostMUSH:
+  - Immortals and royalty become `WIZARD`. Councilors become `ROYALTY`, which sees everything but controls nothing. Architects become `STAFF`, with the power to build.
+  - A power had a level: here, an object has the power or not. Those that had a low level are listed.
+  - The players who could not connect (`NOCONNECT`) have no password that works: use `@newpassword` to open them.
+  - An object keeps only the first of its zones. The objects that `@recover` could bring back are not imported.
 - Channels, with their members, titles, rights and locks, and the mail with its lists of players. PennMUSH has no aliases for the channels: each player gets the first letters of the name.
 
 ### What You Must Check
 
-- **The softcode is not translated**, except `%c`, the color of TinyMUX, which becomes `%x`. Many functions have the same name and the same meaning. `help PennMUSH`, and [the choices](Code/DESIGN.md#functions-and-commands-of-tinymux-and-pennmush) between the servers, tell the differences.
+- **The softcode is not translated**, except `%c`, the color of TinyMUX and RhostMUSH, which becomes `%x`. The colors with a number of RhostMUSH, such as `%x0xC7`, become `%x<199>`. Many functions have the same name and the same meaning. `help PennMUSH`, and [the choices](Code/DESIGN.md#functions-and-commands-of-tinymux-and-pennmush) between the servers, tell the differences.
 - Attributes with the name of one of ours, or with a name of more than 31 characters, get another one. Correct the softcode that uses them.
 - Attributes that do something in the old server only, such as `SAYSTRING`, are kept as ordinary attributes.
 - A player without a password: anybody can connect to it. The new #1 of PennMUSH has none.
+- The mail of RhostMUSH, and its flags, locks and powers that have no equivalent: the program lists the objects that had them. Look at `NOEXAMINE`, `NOMODIFY`, `NOPOSSESS` and the "depowers" first, because they protected something.
 - The configuration, the text files, the aliases of commands, the functions of `@function` made by hand, and the bulletin boards in softcode are not in these files.
 
 ## TinyMUX 1.x and TinyMUSH 2.2

@@ -45,6 +45,11 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1605
+
+- **Games of RhostMUSH**: `scripts/import_flatfile.py` converts their database, and lists what has no equivalent. See [CONVERTING.md](docs/CONVERTING.md). Its format was studied with the sources of RhostMUSH: thanks to its team. The code is ours.
+- The server refuses the flatfiles of RhostMUSH. It took them for those of TinyMUSH 2, and loaded a damaged game.
+
 ### v4.0.0.1603
 
 - **Five small functions**: `pgrep()` is `grep()` with the attributes of the parents; `keepflags()` and `remflags()` choose the objects of a list by their flags; `safebuff()` removes the last element of a list that the server cut; `singletime()` gives a duration in one unit, such as `3h`.
@@ -74,7 +79,7 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ### v4.0.0.1585
 
-- **Games of TinyMUX 2 and PennMUSH can come to TinyMUSH 4**: `scripts/import_flatfile.py` converts the database, the channels and the mail, with the colors, the locks and the zones, and lists what has no equivalent. The players keep their passwords. See [CONVERTING.md](docs/CONVERTING.md#tinymux-2-and-pennmush). It was tried with TinyMUX 2.14, by Brazilofmux and the TinyMUX team, and PennMUSH 1.8.8: thanks to them for formats that are well documented.
+- **Games of TinyMUX 2 and PennMUSH can come to TinyMUSH 4**: `scripts/import_flatfile.py` converts the database, the channels and the mail, with the colors, the locks and the zones, and lists what has no equivalent. The players keep their passwords. See [CONVERTING.md](docs/CONVERTING.md#tinymux-2-pennmush-and-rhostmush). It was tried with TinyMUX 2.14, by Brazilofmux and the TinyMUX team, and PennMUSH 1.8.8: thanks to them for formats that are well documented.
 - `--load-flatfile` refuses the files of TinyMUX 2.7 and newer, and names the converter. It loaded them without an error, but with wrong flags, powers, locks and attributes.
 
 ### v4.0.0.1579
