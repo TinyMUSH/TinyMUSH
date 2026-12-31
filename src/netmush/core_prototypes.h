@@ -80,6 +80,7 @@ extern int load_game(void);
 
 /* core_events.c */
 extern void run_event(dbref cause, const char *name, const char *format, ...) PRINTF_FORMAT(3, 4);
+extern void run_object_event(dbref object, dbref cause, const char *name, const char *format, ...) PRINTF_FORMAT(4, 5);
 
 /* core_hashtable.c */
 extern void hashinit(HASHTAB *htab, int size, int flags);
