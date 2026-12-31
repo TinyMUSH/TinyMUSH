@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: December 30, 2026, for v4.0.0.1511.
+Last review: December 31, 2026, for v4.0.0.1583.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open. [CHANGELOG.md](CHANGELOG.md) tells what each version changed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
@@ -25,7 +25,7 @@ TinyMUSH 4.0 is alpha software. This page lists the problems that are known and 
 - **Workaround:** Lower `db_commit_interval`.
 
 ### Long passwords from old databases are refused
-- **Impact:** Old versions only kept the first 8 characters of a password, and so did those before v4.0.0.1112 on macOS. A player who comes from such a database and types more than 8 characters is refused ([#86](https://github.com/TinyMUSH/TinyMUSH/issues/86)).
+- **Impact:** Old versions only kept the first 8 characters of a password, as old versions of TinyMUX, and so did those before v4.0.0.1112 on macOS. A player who comes from such a database and types more than 8 characters is refused ([#86](https://github.com/TinyMUSH/TinyMUSH/issues/86)).
 - **Workaround:** Type only the first 8 characters once, then choose a new password with `@password`. A wizard can also use `@newpassword`.
 
 ### LMDB 1.0 does not read the databases of LMDB 0.9

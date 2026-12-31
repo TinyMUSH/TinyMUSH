@@ -29,7 +29,7 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 **For those who run a game**
 
 - The database is in LMDB, saved every few seconds. GDBM still works, but it is at the end of its life: see [how to change](INSTALL.md#change-the-database).
-- The [flatfiles](docs/Code/FLATFILE_FORMAT.md) have a checksum, and the mail and the channels have their own. Those of TinyMUSH 3 can still be loaded.
+- The [flatfiles](docs/Code/FLATFILE_FORMAT.md) have a checksum, and the mail and the channels have their own. Those of TinyMUSH 3 can still be loaded, and those of TinyMUX and PennMUSH [converted](docs/CONVERTING.md).
 - [Several games](INSTALL.md#several-games-on-one-computer) can share one installation, each with the texts that it wants.
 - [IPv6](INSTALL.md#ipv6).
 - A bulletin board, in a [module](src/modules/bbs/README.md).
@@ -42,6 +42,11 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 - [Modules](docs/Code/MODULES.md) can have their own flags, powers, help, operations of the API, network protocols, and programs beside the server.
 
 ## Versions
+
+### v4.0.0.1583
+
+- **Games of TinyMUX 2 and PennMUSH can come to TinyMUSH 4**: `scripts/import_flatfile.py` converts the database, the channels and the mail, with the colors, the locks and the zones, and lists what has no equivalent. The players keep their passwords. See [CONVERTING.md](docs/CONVERTING.md#tinymux-2-and-pennmush). It was tried with TinyMUX 2.14, by Brazilofmux and the TinyMUX team, and PennMUSH 1.8.8: thanks to them for formats that are well documented.
+- `--load-flatfile` refuses the files of TinyMUX 2, and names the converter. It loaded them without an error, but with wrong flags, powers, locks and attributes.
 
 ### v4.0.0.1579
 
