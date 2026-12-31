@@ -315,6 +315,7 @@ void fun_lreplace(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 void fun_remove(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *s, *sp, *word, *bb_p;
+	COLORED_TEXT colored;
 	Delim isep;
 	int found;
 
@@ -323,13 +324,16 @@ void fun_remove(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		return;
 	}
 
+	remove_color_codes(fargs[1]);
+
 	if (((isep.len == 1) && strchr(fargs[1], isep.str[0])) || ((isep.len > 1) && strstr(fargs[1], isep.str)))
 	{
 		XSAFELBSTR("#-1 CAN ONLY DELETE ONE ELEMENT", buff, bufc);
 		return;
 	}
 
-	s = fargs[0];
+	read_colored_text(&colored, fargs[0]);
+	s = colored.text;
 	word = fargs[1];
 
 	/**
@@ -352,13 +356,15 @@ void fun_remove(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 				print_separator(&isep, buff, bufc);
 			}
 
-			XSAFELBSTR(sp, buff, bufc);
+			print_colored_part(&colored, sp, strlen(sp), buff, bufc);
 		}
 		else
 		{
 			found = 1;
 		}
 	}
+
+	free_colored_text(&colored);
 }
 
 /**
@@ -504,6 +510,7 @@ void fun_revwords(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 void fun_splice(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *p1, *p2, *q1, *q2, *bb_p;
+	COLORED_TEXT colored, others;
 	Delim isep, osep;
 	int words, i;
 
@@ -546,8 +553,11 @@ void fun_splice(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 	 * loop through the two lists
 	 *
 	 */
-	p1 = fargs[0];
-	q1 = fargs[1];
+	remove_color_codes(fargs[2]);
+	read_colored_text(&colored, fargs[0]);
+	read_colored_text(&others, fargs[1]);
+	p1 = colored.text;
+	q1 = others.text;
 	bb_p = *bufc;
 
 	for (i = 0; i < words; i++)
@@ -562,13 +572,16 @@ void fun_splice(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 
 		if (!strcmp(p2, fargs[2]))
 		{
-			XSAFELBSTR(q2, buff, bufc); /*!< replace */
+			print_colored_part(&others, q2, strlen(q2), buff, bufc); /*!< replace */
 		}
 		else
 		{
-			XSAFELBSTR(p2, buff, bufc); /*!< copy */
+			print_colored_part(&colored, p2, strlen(p2), buff, bufc); /*!< copy */
 		}
 	}
+
+	free_colored_text(&colored);
+	free_colored_text(&others);
 }
 
 /**

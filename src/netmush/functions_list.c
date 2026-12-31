@@ -720,16 +720,20 @@ void fun_index(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	int start, end;
 	char *c, *s, *p;
 	size_t size;
-	s = fargs[0];
+	COLORED_TEXT colored;
+	remove_color_codes(fargs[1]);
 	c = *fargs[1] ? fargs[1] : " ";
 	size = utf8_size(c);
 	start = (int)strtol(fargs[2], (char **)NULL, 10);
 	end = (int)strtol(fargs[3], (char **)NULL, 10);
 
-	if ((start < 1) || (end < 1) || (*s == '\0'))
+	if ((start < 1) || (end < 1) || !*fargs[0])
 	{
 		return;
 	}
+
+	read_colored_text(&colored, fargs[0]);
+	s = colored.text;
 
 	/**
 	 * move s to point to the start of the item we want
@@ -758,6 +762,7 @@ void fun_index(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 
 	if (!s || !*s)
 	{
+		free_colored_text(&colored);
 		return;
 	}
 
@@ -779,7 +784,8 @@ void fun_index(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 				} while ((p > s) && (*p == ' '));
 
 				*(++p) = '\0';
-				XSAFELBSTR(s, buff, bufc);
+				print_colored_part(&colored, s, strlen(s), buff, bufc);
+				free_colored_text(&colored);
 				return;
 			}
 			else
@@ -793,7 +799,8 @@ void fun_index(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	 * if we've gotten this far, we've run off the end of the string
 	 *
 	 */
-	XSAFELBSTR(s, buff, bufc);
+	print_colored_part(&colored, s, strlen(s), buff, bufc);
+	free_colored_text(&colored);
 }
 
 /*

@@ -191,6 +191,146 @@ append_color_transition(&current, &final_state, type, buff, bufc);
 }
 
 /**
+ * @brief Remove the codes of the colors from a text, in its own place
+ *
+ * @param text Text, or NULL
+ */
+void remove_color_codes(char *text)
+{
+	char *to = text ? strchr(text, C_ANSI_ESC) : NULL;
+
+	if (!to)
+	{
+		return;
+	}
+
+	for (char *from = to; *from;)
+	{
+		if (*from == C_ANSI_ESC)
+		{
+			skip_esccode(&from);
+		}
+		else
+		{
+			*to++ = *from++;
+		}
+	}
+
+	*to = '\0';
+}
+
+/**
+ * @brief Separate a text from its colors. Call free_colored_text() after it
+ *
+ * @param colored Result
+ * @param text    Text. Without codes, the result uses it and does not copy it
+ */
+void read_colored_text(COLORED_TEXT *colored, char *text)
+{
+	*colored = (COLORED_TEXT){.text = text};
+
+	if (strchr(text, C_ANSI_ESC))
+	{
+		ansi_map_states_colorstate(text, &colored->states, &colored->text);
+	}
+}
+
+/** @brief Free what read_colored_text() allocated */
+void free_colored_text(COLORED_TEXT *colored)
+{
+	if (colored->states)
+	{
+		XFREE(colored->states);
+		XFREE(colored->text);
+	}
+}
+
+/**
+ * @brief Write a part of a text with its colors: they start and stop with it
+ *
+ * @param colored Text
+ * @param part    Where it starts, in colored->text
+ * @param length  Number of bytes
+ * @param buff    Output buffer
+ * @param bufc    Output buffer tracker
+ */
+void print_colored_part(const COLORED_TEXT *colored, const char *part, size_t length, char *buff, char **bufc)
+{
+	const int start = (int)(part - colored->text);
+
+	if (colored->states)
+	{
+		emit_colored_range(colored->text, colored->states, start, start + (int)length, color_normal, color_normal, ColorTypeTrueColor, buff, bufc);
+	}
+	else
+	{
+		XSAFESTRNCAT(buff, bufc, part, length, LBUF_SIZE);
+	}
+}
+
+/**
+ * @brief Write a part of a text after another one, and do not end its color
+ *
+ * change_text_color(colored, NULL, ...) ends the last one.
+ *
+ * @param colored Text
+ * @param part    Where it starts, in colored->text
+ * @param length  Number of bytes
+ * @param buff    Output buffer
+ * @param bufc    Output buffer tracker
+ */
+void continue_colored_text(COLORED_TEXT *colored, const char *part, size_t length, char *buff, char **bufc)
+{
+	const int start = (int)(part - colored->text), end = start + (int)length;
+
+	if (colored->states && length)
+	{
+		emit_colored_range(colored->text, colored->states, start, end, colored->now, colored->states[end - 1], ColorTypeTrueColor, buff, bufc);
+		colored->now = colored->states[end - 1];
+	}
+	else
+	{
+		XSAFESTRNCAT(buff, bufc, part, length, LBUF_SIZE);
+	}
+}
+
+/**
+ * @brief Take the color of a place of the text, for what is written next
+ *
+ * @param colored Text
+ * @param place   Place in colored->text, or NULL for no color
+ * @param buff    Output buffer
+ * @param bufc    Output buffer tracker
+ */
+void change_text_color(COLORED_TEXT *colored, const char *place, char *buff, char **bufc)
+{
+	if (colored->states)
+	{
+		const ColorState next = place ? colored->states[place - colored->text] : color_normal;
+
+		append_color_transition(&colored->now, &next, ColorTypeTrueColor, buff, bufc);
+		colored->now = next;
+	}
+}
+
+/**
+ * @brief Know the color after a text that comes from elsewhere, with its own codes
+ *
+ * @param colored Text that continues after it
+ * @param written What was written
+ */
+void follow_text_color(COLORED_TEXT *colored, const char *written)
+{
+	while (colored->states && (written = strchr(written, C_ANSI_ESC)))
+	{
+		if (!ansi_apply_sequence(&written, &colored->now))
+		{
+			written++;
+		}
+	}
+}
+
+/**
  * @brief Consume an ANSI escape sequence and update ColorState.
  *
  * Parses an ANSI escape sequence at the cursor position and applies it to the

@@ -47,6 +47,7 @@ void fun_foreach(char *buff, char **bufc, dbref player, dbref caller, dbref caus
     ATTR *ap = NULL;
     char *str = NULL, *atext = NULL, *atextbuf = NULL, *cp = NULL, *cbuf[2], *op = NULL;
     char *start_token = "", *end_token = "";
+    COLORED_TEXT colored;
     size_t start_size = 0, end_size = 0, size = 0;
 
     if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 4, buff, bufc))
@@ -61,7 +62,10 @@ void fun_foreach(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
     atextbuf = XTEXT(LBUF_SIZE, "atextbuf");
     cbuf[0] = XMALLOC(LBUF_SIZE, "cbuf[0]");
-    cp = Eat_Spaces(fargs[1]);
+
+    /* Each answer takes the color of its character, and %0 has no color */
+    read_colored_text(&colored, fargs[1]);
+    cp = Eat_Spaces(colored.text);
 
     if (nfargs > 2)
     {
@@ -94,7 +98,7 @@ void fun_foreach(char *buff, char **bufc, dbref player, dbref caller, dbref caus
             while (*cp && (start_size == 0 || !utf8_match(cp, start_token, start_size)))
             {
                 size = utf8_size(cp);
-                XSAFESTRNCAT(buff, bufc, cp, size, LBUF_SIZE);
+                continue_colored_text(&colored, cp, size, buff, bufc);
                 cp += size;
                 i++;
             }
@@ -137,15 +141,21 @@ void fun_foreach(char *buff, char **bufc, dbref player, dbref caller, dbref caus
         size = utf8_size(cp);
         XMEMCPY(cbuf[0], cp, size);
         cbuf[0][size] = '\0';
+        change_text_color(&colored, cp, buff, bufc);
         cp += size;
         op = cbuf[1];
         XSAFELTOS(cbuf[1], &op, i, LBUF_SIZE);
         XMEMCPY(atextbuf, atext, alen);
         atextbuf[alen] = '\0';
         str = atextbuf;
+        op = *bufc;
         eval_expression_string(buff, bufc, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cbuf, 2);
+        **bufc = '\0';
+        follow_text_color(&colored, op);
     }
 
+    change_text_color(&colored, NULL, buff, bufc);
+    free_colored_text(&colored);
     XFREE(atextbuf);
     XFREE(atext);
     XFREE(cbuf[0]);

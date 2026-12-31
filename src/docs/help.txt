@@ -10596,6 +10596,26 @@ performed and the walk down the list stops.
   same dark red for everybody. 'h' with a letter gives the bright color, but
   the background does not change.
  
+  Continued in 'help ansi5'.
+ 
+& ANSI5
+ 
+  A function that compares, searches or sorts texts does not see their colors:
+  a red 'foo' is the same as 'foo' for comp(), strmatch(), match(), member(),
+  switch(), regmatch(), eq() and those like them, and for @switch.
+ 
+  What a function takes in a text keeps its color, even if this color covers
+  several words:
+ 
+    > think grab([ansi(r,big cat)] dog,c*)
+    cat                             (in red)
+ 
+  When the same element has two colors, the first one stays: setunion() and
+  unique() keep the one that comes first. What regedit() puts in a text, and
+  each answer of foreach(), take the color of what they replace.
+ 
+  To know the colors of a text, see ansipos().
+ 
   See also: ANSI, COLOR256, COLOR24BIT, NOBLEED, ansipos(), colors(),
   stripansi().
  

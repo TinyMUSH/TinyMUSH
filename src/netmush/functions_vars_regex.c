@@ -34,6 +34,31 @@ static int after_code(const char *text, int offset)
     return offset + (text[offset] ? (int)utf8_code_size(text + offset) : 1);
 }
 
+/**
+ * @brief Write what a parenthesis of a regular expression found, with its colors
+ *
+ * @param match   Result of the search in colored->text
+ * @param number  Number of the parenthesis, or 0 for the whole
+ * @param colored Text
+ * @param text    Buffer of LBUF_SIZE for the answer
+ * @return false if there is nothing with this number
+ */
+static bool colored_capture(pcre2_match_data *match, int number, const COLORED_TEXT *colored, char *text)
+{
+    PCRE2_SIZE size = LBUF_SIZE;
+    const PCRE2_SIZE *place = pcre2_get_ovector_pointer(match);
+
+    if (number < 0 || pcre2_substring_length_bynumber(match, number, &size) < 0)
+    {
+        return false;
+    }
+
+    *text = '\0';
+    print_colored_part(colored, colored->text + place[number * 2], size, text, &text);
+    *text = '\0';
+    return true;
+}
+
 /** @brief regedit(), regeditall() and those without case: replace what a regular expression finds */
 void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
@@ -44,12 +69,13 @@ void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref 
     PCRE2_SIZE erroroffset;
     int subpatterns, len;
     PCRE2_SIZE *ovector;
-    char *r, *start, *tbuf;
-    char tmp;
+    char *r, *start, *tbuf, *written;
     int match_offset = 0;
+    COLORED_TEXT colored;
     case_option = Func_Mask(REG_CASELESS);
     all_option = Func_Mask(REG_MATCH_ALL);
 
+    remove_color_codes(fargs[1]);
     re = pcre2_compile((PCRE2_SPTR)fargs[1], PCRE2_ZERO_TERMINATED, case_option | regex_options(fargs[1], fargs[0]), &errorcode, &erroroffset, NULL);
     if (re == NULL)
     {
@@ -72,9 +98,10 @@ void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref 
 
     match_data = pcre2_match_data_create_from_pattern(re, NULL);
 
-    len = strlen(fargs[0]);
-    start = fargs[0];
-    subpatterns = pcre2_match(re, (PCRE2_SPTR)fargs[0], len, 0, 0, match_data, NULL);
+    read_colored_text(&colored, fargs[0]);
+    len = strlen(colored.text);
+    start = colored.text;
+    subpatterns = pcre2_match(re, (PCRE2_SPTR)colored.text, len, 0, 0, match_data, NULL);
 
     /*
      * If there's no match, just return the original.
@@ -86,6 +113,7 @@ void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref 
         pcre2_code_free(re);
 
         XSAFELBSTR(fargs[0], buff, bufc);
+        free_colored_text(&colored);
         return;
     }
 
@@ -105,10 +133,14 @@ void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref 
         /*
          * Copy up to the start of the matched area.
          */
-        tmp = fargs[0][ovector[0]];
-        fargs[0][ovector[0]] = '\0';
-        XSAFELBSTR(start, buff, bufc);
-        fargs[0][ovector[0]] = tmp;
+        if (colored.text + ovector[0] > start)
+        {
+            continue_colored_text(&colored, start, colored.text + ovector[0] - start, buff, bufc);
+        }
+
+        /* What replaces a text takes its color */
+        change_text_color(&colored, colored.text + ovector[0], buff, bufc);
+        written = *bufc;
 
         /*
          * Copy in the replacement, putting in captured
@@ -160,15 +192,37 @@ void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref 
             }
 
             tbuf = XMALLOC(LBUF_SIZE, "tbuf");
-            PCRE2_SIZE tbuflen = LBUF_SIZE;
-            if (pcre2_substring_copy_bynumber(match_data, offset, (PCRE2_UCHAR *)tbuf, &tbuflen) >= 0)
+
+            if (colored.states)
             {
-                XSAFELBSTR(tbuf, buff, bufc);
+                /* It keeps its own colors */
+                PCRE2_SIZE size = 0;
+
+                if (offset >= 0 && pcre2_substring_length_bynumber(match_data, offset, &size) >= 0 && size > 0)
+                {
+                    **bufc = '\0';
+                    follow_text_color(&colored, written);
+                    continue_colored_text(&colored, colored.text + ovector[offset * 2], size, buff, bufc);
+                    change_text_color(&colored, colored.text + ovector[0], buff, bufc);
+                    written = *bufc;
+                }
             }
+            else
+            {
+                PCRE2_SIZE tbuflen = LBUF_SIZE;
+
+                if (pcre2_substring_copy_bynumber(match_data, offset, (PCRE2_UCHAR *)tbuf, &tbuflen) >= 0)
+                {
+                    XSAFELBSTR(tbuf, buff, bufc);
+                }
+            }
+
             XFREE(tbuf);
         }
 
-        start = fargs[0] + ovector[1];
+        **bufc = '\0';
+        follow_text_color(&colored, written);
+        start = colored.text + ovector[1];
         match_offset = ovector[1];
     } while (all_option && !Too_Much_CPU() && (((ovector[0] == ovector[1]) &&
                              /*
@@ -177,13 +231,15 @@ void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref 
                               * with PCRE_NOTEMPTY, then advance the starting offset if that
                               * fails.
                               */
-                             (((subpatterns = pcre2_match(re, (PCRE2_SPTR)fargs[0], len, match_offset, PCRE2_NOTEMPTY, match_data, NULL)) >= 0) || ((match_offset = after_code(fargs[0], match_offset)) <= len && (subpatterns = pcre2_match(re, (PCRE2_SPTR)fargs[0], len, match_offset, 0, match_data, NULL)) >= 0))) ||
-                            ((match_offset <= len) && (subpatterns = pcre2_match(re, (PCRE2_SPTR)fargs[0], len, match_offset, 0, match_data, NULL)) >= 0)));
+                             (((subpatterns = pcre2_match(re, (PCRE2_SPTR)colored.text, len, match_offset, PCRE2_NOTEMPTY, match_data, NULL)) >= 0) || ((match_offset = after_code(colored.text, match_offset)) <= len && (subpatterns = pcre2_match(re, (PCRE2_SPTR)colored.text, len, match_offset, 0, match_data, NULL)) >= 0))) ||
+                            ((match_offset <= len) && (subpatterns = pcre2_match(re, (PCRE2_SPTR)colored.text, len, match_offset, 0, match_data, NULL)) >= 0)));
 
     /*
      * Copy everything after the matched bit.
      */
-    XSAFELBSTR(start, buff, bufc);
+    continue_colored_text(&colored, start, strlen(start), buff, bufc);
+    change_text_color(&colored, NULL, buff, bufc);
+    free_colored_text(&colored);
     pcre2_match_data_free(match_data);
     pcre2_code_free(re);
 }
@@ -197,7 +253,7 @@ void fun_wildparse(char *buff, char **bufc, dbref player, dbref caller, dbref ca
     int i, nqregs;
     char *t_args[NUM_ENV_VARS], **qregs;
 
-    if (!wild(fargs[1], fargs[0], t_args, NUM_ENV_VARS))
+    if (!wild_colored(fargs[1], fargs[0], t_args, NUM_ENV_VARS))
     {
         return;
     }
@@ -237,6 +293,7 @@ void perform_regparse(char *buff, char **bufc, dbref player, dbref caller, dbref
     int i, nqregs;
     int case_option;
     char **qregs;
+    COLORED_TEXT colored;
     char *matchbuf = XMALLOC(LBUF_SIZE, "matchbuf");
     pcre2_code *re;
     pcre2_match_data *match_data;
@@ -245,6 +302,7 @@ void perform_regparse(char *buff, char **bufc, dbref player, dbref caller, dbref
     int subpatterns;
     case_option = Func_Mask(REG_CASELESS);
 
+    remove_color_codes(fargs[1]);
     re = pcre2_compile((PCRE2_SPTR)fargs[1], PCRE2_ZERO_TERMINATED, case_option | regex_options(fargs[1], fargs[0]), &errorcode, &erroroffset, NULL);
     if (re == NULL)
     {
@@ -259,7 +317,8 @@ void perform_regparse(char *buff, char **bufc, dbref player, dbref caller, dbref
     }
 
     match_data = pcre2_match_data_create_from_pattern(re, NULL);
-    subpatterns = pcre2_match(re, (PCRE2_SPTR)fargs[0], strlen(fargs[0]), 0, 0, match_data, NULL);
+    read_colored_text(&colored, fargs[0]);
+    subpatterns = pcre2_match(re, (PCRE2_SPTR)colored.text, strlen(colored.text), 0, 0, match_data, NULL);
 
     /*
      * If we had too many subpatterns for the offsets vector, set the
@@ -276,8 +335,7 @@ void perform_regparse(char *buff, char **bufc, dbref player, dbref caller, dbref
     {
         if (qregs[i] && *qregs[i])
         {
-            PCRE2_SIZE matchbuflen = LBUF_SIZE;
-            if (pcre2_substring_copy_bynumber(match_data, i, (PCRE2_UCHAR *)matchbuf, &matchbuflen) < 0)
+            if (subpatterns < 0 || !colored_capture(match_data, i, &colored, matchbuf))
             {
                 set_xvar(player, qregs[i], NULL);
             }
@@ -288,6 +346,7 @@ void perform_regparse(char *buff, char **bufc, dbref player, dbref caller, dbref
         }
     }
 
+    free_colored_text(&colored);
     pcre2_match_data_free(match_data);
     pcre2_code_free(re);
     XFREE(qregs);
@@ -301,6 +360,7 @@ void perform_regparse(char *buff, char **bufc, dbref player, dbref caller, dbref
  */
 void perform_regrab(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
+    COLORED_TEXT colored;
     Delim isep, osep;
     int case_option, all_option;
     char *r, *s, *bb_p;
@@ -348,9 +408,9 @@ void perform_regrab(char *buff, char **bufc, dbref player, dbref caller, dbref c
         }
     }
 
-    s = trim_space_sep(fargs[0], &isep);
     bb_p = *bufc;
 
+    remove_color_codes(fargs[1]);
     re = pcre2_compile((PCRE2_SPTR)fargs[1], PCRE2_ZERO_TERMINATED, case_option | regex_options(fargs[1], fargs[0]), &errorcode, &erroroffset, NULL);
     if (re == NULL)
     {
@@ -368,6 +428,9 @@ void perform_regrab(char *buff, char **bufc, dbref player, dbref caller, dbref c
     pcre2_jit_compile(re, PCRE2_JIT_COMPLETE);
     match_data = pcre2_match_data_create_from_pattern(re, NULL);
 
+    read_colored_text(&colored, fargs[0]);
+    s = trim_space_sep(colored.text, &isep);
+
     do
     {
         r = split_token(&s, &isep);
@@ -383,7 +446,7 @@ void perform_regrab(char *buff, char **bufc, dbref player, dbref caller, dbref c
                 print_separator(&osep, buff, bufc);
             }
 
-            XSAFELBSTR(r, buff, bufc);
+            print_colored_part(&colored, r, strlen(r), buff, bufc);
 
             if (!all_option)
             {
@@ -392,6 +455,7 @@ void perform_regrab(char *buff, char **bufc, dbref player, dbref caller, dbref c
         }
     } while (s && !Too_Much_CPU());
 
+    free_colored_text(&colored);
     pcre2_match_data_free(match_data);
     pcre2_code_free(re);
 }
@@ -410,6 +474,7 @@ void perform_regmatch(char *buff, char **bufc, dbref player, dbref caller, dbref
     int case_option;
     int i, nqregs;
     char **qregs;
+    COLORED_TEXT colored;
     pcre2_code *re;
     pcre2_match_data *match_data;
     int errorcode;
@@ -423,6 +488,7 @@ void perform_regmatch(char *buff, char **bufc, dbref player, dbref caller, dbref
         return;
     }
 
+    remove_color_codes(fargs[1]);
     re = pcre2_compile((PCRE2_SPTR)fargs[1], PCRE2_ZERO_TERMINATED, case_option | regex_options(fargs[1], fargs[0]), &errorcode, &erroroffset, NULL);
     if (re == NULL)
     {
@@ -439,7 +505,8 @@ void perform_regmatch(char *buff, char **bufc, dbref player, dbref caller, dbref
     }
 
     match_data = pcre2_match_data_create_from_pattern(re, NULL);
-    subpatterns = pcre2_match(re, (PCRE2_SPTR)fargs[0], strlen(fargs[0]), 0, 0, match_data, NULL);
+    read_colored_text(&colored, fargs[0]);
+    subpatterns = pcre2_match(re, (PCRE2_SPTR)colored.text, strlen(colored.text), 0, 0, match_data, NULL);
     XSAFEBOOL(buff, bufc, (subpatterns >= 0));
 
     /*
@@ -456,6 +523,7 @@ void perform_regmatch(char *buff, char **bufc, dbref player, dbref caller, dbref
      */
     if (nfargs != 3)
     {
+        free_colored_text(&colored);
         pcre2_match_data_free(match_data);
         pcre2_code_free(re);
         return;
@@ -471,8 +539,7 @@ void perform_regmatch(char *buff, char **bufc, dbref player, dbref caller, dbref
 
     for (i = 0; i < nqregs; i++)
     {
-        PCRE2_SIZE tbuflen = LBUF_SIZE;
-        if (pcre2_substring_copy_bynumber(match_data, i, (PCRE2_UCHAR *)tbuf, &tbuflen) < 0)
+        if (subpatterns < 0 || !colored_capture(match_data, i, &colored, tbuf))
         {
             set_register("perform_regmatch", qregs[i], NULL);
         }
@@ -482,6 +549,7 @@ void perform_regmatch(char *buff, char **bufc, dbref player, dbref caller, dbref
         }
     }
 
+    free_colored_text(&colored);
     pcre2_match_data_free(match_data);
     pcre2_code_free(re);
     XFREE(qregs);
@@ -711,7 +779,10 @@ void fun_until(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
             eval_expression_string(condbuf, &dp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, &(os[0]), lastn - 1);
         }
 
-        subpatterns = pcre2_match(re, (PCRE2_SPTR)savep, strlen(savep), 0, 0, match_data, NULL);
+        char *plain = ansi_strip_ansi(savep);
+
+        subpatterns = pcre2_match(re, (PCRE2_SPTR)plain, strlen(plain), 0, 0, match_data, NULL);
+        XFREE(plain);
 
         if (subpatterns >= 0)
         {

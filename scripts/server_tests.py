@@ -12524,6 +12524,68 @@ def test_color_conversions(new_server, checks):
     server.stop()
 
 
+def test_color_functions(new_server, checks):
+    """A function that compares texts does not see their colors, and what it gives back keeps its own."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard = players(server)[0]
+    wizard.run("@set me=ANSI")
+
+    for name, text in (("AROUND", "-%0+"), ("BLUE", "[ansi(b,%0)]"), ("NOT_A", "[edit(%0,a,)]"), ("SAME", "%0"), ("YES", "yes")):
+        wizard.run(f"&{name} me={text}")
+
+    def shown(text):
+        """What the wizard sees: ^r for red, ^. for the end of a color."""
+        found = re.search(r"<<(.*?)>>", wizard.run(f"think <<{text}>>"), re.S)
+        text = found.group(1) if found else "nothing"
+
+        for code, letter in (("[0m", "."), ("[31m", "r"), ("[32m", "g"), ("[34m", "b")):
+            text = text.replace(f"\x1b{code}", f"^{letter}")
+
+        return text
+
+    red, two, green = "[ansi(r,foo)]", "[ansi(r,foo bar)]", "[ansi(g,foo)]"
+
+    # A number, or yes and no
+    for call, expected in ((f"comp({red},foo)", 0), (f"comp({red},{green})", 0), (f"comp({red},goo)", -1), (f"streq({red},FOO)", 1), (f"strmatch({red},f*)", 1), (f"strmatch(foo,{red})", 1), (f"strmatch({red},*31*)", 0),
+                           (f"match({two} zed,bar)", 2), (f"match(foo bar,{red})", 1), (f"matchall({two} {green},foo)", "1 3"), (f"unmatchall({two} {green},foo)", 2), (f"member({two},bar)", 2), (f"member(foo,{red})", 1),
+                           (f"isword({red})", 1), (f"isalnum({red})", 1), ("isnum([ansi(r,12)])", 1), ("isdbref([ansi(r,#1)])", 1), ("isobjid([ansi(r,#1)])", 1),
+                           (f"regmatch({red},^foo$)", 1), (f"regmatch({red},31)", 0), (f"regmatchi({red},^FOO$)", 1), (f"reglmatch({two},^bar$)", 2), (f"reglmatchall({two} {green},^foo$)", "1 3"),
+                           ("eq([ansi(r,10)],10)", 1), ("neq([ansi(r,10)],10)", 0), ("gt([ansi(r,10)],9)", 1), ("lt(9,[ansi(r,10)])", 1), ("gte([ansi(r,9)],10)", 0), ("lte([ansi(r,9)],10)", 1), ("ncomp([ansi(r,10)],9)", 1),
+                           ("t([ansi(r,0)])", 0), ("not([ansi(r,0)])", 1), ("ifelse([ansi(r,0)],yes,no)", "no"), ("nonzero([ansi(r,0)],yes,no)", "no"),
+                           (f"switch({red},f*,yes,no)", "yes"), (f"switch(foo,{red},yes,no)", "yes"), (f"switchall({red},f*,1,*o,2,3)", 12), (f"case({red},foo,yes,no)", "yes"), (f"case(foo,{red},yes,no)", "yes")):
+        checks.check(call, shown(f"[{call}]") == str(expected), shown(f"[{call}]"))
+
+    # A text, with the color of each part, that ends with this part
+    for call, expected in ((f"grab({two},bar)", "^rbar^."), (f"graball({two} zed {green},f*)", "^rfoo^. ^gfoo^."), (f"regrab({two},^b)", "^rbar^."), (f"regraball({two} {green},^foo$,,|)", "^rfoo^.|^gfoo^."),
+                           (f"remove([ansi(r,a b c)],b)", "^ra^. ^rc^."), (f"remove(foo bar,{red})", "bar"), ("ledit([ansi(r,a b c)],b c,[ansi(g,x y)])", "^ra^. ^gx^. ^gy^."), ("splice([ansi(r,a b)],[ansi(g,x y)],b)", "^ra^. ^gy^."),
+                           ("setunion([ansi(r,b a)] c,[ansi(g,a)] d)", "^ra^. ^rb^. c d"), ("setinter([ansi(r,b a)],[ansi(g,a)] d)", "^ra^."), ("setdiff([ansi(r,b a)],b)", "^ra^."), ("setsymdiff([ansi(r,b a)],[ansi(g,a c)])", "^rb^. ^gc^."),
+                           ("lunion([ansi(r,2 1)],2 3,n)", "^r1^. ^r2^. 3"), ("ldiff([ansi(r,2 10)],10,n)", "^r2^."), ("linter([ansi(r,2 10)],10,n)", "^r10^."),
+                           ("unique([ansi(r,a)] [ansi(g,a)] b)", "^ra^. b"), ("sort([ansi(r,b a)] c)", "^ra^. ^rb^. c"), ("sort([ansi(g,b)] [ansi(r,b)] a b)", "a ^gb^. ^rb^. b"),
+                           (f"alphamin({red},zoo,b)", "b"), (f"alphamin({red},zoo)", "^rfoo^."), (f"alphamax({red},b)", "^rfoo^."),
+                           ("trim([ansi(r,xfoox)],b,x)", "^rfoo^."), ("trim([ansi(r,xfoox)],l,x)", "^rfoox^."), ("trim([ansi(r,xyfooxy)],b,xy)", "^rfoo^."), ("trim(xy[ansi(r,xy)],b,xy)", ""),
+                           ("index([ansi(r,a | b |c)],|,2,1)", "^rb^."), ("index([ansi(r,a|b)]|c,|,2,2)", "^rb^.|c"),
+                           (f"regedit({red},^f,X)", "^rXoo^."), (f"regeditall({red},o,0)", "^rf00^."), (f"regeditall({red},%(o%),<$1>)", "^rf<o><o>^."), (f"regedit({red} bar,%(o%) %(b%),$2-$1)", "^rfo^.b^r-o^.ar"),
+                           (f"regedit({red},o,[ansi(g,Z)])", "^rf^gZ^.^ro^."), ("regeditall([ansi(r,fo)],,-)", "^r-f-o^.-"), (f"regedit({red},x,y)", "^rfoo^."),
+                           ("foreach(me/AROUND,[ansi(r,ab)]c)", "^r-a+-b+^.-c+"), ("foreach(me/BLUE,[ansi(r,a)]b)", "^r^ba^.^bb^."), ("foreach(me/NOT_A,[ansi(r,bab)])", "^rbb^."), ("foreach(me/AROUND,x[ansi(r,|a|)]c,|,|)", "x^r-a+^.c"),
+                           (f"foreach(me/SAME,{red})", "^rfoo^."), (f"switch({red},f*,#$!)", "^rfoo^.!"),
+                           (f"regmatch({red}bar,%(o+b%),0 1)]:[r(1)", "1:^roo^.b"), (f"regmatch({red},x,0)]:[r(0)", "0:"), (f"wildmatch({red} says bar,* says *,0 1)]:[r(0)]:[r(1)", "1:^rfoo^.:bar"), (f"wildmatch({two},foo *,0)]:[r(0)", "1:bar"),
+                           (f"wildparse({red} says bar,* says *,a b)][x(a)]:[x(b)", "^rfoo^.:bar"), (f"regparse({red}bar,o%(b.%),a b)][x(b)", "ba"),
+                           ("grab(foo bar,b*)", "bar"), ("setunion(b  a,c b)", "a b c"), ("lunion(1 2,01 3,n)", "01 1 2 3"), ("regeditall(foo,o,$0$0)", "foooo")):
+        checks.check(call, shown(f"[{call}]") == expected, shown(f"[{call}]"))
+
+    checks.check("@switch", "found it" in wizard.run(f"@switch/now {red}=foo,{{think found it}},{{think nothing}}"))
+    checks.check("a pattern of @switch", "found it" in wizard.run(f"@switch/now foo={red},{{think found it}},{{think nothing}}"))
+    checks.check("until()", shown("[until(me/AROUND,me/SAME,[ansi(r,a b)] c,^b$,%b,|)]").count("|") == 1, shown("[until(me/AROUND,me/SAME,[ansi(r,a b)] c,^b$,%b,|)]"))
+
+    # A long list, where each word has its color
+    wizard.run("&LONG me=[iter(lnum(500),ansi(r,##))]")
+    for call, expected in (("words(setunion(u(LONG),u(LONG)))", 500), ("member(u(LONG),499)", 500), ("words(unique(cat(u(LONG),1 2)))", 500), ("strlen(foreach(me/SAME,repeat([ansi(r,a)]b,300)))", None)):
+        found = shown(f"[{call}]")
+        checks.check(call, found == str(expected) or (expected is None and found.isdigit() and int(found) > 500), found)
+
+
 def test_colored_exits(new_server, checks):
     """The semicolon in the code of a color is not the end of the name of an exit."""
     server = new_server("main", start=False)
@@ -18965,6 +19027,7 @@ TESTS = {
     "colornumbers": test_color_numbers,
     "colors": test_colors,
     "colorconversions": test_color_conversions,
+    "colorfunctions": test_color_functions,
     "coloredexits": test_colored_exits,
     "locktexts": test_lock_texts,
     "samenameexits": test_same_name_exits,

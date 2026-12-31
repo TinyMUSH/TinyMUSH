@@ -119,6 +119,19 @@ typedef struct ColorState
 } ColorState;
 
 /**
+ * @struct COLORED_TEXT
+ * @brief A text and its colors apart, to compare the text and to give it back with its colors
+ *
+ * @see read_colored_text()
+ */
+typedef struct COLORED_TEXT
+{
+    char *text;         /**< The text without codes. The caller can cut it with '\0' */
+    ColorState *states; /**< Color of each byte, or NULL if the text has no code */
+    ColorState now;     /**< Color at the end of what continue_colored_text() wrote */
+} COLORED_TEXT;
+
+/**
  * @brief Color definition entry.
  *
  * Contains all information about a named color including its various representations.

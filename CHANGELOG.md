@@ -43,6 +43,14 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.XXXX
+
+- **The functions that compare texts no longer see their colors.** `switch(ansi(r,foo),foo,yes)` gave nothing, as in TinyMUSH 3: the codes of the colors were a part of the text.
+  - `comp()`, `streq()`, `strmatch()`, `match()`, `matchall()`, `member()`, `isword()`, `isnum()`, `isdbref()`, `eq()`, `gt()` and those like them; the truth of `ifelse()`, `t()` or `not()`; `switch()`, `case()` and `@switch`; `grab()`, `remove()`, `ledit()`, `splice()`, `unique()`, `setunion()` and the other sets, `alphamin()`, `alphamax()`, `trim()`, `index()`; `wildmatch()`, `wildparse()`, and the functions with regular expressions.
+  - What they give back keeps its colors, even when a color covers several words: `sort(ansi(r,b a) c)` lost the red of `a`, and gave it to `b` only.
+  - `foreach()` ran for each character of the codes. It now runs for the characters of the text, and each answer has the color of its character.
+  - See `help ansi5`.
+
 ### v4.0.0.1569
 
 - **A space engine, in the new module `space`.** The module does the physics and the navigation. The ship itself, with its rooms, consoles, crew and texts, is softcode. It is not loaded by default: add `module space` to the configuration, then see `help space engine` and `wizhelp @space`.
