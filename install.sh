@@ -11,7 +11,7 @@
 # line calls the first one: a download that is cut does nothing.
 
 # A higher number replaces the copies already installed, at their next update
-INSTALLER_VERSION=1
+INSTALLER_VERSION=2
 
 REPOSITORY=https://github.com/TinyMUSH/TinyMUSH.git
 MUDCORE_REPOSITORY=https://github.com/TinyMUSH/MudCore.git
@@ -546,14 +546,14 @@ install_server()
 # The script of the sources replaces this copy, if it is newer or if there is none
 install_script()
 {
-	new=$DIR/source/install.sh
+	latest_script=$DIR/source/install.sh
 
-	if [ ! -r "$new" ]; then
+	if [ ! -r "$latest_script" ]; then
 		[ -x "$DIR/tinymush" ] || download "$SCRIPT_URL" "$DIR/tinymush.new" || return 1
-	elif [ -x "$DIR/tinymush" ] && [ "$(script_version "$new")" -le "$(script_version "$DIR/tinymush")" ]; then
+	elif [ -x "$DIR/tinymush" ] && [ "$(script_version "$latest_script")" -le "$(script_version "$DIR/tinymush")" ]; then
 		return 1
 	else
-		cp "$new" "$DIR/tinymush.new"
+		cp "$latest_script" "$DIR/tinymush.new"
 	fi
 
 	[ -s "$DIR/tinymush.new" ] && sh -n "$DIR/tinymush.new" && chmod 700 "$DIR/tinymush.new" && mv "$DIR/tinymush.new" "$DIR/tinymush"
@@ -717,6 +717,19 @@ has_no_space()
 }
 
 # The password of God, typed twice and not shown. Empty: the script makes one
+hide_typing()
+{
+	HIDDEN=y
+	stty -echo <&3 2>/dev/null
+}
+
+# Only after hide_typing: in the background, the system suspends a program that changes the terminal
+show_typing()
+{
+	[ -z "$HIDDEN" ] || stty echo <&3 2>/dev/null
+	HIDDEN=
+}
+
 ask_password()
 {
 	PASSWORD=${TINYMUSH_PASSWORD-}
@@ -724,13 +737,13 @@ ask_password()
 
 	while [ -z "$YES$PASSWORD" ]; do
 		printf 'Password of God, the first administrator (empty: I make one): '
-		stty -echo <&3 2>/dev/null
+		hide_typing
 		read_answer PASSWORD
 		say
-		[ -n "$PASSWORD" ] || { stty echo <&3 2>/dev/null; break; }
+		[ -n "$PASSWORD" ] || { show_typing; break; }
 		printf 'Again: '
 		read_answer again
-		stty echo <&3 2>/dev/null
+		show_typing
 		say
 
 		if ! has_no_space "$PASSWORD"; then
@@ -1220,9 +1233,15 @@ mudcore_version()
 # Start with the computer
 # ----------------------------------------------------------------------------
 
+# The whole path: two accounts can each have a directory with the same name. The first version of this script only used its last part
 service_name()
 {
-	printf 'tinymush-%s' "$(basename "$DIR" | tr -c 'A-Za-z0-9\n' '-')"
+	name=tinymush-$(basename "$DIR" | tr -c 'A-Za-z0-9\n' '-')
+
+	grep -qxF "# Made by $DIR/tinymush" "/etc/systemd/system/$name.service" 2>/dev/null ||
+		name=tinymush$(printf '%s' "$DIR" | tr -c 'A-Za-z0-9' '-')
+
+	printf '%s' "$name"
 }
 
 # boot_on ACCOUNT. The service only runs "start" and "stop": an update needs no administrator
@@ -1267,8 +1286,14 @@ boot_off()
 {
 	case $STATE_boot in
 	systemd)
+		service=$(service_name).service
+
 		# "disable" does not stop the game
-		as_root systemctl disable -q "$(service_name).service" && as_root rm -f "/etc/systemd/system/$(service_name).service" && as_root systemctl daemon-reload
+		if [ -f "/etc/systemd/system/$service" ] && ! { as_root systemctl disable -q "$service" && as_root rm -f "/etc/systemd/system/$service" && as_root systemctl daemon-reload; }; then
+			warn "An administrator must type this. Then type again: $DIR/tinymush boot off"
+			say "systemctl disable $service; rm /etc/systemd/system/$service; systemctl daemon-reload"
+			return 1
+		fi
 		;;
 	cron) crontab -l 2>/dev/null | grep -vF "$DIR/tinymush start" | crontab - ;;
 	esac && STATE_boot=no
@@ -1305,7 +1330,7 @@ abandon()
 {
 	status=$?
 	trap - EXIT
-	stty echo <&3 2>/dev/null
+	show_typing
 
 	if [ "$status" -ne 0 ] && [ -n "$UNFINISHED" ]; then
 		pid=$(game_running "$DIR/game") && stop_process "$pid"
@@ -1325,9 +1350,13 @@ install_game()
 
 	if [ -n "$games" ] && [ -z "$YES" ]; then
 		title "This account already has a game"
-		say "$games" | sed 's/^/  /'
-		say "To update one, type its path followed by /tinymush update"
-		confirm ANOTHER "Install another one?" n || exit 0
+		choices=$(($(say "$games" | wc -l) + 1))
+		say "$games" | awk '{ print "  " NR ") update " $0 }'
+		say "  $choices) install another game"
+		ask EXISTING "Your choice" 1 is_choice
+
+		# The script of the game knows its settings. It updates itself first
+		[ "$EXISTING" = "$choices" ] || exec "$(say "$games" | sed -n "${EXISTING}p")/tinymush" update <&3
 	fi
 
 	title "What do you want?"
@@ -1512,7 +1541,7 @@ lock()
 	fi
 
 	echo $$ >"$DIR/.lock/pid"
-	trap 'status=$?; stty echo <&3 2>/dev/null; rm -rf "$DIR/.lock"; exit $status' EXIT
+	trap 'status=$?; show_typing; rm -rf "$DIR/.lock"; exit $status' EXIT
 	trap 'exit 130' HUP INT TERM
 }
 
@@ -1744,10 +1773,13 @@ install_from_root()
 
 	chmod 644 "$script"
 	home=$(getent passwd "$ACCOUNT" | cut -d: -f6)
+	before=$(cat "$home/.config/tinymush/installations" 2>/dev/null)
 	(cd / && runuser -u "$ACCOUNT" -- env HOME="$home" USER="$ACCOUNT" LOGNAME="$ACCOUNT" XDG_CONFIG_HOME= sh "$script" install --from-root "$@") <&3
 	done=$?
 	rm -f "$script" "$LOG"
 	[ "$done" -eq 0 ] || exit "$done"
+	# The same games as before: one of them was updated
+	[ "$before" != "$(cat "$home/.config/tinymush/installations" 2>/dev/null)" ] || return 0
 	DIR=$(tail -n 1 "$home/.config/tinymush/installations" 2>/dev/null)
 
 	# This line belongs to the account of the game, and root is about to use it
@@ -1785,6 +1817,7 @@ main()
 	FORCE=
 	FROM_ROOT=
 	UNFINISHED=
+	HIDDEN=
 	UPDATED_SCRIPT=
 	REPOSITORY_GIVEN=
 	STATE_branch=
@@ -1825,7 +1858,7 @@ main()
 		exec 3</dev/null
 
 		case ${command:-status} in
-		status | start | stop | restart | help) ;;
+		status | start | stop | restart | boot | help) ;;
 		*) [ -n "$YES" ] || fail "there is no terminal to ask the questions. Use --yes." ;;
 		esac
 	fi

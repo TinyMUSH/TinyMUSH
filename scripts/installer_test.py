@@ -188,8 +188,10 @@ def check_questions(checks, installer, one):
     kept = [path for path, data in content(one).items() if PASSWORD.encode() in data and not path.endswith("/source/scripts/installer_test.py")]
     checks.check("new game: the password is not kept", not kept, repr(kept))
     checks.check("new game: nothing temporary", not os.path.exists(os.path.join(one, "import")) and not os.path.exists(os.path.join(one, "game", "configs", "install.conf")))
-    status, seen = installer.talk(f"sh {installer.script}", [("Install another one", "n")])
-    checks.check("second installation: knows the first game", status == 0 and one in seen, seen)
+    status, seen = installer.talk(f"sh {installer.script}", [("Your choice", "3"), ("from 1 to 2", "")])
+    checks.check("second installation: proposes to update the first game", status == 0 and f"1) update {one}" in seen and "last version" in seen, seen)
+    status, seen = installer.talk(f"sh {installer.script}", [("Your choice", "2"), ("What do you want", "\x03")])
+    checks.check("second installation: another game", "NOT ASKED" not in seen and status != 0, seen)
     result = installer.install(one, port + 5)
     checks.check("second installation: directory in use", result.returncode != 0 and running(one), result.stdout + result.stderr)
 
@@ -202,6 +204,8 @@ def check_settings(checks, installer, one):
     checks.check("stop", result.returncode == 0 and not running(one), result.stderr)
     result = installer.run(tinymush, "start")
     checks.check("start", result.returncode == 0 and running(one), result.stderr)
+    status, seen = installer.talk(f"set -m; {tinymush} start & wait $!", [], 30)
+    checks.check("in the background of a terminal", status == 0 and "already runs" in seen, seen)
     pid = running(one)
     result = installer.run(tinymush, "configure", "--yes", "--set", "MODULE_space=y", "--set", "MODULE_bbs=n", "--set", "VISITORS_CREATE=y", "--set", "SSH_PORT=no")
     checks.check("configure", result.returncode == 0 and running(one) not in (None, pid), result.stdout + result.stderr)
@@ -230,9 +234,8 @@ def check_updates(checks, installer, one):
     number = int(re.search(r"^INSTALLER_VERSION=(\d+)$", read_file(installer.script), re.M)[1])
     installer.version(2, {"install.sh": (f"INSTALLER_VERSION={number}", f"INSTALLER_VERSION={number + 1}"), "src/docs/motd.txt": ("", "New message of the day\n")})
     write_file(os.path.join(installer.repository, "src", "docs", "connect.txt"), "New screen of the version 2\n")
-    result = installer.run(tinymush, "update", "--yes")
-    good = result.returncode == 0 and "updated itself" in result.stdout and "version v4.0.0.2" in result.stdout
-    checks.check("update", good, result.stdout + result.stderr)
+    status, seen = installer.talk(f"cat {installer.script} | sh", [("Your choice", ""), ("Update the game?", "")])
+    checks.check("update, with the command of the installation", status == 0 and "NOT ASKED" not in seen and "updated itself" in seen and "version v4.0.0.2" in seen, seen)
     checks.check("update: new script", f"INSTALLER_VERSION={number + 1}" in read_file(tinymush))
     checks.check("update: the game runs with its data", "Witness" in game_says(port, "connect #1 " + PASSWORD, "inventory"))
     checks.check("update: texts", read_file(os.path.join(docs, "connect.txt")) == "My own screen\n" and "New message" in read_file(os.path.join(docs, "motd.txt")))
@@ -250,6 +253,12 @@ def check_updates(checks, installer, one):
     checks.check("version that does not start: refused", result.returncode != 0 and "previous version" in result.stderr, result.stdout + result.stderr)
     checks.check("version that does not start: the old one is back", "Witness" in game_says(port, "connect #1 " + PASSWORD, "inventory"))
     checks.check("version that does not start: status", "v4.0.0.2" in installer.run(tinymush).stdout)
+
+    # The script does not change in this one
+    installer.version(5, {"src/netmush/core_signals.c": ("static void refuse(void) {", "static void refuse(void) { return;")})
+    result = installer.run(tinymush, "update", "--yes")
+    checks.check("update without a new script", result.returncode == 0 and "version v4.0.0.5" in result.stdout and "updated itself" not in result.stdout, result.stdout + result.stderr)
+    checks.check("update without a new script: status", "v4.0.0.5" in installer.run(tinymush).stdout and "last version" in installer.run(tinymush, "update", "--yes").stdout)
 
 
 def check_import(checks, installer, one):

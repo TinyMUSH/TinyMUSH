@@ -57,7 +57,7 @@ less install.sh
 sh install.sh
 ```
 
-It asks before it installs the missing tools with `sudo apt` or `brew`. Use your own account: as root, it makes an account for the game first.
+It asks before it installs the missing tools with `sudo apt` or `brew`. Use your own account: as root, it makes an account for the game first. This account is not an administrator: to use the command of the game, type `runuser -u tinymush -- /home/tinymush/tinymush/tinymush help`.
 
 - **A new game**: it asks for the modules, the name, the ports, the password of God (#1), and if you want [MudCore](https://github.com/TinyMUSH/MudCore), a set of rooms and commands to start with.
 - **A game that exists**: it looks for the games of your account, or you give the path of a directory, a flatfile or a backup. It reads TinyMUSH 2, 3 and 4, TinyMUX, PennMUSH and RhostMUSH. Stop the old game first. The installer works on a copy, and does not change the old game. If something must be checked, the list is in `import-report.txt`: see [CONVERTING.md](docs/CONVERTING.md).
@@ -76,6 +76,8 @@ The installer stays in the directory of the game, under the name `tinymush`, and
 | `./tinymush password` | Gives a new password to God (#1), when it is lost |
 | `./tinymush update` | Installs the last version |
 | `./tinymush boot on`, `boot off` | Starts the game with the computer, or not |
+
+To update a game, you can also use again the command that installed it: the update is its first choice.
 
 `update` first updates this command itself, if there is a newer one. It builds the new version while the game runs, saves the database and the configuration in `game/backups`, then restarts the game. If the new version does not start, the old one comes back with its data. The texts that you changed in `game/docs` are kept.
 
