@@ -16091,6 +16091,7 @@ def test_old_formats(new_server, checks):
     # From constants.h
     zone, link, parent, extflags, moreflags, powers, quoted, quotas = (1 << n for n in (8, 9, 13, 16, 18, 17, 19, 20))
     server = new_server("old", start=False)
+    powers_of = {}
 
     def flatfile(letter, version, objects, header=()):
         """An object is (name, zone, flags, flags2, lock, {attribute: text})"""
@@ -16122,6 +16123,7 @@ def test_old_formats(new_server, checks):
             fields = re.split(r"(?m)^>", body)[0].rstrip("\n").split("\n")
             flags = [int(x) for x in fields[-8:-5]]
             flags[2] &= ~(1 << 4)  # DIRTY, only used by the server
+            powers_of[int(number)] = (int(fields[-5]), int(fields[-4]))
             found[int(number)] = (int(fields[2]), *flags, "".join(fields[7:-11]), {int(n): t for n, t in text.items()})
 
         return result.returncode, found, result.stderr.decode("latin-1")
@@ -16141,6 +16143,7 @@ def test_old_formats(new_server, checks):
         "has daily": ((0, 1 << 17), (0, 0)),
         "gagged": ((0, 1 << 18), (0, 1 << 9)),
         "floating": ((0, 1 << 2), (0, 0)),
+        "builder": ((0, 1 << 29), (0, 0)),
     }
     locks = {lock: lock.replace("\n", "") for lock in (
         "", "1", "(!1)", "(1&(0|2))", "(=1)", "(+1)", "(@1)", "($1)", "COLOR:red", "COLOR/red\n", "(COLOR:red&(!1))", "_KEY:gold", "(1|_KEY/gold\n)")}
@@ -16157,6 +16160,8 @@ def test_old_formats(new_server, checks):
     for i, (name, (_, expected)) in enumerate(things.items(), 2):
         got = found.get(i, (None,) * 7)
         checks.check(f"TinyMUSH 2.2: {name}", got[1:3] == (thing | expected[0], expected[1]), str(got))
+
+    checks.check("TinyMUSH 2.2: the builders have the power builder, not quota", powers_of.get(first_lock - 1) == (0, 1), str(powers_of.get(first_lock - 1)))
 
     for i, (lock, expected) in enumerate(locks.items(), first_lock):
         got = found.get(i, (None, None))[-2]
