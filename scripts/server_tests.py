@@ -2278,6 +2278,85 @@ def test_create_limit(new_server, checks):
     checks.check("no limit with 0", all(f"{created}{name}>" in create(name) for name in ("Ten", "Eleven", "Twelve", "Thirteen", "Fourteen")))
 
 
+def test_time_zones(new_server, checks):
+    """The time zone of time(), timefmt(), convsecs() and convtime(), and that of an object."""
+    server = new_server("timezones", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def value(client, call):
+        return re.search(r"<(.*)>\n?", client.run(f"think <[{call}]>").rsplit("<done", 1)[0], re.S).group(1)
+
+    bad, winter, summer = "#-1 INVALID TIME ZONE", 1704067200, 1719792000
+    before = value(wizard, f"convsecs({winter})")
+
+    for call, expected in ((f"convsecs({winter},utc)", "Mon Jan  1 00:00:00 2024"), (f"convsecs({winter},GMT)", "Mon Jan  1 00:00:00 2024"), (f"convsecs({winter},-5)", "Sun Dec 31 19:00:00 2023"),
+                           (f"convsecs({winter},+5.5)", "Mon Jan  1 05:30:00 2024"), (f"convsecs({winter},24)", "Tue Jan  2 00:00:00 2024"), (f"convsecs({winter},local)", before), (f"convsecs({winter},)", before),
+                           (f"timefmt($H:$M $z,{winter},-3.5)", "20:30 -0330"), (f"timefmt($Z,{winter},utc)", "UTC"), ("convtime(Mon Jan  1 00:00:00 2024,utc)", str(winter)), ("convtime(Mon Jan  1 00:00:00 2024,2)", str(winter - 7200)),
+                           (f"convtime({before})", str(winter)), ("convtime(nonsense,utc)", "-1"), ("convtime()", "-1"), ("convsecs()", value(wizard, "convsecs(0)"))):
+        checks.check(call, value(wizard, call) == expected, value(wizard, call))
+
+    for zone in ("25", "-24.1", "nan", "1e9", "5x", "Nowhere/City", "../../../etc/passwd", "/etc/localtime", "America", "UTC0", ":UTC", "tzdata.zi", "A" * 5000, "America/../UTC", "#99999", "*Nobody", "EST5EDT,M3.2.0"):
+        checks.check(f"no zone {zone[:30]}", value(wizard, f"convsecs(0,lit({zone}))") == bad and value(wizard, f"valid(timezone,lit({zone}))") == "0", value(wizard, f"convsecs(0,lit({zone}))"))
+
+    checks.check("valid()", value(wizard, "valid(timezone,utc)][valid(timezone,-3.5)][valid(timezone,local)") == "111")
+    checks.check("the time now", value(wizard, "eq(convtime(time(utc),utc),secs())") == "1" and value(wizard, "eq(convtime(time()),secs())") == "1")
+    checks.check("time zone without a date", value(wizard, "eq(timefmt($s,,utc),timefmt($s,secs(),utc))") == "1")
+
+    if os.path.exists("/usr/share/zoneinfo/America/Montreal"):
+        checks.check("summer time", value(wizard, f"timefmt($H $Z,{winter},America/Montreal)]/[timefmt($H $Z,{summer},America/Montreal)") == "19 EST/20 EDT")
+        joe.run("&tz me=America/Montreal")
+        checks.check("me", value(joe, f"timefmt($H,{winter},me)") == "19")
+        checks.check("another player", value(wizard, f"timefmt($H,{winter},*Joe)") == "19")
+        checks.check("it can be used in convtime()", value(joe, f"convtime(Sun Dec 31 19:00:00 2023,me)") == str(winter))
+        wizard.run("&tz me=Asia/Tokyo")
+        checks.check("an attribute that Joe cannot read", value(joe, f"convsecs({winter},#1)") == before)
+        joe.run("&tz me=Nowhere")
+        checks.check("a wrong attribute", value(joe, "time(me)") == bad)
+
+    checks.check("no attribute", value(wizard, f"convsecs({winter},#0)") == before)
+    checks.check("the server keeps its zone", value(wizard, f"convsecs({winter})") == before and value(wizard, f"timefmt($H:$M,{winter})") == before[11:16])
+
+
+def test_added_pronouns(new_server, checks):
+    """The pronouns that a game adds."""
+    server = new_server("addedpronouns", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\npronouns nonbinary they them their theirs\npronouns\tXe  xe xem xyr xyrs\npronouns elle ell\u00e9 elle son sien\npronouns wrong one\n".encode().decode("latin-1"))
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def words(sex):
+        joe.run(f"@sex me={sex}")
+        return re.search(r"<([^<>]*)>\s*<done", wizard.run("think <[subj(*Joe)]/[obj(*Joe)]/[poss(*Joe)]/[aposs(*Joe)]>")).group(1)
+
+    for sex, expected in (("male", "he/him/his/his"), ("Woman", "she/her/her/hers"), ("plural", "they/them/their/theirs"), ("rock", "it/it/its/its"), ("", "it/it/its/its"), ("nonbinary", "they/them/their/theirs"),
+                          ("NonBinary (ask me)", "they/them/their/theirs"), ("nonbinaryx", "it/it/its/its"), ("xe", "xe/xem/xyr/xyrs"), ("xe/xem", "xe/xem/xyr/xyrs"), ("wrong", "she/her/her/hers")):
+        checks.check(f"sex {sex}", words(sex) == expected, words(sex))
+
+    joe.run("@sex me=xe")
+    checks.check("substitutions", "Xe xem Xyr xyrs" in joe.run("think %S %o %P %a"))
+    shown = joe.run("@list pronouns")
+    checks.check("@list pronouns", re.search(r"(?m)^Xe +xe +xem +xyr +xyrs\s*$", shown) and re.search(r"(?m)^male +he +him +his +his\s*$", shown), shown)
+    checks.check("a wrong line is in the log", "Expected: <name> <subject>" in read_file(os.path.join(server.dir, "output.log")))
+    wizard.run("@admin pronouns=xe zie zir zir zirs")
+    checks.check("change", words("xe") == "zie/zir/zir/zirs")
+    wizard.run("@admin pronouns=male a b c d")
+    checks.check("the words of the server can change", words("male") == "a/b/c/d" and words("man") == "he/him/his/his")
+    wizard.run("@admin pronouns=xe")
+    checks.check("remove", words("xe") == "it/it/its/its" and words("male") == "a/b/c/d" and words("nonbinary").startswith("they"))
+    checks.check("a word that is not there", "do not exist" in wizard.run("@admin pronouns=xe"))
+    checks.check("too long", "too long word" in wizard.run("@admin pronouns=q " + "x" * 40 + " a b c"))
+    checks.check("no code", "Wrong" in wizard.run("@admin pronouns=q \\[rand(5)\\] a b c"))
+
+    for number in range(100):
+        shown = wizard.run(f"@admin pronouns=p{number} a b c d")
+
+    checks.check("there is a limit", "already 100 pronouns" in shown and "p90 " in wizard.run("@list pronouns"), shown)
+    joe.run("@admin pronouns=joe a b c d")
+    checks.check("not for the players", words("joe") == "it/it/its/its")
+
+
 def test_cron_edges(new_server, checks):
     """@cron with huge numbers and wrong days, @crondel with or without an attribute."""
     server = new_server("cronedges")
@@ -14121,6 +14200,7 @@ def test_import(new_server, checks):
         elsa.send("connect Elsa elsa-Pass1")
         answer = elsa.run("think I am [name(me)]")
         checks.check(f"{kind}: old password", "I am Elsa" in answer, answer)
+        client.run("give Elsa=1000")  # She has what a command costs, but it costs 1 more now and then
         checks.check(f"{kind}: $ command", "ding dong" in elsa.run("ring dong") or b"ding dong" in elsa.read_until(b"ding dong"))
         checks.check(f"{kind}: NO_COMMAND", "Huh?" in elsa.run("mute"))
         checks.check(f"{kind}: mail", "Hello Elsa" in elsa.run("@mail 1") and "Subject" in elsa.run("@mail"))
@@ -19762,6 +19842,8 @@ TESTS = {
     "loginlimit": test_login_limit,
     "sitefiles": test_site_files,
     "createlimit": test_create_limit,
+    "timezones": test_time_zones,
+    "addedpronouns": test_added_pronouns,
     "cronedges": test_cron_edges,
     "lockpaths": test_lock_paths,
     "possessives": test_possessives,

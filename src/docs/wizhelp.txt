@@ -752,7 +752,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 	functions		globals			hashstats
 	logging			memory			options
 	params			permissions		powers
-	process			site_information	slaves
+	process			pronouns		site_information
+	slaves
 	switches		textfiles		user_attributes
  
   Type 'wizhelp @list <option>' for help with a particular option.
@@ -1604,7 +1605,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   money_name_singular                     mush_name
   mush_owner                              mush_shortname
   output_block_size
-  port                                    queue_active_chunk
+  port                                    pronouns
+  queue_active_chunk
   queue_idle_chunk                        queue_max_size
   site_chars
   slave_timeout                           ssh_port
@@ -3532,6 +3534,24 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   Defines <alias> as a synonym for the power <powername>.
 
+& pronouns
+& @list pronouns
+  Config parameter: pronouns <name> <subject> <object> <possessive> <absolute>
+  Adds pronouns to those of the server, for the players who write <name> in
+  their Sex attribute. %s, %o, %p, %a and their functions use them. Capital
+  letters do not matter in <name>, and what follows the first word of the
+  attribute is ignored: "xe/xem" is "xe". Use this parameter once for each.
+ 
+  Example, in netmush.conf:
+    pronouns nonbinary they them their theirs
+    pronouns xe xe xem xyr xyrs
+ 
+  These words come before the rule of the first letters: 'pronouns mx they them
+  their theirs' keeps "Mx" from being masculine. A <name> that is there already
+  is changed, and '@admin pronouns=<name>' removes it. A game can have 100.
+ 
+  @list pronouns shows them to everybody.
+ 
 & propdir_limit
   Config directive: propdir_limit <num>.  Default: 10
  

@@ -399,6 +399,10 @@ void do_list(dbref player, dbref cause, int extra, char *arg)
 		list_hashstats(player);
 		break;
 
+	case LIST_PRONOUNS:
+		list_pronouns(player);
+		break;
+
 	case LIST_SITEINFO:
 		list_siteinfo(player);
 		break;

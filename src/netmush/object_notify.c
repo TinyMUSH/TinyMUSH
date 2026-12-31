@@ -1006,7 +1006,7 @@ void handle_ears(dbref thing, int could_hear, int can_hear)
 		}
 
 		gender = get_gender(thing);
-		notify_check(thing, thing, (MSG_ME | MSG_NBR | MSG_LOC | MSG_INV), "%s %s %s listening.", buff, ((gender == 4) ? "are" : "is"), (can_hear ? "now" : "no longer"));
+		notify_check(thing, thing, (MSG_ME | MSG_NBR | MSG_LOC | MSG_INV), "%s %s %s listening.", buff, (is_plural_gender(gender) ? "are" : "is"), (can_hear ? "now" : "no longer"));
 		XFREE(buff);
 	}
 }

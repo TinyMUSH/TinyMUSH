@@ -45,6 +45,12 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1597
+
+- **Time zones**: `time()`, `timefmt()`, `convsecs()` and `convtime()` take a time zone: `utc`, a number of hours, a place such as `America/Montreal`, or an object, for the zone of its `TZ` attribute. See `help time zones`.
+- **Pronouns chosen by the game**: the parameter `pronouns` adds words for `@sex`, with their own pronouns, and `@list pronouns` shows them.
+- Both are ideas from RhostMUSH, and the time zones are those of PennMUSH and TinyMUX too: thanks to their teams. The code is ours.
+
 ### v4.0.0.1594
 
 - **An address can only create 10 characters in an hour** at the login screen. `create_limit` and `create_limit_period` change it, and 0 removes the limit, as before. `@pcreate` has none.

@@ -254,6 +254,11 @@ extern void fun_create(char *buff, char **bufc, dbref player, dbref caller, dbre
 extern void fun_set(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_ps(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 
+/* functions_misc_zone.c */
+extern bool zone_is_valid(const char *zone);
+extern bool zone_use(dbref player, const char *zone);
+extern void zone_restore(void);
+
 /* functions_misc_time.c */
 extern void fun_time(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);
 extern void fun_secs(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);

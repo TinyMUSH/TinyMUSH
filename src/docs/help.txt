@@ -2824,6 +2824,7 @@ See also: @femit, @fsay, say, @force
  
     options           - Several global yes/no options.
     params	      - Several global options and limits.
+    pronouns          - The words for @sex, and the pronouns that they give.
     switches          - What commands support switches and the switches
                         that they do support.
  
@@ -4846,6 +4847,9 @@ messages that apply to <object>.  Genders that start with M or m are
 considered male, those starting with F, f, W, or w are considered
 female, those starting with P or p are considered plural, and anything
 else is considered neuter.
+ 
+The game can add words with their own pronouns: '@list pronouns' shows
+them. Only the first word of the attribute is compared with them.
  
 Example: @sex me = female
          @sex me = No thank you		[Silly. Treated as neuter.]
@@ -8179,23 +8183,68 @@ performed and the walk down the list stops.
   See also:  get(), get_eval(), u(), default(), edefault().
 
 & TIME()
-  Function: time()
+  Function: time([<time zone>])
  
   Gives you the current time.
   WARNING!  This is the time on the machine that the mush is running on, and
-  not where you are.
+  not where you are, unless you give a time zone: see 'help time zones'.
  
   Example:
     > say time()
     You say, "Thu Dec 19 09:48:06 1991"
-  See also: convsecs(), convtime(), secs().
+    > say time(utc)
+    You say, "Thu Dec 19 14:48:06 1991"
+  See also: convsecs(), convtime(), secs(), TIME ZONES.
+ 
+& TIME ZONES
+& TIMEZONES
+& TZ
+  Topic: TIME ZONES
+ 
+  time(), timefmt(), convsecs() and convtime() use the time of the machine
+  that the mush is running on. Their last argument can be another time zone:
+ 
+    utc               - Universal time.
+    <hours>           - What to add to universal time, from -24 to 24. It can
+                        have decimals: 5.5 is five hours and a half.
+    <Region/City>     - A place, with its summer time: America/Montreal,
+                        Europe/Paris, Asia/Tokyo. Capital letters matter.
+    me, #<number> or  - The zone in the TZ attribute of this object. Without
+    *<player>           this attribute, or if you cannot read it, this is the
+                        zone of the mush.
+    local             - The zone of the mush, as without this argument.
+ 
+  To tell your own zone:   &tz me=America/Montreal
+ 
+  Other players can read it if the attribute is visual:  @set me/tz=visual
+ 
+  valid(timezone, <time zone>) tells if a zone exists. The functions answer
+  #-1 INVALID TIME ZONE if it does not.
+ 
+  Continued in 'help time zones2'.
+ 
+& TIME ZONES2
+  Examples:
+    > think time(Asia/Tokyo)
+    Fri Jan  1 02:30:00 2027
+    > think timefmt($H:$M $Z, 1719792000, America/Montreal)
+    20:00 EDT
+    > think convsecs(1704067200, -5)
+    Sun Dec 31 19:00:00 2023
+    > think convtime(Mon Jan 1 00:00:00 2024, utc)
+    1704067200
+ 
+  A game can show its dates in the zone of each player who reads them:
+    think timefmt($a $H:$M, get(me/event), %#)
+  See also: convsecs(), convtime(), time(), timefmt(), valid().
  
 & TIMEFMT()
-  Function: timefmt(<format>[, <time in seconds>])
+  Function: timefmt(<format>[, <time in seconds>[, <time zone>]])
  
   This function returns a formatted time. If <time in seconds> is not
-  specified, the current time is used. This is based on the local time
-  zone of the MUSH's host machine.
+  specified, or if it is empty with a time zone, the current time is used.
+  This is based on the local time zone of the MUSH's host machine, unless you
+  give another one: see 'help time zones'.
  
   The supported time format codes are listed below. Depending on the host
   machine's operating system, not all of the codes below might be supported;
@@ -12354,10 +12403,11 @@ performed and the walk down the list stops.
   See also: ports(), session(), SESSION.
  
 & CONVSECS()
-  Function: convsecs(<seconds>)
+  Function: convsecs(<seconds>[, <time zone>])
  
   This function converts seconds to a time string, based on how many
-  seconds the number is after Jan 1, 1970.
+  seconds the number is after Jan 1, 1970. It is the time of the machine that
+  the mush is running on, unless you give a time zone.
  
   Example:
     > say secs()
@@ -12365,10 +12415,10 @@ performed and the walk down the list stops.
     > say convsecs(709395750)
     You say, "Wed Jun 24 10:22:30 1992"
   This function may also be called as secs2time().
-  See also: convtime(), secs(), time().
+  See also: convtime(), secs(), time(), TIME ZONES.
 
 & CONVTIME()
-  Function: convtime(<time string>)
+  Function: convtime(<time string>[, <time zone>])
  
   This functions converts a time string to the number of seconds since
   Jan 1, 1970. A time string is of the format: Ddd MMM DD HH:MM:SS YYYY
@@ -12383,7 +12433,7 @@ performed and the walk down the list stops.
     > say convtime(Wed Jun 24 10:22:54 1992)
     You say, "709395774"
   This function may also be called as time2secs().
-  See also: convsecs(), secs(), time().
+  See also: convsecs(), secs(), time(), TIME ZONES.
  
 & CONFIG()
   Function:  config(<parameter name>)
@@ -15240,6 +15290,7 @@ performed and the walk down the list stops.
     attrname    Test for a valid attribute name.
     playername  Test for a valid player name that can be set with
                   @name or @alias.
+    timezone    Test for a time zone: see 'help time zones'.
  
   Examples:
     > think valid(name,Foobar)

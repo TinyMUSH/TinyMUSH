@@ -39,7 +39,7 @@ set(NETMUSH_SOURCES
     functions_list_sets.c functions_list_sort.c functions_list_tables.c functions_list_utils.c functions_math.c
     functions_math_arith.c functions_math_bitwise.c functions_math_compare.c functions_math_logic.c
     functions_math_numbers.c functions_math_trig.c functions_math_vector.c functions_misc.c functions_misc_action.c
-    functions_misc_time.c functions_object.c functions_object_attrs.c functions_object_contents.c functions_object_route.c
+    functions_misc_time.c functions_misc_zone.c functions_object.c functions_object_attrs.c functions_object_contents.c functions_object_route.c
     functions_object_flags.c functions_object_locks.c functions_object_search.c functions_object_speak.c
     functions_string.c functions_string_align.c functions_string_ansi.c functions_string_border.c
     functions_string_change.c functions_string_letters.c functions_string_chars.c functions_string_encode.c
