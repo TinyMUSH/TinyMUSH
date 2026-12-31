@@ -43,7 +43,7 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
-### Next version
+### v4.0.0.1579
 
 - `grepi()` searches for a text again: it took it for a regular expression, so `grepi(me,*,$cost)` found nothing. `regrep()` sees the case again, as its help says. Both were wrong since the change to PCRE2.
 
