@@ -9,7 +9,8 @@ This module moves ships in space: place, speed, direction, engines, fuel, travel
 | `space_orbit.c` | The orbits: where a body without engine will be |
 | `space_pilot.c` | The autopilot. It only chooses the thrust and the direction |
 | `space_contact.c` | Shocks, docking and gates |
+| `space_sensor.c` | What the ships detect, nebulae and belts |
 | `space_data.c` | Systems, bodies, and their file |
 | `space.h` | What they share |
 
-[SPACE.md](../../../docs/Code/SPACE.md) has the choices, and what remains to do. The tests are `space`, `spaceorbits`, `spacepilot`, `spacelanding`, `spaceorders` and `spacecontacts` in `scripts/server_tests.py`: they compare the ships with formulas that they compute themselves.
+[SPACE.md](../../../docs/Code/SPACE.md) has the choices, and what remains to do. The tests are `space`, `spaceorbits`, `spacepilot`, `spacelanding`, `spaceorders`, `spacecontacts` and `spacesensors` in `scripts/server_tests.py`: they compare the ships with formulas that they compute themselves.

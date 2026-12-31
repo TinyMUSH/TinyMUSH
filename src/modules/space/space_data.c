@@ -30,6 +30,7 @@
 
 SPACE_SYSTEM *mod_space_systems = NULL;
 SPACE_BODY *mod_space_bodies = NULL;
+SPACE_BODY *mod_space_places = NULL;
 
 /* The Sun, the Earth, the Moon, Ceres, the comet of Halley, and a star of ten Suns that fell on itself */
 const SPACE_SORT_DATA mod_space_sorts[] = {
@@ -153,6 +154,7 @@ SPACE_BODY *mod_space_add_body(int id, SPACE_SYSTEM *system)
     body->mass = 1000;
     body->radius = 1;
     body->power = 1;
+    body->signature = 1;
     body->epoch = system->clock;
     body->orientation = body->target = (QUATERNION){1, 0, 0, 0};
     body->time_left = -1;
@@ -202,6 +204,8 @@ void mod_space_remove_body(SPACE_BODY *body)
         if (*link == body)
         {
             *link = body->next;
+            mod_space_forget(body);
+            XFREE(body->contacts);
             XFREE(body);
             break;
         }
@@ -347,6 +351,20 @@ void mod_space_dump_database(FILE *f)
         write_numbers(f, "landspeed", &body->land_speed, 1);
         write_numbers(f, "dockrange", &body->dock_range, 1);
         write_numbers(f, "exit", &body->exit, 1);
+        write_numbers(f, "sensors", &body->sensors, 1);
+        write_numbers(f, "signature", &body->signature, 1);
+        write_numbers(f, "glow", &body->glow, 1);
+        write_numbers(f, "hide", &body->hide, 1);
+        write_numbers(f, "dust", &body->dust, 1);
+        write_numbers(f, "inner", &body->inner, 1);
+        write_numbers(f, "height", &body->height, 1);
+        fprintf(f, "label %s\nregion %d\ngoalcontact %d\nlastcontact %d\n", body->label, body->region, body->goal_contact, body->last_contact);
+
+        for (int i = 0; i < body->contact_count; i++)
+        {
+            fprintf(f, "contact %d %d %d %d\n", body->contacts[i].number, body->contacts[i].body->id, body->contacts[i].level, body->contacts[i].lost);
+        }
+
         write_numbers(f, "warntime", &body->warn_time, 1);
         fprintf(f, "around %d\nholder %d\ncenter %d\n", body->primary ? body->primary->id : 0, body->holder ? body->holder->id : 0, body->system->center == body);
         write_numbers(f, "goaldistance", &body->goal_distance, 1);
@@ -392,6 +410,13 @@ static bool read_body_line(SPACE_BODY *body, const char *name, const char *value
         {"landspeed", &body->land_speed, 0, LIGHT_SPEED, 1},
         {"dockrange", &body->dock_range, 0, 1e9, 1},
         {"exit", &body->exit, 0, INT32_MAX, 1},
+        {"sensors", &body->sensors, 0, 1e21, 1},
+        {"signature", &body->signature, 0, 1e30, 1},
+        {"glow", &body->glow, 0, 1e30, 1},
+        {"hide", &body->hide, 0, 1, 1},
+        {"dust", &body->dust, 0, 1e6, 1},
+        {"inner", &body->inner, 0, 1e14, 1},
+        {"height", &body->height, 0, 1e14, 1},
         {"warntime", &body->warn_time, 0, 1e6, 1},
     };
 
@@ -416,6 +441,28 @@ static bool read_body_line(SPACE_BODY *body, const char *name, const char *value
     else if (!strcmp(name, "name"))
     {
         XSTRNCPY(body->name, value, SPACE_NAME_SIZE - 1);
+    }
+    else if (!strcmp(name, "label"))
+    {
+        XSTRNCPY(body->label, value, SPACE_NAME_SIZE - 1);
+    }
+    else if (!strcmp(name, "region") || !strcmp(name, "goalcontact") || !strcmp(name, "lastcontact"))
+    {
+        *((*name == 'r') ? &body->region : (*name == 'g') ? &body->goal_contact : &body->last_contact) = atoi(value);
+    }
+    else if (!strcmp(name, "contact"))
+    {
+        SPACE_CONTACT *contact = NULL;
+
+        /* The other body can be on a later line of the file: keep its number until the end */
+        if (mod_space_read_numbers(value, 0, INT32_MAX, v, 4) != 4 || v[0] < 1 || (contact = mod_space_add_contact(body, NULL, (int)v[0])) == NULL)
+        {
+            return false;
+        }
+
+        contact->strength = v[1];
+        contact->level = (int)v[2];
+        contact->lost = (int)v[3];
     }
     else if (!strcmp(name, "sort"))
     {
@@ -608,6 +655,23 @@ void mod_space_load_database(FILE *f)
     }
 
     XFREE(line);
+
+    for (SPACE_BODY *b = mod_space_bodies; b; b = b->next)
+    {
+        for (int i = b->contact_count - 1; i >= 0; i--)
+        {
+            SPACE_CONTACT *contact = &b->contacts[i];
+
+            contact->body = mod_space_find_body((int)contact->strength);
+            contact->strength = 1;
+
+            if (!contact->body || contact->body == b)
+            {
+                *contact = b->contacts[--b->contact_count];
+                wrong++;
+            }
+        }
+    }
 
     /* The database can be older than this file, or changed by hand */
     for (SPACE_BODY *next = NULL, *b = mod_space_bodies; b; b = next)

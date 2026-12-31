@@ -46,12 +46,20 @@ bool mod_space_is_docked(const SPACE_BODY *body)
     return body->holder && !mod_space_is_heavy(body->holder);
 }
 
-/** @brief What is docked follows its holder: planet, system, and mass that the holder must push */
+/** @brief What is docked follows its holder: planet, system, and mass that the holder must push. Also the list of the planets: call it after each change */
 void mod_space_follow(void)
 {
+    mod_space_places = NULL;
+
     for (SPACE_BODY *body = mod_space_bodies; body; body = body->next)
     {
         body->load = 0;
+
+        if (body->sort > SORT_GATE)
+        {
+            body->next_place = mod_space_places;
+            mod_space_places = body;
+        }
     }
 
     for (SPACE_BODY *body = mod_space_bodies; body; body = body->next)

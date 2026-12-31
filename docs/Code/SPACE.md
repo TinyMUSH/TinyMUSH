@@ -120,6 +120,7 @@ A ship detects another one when the signature of the target, divided by the squa
 
 - Each ship has its own **contacts**, with a number that is only valid for it. The softcode of a ship never gets the `#dbref` of a stranger: this number does not say who it is.
 - A contact has a distance, a direction, a speed and a strength. The strength lets the softcode decide what it shows: "an echo", "a small ship", "Eagle Two".
+- A **nebula** or a **belt** hides a part of the signatures inside, blinds the sensors that are inside, and its dust brakes the ships.
 - A contact that comes, changes or goes gives an event. A margin between the two limits avoids a contact that blinks.
 
 ## What the Softcode Sees
@@ -214,7 +215,7 @@ Each step is a branch, with its tests, its help and the measure of its load. Eac
 2. **Planets and orbits.** *Written.* Fixed orbits, orbits of the ships, spheres of gravity, time factor. *To try: an Eagle around the Moon.*
 3. **Navigation.** *Written: 800 ships, with 200 under autopilot, need 1.7 ms per second. A landing costs 2 ms for one second, just before the ground.* The orders, `spplan()`, the assisted mode, the end of an order. *To try: from the Earth to the Moon with one order.*
 4. **Contacts between bodies.** *Written: 1000 ships on low orbits need 3.7 ms per second at a factor of 60. With a much faster clock, some shocks are not seen: the work of a second has a limit.* Collisions, warnings, docking, landing, gates and jumps. *To try: from a pad of the base to a station, and back.*
-5. **Detection.** Signatures, contacts, hidden ships, line of sight. *To try: two ships that look for each other behind the Moon.*
+5. **Detection.** *Written: 1000 ships, with 200 that have more than 100 contacts each, need 10 ms per second; 5 ms with 60 contacts.* Signatures, contacts, hidden ships, line of sight. *To try: two ships that look for each other behind the Moon.*
 6. **Systems and combat.** Energy, health and level of the systems, beams, missiles, shields and damage. *To try: two ships that fight, and an engineer who chooses between shields and engines.*
 7. **Demonstration.** A small system, and in softcode a parent for the ships, one for the consoles with their roles, to copy and to change. A big ship and a small one use the same. Then the Eagle of Moonbase Alpha, on a copy of the game first.
 

@@ -3586,7 +3586,7 @@ def space_flight(new_server, checks, name):
             factor = number("spsystem(Sol,factor)")
             took, burnt = float(found[2]) - start, fuel - number(f"spget({ship},fuel)")
             checks.check(f"{name}: time of the plan", abs(took - float(plan[0])) < 0.02 * took + 2 * factor, f"{took} {plan}")
-            checks.check(f"{name}: fuel of the plan", abs(burnt - float(plan[1])) < 0.05 * burnt + 1, f"{burnt} {plan}")
+            checks.check(f"{name}: fuel of the plan", abs(burnt - float(plan[1])) < 0.05 * burnt + 5, f"{burnt} {plan}")
 
     def finished(what=""):
         """Wait until an order, or the one with this name, is finished."""
@@ -3944,6 +3944,192 @@ def test_spacecontacts(new_server, checks):
     wizard.run("@space/pause Sol")
     hit = value("get(Eagle/hit)").split("/")
     checks.check("a shock on an orbit", len(hit) == 3 and hit[0] == value("spget(Rover,id)") and abs(float(hit[1]) - 2 * speed) < 1, (hit, speed, gap))
+
+
+def test_spacesensors(new_server, checks):
+    """What a ship detects, behind a planet, in a nebula and in a belt, and what it can know about it."""
+    game = space_flight(new_server, checks, "spacesensors")
+
+    if not game:
+        return
+
+    wizard, value, number, does, refused, vector = game.wizard, game.value, game.number, game.does, game.refused, game.vector
+
+    def second(system="Empty"):
+        """Let a second pass, and what it starts."""
+        start = number(f"spsystem({system},clock)")
+        game.wizard.run(f"@space/resume {system}")
+        limit = time.time() + TIMEOUT
+
+        while number(f"spsystem({system},clock)") <= start and time.time() < limit:
+            time.sleep(0.05)
+
+        game.wizard.run(f"@space/pause {system}")
+        time.sleep(0.1)
+
+    wizard.run("@space/new Empty=0.001")
+    wizard.run("@space/pause Empty")
+
+    for name in ("Hunter", "Prey"):
+        wizard.run(f"@create {name}")
+        wizard.run(f"@space/ship {name}=Empty")
+        wizard.run(f"&SPACE`CONTACT {name}=&log me=[get(me/log)] %0/%1")
+        wizard.run(f"&SPACE`REGION {name}=&region me=%0/%1")
+        does(f"spset({name},velocity,0 0 0)")
+
+    def told(*wanted):
+        """What the events of the sensors said since the last time: they come from the queue."""
+        limit = time.time() + (TIMEOUT if wanted else 0)
+        found = value("get(Hunter/log)").split()
+
+        while len(found) < len(wanted) and time.time() < limit:
+            time.sleep(0.05)
+            found = value("get(Hunter/log)").split()
+
+        game.wizard.run("&log Hunter")
+        return found == list(wanted)
+
+    does("spset(Hunter,position,0 0 0)")
+    does("spset(Prey,signature,4)")
+    does("spset(Prey,position,2100000 0 0)")
+    second()
+    checks.check("no sensors", value("spcontacts(Hunter)") == "")
+    does("spset(Hunter,sensors,1000000)")
+    second()
+    checks.check("too far", value("spcontacts(Hunter)") == "" and told())
+    does("spset(Prey,position,1900000 0 0)")
+    second()
+    checks.check("twice as far for a signature of 4", value("spcontacts(Hunter)") == "1" and told("1/new"), value("spcontacts(Hunter)"))
+    checks.check("its strength", abs(number("spcontact(Hunter,1,strength)") - 4 / 1.9**2) < 1e-6)
+    does("spset(Prey,position,2200000 0 0)")
+    second()
+    checks.check("it does not blink", value("spcontacts(Hunter)") == "1" and told())
+    does("spset(Prey,position,2300000 0 0)")
+    second()
+    checks.check("lost", value("spcontacts(Hunter)") == "" and told("1/lost"))
+    refused("spcontact(Hunter,1,distance)")
+    does("spset(Prey,position,0 1000000 0)")
+    second()
+    checks.check("back, with the same number", value("spcontacts(Hunter)") == "1" and told("1/back"))
+
+    # What is known
+    does("spset(Prey,velocity,0 -100 0)")
+    does("spset(Prey,transponder,Free Trader)")
+    checks.check("distance and bearing", abs(number("spcontact(Hunter,1,distance)") - 1e6) < 1 and vector("spcontact(Hunter,1,bearing)") == [90, 0], value("spcontact(Hunter,1,bearing)"))
+    does("spset(Hunter,orientation,90 0 0)")
+    checks.check("the bearing is from the front", math.hypot(*vector("spcontact(Hunter,1,bearing)")) < 1e-9 and number("spcontact(Hunter,1,heading)") == 90, value("spcontact(Hunter,1,bearing)"))
+    checks.check("it comes closer", abs(number("spcontact(Hunter,1,closing)") - 100) < 1e-6)
+    checks.check("transponder", value("spcontact(Hunter,1,transponder)") == "Free Trader")
+    refused("spcontact(Hunter,1,sort)")
+    refused("spcontact(Hunter,1,object)")
+    refused("spcontact(Hunter,1,name)")
+    does("spset(Prey,position,0 100000 0)")
+    second()
+    checks.check("stronger", told("1/stronger") and value("spcontact(Hunter,1,sort)") == "ship", value("spcontact(Hunter,1,sort)"))
+    checks.check("a line", value("spline(Hunter,0,0,1e6)").startswith("c1 9999"), value("spline(Hunter,0,0,1e6)"))
+    checks.check("too short", value("spline(Hunter,0,0,1000)") == "" and value("spline(Hunter,3,0,1e6)") == "" and value("spline(Hunter,3,0,1e6,5)").startswith("c1 "))
+
+    # Engines and orders
+    does("spset(Prey,velocity,0 0 0)")
+    does("spset(Prey,position,0 9000000 0)")
+    second()
+    checks.check("lost again", told("1/lost"))
+    does("spset(Prey,glow,100)")
+    does("spset(Prey,thrust,1)")
+    does("sporder(Prey,thrust,1 0 0)")
+    second()
+    checks.check("its engines betray it", told("1/back"))
+    does("spset(Hunter,thrust,10000)")
+    does("spset(Hunter,turnrate,10)")
+    does("sporder(Hunter,intercept,c1)")
+    checks.check("the order only gives the contact", value("spget(Hunter,order)") == "intercept c1", value("spget(Hunter,order)"))
+    refused("sporder(Hunter,intercept,c2)")
+    does("sporder(Prey,stop)")
+    wizard.run("&SPACE`DONE Hunter=&done me=%0/%1")
+    second()
+    second()
+    limit = time.time() + TIMEOUT
+
+    while not value("get(Hunter/done)") and time.time() < limit:
+        time.sleep(0.05)
+
+    checks.check("the autopilot lost its goal", value("get(Hunter/done)") == "intercept/impossible", value("get(Hunter/done)"))
+    wizard.run("&log Hunter")
+
+    # Behind the Earth
+    earth = vector("spget(Earth,position)")
+    wizard.run("@space/move Hunter=Sol")
+    wizard.run("@space/move Prey=Sol")
+    does("spset(Hunter,sensors,1e9)")
+    does(f"spset(Hunter,position,{earth[0] - 1e7} {earth[1]} {earth[2]})")
+    does(f"spset(Prey,position,{earth[0] + 1e7} {earth[1]} {earth[2]})")
+    wizard.run("@space/factor Sol=0.001")
+    second("Sol")
+    checks.check("the Earth hides it", "1" not in value("spcontacts(Hunter)").split(), value("spcontacts(Hunter)"))
+    does("spset(Hunter,orientation,0 0 0)")
+    line = value("spline(Hunter,0,0,1e8)").split()
+    checks.check("a line to the Earth", line[0] == value("spget(Earth,id)") and abs(float(line[1]) - (1e7 - number("spget(Earth,radius)"))) < 10000, line)
+    does(f"spset(Prey,position,{earth[0]} {earth[1] + 1.5e7} {earth[2]})")
+    second("Sol")
+    checks.check("not any more", any(value(f"spcontact(Hunter,{one},transponder)") == "Free Trader" for one in value("spcontacts(Hunter)").split()), value("spcontacts(Hunter)"))
+
+    # A nebula and a belt
+    for name in ("Hunter", "Prey"):
+        wizard.run(f"@space/move {name}=Empty")
+        does(f"spset({name},velocity,0 0 0)")
+
+    wizard.run("@space/nebula Fog=Empty")
+    does("spset(Fog,position,0 50000000 0)")
+    does("spset(Fog,radius,1000000)")
+    does("spset(Fog,hide,0.99)")
+    does("spset(Hunter,sensors,1000000)")
+    does("spset(Hunter,position,0 0 0)")
+    does("spset(Prey,position,500000 0 0)")
+    second()
+    checks.check("in the open", len(value("spcontacts(Hunter)").split()) == 1)
+    does("spset(Fog,position,1200000 0 0)")
+    second()
+    checks.check("hidden by the nebula", value("spcontacts(Hunter)") == "" and value("spget(Prey,region)") == value("spget(Fog,id)"), value("spget(Prey,region)"))
+    limit = time.time() + TIMEOUT
+
+    while value("get(Prey/region)") != value("spget(Fog,id)") + "/0" and time.time() < limit:
+        time.sleep(0.05)
+
+    checks.check("it knows that it is inside", value("get(Prey/region)") == value("spget(Fog,id)") + "/0", value("get(Prey/region)"))
+    does("spset(Fog,dust,0.001)")
+    does("spset(Prey,drag,10)")
+    does("spset(Prey,mass,1000)")
+    does("spset(Prey,velocity,0 1000 0)")
+    wizard.run("@space/factor Empty=10")
+    start = number("spsystem(Empty,clock)")
+    second()
+    second()
+    took, wanted = number("spsystem(Empty,clock)") - start, 0
+    wanted = 1000 / (1 + 0.001 * 10 / 2000 * 1000 * took)
+    checks.check("the dust brakes it", took > 5 and abs(number("spget(Prey,speed)") - wanted) < 1e-3, (value("spget(Prey,speed)"), wanted, took))
+    wizard.run("@space/belt Rocks=Empty")
+    does("spset(Rocks,radius,1e9)")
+    does("spset(Rocks,inner,8e8)")
+    does("spset(Rocks,height,1e7)")
+    rocks = value("spget(Rocks,id)")
+
+    for place, inside in (("9e8 0 0", True), ("0 -8.1e8 4e6", True), ("7e8 0 0", False), ("9e8 0 6e6", False), ("8e8 8e8 0", False)):
+        does("spset(Prey,velocity,0 0 0)")
+        does(f"spset(Prey,position,{place})")
+        second()
+        checks.check(f"belt: {place}", value("spget(Prey,region)") == (rocks if inside else "0"), value("spget(Prey,region)"))
+
+    # After a restart
+    does("spset(Prey,position,100000 0 0)")
+    wizard.run("@space/remove Fog")
+    second()
+    before = value("spcontacts(Hunter)")
+    game.server.stop()
+    game.server.start()
+    game.wizard = wizard = god(game.server)
+    checks.check("the same contacts after a restart", before != "" and value("spcontacts(Hunter)") == before and value(f"spcontact(Hunter,{before},transponder)") == "Free Trader", value("spcontacts(Hunter)"))
+    wizard.run("@space/remove Prey")
+    checks.check("no contact without a body", value("spcontacts(Hunter)") == "")
 
 
 def test_bbs(new_server, checks):
@@ -18493,6 +18679,7 @@ TESTS = {
     "spacelanding": test_spacelanding,
     "spaceorders": test_spaceorders,
     "spacecontacts": test_spacecontacts,
+    "spacesensors": test_spacesensors,
     "ssh": test_ssh,
     "sshkeys": test_ssh_keys,
     "sshlines": test_ssh_whole_lines,

@@ -207,6 +207,13 @@ static const SPACE_NUMBER body_numbers[] = {
     {"dockrange", offsetof(SPACE_BODY, dock_range), 0, 1e9, 1},
     {"exit", offsetof(SPACE_BODY, exit), 0, INT32_MAX, 1},
     {"warntime", offsetof(SPACE_BODY, warn_time), 0, 1e6, 1},
+    {"sensors", offsetof(SPACE_BODY, sensors), 0, 1e20, 1},
+    {"signature", offsetof(SPACE_BODY, signature), 0, 1e20, 1},
+    {"glow", offsetof(SPACE_BODY, glow), 0, 1e20, 1},
+    {"hide", offsetof(SPACE_BODY, hide), 0, 1, 1},
+    {"dust", offsetof(SPACE_BODY, dust), 0, 1e5, 1},
+    {"inner", offsetof(SPACE_BODY, inner), 0, 1e14, 1},
+    {"height", offsetof(SPACE_BODY, height), 0, 1e14, 1},
     {"rotation", offsetof(SPACE_BODY, rotation), -1e12, 1e12, 1},
     {"airdensity", offsetof(SPACE_BODY, air_density), 0, 1e5, 1},
     {"airheight", offsetof(SPACE_BODY, air_height), 0, 1e8, 1},
@@ -282,6 +289,7 @@ static bool write_property(const SPACE_BODY *body, const char *what, char *buff,
         {"turning", body->turning},
         {"warp", (body->order == ORDER_WARP) ? body->wanted[0] : 0},
         {"primary", primary ? primary->id : 0},
+        {"region", body->region},
         {"holder", body->holder ? body->holder->id : 0},
         {"altitude", primary ? distance - primary->radius : 0},
         {"latitude", primary ? atan2(place.z, hypot(place.x, place.y)) * 180 / M_PI : 0},
@@ -314,7 +322,11 @@ static bool write_property(const SPACE_BODY *body, const char *what, char *buff,
         }
     }
 
-    if (!strcasecmp(what, "position"))
+    if (!strcasecmp(what, "transponder"))
+    {
+        XSAFELBSTR(body->label, buff, bufc);
+    }
+    else if (!strcasecmp(what, "position"))
     {
         write_vector(position, buff, bufc);
     }
@@ -358,7 +370,12 @@ static bool write_property(const SPACE_BODY *body, const char *what, char *buff,
     {
         XSAFELBSTR((body->order == ORDER_SPEED && body->assisted && body->told) ? "hold" : order_names[body->order], buff, bufc);
 
-        if (body->order >= ORDER_GOTO)
+        if (body->order >= ORDER_GOTO && body->goal_contact)
+        {
+            /* The number of a stranger is a secret */
+            XSAFESPRINTF(buff, bufc, " c%d", body->goal_contact);
+        }
+        else if (body->order >= ORDER_GOTO)
         {
             XSAFESPRINTF(buff, bufc, " %d", body->goal ? body->goal->id : 0);
         }
@@ -509,6 +526,17 @@ static const char *set_property(dbref player, SPACE_BODY *body, const char *what
 
         body->assisted = v[0] != 0;
         wake(body);
+        return NULL;
+    }
+
+    if (!strcasecmp(what, "transponder"))
+    {
+        if (strlen(value) >= SPACE_NAME_SIZE || strpbrk(value, "\r\n\033"))
+        {
+            return "#-1 BAD TEXT";
+        }
+
+        XSTRNCPY(body->label, value, SPACE_NAME_SIZE - 1);
         return NULL;
     }
 
@@ -696,6 +724,18 @@ static const char *set_property(dbref player, SPACE_BODY *body, const char *what
     return NULL;
 }
 
+/** @brief The goal of an order: a body that the player sees, or a contact of the ship, as "c3" */
+static SPACE_BODY *see_goal(dbref player, const SPACE_BODY *ship, char *text, int *number)
+{
+    text = trimmed(text);
+    *number = ((*text == 'c' || *text == 'C') && plain_number(text + 1) > 0) ? plain_number(text + 1) : 0;
+
+    const SPACE_CONTACT *contact = *number ? mod_space_find_contact(ship, *number) : NULL;
+
+    *number = contact ? *number : 0;
+    return contact ? contact->body : see_body(player, text);
+}
+
 /**
  * @brief Give an order to the autopilot
  *
@@ -713,6 +753,7 @@ static const char *give_goal(dbref player, SPACE_BODY *ship, SPACE_ORDER order, 
     int numbers = 0;
     SPACE_BODY *goal = NULL;
     bool found = false, high = false;
+    int contact = 0;
 
     if (order >= ORDER_ORBIT && (count == 0 || (order == ORDER_ORBIT && count == 1)))
     {
@@ -726,7 +767,7 @@ static const char *give_goal(dbref player, SPACE_BODY *ship, SPACE_ORDER order, 
     }
     else if (count > 0)
     {
-        goal = see_body(player, args[0]);
+        goal = see_goal(player, ship, args[0], &contact);
         found = true;
         args++;
         count--;
@@ -842,6 +883,7 @@ static const char *give_goal(dbref player, SPACE_BODY *ship, SPACE_ORDER order, 
 
     ship->goal = goal;
     ship->goal_id = 0;
+    ship->goal_contact = contact;
     ship->order = order;
     ship->turning = false;
     ship->holding = ship->told = false;
@@ -877,7 +919,7 @@ static const char *give_order(dbref player, SPACE_BODY *ship, const char *order,
 
     if (!strcasecmp(order, "face"))
     {
-        SPACE_BODY *goal = (count == 1) ? see_body(player, args[0]) : NULL;
+        SPACE_BODY *goal = (count == 1) ? see_goal(player, ship, args[0], &numbers) : NULL;
         VECTOR from, to, speed;
         double heading = 0, pitch = 0;
 
@@ -1063,6 +1105,9 @@ static const char *add_planet(SPACE_SORT sort, const char *name, char *place, SP
 
     (*added)->mass = mod_space_sorts[sort].mass;
     (*added)->radius = mod_space_sorts[sort].radius;
+    (*added)->hide = (sort == SORT_NEBULA) ? 0.9 : (sort == SORT_BELT) ? 0.5 : 0;
+    (*added)->inner = (sort == SORT_BELT) ? (*added)->radius * 0.6 : 0;
+    (*added)->height = (sort == SORT_BELT) ? (*added)->radius * 0.05 : 0;
     system->center = (system->center || !mod_space_is_heavy(*added)) ? system->center : *added;
     mod_space_prepare(system);
 
@@ -1265,6 +1310,168 @@ SPACE_FUNCTION(fun_spplan)
     XSAFELBCHR(' ', buff, bufc);
     write_number(fuel - copy.fuel, buff, bufc);
     XSAFELBSTR((happened & (HAPPENED_FUEL | HAPPENED_STUCK)) ? " impossible" : ((happened & HAPPENED_GROUND) && !landed) ? " ground" : (happened & ENDS) ? " done" : " long", buff, bufc);
+}
+
+/** @brief spcontacts(\<ship>): the numbers of what it detects, the strongest first */
+SPACE_FUNCTION(fun_spcontacts)
+{
+    const SPACE_BODY *ship = function_body(player, fargs[0], buff, bufc);
+    double last = INFINITY;
+    int after = 0;
+    bool first = true;
+
+    while (ship)
+    {
+        const SPACE_CONTACT *best = NULL;
+
+        for (int i = 0; i < ship->contact_count; i++)
+        {
+            const SPACE_CONTACT *next = &ship->contacts[i];
+            const bool later = next->strength < last || (next->strength == last && next->number > after);
+
+            if (!next->lost && later && (!best || next->strength > best->strength || (next->strength == best->strength && next->number < best->number)))
+            {
+                best = next;
+            }
+        }
+
+        if (!best)
+        {
+            return;
+        }
+
+        last = best->strength;
+        after = best->number;
+        XSAFESPRINTF(buff, bufc, first ? "%d" : " %d", best->number);
+        first = false;
+    }
+}
+
+#define KNOWN_STRENGTH 10 /**< From this strength, a contact has a size and a sort */
+
+/** @brief spcontact(\<ship>, \<number>, \<what>): something about what it detects */
+SPACE_FUNCTION(fun_spcontact)
+{
+    const SPACE_BODY *ship = function_body(player, fargs[0], buff, bufc);
+    char *number = trimmed(fargs[1]), *what = trimmed(fargs[2]);
+    VECTOR from, place, speed, motion;
+
+    if (!ship)
+    {
+        return;
+    }
+
+    number += (*number == 'c' || *number == 'C');
+
+    const SPACE_CONTACT *contact = mod_space_find_contact(ship, plain_number(number));
+
+    if (!contact || contact->body->system != ship->system)
+    {
+        XSAFELBSTR("#-1 NO SUCH CONTACT", buff, bufc);
+        return;
+    }
+
+    const SPACE_BODY *body = contact->body;
+    const int64_t clock = ship->system->clock;
+
+    mod_space_far(ship, clock, &from, &speed);
+    mod_space_far(body, clock, &place, &motion);
+    place = mod_space_subtract(place, from);
+    motion = mod_space_subtract(motion, speed);
+
+    const VECTOR side = mod_space_to_ship(mod_space_direction(ship, clock), place);
+    const double distance = mod_space_length(place);
+    const struct
+    {
+        const char *name;
+        double value;
+    } values[] = {
+        {"strength", contact->strength},
+        {"distance", distance},
+        {"heading", atan2(place.y, place.x) * 180 / M_PI},
+        {"pitch", atan2(place.z, hypot(place.x, place.y)) * 180 / M_PI},
+        {"speed", mod_space_length(motion)},
+        {"closing", (distance > 0) ? -mod_space_dot(motion, place) / distance : 0},
+    };
+
+    for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); i++)
+    {
+        if (!strcasecmp(what, values[i].name))
+        {
+            write_number(values[i].value, buff, bufc);
+            return;
+        }
+    }
+
+    if (!strcasecmp(what, "bearing"))
+    {
+        write_numbers((const double[]){atan2(side.y, side.x) * 180 / M_PI, atan2(side.z, hypot(side.x, side.y)) * 180 / M_PI}, 2, buff, bufc);
+    }
+    else if (!strcasecmp(what, "position"))
+    {
+        write_vector(place, buff, bufc);
+    }
+    else if (!strcasecmp(what, "velocity"))
+    {
+        write_vector(motion, buff, bufc);
+    }
+    else if (!strcasecmp(what, "transponder"))
+    {
+        XSAFELBSTR(body->label, buff, bufc);
+    }
+    else if (!strcasecmp(what, "sort") || !strcasecmp(what, "radius"))
+    {
+        if (contact->strength < KNOWN_STRENGTH)
+        {
+            XSAFELBSTR("#-1 TOO WEAK", buff, bufc);
+        }
+        else if (!strcasecmp(what, "sort"))
+        {
+            XSAFELBSTR(mod_space_sorts[body->sort].name, buff, bufc);
+        }
+        else
+        {
+            write_number(body->radius, buff, bufc);
+        }
+    }
+    else
+    {
+        XSAFELBSTR("#-1 NO SUCH PROPERTY", buff, bufc);
+    }
+}
+
+/** @brief spline(\<ship>, \<heading>, \<pitch>, \<range>[, \<width>]): the first thing in this direction, from the front of the ship */
+SPACE_FUNCTION(fun_spline)
+{
+    const SPACE_BODY *ship = NULL, *planet = NULL;
+    const SPACE_CONTACT *contact = NULL;
+    double v[4] = {0, 0, 0, 0}, distance = 0;
+
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 4, 5, buff, bufc) || (ship = function_body(player, fargs[0], buff, bufc)) == NULL)
+    {
+        return;
+    }
+
+    for (int i = 1; i < nfargs; i++)
+    {
+        const double low[] = {-3600, -90, 0, 0}, high[] = {3600, 90, 1e14, 45};
+
+        if (!mod_space_read_number(fargs[i], low[i - 1], high[i - 1], &v[i - 1]))
+        {
+            XSAFELBSTR("#-1 BAD NUMBER", buff, bufc);
+            return;
+        }
+    }
+
+    const double heading = v[0] * M_PI / 180, pitch = v[1] * M_PI / 180;
+
+    planet = mod_space_line(ship, (VECTOR){cos(heading) * cos(pitch), sin(heading) * cos(pitch), sin(pitch)}, v[2], v[3], &contact, &distance);
+
+    if (contact || planet)
+    {
+        XSAFESPRINTF(buff, bufc, contact ? "c%d " : "%d ", contact ? contact->number : planet->id);
+        write_number(distance, buff, bufc);
+    }
 }
 
 /** @brief splist([\<system>]): the systems, or the bodies of a system that the player controls */
@@ -1743,6 +1950,34 @@ static void tell_shock(const SPACE_FLIGHT *flight)
     body->alert = alert;
 }
 
+/** @brief A ship is in a nebula or in a belt, or leaves it */
+static void enter_region(SPACE_BODY *body, const SPACE_SYSTEM *before)
+{
+    const SPACE_BODY *region = (body->sort <= SORT_STATION) ? mod_space_region(body) : NULL;
+    const int left = body->region;
+
+    if (region && body->sort == SORT_SHIP && body->system == before)
+    {
+        mod_space_dust(body, region, (double)(before->clock - before->before) / SECOND);
+    }
+
+    body->region = id_of(region);
+
+    if (body->region != left && Good_obj(body->object) && !Going(body->object))
+    {
+        run_object_event(body->object, NOTHING, "SPACE`REGION", "%d\n%d", body->region, left);
+    }
+}
+
+/** @brief Tell a ship that something appears on its screens, or disappears */
+static void tell_contact(const SPACE_BODY *ship, const SPACE_CONTACT *contact, const char *what)
+{
+    if (Good_obj(ship->object) && !Going(ship->object))
+    {
+        run_object_event(ship->object, NOTHING, "SPACE`CONTACT", "%d\n%s\n%.3g", contact->number, what, contact->strength);
+    }
+}
+
 /** @brief A ship is at its station or its gate: ask the lock of this one, then dock or jump */
 static void arrive(SPACE_BODY *ship)
 {
@@ -1867,6 +2102,7 @@ static void pass_time(int64_t elapsed)
         }
 
         flight->happened |= mod_space_cross(body);
+        enter_region(body, system);
 
         if (flight->happened)
         {
@@ -1878,6 +2114,7 @@ static void pass_time(int64_t elapsed)
 
     XFREE(flights);
     mod_space_follow();
+    mod_space_detect(tell_contact);
 
     for (SPACE_BODY *body = mod_space_bodies, *next = NULL; body; body = next)
     {
@@ -1967,9 +2204,12 @@ static CMDENT mod_space_cmdtable[] = {
     {(char *)NULL, NULL, 0, 0, 0, NULL, NULL, NULL, {NULL}}};
 
 static FUN mod_space_functable[] = {
+    {"SPCONTACT", fun_spcontact, 3, 0, CA_NO_SLAVE | CA_NO_GUEST, NULL},
+    {"SPCONTACTS", fun_spcontacts, 1, 0, CA_NO_SLAVE | CA_NO_GUEST, NULL},
     {"SPGET", fun_spget, 2, 0, CA_PUBLIC, NULL},
     {"SPLIST", fun_splist, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"SPORDER", fun_sporder, 0, FN_VARARGS | FN_DBFX, CA_NO_SLAVE | CA_NO_GUEST, NULL},
+    {"SPLINE", fun_spline, 0, FN_VARARGS, CA_NO_SLAVE | CA_NO_GUEST, NULL},
     {"SPPLAN", fun_spplan, 0, FN_VARARGS, CA_NO_SLAVE | CA_NO_GUEST, NULL},
     {"SPSET", fun_spset, 3, FN_DBFX, CA_NO_SLAVE | CA_NO_GUEST, NULL},
     {"SPSYSTEM", fun_spsystem, 2, 0, CA_PUBLIC, NULL},

@@ -109,6 +109,16 @@ enum
 
 struct space_body;
 
+/** @brief What a ship detects. Its number is only valid for this ship */
+typedef struct
+{
+    int number;
+    struct space_body *body;
+    double strength; /**< 1: just enough to detect it */
+    int level;       /**< Power of ten of the strength that was told */
+    int lost;        /**< Seconds since it was lost, or 0 */
+} SPACE_CONTACT;
+
 /** @brief A star system, or the space between them */
 typedef struct space_system
 {
@@ -166,6 +176,22 @@ typedef struct space_body
     SPACE_ORDER arrived; /**< The autopilot is there: dock or jump at the end of the second */
     int arrived_at;    /**< Number of the station or of the gate */
 
+    /* Detection */
+    double sensors;   /**< Where they detect a signature of 1, in metres. 0: blind */
+    double signature; /**< How well it is seen */
+    double glow;      /**< Added when its engines work */
+    char label[SPACE_NAME_SIZE]; /**< What it tells to those who detect it: true or not */
+    SPACE_CONTACT *contacts;
+    int contact_count, last_contact;
+    int goal_contact; /**< The autopilot follows this contact, or 0 */
+    int slot;         /**< Place in the list of the sensors, only while they work */
+    int region;       /**< Number of the nebula or belt where it is, or 0 */
+
+    /* Only for a nebula or a belt */
+    double hide;          /**< Part of the signatures that it hides, from 0 to 1 */
+    double dust;          /**< Brakes the ships, in kg/m^3 */
+    double inner, height; /**< For a belt: its hole, and how thick it is */
+
     /* Motion: true at the moment `epoch`, from the primary. What coasts does not change it: a formula gives the rest.
      * With a holder, the place and the orientation are in its own directions, and turn with it */
     struct space_body *primary; /**< The only body that attracts it, or NULL: a straight line */
@@ -198,7 +224,7 @@ typedef struct space_body
     double nearest, farthest, fastest;    /**< Limits of its own orbit */
     struct space_body *children, *sibling; /**< Bodies with gravity around it */
 
-    struct space_body *next;
+    struct space_body *next, *next_place;
 } SPACE_BODY;
 
 /** @brief What an orbit is, without where the ship is on it */
@@ -260,6 +286,7 @@ enum
 extern SPACE_CONFIG mod_space_config;
 extern SPACE_SYSTEM *mod_space_systems;
 extern SPACE_BODY *mod_space_bodies;
+extern SPACE_BODY *mod_space_places; /**< The planets, the nebulae... : what is not a ship, by `next_place` */
 
 /* space_motion.c: no access to the game */
 extern VECTOR mod_space_add(VECTOR a, VECTOR b);
@@ -302,6 +329,18 @@ extern bool mod_space_dock(SPACE_BODY *ship, SPACE_BODY *holder);
 extern void mod_space_undock(SPACE_BODY *ship);
 extern void mod_space_jump(SPACE_BODY *ship, const SPACE_BODY *gate, const SPACE_BODY *out);
 extern void mod_space_find_shocks(SPACE_FLIGHT *flights, int count);
+
+/** @brief Something changed: "new", "stronger", "lost" or "back" */
+typedef void (*SPACE_TELL_CONTACT)(const SPACE_BODY *ship, const SPACE_CONTACT *contact, const char *what);
+
+/* space_sensor.c: no access to the game */
+extern SPACE_BODY *mod_space_region(const SPACE_BODY *body);
+extern void mod_space_dust(SPACE_BODY *ship, const SPACE_BODY *region, double time);
+extern SPACE_CONTACT *mod_space_find_contact(const SPACE_BODY *ship, int number);
+extern SPACE_CONTACT *mod_space_add_contact(SPACE_BODY *ship, SPACE_BODY *body, int number);
+extern void mod_space_forget(const SPACE_BODY *body);
+extern const SPACE_BODY *mod_space_line(const SPACE_BODY *ship, VECTOR way, double range, double width, const SPACE_CONTACT **contact, double *distance);
+extern void mod_space_detect(SPACE_TELL_CONTACT told);
 
 /* space_pilot.c: no access to the game */
 extern int64_t mod_space_pilot_limit(const SPACE_BODY *ship);
