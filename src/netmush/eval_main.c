@@ -606,6 +606,14 @@ XSAFENOPERM(buff, bufc);
 }
 else
 {
+if (fp->flags & FN_PLAIN)
+{
+for (i = 0; i < nfargs; i++)
+{
+remove_color_codes(fargs[i]);
+}
+}
+
 fargs[-1] = (char *)fp;
 fp->fun(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs);
 }

@@ -36,7 +36,7 @@
 void do_switch(dbref player, dbref cause, int key, char *expr, char *args[], int nargs, char *cargs[], int ncargs)
 {
 	int a, any, now;
-	char *buff, *tbuf, *bp, *str;
+	char *buff, *tbuf, *bp, *str, *plain;
 
 	if (!expr || (nargs <= 0))
 	{
@@ -86,6 +86,7 @@ void do_switch(dbref player, dbref cause, int key, char *expr, char *args[], int
 	}
 
 	buff = bp = XMALLOC(LBUF_SIZE, "bp");
+	plain = ansi_strip_ansi(expr); /* The text decides, not its colors */
 
 	for (a = 0; (a < (nargs - 1)) && args[a] && args[a + 1]; a += 2)
 	{
@@ -93,7 +94,9 @@ void do_switch(dbref player, dbref cause, int key, char *expr, char *args[], int
 		str = args[a];
 		eval_expression_string(buff, &bp, player, cause, cause, EV_FCHECK | EV_EVAL | EV_TOP, &str, cargs, ncargs);
 
-		if (wild_match(buff, expr))
+		remove_color_codes(buff);
+
+		if (wild_match(buff, plain))
 		{
 			tbuf = replace_string(SWITCH_VAR, expr, args[a + 1]);
 
@@ -110,6 +113,7 @@ void do_switch(dbref player, dbref cause, int key, char *expr, char *args[], int
 
 			if (key == SWITCH_ONE)
 			{
+				XFREE(plain);
 				XFREE(buff);
 				return;
 			}
@@ -118,6 +122,7 @@ void do_switch(dbref player, dbref cause, int key, char *expr, char *args[], int
 		}
 	}
 
+	XFREE(plain);
 	XFREE(buff);
 
 	if ((a < nargs) && !any && args[a])

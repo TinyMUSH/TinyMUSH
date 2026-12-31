@@ -57,7 +57,11 @@ static inline void copy_delim(Delim *dest, const Delim *src)
  */
 static int a_comp(const void *s1, const void *s2)
 {
-	return utf8_order(*(char **)s1, *(char **)s2, false);
+	const char *text1 = *(char **)s1, *text2 = *(char **)s2;
+	const int order = utf8_order(text1, text2, false);
+
+	/* The same text can have two colors: the first of the list stays first */
+	return order ? order : (text1 > text2) - (text1 < text2);
 }
 
 /**
@@ -378,6 +382,7 @@ void handle_sort(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	int nitems, sort_type, oper, i;
 	char *list, **ptrs;
 	int *poslist;
+	COLORED_TEXT colored;
 	Delim isep, osep;
 
 	/**
@@ -414,38 +419,10 @@ void handle_sort(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	 */
 	list = XTEXT(LBUF_SIZE, "list");
 	XSTRCPY(list, fargs[0]);
-	nitems = list2arr(&ptrs, LBUF_SIZE / 2, list, &isep);
-
-	if (strchr(fargs[0], C_ANSI_ESC))
-	{
-		/* The text decides, not the codes of its colors */
-		char **keys = XCALLOC(nitems + 1, sizeof(char *), "keys"), **copy = XCALLOC(nitems + 1, sizeof(char *), "copy");
-
-		for (i = 0; i < nitems; i++)
-		{
-			copy[i] = keys[i] = ansi_strip_ansi(ptrs[i]);
-		}
-
-		sort_type = get_list_type(fargs, nfargs, 2, keys, nitems);
-
-		/* do_asort() can also change the order of what it gets */
-		poslist = do_asort(copy, nitems, sort_type, SORT_POS);
-		XMEMCPY(copy, ptrs, nitems * sizeof(char *));
-
-		for (i = 0; i < nitems; i++)
-		{
-			ptrs[i] = copy[poslist ? poslist[i] - 1 : i];
-			XFREE(keys[i]);
-		}
-
-		XFREE(copy);
-		XFREE(keys);
-	}
-	else
-	{
-		sort_type = get_list_type(fargs, nfargs, 2, ptrs, nitems);
-		poslist = do_asort(ptrs, nitems, sort_type, oper);
-	}
+	read_colored_text(&colored, list); /* The text decides, not the codes of its colors */
+	nitems = list2arr(&ptrs, LBUF_SIZE / 2, colored.text, &isep);
+	sort_type = get_list_type(fargs, nfargs, 2, ptrs, nitems);
+	poslist = do_asort(ptrs, nitems, sort_type, oper);
 
 	if (oper == SORT_POS)
 	{
@@ -461,7 +438,7 @@ void handle_sort(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	}
 	else
 	{
-		arr2list(ptrs, nitems, buff, bufc, &osep);
+		print_colored_list(&colored, ptrs, nitems, buff, bufc, &osep);
 	}
 
 	if (poslist)
@@ -469,6 +446,7 @@ void handle_sort(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		XFREE(poslist);
 	}
 
+	free_colored_text(&colored);
 	XFREE(list);
 	XFREE(ptrs);
 }
@@ -902,6 +880,7 @@ static char *unique_key(char *item, char type)
 void fun_unique(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *list = NULL, **items = NULL;
+	COLORED_TEXT colored;
 	Delim isep, osep;
 	int count = 0, left = 0;
 
@@ -926,7 +905,8 @@ void fun_unique(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 
 	list = XTEXT(LBUF_SIZE, "list");
 	XSTRCPY(list, fargs[0]);
-	count = list2arr(&items, LBUF_SIZE / 2, list, &isep);
+	read_colored_text(&colored, list);
+	count = list2arr(&items, LBUF_SIZE / 2, colored.text, &isep);
 
 	UNIQUE_ITEM *sorted = XCALLOC(count + 1, sizeof(UNIQUE_ITEM), "sorted");
 
@@ -961,7 +941,8 @@ void fun_unique(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		}
 	}
 
-	arr2list(items, left, buff, bufc, &osep);
+	print_colored_list(&colored, items, left, buff, bufc, &osep);
+	free_colored_text(&colored);
 	XFREE(sorted);
 	XFREE(items);
 	XFREE(list);

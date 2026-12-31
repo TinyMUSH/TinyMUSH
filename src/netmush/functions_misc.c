@@ -34,7 +34,7 @@ static void handle_switch_wild(char *buff, char **bufc, dbref player, dbref call
 {
 	int i = 0;
 	bool got_one = false;
-	char *mbuff = NULL, *tbuff = NULL, *bp = NULL, *str = NULL, *save_token = NULL;
+	char *mbuff = NULL, *tbuff = NULL, *bp = NULL, *str = NULL, *save_token = NULL, *plain = NULL;
 
 	if (nfargs < 2)
 	{
@@ -45,6 +45,8 @@ static void handle_switch_wild(char *buff, char **bufc, dbref player, dbref call
 	str = fargs[0];
 	eval_expression_string(mbuff, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
 
+	/* The text decides, not its colors. #$ keeps them */
+	plain = ansi_strip_ansi(mbuff);
 	mushstate.in_switch++;
 	save_token = mushstate.switch_token;
 
@@ -54,7 +56,9 @@ static void handle_switch_wild(char *buff, char **bufc, dbref player, dbref call
 		str = fargs[i];
 		eval_expression_string(tbuff, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
 
-		if (exact ? !strcmp(tbuff, mbuff) : quick_wild(tbuff, mbuff))
+		remove_color_codes(tbuff);
+
+		if (exact ? !strcmp(tbuff, plain) : quick_wild(tbuff, plain))
 		{
 			got_one = true;
 			XFREE(tbuff);
@@ -67,6 +71,7 @@ static void handle_switch_wild(char *buff, char **bufc, dbref player, dbref call
 				mushstate.in_switch--;
 				mushstate.switch_token = save_token;
 				XFREE(mbuff);
+				XFREE(plain);
 				return;
 			}
 			continue;
@@ -83,6 +88,7 @@ static void handle_switch_wild(char *buff, char **bufc, dbref player, dbref call
 	}
 
 	XFREE(mbuff);
+	XFREE(plain);
 	mushstate.in_switch--;
 	mushstate.switch_token = save_token;
 }
@@ -102,11 +108,15 @@ static void handle_switch_exact(char *buff, char **bufc, dbref player, dbref cal
 	str = fargs[0];
 	eval_expression_string(mbuff, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
 
+	remove_color_codes(mbuff);
+
 	for (i = 1; (i < nfargs - 1) && fargs[i] && fargs[i + 1]; i += 2)
 	{
 		tbuff = bp = XTEXT(LBUF_SIZE, "bp");
 		str = fargs[i];
 		eval_expression_string(tbuff, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, cargs, ncargs);
+
+		remove_color_codes(tbuff);
 
 		if (!strcmp(tbuff, mbuff))
 		{
@@ -269,7 +279,9 @@ void handle_ifelse(char *buff, char **bufc, dbref player, dbref caller, dbref ca
 	}
 	else
 	{
-		n = !((strtoll(mbuff, (char **)NULL, 10) == 0) && is_number(mbuff));
+		tbuf = ansi_strip_ansi(mbuff);
+		n = !((strtoll(tbuf, (char **)NULL, 10) == 0) && is_number(tbuf));
+		XFREE(tbuf);
 	}
 
 	if (flag & IFELSE_FALSE)

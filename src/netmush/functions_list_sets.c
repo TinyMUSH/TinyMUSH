@@ -90,6 +90,7 @@ static int compare_items(const char *s1, const char *s2, int sort_type, long *ip
 /** @brief setunion(), setdiff(), setinter() and their variants */
 void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
+	COLORED_TEXT colored1, colored2;
 	Delim isep, osep;
 	int oper, type_arg;
 	char *list1, *list2, *bb_p;
@@ -142,10 +143,12 @@ void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
 	list1 = XMALLOC(LBUF_SIZE, "list1");
 	XSTRCPY(list1, fargs[0]);
-	n1 = list2arr(&ptrs1, LBUF_SIZE, list1, &isep);
+	read_colored_text(&colored1, list1);
+	n1 = list2arr(&ptrs1, LBUF_SIZE, colored1.text, &isep);
 	list2 = XMALLOC(LBUF_SIZE, "list2");
 	XSTRCPY(list2, fargs[1]);
-	n2 = list2arr(&ptrs2, LBUF_SIZE, list2, &isep);
+	read_colored_text(&colored2, list2);
+	n2 = list2arr(&ptrs2, LBUF_SIZE, colored2.text, &isep);
 
 	if (type_arg)
 	{
@@ -235,7 +238,7 @@ void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		 */
 		if ((n1 == 1) && (n2 == 1) && (!strcmp(ptrs1[0], ptrs2[0])))
 		{
-			XSAFELBSTR(ptrs1[0], buff, bufc);
+			print_colored_part(&colored1, ptrs1[0], strlen(ptrs1[0]), buff, bufc);
 			break;
 		}
 
@@ -273,15 +276,16 @@ void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 					print_separator(&osep, buff, bufc);
 				}
 
-				if (compare_items(ptrs1[i1], ptrs2[i2], sort_type, &ip1[i1], &ip2[i2], &fp1[i1], &fp2[i2]) < 0)
+				/* The same text can have other colors in the second list: the first one counts */
+				if (compare_items(ptrs1[i1], ptrs2[i2], sort_type, &ip1[i1], &ip2[i2], &fp1[i1], &fp2[i2]) < 0 || !strcmp(ptrs1[i1], ptrs2[i2]))
 				{
-					XSAFELBSTR(ptrs1[i1], buff, bufc);
+					print_colored_part(&colored1, ptrs1[i1], strlen(ptrs1[i1]), buff, bufc);
 					XSTRCPY(oldstr, ptrs1[i1]);
 					i1++;
 				}
 				else
 				{
-					XSAFELBSTR(ptrs2[i2], buff, bufc);
+					print_colored_part(&colored2, ptrs2[i2], strlen(ptrs2[i2]), buff, bufc);
 					XSTRCPY(oldstr, ptrs2[i2]);
 					i2++;
 				}
@@ -304,7 +308,7 @@ void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 				}
 
 				XSTRCPY(oldstr, ptrs1[i1]);
-				XSAFELBSTR(ptrs1[i1], buff, bufc);
+				print_colored_part(&colored1, ptrs1[i1], strlen(ptrs1[i1]), buff, bufc);
 				**bufc = '\0';
 			}
 		}
@@ -319,7 +323,7 @@ void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 				}
 
 				XSTRCPY(oldstr, ptrs2[i2]);
-				XSAFELBSTR(ptrs2[i2], buff, bufc);
+				print_colored_part(&colored2, ptrs2[i2], strlen(ptrs2[i2]), buff, bufc);
 				**bufc = '\0';
 			}
 		}
@@ -343,7 +347,7 @@ void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 				}
 
 				XSTRCPY(oldstr, ptrs1[i1]);
-				XSAFELBSTR(ptrs1[i1], buff, bufc);
+				print_colored_part(&colored1, ptrs1[i1], strlen(ptrs1[i1]), buff, bufc);
 				i1++;
 				i2++;
 
@@ -403,7 +407,7 @@ void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 					print_separator(&osep, buff, bufc);
 				}
 
-				XSAFELBSTR(ptrs1[i1], buff, bufc);
+				print_colored_part(&colored1, ptrs1[i1], strlen(ptrs1[i1]), buff, bufc);
 				XSTRCPY(oldstr, ptrs1[i1]);
 				i1++;
 
@@ -439,7 +443,7 @@ void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 				print_separator(&osep, buff, bufc);
 			}
 
-			XSAFELBSTR(ptrs1[i1], buff, bufc);
+			print_colored_part(&colored1, ptrs1[i1], strlen(ptrs1[i1]), buff, bufc);
 			XSTRCPY(oldstr, ptrs1[i1]);
 			i1++;
 
@@ -480,7 +484,7 @@ void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 					print_separator(&osep, buff, bufc);
 				}
 
-				XSAFELBSTR(oldstr, buff, bufc);
+				print_colored_part((val > 0) ? &colored2 : &colored1, (val > 0) ? ptrs2[i2] : ptrs1[i1], strlen(oldstr), buff, bufc);
 			}
 
 			/* Two numbers can be equal with another text: 1 and 01 */
@@ -510,6 +514,8 @@ void handle_sets(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		XFREE(fp2);
 	}
 
+	free_colored_text(&colored1);
+	free_colored_text(&colored2);
 	XFREE(ptrs1);
 	XFREE(ptrs2);
 	XFREE(list1);

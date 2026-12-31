@@ -397,6 +397,76 @@ int list2arr(char ***arr, int maxtok, char *list, const Delim *sep)
 }
 
 /**
+ * @brief wild() on the text without its colors. What the wildcards found keeps its colors, when this is possible
+ *
+ * @param pattern Pattern
+ * @param text    Text
+ * @param found   What each wildcard found, to free with XFREE()
+ * @param count   Size of found
+ * @return true if the text fits the pattern
+ */
+bool wild_colored(char *pattern, char *text, char *found[], int count)
+{
+	char *plain = NULL, *codes[NUM_ENV_VARS] = {NULL};
+	bool fits = false;
+
+	remove_color_codes(pattern);
+
+	if (!strchr(text, C_ANSI_ESC) || count > NUM_ENV_VARS)
+	{
+		return wild(pattern, text, found, count);
+	}
+
+	plain = ansi_strip_ansi(text);
+	fits = wild(pattern, plain, found, count);
+
+	/* The same search in the text with its codes: a part is only good if it is the same without them */
+	if (fits && wild(pattern, text, codes, count))
+	{
+		for (int i = 0; i < count; i++)
+		{
+			char *other = codes[i] ? ansi_strip_ansi(codes[i]) : NULL;
+
+			if (other && found[i] && !strcmp(other, found[i]))
+			{
+				XFREE(found[i]);
+				found[i] = codes[i];
+				codes[i] = NULL;
+			}
+
+			XFREE(other);
+			XFREE(codes[i]);
+		}
+	}
+
+	XFREE(plain);
+	return fits;
+}
+
+/**
+ * @brief Write the elements of a list with their own colors
+ *
+ * @param colored Text that list2arr() cut
+ * @param arr     Its elements, in any order
+ * @param alen    Number of elements
+ * @param list    Output buffer
+ * @param bufc    Output buffer tracker
+ * @param sep     Delimiter
+ */
+void print_colored_list(const COLORED_TEXT *colored, char **arr, int alen, char *list, char **bufc, const Delim *sep)
+{
+	for (int i = 0; i < alen; i++)
+	{
+		if (i > 0)
+		{
+			print_separator(sep, list, bufc);
+		}
+
+		print_colored_part(colored, arr[i], strlen(arr[i]), list, bufc);
+	}
+}
+
+/**
  * @brief Print separator for arr2list
  *
  * @param sep Separator
@@ -637,6 +707,8 @@ int delim_check(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 bool xlate(char *arg)
 {
 	char *temp2;
+
+	remove_color_codes(arg);
 
 	if (arg[0] == '#')
 	{

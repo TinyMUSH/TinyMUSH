@@ -834,6 +834,7 @@
 #define FN_OUTFX 0x01000000   /*!< Output-affecting side effects */
 #define FN_STACKFX 0x00800000 /*!< All stack functions */
 #define FN_VARFX 0x00400000   /*!< All xvars functions */
+#define FN_PLAIN 0x00200000   /*!< Remove the codes of the colors from the args */
 /**
  * Lower flag values are used for function-specific switches
  *

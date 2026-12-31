@@ -613,7 +613,7 @@ void fun_wildmatch(char *buff, char **bufc, dbref player, dbref caller, dbref ca
     int i, nqregs;
     char *t_args[NUM_ENV_VARS], **qregs; /* %0-%9 is limiting */
 
-    if (!wild(fargs[1], fargs[0], t_args, NUM_ENV_VARS))
+    if (!wild_colored(fargs[1], fargs[0], t_args, NUM_ENV_VARS))
     {
         XSAFELBCHR('0', buff, bufc);
         return;

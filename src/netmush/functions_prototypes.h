@@ -51,6 +51,8 @@ extern int list2arr(char ***arr, int maxtok, char *list, const Delim *sep);
 extern void print_separator(const Delim *sep, char *list, char **bufc);
 extern void fill_columns(char *buff, char **bufc, const char *fillchars, int limit, int count);
 extern void arr2list(char **arr, int alen, char *list, char **bufc, const Delim *sep);
+extern void print_colored_list(const COLORED_TEXT *colored, char **arr, int alen, char *list, char **bufc, const Delim *sep);
+extern bool wild_colored(char *pattern, char *text, char *found[], int count);
 extern int list2ansi(ColorState *arr, ColorState *prior_state, int maxlen, char *list, const Delim *sep);
 extern dbref match_thing(dbref player, char *name);
 extern bool check_command(dbref player, char *name, char *buff, char **bufc, char *cargs[], int ncargs);
@@ -387,6 +389,13 @@ extern void fun_lalign(char *buff, char **bufc, dbref player, dbref caller, dbre
 /* functions_string_ansi.c */
 extern bool colorstate_equal(const ColorState *a, const ColorState *b);
 extern void append_color_transition(const ColorState *from, const ColorState *to, ColorType type, char *buff, char **bufc);
+extern void remove_color_codes(char *text);
+extern void read_colored_text(COLORED_TEXT *colored, char *text);
+extern void free_colored_text(COLORED_TEXT *colored);
+extern void print_colored_part(const COLORED_TEXT *colored, const char *part, size_t length, char *buff, char **bufc);
+extern void continue_colored_text(COLORED_TEXT *colored, const char *part, size_t length, char *buff, char **bufc);
+extern void change_text_color(COLORED_TEXT *colored, const char *place, char *buff, char **bufc);
+extern void follow_text_color(COLORED_TEXT *colored, const char *written);
 extern void emit_colored_range(const char *text, const ColorState *states, int start, int end, ColorState initial_state, ColorState final_state, ColorType type, char *buff, char **bufc);
 extern void consume_ansi_sequence_state(char **cursor, ColorState *state);
 extern void fun_ansi(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs);

@@ -159,6 +159,7 @@ void fun_trim(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 {
 	char *p = NULL, *q = NULL, *endchar = NULL, *ep = NULL;
 	int trim = 0;
+	COLORED_TEXT colored;
 	Delim isep;
 
 	if (nfargs == 0)
@@ -198,7 +199,8 @@ void fun_trim(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 		trim = TRIM_L | TRIM_R;
 	}
 
-	p = fargs[0];
+	read_colored_text(&colored, fargs[0]);
+	p = colored.text;
 
 	/**
 	 * Single-character delimiters are easy.
@@ -220,12 +222,7 @@ void fun_trim(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 
 			while (*q != '\0')
 			{
-				if (*q == C_ANSI_ESC)
-				{
-					skip_esccode(&q);
-					endchar = q;
-				}
-				else if (*q++ != isep.str[0])
+				if (*q++ != isep.str[0])
 				{
 					endchar = q;
 				}
@@ -234,7 +231,8 @@ void fun_trim(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 			*endchar = '\0';
 		}
 
-		XSAFELBSTR(p, buff, bufc);
+		print_colored_part(&colored, p, strlen(p), buff, bufc);
+		free_colored_text(&colored);
 		return;
 	}
 
@@ -242,7 +240,7 @@ void fun_trim(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 	 * Multi-character delimiters take more work.
 	 *
 	 */
-	ep = p + strlen(fargs[0]) - 1; /*!< last char in string */
+	ep = p + strlen(p) - 1; /*!< last char in string */
 
 	if (trim & TRIM_L)
 	{
@@ -253,6 +251,7 @@ void fun_trim(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 
 		if (p > ep)
 		{
+			free_colored_text(&colored);
 			return;
 		}
 	}
@@ -263,12 +262,7 @@ void fun_trim(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 
 		while (q <= ep)
 		{
-			if (*q == C_ANSI_ESC)
-			{
-				skip_esccode(&q);
-				endchar = q;
-			}
-			else if (!strncmp(q, isep.str, isep.len))
+			if (!strncmp(q, isep.str, isep.len))
 			{
 				q = q + isep.len;
 			}
@@ -282,7 +276,8 @@ void fun_trim(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 		*endchar = '\0';
 	}
 
-	XSAFELBSTR(p, buff, bufc);
+	print_colored_part(&colored, p, strlen(p), buff, bufc);
+	free_colored_text(&colored);
 }
 
 /*
@@ -881,7 +876,7 @@ void fun_art(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 /** @brief alphamax(\<text>[,...]): the last text in alphabetical order */
 void fun_alphamax(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	char *amax;
+	char *amax, *plain;
 	int i = 1;
 
 	if (!fargs[0])
@@ -892,21 +887,35 @@ void fun_alphamax(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	else
 	{
 		amax = fargs[0];
+		plain = ansi_strip_ansi(amax);
 	}
 
 	while ((i < nfargs) && fargs[i])
 	{
-		amax = (utf8_order(amax, fargs[i], false) > 0) ? amax : fargs[i];
+		char *other = ansi_strip_ansi(fargs[i]);
+
+		if (utf8_order(plain, other, false) > 0)
+		{
+			XFREE(other);
+		}
+		else
+		{
+			XFREE(plain);
+			plain = other;
+			amax = fargs[i];
+		}
+
 		i++;
 	}
 
 	XSAFELBSTR(amax, buff, bufc);
+	XFREE(plain);
 }
 
 /** @brief alphamin(\<text>[,...]): the first text in alphabetical order */
 void fun_alphamin(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	char *amin;
+	char *amin, *plain;
 	int i = 1;
 
 	if (!fargs[0])
@@ -917,15 +926,29 @@ void fun_alphamin(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	else
 	{
 		amin = fargs[0];
+		plain = ansi_strip_ansi(amin);
 	}
 
 	while ((i < nfargs) && fargs[i])
 	{
-		amin = (utf8_order(amin, fargs[i], false) < 0) ? amin : fargs[i];
+		char *other = ansi_strip_ansi(fargs[i]);
+
+		if (utf8_order(plain, other, false) < 0)
+		{
+			XFREE(other);
+		}
+		else
+		{
+			XFREE(plain);
+			plain = other;
+			amin = fargs[i];
+		}
+
 		i++;
 	}
 
 	XSAFELBSTR(amin, buff, bufc);
+	XFREE(plain);
 }
 
 /** @brief valid(\<type>,\<text>): can this text be the name of an object, an attribute, a player...? */

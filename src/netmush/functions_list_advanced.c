@@ -75,6 +75,7 @@ static inline void copy_delim(Delim *dest, const Delim *src)
 void fun_grab(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *r, *s;
+	COLORED_TEXT colored;
 	Delim isep;
 
 	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, 3, 3, DELIM_STRING, &isep))
@@ -86,7 +87,9 @@ void fun_grab(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 	 * Walk the wordstring, until we find the word we want.
 	 *
 	 */
-	s = trim_space_sep(fargs[0], &isep);
+	remove_color_codes(fargs[1]);
+	read_colored_text(&colored, fargs[0]);
+	s = trim_space_sep(colored.text, &isep);
 
 	do
 	{
@@ -94,10 +97,12 @@ void fun_grab(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 
 		if (quick_wild(fargs[1], r))
 		{
-			XSAFELBSTR(r, buff, bufc);
-			return;
+			print_colored_part(&colored, r, strlen(r), buff, bufc);
+			break;
 		}
 	} while (s);
+
+	free_colored_text(&colored);
 }
 
 /**
@@ -117,6 +122,7 @@ void fun_grab(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 void fun_graball(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	char *r, *s, *bb_p;
+	COLORED_TEXT colored;
 	Delim isep, osep;
 
 	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, 4, 3, DELIM_STRING, &isep))
@@ -136,7 +142,9 @@ void fun_graball(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		}
 	}
 
-	s = trim_space_sep(fargs[0], &isep);
+	remove_color_codes(fargs[1]);
+	read_colored_text(&colored, fargs[0]);
+	s = trim_space_sep(colored.text, &isep);
 	bb_p = *bufc;
 
 	do
@@ -150,9 +158,11 @@ void fun_graball(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 				print_separator(&osep, buff, bufc);
 			}
 
-			XSAFELBSTR(r, buff, bufc);
+			print_colored_part(&colored, r, strlen(r), buff, bufc);
 		}
 	} while (s);
+
+	free_colored_text(&colored);
 }
 
 /**
@@ -242,6 +252,7 @@ void fun_shuffle(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 void fun_ledit(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	Delim isep, osep;
+	COLORED_TEXT colored, new_words;
 	char *old_list, *new_list;
 	int nptrs_old, nptrs_new;
 	char **ptrs_old, **ptrs_new;
@@ -270,15 +281,18 @@ void fun_ledit(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	new_list = XMALLOC(LBUF_SIZE, "new_list");
 	XSTRCPY(old_list, fargs[1]);
 	XSTRCPY(new_list, fargs[2]);
+	remove_color_codes(old_list);
+	read_colored_text(&colored, fargs[0]);
+	read_colored_text(&new_words, new_list);
 	nptrs_old = list2arr(&ptrs_old, LBUF_SIZE / 2, old_list, &isep);
-	nptrs_new = list2arr(&ptrs_new, LBUF_SIZE / 2, new_list, &isep);
+	nptrs_new = list2arr(&ptrs_new, LBUF_SIZE / 2, new_words.text, &isep);
 
 	/**
 	 * Iterate through the words.
 	 *
 	 */
 	bb_p = *bufc;
-	s = trim_space_sep(fargs[0], &isep);
+	s = trim_space_sep(colored.text, &isep);
 
 	do
 	{
@@ -303,7 +317,7 @@ void fun_ledit(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 					 * want to just nullify.
 					 *
 					 */
-					XSAFELBSTR(ptrs_new[i], buff, bufc);
+					print_colored_part(&new_words, ptrs_new[i], strlen(ptrs_new[i]), buff, bufc);
 				}
 
 				break;
@@ -312,10 +326,12 @@ void fun_ledit(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 
 		if (!got_it)
 		{
-			XSAFELBSTR(r, buff, bufc);
+			print_colored_part(&colored, r, strlen(r), buff, bufc);
 		}
 	} while (s);
 
+	free_colored_text(&colored);
+	free_colored_text(&new_words);
 	XFREE(old_list);
 	XFREE(new_list);
 	XFREE(ptrs_old);
