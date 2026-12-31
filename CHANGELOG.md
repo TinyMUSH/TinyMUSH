@@ -43,6 +43,12 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1576
+
+- The calculations no longer see the colors of the numbers: `add(ansi(r,10),1)` gave 1, and `ladd()` forgot the first number of a colored list. This is for all the functions of numbers, bits, vectors and logic, `lnum()` and `spellnum()`.
+- **Fixes a defect of v4.0.0.1572:** `whentrue()`, `whenfalse()` and those like them cut the end of the text when it had colors, and `firstof()` and `allof()` lost the colors.
+- The [MUSH manual](src/docs/mushman.txt) of Lydia Leong (`man`) now describes the servers of today: TinyMUSH 4.0, TinyMUX 2.14 and PennMUSH 1.8.8, in place of TinyMUSH 2.0, 2.2 and PennMUSH 1.50. What it says of them was checked on the servers or in their help. The update is ours, with the permission of the author, whose credits, notice and opinions stay as they were: see `man edition`.
+
 ### v4.0.0.1572
 
 - **The functions that compare texts no longer see their colors.** `switch(ansi(r,foo),foo,yes)` gave nothing, as in TinyMUSH 3: the codes of the colors were a part of the text.

@@ -10602,7 +10602,8 @@ performed and the walk down the list stops.
  
   A function that compares, searches or sorts texts does not see their colors:
   a red 'foo' is the same as 'foo' for comp(), strmatch(), match(), member(),
-  switch(), regmatch(), eq() and those like them, and for @switch.
+  switch(), regmatch(), eq() and those like them, and for @switch. The
+  calculations do not see them either: add([ansi(r,10)],1) is 11.
  
   What a function takes in a text keeps its color, even if this color covers
   several words:

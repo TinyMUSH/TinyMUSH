@@ -12575,6 +12575,21 @@ def test_color_functions(new_server, checks):
                            ("grab(foo bar,b*)", "bar"), ("setunion(b  a,c b)", "a b c"), ("lunion(1 2,01 3,n)", "01 1 2 3"), ("regeditall(foo,o,$0$0)", "foooo")):
         checks.check(call, shown(f"[{call}]") == expected, shown(f"[{call}]"))
 
+    # To know if a text is true does not change it
+    for call, expected in ((f"firstof(,{red})", "^rfoo^."), (f"allof({red},{green},|)", "^rfoo^.|^gfoo^."), ("whentrue(a b 0 c,[ansi(g,##)],,-)", "^ga^.-^gb^.-^g0^."),
+                           ("whentrue(1 2 0 3,[ansi(r,##)],,-)", "^r1^.-^r2^.-^r0^."), ("whenfalse(0 0 1,[ansi(r,##)],,-)", "^r0^.-^r0^.-^r1^."), ("filterbool(me/SAME,[ansi(r,1)] [ansi(r,0)] [ansi(g,2)])", "^r1^. ^g2^.")):
+        checks.check(call, shown(f"[{call}]") == expected, shown(f"[{call}]"))
+
+    # The calculations do not see the colors either
+    ten, list_of = "[ansi(r,10)]", "[ansi(r,1 2)] [ansi(g,3)]"
+    for call, expected in ((f"add({ten},1)", 11), (f"sub({ten},[ansi(g,3)])", 7), (f"mul({ten},{ten})", 100), (f"div({ten},3)", 3), (f"fdiv({ten},4)", 2.5), (f"mod({ten},4)", 2), (f"ladd({list_of})", 6), (f"lmax({list_of})", 3), (f"lmin({list_of})", 1),
+                           (f"max({ten},9)", 10), (f"min({ten},11)", 10), (f"abs([ansi(r,-4)])", 4), ("round([ansi(r,1.26)],[ansi(g,1)])", 1.3), ("trunc([ansi(r,1.9)])", 1), ("sqrt([ansi(r,9)])", 3), ("power([ansi(r,2)],3)", 8), ("bound([ansi(r,20)],1,10)", 10),
+                           ("baseconv([ansi(r,ff)],16,10)", 255), ("shl([ansi(r,1)],3)", 8), ("bor([ansi(r,1)],[ansi(g,2)])", 3), ("lnum([ansi(r,3)])", "0 1 2"), ("lnum([ansi(r,2)],[ansi(r,4)],-)", "2-3-4"), ("vadd([ansi(r,1 2)],[ansi(g,3 4)])", "4 6"), ("vmag([ansi(r,3 4)])", 5),
+                           ("dist2d([ansi(r,0)],0,3,4)", 5), ("inc([ansi(r,1)])", 2), ("dec([ansi(r,1)])", 0), ("sign([ansi(r,-3)])", -1), ("roman([ansi(r,4)])", "IV"), ("spellnum([ansi(r,4)])", "four"),
+                           ("and([ansi(r,1)],[ansi(g,2)])", 1), ("or([ansi(r,0)],[ansi(g,0)])", 0), ("xor([ansi(r,1)],0)", 1), ("cand([ansi(r,1)],1)", 1), ("cor([ansi(r,1)],0)", 1), ("land([ansi(r,1 1)])", 1), ("lor([ansi(r,0 1)])", 1), ("ltrue([ansi(r,1 0)])", "1 0"), ("andbool([ansi(r,0)],1)", 0), ("candbool([ansi(r,0)],1)", 0),
+                           ("between(1,9,[ansi(r,5)])", 1), ("filter(me/SAME,[ansi(r,1)] 0 1)", "^r1^. 1"), ("add(1,2)", 3), ("lnum(3)", "0 1 2")):
+        checks.check(call, shown(f"[{call}]") == str(expected), shown(f"[{call}]"))
+
     checks.check("@switch", "found it" in wizard.run(f"@switch/now {red}=foo,{{think found it}},{{think nothing}}"))
     checks.check("a pattern of @switch", "found it" in wizard.run(f"@switch/now foo={red},{{think found it}},{{think nothing}}"))
     checks.check("until()", shown("[until(me/AROUND,me/SAME,[ansi(r,a b)] c,^b$,%b,|)]").count("|") == 1, shown("[until(me/AROUND,me/SAME,[ansi(r,a b)] c,^b$,%b,|)]"))

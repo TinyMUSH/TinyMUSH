@@ -93,6 +93,8 @@ static bool cvtfun(int flag, char *str)
     {
         return (xlate(str));
     }
+    /* Nobody reads this text after its value */
+    remove_color_codes(str);
     return strtoll(str, (char **)NULL, 10) != 0 ? true : false;
 }
 
