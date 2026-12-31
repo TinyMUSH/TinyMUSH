@@ -42,3 +42,4 @@ extern void restore_global_regs(const char *funcname, GDATA *preserve);
 
 /* eval_tcache.c */
 extern void tcache_init(void);
+extern dbref trace_target(dbref player);

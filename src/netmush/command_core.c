@@ -1687,6 +1687,69 @@ static void execute_command(COMMAND_CALL *call)
 	log_command(LOG_BADCOMMANDS, "BAD", player, call->command);
 }
 
+/** What the server did before a command */
+typedef struct
+{
+	double seconds; /*!< Time of the processor */
+	unsigned long functions;
+	unsigned long reads;
+} COST;
+
+/* What to show of a command */
+#define COST_TEXT 60
+
+/** @brief What the server did until now */
+static COST cost_now(void)
+{
+	struct timespec now = {0};
+
+	clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &now);
+	return (COST){(double)now.tv_sec + (double)now.tv_nsec / 1e9, mushstate.total_functions, mushstate.total_reads};
+}
+
+/**
+ * @brief Tell what a command cost, to whom receives the trace of this object
+ *
+ * @param player  Object with the flag COST
+ * @param command Command
+ * @param before  cost_now() before the command
+ */
+static void show_cost(dbref player, const char *command, const COST *before)
+{
+	const COST after = cost_now();
+
+	/* The command could destroy it */
+	if (!Good_obj(player) || Going(player))
+	{
+		return;
+	}
+
+	const dbref target = trace_target(player);
+	const int in_pipe = mushstate.inpipe;
+	char *text = ansi_strip_ansi(command);
+	/* A player can type a password */
+	size_t size = isPlayer(player) ? strcspn(text, " ") : strlen(text);
+	const char *more = "";
+
+	if (size > COST_TEXT)
+	{
+		size = COST_TEXT;
+		more = "...";
+
+		while (size && ((unsigned char)text[size] & 0xC0) == 0x80)
+		{
+			size--;
+		}
+	}
+
+	/* This is not for the next command of the pipe */
+	mushstate.inpipe = 0;
+	notify_check(target, target, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%s(#%d)} %.*s%s: %.2f ms, %lu functions, %lu attributes read", Name(player), player, (int)size, text, more,
+				 (after.seconds - before->seconds) * 1000, after.functions - before->functions, after.reads - before->reads);
+	mushstate.inpipe = in_pipe;
+	XFREE(text);
+}
+
 /**
  * @brief Execute a command, and restore the current command after it.
  *
@@ -1717,8 +1780,16 @@ char *process_command(dbref player, dbref cause, int interactive, char *command,
 		mushstate.debug_cmd = (char *)"< process_command >";
 
 		const COMMAND_LIMITS before = reset_limits();
+		const bool shows_cost = Good_obj(player) && Show_cost(player);
+		const COST cost = shows_cost ? cost_now() : (COST){0};
 
 		execute_command(&(COMMAND_CALL){player, cause, interactive, command, preserve_cmd, args, nargs});
+
+		if (shows_cost)
+		{
+			show_cost(player, preserve_cmd, &cost);
+		}
+
 		restore_limits(&before);
 		mushstate.debug_cmd = debug_cmd;
 		mushstate.curr_cmd = curr_cmd;

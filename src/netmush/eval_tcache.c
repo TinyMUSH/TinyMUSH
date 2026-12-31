@@ -143,6 +143,30 @@ void _eval_tcache_add(char *orig, char *result)
 	}
 }
 
+/** @brief Who receives the trace of an object: its owner, or the one that \@redirect gave */
+dbref trace_target(dbref player)
+{
+	dbref target = Owner(player);
+
+	if (H_Redirect(player))
+	{
+		NUMBERTAB *np = (NUMBERTAB *)nhashfind(player, &mushstate.redir_htab);
+
+		if (np)
+		{
+			target = np->num;
+		}
+		else
+		{
+			/* Ick. If we have no pointer, we should have no flag. */
+			s_Flags3(player, Flags3(player) & ~HAS_REDIRECT);
+			/* target already set to Owner(player) above */
+		}
+	}
+
+	return target;
+}
+
 /**
  * @brief Output and clear all cached trace entries.
  *
@@ -168,24 +192,7 @@ void _eval_tcache_add(char *orig, char *result)
  */
 void _eval_tcache_finish(dbref player)
 {
-	/* Determine notification target (redirected player or owner) */
-	dbref target = Owner(player);
-
-	if (H_Redirect(player))
-	{
-		NUMBERTAB *np = (NUMBERTAB *)nhashfind(player, &mushstate.redir_htab);
-
-		if (np)
-		{
-			target = np->num;
-		}
-		else
-		{
-			/* Ick. If we have no pointer, we should have no flag. */
-			s_Flags3(player, Flags3(player) & ~HAS_REDIRECT);
-			/* target already set to Owner(player) above */
-		}
-	}
+	const dbref target = trace_target(player);
 
 	/* Output and free all cached trace entries */
 	while (tcache_head != NULL)

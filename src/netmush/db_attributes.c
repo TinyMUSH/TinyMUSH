@@ -612,6 +612,7 @@ char *atr_get_raw(dbref thing, int atr)
         s_Accessed(thing);
     }
 
+    mushstate.total_reads++;
     makekey(thing, atr, &okey);
     /**
      * Fetch the entry from cache and return it

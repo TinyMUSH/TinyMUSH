@@ -1039,6 +1039,7 @@
 #define OPEN_OK 0x00000800       /*!< anybody can open exits in this room */
 #define AI_AGENT 0x00001000      /*!< Character of an AI: only the module agent brings it in, and it is never a wizard */
 #define NAVIGABLE 0x00002000     /*!< route(), \@walk and \@patrol can use this room */
+#define SHOW_COST 0x00004000     /*!< Its owner sees what each of its commands costs */
 #define FLAG_RES06 0x00004000 /*!< Not used */
 #define FLAG_RES07 0x00008000 /*!< Not used */
 #define FLAG_RES08 0x00010000 /*!< Not used */

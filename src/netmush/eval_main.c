@@ -484,6 +484,7 @@ if (ufp)
 {
 mushstate.func_nest_lev++;
 mushstate.func_invk_ctr++;
+mushstate.total_functions++;
 
 if (mushstate.func_nest_lev >= mushconf.func_nest_lim)
 {
@@ -577,6 +578,7 @@ if ((nfargs == fp->nargs) || (nfargs == -fp->nargs) || (fp->flags & FN_VARARGS))
 /* Check recursion limit */
 mushstate.func_nest_lev++;
 mushstate.func_invk_ctr++;
+mushstate.total_functions++;
 
 if (mushstate.func_nest_lev >= mushconf.func_nest_lim)
 {
