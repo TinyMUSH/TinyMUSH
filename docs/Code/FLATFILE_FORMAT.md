@@ -1,6 +1,6 @@
 # Flatfile Format
 
-A flatfile is the whole database of a game in one text file. This page describes the format that TinyMUSH writes since v4.0.0.1072. The server still reads the flatfiles of TinyMUSH 3, of TinyMUSH 2.2, of TinyMUX 1.x, and of the older versions of TinyMUSH 4. For TinyMUX 2, PennMUSH and RhostMUSH, a program [writes this format](../CONVERTING.md#tinymux-2-pennmush-and-rhostmush): see [Write a File](#write-a-file).
+A flatfile is the whole database of a game in one text file. This page describes the format that TinyMUSH writes since v4.0.0.1072. The server still reads the flatfiles of TinyMUSH 3, and of the older versions of TinyMUSH 4. For TinyMUX, PennMUSH, RhostMUSH and TinyMUSH 2.2, a program [writes this format](../CONVERTING.md): see [Write a File](#write-a-file).
 
 - [Example](#example)
 - [Lines](#lines)

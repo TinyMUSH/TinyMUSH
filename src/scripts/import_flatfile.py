@@ -186,7 +186,7 @@ RHOST_ATTR_FLAGS = """
 """.split()
 RHOST_LOST_ATTR_FLAGS = "0x1000000=USELOCK 0x8000000=ATRLOCK 0x10000000=LOGGED".split()
 
-# TinyMUSH 2 has the first word of flags of TinyMUX, but this one. See upgrade_flags() in db_upgrade.c
+# TinyMUSH 2 has the first word of flags of TinyMUX, but this one.
 OLD_WORD1 = [word for word in WORD1 if not word.endswith("=ROYALTY")] + ["0x20000000=CONTROL_OK"]
 OLD_WORD2 = """
 0x1=KEY 0x2=ABODE 0x8=UNFINDABLE 0x10=PARENT_OK 0x20=LIGHT 0x100=ZONE 0x200=STOP 0x400=COMMANDS 0x800=BOUNCE 0x1000=UNINSPECTED 0x8000=NOBLEED
@@ -1294,7 +1294,7 @@ class RhostReader(MuxReader):
 # ---------------------------------------------------------------- TinyMUSH 2 and TinyMUX 1
 
 class OldReader(RhostReader):
-    """The files that the server also reads, in db_flatfile_v3.c and db_upgrade.c: the result is the same, but here the softcode is converted"""
+    """The format from which ours comes. The server read these files itself until v4.0.0.1611: the result is the same, but here the softcode is converted"""
 
     def __init__(self, reader, game):
         super().__init__(reader, game)

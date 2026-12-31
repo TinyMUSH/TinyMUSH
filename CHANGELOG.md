@@ -45,6 +45,11 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1613
+
+- **The server only reads the flatfiles of TinyMUSH 3 and 4.** It refuses the others, leaves the current database untouched, and tells how to [convert them](docs/CONVERTING.md) with `scripts/import_flatfile.py`, which does it better: with the softcode, the channels and the mail. Until now, the server read those of TinyMUX 1.x and TinyMUSH 2 itself. It also took the older files of TinyMUX 2 for them, and lost all the flags of the oldest files of TinyMUSH 2.
+- The same for the mail before the version 5 of its format, which no TinyMUSH 3 ever wrote.
+
 ### v4.0.0.1611
 
 - **One program converts all the old games**: `scripts/import_flatfile.py` also reads the files of TinyMUX 1.x, with the option `--tinymux1`, and of TinyMUSH 2.2: database, functions that changed their name, channels and mail. See [CONVERTING.md](docs/CONVERTING.md#tinymux-1x-and-tinymush-22). It replaces `cvtmux`, `cvt22` and `convert_comsys.pl`, which are removed. They lost the members of a channel with a space in its name, and changed `%%c` and names such as `setlist()`.

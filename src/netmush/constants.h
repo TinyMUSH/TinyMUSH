@@ -522,12 +522,6 @@
  * @brief Database format information
  *
  */
-#define F_UNKNOWN 0  /*!< Unknown database format */
-#define F_MUSH 1     /*!< MUSH format (many variants) */
-#define F_MUSE 2     /*!< MUSE format */
-#define F_MUD 3      /*!< Old TinyMUD format */
-#define F_MUCK 4     /*!< TinyMUCK format */
-#define F_MUX 5      /*!< TinyMUX format */
 #define F_TINYMUSH 6 /*!< TinyMUSH 3.0 format */
 #define F_TINYMUSH4 7 /*!< TinyMUSH 4 format, with names */
 
@@ -543,9 +537,7 @@
 #define V_GDBM 0x00000400        /*!< attrs are in a gdbm db, not here */
 #define V_ATRNAME 0x00000800     /*!< NAME is an attr, not in the hdr */
 #define V_ATRKEY 0x00001000      /*!< KEY is an attr, not in the hdr */
-#define V_PERNKEY 0x00001000     /*!< PERN: Extra locks in object hdr */
 #define V_PARENT 0x00002000      /*!< db has the PARENT field */
-#define V_COMM 0x00004000        /*!< PERN: Comm status in header */
 #define V_ATRMONEY 0x00008000    /*!< Money is kept in an attribute */
 #define V_XFLAGS 0x00010000      /*!< An extra word of flags */
 #define V_POWERS 0x00020000      /*!< Powers? */
