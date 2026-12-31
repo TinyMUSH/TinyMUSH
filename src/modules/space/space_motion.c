@@ -973,7 +973,8 @@ static int stand(SPACE_BODY *body, double time)
 
     if (lift > gravity * mass / mod_space_dot(place, place) && (burn == 0 || body->fuel > 0))
     {
-        body->position = place;
+        /* A little above the ground, so that a rounding does not put it down again at once */
+        body->position = mod_space_add(place, mod_space_scale(up, 0.2));
         body->velocity = mod_space_ground_speed(body->holder, place);
         body->orientation = body->target = direction;
         body->in_air = mod_space_air(body->holder, mod_space_length(place)) > 0;

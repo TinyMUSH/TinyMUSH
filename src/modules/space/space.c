@@ -550,6 +550,11 @@ static const char *set_property(dbref player, SPACE_BODY *body, const char *what
             return "#-1 BAD NUMBER";
         }
 
+        if (!strcasecmp(what, "rotation") && v[0] != 0 && fabs(v[0]) < 1)
+        {
+            return "#-1 IT CANNOT TURN SO FAST";
+        }
+
         if (mod_space_is_heavy(body))
         {
             /* Its mass would change the orbits that were given around it */
@@ -1316,6 +1321,12 @@ static void do_space(dbref player, dbref cause __attribute__((unused)), int key,
 
 /* ---- Time ---- */
 
+/** @brief Its number, or 0: after a sphere, a ship can also leave the system in the same second */
+static int id_of(const SPACE_BODY *body)
+{
+    return body ? body->id : 0;
+}
+
 /** @brief Tell the object of a ship what happened to it */
 static void tell(const SPACE_BODY *body, int happened, SPACE_ORDER order, const SPACE_SYSTEM *before, const SPACE_REPORT *report)
 {
@@ -1334,7 +1345,7 @@ static void tell(const SPACE_BODY *body, int happened, SPACE_ORDER order, const 
 
     if (happened & HAPPENED_LIFTED)
     {
-        run_object_event(object, NOTHING, "SPACE`LEAVE", "%d", body->primary ? body->primary->id : 0);
+        run_object_event(object, NOTHING, "SPACE`LEAVE", "%d", id_of(body->primary));
     }
 
     if (happened & HAPPENED_TURNED)
@@ -1349,7 +1360,7 @@ static void tell(const SPACE_BODY *body, int happened, SPACE_ORDER order, const 
 
     if ((happened & HAPPENED_SPHERE) && report->before != body->primary)
     {
-        run_object_event(object, NOTHING, "SPACE`SPHERE", "%d\n%d", body->primary->id, report->before->id);
+        run_object_event(object, NOTHING, "SPACE`SPHERE", "%d\n%d", id_of(body->primary), id_of(report->before));
     }
 
     for (int i = 0; i < 2; i++)
@@ -1359,13 +1370,13 @@ static void tell(const SPACE_BODY *body, int happened, SPACE_ORDER order, const 
 
         if (happened & (entered ? HAPPENED_AIR : HAPPENED_NO_AIR))
         {
-            run_object_event(object, NOTHING, "SPACE`AIR", "%d\n%d", entered ? 1 : 0, body->primary->id);
+            run_object_event(object, NOTHING, "SPACE`AIR", "%d\n%d", entered ? 1 : 0, id_of(body->primary));
         }
     }
 
     if (happened & HAPPENED_GROUND)
     {
-        run_object_event(object, NOTHING, (report->speed <= body->land_speed) ? "SPACE`LAND" : "SPACE`COLLISION", "%d\n%.3f\n%.0f", report->ground->id, report->speed, 0.5 * mod_space_total_mass(body) * report->speed * report->speed);
+        run_object_event(object, NOTHING, (report->speed <= body->land_speed) ? "SPACE`LAND" : "SPACE`COLLISION", "%d\n%.3f\n%.0f", id_of(report->ground), report->speed, 0.5 * mod_space_total_mass(body) * report->speed * report->speed);
     }
 
     if (happened & HAPPENED_FUEL)

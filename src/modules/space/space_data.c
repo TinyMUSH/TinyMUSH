@@ -607,6 +607,7 @@ void mod_space_load_database(FILE *f)
         wrong += (b->primary_id != 0 && !b->primary) + (b->holder_id != 0 && !b->holder);
         b->epoch = (b->epoch > b->system->clock || b->epoch < 0) ? b->system->clock : b->epoch;
         b->turning = b->turning && b->turn_rate > 0;
+        b->rotation = (fabs(b->rotation) < 1) ? 0 : b->rotation;
         b->fuel_max = fmax(b->fuel, b->fuel_max);
     }
 
