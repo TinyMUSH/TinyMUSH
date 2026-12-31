@@ -11000,6 +11000,15 @@ def test_color_conversions(new_server, checks):
     wizard.run("think [set(me,COLOR:%xh%xrRed%xn%xu%xf plain%xn)]")
     checks.check("one code for a color", "<%xh%xrRed%xn%xu%xf plain%xn>" in wizard.run("think <[get(me/COLOR)]>"), wizard.run("think <[get(me/COLOR)]>"))
 
+    # The text decides the order of a list, not its colors
+    wizard.run("&COLORKEY me=[ansi(switch(%0,b,r,g),%0)]")
+    for call, expected in (("sort([ansi(r,b)] [ansi(g,a)] c)", "a b c"), ("sort([ansi(r,10)] 9 [ansi(b,2)])", "2 9 10"), ("sort([ansi(r,#10)] #9)", "#9 #10"), ("sort([ansi(r,1.5)] 1.25,f)", "1.25 1.5"),
+                           ("sort([ansi(r,b)]|[ansi(g,A)]|c,i,|,-)", "A-b-c"), ("isort([ansi(r,b)] [ansi(g,a)] c)", "2 1 3"), ("sortkey(me/COLORKEY,b a c)", "a b c")):
+        found = wizard.run(f"think <<[{call}]>>")
+        checks.check(call, f"<<{expected}>>" in re.sub(r"\x1b\[[0-9;]*m", "", found), repr(found))
+
+    checks.check("a color follows its word", codes("[sort([ansi(r,b)] a)]") == "a ^31mb", codes("[sort([ansi(r,b)] a)]"))
+
     # The number of a color and its value are the same color with 16 colors. Grays stay grays, clear colors stay colors
     numbers = " ".join(str(number) for number in range(16, 256))
     found = wizard.run(f"think <<[iter({numbers},[colors(##,16color)] [colors(colors(##,hex),16color)] [colors(##,rgb)],,|)]>>")

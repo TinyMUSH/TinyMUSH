@@ -54,6 +54,7 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
   - `h` before an exact color keeps this color.
 - `ansi()` and `%x` accept `#f80` for `#ff8800`, and `ansi()` accepts effects before a number: `ansi(u#ff0000,...)`, that `ansipos()` already returned.
 - The names of exits can have any color. The semicolon in the code of an exact or a bright color was taken for the end of the name: an orange exit was shown as `[38`.
+- `sort()`, `isort()` and `sortkey()` compared the codes of the colors: a red `b` came before a green `a`, and colored numbers were sorted as texts.
 - Several codes of color that follow each other take less room in an attribute.
 
 ### v4.0.0.1542
