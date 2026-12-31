@@ -29,6 +29,8 @@ The server asks for the new password twice, without showing it, writes it in the
 - A program can give the password on the standard input: `./netmush --reset-password < file`.
 - With `--load-flatfile` or `--mindb`, the new password goes in the database that they create, before the first start of the game.
 
+For a game made by [the installer](../INSTALL.md#the-installer), `./tinymush password` does all of this.
+
 For another player, a wizard types `@newpassword <player> = <new password>` in the game.
 
 ## How do the log files work?

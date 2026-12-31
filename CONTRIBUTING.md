@@ -41,7 +41,7 @@ When filing a bug report, include:
 **Example:**
 
 ```
-**TinyMUSH Version:** 4.0.0.1618
+**TinyMUSH Version:** 4.0.0.1621
 **OS:** Ubuntu 24.04 LTS
 **Build:** Debug build with default CMake options
 
@@ -219,10 +219,11 @@ Everything that comes from the network, from a player or from a file can be wron
 
 ## Testing
 
-Each fix and each feature needs a test. There are two kinds:
+Each fix and each feature needs a test. There are three kinds:
 
 - **Regression tests**, for softcode functions and simple commands: one command per line, with a text that its output must contain. They are in `scripts/regression/`, by subject.
 - **Server tests**, for everything else: several players, restarts, damaged files, hostile input. They are functions of `scripts/server_tests.py`.
+- **Installer tests**, for `install.sh`: `scripts/installer_test.py` installs, updates and imports games in a temporary directory, in about two minutes. It needs an ordinary account, not root.
 
 ```
 # scripts/regression/functions_math.conf

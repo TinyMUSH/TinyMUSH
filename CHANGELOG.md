@@ -45,6 +45,11 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1621
+
+- **An installer in one command**: `curl -fsSL https://raw.githubusercontent.com/TinyMUSH/TinyMUSH/master/install.sh | sh`. It makes a new game, with or without MudCore, or imports one from TinyMUSH 2, 3 and 4, TinyMUX, PennMUSH or RhostMUSH, without a change to the old game.
+- It leaves the command `tinymush` in the directory of the game, to start it, change its settings, give a new password to God, and update it. An update that does not work gives back the previous version and its data. See [the installer](INSTALL.md#the-installer).
+
 ### v4.0.0.1618
 
 - `./netmush --reset-password` gives a new password to God (#1) when it is lost. The game must be stopped, and nothing else changes in the database, except the SSH keys of #1, which are removed. It is no longer necessary to compile a special server or to edit a flatfile. See the [FAQ](docs/FAQ.md#how-do-i-recover-a-lost-password-for-god-1).
