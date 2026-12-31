@@ -363,7 +363,7 @@ game-flatfile <size> <CRC-32>
 +END <size> <CRC-32>
 ```
 
-`game-flatfile` is the flatfile of the game written at the same time. The last line covers all the bytes before it. `charset` is always `legacy`: bytes as they are. A reader must ignore the names that it does not know, and refuse another character set or another format number.
+`game-flatfile` is the flatfile of the game written at the same time. The last line covers all the bytes before it. `charset` is `utf-8` if the content has characters outside of ASCII, or else `legacy`. A reader must ignore the names that it does not know, and refuse another character set or another format number.
 
 Start your content with the number of the version of your format. Do not trust its content when you read it: a file can be truncated, or name players who no longer exist.
 

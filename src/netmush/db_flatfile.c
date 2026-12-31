@@ -23,6 +23,9 @@
 #include <stdbool.h>
 #include <unistd.h>
 
+#include <stdlib.h>
+#include <string.h>
+
 int *used_attrs_table; /*!< Number in the file for each attribute of the database, or NULL */
 
 /* A number of object or attribute that skips more than this many is damaged */
@@ -119,6 +122,37 @@ bool db_flatfile_complete(FILE *f)
 }
 
 /**
+ * @brief Find the flatfiles of the other servers, that would be refused later or, worse, loaded with errors
+ *
+ * TinyMUX 2 gives other meanings to some attributes, flags and powers. The versions 1 and 2 of its format can also come
+ * from the TinyMUX 1 that we know: they are read as before. Since PennMUSH 1.7.7, its files have labels.
+ *
+ * @param f File, read again from its beginning after this
+ * @return const char* Name of the server that wrote it, or NULL
+ */
+static const char *foreign_flatfile(FILE *f)
+{
+	char start[SBUF_SIZE] = "";
+	const char *server = NULL, *next = NULL;
+
+	rewind(f);
+	start[fread(start, 1, sizeof(start) - 1, f)] = '\0';
+	rewind(f);
+	next = strchr(start, '\n');
+
+	if (!strncmp(start, "+X", 2) && (strtol(start + 2, NULL, 10) & V_MASK) > 2)
+	{
+		server = "TinyMUX";
+	}
+	else if (!strncmp(start, "+V", 2) && next && (!strncmp(next + 1, "dbversion ", 10) || !strncmp(next + 1, "savedtime ", 10) || !strncmp(next + 1, "+FLAGS", 6)))
+	{
+		server = "PennMUSH";
+	}
+
+	return server;
+}
+
+/**
  * @brief Read a flatfile
  *
  * @param f				File
@@ -132,6 +166,14 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 	if (mushstate.standalone)
 	{
 		log_write_raw(1, "Reading ");
+	}
+
+	const char *foreign = foreign_flatfile(f);
+
+	if (foreign)
+	{
+		log_write_raw(1, "This flatfile is from %s. Convert it first with scripts/import_flatfile.py: see docs/CONVERTING.md.\n", foreign);
+		return -1;
 	}
 
 	db_free();

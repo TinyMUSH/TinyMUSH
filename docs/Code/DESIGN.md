@@ -24,6 +24,11 @@ Why the server is made as it is, by subject: what each part does, what was chose
 - **Writes of LMDB**: they share a transaction, committed after `db_commit_interval` seconds, at each dump and before each close, always between two commands. `MDB_NOSYNC` was rejected: a power failure could damage the whole database.
 - **Files of the modules**: `db_module_save_changes()` only writes what changed, at an interval of at least 100 times the duration of the operation.
 - **To measure the damage of a crash**, do not count the messages of `@dbck` after `@destroy/instant`: it also gives some when nothing was killed.
+- **Games of other servers**: `import_flatfile.py` writes our flatfile, and the server does not read theirs.
+  - The numbers of TinyMUX 2 are not ours: `NAMEFORMAT` is our InheritTportLock, `UNICODE` was the flag of the AI. A change of these servers then only concerns a script, and not the start of the game.
+  - A lock or a permission that cannot be translated is closed, never opened: `visual` with `nearby` becomes private. A report names each case.
+  - The conditions of PennMUSH (`FLAG^WIZARD`) become eval locks: the server has no new type of lock.
+  - The passwords stay as they are in the file. `test_imported_hash()` knows them, and the login replaces them, as for our old ones. A hash is never compared as a plain password.
 - **Flatfiles**: [FLATFILE_FORMAT.md](FLATFILE_FORMAT.md) describes the format. The old ones can still be read, and `dbconvert -3` writes the one of TinyMUSH 3.
 - **A comparison must show the colors.** `left()` added an invisible code to a plain text, and the test player did not see it.
 - `-ftrivial-auto-var-init=pattern` fills the local variables that are not initialized. The CI uses it with AddressSanitizer.

@@ -520,7 +520,7 @@ These files refer to objects by number, so they go with one flatfile of the game
 **Important Notes:**
 
 - Stop the server, and copy the current database before you load a flatfile: `cp -r db db.backup`
-- The server reads its own flatfiles (typically `*.FLAT` files) and those of TinyMUSH 3. For TinyMUSH 2.2 and TinyMUX, see [CONVERTING.md](docs/CONVERTING.md)
+- The server reads its own flatfiles (typically `*.FLAT` files) and those of TinyMUSH 3. For TinyMUX, PennMUSH and TinyMUSH 2.2, [convert](docs/CONVERTING.md) them first
 - A flatfile has a checksum. If you change it by hand, replace its last line with `+END` alone. See the [format](docs/Code/FLATFILE_FORMAT.md)
 - For TinyMUSH 3, or TinyMUSH 4 before v4.0.0.1072, write the older format: `./dbconvert -3 -q --file old.flat db/netmush.db`
 - If the flatfile does not exist, is incomplete or is damaged, the server stops with an error, and the current database does not change
@@ -553,10 +553,11 @@ TinyMUSH/
 │   │   ├── space/         Space engine
 │   │   └── skeleton/      Template for new modules
 │   ├── configs/           Configuration templates
-│   ├── scripts/           Converters for old databases
+│   ├── scripts/           Converters for other databases
 │   ├── docs/              Help files and texts of the game
 │   ├── systemd/           systemd service templates
 │   └── ufw/               Ports of the game, for the firewall UFW
+├── docker/                 The game in a container
 ├── docs/                   Documents: README.md lists them
 │   └── Code/              For those who change the server
 └── scripts/               Tests, and clients of the agent module
@@ -587,7 +588,7 @@ game/
 ├── docs/                   Installed documentation
 ├── logs/                   Server logs
 ├── modules/                Compiled module .so files
-├── scripts/                Converters for old databases
+├── scripts/                Converters for other databases
 ├── systemd/                systemd service file
 └── ufw/                    Ports of the game, for the firewall UFW
 ```

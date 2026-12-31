@@ -215,6 +215,11 @@ static void read_version(FILE *f, FLATFILE_CONTENT *content, char letter)
 	g_format = (letter == 'T') ? F_TINYMUSH : (letter == 'V') ? F_MUSH : F_MUX;
 	g_flags = version & ~V_MASK;
 	g_version = version & V_MASK;
+
+	if (g_format == F_MUX)
+	{
+		log_write_raw(1, "This flatfile is from TinyMUX. If it is from TinyMUX 2, stop and convert it with scripts/import_flatfile.py: see docs/CONVERTING.md.\n");
+	}
 }
 
 /**

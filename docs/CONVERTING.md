@@ -1,12 +1,65 @@
 # Converting an Old Database
 
-This page is for games that run TinyMUX 1.x or TinyMUSH 2.2. For a game that already runs TinyMUSH 3 or 4, export a flatfile and [load it](../INSTALL.md#loading-from-flatfile): no conversion is needed.
+This page is for games that run TinyMUX, PennMUSH or TinyMUSH 2.2. For a game that already runs TinyMUSH 3 or 4, export a flatfile and [load it](../INSTALL.md#loading-from-flatfile): no conversion is needed.
 
-- [Procedure](#procedure)
+- [TinyMUX 2 and PennMUSH](#tinymux-2-and-pennmush)
+- [TinyMUX 1.x and TinyMUSH 2.2](#tinymux-1x-and-tinymush-22)
 - [Differences with TinyMUX 1.x](#differences-with-tinymux-1x)
 - [Differences with TinyMUSH 2.2](#differences-with-tinymush-22)
 
-## Procedure
+## TinyMUX 2 and PennMUSH
+
+`scripts/import_flatfile.py` converts the database, the channels and the mail. It needs Python 3.8 or newer, and only reads the old files.
+
+It was tried with files of TinyMUX 2.14 and PennMUSH 1.8.8. It also knows the older formats of TinyMUX 2, tried with files made for the tests, and those of PennMUSH since 1.7.7. If you have an older PennMUSH, load your database once with a recent one, which writes it again. RhostMUSH is not known.
+
+**Do not load a file of TinyMUX 2 directly.** The server refuses those of TinyMUX 2.7 and newer. It cannot tell the older ones from those of TinyMUX 1: it loads them, but some flags, powers and attributes are wrong.
+
+1. Get the files of the old game, while it is stopped:
+
+   | Server | Database | Channels | Mail |
+   |---|---|---|---|
+   | TinyMUX | In `game/data`: `./db_unload netmux game.flat -C comsys.db -m mail.db` writes the three files | `comsys.db` | `mail.db` |
+   | PennMUSH | `game/data/outdb.gz` | `game/data/chatdb.gz` | `game/data/maildb.gz` |
+
+2. [Install](../INSTALL.md) TinyMUSH 4. In the `game` directory, convert. The channels and the mail are optional:
+
+   ```bash
+   mkdir import
+   python3 scripts/import_flatfile.py game.flat import/new.flat --channels comsys.db --mail mail.db
+   ```
+
+   **Read what it says**, and keep it: it lists what has no equivalent, with the objects.
+
+3. Load the result. The channels and the mail come with it:
+
+   ```bash
+   ./netmush --load-flatfile import/new.flat
+   ```
+
+4. Correct what the program listed, compare your old configuration with `configs/netmush.conf`, and try the softcode before you open the game. Then delete the converted files: they have the passwords.
+
+### What Is Converted
+
+- Objects, with their places, owners, parents, zones, money and dates.
+- Attributes, with their owners and flags, and the trees of PennMUSH (`` DATA`NAME ``). They stay private or visible as they were.
+- Colors that are in the texts, also in 24 bits.
+- Flags and powers that exist here. An object without `NO_COMMAND` gets `COMMANDS`, which has the opposite meaning. `TRUST` of PennMUSH becomes `INHERIT`, and `MONITOR` of a player also gives `WATCHER`.
+- Locks. Those of PennMUSH that have no equivalent, such as `FLAG^WIZARD`, become a small softcode in an attribute `IMPORT_LOCK_1` of the object. Those that cannot be translated are closed.
+- Zones: the enter lock (TinyMUX) or the zone lock (PennMUSH) becomes the ControlLock of the zone, and its objects get `CONTROL_OK`.
+- Quotas: the same for each type of object. `@quota/fix` then counts the objects.
+- **Passwords**: the players keep theirs. The server replaces the old hash by one of ours when they connect. The exceptions are listed.
+- Channels, with their members, titles, rights and locks, and the mail with its lists of players. PennMUSH has no aliases for the channels: each player gets the first letters of the name.
+
+### What You Must Check
+
+- **The softcode is not translated**, except `%c`, the color of TinyMUX, which becomes `%x`. Many functions have the same name and the same meaning. `help PennMUSH`, and [the choices](Code/DESIGN.md#functions-and-commands-of-tinymux-and-pennmush) between the servers, tell the differences.
+- Attributes with the name of one of ours, or with a name of more than 31 characters, get another one. Correct the softcode that uses them.
+- Attributes that do something in the old server only, such as `SAYSTRING`, are kept as ordinary attributes.
+- A player without a password: anybody can connect to it. The new #1 of PennMUSH has none.
+- The configuration, the text files, the aliases of commands, the functions of `@function` made by hand, and the bulletin boards in softcode are not in these files.
+
+## TinyMUX 1.x and TinyMUSH 2.2
 
 1. With the old server, export the database to a flatfile, for example with its `db_unload` script. Keep a copy of the whole old game.
 

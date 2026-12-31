@@ -456,6 +456,31 @@ size_t digest_text(const char *name, const char *text, unsigned char *result)
 }
 
 /**
+ * @brief Write a digest in base64
+ *
+ * @param digest Result of digest_text()
+ * @param size   Its bytes, at most MAX_DIGEST
+ * @param text   Room for 2 * MAX_DIGEST bytes
+ */
+void digest_base64(const unsigned char *digest, size_t size, char *text)
+{
+	static const char digits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+	for (size_t i = 0; i < size; i += 3)
+	{
+		size_t left = size - i;
+		unsigned int bits = digest[i] << 16 | (left > 1 ? digest[i + 1] << 8 : 0) | (left > 2 ? digest[i + 2] : 0);
+
+		*text++ = digits[bits >> 18];
+		*text++ = digits[bits >> 12 & 63];
+		*text++ = left > 1 ? digits[bits >> 6 & 63] : '=';
+		*text++ = left > 2 ? digits[bits & 63] : '=';
+	}
+
+	*text = '\0';
+}
+
+/**
  * @brief Digest of a text and a secret (HMAC): only those who know the secret can make it
  *
  * @param name   Algorithm, as for digest_text()

@@ -1,12 +1,13 @@
 # Flatfile Format
 
-A flatfile is the whole database of a game in one text file. This page describes the format that TinyMUSH writes since v4.0.0.1072. The server still reads the flatfiles of TinyMUSH 3, of TinyMUSH 2.2, of TinyMUX, and of the older versions of TinyMUSH 4.
+A flatfile is the whole database of a game in one text file. This page describes the format that TinyMUSH writes since v4.0.0.1072. The server still reads the flatfiles of TinyMUSH 3, of TinyMUSH 2.2, of TinyMUX 1.x, and of the older versions of TinyMUSH 4. For TinyMUX 2 and PennMUSH, a program [writes this format](../CONVERTING.md#tinymux-2-and-pennmush): see [Write a File](#write-a-file).
 
 - [Example](#example)
 - [Lines](#lines)
 - [Objects](#objects)
 - [Attributes](#attributes)
 - [Checksum](#checksum)
+- [Write a File](#write-a-file)
 - [Changes to the Format](#changes-to-the-format)
 
 ## Example
@@ -56,7 +57,7 @@ end
 
 - Each item is one line: a name, a space, then its value. Empty lines are ignored.
 - A text is between quotes. It uses `\"`, `\\`, `\n`, `\r`, `\t`, `\e` (escape), and `\xHH` for the other control characters.
-- `charset` is always `legacy`: the other bytes are written as they are. A reader must refuse a character set that it does not know.
+- `charset` is `legacy` if the whole file is in ASCII, or else `utf-8`. An older file, or one written to a pipe, can say `legacy` and have other bytes: they are UTF-8, or else Windows-1252, which has all of Latin-1. A reader must refuse a character set that it does not know: the servers before v4.0.0.1245 refuse `utf-8`.
 - `objects` and `next-attribute` are only hints. `server` and `date` are only for people. A reader ignores the names that it does not know in this first part.
 
 ## Objects
@@ -71,13 +72,24 @@ end
 
 - `attribute <number> "<name>" <flags>` defines an attribute created by the players of the game.
 - In an object, `&<name>` is the name of an attribute of the server or of the file. `&#<number>` replaces it when the attribute has no name, or the same name as another.
-- `owner=` and `flags=` are only there when they are not those of the object. The flags are separated by commas. A bit without a name is written `0x40`.
+- `owner=` and `flags=` are only there when the attribute has another owner than the object, or flags of its own. `flags=` always comes after `owner=`. The flags are separated by commas. A bit without a name is written `0x40`.
 
 ## Checksum
 
 The last line has the size and the CRC-32, as in zip and PNG, of all the bytes before it. A file that is cut or damaged is refused before anything changes in the database.
 
 To load a file that you changed by hand, replace this line with `+END` alone. The server then checks each line, but not the whole. If it refuses the file, the log gives the number of the line and the reason. The flatfiles of the modules name the original file: also use [`--modules force`](../../INSTALL.md#loading-from-flatfile).
+
+## Write a File
+
+Another program can write this format, as [import_flatfile.py](../../src/scripts/import_flatfile.py) does:
+
+- The number of an attribute of the players is 256 or more, and each one has a line `attribute` before `+OBJECTS`. Its name has at most 31 characters: letters, digits and ``'?!`/-_.@#$^&~=+<>()%``, with a letter or `_` first. It must not be the name of an attribute of the server.
+- A text has less than 16384 bytes.
+- The password is the attribute `*Password`. Besides the hashes of `crypt()`, the server knows those of TinyMUX (`$SHA1$`) and of PennMUSH (`2:sha512:...`), and replaces them when the player connects.
+- A lock is an attribute, such as `UseLock`, with parentheses and numbers of objects: `(#1)|(!(Sex:f*))`.
+- The `link` of a player or a thing is its home. The `location` of an exit is its destination, and its `exits` is the room where it is. The `location` of a room is its drop-to.
+- The server sets by itself `HAS_STARTUP`, `HAS_DAILY`, `HAS_LISTEN`, `HAS_FORWARDLIST`, `HAS_PROPDIR` and `SPEECHMOD` when it reads the attributes.
 
 ## Changes to the Format
 

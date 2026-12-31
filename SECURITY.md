@@ -60,7 +60,7 @@ Include:
 - Have few wizards. A wizard can read and change almost everything.
 - There are no guests unless `guest_char_num` and `number_guests` are set in `netmush.conf`. The permission `no_guest` of the `access` parameter keeps a command from them.
 - `@quota` limits the number of objects that each player can create.
-- `log suspect_commands` in `netmush.conf` records the commands of the characters set `SUSPECT`, and `log all_commands` those of everybody. The log then also contains the passwords typed with `@password`: protect it.
+- `log suspect_commands` in `netmush.conf` records the commands of the characters set `SUSPECT`, and `log all_commands` those of everybody. The log does not show the passwords given to `@password` and the similar commands, but it has the private messages of the players: protect it.
 
 ### Account and Files
 
