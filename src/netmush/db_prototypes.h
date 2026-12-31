@@ -191,12 +191,6 @@ extern int db_del(UDB_DATA gamekey, unsigned int type);
 extern void db_lock(void);
 extern void db_unlock(void);
 
-/* db_upgrade.c */
-extern int unscramble_attrnum(int attrnum);
-extern void upgrade_flags(FLAG *flags1, FLAG *flags2, FLAG *flags3, dbref thing, int db_format, int db_version);
-extern void fix_mux_zones(void);
-extern void fix_typed_quotas(void);
-
 /* db_user_attributes.c */
 extern void vattr_init(void);
 extern VATTR *vattr_find(char *name);

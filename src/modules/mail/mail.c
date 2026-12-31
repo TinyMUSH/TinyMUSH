@@ -304,23 +304,6 @@ static int add_mail_message(dbref player, char *message)
     return number;
 }
 
-/** @brief Used for reading in old style messages from disk */
-static int add_mail_message_nosig(char *message)
-{
-    int number;
-    number = mod_mail_config.mail_freelist;
-
-    if (!mod_mail_config.mail_list)
-    {
-        mail_db_grow(1);
-    }
-
-    mod_mail_config.mail_list[number].message = XSTRDUP(message, "mod_mail_config.mail_list[number].message");
-    remove_link_codes(mod_mail_config.mail_list[number].message);
-    make_mail_freelist();
-    return number;
-}
-
 /**
  * @brief Used for reading messages in from disk which already have a number assigned to them
  *
@@ -2098,12 +2081,7 @@ void mod_mail_load_database(FILE *fp)
 {
     char nbuf1[SBUF_SIZE];
     char *text = NULL;
-    int new = 0;
-    int pennsub = 0;
-    int read_tolist = 0;
-    int read_cclist = 0;
-    int read_newdb = 0;
-    int read_new_strings = 0;
+    bool read_cclist = false;
     int number = 0;
     int dropped = 0;
     bool damaged = false, truncated = false, bad_number;
@@ -2119,67 +2097,21 @@ void mod_mail_load_database(FILE *fp)
         return;
     }
 
-    if (!strncmp(nbuf1, "+V1", 3))
+    if (!strncmp(nbuf1, "+V6", 3))
     {
-        new = 0;
+        read_cclist = true;
     }
-    else if (!strncmp(nbuf1, "+V2", 3))
-    {
-        new = 1;
-    }
-    else if (!strncmp(nbuf1, "+V3", 3))
-    {
-        new = 1;
-        read_tolist = 1;
-    }
-    else if (!strncmp(nbuf1, "+V4", 3))
-    {
-        new = 1;
-        read_tolist = 1;
-        read_newdb = 1;
-    }
-    else if (!strncmp(nbuf1, "+V5", 3))
-    {
-        new = 1;
-        read_tolist = 1;
-        read_newdb = 1;
-        read_new_strings = 1;
-    }
-    else if (!strncmp(nbuf1, "+V6", 3))
-    {
-        new = 1;
-        read_tolist = 1;
-        read_cclist = 1;
-        read_newdb = 1;
-        read_new_strings = 1;
-    }
-    else if (!strncmp(nbuf1, "+1", 2))
-    {
-        pennsub = 1;
-    }
-    else
+    else if (strncmp(nbuf1, "+V5", 3))
     {
         log_write(LOG_ALWAYS, "INI", "MAIL", "Unrecognized mail format.");
         db_module_keep_damaged("mail");
         return;
     }
 
-    if (pennsub)
-    {
-        /* Toss away the number of messages */
-        if (fgets(nbuf1, sizeof(nbuf1), fp) == NULL)
-        {
-            return;
-        }
-    }
-
     mail_db_grow(1);
 
-    if (read_newdb)
-    {
-        /* The size is a hint: the table grows with the messages */
-        (void)getref(fp);
-    }
+    /* The size is a hint: the table grows with the messages */
+    (void)getref(fp);
 
     /*
      * The headers of the messages. A message with something missing is
@@ -2202,25 +2134,13 @@ void mod_mail_load_database(FILE *fp)
         mp->to = atoi(nbuf1);
         mp->id = ++last_mail_id;
         mp->from = getref(fp);
-
-        if (read_newdb)
-        {
-            mp->number = getref(fp);
-        }
-
-        if (read_tolist)
-        {
-            mp->tolist = getstring(fp, read_new_strings);
-        }
-        else
-        {
-            mp->tolist = XASPRINTF("mp->tolist", "%d", mp->to);
-        }
+        mp->number = getref(fp);
+        mp->tolist = getstring(fp, true);
 
         if (read_cclist)
         {
-            mp->cclist = getstring(fp, read_new_strings);
-            mp->bcclist = getstring(fp, read_new_strings);
+            mp->cclist = getstring(fp, true);
+            mp->bcclist = getstring(fp, true);
         }
         else
         {
@@ -2228,30 +2148,11 @@ void mod_mail_load_database(FILE *fp)
             mp->bcclist = XSTRDUP("", "mp->bcclist");
         }
 
-        mp->time = getstring(fp, read_new_strings);
-
-        if (pennsub)
-        {
-            mp->subject = getstring(fp, read_new_strings);
-        }
-
-        if (!read_newdb)
-        {
-            text = getstring(fp, read_new_strings);
-        }
-
-        if (new)
-        {
-            mp->subject = getstring(fp, read_new_strings);
-        }
-        else if (!pennsub)
-        {
-            mp->subject = XSTRDUP("No subject", "mp->subject");
-        }
-
+        mp->time = getstring(fp, true);
+        mp->subject = getstring(fp, true);
         mp->read = getref(fp);
         truncated = feof(fp);
-        bad_number = read_newdb && (mp->number < 0 || mp->number > MAIL_MAX_NUMBER);
+        bad_number = mp->number < 0 || mp->number > MAIL_MAX_NUMBER;
         damaged |= bad_number;
 
         if (truncated || bad_number || !Good_obj(mp->to) || !isPlayer(mp->to))
@@ -2262,11 +2163,6 @@ void mod_mail_load_database(FILE *fp)
         }
         else
         {
-            if (!read_newdb)
-            {
-                mp->number = add_mail_message_nosig(text);
-            }
-
             mail_db_grow(mp->number + 1);
             add_count(mp->number);
             mptr = (struct mail *)nhashfind((int)mp->to, &mod_mail_msg_htab);
@@ -2286,17 +2182,12 @@ void mod_mail_load_database(FILE *fp)
                 mp->prev = mptr;
             }
         }
-
-        if (!read_newdb)
-        {
-            XFREE(text);
-        }
     }
 
     /*
      * The texts of the messages
      */
-    while (read_newdb && !truncated)
+    while (!truncated)
     {
         if (fgets(nbuf1, sizeof(nbuf1), fp) == NULL)
         {
@@ -2310,7 +2201,7 @@ void mod_mail_load_database(FILE *fp)
         }
 
         number = atoi(nbuf1);
-        text = getstring(fp, read_new_strings);
+        text = getstring(fp, true);
         truncated = feof(fp);
 
         /* Only keep the texts used by a message */

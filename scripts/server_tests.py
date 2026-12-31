@@ -98,7 +98,7 @@ Tests:
     dbconvertmodules  exports with the mail and the channels
     flatnumbers  flatfiles with wrong numbers of objects or attributes
     channellocks damaged locks in the channel file
-    oldformats   flatfiles of TinyMUSH 2.2 and TinyMUX
+    oldformats   flatfiles of TinyMUSH 2.2 and TinyMUX 1: refused by the server, converted by import_flatfile.py
     commands     commands and functions which crashed or skipped a permission
     program      @program and @quitprogram
     restartcommands  lines typed before a restart that did not run yet
@@ -16193,7 +16193,7 @@ def test_channel_locks(new_server, checks):
 
 
 def test_old_formats(new_server, checks):
-    """dbconvert reads the flatfiles of TinyMUSH 2.2 and TinyMUX."""
+    """The flatfiles of TinyMUSH 2.2 and TinyMUX 1: import_flatfile.py converts them, and dbconvert, which only reads those of TinyMUSH 3 and 4, refuses them."""
     # From constants.h
     zone, link, parent, extflags, moreflags, powers, quoted, quotas = (1 << n for n in (8, 9, 13, 16, 18, 17, 19, 20))
     server = new_server("old", start=False)
@@ -16218,9 +16218,28 @@ def test_old_formats(new_server, checks):
 
     def convert(data):
         """Return {number: (zone, flags, flags2, flags3, lock, {attribute: text})}, and the messages"""
-        result = subprocess.run(["./dbconvert", "-d", "db", "-3", "-g", "db/unused"], cwd=server.dir, input=data.encode("latin-1"),
-                                capture_output=True, timeout=TIMEOUT)
-        found = {}
+        def read(content):
+            return subprocess.run(["./dbconvert", "-d", "db", "-3", "-g", "db/unused"], cwd=server.dir, input=content, capture_output=True, timeout=TIMEOUT)
+
+        data, found = data.encode("latin-1"), {}
+
+        if data[:2] != b"+T":
+            result = read(data)
+            checks.check(f"{data[:2].decode()}: refused by the server", result.returncode == 1 and not result.stdout and b"import_flatfile.py" in result.stderr, result.stderr.decode()[-300:])
+            old, new = (os.path.join(server.dir, f"{name}{data[1]}.flat") for name in ("old", "new"))
+
+            with open(old, "wb") as f:
+                f.write(data)
+
+            done = subprocess.run([sys.executable, "scripts/import_flatfile.py", old, new, *(["--tinymux1"] if data[:2] == b"+X" else [])], cwd=server.dir, capture_output=True, text=True, timeout=TIMEOUT)
+
+            if done.returncode:
+                return done.returncode, found, done.stderr
+
+            with open(new, "rb") as f:
+                data = f.read()
+
+        result = read(data)
 
         for number, body in re.findall(r"(?ms)^!(\d+)\n(.*?)^<$", result.stdout.decode("latin-1")):
             text = dict(re.findall(r'(?m)^>(\d+)\n"(.*)"$', body))
@@ -16274,7 +16293,7 @@ def test_old_formats(new_server, checks):
         checks.check(f"TinyMUSH 2.2: lock {lock!r}", got == expected, repr(got))
 
     if found:
-        checks.check("TinyMUSH 2.2: attribute numbers", found[numbers][-1] == {213: "a", 214: "b", 215: "c", 210: "d", 256: "red"}, str(found[numbers]))
+        checks.check("TinyMUSH 2.2: attribute numbers", found[numbers][-1] == {213: "a", 214: "b", 215: "c", 256: "red"}, str(found[numbers]))
         checks.check("TinyMUSH 2.2: quotas", found[1][-1] == {49: "20 20 20 20 20", 38: "5 5 5 5 5"}, str(found[1]))
 
     objects = [("Limbo", -1, room, 0, "", {}), ("Wizard", -1, player | 1 << 4 | 1 << 15, 0, "", {}),
@@ -16359,11 +16378,11 @@ def test_flat_numbers(new_server, checks):
     status, output, errors, _ = convert(change(definition, f'+A{note}\n"{flags}"'))
     checks.check("definition without a name", status == 0 and "hello world" in output, f"{status} {errors[-300:]}")
 
-    # Zones of TinyMUX, whose old versions are 1 and 2: name and location come before
+    # The name and the location come before the zone
     for zone in ("-2", "-3000", "7000", "100000000"):
-        data = re.sub(rf'(?m)^({box}\n".*"\n-?\d+\n)-?\d+$', rf"\g<1>{zone}", re.sub(r"^\+T(\d+)", lambda m: f"+X{int(m[1]) & ~0xFF | 1}", flat))
+        data = re.sub(rf'(?m)^({box}\n".*"\n-?\d+\n)-?\d+$', rf"\g<1>{zone}", flat)
         status, output, errors, _ = convert(data)
-        checks.check(f"zone {zone} of TinyMUX", status == 0 and "hello world" in output, f"{status} {errors[-300:]}")
+        checks.check(f"zone {zone}", status == 0 and "hello world" in output, f"{status} {errors[-300:]}")
 
     # A lock comes after the name, location, zone, contents, exits, link and next
     for lock in ("(=1", "(1&", "(1|2", "&", "(1^2)", "1)", "99999999999", "99999999999:x", "x" * 20000 + ":y", "NOTE:" + "y" * 20000, "(" * 200000, "(!" * 200000):
@@ -16375,10 +16394,10 @@ def test_flat_numbers(new_server, checks):
     status, output, errors, _ = convert(change(box, "!40000"))
     checks.check("object 40000", status == 0 and "hello world" in output and "\n!40000\n" in output, f"{status} {errors[-300:]}")
 
-    # The oldest format, without a header: name, location, contents, exits, next, lock, owner, money, flags
+    # The format of TinyMUD, without a header: name, location, contents, exits, next, lock, owner, money, flags
     old = "!0\n12 monkeys\n-1\n-1\n-1\n-1\n\n1\n0\n0\n<\n!1\nWizard\n0\n-1\n-1\n-1\n(=1)\n1\n7\n3\n<\n***END OF DUMP***\n"
     status, output, errors, _ = convert(old)
-    checks.check("no header", status == 0 and '!0\n"12 monkeys"\n-1\n' in output and '\n(=1)\n' in output, f"{status} {errors[-300:]} {output}")
+    checks.check("no header: refused", status == 1 and not output and "not from TinyMUSH 3 or 4" in errors, f"{status} {errors[-300:]} {output}")
 
 
 def test_dbconvert(new_server, checks):

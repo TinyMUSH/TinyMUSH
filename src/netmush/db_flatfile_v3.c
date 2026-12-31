@@ -1,7 +1,7 @@
 /**
  * @file db_flatfile_v3.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Flatfiles of TinyMUSH 3, and reading of those of TinyMUSH 2 and TinyMUX
+ * @brief Flatfiles of TinyMUSH 3, and of TinyMUSH 4 before v4.0.0.1072
  * @ingroup db
  * @version 4.0
  *
@@ -26,8 +26,6 @@
 #include <time.h>
 
 extern int *used_attrs_table;
-
-int g_format; /*!< Format of the file, db_upgrade.c also uses it */
 
 static int g_version;
 static int g_flags;
@@ -56,14 +54,7 @@ static bool get_list(FILE *f, dbref i, int new_strings)
 			 * read # then string
 			 *
 			 */
-			if (mushstate.standalone)
-			{
-				atr = unscramble_attrnum(getref(f));
-			}
-			else
-			{
-				atr = getref(f);
-			}
+			atr = getref(f);
 
 			if (atr > 0)
 			{
@@ -134,7 +125,7 @@ static bool get_list(FILE *f, dbref i, int new_strings)
 /**
  * @brief What the header of a flatfile says about its content
  *
- * The defaults are those of the oldest format, which has no header.
+ * The header is always the first line: see foreign_flatfile().
  */
 typedef struct
 {
@@ -154,7 +145,6 @@ typedef struct
 	bool timestamps;	/*!< Dates of last access and change */
 	bool createtime;	/*!< Date of creation */
 	bool quoted;		/*!< The texts are between quotes */
-	bool typed_quotas;	/*!< One quota by type of object */
 	bool visual_attrs;	/*!< The attributes have the flag visual, and not dark */
 } FLATFILE_CONTENT;
 
@@ -180,9 +170,8 @@ static void skip_duplicate(FILE *f, const char *what, dbref i)
  *
  * @param f			File
  * @param content	Receives the content
- * @param letter	T for TinyMUSH 3 and 4, V for TinyMUSH 2, X for TinyMUX
  */
-static void read_version(FILE *f, FLATFILE_CONTENT *content, char letter)
+static void read_version(FILE *f, FLATFILE_CONTENT *content)
 {
 	int version = getref(f);
 
@@ -200,26 +189,14 @@ static void read_version(FILE *f, FLATFILE_CONTENT *content, char letter)
 	content->parent = version & V_PARENT;
 	content->money = !(version & V_ATRMONEY);
 	content->flags2 = version & V_XFLAGS;
-	content->typed_quotas = version & V_TQUOTAS;
 	content->timestamps = version & V_TIMESTAMPS;
 	content->visual_attrs = version & V_VISUALATTRS;
 	content->createtime = version & V_CREATETIME;
-
-	if (letter != 'V')
-	{
-		content->flags3 = version & V_3FLAGS;
-		content->powers = version & V_POWERS;
-		content->quoted = version & V_QUOTED;
-	}
-
-	g_format = (letter == 'T') ? F_TINYMUSH : (letter == 'V') ? F_MUSH : F_MUX;
+	content->flags3 = version & V_3FLAGS;
+	content->powers = version & V_POWERS;
+	content->quoted = version & V_QUOTED;
 	g_flags = version & ~V_MASK;
 	g_version = version & V_MASK;
-
-	if (g_format == F_MUX)
-	{
-		log_write_raw(1, "This flatfile is from TinyMUX. If it is from TinyMUX 2, stop and convert it with scripts/import_flatfile.py: see docs/CONVERTING.md.\n");
-	}
 }
 
 /**
@@ -320,15 +297,13 @@ static bool read_header(FILE *f, FLATFILE_CONTENT *content, dbref i)
 	switch (letter)
 	{
 	case 'T':
-	case 'V':
-	case 'X':
 		if (content->header)
 		{
 			skip_duplicate(f, "MUSH version header", i);
 		}
 		else
 		{
-			read_version(f, content, letter);
+			read_version(f, content);
 		}
 
 		break;
@@ -395,10 +370,10 @@ static void read_flags(FILE *f, const FLATFILE_CONTENT *content, dbref i)
 	int f2 = content->flags2 ? getref(f) : 0;
 	int f3 = content->flags3 ? getref(f) : 0;
 
-	upgrade_flags(&f1, &f2, &f3, i, g_format, g_version);
+	/* FLOATING does not exist anymore, and nothing is redirected when the server starts */
 	s_Flags(i, f1);
-	s_Flags2(i, f2);
-	s_Flags3(i, f3);
+	s_Flags2(i, f2 & ~FLOATING);
+	s_Flags3(i, f3 & ~HAS_REDIRECT);
 
 	if (content->powers)
 	{
@@ -595,7 +570,7 @@ bool flat3_check(FILE *f)
 }
 
 /**
- * @brief Read a flatfile of TinyMUSH 2, 3 or 4 before v4.0.0.1072, or of TinyMUX
+ * @brief Read a flatfile of TinyMUSH 3, or of TinyMUSH 4 before v4.0.0.1072
  *
  * @param f				File
  * @param db_format		DB Format
@@ -608,7 +583,6 @@ dbref flat3_read(FILE *f, int *db_format, int *db_version, int *db_flags)
 	FLATFILE_CONTENT content = {.attribs = true, .name = true, .key = true, .money = true};
 	char ch = 0;
 
-	g_format = F_UNKNOWN;
 	g_version = 0;
 	g_flags = 0;
 
@@ -642,12 +616,6 @@ dbref flat3_read(FILE *f, int *db_format, int *db_version, int *db_flags)
 			break;
 
 		case '!':
-			if (g_format == F_UNKNOWN)
-			{
-				g_format = F_TINYMUSH;
-				g_version = 1;
-			}
-
 			if (!read_object(f, &content, &i))
 			{
 				return -1;
@@ -662,18 +630,8 @@ dbref flat3_read(FILE *f, int *db_format, int *db_version, int *db_flags)
 			}
 
 			*db_version = g_version;
-			*db_format = g_format;
+			*db_format = F_TINYMUSH;
 			*db_flags = g_flags;
-
-			if (!content.typed_quotas)
-			{
-				fix_typed_quotas();
-			}
-
-			if (g_format == F_MUX)
-			{
-				fix_mux_zones();
-			}
 
 			return mushstate.db_top;
 
@@ -896,7 +854,7 @@ int flat3_write(FILE *f, int flags, int next, const int *old_table, int *n_atrt)
 	int n_objt = 0;
 
 	/**
-	 * Write database information. TinyMUSH 2 wrote '+V', MUX wrote '+X',
+	 * Write database information. TinyMUSH 2 wrote '+V', TinyMUX '+X',
 	 * 3.0 writes '+T'.
 	 *
 	 */

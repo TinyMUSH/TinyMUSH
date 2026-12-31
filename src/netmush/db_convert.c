@@ -65,26 +65,6 @@ void info(int fmt, int flags, int ver)
 		cp = "TinyMUSH-3";
 		break;
 
-	case F_MUX:
-		cp = "TinyMUX";
-		break;
-
-	case F_MUSH:
-		cp = "TinyMUSH";
-		break;
-
-	case F_MUSE:
-		cp = "TinyMUSE";
-		break;
-
-	case F_MUD:
-		cp = "TinyMUD";
-		break;
-
-	case F_MUCK:
-		cp = "TinyMUCK";
-		break;
-
 	default:
 		cp = "*unknown*";
 		break;
@@ -114,24 +94,12 @@ void info(int fmt, int flags, int ver)
 
 	if (flags & V_ATRKEY)
 	{
-		if ((fmt == F_MUSH) && (ver == 2))
-		{
-			log_write_raw(1, " ExtLocks");
-		}
-		else
-		{
-			log_write_raw(1, " AtrKey");
-		}
+		log_write_raw(1, " AtrKey");
 	}
 
 	if (flags & V_PARENT)
 	{
 		log_write_raw(1, " Parent");
-	}
-
-	if (flags & V_COMM)
-	{
-		log_write_raw(1, " Comm");
 	}
 
 	if (flags & V_ATRMONEY)

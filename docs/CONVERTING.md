@@ -14,7 +14,7 @@ This page is for games that run TinyMUX, PennMUSH, RhostMUSH or TinyMUSH 2.2. Fo
 
 It was tried with files of TinyMUX 2.14 and PennMUSH 1.8.8. It also knows the older formats of TinyMUX 2, tried with files made for the tests, and those of PennMUSH since 1.7.7. If you have an older PennMUSH, load your database once with a recent one, which writes it again. For RhostMUSH, it was tried with the two small games that come with the sources of its version 4.
 
-**Do not load these files directly.** The server refuses those of PennMUSH, of RhostMUSH, and of TinyMUX 2.7 and newer. It cannot tell the older files of TinyMUX 2 from those of TinyMUX 1: it loads them, but some flags, powers and attributes are wrong.
+The server does not read these files itself: it refuses them, and leaves the current database untouched.
 
 1. Get the files of the old game, while it is stopped:
 
@@ -118,7 +118,7 @@ What to know:
 
 ## TinyMUX 1.x and TinyMUSH 2.2
 
-`scripts/import_flatfile.py` also converts these games. It was tried with files made for the tests, not with a real game of that time: look at the result with care. The server can still read their database directly, but without changing the softcode, the channels and the mail.
+`scripts/import_flatfile.py` also converts these games. It was tried with files made for the tests, not with a real game of that time: look at the result with care. Since v4.0.0.1613, the server does not read these files itself.
 
 1. With the old server, export the database to a flatfile, for example with its `db_unload` script. Keep a copy of the whole old game.
 

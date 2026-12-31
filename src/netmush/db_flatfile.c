@@ -123,88 +123,44 @@ bool db_flatfile_complete(FILE *f)
 }
 
 /**
- * @brief Is this a flatfile of RhostMUSH?
+ * @brief Find the flatfiles of the other servers: they must be converted
  *
- * It starts like those of TinyMUSH 2, but each object has more fields. The last one is a list of zones, that ends with
- * -1. In TinyMUSH 2, the last field is a word of flags, which is never -1.
- *
- * @param f File, read again from its beginning after this
- * @return true if RhostMUSH wrote it
- */
-static bool rhost_flatfile(FILE *f)
-{
-	char line[SBUF_SIZE] = "", previous[SBUF_SIZE] = "";
-	bool whole = true, found = false;
-	int fields = -1; /* Lines since the first object: its name is not a field */
-
-	rewind(f);
-
-	while (fgets(line, sizeof(line), f))
-	{
-		bool start = whole; /* A long line comes in several parts */
-
-		whole = strchr(line, '\n') != NULL;
-
-		if (!start)
-		{
-			continue;
-		}
-
-		if (fields >= 0)
-		{
-			fields++;
-		}
-		else if (line[0] == '!' && isdigit((unsigned char)line[1]))
-		{
-			fields = 0;
-		}
-
-		if (fields > 1 && (!strcmp(line, "<\n") || (line[0] == '>' && isdigit((unsigned char)line[1]))))
-		{
-			found = !strcmp(previous, "-1\n");
-			break;
-		}
-
-		memcpy(previous, line, sizeof(previous));
-	}
-
-	rewind(f);
-	return found;
-}
-
-/**
- * @brief Find the flatfiles of the other servers, that would be refused later or, worse, loaded with errors
- *
- * TinyMUX 2 gives other meanings to some attributes, flags and powers. The versions 1 and 2 of its format can also come
- * from the TinyMUX 1 that we know: they are read as before. Since PennMUSH 1.7.7, its files have labels.
+ * Those of TinyMUSH 2 and of RhostMUSH start in the same way. Since PennMUSH 1.7.7, its files have labels.
  *
  * @param f File, read again from its beginning after this
- * @return const char* Name of the server that wrote it, or NULL
+ * @return const char* What the file is, or NULL if it is one of ours: the format of TinyMUSH 3 starts with +T
  */
 static const char *foreign_flatfile(FILE *f)
 {
 	char start[SBUF_SIZE] = "";
-	const char *server = NULL, *next = NULL;
+	const char *next = NULL;
+
+	if (flat4_detect(f))
+	{
+		return NULL;
+	}
 
 	rewind(f);
 	start[fread(start, 1, sizeof(start) - 1, f)] = '\0';
 	rewind(f);
 	next = strchr(start, '\n');
 
-	if (!strncmp(start, "+X", 2) && (strtol(start + 2, NULL, 10) & V_MASK) > 2)
+	if (!strncmp(start, "+T", 2))
 	{
-		server = "TinyMUX";
-	}
-	else if (!strncmp(start, "+V", 2) && next && (!strncmp(next + 1, "dbversion ", 10) || !strncmp(next + 1, "savedtime ", 10) || !strncmp(next + 1, "+FLAGS", 6)))
-	{
-		server = "PennMUSH";
-	}
-	else if (!strncmp(start, "+V", 2) && (strtol(start + 2, NULL, 10) & V_XFLAGS) && rhost_flatfile(f))
-	{
-		server = "RhostMUSH";
+		return NULL;
 	}
 
-	return server;
+	if (!strncmp(start, "+X", 2))
+	{
+		return "from TinyMUX";
+	}
+
+	if (!strncmp(start, "+V", 2))
+	{
+		return (next && (!strncmp(next + 1, "dbversion ", 10) || !strncmp(next + 1, "savedtime ", 10) || !strncmp(next + 1, "+FLAGS", 6))) ? "from PennMUSH" : "from TinyMUSH 2 or RhostMUSH";
+	}
+
+	return "not from TinyMUSH 3 or 4";
 }
 
 /**
@@ -227,7 +183,7 @@ dbref db_read_flatfile(FILE *f, int *db_format, int *db_version, int *db_flags)
 
 	if (foreign)
 	{
-		log_write_raw(1, "This flatfile is from %s. Convert it first with scripts/import_flatfile.py: see docs/CONVERTING.md.\n", foreign);
+		log_write_raw(1, "This flatfile is %s. Convert it first with scripts/import_flatfile.py: see docs/CONVERTING.md.\n", foreign);
 		return -1;
 	}
 
