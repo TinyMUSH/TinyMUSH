@@ -12524,6 +12524,24 @@ def test_color_conversions(new_server, checks):
     server.stop()
 
 
+def test_grep_functions(new_server, checks):
+    """grep(), wildgrep() and regrep() each search in their own way, and only those with an i do not see the case."""
+    server = new_server("main")
+    wizard = players(server)[0]
+
+    for name, text in (("G_ONE", "a $cost of 5"), ("G_TWO", "A.C"), ("G_THREE", "abc")):
+        wizard.run(f"&{name} me={text}")
+
+    for call, expected in (("grepi(me,g_*,$COST)", "G_ONE"), ("grepi(me,g_*,a.c)", "G_TWO"), ("grepi(me,g_*,ABC)", "G_THREE"), ("grepi(me,g_*,$)", "G_ONE"),
+                           ("grep(me,g_*,$cost)", "G_ONE"), ("grep(me,g_*,$COST)", ""), ("grep(me,g_*,a.c)", ""), ("grep(me,g_*,A.C)", "G_TWO"),
+                           ("wildgrep(me,g_*,a?c)", "G_THREE G_TWO"), ("wildgrep(me,g_*,*$c*)", "G_ONE"),
+                           ("regrep(me,g_*,a.c)", "G_THREE"), ("regrep(me,g_*,ABC)", ""), ("regrep(me,g_*,^A)", "G_TWO"),
+                           ("regrepi(me,g_*,^a.c$)", "G_THREE G_TWO"), ("regrepi(me,g_*,COST)", "G_ONE")):
+        found = re.search(r"<<(.*?)>>", wizard.run(f"think <<[sort({call})]>>"), re.S)
+        answer = found.group(1) if found else "nothing"
+        checks.check(call, answer == expected, answer)
+
+
 def test_color_functions(new_server, checks):
     """A function that compares texts does not see their colors, and what it gives back keeps its own."""
     server = new_server("main", start=False)
@@ -19043,6 +19061,7 @@ TESTS = {
     "colors": test_colors,
     "colorconversions": test_color_conversions,
     "colorfunctions": test_color_functions,
+    "grepfunctions": test_grep_functions,
     "coloredexits": test_colored_exits,
     "locktexts": test_lock_texts,
     "samenameexits": test_same_name_exits,
