@@ -23,6 +23,7 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 - [Panels](docs/PANELS.md), [sounds](docs/SOUNDS.md) and commands in the text (`help CLICKS`) for the web client, Mudlet and others.
 - The game can run an attribute when something happens: see `wizhelp event_handler`.
 - [SQL](INSTALL.md#sql), with SQLite, PostgreSQL or MariaDB.
+- A [space engine](src/modules/space/README.md): ships, planets and combat, in a module.
 - `@warnings` and `@wcheck` find what is missing or wrong in what you built.
 
 **For those who run a game**
@@ -41,6 +42,18 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 - [Modules](docs/Code/MODULES.md) can have their own flags, powers, help, operations of the API, network protocols, and programs beside the server.
 
 ## Versions
+
+### v4.0.0.1569
+
+- **A space engine, in the new module `space`.** The module does the physics and the navigation. The ship itself, with its rooms, consoles, crew and texts, is softcode. It is not loaded by default: add `module space` to the configuration, then see `help space engine` and `wizhelp @space`.
+  - Star systems with stars, planets, moons, asteroids, comets, black holes, nebulae and belts. Each system has its own speed of time.
+  - Real inertia, gravity, orbits, air and ground, or an assisted mode that brakes for the pilot. Warp, for the ships that have it.
+  - An autopilot that goes to a place, enters an orbit, lands, docks, intercepts another ship or takes its speed. `spplan()` tells the time and the fuel before the departure.
+  - Sensors that only show what a ship can detect, devices that share the energy, beams, missiles, shields and damage.
+  - Events that run the attributes `` SPACE`... `` of the ship.
+  - A [small world](src/modules/space/demo/README.md) to try it, with two ships and their consoles.
+- A module can run an attribute of any object when something happens to it: `run_object_event()`.
+- The help of `dbconvert` no longer shows the option `-D`, that changes nothing: the directory is the one of the database that is given.
 
 ### v4.0.0.1549
 
