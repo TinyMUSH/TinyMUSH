@@ -9002,8 +9002,9 @@ def test_logins(new_server, checks):
         checks.check("quick answers during many wrong passwords", sorted(times)[25] < 0.04, str(times))
 
         if several:
-            size = log.stat().st_size
             sock = visitor(3)
+            answer(sock, b"WHO")  # The time to connect does not count
+            size = log.stat().st_size
             sock.sendall(b"connect Old Same12-pass\nthink I am [name(me)]\n")
             found = answer(sock, b"I am Old")
             before = refused_before(size)
