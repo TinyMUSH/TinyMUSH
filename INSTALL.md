@@ -1,6 +1,7 @@
 # TinyMUSH Installation Guide
 
 - [Quick Start](#quick-start)
+- [The Installer](#the-installer)
 - [Prerequisites](#prerequisites)
 - [Build and Install](#build-and-install)
 - [Several Games on One Computer](#several-games-on-one-computer)
@@ -22,7 +23,13 @@
 
 ## Quick Start
 
-On Ubuntu or Debian:
+One command asks a few questions, then installs a new game or imports yours:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/TinyMUSH/TinyMUSH/master/install.sh | sh
+```
+
+[The Installer](#the-installer) explains it. To do the same by hand on Ubuntu or Debian:
 
 ```bash
 sudo apt install git build-essential cmake libcrypt-dev liblmdb-dev libgdbm-dev libpcre2-dev libutf8proc-dev libssh-dev libsqlite3-dev zlib1g-dev libssl-dev
@@ -37,6 +44,63 @@ cd game
 ```
 
 The game listens on port **6250**. The password of God (#1) is **potrzebie**: [change it](#initial-setup) at once.
+
+## The Installer
+
+`install.sh` works on Ubuntu, Debian, macOS with [Homebrew](https://brew.sh), and [WSL2](#windows). To read it before you run it:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/TinyMUSH/TinyMUSH/master/install.sh
+less install.sh
+sh install.sh
+```
+
+It asks before it installs the missing tools with `sudo apt` or `brew`. Use your own account: as root, it makes an account for the game first.
+
+- **A new game**: it asks for the modules, the name, the ports, the password of God (#1), and if you want [MudCore](https://github.com/TinyMUSH/MudCore), a set of rooms and commands to start with.
+- **A game that exists**: it looks for the games of your account, or you give the path of a directory, a flatfile or a backup. It reads TinyMUSH 2, 3 and 4, TinyMUX, PennMUSH and RhostMUSH. Stop the old game first. The installer works on a copy, and does not change the old game. If something must be checked, the list is in `import-report.txt`: see [CONVERTING.md](docs/CONVERTING.md).
+
+The players come from outside only if your [firewall](#open-the-firewall) accepts the ports.
+
+### The Command of the Game
+
+The installer stays in the directory of the game, under the name `tinymush`, and keeps your choices in `install.conf`:
+
+| Command | What it does |
+|---|---|
+| `./tinymush` | Shows the version, the modules, the ports, and if the game runs |
+| `./tinymush start`, `stop`, `restart` | |
+| `./tinymush configure` | Asks again for the modules and the settings |
+| `./tinymush password` | Gives a new password to God (#1), when it is lost |
+| `./tinymush update` | Installs the last version |
+| `./tinymush boot on`, `boot off` | Starts the game with the computer, or not |
+
+`update` first updates this command itself, if there is a newer one. It builds the new version while the game runs, saves the database and the configuration in `game/backups`, then restarts the game. If the new version does not start, the old one comes back with its data. The texts that you changed in `game/docs` are kept.
+
+The directory has the game in `game/`, and the sources in `source/`. You can move it: stop the game, move the directory, then type `./tinymush start` there.
+
+### Without Questions
+
+`--yes` takes the usual answers, and `--set NAME=VALUE` gives one in advance. For a program, the password of God comes from the variable `TINYMUSH_PASSWORD`. Without it, the installer makes one and shows it at the end.
+
+```bash
+sh install.sh --yes --set DIRECTORY=$HOME/mygame --set NAME="My Game" --set PORT=6250 --set MUDCORE=n
+```
+
+| Name | Value |
+|---|---|
+| `ACTION` | `1` for a new game, `2` to import one |
+| `OLD` | Path of the game to import |
+| `TINYMUX1` | `y` if the flatfile comes from TinyMUX 1 |
+| `DIRECTORY` | Where to install |
+| `PACKAGES` | `y` to install the missing tools |
+| `MODULE_mail`, `MODULE_comsys`, `MODULE_bbs`, `MODULE_space`, `MODULE_sql`, `MODULE_agent` | `y` or `n` |
+| `NAME`, `OWNER` | Name of the game, address of its administrator |
+| `PORT`, `SSH_PORT` | Port, or `no` for SSH |
+| `IPV6`, `VISITORS_CREATE`, `MUDCORE`, `DAILY_BACKUP`, `BOOT`, `START` | `y` or `n` |
+| `ACCOUNT` | As root, the account of the game |
+
+`--branch NAME` follows a branch of the sources instead of the published versions. `sh install.sh help` has the other options.
 
 ## Prerequisites
 
@@ -642,6 +706,8 @@ cp -p restore/ssh_host_key db/
 To write only the flatfiles, `backups/netmush.db.FLAT` and those of the modules, use `@dump/flatfile` or `kill -USR2` instead.
 
 ## Upgrading
+
+For a game made by [the installer](#the-installer), type `./tinymush update`. For the others:
 
 1. Read [CHANGELOG.md](CHANGELOG.md#versions) for what changed.
 2. Make a backup with `@backup`, then stop the server with `@shutdown`.

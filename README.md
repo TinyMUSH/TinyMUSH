@@ -17,7 +17,15 @@ TinyMUSH is a server for text worlds that several people share: they explore, ta
 
 ## Quick Start
 
-TinyMUSH runs on Linux and macOS. On Windows, use [WSL2](INSTALL.md#windows).
+TinyMUSH runs on Linux and macOS. On Windows, use [WSL2](INSTALL.md#windows). This command installs a new game, or imports one from TinyMUSH, TinyMUX, PennMUSH or RhostMUSH:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/TinyMUSH/TinyMUSH/master/install.sh | sh
+```
+
+It asks what it needs to know, and leaves a command to start, change and update the game: see [the installer](INSTALL.md#the-installer).
+
+To build it yourself:
 
 ```bash
 # Tools and libraries (Ubuntu, Debian)

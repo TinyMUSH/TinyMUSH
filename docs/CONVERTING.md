@@ -1,6 +1,6 @@
 # Converting an Old Database
 
-This page is for games that run TinyMUX, PennMUSH, RhostMUSH or TinyMUSH 2.2. For a game that already runs TinyMUSH 3 or 4, export a flatfile and [load it](../INSTALL.md#loading-from-flatfile): no conversion is needed.
+This page is for games that run TinyMUX, PennMUSH, RhostMUSH or TinyMUSH 2.2. [The installer](../INSTALL.md#the-installer) does this conversion for you. This page says how to do it by hand, and what changes in the softcode. For a game that already runs TinyMUSH 3 or 4, export a flatfile and [load it](../INSTALL.md#loading-from-flatfile): no conversion is needed.
 
 - [TinyMUX 2, PennMUSH and RhostMUSH](#tinymux-2-pennmush-and-rhostmush)
 - [Leaving TinyMUSH 4](#leaving-tinymush-4)
