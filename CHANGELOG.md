@@ -43,7 +43,7 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
-### v4.0.0.XXXX
+### v4.0.0.1572
 
 - **The functions that compare texts no longer see their colors.** `switch(ansi(r,foo),foo,yes)` gave nothing, as in TinyMUSH 3: the codes of the colors were a part of the text.
   - `comp()`, `streq()`, `strmatch()`, `match()`, `matchall()`, `member()`, `isword()`, `isnum()`, `isdbref()`, `eq()`, `gt()` and those like them; the truth of `ifelse()`, `t()` or `not()`; `switch()`, `case()` and `@switch`; `grab()`, `remove()`, `ledit()`, `splice()`, `unique()`, `setunion()` and the other sets, `alphamin()`, `alphamax()`, `trim()`, `index()`; `wildmatch()`, `wildparse()`, and the functions with regular expressions.
