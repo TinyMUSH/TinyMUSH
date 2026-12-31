@@ -34,6 +34,7 @@ Tests:
     importold    games of TinyMUX 1 and TinyMUSH 2.2, converted by import_flatfile.py
     formats      text with printf() conversions, on channels and elsewhere
     startup      options, wrong settings, files and logs when the server starts
+    resetpassword  --reset-password: a lost password of God
     fulldisk     a write error of GDBM, and what the server advises after it
     recover      the recovery tool of GDBM, on good, damaged and old files
     lockorigin   %@ in a lock that uses the lock of another object
@@ -145,6 +146,7 @@ Usage:
 import html
 import argparse
 import base64
+import contextlib
 import ctypes
 import errno
 import fcntl
@@ -15095,6 +15097,119 @@ def test_program_in_path(new_server, checks):
     client.close()
 
 
+def test_resetpassword(new_server, checks):
+    server = new_server("main", start=False)
+    program = os.path.join(server.dir, "netmush")
+    env = dict(os.environ, ASAN_OPTIONS=f"detect_leaks=0:log_path={server.dir}/asan")
+
+    def reset(text, *args):
+        return subprocess.run([program, "--reset-password", *args, server.config], cwd=server.dir, env=env, input=text, capture_output=True, text=True, timeout=TIMEOUT, check=False)
+
+    def reset_in_terminal(*answers):
+        """Type the answers in a terminal. Returns the status, what it shows, and if it shows again what is typed."""
+        pid, terminal = pty.fork()
+
+        if pid == 0:
+            os.chdir(server.dir)
+            os.execve(program, [program, "--reset-password", server.config], env)
+
+        shown = b""
+
+        for question, answer in zip((b"New password for God (#1): ", b"Again: "), answers):
+            while question not in shown:
+                shown += os.read(terminal, 4096)
+
+            time.sleep(0.1)
+            os.write(terminal, answer)
+
+        with contextlib.suppress(OSError):
+            while True:
+                data = os.read(terminal, 4096)
+
+                if not data:
+                    break
+
+                shown += data
+
+        os.close(terminal)
+        return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), shown
+
+    def login(password):
+        """True if God connects with this password, False if the server refuses it."""
+        client = Client(server)
+        client.send(f"connect #1 {password}")
+        client.send("think THE-[add(40,2)]")
+
+        try:
+            client.read_until(b"THE-42", 3)
+            return True
+        except Failure:
+            return False
+        finally:
+            client.close()
+
+    result = reset("New-pass1\n")
+    checks.check("no database: refused", result.returncode != 0 and "There is no database" in result.stderr and not os.listdir(os.path.join(server.dir, "db")), repr(result))
+    server.start()
+    client = god(server)
+    client.run("&NOTE me=kept")
+    key = base64.b64encode(b"\0\0\0\x0bssh-ed25519\0\0\0 " + bytes(range(32))).decode()
+    checks.check("SSH key of the old owner", "Key added" in client.run(f"@sshkey/add potrzebie=ssh-ed25519 {key} old"))
+    result = reset("New-pass1\n")
+    checks.check("game that runs: refused", result.returncode != 0 and "already seems to be running" in result.stderr, repr(result))
+    checks.check("game that runs: not changed", login("potrzebie"))
+    server.stop()
+
+    for name, text in (("empty", "\n"), ("no input", ""), ("space", "Two words1\n"), ("control character", "Abc1\x03\n"), ("too long", "Xy1" * 200 + "\n")):
+        result = reset(text)
+        reason = "There is no password, or it is too long." if name in ("no input", "too long") else "This password is refused:"
+        checks.check(f"{name}: refused", result.returncode != 0 and reason in result.stderr and "Nothing is changed" in result.stderr, repr(result.stderr[-300:]))
+
+    checks.check("no temporary log left", not glob.glob(os.path.join(server.dir, "netmush.??????")))
+    result = reset("P%c[x];={1\n")
+    checks.check("password changed", result.returncode == 0 and "is changed" in result.stdout, repr((result.returncode, result.stdout, result.stderr[-500:])))
+    logs = "".join(read_file(path) for path in glob.glob(os.path.join(server.dir, "logs", "netmush.log*")))
+    checks.check("the log tells it", "--reset-password changed the password of God (#1)" in logs, logs[-300:])
+    checks.check("password not shown", "[x]" not in result.stdout + result.stderr + logs)
+    checks.check("the game does not run", not accepts(server))
+    server.start()
+    checks.check("old password refused", not login("potrzebie"))
+    checks.check("new password", login("P%c[x];={1"))
+    client = Client(server, ("#1", "P%c[x];={1"))
+    checks.check("the data is kept", "kept" in client.run("think v(NOTE)"))
+    checks.check("the SSH keys are removed", "You have no SSH key" in client.run("@sshkey"))
+    client.close()
+    server.stop()
+
+    status, shown = reset_in_terminal(b"Typed-pass1\n", b"Typed-pass2\n")
+    checks.check("terminal: different passwords", status != 0 and b"are different" in shown, repr(shown[-300:]))
+    status, shown = reset_in_terminal(b"Typed\x03")
+    checks.check("terminal: Ctrl-C", status != 0 and b"Nothing is changed" in shown, repr(shown[-300:]))
+    status, shown = reset_in_terminal(b"Typed-pass1\n", b"Typed-pass1\n")
+    checks.check("terminal: changed", status == 0 and b"is changed" in shown and b"Typed" not in shown, repr(shown[-300:]))
+    server.start()
+    checks.check("terminal: new password", login("Typed-pass1"))
+    server.stop()
+
+    # With a new database, or one that is loaded: the known password is never open to the network
+    flat = os.path.join(server.dir, "new.FLAT")
+    subprocess.run([os.path.join(server.dir, "dbconvert"), "-f", server.config, "--file", flat, os.path.join(server.dir, "db", "netmush.db")], cwd=server.dir, env=env, capture_output=True, timeout=TIMEOUT, check=False)
+    result = reset("Loaded-pass1\n", "--load-flatfile", flat)
+    checks.check("with a flatfile", result.returncode == 0, repr(result.stderr[-500:]))
+    server.start()
+    client = Client(server, ("#1", "Loaded-pass1"))
+    checks.check("with a flatfile: data", "kept" in client.run("think v(NOTE)"))
+    client.close()
+    server.stop()
+    result = reset("Minimal-pass1\n", "--mindb")
+    checks.check("with a minimal database", result.returncode == 0, repr(result.stderr[-500:]))
+    server.start()
+    checks.check("with a minimal database: password", login("Minimal-pass1") and not login("potrzebie"))
+    client = Client(server, ("#1", "Minimal-pass1"))
+    checks.check("with a minimal database: empty", "kept" not in client.run("think v(NOTE)"))
+    client.close()
+
+
 def test_startup(new_server, checks):
     server = new_server("main", start=False)
     config = read_file(server.config)
@@ -20471,6 +20586,7 @@ TESTS = {
     "export": test_export,
     "formats": test_formats,
     "startup": test_startup,
+    "resetpassword": test_resetpassword,
     "commontexts": test_common_texts,
     "programinpath": test_program_in_path,
     "fulldisk": test_full_disk,

@@ -57,6 +57,8 @@ Include:
   @password potrzebie=<new password>
   ```
 
+  You can also do it before the first start, with `./netmush --mindb --reset-password`, which creates a **new** database. For a game that exists, see [how to recover a lost password](docs/FAQ.md#how-do-i-recover-a-lost-password-for-god-1).
+
 - Have few wizards. A wizard can read and change almost everything.
 - There are no guests unless `guest_char_num` and `number_guests` are set in `netmush.conf`. The permission `no_guest` of the `access` parameter keeps a command from them.
 - `@quota` limits the number of objects that each player can create.
