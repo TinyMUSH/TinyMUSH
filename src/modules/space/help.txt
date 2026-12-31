@@ -1,0 +1,223 @@
+& space engine
+  Topic: Space engine
+ 
+  The module space moves ships: it knows where they are, how fast they go,
+  where they point and what their engines do. It does not show anything to
+  the players: the consoles, the crew, the energy, the weapons and the texts
+  are the work of the softcode of the game.
+ 
+  A ship is an object of the game that a builder put in a star system with
+  @space. It has inertia: without its engines, it keeps its speed forever.
+ 
+  The units are metres, seconds, kilograms, newtons and degrees. In each
+  system, x and y are the plane of the planets, and z is the north.
+ 
+  Time can be faster in space: with a factor of 60, a minute of the game is
+  an hour for the ships of this system. See spsystem().
+ 
+  See also: @space, spget(), spset(), sporder(), splist(), spsystem(),
+  spwarp(), space orders, space directions, space assisted, space events.
+ 
+& space directions
+  Topic: Directions in space
+ 
+  An orientation has three angles, in degrees:
+ 
+    heading   0 is toward x, 90 toward y, 180 toward -x, 270 toward -y.
+    pitch     From -90, the south, to 90, the north.
+    roll      The left side goes up when it is positive.
+ 
+  In the directions of the ship, the first number is toward the front, the
+  second toward the left, and the third toward the top. A negative number is
+  the other side. The drift of spget() and the thrust of sporder() use them.
+ 
+  Example: a ship that moves toward y, but looks toward x.
+ 
+  > think spget(Eagle,velocity) / spget(Eagle,orientation)
+  0 100 0 / 0 0 0
+  > think spget(Eagle,drift)
+  0 100 0
+  > think spset(Eagle,orientation,90 0 0)[spget(Eagle,drift)]
+  100 0 0
+ 
+  See also: spget(), sporder().
+ 
+& space assisted
+  Topic: Assisted mode of a ship
+ 
+  Without it, a ship only does what it is told: after a turn, it still goes
+  where it went before, with its front elsewhere. This is real, and hard to
+  fly.
+ 
+  With spset(<ship>, assisted, 1), the order 'speed' also removes what goes
+  to the sides, and stays active: the ship goes where it points, even when
+  it turns. It uses its side engines, their fuel, and the time that they
+  need: a ship without side engines still drifts.
+ 
+  See also: sporder(), spset().
+ 
+& space orders
+  Topic: Orders of a ship
+ 
+  The engines of a ship have one order at a time. A new one replaces it. The
+  direction is apart: a ship can turn and use its engines together.
+ 
+    thrust, <front>, <left>, <up>[, <time>]
+        Push with this part of the engines, from -1 to 1 in each direction,
+        during this time in seconds, or until another order.
+    speed, <m/s>
+        Reach this speed toward the front. See 'help space assisted'.
+    warp, <factor>
+        Go faster than light, straight ahead. Only for a ship with a maxwarp.
+        A factor of 0 stops it. The ship then has the speed that it had
+        before, and used no fuel: the energy is the work of the softcode.
+    turn, <heading>[, <pitch>, <roll>]
+        Turn to this direction of the system.
+    rotate, <heading>[, <pitch>, <roll>]
+        Turn by these angles, from the present direction of the ship.
+    stop
+        Stop the engines and the turn. The ship keeps its speed.
+ 
+  A turn takes the shortest way, at the turnrate of the ship.
+ 
+  Example:
+  > think sporder(Eagle,turn,90)[sporder(Eagle,thrust,1,0,0,30)]
+ 
+  See also: sporder(), space events, space directions.
+ 
+& space events
+  Topic: Events in space
+ 
+  When something happens to a ship, the module runs an attribute of its
+  object, with the rights of this object:
+ 
+    SPACE`DONE     The end of an order. %0 is the order: thrust, speed, warp
+                   or turn. %1 is 'done', 'fuel' (the tank is empty), 'limit'
+                   (it cannot go faster), 'impossible' (no engine can do it)
+                   or 'edge' (the end of space).
+    SPACE`FUEL     The tank is empty. %0 is 0.
+    SPACE`SYSTEM   The ship went from the system %1 to the system %0.
+ 
+  Example:
+  > &SPACE`DONE Eagle=@emit The computer says: order %0, %1.
+ 
+  See also: space orders, spsystem().
+ 
+& SPGET()
+  Function:  spget(<body>, <what>)
+ 
+  This function gives something about a body in space: a ship or a station.
+  <body> is its object, or its number in space. You must control this object,
+  or have the power space_builder. <what> can be:
+ 
+    position       x, y and z, in metres. Also x, y or z alone.
+    velocity       Its speed in the three directions of the system, in m/s.
+    drift          The same, in the directions of the ship.
+    speed          Its speed, whatever the direction.
+    orientation    Heading, pitch and roll. Also heading, pitch or roll alone.
+    order          What its engines do, and the numbers of this order. 'hold'
+                   is a speed that the assisted mode keeps.
+    timeleft       Seconds left for the order thrust. -1: no end.
+    turning        1 if it turns.
+    warp           Its present warp factor, or 0.
+    fuel           What is in the tank, in kg.
+    totalmass      Its mass with the fuel.
+    power          Part of the engines that works, from 0 to 1.
+    assisted       1 in assisted mode.
+    id, name, object, sort, system
+ 
+  And what only a builder changes: mass, radius, thrust, turnrate, fuelmax,
+  consumption, maxspeed and maxwarp. See 'help spset()'.
+ 
+  Example:
+  > think The Eagle goes at [round(spget(Eagle,speed),1)] m/s.
+ 
+  See also: spset(), space directions, space engine.
+ 
+& SPSET()
+  Function:  spset(<body>, <what>, <value>)
+ 
+  This function changes something about a body in space. It gives nothing, or
+  an error. Who controls the object of a ship can change:
+ 
+    assisted       1 or 0. See 'help space assisted'.
+    power          Part of the engines that works, from 0 to 1: energy,
+                   damage...
+    fuel           Only to have less of it.
+ 
+  The power space_builder is needed for the rest:
+ 
+    position, velocity, orientation    Three numbers each.
+    mass           In kg, without the fuel.
+    radius         In metres.
+    thrust         Six numbers, in newtons: the push toward the front, the
+                   back, the left, the right, the top and the bottom. Or one
+                   number for the six.
+    turnrate       In degrees per second.
+    fuelmax        Size of the tank, in kg.
+    consumption    Fuel for a push of one newton during one second, in kg.
+                   0: it never needs any. A real rocket is around 0.0003.
+    maxspeed       In m/s, without warp. 0: the limit of the game.
+    maxwarp        Highest warp factor. 0: never faster than light.
+    object         The object of the game that this body is.
+ 
+  See also: spget(), sporder(), @space.
+ 
+& SPORDER()
+  Function:  sporder(<ship>, <order>[, <number>][, <number>]...)
+ 
+  This function gives an order to a ship that you control. It gives nothing,
+  or an error. The numbers can also be in one argument, with spaces.
+ 
+  'help space orders' has the list. At the end of the order, the attribute
+  SPACE`DONE of the ship runs: see 'help space events'.
+ 
+  Example:
+  > think sporder(Eagle,speed,1500)
+ 
+  See also: spget(), space orders, space events.
+ 
+& SPLIST()
+  Function:  splist([<system>])
+ 
+  Without an argument, this function gives the numbers of the star systems.
+  The system 0 is the space between them.
+ 
+  With a system, by its number or its name, it gives the numbers of the
+  bodies in it that you control. With the power space_builder, all of them.
+ 
+  See also: spsystem(), spget().
+ 
+& SPSYSTEM()
+  Function:  spsystem(<system>, <what>)
+ 
+  This function gives something about a star system: its number or its name
+  is <system>. <what> can be:
+ 
+    id, name
+    clock          Its time, in seconds.
+    factor         Seconds of space for a second of the game.
+    stopped        1 if its time does not pass.
+    place          x, y and z in the galaxy, in light years. Empty if it is
+                   nowhere: ships cannot leave it by themselves.
+    radius         Its size, in metres.
+ 
+  A ship that goes out of a system that has a place comes in the system 0,
+  the deep space, and can fly to another one. There, its position is also in
+  metres, from the center of the galaxy.
+ 
+  See also: splist(), space engine.
+ 
+& SPWARP()
+  Function:  spwarp(<factor>)
+ 
+  This function gives the speed of a warp factor, in m/s. Divide it by
+  299792458 to compare it with light.
+ 
+  Two scales are possible: see 'wizhelp space_warp_scale'.
+ 
+    Factor     1     2      5      8       9     9.9
+    Speed      1    10    214   1024    1516    3035   times the light
+ 
+  See also: sporder(), space orders.
+ 

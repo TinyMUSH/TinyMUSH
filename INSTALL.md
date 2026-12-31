@@ -205,6 +205,7 @@ add_subdirectory(src/modules/comsys)
 add_subdirectory(src/modules/agent)
 add_subdirectory(src/modules/sql)
 add_subdirectory(src/modules/bbs)
+add_subdirectory(src/modules/space)
 #add_subdirectory(src/modules/skeleton)
 ```
 

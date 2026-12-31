@@ -1,0 +1,495 @@
+/**
+ * @file space_data.c
+ * @author TinyMUSH development team (https://github.com/TinyMUSH)
+ * @brief Space engine: the systems, the bodies and their file
+ * @ingroup modules
+ * @version 4.0
+ *
+ * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
+ *            You may distribute under the terms the Artistic License,
+ *            as specified in the COPYING file.
+ *
+ */
+
+#include "config.h"
+
+#include "constants.h"
+#include "typedefs.h"
+#include "macros.h"
+#include "externs.h"
+#include "prototypes.h"
+
+#include "space.h"
+
+#include <ctype.h>
+#include <errno.h>
+#include <math.h>
+#include <string.h>
+
+#define FILE_FORMAT 1 /**< Number of the format of the file */
+
+SPACE_SYSTEM *mod_space_systems = NULL;
+SPACE_BODY *mod_space_bodies = NULL;
+
+const char *const mod_space_sorts[] = {"ship", "station"};
+
+/* ---- Lists ---- */
+
+/** @brief The system that has this number, or NULL */
+SPACE_SYSTEM *mod_space_find_system(int id)
+{
+    SPACE_SYSTEM *system = mod_space_systems;
+
+    while (system && system->id != id)
+    {
+        system = system->next;
+    }
+
+    return system;
+}
+
+/** @brief A new system, at the end of the list. With an id of -1, it takes the first free number */
+SPACE_SYSTEM *mod_space_add_system(int id, const char *name)
+{
+    SPACE_SYSTEM *system = XCALLOC(1, sizeof(SPACE_SYSTEM), "space system"), **end = &mod_space_systems;
+
+    for (int next = 0; id < 0; next++)
+    {
+        id = mod_space_find_system(next) ? -1 : next;
+    }
+
+    system->id = id;
+    system->factor = 1;
+    XSTRNCPY(system->name, name, SPACE_NAME_SIZE - 1);
+
+    while (*end)
+    {
+        end = &(*end)->next;
+    }
+
+    *end = system;
+    return system;
+}
+
+/** @brief How many systems, with the space between them */
+int mod_space_count_systems(void)
+{
+    int count = 0;
+
+    for (SPACE_SYSTEM *system = mod_space_systems; system; system = system->next)
+    {
+        count++;
+    }
+
+    return count;
+}
+
+/** @brief The body that has this number, or NULL */
+SPACE_BODY *mod_space_find_body(int id)
+{
+    SPACE_BODY *body = mod_space_bodies;
+
+    while (body && body->id != id)
+    {
+        body = body->next;
+    }
+
+    return body;
+}
+
+/** @brief The body of an object of the game, or NULL */
+SPACE_BODY *mod_space_find_object(int object)
+{
+    SPACE_BODY *body = mod_space_bodies;
+
+    while (body && (body->object != object || object == NOTHING))
+    {
+        body = body->next;
+    }
+
+    return body;
+}
+
+/** @brief How many bodies */
+int mod_space_count_bodies(void)
+{
+    int count = 0;
+
+    for (SPACE_BODY *body = mod_space_bodies; body; body = body->next)
+    {
+        count++;
+    }
+
+    return count;
+}
+
+/** @brief A new body, stopped at the origin. With an id of -1, it takes the number after the highest one */
+SPACE_BODY *mod_space_add_body(int id, SPACE_SYSTEM *system)
+{
+    SPACE_BODY *body = XCALLOC(1, sizeof(SPACE_BODY), "space body"), **end = &mod_space_bodies;
+    int highest = 0;
+
+    while (*end)
+    {
+        highest = ((*end)->id > highest) ? (*end)->id : highest;
+        end = &(*end)->next;
+    }
+
+    body->id = (id < 0) ? highest + 1 : id;
+    body->object = NOTHING;
+    body->system = system;
+    body->mass = 1000;
+    body->radius = 1;
+    body->power = 1;
+    body->epoch = system->clock;
+    body->orientation = body->target = (QUATERNION){1, 0, 0, 0};
+    body->time_left = -1;
+    *end = body;
+    return body;
+}
+
+/** @brief Take a body out of space, and free it */
+void mod_space_remove_body(SPACE_BODY *body)
+{
+    for (SPACE_BODY **link = &mod_space_bodies; *link; link = &(*link)->next)
+    {
+        if (*link == body)
+        {
+            *link = body->next;
+            XFREE(body);
+            return;
+        }
+    }
+}
+
+/** @brief It must be empty */
+void mod_space_remove_system(SPACE_SYSTEM *system)
+{
+    for (SPACE_SYSTEM **link = &mod_space_systems; *link; link = &(*link)->next)
+    {
+        if (*link == system)
+        {
+            *link = system->next;
+            XFREE(system);
+            return;
+        }
+    }
+}
+
+/* ---- Numbers ---- */
+
+/**
+ * @brief Read some numbers separated by spaces
+ *
+ * @param text   Text
+ * @param low    Lowest value
+ * @param high   Highest one
+ * @param values Results
+ * @param count  Most numbers to read
+ * @return How many, or -1 if the text has something else, too many, or one out of the limits
+ */
+int mod_space_read_numbers(const char *text, double low, double high, double *values, int count)
+{
+    int found = 0;
+
+    while (*(text += strspn(text, " ")))
+    {
+        char *end = NULL;
+
+        /* Not "inf", "nan", nor base 16 */
+        if (found == count || text[strspn(text, "+-0123456789.eE")] == 'x' || strspn(text, "+-0123456789.eE") == 0)
+        {
+            return -1;
+        }
+
+        errno = 0;
+        const double value = strtod(text, &end);
+
+        if (end == text || (*end && *end != ' ') || !isfinite(value) || value < low || value > high)
+        {
+            return -1;
+        }
+
+        values[found++] = value;
+        text = end;
+    }
+
+    return found;
+}
+
+/** @brief Read one number, and nothing else, within limits */
+bool mod_space_read_number(const char *text, double low, double high, double *value)
+{
+    return mod_space_read_numbers(text, low, high, value, 1) == 1;
+}
+
+/* ---- File ---- */
+
+/** @brief Write some numbers with all their digits */
+static void write_numbers(FILE *f, const char *name, const double *values, int count)
+{
+    fputs(name, f);
+
+    for (int i = 0; i < count; i++)
+    {
+        fprintf(f, " %.17g", values[i]);
+    }
+
+    fputc('\n', f);
+}
+
+/** @brief Write everything: called by the server */
+void mod_space_dump_database(FILE *f)
+{
+    fprintf(f, "space %d\n", FILE_FORMAT);
+
+    for (const SPACE_SYSTEM *system = mod_space_systems; system; system = system->next)
+    {
+        fprintf(f, "system %d\nname %s\nclock %lld\n", system->id, system->name, (long long)system->clock);
+        write_numbers(f, "factor", &system->factor, 1);
+        fprintf(f, "stopped %d\nplaced %d\n", system->stopped, system->placed);
+        write_numbers(f, "place", (const double[]){system->place.x, system->place.y, system->place.z}, 3);
+        fputs("end\n", f);
+    }
+
+    for (const SPACE_BODY *body = mod_space_bodies; body; body = body->next)
+    {
+        const QUATERNION o = body->orientation, t = body->target;
+
+        fprintf(f, "body %d\nobject %d\nin %d\nsort %s\nname %s\nepoch %lld\n", body->id, body->object, body->system->id, mod_space_sorts[body->sort], body->name, (long long)body->epoch);
+        write_numbers(f, "mass", &body->mass, 1);
+        write_numbers(f, "radius", &body->radius, 1);
+        write_numbers(f, "thrust", body->thrust, ENGINE_COUNT);
+        write_numbers(f, "turnrate", &body->turn_rate, 1);
+        write_numbers(f, "fuel", &body->fuel, 1);
+        write_numbers(f, "fuelmax", &body->fuel_max, 1);
+        write_numbers(f, "consumption", &body->consumption, 1);
+        write_numbers(f, "maxspeed", &body->max_speed, 1);
+        write_numbers(f, "maxwarp", &body->max_warp, 1);
+        write_numbers(f, "power", &body->power, 1);
+        write_numbers(f, "position", (const double[]){body->position.x, body->position.y, body->position.z}, 3);
+        write_numbers(f, "velocity", (const double[]){body->velocity.x, body->velocity.y, body->velocity.z}, 3);
+        write_numbers(f, "orientation", (const double[]){o.w, o.x, o.y, o.z}, 4);
+        write_numbers(f, "target", (const double[]){t.w, t.x, t.y, t.z}, 4);
+        write_numbers(f, "wanted", body->wanted, 3);
+        write_numbers(f, "timeleft", &body->time_left, 1);
+        fprintf(f, "state %d %d %d %d %d\nend\n", body->order, body->assisted, body->turning, body->holding, body->told);
+    }
+}
+
+/** @brief One line of a body. A name that is not known is ignored */
+static bool read_body_line(SPACE_BODY *body, const char *name, const char *value)
+{
+    double v[ENGINE_COUNT] = {0};
+    const struct
+    {
+        const char *name;
+        double *values, low, high;
+        int count;
+    } numbers[] = {
+        {"mass", &body->mass, 1e-6, 1e40, 1},
+        {"radius", &body->radius, 1e-6, 1e13, 1},
+        {"thrust", body->thrust, 0, 1e30, ENGINE_COUNT},
+        {"turnrate", &body->turn_rate, 0, 3600, 1},
+        {"fuel", &body->fuel, 0, 1e30, 1},
+        {"fuelmax", &body->fuel_max, 0, 1e30, 1},
+        {"consumption", &body->consumption, 0, 1e6, 1},
+        {"maxspeed", &body->max_speed, 0, LIGHT_SPEED, 1},
+        {"maxwarp", &body->max_warp, 0, 100, 1},
+        {"power", &body->power, 0, 1, 1},
+        {"wanted", body->wanted, -LIGHT_SPEED, LIGHT_SPEED, 3},
+        {"timeleft", &body->time_left, -1, 1e12, 1},
+    };
+
+    for (size_t i = 0; i < sizeof(numbers) / sizeof(numbers[0]); i++)
+    {
+        if (!strcmp(name, numbers[i].name))
+        {
+            if (mod_space_read_numbers(value, numbers[i].low, numbers[i].high, v, numbers[i].count) != numbers[i].count)
+            {
+                return false;
+            }
+
+            XMEMCPY(numbers[i].values, v, numbers[i].count * sizeof(double));
+            return true;
+        }
+    }
+
+    if (!strcmp(name, "object"))
+    {
+        body->object = atoi(value);
+    }
+    else if (!strcmp(name, "name"))
+    {
+        XSTRNCPY(body->name, value, SPACE_NAME_SIZE - 1);
+    }
+    else if (!strcmp(name, "sort"))
+    {
+        for (int i = 0; i < SORT_COUNT; i++)
+        {
+            body->sort = strcmp(value, mod_space_sorts[i]) ? body->sort : (SPACE_SORT)i;
+        }
+    }
+    else if (!strcmp(name, "epoch"))
+    {
+        body->epoch = strtoll(value, NULL, 10);
+    }
+    else if (!strcmp(name, "in"))
+    {
+        SPACE_SYSTEM *system = mod_space_find_system(atoi(value));
+
+        body->system = system ? system : body->system;
+        return system != NULL;
+    }
+    else if (!strcmp(name, "position") || !strcmp(name, "velocity"))
+    {
+        if (mod_space_read_numbers(value, -DEEP_RADIUS, DEEP_RADIUS, v, 3) != 3)
+        {
+            return false;
+        }
+
+        *((*name == 'p') ? &body->position : &body->velocity) = (VECTOR){v[0], v[1], v[2]};
+    }
+    else if (!strcmp(name, "orientation") || !strcmp(name, "target"))
+    {
+        if (mod_space_read_numbers(value, -1.001, 1.001, v, 4) != 4 || fabs(v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3] - 1) > 1e-6)
+        {
+            return false;
+        }
+
+        *((*name == 'o') ? &body->orientation : &body->target) = (QUATERNION){v[0], v[1], v[2], v[3]};
+    }
+    else if (!strcmp(name, "state"))
+    {
+        if (mod_space_read_numbers(value, 0, ORDER_WARP, v, 5) != 5)
+        {
+            return false;
+        }
+
+        body->order = (SPACE_ORDER)v[0];
+        body->assisted = v[1] != 0;
+        body->turning = v[2] != 0;
+        body->holding = v[3] != 0;
+        body->told = v[4] != 0;
+    }
+
+    return true;
+}
+
+/** @brief Read what mod_space_dump_database() wrote. A wrong line is ignored, and the log tells it */
+void mod_space_load_database(FILE *f)
+{
+    char *line = XMALLOC(LBUF_SIZE, "line");
+    SPACE_SYSTEM *system = NULL;
+    SPACE_BODY *body = NULL;
+    int wrong = 0, dropped = 0;
+
+    while (fgets(line, LBUF_SIZE, f))
+    {
+        line[strcspn(line, "\r\n")] = '\0';
+
+        char *value = strchr(line, ' ');
+        value = value ? (*value = '\0', value + 1) : line + strlen(line);
+
+        if (!strcmp(line, "space"))
+        {
+            if (atoi(value) != FILE_FORMAT)
+            {
+                log_write(LOG_ALWAYS, "SPC", "LOAD", "Unknown format of the file of space: %s", value);
+                break;
+            }
+        }
+        else if (!strcmp(line, "system"))
+        {
+            const int id = atoi(value);
+
+            /* The space between the systems is always there: the file only has its clock */
+            system = mod_space_find_system(id);
+            system = (id < 0 || (system && id != DEEP_SPACE)) ? NULL : system ? system : mod_space_add_system(id, "");
+            body = NULL;
+            wrong += (system == NULL);
+        }
+        else if (!strcmp(line, "body"))
+        {
+            const int id = atoi(value);
+
+            system = NULL;
+            body = (id < 1 || mod_space_find_body(id) || !mod_space_systems) ? NULL : mod_space_add_body(id, mod_space_systems);
+            wrong += (body == NULL);
+        }
+        else if (!strcmp(line, "end"))
+        {
+            system = NULL;
+            body = NULL;
+        }
+        else if (body)
+        {
+            wrong += !read_body_line(body, line, value);
+        }
+        else if (system)
+        {
+            double v[3] = {0};
+
+            if (!strcmp(line, "name"))
+            {
+                XSTRNCPY(system->name, value, SPACE_NAME_SIZE - 1);
+            }
+            else if (!strcmp(line, "clock"))
+            {
+                const long long clock = strtoll(value, NULL, 10);
+
+                system->clock = (clock < 0) ? 0 : (clock > MAX_CLOCK) ? MAX_CLOCK : clock;
+            }
+            else if (!strcmp(line, "factor"))
+            {
+                system->factor = mod_space_read_number(value, MIN_FACTOR, MAX_FACTOR, v) ? v[0] : (wrong++, 1);
+            }
+            else if (!strcmp(line, "stopped"))
+            {
+                system->stopped = atoi(value) != 0;
+            }
+            else if (!strcmp(line, "placed"))
+            {
+                system->placed = atoi(value) != 0;
+            }
+            else if (!strcmp(line, "place"))
+            {
+                if (mod_space_read_numbers(value, -1e5, 1e5, v, 3) == 3)
+                {
+                    system->place = (VECTOR){v[0], v[1], v[2]};
+                }
+                else
+                {
+                    wrong++;
+                }
+            }
+        }
+    }
+
+    XFREE(line);
+
+    /* The database can be older than this file, or changed by hand */
+    for (SPACE_BODY *next = NULL, *b = mod_space_bodies; b; b = next)
+    {
+        next = b->next;
+
+        /* Never two bodies for an object */
+        const bool twice = b->object != NOTHING && mod_space_find_object(b->object) != b;
+
+        if (twice || (!mushstate.standalone && b->object != NOTHING && (!Good_obj(b->object) || Going(b->object))))
+        {
+            mod_space_remove_body(b);
+            dropped++;
+            continue;
+        }
+
+        b->epoch = (b->epoch > b->system->clock || b->epoch < 0) ? b->system->clock : b->epoch;
+        b->turning = b->turning && b->turn_rate > 0;
+        b->fuel_max = fmax(b->fuel, b->fuel_max);
+    }
+
+    if (wrong || dropped)
+    {
+        log_write(LOG_ALWAYS, "SPC", "LOAD", "File of space: %d wrong lines ignored, %d bodies without object dropped", wrong, dropped);
+    }
+}

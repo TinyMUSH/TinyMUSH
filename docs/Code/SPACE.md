@@ -2,7 +2,7 @@
 
 A module, `space`, that simulates ships and planets. **The module does the physics and the navigation. The softcode does the ship**: its consoles, crew, energy, weapons, damage and texts.
 
-Nothing is written yet. The four choices of [Decided](#decided) are approved; the rest of this page is a proposal, that each step can correct.
+The choices of [Decided](#decided) are approved; the rest of this page is a proposal, that each step can correct. [Steps](#steps) tells what is written.
 
 - [Decided](#decided)
 - [Where This Engine Stands](#where-this-engine-stands)
@@ -28,6 +28,9 @@ Nothing is written yet. The four choices of [Decided](#decided) are approved; th
 | Scale | Star systems apart from each other. A ship goes from one to the other with a jump that the softcode permits |
 | Time | Each system has a **factor**: with 60, a minute of the game is an hour of space |
 | Server stopped | Space stops too, and starts again where it was |
+| Place and direction | Each ship has x, y and z, and can be steered: heading, pitch and roll |
+| Space or atmosphere | The engine knows where a ship is, and the air changes its flight |
+| Speed | As in Star Trek: always slower than light with the normal engines, faster with warp. Each ship has its own highest factor, and 0, as for an Eagle, means never faster than light |
 
 ## Where This Engine Stands
 
@@ -73,6 +76,12 @@ The price: no Lagrange points, and a small error near the limit of a sphere. The
 **Orientation** is a quaternion: no direction where the commands lock. The softcode sees heading, pitch and roll.
 
 **Assisted mode** is not another physics. The module computes the thrust that brings the ship to the speed asked, within what its engines can do. Near a planet, "stopped" means that it turns with it.
+
+**Warp** is apart from the normal engines. The ship goes straight ahead, at the speed of its factor, and finds its real speed again when it stops: no energy comes from it. Two scales, as in the series: the cube of the factor, or its power 10/3 with a limit at 10. The normal engines cannot pass `space_sublight`, a quarter of the speed of light, or the lower limit of the ship.
+
+**Between the systems** is a system of its own, number 0, 10^21 m wide. A system that has a place in the galaxy, in light years, is open: a ship that flies out of it arrives there, and can enter another one. A system without a place is closed: only the softcode takes a ship out of it. At 10^17 m, a few light years, the smallest difference is 16 m, enough for a place where there is nothing.
+
+**Atmosphere.** Each planet can have air: a density on the ground, and the height where it is divided by 2.7. It brakes the ships with a drag that depends on their shape, and the softcode is told when a ship enters or leaves it. No wings in the first version.
 
 **Time factor.** A flight from the Earth to the Moon as Apollo did lasts 72 hours, or 72 minutes with a factor of 60. The factor is the same for everybody in the system: two players in the same place must live at the same moment. A high factor makes a docking by hand difficult: the autopilot does not mind, since it works in the time of space.
 
@@ -144,18 +153,18 @@ An event is in the queue of the owner, with their limits. A ship has a maximum o
 
 ## Rights
 
-- A power, `space_builder`, permits to create systems, planets and gates. A parameter says how many ships each player can have; 0, the default, means that they need the power.
+- A power, `space_builder`, permits to create systems, planets, gates and ships.
 - Who controls the object of a ship can change it and give it orders, if a wizard gave it its engines. Otherwise a player would write a thrust of 10^30.
 - **The exact place of another ship is a secret.** `spget()` refuses it: only its contacts are given. The wizards and the owner of the system see everything.
 - Every number from the softcode is checked: not infinite, not `NaN`, and within limits. The same goes for what is read in the database.
 
 ## Data
 
-Each system and each body is a record of the game database (`register_dbtype()`), with a format number, as [MODULES.md](MODULES.md#records-in-the-database) describes. A file for the whole module would be written again every few seconds, because ships move all the time.
+One file for the module, as the mail and the bulletin board: text, with a format number. The server writes it at each commit (`db_commit_interval`, 5 seconds) if it changed, replaces the old one at once, and puts it in the backups and the flatfiles.
 
-- A body on an orbit, or a ship that coasts, keeps its orbit and the moment it was computed: its record does not change.
-- Only the ships with thrust, and the clocks, are written at each commit (`db_commit_interval`, 5 seconds). After a crash, space is at most a few seconds behind, like the rest of the game.
-- `dbconvert`, `@backup` and the flatfiles have the data too, as text that can be read and corrected.
+- The first idea was a record of the database for each body. The measure decided: 300 KB for 1000 ships, which the server writes in a few milliseconds, and it already waits longer when a file is slow. Records would need more code, for nothing that a game can see.
+- After a crash, space is at most a few seconds behind, like the rest of the game.
+- A body whose object does not exist any more is dropped when the file is read.
 - When the object of a ship is destroyed, the body goes with it: object numbers are used again.
 
 ## Load of the Server
@@ -170,14 +179,13 @@ Parameters limit the systems, the bodies, the contacts of a ship, and the steps 
 
 Each step is a branch, with its tests, its help and the measure of its load. Each ends with something that can be tried in the game. Nothing is published before step 5, unless it is asked.
 
-1. **Bodies and motion.** The module, systems and clocks, ships with thrust, rotation and fuel, records and flatfiles, rights, `spget()` and `spset()`. *To try: a ship that accelerates, turns, and is still there after a restart.*
+1. **Bodies and motion.** *Written: 1000 ships need 0.25 ms per second.* The module, systems and clocks, ships with thrust, rotation and fuel, records and flatfiles, rights, `spget()` and `spset()`. *To try: a ship that accelerates, turns, and is still there after a restart.*
 2. **Planets and orbits.** Fixed orbits, orbits of the ships, spheres of gravity, time factor. *To try: an Eagle around the Moon.*
 3. **Navigation.** The orders, `spplan()`, the assisted mode, the end of an order. *To try: from the Earth to the Moon with one order.*
 4. **Contacts between bodies.** Collisions, warnings, docking, landing, gates and jumps. *To try: from a pad of the base to a station, and back.*
 5. **Detection.** Signatures, contacts, hidden ships, line of sight. *To try: two ships that look for each other behind the Moon.*
 6. **Demonstration.** A small system, a ship and simple consoles in softcode, to copy and to change. Then the Eagle of Moonbase Alpha, on a copy of the game first.
 
-Step 1 also checks three facts: when the module can write its records, what the queue does with many events, and the real time of 1000 ships.
 
 ## Tests
 
@@ -209,7 +217,7 @@ Then random calls on the AddressSanitizer build, with infinite, `NaN` and huge n
 
 ## Not in the First Version
 
-- Atmosphere and wings, relativity, the gravity of several bodies at once.
+- Wings, relativity, the gravity of several bodies at once.
 - Shapes other than spheres.
 - Weapons, damage and economy: these are softcode, and stay so.
 - A map in the web client. The [panels](../PANELS.md) can already show one from the softcode.

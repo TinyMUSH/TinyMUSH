@@ -149,6 +149,7 @@ import glob
 import hashlib
 import hmac
 import json
+import math
 import os
 import pty
 import random
@@ -3007,6 +3008,256 @@ def test_nuke(new_server, checks):
     # The cleaning destroys them
     wizard.run("@dbck")
     checks.check("destroyed by @dbck", "#-1" in wizard.run("think [pmatch(Joe)]") and "#-1" in wizard.run("think [pmatch(Ann)]"))
+
+
+def test_space(new_server, checks):
+    """The space engine: its physics against formulas, rights, wrong numbers, travels and file."""
+    secret = "Same12-pass"
+    light = 299792458
+    server = new_server("space", start=False)
+
+    if not os.path.exists(os.path.join(server.dir, "modules", "libspace.so")) and not os.path.exists(os.path.join(server.dir, "modules", "libspace.dylib")):
+        checks.check("skipped: no module space", True)
+        return
+
+    write_file(server.config, read_file(server.config) + "\nmodule space\ncommand_quota_max 100000\nretry_limit 100\n")
+    server.start()
+    wizard = god(server)
+
+    def says(client, command, *expected, no=()):
+        found = client.run(command)
+        checks.check(command[:70], all(text in found for text in expected) and not any(text in found for text in no), repr(found[-600:]))
+        return found
+
+    def soon(name, call, expected):
+        """What an event leaves in an attribute: it comes from the queue."""
+        limit = time.time() + TIMEOUT
+        found = ""
+
+        while f"<<{expected}>>" not in found and time.time() < limit:
+            found = wizard.run(f"think <<[{call}]>>")
+
+        checks.check(name, f"<<{expected}>>" in found, f"{found!r} instead of {expected}")
+
+    def numbers(call):
+        found = re.search(r"<<(.*?)>>", wizard.run(f"think <<[{call}]>>"))
+        return [float(number) for number in found.group(1).split()] if found and "#-1" not in found.group(1) else []
+
+    def close(name, found, expected, margin=1e-9):
+        size = max([abs(value) for value in expected] + [1e-300])
+        checks.check(name, len(found) == len(expected) and all(abs(a - b) <= size * margin for a, b in zip(found, expected)), f"{found} instead of {expected}")
+
+    def fly(seconds, system="Sol"):
+        """Let the time of a system pass, and give how much of it did."""
+        before = numbers(f"spsystem({system},clock)")[0]
+        wizard.run(f"@space/resume {system}")
+        limit = time.time() + TIMEOUT
+
+        while numbers(f"spsystem({system},clock)")[0] < before + seconds and time.time() < limit:
+            time.sleep(0.1)
+
+        wizard.run(f"@space/pause {system}")
+        return numbers(f"spsystem({system},clock)")[0] - before
+
+    def ship(name, system="Sol", **properties):
+        wizard.run(f"@create {name}")
+        found = re.search(r"number (\d+)", wizard.run(f"@space/ship {name}={system}"))
+        checks.check(f"{name} is in space", found)
+
+        for what, value in properties.items():
+            answer = wizard.run(f"think <<[spset({name},{what},{value})]>>")
+            checks.check(f"{name}: {what}", "<<>>" in answer, answer)
+
+        return found and found.group(1)
+
+    # Systems
+    says(wizard, "@space", "Deep space")
+    says(wizard, "@space/new Sol=1000", "System 1 created: Sol")
+    says(wizard, "@space/new sol", "NAME ALREADY USED")
+    says(wizard, "@space/new 12", "BAD NAME")
+    says(wizard, "@space/new ", "BAD NAME")
+    says(wizard, "@space/delete 0", "CANNOT BE DELETED")
+
+    for factor in ("0", "-1", "nan", "inf", "1e7", "0x10", "1 2", "abc"):
+        says(wizard, f"@space/factor Sol={factor}", "BAD FACTOR")
+
+    says(wizard, "@space/pause Sol", "Done")
+
+    # A ship that coasts
+    number = ship("Coaster", velocity="100 -20 3")
+    passed = fly(100)
+    close("it goes straight", numbers("spget(Coaster,position)"), [100 * passed, -20 * passed, 3 * passed])
+    close("the same by its number", numbers(f"spget({number},velocity)"), [100, -20, 3])
+
+    # Thrust without fuel: uniform acceleration
+    ship("Pusher", mass=1000, thrust="2000 0 0 0 500 0")
+    says(wizard, "think <<[sporder(Pusher,thrust,1 0 0.5,60)]>>", "<<>>")
+    passed = fly(100)
+    close("60 s of push", numbers("spget(Pusher,velocity)"), [120, 0, 15])
+    close("and its distance", numbers("spget(Pusher,position)"), [0.5 * 2 * 3600 + 120 * (passed - 60), 0, 0.5 * 0.25 * 3600 + 15 * (passed - 60)])
+
+    # With fuel: the rocket equation
+    ship("Rocket", mass=1000, thrust="20000 0 0 0 0 0", fuelmax=3000, fuel=3000, consumption=0.0004)
+    wizard.run("&SPACE`FUEL Rocket=&got me=%0")
+    wizard.run("&SPACE`DONE Rocket=&done me=%0/%1")
+    wizard.run("think [sporder(Rocket,thrust,1,0,0)]")
+    passed = fly(500)
+    exhaust, burnt = 1 / 0.0004, 3000 / 8
+    close("it empties its tank", numbers("spget(Rocket,fuel)"), [0])
+    close("rocket equation", numbers("spget(Rocket,speed)"), [exhaust * math.log(4)])
+    close("and its distance", numbers("spget(Rocket,x)"), [exhaust * (burnt - 125 * math.log(4)) + exhaust * math.log(4) * (passed - burnt)])
+    soon("events of an empty tank", "get(Rocket/got)]:[get(Rocket/done)", "0:thrust/fuel")
+
+    # Orientation
+    for angles in ("0 0 0", "90 0 0", "359 45 -170", "12.5 -89 30", "200 60 90"):
+        wizard.run(f"think [spset(Pusher,orientation,{angles})]")
+        close(f"orientation {angles}", numbers("spget(Pusher,orientation)"), [float(angle) for angle in angles.split()], 1e-8)
+
+    wizard.run("think [spset(Pusher,velocity,100 0 0)][spset(Pusher,orientation,90 0 0)]")
+    close("a heading of 90 is y, its left is -x", numbers("spget(Pusher,drift)"), [0, -100, 0])
+    wizard.run("think [spset(Pusher,velocity,0 0 100)][spset(Pusher,orientation,0 90 0)]")
+    close("a pitch of 90 is the north", numbers("spget(Pusher,drift)"), [100, 0, 0])
+
+    # It turns by the shortest way, and tells the end
+    says(wizard, "think <<[sporder(Pusher,turn,10)]>>", "CANNOT TURN")
+    wizard.run("think [spset(Pusher,turnrate,0.1)][spset(Pusher,orientation,350 0 0)][sporder(Pusher,turn,130,0,0)]")
+    wizard.run("&SPACE`DONE Pusher=&done me=%0/%1")
+    passed = fly(100)
+    close("part of the turn", numbers("spget(Pusher,heading)"), [(350 + passed * 0.1) % 360], 1e-8)
+    fly(1500)
+    close("the whole turn", numbers("spget(Pusher,orientation)"), [130, 0, 0], 1e-8)
+    soon("event of the turn", "get(Pusher/done)", "turn/done")
+
+    # Thrust while it turns, against a calculation in small steps
+    ship("Turner", mass=1000, thrust="1000 0 0 0 0 0", turnrate=0.5)
+    wizard.run("think [sporder(Turner,thrust,1 0 0)][sporder(Turner,turn,179)]")
+    passed = fly(300)
+    x = y = u = v = 0.0
+    steps = 200000
+
+    for step in range(steps):
+        angle = math.radians(min(179, 0.5 * (step + 0.5) * passed / steps))
+        x, y = x + u * passed / steps, y + v * passed / steps
+        u, v = u + math.cos(angle) * passed / steps, v + math.sin(angle) * passed / steps
+
+    close("thrust and turn: speed", numbers("spget(Turner,velocity)"), [u, v, 0], 1e-3)
+    close("thrust and turn: place", numbers("spget(Turner,position)"), [x, y, 0], 1e-3)
+
+    # Speed: forward only, or assisted
+    ship("Eagle", mass=1000, thrust=5000, turnrate=5, maxspeed=2000, velocity="0 300 0")
+    wizard.run("&SPACE`DONE Eagle=&done me=%0/%1")
+    says(wizard, "think <<[sporder(Eagle,speed,2001)]>>", "BAD SPEED")
+    wizard.run("think [sporder(Eagle,speed,500)]")
+    fly(150)
+    close("inertia keeps the drift", numbers("spget(Eagle,velocity)"), [500, 300, 0])
+    soon("event of the speed", "get(Eagle/done)]:[spget(Eagle,order)", "speed/done:none")
+    wizard.run("think [spset(Eagle,assisted,1)][sporder(Eagle,speed,500)]")
+    fly(100)
+    close("the assisted mode removes it", numbers("spget(Eagle,velocity)"), [500, 0, 0])
+    says(wizard, "think <<[spget(Eagle,order)]>>", "<<hold 500>>")
+    wizard.run("think [sporder(Eagle,turn,0 0 0)][sporder(Eagle,turn,90 30 0)]")
+    fly(200)
+    close("and the speed follows the turn", numbers("spget(Eagle,drift)"), [500, 0, 0], 1e-7)
+    wizard.run("think [spset(Eagle,assisted,0)][sporder(Eagle,thrust,1 0 0)]")
+    fly(500)
+    close("never above its limit", numbers("spget(Eagle,speed)"), [2000])
+    soon("event of the limit", "get(Eagle/done)", "thrust/limit")
+    wizard.run("think [spset(Eagle,power,0)][sporder(Eagle,speed,0)]")
+    fly(1)
+    soon("event without engines", "get(Eagle/done)", "speed/impossible")
+
+    # Warp: no Eagle is faster than light
+    says(wizard, "think <<[sporder(Eagle,warp,1)]>>", "NO WARP ENGINE")
+    close("warp 1", numbers("spwarp(1)"), [light])
+    close("warp 8", numbers("spwarp(8)"), [1024 * light])
+    close("warp 9.9, as in the books", numbers("spwarp(9.9)"), [3053 * light], 1e-2)
+    ship("Enterprise", maxwarp=9.6, velocity="0 7 0", orientation="0 0 0")
+    says(wizard, "think <<[sporder(Enterprise,warp,9.7)]>>", "BAD WARP FACTOR")
+    says(wizard, "think <<[sporder(Enterprise,warp,-1)]>>", "BAD WARP FACTOR")
+    wizard.run("think [sporder(Enterprise,warp,2)]")
+    passed = fly(100)
+    close("warp 2", numbers("spget(Enterprise,x)"), [2 ** (10 / 3) * light * passed])
+    wizard.run("think [sporder(Enterprise,stop)]")
+    close("its real speed is back", numbers("spget(Enterprise,velocity)"), [0, 7, 0])
+
+    # From a system to another
+    says(wizard, "@space/new Vega", "System 2")
+    says(wizard, "@space/pause Vega", "Done")
+    says(wizard, "@space/place Sol=0 0 0", "Done")
+    says(wizard, "@space/place Vega=0.001 0 0", "TOO CLOSE")
+    says(wizard, "@space/place Vega=0.1 0 0", "Done")
+    says(wizard, "@space/factor 0=100", "Done")
+    wizard.run("&SPACE`SYSTEM Enterprise=&trip me=[get(me/trip)]<%1-%0>")
+    wizard.run("think [spset(Enterprise,velocity,0 0 0)][spset(Enterprise,position,9e13 0 0)][sporder(Enterprise,warp,9)]")
+    wizard.run("@space/resume Sol")
+    limit = time.time() + TIMEOUT
+
+    while "<1-0><0-2>" not in wizard.run("think [get(Enterprise/trip)]") and time.time() < limit:
+        time.sleep(0.2)
+
+    says(wizard, "think [get(Enterprise/trip)]", "<1-0><0-2>")
+    close("it enters on the right side", numbers("spget(Enterprise,position)"), [-9.99e13, 0, 0], 1e-2)
+    wizard.run("@space/pause Sol")
+    wizard.run("@space/place Vega=")
+    wizard.run("think [spset(Enterprise,position,-9.999e13 0 0)][spset(Enterprise,orientation,180 0 0)][sporder(Enterprise,warp,9)]")
+    wizard.run("&SPACE`DONE Enterprise=&done me=%0/%1")
+    fly(3, "Vega")
+    soon("event of the edge", "get(Enterprise/done)", "warp/edge")
+    close("the end of a system without a place", numbers("spget(Enterprise,x)"), [-1e14])
+
+    # Wrong numbers
+    for value in ("nan nan nan", "inf 0 0", "1 2", "1 2 3 4", "1e400 0 0", "0x1 0 0", "", "a b c", "1e15 0 0", "1,2,3"):
+        says(wizard, f"think <<[spset(Eagle,position,{value})]>>", "#-1")
+
+    for what, value in (("mass", 0), ("mass", -1), ("thrust", "1e30"), ("thrust", "1 2 3"), ("maxspeed", 1e9), ("fuel", 1), ("colour", 1), ("power", 2), ("assisted", "yes"), ("radius", "")):
+        says(wizard, f"think <<[spset(Eagle,{what},{value})]>>", "#-1")
+
+    for order in ("thrust", "thrust,2,0,0", "thrust,1,0,0,-1", "thrust,1,0,0,1,1", "speed", "speed,1e300", "turn", "turn,1,2,3,4", "jump,1", ""):
+        says(wizard, f"think <<[sporder(Eagle,{order})]>>", "#-1")
+
+    # Rights
+    wizard.run("@pcreate Joe=" + secret)
+    joe = Client(server, ("Joe", secret))
+    joe.run("think connected")
+    joe.run("@create Pod")
+    says(joe, "@space", "Permission denied")
+    says(joe, "@space/ship Pod=Sol", "Permission denied")
+    says(joe, "@space/new Mine", "Permission denied")
+    says(joe, f"think <<[spget({number},position)]>>", "NO SUCH BODY")
+    says(joe, "think <<[spget(9999,position)]>>", "NO SUCH BODY")
+    says(joe, "think <<[splist(Sol)]>>", "<<>>")
+    says(joe, f"@space/set {number}/mass=1", "NO SUCH BODY")
+    pod = re.search(r"#\d+", joe.run("think [num(Pod)]")).group(0)
+    says(wizard, f"@space/ship {pod}=Sol", "in space")
+    says(wizard, f"think <<[spset({pod},fuelmax,100)][spset({pod},fuel,50)]>>", "<<>>")
+    says(joe, "think <<[spset(Pod,mass,1)]>>", "PERMISSION DENIED")
+    says(joe, "think <<[spset(Pod,position,1 1 1)]>>", "PERMISSION DENIED")
+    says(joe, "think <<[spset(Pod,fuel,60)]>>", "PERMISSION DENIED")
+    says(joe, "think <<[spset(Pod,fuel,40)]>>", "<<>>")
+    says(joe, "think <<[spset(Pod,assisted,1)][spget(Pod,assisted)]>>", "<<1>>")
+    says(joe, "@space Pod", "Pod", "position")
+    wizard.run("@power *Joe=space_builder")
+    says(joe, "@space/new Mine", "created")
+
+    # Everything is still there after a stop, and a destroyed object leaves space
+    wizard.run("think [sporder(Turner,thrust,0.5 0 0,1000)][sporder(Turner,turn,10 20 30)]")
+    names = ("Coaster", "Rocket", "Turner", "Eagle", "Enterprise")
+    what = ("position", "velocity", "orientation", "fuel", "order", "timeleft", "turning", "thrust", "system", "assisted", "maxwarp")
+    state = [wizard.run(f"think [spget({name},{item})]").strip() for name in names for item in what]
+    clock = numbers("spsystem(Sol,clock)")
+    joe.close()
+    server.stop()
+    server.start()
+    wizard = god(server)
+    after = [wizard.run(f"think [spget({name},{item})]").strip() for name in names for item in what]
+    different = [(one, two) for one, two in zip(state, after) if one.split("\r\n")[0] != two.split("\r\n")[0]]
+    checks.check("the same after a restart", not different, repr(different))
+    close("and the same clock", numbers("spsystem(Sol,clock)"), clock, 0)
+    before = len(numbers("splist(Sol)"))
+    wizard.run("@destroy/instant Coaster")
+    checks.check("a destroyed ship leaves space", len(numbers("splist(Sol)")) == before - 1)
+    says(wizard, "@space/delete Sol", "NOT EMPTY")
+    says(wizard, "@space/delete Mine", "Done")
 
 
 def test_bbs(new_server, checks):
@@ -17550,6 +17801,7 @@ TESTS = {
     "hiddencreate": test_hidden_create,
     "nuke": test_nuke,
     "bbs": test_bbs,
+    "space": test_space,
     "ssh": test_ssh,
     "sshkeys": test_ssh_keys,
     "sshlines": test_ssh_whole_lines,
