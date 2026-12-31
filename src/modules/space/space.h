@@ -233,6 +233,7 @@ typedef struct space_body
     char label[SPACE_NAME_SIZE]; /**< What it tells to those who detect it: true or not */
     SPACE_CONTACT *contacts;
     int contact_count, last_contact;
+    int hails;        /**< Messages that it sent since the last second */
     int goal_contact; /**< The autopilot follows this contact, or 0 */
     int slot;         /**< Place in the list of the sensors, only while they work */
     int region;       /**< Number of the nebula or belt where it is, or 0 */

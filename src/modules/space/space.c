@@ -55,6 +55,8 @@ static double work_now = 0, work_highest = 0; /**< Milliseconds of work for a se
 #define PLAN_STEPS 20000   /**< Work of one plan: about 30 milliseconds */
 #define SECOND_STEPS 40000 /**< The same, for all the plans of a second */
 
+#define MOST_HAILS 3 /**< Messages of a ship in a second */
+
 /** @brief What ends an order */
 #define ENDS (HAPPENED_DONE | HAPPENED_FUEL | HAPPENED_LIMIT | HAPPENED_STUCK | HAPPENED_FIELD | HAPPENED_GROUND | HAPPENED_TURNED)
 
@@ -1890,10 +1892,11 @@ SPACE_FUNCTION(fun_spdamage)
 /** @brief sphail(\<ship>, \<contact>|all, \<text>): speak to those that the ship detects. Gives how many hear it */
 SPACE_FUNCTION(fun_sphail)
 {
-    const SPACE_BODY *ship = function_body(player, fargs[0], buff, bufc);
+    SPACE_BODY *ship = function_body(player, fargs[0], buff, bufc);
     char *number = trimmed(fargs[1]), *text = fargs[2];
     const bool all = !strcasecmp(number, "all");
     int heard = 0;
+    bool sent = false;
 
     if (!ship)
     {
@@ -1901,6 +1904,13 @@ SPACE_FUNCTION(fun_sphail)
     }
 
     number += (*number == 'c' || *number == 'C');
+
+    /* What the others hear comes in their queue: nobody can fill it */
+    if (ship->hails >= MOST_HAILS)
+    {
+        XSAFELBSTR("#-1 TOO MANY MESSAGES", buff, bufc);
+        return;
+    }
 
     if (!all && !mod_space_find_contact(ship, plain_number(number)))
     {
@@ -1930,10 +1940,12 @@ SPACE_FUNCTION(fun_sphail)
             from = (body->contacts[j].body == ship && !body->contacts[j].lost) ? body->contacts[j].number : from;
         }
 
+        sent = true;
         run_object_event(body->object, NOTHING, "SPACE`HAIL", "%d\n%s", from, text);
         heard++;
     }
 
+    ship->hails += sent;
     XSAFESPRINTF(buff, bufc, "%d", heard);
 }
 
@@ -2613,12 +2625,13 @@ static void pass_time(int64_t elapsed)
         const bool contact = body->order == ORDER_DOCK || body->order == ORDER_JUMP;
 
         flight->body = body;
-        flight->before = *body;
         flight->order = body->order;
 
         mod_space_run_devices(body, (double)(body->system->clock - body->system->before) / SECOND);
 
-        if (flight->before.order == ORDER_WARP && body->order == ORDER_NONE)
+        flight->before = *body;
+
+        if (flight->order == ORDER_WARP && body->order == ORDER_NONE)
         {
             flight->happened = HAPPENED_STUCK;
         }
@@ -2699,6 +2712,11 @@ void mod_space_do_second(void)
     static time_t last_warning = 0;
     const int64_t now = moment(CLOCK_MONOTONIC), start = moment(CLOCK_PROCESS_CPUTIME_ID);
     const int64_t elapsed = (last_moment < 0) ? 0 : now - last_moment;
+
+    for (SPACE_BODY *body = mod_space_bodies; body; body = body->next)
+    {
+        body->hails = 0;
+    }
 
     last_moment = now;
     pass_time((elapsed > LONGEST_SECOND) ? LONGEST_SECOND : elapsed);

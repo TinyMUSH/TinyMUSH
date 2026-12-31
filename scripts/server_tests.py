@@ -4328,6 +4328,13 @@ def test_spacecombat(new_server, checks):
     wizard.run("@space/pause Empty")
     checks.check("no missile any more", len(value("splist(Empty)").split()) == bodies)
 
+    # Messages
+    wizard.run("&SPACE`HAIL Blue=&hail me=%0/%1")
+    answers = value(f"iter(1 2 3 4,sphail(Red,{contact},Hello[lit([x])] %i0),,/)")
+    checks.check("three messages in a second", answers.count("1/") == 3 and answers.endswith("TOO MANY MESSAGES"), answers)
+    soon("get(Blue/hail)", "/Hello")
+    refused("sphail(Red,99,Hello)")
+
     # It is shot before it arrives
     does("spset(Blue,install,gun beam)")
     does("spset(Blue,gun/energy,10)")

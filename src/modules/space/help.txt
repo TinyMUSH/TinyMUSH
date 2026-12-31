@@ -565,7 +565,7 @@
  
   This function speaks to a contact, or to all of them. The ship that hears it
   runs its attribute SPACE`HAIL. The function gives how many heard it: it does
-  not tell who they are.
+  not tell who they are. A ship can speak three times per second.
  
   See also: spcontacts(), space sensors, space events.
  
