@@ -19,6 +19,9 @@
 
 /* eval_gender.c */
 extern int get_gender(dbref player);
+extern bool is_plural_gender(int gender);
+extern CF_Result cf_pronouns(int *vp, char *str, long extra, dbref player, char *cmd);
+extern void list_pronouns(dbref player);
 
 /* eval_main.c */
 extern void mundane_char_table_init(void);

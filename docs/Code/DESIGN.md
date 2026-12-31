@@ -588,6 +588,14 @@ So do these ones. `textsearch()` only exists in PennMUSH:
 - **`strdistance()` takes 1000 characters at most**: its time grows with the square of the length.
 - **`sortkey()` evaluates its attribute once for each element**, and keeps the order of the equal ones.
 
+### Time zones and pronouns
+
+- **`TZ` is an ordinary attribute**, not one of the server: a game can already have its own `TZ`, and a new attribute of the server would hide it.
+- **The zone is the last argument, never a default**: the dates of the existing softcode do not change because a player writes a `TZ`.
+- **The C library reads the zones**, through the `TZ` variable: a function changes it, writes its date and puts it back. Nothing runs in between, and the server has no thread. The name comes from the players: it can only be a file of zones in `/usr/share/zoneinfo`.
+- **An unreadable `TZ` gives the zone of the server**, as if it was not there.
+- **The added pronouns are whole words, and come before the first letter** that the server looks at. So nothing changes for a game that adds none.
+
 ### From TinyMUX
 
 - **Mail and channels.** `maillist()`, `mailcount()`, `mailinfo()`, `mailsubj()`, `mailsend()`, `channels()`, `chaninfo()`, `chanusers()`, `chanuser()`. The fields have the names of TinyMUX. A function never shows more than the command that already exists: a hidden channel looks like one that does not exist, and a hidden player like one who is not there. `mailsend()` sends in the name of the object that calls it: otherwise any object without `INHERIT` could write in the name of its owner.

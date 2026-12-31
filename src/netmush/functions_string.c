@@ -974,6 +974,10 @@ void fun_valid(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 	{
 		XSAFEBOOL(buff, bufc, (ok_player_name(fargs[1]) && badname_check(fargs[1])));
 	}
+	else if (!strcasecmp(fargs[0], "timezone"))
+	{
+		XSAFEBOOL(buff, bufc, zone_is_valid(fargs[1]));
+	}
 	else
 	{
 		XSAFENOTHING(buff, bufc);

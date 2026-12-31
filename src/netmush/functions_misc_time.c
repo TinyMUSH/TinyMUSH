@@ -161,21 +161,32 @@ bool format_date(time_t date, char *text, size_t size)
  *
  * @param buff Output buffer
  * @param bufc Output buffer tracker
- * @param player Not used
+ * @param player DBref of player
  * @param caller Not used
  * @param cause Not used
- * @param fargs Not used
- * @param nfargs Not used
+ * @param fargs Time zone
+ * @param nfargs Number of function's arguments
  * @param cargs Not used
  * @param ncargs Not used
  */
 void fun_time(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	char temp[26];
-	struct tm tm_buf;
-	localtime_r(&mushstate.now, &tm_buf);
-	strftime(temp, sizeof(temp), "%a %b %e %H:%M:%S %Y", &tm_buf);
-	XSAFELBSTR(temp, buff, bufc);
+	char text[SBUF_SIZE];
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 0, 1, buff, bufc))
+	{
+		return;
+	}
+
+	if (!zone_use(player, nfargs ? fargs[0] : NULL))
+	{
+		XSAFELBSTR("#-1 INVALID TIME ZONE", buff, bufc);
+		return;
+	}
+
+	format_date(mushstate.now, text, sizeof(text));
+	zone_restore();
+	XSAFELBSTR(text, buff, bufc);
 }
 
 /**
@@ -201,20 +212,33 @@ void fun_secs(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
  *
  * @param buff Output buffer
  * @param bufc Output buffer tracker
- * @param player Not used
+ * @param player DBref of player
  * @param caller Not used
  * @param cause Not used
  * @param fargs Function's arguments
- * @param nfargs Not used
+ * @param nfargs Number of function's arguments
  * @param cargs Not used
  * @param ncargs Not used
  */
 void fun_convsecs(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	time_t tt = strtol(fargs[0], (char **)NULL, 10);
 	char temp[SBUF_SIZE];
 
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 0, 2, buff, bufc))
+	{
+		return;
+	}
+
+	time_t tt = strtol(nfargs ? fargs[0] : "", (char **)NULL, 10);
+
+	if (!zone_use(player, (nfargs > 1) ? fargs[1] : NULL))
+	{
+		XSAFELBSTR("#-1 INVALID TIME ZONE", buff, bufc);
+		return;
+	}
+
 	const char *text = format_date(tt, temp, sizeof(temp)) ? temp : "#-1 INVALID TIME";
+	zone_restore();
 	XSAFELBSTR(text, buff, bufc);
 }
 
@@ -473,20 +497,32 @@ bool do_convtime(char *str, struct tm *ttm)
  *
  * @param buff Output buffer
  * @param bufc Output buffer tracker
- * @param player Not used
+ * @param player DBref of player
  * @param caller Not used
  * @param cause Not used
  * @param fargs Function's arguments
- * @param nfargs Not used
+ * @param nfargs Number of function's arguments
  * @param cargs Not used
  * @param ncargs Not used
  */
 void fun_convtime(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	struct tm ttm;
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 0, 2, buff, bufc))
+	{
+		return;
+	}
+
+	if (!zone_use(player, (nfargs > 1) ? fargs[1] : NULL))
+	{
+		XSAFELBSTR("#-1 INVALID TIME ZONE", buff, bufc);
+		return;
+	}
+
 	localtime_r(&mushstate.now, &ttm);
 
-	if (do_convtime(fargs[0], &ttm))
+	if (nfargs && do_convtime(fargs[0], &ttm))
 	{
 		XSAFELTOS(buff, bufc, mktime(&ttm), LBUF_SIZE);
 	}
@@ -494,6 +530,8 @@ void fun_convtime(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 	{
 		XSAFESTRNCAT(buff, bufc, "-1", 2, LBUF_SIZE);
 	}
+
+	zone_restore();
 }
 
 /**
@@ -501,7 +539,7 @@ void fun_convtime(char *buff, char **bufc, dbref player, dbref caller, dbref cau
  *
  * @param buff Output buffer
  * @param bufc Output buffer tracker
- * @param player Not used
+ * @param player DBref of player
  * @param caller Not used
  * @param cause Not used
  * @param fargs Function's arguments
@@ -531,10 +569,9 @@ void fun_timefmt(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	{
 		tt = mushstate.now;
 	}
-	else if (nfargs == 2)
+	else if (nfargs <= 3)
 	{
-		tt = (time_t)strtol(fargs[1], (char **)NULL, 10);
-		;
+		tt = *fargs[1] ? (time_t)strtol(fargs[1], (char **)NULL, 10) : ((nfargs == 3) ? mushstate.now : 0);
 
 		if (tt < 0)
 		{
@@ -546,7 +583,7 @@ void fun_timefmt(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	}
 	else
 	{
-		XSAFESPRINTF(buff, bufc, "#-1 FUNCTION (TIMEFMT) EXPECTS 1 OR 2 ARGUMENTS BUT GOT %d", nfargs);
+		XSAFESPRINTF(buff, bufc, "#-1 FUNCTION (TIMEFMT) EXPECTS 1 TO 3 ARGUMENTS BUT GOT %d", nfargs);
 		XFREE(str);
 		XFREE(tbuf);
 		return;
@@ -593,12 +630,17 @@ void fun_timefmt(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	*tp = '\0';
 
 	/**
-	 * Get the time and format it. We do this using the local timezone.
+	 * Get the time and format it. We do this using the timezone of the
+	 * server, unless there is another one.
 	 *
 	 */
 	struct tm time_tm;
 
-	if (localtime_r(&tt, &time_tm))
+	if (!zone_use(player, (nfargs == 3) ? fargs[2] : NULL))
+	{
+		XSAFELBSTR("#-1 INVALID TIME ZONE", buff, bufc);
+	}
+	else if (localtime_r(&tt, &time_tm))
 	{
 		/* The content of the buffer is undefined when the text is too long */
 		if (!strftime(str, LBUF_SIZE - 1, tbuf, &time_tm))
@@ -613,6 +655,7 @@ void fun_timefmt(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		XSAFELBSTR("#-1 INVALID TIME", buff, bufc);
 	}
 
+	zone_restore();
 	XFREE(str);
 	XFREE(tbuf);
 }

@@ -465,6 +465,7 @@
 #define LIST_CACHEATTRS 30 /*!< \@list cache_attrs */
 #define LIST_RAWMEM 31 /*!< \@list raw_memory */
 #define LIST_SLAVES 32 /*!< \@list slaves */
+#define LIST_PRONOUNS 33 /*!< \@list pronouns */
 
 /**
  * @brief Database constants
