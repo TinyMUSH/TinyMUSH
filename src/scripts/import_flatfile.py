@@ -1211,7 +1211,7 @@ class RhostReader(MuxReader):
             obj.flag("COST")
 
         if toggles[1] & 0x8000 and obj.kind == "exit":
-            obj.link = -2               # VARIABLE: the attribute Exitto tells where it leads
+            obj.location = -2           # VARIABLE: the attribute Exitto tells where it leads
 
         powers = {name for bit, name in ((0x100000, "free_money"), (0x200000, "guest"), (0x20000000, "builder")) if flags[1] & bit}
 

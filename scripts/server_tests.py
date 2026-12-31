@@ -14245,7 +14245,7 @@ def imported_rhost(place):
         return "\n".join(lines + [f">{a}\n" + v.replace("\n", "\r\n") for a, v in attributes] + ["<", ""])
 
     created = (228, "Thu Dec 31 10:50:16 2026")
-    text = "+V74247\n+S11\n+N264\n" + "".join(f"+A{n}\n{name}\n" for n, name in (
+    text = "+V74247\n+S12\n+N264\n" + "".join(f"+A{n}\n{name}\n" for n, name in (
         (256, "0:NOTE"), (257, "0:WARNINGS"), (258, "0:PROPDIR"), (259, "0:RING"), (260, "0:HUES"), (261, "4:SECRET"), (262, "0:COST_OF_A_VERY_LONG_NAME_THAT_IS_CUT"), (263, "0:CODE")))
     text += thing(0, "Limbo", (-1, 1, 7, -1, -1), "", 1, -1, (0, 0, 0x8000, 0), (), (), ((6, "A room"), (245, "<[name(me)]>")))
     text += thing(1, "Wizard", (0, -1, -1, 0, 2), "", 1, -1, (0x8013, 0, 0x8000, 0), (), (), ((5, god_hash), (49, "20"), (38, "15")))
@@ -14258,8 +14258,9 @@ def imported_rhost(place):
     text += thing(4, "Mute", (0, -1, -1, 0, -1), "(1|(256:pl*\n&(!4)))", 2, -1, (1, 0, 0x8000, 0), (), (), ((259, "$mute:@pemit %#=never"), (256, "one\n\ntwo\n"), (59, "#2")))
     text += thing(5, "Parent", (0, -1, -1, 0, -1), "", 1, -1, (0x21, 0x10, 0x8000, 0), (), (), ((256, "of the parent"), (263, "inherited")))
     text += thing(6, "Zone", (0, -1, -1, 0, -1), "", 1, -1, (1, 0, 0x8020, 0), (), (3,), ((188, "#2"), (6, "The zone")))
-    text += thing(7, "Out;o", (0, -1, 0, 0, -1), "", 1, -1, (2, 0, 0, 0))
+    text += thing(7, "Out;o", (0, -1, 0, 0, 10), "", 1, -1, (2, 0, 0, 0))
     text += thing(8, "Shut", (0, -1, -1, 0, -1), "", 8, -1, (-2147483645, 0, 0x8001, 0), (0, 0, 0, 0, 0, 4), (), ((5, elsa_hash),))
+    text += thing(10, "Vary;v", (0, -1, 0, -1, -1), "", 1, -1, (2, 0, 0, 0), (0, 0x8000), (), ((248, "#5"),))
     text += thing(9, "Lost", (0, -1, -1, 0, -1), "", 1, -1, (1, 0x400000, 0, 0))
     return write_files(place, {"game.flat": text + "***END OF DUMP***\n"})
 
@@ -14354,6 +14355,7 @@ def test_import(new_server, checks):
             expected["colors"] = ("[get(#3/HUES)]", "%x<199>a%x/<31>b%xn%c")
             expected["lines"] = ("[strlen(get(#4/NOTE))]", "12")
             expected["lock with a newline"] = ("[elock(#4,#1)][elock(#4,#3)][elock(#4,#4)][elock(#4,#2)][elock(#4/enterlock,#2)][elock(#4/enterlock,#3)]", "110010")
+            expected["variable exit"] = ("[loc(#10)] [get(#10/exitto)]", "#-2 #5")
             expected["destroyed object"] = ("[type(#9)]", get("[type(#4000)]"))
             shut = Client(server, ("Shut", "wrong-Pass1"))
 
