@@ -1,8 +1,8 @@
 & help
  
 This is the helpfile format of version 2.008 of Amberyl's MUSH Manual.
-The TinyMUSH project has corrected it for TinyMUSH 4.0, with the
-permission of the author: see 'man edition'.
+The TinyMUSH project has updated it for TinyMUSH 4.0, TinyMUX 2.14 and
+PennMUSH 1.8.8, with the permission of the author: see 'man edition'.
  
 This manual is divided into five sections (labeled with Roman numerals),
 but there are around fifteen subsections total. This helpfile is divided
@@ -33,28 +33,30 @@ of topics in the manual may seem a little odd to current readers,
 due to the change in MUSH culture over those years. Read at your
 own risk.
   
-What was wrong for TinyMUSH 4.0 has been corrected, but the manual
+What was wrong for the servers of today has been corrected, but the manual
 does not try to teach everything that was added since 1995. For the
 precise syntax of a command or a function, and for the newer ones,
 the reference is 'help'; for administrators, 'wizhelp'.
  
 & edition
  
-This edition of version 2.008 was corrected in December 2026 by the
-TinyMUSH project, for TinyMUSH 4.0, with the permission of Lydia Leong.
-The manual is still hers, and so is its copyright; the mistakes made
-while correcting it are ours.
+This edition of version 2.008 was made by the TinyMUSH project in December
+2026, with the permission of Lydia Leong. The manual is still hers, and so
+is its copyright; the mistakes made while changing it are ours.
  
-How to read the version numbers:
+It is written for three servers. What it says of them was checked on the
+servers themselves, or in their help:
  
- 2.0   TinyMUSH. What is said of 2.0 is also true of 4.0, unless a
-       sentence about 4.0 says something else.
- 2.2   TinyMUSH too. 4.0 is its descendant, and has these features
-       unless a sentence about 4.0 says something else.
- 1.50  PennMUSH. It has changed a lot since; for a current PennMUSH,
-       read its own help.
- 4.0   The server that you are using. All the sentences about 4.0
-       were added in this edition.
+ TinyMUSH   version 4.0. It is the server that you are using. What the
+            author said of versions 2.0 and 2.2 is true of its descendant,
+            except where this edition says something else.
+ PennMUSH   version 1.8.8. The author knew version 1.50.
+ TinyMUX    version 2.14. It comes from TinyMUSH 2.0, and behaves like
+            TinyMUSH where nothing is said of it. The author did not
+            speak of it.
+ 
+What is said without the name of a server is true of the three. The older
+versions are no longer described.
  
 (Continued in 'man edition2'.)
  
@@ -62,17 +64,18 @@ How to read the version numbers:
  
 What was changed:
  
- - Commands that do not exist in TinyMUSH 4.0 are marked as such, and
-   the command to use is given.
- - The examples work on TinyMUSH 4.0. Its messages may still differ
-   a little from what is printed here.
+ - The differences between TinyMUSH 2.0, TinyMUSH 2.2 and PennMUSH 1.50
+   were replaced by those between the three servers of today.
+ - The examples work on TinyMUSH 4.0. The messages of the servers may
+   still differ a little from what is printed here.
+ - The commands of MudCore 1 which the servers now have were replaced.
  - Some pages had a number that did not follow the page before them.
    They were renumbered.
- - The tables of contents name the commands of TinyMUSH.
  
-The history of MUSH, the opinions, the chapter about wizards and the
-notice of the author ('man README') were not changed. The addresses,
-the sites and the games that are named are those of 1995.
+The history of MUSH ('man introduction' and 'man I2' to 'man I6'), the
+opinions, the chapter about wizards and the notice of the author ('man
+README') were not changed. The versions, the addresses, the sites and the
+games that are named there are those of 1995.
  
 Please report the errors of this edition to the TinyMUSH project:
  https://github.com/TinyMUSH/TinyMUSH/issues
@@ -92,7 +95,7 @@ index2, index3
 README is the readme file that comes along with the manual, describing
 copyright information and whatnot.
  
-Edition says what was changed for TinyMUSH 4.0.
+Edition says for which servers the manual was updated, and what was changed.
  
 Introduction contains a main table of contents and a description of the
 manual.
@@ -135,7 +138,8 @@ MUSH Manual Version 2.008
               TinyMUSH version 2.0.10 patchlevel 5
               PennMUSH version 1.50 patchlevel 12
               MudCore Starter Database version 1.0
-  Corrected for TinyMUSH version 4.0 in 2026 (see 'man edition')
+  Updated in 2026 for TinyMUSH 4.0, TinyMUX 2.14 and PennMUSH 1.8.8
+              (see 'man edition')
   Copyright 1993, 1994, 1995, 1996, 1997, 1998, 1999,
             Lydia Leong (lwl@godlike.com / Amberyl)
  
@@ -169,7 +173,7 @@ Introduction: A brief history of MUSH. Configurations and server differences.
  2.4  Attributes on Objects: Action Lists
  2.5  Machines: @cost, @pay, and @clone, QUIET and DESTROY_OK flags, @parent
  2.6  Limiting object uses: @charges and @runout
- 2.7  Reacting to the environment: @listen and @ahear, ^, LISTENER/MONITOR
+ 2.7  Reacting to the environment: @listen and @ahear, ^, MONITOR
  2.8  Keeping your objects safe: @lock, @unlock, @chown, CHOWN_OK, STICKY,
          @search, @find, @stats
  2.9  Do it!  --  falcon
@@ -273,7 +277,7 @@ Section V: The Art of Psychocoding
   13.1  Attribute naming and coding style
   13.2  String concatenation and the switchless style
   13.3  What the parser really does
-  13.4  Zones in TinyMUSH 2.2
+  13.4  ZONE chains in TinyMUSH
 14. List manipulation
   14.1  Adding to, removing from, and comparing lists
   14.2  Function building blocks: U() and SWITCH(), @function
@@ -453,7 +457,7 @@ author.
  2.4  Attributes on Objects: Action Lists, @decompile, the parser
  2.5  Machines: @cost, @pay, and @clone, QUIET and DESTROY_OK flags, @parent
  2.6  Limiting object uses: @charges and @runout
- 2.7  Reacting to the environment: @listen and @ahear, ^, LISTENER/MONITOR
+ 2.7  Reacting to the environment: @listen and @ahear, ^, MONITOR
  2.8  Keeping your objects safe: @lock, @unlock, @chown, CHOWN_OK, STICKY,
          @search, @find, @stats
  2.9  Do it!  --  falcon
@@ -562,18 +566,15 @@ falcon, a vehicle, and some assorted other useful objects.
 (Continued in 'man I7'.)
  
 & I7
-Please note that the 2.0 examples in this manual assume that your MUSH
-has a certain set of "common" aliases and command options. TinyMUSH
-2.0 is highly configurable. If something doesn't work, or works
-differently from the way it is described in this manual, chances are
-that the configuration is different. The command "@list options" lists
-many of these options.
+Please note that the examples in this manual assume that your MUSH has a
+certain set of "common" aliases and command options. TinyMUSH and TinyMUX
+are highly configurable. If something doesn't work, or works differently
+from the way it is described in this manual, chances are that the
+configuration is different. The command "@list options" lists many of
+these options.
  
-Differences between 1.50 configurations are generally less visible,
-and generally only affect the way things are displayed, or the
-internals of the server, instead of directly changing the behavior of
-a command (for example, whether @switch matches all cases or just the
-first one).
+PennMUSH has as many options; there, "@config/list" gives the groups, and
+"@config <option>" shows one of them.
  
    --  Amberyl (lwl@godlike.com)
  
@@ -736,19 +737,18 @@ exits. You can also use "examine/brief" to see just the owner's name.
 (Continued in 'man 1.2.3'.)
  
 & 1.2.3
-1.50 and 4.0 have the "brief" command. This is like "examine", except
+There is also the "brief" command. This is like "examine", except
 that brief shows all object information EXCEPT for attributes.
  
-In 2.0, if the config directive "examine_public_attrs" is on,
-normal players will trigger the looked-at object's adesc when they
-examine/full the object, if the object is in the same room. Wizards,
-however, do not trigger this.
+In TinyMUSH and TinyMUX, if the config directive "examine_public_attrs"
+is on, normal players will trigger the looked-at object's adesc when
+they examine/full the object, if the object is in the same room.
+Wizards, however, do not trigger this.
  
-If the object is not in the same room, you do not control it, and the
-"examine_public_attrs" config directive is off, you will see <Too far
-away to get a good look> instead of the description, and cannot get a
-contents list, although you will still see other public attributes and
-the owner's name.
+If the object is not in the same room, you do not control it, and that
+directive is off, you will see <Too far away to get a good look> instead
+of the description, and cannot get a contents list, although you will
+still see other public attributes and the owner's name.
  
 If you own the object or the object is set VISUAL, examine will show
 you the full list of attributes on the object, and other properties on
@@ -766,8 +766,8 @@ would match those attributes whose names are exactly three letters long.
 "examine object/a?*" would match those attributes whose names are at least
 two letters long and begin with 'a'.
  
-In 1.50, if you are set ANSI, the names of attributes and the dbref of
-their owners will be hilited in boldface. This makes the boundaries
+If you are set ANSI, the names of attributes will be hilited in
+boldface. This makes the boundaries
 between attributes clearer, preventing large MUSHcode objects from
 looking like several pages of random characters.
  
@@ -776,39 +776,30 @@ looking like several pages of random characters.
 (Continued in 'man 1.2.5'.)
  
 & 1.2.5
-In 1.50, the @grep command can be used to search for a certain
-pattern on an object. Doing a "@grep <object>/<attributes> = <pattern>"
-prints a list of all attributes on <object> which contain text matching
-<pattern>. This <pattern> may contain wildcards. <attributes> is a
-possibly wildcarded pattern of attributes to match (like that for "examine"
-above). If you merely do "@grep <object>=<pattern>", the game assumes
-that you want to search all the attributes on <object>.
+The @grep command can be used to search for a certain text on an object.
+Doing a "@grep <object>/<attributes>=<text>" prints a list of all
+attributes on <object> which contain <text>. <attributes> is a possibly
+wildcarded pattern of attributes to match (like that for "examine"
+above). If you merely do "@grep <object>=<text>", the game assumes that
+you want to search all the attributes on <object>.
  
-@grep can take one of two switches, "list" or "print". The default is
-"list", which just returns the list of attributes that match the
-pattern.  The "print" option can only be used if you are set ANSI. It
-prints out all the attributes which contain the pattern, hiliting the
-text which matches the pattern in boldface.
+@grep takes switches. "list" is the default: it just returns the list of
+attributes. "print" prints out these attributes, hiliting the text which
+matches. "ilist" and "iprint" do the same, and ignore the case. With
+"wild" the text may contain wildcards, and with "regexp" it is a regular
+expression.
  
-MudCore provides a similar command, called +grep. This performs a
-similar task, though it only prints out the list of attribute names
-that contain the pattern, rather than printing out the attributes
-themselves. The syntax is, "+grep <object>[/<attributes>] = <pattern>".
- 
-4.0 does not have @grep, but it has functions: "think grep(<object>,
-<attributes>,<text>)" shows the names of the attributes which contain
-<text>. WILDGREP() does the same with a wildcard pattern.
+TinyMUX does not have @grep, but the three servers have a function:
+"think grep(<object>,<attributes>,<text>)" shows the names of the
+attributes which contain <text>. TinyMUSH and PennMUSH also have
+WILDGREP(), which does the same with a wildcard pattern.
  
 (Continued in 'man 1.2.6'.)
  
 & 1.2.6
-MudCore also provides another useful command for listing the attributes
-on an object, called +lattr; it displays the attribute names, and the
-first line of text in that attribute. The syntax for this is,
-"+lattr <object>[<attributes>]". The command also takes several
-switches, which restrict the attributes displayed to those of certain
-types (attributes which are $commands, ^monitors, globally-defined,
-or none of the above).
+To list only the names of the attributes on an object, use the LATTR()
+function: "think lattr(<object>)", or "think lattr(<object>/<attributes>)"
+for those which match a wildcard pattern.
  
 * * * * *
  
@@ -867,26 +858,25 @@ don't type one in.
 (Continued in 'man 1.2.9'.)
  
 & 1.2.9
-You can pose (emote) using "pose <action", or by typing a colon
+You can pose (emote) using "pose <action>", or by typing a colon
 followed by the message (i.e., ":<action>"). Your name and a space
 will be automatically added. If you want to avoid the added space, use
 "pose/nospace <action>", or a semi-colon followed by the message
-(i.e., ";<action>"), or a colon followed by a space and then the
-message (i.e., ": <action>"). This is useful for doing possessives and
-similar things.
+(i.e., ";<action>"). This is useful for doing possessives and similar
+things. (In TinyMUSH and TinyMUX, a colon followed by a space also
+avoids the added space; in PennMUSH, it does not.)
  
-In 1.50, most messages like "<person> <speech action> <message>" will
-include a comma - i.e, 'Annalyn says, "Hi."' or 'Annalyn whispers, "Hi."'
-In 2.0, this comma is missing, for historical reasons. In 4.0, it
-depends on the configuration.
+In PennMUSH and TinyMUX, messages like "<person> <speech action>
+<message>" include a comma - i.e., 'Annalyn says, "Hi."' In TinyMUSH,
+this comma depends on the configuration (say_uses_comma), and is
+missing by default, for historical reasons.
  
 * * * * *
  
-In 1.50, if you want to send a private message to yourself, you
-can "think <expression>". Pronoun substitution and function evaluation
-is performed. The equivalent command for 2.0 is "@pemit me=<expression>";
-you can achieve a similar effect with "@pemit/silent me=<expression>"
-in 1.50, but "think" is easier to type. 4.0 also has "think".
+If you want to send a private message to yourself, you can
+"think <expression>". Pronoun substitution and function evaluation is
+performed. It does the same as "@pemit me=<expression>", but is easier
+to type.
  
 (Continued in 'man 1.2.10'.)
  
@@ -915,34 +905,28 @@ players connected (for page) or the things in the room (for whisper).
 (Continued in 'man 1.2.11'.)
  
 & 1.2.11
-"Lastpage" is supported in 1.50 and 4.0; to send a message to the person that
-you last paged, type "p =<message>" or "p <message>". "p" by itself
-will tell you the name of the person whom you paged last. Try to be
-careful with this, since it's easy to mis-type when trying to page
-someone different and accidentally sending the message to the wrong
-person (this happens a lot when people substitute '-' for the '=',
-accidentally).
+To send a message to the person that you last paged, type "p =<message>"
+or "p <message>". "p" by itself will tell you the name of the person whom
+you paged last. Try to be careful with this, since it's easy to mis-type
+when trying to page someone different and accidentally sending the message
+to the wrong person (this happens a lot when people substitute '-' for the
+'=', accidentally).
  
-There are two ways to block pages in 1.50. The HAVEN flag, when
-set on a person, prevents them from receiving pages or @pemit *player
-messages. Alternatively, the use of a page lock prevents those who do not
-pass the lock from paging the player. Anyone who pages a HAVEN player is
-told, "That player is not accepting any pages."  Anyone who fails the page
-lock will be told, "That player is not accepting your pages."  If the target
-player has a @haven attribute set, the message in that attribute is sent to
-the paging player. The HAVEN player does not receive any notification that
-someone tried to page him.  See the section on locks for instructions on
-how to set a page lock.
+The use of a page lock prevents those who do not pass the lock from
+paging the player. They are told that the player is not accepting pages.
+If the player has a @reject attribute set (@haven in PennMUSH), they see
+the message in that attribute, and the player is told about it. See the
+section on locks for instructions on how to set a page lock.
+ 
+In PennMUSH only, there is a second way to block pages: the HAVEN flag,
+when set on a person, prevents them from receiving pages or @pemit
+messages, from anybody. In TinyMUSH and TinyMUX, this flag prevents
+killing in a room, and does nothing about pages.
  
 (Continued in 'man 1.2.12'.)
  
 & 1.2.12
-In 2.0, only page locks can be used to block pages; the HAVEN flag and
-the @haven attribute are of no use for this. Players who fail the page
-lock will be told, "Sorry, <player> is not accepting pages.", or, if the
-target player has a @reject attribute set, the message in that attribute.
- 
-Specifically, to prevent a single person from paging you, use,
+To prevent a single person from paging you, use,
 "@lock/page me=!*<player>". To prevent everyone except a single
 player from paging you, "@lock/page me=*<player>". To prevent
 everyone from paging you, "@lock/page me=#0".
@@ -969,8 +953,9 @@ anything but moving and looking. This flag may only be set by wizards,
 and is used as a punishment for players who are being particularly
 obnoxious.
  
-Related to GAGGED is the SLAVE flag. It prevents the player from using
-any commands that change the database. It may only be set by wizards.
+Related to GAGGED is the SLAVE flag of TinyMUSH and TinyMUX. It prevents
+the player from using any commands that change the database. It may only
+be set by wizards.
  
 Flags will be explained in more detail later.
  
@@ -979,50 +964,49 @@ Flags will be explained in more detail later.
 (Continued in 'man 1.2.14'.)
  
 & 1.2.14
-The "emit" family of commands prints things without any name
-prepended. This is handled by switches (the basic command name is
-followed by a slash and the switch name) added to the commands @emit,
-@oemit, and @pemit. In 1.50, and in many configurations of 2.0, these
-command-switch combinations are aliased to shorter commands.
+The "emit" family of commands prints things without any name prepended.
+This is handled by switches (the basic command name is followed by a
+slash and the switch name) added to the commands @emit, @oemit, and
+@pemit. In the usual configurations, these command-switch combinations
+are aliased to shorter commands.
  
 The basic command is "@emit <message>". The message will appear
 exactly as you have typed it. Everyone in the room, including you,
 will see the message.
  
-In 2.0, normal "@emit" is shorthand for "@emit/here". An alternative
-way of doing emits is "\\<message>". There should be no space between
-the "\\" and the message. Also, two "\"s are necessary because \ is
-used as an escape character.
+In TinyMUSH and TinyMUX, normal "@emit" is shorthand for "@emit/here".
+An alternative way of doing emits is "\\<message>". There should be no
+space between the "\\" and the message. Also, two "\"s are necessary
+because it is used as an escape character.
  
 (Continued in 'man 1.2.15'.)
  
 & 1.2.15
-@emit has another switch, "room". "@emit/room" is often aliased to
-"@lemit". It shows a message to the outermost room you are in (the
-"absolute room"). For example, if you are in a chair inside a wagon
-inside a room, and you perform this command, the message is shown to
-the room, not to any of the intermediate objects. There is a limit of
-twenty intermediate layers.
+@emit has another switch, "room". "@emit/room" is aliased to "@lemit",
+the only name that PennMUSH knows. It shows a message to the outermost
+room you are in (the "absolute room"). For example, if you are in a
+chair inside a wagon inside a room, and you perform this command, the
+message is shown to the room, not to any of the intermediate objects.
+There is a limit of twenty intermediate layers.
  
 Related to the @emit command are @pemit and @oemit, and their
 variations.  "@pemit <player>=<message>" will emit a message to a
 single person. If the person is in a different room, you must use
-"@pemit *<player>=<message>". In 2.0, this normal @pemit is shorthand
-for "@pemit/object". In 2.0, you are not told when you @pemit to
-someone; certain configurations of 1.50 will notify you that you
-@pemit'ed the message. In those configurations, using @pemit/silent
-will eliminate the notification.
+"@pemit *<player>=<message>". In TinyMUSH and TinyMUX, you are not
+told when you @pemit to someone; PennMUSH will notify you that you
+@pemit'ed the message, unless you use @pemit/silent.
  
 (Continued in 'man 1.2.16'.)
  
 & 1.2.16
 "@oemit <player>=<message>" will emit the message to everyone in the
-room the @oemit'ing object is in, except the named player.  1.50 also
+room the @oemit'ing object is in, except the named player. PennMUSH also
 permits "@oemit <room>/<player>=<message>", which emits the message to
 everyone in <room> but <player>; the @oemit'ing person must control or
 be in <room>. This latter form of the command is somewhat unnecessary,
-and thus non-existent, in 2.0; if it can locate where the named player
-is, the message will automatically go to that room.
+and thus non-existent, in TinyMUSH and TinyMUX; if the game can locate
+where the named player is, the message will automatically go to that
+room.
  
 "@pemit/contents <object>=<message>" will emit a message to everyone
 in a room or container object, as well as to the container
@@ -1045,27 +1029,26 @@ list, to send a message to several rooms.
 player using the command. If you want to see where these @emit
 messages are coming from, you should set yourself NOSPOOF.
  
-In 2.0, NOSPOOF tells you the origin of any output that did not
-originate with you, directly or indirectly (i.e. you or an object that
-you @forced). If the origin is a player, "[PlayerName(#dbref player)]"
-will be prepended to the message. If the origin is an object,
-"[ObjectName(#dbref object){PlayerName}<-(#dbref forcing object)]"
-will be prepended by the NOSPOOF indicator. The forcing object may
-be a controller object, the player himself, or a wizard. It is the
-object which caused the command to be executed.
+NOSPOOF tells you the origin of any output that did not originate with
+you, directly or indirectly (i.e. you or an object that you @forced). If
+the origin is a player, "[PlayerName(#dbref)]" will be prepended to the
+message. If the origin is an object,
+"[ObjectName(#dbref){PlayerName}<-(#dbref of forcing object)]" will be
+prepended by the NOSPOOF indicator. The forcing object may be a
+controller object, the player himself, or a wizard. It is the object
+which caused the command to be executed.
  
 (Continued in 'man 1.2.18'.)
  
 & 1.2.18
-In 1.50, NOSPOOF tells you the origin of any type of @emit, whether
-or not you or one of your objects is responsible for it. It prepends
-"[<object name>]" to the output (or, if the configuration directive
-"PARANOID" is on, "[<object name>(<dbref number>)]")
+That is the format of TinyMUSH and TinyMUX. In PennMUSH, NOSPOOF only
+prepends "[ObjectName:]". If you are also set PARANOID, it is
+"[OwnerName(#dbref)'s ObjectName(#dbref)]", and you see it for your own
+messages too.
  
-In 2.0, the HAVEN flag does not block out any type of @emit, though
-page locks will block @pemit and its relatives @pemit/contents
-(@remit) and @pemit/list; in 1.50, the HAVEN flag blocks @pemit and
-@remit to players. 1.50 page locks do not block emits of any sort.
+In PennMUSH, the HAVEN flag and the page lock block @pemit to a player.
+In TinyMUSH and TinyMUX, the page lock blocks the @pemit of those who are
+in another room, but not of somebody in the same room.
  
                         ----------
  
@@ -1086,15 +1069,15 @@ own, you may teleport that thing to any JUMP_OK location. You may also
 teleport the thing to another room that you own or through an exit
 that you own.
  
-In 1.50, and older versions of 2.0, you can find out where a player is
-with the command "@whereis <player>". The player will be told, "<Your
-name> has just located your position."  @whereis will give you the
-name of the player's location, and, if the room is JUMP_OK or is
-controlled by you, the number of the location. If you can teleport to
-that room, you can go to the player by using "@tel loc(*player)".
+In TinyMUSH and PennMUSH, you can find out where a player is with the
+command "@whereis <player>". The player will be told, "<Your name> has
+just located your position."  @whereis will give you the name of the
+player's location. If you can teleport to that room, you can go to the
+player by using "@tel loc(*player)".
  
-4.0 does not have this command, but the LOC() function gives the number
-of the location: "think loc(*<player>)". The player is not told.
+TinyMUX does not have this command, but the LOC() function gives the
+number of the location everywhere: "think loc(*<player>)". The player is
+not told.
  
 Some people find being "@whereis"'ed annoying. Generally, it is rude
 to "@whereis" people that you don't know, or to "@whereis" them
@@ -1108,7 +1091,7 @@ Players can prevent others from finding out where they are by setting
 themselves UNFINDABLE. In this case, the locating player is told,
 "That player wishes to have some privacy."  and the player who is set
 UNFINDABLE is notified, "<Your name> tried to locate you and failed."
-(In 4.0, the LOC() function returns #-1, and nobody is notified.)
+(The LOC() function returns #-1, and nobody is notified.)
  
 The UNFINDABLE flag can also be set on rooms. Anything inside an
 UNFINDABLE room cannot be located by mortals. Paranoid players and
@@ -1117,7 +1100,7 @@ those having super-secret meetings may like this flag.
 Sometimes, there are objects in a room which you may wish to enter,
 such as a dragon. You can use "enter <object> to enter an object, provided
 that you pass the enter lock on the object, and it is ENTER_OK or owned by
-you.  In order to get out of the object, use "leave".  In 2.0, you must
+you.  In order to get out of the object, use "leave".  You must
 pass the leave lock in order to do this.
  
 (Continued in 'man 1.2.21'.)
@@ -1150,9 +1133,9 @@ control it.
 & 1.2.22
 You can give someone an object or money by using the "give" command,
 i.e., "give <person>=<object>" or "give <person>=<amount of money>".
-The person must be set ENTER_OK in order for them to receive objects
-(1.50 and 4.0). In 2.0, the giver must also pass the recipient's ReceiveLock,
-and the giver must pass the objects' GiveLock.
+The person must be set ENTER_OK in order for them to receive objects.
+The giver must also pass the recipient's ReceiveLock, and the giver must
+pass the objects' GiveLock.
  
 To get a list of objects you are carrying, do an "inventory"
 (abbreviated "i"). This will show everything you are currently
@@ -1170,44 +1153,41 @@ change the database, begin with the "@" symbol.
  
 & 1.2.23
 Many commands have "switches" which change the meaning of the command
-somewhat. "Examine" is one such command, with /brief and /full
-switches. All commands with switches have a default. In 2.0, if a
-command has more than one switch which are not mutually exclusive, you
-may use several switches at once by doing command/switch1/switch2/etc.
-1.50 also allows for switches, but you can only give one switch to a
-command at a time.
+somewhat. "Examine" is one such command, with /brief and /full switches.
+All commands with switches have a default. If a command has more than
+one switch which are not mutually exclusive, you may use several
+switches at once by doing command/switch1/switch2/etc. Flags, mentioned
+repeatedly above, are used for a wide variety of purposes. They are
+either on or off, with "@set <object>=<flag name>" to turn one on and
+"@set <object>=!<flag name>" to turn one off.
  
-Flags, mentioned repeatedly above, are used for a wide variety of
-purposes. They are either on or off, with "@set <object>=<flag name>" to
-turn one on and "@set <object>=!<flag name>" to turn one off.
- 
-Finally, three commands are extremely useful: WHO, LOGOUT, and QUIT.
-The WHO command, for ordinary players, shows the list of all non-DARK
-connected players, the time they have been on, the time since they
-last typed a command, and their @doing, which is a short string set by
-"@doing <message>". LOGOUT, which only exists in 2.0, disconnects a
-player from a character, returning him to the login screen. QUIT
-disconnects the player from the MUSH completely.
+Finally, three commands are extremely useful: WHO, LOGOUT, and QUIT. The
+WHO command, for ordinary players, shows the list of all non-DARK
+connected players, the time they have been on, the time since they last
+typed a command, and their @doing, which is a short string set by
+"@doing <message>". LOGOUT disconnects a player from a character,
+returning him to the login screen. QUIT disconnects the player from the
+MUSH completely.
  
 (Continued in 'man 1.2.24'.)
  
 & 1.2.24
 There is an inactivity timeout. If you idle too long, the MUSH will
 disconnect you. The idle time allowed is generally one hour. It can be
-found by doing a "@list options" in 2.0, and an "@config" in 1.50.  In
-2.0, Wizards may change this value on themselves by setting their
-@timeout attribute. Wizards who exceed the inactivity limit for
-mortals are automatically set DARK. (In 1.50, this only occurs if the
-Wizard is already set UNFINDABLE; in 4.0, only if the MUSH is
-configured so.)
+found by doing a "think config(idle_timeout)" in TinyMUSH, and an
+"@config idle_timeout" in PennMUSH. In TinyMUSH and TinyMUX, Wizards may
+change this value on players by setting their @timeout attribute. Wizards
+who exceed the inactivity limit for mortals can be set DARK by the server:
+in TinyMUSH and TinyMUX, only if the MUSH is configured so
+(idle_wiz_dark); in PennMUSH, only if the Wizard is set UNFINDABLE.
  
-2.0's "@list" command can be used to find lists of all the commands,
-flags, attributes, configuration parameters, options, command
-switches, and other useful things. Typing "@list" by itself will give
-the options. The closest 1.50 equivalent to "@list" is @config, which
-outputs the important MUSH configuration parameters.
+The "@list" command can be used to find lists of all the commands, flags,
+functions, and other useful things. Typing "@list" by itself will give
+the options. In PennMUSH, they are switches, like "@list/flags", and
+"@config" outputs the configuration parameters.
  
 ===============================================
+ 
 (Continued in 'man 1.2.25'.)
  
 & 1.2.25
@@ -1217,7 +1197,7 @@ Elsa says "Hi, everyone."
 > :waves.
 Elsa waves.
 F'jon waves back.
-> ex/brief f'jon         [ 1.50: just plain "ex F'jon" ]
+> ex/brief f'jon
 F'jon is owned by F'jon
 > @emit The sun shines.
 The sun shines.
@@ -1275,8 +1255,7 @@ Elsa smiles.
 Note that many people find @odescs and @adescs rather irritating.  In
 general, one should never use both (the above is for demonstration
 purposes only). If you want to be notified that a person is looking at
-you, one useful thing is: "@adesc me=@pemit me=%N just looked at you."
-(or, in 1.50 and 4.0, "@adesc me=think %N just looked at you.")  The
+you, one useful thing is: "@adesc me=think %N just looked at you."  The
 abbreviation %N is explained in detail later; it means "eNactor Name",
 and is the name of the person who triggered off the action.
  
@@ -1346,12 +1325,11 @@ spend, you have an additional 1% chance to kill the object. The default
 cost of killing something is 10 marks. Spending 100 Marks always works.
 Killing something halts it and sends it home, and pays it half the amount
 of money that was used to kill it. It also triggers the @kill, @okill, and
-@akill attributes (@death, @odeath, and @adeath in 1.50).
+@akill attributes. PennMUSH no longer has this command.
  
 Killing is usually strongly discouraged. Certain things, like wizards,
-cannot be killed. Objects with the IMMORTAL flag (or, in 1.50, with the
-Immortal power) cannot be killed, but this privilege can only be granted
-by a wizard.
+cannot be killed. Objects with the IMMORTAL flag cannot be killed, but
+this privilege can only be granted by a wizard.
  
 * * * * *
  
@@ -1372,11 +1350,11 @@ room that you just left. There is no @xtport or @axtport.
  
 * * * * *
  
-In 2.0, there are a large number of other attributes related to
-succeeding or failing in attempts at various commands (usually related
-to passing the appropriate lock). Only the "basic" form of the
-attribute is listed in the table below; prepend "O" or "A" to it to
-get the other forms.
+In TinyMUSH and TinyMUX, there are a large number of other attributes
+related to succeeding or failing in attempts at various commands
+(usually related to passing the appropriate lock). Only the "basic" form
+of the attribute is listed in the table below; prepend "O" or "A" to it
+to get the other forms.
  
 (Continued in 'man 1.3.8'.)
  
@@ -1386,8 +1364,9 @@ get the other forms.
 @gfail:  failure to give an object
 @rfail:  failure to receive an object when it is given
  
-The only one of these which can easily be simulated in 1.50 is @tfail;
-to get the effect of @tfail, use the "@efail" set of attributes.
+PennMUSH has a general form instead, for every lock: the attributes
+<lock>_LOCK`FAILURE, <lock>_LOCK`OFAILURE and <lock>_LOCK`AFAILURE, like
+"&TELEPORT_LOCK`FAILURE here=You may not come here."
  
 * * * * *
  
@@ -1395,7 +1374,7 @@ The final attribute is not like the others. It's the sex attribute,
 which is used for pronoun substitution, and lets you declare your gender.
 The syntax is "@sex me=<male or female>". You don't have to make yourself
 male or female, but it's strongly suggested. The gender "plural" is
-also supported in 2.2, and modifies the grammar of messages appropriately.
+also supported, and modifies the grammar of messages appropriately.
  
 (Continued in 'man 1.3.9'.)
  
@@ -1457,43 +1436,32 @@ is then displayed.
 (Continued in 'man 1.4.3'.)
  
 & 1.4.3
-To copy an attribute from one object to another, you can use:
-@force me=&attrib1 object1=get(object2/attrib2)
+To copy an attribute, use @cpattr:
+@cpattr <obj>/<attr>=<obj1>/<attr1>,<obj2>/<attr2>,<etc.>
+This copies <attr> from <obj> to <attrN> on <objN>. The original
+object-attribute pair is NOT wiped out. Also, even if one copy fails (you
+specified a non-existent object, or one that you don't control, etc.),
+the game continues to try to finish copying to the other object-attribute
+pairs.
  
-It is also possible to copy attributes via a version of the @set command:
-@set <new obj>=<new attrib>:_<old obj>/<old attrib>
-This copies <old attrib> from <old obj>, setting it into <new attrib>
-on <new obj>.
+To move an attribute, use @mvattr. Moving an attribute always wipes out
+the old one. In TinyMUSH and TinyMUX, it works on one object:
+"@mvattr <object>=<old name>,<new 1>,<new 2>,<etc.>"
+If you want to keep the attribute as well, move it to itself too, using
+"@mvattr <object>=<old name>,<old name>,<new name 1>,<etc.>"
  
-This somewhat clumsy method can be worked around by using a built-in
-command -- @mvattr, and, in 1.50 and 4.0, @cpattr.
- 
-"@mvattr <object>=<old name>,<new 1>,<new 2>,<etc.>" will move an
-attribute.  Moving an attribute always wipes it out. If you want to
-copy the attribute, you must move it to itself as well, using
-"@mvattr <object>=<old name>,<old name>,<new name 1>,<new name 2>,<etc.>"
 (Continued in 'man 1.4.4'.)
  
 & 1.4.4
-In 1.50 and 4.0, there is, in addition to the @mvattr, a copy command:
-@cpattr <obj>/<attr>=<obj1>/<attr1>,<obj2>/<attr2>,<etc.>
-This copies <attr> from <obj> to <attrN> on <objN>. You can specify a
-large number of object-attribute pairs (limited only by the MUSH
-configuration, which is generally 100).  The original object-attribute
-pair is NOT wiped out. Also, even if one copy fails (you specified a
-non-existent object, or one that you don't control, etc.), the game
-continues to try to finish copying to the other object-attribute pairs.
+In PennMUSH, @mvattr has the syntax of @cpattr, and can thus move an
+attribute to another object:
+@mvattr <obj>/<attr>=<obj1>/<attr1>,<obj2>/<attr2>,<etc.>
  
-MudCore provides two alternatives: +cpattr and +mvattr.
-"+cpattr <obj>/<attr> = <obj1>/<attr1> <obj2>/<attr2> <etc.>" is
-more or less identical to the 1.50 @cpattr save in syntax.
- 
-There are two forms of the +mvattr command, one which moves one
-attribute on an object, to another, and one which is used to move from
-one object, mass groups of attributes which match a certain wildcard
-pattern, to another object, keeping the attribute names the same:
-"+mvattr <obj1>/<attr1> = <obj2>/<attr2>" does the first, and
-"+mvattr <obj1>/<wildcard pattern> = <obj2>" does the second.
+In TinyMUSH and TinyMUX, it is also possible to copy attributes via a
+version of the @set command:
+@set <new obj>=<new attrib>:_<old obj>/<old attrib>
+This copies <old attrib> from <old obj>, setting it into <new attrib>
+on <new obj>. In PennMUSH, this sets the text "_<old obj>/<old attrib>".
  
 & 1.5
 1.5     Do it!
@@ -1517,52 +1485,51 @@ from entering you.
 1.6     A parser discussion
  
 If you are completely new to MUSH, you may wish to skip this section
-and come back to it later. Also, if you're programming 1.50 or 2.0
-exclusively, you do not need to read this section, which explains
-parser and game output differences between 1.50 and 2.0.
+and come back to it later. Also, if you only program one of the servers,
+you do not need to read this section, which explains differences between
+them.
  
-The command parsers for 2.0 and 1.50 are no longer significantly
-different. Nested brackets, evaluation of the S() and U() functions,
-and evaluation order should now be consistent.
+The command parsers are no longer significantly different. Nested
+brackets, evaluation of the S() and U() functions, and evaluation order
+should now be consistent.
  
-There are some differences in messages between 1.50 and 2.0,
-particularly in the building commands. Some of the more obvious ones:
+There are some differences in messages between the servers, particularly
+in the building commands. Some of the more obvious ones:
  
 @create:
-  1.50   Created: Object <number>.
-  2.0    <Object> created as object <number>
+  PennMUSH    Created: Object <number>.
+  the others  <Object> created as object <number>
 @clone:
-  1.50   Cloned: Object <number>.
-  2.0    <Object> cloned, new copy is object <number>.
+  PennMUSH    Cloned: Object <number>.
+  the others  <Object> cloned, new copy is object <number>.
  
 (Continued in 'man 1.6.2'.)
  
 & 1.6.2
-@destroy:
-  1.50   Halted.
-         You get your 10 pennies deposit back for <object>.
-         Destroyed.
-  2.0    You get your 10 pennies deposit back for <object>.
-         Destroyed.
-         <Object> has left.
+@set:
+  PennMUSH    <Object> - <FLAG> set.  or  <Object>/<ATTRIBUTE> - Set.
+  the others  Set.
  
-Errors in syntax are handled differently by the two parsers. Neither
-parser reacts well to missing curly braces, brackets, and
-parentheses. 2.0 in particular will often produce extremely garbled
-output if matching is not correctly done; if you are getting output
-from a 2.0 expression that begins with a large number of spaces and
-ends with a group of right braces, brackets, or parentheses, you
-almost certainly have a mismatch.  By contrast, 1.50 will generally
-return the string up the point of the mismatch. This difference in
-error handling should be noted by those attempting to debug code under
-two different versions.
+Errors in syntax are handled differently too. No parser reacts well to
+missing curly braces, brackets, and parentheses. For example, with one
+parenthesis or bracket missing at the end:
+ 
+                    TinyMUSH      TinyMUX      PennMUSH
+  think add(1,2     add(1         add(1,2      3
+  think [add(1,2)   [add(1,2)     3            3
+ 
+If a function appears in your output instead of its result, or if the
+output stops too early, you almost certainly have a mismatch. This
+difference in error handling should be noted by those attempting to
+debug code under two different servers.
  
 (Continued in 'man 1.6.3'.)
  
 & 1.6.3
 These differences, and some other minor cosmetic ones, will be
-encountered frequently in the text of this manual. If you are using
-1.50, please do not be alarmed at them.
+encountered frequently in the text of this manual, whose examples show
+the messages of TinyMUSH. If you are using PennMUSH, please do not be
+alarmed at them.
  
 & 2
 2. Objects
@@ -1587,34 +1554,32 @@ could use "Blue T" instead, or "Tunic."
  
 You can change the name of an object with "@name <old name>=<new name>".
 (This applies to things, exits, and rooms, not just things). Your name
-can be changed by "@name me=<new name>" (1.50 requires, for player
-name changes, "@name me=<new name> <password>").
+can be changed by "@name me=<new name>".
  
 (Continued in 'man 2.1.2'.)
  
 & 2.1.2
 The syntax for object destruction is "@destroy <objectname>".
-@destroy may be abbreviated to @dest. In general, you may only destroy
-objects that you own. It is important that you destroy objects once
-you no longer need them, or they will clutter the database. MUDs have
-a history of going down due to database bloat, so it is important to
-try to conserve space. You will also get back whatever amount of money
-it cost you to create the object.
+@destroy may be abbreviated to @dest. (Many PennMUSH games disable it and
+use its other name, @recycle.) In general, you may only destroy objects
+that you own. It is important that you destroy objects once you no longer
+need them, or they will clutter the database. You will also get back
+whatever amount of money it cost you to create the object.
  
-In 4.0, the object is not destroyed at once, unless it is DESTROY_OK: it
-is set GOING, and goes away some minutes later. If you change your mind,
-"@set <object>=!GOING" saves it. "@destroy/instant" does not wait.
+In TinyMUSH and PennMUSH, the object is not destroyed at once: it is set
+GOING, and goes away some minutes later. If you change your mind, "@set
+<object>=!GOING" (in PennMUSH, "@undestroy <object>") saves it. To destroy
+it now, use "@destroy/instant" (in PennMUSH, @destroy it again). An object
+set DESTROY_OK goes at once in TinyMUSH and TinyMUX. TinyMUX only delays
+the destruction of rooms.
  
 If you want anyone to be able to destroy your object, you should set
 it DESTROY_OK. This is useful for objects which are meant to be
 temporary, such as messages.
  
-If you want to avoid accidental destruction of an object, you should
-set the object SAFE. This flag prevents the @destroy command from
-being used on the object; instead, you must use @destroy/override
-(@nuke). This overrides any protections on the objects, which include
-the SAFE flag, wizard ability to destroy objects they don't own, and
-wizard ability to destroy players.
+If you want to avoid accidental destruction of an object, set it SAFE.
+You must then use @destroy/override (@nuke). In many PennMUSH games, you
+must even remove the SAFE flag first.
  
 (Continued in 'man 2.1.3'.)
  
@@ -1664,13 +1629,11 @@ Puppets are special objects which can hear and behave almost like
 normal players. They are under the control of a player, and relay back
 everything they see and do to that player.
  
-Objects that have the KEY flag set cannot be picked up by puppets.
-Exits set KEY cannot be used by puppets. In fact, more precisely,
-puppets are treated as if they cannot pass any @locks that might be
-set on those objects. This forces players to solve puzzles themselves,
-instead of having their puppets do all the dirty work. In 1.50, the
-KEY flag also causes objects to go home when the person carrying them
-goes home or teleports.
+In TinyMUSH and TinyMUX, objects that have the KEY flag set cannot be
+picked up by puppets. Exits set KEY cannot be used by puppets. In fact,
+more precisely, puppets are treated as if they cannot pass any @locks
+that might be set on those objects. This forces players to solve puzzles
+themselves, instead of having their puppets do all the dirty work.
  
 (Continued in 'man 2.2.2'.)
  
@@ -1680,7 +1643,7 @@ goes home or teleports.
 > @create Test Puppet
 Test Puppet created as object #8051
 > @set test=puppet
-Test Puppet grows ears and can now hear.      [2.2: "is now listening"]
+Test Puppet is now listening.       [ TinyMUX: "grows ears and can now hear" ]
 Set.
 > i
 You are carrying:
@@ -1722,7 +1685,7 @@ Test Puppet>  Jyrax says "Hello, Test Puppet."
  
 & 2.2.4
 > @set #8051=!puppet
-Test puppet loses its ears and becomes deaf.  [2.2: "is no longer listening"]
+Test puppet is no longer listening. [ TinyMUX: "loses its ears..." ]
 Cleared.
 =======================
  
@@ -1740,15 +1703,15 @@ they are considered to "look" at the object when they enter it.
 (Continued in 'man 2.2.5'.)
  
 & 2.2.5
-Somewhat related to the PUPPET flag is the ROBOT flag. The ROBOT flag
-cannot be set like other flags are; instead, you must use the "@robot"
-command to create a robot. Something created via this command is a
-cross between a player and a thing. Like a player, it may be connected
-to and moved about independently. Like a thing, it owns no objects,
-and belongs to the player who created it. It is "officially"
-considered of type PLAYER.  Things which are set ROBOT cannot be
-picked up by robots; exits which are set ROBOT cannot be gone through
-by robots. This behavior is similar to KEY for puppets.
+Somewhat related to the PUPPET flag is the ROBOT flag, which PennMUSH
+does not have. The ROBOT flag cannot be set like other flags are;
+instead, you must use the "@robot" command to create a robot. Something
+created via this command is a cross between a player and a thing. Like a
+player, it may be connected to and moved about independently. Like a
+thing, it owns no objects, and belongs to the player who created it. It
+is "officially" considered of type PLAYER.  Things which are set ROBOT
+cannot be picked up by robots; exits which are set ROBOT cannot be gone
+through by robots. This behavior is similar to KEY for puppets.
  
 The robot flag is useful if you are running a "real" robot (an
 external C or LISP construct), which needs to be a player, but still
@@ -1773,12 +1736,12 @@ object with a @listen attribute, an object with ^-listen patterns (explained
 later), an AUDIBLE object or exit, or an object which has a user-defined
 command on it. The latter will be explained later.
  
-@sweep in 1.50 and 2.0 are significantly different, and so are
-discussed here separately.
+The @sweep of PennMUSH is significantly different from the one of
+TinyMUSH and TinyMUX, and so they are discussed here separately.
  
 * * * * *
  
-2.0 @sweep will show the following types and output:
+In TinyMUSH and TinyMUX, @sweep will show the following types and output:
  
 (Continued in 'man 2.3.2'.)
  
@@ -1823,7 +1786,7 @@ to connected players. It tells you who owns the puppets.
  
 * * * * *
  
-1.50 @sweep will show the following types and output:
+PennMUSH @sweep will show the following types and output:
  
 (Continued in 'man 2.3.4'.)
  
@@ -1839,29 +1802,26 @@ Rooms with $commands set.                   (this room) [commands].
 AUDIBLE exits, if the room is AUDIBLE.      [broadcasting].
 AUDIBLE objects, if you are in it.          (this room) [broadcasting].
  
-1.50 "@sweep connected" will show the following types and output:
+PennMUSH "@sweep connected" will show the following types and output:
  
 Connected players.                          is listening.
 Puppets belonging to connected players.     [owner: <owner>] is listening.
  
-Both types of 1.50 @sweep check both location and inventory.
-1.50 will take the command switches "connected", "here", "inventory",
-and "exits", but not in combination.
+Both types of @sweep check both location and inventory. PennMUSH takes
+"connected", "here", "inventory", and "exits", as switches or as
+words ("@sweep/here" or "@sweep here"), but not in combination.
  
 (Continued in 'man 2.3.5'.)
  
 & 2.3.5
 * * * * *
  
-MudCore provides a command called +awake, which is a much more paranoid
-version of @sweep; it allows you to discover not just objects which are,
-in actuality, listening, but objects which might be listening. It follows
-chains of message forwarding through AUDIBLE exits and @forwardlists,
-as well as objects in the inventory of other objects set with @listen "*";
-it thus allows you to discover just not what in the room might be
-broadcasting, but where it's broadcasting to. The command displays
-information in a tabular format, noting the Connected status of the
-owners of the objects.
+@sweep only shows what is around you. It does not follow the messages
+farther: an AUDIBLE exit or object, or a @forwardlist, can carry them to
+places that the command does not name. An object in the inventory of
+somebody can listen too, if its bearer has a @listen of "*". When
+privacy really matters, choose a room without AUDIBLE exits, and look at
+what is in it.
  
 * * * * *
  
@@ -1941,13 +1901,13 @@ gives change to people who give a machine too much money, and rebukes those
 who are too stingy, so you don't have to make sure that people are giving
 your machine that correct amount of money.
  
-Many vending machines produce objects. This is generally done by
-having a copy of the object inside the machine, and then having the
-machine clone the object. The syntax of that command is @clone <object>.
-The object can be referred to either by name or number. @clone places the
-newly created object in the room (or, in 2.0, if the /inventory switch is
-given, in the object's inventory). The object is identical in all ways, save
-for a different object number.
+Many vending machines produce objects. This is generally done by having
+a copy of the object inside the machine, and then having the machine
+clone the object. The syntax of that command is @clone <object>. The
+object can be referred to either by name or number. @clone places the
+newly created object in the room (or, in TinyMUSH and TinyMUX, if the
+/inventory switch is given, in the object's inventory). The object is
+identical in all ways, save for a different object number.
  
 Clone-type vending machines should be set OPAQUE. This flag, when set
 on something, prevents others from seeing what an object is carrying. Also,
@@ -1957,16 +1917,13 @@ can destroy them when they're done with them.
 (Continued in 'man 2.5.3'.)
  
 & 2.5.3
-To @destroy an object you do not own, it must be DESTROY_OK and you
-must be carrying it; if you @destroy such an object, you will receive
-the message, "Destroyed.  <Owner>'s <Object>(<#dbref>)". In 2.0,
-the owner will be told, "You get your 10 Mark deposit back for <Object>."
-In 1.50, the owner is given that message, and gets the additional
-notification, "Destroyed. <ObjectName>(<#dbref>) by <Player>."
+To @destroy an object you do not own, it must be DESTROY_OK, and (in
+TinyMUSH and TinyMUX) you must be carrying it. The owner gets the deposit
+back, and will be told, "You get back your 10 Mark deposit for <Object>."
  
-If you don't want to see annoying "You get your 10 Mark deposit back
-for <whatever>." messages every time someone destroys one of your
-objects, set the object QUIET.
+If you don't want to see annoying "You get back your 10 Mark deposit for
+<whatever>." messages every time someone destroys one of your objects, set
+the object QUIET.
  
 ===================================
 [ Example 2.5:  Bubbly Pie Vendor ]
@@ -2033,20 +1990,20 @@ the child "blocks" that of the parent. While no object is allowed to
 have more than one parent, multiple levels of parents are allowed,
 with the "ancestors" passing their traits down to the child.
  
-In 2.0, objects also inherit any exits that their parents might have;
-these show up on the "Obvious Exits" list. In neither version of MUSH
-do objects inherit the locks or flags of the parent. Certain special
-attributes, like @startup, are also not inherited. (In 4.0, a parent can
-let its children use some of its locks: see 'help @lock inherit'.)
+In TinyMUSH and TinyMUX, objects also inherit any exits that their parents
+might have; these show up on the "Obvious Exits" list. Flags are never
+inherited. Locks are inherited in PennMUSH; in TinyMUSH, a parent can let
+its children use some of its locks (see 'help @lock inherit'). Certain
+special attributes, like @startup, are also not inherited.
  
 Because in almost every regard, the child is identical to the parent,
 cloning becomes almost unnecessary; instead of using @clone, @create
 an object of the same name, set the flags and lock to be identical,
 and then @parent the 'clone' to the original object, so all attributes
-are 'inherited'. There is a convenient shortcut command in 2.0 which
-does all of this: "@clone/parent <parent>".  This saves a large amount
-of database space and also makes it very easy to maintain updates of
-objects that you are making available for public consumption.
+are 'inherited'. There is a convenient shortcut command in TinyMUSH and
+TinyMUX which does all of this: "@clone/parent <parent>".  This saves a
+large amount of database space and also makes it very easy to maintain
+updates of objects that you are making available for public consumption.
  
 (Continued in 'man 2.5.7'.)
  
@@ -2172,13 +2129,12 @@ gone. It is noted here in hopes that you will avoid making this
 mistake.
  
 MUSH allows an additional way for objects to listen. Attributes can be
-scanned for ^ listen patterns (in 1.50, this only happens if no
-@listen is set on an object). These pattern triggers are in the format
+scanned for ^ listen patterns. These pattern triggers are in the format
 "^<pattern>:<action>". They function like a @listen/@ahear
 combination.  Unlike @listen, messages which match the pattern do not
 "go through" to the objects that the object is carrying. In order to
-activate patterns on the object, though, it must be set LISTENER (in
-1.50) or MONITOR (in 2.0).  Also, the object which is the origin of
+activate patterns on the object, though, it must be set MONITOR (LISTENER
+is another name of this flag).  Also, the object which is the origin of
 the message must be able to pass the use lock of the object with the
 ^-pattern.
  
@@ -2195,7 +2151,7 @@ Dropped.
 [ The first * matches %0, the second * matches %1. This is the "stack",
   described in more detail later. ]
 Echo - Set.
-> @set echo=monitor                      [ 1.50: @set echo=listener ]
+> @set echo=monitor
 Set.
 > "Testing.
 You say, "Testing."
@@ -2279,9 +2235,10 @@ don't worry if you don't understand them.
  
 * * * * *
  
-2.0 provides a wide variety of locks; in additional to the "basic" lock,
-there are enter, leave, use, page, give, receive, telout, tport, and
-link locks. They are set using @lock/<lock name> and @unlock/<lock name>.
+There is a wide variety of locks; in additional to the "basic" lock,
+there are enter, leave, use, page, give, receive, tport, and link locks,
+and others. They are set using @lock/<lock name> and @unlock/<lock name>.
+In PennMUSH, the tport lock is named "teleport".
  
 An enter lock prevents someone from entering an object unless
 he passes the lock. The object must also be ENTER_OK or owned by the
@@ -2305,16 +2262,17 @@ that could potentially trigger the @apay attribute on you).
 (Continued in 'man 2.8.6'.)
  
 & 2.8.6
-A page lock prevents someone unless they pass the lock. It does
-not prevents their objects from paging you; to achieve this affect, you
-need to use the ownership lock primitive ($). If you want to prevent someone
-and all their objects from paging you, use "@lock/page me=!$*playername"  --
-i.e., if Ambar wants to prevent Joarm and his objects from paging her, she
-types "@lock/page me=!$*Joarm". The '!' signifies negation, the '$' signifies
-ownership, and the '*Joarm' forces the game to parse the name as a player
-name. Thus the lock reads "not objects owned by player Joarm". In 2.0, this
-also prevents Joarm and his objects from @pemit'ing to Ambar; in 1.50, the
-HAVEN flag is required to stop @pemits).
+A page lock prevents someone unless they pass the lock. It does not
+prevents their objects from paging you; to achieve this affect, you need
+to use the ownership lock primitive ($). If you want to prevent someone
+and all their objects from paging you, use "@lock/page me=!$*playername"
+-- i.e., if Ambar wants to prevent Joarm and his objects from paging
+her, she types "@lock/page me=!$*Joarm". The '!' signifies negation, the
+'$' signifies ownership, and the '*Joarm' forces the game to parse the
+name as a player name. Thus the lock reads "not objects owned by player
+Joarm". In PennMUSH, this also prevents Joarm and his objects from
+@pemit'ing to Ambar; in TinyMUSH and TinyMUX, it does so only when they
+are in another room.
  
 A link lock controls who may link to a LINK_OK location (for
 linking exits or setting drop-tos for rooms) or an ABODE location (for
@@ -2325,26 +2283,19 @@ setting the homes of players or things).
 (Continued in 'man 2.8.7'.)
  
 & 2.8.7
-Lock types in 1.50 are somewhat more limited. Enter locks and use
-locks are provided. Page locks are a subset of use locks (a use lock
-on a player is the page lock). Teleport locks are a subset of enter
-locks (an enter lock on a room is the teleport lock). They are set
-using the @lock/enter (@unlock/enter) and @lock/use (@unlock/use)
-commands. Except for the fact that they set the Enter/Teleport and
-Use/Page Keys instead of the regular Key field on an object, they
-behave like @lock/@unlock. When you examine a room, you will be shown
-the key "Teleport Key" instead of "Enter Key"; when you examine a
-player, you will be shown the key "Page Key" instead of "Use Key".
-1.50 will, however, recognize the /tport and /page switches, and set
-the appropriate lock for you.
+Each server has some more locks. In TinyMUSH, the telout lock controls
+who may teleport out of a place, and the control lock is explained with
+the zones ('man 11'). In PennMUSH, "@list/locks" gives the names of all of
+them: there are locks for the mail, for those who examine an object, for
+those who take something out of it, and even "@lock/user:<name>", which
+the server does not use, but which your programs can test with ELOCK().
+See 'help @lock' on each server.
  
-In 1.50, be careful, since a page lock also acts like a use lock,
-on a player. If you @lock/use yourself to "me", not only will you prevent
-people from using $commands on you, but you will prevent people from paging
-you. You should, in general, avoid putting $commands on yourself. You
-probably also want to leave yourself page-unlocked. A page lock is useful
-if you don't want someone to page you but you don't want to set yourself
-HAVEN (and thereby block out all pages).
+When you examine an object, you will be shown its locks.
+ 
+You should, in general, avoid putting $commands on yourself: a use lock
+on you, necessary to protect them, also stops those who want to give you
+money. You probably also want to leave yourself page-unlocked.
  
 (Continued in 'man 2.8.8'.)
  
@@ -2376,10 +2327,10 @@ If, somehow, you manage to lose one of your objects, the @find and
 for all objects and rooms that you control whose names contain <string>.
 @find without any arguments displays all objects and rooms controlled by you.
 This command costs (usually) 100 pennies, since it is computationally
-expensive. The exact cost can be found by "@list costs" (in 2.0) or
-"@config" (in 1.50). The cost for "@find" is the standard cost for all
-computationally expensive commands on a MUSH. The configuration that
-comes with 4.0 disables @find: use @search.
+expensive. The exact cost can be found by "@list costs" (or
+"@config costs" in PennMUSH). The cost for "@find" is the standard cost for
+all computationally expensive commands on a MUSH. The configuration that
+comes with TinyMUSH 4.0 disables @find: use @search.
  
 "@find <string>=<first dbref>,<last dbref>" will allow you to limit the
 dbref range searched. This version of the command will check every object
@@ -2402,24 +2353,21 @@ The range must be the _last_ argument to @search. For example:
 "@search flags=p,100,500" would find all objects with the 'p' (PUPPET)
 flag between dbrefs #100 and #500.
  
-Note that @search and @find may be more expensive on certain MUSHes,
-especially those that run on slower machines, or are disk-based. 2.0 MUSH
-code is disk-based; limited @searches (restricted by a flag, for example)
-may not be terribly slow, but a @find might hang the server for several
-minutes (and bring the wrath of the wizards down upon you).
+Note that these commands look at the whole database: on a large MUSH,
+restrict them as much as you can.
  
 * * * * *
  
-To get a count of how many objects you own, use "@stats". In 2.0,
-"@stats" with no switches returns the total number of objects in the database.
-"@stats/all" returns a breakdown of types in the database. "@stats/me"
-returns a breakdown of what you own. 2.0 @stats breakdowns cost the same
-as @find, so be careful with it.
+To get a count of how many objects you own, use "@stats". In TinyMUSH and
+TinyMUX, "@stats" with no switches returns the total number of objects in
+the database. "@stats/all" returns a breakdown of types in the database.
+"@stats/me" returns a breakdown of what you own. These breakdowns cost the
+same as @find, so be careful with it.
  
 (Continued in 'man 2.8.11'.)
  
 & 2.8.11
-In 1.50, "@stats" returns a breakdown of types in the database.
+In PennMUSH, "@stats" returns a breakdown of types in the database.
 "@stats me" returns a breakdown of what you own. Wizards can use
 "@stats <player>" to get a breakdown of what any player owns.
  
@@ -2441,7 +2389,8 @@ Issue the following commands:
 @ahear <name>=@wait 5={:flies after <Your name>; @set me=!puppet;
    @tel owner(me); leave; @set me=puppet}
 [ This last statement forces the puppet to follow you around. In order for
-  this to work, however, the puppet must be set INHERIT. ]
+  this to work, however, the puppet must be set INHERIT (TRUST in
+  PennMUSH). ]
 [ Obviously, you can have your own variations on these. ]
  
 & index1
@@ -2520,8 +2469,8 @@ own a room, you should first @dig <Room name> and then @tel to that room.
 (Or use @dig/teleport, which builds the room then moves you there).
 You can then build off that room. If your room is not linked to something,
 however, you will occasionally get the message "You own a disconnected room,
-<Room name>."  To avoid this, set the room FLOATING. (4.0 does not send
-this message, and does not have this flag. The command "@floaters" shows
+<Room name>."  To avoid this, set the room FLOATING. (TinyMUSH does not send
+this message, and does not have this flag. Its command "@floaters" shows
 your disconnected rooms.)
  
 
@@ -2581,12 +2530,12 @@ else; they can only link an entrance.
 & 3.2.2
 * * * * *
  
-The "@entrances <object>" command returns all links to <object> --
-exits which are linked to the object, rooms which have their drop-tos set
-to the object, and players and things which have their homes set to the
-object. This command in 1.50 also takes switches, allowing you to specify
-exits, rooms, players, or things alone. This command is computationally
-expensive, costing the same as @find.
+The "@entrances <object>" command returns all links to <object> -- exits
+which are linked to the object, rooms which have their drop-tos set to
+the object, and players and things which have their homes set to the
+object. This command in PennMUSH also takes switches, allowing you to
+specify exits, rooms, players, or things alone. This command is
+computationally expensive, costing the same as @find.
  
 You can limit the dbref range which @entrances searches by  specifying
 "@entrances <object>=<first object>,<last object>". This is similar to
@@ -2597,7 +2546,7 @@ restricting the range on @find.
  
 If you want people to be able to @teleport to your room, set it
 JUMP_OK. Beware - if you are in a JUMP_OK room and someone locates you,
-with @whereis in 1.50 or with LOC() in 4.0, that person will be able to
+with @whereis or with LOC(), that person will be able to
 @tel to your location, so if you don't want unexpected visitors dropping
 in, it might be best not to set the room JUMP_OK.
  
@@ -2659,21 +2608,24 @@ MUSH doesn't have them already defined in the Master Room.
 (Continued in 'man 3.4.3'.)
  
 &3.4.3
-MudCore provides the Master Room support for these fake direction
-exits (and the message "There is no exit in that direction.")  MudCore
-takes this a step further, however, providing customization of these
-fake exits without taking up more database space for extra "real"
-exits. Sometimes, when building an area, you will want to have, for
-example, a "north" exit which provides a message like, "You walk down
-a long corridor, discover nothing interesting, and return to where you
-started."  and doesn't actually lead to another room. Such exits give
-the illusion of "space", making a small area feel larger. In MudCore,
-"fake" exits in the cardinal directions can be designed by placing the
-attributes DESC_<direction> and FAIL_<direction> on the room. For the
-above example, one might use, "&DESC_NORTH here=To the north is a
-long, featureless corridor." and "&FAIL_NORTH here=You walk down a
-long, corridor, discover nothing interesting, and return to where you
-started."
+A room of your MUSH probably does not need them: such null exits can be
+put once in the Master Room, or in a parent room, where they work for
+every room. An exit "north;n" there, locked to #0, with the @fail message
+"There is no exit in that direction.", answers wherever there is no real
+north.
+ 
+A null exit can do more. Sometimes, when building an area, you will want
+to have, for example, a "north" exit which provides a message like, "You
+walk down a long corridor, discover nothing interesting, and return to
+where you started."  and doesn't actually lead to another room. Such exits
+give the illusion of "space", making a small area feel larger. For the
+above example, one might use:
+ 
+@open north;n=here
+@lock north=#0
+@desc north=To the north is a long, featureless corridor.
+@fail north=You walk down a long corridor, discover nothing interesting,
+  and return to where you started.
  
 * * * * *
  
@@ -2687,7 +2639,7 @@ messages or exits). This is useful for creating the illusion of an archway
 or similar portal, where it makes logical sense to be able to look through
 it into the next room.
  
-In 1.50 and 4.0, the TRANSPARENT flag can also be set on rooms. This causes
+The TRANSPARENT flag can also be set on rooms. This causes
 the obvious exits in the room to be displayed with each exit on a line
 by itself, giving the destination room. For example, you might have:
  
@@ -2713,7 +2665,7 @@ Issue the following commands:
 @dig/teleport Living Room
 [ The room will be dug and you will be moved into it. Note its dbref number ]
 @set here=FLOATING
-[ Suppresses disconnected room warnings. Skip this line in 4.0 ]
+[ Suppresses disconnected room warnings. Skip this line in TinyMUSH ]
 @desc here=<whatever the room looks like>
 @dig Workroom=Workroom;w;work;south;s,Living Room;lr;living;north;n;out;o
 go workroom
@@ -2806,9 +2758,10 @@ be evaluated as a string.
 (Continued in 'man 4.1.4'.)
  
 &4.1.4
-1.50 provides the additional registers wa-wz and xa-xz. These behave
-in a manner identical to va-vz. In 4.0, they are ordinary attributes: set
-them with "&wa me=<text>", and read them with [v(wa)], not with %wa.
+PennMUSH provides the additional registers wa-wz and xa-xz. These behave
+in a manner identical to va-vz. In TinyMUSH and TinyMUX, they are ordinary
+attributes: set them with "&wa me=<text>", and read them with [v(wa)], not
+with %wa.
  
 Percent substitutions should always be used instead of functions,
 where possible. In fact, you should ALWAYS use the percent substitution,
@@ -2831,12 +2784,14 @@ to substitute in the values for all (non-escaped) functions.
  
 &4.1.5
 Percents can also be used to add in special characters. %r is a carriage
-return, %t is a tab character, and %b is a blank space. To show a literal
-"%", use "%%".  '%r' is actually two characters (a carriage return and
-newline), and functions like STRLEN() will count it as two.
+return, %t is a tab character, and %b is a blank space. To show a
+literal "%", use "%%".  In TinyMUSH, '%r' is actually two characters (a
+carriage return and newline), and functions like STRLEN() will count it
+as two.
  
 Finally, there are temporary storage "registers", also numbered 0 through 9.
-(4.0 adds the letters a through z, and names: see 'help SETQ()'.)
+(There are also the letters a through z, and names, which are read with
+%q<name>: see 'help SETQ()'.)
 They are set via the function SETQ(), and retrieved via the function R(),
 or through the %q-substitution. The values set via SETQ() are preserved
 through the entire command list associated with a given command. SETQ()
@@ -2909,7 +2864,7 @@ performing the GET_EVAL(); the enactor of a U() is the original enactor.
 You say "#3"
 > @create Test
 Test created as object #1034
-> @set test=commands             [ see section 4.6 for this flag ]
+> @set test=commands        [ TinyMUSH. See section 4.6 for this flag ]
 Set.
 > @va test=Enactor: %# -- Me: %!
 Set.
@@ -2999,12 +2954,13 @@ infinite looping, @ps is a surefire way of checking.
 (Continued in 'man 4.3.2'.)
  
 &4.3.2
-@ps separates the queue into four sections - Player, Object,
-Wait, and Semaphore. The player queue shows what you have triggered; the
-object queue shows what your objects have triggered. The Wait queue shows
-commands that will be executed in the future - commands that you have queued
-using @wait (explained below). The Semaphore queue shows semaphore countdowns
-(explained later). The total number of queued commands is also displayed.
+@ps separates the queue into four sections - Player, Object, Wait, and
+Semaphore. (TinyMUX has no Player and Object sections.) The player queue
+shows what you have triggered; the object queue shows what your objects
+have triggered. The Wait queue shows commands that will be executed in
+the future - commands that you have queued using @wait (explained
+below). The Semaphore queue shows semaphore countdowns (explained
+later). The total number of queued commands is also displayed.
  
 The default @ps switch is "@ps/brief". This shows the objects
 and the commands they are running. For the wait queue, it also shows
@@ -3026,59 +2982,49 @@ the @ps; only wizards may specify a player name or the "/all" switch.
 In the totals line, no matter what switches are specified, the numbers
 in each category are shown as Number1/Number2. The first number is the
 number of queued commands that you have in that category; the second
-number is the total number of commands queued in that category.
-Player and Object categories also have a "[#del]", where "#" is the
-number of commands deleted from the queue via @halt.
+number is the total number of commands queued in that category. For
+wizards, the categories also have a "[#del]", where "#" is the number of
+commands deleted from the queue via @halt.
  
 * * * * *
  
-@ps in 1.50 is somewhat different. "@ps" with no arguments shows
-your personal queue - the objects and the commands they are running,
-and, for the wait queue, the time to wait. It also displays the total
-count of queued commands in each of the queues, in the format
-<Number of your commands> / <Total number of commands in that queue>.
+@ps in PennMUSH is somewhat different. It does not have the switches
+"brief" and "long". "@ps" with no arguments shows your personal queue - the
+commands, each with a number (its "pid"), and, for the wait queue, the time
+to wait. It ends with the same totals.
  
 (Continued in 'man 4.3.4'.)
  
 &4.3.4
-"@ps all" prints the queue for all players. Wizards can also do
-"@ps *<player>" to get a queue for that player. In both cases, a queue
-count is provided.
- 
-Anyone may do a "@ps count" to get a count of the number of
-queued commands.
+"@ps/all" prints the queue for all players. Wizards can also do
+"@ps *<player>" to get a queue for that player.
  
 * * * * *
  
 Infinite loops on objects are dangerous. Every queued command costs
 1/64th of a penny. Plus, if an object loops badly enough, it can severely slow
 down the game for others. If you have a loop, you can use @halt. It clears
-your personal queue. @halt <command> clears your personal queue, and adds that
-new command to the queue. @halt <object>=<new command> clears that object's
-queue and adds that new command to the queue.
+your personal queue. @halt <object> clears that object's queue, and
+@halt <object>=<new command> clears that object's queue and adds that new
+command to the queue. To remove one command only, give the number (pid)
+that @ps shows for it: @halt/pid <pid>.
  
 The other way of halting something is to set the HALT flag on it. An
-object set HALT is essentially inert - it does not @listen, @triggers and
-@force don't work on it, etc. Also, in 1.50, UFUN() and ZFUN() will return
-"#-1 OBJECT HALTED"  (recursion in a UFUN or ZFUN will automatically set
-the object HALT).
+object set HALT is essentially inert - it does not @listen, its $commands
+and @triggers don't work, etc. In PennMUSH, its functions are not even
+evaluated.
  
 (Continued in 'man 4.3.5'.)
  
 &4.3.5
-The @halt command in 1.50 is slightly different. If you, or one of
-your objects, does a "@halt", it wipes out your entire queue. There is no
-way to clear the queue commands on just one object. You can also do
-@halt <player>=<new command>, which wipes out the player's entire queue
-and places the new command in it; if you are not a wizard, the player must
-be yourself. "@halt <object>" in 1.50 with no new command also sets the
-object HALT. If you just want to stop an infinite loop, use "@halt" with
-no arguments.
+In PennMUSH, "@halt <object>" with no new command also sets the object
+HALT: do not forget to remove this flag later. If you just want to stop
+an infinite loop, use "@halt" with no arguments, or "@halt me".
  
-There is one command called @allhalt (1.50. In 2.0, it's @halt/all)
-which is wizard-only. It clears the queue for the entire MUSH, and is used
-in emergencies. All connected players receive the message, "Your objects
-have been globally halted by <Wizard>."
+There is one command called @halt/all (@allhalt is the same) which is
+wizard-only. It clears the queue for the entire MUSH, and is used in
+emergencies. In PennMUSH, all connected players receive the message, "Your
+objects have been globally halted by <Wizard>."
  
 * * * * *
  
@@ -3144,18 +3090,18 @@ is strictly greater than one, :foo". The equals sign is simply part of the
 @switch syntax. If you want greater than or equal to, you will have to use
 the GTE() function.
  
-There are two option switches to @switch, /first and /all. In 2.0, which
-one is the default will depend on the MUSH ("@list options" to see).
+There are two option switches to @switch, /first and /all. The default is
+/all, but in TinyMUSH and TinyMUX it can depend on the MUSH (the parameter
+is switch_default_all).
  
 "@switch/all" performs the actions associated with all matching
 targets. In other words, if the targets are not mutually exclusive, more
-than one set of actions may be undertaken. Its 1.50 equivalent is the
-standard "@switch" command.
+than one set of actions may be undertaken.
  
 "@switch/first" matches the first target it can, and executes the
 statements associated with that. Even if the targets are not mutually
 exclusive, only the actions associated with the first target matched will
-be executed. The 1.50 equivalent of this is the "@select" command.
+be executed. "@select" is another name of this form.
  
 (Continued in 'man 4.4.3'.)
  
@@ -3196,14 +3142,14 @@ It is frequently useful to be able to trigger an object without having
 to pick it up, drop it, or have it listen for something. Therefore, MUSH
 provides for "using" objects.
  
-The attributes @use, @ouse, and @ause are associated with the "use" command.
-"use <object>" triggers these three registers (note the absence of the @
-sign in triggering). An object can only be used if there is something in the
-@ause register (in 4.0, one of @use, @ouse and @ause is enough). The person
-who uses the object is shown the message in the @use; the other people in
-the room see the @ouse message. The @ause command list is executed. This, in
-essence, works just like "get" and "drop" - the command "use" has simply
-been added.
+The attributes @use, @ouse, and @ause are associated with the "use"
+command. "use <object>" triggers these three registers (note the absence
+of the @ sign in triggering). An object can only be used if there is
+something in one of these registers. The person who uses the object is
+shown the message in the @use; the other people in the room see the
+@ouse message. The @ause command list is executed. This, in essence,
+works just like "get" and "drop" - the command "use" has simply been
+added.
  
 (Continued in 'man 4.5.2'.)
  
@@ -3225,32 +3171,33 @@ Bubbly pie has left.
 
 Another way to trigger an object is to set its @startup. The commands in the
 @startup attribute are executed whenever the MUSH is restarted. This is
-useful for objects that need to run continuously, such as clocks. Objects
-with a @startup attribute are automatically given the STARTUP flag,
-represented by "z" (in 4.0, HAS_STARTUP, represented by "="). This flag is
-simply used for internal accounting and does not affect anything else.
+useful for objects that need to run continuously, such as clocks. This
+attribute is not inherited from a parent.
  
 &4.6
 4.6   User-defined commands
  
 Perhaps one of the most common ways of triggering an object, user-defined
-commands are the closest things to MUCK @action that MUSH provides. They allow
-other players to type "command <arguments, if any>" and have that execute just
-as if the command was part of the MUSH. Unlike MUCK, however, there are few
-global user-defined commands. One must be in the same room with, or carrying,
-the object on which the command is defined. The only exceptions to this are
-exits/commands defined on the "master room". See the wizard section of this
-manual for details.
+commands allow other players to type "command <arguments, if any>" and have
+that execute just as if the command was part of the MUSH. One must be in the
+same room with, or carrying, the object on which the command is defined. The
+only exceptions to this are exits/commands defined on the "master room". See
+the wizard section of this manual for details.
  
 These commands may be set on any register or non-standard attribute.
 The syntax is:  @<attribute> <object>=$<command>: <action list>
 The command may take arguments by using * or ?, etc., in a format similar to
 that use by @ahear/@listen.
  
-In 4.0, unless the MUSH is configured otherwise, the object must also
-have the COMMANDS flag: "@set <object>=commands". Without it, the server
-does not look for $commands on the object, and you get a "Huh?". This is
-true for every example of this manual which defines a $command.
+A flag tells the server to look for $commands on the object. If it is
+wrong, you get a "Huh?". This is true for every example of this manual which
+defines a $command:
+ 
+  TinyMUSH   the object must be set COMMANDS: "@set <object>=commands".
+  TinyMUX    objects are created with this flag. Remove it from those which
+             have no $commands: it is faster.
+  PennMUSH   the object must not be set NO_COMMAND, and many games create
+             objects with it: "@set <object>=!no_command".
  
 (Continued in 'man 4.6.2'.)
  
@@ -3267,10 +3214,11 @@ which begin with '+' and mailers which use '-' as an editing
 indicator; thus, you should avoid starting your own commands with
 either of those characters.
  
-In 2.0, there are config options which determine two things:
-The first is the ability of an object to trigger its own $commands. The
-second is the ability to trigger $commands on players. One can, however,
-always trigger $commands on an object one is carrying or is in the same room.
+In TinyMUSH and TinyMUX, there are config options which determine two
+things: The first is the ability of an object to trigger its own
+$commands. The second is the ability to trigger $commands on players.
+One can, however, always trigger $commands on an object one is carrying
+or is in the same room.
  
 (Continued in 'man 4.6.3'.)
  
@@ -3301,21 +3249,15 @@ Tray of Food has left.
  
 &4.6.4
 Sometimes it's useful to be able to find out what $commands are
-triggered in a room. 1.50's @scan command allows you to check for a
-command match on objects that you control or that are set VISUAL.
-The syntax of this command is simply "@scan <string>". It checks for
-all possible matches on your location, its contents, yourself, your
-inventory, the zone or parent room of your location, your personal
-zone, and the master room. It will display the name of any objects
-which have commands which could match that string, followed by the
-number of commands matched in brackets. 4.0 does not have this command.
-"@sweep/commands" shows the objects around you which have $commands.
+triggered in a room. The @scan command allows you to check for a
+command match on objects that you can examine. The syntax of this
+command is simply "@scan <string>". It checks for all possible matches
+on your location, its contents, yourself, your inventory, the zones, and
+the master room. It will display the name of any objects which have
+commands which could match that string, with the names of the attributes.
  
-MudCore provides for similar functionality, via its '+scan' command.
-It checks for matches, starting from a specific object, and lists
-the attributes and command wildcard patterns which match (if you
-can examine the object), or the object which matches the commands
-(if you can't examine it).
+In TinyMUSH and TinyMUX, "@sweep/commands" shows the objects around you
+which have $commands, whatever they are.
  
 * * * * *
  
@@ -3343,12 +3285,13 @@ $put *: @verb [v(0)]=[v(N)],DROP,Dropped.,ODROP,dropped [v(0)].,ADROP
 (Continued in 'man 4.6.6'.)
  
 &4.6.6
-Under 2.0, both the victim and actor must be controlled. Under
-1.50, either both victim and actor must be controlled, or the thing which
-triggered the verb must be <actor> AND the object which issued the @verb
-command must be able to read the attributes from <victim>.  Essentially,
-though, one needs to be a wizard in order to make this command generally
-useful. It is, however, a rather nifty thing to play with.
+In TinyMUSH and TinyMUX, both the victim and actor must be controlled.
+In PennMUSH, either both victim and actor must be controlled, or the
+thing which triggered the verb must be <actor> AND the object which
+issued the @verb command must be able to read the attributes from
+<victim>.  Essentially, though, one needs to be a wizard in order to
+make this command generally useful. It is, however, a rather nifty thing
+to play with.
  
 &4.7
 4.7   An introduction to functions
@@ -3385,12 +3328,11 @@ are gotten using the GET() function. All attributes on an object set VISUAL
 are publicly accessible.
  
 Functions used to process lists will be covered later in this manual.
-The following functions are used for arithmetic: ADD(), SUB(), MUL(), DIV().
-Note that SUB() does not exist in many versions of MUSH code; instead, one
-must add the negative of the second number. Some of these functions, such
-as SUB(), take ONLY two arguments. Others, like ADD(), can take multiple
-arguments (just like LISP arithmetic operators). For example,
-"add(2,3,4)" is equivalent to (and more efficient than) "add(2,add(3,4))".
+The following functions are used for arithmetic: ADD(), SUB(), MUL(),
+DIV(). Some of these functions, such as SUB(), take ONLY two arguments
+(more in PennMUSH). Others, like ADD(), can take multiple arguments
+(just like LISP arithmetic operators). For example, "add(2,3,4)" is
+equivalent to (and more efficient than) "add(2,add(3,4))".
  
 (Continued in 'man 4.7.3'.)
  
@@ -3582,8 +3524,8 @@ Section III: Programming Applications
 5.1   Entering and leaving objects
 Objects can be used as containers if they are set ENTER_OK. You can
 enter an object by typing "enter <object>" and exit an object by typing
-"leave". You may enter any object that you own or is set ENTER_OK, and,
-in 1.50, that you pass the enter lock of.
+"leave". You may enter any object that you own or is set ENTER_OK, and
+that you pass the enter lock of.
  
 You may set EALIAS and LALIAS attributes on objects. The string in
 these two aliases may be used as a substitute for "enter <object>" and
@@ -3658,9 +3600,9 @@ container, since they can be used by those who are outside the object.
  
 &5.2.2
 The simplest way to handle looking outside is to do a user-defined
-command which forces the object to do a "look".  This is extremely inelegant,
-though. On MUSHes which provide it (all 1.50 and most 2.0), the command
-"look/outside" will allow you to look outside the container you are in.
+command which forces the object to do a "look".  This is extremely
+inelegant, though. The command "look/outside" will allow you to look
+outside the container you are in.
  
 Taking objects which are outside, however, generally requires a
 user-defined command which forces the object to do a 'get' or @teleport.
@@ -3675,8 +3617,8 @@ players inside and outside the object will hear the message.
  
 Another, more direct, way of talking to the outside world from the
 inside - actually, of showing a message to only those outside - is to
-use @emit/room. This outputs the message to the outermost container - the
-room that the wagon or similar object is in.
+use @emit/room (@lemit). This outputs the message to the outermost
+container - the room that the wagon or similar object is in.
  
 (Continued in 'man 5.2.3'.)
  
@@ -3688,24 +3630,24 @@ flag. This flag essentially outputs text from one place to another, without
 danger of looping.
  
 When set on an object, anything "said" (posed, emitted, etc.) inside
-the object will be broadcast to the object's location, prepended with the
-string "From <name of AUDIBLE object>,"  The AUDIBLE object does not receive
-its own propagated messages, nor does it bounce back things it hears via
-"@listen *" from the outside world.
+the object will be broadcast to the object's location. In PennMUSH, it is
+prepended with the string "From <name of AUDIBLE object>,". The AUDIBLE
+object does not receive its own propagated messages, nor does it bounce back
+things it hears via "@listen *" from the outside world.
  
 AUDIBLE exits "funnel" noise from their source room to their
-destination room. In 1.50, the room itself must be set AUDIBLE, to activate
+destination room. The room itself must be set AUDIBLE, to activate
 AUDIBLE exits. The AUDIBLE exit propagates the message to the next room
 and no farther; if there are AUDIBLE exits in the next room, they do NOT
 pass the information on to their destinations. Messages channeled through
-AUDIBLE exits are prepended with, "From <name of AUDIBLE exit's source>,"
-(1.50) or "From a distance,"  (2.0).
+AUDIBLE exits are prepended with, "From a distance,", or, in PennMUSH, "From
+<name of AUDIBLE exit's source>,".
  
 (Continued in 'man 5.2.4'.)
  
 &5.2.4
-2.0 also provides an additional command, @forwardlist. This command,
-with the syntax "@forwardlist <object>=<space-separated list of dbrefs>",
+There is an additional command, @forwardlist. This command, with the
+syntax "@forwardlist <object>=<space-separated list of dbrefs>",
 forwards all messages heard by <object> to every object in the list of
 dbrefs. <object> must have its AUDIBLE flag set.
  
@@ -3726,9 +3668,10 @@ the "@prefix" attribute on the AUDIBLE object. The game always puts a
 space between the prefix and the propagated message. Generally, prefixes
 are of the format, "From Mnedranth's back,"  or  "In the gazebo,"  or
 the like -- something which indicates where the message is coming from.
-The game automatically prepends one if the @prefix attribute is not set.
-There are times when it is desirable to have no prefix prepended at all;
-in those cases, set the @prefix attribute to "\".
+If the @prefix attribute is not set, the game prepends the one described
+above. There are times when it is desirable to have no prefix prepended at
+all; in those cases, set the @prefix attribute to "\". (PennMUSH does not
+know this: it takes the default one.)
  
 There is an additional refinement: @infilter and @inprefix.
 @infilter suppresses text that is normally sent to the object via @listen
@@ -3859,8 +3802,7 @@ For parsing, FIRST() and REST() are useful. They return the "head"
 and the "tail" of a list, respectively, and are basically identical to
 the LISP functions CAR() and CDR(). The "head" of a list is the first
 word in that list; the "tail" of the list is everything else. There's
-also the useful LAST() function in TinyMUSH 2.2, which returns the last
-word in a list.
+also the useful LAST() function, which returns the last word in a list.
  
 (Continued in 'man 6.1.5'.)
  
@@ -3872,8 +3814,8 @@ last word in a list, which is done as follows:
   Assuming that the list is in %0: extract(%0,words(%0),1)
   This counts the number of words in the list, then uses extract to take a
   one-word long list starting from that position - the last.
-(Of course, if you're programming in 2.2, you should just use the LAST()
-function instead of this somewhat-complicated extraction.)
+(Of course, you should just use the LAST() function instead of this
+somewhat-complicated extraction.)
  
 The STRLEN() function returns the length of an entire string (list).
 It is extremely useful when used in conjunction with the MID() function.
@@ -3954,7 +3896,7 @@ to handle extremely complex programs.  Non-standard attributes are set using
 one of two methods:
   &<attribute name> <object>=<whatever>
   @set <object>=<attribute name>:<whatever>
-1.50 also allows:  @_<attribute name> <object>=<whatever>
+PennMUSH also allows:  @_<attribute name> <object>=<whatever>
  
 These attributes may be accessed via the get() and v-functions,
 %-substitutions of the form %attrib do not work for user-named attributes,
@@ -3972,33 +3914,32 @@ chowned separately of the object. The syntax for doing this is
 "@lock <object>/<attribute>"; "@unlock <object>/<attribute>" unlocks
 the attribute.
  
-Attributes can also have flags. These are set via the command
-"@set <object>/<attribute> = [!]<flag name>".  There are three flags
-which may be set. The VISUAL flag makes an attribute public; anyone
-can read it via the GET() function. The NO_COMMAND flag prevents an
-attribute from being checked for $-commands and ^-listens. The
-NO_INHERIT flag prevents an attribute from being inherited by the
-children of the object.
+Attributes can also have flags. These are set via the command "@set
+<object>/<attribute> = [!]<flag name>".  Three of them are very common.
+The VISUAL flag makes an attribute public; anyone can read it via the
+GET() function. The NO_COMMAND flag prevents an attribute from being
+checked for $-commands and ^-listens. The NO_INHERIT flag prevents an
+attribute from being inherited by the children of the object.
  
 When you examine something, a locked attribute will have a "+"
 sign next to it. Attributes such as LAST are owned and locked to God;
 mortals may not change them. VISUAL attributes will be marked with "v",
 NO_COMMAND attributes will be marked with "$", and NO_INHERIT attributes
-will be marked with "i". (In 4.0, "V" and "I". There are also more than
-three flags: see 'help Attribute Flags'.)
+will be marked with "i". (In TinyMUSH and TinyMUX, "V" and "I". There are
+many more flags: see 'help Attribute Flags'.)
  
 (Continued in 'man 6.2.3'.)
  
 &6.2.3
-Certain 1.50 configurations always give the dbref of an attribute's
-owner next to the attribute name; other configurations, and 2.0, only
-show the attribute owner's dbref is it's different from the object's owner.
+PennMUSH always gives the dbref of an attribute's owner next to the
+attribute name; TinyMUSH and TinyMUX only show the attribute owner's dbref
+if it's different from the object's owner.
  
-In 1.50, the ANSI_DISPLAY flag, when set on a player, will cause
-attribute names to be highlighted in boldface (if the player's terminal
-supports ANSI control sequences). This is useful if you are examining a
-very large object, and need to be able to quickly and easily see where
-the breaks between attributes are.
+The ANSI flag, when set on a player, will cause attribute names to be
+highlighted in boldface (if the player's terminal supports ANSI control
+sequences). This is useful if you are examining a very large object, and
+need to be able to quickly and easily see where the breaks between
+attributes are.
  
 * * * * *
  
@@ -4134,8 +4075,7 @@ once. The semaphore executes the first <times> commands that were @waiting
 on it. As a reminder, if the semaphore is notified more times than it has
 commands queued, the semaphore count will become negative and further
 @waits dependent on that semaphore will be immediately executed, until the
-semaphore count is zero. This normal @notify is shorthand for the default
-switch, "@notify/first".
+semaphore count is zero. To forget the extra ones, use @drain.
  
 (Continued in 'man 6.4.5'.)
  
@@ -4145,7 +4085,7 @@ If you want all waits pending on the semaphore to execute, use
 the semaphore to be executed, and resets the semaphore count to 0.
 The other method of clearing a semaphore is "@drain <semaphore>". This
 will reset the semaphore count to 0. Actions waiting on the semaphore
-are simply discarded. In 1.50, destroying an object automatically
+are simply discarded. In PennMUSH, destroying an object automatically
 executes a @drain on it.
  
 MUSH also allows for semaphore waits to have a timeout expiration.
@@ -4201,13 +4141,14 @@ preventing concurrent attribute updates.
  
 &6.5
 6.5   Security problems in programming
-Although, in MUSH 1.50 and 2.0, any object that you own cannot force
-you, care should still be taken to make sure that objects are reasonable
-secure. Be extremely careful not to leave control objects lying around.
-_Always_ lock them to yourself, since possessive get works in 2.0 code.
-get <person>'s <object> will enable someone to take any unlocked object that
-you are carrying. One simple check you can make is to put a @switch in all
-commands that checks to see that the triggering object is its owner:
+ 
+Although any object that you own cannot force you, care should still be
+taken to make sure that objects are reasonable secure. Be extremely
+careful not to leave control objects lying around. _Always_ lock them to
+yourself, since possessive get works. get <person>'s <object> will
+enable someone to take any unlocked object that you are carrying. One
+simple check you can make is to put a @switch in all commands that
+checks to see that the triggering object is its owner:
 @switch %#=<Your dbref>,{action list},{@pemit %#=You're not my owner!}
 Another secure way of doing this is to use "@lock/use" to prevent anyone
 but those who pass the lock from triggering $-commands on the object.
@@ -4220,12 +4161,15 @@ Type "foo bar" will force the object to emit bar.
 (Continued in 'man 6.5.2'.)
  
 &6.5.2
-Under old parsers, there's a nasty trick that can be done:
-"foo bar;@destroy me" (or, for that matter, any other command). Foo will
-emit bar, and then happily blow itself up. This, obviously, is a Bad Thing.
-The @va should be $foo *:@emit {%0}   This safely traps any semi-colons.
-Although this kind of trick shouldn't be (easily) possible to do under the
-new parser, it should still be something to keep in mind and avoid if possible.
+With @force, there's a nasty trick that can be done. If the @va of Foo is
+$foo *:@force me=@emit %0
+somebody can type "foo bar;@destroy me" (or, for that matter, any other
+command). Foo will emit bar, and then happily blow itself up. This,
+obviously, is a Bad Thing. @force evaluates its argument, and then sees two
+commands. The first version, $foo *:@emit %0, is safe, and so are @trigger
+and @switch: the parsers of today separate the commands before they put in
+the %0. Do not give to @force something that somebody typed: use @trigger
+instead.
  
 * * * * *
  
@@ -4252,7 +4196,8 @@ To do so is to invite trouble.
  
                         ----------
  
-A great many problems can be taken care of under INHERIT. Only objects
+A great many problems can be taken care of under INHERIT (PennMUSH calls
+this flag TRUST, and knows both names). Only objects
 set INHERIT may force their owner. Objects that aren't INHERIT may not force
 objects that are. If a player is set INHERIT, all of his objects are
 considered to be INHERIT. This flag is reset in a @chown.
@@ -4260,18 +4205,18 @@ considered to be INHERIT. This flag is reset in a @chown.
 (Continued in 'man 6.5.4'.)
  
 &6.5.4
-In 2.0, INHERIT objects owned by wizards have wizard powers. Any object
-with wizard powers may force anything else, regardless of its status. This
-flag is most useful for wizards and people who own large, complex, publicly
-used systems, such as mail.
+In TinyMUSH and TinyMUX, INHERIT objects owned by wizards have wizard
+powers. Any object with wizard powers may force anything else,
+regardless of its status. This flag is most useful for wizards and
+people who own large, complex, publicly used systems, such as mail.
  
-Sometimes it's useful to be able to have a non-INHERIT object force
-one that is, for a single command or group of commands. Since the most common
-use of this is for say/pose/emit output, in 2.0, the commands @fsay, @femit,
-and @fpose have been provided. These do the obvious. The only thing to note is
-that @fpose has a switch, @fpose/nospace, which does eliminates the space
-between the name of the object and its pose (making it equivalent to
-player ";").
+Sometimes it's useful to be able to have a non-INHERIT object force one
+that is, for a single command or group of commands. Since the most
+common use of this is for say/pose/emit output, in TinyMUSH and TinyMUX,
+the commands @fsay, @femit, and @fpose have been provided. These do the
+obvious. The only thing to note is that @fpose has a switch,
+@fpose/nospace, which does eliminates the space between the name of the
+object and its pose (making it equivalent to player ";").
  
 * * * * *
  
@@ -4281,10 +4226,9 @@ player ";").
 There are two other notable techniques for getting around INHERIT
 restrictions. Frequently, you are going to want to have a non-INHERIT
 object trigger one that is; this is especially true if you are a wizard
-on a 2.0 MUSH and should not, for security reasons, set objects INHERIT
-unless they absolutely have to be. You can use LINK_OK as a "@trigger-ok"
-flag in 1.50, but this is not possible under 2.0. Therefore, there must
-be a kind of "message passing" used.
+and should not, for security reasons, set objects INHERIT unless they
+absolutely have to be. Therefore, there must be a kind of "message
+passing" used.
  
 The first method is to uselock the object you want triggered (the
 "victim") to an auxiliary object inside it, and then have the non-INHERIT
@@ -4312,7 +4256,7 @@ In the following example, #90 is the victim.
  
  &DO_ACTION actor=$test *:@pemit #90=TEST_PCODE %0
  &TEST_PCODE_LISTEN #90=^TEST_PCODE *: @dolist %0={@set ##=dark}
- @set #90=LISTENER  (or MONITOR, in 2.0)
+ @set #90=MONITOR
  @lock/use #90=actor
  
 As long as you are careful to make sure that the victim doesn't hear
@@ -4325,16 +4269,18 @@ is the best method for getting around INHERIT.
 (Continued in 'man 6.5.7'.)
  
 &6.5.7
-The SECURE() function returns a string with all semi-colons and
-braces {}  converted to spaces. This is useful if you want to prevent
-people from abusing your stuff via triggers and the like.
+The SECURE() function returns a string with all semi-colons, braces {},
+brackets and other special characters converted to spaces. This is
+useful if you want to prevent people from abusing your stuff via
+triggers and the like.
  
-The ESCAPE() function inserts the escape "\" character before
-all [ ], preventing the expression within from being evaluated - the string
-is returned exactly as typed. An escape character is also inserted before
-the first character of the string. The parser's handling of the escape
-character is reliable and consistent; another less reliable character
-which can act as an escape is the percent "%" character.
+The ESCAPE() function inserts the escape "\" character before all
+special characters, preventing the expression within from being
+evaluated - the string is returned exactly as typed. An escape character
+is also inserted before the first character of the string. The parser's
+handling of the escape character is reliable and consistent; another
+less reliable character which can act as an escape is the percent "%"
+character.
  
 &6.6
 6.6   Debugging
@@ -4343,11 +4289,11 @@ to debug objects. One is often reduced to having an object say registers
 out loud, or setting the object PUPPET.
  
 If the object is PUPPET, you will see all the output from the commands
-it executes, such as "Set."  Unfortunately, in TinyMUSH 2.0, "Set." is
-used to acknowledge setting attributes, flags, and miscellaneous other
+it executes, such as "Set."  Unfortunately, in TinyMUSH and TinyMUX, "Set."
+is used to acknowledge setting attributes, flags, and miscellaneous other
 things. Thus, puppet output can be rather useless (although an "I don't
 see that here." or "Huh?" or similar messages can be useful in notifying
-you of a typo).  1.50's output is a bit more informative; it will tell
+you of a typo).  PennMUSH's output is a bit more informative; it will tell
 you which object is getting set, and differentiate between attribute
 sets and flag sets, enabling the PUPPET flag to be fairly useful for
 debugging purposes.
@@ -4361,33 +4307,34 @@ evaluation order and the like.
 (Continued in 'man 6.6.2'.)
  
 &6.6.2
-In 2.0, it displays all commands executed by the object to the
-object's owner, in the format <object name>] <command>. The output can be
-slightly messy, especially if @switches are involved. When it goes to
-evaluate the switch, it will display the entire switch statement; it will
-then show the entire branch of commands and then go to execute them.
+It displays all commands executed by the object to the object's owner,
+in the format <object name>] <command> (in PennMUSH, <object dbref>]
+<command>). The output can be slightly messy, especially if @switches are
+involved. When it goes to evaluate the switch, it will display the entire
+switch statement; it will then show the entire branch of commands and then
+go to execute them.
  
-In 1.50, the VERBOSE flag displays all commands executed by the
-object to the object's owner, in the format <object dbref>] <command>.
-As with the 2.0 version of this flag, this is the command _before_ it has
-been interpreted by the parser. Placing a @force before the command
-_might_ be useful for _debugging purposes only_, since this will parse
-all the arguments, resulting in VERBOSE output which shows the final
-form of the arguments to the command.
+This is the command _before_ it has been interpreted by the parser.
+Placing a @force before the command _might_ be useful for _debugging
+purposes only_, since this will parse all the arguments, resulting in
+VERBOSE output which shows the final form of the arguments to the command.
  
 * * * * *
  
 (Continued in 'man 6.6.3'.)
  
 &6.6.3
-In 1.50, there is a flag called DEBUG. Objects set DEBUG cause their
-owner to be notified of the results every call to the parser that that object
-makes. If used in conjunction with the VERBOSE flag, it can pinpoint
-precisely which expression is being evaluated to an undesirable quantity. The
-output is in the format <object dbref>! <unparsed string> => <parsed string>
+There is a flag called TRACE (DEBUG in PennMUSH, which knows both names).
+Objects set TRACE cause their owner to be notified of the results every call
+to the parser that that object makes. If used in conjunction with the
+VERBOSE flag, it can pinpoint precisely which expression is being evaluated
+to an undesirable quantity. The output is in the format:
  
-A similar flag, called TRACE, exists in 2.0. Its output, however, is in
-the format "<object name>(<dbref>)} '<unparsed string> -> '<parsed string>'
+  <object name>(<dbref>)} '<unparsed string>' -> '<parsed string>'
+ 
+and in PennMUSH:
+ 
+  <object dbref>! <unparsed string> => <parsed string>
  
 * * * * *
  
@@ -4408,21 +4355,15 @@ through the addition of new commands and functions.
  
 The biggest advances are in MUSH's treat of list processing. It
 is now quite simple to take a list and perform a series of functions on
-it, via the function ITER() or the  1.50 command @map. These functions
-"map" another function onto each element of a list, returning a list.
-(The terminology comes from the LISP programming language).
+it, via the functions ITER() and MAP(). These functions "map" another
+function onto each element of a list, returning a list. (The terminology
+comes from the LISP programming language). ITER() takes the function
+itself, and MAP() the name of an attribute which contains it.
  
 ITER() and @dolist both use the "##" token to signify replacement,
-so it is fairly difficult to easily combine the two. (In 4.0, use %i0
-instead of "##" within ITER(): it returns the element of the innermost
-ITER(), %i1 the one of the ITER() around it, and so on.)
- 
-1.50's @map command maps a function onto a list, placing the
-new list into the MAPLIST attribute on the object executing the @map.
-This makes the parser somewhat more forgiving. @map can be thought of
-as a command version of the ITER() function provided by both MUSH
-versions. This command, however, is rather redundant and is likely to
-go away in future versions of 1.50; new programs should avoid its use.
+so it is fairly difficult to easily combine the two. Use %i0 instead of
+"##" within ITER(): it returns the element of the innermost ITER(), %i1 the
+one of the ITER() around it, and so on.
  
 (Continued in 'man 6.7.2'.)
  
@@ -4442,15 +4383,15 @@ function returns a string.
 (Continued in 'man 6.7.3'.)
  
 &6.7.3
-The final major improvement is the U() function in 2.0 (also called
-UFUN() in 1.50. In 1.50, UFUN() also has a close relative, ZFUN()). This
-is a "user-defined function", which generally consists of a bunch of
-functions in an attribute. The uses of U() are beyond the scope of
-this section; suffice to say that it allows one to pass arguments into
-a function of one's own devising, and get a string back in return.
-It is most often  used to break up complex evaluations into something more
-readable, or to make a commonly used sequence of functions easily accessable.
-This function is described in detail later in this manual.
+The final major improvement is the U() function (also called UFUN(); it
+has a close relative, ZFUN(), which looks at your zone). This is a
+"user-defined function", which generally consists of a bunch of
+functions in an attribute. The uses of U() are beyond the scope of this
+section; suffice to say that it allows one to pass arguments into a
+function of one's own devising, and get a string back in return. It is
+most often  used to break up complex evaluations into something more
+readable, or to make a commonly used sequence of functions easily
+accessable. This function is described in detail later in this manual.
  
 * * * * *
  
@@ -4460,8 +4401,8 @@ to generate a word. The object is then @forced to execute the attribute
 named that word, via the V() function.
  
 Concatenation is merely a matter of leaving out things such as square
-brackets [] in the appropriate places. Under 1.50 or 4.0, STRCAT() can
-also be used to explicitly concatenate strings.
+brackets [] in the appropriate places. STRCAT() can also be used to
+explicitly concatenate strings.
  
 (Continued in 'man 6.7.4'.)
  
@@ -4654,8 +4595,9 @@ constructs such as FOLD and SETQ.
  
 &7.2
 7.2    Conditional and Loop Constructs
-There is no IF-THEN-ELSE command in MUSH (4.0 has a function, IFELSE()).
-Instead, there is a command called @switch, which takes the format:
+PennMUSH and TinyMUX have an IF-THEN-ELSE command, @ifelse; the three
+servers have a function, IFELSE(). But the command that you will see the
+most is @switch, which takes the format:
  
 @switch <variable>=<condition1>,<action1>,
                    <condition2>,<action2>, ...
@@ -4755,14 +4697,13 @@ Section IV: Wizard's supplement
 (Continued in 'man IV2'.)
  
 &IV2
-This section was written with the 1.50 wizard in mind. If something is
-mentioned that doesn't exist in 2.0, and you're only interested in 2.0,
-ignore it; the command of TinyMUSH 4.0 is given next to it.  If you're going
-to play with the 2.0 wizard commands that aren't covered in this section,
-you probably know what you're doing and therefore don't really need those
-commands covered in this manual anyway. All wizards, however, will probably
-find something useful in section 12, which provides general rules for
-wizarding. Mortals may find it interesting reading.
+This section was written with the wizard of PennMUSH 1.50 in mind. The
+commands of the three servers are now given. If you're going to play with
+wizard commands that aren't covered in this section, you probably know what
+you're doing and therefore don't really need those commands covered in this
+manual anyway: 'wizhelp' (in PennMUSH, 'help') has all of them. All wizards,
+however, will probably find something useful in section 12, which provides
+general rules for wizarding. Mortals may find it interesting reading.
  
 &8
 8.  Owning and seeing everything
@@ -4771,18 +4712,18 @@ wizarding. Mortals may find it interesting reading.
 8.1     Special Privileges, ROYALTY, and Powers
 A wizard, by definition, owns and controls everything except for God.
 A wizard may manipulate any object by using its dbref number, or by using
-*player. Remote get, look, and examine work, and a wizard may bypass the HAVEN
-flag by using "w *<player>=<message>" to whisper a message.
+*player. Remote get, look, and examine work, and a wizard may whisper from
+afar, with "w *<player>=<message>".
  
 A wizard may look at anything by looking at the dbref number, or by
-looking at *player. Warning: in 2.0 this triggers the odesc and adesc messages.
-The format of "look" for wizards is somewhat different: the object's name
-and dbref number is displayed on the line above the description. When looking
-at exits, the full exit name - including aliases - is displayed.
+looking at *player. Warning: this triggers the odesc and adesc messages.
+The format of "look" for wizards is somewhat different: the object's
+name and dbref number is displayed on the line above the description.
+When looking at exits, the full exit name - including aliases - is
+displayed.
  
-Wizards can teleport to anywhere. In 1.50, the NO_TEL flag and
-teleport locks do not have any effect at all on wizards; in 2.0, however,
-wizards ARE affected by teleport locks. In 2.2, this is configurable.
+Wizards can teleport to anywhere. In PennMUSH, teleport locks do not have
+any effect at all on wizards; in TinyMUSH and TinyMUX, this is configurable.
  
 The UNFINDABLE flag does not prevent wizards from locating a player.
 A wizard can also obtain a player's location by using loc(*player), and get
@@ -4793,45 +4734,38 @@ dark-to-all attributes.
 (Continued in 'man 8.1.2'.)
  
 &8.1.2
-The LWHO() function allows wizards to obtain a list of dbrefs
-of connected players. Also, in 1.50, wizards may watch connects and
-disconnects by setting the MONITOR flag on themselves, or grant the
-ability to do the same to another player. (NOTE: the 1.50 MONITOR flag
-is NOT like 2.0 MONITOR; the equivalent of 2.0 MONITOR is 1.50 LISTENER.
-2.0 has no equivalent of 1.50 MONITOR). In both 1.50 and 2.0, WHO for
-wizards shows an extended listing with connect sites and other special
-information; to see the listing that mortals get, use the command DOING
-instead.
+The LWHO() function gives a list of dbrefs of connected players; for
+wizards, the DARK ones are in it. Wizards may also watch connects and
+disconnects, or grant the ability to do the same to another player, with a
+flag: WATCHER in TinyMUSH, MONITOR in TinyMUX, HEAR_CONNECT in PennMUSH.
+WHO for wizards shows an extended listing with connect sites and other
+special information; to see the listing that mortals get, use the command
+DOING instead.
  
 * * * * *
  
-Pern version 1.14 introduced a ROYALTY flag (which can optionally be
-turned off at compile-time). This flag is settable by wizards. Objects
-ROYALTY can examine and teleport like wizards, but have no other wizard
-powers; all of the statements about wizards above also apply to ROYALTY.
-This flag does not exist in 2.0, but it does in 4.0.
+Pern version 1.14 introduced a ROYALTY flag, which the three servers have.
+This flag is settable by wizards. Objects ROYALTY can examine and teleport
+like wizards, but have no other wizard powers; all of the statements about
+wizards above also apply to ROYALTY.
  
 (Continued in 'man 8.1.3'.)
  
 &8.1.3
-PennMUSH 1.50 patchlevel 7 introduced a powers system. This
-enables wizards to grant specific objects, including players, the power
-to accomplish certain tasks that previous were restricted to wizards.
-Also, since the BUILDER and IMMORTAL flags from previous patchlevels
-are, intuitively, powers rather than real flag toggles, they were changed
-to powers in patchlevel 7.
+A powers system enables wizards to grant specific objects, including
+players, the power to accomplish certain tasks that otherwise are
+restricted to wizards. The syntax is "@power <object>=<power>".
  
-The powers include "teleport anywhere", "teleport anything", "examine
-anything", "boot", and most of the other useful wizard powers, save
-the ability to @force/control anything. Players who receive such
-powers should exercise them with the same caution a wizard should use,
-and they should not be given out lightly. A player granted all the
-powers has all the abilities of a ROYALTY, and more, except for the
-@rwall command.  Therefore, prudence should be exercised in granting
-special powers.
+The powers include, under different names, "teleport anywhere",
+"teleport anything", "examine anything", "boot", and most of the other
+useful wizard powers. "@list powers" ("@list/powers" in PennMUSH) gives
+them, and the help explains them.
  
-TinyMUSH has powers too, set with "@power <object>=<power>". Their names
-differ: "@list powers" gives them, and 'wizhelp' explains them.
+TinyMUSH and TinyMUX even have a power to control anything: it is almost
+the same as the WIZARD flag. Players who receive such powers should
+exercise them with the same caution a wizard should use, and they should
+not be given out lightly. Prudence should be exercised in granting special
+powers.
  
 &8.2
 8.2     Attribute ownership - @chown and @lock
@@ -4847,13 +4781,10 @@ does not do any harm for someone else to own one of your attributes. If the
 attribute is locked, however, you will not be able to remove it _even if you
 are a wizard. A wizard may, however, unlock the attribute and then remove it.
  
-In 1.50, two commands are used to handle attributes. @atrchown
-changes the ownership. The syntax is @atrchown <object>/<attribute>=<new owner>
-@atrlock governs attribute locks: @atrlock <object>/<attribute>=<on or off>
-@atrlock <object>/<attribute> by itself returns the status of the lock.
-The 2.0 syntax (which also works in 1.50) is "@lock <object>/<attribute>",
-"@unlock <object>/<attribute>", and "@chown <object>/<attribute>=<player>".
-A normal "examine" shows the owner and lock status of attributes.
+The syntax is "@lock <object>/<attribute>", "@unlock <object>/<attribute>",
+and "@chown <object>/<attribute>=<player>". PennMUSH also has the commands
+@atrlock and @atrchown for this. A normal "examine" shows the owner and lock
+status of attributes.
  
 &8.3
 8.3     Object ownership - @chown and @chownall
@@ -4871,21 +4802,20 @@ himself.
  
 &8.4
 8.4     The queue - @ps and @halt/all
-Wizards can use @ps all (in 2.0, @ps/all) to see the contents of the entire
-queue, or @ps *<player> to see the queue for one specific player.
+Wizards can use @ps/all to see the contents of the entire queue, or @ps
+*<player> to see the queue for one specific player.
  
 When the queue is very full, or a machine is looping so badly or
 triggering so many objects that simply halting it is not feasible, the
-command @allhalt can be executed. This clears out the entire queue - player,
-object, and wait, and displays to all connected players the message, "Your
-objects have been globally halted by <Wizard>."  @allhalt should be used
-sparingly; if the server is slow, the queue may be full, but it may not
-necessitate an @allhalt. In 2.0, this is "@halt/all" rather than "@allhalt".
+command @halt/all can be executed. This clears out the entire queue -
+player, object, and wait. @halt/all should be used sparingly; if the
+server is slow, the queue may be full, but it may not necessitate it.
+"@allhalt" is another name of this command.
  
 &8.5
 8.5      The database - @entrances, @find, @search, and @stats
 @entrances will work on "here" or on any room number, for a wizard.
-@stats can be broken down by player, using "@stats <player>"  Note the
+@stats can be broken down by player, using "@stats <player>".  Note the
 absence of a pointer.
  
 Wizards need to be careful with @find, since @find with no arguments
@@ -4894,16 +4824,16 @@ database. @search with no arguments, however, only does a @search on the
 wizard, printing out all the objects he owns. @search with any arguments,
 however, looks through the entire database, not just the wizard's objects.
 If you are looking for something, always try to do a @search instead of a
-@find, especially if you are on a 2.0 MUSH. @search which is restricted
-to a player is _considerably_ faster than @find. (The configuration that
-comes with 4.0 disables @find.)
+@find. @search which is restricted to a player is _considerably_ faster than
+@find. (The configuration that comes with TinyMUSH 4.0 disables @find.)
  
 &8.6
 8.6      A note about security and privacy. DARK.
 Wizards have enormous power. No notes on a MUSH are private; a
 wizard can examine them. Wizards can set themselves DARK, disappearing from
-the WHO list. In 1.50, any actions taken by a dark wizard show up as
-"Someone" rather than the wizard's name, if the game is so configured.
+the WHO list and from the contents of the room. What they say still shows
+their name, except in PennMUSH, where it is "Someone" if the game is so
+configured.
 Wizards cannot listen to whispers or pages, and always show up on a @sweep,
 whether or not they are dark. A wizard owns everything; he can change,
 destroy, or force it to do whatever he wants (unless it is God).
@@ -4928,16 +4858,13 @@ anywhere without asking permission first - this is extremely rude.
 Occasionally, one tends to act before thinking, but a wizard should try to
 act with courtesy.
  
-Also, remember that in 2.0, wizards who exceed the idle time normally
-granted to mortals before an inactivity-timeout boot are set DARK (in 4.0,
-only if the idle_wiz_dark parameter is on).
-Wizards are also booted for inactivity, but can set their @timeout
-attribute to an arbitrarily high value; they will not be booted until
-that @timeout has expired. Wizards who are DARK from inactivity have a
-"d" next to their time instead of a "D", in the WHO list.
+Also, remember that in TinyMUSH and TinyMUX, if the idle_wiz_dark
+parameter is on, wizards who exceed the idle time normally granted to
+mortals before an inactivity-timeout boot are set DARK. They have a "d" next
+to their time instead of a "D", in the WHO list.
  
-In 1.50, wizards are never booted for inactivity. They are, however,
-set DARK at the mortal inactivity limit, if they are already set UNFINDABLE.
+In PennMUSH, wizards are never booted for inactivity. They are, however,
+hidden at the mortal inactivity limit, if they are set UNFINDABLE.
  
 (Continued in 'man 8.6.3'.)
  
@@ -4950,7 +4877,7 @@ following is useful for this:
  
 &8.7
 8.7      The Master Room and Command Processing
-In both 1.50 and 2.0, the command parser goes through the steps
+The command parser goes through the steps
 shown here looking for a match on the command.  If it finds one at a
 particular step, it stops and performs it.  If more than one match
 (say, multiple south exits from a room), one is picked at random.
@@ -4958,7 +4885,7 @@ $-commands are an exception to this rule, in that ALL $-commands that match
 are executed, except that the master room is only checked for $-commands
 if none are matched in the check around the player.
  
-The 2.0 evaluation order:
+The evaluation order of TinyMUSH and TinyMUX:
  
 - Uppercase commands (WHO, QUIT, etc) if typed at a terminal.
 - Prefix-character commands (", :, ;, etc)
@@ -4966,7 +4893,7 @@ The 2.0 evaluation order:
 - Exits in the current room.
 - Exits in the master room
 - Internal commands.
-- Enter and leave aliases (4.0).
+- Enter and leave aliases.
  
 (Continued in 'man 8.7.2'.)
  
@@ -4976,19 +4903,19 @@ The 2.0 evaluation order:
    - Objects in your current location.
    - Your location (the room itself)
    - You (optionally)
-- $-commands in the ZONE chain of the player's location
-- Exits and $-commands of the zone of the player's location (4.0)
-- $-commands in the ZONE chain of the player himself
-- $-commands on the zone of the player himself (4.0)
+- $-commands in the ZONE chain of the player's location (TinyMUSH)
+- Exits and $-commands of the zone of the player's location
+- $-commands in the ZONE chain of the player himself (TinyMUSH)
+- $-commands on the zone of the player himself
 - $-commands in the following places, all checked in parallel:
    - Objects in the master room.
    - The master room itself.
  
-The 1.50 evaluation order:
+The PennMUSH evaluation order:
  
-- Uppercase commands (WHO, QUIT, etc) if typed at a terminal.
-- The 'home' command.
+- Commands of the connection (WHO, QUIT, etc) if typed at a terminal.
 - Prefix-character commands (", :, ;, etc)
+- Aliases of the chat channels.
 - Exits in the current room.
 - Internal commands.
 - Enter aliases on objects in the current room.
@@ -5016,7 +4943,7 @@ The 1.50 evaluation order:
 (Continued in 'man 8.7.4'.)
  
 &8.7.4
-In both 1.50 and 2.0, the Master Room contains exits and commands
+The Master Room contains exits and commands
 which are global to the entire MUSH. This should be used with caution,
 as having a lot of global commands slow down the MUSH. Make sure
 something is really necessary before adding it to the Master Room. If
@@ -5037,7 +4964,7 @@ even if the data attributes are set No_Command.
 (Continued in 'man 8.7.5'.)
  
 &8.7.5
-Note that the parents of objects in the Master Room, and, in 2.2,
+Note that, in TinyMUSH, the parents of objects in the Master Room, and
 parents of objects which are contained by a ZONE chain, are not
 checked for $commands. This allows you to place data attributes on
 the parent, for easy reference, thus leaving you with little excuse
@@ -5048,18 +4975,17 @@ for ever having non-essential attributes on the object itself.
  
 &9.1
 9.1      Talking with other wizards
-MUSH code provides the commands @wizwall, @wizpose, and @wizemit.
-(In 2.0, these are @wall/wiz, @wall/wiz/pose, and @wall/wiz/emit). Note
-that none of these use an = sign. @wizwall and @wizpose are really the same
-command;  "@wizwall :<pose>" is equivalent to "@wizpose <pose>"  In the
-case of @wizwall <message>, it is  "Broadcast: <Wizard> says, "<message>""
-In the case of @wizwall :<pose> or @wizpose <pose>, the format is,
-"Broadcast: <Wizard> <pose>". @wizemit <message> shows the other wizards
-"Broadcast [<Wizard>]: <message>"
+MUSH code provides the command @wizwall. Note that it does not use an =
+sign. In the case of @wizwall <message>, it shows "Broadcast: <Wizard> says,
+"<message>"". In the case of @wizwall :<pose>, the format is, "Broadcast:
+<Wizard> <pose>". @wizwall/emit <message> shows the other wizards
+"Broadcast: <message>" (in PennMUSH, "Broadcast: [<Wizard>]: <message>").
  
-1.50 provides @rwall, @rwallpose, and @rwallemit. They work
-identically to the @wiz variants, except they send messages to both
-royalty and wizards, prefixed with "Admin:" instead of "Broadcast:".
+TinyMUSH and TinyMUX also have the names @wizpose and @wizemit, and the
+switches @wall/wiz, @wall/wiz/pose, and @wall/wiz/emit.
+ 
+@rwall works identically to @wizwall, except that it sends messages to
+both royalty and wizards, prefixed with "Admin:" instead of "Broadcast:".
  
 Only connected players may hear these messages.
  
@@ -5075,20 +5001,18 @@ MOTD is shown to players when they connect, and when they use @listmotd.
 Wizards also have a @wizmotd, which is shown to all connecting wizards.
 For wizards, @listmotd displays all MOTD messages.
  
-2.0 refers to these commands as @motd, @motd/wizard, and @motd/list.
+These commands can also be written @motd/wizard and @motd/list.
  
 &9.3
 9.3      Locking out players
 In certain situations, there may be a need to disable all non-wizard
-logins. 1.50 code provides the @login <on or off> command. When @login is
-off, all player connections will be refused - after the welcome screen, the
-message set by using @rejectmotd <message> is displayed and the player is
-disconnected.
+logins. The command to use is "@disable logins", and "@enable logins" to
+allow them again. When logins are disabled, all player connections will be
+refused - after the welcome screen, the message set by using @motd/down
+<message> is displayed and the player is disconnected.
  
-In 2.0, the command to use is "@enable logins" or "@disable logins".
 The @enable and @disable commands may be used to tweak other things as
-well; this is probably the most commonly used of the options. The message
-displayed to players who cannot connect may be set using @motd/down.
+well; this is probably the most commonly used of the options.
  
 &9.4
 9.4      Dealing with players
@@ -5099,9 +5023,8 @@ should then log in and change his password to something else that the wizard
 doesn't know. Never @newpassword a player without his knowledge, unless
 it's an emergency.
  
-@pcreate is a command which, in 1.50, only works if the MUSH is compiled
-under registration. @pcreate <player>=<password>  creates a player with the
-name and password. You may not create two players with the same name.
+@pcreate <player>=<password>  creates a player with the name and
+password. You may not create two players with the same name.
  
 * * * * *
  
@@ -5116,55 +5039,54 @@ page them with a warning five minutes before doing the @boot.
 @boot has another use -- killing off sessions of players who
 are unable to disconnect, due to network problems. Generally, in this
 case it is best to use "@boot/port", which allows you to boot a specific
-connection. In 1.50, the wizard WHO shows descriptor numbers; in 2.0, you
-must use the SESSION command to get the descriptor number of a connection.
+connection. The SESSION command gives the descriptor number of a connection.
 "@boot/port <descriptor number>" then closes that specific connection.
 Players will often request to have "frozen", dead, connections @booted.
  
-In 1.50, players will be booted with a message notifying them that
-they have been booted off the game. In 2.0, players will also be told who
-booted them off, unless "@boot/quiet" is used, in which case the player
-will simply be abruptly disconnected without any kind of notification.
+Players will be booted with a message notifying them that they have been
+booted off the game. In TinyMUSH and TinyMUX, they will also be told who
+booted them off. If "@boot/quiet" ("@boot/silent" in PennMUSH) is used, the
+player will simply be abruptly disconnected without any kind of
+notification.
  
 * * * * *
  
-@toad turns a player into an ordinary object, called "A wart toad
-named <player>" (1.50), or "A slimy toad named <player>" (2.0) and @chowns
-all his objects to the wizard doing the @toad. The player will be booted off
-the game, prior to being turned into an object.
+@toad, which PennMUSH does not have, turns a player into an ordinary
+object, called "a slimy toad named <player>" and @chowns all his objects
+to the wizard doing the @toad. The player will be booted off the game,
+prior to being turned into an object.
  
 (Continued in 'man 9.4.3'.)
  
 &9.4.3
-@toad is actually somewhat redundant. @dest *player will @boot the
-player, @chown all his objects to the executing wizard, and @destroy the
-player itself. If possible, use this instead of @toad (TIM code and MUSE,
-however, may be somewhat different.)
+@toad is actually somewhat redundant. @destroy/override *<player>
+(@nuke, the name to use in PennMUSH) also removes the player, and either
+destroys all his objects or gives them to somebody, depending on the server
+and its configuration: read 'help @destroy' before. PennMUSH only accepts
+it when the player is not connected.
  
 Be careful with @destroy #<dbref>. There is no check to see who the
 object belongs to or what it is - be _very_ certain that you have the right
 object number, or you may end up irretrievably blowing up an object which
 represents hours of programming. There is no way to retrieve @destroyed
-objects other than rooms (which may be set !GOING; in 4.0, this saves any
-object, as long as it has not been recycled yet). 1.50 prevents this
-somewhat by forcing wizards to use @nuke to destroy objects which do not
-belong to them; please don't use @nuke as your standard command for
-destruction, or you'll defeat the purpose of this safeguard!
+objects, unless they are still GOING ('man 2.1.2'). Please don't use @nuke
+as your standard command for destruction, or you'll defeat the purpose of
+the SAFE flag!
  
-The wizard command "slay" is a "kill" which always works. There's
-generally no reason to use it, unless programming a puzzle or something
-similar; all it does is give the player some money and send him home.
+The TinyMUSH and TinyMUX wizard command "slay" is a "kill" which always
+works. There's generally no reason to use it, unless programming a puzzle
+or something similar; all it does is give the player some money and send
+him home.
  
 &9.5
 9.5      Dumping the database
-The command @dump writes the database to disk. In 1.50, this can
-take anywhere from a minute or two to half an hour - make sure not to do
-overlapping @dumps. Overlapping dumps can cause crashes, incomplete database
-writes, and other assorted undesired effects.
+The command @dump writes the database to disk. The server also does it by
+itself, at regular intervals, and when it stops.
  
-In 2.0, you don't generally need to worry about doing dumps, as the
-disk database is saved fairly often and loss from crashes tends to be
-minimal. For a copy to keep elsewhere, 4.0 has the @backup command.
+In PennMUSH, the database is in memory, and what was changed since the last
+dump is lost if the server crashes. In TinyMUSH and TinyMUX, the disk
+database is saved fairly often and loss from crashes tends to be minimal.
+For a copy to keep elsewhere, TinyMUSH has the @backup command.
  
 The command "@shutdown" shuts down the MUSH. It first does a @dump,
 gives all connected players the name of the wizard who did the
@@ -5179,29 +5101,27 @@ game will crash or doing something else equally nasty in a few
 moments, DON'T! The straight @shutdown will save the database and your
 damage will be permanent. In such a dire situation, you have two options:
 find the God (or other person with direct access to the MUSH account) and
-have him "kill -9" the process, or do a "@shutdown/abort". This will cause
-the MUSH to dump core and die, allowing for the damage to be assessed later
-by someone skilled with a debugger.
+have him "kill -9" the process, or, in TinyMUSH, do a "@shutdown/abort".
+This will cause the MUSH to dump core and die, allowing for the damage to be
+assessed later by someone skilled with a debugger. In PennMUSH, God can use
+"@shutdown/panic", which writes the database to another file.
  
 & 10
 10.      Database control
  
 & 10.1
 10.1     Quotas - limited object creation
-If quotas are turned on, the command @allquota <limit> displays the
-current quotas and objects owned by all players, and then resets their quotas
-to the new limit minus the number of objects they currently own.
+If quotas are turned on, the number of objects that a player can own is
+limited.
  
 @quota <player> reports the number of objects a player owns, and
-his quota still available. @squota <player>=<limit> reports the number of
-objects the player owns and his remaining quota, and then sets his quota to
-<limit> minus the current number of objects he owns. If the limit is 0, then
-@squota works identically to @quota.
+his quota. "@quota/set <player>=<limit>" sets the quota of a player,
+"@quota/all" shows the quotas of everybody, and "@quota/all <limit>" sets
+them. The limit is the total: the server subtracts the objects which are
+already owned.
  
-In 2.0, there is only @quota, with switches: "@quota/set <player>=<limit>"
-sets the quota of a player, "@quota/all" shows the quotas of everybody,
-and "@quota/all <limit>" sets them. The limit is the total: the server
-subtracts the objects which are already owned.
+PennMUSH also has other names for the last ones: @squota <player>=<limit>,
+and @allquota <limit>.
  
 & 10.2
 10.2     Money control
@@ -5214,56 +5134,54 @@ sparingly, if at all.
  
 & 10.3
 10.3     Consistency checking
-The commands @purge and @dbck will probably not be used by most
-wizards. They check the database for corruption: @purge checks the destroyed
-object list and makes sure that all the objects on that list are really
-there; @dbck forces the database to run an internal cleanup and consistency
-check every ten minutes. @dbck automatically executes @purge. (In 4.0,
-there is no @purge: @dbck does everything.)
+The command @dbck will probably not be used by most wizards. It
+checks the database for corruption. The server also does it by itself, at
+regular intervals. PennMUSH has another command, @purge, which finishes the
+destruction of the GOING objects.
  
-In 1.50, if, for some reason, your database is corrupted but the
-game is still up (usually through a bug in the internal compression routines),
-you will find that an attempt to dump the database will cause a segmentation
-fault and core dump (i.e. a nasty crash).  You can generally get a clean
-database write by using the "@dump/paranoid" command, which very thoroughly
-scans the database before writing it to disk, checking for non-printable
-characters and the like. Someone with access to the game's account should
-then log in, back up the paranoid dump, and then kill off the game process
-in some manner.
+In PennMUSH, if, for some reason, your database is corrupted but the
+game is still up, you will find that an attempt to dump the database can
+fail. You can generally get a clean database write by using the
+"@dump/paranoid" command, which very thoroughly scans the database before
+writing it to disk, and corrects what it finds. Someone with access to the
+game's account should then log in, back up the paranoid dump, and then kill
+off the game process in some manner.
  
 (Continued in 'man 10.3.2'.)
  
 & 10.3.2
-2.0 provides the ability to do some database repair within the
-game. The first of the db repair commands is "@cut"; this cuts off the
-object or exit chain at the wizard's location by setting the "next" field
-of the object to NOTHING. The objects or exits beyond the cut retain
-their location, but are not accessible except via dbref number.
-They can be pasted back into their proper places via the @fixdb command.
-This command allows you to more or less arbitrarily set the fields of
-an object -- the contents, exits, location, and next pointers, as well
-as the owner, value, and name. These commands are NOT to be used unless
-you are CERTAIN you know what you are doing, as it is possible (and indeed
-rather easy) to produce database inconsistencies/loops which can hang
-or crash the server.
+TinyMUSH and TinyMUX provide the ability to do some database repair
+within the game. The first of the db repair commands is "@cut"; this
+cuts off the object or exit chain at the wizard's location by setting
+the "next" field of the object to NOTHING. The objects or exits beyond
+the cut retain their location, but are not accessible except via dbref
+number. They can be pasted back into their proper places via the @fixdb
+command. This command allows you to more or less arbitrarily set the
+fields of an object -- the contents, exits, location, and next pointers,
+as well as the owner, value, and name. These commands are NOT to be used
+unless you are CERTAIN you know what you are doing, as it is possible
+(and indeed rather easy) to produce database inconsistencies/loops which
+can hang or crash the server.
  
 & 11
 11.      Zones
  
-This section was written for PennMUSH 1.50.  Please see a later section
-of this manual ('man 13.4') for a description of Zones in TinyMUSH 2.2.
+The three servers have zones, made with @chzone. TinyMUSH also has another
+kind, the ZONE chains: see 'man 13.4'.
  
-TinyMUSH 4.0 has both kinds of zones. Zone objects and parent rooms work
-mostly as described here, with these differences:
+This section says "enter lock" for the lock which gives control over the
+objects of a zone, as in TinyMUX. The other servers have changed it, since
+it was easy to give control to somebody by mistake:
  
- - It is the control lock of the ZMO which counts ("@lock/control"), not
-   its enter lock.
- - It only gives control over the objects set CONTROL_OK.
- - There is no @zemit and no @chzoneall.
- - The ZONE flag does not make a ZoneMaster of a player (11.3): it is the
-   flag described in 13.4.
+ TinyMUSH  It is the control lock ("@lock/control <zone>=<key>"), and it
+           only gives control over the objects which are set CONTROL_OK.
+           See 'help Zone Objects' and 'help Zone Control'.
+ PennMUSH  It is the zone lock ("@lock/zone <zone>=<key>"). By default, it
+           only gives control over the objects of the shared players (11.3).
+           The option zone_control_zmp_only makes it work for the objects
+           of a zone too. See 'help Zones' and 'help Shared Players'.
  
-See 'help Zone Objects' and 'help Zone Control'.
+The commands @zemit and @chzoneall, named below, are only in PennMUSH.
  
 & 11.1
 11.1     Object zones
@@ -5308,20 +5226,20 @@ desired zone.
 (Continued in 'man 11.1.3'.)
  
 & 11.1.3
-Zones have several other nifty features. First of all, $-commands
-on the ZMO are "global" to rooms that are part of that ZMO, and to things
-which are personally part of that ZMO. Also, objects can perform a
-"@zemit <zone> = <message>" to emit a message to all rooms in that
+Zones have several other nifty features. First of all, $-commands on the
+ZMO are "global" to rooms that are part of that ZMO, and to things which
+are personally part of that ZMO. Also, in PennMUSH, objects can perform
+a "@zemit <zone> = <message>" to emit a message to all rooms in that
 zone. This command is computationally expensive and costs 100 coins, but
 it can be very useful if you have, for example, a space station which
 uses an intercom system for announcements.
  
 & 11.2
 11.2     Parent room zones
-Parent rooms are a slightly more complex version of zones.
-The main difference is that, instead of the ZMO being a thing, the
-ZMO is a room. All information above about object zones also applies
-to parent rooms.
+Parent rooms ("zone master rooms" in PennMUSH) are a slightly more
+complex version of zones. The main difference is that, instead of the
+ZMO being a thing, the ZMO is a room. All information above about object
+zones also applies to parent rooms.
  
 Parent rooms have several more useful properties. First,
 a parent room is a bit like the Master Room. It is treated as "global"
@@ -5342,11 +5260,12 @@ MUSH is big.
  
 & 11.3
 11.3      ZoneMaster players
-One final type of zone control is possible, using a player with
-the ZONE flag set. Such players, called ZoneMasters, behave like ordinary
-players, but any object that they own is controlled by whomever passes
-the ZoneMaster's enter lock. For convenience, objects which pass the
-ZoneMaster's enter lock are referred to here as "zone controllers".
+One final type of zone control is possible in PennMUSH, using a player
+with the SHARED flag set. Such players, called ZoneMasters here (and now
+"shared players" in PennMUSH), behave like ordinary players, but any object
+that they own is controlled by whomever passes the ZoneMaster's zone lock.
+For convenience, objects which pass this lock are referred to here as "zone
+controllers".
  
 Zone controllers are able to @chown objects to the ZoneMaster.
 However, such objects count against the original owner's quota, and the
@@ -5354,7 +5273,6 @@ object's creation cost remains charged to the original owner, not to the
 ZoneMaster. This enables quotas to be set on individual players, while
 still allowing a "builder character" to own all the objects.
  
-
 The ZoneMaster is more secure than a ZMO, since INHERIT objects
 may be placed within the zone without any abnormal danger; since all
 objects within the zone have the same owner, there is no danger of having
@@ -5485,12 +5403,12 @@ a player who owns stuff; that is a decision for God to make. Just do a
 & 12.3
 12.3       When to use wiz commands
  
-@allhalt:  (In 2.0, this is @halt/all.)
+@halt/all: (or @allhalt)
            This is an emergency-only command. It will halt all commands on
            all objects, and clears out the wait queue. If there are any
            objects which need to run continuously, this command should be
            used as a last resort. Try to be considerate and retrigger objects
-           that need to run continuously, if you do an allhalt.
+           that need to run continuously, if you do it.
 @boot:     Never @boot without a good reason. If a player is on twice and
            he can't kill one of his connections, he will generally page you
            and ask for a @boot; don't do one unless he gives you permission.
@@ -5502,27 +5420,19 @@ a player who owns stuff; that is a decision for God to make. Just do a
            All GOING objects get recycled. Unless you know what you're
            doing, there's no real point to doing one.
 @purge:    This checks the destroyed object list for corruption. It's
-           normally done as part of a @dbck. 4.0 does not have it.
+           normally done as part of a @dbck. Only PennMUSH has it.
  
 (Continued in 'man 12.3.1'.)
  
 & 12.3.1
-@dump:     In 1.x, you don't want to do overlapping dumps. If you don't
-           have FORK enabled, you want to shout before doing one, because
-           it will probably cause quite a bit of lag. Otherwise, @wizwall
-           that you're doing a dump, so the other wizards know not to do
-           one right after you do.
-@login:    (In 2.0, these are "@enable logins" and "@disable logins".)
-           You can turn MUSH logins on and off with this command. Unless
+@dump:     The server does its own dumps, regularly. Do one before
+           something dangerous. If the server does not fork to dump, it
+           will probably cause some lag: shout before doing one.
+@disable logins, @enable logins:
+           You can turn MUSH logins off and on with these commands. Unless
            you've got some kind of emergency which necessitates locking out
            all players, don't use this. More importantly, don't forget to
            turn logins back on after the emergency is over.
-@daytime:  This turns on or off computationally expensive commands. God
-           generally makes the decision when these commands should be
-           enabled. Turning them off when they should be turned on probably
-           won't hurt anything, but turning them on when they need to be
-           off has the potential to get God very upset with you.
-           Only 1.50 has this command.
  
 (Continued in 'man 12.3.2'.)
  
@@ -5535,7 +5445,7 @@ a player who owns stuff; that is a decision for God to make. Just do a
            may not be a good idea -- this command automatically does a
            @dump, and you might be making your problem semi-permanent.
            When in doubt, contact God; to shut down the game without doing
-           a @dump, use @shutdown/abort.
+           a @dump, use @shutdown/abort (TinyMUSH).
  
 
 The most important thing to remember: USE COMMON SENSE.
@@ -5560,7 +5470,7 @@ Section V: The Art of Psychocoding
   13.1  Attribute naming and coding style
   13.2  String concatenation and the switchless style
   13.3  What the parser really does
-  13.4  Zones in TinyMUSH 2.2
+  13.4  ZONE chains in TinyMUSH
 14. Tricks of the Trade
   14.1  Adding to, removing from, and comparing lists
   14.2  Function building blocks: U() and SWITCH(), DEFAULT(), @function
@@ -5667,15 +5577,14 @@ the percent-substitution '%b' is much faster than '[space(1)]'.
 (Continued in 'man 13.1.3'.)
  
 & 13.1.3
-When possible, use "%#" instead of "%N" or "*%N". This removes
-one layer of name-matching when hunting for the object you are trying
-to reference, and also guarantees that you will get the enactor, and not
-merely something with the same name as it. Also, in 2.0, and, to a lesser
-extent, in 1.50, objects do not check the name of their container when
-trying to name-match. Furthermore, for objects holding global commands,
-a match on a name %N will fail if the enactor is not nearby. The match
-for the dbref %#, on the other hand, will always work, no matter where
-the enactor is located.
+When possible, use "%#" instead of "%N" or "*%N". This removes one layer
+of name-matching when hunting for the object you are trying to
+reference, and also guarantees that you will get the enactor, and not
+merely something with the same name as it. Also, objects do not check
+the name of their container when trying to name-match. Furthermore, for
+objects holding global commands, a match on a name %N will fail if the
+enactor is not nearby. The match for the dbref %#, on the other hand,
+will always work, no matter where the enactor is located.
  
 Avoid excessive use of the [] bracket grouping with functions.
 Unless you are forcing immediate evaluation of an expression for the
@@ -5700,8 +5609,8 @@ on the total number of queue cycles needed to execute a complex program.
  
 The switchless style relies very heavily on string concatenation.
 This can be accomplished by using the square brackets to force immediate
-evaluation of the expression within the brackets. 1.50 and 4.0 also provide
-the STRCAT() function, which explicitly concatenates strings.
+evaluation of the expression within the brackets. The STRCAT() function
+explicitly concatenates strings.
  
 * * * * *
  
@@ -5876,8 +5785,9 @@ ITER() generates the list "1, 10, 83, 4," but this is NOT equivalent
 to "MAX(1, 10, 83, 4, 25)"; the erroneous use of ITER() instead causes
 MAX() to look for the maximum of "1, 10, 83, 4," (which turns into "1")
 and "25". There are several ways of getting around this; see the
-discussions on ITER() and FOLD() for examples. (4.0 also has LMAX(),
-LMIN(), LADD() and others, which take a list.)
+discussions on ITER() and FOLD() for examples. (There are also functions
+which take a list: LMAX(), LMIN(), LADD() and others in TinyMUSH and
+TinyMUX, and LMATH(max,<list>) in the three servers.)
  
 * * * * *
  
@@ -5889,7 +5799,7 @@ combinations of escapes in the second argument, none of the arguments
 are evaluated until the ITER() function actually uses them. Because
 SWITCH() calls can be massive, only those arguments which must be
 evaluated will be evaluated. This is important to keep in mind if you
-are using functions with side-effects, such as 1.50's create().
+are using functions with side-effects, such as CREATE().
  
 (Continued in 'man 13.3.6'.)
  
@@ -5902,26 +5812,17 @@ By the same logic, "@pemit me=add(rand(3),rand(3))" does NOT return the same
 value for those two rand() calls. Ways of avoiding multiple identical
 function calls will be discussed later in this manual.
  
-Finally, note that the UNIX random-number generator is very poor, and
-for small values of N, often returns the same value several times in a
-row, even if the overall distribution over, for example, 1000 trials,
-is evenly apportioned. If, for some reason, it is important that your
-numbers be "more random", you may want to try a method such as using
-a very large value of N, and then using a MOD() call to bring it into
-the appropriate range. For example, to generate a number from 0 to 9,
-one can use "rand(10)"; however, one will get a better random distribution
-via "mod(rand(1000),10)". (This is no longer true in 4.0: its random
-numbers come from the operating system, and "rand(10)" is as good as it
-gets.)
+Finally, you may read that the random-number generator is poor, and that
+"mod(rand(1000),10)" is better than "rand(10)". This was true in 1995. The
+servers of today have good generators: simply use "rand(10)".
  
 & 13.4
-13.4    Zones in TinyMUSH 2.2
+13.4    ZONE chains in TinyMUSH
  
-Zones in TinyMUSH 2.2 are somewhat different from PennMUSH 1.50 Zones,
-and therefore deserve a separate explanation. This section only applies
-if Zones are permitted by the MUSH's configuration (in 4.0, by the
-parameter local_master_rooms). 4.0 also has the zones made with @chzone:
-see 'man 11'.
+TinyMUSH has another kind of zones than those of 'man 11', and it therefore
+deserves a separate explanation. This section only applies if they are
+permitted by the MUSH's configuration (by the parameter
+local_master_rooms). TinyMUX and PennMUSH do not have them.
  
 If you are standing in a room, type a command which is not matched by
 an exit, or locally, or internally, and the parent of your current
@@ -6071,7 +5972,7 @@ manipulations of the type described above.
 14.2    Function building blocks
  
 Two functions form the core of switchless programming: U()
-and SWITCH(). The first (also known as UFUN() in 1.50) allows the
+and SWITCH(). The first (also known as UFUN()) allows the
 MUSH programmer to define, in a limited sense, his own functions,
 while the latter pattern-matches a string against a list of other
 strings, and, instead of triggering an action, as does @switch
@@ -6113,28 +6014,28 @@ of TEST does not change the real value of %0.
 & 14.2.2
 * * * * *
  
-1.50 and 2.0 handle U() evaluation differently; 1.50's GET_EVAL() is
-basically identical to its U(). For the differences between 2.0's
-GET_EVAL() and U(), see the earlier section of the manual on GET().
+For the differences between GET_EVAL() and U(), see the earlier section of
+the manual on GET().
  
-The only other difference between 1.50 and 2.0's U() is that
-1.50 does not force immediate evaluation of a U() unless it is surrounded
-by square brackets. In other words, in 1.50, "&FOO_FN object=strlen(%0)"
-and "&FOO_FN object=[strlen(%0)]" are handled differently - without the
-brackets, the game does a local evaluation and substitution, and pastes
-that in, instead of forcing an immediate evaluation. For example:
+The contents of the attribute are evaluated in the same way as the rest of
+a command: a function at the beginning is evaluated without square
+brackets, but one that comes after some text needs them. For example:
  
 > &TEST1 me=strlen(%0)
-> &TEST2 me=[strlen(%0)]
-> "Test1: -[u(TEST1,foo)]- Test2: -[u(TEST2,foo)]
-You say, "Test1 -strlen(foo)- Test2: -3-"
+> &TEST2 me=Length: strlen(%0)
+> &TEST3 me=Length: [strlen(%0)]
+> think u(TEST1,foo)
+3
+> think u(TEST2,foo)
+Length: strlen(foo)
+> think u(TEST3,foo)
+Length: 3
+ 
 (Continued in 'man 14.2.3'.)
  
 & 14.2.3
-The programmer is allowed slightly more flexibility when immediate
-evaluation is not forced. In general, it is good programming practice
-to put square brackets around the functions contained in an attribute
-called by U().
+In general, it is good programming practice to put square brackets around
+the functions contained in an attribute called by U().
  
 * * * * *
  
@@ -6185,7 +6086,7 @@ wildcard characters. The obvious use for this function is turning
 one string into another string; if there is more than one match
 possible, SWITCH() returns the first one. SWITCH() does not evaluate
 its arguments until it needs to; therefore, if you have side-effect
-functions within a SWITCH(), such as 1.50's CREATE(), remember that
+functions within a SWITCH(), such as CREATE(), remember that
 they will not get evaluated unless the corresponding pattern is
 matched.
  
@@ -6215,10 +6116,10 @@ for the string to print.
 & 14.2.7
 * * * * *
  
-Note that one common use of SWITCH() -- returning a value if a
-certain attribute does not exist -- is made unnecessary by the
-addition of the functions DEFAULT(), EDEFAULT(), and UDEFAULT(),
-in TinyMUSH 2.2. These functions take the basic syntax:
+Note that one common use of SWITCH() -- returning a value if a certain
+attribute does not exist -- is made unnecessary by the functions
+DEFAULT(), EDEFAULT(), and UDEFAULT(). These functions take the basic
+syntax:
 function([<object>/]<attribute>, <default>[,<parameters for U()>])
  
 Instead of writing the following:
@@ -6417,19 +6318,20 @@ into the server. To provide some kind of standardization for these
 functions, and to get around the occasionally clumsy U() calling
 convention, MUSH provides a mechanism called "@function". It enables
 the global definition of a U() as an imitation "real" function. A
-Wizard (or, in 1.50, someone with the Functions power) can specify a
-name for the function and the place where it can be found, and then
-anybody on the MUSH can use it as if it were a built-in function.  The
-syntax is: @function <function name>=<object>,<attribute> <function
-name> is the name used for the function, and <object> and <attribute>
-specify the name of the attribute and the object on which it can be
-found. The parameters passed to an invocation of a function defined in
-this way are passed as %0 - %9. Therefore, any function normally
-called via U() can be defined globally simply by adding it to the
-"local global" function table via @function. For example, in 1.50:
+Wizard can specify a name for the function and the place where it can be
+found, and then anybody on the MUSH can use it as if it were a built-in
+function.  The syntax is:
+ 
+@function <function name>=<object>/<attribute>
+ 
+The parameters passed to an invocation of a function defined in this way
+are passed as %0 - %9. Therefore, any function normally called via U() can
+be defined globally simply by adding it to the "local global" function table
+via @function. For example:
  
 > &HASATTRIB_FN #10=[switch(get(%0/%1),,0,1)]
-> @function hasattrib=#10,hasattrib_fn
+> @function hasattrib=#10/hasattrib_fn
+ 
 (Continued in 'man 14.2.17'.)
  
 & 14.2.17
@@ -6453,14 +6355,16 @@ was set VISUAL.
 (Continued in 'man 14.2.18'.)
  
 & 14.2.18
-Note that the syntax in 2.2 is "@function <function>=<object>/<attribute>".
-2.2 also takes the switch "/privileged"; if this is given, the function
-is evaluated as if it was performed by the object on which it was stored
-(giving players access to information which, for example, might only be
-accessible to Wizards under normal circumstances). Otherwise, the function
-is evaluated as if it were stored on the invoker.  (Also note that the
-above example is somewhat irrelevant in 2.2 -- the HASATTR() function
-performs that functionality.)
+TinyMUSH and TinyMUX take the switch "/privileged"; if this is given, the
+function is evaluated as if it was performed by the object on which it was
+stored (giving players access to information which, for example, might only
+be accessible to Wizards under normal circumstances). Otherwise, the function
+is evaluated as if it were stored on the invoker. In PennMUSH, a function is
+always evaluated by the object on which it is stored, with its powers: be
+careful with the objects of wizards.
+ 
+(Also note that the above example is somewhat irrelevant -- the HASATTR()
+function performs that functionality.)
  
 & 14.3
 14.3    Formatting Strings
@@ -6479,18 +6383,18 @@ do not get truncated. Both of these functions take an optional third
 argument, which specifies the fill character to use; if no third
 argument is given, a space is used. Thus, if you want to %0 to start
 at column 1, %1 to start at column 20, and %2 to start at column 45,
-the expression "[ljust(%0,19)][ljust(%1,24)]%2" will work. (4.0 also has
-functions for whole columns: see 'help COLUMNS()' and 'help TABLE()'.)
+the expression "[ljust(%0,19)][ljust(%1,24)]%2" will work. (There is
+also a function for whole columns: see 'help TABLE()'.)
  
 (Continued in 'man 14.3.1'.)
  
 & 14.3.1
 * * * * *
  
-In old versions of 2.0, a slightly clumsier method must be used. The SPACE()
-function is used to print spaces; you must calculate the number of spaces
-to print based on the length of the string you are printing. For the
-case above, the equivalent expression, using the SPACE() function, is
+There is another, slightly clumsier method. The SPACE() function is used
+to print spaces; you must calculate the number of spaces to print based
+on the length of the string you are printing. For the case above, the
+equivalent expression, using the SPACE() function, is
 "%0[space(sub(19,strlen(%0)))]%1[space(sub(24,strlen(%1)))]%2"
 The major problem with printing something in this way concerns recalculation
 of the same string. If, for example, you had, instead of %0, %1, and %2,
@@ -6632,7 +6536,7 @@ result.
  
 This technique works, in general, for converting any space-separated
 list to a comma-separated list to be passed to a function which requires
-comma-separated arguments. (For this example, 4.0 has LMAX().)
+comma-separated arguments. (For this example, there are LMAX() and LMATH().)
  
 & 14.5
 14.5    Recursion
@@ -6706,11 +6610,12 @@ REST() function.
 This is considerably faster than the "pure" recursive method, and has
 the additional advantage of not running us up against the function
 recursion limit. Under a normal recursion limit, our first try at
-writing the factorial function fails when n is greater than 9 (the limits
-of 4.0 are higher, but they exist: see "@list params"); using
-FOLD(), we don't hit the recursion limit at all, since the nesting
-is never more than 3 functions deep (1 is the U() call to FACTORIAL_FN,
-2 is the call to FOLD(), and 3 is the call to MUL()).
+writing the factorial function failed, in 1995, when n was greater than
+9 (the limits of today are higher, but they exist: see "@list params",
+or "@config limits" in PennMUSH); using FOLD(), we don't hit the
+recursion limit at all, since the nesting is never more than 3 functions
+deep (1 is the U() call to FACTORIAL_FN, 2 is the call to FOLD(), and 3
+is the call to MUL()).
  
 * * * * *
  
@@ -6761,11 +6666,11 @@ we add a newline, otherwise, we add a tab. The code is then quite simple:
 (Continued in 'man 14.5.6'.)
  
 & 14.5.6
-FOLD() can also be used to randomize a list under 2.0 (there is a
-built-in function, SHUFFLE(), in 1.50 and 2.2, which randomizes
-lists).  The list cannot be too large, or the function invocation
-limit will cause an error, but using FOLD() is still more reasonable
-than most other list randomization methods.
+FOLD() can also be used to randomize a list (this is an exercise: there
+is a built-in function, SHUFFLE(), which does it).  The list cannot be
+too large, or the function invocation limit will cause an error, but
+using FOLD() is still more reasonable than most other list randomization
+methods.
  
 What we want to do is to take the elements of the list one at a time
 and randomly put them into positions of another list. This can be
@@ -6861,7 +6766,7 @@ into a U().
 One alternative to using U() parameters to avoid evaluating an
 expression twice is the SETQ()/R() function combination. There are ten
 "registers", 0 through 9, which can be used for temporary storage.
-(4.0 adds the letters a through z, and names.)
+(There are also the letters a through z, and names.)
 The registers are local to a command list -- that is, they persist
 through more than one queue cycle, within the direct chain of
 evaluation, as triggered by a $command, attribute/oattribute/attribute,
@@ -6876,14 +6781,14 @@ to this function.
  
 & 15.1.3
 The order of parser evaluation definitely makes a difference when using
-SETQ(). It is advisable to put all SETQ() functions at the beginning of any
-function evaluation; expressions are evaluated left to right, outside to
-inside, and you can check whether or not values are being set in the order
-you think they are via use of the DEBUG flag (TRACE in 2.0), but for
-clarity, SETQ() expressions should be placed at the beginning of the string.
-Also, you should make sure that nested U() functions don't attempt to use
-the same registers; remember that registers are local to a command
-evaluation, _not_ to a function evaluation.
+SETQ(). It is advisable to put all SETQ() functions at the beginning of
+any function evaluation; expressions are evaluated left to right,
+outside to inside, and you can check whether or not values are being set
+in the order you think they are via use of the TRACE flag, but for
+clarity, SETQ() expressions should be placed at the beginning of the
+string. Also, you should make sure that nested U() functions don't
+attempt to use the same registers; remember that registers are local to
+a command evaluation, _not_ to a function evaluation.
  
 If you need to have nested U() functions that re-use registers (for
 example, you have some extremely complex computations that require
@@ -7069,10 +6974,12 @@ execute only _after_ all commands in a @dolist has finished executing;
 in that type of case, a @wait, either timed or semaphore, is usually
 the best solution.
  
-4.0 has another one: the switch "/now". With "@dolist/now", "@switch/now"
-or "@trigger/now", the actions are executed at once, before the next
-command of the list, and not put at the end of the queue. The example
-above, with "@dolist/now", produces Begin, a, b, c, End.
+TinyMUSH and PennMUSH have another one: the switch "/inline" (also "/now" in
+TinyMUSH). With "@dolist/inline", "@switch/inline" or "@trigger/inline",
+the actions are executed at once, before the next command of the list, and
+not put at the end of the queue. The example above, with "@dolist/inline",
+produces Begin, a, b, c, End. In TinyMUX, only wizards can do this, with
+"/now".
  
 & 15.3
 15.3    Pipelining
@@ -7625,5 +7532,6 @@ are always appreciated.
         -- Lydia Leong (lwl@godlike.com)
            May 22nd, 1995
  
-[ Added in 2026: this copy was corrected for TinyMUSH 4.0 by the TinyMUSH
-  project, with the permission of the author. See 'man edition'. ]
+[ Added in 2026: this copy was updated by the TinyMUSH project, for
+  TinyMUSH 4.0, TinyMUX 2.14 and PennMUSH 1.8.8, with the permission of the
+  author. See 'man edition'. ]
