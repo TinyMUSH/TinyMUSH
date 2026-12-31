@@ -43,6 +43,10 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1579
+
+- `grepi()` searches for a text again: it took it for a regular expression, so `grepi(me,*,$cost)` found nothing. `regrep()` sees the case again, as its help says. Both were wrong since the change to PCRE2.
+
 ### v4.0.0.1576
 
 - The calculations no longer see the colors of the numbers: `add(ansi(r,10),1)` gave 1, and `ladd()` forgot the first number of a colored list. This is for all the functions of numbers, bits, vectors and logic, `lnum()` and `spellnum()`.

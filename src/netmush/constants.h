@@ -1232,10 +1232,10 @@
  */
 #define REG_CASELESS 0x08  /*!< XXX must equal PCRE2_CASELESS */
 #define REG_MATCH_ALL 0x02 /*!< operate on all matches in a list */
-#define REG_TYPE 0x0c      /*!< mask to select grep type bits */
+#define REG_TYPE 0x30      /*!< mask to select grep type bits: not those of REG_CASELESS */
 #define GREP_EXACT 0 /*!< A text */
-#define GREP_WILD 4 /*!< A pattern */
-#define GREP_REGEXP 8 /*!< A regular expression */
+#define GREP_WILD 0x10 /*!< A pattern */
+#define GREP_REGEXP 0x20 /*!< A regular expression */
 /**
  * from handle_trig (sin, cos, tan, asin, acos, atan, sind, cosd, tand, asind, acosd, atand):
  *
