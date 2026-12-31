@@ -1,10 +1,10 @@
 # Plan of the Work
 
-Updated on December 31, 2026, after v4.0.0.1579.
+Updated on December 31, 2026, after v4.0.0.1584.
 
 What remains to do, and how we work. [DESIGN.md](DESIGN.md) tells how each part was made and why, and [CHANGELOG.md](../../CHANGELOG.md) what each version changed.
 
-**No step is in progress.** The 28 steps of the plan are finished: see [below](#finished-steps).
+**No step is in progress.** The 29 steps of the plan are finished: see [below](#finished-steps).
 
 ## Not decided
 
@@ -77,5 +77,6 @@ The first rules are for the work on the files of `src/netmush`: each file has on
 | 18 | Locks for the children | [Locks for the Children](DESIGN.md#locks-for-the-children) |
 | 22 | Review with random commands | [Commands inside commands](DESIGN.md#commands-inside-commands) |
 | 28 | The space engine | [The Space Engine](SPACE.md) |
+| 29 | Games of TinyMUX and PennMUSH | [The Code of the Server](DESIGN.md#the-code-of-the-server) |
 
 The complete text of each step, with the order of the work, is in the history of this page: `git show v4.0.0.1511:.github/prompts/plan-netmushRefactor.prompt.md`. The table of the old and new names of the files is in the one of v4.0.0.1460.
