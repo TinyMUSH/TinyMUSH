@@ -10557,41 +10557,46 @@ performed and the walk down the list stops.
  
 & ANSI3
  
-  If your client support it, XTERM color codes can also be used with this
-  function using the format <FOREGROUND>/<BACKGROUND> as the color code.
+  A color can also be a number or a name, between < and >. The background
+  comes after a /:
  
-  Foreground and Background colors can be specified in numerous ways, the
-  easiest method is to specify it in html hexadecimal format (#rrggbb), or
-  decimal format (except for values below 256, which are interpreted as
-  XTERM controle codes. Since XTERM only support 256 color, not all colors
-  are avalable and a close match will be used if the selection you made is
-  not avalable.
-  
-  Color can also be specified with their control codes. Values from 0 to
-  15 are the normal ANSI color codes, 16 to 231 are the XTERM colors and
-  232 to 255 are XTERM grayscales codes.
-  
+    <#ff8000>       its red, green and blue, in base 16, as in a web page
+    <#f80>          the same, shorter: <#ff8800>
+    <255 128 0>     the same in base 10
+    <208>           one of the 256 colors of xterm. 0 to 15 are the colors
+                    of the terminal, 16 to 231 a cube, 232 to 255 grays
+    <orange>        a name: see 'help colors()'
+ 
+  For example, both of these have orange letters on dark blue:
+ 
+    [ansi(<#ff8000>/<#000080>,Color!)]
+    %x<#ff8000>/<#000080>Color!%xn
+ 
+  For the background only: [ansi(/<#000080>,Color!)] or %x/<#000080>Color!%xn
+ 
+  A + before the color makes it bold: +<orange>. ansi() also accepts the
+  letters of the effects: ansi(u<orange>,Color!) underlines the text.
+ 
   Continued in 'help ansi4'.
  
 & ANSI4
-  
-  Percent substitution %x<foreground>/<background> can also be used instead
-  of ansi for XTERM colors too. For example, those two are equivalent:
-  
-  [ansi(<#ff0000>/<#00ff00>,Color!)]
-  
-  %x<#ff0000>/<#00ff00>Color!
-  
-  You do not need to specify both the foreground and background values, if
-  you only want to change the background, do it like this:
-  
-  [ansi(/<#ff0000>,Red Background!)]
-  
-  or
-  
-  %x/<#ff0000>Red Background!
-  
-  See also: ANSI, COLOR256, COLOR24BIT, NOBLEED, stripansi().
+ 
+  Write the exact color that you want. Each reader gets the closest one that
+  their client can show, whatever the client of the one who wrote it:
+ 
+    with COLOR24BIT   the exact color
+    with COLOR256     the closest of the 240 fixed colors of xterm
+    with ANSI         the closest of the 16 colors of the terminal. A clear
+                      color never becomes a gray
+    without them      no color
+ 
+  The letters, and the numbers 0 to 15, are the colors that each reader chose
+  in their terminal: 'r' is its red, not always the same. <#800000> is the
+  same dark red for everybody. 'h' with a letter gives the bright color, but
+  the background does not change.
+ 
+  See also: ANSI, COLOR256, COLOR24BIT, NOBLEED, ansipos(), colors(),
+  stripansi().
  
 & STRIPANSI()
   Function: stripansi(<string>)

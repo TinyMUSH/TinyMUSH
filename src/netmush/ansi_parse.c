@@ -90,22 +90,27 @@ static bool ansi_get_color_from_text(ColorState *color, char *text, bool is_back
         // Xterm index or truecolor value
         if (token[0][0] == '#')
         {
-            // Try to parse as #RRGGBB
-            if (sscanf(token[0] + 1, "%2hhx%2hhx%2hhx", &rgb.r, &rgb.g, &rgb.b) == 3)
+            /* #rrggbb, or #rgb as in a web page, or the number of a color, #ff */
+            const char *digits = token[0] + 1;
+            const size_t length = strlen(digits);
+            const unsigned long value = strtoul(digits, NULL, 16);
+
+            if (strspn(digits, "0123456789abcdef") != length)
             {
+                break;
+            }
+
+            if (length == 6 || length == 3)
+            {
+                rgb = (length == 6) ? (ColorRGB){value >> 16 & 255, value >> 8 & 255, value & 255}
+                                    : (ColorRGB){(value >> 8) * 17, (value >> 4 & 15) * 17, (value & 15) * 17};
                 ansi_get_color_from_rgb(color, rgb, is_background);
                 success = true;
             }
-            else
+            else if (length == 1 || length == 2)
             {
-                // Try as short hex #RGB or #R, treat as xterm index
-                errno = 0;
-                long idx = strtol(token[0] + 1, NULL, 16);
-                if (errno != ERANGE && errno != EINVAL && idx >= 0 && idx <= 255)
-                {
-                    ansi_get_color_from_index(color, (int)idx, is_background);
-                    success = true;
-                }
+                ansi_get_color_from_index(color, (int)value, is_background);
+                success = true;
             }
         }
         else
@@ -339,7 +344,19 @@ bool ansi_parse_color_from_string(ColorState *color, const char *color_str, bool
     }
 
     // Original parsing logic if no '/'
-    const char *start = color_str;
+    const char *start = color_str + strspn(color_str, " ");
+    const size_t letters = strspn(start, "fhuinFHUIN");
+
+    /* Effects before a number: u#ff0000, as ansipos() writes them */
+    if (letters && start[letters] && strchr("#<+0123456789", start[letters]))
+    {
+        char effects[8] = "";
+
+        XMEMCPY(effects, start, (letters < sizeof(effects)) ? letters : sizeof(effects) - 1);
+        ansi_parse_color_from_string(color, effects, is_background);
+        start += letters;
+    }
+
     const char *end;
     trim_string(&start, &end);
     size_t trimmed_len = end - start + 1;

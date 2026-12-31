@@ -227,9 +227,9 @@ else
  *
  * @param buff Output buffer
  * @param bufc Output buffer tracker
- * @param player Executor (fallback for color capability)
+ * @param player Not used
  * @param caller Not used
- * @param cause Enactor; color capability is taken from here when available
+ * @param cause Not used
  * @param fargs Function's arguments
  * @param nfargs Not used
  * @param cargs Not used
@@ -238,8 +238,7 @@ else
 void fun_ansi(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 ColorState color_state = {0};
-ColorType color_type = ColorTypeAnsi;
-dbref color_target = (cause != NOTHING) ? cause : player; // Prefer enactor flags for ANSI selection
+const ColorType color_type = ColorTypeTrueColor; // All the colors: each reader gets those that their client can show
 char escape_buffer[256];
 size_t escape_offset = 0;
 
@@ -255,25 +254,6 @@ if (!fargs[0] || !*fargs[0] || !fargs[1])
 {
 XSAFELBSTR(fargs[1], buff, bufc);
 return;
-}
-
-// Find which colors the player can see
-if (color_target != NOTHING && Color24Bit(color_target))
-{
-color_type = ColorTypeTrueColor;
-}
-else if (color_target != NOTHING && Color256(color_target))
-{
-color_type = ColorTypeXTerm;
-}
-else if (color_target != NOTHING && Ansi(color_target))
-{
-color_type = ColorTypeAnsi; // Use basic ANSI instead of XTerm
-}
-else
-{
-// The player has no preference: use the default
-color_type = ColorTypeNone;
 }
 
 // Read the color

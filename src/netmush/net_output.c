@@ -435,6 +435,7 @@ typedef struct PostprocessStreamContext
 {
 	bool apply_nobleed;
 	bool apply_colormap;
+	ColorType type; /* Colors that the client can show */
 	int *cmap;
 
 	char seq_buf[128];
@@ -462,7 +463,7 @@ static inline int postprocess_fg_sgr_from_state(const ColorState *state)
 		return -1;
 	}
 
-	int idx = state->foreground.ansi_index;
+	int idx = state->foreground.xterm_index; /* A color of the terminal, not one that looks like it */
 	if (idx >= 0 && idx < 8)
 	{
 		return 30 + idx;
@@ -489,7 +490,7 @@ static inline int postprocess_bg_sgr_from_state(const ColorState *state)
 		return -1;
 	}
 
-	int idx = state->background.ansi_index;
+	int idx = state->background.xterm_index;
 	if (idx >= 0 && idx < 8)
 	{
 		return 40 + idx;
@@ -629,7 +630,7 @@ static void postprocess_emit_sequence(PostprocessStreamContext *ctx)
 
 	char seq_out[128];
 	size_t offset = 0;
-	ColorStatus status = to_ansi_escape_sequence(seq_out, sizeof(seq_out), &offset, &final_state, ColorTypeAnsi);
+	ColorStatus status = to_ansi_escape_sequence(seq_out, sizeof(seq_out), &offset, &final_state, ctx->type);
 	if (status == ColorStatusNone || offset == 0)
 	{
 		postprocess_emit_block(ctx, ctx->seq_buf, ctx->seq_len);
@@ -740,6 +741,7 @@ void queue_string(DESC *d, const char *format, ...)
 				PostprocessStreamContext ctx = {
 					.apply_nobleed = apply_nobleed,
 					.apply_colormap = apply_colormap,
+					.type = Color24Bit(d->player) ? ColorTypeTrueColor : Color256(d->player) ? ColorTypeXTerm : ColorTypeAnsi,
 					.cmap = d->colormap,
 					.seq_len = 0,
 					.out_ptr = NULL,

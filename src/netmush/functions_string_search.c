@@ -506,26 +506,7 @@ void fun_ansipos(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	if (nfargs > 2 && (fargs[2][0] == 'e' || fargs[2][0] == '0'))
 	{
 		// Escape sequence format
-		ColorType color_type = ColorTypeAnsi;
-		dbref color_target = (cause != NOTHING) ? cause : player;
-
-		if (color_target != NOTHING && Color24Bit(color_target))
-		{
-			color_type = ColorTypeTrueColor;
-		}
-		else if (color_target != NOTHING && Color256(color_target))
-		{
-			color_type = ColorTypeXTerm;
-		}
-		else if (color_target != NOTHING && Ansi(color_target))
-		{
-			color_type = ColorTypeAnsi;
-		}
-		else
-		{
-			color_type = ColorTypeNone;
-		}
-		result = color_state_to_escape(&color_state, color_type);
+		result = color_state_to_escape(&color_state, ColorTypeTrueColor);
 	}
 	else if (nfargs > 2 && (fargs[2][0] == 'p' || fargs[2][0] == '1'))
 	{

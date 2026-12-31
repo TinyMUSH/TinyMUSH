@@ -9,6 +9,7 @@ Tests:
     escapes      malformed ANSI escape sequences, before and after login
     colornumbers color numbers out of range, before and after login
     colors       colors for each type of terminal, in attributes and in WHO
+    colorconversions  16 colors, 256 colors and all of them: conversions, saved colors, codes of the clients
     coloredexits  names of exits with colors
     align        columns of text: justification, merges, colors, errors
     ucall        registers and restrictions of ucall() and sandbox()
@@ -10855,7 +10856,7 @@ def test_colors(new_server, checks):
         ("[1;31mab", "%xr%xhab"),
         ("[31;42mab\x1b[0mc", "%xr%xGab%xnc"),
         ("[0;31mab\x1b[mc", "%xn%xrab%xnc"),
-        ("[90mab", "%x<#808080>ab"),
+        ("[90mab", "%x<8>ab"),
         ("[38;5;208;48;5;17mab", "%x<#ff8700>%x</#00005f>ab"),
         ("[4mab\x1b[24mc", "%xuab%xnc"),
         ("[7;5mab\x1b[27mc", "%xf%xiab%xn%xfc"),
@@ -10908,7 +10909,7 @@ def test_colors(new_server, checks):
 
     joe.run(f"@doing {esc}[31mred{esc}[0m-%xgleaf")
 
-    for flag, expected in (("!ANSI", "red-leaf"), ("ANSI", f"{esc}[31mred{esc}[0m-{esc}[32mleaf{esc}[0m"), ("COLOR24BIT", f"{esc}[38;2;128;0;0mred{esc}[0m-{esc}[38;2;0;128;0mleaf{esc}[0;39;49m")):
+    for flag, expected in (("!ANSI", "red-leaf"), ("ANSI", f"{esc}[31mred{esc}[0m-{esc}[32mleaf{esc}[0m"), ("COLOR24BIT", f"{esc}[31mred{esc}[0m-{esc}[32mleaf{esc}[0;39;49m")):
         joe.run(f"@set me={flag}")
         found = joe.run("WHO")
         checks.check(f"@doing with {flag}", expected in found, repr(found))
@@ -10916,6 +10917,99 @@ def test_colors(new_server, checks):
     # Without a color, the lines have the same width
     lines = joe.run("think [ljust(%x<#123456>ab%xn,5,.)]|%r[center(%xhab%xn,6,.)]|")
     checks.check("width of a colored text", re.sub(r"\x1b\[[0-9;]*m", "", lines).startswith("ab...|\r\n..ab..|"), repr(lines))
+
+    for client in (wizard, joe):
+        client.close()
+
+    server.stop()
+
+
+def test_color_conversions(new_server, checks):
+    """The same color for a client with 16 colors, 256 colors or all of them, whoever runs the code and however it is written."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+    flags = ("ANSI", "COLOR256", "COLOR24BIT")
+
+    def codes(text):
+        """What the wizard sees, without the end, with ^ for ESC."""
+        found = re.search(r"<<(.*?)>>", wizard.run(f"think <<{text}>>"), re.S)
+        return found.group(1).replace("\x1b[0m", "").replace("\x1b[", "^") if found else "nothing"
+
+    # Written, then seen with 16 colors, 256 colors, all colors
+    cases = (
+        ("[ansi(r,x)]", "^31mx", "^38;5;1mx", "^31mx"),
+        ("%xrx%xn", "^31mx", "^38;5;1mx", "^31mx"),
+        ("[ansi(hr,x)]", "^91;1mx", "^38;5;9;1mx", "^1;91mx"),
+        ("[ansi(hwB,x)]", "^97;44;1mx", "^38;5;15;48;5;4;1mx", "^1;97;44mx"),
+        ("[ansi(9/8,x)]", "^91;100mx", "^38;5;9;48;5;8mx", "^91;100mx"),
+        ("[ansi(brightred,x)]", "^91mx", "^38;5;9mx", "^91mx"),
+        ("[ansi(<#ff8000>,x)]", "^91mx", "^38;5;208mx", "^38;2;255;128;0mx"),
+        ("%x<#ff8000>x%xn", "^91mx", "^38;5;208mx", "^38;2;255;128;0mx"),
+        ("[ansi(208,x)]", "^91mx", "^38;5;208mx", "^38;2;255;135;0mx"),
+        ("[ansi(#f80,x)]", "^91mx", "^38;5;208mx", "^38;2;255;136;0mx"),
+        ("[ansi(orange,x)]", "^93mx", "^38;5;214mx", "^38;2;255;165;0mx"),
+        ("[ansi(<#0087d7>,x)]", "^36mx", "^38;5;32mx", "^38;2;0;135;215mx"),
+        ("[ansi(244,x)]", "^90mx", "^38;5;244mx", "^38;2;128;128;128mx"),
+        ("[ansi(<#800000>,x)]", "^31mx", "^38;5;88mx", "^38;2;128;0;0mx"),
+        ("[ansi(+<#800000>,x)]", "^31;1mx", "^38;5;88;1mx", "^1;38;2;128;0;0mx"),
+        ("%xh%x<#800000>x%xn", "^1m^31;1mx", "^1m^38;5;88;1mx", "^1m^1;38;2;128;0;0mx"),
+        ("[ansi(u#ff8000/#000080,x)]", "^91;44;4mx", "^38;5;208;48;5;18;4mx", "^4;38;2;255;128;0;48;2;0;0;128mx"),
+        ("[ansi(#ff00gg,x)]", "x", "x", "x"),
+        ("[left(ansi(hr,xyz),1)]", "^91;1mx", "^38;5;9;1mx", "^1;91mx"),
+        ("[left(ansi(<#800000>,xyz),1)]", "^31mx", "^38;5;88mx", "^38;2;128;0;0mx"),
+    )
+
+    for number, flag in enumerate(flags):
+        wizard.run(f"@set me={flag}")
+
+        for case in cases:
+            checks.check(f"{flag} {case[0]}", codes(case[0]) == case[number + 1], codes(case[0]))
+
+        # Codes that a client can send: with :, without a number, with a number that is too big
+        for sent, expected in (("38:2::255:128:0", ("^91mx", "^38;5;208mx")), ("38:2:255:128:0", ("^91mx", "^38;5;208mx")), ("38:5:208", ("^91mx", "^38;5;208mx")),
+                               ("4:3;31", ("^31;4mx", "^38;5;1;4mx")), (";31", ("^0;31mx", "^0;38;5;1mx")), ("38;2;300;0;0", ("^91mx", "^38;5;196mx")), ("38;5;300;1", ("^1mx", "^1mx"))):
+            if flag != "COLOR24BIT":
+                checks.check(f"{flag} code {sent}", codes(f"\x1b[{sent}mx") == expected[number], codes(f"\x1b[{sent}mx"))
+
+        # These two only change the colors of the terminal
+        if flag != "ANSI":
+            wizard.run("@set me=NOBLEED")
+            checks.check(f"{flag} NOBLEED", codes("%x<#ff8000>x%xny").startswith(cases[6][number + 1] + "^"), codes("%x<#ff8000>x%xny"))
+            wizard.run("@set me=!NOBLEED")
+            wizard.run("@colormap r=g")
+            found = codes("%x<#ff8000>x%xn%x<#ff0000>x%xn%xrx%xn")
+            checks.check(f"{flag} @colormap", found == cases[6][number + 1] + ("^38;5;196mx^38;5;2mx" if flag == "COLOR256" else "^38;2;255;0;0mx^32mx"), found)
+            wizard.run("@colormap r=r")
+
+    # Joe has no color: the others see all of them
+    for text in ("[ansi(<#ff8000>,Orange)]", "[ansipos(%x<#ff8000>Orange,0,e)]Orange"):
+        joe.run(f"@pemit *Wizard=<<{text}>>")
+        checks.check(f"{text} from a player without colors", "\x1b[38;2;255;128;0mOrange" in wizard.run("think ready"))
+
+    # Each color keeps its value when it is saved, or written again
+    values = [f"<{number}>" for number in range(16)] + ["<#800000>", "<#ff0000>", "<#808080>", "<#c0c0c0>", "<#010203>", "<#fffffe>"]
+    texts = [f"%x{value}x%xn" for value in values] + [f"%x/{value}x%xn" for value in values] + ["%xh%xrx%xn", "%xh%xw%xBx%xn", "%xh%x<#800000>x%xn", "%xu%xf%xi%x<#123456>x%xn"]
+
+    for text in texts:
+        wizard.run(f"think [set(me,COLOR:{text})]")
+        found = codes(f"[ansipos({text},0)] [ansipos(u(me/COLOR),0)] [ansipos(ansi(ansipos({text},0),x),0)]").split(" ")
+        checks.check(f"saved and written again {text}", len(set(found)) == 1 and found[0] != "n", str(found))
+
+    wizard.run("think [set(me,COLOR:%xh%xrRed%xn%xu%xf plain%xn)]")
+    checks.check("one code for a color", "<%xh%xrRed%xn%xu%xf plain%xn>" in wizard.run("think <[get(me/COLOR)]>"), wizard.run("think <[get(me/COLOR)]>"))
+
+    # The number of a color and its value are the same color with 16 colors. Grays stay grays, clear colors stay colors
+    numbers = " ".join(str(number) for number in range(16, 256))
+    found = wizard.run(f"think <<[iter({numbers},[colors(##,16color)] [colors(colors(##,hex),16color)] [colors(##,rgb)],,|)]>>")
+    lines = [line.split() for line in re.search("<<(.*?)>>", found, re.S).group(1).split("|")]
+    checks.check("240 colors", len(lines) == 240, len(lines))
+    checks.check("the same with 16 colors", all(line[0] == line[1] for line in lines), str([line for line in lines if line[0] != line[1]]))
+    gray = ("x", "w", "xh", "wh")
+    values = [(line[0], [int(value) for value in line[2:]]) for line in lines]
+    checks.check("grays", all(letter in gray for letter, value in values if len(set(value)) == 1), str(values)[:300])
+    checks.check("clear colors", not [value for letter, value in values if letter in gray and max(value) - min(value) > 120], str([value for value in values if value[0] in gray]))
 
     for client in (wizard, joe):
         client.close()
@@ -16088,11 +16182,11 @@ def test_network(new_server, checks):
 
     for flag, expected in (
             ("!ANSI", "red plain bright orange back fin\r\n"),
-            ("ANSI", "\x1b[31mred\x1b[0m plain \x1b[1m\x1b[92;1mbright\x1b[0m \x1b[91morange\x1b[0m \x1b[95;1mback\x1b[0m \x1b[4mfin\x1b[0m\r\n"),
-            ("COLOR256", "\x1b[38;5;88mred\x1b[0m plain \x1b[1m\x1b[38;5;46;1mbright\x1b[0m \x1b[38;5;208morange\x1b[0m "
-                           "\x1b[38;5;200;1mback\x1b[0m \x1b[4mfin\x1b[0m\r\n"),
-            ("COLOR24BIT", "\x1b[38;2;128;0;0mred\x1b[0m plain \x1b[1m\x1b[1;38;2;0;255;0mbright\x1b[0m \x1b[38;2;255;128;0morange\x1b[0m "
-                             "\x1b[1;38;2;255;0;215mback\x1b[0m \x1b[4mfin\x1b[0;39;49m\r\n")):
+            ("ANSI", "\x1b[31mred\x1b[0m plain \x1b[1m\x1b[92;1mbright\x1b[0m \x1b[91morange\x1b[0m \x1b[95mback\x1b[0m \x1b[4mfin\x1b[0m\r\n"),
+            ("COLOR256", "\x1b[38;5;1mred\x1b[0m plain \x1b[1m\x1b[38;5;10;1mbright\x1b[0m \x1b[38;5;208morange\x1b[0m "
+                           "\x1b[38;5;200mback\x1b[0m \x1b[4mfin\x1b[0m\r\n"),
+            ("COLOR24BIT", "\x1b[31mred\x1b[0m plain \x1b[1m\x1b[1;92mbright\x1b[0m \x1b[38;2;255;128;0morange\x1b[0m "
+                             "\x1b[38;2;255;0;215mback\x1b[0m \x1b[4mfin\x1b[0;39;49m\r\n")):
         wizard.run(f"@set me={flag}")
         found = wizard.run(text)
         checks.check(f"colors with {flag}", found.startswith(expected), repr(found))
@@ -17362,6 +17456,7 @@ TESTS = {
     "escapes": test_escapes,
     "colornumbers": test_color_numbers,
     "colors": test_colors,
+    "colorconversions": test_color_conversions,
     "coloredexits": test_colored_exits,
     "locktexts": test_lock_texts,
     "samenameexits": test_same_name_exits,
