@@ -31,6 +31,7 @@
 #include <sys/stat.h>
 #include <sys/resource.h>
 #include <signal.h>
+#include <termios.h>
 #include <limits.h>
 #ifdef __APPLE__
 #include <libproc.h>
@@ -811,14 +812,16 @@ void usage(char *prog, int which)
 #ifdef USE_GDBM
 		fprintf(stderr, "       %s --recover -i INPUT-DBM -o OUTPUT-DBM\n", prog);
 #endif
-		fprintf(stderr, "       %s --load-flatfile FLATFILE [CONFIG-FILE]\n\n", prog);
+		fprintf(stderr, "       %s --load-flatfile FLATFILE [CONFIG-FILE]\n", prog);
+		fprintf(stderr, "       %s --reset-password [CONFIG-FILE]\n\n", prog);
 		fprintf(stderr, "Server Mode: When call without --dbconvert, --recover or --load-flatfile option, %s accept the following options:\n\n", prog);
 		fprintf(stderr, "  CONFIG-FILE               configuration file\n");
 		fprintf(stderr, "  -d, --debug               debug mode, do not fork to background\n");
 		fprintf(stderr, "  -m, --mindb               delete the current databases and create a new one\n");
 		fprintf(stderr, "  --load-flatfile FLATFILE  load database from a flatfile and replace current database\n");
 		fprintf(stderr, "  --modules skip            do not load the flatfiles of the modules next to it\n");
-		fprintf(stderr, "  --modules force           load them even if they come from another dump\n\n");
+		fprintf(stderr, "  --modules force           load them even if they come from another dump\n");
+		fprintf(stderr, "  --reset-password          ask for a new password for God (#1), then exit. The game must be stopped\n\n");
 		fprintf(stderr, "DBConvert Mode: When call with the --dbconvert option, %s accept the following options:\n\n", prog);
 		usage_dbconvert();
 #ifdef USE_GDBM
@@ -853,6 +856,7 @@ typedef struct
 	char *load_flatfile; /*!< Flatfile to load in the database, or NULL */
 	bool skip_modules;	 /*!< Do not load the flatfiles of the modules */
 	bool force_modules;	 /*!< Load them even if they come from another dump */
+	int password_input;	 /*!< Where to read the new password of God, or -1 to run the game */
 } STARTUP_OPTIONS;
 
 /**
@@ -917,7 +921,7 @@ static char *find_program(const char *name)
  */
 static STARTUP_OPTIONS parse_command_line(int argc, char *argv[])
 {
-	STARTUP_OPTIONS options = {false, NULL, false, false};
+	STARTUP_OPTIONS options = {false, NULL, false, false, -1};
 	bool valid = true;
 	int c;
 	struct option long_options[] = {
@@ -927,6 +931,7 @@ static STARTUP_OPTIONS parse_command_line(int argc, char *argv[])
 		{"recover", no_argument, 0, 1002},
 		{"load-flatfile", required_argument, 0, 1003},
 		{"modules", required_argument, 0, 1004},
+		{"reset-password", no_argument, 0, 1005},
 		{"help", no_argument, 0, '?'},
 		{0, 0, 0, 0}};
 
@@ -962,6 +967,17 @@ static STARTUP_OPTIONS parse_command_line(int argc, char *argv[])
 			options.skip_modules = !strcmp(optarg, "skip");
 			options.force_modules = !strcmp(optarg, "force");
 			valid = valid && (options.skip_modules || options.force_modules);
+			break;
+
+		case 1005: /* reset-password */
+			/* A copy: tf_init() closes the standard input */
+			options.password_input = fcntl(STDIN_FILENO, F_DUPFD_CLOEXEC, STDERR_FILENO + 1);
+
+			if (options.password_input < 0)
+			{
+				fprintf(stderr, "Cannot read the standard input: %s\n", strerror(errno));
+				exit(EXIT_FAILURE);
+			}
 			break;
 
 		default:
@@ -1148,6 +1164,96 @@ static void check_not_running(const char *templog)
 	if (pid)
 	{
 		log_write(LOG_ALWAYS, "INI", "FATAL", "The MUSH already seems to be running at pid %ld.", (long)pid);
+		refuse_to_start(templog);
+	}
+}
+
+/**
+ * @brief Read a line. On a terminal, it is not shown.
+ *
+ * Ctrl-C ends the line instead of the program, so that the terminal always gets its settings back: the character
+ * that it leaves is refused in a password.
+ *
+ * @param input  Descriptor to read
+ * @param prompt Question for the terminal
+ * @param buff   Answer, without the end of the line
+ * @param size   Size of buff
+ * @return false at the end of the input, or if the line is too long
+ */
+static bool read_hidden_line(int input, const char *prompt, char *buff, size_t size)
+{
+	struct termios before;
+	bool terminal = (tcgetattr(input, &before) == 0);
+	size_t length = 0;
+	bool complete = false;
+	char c = '\0';
+
+	if (terminal)
+	{
+		struct termios hidden = before;
+
+		hidden.c_lflag &= ~(tcflag_t)(ECHO | ISIG);
+		hidden.c_lflag |= ICANON;
+		hidden.c_cc[VEOL] = '\003';
+		fprintf(stderr, "%s", prompt);
+		tcsetattr(input, TCSAFLUSH, &hidden);
+	}
+
+	while (!complete && length < size - 1 && read(input, &c, 1) == 1)
+	{
+		complete = (c == '\n' || c == '\003');
+
+		if (c != '\n')
+		{
+			buff[length++] = c;
+		}
+	}
+
+	buff[length] = '\0';
+
+	if (terminal)
+	{
+		tcsetattr(input, TCSAFLUSH, &before);
+		fprintf(stderr, "\n");
+	}
+
+	/* The last line of a file can have no end */
+	return complete || (length > 0 && length < size - 1);
+}
+
+/**
+ * @brief Ask for the new password of God. Does not return if there is none, or if it is not acceptable.
+ *
+ * It is never an argument of the command line, that the other accounts of the computer can read.
+ *
+ * @param input    Descriptor to read
+ * @param password Buffer for the password
+ * @param size     Size of the buffer
+ * @param templog  Log used until now
+ */
+static void ask_new_password(int input, char *password, size_t size, const char *templog)
+{
+	char again[SBUF_SIZE * 2];
+	const char *problem = NULL;
+
+	if (!read_hidden_line(input, "New password for God (#1): ", password, size))
+	{
+		problem = "There is no password, or it is too long.";
+	}
+	else if (!ok_password(password, NOTHING))
+	{
+		problem = mushconf.safer_passwords
+					  ? "This password is refused: it cannot have a space, and needs a capital letter, a lowercase letter, and a number or a symbol."
+					  : "This password is refused: it cannot be empty, nor have a space or a control character.";
+	}
+	else if (isatty(input) && (!read_hidden_line(input, "Again: ", again, sizeof(again)) || strcmp(password, again)))
+	{
+		problem = "The two passwords are different.";
+	}
+
+	if (problem)
+	{
+		log_write(LOG_ALWAYS, "INI", "FATAL", "%s Nothing is changed.", problem);
 		refuse_to_start(templog);
 	}
 }
@@ -1395,6 +1501,33 @@ static void open_database(bool mindb)
 	{
 		db_write(); /* Before the commit of dump_database(), so that it contains everything */
 		dump_database();
+	}
+}
+
+/**
+ * @brief Give a new password to God, for --reset-password
+ *
+ * @param password Password, already checked
+ */
+static void set_god_password(const char *password)
+{
+	char *hash = hash_password(password);
+
+	if (!hash)
+	{
+		log_write(LOG_ALWAYS, "INI", "FATAL", "Password encryption failed. The password of God (#%d) is not changed.", GOD);
+		exit(EXIT_FAILURE);
+	}
+
+	s_Pass(GOD, hash);
+	XFREE(hash);
+	log_write(LOG_ALWAYS, "WIZ", "PASS", "--reset-password changed the password of God (#%d)", GOD);
+
+	/* As @newpassword: who had the old password could have added a key */
+	if (count_ssh_keys(GOD))
+	{
+		atr_clr(GOD, A_SSHKEYS);
+		log_write(LOG_ALWAYS, "WIZ", "PASS", "The SSH keys of God (#%d) are removed", GOD);
 	}
 }
 
@@ -1650,9 +1783,30 @@ int main(int argc, char *argv[])
 	init_hash_tables();
 	set_process_files();
 	check_not_running(templog);
+
+	/* Before anything changes, so that it is still possible to give up */
+	char password[SBUF_SIZE * 2] = "";
+
+	if (options.password_input >= 0)
+	{
+		if (!options.mindb && !options.load_flatfile && !database_exists())
+		{
+			log_write(LOG_ALWAYS, "INI", "FATAL", "There is no database in %s. Is it the right configuration file?", mushconf.dbhome);
+			refuse_to_start(templog);
+		}
+
+		ask_new_password(options.password_input, password, sizeof(password), templog);
+	}
+
 	open_log(templog);
 	XFREE(templog);
-	reserve_port();
+
+	/* Nobody connects while the password changes */
+	if (options.password_input < 0)
+	{
+		reserve_port();
+	}
+
 	handlestartupflatfiles(HANDLE_FLAT_KILL);
 	handlestartupflatfiles(HANDLE_FLAT_CRASH);
 	init_text_files();
@@ -1681,6 +1835,15 @@ int main(int argc, char *argv[])
 	}
 
 	open_database(options.mindb);
+
+	if (options.password_input >= 0)
+	{
+		set_god_password(password);
+		stop_server();
+		printf("The password of God (#%d) is changed. You can start the game.\n", GOD);
+		exit(EXIT_SUCCESS);
+	}
+
 	reset_hash_stats();
 
 	/*
