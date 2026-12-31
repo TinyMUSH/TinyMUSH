@@ -230,6 +230,8 @@ void handle_filter(char *buff, char **bufc, dbref player, dbref caller, dbref ca
         str = atextbuf;
         eval_expression_string(result, &bp, player, caller, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &str, objs, 2);
 
+        remove_color_codes(result);
+
         if ((!flag && (*result == '1')) || (flag && xlate(result)))
         {
             if (*bufc != bb_p)

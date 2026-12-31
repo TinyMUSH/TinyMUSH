@@ -708,7 +708,15 @@ bool xlate(char *arg)
 {
 	char *temp2;
 
-	remove_color_codes(arg);
+	/* The caller can still need the text: its colors must stay */
+	if (strchr(arg, C_ANSI_ESC))
+	{
+		char *plain = ansi_strip_ansi(arg);
+		const bool answer = xlate(plain);
+
+		XFREE(plain);
+		return answer;
+	}
 
 	if (arg[0] == '#')
 	{
