@@ -45,6 +45,15 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1625
+
+- **The command of the installation also updates a game**: when this account already has one from the installer, the first choice is to update it. The other changes are corrections of the installer and of the command `tinymush`, that `./tinymush update` installs.
+- It no longer stops for ever when it is started in the background of a terminal.
+- After an update where the installer did not change, it lost the number of the installed version.
+- Two accounts can each start a game with the computer from a directory with the same name: the second one replaced the service of the first.
+- Installed as root without a terminal, it remembers that the game starts with the computer.
+- `./tinymush boot off` tells what an administrator must type, when the account of the game is not one.
+
 ### v4.0.0.1621
 
 - **An installer in one command**: `curl -fsSL https://raw.githubusercontent.com/TinyMUSH/TinyMUSH/master/install.sh | sh`. It makes a new game, with or without MudCore, or imports one from TinyMUSH 2, 3 and 4, TinyMUX, PennMUSH or RhostMUSH, without a change to the old game.
