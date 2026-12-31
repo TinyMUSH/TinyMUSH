@@ -1,6 +1,6 @@
 # Plan of the Work
 
-Updated on December 31, 2026, after v4.0.0.1600.
+Updated on December 31, 2026, after v4.0.0.1603.
 
 What remains to do, and how we work. [DESIGN.md](DESIGN.md) tells how each part was made and why, and [CHANGELOG.md](../../CHANGELOG.md) what each version changed.
 
@@ -13,7 +13,7 @@ Ideas noted on the way. Nothing starts without a decision.
 - The look of the site of the web client: logo, colors, welcome text.
 - A tool that imports the old messages of a board in softcode, such as the one of Myrddin, into the module `bbs`. For a game that comes to TinyMUSH 4 with its board.
 - The web client tried in more browsers.
-- The other ideas of RhostMUSH: `pgrep()`, `keepflags()`, `remflags()`, `safebuff()`, `singletime()`, `parenstr()`; the import of its games.
+- The import of the games of RhostMUSH, if somebody needs it.
 - `@if`, `isint()` and `@hook/ignore` of PennMUSH, and the messages of its `follow` (`@ofollow`, `@afollow`...).
 
 ## Only when there is a need
@@ -83,5 +83,6 @@ The first rules are for the work on the files of `src/netmush`: each file has on
 | 31 | Files of addresses, limit of new characters | [Logins](DESIGN.md#logins) |
 | 32 | Time zones, pronouns chosen by the game | [Small functions](DESIGN.md#small-functions) |
 | 33 | Flag `COST`: what a command costs | [Small functions](DESIGN.md#small-functions) |
+| 34 | Five small functions of RhostMUSH | [Small functions](DESIGN.md#small-functions) |
 
 The complete text of each step, with the order of the work, is in the history of this page: `git show v4.0.0.1511:.github/prompts/plan-netmushRefactor.prompt.md`. The table of the old and new names of the files is in the one of v4.0.0.1460.

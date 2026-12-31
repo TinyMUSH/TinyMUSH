@@ -586,6 +586,8 @@ So do these ones. `textsearch()` only exists in PennMUSH:
 - **`chr()` and `decode64()` give only what a player can type**, and colors for `decode64()`. Otherwise a softcode could send commands to the terminals of the others.
 - **`encode64()` refuses a text whose answer is too long.** A part of the answer would be the code of another text.
 - **`strdistance()` takes 1000 characters at most**: its time grows with the square of the length.
+- **`pgrep()` reads a value as `get()` does**, through the parents, then checks again that the player can read it: the name can come from one parent and the value from another.
+- **`safebuff()` guesses**: a text that fills the buffer was probably cut. The server keeps no trace of it.
 - **`sortkey()` evaluates its attribute once for each element**, and keeps the order of the equal ones.
 
 ### Time zones and pronouns
@@ -644,4 +646,4 @@ So do these ones. `textsearch()` only exists in PennMUSH:
 
 - From TinyMUX: the compiler of softcode (JIT), Lua in the server, SQLite as the storage of the game, and clients for each system: too much to maintain for what they give here. Neither are the reality levels, `@email`, `@icmd`, `@dbclean`, and `@protect`: our aliases, 10 for each player, already reserve names.
 - From PennMUSH: `@respond`, `@sitelock` and `@config`, which we have in another form; `checkpass()` and `pcreate()`, for security; `buy`, `@suggest`, `accent()`, `ns...()`, `@recycle`.
-- From RhostMUSH: `strmath()`, with 11 arguments: `iter()` and `vadd()` do it. The labels in the trace (`%_<name>`, `@label`): they change the meaning of `%_` in the code of the games, and `TRACE` and `COST` do most of it.
+- From RhostMUSH: `strmath()`, with 11 arguments: `iter()` and `vadd()` do it. The labels in the trace (`%_<name>`, `@label`): they change the meaning of `%_` in the code of the games, and `TRACE` and `COST` do most of it. `parenstr()`: `parenmatch()` does it here.

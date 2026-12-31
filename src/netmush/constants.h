@@ -1161,6 +1161,7 @@
 #define LOGIC_OPER 0x0f /*!< mask to select boolean operation bits */
 #define LOGIC_AND 0 /*!< All */
 #define LOGIC_OR 1 /*!< One at least */
+#define FLAGS_REMOVE 1 /*!< remflags: the objects without the flags */
 #define LOGIC_XOR 2 /*!< An odd number */
 #define LOGIC_BOOL 0x10 /*!< interpret operands as boolean, not int */
 #define LOGIC_LIST 0x40 /*!< operands come in a list, not separately */
@@ -1244,6 +1245,7 @@
 #define GREP_EXACT 0 /*!< A text */
 #define GREP_WILD 0x10 /*!< A pattern */
 #define GREP_REGEXP 0x20 /*!< A regular expression */
+#define GREP_PARENT 0x40 /*!< pgrep: with the attributes of the parents */
 /**
  * from handle_trig (sin, cos, tan, asin, acos, atan, sind, cosd, tand, asind, acosd, atand):
  *
@@ -1294,6 +1296,7 @@
 #define CONTENTS_THINGS 0x02  /*!< lthings, nthings: only the things */
 #define CONTENTS_COUNT 0x04   /*!< nplayers, nthings, ncon: only return how many */
 #define DURATION_NAMES 0x01   /*!< writetime: with the names of the units */
+#define DURATION_SINGLE 0x02  /*!< singletime: only the largest unit */
 #define FOLLOW_FOLLOWERS 0x01 /*!< followers(), and not following() */
 #define URL_PERCENT 0x01    /*!< urlencode, urldecode: a space is %20, and + is itself */
 #define TIMECALC_DATE 0x01  /*!< timecalc: a date as time(), and not seconds */

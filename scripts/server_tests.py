@@ -2400,6 +2400,85 @@ def test_command_cost(new_server, checks):
     checks.check("no flag, no cost", "attributes read" not in joe.run("think"))
 
 
+def test_rhost_functions(new_server, checks):
+    """pgrep(), keepflags(), remflags(), safebuff() and singletime()."""
+    server = new_server("rhostfunctions", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard, joe = players(server, "Joe")
+
+    def gives(client, text, expected):
+        found = re.search(r"<(.*)>\s*<done", client.run(f"think <{text}>"), re.S).group(1)
+        checks.check(text[:70], found == expected, found[:300])
+
+    for seconds, expected in ((0, "0s"), (45, "45s"), (60, "1m"), (12345, "3h"), (123456, "1d"), (1209600, "2w"), (5259486, "2M"), (99999999, "3y"), (-5, "0s")):
+        gives(wizard, f"[singletime({seconds})]", expected)
+
+    gives(wizard, "[exptime(123456)]", "1d 10h 17m 36s")
+
+    for name in ("Child", "Parent", "Grand"):
+        joe.run(f"@create {name}")
+
+    joe.run("@parent Child=Parent")
+    joe.run("@parent Parent=Grand")
+    joe.run("&va Child=a test")
+    joe.run("&vb Parent=another test")
+    joe.run("&va Parent=hidden by the child")
+    joe.run("&vc Grand=Test and test")
+    joe.run("&vd Grand=nothing")
+    gives(joe, "[grep(Child,v*,test)]", "Va")
+    gives(joe, "[sort(pgrep(Child,v*,test))]", "Va Vb Vc")
+    gives(joe, "[pgrep(Child,*,hidden)]", "")
+    gives(joe, "[sort(pgrep(Child,v*,test,|),a,|)]", "Va|Vb|Vc")
+    gives(joe, "[pgrep(#1,*,a)]", "#-1 PERMISSION DENIED")
+    # A hidden attribute of a parent, when the player can read the same one of the grandparent
+    wizard.run("@create Closed")
+    wizard.run("@set Closed=parent_ok")
+    wizard.run("&secret Closed=the word is xyzzy")
+    wizard.run("@set Closed/secret=hidden")
+    wizard.run("&open Closed=xyzzy too")
+    wizard.run("@set Closed/open=visual")
+    joe.run("&secret Grand=no word")
+    joe.run("@set Grand/secret=visual")
+    grand = re.search(r"#\d+", joe.run("think [num(Grand)]")).group(0)
+    wizard.run(f"@parent Closed={grand}")
+    checks.check("the grandparent is there", grand in wizard.run("think [parent(Closed)]"))
+    wizard.run("drop Closed")
+    wizard.run("@set Closed=!link_ok")
+    joe.run("@parent Child=Closed")
+    checks.check("the parent is there", "Closed" in joe.run("think [name(parent(Child))]"))
+    gives(joe, "[pgrep(Child,*,xyzzy)]", "OPEN")
+
+    wizard.run("@create Lamp")
+    wizard.run("@set Lamp=dark")
+    wizard.run("@set Lamp=safe")
+    lamp, me = "[num(Lamp)]", "#1"
+    gives(wizard, f"[eq(words(keepflags(#0 {me} {lamp},D)),1)][strmatch(keepflags(#0 {me} {lamp},D),{lamp})]", "11")
+    gives(wizard, f"[strmatch(keepflags(#0 {lamp} {me},&Ds),{lamp})]", "1")
+    gives(wizard, f"[keepflags(#0 {me} {lamp},Dt)]", "")
+    gives(wizard, f"[keepflags(#0 {me} {lamp},|WP)]", "#1")
+    gives(wizard, f"[remflags(#0 {me} {lamp},|WD)]", "#0")
+    gives(wizard, f"[remflags(#0 {me},!R)]", "#0")
+    gives(wizard, f"[remflags(#0|{me}|{lamp},D,|,%b-%b)]", "#0 - #1")
+    gives(wizard, "[remflags(nonsense #99999 #0,W)]/[keepflags(nonsense #99999,!W)]", "#0/")
+    gives(wizard, "[keepflags(,W)]/[keepflags(#1,)]", "/#1")
+    checks.check("nothing said about what is not an object", "don't see" not in wizard.run("think [remflags(nonsense,W)]"))
+    # A flag that Joe cannot see
+    wizard.run("@admin public_flags=no")
+    gives(joe, "[keepflags(#1,W)]/[remflags(#1,W)]", "/#1")
+    wizard.run("@admin public_flags=yes")
+
+    gives(wizard, "[safebuff(aaa aa aaaa,,8)]", "aaa aa")
+    gives(wizard, "[safebuff(aaa aa aaaa,,6)]", "aaa aa")
+    gives(wizard, "[safebuff(aaa aa aaaa,,5)]", "aaa")
+    gives(wizard, "[safebuff(aaa aa aaaa,,2)]", "")
+    gives(wizard, "[safebuff(aaa aa aaaa,,11)]/[safebuff(aaa aa)]", "aaa aa aaaa/aaa aa")
+    gives(wizard, "[safebuff(aaa--aa--aaaa,--,9)]", "aaa--aa")
+    gives(wizard, "[safebuff(a,,-1)]", "#-1 ARGUMENT MUST BE POSITIVE INTEGER")
+    gives(wizard, "[strlen(lnum(5000))]/[last(lnum(5000))]/[last(safebuff(lnum(5000)))]", "16383/349/3497")
+    gives(wizard, "[strlen(safebuff(repeat(x,20000)))]", "0")
+
+
 def test_cron_edges(new_server, checks):
     """@cron with huge numbers and wrong days, @crondel with or without an attribute."""
     server = new_server("cronedges")
@@ -19889,6 +19968,7 @@ TESTS = {
     "timezones": test_time_zones,
     "addedpronouns": test_added_pronouns,
     "commandcost": test_command_cost,
+    "rhostfunctions": test_rhost_functions,
     "cronedges": test_cron_edges,
     "lockpaths": test_lock_paths,
     "possessives": test_possessives,

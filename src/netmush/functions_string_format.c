@@ -183,6 +183,61 @@ void fun_center(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 }
 
 /**
+ * @brief safebuff(\<list>[, \<delim>[, \<length>]]): a list without its last element, if the server cut it
+ *
+ * A text that fills the whole buffer was probably too long. With a length, nothing is cut if the list is not longer.
+ */
+void fun_safebuff(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	Delim isep;
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 3, buff, bufc) || !delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, &isep, DELIM_STRING))
+	{
+		return;
+	}
+
+	size_t longest = LBUF_SIZE - 2;
+
+	if (nfargs == 3)
+	{
+		const long wanted = is_integer(fargs[2]) ? strtol(fargs[2], NULL, 10) : -1;
+
+		if (wanted < 0)
+		{
+			XSAFELBSTR("#-1 ARGUMENT MUST BE POSITIVE INTEGER", buff, bufc);
+			return;
+		}
+
+		longest = ((size_t)wanted < longest) ? (size_t)wanted : longest;
+	}
+
+	if (strlen(fargs[0]) <= longest)
+	{
+		XSAFELBSTR(fargs[0], buff, bufc);
+		return;
+	}
+
+	/* Colors would be open at the end */
+	char *text = ansi_strip_ansi(fargs[0]);
+
+	if (strlen(text) > longest || nfargs < 3)
+	{
+		char *end = NULL;
+
+		/* The last separator with all the elements before it in the limit */
+		for (char *found = strstr(text, isep.str); found && (size_t)(found - text) <= longest; found = strstr(found + isep.len, isep.str))
+		{
+			end = found;
+		}
+
+		*(end ? end : text) = '\0';
+	}
+
+	XSAFELBSTR(text, buff, bufc);
+	XFREE(text);
+}
+
+/**
  * @brief Returns first n characters in a string
  *
  * @param buff Output buffer

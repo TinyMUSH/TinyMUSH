@@ -835,6 +835,7 @@ void perform_grep(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 
     grep_type = Func_Mask(REG_TYPE);
     caseless = Func_Mask(REG_CASELESS);
+    const bool parents = Func_Mask(GREP_PARENT) != 0;
     it = match_thing(player, fargs[0]);
 
     if (!Good_obj(it))
@@ -903,11 +904,18 @@ void perform_grep(char *buff, char **bufc, dbref player, dbref caller, dbref cau
     XSAFESPRINTF(patbuf, &patc, "#%d/%s", it, fargs[1]);
     olist_push();
 
-    if (parse_attrib_wild(player, patbuf, &thing, 0, 0, 1, 1))
+    if (parse_attrib_wild(player, patbuf, &thing, parents, 0, 1, 1))
     {
         for (ca = olist_first(); (ca != NOTHING) && !Too_Much_CPU(); ca = olist_next())
         {
-            attrib = atr_get(thing, ca, &aowner, &aflags, &alen);
+            attrib = parents ? atr_pget(thing, ca, &aowner, &aflags, &alen) : atr_get(thing, ca, &aowner, &aflags, &alen);
+
+            /* The value can be that of another parent than the one that the player can read */
+            if (parents && !See_attr(player, thing, atr_num(ca), aowner, aflags))
+            {
+                XFREE(attrib);
+                continue;
+            }
 
             if (folded)
             {

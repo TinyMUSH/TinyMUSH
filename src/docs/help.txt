@@ -6660,7 +6660,7 @@ See also: @link, @open.
 	get()		get_eval()	grep()		grepi()
 	hasattr()	hasattrp()	lattr()		lattrp()
 	reglattr()	lcmds()		crc32obj()	reglattrp()
-	nattr()
+	nattr()		pgrep()
 	obj()		objcall()	objeval()	poss()		
 	regrep()	regrepi()	subj()		u()		
 	udefault()	ulocal()	uprivate()	v()
@@ -6730,7 +6730,8 @@ See also: @link, @open.
  
   List alteration:
        insert()		ldelete()	ledit()		lreplace()
-       remove()		replace()
+       remove()		replace()	keepflags()	remflags()
+       safebuff()
  
   Matching:
 	match()		matchall()	member()	unmatchall()
@@ -6824,7 +6825,7 @@ See also: @link, @open.
   Time:
 	convsecs()	convtime()	etimefmt()	secs()
 	timestring()	stringsecs()	timecalc()	secscalc()
-	exptime()	writetime()
+	exptime()	writetime()	singletime()
 	time()		timefmt()	moon()
  
   MUSH state data:
@@ -7909,7 +7910,7 @@ performed and the walk down the list stops.
   so the function returns 0. There can be an arbitrary number of flags.
   Do not put spaces between flag letters.
  
-  See also:  hasflag(), hasflags(), orflags()
+  See also:  hasflag(), hasflags(), orflags(), keepflags()
 
 & ORFLAGS()
   Function: orflags(<object>,<list of flags>)
@@ -7926,7 +7927,26 @@ performed and the walk down the list stops.
   so it is simply ignored. There can be an arbitrary number of flags. Do
   not put spaces between flag letters.
  
-  See also:  hasflag(), hasflags(), andflags()
+  See also:  hasflag(), hasflags(), andflags(), keepflags()
+ 
+& KEEPFLAGS()
+& REMFLAGS()
+  Functions: keepflags(<list>, <flags>[, <delim>[, <output delim>]])
+             remflags(<list>, <flags>[, <delim>[, <output delim>]])
+ 
+  keepflags() gives the objects of a list that have all these flags, and
+  remflags() those that do not. <flags> has letters, as andflags(): !D is "not
+  dark". After a |, one of the flags is enough, as with orflags().
+ 
+  What is not an object is in none of the two answers.
+ 
+  Examples:
+    > think keepflags(lcon(here), Pc)      (players who are connected)
+    #12 #40
+    > think remflags(lcon(here), |PD)      (neither players nor dark)
+    #83 #91
+ 
+  See also: andflags(), orflags(), filter(), lsearch().
 
 & STRDELETE()
 & delete()
@@ -14345,18 +14365,22 @@ performed and the walk down the list stops.
  
 & EXPTIME()
 & WRITETIME()
+& SINGLETIME()
   Functions: exptime(<seconds>)
              writetime(<seconds>)
+             singletime(<seconds>)
  
   Return a duration in years, months, weeks, days, hours, minutes and seconds:
   exptime() with their first letter (a month is an M), and writetime() with
-  their names.
+  their names. singletime() only gives the largest one, without rounding.
  
   Examples:
     > think exptime(123456)
     1d 10h 17m 36s
     > think writetime(123456)
     1 day 10 hours 17 minutes 36 seconds
+    > think singletime(123456)
+    1d
  
   See also: etimefmt(), timefmt(), timestring().
  
@@ -15077,8 +15101,10 @@ performed and the walk down the list stops.
  
 & GREP()
 & GREPI()
+& PGREP()
   Function: grep(<object>, <attrs>, <string>[, <odelim>])
   Function: grepi(<object>, <attrs>, <string>[, <odelim>])
+  Function: pgrep(<object>, <attrs>, <string>[, <odelim>])
  
   This function returns a list of attributes on <object>, where the
   contents of the attribute contain <string>. <attrs> is a wildcard
@@ -15088,6 +15114,7 @@ performed and the walk down the list stops.
   any 'special' characters in <string> need to be escaped out.
  
   grep() does a case-sensitive search. grepi() is not case-sensitive.
+  pgrep() is as grep(), with the attributes that <object> has from its parents.
  
 & REGREP()
 & REGREPI()
@@ -15289,6 +15316,24 @@ performed and the walk down the list stops.
     You say, "My name"
  
   See also: delete(), edit(), mid().
+ 
+& SAFEBUFF()
+  Function: safebuff(<list>[, <delim>[, <length>]])
+ 
+  The server cuts a text that is too long, often in the middle of a word: a
+  list of objects can end with #12 in place of #1234. safebuff() removes this
+  last element if the list fills the whole space, and changes nothing if not.
+ 
+  With <length>, in bytes, it only keeps the first elements that fit in it. The
+  colors are lost when something is removed.
+ 
+  Examples:
+    > think last(lnum(5000))/[last(safebuff(lnum(5000)))]
+    349/3497
+    > think safebuff(one two three, , 9)
+    one two
+ 
+  See also: strtrunc(), left(), strlen().
  
 & STRTRUNC()
   Function: strtrunc(<string>, <number>)
