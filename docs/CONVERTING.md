@@ -4,6 +4,7 @@ This page is for games that run TinyMUX, PennMUSH, RhostMUSH or TinyMUSH 2.2. Fo
 
 - [TinyMUX 2, PennMUSH and RhostMUSH](#tinymux-2-pennmush-and-rhostmush)
 - [Leaving TinyMUSH 4](#leaving-tinymush-4)
+- [Reference of the Two Programs](#reference-of-the-two-programs)
 - [TinyMUX 1.x and TinyMUSH 2.2](#tinymux-1x-and-tinymush-22)
 - [Differences with TinyMUX 1.x](#differences-with-tinymux-1x)
 - [Differences with TinyMUSH 2.2](#differences-with-tinymush-22)
@@ -115,6 +116,65 @@ What to know:
 - **Sizes**: a text has at most 8191 bytes with PennMUSH: the longer ones are cut, and listed. RhostMUSH has 4000 bytes, or more if it was built with larger buffers (16384 with `make default`): the program tells which size you need.
 - PennMUSH only has the characters of Latin-1. RhostMUSH writes the others as `%<u00e9>`, and its names are in ASCII.
 - The bulletin board, the history of the channels, and what the other modules keep, such as the space engine, are not converted.
+
+## Reference of the Two Programs
+
+Both are in the directory `scripts` of the game. They need Python 3.8 or newer, without other modules, and `export_flatfile.py` needs `import_flatfile.py` beside it. `--help` gives the options, the files and examples.
+
+### import_flatfile.py
+
+```
+python3 scripts/import_flatfile.py [--channels FILE] [--mail FILE] [--tinymux1] old new
+```
+
+| Argument | Meaning |
+|---|---|
+| `old` | Database of the old game. The program finds which server wrote it, and can read it compressed with `gzip` |
+| `new` | Flatfile to write |
+| `--channels FILE` | Also convert the channels: `comsys.db` of TinyMUX, or `chatdb.gz` of PennMUSH |
+| `--mail FILE` | Also convert the mail: `mail.db` of TinyMUX, or `maildb.gz` of PennMUSH |
+| `--tinymux1` | The game is from TinyMUX 1.x: also rename [the functions that changed](#tinymux-1x-and-tinymush-22) |
+
+The channels are written in `netmush_mod_comsys.FLAT` and the mail in `netmush_mod_mail.FLAT`, in the directory of `new`. Keep these names: `--load-flatfile` looks for them there. Use an empty directory for each conversion.
+
+| Old game | Formats |
+|---|---|
+| TinyMUX 2 | Versions 1 to 5 of its database, 1 to 5 of its channels, 5 and 6 of its mail |
+| TinyMUX 1.x | Its database, with `--tinymux1`, the versions 1 to 3 of its channels, and all those of its mail |
+| PennMUSH | Since 1.7.7 |
+| RhostMUSH | Versions 3 and 4 |
+| TinyMUSH 2 | The files that start with `+V` |
+
+### export_flatfile.py
+
+```
+python3 scripts/export_flatfile.py [--channels FILE] [--mail FILE] [--c-is-color] {tinymux,pennmush,rhostmush} old new
+```
+
+| Argument | Meaning |
+|---|---|
+| `tinymux`, `pennmush`, `rhostmush` | Server that will load the result |
+| `old` | Flatfile of the game, such as `backups/netmush.db.FLAT` |
+| `new` | Database to write |
+| `--channels FILE` | Also convert the channels: `netmush_mod_comsys.FLAT`. Not for RhostMUSH |
+| `--mail FILE` | Also convert the mail: `netmush_mod_mail.FLAT`. Not for RhostMUSH |
+| `--c-is-color` | In this game, `%c` is a color, and not the last command: its configuration has `c_is_command no` |
+
+| Server | Channels | Mail |
+|---|---|---|
+| TinyMUX | `comsys.db` | `mail.db` |
+| PennMUSH | `chatdb` | `maildb` |
+
+These files are also in the directory of `new`. `new.passwords`, after the name of `new`, has the new passwords of the players whose old one cannot be checked by the other server.
+
+### What They Print
+
+- `Converted:` the number of rooms, things, exits and players. Compare them with those of the old game.
+- `Written:` the files.
+- `To check:` what has no equivalent, or was changed, with the first eight objects of each case, then their number. **Keep this list**: it is not written in a file. To do it yourself, add `| tee report.txt` to the command.
+- `Cannot import:` or `Cannot export:` why nothing was written: an old file that is damaged or not known, or a new one that already exists.
+
+The exit status is 0 if the game was converted, 1 if it cannot be, and 2 if the command is wrong. Only the account that runs the program can read the new files, because they have the passwords: use the account of the game.
 
 ## TinyMUX 1.x and TinyMUSH 2.2
 

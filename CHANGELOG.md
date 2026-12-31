@@ -45,6 +45,10 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1615
+
+- `import_flatfile.py --help` and `export_flatfile.py --help` tell which files to give for each server, the names of those that they write, how to load the result, and what to check, with examples. [CONVERTING.md](docs/CONVERTING.md#reference-of-the-two-programs) has their reference.
+
 ### v4.0.0.1613
 
 - **The server only reads the flatfiles of TinyMUSH 3 and 4.** It refuses the others, leaves the current database untouched, and tells how to [convert them](docs/CONVERTING.md) with `scripts/import_flatfile.py`, which does it better: with the softcode, the channels and the mail. Until now, the server read those of TinyMUX 1.x and TinyMUSH 2 itself. It also took the older files of TinyMUX 2 for them, and lost all the flags of the oldest files of TinyMUSH 2.

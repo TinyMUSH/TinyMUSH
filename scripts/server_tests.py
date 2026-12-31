@@ -30,6 +30,7 @@ Tests:
     moduleflatfiles  flatfiles of the mail and the channels
     flatformat   the format of the flatfiles: names, checksum, changes by hand
     import       games of TinyMUX, PennMUSH and RhostMUSH, converted by import_flatfile.py
+    flatfiletools  the help of import_flatfile.py and export_flatfile.py
     importold    games of TinyMUX 1 and TinyMUSH 2.2, converted by import_flatfile.py
     formats      text with printf() conversions, on channels and elsewhere
     startup      options, wrong settings, files and logs when the server starts
@@ -14496,6 +14497,30 @@ def test_import_old(new_server, checks):
     client.close()
 
 
+def test_flatfile_tools(new_server, checks):
+    """The help of import_flatfile.py and export_flatfile.py: complete, in 80 columns, and with the same options as docs/CONVERTING.md."""
+    server = new_server("tools", start=False)
+    source = Path(__file__).resolve().parent.parent
+    document = read_file(source / "docs" / "CONVERTING.md")
+
+    for name in ("import_flatfile.py", "export_flatfile.py"):
+        def run(*args):
+            return subprocess.run([sys.executable, os.path.join(server.dir, "scripts", name), *args], cwd=server.dir, capture_output=True, text=True, encoding="utf-8",
+                                  timeout=TIMEOUT, env={**os.environ, "COLUMNS": "80"})
+
+        done = run("--help")
+        checks.check(f"{name}: help", done.returncode == 0 and not done.stderr, done.stderr)
+        checks.check(f"{name}: 80 columns", max(map(len, done.stdout.split("\n"))) <= 80, max(done.stdout.split("\n"), key=len))
+        checks.check(f"{name}: files, examples and what to check", all(text in done.stdout for text in ("the files that it writes", "examples", f"python3 scripts/{name}", "before you open the game")), done.stdout)
+        start = document.index(f"### {name}\n")
+        section = document[start:document.index("\n### ", start + 1)]
+        options = set(re.findall(r"--[a-z][a-z0-9-]+", done.stdout[:done.stdout.index("the files")])) - {"--help"}
+        checks.check(f"{name}: the same options in the document", options and options == {o for o in re.findall(r"--[a-z][a-z0-9-]+", section) if o != "--load-flatfile"}, f"{options} {section}")
+        checks.check(f"{name}: a wrong command", run().returncode == 2)
+        done = run(*(["tinymux"] if name[0] == "e" else []), "missing.flat", "new.flat")
+        checks.check(f"{name}: no file", done.returncode == 1 and done.stderr.startswith("Cannot ") and not os.path.exists(os.path.join(server.dir, "new.flat")), done.stderr)
+
+
 def test_export(new_server, checks):
     """A game converted to TinyMUX, PennMUSH and RhostMUSH by scripts/export_flatfile.py, then back by import_flatfile.py: what comes back, the passwords, and what each file must say."""
     def script(name, *args):
@@ -20442,6 +20467,7 @@ TESTS = {
     "flatformat": test_flat_format,
     "import": test_import,
     "importold": test_import_old,
+    "flatfiletools": test_flatfile_tools,
     "export": test_export,
     "formats": test_formats,
     "startup": test_startup,
