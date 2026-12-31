@@ -156,6 +156,7 @@ extern uint64_t random_number(void);
 extern uint64_t random_range(uint64_t low, uint64_t high);
 
 /* core_digest.c */
+extern void digest_base64(const unsigned char *digest, size_t size, char *text);
 extern size_t digest_text(const char *name, const char *text, unsigned char *result);
 extern size_t digest_hmac(const char *name, const char *text, const char *key, unsigned char *result);
 extern uint32_t digest_crc32(uint32_t crc, const char *text);

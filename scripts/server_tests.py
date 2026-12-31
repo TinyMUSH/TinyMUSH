@@ -29,6 +29,7 @@ Tests:
     mailfunctions, channelfunctions  functions of the mail and the channels
     moduleflatfiles  flatfiles of the mail and the channels
     flatformat   the format of the flatfiles: names, checksum, changes by hand
+    import       games of TinyMUX and PennMUSH, converted by import_flatfile.py
     formats      text with printf() conversions, on channels and elsewhere
     startup      options, wrong settings, files and logs when the server starts
     fulldisk     a write error of GDBM, and what the server advises after it
@@ -146,6 +147,7 @@ import ctypes
 import errno
 import fcntl
 import glob
+import gzip
 import hashlib
 import hmac
 import json
@@ -13470,6 +13472,178 @@ def test_flatfile(new_server, checks):
         server.stop()
 
 
+def imported_mux(place):
+    """A small game as TinyMUX 2.14 writes it: the database, the channels and the mail"""
+    def secret(password):
+        return "$SHA1$c2FsdHNhbHQ=$" + base64.b64encode(hashlib.sha1(b"c2FsdHNhbHQ=" + password.encode()).digest()).decode()
+
+    def thing(number, name, fields, flags, attributes=(), powers=(0, 0)):
+        """The fields are those before the owner, and the last two are the owner and the parent"""
+        lines = [f"!{number}", f'"{name}"', *map(str, fields), "10", *map(str, flags), *map(str, powers)]
+
+        for attribute, value in attributes:
+            lines += [f">{attribute}", '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"']
+
+        return "\n".join(lines + ["<", ""])
+
+    text = "+X996101\n+S9\n+N264\n-R5\n" + "".join(f'+A{n}\n"{name}"\n' for n, name in (
+        (256, "0:NOTE"), (257, "0:WARNINGS"), (258, "0:PROPDIR"), (259, "0:RING"), (260, "0:HUES"), (261, "0:SECRET"), (262, "0:COST_OF_A_VERY_LONG_NAME_THAT_IS_CUT"), (263, "0:CODE")))
+    # number, name, (location, zone, contents, exits, link, next, owner, parent), (flags), attributes
+    text += thing(0, "Limbo", (-1, -1, 1, 7, -1, -1, 1, -1), (0, 0x2000, 0), ((6, "A room"), (243, "<[name(me)]>")))
+    text += thing(1, "Wizard", (0, -1, -1, -1, 0, 2, 1, -1), (0x8013, 0x2000, 0x1000), ((5, secret(GOD_PASSWORD)), (49, "20"), (38, "15")))
+    text += thing(2, "Elsa", (0, -1, -1, -1, 0, 3, 2, -1), (3, 0x100000, 0x1000), ((5, secret("elsa-Pass1")), (58, "Els"), (199, "\uf601Elsa\uf500"), (30, "Thu Dec 31 10:50:16.49 2026"), (144, "10.1.2.3")), (0x40014000, 1))
+    text += thing(3, "Bell", (0, 6, -1, -1, 0, 4, 2, 5), (0x100001, 0x400000, 0x450000), (
+        (42, "(#1)|(#2)"), (6, "%crRed%cn and %%cr"), (256, "plain \u00e9t\u00e9"), (257, "mine"), (258, "hers"), (259, "$ring *:@pemit %#=ding %0"),
+        (260, "\uf501\uf601red\uf500 \uf6d0\U000f0f88\U000f1f00orange\uf500"), (261, "\x011:4:secret"), (262, "long"), (263, 'say "a\\\\b"'), (218, "Thu Dec 31 10:50:16.9968 2026")))
+    text += thing(4, "Mute", (0, -1, -1, -1, 0, -1, 2, -1), (1, 0x2000, 0), ((259, "$mute:@pemit %#=never"),))
+    text += thing(5, "Parent", (0, -1, -1, -1, 0, -1, 1, -1), (0x21, 0x2010, 0), ((256, "of the parent"), (263, "inherited")))
+    text += thing(6, "Zone", (0, -1, -1, -1, 0, -1, 1, -1), (1, 0x2000, 0), ((59, "#2"), (42, "#2"), (6, "The channel")))
+    text += thing(7, "Out;o", (0, -1, -1, 0, -1, -1, 1, -1), (2, 0, 0))
+    text += "***END OF DUMP***\n"
+    channels = ("+V5\n*** Begin CHANNELS ***\n1\n2 1\npu Public\n*** Begin COMSYS ***\n2\nPublic\n[Public]\n1911 0 0 0 1 0 7 6\n1\n2 1 1 0\nt:Miss\n"
+                "Hidden\n[Hidden]\n64 0 0 0 1 0 0 6\n0\n")
+    mail = '+V6\n1\n2\n1\n0\n"2"\n"Thu Dec 31 10:50:32 2026"\n"Subject"\n0\n*** END OF DUMP ***\n0\n"Hello Elsa"\n+++ END OF DUMP +++\n*** Begin MALIAS ***\n1\n2 1\nN:friends\nD:My friends\n1\n'
+    return write_files(place, {"game.flat": text, "comsys.db": channels, "mail.db": mail})
+
+
+def imported_penn(place):
+    """The same with PennMUSH 1.8.8, compressed as it does"""
+    def secret(password):
+        return "2:sha512:Ab" + hashlib.sha512(b"Ab" + password.encode()).hexdigest() + ":1798732216"
+
+    def quoted(text):
+        return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+    def thing(number, name, kind, places, owner, flags="", powers="", attributes=(), locks=(), zone=-1, parent=-1):
+        """The places are the location, the contents, the exits and the next object"""
+        text = f"!{number}\nname {quoted(name)}\n" + "".join(f"{field} #{value}\n" for field, value in zip(("location", "contents", "exits", "next"), places))
+        text += f"parent #{parent}\nlockcount {len(locks)}\n"
+        text += "".join(f' type "{lock}"\n  creator #1\n  flags "no_inherit"\n  derefs 0\n  key {quoted(key)}\n' for lock, key in locks)
+        text += f'owner #{owner}\nzone #{zone}\npennies 10\ntype {kind}\nflags "{flags}"\npowers "{powers}"\nwarnings ""\ncreated 1798732216\nmodified 1798732217\nattrcount {len(attributes)}\n'
+        return text + "".join(f' name "{a}"\n  owner #{owner}\n  flags "{f}"\n  derefs 1\n  value {quoted(v)}\n' for a, f, v in attributes)
+
+    std = "no_command prefixmatch"
+    text = '+V-4199422\ndbversion 6\nsavedtime "Thu Dec 31 15:50:37 2026"\n+FLAGS LIST\nflagcount 1\n name "DARK"\n  letter "D"\n  type "ROOM"\n  perms ""\n  negate_perms ""\nflagaliascount 0\n'
+    text += f'+ATTRIBUTES LIST\nattrcount 1\n name "DESCRIBE"\n  flags "{std} visual public nearby"\n  creator #0\n  data ""\nattraliascount 0\n~9\n'
+    text += thing(0, "Limbo", 1, (-1, 1, 7, -1), 1, "NO_COMMAND", attributes=(("DESCRIBE", std + " visual public nearby", "A room"),))
+    text += thing(1, "Wizard", 8, (0, -1, 0, 2), 1, "WIZARD NO_COMMAND", attributes=(("XYXXY", "no_command wizard locked internal", secret(GOD_PASSWORD)), ("RQUOTA", "mortal_dark locked", "15")))
+    text += thing(2, "Elsa", 8, (0, -1, 0, 3), 2, "MONITOR COLOR NO_COMMAND", "Builder Tport_Anything Player_Create", (("XYXXY", "wizard", secret("elsa-Pass1")), ("ALIAS", std, "Els")))
+    text += thing(3, "Bell", 2, (0, -1, 0, 4), 2, "VISUAL TRUST", "", (
+        ("DESCRIBE", std + " visual public nearby", "Red"), ("NOTE", "", "plain \u00e9t\u00e9"), ("PROPDIR", "", "hers"), ("RING", "", "$ring *:@pemit %#=ding %0"),
+        ("HUES", "", "\x02chr\x03red\x02c/\x03 \x02c#ff8800\x03orange\x02c/\x03"), ("SECRET", "wizard", "secret"), ("TREE`LEAF", "no_inherit", "leaf"), ("CODE", "", 'say "a\\\\b"'), ("LINES", "", "one\ntwo")),
+        (("Basic", "=#1|#2"), ("Use", "FLAG^WIZARD|TYPE^PLAYER&!POWER^GUEST"), ("Enter", "NOTE:pl*"), ("Drop", "@#3/Use"), ("Leave", "CHANNEL^Public"), ("Page", "#TRUE"), ("Teleport", "#FALSE"), ("user:Foo", "#1")), 6, 5)
+    text += thing(4, "Mute", 2, (0, -1, 0, -1), 2, "NO_COMMAND", attributes=(("RING", "", "$mute:@pemit %#=never"),))
+    text += thing(5, "Parent", 2, (0, -1, 0, -1), 1, "LINK_OK NO_COMMAND", attributes=(("NOTE", "", "of the parent"), ("MORE", "", "inherited")))
+    text += thing(6, "Zone", 2, (0, -1, 0, -1), 1, "NO_COMMAND", locks=(("Zone", "#2"),))
+    text += thing(7, "Out", 4, (0, -1, 0, -1), 1, attributes=(("ALIAS", std, "o"),))
+    text += thing(8, "Garbage", 16, (-1, -1, -1, -1), -1) + "***END OF DUMP***\n"
+    lock = "".join(f'  lock "{name}"\n  key "{key}"\n' for name, key in (("join", "*UNLOCKED*"), ("speak", "=#1"), ("modify", "=#1"), ("see", "*UNLOCKED*"), ("hide", "*UNLOCKED*")))
+    channels = f'+V1\nsavedtime "x"\nchannels 1\n name "Public"\n  description "Talk"\n  flags 3\n  creator #1\n  cost 1000\n  buffer 0\n  mogrifier #-1\n{lock}  users 1\n   dbref #2\n    flags 0\n    title "Miss"\n***END OF DUMP***\n'
+    mail = '+15\n0\n"*** End of MALIAS ***"\n1\n2\n1\n1798732216\n"Thu Dec 31 10:50:32 2026"\n"Subject"\n"Hello Elsa"\n0\n***END OF DUMP***\n'
+    return write_files(place, {"game.flat": gzip.compress(text.encode("latin-1")), "comsys.db": gzip.compress(channels.encode()), "mail.db": gzip.compress(mail.encode())})
+
+
+def write_files(place, files):
+    """Write texts or bytes to a new directory, and return their paths"""
+    os.makedirs(place)
+
+    for name, content in files.items():
+        with open(os.path.join(place, name), "wb") as f:
+            f.write(content if isinstance(content, bytes) else content.encode())
+
+    return [os.path.join(place, name) for name in files]
+
+
+def test_import(new_server, checks):
+    """Games of TinyMUX and PennMUSH: scripts/import_flatfile.py, the server that loads the result, and the old passwords."""
+    def convert(server, source, *args):
+        return subprocess.run([sys.executable, os.path.join(server.dir, "scripts", "import_flatfile.py"), source, *args], capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT)
+
+    # The older formats of TinyMUX: bytes of Latin-1 in the version 2, and one character for each part of a color in 3 and 4
+    server = new_server("older", start=False)
+    text = Path(imported_mux(os.path.join(server.dir, "old"))[0]).read_text(encoding="utf-8")
+
+    for version, found, expected in ((2, "plain \u00e9t\u00e9", '"plain \u00e9t\u00e9"'), (4, "\uf6d0\U000f00ff\U000f0188\U000f0200", r"\e[38;2;255;136;0m")):
+        old, new = os.path.join(server.dir, f"v{version}.flat"), os.path.join(server.dir, f"new{version}.flat")
+        changed = text.replace("+X996101", f"+X{996096 + version}").replace("plain \u00e9t\u00e9", found)
+
+        with open(old, "wb") as f:
+            f.write(re.sub("[\uf500-\uf7ff\U000f0000-\U000f3fff]", "", changed).encode("latin-1") if version == 2 else changed.encode())
+
+        done = convert(server, old, new)
+        checks.check(f"mux: version {version}", done.returncode == 0 and expected in Path(new).read_text(encoding="utf-8"), done.stdout + done.stderr)
+
+    # A damaged file: a message, and nothing is written
+    for size in (len(text) // 3, len(text) - 40):
+        with open(old, "w", encoding="utf-8") as f:
+            f.write(text[:size])
+
+        done = convert(server, old, os.path.join(server.dir, "damaged.flat"))
+        checks.check(f"mux: cut after {size}", done.returncode == 1 and done.stderr.startswith("Cannot import: ") and not os.path.exists(os.path.join(server.dir, "damaged.flat")), done.stderr)
+
+    for kind, build in (("mux", imported_mux), ("penn", imported_penn)):
+        server = new_server(kind, start=False)
+        game, channels, mail = build(os.path.join(server.dir, "old"))
+        plain = game
+
+        if kind == "penn":
+            plain = os.path.join(server.dir, "old", "plain.flat")
+
+            with gzip.open(game) as f, open(plain, "wb") as out:
+                out.write(f.read())
+
+        checks.check(f"{kind}: the server refuses the old file", server.refuses_to_start(["--load-flatfile", plain]))
+        done = convert(server, game, os.path.join(server.dir, "new.flat"), "--channels", channels, "--mail", mail)
+        checks.check(f"{kind}: converted", done.returncode == 0, done.stdout + done.stderr)
+        checks.check(f"{kind}: what must be corrected is told", "PROPDIR -> IMPORTED_PROPDIR" in done.stdout, done.stdout)
+        checks.check(f"{kind}: nothing is overwritten", convert(server, game, os.path.join(server.dir, "new.flat")).returncode != 0)
+        server.start(["--load-flatfile", os.path.join(server.dir, "new.flat")])
+        client = god(server)
+
+        def get(text):
+            return re.search(r"(?s)<<(.*?)>>", client.run(f"think <<{text}>>")).group(1)
+
+        expected = {
+            "objects": ("[type(#0)] [type(#2)] [type(#3)] [type(#7)] [name(#7)] [loc(#3)] [home(#3)] [owner(#3)] [parent(#3)] [zone(#3)] [money(#2)]", "ROOM PLAYER THING EXIT Out #0 #0 #2 #5 #6 10"),
+            "flags": ("[hasflag(#1,wizard)][hasflag(#3,visual)][hasflag(#3,commands)][hasflag(#4,commands)][hasflag(#3,control_ok)][hasflag(#2,agent)][orflags(#0,W)]", "1110100"),
+            "watcher": ("[hasflag(#1,watcher)][hasflag(#2,watcher)]", "10" if kind == "mux" else "01"),
+            "powers": ("[haspower(*Elsa,builder)][haspower(*Elsa,tel_anything)][haspower(*Elsa,control_all)]", "110"),
+            "texts": ("[get(#3/CODE)] [get(#3/IMPORTED_PROPDIR)] [strlen(get(#3/HUES))]", 'say "a\\\\b" hers 10'),
+            "attribute flags": ("[hasflag(#3/SECRET,wizard)][hasflag(#3/NOTE,wizard)][hasflag(#3/NOTE,visual)]", "100"),
+            "colors": ("[escape(translate(get(#3/HUES),p))]", "\\%xr\\%xhred\\%xn \\%x<#ff8800>orange\\%xn"),
+            "quota": ("[get(#1/quota)]/[get(#1/rquota)]", "20 20 20 20 20/15 15 15 15 15" if kind == "mux" else "19 19 19 19 19/15 15 15 15 15"),
+            "locks": ("[elock(#3,#1)][elock(#3,#2)][elock(#3,#4)][elock(#6/controllock,#2)][elock(#6/controllock,#4)]", "11010"),
+            "alias": ("[pmatch(Els)] [locate(me,o,e)]", "#2 #7"),
+            "dates": ("[left(rest(objid(#3),:),5)]", "17987"),
+        }
+
+        if kind == "mux":
+            expected["own names"] = ("[get(#3/WARNINGS)] [get(#3/COST_OF_A_VERY_LONG_NAME_THAT_I)] [get(#0/nameformat)] [get(#2/lastip)] [get(#2/last)] [strlen(get(#3/NOTE))]", "mine long <[name(me)]> 10.1.2.3 Thu Dec 31 10:50:16 2026 9")
+            expected["%c is a color"] = ("[get(#3/desc)]", "%xrRed%xn and %%cr")
+        else:
+            expected["other locks"] = ("[elock(#3/uselock,#1)][elock(#3/uselock,#2)][elock(#3/enterlock,#3)][elock(#3/droplock,#1)][elock(#3/leavelock,#4)][elock(#3/pagelock,#4)][elock(#3/tportlock,#4)][elock(#3/uselock,#4)]", "11110100")
+            expected["tree"] = ("[get(#3/TREE`LEAF)][hasflag(#3/TREE`LEAF,no_inherit)] [get(#3/MORE)] [get(#3/LOCK_USER_FOO)] [strlen(get(#3/NOTE))]", "leaf1 inherited #1 9")
+            expected["lines"] = ("[strlen(get(#3/LINES))]", "7")
+
+        for name, (question, answer) in expected.items():
+            found = get(question)
+            checks.check(f"{kind}: {name}", found == answer, found)
+
+        elsa = Client(server, ("Elsa", "wrong-Pass1"))
+        elsa.send("connect Elsa elsa-Pass1")
+        answer = elsa.run("think I am [name(me)]")
+        checks.check(f"{kind}: old password", "I am Elsa" in answer, answer)
+        checks.check(f"{kind}: $ command", "ding dong" in elsa.run("ring dong") or b"ding dong" in elsa.read_until(b"ding dong"))
+        checks.check(f"{kind}: NO_COMMAND", "Huh?" in elsa.run("mute"))
+        checks.check(f"{kind}: mail", "Hello Elsa" in elsa.run("@mail 1") and "Subject" in elsa.run("@mail"))
+        checks.check(f"{kind}: channel", "Public" in elsa.run("comlist"), elsa.run("comlist"))
+        elsa.close()
+        elsa = Client(server, ("Elsa", "elsa-Pass1"))
+        checks.check(f"{kind}: the same password after its new hash", "I am Elsa" in elsa.run("think I am [name(me)]"))
+        elsa.close()
+        checks.check(f"{kind}: new hash", stored_password(dump_flatfile(server, client), 2).startswith("$2b$"))
+
+
 def test_flat_format(new_server, checks):
     """The flatfile of TinyMUSH 4: its fields, the way back to the format of TinyMUSH 3, and files changed by hand."""
     def prepare(name):
@@ -19237,6 +19411,7 @@ TESTS = {
     "flatfile": test_flatfile,
     "moduleflatfiles": test_module_flatfiles,
     "flatformat": test_flat_format,
+    "import": test_import,
     "formats": test_formats,
     "startup": test_startup,
     "commontexts": test_common_texts,

@@ -227,6 +227,7 @@ void record_login(dbref player, int isgood, char *ldate, char *lhost, char *luse
 #define BCRYPT_PREFIX "$2b$10$"
 #define SHA512_PREFIX "$6$rounds=5000$"
 #define SHA512_OLD_SALT SHA512_PREFIX "saltsaltsaltsalt$"
+#define MUX_SHA1_PREFIX "$SHA1$" /*!< Passwords of TinyMUX, in a game that was imported */
 
 /**
  * @brief Hash a password with crypt(), using the given setting.
@@ -392,11 +393,85 @@ char *hash_password(const char *password)
 }
 
 /**
+ * @brief Is it a hash that crypt() does not know, from a game of TinyMUX ("$SHA1$") or PennMUSH ("2:sha512:") that was imported?
+ */
+static bool is_imported_hash(const char *stored)
+{
+    if (!strncmp(stored, MUX_SHA1_PREFIX, strlen(MUX_SHA1_PREFIX)))
+    {
+        return true;
+    }
+
+    return (stored[0] == '1' || stored[0] == '2') && stored[1] == ':' && isalnum((unsigned char)stored[2]) && strchr(stored + 2, ':');
+}
+
+/**
+ * @brief Test a password with the hash of an imported game. When it is right, the caller replaces this hash by one of ours
+ *
+ * TinyMUX: $SHA1$salt$digest in base64, where the salt that was used is the text itself.
+ * PennMUSH: version:algorithm:digest in hexadecimal:time, and with the version 2, two characters of salt before the digest.
+ *
+ * @param stored   Hash, for which is_imported_hash() is true
+ * @param password Password that was typed
+ * @return bool True if it is right
+ */
+static bool test_imported_hash(const char *stored, const char *password)
+{
+    const bool mux = (*stored == '$');
+    const char *name = mux ? stored + strlen(MUX_SHA1_PREFIX) : stored + 2;
+    const char *middle = strchr(name, mux ? '$' : ':');
+    const char *expected = middle ? middle + 1 : NULL;
+    const char *salt = mux ? name : expected;
+    size_t salt_length = !middle ? 0 : mux ? (size_t)(middle - name) : (*stored == '2') ? 2 : 0;
+    char algorithm[SBUF_SIZE] = "sha1", result[2 * MAX_DIGEST + 1] = "", *text = NULL;
+    unsigned char digest[MAX_DIGEST];
+    size_t size = 0;
+    bool good = false;
+
+    if (!expected || strlen(expected) < salt_length || (!mux && (size_t)(middle - name) >= sizeof(algorithm)))
+    {
+        return false;
+    }
+
+    if (!mux)
+    {
+        XSNPRINTF(algorithm, sizeof(algorithm), "%.*s", (int)(middle - name), name);
+        expected += salt_length;
+    }
+
+    text = XASPRINTF("text", "%.*s%s", (int)salt_length, salt, password);
+    size = digest_text(algorithm, text, digest);
+    erase_secret(text, strlen(text));
+    XFREE(text);
+
+    if (mux)
+    {
+        digest_base64(digest, size, result);
+    }
+    else
+    {
+        for (size_t i = 0; i < size; i++)
+        {
+            snprintf(result + 2 * i, 3, "%02x", digest[i]);
+        }
+    }
+
+    /* The hash of PennMUSH is followed by its date */
+    good = size && !strncmp(expected, result, strlen(result)) && expected[strlen(result)] == (mux ? '\0' : ':');
+    return good;
+}
+
+/**
  * @brief Tell if a stored password looks like the output of crypt().
  */
 bool is_password_hash(const char *stored)
 {
     size_t len = strlen(stored);
+
+    if (is_imported_hash(stored))
+    {
+        return false;
+    }
 
     if (*stored == '$')
     {
@@ -458,6 +533,10 @@ static int test_pass(dbref player, const char *password)
     {
         /* Failed crypt() stored by an older version: nothing matches it */
         result = 0;
+    }
+    else if (is_imported_hash(target))
+    {
+        result = test_imported_hash(target, password) ? 2 : 0;
     }
     else if (is_password_hash(target))
     {
