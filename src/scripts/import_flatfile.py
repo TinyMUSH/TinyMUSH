@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Convert the flatfile of a TinyMUX, PennMUSH or RhostMUSH game into a flatfile of TinyMUSH 4.
+"""Convert the flatfile of a TinyMUX, PennMUSH, RhostMUSH or TinyMUSH 2 game into a flatfile of TinyMUSH 4.
 
     python3 scripts/import_flatfile.py old.flat new.flat [--channels FILE] [--mail FILE]
 
 The original files are only read. The result can then be loaded with ./netmush --load-flatfile new.flat. What
 has no equivalent is listed at the end: see docs/CONVERTING.md. Any Python since 3.8 is enough, without other modules.
 
-TinyMUX: the versions 1 to 5 of its format, written by TinyMUX 2.x. PennMUSH: the format with labels, since 1.7.7.
-RhostMUSH: the format of its versions 3 and 4. The formats were studied with the sources of TinyMUX by Stephen Dennis
+TinyMUX: the versions 1 to 5 of its format, written by TinyMUX 2.x, and the files of TinyMUX 1.x, with the option --tinymux1. PennMUSH: the format with labels, since 1.7.7.
+RhostMUSH: the format of its versions 3 and 4. TinyMUSH 2: the format that starts with +V. The formats were studied with the sources of TinyMUX by Stephen Dennis
 (Brazilofmux) and the TinyMUX team, of PennMUSH by its developers, and of RhostMUSH by its team. No code comes from them.
 """
 
@@ -186,6 +186,19 @@ RHOST_ATTR_FLAGS = """
 """.split()
 RHOST_LOST_ATTR_FLAGS = "0x1000000=USELOCK 0x8000000=ATRLOCK 0x10000000=LOGGED".split()
 
+# TinyMUSH 2 has the first word of flags of TinyMUX, but this one. See upgrade_flags() in db_upgrade.c
+OLD_WORD1 = [word for word in WORD1 if not word.endswith("=ROYALTY")] + ["0x20000000=CONTROL_OK"]
+OLD_WORD2 = """
+0x1=KEY 0x2=ABODE 0x8=UNFINDABLE 0x10=PARENT_OK 0x20=LIGHT 0x100=ZONE 0x200=STOP 0x400=COMMANDS 0x800=BOUNCE 0x1000=UNINSPECTED 0x8000=NOBLEED
+0x10000=HTML 0x40000=ANSI 0x80000=NOBLEED 0x8000000=BLIND 0x10000000=SUSPECT 0x80000000=SLAVE
+""".split()
+OLD_SILENT = 0x4 | 0x40 | 0x80 | 0x20000 | 0x20000000 | 0x40000000
+OLD_MOVED = {208: "Newobjs", 209: "Conformat", 210: "Exitformat"}
+OLD_DROPPED = {25, 43, 205, 206, 207, 211, 253, 255}
+# Functions that have another name here: the new ones of this name do something else
+OLD_FUNCTIONS = {"V": {"hasattr": "hasattrp", "iter": "parse", "list": "loop"}, "X": {"ifelse": "nonzero", "pmatch": "pfind", "iter": "parse", "list": "loop"}}
+
+MAIL_DAYS = 14          # mail_expiration of the server, if the game does not change it
 MAX_TEXT = 16384 - 1    # LBUF_SIZE of the server, in bytes
 MAX_ATTR_NAME = 31      # VNAME_SIZE
 FIRST_USER_ATTR = 256
@@ -602,6 +615,8 @@ class Game:
         self.definitions = {}           # NAME: (number, name, flags)
         self.renamed = {}
         self.record_players = 0
+        self.typed_quotas = False       # One quota for each type of object, as here
+        self.control_flag = False       # The original game had CONTROL_OK
         self.reserved = {name.upper() for name in OUR_ATTRIBUTES} | {k for k, v in pairs(PENN_ATTRIBUTES).items() if k != v and v[0] != "*"}
 
     def name_attribute(self, name):
@@ -691,7 +706,7 @@ class Game:
         self.quotas()
 
     def zones(self):
-        zoned = [o for o in self.objects.values() if o.zone >= 0 and o.kind != "player"]
+        zoned = [] if self.control_flag else [o for o in self.objects.values() if o.zone >= 0 and o.kind != "player"]
 
         for obj in zoned:
             obj.flag("CONTROL_OK")
@@ -702,7 +717,7 @@ class Game:
     def quotas(self):
         for obj in self.objects.values():
             for name in ("QUOTA", "RQUOTA"):
-                if name in obj.attributes and obj.kind == "player":
+                if name in obj.attributes and obj.kind == "player" and not self.typed_quotas:
                     old = obj.attributes[name]
                     value = re.match(r"-?\d+", old[3])
                     obj.attributes[name] = (old[0], None, old[2], " ".join([value.group(0) if value else "0"] * 5))
@@ -800,6 +815,17 @@ class Reader:
         self.line()
         return b"".join(parts)
 
+    def raw_string(self):
+        """A text of the oldest formats: it ends at the first newline without a return before it"""
+        found = re.compile(rb"(?<!\r)\n").search(self.data, self.i)
+
+        if not found:
+            self.fail("the file is not complete")
+
+        data = self.data[self.i:found.start()]
+        self.i = found.end()
+        return data
+
 
 # ---------------------------------------------------------------- TinyMUX
 
@@ -823,10 +849,6 @@ class MuxReader:
 
         if not 1 <= self.version <= 5:
             raise ImportFailure(f"version {self.version} of the format of TinyMUX is not known")
-
-        # The fields of the objects that a file can leave out: zone, link, parent, the words of flags and the powers, and the quotes
-        if flags & 0xF2300 != 0xF2300:
-            raise ImportFailure("this file does not have all the fields of a game of TinyMUX 2. For TinyMUX 1, see docs/CONVERTING.md")
 
         self.lock_in_header, self.money_in_header = not flags & 0x1000, not flags & 0x8000
 
@@ -1002,18 +1024,6 @@ class RhostReader(MuxReader):
     def text(self, data):
         return to_text(data)
 
-    def raw_string(self):
-        """A text, as bytes"""
-        reader = self.reader
-        found = re.compile(rb"(?<!\r)\n").search(reader.data, reader.i)
-
-        if not found:
-            reader.fail("the file is not complete")
-
-        data = reader.data[reader.i:found.start()]
-        reader.i = found.end()
-        return data
-
     def read(self):
         reader = self.reader
         header = int(reader.line()[2:])
@@ -1030,7 +1040,7 @@ class RhostReader(MuxReader):
                 line = reader.line()
 
                 if line[:2] == b"+A":
-                    flags, name = to_text(self.raw_string()).split(":", 1)
+                    flags, name = to_text(reader.raw_string()).split(":", 1)
                     self.names[int(line[2:])] = self.game.name_attribute(name)
                     self.game.define(self.names[int(line[2:])], int(line[2:]), self.attr_flags(int(flags), name))
             elif c == b"!":
@@ -1060,24 +1070,7 @@ class RhostReader(MuxReader):
             return None
 
         if reader.peek() != b"(":
-            found = re.compile(rb"(\d+)(?:([:/])([^\n]*)\n)?|(\w[^\n:/]*)([:/])([^\n]*)\n").match(reader.data, reader.i)
-
-            if not found:
-                reader.fail("a lock was expected")
-
-            reader.i = found.end()
-            number, sign, value = found.group(1), found.group(2) or found.group(5), found.group(3) if found.group(1) else found.group(6)
-
-            if not sign:
-                return ("is", int(number))
-
-            name = self.attribute_name(int(number)) if number else to_text(found.group(4))
-
-            if not name:
-                reader.fail("a lock has an attribute without a name")
-
-            # In parentheses, the last one can be on the same line
-            return ("attr" if sign == b":" else "eval", name, to_text(value))
+            return self.condition()
 
         reader.i += 1
         sign = {b"!": "not", b"=": "same", b"+": "carry", b"$": "owner", b"@": "lock"}.get(reader.peek())
@@ -1111,6 +1104,28 @@ class RhostReader(MuxReader):
         reader.i += 1
         return tree
 
+    def condition(self):
+        """An object, or a condition on an attribute"""
+        reader = self.reader
+        found = re.compile(rb"(\d+)(?:([:/])([^\n]*)\n)?|(\w[^\n:/]*)([:/])([^\n]*)\n").match(reader.data, reader.i)
+
+        if not found:
+            reader.fail("a lock was expected")
+
+        reader.i = found.end()
+        number, sign, value = found.group(1), found.group(2) or found.group(5), found.group(3) if found.group(1) else found.group(6)
+
+        if not sign:
+            return ("is", int(number))
+
+        name = self.attribute_name(int(number)) if number else to_text(found.group(4))
+
+        if not name:
+            reader.fail("a lock has an attribute without a name")
+
+        # In parentheses, the last one can be on the same line
+        return ("attr" if sign == b":" else "eval", name, to_text(value))
+
     def skip_newline(self):
         if self.reader.peek() == b"\n":
             self.reader.i += 1
@@ -1121,7 +1136,7 @@ class RhostReader(MuxReader):
     def read_object(self):
         reader = self.reader
         number = int(reader.line()[1:])
-        name = unicodedata.normalize("NFC", self.text(self.raw_string())) if self.has_name else ""
+        name = unicodedata.normalize("NFC", self.text(reader.raw_string())) if self.has_name else ""
         location = reader.number()
         zone = reader.number() if self.has_zone else -1
         contents, exits, link, following = (reader.number() for _ in range(4))
@@ -1171,7 +1186,7 @@ class RhostReader(MuxReader):
 
         while reader.peek() == b">":
             attribute = int(reader.line()[1:])
-            data = self.raw_string()
+            data = reader.raw_string()
 
             if kind:
                 self.attribute(obj, attribute, data)
@@ -1274,6 +1289,222 @@ class RhostReader(MuxReader):
         for number, lock in self.zone_masters.items():
             if lock and number in self.game.objects and "CONTROLLOCK" not in self.game.objects[number].attributes:
                 self.game.put(self.game.objects[number], "ControlLock", lock)
+
+
+# ---------------------------------------------------------------- TinyMUSH 2 and TinyMUX 1
+
+class OldReader(RhostReader):
+    """The files that the server also reads, in db_flatfile_v3.c and db_upgrade.c: the result is the same, but here the softcode is converted"""
+
+    def __init__(self, reader, game):
+        super().__init__(reader, game)
+        self.same = pairs(MUX_SAME, True)
+        self.other = pairs(MUX_OTHER, True)
+
+    def read(self):
+        reader = self.reader
+        line = reader.line()
+        self.letter, header = to_text(line[1:2]), int(line[2:])
+        self.version = mux_colors.version = header & 0xFF
+
+        if self.letter == "X" and self.version > 2:
+            raise ImportFailure("this file is from TinyMUX 2: do not use --tinymux1")
+
+        if header & 0x400:
+            raise ImportFailure("this file does not have the attributes of the objects. Write a complete one with the old server")
+
+        mux = self.letter == "X"
+        self.has_name, self.has_zone, self.has_link, self.has_lock = not header & 0x800, header & 0x100, header & 0x200, not header & 0x1000
+        self.has_parent, self.has_money = header & 0x2000, not header & 0x8000
+        self.flag_words = 1 + bool(header & 0x10000) + bool(mux and header & 0x40000)
+        self.has_powers, self.has_quotes, self.has_visual = mux and header & 0x20000, mux and header & 0x80000, header & 0x400000
+        self.dates = 2 * bool(header & 0x200000) + bool(header & 0x800000)
+        self.game.typed_quotas, self.game.control_flag = bool(header & 0x100000), not mux
+
+        if not mux:
+            self.same = {**{k: v for k, v in self.same.items() if k <= 212}, **OLD_MOVED}
+
+        while True:
+            c = reader.peek()
+
+            if c in (b"+", b"-"):
+                self.header_line()
+            elif c == b"!":
+                self.read_object()
+            elif c == b"*":
+                break
+            else:
+                reader.fail()
+
+        self.finish()
+
+    def string(self):
+        return self.reader.string() if self.has_quotes else self.reader.raw_string()
+
+    def header_line(self):
+        line = self.reader.line()
+
+        if line[:2] == b"-R":
+            self.game.record_players = int(line[2:])
+        elif line[:2] == b"+A":
+            flags, name = re.fullmatch(r"(?s)(?:(\d+):)?(.*)", to_text(self.string())).groups()
+            number, flags = int(line[2:]), int(flags) if flags else None
+
+            # Before, everybody could see an attribute that did not have this flag
+            if flags is not None and not self.has_visual:
+                flags = flags & ~0x1 if flags & 0x1 else flags | 0x800
+
+            self.names[number] = self.game.name_attribute(name)
+            self.game.define(self.names[number], number, self.attr_flags(flags or 0, name))
+
+    def attr_flags(self, value, name):
+        return MuxReader.attr_flags(self, value & ~0x100000, name)
+
+    def condition(self):
+        reader = self.reader
+
+        # A lock that nobody uses anymore
+        if reader.peek() == b"-":
+            reader.line()
+            reader.i -= 1
+            return None
+
+        found = re.compile(rb'(\d+)(?![\w:/])|(?:"([^"\n]+)"|(\w[^\n:/]*))([:/])(?:"([^"\n]*)"|([^\n()&|]*))').match(reader.data, reader.i)
+
+        if not found:
+            reader.fail("a lock was expected")
+
+        reader.i = found.end()
+
+        if found.group(1):
+            return ("is", int(found.group(1)))
+
+        name = to_text(found.group(2) or found.group(3))
+        name = self.attribute_name(int(name)) if name.isdigit() else self.game.renamed.get(name.upper(), name)
+
+        if not name:
+            reader.fail("a lock has an attribute without a name")
+
+        return ("attr" if found.group(4) == b":" else "eval", name, to_text(found.group(5) or found.group(6) or b""))
+
+    def read_object(self):
+        reader = self.reader
+        number = int(reader.line()[1:])
+        name = unicodedata.normalize("NFC", self.text(self.string())) if self.has_name else ""
+        obj = Object(number, None, name)
+        obj.location = reader.number()
+        obj.zone = reader.number() if self.has_zone else -1
+        obj.contents, obj.exits = reader.number(), reader.number()
+        obj.link = reader.number() if self.has_link else -1
+        obj.next = reader.number()
+        lock = None
+
+        if self.has_lock:
+            lock = self.lock()
+
+            if reader.line():
+                reader.fail("a lock is not complete")
+
+            self.skip_newline()
+
+        obj.owner = reader.number()
+        obj.parent = reader.number() if self.has_parent else -1
+        obj.money = reader.number() if self.has_money else 0
+        flags = [reader.number() & 0xFFFFFFFF for _ in range(self.flag_words)] + [0] * (3 - self.flag_words)
+        powers = [reader.number() & 0xFFFFFFFF for _ in range(2)] if self.has_powers else [0, 0]
+        dates = [reader.number() for _ in range(self.dates)]
+        obj.kind = TYPES.get(flags[0] & 7)
+
+        if self.dates > 1:
+            obj.modified = dates[1]
+
+        if self.dates in (1, 3):
+            obj.created = dates[-1]
+
+        if obj.kind:
+            self.game.objects[number] = obj
+            MuxReader.set_flags(self, obj, flags, powers) if self.letter == "X" else self.set_flags(obj, flags, powers)
+
+            if lock:
+                self.game.put(obj, "DefaultLock", lock_text(lock))
+
+        while reader.peek() in (b">", b"\n"):
+            line = reader.line()
+
+            if line:
+                data = self.string()
+
+                if obj.kind:
+                    self.attribute(obj, int(line[1:]), data)
+
+        if reader.line() != b"<":
+            reader.i -= 1
+            reader.fail()
+
+    def set_flags(self, obj, flags, powers):
+        for index, names in enumerate((OLD_WORD1, OLD_WORD2)):
+            known = pairs(names, True)
+
+            for bit in known:
+                if flags[index] & bit:
+                    obj.flag(known[bit])
+
+            left = flags[index] & ~sum(known) & ~(OLD_SILENT if index else 0x400007)
+
+            for bit in (1 << i for i in range(32)):
+                if left & bit:
+                    self.report.add(f"Flags without equivalent, removed: word {index + 1}, {bit:#x}", str(obj))
+
+        # The flag was BUILDER
+        obj.powers = ["builder"] if flags[1] & 0x20000000 else []
+
+    def attribute(self, obj, number, data):
+        if number == 43 and not self.has_name:
+            obj.name = unicodedata.normalize("NFC", self.text(data))
+        elif number == 25 and not self.has_money:
+            obj.money = int(data) if re.fullmatch(rb"-?\d+", data) else 0
+        elif self.letter == "X":
+            MuxReader.attribute(self, obj, number, data)
+        elif number not in OLD_DROPPED and number > 0:
+            if number < FIRST_USER_ATTR and number not in self.same and number not in self.names:
+                self.names[number] = self.game.name_attribute(f"TINYMUSH2_ATTRIBUTE_{number}")
+                self.report.add("Attributes of the old server that do nothing here. They are kept as attributes of the players", f"{obj}/{self.names[number]}")
+
+            self.old_attribute(obj, number, data)
+
+    def old_attribute(self, obj, number, data):
+        owner, flags, name = None, 0, self.same.get(number) or self.names.get(number)
+        found = re.match(rb"\x01(-?\d+):(\d+):", data)
+
+        if not name:
+            self.report.add("Attributes without a name, removed", f"{obj}/{number}")
+            return
+
+        if found:
+            owner, flags, data = int(found.group(1)), int(found.group(2)), data[found.end():]
+
+        text = self.text(data)
+        self.game.put(obj, name, text if name[0] == "*" else self.softcode(text), self.attr_flags(flags, f"{obj}/{name}"), owner)
+
+    def softcode(self, text):
+        """The functions that changed their name. '(s)' is the end of a word, not the argument of a function"""
+        def rename(found):
+            new = names[found.group(1).lower()]
+            self.report.add("Functions renamed in the softcode, because those that have their name now do something else", f"{found.group(1).lower()}() -> {new}()")
+            return new + "("
+
+        names = OLD_FUNCTIONS[self.letter]
+        text = MuxReader.softcode(text) if self.letter == "X" else text
+        return re.sub(rf"(?i)(?<![\w.$&+/@#'~-])({'|'.join(names)})\((?!e?s\))", rename, text)
+
+    def finish(self):
+        if self.letter == "X":
+            MuxReader.finish(self)
+
+        for obj in self.game.objects.values():
+            for name, quota in (("Quota", "1"), ("Rquota", "0")):
+                if obj.kind == "player" and not self.game.typed_quotas and name.upper() not in obj.attributes:
+                    self.game.put(obj, name, quota)
 
 
 # ---------------------------------------------------------------- PennMUSH
@@ -1713,6 +1944,8 @@ class Channels:
 # ---------------------------------------------------------------- Mail
 
 class Mail:
+    SAFE = 0x10                         # A message that does not expire
+
     def __init__(self, reader, game):
         self.reader, self.game, self.report = reader, game, game.report
         self.messages, self.texts, self.lists = [], {}, []
@@ -1727,24 +1960,43 @@ class Mail:
     def read_mux(self):
         reader = self.reader
         line = reader.line()
+        found = re.fullmatch(rb"\+(?:V([1-6])|1)", line)
 
-        if not re.fullmatch(rb"\+V[56]", line):
-            reader.fail("only the versions 5 and 6 of the mail of TinyMUX are known")
+        if not found:
+            reader.fail("this version of the mail of TinyMUX is not known")
 
-        reader.number()
+        # Until the version 3, each message has its text. +1 is an older format, that came from PennMUSH
+        version = int(found.group(1) or 0)
+        string = reader.string if version >= 5 else reader.raw_string
+
+        if version >= 4 or not version:
+            reader.number()
 
         while reader.peek() != b"*":
-            to, sender, number = (reader.number() for _ in range(3))
-            recipients, date, subject = (self.text(reader.string()) for _ in range(3))
-            self.messages.append((to, sender, number, recipients, date, subject, reader.number()))
+            to, sender = reader.number(), reader.number()
+            number = reader.number() if version >= 4 else len(self.texts)
+            recipients = self.text(string()) if version >= 3 else str(to)
+            date, subject = self.text(string()), ""
+
+            if not version:
+                subject = self.text(string())
+
+            if version < 4:
+                self.texts[number] = self.text(string())
+
+            if version >= 2:
+                subject = self.text(string())
+
+            self.messages.append((to, sender, number, recipients, date, subject or "No subject", reader.number()))
 
         reader.line()
 
-        while reader.peek() != b"+":
+        while version >= 4 and reader.peek() != b"+":
             number = reader.number()
-            self.texts[number] = self.text(reader.string())
+            self.texts[number] = self.text(string())
 
-        reader.line()
+        if version >= 4:
+            reader.line()
 
         if not reader.end() and reader.line() == b"*** Begin MALIAS ***":
             for _ in range(reader.number()):
@@ -1783,6 +2035,12 @@ class Mail:
     def output(self):
         players = {n for n, o in self.game.objects.items() if o.kind == "player"}
         text = f"+V6\n{max(list(self.texts) + [0]) + 1}\n"
+        dates = [parse_date(message[4]) for message in self.messages if not message[6] & self.SAFE]
+        old = sum(1 for date in dates if date is not None and time.time() - date > MAIL_DAYS * 86400)
+
+        if old:
+            self.report.add(f"MAIL OLDER THAN {MAIL_DAYS} DAYS: {old} of the {len(self.messages)} messages. The server deletes them when it starts, unless you put "
+                            "'mail_expiration -1' in the configuration BEFORE you load the game")
 
         for to, sender, number, recipients, date, subject, status in self.messages:
             if to in players and number in self.texts:
@@ -1858,7 +2116,7 @@ def module_text(name, content, objects, game_file):
             f"objects {objects}\ngame-flatfile {len(game_file)} {zlib.crc32(game_file):08x}\n+DATA\n{content}")
 
 
-def detect(reader):
+def detect(reader, tinymux1):
     """What wrote this file"""
     start = reader.peek(400)
 
@@ -1868,38 +2126,45 @@ def detect(reader):
     if re.match(rb"\+T\d", start):
         raise ImportFailure("this is a flatfile of TinyMUSH 3: load it with ./netmush --load-flatfile")
 
-    if re.match(rb"\+X\d", start):
-        return MuxReader
+    found = re.match(rb"\+X(\d+)", start)
+
+    if tinymux1 and not found:
+        raise ImportFailure("--tinymux1 is only for the flatfiles of TinyMUX")
+
+    # TinyMUX 1 can leave out some fields of the objects: zone, link, parent, the words of flags, the powers, or the quotes
+    if found:
+        return OldReader if tinymux1 or int(found.group(1)) & 0xF2300 != 0xF2300 else MuxReader
 
     if re.match(rb"\+V-?\d+\s+(dbversion|savedtime|\+FLAGS)\b", start) or re.match(rb"\+V-?\d+\s+~", start):
         return PennReader
 
-    if re.match(rb"\+V\d+\s+\+[SN]\d", start):
+    if re.match(rb"\+V\d+\s+(\+[SNAF]\d|-R\d|!\d)", start):
         # The fields of an object of RhostMUSH end with a list of zones, and the list with -1
         fields = re.search(rb"(?s)\n!\d+\n[^\n]*\n(.*?)\n(?:<|>\d+)\n", reader.data)
 
         if fields and fields.group(1).endswith(b"\n-1"):
             return RhostReader
 
-        raise ImportFailure("this flatfile seems to be from TinyMUSH 2: see docs/CONVERTING.md")
+        return OldReader
 
-    raise ImportFailure("this is not a flatfile of TinyMUX, PennMUSH or RhostMUSH. With TinyMUX, write one with db_unload. The database of PennMUSH is one: data/outdb.gz")
+    raise ImportFailure("this is not a flatfile of TinyMUX, PennMUSH, RhostMUSH or TinyMUSH 2. With TinyMUX, write one with db_unload. The database of PennMUSH is one: data/outdb.gz")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Convert the flatfile of a TinyMUX, PennMUSH or RhostMUSH game into a flatfile of TinyMUSH 4.",
+    parser = argparse.ArgumentParser(description="Convert the flatfile of a TinyMUX, PennMUSH, RhostMUSH or TinyMUSH 2 game into a flatfile of TinyMUSH 4.",
                                      epilog="The files of the channels and of the mail are written next to the new flatfile, under the names that the server looks for.")
-    parser.add_argument("old", help="flatfile of TinyMUX (db_unload) or RhostMUSH (@dump/flat), or database of PennMUSH (data/outdb.gz)")
+    parser.add_argument("old", help="flatfile of TinyMUX or TinyMUSH 2 (db_unload) or RhostMUSH (@dump/flat), or database of PennMUSH (data/outdb.gz)")
     parser.add_argument("new", help="flatfile to write: it must not exist")
     parser.add_argument("--channels", metavar="FILE", help="channels: comsys.db of TinyMUX, or data/chatdb.gz of PennMUSH")
     parser.add_argument("--mail", metavar="FILE", help="mail: mail.db of TinyMUX, or data/maildb.gz of PennMUSH")
+    parser.add_argument("--tinymux1", action="store_true", help="the game is from TinyMUX 1.x: convert the functions that had another meaning")
     options = parser.parse_args()
     report = Report()
     game = Game(report)
 
     try:
         reader = Reader(options.old)
-        kind = detect(reader)
+        kind = detect(reader, options.tinymux1)
 
         if kind is RhostReader and (options.channels or options.mail):
             raise ImportFailure("the mail of RhostMUSH is not known, and its channels are softcode, in the database")
@@ -1912,7 +2177,7 @@ def main():
         for name, path, what in (("comsys", options.channels, Channels), ("mail", options.mail, Mail)):
             if path:
                 part = what(Reader(path), game)
-                part.read(kind is MuxReader)
+                part.read(kind in (MuxReader, OldReader))
                 place = os.path.join(directory, f"netmush_mod_{name}.FLAT")
                 files[place] = finished(module_text(name, part.output(), max(game.objects) + 1, files[options.new]))
 
@@ -1924,6 +2189,9 @@ def main():
         for place, data in files.items():
             with os.fdopen(os.open(place, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
                 f.write(data)
+
+        if kind is MuxReader and mux_colors.version == 1:
+            report.add("If this game is from TinyMUX 1.x, start again with the option --tinymux1: some functions of its softcode must be renamed")
     except (ImportFailure, OSError, EOFError, zlib.error) as problem:
         sys.exit(f"Cannot import: {problem}")
     except (ValueError, KeyError, IndexError) as problem:
