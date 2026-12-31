@@ -326,7 +326,10 @@ static bool pilot_orbit(const SPACE_BODY *ship, int64_t when, const SITUATION *n
     /* In the air, go up first */
     const double level = mod_space_dot(now->speed, flat), air = mod_space_air(ship->primary, distance);
     const double target = (air * ship->drag * round * round / (2 * mod_space_total_mass(ship)) > 0.1 * now->push) ? 0 : round;
-    const double fast = copysign(fmin(sqrt(now->brake * fabs(left)), fabs(left) / (2 * now->response)), left);
+
+    /* From 1 near the orbit, where it also has to go around the planet, to 2 far away, where it only brakes. It never asks for more than its brakes */
+    const double haste = 2 - ship->goal_distance / (fabs(left) + ship->goal_distance);
+    const double fast = copysign(fmin(sqrt(haste * now->brake * fabs(left)), fabs(left) / (2 * now->response)), left);
 
     *wanted = mod_space_add(mod_space_scale(up, (fast - climb) / now->response - level * level / distance), mod_space_scale(flat, (target - level) / now->response));
     return fabs(left) < fmax(ship->goal_distance * 1e-4, now->push * time * time) && hypot(climb, round - level) < fmax(0.5, now->push * time);
