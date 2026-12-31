@@ -42,6 +42,10 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### Next version
+
+- The names of exits can have any color. The semicolon in the code of an exact or a bright color was taken for the end of the name: an orange exit was shown as `[38`.
+
 ### v4.0.0.1542
 
 - `help credits` names those who wrote TinyMUSH 4 and TinyMUSH 3, and `help credits2` has four more names. [AUTHORS.md](AUTHORS.md) now tells who did what in 3.2, 3.3 and 4.0.

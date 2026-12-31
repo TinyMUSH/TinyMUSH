@@ -246,7 +246,15 @@ void safe_exit_name(dbref it, char *buff, char **bufc)
     cursor = start;
     while (*cursor && (*cursor != EXIT_DELIMITER))
     {
-        ++cursor;
+        /* The code of a color has the same character: 1;31 */
+        if (*cursor == C_ANSI_ESC)
+        {
+            skip_esccode(&cursor);
+        }
+        else
+        {
+            ++cursor;
+        }
     }
 
     /* The callers use the text: end it before the aliases */

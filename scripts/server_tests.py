@@ -9,6 +9,7 @@ Tests:
     escapes      malformed ANSI escape sequences, before and after login
     colornumbers color numbers out of range, before and after login
     colors       colors for each type of terminal, in attributes and in WHO
+    coloredexits  names of exits with colors
     align        columns of text: justification, merges, colors, errors
     ucall        registers and restrictions of ucall() and sandbox()
     commandmemory memory and current command of the lists of commands
@@ -10922,6 +10923,37 @@ def test_colors(new_server, checks):
     server.stop()
 
 
+def test_colored_exits(new_server, checks):
+    """The semicolon in the code of a color is not the end of the name of an exit."""
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
+    server.start()
+    wizard = god(server)
+    wizard.run("@dig Cave")
+    cave = re.search(r"r<(#\d+)>", wizard.run("think r<[search(rooms=Cave)]>")).group(1)
+
+    for flag in ("ANSI", "COLOR256", "COLOR24BIT"):
+        wizard.run(f"@set me={flag}")
+
+    for name, alias in (("[ansi(hr,Red door)]", "red"), ("[ansi(<#ff8000>,Orange)] door", "orange"), ("%xh%xgGreen%xn door", "green"), ("[ansi(r,Blood)]", "blood"), ("Plain", "plain")):
+        wizard.run(f"@open {name};{alias}={cave}")
+
+    def look(command):
+        return re.sub(r"\x1b\[[0-9;]*m", "", wizard.run(command))
+
+    exits = look("look").split("Obvious exits:\r\n")[-1].split("\r\n")[0]
+    checks.check("their names", sorted(exits.split("  ")) == ["Blood", "Green door", "Orange door", "Plain", "Red door"], repr(exits))
+    checks.check("name()", look("think <[iter(lexits(here),name(##),,|)]>").startswith("<" + exits.replace("  ", "|") + ">"), look("think <[iter(lexits(here),name(##),,|)]>"))
+
+    for name in ("red", "red door", "orange", "orange door", "green", "blood", "plain"):
+        checks.check(f"go to {name}", "Cave" in look(name), look("look"))
+        wizard.run("@tel me=#0")
+
+    checks.check("an empty alias", "Opened" not in wizard.run(f"@open [ansi(hr,Bad)];;x={cave}"))
+    wizard.close()
+    server.stop()
+
+
 def test_align(new_server, checks):
     """The exact columns of align() and lalign()."""
     server = new_server("main")
@@ -17330,6 +17362,7 @@ TESTS = {
     "escapes": test_escapes,
     "colornumbers": test_color_numbers,
     "colors": test_colors,
+    "coloredexits": test_colored_exits,
     "locktexts": test_lock_texts,
     "samenameexits": test_same_name_exits,
     "examining": test_examine_command,
