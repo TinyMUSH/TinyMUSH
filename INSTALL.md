@@ -61,6 +61,7 @@ It asks before it installs the missing tools with `sudo apt` or `brew`. Use your
 
 - **A new game**: it asks for the modules, the name, the ports, the password of God (#1), and if you want [MudCore](https://github.com/TinyMUSH/MudCore), a set of rooms and commands to start with.
 - **A game that exists**: it looks for the games of your account, or you give the path of a directory, a flatfile or a backup. It reads TinyMUSH 2, 3 and 4, TinyMUX, PennMUSH and RhostMUSH. Stop the old game first. The installer works on a copy, and does not change the old game. If something must be checked, the list is in `import-report.txt`: see [CONVERTING.md](docs/CONVERTING.md).
+- **A TinyMUSH 4 game that you installed by hand**: it gets the command below, and stays where it is. See [A Game Installed by Hand](#a-game-installed-by-hand).
 
 The players come from outside only if your [firewall](#open-the-firewall) accepts the ports.
 
@@ -83,6 +84,17 @@ To update a game, you can also use again the command that installed it: the upda
 
 The directory has the game in `game/`, and the sources in `source/`. You can move it: stop the game, move the directory, then type `./tinymush start` there.
 
+### A Game Installed by Hand
+
+The third choice of the installer gives the command `tinymush` to a game that you built yourself. The installer does not change this game, and does not stop it. The command, its own sources and its builds go in another directory, such as `~/tinymush`: your sources are not used any more. The game changes only when you type `./tinymush update`.
+
+- The game must belong to your account, and have its own server: for several games with one server, see [Upgrade All the Games](#upgrade-all-the-games).
+- An update uses the published sources. The installer refuses a game with a module of your own, and asks before it accepts a server with changed sources.
+- If a systemd service of yours starts the game, the command uses this service to start and stop it.
+- A game with a GDBM database keeps it.
+
+To stop using the command, delete its directory: the game is not in it.
+
 ### Without Questions
 
 `--yes` takes the usual answers, and `--set NAME=VALUE` gives one in advance. For a program, the password of God comes from the variable `TINYMUSH_PASSWORD`. Without it, the installer makes one and shows it at the end.
@@ -93,8 +105,8 @@ sh install.sh --yes --set DIRECTORY=$HOME/mygame --set NAME="My Game" --set PORT
 
 | Name | Value |
 |---|---|
-| `ACTION` | `1` for a new game, `2` to import one |
-| `OLD` | Path of the game to import |
+| `ACTION` | `1` for a new game, `2` to import one, `3` to manage one that was installed by hand |
+| `OLD` | Path of the game to import or to manage |
 | `TINYMUX1` | `y` if the flatfile comes from TinyMUX 1 |
 | `DIRECTORY` | Where to install |
 | `PACKAGES` | `y` to install the missing tools |
@@ -102,6 +114,7 @@ sh install.sh --yes --set DIRECTORY=$HOME/mygame --set NAME="My Game" --set PORT
 | `NAME`, `OWNER` | Name of the game, address of its administrator |
 | `PORT`, `SSH_PORT` | Port, or `no` for SSH |
 | `IPV6`, `VISITORS_CREATE`, `MUDCORE`, `DAILY_BACKUP`, `BOOT`, `START` | `y` or `n` |
+| `CUSTOM` | `y` to manage a game whose sources were changed |
 | `ACCOUNT` | As root, the account of the game |
 
 `--branch NAME` follows a branch of the sources instead of the published versions. `sh install.sh help` has the other options.

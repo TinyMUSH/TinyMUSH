@@ -168,7 +168,7 @@ def check_questions(checks, installer, one):
     """The installation of a new game, as "curl | sh" does it: the script is the standard input."""
     port = installer.port
     status, seen = installer.talk(f"cat {installer.script} | sh -s -- --repository file://{installer.repository} --set BOOT=n --set MUDCORE=n --set PACKAGES={'y' if installer.packages else 'n'}", [
-        ("Your choice", "7"), ("number from 1 to 2", "1"),
+        ("Your choice", "7"), ("number from 1 to 3", "1"),
         ("Directory", os.path.join(installer.work, "a game")), ("does not accept a space", one),
         ("mail:", ""), ("comsys:", "maybe"), ("answer y or n", "y"), ("bbs:", "y"), ("space:", ""), ("sql:", ""), ("agent:", ""),
         ("Name of the game", "Test & \\1 Café"), ("Address of the administrator", ""),
@@ -300,6 +300,68 @@ def check_move(checks, installer, one):
     checks.check("moved game: data", "Witness" in game_says(installer.port, "connect #1 " + PASSWORD, "inventory"))
 
 
+def check_adopt(checks, installer, source):
+    """A game installed by hand gets the command, and stays in its place."""
+    hand, manager, port = os.path.join(installer.work, "byhand", "mygame"), os.path.join(installer.work, "manager"), installer.port + 6
+    installer.run(os.path.join(source, "tinymush"), "stop")
+    os.mkdir(os.path.dirname(hand))
+    shutil.copytree(os.path.join(source, "game"), hand, symlinks=True)
+    conf = os.path.join(hand, "configs", "netmush.conf")
+    text = read_file(conf).replace(os.path.join(source, "game"), hand)
+    write_file(conf, re.sub(r"^port\s.*$", f"port {port}", text, flags=re.M))
+    write_file(os.path.join(hand, "docs", "mine.txt"), "My own file\n")
+    write_file(os.path.join(hand, "docs", "connect.txt"), "My own screen\n")
+
+    def files():
+        return {path: data for path, data in content(hand).items() if "/db/" not in path and "/logs/" not in path}
+
+    def adopt(*options):
+        return installer.run("sh", installer.script, "--yes", "--set", "ACTION=3", "--set", "DIRECTORY=" + manager, "--set", "PACKAGES=n", "--set", "OLD=" + hand,
+                             *(options or ("--repository", "file://" + installer.repository)))
+
+    def refused(name, reason, *options):
+        result = adopt(*options)
+        checks.check(f"adoption: {name}", result.returncode != 0 and reason in result.stderr and not os.path.exists(manager), result.stdout[-500:] + result.stderr)
+
+    # A stranger to the repository of the sources: another server
+    other = os.path.join(installer.work, "other")
+    subprocess.run(["git", "init", "-q", "--bare", other], env=installer.env, check=True)
+    subprocess.run(["git", "-C", other, "fetch", "-q", "file://" + installer.repository, "refs/tags/v4.0.0.1:refs/tags/v4.0.0.1"], env=installer.env, check=True)
+    subprocess.run(["./netmush", conf], cwd=hand, stdin=subprocess.DEVNULL, capture_output=True, check=True)
+    os.symlink(hand, os.path.join(installer.work, "game"))
+    end = time.monotonic() + 30
+
+    while "Witness" not in (seen := game_says(port, "connect #1 " + PASSWORD, "inventory")) and time.monotonic() < end:
+        time.sleep(1)
+
+    checks.check("adoption: the old game runs", "Witness" in seen, seen)
+    pid, before = running(installer.work), files()
+    refused("changed server", "published version", "--repository", "file://" + other)
+    write_file(conf, before[conf].decode("latin-1") + "module mine\n")
+    refused("unknown module", "its module mine")
+    write_file(conf, before[conf].decode("latin-1").replace(hand + "/docs", source + "/game/docs"))
+    refused("other places", "text_home")
+    write_file(conf, before[conf].decode("latin-1"))
+    refused("directory without a game", "no game", "--set", "OLD=" + installer.repository, "--repository", "file://" + installer.repository)
+    refused("game with its command", "already has its command", "--set", "OLD=" + source, "--repository", "file://" + installer.repository)
+    result = adopt()
+    checks.check("adoption", result.returncode == 0 and "Version:   v4.0.0.5" in result.stdout and hand in result.stdout, result.stdout + result.stderr)
+    checks.check("adoption: the game did not change, nor stop", files() == before and running(installer.work) == pid, repr([path for path in set(files()) ^ set(before)]))
+    refused_again = installer.run("sh", installer.script, "--yes", "--set", "ACTION=3", "--set", "DIRECTORY=" + manager + "2", "--set", "OLD=" + hand)
+    checks.check("adoption: only once", "already has its command" in refused_again.stderr, refused_again.stderr)
+    tinymush = os.path.join(manager, "tinymush")
+    checks.check("adopted game: stop", installer.run("sh", "-c", f"cd {hand} && {tinymush} stop").returncode == 0 and not running(installer.work))
+    checks.check("adopted game: start", installer.run(tinymush, "start").returncode == 0 and running(installer.work))
+    installer.version(6, {"src/docs/motd.txt": ("New message", "Newer message")})
+    places = read_file(os.path.join(installer.work, "config", "tinymush", "installations")).splitlines()
+    choice = [place for place in places if os.path.exists(os.path.join(place, "install.conf"))].index(manager) + 1
+    status, seen = installer.talk(f"sh {installer.script}", [(f"{choice}) update {hand}", str(choice)), ("Update the game?", "")], limit=300)
+    checks.check("adopted game: update", status == 0 and "version v4.0.0.6" in seen, seen)
+    docs = os.path.join(hand, "docs")
+    checks.check("adopted game: its files", [read_file(os.path.join(docs, name))[:13] for name in ("mine.txt", "connect.txt", "motd.txt")] == ["My own file\n", "My own screen", "Newer message"] and files()[conf] == before[conf])
+    checks.check("adopted game: data", "Witness" in game_says(port, "connect #1 " + PASSWORD, "inventory"))
+
+
 def check_mudcore(checks, installer, repository):
     three, port = os.path.join(installer.work, "three"), installer.port + 4
     write_file(installer.env["GIT_CONFIG_GLOBAL"], read_file(installer.env["GIT_CONFIG_GLOBAL"]) + f'[url "{repository}"]\ninsteadOf = https://github.com/TinyMUSH/MudCore.git\n')
@@ -332,13 +394,14 @@ def main():
             check_updates(checks, installer, one)
             check_import(checks, installer, one)
             check_move(checks, installer, one)
+            check_adopt(checks, installer, os.path.join(work, "moved"))
 
             if options.mudcore:
                 check_mudcore(checks, installer, options.mudcore)
         except (OSError, IndexError, TypeError) as failure:
             checks.failed.append(f"{type(failure).__name__}: {failure}")
         finally:
-            for directory in glob.glob(os.path.join(work, "*", "game")):
+            for directory in glob.glob(os.path.join(work, "*", "game")) + [os.path.join(work, "game")]:
                 pid = running(os.path.dirname(directory))
 
                 if pid:

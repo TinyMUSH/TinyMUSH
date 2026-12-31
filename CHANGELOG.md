@@ -45,6 +45,12 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1627
+
+- **The installer can manage a game that was installed by hand**: its third choice gives this game the command `tinymush`, to start, stop, configure and update it. The game stays in its place, and nothing changes in it before the first update. See [A Game Installed by Hand](INSTALL.md#a-game-installed-by-hand).
+- `./tinymush update` no longer replaces a game by an older version, when the game is newer than the last published one.
+- Typed from the directory `game`, `../tinymush stop` stopped itself and not the game, and `start` answered that the game already ran.
+
 ### v4.0.0.1625
 
 - **The command of the installation also updates a game**: when this account already has one from the installer, the first choice is to update it. The other changes are corrections of the installer and of the command `tinymush`, that `./tinymush update` installs.
