@@ -5123,6 +5123,30 @@ Example: @sex me = female
   hastype(*<player>, AGENT) finds it, and so does '@search type=agents'. Only
   #1 can change this flag.
  
+& COST
+  Flag: COST
+ 
+  When a thing is set COST, its owner sees what each of its commands costs to
+  the server, once it is done. It helps to find what is slow in a machine, and
+  to know if a change makes it better.
+ 
+  Example:
+    > &work toy=think [iter(lnum(100),add(##,1))]
+    > @set toy=cost
+    > @trigger toy/work
+    Toy(#322)} think [iter(lnum(100),add(##,1))]: 0.17 ms, 102 functions, 1
+    attributes read
+ 
+  The time is that of the processor, in thousandths of a second: run a command
+  several times, because it is never the same twice. A command that another one
+  starts at once is included, but not those that wait, as with @trigger or
+  @wait: they have their own line. The server also reads attributes to look for
+  a $-command: this is in the cost of the command.
+ 
+  On a player, it shows the cost of what you type, with only the first word.
+  @redirect sends these lines elsewhere, as those of TRACE.
+  See also: TRACE, VERBOSE, @ps, @redirect.
+ 
 & NAVIGABLE
   Flag: NAVIGABLE     (rooms)
  

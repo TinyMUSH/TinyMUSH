@@ -1472,6 +1472,8 @@ typedef struct statedata
     REGEXP_TOKENS *regexp_tokens;        /*!< Values of $0 to $9 in reswitch(), or NULL */
     int func_nest_lev;                   /*!< Current nesting of functions */
     int func_invk_ctr;                   /*!< Functions invoked so far by this command */
+    unsigned long total_functions;       /*!< Functions since the start of the server, for the flag COST */
+    unsigned long total_reads;           /*!< Attributes read since then */
     int ntfy_nest_lev;                   /*!< Current nesting of notifys */
     int lock_nest_lev;                   /*!< Current nesting of lock evals */
     int cmd_nest_lev;                    /*!< Current nesting of commands like \@sw/now */

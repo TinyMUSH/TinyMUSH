@@ -2357,6 +2357,49 @@ def test_added_pronouns(new_server, checks):
     checks.check("not for the players", words("joe") == "it/it/its/its")
 
 
+def test_command_cost(new_server, checks):
+    """The flag COST: what each command of an object costs."""
+    server = new_server("commandcost")
+    wizard, joe, ann = players(server, "Joe", "Ann")
+    line = r"(?m)^{}\(#\d+\)\}} {}: (\d+\.\d\d) ms, (\d+) functions, (\d+) attributes read\s*$"
+
+    def cost(client, name, command, run):
+        shown = client.run(run) if not run.startswith("@tr") else ran(client, run, "attributes read")
+        return shown, re.search(line.format(name, command), shown)
+
+    def ran(client, command, text):
+        client.send(command)
+        return client.read_until(text.encode()).decode("latin-1") + client.run("think")
+
+    joe.run("@create Toy")
+    joe.run("&work Toy=think [iter(lnum(100),add(##,1))]")
+    joe.run("&long Toy=think " + "\u00e9" .encode().decode("latin-1") * 100)
+    checks.check("nothing without the flag", "attributes read" not in joe.run("@trigger Toy/work") + joe.run("think") + joe.run("think"))
+    joe.run("@set Toy=COST")
+    shown, found = cost(joe, "Toy", r"think \[iter\(lnum\(100\),add\(##,1\)\)\]", "@trigger Toy/work")
+    checks.check("the cost of a command", found and int(found.group(2)) == 102, shown)
+    shown = ran(joe, "@trigger Toy/long", "attributes read")
+    checks.check("a long command", re.search(r"\} think \S{40,60}\.\.\.: ", shown), shown)
+    joe.run("&two Toy=think [add(1,2)];think [get(me/work)][get(me/long)]")
+    shown = ran(joe, "@trigger Toy/two", "think [get")
+    checks.check("one line for each command", len(re.findall("attributes read", shown)) == 2, shown)
+    joe.run("&pipe Toy=think one;|@pemit %#=<%|>")
+    joe.run("&end Toy=@destroy/instant me")
+    checks.check("not in a pipe", re.search(r"<one\s*>", ran(joe, "@trigger Toy/pipe", "@pemit")))
+    checks.check("not for the others", "attributes read" not in ann.run("think"))
+    shown = joe.run("@trigger Toy/end") + joe.run("think") + joe.run("think")
+    checks.check("a destroyed object", "Toy" not in shown.replace("Toy/end", "") or "attributes" not in shown, shown)
+
+    joe.run("@set me=COST")
+    shown = joe.run("@password Wrong12-old=Wrong12-new")
+    checks.check("no password", "@password: " in shown and "Wrong12" not in shown, shown)
+    shown = joe.run("think [setq(0,1)][force(me,think [add(1,2)])]")
+    checks.check("a command in a command", len(re.findall("attributes read", shown)) >= 1 and server.process.poll() is None, shown)
+    checks.check("the limits stay", "102" in joe.run("think [iter(lnum(102),add(##,1),%b,%b)]"))
+    joe.run("@set me=!COST")
+    checks.check("no flag, no cost", "attributes read" not in joe.run("think"))
+
+
 def test_cron_edges(new_server, checks):
     """@cron with huge numbers and wrong days, @crondel with or without an attribute."""
     server = new_server("cronedges")
@@ -19845,6 +19888,7 @@ TESTS = {
     "createlimit": test_create_limit,
     "timezones": test_time_zones,
     "addedpronouns": test_added_pronouns,
+    "commandcost": test_command_cost,
     "cronedges": test_cron_edges,
     "lockpaths": test_lock_paths,
     "possessives": test_possessives,

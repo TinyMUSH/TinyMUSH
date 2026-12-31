@@ -45,6 +45,10 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1600
+
+- **What a command costs**: with the flag `COST` on an object, its owner sees the time, the functions and the attributes read of each command that it runs. See `help cost`. An idea from RhostMUSH, whose toggle `CPUTIME` does the same: thanks to its team. The code is ours.
+
 ### v4.0.0.1597
 
 - **Time zones**: `time()`, `timefmt()`, `convsecs()` and `convtime()` take a time zone: `utc`, a number of hours, a place such as `America/Montreal`, or an object, for the zone of its `TZ` attribute. See `help time zones`.

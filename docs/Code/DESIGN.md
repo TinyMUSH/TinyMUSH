@@ -596,6 +596,13 @@ So do these ones. `textsearch()` only exists in PennMUSH:
 - **An unreadable `TZ` gives the zone of the server**, as if it was not there.
 - **The added pronouns are whole words, and come before the first letter** that the server looks at. So nothing changes for a game that adds none.
 
+### Cost of the commands
+
+- **`COST` is a flag, as `TRACE`**, and its lines go to the same place: the owner, or the target of `@redirect`.
+- **Counters of the whole server, read before and after**: they cost nothing when nobody has the flag. The counter of the limit of functions starts again for each command, so it cannot be used for this.
+- **The time is that of the processor**: the time of the clock would also measure the other programs of the computer.
+- **For a player, only the first word of the command**: the rest can be a password, and `@redirect` can send it to somebody else.
+
 ### From TinyMUX
 
 - **Mail and channels.** `maillist()`, `mailcount()`, `mailinfo()`, `mailsubj()`, `mailsend()`, `channels()`, `chaninfo()`, `chanusers()`, `chanuser()`. The fields have the names of TinyMUX. A function never shows more than the command that already exists: a hidden channel looks like one that does not exist, and a hidden player like one who is not there. `mailsend()` sends in the name of the object that calls it: otherwise any object without `INHERIT` could write in the name of its owner.
@@ -637,4 +644,4 @@ So do these ones. `textsearch()` only exists in PennMUSH:
 
 - From TinyMUX: the compiler of softcode (JIT), Lua in the server, SQLite as the storage of the game, and clients for each system: too much to maintain for what they give here. Neither are the reality levels, `@email`, `@icmd`, `@dbclean`, and `@protect`: our aliases, 10 for each player, already reserve names.
 - From PennMUSH: `@respond`, `@sitelock` and `@config`, which we have in another form; `checkpass()` and `pcreate()`, for security; `buy`, `@suggest`, `accent()`, `ns...()`, `@recycle`.
-- From RhostMUSH: `strmath()`, with 11 arguments: `iter()` and `vadd()` do it.
+- From RhostMUSH: `strmath()`, with 11 arguments: `iter()` and `vadd()` do it. The labels in the trace (`%_<name>`, `@label`): they change the meaning of `%_` in the code of the games, and `TRACE` and `COST` do most of it.

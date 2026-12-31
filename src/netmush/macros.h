@@ -412,6 +412,7 @@
 
 #define Transparent(x) ((Flags(x) & SEETHRU) != 0) /*!< Has the flag SEETHRU */
 #define Link_ok(x) (((Flags(x) & LINK_OK) != 0) && Has_contents(x)) /*!< Has the flag LINK_OK, and can contain something */
+#define Show_cost(x) ((Flags3(x) & SHOW_COST) != 0) /*!< Has the flag COST */
 #define Navigable(x) ((Flags3(x) & NAVIGABLE) != 0) /*!< Has the flag NAVIGABLE */
 #define Open_ok(x) (((Flags3(x) & OPEN_OK) != 0) && Has_contents(x)) /*!< Has the flag OPEN_OK, and can contain something */
 #define Wizard(x) ((Flags(x) & WIZARD) || ((Flags(Owner(x)) & WIZARD) && Inherits(x))) /*!< Is a wizard: itself, or its owner if it inherits */
