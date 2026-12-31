@@ -2150,14 +2150,54 @@ def detect(reader, tinymux1):
     raise ImportFailure("this is not a flatfile of TinyMUX, PennMUSH, RhostMUSH or TinyMUSH 2. With TinyMUX, write one with db_unload. The database of PennMUSH is one: data/outdb.gz")
 
 
+ABOUT = """\
+Convert the game of another server into a flatfile of TinyMUSH 4: TinyMUX,
+PennMUSH, RhostMUSH or TinyMUSH 2. A flatfile of TinyMUSH 3 needs no conversion.
+The old files are only read."""
+
+GUIDE = """\
+the files of the old game:
+  server       old                             --channels      --mail
+  TinyMUX      written by db_unload            comsys.db       mail.db
+  PennMUSH     data/outdb.gz                   data/chatdb.gz  data/maildb.gz
+  RhostMUSH    data/netrhost.db.flat,          -               -
+               written by @dump/flat
+  TinyMUSH 2   written by db_unload            -               -
+
+the files that it writes, in the directory of the new flatfile:
+  <new>                      the database
+  netmush_mod_comsys.FLAT    the channels, with --channels
+  netmush_mod_mail.FLAT      the mail, with --mail
+  Keep these names: the server looks for them when it loads the database.
+  Nothing is written if one of them exists, or if an old file is damaged.
+
+examples, in the directory of the game:
+  mkdir import
+  python3 scripts/import_flatfile.py game.flat import/new.flat \\
+      --channels comsys.db --mail mail.db
+  ./netmush --load-flatfile import/new.flat
+
+before you open the game:
+  - Read the list "To check" that the program prints, and keep it: it says
+    what has no equivalent here, with the objects.
+  - Look for "PLAYERS WITHOUT A PASSWORD": anybody can connect to them.
+  - The server deletes the mail older than 14 days when it starts. To keep it,
+    put "mail_expiration -1" in configs/netmush.conf before you load the game.
+  - Then delete the converted files: they have the passwords.
+
+The exit status is 0 if the game was converted, 1 if it cannot be, and 2 if the
+command is wrong. The whole procedure is in docs/CONVERTING.md. The program
+export_flatfile.py does the opposite."""
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Convert the flatfile of a TinyMUX, PennMUSH, RhostMUSH or TinyMUSH 2 game into a flatfile of TinyMUSH 4.",
-                                     epilog="The files of the channels and of the mail are written next to the new flatfile, under the names that the server looks for.")
-    parser.add_argument("old", help="flatfile of TinyMUX or TinyMUSH 2 (db_unload) or RhostMUSH (@dump/flat), or database of PennMUSH (data/outdb.gz)")
-    parser.add_argument("new", help="flatfile to write: it must not exist")
-    parser.add_argument("--channels", metavar="FILE", help="channels: comsys.db of TinyMUX, or data/chatdb.gz of PennMUSH")
-    parser.add_argument("--mail", metavar="FILE", help="mail: mail.db of TinyMUX, or data/maildb.gz of PennMUSH")
-    parser.add_argument("--tinymux1", action="store_true", help="the game is from TinyMUX 1.x: convert the functions that had another meaning")
+    parser = argparse.ArgumentParser(description=ABOUT, epilog=GUIDE, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("old", help="database of the old game. The program finds which server wrote it, and can read it compressed with gzip")
+    parser.add_argument("new", help="flatfile to write. It must not exist")
+    parser.add_argument("--channels", metavar="FILE", help="also convert the channels, in this file of TinyMUX or PennMUSH")
+    parser.add_argument("--mail", metavar="FILE", help="also convert the mail, in this file of TinyMUX or PennMUSH")
+    parser.add_argument("--tinymux1", action="store_true", help="the game is from TinyMUX 1.x, whose files can look like those of TinyMUX 2: "
+                        "also give their new name to ifelse(), iter(), list() and pmatch()")
     options = parser.parse_args()
     report = Report()
     game = Game(report)

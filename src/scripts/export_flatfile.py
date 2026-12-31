@@ -1294,15 +1294,57 @@ class OurMail:
 SERVERS = {"tinymux": ToMux, "pennmush": ToPenn, "rhostmush": ToRhost}
 
 
+ABOUT = """\
+Convert a game of TinyMUSH 4 for another server: TinyMUX, PennMUSH or RhostMUSH.
+Your files are only read, and the game can go on."""
+
+GUIDE = """\
+the files to convert:
+  In the game, as #1, @dump/flatfile writes them in the directory backups. They
+  must be complete: a file that was changed or damaged is refused.
+
+the files that it writes, in the directory of the new database:
+  server       database    --channels    --mail
+  TinyMUX      <new>       comsys.db     mail.db
+  PennMUSH     <new>       chatdb        maildb
+  RhostMUSH    <new>       -             -
+  <new>.passwords is added if the new server cannot check some passwords: it has
+  the new ones, to give to the players.
+  Nothing is written if one of these files exists.
+
+examples, in the directory of the game:
+  mkdir export
+  python3 scripts/export_flatfile.py tinymux backups/netmush.db.FLAT \\
+      export/new.flat --channels backups/netmush_mod_comsys.FLAT \\
+      --mail backups/netmush_mod_mail.FLAT
+  python3 scripts/export_flatfile.py rhostmush backups/netmush.db.FLAT \\
+      export/new.flat
+
+to load the result, with the new server stopped:
+  TinyMUX      in game: data/db_load -f netmux new.flat -C comsys.db -m mail.db
+  PennMUSH     compress the files with gzip, and copy them in game/data as
+               indb.gz, chatdb.gz and maildb.gz
+  RhostMUSH    in game: ./db_load data/netrhost.gdbm new.flat data/netrhost.db
+
+before you open the game:
+  - Read the list "To check" that the program prints, and keep it: it says
+    what has no equivalent in the other server, with the objects.
+  - Try the softcode: only the colors and the last command are translated.
+  - Then delete the converted files: they have the passwords.
+
+The exit status is 0 if the game was converted, 1 if it cannot be, and 2 if the
+command is wrong. The whole procedure is in docs/CONVERTING.md. The program
+import_flatfile.py, which does the opposite, must be in the same directory."""
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Convert a flatfile of TinyMUSH 4 into one of TinyMUX, PennMUSH or RhostMUSH.",
-                                     epilog="The new files of the channels and of the mail are written next to the new database.")
-    parser.add_argument("server", choices=sorted(SERVERS), help="the server that will load the result")
+    parser = argparse.ArgumentParser(description=ABOUT, epilog=GUIDE, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("server", choices=sorted(SERVERS), help="server that will load the result")
     parser.add_argument("old", help="flatfile of the game, such as backups/netmush.db.FLAT")
-    parser.add_argument("new", help="file to write: it must not exist")
-    parser.add_argument("--channels", metavar="FILE", help="flatfile of the module comsys (netmush_mod_comsys.FLAT)")
-    parser.add_argument("--mail", metavar="FILE", help="flatfile of the module mail (netmush_mod_mail.FLAT)")
-    parser.add_argument("--c-is-color", action="store_true", help="in this game, %%c is a color (c_is_command no), and not the last command")
+    parser.add_argument("new", help="database to write. It must not exist")
+    parser.add_argument("--channels", metavar="FILE", help="also convert the channels, in this file: netmush_mod_comsys.FLAT. Not for RhostMUSH")
+    parser.add_argument("--mail", metavar="FILE", help="also convert the mail, in this file: netmush_mod_mail.FLAT. Not for RhostMUSH")
+    parser.add_argument("--c-is-color", action="store_true", help="in this game, %%c is a color, and not the last command: its configuration has 'c_is_command no'")
     options = parser.parse_args()
     report = Report()
     game = Game(report)
