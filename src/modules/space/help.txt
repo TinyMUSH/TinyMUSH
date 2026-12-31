@@ -399,10 +399,9 @@
     id, name, object, sort, system
  
   And what only a builder changes: mass, radius, thrust, turnrate, fuelmax,
-  consumption, maxspeed, maxwarp, drag, landspeed, dockrange, exit, public, warntime,
-  sensors, signature, glow, hull, damage, hide, dust, inner, height,
-  transponder,
-  rotation, airdensity and airheight. See 'help spset()'.
+  consumption, maxspeed, maxwarp, drag, landspeed, dockrange, exit, public,
+  warntime, sensors, signature, glow, hull, damage, hide, dust, inner, height,
+  transponder, rotation, airdensity and airheight. See 'help spset()'.
  
   Continued in 'help spget2'.
  
@@ -468,8 +467,8 @@
     dockrange      Distance where a ship can dock to it, or use it if it is a
                    gate, in metres. 0: never.
     exit           For a gate: the number of the gate where it leads.
-    public         1: everybody knows where it is and what it is, as a planet.
-                   For a station.
+    public         1: everybody knows where it is, as a planet, but not its
+                   devices, its energy, its hull... For a station.
     warntime       Seconds before a shock when it is told. 0: never.
     install        <name> <sort>: a new device. See 'help space devices'.
     uninstall      <name>

@@ -3718,6 +3718,12 @@ def test_spaceorders(new_server, checks):
 
     # The goal goes away
     does("sporder(Eagle,goto,Rover,50000)")
+    order = value("spget(Eagle,order)")
+
+    for bad in ("thrust,5,0,0", "speed,x", "speed,1e12", "warp,5", "turn", "rotate,1e9", "dance"):
+        answer = value(f"sporder(Eagle,{bad})")
+        checks.check(f"the autopilot continues after a bad order: {bad}", answer.startswith("#-1") and order.startswith("goto") and value("spget(Eagle,order)") == order, (answer, order, value("spget(Eagle,order)")))
+
     wizard.run("&done Eagle")
     wizard.run("@space/remove Rover")
     wizard.run("@space/resume Sol")
@@ -3737,6 +3743,9 @@ def test_spaceorders(new_server, checks):
     wizard.run("@space/resume Sol")
     found = finished("land")
     checks.check("and it lands", found.startswith("land/done"), found)
+    radius = number("spget(Moon,radius)")
+    does(f"spset(Moon,radius,{radius + 1000})")
+    checks.check("it stays on the ground of a larger planet", abs(number("spget(Eagle,altitude)")) < 1, value("spget(Eagle,altitude)"))
 
 
 def test_spacecontacts(new_server, checks):
@@ -4387,6 +4396,13 @@ def test_spacecombat(new_server, checks):
     before = joe.run("think <<[spget(Skylab,sort)][spget(Eagle,sort)]>>")
     wizard.run("think [spset(Skylab,public,1)]")
     after = joe.run("think <<[spget(Skylab,sort)]/[spset(Skylab,mass,1)]/[spget(Eagle,sort)]>>")
+    found = joe.run("think <<[words(spget(Skylab,position))]/[spget(Skylab,dockrange)]/[spget(Skylab,name)]>>")
+    checks.check("where it is", "<<3/" in found and "/Skylab>>" in found, found)
+
+    for what in ("hull", "damage", "order", "fuel", "devices", "energymade", "sensors", "x/share"):
+        found = joe.run(f"think <<[spget(Skylab,{what})]>>")
+        checks.check(f"but not its {what}", "<<#-1 PERMISSION DENIED>>" in found, found)
+
     checks.check("a public station", "station" not in before and "ship" not in before and "<<station/#-1 NO SUCH BODY/#-1 NO SUCH BODY>>" in after, (before, after))
     joe.close()
 

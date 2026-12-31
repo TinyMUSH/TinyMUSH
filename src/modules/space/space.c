@@ -828,6 +828,15 @@ static const char *set_property(dbref player, SPACE_BODY *body, const char *what
 
         if (mod_space_is_heavy(body))
         {
+            /* What is on its ground stays there */
+            for (SPACE_BODY *next = mod_space_bodies; next; next = next->next)
+            {
+                if (next->holder == body)
+                {
+                    next->position = mod_space_scale(next->position, body->radius / fmax(1e-3, mod_space_length(next->position)));
+                }
+            }
+
             mod_space_prepare(body->system);
             return NULL;
         }
@@ -1155,12 +1164,8 @@ static const char *give_order(dbref player, SPACE_BODY *ship, const char *order,
         numbers += found;
     }
 
-    if (ship->order >= ORDER_GOTO && strcasecmp(order, "stop") != 0)
-    {
-        /* The pilot takes the controls back */
-        ship->order = ORDER_NONE;
-        ship->turning = false;
-    }
+    /* With a good order, the pilot takes the controls back */
+    const bool alone = ship->order >= ORDER_GOTO;
 
     if (ship->holder && (!strcasecmp(order, "turn") || !strcasecmp(order, "rotate") || !strcasecmp(order, "horizon") || !strcasecmp(order, "warp")))
     {
@@ -1246,6 +1251,7 @@ static const char *give_order(dbref player, SPACE_BODY *ship, const char *order,
             ship->target = strcasecmp(order, "turn") ? mod_space_combine(ship->orientation, wanted) : wanted;
         }
 
+        ship->order = alone ? ORDER_NONE : ship->order;
         ship->turning = true;
         ship->holding = false;
         return NULL;
@@ -1255,6 +1261,7 @@ static const char *give_order(dbref player, SPACE_BODY *ship, const char *order,
         return "#-1 NO SUCH ORDER";
     }
 
+    ship->turning = ship->turning && !alone;
     ship->holding = ship->told = false;
     ship->safe = ship->epoch;
     return NULL;
@@ -1382,7 +1389,21 @@ static SPACE_BODY *function_body(dbref player, char *text, char *buff, char **bu
     return body;
 }
 
-/** @brief spget(\<body>, \<what>): something about a body that the player controls */
+/** @brief Can this player know this about a body that they see? Only a map is public: not the state of a station */
+static bool can_read(dbref player, const SPACE_BODY *body, const char *what)
+{
+    static const char *const map[] = {"id", "name", "object", "sort", "system", "public", "transponder", "radius", "dockrange", "primary", "holder", "position", "x", "y", "z", "velocity", "relposition", "relvelocity", "speed", "orientation", "heading", "pitch", "roll", "altitude", "latitude", "longitude", "climb", "lowest", "highest", "period", "eccentricity", "inclination"};
+    bool found = body->sort >= SORT_GATE || can_control(player, body);
+
+    for (size_t i = 0; i < sizeof(map) / sizeof(map[0]) && !found; i++)
+    {
+        found = !strcasecmp(map[i], what);
+    }
+
+    return found;
+}
+
+/** @brief spget(\<body>, \<what>): something about a body that the player sees */
 SPACE_FUNCTION(fun_spget)
 {
     const SPACE_BODY *body = see_body(player, fargs[0]);
@@ -1390,6 +1411,10 @@ SPACE_FUNCTION(fun_spget)
     if (!body)
     {
         XSAFELBSTR("#-1 NO SUCH BODY", buff, bufc);
+    }
+    else if (!can_read(player, body, trimmed(fargs[1])))
+    {
+        XSAFELBSTR("#-1 PERMISSION DENIED", buff, bufc);
     }
     else if (!write_property(body, trimmed(fargs[1]), buff, bufc))
     {
