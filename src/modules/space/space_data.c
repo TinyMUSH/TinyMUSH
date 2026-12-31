@@ -26,6 +26,7 @@
 #include <math.h>
 #include <string.h>
 
+#define DEVICE_NUMBERS 21 /**< For a device, in the file */
 #define FILE_FORMAT 1 /**< Number of the format of the file */
 
 SPACE_SYSTEM *mod_space_systems = NULL;
@@ -155,6 +156,12 @@ SPACE_BODY *mod_space_add_body(int id, SPACE_SYSTEM *system)
     body->radius = 1;
     body->power = 1;
     body->signature = 1;
+
+    for (int i = 0; i < DEVICE_COUNT; i++)
+    {
+        body->work[i] = 1;
+    }
+
     body->epoch = system->clock;
     body->orientation = body->target = (QUATERNION){1, 0, 0, 0};
     body->time_left = -1;
@@ -187,6 +194,8 @@ void mod_space_remove_body(SPACE_BODY *body)
 
     for (SPACE_BODY *other = mod_space_bodies; other; other = other->next)
     {
+        /* Its number can be given to another one */
+        other->missile_of = (other->missile_of == body->id) ? 0 : other->missile_of;
         other->exit = (other->exit == body->id) ? 0 : other->exit;
 
         if (other->goal == body)
@@ -206,6 +215,7 @@ void mod_space_remove_body(SPACE_BODY *body)
             *link = body->next;
             mod_space_forget(body);
             XFREE(body->contacts);
+            XFREE(body->devices);
             XFREE(body);
             break;
         }
@@ -354,6 +364,20 @@ void mod_space_dump_database(FILE *f)
         write_numbers(f, "sensors", &body->sensors, 1);
         write_numbers(f, "signature", &body->signature, 1);
         write_numbers(f, "glow", &body->glow, 1);
+        write_numbers(f, "hull", &body->hull, 1);
+        write_numbers(f, "damage", &body->damage, 1);
+        write_numbers(f, "missile", &body->missile, 1);
+        fprintf(f, "missileof %d\n", body->missile_of);
+
+        for (int i = 0; i < body->device_count; i++)
+        {
+            const SPACE_DEVICE *d = &body->devices[i];
+            const double numbers[DEVICE_NUMBERS] = {d->sort, d->health, d->demand, d->share, d->output, d->capacity, d->charge, d->sides[0], d->sides[1], d->sides[2], d->sides[3], d->sides[4], d->sides[5], d->energy, d->range, d->heading, d->pitch, d->angle, d->ammo, d->push, d->side};
+
+            fprintf(f, "device %s", d->name);
+            write_numbers(f, "", numbers, DEVICE_NUMBERS);
+        }
+
         write_numbers(f, "hide", &body->hide, 1);
         write_numbers(f, "dust", &body->dust, 1);
         write_numbers(f, "inner", &body->inner, 1);
@@ -413,6 +437,9 @@ static bool read_body_line(SPACE_BODY *body, const char *name, const char *value
         {"sensors", &body->sensors, 0, 1e21, 1},
         {"signature", &body->signature, 0, 1e30, 1},
         {"glow", &body->glow, 0, 1e30, 1},
+        {"hull", &body->hull, 0, 1e30, 1},
+        {"damage", &body->damage, 0, 1e30, 1},
+        {"missile", &body->missile, 0, 1e30, 1},
         {"hide", &body->hide, 0, 1, 1},
         {"dust", &body->dust, 0, 1e6, 1},
         {"inner", &body->inner, 0, 1e14, 1},
@@ -446,9 +473,58 @@ static bool read_body_line(SPACE_BODY *body, const char *name, const char *value
     {
         XSTRNCPY(body->label, value, SPACE_NAME_SIZE - 1);
     }
-    else if (!strcmp(name, "region") || !strcmp(name, "goalcontact") || !strcmp(name, "lastcontact"))
+    else if (!strcmp(name, "region") || !strcmp(name, "goalcontact") || !strcmp(name, "lastcontact") || !strcmp(name, "missileof"))
     {
-        *((*name == 'r') ? &body->region : (*name == 'g') ? &body->goal_contact : &body->last_contact) = atoi(value);
+        *((*name == 'r') ? &body->region : (*name == 'm') ? &body->missile_of : (*name == 'g') ? &body->goal_contact : &body->last_contact) = atoi(value);
+    }
+    else if (!strcmp(name, "device"))
+    {
+        char label[DEVICE_NAME_SIZE] = "";
+        const size_t size = strcspn(value, " ");
+        double n[DEVICE_NUMBERS] = {0};
+
+        if (size == 0 || size >= DEVICE_NAME_SIZE || mod_space_read_numbers(value + size, -1e30, 1e30, n, DEVICE_NUMBERS) != DEVICE_NUMBERS || n[0] < 0 || n[0] >= DEVICE_COUNT)
+        {
+            return false;
+        }
+
+        XMEMCPY(label, value, size);
+
+        SPACE_DEVICE *d = mod_space_find_device(body, label) ? NULL : mod_space_add_device(body, label, (SPACE_DEVICE_SORT)n[0]);
+
+        if (!d)
+        {
+            return false;
+        }
+
+        for (int i = 1; i < DEVICE_NUMBERS; i++)
+        {
+            /* Only the direction and the side can be negative */
+            n[i] = (i == 15 || i == 16 || i == 20) ? n[i] : fmax(0, n[i]);
+        }
+
+        d->health = fmin(1, n[1]);
+        d->demand = n[2];
+        d->share = n[3];
+        d->output = n[4];
+        d->capacity = n[5];
+        d->charge = fmin(n[6], (d->sort == DEVICE_BATTERY) ? d->capacity : 1);
+
+        for (int i = 0; i < ENGINE_COUNT; i++)
+        {
+            d->sides[i] = fmin(n[7 + i], d->capacity);
+        }
+
+        d->energy = n[13];
+        d->range = n[14];
+        d->heading = n[15];
+        d->pitch = n[16];
+        d->angle = n[17];
+        d->ammo = n[18];
+        d->push = n[19];
+        d->side = fmax(-1, fmin(ENGINE_COUNT - 1, n[20]));
+        d->level = d->health;
+        mod_space_use_devices(body);
     }
     else if (!strcmp(name, "contact"))
     {

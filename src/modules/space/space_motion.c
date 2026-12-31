@@ -199,6 +199,18 @@ double mod_space_total_mass(const SPACE_BODY *body)
     return body->mass + body->fuel + body->load;
 }
 
+/** @brief Part of its engines that works: what the crew chose, and what is not broken */
+double mod_space_power(const SPACE_BODY *body)
+{
+    return body->power * body->work[DEVICE_ENGINE];
+}
+
+/** @brief How fast it can turn now, in degrees per second */
+double mod_space_turn_rate(const SPACE_BODY *body)
+{
+    return body->turn_rate * body->work[DEVICE_HELM];
+}
+
 /** @brief A body that attracts the others */
 bool mod_space_is_heavy(const SPACE_BODY *body)
 {
@@ -424,7 +436,7 @@ void mod_space_attach(SPACE_BODY *body, SPACE_SYSTEM *system, VECTOR position, V
 /** @brief Push of the engines in one of the three directions, in newtons. The sign of part tells the side */
 static double push(const SPACE_BODY *body, int direction, double part)
 {
-    return part * body->power * body->thrust[direction * 2 + (part < 0)];
+    return part * mod_space_power(body) * body->thrust[direction * 2 + (part < 0)];
 }
 
 /**
@@ -526,11 +538,11 @@ static double step(SPACE_BODY *body, double longest, int *happened)
 
     if (body->turning)
     {
-        const double left = angle_between(body->orientation, body->target) / body->turn_rate;
+        const double left = angle_between(body->orientation, body->target) / mod_space_turn_rate(body);
 
         /* With a pilot, the direction only changes a little from a step to the next */
         time = pilot ? time : fmin(time, left);
-        direction = turn_toward(body->orientation, body->target, body->turn_rate * time / 2);
+        direction = turn_toward(body->orientation, body->target, mod_space_turn_rate(body) * time / 2);
     }
 
     if (gravity > 0 && body->order == ORDER_SPEED)
@@ -697,7 +709,7 @@ static double step(SPACE_BODY *body, double longest, int *happened)
 
     if (body->turning)
     {
-        body->orientation = turn_toward(body->orientation, body->target, body->turn_rate * time);
+        body->orientation = turn_toward(body->orientation, body->target, mod_space_turn_rate(body) * time);
 
         if (angle_between(body->orientation, body->target) < 1e-6)
         {
@@ -798,7 +810,7 @@ static SPACE_LIMITS find_limits(const SPACE_BODY *body)
 
         for (int i = 0; i < 3 && is_pushing(body); i++)
         {
-            limits.push += fmax(body->thrust[2 * i], body->thrust[2 * i + 1]) * body->power / mass;
+            limits.push += fmax(body->thrust[2 * i], body->thrust[2 * i + 1]) * mod_space_power(body) / mass;
         }
 
         limits.push += pull(body) / (distance * distance);
@@ -1096,7 +1108,7 @@ static double choose_step(const SPACE_BODY *body, double left, int *met, SPACE_B
     if (body->turning && body->order != ORDER_NONE && body->order < ORDER_GOTO)
     {
         /* With thrust or warp, the path depends on the direction at each moment */
-        longest = fmin(longest, STEP_ANGLE / body->turn_rate);
+        longest = fmin(longest, STEP_ANGLE / mod_space_turn_rate(body));
     }
 
     if (body->primary && body->primary->gravity > 0)

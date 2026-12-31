@@ -109,6 +109,55 @@ enum
 
 struct space_body;
 
+#define DEVICE_NAME_SIZE 32 /**< Name of a device, with its end */
+#define MOST_BROKEN 8       /**< Devices that a shot can break */
+
+/** @brief Sort of device: what it does for the ship */
+typedef enum
+{
+    DEVICE_REACTOR,  /**< Makes energy */
+    DEVICE_BATTERY,  /**< Keeps it */
+    DEVICE_ENGINE,   /**< The thrust */
+    DEVICE_WARP,
+    DEVICE_HELM,     /**< How fast the ship turns */
+    DEVICE_SENSORS,
+    DEVICE_SHIELD,
+    DEVICE_BEAM,     /**< A weapon that hits at once */
+    DEVICE_LAUNCHER, /**< A weapon that sends missiles */
+    DEVICE_OTHER,    /**< Only for the softcode: life support, doors... */
+    DEVICE_COUNT,
+} SPACE_DEVICE_SORT;
+
+/** @brief A device of a ship */
+typedef struct
+{
+    char name[DEVICE_NAME_SIZE];
+    SPACE_DEVICE_SORT sort;
+    double health;   /**< From 0, destroyed, to 1 */
+    double demand;   /**< Energy that it wants, in watts */
+    double share;    /**< Its priority when there is not enough. 0: switched off */
+    double level;    /**< What it gives now, from 0 to 1 */
+    double output;   /**< Of a reactor, in watts */
+    double capacity; /**< Of a battery, or of each side of a shield, in joules */
+    double charge;   /**< Of a battery, in joules. Of a weapon, from 0 to 1 */
+    double sides[ENGINE_COUNT]; /**< What each side of a shield still has, in joules */
+    double energy;   /**< Of a shot, in joules */
+    double range;    /**< Of a weapon, in metres */
+    double heading, pitch, angle; /**< Middle of what a weapon can aim at, and how far from it, in degrees */
+    double ammo;     /**< Missiles left */
+    double push;     /**< Acceleration of its missiles, in m/s^2 */
+    double side;     /**< Where it is: a shot there breaks it more often. -1: in the middle */
+} SPACE_DEVICE;
+
+/** @brief What a shot did */
+typedef struct
+{
+    double energy, shield, hull; /**< What came, what the shields took, and the rest, in joules */
+    int side;
+    bool destroyed;              /**< This shot was the last one */
+    int broken[MOST_BROKEN], broken_count; /**< Places of the devices in the list */
+} SPACE_HIT;
+
 /** @brief What a ship detects. Its number is only valid for this ship */
 typedef struct
 {
@@ -186,6 +235,17 @@ typedef struct space_body
     int goal_contact; /**< The autopilot follows this contact, or 0 */
     int slot;         /**< Place in the list of the sensors, only while they work */
     int region;       /**< Number of the nebula or belt where it is, or 0 */
+
+    /* Devices */
+    SPACE_DEVICE *devices;
+    int device_count;
+    double work[DEVICE_COUNT];     /**< What the devices of each sort let it do, from 0 to 1 */
+    double energy_made, energy_used; /**< In watts */
+    double hull;                   /**< Energy that destroys it, in joules. 0: nothing can */
+    double damage;                 /**< What it already took */
+    double missile;                /**< Energy of its explosion. 0: it is not a missile */
+    int missile_of;                /**< Who sent it */
+    VECTOR blast;                  /**< Where a missile comes from, for its goal */
 
     /* Only for a nebula or a belt */
     double hide;          /**< Part of the signatures that it hides, from 0 to 1 */
@@ -341,6 +401,21 @@ extern SPACE_CONTACT *mod_space_add_contact(SPACE_BODY *ship, SPACE_BODY *body, 
 extern void mod_space_forget(const SPACE_BODY *body);
 extern const SPACE_BODY *mod_space_line(const SPACE_BODY *ship, VECTOR way, double range, double width, const SPACE_CONTACT **contact, double *distance);
 extern void mod_space_detect(SPACE_TELL_CONTACT told);
+
+extern double mod_space_power(const SPACE_BODY *body);
+extern double mod_space_turn_rate(const SPACE_BODY *body);
+
+/* space_device.c: no access to the game */
+extern const char *const mod_space_device_sorts[];
+extern const char *const mod_space_sides[];
+extern SPACE_DEVICE *mod_space_find_device(const SPACE_BODY *ship, const char *name);
+extern SPACE_DEVICE *mod_space_add_device(SPACE_BODY *ship, const char *name, SPACE_DEVICE_SORT sort);
+extern void mod_space_remove_device(SPACE_BODY *ship, SPACE_DEVICE *device);
+extern bool mod_space_is_wreck(const SPACE_BODY *body);
+extern void mod_space_use_devices(SPACE_BODY *ship);
+extern void mod_space_run_devices(SPACE_BODY *ship, double time);
+extern double mod_space_chance(void);
+extern void mod_space_hurt(SPACE_BODY *ship, double energy, VECTOR from, SPACE_HIT *hit);
 
 /* space_pilot.c: no access to the game */
 extern int64_t mod_space_pilot_limit(const SPACE_BODY *ship);

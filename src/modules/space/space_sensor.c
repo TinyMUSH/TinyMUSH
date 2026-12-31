@@ -234,7 +234,9 @@ const SPACE_BODY *mod_space_line(const SPACE_BODY *ship, VECTOR way, double rang
     VECTOR from, speed;
 
     mod_space_far(ship, clock, &from, &speed);
-    way = mod_space_scale(mod_space_to_system(mod_space_direction(ship, clock), way), 1 / length);
+
+    /* Two ships at the same place: no direction is better than another one */
+    way = mod_space_to_system(mod_space_direction(ship, clock), (length > 0) ? mod_space_scale(way, 1 / length) : (VECTOR){1, 0, 0});
 
     int count = 0;
     WALL *walls = find_walls(ship->system, &count);
@@ -258,7 +260,7 @@ const SPACE_BODY *mod_space_line(const SPACE_BODY *ship, VECTOR way, double rang
 
         const double along = mod_space_dot(place, way), aside = sqrt(fmax(0, mod_space_dot(place, place) - along * along));
 
-        if (along > 0 && along - body->radius < *distance && aside <= body->radius + along * tan(width * M_PI / 180))
+        if (along > -body->radius && along - body->radius < *distance && aside <= body->radius + along * tan(width * M_PI / 180))
         {
             *distance = fmax(0, along - body->radius);
             *contact = &ship->contacts[i];
@@ -274,7 +276,7 @@ const SPACE_BODY *mod_space_line(const SPACE_BODY *ship, VECTOR way, double rang
 static double strength_of(const SEEN *ship, const SEEN *other, const WALL *walls, int count)
 {
     const VECTOR way = mod_space_subtract(other->place, ship->place);
-    const double sensors = ship->body->sensors, square = fmax(1, mod_space_dot(way, way)), strength = other->signature * ship->clear * sensors * sensors / square;
+    const double sensors = ship->body->sensors * ship->body->work[DEVICE_SENSORS], square = fmax(1, mod_space_dot(way, way)), strength = other->signature * ship->clear * sensors * sensors / square;
     double distance;
 
     if (strength < LOST_BELOW)
@@ -449,7 +451,7 @@ void mod_space_detect(SPACE_TELL_CONTACT told)
 
             seen->body = body;
             seen->clear = region ? 1 - region->hide : 1;
-            seen->signature = (body->signature + ((body->order != ORDER_NONE && !body->holding && !body->holder) ? body->glow * body->power : 0)) * seen->clear;
+            seen->signature = (body->signature + ((body->order != ORDER_NONE && !body->holding && !body->holder) ? body->glow * mod_space_power(body) : 0)) * seen->clear;
             mod_space_far(body, body->system->clock, &seen->place, &speed);
         }
     }

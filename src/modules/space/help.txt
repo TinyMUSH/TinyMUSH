@@ -21,7 +21,7 @@
   See also: @space, spget(), spset(), sporder(), splist(), spsystem(),
   spplan(), spwarp(), space orders, space autopilot, space docking, space
   sensors, space directions, space assisted, space gravity, space orbits, space
-  events, spcontacts(), spline().
+  events, space devices, space combat, spcontacts(), spline(), spfire().
  
 & space directions
   Topic: Directions in space
@@ -226,6 +226,77 @@
  
   See also: spcontacts(), spcontact(), spline(), space events.
  
+& space devices
+  Topic: The devices of a ship
+ 
+  A ship can have devices: what makes its energy, uses it, and can break. A
+  ship without any works too: its engines are always at their best.
+ 
+    reactor        Makes its output, in watts.
+    battery        Keeps energy, up to its capacity in joules.
+    engine, helm, warp, sensors
+                   Limit the thrust, the turnrate, the maxwarp and the range of
+                   the sensors.
+    shield, beam, launcher
+                   See 'help space combat'.
+    other          Does nothing: life support, doors... for the softcode.
+ 
+  Each device has a health from 0 to 1, and a demand in watts. When there is
+  not enough energy, each one gets a part that follows its share. A share of 0
+  switches it off. Its level is what it gives now: health, times the part of
+  its demand that it got. Engines, weapons and shields only want energy when
+  they need it. Without reactor nor battery, energy is not counted.
+ 
+  Example:
+  > think spset(Eagle,install,core reactor)[spset(Eagle,core/output,1e6)]
+  > think iter(spget(Eagle,devices),## [spget(Eagle,##/level)],,%r)
+  > think spset(Eagle,laser/share,5)
+ 
+  See also: spget(), spset(), space devices2, space combat.
+ 
+& space devices2
+  Topic: What a device has
+ 
+  Who controls the ship changes the share. The rest needs space_builder. All of
+  it is read with spget(<ship>,<device>/<what>).
+ 
+    share          Its priority, from 0 to 100.
+    health         From 0, destroyed, to 1.
+    level          What it gives now. Only to read.
+    demand         Energy that it wants, in watts.
+    output         For a reactor, in watts.
+    capacity       For a battery, or for each side of a shield, in joules.
+    charge         For a battery, in joules. For a weapon, from 0 to 1.
+    side           Where it is: a shot there breaks it more often. 0 to 5 for
+                   front, back, left, right, top, bottom, and -1 for none.
+    front, back, left, right, top, bottom
+                   What this side of a shield still stops, in joules.
+    energy, range  Of a weapon, in joules and in metres.
+    heading, pitch, angle
+                   Middle of what a weapon aims at, from the front of the ship,
+                   and how far from it, in degrees.
+    ammo, push     For a launcher: missiles left, and their acceleration.
+    sort           Only to read.
+ 
+  See also: space devices, space combat.
+ 
+& space combat
+  Topic: Weapons, shields and damage
+ 
+  A weapon takes its demand until it has the energy of a shot. A beam hits at
+  once: in full near the ship, half of it at the end of its range. A launcher
+  sends a missile, that flies to its goal and can be detected and shot.
+ 
+  A ship only shoots at its contacts, inside the angle and the range of the
+  weapon. A weak contact is often missed. What is in between gets the shot.
+ 
+  The shield of the side that is hit takes the energy first. The rest is
+  damage. When the ship has a hull, in joules, it also breaks devices, and the
+  ship is a wreck when its damage reaches the hull: nothing works any more.
+  What happens to the crew, the repairs and the texts are for the softcode.
+ 
+  See also: spfire(), spdamage(), space devices, space sensors, space events.
+ 
 & space events
   Topic: Events in space
  
@@ -252,6 +323,13 @@
     SPACE`CONTACT  About the contact %0. %1 is 'new', 'stronger' (ten times),
                    'lost' or 'back'. %2 is its strength.
     SPACE`REGION   It is in the nebula or the belt %0 (or 0), and not in %1.
+    SPACE`HIT      A shot of %0 joules on the side %1. Its shield took %2, and
+                   the hull %3. %4 is the contact that did it, or 0.
+    SPACE`DAMAGE   The health of the device %0 is now %1.
+    SPACE`DESTROYED
+                   Nothing is left of its hull.
+    SPACE`MISSILE  Its missile %0: 'hit', 'miss' or 'shot'. The hull of the
+                   goal took %2 joules.
     SPACE`JUMP     It went out of the gate %0, after it entered the gate %1.
     SPACE`LEAVE    It left the ground of the planet %0.
     SPACE`SYSTEM   The ship went from the system %1 to the system %0.
@@ -260,6 +338,37 @@
   > &SPACE`DONE Eagle=@emit The computer says: order %0, %1.
  
   See also: space orders, space docking, spsystem().
+ 
+& SPDAMAGE()
+  Function:  spdamage(<ship>, <energy>[, <heading>, <pitch>])
+ 
+  This function hurts a ship as a shot does: a shock, a mine, a fire... The
+  direction where it comes from is seen from the front of the ship. It gives
+  the side, what the shield took, and what the hull took. It needs the power
+  space_builder.
+ 
+  Example: a shock breaks something. %2 is its energy.
+  > &SPACE`COLLISION Eagle=think spdamage(me,%2)
+ 
+  See also: spfire(), space combat, space events.
+ 
+& SPFIRE()
+  Function:  spfire(<ship>, <weapon>, <contact>)
+ 
+  This function shoots at a contact, with a weapon that is charged. It gives:
+ 
+    hit c<number> <energy>   What was hit, and with how many joules.
+    miss
+    blocked <number>         A planet is in between.
+    launched <number>        A missile. SPACE`MISSILE tells its end.
+ 
+  or an error, when the weapon cannot shoot there or now.
+ 
+  Example:
+  > think spfire(Eagle,laser,c3)
+  hit c3 85210
+ 
+  See also: space combat, spcontacts(), space devices.
  
 & SPGET()
   Function:  spget(<body>, <what>)
@@ -289,7 +398,8 @@
  
   And what only a builder changes: mass, radius, thrust, turnrate, fuelmax,
   consumption, maxspeed, maxwarp, drag, landspeed, dockrange, exit, warntime,
-  sensors, signature, glow, hide, dust, inner, height, transponder,
+  sensors, signature, glow, hull, damage, hide, dust, inner, height,
+  transponder,
   rotation, airdensity and airheight. See 'help spset()'.
  
   Continued in 'help spget2'.
@@ -314,6 +424,9 @@
     lowest, highest, period, eccentricity, inclination
                    Its orbit: see 'help space orbits'.
     holder         The number of what it stands on or is docked to, or 0.
+    devices        The names of its devices. See 'help space devices'.
+    energymade, energyused
+                   In watts.
     region         The number of the nebula or the belt where it is, or 0.
     sphere         For a planet: up to where it attracts the ships.
  
@@ -354,6 +467,10 @@
                    gate, in metres. 0: never.
     exit           For a gate: the number of the gate where it leads.
     warntime       Seconds before a shock when it is told. 0: never.
+    install        <name> <sort>: a new device. See 'help space devices'.
+    uninstall      <name>
+    hull           Energy that destroys it, in joules. 0: nothing can.
+    damage         What it already took.
     sensors        Where they detect a signature of 1, in metres. 0: none.
     signature      How well the others detect it. Usually 1.
     glow           Added to its signature when its engines work.

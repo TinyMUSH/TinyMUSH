@@ -4132,6 +4132,241 @@ def test_spacesensors(new_server, checks):
     checks.check("no contact without a body", value("spcontacts(Hunter)") == "")
 
 
+def test_spacecombat(new_server, checks):
+    """The devices of a ship, their energy, its weapons and its shields, and what breaks."""
+    game = space_flight(new_server, checks, "spacecombat")
+
+    if not game:
+        return
+
+    wizard, value, number, does, refused, vector = game.wizard, game.value, game.number, game.does, game.refused, game.vector
+
+    def soon(call, wanted, name=None):
+        """Wait for this answer."""
+        limit, found = time.time() + TIMEOUT, value(call)
+
+        while (not found if wanted is True else wanted not in found) and time.time() < limit:
+            time.sleep(0.05)
+            found = value(call)
+
+        checks.check(name or f"{call}: {wanted}", bool(found) if wanted is True else wanted in found, found)
+        return found
+
+    def seconds(time_wanted=1):
+        """Let this time pass in space."""
+        start = number("spsystem(Empty,clock)")
+        game.wizard.run("@space/resume Empty")
+        limit = time.time() + TIMEOUT
+
+        while number("spsystem(Empty,clock)") < start + time_wanted and time.time() < limit:
+            time.sleep(0.05)
+
+        game.wizard.run("@space/pause Empty")
+
+    wizard.run("@space/new Empty=1")
+    wizard.run("@space/pause Empty")
+
+    for name, place in (("Red", "0 0 0"), ("Blue", "10000 0 0"), ("Green", "0 0 5e9")):
+        wizard.run(f"@create {name}")
+        wizard.run(f"@space/ship {name}=Empty")
+        does(f"spset({name},velocity,0 0 0)")
+        does(f"spset({name},position,{place})")
+        does(f"spset({name},radius,10)")
+        wizard.run(f"&SPACE`HIT {name}=&hit me=%0/%1/%2/%3/%4")
+        wizard.run(f"&SPACE`DAMAGE {name}=&broken me=[get(me/broken)] %0/%1")
+        wizard.run(f"&SPACE`DESTROYED {name}=&destroyed me=yes")
+        wizard.run(f"&SPACE`MISSILE {name}=&missile me=%1/%2")
+
+    # Energy: 1000 watts for two devices that want 1200
+    for call in ("install,", "install,core", "install,core coffee", "install,a/b reactor", "uninstall,core", "core/output,5"):
+        refused(f"spset(Red,{call})")
+
+    for call in ("install,core reactor", "core/output,1000", "install,radar sensors", "radar/demand,600", "radar/share,3", "install,life other", "life/demand,600", "sensors,1e6"):
+        does(f"spset(Red,{call})")
+
+    refused("spset(Red,install,Core battery)")
+    refused("spset(Red,core/colour,5)")
+    refused("spset(Red,core/level,1)")
+    refused("spset(Red,core/health,2)")
+    checks.check("devices", value("spget(Red,devices)") == "core radar life" and value("spget(Red,radar/sort)") == "sensors", value("spget(Red,devices)"))
+    seconds()
+    checks.check("the share decides", number("spget(Red,radar/level)") == 1 and abs(number("spget(Red,life/level)") - 400 / 600) < 1e-9, value("spget(Red,life/level)"))
+    checks.check("energy", number("spget(Red,energymade)") == 1000 and number("spget(Red,energyused)") == 1000)
+    does("spset(Red,radar/share,1)")
+    seconds()
+    checks.check("the same share", all(abs(number(f"spget(Red,{one}/level)") - 500 / 600) < 1e-9 for one in ("radar", "life")), value("spget(Red,radar/level)"))
+    strength = number("spcontact(Red,1,strength)")
+    does("spset(Red,radar/share,0)")
+    seconds()
+    checks.check("switched off", number("spget(Red,radar/level)") == 0 and number("spget(Red,life/level)") == 1 and value("spcontacts(Red)") == "")
+    does("spset(Red,radar/share,1)")
+    does("spset(Red,install,cell battery)")
+    does("spset(Red,cell/capacity,1000)")
+    does("spset(Red,cell/charge,1000)")
+    start = number("spsystem(Empty,clock)")
+    seconds()
+    took = number("spsystem(Empty,clock)") - start
+    checks.check("a battery gives the rest", number("spget(Red,radar/level)") == 1 and abs(number("spget(Red,cell/charge)") - (1000 - 200 * took)) < 1e-3, (value("spget(Red,cell/charge)"), took))
+    checks.check("a sensor with less energy sees less", abs(number("spcontact(Red,1,strength)") * (500 / 600) ** 2 - strength) < 1e-3 * strength, strength)
+    does("spset(Red,radar/share,0)")
+    does("spset(Red,life/demand,0)")
+    seconds(2)
+    checks.check("and is charged again", number("spget(Red,cell/charge)") == 1000, value("spget(Red,cell/charge)"))
+    does("spset(Red,radar/share,1)")
+
+    # What a damaged engine does
+    does("spset(Blue,mass,1000)")
+    does("spset(Blue,thrust,1000)")
+    does("spset(Blue,turnrate,10)")
+    does("spset(Blue,install,drive engine)")
+    does("spset(Blue,drive/health,0.25)")
+    does("sporder(Blue,thrust,1,0,0,2)")
+    seconds(2.5)
+    checks.check("a quarter of the push", abs(number("spget(Blue,speed)") - 0.5) < 1e-9, value("spget(Blue,speed)"))
+    does("spset(Blue,velocity,0 0 0)")
+    does("spset(Blue,position,10000 0 0)")
+    does("spset(Blue,maxwarp,9)")
+    does("spset(Blue,install,coil warp)")
+    does("spset(Blue,coil/health,0)")
+    wizard.run("&SPACE`DONE Blue=&done me=%0/%1")
+    does("sporder(Blue,warp,5)")
+    seconds()
+    soon("get(Blue/done)", "warp/impossible")
+    does("spset(Blue,uninstall,coil)")
+    does("spset(Blue,uninstall,drive)")
+    does("spset(Blue,velocity,0 0 0)")
+    does("spset(Blue,position,10000 0 0)")
+
+    # A beam against a shield, a hull and devices
+    refused("spfire(Red,laser,1)")
+
+    for call in ("uninstall,life", "install,laser beam", "laser/energy,1000", "laser/demand,500", "laser/range,20000", "laser/angle,30", "sensors,1e8"):
+        does(f"spset(Red,{call})")
+
+    for call in ("hull,2000", "install,screen shield", "screen/capacity,300", "install,helm helm", "install,pump other", "pump/side,1"):
+        does(f"spset(Blue,{call})")
+
+    for side in ("front", "back", "left", "right", "top", "bottom"):
+        does(f"spset(Blue,screen/{side},300)")
+
+    does("spset(Blue,sensors,1e8)")
+    refused("spfire(Red,laser,c1)")
+    seconds(3)
+    checks.check("charged", number("spget(Red,laser/charge)") == 1, value("spget(Red,laser/charge)"))
+    refused("spfire(Red,laser,c99)")
+    refused("spfire(Red,radar,c1)")
+    does("spset(Red,orientation,40 0 0)")
+    refused("spfire(Red,laser,c1)")
+    does("spset(Red,orientation,20 0 0)")
+    contact = value("spcontacts(Red)").split()[0]
+    shot = value(f"spfire(Red,laser,{contact})")
+    wanted = 1000 / (1 + (9990 / 20000) ** 2)
+    checks.check("a shot, weaker with the distance", shot == f"hit c{contact} {wanted:.0f}", (shot, wanted))
+    refused(f"spfire(Red,laser,{contact})")
+    hit = soon("get(Blue/hit)", True, "the target knows it").split("/")
+    checks.check("in the back, through the shield", hit[:4] == [f"{wanted:.0f}", "back", "300", f"{wanted - 300:.0f}"], hit)
+    checks.check("who did it", hit[4] in value("spcontacts(Blue)").split(), hit)
+    checks.check("the shield is empty on this side only", number("spget(Blue,screen/back)") == 0 and number("spget(Blue,screen/front)") == 300)
+    checks.check("the hull", abs(number("spget(Blue,damage)") - (wanted - 300)) < 1e-6, value("spget(Blue,damage)"))
+    soon("get(Blue/broken)", "/", "something is broken")
+    checks.check("really", min(number(f"spget(Blue,{one}/health)") for one in ("screen", "helm", "pump")) < 1)
+    does("spset(Blue,screen/health,1)")
+    does("spset(Blue,screen/demand,100)")
+    seconds(4)
+    checks.check("the shield is filled again", number("spget(Blue,screen/back)") == 300, value("spget(Blue,screen/back)"))
+
+    # Something in between gets the shot
+    does("spset(Green,position,5000 0 0)")
+    seconds()
+    shot = value(f"spfire(Red,laser,{contact})")
+    checks.check("another ship is in the way", shot.startswith("hit c") and not shot.startswith(f"hit c{contact} "), shot)
+    soon("get(Green/hit)", "back")
+    checks.check("without a hull, nothing breaks", value("get(Green/destroyed)") == "")
+    does("spset(Green,position,0 0 5e9)")
+
+    # At the same place, a line has no direction
+    does("spset(Green,position,0 0 0)")
+    seconds()
+    does("spset(Red,laser/charge,1)")
+    does("spset(Green,velocity,0 0 0)")
+    does("spset(Red,velocity,0 0 0)")
+    does("spset(Red,position,0 0 0)")
+    does("spset(Green,position,0 0 0)")
+    does("spset(Red,laser/angle,180)")
+    checks.check("a shot at the same place", value(f"spfire(Red,laser,[first(spcontacts(Red))])").endswith(" 1000"), value("spget(Green,damage)"))
+    does("spset(Green,position,0 0 5e9)")
+    does("spset(Red,position,0 0 0)")
+
+    # A missile
+    for call in ("install,tube launcher", "tube/energy,1500", "tube/range,1e6", "tube/ammo,2", "tube/push,500"):
+        does(f"spset(Red,{call})")
+
+    does("spset(Red,tube/charge,1)")
+    does("spset(Red,mass,1000)")
+    wizard.run("&hit Blue")
+    bodies = len(value("splist(Empty)").split())
+    shot = value(f"spfire(Red,tube,{contact})")
+    checks.check("launched", shot.startswith("launched ") and number("spget(Red,tube/ammo)") == 1 and len(value("splist(Empty)").split()) == bodies + 1, shot)
+    seconds()
+    checks.check("the target sees it", len(value("spcontacts(Blue)").split()) >= 2, value("spcontacts(Blue)"))
+    wizard.run("@space/resume Empty")
+    soon("get(Red/missile)", "hit/1200", "the missile hits, and its owner knows it")
+    hit = soon("get(Blue/hit)", "1500").split("/")
+    checks.check("from the same side", hit[1] == "back", hit)
+    wizard.run("@space/pause Empty")
+    checks.check("no missile any more", len(value("splist(Empty)").split()) == bodies)
+
+    # It is shot before it arrives
+    does("spset(Blue,install,gun beam)")
+    does("spset(Blue,gun/energy,10)")
+    does("spset(Blue,gun/range,1e6)")
+    does("spset(Red,tube/push,1)")
+    wizard.run("&missile Red")
+    value(f"spfire(Red,tube,{contact})")
+    refused(f"spfire(Red,tube,{contact})")
+    seconds(2)
+    missile = [one for one in value("spcontacts(Blue)").split() if value(f"spcontact(Blue,{one},sort)") == "missile"]
+    checks.check("its sort", len(missile) == 1, missile)
+    shot = "miss"
+
+    while shot == "miss" and missile:
+        does("spset(Blue,gun/charge,1)")
+        shot = value(f"spfire(Blue,gun,{missile[0]})")
+
+    checks.check("a hit", missile and shot.startswith(f"hit c{missile[0]} "), shot)
+    soon("get(Red/missile)", "shot")
+    checks.check("the missile is destroyed", len(value("splist(Empty)").split()) == bodies)
+
+    # Everything is kept, then the end
+    what = ["hull", "damage", "devices"] + [f"{one}/{two}" for one in ("screen", "gun", "pump") for two in ("health", "side", "capacity", "front", "back", "energy", "range", "angle", "charge", "sort")]
+    before = [value(f"spget(Blue,{one})") for one in what]
+    game.server.stop()
+    game.server.start()
+    game.wizard = wizard = god(game.server)
+    after = [value(f"spget(Blue,{one})") for one in what]
+    checks.check("the same after a restart", before == after, [one for one in zip(what, before, after) if one[1] != one[2]])
+    does("spset(Blue,screen/health,1)")
+    checks.check("the softcode hurts too", value("spdamage(Blue,1e6,0,80)").startswith("top 300 "), value("get(Blue/hit)"))
+    soon("get(Blue/destroyed)", "yes")
+    refused("spfire(Blue,gun,c1)")
+    does("sporder(Blue,thrust,1,0,0)")
+    speed = value("spget(Blue,velocity)")
+    seconds(2)
+    checks.check("a wreck does not move by itself", value("spget(Blue,velocity)") == speed and value("spcontacts(Blue)") == "", value("spget(Blue,velocity)"))
+
+    # Rights: the crew shares the energy, and does not repair by a number
+    wizard.run("@pcreate Joe=Same12-pass")
+    wizard.run("@chown Red=*Joe")
+    joe = Client(game.server, ("Joe", "Same12-pass"))
+    red = value("num(Red)")
+
+    for call, wanted in ((f"spset({red},laser/share,2)", "<<>>"), (f"spset({red},laser/health,1)", "PERMISSION DENIED"), (f"spset({red},laser/charge,1)", "PERMISSION DENIED"), (f"spset({red},install,x beam)", "PERMISSION DENIED"), (f"spset({red},damage,0)", "PERMISSION DENIED"), (f"spdamage({red},5)", "PERMISSION DENIED"), (f"spget({red},laser/share)", "<<2>>"), (f"spfire({value('spget(Blue,id)')},gun,c1)", "NO SUCH BODY")):
+        found = joe.run(f"think <<[{call}]>>")
+        checks.check(f"a player: {call.replace(red, 'Red')}", wanted in found, found)
+
+    joe.close()
+
+
 def test_bbs(new_server, checks):
     """The bulletin board: groups, messages, locks, what each player read, and its file."""
     secret = "Same12-pass"
@@ -18680,6 +18915,7 @@ TESTS = {
     "spaceorders": test_spaceorders,
     "spacecontacts": test_spacecontacts,
     "spacesensors": test_spacesensors,
+    "spacecombat": test_spacecombat,
     "ssh": test_ssh,
     "sshkeys": test_ssh_keys,
     "sshlines": test_ssh_whole_lines,

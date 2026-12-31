@@ -207,6 +207,8 @@ static const SPACE_NUMBER body_numbers[] = {
     {"dockrange", offsetof(SPACE_BODY, dock_range), 0, 1e9, 1},
     {"exit", offsetof(SPACE_BODY, exit), 0, INT32_MAX, 1},
     {"warntime", offsetof(SPACE_BODY, warn_time), 0, 1e6, 1},
+    {"hull", offsetof(SPACE_BODY, hull), 0, 1e29, 1},
+    {"damage", offsetof(SPACE_BODY, damage), 0, 1e29, 1},
     {"sensors", offsetof(SPACE_BODY, sensors), 0, 1e20, 1},
     {"signature", offsetof(SPACE_BODY, signature), 0, 1e20, 1},
     {"glow", offsetof(SPACE_BODY, glow), 0, 1e20, 1},
@@ -218,6 +220,62 @@ static const SPACE_NUMBER body_numbers[] = {
     {"airdensity", offsetof(SPACE_BODY, air_density), 0, 1e5, 1},
     {"airheight", offsetof(SPACE_BODY, air_height), 0, 1e8, 1},
     {NULL, 0, 0, 0, 0}};
+
+/** @brief What a device has */
+static const SPACE_NUMBER device_numbers[] = {
+    {"share", offsetof(SPACE_DEVICE, share), 0, 100, 1},
+    {"health", offsetof(SPACE_DEVICE, health), 0, 1, 1},
+    {"demand", offsetof(SPACE_DEVICE, demand), 0, 1e25, 1},
+    {"output", offsetof(SPACE_DEVICE, output), 0, 1e25, 1},
+    {"capacity", offsetof(SPACE_DEVICE, capacity), 0, 1e25, 1},
+    {"charge", offsetof(SPACE_DEVICE, charge), 0, 1e25, 1},
+    {"energy", offsetof(SPACE_DEVICE, energy), 0, 1e25, 1},
+    {"range", offsetof(SPACE_DEVICE, range), 0, 1e14, 1},
+    {"heading", offsetof(SPACE_DEVICE, heading), -360, 360, 1},
+    {"pitch", offsetof(SPACE_DEVICE, pitch), -90, 90, 1},
+    {"angle", offsetof(SPACE_DEVICE, angle), 0, 180, 1},
+    {"ammo", offsetof(SPACE_DEVICE, ammo), 0, 1e6, 1},
+    {"push", offsetof(SPACE_DEVICE, push), 0.01, 1e6, 1},
+    {"side", offsetof(SPACE_DEVICE, side), -1, ENGINE_COUNT - 1, 1},
+    {"front", offsetof(SPACE_DEVICE, sides[0]), 0, 1e25, 1},
+    {"back", offsetof(SPACE_DEVICE, sides[1]), 0, 1e25, 1},
+    {"left", offsetof(SPACE_DEVICE, sides[2]), 0, 1e25, 1},
+    {"right", offsetof(SPACE_DEVICE, sides[3]), 0, 1e25, 1},
+    {"top", offsetof(SPACE_DEVICE, sides[4]), 0, 1e25, 1},
+    {"bottom", offsetof(SPACE_DEVICE, sides[5]), 0, 1e25, 1},
+    {"level", offsetof(SPACE_DEVICE, level), 1, 0, 1}, /* Only to read */
+    {NULL, 0, 0, 0, 0}};
+
+/** @brief The number of a device that has this name, or NULL */
+static double *device_number(SPACE_DEVICE *device, const char *name, const SPACE_NUMBER **number)
+{
+    for (const SPACE_NUMBER *next = device_numbers; next->name; next++)
+    {
+        if (!strcasecmp(next->name, name))
+        {
+            *number = next;
+            return (double *)((char *)device + next->offset);
+        }
+    }
+
+    return NULL;
+}
+
+/** @brief "\<device>/\<what>": the device, and `what` becomes the end. NULL if there is no such device */
+static SPACE_DEVICE *split_device(const SPACE_BODY *body, const char **what)
+{
+    char name[DEVICE_NAME_SIZE] = "";
+    const size_t size = strcspn(*what, "/");
+
+    if (size >= DEVICE_NAME_SIZE)
+    {
+        return NULL;
+    }
+
+    XMEMCPY(name, *what, size);
+    *what += size + 1;
+    return mod_space_find_device(body, name);
+}
 
 /** @brief Where a body keeps this number */
 static double *number_of(const SPACE_BODY *body, const SPACE_NUMBER *number)
@@ -247,6 +305,24 @@ static bool write_property(const SPACE_BODY *body, const char *what, char *buff,
     const QUATERNION direction = mod_space_direction(body, clock);
     double angles[3] = {0, 0, 0}, horizon[3] = {0, 0, 0};
     VECTOR position, velocity, place, motion, wind;
+
+    if (strchr(what, '/'))
+    {
+        const SPACE_NUMBER *part = NULL;
+        SPACE_DEVICE *device = split_device(body, &what);
+        const double *found = device ? device_number(device, what, &part) : NULL;
+
+        if (found)
+        {
+            write_number(*found, buff, bufc);
+        }
+        else if (device && !strcasecmp(what, "sort"))
+        {
+            XSAFELBSTR(mod_space_device_sorts[device->sort], buff, bufc);
+        }
+
+        return device && (found || !strcasecmp(what, "sort"));
+    }
 
     mod_space_far(body, clock, &position, &velocity);
     mod_space_near(body, clock, &place, &motion);
@@ -290,6 +366,8 @@ static bool write_property(const SPACE_BODY *body, const char *what, char *buff,
         {"warp", (body->order == ORDER_WARP) ? body->wanted[0] : 0},
         {"primary", primary ? primary->id : 0},
         {"region", body->region},
+        {"energymade", body->energy_made},
+        {"energyused", body->energy_used},
         {"holder", body->holder ? body->holder->id : 0},
         {"altitude", primary ? distance - primary->radius : 0},
         {"latitude", primary ? atan2(place.z, hypot(place.x, place.y)) * 180 / M_PI : 0},
@@ -325,6 +403,13 @@ static bool write_property(const SPACE_BODY *body, const char *what, char *buff,
     if (!strcasecmp(what, "transponder"))
     {
         XSAFELBSTR(body->label, buff, bufc);
+    }
+    else if (!strcasecmp(what, "devices"))
+    {
+        for (int i = 0; i < body->device_count; i++)
+        {
+            XSAFESPRINTF(buff, bufc, i ? " %s" : "%s", body->devices[i].name);
+        }
     }
     else if (!strcasecmp(what, "position"))
     {
@@ -504,6 +589,84 @@ static const char *set_ground(dbref player, SPACE_BODY *body, const char *value)
     return NULL;
 }
 
+/** @brief spset(\<ship>, install, \<name> \<sort>) */
+static const char *install(SPACE_BODY *body, const char *value)
+{
+    char name[DEVICE_NAME_SIZE] = "";
+    const size_t size = strcspn(value, " ");
+    const char *sort = value + size + strspn(value + size, " ");
+
+    if (body->sort > SORT_STATION)
+    {
+        return "#-1 IT IS NOT A SHIP";
+    }
+
+    if (size == 0 || size >= DEVICE_NAME_SIZE || strcspn(value, "/%[]{}()\\,;\r\n\033") < size)
+    {
+        return "#-1 BAD NAME";
+    }
+
+    XMEMCPY(name, value, size);
+
+    if (mod_space_find_device(body, name))
+    {
+        return "#-1 NAME ALREADY USED";
+    }
+
+    for (int i = 0; i < DEVICE_COUNT; i++)
+    {
+        if (!strcasecmp(sort, mod_space_device_sorts[i]))
+        {
+            return mod_space_add_device(body, name, (SPACE_DEVICE_SORT)i) ? NULL : "#-1 TOO MANY DEVICES";
+        }
+    }
+
+    return "#-1 NO SUCH SORT OF DEVICE";
+}
+
+/** @brief spset(\<ship>, \<device>/\<what>, \<value>) */
+static const char *set_device(dbref player, SPACE_BODY *body, const char *what, const char *value)
+{
+    const SPACE_NUMBER *number = NULL;
+    SPACE_DEVICE *device = split_device(body, &what);
+    double *place = device ? device_number(device, what, &number) : NULL, v = 0;
+
+    if (!device)
+    {
+        return "#-1 NO SUCH DEVICE";
+    }
+
+    if (!place || number->low > number->high)
+    {
+        return "#-1 NO SUCH PROPERTY";
+    }
+
+    /* The crew shares the energy. The rest is what the ship is */
+    if (place != &device->share && !Space_Builder(player))
+    {
+        return "#-1 PERMISSION DENIED";
+    }
+
+    if (!mod_space_read_number(value, number->low, number->high, &v) || (place == &device->side && v != floor(v)))
+    {
+        return "#-1 BAD NUMBER";
+    }
+
+    *place = v;
+    device->charge = fmin(device->charge, (device->sort == DEVICE_BATTERY) ? device->capacity : 1);
+
+    for (int i = 0; i < ENGINE_COUNT; i++)
+    {
+        device->sides[i] = fmin(device->sides[i], device->capacity);
+    }
+
+    device->level = fmin(device->level, device->health);
+    device->level = (place == &device->health) ? device->health : device->level;
+    mod_space_use_devices(body);
+    wake(body);
+    return NULL;
+}
+
 /** @brief spset(): change something, if the player has the right to do it */
 static const char *set_property(dbref player, SPACE_BODY *body, const char *what, const char *value)
 {
@@ -514,6 +677,34 @@ static const char *set_property(dbref player, SPACE_BODY *body, const char *what
     if (body->sort == SORT_SHIP || !body->primary)
     {
         mod_space_settle(body, body->system->clock);
+    }
+
+    if (strchr(what, '/'))
+    {
+        return set_device(player, body, what, value);
+    }
+
+    if (!strcasecmp(what, "install") || !strcasecmp(what, "uninstall"))
+    {
+        SPACE_DEVICE *device = mod_space_find_device(body, value);
+
+        if (!Space_Builder(player))
+        {
+            return "#-1 PERMISSION DENIED";
+        }
+
+        if (!strcasecmp(what, "install"))
+        {
+            return install(body, value);
+        }
+
+        if (!device)
+        {
+            return "#-1 NO SUCH DEVICE";
+        }
+
+        mod_space_remove_device(body, device);
+        return NULL;
     }
 
     /* What the one who controls the ship can choose */
@@ -1427,7 +1618,7 @@ SPACE_FUNCTION(fun_spcontact)
         }
         else if (!strcasecmp(what, "sort"))
         {
-            XSAFELBSTR(mod_space_sorts[body->sort].name, buff, bufc);
+            XSAFELBSTR((body->missile > 0) ? "missile" : mod_space_sorts[body->sort].name, buff, bufc);
         }
         else
         {
@@ -1438,6 +1629,253 @@ SPACE_FUNCTION(fun_spcontact)
     {
         XSAFELBSTR("#-1 NO SUCH PROPERTY", buff, bufc);
     }
+}
+
+/* ---- Weapons ---- */
+
+/** @brief Tell a ship what a shot did to it, and forget a missile that has no hull any more */
+static void tell_hit(SPACE_BODY *body, const SPACE_HIT *hit, const SPACE_BODY *from)
+{
+    const dbref object = body->object;
+    int number = 0;
+
+    for (int i = 0; i < body->contact_count && from; i++)
+    {
+        number = (body->contacts[i].body == from && !body->contacts[i].lost) ? body->contacts[i].number : number;
+    }
+
+    if (!Good_obj(object) || Going(object))
+    {
+        return;
+    }
+
+    run_object_event(object, NOTHING, "SPACE`HIT", "%.0f\n%s\n%.0f\n%.0f\n%d", hit->energy, mod_space_sides[hit->side], hit->shield, hit->hull, number);
+
+    for (int i = 0; i < hit->broken_count; i++)
+    {
+        const SPACE_DEVICE *device = &body->devices[hit->broken[i]];
+
+        run_object_event(object, NOTHING, "SPACE`DAMAGE", "%s\n%.3f", device->name, device->health);
+    }
+
+    if (hit->destroyed)
+    {
+        run_object_event(object, NOTHING, "SPACE`DESTROYED", "%d", number);
+    }
+}
+
+/** @brief The end of a missile: tell who sent it */
+static void tell_missile(const SPACE_BODY *missile, const char *result, double hull)
+{
+    const SPACE_BODY *owner = mod_space_find_body(missile->missile_of);
+
+    if (owner && Good_obj(owner->object) && !Going(owner->object))
+    {
+        run_object_event(owner->object, NOTHING, "SPACE`MISSILE", "%d\n%s\n%.0f", missile->id, result, hull);
+    }
+}
+
+/** @brief A missile leaves the ship toward its goal. NULL if there is no place for it */
+static SPACE_BODY *launch(SPACE_BODY *ship, const SPACE_DEVICE *weapon, SPACE_BODY *goal, VECTOR way)
+{
+    SPACE_SYSTEM *system = ship->system;
+    const int64_t clock = system->clock;
+    VECTOR place, speed;
+
+    if (mod_space_count_bodies() >= mod_space_config.max_bodies)
+    {
+        return NULL;
+    }
+
+    SPACE_BODY *missile = mod_space_add_body(-1, system);
+
+    mod_space_far(ship, clock, &place, &speed);
+    missile->mass = 100;
+    missile->radius = 1;
+    missile->hull = 1;
+    missile->signature = 0.1;
+    missile->glow = 0.4;
+    missile->turn_rate = 180;
+    missile->missile = weapon->energy;
+    missile->missile_of = ship->id;
+    missile->thrust[ENGINE_FORWARD] = missile->mass * weapon->push;
+
+    /* Outside of the ship, already in the right direction */
+    mod_space_attach(missile, system, mod_space_add(place, mod_space_scale(way, ship->radius + missile->radius + 1)), mod_space_add(speed, mod_space_scale(way, 10)));
+    missile->orientation = missile->target = mod_space_from_angles(atan2(way.y, way.x) * 180 / M_PI, atan2(way.z, hypot(way.x, way.y)) * 180 / M_PI, 0);
+    missile->order = ORDER_INTERCEPT;
+    missile->goal = goal;
+    missile->goal_distance = goal->radius + missile->radius + 5;
+    missile->goal_until = clock + (int64_t)(fmin(1e9, 30 + 4 * sqrt(2 * weapon->range / weapon->push)) * SECOND);
+    return missile;
+}
+
+/** @brief spfire(\<ship>, \<weapon>, \<contact>): aim and shoot */
+SPACE_FUNCTION(fun_spfire)
+{
+    SPACE_BODY *ship = function_body(player, fargs[0], buff, bufc);
+    SPACE_DEVICE *weapon = ship ? mod_space_find_device(ship, trimmed(fargs[1])) : NULL;
+    char *number = trimmed(fargs[2]);
+    const SPACE_CONTACT *contact = NULL, *first = NULL;
+    const char *error = NULL;
+    VECTOR from, place, speed;
+    double distance = 0;
+
+    if (!ship)
+    {
+        return;
+    }
+
+    number += (*number == 'c' || *number == 'C');
+    contact = mod_space_find_contact(ship, plain_number(number));
+
+    if (!weapon || (weapon->sort != DEVICE_BEAM && weapon->sort != DEVICE_LAUNCHER))
+    {
+        error = "#-1 NO SUCH WEAPON";
+    }
+    else if (!contact || contact->body->system != ship->system)
+    {
+        error = "#-1 NO SUCH CONTACT";
+    }
+    else if (mod_space_is_wreck(ship) || weapon->health <= 0 || weapon->share <= 0)
+    {
+        error = "#-1 IT DOES NOT WORK";
+    }
+    else if (mod_space_is_docked(ship) || ship->order == ORDER_WARP)
+    {
+        error = "#-1 NOT WHILE DOCKED OR IN WARP";
+    }
+    else if (weapon->energy <= 0 || weapon->charge < 0.999)
+    {
+        error = "#-1 NOT CHARGED";
+    }
+    else if (weapon->sort == DEVICE_LAUNCHER && weapon->ammo < 1)
+    {
+        error = "#-1 NO MORE MISSILES";
+    }
+
+    if (error)
+    {
+        XSAFELBSTR(error, buff, bufc);
+        return;
+    }
+
+    SPACE_BODY *goal = contact->body;
+    const int64_t clock = ship->system->clock;
+
+    mod_space_far(ship, clock, &from, &speed);
+    mod_space_far(goal, clock, &place, &speed);
+    place = mod_space_subtract(place, from);
+
+    const VECTOR side = mod_space_to_ship(mod_space_direction(ship, clock), place);
+    const double heading = weapon->heading * M_PI / 180, pitch = weapon->pitch * M_PI / 180, length = fmax(1e-3, mod_space_length(place));
+    const VECTOR middle = {cos(heading) * cos(pitch), sin(heading) * cos(pitch), sin(pitch)};
+
+    if (mod_space_dot(side, middle) / length < cos(weapon->angle * M_PI / 180) - 1e-9)
+    {
+        XSAFELBSTR("#-1 IT CANNOT AIM THERE", buff, bufc);
+        return;
+    }
+
+    if (length - goal->radius > weapon->range)
+    {
+        XSAFELBSTR("#-1 TOO FAR", buff, bufc);
+        return;
+    }
+
+    if (weapon->sort == DEVICE_LAUNCHER)
+    {
+        const SPACE_BODY *missile = launch(ship, weapon, goal, mod_space_scale(place, 1 / length));
+
+        if (!missile)
+        {
+            XSAFELBSTR("#-1 TOO MANY BODIES", buff, bufc);
+            return;
+        }
+
+        weapon->charge = 0;
+        weapon->ammo--;
+        XSAFESPRINTF(buff, bufc, "launched %d", missile->id);
+        return;
+    }
+
+    weapon->charge = 0;
+
+    /* A weak contact is hard to aim at: one chance in two at the limit of the sensors */
+    if (mod_space_chance() > contact->strength / (contact->strength + 1) && contact->strength < 1000)
+    {
+        XSAFELBSTR("miss", buff, bufc);
+        return;
+    }
+
+    const SPACE_BODY *planet = mod_space_line(ship, side, length, 0, &first, &distance);
+
+    if (planet)
+    {
+        XSAFESPRINTF(buff, bufc, "blocked %d", planet->id);
+        return;
+    }
+
+    /* Something can be in between: it gets the shot */
+    if (first)
+    {
+        contact = first;
+        goal = contact->body;
+    }
+
+    const double part = distance / fmax(1, weapon->range), energy = weapon->energy * weapon->health / (1 + part * part);
+    SPACE_HIT hit;
+
+    mod_space_settle(goal, clock);
+    mod_space_hurt(goal, energy, mod_space_to_ship(mod_space_direction(goal, clock), mod_space_scale(place, -1)), &hit);
+    XSAFESPRINTF(buff, bufc, "hit c%d %.0f", contact->number, hit.energy);
+    tell_hit(goal, &hit, ship);
+
+    if (goal->missile > 0)
+    {
+        tell_missile(goal, "shot", 0);
+        mod_space_remove_body(goal);
+    }
+}
+
+/** @brief spdamage(\<ship>, \<energy>[, \<heading>, \<pitch>]): the softcode hurts a ship: a shock, a fire, a mine... */
+SPACE_FUNCTION(fun_spdamage)
+{
+    SPACE_BODY *ship = NULL;
+    double v[3] = {0, 0, 0};
+    SPACE_HIT hit;
+
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 4, buff, bufc))
+    {
+        return;
+    }
+
+    if (!Space_Builder(player))
+    {
+        XSAFELBSTR("#-1 PERMISSION DENIED", buff, bufc);
+        return;
+    }
+
+    if ((ship = function_body(player, fargs[0], buff, bufc)) == NULL)
+    {
+        return;
+    }
+
+    for (int i = 1; i < nfargs; i++)
+    {
+        if (ship->sort > SORT_STATION || !mod_space_read_number(fargs[i], (i == 1) ? 0 : -360, (i == 1) ? 1e29 : 360, &v[i - 1]))
+        {
+            XSAFELBSTR("#-1 BAD NUMBER", buff, bufc);
+            return;
+        }
+    }
+
+    const double heading = v[1] * M_PI / 180, pitch = v[2] * M_PI / 180;
+
+    mod_space_settle(ship, ship->system->clock);
+    mod_space_hurt(ship, v[0], (VECTOR){cos(heading) * cos(pitch), sin(heading) * cos(pitch), sin(pitch)}, &hit);
+    XSAFESPRINTF(buff, bufc, "%s %.0f %.0f", mod_space_sides[hit.side], hit.shield, hit.hull);
+    tell_hit(ship, &hit, NULL);
 }
 
 /** @brief spline(\<ship>, \<heading>, \<pitch>, \<range>[, \<width>]): the first thing in this direction, from the front of the ship */
@@ -1824,7 +2262,7 @@ static void do_space(dbref player, dbref cause __attribute__((unused)), int key,
         break;
 
     case SPACE_SET:
-        property = strrchr(what, '/');
+        property = strchr(what, '/');
 
         if (property)
         {
@@ -1978,6 +2416,52 @@ static void tell_contact(const SPACE_BODY *ship, const SPACE_CONTACT *contact, c
     }
 }
 
+/** @brief A missile explodes, or is lost */
+static void explode(SPACE_BODY *missile)
+{
+    SPACE_BODY *goal = missile->arrived_at ? mod_space_find_body(missile->arrived_at) : NULL;
+    SPACE_HIT hit = {0};
+
+    if (goal && goal->sort <= SORT_STATION)
+    {
+        mod_space_settle(goal, goal->system->clock);
+        mod_space_hurt(goal, missile->missile, mod_space_to_ship(mod_space_direction(goal, goal->system->clock), missile->blast), &hit);
+        tell_hit(goal, &hit, mod_space_find_body(missile->missile_of));
+    }
+
+    tell_missile(missile, goal ? "hit" : "miss", hit.hull);
+
+    if (goal && goal->missile > 0)
+    {
+        /* Two missiles that meet */
+        tell_missile(goal, "shot", 0);
+        mod_space_remove_body(goal);
+    }
+
+    mod_space_remove_body(missile);
+}
+
+/** @brief Did a missile arrive during this second? It explodes at the end of it */
+static void follow_missile(SPACE_FLIGHT *flight)
+{
+    SPACE_BODY *missile = flight->body;
+    const SPACE_BODY *goal = flight->hit ? flight->hit : ((flight->happened & HAPPENED_DONE) && flight->order == ORDER_INTERCEPT) ? missile->goal : NULL;
+    VECTOR from, place, speed;
+
+    if (goal)
+    {
+        mod_space_far(&flight->before, missile->system->before, &from, &speed);
+        mod_space_far(goal, missile->system->before, &place, &speed);
+        missile->blast = mod_space_subtract(from, place);
+    }
+
+    if (goal || missile->order != ORDER_INTERCEPT || missile->system != flight->before.system)
+    {
+        missile->arrived = ORDER_INTERCEPT;
+        missile->arrived_at = goal ? goal->id : 0;
+    }
+}
+
 /** @brief A ship is at its station or its gate: ask the lock of this one, then dock or jump */
 static void arrive(SPACE_BODY *ship)
 {
@@ -2073,6 +2557,13 @@ static void pass_time(int64_t elapsed)
         flight->before = *body;
         flight->order = body->order;
 
+        mod_space_run_devices(body, (double)(body->system->clock - body->system->before) / SECOND);
+
+        if (flight->before.order == ORDER_WARP && body->order == ORDER_NONE)
+        {
+            flight->happened = HAPPENED_STUCK;
+        }
+
         if (contact && body->goal && mod_space_in_reach(body, body->goal))
         {
             mod_space_settle(body, body->system->clock);
@@ -2080,7 +2571,7 @@ static void pass_time(int64_t elapsed)
         }
         else if (body->sort == SORT_SHIP)
         {
-            flight->happened = mod_space_advance(body, body->system->clock, &flight->report);
+            flight->happened |= mod_space_advance(body, body->system->clock, &flight->report);
         }
     }
 
@@ -2102,6 +2593,12 @@ static void pass_time(int64_t elapsed)
         }
 
         flight->happened |= mod_space_cross(body);
+
+        if (body->missile > 0)
+        {
+            follow_missile(flight);
+        }
+
         enter_region(body, system);
 
         if (flight->happened)
@@ -2122,7 +2619,7 @@ static void pass_time(int64_t elapsed)
 
         if (body->arrived)
         {
-            arrive(body);
+            (body->missile > 0) ? explode(body) : arrive(body);
             next = mod_space_bodies;
         }
     }
@@ -2206,6 +2703,8 @@ static CMDENT mod_space_cmdtable[] = {
 static FUN mod_space_functable[] = {
     {"SPCONTACT", fun_spcontact, 3, 0, CA_NO_SLAVE | CA_NO_GUEST, NULL},
     {"SPCONTACTS", fun_spcontacts, 1, 0, CA_NO_SLAVE | CA_NO_GUEST, NULL},
+    {"SPDAMAGE", fun_spdamage, 0, FN_VARARGS | FN_DBFX, CA_NO_SLAVE | CA_NO_GUEST, NULL},
+    {"SPFIRE", fun_spfire, 3, FN_DBFX, CA_NO_SLAVE | CA_NO_GUEST, NULL},
     {"SPGET", fun_spget, 2, 0, CA_PUBLIC, NULL},
     {"SPLIST", fun_splist, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"SPORDER", fun_sporder, 0, FN_VARARGS | FN_DBFX, CA_NO_SLAVE | CA_NO_GUEST, NULL},

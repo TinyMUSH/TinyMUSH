@@ -79,7 +79,7 @@ static double speed_to_stop(const SPACE_BODY *ship, const SITUATION *now, double
 {
     const VECTOR front = mod_space_to_system(ship->orientation, (VECTOR){1, 0, 0});
     const double angle = acos(fmax(-1, fmin(1, -mod_space_dot(front, way)))) * DEGREES;
-    const double turn = (ship->turn_rate > 0) ? angle / ship->turn_rate : 0;
+    const double turn = (mod_space_turn_rate(ship) > 0) ? angle / mod_space_turn_rate(ship) : 0;
     const double reach = fmax(0, distance - fmax(0, closing) * turn);
 
     return fmin(now->limit, fmin(sqrt(2 * now->brake * reach), distance / now->response));
@@ -199,7 +199,7 @@ static VECTOR avoid(const SPACE_BODY *ship, const SITUATION *now, int64_t when, 
 /** @brief Highest acceleration, by its main engine */
 static double main_push(const SPACE_BODY *ship)
 {
-    return ship->thrust[ENGINE_FORWARD] * ship->power / mod_space_total_mass(ship);
+    return ship->thrust[ENGINE_FORWARD] * mod_space_power(ship) / mod_space_total_mass(ship);
 }
 
 /** @brief Look at the ship and its goal */
@@ -353,7 +353,7 @@ static bool pilot_land(const SPACE_BODY *ship, int64_t when, const SITUATION *no
     const VECTOR way = direction_of(mod_space_subtract(site, mod_space_scale(up, mod_space_dot(up, site))));
 
     /* A ship that turns slowly cannot push up and to the side one after the other: it must come more slowly */
-    const double brake = now->brake / (1 + 10 / ship->turn_rate);
+    const double brake = now->brake / (1 + 10 / mod_space_turn_rate(ship));
 
     /* Down only when it is near the place: never under a third of the distance that remains */
     const double near = fmax(50, 8 * now->push * time * time);
@@ -394,7 +394,7 @@ static bool pull_up(const SPACE_BODY *ship, const SITUATION *now, VECTOR *wanted
 
     /* The turn takes time too, and the ship falls more during it */
     const VECTOR front = mod_space_to_system(ship->orientation, (VECTOR){1, 0, 0});
-    const double turn = acos(fmax(-1, fmin(1, mod_space_dot(front, up)))) * DEGREES / ship->turn_rate;
+    const double turn = acos(fmax(-1, fmin(1, mod_space_dot(front, up)))) * DEGREES / mod_space_turn_rate(ship);
     const double later = climb - fall * turn, lost = (later < 0) ? -(climb + later) / 2 * turn + later * later / (2 * brake) : 0;
 
     if (height > low + fmax(0, lost))
@@ -450,9 +450,9 @@ double mod_space_pilot_step(const SPACE_BODY *ship)
         time = fmax(time, 0.02 * wrong / fmax(now.push, 1e-6));
     }
 
-    if (ship->turning && ship->turn_rate > 0)
+    if (ship->turning && mod_space_turn_rate(ship) > 0)
     {
-        time = fmin(time, 5 / ship->turn_rate);
+        time = fmin(time, 5 / mod_space_turn_rate(ship));
     }
 
     return fmax(time, 0.02);
@@ -482,7 +482,7 @@ int mod_space_pilot(SPACE_BODY *ship, double time, double force[3])
     VECTOR wanted = {0, 0, 0};
     bool done = false;
 
-    if (now.push <= 0 || ship->turn_rate <= 0 || when > ship->goal_until || (ship->goal && ship->goal->system != ship->system))
+    if (now.push <= 0 || mod_space_turn_rate(ship) <= 0 || when > ship->goal_until || (ship->goal && ship->goal->system != ship->system))
     {
         return HAPPENED_STUCK;
     }
@@ -562,7 +562,7 @@ int mod_space_pilot(SPACE_BODY *ship, double time, double force[3])
 
     for (int i = 0; i < 3; i++)
     {
-        const double strongest = ship->thrust[2 * i + (parts[i] < 0)] * ship->power;
+        const double strongest = ship->thrust[2 * i + (parts[i] < 0)] * mod_space_power(ship);
 
         force[i] = copysign(fmin(fabs(parts[i]) * mass, strongest), parts[i]);
     }
