@@ -3021,7 +3021,7 @@ def test_space(new_server, checks):
         checks.check("skipped: no module space", True)
         return
 
-    write_file(server.config, read_file(server.config) + "\nmodule space\ncommand_quota_max 100000\nretry_limit 100\n")
+    write_file(server.config, read_file(server.config) + "\nmodule space\ncommand_quota_max 100000\ncommand_quota_increment 100000\nretry_limit 100\n")
     server.start()
     wizard = god(server)
 
@@ -3036,6 +3036,7 @@ def test_space(new_server, checks):
         found = ""
 
         while f"<<{expected}>>" not in found and time.time() < limit:
+            time.sleep(0.05)
             found = wizard.run(f"think <<[{call}]>>")
 
         checks.check(name, f"<<{expected}>>" in found, f"{found!r} instead of {expected}")
@@ -3187,7 +3188,7 @@ def test_space(new_server, checks):
     says(wizard, "@space/place Sol=0 0 0", "Done")
     says(wizard, "@space/place Vega=0.001 0 0", "TOO CLOSE")
     says(wizard, "@space/place Vega=0.1 0 0", "Done")
-    says(wizard, "@space/factor 0=100", "Done")
+    says(wizard, "@space/factor 0=1000", "Done")
     wizard.run("&SPACE`SYSTEM Enterprise=&trip me=[get(me/trip)]<%1-%0>")
     wizard.run("think [spset(Enterprise,velocity,0 0 0)][spset(Enterprise,position,9e13 0 0)][sporder(Enterprise,warp,9)]")
     wizard.run("@space/resume Sol")
@@ -3205,6 +3206,17 @@ def test_space(new_server, checks):
     fly(3, "Vega")
     soon("event of the edge", "get(Enterprise/done)", "warp/edge")
     close("the end of a system without a place", numbers("spget(Enterprise,x)"), [-1e14])
+
+    # The clock of a system can be so fast that a ship goes further than the next one in a second: it stops at the border
+    says(wizard, "@space/new Fast=100000", "System")
+    says(wizard, "@space/place Fast=-0.1 0 0", "Done")
+    wizard.run("@create Comet")
+    wizard.run("&SPACE`SYSTEM Comet=&trip me=[get(me/trip)]<%0>")
+    says(wizard, "@space/ship Comet=Fast", "in space")
+    wizard.run("think [spset(Comet,maxwarp,9)][spset(Comet,orientation,0 0 0)][sporder(Comet,warp,9)]")
+    soon("it enters the next system", "get(Comet/trip)", "<0><1>")
+    wizard.run("@space/remove Comet")
+    says(wizard, "@space/delete Fast", "Done")
 
     # Wrong numbers
     for value in ("nan nan nan", "inf 0 0", "1 2", "1 2 3 4", "1e400 0 0", "0x1 0 0", "", "a b c", "1e15 0 0", "1,2,3"):

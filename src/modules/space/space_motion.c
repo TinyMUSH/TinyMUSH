@@ -1294,6 +1294,15 @@ int mod_space_cross(SPACE_BODY *body)
 
     if (system->id != DEEP_SPACE && system->placed)
     {
+        /* At its border: the clock of this system does not count further, and the ship would pass the next one */
+        const VECTOR way = mod_space_scale(speed, (double)(system->clock - system->before) / SECOND), from = mod_space_subtract(now, way);
+        const double a = mod_space_dot(way, way), b = mod_space_dot(from, way), c = mod_space_dot(from, from) - SYSTEM_RADIUS * SYSTEM_RADIUS;
+
+        if (a > 0 && c < 0)
+        {
+            now = mod_space_add(from, mod_space_scale(way, fmin(1, (sqrt(b * b - a * c) - b) / a)));
+        }
+
         mod_space_settle(body, system->clock);
         mod_space_attach(body, mod_space_find_system(DEEP_SPACE), mod_space_add(mod_space_scale(system->place, LIGHT_YEAR), now), body->velocity);
         return HAPPENED_ARRIVED;
