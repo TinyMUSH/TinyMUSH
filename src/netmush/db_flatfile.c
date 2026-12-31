@@ -19,6 +19,7 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <ctype.h>
 #include <fcntl.h>
 #include <stdbool.h>
 #include <unistd.h>
@@ -122,6 +123,56 @@ bool db_flatfile_complete(FILE *f)
 }
 
 /**
+ * @brief Is this a flatfile of RhostMUSH?
+ *
+ * It starts like those of TinyMUSH 2, but each object has more fields. The last one is a list of zones, that ends with
+ * -1. In TinyMUSH 2, the last field is a word of flags, which is never -1.
+ *
+ * @param f File, read again from its beginning after this
+ * @return true if RhostMUSH wrote it
+ */
+static bool rhost_flatfile(FILE *f)
+{
+	char line[SBUF_SIZE] = "", previous[SBUF_SIZE] = "";
+	bool whole = true, found = false;
+	int fields = -1; /* Lines since the first object: its name is not a field */
+
+	rewind(f);
+
+	while (fgets(line, sizeof(line), f))
+	{
+		bool start = whole; /* A long line comes in several parts */
+
+		whole = strchr(line, '\n') != NULL;
+
+		if (!start)
+		{
+			continue;
+		}
+
+		if (fields >= 0)
+		{
+			fields++;
+		}
+		else if (line[0] == '!' && isdigit((unsigned char)line[1]))
+		{
+			fields = 0;
+		}
+
+		if (fields > 1 && (!strcmp(line, "<\n") || (line[0] == '>' && isdigit((unsigned char)line[1]))))
+		{
+			found = !strcmp(previous, "-1\n");
+			break;
+		}
+
+		memcpy(previous, line, sizeof(previous));
+	}
+
+	rewind(f);
+	return found;
+}
+
+/**
  * @brief Find the flatfiles of the other servers, that would be refused later or, worse, loaded with errors
  *
  * TinyMUX 2 gives other meanings to some attributes, flags and powers. The versions 1 and 2 of its format can also come
@@ -147,6 +198,10 @@ static const char *foreign_flatfile(FILE *f)
 	else if (!strncmp(start, "+V", 2) && next && (!strncmp(next + 1, "dbversion ", 10) || !strncmp(next + 1, "savedtime ", 10) || !strncmp(next + 1, "+FLAGS", 6)))
 	{
 		server = "PennMUSH";
+	}
+	else if (!strncmp(start, "+V", 2) && (strtol(start + 2, NULL, 10) & V_XFLAGS) && rhost_flatfile(f))
+	{
+		server = "RhostMUSH";
 	}
 
 	return server;

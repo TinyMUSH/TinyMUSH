@@ -14233,6 +14233,37 @@ def imported_penn(place):
     return write_files(place, {"game.flat": gzip.compress(text.encode("latin-1")), "comsys.db": gzip.compress(channels.encode()), "mail.db": gzip.compress(mail.encode())})
 
 
+def imported_rhost(place):
+    """The same database with RhostMUSH 4: texts without quotes, a return before the newlines that are in them, and twelve words of flags"""
+    # Passwords as RhostMUSH keeps them: those of #1 (potrzebie), and of Elsa and Shut (elsa-Pass1)
+    god_hash = "$6$saltsaltsalt$8umS/n3aOlvc.AcVRwlx/nbV89XakxvM27iNiNC1v9RkcutwbpOKFdb3NtGZ9hxmf50TykNd8PMaUIJteaFLz1"
+    elsa_hash = "$6$saltsaltsalt$mmB48Kk.lFtp0mlhbiM5jhJUGYgq9J5CMiEVDUbA0OmZPuA/jKysz/BeHaUCwSDMgmKrnin2Ae4EWvFclVZ8O0"
+
+    def thing(number, name, places, lock, owner, parent, flags, toggles=(), zones=(), attributes=()):
+        """The places are the location, the contents, the exits, the link and the next object"""
+        lines = [f"!{number}", name, *map(str, places), lock, str(owner), str(parent), "10", *map(str, flags), *map(str, (*toggles, *[0] * (8 - len(toggles)))), *map(str, zones), "-1"]
+        return "\n".join(lines + [f">{a}\n" + v.replace("\n", "\r\n") for a, v in attributes] + ["<", ""])
+
+    created = (228, "Thu Dec 31 10:50:16 2026")
+    text = "+V74247\n+S11\n+N264\n" + "".join(f"+A{n}\n{name}\n" for n, name in (
+        (256, "0:NOTE"), (257, "0:WARNINGS"), (258, "0:PROPDIR"), (259, "0:RING"), (260, "0:HUES"), (261, "4:SECRET"), (262, "0:COST_OF_A_VERY_LONG_NAME_THAT_IS_CUT"), (263, "0:CODE")))
+    text += thing(0, "Limbo", (-1, 1, 7, -1, -1), "", 1, -1, (0, 0, 0x8000, 0), (), (), ((6, "A room"), (245, "<[name(me)]>")))
+    text += thing(1, "Wizard", (0, -1, -1, 0, 2), "", 1, -1, (0x8013, 0, 0x8000, 0), (), (), ((5, god_hash), (49, "20"), (38, "15")))
+    # BUILDER is the rank of the architects, and the power tel_anything has its second level
+    text += thing(2, "Elsa", (0, -1, -1, 0, 3), "", 2, -1, (3, 0x20000000, 0x8000, 0), (0x100, 0, 0, 2 << 4), (), (
+        (5, elsa_hash), (58, "Els"), (30, "Thu Dec 31 10:50:16 2026"), (246, "10.1.2.3")))
+    text += thing(3, "Bell", (0, -1, -1, 0, 4), "(1|2)", 2, 5, (0x20100001, 0, 0, 0), (), (6, 8), (
+        created, (6, "%crRed%cn and %%cr"), (256, "plain \u00e9t\u00e9"), (257, "mine"), (258, "hers"), (259, "$ring *:@pemit %#=ding %0"), (260, "\x012:131072:%x0xC7a%c0X1Fb%xn%c"),
+        (261, "\x011:4:secret"), (262, "long"), (263, 'say "a\\\\b"'), (197, "Elf"), (234, "#1")))
+    text += thing(4, "Mute", (0, -1, -1, 0, -1), "(1|(256:pl*\n&(!4)))", 2, -1, (1, 0, 0x8000, 0), (), (), ((259, "$mute:@pemit %#=never"), (256, "one\n\ntwo\n"), (59, "#2")))
+    text += thing(5, "Parent", (0, -1, -1, 0, -1), "", 1, -1, (0x21, 0x10, 0x8000, 0), (), (), ((256, "of the parent"), (263, "inherited")))
+    text += thing(6, "Zone", (0, -1, -1, 0, -1), "", 1, -1, (1, 0, 0x8020, 0), (), (3,), ((188, "#2"), (6, "The zone")))
+    text += thing(7, "Out;o", (0, -1, 0, 0, -1), "", 1, -1, (2, 0, 0, 0))
+    text += thing(8, "Shut", (0, -1, -1, 0, -1), "", 8, -1, (-2147483645, 0, 0x8001, 0), (0, 0, 0, 0, 0, 4), (), ((5, elsa_hash),))
+    text += thing(9, "Lost", (0, -1, -1, 0, -1), "", 1, -1, (1, 0x400000, 0, 0))
+    return write_files(place, {"game.flat": text + "***END OF DUMP***\n"})
+
+
 def write_files(place, files):
     """Write texts or bytes to a new directory, and return their paths"""
     os.makedirs(place)
@@ -14245,7 +14276,7 @@ def write_files(place, files):
 
 
 def test_import(new_server, checks):
-    """Games of TinyMUX and PennMUSH: scripts/import_flatfile.py, the server that loads the result, and the old passwords."""
+    """Games of TinyMUX, PennMUSH and RhostMUSH: scripts/import_flatfile.py, the server that loads the result, and the old passwords."""
     def convert(server, source, *args):
         return subprocess.run([sys.executable, os.path.join(server.dir, "scripts", "import_flatfile.py"), source, *args], capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT)
 
@@ -14271,9 +14302,10 @@ def test_import(new_server, checks):
         done = convert(server, old, os.path.join(server.dir, "damaged.flat"))
         checks.check(f"mux: cut after {size}", done.returncode == 1 and done.stderr.startswith("Cannot import: ") and not os.path.exists(os.path.join(server.dir, "damaged.flat")), done.stderr)
 
-    for kind, build in (("mux", imported_mux), ("penn", imported_penn)):
+    for kind, build in (("mux", imported_mux), ("penn", imported_penn), ("rhost", imported_rhost)):
         server = new_server(kind, start=False)
-        game, channels, mail = build(os.path.join(server.dir, "old"))
+        game, *others = build(os.path.join(server.dir, "old"))
+        options = [text for pair in zip(("--channels", "--mail"), others) for text in pair]
         plain = game
 
         if kind == "penn":
@@ -14283,7 +14315,7 @@ def test_import(new_server, checks):
                 out.write(f.read())
 
         checks.check(f"{kind}: the server refuses the old file", server.refuses_to_start(["--load-flatfile", plain]))
-        done = convert(server, game, os.path.join(server.dir, "new.flat"), "--channels", channels, "--mail", mail)
+        done = convert(server, game, os.path.join(server.dir, "new.flat"), *options)
         checks.check(f"{kind}: converted", done.returncode == 0, done.stdout + done.stderr)
         checks.check(f"{kind}: what must be corrected is told", "PROPDIR -> IMPORTED_PROPDIR" in done.stdout, done.stdout)
         checks.check(f"{kind}: nothing is overwritten", convert(server, game, os.path.join(server.dir, "new.flat")).returncode != 0)
@@ -14301,19 +14333,37 @@ def test_import(new_server, checks):
             "texts": ("[get(#3/CODE)] [get(#3/IMPORTED_PROPDIR)] [strlen(get(#3/HUES))]", 'say "a\\\\b" hers 10'),
             "attribute flags": ("[hasflag(#3/SECRET,wizard)][hasflag(#3/NOTE,wizard)][hasflag(#3/NOTE,visual)]", "100"),
             "colors": ("[escape(translate(get(#3/HUES),p))]", "\\%xr\\%xhred\\%xn \\%x<#ff8800>orange\\%xn"),
-            "quota": ("[get(#1/quota)]/[get(#1/rquota)]", "20 20 20 20 20/15 15 15 15 15" if kind == "mux" else "19 19 19 19 19/15 15 15 15 15"),
+            "quota": ("[get(#1/quota)]/[get(#1/rquota)]", "20 20 20 20 20/15 15 15 15 15" if kind != "penn" else "19 19 19 19 19/15 15 15 15 15"),
             "locks": ("[elock(#3,#1)][elock(#3,#2)][elock(#3,#4)][elock(#6/controllock,#2)][elock(#6/controllock,#4)]", "11010"),
             "alias": ("[pmatch(Els)] [locate(me,o,e)]", "#2 #7"),
             "dates": ("[left(rest(objid(#3),:),5)]", "17987"),
         }
 
-        if kind == "mux":
+        if kind != "penn":
             expected["own names"] = ("[get(#3/WARNINGS)] [get(#3/COST_OF_A_VERY_LONG_NAME_THAT_I)] [get(#0/nameformat)] [get(#2/lastip)] [get(#2/last)] [strlen(get(#3/NOTE))]", "mine long <[name(me)]> 10.1.2.3 Thu Dec 31 10:50:16 2026 9")
             expected["%c is a color"] = ("[get(#3/desc)]", "%xrRed%xn and %%cr")
         else:
             expected["other locks"] = ("[elock(#3/uselock,#1)][elock(#3/uselock,#2)][elock(#3/enterlock,#3)][elock(#3/droplock,#1)][elock(#3/leavelock,#4)][elock(#3/pagelock,#4)][elock(#3/tportlock,#4)][elock(#3/uselock,#4)]", "11110100")
             expected["tree"] = ("[get(#3/TREE`LEAF)][hasflag(#3/TREE`LEAF,no_inherit)] [get(#3/MORE)] [get(#3/LOCK_USER_FOO)] [strlen(get(#3/NOTE))]", "leaf1 inherited #1 9")
             expected["lines"] = ("[strlen(get(#3/LINES))]", "7")
+
+        if kind == "rhost":
+            expected["watcher"] = ("[hasflag(#1,watcher)][hasflag(#2,watcher)][hasflag(#2,staff)][hasflag(#2,cost)]", "1011")
+            expected["texts"] = ("[get(#3/CODE)] [get(#3/IMPORTED_PROPDIR)] [get(#3/RACE)]", 'say "a\\\\b" hers Elf')
+            expected["attribute flags"] = ("[hasflag(#3/SECRET,wizard)][hasflag(#3/NOTE,wizard)][hasflag(#3/NOTE,visual)][hasflag(#3/HUES,visual)]", "1001")
+            expected["colors"] = ("[get(#3/HUES)]", "%x<199>a%x/<31>b%xn%c")
+            expected["lines"] = ("[strlen(get(#4/NOTE))]", "12")
+            expected["lock with a newline"] = ("[elock(#4,#1)][elock(#4,#3)][elock(#4,#4)][elock(#4,#2)][elock(#4/enterlock,#2)][elock(#4/enterlock,#3)]", "110010")
+            expected["destroyed object"] = ("[type(#9)]", get("[type(#4000)]"))
+            shut = Client(server, ("Shut", "wrong-Pass1"))
+
+            for password in ("elsa-Pass1", "*"):
+                shut.send(f"connect Shut {password}")
+                shut.read_until(b"different password")
+
+            checks.check("rhost: the level of a power is told", "#2/tel_anything" in done.stdout, done.stdout)
+            checks.check("rhost: NOCONNECT", "Shut" not in client.run("WHO") and "Shut (#8)" in done.stdout, done.stdout)
+            shut.close()
 
         for name, (question, answer) in expected.items():
             found = get(question)
@@ -14326,13 +14376,16 @@ def test_import(new_server, checks):
         client.run("give Elsa=1000")  # She has what a command costs, but it costs 1 more now and then
         checks.check(f"{kind}: $ command", "ding dong" in elsa.run("ring dong") or b"ding dong" in elsa.read_until(b"ding dong"))
         checks.check(f"{kind}: NO_COMMAND", "Huh?" in elsa.run("mute"))
-        checks.check(f"{kind}: mail", "Hello Elsa" in elsa.run("@mail 1") and "Subject" in elsa.run("@mail"))
-        checks.check(f"{kind}: channel", "Public" in elsa.run("comlist"), elsa.run("comlist"))
+
+        if others:
+            checks.check(f"{kind}: mail", "Hello Elsa" in elsa.run("@mail 1") and "Subject" in elsa.run("@mail"))
+            checks.check(f"{kind}: channel", "Public" in elsa.run("comlist"), elsa.run("comlist"))
         elsa.close()
         elsa = Client(server, ("Elsa", "elsa-Pass1"))
         checks.check(f"{kind}: the same password after its new hash", "I am Elsa" in elsa.run("think I am [name(me)]"))
         elsa.close()
-        checks.check(f"{kind}: new hash", stored_password(dump_flatfile(server, client), 2).startswith("$2b$"))
+        # RhostMUSH has the SHA-512 of the system, which is still good: it stays
+        checks.check(f"{kind}: new hash", stored_password(dump_flatfile(server, client), 2).startswith("$6$" if kind == "rhost" else "$2b$"))
 
 
 def test_flat_format(new_server, checks):
