@@ -128,6 +128,11 @@ void cf_init(void)
 	mushconf.login_fail_limit = 10;
 	mushconf.connection_log = 0;
 	mushconf.connection_log_days = 30;
+	mushconf.create_limit = 10;
+	mushconf.create_limit_period = 3600;
+	mushconf.forbid_site_file = XSTRDUP("", "mushconf.forbid_site_file");
+	mushconf.register_site_file = XSTRDUP("", "mushconf.register_site_file");
+	mushconf.guest_site_file = XSTRDUP("", "mushconf.guest_site_file");
 	mushconf.recover_days = 30;
 	mushconf.recover_size = 50;
 	mushconf.snapshot_limit = 20;

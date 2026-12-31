@@ -2138,6 +2138,146 @@ def test_login_limit(new_server, checks):
     checks.check("nothing was counted", wizard.run("@admin login_fail_limit=5") is not None and refused not in visitor(f"connect Joe {secret}")[0])
 
 
+def test_site_files(new_server, checks):
+    """The files of addresses: which ones are refused, or restricted, and how the server reads them again."""
+    server = new_server("sitefiles", start=False)
+    forbid, register, guest = (os.path.join(server.dir, "configs", f"{name}.txt") for name in ("forbid", "register", "guest"))
+    write_file(server.config, read_file(server.config) + f"""
+command_quota_max 100000
+permit_site 127.40.0.8/32
+register_site 127.40.0.9/32
+forbid_site_file {forbid}
+register_site_file {register}
+guest_site_file {guest}
+""")
+    write_file(forbid, """# A comment
+; another one
+127.0.0.0/30 ; public lists have this computer
+127.40.0.0/24 # a network
+127.40.0.16/28
+127.40.3.7
+127.41.0.0/17\t127.99.0.0/16
+  127.41.128.0/17
+2001:db8::/32
+nonsense
+127.50.0.0/33
+127.50.0.0/
+127.50.0.0/x
+0.0.0.0/0
+::/0
+::ffff:127.50.0.0/112
+127.60.0.0/16, """ + "x" * 5000 + "\n127.61.0.0/16")
+    write_file(register, "\r\n127.42.0.0/16\r\n127.43.0.0/16\r\n")
+    write_file(guest, "127.43.0.0/16\n")
+    server.start()
+    wizard = god(server)
+    log = os.path.join(server.dir, "output.log")
+
+    def answer(address, line="WHO"):
+        """What an address gets, or None if the server closes the connection."""
+        with socket.create_connection(("127.0.0.1", server.port), TIMEOUT, source_address=(address, 0)) as sock:
+            sock.settimeout(TIMEOUT)
+            sock.sendall(f"{line}\n".encode())
+            text = b""
+
+            while b"logged in" not in text and b"registration" not in text.lower() and b"Goodbye" not in text:
+                try:
+                    more = sock.recv(65536)
+                except ConnectionResetError:
+                    more = b""
+
+                if not more:
+                    return None if b"logged in" not in text else text.decode(errors="replace")
+
+                text += more
+
+            return text.decode(errors="replace")
+
+    checks.check("this computer is never refused", answer("127.0.0.1") is not None)
+
+    if has_local_address("127.40.0.1"):
+        for address, refused in (("127.40.0.0", True), ("127.40.0.1", True), ("127.40.0.255", True), ("127.40.1.0", False), ("127.39.255.255", False), ("127.40.3.6", False), ("127.40.3.7", True),
+                                 ("127.40.3.8", False), ("127.41.0.1", True), ("127.41.200.1", True), ("127.99.0.1", False), ("127.50.0.1", False), ("127.60.0.1", True), ("127.61.0.1", True),
+                                 ("127.40.0.8", False), ("127.40.0.9", False), ("127.0.0.2", True), ("127.42.0.1", False)):
+            checks.check(f"{address} refused: {refused}", (answer(address) is None) == refused)
+
+        shown = wizard.run("@list site_information")
+        checks.check("@list site_information", all(re.search(line, shown) for line in (rf"Forbidden +8 addresses or networks in {forbid}", rf"Registration +2 addresses .* {register}", r"NoGuest +1 addresses")), shown)
+
+    found = [line for line in read_file(log).splitlines() if "this is not an address" in line]
+    checks.check("wrong lines in the log", len(found) == 5 and "line 10:" in found[0], found)
+
+    # Read again
+    write_file(forbid, "\n".join(f"127.{a}.{b}.{c}" for a in range(100, 104) for b in range(100) for c in range(0, 250, 2)))
+    start = time.time()
+    wizard.run("@readcache")
+    checks.check("50000 addresses", time.time() - start < 3 and "50000 addresses" in wizard.run("@list site_information"), time.time() - start)
+
+    if has_local_address("127.40.0.1"):
+        checks.check("the new file", answer("127.40.0.1") is not None and answer("127.101.50.8") is None and answer("127.101.50.9") is not None)
+
+    os.unlink(forbid)
+    checks.check("a file that is not there", "Cannot read" in wizard.run("@readcache") and "50000 addresses" in wizard.run("@list site_information"))
+    wizard.run("@admin forbid_site_file=")
+    wizard.run("@readcache")
+    checks.check("no file any more", "Forbidden" not in wizard.run("@list site_information"), wizard.run("@list site_information"))
+
+
+def test_create_limit(new_server, checks):
+    """An address can only create so many characters."""
+    secret, refused, created = "Same12-pass", "Too many new characters from your address. Try again in ", "I am <"
+    server = new_server("createlimit", start=False)
+    port = server.port + API_PORT
+    write_file(server.config, read_file(server.config) + f"\ncommand_quota_max 100000\ncreate_limit 3\ncreate_limit_period 1000\napi_port {port}\n")
+    server.start()
+    wizard = god(server)
+
+    def create(name, address="127.0.0.1", line=None):
+        with socket.create_connection(("127.0.0.1", server.port), TIMEOUT, source_address=(address, 0)) as sock:
+            sock.settimeout(TIMEOUT)
+            sock.sendall(f"{line or f'create {name} {secret}'}\nthink I am <[name(me)]>\nQUIT\n".encode())
+            text = b""
+
+            while True:
+                try:
+                    more = sock.recv(65536)
+                except ConnectionResetError:
+                    more = b""
+
+                if not more:
+                    return text.decode(errors="replace")
+
+                text += more
+
+    checks.check("up to the limit", all(f"{created}{name}>" in create(name) for name in ("One", "Two")))
+    checks.check("a refused name is not counted", created not in create("One") and created not in create("#12"))
+    checks.check("the third", f"{created}Three>" in create("Three"))
+    found = create("Four")
+    seconds = re.search(r"again in (\d+) second", found)
+    checks.check("over the limit", refused in found and created not in found and seconds and 200 < int(seconds.group(1)) <= 334, found)
+    checks.check("no character", "#-1" in wizard.run("think pmatch(*Four)"))
+    checks.check("create without a password", refused in create("Four", line="create Four"))
+    checks.check("a login is not limited", f"{created}One>" in create("One", line=f"connect One {secret}"))
+    checks.check("nor a wizard", "#-1" not in wizard.run("@pcreate Five=Same12-pass") and "#-1" not in wizard.run("think pmatch(*Five)"))
+
+    if has_local_address("127.0.0.2"):
+        checks.check("another address", f"{created}Six>" in create("Six", "127.0.0.2"))
+
+    if os.path.exists(os.path.join(server.dir, "netmush-api")):
+        checks.check("the slave", wait_for(lambda: "running" in wizard.run("think slaves(api,state)")))
+        client = RawWebSocket(port)
+        client.answer()
+        client.message()
+        client.send(1, json.dumps({"id": 1, "op": "create", "name": "Seven", "password": secret}).encode())
+        found = client.message()
+        checks.check("the web", found.get("ok") is False and found["error"] == "create_failed" and refused in str(found), str(found))
+        client.close()
+
+    checks.check("the log", "Create of 'Four' refused (too many new characters)" in read_file(os.path.join(server.dir, "logs", "netmush.log")))
+    wizard.run("@admin create_limit=0")
+    checks.check("no limit with 0", all(f"{created}{name}>" in create(name) for name in ("Ten", "Eleven", "Twelve", "Thirteen", "Fourteen")))
+
+
 def test_cron_edges(new_server, checks):
     """@cron with huge numbers and wrong days, @crondel with or without an attribute."""
     server = new_server("cronedges")
@@ -19356,7 +19496,7 @@ def test_password_changes(new_server, checks):
     """The game goes on while passwords are created and changed, and the guests share one hash."""
     server = new_server("passwordchanges", start=False)
     # The changes are not written during the test: a slow disk would be measured with the passwords
-    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ncommand_quota_increment 100000\nnumber_guests 30\ndb_commit_interval 600\n")
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ncommand_quota_increment 100000\nnumber_guests 30\ndb_commit_interval 600\ncreate_limit 0\n")
     server.start()
     wizard = god(server)
     wizard.run("@pcreate Visitor=Same12-pass")
@@ -19410,11 +19550,14 @@ def test_password_changes(new_server, checks):
     def longest(clients, last):
         """Longest answer of the game while the clients wait for theirs."""
         done = threading.Event()
+        errors = []
 
         def wait():
             try:
                 for client in clients:
                     client.read_until(last, TIMEOUT + 3 * count * one)
+            except Failure as error:
+                errors.append(str(error))
             finally:
                 done.set()
 
@@ -19426,6 +19569,7 @@ def test_password_changes(new_server, checks):
             wizard.run("think here")
             times.append(time.time() - start)
         thread.join()
+        checks.check("every client has its answer", not errors, errors)
         return max(times)
 
     joe.send("\n".join(["@password wrong=Other12-pass"] * count + ["think finished"]))
@@ -19616,6 +19760,8 @@ TESTS = {
     "queueedges": test_queue_edges,
     "refusedlogins": test_refused_logins,
     "loginlimit": test_login_limit,
+    "sitefiles": test_site_files,
+    "createlimit": test_create_limit,
     "cronedges": test_cron_edges,
     "lockpaths": test_lock_paths,
     "possessives": test_possessives,

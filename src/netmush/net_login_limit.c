@@ -1,7 +1,7 @@
 /**
  * @file net_login_limit.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Limit the wrong passwords of each address
+ * @brief Limit the wrong passwords and the new characters of each address
  * @ingroup net
  * @version 4.0
  *
@@ -13,6 +13,9 @@
  * A login that works erases nothing: otherwise, the owner of a character could try the passwords of the others.
  *
  * The idea and the names of these settings come from TinyMUX, by Brazilofmux.
+ *
+ * create_limit and create_limit_period do the same for the characters made at the login screen, an idea from
+ * RhostMUSH, where the limit is for the whole game.
  *
  * @copyright Copyright (C) 1989-2027 TinyMUSH development team.
  *            You may distribute under the terms the Artistic License,
@@ -50,6 +53,7 @@ typedef struct
 } LIMITER;
 
 static LIMITER failures = {.limit = &mushconf.login_fail_limit, .period = &mushconf.login_fail_period};
+static LIMITER creations = {.limit = &mushconf.create_limit, .period = &mushconf.create_limit_period};
 
 /** @brief Clock in seconds, which nobody can change */
 static double clock_seconds(void)
@@ -163,4 +167,23 @@ int login_wait(const struct in6_addr *address)
 int login_failed(const struct in6_addr *address)
 {
 	return limiter_count(&failures, address);
+}
+
+/**
+ * @brief How long must this address wait before it can create a character?
+ *
+ * @return Seconds, 0 if it can now, or if this is not the network
+ */
+int create_wait(const struct in6_addr *address)
+{
+	return IN6_IS_ADDR_UNSPECIFIED(address) ? 0 : limiter_wait(&creations, address);
+}
+
+/** @brief Count a new character */
+void create_done(const struct in6_addr *address)
+{
+	if (!IN6_IS_ADDR_UNSPECIFIED(address))
+	{
+		limiter_count(&creations, address);
+	}
 }

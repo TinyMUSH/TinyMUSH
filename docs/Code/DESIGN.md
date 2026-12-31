@@ -482,6 +482,16 @@ The module `bbs`, which does what Myrddin's BBS does in softcode. The test is `b
 - **The table has 512 places and never grows.** When it is full, the address with the fewest wrong passwords leaves.
 - It does not stop an attack from thousands of addresses. Good passwords do.
 
+### New characters, and files of addresses
+
+Two ideas of RhostMUSH, where the limit of new characters is for the whole game, and closes it to everybody when it is reached.
+
+- **The limit is for each address**, with the same code as the wrong passwords (`LIMITER`). Only a character that was made counts: a name that is taken or refused does not.
+- **The files are sorted ranges, and not rules**: the server finds an address in a list of 100000 with 17 comparisons, where the rules are read from the first one.
+- **The rules come before the files**, so `permit_site` is the exception to a public list.
+- **`127.0.0.1` and `::1` are never in the files**: public lists have the whole `127.0.0.0/8`, and the web server of the game connects from there. A line for all the addresses is refused too.
+- **A file that cannot be read changes nothing**: the server keeps what it had.
+
 ### Login screens
 
 `connect.txt` for everybody, then the text of the protocol, such as `connect_ssh.txt`. The test is `loginpages`.

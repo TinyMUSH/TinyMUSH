@@ -80,6 +80,7 @@ The databases, the flatfiles, the backups and the logs contain private messages 
 
 - Only open the ports of the game in the firewall: 6250 by default, and those of `ssh_port`, `tls_port` and `api_port` if you use them.
 - `forbid_site` in `netmush.conf` refuses connections from an address, and `register_site` keeps it from creating characters. With `ipv6 yes`, write rules for IPv6 too: those for IPv4 addresses do not stop it.
+- `forbid_site_file` does the same for a long list of addresses in a file, such as a public one, and `create_limit` limits the new characters of each address: see `wizhelp forbid_site_file` and `wizhelp create_limit`.
 - Telnet is not encrypted: passwords cross the network as they are. [SSH](INSTALL.md#ssh) encrypts them. Keep `db/ssh_host_key` and the backups, which have a copy, secret: who has this key can pretend to be your game.
 - [TLS](INSTALL.md#telnet-with-tls) encrypts Telnet and the public API, on their own ports. Only the account of the game must be able to read the key of the certificate.
 

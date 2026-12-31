@@ -397,7 +397,7 @@ static void read_login_command(DESC *d, const char *command)
 			send_request(d, player, password, NULL);
 		}
 	}
-	else if (!strncmp(word, "cr", 2) && (mushconf.control_flags & CF_LOGIN) && !(d->host_info & H_REGISTRATION))
+	else if (!strncmp(word, "cr", 2) && (mushconf.control_flags & CF_LOGIN) && !(d->host_info & H_REGISTRATION) && !create_wait(&d->address))
 	{
 		char *text = trim_spaces(password); /* As create_player() */
 

@@ -28,7 +28,7 @@
  *
  * The first entry that matches decides if the site is permitted, needs a registration or is forbidden (or for the
  * other list, if it is suspect). guest_site is another question: it is added to the answer, unless a permit_site
- * matched before it.
+ * matched before it. The files of addresses are for those that no rule decides.
  *
  * @param host      Address
  * @param site_list Rules
@@ -37,7 +37,7 @@ int site_check(const struct in6_addr *host, SITE *site_list)
 {
 	SITE *this;
 	int flag = 0;
-	bool decided = false;
+	bool decided = false, permitted = false;
 
 	for (this = site_list; this; this = this->next)
 	{
@@ -60,9 +60,18 @@ int site_check(const struct in6_addr *host, SITE *site_list)
 
 			if (this->flag == 0)
 			{
+				permitted = true;
 				break;
 			}
 		}
+	}
+
+	/* The rules come first: a permit_site is an exception to the files */
+	if (site_list == mushstate.access_list && !permitted)
+	{
+		const int files = site_lists_check(host);
+
+		flag |= decided ? files & H_GUEST : files;
 	}
 
 	return flag;
@@ -211,4 +220,5 @@ void list_siteinfo(dbref player)
 
 	list_sites(player, mushstate.access_list, "Site Access", S_ACCESS, width, true, false);
 	list_sites(player, mushstate.suspect_list, "Suspected Sites", S_SUSPECT, width, false, true);
+	site_lists_show(player);
 }

@@ -97,6 +97,8 @@ extern void fun_addrlog(char *buff, char **bufc, dbref player, dbref caller, dbr
 /* net_login_limit.c */
 extern int login_wait(const struct in6_addr *address);
 extern int login_failed(const struct in6_addr *address);
+extern int create_wait(const struct in6_addr *address);
+extern void create_done(const struct in6_addr *address);
 
 /* net_passwords.c */
 extern void passwords_ready(void);
@@ -196,6 +198,9 @@ extern void session_close_all(int reason);
 extern bool session_keep(int fd, bool keep);
 
 /* net_site.c */
+extern void site_lists_load(dbref player);
+extern int site_lists_check(const struct in6_addr *address);
+extern void site_lists_show(dbref player);
 extern int site_check(const struct in6_addr *host, SITE *site_list);
 extern void list_siteinfo(dbref player);
 
