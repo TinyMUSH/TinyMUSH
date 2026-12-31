@@ -118,36 +118,22 @@ void fun_flags(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 }
 
 /**
- * @brief andflags, orflags: Check a list of flags.
+ * @brief Does an object have all these flags, or one of them?
  *
- * @param buff Output buffer
- * @param bufc Output buffer tracker
- * @param player DBref of player
- * @param caller Not used
- * @param cause DBref oc cause
- * @param fargs Function's arguments
- * @param nfargs Not used
- * @param cargs Not used
- * @param ncargs Not used
+ * @param player  Who asks
+ * @param it      Object
+ * @param letters Letters of the flags. A ! before a letter means "not this flag"
+ * @param type    Not 0: one of them is enough
  */
-void handle_flaglists(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+static bool has_flag_letters(dbref player, dbref it, const char *letters, int type)
 {
-	char *s;
+	const char *s;
 	char flagletter[2];
 	FLAGSET fset;
 	FLAG p_type;
-	int negate, temp, type;
-	dbref it = match_thing(player, fargs[0]);
-	type = Is_Func(LOGIC_OR);
-	negate = temp = 0;
+	int negate = 0, temp = 0;
 
-	if (!Good_obj(it) || (!(mushconf.pub_flags || Examinable(player, it) || (it == cause))))
-	{
-		XSAFELBCHR('0', buff, bufc);
-		return;
-	}
-
-	for (s = fargs[1]; *s; s++)
+	for (s = letters; *s; s++)
 	{
 		/**
 		 * Check for a negation sign. If we find it, we note it and
@@ -166,8 +152,7 @@ void handle_flaglists(char *buff, char **bufc, dbref player, dbref caller, dbref
 
 		if (!*s)
 		{
-			XSAFELBCHR('0', buff, bufc);
-			return;
+			return false;
 		}
 
 		flagletter[0] = *s;
@@ -184,8 +169,7 @@ void handle_flaglists(char *buff, char **bufc, dbref player, dbref caller, dbref
 			 */
 			if (!type)
 			{
-				XSAFELBCHR('0', buff, bufc);
-				return;
+				return false;
 			}
 			else
 			{
@@ -215,16 +199,40 @@ void handle_flaglists(char *buff, char **bufc, dbref player, dbref caller, dbref
 				 * and do have it.
 				 *
 				 */
-				XSAFEBOOL(buff, bufc, type);
-
-				return;
+				return type;
 			}
 
 			/* Otherwise, move on to check the next flag. */
 		}
 	}
 
-	XSAFEBOOL(buff, bufc, !type);
+	return !type;
+}
+
+/**
+ * @brief andflags, orflags: Check a list of flags.
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller Not used
+ * @param cause DBref oc cause
+ * @param fargs Function's arguments
+ * @param nfargs Not used
+ * @param cargs Not used
+ * @param ncargs Not used
+ */
+void handle_flaglists(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	dbref it = match_thing(player, fargs[0]);
+
+	if (!Good_obj(it) || (!(mushconf.pub_flags || Examinable(player, it) || (it == cause))))
+	{
+		XSAFELBCHR('0', buff, bufc);
+		return;
+	}
+
+	XSAFEBOOL(buff, bufc, has_flag_letters(player, it, fargs[1], Is_Func(LOGIC_OR)));
 }
 
 /**
