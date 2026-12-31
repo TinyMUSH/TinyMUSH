@@ -43,7 +43,7 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
-### v4.0.0.XXXX
+### v4.0.0.1576
 
 - The calculations no longer see the colors of the numbers: `add(ansi(r,10),1)` gave 1, and `ladd()` forgot the first number of a colored list. This is for all the functions of numbers, bits, vectors and logic, `lnum()` and `spellnum()`.
 - **Fixes a defect of v4.0.0.1572:** `whentrue()`, `whenfalse()` and those like them cut the end of the text when it had colors, and `firstof()` and `allof()` lost the colors.
