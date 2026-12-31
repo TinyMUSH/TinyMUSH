@@ -589,7 +589,7 @@ class Game:
 
         if key not in self.definitions:
             used = {n for n, _, _ in self.definitions.values()}
-            number = number if number is not None and number not in used else max(used | {FIRST_USER_ATTR - 1}) + 1
+            number = number if number is not None and number >= FIRST_USER_ATTR and number not in used else max(used | {FIRST_USER_ATTR - 1}) + 1
             self.definitions[key] = (number, name, [f for f in flags if f])
 
     def put(self, obj, name, text, flags=(), owner=None):
