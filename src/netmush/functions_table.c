@@ -722,6 +722,7 @@ FUN flist[] = {
     /**
      * - L -
      */
+    {"KEEPFLAGS", handle_filter_flags, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"LADD", fun_ladd, 0, FN_VARARGS | FN_PLAIN, CA_PUBLIC, NULL},
     {"LALIGN", fun_lalign, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"LAND", handle_logic, 0, FN_VARARGS | LOGIC_LIST | LOGIC_AND | FN_PLAIN, CA_PUBLIC, NULL},
@@ -868,6 +869,7 @@ FUN flist[] = {
     {"PEMIT", fun_pemit, 2, FN_OUTFX, CA_PUBLIC, NULL},
     {"PFIND", fun_pfind, 1, 0, CA_PUBLIC, NULL},
     {"PI", fun_pi, 1, FN_PLAIN, CA_PUBLIC, NULL},
+    {"PGREP", perform_grep, 0, FN_VARARGS | GREP_EXACT | GREP_PARENT, CA_PUBLIC, NULL},
     {"PICKRAND", fun_pickrand, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"RANDWORD", fun_pickrand, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"PLAYMEM", fun_playmem, 1, 0, CA_PUBLIC, NULL},
@@ -919,6 +921,7 @@ FUN flist[] = {
     {"REGPARSE", perform_regparse, 3, FN_VARFX, CA_PUBLIC, NULL},
     {"REGPARSEI", perform_regparse, 3, FN_VARFX | REG_CASELESS, CA_PUBLIC, NULL},
     {"REMAINDER", fun_remainder, 2, FN_PLAIN, CA_PUBLIC, NULL},
+    {"REMFLAGS", handle_filter_flags, 0, FN_VARARGS | FLAGS_REMOVE, CA_PUBLIC, NULL},
     {"REMIT", fun_remit, 2, FN_OUTFX, CA_PUBLIC, NULL},
     {"REMOVE", fun_remove, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"REPEAT", fun_repeat, 2, 0, CA_PUBLIC, NULL},
@@ -946,6 +949,7 @@ FUN flist[] = {
      */
     {"S", fun_s, -1, 0, CA_PUBLIC, NULL},
     {"SANDBOX", handle_ucall, 0, FN_VARARGS | UCALL_SANDBOX, CA_PUBLIC, NULL},
+    {"SAFEBUFF", fun_safebuff, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"SCRAMBLE", fun_scramble, 1, 0, CA_PUBLIC, NULL},
     {"SEARCH", fun_search, -1, 0, CA_PUBLIC, NULL},
     {"SECS", fun_secs, 0, 0, CA_PUBLIC, NULL},
@@ -965,6 +969,7 @@ FUN flist[] = {
     {"SHR", fun_shr, 2, FN_PLAIN, CA_PUBLIC, NULL},
     {"SHUFFLE", fun_shuffle, 0, FN_VARARGS, CA_PUBLIC, NULL},
     {"SIGN", fun_sign, 1, FN_PLAIN, CA_PUBLIC, NULL},
+    {"SINGLETIME", handle_duration, 1, DURATION_SINGLE, CA_PUBLIC, NULL},
     {"SIN", handle_trig, 1, FN_PLAIN, CA_PUBLIC, NULL},
     {"SIND", handle_trig, 1, TRIG_DEG | FN_PLAIN, CA_PUBLIC, NULL},
     {"SLAVES", fun_slaves, 0, FN_VARARGS, CA_WIZARD, NULL},

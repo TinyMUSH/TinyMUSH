@@ -1096,6 +1096,11 @@ void handle_duration(char *buff, char **bufc, dbref player, dbref caller, dbref 
 		}
 
 		first = false;
+
+		if (Is_Func(DURATION_SINGLE))
+		{
+			break;
+		}
 	}
 }
 

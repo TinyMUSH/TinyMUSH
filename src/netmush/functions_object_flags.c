@@ -236,6 +236,63 @@ void handle_flaglists(char *buff, char **bufc, dbref player, dbref caller, dbref
 }
 
 /**
+ * @brief keepflags(\<list>, \<flags>[, \<delim>[, \<odelim>]]): the objects that have these flags, and remflags(): the others
+ *
+ * The flags are those of andflags(). After a |, one of them is enough, as with orflags().
+ */
+void handle_filter_flags(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	const int removes = Is_Func(FLAGS_REMOVE);
+	const char *letters = NULL;
+	char *list = NULL, *start = NULL;
+	bool any = false;
+	Delim isep, osep;
+
+	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 4, buff, bufc) || !delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 3, &isep, DELIM_STRING))
+	{
+		return;
+	}
+
+	if (nfargs < 4)
+	{
+		osep = isep;
+	}
+	else if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+	{
+		return;
+	}
+
+	letters = fargs[1] + strspn(fargs[1], " ");
+	any = *letters == '|';
+	letters += (*letters == '|' || *letters == '&');
+	list = trim_space_sep(fargs[0], &isep);
+	start = *bufc;
+
+	while (list && *list && !Too_Much_CPU())
+	{
+		char *item = split_token(&list, &isep);
+
+		init_match(player, item, NOTYPE);
+		match_everything(MAT_EXIT_PARENTS);
+
+		const dbref it = match_result();
+
+		/* What is not an object is in none of the two lists. A hidden flag is as a flag that is not there */
+		if (!Good_obj(it) || (mushconf.pub_flags || Examinable(player, it) || it == cause ? has_flag_letters(player, it, letters, any) : false) == (removes != 0))
+		{
+			continue;
+		}
+
+		if (*bufc != start)
+		{
+			print_separator(&osep, buff, bufc);
+		}
+
+		XSAFELBSTR(item, buff, bufc);
+	}
+}
+
+/**
  * @brief Auxiliary function for fun_hasflag
  *
  * @param player DBref of player

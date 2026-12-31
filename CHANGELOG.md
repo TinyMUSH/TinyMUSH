@@ -45,6 +45,11 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1603
+
+- **Five small functions**: `pgrep()` is `grep()` with the attributes of the parents; `keepflags()` and `remflags()` choose the objects of a list by their flags; `safebuff()` removes the last element of a list that the server cut; `singletime()` gives a duration in one unit, such as `3h`.
+- They are ideas from RhostMUSH; TinyMUX also has `singletime()`, and PennMUSH `pgrep()`: thanks to their teams. The code is ours.
+
 ### v4.0.0.1600
 
 - **What a command costs**: with the flag `COST` on an object, its owner sees the time, the functions and the attributes read of each command that it runs. See `help cost`. An idea from RhostMUSH, whose toggle `CPUTIME` does the same: thanks to its team. The code is ours.
