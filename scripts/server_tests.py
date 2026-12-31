@@ -12335,6 +12335,7 @@ def test_startup(new_server, checks):
     checks.check("missing configuration", result.returncode == 1 and "Unable to read configuration file" in result.stderr, repr(result))
     result = in_directory(["./dbconvert"])
     checks.check("dbconvert by its name", "Usage: " in result.stderr and "dbconvert" in result.stderr, repr(result))
+    checks.check("its help tells how to name the database", "db/netmush.db" in result.stderr and "database directory" not in result.stderr, repr(result.stderr[-300:]))
     checks.check("nothing created", not os.listdir(os.path.join(server.dir, "db")) and not os.path.exists(main_log))
 
     for value in (9, 37):
