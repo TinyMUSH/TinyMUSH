@@ -1,6 +1,6 @@
 # Plan of the Work
 
-Updated on December 31, 2026, after v4.0.0.1605.
+Updated on December 31, 2026, after v4.0.0.1608.
 
 What remains to do, and how we work. [DESIGN.md](DESIGN.md) tells how each part was made and why, and [CHANGELOG.md](../../CHANGELOG.md) what each version changed.
 
@@ -84,5 +84,6 @@ The first rules are for the work on the files of `src/netmush`: each file has on
 | 33 | Flag `COST`: what a command costs | [Small functions](DESIGN.md#small-functions) |
 | 34 | Five small functions of RhostMUSH | [Small functions](DESIGN.md#small-functions) |
 | 35 | Games of RhostMUSH | [The Code of the Server](DESIGN.md#the-code-of-the-server) |
+| 36 | Games that leave for TinyMUX, PennMUSH or RhostMUSH | [Leaving TinyMUSH 4](../CONVERTING.md#leaving-tinymush-4) |
 
 The complete text of each step, with the order of the work, is in the history of this page: `git show v4.0.0.1511:.github/prompts/plan-netmushRefactor.prompt.md`. The table of the old and new names of the files is in the one of v4.0.0.1460.

@@ -14390,6 +14390,147 @@ def test_import(new_server, checks):
         checks.check(f"{kind}: new hash", stored_password(dump_flatfile(server, client), 2).startswith("$6$" if kind == "rhost" else "$2b$"))
 
 
+def test_export(new_server, checks):
+    """A game converted to TinyMUX, PennMUSH and RhostMUSH by scripts/export_flatfile.py, then back by import_flatfile.py: what comes back, the passwords, and what each file must say."""
+    def script(name, *args):
+        return subprocess.run([sys.executable, os.path.join(source.dir, "scripts", name), *args], capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT)
+
+    source = new_server("source", start=False)
+
+    with open(os.path.join(source.dir, "configs", "netmush.conf"), "a", encoding="latin-1") as f:
+        f.write("\ncommand_quota_max 100000\n")
+
+    source.start()
+    client = god(source)
+
+    for command in EXPORTED_GAME:
+        client.run(command)
+
+    elsa = Client(source, ("Elsa", "elsa-Pass1"))
+
+    for command in ("addcom pu=Public", "comtitle pu=Miss", "@mail/quick me/Subject=Hello Elsa"):
+        elsa.run(command)
+
+    elsa.close()
+    client.run("@dump/flatfile")
+    backups = os.path.join(source.dir, "backups")
+    files = [os.path.join(backups, name) for name in ("netmush.db.FLAT", "netmush_mod_comsys.FLAT", "netmush_mod_mail.FLAT")]
+    checks.check("flatfiles", wait_for(lambda: all(os.path.exists(f) and FLAT_END.search(read_file(f)) for f in files) and "Hello Elsa" in read_file(files[2])))
+    numbers = {name: re.search(r"<(#\d+)>", client.run(f"think <[num({name})]>")).group(1) for name in ("*Elsa", "Bell", "Parent", "Land", "Bare", "*Royal", "East")}
+    bell, land, east, parent = (numbers[name] for name in ("Bell", "Land", "East", "Parent"))
+
+    def ask(client, text):
+        return re.search(r"(?s)<<(.*?)>>", client.run(f"think <<{text}>>")).group(1)
+
+    # The answers must be the same after the two conversions
+    same = {
+        "objects": f"[name({bell})] [type({bell})] [loc({bell})] [owner({bell})] [parent({bell})] [zone({bell})] [money(*Elsa)] [objid({bell})]",
+        "exit": f"[name({east})] [loc({east})] [locate(me,e,e)]",
+        "flags": f"[hasflag({bell},visual)][hasflag({bell},commands)][hasflag({parent},commands)][hasflag({bell},puppet)][hasflag(#1,wizard)][hasflag(#1,watcher)]",
+        "powers": "[haspower(*Elsa,see_all)][haspower(*Elsa,boot)][haspower(*Elsa,tel_anything)]",
+        "texts": f"[strlen(get({bell}/LINES))] [get({bell}/CODE)] [get({bell}/MORE)]",
+        "attribute flags": f"[hasflag({bell}/SECRET,wizard)][hasflag({bell}/OPEN,visual)][hasflag({bell}/OPEN,wizard)][hasflag({bell}/HIDDEN,hidden)][hasflag({bell}/RULE,regexp)] [owner({bell}/HERS)]",
+        "locks": f"[elock({bell},#1)][elock({bell},*Elsa)][elock({bell},*Royal)][elock({bell}/uselock,{bell})][elock({bell}/uselock,#1)][elock({bell}/uselock,*Elsa)][elock({land}/controllock,*Elsa)][elock({land}/controllock,*Royal)]",
+        "names of ours": f"[get({bell}/desc)] [get({bell}/va)] [get({bell}/alfail)] [get(*Elsa/alias)]",
+        "quota": "[first(get(*Elsa/rquota))]",
+    }
+    same = {name: (question, ask(client, question)) for name, question in same.items()}
+    checks.check("the game has what it must", [same[name][1] for name in ("flags", "powers", "attribute flags", "locks", "names of ours")]
+                 == ["110111", "110", "11011 #1", "11011110", "A bell a letter pose rings Els"], same)
+    client.close()
+    source.stop()
+
+    # Colors in the text itself, as an imported game has them. A file changed by hand has no checksum
+    original = Path(files[0]).read_bytes()
+    text, found = re.subn(r'(?m)^&HUES ".*"$', r'&HUES "\\e[31;1mred\\e[0m \\e[38;2;255;136;0morange\\e[0m"', Path(files[0]).read_text(encoding="utf-8"))
+    checks.check("colors in the text", found == 1)
+    Path(files[0]).write_text(text[:text.rindex("+END")] + "+END\n", encoding="utf-8")
+
+    for kind in ("tinymux", "pennmush", "rhostmush"):
+        place = os.path.join(source.dir, kind)
+        os.makedirs(place)
+        new, back = os.path.join(place, "new.flat"), os.path.join(place, "back.flat")
+        others = {"tinymux": ("comsys.db", "mail.db"), "pennmush": ("chatdb", "maildb"), "rhostmush": ()}[kind]
+        done = script("export_flatfile.py", kind, files[0], new, *(["--channels", files[1], "--mail", files[2]] if others else []))
+        checks.check(f"{kind}: exported", done.returncode == 0, done.stdout + done.stderr)
+        text = Path(new).read_text(encoding="latin-1" if kind == "pennmush" else "utf-8")
+        checks.check(f"{kind}: only for its owner", all(os.stat(os.path.join(place, name)).st_mode & 0o777 == 0o600 for name in os.listdir(place)))
+        checks.check(f"{kind}: nothing is overwritten", script("export_flatfile.py", kind, files[0], new).returncode == 1)
+        checks.check(f"{kind}: what must be corrected is told", all(part in done.stdout for part in ("CONTROL_OK", "KnownLock".upper(), "MONIKER -> EXPORTED_MONIKER" if kind != "rhostmush" else "GUILD -> EXPORTED_GUILD")), done.stdout)
+        passwords = dict(line.split()[1:] for line in read_file(new + ".passwords").splitlines()) if kind != "tinymux" else {"Elsa": "elsa-Pass1", "Wizard": "potrzebie"}
+        checks.check(f"{kind}: new passwords", set(passwords) >= {"Wizard", "Elsa"} and "elsa-Pass1" not in text)
+
+        # An unlocked zone would be open to all with PennMUSH and RhostMUSH, which do not look at CONTROL_OK
+        if kind == "pennmush":
+            bare = text[text.index(f"\n!{numbers['Bare'][1:]}\n"):].split("\n!")[1]
+            checks.check("pennmush: zone without a lock", 'type "Zone"' in bare and 'key "=#1"' in bare, bare)
+        elif kind == "rhostmush":
+            bare = text[text.index(f"\n!{numbers['Bare'][1:]}\n"):].split("\n!")[1]
+            checks.check("rhostmush: zone without a lock", ">188\n(=#1)\n" in bare, bare)
+            royal = text[text.index(f"\n!{numbers['*Royal'][1:]}\n"):].split("\n!")[1].split("\n")
+            checks.check("rhostmush: ROYALTY does not become a councilor", int(royal[12]) & 0x20000500 == 0 and "ROYALTY" in done.stdout, royal)
+
+        done = script("import_flatfile.py", new, back, *(["--channels", os.path.join(place, others[0]), "--mail", os.path.join(place, others[1])] if others else []))
+        checks.check(f"{kind}: imported", done.returncode == 0, done.stdout + done.stderr)
+        server = new_server(kind, start=False)
+        server.start(["--load-flatfile", back])
+        client = Client(server, ("Wizard", passwords["Wizard"]))
+
+        expected = {
+            **same,
+            "last command": (f"[get({bell}/LASTCMD)]", "%c" if kind == "pennmush" else "%m"),
+            "accents": (f"[strlen(get({bell}/ACCENT))] ", "3 " if kind != "rhostmush" else "17 "),
+        }
+
+        if kind == "pennmush":
+            expected["%x"] = (f"[get({bell}/PAINT)]", "[ansi(hr,one)] [ansi(#ff8800 /#000080,two)]")
+        else:
+            expected["%x"] = (f"[get({bell}/PAINT)]", "%xh%xrone%xn %x<#ff8800>%X<#000080>two%xn")
+
+        if kind != "rhostmush":
+            expected["colors"] = (f"[translate(get({bell}/HUES),p)]", "%xr%xhred%xn %x<#ff8800>orange%xn")
+        else:
+            expected["colors"] = (f"[get({bell}/HUES)]", "%xh%xrred%xn %x<#ff8800>orange%xn")
+
+        for name, (question, answer) in expected.items():
+            found = ask(client, question)
+            checks.check(f"{kind}: {name}", found == answer, f"{found!r}, not {answer!r}")
+
+        elsa = Client(server, ("Elsa", passwords["Elsa"]))
+        checks.check(f"{kind}: password", "I am Elsa" in elsa.run("think I am [name(me)]"))
+
+        if others:
+            checks.check(f"{kind}: mail", "Hello Elsa" in elsa.run("@mail 1") and "Subject" in elsa.run("@mail"))
+            checks.check(f"{kind}: channel", "Public" in elsa.run("comlist"), elsa.run("comlist"))
+
+        elsa.close()
+        client.close()
+        server.stop()
+
+    # A damaged file: a message, and nothing is written
+    damaged = os.path.join(source.dir, "damaged.FLAT")
+    text = original
+
+    for name, data in (("cut", text[:len(text) // 2]), ("changed", text.replace(b"Limbo", b"Bimbo", 1)), ("other", b"+T1\n")):
+        Path(damaged).write_bytes(data)
+        done = script("export_flatfile.py", "tinymux", damaged, os.path.join(source.dir, "damaged.new"))
+        checks.check(f"damaged: {name}", done.returncode == 1 and done.stderr.startswith("Cannot export: ") and not os.path.exists(os.path.join(source.dir, "damaged.new")), done.stderr)
+
+
+# What a server can have, and the others say in another way
+EXPORTED_GAME = [
+    "@pcreate Elsa=elsa-Pass1", "@pcreate Royal=royal-Pass1", "@set *Royal=ROYALTY", "@power *Elsa=see_all", "@power *Elsa=boot", "@alias *Elsa=Els",
+    "@quota/set *Elsa=8", "@create Parent", "@set Parent=PARENT_OK", "&MORE Parent=inherited", "@create Land", "@create Bare", "@create Bell", "@create Loose", "@create Other",
+    "@lock/controllock Land=*Elsa", "@chzone Bell=Land", "@set Bell=CONTROL_OK", "@chzone Loose=Land", "@chzone Other=Bare", "@parent Bell=Parent", "@set Bell=VISUAL", "@set Bell=COMMANDS",
+    "@set Bell=PUPPET", "@desc Bell=A bell", "&VA Bell=a letter", "@alfail Bell=pose rings", "&LINES Bell=one%r%rtwo", "think set(Bell,LINES:one%r%r)", "think set(Bell,LINES:abc%rdef)",
+    '&CODE Bell=say "a\\\\b"; think %0', "&SECRET Bell=secret", "@set Bell/SECRET=wizard", "&OPEN Bell=open", "@set Bell/OPEN=visual", "&HIDDEN Bell=hidden", "@set Bell/HIDDEN=hidden",
+    "&RULE Bell=$^ring (.*)$:@pemit %#=ding %1", "@set Bell/RULE=regexp", "&HERS Bell=mine", "&LASTCMD Bell=%c", "&PRESENT Bell=1", "&PAINT Bell=%xh%xrone%xn %x<#ff8800>/<navy>two%xn", "think set(Bell,ACCENT:\u00e9t\u00e9)",
+    "think set(Bell,HUES:[ansi(rh,red)] [ansi(<#ff8800>,orange)])", "&MONIKER Bell=a name", "&GUILD Bell=a guild", "@lock Bell=#1|*Elsa", "@lock/uselock Bell=!(+#1|OPEN:x*)&PRESENT/1",
+    "@lock/knownlock Bell=#1", "@chown Bell=*Elsa", "@chown Bell/HERS=me", "@set Bell=!HALTED", "@open East;e=#0", "give Elsa=1", "@channel/set Public=public", "@tel Bell=#0",
+    "@set me=WATCHER",
+]
+
+
 def test_flat_format(new_server, checks):
     """The flatfile of TinyMUSH 4: its fields, the way back to the format of TinyMUSH 3, and files changed by hand."""
     def prepare(name):
@@ -20170,6 +20311,7 @@ TESTS = {
     "moduleflatfiles": test_module_flatfiles,
     "flatformat": test_flat_format,
     "import": test_import,
+    "export": test_export,
     "formats": test_formats,
     "startup": test_startup,
     "commontexts": test_common_texts,

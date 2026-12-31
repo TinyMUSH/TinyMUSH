@@ -3,6 +3,7 @@
 This page is for games that run TinyMUX, PennMUSH, RhostMUSH or TinyMUSH 2.2. For a game that already runs TinyMUSH 3 or 4, export a flatfile and [load it](../INSTALL.md#loading-from-flatfile): no conversion is needed.
 
 - [TinyMUX 2, PennMUSH and RhostMUSH](#tinymux-2-pennmush-and-rhostmush)
+- [Leaving TinyMUSH 4](#leaving-tinymush-4)
 - [TinyMUX 1.x and TinyMUSH 2.2](#tinymux-1x-and-tinymush-22)
 - [Differences with TinyMUX 1.x](#differences-with-tinymux-1x)
 - [Differences with TinyMUSH 2.2](#differences-with-tinymush-22)
@@ -65,6 +66,45 @@ It was tried with files of TinyMUX 2.14 and PennMUSH 1.8.8. It also knows the ol
 - A player without a password: anybody can connect to it. The new #1 of PennMUSH has none.
 - The mail of RhostMUSH, and its flags, locks and powers that have no equivalent: the program lists the objects that had them. Look at `NOEXAMINE`, `NOMODIFY`, `NOPOSSESS` and the "depowers" first, because they protected something.
 - The configuration, the text files, the aliases of commands, the functions of `@function` made by hand, and the bulletin boards in softcode are not in these files.
+
+## Leaving TinyMUSH 4
+
+`scripts/export_flatfile.py` does the opposite: it converts a game of TinyMUSH 4 for TinyMUX, PennMUSH or RhostMUSH. It needs Python 3.8 or newer, and only reads your files.
+
+A small game was converted, loaded and tried with TinyMUX 2.14, PennMUSH 1.8.8 and RhostMUSH 4. Try yours on a copy first.
+
+1. In the game, as #1, `@dump/flatfile` writes the database and the files of the modules in `backups`.
+
+2. In the `game` directory, convert, with `tinymux`, `pennmush` or `rhostmush`. The channels and the mail are optional, and not possible for RhostMUSH:
+
+   ```bash
+   mkdir export
+   python3 scripts/export_flatfile.py pennmush backups/netmush.db.FLAT export/new.flat \
+       --channels backups/netmush_mod_comsys.FLAT --mail backups/netmush_mod_mail.FLAT
+   ```
+
+   If your configuration has `c_is_command no`, add `--c-is-color`. **Read what the program says**, and keep it.
+
+3. Load the result, with the new server stopped:
+
+   | Server | What to do |
+   |---|---|
+   | TinyMUX | In `game`: `data/db_load -f netmux new.flat -C comsys.db -m mail.db`, with the paths of the three files. `-f` replaces the game that is there |
+   | PennMUSH | Compress the files with `gzip`, and copy them as `game/data/indb.gz`, `chatdb.gz` and `maildb.gz` |
+   | RhostMUSH | In `game`: `./db_load data/netrhost.gdbm new.flat data/netrhost.db`. It refuses to replace a game that is there |
+
+4. Correct what the program listed, and set the configuration of the new server: the numbers of the first room and of the master room are those of your old configuration. Then delete the converted files: they have the passwords.
+
+What to know:
+
+- **Passwords**: TinyMUX can check ours, if its system has the same methods in `crypt()`, as Linux does. PennMUSH can only check those that came from it or from TinyMUX, and RhostMUSH those of the method `$6$`. The other players get a new password, in `export/new.flat.passwords`: give them to the players, then delete this file.
+- **Zones**: these servers do not have `CONTROL_OK`. Who passes the ControlLock of a zone controls all its objects, and the program lists those that were protected. A zone without a ControlLock gets one for its owner with PennMUSH and RhostMUSH, where it would be open to all.
+- **Locks and flags** without equivalent are removed, and listed. A lock that cannot be read is closed.
+- **`ROYALTY`** becomes powers with RhostMUSH, because its councilors also control the objects of others.
+- **The softcode is not translated**, except the colors and the last command. PennMUSH has no `%x`: a colored word becomes `ansi()`, and the program lists the attributes where this was not possible.
+- **Sizes**: a text has at most 8191 bytes with PennMUSH: the longer ones are cut, and listed. RhostMUSH has 4000 bytes, or more if it was built with larger buffers (16384 with `make default`): the program tells which size you need.
+- PennMUSH only has the characters of Latin-1. RhostMUSH writes the others as `%<u00e9>`, and its names are in ASCII.
+- The bulletin board, the history of the channels, and what the other modules keep, such as the space engine, are not converted.
 
 ## TinyMUX 1.x and TinyMUSH 2.2
 

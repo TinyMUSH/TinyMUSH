@@ -28,6 +28,7 @@ Why the server is made as it is, by subject: what each part does, what was chose
 - **Games of other servers**: `import_flatfile.py` writes our flatfile, and the server does not read theirs. A file of RhostMUSH starts like one of TinyMUSH 2: what tells them apart is the list of zones, the last field of its objects, which ends with -1.
   - The numbers of TinyMUX 2 are not ours: `NAMEFORMAT` is our InheritTportLock, `UNICODE` was the flag of the AI. A change of these servers then only concerns a script, and not the start of the game.
   - A lock or a permission that cannot be translated is closed, never opened: `visual` with `nearby` becomes private. A report names each case.
+  - `export_flatfile.py` uses the tables of `import_flatfile.py` in the other direction, so that a change is made in one place. It follows the same rule: a right that would become larger, as in a zone, is closed or told.
   - The conditions of PennMUSH (`FLAG^WIZARD`) become eval locks: the server has no new type of lock.
   - The passwords stay as they are in the file. `test_imported_hash()` knows them, and the login replaces them, as for our old ones. A hash is never compared as a plain password.
 - **Flatfiles**: [FLATFILE_FORMAT.md](FLATFILE_FORMAT.md) describes the format. The old ones can still be read, and `dbconvert -3` writes the one of TinyMUSH 3.

@@ -82,7 +82,7 @@ To load a file that you changed by hand, replace this line with `+END` alone. Th
 
 ## Write a File
 
-Another program can write this format, as [import_flatfile.py](../../src/scripts/import_flatfile.py) does:
+Another program can write this format, as [import_flatfile.py](../../src/scripts/import_flatfile.py) does. [export_flatfile.py](../../src/scripts/export_flatfile.py) is an example that reads it. The rules are:
 
 - The number of an attribute of the players is 256 or more, and each one has a line `attribute` before `+OBJECTS`. Its name has at most 31 characters: letters, digits and ``'?!`/-_.@#$^&~=+<>()%``, with a letter or `_` first. It must not be the name of an attribute of the server.
 - A text has less than 16384 bytes.
