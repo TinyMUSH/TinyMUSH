@@ -45,6 +45,11 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1608
+
+- **A game can leave TinyMUSH**: `scripts/export_flatfile.py` converts the database for TinyMUX, PennMUSH or RhostMUSH, with the channels and the mail for the first two, and lists what has no equivalent. See [CONVERTING.md](docs/CONVERTING.md#leaving-tinymush-4). It was tried with TinyMUX 2.14, PennMUSH 1.8.8 and RhostMUSH 4. Thanks to the teams of these servers for their formats.
+- `import_flatfile.py` keeps the variable exits of RhostMUSH, which lead where their attribute `EXITTO` says.
+
 ### v4.0.0.1605
 
 - **Games of RhostMUSH**: `scripts/import_flatfile.py` converts their database, and lists what has no equivalent. See [CONVERTING.md](docs/CONVERTING.md). Its format was studied with the sources of RhostMUSH: thanks to its team. The code is ours.
