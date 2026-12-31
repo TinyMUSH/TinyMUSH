@@ -23,6 +23,8 @@ TinyMUSH runs on Linux and macOS. On Windows, use [WSL2](INSTALL.md#windows). Th
 curl -fsSL https://raw.githubusercontent.com/TinyMUSH/TinyMUSH/master/install.sh | sh
 ```
 
+If Ubuntu or Debian says that `curl` is not found, type `sudo apt install curl` first.
+
 It asks what it needs to know, and leaves a command to start, change and update the game: see [the installer](INSTALL.md#the-installer).
 
 To build it yourself:

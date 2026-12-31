@@ -29,6 +29,8 @@ One command asks a few questions, then installs a new game or imports yours:
 curl -fsSL https://raw.githubusercontent.com/TinyMUSH/TinyMUSH/master/install.sh | sh
 ```
 
+If Ubuntu or Debian says that `curl` is not found, type `sudo apt install curl` first.
+
 [The Installer](#the-installer) explains it. To do the same by hand on Ubuntu or Debian:
 
 ```bash
