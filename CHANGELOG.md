@@ -42,7 +42,7 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
-### Next version
+### v4.0.0.1549
 
 - **The colors are the same for everybody, and closer to what was written.**
   - `ansi()` used the flags of the player who runs the code: from a player without colors, nobody saw the color, and from one with 16 colors, everybody saw one of the 16. It now keeps the exact color, as `%x` did, and each reader gets the closest one that their client can show.
