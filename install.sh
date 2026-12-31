@@ -11,7 +11,7 @@
 # line calls the first one: a download that is cut does nothing.
 
 # A higher number replaces the copies already installed, at their next update
-INSTALLER_VERSION=2
+INSTALLER_VERSION=3
 
 REPOSITORY=https://github.com/TinyMUSH/TinyMUSH.git
 MUDCORE_REPOSITORY=https://github.com/TinyMUSH/MudCore.git
@@ -269,12 +269,12 @@ is_line()
 # settings of the game are not there: configs/netmush.conf is the only place for them.
 # ----------------------------------------------------------------------------
 
-REMEMBERED="directory repository branch version mudcore origin boot"
+REMEMBERED="directory repository branch version mudcore origin boot game storage service"
 
 save_state()
 {
 	{
-		say "# Written by $DIR/tinymush. The settings of the game are in game/configs/netmush.conf"
+		say "# Written by $DIR/tinymush. The settings of the game are in $GAME/configs/netmush.conf"
 
 		for name in $REMEMBERED; do
 			eval "printf '%s=%s\n' \"\$name\" \"\${STATE_$name-}\""
@@ -295,6 +295,9 @@ load_state()
 
 	[ -z "$REPOSITORY_GIVEN" ] || STATE_repository=$REPOSITORY
 	REPOSITORY=$STATE_repository
+	# A game that was installed by hand stays in its own directory
+	GAME=${STATE_game:-$DIR/game}
+	CONF=$GAME/configs/netmush.conf
 }
 
 # The list of the games of this account, to find them again
@@ -391,14 +394,14 @@ conf_module()
 # The places of the game in its configuration, which has complete paths
 conf_places()
 {
-	conf_set "$CONF" backup_home "$DIR/game/backups"
-	conf_set "$CONF" database_home "$DIR/game/db"
-	conf_set "$CONF" log_home "$DIR/game/logs"
-	conf_set "$CONF" pid_home "$DIR/game"
-	conf_set "$CONF" text_home "$DIR/game/docs"
-	conf_set "$CONF" binary_home "$DIR/game"
-	conf_set "$CONF" modules_home "$DIR/game/modules"
-	conf_set "$CONF" scripts_home "$DIR/game/scripts"
+	conf_set "$CONF" backup_home "$GAME/backups"
+	conf_set "$CONF" database_home "$GAME/db"
+	conf_set "$CONF" log_home "$GAME/logs"
+	conf_set "$CONF" pid_home "$GAME"
+	conf_set "$CONF" text_home "$GAME/docs"
+	conf_set "$CONF" binary_home "$GAME"
+	conf_set "$CONF" modules_home "$GAME/modules"
+	conf_set "$CONF" scripts_home "$GAME/scripts"
 	conf_unset "$CONF" common_text_home
 }
 
@@ -415,7 +418,7 @@ game_running()
 			[ "$(readlink "$process/cwd" 2>/dev/null)" = "$1" ] || continue
 
 			case $(cat "$process/comm" 2>/dev/null) in
-			netmush | netmux | netrhost | tinymush) echo "${process#/proc/}"; return 0 ;;
+			netmush | netmux | netrhost) echo "${process#/proc/}"; return 0 ;;
 			esac
 		done
 
@@ -444,23 +447,30 @@ start_game()
 	conf=$1
 	shift
 	pidfile=$(conf_get "$conf" mush_shortname)
-	pidfile=$DIR/game/${pidfile:-netmush}.pid
+	pidfile=$GAME/${pidfile:-netmush}.pid
 	rm -f "$pidfile"
+
 	# The server writes this file when it is ready
-	(cd "$DIR/game" && umask 077 && ./netmush "$@" "$conf") >>"$LOG" 2>&1 </dev/null 3<&- || return 1
+	if [ $# -gt 0 ] || [ "$conf" != "$CONF" ] || [ -z "$STATE_service" ]; then
+		(cd "$GAME" && umask 077 && ./netmush "$@" "$conf") >>"$LOG" 2>&1 </dev/null 3<&- || return 1
+	elif ! service_do start; then
+		warn "The service ${STATE_service#* } could not start the game: starting it without its service."
+		(cd "$GAME" && umask 077 && ./netmush "$conf") >>"$LOG" 2>&1 </dev/null 3<&- || return 1
+	fi
+
 	waited=0
 
 	while [ ! -s "$pidfile" ]; do
 		sleep 1
 		waited=$((waited + 1))
 
-		if [ "$waited" -gt 5 ] && ! game_running "$DIR/game" >/dev/null || [ "$waited" -gt 600 ]; then
+		if [ "$waited" -gt 5 ] && ! game_running "$GAME" >/dev/null || [ "$waited" -gt 600 ]; then
 			return 1
 		fi
 	done
 
 	sleep 1
-	game_running "$DIR/game" >/dev/null
+	game_running "$GAME" >/dev/null
 }
 
 # stop_process PID: ask the server to save and stop, and wait
@@ -476,9 +486,34 @@ stop_process()
 	done
 }
 
+# service_do ACTION: with the service that somebody made for this game
+service_do()
+{
+	case $STATE_service in
+	"user "*) systemctl --user "$1" "${STATE_service#* }" >>"$LOG" 2>&1 ;;
+	"system "*) as_root systemctl "$1" "${STATE_service#* }" ;;
+	esac
+}
+
+# The command to type for this service: service_command ACTION
+service_command()
+{
+	say "systemctl $([ "${STATE_service%% *}" != user ] || echo "--user ")$1 ${STATE_service#* }"
+}
+
 stop_game()
 {
-	pid=$(game_running "$DIR/game") || return 0
+	game_running "$GAME" >/dev/null || return 0
+
+	# Without its service, systemd could start the game again in the middle of an update
+	if [ -n "$STATE_service" ] && ! service_do stop; then
+		case $($(service_command "show -p Restart") 2>/dev/null) in
+		*=no | *=on-failure | *=on-abnormal | *=on-abort | *=on-watchdog) ;;
+		*) fail "the service of the game must be stopped first, with: $(service_command stop)" ;;
+		esac
+	fi
+
+	pid=$(game_running "$GAME") || return 0
 	stop_process "$pid" || fail "the game (process $pid) does not stop. Nothing was changed."
 }
 
@@ -486,7 +521,7 @@ why_not_started()
 {
 	warn "The game did not start. The last lines of its log:"
 	name=$(conf_get "$CONF" mush_shortname)
-	tail -n 15 "$DIR/game/logs/${name:-netmush}.log" >&2 2>/dev/null || tail -n 15 "$LOG" >&2
+	tail -n 15 "$GAME/logs/${name:-netmush}.log" >&2 2>/dev/null || tail -n 15 "$LOG" >&2
 }
 
 # ----------------------------------------------------------------------------
@@ -517,11 +552,14 @@ get_sources()
 
 use_version()
 {
+	# The version of a server that was built by hand can be unknown
+	[ -n "$1" ] || return 0
 	git -C "$DIR/source" checkout -q --force --detach "$1" >>"$LOG" 2>&1 || show_log "the version $1 could not be found."
 }
 
 version_name()
 {
+	[ -n "$1" ] || { say "unknown version"; return 0; }
 	git -C "$DIR/source" describe --tags --always "$1" 2>/dev/null
 }
 
@@ -534,7 +572,11 @@ build_server()
 		rm -rf "$DIR/build"
 	fi
 
-	cmake -S "$DIR/source" -B "$DIR/build" -DCMAKE_BUILD_TYPE=Release -DTINYMUSH_INSTALL=personal -DCMAKE_INSTALL_PREFIX="$DIR/game" >>"$LOG" 2>&1 &&
+	# A server only reads the database that it was built for
+	storage=
+	[ "$STATE_storage" != gdbm ] || storage="-DUSE_LMDB=OFF -DUSE_GDBM=ON"
+	# shellcheck disable=SC2086
+	cmake -S "$DIR/source" -B "$DIR/build" $storage -DCMAKE_BUILD_TYPE=Release -DTINYMUSH_INSTALL=personal -DCMAKE_INSTALL_PREFIX="$GAME" >>"$LOG" 2>&1 &&
 		cmake --build "$DIR/build" -j "$(build_jobs)" >>"$LOG" 2>&1
 }
 
@@ -670,7 +712,7 @@ ask_settings()
 	conf_set "$CONF" port "$PORT"
 	PORT_TAKEN=$PORT
 
-	if [ -x "$DIR/game/netmush-ssh" ]; then
+	if [ -x "$GAME/netmush-ssh" ]; then
 		default=$(conf_get "$CONF" ssh_port)
 
 		# A game that has no SSH yet: the usual port, unless it is taken
@@ -1117,7 +1159,7 @@ import_settings()
 	if [ "$KIND" != tinymush4 ] && [ "$KIND" != backup ]; then
 		# The modules of TinyMUSH 3 keep their data in text, and those of TinyMUSH 4 still read it
 		for name in mail comsys; do
-			[ "$KIND" != tinymush3 ] || [ ! -s "$OLD/data/mod_$name.db" ] || cp "$OLD/data/mod_$name.db" "$DIR/game/db/netmush_mod_$name.db"
+			[ "$KIND" != tinymush3 ] || [ ! -s "$OLD/data/mod_$name.db" ] || cp "$OLD/data/mod_$name.db" "$GAME/db/netmush_mod_$name.db"
 		done
 
 		value=$(conf_get "$OLD_CONF" mush_name mud_name)
@@ -1129,7 +1171,7 @@ import_settings()
 	fi
 
 	for file in "$(dirname "$OLD_CONF")"/*.conf; do
-		cp "$file" "$DIR/game/configs/"
+		cp "$file" "$GAME/configs/"
 	done
 
 	conf_places
@@ -1145,15 +1187,15 @@ import_settings()
 
 	# Texts, key of the SSH server, certificate, SQL data
 	for name in $TEXTS; do
-		[ ! -f "$texts/$name.txt" ] || cp "$texts/$name.txt" "$DIR/game/docs/"
+		[ ! -f "$texts/$name.txt" ] || cp "$texts/$name.txt" "$GAME/docs/"
 	done
 
 	for name in ssh_host_key netmush.sqlite netmush.sqlite-wal; do
 		file=$(first_file "$place/db/$name" "$place/$name") || continue
-		cp -p "$file" "$DIR/game/db/"
+		cp -p "$file" "$GAME/db/"
 	done
 
-	[ ! -d "$place/tls" ] || cp -Rp "$place/tls" "$DIR/game/"
+	[ ! -d "$place/tls" ] || cp -Rp "$place/tls" "$GAME/"
 	say "The configuration, the texts and the key for SSH come from the old game."
 }
 
@@ -1165,7 +1207,7 @@ import_settings()
 # everybody knows
 private_configuration()
 {
-	private=$DIR/game/configs/install.conf
+	private=$GAME/configs/install.conf
 
 	{
 		printf 'permit_site\t127.0.0.1/32\nforbid_site\t0.0.0.0/0\n'
@@ -1188,7 +1230,151 @@ set_password()
 {
 	conf=$1
 	shift
-	say "$PASSWORD" | (cd "$DIR/game" && umask 077 && ./netmush "$@" --reset-password "$conf") >>"$LOG" 2>&1 3<&-
+	say "$PASSWORD" | (cd "$GAME" && umask 077 && ./netmush "$@" --reset-password "$conf") >>"$LOG" 2>&1 3<&-
+}
+
+# ----------------------------------------------------------------------------
+# A game that was installed by hand
+# ----------------------------------------------------------------------------
+
+# can_adopt DIRECTORY: say why not in REFUSED. It changes nothing.
+can_adopt()
+{
+	if ! identify "$1" || [ "$KIND" != tinymush4 ]; then
+		REFUSED="there is no game of TinyMUSH 4 in $1. The others can be imported."
+		return 1
+	fi
+
+	owner=$(ls -ld "$OLD" | awk '{ print $3 }')
+
+	if [ "$owner" != "$(id -un)" ]; then
+		REFUSED="this game belongs to $owner. $([ "$owner" = root ] && echo "Give it to an ordinary account first: a game must not run as root." || echo "Start again with this account.")"
+		return 1
+	fi
+
+	if known_games | while IFS= read -r place; do ! grep -qxF "game=$OLD" "$place/install.conf" || say "$place"; done | grep -q . ||
+		{ [ -r "${OLD%/*}/install.conf" ] && [ -x "${OLD%/*}/tinymush" ]; }; then
+		REFUSED="this game already has its command tinymush."
+		return 1
+	fi
+
+	if [ ! -x "$OLD/netmush" ] || [ ! -x "$OLD/dbconvert" ]; then
+		REFUSED="it has no server of its own. If several games share one, see \"Upgrade All the Games\" in INSTALL.md."
+		return 1
+	fi
+
+	# The update works with the usual places
+	for setting in "database_home db" "modules_home modules" "text_home docs" "binary_home ."; do
+		value=$(conf_get "$OLD_CONF" "${setting% *}")
+		[ -n "$value" ] || continue
+
+		if [ "$(cd "$OLD" && cd "$value" 2>/dev/null && pwd -P)" != "$(cd "$OLD/${setting#* }" 2>/dev/null && pwd -P)" ] || [ -L "$OLD/${setting#* }" ]; then
+			REFUSED="${setting% *} is $value, and not $OLD/${setting#* }: an update would not find its files."
+			return 1
+		fi
+	done
+
+	for module in $(awk '$1 == "module" { print $2 }' "$OLD_CONF"); do
+		case " $MODULES " in
+		*" $module "*) ;;
+		*) REFUSED="its module $module is not in the present version of TinyMUSH: an update would remove it."; return 1 ;;
+		esac
+	done
+
+	if grep -q "Using LMDB database" "$OLD/netmush"; then
+		STATE_storage=
+		[ -d "$OLD/db/$(conf_get "$OLD_CONF" mush_shortname | grep . || echo netmush).db.lmdb" ] || REFUSED="it has no database."
+	elif grep -q "Using GDBM database" "$OLD/netmush"; then
+		STATE_storage=gdbm
+		[ -s "$OLD/db/$(conf_get "$OLD_CONF" mush_shortname | grep . || echo netmush).db" ] || REFUSED="it has no database."
+	else
+		REFUSED="its server is not one that I know."
+	fi
+
+	[ -z "$REFUSED" ]
+}
+
+choose_game_to_adopt()
+{
+	title "The game to manage"
+
+	while :; do
+		if [ -n "${SET_OLD+yes}" ]; then
+			path=$SET_OLD
+		else
+			[ -z "$YES" ] || fail "give the directory of the game with --set OLD=<path>"
+			say "Looking for games on this computer..."
+			DIR=/nonexistent
+			found=$(find_games | while IFS= read -r place; do REFUSED=; ! can_adopt "$place" || say "$place"; done)
+			choices=$(($(printf '%s' "$found" | grep -c .) + 1))
+			printf '%s\n' "$found" | grep . | awk '{ print "  " NR ") " $0 }'
+			say "  $choices) another directory"
+			ask CHOICE "Which one" 1 is_choice
+			path=$(printf '%s\n' "$found" | sed -n "${CHOICE}p")
+			[ -n "$path" ] || { ask OLD_PATH "Directory of the game, with netmush in it" ""; path=$OLD_PATH; }
+
+			# shellcheck disable=SC2088
+			case $path in
+			'~/'*) path=$HOME/${path#"~/"} ;;
+			esac
+		fi
+
+		REFUSED=
+		! can_adopt "$path" || break
+		warn "Cannot manage this game: $REFUSED"
+		[ -z "${SET_OLD+yes}" ] || exit 1
+		say
+	done
+
+	STATE_game=$OLD
+	say "$OLD: this game can be managed. It is not changed, nor stopped."
+}
+
+# The sources are there, and nothing was written in the directory of the game
+adopt_game()
+{
+	STATE_origin=adopted
+	CONF=$GAME/configs/netmush.conf
+	STATE_service=$(service_of "$GAME") || STATE_service=
+	CUSTOM=
+	number=$("$GAME/netmush" --help 2>&1 </dev/null | sed -n 's/.*Revision [0-9]* (\([0-9a-f]\{7,40\}\) .*/\1/p' | sed 1q)
+	STATE_version=
+	[ -z "$number" ] || STATE_version=$(git -C "$DIR/source" rev-parse --verify -q "$number^{commit}") || STATE_version=
+	say "Version of the game: $(version_name "$STATE_version")"
+
+	if [ -z "$STATE_version" ]; then
+		warn "The server was not built from a published version. If somebody changed its sources, an update loses these changes."
+	elif [ -n "$(GIT_OPTIONAL_LOCKS=0 git -C "$GAME" status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+		warn "Somebody changed the sources around $GAME: an update loses these changes, because it uses the published sources."
+	else
+		CUSTOM=y
+	fi
+
+	if [ "$CUSTOM" != y ]; then
+		confirm CUSTOM "Continue?" n || fail "nothing was changed."
+	fi
+
+	install_script
+	[ -x "$DIR/tinymush" ] || show_log "the script could not be installed."
+	save_state
+	register_game
+	UNFINISHED=
+
+	if [ -z "$STATE_service" ] && in_crontab; then
+		say "Your crontab has this game: I leave it as it is."
+	elif [ -z "$STATE_service$FROM_ROOT" ] && confirm BOOT "Start the game with the computer?" n; then
+		boot_on "$(id -un)" && save_state || warn "The game will not start with the computer. To try again: $DIR/tinymush boot on"
+	fi
+
+	title "The game has its command"
+	show_status
+	say
+	say "To start, stop, change or update it: $DIR/tinymush help"
+
+	if [ "$(git -C "$DIR/source" rev-parse "$version^{commit}")" != "$STATE_version" ] && confirm UPDATE_NOW "Look for an update now?" n; then
+		trap - EXIT
+		exec "$DIR/tinymush" update <&3
+	fi
 }
 
 # prepare_database [FLATFILE]
@@ -1247,6 +1433,11 @@ service_name()
 # boot_on ACCOUNT. The service only runs "start" and "stop": an update needs no administrator
 boot_on()
 {
+	if [ -n "$STATE_service" ]; then
+		say "The service ${STATE_service#* } already starts this game."
+		return 0
+	fi
+
 	if [ -d /run/systemd/system ]; then
 		name=$(service_name)
 		unit=$(mktemp) || return 1
@@ -1284,6 +1475,11 @@ UNIT
 
 boot_off()
 {
+	if [ -n "$STATE_service" ]; then
+		warn "This command did not make the service ${STATE_service#* }. To stop using it: $(service_command disable)"
+		return 1
+	fi
+
 	case $STATE_boot in
 	systemd)
 		service=$(service_name).service
@@ -1333,7 +1529,8 @@ abandon()
 	show_typing
 
 	if [ "$status" -ne 0 ] && [ -n "$UNFINISHED" ]; then
-		pid=$(game_running "$DIR/game") && stop_process "$pid"
+		# DIR is new. An adopted game is somewhere else, and nothing touched it
+		[ -n "$STATE_game" ] || { pid=$(game_running "$GAME") && stop_process "$pid"; }
 		keep=$(mktemp "${TMPDIR:-/tmp}/tinymush-install-XXXXXX") && cat "$LOG" >"$keep"
 		rm -rf "$DIR"
 		warn "The installation did not end. $DIR is removed. The log is $keep"
@@ -1351,7 +1548,14 @@ install_game()
 	if [ -n "$games" ] && [ -z "$YES" ]; then
 		title "This account already has a game"
 		choices=$(($(say "$games" | wc -l) + 1))
-		say "$games" | awk '{ print "  " NR ") update " $0 }'
+		number=0
+
+		say "$games" | while IFS= read -r place; do
+			number=$((number + 1))
+			outside=$(sed -n 's/^game=//p' "$place/install.conf")
+			say "  $number) update ${outside:-$place}"
+		done
+
 		say "  $choices) install another game"
 		ask EXISTING "Your choice" 1 is_choice
 
@@ -1362,7 +1566,8 @@ install_game()
 	title "What do you want?"
 	say "  1) a new game"
 	say "  2) import a game that exists: TinyMUSH 2, 3 or 4, TinyMUX, PennMUSH, RhostMUSH"
-	choices=2
+	say "  3) manage a TinyMUSH 4 game that was installed by hand: it stays where it is"
+	choices=3
 	ask ACTION "Your choice" 1 is_choice
 	default=$HOME/tinymush
 	number=2
@@ -1372,8 +1577,18 @@ install_game()
 		number=$((number + 1))
 	done
 
+	STATE_game=
+	STATE_storage=
+	STATE_service=
+
+	if [ "$ACTION" = 3 ]; then
+		choose_game_to_adopt
+		say "The command, the sources and the build need a new directory, apart from the game."
+	fi
+
 	ask DIRECTORY "Directory of the installation" "$default" is_new_directory
 	DIR=$(cd "$DIRECTORY" && pwd -P)
+	GAME=${STATE_game:-$DIR/game}
 	chmod 700 "$DIR"
 	LOG=$DIR/install.log
 	: >"$LOG"
@@ -1397,6 +1612,11 @@ install_game()
 	WORK=$DIR/import
 	KIND=
 
+	if [ "$ACTION" = 3 ]; then
+		adopt_game
+		return 0
+	fi
+
 	# Everything that can refuse the old game comes before the build
 	if [ "$ACTION" = 2 ]; then
 		choose_old_game
@@ -1405,8 +1625,8 @@ install_game()
 
 	title "Server"
 	build_server && install_server || show_log "the server could not be built."
-	CONF=$DIR/game/configs/netmush.conf
-	chmod 700 "$DIR/game"
+	CONF=$GAME/configs/netmush.conf
+	chmod 700 "$GAME"
 	conf_places
 	[ "$ACTION" != 2 ] || import_settings
 	ask_modules
@@ -1506,6 +1726,8 @@ show_status()
 	ssh=$(conf_get "$CONF" ssh_port)
 	say "Game:      $(conf_get "$CONF" mush_name)"
 	say "Directory: $DIR"
+	[ -z "$STATE_game" ] || say "Game in:   $GAME"
+	[ "$STATE_storage" != gdbm ] || say "Database:  GDBM, at the end of its life. $DIR/source/INSTALL.md explains how to change it"
 	say "Version:   $(version_name "$STATE_version")"
 	[ -z "$STATE_mudcore" ] || say "MudCore:   $STATE_mudcore"
 	modules=
@@ -1516,14 +1738,21 @@ show_status()
 
 	say "Modules:  ${modules:- none}"
 
-	if pid=$(game_running "$DIR/game"); then
+	if pid=$(game_running "$GAME"); then
 		say "State:     running (process $pid)"
 	else
 		say "State:     stopped"
 	fi
 
 	say "Connect:   telnet localhost ${port:-6250}${ssh:+, or ssh -p $ssh <player>@localhost}"
-	say "At boot:   $([ "$STATE_boot" = no ] && echo "not started" || echo "started by $STATE_boot")"
+
+	if [ -n "$STATE_service" ]; then
+		say "At boot:   see the service ${STATE_service#* }"
+	elif [ -n "$STATE_game" ] && [ "$STATE_boot" = no ] && in_crontab; then
+		say "At boot:   see your crontab"
+	else
+		say "At boot:   $([ "$STATE_boot" = no ] && echo "not started" || echo "started by $STATE_boot")"
+	fi
 }
 
 # One change of the game at a time
@@ -1551,7 +1780,7 @@ keep_previous()
 	rm -rf "$DIR/previous"
 	mkdir "$DIR/previous" || return 1
 
-	for entry in "$DIR/game"/*; do
+	for entry in "$GAME"/*; do
 		case ${entry##*/} in
 		backups | logs) ;;
 		*) cp -Rp "$entry" "$DIR/previous/" || return 1 ;;
@@ -1564,12 +1793,60 @@ restore_previous()
 	warn "Going back to the previous version."
 
 	for entry in "$DIR/previous"/*; do
-		rm -rf "$DIR/game/${entry##*/}"
-		mv "$entry" "$DIR/game/"
+		rm -rf "$GAME/${entry##*/}"
+		mv "$entry" "$GAME/"
 	done
 
 	rm -rf "$DIR/previous"
 	use_version "$STATE_version"
+}
+
+# service_of GAME: "user NAME" or "system NAME", for the service that starts this game
+service_of()
+{
+	[ -d /run/systemd/system ] || return 1
+
+	# The service of a game that runs, which can be tinymush@name.service
+	if pid=$(game_running "$1"); then
+		unit=$(sed -n 's|.*/\([^/]*\.service\)$|\1|p' "/proc/$pid/cgroup" 2>/dev/null | sed 1q)
+
+		if [ -n "$unit" ]; then
+			! systemctl --user show -p ExecStart -p WorkingDirectory "$unit" 2>/dev/null | names_place "$1" || { say "user $unit"; return 0; }
+			! systemctl show -p ExecStart -p WorkingDirectory "$unit" 2>/dev/null | names_place "$1" || { say "system $unit"; return 0; }
+		fi
+	fi
+
+	for file in "${XDG_CONFIG_HOME:-$HOME/.config}"/systemd/user/*.service "$HOME"/.config/systemd/user/*.service /etc/systemd/system/*.service; do
+		[ -r "$file" ] && sed "s|%h|$HOME|g" "$file" | grep '^\(ExecStart\|WorkingDirectory\)=' | names_place "$1" || continue
+
+		case $file in
+		/etc/*) say "system ${file##*/}" ;;
+		*) say "user ${file##*/}" ;;
+		esac
+
+		return 0
+	done
+
+	return 1
+}
+
+in_crontab()
+{
+	crontab -l 2>/dev/null | grep '^@reboot' | names_place "$GAME"
+}
+
+# names_place DIRECTORY: is this very directory in the input, and not only another one that starts with the same name?
+names_place()
+{
+	PLACE=$1 awk '
+		{
+			line = $0
+			while (at = index(line, ENVIRON["PLACE"])) {
+				line = substr(line, at + length(ENVIRON["PLACE"]))
+				if (line == "" || line ~ /^[\/ ;"]/) { found = 1; exit }
+			}
+		}
+		END { exit !found }'
 }
 
 update_game()
@@ -1587,6 +1864,11 @@ update_game()
 		return 0
 	fi
 
+	if [ -n "$STATE_version" ] && [ -z "$FORCE" ] && [ "$new" != "$STATE_version" ] && git -C "$DIR/source" merge-base --is-ancestor "$new" "$STATE_version" 2>/dev/null; then
+		say "The game has $(version_name "$STATE_version"), which is newer than the last version, $(version_name "$new")."
+		return 0
+	fi
+
 	say "$(version_name "$STATE_version") -> $(version_name "$new")"
 	say "What changed: $(printf '%s' "$REPOSITORY" | sed 's/\.git$//')/blob/master/CHANGELOG.md"
 	confirm UPDATE "Update the game? Its players are disconnected for a moment" y || return 0
@@ -1595,7 +1877,7 @@ update_game()
 	changed=
 
 	for name in $TEXTS; do
-		file=$DIR/game/docs/$name.txt
+		file=$GAME/docs/$name.txt
 		[ ! -f "$file" ] || git -C "$DIR/source" show "$STATE_version:src/docs/$name.txt" 2>/dev/null | cmp -s - "$file" || changed="$changed $name"
 	done
 
@@ -1620,22 +1902,22 @@ update_game()
 	fi
 
 	running=
-	! game_running "$DIR/game" >/dev/null || running=y
+	! game_running "$GAME" >/dev/null || running=y
 	say "Saving the game, then installing..."
 	stop_game
 	short=$(conf_get "$CONF" mush_shortname)
 	short=${short:-netmush}
-	saved=$DIR/game/backups/before-$(git -C "$DIR/source" rev-parse --short=8 "$new")-$(date +%Y%m%d%H%M%S)
+	saved=$GAME/backups/before-$(git -C "$DIR/source" rev-parse --short=8 "$new")-$(date +%Y%m%d%H%M%S)
 
-	if ! mkdir -p "$saved" || ! (cd "$DIR/game" && ./dbconvert -f "$CONF" --file "$saved/$short.db.FLAT" "db/$short.db") >>"$LOG" 2>&1 </dev/null || ! keep_previous; then
+	if ! mkdir -p "$saved" || ! (cd "$GAME" && ./dbconvert -f "$CONF" --file "$saved/$short.db.FLAT" "db/$short.db") >>"$LOG" 2>&1 </dev/null || ! keep_previous; then
 		[ -z "$running" ] || start_game "$CONF"
 		use_version "$STATE_version"
 		show_log "the game could not be saved. It still has its old version."
 	fi
 
-	cp -p "$DIR/game/configs"/*.conf "$saved/"
+	cp -p "$GAME/configs"/*.conf "$saved/"
 
-	if install_server && for name in $changed; do cp -p "$DIR/previous/docs/$name.txt" "$DIR/game/docs/" || exit 1; done && start_game "$CONF"; then
+	if install_server && for name in $changed; do cp -p "$DIR/previous/docs/$name.txt" "$GAME/docs/" || exit 1; done && start_game "$CONF"; then
 		[ -n "$running" ] || stop_game
 		rm -rf "$DIR/previous"
 		STATE_version=$new
@@ -1645,7 +1927,7 @@ update_game()
 	fi
 
 	why_not_started
-	pid=$(game_running "$DIR/game") && stop_process "$pid"
+	pid=$(game_running "$GAME") && stop_process "$pid"
 	restore_previous
 	[ -z "$running" ] || start_game "$CONF" || warn "The old version does not start either."
 	fail "the update did not work. The game has its old version and its data. The log is $LOG"
@@ -1676,7 +1958,7 @@ configure_game()
 
 	say "The configuration is changed. The one before is $CONF.before"
 
-	if game_running "$DIR/game" >/dev/null && confirm RESTART "Restart the game now? Its players are disconnected for a moment" y; then
+	if game_running "$GAME" >/dev/null && confirm RESTART "Restart the game now? Its players are disconnected for a moment" y; then
 		stop_game
 
 		if ! start_game "$CONF"; then
@@ -1695,7 +1977,7 @@ change_password()
 {
 	ask_password
 	running=
-	! game_running "$DIR/game" >/dev/null || running=y
+	! game_running "$GAME" >/dev/null || running=y
 	[ -z "$running" ] || confirm RESTART "The game must stop for a moment. Continue?" y || return 0
 	stop_game
 	changed=y
@@ -1710,9 +1992,13 @@ change_password()
 check_place()
 {
 	[ "$STATE_directory" != "$DIR" ] || return 0
-	say "The game was moved from $STATE_directory to $DIR: correcting its configuration."
-	! game_running "$DIR/game" >/dev/null || fail "stop the game first: kill -QUIT $(game_running "$DIR/game")"
-	conf_places
+	say "This directory was moved from $STATE_directory to $DIR: correcting the configuration."
+
+	if [ -z "$STATE_game" ]; then
+		! game_running "$GAME" >/dev/null || fail "stop the game first: kill -QUIT $(game_running "$GAME")"
+		conf_places
+	fi
+
 	register_game "$STATE_directory"
 	STATE_directory=$DIR
 
@@ -1792,7 +2078,10 @@ install_from_root()
 	*[!A-Za-z0-9_./+@-]*) return 0 ;;
 	esac
 
-	if [ -d /run/systemd/system ] && confirm BOOT "Start the game with the computer?" y && boot_on "$ACCOUNT"; then
+	# The game was there before, with its own service
+	STATE_service=$(sed -n 's/^service=//p' "$DIR/install.conf" 2>/dev/null)
+
+	if [ -z "$STATE_service" ] && [ -d /run/systemd/system ] && confirm BOOT "Start the game with the computer?" y && boot_on "$ACCOUNT"; then
 		runuser -u "$ACCOUNT" -- env HOME="$home" "$DIR/tinymush" boot remember
 	fi
 
@@ -1821,6 +2110,9 @@ main()
 	UPDATED_SCRIPT=
 	REPOSITORY_GIVEN=
 	STATE_branch=
+	STATE_game=
+	STATE_storage=
+	STATE_service=
 	BRANCH_GIVEN=
 	command=
 	argument=
@@ -1889,9 +2181,9 @@ main()
 	owner=$(ls -ld "$DIR" | awk '{ print $3 }')
 	[ "$owner" = "$(id -un)" ] || fail "this game belongs to $owner. Type: sudo -u $owner $DIR/tinymush $command"
 	LOG=$DIR/install.log
-	CONF=$DIR/game/configs/netmush.conf
 	branch=$STATE_branch
 	load_state
+	[ -f "$CONF" ] || fail "the game is no longer in $GAME. If you moved it, write its new place after \"game=\" in $DIR/install.conf"
 	[ -z "$BRANCH_GIVEN" ] || STATE_branch=$branch
 
 	case $command in
@@ -1905,7 +2197,7 @@ main()
 	start | restart)
 		[ "$command" = start ] || stop_game
 
-		if game_running "$DIR/game" >/dev/null; then
+		if game_running "$GAME" >/dev/null; then
 			say "The game already runs."
 		else
 			start_game "$CONF" || { why_not_started; exit 1; }
