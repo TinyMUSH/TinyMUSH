@@ -37,13 +37,11 @@
 #define BACKEND_OPTION "lmdb"
 #define BACKEND_SUFFIX ".lmdb"
 #define BACKEND_FILE_OPTION "dbdir"
-#define BACKEND_FILE_HELP "-D, --dbdir=<path>        database directory"
 #else
 #define BACKEND_NAME "GDBM"
 #define BACKEND_OPTION "gdbm"
 #define BACKEND_SUFFIX ""
 #define BACKEND_FILE_OPTION "dbfile"
-#define BACKEND_FILE_HELP "-D, --dbfile=<filename>   database file"
 #endif
 
 /**
@@ -372,7 +370,6 @@ void usage_dbconvert(void)
 {
 	fprintf(stderr, "  -f, --config=<filename>   config file\n");
 	fprintf(stderr, "  -C, --check               perform consistency check\n");
-	fprintf(stderr, "  " BACKEND_FILE_HELP "\n");
 	fprintf(stderr, "  -q, --cleanattr           with --tm3, keep the names of attributes that are not used\n");
 	fprintf(stderr, "  -G, --" BACKEND_OPTION "                write in " BACKEND_NAME " format (default)\n");
 	fprintf(stderr, "  -g, --flat                write in flat text format\n");
@@ -395,6 +392,7 @@ void usage_dbconvert(void)
 	fprintf(stderr, "  -Z, --zones               include zone information\n");
 	fprintf(stderr, "  -z, --nozones             don't include zone information\n");
 	fprintf(stderr, "  -o, --output=<number>     set output version number\n\n");
+	fprintf(stderr, "DBM-FILE is the path of the database, for example db/netmush.db\n\n");
 }
 
 /**
@@ -469,6 +467,7 @@ int dbconvert(int argc, char *argv[])
 			break;
 
 		case 'd':
+			/* As in TinyMUSH 3. The directory is in fact the one of the database */
 			opt_datadir = optarg;
 			break;
 
