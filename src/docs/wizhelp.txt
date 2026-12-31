@@ -1300,6 +1300,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   prior contents of the cache, and makes the indexes of the helpfiles again.
   Use this command whenever you change one of the text files or a helpfile.
  
+  It also reads again the files of addresses: see 'wizhelp forbid_site_file'.
+ 
   A new helpfile needs @restart.
  
 & @recover
@@ -1560,6 +1562,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   building_limit
   command_invocation_limit                command_recursion_limit
   conn_timeout                            connection_log_days
+  create_limit                            create_limit_period
   earn_limit
   forwardlist_limit                       function_cpu_limit
   function_invocation_limit               function_recursion_limit
@@ -1630,6 +1633,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 & PARAM SITES
 	forbid_site		guest_site		permit_site
 	register_site		suspect_site		trust_site
+	forbid_site_file	guest_site_file		register_site_file
 
 & PARAM TIMERS
 	check_interval		check_offset		command_quota_increment
@@ -2198,6 +2202,18 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   with HTML formatting.
   See also: connect_file
 
+& create_limit
+& create_limit_period
+  Config parameter: create_limit <count>.  Default: 10
+  Config parameter: create_limit_period <seconds>.  Default: 3600
+  An address can create <count> characters in <seconds> at the login screen, by
+  Telnet, SSH or the web. Then the server refuses, and says how long to wait.
+  It forgets them one by one: with the defaults, one every 6 minutes.
+ 
+  @pcreate has no limit. If many new players share one address, such as those
+  of a school, use a higher <count>. With 0, there is no limit.
+  See also: login_fail_limit, register_site.
+ 
 & create_max_cost
   Config directive: create_max_cost <amount>.  Default: 505
   Specifies the maximum amount of money that is used in calculating the value
@@ -2526,6 +2542,30 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   See also: badsite_file, permit_site, register_site, SITE LISTS.
 
+& forbid_site_file
+& register_site_file
+& guest_site_file
+  Config parameter: forbid_site_file <file>
+  Config parameter: register_site_file <file>
+  Config parameter: guest_site_file <file>
+  Files of addresses, for long lists. What they do is the same as forbid_site,
+  register_site and guest_site: refuse the connections, the new characters, or
+  the guests. Each line has an address or a network, as 192.0.2.7,
+  198.51.100.0/24 or 2001:db8::/32. What follows is a comment, and so is a line
+  that starts with # or ;. Most public lists are like this.
+ 
+  Example, in netmush.conf:
+    forbid_site_file  configs/forbidden.txt
+ 
+  The rules of the configuration are first: write a permit_site for an address
+  that a file must not refuse. 127.0.0.1, ::1 and a line for all the addresses
+  are ignored. A file can have a million lines.
+ 
+  After a change, use @readcache. If the file cannot be read, the addresses of
+  before stay. Those who are connected stay too. @list site_information shows
+  how many there are.
+  See also: SITE LISTS, forbid_site, create_limit.
+ 
 & fork_dump
   Config parameter: fork_dump <yes/no>.  Default: No
  
@@ -4318,8 +4358,15 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   135.246.4.40/32, 135.246.4.0/24, 135.246.0.0/16, and 195.3.17.1/32,
   and 0.0.0.0/0, respectively.
  
+  Continued in 'wizhelp site lists4'.
+ 
   See also: @admin, @list site_information, forbid_site, permit_site,
             register_site, suspect_site, trust_site.
+ 
+& site lists4
+  Long lists of addresses, such as the public ones, go in files: see
+  'wizhelp forbid_site_file'. The rules of the configuration are first: with a
+  permit_site, an address of a file can still connect.
  
 & register_limit
   Config directive: register_limit <count>.  Default: 50

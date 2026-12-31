@@ -1112,6 +1112,11 @@ typedef struct confdata
     int recover_days;          /*!< Days before the copy of a destroyed object is lost, 0 for no copy */
     int recover_size;          /*!< Megabytes that these copies can take */
     int snapshot_limit;        /*!< Snapshots that a player can keep */
+    int create_limit;          /*!< New characters of an address in create_limit_period, 0 for no limit */
+    int create_limit_period;   /*!< Seconds to forget them */
+    char *forbid_site_file;    /*!< File of the addresses to refuse */
+    char *register_site_file;  /*!< File of the addresses that cannot create a character */
+    char *guest_site_file;     /*!< File of the addresses that cannot have a guest */
     int login_fail_limit;      /*!< Wrong passwords of an address in login_fail_period, 0 for no limit */
     int login_fail_period;     /*!< Seconds to forget them */
     int output_limit;          /*!< Max # chars queued for output */

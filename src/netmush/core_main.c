@@ -682,6 +682,7 @@ void do_readcache(dbref player, dbref cause, int key)
 {
 	helpindex_load(player);
 	fcache_load(player);
+	site_lists_load(player);
 }
 
 /** @brief Read the forward lists and the property directories of all the objects, and run the `Startup` attributes */
@@ -1471,6 +1472,7 @@ static void run_startup(void)
 
 	history_load();
 	object_copies_load();
+	site_lists_load(NOTHING);
 
 	/*
 	 * We have to do an update, even though we're starting up, because

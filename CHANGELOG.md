@@ -45,6 +45,12 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1594
+
+- **An address can only create 10 characters in an hour** at the login screen. `create_limit` and `create_limit_period` change it, and 0 removes the limit, as before. `@pcreate` has none.
+- **Long lists of addresses in a file**: `forbid_site_file`, `register_site_file` and `guest_site_file` read the public lists of addresses to refuse, with IPv4 and IPv6 networks. `@readcache` reads them again. See `wizhelp forbid_site_file`.
+- Both are ideas from RhostMUSH: thanks to its team. The code is ours.
+
 ### v4.0.0.1591
 
 - **`@recover` gives back a destroyed object.** The game keeps a copy of each object that is destroyed, for 30 days and up to 50 megabytes. A wizard can list them and give one back, with its number if it is still free, its name, flags, attributes, locks, owner and place. A room comes back with its exits, and a player with their password. See `wizhelp @recover`, and `recover_days`: with 0, nothing is kept, as before.

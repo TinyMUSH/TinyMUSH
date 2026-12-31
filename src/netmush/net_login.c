@@ -245,6 +245,12 @@ static bool is_hidden_login(const char *msg)
  */
 static bool ask_new_password(DESC *d, const char *msg)
 {
+	/* This address cannot create a character now: check_connect() says why */
+	if (create_wait(&d->address) > 0)
+	{
+		return false;
+	}
+
 	char *command = XMALLOC(LBUF_SIZE, "command"), *user = XMALLOC(LBUF_SIZE, "user"), *password = XMALLOC(LBUF_SIZE, "password");
 	int quotes = 0;
 
@@ -982,6 +988,7 @@ int check_connect(DESC *d, char *msg)
 	char *command, *user, *password, *buff, *cmdsave, *name;
 	dbref player, aowner;
 	int aflags, alen, nplayers, reason;
+	int wait = 0;
 	DESC *d2;
 	char *p, *lname, *pname;
 	/* The key is checked again now: it could be removed since */
@@ -1075,7 +1082,7 @@ int check_connect(DESC *d, char *msg)
 		char login_addr[INET6_ADDRSTRLEN];
 		address_text(&d->address, login_addr);
 		/* The answer must not tell if the password is right: do not look at it */
-		int wait = (by_key || is_guest) ? 0 : login_wait(&d->address);
+		wait = (by_key || is_guest) ? 0 : login_wait(&d->address);
 		player = by_key ? owner : wait ? NOTHING : connect_player(user, password, d->addr, d->username, login_addr);
 
 		if (by_key && player != NOTHING)
@@ -1318,6 +1325,14 @@ int check_connect(DESC *d, char *msg)
 		{
 			fcache_dump(d, FC_CREA_REG);
 		}
+		else if ((wait = create_wait(&d->address)) > 0)
+		{
+			char *text = XASPRINTF("text", "Too many new characters from your address. Try again in %d second%s.\r\n", wait, (wait == 1) ? "" : "s");
+
+			queue_rawstring(d, NULL, text);
+			XFREE(text);
+			log_write(LOG_SECURITY | LOG_PCREATES, "CON", "BAD", "[%d/%s] Create of '%s' refused (too many new characters)", d->descriptor, d->addr, user);
+		}
 		else
 		{
 			player = create_player(user, password, NOTHING, 0, 0);
@@ -1329,6 +1344,7 @@ int check_connect(DESC *d, char *msg)
 			}
 			else
 			{
+				create_done(&d->address);
 				name = log_getname(player);
 				log_write(LOG_LOGIN | LOG_PCREATES, "CON", "CREA", "[%d/%s] %s %s", d->descriptor, d->addr, bsd_conn_reason_string(reason), name);
 				XFREE(name);
