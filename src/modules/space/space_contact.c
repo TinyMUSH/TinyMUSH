@@ -33,9 +33,9 @@
 
 #define REBOUND 0.3          /**< Part of the speed that a shock gives back */
 #define SOFT_SHOCK 0.1      /**< Slower than this, two bodies touch without any shock, in m/s */
-#define MOST_FLIGHTS 4000   /**< Steps for the shocks of a second, for the whole game: after them, ships can pass through each other */
-#define ENGINE_STEPS 20     /**< How many of them for a ship that uses its engines: its flight is long to compute */
-#define MOST_STEPS 60       /**< The same, for two ships */
+#define MOST_FLIGHTS 10000  /**< Steps of flight for the shocks of a second, for the whole game: after them, ships can pass through each other */
+#define PAIR_FLIGHTS 1500   /**< The same, for two ships */
+#define MOST_STEPS 60       /**< Moments when two ships are compared in a second */
 #define TOUCHING 0.01       /**< Distance, in metres */
 
 /* ---- Docking ---- */
@@ -277,15 +277,19 @@ static void collide(SPACE_FLIGHT *a, SPACE_FLIGHT *b, int *left)
     int64_t when = system->before;
     VECTOR place, speed;
 
-    const int cost = 1 + ENGINE_STEPS * ((a->push > 0) + (b->push > 0));
+    int used = 0;
 
     one.happened = two.happened = 0;
     one.report = two.report = (SPACE_REPORT){0};
 
-    for (int i = 0; i < MOST_STEPS && *left > 0; i++, *left -= cost)
+    for (int i = 0; i < MOST_STEPS && *left > 0 && used < PAIR_FLIGHTS; i++)
     {
         fly(&one, &one.before, when);
         fly(&two, &two.before, when);
+
+        /* The real work: with engines, a flight takes many steps */
+        *left -= 1 + one.report.steps + two.report.steps - used;
+        used = one.report.steps + two.report.steps;
 
         if (!can_touch(&one.before) || !can_touch(&two.before) || one.before.primary != two.before.primary)
         {
