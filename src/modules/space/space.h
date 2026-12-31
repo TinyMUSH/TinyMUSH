@@ -51,6 +51,8 @@ typedef enum
     ORDER_SPEED,  /**< Reach a speed toward the front */
     ORDER_WARP,   /**< Faster than light, straight ahead */
     ORDER_GOTO,   /**< This one and the next ones are for the autopilot: go near a body or a point, and stop */
+    ORDER_DOCK,   /**< The same, then fix the ship to this body */
+    ORDER_JUMP,   /**< The same with a gate, then go through it */
     ORDER_MATCH,  /**< Take the speed of a body */
     ORDER_INTERCEPT, /**< Touch it, as fast as possible */
     ORDER_ORBIT,  /**< A circular orbit */
@@ -155,6 +157,15 @@ typedef struct space_body
     double drag;       /**< How much it brakes in the air: its area times its drag coefficient, in m^2 */
     double land_speed; /**< Above it, a landing is an accident, in m/s */
 
+    /* Meetings */
+    double dock_range; /**< Up to there, a ship can dock to it, or use it if it is a gate. 0: never */
+    double exit;       /**< Number of the gate where this one goes, or 0 */
+    double warn_time;  /**< Seconds before a shock when its softcode is told. 0: never */
+    double load;       /**< Mass of what is docked to it: see mod_space_follow() */
+    int alert;         /**< The body of the last warning, or 0 */
+    SPACE_ORDER arrived; /**< The autopilot is there: dock or jump at the end of the second */
+    int arrived_at;    /**< Number of the station or of the gate */
+
     /* Motion: true at the moment `epoch`, from the primary. What coasts does not change it: a formula gives the rest.
      * With a holder, the place and the orientation are in its own directions, and turn with it */
     struct space_body *primary; /**< The only body that attracts it, or NULL: a straight line */
@@ -205,7 +216,29 @@ typedef struct
     SPACE_BODY *before; /**< What attracted it before HAPPENED_SPHERE */
     SPACE_BODY *ground; /**< What it touched */
     double speed;       /**< At this moment, from the ground */
+    int steps;          /**< Work that it took */
 } SPACE_REPORT;
+
+/** @brief A body during a second */
+typedef struct
+{
+    SPACE_BODY *body;
+    SPACE_BODY before; /**< What it was at the start */
+    SPACE_ORDER order;
+    int happened;
+    SPACE_REPORT report;
+
+    /* For the shocks, from its planet */
+    VECTOR start, end, speed;
+    double low, high; /**< Between them, its x during this second */
+    double lowest;    /**< Shortest distance from the center of the planet */
+    double push;      /**< Acceleration of its engines */
+    bool shocked;     /**< Only one shock in a second */
+    SPACE_BODY *hit;  /**< What it touched, or NULL */
+    double hit_speed, hit_energy;
+    SPACE_BODY *alert; /**< What it will touch, or NULL */
+    double alert_time, alert_speed;
+} SPACE_FLIGHT;
 
 /** @brief Parameters of the module */
 typedef struct
@@ -257,6 +290,18 @@ extern void mod_space_attach(SPACE_BODY *body, SPACE_SYSTEM *system, VECTOR posi
 extern int mod_space_advance(SPACE_BODY *body, int64_t when, SPACE_REPORT *report);
 extern int mod_space_cross(SPACE_BODY *body);
 extern double mod_space_system_radius(const SPACE_SYSTEM *system);
+
+extern void mod_space_strongest(const SPACE_BODY *body, double *lowest, double *push);
+extern void mod_space_put_down(SPACE_BODY *body, int64_t when);
+
+/* space_contact.c: no access to the game */
+extern bool mod_space_is_docked(const SPACE_BODY *body);
+extern void mod_space_follow(void);
+extern bool mod_space_in_reach(const SPACE_BODY *ship, const SPACE_BODY *goal);
+extern bool mod_space_dock(SPACE_BODY *ship, SPACE_BODY *holder);
+extern void mod_space_undock(SPACE_BODY *ship);
+extern void mod_space_jump(SPACE_BODY *ship, const SPACE_BODY *gate, const SPACE_BODY *out);
+extern void mod_space_find_shocks(SPACE_FLIGHT *flights, int count);
 
 /* space_pilot.c: no access to the game */
 extern int64_t mod_space_pilot_limit(const SPACE_BODY *ship);

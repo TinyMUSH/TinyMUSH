@@ -168,7 +168,7 @@ void mod_space_remove_body(SPACE_BODY *body)
     /* The ships that it attracts or holds go on without it */
     for (SPACE_BODY *other = mod_space_bodies; other; other = other->next)
     {
-        if (other != body && (other->primary == body || other->holder == body))
+        if (other != body && (other->holder == body || (other->primary == body && !mod_space_is_docked(other))))
         {
             VECTOR position, velocity;
 
@@ -185,6 +185,8 @@ void mod_space_remove_body(SPACE_BODY *body)
 
     for (SPACE_BODY *other = mod_space_bodies; other; other = other->next)
     {
+        other->exit = (other->exit == body->id) ? 0 : other->exit;
+
         if (other->goal == body)
         {
             /* The autopilot stops, and says so */
@@ -215,6 +217,8 @@ void mod_space_remove_body(SPACE_BODY *body)
             mod_space_attach(other, system, other->position, other->velocity);
         }
     }
+
+    mod_space_follow();
 }
 
 /** @brief Is there nothing around this body, except ships? */
@@ -341,6 +345,9 @@ void mod_space_dump_database(FILE *f)
         write_numbers(f, "airheight", &body->air_height, 1);
         write_numbers(f, "drag", &body->drag, 1);
         write_numbers(f, "landspeed", &body->land_speed, 1);
+        write_numbers(f, "dockrange", &body->dock_range, 1);
+        write_numbers(f, "exit", &body->exit, 1);
+        write_numbers(f, "warntime", &body->warn_time, 1);
         fprintf(f, "around %d\nholder %d\ncenter %d\n", body->primary ? body->primary->id : 0, body->holder ? body->holder->id : 0, body->system->center == body);
         write_numbers(f, "goaldistance", &body->goal_distance, 1);
         write_numbers(f, "goalpoint", (const double[]){body->goal_point.x, body->goal_point.y, body->goal_point.z}, 3);
@@ -383,6 +390,9 @@ static bool read_body_line(SPACE_BODY *body, const char *name, const char *value
         {"airheight", &body->air_height, 0, 1e9, 1},
         {"drag", &body->drag, 0, 1e12, 1},
         {"landspeed", &body->land_speed, 0, LIGHT_SPEED, 1},
+        {"dockrange", &body->dock_range, 0, 1e9, 1},
+        {"exit", &body->exit, 0, INT32_MAX, 1},
+        {"warntime", &body->warn_time, 0, 1e6, 1},
     };
 
     for (size_t i = 0; i < sizeof(numbers) / sizeof(numbers[0]); i++)
@@ -627,7 +637,7 @@ void mod_space_load_database(FILE *f)
         b->primary = (primary && primary != b && mod_space_is_heavy(primary) && primary->system == b->system) ? primary : NULL;
         b->holder = (holder && holder != b && holder->system == b->system) ? holder : NULL;
         b->goal = (b->goal_id > 0) ? mod_space_find_body(b->goal_id) : NULL;
-        b->order = ((b->goal_id && !b->goal) || (b->order >= ORDER_ORBIT && (!b->goal || !mod_space_is_heavy(b->goal)))) ? ORDER_NONE : b->order;
+        b->order = ((b->goal_id && !b->goal) || ((b->order == ORDER_DOCK || b->order == ORDER_JUMP) && !b->goal) || (b->holder && !mod_space_is_heavy(b->holder)) || (b->order >= ORDER_ORBIT && (!b->goal || !mod_space_is_heavy(b->goal)))) ? ORDER_NONE : b->order;
         b->goal_id = 0;
         wrong += (b->primary_id != 0 && !b->primary) + (b->holder_id != 0 && !b->holder);
         b->epoch = (b->epoch > b->system->clock || b->epoch < 0) ? b->system->clock : b->epoch;
@@ -643,6 +653,8 @@ void mod_space_load_database(FILE *f)
         s->center = (s->center && mod_space_is_heavy(s->center) && !s->center->primary) ? s->center : NULL;
         mod_space_prepare(s);
     }
+
+    mod_space_follow();
 
     if (wrong || dropped)
     {

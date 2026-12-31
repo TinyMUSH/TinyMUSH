@@ -52,12 +52,13 @@ static MODULE_POWER mod_space_powers[] = {{"space_builder", CA_WIZARD, CA_PUBLIC
 static int64_t last_moment = -1;               /**< When the time of the systems passed for the last time */
 static double work_now = 0, work_highest = 0; /**< Milliseconds of work for a second */
 
-#define MOST_PLANS 10 /**< In a second, for the whole game: a plan can take a few milliseconds */
+#define PLAN_STEPS 20000   /**< Work of one plan: about 30 milliseconds */
+#define SECOND_STEPS 40000 /**< The same, for all the plans of a second */
 
 /** @brief What ends an order */
 #define ENDS (HAPPENED_DONE | HAPPENED_FUEL | HAPPENED_LIMIT | HAPPENED_STUCK | HAPPENED_FIELD | HAPPENED_GROUND | HAPPENED_TURNED)
 
-static const char *const order_names[] = {"none", "thrust", "speed", "warp", "goto", "match", "intercept", "orbit", "land"};
+static const char *const order_names[] = {"none", "thrust", "speed", "warp", "goto", "dock", "jump", "match", "intercept", "orbit", "land"};
 
 /* ---- Find ---- */
 
@@ -203,6 +204,9 @@ static const SPACE_NUMBER body_numbers[] = {
     {"maxwarp", offsetof(SPACE_BODY, max_warp), 0, 100, 1},
     {"drag", offsetof(SPACE_BODY, drag), 0, 1e9, 1},
     {"landspeed", offsetof(SPACE_BODY, land_speed), 0, 1e6, 1},
+    {"dockrange", offsetof(SPACE_BODY, dock_range), 0, 1e9, 1},
+    {"exit", offsetof(SPACE_BODY, exit), 0, INT32_MAX, 1},
+    {"warntime", offsetof(SPACE_BODY, warn_time), 0, 1e6, 1},
     {"rotation", offsetof(SPACE_BODY, rotation), -1e12, 1e12, 1},
     {"airdensity", offsetof(SPACE_BODY, air_density), 0, 1e5, 1},
     {"airheight", offsetof(SPACE_BODY, air_height), 0, 1e8, 1},
@@ -564,6 +568,18 @@ static const char *set_property(dbref player, SPACE_BODY *body, const char *what
             return "#-1 IT CANNOT TURN SO FAST";
         }
 
+        if (!strcasecmp(what, "exit") && v[0] != 0)
+        {
+            const SPACE_BODY *out = mod_space_find_body((int)v[0]);
+
+            if (body->sort != SORT_GATE || !out || out == body || out->sort != SORT_GATE)
+            {
+                return "#-1 TWO GATES EXPECTED";
+            }
+
+            v[0] = out->id;
+        }
+
         if (mod_space_is_heavy(body))
         {
             /* Its mass would change the orbits that were given around it */
@@ -634,7 +650,7 @@ static const char *set_property(dbref player, SPACE_BODY *body, const char *what
 
     if (body->holder && strcasecmp(what, "position") != 0)
     {
-        return "#-1 ON THE GROUND";
+        return mod_space_is_docked(body) ? "#-1 DOCKED" : "#-1 ON THE GROUND";
     }
 
     const double limit = !strcasecmp(what, "position") ? mod_space_system_radius(body->system) : strcasecmp(what, "orientation") ? mod_space_speed_limit(body) : 3600;
@@ -756,6 +772,18 @@ static const char *give_goal(dbref player, SPACE_BODY *ship, SPACE_ORDER order, 
     {
         return "#-1 NO SUCH BODY";
     }
+    else if (order == ORDER_DOCK && (goal->sort > SORT_STATION || goal->dock_range <= 0))
+    {
+        return "#-1 IT HAS NO DOCK";
+    }
+    else if (order == ORDER_JUMP && (goal->sort != SORT_GATE || goal->exit <= 0))
+    {
+        return "#-1 IT IS NOT A GATE THAT GOES SOMEWHERE";
+    }
+    else if (order == ORDER_DOCK && goal->holder && !mod_space_in_reach(ship, goal))
+    {
+        return (goal->holder == ship->holder) ? "#-1 TOO FAR" : "#-1 IT IS ON THE GROUND OR DOCKED";
+    }
     else if (order >= ORDER_ORBIT && goal->gravity <= 0)
     {
         return "#-1 IT IS NOT A PLANET";
@@ -775,7 +803,7 @@ static const char *give_goal(dbref player, SPACE_BODY *ship, SPACE_ORDER order, 
         }
 
         ship->goal_point = (VECTOR){0, 0, 0};
-        ship->goal_distance = goal->radius + ((numbers > 0 && order != ORDER_LAND) ? v[0] : usual);
+        ship->goal_distance = goal->radius + ((order == ORDER_DOCK || order == ORDER_JUMP) ? ship->radius + goal->dock_range / 2 : (numbers > 0 && order != ORDER_LAND) ? v[0] : usual);
     }
 
     if (order == ORDER_LAND)
@@ -796,7 +824,7 @@ static const char *give_goal(dbref player, SPACE_BODY *ship, SPACE_ORDER order, 
         ship->goal_distance = goal->radius * 1.5;
     }
 
-    if (order != ORDER_MATCH && goal)
+    if (order != ORDER_MATCH && goal && !(order == ORDER_DOCK && goal->holder))
     {
         /* The autopilot flies straight: it cannot save fuel as a real rocket, that turns around the planet for hours */
         const SPACE_BODY *planet = (goal->gravity > 0) ? goal : goal->primary;
@@ -831,6 +859,11 @@ static const char *give_order(dbref player, SPACE_BODY *ship, const char *order,
     if (ship->sort != SORT_SHIP)
     {
         return "#-1 IT IS NOT A SHIP";
+    }
+
+    if (mod_space_is_docked(ship))
+    {
+        return "#-1 DOCKED";
     }
 
     for (int i = ORDER_GOTO; i < ORDER_COUNT; i++)
@@ -1036,7 +1069,7 @@ static const char *add_planet(SPACE_SORT sort, const char *name, char *place, SP
     /* The ships that were there now fall toward it */
     for (SPACE_BODY *body = mod_space_bodies; body && system->center == *added; body = body->next)
     {
-        if (body->system == system && body->sort == SORT_SHIP)
+        if (body->system == system && body->sort == SORT_SHIP && !body->holder)
         {
             VECTOR position, velocity;
 
@@ -1080,6 +1113,7 @@ static const char *add_body(dbref player, SPACE_SORT sort, char *name, char *pla
     (*added)->mass = mod_space_sorts[sort].mass;
     (*added)->radius = mod_space_sorts[sort].radius;
     (*added)->land_speed = 10;
+    (*added)->dock_range = (sort == SORT_GATE) ? 1000 : 0;
     place_body(*added, system);
     return NULL;
 }
@@ -1122,7 +1156,38 @@ SPACE_FUNCTION(fun_spset)
     SPACE_BODY *body = function_body(player, fargs[0], buff, bufc);
     const char *error = body ? set_property(player, body, trimmed(fargs[1]), fargs[2]) : NULL;
 
+    mod_space_follow();
     XSAFELBSTR(error ? error : "", buff, bufc);
+}
+
+/** @brief Tell an object that something docked to it, or left it */
+static void tell_guest(const SPACE_BODY *holder, const SPACE_BODY *ship, bool docked)
+{
+    if (Good_obj(holder->object) && !Going(holder->object))
+    {
+        run_object_event(holder->object, NOTHING, "SPACE`GUEST", "%d\n%d", ship->id, docked);
+    }
+}
+
+/** @brief sporder(..., undock[, \<number>]): leave, or send away the ship that has this number */
+static const char *undock(dbref player __attribute__((unused)), SPACE_BODY *body, const char *guest)
+{
+    SPACE_BODY *ship = *guest ? mod_space_find_body(plain_number(guest)) : body, *holder = ship ? ship->holder : NULL;
+
+    if (!holder || !mod_space_is_docked(ship) || (*guest && holder != body))
+    {
+        return "#-1 NOT DOCKED";
+    }
+
+    mod_space_undock(ship);
+    tell_guest(holder, ship, false);
+
+    if (Good_obj(ship->object) && !Going(ship->object))
+    {
+        run_object_event(ship->object, NOTHING, "SPACE`UNDOCK", "%d", holder->id);
+    }
+
+    return NULL;
 }
 
 /** @brief sporder(\<ship>, \<order>[, \<number>...]): use the engines */
@@ -1132,7 +1197,7 @@ SPACE_FUNCTION(fun_sporder)
 
     if (fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 6, buff, bufc) && (body = function_body(player, fargs[0], buff, bufc)) != NULL)
     {
-        const char *error = give_order(player, body, trimmed(fargs[1]), fargs + 2, nfargs - 2);
+        const char *order = trimmed(fargs[1]), *error = !strcasecmp(order, "undock") ? undock(player, body, (nfargs > 2) ? trimmed(fargs[2]) : "") : give_order(player, body, order, fargs + 2, nfargs - 2);
 
         XSAFELBSTR(error ? error : "", buff, bufc);
     }
@@ -1147,7 +1212,7 @@ SPACE_FUNCTION(fun_sporder)
 SPACE_FUNCTION(fun_spplan)
 {
     static time_t second = 0;
-    static int plans = 0;
+    static int work = 0;
     SPACE_BODY *body = NULL;
 
     if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 2, 6, buff, bufc) || (body = function_body(player, fargs[0], buff, bufc)) == NULL)
@@ -1155,10 +1220,10 @@ SPACE_FUNCTION(fun_spplan)
         return;
     }
 
-    plans = (second == mushstate.now) ? plans + 1 : 1;
+    work = (second == mushstate.now) ? work : 0;
     second = mushstate.now;
 
-    if (plans > MOST_PLANS)
+    if (work > SECOND_STEPS - PLAN_STEPS)
     {
         XSAFELBSTR("#-1 TOO MANY PLANS: TRY AGAIN IN A SECOND", buff, bufc);
         return;
@@ -1168,7 +1233,7 @@ SPACE_FUNCTION(fun_spplan)
     const char *error = give_order(player, &copy, trimmed(fargs[1]), fargs + 2, nfargs - 2);
     const int64_t start = copy.changed = copy.epoch;
     const double fuel = copy.fuel;
-    int happened = 0;
+    int happened = 0, steps = 0;
 
     if (error)
     {
@@ -1176,16 +1241,25 @@ SPACE_FUNCTION(fun_spplan)
         return;
     }
 
+    if ((copy.order == ORDER_DOCK || copy.order == ORDER_JUMP) && mod_space_in_reach(&copy, copy.goal))
+    {
+        XSAFELBSTR("0 0 done", buff, bufc);
+        return;
+    }
+
     bool landed = false;
 
-    for (int i = 0; i < 300 && !(happened & ENDS) && (copy.order != ORDER_NONE || copy.turning); i++)
+    for (int i = 0; i < 300 && steps < PLAN_STEPS && !(happened & ENDS) && (copy.order != ORDER_NONE || copy.turning); i++)
     {
         SPACE_REPORT report = {0};
         const double time = (copy.order >= ORDER_GOTO) ? fmax(5, mod_space_pilot_step(&copy) * 20) : (copy.order == ORDER_THRUST && copy.time_left >= 0) ? copy.time_left : 100;
 
         happened |= mod_space_advance(&copy, copy.epoch + (int64_t)(fmin(fmax(time, 0.01), 1e9) * SECOND), &report);
+        steps += report.steps + 1;
         landed = landed || (nfargs > 1 && !strcasecmp(trimmed(fargs[1]), "land") && report.ground && report.ground == copy.goal && report.speed <= copy.land_speed);
     }
+
+    work += steps;
 
     write_number((double)(((happened & ENDS) ? copy.changed : copy.epoch) - start) / SECOND, buff, bufc);
     XSAFELBCHR(' ', buff, bufc);
@@ -1560,6 +1634,8 @@ static void do_space(dbref player, dbref cause __attribute__((unused)), int key,
         break;
     }
 
+    mod_space_follow();
+
     /* The errors are those of the functions, without their number */
     notify(player, error ? error + 4 : "Done.");
 }
@@ -1645,6 +1721,87 @@ static void tell(const SPACE_BODY *body, int happened, SPACE_ORDER order, const 
     }
 }
 
+/** @brief Tell an object that it touched another one, or that it will */
+static void tell_shock(const SPACE_FLIGHT *flight)
+{
+    SPACE_BODY *body = flight->body;
+    const int alert = flight->alert ? flight->alert->id : 0;
+
+    if (Good_obj(body->object) && !Going(body->object))
+    {
+        if (flight->hit)
+        {
+            run_object_event(body->object, NOTHING, "SPACE`COLLISION", "%d\n%.3f\n%.0f", flight->hit->id, flight->hit_speed, flight->hit_energy);
+        }
+
+        if (alert && alert != body->alert)
+        {
+            run_object_event(body->object, NOTHING, "SPACE`ALERT", "%d\n%.1f\n%.3f", alert, flight->alert_time, flight->alert_speed);
+        }
+    }
+
+    body->alert = alert;
+}
+
+/** @brief A ship is at its station or its gate: ask the lock of this one, then dock or jump */
+static void arrive(SPACE_BODY *ship)
+{
+    const SPACE_ORDER order = ship->arrived;
+    const int id = ship->id, at = ship->arrived_at;
+    SPACE_BODY *goal = mod_space_find_body(at);
+    const dbref object = ship->object;
+    const char *result = "impossible";
+    bool passes = false;
+
+    ship->arrived = ORDER_NONE;
+
+    if (!goal || !Good_obj(object) || Going(object))
+    {
+        return;
+    }
+
+    passes = !Good_obj(goal->object) || could_doit(object, goal->object, (order == ORDER_DOCK) ? A_LENTER : A_LUSE);
+
+    /* The lock can have moved or removed them */
+    ship = mod_space_find_body(id);
+    goal = mod_space_find_body(at);
+
+    if (!ship || ship->object != object)
+    {
+        return;
+    }
+
+    if (!passes)
+    {
+        result = "refused";
+    }
+    else if (goal && order == ORDER_DOCK && goal->sort <= SORT_STATION && mod_space_dock(ship, goal))
+    {
+        result = "done";
+        run_object_event(object, NOTHING, "SPACE`DOCK", "%d", goal->id);
+        tell_guest(goal, ship, true);
+    }
+    else if (goal && order == ORDER_JUMP && goal->system == ship->system && !ship->holder)
+    {
+        const SPACE_BODY *out = mod_space_find_body((int)goal->exit);
+        const SPACE_SYSTEM *before = ship->system;
+
+        if (out && out->sort == SORT_GATE)
+        {
+            result = "done";
+            mod_space_jump(ship, goal, out);
+            run_object_event(object, NOTHING, "SPACE`JUMP", "%d\n%d", out->id, goal->id);
+
+            if (ship->system != before)
+            {
+                run_object_event(object, NOTHING, "SPACE`SYSTEM", "%d\n%d", ship->system->id, before->id);
+            }
+        }
+    }
+
+    run_object_event(object, NOTHING, "SPACE`DONE", "%s\n%s", order_names[order], result);
+}
+
 /**
  * @brief Let the time pass in every system
  *
@@ -1652,6 +1809,10 @@ static void tell(const SPACE_BODY *body, int happened, SPACE_ORDER order, const 
  */
 static void pass_time(int64_t elapsed)
 {
+    const int most = mod_space_count_bodies();
+    SPACE_FLIGHT *flights = XCALLOC(most + 1, sizeof(SPACE_FLIGHT), "flights");
+    int count = 0;
+
     for (SPACE_SYSTEM *system = mod_space_systems; system; system = system->next)
     {
         system->before = system->clock;
@@ -1665,22 +1826,67 @@ static void pass_time(int64_t elapsed)
 
     for (SPACE_BODY *body = mod_space_bodies; body; body = body->next)
     {
-        SPACE_SYSTEM *system = body->system;
-        const SPACE_ORDER order = body->order;
-
-        if (system->clock == system->before)
+        if (body->system->clock == body->system->before || mod_space_is_heavy(body))
         {
             continue;
         }
 
-        SPACE_REPORT report = {0};
-        int happened = (body->sort == SORT_SHIP) ? mod_space_advance(body, system->clock, &report) : 0;
+        SPACE_FLIGHT *flight = &flights[count++];
+        const bool contact = body->order == ORDER_DOCK || body->order == ORDER_JUMP;
 
-        happened |= mod_space_cross(body);
+        flight->body = body;
+        flight->before = *body;
+        flight->order = body->order;
 
-        if (happened)
+        if (contact && body->goal && mod_space_in_reach(body, body->goal))
         {
-            tell(body, happened, order, system, &report);
+            mod_space_settle(body, body->system->clock);
+            flight->happened = HAPPENED_DONE;
+        }
+        else if (body->sort == SORT_SHIP)
+        {
+            flight->happened = mod_space_advance(body, body->system->clock, &flight->report);
+        }
+    }
+
+    mod_space_find_shocks(flights, count);
+
+    for (int i = 0; i < count; i++)
+    {
+        SPACE_FLIGHT *flight = &flights[i];
+        SPACE_BODY *body = flight->body;
+        const SPACE_SYSTEM *system = body->system;
+
+        if ((flight->order == ORDER_DOCK || flight->order == ORDER_JUMP) && (flight->happened & HAPPENED_DONE) && body->goal)
+        {
+            /* The locks can run softcode, that can change anything: wait until nothing here is used any more */
+            flight->happened &= ~HAPPENED_DONE;
+            body->order = ORDER_NONE;
+            body->arrived = flight->order;
+            body->arrived_at = body->goal->id;
+        }
+
+        flight->happened |= mod_space_cross(body);
+
+        if (flight->happened)
+        {
+            tell(body, flight->happened, flight->order, system, &flight->report);
+        }
+
+        tell_shock(flight);
+    }
+
+    XFREE(flights);
+    mod_space_follow();
+
+    for (SPACE_BODY *body = mod_space_bodies, *next = NULL; body; body = next)
+    {
+        next = body->next;
+
+        if (body->arrived)
+        {
+            arrive(body);
+            next = mod_space_bodies;
         }
     }
 }

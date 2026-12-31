@@ -3723,7 +3723,8 @@ def test_spaceorders(new_server, checks):
     found = finished()
     checks.check("the goal does not exist any more", found.startswith("goto/impossible"), found)
 
-    # A flight that a restart does not interrupt
+    # A flight that a restart does not interrupt. With a landspeed of 0, it must still end
+    does("spset(Eagle,landspeed,0)")
     does("sporder(Eagle,land,Moon,45,-30)")
     order = value("spget(Eagle,order)")
     game.server.stop()
@@ -3735,6 +3736,214 @@ def test_spaceorders(new_server, checks):
     wizard.run("@space/resume Sol")
     found = finished("land")
     checks.check("and it lands", found.startswith("land/done"), found)
+
+
+def test_spacecontacts(new_server, checks):
+    """Ships that touch, that dock to a station or to another ship, and that go through gates."""
+    game = space_flight(new_server, checks, "spacecontacts")
+
+    if not game:
+        return
+
+    wizard, value, number, does, refused, vector = game.wizard, game.value, game.number, game.does, game.refused, game.vector
+
+    def wait(what, text="", seconds=TIMEOUT):
+        """Let the time pass until this attribute has this text."""
+        wizard.run("@space/resume Empty")
+        limit, found = time.time() + seconds, ""
+
+        while time.time() < limit:
+            found = value(f"get({what})")
+
+            if found and text in found:
+                break
+
+            time.sleep(0.05)
+
+        wizard.run("@space/pause Empty")
+        return found
+
+    def near(found, wanted, part=1e-6):
+        return math.dist(found, wanted) <= part * max(1, math.hypot(*wanted))
+
+    wizard.run("@space/new Empty=10")
+    wizard.run("@space/pause Empty")
+
+    for name, sort in (("Ram", "ship"), ("Wall", "ship"), ("Dock", "station"), ("In", "gate"), ("Out", "gate")):
+        wizard.run(f"@create {name}")
+        wizard.run(f"@space/{sort} {name}={'Sol' if name == 'Out' else 'Empty'}")
+        wizard.run(f"&SPACE`COLLISION {name}=&hit me=%0/%1/%2")
+        wizard.run(f"&SPACE`GUEST {name}=&guest me=%0/%1")
+        wizard.run(f"&SPACE`ALERT {name}=&alert me=%0/%1/%2")
+        wizard.run(f"&SPACE`DOCK {name}=&dock me=%0")
+        wizard.run(f"&SPACE`UNDOCK {name}=&undock me=%0")
+        wizard.run(f"&SPACE`JUMP {name}=&jump me=%0/%1")
+        wizard.run(f"&SPACE`DONE {name}=&done me=%0/%1")
+
+    ram, wall, dock = (value(f"spget({name},id)") for name in ("Ram", "Wall", "Dock"))
+    does("spset(Ram,mass,1000)")
+    does("spset(Wall,mass,3000)")
+    does("spset(Ram,radius,5)")
+    does("spset(Wall,radius,5)")
+
+    # Nothing to brake them: 1000 km in a second, for two ships of 5 metres
+    does("spset(Dock,position,0 0 1e9)")
+    does("spset(Ram,position,0 0 0)")
+    does("spset(Wall,position,1500000 0 0)")
+    does("spset(Ram,velocity,100000 0 0)")
+    does("spset(Wall,velocity,0 0 0)")
+    hit = wait("Ram/hit", "/").split("/")
+    energy = 0.5 * 750 * 1e10
+    checks.check("two fast ships do not pass through each other", hit[0] == wall and abs(float(hit[1]) - 1e5) < 1, hit)
+    checks.check("the energy of the shock", abs(float(hit[2]) - energy) < energy * 1e-4, hit)
+    checks.check("both know it", value("get(Wall/hit)").startswith(ram + "/"), value("get(Wall/hit)"))
+    one, two = vector("spget(Ram,velocity)"), vector("spget(Wall,velocity)")
+    checks.check("nothing pushes them from outside", abs(1000 * one[0] + 3000 * two[0] - 1e8) < 1, (one, two))
+    checks.check("they bounce", abs(two[0] - one[0] - 30000) < 1, (one, two))
+    place, other = vector("spget(Ram,position)"), vector("spget(Wall,position)")
+    checks.check("where they touched", other[0] - place[0] > 10 and abs((other[0] - 1500000) / two[0] - (place[0] - 1499990) / one[0]) < 0.01, (place, other))
+
+    # They miss each other by a metre
+    wizard.run("&hit Ram")
+    does("spset(Ram,position,0 0 0)")
+    does("spset(Wall,position,1500000 11 0)")
+    does("spset(Ram,velocity,100000 0 0)")
+    does("spset(Wall,velocity,0 0 0)")
+    wizard.run("@space/resume Empty")
+    limit = time.time() + TIMEOUT
+
+    while number("spget(Ram,x)") < 2e6 and time.time() < limit:
+        time.sleep(0.05)
+
+    wizard.run("@space/pause Empty")
+    checks.check("no shock at one metre", value("get(Ram/hit)") == "" and near(vector("spget(Ram,velocity)"), (1e5, 0, 0)), value("get(Ram/hit)"))
+
+    # A warning, then a station that does not move
+    does("spset(Ram,position,0 0 0)")
+    does("spset(Wall,position,0 1e8 0)")
+    does("spset(Dock,position,1000 0 0)")
+    does("spset(Dock,radius,50)")
+    does("spset(Ram,velocity,10 0 0)")
+    does("spset(Ram,warntime,60)")
+    alert = wait("Ram/alert", "/").split("/")
+    checks.check("a warning before the shock", alert[0] == dock and 0 < float(alert[1]) <= 60 and float(alert[2]) == 10, alert)
+    checks.check("not yet", value("get(Ram/hit)") == "")
+    hit = wait("Ram/hit", "/").split("/")
+    checks.check("a station", hit[0] == dock and abs(float(hit[1]) - 10) < 1e-3 and abs(float(hit[2]) - 50000) < 1, hit)
+    checks.check("the ship goes back", near(vector("spget(Ram,velocity)"), (-3, 0, 0)), value("spget(Ram,velocity)"))
+
+    # Dock
+    does("spset(Ram,velocity,0 0 0)")
+    does("spset(Ram,position,3000 0 0)")
+    does("spset(Ram,thrust,20000)")
+    does("spset(Ram,turnrate,20)")
+    refused("sporder(Ram,dock,Dock)")
+    does("spset(Dock,dockrange,20)")
+    refused("sporder(Ram,dock,Ram)")
+    refused("sporder(Ram,dock,Moon)")
+    wizard.run("@lock/enter Dock=#0")
+    plan = value("spplan(Ram,dock,Dock)").split()
+    checks.check("a plan to dock", len(plan) == 3 and plan[2] == "done" and 10 < float(plan[0]) < 120, plan)
+    does("sporder(Ram,dock,Dock)")
+    checks.check("the lock of the station", wait("Ram/done", "/") == "dock/refused", value("get(Ram/done)"))
+    checks.check("not docked", value("spget(Ram,holder)") == "0")
+    wizard.run("@unlock/enter Dock")
+    wizard.run("&done Ram")
+    does("sporder(Ram,dock,Dock)")
+    checks.check("docked", wait("Ram/done", "/") == "dock/done" and value("spget(Ram,holder)") == dock, value("get(Ram/done)"))
+    checks.check("both know it", value("get(Ram/dock)") == dock and value("get(Dock/guest)") == f"{ram}/1", value("get(Dock/guest)"))
+    checks.check("against the station", abs(math.dist(vector("spget(Ram,position)"), (1000, 0, 0)) - 55) < 0.01, value("spget(Ram,position)"))
+    refused("sporder(Ram,thrust,1,0,0)")
+    refused("sporder(Ram,goto,Dock)")
+    refused("spset(Ram,velocity,1 0 0)")
+    refused(f"sporder(Wall,undock,{ram})")
+    refused("sporder(Wall,undock)")
+    does(f"sporder(Dock,undock,{ram})")
+    checks.check("sent away", value("spget(Ram,holder)") == "0" and abs(math.hypot(*vector("spget(Ram,velocity)")) - 1) < 1e-6, value("spget(Ram,velocity)"))
+    checks.check("both know that it left", wait("Dock/guest", "/0") == f"{ram}/0" and value("get(Ram/undock)") == dock, value("get(Dock/guest)"))
+
+    # A ship on another one, that pushes both
+    does("spset(Wall,dockrange,30)")
+    does("spset(Wall,position,5000 0 0)")
+    does("spset(Wall,velocity,0 0 0)")
+    does("spset(Ram,velocity,0 0 0)")
+    does("spset(Ram,position,5020 0 0)")
+    does("spset(Wall,thrust,8000)")
+    does("spset(Wall,turnrate,90)")
+    wizard.run("&done Ram")
+    does("sporder(Ram,dock,Wall)")
+    checks.check("docked to a ship", wait("Ram/done", "/") == "dock/done", value("get(Ram/done)"))
+    refused("sporder(Wall,dock,Ram)")
+    checks.check("the mass of both", number("spget(Wall,totalmass)") == 4000, value("spget(Wall,totalmass)"))
+    wizard.run("&done Wall")
+    does("sporder(Wall,thrust,1,0,0,30)")
+    wait("Wall/done", "thrust")
+    checks.check("both have the same speed", near(vector("spget(Wall,velocity)"), (60, 0, 0)) and near(vector("spget(Ram,velocity)"), (60, 0, 0)), value("spget(Ram,velocity)"))
+    heading = number("spget(Ram,heading)")
+    does("sporder(Wall,turn,90)")
+    wizard.run("&done Wall")
+    wait("Wall/done", "turn")
+    gap = [a - b for a, b in zip(vector("spget(Ram,position)"), vector("spget(Wall,position)"))]
+    checks.check("it turns with it", near(gap, (0, 10, 0), 1e-3) and abs(math.remainder(number("spget(Ram,heading)") - heading - 90, 360)) < 0.01, (gap, value("spget(Ram,heading)")))
+
+    # Everybody through a gate, to another system, and the server stops
+    refused("sporder(Wall,jump,In)")
+    refused("spset(In,exit,Dock)")
+    does("spset(In,exit,[spget(Out,id)])")
+    does("spset(Out,position,1e12 0 0)")
+    does("spset(In,position,20000 0 0)")
+    does("spset(Wall,position,18000 0 0)")
+    does("spset(Wall,velocity,0 0 0)")
+    does("spset(Wall,thrust,80000)")
+    wizard.run("&done Wall")
+    does("sporder(Wall,jump,In)")
+    checks.check("the gate", wait("Wall/done", "/") == "jump/done", value("get(Wall/done)"))
+    checks.check("in the other system, near the other gate", value("spget(Wall,system)") == value("spget(Out,system)") and math.dist(vector("spget(Wall,position)"), (1e12, 0, 0)) < 2000, value("spget(Wall,position)"))
+    checks.check("the numbers of the gates", value("get(Wall/jump)") == value("spget(Out,id)") + "/" + value("spget(In,id)"), value("get(Wall/jump)"))
+    checks.check("with what is docked", value("spget(Ram,system)") == value("spget(Out,system)") and abs(math.dist(vector("spget(Ram,position)"), vector("spget(Wall,position)")) - 10) < 0.01, value("spget(Ram,position)"))
+    before = value("spget(Ram,position)")
+    game.server.stop()
+    game.server.start()
+    wizard = game.wizard = god(game.server)
+    checks.check("the same after a restart", value("spget(Ram,holder)") == wall and value("spget(Ram,position)") == before and number("spget(Wall,totalmass)") == 4000, value("spget(Ram,position)"))
+    wizard.run("@space/remove Wall")
+    checks.check("its holder is not there any more", value("spget(Ram,holder)") == "0" and near(vector("spget(Ram,position)"), [float(one) for one in before.split()], 1e-9), value("spget(Ram,position)"))
+
+    # A ship on the ground, next to a station
+    does("spset(Eagle,ground,Moon 45 -30)")
+    does("spset(Alpha,dockrange,20)")
+    does("spset(Eagle,thrust,600000)")
+    does("spset(Eagle,mass,20000)")
+    does("spset(Rover,ground,Moon 40 -30)")
+    does("spset(Rover,thrust,600000)")
+    does("spset(Rover,turnrate,10)")
+    refused("sporder(Rover,dock,Alpha)")
+    wizard.run("&done Eagle")
+    does("sporder(Eagle,dock,Alpha)")
+    wizard.run("@space/resume Sol")
+    checks.check("docked on the ground", game.finished().startswith("dock/done"), value("get(Eagle/done)"))
+    does("sporder(Eagle,undock)")
+    checks.check("still on the ground", value("spget(Eagle,holder)") == value("spget(Moon,id)") and abs(number("spget(Eagle,altitude)")) < 0.01 and abs(number("spget(Eagle,pitch)")) <= 90, value("spget(Eagle,holder)] [spget(Eagle,altitude)"))
+
+    # Two ships on the same orbit, in opposite directions: they meet after half a turn, at twice their speed
+    does("spset(Eagle,orbit,Earth 8000000 0 0)")
+    does("spset(Rover,orbit,Earth 8000000 0 180 0 0 180)")
+    does("spset(Eagle,radius,10)")
+    does("spset(Rover,radius,10)")
+    wizard.run("&SPACE`COLLISION Eagle=&hit me=%0/%1/%2")
+    wizard.run("&hit Eagle")
+    speed, start = number("spget(Eagle,speed)"), number("spsystem(Sol,clock)")
+    gap = math.dist(vector("spget(Eagle,position)"), vector("spget(Rover,position)"))
+    wizard.run("@space/factor Sol=700")
+    wizard.run("@space/resume Sol")
+    limit = time.time() + TIMEOUT
+
+    while not value("get(Eagle/hit)") and number("spsystem(Sol,clock)") < start + 8000 and time.time() < limit:
+        time.sleep(0.05)
+
+    wizard.run("@space/pause Sol")
+    hit = value("get(Eagle/hit)").split("/")
+    checks.check("a shock on an orbit", len(hit) == 3 and hit[0] == value("spget(Rover,id)") and abs(float(hit[1]) - 2 * speed) < 1, (hit, speed, gap))
 
 
 def test_bbs(new_server, checks):
@@ -18283,6 +18492,7 @@ TESTS = {
     "spacepilot": test_spacepilot,
     "spacelanding": test_spacelanding,
     "spaceorders": test_spaceorders,
+    "spacecontacts": test_spacecontacts,
     "ssh": test_ssh,
     "sshkeys": test_ssh_keys,
     "sshlines": test_ssh_whole_lines,

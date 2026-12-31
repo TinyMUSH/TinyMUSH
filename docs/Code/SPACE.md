@@ -109,10 +109,10 @@ The module flies around a planet that is in the way. It does not avoid the other
 
 ## Contacts Between Bodies
 
-- **Collision**: the bodies are spheres, and the test is on the whole path of the second, not only on its end: two fast ships cannot pass through each other. The module gives the speed and the energy of the shock, and makes them bounce. The softcode decides the damage.
-- **Docking**: possible under a distance and a speed that the target chooses, if its softcode accepts. The ship then moves with the target, and adds its mass to it.
-- **Landing**: the same with a planet or a moon. The ship has a latitude and a longitude, and turns with the ground. Above the permitted speed, it is a collision.
-- **Jump**: to another system, from a gate or anywhere, always with the agreement of the softcode. The module keeps the speed, or takes the one that it is given.
+- **Collision**: the bodies are spheres, and the test is on the whole path of the second, not only on its end: two fast ships cannot pass through each other. Only two bodies around the same planet are compared: a shock in the second when one of them changes of planet is not seen. The module gives the speed and the energy of the shock, and makes them bounce. The softcode decides the damage.
+- **Docking**: possible under a distance and a speed that the target chooses, if its enter lock accepts: a lock can call softcode, and every builder knows it. The ship then moves with the target, and adds its mass to it.
+- **Landing**: the same with a planet or a moon. The ship has a latitude and a longitude, and turns with the ground. Above the permitted speed, it is a collision. What is on the ground is not an obstacle: a ship lands on the pad of a base.
+- **Jump**: to another system, from a gate or anywhere, always with the agreement of the softcode: for a gate, its use lock. The module keeps the speed, or takes the one that it is given.
 
 ## Detection
 
@@ -213,7 +213,7 @@ Each step is a branch, with its tests, its help and the measure of its load. Eac
 1. **Bodies and motion.** *Written: 1000 ships need 0.25 ms per second.* The module, systems and clocks, ships with thrust, rotation and fuel, records and flatfiles, rights, `spget()` and `spset()`. *To try: a ship that accelerates, turns, and is still there after a restart.*
 2. **Planets and orbits.** *Written.* Fixed orbits, orbits of the ships, spheres of gravity, time factor. *To try: an Eagle around the Moon.*
 3. **Navigation.** *Written: 800 ships, with 200 under autopilot, need 1.7 ms per second. A landing costs 2 ms for one second, just before the ground.* The orders, `spplan()`, the assisted mode, the end of an order. *To try: from the Earth to the Moon with one order.*
-4. **Contacts between bodies.** Collisions, warnings, docking, landing, gates and jumps. *To try: from a pad of the base to a station, and back.*
+4. **Contacts between bodies.** *Written: 1000 ships on low orbits need 3.7 ms per second at a factor of 60. With a much faster clock, some shocks are not seen: the work of a second has a limit.* Collisions, warnings, docking, landing, gates and jumps. *To try: from a pad of the base to a station, and back.*
 5. **Detection.** Signatures, contacts, hidden ships, line of sight. *To try: two ships that look for each other behind the Moon.*
 6. **Systems and combat.** Energy, health and level of the systems, beams, missiles, shields and damage. *To try: two ships that fight, and an engineer who chooses between shields and engines.*
 7. **Demonstration.** A small system, and in softcode a parent for the ships, one for the consoles with their roles, to copy and to change. A big ship and a small one use the same. Then the Eagle of Moonbase Alpha, on a copy of the game first.

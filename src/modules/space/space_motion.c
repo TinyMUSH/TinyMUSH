@@ -196,7 +196,7 @@ double mod_space_speed_limit(const SPACE_BODY *body)
 /** @brief Mass with the fuel, in kg */
 double mod_space_total_mass(const SPACE_BODY *body)
 {
-    return body->mass + body->fuel;
+    return body->mass + body->fuel + body->load;
 }
 
 /** @brief A body that attracts the others */
@@ -494,7 +494,7 @@ static bool is_braked(const SPACE_BODY *body)
  * @param body    Ship
  * @param longest Longest time that the step can take, in seconds
  * @param happened What the softcode must know
- * @return Time that it took
+ * @return Time that it took, or -1 when the autopilot puts the ship on the ground
  */
 static double step(SPACE_BODY *body, double longest, int *happened)
 {
@@ -510,7 +510,7 @@ static double step(SPACE_BODY *body, double longest, int *happened)
 
         if (result == HAPPENED_GROUND)
         {
-            return 0;
+            return -1;
         }
 
         if (result)
@@ -818,6 +818,28 @@ static SPACE_LIMITS find_limits(const SPACE_BODY *body)
     return limits;
 }
 
+/** @brief What can bend the way of a body during a second: its lowest distance from the planet, and its engines */
+void mod_space_strongest(const SPACE_BODY *body, double *lowest, double *push)
+{
+    const double distance = mod_space_length(body->position);
+
+    *lowest = distance;
+    *push = 0;
+
+    if (is_pushing(body) || is_braked(body))
+    {
+        const SPACE_LIMITS limits = find_limits(body);
+
+        *push = limits.push + (is_braked(body) ? mod_space_air(body->primary, distance) * body->drag * limits.fastest * limits.fastest / mod_space_total_mass(body) : 0);
+    }
+    else if (body->primary && body->primary->gravity > 0)
+    {
+        *lowest = mod_space_describe_orbit(body->primary->gravity, body->position, body->velocity).nearest;
+    }
+
+    *lowest = fmax(*lowest, body->primary ? body->primary->radius : 1);
+}
+
 /**
  * @brief How long a ship can go before it meets anything
  *
@@ -910,7 +932,7 @@ static double look_ahead(const SPACE_BODY *body, int64_t when, const SPACE_LIMIT
 }
 
 /** @brief Put a ship on the ground, upright, where it is */
-static void put_down(SPACE_BODY *body, int64_t when)
+void mod_space_put_down(SPACE_BODY *body, int64_t when)
 {
     SPACE_BODY *planet = body->primary;
     const QUATERNION turn = conjugate(mod_space_direction(planet, when));
@@ -948,7 +970,7 @@ static void meet(SPACE_BODY *body, int64_t when, int met, SPACE_BODY *other, int
     case HAPPENED_GROUND:
         report->ground = primary;
         report->speed = mod_space_length(mod_space_subtract(body->velocity, mod_space_ground_speed(primary, body->position)));
-        put_down(body, when);
+        mod_space_put_down(body, when);
         body->changed = when;
         break;
 
@@ -1172,6 +1194,23 @@ int mod_space_advance(SPACE_BODY *body, int64_t when, SPACE_REPORT *report)
 
         const double took = step(body, fmin(longest, left), &happened);
 
+        if (took < 0)
+        {
+            /* Do not wait for look_ahead(): without any speed, it would never see that the ship touches the ground */
+            meet(body, body->epoch, HAPPENED_GROUND, NULL, &happened, report);
+            break;
+        }
+
+        if (steps > most * 3)
+        {
+            /* It must never happen: every step after the last one goes to the end */
+            happened |= HAPPENED_STUCK;
+            body->order = ORDER_NONE;
+            body->turning = false;
+            body->epoch = body->safe = when;
+            break;
+        }
+
         if (body->order == ORDER_NONE && !body->turning)
         {
             body->changed = body->epoch + llround(took * SECOND);
@@ -1205,6 +1244,7 @@ int mod_space_advance(SPACE_BODY *body, int64_t when, SPACE_REPORT *report)
     }
 
     body->epoch = body->holder ? when : body->epoch;
+    report->steps += steps;
     return happened;
 }
 

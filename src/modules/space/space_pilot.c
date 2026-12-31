@@ -215,7 +215,7 @@ static SITUATION look(const SPACE_BODY *ship, int64_t when, double time)
     now.stop = ship->goal_distance;
 
     /* From far away, what counts is the planet, and not on which side of it its station is now */
-    for (const SPACE_BODY *next = goal; next && next->primary && (ship->order == ORDER_GOTO || ship->order >= ORDER_ORBIT); next = next->primary)
+    for (const SPACE_BODY *next = goal; next && next->primary && (ship->order <= ORDER_JUMP || ship->order >= ORDER_ORBIT); next = next->primary)
     {
         VECTOR orbit, center;
 
