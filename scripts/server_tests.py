@@ -3260,6 +3260,278 @@ def test_space(new_server, checks):
     says(wizard, "@space/delete Mine", "Done")
 
 
+def test_spaceorbits(new_server, checks):
+    """Planets: orbits against formulas, spheres of gravity, air, ground, and take-off."""
+    server = new_server("spaceorbits", start=False)
+
+    if not os.path.exists(os.path.join(server.dir, "modules", "libspace.so")) and not os.path.exists(os.path.join(server.dir, "modules", "libspace.dylib")):
+        checks.check("skipped: no module space", True)
+        return
+
+    write_file(server.config, read_file(server.config) + "\nmodule space\ncommand_quota_max 100000\n")
+    server.start()
+    wizard = god(server)
+    constant = 6.6743e-11
+    earth, moon = 5.972e24 * constant, 7.342e22 * constant
+
+    def value(call):
+        found = re.search(r"<<(.*?)>>", wizard.run(f"think <<[{call}]>>"))
+        return found.group(1) if found else ""
+
+    def numbers(call):
+        found = value(call)
+        return [float(number) for number in found.split()] if "#-1" not in found else []
+
+    def number(call):
+        return (numbers(call) or [float("nan")])[0]
+
+    def close(name, found, expected, margin):
+        size = max(abs(one) for one in expected)
+        checks.check(name, len(found) == len(expected) and all(abs(a - b) <= size * margin for a, b in zip(found, expected)), f"{found} instead of {expected}")
+
+    def does(call):
+        found = value(call)
+        checks.check(call[:70], found == "", found)
+
+    def refused(call):
+        found = value(call)
+        checks.check(call[:70], found.startswith("#-1"), found)
+
+    def pause():
+        wizard.run("@space/pause Sol")
+
+    def fly(seconds):
+        """Let this time pass, at least."""
+        before = number("spsystem(Sol,clock)")
+        wizard.run("@space/resume Sol")
+        limit = time.time() + TIMEOUT
+
+        while number("spsystem(Sol,clock)") < before + seconds and time.time() < limit:
+            time.sleep(0.1)
+
+        pause()
+        return number("spsystem(Sol,clock)") - before
+
+    def soon(name, call, expected):
+        limit = time.time() + TIMEOUT
+
+        while not re.fullmatch(expected, value(call)) and time.time() < limit:
+            time.sleep(0.05)
+
+        checks.check(name, re.fullmatch(expected, value(call)), f"{value(call)!r} instead of {expected}")
+
+    def until(name, call, expected):
+        """Let the time pass until this is true."""
+        wizard.run("@space/resume Sol")
+        soon(name, call, expected)
+        pause()
+
+    # The Earth in the middle, the Moon around it
+    wizard.run("@space/new Sol=1000")
+    pause()
+    checks.check("center", "center of the system" in wizard.run("@space/planet Earth=Sol"))
+    checks.check("a moon", "needs an orbit" in wizard.run("@space/moon Moon=Sol"))
+    checks.check("the same name", "ALREADY USED" in wizard.run("@space/moon moon=Sol"))
+    refused("spset(Earth,orbit,Moon 1e9)")
+    refused("spset(Moon,orbit,Moon 1e9)")
+    refused("spset(Moon,orbit,Earth 7e6)")
+    refused("spset(Moon,orbit,Earth 384400000 1)")
+    does("spset(Moon,orbit,Earth 384400000)")
+    refused("spset(Earth,mass,1e25)")
+    refused("spset(Moon,velocity,1 2 3)")
+    refused("spset(Moon,position,1 2 3)")
+    checks.check("a planet with a moon stays", "BODIES AROUND" in wizard.run("@space/remove Earth"))
+    close("sphere of the Moon", numbers("spget(Moon,sphere)"), [384400000 * (7.342e22 / 5.972e24) ** 0.4], 1e-9)
+
+    # A low orbit: the same place after each turn
+    wizard.run("@create Low")
+    wizard.run("@space/ship Low=Sol")
+    does("spset(Low,orbit,Earth 6771000 0 51.6)")
+    period = 2 * math.pi * math.sqrt(6771000 ** 3 / earth)
+    close("period 400 km above", numbers("spget(Low,period)"), [period], 1e-9)
+    close("inclination", numbers("spget(Low,inclination)"), [51.6], 1e-9)
+    clock = number("spsystem(Sol,clock)")
+    passed = fly(3000)
+    angle = 2 * math.pi * passed / period
+    tilt = math.radians(51.6)
+    close("a circular orbit", numbers("spget(Low,relposition)"), [6771000 * math.cos(angle), 6771000 * math.sin(angle) * math.cos(tilt), 6771000 * math.sin(angle) * math.sin(tilt)], 1e-8)
+    angle = 2 * math.pi * (clock + passed) / (2 * math.pi * math.sqrt(384400000 ** 3 / earth))
+    close("the Moon on its own", numbers("spget(Moon,position)"), [384400000 * math.cos(angle), 384400000 * math.sin(angle), 0], 1e-8)
+
+    # From an orbit to another, as Hohmann: two pushes, almost without duration
+    wizard.run("@create Tug")
+    wizard.run("@space/ship Tug=Sol")
+    does("spset(Tug,orbit,Earth 7000000)")
+
+    for what in ("mass,1000", "thrust,1e8", "assisted,0", "turnrate,0"):
+        does(f"spset(Tug,{what})")
+
+    more = math.sqrt(earth / 7e6) * (math.sqrt(2 * 42e6 / 49e6) - 1)
+    does("spset(Tug,orientation,90 0 0)")
+    does(f"sporder(Tug,thrust,1 0 0,{more / 1e5})")
+    fly(10)
+    close("up to a high orbit", numbers("spget(Tug,highest)"), [42e6 - 6371000], 1e-4)
+    close("from the same low point", numbers("spget(Tug,lowest)"), [7e6 - 6371000], 1e-4)
+
+    # A weak push during a long time, against a calculation in small steps
+    does("spset(Tug,orbit,Earth 20000000)")
+    does("spset(Tug,thrust,500)")
+    does("spset(Tug,orientation,30 0 0)")
+    does("sporder(Tug,thrust,1 0 0,4000)")
+    passed = fly(5000)
+    x, y, u, v = 2e7, 0.0, 0.0, math.sqrt(earth / 2e7)
+    count = 40000
+    delta = passed / count
+    push = (0.5 * math.cos(math.radians(30)), 0.5 * math.sin(math.radians(30)))
+
+    def fall(x, y, moment):
+        far = math.hypot(x, y) ** 3
+        engine = 1 if moment < 4000 else 0
+        return -earth * x / far + push[0] * engine, -earth * y / far + push[1] * engine
+
+    for step in range(count):
+        ax, ay = fall(x, y, step * delta)
+        u, v = u + ax * delta / 2, v + ay * delta / 2
+        x, y = x + u * delta, y + v * delta
+        ax, ay = fall(x, y, (step + 1) * delta)
+        u, v = u + ax * delta / 2, v + ay * delta / 2
+
+    close("a long push in orbit", numbers("spget(Tug,relposition)"), [x, y, 0], 1e-3)
+
+    # Into the sphere of the Moon, and out of it
+    wizard.run("@create Probe")
+    wizard.run("@space/ship Probe=Sol")
+    wizard.run("&SPACE`SPHERE Probe=&trip me=[get(me/trip)]/%1-%0/")
+    place, speed = numbers("spget(Moon,position)"), numbers("spget(Moon,velocity)")
+    does(f"spset(Probe,position,{' '.join(str(one + more) for one, more in zip(place, (1e8, 5e6, 0)))})")
+    does(f"spset(Probe,velocity,{' '.join(str(one + more) for one, more in zip(speed, (-2000, 0, 0)))})")
+    names = value("spget(Earth,id)"), value("spget(Moon,id)")
+    wizard.run("@space/factor Sol=10000")
+    until("through the sphere of the Moon", "get(Probe/trip)", f"/{names[0]}-{names[1]}//{names[1]}-{names[0]}/")
+    wizard.run("@space/factor Sol=1000")
+
+    # A fall to the ground of the Moon, that has no air
+    wizard.run("@create Stone")
+    wizard.run("@space/ship Stone=Sol")
+
+    for name in ("COLLISION", "LAND", "LEAVE"):
+        wizard.run(f"&SPACE`{name} Stone=&{name} me=%0/%1/%2")
+
+    does("spset(Moon,rotation,2360000)")
+    does("spset(Stone,mass,100)")
+    does("spset(Stone,orbit,Moon 2000000)")
+    does("spset(Stone,relvelocity,0 0 0)")
+    until("it falls", "get(Stone/COLLISION)", rf"{names[1]}/\d+\.\d+/\d+")
+    found = value("get(Stone/COLLISION)").split("/")
+    fall_speed = math.sqrt(2 * moon * (1 / 1737400 - 1 / 2e6))
+    close("with this speed", [float(found[1])], [math.hypot(fall_speed, 2 * math.pi * 1737400 / 2360000)], 1e-4)
+    close("and this energy", [float(found[2])], [50 * float(found[1]) ** 2], 1e-5)
+    close("it is on the ground", numbers("spget(Stone,altitude)"), [0], 1)
+    close("and points to the horizon", numbers("spget(Stone,horizon)")[1:], [0, 0], 1)
+    before = numbers("spget(Stone,latitude)] [spget(Stone,longitude)")
+    fly(3000)
+    after = numbers("spget(Stone,latitude)] [spget(Stone,longitude)")
+    checks.check("the ground takes it along", all(abs(a - b) < 1e-6 for a, b in zip(before, after)), f"{before} {after}")
+
+    # Take off: only with more thrust than its weight
+    does("spset(Stone,ground,Moon 45 -30)")
+    close("the place on the ground", numbers("spget(Stone,latitude)] [spget(Stone,longitude)"), [45, -30], 1e-9)
+    refused("sporder(Stone,turn,10)")
+    does("spset(Stone,thrust,150)")
+    does("sporder(Stone,thrust,0 0 1)")
+    fly(1)
+    checks.check("too weak to leave", number("spget(Stone,holder)") > 0)
+    wizard.run("@space/factor Sol=1")
+    does("spset(Stone,thrust,400)")
+    does("sporder(Stone,thrust,0 0 1)")
+    until("it leaves the ground", "get(Stone/LEAVE)", rf"{names[1]}//")
+    checks.check("up", number("spget(Stone,climb)") > 0 and number("spget(Stone,altitude)") > 0)
+
+    # It stays above the ground by itself, then lands
+    does("spset(Stone,assisted,1)")
+    does("spset(Stone,turnrate,30)")
+    does("sporder(Stone,horizon,0 90 0)")
+    does("sporder(Stone,speed,0)")
+    fly(8)
+    height = number("spget(Stone,altitude)")
+    fly(5)
+    checks.check("it stays there", abs(number("spget(Stone,altitude)") - height) < 1 and abs(number("spget(Stone,climb)")) < 0.05, f"{height} {number('spget(Stone,altitude)')}")
+    wizard.run("&COLLISION Stone")
+    does("sporder(Stone,speed,-3)")
+    wizard.run("@space/factor Sol=20")
+    until("it lands softly", "get(Stone/LAND)", rf"{names[1]}/[34]\.\d+/\d+")
+    wizard.run("@space/factor Sol=1000")
+
+    # The air brakes
+    for what in ("airdensity,1.225", "airheight,8500"):
+        does(f"spset(Earth,{what})")
+
+    wizard.run("@create Capsule")
+    wizard.run("@space/ship Capsule=Sol")
+    wizard.run("&SPACE`AIR Capsule=&air me=[get(me/air)]/%0/")
+    wizard.run("&SPACE`COLLISION Capsule=&fallen me=%1")
+    does("spset(Capsule,mass,3000)")
+    does("spset(Capsule,drag,10)")
+    does("spset(Capsule,orbit,Earth 6571000)")
+    does("spset(Capsule,relvelocity,0 6000 0)")
+    wizard.run("@space/factor Sol=300")
+    until("it enters the air", "get(Capsule/air)", "/1/")
+    until("it falls to the ground", "get(Capsule/fallen)", r"\d+\.\d+")
+    close("at its terminal speed", numbers("get(Capsule/fallen)"), [math.sqrt(2 * 3000 * earth / 6371000 ** 2 / (1.225 * 10))], 5e-2)
+
+    # Through the high air: it comes out slower
+    does("spset(Capsule,drag,1)")
+    does("spset(Capsule,orbit,Earth 10000000 0.3534 0 0 0 180)")
+    wizard.run("&air Capsule")
+    before = number("spget(Capsule,highest)")
+    wizard.run("@space/factor Sol=1000")
+    until("in the air and out", "get(Capsule/air)", "/1//0/")
+    after = number("spget(Capsule,highest)")
+    checks.check("lower than before", 0 < after < before * 0.999, f"{before} {after}")
+
+    # Warp stops before a planet
+    wizard.run("@create Star Ship")
+    wizard.run("@name Star Ship=Runner")
+    wizard.run("@space/ship Runner=Sol")
+    wizard.run("&SPACE`DONE Runner=&done me=%0/%1")
+    does("spset(Runner,maxwarp,5)")
+    does("spset(Runner,position,1e12 1e6 0)")
+    does("spset(Runner,orientation,180 0 0)")
+    does("sporder(Runner,warp,1)")
+    until("warp stops before a planet", "get(Runner/done)", "warp/planet")
+    checks.check("at three times its radius, then it falls", 5e6 < number("spget(Runner,altitude)") < 1.29e7, value("spget(Runner,altitude)"))
+    refused("sporder(Runner,warp,1)")
+
+    # Other things that one meets
+    wizard.run("@space/asteroid Rock=Sol")
+    does("spset(Rock,mass,1e13)")
+    does("spset(Rock,radius,1000)")
+    does("spset(Rock,orbit,Earth 1e8)")
+    does("spset(Stone,ground,Rock 0 0)")
+    close("on an asteroid", numbers("spget(Stone,gravity)"), [1e13 * constant / 1e6], 1e-6)
+
+    for sort in ("comet", "nebula", "belt", "blackhole"):
+        checks.check(sort, "It needs a" in wizard.run(f"@space/{sort} My {sort}=Sol"))
+
+    does("spset(My nebula,position,1e12 0 0)")
+    checks.check("a second center", "center" not in wizard.run("@space/star Nemesis=Sol"))
+
+    # All of this in the file
+    names = ("Low", "Tug", "Probe", "Stone", "Capsule", "Runner", "Moon", "Earth")
+    what = ("position", "velocity", "primary", "holder", "orientation", "altitude", "lowest", "sphere", "airheight", "rotation", "sort", "name")
+    state = [value(f"spget({name},{item})") for name in names for item in what]
+    server.stop()
+    server.start()
+    wizard = god(server)
+    after = [value(f"spget({name},{item})") for name in names for item in what]
+    different = [(one, two) for one, two in zip(state, after) if one != two]
+    checks.check("the same after a restart", not different, repr(different))
+    wizard.run("@destroy/instant Runner")
+    wizard.run("@space/set Moon/object=Stone")
+    wizard.run("@destroy/instant Stone")
+    checks.check("a moon does not need its object", value("spget(Moon,name)") == "Moon", value("spget(Moon,name)"))
+
+
 def test_bbs(new_server, checks):
     """The bulletin board: groups, messages, locks, what each player read, and its file."""
     secret = "Same12-pass"
@@ -17802,6 +18074,7 @@ TESTS = {
     "nuke": test_nuke,
     "bbs": test_bbs,
     "space": test_space,
+    "spaceorbits": test_spaceorbits,
     "ssh": test_ssh,
     "sshkeys": test_ssh_keys,
     "sshlines": test_ssh_whole_lines,

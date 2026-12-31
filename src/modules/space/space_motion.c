@@ -52,7 +52,7 @@ double mod_space_length(VECTOR a)
 }
 
 /** @brief Cross product: a direction perpendicular to both */
-static VECTOR cross(VECTOR a, VECTOR b)
+VECTOR mod_space_cross_product(VECTOR a, VECTOR b)
 {
     return (VECTOR){a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
@@ -86,9 +86,9 @@ static QUATERNION normalize(QUATERNION q)
 VECTOR mod_space_to_system(QUATERNION q, VECTOR a)
 {
     const VECTOR axis = {q.x, q.y, q.z};
-    const VECTOR twice = mod_space_scale(cross(axis, a), 2);
+    const VECTOR twice = mod_space_scale(mod_space_cross_product(axis, a), 2);
 
-    return mod_space_add(mod_space_add(a, mod_space_scale(twice, q.w)), cross(axis, twice));
+    return mod_space_add(mod_space_add(a, mod_space_scale(twice, q.w)), mod_space_cross_product(axis, twice));
 }
 
 /** @brief A direction of the system, seen from the ship */
@@ -199,23 +199,224 @@ double mod_space_total_mass(const SPACE_BODY *body)
     return body->mass + body->fuel;
 }
 
-/** @brief Its real speed: at warp, that of its field */
-VECTOR mod_space_velocity(const SPACE_BODY *body)
+/** @brief A body that attracts the others */
+bool mod_space_is_heavy(const SPACE_BODY *body)
 {
-    return (body->order == ORDER_WARP) ? mod_space_scale(mod_space_to_system(body->orientation, (VECTOR){1, 0, 0}), mod_space_warp_speed(body->wanted[0], mod_space_config.warp_scale))
-                                       : body->velocity;
+    return body->sort >= SORT_STAR;
 }
 
-/** @brief Where it is at this moment, not before its last change */
-VECTOR mod_space_position(const SPACE_BODY *body, int64_t when)
+/** @brief Part of its rotation, in degrees. The longitude 0 is toward x at the moment 0 */
+double mod_space_angle(const SPACE_BODY *planet, int64_t when)
 {
-    return mod_space_add(body->position, mod_space_scale(mod_space_velocity(body), (double)(when - body->epoch) / SECOND));
+    return (planet->rotation != 0) ? fmod((double)when / SECOND, fabs(planet->rotation)) / planet->rotation * 360 : 0;
 }
 
-/** @brief Does it need steps? If not, its path is a line until its next order */
-bool mod_space_is_active(const SPACE_BODY *body)
+/** @brief Density of the air at this distance from the center, in kg/m^3 */
+double mod_space_air(const SPACE_BODY *planet, double distance)
 {
-    return body->turning || body->order == ORDER_THRUST || (body->order == ORDER_SPEED && !body->holding);
+    const double height = fmax(0, distance - planet->radius);
+
+    return (planet->air_height > 0 && height < planet->air_height * AIR_LAYERS) ? planet->air_density * exp(-height / planet->air_height) : 0;
+}
+
+/** @brief Speed of the ground, and of the air, that turn with a planet */
+VECTOR mod_space_ground_speed(const SPACE_BODY *planet, VECTOR position)
+{
+    const double rate = (planet->rotation != 0) ? 2 * M_PI / planet->rotation : 0;
+
+    return (VECTOR){-position.y * rate, position.x * rate, 0};
+}
+
+/** @brief Where it points at this moment, in the system */
+QUATERNION mod_space_direction(const SPACE_BODY *body, int64_t when)
+{
+    if (body->holder)
+    {
+        return multiply(mod_space_direction(body->holder, when), body->orientation);
+    }
+
+    return mod_space_is_heavy(body) ? mod_space_from_angles(mod_space_angle(body, when), 0, 0) : body->orientation;
+}
+
+/**
+ * @brief Orientation of a ship from the horizon of a planet
+ *
+ * @param position Place, from the center of the planet
+ * @param compass  0 toward the north, 90 toward the east
+ * @param pitch    Above the horizon
+ * @param roll     The left side going up
+ */
+QUATERNION mod_space_upright(VECTOR position, double compass, double pitch, double roll)
+{
+    const double longitude = atan2(position.y, position.x) * DEGREES, latitude = atan2(position.z, hypot(position.x, position.y)) * DEGREES;
+
+    /* On the pole at the longitude 0, a ship that points to the heading 180 looks toward the south. Then go down to the latitude */
+    const QUATERNION place = multiply(mod_space_from_angles(longitude, 0, 0), mod_space_from_angles(0, latitude - 90, 0));
+
+    return multiply(place, mod_space_from_angles(180 - compass, pitch, roll));
+}
+
+/** @brief Its place and its speed at this moment, from what attracts it */
+void mod_space_near(const SPACE_BODY *body, int64_t when, VECTOR *position, VECTOR *velocity)
+{
+    if (body->holder)
+    {
+        const VECTOR place = mod_space_to_system(mod_space_direction(body->holder, when), body->position);
+
+        if (body->holder == body->primary)
+        {
+            *position = place;
+            *velocity = mod_space_ground_speed(body->holder, place);
+        }
+        else
+        {
+            mod_space_near(body->holder, when, position, velocity);
+            *position = mod_space_add(*position, place);
+        }
+
+        return;
+    }
+
+    const double time = (double)(when - body->epoch) / SECOND;
+
+    *position = body->position;
+    *velocity = body->velocity;
+
+    if (body->order == ORDER_WARP)
+    {
+        *velocity = mod_space_scale(mod_space_to_system(body->orientation, (VECTOR){1, 0, 0}), mod_space_warp_speed(body->wanted[0], mod_space_config.warp_scale));
+        *position = mod_space_add(*position, mod_space_scale(*velocity, time));
+    }
+    else
+    {
+        mod_space_follow_orbit(body->primary ? body->primary->gravity : 0, time, position, velocity);
+    }
+}
+
+/** @brief The same, in the system */
+void mod_space_far(const SPACE_BODY *body, int64_t when, VECTOR *position, VECTOR *velocity)
+{
+    mod_space_near(body, when, position, velocity);
+
+    for (body = body->primary; body && body->primary; body = body->primary)
+    {
+        VECTOR place, speed;
+
+        mod_space_near(body, when, &place, &speed);
+        *position = mod_space_add(*position, place);
+        *velocity = mod_space_add(*velocity, speed);
+    }
+}
+
+/** @brief Compute its state again, before a change */
+void mod_space_settle(SPACE_BODY *body, int64_t when)
+{
+    if (!body->holder && body->order != ORDER_WARP)
+    {
+        mod_space_near(body, when, &body->position, &body->velocity);
+    }
+    else if (!body->holder)
+    {
+        VECTOR speed;
+
+        mod_space_near(body, when, &body->position, &speed);
+    }
+
+    body->epoch = when;
+    body->safe = when;
+}
+
+/* ---- Gravity ---- */
+
+/**
+ * @brief After a change of the planets of a system: their spheres, and the limits of their orbits
+ *
+ * The sphere of influence of Laplace: a (m/M)^(2/5).
+ */
+void mod_space_prepare(SPACE_SYSTEM *system)
+{
+    for (SPACE_BODY *body = mod_space_bodies; body; body = body->next)
+    {
+        if (body->system == system)
+        {
+            body->children = body->sibling = NULL;
+            body->gravity = (mod_space_is_heavy(body) && (body == system->center || body->primary)) ? GRAVITY_CONSTANT * body->mass : 0;
+            body->safe = body->epoch;
+        }
+    }
+
+    for (SPACE_BODY *body = mod_space_bodies; body; body = body->next)
+    {
+        if (body->system == system && body->gravity > 0)
+        {
+            body->sphere = INFINITY;
+
+            if (body->primary)
+            {
+                const SPACE_ORBIT orbit = mod_space_describe_orbit(body->primary->gravity, body->position, body->velocity);
+
+                body->nearest = orbit.nearest;
+                body->farthest = orbit.farthest;
+                body->fastest = orbit.fastest;
+                body->sphere = (orbit.nearest + orbit.farthest) / 2 * pow(body->mass / body->primary->mass, 0.4);
+
+                /* A small asteroid attracts almost nothing, but a ship can still land on it */
+                body->sphere = fmax(body->sphere, body->radius * 2);
+                body->sibling = body->primary->children;
+                body->primary->children = body;
+            }
+        }
+    }
+}
+
+/**
+ * @brief Put a body somewhere in a system: it is attracted by the smallest sphere where it is
+ *
+ * @param body     Body
+ * @param system   System
+ * @param position Place in the system
+ * @param velocity Speed in the system
+ */
+void mod_space_attach(SPACE_BODY *body, SPACE_SYSTEM *system, VECTOR position, VECTOR velocity)
+{
+    SPACE_BODY *found = NULL;
+
+    body->system = system;
+    body->holder = NULL;
+    body->primary = NULL;
+
+    /* What does not fly does not fall either, without an orbit */
+    for (SPACE_BODY *next = (body->sort == SORT_SHIP) ? system->center : NULL; next; next = found)
+    {
+        body->primary = next;
+        found = NULL;
+
+        for (SPACE_BODY *child = next->children; child && !found; child = child->sibling)
+        {
+            VECTOR place, speed;
+
+            mod_space_near(child, system->clock, &place, &speed);
+            place = mod_space_subtract(position, place);
+
+            if (mod_space_length(place) < child->sphere)
+            {
+                found = child;
+                position = place;
+                velocity = mod_space_subtract(velocity, speed);
+            }
+        }
+    }
+
+    if (body->primary && mod_space_length(position) < 1e-3)
+    {
+        /* The very center of a planet has no direction */
+        position.x = 1e-3;
+    }
+
+    body->position = position;
+    body->velocity = velocity;
+    body->epoch = body->safe = system->clock;
+    body->in_air = body->primary && mod_space_air(body->primary, mod_space_length(position)) > 0;
 }
 
 /* ---- Engines ---- */
@@ -266,8 +467,29 @@ static void burn_for(double time, double mass, double burn, double *speed, doubl
     }
 }
 
+/** @brief Gravity that acts on it now: constant times mass, or 0 */
+static double pull(const SPACE_BODY *body)
+{
+    return (body->primary && !body->holder && body->order != ORDER_WARP) ? body->primary->gravity : 0;
+}
+
+/** @brief Do its engines work? With warp, the path is a line */
+static bool is_pushing(const SPACE_BODY *body)
+{
+    return body->order == ORDER_THRUST || (body->order == ORDER_SPEED && !body->holding);
+}
+
+/** @brief Does the air brake it? */
+static bool is_braked(const SPACE_BODY *body)
+{
+    return body->in_air && body->drag > 0 && body->order != ORDER_WARP;
+}
+
 /**
  * @brief One step, during which the direction and the push do not change
+ *
+ * Without gravity, the result is exact. With it, the push of the step is given in
+ * the middle, between two halves of the orbit: the method of Wisdom and Holman.
  *
  * @param body    Ship
  * @param longest Longest time that the step can take, in seconds
@@ -276,7 +498,9 @@ static void burn_for(double time, double mass, double burn, double *speed, doubl
  */
 static double step(SPACE_BODY *body, double longest, int *happened)
 {
+    const double gravity = pull(body);
     QUATERNION direction = body->orientation;
+    VECTOR coasting = body->velocity;
     double time = longest;
 
     if (body->turning)
@@ -287,22 +511,35 @@ static double step(SPACE_BODY *body, double longest, int *happened)
         direction = turn_toward(body->orientation, body->target, body->turn_rate * time / 2);
     }
 
-    const VECTOR speed = mod_space_to_ship(direction, body->velocity);
-    const double now[3] = {speed.x, speed.y, speed.z};
+    if (gravity > 0 && body->order == ORDER_SPEED)
+    {
+        /* The engines must also remove what the gravity adds during the step */
+        VECTOR place = body->position;
+
+        mod_space_follow_orbit(gravity, time, &place, &coasting);
+    }
+
+    const VECTOR speed = mod_space_to_ship(direction, coasting);
+    const double now[3] = {speed.x, speed.y, speed.z}, mass = mod_space_total_mass(body);
     double force[3] = {0, 0, 0}, missing[3] = {0, 0, 0}, burn = 0;
-    const double mass = mod_space_total_mass(body);
     int reached = -1;
 
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < 3 && is_pushing(body); i++)
     {
         if (body->order == ORDER_THRUST)
         {
             force[i] = push(body, i, body->wanted[i]);
         }
-        else if (body->order == ORDER_SPEED && (i == 0 || body->assisted))
+        else if (i == 0 || body->assisted)
         {
             missing[i] = ((i == 0) ? body->wanted[0] : 0) - now[i];
             force[i] = (fabs(missing[i]) > 1e-9 * (1 + fabs(body->wanted[0]))) ? push(body, i, (missing[i] < 0) ? -1 : 1) : 0;
+
+            if (gravity > 0 && time > 0 && fabs(missing[i]) * mass < fabs(force[i]) * time)
+            {
+                /* Less than its engines can do: just enough, for the whole step */
+                force[i] = missing[i] * mass / time;
+            }
         }
 
         burn += fabs(force[i]) * body->consumption;
@@ -326,7 +563,7 @@ static double step(SPACE_BODY *body, double longest, int *happened)
     }
 
     /* The first of the three directions that has its speed */
-    for (int i = 0; body->order == ORDER_SPEED && i < 3; i++)
+    for (int i = 0; gravity <= 0 && body->order == ORDER_SPEED && i < 3; i++)
     {
         const double needed = (force[i] != 0) ? time_to_gain(missing[i], force[i], mass, burn) : INFINITY;
 
@@ -345,17 +582,14 @@ static double step(SPACE_BODY *body, double longest, int *happened)
     }
 
     const VECTOR pushed = mod_space_to_system(direction, (VECTOR){force[0], force[1], force[2]});
-    const VECTOR before = (body->order == ORDER_WARP) ? mod_space_scale(mod_space_to_system(direction, (VECTOR){1, 0, 0}), mod_space_warp_speed(body->wanted[0], mod_space_config.warp_scale))
-                                                    : body->velocity;
     VECTOR after = mod_space_add(body->velocity, mod_space_scale(pushed, gained));
-    VECTOR way = mod_space_add(mod_space_scale(before, time), mod_space_scale(pushed, moved));
 
     if (reached >= 0)
     {
         /* Exactly the speed wanted, without the error of the calculation */
         VECTOR exact = mod_space_to_ship(direction, after);
 
-        ((reached == 0) ? &exact.x : (reached == 1) ? &exact.y : &exact.z)[0] = (reached == 0) ? body->wanted[0] : 0;
+        *((reached == 0) ? &exact.x : (reached == 1) ? &exact.y : &exact.z) = (reached == 0) ? body->wanted[0] : 0;
         after = mod_space_to_system(direction, exact);
     }
 
@@ -390,13 +624,40 @@ static double step(SPACE_BODY *body, double longest, int *happened)
         burn_for(time, mass, burn, &gained, &moved);
         after = mod_space_add(body->velocity, mod_space_scale(pushed, gained));
         after = mod_space_scale(after, limit / mod_space_length(after));
-        way = mod_space_add(mod_space_scale(before, time), mod_space_scale(pushed, moved));
         body->order = ORDER_NONE;
         *happened |= HAPPENED_LIMIT;
     }
 
-    body->position = mod_space_add(body->position, way);
-    body->velocity = after;
+    if (body->order == ORDER_WARP)
+    {
+        body->position = mod_space_add(body->position, mod_space_scale(mod_space_to_system(direction, (VECTOR){1, 0, 0}), time * mod_space_warp_speed(body->wanted[0], mod_space_config.warp_scale)));
+    }
+    else if (gravity <= 0)
+    {
+        body->position = mod_space_add(body->position, mod_space_add(mod_space_scale(body->velocity, time), mod_space_scale(pushed, moved)));
+        body->velocity = after;
+    }
+    else
+    {
+        const VECTOR change = mod_space_subtract(after, body->velocity);
+        const VECTOR shift = mod_space_subtract(mod_space_scale(pushed, moved), mod_space_scale(change, time / 2));
+
+        mod_space_follow_orbit(gravity, time / 2, &body->position, &body->velocity);
+        body->velocity = mod_space_add(body->velocity, change);
+
+        if (is_braked(body))
+        {
+            /* The air turns with the planet. This form of the formula never makes the ship go back, even in a long step */
+            const VECTOR air = mod_space_ground_speed(body->primary, body->position), wind = mod_space_subtract(body->velocity, air);
+            const double brake = mod_space_air(body->primary, mod_space_length(body->position)) * body->drag / (2 * mass);
+
+            body->velocity = mod_space_add(air, mod_space_scale(wind, 1 / (1 + brake * mod_space_length(wind) * time)));
+        }
+
+        body->position = mod_space_add(body->position, shift);
+        mod_space_follow_orbit(gravity, time / 2, &body->position, &body->velocity);
+    }
+
     body->fuel = fmax(0, body->fuel - burn * time);
 
     if (burn > 0 && body->fuel <= burn * 1e-6)
@@ -434,48 +695,389 @@ static double step(SPACE_BODY *body, double longest, int *happened)
 }
 
 /**
- * @brief What is left to do for an order of speed
+ * @brief Look at an order of speed before a step
  *
- * @param body  Ship
- * @param stuck Becomes true if the engines cannot reach this speed
- * @return true if nothing is left. A ship without engines on its sides keeps its drift
+ * In assisted mode, it stays active: far from any gravity, the ship only waits for the
+ * next turn, and elsewhere its engines fight against the fall. A ship without engines
+ * on its sides keeps its drift.
+ *
+ * @param body Ship with this order
+ * @return What happened. Its order is over, or it is holding, if it needs no step
  */
-static bool has_speed(const SPACE_BODY *body, bool *stuck)
+static int check_speed(SPACE_BODY *body)
 {
     const VECTOR speed = mod_space_to_ship(body->orientation, body->velocity);
-    const double missing[3] = {body->wanted[0] - speed.x, -speed.y, -speed.z}, small = 2e-9 * (1 + fabs(body->wanted[0]));
+    const double gravity = pull(body), distance = mod_space_length(body->position);
+    const double missing[3] = {body->wanted[0] - speed.x, -speed.y, -speed.z};
+    const double small = 2e-9 * (1 + fabs(body->wanted[0])) + ((gravity > 0) ? 1e-3 + 0.05 * gravity / (distance * distance) : 0);
     bool done = true;
 
     for (int i = 0; i < (body->assisted ? 3 : 1); i++)
     {
         const bool can = push(body, i, (missing[i] < 0) ? -1 : 1) != 0;
 
-        *stuck = *stuck || (i == 0 && !can && fabs(missing[i]) > small);
+        if (i == 0 && !can && fabs(missing[i]) > small)
+        {
+            body->order = ORDER_NONE;
+            return HAPPENED_STUCK;
+        }
+
         done = done && (!can || fabs(missing[i]) <= small);
     }
 
-    return done;
-}
-
-/**
- * @brief Move a body to this moment
- *
- * @param body Body
- * @param when Moment, not before its last change
- * @return What happened on the way: bits of SPACE_HAPPENED
- */
-int mod_space_advance(SPACE_BODY *body, int64_t when)
-{
-    int happened = 0;
-
-    if (when <= body->epoch)
+    if (!done)
     {
         return 0;
     }
 
+    const int happened = body->told ? 0 : HAPPENED_DONE;
+
+    body->told = true;
+    body->order = body->assisted ? ORDER_SPEED : ORDER_NONE;
+    body->holding = body->assisted && gravity <= 0;
+    return happened;
+}
+
+/* ---- Meetings ---- */
+
+/** @brief What a ship cannot pass while nobody looks: its present orbit, as far as it is known */
+typedef struct
+{
+    double nearest, farthest, fastest; /**< As in SPACE_ORBIT */
+    double push;                       /**< Highest acceleration */
+} SPACE_LIMITS;
+
+/** @brief Shortest time to cross this distance */
+static double time_to_cross(double gap, double speed, double push)
+{
+    const double sum = speed + sqrt(speed * speed + 2 * push * gap);
+
+    return (sum > 0) ? 2 * gap / sum : INFINITY;
+}
+
+/** @brief The limits of a ship: exact while it coasts, only for the present moment when its engines work */
+static SPACE_LIMITS find_limits(const SPACE_BODY *body)
+{
+    SPACE_LIMITS limits = {.farthest = INFINITY};
+
+    if (body->order == ORDER_WARP)
+    {
+        limits.fastest = mod_space_warp_speed(body->wanted[0], mod_space_config.warp_scale);
+    }
+    else if (is_pushing(body) || is_braked(body))
+    {
+        const double distance = mod_space_length(body->position), mass = mod_space_total_mass(body);
+
+        for (int i = 0; i < 3 && is_pushing(body); i++)
+        {
+            limits.push += fmax(body->thrust[2 * i], body->thrust[2 * i + 1]) * body->power / mass;
+        }
+
+        limits.push += pull(body) / (distance * distance);
+        limits.fastest = mod_space_length(body->velocity);
+    }
+    else
+    {
+        const double gravity = pull(body), distance = mod_space_length(body->position);
+        const SPACE_ORBIT orbit = mod_space_describe_orbit(gravity, body->position, body->velocity);
+        const double lowest = fmin(distance, fmax(orbit.nearest, body->primary->radius));
+
+        limits.nearest = orbit.nearest;
+        limits.farthest = orbit.farthest;
+        limits.fastest = sqrt(fmax(0, mod_space_dot(body->velocity, body->velocity) + 2 * gravity * (1 / lowest - 1 / distance)));
+    }
+
+    return limits;
+}
+
+/**
+ * @brief How long a ship can go before it meets anything
+ *
+ * @param body   Ship, with a primary
+ * @param when   Moment
+ * @param limits Limits of its orbit
+ * @param met    What it meets at this moment: a bit of SPACE_HAPPENED, or 0
+ * @param other  The body of a new sphere
+ * @return Seconds
+ */
+static double look_ahead(const SPACE_BODY *body, int64_t when, const SPACE_LIMITS *limits, int *met, SPACE_BODY **other)
+{
+    SPACE_BODY *primary = body->primary;
+    const bool warp = body->order == ORDER_WARP;
+    const double ground = primary->radius, top = (primary->air_density > 0) ? ground + primary->air_height * AIR_LAYERS : 0;
+    double soonest = INFINITY;
+    VECTOR place, speed;
+
+    mod_space_near(body, when, &place, &speed);
+
+    const double distance = mod_space_length(place);
+
+    *met = 0;
+    *other = NULL;
+
+#define MEET(gap, tolerance, faster, what)                                                    \
+    do                                                                                        \
+    {                                                                                         \
+        if ((gap) <= (tolerance))                                                             \
+        {                                                                                     \
+            *met = (what);                                                                    \
+            return 0;                                                                         \
+        }                                                                                     \
+        soonest = fmin(soonest, time_to_cross(gap, limits->fastest + (faster), limits->push)); \
+    } while (0)
+
+    if (warp && limits->fastest > 0)
+    {
+        MEET(distance - ground * mod_space_config.warp_distance, ground * 1e-3, 0, HAPPENED_FIELD);
+    }
+    else if (limits->nearest <= ground)
+    {
+        /* On its way up, a ship can touch the ground that it leaves */
+        const double height = distance - ground;
+
+        if (height > -1 && mod_space_dot(place, speed) >= 0)
+        {
+            soonest = fmin(soonest, time_to_cross(fmax(height, 0.1), limits->fastest, limits->push));
+        }
+        else
+        {
+            MEET(height, 0.1, 0, HAPPENED_GROUND);
+        }
+    }
+
+    if (body->in_air)
+    {
+        MEET(top + primary->air_height * 0.1 - distance, 1, 0, HAPPENED_NO_AIR);
+    }
+    else if (!warp && limits->nearest < top)
+    {
+        MEET(distance - top, 1, 0, HAPPENED_AIR);
+    }
+
+    /* It leaves a sphere a little farther than where it enters it: it cannot do both without end */
+    if (primary->primary && limits->farthest >= primary->sphere)
+    {
+        MEET(primary->sphere * 1.01 - distance, primary->sphere * 1e-4, 0, HAPPENED_SPHERE);
+    }
+
+    for (SPACE_BODY *child = primary->children; child; child = child->sibling)
+    {
+        if (limits->farthest > child->nearest - child->sphere && limits->nearest < child->farthest + child->sphere)
+        {
+            VECTOR center;
+
+            mod_space_near(child, when, &center, &speed);
+            *other = child;
+            MEET(mod_space_length(mod_space_subtract(place, center)) - child->sphere, child->sphere * 1e-4, child->fastest, HAPPENED_SPHERE);
+            *other = NULL;
+        }
+    }
+#undef MEET
+
+    return soonest;
+}
+
+/** @brief Put a ship on the ground, upright, where it is */
+static void put_down(SPACE_BODY *body, int64_t when)
+{
+    SPACE_BODY *planet = body->primary;
+    const QUATERNION turn = conjugate(mod_space_direction(planet, when));
+    const VECTOR up = mod_space_scale(body->position, 1 / mod_space_length(body->position)), front = mod_space_to_system(body->orientation, (VECTOR){1, 0, 0});
+
+    /* Its front, on the horizon: north is z without its vertical part, east is before it */
+    const VECTOR north = mod_space_subtract((VECTOR){0, 0, 1}, mod_space_scale(up, up.z)), east = mod_space_cross_product(north, up);
+    const double compass = atan2(mod_space_dot(front, east), mod_space_dot(front, north)) * DEGREES;
+
+    body->orientation = body->target = multiply(turn, mod_space_upright(body->position, compass, 0, 0));
+    body->position = mod_space_to_system(turn, mod_space_scale(up, planet->radius));
+    body->velocity = (VECTOR){0, 0, 0};
+    body->holder = planet;
+    body->order = ORDER_NONE;
+    body->turning = body->holding = body->in_air = false;
+}
+
+/** @brief A ship meets something: look_ahead() found it. The ship is computed at this moment */
+static void meet(SPACE_BODY *body, int64_t when, int met, SPACE_BODY *other, int *happened, SPACE_REPORT *report)
+{
+    SPACE_BODY *primary = body->primary;
+    VECTOR place = {0, 0, 0}, speed = {0, 0, 0};
+
+    switch (met)
+    {
+    case HAPPENED_AIR:
+    case HAPPENED_NO_AIR:
+        body->in_air = (met == HAPPENED_AIR);
+        break;
+
+    case HAPPENED_FIELD:
+        body->order = ORDER_NONE;
+        break;
+
+    case HAPPENED_GROUND:
+        report->ground = primary;
+        report->speed = mod_space_length(mod_space_subtract(body->velocity, mod_space_ground_speed(primary, body->position)));
+        put_down(body, when);
+        break;
+
+    default:
+        report->before = report->before ? report->before : primary;
+        mod_space_near(other ? other : primary, when, &place, &speed);
+
+        if (other)
+        {
+            place = mod_space_scale(place, -1);
+            speed = mod_space_scale(speed, -1);
+        }
+
+        /* With warp, the real speed follows the field: the ship finds the same one near its next planet */
+        body->position = mod_space_add(body->position, place);
+        body->velocity = (body->order == ORDER_WARP) ? body->velocity : mod_space_add(body->velocity, speed);
+        body->primary = other ? other : primary->primary;
+        body->in_air = body->holding = false;
+        break;
+    }
+
+    *happened |= met;
+}
+
+/** @brief A ship on the ground: does it leave it? If not, its engines burn for nothing */
+static int stand(SPACE_BODY *body, double time)
+{
+    const double gravity = body->holder->gravity, mass = mod_space_total_mass(body);
+    double lift = 0, burn = 0;
+    int happened = 0;
+
+    if (body->holder != body->primary || !is_pushing(body))
+    {
+        return 0;
+    }
+
+    const QUATERNION direction = mod_space_direction(body, body->epoch);
+    const VECTOR place = mod_space_to_system(mod_space_direction(body->holder, body->epoch), body->position), up = mod_space_scale(place, 1 / mod_space_length(place));
+    const VECTOR sides = mod_space_to_ship(direction, up);
+    const double part[3] = {sides.x, sides.y, sides.z};
+
+    for (int i = 0; i < 3; i++)
+    {
+        const bool thrust = body->order == ORDER_THRUST;
+        const double force = thrust ? push(body, i, body->wanted[i]) : (i == 0 || body->assisted) ? push(body, i, part[i]) : 0;
+
+        lift += force * part[i];
+        burn += thrust ? fabs(force) * body->consumption : 0;
+    }
+
+    if (body->order == ORDER_SPEED && body->wanted[0] * part[0] < 1e-6)
+    {
+        lift = 0;
+    }
+
+    if (lift > gravity * mass / mod_space_dot(place, place) && (burn == 0 || body->fuel > 0))
+    {
+        body->position = place;
+        body->velocity = mod_space_ground_speed(body->holder, place);
+        body->orientation = body->target = direction;
+        body->in_air = mod_space_air(body->holder, mod_space_length(place)) > 0;
+        body->holder = NULL;
+        body->safe = body->epoch;
+        return HAPPENED_LIFTED;
+    }
+
+    if (body->order == ORDER_SPEED)
+    {
+        body->order = ORDER_NONE;
+        return HAPPENED_STUCK;
+    }
+
+    body->fuel = fmax(0, body->fuel - burn * time);
+    body->time_left = (body->time_left >= 0) ? fmax(0, body->time_left - time) : -1;
+
+    if (burn > 0 && body->fuel <= 0)
+    {
+        happened = HAPPENED_FUEL | HAPPENED_DONE;
+    }
+    else if (body->time_left == 0)
+    {
+        happened = HAPPENED_DONE;
+    }
+
+    body->order = happened ? ORDER_NONE : body->order;
+    return happened;
+}
+
+/** @brief A ship without engines: look for what its orbit meets, as far as this second needs it. True if it met something */
+static bool coast(SPACE_BODY *body, int64_t when, int *steps, int *happened, SPACE_REPORT *report)
+{
+    const SPACE_LIMITS limits = find_limits(body);
+
+    while (body->safe < when && *steps < mod_space_config.max_steps)
+    {
+        SPACE_BODY *other = NULL;
+        int met = 0;
+        const double time = look_ahead(body, body->safe, &limits, &met, &other);
+
+        (*steps)++;
+
+        if (met)
+        {
+            mod_space_settle(body, body->safe);
+            meet(body, body->epoch, met, other, happened, report);
+            return true;
+        }
+
+        body->safe += (time > (double)MAX_CLOCK / SECOND) ? MAX_CLOCK : (int64_t)(time * SECOND) + 1;
+    }
+
+    return false;
+}
+
+/** @brief Length of the next step of a ship whose engines work, that turns with warp, or that the air brakes */
+static double choose_step(const SPACE_BODY *body, double left, int *met, SPACE_BODY **other)
+{
+    const double gravity = pull(body), speed = mod_space_length(body->velocity), distance = mod_space_length(body->position);
+    double longest = left;
+
+    if (body->turning && body->order != ORDER_NONE)
+    {
+        /* With thrust or warp, the path depends on the direction at each moment */
+        longest = fmin(longest, STEP_ANGLE / body->turn_rate);
+    }
+
+    if (body->primary && body->primary->gravity > 0)
+    {
+        const SPACE_LIMITS limits = find_limits(body);
+
+        longest = fmin(longest, look_ahead(body, body->epoch, &limits, met, other));
+    }
+
+    if (gravity > 0)
+    {
+        longest = fmin(longest, 0.02 * sqrt(distance / gravity) * distance);
+    }
+
+    if (is_braked(body))
+    {
+        const double brake = mod_space_air(body->primary, distance) * body->drag / (2 * mod_space_total_mass(body)) * speed;
+
+        longest = fmin(longest, 0.2 * body->primary->air_height / fmax(speed, 1));
+        longest = fmin(longest, (brake > 0) ? 0.2 / brake : INFINITY);
+    }
+
+    return longest;
+}
+
+/**
+ * @brief Move a ship to this moment
+ *
+ * @param body   Ship
+ * @param when   Moment, not before its last change
+ * @param report Details of what happened on the way
+ * @return Bits of SPACE_HAPPENED
+ */
+int mod_space_advance(SPACE_BODY *body, int64_t when, SPACE_REPORT *report)
+{
     const SPACE_BODY before = *body;
     const double limit = mod_space_speed_limit(body);
-    double left = (double)(when - body->epoch) / SECOND;
+    int happened = 0, steps = 0;
 
     if (body->order == ORDER_SPEED)
     {
@@ -483,64 +1085,80 @@ int mod_space_advance(SPACE_BODY *body, int64_t when)
         body->wanted[0] = fmax(-limit, fmin(limit, body->wanted[0]));
     }
 
-    for (int steps = 0; mod_space_is_active(body) && left > 0; steps++)
+    if (body->holder && when > body->epoch)
     {
-        double longest = left;
+        happened = stand(body, (double)(when - body->epoch) / SECOND);
+    }
 
-        if (body->turning && body->order != ORDER_NONE && steps < mod_space_config.max_steps)
+    while (body->epoch < when && !body->holder)
+    {
+        const double left = (double)(when - body->epoch) / SECOND;
+        SPACE_BODY *other = NULL;
+        int met = 0;
+
+        if (body->order == ORDER_SPEED && !body->holding && !body->turning)
         {
-            /* With thrust or warp, the path depends on the direction at each moment */
-            longest = fmax(STEP_ANGLE / body->turn_rate, left / (mod_space_config.max_steps - steps));
+            happened |= check_speed(body);
         }
 
-        if (body->order == ORDER_SPEED && !body->turning)
+        if (!is_pushing(body) && !is_braked(body) && !body->turning)
         {
-            bool stuck = false;
-            const bool done = has_speed(body, &stuck);
-
-            if (stuck)
+            /* Its state does not change until it meets something */
+            if (!body->primary || body->primary->gravity <= 0 || body->safe >= when || !coast(body, when, &steps, &happened, report))
             {
-                body->order = ORDER_NONE;
-                happened |= HAPPENED_STUCK;
-                continue;
+                break;
             }
 
-            if (done)
+            continue;
+        }
+
+        double longest = choose_step(body, left, &met, &other);
+
+        if (met)
+        {
+            meet(body, body->epoch, met, other, &happened, report);
+            steps++;
+
+            if (steps < mod_space_config.max_steps * 2)
             {
-                happened |= body->told ? 0 : HAPPENED_DONE;
-                body->told = true;
-                body->holding = body->assisted;
-                body->order = body->assisted ? ORDER_SPEED : ORDER_NONE;
                 continue;
             }
         }
+
+        /* Always something, and all of it with the last step */
+        longest = fmax(longest, (steps < mod_space_config.max_steps) ? left / (mod_space_config.max_steps - steps) : left);
+        steps++;
 
         const double took = step(body, fmin(longest, left), &happened);
 
-        left -= took;
-
-        /* Without engines for a direction, or when each step does nothing: the rest is a line */
-        if (steps > mod_space_config.max_steps * 4)
+        if (took >= left)
         {
-            break;
+            body->epoch = when;
         }
-    }
+        else
+        {
+            /* The clock has whole microseconds: move the ship to one of them */
+            const double exact = took * SECOND;
+            const int64_t whole = llround(exact);
 
-    if (left > 0)
-    {
-        body->position = mod_space_add(body->position, mod_space_scale(mod_space_velocity(body), left));
+            body->position = mod_space_add(body->position, mod_space_scale(body->velocity, ((double)whole - exact) / SECOND));
+            body->epoch += whole;
+        }
+
+        body->safe = body->epoch;
     }
 
     if (!isfinite(mod_space_length(body->position)) || !isfinite(mod_space_length(body->velocity)) || !isfinite(body->fuel))
     {
         /* It must never happen. If it does, the ship stays where it was */
         *body = before;
+        body->epoch = when;
         body->order = ORDER_NONE;
         body->turning = false;
         happened = HAPPENED_STUCK;
     }
 
-    body->epoch = when;
+    body->epoch = body->holder ? when : body->epoch;
     return happened;
 }
 
@@ -552,60 +1170,56 @@ double mod_space_system_radius(const SPACE_SYSTEM *system)
     return (system->id == DEEP_SPACE) ? DEEP_RADIUS : SYSTEM_RADIUS;
 }
 
-/** @brief Put a ship in another system: its clock is not the same */
-static void change_system(SPACE_BODY *body, SPACE_SYSTEM *system, VECTOR position)
-{
-    body->system = system;
-    body->position = position;
-    body->epoch = system->clock;
-}
-
 /**
- * @brief Let a ship leave a system, or enter the one that is on its way
+ * @brief Let a body leave a system, or enter the one that is on its way
  *
- * @param body   Ship, at the present moment of its system
- * @param before Where it was a second ago
+ * @param body Body that no planet attracts, at the present moment of its system
  * @return HAPPENED_ARRIVED, HAPPENED_EDGE or 0
  */
-int mod_space_cross(SPACE_BODY *body, VECTOR before)
+int mod_space_cross(SPACE_BODY *body)
 {
-    const VECTOR now = mod_space_position(body, body->system->clock);
-    SPACE_SYSTEM *found = NULL;
-    VECTOR entry = now;
+    SPACE_SYSTEM *system = body->system, *found = NULL;
+    VECTOR now, speed, entry;
     double first = 2;
 
-    if (body->system->id != DEEP_SPACE)
+    if (body->holder || (body->primary && body->primary != system->center))
     {
-        if (mod_space_length(now) <= SYSTEM_RADIUS)
-        {
-            return 0;
-        }
-
-        if (body->system->placed)
-        {
-            change_system(body, mod_space_find_system(DEEP_SPACE), mod_space_add(mod_space_scale(body->system->place, LIGHT_YEAR), now));
-            return HAPPENED_ARRIVED;
-        }
+        return 0;
     }
-    else if (mod_space_length(now) <= DEEP_RADIUS)
+
+    mod_space_near(body, system->clock, &now, &speed);
+
+    if (system->id != DEEP_SPACE && mod_space_length(now) <= SYSTEM_RADIUS)
     {
-        const VECTOR way = mod_space_subtract(now, before);
+        return 0;
+    }
+
+    if (system->id != DEEP_SPACE && system->placed)
+    {
+        mod_space_settle(body, system->clock);
+        mod_space_attach(body, mod_space_find_system(DEEP_SPACE), mod_space_add(mod_space_scale(system->place, LIGHT_YEAR), now), body->velocity);
+        return HAPPENED_ARRIVED;
+    }
+
+    if (system->id == DEEP_SPACE && mod_space_length(now) <= DEEP_RADIUS)
+    {
+        const VECTOR way = mod_space_scale(speed, (double)(system->clock - system->before) / SECOND), before = mod_space_subtract(now, way);
         const double a = mod_space_dot(way, way);
 
-        for (SPACE_SYSTEM *system = mod_space_systems; system && a > 0; system = system->next)
+        for (SPACE_SYSTEM *next = mod_space_systems; next && a > 0; next = next->next)
         {
             /* Where does the line of this second enter the sphere of this system? */
-            const VECTOR from = mod_space_subtract(before, mod_space_scale(system->place, LIGHT_YEAR));
+            const VECTOR from = mod_space_subtract(before, mod_space_scale(next->place, LIGHT_YEAR));
             const double b = mod_space_dot(from, way), nearest = -b / a;
             const VECTOR closest = mod_space_add(from, mod_space_scale(way, nearest));
             const double inside = SYSTEM_RADIUS * SYSTEM_RADIUS - mod_space_dot(closest, closest);
             const double when = (inside > 0) ? nearest - sqrt(inside / a) : 2;
 
             /* A ship that just left a system goes away from it: b is positive */
-            if (system->id != DEEP_SPACE && system->placed && b < 0 && nearest > 0 && when <= 1 && fmax(when, 0) < first)
+            if (next->id != DEEP_SPACE && next->placed && b < 0 && when <= 1 && fmax(when, 0) < first)
             {
                 first = fmax(when, 0);
-                found = system;
+                found = next;
                 entry = mod_space_add(from, mod_space_scale(way, first));
             }
         }
@@ -618,12 +1232,14 @@ int mod_space_cross(SPACE_BODY *body, VECTOR before)
         /* A little inside, so that the roundings do not put it out again */
         const double far = mod_space_length(entry);
 
-        change_system(body, found, (far > SYSTEM_RADIUS * 0.999) ? mod_space_scale(entry, SYSTEM_RADIUS * 0.999 / far) : entry);
+        mod_space_settle(body, system->clock);
+        mod_space_attach(body, found, (far > SYSTEM_RADIUS * 0.999) ? mod_space_scale(entry, SYSTEM_RADIUS * 0.999 / far) : entry, body->velocity);
         return HAPPENED_ARRIVED;
     }
 
     /* The end of space */
-    change_system(body, body->system, mod_space_scale(now, mod_space_system_radius(body->system) / mod_space_length(now)));
+    mod_space_settle(body, system->clock);
+    body->position = mod_space_scale(now, mod_space_system_radius(system) / mod_space_length(now));
     body->velocity = (VECTOR){0, 0, 0};
     body->order = ORDER_NONE;
     return HAPPENED_EDGE;

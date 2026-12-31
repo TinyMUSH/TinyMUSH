@@ -6,8 +6,10 @@
            @space/resume <system>
            @space/place <system>=[<x> <y> <z>]
            @space/delete <system>
+           @space/star <name>=<system>, also /planet, /moon, /asteroid,
+                  /comet, /blackhole, /nebula, /belt
            @space/ship <object>=<system>
-           @space/station <object>=<system>
+           @space/station, @space/gate <object>=<system>
            @space/set <body>/<what>=<value>
            @space/move <body>=<system>
            @space/remove <body>
@@ -30,20 +32,38 @@
                then leave it and come to it by themselves. Without a value,
                the system is closed.
     /delete    Deletes a system without any body.
-    /ship      Puts an object in space, in the middle of the system. It has
-               no engine: use /set, or spset().
-    /station   The same, for what does not fly.
+    /star, /planet, /moon, /asteroid, /comet, /blackhole
+               Create a body that attracts the ships. The first one of a
+               system is its center. The others need an orbit: see
+               'help spset2'. They have the size and the mass of a real one:
+               Sun, Earth, Moon, Ceres, Halley... and need no object. Give
+               the mass first: it cannot change when something is around.
+    /nebula, /belt
+               Create a region that does not attract anything. Set its
+               position or its orbit, and its radius.
+    /ship      Puts an object in space, around the center of the system. It
+               has no engine: use /set, or spset().
+    /station, /gate
+               The same, for what does not fly. Everybody sees a gate.
     /set       As spset(). See 'help spset()'.
-    /move      Puts a body in the middle of another system, stopped.
+    /move      Puts a ship around the center of another system.
     /remove    Takes a body out of space. Its object stays.
+ 
+  Continued in 'wizhelp @space3'.
+ 
+& @space3
  
   Example:
   > @space/new Sol=60
+  > @space/planet Earth=Sol
+  > @space/moon Moon=Sol
+  > @space/set Moon/orbit=Earth 384400000
   > @create Eagle
   > @space/ship Eagle=Sol
   > @space/set Eagle/mass=20000
   > @space/set Eagle/thrust=400000
   > @space/set Eagle/turnrate=10
+  > @space/set Eagle/ground=Moon 45 -30
  
   See also: space engine (in 'help'), space_builder, space_max_bodies.
  
@@ -87,6 +107,14 @@
   is a quarter of it. At most 999. The maxspeed of a ship can only be lower.
  
   See also: space_warp_scale.
+ 
+& space_warp_distance
+  Config parameter: space_warp_distance <number>.  Default: 3
+ 
+  The nearest distance of a star, a planet or a moon with warp, in times its
+  radius. A ship that comes closer goes out of warp.
+ 
+  See also: space_warp_scale, space_sublight.
  
 & space_warp_scale
   Config parameter: space_warp_scale <0 or 1>.  Default: 1

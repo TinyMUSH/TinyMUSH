@@ -38,6 +38,7 @@ CONF mod_space_conftable[] = {
     {(char *)"space_max_steps", cf_int, CA_GOD, CA_WIZARD, &mod_space_config.max_steps, 1000},
     {(char *)"space_max_systems", cf_int, CA_GOD, CA_WIZARD, &mod_space_config.max_systems, 10000},
     {(char *)"space_sublight", cf_int, CA_GOD, CA_PUBLIC, &mod_space_config.sublight, 999},
+    {(char *)"space_warp_distance", cf_int, CA_GOD, CA_PUBLIC, &mod_space_config.warp_distance, 1000},
     {(char *)"space_warp_scale", cf_int, CA_GOD, CA_PUBLIC, &mod_space_config.warp_scale, WARP_NEW},
     {NULL, NULL, 0, 0, NULL, 0}};
 
@@ -98,13 +99,20 @@ static bool can_control(dbref player, const SPACE_BODY *body)
     return Space_Builder(player) || (body->object != NOTHING && Controls(player, body->object));
 }
 
-/**
- * @brief A body that the player controls, by its number or its object
- *
- * The same answer for a body of somebody else and for one that does not exist:
- * a player must not learn which numbers are used.
- */
-static SPACE_BODY *find_body(dbref player, char *text)
+/** @brief Name of its object, or its own */
+static const char *body_name(const SPACE_BODY *body)
+{
+    return Good_obj(body->object) ? Name(body->object) : body->name;
+}
+
+/** @brief Can this player know where this body is? The planets are on every map, and the ships are a secret */
+static bool can_see(dbref player, const SPACE_BODY *body)
+{
+    return body->sort >= SORT_GATE || can_control(player, body);
+}
+
+/** @brief A body, by its number, the name of a planet, or its object. NULL if this player cannot see it */
+static SPACE_BODY *see_body(dbref player, char *text)
 {
     SPACE_BODY *body = NULL;
 
@@ -114,16 +122,30 @@ static SPACE_BODY *find_body(dbref player, char *text)
     {
         const int id = plain_number(text);
 
-        body = (id >= 0) ? mod_space_find_body(id) : mod_space_find_object(match_thing(player, text));
+        body = mod_space_bodies;
+
+        while (body && ((id >= 0) ? body->id != id : (body->sort <= SORT_GATE || strcasecmp(body_name(body), text) != 0)))
+        {
+            body = body->next;
+        }
+
+        body = (body || id >= 0) ? body : mod_space_find_object(match_thing(player, text));
     }
 
-    return (body && can_control(player, body)) ? body : NULL;
+    return (body && can_see(player, body)) ? body : NULL;
 }
 
-/** @brief Name of its object, or its own */
-static const char *body_name(const SPACE_BODY *body)
+/**
+ * @brief A body that the player controls
+ *
+ * The same answer for a body of somebody else and for one that does not exist:
+ * a player must not learn which numbers are used.
+ */
+static SPACE_BODY *find_body(dbref player, char *text)
 {
-    return Good_obj(body->object) ? Name(body->object) : body->name;
+    SPACE_BODY *body = see_body(player, text);
+
+    return (body && can_control(player, body)) ? body : NULL;
 }
 
 /* ---- What a body has ---- */
@@ -166,7 +188,7 @@ typedef struct
 } SPACE_NUMBER;
 
 static const SPACE_NUMBER body_numbers[] = {
-    {"mass", offsetof(SPACE_BODY, mass), 1e-3, 1e20, 1},
+    {"mass", offsetof(SPACE_BODY, mass), 1e-3, 1e35, 1},
     {"radius", offsetof(SPACE_BODY, radius), 1e-3, 1e10, 1},
     {"thrust", offsetof(SPACE_BODY, thrust), 0, 1e20, ENGINE_COUNT},
     {"turnrate", offsetof(SPACE_BODY, turn_rate), 0, 3600, 1},
@@ -174,6 +196,11 @@ static const SPACE_NUMBER body_numbers[] = {
     {"consumption", offsetof(SPACE_BODY, consumption), 0, 1, 1},
     {"maxspeed", offsetof(SPACE_BODY, max_speed), 0, LIGHT_SPEED, 1},
     {"maxwarp", offsetof(SPACE_BODY, max_warp), 0, 100, 1},
+    {"drag", offsetof(SPACE_BODY, drag), 0, 1e9, 1},
+    {"landspeed", offsetof(SPACE_BODY, land_speed), 0, 1e6, 1},
+    {"rotation", offsetof(SPACE_BODY, rotation), -1e12, 1e12, 1},
+    {"airdensity", offsetof(SPACE_BODY, air_density), 0, 1e5, 1},
+    {"airheight", offsetof(SPACE_BODY, air_height), 0, 1e8, 1},
     {NULL, 0, 0, 0, 0}};
 
 /** @brief Where a body keeps this number */
@@ -199,10 +226,31 @@ static const SPACE_NUMBER *find_number(const char *name)
 static bool write_property(const SPACE_BODY *body, const char *what, char *buff, char **bufc)
 {
     const SPACE_NUMBER *number = find_number(what);
-    const VECTOR velocity = mod_space_velocity(body), position = mod_space_position(body, body->system->clock);
-    double angles[3] = {0, 0, 0};
+    const SPACE_BODY *primary = body->primary;
+    const int64_t clock = body->system->clock;
+    const QUATERNION direction = mod_space_direction(body, clock);
+    double angles[3] = {0, 0, 0}, horizon[3] = {0, 0, 0};
+    VECTOR position, velocity, place, motion, wind;
 
-    mod_space_to_angles(body->orientation, &angles[0], &angles[1], &angles[2]);
+    mod_space_far(body, clock, &position, &velocity);
+    mod_space_near(body, clock, &place, &motion);
+    mod_space_to_angles(direction, &angles[0], &angles[1], &angles[2]);
+
+    /* From the primary. Without one, it is alone in the middle of nothing */
+    const double distance = mod_space_length(place), gravity = primary ? primary->gravity : 0;
+    const double longitude = remainder(atan2(place.y, place.x) * 180 / M_PI - (primary ? mod_space_angle(primary, clock) : 0), 360);
+    const SPACE_ORBIT orbit = (gravity > 0 && distance > 0 && !body->holder) ? mod_space_describe_orbit(gravity, place, motion) : (SPACE_ORBIT){0};
+
+    wind = primary ? mod_space_subtract(motion, mod_space_ground_speed(primary, place)) : (VECTOR){0, 0, 0};
+
+    if (primary)
+    {
+        /* The horizon has its north where the ship has the heading 180: see mod_space_upright() */
+        const QUATERNION level = mod_space_upright(place, 180, 0, 0);
+
+        mod_space_to_angles(mod_space_combine((QUATERNION){level.w, -level.x, -level.y, -level.z}, direction), &horizon[0], &horizon[1], &horizon[2]);
+        horizon[0] = fmod(540 - horizon[0], 360);
+    }
 
     const struct
     {
@@ -214,7 +262,7 @@ static bool write_property(const SPACE_BODY *body, const char *what, char *buff,
         {"x", position.x},
         {"y", position.y},
         {"z", position.z},
-        {"speed", mod_space_length(velocity)},
+        {"speed", mod_space_length(motion)},
         {"heading", angles[0]},
         {"pitch", angles[1]},
         {"roll", angles[2]},
@@ -224,6 +272,21 @@ static bool write_property(const SPACE_BODY *body, const char *what, char *buff,
         {"assisted", body->assisted},
         {"turning", body->turning},
         {"warp", (body->order == ORDER_WARP) ? body->wanted[0] : 0},
+        {"primary", primary ? primary->id : 0},
+        {"holder", body->holder ? body->holder->id : 0},
+        {"altitude", primary ? distance - primary->radius : 0},
+        {"latitude", primary ? atan2(place.z, hypot(place.x, place.y)) * 180 / M_PI : 0},
+        {"longitude", primary ? longitude : 0},
+        {"gravity", (gravity > 0) ? gravity / (distance * distance) : 0},
+        {"air", primary ? mod_space_air(primary, distance) : 0},
+        {"airspeed", mod_space_length(wind)},
+        {"climb", (primary && distance > 0) ? mod_space_dot(motion, place) / distance : 0},
+        {"lowest", (orbit.period > 0) ? orbit.nearest - primary->radius : 0},
+        {"highest", (orbit.period > 0) ? (isfinite(orbit.farthest) ? orbit.farthest - primary->radius : -1) : 0},
+        {"period", isfinite(orbit.period) ? orbit.period : -1},
+        {"eccentricity", orbit.eccentricity},
+        {"inclination", orbit.inclination},
+        {"sphere", (body->gravity > 0) ? fmin(body->sphere, mod_space_system_radius(body->system)) : 0},
         {"timeleft", (body->order == ORDER_THRUST) ? body->time_left : 0},
     };
 
@@ -252,7 +315,19 @@ static bool write_property(const SPACE_BODY *body, const char *what, char *buff,
     }
     else if (!strcasecmp(what, "drift"))
     {
-        write_vector(mod_space_to_ship(body->orientation, velocity), buff, bufc);
+        write_vector(mod_space_to_ship(direction, motion), buff, bufc);
+    }
+    else if (!strcasecmp(what, "relposition"))
+    {
+        write_vector(place, buff, bufc);
+    }
+    else if (!strcasecmp(what, "relvelocity"))
+    {
+        write_vector(motion, buff, bufc);
+    }
+    else if (!strcasecmp(what, "horizon"))
+    {
+        write_numbers(horizon, 3, buff, bufc);
     }
     else if (!strcasecmp(what, "orientation"))
     {
@@ -268,11 +343,11 @@ static bool write_property(const SPACE_BODY *body, const char *what, char *buff,
     }
     else if (!strcasecmp(what, "sort"))
     {
-        XSAFELBSTR(mod_space_sorts[body->sort], buff, bufc);
+        XSAFELBSTR(mod_space_sorts[body->sort].name, buff, bufc);
     }
     else if (!strcasecmp(what, "order"))
     {
-        XSAFELBSTR(body->holding ? "hold" : order_names[body->order], buff, bufc);
+        XSAFELBSTR((body->order == ORDER_SPEED && body->assisted && body->told) ? "hold" : order_names[body->order], buff, bufc);
 
         if (body->order != ORDER_NONE)
         {
@@ -290,20 +365,113 @@ static bool write_property(const SPACE_BODY *body, const char *what, char *buff,
 
 /* ---- Changes. Each function gives NULL, or the error ---- */
 
-/** @brief Before a change: a ship that coasts is only computed when somebody looks */
-static void settle(SPACE_BODY *body)
-{
-    if (body->epoch < body->system->clock)
-    {
-        body->position = mod_space_position(body, body->system->clock);
-        body->epoch = body->system->clock;
-    }
-}
-
 /** @brief Its engines or its speed changed: what it keeps can be wrong */
 static void wake(SPACE_BODY *body)
 {
     body->holding = false;
+    body->safe = body->epoch;
+}
+
+/** @brief Compute all the ships of a system again, before one of its planets changes */
+static void settle_system(const SPACE_SYSTEM *system)
+{
+    for (SPACE_BODY *body = mod_space_bodies; body; body = body->next)
+    {
+        if (body->system == system && body->sort == SORT_SHIP)
+        {
+            mod_space_settle(body, system->clock);
+        }
+    }
+}
+
+/** @brief Read "\<planet> \<numbers>". Gives how many numbers, or -1 */
+static int read_place(dbref player, const SPACE_BODY *body, const char *value, SPACE_BODY **planet, double *v, int count)
+{
+    char *text = XSTRDUP(value + strspn(value, " "), "text"), *rest = text + strcspn(text, " ");
+
+    if (*rest)
+    {
+        *rest++ = '\0';
+    }
+
+    *planet = see_body(player, text);
+
+    /* Another body with gravity, in the same system, and not itself around this one */
+    for (const SPACE_BODY *next = *planet; next; next = next->primary)
+    {
+        *planet = (next == body) ? NULL : *planet;
+    }
+
+    const int found = (*planet && (*planet)->gravity > 0 && (*planet)->system == body->system) ? mod_space_read_numbers(rest, -1e15, 1e15, v, count) : -1;
+
+    XFREE(text);
+    return found;
+}
+
+/** @brief spset(\<body>, orbit, ...): a planet moves on it forever, a ship starts on it */
+static const char *set_orbit(dbref player, SPACE_BODY *body, const char *value)
+{
+    double v[6] = {0, 0, 0, 0, 0, 0};
+    SPACE_BODY *center = NULL;
+
+    if (read_place(player, body, value, &center, v, 6) < 1 || v[0] <= 0 || v[1] < 0 || v[1] > 0.99)
+    {
+        return "#-1 A BODY OF THE SYSTEM, THEN UP TO SIX NUMBERS EXPECTED";
+    }
+
+    if (body == body->system->center)
+    {
+        return "#-1 IT IS THE CENTER OF ITS SYSTEM";
+    }
+
+    const double sphere = mod_space_is_heavy(body) ? v[0] * pow(body->mass / center->mass, 0.4) : 0;
+
+    if (v[0] * (1 - v[1]) <= center->radius + (mod_space_is_heavy(body) ? body->radius : 0))
+    {
+        return "#-1 TOO LOW";
+    }
+
+    if (v[0] * (1 + v[1]) + sphere >= fmin(center->sphere, SYSTEM_RADIUS) || (mod_space_is_heavy(body) && body->mass > center->mass))
+    {
+        return "#-1 TOO FAR OR TOO HEAVY FOR THIS BODY";
+    }
+
+    settle_system(body->system);
+    mod_space_from_elements(center->gravity, v, &body->position, &body->velocity);
+    body->primary = center;
+    body->holder = NULL;
+
+    /* The place of a planet is the one of the moment 0, so that its orbit does not depend on when it was made */
+    body->epoch = (body->sort == SORT_SHIP) ? body->system->clock : 0;
+    body->order = ORDER_NONE;
+    body->in_air = mod_space_air(center, mod_space_length(body->position)) > 0;
+    mod_space_prepare(body->system);
+    wake(body);
+    return NULL;
+}
+
+/** @brief spset(\<body>, ground, ...): put it on a planet, with its front to the north */
+static const char *set_ground(dbref player, SPACE_BODY *body, const char *value)
+{
+    double v[2] = {0, 0};
+    SPACE_BODY *planet = NULL;
+
+    if (mod_space_is_heavy(body) || read_place(player, body, value, &planet, v, 2) != 2 || fabs(v[0]) > 90 || fabs(v[1]) > 360)
+    {
+        return "#-1 A PLANET, A LATITUDE AND A LONGITUDE EXPECTED";
+    }
+
+    const double latitude = v[0] * M_PI / 180, longitude = v[1] * M_PI / 180;
+
+    body->position = mod_space_scale((VECTOR){cos(latitude) * cos(longitude), cos(latitude) * sin(longitude), sin(latitude)}, planet->radius);
+    body->velocity = (VECTOR){0, 0, 0};
+    body->orientation = body->target = mod_space_upright(body->position, 0, 0, 0);
+    body->primary = body->holder = planet;
+    body->epoch = body->system->clock;
+    body->order = ORDER_NONE;
+    body->turning = body->in_air = false;
+    wake(body);
+    return NULL;
 }
 
 /** @brief spset(): change something, if the player has the right to do it */
@@ -312,7 +480,11 @@ static const char *set_property(dbref player, SPACE_BODY *body, const char *what
     const SPACE_NUMBER *number = find_number(what);
     double v[ENGINE_COUNT] = {0};
 
-    settle(body);
+    /* A planet keeps its orbit from the moment 0 */
+    if (body->sort == SORT_SHIP || !body->primary)
+    {
+        mod_space_settle(body, body->system->clock);
+    }
 
     /* What the one who controls the ship can choose */
     if (!strcasecmp(what, "assisted"))
@@ -356,7 +528,7 @@ static const char *set_property(dbref player, SPACE_BODY *body, const char *what
         return NULL;
     }
 
-    if (number || !strcasecmp(what, "position") || !strcasecmp(what, "velocity") || !strcasecmp(what, "orientation") || !strcasecmp(what, "object"))
+    if (number || !strcasecmp(what, "position") || !strcasecmp(what, "velocity") || !strcasecmp(what, "relvelocity") || !strcasecmp(what, "orientation") || !strcasecmp(what, "object") || !strcasecmp(what, "orbit") || !strcasecmp(what, "ground"))
     {
         if (!Space_Builder(player))
         {
@@ -378,9 +550,26 @@ static const char *set_property(dbref player, SPACE_BODY *body, const char *what
             return "#-1 BAD NUMBER";
         }
 
+        if (mod_space_is_heavy(body))
+        {
+            /* Its mass would change the orbits that were given around it */
+            if (!strcasecmp(what, "mass") && !mod_space_is_alone(body))
+            {
+                return "#-1 THERE ARE BODIES AROUND IT";
+            }
+
+            settle_system(body->system);
+        }
+
         for (int i = 0; i < number->count; i++)
         {
             number_of(body, number)[i] = v[(count == 1) ? 0 : i];
+        }
+
+        if (mod_space_is_heavy(body))
+        {
+            mod_space_prepare(body->system);
+            return NULL;
         }
 
         body->fuel = fmin(body->fuel, body->fuel_max);
@@ -414,7 +603,27 @@ static const char *set_property(dbref player, SPACE_BODY *body, const char *what
         return NULL;
     }
 
-    const double limit = !strcasecmp(what, "position") ? mod_space_system_radius(body->system) : !strcasecmp(what, "velocity") ? mod_space_speed_limit(body) : 3600;
+    if (!strcasecmp(what, "orbit"))
+    {
+        return set_orbit(player, body, value);
+    }
+
+    if (!strcasecmp(what, "ground"))
+    {
+        return set_ground(player, body, value);
+    }
+
+    if (mod_space_is_heavy(body) || (body->sort != SORT_SHIP && body->primary && strcasecmp(what, "position") != 0))
+    {
+        return "#-1 IT ONLY HAS AN ORBIT";
+    }
+
+    if (body->holder && strcasecmp(what, "position") != 0)
+    {
+        return "#-1 ON THE GROUND";
+    }
+
+    const double limit = !strcasecmp(what, "position") ? mod_space_system_radius(body->system) : strcasecmp(what, "orientation") ? mod_space_speed_limit(body) : 3600;
 
     if (mod_space_read_numbers(value, -limit, limit, v, 3) != 3)
     {
@@ -434,11 +643,23 @@ static const char *set_property(dbref player, SPACE_BODY *body, const char *what
     }
     else if (!strcasecmp(what, "position"))
     {
-        body->position = vector;
+        VECTOR position, velocity;
+
+        mod_space_far(body, body->system->clock, &position, &velocity);
+        body->orientation = body->target = mod_space_direction(body, body->system->clock);
+        mod_space_attach(body, body->system, vector, body->holder ? (VECTOR){0, 0, 0} : velocity);
     }
     else
     {
         body->velocity = vector;
+
+        if (!strcasecmp(what, "velocity") && body->primary)
+        {
+            VECTOR position, velocity;
+
+            mod_space_far(body->primary, body->system->clock, &position, &velocity);
+            body->velocity = mod_space_subtract(vector, velocity);
+        }
     }
 
     wake(body);
@@ -464,7 +685,17 @@ static const char *give_order(SPACE_BODY *ship, const char *order, char *args[],
         numbers += found;
     }
 
-    settle(ship);
+    if (ship->sort != SORT_SHIP)
+    {
+        return "#-1 IT IS NOT A SHIP";
+    }
+
+    if (ship->holder && (!strcasecmp(order, "turn") || !strcasecmp(order, "rotate") || !strcasecmp(order, "horizon") || !strcasecmp(order, "warp")))
+    {
+        return "#-1 ON THE GROUND";
+    }
+
+    mod_space_settle(ship, ship->system->clock);
 
     if (!strcasecmp(order, "stop"))
     {
@@ -507,10 +738,15 @@ static const char *give_order(SPACE_BODY *ship, const char *order, char *args[],
             return "#-1 BAD WARP FACTOR";
         }
 
+        if (v[0] > 0 && ship->primary && mod_space_length(ship->position) <= ship->primary->radius * mod_space_config.warp_distance * 1.001)
+        {
+            return "#-1 TOO CLOSE TO A PLANET";
+        }
+
         ship->order = (v[0] > 0) ? ORDER_WARP : ORDER_NONE;
         ship->wanted[0] = v[0];
     }
-    else if (!strcasecmp(order, "turn") || !strcasecmp(order, "rotate"))
+    else if (!strcasecmp(order, "turn") || !strcasecmp(order, "rotate") || !strcasecmp(order, "horizon"))
     {
         if (numbers < 1 || numbers > 3 || fabs(v[0]) > 3600 || fabs(v[1]) > 3600 || fabs(v[2]) > 3600)
         {
@@ -524,7 +760,20 @@ static const char *give_order(SPACE_BODY *ship, const char *order, char *args[],
 
         const QUATERNION wanted = mod_space_from_angles(v[0], v[1], v[2]);
 
-        ship->target = strcasecmp(order, "turn") ? mod_space_combine(ship->orientation, wanted) : wanted;
+        if (!strcasecmp(order, "horizon"))
+        {
+            if (!ship->primary)
+            {
+                return "#-1 NO PLANET HERE";
+            }
+
+            ship->target = mod_space_upright(ship->position, v[0], v[1], v[2]);
+        }
+        else
+        {
+            ship->target = strcasecmp(order, "turn") ? mod_space_combine(ship->orientation, wanted) : wanted;
+        }
+
         ship->turning = true;
         ship->holding = false;
         return NULL;
@@ -535,6 +784,72 @@ static const char *give_order(SPACE_BODY *ship, const char *order, char *args[],
     }
 
     ship->holding = ship->told = false;
+    ship->safe = ship->epoch;
+    return NULL;
+}
+
+/** @brief Put a body in a system, without any speed: far enough from what is in the middle */
+static void place_body(SPACE_BODY *body, SPACE_SYSTEM *system)
+{
+    mod_space_attach(body, system, (VECTOR){system->center ? system->center->radius * 10 : 0, 0, 0}, (VECTOR){0, 0, 0});
+
+    if (body->primary)
+    {
+        body->velocity.y = sqrt(body->primary->gravity / mod_space_length(body->position));
+    }
+}
+
+/** @brief Create what has no object: a star, a planet, a nebula... The first one that attracts ships in a system
+ * is its center. NULL if it works */
+static const char *add_planet(SPACE_SORT sort, const char *name, char *place, SPACE_BODY **added)
+{
+    SPACE_SYSTEM *system = find_system(trimmed(place));
+
+    if (!*name || strlen(name) >= SPACE_NAME_SIZE || plain_number(name) >= 0 || *name == '#' || strpbrk(name, "\r\n\033"))
+    {
+        return "#-1 BAD NAME";
+    }
+
+    for (const SPACE_BODY *body = mod_space_bodies; body; body = body->next)
+    {
+        if (body->sort > SORT_GATE && !strcasecmp(body_name(body), name))
+        {
+            return "#-1 NAME ALREADY USED";
+        }
+    }
+
+    if (!system || system->id == DEEP_SPACE)
+    {
+        return "#-1 NO SUCH SYSTEM";
+    }
+
+    if (mod_space_count_bodies() >= mod_space_config.max_bodies)
+    {
+        return "#-1 TOO MANY BODIES";
+    }
+
+    settle_system(system);
+    *added = mod_space_add_body(-1, system);
+    (*added)->sort = sort;
+    XSTRNCPY((*added)->name, name, SPACE_NAME_SIZE - 1);
+
+    (*added)->mass = mod_space_sorts[sort].mass;
+    (*added)->radius = mod_space_sorts[sort].radius;
+    system->center = (system->center || !mod_space_is_heavy(*added)) ? system->center : *added;
+    mod_space_prepare(system);
+
+    /* The ships that were there now fall toward it */
+    for (SPACE_BODY *body = mod_space_bodies; body && system->center == *added; body = body->next)
+    {
+        if (body->system == system && body->sort == SORT_SHIP)
+        {
+            VECTOR position, velocity;
+
+            mod_space_far(body, system->clock, &position, &velocity);
+            mod_space_attach(body, system, position, velocity);
+        }
+    }
+
     return NULL;
 }
 
@@ -567,6 +882,10 @@ static const char *add_body(dbref player, SPACE_SORT sort, char *name, char *pla
     *added = mod_space_add_body(-1, system);
     (*added)->object = object;
     (*added)->sort = sort;
+    (*added)->mass = mod_space_sorts[sort].mass;
+    (*added)->radius = mod_space_sorts[sort].radius;
+    (*added)->land_speed = 10;
+    place_body(*added, system);
     return NULL;
 }
 
@@ -590,9 +909,13 @@ static SPACE_BODY *function_body(dbref player, char *text, char *buff, char **bu
 /** @brief spget(\<body>, \<what>): something about a body that the player controls */
 SPACE_FUNCTION(fun_spget)
 {
-    const SPACE_BODY *body = function_body(player, fargs[0], buff, bufc);
+    const SPACE_BODY *body = see_body(player, fargs[0]);
 
-    if (body && !write_property(body, trimmed(fargs[1]), buff, bufc))
+    if (!body)
+    {
+        XSAFELBSTR("#-1 NO SUCH BODY", buff, bufc);
+    }
+    else if (!write_property(body, trimmed(fargs[1]), buff, bufc))
     {
         XSAFELBSTR("#-1 NO SUCH PROPERTY", buff, bufc);
     }
@@ -649,7 +972,7 @@ SPACE_FUNCTION(fun_splist)
 
     for (const SPACE_BODY *body = mod_space_bodies; body; body = body->next)
     {
-        if (body->system == system && can_control(player, body))
+        if (body->system == system && can_see(player, body))
         {
             XSAFESPRINTF(buff, bufc, first ? "%d" : " %d", body->id);
             first = false;
@@ -732,11 +1055,10 @@ enum
     SPACE_PAUSE,
     SPACE_RESUME,
     SPACE_PLACE,
-    SPACE_SHIP,
-    SPACE_STATION,
     SPACE_REMOVE,
     SPACE_MOVE,
     SPACE_SET,
+    SPACE_ADD, /**< The last one: then the sort of body is added to it */
 };
 
 /** @brief The sum of what there is, for a builder */
@@ -762,10 +1084,10 @@ static void show_space(dbref player)
 /** @brief All about a body */
 static void show_body(dbref player, const SPACE_BODY *body)
 {
-    static const char *const names[] = {"system", "position", "velocity", "drift", "speed", "orientation", "order", "mass", "totalmass", "radius", "thrust", "turnrate", "power", "fuel", "fuelmax", "consumption", "assisted", "maxspeed", "maxwarp"};
+    static const char *const names[] = {"system", "primary", "altitude", "lowest", "highest", "period", "position", "velocity", "drift", "speed", "orientation", "order", "mass", "totalmass", "radius", "thrust", "turnrate", "power", "fuel", "fuelmax", "consumption", "assisted", "maxspeed", "maxwarp", "drag", "landspeed", "rotation", "airdensity", "airheight"};
     char *line = XMALLOC(LBUF_SIZE, "line");
 
-    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%s %d: %s (#%d)", mod_space_sorts[body->sort], body->id, body_name(body), body->object);
+    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%s %d: %s (#%d)", mod_space_sorts[body->sort].name, body->id, body_name(body), body->object);
 
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
     {
@@ -899,6 +1221,15 @@ static void do_space(dbref player, dbref cause __attribute__((unused)), int key,
         return;
     }
 
+    if (key >= SPACE_ADD)
+    {
+        const SPACE_SORT sort = (SPACE_SORT)(key - SPACE_ADD);
+
+        error = (sort <= SORT_GATE) ? add_body(player, sort, what, value, &body) : add_planet(sort, what, value, &body);
+        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, error ? "%s" : "%s is in space, with the number %d.%s", error ? error + 4 : body_name(body), error ? 0 : body->id, (error || sort <= SORT_GATE) ? "" : (body == body->system->center) ? " It is the center of the system." : mod_space_is_heavy(body) ? " It needs an orbit." : " It needs a position or an orbit.");
+        return;
+    }
+
     switch (key)
     {
     case SPACE_SHOW:
@@ -929,18 +1260,6 @@ static void do_space(dbref player, dbref cause __attribute__((unused)), int key,
 
         break;
 
-    case SPACE_SHIP:
-    case SPACE_STATION:
-        error = add_body(player, (key == SPACE_SHIP) ? SORT_SHIP : SORT_STATION, what, value, &body);
-
-        if (!error)
-        {
-            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "%s is in space, with the number %d.", body_name(body), body->id);
-            return;
-        }
-
-        break;
-
     case SPACE_REMOVE:
     case SPACE_MOVE:
         body = find_body(player, what);
@@ -950,8 +1269,13 @@ static void do_space(dbref player, dbref cause __attribute__((unused)), int key,
         {
             error = "#-1 NO SUCH BODY";
         }
+        else if (!mod_space_is_alone(body) || (key == SPACE_MOVE && mod_space_is_heavy(body)))
+        {
+            error = (key == SPACE_REMOVE) ? "#-1 THERE ARE BODIES AROUND IT" : "#-1 IT CANNOT MOVE";
+        }
         else if (key == SPACE_REMOVE)
         {
+            settle_system(body->system);
             mod_space_remove_body(body);
         }
         else if (!system)
@@ -960,11 +1284,9 @@ static void do_space(dbref player, dbref cause __attribute__((unused)), int key,
         }
         else
         {
-            /* In the middle of its new system, and stopped */
-            body->system = system;
-            body->epoch = system->clock;
-            body->position = body->velocity = (VECTOR){0, 0, 0};
+            body->orientation = body->target = mod_space_direction(body, body->system->clock);
             body->order = ORDER_NONE;
+            place_body(body, system);
             wake(body);
         }
 
@@ -994,34 +1316,71 @@ static void do_space(dbref player, dbref cause __attribute__((unused)), int key,
 
 /* ---- Time ---- */
 
-/** @brief Tell the object of a body what happened to it */
-static void tell(const SPACE_BODY *body, int happened, SPACE_ORDER order, const SPACE_SYSTEM *before)
+/** @brief Tell the object of a ship what happened to it */
+static void tell(const SPACE_BODY *body, int happened, SPACE_ORDER order, const SPACE_SYSTEM *before, const SPACE_REPORT *report)
 {
-    const char *result = (happened & HAPPENED_FUEL) ? "fuel" : (happened & HAPPENED_LIMIT) ? "limit" : (happened & HAPPENED_STUCK) ? "impossible" : (happened & HAPPENED_EDGE) ? "edge" : "done";
+    static const struct
+    {
+        int happened;
+        const char *result;
+    } results[] = {{HAPPENED_FUEL, "fuel"}, {HAPPENED_LIMIT, "limit"}, {HAPPENED_STUCK, "impossible"}, {HAPPENED_EDGE, "edge"}, {HAPPENED_FIELD, "planet"}, {HAPPENED_GROUND, "ground"}, {HAPPENED_DONE, "done"}};
+    const dbref object = body->object;
+    const char *result = NULL;
 
-    if (!Good_obj(body->object) || Going(body->object))
+    if (!Good_obj(object) || Going(object))
     {
         return;
     }
 
+    if (happened & HAPPENED_LIFTED)
+    {
+        run_object_event(object, NOTHING, "SPACE`LEAVE", "%d", body->primary ? body->primary->id : 0);
+    }
+
     if (happened & HAPPENED_TURNED)
     {
-        run_object_event(body->object, NOTHING, "SPACE`DONE", "turn\ndone");
+        run_object_event(object, NOTHING, "SPACE`DONE", "turn\ndone");
     }
 
     if (happened & HAPPENED_ARRIVED)
     {
-        run_object_event(body->object, NOTHING, "SPACE`SYSTEM", "%d\n%d", body->system->id, before->id);
+        run_object_event(object, NOTHING, "SPACE`SYSTEM", "%d\n%d", body->system->id, before->id);
+    }
+
+    if ((happened & HAPPENED_SPHERE) && report->before != body->primary)
+    {
+        run_object_event(object, NOTHING, "SPACE`SPHERE", "%d\n%d", body->primary->id, report->before->id);
+    }
+
+    for (int i = 0; i < 2; i++)
+    {
+        /* Both can happen in a second when the time is fast: the last one is the present state */
+        const bool entered = (i == 1) == body->in_air;
+
+        if (happened & (entered ? HAPPENED_AIR : HAPPENED_NO_AIR))
+        {
+            run_object_event(object, NOTHING, "SPACE`AIR", "%d\n%d", entered ? 1 : 0, body->primary->id);
+        }
+    }
+
+    if (happened & HAPPENED_GROUND)
+    {
+        run_object_event(object, NOTHING, (report->speed <= body->land_speed) ? "SPACE`LAND" : "SPACE`COLLISION", "%d\n%.3f\n%.0f", report->ground->id, report->speed, 0.5 * mod_space_total_mass(body) * report->speed * report->speed);
     }
 
     if (happened & HAPPENED_FUEL)
     {
-        run_object_event(body->object, NOTHING, "SPACE`FUEL", "0");
+        run_object_event(object, NOTHING, "SPACE`FUEL", "0");
     }
 
-    if (happened & (HAPPENED_DONE | HAPPENED_FUEL | HAPPENED_LIMIT | HAPPENED_STUCK | HAPPENED_EDGE))
+    for (size_t i = 0; i < sizeof(results) / sizeof(results[0]) && !result; i++)
     {
-        run_object_event(body->object, NOTHING, "SPACE`DONE", "%s\n%s", order_names[order], result);
+        result = (happened & results[i].happened) ? results[i].result : NULL;
+    }
+
+    if (result && order != ORDER_NONE)
+    {
+        run_object_event(object, NOTHING, "SPACE`DONE", "%s\n%s", order_names[order], result);
     }
 }
 
@@ -1053,14 +1412,14 @@ static void pass_time(int64_t elapsed)
             continue;
         }
 
-        const VECTOR before = mod_space_position(body, (body->epoch > system->before) ? body->epoch : system->before);
-        int happened = mod_space_is_active(body) ? mod_space_advance(body, system->clock) : 0;
+        SPACE_REPORT report = {0};
+        int happened = (body->sort == SORT_SHIP) ? mod_space_advance(body, system->clock, &report) : 0;
 
-        happened |= mod_space_cross(body, before);
+        happened |= mod_space_cross(body);
 
         if (happened)
         {
-            tell(body, happened, order, system);
+            tell(body, happened, order, system, &report);
         }
     }
 }
@@ -1100,24 +1459,40 @@ void mod_space_destroy_obj(dbref player __attribute__((unused)), dbref obj)
 {
     SPACE_BODY *body = mod_space_find_object(obj);
 
-    if (body)
+    if (body && mod_space_is_heavy(body))
     {
+        /* The planet stays, with its name */
+        XSTRNCPY(body->name, *body->name ? body->name : Name(obj), SPACE_NAME_SIZE - 1);
+        body->object = NOTHING;
+    }
+    else if (body)
+    {
+        settle_system(body->system);
         mod_space_remove_body(body);
     }
 }
 
 static NAMETAB space_switches[] = {
+    {(char *)"asteroid", 1, CA_PUBLIC, SPACE_ADD + SORT_ASTEROID},
+    {(char *)"belt", 2, CA_PUBLIC, SPACE_ADD + SORT_BELT},
+    {(char *)"blackhole", 2, CA_PUBLIC, SPACE_ADD + SORT_BLACK_HOLE},
+    {(char *)"comet", 1, CA_PUBLIC, SPACE_ADD + SORT_COMET},
     {(char *)"delete", 1, CA_PUBLIC, SPACE_DELETE},
     {(char *)"factor", 1, CA_PUBLIC, SPACE_FACTOR},
-    {(char *)"move", 1, CA_PUBLIC, SPACE_MOVE},
-    {(char *)"new", 1, CA_PUBLIC, SPACE_NEW},
+    {(char *)"gate", 1, CA_PUBLIC, SPACE_ADD + SORT_GATE},
+    {(char *)"moon", 3, CA_PUBLIC, SPACE_ADD + SORT_MOON},
+    {(char *)"move", 3, CA_PUBLIC, SPACE_MOVE},
+    {(char *)"nebula", 3, CA_PUBLIC, SPACE_ADD + SORT_NEBULA},
+    {(char *)"new", 3, CA_PUBLIC, SPACE_NEW},
     {(char *)"pause", 2, CA_PUBLIC, SPACE_PAUSE},
-    {(char *)"place", 2, CA_PUBLIC, SPACE_PLACE},
+    {(char *)"place", 4, CA_PUBLIC, SPACE_PLACE},
+    {(char *)"planet", 4, CA_PUBLIC, SPACE_ADD + SORT_PLANET},
     {(char *)"remove", 3, CA_PUBLIC, SPACE_REMOVE},
     {(char *)"resume", 3, CA_PUBLIC, SPACE_RESUME},
     {(char *)"set", 2, CA_PUBLIC, SPACE_SET},
-    {(char *)"ship", 2, CA_PUBLIC, SPACE_SHIP},
-    {(char *)"station", 2, CA_PUBLIC, SPACE_STATION},
+    {(char *)"ship", 2, CA_PUBLIC, SPACE_ADD + SORT_SHIP},
+    {(char *)"star", 4, CA_PUBLIC, SPACE_ADD + SORT_STAR},
+    {(char *)"station", 5, CA_PUBLIC, SPACE_ADD + SORT_STATION},
     {NULL, 0, 0, 0}};
 
 static CMDENT mod_space_cmdtable[] = {
@@ -1141,6 +1516,7 @@ void mod_space_init(void)
     mod_space_config.max_bodies = 1000;
     mod_space_config.max_steps = 100;
     mod_space_config.sublight = 250;
+    mod_space_config.warp_distance = 3;
     mod_space_config.warp_scale = WARP_NEW;
     register_powers("space", mod_space_powers);
     register_commands(mod_space_cmdtable);

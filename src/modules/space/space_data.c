@@ -31,7 +31,19 @@
 SPACE_SYSTEM *mod_space_systems = NULL;
 SPACE_BODY *mod_space_bodies = NULL;
 
-const char *const mod_space_sorts[] = {"ship", "station"};
+/* The Sun, the Earth, the Moon, Ceres, the comet of Halley, and a star of ten Suns that fell on itself */
+const SPACE_SORT_DATA mod_space_sorts[] = {
+    {"ship", 1000, 1},
+    {"station", 1e6, 100},
+    {"gate", 1e6, 100},
+    {"nebula", 1, 1e12},
+    {"belt", 1, 5e11},
+    {"star", 1.989e30, 6.957e8},
+    {"planet", 5.972e24, 6.371e6},
+    {"moon", 7.342e22, 1.7374e6},
+    {"asteroid", 9.384e20, 4.73e5},
+    {"comet", 2.2e14, 5.5e3},
+    {"blackhole", 1.989e31, 2.954e4}};
 
 /* ---- Lists ---- */
 
@@ -148,18 +160,65 @@ SPACE_BODY *mod_space_add_body(int id, SPACE_SYSTEM *system)
     return body;
 }
 
-/** @brief Take a body out of space, and free it */
+/** @brief Take a body out of space, and free it. Nothing but ships can be around it: see mod_space_is_alone() */
 void mod_space_remove_body(SPACE_BODY *body)
 {
+    SPACE_SYSTEM *system = body->system;
+
+    /* The ships that it attracts or holds go on without it */
+    for (SPACE_BODY *other = mod_space_bodies; other; other = other->next)
+    {
+        if (other != body && (other->primary == body || other->holder == body))
+        {
+            VECTOR position, velocity;
+
+            mod_space_settle(other, system->clock);
+            mod_space_far(other, system->clock, &position, &velocity);
+            other->orientation = other->target = mod_space_direction(other, system->clock);
+            other->holder = NULL;
+            other->primary = NULL;
+            other->position = position;
+            other->velocity = velocity;
+            other->primary_id = -1;
+        }
+    }
+
+    system->center = (system->center == body) ? NULL : system->center;
+
     for (SPACE_BODY **link = &mod_space_bodies; *link; link = &(*link)->next)
     {
         if (*link == body)
         {
             *link = body->next;
             XFREE(body);
-            return;
+            break;
         }
     }
+
+    mod_space_prepare(system);
+
+    for (SPACE_BODY *other = mod_space_bodies; other; other = other->next)
+    {
+        if (other->primary_id == -1)
+        {
+            other->primary_id = 0;
+            mod_space_attach(other, system, other->position, other->velocity);
+        }
+    }
+}
+
+/** @brief Is there nothing around this body, except ships? */
+bool mod_space_is_alone(const SPACE_BODY *body)
+{
+    for (const SPACE_BODY *other = mod_space_bodies; other; other = other->next)
+    {
+        if (other != body && other->sort != SORT_SHIP && (other->primary == body || other->holder == body))
+        {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /** @brief It must be empty */
@@ -256,7 +315,7 @@ void mod_space_dump_database(FILE *f)
     {
         const QUATERNION o = body->orientation, t = body->target;
 
-        fprintf(f, "body %d\nobject %d\nin %d\nsort %s\nname %s\nepoch %lld\n", body->id, body->object, body->system->id, mod_space_sorts[body->sort], body->name, (long long)body->epoch);
+        fprintf(f, "body %d\nobject %d\nin %d\nsort %s\nname %s\nepoch %lld\n", body->id, body->object, body->system->id, mod_space_sorts[body->sort].name, body->name, (long long)body->epoch);
         write_numbers(f, "mass", &body->mass, 1);
         write_numbers(f, "radius", &body->radius, 1);
         write_numbers(f, "thrust", body->thrust, ENGINE_COUNT);
@@ -267,13 +326,19 @@ void mod_space_dump_database(FILE *f)
         write_numbers(f, "maxspeed", &body->max_speed, 1);
         write_numbers(f, "maxwarp", &body->max_warp, 1);
         write_numbers(f, "power", &body->power, 1);
+        write_numbers(f, "rotation", &body->rotation, 1);
+        write_numbers(f, "airdensity", &body->air_density, 1);
+        write_numbers(f, "airheight", &body->air_height, 1);
+        write_numbers(f, "drag", &body->drag, 1);
+        write_numbers(f, "landspeed", &body->land_speed, 1);
+        fprintf(f, "around %d\nholder %d\ncenter %d\n", body->primary ? body->primary->id : 0, body->holder ? body->holder->id : 0, body->system->center == body);
         write_numbers(f, "position", (const double[]){body->position.x, body->position.y, body->position.z}, 3);
         write_numbers(f, "velocity", (const double[]){body->velocity.x, body->velocity.y, body->velocity.z}, 3);
         write_numbers(f, "orientation", (const double[]){o.w, o.x, o.y, o.z}, 4);
         write_numbers(f, "target", (const double[]){t.w, t.x, t.y, t.z}, 4);
         write_numbers(f, "wanted", body->wanted, 3);
         write_numbers(f, "timeleft", &body->time_left, 1);
-        fprintf(f, "state %d %d %d %d %d\nend\n", body->order, body->assisted, body->turning, body->holding, body->told);
+        fprintf(f, "state %d %d %d %d %d %d\nend\n", body->order, body->assisted, body->turning, body->holding, body->told, body->in_air);
     }
 }
 
@@ -299,6 +364,11 @@ static bool read_body_line(SPACE_BODY *body, const char *name, const char *value
         {"power", &body->power, 0, 1, 1},
         {"wanted", body->wanted, -LIGHT_SPEED, LIGHT_SPEED, 3},
         {"timeleft", &body->time_left, -1, 1e12, 1},
+        {"rotation", &body->rotation, -1e12, 1e12, 1},
+        {"airdensity", &body->air_density, 0, 1e6, 1},
+        {"airheight", &body->air_height, 0, 1e9, 1},
+        {"drag", &body->drag, 0, 1e12, 1},
+        {"landspeed", &body->land_speed, 0, LIGHT_SPEED, 1},
     };
 
     for (size_t i = 0; i < sizeof(numbers) / sizeof(numbers[0]); i++)
@@ -327,12 +397,25 @@ static bool read_body_line(SPACE_BODY *body, const char *name, const char *value
     {
         for (int i = 0; i < SORT_COUNT; i++)
         {
-            body->sort = strcmp(value, mod_space_sorts[i]) ? body->sort : (SPACE_SORT)i;
+            body->sort = strcmp(value, mod_space_sorts[i].name) ? body->sort : (SPACE_SORT)i;
         }
     }
     else if (!strcmp(name, "epoch"))
     {
         body->epoch = strtoll(value, NULL, 10);
+    }
+    else if (!strcmp(name, "around"))
+    {
+        body->primary_id = atoi(value);
+    }
+    else if (!strcmp(name, "holder"))
+    {
+        body->holder_id = atoi(value);
+    }
+    else if (!strcmp(name, "center"))
+    {
+        /* The system is on a line before this one */
+        body->system->center = (atoi(value) && !body->system->center) ? body : body->system->center;
     }
     else if (!strcmp(name, "in"))
     {
@@ -361,7 +444,7 @@ static bool read_body_line(SPACE_BODY *body, const char *name, const char *value
     }
     else if (!strcmp(name, "state"))
     {
-        if (mod_space_read_numbers(value, 0, ORDER_WARP, v, 5) != 5)
+        if (mod_space_read_numbers(value, 0, ORDER_WARP, v, 6) < 5)
         {
             return false;
         }
@@ -371,9 +454,35 @@ static bool read_body_line(SPACE_BODY *body, const char *name, const char *value
         body->turning = v[2] != 0;
         body->holding = v[3] != 0;
         body->told = v[4] != 0;
+        body->in_air = v[5] != 0;
     }
 
     return true;
+}
+
+/** @brief Cut the circles that a wrong file can have: a body that would turn around itself. Gives how many */
+static int untie(void)
+{
+    int cut = 0;
+
+    for (SPACE_BODY *body = mod_space_bodies; body; body = body->next)
+    {
+        const SPACE_BODY *next = body;
+        int depth = 0;
+
+        while (next && ++depth <= MAX_DEPTH)
+        {
+            next = next->holder ? next->holder : next->primary;
+        }
+
+        if (next)
+        {
+            body->holder = body->primary = NULL;
+            cut++;
+        }
+    }
+
+    return cut;
 }
 
 /** @brief Read what mod_space_dump_database() wrote. A wrong line is ignored, and the log tells it */
@@ -476,16 +585,37 @@ void mod_space_load_database(FILE *f)
         /* Never two bodies for an object */
         const bool twice = b->object != NOTHING && mod_space_find_object(b->object) != b;
 
-        if (twice || (!mushstate.standalone && b->object != NOTHING && (!Good_obj(b->object) || Going(b->object))))
+        const bool lost = twice || (!mushstate.standalone && b->object != NOTHING && (!Good_obj(b->object) || Going(b->object)));
+
+        if (lost && mod_space_is_heavy(b))
+        {
+            /* A planet does not need any object, and others can be around it */
+            b->object = NOTHING;
+        }
+        else if (lost)
         {
             mod_space_remove_body(b);
             dropped++;
             continue;
         }
 
+        SPACE_BODY *primary = b->primary_id ? mod_space_find_body(b->primary_id) : NULL, *holder = b->holder_id ? mod_space_find_body(b->holder_id) : NULL;
+
+        /* The first lines are those of the systems: each body is in the right one now */
+        b->primary = (primary && primary != b && mod_space_is_heavy(primary) && primary->system == b->system) ? primary : NULL;
+        b->holder = (holder && holder != b && holder->system == b->system) ? holder : NULL;
+        wrong += (b->primary_id != 0 && !b->primary) + (b->holder_id != 0 && !b->holder);
         b->epoch = (b->epoch > b->system->clock || b->epoch < 0) ? b->system->clock : b->epoch;
         b->turning = b->turning && b->turn_rate > 0;
         b->fuel_max = fmax(b->fuel, b->fuel_max);
+    }
+
+    wrong += untie();
+
+    for (SPACE_SYSTEM *s = mod_space_systems; s; s = s->next)
+    {
+        s->center = (s->center && mod_space_is_heavy(s->center) && !s->center->primary) ? s->center : NULL;
+        mod_space_prepare(s);
     }
 
     if (wrong || dropped)

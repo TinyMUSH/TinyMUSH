@@ -1,4 +1,4 @@
-add_library(space MODULE space.c space_data.c space_motion.c)
+add_library(space MODULE space.c space_data.c space_motion.c space_orbit.c)
 add_dependencies(space netmush)
 target_link_libraries(space netmush m)
 install(TARGETS space DESTINATION ${TINYMUSH_MODULES_DIRECTORY})

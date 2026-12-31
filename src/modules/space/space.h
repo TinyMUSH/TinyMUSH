@@ -23,8 +23,11 @@
 #define DEEP_RADIUS 1e21          /**< Size of the space between the systems */
 #define DEEP_SPACE 0              /**< Number of the system that is between the others */
 #define SECOND 1000000LL          /**< The clocks are in microseconds: a difference between two moments is exact */
+#define GRAVITY_CONSTANT 6.6743e-11 /**< m^3/(kg s^2) */
+#define AIR_LAYERS 12             /**< Nothing is left of the air above this many times its airheight */
 #define MAX_CLOCK (INT64_MAX / 4) /**< 73000 years */
 #define MAX_FACTOR 1e6            /**< Fastest time of a system */
+#define MAX_DEPTH 8               /**< A moon around a planet around a star, and what stands on it */
 #define MIN_FACTOR 1e-3           /**< Slowest one */
 #define SPACE_NAME_SIZE 64        /**< Name of a system or a body, with its end */
 
@@ -54,6 +57,15 @@ typedef enum
 {
     SORT_SHIP,
     SORT_STATION,
+    SORT_GATE,
+    SORT_NEBULA, /**< A cloud: a region, not something that a ship can touch */
+    SORT_BELT,   /**< A ring of rocks and dust around its primary */
+    SORT_STAR,   /**< This one and the next ones attract the ships */
+    SORT_PLANET,
+    SORT_MOON,
+    SORT_ASTEROID,
+    SORT_COMET,
+    SORT_BLACK_HOLE,
     SORT_COUNT,
 } SPACE_SORT;
 
@@ -66,6 +78,12 @@ typedef enum
     HAPPENED_LIMIT = 8, /**< The ship cannot go faster: its order is over */
     HAPPENED_ARRIVED = 32, /**< It went into another system */
     HAPPENED_EDGE = 64,  /**< It is stopped by the end of space */
+    HAPPENED_SPHERE = 128, /**< Another body attracts it now */
+    HAPPENED_AIR = 256,  /**< It entered the air */
+    HAPPENED_NO_AIR = 512, /**< It left the air */
+    HAPPENED_GROUND = 1024, /**< It touched the ground, or fell on it */
+    HAPPENED_LIFTED = 2048, /**< It left the ground */
+    HAPPENED_FIELD = 4096, /**< Its warp stopped, too close to a body */
     HAPPENED_STUCK = 16, /**< Its engines cannot do what was asked: its order is over */
 } SPACE_HAPPENED;
 
@@ -81,6 +99,8 @@ enum
     ENGINE_COUNT
 };
 
+struct space_body;
+
 /** @brief A star system, or the space between them */
 typedef struct space_system
 {
@@ -91,6 +111,7 @@ typedef struct space_system
     int64_t clock;  /**< Its time, in microseconds */
     int64_t before; /**< The same, a second ago */
     double factor;  /**< Seconds of space for one second of the game */
+    struct space_body *center; /**< What the others turn around, or NULL */
     bool stopped;   /**< Its time does not pass */
     struct space_system *next;
 } SPACE_SYSTEM;
@@ -119,7 +140,20 @@ typedef struct space_body
     double power;  /**< Part of the engines that works, from 0 to 1 */
     bool assisted; /**< It goes where it points, and brakes by itself */
 
-    /* Motion: true at the moment `epoch`. A ship that coasts does not change it */
+    /* Only for a star, a planet or a moon */
+    double rotation;    /**< Seconds for a turn, negative to the west. 0: none */
+    double air_density; /**< On the ground, in kg/m^3 */
+    double air_height;  /**< Where it is divided by 2.718, in metres */
+
+    /* Only for a ship */
+    double drag;       /**< How much it brakes in the air: its area times its drag coefficient, in m^2 */
+    double land_speed; /**< Above it, a landing is an accident, in m/s */
+
+    /* Motion: true at the moment `epoch`, from the primary. What coasts does not change it: a formula gives the rest.
+     * With a holder, the place and the orientation are in its own directions, and turn with it */
+    struct space_body *primary; /**< The only body that attracts it, or NULL: a straight line */
+    struct space_body *holder;  /**< What it stands on, or NULL */
+    int primary_id, holder_id;  /**< Only while the file is read */
     int64_t epoch;
     VECTOR position, velocity;
     QUATERNION orientation;
@@ -131,9 +165,34 @@ typedef struct space_body
     bool told;         /**< The softcode knows that this order is done */
     bool turning;
     QUATERNION target; /**< Direction wanted */
+    bool in_air;
+    int64_t safe;      /**< Before this moment, it cannot meet anything */
+
+    /* Computed by mod_space_prepare(). The gravity is 0 for a body that does not attract the others */
+    double gravity;                       /**< Constant times mass */
+    double sphere;                        /**< Up to there, only its gravity counts */
+    double nearest, farthest, fastest;    /**< Limits of its own orbit */
+    struct space_body *children, *sibling; /**< Bodies with gravity around it */
 
     struct space_body *next;
 } SPACE_BODY;
+
+/** @brief What an orbit is, without where the ship is on it */
+typedef struct
+{
+    double nearest, farthest; /**< Distances from the center. farthest is INFINITY for a parabola or a hyperbola */
+    double fastest;           /**< Speed at the nearest point */
+    double period;            /**< Seconds, or INFINITY */
+    double eccentricity, inclination;
+} SPACE_ORBIT;
+
+/** @brief What the softcode must know about a step, with the bits of SPACE_HAPPENED */
+typedef struct
+{
+    SPACE_BODY *before; /**< What attracted it before HAPPENED_SPHERE */
+    SPACE_BODY *ground; /**< What it touched */
+    double speed;       /**< At this moment, from the ground */
+} SPACE_REPORT;
 
 /** @brief Parameters of the module */
 typedef struct
@@ -141,6 +200,7 @@ typedef struct
     int max_systems, max_bodies;
     int warp_scale;      /**< WARP_NEW or WARP_OLD */
     int sublight;        /**< Limit without warp, in thousandths of the speed of light */
+    int warp_distance;   /**< Nearest distance of a body with warp, in times its radius */
     int max_steps;       /**< Steps of a ship in a second */
 } SPACE_CONFIG;
 
@@ -161,6 +221,7 @@ extern VECTOR mod_space_subtract(VECTOR a, VECTOR b);
 extern VECTOR mod_space_scale(VECTOR a, double factor);
 extern double mod_space_dot(VECTOR a, VECTOR b);
 extern double mod_space_length(VECTOR a);
+extern VECTOR mod_space_cross_product(VECTOR a, VECTOR b);
 extern VECTOR mod_space_to_system(QUATERNION q, VECTOR a);
 extern VECTOR mod_space_to_ship(QUATERNION q, VECTOR a);
 extern QUATERNION mod_space_from_angles(double heading, double pitch, double roll);
@@ -169,12 +230,25 @@ extern QUATERNION mod_space_combine(QUATERNION a, QUATERNION b);
 extern double mod_space_warp_speed(double factor, int scale);
 extern double mod_space_speed_limit(const SPACE_BODY *body);
 extern double mod_space_total_mass(const SPACE_BODY *body);
-extern VECTOR mod_space_velocity(const SPACE_BODY *body);
-extern VECTOR mod_space_position(const SPACE_BODY *body, int64_t when);
-extern bool mod_space_is_active(const SPACE_BODY *body);
-extern int mod_space_advance(SPACE_BODY *body, int64_t when);
-extern int mod_space_cross(SPACE_BODY *body, VECTOR before);
+extern double mod_space_angle(const SPACE_BODY *planet, int64_t when);
+extern double mod_space_air(const SPACE_BODY *planet, double distance);
+extern bool mod_space_is_heavy(const SPACE_BODY *body);
+extern QUATERNION mod_space_direction(const SPACE_BODY *body, int64_t when);
+extern void mod_space_near(const SPACE_BODY *body, int64_t when, VECTOR *position, VECTOR *velocity);
+extern void mod_space_far(const SPACE_BODY *body, int64_t when, VECTOR *position, VECTOR *velocity);
+extern VECTOR mod_space_ground_speed(const SPACE_BODY *planet, VECTOR position);
+extern QUATERNION mod_space_upright(VECTOR position, double compass, double pitch, double roll);
+extern void mod_space_prepare(SPACE_SYSTEM *system);
+extern void mod_space_settle(SPACE_BODY *body, int64_t when);
+extern void mod_space_attach(SPACE_BODY *body, SPACE_SYSTEM *system, VECTOR position, VECTOR velocity);
+extern int mod_space_advance(SPACE_BODY *body, int64_t when, SPACE_REPORT *report);
+extern int mod_space_cross(SPACE_BODY *body);
 extern double mod_space_system_radius(const SPACE_SYSTEM *system);
+
+/* space_orbit.c: no access to the game */
+extern void mod_space_follow_orbit(double gravity, double time, VECTOR *position, VECTOR *velocity);
+extern SPACE_ORBIT mod_space_describe_orbit(double gravity, VECTOR position, VECTOR velocity);
+extern void mod_space_from_elements(double gravity, const double elements[6], VECTOR *position, VECTOR *velocity);
 
 /* space_data.c */
 extern SPACE_SYSTEM *mod_space_find_system(int id);
@@ -183,9 +257,17 @@ extern SPACE_BODY *mod_space_find_body(int id);
 extern SPACE_BODY *mod_space_find_object(int object);
 extern SPACE_BODY *mod_space_add_body(int id, SPACE_SYSTEM *system);
 extern void mod_space_remove_body(SPACE_BODY *body);
+extern bool mod_space_is_alone(const SPACE_BODY *body);
 extern void mod_space_remove_system(SPACE_SYSTEM *system);
 extern bool mod_space_read_number(const char *text, double low, double high, double *value);
 extern int mod_space_read_numbers(const char *text, double low, double high, double *values, int count);
-extern const char *const mod_space_sorts[];
+/** @brief A sort of body, and what a new one has: as a real one that everybody knows */
+typedef struct
+{
+    const char *name;
+    double mass, radius;
+} SPACE_SORT_DATA;
+
+extern const SPACE_SORT_DATA mod_space_sorts[];
 extern int mod_space_count_bodies(void);
 extern int mod_space_count_systems(void);

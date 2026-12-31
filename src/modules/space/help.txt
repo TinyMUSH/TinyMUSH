@@ -15,8 +15,12 @@
   Time can be faster in space: with a factor of 60, a minute of the game is
   an hour for the ships of this system. See spsystem().
  
+  Near a star, a planet or a moon, a ship falls toward it, turns around it,
+  or needs its engines: see 'help space gravity'.
+ 
   See also: @space, spget(), spset(), sporder(), splist(), spsystem(),
-  spwarp(), space orders, space directions, space assisted, space events.
+  spwarp(), space orders, space directions, space assisted, space gravity,
+  space orbits, space events.
  
 & space directions
   Topic: Directions in space
@@ -42,6 +46,49 @@
  
   See also: spget(), sporder().
  
+& space gravity
+  Topic: Gravity, air and ground
+ 
+  Only one body attracts a ship at a time: its primary. Each planet has a
+  sphere around it. Inside, the planet is the primary. Outside, it is what
+  the planet turns around: its star. The event SPACE`SPHERE tells when a ship
+  goes from one to another.
+ 
+  The speed, the drift and the orders of a ship count from its primary: near
+  the Moon, a speed of 0 is to stay above the Moon, and it needs engines.
+ 
+  Air    A planet can have some. It turns with the planet, and brakes a ship
+         that has a 'drag'. spget(<ship>, air) is its density: 1.2 on the
+         ground of the Earth. Heat and noise are the work of the softcode.
+  Ground A ship that touches it stays there, upright, and turns with the
+         planet: SPACE`LAND, or SPACE`COLLISION above its 'landspeed'. To
+         leave, it needs an order with more thrust than its weight, upward.
+ 
+  Example: up from the Moon, then an horizontal push toward the east.
+  > think sporder(Eagle,thrust,0,0,1)
+  > think sporder(Eagle,horizon,90)[sporder(Eagle,thrust,1,0,0.3)]
+ 
+  See also: space orbits, space orders, space events.
+ 
+& space orbits
+  Topic: Orbits
+ 
+  A ship that goes fast enough around a planet never falls: no engine is
+  needed. With spget(), 'lowest' and 'highest' are the altitudes of its orbit,
+  and 'period' the time of a turn. If 'lowest' is negative, it will hit the
+  ground. If 'highest' is -1, it goes away forever.
+ 
+  - To go up, push toward the front of your motion: the other side of the
+    orbit rises. Once there, push again, or you come back.
+  - To go down, push against your motion.
+  - A lower orbit is faster: to catch a ship before you, go down.
+ 
+  Some speeds for a low orbit, and what is needed to go away: Earth 7800 and
+  11000 m/s, Moon 1680 and 2380 m/s. At a distance r in metres from a mass m
+  in kg, the speed of a circular orbit is sqrt(6.6743e-11 * m / r).
+ 
+  See also: space gravity, spget(), spset().
+ 
 & space assisted
   Topic: Assisted mode of a ship
  
@@ -51,7 +98,8 @@
  
   With spset(<ship>, assisted, 1), the order 'speed' also removes what goes
   to the sides, and stays active: the ship goes where it points, even when
-  it turns. It uses its side engines, their fuel, and the time that they
+  it turns, and does not fall if its engines are strong enough. With a speed
+  of 0, it stays where it is above a planet. It uses its side engines, their fuel, and the time that they
   need: a ship without side engines still drifts.
  
   See also: sporder(), spset().
@@ -70,9 +118,12 @@
     warp, <factor>
         Go faster than light, straight ahead. Only for a ship with a maxwarp.
         A factor of 0 stops it. The ship then has the speed that it had
-        before, and used no fuel: the energy is the work of the softcode.
+        before. It stops by itself before a planet.
     turn, <heading>[, <pitch>, <roll>]
         Turn to this direction of the system.
+    horizon, <compass>[, <pitch>, <roll>]
+        The same near a planet: 0 is its north, 90 its east, and the pitch is
+        above the horizon.
     rotate, <heading>[, <pitch>, <roll>]
         Turn by these angles, from the present direction of the ship.
     stop
@@ -93,9 +144,18 @@
  
     SPACE`DONE     The end of an order. %0 is the order: thrust, speed, warp
                    or turn. %1 is 'done', 'fuel' (the tank is empty), 'limit'
-                   (it cannot go faster), 'impossible' (no engine can do it)
-                   or 'edge' (the end of space).
+                   (it cannot go faster), 'impossible' (no engine can do it),
+                   'planet' (too close for warp), 'ground' or 'edge' (the end
+                   of space).
     SPACE`FUEL     The tank is empty. %0 is 0.
+    SPACE`SPHERE   The body %0 attracts it now, and no more the body %1.
+    SPACE`AIR      It enters the air of the planet %1 (%0 is 1) or leaves it
+                   (%0 is 0).
+    SPACE`LAND     It is on the ground of the planet %0. Its speed was %1.
+    SPACE`COLLISION
+                   The same, but faster than its landspeed. %2 is the energy,
+                   in joules.
+    SPACE`LEAVE    It left the ground of the planet %0.
     SPACE`SYSTEM   The ship went from the system %1 to the system %0.
  
   Example:
@@ -106,14 +166,17 @@
 & SPGET()
   Function:  spget(<body>, <what>)
  
-  This function gives something about a body in space: a ship or a station.
-  <body> is its object, or its number in space. You must control this object,
-  or have the power space_builder. <what> can be:
+  This function gives something about a body in space. <body> is its object,
+  its number in space, or the name of a star, a planet or a moon. Everybody
+  can see these. For a ship or a station, you must control its object, or have
+  the power space_builder. <what> can be:
  
     position       x, y and z, in metres. Also x, y or z alone.
     velocity       Its speed in the three directions of the system, in m/s.
-    drift          The same, in the directions of the ship.
-    speed          Its speed, whatever the direction.
+    relposition, relvelocity
+                   The same, but from its primary.
+    drift          Its speed from the primary, in the directions of the ship.
+    speed          The same, whatever the direction.
     orientation    Heading, pitch and roll. Also heading, pitch or roll alone.
     order          What its engines do, and the numbers of this order. 'hold'
                    is a speed that the assisted mode keeps.
@@ -127,12 +190,37 @@
     id, name, object, sort, system
  
   And what only a builder changes: mass, radius, thrust, turnrate, fuelmax,
-  consumption, maxspeed and maxwarp. See 'help spset()'.
+  consumption, maxspeed, maxwarp, drag, landspeed, rotation, airdensity and
+  airheight. See 'help spset()'.
+ 
+  Continued in 'help spget2'.
  
   Example:
   > think The Eagle goes at [round(spget(Eagle,speed),1)] m/s.
  
   See also: spset(), space directions, space engine.
+ 
+& SPGET2
+ 
+  Near a planet, spget() also gives:
+ 
+    primary        The number of the body that attracts it, or 0.
+    altitude       Above its ground, in metres.
+    climb          How fast it goes up, in m/s.
+    latitude, longitude
+    horizon        Its direction from the horizon: compass, pitch and roll.
+    gravity        In m/s^2: 9.8 on the ground of the Earth.
+    air            Density of the air, in kg/m^3.
+    airspeed       Its speed in the air, or from the ground.
+    lowest, highest, period, eccentricity, inclination
+                   Its orbit: see 'help space orbits'.
+    holder         The number of the planet on which it stands, or 0.
+    sphere         For a planet: up to where it attracts the ships.
+ 
+  Example:
+  > think [spget(Eagle,altitude)] m above [spget(spget(Eagle,primary),name)]
+ 
+  See also: spget(), space gravity.
  
 & SPSET()
   Function:  spset(<body>, <what>, <value>)
@@ -159,9 +247,38 @@
                    0: it never needs any. A real rocket is around 0.0003.
     maxspeed       In m/s, without warp. 0: the limit of the game.
     maxwarp        Highest warp factor. 0: never faster than light.
+    drag           Its area in m^2 times its drag coefficient, near 1.
+    landspeed      Highest speed for a landing, in m/s.
     object         The object of the game that this body is.
  
+  Continued in 'help spset2'.
+ 
   See also: spget(), sporder(), @space.
+ 
+& SPSET2
+ 
+  With the power space_builder, spset() also puts a body somewhere:
+ 
+    relvelocity    Its speed from its primary.
+    orbit          <body> <distance> [<eccentricity> <inclination> <node>
+                   <argument> <anomaly>]
+                   Around this body, at this distance from its center: half
+                   of the great axis. The last three numbers are the angles of
+                   the orbit, in degrees. A planet then stays on it forever.
+    ground         <planet> <latitude> <longitude>
+ 
+  And for a star, a planet or a moon, that also has a mass and a radius:
+ 
+    rotation       Seconds for a turn. 0: none. Negative: toward the west.
+    airdensity     On the ground, in kg/m^3.
+    airheight      Where it is divided by 2.718, in metres. There is no air
+                   above 12 times this height.
+ 
+  Example: the Moon, and an Eagle 100 km above it.
+  > think spset(Moon,orbit,Earth 384400000 0.0549 5.1)
+  > think spset(Eagle,orbit,Moon 1837400)
+ 
+  See also: spset(), space orbits, @space.
  
 & SPORDER()
   Function:  sporder(<ship>, <order>[, <number>][, <number>]...)
@@ -184,7 +301,8 @@
   The system 0 is the space between them.
  
   With a system, by its number or its name, it gives the numbers of the
-  bodies in it that you control. With the power space_builder, all of them.
+  planets in it, and of the ships that you control. With the power
+  space_builder, all of them.
  
   See also: spsystem(), spget().
  

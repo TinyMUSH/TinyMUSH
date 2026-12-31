@@ -1,6 +1,6 @@
 # Plan of the Space Engine
 
-A module, `space`, that simulates ships and planets. **The module does the physics and the navigation. The softcode does the ship**: its consoles, crew, energy, weapons, damage and texts.
+A module, `space`, that simulates ships and planets. **The module does the physics and the navigation. The softcode does the ship**: its rooms, consoles, crew and texts. The energy, the weapons and the damage are shared: the module calculates them, the softcode decides what they mean.
 
 The choices of [Decided](#decided) are approved; the rest of this page is a proposal, that each step can correct. [Steps](#steps) tells what is written.
 
@@ -12,6 +12,8 @@ The choices of [Decided](#decided) are approved; the rest of this page is a prop
 - [Contacts Between Bodies](#contacts-between-bodies)
 - [Detection](#detection)
 - [What the Softcode Sees](#what-the-softcode-sees)
+- [The Ship](#the-ship)
+- [Combat](#combat)
 - [Rights](#rights)
 - [Data](#data)
 - [Load of the Server](#load-of-the-server)
@@ -53,7 +55,7 @@ HSpace and ASpace, made for PennMUSH, are examples of what exists. Both come wit
 - **What a body has**: mass, radius, position, speed, orientation, rotation.
 - **What a ship has too**: thrust in the six directions, how fast it can turn, reserve of fuel and consumption, signature, range of its sensors, assisted mode and maximum speed.
 
-The module does not know what a shield, a reactor or a laser is. The softcode translates them: a damaged engine is less thrust, a cloak is a smaller signature, a cargo is more mass, a missile is a small ship with an order to intercept, a laser is the function that tells what is on a line.
+The softcode translates the rest: a cloak is a smaller signature, a cargo is more mass. [The Ship](#the-ship) and [Combat](#combat) tell what the module knows about systems and weapons.
 
 **Units**: metres, seconds, kilograms, newtons, degrees. The softcode shows what it wants. In each system, x and y are the plane of the orbits, and z is north.
 
@@ -151,6 +153,35 @@ The command `@space`, with switches, does what a builder does by hand: create a 
 
 An event is in the queue of the owner, with their limits. A ship has a maximum of events per second: when there are too many, the module groups them, and never delays the physics for the softcode.
 
+## The Ship
+
+A ship is an object that is in space, and a **zone**: all its rooms, exits and consoles are in the zone of this object (`@chzone`). So a console finds its ship with `zone()`, and nothing has to be written in each room.
+
+**A console** is an object in a room of the ship. Its attribute `ROLES` is the list of what it can do: `helm`, `sensors`, `tactical`, `engineering`, `communications`... A console has one or more roles, and this only depends on how the ship was built:
+
+- an Eagle has two consoles that each do everything: one person flies it;
+- a big ship has one console for each role: a crew flies it well, and one person alone runs from one to another.
+
+**A system** of the ship is what can work, be damaged and need energy: reactor, engines, warp, sensors, shields, weapons, life support... The module keeps the numbers of all of them and applies them each second, because they change the physics: a damaged engine pushes less, a sensor without energy sees nothing. The softcode chooses their names, tells the crew, and decides who can touch them.
+
+| Number of a system | Meaning |
+|---|---|
+| `health` | From 0, destroyed, to 1 |
+| `demand` | Energy that it wants, in watts |
+| `share` | Its priority when there is not enough |
+| `level` | What it really gives: health, energy received, and nothing else |
+
+## Combat
+
+The module tells what is hit and how strongly. The softcode decides what it does to people, and shows it.
+
+- **A weapon** is a system with a direction, an angle, a range, an energy and a time to charge. A **beam** hits at once what is on its line, if nothing is in between, weaker with the distance. A **missile** is a small ship with an order to intercept.
+- **A shield** is a system that takes the energy first, for each of the six sides.
+- **What passes** damages the hull, then systems chosen at random, more often those on the side that was hit.
+- The chance comes from the random generator of the server. Nobody can predict it.
+
+A ship can only aim at one of its contacts: what it does not see, it cannot hit by a number.
+
 ## Rights
 
 - A power, `space_builder`, permits to create systems, planets, gates and ships.
@@ -184,7 +215,8 @@ Each step is a branch, with its tests, its help and the measure of its load. Eac
 3. **Navigation.** The orders, `spplan()`, the assisted mode, the end of an order. *To try: from the Earth to the Moon with one order.*
 4. **Contacts between bodies.** Collisions, warnings, docking, landing, gates and jumps. *To try: from a pad of the base to a station, and back.*
 5. **Detection.** Signatures, contacts, hidden ships, line of sight. *To try: two ships that look for each other behind the Moon.*
-6. **Demonstration.** A small system, a ship and simple consoles in softcode, to copy and to change. Then the Eagle of Moonbase Alpha, on a copy of the game first.
+6. **Systems and combat.** Energy, health and level of the systems, beams, missiles, shields and damage. *To try: two ships that fight, and an engineer who chooses between shields and engines.*
+7. **Demonstration.** A small system, and in softcode a parent for the ships, one for the consoles with their roles, to copy and to change. A big ship and a small one use the same. Then the Eagle of Moonbase Alpha, on a copy of the game first.
 
 
 ## Tests
@@ -219,5 +251,5 @@ Then random calls on the AddressSanitizer build, with infinite, `NaN` and huge n
 
 - Wings, relativity, the gravity of several bodies at once.
 - Shapes other than spheres.
-- Weapons, damage and economy: these are softcode, and stay so.
+- Economy and trade: these are softcode, and stay so.
 - A map in the web client. The [panels](../PANELS.md) can already show one from the softcode.
