@@ -7266,6 +7266,7 @@ that come with TinyMUSH:
            'help mailfrom()'.
   sql      An SQL database. See 'help @sql' and 'help sql()'.
   bbs      A bulletin board. See 'help bbs'.
+  space    Ships in space. See 'help space engine'.
   agent    A connection for AI agents and programs of the same computer.
            Its settings are in wizhelp: 'wizhelp PARAM AGENT'.
  

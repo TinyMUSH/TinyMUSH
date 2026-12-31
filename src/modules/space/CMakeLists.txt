@@ -1,0 +1,5 @@
+add_library(space MODULE space.c space_contact.c space_data.c space_device.c space_motion.c space_orbit.c space_pilot.c space_sensor.c)
+add_dependencies(space netmush)
+target_link_libraries(space netmush m)
+install(TARGETS space DESTINATION ${TINYMUSH_MODULES_DIRECTORY})
+install_module_help(space)

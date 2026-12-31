@@ -1,0 +1,127 @@
+& @space
+  Command: @space [<body>]
+           @space/new <system>[=<factor>]
+           @space/factor <system>=<factor>
+           @space/pause <system>
+           @space/resume <system>
+           @space/place <system>=[<x> <y> <z>]
+           @space/delete <system>
+           @space/star <name>=<system>, also /planet, /moon, /asteroid,
+                  /comet, /blackhole, /nebula, /belt
+           @space/ship <object>=<system>
+           @space/station, @space/gate <object>=<system>
+           @space/set <body>/<what>=<value>
+           @space/move <body>=<system>
+           @space/remove <body>
+ 
+  This command creates the star systems and puts objects in space. It needs
+  the power space_builder, except to see or to set a ship that you control.
+ 
+  Alone, it shows the systems, and the time that the module takes in each
+  second of the game. With a body, all about it.
+ 
+  Continued in 'wizhelp @space2'.
+ 
+& @space2
+ 
+    /new       Creates a system. <factor> is the number of seconds of space
+               for one second of the game: from 0.001 to 1000000, usually 1.
+    /factor    Changes it.
+    /pause     Stops the time of a system, and /resume starts it again.
+    /place     Where the system is in the galaxy, in light years: ships can
+               then leave it and come to it by themselves. Without a value,
+               the system is closed.
+    /delete    Deletes a system without any body.
+    /star, /planet, /moon, /asteroid, /comet, /blackhole
+               Create a body that attracts the ships. The first one of a
+               system is its center. The others need an orbit: see
+               'help spset2'. They have the size and the mass of a real one:
+               Sun, Earth, Moon, Ceres, Halley... and need no object. Give
+               the mass first: it cannot change when something is around.
+    /nebula, /belt
+               Create a region that does not attract anything. Set its
+               position or its orbit, and its radius.
+    /ship      Puts an object in space, around the center of the system. It
+               has no engine: use /set, or spset().
+    /station, /gate
+               The same, for what does not fly. Everybody sees a gate.
+    /set       As spset(). See 'help spset()'.
+    /move      Puts a ship around the center of another system.
+    /remove    Takes a body out of space. Its object stays.
+ 
+  Continued in 'wizhelp @space3'.
+ 
+& @space3
+ 
+  Example:
+  > @space/new Sol=60
+  > @space/planet Earth=Sol
+  > @space/moon Moon=Sol
+  > @space/set Moon/orbit=Earth 384400000
+  > @create Eagle
+  > @space/ship Eagle=Sol
+  > @space/set Eagle/mass=20000
+  > @space/set Eagle/thrust=400000
+  > @space/set Eagle/turnrate=10
+  > @space/set Eagle/ground=Moon 45 -30
+ 
+  See also: space engine (in 'help'), space_builder, space_max_bodies.
+ 
+& space_builder
+  Power: space_builder
+ 
+  Permits to use all of @space and spset(), and to see every body in space.
+  Without it, a player only flies the ships that they control, as a builder
+  made them. Only a wizard can give it.
+ 
+  See also: @space.
+ 
+& space_max_bodies
+  Config parameter: space_max_bodies <number>.  Default: 1000
+ 
+  The most ships and stations that can be in space. The command @space shows
+  the time that the module needs for them.
+ 
+  See also: space_max_systems, space_max_steps.
+ 
+& space_max_steps
+  Config parameter: space_max_steps <number>.  Default: 100
+ 
+  The path of a ship that turns while its engines work is computed in small
+  steps. This is the highest number of steps for each ship in a second. More
+  steps are more exact when the time factor is high, and slower.
+ 
+  See also: space_max_bodies, @space.
+ 
+& space_max_systems
+  Config parameter: space_max_systems <number>.  Default: 100
+ 
+  The most star systems that can exist.
+ 
+  See also: space_max_bodies.
+ 
+& space_sublight
+  Config parameter: space_sublight <thousandths>.  Default: 250
+ 
+  The highest speed without warp, in thousandths of the speed of light: 250
+  is a quarter of it. At most 999. The maxspeed of a ship can only be lower.
+ 
+  See also: space_warp_scale.
+ 
+& space_warp_distance
+  Config parameter: space_warp_distance <number>.  Default: 3
+ 
+  The nearest distance of a star, a planet or a moon with warp, in times its
+  radius. A ship that comes closer goes out of warp.
+ 
+  See also: space_warp_scale, space_sublight.
+ 
+& space_warp_scale
+  Config parameter: space_warp_scale <0 or 1>.  Default: 1
+ 
+  How fast a warp factor is. With 0, as in the first Star Trek series: the
+  cube of the factor. With 1, as in the next ones: the factor to the power
+  10/3, then faster and faster after 9, up to 10 that nobody can reach.
+ 
+  See also: space_sublight.
+ 

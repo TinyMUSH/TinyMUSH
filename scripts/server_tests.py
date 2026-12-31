@@ -149,6 +149,7 @@ import glob
 import hashlib
 import hmac
 import json
+import math
 import os
 import pty
 import random
@@ -169,6 +170,7 @@ import termios
 import threading
 import time
 import traceback
+import types
 import urllib.parse
 import urllib.request
 import unicodedata
@@ -3007,6 +3009,1502 @@ def test_nuke(new_server, checks):
     # The cleaning destroys them
     wizard.run("@dbck")
     checks.check("destroyed by @dbck", "#-1" in wizard.run("think [pmatch(Joe)]") and "#-1" in wizard.run("think [pmatch(Ann)]"))
+
+
+def test_space(new_server, checks):
+    """The space engine: its physics against formulas, rights, wrong numbers, travels and file."""
+    secret = "Same12-pass"
+    light = 299792458
+    server = new_server("space", start=False)
+
+    if not os.path.exists(os.path.join(server.dir, "modules", "libspace.so")) and not os.path.exists(os.path.join(server.dir, "modules", "libspace.dylib")):
+        checks.check("skipped: no module space", True)
+        return
+
+    write_file(server.config, read_file(server.config) + "\nmodule space\ncommand_quota_max 100000\ncommand_quota_increment 100000\nretry_limit 100\n")
+    server.start()
+    wizard = god(server)
+
+    def says(client, command, *expected, no=()):
+        found = client.run(command)
+        checks.check(command[:70], all(text in found for text in expected) and not any(text in found for text in no), repr(found[-600:]))
+        return found
+
+    def soon(name, call, expected):
+        """What an event leaves in an attribute: it comes from the queue."""
+        limit = time.time() + TIMEOUT
+        found = ""
+
+        while f"<<{expected}>>" not in found and time.time() < limit:
+            time.sleep(0.05)
+            found = wizard.run(f"think <<[{call}]>>")
+
+        checks.check(name, f"<<{expected}>>" in found, f"{found!r} instead of {expected}")
+
+    def numbers(call):
+        found = re.search(r"<<(.*?)>>", wizard.run(f"think <<[{call}]>>"))
+        return [float(number) for number in found.group(1).split()] if found and "#-1" not in found.group(1) else []
+
+    def close(name, found, expected, margin=1e-9):
+        size = max([abs(value) for value in expected] + [1e-300])
+        checks.check(name, len(found) == len(expected) and all(abs(a - b) <= size * margin for a, b in zip(found, expected)), f"{found} instead of {expected}")
+
+    def fly(seconds, system="Sol"):
+        """Let the time of a system pass, and give how much of it did."""
+        before = numbers(f"spsystem({system},clock)")[0]
+        wizard.run(f"@space/resume {system}")
+        limit = time.time() + TIMEOUT
+
+        while numbers(f"spsystem({system},clock)")[0] < before + seconds and time.time() < limit:
+            time.sleep(0.1)
+
+        wizard.run(f"@space/pause {system}")
+        return numbers(f"spsystem({system},clock)")[0] - before
+
+    def ship(name, system="Sol", **properties):
+        wizard.run(f"@create {name}")
+        found = re.search(r"number (\d+)", wizard.run(f"@space/ship {name}={system}"))
+        checks.check(f"{name} is in space", found)
+
+        for what, value in properties.items():
+            answer = wizard.run(f"think <<[spset({name},{what},{value})]>>")
+            checks.check(f"{name}: {what}", "<<>>" in answer, answer)
+
+        return found and found.group(1)
+
+    # Systems
+    says(wizard, "@space", "Deep space")
+    says(wizard, "@space/new Sol=1000", "System 1 created: Sol")
+    says(wizard, "@space/new sol", "NAME ALREADY USED")
+    says(wizard, "@space/new 12", "BAD NAME")
+    says(wizard, "@space/new ", "BAD NAME")
+    says(wizard, "@space/delete 0", "CANNOT BE DELETED")
+
+    for factor in ("0", "-1", "nan", "inf", "1e7", "0x10", "1 2", "abc"):
+        says(wizard, f"@space/factor Sol={factor}", "BAD FACTOR")
+
+    says(wizard, "@space/pause Sol", "Done")
+
+    # A ship that coasts
+    number = ship("Coaster", velocity="100 -20 3")
+    passed = fly(100)
+    close("it goes straight", numbers("spget(Coaster,position)"), [100 * passed, -20 * passed, 3 * passed])
+    close("the same by its number", numbers(f"spget({number},velocity)"), [100, -20, 3])
+
+    # Thrust without fuel: uniform acceleration
+    ship("Pusher", mass=1000, thrust="2000 0 0 0 500 0")
+    says(wizard, "think <<[sporder(Pusher,thrust,1 0 0.5,60)]>>", "<<>>")
+    passed = fly(100)
+    close("60 s of push", numbers("spget(Pusher,velocity)"), [120, 0, 15])
+    close("and its distance", numbers("spget(Pusher,position)"), [0.5 * 2 * 3600 + 120 * (passed - 60), 0, 0.5 * 0.25 * 3600 + 15 * (passed - 60)])
+
+    # With fuel: the rocket equation
+    ship("Rocket", mass=1000, thrust="20000 0 0 0 0 0", fuelmax=3000, fuel=3000, consumption=0.0004)
+    wizard.run("&SPACE`FUEL Rocket=&got me=%0")
+    wizard.run("&SPACE`DONE Rocket=&done me=%0/%1")
+    wizard.run("think [sporder(Rocket,thrust,1,0,0)]")
+    passed = fly(500)
+    exhaust, burnt = 1 / 0.0004, 3000 / 8
+    close("it empties its tank", numbers("spget(Rocket,fuel)"), [0])
+    close("rocket equation", numbers("spget(Rocket,speed)"), [exhaust * math.log(4)])
+    close("and its distance", numbers("spget(Rocket,x)"), [exhaust * (burnt - 125 * math.log(4)) + exhaust * math.log(4) * (passed - burnt)])
+    soon("events of an empty tank", "get(Rocket/got)]:[get(Rocket/done)", "0:thrust/fuel")
+
+    # Orientation
+    for angles in ("0 0 0", "90 0 0", "359 45 -170", "12.5 -89 30", "200 60 90"):
+        wizard.run(f"think [spset(Pusher,orientation,{angles})]")
+        close(f"orientation {angles}", numbers("spget(Pusher,orientation)"), [float(angle) for angle in angles.split()], 1e-8)
+
+    wizard.run("think [spset(Pusher,velocity,100 0 0)][spset(Pusher,orientation,90 0 0)]")
+    close("a heading of 90 is y, its left is -x", numbers("spget(Pusher,drift)"), [0, -100, 0])
+    wizard.run("think [spset(Pusher,velocity,0 0 100)][spset(Pusher,orientation,0 90 0)]")
+    close("a pitch of 90 is the north", numbers("spget(Pusher,drift)"), [100, 0, 0])
+
+    # It turns by the shortest way, and tells the end
+    says(wizard, "think <<[sporder(Pusher,turn,10)]>>", "CANNOT TURN")
+    wizard.run("think [spset(Pusher,turnrate,0.1)][spset(Pusher,orientation,350 0 0)][sporder(Pusher,turn,130,0,0)]")
+    wizard.run("&SPACE`DONE Pusher=&done me=%0/%1")
+    passed = fly(100)
+    close("part of the turn", numbers("spget(Pusher,heading)"), [(350 + passed * 0.1) % 360], 1e-8)
+    fly(1500)
+    close("the whole turn", numbers("spget(Pusher,orientation)"), [130, 0, 0], 1e-8)
+    soon("event of the turn", "get(Pusher/done)", "turn/done")
+
+    # Thrust while it turns, against a calculation in small steps
+    ship("Turner", mass=1000, thrust="1000 0 0 0 0 0", turnrate=0.5)
+    wizard.run("think [sporder(Turner,thrust,1 0 0)][sporder(Turner,turn,179)]")
+    passed = fly(300)
+    x = y = u = v = 0.0
+    steps = 200000
+
+    for step in range(steps):
+        angle = math.radians(min(179, 0.5 * (step + 0.5) * passed / steps))
+        x, y = x + u * passed / steps, y + v * passed / steps
+        u, v = u + math.cos(angle) * passed / steps, v + math.sin(angle) * passed / steps
+
+    close("thrust and turn: speed", numbers("spget(Turner,velocity)"), [u, v, 0], 1e-3)
+    close("thrust and turn: place", numbers("spget(Turner,position)"), [x, y, 0], 1e-3)
+
+    # Speed: forward only, or assisted
+    ship("Eagle", mass=1000, thrust=5000, turnrate=5, maxspeed=2000, velocity="0 300 0")
+    wizard.run("&SPACE`DONE Eagle=&done me=%0/%1")
+    says(wizard, "think <<[sporder(Eagle,speed,2001)]>>", "BAD SPEED")
+    wizard.run("think [sporder(Eagle,speed,500)]")
+    fly(150)
+    close("inertia keeps the drift", numbers("spget(Eagle,velocity)"), [500, 300, 0])
+    soon("event of the speed", "get(Eagle/done)]:[spget(Eagle,order)", "speed/done:none")
+    wizard.run("think [spset(Eagle,assisted,1)][sporder(Eagle,speed,500)]")
+    fly(100)
+    close("the assisted mode removes it", numbers("spget(Eagle,velocity)"), [500, 0, 0])
+    says(wizard, "think <<[spget(Eagle,order)]>>", "<<hold 500>>")
+    wizard.run("think [sporder(Eagle,turn,0 0 0)][sporder(Eagle,turn,90 30 0)]")
+    fly(200)
+    close("and the speed follows the turn", numbers("spget(Eagle,drift)"), [500, 0, 0], 1e-7)
+    wizard.run("think [spset(Eagle,assisted,0)][sporder(Eagle,thrust,1 0 0)]")
+    fly(500)
+    close("never above its limit", numbers("spget(Eagle,speed)"), [2000])
+    soon("event of the limit", "get(Eagle/done)", "thrust/limit")
+    wizard.run("think [spset(Eagle,power,0)][sporder(Eagle,speed,0)]")
+    fly(1)
+    soon("event without engines", "get(Eagle/done)", "speed/impossible")
+
+    # Warp: no Eagle is faster than light
+    says(wizard, "think <<[sporder(Eagle,warp,1)]>>", "NO WARP ENGINE")
+    close("warp 1", numbers("spwarp(1)"), [light])
+    close("warp 8", numbers("spwarp(8)"), [1024 * light])
+    close("warp 9.9, as in the books", numbers("spwarp(9.9)"), [3053 * light], 1e-2)
+    ship("Enterprise", maxwarp=9.6, velocity="0 7 0", orientation="0 0 0")
+    says(wizard, "think <<[sporder(Enterprise,warp,9.7)]>>", "BAD WARP FACTOR")
+    says(wizard, "think <<[sporder(Enterprise,warp,-1)]>>", "BAD WARP FACTOR")
+    wizard.run("think [sporder(Enterprise,warp,2)]")
+    passed = fly(100)
+    close("warp 2", numbers("spget(Enterprise,x)"), [2 ** (10 / 3) * light * passed])
+    wizard.run("think [sporder(Enterprise,stop)]")
+    close("its real speed is back", numbers("spget(Enterprise,velocity)"), [0, 7, 0])
+
+    # From a system to another
+    says(wizard, "@space/new Vega", "System 2")
+    says(wizard, "@space/pause Vega", "Done")
+    says(wizard, "@space/place Sol=0 0 0", "Done")
+    says(wizard, "@space/place Vega=0.001 0 0", "TOO CLOSE")
+    says(wizard, "@space/place Vega=0.1 0 0", "Done")
+    says(wizard, "@space/factor 0=1000", "Done")
+    wizard.run("&SPACE`SYSTEM Enterprise=&trip me=[get(me/trip)]<%1-%0>")
+    wizard.run("think [spset(Enterprise,velocity,0 0 0)][spset(Enterprise,position,9e13 0 0)][sporder(Enterprise,warp,9)]")
+    wizard.run("@space/resume Sol")
+    limit = time.time() + TIMEOUT
+
+    while "<1-0><0-2>" not in wizard.run("think [get(Enterprise/trip)]") and time.time() < limit:
+        time.sleep(0.2)
+
+    says(wizard, "think [get(Enterprise/trip)]", "<1-0><0-2>")
+    close("it enters on the right side", numbers("spget(Enterprise,position)"), [-9.99e13, 0, 0], 1e-2)
+    wizard.run("@space/pause Sol")
+    wizard.run("@space/place Vega=")
+    wizard.run("think [spset(Enterprise,position,-9.999e13 0 0)][spset(Enterprise,orientation,180 0 0)][sporder(Enterprise,warp,9)]")
+    wizard.run("&SPACE`DONE Enterprise=&done me=%0/%1")
+    fly(3, "Vega")
+    soon("event of the edge", "get(Enterprise/done)", "warp/edge")
+    close("the end of a system without a place", numbers("spget(Enterprise,x)"), [-1e14])
+
+    # The clock of a system can be so fast that a ship goes further than the next one in a second: it stops at the border
+    says(wizard, "@space/new Fast=100000", "System")
+    says(wizard, "@space/place Fast=-0.1 0 0", "Done")
+    wizard.run("@create Comet")
+    wizard.run("&SPACE`SYSTEM Comet=&trip me=[get(me/trip)]<%0>")
+    says(wizard, "@space/ship Comet=Fast", "in space")
+    wizard.run("think [spset(Comet,maxwarp,9)][spset(Comet,orientation,0 0 0)][sporder(Comet,warp,9)]")
+    soon("it enters the next system", "get(Comet/trip)", "<0><1>")
+    wizard.run("@space/remove Comet")
+    says(wizard, "@space/delete Fast", "Done")
+
+    # Wrong numbers
+    for value in ("nan nan nan", "inf 0 0", "1 2", "1 2 3 4", "1e400 0 0", "0x1 0 0", "", "a b c", "1e15 0 0", "1,2,3"):
+        says(wizard, f"think <<[spset(Eagle,position,{value})]>>", "#-1")
+
+    for what, value in (("mass", 0), ("mass", -1), ("thrust", "1e30"), ("thrust", "1 2 3"), ("maxspeed", 1e9), ("fuel", 1), ("colour", 1), ("power", 2), ("assisted", "yes"), ("radius", "")):
+        says(wizard, f"think <<[spset(Eagle,{what},{value})]>>", "#-1")
+
+    for order in ("thrust", "thrust,2,0,0", "thrust,1,0,0,-1", "thrust,1,0,0,1,1", "speed", "speed,1e300", "turn", "turn,1,2,3,4", "jump,1", ""):
+        says(wizard, f"think <<[sporder(Eagle,{order})]>>", "#-1")
+
+    # Rights
+    wizard.run("@pcreate Joe=" + secret)
+    joe = Client(server, ("Joe", secret))
+    joe.run("think connected")
+    joe.run("@create Pod")
+    says(joe, "@space", "Permission denied")
+    says(joe, "@space/ship Pod=Sol", "Permission denied")
+    says(joe, "@space/new Mine", "Permission denied")
+    says(joe, f"think <<[spget({number},position)]>>", "NO SUCH BODY")
+    says(joe, "think <<[spget(9999,position)]>>", "NO SUCH BODY")
+    says(joe, "think <<[splist(Sol)]>>", "<<>>")
+    says(joe, f"@space/set {number}/mass=1", "NO SUCH BODY")
+    pod = re.search(r"#\d+", joe.run("think [num(Pod)]")).group(0)
+    says(wizard, f"@space/ship {pod}=Sol", "in space")
+    says(wizard, f"think <<[spset({pod},fuelmax,100)][spset({pod},fuel,50)]>>", "<<>>")
+    says(joe, "think <<[spset(Pod,mass,1)]>>", "PERMISSION DENIED")
+    says(joe, "think <<[spset(Pod,position,1 1 1)]>>", "PERMISSION DENIED")
+    says(joe, "think <<[spset(Pod,fuel,60)]>>", "PERMISSION DENIED")
+    says(joe, "think <<[spset(Pod,fuel,40)]>>", "<<>>")
+    says(joe, "think <<[spset(Pod,assisted,1)][spget(Pod,assisted)]>>", "<<1>>")
+    says(joe, "@space Pod", "Pod", "position")
+    wizard.run("@power *Joe=space_builder")
+    says(joe, "@space/new Mine", "created")
+
+    # Everything is still there after a stop, and a destroyed object leaves space
+    wizard.run("think [sporder(Turner,thrust,0.5 0 0,1000)][sporder(Turner,turn,10 20 30)]")
+    names = ("Coaster", "Rocket", "Turner", "Eagle", "Enterprise")
+    what = ("position", "velocity", "orientation", "fuel", "order", "timeleft", "turning", "thrust", "system", "assisted", "maxwarp")
+    state = [wizard.run(f"think [spget({name},{item})]").strip() for name in names for item in what]
+    clock = numbers("spsystem(Sol,clock)")
+    joe.close()
+    server.stop()
+    server.start()
+    wizard = god(server)
+    after = [wizard.run(f"think [spget({name},{item})]").strip() for name in names for item in what]
+    different = [(one, two) for one, two in zip(state, after) if one.split("\r\n")[0] != two.split("\r\n")[0]]
+    checks.check("the same after a restart", not different, repr(different))
+    close("and the same clock", numbers("spsystem(Sol,clock)"), clock, 0)
+    before = len(numbers("splist(Sol)"))
+    wizard.run("@destroy/instant Coaster")
+    checks.check("a destroyed ship leaves space", len(numbers("splist(Sol)")) == before - 1)
+    says(wizard, "@space/delete Sol", "NOT EMPTY")
+    says(wizard, "@space/delete Mine", "Done")
+
+
+def test_spaceorbits(new_server, checks):
+    """Planets: orbits against formulas, spheres of gravity, air, ground, and take-off."""
+    server = new_server("spaceorbits", start=False)
+
+    if not os.path.exists(os.path.join(server.dir, "modules", "libspace.so")) and not os.path.exists(os.path.join(server.dir, "modules", "libspace.dylib")):
+        checks.check("skipped: no module space", True)
+        return
+
+    write_file(server.config, read_file(server.config) + "\nmodule space\ncommand_quota_max 100000\n")
+    server.start()
+    wizard = god(server)
+    constant = 6.6743e-11
+    earth, moon = 5.972e24 * constant, 7.342e22 * constant
+
+    def value(call):
+        found = re.search(r"<<(.*?)>>", wizard.run(f"think <<[{call}]>>"))
+        return found.group(1) if found else ""
+
+    def numbers(call):
+        found = value(call)
+        return [float(number) for number in found.split()] if "#-1" not in found else []
+
+    def number(call):
+        return (numbers(call) or [float("nan")])[0]
+
+    def close(name, found, expected, margin):
+        size = max(abs(one) for one in expected)
+        checks.check(name, len(found) == len(expected) and all(abs(a - b) <= size * margin for a, b in zip(found, expected)), f"{found} instead of {expected}")
+
+    def does(call):
+        found = value(call)
+        checks.check(call[:70], found == "", found)
+
+    def refused(call):
+        found = value(call)
+        checks.check(call[:70], found.startswith("#-1"), found)
+
+    def pause():
+        wizard.run("@space/pause Sol")
+
+    def fly(seconds):
+        """Let this time pass, at least."""
+        before = number("spsystem(Sol,clock)")
+        wizard.run("@space/resume Sol")
+        limit = time.time() + TIMEOUT
+
+        while number("spsystem(Sol,clock)") < before + seconds and time.time() < limit:
+            time.sleep(0.1)
+
+        pause()
+        return number("spsystem(Sol,clock)") - before
+
+    def soon(name, call, expected):
+        limit = time.time() + TIMEOUT
+
+        while not re.fullmatch(expected, value(call)) and time.time() < limit:
+            time.sleep(0.05)
+
+        checks.check(name, re.fullmatch(expected, value(call)), f"{value(call)!r} instead of {expected}")
+
+    def until(name, call, expected):
+        """Let the time pass until this is true."""
+        wizard.run("@space/resume Sol")
+        soon(name, call, expected)
+        pause()
+
+    # The Earth in the middle, the Moon around it
+    wizard.run("@space/new Sol=1000")
+    pause()
+    checks.check("center", "center of the system" in wizard.run("@space/planet Earth=Sol"))
+    checks.check("a moon", "needs an orbit" in wizard.run("@space/moon Moon=Sol"))
+    checks.check("the same name", "ALREADY USED" in wizard.run("@space/moon moon=Sol"))
+    refused("spset(Earth,orbit,Moon 1e9)")
+    refused("spset(Moon,orbit,Moon 1e9)")
+    refused("spset(Moon,orbit,Earth 7e6)")
+    refused("spset(Moon,orbit,Earth 384400000 1)")
+    does("spset(Moon,orbit,Earth 384400000)")
+    refused("spset(Earth,mass,1e25)")
+    refused("spset(Moon,velocity,1 2 3)")
+    refused("spset(Moon,position,1 2 3)")
+    checks.check("a planet with a moon stays", "BODIES AROUND" in wizard.run("@space/remove Earth"))
+    close("sphere of the Moon", numbers("spget(Moon,sphere)"), [384400000 * (7.342e22 / 5.972e24) ** 0.4], 1e-9)
+
+    # A low orbit: the same place after each turn
+    wizard.run("@create Low")
+    wizard.run("@space/ship Low=Sol")
+    does("spset(Low,orbit,Earth 6771000 0 51.6)")
+    period = 2 * math.pi * math.sqrt(6771000 ** 3 / earth)
+    close("period 400 km above", numbers("spget(Low,period)"), [period], 1e-9)
+    close("inclination", numbers("spget(Low,inclination)"), [51.6], 1e-9)
+    clock = number("spsystem(Sol,clock)")
+    passed = fly(3000)
+    angle = 2 * math.pi * passed / period
+    tilt = math.radians(51.6)
+    close("a circular orbit", numbers("spget(Low,relposition)"), [6771000 * math.cos(angle), 6771000 * math.sin(angle) * math.cos(tilt), 6771000 * math.sin(angle) * math.sin(tilt)], 1e-8)
+    angle = 2 * math.pi * (clock + passed) / (2 * math.pi * math.sqrt(384400000 ** 3 / earth))
+    close("the Moon on its own", numbers("spget(Moon,position)"), [384400000 * math.cos(angle), 384400000 * math.sin(angle), 0], 1e-8)
+
+    # From an orbit to another, as Hohmann: two pushes, almost without duration
+    wizard.run("@create Tug")
+    wizard.run("@space/ship Tug=Sol")
+    does("spset(Tug,orbit,Earth 7000000)")
+
+    for what in ("mass,1000", "thrust,1e8", "assisted,0", "turnrate,0"):
+        does(f"spset(Tug,{what})")
+
+    more = math.sqrt(earth / 7e6) * (math.sqrt(2 * 42e6 / 49e6) - 1)
+    does("spset(Tug,orientation,90 0 0)")
+    does(f"sporder(Tug,thrust,1 0 0,{more / 1e5})")
+    fly(10)
+    close("up to a high orbit", numbers("spget(Tug,highest)"), [42e6 - 6371000], 1e-4)
+    close("from the same low point", numbers("spget(Tug,lowest)"), [7e6 - 6371000], 1e-4)
+
+    # A weak push during a long time, against a calculation in small steps
+    does("spset(Tug,orbit,Earth 20000000)")
+    does("spset(Tug,thrust,500)")
+    does("spset(Tug,orientation,30 0 0)")
+    does("sporder(Tug,thrust,1 0 0,4000)")
+    passed = fly(5000)
+    x, y, u, v = 2e7, 0.0, 0.0, math.sqrt(earth / 2e7)
+    count = 40000
+    delta = passed / count
+    push = (0.5 * math.cos(math.radians(30)), 0.5 * math.sin(math.radians(30)))
+
+    def fall(x, y, moment):
+        far = math.hypot(x, y) ** 3
+        engine = 1 if moment < 4000 else 0
+        return -earth * x / far + push[0] * engine, -earth * y / far + push[1] * engine
+
+    for step in range(count):
+        ax, ay = fall(x, y, step * delta)
+        u, v = u + ax * delta / 2, v + ay * delta / 2
+        x, y = x + u * delta, y + v * delta
+        ax, ay = fall(x, y, (step + 1) * delta)
+        u, v = u + ax * delta / 2, v + ay * delta / 2
+
+    close("a long push in orbit", numbers("spget(Tug,relposition)"), [x, y, 0], 1e-3)
+
+    # Into the sphere of the Moon, and out of it
+    wizard.run("@create Probe")
+    wizard.run("@space/ship Probe=Sol")
+    wizard.run("&SPACE`SPHERE Probe=&trip me=[get(me/trip)]/%1-%0/")
+    place, speed = numbers("spget(Moon,position)"), numbers("spget(Moon,velocity)")
+    does(f"spset(Probe,position,{' '.join(str(one + more) for one, more in zip(place, (1e8, 5e6, 0)))})")
+    does(f"spset(Probe,velocity,{' '.join(str(one + more) for one, more in zip(speed, (-2000, 0, 0)))})")
+    names = value("spget(Earth,id)"), value("spget(Moon,id)")
+    wizard.run("@space/factor Sol=10000")
+    until("through the sphere of the Moon", "get(Probe/trip)", f"/{names[0]}-{names[1]}//{names[1]}-{names[0]}/")
+    wizard.run("@space/factor Sol=1000")
+
+    # A fall to the ground of the Moon, that has no air
+    wizard.run("@create Stone")
+    wizard.run("@space/ship Stone=Sol")
+
+    for name in ("COLLISION", "LAND", "LEAVE"):
+        wizard.run(f"&SPACE`{name} Stone=&{name} me=%0/%1/%2")
+
+    does("spset(Moon,rotation,2360000)")
+    does("spset(Stone,mass,100)")
+    does("spset(Stone,orbit,Moon 2000000)")
+    does("spset(Stone,relvelocity,0 0 0)")
+    until("it falls", "get(Stone/COLLISION)", rf"{names[1]}/\d+\.\d+/\d+")
+    found = value("get(Stone/COLLISION)").split("/")
+    fall_speed = math.sqrt(2 * moon * (1 / 1737400 - 1 / 2e6))
+    close("with this speed", [float(found[1])], [math.hypot(fall_speed, 2 * math.pi * 1737400 / 2360000)], 1e-4)
+    close("and this energy", [float(found[2])], [50 * float(found[1]) ** 2], 1e-5)
+    checks.check("it is on the ground", abs(number("spget(Stone,altitude)")) < 1e-3, value("spget(Stone,altitude)"))
+    checks.check("and points to the horizon", all(abs(one) < 1e-6 for one in numbers("spget(Stone,horizon)")[1:]), value("spget(Stone,horizon)"))
+    before = numbers("spget(Stone,latitude)] [spget(Stone,longitude)")
+    fly(3000)
+    after = numbers("spget(Stone,latitude)] [spget(Stone,longitude)")
+    checks.check("the ground takes it along", all(abs(a - b) < 1e-6 for a, b in zip(before, after)), f"{before} {after}")
+
+    # Take off: only with more thrust than its weight
+    does("spset(Stone,ground,Moon 45 -30)")
+    close("the place on the ground", numbers("spget(Stone,latitude)] [spget(Stone,longitude)"), [45, -30], 1e-9)
+    refused("sporder(Stone,turn,10)")
+    does("spset(Stone,thrust,150)")
+    does("sporder(Stone,thrust,0 0 1)")
+    fly(1)
+    checks.check("too weak to leave", number("spget(Stone,holder)") > 0)
+    wizard.run("@space/factor Sol=1")
+    does("spset(Stone,thrust,400)")
+    does("sporder(Stone,thrust,0 0 1)")
+    until("it leaves the ground", "get(Stone/LEAVE)", rf"{names[1]}//")
+    checks.check("up", number("spget(Stone,climb)") > 0 and number("spget(Stone,altitude)") > 0)
+
+    # It stays above the ground by itself, then lands
+    does("spset(Stone,assisted,1)")
+    does("spset(Stone,turnrate,30)")
+    does("sporder(Stone,horizon,0 90 0)")
+    does("sporder(Stone,speed,0)")
+    fly(8)
+    height = number("spget(Stone,altitude)")
+    fly(5)
+    checks.check("it stays there", abs(number("spget(Stone,altitude)") - height) < 1 and abs(number("spget(Stone,climb)")) < 0.05, f"{height} {number('spget(Stone,altitude)')}")
+    wizard.run("&COLLISION Stone")
+    does("sporder(Stone,speed,-3)")
+    wizard.run("@space/factor Sol=20")
+    until("it lands softly", "get(Stone/LAND)", rf"{names[1]}/[34]\.\d+/\d+")
+    wizard.run("@space/factor Sol=1000")
+
+    # The air brakes
+    for what in ("airdensity,1.225", "airheight,8500"):
+        does(f"spset(Earth,{what})")
+
+    wizard.run("@create Capsule")
+    wizard.run("@space/ship Capsule=Sol")
+    wizard.run("&SPACE`AIR Capsule=&air me=[get(me/air)]/%0/")
+    wizard.run("&SPACE`COLLISION Capsule=&fallen me=%1")
+    does("spset(Capsule,mass,3000)")
+    does("spset(Capsule,drag,10)")
+    does("spset(Capsule,orbit,Earth 6571000)")
+    does("spset(Capsule,relvelocity,0 6000 0)")
+    wizard.run("@space/factor Sol=300")
+    until("it enters the air", "get(Capsule/air)", "/1/")
+    until("it falls to the ground", "get(Capsule/fallen)", r"\d+\.\d+")
+    close("at its terminal speed", numbers("get(Capsule/fallen)"), [math.sqrt(2 * 3000 * earth / 6371000 ** 2 / (1.225 * 10))], 5e-2)
+
+    # Through the high air: it comes out slower
+    does("spset(Capsule,drag,1)")
+    does("spset(Capsule,orbit,Earth 10000000 0.3534 0 0 0 180)")
+    wizard.run("&air Capsule")
+    before = number("spget(Capsule,highest)")
+    wizard.run("@space/factor Sol=1000")
+    until("in the air and out", "get(Capsule/air)", "/1//0/")
+    after = number("spget(Capsule,highest)")
+    checks.check("lower than before", 0 < after < before * 0.999, f"{before} {after}")
+
+    # Warp stops before a planet
+    wizard.run("@create Star Ship")
+    wizard.run("@name Star Ship=Runner")
+    wizard.run("@space/ship Runner=Sol")
+    wizard.run("&SPACE`DONE Runner=&done me=%0/%1")
+    does("spset(Runner,maxwarp,5)")
+    does("spset(Runner,position,1e12 1e6 0)")
+    does("spset(Runner,orientation,180 0 0)")
+    does("sporder(Runner,warp,1)")
+    until("warp stops before a planet", "get(Runner/done)", "warp/planet")
+    checks.check("at three times its radius, then it falls", 5e6 < number("spget(Runner,altitude)") < 1.29e7, value("spget(Runner,altitude)"))
+    refused("sporder(Runner,warp,1)")
+
+    # Other things that one meets
+    wizard.run("@space/asteroid Rock=Sol")
+    does("spset(Rock,mass,1e13)")
+    does("spset(Rock,radius,1000)")
+    does("spset(Rock,orbit,Earth 1e8)")
+    does("spset(Stone,ground,Rock 0 0)")
+    close("on an asteroid", numbers("spget(Stone,gravity)"), [1e13 * constant / 1e6], 1e-6)
+
+    for sort in ("comet", "nebula", "belt", "blackhole"):
+        checks.check(sort, "It needs a" in wizard.run(f"@space/{sort} My {sort}=Sol"))
+
+    does("spset(My nebula,position,1e12 0 0)")
+    checks.check("a second center", "center" not in wizard.run("@space/star Nemesis=Sol"))
+
+    # All of this in the file
+    names = ("Low", "Tug", "Probe", "Stone", "Capsule", "Runner", "Moon", "Earth")
+    what = ("position", "velocity", "primary", "holder", "orientation", "altitude", "lowest", "sphere", "airheight", "rotation", "sort", "name")
+    state = [value(f"spget({name},{item})") for name in names for item in what]
+    server.stop()
+    server.start()
+    wizard = god(server)
+    after = [value(f"spget({name},{item})") for name in names for item in what]
+    different = [(one, two) for one, two in zip(state, after) if one != two]
+    checks.check("the same after a restart", not different, repr(different))
+    wizard.run("@destroy/instant Runner")
+    wizard.run("@space/set Moon/object=Stone")
+    wizard.run("@destroy/instant Stone")
+    checks.check("a moon does not need its object", value("spget(Moon,name)") == "Moon", value("spget(Moon,name)"))
+
+
+def space_flight(new_server, checks, name):
+    """A server with the Earth, the Moon, two stations and two ships, and what flies them; None without the module."""
+    server = new_server(name, start=False)
+
+    if not os.path.exists(os.path.join(server.dir, "modules", "libspace.so")) and not os.path.exists(os.path.join(server.dir, "modules", "libspace.dylib")):
+        checks.check("skipped: no module space", True)
+        return None
+
+    write_file(server.config, read_file(server.config) + "\nmodule space\ncommand_quota_max 100000\n")
+    server.start()
+    game = types.SimpleNamespace(server=server, wizard=god(server))
+
+    def value(call):
+        found = re.search(r"<<(.*?)>>", game.wizard.run(f"think <<[{call}]>>"))
+        return found.group(1) if found else ""
+
+    def number(call):
+        try:
+            return float(value(call).split()[0])
+        except (IndexError, ValueError):
+            return float("nan")
+
+    def does(call):
+        found = value(call)
+        checks.check(call[:70], found == "", found)
+
+    def refused(call):
+        found = value(call)
+        checks.check(call[:70], found.startswith("#-1"), found)
+
+    def vector(call):
+        return [float(one) for one in value(call).split()]
+
+    def fly(name, ship, order, result="done"):
+        """Give an order, wait for its end, and compare its time and its fuel with the plan."""
+        plan = value(f"spplan({ship},{order})").split()
+        start, fuel = number("spsystem(Sol,clock)"), number(f"spget({ship},fuel)")
+        game.wizard.run(f"&done {ship}")
+        does(f"sporder({ship},{order})")
+        game.wizard.run("@space/resume Sol")
+        limit = time.time() + TIMEOUT + (2 * float(plan[0]) / number("spsystem(Sol,factor)") if len(plan) == 3 else 0)
+
+        while not value(f"get({ship}/done)") and time.time() < limit:
+            time.sleep(0.05)
+
+        game.wizard.run("@space/pause Sol")
+        found = value(f"get({ship}/done)").split("/")
+        checks.check(name, found[:2] == [order.split(",")[0], result], f"{found} plan {plan}")
+
+        if result == "done" and len(found) > 2 and len(plan) == 3:
+            factor = number("spsystem(Sol,factor)")
+            took, burnt = float(found[2]) - start, fuel - number(f"spget({ship},fuel)")
+            checks.check(f"{name}: time of the plan", abs(took - float(plan[0])) < 0.02 * took + 2 * factor, f"{took} {plan}")
+            checks.check(f"{name}: fuel of the plan", abs(burnt - float(plan[1])) < 0.05 * burnt + 5, f"{burnt} {plan}")
+
+    def finished(what=""):
+        """Wait until an order, or the one with this name, is finished."""
+        limit, found = time.time() + TIMEOUT, ""
+
+        while time.time() < limit:
+            found = value("get(Eagle/done)")
+
+            if found and found.startswith(what):
+                break
+
+            time.sleep(0.05)
+
+        game.wizard.run("@space/pause Sol")
+        return found
+
+    game.wizard.run("@space/new Sol=1000")
+    game.wizard.run("@space/pause Sol")
+
+    for command in ("star Sun", "planet Earth", "moon Moon"):
+        game.wizard.run(f"@space/{command}=Sol")
+
+    does("spset(Earth,orbit,Sun 1.496e11 0.0167)")
+    does("spset(Earth,rotation,86164)")
+    does("spset(Earth,airdensity,1.225)")
+    does("spset(Earth,airheight,8500)")
+    does("spset(Moon,orbit,Earth 384400000 0.0549 5.1 0 0 50)")
+    does("spset(Moon,rotation,2360000)")
+
+    for name, sort in (("Eagle", "ship"), ("Alpha", "station"), ("Skylab", "station"), ("Rover", "ship")):
+        game.wizard.run(f"@create {name}")
+        game.wizard.run(f"@space/{sort} {name}=Sol")
+
+    does("spset(Alpha,ground,Moon 45 -30)")
+    does("spset(Skylab,orbit,Earth 6900000 0 28)")
+
+    for what in ("mass,20000", "radius,10", "turnrate,10", "fuelmax,20000", "fuel,20000", "consumption,0.0000001", "drag,20"):
+        does(f"spset(Eagle,{what})")
+    game.wizard.run("&SPACE`DONE Eagle=&done me=%0/%1/[spsystem(Sol,clock)]")
+
+    for one in (value, number, does, refused, vector, fly, finished):
+        setattr(game, one.__name__, one)
+
+    return game
+
+
+def test_spacepilot(new_server, checks):
+    """The autopilot: its refusals, an orbit, and a trip from the Moon to a station of the Earth, as its plan says."""
+    game = space_flight(new_server, checks, "spacepilot")
+
+    if not game:
+        return
+
+    wizard, value, number, does, refused, vector, fly = game.wizard, game.value, game.number, game.does, game.refused, game.vector, game.fly
+
+    refused("sporder(Eagle,goto,Moon)")
+    does("spset(Eagle,thrust,200000)")
+    refused("sporder(Eagle,land,Earth,10,20)")
+    does("spset(Eagle,thrust,600000 200000 200000 200000 400000 100000)")
+    does("spset(Eagle,ground,Moon 45 -29)")
+
+    for order in ("goto", "goto,Nowhere", "goto,Eagle", "goto,Moon,-5", "goto,1,2,x", "orbit,Skylab,1000", "land,Moon,91,0", "land,Alpha", "match", "intercept,9999", "face,Nowhere"):
+        refused(f"sporder(Eagle,{order})")
+
+    # From the Moon to a station near the Earth
+    checks.check("a planet without altitude", re.match(r"\d.* done$", value("spplan(Eagle,orbit,Moon)")), value("spplan(Eagle,orbit,Moon)"))
+    fly("an orbit from the ground", "Eagle", "orbit,100000")
+    checks.check("a round orbit", abs(number("spget(Eagle,lowest)") - 100000) < 3000 and abs(number("spget(Eagle,highest)") - 100000) < 3000, value("spget(Eagle,lowest)] [spget(Eagle,highest)"))
+    checks.check("the plan changes nothing", re.match(r"\d", value("spplan(Eagle,goto,Skylab,200)")) and value("spget(Eagle,order)") == "none")
+    fly("from the Moon to a station", "Eagle", "goto,Skylab,200")
+    checks.check("around the Earth", value("spget(Eagle,primary)") == value("spget(Earth,id)"))
+    gap = math.dist(vector("spget(Eagle,position)"), vector("spget(Skylab,position)"))
+    checks.check("near the station, after the end of a turn of 1000 seconds", 100 < gap < 5000, gap)
+    drift = math.dist(vector("spget(Eagle,velocity)"), vector("spget(Skylab,velocity)"))
+    checks.check("with the same speed", drift < 10, drift)
+
+
+def test_spacelanding(new_server, checks):
+    """The autopilot: to the ground of a planet, on a given place, and back to the base on the Moon."""
+    game = space_flight(new_server, checks, "spacelanding")
+
+    if not game:
+        return
+
+    wizard, value, number, does, vector, fly = game.wizard, game.value, game.number, game.does, game.vector, game.fly
+    does("spset(Eagle,thrust,600000 200000 200000 200000 400000 100000)")
+    does("spset(Eagle,orbit,Earth 7000000 0 28)")
+
+    # To the ground, on a given place, and back
+    fly("landing", "Eagle", "land,Earth,10,20")
+    checks.check("on the right place", abs(number("spget(Eagle,latitude)") - 10) < 0.01 and abs(number("spget(Eagle,longitude)") - 20) < 0.01, value("spget(Eagle,latitude)] [spget(Eagle,longitude)"))
+    fly("another orbit", "Eagle", "orbit,Moon,50000")
+    wizard.run("@space/factor Sol=200")
+    fly("back to the base", "Eagle", "land,Moon,45,-30")
+    checks.check("on the pad", math.dist(vector("spget(Eagle,position)"), vector("spget(Alpha,position)")) < 500)
+
+
+def test_spaceorders(new_server, checks):
+    """The autopilot: a point, a speed, a direction, another ship, and a restart in flight."""
+    game = space_flight(new_server, checks, "spaceorders")
+
+    if not game:
+        return
+
+    wizard, value, number, does, vector, fly, finished = game.wizard, game.value, game.number, game.does, game.vector, game.fly, game.finished
+    does("spset(Eagle,thrust,600000 200000 200000 200000 400000 100000)")
+
+    # A point, a speed, a direction
+    does("spset(Eagle,orbit,Sun 2e11)")
+    fly("a point", "Eagle", "goto,2.001e11,0,1e6")
+    checks.check("at this point", math.dist(vector("spget(Eagle,position)"), (2.001e11, 0, 1e6)) < 1e7, value("spget(Eagle,position)"))
+    does("spset(Eagle,orbit,Moon 3000000)")
+    does("spset(Eagle,relvelocity,500 100 20)")
+    does("spset(Rover,orbit,Moon 3010000)")
+    wizard.run("@space/factor Sol=5")
+    fly("the same speed", "Eagle", "match,Rover")
+    wizard.run("@space/factor Sol=30")
+    fly("a rendezvous", "Eagle", "goto,Rover,200")
+    gap = math.dist(vector("spget(Eagle,position)"), vector("spget(Rover,position)"))
+    checks.check("near the other ship", 150 < gap < 300, gap)
+    drift = math.dist(vector("spget(Eagle,velocity)"), vector("spget(Rover,velocity)"))
+    checks.check("with its speed", drift < 2, drift)
+    does("sporder(Eagle,face,Moon)")
+    wizard.run("@space/resume Sol")
+    finished("turn")
+    checks.check("it looks at the Moon", number("spget(Eagle,horizon)") == number("spget(Eagle,horizon)") and vector("spget(Eagle,horizon)")[1] < -80, value("spget(Eagle,horizon)"))
+    wizard.run("@space/factor Sol=60")
+    fly("interception", "Eagle", "intercept,Rover,100")
+
+    # The goal goes away
+    does("sporder(Eagle,goto,Rover,50000)")
+    order = value("spget(Eagle,order)")
+
+    for bad in ("thrust,5,0,0", "speed,x", "speed,1e12", "warp,5", "turn", "rotate,1e9", "dance"):
+        answer = value(f"sporder(Eagle,{bad})")
+        checks.check(f"the autopilot continues after a bad order: {bad}", answer.startswith("#-1") and order.startswith("goto") and value("spget(Eagle,order)") == order, (answer, order, value("spget(Eagle,order)")))
+
+    wizard.run("&done Eagle")
+    wizard.run("@space/remove Rover")
+    wizard.run("@space/resume Sol")
+    found = finished()
+    checks.check("the goal does not exist any more", found.startswith("goto/impossible"), found)
+
+    # A flight that a restart does not interrupt. With a landspeed of 0, it must still end
+    does("spset(Eagle,landspeed,0)")
+    does("sporder(Eagle,land,Moon,45,-30)")
+    order = value("spget(Eagle,order)")
+    game.server.stop()
+    game.server.start()
+    wizard = game.wizard = god(game.server)
+    checks.check("the same order after a restart", value("spget(Eagle,order)") == order, value("spget(Eagle,order)"))
+    wizard.run("&done Eagle")
+    wizard.run("@space/factor Sol=3000")
+    wizard.run("@space/resume Sol")
+    found = finished("land")
+    checks.check("and it lands", found.startswith("land/done"), found)
+    radius = number("spget(Moon,radius)")
+    does(f"spset(Moon,radius,{radius + 1000})")
+    checks.check("it stays on the ground of a larger planet", abs(number("spget(Eagle,altitude)")) < 1, value("spget(Eagle,altitude)"))
+
+
+def test_spacecontacts(new_server, checks):
+    """Ships that touch, that dock to a station or to another ship, and that go through gates."""
+    game = space_flight(new_server, checks, "spacecontacts")
+
+    if not game:
+        return
+
+    wizard, value, number, does, refused, vector = game.wizard, game.value, game.number, game.does, game.refused, game.vector
+
+    def wait(what, text="", seconds=TIMEOUT):
+        """Let the time pass until this attribute has this text."""
+        wizard.run("@space/resume Empty")
+        limit, found = time.time() + seconds, ""
+
+        while time.time() < limit:
+            found = value(f"get({what})")
+
+            if found and text in found:
+                break
+
+            time.sleep(0.05)
+
+        wizard.run("@space/pause Empty")
+        return found
+
+    def near(found, wanted, part=1e-6):
+        return math.dist(found, wanted) <= part * max(1, math.hypot(*wanted))
+
+    wizard.run("@space/new Empty=10")
+    wizard.run("@space/pause Empty")
+
+    for name, sort in (("Ram", "ship"), ("Wall", "ship"), ("Dock", "station"), ("In", "gate"), ("Out", "gate")):
+        wizard.run(f"@create {name}")
+        wizard.run(f"@space/{sort} {name}={'Sol' if name == 'Out' else 'Empty'}")
+        wizard.run(f"&SPACE`COLLISION {name}=&hit me=%0/%1/%2")
+        wizard.run(f"&SPACE`GUEST {name}=&guest me=%0/%1")
+        wizard.run(f"&SPACE`ALERT {name}=&alert me=%0/%1/%2")
+        wizard.run(f"&SPACE`DOCK {name}=&dock me=%0")
+        wizard.run(f"&SPACE`UNDOCK {name}=&undock me=%0")
+        wizard.run(f"&SPACE`JUMP {name}=&jump me=%0/%1")
+        wizard.run(f"&SPACE`DONE {name}=&done me=%0/%1")
+
+    ram, wall, dock = (value(f"spget({name},id)") for name in ("Ram", "Wall", "Dock"))
+    does("spset(Ram,mass,1000)")
+    does("spset(Wall,mass,3000)")
+    does("spset(Ram,radius,5)")
+    does("spset(Wall,radius,5)")
+
+    # A name with spaces
+    for call in ("star Vega Prime=Empty", "planet Little Ember=Empty"):
+        wizard.run(f"@space/{call}")
+
+    does("spset(Little Ember,orbit,Vega Prime 2e11 0.1)")
+    refused("spset(Little Ember,orbit,Vega 2e11 0.1)")
+    checks.check("a name with spaces", value("spget(Little Ember,primary)") == value("spget(Vega Prime,id)"), value("spget(Little Ember,primary)"))
+
+    for name in ("Little Ember", "Vega Prime"):
+        wizard.run(f"@space/remove {name}")
+
+    # Nothing to brake them: 1000 km in a second, for two ships of 5 metres
+    does("spset(Dock,position,0 0 1e9)")
+    does("spset(Ram,position,0 0 0)")
+    does("spset(Wall,position,1500000 0 0)")
+    does("spset(Ram,velocity,100000 0 0)")
+    does("spset(Wall,velocity,0 0 0)")
+    hit = wait("Ram/hit", "/").split("/")
+    energy = 0.5 * 750 * 1e10
+    checks.check("two fast ships do not pass through each other", hit[0] == wall and abs(float(hit[1]) - 1e5) < 1, hit)
+    checks.check("the energy of the shock", abs(float(hit[2]) - energy) < energy * 1e-4, hit)
+    checks.check("both know it", value("get(Wall/hit)").startswith(ram + "/"), value("get(Wall/hit)"))
+    one, two = vector("spget(Ram,velocity)"), vector("spget(Wall,velocity)")
+    checks.check("nothing pushes them from outside", abs(1000 * one[0] + 3000 * two[0] - 1e8) < 1, (one, two))
+    checks.check("they bounce", abs(two[0] - one[0] - 30000) < 1, (one, two))
+    place, other = vector("spget(Ram,position)"), vector("spget(Wall,position)")
+    checks.check("where they touched", other[0] - place[0] > 10 and abs((other[0] - 1500000) / two[0] - (place[0] - 1499990) / one[0]) < 0.01, (place, other))
+
+    # They miss each other by a metre
+    wizard.run("&hit Ram")
+    does("spset(Ram,position,0 0 0)")
+    does("spset(Wall,position,1500000 11 0)")
+    does("spset(Ram,velocity,100000 0 0)")
+    does("spset(Wall,velocity,0 0 0)")
+    wizard.run("@space/resume Empty")
+    limit = time.time() + TIMEOUT
+
+    while number("spget(Ram,x)") < 2e6 and time.time() < limit:
+        time.sleep(0.05)
+
+    wizard.run("@space/pause Empty")
+    checks.check("no shock at one metre", value("get(Ram/hit)") == "" and near(vector("spget(Ram,velocity)"), (1e5, 0, 0)), value("get(Ram/hit)"))
+
+    # A warning, then a station that does not move
+    does("spset(Ram,position,0 0 0)")
+    does("spset(Wall,position,0 1e8 0)")
+    does("spset(Dock,position,1000 0 0)")
+    does("spset(Dock,radius,50)")
+    does("spset(Ram,velocity,10 0 0)")
+    does("spset(Ram,warntime,60)")
+    alert = wait("Ram/alert", "/").split("/")
+    checks.check("a warning before the shock", alert[0] == dock and 0 < float(alert[1]) <= 60 and float(alert[2]) == 10, alert)
+    checks.check("not yet", value("get(Ram/hit)") == "")
+    hit = wait("Ram/hit", "/").split("/")
+    checks.check("a station", hit[0] == dock and abs(float(hit[1]) - 10) < 1e-3 and abs(float(hit[2]) - 50000) < 1, hit)
+    checks.check("the ship goes back", near(vector("spget(Ram,velocity)"), (-3, 0, 0)), value("spget(Ram,velocity)"))
+
+    # Dock
+    does("spset(Ram,velocity,0 0 0)")
+    does("spset(Ram,position,3000 0 0)")
+    does("spset(Ram,thrust,20000)")
+    does("spset(Ram,turnrate,20)")
+    refused("sporder(Ram,dock,Dock)")
+    does("spset(Dock,dockrange,20)")
+    refused("sporder(Ram,dock,Ram)")
+    refused("sporder(Ram,dock,Moon)")
+    wizard.run("@lock/enter Dock=#0")
+    plan = value("spplan(Ram,dock,Dock)").split()
+    checks.check("a plan to dock", len(plan) == 3 and plan[2] == "done" and 10 < float(plan[0]) < 120, plan)
+    does("sporder(Ram,dock,Dock)")
+    checks.check("the lock of the station", wait("Ram/done", "/") == "dock/refused", value("get(Ram/done)"))
+    checks.check("not docked", value("spget(Ram,holder)") == "0")
+    wizard.run("@unlock/enter Dock")
+    wizard.run("&done Ram")
+    does("sporder(Ram,dock,Dock)")
+    checks.check("docked", wait("Ram/done", "/") == "dock/done" and value("spget(Ram,holder)") == dock, value("get(Ram/done)"))
+    checks.check("both know it", value("get(Ram/dock)") == dock and value("get(Dock/guest)") == f"{ram}/1", value("get(Dock/guest)"))
+    checks.check("against the station", abs(math.dist(vector("spget(Ram,position)"), (1000, 0, 0)) - 55) < 0.01, value("spget(Ram,position)"))
+    refused("sporder(Ram,thrust,1,0,0)")
+    refused("sporder(Ram,goto,Dock)")
+    refused("spset(Ram,velocity,1 0 0)")
+    refused(f"sporder(Wall,undock,{ram})")
+    refused("sporder(Wall,undock)")
+    does(f"sporder(Dock,undock,{ram})")
+    checks.check("sent away", value("spget(Ram,holder)") == "0" and abs(math.hypot(*vector("spget(Ram,velocity)")) - 1) < 1e-6, value("spget(Ram,velocity)"))
+    checks.check("both know that it left", wait("Dock/guest", "/0") == f"{ram}/0" and value("get(Ram/undock)") == dock, value("get(Dock/guest)"))
+
+    # A ship on another one, that pushes both
+    does("spset(Wall,dockrange,30)")
+    does("spset(Wall,position,5000 0 0)")
+    does("spset(Wall,velocity,0 0 0)")
+    does("spset(Ram,velocity,0 0 0)")
+    does("spset(Ram,position,5020 0 0)")
+    does("spset(Wall,thrust,8000)")
+    does("spset(Wall,turnrate,90)")
+    wizard.run("&done Ram")
+    does("sporder(Ram,dock,Wall)")
+    checks.check("docked to a ship", wait("Ram/done", "/") == "dock/done", value("get(Ram/done)"))
+    refused("sporder(Wall,dock,Ram)")
+    checks.check("the mass of both", number("spget(Wall,totalmass)") == 4000, value("spget(Wall,totalmass)"))
+    wizard.run("&done Wall")
+    does("sporder(Wall,thrust,1,0,0,30)")
+    wait("Wall/done", "thrust")
+    checks.check("both have the same speed", near(vector("spget(Wall,velocity)"), (60, 0, 0)) and near(vector("spget(Ram,velocity)"), (60, 0, 0)), value("spget(Ram,velocity)"))
+    heading = number("spget(Ram,heading)")
+    does("sporder(Wall,turn,90)")
+    wizard.run("&done Wall")
+    wait("Wall/done", "turn")
+    gap = [a - b for a, b in zip(vector("spget(Ram,position)"), vector("spget(Wall,position)"))]
+    checks.check("it turns with it", near(gap, (0, 10, 0), 1e-3) and abs(math.remainder(number("spget(Ram,heading)") - heading - 90, 360)) < 0.01, (gap, value("spget(Ram,heading)")))
+
+    # Everybody through a gate, to another system, and the server stops
+    refused("sporder(Wall,jump,In)")
+    refused("spset(In,exit,Dock)")
+    does("spset(In,exit,[spget(Out,id)])")
+    does("spset(Out,position,1e12 0 0)")
+    does("spset(In,position,20000 0 0)")
+    does("spset(Wall,position,18000 0 0)")
+    does("spset(Wall,velocity,0 0 0)")
+    does("spset(Wall,thrust,80000)")
+    wizard.run("&done Wall")
+    does("sporder(Wall,jump,In)")
+    checks.check("the gate", wait("Wall/done", "/") == "jump/done", value("get(Wall/done)"))
+    checks.check("in the other system, near the other gate", value("spget(Wall,system)") == value("spget(Out,system)") and math.dist(vector("spget(Wall,position)"), (1e12, 0, 0)) < 2000, value("spget(Wall,position)"))
+    checks.check("the numbers of the gates", value("get(Wall/jump)") == value("spget(Out,id)") + "/" + value("spget(In,id)"), value("get(Wall/jump)"))
+    checks.check("with what is docked", value("spget(Ram,system)") == value("spget(Out,system)") and abs(math.dist(vector("spget(Ram,position)"), vector("spget(Wall,position)")) - 10) < 0.01, value("spget(Ram,position)"))
+    before = value("spget(Ram,position)")
+    game.server.stop()
+    game.server.start()
+    wizard = game.wizard = god(game.server)
+    checks.check("the same after a restart", value("spget(Ram,holder)") == wall and value("spget(Ram,position)") == before and number("spget(Wall,totalmass)") == 4000, value("spget(Ram,position)"))
+    wizard.run("@space/remove Wall")
+    checks.check("its holder is not there any more", value("spget(Ram,holder)") == "0" and near(vector("spget(Ram,position)"), [float(one) for one in before.split()], 1e-9), value("spget(Ram,position)"))
+
+    # A ship on the ground, next to a station
+    does("spset(Eagle,ground,Moon 45 -30)")
+    does("spset(Alpha,dockrange,20)")
+    does("spset(Eagle,thrust,600000)")
+    does("spset(Eagle,mass,20000)")
+    does("spset(Rover,ground,Moon 40 -30)")
+    does("spset(Rover,thrust,600000)")
+    does("spset(Rover,turnrate,10)")
+    refused("sporder(Rover,dock,Alpha)")
+    wizard.run("&done Eagle")
+    does("sporder(Eagle,dock,Alpha)")
+    wizard.run("@space/resume Sol")
+    checks.check("docked on the ground", game.finished().startswith("dock/done"), value("get(Eagle/done)"))
+    does("sporder(Eagle,undock)")
+    checks.check("still on the ground", value("spget(Eagle,holder)") == value("spget(Moon,id)") and abs(number("spget(Eagle,altitude)")) < 0.01 and abs(number("spget(Eagle,pitch)")) <= 90, value("spget(Eagle,holder)] [spget(Eagle,altitude)"))
+
+    # Two ships on the same orbit, in opposite directions: they meet after half a turn, at twice their speed
+    does("spset(Eagle,orbit,Earth 8000000 0 0)")
+    does("spset(Rover,orbit,Earth 8000000 0 180 0 0 180)")
+    does("spset(Eagle,radius,10)")
+    does("spset(Rover,radius,10)")
+    wizard.run("&SPACE`COLLISION Eagle=&hit me=%0/%1/%2")
+    wizard.run("&hit Eagle")
+    speed, start = number("spget(Eagle,speed)"), number("spsystem(Sol,clock)")
+    gap = math.dist(vector("spget(Eagle,position)"), vector("spget(Rover,position)"))
+    wizard.run("@space/factor Sol=700")
+    wizard.run("@space/resume Sol")
+    limit = time.time() + TIMEOUT
+
+    while not value("get(Eagle/hit)") and number("spsystem(Sol,clock)") < start + 8000 and time.time() < limit:
+        time.sleep(0.05)
+
+    wizard.run("@space/pause Sol")
+    hit = value("get(Eagle/hit)").split("/")
+    checks.check("a shock on an orbit", len(hit) == 3 and hit[0] == value("spget(Rover,id)") and abs(float(hit[1]) - 2 * speed) < 1, (hit, speed, gap))
+
+
+def test_spacesensors(new_server, checks):
+    """What a ship detects, behind a planet, in a nebula and in a belt, and what it can know about it."""
+    game = space_flight(new_server, checks, "spacesensors")
+
+    if not game:
+        return
+
+    wizard, value, number, does, refused, vector = game.wizard, game.value, game.number, game.does, game.refused, game.vector
+
+    def second(system="Empty"):
+        """Let a second pass, and what it starts."""
+        start = number(f"spsystem({system},clock)")
+        game.wizard.run(f"@space/resume {system}")
+        limit = time.time() + TIMEOUT
+
+        while number(f"spsystem({system},clock)") <= start and time.time() < limit:
+            time.sleep(0.05)
+
+        game.wizard.run(f"@space/pause {system}")
+        time.sleep(0.1)
+
+    wizard.run("@space/new Empty=0.001")
+    wizard.run("@space/pause Empty")
+
+    for name in ("Hunter", "Prey"):
+        wizard.run(f"@create {name}")
+        wizard.run(f"@space/ship {name}=Empty")
+        wizard.run(f"&SPACE`CONTACT {name}=&log me=[get(me/log)] %0/%1")
+        wizard.run(f"&SPACE`REGION {name}=&region me=%0/%1")
+        does(f"spset({name},velocity,0 0 0)")
+
+    def told(*wanted):
+        """What the events of the sensors said since the last time: they come from the queue."""
+        limit = time.time() + (TIMEOUT if wanted else 0)
+        found = value("get(Hunter/log)").split()
+
+        while len(found) < len(wanted) and time.time() < limit:
+            time.sleep(0.05)
+            found = value("get(Hunter/log)").split()
+
+        game.wizard.run("&log Hunter")
+        return found == list(wanted)
+
+    does("spset(Hunter,position,0 0 0)")
+    does("spset(Prey,signature,4)")
+    does("spset(Prey,position,2100000 0 0)")
+    second()
+    checks.check("no sensors", value("spcontacts(Hunter)") == "")
+    does("spset(Hunter,sensors,1000000)")
+    second()
+    checks.check("too far", value("spcontacts(Hunter)") == "" and told())
+    does("spset(Prey,position,1900000 0 0)")
+    second()
+    checks.check("twice as far for a signature of 4", value("spcontacts(Hunter)") == "1" and told("1/new"), value("spcontacts(Hunter)"))
+    checks.check("its strength", abs(number("spcontact(Hunter,1,strength)") - 4 / 1.9**2) < 1e-6)
+    does("spset(Prey,position,2200000 0 0)")
+    second()
+    checks.check("it does not blink", value("spcontacts(Hunter)") == "1" and told())
+    does("spset(Prey,position,2300000 0 0)")
+    second()
+    checks.check("lost", value("spcontacts(Hunter)") == "" and told("1/lost"))
+    refused("spcontact(Hunter,1,distance)")
+    does("spset(Prey,position,0 1000000 0)")
+    second()
+    checks.check("back, with the same number", value("spcontacts(Hunter)") == "1" and told("1/back"))
+
+    # What is known
+    does("spset(Prey,velocity,0 -100 0)")
+    does("spset(Prey,transponder,Free Trader)")
+    checks.check("distance and bearing", abs(number("spcontact(Hunter,1,distance)") - 1e6) < 1 and vector("spcontact(Hunter,1,bearing)") == [90, 0], value("spcontact(Hunter,1,bearing)"))
+    does("spset(Hunter,orientation,90 0 0)")
+    checks.check("the bearing is from the front", math.hypot(*vector("spcontact(Hunter,1,bearing)")) < 1e-9 and number("spcontact(Hunter,1,heading)") == 90, value("spcontact(Hunter,1,bearing)"))
+    checks.check("it comes closer", abs(number("spcontact(Hunter,1,closing)") - 100) < 1e-6)
+    checks.check("transponder", value("spcontact(Hunter,1,transponder)") == "Free Trader")
+    refused("spcontact(Hunter,1,sort)")
+    refused("spcontact(Hunter,1,object)")
+    refused("spcontact(Hunter,1,name)")
+    does("spset(Prey,position,0 100000 0)")
+    second()
+    checks.check("stronger", told("1/stronger") and value("spcontact(Hunter,1,sort)") == "ship", value("spcontact(Hunter,1,sort)"))
+    checks.check("a line", value("spline(Hunter,0,0,1e6)").startswith("c1 9999"), value("spline(Hunter,0,0,1e6)"))
+    checks.check("too short", value("spline(Hunter,0,0,1000)") == "" and value("spline(Hunter,3,0,1e6)") == "" and value("spline(Hunter,3,0,1e6,5)").startswith("c1 "))
+
+    # Engines and orders
+    does("spset(Prey,velocity,0 0 0)")
+    does("spset(Prey,position,0 9000000 0)")
+    second()
+    checks.check("lost again", told("1/lost"))
+    does("spset(Prey,glow,100)")
+    does("spset(Prey,thrust,1)")
+    does("sporder(Prey,thrust,1 0 0)")
+    second()
+    checks.check("its engines betray it", told("1/back"))
+    does("spset(Hunter,thrust,10000)")
+    does("spset(Hunter,turnrate,10)")
+    does("sporder(Hunter,intercept,c1)")
+    checks.check("the order only gives the contact", value("spget(Hunter,order)") == "intercept c1", value("spget(Hunter,order)"))
+    refused("sporder(Hunter,intercept,c2)")
+    does("sporder(Prey,stop)")
+    wizard.run("&SPACE`DONE Hunter=&done me=%0/%1")
+    second()
+    second()
+    limit = time.time() + TIMEOUT
+
+    while not value("get(Hunter/done)") and time.time() < limit:
+        time.sleep(0.05)
+
+    checks.check("the autopilot lost its goal", value("get(Hunter/done)") == "intercept/impossible", value("get(Hunter/done)"))
+    wizard.run("&log Hunter")
+
+    # Behind the Earth
+    earth = vector("spget(Earth,position)")
+    wizard.run("@space/move Hunter=Sol")
+    wizard.run("@space/move Prey=Sol")
+    does("spset(Hunter,sensors,1e9)")
+    does(f"spset(Hunter,position,{earth[0] - 1e7} {earth[1]} {earth[2]})")
+    does(f"spset(Prey,position,{earth[0] + 1e7} {earth[1]} {earth[2]})")
+    wizard.run("@space/factor Sol=0.001")
+    second("Sol")
+    checks.check("the Earth hides it", "1" not in value("spcontacts(Hunter)").split(), value("spcontacts(Hunter)"))
+    does("spset(Hunter,orientation,0 0 0)")
+    line = value("spline(Hunter,0,0,1e8)").split()
+    checks.check("a line to the Earth", line[0] == value("spget(Earth,id)") and abs(float(line[1]) - (1e7 - number("spget(Earth,radius)"))) < 10000, line)
+    does(f"spset(Prey,position,{earth[0]} {earth[1] + 1.5e7} {earth[2]})")
+    second("Sol")
+    checks.check("not any more", any(value(f"spcontact(Hunter,{one},transponder)") == "Free Trader" for one in value("spcontacts(Hunter)").split()), value("spcontacts(Hunter)"))
+
+    # A nebula and a belt
+    for name in ("Hunter", "Prey"):
+        wizard.run(f"@space/move {name}=Empty")
+        does(f"spset({name},velocity,0 0 0)")
+
+    wizard.run("@space/nebula Fog=Empty")
+    does("spset(Fog,position,0 50000000 0)")
+    does("spset(Fog,radius,1000000)")
+    does("spset(Fog,hide,0.99)")
+    does("spset(Hunter,sensors,1000000)")
+    does("spset(Hunter,position,0 0 0)")
+    does("spset(Prey,position,500000 0 0)")
+    second()
+    checks.check("in the open", len(value("spcontacts(Hunter)").split()) == 1)
+    does("spset(Fog,position,1200000 0 0)")
+    second()
+    checks.check("hidden by the nebula", value("spcontacts(Hunter)") == "" and value("spget(Prey,region)") == value("spget(Fog,id)"), value("spget(Prey,region)"))
+    limit = time.time() + TIMEOUT
+
+    while value("get(Prey/region)") != value("spget(Fog,id)") + "/0" and time.time() < limit:
+        time.sleep(0.05)
+
+    checks.check("it knows that it is inside", value("get(Prey/region)") == value("spget(Fog,id)") + "/0", value("get(Prey/region)"))
+    does("spset(Fog,dust,0.001)")
+    does("spset(Prey,drag,10)")
+    does("spset(Prey,mass,1000)")
+    does("spset(Prey,velocity,0 1000 0)")
+    wizard.run("@space/factor Empty=10")
+    start = number("spsystem(Empty,clock)")
+    second()
+    second()
+    took, wanted = number("spsystem(Empty,clock)") - start, 0
+    wanted = 1000 / (1 + 0.001 * 10 / 2000 * 1000 * took)
+    checks.check("the dust brakes it", took > 5 and abs(number("spget(Prey,speed)") - wanted) < 1e-3, (value("spget(Prey,speed)"), wanted, took))
+    wizard.run("@space/belt Rocks=Empty")
+    does("spset(Rocks,radius,1e9)")
+    does("spset(Rocks,inner,8e8)")
+    does("spset(Rocks,height,1e7)")
+    rocks = value("spget(Rocks,id)")
+
+    for place, inside in (("9e8 0 0", True), ("0 -8.1e8 4e6", True), ("7e8 0 0", False), ("9e8 0 6e6", False), ("8e8 8e8 0", False)):
+        does("spset(Prey,velocity,0 0 0)")
+        does(f"spset(Prey,position,{place})")
+        second()
+        checks.check(f"belt: {place}", value("spget(Prey,region)") == (rocks if inside else "0"), value("spget(Prey,region)"))
+
+    # After a restart
+    does("spset(Prey,position,100000 0 0)")
+    wizard.run("@space/remove Fog")
+    second()
+    before = value("spcontacts(Hunter)")
+    game.server.stop()
+    game.server.start()
+    game.wizard = wizard = god(game.server)
+    checks.check("the same contacts after a restart", before != "" and value("spcontacts(Hunter)") == before and value(f"spcontact(Hunter,{before},transponder)") == "Free Trader", value("spcontacts(Hunter)"))
+    wizard.run("@space/remove Prey")
+    checks.check("no contact without a body", value("spcontacts(Hunter)") == "")
+
+
+def test_spacecombat(new_server, checks):
+    """The devices of a ship, their energy, its weapons and its shields, and what breaks."""
+    game = space_flight(new_server, checks, "spacecombat")
+
+    if not game:
+        return
+
+    wizard, value, number, does, refused, vector = game.wizard, game.value, game.number, game.does, game.refused, game.vector
+
+    def soon(call, wanted, name=None):
+        """Wait for this answer."""
+        limit, found = time.time() + TIMEOUT, value(call)
+
+        while (not found if wanted is True else wanted not in found) and time.time() < limit:
+            time.sleep(0.05)
+            found = value(call)
+
+        checks.check(name or f"{call}: {wanted}", bool(found) if wanted is True else wanted in found, found)
+        return found
+
+    def seconds(time_wanted=1):
+        """Let this time pass in space."""
+        start = number("spsystem(Empty,clock)")
+        game.wizard.run("@space/resume Empty")
+        limit = time.time() + TIMEOUT
+
+        while number("spsystem(Empty,clock)") < start + time_wanted and time.time() < limit:
+            time.sleep(0.05)
+
+        game.wizard.run("@space/pause Empty")
+
+    wizard.run("@space/new Empty=1")
+    wizard.run("@space/pause Empty")
+
+    for name, place in (("Red", "0 0 0"), ("Blue", "10000 0 0"), ("Green", "0 0 5e9")):
+        wizard.run(f"@create {name}")
+        wizard.run(f"@space/ship {name}=Empty")
+        does(f"spset({name},velocity,0 0 0)")
+        does(f"spset({name},position,{place})")
+        does(f"spset({name},radius,10)")
+        wizard.run(f"&SPACE`HIT {name}=&hit me=%0/%1/%2/%3/%4")
+        wizard.run(f"&SPACE`DAMAGE {name}=&broken me=[get(me/broken)] %0/%1")
+        wizard.run(f"&SPACE`DESTROYED {name}=&destroyed me=yes")
+        wizard.run(f"&SPACE`MISSILE {name}=&missile me=%1/%2")
+
+    # Energy: 1000 watts for two devices that want 1200
+    for call in ("install,", "install,core", "install,core coffee", "install,a/b reactor", "uninstall,core", "core/output,5"):
+        refused(f"spset(Red,{call})")
+
+    for call in ("install,core reactor", "core/output,1000", "install,radar sensors", "radar/demand,600", "radar/share,3", "install,life other", "life/demand,600", "sensors,1e6"):
+        does(f"spset(Red,{call})")
+
+    refused("spset(Red,install,Core battery)")
+    refused("spset(Red,core/colour,5)")
+    refused("spset(Red,core/level,1)")
+    refused("spset(Red,core/health,2)")
+    checks.check("devices", value("spget(Red,devices)") == "core radar life" and value("spget(Red,radar/sort)") == "sensors", value("spget(Red,devices)"))
+    seconds()
+    checks.check("the share decides", number("spget(Red,radar/level)") == 1 and abs(number("spget(Red,life/level)") - 400 / 600) < 1e-9, value("spget(Red,life/level)"))
+    checks.check("energy", number("spget(Red,energymade)") == 1000 and number("spget(Red,energyused)") == 1000)
+    does("spset(Red,radar/share,1)")
+    seconds()
+    checks.check("the same share", all(abs(number(f"spget(Red,{one}/level)") - 500 / 600) < 1e-9 for one in ("radar", "life")), value("spget(Red,radar/level)"))
+    strength = number("spcontact(Red,1,strength)")
+    does("spset(Red,radar/share,0)")
+    seconds()
+    checks.check("switched off", number("spget(Red,radar/level)") == 0 and number("spget(Red,life/level)") == 1 and value("spcontacts(Red)") == "")
+    does("spset(Red,radar/share,1)")
+    does("spset(Red,install,cell battery)")
+    does("spset(Red,cell/capacity,1000)")
+    does("spset(Red,cell/charge,1000)")
+    start = number("spsystem(Empty,clock)")
+    seconds()
+    took = number("spsystem(Empty,clock)") - start
+    checks.check("a battery gives the rest", number("spget(Red,radar/level)") == 1 and abs(number("spget(Red,cell/charge)") - (1000 - 200 * took)) < 1e-3, (value("spget(Red,cell/charge)"), took))
+    checks.check("a sensor with less energy sees less", abs(number("spcontact(Red,1,strength)") * (500 / 600) ** 2 - strength) < 1e-3 * strength, strength)
+    does("spset(Red,radar/share,0)")
+    does("spset(Red,life/demand,0)")
+    seconds(2)
+    checks.check("and is charged again", number("spget(Red,cell/charge)") == 1000, value("spget(Red,cell/charge)"))
+    does("spset(Red,radar/share,1)")
+
+    # What a damaged engine does
+    does("spset(Blue,mass,1000)")
+    does("spset(Blue,thrust,1000)")
+    does("spset(Blue,turnrate,10)")
+    does("spset(Blue,install,drive engine)")
+    does("spset(Blue,drive/health,0.25)")
+    does("sporder(Blue,thrust,1,0,0,2)")
+    seconds(2.5)
+    checks.check("a quarter of the push", abs(number("spget(Blue,speed)") - 0.5) < 1e-9, value("spget(Blue,speed)"))
+    does("spset(Blue,velocity,0 0 0)")
+    does("spset(Blue,position,10000 0 0)")
+    does("spset(Blue,maxwarp,9)")
+    does("spset(Blue,install,coil warp)")
+    does("spset(Blue,coil/health,0)")
+    wizard.run("&SPACE`DONE Blue=&done me=%0/%1")
+    does("sporder(Blue,warp,5)")
+    seconds()
+    soon("get(Blue/done)", "warp/impossible")
+    does("spset(Blue,uninstall,coil)")
+    does("spset(Blue,uninstall,drive)")
+    does("spset(Blue,velocity,0 0 0)")
+    does("spset(Blue,position,10000 0 0)")
+
+    # A beam against a shield, a hull and devices
+    refused("spfire(Red,laser,1)")
+
+    for call in ("uninstall,life", "install,laser beam", "laser/energy,1000", "laser/demand,500", "laser/range,20000", "laser/angle,30", "sensors,1e8"):
+        does(f"spset(Red,{call})")
+
+    for call in ("hull,2000", "install,screen shield", "screen/capacity,300", "install,helm helm", "install,pump other", "pump/side,1"):
+        does(f"spset(Blue,{call})")
+
+    for side in ("front", "back", "left", "right", "top", "bottom"):
+        does(f"spset(Blue,screen/{side},300)")
+
+    does("spset(Blue,sensors,1e8)")
+    refused("spfire(Red,laser,c1)")
+    seconds(3)
+    checks.check("charged", number("spget(Red,laser/charge)") == 1, value("spget(Red,laser/charge)"))
+    refused("spfire(Red,laser,c99)")
+    refused("spfire(Red,radar,c1)")
+    does("spset(Red,orientation,40 0 0)")
+    refused("spfire(Red,laser,c1)")
+    does("spset(Red,orientation,20 0 0)")
+    contact = value("spcontacts(Red)").split()[0]
+    shot = value(f"spfire(Red,laser,{contact})")
+    wanted = 1000 / (1 + (9990 / 20000) ** 2)
+    checks.check("a shot, weaker with the distance", shot == f"hit c{contact} {wanted:.0f}", (shot, wanted))
+    refused(f"spfire(Red,laser,{contact})")
+    hit = soon("get(Blue/hit)", True, "the target knows it").split("/")
+    checks.check("in the back, through the shield", hit[:4] == [f"{wanted:.0f}", "back", "300", f"{wanted - 300:.0f}"], hit)
+    checks.check("who did it", hit[4] in value("spcontacts(Blue)").split(), hit)
+    checks.check("the shield is empty on this side only", number("spget(Blue,screen/back)") == 0 and number("spget(Blue,screen/front)") == 300)
+    checks.check("the hull", abs(number("spget(Blue,damage)") - (wanted - 300)) < 1e-6, value("spget(Blue,damage)"))
+    soon("get(Blue/broken)", "/", "something is broken")
+    checks.check("really", min(number(f"spget(Blue,{one}/health)") for one in ("screen", "helm", "pump")) < 1)
+    does("spset(Blue,screen/health,1)")
+    does("spset(Blue,screen/demand,100)")
+    seconds(4)
+    checks.check("the shield is filled again", number("spget(Blue,screen/back)") == 300, value("spget(Blue,screen/back)"))
+
+    # Something in between gets the shot
+    does("spset(Green,position,5000 0 0)")
+    seconds()
+    shot = value(f"spfire(Red,laser,{contact})")
+    checks.check("another ship is in the way", shot.startswith("hit c") and not shot.startswith(f"hit c{contact} "), shot)
+    soon("get(Green/hit)", "back")
+    checks.check("without a hull, nothing breaks", value("get(Green/destroyed)") == "")
+    does("spset(Green,position,0 0 5e9)")
+
+    # At the same place, a line has no direction
+    does("spset(Green,position,0 0 0)")
+    seconds()
+    does("spset(Red,laser/charge,1)")
+    does("spset(Green,velocity,0 0 0)")
+    does("spset(Red,velocity,0 0 0)")
+    does("spset(Red,position,0 0 0)")
+    does("spset(Green,position,0 0 0)")
+    does("spset(Red,laser/angle,180)")
+    checks.check("a shot at the same place", value(f"spfire(Red,laser,[first(spcontacts(Red))])").endswith(" 1000"), value("spget(Green,damage)"))
+    does("spset(Green,position,0 0 5e9)")
+    does("spset(Red,position,0 0 0)")
+
+    # A missile
+    for call in ("install,tube launcher", "tube/energy,1500", "tube/range,1e6", "tube/ammo,2", "tube/push,500"):
+        does(f"spset(Red,{call})")
+
+    does("spset(Red,tube/charge,1)")
+    does("spset(Red,mass,1000)")
+    wizard.run("&hit Blue")
+    bodies = len(value("splist(Empty)").split())
+    shot = value(f"spfire(Red,tube,{contact})")
+    checks.check("launched", shot.startswith("launched ") and number("spget(Red,tube/ammo)") == 1 and len(value("splist(Empty)").split()) == bodies + 1, shot)
+    seconds()
+    checks.check("the target sees it", len(value("spcontacts(Blue)").split()) >= 2, value("spcontacts(Blue)"))
+    wizard.run("@space/resume Empty")
+    soon("get(Red/missile)", "hit/1200", "the missile hits, and its owner knows it")
+    hit = soon("get(Blue/hit)", "1500").split("/")
+    checks.check("from the same side", hit[1] == "back", hit)
+    wizard.run("@space/pause Empty")
+    checks.check("no missile any more", len(value("splist(Empty)").split()) == bodies)
+
+    # Messages
+    wizard.run("&SPACE`HAIL Blue=&hail me=%0/%1")
+    answers = value(f"iter(1 2 3 4,sphail(Red,{contact},Hello[lit([x])] %i0),,/)")
+    checks.check("three messages in a second", answers.count("1/") == 3 and answers.endswith("TOO MANY MESSAGES"), answers)
+    soon("get(Blue/hail)", "/Hello")
+    refused("sphail(Red,99,Hello)")
+
+    # It is shot before it arrives
+    does("spset(Blue,install,gun beam)")
+    does("spset(Blue,gun/energy,10)")
+    does("spset(Blue,gun/range,1e6)")
+    does("spset(Red,tube/push,1)")
+    wizard.run("&missile Red")
+    value(f"spfire(Red,tube,{contact})")
+    refused(f"spfire(Red,tube,{contact})")
+    seconds(2)
+    missile = [one for one in value("spcontacts(Blue)").split() if value(f"spcontact(Blue,{one},sort)") == "missile"]
+    checks.check("its sort", len(missile) == 1, missile)
+    shot = "miss"
+
+    while shot == "miss" and missile:
+        does("spset(Blue,gun/charge,1)")
+        shot = value(f"spfire(Blue,gun,{missile[0]})")
+
+    checks.check("a hit", missile and shot.startswith(f"hit c{missile[0]} "), shot)
+    soon("get(Red/missile)", "shot")
+    checks.check("the missile is destroyed", len(value("splist(Empty)").split()) == bodies)
+
+    # Everything is kept, then the end
+    what = ["hull", "damage", "devices"] + [f"{one}/{two}" for one in ("screen", "gun", "pump") for two in ("health", "side", "capacity", "front", "back", "energy", "range", "angle", "charge", "sort")]
+    before = [value(f"spget(Blue,{one})") for one in what]
+    game.server.stop()
+    game.server.start()
+    game.wizard = wizard = god(game.server)
+    after = [value(f"spget(Blue,{one})") for one in what]
+    checks.check("the same after a restart", before == after, [one for one in zip(what, before, after) if one[1] != one[2]])
+    does("spset(Blue,screen/health,1)")
+    checks.check("the softcode hurts too", value("spdamage(Blue,1e6,0,80)").startswith("top 300 "), value("get(Blue/hit)"))
+    soon("get(Blue/destroyed)", "yes")
+    refused("spfire(Blue,gun,c1)")
+    does("sporder(Blue,thrust,1,0,0)")
+    speed = value("spget(Blue,velocity)")
+    seconds(2)
+    checks.check("a wreck does not move by itself", value("spget(Blue,velocity)") == speed and value("spcontacts(Blue)") == "", value("spget(Blue,velocity)"))
+
+    # Rights: the crew shares the energy, and does not repair by a number
+    wizard.run("@pcreate Joe=Same12-pass")
+    wizard.run("@chown Red=*Joe")
+    joe = Client(game.server, ("Joe", "Same12-pass"))
+    red = value("num(Red)")
+
+    for call, wanted in ((f"spset({red},laser/share,2)", "<<>>"), (f"spset({red},laser/health,1)", "PERMISSION DENIED"), (f"spset({red},laser/charge,1)", "PERMISSION DENIED"), (f"spset({red},install,x beam)", "PERMISSION DENIED"), (f"spset({red},damage,0)", "PERMISSION DENIED"), (f"spdamage({red},5)", "PERMISSION DENIED"), (f"spget({red},laser/share)", "<<2>>"), (f"spfire({value('spget(Blue,id)')},gun,c1)", "NO SUCH BODY")):
+        found = joe.run(f"think <<[{call}]>>")
+        checks.check(f"a player: {call.replace(red, 'Red')}", wanted in found, found)
+
+    game.wizard.run("@space/move Blue=Sol")
+    before = joe.run("think <<[spget(Skylab,sort)][spget(Eagle,sort)]>>")
+    wizard.run("think [spset(Skylab,public,1)]")
+    after = joe.run("think <<[spget(Skylab,sort)]/[spset(Skylab,mass,1)]/[spget(Eagle,sort)]>>")
+    found = joe.run("think <<[words(spget(Skylab,position))]/[spget(Skylab,dockrange)]/[spget(Skylab,name)]>>")
+    checks.check("where it is", "<<3/" in found and "/Skylab>>" in found, found)
+
+    for what in ("hull", "damage", "order", "fuel", "devices", "energymade", "sensors", "x/share"):
+        found = joe.run(f"think <<[spget(Skylab,{what})]>>")
+        checks.check(f"but not its {what}", "<<#-1 PERMISSION DENIED>>" in found, found)
+
+    checks.check("a public station", "station" not in before and "ship" not in before and "<<station/#-1 NO SUCH BODY/#-1 NO SUCH BODY>>" in after, (before, after))
+    joe.close()
+
+
+def test_spacedemo(new_server, checks):
+    """The demonstration of the space module: two ships with their consoles, a flight, and a fight."""
+    game = space_flight(new_server, checks, "spacedemo")
+    directory = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "modules", "space", "demo")
+
+    if not game or not os.path.exists(directory):
+        checks.check("skipped: no module space, or no sources", True)
+        return
+
+    wizard = game.wizard
+
+    # The world of the other tests has the same names
+    for name in ("Eagle", "Alpha", "Skylab", "Rover", "Moon", "Earth", "Sun"):
+        wizard.run(f"@space/remove {name}")
+
+    wizard.run("@space/delete Sol")
+    sys.path.insert(0, directory)
+    import load
+
+    numbers, errors = load.load(wizard.run)
+    checks.check("everything is created", not errors, errors)
+    wizard.run("@pcreate Kirk=Same12-pass")
+    pilot, captain = wizard, Client(game.server, ("Kirk", "Same12-pass"))
+
+    def says(player, command, *wanted):
+        """Type a command, and wait for these texts: the answers come from the queue."""
+        found, limit = player.run(command), time.time() + 3 * TIMEOUT
+
+        while not all(one in found for one in wanted) and time.time() < limit:
+            time.sleep(0.1)
+            found += player.run("think")
+
+        checks.check(command[:60], all(one in found for one in wanted), found[-600:])
+        return found
+
+    for player, place in ((pilot, "pad"), (captain, "gateway")):
+        wizard.run(f"@tel {'me' if player == pilot else '*Kirk'}={numbers[place]}")
+
+    says(pilot, "board", "Cockpit")
+    says(captain, "board", "Bridge")
+    says(pilot, "+goto Moon", "You are not at a console")
+    says(pilot, "+use left", "You sit down at the Left Console")
+    says(pilot, "+ship", "+goto", "+fire", "+repair")
+    says(pilot, "+nav", "Moon, on the ground", "20000 of 20000 kg")
+    says(pilot, "+map", "Gateway", "Sol Gate", "Belt")
+    says(pilot, "+status", "Hull", "100%")
+    says(pilot, "+power", "reactor", "laser")
+    says(pilot, "+eta dock Gateway", "minutes in space", "done")
+    says(pilot, "out", "Landing Pad")
+    says(pilot, "+nav", "Huh?")
+    says(pilot, "board", "Cockpit")
+    says(pilot, "+use right", "Right Console")
+    says(pilot, "+dock Gateway", "Docking to Gateway", "The ship leaves the ground", "we are docked")
+    says(pilot, "out", "Gateway Station", "Endeavour")
+    wizard.run(f"@tel me={numbers['cockpit']}")
+    says(pilot, "+use left", "You sit down")
+    says(pilot, "+undock", "The clamps open")
+    says(pilot, "+scan", "Endeavour", "Gateway Station")
+    says(pilot, "+hail all=Good day", "You say to all: Good day")
+    says(pilot, "+orbit Moon", "Going to an orbit around Moon")
+    says(pilot, "+stop", "Engines stopped")
+
+    # A crew: each console has its role
+    says(captain, "+use helm", "Helm Console")
+    says(captain, "+fire laser1=c1", "it needs the role tactical")
+    says(captain, "+use tactical", "Tactical Console")
+    says(captain, "+weapons", "torpedoes", "20 left")
+    says(captain, "+course 90", "it needs the role helm")
+    eagle, endeavour = numbers["eagle"], numbers["endeavour"]
+    wizard.run("@space/factor Sol=10")
+    wizard.run(f"think [spset({eagle},orbit,Moon 3050000)][spset({endeavour},torpedoes/energy,3e7)][spset({eagle},laser/share,2)]")
+    wizard.run(f"think iter(front back left right top bottom,spset({eagle},shield/%i0,1e7))")
+    contact = ""
+    limit = time.time() + TIMEOUT
+
+    while not contact and time.time() < limit:
+        time.sleep(0.2)
+        contact = game.value(f"trim(squish(iter(spcontacts({endeavour}),ifelse(strmatch(spcontact({endeavour},%i0,transponder),Eagle*),%i0,))))")
+
+    says(captain, f"+fire torpedoes=c{contact}", "The missile is on its way", "The missile hits")
+    says(pilot, "think", "The ship shakes", "The shield took 33% of it")
+    wizard.run(f"think spset({eagle},engines/health,0.5)")
+    says(pilot, "+repair engines", "begins to work", "repaired up to 75%")
+    says(pilot, "+repair engines", "repaired up to 100%")
+    says(pilot, "+repair engines", "Nothing is broken there")
+    captain.close()
 
 
 def test_bbs(new_server, checks):
@@ -17550,6 +19048,15 @@ TESTS = {
     "hiddencreate": test_hidden_create,
     "nuke": test_nuke,
     "bbs": test_bbs,
+    "space": test_space,
+    "spaceorbits": test_spaceorbits,
+    "spacepilot": test_spacepilot,
+    "spacelanding": test_spacelanding,
+    "spaceorders": test_spaceorders,
+    "spacecontacts": test_spacecontacts,
+    "spacesensors": test_spacesensors,
+    "spacecombat": test_spacecombat,
+    "spacedemo": test_spacedemo,
     "ssh": test_ssh,
     "sshkeys": test_ssh_keys,
     "sshlines": test_ssh_whole_lines,

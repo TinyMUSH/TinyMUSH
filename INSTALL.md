@@ -205,6 +205,7 @@ add_subdirectory(src/modules/comsys)
 add_subdirectory(src/modules/agent)
 add_subdirectory(src/modules/sql)
 add_subdirectory(src/modules/bbs)
+add_subdirectory(src/modules/space)
 #add_subdirectory(src/modules/skeleton)
 ```
 
@@ -222,7 +223,7 @@ module mail
 module comsys
 ```
 
-The [agent module](src/modules/agent/README.md) is compiled but not loaded by default. It lets local programs use the game without Telnet. So are the module for [SQL](#sql) and the [bulletin board](src/modules/bbs/README.md).
+The [agent module](src/modules/agent/README.md) is compiled but not loaded by default. It lets local programs use the game without Telnet. So are the modules for [SQL](#sql), the [bulletin board](src/modules/bbs/README.md) and the [space engine](src/modules/space/README.md).
 
 See [docs/Code/MODULES.md](docs/Code/MODULES.md) for module development.
 
@@ -549,6 +550,7 @@ TinyMUSH/
 │   │   ├── agent/         AI agents and local programs
 │   │   ├── sql/           SQL databases for the softcode
 │   │   ├── bbs/           Bulletin board
+│   │   ├── space/         Space engine
 │   │   └── skeleton/      Template for new modules
 │   ├── configs/           Configuration templates
 │   ├── scripts/           Converters for old databases

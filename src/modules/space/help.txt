@@ -1,0 +1,651 @@
+& space engine
+  Topic: Space engine
+ 
+  The module space moves ships: it knows where they are, how fast they go,
+  where they point and what their engines do. It does not show anything to
+  the players: the consoles, the crew, the energy, the weapons and the texts
+  are the work of the softcode of the game.
+ 
+  A ship is an object of the game that a builder put in a star system with
+  @space. It has inertia: without its engines, it keeps its speed forever.
+ 
+  The units are metres, seconds, kilograms, newtons and degrees. In each
+  system, x and y are the plane of the planets, and z is the north.
+ 
+  Time can be faster in space: with a factor of 60, a minute of the game is
+  an hour for the ships of this system. See spsystem().
+ 
+  Near a star, a planet or a moon, a ship falls toward it, turns around it,
+  or needs its engines: see 'help space gravity'.
+ 
+  See also: @space, spget(), spset(), sporder(), splist(), spsystem(),
+  spplan(), spwarp(), space orders, space autopilot, space docking, space
+  sensors, space directions, space assisted, space gravity, space orbits, space
+  events, space devices, space combat, spcontacts(), spline(), spfire().
+ 
+& space directions
+  Topic: Directions in space
+ 
+  An orientation has three angles, in degrees:
+ 
+    heading   0 is toward x, 90 toward y, 180 toward -x, 270 toward -y.
+    pitch     From -90, the south, to 90, the north.
+    roll      The left side goes up when it is positive.
+ 
+  In the directions of the ship, the first number is toward the front, the
+  second toward the left, and the third toward the top. A negative number is
+  the other side. The drift of spget() and the thrust of sporder() use them.
+ 
+  Example: a ship that moves toward y, but looks toward x.
+ 
+  > think spget(Eagle,velocity) / spget(Eagle,orientation)
+  0 100 0 / 0 0 0
+  > think spget(Eagle,drift)
+  0 100 0
+  > think spset(Eagle,orientation,90 0 0)[spget(Eagle,drift)]
+  100 0 0
+ 
+  See also: spget(), sporder().
+ 
+& space gravity
+  Topic: Gravity, air and ground
+ 
+  Only one body attracts a ship at a time: its primary. Each planet has a
+  sphere around it. Inside, the planet is the primary. Outside, it is what
+  the planet turns around: its star. The event SPACE`SPHERE tells when a ship
+  goes from one to another.
+ 
+  The speed, the drift and the orders of a ship count from its primary: near
+  the Moon, a speed of 0 is to stay above the Moon, and it needs engines.
+ 
+  Air    A planet can have some. It turns with the planet, and brakes a ship
+         that has a 'drag'. spget(<ship>, air) is its density: 1.2 on the
+         ground of the Earth. Heat and noise are the work of the softcode.
+  Ground A ship that touches it stays there, upright, and turns with the
+         planet: SPACE`LAND, or SPACE`COLLISION above its 'landspeed'. To
+         leave, it needs an order with more thrust than its weight, upward.
+ 
+  Example: up from the Moon, then an horizontal push toward the east.
+  > think sporder(Eagle,thrust,0,0,1)
+  > think sporder(Eagle,horizon,90)[sporder(Eagle,thrust,1,0,0.3)]
+ 
+  See also: space orbits, space orders, space events.
+ 
+& space orbits
+  Topic: Orbits
+ 
+  A ship that goes fast enough around a planet never falls: no engine is
+  needed. With spget(), 'lowest' and 'highest' are the altitudes of its orbit,
+  and 'period' the time of a turn. If 'lowest' is negative, it will hit the
+  ground. If 'highest' is -1, it goes away forever.
+ 
+  - To go up, push toward the front of your motion: the other side of the
+    orbit rises. Once there, push again, or you come back.
+  - To go down, push against your motion.
+  - A lower orbit is faster: to catch a ship before you, go down.
+ 
+  Some speeds for a low orbit, and what is needed to go away: Earth 7800 and
+  11000 m/s, Moon 1680 and 2380 m/s. At a distance r in metres from a mass m
+  in kg, the speed of a circular orbit is sqrt(6.6743e-11 * m / r).
+ 
+  See also: space gravity, spget(), spset().
+ 
+& space assisted
+  Topic: Assisted mode of a ship
+ 
+  Without it, a ship only does what it is told: after a turn, it still goes
+  where it went before, with its front elsewhere. This is real, and hard to
+  fly.
+ 
+  With spset(<ship>, assisted, 1), the order 'speed' also removes what goes
+  to the sides, and stays active: the ship goes where it points, even when
+  it turns, and does not fall if its engines are strong enough. With a speed
+  of 0, it stays where it is above a planet. It uses its side engines, their
+  fuel, and the time that they need: a ship without side engines still drifts.
+ 
+  See also: sporder(), spset().
+ 
+& space orders
+  Topic: Orders of a ship
+ 
+  The engines of a ship have one order at a time. A new one replaces it. The
+  direction is apart: a ship can turn and use its engines together.
+ 
+    thrust, <front>, <left>, <up>[, <time>]
+        Push with this part of the engines, from -1 to 1 in each direction,
+        during this time in seconds, or until another order.
+    speed, <m/s>
+        Reach this speed toward the front. See 'help space assisted'.
+    warp, <factor>
+        Go faster than light, straight ahead. Only for a ship with a maxwarp.
+        A factor of 0 stops it. The ship then has the speed that it had
+        before. It stops by itself before a planet.
+    turn, <heading>[, <pitch>, <roll>]
+        Turn to this direction of the system.
+    horizon, <compass>[, <pitch>, <roll>]
+        The same near a planet: 0 is its north, 90 its east, and the pitch is
+        above the horizon.
+    rotate, <heading>[, <pitch>, <roll>]
+        Turn by these angles, from the present direction of the ship.
+    stop
+        Stop the engines and the turn. The ship keeps its speed.
+ 
+    face, <body>
+        Turn the front of the ship toward this body.
+ 
+  A turn takes the shortest way, at the turnrate of the ship.
+ 
+  Example:
+  > think sporder(Eagle,turn,90)[sporder(Eagle,thrust,1,0,0,30)]
+ 
+  See also: sporder(), space autopilot, space events, space directions.
+ 
+& space autopilot
+  Topic: Orders that fly the ship alone
+ 
+  With these orders, the ship turns, accelerates, brakes and goes around the
+  planets by itself. It needs a main engine, a turnrate and fuel.
+ 
+    goto, <body>[, <distance>]
+        Go near this body, and stop there: the ship then has its speed.
+    goto, <x>, <y>, <z>
+        Go to this point of the system. It moves with the planet that attracts
+        the ship when the order is given.
+    dock, <station or ship>
+        The same, then dock to it. See 'help space docking'.
+    jump, <gate>
+        Go to this gate, then through it. See 'help space docking'.
+    match, <body>
+        Take the speed of this body, without going to it.
+    intercept, <body>[, <distance>]
+        Reach this body as fast as possible, without braking.
+    orbit[, <body>][, <altitude>]
+        Enter a round orbit around this planet, or the one that is near.
+    land[, <body>][, <latitude>, <longitude>]
+        Land on this planet, at this place or under the ship.
+ 
+  Distances are in metres, from the surface of the body. Without one, the ship
+  stops at 100 metres of a small body, and out of the air of a planet.
+ 
+  Any other order of sporder(), or 'stop', takes the ship back. The autopilot
+  flies straight and fast: it uses more fuel than a real rocket. It avoids the
+  planets, but not the other ships.
+ 
+  Example:
+  > think spplan(Eagle,land,Moon,45,-30)
+  5400 312.5 done
+  > think sporder(Eagle,land,Moon,45,-30)
+ 
+  See also: sporder(), spplan(), space orders, space events.
+ 
+& space docking
+  Topic: Stations, gates and shocks
+ 
+  A ship can dock to a station, or to another ship, that has a dockrange: the
+  distance in metres where it takes the ship. The enter lock of its object
+  tells who can. With 'sporder(<ship>,dock,<station>)', the autopilot goes
+  there and docks. On the ground, a ship docks to a station that is next to it.
+ 
+  A docked ship has no engines: it moves, turns, changes of system with its
+  holder, that has to push its mass too.
+ 
+    sporder(<ship>,undock)              Leave, slowly.
+    sporder(<holder>,undock,<number>)   Send away the ship with this number.
+ 
+  A gate leads to the one of its exit: 'spset(<gate>,exit,<number>)'. The use
+  lock of its object tells who can pass. The ship leaves the other gate as it
+  came into this one, with the same speed seen from the gate.
+ 
+  Two ships that touch bounce, and get SPACE`COLLISION. The module does no
+  damage: the softcode decides. A ship with a warntime gets SPACE`ALERT when it
+  will touch something in less than this many seconds. A ship that is docked,
+  on the ground, or that uses warp does not touch anything.
+ 
+  See also: sporder(), spset(), space autopilot, space events, @lock.
+ 
+& space sensors
+  Topic: What a ship detects
+ 
+  A ship with sensors has contacts: the ships and the stations that it detects.
+  A contact has a number that is only valid for this ship. It does not tell who
+  it is: nobody learns the #dbref of a stranger.
+ 
+  The range of the sensors is the distance where they detect a signature of 1.
+  A signature of 4 is seen twice as far, 100 ten times. The engines that work
+  add the glow of the ship. The strength is 1 when a contact appears, 100 at a
+  tenth of this distance. A planet, a moon or a star hides what is behind it.
+ 
+  A nebula and a belt hide a part of the signature of what is inside, and blind
+  the sensors that are inside. Their dust brakes the ships: a ship that crosses
+  them fast loses its speed. SPACE`REGION tells when a ship enters one.
+ 
+  The planets, the stars and the gates are on every map: they are not contacts.
+ 
+  The orders of a ship take a contact with its number after a 'c':
+  > think sporder(Eagle,intercept,c3)
+ 
+  See also: spcontacts(), spcontact(), spline(), space events.
+ 
+& space devices
+  Topic: The devices of a ship
+ 
+  A ship can have devices: what makes its energy, uses it, and can break. A
+  ship without any works too: its engines are always at their best.
+ 
+    reactor        Makes its output, in watts.
+    battery        Keeps energy, up to its capacity in joules.
+    engine, helm, warp, sensors
+                   Limit the thrust, the turnrate, the maxwarp and the range of
+                   the sensors.
+    shield, beam, launcher
+                   See 'help space combat'.
+    other          Does nothing: life support, doors... for the softcode.
+ 
+  Each device has a health from 0 to 1, and a demand in watts. When there is
+  not enough energy, each one gets a part that follows its share. A share of 0
+  switches it off. Its level is what it gives now: health, times the part of
+  its demand that it got. Engines, weapons and shields only want energy when
+  they need it. Without reactor nor battery, energy is not counted.
+ 
+  Example:
+  > think spset(Eagle,install,core reactor)[spset(Eagle,core/output,1e6)]
+  > think iter(spget(Eagle,devices),## [spget(Eagle,##/level)],,%r)
+  > think spset(Eagle,laser/share,5)
+ 
+  See also: spget(), spset(), space devices2, space combat.
+ 
+& space devices2
+  Topic: What a device has
+ 
+  Who controls the ship changes the share. The rest needs space_builder. All of
+  it is read with spget(<ship>,<device>/<what>).
+ 
+    share          Its priority, from 0 to 100.
+    health         From 0, destroyed, to 1.
+    level          What it gives now. Only to read.
+    demand         Energy that it wants, in watts.
+    output         For a reactor, in watts.
+    capacity       For a battery, or for each side of a shield, in joules.
+    charge         For a battery, in joules. For a weapon, from 0 to 1.
+    side           Where it is: a shot there breaks it more often. 0 to 5 for
+                   front, back, left, right, top, bottom, and -1 for none.
+    front, back, left, right, top, bottom
+                   What this side of a shield still stops, in joules.
+    energy, range  Of a weapon, in joules and in metres.
+    heading, pitch, angle
+                   Middle of what a weapon aims at, from the front of the ship,
+                   and how far from it, in degrees.
+    ammo, push     For a launcher: missiles left, and their acceleration.
+    sort           Only to read.
+ 
+  See also: space devices, space combat.
+ 
+& space combat
+  Topic: Weapons, shields and damage
+ 
+  A weapon takes its demand until it has the energy of a shot. A beam hits at
+  once: in full near the ship, half of it at the end of its range. A launcher
+  sends a missile, that flies to its goal and can be detected and shot.
+ 
+  A ship only shoots at its contacts, inside the angle and the range of the
+  weapon. A weak contact is often missed. What is in between gets the shot.
+ 
+  The shield of the side that is hit takes the energy first. The rest is
+  damage. When the ship has a hull, in joules, it also breaks devices, and the
+  ship is a wreck when its damage reaches the hull: nothing works any more.
+  What happens to the crew, the repairs and the texts are for the softcode.
+ 
+  See also: spfire(), spdamage(), space devices, space sensors, space events.
+ 
+& space events
+  Topic: Events in space
+ 
+  When something happens to a ship, the module runs an attribute of its
+  object, with the rights of this object:
+ 
+    SPACE`DONE     The end of an order. %0 is the order: thrust, speed,
+                   warp, turn, or one of the autopilot. %1 is
+                   'done', 'fuel' (the tank is empty), 'limit' (it cannot go
+                   faster), 'impossible' (no engine can do it),
+                   'planet' (too close for warp), 'ground', 'edge' (the end
+                   of space) or 'refused' (by the lock of a station or gate).
+    SPACE`FUEL     The tank is empty. %0 is 0.
+    SPACE`SPHERE   The body %0 attracts it now, and no more the body %1.
+    SPACE`AIR      It enters the air of the planet %1 (%0 is 1) or leaves it
+                   (%0 is 0).
+    SPACE`LAND     It is on the ground of the planet %0. Its speed was %1.
+    SPACE`COLLISION
+                   The same, but faster than its landspeed, or a shock with
+                   the ship or the station %0. %2 is the energy, in joules.
+    SPACE`ALERT    A shock with %0 is coming, in %1 seconds, at the speed %2.
+    SPACE`DOCK     It docked to %0. SPACE`UNDOCK: it left it.
+    SPACE`GUEST    For a station: the ship %0 docked (%1 is 1) or left (0).
+    SPACE`CONTACT  About the contact %0. %1 is 'new', 'stronger' (ten times),
+                   'lost' or 'back'. %2 is its strength.
+    SPACE`REGION   It is in the nebula or the belt %0 (or 0), and not in %1.
+    SPACE`HIT      A shot of %0 joules on the side %1. Its shield took %2, and
+                   the hull %3. %4 is the contact that did it, or 0.
+    SPACE`DAMAGE   The health of the device %0 is now %1.
+    SPACE`DESTROYED
+                   Nothing is left of its hull.
+    SPACE`MISSILE  Its missile %0: 'hit', 'miss' or 'shot'. The hull of the
+                   goal took %2 joules.
+    SPACE`HAIL     The contact %0 says %1. A 0 is somebody that the ship does
+                   not detect.
+    SPACE`JUMP     It went out of the gate %0, after it entered the gate %1.
+    SPACE`LEAVE    It left the ground of the planet %0.
+    SPACE`SYSTEM   The ship went from the system %1 to the system %0.
+ 
+  Example:
+  > &SPACE`DONE Eagle=@emit The computer says: order %0, %1.
+ 
+  See also: space orders, space docking, spsystem().
+ 
+& SPDAMAGE()
+  Function:  spdamage(<ship>, <energy>[, <heading>, <pitch>])
+ 
+  This function hurts a ship as a shot does: a shock, a mine, a fire... The
+  direction where it comes from is seen from the front of the ship. It gives
+  the side, what the shield took, and what the hull took. It needs the power
+  space_builder.
+ 
+  Example: a shock breaks something. %2 is its energy.
+  > &SPACE`COLLISION Eagle=think spdamage(me,%2)
+ 
+  See also: spfire(), space combat, space events.
+ 
+& SPFIRE()
+  Function:  spfire(<ship>, <weapon>, <contact>)
+ 
+  This function shoots at a contact, with a weapon that is charged. It gives:
+ 
+    hit c<number> <energy>   What was hit, and with how many joules.
+    miss
+    blocked <number>         A planet is in between.
+    launched <number>        A missile. SPACE`MISSILE tells its end.
+ 
+  or an error, when the weapon cannot shoot there or now.
+ 
+  Example:
+  > think spfire(Eagle,laser,c3)
+  hit c3 85210
+ 
+  See also: space combat, spcontacts(), space devices.
+ 
+& SPGET()
+  Function:  spget(<body>, <what>)
+ 
+  This function gives something about a body in space. <body> is its object,
+  its number in space, or the name of a star, a planet or a moon. Everybody
+  can see these. For a ship or a station, you must control its object, or have
+  the power space_builder. <what> can be:
+ 
+    position       x, y and z, in metres. Also x, y or z alone.
+    velocity       Its speed in the three directions of the system, in m/s.
+    relposition, relvelocity
+                   The same, but from its primary.
+    drift          Its speed from the primary, in the directions of the ship.
+    speed          The same, whatever the direction.
+    orientation    Heading, pitch and roll. Also heading, pitch or roll alone.
+    order          What its engines do, and the numbers of this order. 'hold'
+                   is a speed that the assisted mode keeps.
+    timeleft       Seconds left for the order thrust. -1: no end.
+    turning        1 if it turns.
+    warp           Its present warp factor, or 0.
+    fuel           What is in the tank, in kg.
+    totalmass      Its mass with the fuel.
+    power          Part of the engines that works, from 0 to 1.
+    assisted       1 in assisted mode.
+    id, name, object, sort, system
+ 
+  And what only a builder changes: mass, radius, thrust, turnrate, fuelmax,
+  consumption, maxspeed, maxwarp, drag, landspeed, dockrange, exit, public,
+  warntime, sensors, signature, glow, hull, damage, hide, dust, inner, height,
+  transponder, rotation, airdensity and airheight. See 'help spset()'.
+ 
+  Continued in 'help spget2'.
+ 
+  Example:
+  > think The Eagle goes at [round(spget(Eagle,speed),1)] m/s.
+ 
+  See also: spset(), space directions, space engine.
+ 
+& SPGET2
+ 
+  Near a planet, spget() also gives:
+ 
+    primary        The number of the body that attracts it, or 0.
+    altitude       Above its ground, in metres.
+    climb          How fast it goes up, in m/s.
+    latitude, longitude
+    horizon        Its direction from the horizon: compass, pitch and roll.
+    gravity        In m/s^2: 9.8 on the ground of the Earth.
+    air            Density of the air, in kg/m^3.
+    airspeed       Its speed in the air, or from the ground.
+    lowest, highest, period, eccentricity, inclination
+                   Its orbit: see 'help space orbits'.
+    holder         The number of what it stands on or is docked to, or 0.
+    devices        The names of its devices. See 'help space devices'.
+    energymade, energyused
+                   In watts.
+    region         The number of the nebula or the belt where it is, or 0.
+    sphere         For a planet: up to where it attracts the ships.
+ 
+  Example:
+  > think [spget(Eagle,altitude)] m above [spget(spget(Eagle,primary),name)]
+ 
+  See also: spget(), space gravity.
+ 
+& SPSET()
+  Function:  spset(<body>, <what>, <value>)
+ 
+  This function changes something about a body in space. It gives nothing, or
+  an error. Who controls the object of a ship can change:
+ 
+    assisted       1 or 0. See 'help space assisted'.
+    power          Part of the engines that works, from 0 to 1: energy,
+                   damage...
+    fuel           Only to have less of it.
+    transponder    The text that it tells to those who detect it.
+ 
+  The power space_builder is needed for the rest:
+ 
+    position, velocity, orientation    Three numbers each.
+    mass           In kg, without the fuel.
+    radius         In metres.
+    thrust         Six numbers, in newtons: the push toward the front, the
+                   back, the left, the right, the top and the bottom. Or one
+                   number for the six.
+    turnrate       In degrees per second.
+    fuelmax        Size of the tank, in kg.
+    consumption    Fuel for a push of one newton during one second, in kg.
+                   0: it never needs any. A real rocket is around 0.0003.
+    maxspeed       In m/s, without warp. 0: the limit of the game.
+    maxwarp        Highest warp factor. 0: never faster than light.
+    drag           Its area in m^2 times its drag coefficient, near 1.
+    landspeed      Highest speed to land or to dock, in m/s.
+    dockrange      Distance where a ship can dock to it, or use it if it is a
+                   gate, in metres. 0: never.
+    exit           For a gate: the number of the gate where it leads.
+    public         1: everybody knows where it is, as a planet, but not its
+                   devices, its energy, its hull... For a station.
+    warntime       Seconds before a shock when it is told. 0: never.
+    install        <name> <sort>: a new device. See 'help space devices'.
+    uninstall      <name>
+    hull           Energy that destroys it, in joules. 0: nothing can.
+    damage         What it already took.
+    sensors        Where they detect a signature of 1, in metres. 0: none.
+    signature      How well the others detect it. Usually 1.
+    glow           Added to its signature when its engines work.
+    object         The object of the game that this body is.
+ 
+  Continued in 'help spset2'.
+ 
+  See also: spget(), sporder(), @space.
+ 
+& SPSET2
+ 
+  With the power space_builder, spset() also puts a body somewhere:
+ 
+    relvelocity    Its speed from its primary.
+    orbit          <body> <distance> [<eccentricity> <inclination> <node>
+                   <argument> <anomaly>]
+                   Around this body, at this distance from its center: half
+                   of the great axis. The last three numbers are the angles of
+                   the orbit, in degrees. A planet then stays on it forever.
+    ground         <planet> <latitude> <longitude>
+ 
+  And for a star, a planet or a moon, that also has a mass and a radius:
+ 
+    rotation       Seconds for a turn. 0: none. Negative: toward the west.
+    airdensity     On the ground, in kg/m^3.
+    airheight      Where it is divided by 2.718, in metres. There is no air
+                   above 12 times this height.
+ 
+  For a nebula, a ball with a radius, and a belt, a ring around z:
+ 
+    hide           Part of the signatures that it hides, from 0 to 1.
+    dust           It brakes the ships that have a drag, in kg/m^3.
+    inner, height  For a belt: radius of its hole, and how thick it is.
+ 
+  Example: the Moon, and an Eagle 100 km above it.
+  > think spset(Moon,orbit,Earth 384400000 0.0549 5.1)
+  > think spset(Eagle,orbit,Moon 1837400)
+ 
+  See also: spset(), space orbits, @space.
+ 
+& SPORDER()
+  Function:  sporder(<ship>, <order>[, <number>][, <number>]...)
+ 
+  This function gives an order to a ship that you control. It gives nothing,
+  or an error. The numbers can also be in one argument, with spaces.
+ 
+  'help space orders' and 'help space autopilot' have the list. At the end of
+  the order, the attribute SPACE`DONE of the ship runs: see 'help space
+  events'.
+ 
+  Example:
+  > think sporder(Eagle,speed,1500)
+ 
+  See also: spget(), spplan(), space orders, space autopilot, space events.
+ 
+& SPCONTACT()
+  Function:  spcontact(<ship>, <number>, <what>)
+ 
+  This function gives something about a contact of a ship that you control:
+ 
+    distance       In metres.
+    bearing        Its direction from the front of the ship: to the left, then
+                   up, in degrees.
+    heading, pitch The same, as the directions of the system.
+    position       Where it is from the ship: x, y and z of the system.
+    velocity       Its speed from the ship, x, y and z.
+    speed          The length of it.
+    closing        How fast it comes closer, in m/s.
+    strength       How well it is seen. See 'help space sensors'.
+    transponder    What it tells about itself. It can lie.
+    sort, radius   Ship or station, and its size. Only from a strength of 10.
+ 
+  Example:
+  > think iter(spcontacts(Eagle),##: [spcontact(Eagle,##,distance)] m,,%r)
+ 
+  See also: spcontacts(), spline(), space sensors.
+ 
+& SPCONTACTS()
+  Function:  spcontacts(<ship>)
+ 
+  This function gives the numbers of what a ship detects, the strongest first.
+ 
+  See also: spcontact(), space sensors.
+ 
+& SPHAIL()
+  Function:  sphail(<ship>, <contact>, <text>)
+             sphail(<ship>, all, <text>)
+ 
+  This function speaks to a contact, or to all of them. The ship that hears it
+  runs its attribute SPACE`HAIL. The function gives how many heard it: it does
+  not tell who they are. A ship can speak three times per second.
+ 
+  See also: spcontacts(), space sensors, space events.
+ 
+& SPLINE()
+  Function:  spline(<ship>, <heading>, <pitch>, <range>[, <width>])
+ 
+  This function gives the first thing on a line that starts from the ship: a
+  view, a beam, a weapon. The direction is from the front of the ship: 90 is
+  its left side. The width is half of the angle of a cone, in degrees.
+ 
+  The answer is 'c' and the number of a contact, or the number of a planet, and
+  then its distance. It is empty if there is nothing.
+ 
+  Example:
+  > think spline(Eagle,0,0,50000,5)
+  c3 12042.5
+ 
+  See also: spcontact(), space sensors.
+ 
+& SPPLAN()
+  Function:  spplan(<ship>, <order>[, <number>][, <number>]...)
+ 
+  This function tells what an order of sporder() would do, and moves nothing.
+  It gives the time in seconds, the fuel, and the result: a word of
+  SPACE`DONE, or 'long' when the end is too far to be computed.
+ 
+  The time is the one of the system: divide it by its factor to know how long
+  the players wait. The fuel can differ by some percents from the real trip,
+  above all when the factor is high.
+ 
+  The work of all the plans of a second has a limit: a long plan can answer
+  'long', and too many of them an error.
+ 
+  Example:
+  > think spplan(Eagle,goto,Skylab,200)
+  40320 1790.5 done
+ 
+  See also: sporder(), space autopilot, spsystem().
+ 
+& SPLIST()
+  Function:  splist([<system>])
+ 
+  Without an argument, this function gives the numbers of the star systems.
+  The system 0 is the space between them.
+ 
+  With a system, by its number or its name, it gives the numbers of the
+  planets in it, and of the ships that you control. With the power
+  space_builder, all of them.
+ 
+  See also: spsystem(), spget().
+ 
+& SPSYSTEM()
+  Function:  spsystem(<system>, <what>)
+ 
+  This function gives something about a star system: its number or its name
+  is <system>. <what> can be:
+ 
+    id, name
+    clock          Its time, in seconds.
+    factor         Seconds of space for a second of the game.
+    stopped        1 if its time does not pass.
+    place          x, y and z in the galaxy, in light years. Empty if it is
+                   nowhere: ships cannot leave it by themselves.
+    radius         Its size, in metres.
+ 
+  A ship that goes out of a system that has a place comes in the system 0,
+  the deep space, and can fly to another one. There, its position is also in
+  metres, from the center of the galaxy.
+ 
+  See also: splist(), space engine.
+ 
+& SPWARP()
+  Function:  spwarp(<factor>)
+ 
+  This function gives the speed of a warp factor, in m/s. Divide it by
+  299792458 to compare it with light.
+ 
+  Two scales are possible: see 'wizhelp space_warp_scale'.
+ 
+    Factor     1     2      5      8       9     9.9
+    Speed      1    10    214   1024    1516    3035   times the light
+ 
+  See also: sporder(), space orders.
+ 

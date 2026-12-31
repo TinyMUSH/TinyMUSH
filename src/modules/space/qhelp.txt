@@ -1,0 +1,5 @@
+& Module space
+space
+  Ships that fly in space, with real physics. The consoles are in softcode.
+  Details:    'help space engine', 'help space combat', 'wizhelp @space'
+ 

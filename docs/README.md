@@ -32,6 +32,8 @@ The softcode is described in the game: start with `help`. `help PennMUSH` is for
 | `comsys` | Channels: `help comsys` | yes |
 | [agent](../src/modules/agent/README.md) | AI agents and programs of the same computer | no |
 | [bbs](../src/modules/bbs/README.md) | Bulletin board | no |
+| [space](../src/modules/space/README.md) | Ships in space | no |
+| [space/demo](../src/modules/space/demo/README.md) | A small world for it: two ships and their consoles | - |
 | [sql](../src/modules/sql/README.md) | SQL for the softcode | no |
 | [skeleton](../src/modules/skeleton/README.md) | An example to copy, for your own module | not compiled |
 
@@ -46,6 +48,7 @@ The softcode is described in the game: start with `help`. `help PennMUSH` is for
 | [FLATFILE_FORMAT.md](Code/FLATFILE_FORMAT.md) | What a flatfile contains, line by line |
 | [DESIGN.md](Code/DESIGN.md) | Why the server is made as it is, by subject |
 | [PLAN.md](Code/PLAN.md) | What remains to do |
+| [SPACE.md](Code/SPACE.md) | The space engine: its choices, its physics, its measures |
 | [AGENTS.md](../AGENTS.md) | Instructions for AI assistants |
 | [Source code documentation](https://tinymush.github.io/TinyMUSH/) | Made by Doxygen from the source code |
 
