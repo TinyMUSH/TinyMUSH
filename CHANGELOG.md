@@ -45,6 +45,10 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1618
+
+- `./netmush --reset-password` gives a new password to God (#1) when it is lost. The game must be stopped, and nothing else changes in the database, except the SSH keys of #1, which are removed. It is no longer necessary to compile a special server or to edit a flatfile. See the [FAQ](docs/FAQ.md#how-do-i-recover-a-lost-password-for-god-1).
+
 ### v4.0.0.1615
 
 - `import_flatfile.py --help` and `export_flatfile.py --help` tell which files to give for each server, the names of those that they write, how to load the result, and what to check, with examples. [CONVERTING.md](docs/CONVERTING.md#reference-of-the-two-programs) has their reference.

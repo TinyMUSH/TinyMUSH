@@ -17,15 +17,19 @@ See [Backup and Recovery](../INSTALL.md#backup-and-recovery) in the installation
 
 ## How do I recover a lost password for God (#1)?
 
-Only God can change the password of #1. The way out is to compile a server where another character is God, for the time of one command. You need the password of a wizard.
+Stop the game, then type this in its directory, with the account that runs it:
 
-1. Connect as this wizard. `think num(me)` gives its number, for example `#12`.
-2. Stop the server, and copy `game/db/` somewhere safe.
-3. In `src/netmush/macros.h`, change `#define GOD ((dbref)1)` to `#define GOD ((dbref)12)`. Build and install.
-4. Start the server, connect as the wizard, and type `@newpassword #1 = <new password>`.
-5. Stop the server, put back the line of `macros.h`, build, install and start.
+```bash
+./netmush --reset-password
+```
 
-Nobody else should be able to connect between steps 4 and 5.
+The server asks for the new password twice, without showing it, writes it in the database and exits. Then start the game as usual. The rest of the database does not change, except the SSH keys of #1, which are removed: add yours again with `@sshkey/add`.
+
+- If your configuration file is not the default one, give its path at the end of the command.
+- A program can give the password on the standard input: `./netmush --reset-password < file`.
+- With `--load-flatfile` or `--mindb`, the new password goes in the database that they create, before the first start of the game.
+
+For another player, a wizard types `@newpassword <player> = <new password>` in the game.
 
 ## How do the log files work?
 
