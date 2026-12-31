@@ -13474,8 +13474,9 @@ def test_flatfile(new_server, checks):
 
 def imported_mux(place):
     """A small game as TinyMUX 2.14 writes it: the database, the channels and the mail"""
-    def secret(password):
-        return "$SHA1$c2FsdHNhbHQ=$" + base64.b64encode(hashlib.sha1(b"c2FsdHNhbHQ=" + password.encode()).digest()).decode()
+    # Passwords as TinyMUX keeps them: those of #1 (potrzebie) and of Elsa (elsa-Pass1)
+    god_hash = "$SHA1$c2FsdHNhbHQ=$WyKNSK++vrJhB7umSoSerjw3hPU="
+    elsa_hash = "$SHA1$c2FsdHNhbHQ=$Nt4FJgYjBcdm+h44EeuV0Rf3BBQ="
 
     def thing(number, name, fields, flags, attributes=(), powers=(0, 0)):
         """The fields are those before the owner, and the last two are the owner and the parent"""
@@ -13490,8 +13491,8 @@ def imported_mux(place):
         (256, "0:NOTE"), (257, "0:WARNINGS"), (258, "0:PROPDIR"), (259, "0:RING"), (260, "0:HUES"), (261, "0:SECRET"), (262, "0:COST_OF_A_VERY_LONG_NAME_THAT_IS_CUT"), (263, "0:CODE")))
     # number, name, (location, zone, contents, exits, link, next, owner, parent), (flags), attributes
     text += thing(0, "Limbo", (-1, -1, 1, 7, -1, -1, 1, -1), (0, 0x2000, 0), ((6, "A room"), (243, "<[name(me)]>")))
-    text += thing(1, "Wizard", (0, -1, -1, -1, 0, 2, 1, -1), (0x8013, 0x2000, 0x1000), ((5, secret(GOD_PASSWORD)), (49, "20"), (38, "15")))
-    text += thing(2, "Elsa", (0, -1, -1, -1, 0, 3, 2, -1), (3, 0x100000, 0x1000), ((5, secret("elsa-Pass1")), (58, "Els"), (199, "\uf601Elsa\uf500"), (30, "Thu Dec 31 10:50:16.49 2026"), (144, "10.1.2.3")), (0x40014000, 1))
+    text += thing(1, "Wizard", (0, -1, -1, -1, 0, 2, 1, -1), (0x8013, 0x2000, 0x1000), ((5, god_hash), (49, "20"), (38, "15")))
+    text += thing(2, "Elsa", (0, -1, -1, -1, 0, 3, 2, -1), (3, 0x100000, 0x1000), ((5, elsa_hash), (58, "Els"), (199, "\uf601Elsa\uf500"), (30, "Thu Dec 31 10:50:16.49 2026"), (144, "10.1.2.3")), (0x40014000, 1))
     text += thing(3, "Bell", (0, 6, -1, -1, 0, 4, 2, 5), (0x100001, 0x400000, 0x450000), (
         (42, "(#1)|(#2)"), (6, "%crRed%cn and %%cr"), (256, "plain \u00e9t\u00e9"), (257, "mine"), (258, "hers"), (259, "$ring *:@pemit %#=ding %0"),
         (260, "\uf501\uf601red\uf500 \uf6d0\U000f0f88\U000f1f00orange\uf500"), (261, "\x011:4:secret"), (262, "long"), (263, 'say "a\\\\b"'), (218, "Thu Dec 31 10:50:16.9968 2026")))
@@ -13508,8 +13509,9 @@ def imported_mux(place):
 
 def imported_penn(place):
     """The same with PennMUSH 1.8.8, compressed as it does"""
-    def secret(password):
-        return "2:sha512:Ab" + hashlib.sha512(b"Ab" + password.encode()).hexdigest() + ":1798732216"
+    # Passwords as PennMUSH keeps them: those of #1 (potrzebie) and of Elsa (elsa-Pass1)
+    god_hash = "2:sha512:Ab7ac10362a17ff240012304ffcabd6ccb1c39ac5738252e3cb230aeb31ed6f886ad08c76aa02c12ac5c6895967587116f30350b0c88096586a7260d0cd0ab88cf:1798732216"
+    elsa_hash = "2:sha512:Abccb0281cdb4caaa984901456161a512b345b0f80120235383216f11cb87692bb1b6cca6d2945046b0632bc02c095514e077644da7ce9d1df0f6a175fd3feac09:1798732216"
 
     def quoted(text):
         return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
@@ -13526,8 +13528,8 @@ def imported_penn(place):
     text = '+V-4199422\ndbversion 6\nsavedtime "Thu Dec 31 15:50:37 2026"\n+FLAGS LIST\nflagcount 1\n name "DARK"\n  letter "D"\n  type "ROOM"\n  perms ""\n  negate_perms ""\nflagaliascount 0\n'
     text += f'+ATTRIBUTES LIST\nattrcount 1\n name "DESCRIBE"\n  flags "{std} visual public nearby"\n  creator #0\n  data ""\nattraliascount 0\n~9\n'
     text += thing(0, "Limbo", 1, (-1, 1, 7, -1), 1, "NO_COMMAND", attributes=(("DESCRIBE", std + " visual public nearby", "A room"),))
-    text += thing(1, "Wizard", 8, (0, -1, 0, 2), 1, "WIZARD NO_COMMAND", attributes=(("XYXXY", "no_command wizard locked internal", secret(GOD_PASSWORD)), ("RQUOTA", "mortal_dark locked", "15")))
-    text += thing(2, "Elsa", 8, (0, -1, 0, 3), 2, "MONITOR COLOR NO_COMMAND", "Builder Tport_Anything Player_Create", (("XYXXY", "wizard", secret("elsa-Pass1")), ("ALIAS", std, "Els")))
+    text += thing(1, "Wizard", 8, (0, -1, 0, 2), 1, "WIZARD NO_COMMAND", attributes=(("XYXXY", "no_command wizard locked internal", god_hash), ("RQUOTA", "mortal_dark locked", "15")))
+    text += thing(2, "Elsa", 8, (0, -1, 0, 3), 2, "MONITOR COLOR NO_COMMAND", "Builder Tport_Anything Player_Create", (("XYXXY", "wizard", elsa_hash), ("ALIAS", std, "Els")))
     text += thing(3, "Bell", 2, (0, -1, 0, 4), 2, "VISUAL TRUST", "", (
         ("DESCRIBE", std + " visual public nearby", "Red"), ("NOTE", "", "plain \u00e9t\u00e9"), ("PROPDIR", "", "hers"), ("RING", "", "$ring *:@pemit %#=ding %0"),
         ("HUES", "", "\x02chr\x03red\x02c/\x03 \x02c#ff8800\x03orange\x02c/\x03"), ("SECRET", "wizard", "secret"), ("TREE`LEAF", "no_inherit", "leaf"), ("CODE", "", 'say "a\\\\b"'), ("LINES", "", "one\ntwo")),
@@ -13559,16 +13561,16 @@ def test_import(new_server, checks):
     def convert(server, source, *args):
         return subprocess.run([sys.executable, os.path.join(server.dir, "scripts", "import_flatfile.py"), source, *args], capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT)
 
-    # The older formats of TinyMUX: bytes of Latin-1 in the version 2, and one character for each part of a color in 3 and 4
+    # The older formats of TinyMUX: bytes of Latin-1 in the versions 1 and 2, and one character for each part of a color in 3 and 4
     server = new_server("older", start=False)
     text = Path(imported_mux(os.path.join(server.dir, "old"))[0]).read_text(encoding="utf-8")
 
-    for version, found, expected in ((2, "plain \u00e9t\u00e9", '"plain \u00e9t\u00e9"'), (4, "\uf6d0\U000f00ff\U000f0188\U000f0200", r"\e[38;2;255;136;0m")):
+    for version, found, expected in ((1, "plain \u00e9t\u00e9", '"plain \u00e9t\u00e9"'), (2, "plain \u00e9t\u00e9", '"plain \u00e9t\u00e9"'), (4, "\uf6d0\U000f00ff\U000f0188\U000f0200", r"\e[38;2;255;136;0m")):
         old, new = os.path.join(server.dir, f"v{version}.flat"), os.path.join(server.dir, f"new{version}.flat")
         changed = text.replace("+X996101", f"+X{996096 + version}").replace("plain \u00e9t\u00e9", found)
 
         with open(old, "wb") as f:
-            f.write(re.sub("[\uf500-\uf7ff\U000f0000-\U000f3fff]", "", changed).encode("latin-1") if version == 2 else changed.encode())
+            f.write(re.sub("[\uf500-\uf7ff\U000f0000-\U000f3fff]", "", changed).encode("latin-1") if version < 3 else changed.encode())
 
         done = convert(server, old, new)
         checks.check(f"mux: version {version}", done.returncode == 0 and expected in Path(new).read_text(encoding="utf-8"), done.stdout + done.stderr)
@@ -15361,9 +15363,9 @@ def test_flat_numbers(new_server, checks):
     status, output, errors, _ = convert(change(definition, f'+A{note}\n"{flags}"'))
     checks.check("definition without a name", status == 0 and "hello world" in output, f"{status} {errors[-300:]}")
 
-    # Zones of TinyMUX, name and location come before
+    # Zones of TinyMUX, whose old versions are 1 and 2: name and location come before
     for zone in ("-2", "-3000", "7000", "100000000"):
-        data = re.sub(rf'(?m)^({box}\n".*"\n-?\d+\n)-?\d+$', rf"\g<1>{zone}", flat.replace("+T", "+X", 1))
+        data = re.sub(rf'(?m)^({box}\n".*"\n-?\d+\n)-?\d+$', rf"\g<1>{zone}", re.sub(r"^\+T(\d+)", lambda m: f"+X{int(m[1]) & ~0xFF | 1}", flat))
         status, output, errors, _ = convert(data)
         checks.check(f"zone {zone} of TinyMUX", status == 0 and "hello world" in output, f"{status} {errors[-300:]}")
 

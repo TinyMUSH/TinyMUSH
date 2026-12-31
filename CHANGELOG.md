@@ -43,10 +43,10 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
-### v4.0.0.1584
+### v4.0.0.1585
 
 - **Games of TinyMUX 2 and PennMUSH can come to TinyMUSH 4**: `scripts/import_flatfile.py` converts the database, the channels and the mail, with the colors, the locks and the zones, and lists what has no equivalent. The players keep their passwords. See [CONVERTING.md](docs/CONVERTING.md#tinymux-2-and-pennmush). It was tried with TinyMUX 2.14, by Brazilofmux and the TinyMUX team, and PennMUSH 1.8.8: thanks to them for formats that are well documented.
-- `--load-flatfile` refuses the files of TinyMUX 2, and names the converter. It loaded them without an error, but with wrong flags, powers, locks and attributes.
+- `--load-flatfile` refuses the files of TinyMUX 2.7 and newer, and names the converter. It loaded them without an error, but with wrong flags, powers, locks and attributes.
 
 ### v4.0.0.1579
 

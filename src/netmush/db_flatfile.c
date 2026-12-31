@@ -124,7 +124,8 @@ bool db_flatfile_complete(FILE *f)
 /**
  * @brief Find the flatfiles of the other servers, that would be refused later or, worse, loaded with errors
  *
- * TinyMUX 2 gives other meanings to some attributes, flags and powers. Since PennMUSH 1.7.7, its files have labels.
+ * TinyMUX 2 gives other meanings to some attributes, flags and powers. The versions 1 and 2 of its format can also come
+ * from the TinyMUX 1 that we know: they are read as before. Since PennMUSH 1.7.7, its files have labels.
  *
  * @param f File, read again from its beginning after this
  * @return const char* Name of the server that wrote it, or NULL
@@ -139,7 +140,7 @@ static const char *foreign_flatfile(FILE *f)
 	rewind(f);
 	next = strchr(start, '\n');
 
-	if (!strncmp(start, "+X", 2) && (strtol(start + 2, NULL, 10) & V_MASK) > 1)
+	if (!strncmp(start, "+X", 2) && (strtol(start + 2, NULL, 10) & V_MASK) > 2)
 	{
 		server = "TinyMUX";
 	}

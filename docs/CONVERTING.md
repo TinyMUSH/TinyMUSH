@@ -11,7 +11,9 @@ This page is for games that run TinyMUX, PennMUSH or TinyMUSH 2.2. For a game th
 
 `scripts/import_flatfile.py` converts the database, the channels and the mail. It needs Python 3.8 or newer, and only reads the old files.
 
-It was tried with files of TinyMUX 2.14 and PennMUSH 1.8.8. It also knows the older formats of TinyMUX 2, and those of PennMUSH since 1.7.7. If you have an older PennMUSH, load your database once with a recent one, which writes it again. RhostMUSH is not known.
+It was tried with files of TinyMUX 2.14 and PennMUSH 1.8.8. It also knows the older formats of TinyMUX 2, tried with files made for the tests, and those of PennMUSH since 1.7.7. If you have an older PennMUSH, load your database once with a recent one, which writes it again. RhostMUSH is not known.
+
+**Do not load a file of TinyMUX 2 directly.** The server refuses those of TinyMUX 2.7 and newer. It cannot tell the older ones from those of TinyMUX 1: it loads them, but some flags, powers and attributes are wrong.
 
 1. Get the files of the old game, while it is stopped:
 

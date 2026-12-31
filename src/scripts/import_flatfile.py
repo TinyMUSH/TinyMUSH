@@ -6,7 +6,7 @@
 The original files are only read. The result can then be loaded with ./netmush --load-flatfile new.flat. What
 has no equivalent is listed at the end: see docs/CONVERTING.md. Any Python since 3.8 is enough, without other modules.
 
-TinyMUX: the versions 2 to 5 of its format, written by TinyMUX 2.x. PennMUSH: the format with labels, since 1.7.7.
+TinyMUX: the versions 1 to 5 of its format, written by TinyMUX 2.x. PennMUSH: the format with labels, since 1.7.7.
 The formats were studied with the sources of TinyMUX by Stephen Dennis (Brazilofmux) and the TinyMUX team, and of
 PennMUSH by its developers. No code comes from them.
 """
@@ -773,13 +773,12 @@ class MuxReader:
         self.version, flags = header & 0xFF, header & ~0xFF
         mux_colors.version = self.version
 
-        if not 2 <= self.version <= 5:
-            raise ImportFailure(f"version {self.version} of the format of TinyMUX is not known" if self.version > 1 else
-                                "this file is from TinyMUX 1: the server loads it directly, see docs/CONVERTING.md")
+        if not 1 <= self.version <= 5:
+            raise ImportFailure(f"version {self.version} of the format of TinyMUX is not known")
 
         # The fields of the objects that a file can leave out: zone, link, parent, the words of flags and the powers, and the quotes
         if flags & 0xF2300 != 0xF2300:
-            raise ImportFailure("this file does not have all the fields of a game: write it again with db_unload")
+            raise ImportFailure("this file does not have all the fields of a game of TinyMUX 2. For TinyMUX 1, see docs/CONVERTING.md")
 
         self.lock_in_header, self.money_in_header = not flags & 0x1000, not flags & 0x8000
 
