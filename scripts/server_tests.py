@@ -29,7 +29,8 @@ Tests:
     mailfunctions, channelfunctions  functions of the mail and the channels
     moduleflatfiles  flatfiles of the mail and the channels
     flatformat   the format of the flatfiles: names, checksum, changes by hand
-    import       games of TinyMUX and PennMUSH, converted by import_flatfile.py
+    import       games of TinyMUX, PennMUSH and RhostMUSH, converted by import_flatfile.py
+    importold    games of TinyMUX 1 and TinyMUSH 2.2, converted by import_flatfile.py
     formats      text with printf() conversions, on channels and elsewhere
     startup      options, wrong settings, files and logs when the server starts
     fulldisk     a write error of GDBM, and what the server advises after it
@@ -14390,6 +14391,111 @@ def test_import(new_server, checks):
         checks.check(f"{kind}: new hash", stored_password(dump_flatfile(server, client), 2).startswith("$6$" if kind == "rhost" else "$2b$"))
 
 
+def test_import_old(new_server, checks):
+    """Games of TinyMUX 1 and TinyMUSH 2.2 converted by scripts/import_flatfile.py: the functions that changed their name, the channels and all the versions of the mail."""
+    def convert(source, *args):
+        return subprocess.run([sys.executable, os.path.join(server.dir, "scripts", "import_flatfile.py"), source, *args], capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT)
+
+    def flatfile(header, objects, quote=str):
+        """An object is (name, zone, flags, flags2, lock, {attribute: text})"""
+        lines = [header, f"+S{len(objects)}", "+N258", "+A256", quote("1:CODE"), "+A257", quote("0:_KEY"), "-R3"]
+
+        for number, (name, zone, flags, flags2, lock, attributes) in enumerate(objects):
+            lines += [f"!{number}", quote(name), "-1" if not number else "0", str(zone), "-1", "-1", "0", "-1", lock, "1", "-1", "10", str(flags), str(flags2)]
+            lines += ["0", "0", "0"] if header[1] == "X" else []
+            lines += [text for n, value in attributes.items() for text in (f">{n}", quote(value))] + ["<"]
+
+        return "\n".join(lines) + "\n***END OF DUMP***\n"
+
+    def write(name, text):
+        with open(os.path.join(server.dir, name), "w", encoding="latin-1", newline="") as f:
+            f.write(text)
+
+        return os.path.join(server.dir, name)
+
+    def quoted(text):
+        return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+    code = "iter(a b,##)[ITER(c,##)] %%c %cr\\%c setlist(a) the list(s) [ifelse(1,[hasattr(me,x)],pmatch(me))] %bmyiter(a) {list(a b,##)}"
+    recent, old = time.strftime("%a %b %d %H:%M:%S %Y"), "Thu Dec 31 10:50:32 1998"
+    room, thing, player, wizard = 0, 1, 3, 1 << 4
+    server = new_server("old", start=False)
+
+    # TinyMUX 1: the text of each message was with it until the version 3, and the first format came from PennMUSH
+    objects = [("Limbo", -1, room, 0, "", {}), ("Wizard", -1, player | wizard, 0, "", {5: "$SHA1$c2FsdHNhbHQ=$WyKNSK++vrJhB7umSoSerjw3hPU=", 49: "20"}),
+               ("Box", 3, thing, 0, "(1|(!CODE:x*))", {256: code, 6: "%chRed"}), ("Zone", -1, thing, 1 << 13, "", {59: "#1"})]
+    game = write("mux.flat", flatfile(f"+X{0xF2301}", objects, quoted))      # All the fields, as TinyMUX 2
+    channels = ("*** Begin CHANNELS ***\n1\n1 2\npub Public\ntalk Public Talk\n*** Begin COMSYS ***\n+V{0}\n2\n" +
+                "".join(name + "\n{1}127 {2}0 1 0 5 0\n1\n1 1\nt:" + title + "\n" for name, title in (("Public", "Boss"), ("Public Talk", ""))))
+    mails = {
+        "+1": f"+1\n2\n1\n1\n{recent}\nThe subject\nThe text\n0\n1\n1\n{old}\nAncient\nOld text\n0\n*** END OF DUMP ***\n",
+        "+V1": f"+V1\n1\n1\n{recent}\nThe text\n0\n*** END OF DUMP ***\n",
+        "+V2": f"+V2\n1\n1\n{recent}\nThe text\nThe subject\n0\n*** END OF DUMP ***\n",
+        "+V3": f"+V3\n1\n1\n1\n{recent}\nThe text\nThe subject\n0\n*** END OF DUMP ***\n",
+        "+V4": f"+V4\n1\n1\n1\n0\n1\n{recent}\nThe subject\n0\n*** END OF DUMP ***\n0\nThe text\n+++ END OF DUMP +++\n",
+        "+V5": f'+V5\n1\n1\n1\n0\n"1"\n"{recent}"\n"The subject"\n0\n*** END OF DUMP ***\n0\n"The text"\n+++ END OF DUMP +++\n*** Begin MALIAS ***\n0\n',
+    }
+    done = convert(game, os.path.join(server.dir, "asked.flat"))
+    checks.check("mux: the option is told", done.returncode == 0 and "--tinymux1" in done.stdout, done.stdout + done.stderr)
+
+    for number, (version, mail) in enumerate(mails.items()):
+        place = os.path.join(server.dir, f"new{number}")
+        os.mkdir(place)
+        header = min(number, 3) or 1
+        done = convert(game, os.path.join(place, "new.flat"), "--tinymux1", "--mail", write("mail.db", mail), "--channels",
+                       write("comsys.db", channels.format(header, "[Head]\n" if header > 1 else "", "" if header == 3 else "0 0 ")))
+        found = read_file(os.path.join(place, "netmush_mod_mail.FLAT")) if done.returncode == 0 else ""
+        checks.check(f"mail {version}", '"The text"' in found and f'"{recent}"' in found and ('"No subject"' if version == "+V1" else '"The subject"') in found, done.stdout + done.stderr)
+        checks.check(f"mail {version}: the warning about the old messages", ("mail_expiration -1" in done.stdout) == (version == "+1"), done.stdout)
+        found = read_file(os.path.join(place, "netmush_mod_comsys.FLAT")) if done.returncode == 0 else ""
+        checks.check(f"channels +V{header}", '"Public_Talk"\n"talk"' in found and ('"[Head]"' in found) == (header > 1) and '"Boss"' in found, found)
+
+    configuration = os.path.join(server.dir, "configs", "netmush.conf")
+
+    with open(configuration, "a", encoding="latin-1") as f:
+        f.write("\nmail_expiration -1\n")
+
+    server.start(["--load-flatfile", os.path.join(server.dir, "new0", "new.flat")])
+    client = god(server)
+
+    def get(text):
+        return re.search(r"(?s)<<(.*?)>>", client.run(f"think <<{text}>>")).group(1)
+
+    converted = code.replace("%cr", "%xr").replace("iter(a b", "parse(a b").replace("ITER(", "parse(").replace("ifelse(", "nonzero(").replace("pmatch(", "pfind(").replace("{list(", "{loop(")
+    checks.check("mux: softcode", get("[get(#2/CODE)]") == converted, get("[get(#2/CODE)]"))
+    checks.check("mux: color", get("[get(#2/desc)]") == "%xhRed", get("[get(#2/desc)]"))
+    checks.check("mux: flags", get("[hasflag(#2,commands)][hasflag(#3,commands)][hasflag(#2,control_ok)]") == "101")
+    checks.check("mux: locks", get("[elock(#2,#1)][elock(#2,#3)][elock(#3/controllock,#1)][elock(#3/controllock,#2)]") == "1110", get("[elock(#2,#1)][elock(#2,#3)][elock(#3/controllock,#1)][elock(#3/controllock,#2)]"))
+    listed = client.run("@mail")
+    checks.check("mux: the old message stays with mail_expiration -1", "The subject" in listed and "Ancient" in listed, listed)
+    checks.check("mux: channels", all(word in client.run("comlist") for word in ("pub", "talk")), client.run("comlist"))
+    client.close()
+    server.stop()
+
+    # TinyMUSH 2.2: no quotes, other flags and numbers of attributes, and %c is the last command as here
+    server = new_server("mush", start=False)
+    objects = [("Limbo", -1, room, 0, "", {}), ("Wizard", -1, player | wizard, 0, "", {5: "$SHA1$c2FsdHNhbHQ=$WyKNSK++vrJhB7umSoSerjw3hPU=", 49: "20"}),
+               ("Box", 3, thing | 1 << 29, 1 << 10 | 1 << 29, "CODE/x\n", {256: code, 209: "contents", 44: "one\r\ntwo"}), ("Zone", -1, thing, 1 << 8, "", {}),
+               ("Kept", 3, thing, 0, "", {150: "mine"})]
+    game = write("mush.flat", flatfile(f"+V{3 | 0x12300}", objects))
+    done = convert(game, os.path.join(server.dir, "new.flat"))
+    checks.check("mush: converted", done.returncode == 0 and "hasattr() -> hasattrp()" in done.stdout and "TINYMUSH2_ATTRIBUTE_150" in done.stdout, done.stdout + done.stderr)
+    checks.check("mush: --tinymux1 is refused", convert(game, os.path.join(server.dir, "no.flat"), "--tinymux1").returncode == 1)
+
+    for size in (150, 400):
+        checks.check(f"mush: cut after {size}", convert(write("cut.flat", read_file(game)[:size]), os.path.join(server.dir, "cut.new")).stderr.startswith("Cannot import: "))
+
+    server.start(["--load-flatfile", os.path.join(server.dir, "new.flat")])
+    client = god(server)
+    converted = code.replace("iter(a b", "parse(a b").replace("ITER(", "parse(").replace("hasattr(", "hasattrp(").replace("{list(", "{loop(")
+    checks.check("mush: softcode", get("[get(#2/CODE)]") == converted, get("[get(#2/CODE)]"))
+    flags = "[hasflag(#2,commands)][hasflag(#2,control_ok)][hasflag(#4,control_ok)][hasflag(#3,zone)][haspower(#2,builder)][haspower(#2,quota)]"
+    checks.check("mush: flags", get(flags) == "110110", get(flags))
+    texts = "[get(#2/conformat)] [strlen(get(#2/comment))] [get(#4/TINYMUSH2_ATTRIBUTE_150)] [get(#1/quota)]"
+    checks.check("mush: attributes", get(texts) == "contents 8 mine 20 20 20 20 20", get(texts))
+    client.close()
+
+
 def test_export(new_server, checks):
     """A game converted to TinyMUX, PennMUSH and RhostMUSH by scripts/export_flatfile.py, then back by import_flatfile.py: what comes back, the passwords, and what each file must say."""
     def script(name, *args):
@@ -16091,6 +16197,7 @@ def test_old_formats(new_server, checks):
     # From constants.h
     zone, link, parent, extflags, moreflags, powers, quoted, quotas = (1 << n for n in (8, 9, 13, 16, 18, 17, 19, 20))
     server = new_server("old", start=False)
+    powers_of = {}
 
     def flatfile(letter, version, objects, header=()):
         """An object is (name, zone, flags, flags2, lock, {attribute: text})"""
@@ -16122,6 +16229,7 @@ def test_old_formats(new_server, checks):
             fields = re.split(r"(?m)^>", body)[0].rstrip("\n").split("\n")
             flags = [int(x) for x in fields[-8:-5]]
             flags[2] &= ~(1 << 4)  # DIRTY, only used by the server
+            powers_of[int(number)] = (int(fields[-5]), int(fields[-4]))
             found[int(number)] = (int(fields[2]), *flags, "".join(fields[7:-11]), {int(n): t for n, t in text.items()})
 
         return result.returncode, found, result.stderr.decode("latin-1")
@@ -16141,6 +16249,7 @@ def test_old_formats(new_server, checks):
         "has daily": ((0, 1 << 17), (0, 0)),
         "gagged": ((0, 1 << 18), (0, 1 << 9)),
         "floating": ((0, 1 << 2), (0, 0)),
+        "builder": ((0, 1 << 29), (0, 0)),
     }
     locks = {lock: lock.replace("\n", "") for lock in (
         "", "1", "(!1)", "(1&(0|2))", "(=1)", "(+1)", "(@1)", "($1)", "COLOR:red", "COLOR/red\n", "(COLOR:red&(!1))", "_KEY:gold", "(1|_KEY/gold\n)")}
@@ -16157,6 +16266,8 @@ def test_old_formats(new_server, checks):
     for i, (name, (_, expected)) in enumerate(things.items(), 2):
         got = found.get(i, (None,) * 7)
         checks.check(f"TinyMUSH 2.2: {name}", got[1:3] == (thing | expected[0], expected[1]), str(got))
+
+    checks.check("TinyMUSH 2.2: the builders have the power builder, not quota", powers_of.get(first_lock - 1) == (0, 1), str(powers_of.get(first_lock - 1)))
 
     for i, (lock, expected) in enumerate(locks.items(), first_lock):
         got = found.get(i, (None, None))[-2]
@@ -20311,6 +20422,7 @@ TESTS = {
     "moduleflatfiles": test_module_flatfiles,
     "flatformat": test_flat_format,
     "import": test_import,
+    "importold": test_import_old,
     "export": test_export,
     "formats": test_formats,
     "startup": test_startup,

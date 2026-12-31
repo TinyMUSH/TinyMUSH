@@ -145,7 +145,7 @@ void upgrade_flags(FLAG *flags1, FLAG *flags2, FLAG *flags3, dbref thing, int db
 		if (newf2 & WATCHER)
 		{
 			newf2 &= ~WATCHER;
-			s_Powers(thing, Powers(thing) | POW_BUILDER);
+			s_Powers2(thing, Powers2(thing) | POW_BUILDER);
 		}
 	}
 	else if (db_format == F_MUX)

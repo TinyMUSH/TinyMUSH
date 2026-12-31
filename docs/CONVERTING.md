@@ -33,13 +33,23 @@ It was tried with files of TinyMUX 2.14 and PennMUSH 1.8.8. It also knows the ol
 
    **Read what it says**, and keep it: it lists what has no equivalent, with the objects.
 
-3. Load the result. The channels and the mail come with it:
+3. If you converted old mail, [change the configuration first](#old-mail-is-deleted): the server deletes the messages older than 14 days. Then load the result. The channels and the mail come with it:
 
    ```bash
    ./netmush --load-flatfile import/new.flat
    ```
 
 4. Correct what the program listed, compare your old configuration with `configs/netmush.conf`, and try the softcode before you open the game. Then delete the converted files: they have the passwords.
+
+### Old Mail Is Deleted
+
+The server deletes the mail older than 14 days each time it starts. The mail of an old game would disappear at the first start. To keep it, put this line in `configs/netmush.conf` **before you load the game**:
+
+```
+mail_expiration -1
+```
+
+The messages that a player marked as safe always stay. The program tells how many messages are too old. You can put another number of days later, when the players have read their mail.
 
 ### What Is Converted
 
@@ -108,42 +118,46 @@ What to know:
 
 ## TinyMUX 1.x and TinyMUSH 2.2
 
+`scripts/import_flatfile.py` also converts these games. It was tried with files made for the tests, not with a real game of that time: look at the result with care. The server can still read their database directly, but without changing the softcode, the channels and the mail.
+
 1. With the old server, export the database to a flatfile, for example with its `db_unload` script. Keep a copy of the whole old game.
 
 2. [Install](../INSTALL.md) TinyMUSH 4. Compare your old configuration file with `game/configs/netmush.conf`, and copy the values that you want to keep. The names of the files and directories changed: leave the new ones as they are.
 
-3. Convert the functions that changed their name. In the `game` directory, for TinyMUX:
+3. In the `game` directory, convert. For TinyMUX 1.x, `--tinymux1` is necessary, because its files can look like those of TinyMUX 2:
 
    ```bash
-   perl scripts/cvtmux.pl < old.flat > new.flat
+   mkdir import
+   python3 scripts/import_flatfile.py old.flat import/new.flat --tinymux1 --channels comsys.db --mail mail.db
    ```
 
    For TinyMUSH 2.2:
 
    ```bash
-   perl scripts/cvt22.pl < old.flat > new.flat
+   python3 scripts/import_flatfile.py old.flat import/new.flat
    ```
 
-   Without Perl, use `sed -f scripts/cvtmux.sed` or `sed -f scripts/cvt22.sed`. They also change the names of the objects if they contain one of these functions.
+   **Read what it says**, and keep it. If you have old mail, [change the configuration first](#old-mail-is-deleted).
 
-4. Load the result. The server then runs normally:
+4. Load the result. The channels and the mail come with it:
 
    ```bash
-   ./netmush --load-flatfile new.flat
+   ./netmush --load-flatfile import/new.flat
    ```
 
-   It stops with an error, and leaves the current database untouched, if it cannot read the file.
+5. Check a few objects, passwords, locks and channels before you open the game. Old passwords longer than 8 characters need [a special step](../KNOWN_BUGS.md). Then delete the converted files: they have the passwords.
 
-5. For TinyMUX, the channels and the mail are in other files. Stop the server, then:
+These functions do something else now. The program gives their new name in the softcode:
 
-   ```bash
-   perl scripts/convert_comsys.pl < comsys.db > db/netmush_mod_comsys.db
-   cp mail.db db/netmush_mod_mail.db
-   ```
+| Old name | New name | Where |
+|---|---|---|
+| `iter()` | `parse()` | Both |
+| `list()` | `loop()` | Both |
+| `hasattr()` | `hasattrp()` | TinyMUSH 2.2 |
+| `ifelse()` | `nonzero()` | TinyMUX 1.x |
+| `pmatch()` | `pfind()` | TinyMUX 1.x |
 
-   Start the server again, and read `logs/netmush.log`: it reports a file that it could not read.
-
-6. Check a few objects, passwords, locks and channels before you open the game. Old passwords longer than 8 characters need [a special step](../KNOWN_BUGS.md).
+It also changes `%c`, the color of TinyMUX, to `%x`. It leaves the escaped ones, such as `%%c`, and the names that only end like a function, such as `setlist()`. A name with a `(` in an ordinary text can be changed too: search for the new names in your descriptions.
 
 ## Differences with TinyMUX 1.x
 
@@ -201,8 +215,7 @@ The following are important changes in behavior between MUX and 3.0:
 - There is no longer a /dbref switch for @decompile; just use
   '@decompile <object>=<dbref of object>' to get the same effect.
 
-Your existing database was converted automatically to take the above
-differences into account.
+The conversion takes the above differences into account.
 
 The comsystem has been re-implemented. Some significant differences
 include:
@@ -212,9 +225,8 @@ include:
 
 - The channel administration commands have been consolidated to a
   single command, @channel, which takes a variety of switches. Channel
-  objects are no longer necessary; data from them is automatically
-  imported when you load a comsys database of the format generated
-  by the convert_comsys.pl script.
+  objects are no longer necessary: `import_flatfile.py` takes their locks
+  and their descriptions.
 
 - Multiple aliases for a single channel work in a much saner manner.
   Each alias can be associated with a different comtitle.

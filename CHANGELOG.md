@@ -45,6 +45,12 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1611
+
+- **One program converts all the old games**: `scripts/import_flatfile.py` also reads the files of TinyMUX 1.x, with the option `--tinymux1`, and of TinyMUSH 2.2: database, functions that changed their name, channels and mail. See [CONVERTING.md](docs/CONVERTING.md#tinymux-1x-and-tinymush-22). It replaces `cvtmux`, `cvt22` and `convert_comsys.pl`, which are removed. They lost the members of a channel with a space in its name, and changed `%%c` and names such as `setlist()`.
+- **The mail older than 14 days was deleted when an imported game started.** The program now warns about it, and [CONVERTING.md](docs/CONVERTING.md#old-mail-is-deleted) says how to keep it.
+- The builders of a TinyMUSH 2.2 game keep the power `builder`. The server gave them `quota` instead, so that they could change the quotas of the others.
+
 ### v4.0.0.1608
 
 - **A game can leave TinyMUSH**: `scripts/export_flatfile.py` converts the database for TinyMUX, PennMUSH or RhostMUSH, with the channels and the mail for the first two, and lists what has no equivalent. See [CONVERTING.md](docs/CONVERTING.md#leaving-tinymush-4). It was tried with TinyMUX 2.14, PennMUSH 1.8.8 and RhostMUSH 4. Thanks to the teams of these servers for their formats.
