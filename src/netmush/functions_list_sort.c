@@ -415,8 +415,37 @@ void handle_sort(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	list = XTEXT(LBUF_SIZE, "list");
 	XSTRCPY(list, fargs[0]);
 	nitems = list2arr(&ptrs, LBUF_SIZE / 2, list, &isep);
-	sort_type = get_list_type(fargs, nfargs, 2, ptrs, nitems);
-	poslist = do_asort(ptrs, nitems, sort_type, oper);
+
+	if (strchr(fargs[0], C_ANSI_ESC))
+	{
+		/* The text decides, not the codes of its colors */
+		char **keys = XCALLOC(nitems + 1, sizeof(char *), "keys"), **copy = XCALLOC(nitems + 1, sizeof(char *), "copy");
+
+		for (i = 0; i < nitems; i++)
+		{
+			copy[i] = keys[i] = ansi_strip_ansi(ptrs[i]);
+		}
+
+		sort_type = get_list_type(fargs, nfargs, 2, keys, nitems);
+
+		/* do_asort() can also change the order of what it gets */
+		poslist = do_asort(copy, nitems, sort_type, SORT_POS);
+		XMEMCPY(copy, ptrs, nitems * sizeof(char *));
+
+		for (i = 0; i < nitems; i++)
+		{
+			ptrs[i] = copy[poslist ? poslist[i] - 1 : i];
+			XFREE(keys[i]);
+		}
+
+		XFREE(copy);
+		XFREE(keys);
+	}
+	else
+	{
+		sort_type = get_list_type(fargs, nfargs, 2, ptrs, nitems);
+		poslist = do_asort(ptrs, nitems, sort_type, oper);
+	}
 
 	if (oper == SORT_POS)
 	{
@@ -763,7 +792,7 @@ void fun_sortkey(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		XSTRCPY(code, atext);
 		eval_expression_string(key, &end, thing, player, cause, EV_STRIP | EV_FCHECK | EV_EVAL, &next, &items[done], 1);
 		*end = '\0';
-		keys[done] = XSTRDUP(key, "keys");
+		keys[done] = ansi_strip_ansi(key); /* The text decides, not the codes of its colors */
 		XFREE(code);
 		XFREE(key);
 	}

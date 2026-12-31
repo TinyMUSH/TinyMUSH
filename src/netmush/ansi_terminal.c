@@ -104,46 +104,32 @@ static void append_color(char *buffer, size_t buffer_size, size_t *offset, Color
         return;
     }
 
-    // Handle ColorStatusSet cases
-    switch (type)
+    /* The 16 colors of the terminal keep their number: each terminal has its own, and its user can choose them.
+       With h, the first 8 become bright, but not on the background, as in TinyMUSH 3 */
+    int index = color_data.xterm_index;
+
+    if (is_foreground && index >= 0 && index < 8 && color->highlight == ColorStatusSet)
     {
-    case ColorTypeAnsi:
-    {
-        int ansi_idx = color_data.ansi_index;
-        if (color_data.ansi_index >= 0 && color_data.ansi_index < 8 && color->highlight == ColorStatusSet) {
-            ansi_idx = color_data.ansi_index + 8;
-        }
-        int base = is_foreground ? ((ansi_idx & 0x08) ? 90 : 30) : ((ansi_idx & 0x08) ? 100 : 40);
-        len = XSPRINTF(buffer + *offset, "%d", (ansi_idx & 0x07) + base);
-        if (is_foreground && (ansi_idx & 0x08) && (color->highlight != ColorStatusSet))
-        {
-            len += XSPRINTF(buffer + *offset + len, ";1"); // Bold for bright colors if highlight not set
-        }
-        *offset += len;
-        break;
+        index += 8;
     }
-    case ColorTypeXTerm:
+
+    const bool is_basic = (index >= 0 && index < 16);
+
+    if (type == ColorTypeAnsi || (type == ColorTypeTrueColor && is_basic))
     {
-        int xterm_idx = color_data.xterm_index;
-        if (color_data.ansi_index >= 0 && color_data.ansi_index < 8 && color->highlight == ColorStatusSet) {
-            xterm_idx = colorDefinitions[color_data.ansi_index + 8].xterm_index;
-        }
-        len = XSPRINTF(buffer + *offset, "%s%d", is_foreground ? C_ANSI_XTERM_PREFIX_FG : C_ANSI_XTERM_PREFIX_BG, xterm_idx);
-        *offset += len;
-        break;
+        int number = is_basic ? index : color_data.ansi_index;
+
+        *offset += XSPRINTF(buffer + *offset, "%d", ((number < 8) ? 30 + number : 82 + number) + (is_foreground ? 0 : 10));
     }
-    case ColorTypeTrueColor:
+    else if (type == ColorTypeXTerm)
     {
-        ColorRGB rgb = color_data.truecolor;
-        if (color_data.ansi_index >= 0 && color_data.ansi_index < 8 && color->highlight == ColorStatusSet) {
-            rgb = colorDefinitions[color_data.ansi_index + 8].truecolor;
-        }
-        len = XSPRINTF(buffer + *offset, "%s%d;%d;%d", is_foreground ? C_ANSI_TRUECOLOR_PREFIX_FG : C_ANSI_TRUECOLOR_PREFIX_BG, rgb.r, rgb.g, rgb.b);
-        *offset += len;
-        break;
+        *offset += XSPRINTF(buffer + *offset, "%s%d", is_foreground ? C_ANSI_XTERM_PREFIX_FG : C_ANSI_XTERM_PREFIX_BG, index);
     }
-    default:
-        break;
+    else if (type == ColorTypeTrueColor)
+    {
+        const ColorRGB rgb = color_data.truecolor;
+
+        *offset += XSPRINTF(buffer + *offset, "%s%d;%d;%d", is_foreground ? C_ANSI_TRUECOLOR_PREFIX_FG : C_ANSI_TRUECOLOR_PREFIX_BG, rgb.r, rgb.g, rgb.b);
     }
 }
 

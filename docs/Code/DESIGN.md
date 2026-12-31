@@ -4,6 +4,7 @@ Why the server is made as it is, by subject: what each part does, what was chose
 
 - [The Code of the Server](#the-code-of-the-server)
 - [Characters](#characters)
+- [Colors](#colors)
 - [Programs Beside the Game](#programs-beside-the-game)
 - [Telnet](#telnet)
 - [SQL](#sql)
@@ -94,6 +95,14 @@ The width on the screen is another number: `日` is one character on two columns
   - Output: each connection has its character set, chosen by the Telnet option CHARSET, by the command `CHARSET`, or guessed from what the client sends. `utf8_to_client()` replaces what a client cannot show. The modules always get UTF-8.
   - The names of players: `utf8_one_alphabet()` has its own table, because `utf8proc` does not know the alphabets. At most 63 bytes.
   - Passwords: the accents typed before were removed before the password was stored. When the first try fails, the thread tries again without them.
+
+## Colors
+
+In the texts of the game, a color is always exact. It becomes what the client can show at the last moment, in `level_ansi_stream()`: a function that reduces it before takes it from all the readers.
+
+- **Two sorts of colors.** The letters and the numbers 0 to 15 are those of the terminal, that its user can choose: they stay `ESC[31m` or `ESC[91m`, and `%xr` in an attribute. The others are a value, `ESC[38;2;r;g;bm` and `%x<#rrggbb>`. `xterm_index`, less than 16 or not, tells them apart: `#800000` is not the red of the terminal.
+- **The closest color** is found with CIEDE2000, among the 240 fixed colors of xterm or the 16 of the terminal. We compared it with the distance in CIELAB (HyAB) and in OKLab: both turn more colors into grays. But this formula was made for colors close to each other. Among only 16, a sky blue became a gray: from a distance of 30 to the grays (`CLEAR_COLOR`), a color cannot become one.
+- The table of `ansi_color.c` has the answers for the named and numbered colors. The test `colorconversions` checks that the numbered ones are the same as those of the formula.
 
 ## Programs Beside the Game
 

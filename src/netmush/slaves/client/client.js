@@ -87,11 +87,6 @@
     return `rgb(${gray} ${gray} ${gray})`;
   }
 
-  /* The game sends its 16 usual colors this way to the characters with the flag COLOR24BIT. Dark blue on black
-     cannot be read: the page uses its own colors for them, like a terminal does */
-  const USUAL = ["0 0 0", "128 0 0", "0 128 0", "128 128 0", "0 0 128", "128 0 128", "0 128 128", "192 192 192",
-    "128 128 128", "255 0 0", "0 255 0", "255 255 0", "0 0 255", "255 0 255", "0 255 255", "255 255 255"];
-
   /* 38;5;n or 38;2;r;g;b: returns the color, or null, and removes its codes */
   function longColor(codes) {
     const kind = codes.shift();
@@ -101,12 +96,7 @@
       return null;
     }
 
-    if (kind === 5) {
-      return values[0];
-    }
-
-    const usual = USUAL.indexOf(values.join(" "));
-    return usual >= 0 ? usual : `rgb(${values.join(" ")})`;
+    return kind === 5 ? values[0] : `rgb(${values.join(" ")})`;
   }
 
   function changeStyle(text) {

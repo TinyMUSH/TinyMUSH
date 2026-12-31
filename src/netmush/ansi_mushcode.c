@@ -26,27 +26,41 @@
 #include <string.h>
 
 /**
- * @brief Find the letter of a color.
+ * @brief Find the letter of a color. Only the colors of the terminal have one: #800000 is not its red.
  *
  * @param color The color.
- * @param highlight true if the text is highlighted: the bright colors then have a letter too.
+ * @param highlight true for the text with h: its bright colors then have a letter too.
  * @param bright Set to true for a bright color.
  * @return The letter of the foreground color, or '\0' if this color has none.
  */
 static char color_letter(const ColorInfo *color, bool highlight, bool *bright)
 {
-    *bright = false;
+    const int index = color->xterm_index;
 
-    for (int i = 0; i < (highlight ? 16 : 8); i++)
+    *bright = (index >= 8 && index < 16 && highlight);
+    return (index >= 0 && (index < 8 || *bright)) ? (char)colorDefinitions[index % 8].mush_code : '\0';
+}
+
+/**
+ * @brief Write a color without a letter: `#rrggbb`, or its number for a color of the terminal.
+ *
+ * @param buffer Result, of 16 bytes
+ * @param prefix What comes before
+ * @param color  The color
+ * @param suffix What comes after
+ */
+static void write_color_number(char *buffer, const char *prefix, const ColorInfo *color, const char *suffix)
+{
+    const ColorRGB rgb = color->truecolor;
+
+    if (color->xterm_index >= 0 && color->xterm_index < 16)
     {
-        if (memcmp(&color->truecolor, &colorDefinitions[i].truecolor, sizeof(ColorRGB)) == 0)
-        {
-            *bright = (i >= 8);
-            return (char)colorDefinitions[i % 8].mush_code;
-        }
+        snprintf(buffer, 16, "%s%d%s", prefix, color->xterm_index, suffix);
     }
-
-    return '\0';
+    else
+    {
+        snprintf(buffer, 16, "%s#%02x%02x%02x%s", prefix, rgb.r, rgb.g, rgb.b, suffix);
+    }
 }
 
 /**
@@ -65,7 +79,7 @@ bool color_state_is_set(const ColorState *color)
 /**
  * @brief Generates the percent substitutions of a ColorState, such as %xh%xr.
  *
- * A color without a letter is written `%x<#rrggbb>`. The substitutions apply to
+ * A color without a letter is written `%x<#rrggbb>`, or `%x<9>` for one of the terminal. The substitutions apply to
  * a normal text: they start with %xn if the state has a reset.
  *
  * @param color The color state.
@@ -74,7 +88,7 @@ bool color_state_is_set(const ColorState *color)
 char *color_state_to_mush_code(const ColorState *color)
 {
     char codes[2][16] = {"", ""}; /* Foreground, background */
-    bool bright[2] = {false, false};
+    bool bright = false, not_used;
     bool highlight = (color->highlight == ColorStatusSet);
 
     for (int is_background = 0; is_background < 2; is_background++)
@@ -86,7 +100,7 @@ char *color_state_to_mush_code(const ColorState *color)
             continue;
         }
 
-        char letter = color_letter(info, highlight, &bright[is_background]);
+        char letter = color_letter(info, highlight && !is_background, is_background ? &not_used : &bright);
 
         if (letter)
         {
@@ -94,16 +108,15 @@ char *color_state_to_mush_code(const ColorState *color)
         }
         else
         {
-            snprintf(codes[is_background], sizeof(codes[is_background]), "%%x<%s#%02x%02x%02x>", is_background ? "/" : "", info->truecolor.r, info->truecolor.g, info->truecolor.b);
+            write_color_number(codes[is_background], is_background ? "%x</" : "%x<", info, ">");
         }
     }
 
-    /* %xh makes the colors that follow it bright, and only these */
-    return XASPRINTF("mush code", "%s%s%s%s%s%s%s%s%s",
+    /* %xh makes the text color that follows it bright, and only this one */
+    return XASPRINTF("mush code", "%s%s%s%s%s%s%s%s",
                      color->reset == ColorStatusReset ? "%xn" : "",
-                     bright[0] ? "" : codes[0], bright[1] ? "" : codes[1],
-                     highlight ? "%xh" : "",
-                     bright[0] ? codes[0] : "", bright[1] ? codes[1] : "",
+                     bright ? "%xh" : "", codes[0], codes[1],
+                     (highlight && !bright) ? "%xh" : "",
                      color->underline == ColorStatusSet ? "%xu" : "",
                      color->flash == ColorStatusSet ? "%xf" : "",
                      color->inverse == ColorStatusSet ? "%xi" : "");
@@ -148,7 +161,6 @@ char *color_state_to_letters(const ColorState *color)
 
     if (color->foreground.is_set == ColorStatusSet)
     {
-        const ColorRGB *rgb = &color->foreground.truecolor;
         char letter = color_letter(&color->foreground, highlight, &bright);
 
         if (letter)
@@ -157,7 +169,7 @@ char *color_state_to_letters(const ColorState *color)
         }
         else
         {
-            snprintf(foreground, sizeof(foreground), "#%02x%02x%02x", rgb->r, rgb->g, rgb->b);
+            write_color_number(foreground, "", &color->foreground, "");
             numbers = true;
         }
     }
@@ -167,8 +179,7 @@ char *color_state_to_letters(const ColorState *color)
 
     if (color->background.is_set == ColorStatusSet)
     {
-        const ColorRGB *rgb = &color->background.truecolor;
-        char letter = color_letter(&color->background, highlight, &bright);
+        char letter = color_letter(&color->background, false, &bright);
 
         if (letter)
         {
@@ -176,7 +187,7 @@ char *color_state_to_letters(const ColorState *color)
         }
         else
         {
-            snprintf(background, sizeof(background), "/#%02x%02x%02x", rgb->r, rgb->g, rgb->b);
+            write_color_number(background, "/", &color->background, "");
         }
     }
 

@@ -42,6 +42,21 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1549
+
+- **The colors are the same for everybody, and closer to what was written.**
+  - `ansi()` used the flags of the player who runs the code: from a player without colors, nobody saw the color, and from one with 16 colors, everybody saw one of the 16. It now keeps the exact color, as `%x` did, and each reader gets the closest one that their client can show.
+  - The letters are the colors of the terminal for all the clients. With `COLOR24BIT`, `%xb` was always `#000080`, almost impossible to read on black. With `COLOR256`, `%xr` and `ansi(r)` were two different reds. `@colormap` now changes them for these clients too.
+  - `NOBLEED` and `@colormap` no longer reduce everything to 16 colors.
+  - With 16 colors, a clear color no longer becomes a gray or white: orange is yellow, and sky blue is cyan. A wrong number in the formula of the distance between colors is corrected too, for the blues.
+  - A number or a name no longer makes the text bold: `ansi(208,...)` did, `ansi(#ff8700,...)` did not. `+` makes it bold.
+  - `h` no longer makes the background bright, as in TinyMUSH 3: `ansi(hwB,...)` is white on dark blue.
+  - `h` before an exact color keeps this color.
+- `ansi()` and `%x` accept `#f80` for `#ff8800`, and `ansi()` accepts effects before a number: `ansi(u#ff0000,...)`, that `ansipos()` already returned.
+- The names of exits can have any color. The semicolon in the code of an exact or a bright color was taken for the end of the name: an orange exit was shown as `[38`.
+- `sort()`, `isort()` and `sortkey()` compared the codes of the colors: a red `b` came before a green `a`, and colored numbers were sorted as texts.
+- Several codes of color that follow each other take less room in an attribute.
+
 ### v4.0.0.1542
 
 - `help credits` names those who wrote TinyMUSH 4 and TinyMUSH 3, and `help credits2` has four more names. [AUTHORS.md](AUTHORS.md) now tells who did what in 3.2, 3.3 and 4.0.

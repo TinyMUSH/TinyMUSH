@@ -62,44 +62,133 @@ static void set_color_by_xterm_index(ColorState *state, int xterm_index, bool is
     color_info->truecolor = colorDefinitions[xterm_index].truecolor;
 }
 
+/** @brief Numbers in a sequence of colors, at most. The longest that the server writes has 15 */
+#define MAX_CODES 32
+
+/**
+ * @brief Read a long color, after its 38 or 48: `5;n`, `2;r;g;b`, or the same with `:`
+ *
+ * @param state         The color state to update.
+ * @param codes         Numbers that follow. -1 for one that is not written.
+ * @param count         How many
+ * @param is_long       They are all separated by `:`, and nothing else follows
+ * @param is_background true for background, false for foreground.
+ * @return How many of them belong to this color
+ */
+static int read_long_color(ColorState *state, const int *codes, int count, bool is_long, bool is_background)
+{
+    if (count >= 2 && codes[0] == 5)
+    {
+        set_color_by_xterm_index(state, codes[1], is_background);
+        return 2;
+    }
+
+    if (count >= 4 && codes[0] == 2)
+    {
+        /* With `:`, the number of a color space can come before the color: 38:2::r:g:b */
+        const int first = (is_long && count >= 5) ? 2 : 1;
+        uint8_t values[3];
+
+        for (int i = 0; i < 3; i++)
+        {
+            const int value = codes[first + i];
+
+            values[i] = (value < 0) ? 0 : (value > 255) ? 255 : value;
+        }
+
+        ansi_get_color_from_rgb(state, (ColorRGB){values[0], values[1], values[2]}, is_background);
+        return is_long ? count : 4;
+    }
+
+    return count; /* Unknown: its numbers are not effects */
+}
+
 /**
  * @brief Parses an ANSI escape code and updates the color state.
  *
  * @param state The color state to update.
- * @param code The ANSI code string (e.g., "31" or "38;5;196").
+ * @param code The ANSI code string (e.g., "31" or "38;5;196"). A number that is not written is a 0.
  */
-static bool ansi_parse_ansi_code(ColorState *state, const char *code)
+static void ansi_parse_ansi_code(ColorState *state, const char *code)
 {
     if (!code)
-        return false;
+        return;
 
-    /* ESC[m is the same as ESC[0m */
-    if (!*code)
-        code = "0";
-
-    bool changed = false;
     state->reset = ColorStatusNone;
 
     /* A link of clickable(): a reset ends it too */
     if (*code == '=')
     {
         state->link = strtoull(code + 1, NULL, 10);
-        return true;
+        return;
     }
 
-    char *copy = XMALLOC(strlen(code) + 1, "copy");
-    strcpy(copy, code);
-    char *token = strtok(copy, ";");
+    int codes[MAX_CODES];
+    bool joined[MAX_CODES + 1] = {false}; /* After a `:`, it belongs to the number before */
+    int count = 0;
 
-    while (token)
+    while (count < MAX_CODES)
     {
-        int num = atoi(token);
-        switch (num)
+        int value = -1;
+
+        for (; isdigit((unsigned char)*code); code++)
+        {
+            value = ((value < 0) ? 0 : (value > 9999) ? 9999 : value * 10) + (*code - '0');
+        }
+
+        codes[count++] = value;
+
+        /* Other characters are not a color: ignore them */
+        code += strcspn(code, ";:");
+
+        if (!*code)
+        {
+            break;
+        }
+
+        joined[count] = (*code++ == ':');
+    }
+
+    for (int i = 0; i < count; i++)
+    {
+        const int number = (codes[i] < 0) ? 0 : codes[i];
+
+        if (number == 38 || number == 48)
+        {
+            int length = 0;
+
+            while (i + 1 + length < count && joined[i + 1 + length])
+            {
+                length++;
+            }
+
+            const bool is_long = (length > 0);
+
+            i += read_long_color(state, codes + i + 1, is_long ? length : count - i - 1, is_long, number == 48);
+            continue;
+        }
+
+        if (number >= 30 && number <= 37)
+        {
+            set_color_by_ansi_index(state, number - 30, false);
+        }
+        else if (number >= 40 && number <= 47)
+        {
+            set_color_by_ansi_index(state, number - 40, true);
+        }
+        else if (number >= 90 && number <= 97)
+        {
+            set_color_by_ansi_index(state, number - 82, false);
+        }
+        else if (number >= 100 && number <= 107)
+        {
+            set_color_by_ansi_index(state, number - 92, true);
+        }
+
+        switch (number)
         {
         case 0: // reset
-            *state = (ColorState){0};
-            state->reset = ColorStatusReset;
-            changed = true;
+            *state = (ColorState){.reset = ColorStatusReset};
             break;
         case 1: // bold
             state->highlight = ColorStatusSet;
@@ -125,127 +214,22 @@ static bool ansi_parse_ansi_code(ColorState *state, const char *code)
         case 27: // no inverse
             state->inverse = ColorStatusReset;
             break;
-        // fg colors 30-37
-        case 30: set_color_by_ansi_index(state, 0, false); changed = true; break;
-        case 31: set_color_by_ansi_index(state, 1, false); changed = true; break;
-        case 32: set_color_by_ansi_index(state, 2, false); changed = true; break;
-        case 33: set_color_by_ansi_index(state, 3, false); changed = true; break;
-        case 34: set_color_by_ansi_index(state, 4, false); changed = true; break;
-        case 35: set_color_by_ansi_index(state, 5, false); changed = true; break;
-        case 36: set_color_by_ansi_index(state, 6, false); changed = true; break;
-        case 37: set_color_by_ansi_index(state, 7, false); changed = true; break;
-        // bright fg 90-97
-        case 90: set_color_by_ansi_index(state, 8, false); changed = true; break;
-        case 91: set_color_by_ansi_index(state, 9, false); changed = true; break;
-        case 92: set_color_by_ansi_index(state, 10, false); changed = true; break;
-        case 93: set_color_by_ansi_index(state, 11, false); changed = true; break;
-        case 94: set_color_by_ansi_index(state, 12, false); changed = true; break;
-        case 95: set_color_by_ansi_index(state, 13, false); changed = true; break;
-        case 96: set_color_by_ansi_index(state, 14, false); changed = true; break;
-        case 97: set_color_by_ansi_index(state, 15, false); changed = true; break;
-        // bg 40-47
-        case 40: set_color_by_ansi_index(state, 0, true); changed = true; break;
-        case 41: set_color_by_ansi_index(state, 1, true); changed = true; break;
-        case 42: set_color_by_ansi_index(state, 2, true); changed = true; break;
-        case 43: set_color_by_ansi_index(state, 3, true); changed = true; break;
-        case 44: set_color_by_ansi_index(state, 4, true); changed = true; break;
-        case 45: set_color_by_ansi_index(state, 5, true); changed = true; break;
-        case 46: set_color_by_ansi_index(state, 6, true); changed = true; break;
-        case 47: set_color_by_ansi_index(state, 7, true); changed = true; break;
-        // bright bg 100-107
-        case 100: set_color_by_ansi_index(state, 8, true); changed = true; break;
-        case 101: set_color_by_ansi_index(state, 9, true); changed = true; break;
-        case 102: set_color_by_ansi_index(state, 10, true); changed = true; break;
-        case 103: set_color_by_ansi_index(state, 11, true); changed = true; break;
-        case 104: set_color_by_ansi_index(state, 12, true); changed = true; break;
-        case 105: set_color_by_ansi_index(state, 13, true); changed = true; break;
-        case 106: set_color_by_ansi_index(state, 14, true); changed = true; break;
-        case 107: set_color_by_ansi_index(state, 15, true); changed = true; break;
         case 39: // fg reset
             reset_color_data(&state->foreground);
-            changed = true;
             break;
         case 49: // bg reset
             reset_color_data(&state->background);
-            changed = true;
             break;
-        case 38: // extended fg
-        {
-            token = strtok(NULL, ";");
-            if (token)
-            {
-                int mode = atoi(token);
-                if (mode == 5)
-                {
-                    token = strtok(NULL, ";");
-                    if (token)
-                    {
-                        int idx = atoi(token);
-                        set_color_by_xterm_index(state, idx, false);
-                        changed = true;
-                    }
-                }
-                else if (mode == 2)
-                {
-                    token = strtok(NULL, ";");
-                    int r = token ? atoi(token) : 0;
-                    token = strtok(NULL, ";");
-                    int g = token ? atoi(token) : 0;
-                    token = strtok(NULL, ";");
-                    int b = token ? atoi(token) : 0;
-                    state->foreground.is_set = true;
-                    state->foreground.truecolor = (ColorRGB){r, g, b};
-                    // Compute CIELAB once and reuse for both lookups
-                    ColorCIELab lab = ansi_rgb_to_cielab(state->foreground.truecolor);
-                    state->foreground.ansi_index = ansi_find_closest_color_with_lab(lab, ColorTypeAnsi).ansi_index;
-                    state->foreground.xterm_index = ansi_find_closest_color_with_lab(lab, ColorTypeXTerm).xterm_index;
-                    changed = true;
-                }
-            }
-            break;
-        }
-        case 48: // extended bg similar
-        {
-            token = strtok(NULL, ";");
-            if (token)
-            {
-                int mode = atoi(token);
-                if (mode == 5)
-                {
-                    token = strtok(NULL, ";");
-                    if (token)
-                    {
-                        int idx = atoi(token);
-                        set_color_by_xterm_index(state, idx, true);
-                        changed = true;
-                    }
-                }
-                else if (mode == 2)
-                {
-                    token = strtok(NULL, ";");
-                    int r = token ? atoi(token) : 0;
-                    token = strtok(NULL, ";");
-                    int g = token ? atoi(token) : 0;
-                    token = strtok(NULL, ";");
-                    int b = token ? atoi(token) : 0;
-                    state->background.is_set = true;
-                    state->background.truecolor = (ColorRGB){r, g, b};
-                    // Compute CIELAB once and reuse for both lookups
-                    ColorCIELab lab = ansi_rgb_to_cielab(state->background.truecolor);
-                    state->background.ansi_index = ansi_find_closest_color_with_lab(lab, ColorTypeAnsi).ansi_index;
-                    state->background.xterm_index = ansi_find_closest_color_with_lab(lab, ColorTypeXTerm).xterm_index;
-                    changed = true;
-                }
-            }
-            break;
-        }
         default:
             break;
         }
-        token = strtok(NULL, ";");
+
+        /* 4:3 is a curly underline: the server only knows the straight one */
+        while (i + 1 < count && joined[i + 1])
+        {
+            i++;
+        }
     }
-    XFREE(copy);
-    return changed;
 }
 
 /**
@@ -333,7 +317,13 @@ bool ansi_parse_ansi_to_sequences(const char *input, ColorSequence *sequences)
             new_color.link = 0;
 
             // If a color or an effect changed, add sequence
-            if (!colorstate_equal(&current_color, &new_color))
+            if (!colorstate_equal(&current_color, &new_color) && sequences->count && sequences->data[sequences->count - 1].position == output_pos)
+            {
+                /* Several codes without a text between them are one color */
+                sequences->data[sequences->count - 1].color = new_color;
+                current_color = new_color;
+            }
+            else if (!colorstate_equal(&current_color, &new_color))
             {
                 sequences->data = XREALLOC(sequences->data, (sequences->count + 1) * sizeof(ColorSequenceData), "sequences array");
                 sequences->data[sequences->count].position = output_pos;
@@ -478,6 +468,10 @@ char *translate_string_ansi(const char *str, int type)
 
                 if (parse_and_apply_ansi_sequence(&cursor, &next))
                 {
+                    /* Several codes without a text between them are one color */
+                    while (parse_and_apply_ansi_sequence(&cursor, &next))
+                        ;
+
                     next.link = 0;
 
                     if (!colorstate_equal(&next, &current))

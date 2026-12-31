@@ -273,7 +273,7 @@ int ok_password(const char *password, dbref player)
 int ok_exit_name(const char *name)
 {
 	char *p, *lastp, *s;
-	char *buff = XSTRDUP(name, "buff"); /* munchable buffer */
+	char *buff = ansi_strip_ansi(name); /* munchable buffer. The code of a color can have a semicolon too */
 
 	/*
 	 * walk down the string, checking lengths. skip leading spaces.
