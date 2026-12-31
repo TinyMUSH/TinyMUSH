@@ -48,7 +48,7 @@ The softcode is described in the game: start with `help`. `help PennMUSH` is for
 | [FLATFILE_FORMAT.md](Code/FLATFILE_FORMAT.md) | What a flatfile contains, line by line |
 | [DESIGN.md](Code/DESIGN.md) | Why the server is made as it is, by subject |
 | [PLAN.md](Code/PLAN.md) | What remains to do |
-| [SPACE.md](Code/SPACE.md) | Plan of the space engine, a module to come |
+| [SPACE.md](Code/SPACE.md) | The space engine: its choices, its physics, its measures |
 | [AGENTS.md](../AGENTS.md) | Instructions for AI assistants |
 | [Source code documentation](https://tinymush.github.io/TinyMUSH/) | Made by Doxygen from the source code |
 

@@ -14,4 +14,4 @@ This module moves ships in space: place, speed, direction, engines, fuel, travel
 | `space_data.c` | Systems, bodies, and their file |
 | `space.h` | What they share |
 
-[SPACE.md](../../../docs/Code/SPACE.md) has the choices, and what remains to do. The tests are `space`, `spaceorbits`, `spacepilot`, `spacelanding`, `spaceorders`, `spacecontacts`, `spacesensors` and `spacecombat` in `scripts/server_tests.py`: they compare the ships with formulas that they compute themselves.
+[SPACE.md](../../../docs/Code/SPACE.md) has the choices. The tests are `space`, `spaceorbits`, `spacepilot`, `spacelanding`, `spaceorders`, `spacecontacts`, `spacesensors`, `spacecombat` and `spacedemo` in `scripts/server_tests.py`: they compare the ships with formulas that they compute themselves.

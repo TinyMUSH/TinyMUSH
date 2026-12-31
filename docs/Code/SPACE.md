@@ -1,8 +1,8 @@
-# Plan of the Space Engine
+# The Space Engine
 
 A module, `space`, that simulates ships and planets. **The module does the physics and the navigation. The softcode does the ship**: its rooms, consoles, crew and texts. The energy, the weapons and the damage are shared: the module calculates them, the softcode decides what they mean.
 
-The choices of [Decided](#decided) are approved; the rest of this page is a proposal, that each step can correct. [Steps](#steps) tells what is written.
+The choices of [Decided](#decided) are approved. All the [steps](#steps) are written.
 
 - [Decided](#decided)
 - [Where This Engine Stands](#where-this-engine-stands)
@@ -38,7 +38,7 @@ The choices of [Decided](#decided) are approved; the rest of this page is a prop
 
 HSpace and ASpace, made for PennMUSH, are examples of what exists. Both come with their own consoles, engines, weapons and messages: a game that wants something else must change their C code. Here, a game changes its softcode.
 
-**No code comes from them.** For this plan, we only read their help, the names of their commands and parameters, and their licenses. Who writes this module does not open their source. The formulas come from books and papers on orbits and rigid bodies, and the source comments name them.
+**No code comes from them.** We only read their help, the names of their commands and parameters, and their licenses. Who writes this module does not open their source. The formulas come from books and papers on orbits and rigid bodies, and the source comments name them.
 
 ## What the Module Knows
 
@@ -180,22 +180,30 @@ One file for the module, as the mail and the bulletin board: text, with a format
 
 The module works in the server, in `mod_space_do_second()`, once per second. A slave beside the game would not block it, but each function would then wait for an answer.
 
-The limit is 5 ms per second, on the Release build, for 1000 coasting ships, 200 with thrust and 200 that detect. This is a target, not a measure: step 1 has the first test, and each step measures again. If a second takes too long, the module says so in the log, and `@space` shows it. If the target cannot be reached, a slave is studied again.
+Measures on the Release build, for each second:
 
-Parameters limit the systems, the bodies, the contacts of a ship, and the steps of a second.
+| Game | Work |
+|---|---|
+| 1000 ships that coast | 0.25 ms |
+| 800 ships, 200 of them under autopilot | 1.7 ms |
+| 1000 ships on low orbits, that can touch each other | 5 ms with a factor of 60, 37 ms with 1000 |
+| 200 ships that have more than 100 contacts each | 10 ms |
+| 300 ships with 9 devices each, that shoot | 15 ms |
+| 50 ships that land in the same second | 114 ms, once |
+
+The expensive work has a limit for the whole game: the shocks, the sensors and the plans of a second. Past it, some shocks are not seen, and the last ships look around at the next second. A second of more than 100 ms is written in the log, and `@space` shows the last one. Parameters limit the systems, the bodies and the steps.
 
 ## Steps
 
-Each step is a branch, with its tests, its help and the measure of its load. Each ends with something that can be tried in the game. Nothing is published before step 5, unless it is asked.
+1. **Bodies and motion**: systems and clocks, thrust, rotation and fuel, file and flatfiles, rights.
+2. **Planets and orbits**: fixed orbits, orbits of the ships, spheres of gravity, time factor.
+3. **Navigation**: the orders, `spplan()`, the assisted mode, the end of an order.
+4. **Contacts between bodies**: collisions, warnings, docking, landing, gates and jumps.
+5. **Detection**: signatures, contacts, hidden ships, line of sight.
+6. **Systems and combat**: energy, health and level of the devices, beams, missiles, shields and damage.
+7. **Demonstration**: a [small world](../../src/modules/space/demo/README.md), with a big ship and a small one that use the same parents.
 
-1. **Bodies and motion.** *Written: 1000 ships need 0.25 ms per second.* The module, systems and clocks, ships with thrust, rotation and fuel, records and flatfiles, rights, `spget()` and `spset()`. *To try: a ship that accelerates, turns, and is still there after a restart.*
-2. **Planets and orbits.** *Written.* Fixed orbits, orbits of the ships, spheres of gravity, time factor. *To try: an Eagle around the Moon.*
-3. **Navigation.** *Written: 800 ships, with 200 under autopilot, need 1.7 ms per second. A landing costs 2 ms for one second, just before the ground.* The orders, `spplan()`, the assisted mode, the end of an order. *To try: from the Earth to the Moon with one order.*
-4. **Contacts between bodies.** *Written: 1000 ships on low orbits need 3.7 ms per second at a factor of 60. With a much faster clock, some shocks are not seen: the work of a second has a limit.* Collisions, warnings, docking, landing, gates and jumps. *To try: from a pad of the base to a station, and back.*
-5. **Detection.** *Written: 1000 ships, with 200 that have more than 100 contacts each, need 10 ms per second; 5 ms with 60 contacts.* Signatures, contacts, hidden ships, line of sight. *To try: two ships that look for each other behind the Moon.*
-6. **Systems and combat.** *Written: 300 ships with 9 devices each, that shoot, need less than 15 ms per second, sensors included.* Energy, health and level of the systems, beams, missiles, shields and damage. *To try: two ships that fight, and an engineer who chooses between shields and engines.*
-7. **Demonstration.** *Written: [demo](../../src/modules/space/demo/README.md). The Eagle of Moonbase Alpha remains.* A small system, and in softcode a parent for the ships, one for the consoles with their roles, to copy and to change. A big ship and a small one use the same. Then the Eagle of Moonbase Alpha, on a copy of the game first.
-
+A ship that already exists in softcode can keep its rooms, commands and texts. For the Eagle of Moonbase Alpha, tried on a copy of this game, only the `@wait` of a flight was replaced: by an order of `sporder()`, and by `` SPACE`DONE `` for its end. `spplan()` refuses a flight without enough fuel, and `` SPACE`DONE `` with another result than `done` sends a tow, so that nobody stays lost in space.
 
 ## Tests
 
@@ -209,7 +217,7 @@ The physics has right answers. They are computed by an independent program in th
 | The same flight with a factor of 1 and of 1000 | The same place |
 | Stop and restart at any moment, both databases, flatfile | The same place, the same clock |
 | Two ships at 100 km/s toward each other | A collision |
-| Each order, from random places | It arrives, with the duration and fuel of `spplan()` within 1 % |
+| Each order, from random places | It arrives, with the duration of `spplan()`, and its fuel within 5 % |
 | Contacts | The same as a direct computation; nothing about a hidden ship in any answer |
 
 Then random calls on the AddressSanitizer build, with infinite, `NaN` and huge numbers, and the three platforms: the last digits of `sin()` can be different on Arm and macOS, so the tests compare with a margin.
@@ -220,7 +228,7 @@ Then random calls on the AddressSanitizer build, with infinite, `NaN` and huge n
 |---|---|
 | The entry into a sphere of gravity, or a collision, is missed | Search on the whole path with a limit on the distance covered, compared with small steps in the tests |
 | The autopilot never finishes: it oscillates or lacks thrust | Each order has an end: done, impossible, or too long |
-| Too many events for the queue | Grouped, and limited for each ship |
+| Too many events for the queue | Limited for each ship: 20 new contacts and 3 messages in a second |
 | A softcode finds a hidden ship through another function | All the answers about a stranger go through its contact, in one place of the code |
 | A time factor that does not suit everybody | One for each system, chosen by the game; a system for combat can stay at 1 |
 | Real distances are boring | The factor, the thrust and the size of the systems are data: a game can put its Moon 1000 km away |

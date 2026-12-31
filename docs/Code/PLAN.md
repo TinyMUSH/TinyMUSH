@@ -4,7 +4,7 @@ Updated on December 30, 2026, after v4.0.0.1549.
 
 What remains to do, and how we work. [DESIGN.md](DESIGN.md) tells how each part was made and why, and [CHANGELOG.md](../../CHANGELOG.md) what each version changed.
 
-**Step 28: the space engine.** A module that simulates ships and planets, with the ship itself in softcode. Its plan is in [SPACE.md](SPACE.md). It is not started.
+**Step 28: the space engine.** A module that simulates ships and planets, with the ship itself in softcode. It is written: [SPACE.md](SPACE.md) has its choices. It is not published.
 
 The 27 steps before it are finished: see [below](#finished-steps).
 
