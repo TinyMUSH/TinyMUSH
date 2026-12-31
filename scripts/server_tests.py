@@ -2579,6 +2579,17 @@ def test_crash_recovery(new_server, checks):
     checks.check("the new object", "<Box> <kept> <Renamed>" in found, repr(found))
 
 
+def test_cut_colors(new_server, checks):
+    """A text so long that its last color code is cut is still true, or false."""
+    client = god(new_server("cutcolors"))
+
+    for start in ("", "y", "yy", "yyy"):
+        for function, answer in (("candbool(1,{})", "1"), ("notbool({})", "0"), ("t({})", "1")):
+            text = function.format(f"{start}[repeat([ansi(hb,q)],8000)]")
+            seen = client.run(f"think <[{text}]>")
+            checks.check(text, f"<{answer}>" in seen, repr(seen[:200]))
+
+
 def test_full_output(new_server, checks):
     """A long output arrives whole: it fills the blocks of the server to their last byte."""
     wizard = god(new_server("fulloutput"))
@@ -20394,6 +20405,7 @@ TESTS = {
     "escapes": test_escapes,
     "colornumbers": test_color_numbers,
     "colors": test_colors,
+    "cutcolors": test_cut_colors,
     "colorconversions": test_color_conversions,
     "colorfunctions": test_color_functions,
     "grepfunctions": test_grep_functions,
