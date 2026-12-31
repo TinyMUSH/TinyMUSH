@@ -790,6 +790,7 @@ void empty_obj(dbref obj)
 		}
 		else
 		{
+			keep_destroyed(targ);
 			destroy_obj(NOTHING, targ);
 		}
 	}
@@ -799,6 +800,7 @@ void empty_obj(dbref obj)
 void destroy_exit(dbref exit)
 {
 	dbref loc;
+	keep_destroyed(exit);
 	loc = Exits(exit);
 	s_Exits(loc, remove_first(Exits(loc), exit));
 	destroy_obj(NOTHING, exit);
@@ -807,6 +809,7 @@ void destroy_exit(dbref exit)
 /** @brief Destroy a thing, now */
 void destroy_thing(dbref thing)
 {
+	keep_destroyed(thing);
 	move_via_generic(thing, NOTHING, Owner(thing), 0);
 	empty_obj(thing);
 	destroy_obj(NOTHING, thing);
@@ -815,7 +818,9 @@ void destroy_thing(dbref thing)
 /** @brief Destroy a room, now */
 void destroy_room(dbref room)
 {
+	keep_destroyed(room);
 	empty_obj(room);
+	keep_destroyed_end();
 	destroy_obj(NOTHING, room);
 }
 
@@ -825,6 +830,7 @@ void destroy_player(dbref victim)
 	dbref aowner, player;
 	int count, aflags, alen;
 	char *buf, *a_dest, *cpa__p, *cpa__tokp;
+	keep_destroyed(victim);
 	/*
 	 * Bye bye...
 	 */

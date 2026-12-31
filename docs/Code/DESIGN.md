@@ -534,6 +534,19 @@ Pages written in softcode (`@respond` in PennMUSH) are not taken: `netmush-api` 
 - **The key is evaluated for the child**, and the lock of the child replaces the one of its parents.
 - **One function tells the lock that counts**: `object_lock()`. Do not read the attribute of a lock directly, except to show or copy what is on the object.
 
+## Copies of Objects
+
+`object_copies.c` has `@recover` and `@snapshot`, two ideas of RhostMUSH. The code is ours. RhostMUSH keeps the destroyed objects in the database, with a flag; here, they are files, in `<database>/<name>.objects`.
+
+- **A file for each object, in the format of the flatfiles** (`flat4_write_object()`): names for the flags and the attributes, and a checksum. A destroyed object is not in the database any more, so nothing else has to know that it exists, and its number can be used again.
+- **The copy is made just before the destruction** (`keep_destroyed()`), and not by `@destroy`: the object can change in the ten minutes between them. The objects that the check of the database destroys because they are damaged have no copy.
+- **A number in a copy is right if the object that has it now is older than the copy** (`still_there()`). The number of a destroyed player can be the one of another player.
+- **An object that comes back under another number has a new date of creation**, because what remembers an object uses both.
+- **Only wizards can recover**, and only #1 for what only #1 can give (`flags_need_god()`, `powers_need_god()`). If not, destroying then recovering would be a way to get it.
+- **When there are too many copies, those of the owner who has the most of them go first**: a player who creates and destroys objects in a loop does not remove the copies of the others.
+- **A snapshot has only the attributes and the locks.** `/load` checks each attribute as if the player typed it, for what is on the object and for what comes back. The password and what nobody can see are not in the file.
+- **Neither in the backups nor in the flatfiles**, as the history of the connections.
+
 ## Functions and Commands of TinyMUX and PennMUSH
 
 [TinyMUX](https://github.com/brazilofmux/tinymux), by Brazilofmux, and [PennMUSH](https://github.com/pennmush/pennmush) come from the same family. What we take from them keeps its name, so that a softcode can go from one server to the other, and gives credit to them.
@@ -605,3 +618,4 @@ So do these ones. `textsearch()` only exists in PennMUSH:
 
 - From TinyMUX: the compiler of softcode (JIT), Lua in the server, SQLite as the storage of the game, and clients for each system: too much to maintain for what they give here. Neither are the reality levels, `@email`, `@icmd`, `@dbclean`, and `@protect`: our aliases, 10 for each player, already reserve names.
 - From PennMUSH: `@respond`, `@sitelock` and `@config`, which we have in another form; `checkpass()` and `pcreate()`, for security; `buy`, `@suggest`, `accent()`, `ns...()`, `@recycle`.
+- From RhostMUSH: `strmath()`, with 11 arguments: `iter()` and `vadd()` do it.

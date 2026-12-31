@@ -128,6 +128,9 @@ void cf_init(void)
 	mushconf.login_fail_limit = 10;
 	mushconf.connection_log = 0;
 	mushconf.connection_log_days = 30;
+	mushconf.recover_days = 30;
+	mushconf.recover_size = 50;
+	mushconf.snapshot_limit = 20;
 	mushconf.login_fail_period = 60;
 	mushconf.output_limit = 16384;
 	mushconf.paycheck = 0;

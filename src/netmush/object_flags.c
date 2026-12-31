@@ -1341,6 +1341,21 @@ int convert_flags(dbref player, char *flaglist, FLAGSET *fset, FLAG *p_type)
     return 1;
 }
 
+/** @brief Does an object have a flag that only #1 can give? */
+bool flags_need_god(dbref thing)
+{
+    for (const FLAGENT *fp = next_flag(NULL); fp; fp = next_flag(fp))
+    {
+        /* The others are set by the server */
+        if (!(fp->listperm & CA_NO_DECOMP) && (flag_word(thing, fp) & fp->flagvalue) && (fp->handler == fh_god || (fp->handler == fh_powerful && fp->flagvalue == WIZARD)))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /**
  * @brief Produce commands to set flags on target.
  *

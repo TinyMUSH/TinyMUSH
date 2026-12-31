@@ -136,6 +136,7 @@ extern void do_prog(dbref player, dbref cause, int key, char *name, char *comman
 /* cmd_quota.c */
 extern void load_quota(int q_list[], dbref player, int qtype);
 extern void save_quota(int q_list[], dbref player, int qtype);
+extern void fix_remaining_quota(dbref player);
 extern void do_quota(dbref player, dbref cause, int key, char *arg1, char *arg2);
 
 /* cmd_redirect.c */
