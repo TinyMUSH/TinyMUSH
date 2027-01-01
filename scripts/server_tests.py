@@ -192,6 +192,7 @@ from tinymush_client import ApiError, TinyMUSH
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 GOD_PASSWORD = "potrzebie"
 TIMEOUT = 20
+START_TIMEOUT = 60  # To open a port can take more than 10 seconds on WSL2, when many programs do it
 # Last line of WHO: "2 Players logged in, 3 record, no maximum."
 WHO_END = b" logged in, "
 # Running a file fails while another process has it open for writing. A process that starts during a copy
@@ -281,7 +282,7 @@ class Server:
             raise Failure(f"port {self.port} is already used by another program")
 
         self.launch(args)
-        end = time.time() + 60
+        end = time.time() + START_TIMEOUT
 
         while time.time() < end:
             if self.process.poll() is not None:
@@ -16407,7 +16408,7 @@ def refused_writes(server, checks):
         server.process = subprocess.Popen(["./netmush", "-d", server.config], cwd=server.dir, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
                                           preexec_fn=lambda: signal.signal(signal.SIGXFSZ, signal.SIG_IGN), restore_signals=False)
 
-    checks.check("start", wait_for(lambda: accepts(server)), read_file(os.path.join(server.dir, "output.log"))[-1500:])
+    checks.check("start", wait_for(lambda: accepts(server), START_TIMEOUT), read_file(os.path.join(server.dir, "output.log"))[-1500:])
     client = god(server)
     client.run("&NOTE me=kept")
     client.run("think create(Handler,10)")
@@ -16476,7 +16477,7 @@ def test_full_disk(new_server, checks):
         server.process = subprocess.Popen(["./netmush", "-d", server.config], cwd=server.dir, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
                                           preexec_fn=limit, restore_signals=False)
 
-    checks.check("start with a limit", wait_for(lambda: accepts(server)), read_file(os.path.join(server.dir, "output.log"))[-1500:])
+    checks.check("start with a limit", wait_for(lambda: accepts(server), START_TIMEOUT), read_file(os.path.join(server.dir, "output.log"))[-1500:])
     client = god(server)
 
     try:
