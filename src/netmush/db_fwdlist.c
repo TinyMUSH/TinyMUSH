@@ -349,7 +349,7 @@ static int list_ck(const LIST_KIND *kind, dbref player, dbref thing, char *atext
 
     count = 0;
 
-    if (atext && *atext)
+    if (*atext)
     {
         fp = (OBJECT_LIST *)XMALLOC(sizeof(OBJECT_LIST), "fp");
         fp->data = NULL;
@@ -377,7 +377,7 @@ static int list_ck(const LIST_KIND *kind, dbref player, dbref thing, char *atext
         XFREE(fp);
     }
 
-    return ((count > 0) || !atext || !*atext);
+    return ((count > 0) || !*atext);
 }
 
 /**
