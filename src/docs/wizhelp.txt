@@ -2617,7 +2617,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   See also: down_motd_message, max_players.
 
 & function_cpu_limit
-  Config directive: function_cpu_limit <num>.  Default: 60
+  Config directive: function_cpu_limit <num>.  Default: 5
  
   This directive sets the maximum amount of CPU time, in seconds, that a
   command may take, with all the commands that it runs at once, such as those
@@ -2628,7 +2628,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   attributes, check its permissions, and so forth). If the CPU limit
   is exceeded, the string '#-1 FUNCTION CPU LIMIT EXCEEDED' is returned.
  
-  If this parameter is set to 0, no CPU limit will be enforced.
+  If this parameter is set to 0, no CPU limit will be enforced. The whole game
+  waits while a command works: keep this number small.
  
   Note that CPU time is measured in clock ticks of actual execution,
   rather than in "wall clock" time. Thus, if a MUSH's host server is

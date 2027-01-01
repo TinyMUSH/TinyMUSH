@@ -304,7 +304,7 @@ void cf_init(void)
 	mushconf.func_nest_lim = 50;
 	mushconf.func_invk_lim = 2500;
 	mushconf.parse_stack_limit = 64;
-	mushconf.func_cpu_lim_secs = 60;
+	mushconf.func_cpu_lim_secs = 5;
 	mushconf.ntfy_nest_lim = 20;
 	mushconf.fwdlist_lim = 100;
 	mushconf.propdir_lim = 10;
