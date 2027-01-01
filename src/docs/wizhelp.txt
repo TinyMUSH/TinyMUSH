@@ -3376,7 +3376,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Config parameter: parse_stack_limit <number>.  Default: 64
  
   Specifies how many brackets and parentheses can be open inside one another
-  when the server looks for the end of an argument: 8000 at most.
+  when the server looks for the end of an argument: 16384 at most.
  
   See also: function_recursion_limit.
  

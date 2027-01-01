@@ -2957,7 +2957,7 @@ def test_extreme_settings(new_server, checks):
     seen = wizard.run("@pcreate Jo=Same12-pass")
     checks.check("a player", "New player" in seen, seen)
 
-    for limit, allowed in ((2147483647, False), (-5, True), (8000, True)):
+    for limit, allowed in ((2147483647, False), (16385, False), (-5, True), (16384, True)):
         seen = wizard.run(f"@admin parse_stack_limit={limit}")
         checks.check(f"parse_stack_limit {limit}", ("Set." in seen) == allowed, seen)
         checks.check(f"functions, with parse_stack_limit {limit}", "<3>" in wizard.run("think <[add(1,2)]>"))
