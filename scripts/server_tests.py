@@ -7742,6 +7742,68 @@ def test_slow_client(new_server, checks):
     server.stop()
 
 
+def test_unread_connection(new_server, checks):
+    """A client that does not read cannot stay when the game disconnects it, and its waiting commands do not run."""
+    if not os.path.exists("/proc/self/fd"):
+        print("       unreadconnection: needs /proc, nothing tested")
+        return
+
+    server = new_server("main", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 20\ncommand_quota_increment 1\noutput_limit 1000000\n")
+    server.start()
+    client = god(server)
+
+    for name in ("Joe", "Ann"):
+        client.run(f"@pcreate {name}=Same12-pass")
+
+    def connections():
+        """The sockets of the program: one for the network and one for the game, for each client."""
+        program, count = slave_process(server), 0
+
+        for fd in os.listdir(f"/proc/{program}/fd"):
+            try:
+                count += os.readlink(f"/proc/{program}/fd/{fd}").startswith("socket:")
+            except OSError:
+                pass
+
+        return count
+
+    alone = connections()
+    visitors = [Client(server), Client(server)]
+
+    for name, visitor in zip(("Joe", "Ann"), visitors):
+        # The system must not keep all the text for a client that does not read
+        visitor.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+        visitor.send(f"connect {name} Same12-pass")
+
+    checks.check("connected", wait_for(lambda: "<1 1>" in client.run("think <[gt(conn(*Joe),-1)] [gt(conn(*Ann),-1)]>")))
+
+    # For Joe, more than what the system can keep: 4 MB for Linux
+    for visitor, commands, lines in zip(visitors, (12, 1), (100, 20)):
+        for _ in range(commands):
+            visitor.send(f"think iter(lnum({lines}),pemit(me,repeat(x,8000)))")
+
+        for number in range(200):
+            visitor.send(f"&c{number} me=1")
+
+    time.sleep(2)
+    client.run("@boot Joe")
+    client.run("@boot Ann")
+    found = client.run("think <[conn(*Joe)] [conn(*Ann)]>")
+    checks.check("out of the game at once", "<-1 -1>" in found, found)
+    before = client.run("think <[words(lattr(*Joe/c*))]>").split("<")[1]
+
+    # This one reads at last: it has the end of its text
+    text = closed_after(visitors[1]) or b""
+    checks.check("the last text", b"xxxx" in text and b"xxxx" not in text[-20:], repr(text[-200:]))
+    checks.check("the other one never reads, and is closed", wait_for(lambda: connections() <= alone, 45), f"{connections()} sockets, {alone} before")
+    after = client.run("think <[words(lattr(*Joe/c*))]>").split("<")[1]
+    checks.check("its commands did not go on", before == after and not before.startswith("200"), f"{before} {after}")
+    visitors[0].close()
+    client.close()
+    server.stop()
+
+
 def test_other_slaves(new_server, checks):
     """netmush-dns and netmush-password: the game never needs them to go on."""
     server = new_server("main")
@@ -21238,6 +21300,7 @@ TESTS = {
     "telnettls": test_telnet_tls,
     "connectionslave": test_connection_slave,
     "slowclient": test_slow_client,
+    "unreadconnection": test_unread_connection,
     "otherslaves": test_other_slaves,
     "frozenslaves": test_frozen_slaves,
     "busyport": test_busy_port,
