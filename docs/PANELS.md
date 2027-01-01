@@ -33,7 +33,7 @@ think set(me,STARTUP:@hook/before internalgoto=[num(Panels)]/LEAVES;@hook/after 
 - The buttons use the number of each exit, such as `goto #12`, never its name: see [Commands](#commands).
 - `SHOWN` hides what is `DARK`. Change it if your game hides things in another way.
 
-To add your own panel, write its attribute, then send it from the same places. For example, with the health of the player in the attribute `HEALTH`:
+To add your own panel, write its attribute, then send it from the same places. Go to the Master Room first, or write the number of the object in place of `Panels`: its name no longer works from elsewhere. For example, with the health of the player in the attribute `HEALTH`:
 
 ```mush
 &STATUS Panels=json(object,id,json(string,status),title,json(string,Status),order,json(number,-1),items,json(array,json(object,type,json(string,gauge),key,json(string,health),label,json(string,Health),value,json(number,default(%0/HEALTH,100)),low,json(number,25),color,json(string,green))))

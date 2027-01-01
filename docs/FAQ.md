@@ -37,7 +37,7 @@ For another player, a wizard types `@newpassword <player> = <new password>` in t
 
 The server writes to `game/logs/netmush.log`. The `log` and `log_options` parameters choose what it writes, and `divert_log` sends one type of information to its own file.
 
-`@restart` and `@logrotate` close the files, rename them with the date in seconds at the end, and start new ones. The server never deletes the old files: remove them when you no longer need them.
+`@logrotate`, `@restart` and each start of the server close the files, rename them with their date at the end, and start new ones. The server never deletes the old files: remove them when you no longer need them.
 
 ## How do I use multiple guests?
 
@@ -46,9 +46,9 @@ The parameters below go in `netmush.conf`. Restart the server after you change i
 1. @pcreate a prototype guest character. Name it whatever you want (although
    you should use a descriptive name like 'Guest'), and use any password you
    want (it doesn't really matter, as the prototype guest can never connect).
-   Set guest_char_num to the database number of the prototype guest character.
-   Note that this is just the bare number of the object, not a dbref, i.e.,
-   'guest_char_num 5' not 'guest_char_num #5'.
+   Set guest_char_num to the database number of the prototype guest character,
+   such as 'guest_char_num 5'. This character must exist before the server
+   starts with this parameter.
 
 2. You may want to set the following things on the prototype guest
    character, which are inherited by every guest character: the amount of
