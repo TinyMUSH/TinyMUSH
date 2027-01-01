@@ -1408,19 +1408,29 @@ void list_buftrace(dbref player)
 	list_rawmemory(player);
 }
 
+/** @brief What \@list raw_memory shows of a block. To show it can free blocks: their texts never change, they do */
+typedef struct
+{
+	const char *file;	  /*!< Without its directory */
+	const char *function; /*!< Function that asked for the block */
+	const char *var;	  /*!< What the block is for */
+	size_t size;		  /*!< Its size */
+	int line;			  /*!< Line in the file */
+} MEMLINE;
+
 /**
  * @brief Helper function to sort the trace table.
  *
  * This function is used by list_rawmemory for sorting the trace table via qsort()
  *
- * @param p1       Pointer to the first MEMTRACK struct to compare.
- * @param p2       Pointer to the second MEMTRACK struct to compare.
+ * @param p1       Pointer to the first MEMLINE struct to compare.
+ * @param p2       Pointer to the second MEMLINE struct to compare.
  * @return int     Result of the comparison (see man qsort()).
  */
 static int __xsorttrace(const void *p1, const void *p2)
 {
-	const MEMTRACK *m1 = *(MEMTRACK *const *)p1, *m2 = *(MEMTRACK *const *)p2;
-	int r = strncmp(filename_only(m1->file), filename_only(m2->file), 28);
+	const MEMLINE *m1 = p1, *m2 = p2;
+	int r = strncmp(m1->file, m2->file, 28);
 
 	if (r == 0)
 	{
@@ -1446,7 +1456,8 @@ static int __xsorttrace(const void *p1, const void *p2)
 
 void list_rawmemory(dbref player)
 {
-	MEMTRACK *tptr = NULL, **t_array = NULL;
+	MEMTRACK *tptr = NULL;
+	MEMLINE *t_array = NULL;
 	size_t n_tags = 0, total = 0, c_tags = 0, c_total = 0, u_tags = 0;
 	size_t i = 0, j = 0;
 	char *s1 = NULL;
@@ -1464,7 +1475,7 @@ void list_rawmemory(dbref player)
 
 		if (n_tags > 1)
 		{
-			t_array = (MEMTRACK **)calloc(n_tags, sizeof(MEMTRACK *));
+			t_array = (MEMLINE *)calloc(n_tags, sizeof(MEMLINE));
 
 			if (!t_array)
 			{
@@ -1474,23 +1485,23 @@ void list_rawmemory(dbref player)
 
 			for (i = 0, tptr = mushstate.raw_allocs; tptr != NULL; i++, tptr = tptr->next)
 			{
-				t_array[i] = tptr;
+				t_array[i] = (MEMLINE){filename_only(tptr->file), tptr->function, tptr->var, tptr->size, tptr->line};
 			}
 
-			qsort((void *)t_array, n_tags, sizeof(MEMTRACK *), (int (*)(const void *, const void *))__xsorttrace);
+			qsort(t_array, n_tags, sizeof(MEMLINE), __xsorttrace);
 
 			for (i = 0; i < n_tags;)
 			{
 				u_tags++;
 				c_tags = 0;
 				c_total = 0;
-				s1 = XNASPRINTF("%-28.28s %6d %-19.19s %-20.20s", filename_only(t_array[i]->file), t_array[i]->line, t_array[i]->function, t_array[i]->var);
+				s1 = XNASPRINTF("%-28.28s %6d %-19.19s %-20.20s", t_array[i].file, t_array[i].line, t_array[i].function, t_array[i].var);
 
 				// The same place in the code follows
 				for (j = i; j < n_tags && !__xsorttrace(&t_array[i], &t_array[j]); j++)
 				{
 					c_tags++;
-					c_total += t_array[j]->size;
+					c_total += t_array[j].size;
 				}
 
 				i = j;

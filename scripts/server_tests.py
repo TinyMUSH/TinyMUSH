@@ -2604,6 +2604,39 @@ def test_full_output(new_server, checks):
         checks.check(f"no zero in the lines of {size} characters", b"\0" not in text, str(text.count(b"\0")))
 
 
+def test_nested_lists(new_server, checks):
+    """A $-command that runs at once can read the attributes of an object: those after it are still tried."""
+    server = new_server("nestedlists")
+    client = god(server)
+
+    for command in ("@create Toy", "drop Toy", "@set Toy=commands", "@create Box", "drop Box", "@create Ear", "drop Ear", "@set Ear=monitor", "&HEARD Ear=^* never:think"):
+        client.run(command)
+
+    for number in range(40):
+        client.run(f"&FILL_{number} Box=text")
+
+    for reader in ("think [objmem(Box)]", "examine Box", "examine/debug Box", "look Box", "@decompile Box", "@sweep", "@snapshot Box"):
+        client.run(f"&A1 Toy=$zork:{reader}")
+        client.run("&A2 Toy=$zork:@pemit %#=second")
+        client.run("&A3 Toy=$zork:@pemit %#=third")
+        client.run("@set Toy/A1=now")
+        client.send("zork")
+
+        try:
+            client.read_until(b"third", 5)
+            found = True
+        except Failure:
+            found = False
+
+        checks.check(reader, found)
+
+    # The lines of this list do not fit in the output: to make room, the server frees blocks that the list counts
+    client.run("@admin output_limit=8000")
+    client.sock.sendall(b"@list raw_memory\n" * 20)
+    time.sleep(1)
+    checks.check("@list raw_memory with a full output", "ready" in god(server).run("think ready"))
+
+
 def test_raw_memory(new_server, checks):
     """@list raw_memory has one line for each place in the code, in order, and the right totals."""
     wizard = god(new_server("rawmemory"))
@@ -20486,6 +20519,7 @@ TESTS = {
     "crashrecovery": test_crash_recovery,
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
+    "nestedlists": test_nested_lists,
     "signalinlog": test_signal_in_log,
     "charactercuts": test_character_cuts,
     "addressrestart": test_address_restart,
