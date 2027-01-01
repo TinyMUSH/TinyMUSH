@@ -145,7 +145,7 @@ Both sides send JSON objects encoded in UTF-8: one by message of WebSocket, or o
 | `{"id":14,"op":"data","name":"Core.Hello","value":{"a":1}}` | Send data to the softcode |
 | `{"id":4,"op":"quit"}` | Close the session |
 
-- `id` is optional: a number or a string, at most 64 characters. The response repeats it.
+- `id` is optional: a number or a string, at most 64 characters with its quotes. The response repeats it.
 - Requests are handled in order. You can send several without waiting for the responses.
 - A request has at most 65536 bytes, and no objects or arrays inside, except in the `value` of `data`.
 - The text of a command is a single line, like on Telnet. So is the text of `eval`. The value of `set` can have several lines.
@@ -249,17 +249,17 @@ Otherwise, it gives `location` if the player can find the object.
 
 ### Mail and Bulletin Board
 
-The modules `mail` and `bbs` add their own operations. Without the module, the error is `unknown_op`. They do no more than the commands of the game, and need access to the one in the last column, so `api_operations` does not refuse them. The texts are kept as they are: nothing is evaluated.
+The modules `mail` and `bbs` add their own operations. Without the module, the error is `unknown_op`. They do no more than the commands of the game, and need access to the one in the last column, so `api_operations` does not refuse them. The texts are kept as they are: nothing is evaluated. The signature of the player (`@signature`) follows the text of a mail.
 
 | Operation | Fields of the request | Fields of the response | Command |
 |---|---|---|---|
 | `mail_list` | `before`, optional | `folder` (the current one), `count`, `unread`, `messages`, `more` | `@mail` |
-| `mail_read` | `mail` | Those of a message, `to`, `cc`, `text`. The message is then read | `@mail` |
+| `mail_read` | `mail` | Those of a message except `mail` and `number`, and `to`, `cc`, `text`. The message is then read | `@mail` |
 | `mail_send` | `to`, `subject`, `text` | `recipients`: how many players received it | `@mail` |
 | `mail_clear`, `mail_unclear` | `mail` | A cleared message goes away when the player disconnects | `@mail` |
 | `board_groups` | | `groups`: for each one `group` (its number), `name`, `count`, `unread`, `joined`, `writable` | `@bbread` |
 | `board_list` | `group`, and `before`, optional | `name`, `count`, `writable`, `messages`, `more` | `@bbread` |
-| `board_read` | `group`, `post` | Those of a message, `days` before it goes away (0 for never), `own` if the player can remove it, `text`. The message is then read | `@bbread` |
+| `board_read` | `group`, `post` | Those of a message except `post`, and `days` before it goes away (0 for never), `own` if the player can remove it, `text`. The message is then read | `@bbread` |
 | `board_catchup` | `group` | Marks all the messages of the group as read | `@bbcatchup` |
 | `board_post` | `group`, `title`, `text` | `post`, `number` | `@bbpost` |
 | `board_remove` | `group`, `post` | | `@bbremove` |
