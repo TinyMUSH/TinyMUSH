@@ -1,6 +1,6 @@
 # Known Bugs in TinyMUSH
 
-Last review: January 1, 2027, for v4.0.0.1691.
+Last review: January 1, 2027, for v4.0.0.1696.
 
 TinyMUSH 4.0 is alpha software. This page lists the problems that are known and still open. [CHANGELOG.md](CHANGELOG.md) tells what each version changed. To report another one, open an [issue](https://github.com/TinyMUSH/TinyMUSH/issues). Report security problems in private, as explained in [SECURITY.md](SECURITY.md).
 
