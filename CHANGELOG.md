@@ -45,6 +45,11 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1722
+
+- `regedit()` does not take a group whose number is too large for another one: `$4294967297` gave the first group.
+- For the authors of modules: a module includes only `module.h`, and its table of commands says what each function receives, as in `{.two_args = do_x}`. A module written for an older version needs this change: see [MODULES.md](docs/Code/MODULES.md).
+
 ### v4.0.0.1707
 
 - A program that uses the public API always learns why it is disconnected. When its message was too long, the connection could be cut before it received the reason (1009).

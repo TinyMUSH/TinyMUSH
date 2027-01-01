@@ -20,6 +20,7 @@
 #include "prototypes.h"
 
 #include <ctype.h>
+#include <limits.h>
 #include <string.h>
 #include <pcre2.h>
 
@@ -201,7 +202,10 @@ void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref 
                 r++;
             }
 
-            offset = strtoul(r, &endsub, 10);
+            /* A number that does not fit is not the one of another group: -1 has none */
+            unsigned long group = strtoul(r, &endsub, 10);
+
+            offset = (group <= INT_MAX) ? (int)group : -1;
 
             if (r == endsub || (have_brace && *endsub != '}'))
             {
