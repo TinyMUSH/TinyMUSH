@@ -36,7 +36,6 @@ extern HASHTAB mod_skeleton_data_htab;
  * ============================================================================
  */
 
-extern MODVER mod_skeleton_version;
 
 /* ============================================================================
  * FUNCTION PROTOTYPES
