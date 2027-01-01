@@ -7581,7 +7581,7 @@ See also: hasmodule(), modules().
   Example:
     ... From TinyJerk's perspective ...
     > @emit Wizard is a jerk!
-    Wizard is a jerk.
+    Wizard is a jerk!
  
    ... From Wizard's perspective, Wizard is set NOSPOOF ...
    [TinyJerk(#226)] Wizard is a jerk!
@@ -8888,8 +8888,8 @@ performed and the walk down the list stops.
   Examples:
     > @pemit me=vunit(2 0 0)
       1 0 0
-    > @pemit me=vmul(vunit(5 6 7),vmag(5 6 7))
-      5 6 7
+    > @pemit me=vunit(3 4)
+      0.6 0.8
 
 & INC()
   Function: inc(<number>)
@@ -9329,7 +9329,7 @@ performed and the walk down the list stops.
   Returns 1 if <text> is a valid regular expression, and 0 if not.
  
   Example:
-    > think isregexp(a+b) isregexp(+)
+    > think [isregexp(a+b)] [isregexp(+)]
     1 0
  
   See also: regmatch(), REGEXPS.
@@ -11355,11 +11355,11 @@ performed and the walk down the list stops.
     3 - oranges - 7
     You say, ""
     > @eval list(lnum(1,5),## - #@ - #! - [iter(lnum(##),##:#@:#!)])
-    1 - 1 - 1 - 0:1:2
-    2 - 2 - 1 - 0:1:2 1:2:2
-    3 - 3 - 1 - 0:1:2 1:2:2 2:3:2
-    4 - 4 - 1 - 0:1:2 1:2:2 2:3:2 3:4:2
-    5 - 5 - 1 - 0:1:2 1:2:2 2:3:2 3:4:2 4:5:2
+    1 - 1 - 0 - 0:1:1
+    2 - 2 - 0 - 0:1:1 1:2:1
+    3 - 3 - 0 - 0:1:1 1:2:1 2:3:1
+    4 - 4 - 0 - 0:1:1 1:2:1 2:3:1 3:4:1
+    5 - 5 - 0 - 0:1:1 1:2:1 2:3:1 3:4:1 4:5:1
  
   See also: iter(), ibreak(), itext(), inum(), ilev(), parse(), loop().
  
@@ -12392,7 +12392,7 @@ performed and the walk down the list stops.
     > say parent(me)
     You say, "#-1"
     > say My va is [v(va)].
-    You say, "My va is "
+    You say, "My va is ."
     > @parent me=test
     Parent set.
     > say parent(me)
