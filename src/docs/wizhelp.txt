@@ -1932,7 +1932,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   See also: cache_width.
 
 & cache_width
-  Config parameter: cache_width <width>.  Default: 20
+  Config parameter: cache_width <width>.  Default: 200
  
   Specifies the number of buckets in the database cache.  A hashing function
   is used to assign attributes to a particular bucket, where a linear search
@@ -2071,7 +2071,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   See also: @admin, @list config_permissions, config_access, PERMISSIONS.
  
 & conn_timeout
-  Config parameter: conn_timeout <num>.  Default: 60
+  Config parameter: conn_timeout <num>.  Default: 120
   Specifies how many seconds a new network connection may remain open before
   connecting to a character before being automatically disconnected.
 
@@ -2262,7 +2262,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   See also: player_starting_home.
 
 & dig_cost
-  Config parameter: dig_cost <amount>.  Default: 1
+  Config parameter: dig_cost <amount>.  Default: 10
   Specifies how much the @dig command costs.
 
 & divert_log
@@ -3586,14 +3586,14 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   See also: have_pueblo, pueblo_message.
  
 & queue_active_chunk
-  Config parameter: queue_idle_chunk <num>.  Default: 0
+  Config parameter: queue_active_chunk <num>.  Default: 10
   Specifies the number of commands to be run from the player queue when the
   check for network traffic indicates that there is data needing to be
   read from or written to the network.
   See also: queue_idle_chunk.
 
 & queue_idle_chunk
-  Config parameter: queue_idle_chunk <num>.  Default: 3
+  Config parameter: queue_idle_chunk <num>.  Default: 10
   Specifies the number of commands to be run from the player queue when the
   check for network traffic indicates that there is no data needing to be
   read from or written to the network.
@@ -3607,9 +3607,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   See also: player_queue_limit.
 
 & quiet_look
-  Config parameter: quiet_look <yes/no>.  Default: No
-  Indicates whether or not players are shown the attributes set on an object
-  when they look at it.  Not recommended.
+  Config parameter: quiet_look <yes/no>.  Default: Yes
+  With 'no', players also see the attributes set on an object when they look
+  at it, as with the command examine.  Not recommended.
 
 & quiet_whisper
   Config parameter: quiet_whisper <yes/no>.  Default: Yes
@@ -3927,7 +3927,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   @pcreate or the connection screen.
 
 & status_file
-  Config parameter: status_file <filename>.  Default: shutdown.status
+  Config parameter: status_file <filename>.
+  Default: <game>/logs/<name of the game>.SHUTDOWN
  
   If you give an argument to the @shutdown command, that argument is written
   out to the file named by this directive.  The file can be used by an

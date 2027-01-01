@@ -310,7 +310,7 @@ Two accesses, for two uses, with the same operations:
 
 | Subject | Choice |
 |---|---|
-| Existing configurations | `module api`, `api_socket` and `api_max_sessions` still work. The log tells the new name of the module |
+| Existing configurations | `module api`, `api_socket` and `api_max_sessions` worked until v4.0.0.1420 |
 | WebSocket | One JSON object by message, the same as on the local socket |
 | Port | `api_port`, 0 by default: nothing is public without it |
 | Encryption | `wss` with `tls_certificate`. Without a certificate, only `127.0.0.1`, for a web server that adds TLS |
