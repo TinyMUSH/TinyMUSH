@@ -816,31 +816,9 @@ dbref get_programmer(dbref target)
  */
 dbref find_connected_name(dbref player, char *name)
 {
-	DESC *d, *dnext;
-	dbref found;
-	found = NOTHING;
+	const dbref found = find_connected_ambiguous(player, name);
 
-	for (d = descriptor_list, dnext = ((d != NULL) ? d->next : NULL); d; d = dnext, dnext = ((dnext != NULL) ? dnext->next : NULL))
-		if (d->flags & DS_CONNECTED)
-		{
-			if (Good_obj(player) && !See_Hidden(player) && Hidden(d->player))
-			{
-				continue;
-			}
-
-			if (!string_prefix(Name(d->player), name))
-			{
-				continue;
-			}
-
-			if ((found != NOTHING) && (found != d->player))
-			{
-				return NOTHING;
-			}
-
-			found = d->player;
-		}
-	return found;
+	return (found == AMBIGUOUS) ? NOTHING : found;
 }
 
 /**
