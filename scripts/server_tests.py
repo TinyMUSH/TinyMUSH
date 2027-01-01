@@ -2723,6 +2723,32 @@ def test_moving_lists(new_server, checks):
     server.stop()
 
 
+def test_help_defaults(new_server, checks):
+    """The values by default that the help of the wizards gives are those of the server."""
+    server = new_server("helpdefaults", start=False)
+    write_file(server.config, f"port {server.port}\nstatus_file logs/stopped.txt\ncommand_quota_max 100000\n" + "".join(f"module {name}\n" for name in ("mail", "comsys", "bbs", "space", "sql", "agent")))
+    server.start()
+    client = god(server)
+    texts = [os.path.join(SCRIPTS, "..", "src", "docs", "wizhelp.txt")] + glob.glob(os.path.join(SCRIPTS, "..", "src", "modules", "*", "wizhelp.txt"))
+    wrong, count = [], 0
+
+    for path in texts:
+        with open(path, encoding="utf-8") as file:
+            for page, name, value in re.findall(r"(?m)^& ([^\n]+)\n *Config (?:parameter|directive): *([a-z_0-9]+)[^\n]*?Default: *(yes|no|\d+)(?![\w.]*\d)\b", file.read(), re.I):
+                found = re.search(r"(?s)<(.*?)>", client.run(f"think <[config({name})]>"))[1]
+                expected = {"yes": "1", "no": "0"}.get(value.lower(), value)
+                count += 1
+
+                # A page can be about two parameters, such as login_fail_limit and login_fail_period
+                if found.lstrip("#") != expected and name not in ("port", "command_quota_max", "skeleton_enabled", "connection_log"):
+                    wrong.append((page, name, value, found))
+
+    checks.check("the values of the help", count > 100 and not wrong, f"{count} {wrong}")
+    client.send("@shutdown All is well")
+    status = os.path.join(server.dir, "logs", "stopped.txt")
+    checks.check("status_file", wait_for(lambda: os.path.exists(status) and "All is well" in read_file(status)))
+
+
 def test_slow_regexps(new_server, checks):
     """A regular expression that tries too many ways to fit a text does not hold the game."""
     client = god(new_server("slowregexps"))
@@ -20651,6 +20677,7 @@ TESTS = {
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
     "slowregexps": test_slow_regexps,
+    "helpdefaults": test_help_defaults,
     "movinglists": test_moving_lists,
     "placeloops": test_place_loops,
     "nestedlists": test_nested_lists,

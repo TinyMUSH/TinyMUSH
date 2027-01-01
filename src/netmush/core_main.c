@@ -1146,7 +1146,13 @@ static void set_process_files(void)
 {
 	mushconf.pid_file = XASPRINTF("mushconf.pid_file", "%s/%s.pid", mushconf.pid_home, mushconf.mush_shortname);
 	mushconf.db_file = XASPRINTF("mushconf.db_file", "%s.db", mushconf.mush_shortname);
-	mushconf.status_file = XASPRINTF("mushconf.status_file", "%s/%s.SHUTDOWN", mushconf.log_home, mushconf.mush_shortname);
+
+	if (!mushconf.status_file || !*mushconf.status_file)
+	{
+		XFREE(mushconf.status_file);
+		mushconf.status_file = XASPRINTF("mushconf.status_file", "%s/%s.SHUTDOWN", mushconf.log_home, mushconf.mush_shortname);
+	}
+
 	mushstate.restarting = find_restart_db();
 }
 
