@@ -7440,6 +7440,48 @@ def test_public_api(new_server, checks):
         checks.check(f"{name}: {reason}", found == reason, str(found))
         client.close()
 
+    # The server refuses a message at its start: the client can finish it, then learns why
+    def refused(client):
+        try:
+            client.send(1, b"a" * 1000000)
+            return client.message(), client.read()
+        except OSError as error:
+            return repr(error)
+
+    client = connected()
+    found = refused(client)
+    checks.check("a long message is read to its end", found == (1009, None), str(found))
+
+    # But nobody can keep the connection, or send without an end
+    def cut(client, data, pause):
+        start = time.time()
+
+        try:
+            while time.time() - start < TIMEOUT:
+                client.sock.sendall(data)
+                time.sleep(pause)
+        except OSError:
+            return True
+
+        return False
+
+    # Those that are leaving do not count in the limit of an address
+    leaving = [RawWebSocket(port, b"GET / HTTP/1.1\r\nHost: x\r\n\r\n") for _ in range(15)]
+    found = [late.answer()[:12] for late in leaving]
+    leaving += [RawWebSocket(port, b"GET / HTTP/1.1\r\nHost: x\r\n\r\n") for _ in range(15)]
+    found += [late.answer()[:12] for late in leaving[15:]]
+    checks.check("30 clients that are leaving", found == ["HTTP/1.1 200"] * 30, str(found))
+
+    for late in leaving:
+        late.close()
+
+    checks.check("a client that does not leave is cut", cut(client, b"a", 0.1))
+    client.close()
+    client = connected()
+    client.send(1, b"", length=65537)
+    checks.check("a client that sends without an end is cut", cut(client, b"a" * 1000000, 0))
+    client.close()
+
     # The game
     joe = TinyMUSH(url, TIMEOUT)
     joe.login("Joe", "Same12-pass")
@@ -7570,6 +7612,11 @@ def test_public_api(new_server, checks):
     checks.check("a long text with TLS", found["output"] == ["y" * 7000])
     client.send(8, (1000).to_bytes(2, "big"))
     checks.check("close with TLS", client.message() == 1000 and client.read() is None)
+    client = secure()
+    client.message()
+    found = refused(client)
+    checks.check("a long message with TLS", found == (1009, None), str(found))
+    client.close()
 
     try:
         plain = RawWebSocket(port)

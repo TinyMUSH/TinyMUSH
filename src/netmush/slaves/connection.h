@@ -52,6 +52,7 @@ typedef struct client
 	void *secure;		   /*!< Its session of OpenSSL, if there is one */
 	char address[INET6_ADDRSTRLEN]; /*!< Its address, with opens_later */
 	int port;			   /*!< Its port */
+	bool leaving;		   /*!< We send nothing more: only wait for the client to close the connection. Set by finish() */
 	bool opening;		   /*!< The game must still get the end of its connection */
 	struct client *next; /*!< Next client, or NULL */
 } CLIENT;

@@ -330,6 +330,7 @@ Two accesses, for two uses, with the same operations:
 | Port | `api_port`, 0 by default: nothing is public without it |
 | Encryption | `wss` with `tls_certificate`. Without a certificate, only `127.0.0.1`, for a web server that adds TLS |
 | Operations | Allowed from the network with the permissions of the player. A parameter refuses `eval`, `get`, `set` and `examine` |
+| End of a connection | The slave stops sending, then reads and drops what still comes, for 2 seconds and 16 MB at most. To close with unread bytes resets the connection, and the client could lose the reason |
 | Page of the client | Built in `netmush-api`, which gives it on the same port. No file is read, so no other one can be asked |
 
 ### Security

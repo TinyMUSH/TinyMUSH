@@ -706,7 +706,7 @@ static bool is_refused(const char *address)
 
 	for (const CLIENT *c = clients; c; c = c->next)
 	{
-		if (c->game < 0 || c->opening)
+		if ((c->game < 0 && !c->leaving) || c->opening)
 		{
 			count++;
 			same += !strcmp(c->address, address);
