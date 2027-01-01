@@ -10210,6 +10210,44 @@ def test_tells_other(new_server, checks):
     checks.check("@reject: the other player", "Reject message sent to Ann." in other, repr(other))
 
 
+def test_destroyed_carrier(new_server, checks):
+    """What an object or a player contains goes to another place when they are destroyed."""
+    server = new_server("destroyedcarrier")
+    wizard, joe = players(server, "Joe")
+    wizard.run("@pcreate Ann=Same12-pass")
+
+    def value(text):
+        return re.search("<(.*?)>", wizard.run(f"think <[{text}]>"))[1]
+
+    # A player who carries a thing, and another player
+    pebble = re.search(r"#\d+", wizard.run("@create Pebble"))[0]
+    wizard.run("@tel Pebble=*Ann")
+    wizard.run("@link *Joe=#0")
+    wizard.run("@tel *Joe=*Ann")
+    checks.check("carried", set(value("lcon(*Ann)").split()) == {pebble, value("num(*Joe)")}, value("lcon(*Ann)"))
+    wizard.run("@destroy/instant/override *Ann")
+    checks.check("the thing of a destroyed player", value(f"loc({pebble})") == "#0" and pebble in value("lcon(#0)").split(), value(f"loc({pebble})"))
+    checks.check("the player inside of a destroyed player", value("loc(*Joe)") == "#0", value("loc(*Joe)"))
+
+    # The owner lives in the thing that is destroyed, and so does what it contains
+    joe.run("@create Case")
+    joe.run("@create Stone")
+    case, stone = (re.search(r"#\d+", joe.run(f"think num({name})"))[0] for name in ("Case", "Stone"))
+    joe.run("@link me=Case")
+    joe.run("@link Stone=Case")
+    wizard.run(f"@tel {stone}={case}")
+    checks.check("in the case", value(f"loc({stone})") == case == value(f"home({stone})") == value("home(*Joe)"), value(f"loc({stone}) home({stone}) home(*Joe)"))
+    joe.run("@destroy/instant Case")
+    checks.check("the thing of a destroyed home", value(f"type({case})") != "THING" and value(f"loc({stone})") == "#0" and stone in value("lcon(#0)").split(), value(f"loc({stone})"))
+    log = read_file(os.path.join(server.dir, "output.log"))
+    wizard.run("@dbck")
+    added = read_file(os.path.join(server.dir, "output.log"))[len(log):]
+    checks.check("@dbck has no list to repair", "Orphaned" not in added and "Location" not in added, added)
+    wizard.close()
+    joe.close()
+    server.stop()
+
+
 def test_destroyed_leaves(new_server, checks):
     """An object that is destroyed leaves the place where it was, as in TinyMUSH 3."""
     server = new_server("destroyedleaves")
@@ -21134,6 +21172,7 @@ TESTS = {
     "renamememory": test_rename_memory,
     "sortshiftgrid": test_sort_shift_grid,
     "forcedcommands": test_forced_commands,
+    "destroyedcarrier": test_destroyed_carrier,
     "destroyedleaves": test_destroyed_leaves,
     "tellsother": test_tells_other,
     "quotafix": test_quota_fix,

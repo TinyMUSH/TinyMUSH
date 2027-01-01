@@ -726,6 +726,10 @@ void divest_object(dbref thing)
 void empty_obj(dbref obj)
 {
 	dbref targ, next;
+
+	/* It is not a home any more: new_home() could send back here what it contains */
+	s_Going(obj);
+
 	/*
 	 * Send the contents home
 	 */
@@ -873,6 +877,7 @@ void destroy_player(dbref victim)
 		}
 	}
 
+	empty_obj(victim);
 	destroy_obj(NOTHING, victim);
 	notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME, "(%d objects @chowned to you)", count);
 }
