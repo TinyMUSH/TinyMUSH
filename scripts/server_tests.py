@@ -2809,6 +2809,38 @@ def test_old_channel_files(new_server, checks):
         server.stop()
 
 
+def test_saved_locks(new_server, checks):
+    """The locks of the channels and of the board, whatever their attribute and their text, do not damage the files."""
+    server = new_server("savedlocks", start=False)
+    write_file(server.config, read_file(server.config) + "\nmodule bbs\n")
+    server.start()
+    wizard = god(server)
+    wizard.run("&_X?Y me=1")
+
+    # The god of the game can give the number of an attribute, even of an internal one: *Password, *Money...
+    locks = ("5/0", "!253:x&#1", "(#1|265:5)", "SEX:a b", "SEX:", "me&(SEX/%(%)|@me)", "_X?Y:<->", "2000000000/0")
+
+    for i, lock in enumerate(locks):
+        for name, command in ((f"Chan{i}", "@channel/lock/join"), (f"Board{i}", "@bblock")):
+            wizard.run(f"{'@ccreate' if name[0] == 'C' else '@bbnewgroup'} {name}")
+            wizard.run(f"{command} {name}={lock}")
+
+    path = {name: os.path.join(server.dir, "db", f"netmush_mod_{name}.db") for name in ("comsys", "bbs")}
+    server.stop()
+    before = {name: read_file(file) for name, file in path.items()}
+    checks.check("the locks are in the files", all(re.search("(Atrlist|253):x", text) and "265:5" in text for text in before.values()), repr(before))
+    server.start()
+    wizard = god(server)
+    seen = wizard.run("@clist") + wizard.run("@bbread")
+    checks.check("all the channels and groups", all(name + str(i) in seen for name in ("Chan", "Board") for i in range(len(locks))), seen)
+    checks.check("no damaged file", not glob.glob(os.path.join(server.dir, "db", "*.damaged*")), str(os.listdir(os.path.join(server.dir, "db"))))
+    wizard.close()
+    server.stop()
+
+    for name, file in path.items():
+        checks.check(f"{name}: nothing changed", sorted(read_file(file).split("\n")) == sorted(before[name].split("\n")), repr((before[name], read_file(file))))
+
+
 def test_empty_messages(new_server, checks):
     """An empty message goes nowhere, as in TinyMUSH 3: no empty line, no lone prefix, nothing to hear."""
     server = new_server("emptymessages")
@@ -20921,6 +20953,7 @@ TESTS = {
     "cpulimit": test_cpu_limit,
     "toomuchmoney": test_too_much_money,
     "emptymessages": test_empty_messages,
+    "savedlocks": test_saved_locks,
     "stickydropto": test_sticky_dropto,
     "oldchannelfiles": test_old_channel_files,
     "channelnospoof": test_channel_nospoof,
