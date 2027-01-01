@@ -236,6 +236,33 @@ static bool is_hidden_login(const char *msg)
 	return (length == 2 && !strncasecmp(msg, "cn", 2)) || (length == 3 && !strncasecmp(msg, "cnd", 3));
 }
 
+/** @brief Tell if a quote is missing in a line: the name can then have the password at its end */
+static bool quote_is_missing(const char *msg)
+{
+	bool missing = false;
+
+	for (; *msg; msg++)
+	{
+		missing ^= *msg == '"';
+	}
+
+	return missing;
+}
+
+/**
+ * @brief Length of the part of a name that the log can show
+ *
+ * Somebody who types "cn \<name> \<password>", as with "connect", or who forgets a quote, must not have a password in the log.
+ *
+ * @param user   Name typed
+ * @param unsure true if the end of the name can be a password
+ * @return Length: all the name, or its first word if no player has this name
+ */
+static size_t shown_name(char *user, bool unsure)
+{
+	return (unsure && lookup_player(NOTHING, user, 0) == NOTHING) ? strcspn(user, " ") : strlen(user);
+}
+
 /**
  * @brief Start the creation of a character whose password comes in the next two lines, with "create \<name>"
  *
@@ -252,17 +279,10 @@ static bool ask_new_password(DESC *d, const char *msg)
 	}
 
 	char *command = XMALLOC(LBUF_SIZE, "command"), *user = XMALLOC(LBUF_SIZE, "user"), *password = XMALLOC(LBUF_SIZE, "password");
-	int quotes = 0;
-
-	for (const char *p = msg; *p; p++)
-	{
-		quotes += *p == '"';
-	}
 
 	parse_connect(msg, command, user, password);
 
-	/* With only one quote, the end of the name could be a password */
-	bool asks = !strncmp(command, "cr", 2) && *user && !*password && quotes % 2 == 0 && (mushconf.control_flags & CF_LOGIN) && !(d->host_info & H_REGISTRATION) &&
+	bool asks = !strncmp(command, "cr", 2) && *user && !*password && !quote_is_missing(msg) && (mushconf.control_flags & CF_LOGIN) && !(d->host_info & H_REGISTRATION) &&
 				lookup_player(NOTHING, user, 0) == NOTHING && ok_player_name(user) && badname_check(user);
 
 	if (asks)
@@ -1112,8 +1132,7 @@ int check_connect(DESC *d, char *msg)
 				run_event(NOTHING, "SOCKET`LOGINFAIL", "%d\n%s\n%d\n%s\n#%d", d->descriptor, login_addr, count, by_key ? "invalid key" : "invalid password", lookup_player(NOTHING, user, 0));
 			}
 
-			/* Somebody who types "cn <name> <password>", as with "connect", must not have a password in the log */
-			size_t shown = (asked && lookup_player(NOTHING, user, 0) == NOTHING) ? strcspn(user, " ") : strlen(user);
+			size_t shown = shown_name(user, asked || quote_is_missing(msg));
 
 			log_write(LOG_LOGIN | LOG_SECURITY, "CON", "BAD", "[%d/%s] Failed connect to '%.*s%s'%s", d->descriptor, d->addr, (int)shown, user, user[shown] ? " ***" : "", wait ? " (too many wrong passwords)" : "");
 			user[3800] = '\0';
@@ -1278,6 +1297,8 @@ int check_connect(DESC *d, char *msg)
 	}
 	else if (!strncmp(command, "cr", 2))
 	{
+		size_t shown = shown_name(user, quote_is_missing(msg));
+
 		reason = R_CREATE;
 
 		/*
@@ -1331,7 +1352,7 @@ int check_connect(DESC *d, char *msg)
 
 			queue_rawstring(d, NULL, text);
 			XFREE(text);
-			log_write(LOG_SECURITY | LOG_PCREATES, "CON", "BAD", "[%d/%s] Create of '%s' refused (too many new characters)", d->descriptor, d->addr, user);
+			log_write(LOG_SECURITY | LOG_PCREATES, "CON", "BAD", "[%d/%s] Create of '%.*s%s' refused (too many new characters)", d->descriptor, d->addr, (int)shown, user, user[shown] ? " ***" : "");
 		}
 		else
 		{
@@ -1340,7 +1361,7 @@ int check_connect(DESC *d, char *msg)
 			if (player == NOTHING)
 			{
 				queue_rawstring(d, NULL, create_fail);
-				log_write(LOG_SECURITY | LOG_PCREATES, "CON", "BAD", "[%d/%s] Create of '%s' failed", d->descriptor, d->addr, user);
+				log_write(LOG_SECURITY | LOG_PCREATES, "CON", "BAD", "[%d/%s] Create of '%.*s%s' failed", d->descriptor, d->addr, (int)shown, user, user[shown] ? " ***" : "");
 			}
 			else
 			{

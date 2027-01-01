@@ -1316,7 +1316,7 @@ def test_log_passwords(new_server, checks):
     joe.run("@password secret1=secret2")
     joe.run("connect2 me")
 
-    for text in ("connect Bob secret1", "co Bob secret2", '  CONNECT "Bob" secret3', "create Newone secret4", "cd Bob secret5", "Connect Bob secret6", "xonnect Bob secret7", "WHO"):
+    for text in ("connect Bob secret1", "co Bob secret2", '  CONNECT "Bob" secret3', "create Newone secret4", "cd Bob secret5", "Connect Bob secret6", "xonnect Bob secret7", 'connect "Bob secret8', 'create "Newtwo secret9', "WHO"):
         client = Client(server)
         size = os.path.getsize(log)
         client.send(text)
@@ -1331,7 +1331,7 @@ def test_log_passwords(new_server, checks):
     for command, expected in commands.items():
         checks.check(f"in the log: {expected}", f"entered: {expected}\n" in text or f"Cmd: {expected}\n" in text)
 
-    for expected in ("Cmd: connect ***", "Cmd: co ***", "Cmd:   CONNECT ***", "Cmd: create ***", "Cmd: cd ***", "Failed connect: 'Connect ***'", "Failed connect: 'xonnect ***'", "Cmd: WHO", "entered: connect2 me", "entered: think end of the test"):
+    for expected in ("Cmd: connect ***", "Cmd: co ***", "Cmd:   CONNECT ***", "Cmd: create ***", "Cmd: cd ***", "Failed connect: 'Connect ***'", "Failed connect: 'xonnect ***'", "Failed connect to 'Bob ***'", "Create of 'Newtwo ***' failed", "Cmd: WHO", "entered: connect2 me", "entered: think end of the test"):
         checks.check(f"in the log: {expected}", expected in text)
 
     checks.check("the password works", "Either that player" not in wizard.run("think 1"))
