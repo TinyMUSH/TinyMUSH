@@ -1344,19 +1344,15 @@ typedef struct badname_struc
     struct badname_struc *next; /*!< Next one, or NULL */
 } BADNAME;
 
-/** @brief Forward list of an object */
-typedef struct forward_list
+/** @brief List of objects */
+typedef struct dbref_list
 {
     int count; /*!< How many objects */
     int *data; /*!< Objects */
-} FWDLIST;
+} OBJECT_LIST;
 
-/** @brief Property directories of an object */
-typedef struct propdir_list
-{
-    int count; /*!< How many objects */
-    int *data; /*!< Objects */
-} PROPDIR;
+typedef OBJECT_LIST FWDLIST; /*!< Forward list of an object */
+typedef OBJECT_LIST PROPDIR; /*!< Property directories of an object */
 
 /** @brief State of a version */
 typedef enum release_status

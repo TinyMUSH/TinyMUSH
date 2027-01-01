@@ -1,7 +1,7 @@
 /**
  * @file db_fwdlist.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Forward list management for AUDIBLE attribute propagation
+ * @brief Lists of objects that the server keeps ready: @forwardlist and @propdir
  * @ingroup db
  * @version 4.0
  *
@@ -35,32 +35,62 @@
 #include <errno.h>
 #include <limits.h>
 
-/**
- * @brief Set cached forwarding lists
- *
- * @param thing DBref of thing
- * @param ifp   Forward list
- */
-void fwdlist_set(dbref thing, FWDLIST *ifp)
+/** @brief What makes the two lists different */
+typedef struct
 {
-    FWDLIST *fp = NULL, *xfp = NULL;
+    HASHTAB *table;                                /*!< Lists of all the objects */
+    int attribute;                                 /*!< Attribute that has the text */
+    const int *limit;                              /*!< How many objects a list can have */
+    const char *action;                            /*!< For the messages: cannot ... to #12 */
+    const char *name;                              /*!< Name for the messages */
+    bool (*allowed)(dbref player, dbref target); /*!< Can this player put this object in a list? */
+} LIST_KIND;
+
+static void list_clr(const LIST_KIND *kind, dbref thing);
+static OBJECT_LIST *list_get(const LIST_KIND *kind, dbref thing);
+
+/** @brief Can this player forward messages to this object? */
+static bool can_forward_to(dbref player, dbref target)
+{
+    return God(player) || controls(player, target) || (Link_ok(target) && could_doit(player, target, A_LLINK));
+}
+
+/** @brief Can this player use this object as a parent? */
+static bool can_parent_to(dbref player, dbref target)
+{
+    return Parentable(player, target);
+}
+
+static const LIST_KIND forward_kind = {&mushstate.fwdlist_htab, A_FORWARDLIST, &mushconf.fwdlist_lim, "forward", "Forwardlist", can_forward_to};
+static const LIST_KIND propdir_kind = {&mushstate.propdir_htab, A_PROPDIR, &mushconf.propdir_lim, "parent", "Propdir", can_parent_to};
+
+/**
+ * @brief Keep the list of an object
+ *
+ * @param kind      Which list
+ * @param thing DBref of thing
+ * @param ifp   List
+ */
+static void list_set(const LIST_KIND *kind, dbref thing, OBJECT_LIST *ifp)
+{
+    OBJECT_LIST *fp = NULL, *xfp = NULL;
     int stat = 0;
 
     /**
-     * If fwdlist is null, clear
+     * Without a list, clear
      *
      */
     if (!ifp || (ifp->count <= 0))
     {
-        fwdlist_clr(thing);
+        list_clr(kind, thing);
         return;
     }
 
     /**
-     * Copy input forwardlist to a correctly-sized buffer
+     * Copy the list to a correctly-sized buffer
      *
      */
-    fp = (FWDLIST *)XMALLOC(sizeof(FWDLIST), "fp");
+    fp = (OBJECT_LIST *)XMALLOC(sizeof(OBJECT_LIST), "fp");
     fp->data = (int *)XCALLOC(ifp->count, sizeof(int), "fp->data");
 
     for (int i = 0; i < ifp->count; i++)
@@ -71,10 +101,10 @@ void fwdlist_set(dbref thing, FWDLIST *ifp)
     fp->count = ifp->count;
 
     /**
-     * Replace an existing forwardlist, or add a new one
+     * Replace an existing list, or add a new one
      *
      */
-    xfp = fwdlist_get(thing);
+    xfp = list_get(kind, thing);
 
     if (xfp)
     {
@@ -84,11 +114,11 @@ void fwdlist_set(dbref thing, FWDLIST *ifp)
         }
 
         XFREE_LATER(xfp);
-        stat = nhashrepl(thing, (int *)fp, &mushstate.fwdlist_htab);
+        stat = nhashrepl(thing, (int *)fp, kind->table);
     }
     else
     {
-        stat = nhashadd(thing, (int *)fp, &mushstate.fwdlist_htab);
+        stat = nhashadd(thing, (int *)fp, kind->table);
     }
 
     if (stat < 0)
@@ -107,18 +137,19 @@ void fwdlist_set(dbref thing, FWDLIST *ifp)
 }
 
 /**
- * @brief Clear cached forwarding lists
+ * @brief Forget the list of an object
  *
+ * @param kind      Which list
  * @param thing DBref of thing
  */
-void fwdlist_clr(dbref thing)
+static void list_clr(const LIST_KIND *kind, dbref thing)
 {
-    FWDLIST *xfp = NULL;
+    OBJECT_LIST *xfp = NULL;
     /**
-     * If a forwardlist exists, delete it
+     * If there is a list, delete it
      *
      */
-    xfp = fwdlist_get(thing);
+    xfp = list_get(kind, thing);
 
     if (xfp)
     {
@@ -128,19 +159,20 @@ void fwdlist_clr(dbref thing)
         }
 
         XFREE_LATER(xfp);
-        nhashdelete(thing, &mushstate.fwdlist_htab);
+        nhashdelete(thing, kind->table);
     }
 }
 
 /**
- * @brief Load text into a forwardlist.
+ * @brief Read a list from a text
  *
- * @param fp        Forward list
+ * @param kind      Which list
+ * @param fp        List
  * @param player    DBref of player
  * @param atext     Text
  * @return int
  */
-int fwdlist_load(FWDLIST *fp, dbref player, char *atext)
+static int list_load(const LIST_KIND *kind, OBJECT_LIST *fp, dbref player, char *atext)
 {
     dbref target = NOTHING;
     int i = 0, count = 0, errors = 0, fail = 0;
@@ -197,7 +229,7 @@ int fwdlist_load(FWDLIST *fp, dbref player, char *atext)
 
             if (!mushstate.standalone)
             {
-                fail = (!Good_obj(target) || (!God(player) && !controls(player, target) && (!Link_ok(target) || !could_doit(player, target, A_LLINK))));
+                fail = (!Good_obj(target) || !kind->allowed(player, target));
             }
             else
             {
@@ -208,12 +240,12 @@ int fwdlist_load(FWDLIST *fp, dbref player, char *atext)
             {
                 if (!mushstate.standalone)
                 {
-                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cannot forward to #%d: Permission denied.", target);
+                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cannot %s to #%d: Permission denied.", kind->action, target);
                 }
 
                 errors++;
             }
-            else if (count < mushconf.fwdlist_lim)
+            else if (count < *kind->limit)
             {
                 if (fp->data)
                 {
@@ -228,7 +260,7 @@ int fwdlist_load(FWDLIST *fp, dbref player, char *atext)
             {
                 if (!mushstate.standalone)
                 {
-                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cannot forward to #%d: Forwardlist limit exceeded.", target);
+                    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cannot %s to #%d: %s limit exceeded.", kind->action, target, kind->name);
                 }
 
                 errors++;
@@ -254,13 +286,13 @@ int fwdlist_load(FWDLIST *fp, dbref player, char *atext)
 }
 
 /**
- * @brief Generate a text string from a FWDLIST buffer.
+ * @brief Write a list in a text
  *
- * @param fp    Forward list
+ * @param fp    List
  * @param atext Text buffer
  * @return int
  */
-int fwdlist_rewrite(FWDLIST *fp, char *atext)
+static int list_rewrite(OBJECT_LIST *fp, char *atext)
 {
     char *tp = NULL, *bp = NULL;
     int count = 0;
@@ -297,18 +329,17 @@ int fwdlist_rewrite(FWDLIST *fp, char *atext)
 }
 
 /**
- * @brief Check a list of dbref numbers to forward to for AUDIBLE
+ * @brief Check the text of a list and keep the list
  *
- * @param key       Key
+ * @param kind      Which list
  * @param player    DBref of player
  * @param thing     DBref of thing
- * @param anum      Attribute
  * @param atext     Attribute text
  * @return int
  */
-int fwdlist_ck(int key, dbref player, dbref thing, int anum, char *atext)
+static int list_ck(const LIST_KIND *kind, dbref player, dbref thing, char *atext)
 {
-    FWDLIST *fp = NULL;
+    OBJECT_LIST *fp = NULL;
     int count = 0;
 
     if (mushstate.standalone)
@@ -320,9 +351,9 @@ int fwdlist_ck(int key, dbref player, dbref thing, int anum, char *atext)
 
     if (atext && *atext)
     {
-        fp = (FWDLIST *)XMALLOC(sizeof(FWDLIST), "fp");
+        fp = (OBJECT_LIST *)XMALLOC(sizeof(OBJECT_LIST), "fp");
         fp->data = NULL;
-        fwdlist_load(fp, player, atext);
+        list_load(kind, fp, player, atext);
     }
     else
     {
@@ -330,11 +361,11 @@ int fwdlist_ck(int key, dbref player, dbref thing, int anum, char *atext)
     }
 
     /**
-     * Set the cached forwardlist
+     * Set the cached list
      *
      */
-    fwdlist_set(thing, fp);
-    count = fwdlist_rewrite(fp, atext);
+    list_set(kind, thing, fp);
+    count = list_rewrite(fp, atext);
 
     if (fp)
     {
@@ -350,31 +381,104 @@ int fwdlist_ck(int key, dbref player, dbref thing, int anum, char *atext)
 }
 
 /**
- * @brief Fetch a forward list
+ * @brief Get the list of an object
  *
+ * @param kind      Which list
  * @param thing     DBref of thing
- * @return FWDLIST*
+ * @return The list
  */
-FWDLIST *fwdlist_get(dbref thing)
+static OBJECT_LIST *list_get(const LIST_KIND *kind, dbref thing)
 {
     dbref aowner = NOTHING;
-    FWDLIST *fp = NULL;
+    OBJECT_LIST *fp = NULL;
     int aflags = 0, alen = 0;
     char *tp = NULL;
 
     if (!mushstate.standalone)
     {
-        return (FWDLIST *)nhashfind((thing), &mushstate.fwdlist_htab);
+        return (OBJECT_LIST *)nhashfind((thing), kind->table);
     }
 
     if (!fp)
     {
-        fp = (FWDLIST *)XMALLOC(sizeof(FWDLIST), "fp");
+        fp = (OBJECT_LIST *)XMALLOC(sizeof(OBJECT_LIST), "fp");
         fp->data = NULL;
     }
 
-    tp = atr_get(thing, A_FORWARDLIST, &aowner, &aflags, &alen);
-    fwdlist_load(fp, GOD, tp);
+    tp = atr_get(thing, kind->attribute, &aowner, &aflags, &alen);
+    list_load(kind, fp, GOD, tp);
     XFREE(tp);
     return fp;
+}
+
+/** @brief Keep the @forwardlist of an object */
+void fwdlist_set(dbref thing, FWDLIST *ifp)
+{
+    list_set(&forward_kind, thing, ifp);
+}
+
+/** @brief Forget the @forwardlist of an object */
+void fwdlist_clr(dbref thing)
+{
+    list_clr(&forward_kind, thing);
+}
+
+/** @brief Read a @forwardlist from a text. Returns how many objects were refused */
+int fwdlist_load(FWDLIST *fp, dbref player, char *atext)
+{
+    return list_load(&forward_kind, fp, player, atext);
+}
+
+/** @brief Write a @forwardlist in a text. Returns how many objects it has */
+int fwdlist_rewrite(FWDLIST *fp, char *atext)
+{
+    return list_rewrite(fp, atext);
+}
+
+/** @brief Check the text of a @forwardlist when it is set, and keep the list */
+int fwdlist_ck(int key, dbref player, dbref thing, int anum, char *atext)
+{
+    return list_ck(&forward_kind, player, thing, atext);
+}
+
+/** @brief Get the @forwardlist of an object */
+FWDLIST *fwdlist_get(dbref thing)
+{
+    return list_get(&forward_kind, thing);
+}
+
+/** @brief Keep the @propdir of an object */
+void propdir_set(dbref thing, PROPDIR *ifp)
+{
+    list_set(&propdir_kind, thing, ifp);
+}
+
+/** @brief Forget the @propdir of an object */
+void propdir_clr(dbref thing)
+{
+    list_clr(&propdir_kind, thing);
+}
+
+/** @brief Read a @propdir from a text. Returns how many objects were refused */
+int propdir_load(PROPDIR *fp, dbref player, char *atext)
+{
+    return list_load(&propdir_kind, fp, player, atext);
+}
+
+/** @brief Write a @propdir in a text. Returns how many objects it has */
+int propdir_rewrite(PROPDIR *fp, char *atext)
+{
+    return list_rewrite(fp, atext);
+}
+
+/** @brief Check the text of a @propdir when it is set, and keep the list */
+int propdir_ck(int key, dbref player, dbref thing, int anum, char *atext)
+{
+    return list_ck(&propdir_kind, player, thing, atext);
+}
+
+/** @brief Get the @propdir of an object */
+PROPDIR *propdir_get(dbref thing)
+{
+    return list_get(&propdir_kind, thing);
 }

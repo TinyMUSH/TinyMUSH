@@ -150,7 +150,7 @@ extern void db_free(void);
 extern void db_make_minimal(void);
 extern int init_database(char *dbfile);
 
-/* db_propdir.c */
+/* db_fwdlist.c: @propdir */
 extern void propdir_set(dbref thing, PROPDIR *ifp);
 extern void propdir_clr(dbref thing);
 extern int propdir_load(PROPDIR *fp, dbref player, char *atext);
