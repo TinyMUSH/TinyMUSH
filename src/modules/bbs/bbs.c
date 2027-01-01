@@ -30,6 +30,8 @@
 #include <string.h>
 #include <time.h>
 
+MODULE_FUNCTIONS(bbs);
+
 #define BBS_MAX_DAYS 36500  /*!< Longest timeout of a message */
 #define BBS_MAX_GROUPS 1000 /*!< Groups that can exist */
 #define BBS_NAME_SIZE 40    /*!< Bytes of the name of a group, and of the one of an anonymous author */

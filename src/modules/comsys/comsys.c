@@ -25,6 +25,8 @@
 #include <limits.h>
 #include <time.h>
 
+MODULE_FUNCTIONS(comsys);
+
 /* --------------------------------------------------------------------------
  * Constants.
  */
@@ -379,7 +381,7 @@ static int ok_chanperms(dbref player, CHANNEL *chp, int pflag, int oflag, BOOLEX
  * @param alias_str Alias
  * @return The alias, or NULL
  */
-COMALIAS *lookup_calias(dbref player, char *alias_str)
+static COMALIAS *lookup_calias(dbref player, char *alias_str)
 {
     char *s;
     COMALIAS *cas;
@@ -1185,7 +1187,7 @@ static void process_comsys(dbref player, char *arg, COMALIAS *cap)
  * @param alias_str Alias
  * @param title_str Title, or NULL
  */
-void join_channel(dbref player, char *chan_name, char *alias_str, char *title_str)
+static void join_channel(dbref player, char *chan_name, char *alias_str, char *title_str)
 {
     CHANNEL *chp;
     COMALIAS *cap;
@@ -1364,7 +1366,7 @@ void join_channel(dbref player, char *chan_name, char *alias_str, char *title_st
 }
 
 /** @brief Remove an object from all its channels, with its aliases */
-void channel_clr(dbref player)
+static void channel_clr(dbref player)
 {
     CHANNEL **ch_array;
     COMLIST *clist, *cl_ptr, *next;
@@ -1549,7 +1551,7 @@ void mod_comsys_announce_disconnect(dbref player, const char *reason __attribute
 }
 
 /** @brief Make again the lists of the members who are connected, for all the channels */
-void update_comwho_all(void)
+static void update_comwho_all(void)
 {
     CHANNEL *chp;
 
@@ -1567,7 +1569,7 @@ void update_comwho_all(void)
  * @param from_player Old owner
  * @param to_player   New owner
  */
-void comsys_chown(dbref from_player, dbref to_player)
+static void comsys_chown(dbref from_player, dbref to_player)
 {
     CHANNEL *chp;
 
@@ -1588,7 +1590,7 @@ void comsys_chown(dbref from_player, dbref to_player)
  * @param key    Not used
  * @param name   Name of the channel
  */
-void do_ccreate(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *name)
+static void do_ccreate(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *name)
 {
     CHANNEL *chp;
     char buf[LBUF_SIZE];
@@ -1694,7 +1696,7 @@ static void free_channel(CHANNEL *chp)
  * @param key    Not used
  * @param name   Channel
  */
-void do_cdestroy(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *name)
+static void do_cdestroy(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *name)
 {
     CHANNEL *chp;
     COMALIAS **alias_array;
@@ -1788,7 +1790,7 @@ void do_cdestroy(dbref player, dbref cause __attribute__((unused)), int key __at
  * @param chan_name Channel
  * @param arg       New value
  */
-void do_channel(dbref player, dbref cause __attribute__((unused)), int key, char *chan_name, char *arg)
+static void do_channel(dbref player, dbref cause __attribute__((unused)), int key, char *chan_name, char *arg)
 {
     CHANNEL *chp;
     BOOLEXP *boolp;
@@ -2062,7 +2064,7 @@ void do_channel(dbref player, dbref cause __attribute__((unused)), int key, char
  * @param name   Channel
  * @param objstr Member
  */
-void do_cboot(dbref player, dbref cause __attribute__((unused)), int key, char *name, char *objstr)
+static void do_cboot(dbref player, dbref cause __attribute__((unused)), int key, char *name, char *objstr)
 {
     CHANNEL *chp;
     dbref thing;
@@ -2147,7 +2149,7 @@ void do_cboot(dbref player, dbref cause __attribute__((unused)), int key, char *
  * @param chan_name Channel
  * @param str       Text
  */
-void do_cemit(dbref player, dbref cause __attribute__((unused)), int key, char *chan_name, char *str)
+static void do_cemit(dbref player, dbref cause __attribute__((unused)), int key, char *chan_name, char *str)
 {
     CHANNEL *chp;
     char *s;
@@ -2178,7 +2180,7 @@ void do_cemit(dbref player, dbref cause __attribute__((unused)), int key, char *
  * @param key       CWHO_ALL for those who are not connected too
  * @param chan_name Channel
  */
-void do_cwho(dbref player, dbref cause __attribute__((unused)), int key, char *chan_name)
+static void do_cwho(dbref player, dbref cause __attribute__((unused)), int key, char *chan_name)
 {
     CHANNEL *chp;
     CHANWHO *wp;
@@ -2237,7 +2239,7 @@ void do_cwho(dbref player, dbref cause __attribute__((unused)), int key, char *c
  * @param args      Channel, and title
  * @param nargs     How many
  */
-void do_addcom(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *alias_str, char *args[], int nargs)
+static void do_addcom(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *alias_str, char *args[], int nargs)
 {
     char *chan_name, *title_str;
 
@@ -2269,7 +2271,7 @@ void do_addcom(dbref player, dbref cause __attribute__((unused)), int key __attr
  * @param key       Not used
  * @param alias_str Alias
  */
-void do_delcom(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *alias_str)
+static void do_delcom(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *alias_str)
 {
     COMALIAS *cap;
     CHANNEL *chp;
@@ -2327,7 +2329,7 @@ void do_delcom(dbref player, dbref cause __attribute__((unused)), int key __attr
 }
 
 /** @brief The command `clearcom`: leave all the channels */
-void do_clearcom(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
+static void do_clearcom(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
     notify(player, "You remove yourself from all channels.");
     channel_clr(player);
@@ -2342,7 +2344,7 @@ void do_clearcom(dbref player, dbref cause __attribute__((unused)), int key __at
  * @param alias_str Alias
  * @param title     Title
  */
-void do_comtitle(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *alias_str, char *title)
+static void do_comtitle(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *alias_str, char *title)
 {
     COMALIAS *cap;
     char *s;
@@ -2388,7 +2390,7 @@ void do_comtitle(dbref player, dbref cause __attribute__((unused)), int key __at
  * @param key       CLIST_FULL or 0
  * @param chan_name Channel, or nothing for all
  */
-void do_clist(dbref player, dbref cause __attribute__((unused)), int key, char *chan_name)
+static void do_clist(dbref player, dbref cause __attribute__((unused)), int key, char *chan_name)
 {
     CHANNEL *chp;
     char *buff, tbuf[LBUF_SIZE], *tp;
@@ -2520,7 +2522,7 @@ void do_clist(dbref player, dbref cause __attribute__((unused)), int key, char *
 }
 
 /** @brief The command `comlist`: show the aliases of the player */
-void do_comlist(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
+static void do_comlist(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
     COMLIST *clist, *cl_ptr;
     int count = 0;
@@ -2559,7 +2561,7 @@ void do_comlist(dbref player, dbref cause __attribute__((unused)), int key __att
  * @param key    Not used
  * @param cmd    What would follow an alias
  */
-void do_allcom(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *cmd)
+static void do_allcom(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *cmd)
 {
     COMLIST *clist, *cl_ptr;
     clist = lookup_clist(player);
@@ -3460,7 +3462,7 @@ void mod_comsys_load_database(FILE *fp)
     }
 
 /** @brief comlist([\<separator>]): names of the public channels, and of those that the player owns */
-void fun_comlist(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+static void fun_comlist(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     CHANNEL *chp;
     char *bb_p;
@@ -3496,7 +3498,7 @@ void fun_comlist(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 }
 
 /** @brief cwho(\<channel>): members who are connected */
-void fun_cwho(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+static void fun_cwho(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
     char *bb_p;
@@ -3527,7 +3529,7 @@ void fun_cwho(char *buff, char **bufc, dbref player, dbref caller __attribute__(
 }
 
 /** @brief cwhoall(\<channel>): all the members */
-void fun_cwhoall(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+static void fun_cwhoall(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
     CHANWHO *wp;
@@ -3546,7 +3548,7 @@ void fun_cwhoall(char *buff, char **bufc, dbref player, dbref caller __attribute
 }
 
 /** @brief comowner(\<channel>): owner of a channel */
-void fun_comowner(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+static void fun_comowner(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
     Grab_Channel(player);
@@ -3555,7 +3557,7 @@ void fun_comowner(char *buff, char **bufc, dbref player, dbref caller __attribut
 }
 
 /** @brief comdesc(\<channel>): description of a channel */
-void fun_comdesc(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+static void fun_comdesc(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
     Grab_Channel(player);
@@ -3565,7 +3567,7 @@ void fun_comdesc(char *buff, char **bufc, dbref player, dbref caller __attribute
 }
 
 /** @brief comheader(\<channel>): header of the messages of a channel */
-void fun_comheader(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+static void fun_comheader(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
     Grab_Channel(player);
@@ -3575,7 +3577,7 @@ void fun_comheader(char *buff, char **bufc, dbref player, dbref caller __attribu
 }
 
 /** @brief comalias(\<player>): aliases of a player */
-void fun_comalias(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+static void fun_comalias(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     dbref target;
     COMLIST *clist, *cl_ptr;
@@ -3602,7 +3604,7 @@ void fun_comalias(char *buff, char **bufc, dbref player, dbref caller __attribut
 }
 
 /** @brief cominfo(\<player>,\<alias>): channel of an alias */
-void fun_cominfo(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+static void fun_cominfo(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     dbref target;
     COMALIAS *cap;
@@ -3615,7 +3617,7 @@ void fun_cominfo(char *buff, char **bufc, dbref player, dbref caller __attribute
 }
 
 /** @brief comtitle(\<player>,\<alias>): title of a player for an alias */
-void fun_comtitle(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+static void fun_comtitle(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     dbref target;
     COMALIAS *cap;
@@ -3627,7 +3629,7 @@ void fun_comtitle(char *buff, char **bufc, dbref player, dbref caller __attribut
 }
 
 /** @brief cemit(\<channel>,\<text>): send a text on a channel */
-void fun_cemit(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+static void fun_cemit(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
     Grab_Channel(player);
@@ -3637,7 +3639,7 @@ void fun_cemit(char *buff, char **bufc, dbref player, dbref caller __attribute__
 }
 
 /** @brief crecall(\<channel>[,\<count>[,\<separator>[,\<with times>]]]): last messages of a channel */
-void fun_crecall(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+static void fun_crecall(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     CHANNEL *chp = NULL;
     const CHANMSG *message = NULL;
@@ -3691,7 +3693,7 @@ void fun_crecall(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 }
 
 /** @brief cbuffer(\<channel>): how many messages a channel keeps */
-void fun_cbuffer(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+static void fun_cbuffer(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp = lookup_channel(fargs[0]);
 

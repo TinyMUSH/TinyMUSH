@@ -45,3 +45,20 @@ extern void restore_global_regs(const char *funcname, GDATA *preserve);
 /* eval_tcache.c */
 extern void tcache_init(void);
 extern dbref trace_target(dbref player);
+
+/* Only for the files eval_*.c */
+
+/* eval_tcache.c */
+extern bool _eval_tcache_empty(void);
+extern void _eval_tcache_add(char *orig, char *result);
+extern void _eval_tcache_finish(dbref player);
+extern int tcache_count; /* trace cache entry count (defined in eval_tcache.c) */
+
+/* eval_gender.c */
+extern void _eval_gender_emit_pronoun(char code, int *gender, dbref cause, char *buff, char **bufc);
+
+/* eval_subst.c */
+extern void _eval_expand_percent(char **dstr, char *buff, char **bufc,
+								 dbref player, dbref caller, dbref cause, int eval,
+								 char *cargs[], int ncargs, bool *hilite_mode,
+								 int *at_space, int *ansi, int *gender, char *xtbuf);

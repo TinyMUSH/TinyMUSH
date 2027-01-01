@@ -578,7 +578,7 @@ void fun_colors(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 			XSAFESPRINTF(buff, bufc, "%d", info->xterm_index);
 			break;
 		case 3:
-			XSAFESPRINTF(buff, bufc, "%x", info->xterm_index);
+			XSAFESPRINTF(buff, bufc, "%x", (unsigned int)info->xterm_index);
 			break;
 		case 4:
 			XSAFELBCHR((i ? "XRGYBMCW" : "xrgybmcw")[info->ansi_index & 7], buff, bufc);

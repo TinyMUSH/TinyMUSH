@@ -29,9 +29,6 @@
 
 
 
-/* Forward declarations for functions in other modules */
-extern int bsd_io_output_process(DESC *d);
-
 /**
  * @brief Get human-readable disconnect reason string for logging
  *

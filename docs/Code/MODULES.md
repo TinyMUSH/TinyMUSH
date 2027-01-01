@@ -59,7 +59,11 @@ The source file starts with the headers of the server:
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
+
+MODULE_FUNCTIONS(hello);
 ```
+
+`MODULE_FUNCTIONS(<name>)` declares the functions that the server can call, the [hooks](#hooks). The compiler then refuses one that has other arguments: without it, nothing checks them.
 
 Then read [Memory and Strings](MEMORY.md): modules follow the same rules as the server.
 

@@ -35,7 +35,6 @@
  * @brief Shared globals from other modules
  *
  */
-extern int maxd;
 extern FILE *mainlog_fp;
 
 /** @brief Thread of the main loop. Only this one handles signals. */

@@ -62,20 +62,10 @@ extern db_backend_t lmdb_backend;
 extern db_backend_t memory_backend;
 #endif
 
-/* Wrapper functions that delegate to current_backend */
-void dddb_setsync(int flag);
-int dddb_optimize(void);
-int dddb_commit(void);
-bool dddb_is_full(void);
+/* Wrapper functions that delegate to current_backend. The others are in db_prototypes.h */
 bool dddb_is_private(void);
 void dddb_detach(void);
 size_t dddb_used(void);
 const char *dddb_name(void);
-int dddb_init(void);
 int dddb_clear(void);
-int dddb_setfile(char *fil);
-bool dddb_close(void);
-UDB_DATA db_get(UDB_DATA gamekey, unsigned int type);
 bool db_peek(UDB_DATA gamekey, unsigned int type, UDB_DATA *gamedata);
-int db_put(UDB_DATA gamekey, UDB_DATA gamedata, unsigned int type);
-int db_del(UDB_DATA gamekey, unsigned int type);

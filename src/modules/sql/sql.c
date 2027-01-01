@@ -26,6 +26,8 @@
 #include <string.h>
 #include <unistd.h>
 
+MODULE_FUNCTIONS(sql);
+
 #define SQL_MAX_REQUESTS 1000 /*!< Queries of \@sql that can wait */
 #define SQL_MAX_WAIT 5000	  /*!< Largest sql_wait: the game does nothing else meanwhile */
 #define SQL_MAX_TIMEOUT 3600  /*!< Largest sql_timeout */

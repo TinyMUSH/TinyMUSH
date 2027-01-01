@@ -829,3 +829,34 @@
 #define DOM_COUNT (LAST_DOM - FIRST_DOM + 1) /*!< How many days of the month */
 #define MONTH_COUNT (LAST_MONTH - FIRST_MONTH + 1) /*!< How many months */
 #define DOW_COUNT (LAST_DOW - FIRST_DOW + 1) /*!< How many days of the week, with Sunday twice */
+
+/**
+ * @brief The functions of a module that the server can call
+ *
+ * A module starts with MODULE_FUNCTIONS(<name>): the compiler then checks those that it has. See docs/Code/MODULES.md
+ */
+#define MODULE_FUNCTIONS(name)                                                                                              \
+	void mod_##name##_init(void);                                                                                           \
+	void mod_##name##_make_minimal(void);                                                                                   \
+	void mod_##name##_cleanup_startup(void);                                                                                \
+	void mod_##name##_do_second(void);                                                                                      \
+	void mod_##name##_shutdown(void);                                                                                       \
+	void mod_##name##_create_obj(dbref player, dbref obj);                                                                  \
+	void mod_##name##_destroy_obj(dbref player, dbref obj);                                                                 \
+	void mod_##name##_create_player(dbref creator, dbref player, int isrobot, int isguest);                                 \
+	void mod_##name##_destroy_player(dbref player, dbref victim);                                                           \
+	void mod_##name##_announce_connect(dbref player, const char *reason, int num);                                          \
+	void mod_##name##_announce_disconnect(dbref player, const char *reason, int num);                                       \
+	void mod_##name##_examine(dbref player, dbref cause, dbref thing, int control, int key);                                \
+	int mod_##name##_process_command(dbref player, dbref cause, int interactive, char *command, char *args[], int nargs);   \
+	int mod_##name##_process_no_match(dbref player, dbref cause, int interactive, char *eval_cmd, char *raw_cmd, char *args[], int nargs); \
+	int mod_##name##_did_it(dbref player, dbref thing, dbref master, int what, const char *def, int owhat, const char *odef, int awhat, int ctrl_flags, char *args[], int nargs, int msg_key); \
+	void mod_##name##_load_database(FILE *f);                                                                               \
+	void mod_##name##_dump_database(FILE *f);                                                                               \
+	char *mod_##name##_backup(const char *directory, bool *failed);                                                         \
+	void mod_##name##_db_read(void);                                                                                        \
+	void mod_##name##_db_write(void);                                                                                       \
+	void mod_##name##_db_grow(int newsize, int newtop);                                                                     \
+	void mod_##name##_db_write_flatfile(FILE *f);                                                                           \
+	void mod_##name##_cache_put_notify(UDB_DATA key, unsigned int type);                                                    \
+	void mod_##name##_cache_del_notify(UDB_DATA key, unsigned int type)

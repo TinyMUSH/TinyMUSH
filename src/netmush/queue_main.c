@@ -89,7 +89,8 @@
  */
 BQUE *cque_setup_que(dbref player, dbref cause, char *command, char *args[], int nargs, GDATA *gargs)
 {
-	int a = 0, tlen = 0, qpid = 0;
+	int a = 0, qpid = 0;
+	size_t tlen = 0;
 	BQUE *tmp = NULL;
 	char *tptr = NULL;
 

@@ -36,12 +36,6 @@
 #include <limits.h>
 
 /**
- * Check routine forward declaration.
- *
- */
-int fwdlist_ck(int, dbref, dbref, int, char *);
-
-/**
  * @brief Set cached forwarding lists
  *
  * @param thing DBref of thing

@@ -26,6 +26,8 @@
 #include <math.h>
 #include <string.h>
 
+MODULE_FUNCTIONS(space);
+
 #define DEVICE_NUMBERS 21 /**< For a device, in the file */
 #define FILE_FORMAT 1 /**< Number of the format of the file */
 
@@ -401,7 +403,7 @@ void mod_space_dump_database(FILE *f)
         write_numbers(f, "target", (const double[]){t.w, t.x, t.y, t.z}, 4);
         write_numbers(f, "wanted", body->wanted, 3);
         write_numbers(f, "timeleft", &body->time_left, 1);
-        fprintf(f, "goal %d\nuntil %lld\nstate %d %d %d %d %d %d\nend\n", body->goal ? body->goal->id : 0, (long long)body->goal_until, body->order, body->assisted, body->turning, body->holding, body->told, body->in_air);
+        fprintf(f, "goal %d\nuntil %lld\nstate %d %d %d %d %d %d\nend\n", body->goal ? body->goal->id : 0, (long long)body->goal_until, (int)body->order, body->assisted, body->turning, body->holding, body->told, body->in_air);
     }
 }
 

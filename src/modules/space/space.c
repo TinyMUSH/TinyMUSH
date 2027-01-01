@@ -29,6 +29,8 @@
 #include <string.h>
 #include <time.h>
 
+MODULE_FUNCTIONS(space);
+
 MODVER mod_space_version;
 
 SPACE_CONFIG mod_space_config;

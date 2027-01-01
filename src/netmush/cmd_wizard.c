@@ -25,9 +25,6 @@
 #include <errno.h>
 #include <dlfcn.h>
 
-/* Forward declaration from player_main.c for modern password hashing */
-extern char *hash_password(const char *password);
-
 /**
  * @brief The command \@teleport
  *

@@ -51,7 +51,6 @@ extern NAMETAB logout_cmdtable[];
 extern CMDENT command_table[];    /*!< Command Tables */
 extern CONF conftable[];          /*!< Config Tables */
 extern LOGFILETAB logfds_table[]; /*!< Logfile Tables */
-extern ATTR attr[];               /*!< List of built-in attributes*/
 
 /* Command subsystem global variables */
 extern CMDENT *prefix_cmds[256];

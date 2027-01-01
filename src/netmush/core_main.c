@@ -39,7 +39,6 @@
 
 static void init_rlimit(void);
 
-extern LOGFILETAB logfds_table[];
 
 #ifdef NEED_EMPTY_LTPLSYM
 const lt_dlsymlist lt_preloaded_symbols[] = {{0, (lt_ptr_t)0}};

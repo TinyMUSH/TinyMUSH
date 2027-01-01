@@ -73,7 +73,7 @@ static char *player_keys(dbref player)
 /** @brief Number of SSH keys of a player */
 int count_ssh_keys(dbref player)
 {
-	SSH_KEY key;
+	SSH_KEY key = {0};
 	int count = 0;
 	char *list = player_keys(player);
 
@@ -94,7 +94,7 @@ int count_ssh_keys(dbref player)
  */
 static bool has_key(dbref player, const char *data)
 {
-	SSH_KEY key;
+	SSH_KEY key = {0};
 	int size = (int)strlen(data);
 	bool found = false;
 	char *list = player_keys(player);
@@ -244,7 +244,7 @@ static void show_key(dbref player, const char *text, int number, const SSH_KEY *
 /** @brief Show the SSH keys of a player to them */
 static void list_keys(dbref player)
 {
-	SSH_KEY key;
+	SSH_KEY key = {0};
 	int count = 0;
 	char *list = player_keys(player);
 
@@ -333,7 +333,7 @@ static void add_key(dbref player, char *password, const char *line)
 	}
 	else
 	{
-		SSH_KEY key;
+		SSH_KEY key = {0};
 
 		added = XASPRINTF("added", "%s%s%s %s %s", list, *list ? "|" : "", type, data, comment);
 		atr_add_raw(player, A_SSHKEYS, added);
@@ -354,7 +354,7 @@ static void add_key(dbref player, char *password, const char *line)
  */
 static void remove_key(dbref player, const char *number)
 {
-	SSH_KEY key;
+	SSH_KEY key = {0};
 	int count = 0, removed = is_integer((char *)number) ? (int)strtol(number, NULL, 10) : 0;
 	char *list = player_keys(player), *left = XMALLOC(strlen(list) + 1, "left"), *end = left;
 	const char *start = list, *next = list;

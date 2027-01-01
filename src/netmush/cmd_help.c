@@ -861,7 +861,7 @@ void help_helper(dbref player, int hf_num, int eval, char *topic, char *buff, ch
 {
 	char *tbuf = NULL;
 	char *tname = XMALLOC(LBUF_SIZE, "tname");
-	char *p, *q, *line, *result, *str, *bp;
+	char *p, *q, *line, *result = NULL, *str, *bp;
 	struct help_entry *htab_entry;
 	int entry_offset, count;
 	FILE *fp;
