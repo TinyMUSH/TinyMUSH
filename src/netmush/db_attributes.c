@@ -699,17 +699,17 @@ bool atr_get_info(dbref thing, int atr, dbref *owner, int *flags)
 }
 
 /**
- * @brief Get a propdir attribute
+ * @brief Find an attribute on an object, its parents and its propdir
  *
- * @param s     String buffer
+ * @param s     Gets the text, or NULL
  * @param thing DBref of thing
  * @param atr   Attribute type
- * @param owner Owner of thing
- * @param flags Flags
- * @param alen  Attribute length
- * @return char*
+ * @param owner Gets the owner of the attribute
+ * @param flags Gets its flags
+ * @param alen  Gets its length
+ * @return Was it found?
  */
-char *atr_pget_str(char *s, dbref thing, int atr, dbref *owner, int *flags, int *alen)
+static bool atr_find_inherited(char *s, dbref thing, int atr, dbref *owner, int *flags, int *alen)
 {
     char *buff = NULL;
     dbref parent = NOTHING;
@@ -728,7 +728,7 @@ char *atr_pget_str(char *s, dbref thing, int atr, dbref *owner, int *flags, int 
             if ((lev == 0) || !(*flags & AF_PRIVATE))
             {
                 XFREE(buff);
-                return s;
+                return true;
             }
         }
 
@@ -766,7 +766,7 @@ char *atr_pget_str(char *s, dbref thing, int atr, dbref *owner, int *flags, int 
                     if (!(*flags & AF_PRIVATE))
                     {
                         XFREE(buff);
-                        return s;
+                        return true;
                     }
                 }
 
@@ -781,8 +781,28 @@ char *atr_pget_str(char *s, dbref thing, int atr, dbref *owner, int *flags, int 
 
     *owner = Owner(thing);
     *flags = 0;
-    *alen = 0;
-    *s = '\0';
+    return false;
+}
+
+/**
+ * @brief Get a propdir attribute
+ *
+ * @param s     String buffer
+ * @param thing DBref of thing
+ * @param atr   Attribute type
+ * @param owner Owner of thing
+ * @param flags Flags
+ * @param alen  Attribute length
+ * @return char*
+ */
+char *atr_pget_str(char *s, dbref thing, int atr, dbref *owner, int *flags, int *alen)
+{
+    if (!atr_find_inherited(s, thing, atr, owner, flags, alen))
+    {
+        *alen = 0;
+        *s = '\0';
+    }
+
     return s;
 }
 
@@ -814,75 +834,7 @@ char *atr_pget(dbref thing, int atr, dbref *owner, int *flags, int *alen)
  */
 int atr_pget_info(dbref thing, int atr, dbref *owner, int *flags)
 {
-    char *buff = NULL;
-    dbref parent = NOTHING;
-    int lev = 0, alen = 0;
-    ATTR *ap = NULL;
-    PROPDIR *pp = NULL;
+    int alen = 0;
 
-    for (lev = 0, parent = thing; (Good_obj(parent) && (lev < mushconf.parent_nest_lim)); parent = Parent(parent), lev++)
-    {
-        buff = atr_get_raw(parent, atr);
-
-        if (buff && *buff)
-        {
-            atr_decode(buff, NULL, thing, owner, flags, atr, &alen);
-
-            if ((lev == 0) || !(*flags & AF_PRIVATE))
-            {
-                XFREE(buff);
-                return 1;
-            }
-        }
-
-        if (buff)
-        {
-            XFREE(buff);
-            buff = NULL;
-        }
-
-        if ((lev == 0) && Good_obj(Parent(parent)))
-        {
-            ap = atr_num(atr);
-
-            if (!ap || ap->flags & AF_PRIVATE)
-            {
-                break;
-            }
-        }
-    }
-
-    if (H_Propdir(thing) && ((pp = propdir_get(thing)) != NULL))
-    {
-        for (lev = 0; (lev < pp->count) && (lev < mushconf.propdir_lim); lev++)
-        {
-            parent = pp->data[lev];
-
-            if (Good_obj(parent) && (parent != thing))
-            {
-                buff = atr_get_raw(parent, atr);
-
-                if (buff && *buff)
-                {
-                    atr_decode(buff, NULL, thing, owner, flags, atr, &alen);
-
-                    if (!(*flags & AF_PRIVATE))
-                    {
-                        XFREE(buff);
-                        return 1;
-                    }
-                }
-
-                if (buff)
-                {
-                    XFREE(buff);
-                    buff = NULL;
-                }
-            }
-        }
-    }
-
-    *owner = Owner(thing);
-    *flags = 0;
-    return 0;
+    return atr_find_inherited(NULL, thing, atr, owner, flags, &alen);
 }
