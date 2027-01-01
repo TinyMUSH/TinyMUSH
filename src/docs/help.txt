@@ -7277,7 +7277,7 @@ enclosed in a lit().
   to use a name, but it also makes code more readable. Register names must
   begin with a letter, and can contain only letters, numbers, or the
   punctuation characters _, -, ., and #. A register name cannot be more
-  than 31 characters long. The total number of these that can be set by
+  than 63 characters long. The total number of these that can be set by
   an action is limited by a global configuration parameter, register_limit.
  
   The local registers are normally cleared at the start of each command,
