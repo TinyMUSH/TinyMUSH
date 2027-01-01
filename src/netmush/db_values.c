@@ -234,7 +234,7 @@ void putlong(FILE *f, long l)
 }
 
 /**
- * @brief Read a trring from file, unescaping char as needed
+ * @brief Read a string from file, unescaping char as needed
  *
  * @param f File
  * @param new_strings

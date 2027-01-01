@@ -12521,7 +12521,7 @@ def test_document_links(new_server, checks):
 
 
 def test_help_pages(new_server, checks):
-    """The pages of the help files: no title twice, each continued page exists and comes next, and the game shows them."""
+    """The pages of the help files: no title twice, no line too long, each continued page exists and comes next, and the game shows them."""
     pages = {}
 
     for name in ("help", "wizhelp", "mushman"):
@@ -12537,6 +12537,8 @@ def test_help_pages(new_server, checks):
         pages[name] = titles
         twice = sorted({title for title in titles if titles.count(title) > 1})
         checks.check(f"{name}: no title twice", not twice, str(twice))
+        wide = [line for part in parts for line in part.encode("latin-1").decode("utf-8").split("\n") if len(line.expandtabs()) > 80]
+        checks.check(f"{name}: the lines fit in 80 columns", not wide, str(wide[:5]))
         links = [(title, link.lower(), following) for title, part, following in zip(titles, parts, titles[1:] + [""])
                  for link in re.findall(r"[Cc]ontinued in '(?:wizhelp|help|man) ([^']+)'", part)]
         wrong = [link for link in links if link[1] not in titles]
@@ -12549,28 +12551,31 @@ def test_help_pages(new_server, checks):
 
     # The pages that a text of the help sends to
     titles = pages["help"] + pages["wizhelp"]
-    texts = {}
+    # A list: several files have a page with the same title
+    texts = []
 
     for path in glob.glob(os.path.join(SCRIPTS, "..", "src", "docs", "*help.txt")) + glob.glob(os.path.join(SCRIPTS, "..", "src", "modules", "*", "*help.txt")):
         with open(path, encoding="latin-1") as file:
-            texts.update({part.split("\n", 1)[0].strip().lower(): part for part in re.split(r"(?m)^& *", file.read())[1:]})
+            texts += [(part.split("\n", 1)[0].strip().lower(), part) for part in re.split(r"(?m)^& *", file.read())[1:]]
 
-    titles += texts
+    every = [title for title, _ in texts]
+    titles += every
     exists = lambda name: name in titles or any(title.startswith(name) for title in titles)
-    named = [(title, " ".join(name.lower().split())) for title, part in texts.items() for name in re.findall(r"'help\s+([^'<]+)'", part)]
+    named = [(title, " ".join(name.lower().split())) for title, part in texts for name in re.findall(r"'help\s+([^'<]+)'", part)]
     wrong = [link for link in named if not exists(link[1]) and not link[1].startswith("upgrade ")]
     checks.check("'help <name>': the page exists", len(named) > 100 and not wrong, f"{len(named)} {wrong[:5]}")
 
-    also = [(title, name.strip(" .'").lower()) for title, part in texts.items() for names in re.findall(r"(?is)see also:?(.*?)(?:\n\s*\n|\Z)", part)
+    also = [(title, name.strip(" .'").lower()) for title, part in texts for names in re.findall(r"(?is)see also:?(.*?)(?:\n\s*\n|\Z)", part)
             for name in " ".join(names.split()).split(",")]
     also = [link for link in also if 0 < len(link[1]) < 40 and link[1] not in ("$-commands", "qhelp") and "(in 'help" not in link[1]]
     wrong = [link for link in also if not exists(link[1]) and not exists(link[1].split("help ")[-1])]
     checks.check("See also: the pages exist", len(also) > 1000 and not wrong, f"{len(also)} {wrong[:5]}")
-    wrong = [link for link in also if link[0] == link[1]]
+    # The help of the wizards can send to the page of the players with the same title
+    wrong = [link for link in also if link[0] == link[1] and every.count(link[0]) == 1]
     checks.check("See also: not the page itself", not wrong, str(wrong[:5]))
 
     # The arguments of a command or of a function, when they are on one line
-    lines = [line for part in texts.values() for line in re.findall(r"(?m)^ +(?:Function: +\w+\(.*\)|Command: .*) *$", part)]
+    lines = [line for _, part in texts for line in re.findall(r"(?m)^ +(?:Function: +\w+\(.*\)|Command: .*) *$", part)]
     wrong = [line.strip() for line in lines if any(line.count(start) != line.count(end) for start, end in ("()", "[]", "<>")) or ",[," in line]
     checks.check("the signs of the arguments", len(lines) > 700 and not wrong, f"{len(lines)} {wrong[:5]}")
 

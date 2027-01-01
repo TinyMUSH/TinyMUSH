@@ -1098,7 +1098,7 @@ location, and the destination is the object's home.
 & info
   Command: INFO
 
-  This command is intened for the use of automated MUSH list data gatherers
+  This command is intended for the use of automated MUSH list data gatherers
   and the like. It returns the MUSH's name, its start time, the number
   of connected players, the number of objects in the database, and the
   MUSH version in an easy-to-parse format. That format is as follows:
@@ -1743,7 +1743,7 @@ See also: pose, @emit
   A nonzero Output Lost count normally indicates that the player performed
   one or more commands that generated a great deal of output -- more than
   the output buffer could hold. This may be the result of attempting to
-  examine a very large object, for isnstance. It may also indicate network
+  examine a very large object, for instance. It may also indicate network
   problems, or that the player is generating output faster than the network
   or his client can process it.
  
@@ -1929,8 +1929,8 @@ Example:
  
   Many clients can exchange data with a game, apart from the text that the
   player sees: to draw a map, bars of health, or a list of the players. This
-  protocol is GMCP, and works with Telnet, with or without TLS. The clients of the
-  public API have the same.
+  protocol is GMCP, and works with Telnet, with or without TLS. The clients of
+  the public API have the same.
  
   Each message has a name, such as Room.Info, and often a value in JSON.
  
@@ -2783,7 +2783,7 @@ See also: @femit, say, @force
 & @link2
  
   Linking an exit costs 1 coin, and if the exit was owned by someone else,
-  you also reimburse the the former owner 1 coin (making the total cost to
+  you also reimburse the former owner 1 coin (making the total cost to
   you 2 coins).
  
   If you are not a Wizard and do not have the link_to_anything power, in
@@ -3922,7 +3922,7 @@ this failure to pass the lock will result in the @tofail verb set being run.
 Teleporting through an exit, is just like moving through that exit.
 Otherwise, a destination check is done. 'home' is always valid. Otherwise,
 you must control the destination, or you must be able to teleport
-anywhere, or the the destination must be JUMP_OK and the object being
+anywhere, or the destination must be JUMP_OK and the object being
 teleported must pass the destination's TeleportLock. If none of these
 criteria apply, then the @tfail verb set will be run. Nothing can go inside
 of itself, or of something that it contains.
@@ -4026,7 +4026,7 @@ See also: JUMP_OK, FIXED, home, @lock
   The second form clears the locked flag on the indicated attribute of the
   named object.  This allows the attribute to change ownership to the new
   owner automatically when the object is @chowned, and allows the owner
-  of the object to @chown the attribute to themself or to overwrite it.
+  of the object to @chown the attribute to themselves or to overwrite it.
   You must own the attribute to be unlocked, but you do not need to own the
   object.
  
@@ -4351,9 +4351,9 @@ See also: JUMP_OK, FIXED, home, @lock
  
   When setting an alias, the alias is checked to see that it is both a legal
   player name and not already in use.  Only if both checks succeed for all the
-  names is the alias set; otherwise, the old one stays. To ensure that these checks are performed, this attribute can
-  be modified only through the @alias command (i.e., it cannot be changed
-  by @edit and similar commands).
+  names is the alias set; otherwise, the old one stays. To ensure that these
+  checks are performed, this attribute can be modified only through the @alias
+  command (i.e., it cannot be changed by @edit and similar commands).
  
   A player can take one of these aliases as a name with @name. The old name
   becomes an alias in its place, so that the player keeps both.
@@ -5712,7 +5712,7 @@ Example: @sex me = female
   Flag: SPEECHMOD (")
  
   If this flag is set, when the object attempts to say or pose (or is the
-  the target of @fsay or @fpose), it is checked for the @speechformat
+  target of @fsay or @fpose), it is checked for the @speechformat
   attribute.
  
   If this flag is set on a location, objects in that location are subject
@@ -6339,7 +6339,7 @@ don't want it that way. For example:
   does not cause the current matching position to be changed. Lookahead
   assertions start with  (?=  for positive assertions and (?! for
   negative assertions. For example, lookbehind assertions start with
-  (?<=  for  positive  asser- tions and (?<! for negative assertions.
+  (?<=  for  positive  assertions and (?<! for negative assertions.
 
   Assertion subpatterns are not capturing subpatterns, and may not
   be repeated, because it makes no sense to assert the same thing
@@ -6674,7 +6674,7 @@ See also: @link, @open.
  
   See the following help topics for the relevant function lists:
  
-  Attribute Functions: retrievel of attribute-related information.
+  Attribute Functions: retrieval of attribute-related information.
   Grid Functions: manipulation of object grids.
   List Functions: manipulation of lists.
   Eval Functions: execution control, output, local registers, side-effects.
@@ -7063,7 +7063,7 @@ See also: @link, @open.
   of cells per grid is configurable; see 'wizhelp gridsize_limit' for details.
   If the caller already had a grid, this new one replaces it.
  
-  If <data> is provided, the grid is popluated with that data. The elements
+  If <data> is provided, the grid is populated with that data. The elements
   of each row is separated by <elem delim> (defaults to a space). Each row
   is separated by <row delim> (also defaults to a space, so you will need
   to specify at least one of the delimiters if you have more than one column).
@@ -7231,7 +7231,7 @@ enclosed in a lit().
 & LISTENING
   Topic: LISTENING
  
-  Thee are two ways to listen for something in a room. The easiest way
+  There are two ways to listen for something in a room. The easiest way
   is to use a combination of @listen and @ahear/@aahear/@amhear. The
   second way is to use a "^" pattern in an attribute, similar to the way
   "$" is used for user-defined commands. The attribute takes the form:
@@ -7295,7 +7295,7 @@ enclosed in a lit().
   compute time needed.
  
   Local registers are set via the setq() and setr() functions, as well as
-  a variety of speciaized functions, such as regmatch(). Local registers
+  a variety of specialized functions, such as regmatch(). Local registers
   are read via the r() function or the %q substitution.
  
   See also: setq(), setr(), lregs(), qvars(), qsub(), SUBSTITUTIONS.
@@ -8440,7 +8440,7 @@ performed and the walk down the list stops.
   the number, i.e., 5 seconds formatted as '$2xs' is ' 5s'.
  
   If 'z' is given, if the number is zero, nothing is printed, i.e., 60 seconds
-  as '$xzm $xzs' is  is '1m ' while 59 seconds as the same is ' 59s'.
+  as '$xzm $xzs' is '1m ' while 59 seconds as the same is ' 59s'.
   If 'Z' is given, if the number is zero, nothing is printed, unless there's
   a non-zero greater increment, i.e., 3600 seconds is 1 hour, which is 
   greater than 1 minute, thus formatted as '$xzh $xZm $xs' it is '1h 0m 0s'.
@@ -9412,7 +9412,7 @@ performed and the walk down the list stops.
   up to ten strings.
  
   For example, if <string> is 'cookies=30' and <regexp> is '(.+)=([0-9]*)'
-  and <list> is 'x y z', the the 0th substring matched is 'cookies=30'
+  and <list> is 'x y z', the 0th substring matched is 'cookies=30'
   (which is set into the named variable 'x'), the 1st substring is
   'cookies' (set into 'y'), and the 2nd substring is '30' (set into 'z').
  
@@ -11765,7 +11765,7 @@ performed and the walk down the list stops.
 & UPRIVATE()
   Function: uprivate([<obj>/]<attr>[,<arg>]...)
  
-  The uprivate() function is almots identical to u() in function: it
+  The uprivate() function is almost identical to u() in function: it
   evaluates an attribute, either from the object performing the function,
   or another object that you control or has the same owner as you, passing
   in arguments and returning the result. When evaluating the fetched
@@ -12288,7 +12288,7 @@ performed and the walk down the list stops.
   Function: private(<expression>)
  
   This function evaluates <expression> in a 'private' scope. This means
-  that r-registers are preserved, the r-registers are cleared cleared,
+  that r-registers are preserved, the r-registers are cleared,
   the <expression> is evaluated, and then the original r-registers are
   restored. This allows r-registers to be freely used within the
   expression without any side-effects.
@@ -12834,8 +12834,8 @@ performed and the walk down the list stops.
 & PI()
   Function: pi([<precision>])
  
-  Returns the value of the trigonometric constant pi to <precision> decimal places.
-  If precision is not specified, it defaults to 17 digits.
+  Returns the value of the trigonometric constant pi to <precision> decimal
+  places. If precision is not specified, it defaults to 17 digits.
  
   Example:
     > say pi()
@@ -14673,8 +14673,8 @@ performed and the walk down the list stops.
  
   With <slave>, it returns these fields, or only <field>:
     state   - running; waiting, if it stopped and starts again soon; missing, if
-              it is not installed; off, if this game does not use it, or could not
-              open its port.
+              it is not installed; off, if this game does not use it, or could
+              not open its port.
     pid     - Its process number, or 0 if it does not run.
     started - Time of its start in seconds, as secs(), or 0.
     stops   - Times that it stopped since the game started or
@@ -14806,13 +14806,13 @@ performed and the walk down the list stops.
   Function: alphamax(<string1>, <string2>, ..., <stringN>)
  
   Takes up to ten strings, and returns the string which is 
-  lexicogrpahically biggest.
+  lexicographically biggest.
  
 & ALPHAMIN()
   Function: alphamin(<string1>, <string2>, ..., <stringN>)
  
   Takes up to ten strings, and returns the string which is 
-  lexicogrpahically smallest.
+  lexicographically smallest.
  
 & ART()
   Function: art(<string>)
@@ -15825,7 +15825,7 @@ performed and the walk down the list stops.
   open_anywhere		Can @open an exit from any location.
   pass_locks		Passes all the locks.
   poll			Can set the @poll.
-  prog			Can use @program on players other than themself.
+  prog			Can use @program on players other than themselves.
   quota                 Can set quotas and view anyone's quota.
   search		Can @search anyone.
   see_all		Can examine and see attributes like a wizard.

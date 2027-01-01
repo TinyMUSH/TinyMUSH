@@ -623,7 +623,7 @@ typedef struct mod_hashes
 } MODHASHES;
 
 /**
- * Definititon of a name table
+ * Definition of a name table
  *
  */
 typedef struct name_table

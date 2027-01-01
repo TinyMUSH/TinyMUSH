@@ -739,7 +739,7 @@ void fun_set(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
  * @param queue Queue
  * @param buff Output buffer
  * @param bufc Output buffer tracker
- * @param bb_p Original value of output buffer tracher
+ * @param bb_p Original value of output buffer tracker
  */
 static void list_qpids(dbref player_targ, dbref obj_targ, BQUE *queue, char *buff, char **bufc, char *bb_p)
 {

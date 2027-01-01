@@ -499,7 +499,7 @@ void print_separator(const Delim *sep, char *list, char **bufc)
  * @param alen Array length
  * @param list List buffer
  * @param bufc Buffer
- * @param sep Separatpr
+ * @param sep Separator
  */
 void arr2list(char **arr, int alen, char *list, char **bufc, const Delim *sep)
 {
@@ -602,7 +602,7 @@ bool fn_range_check(const char *fname, int nfargs, int minargs, int maxargs, cha
  * @brief Obtain delimiter
  *
  * @param buff Buffer
- * @param bufc Buffer tracher
+ * @param bufc Buffer tracker
  * @param player DBref of player
  * @param caller DBref of caller
  * @param cause DBref oc cause

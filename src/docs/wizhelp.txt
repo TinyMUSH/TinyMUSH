@@ -79,8 +79,8 @@
      Commands     - The number of commands that the player has entered during
                     this session (not counting machine commands).
  
-     Via          - How the player is connected: Telnet, SSH, TLS, API for the public
-                    API, or Agent for the agent module.
+     Via          - How the player is connected: Telnet, SSH, TLS, API for
+                    the public API, or Agent for the agent module.
  
      Host flags   - Located between the Via and Host fields:
                     F(forbidden), R(registration), +(suspect), G(no guest).
@@ -1692,7 +1692,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   If a match on a command that has been @addcommand'd does not successfully
   match any defined $-command for that @addcommand, if this parameter
-  is YES, then no 'Huh?' message wlil be produced. If this is NO, then
+  is YES, then no 'Huh?' message will be produced. If this is NO, then
   the user will receive a 'Huh?'.
  
 & addcommands_obey_stop
@@ -1711,7 +1711,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   considered matched and executed if the player passes the uselock
   on the object (just as if the player were matching a command residing
   on an object in the master room). If this parameter is NO, then 
-  uselocks are not checked with added commands are matched.
+  uselocks are not checked when added commands are matched.
  
 & api_operations
   Config parameter: api_operations <yes/no>.  Default: Yes
@@ -1727,8 +1727,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Config parameter: api_port <port>.  Default: 0
  
   Specifies the port of the public API, with which programs and web pages use
-  the game: see docs/API.md. With 0, there is none. The installation must have the
-  program netmush-api. The protocol is WebSocket.
+  the game: see docs/API.md. With 0, there is none. The installation must have
+  the program netmush-api. The protocol is WebSocket.
  
   A web browser gets a client for the players at the same port:
   https://<address of the game>:<port>
@@ -4442,8 +4442,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   Specifies the file with the certificate for 'tls_port' and 'api_port',
   followed by those of the authorities that signed it, in the PEM format. It is
-  the file fullchain.pem of Let's Encrypt. The name starts from the directory of the
-  game, unless it starts with /. The game must be able to read this file.
+  the file fullchain.pem of Let's Encrypt. The name starts from the directory
+  of the game, unless it starts with /. The game must be able to read this
+  file.
  
   The game sees when the file changes, and uses the new certificate for the
   next connections: no restart is needed after a renewal. If it is not valid,

@@ -3275,7 +3275,7 @@ This command is in the format:
    <oattr name>, <default message for oattr>,
    <aattr name>, <args>
  
-Most of those those fields should be self-explanatory; <args> are
+Most of those fields should be self-explanatory; <args> are
 the values to be passed on the stack, as %0-%9.  For example, to simulate
 "drop" with a command like "put", you would use a user-defined command
 something like:
@@ -3376,7 +3376,7 @@ Here's another example, demonstrating the combined use of @switch and RAND(),
 > @create Life-size Plush Shaav Doll
 Life-size Plush Shaav Doll created as object #3895
 > @desc doll=This is a plush doll nearly six feet in height. It's fuzzy and
-  and cute, featuring the Grand Hierarch Shaav wearing his usual calm
+  cute, featuring the Grand Hierarch Shaav wearing his usual calm
   expression, although the effect is somewhat spoiled by the fluffy stuffing
   and bright green-button eyes. The life-sized doll is clothed in the black
   robes of the Grolims, and would probably seem to radiate evil if it didn't
@@ -4049,7 +4049,7 @@ is waiting for its associated semaphore to be notified is referred to
 as "blocked"; when its semaphore allows it to be executed, the command
 is then "unblocked."
  
-Eexecuting a wait on a semaphore increases its semaphore count by
+Executing a wait on a semaphore increases its semaphore count by
 one, and executing a notify on a semaphore decreases the count by one. To
 execute a wait on a semaphore, use "@wait <semaphore>=<action>"; if
 <action> is a list of commands, it must be enclosed in curly braces.
@@ -5957,7 +5957,7 @@ or SETDIFF() to remove the dragon name from the names list.
 * * * * *
  
 The above problem can be more easily solved by the judicious application
-of a built-in function called LDELETE(), which deletes an element from
+of a built-in function called LDELETE(), which deletes an element
 from a list, given the element position to delete.
  
 LDELETE() has two brethren functions, called INSERT() and REPLACE(),

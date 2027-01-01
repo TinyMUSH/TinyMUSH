@@ -198,7 +198,7 @@ void do_attribute(dbref player, dbref cause, int key, char *aname, char *value)
 /**
  * @brief Directly edit database fields
  *
- * @param player    DBref of plauyer
+ * @param player    DBref of player
  * @param cause     DBref of cause
  * @param key       Key
  * @param arg1      Argument 1
