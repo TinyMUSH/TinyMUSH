@@ -768,7 +768,7 @@ dbref create_player(char *name, char *password, dbref creator, int isrobot, int 
 
     if (!isguest && !ok_password(pbuf, creator))
     {
-        XFREE(pbuf);
+        free_secret(pbuf);
         return NOTHING;
     }
 
@@ -779,7 +779,7 @@ dbref create_player(char *name, char *password, dbref creator, int isrobot, int 
 
     if (player == NOTHING)
     {
-        XFREE(pbuf);
+        free_secret(pbuf);
         return NOTHING;
     }
 
@@ -812,7 +812,7 @@ dbref create_player(char *name, char *password, dbref creator, int isrobot, int 
     s_Pass(player, new_hash ? new_hash : "*");
     XFREE(new_hash);
     s_Home(player, (Good_home(mushconf.start_home) ? mushconf.start_home : (Good_home(mushconf.start_room) ? mushconf.start_room : 0)));
-    XFREE(pbuf);
+    free_secret(pbuf);
     return player;
 }
 

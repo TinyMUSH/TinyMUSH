@@ -45,6 +45,11 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1691
+
+- The server erases what the players type, and the passwords of the login screen, before it frees their memory: a crash can no longer write them in a file.
+- With a forgotten quote, as in `connect "Bob password`, the log no longer shows the password. The logs already written can have some: look for `Failed connect to` and `Create of`.
+
 ### v4.0.0.1687
 
 - **A line stops after 5 seconds of work by default**, not 60: everybody waits while the server runs it. To keep the old limit, write `function_cpu_limit 60` in `netmush.conf`.

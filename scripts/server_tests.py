@@ -1286,6 +1286,72 @@ def test_destroyed_keys(new_server, checks):
     server.stop()
 
 
+def memory_has(pid, secret):
+    """How many times a text is in the memory that a process can write (Linux)."""
+    count = 0
+
+    with open(f"/proc/{pid}/maps", encoding="utf-8") as maps, open(f"/proc/{pid}/mem", "rb", 0) as memory:
+        for line in maps:
+            zone, rights = line.split()[:2]
+            start, end = (int(part, 16) for part in zone.split("-"))
+
+            # The shadow of AddressSanitizer is huge, and has no text
+            if not rights.startswith("rw") or "[v" in line or end - start > 1 << 32:
+                continue
+
+            try:
+                memory.seek(start)
+                count += memory.read(end - start).count(secret)
+            except (OSError, ValueError, OverflowError):
+                pass
+
+    return count
+
+
+def test_erased_passwords(new_server, checks):
+    """The password of a login does not stay in the memory of the server, where a crash could write it in a file."""
+    if not os.path.exists("/proc/self/mem"):
+        print("       erasedpasswords: needs /proc, nothing tested")
+        return
+
+    server = new_server("erasedpasswords")
+    wizard = god(server)
+    wizard.run("&witness me=Kept-in-memory-7")
+    checks.check("a text that stays is found", memory_has(server.pid(), b"Kept-in-memory-7") > 0)
+    clients = []
+    secrets = [f"Secret{number}-{random.randrange(10 ** 9)}" for number in range(3)]
+
+    # The characters are made by the login screen: nobody types their password in the game
+    for number, name, lines in ((0, "create", ["create Zero {}"]), (0, "connect", ["connect Zero {}"]), (0, "cn", ["cn Zero", "{}"]), (0, "create, refused", ["create Zero {}"]),
+                                (1, "create, hidden", ["create One", "{}", "{}"]), (1, "cn with the password", ["cn One {}"]), (1, "a quote is missing", ['connect "One {}']),
+                                (2, "wrong password", ["connect One {}"]), (2, "cn, wrong password", ["cn One", "{}"]), (2, "unknown name", ["connect Nobody {}"]),
+                                (2, "create, not the same", ["create Two", "{}", "another"]), (2, "unknown command", ["conect One {}"])):
+        client = Client(server)
+        clients.append(client)
+
+        for line in lines:
+            client.send(line.format(secrets[number]))
+            time.sleep(0.2)
+
+        # The name stays until the next line: an empty one cancels the login
+        if name == "cn with the password":
+            client.send("")
+
+        # A password is checked by another process, or by a thread
+        wait_for(lambda secret=secrets[number].encode(): memory_has(server.pid(), secret) == 0, 2)
+        found = memory_has(server.pid(), secrets[number].encode())
+        checks.check(name, found == 0, f"{found} times")
+
+        if name == "connect":
+            checks.check("connected", "I am Zero" in client.run("think I am [name(me)]"))
+
+    for client in clients:
+        client.close()
+
+    wizard.close()
+    server.stop()
+
+
 def test_log_passwords(new_server, checks):
     """No password in the log, whatever the way it is given."""
     server = new_server("logpasswords", start=False)
@@ -1316,7 +1382,7 @@ def test_log_passwords(new_server, checks):
     joe.run("@password secret1=secret2")
     joe.run("connect2 me")
 
-    for text in ("connect Bob secret1", "co Bob secret2", '  CONNECT "Bob" secret3', "create Newone secret4", "cd Bob secret5", "Connect Bob secret6", "xonnect Bob secret7", "WHO"):
+    for text in ("connect Bob secret1", "co Bob secret2", '  CONNECT "Bob" secret3', "create Newone secret4", "cd Bob secret5", "Connect Bob secret6", "xonnect Bob secret7", 'connect "Bob secret8', 'create "Newtwo secret9', "WHO"):
         client = Client(server)
         size = os.path.getsize(log)
         client.send(text)
@@ -1331,7 +1397,7 @@ def test_log_passwords(new_server, checks):
     for command, expected in commands.items():
         checks.check(f"in the log: {expected}", f"entered: {expected}\n" in text or f"Cmd: {expected}\n" in text)
 
-    for expected in ("Cmd: connect ***", "Cmd: co ***", "Cmd:   CONNECT ***", "Cmd: create ***", "Cmd: cd ***", "Failed connect: 'Connect ***'", "Failed connect: 'xonnect ***'", "Cmd: WHO", "entered: connect2 me", "entered: think end of the test"):
+    for expected in ("Cmd: connect ***", "Cmd: co ***", "Cmd:   CONNECT ***", "Cmd: create ***", "Cmd: cd ***", "Failed connect: 'Connect ***'", "Failed connect: 'xonnect ***'", "Failed connect to 'Bob ***'", "Create of 'Newtwo ***' failed", "Cmd: WHO", "entered: connect2 me", "entered: think end of the test"):
         checks.check(f"in the log: {expected}", expected in text)
 
     checks.check("the password works", "Either that player" not in wizard.run("think 1"))
@@ -21059,6 +21125,7 @@ TESTS = {
     "memorylist": test_memorylist,
     "grids": test_grids,
     "destroyedkeys": test_destroyed_keys,
+    "erasedpasswords": test_erased_passwords,
     "logpasswords": test_log_passwords,
     "setcopy": test_set_copy,
     "smallsettings": test_small_settings,

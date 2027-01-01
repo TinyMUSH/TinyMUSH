@@ -21,6 +21,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
+#include "slaves/messages.h"
 
 #include <stdbool.h>
 #include <ctype.h>
@@ -677,11 +678,18 @@ void logged_out(dbref player, dbref cause, int key, char *arg)
 	}
 }
 
+/** @brief Free a line from save_command(). It can have a password: erase it */
+void free_command(CBLK *command)
+{
+	erase_secret(command->cmd, strlen(command->cmd));
+	XFREE(command);
+}
+
 /**
  * @brief Give a waiting line the room of the longest one: the commands change their text in place
  *
  * @param command Line from save_command(), released
- * @return The same line, to release with XFREE()
+ * @return The same line. Erase it, then release it with XFREE()
  */
 static CBLK *full_command(CBLK *command)
 {
@@ -689,7 +697,7 @@ static CBLK *full_command(CBLK *command)
 
 	block->hdr.nxt = NULL;
 	XMEMCPY(block->cmd, command->cmd, strlen(command->cmd) + 1);
-	XFREE(command);
+	free_command(command);
 	return block;
 }
 
@@ -723,6 +731,7 @@ void process_commands(void)
 
 				d->input_size -= (strlen(t->cmd) + 1);
 				t = full_command(t);
+				const size_t typed = strlen(t->cmd); /* A command can cut its own text */
 				login_use(d);
 
 				if (mushconf.log_options & LOG_KBCOMMANDS)
@@ -759,6 +768,7 @@ void process_commands(void)
 					}
 				}
 
+				erase_secret(t->cmd, typed);
 				XFREE(t);
 
 				/*

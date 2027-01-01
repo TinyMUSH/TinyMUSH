@@ -39,6 +39,7 @@ extern void clearstrings(DESC *d);
 extern void desc_addhash(DESC *d);
 extern void desc_delhash(DESC *d);
 extern void save_command(DESC *d, const char *text);
+extern void free_command(CBLK *command);
 extern void desc_reload(dbref player);
 extern void check_idle(void);
 extern void init_logout_cmdtab(void);
@@ -110,6 +111,7 @@ extern void login_use(DESC *d);
 extern bool login_known_hash(const char *password, const char *setting, const char **hash);
 extern const char *login_known_new_hash(const char *password);
 extern void login_forget(DESC *d);
+extern void free_secret(char *secret);
 extern void login_forget_first(DESC *d);
 
 /* net_loop.c */
