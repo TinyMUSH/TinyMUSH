@@ -891,6 +891,54 @@ static void send_to_contents_except(dbref loc, dbref player, const dbref *except
 }
 
 /**
+ * @brief Send a message to a place and its contents, except to some objects
+ *
+ * @param loc    Place
+ * @param player Who sends it
+ * @param except Who does not get it
+ * @param count  How many
+ * @param flags  MSG_* to add
+ * @param format As printf(), or NULL when the first argument is the text
+ * @param ap     Arguments
+ */
+static void send_to_place_except(dbref loc, dbref player, const dbref *except, int count, int flags, const char *format, va_list ap)
+{
+	/* The destination of an exit may be HOME, or a variable */
+	if (!Good_obj(loc))
+	{
+		return;
+	}
+
+	char *msg = XTEXT(LBUF_SIZE, "msg");
+	char *s;
+
+	if ((!format || !*format))
+	{
+		if ((s = va_arg(ap, char *)) != NULL)
+		{
+			XSTRNCPY(msg, s, LBUF_SIZE - 1);
+		}
+		else
+		{
+			XFREE(msg);
+			return;
+		}
+	}
+	else
+	{
+		XVSNPRINTF(msg, LBUF_SIZE, format, ap);
+	}
+
+	if (!is_in_list(loc, except, count))
+	{
+		notify_check(loc, player, (MSG_ME_ALL | MSG_F_UP | MSG_S_INSIDE | MSG_NBR_EXITS_A | flags), NULL, msg);
+	}
+
+	send_to_contents_except(loc, player, except, count, flags, msg);
+	XFREE(msg);
+}
+
+/**
  * @brief Send a message to a place and its contents, except to one object
  *
  * @param loc       Place
@@ -901,44 +949,11 @@ static void send_to_contents_except(dbref loc, dbref player, const dbref *except
  */
 void notify_except(dbref loc, dbref player, dbref exception, int flags, const char *format, ...)
 {
-	/* The destination of an exit may be HOME, or a variable */
-	if (!Good_obj(loc))
-	{
-		return;
-	}
-
-	char *msg = XTEXT(LBUF_SIZE, "msg");
-	char *s;
 	va_list ap;
+
 	va_start(ap, format);
-
-	if ((!format || !*format))
-	{
-		if ((s = va_arg(ap, char *)) != NULL)
-		{
-			XSTRNCPY(msg, s, LBUF_SIZE - 1);
-		}
-		else
-		{
-			va_end(ap);
-			XFREE(msg);
-			return;
-		}
-	}
-	else
-	{
-		XVSNPRINTF(msg, LBUF_SIZE, format, ap);
-	}
-
+	send_to_place_except(loc, player, &exception, 1, flags, format, ap);
 	va_end(ap);
-
-	if (loc != exception)
-	{
-		notify_check(loc, player, (MSG_ME_ALL | MSG_F_UP | MSG_S_INSIDE | MSG_NBR_EXITS_A | flags), NULL, msg);
-	}
-
-	send_to_contents_except(loc, player, (const dbref[]){exception}, 1, flags, msg);
-	XFREE(msg);
 }
 
 /**
@@ -953,44 +968,11 @@ void notify_except(dbref loc, dbref player, dbref exception, int flags, const ch
  */
 void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, const char *format, ...)
 {
-	/* The destination of an exit may be HOME, or a variable */
-	if (!Good_obj(loc))
-	{
-		return;
-	}
-
-	char *msg = XTEXT(LBUF_SIZE, "msg");
-	char *s;
 	va_list ap;
+
 	va_start(ap, format);
-
-	if ((!format || !*format))
-	{
-		if ((s = va_arg(ap, char *)) != NULL)
-		{
-			XSTRNCPY(msg, s, LBUF_SIZE - 1);
-		}
-		else
-		{
-			va_end(ap);
-			XFREE(msg);
-			return;
-		}
-	}
-	else
-	{
-		XVSNPRINTF(msg, LBUF_SIZE, format, ap);
-	}
-
+	send_to_place_except(loc, player, (const dbref[]){exc1, exc2}, 2, flags, format, ap);
 	va_end(ap);
-
-	if ((loc != exc1) && (loc != exc2))
-	{
-		notify_check(loc, player, (MSG_ME_ALL | MSG_F_UP | MSG_S_INSIDE | MSG_NBR_EXITS_A | flags), NULL, msg);
-	}
-
-	send_to_contents_except(loc, player, (const dbref[]){exc1, exc2}, 2, flags, msg);
-	XFREE(msg);
 }
 
 /**
