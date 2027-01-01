@@ -90,7 +90,7 @@ int db_read(void)
 				XMEMCPY((void *)&vattr_flags, (void *)s, sizeof(int));
 				s += sizeof(int);
 				vattr_define(s, j, vattr_flags);
-				s = strchr((const char *)s, '\0');
+				s = strchr(s, '\0');
 
 				if (!s)
 				{

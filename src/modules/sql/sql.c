@@ -1104,10 +1104,10 @@ static NAMETAB sql_switches[] = {
 	{NULL, 0, 0, 0}};
 
 static CMDENT mod_sql_cmdtable[] = {
-	{(char *)"@sql", sql_switches, CA_MODULE_OK, 0, CS_ONE_ARG, NULL, NULL, NULL, {do_sql}},
-	{(char *)"@sqlinit", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_sqlconnect}},
-	{(char *)"@sqlconnect", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_sqlconnect}},
-	{(char *)"@sqldisconnect", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_sqldisconnect}},
+	{(char *)"@sql", sql_switches, CA_MODULE_OK, 0, CS_ONE_ARG, NULL, NULL, NULL, {.one_arg = do_sql}},
+	{(char *)"@sqlinit", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {.no_args = do_sqlconnect}},
+	{(char *)"@sqlconnect", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {.no_args = do_sqlconnect}},
+	{(char *)"@sqldisconnect", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {.no_args = do_sqldisconnect}},
 	{(char *)NULL, NULL, 0, 0, 0, NULL, NULL, NULL, {NULL}}};
 
 static FUN mod_sql_functable[] = {

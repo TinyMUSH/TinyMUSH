@@ -26,14 +26,14 @@ Example (excerpt):
 
 ```c
 CMDENT command_table[] = {
-    { (char*)"@@", NULL, CA_PUBLIC, 0, CS_NO_ARGS, NULL, NULL, NULL, { do_comment } },
-    { (char*)"@eval", NULL, CA_NO_SLAVE, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, { do_eval } },
-    { (char*)"look", look_sw, CA_LOCATION, LOOK_LOOK, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, { do_look } },
+    { (char*)"@@", NULL, CA_PUBLIC, 0, CS_NO_ARGS, NULL, NULL, NULL, {.no_args = do_comment} },
+    { (char*)"@eval", NULL, CA_NO_SLAVE, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {.one_arg = do_eval} },
+    { (char*)"look", look_sw, CA_LOCATION, LOOK_LOOK, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {.one_arg = do_look} },
     /* ... */
 };
 ```
 
-Call sequence flags (`CS_*`) determine the handler signature and pre/post processing (ARGV, INTERP, CMDARG, etc.). Permission bits (`CA_*`) gate access.
+Call sequence flags (`CS_*`) determine the arguments of the function and pre/post processing (ARGV, INTERP, CMDARG, etc.). The last field names the member of `CMDFUNCTION` for these flags, such as `.two_args_argv` for `CS_TWO_ARG | CS_ARGV`: the compiler then checks the arguments of the function, and the test `commandtables` that it is the right member. Permission bits (`CA_*`) gate access.
 
 ### Functions
 - Table: `FUN flist[]`
@@ -141,7 +141,7 @@ The compiler does not check that a handler matches its call sequence. `key` has 
 
 ### Add a Builtin Command
 1. Implement handler (match signature to intended `CS_*`).
-2. Add an entry to `command_table[]` in [conf_nametabs.c](../../src/netmush/conf_nametabs.c): name (lowercase for words, special for lead-ins), switches (or `NULL`), `CA_*` perms, `extra`, `CS_*`, hooks (or `NULL`), handler in `info.handler`.
+2. Add an entry to `command_table[]` in [conf_nametabs.c](../../src/netmush/conf_nametabs.c): name (lowercase for words, special for lead-ins), switches (or `NULL`), `CA_*` perms, `extra`, `CS_*`, hooks (or `NULL`), and the function, in the member of `CMDFUNCTION` that the `CS_*` call.
 3. Optionally define a `NAMETAB` for switches in the same file and reference it from the command entry.
 4. Build and verify the dispatcher resolves it (`@list commands` can help).
 

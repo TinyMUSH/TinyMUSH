@@ -359,13 +359,13 @@ int cf_cmd_alias(int *vp, char *str, long extra, dbref player, char *cmd)
 		cmd2->override = NULL;
 		cmd2->extend = NULL;
 		cmd2->userperms = NULL;
-		cmd2->info.handler = cmdp->info.handler;
+		cmd2->info = cmdp->info;
 
 		if (hashadd(cmd2->cmdname, (int *)cmd2, (HASHTAB *)vp, 0))
 		{
 			/* The name is already used, drop the allocated alias entry. */
 			CMDENT *other = (CMDENT *)hashfind(alias, (HASHTAB *)vp);
-			bool same = other && (other->info.handler == cmd2->info.handler) && (other->extra == cmd2->extra);
+			bool same = other && (other->info.any == cmd2->info.any) && (other->extra == cmd2->extra);
 			XFREE(cmd2->cmdname);
 			XFREE(cmd2);
 

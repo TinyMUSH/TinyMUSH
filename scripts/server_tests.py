@@ -12972,6 +12972,25 @@ def test_source_comments(new_server, checks):
     checks.check("no comment describes a parameter that does not exist", not wrong, ", ".join(wrong[:20]))
 
 
+def test_command_tables(new_server, checks):
+    """In the tables of commands, the type of each function is the one that its CS_* flags call."""
+    source = os.path.abspath(os.path.join(SCRIPTS, "..", "src"))
+    found, wrong = 0, []
+
+    for path in glob.glob(os.path.join(source, "**", "*.c"), recursive=True):
+        for name, flags, member in re.findall(r'^\s*\{\(char \*\)("[^\n]*?"), *\w+, *[^\n]*?, *(CS_[A-Z_ |]+),[^\n{]*\{(?:\.(\w+) = )?\w+\}', read_file(path), re.M):
+            flags = flags.replace(" ", "").split("|")
+            expected = "two_args" if "CS_TWO_ARG" in flags else "one_arg" if "CS_ONE_ARG" in flags else "no_args"
+            expected += "_argv" * ("CS_ARGV" in flags) + "_cmdargs" * ("CS_CMDARG" in flags)
+            found += 1
+
+            if member != expected:
+                wrong.append(f"{os.path.basename(path)}: {name} has {member or 'no type'}, not {expected}")
+
+    checks.check("the commands were found", found > 180, str(found))
+    checks.check("each function gets its arguments", not wrong, ", ".join(wrong[:20]))
+
+
 def test_penn_help(new_server, checks):
     """The page of the help for those who come from PennMUSH tells the truth.
 
@@ -21630,6 +21649,7 @@ TESTS = {
     "helppages": test_help_pages,
     "documentlinks": test_document_links,
     "sourcecomments": test_source_comments,
+    "commandtables": test_command_tables,
     "pennhelp": test_penn_help,
     "moduleversions": test_module_versions,
     "modulehelp": test_module_help,

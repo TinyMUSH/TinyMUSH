@@ -118,7 +118,7 @@ CF_Result cf_add_helpfile(dbref player, char *confcmd, char *str, bool is_raw)
 	cmdp->extend = NULL;
 	cmdp->userperms = NULL;
 	cmdp->callseq = CS_ONE_ARG;
-	cmdp->info.handler = do_help;
+	cmdp->info.one_arg = do_help;
 	cmdp->extra = mushstate.helpfiles;
 
 	if (is_raw)

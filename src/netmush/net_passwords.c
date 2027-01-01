@@ -459,9 +459,9 @@ static void read_password_command(DESC *d, const char *command)
 		entry = (CMDENT *)hashfind(line, &mushstate.command_htab);
 	}
 
-	bool adds_key = entry && entry->info.handler == (void (*)())do_sshkey;
+	bool adds_key = entry && entry->info.two_args == do_sshkey;
 
-	if (entry && !(entry->callseq & CS_ADDED) && (entry->info.handler == (void (*)())do_password || adds_key))
+	if (entry && !(entry->callseq & CS_ADDED) && (entry->info.two_args == do_password || adds_key))
 	{
 		while (isspace((unsigned char)*text))
 		{

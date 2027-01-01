@@ -154,7 +154,7 @@ static void hello_command(dbref player, dbref cause, int key, char *arg1)
 }
 
 CMDENT mod_hello_cmdtable[] = {
-    {(char *)"hello", NULL, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {hello_command}},
+    {(char *)"hello", NULL, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {.one_arg = hello_command}},
     {(char *)NULL, NULL, 0, 0, 0, NULL, NULL, NULL, {NULL}}};
 ```
 

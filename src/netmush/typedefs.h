@@ -649,6 +649,26 @@ typedef struct addedentry
     struct addedentry *next; /*!< Next one for this command, or NULL */
 } ADDENT;
 
+/**
+ * @brief Function of a command, or what \@addcommand gave to it
+ *
+ * `callseq` of the command says which member is used: the table of a command names the same one, so the compiler checks
+ * the arguments of the function.
+ */
+typedef union cmdfunction
+{
+    void (*any)(void);                                                                       /*!< Any function: to copy it or to compare it, never to call it */
+    void (*no_args)(dbref, dbref, int);                                                      /*!< CS_NO_ARGS */
+    void (*one_arg)(dbref, dbref, int, char *);                                              /*!< CS_ONE_ARG */
+    void (*one_arg_unparse)(dbref, char *);                                                  /*!< CS_ONE_ARG, CS_UNPARSE */
+    void (*one_arg_cmdargs)(dbref, dbref, int, char *, char *[], int);                       /*!< CS_ONE_ARG, CS_CMDARG */
+    void (*two_args)(dbref, dbref, int, char *, char *);                                     /*!< CS_TWO_ARG */
+    void (*two_args_cmdargs)(dbref, dbref, int, char *, char *, char *[], int);              /*!< CS_TWO_ARG, CS_CMDARG */
+    void (*two_args_argv)(dbref, dbref, int, char *, char *[], int);                         /*!< CS_TWO_ARG, CS_ARGV */
+    void (*two_args_argv_cmdargs)(dbref, dbref, int, char *, char *[], int, char *[], int);  /*!< CS_TWO_ARG, CS_ARGV, CS_CMDARG */
+    ADDENT *added;                                                                           /*!< Its attributes, with CS_ADDED */
+} CMDFUNCTION;
+
 /** @brief Command */
 typedef struct cmdentry
 {
@@ -660,11 +680,7 @@ typedef struct cmdentry
     HOOKENT *userperms; /*!< Attribute that says who can use it, or NULL */
     HOOKENT *pre_hook; /*!< What runs before it, or NULL */
     HOOKENT *post_hook; /*!< What runs after it, or NULL */
-    union
-    {
-        void (*handler)(); /*!< Its function */
-        ADDENT *added; /*!< Its attributes, with CS_ADDED */
-    } info; /*!< What it runs */
+    CMDFUNCTION info; /*!< What it runs */
     HOOKENT *override; /*!< $-command to run in place of the command */
     HOOKENT *extend;   /*!< $-command to run when a switch is unknown */
 } CMDENT;
@@ -1582,22 +1598,6 @@ typedef struct monthdays
     char *month; /*!< Name of the month */
     int day; /*!< How many days */
 } MONTHDAYS;
-
-/**
- * @brief Command handler function pointer types
- *
- * These typedefs define the various function signatures for command handlers
- * used in the command dispatch system. They allow for consistent type-safe
- * handling of commands with different argument structures.
- */
-typedef void (*handler_cs_no_args_t)(dbref, dbref, int);
-typedef void (*handler_cs_one_args_t)(dbref, dbref, int, char *);
-typedef void (*handler_cs_one_args_unparse_t)(dbref, char *);
-typedef void (*handler_cs_one_args_cmdargs_t)(dbref, dbref, int, char *, char *[], int);
-typedef void (*handler_cs_two_args_t)(dbref, dbref, int, char *, char *);
-typedef void (*handler_cs_two_args_cmdargs_t)(dbref, dbref, int, char *, char *, char *[], int);
-typedef void (*handler_cs_two_args_argv_t)(dbref, dbref, int, char *, char *[], int);
-typedef void (*handler_cs_two_args_cmdargs_argv_t)(dbref, dbref, int, char *, char *[], int, char *[], int);
 
 /** Copy of an object in a file: a destroyed object for \@recover, or a \@snapshot */
 typedef struct object_copy

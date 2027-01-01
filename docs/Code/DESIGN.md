@@ -47,6 +47,7 @@ Why the server is made as it is, by subject: what each part does, what was chose
 - A list that a function cuts into words with `strtok_r()` can only be used once.
 - An entry of the queue can be in four lists: ready (players and objects), waiting, and semaphores. Check that it was found before you free it.
 - The same code to free the registers was in ten places: use `free_gdata()` and `copy_gdata()`.
+- The code is C17 and compiles as C23 too, to be ready for a change. C23 is not required yet: older compilers do not have all of it. `()` was the real obstacle: it accepted any arguments in C17, and means none in C23. It also hid commands called with the wrong number of arguments.
 - `XTEXT()` allocates a text buffer without clearing all of it. Some functions read the byte that follows an empty text, so its first two bytes are always zero.
 - A text setting without a default value is `NULL`: test it before you read it. A numeric setting can be negative, or too small to work.
 - A number can come after the start of a name by chance: a player called `Guest1` may not be a guest.

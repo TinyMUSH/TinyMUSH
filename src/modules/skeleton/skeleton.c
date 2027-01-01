@@ -101,7 +101,7 @@ CONF mod_skeleton_conftable[] = {
  * parsing style, and the handler function.
  */
 CMDENT mod_skeleton_cmdtable[] = {
-    {(char *)"skeleton", NULL, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {mod_do_skeleton_command}},
+    {(char *)"skeleton", NULL, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {.one_arg = mod_do_skeleton_command}},
     {(char *)NULL, NULL, 0, 0, 0, NULL, NULL, NULL, {NULL}}};
 
 

@@ -118,7 +118,7 @@ void init_cmdtab(void)
 		cp->override = NULL;
 		cp->extend = NULL;
 		cp->userperms = NULL;
-		cp->info.handler = do_setattr; /* All attribute setters use same handler */
+		cp->info.two_args = do_setattr; /* All attribute setters use same handler */
 
 		/* Add primary command to hash table; if collision occurs, free the duplicate */
 		if (hashadd(cp->cmdname, (int *)cp, &mushstate.command_htab, 0))
@@ -609,7 +609,7 @@ static void cmdent_one_arg(CMDRUN *run)
 
 	if (cmdp->callseq & CS_UNPARSE)
 	{
-		((handler_cs_one_args_unparse_t)cmdp->info.handler)(run->player, run->unp_command);
+		cmdp->info.one_arg_unparse(run->player, run->unp_command);
 		return;
 	}
 
@@ -618,7 +618,7 @@ static void cmdent_one_arg(CMDRUN *run)
 
 	if (cmdp->callseq & CS_CMDARG)
 	{
-		((handler_cs_one_args_cmdargs_t)cmdp->info.handler)(run->player, run->cause, run->key, arg, run->cargs, run->ncargs);
+		cmdp->info.one_arg_cmdargs(run->player, run->cause, run->key, arg, run->cargs, run->ncargs);
 	}
 	else if (cmdp->callseq & CS_ADDED)
 	{
@@ -626,7 +626,7 @@ static void cmdent_one_arg(CMDRUN *run)
 	}
 	else
 	{
-		((handler_cs_one_args_t)cmdp->info.handler)(run->player, run->cause, run->key, arg);
+		cmdp->info.one_arg(run->player, run->cause, run->key, arg);
 	}
 
 	if (evaluated)
@@ -656,11 +656,11 @@ static void cmdent_arg_list(CMDRUN *run, char *first)
 
 	if (cmdp->callseq & CS_CMDARG)
 	{
-		((handler_cs_two_args_cmdargs_argv_t)cmdp->info.handler)(run->player, run->cause, run->key, first, args, nargs, run->cargs, run->ncargs);
+		cmdp->info.two_args_argv_cmdargs(run->player, run->cause, run->key, first, args, nargs, run->cargs, run->ncargs);
 	}
 	else
 	{
-		((handler_cs_two_args_argv_t)cmdp->info.handler)(run->player, run->cause, run->key, first, args, nargs);
+		cmdp->info.two_args_argv(run->player, run->cause, run->key, first, args, nargs);
 	}
 
 	for (int i = 0; i < nargs; i++)
@@ -695,11 +695,11 @@ static void cmdent_second_arg(CMDRUN *run, char *first)
 
 	if (cmdp->callseq & CS_CMDARG)
 	{
-		((handler_cs_two_args_cmdargs_t)cmdp->info.handler)(run->player, run->cause, run->key, first, second, run->cargs, run->ncargs);
+		cmdp->info.two_args_cmdargs(run->player, run->cause, run->key, first, second, run->cargs, run->ncargs);
 	}
 	else
 	{
-		((handler_cs_two_args_t)cmdp->info.handler)(run->player, run->cause, run->key, first, second);
+		cmdp->info.two_args(run->player, run->cause, run->key, first, second);
 	}
 
 	if (run->interp & EV_EVAL)
@@ -929,7 +929,7 @@ static void process_cmdent(CMDENT *cmdp, char *switchp, dbref player, dbref caus
 	switch (cmdp->callseq & CS_NARG_MASK)
 	{
 	case CS_NO_ARGS:
-		((handler_cs_no_args_t)cmdp->info.handler)(player, cause, run.key);
+		cmdp->info.no_args(player, cause, run.key);
 		break;
 
 	case CS_ONE_ARG:

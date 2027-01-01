@@ -63,9 +63,9 @@ set(TINYMUSH_RELEASE_STATUS 0)
 
 project(TinyMUSH VERSION ${TINYMUSH_GIT_VERSION} DESCRIPTION "TinyMUSH Game Server" HOMEPAGE_URL https://github.com/TinyMUSH/ LANGUAGES C)
 
-# The command table relies on unprototyped function pointers, `void (*handler)()`,
-# which C23 (the default since GCC 15) treats as taking no arguments.
-set(CMAKE_C_STANDARD 17)
+# The code is C17. It must also compile as C23: a test build uses -DCMAKE_C_STANDARD=23
+set(CMAKE_C_STANDARD 17 CACHE STRING "Version of the C language: 17 or 23")
+set_property(CACHE CMAKE_C_STANDARD PROPERTY STRINGS 17 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS ON)
 
@@ -131,6 +131,8 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     # Extra arguments are normal: notify() passes a NULL format and a message.
     add_compile_options(
         -Wformat
+        # () means no argument at all in C23: write (void), or the arguments.
+        -Wstrict-prototypes
         -Wno-format-extra-args
         # A text from a player must never be a format: use "%s".
         -Werror=format-security
