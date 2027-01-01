@@ -801,6 +801,13 @@ void _notify_check_va(dbref target, dbref sender, int key, const char *format, v
 		return;
 	}
 
+	/* An empty message goes nowhere: a prefix or a NOSPOOF header would make a line of it */
+	if (!*notice.msg)
+	{
+		XFREE(notice.msg);
+		return;
+	}
+
 	mushstate.ntfy_nest_lev++;
 
 	if (mushstate.ntfy_nest_lev < mushconf.ntfy_nest_lim)

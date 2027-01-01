@@ -2809,6 +2809,35 @@ def test_old_channel_files(new_server, checks):
         server.stop()
 
 
+def test_empty_messages(new_server, checks):
+    """An empty message goes nowhere, as in TinyMUSH 3: no empty line, no lone prefix, nothing to hear."""
+    server = new_server("emptymessages")
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Same12-pass")
+    joe = Client(server, ("Joe", "Same12-pass"))
+
+    for command in ("@create Ear", "drop Ear", "@set Ear=PUPPET", "&aahear Ear=@pemit me=heard %0", "&listen Ear=*", "@set me=NOSPOOF"):
+        joe.run(command)
+
+    wizard.run("think ready")
+
+    for command in ("@emit ", "@emit [space(0)]", "@pemit *Joe=", "@oemit me="):
+        mine = wizard.run(command).split("<done")[0]
+        wizard.run("think q")
+        other = joe.run("think end").split("<done")[0]
+        checks.check(repr(command), not mine and other == "end\r\n", (mine, other))
+
+    seen = wizard.run("think ") + joe.run("think ")
+    checks.check("think shows an empty line, and nothing more", re.fullmatch(r"(\r\n<done \d+>\r\n){2}", seen), seen)
+    wizard.run("@emit hi")
+    wizard.run("think q")
+    seen = joe.run("think end")
+    checks.check("a message with a text", "] hi" in seen and "Ear> heard hi" in seen, seen)
+    joe.close()
+    wizard.close()
+    server.stop()
+
+
 def test_sticky_dropto(new_server, checks):
     """What is dropped in a sticky room goes to its dropto when the last player leaves, and a sticky object goes home."""
     server = new_server("stickydropto")
@@ -20809,6 +20838,7 @@ TESTS = {
     "slowregexps": test_slow_regexps,
     "cpulimit": test_cpu_limit,
     "toomuchmoney": test_too_much_money,
+    "emptymessages": test_empty_messages,
     "stickydropto": test_sticky_dropto,
     "oldchannelfiles": test_old_channel_files,
     "channelnospoof": test_channel_nospoof,

@@ -454,7 +454,7 @@ void do_list(dbref player, dbref cause, int extra, char *arg)
 	case LIST_LOGGING:
 		/* Two tables: event toggles, then data toggles. */
 		interp_nametab(player, logoptions_nametab, mushconf.log_options, (char *)"Events Logged", (char *)"Status", (char *)"enabled", (char *)"disabled", true);
-		notify(player, "");
+		raw_notify_newline(player);
 		interp_nametab(player, logdata_nametab, mushconf.log_info, (char *)"Information Type", (char *)"Logged", (char *)"yes", (char *)"no", true);
 		break;
 
