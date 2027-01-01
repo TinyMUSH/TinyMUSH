@@ -111,6 +111,11 @@ ATTR_FLAGS = """
 0x4000=no_parse 0x8000=regexp 0x10000=no_clone 0x20000=const 0x40000=case 0x80000=trace
 """.split()
 
+# Other names of our attributes, in configs/alias.conf
+OUR_ALIASES = set("""
+ADEATH ADESCRIBE AFAILURE APAYMENT ASUCCESS DEATH DESCRIBE FAILURE FORWARD IDESCRIBE ODEATH ODESCRIBE OFAILURE OPAYMENT OSUCCESS PAYMENT SUCCESS
+""".split())
+
 PENN_ATTRIBUTES = """
 AAHEAR ACLONE ACONNECT ADISCONNECT ADROP AEFAIL AENTER AHEAR ALEAVE ALFAIL ALIAS AMAIL AMHEAR AMOVE ATPORT AUFAIL AUSE AWAY CHARGES COMMENT CONFORMAT
 COST DROP EALIAS EFAIL ENTER EXITFORMAT FILTER FORWARDLIST IDLE INFILTER INPREFIX LALIAS LAST LASTIP LASTSITE LEAVE LFAIL LISTEN MAILFOLDERS MOVE
@@ -617,7 +622,7 @@ class Game:
         self.record_players = 0
         self.typed_quotas = False       # One quota for each type of object, as here
         self.control_flag = False       # The original game had CONTROL_OK
-        self.reserved = {name.upper() for name in OUR_ATTRIBUTES} | {k for k, v in pairs(PENN_ATTRIBUTES).items() if k != v and v[0] != "*"}
+        self.reserved = {name.upper() for name in OUR_ATTRIBUTES} | OUR_ALIASES
 
     def name_attribute(self, name):
         """The name of an attribute of the players here: it must not be one of the server, nor too long, nor have other characters"""
@@ -1665,7 +1670,8 @@ class PennReader:
         if name in PENN_DROPPED or name in ("LASTIP", "LASTSITE") and text == "None":
             return
 
-        ours = self.attribute_name(name)
+        # An object that is not an exit can have a DESTINATION for its softcode
+        ours = self.game.name_attribute(name) if name == "DESTINATION" and obj.kind != "exit" else self.attribute_name(name)
 
         if name == "ALIAS" and obj.kind == "exit":
             obj.name += ";" + text

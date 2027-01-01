@@ -14687,10 +14687,10 @@ def imported_penn(place):
         ("DESCRIBE", std + " visual public nearby", "Red"), ("NOTE", "", "plain \u00e9t\u00e9"), ("PROPDIR", "", "hers"), ("RING", "", "$ring *:@pemit %#=ding %0"),
         ("HUES", "", "\x02chr\x03red\x02c/\x03 \x02c#ff8800\x03orange\x02c/\x03"), ("SECRET", "wizard", "secret"), ("TREE`LEAF", "no_inherit", "leaf"), ("CODE", "", 'say "a\\\\b"'), ("LINES", "", "one\ntwo")),
         (("Basic", "=#1|#2"), ("Use", "FLAG^WIZARD|TYPE^PLAYER&!POWER^GUEST"), ("Enter", "NOTE:pl*"), ("Drop", "@#3/Use"), ("Leave", "CHANNEL^Public"), ("Page", "#TRUE"), ("Teleport", "#FALSE"), ("user:Foo", "#1")), 6, 5)
-    text += thing(4, "Mute", 2, (0, -1, 0, -1), 2, "NO_COMMAND", attributes=(("RING", "", "$mute:@pemit %#=never"),))
+    text += thing(4, "Mute", 2, (0, -1, 0, -1), 2, "NO_COMMAND", attributes=(("RING", "", "$mute:@pemit %#=never"), ("DESTINATION", "", "Alpha"), ("FORWARD", "", "Full ahead")))
     text += thing(5, "Parent", 2, (0, -1, 0, -1), 1, "LINK_OK NO_COMMAND", attributes=(("NOTE", "", "of the parent"), ("MORE", "", "inherited")))
     text += thing(6, "Zone", 2, (0, -1, 0, -1), 1, "NO_COMMAND", locks=(("Zone", "#2"),))
-    text += thing(7, "Out", 4, (0, -1, 0, -1), 1, attributes=(("ALIAS", std, "o"),))
+    text += thing(7, "Out", 4, (0, -1, 0, -1), 1, attributes=(("ALIAS", std, "o"), ("DESTINATION", "no_command", "#0")))
     text += thing(8, "Garbage", 16, (-1, -1, -1, -1), -1) + "***END OF DUMP***\n"
     lock = "".join(f'  lock "{name}"\n  key "{key}"\n' for name, key in (("join", "*UNLOCKED*"), ("speak", "=#1"), ("modify", "=#1"), ("see", "*UNLOCKED*"), ("hide", "*UNLOCKED*")))
     channels = f'+V1\nsavedtime "x"\nchannels 1\n name "Public"\n  description "Talk"\n  flags 3\n  creator #1\n  cost 1000\n  buffer 0\n  mogrifier #-1\n{lock}  users 1\n   dbref #2\n    flags 0\n    title "Miss"\n***END OF DUMP***\n'
@@ -14812,6 +14812,7 @@ def test_import(new_server, checks):
             expected["other locks"] = ("[elock(#3/uselock,#1)][elock(#3/uselock,#2)][elock(#3/enterlock,#3)][elock(#3/droplock,#1)][elock(#3/leavelock,#4)][elock(#3/pagelock,#4)][elock(#3/tportlock,#4)][elock(#3/uselock,#4)]", "11110100")
             expected["tree"] = ("[get(#3/TREE`LEAF)][hasflag(#3/TREE`LEAF,no_inherit)] [get(#3/MORE)] [get(#3/LOCK_USER_FOO)] [strlen(get(#3/NOTE))]", "leaf1 inherited #1 9")
             expected["lines"] = ("[strlen(get(#3/LINES))]", "7")
+            expected["destination"] = ("[get(#4/destination)] [get(#7/exitto)] [get(#4/imported_forward)]", "Alpha #0 Full ahead")  # Only the one of an exit is for the server
 
         if kind == "rhost":
             expected["watcher"] = ("[hasflag(#1,watcher)][hasflag(#2,watcher)][hasflag(#2,staff)][hasflag(#2,cost)]", "1011")
