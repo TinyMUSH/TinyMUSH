@@ -30,7 +30,6 @@
 #define XNREALLOC(p, s) __xrealloc((void *)(p), s, NULL, 0, NULL, NULL) /*!< As XREALLOC(), without its place in the source */
 #define XFREE(p) __xfree((void *)(p)) /*!< Free a block. NULL is accepted */
 #define XFREE_LATER(p) __xfree_later((void *)(p)) /*!< Free it when no command is running */
-#define XHEADER(p) (MEMTRACK *)((char *)(p) - sizeof(MEMTRACK)); /*!< Header of a block */
 
 /**
  * Let the compiler check the arguments of functions that work like printf()
@@ -88,8 +87,6 @@
 
 
 // Misc Macros
-#define XGETSIZE(p) (((char *)__xfind(p)->magic - p) - sizeof(char)) /*!< Room that is left in a block from this place */
-#define XCALSIZE(s, d, p) ((s - ((*p) - d))) /*!< Room that is left in a buffer of `s` bytes */
 #define XLTOS(n) __xasprintf(__FILE__, __LINE__, __func__, "XLTOS", "%ld", n) /*!< New block with a number as a text */
 
 /**
@@ -109,7 +106,6 @@
 #define ENTRY_BLOCK_STARTS(blk, blksize) (int)(blk * blksize) /*!< First entry of a block */
 #define ENTRY_BLOCK_ENDS(blk, blksize) (int)(blk * blksize) + (blksize - 1) /*!< Last entry of a block */
 
-#define Hasprivs(x) (Royalty(x) || Wizard(x)) /*!< Is a wizard or royalty */
 
 #define anum_get(x) (anum_table[(x)]) /*!< Attribute of the user that has this number */
 #define anum_set(x, v) anum_table[(x)] = v /*!< Set the attribute of the user that has this number */
@@ -269,15 +265,8 @@
 #define notify_quiet(p, m, ...) notify_check(p, p, MSG_PUP_ALWAYS | MSG_ME, NULL, m, ##__VA_ARGS__)
 /** As notify(), with who sends it */
 #define notify_with_cause(p, c, m, ...) notify_check(p, c, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, NULL, m, ##__VA_ARGS__)
-/** As notify_with_cause(), for the clients that use HTML */
-#define notify_with_cause_html(p, c, m, ...) notify_check(p, c, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN | MSG_HTML, NULL, m, ##__VA_ARGS__)
 /** As notify_with_cause(), with other MSG_* bits */
 #define notify_with_cause_extra(p, c, m, f, ...) notify_check(p, c, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN | (f), NULL, m, ##__VA_ARGS__)
-#define notify_quiet_with_cause(p, c, m, ...) notify_check(p, c, MSG_PUP_ALWAYS | MSG_ME, NULL, m, ##__VA_ARGS__) /*!< As notify_quiet(), with who sends it */
-/** As notify_with_cause(), but a puppet does not always repeat it */
-#define notify_puppet(p, c, m, ...) notify_check(p, c, MSG_ME_ALL | MSG_F_DOWN, NULL, m, ##__VA_ARGS__)
-/** As notify_quiet_with_cause(), but a puppet does not always repeat it */
-#define notify_quiet_puppet(p, c, m, ...) notify_check(p, c, MSG_ME, NULL, m, ##__VA_ARGS__)
 /** Send a message to an object, what it contains, its neighbors and its place */
 #define notify_all(p, c, m, ...) notify_check(p, c, MSG_ME_ALL | MSG_NBR_EXITS | MSG_F_UP | MSG_F_CONTENTS, NULL, m, ##__VA_ARGS__)
 /** Send a message to a place and all that is there, for something that happens in it */
@@ -286,12 +275,8 @@
 #define notify_all_from_inside_speech(p, c, m, ...) notify_check(p, c, MSG_ME_ALL | MSG_NBR_EXITS_A | MSG_F_UP | MSG_F_CONTENTS | MSG_S_INSIDE | MSG_SPEECH, NULL, m, ##__VA_ARGS__)
 /** As notify_all_from_inside(), for a movement */
 #define notify_all_from_inside_move(p, c, m, ...) notify_check(p, c, MSG_ME_ALL | MSG_NBR_EXITS_A | MSG_F_UP | MSG_F_CONTENTS | MSG_S_INSIDE | MSG_MOVE, NULL, m, ##__VA_ARGS__)
-/** As notify_all_from_inside(), for the clients that use HTML */
-#define notify_all_from_inside_html(p, c, m, ...) notify_check(p, c, MSG_ME_ALL | MSG_NBR_EXITS_A | MSG_F_UP | MSG_F_CONTENTS | MSG_S_INSIDE | MSG_HTML, NULL, m, ##__VA_ARGS__)
 /** As notify_all_from_inside_speech(), for the clients that use HTML */
 #define notify_all_from_inside_html_speech(p, c, m, ...) notify_check(p, c, MSG_ME_ALL | MSG_NBR_EXITS_A | MSG_F_UP | MSG_F_CONTENTS | MSG_S_INSIDE | MSG_HTML | MSG_SPEECH, NULL, m, ##__VA_ARGS__)
-/** Send a message to a place and all that is there, for something that happens outside */
-#define notify_all_from_outside(p, c, m, ...) notify_check(p, c, MSG_ME_ALL | MSG_NBR_EXITS | MSG_F_UP | MSG_F_CONTENTS | MSG_S_OUTSIDE, NULL, m, ##__VA_ARGS__)
 /**
  * General macros.
  *
@@ -403,7 +388,6 @@
 #define Staff(x) ((Flags2(x) & STAFF) != 0) /*!< Has the flag STAFF */
 #define Head(x) ((Flags2(x) & HEAD_FLAG) != 0) /*!< Has the flag HEAD_FLAG */
 #define Fixed(x) ((Flags2(x) & FIXED) != 0) /*!< Has the flag FIXED */
-#define Uninspected(x) ((Flags2(x) & UNINSPECTED) != 0) /*!< Has the flag UNINSPECTED */
 #define Ansi(x) ((Flags2(x) & ANSI) != 0) /*!< Has the flag ANSI */
 #define Color256(x) ((Flags3(x) & COLOR256) != 0) /*!< Has the flag COLOR256 */
 #define Agent(x) (isPlayer(x) && (Flags3(x) & AI_AGENT) != 0) /*!< Is a player with the flag AI_AGENT */
@@ -433,7 +417,6 @@
 #define Puppet(x) ((Flags(x) & PUPPET) != 0) /*!< Has the flag PUPPET */
 #define Chown_ok(x) ((Flags(x) & CHOWN_OK) != 0) /*!< Has the flag CHOWN_OK */
 #define Enter_ok(x) (((Flags(x) & ENTER_OK) != 0) && Has_location(x) && Has_contents(x)) /*!< Has the flag ENTER_OK, and somebody can enter it */
-#define Visual(x) ((Flags(x) & VISUAL) != 0) /*!< Has the flag VISUAL */
 #define Immortal(x) ((Flags(x) & IMMORTAL) || ((Flags(Owner(x)) & IMMORTAL) && Inherits(x))) /*!< Is immortal: itself, or its owner if it inherits */
 #define Opaque(x) ((Flags(x) & OPAQUE) != 0) /*!< Has the flag OPAQUE */
 #define Verbose(x) ((Flags(x) & VERBOSE) != 0) /*!< Has the flag VERBOSE */
@@ -446,7 +429,6 @@
 #define Terse(x) ((Flags(x) & TERSE) != 0) /*!< Has the flag TERSE */
 
 #define Gagged(x) ((Flags2(x) & GAGGED) != 0) /*!< Has the flag GAGGED */
-#define Vacation(x) ((Flags2(x) & VACATION) != 0) /*!< Has the flag VACATION */
 #define Key(x) ((Flags2(x) & KEY) != 0) /*!< Has the flag KEY */
 #define Abode(x) (((Flags2(x) & ABODE) != 0) && Home_ok(x)) /*!< Has the flag ABODE, and can be a home */
 #define Auditorium(x) ((Flags2(x) & AUDITORIUM) != 0) /*!< Has the flag AUDITORIUM */
@@ -455,7 +437,6 @@
 #define Parent_ok(x) ((Flags2(x) & PARENT_OK) != 0) /*!< Has the flag PARENT_OK */
 #define Light(x) ((Flags2(x) & LIGHT) != 0) /*!< Has the flag LIGHT */
 #define Suspect(x) ((Flags2(Owner(x)) & SUSPECT) != 0) /*!< Has the flag SUSPECT, on its owner */
-#define Watcher(x) ((Flags2(x) & WATCHER) != 0) /*!< Has the flag WATCHER */
 #define Connected(x) (((Flags2(x) & CONNECTED) != 0) && (Typeof(x) == TYPE_PLAYER)) /*!< Is a player who is connected */
 #define Slave(x) ((Flags2(Owner(x)) & SLAVE) != 0) /*!< Has the flag SLAVE, on its owner */
 #define ParentZone(x) ((Flags2(x) & ZONE_PARENT) != 0) /*!< Has the flag ZONE_PARENT */
@@ -513,7 +494,6 @@
 #define Controls(p, x) (Good_obj(x) && (!(God(x) && !God(p))) && (Control_All(p) || ((Owner(p) == Owner(x)) && (Inherits(p) || !Inherits(x))) || OnControlLock(p, x)))
 /** objeval() of `p` cannot use the rights of `x` */
 #define Cannot_Objeval(p, x) ((x == NOTHING) || God(x) || (mushconf.fascist_objeval ? !Controls(p, x) : ((Owner(x) != Owner(p)) && !Wizard(p))))
-#define Has_power(p, x) (check_access((p), powers_nametab[x].flag)) /*!< Does `p` have this power of the table of the powers? */
 #define Mark(x) (mushstate.markbits[(x) >> 3] |= mushconf.markdata[(x) & 7]) /*!< Mark an object */
 #define Unmark(x) (mushstate.markbits[(x) >> 3] &= ~mushconf.markdata[(x) & 7]) /*!< Remove the mark of an object */
 #define Marked(x) (mushstate.markbits[(x) >> 3] & mushconf.markdata[(x) & 7]) /*!< Is it marked? */
@@ -664,7 +644,6 @@
  * @brief Visibility abstractions
  *
  */
-#define Are_Real(p, t) (!(Unreal(p) || Unreal(t)))
 #define Check_Heard(t, p) (could_doit((t), (p), A_LHEARD)) /*!< Does `p` pass the lock HeardLock of `t`? */
 #define Check_Noticed(t, p) (could_doit((t), (p), A_LMOVED)) /*!< Does `p` pass the lock MovedLock of `t`? */
 #define Check_Known(t, p) (could_doit((t), (p), A_LKNOWN)) /*!< Does `p` pass the lock KnownLock of `t`? */
@@ -748,35 +727,7 @@
  *
  */
 
-#define s_Change_Quotas(c) s_Powers((c), Powers(c) | POW_CHG_QUOTAS) /*!< Give the power POW_CHG_QUOTAS */
-#define s_Chown_Any(c) s_Powers((c), Powers(c) | POW_CHOWN_ANY) /*!< Give the power POW_CHOWN_ANY */
-#define s_Announce(c) s_Powers((c), Powers(c) | POW_ANNOUNCE) /*!< Give the power POW_ANNOUNCE */
-#define s_Can_Boot(c) s_Powers((c), Powers(c) | POW_BOOT) /*!< Give the power POW_BOOT */
-#define s_Can_Halt(c) s_Powers((c), Powers(c) | POW_HALT) /*!< Give the power POW_HALT */
-#define s_Control_All(c) s_Powers((c), Powers(c) | POW_CONTROL_ALL) /*!< Give the power POW_CONTROL_ALL */
-#define s_Wizard_Who(c) s_Powers((c), Powers(c) | POW_WIZARD_WHO) /*!< Give the power POW_WIZARD_WHO */
-#define s_See_All(c) s_Powers((c), Powers(c) | POW_EXAM_ALL) /*!< Give the power POW_EXAM_ALL */
-#define s_Find_Unfindable(c) s_Powers((c), Powers(c) | POW_FIND_UNFIND) /*!< Give the power POW_FIND_UNFIND */
-#define s_Free_Money(c) s_Powers((c), Powers(c) | POW_FREE_MONEY) /*!< Give the power POW_FREE_MONEY */
-#define s_Free_Quota(c) s_Powers((c), Powers(c) | POW_FREE_QUOTA) /*!< Give the power POW_FREE_QUOTA */
-#define s_Can_Hide(c) s_Powers((c), Powers(c) | POW_HIDE) /*!< Give the power POW_HIDE */
-#define s_Can_Idle(c) s_Powers((c), Powers(c) | POW_IDLE) /*!< Give the power POW_IDLE */
-#define s_Search(c) s_Powers((c), Powers(c) | POW_SEARCH) /*!< Give the power POW_SEARCH */
-#define s_Long_Fingers(c) s_Powers((c), Powers(c) | POW_LONGFINGERS) /*!< Give the power POW_LONGFINGERS */
-#define s_Prog(c) s_Powers((c), Powers(c) | POW_PROG) /*!< Give the power POW_PROG */
-#define s_See_Queue(c) s_Powers((c), Powers(c) | POW_SEE_QUEUE) /*!< Give the power POW_SEE_QUEUE */
-#define s_See_Hidden(c) s_Powers((c), Powers(c) | POW_SEE_HIDDEN) /*!< Give the power POW_SEE_HIDDEN */
-#define s_Can_Watch(c) s_Powers((c), Powers(c) | POW_WATCH) /*!< Give the power POW_WATCH */
-#define s_Can_Poll(c) s_Powers((c), Powers(c) | POW_POLL) /*!< Give the power POW_POLL */
-#define s_No_Destroy(c) s_Powers((c), Powers(c) | POW_NO_DESTROY) /*!< Give the power POW_NO_DESTROY */
 #define s_Guest(c) s_Powers((c), Powers(c) | POW_GUEST) /*!< Give the power POW_GUEST */
-#define s_Set_Maint_Flags(c) s_Powers((c), Powers(c) | POW_SET_MFLAGS) /*!< Give the power POW_SET_MFLAGS */
-#define s_Stat_Any(c) s_Powers((c), Powers(c) | POW_STAT_ANY) /*!< Give the power POW_STAT_ANY */
-#define s_Steal(c) s_Powers((c), Powers(c) | POW_STEAL) /*!< Give the power POW_STEAL */
-#define s_Tel_Anywhere(c) s_Powers((c), Powers(c) | POW_TEL_ANYWHR) /*!< Give the power POW_TEL_ANYWHR */
-#define s_Tel_Anything(c) s_Powers((c), Powers(c) | POW_TEL_UNRST) /*!< Give the power POW_TEL_UNRST */
-#define s_Unkillable(c) s_Powers((c), Powers(c) | POW_UNKILLABLE) /*!< Give the power POW_UNKILLABLE */
-#define s_Builder(c) s_Powers2((c), Powers2(c) | POW_BUILDER) /*!< Give the power POW_BUILDER */
 
 #define Can_Set_Quota(c) (((Powers(c) & POW_CHG_QUOTAS) != 0) || Wizard(c)) /*!< Has the power POW_CHG_QUOTAS, or is a wizard */
 #define Chown_Any(c) (((Powers(c) & POW_CHOWN_ANY) != 0) || Wizard(c)) /*!< Has the power POW_CHOWN_ANY, or is a wizard */
@@ -799,7 +750,6 @@
 #define Can_Poll(c) (((Powers(c) & POW_POLL) != 0) || Wizard(c)) /*!< Has the power POW_POLL, or is a wizard */
 #define No_Destroy(c) (((Powers(c) & POW_NO_DESTROY) != 0) || Wizard(c)) /*!< Has the power POW_NO_DESTROY, or is a wizard */
 #define Guest(c) ((Powers(c) & POW_GUEST) != 0) /*!< Has the power POW_GUEST */
-#define Set_Maint_Flags(c) ((Powers(c) & POW_SET_MFLAGS) != 0) /*!< Has the power POW_SET_MFLAGS */
 #define Stat_Any(c) ((Powers(c) & POW_STAT_ANY) != 0) /*!< Has the power POW_STAT_ANY */
 #define Steal(c) (((Powers(c) & POW_STEAL) != 0) || Wizard(c)) /*!< Has the power POW_STEAL, or is a wizard */
 #define Tel_Anywhere(c) (((Powers(c) & POW_TEL_ANYWHR) != 0) || Tel_Anything(c)) /*!< Has the power POW_TEL_ANYWHR, or the one of Tel_Anything() */

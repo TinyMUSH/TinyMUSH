@@ -28,26 +28,6 @@
 #include <string.h>
 
 /**
- * @brief Return difference between two times as a timeval
- *
- * @param now  Later time
- * @param then Earlier time
- */
-struct timeval timeval_sub(struct timeval now, struct timeval then)
-{
-	now.tv_sec -= then.tv_sec;
-	now.tv_usec -= then.tv_usec;
-
-	if (now.tv_usec < 0)
-	{
-		now.tv_usec += 1000000;
-		now.tv_sec--;
-	}
-
-	return now;
-}
-
-/**
  * @brief Return difference between two times in milliseconds
  *
  * @param now  Later time
