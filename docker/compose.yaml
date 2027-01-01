@@ -32,5 +32,8 @@ services:
       - ./data/configs:/app/game/configs
       - ./data/docs:/app/game/docs
 
+    # "docker compose down" waits for the game, which saves its database
+    stop_grace_period: 1m
+
     # we don't try automatically restarting after a @shutdown
     #restart: unless-stopped

@@ -41,7 +41,8 @@ RUN rm -r /app/TinyMUSH/
 # build
 RUN mkdir -p /app/build
 WORKDIR /app/build
-RUN cmake ..
+# TINYMUSH_NATIVE is off, so that the image also works on another computer
+RUN cmake .. -DCMAKE_BUILD_TYPE=Release -DTINYMUSH_NATIVE=OFF
 RUN cmake --build . --target install-upgrade
 
 # go back to the /app folder
