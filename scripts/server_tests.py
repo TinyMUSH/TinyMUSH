@@ -38,6 +38,7 @@ Tests:
     fulldisk     a write error of GDBM, and what the server advises after it
     recover      the recovery tool of GDBM, on good, damaged and old files
     memorydatabase  the database in memory: its file after a crash, a damage, many changes
+    recordreads  attributes of more objects than the cache can hold
     otherengine  the database of a server built with another engine is not hidden
     lockorigin   %@ in a lock that uses the lock of another object
     readyentries @halt/pid and @wait/pid with entries that are ready to run
@@ -1846,19 +1847,6 @@ def test_memory_database(new_server, checks):
     client = god(server)
     checks.check("content after that", value("long1999") == "<" + "6bcdefghij" * 200 + "1999>" and value("note") == "<after the cut>")
 
-    # Objects with few and many attributes, more than the cache can hold: changed, deleted and read in any order
-    client.run("think strlen(iter(lnum(150),create(Few##,10)))")
-    expected = {}
-
-    for step in range(3):
-        for i in range(150):
-            count = 90 if i % 10 == 0 else 5
-            client.run(f"think iter(lnum({count}),set(num(Few{i}),v##:{step}-{i}-##))[set(num(Few{i}),v{step}:)]")
-            expected[i] = "|".join(f"x{step}-{i}-{k}" if k != step else "x" for k in (0, 1, 2, 3, 4))
-
-        found = {i: client.run(f"think <[iter(lnum(5),x[get(num(Few{i})/v##)],,|)]>").split(">")[0][1:] for i in reversed(range(150))}
-        checks.check(f"150 objects, step {step}", found == expected, str([(found[i], expected[i]) for i in found if found[i] != expected[i]][:3]))
-
     # The process of a dump does not take the changes with it
     client.run("@admin fork_dump=yes")
     client.run("@create Box")
@@ -1900,6 +1888,42 @@ def test_memory_database(new_server, checks):
     server.start(["--load-flatfile", "saved.FLAT"])
     client = god(server)
     checks.check("loaded from a flatfile", "<Box>" in client.run("think <[name(num(Box))]>"))
+    client.close()
+    server.stop()
+
+
+def test_record_reads(new_server, checks):
+    """More objects than the cache can hold: each attribute is the last one written, after changes, dumps and a crash."""
+    server = new_server("recordreads", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ndb_commit_interval 1\n")
+    server.start()
+    client = god(server)
+
+    # Objects with few and many attributes, more than the cache can hold: changed, deleted and read in any order
+    client.run("think strlen(iter(lnum(150),create(Few##,10)))")
+    expected = {}
+
+    for step in range(3):
+        for i in range(150):
+            count = 90 if i % 10 == 0 else 5
+            client.run(f"think iter(lnum({count}),set(num(Few{i}),v##:{step}-{i}-##))[set(num(Few{i}),v{step}:)]")
+            expected[i] = "|".join(f"x{step}-{i}-{k}" if k != step else "x" for k in (0, 1, 2, 3, 4))
+
+        found = {i: client.run(f"think <[iter(lnum(5),x[get(num(Few{i})/v##)],,|)]>").split(">")[0][1:] for i in reversed(range(150))}
+        checks.check(f"150 objects, step {step}", found == expected, str([(found[i], expected[i]) for i in found if found[i] != expected[i]][:3]))
+
+        # Also while the changes are not written yet, and while another process writes the database
+        if step:
+            client.run(f"@admin fork_dump={'yes' if step == 1 else 'no'}")
+            client.run("@dump")
+
+    time.sleep(3)
+    server.process.kill()
+    server.process.wait()
+    server.start()
+    client = god(server)
+    found = {i: client.run(f"think <[iter(lnum(5),x[get(num(Few{i})/v##)],,|)]>").split(">")[0][1:] for i in range(150)}
+    checks.check("after a crash", found == expected)
     client.close()
     server.stop()
 
@@ -21384,6 +21408,7 @@ TESTS = {
     "otherlmdb": test_other_lmdb,
     "memorydatabase": test_memory_database,
     "otherengine": test_other_engine,
+    "recordreads": test_record_reads,
     "savedobjects": test_saved_objects,
     "savedmodules": test_saved_modules,
     "smalldefects": test_small_defects,

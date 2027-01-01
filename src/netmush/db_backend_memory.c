@@ -1157,6 +1157,7 @@ db_backend_t memory_backend = {
     .commit = memory_commit,
     .is_full = memory_is_full,
     .detach = memory_detach,
+    .is_private = true,
     .used = memory_used,
     .get = memory_get,
     .peek = memory_peek,

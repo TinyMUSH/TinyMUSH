@@ -33,7 +33,8 @@ typedef struct db_backend {
     int (*optimize)(void);                                              /**< Optimize/reorganize database */
     int (*commit)(void);                                                /**< Commit the grouped writes, NULL if there are none */
     bool (*is_full)(void);                                              /**< Enough grouped writes to commit them now, or NULL */
-    void (*detach)(void);                                               /**< In a child process: its writes are only for itself. NULL if they go to the database of its parent */
+    void (*detach)(void);                                               /**< This is now a child process, for a dump or a backup, or NULL */
+    bool is_private;                                                    /**< What a child process writes never comes to its parent */
     size_t (*used)(void);                                               /**< Memory used by the records, NULL if they are not in memory */
     
     /* Core operations */
