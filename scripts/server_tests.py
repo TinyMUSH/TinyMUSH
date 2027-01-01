@@ -2702,7 +2702,7 @@ def test_moving_lists(new_server, checks):
     wizard.run(f"@tel me={near}")
     last, mover = number("@create Last"), number("@create Mover")
 
-    for command in (f"&GOAWAY {mover}=^*:@tel me={far}", f"@set {mover}/GOAWAY=now", f"@listen {last}=*", f"@ahear {last}=&HEARD me=[add(v(heard),1)]",
+    for command in (f"&GOAWAY {mover}=^*:@tel me={far}", f"@set {mover}/GOAWAY=now", f"@listen {last}=*secret*", f"@ahear {last}=&HEARD me=[add(v(heard),1)]",
                     f"@tel/quiet {last}={near}", f"@tel/quiet {mover}={near}", f"@set {mover}=monitor"):
         wizard.run(command)
 
