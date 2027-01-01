@@ -3003,10 +3003,12 @@ def test_cpu_limit(new_server, checks):
 
         if stops:
             # Each command is short, but the whole game waits for all of them
-            part = "think <[iter(lnum(%d),null(iter(lnum(100),add(1,1))))][add(1,2)]>"
-            start = time.time()
-            client.run(part % 300)
-            part %= max(10, int(300 * 0.25 / (time.time() - start)))
+            part = "think <[iter(lnum(%d),null(iter(lnum(1000),add(1,1))))][add(1,2)]>"
+            pid = server.pid()
+            start = cpu_seconds(pid)
+            client.run(part % 60)
+            client.run(part % 60)
+            part %= max(2, int(120 * 0.25 / max(cpu_seconds(pid) - start, 0.01)))
 
             seen = client.run(f"@dolist/now lnum(12)={part}")
             checks.check("nested commands: the first ones are done", "<3>" in seen, repr(seen[:200]))
