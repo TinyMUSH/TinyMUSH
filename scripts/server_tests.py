@@ -21201,6 +21201,10 @@ def test_number_limits(new_server, checks):
         ("diffpos(), same colors", "diffpos(ansi(r,abc),ansi(r,abc))", "-1"),
         ("diffpos(), same colors at the end", "diffpos(%xrabc%xn,%xrabc%xn)", "-1"),
         ("diffpos()", "diffpos(%xrabc%xn,%xrabd%xn)", "2"),
+        ("regedit()", "regedit(abc,%(b%),X$1Y)", "aXbYc"),
+        ("regedit(), group 2^32 + 1", "regedit(abc,%(b%),X$4294967297Y)", "aXYc"),
+        ("regedit(), largest group", "regedit(abc,%(b%),X${99999999999999999999}Y)", "aXYc"),
+        ("regedit(), group 2^32 + 1 of a colored text", "stripansi(regedit(a[ansi(r,b)]c,%(b%),X$4294967297Y))", "aXYc"),
     ):
         found = client.run(f"think \\<[{expression}]\\>")
         checks.check(name, f"<{expected}>" in found, found[:200])
