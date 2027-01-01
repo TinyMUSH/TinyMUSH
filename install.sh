@@ -832,7 +832,7 @@ identify()
 		OLD=$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1")
 
 		case $1 in
-		*.txz | *.tar.xz | *.tar.gz | *.tgz) KIND=backup ;;
+		*.txz | *.tgz | *.tbz | *.tar | *.tar.*) KIND=backup ;;
 		*) KIND=flatfile ;;
 		esac
 

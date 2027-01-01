@@ -1838,7 +1838,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   See also: @backup, backup_extension, backup_util.
  
 & backup_extension
-  Config parameter: backup_extension <extension>.  Default: tbz
+  Config parameter: backup_extension <extension>.  Default: tgz
  
   Specifies the extension of the archives that @backup writes. It should
   match backup_compress. The configuration file that comes with the game sets
