@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 /**
@@ -335,6 +336,7 @@ CF_Result cf_divert_log(int *vp, char *str, long extra, dbref player, char *cmd)
 	int f = 0, fd = 0;
 	FILE *fptr = NULL;
 	LOGFILETAB *lp = NULL, *target = NULL;
+	struct stat info;
 
 	(void)extra;
 	(void)player;
@@ -384,6 +386,15 @@ CF_Result cf_divert_log(int *vp, char *str, long extra, dbref player, char *cmd)
 
 	if (!fptr)
 	{
+		/* Keep what the server wrote before it stopped, as for the main log */
+		if (stat(file_str, &info) == 0 && S_ISREG(info.st_mode) && info.st_size > 0)
+		{
+			char *archive = log_archive_name(file_str);
+
+			copy_file(file_str, archive, 1);
+			XFREE(archive);
+		}
+
 		fptr = fopen(file_str, "w");
 
 		if (!fptr)

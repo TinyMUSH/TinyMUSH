@@ -2542,6 +2542,12 @@ def test_shared_logs(new_server, checks):
     checks.check("Cid in the present file", found("both.log", "Cid(#") == ["both.log"], repr(os.listdir(logs)))
     checks.check("both rotations in the main logs", len(found("netmush.log.", "logfile rotation")) == 2, repr(os.listdir(logs)))
 
+    # A full stop, then a new start
+    client.close()
+    server.stop()
+    server.start()
+    checks.check("Cid in a copy, after a stop", len(found("both.log.", "Cid(#")) == 1, repr(os.listdir(logs)))
+
 
 def test_many_includes(new_server, checks):
     """More than 16 configuration files, and one that does not exist."""
