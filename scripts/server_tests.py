@@ -2962,6 +2962,39 @@ def test_extreme_settings(new_server, checks):
     server.stop()
 
 
+def test_config_comments(new_server, checks):
+    """A '#' inside a word belongs to the value, and a comment can follow the number of an object."""
+    server = new_server("configcomments", start=False)
+    write_file(server.config, read_file(server.config) + """
+money_name_singular a#b
+money_name_plural coins # of gold
+player_starting_room #0 # the start
+default_home #0\t#\ttab
+queue_active_chunk 11# next to it
+wait_cost 12 #
+mush_name Game #1 # comment #2
+postdump_message Saved#
+""")
+    server.start()
+    wizard = god(server)
+
+    for name, value in {
+        "money_name_singular": "a#b",
+        "money_name_plural": "coins",
+        "player_starting_room": "#0",
+        "default_home": "#0",
+        "queue_active_chunk": "11",
+        "wait_cost": "12",
+        "mush_name": "Game #1",
+        "postdump_message": "Saved#",
+    }.items():
+        seen = wizard.run(f"think <[config({name})]>")
+        checks.check(name, f"<{value}>" in seen, seen)
+
+    wizard.close()
+    server.stop()
+
+
 def test_nested_speed(new_server, checks):
     """Functions inside one another do not take much longer: the server keeps the memory of their texts."""
     server = new_server("nestedspeed", start=False)
@@ -20983,6 +21016,7 @@ TESTS = {
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
     "slowregexps": test_slow_regexps,
+    "configcomments": test_config_comments,
     "extremesettings": test_extreme_settings,
     "fardates": test_far_dates,
     "nestedspeed": test_nested_speed,

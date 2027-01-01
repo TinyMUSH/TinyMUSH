@@ -308,7 +308,8 @@ def check_adopt(checks, installer, source):
     shutil.copytree(os.path.join(source, "game"), hand, symlinks=True)
     conf = os.path.join(hand, "configs", "netmush.conf")
     text = read_file(conf).replace(os.path.join(source, "game"), hand)
-    write_file(conf, re.sub(r"^port\s.*$", f"port {port}", text, flags=re.M))
+    text = re.sub(r"^(text_home\s.*)$", r"\1  # the texts", text, flags=re.M)
+    write_file(conf, re.sub(r"^port\s.*$", f"port {port} # above the others", text, flags=re.M))
     write_file(os.path.join(hand, "docs", "mine.txt"), "My own file\n")
     write_file(os.path.join(hand, "docs", "connect.txt"), "My own screen\n")
 

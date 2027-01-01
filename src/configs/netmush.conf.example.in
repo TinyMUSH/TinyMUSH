@@ -1,5 +1,7 @@
 # ----- netmush.conf - TinyMUSH configuration file
-# See 'wizhelp config parameters' for more information. 
+# See 'wizhelp config parameters' for more information.
+#
+# A '#' after a space starts a comment, except before a digit: #2 is an object.
 #
 # -- Directories and tools used by the server.
 #

@@ -186,6 +186,45 @@ CF_Result cf_raw_helpfile(int *vp, char *str, long extra, dbref player, char *cm
 }
 
 /**
+ * @brief Remove the spaces at the end of a text
+ *
+ * @param text Text to change
+ */
+static void trim_end(char *text)
+{
+	size_t length = strlen(text);
+
+	while (length > 0 && isspace((unsigned char)text[length - 1]))
+	{
+		length--;
+	}
+
+	text[length] = '\0';
+}
+
+/**
+ * @brief Find the comment at the end of a line of a configuration file
+ *
+ * A '#' that starts the value, or a word that goes on with a digit, is the number of an object.
+ * A '#' inside a word belongs to this word: a password can have one.
+ *
+ * @param value Value of the parameter, with the comment
+ * @return Start of the comment, or a NULL pointer if there is none
+ */
+static char *find_comment(char *value)
+{
+	for (char *sign = strchr(value, '#'); sign; sign = strchr(sign + 1, '#'))
+	{
+		if (sign != value && (isspace((unsigned char)sign[-1]) ? !isdigit((unsigned char)sign[1]) : isspace((unsigned char)sign[1])))
+		{
+			return sign;
+		}
+	}
+
+	return NULL;
+}
+
+/**
  * @brief Read a configuration file, one parameter for each line. Only while the server starts
  *
  * @param filename File
@@ -198,7 +237,7 @@ CF_Result cf_include(int *vp, char *filename, long extra, dbref player, char *cm
 {
 	FILE *fp = NULL;
 	char *filepath = NULL, *buf = NULL, *line_ptr = NULL, *cmd_ptr = NULL;
-	char *arg_ptr = NULL, *comment_ptr = NULL, *trim_ptr = NULL;
+	char *arg_ptr = NULL, *comment_ptr = NULL;
 	int line_num = 0;
 
 	(void)vp;
@@ -284,25 +323,14 @@ CF_Result cf_include(int *vp, char *filename, long extra, dbref player, char *cm
 			arg_ptr = cmd_ptr;
 		}
 
-		comment_ptr = strchr(arg_ptr, '#');
+		trim_end(arg_ptr);
+		comment_ptr = find_comment(arg_ptr);
+
 		if (comment_ptr)
 		{
-			if ((comment_ptr == arg_ptr) || (isspace((unsigned char)*(comment_ptr - 1)) && isdigit((unsigned char)*(comment_ptr + 1))))
-			{
-				/* keep */
-			}
-			else
-			{
-				*comment_ptr = '\0';
-			}
+			*comment_ptr = '\0';
+			trim_end(arg_ptr);
 		}
-
-		trim_ptr = arg_ptr + strlen(arg_ptr);
-		while ((trim_ptr > arg_ptr) && isspace((unsigned char)*(trim_ptr - 1)))
-		{
-			trim_ptr--;
-		}
-		*trim_ptr = '\0';
 
 		if (*line_ptr)
 		{
