@@ -92,7 +92,7 @@ static int check_filter(dbref object, dbref player, int filter, const char *msg)
 			if (re != NULL)
 			{
 				match_data = pcre2_match_data_create_from_pattern(re, NULL);
-				subpatterns = pcre2_match(re, (PCRE2_SPTR)msg, len, 0, 0, match_data, NULL);
+				subpatterns = regex_search(re, msg, len, 0, 0, match_data, REGEX_LIMIT_EACH);
 
 				if (subpatterns >= 0)
 				{

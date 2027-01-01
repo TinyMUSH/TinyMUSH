@@ -6161,6 +6161,9 @@ don't want it that way. For example:
   the regexp pattern is %0; %1 through %9 are the substrings of the string
   which matched parenthesized expressions within the regexp pattern. 
  
+  A search that takes too long finds nothing. This happens with a repetition
+  inside of another one, such as '(a+)+$', on a long text.
+ 
   Continued in 'help regexps2'.
 
 & REGEXPS2

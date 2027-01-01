@@ -2637,6 +2637,29 @@ def test_nested_lists(new_server, checks):
     checks.check("@list raw_memory with a full output", "ready" in god(server).run("think ready"))
 
 
+def test_slow_regexps(new_server, checks):
+    """A regular expression that tries too many ways to fit a text does not hold the game."""
+    client = god(new_server("slowregexps"))
+    client.run("@create Toy")
+    client.run("drop Toy")
+    client.run("@set Toy=commands")
+    client.run("@set Toy=monitor")
+    client.run("@dolist/now lnum(60)={&C_## Toy=$^(a+)+$:think;&L_## Toy=^^(a+)+$:think;@set Toy/C_##=regexp;@set Toy/L_##=regexp}")
+    bad = "a" * 7000 + "b"
+
+    for name, command in (("$-commands", bad), ("listens", f"say {bad}"), ("regmatch()", f"think regmatch({bad},^(a+)+$)"),
+                          ("regeditall()", f"think strlen(regeditall({'x ' * 1500},[repeat(ab|,2000)],out))")):
+        start = time.time()
+        client.send(command)
+        client.run("think ready")
+        checks.check(f"{name} in a short time", time.time() - start < 4, f"{time.time() - start:.1f} s")
+
+    for call, answer in (("regeditall(aXb,X*,-)", "-a--b-"), ("regeditall(abc,,-)", "-a-b-c-"), (r"regeditall(one two,\\b,|)", "|one| |two|"), (r"regeditall(aab,\\Ga,x)", "xxb"),
+                         ("regeditall(foobar,o*,_)", "_f__b_a_r_")):
+        seen = client.run(f"think <[{call}]>")
+        checks.check(call, f"<{answer}>" in seen, repr(seen[:120]))
+
+
 def test_raw_memory(new_server, checks):
     """@list raw_memory has one line for each place in the code, in order, and the right totals."""
     wizard = god(new_server("rawmemory"))
@@ -20519,6 +20542,7 @@ TESTS = {
     "crashrecovery": test_crash_recovery,
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
+    "slowregexps": test_slow_regexps,
     "nestedlists": test_nested_lists,
     "signalinlog": test_signal_in_log,
     "charactercuts": test_character_cuts,

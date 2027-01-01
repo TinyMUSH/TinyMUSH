@@ -38,7 +38,7 @@ static void grep_highlight(pcre2_code *code, pcre2_match_data *match, const char
 	const size_t length = strlen(value);
 	size_t copied = 0, start = 0;
 
-	while (code && !strchr(value, C_ANSI_ESC) && start <= length && pcre2_match(code, (PCRE2_SPTR)value, length, start, 0, match, NULL) >= 0)
+	while (code && !strchr(value, C_ANSI_ESC) && start <= length && regex_search(code, value, length, start, 0, match, REGEX_LIMIT_EACH) >= 0)
 	{
 		const PCRE2_SIZE *found = pcre2_get_ovector_pointer(match);
 
@@ -127,7 +127,7 @@ void do_grep(dbref player, dbref cause, int key, char *what, char *pattern)
 			ATTR *attr = atr_num(number);
 			char *value = parents ? atr_pget(thing, number, &aowner, &aflags, &alen) : atr_get(thing, number, &aowner, &aflags, &alen);
 
-			if (attr && (wild ? quick_wild(pattern, value) : (pcre2_match(code, (PCRE2_SPTR)value, strlen(value), 0, 0, match, NULL) >= 0)))
+			if (attr && (wild ? quick_wild(pattern, value) : (regex_search(code, value, strlen(value), 0, 0, match, REGEX_LIMIT_EACH) >= 0)))
 			{
 				if (key & GREPCMD_PRINT)
 				{

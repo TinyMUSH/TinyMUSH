@@ -44,6 +44,43 @@ uint32_t regex_options(const char *pattern, const char *text)
 }
 
 /**
+ * @brief Search a text with a regular expression, within a limit
+ *
+ * Some expressions try so many ways to fit a text, as `(a+)+$`, that one search would hold the game for a
+ * long time. All the searches of the server are done here.
+ *
+ * @param re      Regular expression
+ * @param text    Text
+ * @param size    Size of the text
+ * @param start   Where the search starts
+ * @param options Options of pcre2_match()
+ * @param match   Gets the result
+ * @param limit   REGEX_LIMIT, or REGEX_LIMIT_EACH for a search that is done for each attribute
+ * @return As pcre2_match(): less than 0 if nothing was found, or if this takes too long
+ */
+int regex_search(const pcre2_code *re, const char *text, size_t size, size_t start, uint32_t options, pcre2_match_data *match, uint32_t limit)
+{
+	static pcre2_match_context *context = NULL;
+
+	if (Too_Much_CPU())
+	{
+		return PCRE2_ERROR_MATCHLIMIT;
+	}
+
+	if (!context)
+	{
+		context = pcre2_match_context_create(NULL);
+	}
+
+	if (context)
+	{
+		pcre2_set_match_limit(context, limit);
+	}
+
+	return pcre2_match(re, (PCRE2_SPTR)text, size, start, options, match, context);
+}
+
+/**
  * @brief Load a regular expression match and insert it into registers
  *
  * PCRE modifications adapted from PennMUSH.
@@ -80,7 +117,7 @@ int regexp_match(char *pattern, char *str, int case_opt, char *args[], int nargs
 	 * Now we try to match the pattern. The relevant fields will
 	 * automatically be filled in by this.
 	 */
-	if ((subpatterns = pcre2_match(re, (PCRE2_SPTR)str, strlen(str), 0, 0, match_data, NULL)) < 0)
+	if ((subpatterns = regex_search(re, str, strlen(str), 0, 0, match_data, REGEX_LIMIT_EACH)) < 0)
 	{
 		pcre2_match_data_free(match_data);
 		pcre2_code_free(re);

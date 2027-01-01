@@ -916,7 +916,7 @@ void fun_reglattr(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 		{
 			const ATTR *attr = atr_num(number);
 
-			if (attr && pcre2_match(re, (PCRE2_SPTR)attr->name, PCRE2_ZERO_TERMINATED, 0, 0, match, NULL) >= 0)
+			if (attr && regex_search(re, attr->name, strlen(attr->name), 0, 0, match, REGEX_LIMIT_EACH) >= 0)
 			{
 				if (!first)
 				{

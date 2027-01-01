@@ -21,7 +21,13 @@
 #include "macros.h"
 
 /* object_attr_match.c */
+#define REGEX_LIMIT 1000000		/*!< Work of a search in a function: some tens of ms at most */
+#define REGEX_LIMIT_EACH 100000 /*!< The same for a search that is done for each attribute */
+
+struct pcre2_real_code_8;
+struct pcre2_real_match_data_8;
 extern uint32_t regex_options(const char *pattern, const char *text);
+extern int regex_search(const struct pcre2_real_code_8 *re, const char *text, size_t size, size_t start, uint32_t options, struct pcre2_real_match_data_8 *match, uint32_t limit);
 extern int regexp_match(char *pattern, char *str, int case_opt, char *args[], int nargs);
 extern char *cut_pattern(char *text);
 extern char *matching_commands(dbref player, dbref thing, char *text, bool is_parent, int *count);
