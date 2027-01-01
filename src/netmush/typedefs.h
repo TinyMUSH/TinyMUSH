@@ -1239,7 +1239,6 @@ typedef struct confdata
     int func_invk_lim;         /*!< Max funcs invoked by a command */
     int parse_stack_limit;     /*!< Max nesting depth for parse_to delimiter stack */
     int func_cpu_lim_secs;     /*!< Max secs of func CPU time by a cmd */
-    clock_t func_cpu_lim;      /*!< Max clock ticks of func CPU time by a cmd */
     int lock_nest_lim;         /*!< Max nesting of lock evals */
     int parent_nest_lim;       /*!< Max levels of parents */
     int zone_nest_lim;         /*!< Max nesting of zones */
@@ -1494,7 +1493,7 @@ typedef struct statedata
     dbref poutobj;                       /*!< Object doing the piping */
     clock_t cputime_base;                /*!< CPU baselined at beginning of command */
     long slave_waited;                   /*!< Microseconds that this command waited in slave_wait() */
-    clock_t cputime_now;                 /*!< CPU time recorded during command */
+    time_t cputime_start;                /*!< Second of the monotonic clock at that time */
     const unsigned char *retabs;         /*!< PCRE regexp tables */
     MEMTRACK *raw_allocs;                /*!< Tracking of raw memory allocations */
     int dbm_fd;                          /*!< File descriptor of our DBM database */

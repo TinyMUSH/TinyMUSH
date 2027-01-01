@@ -2749,6 +2749,24 @@ def test_help_defaults(new_server, checks):
     checks.check("status_file", wait_for(lambda: os.path.exists(status) and "All is well" in read_file(status)))
 
 
+def test_cpu_limit(new_server, checks):
+    """A command stops when it has used the seconds of function_cpu_limit."""
+    long = "think <[iter(lnum(4000),null(iter(lnum(4000),add(1,1))))][add(1,2)]>"
+
+    for limit, stops in ((1, True), (60, False)):
+        server = new_server(f"cpulimit-{limit}", start=False)
+        write_file(server.config, read_file(server.config) + f"\nfunction_cpu_limit {limit}\nfunction_invocation_limit 100000000\n")
+        server.start()
+        client = god(server)
+        start = time.time()
+        seen = client.run(long if stops else long.replace("4000", "300"))
+        checks.check(f"limit of {limit}", ("CPU LIMIT EXCEEDED" in seen) == stops, f"{time.time() - start:.1f} s {seen[-200:]!r}")
+        seen = client.run("think <[add(1,2)]>")
+        checks.check(f"limit of {limit}: the next command is not concerned", "<3>" in seen, repr(seen))
+        client.close()
+        server.stop()
+
+
 def test_slow_regexps(new_server, checks):
     """A regular expression that tries too many ways to fit a text does not hold the game."""
     client = god(new_server("slowregexps"))
@@ -20687,6 +20705,7 @@ TESTS = {
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
     "slowregexps": test_slow_regexps,
+    "cpulimit": test_cpu_limit,
     "helpdefaults": test_help_defaults,
     "movinglists": test_moving_lists,
     "placeloops": test_place_loops,

@@ -1598,11 +1598,7 @@ static COMMAND_LIMITS reset_limits(void)
 	if (before.func_nest_lev <= 0 && before.lock_nest_lev <= 0)
 	{
 		mushstate.slave_waited = 0;
-
-		if (mushconf.func_cpu_lim > 0)
-		{
-			mushstate.cputime_base = clock();
-		}
+		start_cpu_limit();
 	}
 
 	mushstate.func_nest_lev = 0;

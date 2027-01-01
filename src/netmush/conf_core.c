@@ -305,7 +305,6 @@ void cf_init(void)
 	mushconf.func_invk_lim = 2500;
 	mushconf.parse_stack_limit = 64;
 	mushconf.func_cpu_lim_secs = 60;
-	mushconf.func_cpu_lim = 60 * CLOCKS_PER_SEC;
 	mushconf.ntfy_nest_lim = 20;
 	mushconf.fwdlist_lim = 100;
 	mushconf.propdir_lim = 10;
@@ -388,7 +387,7 @@ void cf_init(void)
 	mushstate.func_nest_lev = 0;
 	mushstate.func_invk_ctr = 0;
 	mushstate.wild_times_lev = 0;
-	mushstate.cputime_base = clock();
+	start_cpu_limit();
 	mushstate.ntfy_nest_lev = 0;
 	mushstate.lock_nest_lev = 0;
 	mushstate.zone_nest_num = 0;

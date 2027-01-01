@@ -38,6 +38,7 @@
 #include <stdbool.h>
 #include <ctype.h>
 #include <string.h>
+#include <time.h>
 #include <stdint.h>
 #include <sys/resource.h>
 
@@ -68,6 +69,46 @@ extern void _eval_expand_percent(char **dstr, char *buff, char **bufc,
  * Inverted logic: 1 = mundane (not special), 0 = always special,
  * 2 = conditionally mundane (special only inside loop/switch context).
  * --------------------------------------------------------------------------- */
+
+/** @brief Count the CPU time of function_cpu_limit from now on */
+void start_cpu_limit(void)
+{
+	struct timespec now;
+
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	mushstate.cputime_start = now.tv_sec;
+	mushstate.cputime_base = clock();
+}
+
+/**
+ * @brief Has the command used more CPU time than function_cpu_limit allows?
+ *
+ * Each function asks this, and clock() is a system call. The server has only one
+ * thread, so it cannot use more CPU time than what really went by: another clock,
+ * which is about ten times faster, is enough for nearly all the commands.
+ */
+bool too_much_cpu(void)
+{
+	const int limit = mushconf.func_cpu_lim_secs;
+	struct timespec now;
+
+	if (limit <= 0)
+	{
+		return false;
+	}
+
+	clock_gettime(CLOCK_MONOTONIC, &now);
+
+	/* These are whole seconds: one more can have begun */
+	if (now.tv_sec - mushstate.cputime_start < limit)
+	{
+		return false;
+	}
+
+	const clock_t used = clock();
+
+	return used != -1 && mushstate.cputime_base != -1 && (used - mushstate.cputime_base) / CLOCKS_PER_SEC >= limit;
+}
 
 /**
  * @brief Lookup table for mundane character detection (hot path optimization).
