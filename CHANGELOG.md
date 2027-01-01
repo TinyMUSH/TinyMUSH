@@ -45,6 +45,37 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1683
+
+- **Security: upgrade.** A player could stop or block the server ([GHSA-w6jf-58vw-f3vv](https://github.com/TinyMUSH/TinyMUSH/security/advisories/GHSA-w6jf-58vw-f3vv)).
+- `function_cpu_limit` counts the time of a line with all the commands that it runs at once, and a regular expression that takes too long is stopped.
+- **Nothing can go inside of itself**, or of something that it contains: `@teleport`, `enter`, `get`, `give`, `home` and the exits refuse it. Who carries their own home goes to the home of its owner. `@dbck` repairs the places that are already like this.
+- A message no longer follows an object that moves when it hears it: players of another room could receive it, and those of the first room miss it.
+- An empty message goes nowhere, as in TinyMUSH 3: no more lines with only the name of a puppet, the prefix of an exit or the header of NOSPOOF. `think` still shows an empty line.
+- A `$`-command with the flag `now` no longer stops the search of the next commands of its object.
+- `function_cpu_limit` and `status_file` are used: the server always took 60 seconds and its own name of file.
+- **Softcode is faster**: 10 to 14 times for the functions inside one another or with many arguments, 30 % for the simple ones. The server keeps 2 MB more of memory for it.
+- A player who receives too much money keeps the greatest number, instead of a debt.
+- The flag NOSPOOF shows, on a channel, which object made another one speak.
+- After a crash caused by a full stack, the server saves its file and starts again.
+- The server starts with a damaged file of the bulletin board, or an old file of the channels that names an object that no longer exists.
+- Help: new pages `WILDCARDS`, `HEARER` and `@ofail`; the default values of the configuration are corrected.
+- The server starts when `max_command_arguments`, `hash_factor` or `player_name_minlength` have a value that makes no sense.
+- `@wait` and the queue go on working after January 2038.
+- Help: 16 signatures, 4 examples and about 90 words were wrong, and no line is wider than a terminal of 80 columns; `@stats/me` and `@malias/status` are described.
+- The locks of the channels and of the board that name an internal attribute by its number no longer make the server refuse its own file.
+- Games imported from TinyMUX and RhostMUSH keep the colors of the background written as `%X<navy>` in their softcode.
+- `parse_stack_limit` is 16384 at most: a huge number stopped the game.
+- Imported games of PennMUSH keep the attribute `DESTINATION` of the objects that are not exits, and `FORWARD` becomes `IMPORTED_FORWARD`.
+- In the configuration, a `#` inside a word belongs to the value: a password such as `abc#def` lost its end. A comment can follow the number of an object, as in `player_starting_room #0 # the start`: this line was refused. The installer reads the comments the same way when it adopts a game.
+- The path of a game can have spaces. In a directory such as `My game`, the help files were not found, the archive of a backup could not be written, and `divert_log` wrote to another file.
+- The server emptied the files of `divert_log` when it started. It now keeps them with the date in their name, as the main log.
+- In the Python client, `events()` without a time to wait never saw the events already received, and the tool `events` of the MCP program said that nothing happened.
+- Docker: the game stops properly with its container. It did not receive the signal, and was killed ten seconds later: its last seconds were lost. The image is built with optimisation, and [its page](docker/README.md) tells how to update.
+- In the examples of `netmush.conf`, `help_users`, `help_wizards` and `help_quick` had the extension `.txt`: who removed the `#` lost the help.
+- Without `backup_extension` in the configuration, the archives of `@backup` now end with `.tgz`, which is what they are, and not `.tbz`. The installer accepts both, and `.tar`.
+- What a destroyed player carried, other players included, stayed in an object that does not exist any more until the next `@dbck`. The same happened with `@destroy/instant` to the contents of a thing that was also the home of its owner. They now go home at once. A player whose home was just destroyed goes to the default home: `home` did nothing, and the destruction of the object around them left them nowhere.
+
 ### v4.0.0.1627
 
 - **The installer can manage a game that was installed by hand**: its third choice gives this game the command `tinymush`, to start, stop, configure and update it. The game stays in its place, and nothing changes in it before the first update. See [A Game Installed by Hand](INSTALL.md#a-game-installed-by-hand).
