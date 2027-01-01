@@ -30,7 +30,7 @@
  * @param name   Object
  * @param newobj Zone, or `none`
  */
-void do_chzone(dbref player, dbref cause, int key, const char *name, const char *newobj)
+void do_chzone(dbref player, dbref cause, int key, char *name, char *newobj)
 {
 	dbref thing;
 	dbref zone;

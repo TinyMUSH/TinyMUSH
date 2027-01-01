@@ -119,7 +119,7 @@ static void swap_name_and_alias(dbref thing, const char *newname)
  * @param name    Object
  * @param newname New name
  */
-void do_name(dbref player, dbref cause, int key, const char *name, char *newname)
+void do_name(dbref player, dbref cause, int key, char *name, char *newname)
 {
 	dbref thing;
 	char *buff, *thingname;

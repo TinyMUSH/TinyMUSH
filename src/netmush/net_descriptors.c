@@ -678,6 +678,20 @@ void logged_out(dbref player, dbref cause, int key, char *arg)
 	}
 }
 
+/**
+ * @brief The same for a command without text, such as QUIT
+ *
+ * @param player Who types it
+ * @param cause  Object that started everything
+ * @param key    CMD_*
+ */
+void logged_out_no_args(dbref player, dbref cause, int key)
+{
+	char none[1] = "";
+
+	logged_out(player, cause, key, none);
+}
+
 /** @brief Free a line from save_command(). It can have a password: erase it */
 void free_command(CBLK *command)
 {

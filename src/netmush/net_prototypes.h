@@ -46,6 +46,7 @@ extern void init_logout_cmdtab(void);
 extern bool desc_is_active(const DESC *d);
 extern void do_command(DESC *d, char *command, int first);
 extern void logged_out(dbref player, dbref cause, int key, char *arg);
+extern void logged_out_no_args(dbref player, dbref cause, int key);
 extern void process_commands(void);
 extern dbref get_programmer(dbref target);
 extern dbref find_connected_name(dbref player, char *name);

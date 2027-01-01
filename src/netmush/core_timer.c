@@ -458,8 +458,9 @@ int cron_clr(dbref thing, int attr)
  * @param cause  Object that started everything
  * @param key    Not used
  * @param objstr `<object>` or `<object>/<attribute>`
+ * @param rest   Text after '=', not used
  */
-void do_crondel(dbref player, dbref cause, int key, char *objstr)
+void do_crondel(dbref player, dbref cause, int key, char *objstr, char *rest __attribute__((unused)))
 {
     dbref thing;
     int attr, count;
