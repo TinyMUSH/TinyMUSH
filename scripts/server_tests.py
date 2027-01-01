@@ -2751,6 +2751,24 @@ def test_help_defaults(new_server, checks):
     checks.check("status_file", wait_for(lambda: os.path.exists(status) and "All is well" in read_file(status)))
 
 
+def test_too_much_money(new_server, checks):
+    """Gifts that are too big do not become a debt, and @poor only takes."""
+    server = new_server("toomuchmoney")
+    wizard = god(server)
+    money = lambda: wizard.run("think <[money(*Joe)]> <[money(*Ann)]>").split("\r\n")[0]
+
+    for command in ("@pcreate Joe=Same12-pass", "@pcreate Ann=Same12-pass", "give *Joe=2147483000", "give *Joe=2147483000", "give *Ann=-100"):
+        wizard.run(command)
+
+    seen = money()
+    checks.check("the most that a player can have", seen.startswith("<2147483647>"), seen)
+    wizard.run("@poor 500")
+    found = money()
+    checks.check("@poor", found.startswith("<500>") and found.split()[1] == seen.split()[1] and "-" not in found, (seen, found))
+    wizard.close()
+    server.stop()
+
+
 def test_cpu_limit(new_server, checks):
     """A command stops when it has used the seconds of function_cpu_limit."""
     long = "think <[iter(lnum(4000),null(iter(lnum(4000),add(1,1))))][add(1,2)]>"
@@ -20708,6 +20726,7 @@ TESTS = {
     "rawmemory": test_raw_memory,
     "slowregexps": test_slow_regexps,
     "cpulimit": test_cpu_limit,
+    "toomuchmoney": test_too_much_money,
     "helpdefaults": test_help_defaults,
     "movinglists": test_moving_lists,
     "placeloops": test_place_loops,

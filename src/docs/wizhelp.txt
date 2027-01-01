@@ -1272,7 +1272,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
 
 & @poor
   Command: @poor <amount>
-  Sets the wealth of all players to <amount>.
+  Takes money from each player who has more than <amount>, and leaves them
+  with <amount>. The others keep what they have.
 
 & @quota
   Command: @quota[/<switches>] [<player>[=<quota>]]

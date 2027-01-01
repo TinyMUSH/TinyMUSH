@@ -5128,9 +5128,9 @@ and @allquota <limit>.
 Wizards have unlimited money, and can freely give out money to
 players using give *player=<money>. Wizards can also take away money from
 players by giving them negative money. It is generally not a good idea to
-give players vast amounts of money. The command @poor <money> resets the
-money of every player on the MUSH to <money>. This command should be used
-sparingly, if at all.
+give players vast amounts of money. The command @poor <money> leaves
+<money> to every player on the MUSH who has more than that. This command
+should be used sparingly, if at all.
  
 & 10.3
 10.3     Consistency checking
