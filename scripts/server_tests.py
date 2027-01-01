@@ -12217,6 +12217,28 @@ def test_help_pages(new_server, checks):
             wrong = [link for link in links if link[1] != link[2] and link[0] != "i"]
             checks.check("mushman: the continued page comes next", not wrong, str(wrong[:5]))
 
+    # The pages that a text of the help sends to
+    titles = pages["help"] + pages["wizhelp"]
+    texts = {}
+
+    for path in glob.glob(os.path.join(SCRIPTS, "..", "src", "docs", "*help.txt")) + glob.glob(os.path.join(SCRIPTS, "..", "src", "modules", "*", "*help.txt")):
+        with open(path, encoding="latin-1") as file:
+            texts.update({part.split("\n", 1)[0].strip().lower(): part for part in re.split(r"(?m)^& *", file.read())[1:]})
+
+    titles += texts
+    exists = lambda name: name in titles or any(title.startswith(name) for title in titles)
+    named = [(title, " ".join(name.lower().split())) for title, part in texts.items() for name in re.findall(r"'help\s+([^'<]+)'", part)]
+    wrong = [link for link in named if not exists(link[1]) and not link[1].startswith("upgrade ")]
+    checks.check("'help <name>': the page exists", len(named) > 100 and not wrong, f"{len(named)} {wrong[:5]}")
+
+    also = [(title, name.strip(" .'").lower()) for title, part in texts.items() for names in re.findall(r"(?is)see also:?(.*?)(?:\n\s*\n|\Z)", part)
+            for name in " ".join(names.split()).split(",")]
+    also = [link for link in also if 0 < len(link[1]) < 40 and link[1] not in ("$-commands", "qhelp") and "(in 'help" not in link[1]]
+    wrong = [link for link in also if not exists(link[1]) and not exists(link[1].split("help ")[-1])]
+    checks.check("See also: the pages exist", len(also) > 1000 and not wrong, f"{len(also)} {wrong[:5]}")
+    wrong = [link for link in also if link[0] == link[1]]
+    checks.check("See also: not the page itself", not wrong, str(wrong[:5]))
+
     server = new_server("helppages", start=False)
     write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
     server.start()

@@ -551,7 +551,8 @@ Control			Conventions		Costs
 Credits			Delimiters		Enactor
 Exits			FAILURE			FLAG LIST
 FLAGS			FUNCTION LIST		FUNCTIONS
-HOMES			LINKING			LISTENING
+HEARER			HOMES			LINKING
+LISTENING
 LISTS			LOCAL REGISTERS		Location
 Locks			LOOPING			Matching
 Modules			MONEY			Moving
@@ -562,8 +563,8 @@ REGEXPS
 ROBBERY			Scan Order		SEARCH CLASSES		
 SEMAPHORES		Slices			SPOOFING
 STACK			SUBSTITUTIONS		SUCCESS			
-SWITCHES		Syntax			User Commands		
-Zone Control		ZONE OBJECTS
+SWITCHES		Syntax			User Commands
+WILDCARDS		Zone Control		ZONE OBJECTS
  
 & throw
 & drop
@@ -732,7 +733,7 @@ in the object that you just entered.
   following the attribute name. Flag letters may appear within the brackets
   also, to indicate the status of the attribute; if the flag letters are
   in parentheses, they indicate flags for the global definition of all
-  attribute with that name. See 'help @set2' for details.
+  attribute with that name. See 'help ATTRIBUTE FLAGS' for details.
  
   If you specify a wildcarded attribute name, then only those attributes
   that match are shown. So, 'exam me/v?' will show all your attributes that
@@ -2242,7 +2243,7 @@ Example:
   all cron entries for objects you own (if you are not any of the
   above).
  
-  See also: @cron, @crontab, @daily
+  See also: @cron, @daily
  
 & @decompile
   Command: @decompile <object>[/<wildcard>] [=<newname>]
@@ -2569,7 +2570,7 @@ Available switches:
   /noeval - Don't evaluate <message>.
   /spoof  - Make <obj> the enactor.
  
-See also: @femit, @fsay, say, @force
+See also: @femit, say, @force
  
 & @find
   Command: @find <name>[,<low>[,<high>]]
@@ -3759,7 +3760,7 @@ Example:
  
   @set/quiet does the same without a message.
  
-  See also: @lock, @lock, examine, FLAGS, ATTRIBUTE FLAGS.
+  See also: @lock, examine, FLAGS, ATTRIBUTE FLAGS.
  
 & @sshkey
   Command: @sshkey
@@ -4694,6 +4695,19 @@ See also: JUMP_OK, FIXED, home, @lock
  
   Example: @odesc vase = carefully inspects the vase.
   See also: look, @adescribe, @describe, @idesc.
+ 
+& @ofail
+  Command: @ofail <object> = <message>
+  Attribute: Ofail
+ 
+  Sets the message (prefixed by the player's name) that is shown to others in
+  the room when someone fails the default lock of <object>: when they cannot
+  pick it up, go through it if it is an exit, or when they look at it. 'help
+  @fail' has the details.
+ 
+  Example:
+    > @ofail table = strains to lift the table, but it is too heavy for %o.
+  See also: get, @afail, @fail, @osuccess, FAILURE.
  
 & @osuccess
   Command: @osuccess <object> = <message>]
@@ -5951,7 +5965,7 @@ and, if there's a match, then <action sequence> will be executed, where
 <action sequence> is a semi-colon-separated list of commands to perform.
 The match is normally a wildcard match (see 'help Wildcards'), but
 if the attribute has the Regexp flag, then it is a regexp match
-(see 'help Regexps). Regexp matches are case-insensitive, unless the
+(see 'help Regexps'). Regexp matches are case-insensitive, unless the
 Case flag is set on the attribute. Any wildcards/regexp data matched
 is available in the stack variables %0 through %9.
  
@@ -6145,6 +6159,28 @@ don't want it that way. For example:
     Wizard(#3PWc)
     You see someone special.
     --
+ 
+& WILDCARDS
+  Topic: WILDCARDS
+ 
+  Many commands and functions take a pattern, which can have wildcards:
+ 
+    *   fits any text, even an empty one
+    ?   fits exactly one character
+    \   before one of these characters, takes it as it is
+ 
+  The pattern has to fit the whole text, and the case is ignored: 'n*' fits
+  'north' and 'North', but not 'in'.
+ 
+  In a $-command or a ^-listen, the texts that fit the wildcards are %0 for
+  the first one, %1 for the second one, and so on, up to %9:
+ 
+    > &CMD_GIVE Shop=$buy * for *:say %N buys %0 for %1.
+ 
+  The game evaluates a pattern in a function before it uses it. Write the
+  backslash twice there, or use lit().
+ 
+  See also: REGEXPS, USER COMMANDS, @listen, strmatch(), wildmatch().
  
 & REGEXPS
   Topic: REGEXPS (Regular Expressions)
@@ -7176,6 +7212,21 @@ enclosed in a lit().
   to that room if it is LINK_OK.
   See also: @link, ABODE, LINK_OK.
 
+& HEARER
+  Topic: HEARER
+ 
+  An object can hear if at least one of these is true:
+ 
+    - It is a connected player.
+    - It is a PUPPET.
+    - It has a @listen attribute.
+    - It is set MONITOR, and has an attribute with a ^-listen pattern.
+ 
+  When something that can hear enters or leaves a place, the others there see
+  that it has arrived or has left.
+ 
+  See also: LISTENING, @listen, MONITOR, PUPPET, hears().
+ 
 & LISTENING
   Topic: LISTENING
  
@@ -7949,7 +8000,7 @@ performed and the walk down the list stops.
     > think remflags(lcon(here), |PD)      (neither players nor dark)
     #83 #91
  
-  See also: andflags(), orflags(), filter(), lsearch().
+  See also: andflags(), orflags(), filter(), search().
 
 & STRDELETE()
 & delete()
@@ -13519,7 +13570,7 @@ performed and the walk down the list stops.
   the calling object. This is potentially computationally expensive and
   should be avoided if possible.
  
-  See also: x(), setx(), store(), lvars(), clearvars().
+  See also: x(), setx(), store(), clearvars().
  
 & CLEARVARS()
   Function:  clearvars()

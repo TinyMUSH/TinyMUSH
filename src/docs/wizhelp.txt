@@ -1226,7 +1226,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
      /set    - (default) Set the marker on all objects.
      /clear  - Clear the marker on all objects.
  
-  See also: @apply_marked, @mark_all.
+  See also: @apply_marked.
  
 & @motd
   Command: @motd[/<switches>] <message>
@@ -2283,7 +2283,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Sets the message that is displayed when a player attempts to connect to a
   non-wizard character when logins are disabled.  This message is displayed
   in addition to the contents of the down.txt file.
-  See also: @disable, down_motd_message.
+  See also: @disable.
 
 & dump_interval
   Config parameter: dump_interval <amount>.  Default: 3600
@@ -2613,7 +2613,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   non-wizard character when the number of connected players is not less than
   the number of players allowed by the max_players directive.  This message is
   displayed in addition to the contents of the full.txt file.
-  See also: down_motd_file, max_players.
+  See also: down_motd_message, max_players.
 
 & function_cpu_limit
   Config directive: function_cpu_limit <num>.  Default: 60
@@ -2685,7 +2685,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Specifies who is to nuke guests when they log off. If it is not a good
   object or a wizard, it defaults to 1 (for #1, the typical God character).
  
-  See also: guest_char_num, guest_nuker, guest_basename, number_guests.
+  See also: guest_char_num, guest_basename, number_guests.
  
 & guest_starting_room
   Config parameter: guest_starting_room <number. Default: -1
@@ -3637,7 +3637,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   on the database), as well as quotas for each individual type, which
   restrict the number of objects of each type that a player may own.
  
-  See also: @create, @destroy, @dig, @open, @quota, QUOTAS.
+  See also: @create, @destroy, @dig, @open, @quota.
  
 & raw_helpfile
   Config parameter: raw_helpfile <command> <path>.  Default: none
@@ -4489,5 +4489,5 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   commands added under that particular command name. Without it, lists all
   added commands.
  
-  See also: @addcommand, @listcommands.
+  See also: @addcommand.
  
