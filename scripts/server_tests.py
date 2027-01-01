@@ -2591,7 +2591,7 @@ def test_time_zones(new_server, checks):
         joe.run("&tz me=America/Montreal")
         checks.check("me", value(joe, f"timefmt($H,{winter},me)") == "19")
         checks.check("another player", value(wizard, f"timefmt($H,{winter},*Joe)") == "19")
-        checks.check("it can be used in convtime()", value(joe, f"convtime(Sun Dec 31 19:00:00 2023,me)") == str(winter))
+        checks.check("it can be used in convtime()", value(joe, "convtime(Sun Dec 31 19:00:00 2023,me)") == str(winter))
         wizard.run("&tz me=Asia/Tokyo")
         checks.check("an attribute that Joe cannot read", value(joe, f"convsecs({winter},#1)") == before)
         joe.run("&tz me=Nowhere")
@@ -2965,7 +2965,7 @@ def test_place_loops(new_server, checks):
 
     answer = wizard.run(f"@oemit/list {toy}=nobody is there")
     checks.check("a message inside of an object that contains itself", "done" in answer or answer.strip() == "", answer)
-    joe.run(f"think x")
+    joe.run("think x")
     wizard.run("@dbck")
     answer = wizard.run(f"think <[room({toy})] [words(lcon({toy}))] [room({inner})]>")
     checks.check("@dbck sends it home", "<#0 0 #0>" in answer, answer)
@@ -3863,7 +3863,6 @@ def test_hidden_login(new_server, checks):
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\n" + "command_quota_max 100000\nname_spaces yes\nretry_limit 3\nlog keyboard_commands" + "\n")
     server.start()
-    logs = os.path.join(server.dir, "logs")
     client = god(server)
     client.run(f"@pcreate Joe={secret}")
     client.run(f"@pcreate Joe Bob={secret}")
@@ -4811,7 +4810,7 @@ def test_spacepilot(new_server, checks):
     if not game:
         return
 
-    wizard, value, number, does, refused, vector, fly = game.wizard, game.value, game.number, game.does, game.refused, game.vector, game.fly
+    value, number, does, refused, vector, fly = game.value, game.number, game.does, game.refused, game.vector, game.fly
 
     refused("sporder(Eagle,goto,Moon)")
     does("spset(Eagle,thrust,200000)")
@@ -5331,7 +5330,7 @@ def test_spacecombat(new_server, checks):
     if not game:
         return
 
-    wizard, value, number, does, refused, vector = game.wizard, game.value, game.number, game.does, game.refused, game.vector
+    wizard, value, number, does, refused = game.wizard, game.value, game.number, game.does, game.refused
 
     def soon(call, wanted, name=None):
         """Wait for this answer."""
@@ -5485,7 +5484,7 @@ def test_spacecombat(new_server, checks):
     does("spset(Red,position,0 0 0)")
     does("spset(Green,position,0 0 0)")
     does("spset(Red,laser/angle,180)")
-    checks.check("a shot at the same place", value(f"spfire(Red,laser,[first(spcontacts(Red))])").endswith(" 1000"), value("spget(Green,damage)"))
+    checks.check("a shot at the same place", value("spfire(Red,laser,[first(spcontacts(Red))])").endswith(" 1000"), value("spget(Green,damage)"))
     does("spset(Green,position,0 0 5e9)")
     does("spset(Red,position,0 0 0)")
 
@@ -6119,7 +6118,6 @@ def test_ssh(new_server, checks):
         return
 
     key = os.path.join(server.dir, "db", "ssh_host_key")
-    logs = os.path.join(server.dir, "logs")
     wait_for(lambda: os.path.exists(key))  # The game writes it once netmush-ssh made it
     checks.check("key only for its owner", os.stat(key).st_mode & 0o777 == 0o600, oct(os.stat(key).st_mode))
     saved = read_file(key)
@@ -6669,7 +6667,7 @@ def test_links(new_server, checks):
     linked.close()
 
     # Telnet: the server asks two values, by name
-    iac, do, will, start, end, environment = b"\xff", b"\xff\xfd", b"\xff\xfb", b"\xff\xfa", b"\xff\xf0", b"\x27"
+    do, will, start, end, environment = b"\xff\xfd", b"\xff\xfb", b"\xff\xfa", b"\xff\xf0", b"\x27"
     joe = Client(server)
     checks.check("offered", do + environment in joe.read_until(b"QUIT"))
     joe.sock.sendall(will + environment)
@@ -11375,7 +11373,7 @@ def test_softcode_tools(new_server, checks):
     joe.run("think")
     says(joe, "@scan/room +hi there", "Nothing that you can examine answers to that.", name="nothing is told about the objects of others")
     wizard.run("@set Box/HI=visual")
-    says(joe, "@scan/room +hi there", here, f"  Box: HI", name="a visual attribute")
+    says(joe, "@scan/room +hi there", here, "  Box: HI", name="a visual attribute")
     wizard.run("@lock/use Box=me")
     says(joe, "@scan/room +hi there", here, f"  Box: HI {locked}", name="a use lock")
     checks.check("the lock counts", "ran" not in joe.run("+hi there"))
@@ -11582,7 +11580,7 @@ def test_more_switches(new_server, checks):
         wizard.run(f"@create {name}")
 
     wizard.run(f"@teleport/list/quiet Lamp nosuch Rope={attic}")
-    checks.check("@teleport/list", f"<{attic} {attic}>" in wizard.run("think <[loc(Lamp)] [loc(Rope)]>") or f"<2>" in wizard.run(f"think <[words(lcon({attic}))]>"))
+    checks.check("@teleport/list", f"<{attic} {attic}>" in wizard.run("think <[loc(Lamp)] [loc(Rope)]>") or "<2>" in wizard.run(f"think <[words(lcon({attic}))]>"))
     checks.check("@teleport/list: no place", "Teleport them to where?" in wizard.run("@teleport/list Coin Nail"))
     wizard.run(f"think [tel(Coin Nail,{attic},ql)]")
     checks.check("tel() with a list", "<4>" in wizard.run(f"think <[words(lcon({attic}))]>"))
@@ -11883,7 +11881,7 @@ def test_scenes(new_server, checks):
     found = joe.run("follow")
     checks.check("follow alone", "You are following: Wizard" in found and "You are followed by: Ann" in found, repr(found))
     wizard.run("down")
-    gives(wizard, f"[loc(me)] [loc(*Joe)] [loc(*Ann)]", f"{cellar} {cellar} {cellar}")
+    gives(wizard, "[loc(me)] [loc(*Joe)] [loc(*Ann)]", f"{cellar} {cellar} {cellar}")
     shows("the follower knows it", joe, "You follow Wizard.")
     wizard.run("@lock out=*Wizard|*Ann")
     wizard.run("out")
@@ -11993,8 +11991,8 @@ def test_hook_override(new_server, checks):
 
     # Every $-command of an object, or of its parents
     wizard.run("@create Model")
-    wizard.run(f"&POSE Model=$pose *:@pemit %#=Model: %0")
-    wizard.run(f"&NOSPACE Model=$pose/nospace *:@pemit %#=Close: %0")
+    wizard.run("&POSE Model=$pose *:@pemit %#=Model: %0")
+    wizard.run("&NOSPACE Model=$pose/nospace *:@pemit %#=Close: %0")
     wizard.run(f"@parent {box}=Model")
     wizard.run(f"@hook/override pose={box}")
     checks.check("@hook shows the object", f"Override: {box}\r" in wizard.run("@hook pose"), wizard.run("@hook pose"))
@@ -12059,7 +12057,7 @@ def test_hook_override(new_server, checks):
     wizard.run(f"@destroy/instant {trap}")
     time.sleep(1.1)
     wizard.run("@dbck")
-    joe.run(f"@create Other")
+    joe.run("@create Other")
     for _ in range(20):
         if f"<<{trap}>>" in joe.run("think <<[num(Other)]>>"):
             break
@@ -12178,7 +12176,9 @@ def test_paths(new_server, checks):
 
     a, b, c, d, e, f, island, parent = [number(f"search(rooms=Room{name})") for name in ("A", "B", "C", "D", "E", "F", "Island", "Parent")]
     ab, bc, cd = link(a, "toB", b), link(b, "toC", c), link(c, "toD", d)
-    ae, ef, fd = link(a, "toE", e), link(e, "toF", f), link(f, "toD", d)
+    link(a, "toE", e)
+    link(e, "toF", f)
+    link(f, "toD", d)
     link(d, "toA", a)
 
     # The rooms take part only if they are NAVIGABLE
@@ -13211,7 +13211,7 @@ def test_login_pages(new_server, checks):
     """connect.txt for everybody, then the text of the protocol, if there is one. The same with register.txt."""
     server = new_server("main", start=False)
     docs = os.path.join(server.dir, "docs")
-    base = read_file(server.config) + f"\nmodule agent\ncommand_quota_max 100000\nretry_limit 100\n"
+    base = read_file(server.config) + "\nmodule agent\ncommand_quota_max 100000\nretry_limit 100\n"
     has = lambda name: os.path.exists(os.path.join(server.dir, name))
     ssh = has("netmush-ssh") and shutil.which("ssh")
     tls = has("netmush-tls") and shutil.which("openssl")
@@ -14319,7 +14319,7 @@ def test_color_functions(new_server, checks):
 
     # A text, with the color of each part, that ends with this part
     for call, expected in ((f"grab({two},bar)", "^rbar^."), (f"graball({two} zed {green},f*)", "^rfoo^. ^gfoo^."), (f"regrab({two},^b)", "^rbar^."), (f"regraball({two} {green},^foo$,,|)", "^rfoo^.|^gfoo^."),
-                           (f"remove([ansi(r,a b c)],b)", "^ra^. ^rc^."), (f"remove(foo bar,{red})", "bar"), ("ledit([ansi(r,a b c)],b c,[ansi(g,x y)])", "^ra^. ^gx^. ^gy^."), ("splice([ansi(r,a b)],[ansi(g,x y)],b)", "^ra^. ^gy^."),
+                           ("remove([ansi(r,a b c)],b)", "^ra^. ^rc^."), (f"remove(foo bar,{red})", "bar"), ("ledit([ansi(r,a b c)],b c,[ansi(g,x y)])", "^ra^. ^gx^. ^gy^."), ("splice([ansi(r,a b)],[ansi(g,x y)],b)", "^ra^. ^gy^."),
                            ("setunion([ansi(r,b a)] c,[ansi(g,a)] d)", "^ra^. ^rb^. c d"), ("setinter([ansi(r,b a)],[ansi(g,a)] d)", "^ra^."), ("setdiff([ansi(r,b a)],b)", "^ra^."), ("setsymdiff([ansi(r,b a)],[ansi(g,a c)])", "^rb^. ^gc^."),
                            ("lunion([ansi(r,2 1)],2 3,n)", "^r1^. ^r2^. 3"), ("ldiff([ansi(r,2 10)],10,n)", "^r2^."), ("linter([ansi(r,2 10)],10,n)", "^r10^."),
                            ("unique([ansi(r,a)] [ansi(g,a)] b)", "^ra^. b"), ("sort([ansi(r,b a)] c)", "^ra^. ^rb^. c"), ("sort([ansi(g,b)] [ansi(r,b)] a b)", "a ^gb^. ^rb^. b"),
@@ -14343,7 +14343,7 @@ def test_color_functions(new_server, checks):
     # The calculations do not see the colors either
     ten, list_of = "[ansi(r,10)]", "[ansi(r,1 2)] [ansi(g,3)]"
     for call, expected in ((f"add({ten},1)", 11), (f"sub({ten},[ansi(g,3)])", 7), (f"mul({ten},{ten})", 100), (f"div({ten},3)", 3), (f"fdiv({ten},4)", 2.5), (f"mod({ten},4)", 2), (f"ladd({list_of})", 6), (f"lmax({list_of})", 3), (f"lmin({list_of})", 1),
-                           (f"max({ten},9)", 10), (f"min({ten},11)", 10), (f"abs([ansi(r,-4)])", 4), ("round([ansi(r,1.26)],[ansi(g,1)])", 1.3), ("trunc([ansi(r,1.9)])", 1), ("sqrt([ansi(r,9)])", 3), ("power([ansi(r,2)],3)", 8), ("bound([ansi(r,20)],1,10)", 10),
+                           (f"max({ten},9)", 10), (f"min({ten},11)", 10), ("abs([ansi(r,-4)])", 4), ("round([ansi(r,1.26)],[ansi(g,1)])", 1.3), ("trunc([ansi(r,1.9)])", 1), ("sqrt([ansi(r,9)])", 3), ("power([ansi(r,2)],3)", 8), ("bound([ansi(r,20)],1,10)", 10),
                            ("baseconv([ansi(r,ff)],16,10)", 255), ("shl([ansi(r,1)],3)", 8), ("bor([ansi(r,1)],[ansi(g,2)])", 3), ("lnum([ansi(r,3)])", "0 1 2"), ("lnum([ansi(r,2)],[ansi(r,4)],-)", "2-3-4"), ("vadd([ansi(r,1 2)],[ansi(g,3 4)])", "4 6"), ("vmag([ansi(r,3 4)])", 5),
                            ("dist2d([ansi(r,0)],0,3,4)", 5), ("inc([ansi(r,1)])", 2), ("dec([ansi(r,1)])", 0), ("sign([ansi(r,-3)])", -1), ("roman([ansi(r,4)])", "IV"), ("spellnum([ansi(r,4)])", "four"),
                            ("and([ansi(r,1)],[ansi(g,2)])", 1), ("or([ansi(r,0)],[ansi(g,0)])", 0), ("xor([ansi(r,1)],0)", 1), ("cand([ansi(r,1)],1)", 1), ("cor([ansi(r,1)],0)", 1), ("land([ansi(r,1 1)])", 1), ("lor([ansi(r,0 1)])", 1), ("ltrue([ansi(r,1 0)])", "1 0"), ("andbool([ansi(r,0)],1)", 0), ("candbool([ansi(r,0)],1)", 0),
@@ -17063,7 +17063,7 @@ def test_mail_functions(new_server, checks):
     wizard.run("@set *Bob=!slave")
     gives(wizard, "[objeval(*Bob,mailsend(Joe,a,b))]", "1")
     for start in range(0, 2100, 300):
-        wizard.run(f"think [iter(lnum(300),null(mailsend(Bob,Many,x)))]")
+        wizard.run("think [iter(lnum(300),null(mailsend(Bob,Many,x)))]")
     found = bob.run("think <[maillist()]>").rsplit("<done", 1)[0]
     numbers = re.search(r"<([0-9 ]*)>", found)
     checks.check("a long list", numbers and [int(n) for n in numbers[1].split()] == list(range(1, len(numbers[1].split()) + 1)), repr(found[-200:]))

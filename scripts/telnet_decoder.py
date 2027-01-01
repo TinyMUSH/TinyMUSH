@@ -13,7 +13,6 @@ Example: python3 scripts/telnet_decoder.py example.com 4201
 
 import socket
 import sys
-import time
 
 # Telnet protocol constants
 IAC = 255  # Interpret As Command
@@ -276,7 +275,7 @@ def main():
         
         # Request Linemode
         response = send_telnet_command(sock, DO, 34)  # DO Linemode
-        print(f"Sent: DO Linemode")
+        print("Sent: DO Linemode")
         print(f"Raw: {[hex(b) for b in response]}")
 
         negotiation_complete = False
@@ -301,46 +300,46 @@ def main():
                         # Auto-respond to some common negotiations
                         if msg['command'] == 'DO' and msg['option'] == 'Terminal Type':
                             response = send_telnet_command(sock, WILL, 24)
-                            print(f"      Response: WILL Terminal Type")
+                            print("      Response: WILL Terminal Type")
                             print(f"      Raw: {[hex(b) for b in response]}")
 
                         elif msg['command'] == 'DO' and msg['option'] == 'Suppress Go Ahead':
                             response = send_telnet_command(sock, WILL, 3)
-                            print(f"      Response: WILL Suppress Go Ahead")
+                            print("      Response: WILL Suppress Go Ahead")
                             print(f"      Raw: {[hex(b) for b in response]}")
 
                         elif msg['command'] == 'DO' and msg['option'] == 'Negotiate About Window Size':
                             response = send_telnet_command(sock, WILL, 31)
-                            print(f"      Response: WILL Negotiate About Window Size")
+                            print("      Response: WILL Negotiate About Window Size")
                             print(f"      Raw: {[hex(b) for b in response]}")
 
                         elif msg['command'] == 'DO' and msg['option'] == 'Linemode':
                             response = send_telnet_command(sock, WILL, 34)
-                            print(f"      Response: WILL Linemode")
+                            print("      Response: WILL Linemode")
                             print(f"      Raw: {[hex(b) for b in response]}")
 
                         elif msg['command'] == 'WILL' and msg['option'] == 'Suppress Go Ahead':
                             # Server is offering Suppress Go Ahead, accept it
                             response = send_telnet_command(sock, DO, 3)
-                            print(f"      Response: DO Suppress Go Ahead")
+                            print("      Response: DO Suppress Go Ahead")
                             print(f"      Raw: {[hex(b) for b in response]}")
 
                         elif msg['command'] == 'WILL' and msg['option'] == 'Terminal Type':
                             # Server is offering Terminal Type, accept it
                             response = send_telnet_command(sock, DO, 24)
-                            print(f"      Response: DO Terminal Type")
+                            print("      Response: DO Terminal Type")
                             print(f"      Raw: {[hex(b) for b in response]}")
 
                         elif msg['command'] == 'WILL' and msg['option'] == 'Negotiate About Window Size':
                             # Server is offering Window Size, accept it
                             response = send_telnet_command(sock, DO, 31)
-                            print(f"      Response: DO Negotiate About Window Size")
+                            print("      Response: DO Negotiate About Window Size")
                             print(f"      Raw: {[hex(b) for b in response]}")
 
                         elif msg['command'] == 'WILL' and msg['option'] == 'Linemode':
                             # Server is offering Linemode, accept it
                             response = send_telnet_command(sock, DO, 34)
-                            print(f"      Response: DO Linemode")
+                            print("      Response: DO Linemode")
                             print(f"      Raw: {[hex(b) for b in response]}")
 
                     elif msg['type'] == 'subnegotiation':
@@ -352,7 +351,7 @@ def main():
                             # Send terminal type
                             sub_data = bytes([0]) + b"xterm"  # IS command + terminal type
                             response = send_subnegotiation(sock, 24, sub_data)
-                            print(f"      Response: Terminal Type IS xterm")
+                            print("      Response: Terminal Type IS xterm")
                             print(f"      Raw: {[hex(b) for b in response]}")
 
                     elif msg['type'] == 'command':
