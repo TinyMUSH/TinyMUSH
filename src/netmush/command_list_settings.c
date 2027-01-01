@@ -113,7 +113,7 @@ static void list_costs(dbref player)
 	}
 	else
 	{
-		raw_notify(player, "%-49.49s %-9d", "Guaranted Kill Success", mushconf.killguarantee);
+		raw_notify(player, "%-49.49s %-9d", "Guaranteed Kill Success", mushconf.killguarantee);
 	}
 
 	/* Miscellaneous CPU/search and queue-related costs. */

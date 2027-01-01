@@ -111,7 +111,7 @@ void fun_hasattr(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  * @param fargs Function's arguments
  * @param nfargs Not used
  * @param cargs Command's arguments
- * @param ncargs Nomber of command's arguments
+ * @param ncargs Number of command's arguments
  */
 void fun_v(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
@@ -244,7 +244,7 @@ void perform_get(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  * @param fargs Function's arguments
  * @param nfargs Number of function's arguments
  * @param cargs Command's arguments
- * @param ncargs Nomber of command's arguments
+ * @param ncargs Number of command's arguments
  */
 void fun_eval(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
@@ -502,7 +502,7 @@ void fun_objcall(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  * @param fargs Function's arguments
  * @param nfargs Not used
  * @param cargs Command's arguments
- * @param ncargs Nomber of command's arguments
+ * @param ncargs Number of command's arguments
  */
 void fun_localize(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
@@ -582,7 +582,7 @@ void fun_letq(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
  * @param fargs Function's arguments
  * @param nfargs Not used
  * @param cargs Command's arguments
- * @param ncargs Nomber of command's arguments
+ * @param ncargs Number of command's arguments
  */
 void fun_private(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
@@ -609,7 +609,7 @@ void fun_private(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  * @param fargs Function's arguments
  * @param nfargs Not used
  * @param cargs Command's arguments
- * @param ncargs Nomber of command's arguments
+ * @param ncargs Number of command's arguments
  */
 void fun_default(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
@@ -675,7 +675,7 @@ void fun_default(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  * @param fargs Function's arguments
  * @param nfargs Not used
  * @param cargs Command's arguments
- * @param ncargs Nomber of command's arguments
+ * @param ncargs Number of command's arguments
  */
 void fun_edefault(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
@@ -742,7 +742,7 @@ void fun_edefault(char *buff, char **bufc, dbref player, dbref caller, dbref cau
  * @param fargs Function's arguments
  * @param nfargs Number of function's arguments
  * @param cargs Command's arguments
- * @param ncargs Nomber of command's arguments
+ * @param ncargs Number of command's arguments
  */
 void fun_udefault(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
@@ -874,7 +874,7 @@ void fun_udefault(char *buff, char **bufc, dbref player, dbref caller, dbref cau
  * @param fargs Function's arguments
  * @param nfargs Not used
  * @param cargs Command's arguments
- * @param ncargs Nomber of command's arguments
+ * @param ncargs Number of command's arguments
  */
 void fun_objeval(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {

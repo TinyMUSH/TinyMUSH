@@ -656,7 +656,7 @@ void *__xrealloc(void *ptr, size_t size, const char *file, int line, const char 
  * @brief Search the tracking list for a pointer and return it's information.
  *
  * __xfind searches the tree of allocated blocks for the address pointed by ptr,
- * if this address is within the start and end of the allocaed block, it will return
+ * if this address is within the start and end of the allocated block, it will return
  * the MEMTRACK information about that block.
  *
  * It return NULL if nothing found.
@@ -723,7 +723,7 @@ MEMTRACK *__xfind(void *ptr)
  * @brief Check if a buffer wasn't overrun.
  *
  * @param ptr      Pointer to check.
- * @return int     1, if everything is allright. 0, if buffer overrun, 2 if the buffer
+ * @return int     1, if everything is all right. 0, if buffer overrun, 2 if the buffer
  *                 isn't track.
  */
 int __xcheck(void *ptr)
@@ -742,7 +742,7 @@ int __xcheck(void *ptr)
  * If ptr is NULL, no operation is performed.
  *
  * The wrapper macro XFREE(void *ptr) is identical to calling this function directly. Just keep
- * things more redeable.
+ * things more readable.
  *
  * @param ptr Pointer to the allocation to be freed.
  * @return 1 if the buffer was tracked and it has been overrun, else 0.
@@ -1213,7 +1213,7 @@ char *__xstrccat(char *dest, const char src)
 /**
  * @brief Tracked strnccat.
  *
- * Append the character src to string dest and limit dest lengt to n, returning
+ * Append the character src to string dest and limit dest length to n, returning
  * a pointer to dest. For tracked allocation, make sure that the destination
  * buffer does not overrun.
  *

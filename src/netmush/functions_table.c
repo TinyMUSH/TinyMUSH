@@ -390,7 +390,7 @@ void list_funcaccess(dbref player)
     MODULE *mp = NULL;
     bool header = false;
 
-    notify(player, "Build-in                       Access");
+    notify(player, "Built-in                       Access");
     notify(player, "------------------------------ ------------------------------------------------");
 
     helper_list_funcaccess(player, flist);

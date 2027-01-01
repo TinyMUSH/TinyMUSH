@@ -12525,6 +12525,11 @@ def test_help_pages(new_server, checks):
     wrong = [link for link in also if link[0] == link[1]]
     checks.check("See also: not the page itself", not wrong, str(wrong[:5]))
 
+    # The arguments of a command or of a function, when they are on one line
+    lines = [line for part in texts.values() for line in re.findall(r"(?m)^ +(?:Function: +\w+\(.*\)|Command: .*) *$", part)]
+    wrong = [line.strip() for line in lines if any(line.count(start) != line.count(end) for start, end in ("()", "[]", "<>")) or ",[," in line]
+    checks.check("the signs of the arguments", len(lines) > 700 and not wrong, f"{len(lines)} {wrong[:5]}")
+
     server = new_server("helppages", start=False)
     write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
     server.start()
@@ -19366,7 +19371,7 @@ def test_listings(new_server, checks):
         "cache": ("Object cache removed",),
         "cache_attrs": ("Attribute cache removed",),
         "config_permissions": ("Permission", "attr_access"),
-        "func_permissions": ("Build-in", "ABS"),
+        "func_permissions": ("Built-in", "ABS"),
         "globals": ("Global parameters", "building", "enabled"),
         "hashstats": ("Hash Stats", "Commands   ", "Vattr names", "Module APIs"),
         "logging": ("Events Logged", "Information Type"),
@@ -19466,7 +19471,7 @@ def test_listings(new_server, checks):
     wizard.run("@admin quotas=no")
     for setting, line in (("sacrifice_factor=1", "Creation Cost"), ("sacrifice_adjust=5", "Creation Cost + 5"), ("sacrifice_factor=3", "(Creation Cost / 3) + 5"),
                           ("sacrifice_adjust=-5", "(Creation Cost / 3) - 5"), ("sacrifice_adjust=0", "Creation Cost / 3"), ("clone_copies_cost=yes", "Value Original Object"),
-                          ("kill_max_cost=50", "Guaranted Kill Success")):
+                          ("kill_max_cost=50", "Guaranteed Kill Success")):
         wizard.run(f"@admin {setting}")
         run(wizard, "@list costs", line)
 

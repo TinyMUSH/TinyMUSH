@@ -316,7 +316,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Make a complete backup of text, config, databases and the key of the server
   for SSH, and store it in the default's backup directory. Keep it secret.
   This command may freeze the game for a while if you have a large database.
-  This command is also run internally by netmush everytime it start.
+  This command is also run internally by netmush every time it starts.
 
   In the archive, the file netmush.backup describes the server and the game,
   and SHA256SUMS has the checksums of the files, for the command
@@ -2689,7 +2689,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   See also: guest_char_num, guest_basename, number_guests.
  
 & guest_starting_room
-  Config parameter: guest_starting_room <number. Default: -1
+  Config parameter: guest_starting_room <number>.  Default: -1
  
   Specifies the room that Guests start out in. If this parameter has
   not been set, then the Guest starting room defaults to the value of
@@ -3359,7 +3359,7 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   valid syntax to page the last person that you paged, when this parameter
   is enabled, 'page =<message>' is required.
  
-  This is useful for preventing embarassing mispages caused by
+  This is useful for preventing embarrassing mispages caused by
   typing, for example, an '-' by accident instead of '='.
   
 & parent_recursion_limit

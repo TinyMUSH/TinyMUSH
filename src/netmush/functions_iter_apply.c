@@ -30,7 +30,7 @@ extern int load_iter_attrib(dbref player, char *farg, dbref *thing, ATTR **ap, c
  * optional base case.  With no base case, the first list element is passed
  * as %0 and the second is %1.  The attrib is then evaluated with these args,
  * the result is then used as %0 and the next arg is %1 and so it goes as
- * there are elements left in the list.  The optinal base case gives the user
+ * there are elements left in the list.  The optional base case gives the user
  * a nice starting point.
  *
  * > &REP_NUM object=[%0][repeat(%1,%1)]

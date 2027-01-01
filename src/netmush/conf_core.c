@@ -78,7 +78,7 @@ void cf_init(void)
 	mushconf.scripts_home = XSTRDUP(DEFAULT_SCRIPTS_HOME, "mushconf.scripts_home");
 	mushconf.log_home = XSTRDUP(DEFAULT_LOG_HOME, "mushconf.log_home");
 	mushconf.pid_home = XSTRDUP(DEFAULT_PID_HOME, "mushconf.pid_home");
-	/* We can make theses NULL because we are going to define default values later if they are still NULL. */
+	/* We can make these NULL because we are going to define default values later if they are still NULL. */
 	mushconf.help_users = NULL;
 	mushconf.help_wizards = NULL;
 	mushconf.help_quick = NULL;

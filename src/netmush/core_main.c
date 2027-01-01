@@ -197,7 +197,7 @@ static void handlestartupflatfiles(int flag)
 
 			recover_flatfile(flat);
 
-				log_write(LOG_ALWAYS, "INI", "LOAD", "Recovery successfull");
+				log_write(LOG_ALWAYS, "INI", "LOAD", "Recovery successful");
 				
 				/* Rename the processed KILL/CRASH file with timestamp to avoid reuse */
 				if (copy_file(flat, flat_bak, 1) == 0)

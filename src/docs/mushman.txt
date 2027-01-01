@@ -403,7 +403,7 @@ techniques and details.
 (Continued in 'man intro14'.)
  
 & intro14
-The final "advanced programming" section of the manual convers the
+The final "advanced programming" section of the manual covers the
 "new" style of MUSH programming, which relies heavily on list
 manipulation functions and string concatenation to produce the desired
 result. This is commonly referred to as the "switchless style". While
@@ -1125,7 +1125,7 @@ something using "get <thing>'s <object>". The thing that you are
 taking the object from must be ENTER_OK, and the object must not be
 locked against you.  Also note that this applies to taking from
 non-room objects in general; if you are inside a thing, you will not
-be able to pick up obejcts inside of it unless it is ENTER_OK or you
+be able to pick up objects inside of it unless it is ENTER_OK or you
 control it.
  
 (Continued in 'man 1.2.22'.)
@@ -2747,7 +2747,7 @@ Related to "percent" substitution is the V() function. It produces
 identical output to the equivalent percent substitution. For example,
 '[v(0)]' is equivalent to '%0', and '[v(N)]' is the same is '%N'.
 Throughout this manual, however, '%0' and other percent substitutions
-will be used instead of 'v(0)', since the evaluation of percent subtitutions
+will be used instead of 'v(0)', since the evaluation of percent substitutions
 is faster than the evaluation of V-functions.
  
 26 registers, "numbered" va-vz, are available for programming, as part
@@ -4391,7 +4391,7 @@ section; suffice to say that it allows one to pass arguments into a
 function of one's own devising, and get a string back in return. It is
 most often  used to break up complex evaluations into something more
 readable, or to make a commonly used sequence of functions easily
-accessable. This function is described in detail later in this manual.
+accessible. This function is described in detail later in this manual.
  
 * * * * *
  
@@ -5957,7 +5957,7 @@ or SETDIFF() to remove the dragon name from the names list.
 * * * * *
  
 The above problem can be more easily solved by the judicious application
-of a built-in function callled LDELETE(), which deletes an element from
+of a built-in function called LDELETE(), which deletes an element from
 from a list, given the element position to delete.
  
 LDELETE() has two brethren functions, called INSERT() and REPLACE(),
@@ -6211,7 +6211,7 @@ would probably be best put in a U().
         {@pemit %#=Failure.}
  
 In this particular case, the switchless code is not an improvement
-over the original @switch. However, if we ever want to change what constitues
+over the original @switch. However, if we ever want to change what constitutes
 "okay", "bad", "other", or failure, all we have to change is the expression
 on the left hand side of the '='; we don't have to rewrite the entire
 command. If it's put in an attribute as a U() instead, this becomes
@@ -6274,7 +6274,7 @@ Other interesting tricks can be done with @trigger and SWITCH().  For
 example, in cases where we want to pass a number of complex function
 evaluations to a later evaluation, we might want to use a @trigger
 instead; if we eliminate the @switch in the process, this turns out to
-be the same number of queue cycles, and syntatically neater.
+be the same number of queue cycles, and syntactically neater.
  
 Take the following example, based on the notes above. This time,
 however, instead of sending the message to %#, we want to send the
@@ -6494,7 +6494,7 @@ Because this construction is very frequently used, MUSH provides a
 more efficient short form, via the FILTER() function. The first
 argument to FILTER() is an attribute or object/attribute pair (just
 like U()'s first argument), and the second argument is a list. FILTER()
-returns all elements of the list for which the first argument evalutes
+returns all elements of the list for which the first argument evaluates
 to 1. Thus, the equivalent to the expression above would be simply
 "[filter(FILTER_FN,v(list))]".
  
@@ -6527,7 +6527,7 @@ following:  s(\[MAX([iter(v(LIST),{##,})] 25)\])
 & 14.4.4
 The parser reacts in the following manner:  it sees the S()
 function, and goes to evaluate the argument inside. The argument inside
-evalutes to [MAX(1, 10, 83, 4, 25)] -- the ITER() generates the string
+evaluates to [MAX(1, 10, 83, 4, 25)] -- the ITER() generates the string
 "1, 10, 83, 4, " and concatenated with the 25, generates the above string.
 Because of the '\' escapes, MAX is considered a string and not a function;
 the '[]'s around the ITER() force that evaluation to complete. Now, the
@@ -6804,7 +6804,7 @@ in Pascal, or like ordinary function parameters in C.
  
 & 15.1.4
 You should, however, avoid the unnecessary use of ULOCAL(). While
-syntatically cleaner than U(), the copying of variables which is
+syntactically cleaner than U(), the copying of variables which is
 necessary to preserve the old values also increases the computational
 cost of the function. Do, however, note that any use of SETQ() within
 a global-defined @function should ALWAYS be done within ULOCAL() unless
@@ -7276,7 +7276,7 @@ at lwl@godlike.com
         player do something against his will. Also, don't change the
       attributes on a player; for example, it is generally considered
     unethical to change a player's description to something humiliating.
-    Wizards might occassional get into practical joke wars, but mortals
+    Wizards might occasional get into practical joke wars, but mortals
      shouldn't become involved. If you need to change an attribute on a
    player, make sure you copy the old attribute to a backup attribute on
          the player, so that they can recover it later, if need be.
