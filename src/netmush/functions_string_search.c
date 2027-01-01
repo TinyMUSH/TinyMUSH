@@ -30,153 +30,15 @@
  */
 
 /**
- * @brief Return substring after a specified string.
+ * @brief Write what is after or before a string in a text
  *
- * @param buff Output buffer
- * @param bufc Output buffer tracker
- * @param player Not used
- * @param caller Not used
- * @param cause Not used
- * @param fargs Function's arguments
- * @param nfargs Number of function's arguments
- * @param cargs Not used
- * @param ncargs Not used
+ * @param buff   Output buffer
+ * @param bufc   Output buffer tracker
+ * @param fargs  Text, and string to find (a space without it)
+ * @param nfargs Number of arguments
+ * @param after  After it, or before it? Without the string in the text, after is nothing and before is all
  */
-void fun_after(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
-{
-	char *haystack = NULL;
-	char *needle = NULL;
-	ColorState *hay_states = NULL;
-	ColorState *needle_states = NULL;
-	char *hay_text = NULL;
-	char *needle_text = NULL;
-	ColorState normal = color_normal;
-	ColorType color_type = ColorTypeTrueColor;
-	ColorState zero_state = {0};
-	int match_pos = -1;
-	bool needle_has_color = false;
-
-	if (nfargs == 0)
-	{
-		return;
-	}
-
-	if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 2, buff, bufc))
-	{
-		return;
-	}
-
-	haystack = fargs[0];
-	needle = fargs[1];
-
-	if (!haystack)
-	{
-		haystack = "";
-	}
-
-	if (needle == NULL)
-	{
-		needle = " ";
-	}
-
-	if (!needle || !*needle)
-	{
-		needle = (char *)" ";
-	}
-
-	if ((needle[0] == ' ') && (needle[1] == '\0'))
-	{
-		haystack = Eat_Spaces(haystack);
-	}
-
-	int hay_len = ansi_map_states_colorstate(haystack, &hay_states, &hay_text);
-	int needle_len = ansi_map_states_colorstate(needle, &needle_states, &needle_text);
-
-	if (needle_len == 0 || hay_len < needle_len)
-	{
-		goto cleanup_after;
-	}
-
-	for (int i = 0; i < needle_len; ++i)
-	{
-		if (!colorstate_equal(&needle_states[i], &zero_state))
-		{
-			needle_has_color = true;
-			break;
-		}
-	}
-
-	for (int i = 0; i <= hay_len - needle_len; i += (int)utf8_size(hay_text + i))
-	{
-		if (!utf8_match(hay_text + i, needle_text, (size_t)needle_len))
-		{
-			continue;
-		}
-
-		if (needle_has_color)
-		{
-			bool states_match = true;
-
-			for (int j = 0; j < needle_len; ++j)
-			{
-				if (!colorstate_equal(&hay_states[i + j], &needle_states[j]))
-				{
-					states_match = false;
-					break;
-				}
-			}
-
-			if (!states_match)
-			{
-				continue;
-			}
-		}
-
-		match_pos = i + needle_len;
-		break;
-	}
-
-	if (match_pos != -1)
-	{
-		emit_colored_range(hay_text, hay_states, match_pos, hay_len, normal, hay_states[hay_len], color_type, buff, bufc);
-	}
-
-cleanup_after:
-	if (hay_states)
-	{
-		XFREE(hay_states);
-	}
-
-	if (hay_text)
-	{
-		XFREE(hay_text);
-	}
-
-	if (needle_states)
-	{
-		XFREE(needle_states);
-	}
-
-	if (needle_text)
-	{
-		XFREE(needle_text);
-	}
-}
-
-/**
- * @brief Return substring before a specified string.
- *
- * @param buff Output buffer
- * @param bufc Output buffer tracker
- * @param player Not used
- * @param caller Not used
- * @param cause Not used
- * @param fargs Function's arguments
- * @param nfargs Number of function's arguments
- * @param cargs Not used
- * @param ncargs Not used
- */
-void fun_before(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+static void text_beside(char *buff, char **bufc, char *fargs[], int nfargs, bool after)
 {
 	char *haystack = NULL;
 	char *needle = NULL;
@@ -228,7 +90,7 @@ void fun_before(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 
 	if (needle_len == 0)
 	{
-		goto cleanup_before;
+		goto cleanup;
 	}
 
 	for (int i = 0; i < needle_len; ++i)
@@ -266,11 +128,18 @@ void fun_before(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 			}
 		}
 
-		match_pos = i;
+		match_pos = after ? i + needle_len : i;
 		break;
 	}
 
-	if (match_pos != -1)
+	if (after)
+	{
+		if (match_pos != -1)
+		{
+			emit_colored_range(hay_text, hay_states, match_pos, hay_len, normal, hay_states[hay_len], color_type, buff, bufc);
+		}
+	}
+	else if (match_pos != -1)
 	{
 		emit_colored_range(hay_text, hay_states, 0, match_pos, normal, normal, color_type, buff, bufc);
 	}
@@ -279,7 +148,7 @@ void fun_before(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		emit_colored_range(hay_text, hay_states, 0, hay_len, normal, hay_states ? hay_states[hay_len] : normal, color_type, buff, bufc);
 	}
 
-cleanup_before:
+cleanup:
 	if (hay_states)
 	{
 		XFREE(hay_states);
@@ -300,6 +169,43 @@ cleanup_before:
 		XFREE(needle_text);
 	}
 }
+
+/**
+ * @brief Return substring after a specified string.
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player Not used
+ * @param caller Not used
+ * @param cause Not used
+ * @param fargs Function's arguments
+ * @param nfargs Number of function's arguments
+ * @param cargs Not used
+ * @param ncargs Not used
+ */
+void fun_after(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	text_beside(buff, bufc, fargs, nfargs, true);
+}
+
+/**
+ * @brief Return substring before a specified string.
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player Not used
+ * @param caller Not used
+ * @param cause Not used
+ * @param fargs Function's arguments
+ * @param nfargs Number of function's arguments
+ * @param cargs Not used
+ * @param ncargs Not used
+ */
+void fun_before(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	text_beside(buff, bufc, fargs, nfargs, false);
+}
+
 /** @brief Find a word in a string */
 void fun_pos(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
