@@ -3924,7 +3924,8 @@ Otherwise, a destination check is done. 'home' is always valid. Otherwise,
 you must control the destination, or you must be able to teleport
 anywhere, or the the destination must be JUMP_OK and the object being
 teleported must pass the destination's TeleportLock. If none of these
-criteria apply, then the @tfail verb set will be run.
+criteria apply, then the @tfail verb set will be run. Nothing can go inside
+of itself, or of something that it contains.
  
 If the config parameter fascist_teleport is enabled, you must also control
 the absolute location of the destination, or that absolute location

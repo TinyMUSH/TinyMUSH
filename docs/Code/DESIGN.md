@@ -22,6 +22,8 @@ Why the server is made as it is, by subject: what each part does, what was chose
 ## The Code of the Server
 
 - **Differences with 3.2 that we keep**: `think` evaluates its text only once in the queue (security fix); `set()` copies an attribute that the player can read, as `@set` does; `@create`, `give`, `@notify`, `@kick`, `@quota` and `@channel/charge` refuse a number that is not written correctly; `examine` shows the description only once; `@mail/replyall` also answers when the sender is the only recipient; `@list` shows tables.
+- **Nothing goes inside of itself**, nor of something that it contains. TinyMUSH 3 allowed it, with `@teleport`, `enter` or `home`, and a message that went up from place to place in such a loop never ended. `is_within()` refuses the move, `way_home()` finds another home for who carries their own, and `@dbck` opens the loops of an old database.
+- **An empty message goes nowhere**, as in TinyMUSH 3: the prefix of a puppet or the header of NOSPOOF would make a line of it. Only `think` shows an empty line, because programs wait for an answer. Use `raw_notify_newline()` for an empty line.
 - **Writes of LMDB**: they share a transaction, committed after `db_commit_interval` seconds, at each dump and before each close, always between two commands. `MDB_NOSYNC` was rejected: a power failure could damage the whole database.
 - **Files of the modules**: `db_module_save_changes()` only writes what changed, at an interval of at least 100 times the duration of the operation.
 - **To measure the damage of a crash**, do not count the messages of `@dbck` after `@destroy/instant`: it also gives some when nothing was killed.
@@ -43,6 +45,8 @@ Why the server is made as it is, by subject: what each part does, what was chose
 - A loop between two numbers typed by a player must stop at the limits of what it counts.
 - When a command does not find what the player asks for, it must stop there: `@crondel` went on with the whole object.
 - A limit of depth does not limit the work: a search that branches at each level needs a count of its steps too.
+- A regular expression of a player needs a limit: PCRE2 has its own, which is not low enough for a search repeated on each character of a text.
+- `clock()` is a system call of 140 to 600 ns. Something done for each function reads a monotonic clock, and `clock()` only when that one says that time has passed.
 - A list of terms is not a depth. Read it with a loop, or a limit of depth refuses long lists.
 - What a cache keeps for an object must be forgotten when the object is destroyed, because its number is used again.
 - An array with one place per object is too small as soon as softcode runs: it can create objects. Keep its size, not `db_top`.
@@ -62,6 +66,7 @@ Why the server is made as it is, by subject: what each part does, what was chose
 ### Commands inside commands
 
 - **A command can run in the middle of another one.** `force()` does not wait, and nearly every function that tells something to a player evaluates a lock. What lives longer than a command (a connection, a channel, a message, an added command) is freed with `XFREE_LATER()`: the main loop does it when no command is running.
+- **A message is softcode too**: who hears it can move, destroy or create objects. Send it to a copy of the list (`copy_list()`), and check that each object is still there.
 - **After softcode, look again** at what it can change: the number of a free place, the end of a list, the name of a channel.
 - **Each command has its own limits, and gives back those of the command that called it.** `stack_is_full()` is the last guard, because the limits count functions, commands and locks apart.
 - **The allocator** finds a block from its start with a table. The tree sorted by address is only for a pointer to the middle of a block, and receives the new blocks when it is needed.
