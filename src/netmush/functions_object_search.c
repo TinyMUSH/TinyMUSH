@@ -580,6 +580,8 @@ static size_t mem_usage(dbref thing)
 	ATTR *attr = NULL;
 	size_t k = sizeof(OBJ) + strlen(Name(thing)) + 1;
 
+	atr_push();
+
 	for (int ca = atr_head(thing, &as); ca; ca = atr_next(&as))
 	{
 		str = atr_get_raw(thing, ca);
@@ -608,6 +610,7 @@ static size_t mem_usage(dbref thing)
 		}
 	}
 
+	atr_pop();
 	return k;
 }
 

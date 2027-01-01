@@ -753,6 +753,8 @@ static int db_write_object_out(FILE *f, dbref i, int db_format, int flags, int *
 	 */
 	changed = 0;
 
+	atr_push();
+
 	for (ca = atr_head(i, &as); ca; ca = atr_next(&as))
 	{
 		save = 0;
@@ -833,6 +835,7 @@ static int db_write_object_out(FILE *f, dbref i, int db_format, int flags, int *
 		}
 	}
 
+	atr_pop();
 	fprintf(f, "<\n");
 	return (changed);
 }

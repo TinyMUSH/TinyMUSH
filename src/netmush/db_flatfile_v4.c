@@ -594,6 +594,8 @@ static void put_object(WRITER *w, dbref i)
 	put_date(w, "modified", ModTime(i));
 	put_date(w, "created", CreateTime(i));
 
+	atr_push();
+
 	for (int number = atr_head(i, &list); number; number = atr_next(&list))
 	{
 		/* The name and the money are fields. The server ignores an attribute that it does not know */
@@ -614,6 +616,7 @@ static void put_object(WRITER *w, dbref i)
 		}
 	}
 
+	atr_pop();
 	put_text(w, "end");
 	end_line(w);
 }

@@ -139,6 +139,7 @@ void do_decomp(dbref player, dbref cause, int key, char *name, char *qual)
 	 * Report attributes
 	 */
 	buff = XMALLOC(MBUF_SIZE, "buff");
+	atr_push();
 
 	for (ca = (wild_decomp ? olist_first() : atr_head(thing, &as)); (wild_decomp) ? (ca != NOTHING) : (ca != (int)0); ca = (wild_decomp ? olist_next() : atr_next(&as)))
 	{
@@ -224,6 +225,7 @@ void do_decomp(dbref player, dbref cause, int key, char *name, char *qual)
 		XFREE(got);
 	}
 
+	atr_pop();
 	XFREE(buff);
 
 	if (!wild_decomp)

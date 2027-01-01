@@ -430,6 +430,8 @@ static void look_atrs1(dbref player, dbref thing, dbref othing, int check_exclud
 		return;
 	}
 
+	atr_push();
+
 	for (ca = atr_head(thing, &as); ca; ca = atr_next(&as))
 	{
 		if ((ca == A_DESC) || (ca == A_LOCK))
@@ -479,6 +481,7 @@ static void look_atrs1(dbref player, dbref thing, dbref othing, int check_exclud
 			XFREE(buf);
 	}
 
+	atr_pop();
 	XFREE(cattr);
 }
 

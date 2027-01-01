@@ -452,6 +452,7 @@ static void _add_attributes(TEXT *reply, dbref player, dbref thing)
 
     api_add_name(reply, "attributes");
     text_puts(reply, "[");
+    atr_push();
 
     for (int number = atr_head(thing, &list); number; number = atr_next(&list))
     {
@@ -469,6 +470,7 @@ static void _add_attributes(TEXT *reply, dbref player, dbref thing)
         first = false;
     }
 
+    atr_pop();
     text_puts(reply, "]");
 }
 
