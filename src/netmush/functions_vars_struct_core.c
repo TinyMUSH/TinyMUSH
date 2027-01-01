@@ -352,6 +352,43 @@ void fun_structure(char *buff, char **bufc, dbref player, dbref caller, dbref ca
     XFREE(tbuf);
 }
 
+/** @brief Create an instance, without its values. It must not exist */
+static void add_instance(const char *name, STRUCTDEF *structure)
+{
+    INSTANCE *instance = (INSTANCE *)XMALLOC(sizeof(INSTANCE), "inst_ptr");
+
+    instance->datatype = structure;
+    hashadd((char *)name, (int *)instance, &mushstate.instance_htab, 0);
+    mushstate.max_instance = mushstate.instance_htab.entries > mushstate.max_instance ? mushstate.instance_htab.entries : mushstate.max_instance;
+}
+
+/**
+ * @brief Keep a value of an instance
+ *
+ * @param instance  Name of the instance
+ * @param component Name of the component
+ * @param value     Value. This function frees it if it is not used
+ */
+static void add_component(const char *instance, const char *component, STRUCTDATA *value)
+{
+    char *name = XMALLOC(SBUF_SIZE, "name"), *end = name;
+
+    XSAFESBSTR(instance, name, &end);
+    XSAFESBCHR('.', name, &end);
+    XSAFESBSTR(component, name, &end);
+    *end = '\0';
+
+    if (hashadd(name, (int *)value, &mushstate.instdata_htab, 0) != CF_Success)
+    {
+        /* The structure has two components with this name: the first one is used */
+        XFREE(value->text);
+        XFREE(value);
+    }
+
+    mushstate.max_instdata = mushstate.instdata_htab.entries > mushstate.max_instdata ? mushstate.instdata_htab.entries : mushstate.max_instdata;
+    XFREE(name);
+}
+
 /** @brief construct(\<instance>,\<structure>[,\<components>,\<values>]): create an instance */
 void fun_construct(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
@@ -364,7 +401,6 @@ void fun_construct(char *buff, char **bufc, dbref player, dbref caller, dbref ca
     int n_comps, n_vals;
     int i;
     COMPONENT *c_ptr;
-    INSTANCE *inst_ptr;
     STRUCTDATA *d_ptr;
     int retval;
     /*
@@ -573,10 +609,7 @@ void fun_construct(char *buff, char **bufc, dbref player, dbref caller, dbref ca
      * Go go gadget constructor. Allocate the instance. We should have
      * already made sure that the instance doesn't exist.
      */
-    inst_ptr = (INSTANCE *)XMALLOC(sizeof(INSTANCE), "inst_ptr");
-    inst_ptr->datatype = this_struct;
-    hashadd(ibuf, (int *)inst_ptr, &mushstate.instance_htab, 0);
-    mushstate.max_instance = mushstate.instance_htab.entries > mushstate.max_instance ? mushstate.instance_htab.entries : mushstate.max_instance;
+    add_instance(ibuf, this_struct);
 
     /*
      * Populate with default values.
@@ -595,20 +628,7 @@ void fun_construct(char *buff, char **bufc, dbref player, dbref caller, dbref ca
             d_ptr->text = NULL;
         }
 
-        tp = tbuf;
-        XSAFESBSTR(ibuf, tbuf, &tp);
-        XSAFESBCHR('.', tbuf, &tp);
-        XSAFESBSTR(this_struct->c_names[i], tbuf, &tp);
-        *tp = '\0';
-
-        if (hashadd(tbuf, (int *)d_ptr, &mushstate.instdata_htab, 0) != CF_Success)
-        {
-            /* The structure has two components with this name: the first one is used */
-            XFREE(d_ptr->text);
-            XFREE(d_ptr);
-        }
-
-        mushstate.max_instdata = mushstate.instdata_htab.entries > mushstate.max_instdata ? mushstate.instdata_htab.entries : mushstate.max_instdata;
+        add_component(ibuf, this_struct->c_names[i], d_ptr);
     }
 
     /*
@@ -681,7 +701,6 @@ static void load_structure(dbref player, char *buff, char **bufc, char *inst_nam
     char *val_list;
     char **val_array;
     int n_vals;
-    INSTANCE *inst_ptr;
     STRUCTDATA *d_ptr;
     int i;
     Delim isep;
@@ -817,10 +836,7 @@ static void load_structure(dbref player, char *buff, char **bufc, char *inst_nam
      * Allocate the instance. We should have already made sure that the
      * instance doesn't exist.
      */
-    inst_ptr = (INSTANCE *)XMALLOC(sizeof(INSTANCE), "inst_ptr");
-    inst_ptr->datatype = this_struct;
-    hashadd(ibuf, (int *)inst_ptr, &mushstate.instance_htab, 0);
-    mushstate.max_instance = mushstate.instance_htab.entries > mushstate.max_instance ? mushstate.instance_htab.entries : mushstate.max_instance;
+    add_instance(ibuf, this_struct);
 
     /*
      * Stuff data into memory.
@@ -837,20 +853,7 @@ static void load_structure(dbref player, char *buff, char **bufc, char *inst_nam
             d_ptr->text = NULL;
         }
 
-        tp = tbuf;
-        XSAFESBSTR(ibuf, tbuf, &tp);
-        XSAFESBCHR('.', tbuf, &tp);
-        XSAFESBSTR(this_struct->c_names[i], tbuf, &tp);
-        *tp = '\0';
-
-        if (hashadd(tbuf, (int *)d_ptr, &mushstate.instdata_htab, 0) != CF_Success)
-        {
-            /* The structure has two components with this name: the first one is used */
-            XFREE(d_ptr->text);
-            XFREE(d_ptr);
-        }
-
-        mushstate.max_instdata = mushstate.instdata_htab.entries > mushstate.max_instdata ? mushstate.instdata_htab.entries : mushstate.max_instdata;
+        add_component(ibuf, this_struct->c_names[i], d_ptr);
     }
 
     XFREE(val_list);
