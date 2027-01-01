@@ -45,6 +45,12 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1704
+
+- The softcode that reads many objects is faster with LMDB, the default database: the server reads one attribute without a copy of all the others. Reading 400 objects of 60 attributes takes 5 milliseconds and not 26, and `lattr()` half of the time.
+- With the database in memory, an object that is read again and again is as fast after a restart as with LMDB.
+- A server that waits for its port gives up after 10 seconds, as its log says. On some systems it took more than 40.
+
 ### v4.0.0.1699
 
 - **The whole database can be in memory**, without LMDB or GDBM, as in the first versions of TinyMUSH: build the server with `-DUSE_LMDB=OFF -DUSE_MEMORY=ON`. The disk receives the changes every few seconds, so a crash does not lose more than with LMDB. It is faster when the softcode reads many objects. LMDB stays the default: see [the three engines, and how to change](INSTALL.md#change-the-database).

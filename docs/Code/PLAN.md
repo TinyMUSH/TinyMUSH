@@ -1,6 +1,6 @@
 # Plan of the Work
 
-Updated on January 1, 2027, after v4.0.0.1699.
+Updated on January 1, 2027, after v4.0.0.1704.
 
 What remains to do, and how we work. [DESIGN.md](DESIGN.md) tells how each part was made and why, and [CHANGELOG.md](../../CHANGELOG.md) what each version changed.
 

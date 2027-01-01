@@ -258,7 +258,7 @@ Three engines can keep the database. You choose one when you build the server:
 | Engine | Options | Files in `db/` | |
 |---|---|---|---|
 | LMDB | none | `netmush.db.lmdb/` | The default. The system keeps in memory what the game uses |
-| Memory | `-DUSE_LMDB=OFF -DUSE_MEMORY=ON` | `netmush.db.mem` | The whole database is in memory, as in the first versions of TinyMUSH. It needs no library, and it is faster when the softcode reads many objects |
+| Memory | `-DUSE_LMDB=OFF -DUSE_MEMORY=ON` | `netmush.db.mem` | The whole database is in memory, as in the first versions of TinyMUSH. It needs no library |
 | GDBM | `-DUSE_LMDB=OFF -DUSE_GDBM=ON` | `netmush.db` | At the end of its life: only for an old game, until you change |
 
 With the database in memory, the disk receives the changes every `db_commit_interval` seconds (5 by default), as with LMDB: a crash or a power failure does not lose more. The server needs enough memory for all the texts of the game: `@list memory` shows the size of `Database in memory`. Once in a while, when its file has too many old records, the server writes a new one, and the game waits for it: this is only visible with a very large database. `dbconvert` cannot read the database while the game runs: use `@dump/flatfile`.
