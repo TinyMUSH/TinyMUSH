@@ -45,6 +45,8 @@ Continued in 'help @malias2'.
   @malias/list                         When invoked by a wizard, it will
                                        list all mailing aliases currently
                                        defined by their number.
+  @malias/status                       For a wizard: how many aliases there
+                                       are.
  
 & @mail
 

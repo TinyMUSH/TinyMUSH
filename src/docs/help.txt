@@ -3788,17 +3788,17 @@ Example:
   See also: @password.
  
 & @stats
-  Command: @stats[/all] [<player>]
+  Command: @stats[/all|/me] [<player>]
  
   Without any switches or additional arguments, this command displays
   the number of objects in the database, and the dbref of the next item
   that will be created. This version of the command is free.
  
   @stats/all gives a  breakdown by object types. If <player> is specified,
-  the breakdown for the named player is given. You may not list individual
-  counts for other players unless you control them or have the stat_any 
-  power. These versions of the command are computationally expensive, and
-  cost the same as a @search.
+  the breakdown for the named player is given, and @stats/me gives your own.
+  You may not list individual counts for other players unless you control
+  them or have the stat_any power. These versions of the command are
+  computationally expensive, and cost the same as a @search.
  
   See also: stats().
 
