@@ -84,9 +84,10 @@ bool too_much_cpu(void)
 		return false;
 	}
 
-	const clock_t used = clock();
+	/* A clock_t has no sign on macOS */
+	const clock_t used = clock(), none = (clock_t)-1;
 
-	return used != -1 && mushstate.cputime_base != -1 && (used - mushstate.cputime_base) / CLOCKS_PER_SEC >= limit;
+	return used != none && mushstate.cputime_base != none && (long)((used - mushstate.cputime_base) / CLOCKS_PER_SEC) >= limit;
 }
 
 /**

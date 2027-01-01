@@ -2033,7 +2033,7 @@ void mod_mail_dump_database(FILE *fp)
 {
     struct mail *mp, *mptr;
     dbref thing;
-    int count = 0, i;
+    int i;
     /* Write out version number */
     fprintf(fp, "+V6\n");
     putref(fp, mod_mail_config.mail_db_top);
@@ -2055,7 +2055,6 @@ void mod_mail_dump_database(FILE *fp)
                     putstring(fp, mp->time);
                     putstring(fp, mp->subject);
                     putref(fp, mp->read);
-                    count++;
                 }
         }
     }
