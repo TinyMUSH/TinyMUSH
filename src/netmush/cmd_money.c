@@ -311,6 +311,12 @@ static void give_thing(dbref giver, dbref recipient, int key, char *what)
 		return;
 	}
 
+	if (is_within(recipient, thing))
+	{
+		notify(giver, "You can't put something inside of itself.");
+		return;
+	}
+
 	int thing_type = Typeof(thing);
 	if (((thing_type != TYPE_THING) && (thing_type != TYPE_PLAYER)) || !(Enter_ok(recipient) || controls(giver, recipient)))
 	{

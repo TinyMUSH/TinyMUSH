@@ -58,6 +58,63 @@ bool can_set_home(dbref player, dbref thing, dbref home)
 }
 
 /**
+ * @brief Is a place an object, or something inside of this object?
+ *
+ * Nothing can go to such a place: the places would make a loop, without a room.
+ *
+ * @param place Place, can be any number
+ * @param thing Object
+ */
+bool is_within(dbref place, dbref thing)
+{
+	/* A damaged database can already have a loop */
+	for (int left = mushstate.db_top; left > 0 && Good_obj(place); left--)
+	{
+		if (place == thing)
+		{
+			return true;
+		}
+
+		if (!Has_location(place))
+		{
+			return false;
+		}
+
+		place = Location(place);
+	}
+
+	return false;
+}
+
+/**
+ * @brief Where an object goes when it goes home
+ *
+ * It can carry its home: it then goes to the home of its owner, or to the default one.
+ *
+ * @param thing Object
+ * @return The place, or NOTHING if its home does not exist
+ */
+dbref way_home(dbref thing)
+{
+	const dbref home = Home(thing), others[] = {Home(Owner(thing)), mushconf.default_home, mushconf.start_home, mushconf.start_room};
+
+	if (!Good_obj(home) || !is_within(home, thing))
+	{
+		return Good_obj(home) ? home : NOTHING;
+	}
+
+	for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++)
+	{
+		if (Good_home(others[i]) && !is_within(others[i], thing))
+		{
+			return others[i];
+		}
+	}
+
+	return 0;
+}
+
+/**
  * @brief Find a home: the place of an object, or the home of its owner, or the default one
  *
  * @param player Object that needs a home, or the creator of a new one

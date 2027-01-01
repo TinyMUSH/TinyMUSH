@@ -2637,6 +2637,59 @@ def test_nested_lists(new_server, checks):
     checks.check("@list raw_memory with a full output", "ready" in god(server).run("think ready"))
 
 
+def test_place_loops(new_server, checks):
+    """Nobody can go inside of something that they carry: no room would contain them any more."""
+    server = new_server("placeloops")
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Same12-pass")
+    joe = Client(server, ("Joe", "Same12-pass"))
+    where = lambda *names: re.search(r"<(.*?)>", joe.run("think <" + " ".join(f"[name(loc({name}))]" for name in names) + ">"))[1]
+
+    for command in ("@create Toy", "@create Bag", "@set Bag=enter_ok", "drop Bag", "@link me=Bag", "get Bag"):
+        joe.run(command)
+
+    checks.check("@teleport", "Bad destination" in joe.run("@tel me=Toy") and where("me") == "Limbo", where("me"))
+    joe.run("home")
+    checks.check("home", where("me") == "Limbo", where("me"))
+    joe.run("drop Bag")
+    joe.run("home")
+    checks.check("home, when it is not carried", where("me") == "Bag", where("me"))
+    joe.run("leave")
+    joe.run("get Bag")
+    wizard.run("@tel me=#0")
+    wizard.run("@open hole=#0")
+    wizard.run("@set hole=!dark")
+    bag = re.search(r"<(#\d+)>", joe.run("think <[num(Bag)]>"))[1]
+    wizard.run(f"@link hole={bag}")
+    joe.run("hole")
+    checks.check("exit", where("me") == "Limbo", where("me"))
+    wizard.run("&place hole=" + bag)
+    joe_number = re.search(r"<(#\d+)>", joe.run("think <[num(me)]>"))[1]
+    answer = wizard.run(f"@force/now {joe_number}=enter {bag}")
+    checks.check("enter", where("me") == "Limbo", answer)
+    joe.run("@create Inner")
+    joe.run("@tel Inner=Bag")
+    inner = re.search(r"<(#\d+)>", joe.run("think <[lcon(Bag)]>"))[1]
+    answer = joe.run(f"@tel Bag={inner}")
+    checks.check("an object", "Bad destination" in answer and where("Bag", inner) == "Joe Bag", answer + where("Bag", inner))
+
+    # A database that already has loops
+    toy = re.search(r"<(#\d+)>", joe.run("think <[num(Toy)]>"))[1]
+
+    for command in (f"@fixdb/location {toy}={toy}", f"@fixdb/contents {toy}={toy}", f"@fixdb/next {toy}=#-1", f"@fixdb/contents {joe_number}={bag}"):
+        wizard.run(command)
+
+    answer = wizard.run(f"@oemit/list {toy}=nobody is there")
+    checks.check("a message inside of an object that contains itself", "done" in answer or answer.strip() == "", answer)
+    joe.run(f"think x")
+    wizard.run("@dbck")
+    answer = wizard.run(f"think <[room({toy})] [words(lcon({toy}))] [room({inner})]>")
+    checks.check("@dbck sends it home", "<#0 0 #0>" in answer, answer)
+    joe.close()
+    wizard.close()
+    server.stop()
+
+
 def test_slow_regexps(new_server, checks):
     """A regular expression that tries too many ways to fit a text does not hold the game."""
     client = god(new_server("slowregexps"))
@@ -20565,6 +20618,7 @@ TESTS = {
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
     "slowregexps": test_slow_regexps,
+    "placeloops": test_place_loops,
     "nestedlists": test_nested_lists,
     "signalinlog": test_signal_in_log,
     "charactercuts": test_character_cuts,

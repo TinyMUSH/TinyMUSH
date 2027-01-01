@@ -1125,6 +1125,24 @@ static void check_loc_contents(dbref loc)
 	return;
 }
 
+/** @brief Send home an object of each loop of places, such as two objects inside of each other: no room contains them */
+static void check_place_loops(void)
+{
+	for (dbref i = 0; i < mushstate.db_top; i++)
+	{
+		if (!Going(i) && Has_location(i) && Location(i) != NOTHING && is_within(Location(i), i))
+		{
+			const dbref home = way_home(i);
+
+			Log_simple_err(i, Location(i), "Is inside of itself. Moved home.");
+			s_Contents(Location(i), remove_first(Contents(Location(i)), i));
+			s_Location(i, NOTHING);
+			s_Next(i, NOTHING);
+			move_object(i, home);
+		}
+	}
+}
+
 /** @brief Check the contents of all the objects, then look for the objects that are in no list */
 static void check_contents_chains(void)
 {
@@ -1148,6 +1166,8 @@ static void check_contents_chains(void)
 			move_via_generic(i, HOME, NOTHING, 0);
 		}
 	}
+
+	check_place_loops();
 }
 
 /** @brief Perform a database consistency check and clean up damage */

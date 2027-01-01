@@ -43,7 +43,7 @@ static void process_leave_loc(dbref thing, dbref dest, dbref cause, int canhear,
 
     if (dest == HOME)
     {
-        dest = Home(thing);
+        dest = way_home(thing);
         if (!Good_obj(dest))
         {
             log_write(LOG_PROBLEMS, "BUG", "MOVE", "process_leave_loc: Invalid HOME destination for object #%d", thing);
@@ -199,7 +199,7 @@ void move_object(dbref thing, dbref dest)
 
     if (dest == HOME)
     {
-        dest = Home(thing);
+        dest = way_home(thing);
         if (!Good_obj(dest))
         {
             log_write(LOG_PROBLEMS, "BUG", "MOVE", "move_object: Invalid HOME destination for object #%d", thing);
@@ -374,12 +374,17 @@ void move_via_generic(dbref thing, dbref dest, dbref cause, int hush)
 
     if (dest == HOME)
     {
-        dest = Home(thing);
+        dest = way_home(thing);
         if (!Good_obj(dest))
         {
             log_write(LOG_PROBLEMS, "BUG", "MOVE", "Invalid HOME destination for object #%d", thing);
             return;
         }
+    }
+
+    if (is_within(dest, thing))
+    {
+        return;
     }
 
     src = Location(thing);
@@ -406,7 +411,7 @@ static void move_via_exit(dbref thing, dbref dest, dbref cause, dbref exit, int 
 
     if (dest == HOME)
     {
-        dest = Home(thing);
+        dest = way_home(thing);
         if (!Good_obj(dest))
         {
             log_write(LOG_PROBLEMS, "BUG", "MOVE", "move_via_exit: Invalid HOME destination for object #%d", thing);
@@ -492,7 +497,7 @@ int move_via_teleport(dbref thing, dbref dest, dbref cause, int hush)
 
     if (dest == HOME)
     {
-        dest = Home(thing);
+        dest = way_home(thing);
         if (!Good_obj(dest))
         {
             log_write(LOG_PROBLEMS, "BUG", "MOVE", "move_via_teleport: Invalid HOME destination for object #%d", thing);
@@ -593,7 +598,7 @@ void move_exit(dbref player, dbref exit, int divest, const char *failmsg, int hu
     switch (loc)
     {
     case HOME:
-        loc = Home(player);
+        loc = way_home(player);
         if (!Good_obj(loc))
         {
             oattr = (Dark(player) || (hush & HUSH_EXIT)) ? A_NULL : A_OFAIL;
@@ -623,7 +628,7 @@ void move_exit(dbref player, dbref exit, int divest, const char *failmsg, int hu
         break;
     }
 
-    if (Good_obj(loc) && could_doit(player, exit, A_LOCK))
+    if (Good_obj(loc) && !is_within(loc, player) && could_doit(player, exit, A_LOCK))
     {
         /*
          * Check if destination is going away before processing movement
@@ -844,6 +849,10 @@ void do_get(dbref player, dbref cause, int key, char *what)
         {
             notify(player, "You cannot get yourself!");
         }
+        else if (is_within(player, thing))
+        {
+            notify(player, "You can't take what you are inside of.");
+        }
         else if (could_doit(player, thing, A_LOCK))
         {
             if (thingloc != playerloc)
@@ -1050,6 +1059,10 @@ void do_enter_internal(dbref player, dbref thing, int quiet)
     else if (player == thing)
     {
         notify(player, "You can't enter yourself!");
+    }
+    else if (is_within(thing, player))
+    {
+        notify(player, "You can't enter something that you carry.");
     }
     else if (could_doit(player, thing, A_LENTER))
     {

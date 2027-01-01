@@ -962,11 +962,13 @@ void notify_except_list(dbref loc, dbref player, const dbref *except, int count,
 		return;
 	}
 
-	for (dbref thing = loc, next = NOTHING; thing != NOTHING; thing = next)
+	bool place = true;
+
+	for (dbref thing = loc, next = NOTHING; thing != NOTHING; thing = next, place = false)
 	{
 		bool found = false;
 
-		next = (thing == loc) ? Contents(loc) : (Next(thing) != thing) ? Next(thing) : NOTHING;
+		next = place ? Contents(loc) : (Next(thing) != thing) ? Next(thing) : NOTHING;
 
 		for (int i = 0; i < count && !found; i++)
 		{
@@ -975,7 +977,7 @@ void notify_except_list(dbref loc, dbref player, const dbref *except, int count,
 
 		if (!found)
 		{
-			notify_check(thing, player, ((thing == loc) ? MSG_ME_ALL | MSG_F_UP | MSG_S_INSIDE | MSG_NBR_EXITS_A : MSG_ME | MSG_F_DOWN | MSG_S_OUTSIDE) | flags, "%s", message);
+			notify_check(thing, player, (place ? MSG_ME_ALL | MSG_F_UP | MSG_S_INSIDE | MSG_NBR_EXITS_A : MSG_ME | MSG_F_DOWN | MSG_S_OUTSIDE) | flags, "%s", message);
 		}
 	}
 }
