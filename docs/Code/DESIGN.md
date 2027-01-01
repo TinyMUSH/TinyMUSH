@@ -356,7 +356,7 @@ Three files without any library, in `src/netmush/slaves/client/`. `client.cmake`
 
 - **A name chosen by a player must never be in a `command`**: the game evaluates the text of `goto` and `look` with the rights of whoever clicks, so a name with `[...]` would run. The example writes the number, `goto #12`. The help says it.
 - The texts only go in the page with `textContent`. No HTML, address, picture or style comes from the game.
-- Limits: 12 panels, 50 items in each, 100 lines in a list, 200 places and 400 links in a map, 500 characters in a text. What is over is not shown. The game cannot send more than 8000 characters in a message.
+- Limits: 12 panels, 50 items in each, 100 lines in a list, 200 places and 400 links in a map, 500 characters in a text. What is over is not shown. The game cannot send more than 16383 characters in a message.
 - A wrong message is ignored, and written in the console of the browser to help the author of the game.
 
 ### Mail and bulletin board
@@ -412,7 +412,7 @@ A link hides what it does behind a text. In a game, most of the texts come from 
 5. **No address of the web.** `clickable()` only makes commands: a text that says one site and opens another is the usual trap. The web client already makes links of the addresses that are visible in the text.
 6. **The command is one line of 200 characters at most**, without control characters. In the address, everything except letters, digits and `-_.` is written `%XX`: nothing can end the link, or begin an option with `?`.
 7. **Nobody can write such a code by hand.** Only the codes of colors go to the clients (`level_ansi_stream()`), and the number of a link is drawn at random.
-8. **A link always ends** with its line, even when the text is cut at 8000 characters. A link that stays open would take the text of the others.
+8. **A link always ends** with its line, even when the text is cut at 16383 characters. A link that stays open would take the text of the others.
 9. **The player can refuse them**, with a setting of the web client. Mudlet has its own.
 
 What remains possible: a player can copy a text with a `send:` link of a trusted object, and give it another label. So the help of `clickable()` says: never put in a link something that cannot be undone, ask for a confirmation.

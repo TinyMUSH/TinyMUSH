@@ -111,7 +111,7 @@ Panel.Update {"id":"map","values":{"map":"#15"}}
 ## Limits
 
 - 12 panels, 50 items in each, 100 lines or buttons in an item, 200 places and 400 links in a map, 500 characters in a text. The client does not show what is over.
-- A message has at most 8000 characters: `oob()` sends nothing if the JSON is cut. This is about 60 places in a map.
+- A message has at most 16383 characters: `oob()` sends nothing if the JSON is cut. This is about 120 places in a map.
 - The texts have no colors of their own, no HTML and no address.
 
 If a panel does not appear, look at the console of the browser: the client writes there the messages that it refuses.

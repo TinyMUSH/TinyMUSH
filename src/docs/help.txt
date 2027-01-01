@@ -2061,7 +2061,7 @@ Example:
  
   A client can send anything, so do not trust these values more than what a
   player types. The server ignores a message that is not valid JSON, or longer
-  than 8000 characters. Each one counts as a command in the limit of commands
+  than 16383 characters. Each one counts as a command in the limit of commands
   of the connection, and those over this limit are lost.
  
   Example:
