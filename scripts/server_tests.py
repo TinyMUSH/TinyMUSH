@@ -3070,9 +3070,10 @@ def test_cpu_limit(new_server, checks):
     """A command stops when it has used the seconds of function_cpu_limit."""
     long = "think <[iter(lnum(4000),null(iter(lnum(4000),add(1,1))))][add(1,2)]>"
 
-    for limit, stops in ((1, True), (60, False)):
+    # None: the value by default
+    for limit, stops in ((1, True), (None, True), (60, False)):
         server = new_server(f"cpulimit-{limit}", start=False)
-        write_file(server.config, read_file(server.config) + f"\nfunction_cpu_limit {limit}\nfunction_invocation_limit 100000000\n")
+        write_file(server.config, read_file(server.config) + (f"\nfunction_cpu_limit {limit}" if limit else "") + "\nfunction_invocation_limit 100000000\n")
         server.start()
         client = god(server)
         start = time.time()
@@ -3081,7 +3082,7 @@ def test_cpu_limit(new_server, checks):
         seen = client.run("think <[add(1,2)]>")
         checks.check(f"limit of {limit}: the next command is not concerned", "<3>" in seen, repr(seen))
 
-        if stops:
+        if limit == 1:
             # Each command is short, but the whole game waits for all of them
             part = "think <[iter(lnum(%d),null(iter(lnum(1000),add(1,1))))][add(1,2)]>"
             pid = server.pid()

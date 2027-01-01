@@ -69,7 +69,7 @@ Why the server is made as it is, by subject: what each part does, what was chose
 - **A message is softcode too**: who hears it can move, destroy or create objects. Send it to a copy of the list (`copy_list()`), and check that each object is still there.
 - **After softcode, look again** at what it can change: the number of a free place, the end of a list, the name of a channel.
 - **Each command has its own limits, and gives back those of the command that called it.** `stack_is_full()` is the last guard, because the limits count functions, commands and locks apart.
-- **But the CPU time is for the whole line**, as `command_invocation_limit`: a line of 2500 commands within their own time would stop the game for hours.
+- **But the CPU time is for the whole line**, as `command_invocation_limit`: a line of 2500 commands within their own time would stop the game for hours. The limit is 5 seconds by default, and not 60 as in TinyMUSH 3: the players wait during this time.
 - **The allocator** finds a block from its start with a table. The tree sorted by address is only for a pointer to the middle of a block, and receives the new blocks when it is needed.
 - **The server keeps 16 MB of free memory** (`keep_memory()`). By default, glibc gives back to the system what is over 128 KB, which is 16 texts: functions inside one another asked for it again at each call, and were 10 to 14 times slower. `gprof` does not show this time, spent in the system: compare the user and system times too.
 - **Compare what the witnesses see**, not only the author of the command. About 14,000 random commands run on TinyMUSH 3.2 and here, with three other players and all the messages set (`@osucc`, `@oleave`...), found two lines sent to the wrong player.
