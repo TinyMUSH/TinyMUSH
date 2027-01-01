@@ -45,6 +45,11 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1687
+
+- **A line stops after 5 seconds of work by default**, not 60: everybody waits while the server runs it. To keep the old limit, write `function_cpu_limit 60` in `netmush.conf`.
+- `rebuild.sh` is removed: it stopped all the games of the computer. Use `tinymush update`, or the steps of [INSTALL.md](INSTALL.md).
+
 ### v4.0.0.1683
 
 - **Security: upgrade.** A player could stop or block the server ([GHSA-w6jf-58vw-f3vv](https://github.com/TinyMUSH/TinyMUSH/security/advisories/GHSA-w6jf-58vw-f3vv)).
