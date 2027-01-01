@@ -2751,6 +2751,30 @@ def test_help_defaults(new_server, checks):
     checks.check("status_file", wait_for(lambda: os.path.exists(status) and "All is well" in read_file(status)))
 
 
+def test_sticky_dropto(new_server, checks):
+    """What is dropped in a sticky room goes to its dropto when the last player leaves, and a sticky object goes home."""
+    server = new_server("stickydropto")
+    wizard = god(server)
+    number = lambda command: "#" + re.search(r"(?:number |object #)(\d+)", wizard.run(command))[1]
+    hall, store, attic = number("@dig Hall"), number("@dig Store"), number("@dig Attic")
+    wizard.run(f"@set {hall}=STICKY")
+    wizard.run(f"@link {hall}={store}")
+    wizard.run(f"@tel me={hall}")
+    things = [number(f"@create Thing{i}") for i in range(4)]
+    wizard.run(f"@link {things[2]}={attic}")
+    wizard.run(f"@set {things[2]}=STICKY")
+
+    for thing in things:
+        wizard.run(f"@tel {thing}=here")
+
+    places = lambda: wizard.run(f"think <[iter({' '.join(things)},loc(##))]>").split("\r\n")[0]
+    checks.check("they stay as long as the player", places() == f"<{hall} {hall} {hall} {hall}>", places())
+    wizard.run("@tel me=#0")
+    checks.check("then they go", places() == f"<{store} {store} {attic} {store}>", places())
+    wizard.close()
+    server.stop()
+
+
 def test_too_much_money(new_server, checks):
     """Gifts that are too big do not become a debt, and @poor only takes."""
     server = new_server("toomuchmoney")
@@ -20727,6 +20751,7 @@ TESTS = {
     "slowregexps": test_slow_regexps,
     "cpulimit": test_cpu_limit,
     "toomuchmoney": test_too_much_money,
+    "stickydropto": test_sticky_dropto,
     "helpdefaults": test_help_defaults,
     "movinglists": test_moving_lists,
     "placeloops": test_place_loops,
