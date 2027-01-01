@@ -19,6 +19,7 @@
 #define GBUF_SIZE 1024  /*!< Generic buffer size */
 #define MBUF_SIZE 512   /*!< Standard buffer size */
 #define SBUF_SIZE 64    /*!< Small buffer size */
+#define ATTR_LETTERS_SIZE 32 /*!< Room for the letters of the flags of an attribute */
 #define MAX_LINK_COMMAND 200 /*!< Longest command of a link, in bytes */
 
 #define XMAGIC 0x00deadbeefbaad00 /*!< __XMALLOC magic ID */

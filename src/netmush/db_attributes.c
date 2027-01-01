@@ -699,6 +699,52 @@ bool atr_get_info(dbref thing, int atr, dbref *owner, int *flags)
 }
 
 /**
+ * @brief Write the letters of the flags of an attribute
+ *
+ * @param flags   Flags: AF_*
+ * @param letters Gets the letters. It has ATTR_LETTERS_SIZE bytes
+ */
+void attr_flag_letters(int flags, char *letters)
+{
+    static const struct
+    {
+        int flag;
+        char letter;
+    } table[] = {
+        {AF_LOCK, '+'},
+        {AF_NOPROG, '$'},
+        {AF_CASE, 'C'},
+        {AF_DEFAULT, 'D'},
+        {AF_HTML, 'H'},
+        {AF_PRIVATE, 'I'},
+        {AF_RMATCH, 'M'},
+        {AF_NONAME, 'N'},
+        {AF_NOPARSE, 'P'},
+        {AF_NOW, 'Q'},
+        {AF_REGEXP, 'R'},
+        {AF_STRUCTURE, 'S'},
+        {AF_TRACE, 'T'},
+        {AF_VISUAL, 'V'},
+        {AF_NOCLONE, 'c'},
+        {AF_DARK, 'd'},
+        {AF_GOD, 'g'},
+        {AF_CONST, 'k'},
+        {AF_MDARK, 'm'},
+        {AF_WIZARD, 'w'},
+    };
+
+    for (size_t i = 0; i < sizeof(table) / sizeof(table[0]); i++)
+    {
+        if (flags & table[i].flag)
+        {
+            *letters++ = table[i].letter;
+        }
+    }
+
+    *letters = '\0';
+}
+
+/**
  * @brief Find an attribute on an object, its parents and its propdir
  *
  * @param s     Gets the text, or NULL

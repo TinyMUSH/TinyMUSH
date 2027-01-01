@@ -43,7 +43,7 @@ void view_atr(dbref player, dbref thing, ATTR *ap, char *raw_text, dbref aowner,
 {
 	char *text = NULL, *buf = NULL, *bp = NULL, *bb_p = NULL;
 	char *xbuf = NULL, *gbuf = NULL, *flag_buf = NULL;
-	char *xbufp, *gbufp, *fbp;
+	char *fbp;
 	char *s = NULL;
 	BOOLEXP *bexp = NULL;
 
@@ -178,91 +178,8 @@ void view_atr(dbref player, dbref thing, ATTR *ap, char *raw_text, dbref aowner,
 	 * Generate flags
 	 */
 
-	xbufp = xbuf;
-	if (aflags & AF_LOCK)
-		*xbufp++ = '+';
-	if (aflags & AF_NOPROG)
-		*xbufp++ = '$';
-	if (aflags & AF_CASE)
-		*xbufp++ = 'C';
-	if (aflags & AF_DEFAULT)
-		*xbufp++ = 'D';
-	if (aflags & AF_HTML)
-		*xbufp++ = 'H';
-	if (aflags & AF_PRIVATE)
-		*xbufp++ = 'I';
-	if (aflags & AF_RMATCH)
-		*xbufp++ = 'M';
-	if (aflags & AF_NONAME)
-		*xbufp++ = 'N';
-	if (aflags & AF_NOPARSE)
-		*xbufp++ = 'P';
-	if (aflags & AF_NOW)
-		*xbufp++ = 'Q';
-	if (aflags & AF_REGEXP)
-		*xbufp++ = 'R';
-	if (aflags & AF_STRUCTURE)
-		*xbufp++ = 'S';
-	if (aflags & AF_TRACE)
-		*xbufp++ = 'T';
-	if (aflags & AF_VISUAL)
-		*xbufp++ = 'V';
-	if (aflags & AF_NOCLONE)
-		*xbufp++ = 'c';
-	if (aflags & AF_DARK)
-		*xbufp++ = 'd';
-	if (aflags & AF_GOD)
-		*xbufp++ = 'g';
-	if (aflags & AF_CONST)
-		*xbufp++ = 'k';
-	if (aflags & AF_MDARK)
-		*xbufp++ = 'm';
-	if (aflags & AF_WIZARD)
-		*xbufp++ = 'w';
-	*xbufp = '\0';
-
-	gbufp = gbuf;
-	if (ap->flags & AF_LOCK)
-		*gbufp++ = '+';
-	if (ap->flags & AF_NOPROG)
-		*gbufp++ = '$';
-	if (ap->flags & AF_CASE)
-		*gbufp++ = 'C';
-	if (ap->flags & AF_DEFAULT)
-		*gbufp++ = 'D';
-	if (ap->flags & AF_HTML)
-		*gbufp++ = 'H';
-	if (ap->flags & AF_PRIVATE)
-		*gbufp++ = 'I';
-	if (ap->flags & AF_RMATCH)
-		*gbufp++ = 'M';
-	if (ap->flags & AF_NONAME)
-		*gbufp++ = 'N';
-	if (ap->flags & AF_NOPARSE)
-		*gbufp++ = 'P';
-	if (ap->flags & AF_NOW)
-		*gbufp++ = 'Q';
-	if (ap->flags & AF_REGEXP)
-		*gbufp++ = 'R';
-	if (ap->flags & AF_STRUCTURE)
-		*gbufp++ = 'S';
-	if (ap->flags & AF_TRACE)
-		*gbufp++ = 'T';
-	if (ap->flags & AF_VISUAL)
-		*gbufp++ = 'V';
-	if (ap->flags & AF_NOCLONE)
-		*gbufp++ = 'c';
-	if (ap->flags & AF_DARK)
-		*gbufp++ = 'd';
-	if (ap->flags & AF_GOD)
-		*gbufp++ = 'g';
-	if (ap->flags & AF_CONST)
-		*gbufp++ = 'k';
-	if (ap->flags & AF_MDARK)
-		*gbufp++ = 'm';
-	if (ap->flags & AF_WIZARD)
-		*gbufp++ = 'w';
-	*gbufp = '\0';
+	attr_flag_letters(aflags, xbuf);
+	attr_flag_letters(ap->flags, gbuf);
 
 	fbp = xbuf;
 

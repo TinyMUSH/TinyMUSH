@@ -58,6 +58,7 @@ extern char *atr_get(dbref thing, int atr, dbref *owner, int *flags, int *alen);
 extern bool atr_get_info(dbref thing, int atr, dbref *owner, int *flags);
 extern char *atr_pget_str(char *s, dbref thing, int atr, dbref *owner, int *flags, int *alen);
 extern char *atr_pget(dbref thing, int atr, dbref *owner, int *flags, int *alen);
+extern void attr_flag_letters(int flags, char *letters);
 extern int atr_pget_info(dbref thing, int atr, dbref *owner, int *flags);
 extern bool db_sync_attributes(void);
 
