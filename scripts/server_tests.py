@@ -14647,7 +14647,7 @@ def imported_mux(place):
     text += thing(1, "Wizard", (0, -1, -1, -1, 0, 2, 1, -1), (0x8013, 0x2000, 0x1000), ((5, god_hash), (49, "20"), (38, "15")))
     text += thing(2, "Elsa", (0, -1, -1, -1, 0, 3, 2, -1), (3, 0x100000, 0x1000), ((5, elsa_hash), (58, "Els"), (199, "\uf601Elsa\uf500"), (30, "Thu Dec 31 10:50:16.49 2026"), (144, "10.1.2.3")), (0x40014000, 1))
     text += thing(3, "Bell", (0, 6, -1, -1, 0, 4, 2, 5), (0x100001, 0x400000, 0x450000), (
-        (42, "(#1)|(#2)"), (6, "%crRed%cn and %%cr"), (256, "plain \u00e9t\u00e9"), (257, "mine"), (258, "hers"), (259, "$ring *:@pemit %#=ding %0"),
+        (42, "(#1)|(#2)"), (6, "%crRed%cn and %%cr %X<navy>B%cn"), (256, "plain \u00e9t\u00e9"), (257, "mine"), (258, "hers"), (259, "$ring *:@pemit %#=ding %0"),
         (260, "\uf501\uf601red\uf500 \uf6d0\U000f0f88\U000f1f00orange\uf500"), (261, "\x011:4:secret"), (262, "long"), (263, 'say "a\\\\b"'), (218, "Thu Dec 31 10:50:16.9968 2026")))
     text += thing(4, "Mute", (0, -1, -1, -1, 0, -1, 2, -1), (1, 0x2000, 0), ((259, "$mute:@pemit %#=never"),))
     text += thing(5, "Parent", (0, -1, -1, -1, 0, -1, 1, -1), (0x21, 0x2010, 0), ((256, "of the parent"), (263, "inherited")))
@@ -14718,7 +14718,7 @@ def imported_rhost(place):
     text += thing(2, "Elsa", (0, -1, -1, 0, 3), "", 2, -1, (3, 0x20000000, 0x8000, 0), (0x100, 0, 0, 2 << 4), (), (
         (5, elsa_hash), (58, "Els"), (30, "Thu Dec 31 10:50:16 2026"), (246, "10.1.2.3")))
     text += thing(3, "Bell", (0, -1, -1, 0, 4), "(1|2)", 2, 5, (0x20100001, 0, 0, 0), (), (6, 8), (
-        created, (6, "%crRed%cn and %%cr"), (256, "plain \u00e9t\u00e9"), (257, "mine"), (258, "hers"), (259, "$ring *:@pemit %#=ding %0"), (260, "\x012:131072:%x0xC7a%c0X1Fb%xn%c"),
+        created, (6, "%crRed%cn and %%cr %X<navy>B%cn"), (256, "plain \u00e9t\u00e9"), (257, "mine"), (258, "hers"), (259, "$ring *:@pemit %#=ding %0"), (260, "\x012:131072:%x0xC7a%c0X1Fb%xn%c"),
         (261, "\x011:4:secret"), (262, "long"), (263, 'say "a\\\\b"'), (197, "Elf"), (234, "#1")))
     text += thing(4, "Mute", (0, -1, -1, 0, -1), "(1|(256:pl*\n&(!4)))", 2, -1, (1, 0, 0x8000, 0), (), (), ((259, "$mute:@pemit %#=never"), (256, "one\n\ntwo\n"), (59, "#2")))
     text += thing(5, "Parent", (0, -1, -1, 0, -1), "", 1, -1, (0x21, 0x10, 0x8000, 0), (), (), ((256, "of the parent"), (263, "inherited")))
@@ -14807,7 +14807,7 @@ def test_import(new_server, checks):
 
         if kind != "penn":
             expected["own names"] = ("[get(#3/WARNINGS)] [get(#3/COST_OF_A_VERY_LONG_NAME_THAT_I)] [get(#0/nameformat)] [get(#2/lastip)] [get(#2/last)] [strlen(get(#3/NOTE))]", "mine long <[name(me)]> 10.1.2.3 Thu Dec 31 10:50:16 2026 9")
-            expected["%c is a color"] = ("[get(#3/desc)]", "%xrRed%xn and %%cr")
+            expected["%c is a color"] = ("[get(#3/desc)]", "%xrRed%xn and %%cr %x/<navy>B%xn")
         else:
             expected["other locks"] = ("[elock(#3/uselock,#1)][elock(#3/uselock,#2)][elock(#3/enterlock,#3)][elock(#3/droplock,#1)][elock(#3/leavelock,#4)][elock(#3/pagelock,#4)][elock(#3/tportlock,#4)][elock(#3/uselock,#4)]", "11110100")
             expected["tree"] = ("[get(#3/TREE`LEAF)][hasflag(#3/TREE`LEAF,no_inherit)] [get(#3/MORE)] [get(#3/LOCK_USER_FOO)] [strlen(get(#3/NOTE))]", "leaf1 inherited #1 9")
@@ -15079,7 +15079,7 @@ def test_export(new_server, checks):
         if kind == "pennmush":
             expected["%x"] = (f"[get({bell}/PAINT)]", "[ansi(hr,one)] [ansi(#ff8800 /#000080,two)]")
         else:
-            expected["%x"] = (f"[get({bell}/PAINT)]", "%xh%xrone%xn %x<#ff8800>%X<#000080>two%xn")
+            expected["%x"] = (f"[get({bell}/PAINT)]", "%xh%xrone%xn %x<#ff8800>%x/<#000080>two%xn")
 
         if kind != "rhostmush":
             expected["colors"] = (f"[translate(get({bell}/HUES),p)]", "%xr%xhred%xn %x<#ff8800>orange%xn")

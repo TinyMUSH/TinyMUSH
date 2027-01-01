@@ -991,8 +991,8 @@ class MuxReader:
 
     @staticmethod
     def softcode(text):
-        """%c is a color in TinyMUX, and the last command here"""
-        return re.sub(r"(?s)(\\.|%%|%[qvwi=].)|%[cC]", lambda m: m.group(1) or "%x", text)
+        """%c is a color in TinyMUX, and the last command here. With a capital letter, %X<navy> is the background"""
+        return re.sub(r"(?s)(\\.|%%|%[qvwi=].)|%([CX])(?=<)|%[cC]", lambda m: m.group(1) or ("%x/" if m.group(2) else "%x"), text)
 
     def finish(self):
         objects = self.game.objects
@@ -1279,7 +1279,8 @@ class RhostReader(MuxReader):
     @staticmethod
     def softcode(text):
         """The color is %c or %x, and the other one is the last command: it depends on how the game was built. Before the letter of a color, it is a color"""
-        text = re.sub(r"(?s)(\\.|%%|%[qviw=].)|%[cC](?=[xrgybmcwnhufiXRGYBMCW])", lambda m: m.group(1) or "%x", text)
+        text = re.sub(r"(?s)(\\.|%%|%[qviw=].)|%([CX])(?=<)|%[cC](?=[xrgybmcwnhufiXRGYBMCW<])", lambda m: m.group(1) or ("%x/" if m.group(2) else "%x"), text)
+        text = re.sub(r"(?s)(\\.|%%|%[qviw=].)|%[cCxX](#[0-9A-Fa-f]{6})", lambda m: m.group(1) or f"%x<{m.group(2)}>", text)
         return re.sub(r"(?s)(\\.|%%|%[qviw=].)|%[cCxX]0([xX])([0-9A-Fa-f]{2})", lambda m: m.group(1) or f"%x{'/' if m.group(2) == 'X' else ''}<{int(m.group(3), 16)}>", text)
 
     def finish(self):

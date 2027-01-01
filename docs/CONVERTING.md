@@ -71,7 +71,7 @@ The messages that a player marked as safe always stay. The program tells how man
 
 ### What You Must Check
 
-- **The softcode is not translated**, except `%c`, the color of TinyMUX and RhostMUSH, which becomes `%x`. The colors with a number of RhostMUSH, such as `%x0xC7`, become `%x<199>`. Many functions have the same name and the same meaning. `help PennMUSH`, and [the choices](Code/DESIGN.md#functions-and-commands-of-tinymux-and-pennmush) between the servers, tell the differences.
+- **The softcode is not translated**, except `%c`, the color of TinyMUX and RhostMUSH, which becomes `%x`. The colors with a number of RhostMUSH, such as `%x0xC7`, become `%x<199>`. The color of the background, `%X<navy>` there, becomes `%x/<navy>`. Many functions have the same name and the same meaning. `help PennMUSH`, and [the choices](Code/DESIGN.md#functions-and-commands-of-tinymux-and-pennmush) between the servers, tell the differences.
 - Attributes with the name of one of ours, or with a name of more than 31 characters, get another one. Correct the softcode that uses them.
 - Attributes that do something in the old server only, such as `SAYSTRING`, are kept as ordinary attributes.
 - A player without a password: anybody can connect to it. The new #1 of PennMUSH has none.
