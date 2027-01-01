@@ -1584,10 +1584,11 @@ typedef struct command_limits
 } COMMAND_LIMITS;
 
 /**
- * @brief Reset the limits of recursion and time, for a new command
+ * @brief Reset the limits of recursion, for a new command
  *
- * A function or a lock can run a command, with force() for example. The time then goes on: it is for
- * the whole command that the player typed.
+ * The CPU time goes on: a command can run many others, with \@dolist/now or force(), and the whole game
+ * waits for all of them. start_cpu_limit() is called where a line, or an entry of the queue, begins.
+ * The time that sql() waited starts again, except for a command that a function or a lock runs.
  *
  * @return Limits of the command in progress, for restore_limits()
  */
@@ -1598,7 +1599,6 @@ static COMMAND_LIMITS reset_limits(void)
 	if (before.func_nest_lev <= 0 && before.lock_nest_lev <= 0)
 	{
 		mushstate.slave_waited = 0;
-		start_cpu_limit();
 	}
 
 	mushstate.func_nest_lev = 0;

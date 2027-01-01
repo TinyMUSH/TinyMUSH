@@ -486,6 +486,7 @@ void do_command(DESC *d, char *command, int first)
 		}
 
 		mushstate.cmd_invk_ctr = 0;
+		start_cpu_limit();
 		typing = d;
 		log_cmdbuf = process_command(d->player, d->player, 1, command, (char **)NULL, 0);
 		typing = NULL;

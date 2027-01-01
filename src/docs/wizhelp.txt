@@ -2620,7 +2620,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   Config directive: function_cpu_limit <num>.  Default: 60
  
   This directive sets the maximum amount of CPU time, in seconds, that a
-  command may take. This is checked as part of evaluating function calls,
+  command may take, with all the commands that it runs at once, such as those
+  of '@dolist/now' or '@trigger/now'. The commands of an entry of the queue
+  share this time. This is checked as part of evaluating function calls,
   though there is also a small amount of other overhead that is part of
   this calculation (such as the time taken for the command to fetch
   attributes, check its permissions, and so forth). If the CPU limit

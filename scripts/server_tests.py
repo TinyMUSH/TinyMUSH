@@ -2936,6 +2936,23 @@ def test_cpu_limit(new_server, checks):
         checks.check(f"limit of {limit}", ("CPU LIMIT EXCEEDED" in seen) == stops, f"{time.time() - start:.1f} s {seen[-200:]!r}")
         seen = client.run("think <[add(1,2)]>")
         checks.check(f"limit of {limit}: the next command is not concerned", "<3>" in seen, repr(seen))
+
+        if stops:
+            # Each command is short, but the whole game waits for all of them
+            part = "think <[iter(lnum(%d),null(iter(lnum(100),add(1,1))))][add(1,2)]>"
+            start = time.time()
+            client.run(part % 300)
+            part %= max(10, int(300 * 0.25 / (time.time() - start)))
+
+            seen = client.run(f"@dolist/now lnum(12)={part}")
+            checks.check("nested commands: the first ones are done", "<3>" in seen, repr(seen[:200]))
+            checks.check("nested commands: they share the limit", "CPU LIMIT EXCEEDED" in seen, repr(seen[-200:]))
+
+            client.send("@wait 0={" + ";".join([part] * 12) + ";think end of the list}")
+            seen = client.read_until(b"end of the list", 60).decode("latin-1")
+            checks.check("commands of the queue: the first ones are done", "<3>" in seen, repr(seen[:200]))
+            checks.check("commands of the queue: they share the limit", "CPU LIMIT EXCEEDED" in seen, repr(seen[-200:]))
+
         client.close()
         server.stop()
 
