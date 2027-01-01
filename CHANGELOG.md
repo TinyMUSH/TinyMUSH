@@ -45,6 +45,10 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1730
+
+- A server whose database is damaged in the names of the attributes, or in the objects, refuses to start and says it: restore the last backup. It could start with wrong names, and write them over the good ones.
+
 ### v4.0.0.1725
 
 - **Security**: with TLS, the server reads a limited part at a time of what a client sends after the end of its connection.

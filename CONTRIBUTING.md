@@ -135,6 +135,8 @@ The regression tests use the [agent module](src/modules/agent/README.md), and ta
 
 `scripts/characters_test.py build` checks the functions on UTF-8 characters. `scripts/install_test.sh` checks the personal installation, and `scripts/system_install_test.py` the system one. Both build in a temporary directory.
 
+`scripts/quality.py` looks for defects without running the server, and shows only those that your commits add to `origin/master`. Run it before a pull request that changes C, Python or shell code. It uses CodeQL, clang-tidy, cppcheck, the analyzer of GCC, ruff and shellcheck, all on your computer. `--install` puts most of them in `~/.cache/tinymush-quality`; cppcheck and GCC come from your system. It takes a few minutes when the C code changes, and some of what it says is wrong: read the code before you correct it.
+
 ### Checks on GitHub
 
 | Workflow | Runs on | What it does |
