@@ -41,6 +41,8 @@
 #define MAX_TEXT 65536		   /*!< Longest message of a client: the longest request of the game */
 #define MAX_CONTROL 125		   /*!< Longest ping, pong or close: a rule of the protocol */
 #define MAX_PONGS 4096		   /*!< No more answers to pings when these bytes wait for a client */
+#define MAX_DROPPED 16777216   /*!< Bytes that a client can still send after the end, before its connection is cut */
+#define MAX_LEAVING 100		   /*!< Clients that have time to leave: over this, the connection is cut at once */
 #define MAX_SOUND 16777216	   /*!< Largest file of a sound */
 #define MAX_SOUND_NAME 128	   /*!< Longest name of a sound, with its directories */
 #define SOUND_PART 65536	   /*!< Bytes of a sound that wait for a client: the next ones stay in the file */
@@ -81,6 +83,7 @@ typedef struct
 	bool open;				  /*!< The request of HTTP is accepted: only frames now */
 	bool ended;				  /*!< Ignore what comes now */
 	bool closing;			  /*!< The last frame is sent */
+	size_t dropped;			  /*!< Bytes that came once the client is leaving */
 	bool sending;			  /*!< The message for the client goes on */
 	char *request;			  /*!< Request of HTTP that is not complete, or NULL */
 	size_t request_size;
@@ -100,6 +103,7 @@ typedef struct
 
 static bool encryption_known = false, encrypted = false, certificate_seen = false, proxy_known = false;
 static bool has_proxy = false;
+static int leaving = 0;		  /*!< Clients that have time to leave */
 static int sounds = -1;		  /*!< Directory of the sounds, or -1 */
 static struct in6_addr proxy; /*!< Web server that gives the address of its clients */
 
@@ -990,12 +994,43 @@ static bool plain_exchange(CLIENT *c)
 }
 
 /**
+ * @brief Read what a client still sends after the end, and use nothing of it
+ *
+ * To close a connection with unread bytes resets it: the client could lose the last text, and the reason of the end.
+ *
+ * @param c Client
+ * @param s Its state
+ * @return false if the client closed the connection, or sends too much
+ */
+static bool drop_input(CLIENT *c, STATE *s)
+{
+	static char data[CLIENT_READ];
+	ssize_t got = recv(c->client, data, sizeof(data), 0);
+
+	c->writing = false;
+	c->again = got > 0; /* There can be more */
+
+	if (got > 0)
+	{
+		s->dropped += (size_t)got;
+		return s->dropped < MAX_DROPPED;
+	}
+
+	return got < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR);
+}
+
+/**
  * @brief Read from the client, and write to it
  *
  * @return false if the connection is closed
  */
 static bool api_exchange(CLIENT *c)
 {
+	if (c->leaving)
+	{
+		return drop_input(c, (STATE *)c->state);
+	}
+
 	return (encrypted ? tls_exchange(c) : plain_exchange(c)) && read_sound(c, (STATE *)c->state);
 }
 
@@ -1052,7 +1087,22 @@ static bool api_finish(CLIENT *c, bool now)
 		return false;
 	}
 
-	return !encrypted || tls_finish(c, now);
+	if (!c->leaving)
+	{
+		if (encrypted)
+		{
+			tls_finish(c, now);
+		}
+
+		/* The client sees the end after the last text, and closes the connection */
+		shutdown(c->client, SHUT_WR);
+		c->leaving = true;
+		c->again = true;
+		leaving++;
+		now |= leaving > MAX_LEAVING;
+	}
+
+	return now;
 }
 
 /** @brief Free what the API kept for a client */
@@ -1060,6 +1110,7 @@ static void api_closed(CLIENT *c)
 {
 	STATE *s = (STATE *)c->state;
 
+	leaving -= c->leaving;
 	free(s->request);
 	forget_text(s);
 
