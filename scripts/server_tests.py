@@ -9713,13 +9713,18 @@ def test_command_answers(new_server, checks):
     found = answer("look Bag")
     checks.check("look at an object without description", "You see nothing special." in found, repr(found))
 
-    # Two objects that contain each other
-    wizard.run("@teleport me=Bag")
+    # Two objects that contain each other, as some databases have them: only @fixdb can make this now
+    checks.check("the player cannot go into what they carry", "Bad destination" in answer("@teleport me=Bag"))
+
+    for command in ("@fixdb/contents Bag=me", "@fixdb/next me=#-1", "@fixdb/location me=Bag"):
+        wizard.run(command)
+
     checks.check("the player is in the object that they carry", answer("think strmatch(loc(loc(me)),%#)") == "1")
     found = answer("pose waves.")
     checks.check("pose in an object that the player carries", found == "Wizard waves.", repr(found))
     found = answer("@emit Text.")
     checks.check("@emit in an object that the player carries", found == "Text.", repr(found))
+    wizard.run("@dbck")
     wizard.run("@teleport me=#0")
 
     # The description was not freed
