@@ -49,21 +49,15 @@ A module is loaded when the server starts, and also after `@restart`. After a ch
 
 The server only loads a module that was compiled with the same version and the same commit: with the structures of another version, it would crash. CMake adds the version to each module of `modules.cmake` by itself. If you compile yours in another way, add this line to one of its files: `const char netmush_module_build[] = TINYMUSH_MODULE_BUILD;`. When a module is refused, the log says which version it has.
 
-The source file starts with the headers of the server:
+Each source file starts with `module.h`, which gives all the definitions of the server, in the right order. Do not copy them, nor declare again a function or a variable of the server.
 
 ```c
-#include "config.h"
-
-#include "constants.h"
-#include "typedefs.h"
-#include "macros.h"
-#include "externs.h"
-#include "prototypes.h"
+#include "module.h"
 
 MODULE_FUNCTIONS(hello);
 ```
 
-`MODULE_FUNCTIONS(<name>)` declares the functions that the server can call, the [hooks](#hooks). The compiler then refuses one that has other arguments: without it, nothing checks them.
+`MODULE_FUNCTIONS(<name>)`, once, in the main file, declares what the server looks for in the module: the [hooks](#hooks), the version and the configuration table. Their types are those of the server, so the compiler refuses a function that has other arguments.
 
 Then read [Memory and Strings](MEMORY.md): modules follow the same rules as the server.
 
@@ -469,13 +463,7 @@ Your data is in `d->session_data`. A session does not survive `@restart`.
 This complete module gives a plain text access on the Unix socket `line.sock`:
 
 ```c
-#include "config.h"
-
-#include "constants.h"
-#include "typedefs.h"
-#include "macros.h"
-#include "externs.h"
-#include "prototypes.h"
+#include "module.h"
 
 #include <errno.h>
 #include <string.h>
@@ -483,6 +471,8 @@ This complete module gives a plain text access on the Unix socket `line.sock`:
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
+
+MODULE_FUNCTIONS(line);
 
 typedef struct line_session
 {

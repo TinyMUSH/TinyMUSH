@@ -316,7 +316,7 @@ void fork_and_dump(dbref player, dbref cause, int key)
 void call_all_modules_nocache(char *xfn)
 {
 	MODULE *mp;
-	void (*ip)(void);
+	MODULE_ACTION *ip;
 	char *s;
 	s = XMALLOC(MBUF_SIZE, "s");
 
@@ -324,7 +324,7 @@ void call_all_modules_nocache(char *xfn)
 	{
 		XSNPRINTF(s, MBUF_SIZE, "mod_%s_%s", mp->modname, xfn);
 
-		if ((ip = (void (*)(void))dlsym(mp->handle, s)) != NULL)
+		if ((ip = (MODULE_ACTION *)dlsym(mp->handle, s)) != NULL)
 		{
 			(*ip)();
 		}
@@ -342,7 +342,7 @@ int load_game(void)
 {
 	FILE *f;
 	MODULE *mp;
-	void (*modfunc)(FILE *);
+	MODULE_FILE *modfunc;
 	char *s, *s1;
 	log_write(LOG_STARTUP, "INI", "LOAD", "Loading object structures.");
 
@@ -365,7 +365,7 @@ int load_game(void)
 	{
 		XSNPRINTF(s1, MBUF_SIZE, "mod_%s_%s", mp->modname, "load_database");
 
-		if ((modfunc = (void (*)(FILE *))dlsym(mp->handle, s1)) != NULL)
+		if ((modfunc = (MODULE_FILE *)dlsym(mp->handle, s1)) != NULL)
 		{
 			s = XASPRINTF("s", "%s/%s_mod_%s.db", mushconf.dbhome, mushconf.mush_shortname, mp->modname);
 			f = db_module_flatfile(s, 0);

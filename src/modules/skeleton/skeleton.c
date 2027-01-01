@@ -17,13 +17,7 @@
  * See README.md, and docs/Code/MODULES.md for the complete guide.
  */
 
-#include "config.h"
-
-#include "constants.h"
-#include "typedefs.h"
-#include "macros.h"
-#include "externs.h"
-#include "prototypes.h"
+#include "module.h"
 
 #include "skeleton.h"
 

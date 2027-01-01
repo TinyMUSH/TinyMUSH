@@ -16,12 +16,7 @@
  * contact is S (R/d)^2: it appears at 1.
  */
 
-#include "config.h"
-#include "constants.h"
-#include "typedefs.h"
-#include "macros.h"
-#include "externs.h"
-#include "prototypes.h"
+#include "module.h"
 
 #include "space.h"
 

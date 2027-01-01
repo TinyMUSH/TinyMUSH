@@ -464,7 +464,7 @@ static bool write_databases(BACKUP *backup)
 	/* A module can have another file. Without it, the rest is still a good backup */
 	for (MODULE *mp = mushstate.modules_list; mp != NULL; mp = mp->next)
 	{
-		char *(*copy)(const char *, bool *) = (char *(*)(const char *, bool *))dlsym_format(mp->handle, "mod_%s_%s", mp->modname, "backup");
+		MODULE_BACKUP *copy = (MODULE_BACKUP *)dlsym_format(mp->handle, "mod_%s_%s", mp->modname, "backup");
 		bool failed = false;
 		char *file = copy ? (*copy)(mushconf.bakhome, &failed) : NULL;
 

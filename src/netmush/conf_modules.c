@@ -38,7 +38,7 @@ CF_Result cf_module(int *vp, char *modname, long extra, dbref player, char *cmd)
 	MODULE *mp = NULL;
 	MODULE *iter = NULL;
 	void *handle = NULL;
-	void (*initptr)(void) = NULL;
+	MODULE_ACTION *initptr = NULL;
 	const char *build = NULL;
 	char *name = modname;
 	char *end = NULL;
@@ -111,27 +111,27 @@ CF_Result cf_module(int *vp, char *modname, long extra, dbref player, char *cmd)
 	mp->next = mushstate.modules_list;
 	mushstate.modules_list = mp;
 
-	mp->process_command = (int (*)(dbref, dbref, int, char *, char *[], int))dlsym_format(handle, "mod_%s_%s", name, "process_command");
-	mp->process_no_match = (int (*)(dbref, dbref, int, char *, char *, char *[], int))dlsym_format(handle, "mod_%s_%s", name, "process_no_match");
-	mp->did_it = (int (*)(dbref, dbref, dbref, int, const char *, int, const char *, int, int, char *[], int, int))dlsym_format(handle, "mod_%s_%s", name, "did_it");
-	mp->create_obj = (void (*)(dbref, dbref))dlsym_format(handle, "mod_%s_%s", name, "create_obj");
-	mp->destroy_obj = (void (*)(dbref, dbref))dlsym_format(handle, "mod_%s_%s", name, "destroy_obj");
-	mp->create_player = (void (*)(dbref, dbref, int, int))dlsym_format(handle, "mod_%s_%s", name, "create_player");
-	mp->destroy_player = (void (*)(dbref, dbref))dlsym_format(handle, "mod_%s_%s", name, "destroy_player");
-	mp->announce_connect = (void (*)(dbref, const char *, int))dlsym_format(handle, "mod_%s_%s", name, "announce_connect");
-	mp->announce_disconnect = (void (*)(dbref, const char *, int))dlsym_format(handle, "mod_%s_%s", name, "announce_disconnect");
-	mp->examine = (void (*)(dbref, dbref, dbref, int, int))dlsym_format(handle, "mod_%s_%s", name, "examine");
-	mp->dump_database = (void (*)(FILE *))dlsym_format(handle, "mod_%s_%s", name, "dump_database");
-	mp->db_grow = (void (*)(int, int))dlsym_format(handle, "mod_%s_%s", name, "db_grow");
-	mp->db_write = (void (*)(void))dlsym_format(handle, "mod_%s_%s", name, "db_write");
-	mp->db_write_flatfile = (void (*)(FILE *))dlsym_format(handle, "mod_%s_%s", name, "db_write_flatfile");
-	mp->do_second = (void (*)(void))dlsym_format(handle, "mod_%s_%s", name, "do_second");
-	mp->cache_put_notify = (void (*)(UDB_DATA, unsigned int))dlsym_format(handle, "mod_%s_%s", name, "cache_put_notify");
-	mp->cache_del_notify = (void (*)(UDB_DATA, unsigned int))dlsym_format(handle, "mod_%s_%s", name, "cache_del_notify");
+	mp->process_command = (MODULE_PROCESS_COMMAND *)dlsym_format(handle, "mod_%s_%s", name, "process_command");
+	mp->process_no_match = (MODULE_PROCESS_NO_MATCH *)dlsym_format(handle, "mod_%s_%s", name, "process_no_match");
+	mp->did_it = (MODULE_DID_IT *)dlsym_format(handle, "mod_%s_%s", name, "did_it");
+	mp->create_obj = (MODULE_OBJECT *)dlsym_format(handle, "mod_%s_%s", name, "create_obj");
+	mp->destroy_obj = (MODULE_OBJECT *)dlsym_format(handle, "mod_%s_%s", name, "destroy_obj");
+	mp->create_player = (MODULE_CREATE_PLAYER *)dlsym_format(handle, "mod_%s_%s", name, "create_player");
+	mp->destroy_player = (MODULE_OBJECT *)dlsym_format(handle, "mod_%s_%s", name, "destroy_player");
+	mp->announce_connect = (MODULE_ANNOUNCE *)dlsym_format(handle, "mod_%s_%s", name, "announce_connect");
+	mp->announce_disconnect = (MODULE_ANNOUNCE *)dlsym_format(handle, "mod_%s_%s", name, "announce_disconnect");
+	mp->examine = (MODULE_EXAMINE *)dlsym_format(handle, "mod_%s_%s", name, "examine");
+	mp->dump_database = (MODULE_FILE *)dlsym_format(handle, "mod_%s_%s", name, "dump_database");
+	mp->db_grow = (MODULE_GROW *)dlsym_format(handle, "mod_%s_%s", name, "db_grow");
+	mp->db_write = (MODULE_ACTION *)dlsym_format(handle, "mod_%s_%s", name, "db_write");
+	mp->db_write_flatfile = (MODULE_FILE *)dlsym_format(handle, "mod_%s_%s", name, "db_write_flatfile");
+	mp->do_second = (MODULE_ACTION *)dlsym_format(handle, "mod_%s_%s", name, "do_second");
+	mp->cache_put_notify = (MODULE_CACHE *)dlsym_format(handle, "mod_%s_%s", name, "cache_put_notify");
+	mp->cache_del_notify = (MODULE_CACHE *)dlsym_format(handle, "mod_%s_%s", name, "cache_del_notify");
 
 	if (!mushstate.standalone)
 	{
-		if ((initptr = (void (*)(void))dlsym_format(handle, "mod_%s_%s", name, "init")) != NULL)
+		if ((initptr = (MODULE_ACTION *)dlsym_format(handle, "mod_%s_%s", name, "init")) != NULL)
 		{
 			(*initptr)();
 		}
