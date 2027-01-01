@@ -5372,6 +5372,11 @@ def test_bbs(new_server, checks):
     text = start_with(lambda old: re.sub(r"(?m)^(\d{10})\n5$", lambda match: f"{int(match.group(1)) - 5 * 86400}\n5", old))
     checks.check("two old messages go away", titles == 10 and wait_for(lambda: wizard.run("@bbread 1").count("1/") == 8), titles)
 
+    # Players that do not exist
+    for kind, place in (("author", r"^(M\n\d+)\n\d+$"), ("member", r"^(P)\n\d+$")):
+        start_with(lambda old, place=place: re.sub("(?m)" + place, r"\1\n1798765143", old))
+        checks.check(f"{kind} that does not exist", wizard.run("@bbread 1").count("1/") == 8, kind)
+
     # A file that is cut or damaged: what comes before is kept, and so is a copy
     for name, content in (("cut", text[:len(text) * 2 // 3]), ("damaged", text.replace("\nM\n", "\nM\nx", 1)), ("other", "+V9\n"), ("empty", "")):
         for path in glob.glob(data + ".damaged*"):
