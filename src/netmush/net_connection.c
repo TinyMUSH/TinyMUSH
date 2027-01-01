@@ -43,7 +43,7 @@ extern int bsd_io_output_process(DESC *d);
  *             Valid codes correspond to predefined disconnection types.
  *
  * @return const char* Pointer to a static string describing the disconnect reason.
- *         Returns NULL if the reason code is invalid or out of range.
+ *         The first one if the reason code is out of range.
  *
  * @note The returned strings are static constants and should not be modified
  * @note Used in logging functions like log_write() for connection tracking
@@ -73,7 +73,7 @@ inline char *bsd_conn_reason_string(int reason)
 	{
 		return (char *)reason_strings[reason];
 	}
-	return NULL;
+	return (char *)reason_strings[0];
 }
 
 /**

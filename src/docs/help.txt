@@ -551,7 +551,8 @@ Control			Conventions		Costs
 Credits			Delimiters		Enactor
 Exits			FAILURE			FLAG LIST
 FLAGS			FUNCTION LIST		FUNCTIONS
-HOMES			LINKING			LISTENING
+HEARER			HOMES			LINKING
+LISTENING
 LISTS			LOCAL REGISTERS		Location
 Locks			LOOPING			Matching
 Modules			MONEY			Moving
@@ -562,8 +563,8 @@ REGEXPS
 ROBBERY			Scan Order		SEARCH CLASSES		
 SEMAPHORES		Slices			SPOOFING
 STACK			SUBSTITUTIONS		SUCCESS			
-SWITCHES		Syntax			User Commands		
-Zone Control		ZONE OBJECTS
+SWITCHES		Syntax			User Commands
+WILDCARDS		Zone Control		ZONE OBJECTS
  
 & throw
 & drop
@@ -732,7 +733,7 @@ in the object that you just entered.
   following the attribute name. Flag letters may appear within the brackets
   also, to indicate the status of the attribute; if the flag letters are
   in parentheses, they indicate flags for the global definition of all
-  attribute with that name. See 'help @set2' for details.
+  attribute with that name. See 'help ATTRIBUTE FLAGS' for details.
  
   If you specify a wildcarded attribute name, then only those attributes
   that match are shown. So, 'exam me/v?' will show all your attributes that
@@ -864,7 +865,7 @@ Continued in 'help give2'.
 & give2
  
 If you are not a Wizard, and you try to give money to a player, you
-will be told, "That player doesn't need that many <money nane>!" if
+will be told, "That player doesn't need that many <money name>!" if
 the amount they would have after your donation would exceed the
 value of the configuration parameter earn_limit.
  
@@ -1097,7 +1098,7 @@ location, and the destination is the object's home.
 & info
   Command: INFO
 
-  This command is intened for the use of automated MUSH list data gatherers
+  This command is intended for the use of automated MUSH list data gatherers
   and the like. It returns the MUSH's name, its start time, the number
   of connected players, the number of objects in the database, and the
   MUSH version in an easy-to-parse format. That format is as follows:
@@ -1351,7 +1352,7 @@ Topic: Movement (object's new location is registered)
   (See 'help look' for a description of what that entails.)
  
 - If the mover is a player, the mover has less money than is specified
-  by the configuraton parameter earn_limit, then the mover has a percentage
+  by the configuration parameter earn_limit, then the mover has a percentage
   chance equal to the find_money_chance configuration parameter, to get
   a single unit of money, receiving the message, "You found a <coin>!"
  
@@ -1742,7 +1743,7 @@ See also: pose, @emit
   A nonzero Output Lost count normally indicates that the player performed
   one or more commands that generated a great deal of output -- more than
   the output buffer could hold. This may be the result of attempting to
-  examine a very large object, for isnstance. It may also indicate network
+  examine a very large object, for instance. It may also indicate network
   problems, or that the player is generating output faster than the network
   or his client can process it.
  
@@ -1928,8 +1929,8 @@ Example:
  
   Many clients can exchange data with a game, apart from the text that the
   player sees: to draw a map, bars of health, or a list of the players. This
-  protocol is GMCP, and works with Telnet, with or without TLS. The clients of the
-  public API have the same.
+  protocol is GMCP, and works with Telnet, with or without TLS. The clients of
+  the public API have the same.
  
   Each message has a name, such as Room.Info, and often a value in JSON.
  
@@ -2060,7 +2061,7 @@ Example:
  
   A client can send anything, so do not trust these values more than what a
   player types. The server ignores a message that is not valid JSON, or longer
-  than 8000 characters. Each one counts as a command in the limit of commands
+  than 16383 characters. Each one counts as a command in the limit of commands
   of the connection, and those over this limit are lost.
  
   Example:
@@ -2242,7 +2243,7 @@ Example:
   all cron entries for objects you own (if you are not any of the
   above).
  
-  See also: @cron, @crontab, @daily
+  See also: @cron, @daily
  
 & @decompile
   Command: @decompile <object>[/<wildcard>] [=<newname>]
@@ -2438,7 +2439,7 @@ See also:  @femit, @oemit, @pemit, NOSPOOF
 & @assert
 & @break
 & @end
-  Command: @end[/<switch>] <condition>[=end action list>]
+  Command: @end[/<switch>] <condition>[=<end action list>]
  
   @end stops the execution of an action list. If <condition> is met,
   <end action list> is executed and the remainder of the action list that
@@ -2569,7 +2570,7 @@ Available switches:
   /noeval - Don't evaluate <message>.
   /spoof  - Make <obj> the enactor.
  
-See also: @femit, @fsay, say, @force
+See also: @femit, say, @force
  
 & @find
   Command: @find <name>[,<low>[,<high>]]
@@ -2782,7 +2783,7 @@ See also: @femit, @fsay, say, @force
 & @link2
  
   Linking an exit costs 1 coin, and if the exit was owned by someone else,
-  you also reimburse the the former owner 1 coin (making the total cost to
+  you also reimburse the former owner 1 coin (making the total cost to
   you 2 coins).
  
   If you are not a Wizard and do not have the link_to_anything power, in
@@ -3759,7 +3760,7 @@ Example:
  
   @set/quiet does the same without a message.
  
-  See also: @lock, @lock, examine, FLAGS, ATTRIBUTE FLAGS.
+  See also: @lock, examine, FLAGS, ATTRIBUTE FLAGS.
  
 & @sshkey
   Command: @sshkey
@@ -3787,17 +3788,17 @@ Example:
   See also: @password.
  
 & @stats
-  Command: @stats[/all] [<player>]
+  Command: @stats[/all|/me] [<player>]
  
   Without any switches or additional arguments, this command displays
   the number of objects in the database, and the dbref of the next item
   that will be created. This version of the command is free.
  
   @stats/all gives a  breakdown by object types. If <player> is specified,
-  the breakdown for the named player is given. You may not list individual
-  counts for other players unless you control them or have the stat_any 
-  power. These versions of the command are computationally expensive, and
-  cost the same as a @search.
+  the breakdown for the named player is given, and @stats/me gives your own.
+  You may not list individual counts for other players unless you control
+  them or have the stat_any power. These versions of the command are
+  computationally expensive, and cost the same as a @search.
  
   See also: stats().
 
@@ -3921,9 +3922,10 @@ this failure to pass the lock will result in the @tofail verb set being run.
 Teleporting through an exit, is just like moving through that exit.
 Otherwise, a destination check is done. 'home' is always valid. Otherwise,
 you must control the destination, or you must be able to teleport
-anywhere, or the the destination must be JUMP_OK and the object being
+anywhere, or the destination must be JUMP_OK and the object being
 teleported must pass the destination's TeleportLock. If none of these
-criteria apply, then the @tfail verb set will be run.
+criteria apply, then the @tfail verb set will be run. Nothing can go inside
+of itself, or of something that it contains.
  
 If the config parameter fascist_teleport is enabled, you must also control
 the absolute location of the destination, or that absolute location
@@ -4024,7 +4026,7 @@ See also: JUMP_OK, FIXED, home, @lock
   The second form clears the locked flag on the indicated attribute of the
   named object.  This allows the attribute to change ownership to the new
   owner automatically when the object is @chowned, and allows the owner
-  of the object to @chown the attribute to themself or to overwrite it.
+  of the object to @chown the attribute to themselves or to overwrite it.
   You must own the attribute to be unlocked, but you do not need to own the
   object.
  
@@ -4202,7 +4204,7 @@ See also: JUMP_OK, FIXED, home, @lock
            @wcheck/all
  
   Looks for what is missing in what you built, such as a description or the
-  way back of an exit. It changes nothing: these are only advices.
+  way back of an exit. It changes nothing: this is only advice.
  
   With an object, it looks at this one. With /me, or without anything, it
   looks at all your objects, for the price of a @search. Wizards can look at
@@ -4349,9 +4351,9 @@ See also: JUMP_OK, FIXED, home, @lock
  
   When setting an alias, the alias is checked to see that it is both a legal
   player name and not already in use.  Only if both checks succeed for all the
-  names is the alias set; otherwise, the old one stays. To ensure that these checks are performed, this attribute can
-  be modified only through the @alias command (i.e., it cannot be changed
-  by @edit and similar commands).
+  names is the alias set; otherwise, the old one stays. To ensure that these
+  checks are performed, this attribute can be modified only through the @alias
+  command (i.e., it cannot be changed by @edit and similar commands).
  
   A player can take one of these aliases as a name with @name. The old name
   becomes an alias in its place, so that the player keeps both.
@@ -4635,7 +4637,7 @@ See also: JUMP_OK, FIXED, home, @lock
   Any message that <object> receives -- such as those spoken, posed,
   emitted, whispered, paged, as well as generated from actions, such
   as movement -- is checked against the @listen attribute. When the object
-  hears something that matches the pattern, it triggers the appropritae
+  hears something that matches the pattern, it triggers the appropriate
   @ahear / @aahear / @amhear attribute, passing the stack (%0 - %9)
   substitutions according to the results of the pattern match.
  
@@ -4695,8 +4697,21 @@ See also: JUMP_OK, FIXED, home, @lock
   Example: @odesc vase = carefully inspects the vase.
   See also: look, @adescribe, @describe, @idesc.
  
+& @ofail
+  Command: @ofail <object> = <message>
+  Attribute: Ofail
+ 
+  Sets the message (prefixed by the player's name) that is shown to others in
+  the room when someone fails the default lock of <object>: when they cannot
+  pick it up, go through it if it is an exit, or when they look at it. 'help
+  @fail' has the details.
+ 
+  Example:
+    > @ofail table = strains to lift the table, but it is too heavy for %o.
+  See also: get, @afail, @fail, @osuccess, FAILURE.
+ 
 & @osuccess
-  Command: @osuccess <object> = <message>]
+  Command: @osuccess <object> = <message>
   Attribute: Osucc
  
   Sets the message (prefixed by the player's name) that is shown to others in
@@ -4841,7 +4856,7 @@ See also: give, Charges.
  
 Command: @sex <object> = <gender>
  
-Sets the SEX attribute on an object. This is used to determine whic
+Sets the SEX attribute on an object. This is used to determine which
 pronouns to use when replacing %p, %o, %s, and %a parameters in
 messages that apply to <object>.  Genders that start with M or m are
 considered male, those starting with F, f, W, or w are considered
@@ -4920,7 +4935,7 @@ Example: @sex me = female
   If a location has the SPEECHMOD flag, non-speechmodified objects in 
   that location have their speech formatted according to that location's
   @speechformat, with the message passed as %0 and the speech type as %1.
-  (A personal @speechformat thus supercedes the location's @speechformat.)
+  (A personal @speechformat thus supersedes the location's @speechformat.)
  
   Continued in 'help @speechformat2'.
  
@@ -5298,7 +5313,7 @@ Example: @sex me = female
   If a room is LINK_OK, anyone who passes its LinkLock can link exits
   to it (but still not from it).
  
-  You may also @forwardlist to, @drain, and @notify any LINK_OK objet
+  You may also @forwardlist to, @drain, and @notify any LINK_OK object
   whose LinkLock you past.
  
   See @link.
@@ -5697,7 +5712,7 @@ Example: @sex me = female
   Flag: SPEECHMOD (")
  
   If this flag is set, when the object attempts to say or pose (or is the
-  the target of @fsay or @fpose), it is checked for the @speechformat
+  target of @fsay or @fpose), it is checked for the @speechformat
   attribute.
  
   If this flag is set on a location, objects in that location are subject
@@ -5951,7 +5966,7 @@ and, if there's a match, then <action sequence> will be executed, where
 <action sequence> is a semi-colon-separated list of commands to perform.
 The match is normally a wildcard match (see 'help Wildcards'), but
 if the attribute has the Regexp flag, then it is a regexp match
-(see 'help Regexps). Regexp matches are case-insensitive, unless the
+(see 'help Regexps'). Regexp matches are case-insensitive, unless the
 Case flag is set on the attribute. Any wildcards/regexp data matched
 is available in the stack variables %0 through %9.
  
@@ -6146,6 +6161,28 @@ don't want it that way. For example:
     You see someone special.
     --
  
+& WILDCARDS
+  Topic: WILDCARDS
+ 
+  Many commands and functions take a pattern, which can have wildcards:
+ 
+    *   fits any text, even an empty one
+    ?   fits exactly one character
+    \   before one of these characters, takes it as it is
+ 
+  The pattern has to fit the whole text, and the case is ignored: 'n*' fits
+  'north' and 'North', but not 'in'.
+ 
+  In a $-command or a ^-listen, the texts that fit the wildcards are %0 for
+  the first one, %1 for the second one, and so on, up to %9:
+ 
+    > &CMD_GIVE Shop=$buy * for *:say %N buys %0 for %1.
+ 
+  The game evaluates a pattern in a function before it uses it. Write the
+  backslash twice there, or use lit().
+ 
+  See also: REGEXPS, USER COMMANDS, @listen, strmatch(), wildmatch().
+ 
 & REGEXPS
   Topic: REGEXPS (Regular Expressions)
  
@@ -6160,6 +6197,9 @@ don't want it that way. For example:
   In a regular expression match, the substring of the string which matched
   the regexp pattern is %0; %1 through %9 are the substrings of the string
   which matched parenthesized expressions within the regexp pattern. 
+ 
+  A search that takes too long finds nothing. This happens with a repetition
+  inside of another one, such as '(a+)+$', on a long text.
  
   Continued in 'help regexps2'.
 
@@ -6299,7 +6339,7 @@ don't want it that way. For example:
   does not cause the current matching position to be changed. Lookahead
   assertions start with  (?=  for positive assertions and (?! for
   negative assertions. For example, lookbehind assertions start with
-  (?<=  for  positive  asser- tions and (?<! for negative assertions.
+  (?<=  for  positive  assertions and (?<! for negative assertions.
 
   Assertion subpatterns are not capturing subpatterns, and may not
   be repeated, because it makes no sense to assert the same thing
@@ -6634,7 +6674,7 @@ See also: @link, @open.
  
   See the following help topics for the relevant function lists:
  
-  Attribute Functions: retrievel of attribute-related information.
+  Attribute Functions: retrieval of attribute-related information.
   Grid Functions: manipulation of object grids.
   List Functions: manipulation of lists.
   Eval Functions: execution control, output, local registers, side-effects.
@@ -7023,7 +7063,7 @@ See also: @link, @open.
   of cells per grid is configurable; see 'wizhelp gridsize_limit' for details.
   If the caller already had a grid, this new one replaces it.
  
-  If <data> is provided, the grid is popluated with that data. The elements
+  If <data> is provided, the grid is populated with that data. The elements
   of each row is separated by <elem delim> (defaults to a space). Each row
   is separated by <row delim> (also defaults to a space, so you will need
   to specify at least one of the delimiters if you have more than one column).
@@ -7173,10 +7213,25 @@ enclosed in a lit().
   to that room if it is LINK_OK.
   See also: @link, ABODE, LINK_OK.
 
+& HEARER
+  Topic: HEARER
+ 
+  An object can hear if at least one of these is true:
+ 
+    - It is a connected player.
+    - It is a PUPPET.
+    - It has a @listen attribute.
+    - It is set MONITOR, and has an attribute with a ^-listen pattern.
+ 
+  When something that can hear enters or leaves a place, the others there see
+  that it has arrived or has left.
+ 
+  See also: LISTENING, @listen, MONITOR, PUPPET, hears().
+ 
 & LISTENING
   Topic: LISTENING
  
-  Thee are two ways to listen for something in a room. The easiest way
+  There are two ways to listen for something in a room. The easiest way
   is to use a combination of @listen and @ahear/@aahear/@amhear. The
   second way is to use a "^" pattern in an attribute, similar to the way
   "$" is used for user-defined commands. The attribute takes the form:
@@ -7222,7 +7277,7 @@ enclosed in a lit().
   to use a name, but it also makes code more readable. Register names must
   begin with a letter, and can contain only letters, numbers, or the
   punctuation characters _, -, ., and #. A register name cannot be more
-  than 31 characters long. The total number of these that can be set by
+  than 63 characters long. The total number of these that can be set by
   an action is limited by a global configuration parameter, register_limit.
  
   The local registers are normally cleared at the start of each command,
@@ -7240,7 +7295,7 @@ enclosed in a lit().
   compute time needed.
  
   Local registers are set via the setq() and setr() functions, as well as
-  a variety of speciaized functions, such as regmatch(). Local registers
+  a variety of specialized functions, such as regmatch(). Local registers
   are read via the r() function or the %q substitution.
  
   See also: setq(), setr(), lregs(), qvars(), qsub(), SUBSTITUTIONS.
@@ -7526,7 +7581,7 @@ See also: hasmodule(), modules().
   Example:
     ... From TinyJerk's perspective ...
     > @emit Wizard is a jerk!
-    Wizard is a jerk.
+    Wizard is a jerk!
  
    ... From Wizard's perspective, Wizard is set NOSPOOF ...
    [TinyJerk(#226)] Wizard is a jerk!
@@ -7600,7 +7655,7 @@ See also: hasmodule(), modules().
                names can be used. '%_<foo>' is equivalent to 'x(foo)'.
     %x<code> = ANSI color substitution. If you want to use XTERM
                codes, enclose it in angle brackets. See ANSI() for a better
-               description of the options avalable.
+               description of the options available.
     %i0-%i9  = %i0 to %i9 are the iter() text for the delta level specified.
                %i0 is the same as ##. Equivalent to itext(sub(ilev(),<num>)).
     %i-<num> = %i-0 to %i-9 are equivalent to itext(0) - itext(9).
@@ -7734,7 +7789,7 @@ performed and the walk down the list stops.
   - If zones are enabled, the player's ZMO is checked for $command matches.
     STOP applies as above.
  
-  - All objects in the master room are checked for $commmand matches.
+  - All objects in the master room are checked for $command matches.
     STOP applies as above.
  
   - The master room itself is checked for $command matches. STOP applies.
@@ -7820,7 +7875,7 @@ performed and the walk down the list stops.
   See also: @sex, SUBSTITUTIONS, PARENT OBJECTS.
  
 & wordpos()
-  Function: wordpos(<string>, <charpos>[, <delim>)
+  Function: wordpos(<string>, <charpos>[, <delim>])
  
   Returns the number of the word within <string> where the character position
   <charpos> falls.  Spaces between words are treated as belonging to the word
@@ -7946,7 +8001,7 @@ performed and the walk down the list stops.
     > think remflags(lcon(here), |PD)      (neither players nor dark)
     #83 #91
  
-  See also: andflags(), orflags(), filter(), lsearch().
+  See also: andflags(), orflags(), filter(), search().
 
 & STRDELETE()
 & delete()
@@ -8385,7 +8440,7 @@ performed and the walk down the list stops.
   the number, i.e., 5 seconds formatted as '$2xs' is ' 5s'.
  
   If 'z' is given, if the number is zero, nothing is printed, i.e., 60 seconds
-  as '$xzm $xzs' is  is '1m ' while 59 seconds as the same is ' 59s'.
+  as '$xzm $xzs' is '1m ' while 59 seconds as the same is ' 59s'.
   If 'Z' is given, if the number is zero, nothing is printed, unless there's
   a non-zero greater increment, i.e., 3600 seconds is 1 hour, which is 
   greater than 1 minute, thus formatted as '$xzh $xZm $xs' it is '1h 0m 0s'.
@@ -8452,7 +8507,7 @@ performed and the walk down the list stops.
   Function: bound(<number>[,<minimum>[,<maximum>]])
  
   This function enforces bounds-checking on a number. If <minimum> is
-  non-empty, and <number> is less than <minimum>, it will be set to <mininum>.
+  non-empty, and <number> is less than <minimum>, it will be set to <minimum>.
   If <maximum> is non-empty, and <number> is greater than <maximum>, it will
   be set to <maximum>. Whitespace is ignored when checking emptiness, but
   non-numeric strings (such as 'abc') will be treated as 0.
@@ -8489,7 +8544,7 @@ performed and the walk down the list stops.
   See also: ladd(), max(), min().
  
 & MAX()
-  Function: max(<number1>,<number2>[,<numberN]...)
+  Function: max(<number1>,<number2>[,<numberN>]...)
  
   Returns the largest number from among its arguments.
   Up to 30 arguments may be specified.
@@ -8505,7 +8560,7 @@ performed and the walk down the list stops.
   See also: min(), lmax()
 
 & MIN()
-  Function: min(<number1>,<number2>[,<numberN]...)
+  Function: min(<number1>,<number2>[,<numberN>]...)
  
   Returns the smallest number from among its arguments.
   Up to 30 arguments may be specified.
@@ -8768,7 +8823,7 @@ performed and the walk down the list stops.
       4
  
 & VDOT()
-  vdot(<vector>,<vector>[,<delim>][,<output delim>])
+  vdot(<vector>,<vector>[,<delim>])
  
   Returns the dot product of two vectors. The dot product of two
   vectors is a scalar. (a,b,c) * (x,y,z) = aw + bx + cz
@@ -8778,7 +8833,7 @@ performed and the walk down the list stops.
       20
  
 & VMAG()
-  vmag(<vector>[,<delim>]
+  vmag(<vector>[,<delim>])
  
   Returns the magnitude of a vector, using a euclidean distance metric.
   That is, for vector a b c d, returns sqrt(a^2+b^2+c^2+d^2).
@@ -8833,8 +8888,8 @@ performed and the walk down the list stops.
   Examples:
     > @pemit me=vunit(2 0 0)
       1 0 0
-    > @pemit me=vmul(vunit(5 6 7),vmag(5 6 7))
-      5 6 7
+    > @pemit me=vunit(3 4)
+      0.6 0.8
 
 & INC()
   Function: inc(<number>)
@@ -9106,7 +9161,7 @@ performed and the walk down the list stops.
  
 & SUBEVAL()
  
-  This function is similar to S(), but it performs only pronoun substituion
+  This function is similar to S(), but it performs only pronoun substitution
   in a string; it does not perform function evaluation.
  
   Example:
@@ -9264,7 +9319,7 @@ performed and the walk down the list stops.
   then the first substring is 'cookies' and the second substring is '30'.
   If <register list> is '3 5', then %q3 will become 'cookies' and %q5
   will become '30'. If <register list> was '-1 5', then the 'cookies' 
-  substring would simply be discarded, thogh %q5 would still be '30'.
+  substring would simply be discarded, though %q5 would still be '30'.
  
   See also: strmatch(), regmatch(), regmatchi(), wildparse().
  
@@ -9274,7 +9329,7 @@ performed and the walk down the list stops.
   Returns 1 if <text> is a valid regular expression, and 0 if not.
  
   Example:
-    > think isregexp(a+b) isregexp(+)
+    > think [isregexp(a+b)] [isregexp(+)]
     1 0
  
   See also: regmatch(), REGEXPS.
@@ -9357,7 +9412,7 @@ performed and the walk down the list stops.
   up to ten strings.
  
   For example, if <string> is 'cookies=30' and <regexp> is '(.+)=([0-9]*)'
-  and <list> is 'x y z', the the 0th substring matched is 'cookies=30'
+  and <list> is 'x y z', the 0th substring matched is 'cookies=30'
   (which is set into the named variable 'x'), the 1st substring is
   'cookies' (set into 'y'), and the 2nd substring is '30' (set into 'z').
  
@@ -10674,7 +10729,7 @@ performed and the walk down the list stops.
         c - cyan foreground             C - cyan background
         w - white foreground            W - white background
  
-  For example, "ansi(fc, Test)" would hilight "Test" in flashing cyan.
+  For example, "ansi(fc, Test)" would highlight "Test" in flashing cyan.
  
   Continued in 'help ansi2'.
  
@@ -11018,7 +11073,7 @@ performed and the walk down the list stops.
     You say, "2|3|4|5|6"
  
 & LRAND()
-  Function: lrand(<range bottom>,<range top>,<times>,[,<output delim>])
+  Function: lrand(<range bottom>,<range top>,<times>[,<output delim>])
  
   Returns a list with <times> elements separated by <output delim> (or
   a space if not specified), of random numbers between <range bottom>
@@ -11099,10 +11154,11 @@ performed and the walk down the list stops.
   See also: reverse().
 
 & BEFORE()
-  Function: before(<string1>, <string2>)
+  Function: before(<string1>[, <string2>])
  
   Returns the portion of <string1> that occurs before <string2>.  If <string2>
-  does not occur in <string1>, the entire string is returned.
+  does not occur in <string1>, the entire string is returned. Without
+  <string2>, a space is used.
   If you want to return the portion of the string after the first space,
   use the first() function instead.
  
@@ -11116,10 +11172,11 @@ performed and the walk down the list stops.
   See also: after(), first(), rest().
 
 & AFTER()
-  Function: after(<string1>, <string2>)
+  Function: after(<string1>[, <string2>])
  
   Returns the portion of <string1> that occurs after <string2>.  If <string2>
-  does not occur in <string1>, a null string is returned.
+  does not occur in <string1>, a null string is returned. Without
+  <string2>, a space is used.
   If you want to return the portion of the string after the first space,
   use the rest() function instead.
  
@@ -11298,11 +11355,11 @@ performed and the walk down the list stops.
     3 - oranges - 7
     You say, ""
     > @eval list(lnum(1,5),## - #@ - #! - [iter(lnum(##),##:#@:#!)])
-    1 - 1 - 1 - 0:1:2
-    2 - 2 - 1 - 0:1:2 1:2:2
-    3 - 3 - 1 - 0:1:2 1:2:2 2:3:2
-    4 - 4 - 1 - 0:1:2 1:2:2 2:3:2 3:4:2
-    5 - 5 - 1 - 0:1:2 1:2:2 2:3:2 3:4:2 4:5:2
+    1 - 1 - 0 - 0:1:1
+    2 - 2 - 0 - 0:1:1 1:2:1
+    3 - 3 - 0 - 0:1:1 1:2:1 2:3:1
+    4 - 4 - 0 - 0:1:1 1:2:1 2:3:1 3:4:1
+    5 - 5 - 0 - 0:1:1 1:2:1 2:3:1 3:4:1 4:5:1
  
   See also: iter(), ibreak(), itext(), inum(), ilev(), parse(), loop().
  
@@ -11380,7 +11437,7 @@ performed and the walk down the list stops.
   This function behaves identically to parse(), but, instead of returning
   a list of words, it returns each result on a separate line, outputting
   it directly to the enactor. The result of the function itself is an
-  emtpy string.
+  empty string.
  
   This function is also otherwise identical to list(), except that 
   successive calls of it cannot be nested. The replacement of the
@@ -11708,7 +11765,7 @@ performed and the walk down the list stops.
 & UPRIVATE()
   Function: uprivate([<obj>/]<attr>[,<arg>]...)
  
-  The uprivate() function is almots identical to u() in function: it
+  The uprivate() function is almost identical to u() in function: it
   evaluates an attribute, either from the object performing the function,
   or another object that you control or has the same owner as you, passing
   in arguments and returning the result. When evaluating the fetched
@@ -11729,7 +11786,7 @@ performed and the walk down the list stops.
   Function: ucall(<registers to pass>,<registers to restore>,
                   [<obj>/]<attr> [,<arg1>, ..., <argN>])
  
-  Similar to u(), this function evaluates an atribute, passing in arguments
+  Similar to u(), this function evaluates an attribute, passing in arguments
   and returning the result. However, it allows you to limit what local
   registers are visible to the user function being called, and, after
   the evaluation, selectively restore the original values of those local
@@ -12217,7 +12274,7 @@ performed and the walk down the list stops.
 & LOCALIZE()
   Function: localize(<expression>)
  
-  This function evalutes <expression> in a 'local' scope; this means
+  This function evaluates <expression> in a 'local' scope; this means
   that the r-registers are preserved before <expression> is evaluated,
   and restored after the evaluation. This allows the <expression>
   embedded within to access the previous values of the r-registers,
@@ -12231,7 +12288,7 @@ performed and the walk down the list stops.
   Function: private(<expression>)
  
   This function evaluates <expression> in a 'private' scope. This means
-  that r-registers are preserved, the r-registers are cleared cleared,
+  that r-registers are preserved, the r-registers are cleared,
   the <expression> is evaluated, and then the original r-registers are
   restored. This allows r-registers to be freely used within the
   expression without any side-effects.
@@ -12335,7 +12392,7 @@ performed and the walk down the list stops.
     > say parent(me)
     You say, "#-1"
     > say My va is [v(va)].
-    You say, "My va is "
+    You say, "My va is ."
     > @parent me=test
     Parent set.
     > say parent(me)
@@ -12528,7 +12585,7 @@ performed and the walk down the list stops.
   (the '<number> record' that the WHO command displays).
  
 & SHUFFLE()
-  Function:  shuffle(<word1> <word2> <...<wordN>[,<delim>][,<output delim>])
+  Function:  shuffle(<word1> <word2> ... <wordN>[,<delim>][,<output delim>])
  
   This function shuffles the order of words in a list, returning a random
   permutation of its elements.
@@ -12571,7 +12628,7 @@ performed and the walk down the list stops.
   See also:  SHUFFLE()
 
 & SORT()
-  Function: sort(<list>[, <sort type>[, <delim>][, <output delim>])
+  Function: sort(<list>[, <sort type>[, <delim>[, <output delim>]]])
  
   Takes a list of words, numbers, or dbref, and sorts them into ascending
   order.  Lexicographic order is used for words, and numeric order is used
@@ -12777,8 +12834,8 @@ performed and the walk down the list stops.
 & PI()
   Function: pi([<precision>])
  
-  Returns the value of the trigonometric constant pi to <precision> decimal places.
-  If precision is not specified, it defaults to 17 digits.
+  Returns the value of the trigonometric constant pi to <precision> decimal
+  places. If precision is not specified, it defaults to 17 digits.
  
   Example:
     > say pi()
@@ -13215,7 +13272,7 @@ performed and the walk down the list stops.
   See also: filter(), istrue(), isfalse()
   
 & fold()
-  Function: fold([<obj>/]<attr>, <list>[, <base-case>[, <delim>])
+  Function: fold([<obj>/]<attr>, <list>[, <base-case>[, <delim>]])
  
   This function iteratively processes a list through a function, feeding
   the result of one step into the next step as %0, passing in the next
@@ -13225,7 +13282,7 @@ performed and the walk down the list stops.
   If a base case is provided, it is used as the initial %0. If not, the first
   list element is passed as %0 and the second is passed as %1, and subsequent
   iterations proceed normally (in this case, %2 is initially 1, and the
-  next iteration makes it 3, since it's the third element geting processed).
+  next iteration makes it 3, since it's the third element getting processed).
   
   <delimiter> may be used to specify a delimiter other than space, but you
   must specify a base case in order to specify the delimiter.
@@ -13324,7 +13381,7 @@ performed and the walk down the list stops.
 & R()
   Function: r(<number or letter>)
  
-  The r() function is used to access "local reigsters", and returns
+  The r() function is used to access "local registers", and returns
   the contents of the specified register.
  
   This is equivalent to the substitution %q<number> or %q<letter>;
@@ -13516,7 +13573,7 @@ performed and the walk down the list stops.
   the calling object. This is potentially computationally expensive and
   should be avoided if possible.
  
-  See also: x(), setx(), store(), lvars(), clearvars().
+  See also: x(), setx(), store(), clearvars().
  
 & CLEARVARS()
   Function:  clearvars()
@@ -14616,8 +14673,8 @@ performed and the walk down the list stops.
  
   With <slave>, it returns these fields, or only <field>:
     state   - running; waiting, if it stopped and starts again soon; missing, if
-              it is not installed; off, if this game does not use it, or could not
-              open its port.
+              it is not installed; off, if this game does not use it, or could
+              not open its port.
     pid     - Its process number, or 0 if it does not run.
     started - Time of its start in seconds, as secs(), or 0.
     stops   - Times that it stopped since the game started or
@@ -14739,7 +14796,7 @@ performed and the walk down the list stops.
   and another attribute DBREFS, which contains the dbrefs of the main JUMP_OK
   location of these areas, "#20 #9000 #5000". We want to return a list of
   dbrefs, corresponding to the names of the places sorted alphabetically. The
-  places sorted this way wouuld be "Benden Fort Ista", so we want the final
+  places sorted this way would be "Benden Fort Ista", so we want the final
   list to be "#9000 #20 #5000". The functions, using munge(), are simple:
  
   > &sort_alpha me=[sort(%0)]
@@ -14749,13 +14806,13 @@ performed and the walk down the list stops.
   Function: alphamax(<string1>, <string2>, ..., <stringN>)
  
   Takes up to ten strings, and returns the string which is 
-  lexicogrpahically biggest.
+  lexicographically biggest.
  
 & ALPHAMIN()
   Function: alphamin(<string1>, <string2>, ..., <stringN>)
  
   Takes up to ten strings, and returns the string which is 
-  lexicogrpahically smallest.
+  lexicographically smallest.
  
 & ART()
   Function: art(<string>)
@@ -14766,7 +14823,7 @@ performed and the walk down the list stops.
 & BEEP()
   Function: beep()
  
-  This function simply outputs the beep charater, which will "ring the
+  This function simply outputs the beep character, which will "ring the
   bell" on terminals with sound. Only Wizards may use this function.
  
 & CASE()
@@ -15089,7 +15146,7 @@ performed and the walk down the list stops.
   <key> is case-sensitive.
  
 & EVAL()
-  Function: eval(<object>,<attribute)
+  Function: eval(<object>,<attribute>)
             eval(<string>)
  
   The first form of this function is identical to get_eval(), but
@@ -15768,7 +15825,7 @@ performed and the walk down the list stops.
   open_anywhere		Can @open an exit from any location.
   pass_locks		Passes all the locks.
   poll			Can set the @poll.
-  prog			Can use @program on players other than themself.
+  prog			Can use @program on players other than themselves.
   quota                 Can set quotas and view anyone's quota.
   search		Can @search anyone.
   see_all		Can examine and see attributes like a wizard.
@@ -15787,7 +15844,7 @@ performed and the walk down the list stops.
   See also: @power
  
 & STRUCTURE()
-  Function:  structure(<struct>,<names>,<types>[,<defaults>[,<sep>[,<delim>]]])
+  Function:  structure(<struct>,<names>,<types>,<defaults>[,<sep>[,<delim>]])
  
   This function creates a structure definition called <structure>. <names>
   is a space-separated list of component names. <types> is a space-separated
@@ -16008,7 +16065,7 @@ performed and the walk down the list stops.
   functionality and performance.
  
   TinyMUSH 3 is under active development, and is the standard supported
-  version of TinyMUSH for the forseeable future. The primary developers are 
+  version of TinyMUSH for the foreseeable future. The primary developers are 
   Lydia Leong ("Amberyl"), David Passmore ("Lauren"), Robby Griffin
   ("Alierak", as of 3.0 beta 18), Scott Dorr ("Myrddin", as of 3.0 beta 23),
   and Eddy Beaupre ("Tyr", as of 3.1 patchlevel 1).
@@ -16067,7 +16124,7 @@ Blank lines are normally "eaten"; to get a blank line into a news
 file, enter a line with a single space on it. You may want to avoid
 "tab" characters in news files, since some terminal types are confused
 by them. You will probably want to make individual news topics no more
-than 23 lines long, in order to accomodate screen sizes.
+than 23 lines long, in order to accommodate screen sizes.
  
 Percent-substitutions are evaluated inside files added with the
 'helpfile' config directive, so you can use ANSI color codes in
@@ -16431,7 +16488,7 @@ Continued in 'help 3.0 functions5'.
   control the evaluator, not just have the same owner as it.
  
 - Added ncomp() function for comparing numbers comp() style (very
-  useful for sortby() afficianados).
+  useful for sortby() aficionados).
  
 - Added null() function, which just eats output. (Useful for doing things
   like iter() with side-effect functions, and getting rid of the resulting
@@ -17320,7 +17377,7 @@ Continued in 'help 3.1 functions7'.
 - munge() now passes its input delimiter to the u-function, as %1.
   Idea from PennMUSH.
  
-- Added objcall(), which evalutes the text of an attribute from another
+- Added objcall(), which evaluates the text of an attribute from another
   object's perspective, like a combination of u() and objeval(). Idea
   from Joel Ricketts.
  

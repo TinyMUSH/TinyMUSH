@@ -1,10 +1,10 @@
 # Plan of the Work
 
-Updated on December 31, 2026, after v4.0.0.1627.
+Updated on January 1, 2027, after v4.0.0.1683.
 
 What remains to do, and how we work. [DESIGN.md](DESIGN.md) tells how each part was made and why, and [CHANGELOG.md](../../CHANGELOG.md) what each version changed.
 
-**No step is in progress.** The 29 steps of the plan are finished: see [below](#finished-steps).
+**No step is in progress.** All the steps of the plan are finished: see [below](#finished-steps).
 
 ## Not decided
 

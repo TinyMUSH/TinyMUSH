@@ -25,6 +25,8 @@ extern void list_pronouns(dbref player);
 
 /* eval_main.c */
 extern void mundane_char_table_init(void);
+extern void start_cpu_limit(void);
+extern bool too_much_cpu(void);
 extern void set_regexp_tokens(REGEXP_TOKENS *tokens);
 extern void stack_init(void);
 extern bool stack_is_full(void);

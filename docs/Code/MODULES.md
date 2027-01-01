@@ -214,6 +214,8 @@ A module can add operations to the [API](../API.md), for the web client and the 
 ```c
 #include "net_api_requests.h"
 
+#include <limits.h>
+
 static bool run_hello_count(dbref player, const JSON_OBJECT *request, TEXT *reply)
 {
     long group = api_read_number(request, "group", INT_MAX);

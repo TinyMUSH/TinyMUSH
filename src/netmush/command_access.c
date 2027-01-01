@@ -23,7 +23,6 @@
 #include <stdbool.h>
 #include <ctype.h>
 #include <string.h>
-#include <pcre2.h>
 #include <sys/resource.h>
 #include <sys/time.h>
 #include <dlfcn.h>

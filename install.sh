@@ -333,7 +333,7 @@ known_games()
 # netmush.conf
 # ----------------------------------------------------------------------------
 
-# conf_get FILE NAME...: value of the first line that has one of these names
+# conf_get FILE NAME...: value of the first line that has one of these names, without its comment
 conf_get()
 {
 	file=$1
@@ -342,6 +342,7 @@ conf_get()
 	awk -v names=" $* " '
 		index(names, " " $1 " ") && !/^#/ {
 			sub(/^[ \t]*[^ \t]+[ \t]+/, "")
+			sub(/[ \t]#([^0-9].*)?$/, "")
 			sub(/[ \t\r]+$/, "")
 			print
 			exit
@@ -831,7 +832,7 @@ identify()
 		OLD=$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1")
 
 		case $1 in
-		*.txz | *.tar.xz | *.tar.gz | *.tgz) KIND=backup ;;
+		*.txz | *.tgz | *.tbz | *.tar | *.tar.*) KIND=backup ;;
 		*) KIND=flatfile ;;
 		esac
 

@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 /**
@@ -335,14 +336,16 @@ CF_Result cf_divert_log(int *vp, char *str, long extra, dbref player, char *cmd)
 	int f = 0, fd = 0;
 	FILE *fptr = NULL;
 	LOGFILETAB *lp = NULL, *target = NULL;
+	struct stat info;
 
 	(void)extra;
 	(void)player;
 
 	type_str = strtok_r(str, " \t", &tokst);
-	file_str = strtok_r(NULL, " \t", &tokst);
+	/* The path goes on to the end of the line: it can have spaces */
+	file_str = tokst ? tokst + strspn(tokst, " \t") : NULL;
 
-	if (!type_str || !file_str)
+	if (!type_str || !file_str || !*file_str)
 	{
 		cf_log(player, "CNF", "SYNTX", cmd, "Missing pathname to log to.");
 		return CF_Failure;
@@ -383,6 +386,15 @@ CF_Result cf_divert_log(int *vp, char *str, long extra, dbref player, char *cmd)
 
 	if (!fptr)
 	{
+		/* Keep what the server wrote before it stopped, as for the main log */
+		if (stat(file_str, &info) == 0 && S_ISREG(info.st_mode) && info.st_size > 0)
+		{
+			char *archive = log_archive_name(file_str);
+
+			copy_file(file_str, archive, 1);
+			XFREE(archive);
+		}
+
 		fptr = fopen(file_str, "w");
 
 		if (!fptr)

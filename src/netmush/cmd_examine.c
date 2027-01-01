@@ -69,6 +69,8 @@ static void debug_examine(dbref player, dbref thing)
 	cp = buf;
 	XSAFELBSTR((char *)"Attr list: ", buf, &cp);
 
+	atr_push();
+
 	for (ca = atr_head(thing, &as); ca; ca = atr_next(&as))
 	{
 		attr = atr_num(ca);
@@ -116,6 +118,8 @@ static void debug_examine(dbref player, dbref thing)
 
 		XFREE(buf);
 	}
+
+	atr_pop();
 }
 
 /**

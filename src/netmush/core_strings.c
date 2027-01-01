@@ -170,7 +170,7 @@ char *trim_spaces(char *string)
 
 	while (p && *p && isspace((unsigned char)*p))
 	{
-		p++; /* remove inital spaces */
+		p++; /* remove initial spaces */
 	}
 
 	while (p && *p)
@@ -576,7 +576,7 @@ void edit_string(char *src, char **dst, char *from, char *to, dbref player, dbre
 	else
 	{
 		/*
-		 * Replace all occurances of 'from' with 'to'.  Handle the
+		 * Replace all occurrences of 'from' with 'to'.  Handle the
 		 * special cases of from = \$ and \^.
 		 */
 		if (((from[0] == '\\') || (from[0] == '%')) && ((from[1] == '$') || (from[1] == '^')) && (from[2] == '\0'))

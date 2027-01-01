@@ -176,7 +176,7 @@
   does not matter who looks at the object: if it shows the messages to others,
   it must check who they are.
  
-  The answer is cut at the size of a text, about 8000 characters.
+  The answer is cut at the size of a text, 16383 characters.
  
   Examples:
     > think crecall(Public, 2)

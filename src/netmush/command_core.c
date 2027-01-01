@@ -1584,10 +1584,11 @@ typedef struct command_limits
 } COMMAND_LIMITS;
 
 /**
- * @brief Reset the limits of recursion and time, for a new command
+ * @brief Reset the limits of recursion, for a new command
  *
- * A function or a lock can run a command, with force() for example. The time then goes on: it is for
- * the whole command that the player typed.
+ * The CPU time goes on: a command can run many others, with \@dolist/now or force(), and the whole game
+ * waits for all of them. start_cpu_limit() is called where a line, or an entry of the queue, begins.
+ * The time that sql() waited starts again, except for a command that a function or a lock runs.
  *
  * @return Limits of the command in progress, for restore_limits()
  */
@@ -1598,11 +1599,6 @@ static COMMAND_LIMITS reset_limits(void)
 	if (before.func_nest_lev <= 0 && before.lock_nest_lev <= 0)
 	{
 		mushstate.slave_waited = 0;
-
-		if (mushconf.func_cpu_lim > 0)
-		{
-			mushstate.cputime_base = clock();
-		}
 	}
 
 	mushstate.func_nest_lev = 0;
@@ -1885,10 +1881,13 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 				break;
 			}
 
-			if (mushconf.lag_check)
+			/* The command can change these settings */
+			const bool lag_check = mushconf.lag_check, lag_check_cpu = mushconf.lag_check_cpu;
+
+			if (lag_check)
 			{
 				gettimeofday(&begin_time, NULL);
-				if (mushconf.lag_check_cpu)
+				if (lag_check_cpu)
 				{
 					getrusage(RUSAGE_SELF, &b_usage);
 				}
@@ -1904,10 +1903,10 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 
 			save_poutbufc = mushstate.poutbufc;
 
-			if (mushconf.lag_check)
+			if (lag_check)
 			{
 				gettimeofday(&end_time, NULL);
-				if (mushconf.lag_check_cpu)
+				if (lag_check_cpu)
 				{
 					getrusage(RUSAGE_SELF, &e_usage);
 				}
@@ -1930,7 +1929,7 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 				if (mushconf.lag_check_clk)
 				{
 					obj_time = Time_Used(player);
-					if (mushconf.lag_check_cpu)
+					if (lag_check_cpu)
 					{
 						obj_time.tv_usec += e_usage.ru_utime.tv_usec - b_usage.ru_utime.tv_usec;
 						obj_time.tv_sec += e_usage.ru_utime.tv_sec - b_usage.ru_utime.tv_sec;

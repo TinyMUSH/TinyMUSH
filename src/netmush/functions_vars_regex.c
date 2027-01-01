@@ -59,6 +59,40 @@ static bool colored_capture(pcre2_match_data *match, int number, const COLORED_T
     return true;
 }
 
+/**
+ * @brief Find the next text that regeditall() replaces
+ *
+ * After an empty match, it is the next one that is not empty, or else what fits after the next character.
+ *
+ * @param re         Regular expression
+ * @param pattern    Its text
+ * @param colored    Text to search
+ * @param len        Its size
+ * @param offset     Where the search starts. Gets the place where it really started
+ * @param empty      Was the last match empty?
+ * @param only_empty Nothing but empty matches is left: to look for another one at each character would take very long
+ * @param match      Gets the result
+ * @return As regex_search()
+ */
+static int next_match(const pcre2_code *re, const char *pattern, const COLORED_TEXT *colored, int len, int *offset, bool empty, bool *only_empty, pcre2_match_data *match)
+{
+    if (empty)
+    {
+        const int found = *only_empty ? PCRE2_ERROR_NOMATCH : regex_search(re, colored->text, len, *offset, PCRE2_NOTEMPTY, match, REGEX_LIMIT);
+
+        if (found != PCRE2_ERROR_NOMATCH)
+        {
+            return found;
+        }
+
+        /* With \G, or a verb such as (*COMMIT), the place where the search starts changes what it finds */
+        *only_empty = !strstr(pattern, "\\G") && !strstr(pattern, "(*");
+        *offset = after_code(colored->text, *offset);
+    }
+
+    return (*offset <= len) ? regex_search(re, colored->text, len, *offset, 0, match, REGEX_LIMIT) : PCRE2_ERROR_NOMATCH;
+}
+
 /** @brief regedit(), regeditall() and those without case: replace what a regular expression finds */
 void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
@@ -71,6 +105,7 @@ void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref 
     PCRE2_SIZE *ovector;
     char *r, *start, *tbuf, *written;
     int match_offset = 0;
+    bool only_empty = false;
     COLORED_TEXT colored;
     case_option = Func_Mask(REG_CASELESS);
     all_option = Func_Mask(REG_MATCH_ALL);
@@ -101,7 +136,7 @@ void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref 
     read_colored_text(&colored, fargs[0]);
     len = strlen(colored.text);
     start = colored.text;
-    subpatterns = pcre2_match(re, (PCRE2_SPTR)colored.text, len, 0, 0, match_data, NULL);
+    subpatterns = regex_search(re, colored.text, len, 0, 0, match_data, REGEX_LIMIT);
 
     /*
      * If there's no match, just return the original.
@@ -224,15 +259,7 @@ void perform_regedit(char *buff, char **bufc, dbref player, dbref caller, dbref 
         follow_text_color(&colored, written);
         start = colored.text + ovector[1];
         match_offset = ovector[1];
-    } while (all_option && !Too_Much_CPU() && (((ovector[0] == ovector[1]) &&
-                             /*
-                              * PCRE docs note: Perl special-cases the empty-string match in split
-                              * and /g. To emulate, first try the match again at the same position
-                              * with PCRE_NOTEMPTY, then advance the starting offset if that
-                              * fails.
-                              */
-                             (((subpatterns = pcre2_match(re, (PCRE2_SPTR)colored.text, len, match_offset, PCRE2_NOTEMPTY, match_data, NULL)) >= 0) || ((match_offset = after_code(colored.text, match_offset)) <= len && (subpatterns = pcre2_match(re, (PCRE2_SPTR)colored.text, len, match_offset, 0, match_data, NULL)) >= 0))) ||
-                            ((match_offset <= len) && (subpatterns = pcre2_match(re, (PCRE2_SPTR)colored.text, len, match_offset, 0, match_data, NULL)) >= 0)));
+    } while (all_option && !Too_Much_CPU() && (subpatterns = next_match(re, fargs[1], &colored, len, &match_offset, ovector[0] == ovector[1], &only_empty, match_data)) >= 0);
 
     /*
      * Copy everything after the matched bit.
@@ -318,7 +345,7 @@ void perform_regparse(char *buff, char **bufc, dbref player, dbref caller, dbref
 
     match_data = pcre2_match_data_create_from_pattern(re, NULL);
     read_colored_text(&colored, fargs[0]);
-    subpatterns = pcre2_match(re, (PCRE2_SPTR)colored.text, strlen(colored.text), 0, 0, match_data, NULL);
+    subpatterns = regex_search(re, colored.text, strlen(colored.text), 0, 0, match_data, REGEX_LIMIT);
 
     /*
      * If we had too many subpatterns for the offsets vector, set the
@@ -435,7 +462,7 @@ void perform_regrab(char *buff, char **bufc, dbref player, dbref caller, dbref c
     {
         r = split_token(&s, &isep);
 
-        if (pcre2_match(re, (PCRE2_SPTR)r, strlen(r), 0, 0, match_data, NULL) >= 0)
+        if (regex_search(re, r, strlen(r), 0, 0, match_data, REGEX_LIMIT) >= 0)
         {
             if (*bufc != bb_p)
             {
@@ -506,7 +533,7 @@ void perform_regmatch(char *buff, char **bufc, dbref player, dbref caller, dbref
 
     match_data = pcre2_match_data_create_from_pattern(re, NULL);
     read_colored_text(&colored, fargs[0]);
-    subpatterns = pcre2_match(re, (PCRE2_SPTR)colored.text, strlen(colored.text), 0, 0, match_data, NULL);
+    subpatterns = regex_search(re, colored.text, strlen(colored.text), 0, 0, match_data, REGEX_LIMIT);
     XSAFEBOOL(buff, bufc, (subpatterns >= 0));
 
     /*
@@ -781,7 +808,7 @@ void fun_until(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 
         char *plain = ansi_strip_ansi(savep);
 
-        subpatterns = pcre2_match(re, (PCRE2_SPTR)plain, strlen(plain), 0, 0, match_data, NULL);
+        subpatterns = regex_search(re, plain, strlen(plain), 0, 0, match_data, REGEX_LIMIT);
         XFREE(plain);
 
         if (subpatterns >= 0)
@@ -818,7 +845,7 @@ void perform_grep(char *buff, char **bufc, dbref player, dbref caller, dbref cau
     pcre2_match_data *match_data = NULL;
     int errorcode;
     PCRE2_SIZE erroroffset;
-    char *patbuf, *patc, *attrib, *p, *bb_p, *folded = NULL, *folded_pattern = NULL;
+    char *patbuf, *patc, *attrib, *bb_p, *folded = NULL, *folded_pattern = NULL;
     int ca, aflags, alen;
     dbref thing, aowner, it;
     Delim osep;
@@ -922,7 +949,7 @@ void perform_grep(char *buff, char **bufc, dbref player, dbref caller, dbref cau
                 utf8_fold(attrib, folded, LBUF_SIZE * 2);
             }
 
-            if (((grep_type == GREP_EXACT) && (folded ? strstr(folded, folded_pattern) : strstr(attrib, fargs[2]))) || ((grep_type == GREP_WILD) && quick_wild(fargs[2], attrib)) || ((grep_type == GREP_REGEXP) && (pcre2_match(re, (PCRE2_SPTR)attrib, alen, 0, 0, match_data, NULL) >= 0)))
+            if (((grep_type == GREP_EXACT) && (folded ? strstr(folded, folded_pattern) : strstr(attrib, fargs[2]))) || ((grep_type == GREP_WILD) && quick_wild(fargs[2], attrib)) || ((grep_type == GREP_REGEXP) && (regex_search(re, attrib, alen, 0, 0, match_data, REGEX_LIMIT) >= 0)))
             {
                 if (*bufc != bb_p)
                 {
@@ -1043,7 +1070,7 @@ void perform_reglmatch(char *buff, char **bufc, dbref player, dbref caller, dbre
         {
             char *word = split_token(&list, &isep);
 
-            if (pcre2_match(re, (PCRE2_SPTR)word, strlen(word), 0, 0, match, NULL) < 0)
+            if (regex_search(re, word, strlen(word), 0, 0, match, REGEX_LIMIT) < 0)
             {
                 continue;
             }
@@ -1113,7 +1140,7 @@ void perform_reswitch(char *buff, char **bufc, dbref player, dbref caller, dbref
 
         pcre2_match_data *match = pcre2_match_data_create_from_pattern(re, NULL);
 
-        if (pcre2_match(re, (PCRE2_SPTR)text, strlen(text), 0, 0, match, NULL) >= 0)
+        if (regex_search(re, text, strlen(text), 0, 0, match, REGEX_LIMIT) >= 0)
         {
             REGEXP_TOKENS tokens = {match, player, cargs};
 

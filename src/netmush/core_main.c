@@ -197,7 +197,7 @@ static void handlestartupflatfiles(int flag)
 
 			recover_flatfile(flat);
 
-				log_write(LOG_ALWAYS, "INI", "LOAD", "Recovery successfull");
+				log_write(LOG_ALWAYS, "INI", "LOAD", "Recovery successful");
 				
 				/* Rename the processed KILL/CRASH file with timestamp to avoid reuse */
 				if (copy_file(flat, flat_bak, 1) == 0)
@@ -1062,6 +1062,12 @@ static void check_settings(const char *templog)
 		fprintf(stderr, "hash_factor increased to 2, fix your configuration to remove this warning.\n");
 	}
 
+	if (mushconf.hash_factor > 10000)
+	{
+		mushconf.hash_factor = 10000;
+		fprintf(stderr, "hash_factor reduced to 10000, fix your configuration to remove this warning.\n");
+	}
+
 	if (mushconf.output_block_size < 1024)
 	{
 		mushconf.output_block_size = 1024;
@@ -1072,6 +1078,13 @@ static void check_settings(const char *templog)
 	{
 		mushconf.max_command_args = 10;
 		fprintf(stderr, "max_command_arguments increased to 10, fix your configuration to remove this warning.\n");
+	}
+
+	/* Each argument has at least a comma in the text: there are never more of them, and each command reserves their places */
+	if (mushconf.max_command_args > LBUF_SIZE)
+	{
+		mushconf.max_command_args = LBUF_SIZE;
+		fprintf(stderr, "max_command_arguments reduced to %d, fix your configuration to remove this warning.\n", LBUF_SIZE);
 	}
 
 	if (mushconf.player_name_length < 22)
@@ -1146,7 +1159,13 @@ static void set_process_files(void)
 {
 	mushconf.pid_file = XASPRINTF("mushconf.pid_file", "%s/%s.pid", mushconf.pid_home, mushconf.mush_shortname);
 	mushconf.db_file = XASPRINTF("mushconf.db_file", "%s.db", mushconf.mush_shortname);
-	mushconf.status_file = XASPRINTF("mushconf.status_file", "%s/%s.SHUTDOWN", mushconf.log_home, mushconf.mush_shortname);
+
+	if (!mushconf.status_file || !*mushconf.status_file)
+	{
+		XFREE(mushconf.status_file);
+		mushconf.status_file = XASPRINTF("mushconf.status_file", "%s/%s.SHUTDOWN", mushconf.log_home, mushconf.mush_shortname);
+	}
+
 	mushstate.restarting = find_restart_db();
 }
 
@@ -1731,6 +1750,7 @@ int main(int argc, char *argv[])
 	 * Do this first, before anything gets a chance to allocate memory.
 	 */
 	mushstate.raw_allocs = NULL;
+	keep_memory();
 	stack_init();
 	umask(077); /* Keep things to us by default */
 	init_version();

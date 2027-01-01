@@ -357,11 +357,7 @@ bool session_run_command(DESC *d, const char *command)
 	mushstate.f_limitmask = 0;
 	mushstate.ntfy_nest_lev = 0;
 	mushstate.lock_nest_lev = 0;
-
-	if (mushconf.func_cpu_lim > 0)
-	{
-		mushstate.cputime_base = clock();
-	}
+	start_cpu_limit();
 
 	/* The command can close the session */
 	done = d->handler->command(d, command);

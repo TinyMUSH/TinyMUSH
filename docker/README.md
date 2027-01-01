@@ -8,6 +8,13 @@
 5. Run `telnet localhost 6250` to connect, then change the password of God (#1): see [INSTALL.md](../INSTALL.md#initial-setup).
 6. As the wizard user, using the @shutdown command will cause the container to exit after the application shuts down.  Be sure to run `docker compose down` before starting it up again.
 
+`docker compose down` also stops a game that runs: it saves its database first.
+
+## Update
+1. Make a backup of the folder data/, with the game stopped.
+2. Run `docker compose build --no-cache` to get the new sources, then `docker compose up -d`.
+3. The folder data/docs/ keeps the texts of the old version, with its help. To have the new ones, move your own texts elsewhere, and empty this folder before you start the game.
+
 ## Dockerfile
 The Dockerfile pulls the source from GitHub, builds it in the first image, creates a second image, copies the game files and supporting binaries into the second, resulting in a smaller tinymush4 image.  Change the UID and GID values in the Dockerfile (in two places) if you want the application not to run as UID and GID 1000.
 

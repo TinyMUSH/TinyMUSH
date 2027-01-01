@@ -499,7 +499,7 @@ void print_separator(const Delim *sep, char *list, char **bufc)
  * @param alen Array length
  * @param list List buffer
  * @param bufc Buffer
- * @param sep Separatpr
+ * @param sep Separator
  */
 void arr2list(char **arr, int alen, char *list, char **bufc, const Delim *sep)
 {
@@ -602,7 +602,7 @@ bool fn_range_check(const char *fname, int nfargs, int minargs, int maxargs, cha
  * @brief Obtain delimiter
  *
  * @param buff Buffer
- * @param bufc Buffer tracher
+ * @param bufc Buffer tracker
  * @param player DBref of player
  * @param caller DBref of caller
  * @param cause DBref oc cause
@@ -698,25 +698,14 @@ int delim_check(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 }
 
 /**
- * @brief Translate a boolean-like argument (numeric or string) into a boolean value
-
- * @param arg Boolean true/false check.
- * @return true when the argument resolves to logical true
- * @return false when the argument resolves to logical false
+ * @brief The work of xlate(), on a text without colors
+ *
+ * @param arg Text to test
+ * @return true if it is true
  */
-bool xlate(char *arg)
+static bool _xlate_plain(char *arg)
 {
 	char *temp2;
-
-	/* The caller can still need the text: its colors must stay */
-	if (strchr(arg, C_ANSI_ESC))
-	{
-		char *plain = ansi_strip_ansi(arg);
-		const bool answer = xlate(plain);
-
-		XFREE(plain);
-		return answer;
-	}
 
 	if (arg[0] == '#')
 	{
@@ -769,6 +758,30 @@ bool xlate(char *arg)
 	}
 
 	return true;
+}
+
+/**
+ * @brief Translate a boolean-like argument (numeric or string) into a boolean value
+
+ * @param arg Boolean true/false check.
+ * @return true when the argument resolves to logical true
+ * @return false when the argument resolves to logical false
+ *
+ * @note The colors do not count, and stay in the text: the caller can still need them. The text can
+ *       keep a part of a code, when a buffer was too small for the whole of it.
+ */
+bool xlate(char *arg)
+{
+	if (strchr(arg, C_ANSI_ESC))
+	{
+		char *plain = ansi_strip_ansi(arg);
+		const bool answer = _xlate_plain(plain);
+
+		XFREE(plain);
+		return answer;
+	}
+
+	return _xlate_plain(arg);
 }
 
 /**

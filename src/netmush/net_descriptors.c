@@ -477,17 +477,21 @@ void do_command(DESC *d, char *command, int first)
 
 		mushstate.rdata = NULL;
 
-		if (mushconf.lag_check)
+		/* The command can change this setting */
+		const bool lag_check = mushconf.lag_check;
+
+		if (lag_check)
 		{
 			begin_time = time(NULL);
 		}
 
 		mushstate.cmd_invk_ctr = 0;
+		start_cpu_limit();
 		typing = d;
 		log_cmdbuf = process_command(d->player, d->player, 1, command, (char **)NULL, 0);
 		typing = NULL;
 
-		if (mushconf.lag_check)
+		if (lag_check)
 		{
 			used_time = time(NULL) - begin_time;
 

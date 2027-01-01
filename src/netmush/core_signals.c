@@ -51,6 +51,9 @@ static char crash_restart_file[PATH_MAX];
 /** @brief True if the server must stop after a crash, instead of restarting */
 static volatile sig_atomic_t crash_stop = 0;
 
+/** @brief The stack of the handler of a crash, that saves the whole database */
+static char crash_stack[1024 * 1024] __attribute__((aligned(16)));
+
 /* Forward declarations for internal functions */
 static void _bsd_signal_disable(void);
 static inline void _bsd_signal_panic_check(int sig);
@@ -328,6 +331,7 @@ static void _bsd_signal_setup(void)
 {
 	sigset_t sigs;
 	struct sigaction sa;
+	const stack_t crash = {.ss_sp = crash_stack, .ss_size = sizeof(crash_stack), .ss_flags = 0};
 
 	main_thread = pthread_self();
 	snprintf(crash_pid_file, sizeof(crash_pid_file), "%s", mushconf.pid_file);
@@ -374,8 +378,9 @@ static void _bsd_signal_setup(void)
 	sa.sa_handler = SIG_IGN;
 	sigaction(SIGFPE, &sa, NULL);
 
-	/* Restore handler for remaining signals */
+	/* Restore handler for remaining signals. When the stack is full, the handler needs another one to run at all */
 	sa.sa_handler = _bsd_signal_handler;
+	sa.sa_flags = (sigaltstack(&crash, NULL) == 0) ? SA_RESTART | SA_ONSTACK : SA_RESTART;
 	sigaction(SIGILL, &sa, NULL);
 	sigaction(SIGSEGV, &sa, NULL);
 	sigaction(SIGABRT, &sa, NULL);

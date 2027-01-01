@@ -341,6 +341,31 @@ bool getboolexp(FILE *f, BOOLEXP **lock)
 }
 
 /**
+ * @brief Write an attribute and the text that goes with it
+ *
+ * @param f         File
+ * @param b         Expression: BOOLEXP_ATR or BOOLEXP_EVAL
+ * @param separator ':' or '/'
+ * @return true if the attribute is written as a number: an internal one, such as *Password, cannot be read by its name
+ */
+static bool put_attribute(FILE *f, const BOOLEXP *b, char separator)
+{
+	const ATTR *va = atr_num(b->thing);
+	bool by_number = !va || (va->name[0] == '*');
+
+	if (by_number)
+	{
+		fprintf(f, "%d%c%s", b->thing, separator, (char *)b->sub1);
+	}
+	else
+	{
+		fprintf(f, "%s%c%s", va->name, separator, (char *)b->sub1);
+	}
+
+	return by_number;
+}
+
+/**
  * @brief Write a boolean sub-expression to the flat file.
  *
  * @param f File
@@ -348,8 +373,6 @@ bool getboolexp(FILE *f, BOOLEXP **lock)
  */
 static void putbool_subexp(FILE *f, BOOLEXP *b)
 {
-	ATTR *va = NULL;
-
 	switch (b->type)
 	{
 	case BOOLEXP_IS:
@@ -408,31 +431,16 @@ static void putbool_subexp(FILE *f, BOOLEXP *b)
 		break;
 
 	case BOOLEXP_ATR:
-		va = atr_num(b->thing);
-
-		if (va)
+		if (put_attribute(f, b, ':'))
 		{
-			fprintf(f, "%s:%s", va->name, (char *)b->sub1);
-		}
-		else
-		{
-			fprintf(f, "%d:%s\n", b->thing, (char *)b->sub1);
+			putc('\n', f);
 		}
 
 		break;
 
 	case BOOLEXP_EVAL:
-		va = atr_num(b->thing);
-
-		if (va)
-		{
-			fprintf(f, "%s/%s\n", va->name, (char *)b->sub1);
-		}
-		else
-		{
-			fprintf(f, "%d/%s\n", b->thing, (char *)b->sub1);
-		}
-
+		put_attribute(f, b, '/');
+		putc('\n', f);
 		break;
 
 	default:

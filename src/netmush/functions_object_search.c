@@ -356,7 +356,7 @@ void fun_locate(char *buff, char **bufc, dbref player, dbref caller, dbref cause
  * @param fargs Function's arguments
  * @param nfargs Number of function's arguments
  * @param cargs Command's arguments
- * @param ncargs Nomber of command's arguments
+ * @param ncargs Number of command's arguments
  */
 void handle_lattr(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
@@ -580,6 +580,8 @@ static size_t mem_usage(dbref thing)
 	ATTR *attr = NULL;
 	size_t k = sizeof(OBJ) + strlen(Name(thing)) + 1;
 
+	atr_push();
+
 	for (int ca = atr_head(thing, &as); ca; ca = atr_next(&as))
 	{
 		str = atr_get_raw(thing, ca);
@@ -608,6 +610,7 @@ static size_t mem_usage(dbref thing)
 		}
 	}
 
+	atr_pop();
 	return k;
 }
 
@@ -913,7 +916,7 @@ void fun_reglattr(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 		{
 			const ATTR *attr = atr_num(number);
 
-			if (attr && pcre2_match(re, (PCRE2_SPTR)attr->name, PCRE2_ZERO_TERMINATED, 0, 0, match, NULL) >= 0)
+			if (attr && regex_search(re, attr->name, strlen(attr->name), 0, 0, match, REGEX_LIMIT_EACH) >= 0)
 			{
 				if (!first)
 				{

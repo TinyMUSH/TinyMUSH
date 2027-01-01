@@ -120,7 +120,7 @@ struct bque
     dbref player;            /*!< player who will do command - halt is #-1 */
     dbref cause;             /*!< player causing command (for %N) */
     int pid;                 /*!< internal process ID */
-    int waittime;            /*!< time to run command */
+    time_t waittime;         /*!< time to run command */
     dbref sem;               /*!< blocking semaphore */
     int attr;                /*!< blocking attribute */
     char *text;              /*!< buffer for comm, env, and scr text */
@@ -623,7 +623,7 @@ typedef struct mod_hashes
 } MODHASHES;
 
 /**
- * Definititon of a name table
+ * Definition of a name table
  *
  */
 typedef struct name_table
@@ -1226,11 +1226,11 @@ typedef struct confdata
     int lag_check_clk;         /*!< track object use time with wall-clock (need lag_check == true) */
     int lag_check_cpu;         /*!< track object use time with getrusage() instead of wall-clock (need lag_check_clk == true) */
     int malloc_logger;         /*!< log allocation of memory */
-    int max_global_regs;       /*!< How many global register are avalable (min 10, max 36) */
+    int max_global_regs;       /*!< How many global register are available (min 10, max 36) */
     int max_command_args;      /*!< Maximum arguments a command may have */
     int player_name_length;    /*!< Maximum length of a player name */
     int hash_factor;           /*!< Hash factor */
-    int max_cmdsecs;           /*!< Threshhold for real time taken by command */
+    int max_cmdsecs;           /*!< Threshold for real time taken by command */
     int control_flags;         /*!< Global runtime control flags */
     int wild_times_lim;        /*!< Max recursions in wildcard match */
     int cmd_nest_lim;          /*!< Max nesting of commands like \@switch/now */
@@ -1239,7 +1239,6 @@ typedef struct confdata
     int func_invk_lim;         /*!< Max funcs invoked by a command */
     int parse_stack_limit;     /*!< Max nesting depth for parse_to delimiter stack */
     int func_cpu_lim_secs;     /*!< Max secs of func CPU time by a cmd */
-    clock_t func_cpu_lim;      /*!< Max clock ticks of func CPU time by a cmd */
     int lock_nest_lim;         /*!< Max nesting of lock evals */
     int parent_nest_lim;       /*!< Max levels of parents */
     int zone_nest_lim;         /*!< Max nesting of zones */
@@ -1448,7 +1447,7 @@ typedef struct statedata
     int mstat_ixrss[2];                  /*!< Summed shared size */
     int mstat_idrss[2];                  /*!< Summed private data size */
     int mstat_isrss[2];                  /*!< Summed private stack size */
-    int mstat_secs[2];                   /*!< Time of samples */
+    time_t mstat_secs[2];                /*!< Time of samples */
     int mstat_curr;                      /*!< Which sample is latest */
     ALIST iter_alist;                    /*!< Attribute list for iterations */
     char *mod_alist;                     /*!< Attribute list for modifying */
@@ -1494,7 +1493,7 @@ typedef struct statedata
     dbref poutobj;                       /*!< Object doing the piping */
     clock_t cputime_base;                /*!< CPU baselined at beginning of command */
     long slave_waited;                   /*!< Microseconds that this command waited in slave_wait() */
-    clock_t cputime_now;                 /*!< CPU time recorded during command */
+    time_t cputime_start;                /*!< Second of the monotonic clock at that time */
     const unsigned char *retabs;         /*!< PCRE regexp tables */
     MEMTRACK *raw_allocs;                /*!< Tracking of raw memory allocations */
     int dbm_fd;                          /*!< File descriptor of our DBM database */

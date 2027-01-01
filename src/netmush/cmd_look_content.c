@@ -215,9 +215,6 @@ void look_exits(dbref player, dbref loc, const char *exit_name)
 						XFREE(command);
 						XFREE(buf);
 						XSAFELBSTR((char *)"\">", buff, &e);
-						/*
-						 * XXX The exit name needs to be HTML escaped.
-						 */
 						html_escape(buff1, buff, &e);
 						XSAFELBSTR((char *)"</a>", buff, &e);
 					}

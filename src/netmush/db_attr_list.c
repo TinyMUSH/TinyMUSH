@@ -555,6 +555,9 @@ void atr_pop(void)
 /**
  * @brief Returns the head of the attr list for object 'thing'
  *
+ * There is only one list at a time. Who reads one calls atr_push() first and atr_pop() at the end, so that a
+ * caller that is reading another one, such as the search of a $-command that runs at once, finds it again.
+ *
  * @param thing DBref of thing
  * @param attrp Attribute
  * @return int

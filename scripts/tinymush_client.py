@@ -175,12 +175,15 @@ class TinyMUSH:
         self.sock.close()
 
     def _read(self, end):
-        """The next message. Raises TimeoutError if there is none in time."""
-        while b"\n" not in self.data:
-            left = end - time.monotonic()
+        """The next message. Raises TimeoutError if there is none in time. Reads at least once what is already there."""
+        late = False
 
-            if left < 0:
+        while b"\n" not in self.data:
+            if late:
                 raise TimeoutError("no message from the game")
+
+            left = end - time.monotonic()
+            late = left < 0
 
             self.sock.settimeout(max(left, 0.001))
 

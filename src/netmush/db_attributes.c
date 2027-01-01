@@ -45,7 +45,7 @@ static void makekey(dbref thing, int atr, UDB_ANAME *abuff)
  * @param thing DBref of thing
  * @param owner DBref of owner
  * @param flags Flags
- * @param atr   Attribute numbrer
+ * @param atr   Attribute number
  * @return char* iattr itself if there is nothing to encode, or a new string
  */
 static char *atr_encode(char *iattr, dbref thing, dbref owner, int flags, int atr)

@@ -221,43 +221,28 @@ void message_send(const MESSAGE *message, dbref player, dbref who)
  */
 void message_send_inside(const MESSAGE *message, dbref player, dbref place, const dbref *except, int count)
 {
-	int total = 1, limit = 0;
-	dbref who;
-
 	if (!Good_obj(place) || !Has_contents(place))
 	{
 		return;
 	}
 
 	/* The attributes can move somebody: the list comes first */
-	for (who = Contents(place); who != NOTHING && Next(who) != who; who = Next(who))
-	{
-		limit++;
-	}
+	int total;
+	dbref *all = copy_list(Contents(place), &total);
 
-	dbref *all = XCALLOC(limit + 1, sizeof(dbref), "all");
-	all[0] = place;
-
-	for (who = Contents(place); who != NOTHING && Next(who) != who && total <= limit; who = Next(who))
+	for (int i = -1; i < total; i++)
 	{
-		if (Hearer(who))
-		{
-			all[total++] = who;
-		}
-	}
-
-	for (int i = 0; i < total; i++)
-	{
-		bool skip = !Good_obj(all[i]);
+		const dbref who = (i < 0) ? place : all[i];
+		bool skip = (i >= 0) && !Hearer(who);
 
 		for (int j = 0; j < count && !skip; j++)
 		{
-			skip = (except[j] == all[i]);
+			skip = (except[j] == who);
 		}
 
 		if (!skip)
 		{
-			message_send(message, player, all[i]);
+			message_send(message, player, who);
 		}
 	}
 

@@ -21,7 +21,6 @@
 
 #include <ctype.h>
 #include <string.h>
-#include <pcre2.h>
 
 
 /*

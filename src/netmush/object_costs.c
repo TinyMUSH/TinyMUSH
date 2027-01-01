@@ -19,6 +19,8 @@
 #include "externs.h"
 #include "prototypes.h"
 
+#include <limits.h>
+
 static void add_quota(dbref who, int payment, int type);
 static int type_quota(int objtype);
 
@@ -268,5 +270,9 @@ void giveto(dbref who, int pennies)
 	}
 
 	who = Owner(who);
-	s_Pennies(who, Pennies(who) + pennies);
+
+	/* Too much money must not become a debt */
+	const long long total = (long long)Pennies(who) + pennies;
+
+	s_Pennies(who, (total > INT_MAX) ? INT_MAX : (total < INT_MIN) ? INT_MIN : (int)total);
 }

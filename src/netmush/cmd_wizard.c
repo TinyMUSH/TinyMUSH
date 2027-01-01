@@ -170,7 +170,7 @@ void do_teleport(dbref player, dbref cause, int key, char *arg1, char *arg2)
 			notify_quiet(player, "Destination no longer exists.");
 			return;
 		}
-		if ((victim == destination) || Going(destination))
+		if (is_within(destination, victim) || Going(destination))
 		{
 			notify_quiet(player, "Bad destination.");
 			return;

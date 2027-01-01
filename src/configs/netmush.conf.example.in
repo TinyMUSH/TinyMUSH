@@ -1,5 +1,7 @@
 # ----- netmush.conf - TinyMUSH configuration file
-# See 'wizhelp config parameters' for more information. 
+# See 'wizhelp config parameters' for more information.
+#
+# A '#' after a space starts a comment, except before a digit: #2 is an object.
 #
 # -- Directories and tools used by the server.
 #
@@ -77,11 +79,11 @@ charset		utf-8
 # newuser_file		newuser.txt
 # html_connect_file	htmlconn.txt
 #
-# -- Main help files.
+# -- Main help files, without .txt.
 #
-# help_users	help	help.txt
-# help_wizards	wizhelp	wizhelp.txt
-# help_quick	qhelp	qhelp.txt
+# help_users	help	help
+# help_wizards	wizhelp	wizhelp
+# help_quick	qhelp	qhelp
 #
 # -- Raw help files.
 #
@@ -136,7 +138,6 @@ access		@find	disabled
 #
 # -- Memory Allocation Tracking
 #
-# malloc_tracker	yes
 # malloc_logger		no
 #
 # -- Output options

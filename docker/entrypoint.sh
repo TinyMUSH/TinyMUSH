@@ -12,5 +12,20 @@ if [ ! -d "/app/game/configs" ] || [ -z "$(ls -A /app/game/configs)" ]; then
     cp -r /app/game/configs-original/* /app/game/configs/
 fi
 
-# Run the game
-/app/game/netmush --debug
+# Run the game. This script stays its parent: if the game were the process 1, @restart would end the container.
+/app/game/netmush --debug &
+game=$!
+
+# "docker stop" sends its signal to this script only: the game must get it, to save its database
+trap 'kill -TERM "$game"' TERM INT
+
+# The signal also ends wait: wait again until the game has stopped
+wait "$game"
+status=$?
+
+while kill -0 "$game" 2>/dev/null; do
+    wait "$game"
+    status=$?
+done
+
+exit "$status"

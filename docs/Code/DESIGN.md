@@ -22,6 +22,8 @@ Why the server is made as it is, by subject: what each part does, what was chose
 ## The Code of the Server
 
 - **Differences with 3.2 that we keep**: `think` evaluates its text only once in the queue (security fix); `set()` copies an attribute that the player can read, as `@set` does; `@create`, `give`, `@notify`, `@kick`, `@quota` and `@channel/charge` refuse a number that is not written correctly; `examine` shows the description only once; `@mail/replyall` also answers when the sender is the only recipient; `@list` shows tables.
+- **Nothing goes inside of itself**, nor of something that it contains. TinyMUSH 3 allowed it, with `@teleport`, `enter` or `home`, and a message that went up from place to place in such a loop never ended. `is_within()` refuses the move, `way_home()` finds another home for who carries their own, and `@dbck` opens the loops of an old database.
+- **An empty message goes nowhere**, as in TinyMUSH 3: the prefix of a puppet or the header of NOSPOOF would make a line of it. Only `think` shows an empty line, because programs wait for an answer. Use `raw_notify_newline()` for an empty line.
 - **Writes of LMDB**: they share a transaction, committed after `db_commit_interval` seconds, at each dump and before each close, always between two commands. `MDB_NOSYNC` was rejected: a power failure could damage the whole database.
 - **Files of the modules**: `db_module_save_changes()` only writes what changed, at an interval of at least 100 times the duration of the operation.
 - **To measure the damage of a crash**, do not count the messages of `@dbck` after `@destroy/instant`: it also gives some when nothing was killed.
@@ -43,6 +45,8 @@ Why the server is made as it is, by subject: what each part does, what was chose
 - A loop between two numbers typed by a player must stop at the limits of what it counts.
 - When a command does not find what the player asks for, it must stop there: `@crondel` went on with the whole object.
 - A limit of depth does not limit the work: a search that branches at each level needs a count of its steps too.
+- A regular expression of a player needs a limit: PCRE2 has its own, which is not low enough for a search repeated on each character of a text.
+- `clock()` is a system call of 140 to 600 ns. Something done for each function reads a monotonic clock, and `clock()` only when that one says that time has passed.
 - A list of terms is not a depth. Read it with a loop, or a limit of depth refuses long lists.
 - What a cache keeps for an object must be forgotten when the object is destroyed, because its number is used again.
 - An array with one place per object is too small as soon as softcode runs: it can create objects. Keep its size, not `db_top`.
@@ -62,9 +66,12 @@ Why the server is made as it is, by subject: what each part does, what was chose
 ### Commands inside commands
 
 - **A command can run in the middle of another one.** `force()` does not wait, and nearly every function that tells something to a player evaluates a lock. What lives longer than a command (a connection, a channel, a message, an added command) is freed with `XFREE_LATER()`: the main loop does it when no command is running.
+- **A message is softcode too**: who hears it can move, destroy or create objects. Send it to a copy of the list (`copy_list()`), and check that each object is still there.
 - **After softcode, look again** at what it can change: the number of a free place, the end of a list, the name of a channel.
 - **Each command has its own limits, and gives back those of the command that called it.** `stack_is_full()` is the last guard, because the limits count functions, commands and locks apart.
+- **But the CPU time is for the whole line**, as `command_invocation_limit`: a line of 2500 commands within their own time would stop the game for hours.
 - **The allocator** finds a block from its start with a table. The tree sorted by address is only for a pointer to the middle of a block, and receives the new blocks when it is needed.
+- **The server keeps 16 MB of free memory** (`keep_memory()`). By default, glibc gives back to the system what is over 128 KB, which is 16 texts: functions inside one another asked for it again at each call, and were 10 to 14 times slower. `gprof` does not show this time, spent in the system: compare the user and system times too.
 - **Compare what the witnesses see**, not only the author of the command. About 14,000 random commands run on TinyMUSH 3.2 and here, with three other players and all the messages set (`@osucc`, `@oleave`...), found two lines sent to the wrong player.
 - **`XTEXT()` for a buffer that receives a text, `XMALLOC()` for the rest**: the second one clears all the block.
 
@@ -310,7 +317,7 @@ Two accesses, for two uses, with the same operations:
 
 | Subject | Choice |
 |---|---|
-| Existing configurations | `module api`, `api_socket` and `api_max_sessions` still work. The log tells the new name of the module |
+| Existing configurations | `module api`, `api_socket` and `api_max_sessions` worked until v4.0.0.1420 |
 | WebSocket | One JSON object by message, the same as on the local socket |
 | Port | `api_port`, 0 by default: nothing is public without it |
 | Encryption | `wss` with `tls_certificate`. Without a certificate, only `127.0.0.1`, for a web server that adds TLS |
@@ -349,7 +356,7 @@ Three files without any library, in `src/netmush/slaves/client/`. `client.cmake`
 
 - **A name chosen by a player must never be in a `command`**: the game evaluates the text of `goto` and `look` with the rights of whoever clicks, so a name with `[...]` would run. The example writes the number, `goto #12`. The help says it.
 - The texts only go in the page with `textContent`. No HTML, address, picture or style comes from the game.
-- Limits: 12 panels, 50 items in each, 100 lines in a list, 200 places and 400 links in a map, 500 characters in a text. What is over is not shown. The game cannot send more than 8000 characters in a message.
+- Limits: 12 panels, 50 items in each, 100 lines in a list, 200 places and 400 links in a map, 500 characters in a text. What is over is not shown. The game cannot send more than 16383 characters in a message.
 - A wrong message is ignored, and written in the console of the browser to help the author of the game.
 
 ### Mail and bulletin board
@@ -405,7 +412,7 @@ A link hides what it does behind a text. In a game, most of the texts come from 
 5. **No address of the web.** `clickable()` only makes commands: a text that says one site and opens another is the usual trap. The web client already makes links of the addresses that are visible in the text.
 6. **The command is one line of 200 characters at most**, without control characters. In the address, everything except letters, digits and `-_.` is written `%XX`: nothing can end the link, or begin an option with `?`.
 7. **Nobody can write such a code by hand.** Only the codes of colors go to the clients (`level_ansi_stream()`), and the number of a link is drawn at random.
-8. **A link always ends** with its line, even when the text is cut at 8000 characters. A link that stays open would take the text of the others.
+8. **A link always ends** with its line, even when the text is cut at 16383 characters. A link that stays open would take the text of the others.
 9. **The player can refuse them**, with a setting of the web client. Mudlet has its own.
 
 What remains possible: a player can copy a text with a `send:` link of a trusted object, and give it another label. So the help of `clickable()` says: never put in a link something that cannot be undone, ask for a confirmation.

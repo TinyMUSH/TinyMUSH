@@ -33,7 +33,7 @@ think set(me,STARTUP:@hook/before internalgoto=[num(Panels)]/LEAVES;@hook/after 
 - The buttons use the number of each exit, such as `goto #12`, never its name: see [Commands](#commands).
 - `SHOWN` hides what is `DARK`. Change it if your game hides things in another way.
 
-To add your own panel, write its attribute, then send it from the same places. For example, with the health of the player in the attribute `HEALTH`:
+To add your own panel, write its attribute, then send it from the same places. Go to the Master Room first, or write the number of the object in place of `Panels`: its name no longer works from elsewhere. For example, with the health of the player in the attribute `HEALTH`:
 
 ```mush
 &STATUS Panels=json(object,id,json(string,status),title,json(string,Status),order,json(number,-1),items,json(array,json(object,type,json(string,gauge),key,json(string,health),label,json(string,Health),value,json(number,default(%0/HEALTH,100)),low,json(number,25),color,json(string,green))))
@@ -111,7 +111,7 @@ Panel.Update {"id":"map","values":{"map":"#15"}}
 ## Limits
 
 - 12 panels, 50 items in each, 100 lines or buttons in an item, 200 places and 400 links in a map, 500 characters in a text. The client does not show what is over.
-- A message has at most 8000 characters: `oob()` sends nothing if the JSON is cut. This is about 60 places in a map.
+- A message has at most 16383 characters: `oob()` sends nothing if the JSON is cut. This is about 120 places in a map.
 - The texts have no colors of their own, no HTML and no address.
 
 If a panel does not appear, look at the console of the browser: the client writes there the messages that it refuses.

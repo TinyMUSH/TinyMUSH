@@ -32,6 +32,7 @@ extern void *__xrealloc(void *ptr, size_t size, const char *file, int line, cons
 extern MEMTRACK *__xfind(void *ptr);
 extern int __xcheck(void *ptr);
 extern void __xtree_repair(void);
+extern void keep_memory(void);
 extern int __xfree(void *ptr);
 extern void __xfree_later(void *ptr);
 extern void xfree_waiting(void);

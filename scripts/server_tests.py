@@ -255,7 +255,7 @@ class Server:
     def launch(self, args=()):
         """Run the server in the foreground, without waiting for it."""
         env = dict(os.environ)
-        env["ASAN_OPTIONS"] = f"detect_leaks=0:log_path={self.dir}/asan"
+        env["ASAN_OPTIONS"] = f"detect_leaks=0:log_path=\"{self.dir}/asan\""
         env.update(self.env)
 
         with open(os.path.join(self.dir, "output.log"), "ab") as out:
@@ -273,7 +273,7 @@ class Server:
 
         while time.time() < end:
             if self.process.poll() is not None:
-                raise Failure(f"server exited at startup (status {self.process.returncode})")
+                raise Failure(f"server exited at startup (status {self.process.returncode}): {read_file(os.path.join(self.dir, 'output.log'))[-600:]}")
 
             if accepts(self):
                 return
@@ -2542,6 +2542,12 @@ def test_shared_logs(new_server, checks):
     checks.check("Cid in the present file", found("both.log", "Cid(#") == ["both.log"], repr(os.listdir(logs)))
     checks.check("both rotations in the main logs", len(found("netmush.log.", "logfile rotation")) == 2, repr(os.listdir(logs)))
 
+    # A full stop, then a new start
+    client.close()
+    server.stop()
+    server.start()
+    checks.check("Cid in a copy, after a stop", len(found("both.log.", "Cid(#")) == 1, repr(os.listdir(logs)))
+
 
 def test_many_includes(new_server, checks):
     """More than 16 configuration files, and one that does not exist."""
@@ -2579,6 +2585,17 @@ def test_crash_recovery(new_server, checks):
     checks.check("the new object", "<Box> <kept> <Renamed>" in found, repr(found))
 
 
+def test_cut_colors(new_server, checks):
+    """A text so long that its last color code is cut is still true, or false."""
+    client = god(new_server("cutcolors"))
+
+    for start in ("", "y", "yy", "yyy"):
+        for function, answer in (("candbool(1,{})", "1"), ("notbool({})", "0"), ("t({})", "1")):
+            text = function.format(f"{start}[repeat([ansi(hb,q)],8000)]")
+            seen = client.run(f"think <[{text}]>")
+            checks.check(text, f"<{answer}>" in seen, repr(seen[:200]))
+
+
 def test_full_output(new_server, checks):
     """A long output arrives whole: it fills the blocks of the server to their last byte."""
     wizard = god(new_server("fulloutput"))
@@ -2591,6 +2608,522 @@ def test_full_output(new_server, checks):
         wrong = [line[0] for line in lines if line[0] != line[2] or line[1] != b"x" * size]
         checks.check(f"the lines of {size} characters are whole", len(lines) == count and not wrong, f"{len(lines)} of {count}, wrong: {wrong[:5]}")
         checks.check(f"no zero in the lines of {size} characters", b"\0" not in text, str(text.count(b"\0")))
+
+
+def test_nested_lists(new_server, checks):
+    """A $-command that runs at once can read the attributes of an object: those after it are still tried."""
+    server = new_server("nestedlists")
+    client = god(server)
+
+    for command in ("@create Toy", "drop Toy", "@set Toy=commands", "@create Box", "drop Box", "@create Ear", "drop Ear", "@set Ear=monitor", "&HEARD Ear=^* never:think"):
+        client.run(command)
+
+    for number in range(40):
+        client.run(f"&FILL_{number} Box=text")
+
+    for reader in ("think [objmem(Box)]", "examine Box", "examine/debug Box", "look Box", "@decompile Box", "@sweep", "@snapshot Box"):
+        client.run(f"&A1 Toy=$zork:{reader}")
+        client.run("&A2 Toy=$zork:@pemit %#=second")
+        client.run("&A3 Toy=$zork:@pemit %#=third")
+        client.run("@set Toy/A1=now")
+        client.send("zork")
+
+        try:
+            client.read_until(b"third", 5)
+            found = True
+        except Failure:
+            found = False
+
+        checks.check(reader, found)
+
+    # The lines of this list do not fit in the output: to make room, the server frees blocks that the list counts
+    client.run("@admin output_limit=8000")
+    client.sock.sendall(b"@list raw_memory\n" * 20)
+    time.sleep(1)
+    checks.check("@list raw_memory with a full output", "ready" in god(server).run("think ready"))
+
+
+def test_place_loops(new_server, checks):
+    """Nobody can go inside of something that they carry: no room would contain them any more."""
+    server = new_server("placeloops")
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Same12-pass")
+    joe = Client(server, ("Joe", "Same12-pass"))
+    where = lambda *names: re.search(r"<(.*?)>", joe.run("think <" + " ".join(f"[name(loc({name}))]" for name in names) + ">"))[1]
+
+    for command in ("@create Toy", "@create Bag", "@set Bag=enter_ok", "drop Bag", "@link me=Bag", "get Bag"):
+        joe.run(command)
+
+    checks.check("@teleport", "Bad destination" in joe.run("@tel me=Toy") and where("me") == "Limbo", where("me"))
+    joe.run("home")
+    checks.check("home", where("me") == "Limbo", where("me"))
+    joe.run("drop Bag")
+    joe.run("home")
+    checks.check("home, when it is not carried", where("me") == "Bag", where("me"))
+    joe.run("leave")
+    joe.run("get Bag")
+    wizard.run("@tel me=#0")
+    wizard.run("@open hole=#0")
+    wizard.run("@set hole=!dark")
+    bag = re.search(r"<(#\d+)>", joe.run("think <[num(Bag)]>"))[1]
+    wizard.run(f"@link hole={bag}")
+    joe.run("hole")
+    checks.check("exit", where("me") == "Limbo", where("me"))
+    wizard.run("&place hole=" + bag)
+    joe_number = re.search(r"<(#\d+)>", joe.run("think <[num(me)]>"))[1]
+    answer = wizard.run(f"@force/now {joe_number}=enter {bag}")
+    checks.check("enter", where("me") == "Limbo", answer)
+    joe.run("@create Inner")
+    joe.run("@tel Inner=Bag")
+    inner = re.search(r"<(#\d+)>", joe.run("think <[lcon(Bag)]>"))[1]
+    answer = joe.run(f"@tel Bag={inner}")
+    checks.check("an object", "Bad destination" in answer and where("Bag", inner) == "Joe Bag", answer + where("Bag", inner))
+
+    # A database that already has loops
+    toy = re.search(r"<(#\d+)>", joe.run("think <[num(Toy)]>"))[1]
+
+    for command in (f"@fixdb/location {toy}={toy}", f"@fixdb/contents {toy}={toy}", f"@fixdb/next {toy}=#-1", f"@fixdb/contents {joe_number}={bag}"):
+        wizard.run(command)
+
+    answer = wizard.run(f"@oemit/list {toy}=nobody is there")
+    checks.check("a message inside of an object that contains itself", "done" in answer or answer.strip() == "", answer)
+    joe.run(f"think x")
+    wizard.run("@dbck")
+    answer = wizard.run(f"think <[room({toy})] [words(lcon({toy}))] [room({inner})]>")
+    checks.check("@dbck sends it home", "<#0 0 #0>" in answer, answer)
+    joe.close()
+    wizard.close()
+    server.stop()
+
+
+def test_moving_lists(new_server, checks):
+    """An object that moves as soon as it hears something does not take the message to the place where it goes."""
+    server = new_server("movinglists")
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Same12-pass")
+    joe = Client(server, ("Joe", "Same12-pass"))
+    number = lambda command: "#" + re.search(r"(?:number |object #)(\d+)", wizard.run(command))[1]
+    near, far = number("@dig Near"), number("@dig Far")
+    wizard.run(f"@tel *Joe={far}")
+    wizard.run(f"@tel me={near}")
+    last, mover = number("@create Last"), number("@create Mover")
+
+    for command in (f"&GOAWAY {mover}=^*:@tel me={far}", f"@set {mover}/GOAWAY=now", f"@listen {last}=*secret*", f"@ahear {last}=&HEARD me=[add(v(heard),1)]",
+                    f"@tel/quiet {last}={near}", f"@tel/quiet {mover}={near}", f"@set {mover}=monitor"):
+        wizard.run(command)
+
+    wizard.run("think ready")
+    before = wizard.run(f"think <[first(lcon(here))] [loc({mover})]>")
+    checks.check("the object that moves is the first one", f"<{mover} {near}>" in before, before)
+    joe.run("think ready")
+    wizard.run(f"@wipe {last}/HEARD")
+    wizard.run("say a secret of Near")
+    wizard.run("think ready")
+    checks.check("it moved", f"<{far}>" in wizard.run(f"think <[loc({mover})]>"))
+    seen = joe.run("think ready")
+    checks.check("nobody hears it in the other place", "secret" not in seen, seen)
+    answer = wizard.run(f"think <[get({last}/HEARD)]>")
+    checks.check("the others hear it", "<1>" in answer, answer)
+    joe.close()
+    wizard.close()
+    server.stop()
+
+
+def test_help_defaults(new_server, checks):
+    """The values by default that the help of the wizards gives are those of the server."""
+    server = new_server("helpdefaults", start=False)
+    # Without these lines, the server uses the directories of the game that was installed
+    homes = "".join(line + "\n" for line in read_file(server.config).split("\n") if re.match(r"\w+_home\s+/", line))
+    write_file(server.config, f"{homes}port {server.port}\nstatus_file logs/stopped.txt\ncommand_quota_max 100000\n" + "".join(f"module {name}\n" for name in ("mail", "comsys", "bbs", "space", "sql", "agent")))
+    server.start()
+    client = god(server)
+    texts = [os.path.join(SCRIPTS, "..", "src", "docs", "wizhelp.txt")] + glob.glob(os.path.join(SCRIPTS, "..", "src", "modules", "*", "wizhelp.txt"))
+    wrong, count = [], 0
+
+    for path in texts:
+        with open(path, encoding="utf-8") as file:
+            for page, name, value in re.findall(r"(?m)^& ([^\n]+)\n *Config (?:parameter|directive): *([a-z_0-9]+)[^\n]*?Default: *(yes|no|\d+)(?![\w.]*\d)\b", file.read(), re.I):
+                found = re.search(r"(?s)<(.*?)>", client.run(f"think <[config({name})]>"))[1]
+                expected = {"yes": "1", "no": "0"}.get(value.lower(), value)
+                count += 1
+
+                # A page can be about two parameters, such as login_fail_limit and login_fail_period
+                if found.lstrip("#") != expected and name not in ("port", "command_quota_max", "skeleton_enabled", "connection_log"):
+                    wrong.append((page, name, value, found))
+
+    checks.check("the values of the help", count > 100 and not wrong, f"{count} {wrong}")
+    client.send("@shutdown All is well")
+    status = os.path.join(server.dir, "logs", "stopped.txt")
+    checks.check("status_file", wait_for(lambda: os.path.exists(status) and "All is well" in read_file(status)))
+
+
+def test_channel_nospoof(new_server, checks):
+    """On a channel too, the flag NOSPOOF shows who made an object speak."""
+    server = new_server("channelnospoof")
+    wizard = god(server)
+
+    if "Huh?" in wizard.run("@ccreate Radio"):
+        checks.check("skipped: no module comsys", True)
+        return
+
+    wizard.run("@pcreate Joe=Same12-pass")
+    joe = Client(server, ("Joe", "Same12-pass"))
+    number = "#" + re.search(r"object #(\d+)", wizard.run("@create Speaker"))[1]
+
+    for command in ("&SPEAK Speaker=$speak:r hello", f"@set {number}=COMMANDS", "drop Speaker", f"@force {number}=addcom r=Radio", "@set me=NOSPOOF", "addcom w=Radio"):
+        wizard.run(command)
+
+    wizard.run("think ready")
+    joe.run("speak")
+    joe.run("think ready")
+    seen = wizard.run("think ready")
+    player = joe.run("think <[num(me)]>").split("<")[1].split(">")[0]
+    checks.check("who made it speak", f"[Speaker({number}){{Wizard}}<-({player})]" in seen and "hello" in seen, seen)
+    joe.close()
+    wizard.close()
+    server.stop()
+
+
+def test_old_channel_files(new_server, checks):
+    """The channels of older servers, even when the object of a channel does not exist any more."""
+    server = new_server("oldchannels")
+    wizard = god(server)
+    number = re.search(r"object #(\d+)", wizard.run("@create Holder"))[1]
+    wizard.run("@lock Holder=#1")
+    wizard.run("@desc Holder=About it")
+    wizard.close()
+    server.stop()
+    path = os.path.join(server.dir, "db", "netmush_mod_comsys.db")
+
+    if not os.path.exists(path):
+        checks.check("skipped: no module comsys", True)
+        return
+
+    start = '"Public"\n1\n{}\n5\n6\n7\n'
+    end = '<\n+V1\n1\n"Public"\n"pub"\n"Sir"\n1\n<\n*** END OF DUMP ***\n'
+    locks = "1\n-\n\n-\n\n-\n"
+
+    for name, flags, rest in (("1", 512, number + "\n"), ("1", 512, "-1\n"), ("1", 512, "99999999\n"), ("3", 1, f'"About it"\n{locks}'), ("4", 1, f'"About it"\n"[P]"\n{locks}')):
+        write_file(path, f"+V{name}\n" + start.format(flags) + rest + end)
+        server.start()
+        wizard = god(server)
+        seen = wizard.run("pub hello") + wizard.run("@clist/full") + wizard.run("think <[comdesc(Public)]>")
+        whole = rest.startswith(('"', number))
+        label = f"version {name}, {rest.split(chr(10))[0]}"
+        checks.check(label, f'{"[P]" if name == "4" else "[Public]"} Sir Wizard says, "hello"' in seen and ("J--" in seen) == whole and ("<About it>" in seen) == whole, seen)
+        wizard.close()
+        server.stop()
+
+
+def test_saved_locks(new_server, checks):
+    """The locks of the channels and of the board, whatever their attribute and their text, do not damage the files."""
+    server = new_server("savedlocks", start=False)
+    write_file(server.config, read_file(server.config) + "\nmodule bbs\n")
+    server.start()
+    wizard = god(server)
+    wizard.run("&_X?Y me=1")
+
+    # The god of the game can give the number of an attribute, even of an internal one: *Password, *Money...
+    locks = ("5/0", "!253:x&#1", "(#1|265:5)", "SEX:a b", "SEX:", "me&(SEX/%(%)|@me)", "_X?Y:<->", "2000000000/0")
+
+    for i, lock in enumerate(locks):
+        for name, command in ((f"Chan{i}", "@channel/lock/join"), (f"Board{i}", "@bblock")):
+            wizard.run(f"{'@ccreate' if name[0] == 'C' else '@bbnewgroup'} {name}")
+            wizard.run(f"{command} {name}={lock}")
+
+    path = {name: os.path.join(server.dir, "db", f"netmush_mod_{name}.db") for name in ("comsys", "bbs")}
+    server.stop()
+    before = {name: read_file(file) for name, file in path.items()}
+    checks.check("the locks are in the files", all(re.search("(Atrlist|253):x", text) and "265:5" in text for text in before.values()), repr(before))
+    server.start()
+    wizard = god(server)
+    seen = wizard.run("@clist") + wizard.run("@bbread")
+    checks.check("all the channels and groups", all(name + str(i) in seen for name in ("Chan", "Board") for i in range(len(locks))), seen)
+    checks.check("no damaged file", not glob.glob(os.path.join(server.dir, "db", "*.damaged*")), str(os.listdir(os.path.join(server.dir, "db"))))
+    wizard.close()
+    server.stop()
+
+    for name, file in path.items():
+        checks.check(f"{name}: nothing changed", sorted(read_file(file).split("\n")) == sorted(before[name].split("\n")), repr((before[name], read_file(file))))
+
+
+def test_empty_messages(new_server, checks):
+    """An empty message goes nowhere, as in TinyMUSH 3: no empty line, no lone prefix, nothing to hear."""
+    server = new_server("emptymessages")
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Same12-pass")
+    joe = Client(server, ("Joe", "Same12-pass"))
+
+    for command in ("@create Ear", "drop Ear", "@set Ear=PUPPET", "&aahear Ear=@pemit me=heard %0", "&listen Ear=*", "@set me=NOSPOOF"):
+        joe.run(command)
+
+    wizard.run("think ready")
+
+    for command in ("@emit ", "@emit [space(0)]", "@pemit *Joe=", "@oemit me="):
+        mine = wizard.run(command).split("<done")[0]
+        wizard.run("think q")
+        other = joe.run("think end").split("<done")[0]
+        checks.check(repr(command), not mine and other == "end\r\n", (mine, other))
+
+    seen = wizard.run("think ") + joe.run("think ")
+    checks.check("think shows an empty line, and nothing more", re.fullmatch(r"(\r\n<done \d+>\r\n){2}", seen), seen)
+    wizard.run("@emit hi")
+    wizard.run("think q")
+    seen = joe.run("think end")
+    checks.check("a message with a text", "] hi" in seen and "Ear> heard hi" in seen, seen)
+    joe.close()
+    wizard.close()
+    server.stop()
+
+
+def test_sticky_dropto(new_server, checks):
+    """What is dropped in a sticky room goes to its dropto when the last player leaves, and a sticky object goes home."""
+    server = new_server("stickydropto")
+    wizard = god(server)
+    number = lambda command: "#" + re.search(r"(?:number |object #)(\d+)", wizard.run(command))[1]
+    hall, store, attic = number("@dig Hall"), number("@dig Store"), number("@dig Attic")
+    wizard.run(f"@set {hall}=STICKY")
+    wizard.run(f"@link {hall}={store}")
+    wizard.run(f"@tel me={hall}")
+    things = [number(f"@create Thing{i}") for i in range(4)]
+    wizard.run(f"@link {things[2]}={attic}")
+    wizard.run(f"@set {things[2]}=STICKY")
+
+    for thing in things:
+        wizard.run(f"@tel {thing}=here")
+
+    places = lambda: wizard.run(f"think <[iter({' '.join(things)},loc(##))]>").split("\r\n")[0]
+    checks.check("they stay as long as the player", places() == f"<{hall} {hall} {hall} {hall}>", places())
+    wizard.run("@tel me=#0")
+    checks.check("then they go", places() == f"<{store} {store} {attic} {store}>", places())
+    wizard.close()
+    server.stop()
+
+
+def test_too_much_money(new_server, checks):
+    """Gifts that are too big do not become a debt, and @poor only takes."""
+    server = new_server("toomuchmoney")
+    wizard = god(server)
+    money = lambda: wizard.run("think <[money(*Joe)]> <[money(*Ann)]>").split("\r\n")[0]
+
+    for command in ("@pcreate Joe=Same12-pass", "@pcreate Ann=Same12-pass", "give *Joe=2147483000", "give *Joe=2147483000", "give *Ann=-100"):
+        wizard.run(command)
+
+    seen = money()
+    checks.check("the most that a player can have", seen.startswith("<2147483647>"), seen)
+    wizard.run("@poor 500")
+    found = money()
+    checks.check("@poor", found.startswith("<500>") and found.split()[1] == seen.split()[1] and "-" not in found, (seen, found))
+    wizard.close()
+    server.stop()
+
+
+def test_far_dates(new_server, checks):
+    """A command can wait for a date after January 2038, which does not fit in 32 bits."""
+    server = new_server("fardates")
+    wizard = god(server)
+    date = 3000000000
+    left = lambda pid: date - time.time() - int((re.search(r"<(-?\d+)>", wizard.run(f"think <[pidinfo({pid},time)]>")) or [0, 0])[1])
+    wizard.run(f"@wait/until {date}=think far")
+    wizard.run("@wait 1000=think near")
+    pids = wizard.run("think <[lpids(me)]>").split("<")[1].split(">")[0].split()
+    checks.check("two commands wait", len(pids) == 2, str(pids))
+    times = [left(pid) for pid in pids]
+    checks.check("@wait/until", min(map(abs, times)) < 60, str(times))
+
+    for pid in pids:
+        wizard.run(f"@wait/pid/until {pid}={date}")
+        checks.check(f"@wait/pid/until {pid}", abs(left(pid)) < 60, str(left(pid)))
+
+    wizard.run(f"@wait/pid {pids[0]}=-5000000")
+    found = wizard.run(f"think <[pidinfo({pids[0]},time)]>")
+    wizard.run(f"@wait/pid {pids[0]}=+2147483647")
+    wizard.run(f"@wait/pid {pids[0]}=+2147483647")
+    longest = wizard.run(f"think <[pidinfo({pids[0]},time)]>")
+    checks.check("the longest time", re.search(r"<21474836[34]\d>", longest), (found, longest))
+    wizard.close()
+    server.stop()
+
+
+def test_extreme_settings(new_server, checks):
+    """Settings that make no sense do not stop the server, nor the creation of players."""
+    server = new_server("extremesettings", start=False)
+    write_file(server.config, read_file(server.config) + "\nmax_command_arguments 2147483647\nhash_factor 2147483647\nplayer_name_minlength -1\n")
+    server.start()
+    wizard = god(server)
+    wizard.run("&list me=think <%0> <%2> <%9>")
+    seen = wizard.run("@trigger/now me/list=a,b,c,d,e,f,g,h,i,j") + wizard.run("think ready")
+    checks.check("a list of arguments", "<a> <c> <j>" in seen, seen)
+    seen = wizard.run("@pcreate Jo=Same12-pass")
+    checks.check("a player", "New player" in seen, seen)
+
+    for limit, allowed in ((2147483647, False), (16385, False), (-5, True), (16384, True)):
+        seen = wizard.run(f"@admin parse_stack_limit={limit}")
+        checks.check(f"parse_stack_limit {limit}", ("Set." in seen) == allowed, seen)
+        checks.check(f"functions, with parse_stack_limit {limit}", "<3>" in wizard.run("think <[add(1,2)]>"))
+
+    seen = wizard.run(f"think <[words({'(' * 100}a{')' * 100})]>")
+    checks.check("a hundred parentheses", re.search(r"<\d+>", seen), seen)
+    wizard.close()
+    server.stop()
+
+
+def test_spaced_path(new_server, checks):
+    """A game in a directory whose name has spaces and a quote: its help, its logs and its backups."""
+    server = new_server("Bob's own game", start=False)
+    logs, backups = os.path.join(server.dir, "logs"), os.path.join(server.dir, "backups")
+    write_file(os.path.join(server.dir, "docs", "my help.txt"), "& help\nMine.\n& topic\nAbout my game.\n")
+    write_file(server.config, f"{read_file(server.config)}\ndivert_log create {logs}/new objects.log\nhelpfile ours {server.dir}/docs/my help\n")
+    server.start()
+    wizard = god(server)
+    checks.check("help", "Command: look" in wizard.run("help look"), wizard.run("help look"))
+    checks.check("help file", "About my game." in wizard.run("ours topic"), wizard.run("ours topic"))
+    wizard.run("@pcreate Ann=Same12-pass")
+    checks.check("log", "Ann(#" in read_file(os.path.join(logs, "new objects.log")), repr(os.listdir(logs)))
+    seen = wizard.run("@backup")
+    # The new database had its own backup when the server started, perhaps during the same second: same name
+    archives = sorted(name for name in os.listdir(backups) if re.fullmatch(r"netmush_\d+-\d+\.\w+", name))
+    checks.check("backup", "External command done" in seen and archives, seen + repr(archives))
+    packed = subprocess.run(["tar", "tf", os.path.join(backups, archives[-1])], capture_output=True, text=True).stdout if archives else ""
+    checks.check("archive", "netmush.db.FLAT" in packed and "netmush.conf" in packed, packed)
+    wizard.close()
+    server.stop()
+
+
+def test_config_examples(new_server, checks):
+    """The examples in the comments of the configuration file, all together."""
+    server = new_server("configexamples", start=False)
+    example = read_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "configs", "netmush.conf.example.in"))
+    found = re.findall(r"^# ([a-z_]+(?:\t| \t|  ).*)$", example, re.M)
+    # They need another port, a certificate or a program that is not always there
+    lines = [line for line in found if not re.match(r"(ssh|tls|api)_|module\s+sql", line)]
+    write_file(server.config, read_file(server.config) + "\n" + "\n".join(lines) + "\n")
+    server.start()
+    wizard = god(server)
+    checks.check("examples found", len(lines) > 30, repr(found))
+    checks.check("help", "Command: look" in wizard.run("help look"), wizard.run("help look"))
+    log = read_file(os.path.join(server.dir, "output.log"))
+    bad = [line for line in log.splitlines() if re.search(r"CNF/(NFND|SYNTX)|not found", line)]
+    checks.check("all accepted", not bad, "\n".join(bad))
+    wizard.close()
+    server.stop()
+
+
+def test_config_comments(new_server, checks):
+    """A '#' inside a word belongs to the value, and a comment can follow the number of an object."""
+    server = new_server("configcomments", start=False)
+    write_file(server.config, read_file(server.config) + """
+money_name_singular a#b
+money_name_plural coins # of gold
+player_starting_room #0 # the start
+default_home #0\t#\ttab
+queue_active_chunk 11# next to it
+wait_cost 12 #
+mush_name Game #1 # comment #2
+postdump_message Saved#
+""")
+    server.start()
+    wizard = god(server)
+
+    for name, value in {
+        "money_name_singular": "a#b",
+        "money_name_plural": "coins",
+        "player_starting_room": "#0",
+        "default_home": "#0",
+        "queue_active_chunk": "11",
+        "wait_cost": "12",
+        "mush_name": "Game #1",
+        "postdump_message": "Saved#",
+    }.items():
+        seen = wizard.run(f"think <[config({name})]>")
+        checks.check(name, f"<{value}>" in seen, seen)
+
+    wizard.close()
+    server.stop()
+
+
+def test_nested_speed(new_server, checks):
+    """Functions inside one another do not take much longer: the server keeps the memory of their texts."""
+    server = new_server("nestedspeed", start=False)
+    write_file(server.config, read_file(server.config) + "\nfunction_invocation_limit 1000000\n")
+    server.start()
+    client = god(server)
+    client.run("&f_deep me=[if(%0,[u(me/f_deep,sub(%0,1))],x)]")
+
+    def seconds(text):
+        """The best of several times: the others also count what the computer does"""
+        found = []
+
+        for _ in range(8):
+            start = time.time()
+            client.run(f"think strlen({text})")
+            found.append(time.time() - start)
+
+        return min(found)
+
+    flat, deep = seconds("iter(lnum(3000),[add(##,1)])"), seconds("iter(lnum(200),u(me/f_deep,15))")
+    # 3000 times two functions, and 3000 times three functions inside the others. Without the memory: 15 times as long
+    checks.check("15 levels", deep < flat * 8, f"{deep * 1000:.1f} ms, and {flat * 1000:.1f} ms one by one")
+
+
+def test_cpu_limit(new_server, checks):
+    """A command stops when it has used the seconds of function_cpu_limit."""
+    long = "think <[iter(lnum(4000),null(iter(lnum(4000),add(1,1))))][add(1,2)]>"
+
+    for limit, stops in ((1, True), (60, False)):
+        server = new_server(f"cpulimit-{limit}", start=False)
+        write_file(server.config, read_file(server.config) + f"\nfunction_cpu_limit {limit}\nfunction_invocation_limit 100000000\n")
+        server.start()
+        client = god(server)
+        start = time.time()
+        seen = client.run(long if stops else long.replace("4000", "300"))
+        checks.check(f"limit of {limit}", ("CPU LIMIT EXCEEDED" in seen) == stops, f"{time.time() - start:.1f} s {seen[-200:]!r}")
+        seen = client.run("think <[add(1,2)]>")
+        checks.check(f"limit of {limit}: the next command is not concerned", "<3>" in seen, repr(seen))
+
+        if stops:
+            # Each command is short, but the whole game waits for all of them
+            part = "think <[iter(lnum(%d),null(iter(lnum(1000),add(1,1))))][add(1,2)]>"
+            pid = server.pid()
+            start = cpu_seconds(pid)
+            client.run(part % 60)
+            client.run(part % 60)
+            part %= max(2, int(120 * 0.25 / max(cpu_seconds(pid) - start, 0.01)))
+
+            seen = client.run(f"@dolist/now lnum(12)={part}")
+            checks.check("nested commands: the first ones are done", "<3>" in seen, repr(seen[:200]))
+            checks.check("nested commands: they share the limit", "CPU LIMIT EXCEEDED" in seen, repr(seen[-200:]))
+
+            client.send("@wait 0={" + ";".join([part] * 12) + ";think end of the list}")
+            seen = client.read_until(b"end of the list", 60).decode("latin-1")
+            checks.check("commands of the queue: the first ones are done", "<3>" in seen, repr(seen[:200]))
+            checks.check("commands of the queue: they share the limit", "CPU LIMIT EXCEEDED" in seen, repr(seen[-200:]))
+
+        client.close()
+        server.stop()
+
+
+def test_slow_regexps(new_server, checks):
+    """A regular expression that tries too many ways to fit a text does not hold the game."""
+    client = god(new_server("slowregexps"))
+    client.run("@create Toy")
+    client.run("drop Toy")
+    client.run("@set Toy=commands")
+    client.run("@set Toy=monitor")
+    client.run("@dolist/now lnum(60)={&C_## Toy=$^(a+)+$:think;&L_## Toy=^^(a+)+$:think;@set Toy/C_##=regexp;@set Toy/L_##=regexp}")
+    bad = "a" * 7000 + "b"
+
+    for name, command in (("$-commands", bad), ("listens", f"say {bad}"), ("regmatch()", f"think regmatch({bad},^(a+)+$)"),
+                          ("regeditall()", f"think strlen(regeditall({'x ' * 1500},[repeat(ab|,2000)],out))")):
+        start = time.time()
+        client.send(command)
+        client.run("think ready")
+        checks.check(f"{name} in a short time", time.time() - start < 4, f"{time.time() - start:.1f} s")
+
+    for call, answer in (("regeditall(aXb,X*,-)", "-a--b-"), ("regeditall(abc,,-)", "-a-b-c-"), (r"regeditall(one two,\\b,|)", "|one| |two|"), (r"regeditall(aab,\\Ga,x)", "xxb"),
+                         ("regeditall(foobar,o*,_)", "_f__b_a_r_")):
+        seen = client.run(f"think <[{call}]>")
+        checks.check(call, f"<{answer}>" in seen, repr(seen[:120]))
 
 
 def test_raw_memory(new_server, checks):
@@ -5193,6 +5726,11 @@ def test_bbs(new_server, checks):
     text = start_with(lambda old: re.sub(r"(?m)^(\d{10})\n5$", lambda match: f"{int(match.group(1)) - 5 * 86400}\n5", old))
     checks.check("two old messages go away", titles == 10 and wait_for(lambda: wizard.run("@bbread 1").count("1/") == 8), titles)
 
+    # Players that do not exist
+    for kind, place in (("author", r"^(M\n\d+)\n\d+$"), ("member", r"^(P)\n\d+$")):
+        start_with(lambda old, place=place: re.sub("(?m)" + place, r"\1\n1798765143", old))
+        checks.check(f"{kind} that does not exist", wizard.run("@bbread 1").count("1/") == 8, kind)
+
     # A file that is cut or damaged: what comes before is kept, and so is a copy
     for name, content in (("cut", text[:len(text) * 2 // 3]), ("damaged", text.replace("\nM\n", "\nM\nx", 1)), ("other", "+V9\n"), ("empty", "")):
         for path in glob.glob(data + ".damaged*"):
@@ -6631,6 +7169,9 @@ def test_public_api(new_server, checks):
     checks.check("a long answer", joe.command("think [iter(lnum(10),repeat(##,7000),,%r)]") == [str(n) * 7000 for n in range(10)] or len("".join(joe.command("think [repeat(x,7900)]"))) == 7900)
     wizard.run("@pemit *Joe=Hello Joe")
     checks.check("event", "Hello Joe" in [event.get("text") for event in joe.events(1)])
+    wizard.run("@pemit *Joe=Hello again")
+    time.sleep(0.5)
+    checks.check("event already there, without waiting", "Hello again" in [event.get("text") for event in joe.events()])
     checks.check("a text outside of ASCII", joe.eval("caf\u00e9") == "caf\u00e9")
     other = TinyMUSH(url, TIMEOUT)
     answers = []
@@ -9529,13 +10070,18 @@ def test_command_answers(new_server, checks):
     found = answer("look Bag")
     checks.check("look at an object without description", "You see nothing special." in found, repr(found))
 
-    # Two objects that contain each other
-    wizard.run("@teleport me=Bag")
+    # Two objects that contain each other, as some databases have them: only @fixdb can make this now
+    checks.check("the player cannot go into what they carry", "Bad destination" in answer("@teleport me=Bag"))
+
+    for command in ("@fixdb/contents Bag=me", "@fixdb/next me=#-1", "@fixdb/location me=Bag"):
+        wizard.run(command)
+
     checks.check("the player is in the object that they carry", answer("think strmatch(loc(loc(me)),%#)") == "1")
     found = answer("pose waves.")
     checks.check("pose in an object that the player carries", found == "Wizard waves.", repr(found))
     found = answer("@emit Text.")
     checks.check("@emit in an object that the player carries", found == "Text.", repr(found))
+    wizard.run("@dbck")
     wizard.run("@teleport me=#0")
 
     # The description was not freed
@@ -9662,6 +10208,65 @@ def test_tells_other(new_server, checks):
     mine, other = both("page Joe=hello")
     checks.check("@reject: the author", "Reject message from Joe: busy" in mine and "sent to" not in mine, repr(mine))
     checks.check("@reject: the other player", "Reject message sent to Ann." in other, repr(other))
+
+
+def test_destroyed_carrier(new_server, checks):
+    """What an object or a player contains goes to another place when they are destroyed."""
+    server = new_server("destroyedcarrier")
+    wizard, joe = players(server, "Joe")
+    wizard.run("@pcreate Ann=Same12-pass")
+
+    def value(text):
+        return re.search("<(.*?)>", wizard.run(f"think <[{text}]>"))[1]
+
+    # A player who carries a thing, and another player
+    pebble = re.search(r"#\d+", wizard.run("@create Pebble"))[0]
+    wizard.run("@tel Pebble=*Ann")
+    wizard.run("@link *Joe=#0")
+    wizard.run("@tel *Joe=*Ann")
+    checks.check("carried", set(value("lcon(*Ann)").split()) == {pebble, value("num(*Joe)")}, value("lcon(*Ann)"))
+    wizard.run("@destroy/instant/override *Ann")
+    checks.check("the thing of a destroyed player", value(f"loc({pebble})") == "#0" and pebble in value("lcon(#0)").split(), value(f"loc({pebble})"))
+    checks.check("the player inside of a destroyed player", value("loc(*Joe)") == "#0", value("loc(*Joe)"))
+
+    # The owner lives in the thing that is destroyed, and so does what it contains
+    joe.run("@create Case")
+    joe.run("@create Stone")
+    case, stone = (re.search(r"#\d+", joe.run(f"think num({name})"))[0] for name in ("Case", "Stone"))
+    joe.run("@link me=Case")
+    joe.run("@link Stone=Case")
+    wizard.run(f"@tel {stone}={case}")
+    checks.check("in the case", value(f"loc({stone})") == case == value(f"home({stone})") == value("home(*Joe)"), value(f"loc({stone}) home({stone}) home(*Joe)"))
+    joe.run("@destroy/instant Case")
+    checks.check("the thing of a destroyed home", value(f"type({case})") != "THING" and value(f"loc({stone})") == "#0" and stone in value("lcon(#0)").split(), value(f"loc({stone})"))
+    # The home of Joe does not exist any more
+    other = re.search(r"#\d+|number \d+", wizard.run("@dig Attic"))[0].replace("number ", "#")
+    wizard.run(f"@tel *Joe={other}")
+    joe.run("home")
+    checks.check("home after its destruction", value("loc(*Joe)") == "#0", value("loc(*Joe)"))
+
+    # A player who goes home sees the room, and its attribute moves the next thing of the box at once
+    box, first, second = (re.search(r"#\d+", wizard.run(f"@create {name}"))[0] for name in ("Box", "First", "Second"))
+    wizard.run("@desc #0=A room.")
+    wizard.run(f"@adesc #0=@tel {second}={other}")
+    wizard.run("@set #0/adesc=now")
+
+    for thing in (first, second, "*Joe"):
+        wizard.run(f"@tel {thing}={box}")
+
+    checks.check("in the box", value(f"lcon({box})") == f"{value('num(*Joe)')} {second} {first}", value(f"lcon({box})"))
+    wizard.run(f"@destroy/instant {box}")
+    places = value(f"loc(*Joe) loc({second}) loc({first})".replace(" ", "] ["))
+    checks.check("a thing that moves during the destruction", places == f"#0 {other} #0", places)
+    wizard.run("@wipe #0")
+
+    log = read_file(os.path.join(server.dir, "output.log"))
+    wizard.run("@dbck")
+    added = read_file(os.path.join(server.dir, "output.log"))[len(log):]
+    checks.check("@dbck has no list to repair", "Orphaned" not in added and "Location" not in added, added)
+    wizard.close()
+    joe.close()
+    server.stop()
 
 
 def test_destroyed_leaves(new_server, checks):
@@ -12124,7 +12729,7 @@ def test_document_links(new_server, checks):
 
 
 def test_help_pages(new_server, checks):
-    """The pages of the help files: no title twice, each continued page exists and comes next, and the game shows them."""
+    """The pages of the help files: no title twice, no line too long, each continued page exists and comes next, and the game shows them."""
     pages = {}
 
     for name in ("help", "wizhelp", "mushman"):
@@ -12140,6 +12745,8 @@ def test_help_pages(new_server, checks):
         pages[name] = titles
         twice = sorted({title for title in titles if titles.count(title) > 1})
         checks.check(f"{name}: no title twice", not twice, str(twice))
+        wide = [line for part in parts for line in part.encode("latin-1").decode("utf-8").split("\n") if len(line.expandtabs()) > 80]
+        checks.check(f"{name}: the lines fit in 80 columns", not wide, str(wide[:5]))
         links = [(title, link.lower(), following) for title, part, following in zip(titles, parts, titles[1:] + [""])
                  for link in re.findall(r"[Cc]ontinued in '(?:wizhelp|help|man) ([^']+)'", part)]
         wrong = [link for link in links if link[1] not in titles]
@@ -12149,6 +12756,36 @@ def test_help_pages(new_server, checks):
         if name == "mushman":
             wrong = [link for link in links if link[1] != link[2] and link[0] != "i"]
             checks.check("mushman: the continued page comes next", not wrong, str(wrong[:5]))
+
+    # The pages that a text of the help sends to
+    titles = pages["help"] + pages["wizhelp"]
+    # A list: several files have a page with the same title
+    texts = []
+
+    for path in glob.glob(os.path.join(SCRIPTS, "..", "src", "docs", "*help.txt")) + glob.glob(os.path.join(SCRIPTS, "..", "src", "modules", "*", "*help.txt")):
+        with open(path, encoding="latin-1") as file:
+            texts += [(part.split("\n", 1)[0].strip().lower(), part) for part in re.split(r"(?m)^& *", file.read())[1:]]
+
+    every = [title for title, _ in texts]
+    titles += every
+    exists = lambda name: name in titles or any(title.startswith(name) for title in titles)
+    named = [(title, " ".join(name.lower().split())) for title, part in texts for name in re.findall(r"'help\s+([^'<]+)'", part)]
+    wrong = [link for link in named if not exists(link[1]) and not link[1].startswith("upgrade ")]
+    checks.check("'help <name>': the page exists", len(named) > 100 and not wrong, f"{len(named)} {wrong[:5]}")
+
+    also = [(title, name.strip(" .'").lower()) for title, part in texts for names in re.findall(r"(?is)see also:?(.*?)(?:\n\s*\n|\Z)", part)
+            for name in " ".join(names.split()).split(",")]
+    also = [link for link in also if 0 < len(link[1]) < 40 and link[1] not in ("$-commands", "qhelp") and "(in 'help" not in link[1]]
+    wrong = [link for link in also if not exists(link[1]) and not exists(link[1].split("help ")[-1])]
+    checks.check("See also: the pages exist", len(also) > 1000 and not wrong, f"{len(also)} {wrong[:5]}")
+    # The help of the wizards can send to the page of the players with the same title
+    wrong = [link for link in also if link[0] == link[1] and every.count(link[0]) == 1]
+    checks.check("See also: not the page itself", not wrong, str(wrong[:5]))
+
+    # The arguments of a command or of a function, when they are on one line
+    lines = [line for _, part in texts for line in re.findall(r"(?m)^ +(?:Function: +\w+\(.*\)|Command: .*) *$", part)]
+    wrong = [line.strip() for line in lines if any(line.count(start) != line.count(end) for start, end in ("()", "[]", "<>")) or ",[," in line]
+    checks.check("the signs of the arguments", len(lines) > 700 and not wrong, f"{len(lines)} {wrong[:5]}")
 
     server = new_server("helppages", start=False)
     write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
@@ -14186,7 +14823,7 @@ def imported_mux(place):
     text += thing(1, "Wizard", (0, -1, -1, -1, 0, 2, 1, -1), (0x8013, 0x2000, 0x1000), ((5, god_hash), (49, "20"), (38, "15")))
     text += thing(2, "Elsa", (0, -1, -1, -1, 0, 3, 2, -1), (3, 0x100000, 0x1000), ((5, elsa_hash), (58, "Els"), (199, "\uf601Elsa\uf500"), (30, "Thu Dec 31 10:50:16.49 2026"), (144, "10.1.2.3")), (0x40014000, 1))
     text += thing(3, "Bell", (0, 6, -1, -1, 0, 4, 2, 5), (0x100001, 0x400000, 0x450000), (
-        (42, "(#1)|(#2)"), (6, "%crRed%cn and %%cr"), (256, "plain \u00e9t\u00e9"), (257, "mine"), (258, "hers"), (259, "$ring *:@pemit %#=ding %0"),
+        (42, "(#1)|(#2)"), (6, "%crRed%cn and %%cr %X<navy>B%cn"), (256, "plain \u00e9t\u00e9"), (257, "mine"), (258, "hers"), (259, "$ring *:@pemit %#=ding %0"),
         (260, "\uf501\uf601red\uf500 \uf6d0\U000f0f88\U000f1f00orange\uf500"), (261, "\x011:4:secret"), (262, "long"), (263, 'say "a\\\\b"'), (218, "Thu Dec 31 10:50:16.9968 2026")))
     text += thing(4, "Mute", (0, -1, -1, -1, 0, -1, 2, -1), (1, 0x2000, 0), ((259, "$mute:@pemit %#=never"),))
     text += thing(5, "Parent", (0, -1, -1, -1, 0, -1, 1, -1), (0x21, 0x2010, 0), ((256, "of the parent"), (263, "inherited")))
@@ -14226,10 +14863,10 @@ def imported_penn(place):
         ("DESCRIBE", std + " visual public nearby", "Red"), ("NOTE", "", "plain \u00e9t\u00e9"), ("PROPDIR", "", "hers"), ("RING", "", "$ring *:@pemit %#=ding %0"),
         ("HUES", "", "\x02chr\x03red\x02c/\x03 \x02c#ff8800\x03orange\x02c/\x03"), ("SECRET", "wizard", "secret"), ("TREE`LEAF", "no_inherit", "leaf"), ("CODE", "", 'say "a\\\\b"'), ("LINES", "", "one\ntwo")),
         (("Basic", "=#1|#2"), ("Use", "FLAG^WIZARD|TYPE^PLAYER&!POWER^GUEST"), ("Enter", "NOTE:pl*"), ("Drop", "@#3/Use"), ("Leave", "CHANNEL^Public"), ("Page", "#TRUE"), ("Teleport", "#FALSE"), ("user:Foo", "#1")), 6, 5)
-    text += thing(4, "Mute", 2, (0, -1, 0, -1), 2, "NO_COMMAND", attributes=(("RING", "", "$mute:@pemit %#=never"),))
+    text += thing(4, "Mute", 2, (0, -1, 0, -1), 2, "NO_COMMAND", attributes=(("RING", "", "$mute:@pemit %#=never"), ("DESTINATION", "", "Alpha"), ("FORWARD", "", "Full ahead")))
     text += thing(5, "Parent", 2, (0, -1, 0, -1), 1, "LINK_OK NO_COMMAND", attributes=(("NOTE", "", "of the parent"), ("MORE", "", "inherited")))
     text += thing(6, "Zone", 2, (0, -1, 0, -1), 1, "NO_COMMAND", locks=(("Zone", "#2"),))
-    text += thing(7, "Out", 4, (0, -1, 0, -1), 1, attributes=(("ALIAS", std, "o"),))
+    text += thing(7, "Out", 4, (0, -1, 0, -1), 1, attributes=(("ALIAS", std, "o"), ("DESTINATION", "no_command", "#0")))
     text += thing(8, "Garbage", 16, (-1, -1, -1, -1), -1) + "***END OF DUMP***\n"
     lock = "".join(f'  lock "{name}"\n  key "{key}"\n' for name, key in (("join", "*UNLOCKED*"), ("speak", "=#1"), ("modify", "=#1"), ("see", "*UNLOCKED*"), ("hide", "*UNLOCKED*")))
     channels = f'+V1\nsavedtime "x"\nchannels 1\n name "Public"\n  description "Talk"\n  flags 3\n  creator #1\n  cost 1000\n  buffer 0\n  mogrifier #-1\n{lock}  users 1\n   dbref #2\n    flags 0\n    title "Miss"\n***END OF DUMP***\n'
@@ -14257,7 +14894,7 @@ def imported_rhost(place):
     text += thing(2, "Elsa", (0, -1, -1, 0, 3), "", 2, -1, (3, 0x20000000, 0x8000, 0), (0x100, 0, 0, 2 << 4), (), (
         (5, elsa_hash), (58, "Els"), (30, "Thu Dec 31 10:50:16 2026"), (246, "10.1.2.3")))
     text += thing(3, "Bell", (0, -1, -1, 0, 4), "(1|2)", 2, 5, (0x20100001, 0, 0, 0), (), (6, 8), (
-        created, (6, "%crRed%cn and %%cr"), (256, "plain \u00e9t\u00e9"), (257, "mine"), (258, "hers"), (259, "$ring *:@pemit %#=ding %0"), (260, "\x012:131072:%x0xC7a%c0X1Fb%xn%c"),
+        created, (6, "%crRed%cn and %%cr %X<navy>B%cn"), (256, "plain \u00e9t\u00e9"), (257, "mine"), (258, "hers"), (259, "$ring *:@pemit %#=ding %0"), (260, "\x012:131072:%x0xC7a%c0X1Fb%xn%c"),
         (261, "\x011:4:secret"), (262, "long"), (263, 'say "a\\\\b"'), (197, "Elf"), (234, "#1")))
     text += thing(4, "Mute", (0, -1, -1, 0, -1), "(1|(256:pl*\n&(!4)))", 2, -1, (1, 0, 0x8000, 0), (), (), ((259, "$mute:@pemit %#=never"), (256, "one\n\ntwo\n"), (59, "#2")))
     text += thing(5, "Parent", (0, -1, -1, 0, -1), "", 1, -1, (0x21, 0x10, 0x8000, 0), (), (), ((256, "of the parent"), (263, "inherited")))
@@ -14341,16 +14978,17 @@ def test_import(new_server, checks):
             "quota": ("[get(#1/quota)]/[get(#1/rquota)]", "20 20 20 20 20/15 15 15 15 15" if kind != "penn" else "19 19 19 19 19/15 15 15 15 15"),
             "locks": ("[elock(#3,#1)][elock(#3,#2)][elock(#3,#4)][elock(#6/controllock,#2)][elock(#6/controllock,#4)]", "11010"),
             "alias": ("[pmatch(Els)] [locate(me,o,e)]", "#2 #7"),
-            "dates": ("[left(rest(objid(#3),:),5)]", "17987"),
+            "dates": ("[left(rest(objid(#3),:),4)]", "1798"),
         }
 
         if kind != "penn":
             expected["own names"] = ("[get(#3/WARNINGS)] [get(#3/COST_OF_A_VERY_LONG_NAME_THAT_I)] [get(#0/nameformat)] [get(#2/lastip)] [get(#2/last)] [strlen(get(#3/NOTE))]", "mine long <[name(me)]> 10.1.2.3 Thu Dec 31 10:50:16 2026 9")
-            expected["%c is a color"] = ("[get(#3/desc)]", "%xrRed%xn and %%cr")
+            expected["%c is a color"] = ("[get(#3/desc)]", "%xrRed%xn and %%cr %x/<navy>B%xn")
         else:
             expected["other locks"] = ("[elock(#3/uselock,#1)][elock(#3/uselock,#2)][elock(#3/enterlock,#3)][elock(#3/droplock,#1)][elock(#3/leavelock,#4)][elock(#3/pagelock,#4)][elock(#3/tportlock,#4)][elock(#3/uselock,#4)]", "11110100")
             expected["tree"] = ("[get(#3/TREE`LEAF)][hasflag(#3/TREE`LEAF,no_inherit)] [get(#3/MORE)] [get(#3/LOCK_USER_FOO)] [strlen(get(#3/NOTE))]", "leaf1 inherited #1 9")
             expected["lines"] = ("[strlen(get(#3/LINES))]", "7")
+            expected["destination"] = ("[get(#4/destination)] [get(#7/exitto)] [get(#4/imported_forward)]", "Alpha #0 Full ahead")  # Only the one of an exit is for the server
 
         if kind == "rhost":
             expected["watcher"] = ("[hasflag(#1,watcher)][hasflag(#2,watcher)][hasflag(#2,staff)][hasflag(#2,cost)]", "1011")
@@ -14618,7 +15256,7 @@ def test_export(new_server, checks):
         if kind == "pennmush":
             expected["%x"] = (f"[get({bell}/PAINT)]", "[ansi(hr,one)] [ansi(#ff8800 /#000080,two)]")
         else:
-            expected["%x"] = (f"[get({bell}/PAINT)]", "%xh%xrone%xn %x<#ff8800>%X<#000080>two%xn")
+            expected["%x"] = (f"[get({bell}/PAINT)]", "%xh%xrone%xn %x<#ff8800>%x/<#000080>two%xn")
 
         if kind != "rhostmush":
             expected["colors"] = (f"[translate(get({bell}/HUES),p)]", "%xr%xhred%xn %x<#ff8800>orange%xn")
@@ -14913,7 +15551,7 @@ def test_module_flatfiles(new_server, checks):
     other = new_server("unloaded", start=False)
     write_file(other.config, re.sub(r"(?m)^module\s+mail$", "", read_file(other.config)))
     other.start(["--load-flatfile", os.path.join(source.dir, "good", names[0])])
-    checks.check("module that is not loaded: named in the log", re.search(r"Not loaded: \S+netmush_mod_mail\.FLAT", read_file(os.path.join(other.dir, "logs", "netmush.log"))))
+    checks.check("module that is not loaded: named in the log", re.search(r"Not loaded: .+netmush_mod_mail\.FLAT", read_file(os.path.join(other.dir, "logs", "netmush.log"))))
     other.stop()
     path = put("pipe", {names[1]: None})
     os.mkfifo(os.path.join(source.dir, "pipe", names[1]))
@@ -17961,6 +18599,17 @@ def test_command_log(new_server, checks):
                 found = len(re.findall(rf"entered: .*{kind}-{name}-{step}", log))
                 checks.check(f"{title}: {kind} by {name}", found == expected, f"{found} times in the log, expected {expected}")
 
+    # A command that turns on the measurement of the slow commands has no start to compare with
+    for command in ("@admin lag_check=yes", "@force/now me=@admin lag_check=yes", "@trigger me/lag"):
+        wizard.run("&lag me=@admin lag_check=yes")
+        wizard.run("@admin lag_check=no")
+        wizard.run(command)
+        wizard.run("think ready")
+        wizard.run("think ready")
+
+    log = read_file(os.path.join(server.dir, "logs", "netmush.log"))
+    checks.check("lag_check turned on by a command", "command taking" not in log, str(re.findall(r".*command taking.*", log)[:3]))
+
     for client in (wizard, joe, eve, *api.values()):
         client.close()
 
@@ -18991,7 +19640,7 @@ def test_listings(new_server, checks):
         "cache": ("Object cache removed",),
         "cache_attrs": ("Attribute cache removed",),
         "config_permissions": ("Permission", "attr_access"),
-        "func_permissions": ("Build-in", "ABS"),
+        "func_permissions": ("Built-in", "ABS"),
         "globals": ("Global parameters", "building", "enabled"),
         "hashstats": ("Hash Stats", "Commands   ", "Vattr names", "Module APIs"),
         "logging": ("Events Logged", "Information Type"),
@@ -19091,7 +19740,7 @@ def test_listings(new_server, checks):
     wizard.run("@admin quotas=no")
     for setting, line in (("sacrifice_factor=1", "Creation Cost"), ("sacrifice_adjust=5", "Creation Cost + 5"), ("sacrifice_factor=3", "(Creation Cost / 3) + 5"),
                           ("sacrifice_adjust=-5", "(Creation Cost / 3) - 5"), ("sacrifice_adjust=0", "Creation Cost / 3"), ("clone_copies_cost=yes", "Value Original Object"),
-                          ("kill_max_cost=50", "Guaranted Kill Success")):
+                          ("kill_max_cost=50", "Guaranteed Kill Success")):
         wizard.run(f"@admin {setting}")
         run(wizard, "@list costs", line)
 
@@ -19968,7 +20617,7 @@ def test_time_format_limits(new_server, checks):
     client = god(server)
 
     for name, expression, expected in (
-        ("signs", "timefmt($$ \\%\\% $M,0)", "$ %% 00"),
+        ("signs", "timefmt($$ \\%\\% $S,0)", "$ %% 00"),
         ("signs, many", "[gt(strlen(timefmt(repeat(\\%,16000),0)),8000)]", "1"),
         ("unknown, many", "[gt(strlen(timefmt(repeat($n,8000),0)),8000)]", "1"),
         ("long text", "strlen(timefmt(repeat(a,16000),0))", "16000"),
@@ -20394,6 +21043,7 @@ TESTS = {
     "escapes": test_escapes,
     "colornumbers": test_color_numbers,
     "colors": test_colors,
+    "cutcolors": test_cut_colors,
     "colorconversions": test_color_conversions,
     "colorfunctions": test_color_functions,
     "grepfunctions": test_grep_functions,
@@ -20474,6 +21124,24 @@ TESTS = {
     "crashrecovery": test_crash_recovery,
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
+    "slowregexps": test_slow_regexps,
+    "spacedpath": test_spaced_path,
+    "configcomments": test_config_comments,
+    "configexamples": test_config_examples,
+    "extremesettings": test_extreme_settings,
+    "fardates": test_far_dates,
+    "nestedspeed": test_nested_speed,
+    "cpulimit": test_cpu_limit,
+    "toomuchmoney": test_too_much_money,
+    "emptymessages": test_empty_messages,
+    "savedlocks": test_saved_locks,
+    "stickydropto": test_sticky_dropto,
+    "oldchannelfiles": test_old_channel_files,
+    "channelnospoof": test_channel_nospoof,
+    "helpdefaults": test_help_defaults,
+    "movinglists": test_moving_lists,
+    "placeloops": test_place_loops,
+    "nestedlists": test_nested_lists,
     "signalinlog": test_signal_in_log,
     "charactercuts": test_character_cuts,
     "addressrestart": test_address_restart,
@@ -20525,6 +21193,7 @@ TESTS = {
     "renamememory": test_rename_memory,
     "sortshiftgrid": test_sort_shift_grid,
     "forcedcommands": test_forced_commands,
+    "destroyedcarrier": test_destroyed_carrier,
     "destroyedleaves": test_destroyed_leaves,
     "tellsother": test_tells_other,
     "quotafix": test_quota_fix,
@@ -20744,6 +21413,17 @@ def remove_old_runs():
             pass
 
 
+def files_of(game):
+    """The files of the game and when they changed, or None when its own server runs and changes them."""
+    try:
+        if is_running(read_file(os.path.join(game, "netmush.pid"))):
+            return None
+    except (OSError, ValueError):
+        pass
+
+    return {path: os.lstat(path).st_mtime_ns for path in glob.glob(os.path.join(game, "**"), recursive=True) if not os.path.isdir(path)}
+
+
 def main():
     parser = argparse.ArgumentParser(description="TinyMUSH server tests")
     parser.add_argument("game", help="installed game directory (it is not modified)")
@@ -20769,6 +21449,7 @@ def main():
     remove_old_runs()
     workdir = os.path.realpath(tempfile.mkdtemp(prefix="tinymush-tests-"))  # /tmp is a link on macOS
     failed = 0
+    before = files_of(game)
 
     def interrupted(number, _frame):
         remove_run(workdir)
@@ -20799,8 +21480,14 @@ def main():
         else:
             remove_run(workdir)
 
+    after = files_of(game)
+    changed = [] if before is None or after is None else sorted(path for path in {*before, *after} if before.get(path) != after.get(path))
+
+    if changed:
+        print(f"FAILED: a test changed the game directory itself: {' '.join(changed[:5])}")
+
     print(f"{len(tests) - failed} of {len(tests)} tests passed")
-    return 1 if failed else 0
+    return 1 if failed or changed else 0
 
 
 if __name__ == "__main__":

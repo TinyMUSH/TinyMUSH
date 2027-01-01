@@ -48,7 +48,7 @@ void do_dump(dbref player, dbref cause, int key)
 			return;
 		}
 
-		/* Pas de dump en cours: consigner la demande d'optimisation */
+		/* No dump is running: log who asks for it */
 		log_write(LOG_DBSAVES, "DMP", "OPT", "Optimize requested by player #%d", player);
 	}
 

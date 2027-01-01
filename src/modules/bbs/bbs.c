@@ -3223,6 +3223,12 @@ static BBS_GROUP *read_group(FILE *f)
     return group;
 }
 
+/** @brief Is a number of the file, which can be damaged, a player? */
+static bool is_player(dbref number)
+{
+    return Good_obj(number) && isPlayer(number);
+}
+
 /**
  * @brief Read a message of the file
  *
@@ -3250,7 +3256,7 @@ static bool read_message(FILE *f, BBS_GROUP *group)
         return false;
     }
 
-    if (!isPlayer(message->author))
+    if (!is_player(message->author))
     {
         message->author = NOTHING;
     }
@@ -3297,7 +3303,7 @@ static bool read_member(FILE *f, BBS_GROUP *group)
         return false;
     }
 
-    if (!isPlayer(member->player) || find_member(group, member->player))
+    if (!is_player(member->player) || find_member(group, member->player))
     {
         free_member(member);
         return true;
@@ -3335,7 +3341,7 @@ static bool read_draft(FILE *f)
         return false;
     }
 
-    if (!isPlayer(draft->player) || find_draft(draft->player) || !group_by_number(draft->group))
+    if (!is_player(draft->player) || find_draft(draft->player) || !group_by_number(draft->group))
     {
         free_draft(draft);
         return true;
@@ -3361,7 +3367,7 @@ static bool read_signature(FILE *f)
     char *text = getstring(f, true);
     const bool good = !feof(f);
 
-    if (good && *text && isPlayer(player) && !find_signature(player))
+    if (good && *text && is_player(player) && !find_signature(player))
     {
         add_signature(player)->text = text;
     }

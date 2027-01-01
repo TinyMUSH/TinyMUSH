@@ -201,7 +201,7 @@ void do_mvattr(dbref player, dbref cause, int key, char *what, char *args[], int
 {
 	dbref thing, aowner, axowner;
 	ATTR *in_attr, *out_attr;
-	int i, anum, in_anum, aflags, alen, axflags, no_delete, num_copied;
+	int i, anum, in_anum, aflags = 0, alen, axflags, no_delete, num_copied;
 	char *astr;
 
 	/*

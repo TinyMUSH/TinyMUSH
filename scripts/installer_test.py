@@ -290,6 +290,21 @@ def check_import(checks, installer, one):
     checks.check("import: the old game did not change", content(os.path.join(one, "game")) == before)
     checks.check("import: no copy of the database stays", not os.path.exists(os.path.join(two, "import")))
 
+    # An archive of @backup. tbz was the extension by default, without a line in the configuration
+    game_says(port, "connect #1 " + PASSWORD, "@backup")
+    archives, end = [], time.time() + 60
+
+    while not archives and time.time() < end:
+        time.sleep(1)
+        archives = glob.glob(os.path.join(two, "game", "backups", "netmush_*.txz"))
+
+    old, three = os.path.join(installer.work, "old.tbz"), os.path.join(installer.work, "archived")
+    shutil.copy(archives[0], old)
+    result = installer.install(three, port + 6, "--set", "ACTION=2", "--set", "OLD=" + old)
+    checks.check("import of an archive", result.returncode == 0 and running(three), result.stdout[-1500:] + result.stderr)
+    checks.check("import of an archive: data and password", "Witness" in game_says(port + 6, "connect #1 " + PASSWORD, "inventory"))
+    checks.check("import of an archive: texts", read_file(os.path.join(three, "game", "docs", "connect.txt")) == "My own screen\n")
+
 
 def check_move(checks, installer, one):
     moved = os.path.join(installer.work, "moved")
@@ -308,7 +323,8 @@ def check_adopt(checks, installer, source):
     shutil.copytree(os.path.join(source, "game"), hand, symlinks=True)
     conf = os.path.join(hand, "configs", "netmush.conf")
     text = read_file(conf).replace(os.path.join(source, "game"), hand)
-    write_file(conf, re.sub(r"^port\s.*$", f"port {port}", text, flags=re.M))
+    text = re.sub(r"^(text_home\s.*)$", r"\1  # the texts", text, flags=re.M)
+    write_file(conf, re.sub(r"^port\s.*$", f"port {port} # above the others", text, flags=re.M))
     write_file(os.path.join(hand, "docs", "mine.txt"), "My own file\n")
     write_file(os.path.join(hand, "docs", "connect.txt"), "My own screen\n")
 

@@ -4,11 +4,11 @@
   
   This allows you to generate and maintain mailing lists with the mail
   system. All mail aliases start with '*', and are case-sensitive. (*dir is
-  different than *Dir).  There are two kinds of mail aliases, Personnal
+  different than *Dir).  There are two kinds of mail aliases, Personal
   and Global. Global mailing lists are owned and maintained by the god (#1)
   char and are available for anyone to use.  Generally there will be
   *Wizards, *Admin, *Roleplay, and things of that nature.  Personal mailing
-  aliases are mailing lists that you have defined with the @malias commad.
+  aliases are mailing lists that you have defined with the @malias command.
   Currently there is no limit to the number of people you can have on a
   mailing alias.
  
@@ -45,6 +45,8 @@ Continued in 'help @malias2'.
   @malias/list                         When invoked by a wizard, it will
                                        list all mailing aliases currently
                                        defined by their number.
+  @malias/status                       For a wizard: how many aliases there
+                                       are.
  
 & @mail
 
@@ -241,7 +243,7 @@ Continued in 'help @malias2'.
  
   @mail/safe [<msg-list> | all>]
         This command marks a message as being safe from mail expiration. It
-        should be used sparingly and only for very imporatant messages.
+        should be used sparingly and only for very important messages.
  
 & mail-folders
 

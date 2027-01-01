@@ -472,9 +472,9 @@
  *
  */
 
-#define RS_CONCENTRATE 0x00000002    /*!< Restart DB has Port-Concentrator informations */
+#define RS_CONCENTRATE 0x00000002    /*!< Restart DB has Port-Concentrator information */
 #define RS_RECORD_PLAYERS 0x00000004 /*!< Restart DB has Record of connected players */
-#define RS_NEW_STRINGS 0x00000008    /*!< Restart DB has new strings informations */
+#define RS_NEW_STRINGS 0x00000008    /*!< Restart DB has new strings information */
 #define RS_COUNT_REBOOTS 0x00000010  /*!< Restart DB has reboot count */
 
 #define HANDLE_FLAT_CRASH 1 /*!< The flatfile that the server wrote when it crashed */
@@ -1698,7 +1698,7 @@
  */
 #define DBTYPE_EMPTY 0             /*!< This entry is empty */
 #define DBTYPE_ATTRIBUTE 1         /*!< This is an attribute */
-#define DBTYPE_DBINFO 2            /*!< Various DB paramaters */
+#define DBTYPE_DBINFO 2            /*!< Various DB parameters */
 #define DBTYPE_OBJECT 3            /*!< Object structure */
 #define DBTYPE_ATRNUM 4            /*!< Attribute number to name map */
 #define DBTYPE_MODULETYPE 5        /*!< DBTYPE to module name map */

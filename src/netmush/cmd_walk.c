@@ -256,7 +256,7 @@ void walk_do_second(void)
 			mushstate.func_invk_ctr = 0;
 			mushstate.f_limitmask = 0;
 			mushstate.cmd_invk_ctr = 0;
-			mushstate.cputime_base = clock();
+			start_cpu_limit();
 			mushstate.curr_player = mushstate.curr_enactor = walk->object;
 			walk_step(walk);
 		}

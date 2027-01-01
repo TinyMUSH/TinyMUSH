@@ -254,7 +254,7 @@ dbref db_write(void)
 	i = mushstate.attr_next;
 
 	/**
-	 * Roll up various paramaters needed for startup into one record.
+	 * Roll up various parameters needed for startup into one record.
 	 * This should be the only data record of its type
 	 *
 	 */

@@ -24,8 +24,6 @@
 #include <ctype.h>
 #include <string.h>
 
-static const ColorState color_none = {0};
-
 /**
  * @brief Just eat the contents of the string. Handy for those times when
  *        you've output a bunch of junk in a function call and just want to
@@ -61,7 +59,7 @@ void fun_null(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
  * @param fargs Function's arguments
  * @param nfargs Number of function's arguments
  * @param cargs Command's arguments
- * @param ncargs Nomber of command's arguments
+ * @param ncargs Number of command's arguments
  */
 void fun_squish(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
@@ -153,7 +151,7 @@ void fun_squish(char *buff, char **bufc, dbref player, dbref caller, dbref cause
  * @param fargs Function's arguments
  * @param nfargs Number of function's arguments
  * @param cargs Command's arguments
- * @param ncargs Nomber of command's arguments
+ * @param ncargs Number of command's arguments
  */
 void fun_trim(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {

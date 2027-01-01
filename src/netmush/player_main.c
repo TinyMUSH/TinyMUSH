@@ -165,10 +165,10 @@ void record_login(dbref player, int isgood, char *ldate, char *lhost, char *luse
     {
         if (login_info.new_bad > 0)
         {
-            notify(player, "");
+            raw_notify_newline(player);
             notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "**** %d failed connect%s since your last successful connect. ****", login_info.new_bad, (login_info.new_bad == 1 ? "" : "s"));
             notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Most recent attempt was from %s on %s.", login_info.bad[0].host, login_info.bad[0].dtm);
-            notify(player, "");
+            raw_notify_newline(player);
             login_info.new_bad = 0;
         }
 

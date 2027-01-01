@@ -138,20 +138,14 @@ static inline void copy_char(char **c, char **z)
 char *parse_to(char **dstr, char delim, int eval)
 {
 	int sp = 0, tp = 0, bracketlev = 0;
-	int stack_limit = mushconf.parse_stack_limit;
+	const int stack_limit = mushconf.parse_stack_limit < 1 ? 1 : mushconf.parse_stack_limit > LBUF_SIZE ? LBUF_SIZE : mushconf.parse_stack_limit;
+	char stack[LBUF_SIZE]; /* Only what is open is written. This function runs for each argument: no allocation */
 	char *rstr = NULL, *cstr = NULL, *zstr = NULL;
 
-	if (stack_limit <= 0)
-	{
-		stack_limit = 1;
-	}
-
-	char *stack = XMALLOC(stack_limit, "stack");
 	bool first = true;
 
 	if ((dstr == NULL) || (*dstr == NULL))
 	{
-		XFREE(stack);
 		return NULL;
 	}
 
@@ -159,7 +153,6 @@ char *parse_to(char **dstr, char delim, int eval)
 	{
 		rstr = *dstr;
 		*dstr = NULL;
-		XFREE(stack);
 		return rstr;
 	}
 
@@ -223,7 +216,6 @@ char *parse_to(char **dstr, char delim, int eval)
 			{
 				rstr = parse_to_cleanup(eval, first, cstr, rstr, zstr);
 				*dstr = ++cstr;
-				XFREE(stack);
 				return rstr;
 			}
 
@@ -295,7 +287,6 @@ char *parse_to(char **dstr, char delim, int eval)
 			{
 				rstr = parse_to_cleanup(eval, first, cstr, rstr, zstr);
 				*dstr = ++cstr;
-				XFREE(stack);
 				return rstr;
 			}
 
@@ -371,7 +362,6 @@ char *parse_to(char **dstr, char delim, int eval)
 
 	rstr = parse_to_cleanup(eval, first, cstr, rstr, zstr);
 	*dstr = NULL;
-	XFREE(stack);
 	return rstr;
 }
 

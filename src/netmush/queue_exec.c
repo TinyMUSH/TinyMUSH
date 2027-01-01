@@ -119,7 +119,7 @@ int cque_qpid_next(void)
  */
 int cque_que_next(void)
 {
-	int min = 1000, this = 0;
+	time_t min = 1000, this = 0;
 	BQUE *point = NULL;
 
 	/* Player queue has highest priority - execute immediately */
@@ -172,7 +172,7 @@ int cque_que_next(void)
 		}
 	}
 
-	return min - 1;
+	return (int)min - 1;
 }
 
 /**
@@ -399,6 +399,7 @@ int cque_do_top(int ncmds)
 				mushstate.rdata = copy_gdata(mushstate.qfirst->gdata, "do_top");
 
 				mushstate.cmd_invk_ctr = 0;
+				start_cpu_limit();
 				mushstate.queue_player = player;
 				process_cmdline(player, mushstate.qfirst->cause, mushstate.qfirst->comm, mushstate.qfirst->env, mushstate.qfirst->nargs, mushstate.qfirst);
 				mushstate.queue_player = NOTHING;

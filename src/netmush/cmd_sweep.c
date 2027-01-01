@@ -57,6 +57,8 @@ static void sweep_check(dbref player, dbref what, int key, int is_loc)
 				return;
 			}
 
+			atr_push();
+
 			for (attr = atr_head(what, &as); attr; attr = atr_next(&as))
 			{
 				ap = atr_num(attr);
@@ -91,6 +93,7 @@ static void sweep_check(dbref player, dbref what, int key, int is_loc)
 				}
 			}
 
+			atr_pop();
 			XFREE(buff);
 		}
 	}

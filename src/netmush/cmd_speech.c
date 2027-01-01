@@ -93,6 +93,13 @@ static const char *admin_msg = "Admin: ";
  */
 void do_think(dbref player, dbref cause, int key, char *message)
 {
+	/* An empty value shows an empty line: who asks sees that there is an answer */
+	if (!*message)
+	{
+		raw_notify_newline(player);
+		return;
+	}
+
 	/* The text is already evaluated: never do it again, as it may come from another player */
 	notify(player, message);
 }
