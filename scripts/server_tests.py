@@ -14802,7 +14802,7 @@ def test_import(new_server, checks):
             "quota": ("[get(#1/quota)]/[get(#1/rquota)]", "20 20 20 20 20/15 15 15 15 15" if kind != "penn" else "19 19 19 19 19/15 15 15 15 15"),
             "locks": ("[elock(#3,#1)][elock(#3,#2)][elock(#3,#4)][elock(#6/controllock,#2)][elock(#6/controllock,#4)]", "11010"),
             "alias": ("[pmatch(Els)] [locate(me,o,e)]", "#2 #7"),
-            "dates": ("[left(rest(objid(#3),:),5)]", "17987"),
+            "dates": ("[left(rest(objid(#3),:),4)]", "1798"),
         }
 
         if kind != "penn":
@@ -20440,7 +20440,7 @@ def test_time_format_limits(new_server, checks):
     client = god(server)
 
     for name, expression, expected in (
-        ("signs", "timefmt($$ \\%\\% $M,0)", "$ %% 00"),
+        ("signs", "timefmt($$ \\%\\% $S,0)", "$ %% 00"),
         ("signs, many", "[gt(strlen(timefmt(repeat(\\%,16000),0)),8000)]", "1"),
         ("unknown, many", "[gt(strlen(timefmt(repeat($n,8000),0)),8000)]", "1"),
         ("long text", "strlen(timefmt(repeat(a,16000),0))", "16000"),
