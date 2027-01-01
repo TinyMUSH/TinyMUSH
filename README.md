@@ -58,7 +58,7 @@ connect #1 potrzebie
 - **Softcode** with more than 550 functions, `$` commands, locks, zones and parents
 - **Permissions** with flags, powers, locks and quotas
 - **Mail and channels**, in modules loaded by default
-- **Database** in [LMDB](https://www.symas.com/mdb), saved every few seconds, with text exports (flatfiles) and backups while the game runs
+- **Database** in [LMDB](https://www.symas.com/mdb), or entirely in memory, saved every few seconds, with text exports (flatfiles) and backups while the game runs
 - **Configuration** in a text file. Many parameters can also change during the game with `@admin`
 - **Several games** can share one installation of the server, with their own data, configuration and texts
 - **Modules** in C, to add commands, functions or network protocols without a change to the server
@@ -71,7 +71,7 @@ connect #1 potrzebie
 ## What Changed Since TinyMUSH 3
 
 - The build uses CMake, and the code is C17.
-- LMDB replaces GDBM. GDBM still works, but it is at the end of its life: do not choose it for a new game. See [how to change](INSTALL.md#change-the-database).
+- LMDB replaces GDBM, and the database can also be entirely in memory, without a library. GDBM still works, but it is at the end of its life: do not choose it for a new game. See [how to change](INSTALL.md#change-the-database).
 - Flatfiles have a new format, with a checksum: a damaged file is refused. The flatfiles of TinyMUSH 3 can still be loaded, and a game of TinyMUX, PennMUSH or RhostMUSH can be [converted](docs/CONVERTING.md), as well as the opposite.
 - Texts can have all the characters of Unicode, and colors 24 bits.
 - Players can connect with a web browser, SSH or TLS, and not only with Telnet.

@@ -10,7 +10,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it has the code guidelines, the t
 2. **Work in a local branch**, one per subject: `fix/...`, `refactor/...`, `cleanup/...`.
 3. **Write the test first**, in `scripts/server_tests.py`. For a fix, check that the test fails on the old server. For a change that must not be visible, check that it passes on the old server.
 4. **Make the smallest change** that solves the problem. If you find another bug on the way, note it, then fix it in its own commit with its own test.
-5. **Test on the three builds** below, with no new compiler warning. Run every test, not only the new ones.
+5. **Test on the four builds** below, with no new compiler warning. Run every test, not only the new ones.
 6. **Update the documents**: the help in `src/docs/` or in the directory of the module, [CHANGELOG.md](CHANGELOG.md) for each version, and [DESIGN.md](docs/Code/DESIGN.md) for a choice that the next person must know. Say each thing in one place: [docs/README.md](docs/README.md) lists the documents.
 7. **Report what happened**: what changed, what you tested, what failed, what you did not check. Then propose the next step.
 8. **Ask before anything public**: push, pull request, merge, tag, release, security advisory. An approval covers only what was asked.
@@ -34,7 +34,7 @@ python3 scripts/server_tests.py game
 python3 scripts/server_tests.py game --only regression
 ```
 
-These commands install to `game/`. To leave this directory alone, build in a copy of the source. [server-tests.yml](.github/workflows/server-tests.yml) has the options of the three builds to test: AddressSanitizer with LMDB, Release with LMDB, Debug with GDBM.
+These commands install to `game/`. To leave this directory alone, build in a copy of the source. [server-tests.yml](.github/workflows/server-tests.yml) has the options of the four builds to test: AddressSanitizer with LMDB, Release with LMDB, Debug with GDBM, AddressSanitizer with the database in memory.
 
 - The tests run on copies of the game. **Never run commands on the game itself, delete its directory, or stop a `netmush` that you did not start.** It may be in use.
 - Each test uses 20 ports. Two runs at the same time need ranges that do not overlap: `--port 21000`, `--port 23000`...

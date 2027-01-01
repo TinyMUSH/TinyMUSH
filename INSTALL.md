@@ -241,6 +241,7 @@ Add options to the first `cmake` command, for example `-DTINYMUSH_USE_LTO=OFF`.
 | `TINYMUSH_PRESERVE_CONFIGS` | `ON` | Preserve existing config files during install |
 | `TINYMUSH_BACKUP_CONFIGS` | `ON` | Backup configs before upgrading |
 | `USE_LMDB` | `ON` | Keep the database in LMDB |
+| `USE_MEMORY` | `OFF` | Keep the whole database in memory. Set `USE_LMDB` to `OFF` too |
 | `USE_GDBM` | `OFF` | Keep the database in GDBM. Set `USE_LMDB` to `OFF` too |
 | `USE_SSH` | `ON` | Build `netmush-ssh`, if `libssh` is there |
 | `USE_TLS` | `ON` | Build `netmush-tls` and `netmush-api`, if OpenSSL is there |
@@ -252,7 +253,17 @@ With `TINYMUSH_NATIVE`, build on the computer that runs the game, or on the same
 
 ### Change the Database
 
-The database is in LMDB. GDBM is at the end of its life: only use it for an old game, until you change. A server only reads the database that it was built for, so the change goes through a flatfile:
+Three engines can keep the database. You choose one when you build the server:
+
+| Engine | Options | Files in `db/` | |
+|---|---|---|---|
+| LMDB | none | `netmush.db.lmdb/` | The default. The system keeps in memory what the game uses |
+| Memory | `-DUSE_LMDB=OFF -DUSE_MEMORY=ON` | `netmush.db.mem` | The whole database is in memory, as in the first versions of TinyMUSH. It needs no library, and it is faster when the softcode reads many objects |
+| GDBM | `-DUSE_LMDB=OFF -DUSE_GDBM=ON` | `netmush.db` | At the end of its life: only for an old game, until you change |
+
+With the database in memory, the disk receives the changes every `db_commit_interval` seconds (5 by default), as with LMDB: a crash or a power failure does not lose more. The server needs enough memory for all the texts of the game: `@list memory` shows the size of `Database in memory`. Once in a while, when its file has too many old records, the server writes a new one, and the game waits for it: this is only visible with a very large database. `dbconvert` cannot read the database while the game runs: use `@dump/flatfile`.
+
+A server only reads the database that it was built for, and refuses to start when it finds the one of another engine. So the change goes through a flatfile:
 
 1. Stop the server, and copy the `game` directory somewhere safe.
 2. In `game`, export the database with the **old** server:
@@ -262,10 +273,10 @@ The database is in LMDB. GDBM is at the end of its life: only use it for an old 
    ./dbconvert --file ../migration/netmush.db.FLAT db/netmush.db
    ```
 
-3. In the root of the sources, build the new one:
+3. In the root of the sources, build the new one. This example changes to LMDB. Give the three options, because CMake remembers the ones of the last build:
 
    ```bash
-   cmake -S . -B build -DUSE_LMDB=ON -DUSE_GDBM=OFF
+   cmake -S . -B build -DUSE_LMDB=ON -DUSE_MEMORY=OFF -DUSE_GDBM=OFF
    cmake --build build --target install-upgrade
    ```
 
