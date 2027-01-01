@@ -1,15 +1,18 @@
-# Database backend selection: USE_LMDB (default) or USE_GDBM
+# Database backend selection: USE_LMDB (default), USE_MEMORY or USE_GDBM
 option(USE_LMDB "Use LMDB database backend" ON)
 option(USE_GDBM "Use GDBM database backend" OFF)
+option(USE_MEMORY "Keep the whole database in memory, without a library" OFF)
 
-# Ensure at least one backend is selected
-if(NOT USE_LMDB AND NOT USE_GDBM)
-    message(FATAL_ERROR "At least one database backend must be enabled (USE_LMDB or USE_GDBM)")
-endif()
-
-# Ensure only one backend is selected
-if(USE_LMDB AND USE_GDBM)
-    message(FATAL_ERROR "Only one database backend can be enabled at a time. Choose either USE_LMDB or USE_GDBM.")
+# Ensure exactly one backend is selected
+set(BACKENDS)
+foreach(BACKEND USE_LMDB USE_GDBM USE_MEMORY)
+    if(${BACKEND})
+        list(APPEND BACKENDS ${BACKEND})
+    endif()
+endforeach()
+list(LENGTH BACKENDS BACKEND_COUNT)
+if(NOT BACKEND_COUNT EQUAL 1)
+    message(FATAL_ERROR "Exactly one database backend must be enabled: USE_LMDB, USE_GDBM or USE_MEMORY. To use another one than LMDB, also give -DUSE_LMDB=OFF.")
 endif()
 
 # Base source files
@@ -67,6 +70,12 @@ if(USE_GDBM)
     list(APPEND NETMUSH_SOURCES db_backend_gdbm.c)
     add_compile_definitions(USE_GDBM)
     message(STATUS "Database backend: GDBM")
+endif()
+
+if(USE_MEMORY)
+    list(APPEND NETMUSH_SOURCES db_backend_memory.c)
+    add_compile_definitions(USE_MEMORY)
+    message(STATUS "Database backend: memory")
 endif()
 
 add_executable(netmush ${NETMUSH_SOURCES} ${CMAKE_SOURCE_DIR}/src/netmush/slaves/messages.c)

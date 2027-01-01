@@ -30,7 +30,7 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 **For those who run a game**
 
 - `@recover` gives back an object, a room or a player that was destroyed.
-- The database is in LMDB, saved every few seconds. GDBM still works, but it is at the end of its life: see [how to change](INSTALL.md#change-the-database).
+- The database is in LMDB, or entirely in memory, and saved every few seconds. GDBM still works, but it is at the end of its life: see [how to change](INSTALL.md#change-the-database).
 - The [flatfiles](docs/Code/FLATFILE_FORMAT.md) have a checksum, and the mail and the channels have their own. Those of TinyMUSH 3 can still be loaded, and those of TinyMUX and PennMUSH [converted](docs/CONVERTING.md).
 - [Several games](INSTALL.md#several-games-on-one-computer) can share one installation, each with the texts that it wants.
 - [IPv6](INSTALL.md#ipv6).
@@ -44,6 +44,12 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 - [Modules](docs/Code/MODULES.md) can have their own flags, powers, help, operations of the API, network protocols, and programs beside the server.
 
 ## Versions
+
+### v4.0.0.1699
+
+- **The whole database can be in memory**, without LMDB or GDBM, as in the first versions of TinyMUSH: build the server with `-DUSE_LMDB=OFF -DUSE_MEMORY=ON`. The disk receives the changes every few seconds, so a crash does not lose more than with LMDB. It is faster when the softcode reads many objects. LMDB stays the default: see [the three engines, and how to change](INSTALL.md#change-the-database).
+- A server that finds the database of another engine refuses to start, and says why. It could start with a new empty game.
+- `@list memory` shows the size of the database, when it is in memory.
 
 ### v4.0.0.1696
 

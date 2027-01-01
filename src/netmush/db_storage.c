@@ -1,7 +1,7 @@
 /**
  * @file db_storage.c
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Database backend dispatcher - delegates operations to GDBM or LMDB
+ * @brief Database backend dispatcher - delegates operations to LMDB, GDBM or the memory
  * @ingroup db
  * @version 4.0
  *
@@ -25,12 +25,14 @@
 #include <unistd.h>
 
 /* Current active backend (chosen at compile time) */
-#if defined(USE_LMDB) && !defined(USE_GDBM)
+#if defined(USE_LMDB) + defined(USE_GDBM) + defined(USE_MEMORY) != 1
+#error "Exactly one database backend must be enabled (USE_LMDB, USE_GDBM or USE_MEMORY)"
+#elif defined(USE_LMDB)
 static db_backend_t *current_backend = &lmdb_backend;
-#elif defined(USE_GDBM) && !defined(USE_LMDB)
-db_backend_t *current_backend = &gdbm_backend;
+#elif defined(USE_GDBM)
+static db_backend_t *current_backend = &gdbm_backend;
 #else
-#error "Exactly one database backend must be enabled (USE_LMDB xor USE_GDBM)"
+static db_backend_t *current_backend = &memory_backend;
 #endif
 
 /* File lock structure for GDBM backend */
@@ -63,6 +65,42 @@ int dddb_commit(void)
 bool dddb_is_full(void)
 {
     return current_backend && current_backend->is_full && current_backend->is_full();
+}
+
+/**
+ * @brief Tell if what a child process writes never comes to its parent: the server must then save its changes itself
+ * @return bool
+ */
+bool dddb_is_private(void)
+{
+    return current_backend && current_backend->detach;
+}
+
+/**
+ * @brief In a child process: leave the database to the parent, if the backend asks for it
+ */
+void dddb_detach(void)
+{
+    if (dddb_is_private()) {
+        current_backend->detach();
+    }
+}
+
+/**
+ * @brief Memory used by the records of the database, for \@list memory
+ * @return Size in bytes, 0 if they are not in memory
+ */
+size_t dddb_used(void)
+{
+    return (current_backend && current_backend->used) ? current_backend->used() : 0;
+}
+
+/**
+ * @brief Name of the backend
+ */
+const char *dddb_name(void)
+{
+    return current_backend->name;
 }
 
 /**
@@ -142,6 +180,19 @@ UDB_DATA db_get(UDB_DATA gamekey, unsigned int type)
     /* Return empty result on failure */
     UDB_DATA empty = {NULL, 0};
     return empty;
+}
+
+/**
+ * @brief Look at a record without a copy, if the database is in memory
+ *
+ * @param gamekey  Key
+ * @param type     Record type
+ * @param gamedata Gets the record, which the next write can move, or a NULL pointer if there is none
+ * @return false if only db_get() can answer
+ */
+bool db_peek(UDB_DATA gamekey, unsigned int type, UDB_DATA *gamedata)
+{
+    return current_backend && current_backend->peek && current_backend->peek(gamekey, type, gamedata);
 }
 
 /**

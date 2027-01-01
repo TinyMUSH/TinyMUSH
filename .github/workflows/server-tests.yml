@@ -3,10 +3,11 @@ name: Server Tests
 # What the regression configs cannot check: malformed input, passwords, closed
 # connections, shutdown, --load-flatfile... Then all the regression configs again,
 # through the agent module: regression-telnet.yml runs them through Telnet, each week.
-# Everything runs on three builds, named "<build> (<database>)":
+# Everything runs on four builds, named "<build> (<database>)":
 #   AddressSanitizer (LMDB)  finds memory errors, with the default database
 #   Release (LMDB)           optimized, like a server in production
-#   Debug (GDBM)             the other database
+#   Debug (GDBM)             the old database
+#   AddressSanitizer (memory) the database entirely in memory
 
 on:
   push:
@@ -39,6 +40,13 @@ jobs:
               -DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=address
           - name: Debug (GDBM)
             options: -DCMAKE_BUILD_TYPE=Debug -DUSE_LMDB=OFF -DUSE_GDBM=ON
+          - name: AddressSanitizer (memory)
+            options: >-
+              -DUSE_LMDB=OFF -DUSE_MEMORY=ON
+              -DCMAKE_BUILD_TYPE=Debug
+              -DCMAKE_C_FLAGS='-O1 -fsanitize=address -fno-omit-frame-pointer -ftrivial-auto-var-init=pattern'
+              -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address
+              -DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=address
           - name: Release (LMDB)
             options: -DCMAKE_BUILD_TYPE=Release
     steps:

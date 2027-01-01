@@ -37,6 +37,8 @@ Tests:
     resetpassword  --reset-password: a lost password of God
     fulldisk     a write error of GDBM, and what the server advises after it
     recover      the recovery tool of GDBM, on good, damaged and old files
+    memorydatabase  the database in memory: its file after a crash, a damage, many changes
+    otherengine  the database of a server built with another engine is not hidden
     lockorigin   %@ in a lock that uses the lock of another object
     readyentries @halt/pid and @wait/pid with entries that are ready to run
     queueedges   a full queue, times with a fraction, @kick from the queue, @timecheck
@@ -1133,6 +1135,9 @@ def test_memorylist(new_server, checks):
         found = wizard.run("@list memory")
         return {name.strip(): float(size) * units[unit] for name, size, unit in re.findall(r"(?m)^(\S.{29}) ([\d.]+)([KMG]iB|B)\r?$", found)}
 
+    if memory_file(server):
+        always.insert(3, "Database in memory")
+
     empty = sizes()
     checks.check("lines without data", list(empty) == always + ["Total"], repr(list(empty)))
 
@@ -1584,9 +1589,15 @@ def test_functions_as_before(new_server, checks):
     server.stop()
 
 
+def memory_file(server):
+    """File of a server that keeps its database in memory, or None."""
+    path = os.path.join(server.dir, "db", "netmush.db.mem")
+    return path if os.path.isfile(path) else None
+
+
 def grouped_writes(server, checks, config):
-    """GDBM: the changes of the same objects are written once, and none is lost after @dump."""
-    path = os.path.join(server.dir, "db", "netmush.db")
+    """GDBM and memory: the changes of the same objects are written once, and none is lost after @dump."""
+    path = memory_file(server) or os.path.join(server.dir, "db", "netmush.db")
 
     def content():
         with open(path, "rb") as f:
@@ -1722,7 +1733,7 @@ def test_other_lmdb(new_server, checks):
     files = glob.glob(os.path.join(server.dir, "db", "*.lmdb", "data.mdb"))
 
     if not files:
-        checks.check("GDBM: nothing to test", True)
+        checks.check("another engine than LMDB: nothing to test", True)
         return
 
     data = Path(files[0])
@@ -1752,6 +1763,173 @@ def test_other_lmdb(new_server, checks):
     checks.check("loaded from the flatfile", "<kept>" in client.run("think <[get(me/note)]>"))
     client.close()
     server.stop()
+
+
+def test_memory_database(new_server, checks):
+    """The database in memory: its file after a crash, a damage, many changes, and with two servers."""
+    server = new_server("memorydatabase", start=False)
+    config = read_file(server.config) + "\ncommand_quota_max 100000\ndb_commit_interval 1\n"
+    write_file(server.config, config)
+    server.start()
+    path = memory_file(server)
+
+    if not path:
+        checks.check("another engine: nothing to test", True)
+        server.stop()
+        return
+
+    data = Path(path)
+    output = os.path.join(server.dir, "output.log")
+    client = god(server)
+
+    def value(name):
+        return client.run(f"think <[get(me/{name})]>").split("\r")[0]
+
+    def kill():
+        server.process.kill()
+        server.process.wait()
+
+    def written(text):
+        return wait_for(lambda: text.encode() in data.read_bytes(), 15)
+
+    checks.check("size in @list memory", "Database in memory" in client.run("@list memory"))
+
+    # A second program must not use this file
+    client.run("&note me=first")
+    checks.check("written without @dump", written("first"))
+    result = subprocess.run(["./dbconvert", "-g", "db/netmush.db"], cwd=server.dir, capture_output=True, text=True, timeout=TIMEOUT, check=False)
+    checks.check("used by the server: dbconvert refused", result.returncode != 0 and "another program uses" in result.stderr, repr(result))
+
+    # The last changes are cut: the ones before are there
+    client.run("&note me=second")
+    checks.check("second change written", written("second"))
+    time.sleep(1.5)
+    before = data.stat().st_size
+    client.run("&other me=" + "z" * 3000)
+    checks.check("third change written", written("z" * 3000))
+    kill()
+    whole = data.read_bytes()
+    checks.check("a change is added at the end", before < len(whole) < before + 20000, (before, len(whole)))
+
+    for cut in (before + 1, before + 30, before + 1500, len(whole) - 1):
+        for name, content in (("cut", whole[:cut]), ("zeros", whole[:cut] + bytes(len(whole) - cut))):
+            data.write_bytes(content)
+            server.start()
+            client = god(server)
+            found = value("note") + value("other")
+            checks.check(f"{name} at {cut - before}", found == "<second><>", found[:100])
+            client.close()
+            kill()
+
+    # What is written after such a cut can be read
+    data.write_bytes(whole[:-10])
+    server.start()
+    client = god(server)
+    client.run("&note me=after the cut")
+    checks.check("written after a cut", written("after the cut"))
+    kill()
+    server.start()
+    client = god(server)
+    checks.check("read after a cut", value("note") == "<after the cut>")
+
+    # Many changes do not make the file grow forever
+    for i in range(7):
+        for start in range(0, 2000, 500):
+            client.run(f"think iter(lnum({start},{start + 499}),set(me,long##:[repeat({i}bcdefghij,200)]##))")
+        time.sleep(1.2)
+
+    checks.check("size of the file", data.stat().st_size < 30_000_000, data.stat().st_size)
+    checks.check("@dump/optimize", "Done" in client.run("@dump/optimize"))
+    checks.check("size after @dump/optimize", data.stat().st_size < 6_000_000, data.stat().st_size)
+    kill()
+    server.start()
+    client = god(server)
+    checks.check("content after that", value("long1999") == "<" + "6bcdefghij" * 200 + "1999>" and value("note") == "<after the cut>")
+
+    # Objects with few and many attributes, more than the cache can hold: changed, deleted and read in any order
+    client.run("think strlen(iter(lnum(150),create(Few##,10)))")
+    expected = {}
+
+    for step in range(3):
+        for i in range(150):
+            count = 90 if i % 10 == 0 else 5
+            client.run(f"think iter(lnum({count}),set(num(Few{i}),v##:{step}-{i}-##))[set(num(Few{i}),v{step}:)]")
+            expected[i] = "|".join(f"x{step}-{i}-{k}" if k != step else "x" for k in (0, 1, 2, 3, 4))
+
+        found = {i: client.run(f"think <[iter(lnum(5),x[get(num(Few{i})/v##)],,|)]>").split(">")[0][1:] for i in reversed(range(150))}
+        checks.check(f"150 objects, step {step}", found == expected, str([(found[i], expected[i]) for i in found if found[i] != expected[i]][:3]))
+
+    # The process of a dump does not take the changes with it
+    client.run("@admin fork_dump=yes")
+    client.run("@create Box")
+    client.run("@dump")
+    client.run("@dump/flatfile")
+    client.run("&late me=later")
+    checks.check("written after these dumps", written("later"))
+    time.sleep(1.5)
+    flat = os.path.join(server.dir, "backups", "netmush.db.FLAT")
+    checks.check("flatfile", wait_for(lambda: os.path.isfile(flat) and "+END" in read_file(flat)))
+    shutil.copy(flat, os.path.join(server.dir, "saved.FLAT"))
+    kill()
+    server.start()
+    client = god(server)
+    found = client.run("think <[name(num(Box))]|[get(me/late)]>")
+    checks.check("fork_dump: nothing lost", "<Box|later>" in found, found)
+    client.send("@restart")
+    client.read_until(b"Restart finished.")
+    client.close()
+    client = god(server)
+    checks.check("@restart", value("late") == "<later>")
+    client.close()
+    pid = server.pid()
+    os.kill(pid, signal.SIGTERM)
+    checks.check("stopped", wait_for(lambda: not is_running(pid)))
+
+    # A damage that is not at the end: nothing is hidden
+    good = data.read_bytes()
+
+    for name, bad in (("damaged", good[:5000] + b"#" + good[5001:]), ("start cut", good[:5000]), ("empty", b""), ("another file", b"hello" * 100),
+                      ("another version", good[:16] + b"\x07" + good[17:])):
+        data.write_bytes(bad)
+        write_file(output, "")
+        checks.check(f"{name}: refused", server.refuses_to_start([]))
+        checks.check(f"{name}: explained", "cannot use" in read_file(output), read_file(output)[-500:])
+        checks.check(f"{name}: not changed", data.read_bytes() == bad)
+
+    data.unlink()
+    server.start(["--load-flatfile", "saved.FLAT"])
+    client = god(server)
+    checks.check("loaded from a flatfile", "<Box>" in client.run("think <[name(num(Box))]>"))
+    client.close()
+    server.stop()
+
+
+def test_other_engine(new_server, checks):
+    """A server does not hide the database of another engine behind a new empty game."""
+    server = new_server("main")
+    server.stop()
+    folder = os.path.join(server.dir, "db")
+    name = next(name for name in ("netmush.db.mem", "netmush.db.lmdb", "netmush.db") if os.path.exists(os.path.join(folder, name)))
+    output = os.path.join(server.dir, "output.log")
+    os.rename(os.path.join(folder, name), os.path.join(server.dir, "original"))
+
+    for other in {"netmush.db.mem", "netmush.db.lmdb", "netmush.db"} - {name}:
+        place = os.path.join(folder, other)
+
+        if other.endswith("lmdb"):
+            os.mkdir(place)
+        else:
+            write_file(place, "old")
+
+        write_file(output, "")
+        checks.check(f"{other}: refused", server.refuses_to_start([]))
+        checks.check(f"{other}: explained", f"{other} is the database of a server built with another engine" in read_file(output), read_file(output)[-500:])
+        checks.check(f"{other}: nothing created", not os.path.exists(os.path.join(folder, name)))
+        os.rename(place, os.path.join(server.dir, other + ".old"))
+
+    write_file(os.path.join(folder, "netmush.db.mem" if name != "netmush.db.mem" else "netmush.db"), "old")
+    server.start(["--mindb"])
+    checks.check("--mindb: new game", "ok" in god(server).run("think ok"))
 
 
 def test_saved_objects(new_server, checks):
@@ -13585,7 +13763,9 @@ def test_events(new_server, checks):
     wizard.run("@admin fork_dump=yes")
     wizard.run("@dump")
     found = told("DUMP`COMPLETE")
-    checks.check("DUMP`COMPLETE of another process", re.match(r"<DUMP`COMPLETE\|[^|]*\|1\|", found), repr(found))
+    # A database in memory is always written by the server itself
+    other = 0 if memory_file(server) else 1
+    checks.check("DUMP`COMPLETE of another process", re.match(rf"<DUMP`COMPLETE\|[^|]*\|{other}\|", found), repr(found))
     wizard.run("@backup")
     found = told("BACKUP`COMPLETE", 20)
     checks.check("BACKUP`COMPLETE", found.startswith("<BACKUP`COMPLETE|Backup finished.|"), repr(found))
@@ -16114,7 +16294,7 @@ def test_startup(new_server, checks):
 
 
 def refused_writes(server, checks):
-    """LMDB: what the system refused to write is written later, when it is possible again."""
+    """LMDB and memory: what the system refused to write is written later, when it is possible again."""
     if not hasattr(resource, "prlimit"):
         checks.check("only Linux can change the limit of another process", True)
         server.stop()
@@ -16145,14 +16325,15 @@ def refused_writes(server, checks):
     for i in range(60):
         client.run(f"&A{i} Box=" + "y" * 7000)
 
-    checks.check("error in the log", wait_for(lambda: "lmdb_commit" in read_file(os.path.join(server.dir, "logs", "netmush.log")), 15))
+    checks.check("error in the log", wait_for(lambda: f"{'memory' if memory_file(server) else 'lmdb'}_commit" in read_file(os.path.join(server.dir, "logs", "netmush.log")), 15))
     found = client.run("@dump")
     checks.check("@dump: refused", "not saved" in found and "Done" not in found, repr(found))
     checks.check("DUMP`ERROR", told("error 0 WRITE"), client.run("ex Handler"))
     client.run("@admin fork_dump=yes")
     client.run("&NOTE me=kept")
     client.run("@dump")
-    checks.check("DUMP`ERROR of another process", told("error 1 EXIT 1"), client.run("ex Handler"))
+    # A database in memory is always written by the server itself
+    checks.check("DUMP`ERROR of another process", told("error 0 WRITE" if memory_file(server) else "error 1 EXIT 1"), client.run("ex Handler"))
     client.run("@admin fork_dump=no")
     resource.prlimit(server.process.pid, resource.RLIMIT_FSIZE, (hard, hard))
     checks.check("DUMP`COMPLETE again", "Done" in client.run("@dump") and told("complete 0"), client.run("ex Handler"))
@@ -16168,7 +16349,7 @@ def refused_writes(server, checks):
 
 
 def test_full_disk(new_server, checks):
-    """After a write error of GDBM, the server says how to restore the database, and it works. LMDB writes again later."""
+    """After a write error of GDBM, the server says how to restore the database, and it works. The others write again later."""
     server = new_server("main", start=False)
     write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\n")
     server.start()
@@ -16245,7 +16426,7 @@ def test_recover(new_server, checks):
     path = os.path.join(server.dir, "db", "netmush.db")
 
     if not os.path.isfile(path):
-        checks.check("LMDB: nothing to test", os.path.isdir(path + ".lmdb"))
+        checks.check("another engine than GDBM: nothing to test", os.path.isdir(path + ".lmdb") or memory_file(server))
         return
 
     client = god(server)
@@ -17363,7 +17544,7 @@ def test_dbconvert(new_server, checks):
     checks.check("no other database left", len(databases()) == len(existing) + 1, str(databases()))
 
     # Run the game on the imported copy
-    suffix = ".lmdb" if os.path.isdir(os.path.join(server.dir, "db", "copy.lmdb")) else ""
+    suffix = next(suffix for suffix in (".lmdb", ".mem", "") if os.path.exists(os.path.join(server.dir, "db", "copy" + suffix)))
     os.rename(os.path.join(server.dir, "db", "netmush.db" + suffix), os.path.join(server.dir, "original"))
     os.rename(os.path.join(server.dir, "db", "copy" + suffix), os.path.join(server.dir, "db", "netmush.db" + suffix))
     server.start()
@@ -20015,7 +20196,7 @@ def test_backup(new_server, checks):
     subprocess.run(["tar", "xf", path, "-C", restored], check=True)
     described = dict(line.split("\t", 1) for line in read_file(os.path.join(restored, "netmush.backup")).splitlines())
     version = client.run("think [version()]").splitlines()[0]
-    checks.check("server and game", described["server"] == version and described["engine"] in ("LMDB", "GDBM") and int(described["objects"]) >= 2
+    checks.check("server and game", described["server"] == version and described["engine"] in ("LMDB", "GDBM", "memory") and int(described["objects"]) >= 2
                  and re.match(r"20\d\d-\d\d-\d\d \d\d:\d\d:\d\d [-+]\d{4}$", described["created"]) and described["modules"] and described["game"], str(described))
     sums = dict(reversed(line.split("  ", 1)) for line in read_file(os.path.join(restored, "SHA256SUMS")).splitlines())
     wanted = {name: hashlib.sha256(Path(restored, name).read_bytes()).hexdigest() for name in os.listdir(restored) if name != "SHA256SUMS"}
@@ -20271,7 +20452,7 @@ def test_crowded_room(new_server, checks):
     client = god(server)
 
     # The search does not depend on the database, and GDBM takes a minute for so many objects
-    if not glob.glob(os.path.join(server.dir, "db", "*.lmdb", "data.mdb")):
+    if os.path.isfile(os.path.join(server.dir, "db", "netmush.db")):
         checks.check("GDBM: nothing to test", True)
         return
 
@@ -20596,6 +20777,11 @@ def test_damaged_record(new_server, checks):
     client.run("&note me=kept")
     client.close()
     server.stop()
+
+    if memory_file(server):
+        checks.check("memory: a checksum finds this damage, see memorydatabase", True)
+        return
+
     path = os.path.join(server.dir, "db", "netmush.db")
     path = path if os.path.isfile(path) else os.path.join(path + ".lmdb", "data.mdb")
 
@@ -21196,6 +21382,8 @@ TESTS = {
     "asbefore": test_functions_as_before,
     "groupedcommits": test_grouped_commits,
     "otherlmdb": test_other_lmdb,
+    "memorydatabase": test_memory_database,
+    "otherengine": test_other_engine,
     "savedobjects": test_saved_objects,
     "savedmodules": test_saved_modules,
     "smalldefects": test_small_defects,

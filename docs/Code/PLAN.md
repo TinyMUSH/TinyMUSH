@@ -1,6 +1,6 @@
 # Plan of the Work
 
-Updated on January 1, 2027, after v4.0.0.1696.
+Updated on January 1, 2027, after v4.0.0.1699.
 
 What remains to do, and how we work. [DESIGN.md](DESIGN.md) tells how each part was made and why, and [CHANGELOG.md](../../CHANGELOG.md) what each version changed.
 
@@ -41,7 +41,7 @@ The first rules are for the work on the files of `src/netmush`: each file has on
 ## Checks for each step
 
 1. No compiler warning.
-2. All the tests pass on the three builds of `.github/workflows/server-tests.yml` (AddressSanitizer, GDBM, Release):
+2. All the tests pass on the four builds of `.github/workflows/server-tests.yml` (AddressSanitizer, GDBM, memory, Release):
 
    ```bash
    python3 scripts/server_tests.py game
@@ -85,5 +85,6 @@ The first rules are for the work on the files of `src/netmush`: each file has on
 | 34 | Five small functions of RhostMUSH | [Small functions](DESIGN.md#small-functions) |
 | 35 | Games of RhostMUSH | [The Code of the Server](DESIGN.md#the-code-of-the-server) |
 | 36 | Games that leave for TinyMUX, PennMUSH or RhostMUSH | [Leaving TinyMUSH 4](../CONVERTING.md#leaving-tinymush-4) |
+| 37 | Database entirely in memory | [The Code of the Server](DESIGN.md#the-code-of-the-server) |
 
 The complete text of each step, with the order of the work, is in the history of this page: `git show v4.0.0.1511:.github/prompts/plan-netmushRefactor.prompt.md`. The table of the old and new names of the files is in the one of v4.0.0.1460.

@@ -27,9 +27,14 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
+#include "db_storage.h"
 
+#include <stdbool.h>
 #include <string.h>
 #include <limits.h>
+
+/* With more attributes, it is faster to keep the object in a pipeline than to search its record each time */
+#define PEEK_ATTRIBUTES 64
 
 /** @brief Free an object of the cache, and its attributes */
 static void objfree(UDB_OBJECT *o)
@@ -411,17 +416,10 @@ static UDB_OBJECT *read_obj(unsigned int obj)
     return object;
 }
 
-/** @brief Return an object pipeline */
-static UDB_OBJECT *get_free_objpipe(unsigned int obj)
+/** @brief Return the pipeline of an object, or NULL if it has none */
+static UDB_OBJECT *find_objpipe(unsigned int obj)
 {
-    UDB_DATA key, data;
-    int i, j = 0;
-
-    /*
-     * Try to see if it's already in a pipeline first
-     */
-
-    for (i = 0; i < NUM_OBJPIPES; i++)
+    for (int i = 0; i < NUM_OBJPIPES; i++)
     {
         if (mushstate.objpipes[i] && mushstate.objpipes[i]->name == obj)
         {
@@ -429,6 +427,25 @@ static UDB_OBJECT *get_free_objpipe(unsigned int obj)
             mushstate.objc++;
             return mushstate.objpipes[i];
         }
+    }
+
+    return NULL;
+}
+
+/** @brief Return an object pipeline */
+static UDB_OBJECT *get_free_objpipe(unsigned int obj)
+{
+    UDB_DATA key, data;
+    UDB_OBJECT *object;
+    int i, j = 0;
+
+    /*
+     * Try to see if it's already in a pipeline first
+     */
+
+    if ((object = find_objpipe(obj)) != NULL)
+    {
+        return object;
     }
 
     /*
@@ -476,6 +493,75 @@ static UDB_OBJECT *get_free_objpipe(unsigned int obj)
 }
 
 /**
+ * @brief Read an attribute in the record of its object, if the database is in memory: the other attributes are not copied
+ *
+ * @param anum  Attribute
+ * @param obj   Object without a pipeline
+ * @param value Gets a copy of the text, or NULL if there is no such attribute
+ * @return false if the object needs a pipeline
+ */
+static bool peek_attrib(int anum, unsigned int obj, char **value)
+{
+    UDB_DATA record;
+    const char *data;
+    int count = 0, left;
+
+    *value = NULL;
+
+    if (!db_peek((UDB_DATA){&obj, sizeof(obj)}, DBTYPE_ATTRIBUTE, &record))
+    {
+        return false;
+    }
+
+    if (!record.dptr)
+    {
+        return true;
+    }
+
+    data = record.dptr;
+
+    if ((left = record.dsize - OBJ_HEADER_SIZE) < 0)
+    {
+        return false;
+    }
+
+    XMEMCPY(&count, data + sizeof(unsigned int), sizeof(int));
+
+    if (count < 0 || count > PEEK_ATTRIBUTES)
+    {
+        return false;
+    }
+
+    data += OBJ_HEADER_SIZE;
+
+    /* Sorted by number. read_obj() says it in the log if the record is damaged */
+    for (int size = 0, number = 0; count > 0; count--, data += size, left -= size)
+    {
+        if ((left -= ATTR_HEADER_SIZE) < 0)
+        {
+            return false;
+        }
+
+        XMEMCPY(&size, data, sizeof(int));
+        XMEMCPY(&number, data + sizeof(int), sizeof(int));
+        data += ATTR_HEADER_SIZE;
+
+        if (size <= 0 || size > left || data[size - 1] != '\0')
+        {
+            return false;
+        }
+
+        if (number >= anum)
+        {
+            *value = (number == anum) ? XSTRDUP(data, "value") : NULL;
+            return true;
+        }
+    }
+
+    return true;
+}
+
+/**
  * @brief Read an attribute
  *
  * @param anum Attribute
@@ -486,7 +572,17 @@ char *pipe_get_attrib(int anum, unsigned int obj)
 {
     UDB_OBJECT *object;
     char *value, *tmp;
-    object = get_free_objpipe(obj);
+
+    if ((object = find_objpipe(obj)) == NULL)
+    {
+        if (peek_attrib(anum, obj, &value))
+        {
+            return value;
+        }
+
+        object = get_free_objpipe(obj);
+    }
+
     value = obj_get_attrib(anum, object);
 
     if (value)

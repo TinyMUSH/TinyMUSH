@@ -686,7 +686,7 @@ int init_database(char *dbfile)
 #elif USE_GDBM
     log_write(LOG_ALWAYS, "INI", "LOAD", "Using GDBM database: %s.gdbm", dbfile);
 #else
-    log_write(LOG_ALWAYS, "INI", "LOAD", "Using flatfile database: %s", dbfile);
+    log_write(LOG_ALWAYS, "INI", "LOAD", "Using memory database: %s.mem", dbfile);
 #endif
     
     db_free();

@@ -371,7 +371,7 @@ Start your content with the number of the version of your format. Do not trust i
 
 ### Records in the Database
 
-A module can also keep records in the database of the game, one by one. This suits large data, and works with LMDB and GDBM alike.
+A module can also keep records in the database of the game, one by one. This suits large data, and works with all the engines of the database.
 
 ```c
 unsigned int type = register_dbtype("<name>");

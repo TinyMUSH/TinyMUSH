@@ -576,6 +576,7 @@ build_server()
 	# A server only reads the database that it was built for
 	storage=
 	[ "$STATE_storage" != gdbm ] || storage="-DUSE_LMDB=OFF -DUSE_GDBM=ON"
+	[ "$STATE_storage" != memory ] || storage="-DUSE_LMDB=OFF -DUSE_MEMORY=ON"
 	# shellcheck disable=SC2086
 	cmake -S "$DIR/source" -B "$DIR/build" $storage -DCMAKE_BUILD_TYPE=Release -DTINYMUSH_INSTALL=personal -DCMAKE_INSTALL_PREFIX="$GAME" >>"$LOG" 2>&1 &&
 		cmake --build "$DIR/build" -j "$(build_jobs)" >>"$LOG" 2>&1
@@ -938,7 +939,7 @@ export_old()
 		# An old game that was moved still has its previous places in its configuration
 		[ ! -d "$OLD/db" ] || place=$OLD/db
 
-		if [ ! -d "$place/$short.db.lmdb" ] && [ ! -s "$place/$short.db" ]; then
+		if [ ! -d "$place/$short.db.lmdb" ] && [ ! -s "$place/$short.db.mem" ] && [ ! -s "$place/$short.db" ]; then
 			refuse "there is no database $short.db in $place."
 			return 1
 		fi
@@ -1285,6 +1286,9 @@ can_adopt()
 	if grep -q "Using LMDB database" "$OLD/netmush"; then
 		STATE_storage=
 		[ -d "$OLD/db/$(conf_get "$OLD_CONF" mush_shortname | grep . || echo netmush).db.lmdb" ] || REFUSED="it has no database."
+	elif grep -q "Using memory database" "$OLD/netmush"; then
+		STATE_storage=memory
+		[ -s "$OLD/db/$(conf_get "$OLD_CONF" mush_shortname | grep . || echo netmush).db.mem" ] || REFUSED="it has no database."
 	elif grep -q "Using GDBM database" "$OLD/netmush"; then
 		STATE_storage=gdbm
 		[ -s "$OLD/db/$(conf_get "$OLD_CONF" mush_shortname | grep . || echo netmush).db" ] || REFUSED="it has no database."
@@ -1729,6 +1733,7 @@ show_status()
 	say "Directory: $DIR"
 	[ -z "$STATE_game" ] || say "Game in:   $GAME"
 	[ "$STATE_storage" != gdbm ] || say "Database:  GDBM, at the end of its life. $DIR/source/INSTALL.md explains how to change it"
+	[ "$STATE_storage" != memory ] || say "Database:  in memory"
 	say "Version:   $(version_name "$STATE_version")"
 	[ -z "$STATE_mudcore" ] || say "MudCore:   $STATE_mudcore"
 	modules=

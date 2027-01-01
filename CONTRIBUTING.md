@@ -41,7 +41,7 @@ When filing a bug report, include:
 **Example:**
 
 ```
-**TinyMUSH Version:** 4.0.0.1696
+**TinyMUSH Version:** 4.0.0.1699
 **OS:** Ubuntu 24.04 LTS
 **Build:** Debug build with default CMake options
 
@@ -139,7 +139,7 @@ The regression tests use the [agent module](src/modules/agent/README.md), and ta
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| `server-tests.yml` | pull requests, `master` | builds three variants (AddressSanitizer, Release, GDBM), then runs the installation, server and regression tests on each |
+| `server-tests.yml` | pull requests, `master` | builds four variants (AddressSanitizer, Release, GDBM, database in memory), then runs the installation, server and regression tests on each |
 | `update-codeql.yml` | pull requests, `master`, each week | security analysis |
 | `update-doxygen.yml` | pull requests, `master` | builds the documentation, and publishes it from `master` |
 | `regression-telnet.yml` | each week, by hand | runs the regression tests through Telnet |

@@ -37,6 +37,11 @@
 #define BACKEND_OPTION "lmdb"
 #define BACKEND_SUFFIX ".lmdb"
 #define BACKEND_FILE_OPTION "dbdir"
+#elif defined(USE_MEMORY)
+#define BACKEND_NAME "memory"
+#define BACKEND_OPTION "memory"
+#define BACKEND_SUFFIX ".mem"
+#define BACKEND_FILE_OPTION "dbfile"
 #else
 #define BACKEND_NAME "GDBM"
 #define BACKEND_OPTION "gdbm"
