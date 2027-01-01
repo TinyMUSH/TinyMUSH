@@ -2726,7 +2726,9 @@ def test_moving_lists(new_server, checks):
 def test_help_defaults(new_server, checks):
     """The values by default that the help of the wizards gives are those of the server."""
     server = new_server("helpdefaults", start=False)
-    write_file(server.config, f"port {server.port}\nstatus_file logs/stopped.txt\ncommand_quota_max 100000\n" + "".join(f"module {name}\n" for name in ("mail", "comsys", "bbs", "space", "sql", "agent")))
+    # Without these lines, the server uses the directories of the game that was installed
+    homes = "".join(line + "\n" for line in read_file(server.config).split("\n") if re.match(r"\w+_home\s+/", line))
+    write_file(server.config, f"{homes}port {server.port}\nstatus_file logs/stopped.txt\ncommand_quota_max 100000\n" + "".join(f"module {name}\n" for name in ("mail", "comsys", "bbs", "space", "sql", "agent")))
     server.start()
     client = god(server)
     texts = [os.path.join(SCRIPTS, "..", "src", "docs", "wizhelp.txt")] + glob.glob(os.path.join(SCRIPTS, "..", "src", "modules", "*", "wizhelp.txt"))
@@ -20980,6 +20982,17 @@ def remove_old_runs():
             pass
 
 
+def files_of(game):
+    """The files of the game and when they changed, or None when its own server runs and changes them."""
+    try:
+        if is_running(read_file(os.path.join(game, "netmush.pid"))):
+            return None
+    except (OSError, ValueError):
+        pass
+
+    return {path: os.lstat(path).st_mtime_ns for path in glob.glob(os.path.join(game, "**"), recursive=True) if not os.path.isdir(path)}
+
+
 def main():
     parser = argparse.ArgumentParser(description="TinyMUSH server tests")
     parser.add_argument("game", help="installed game directory (it is not modified)")
@@ -21005,6 +21018,7 @@ def main():
     remove_old_runs()
     workdir = os.path.realpath(tempfile.mkdtemp(prefix="tinymush-tests-"))  # /tmp is a link on macOS
     failed = 0
+    before = files_of(game)
 
     def interrupted(number, _frame):
         remove_run(workdir)
@@ -21035,8 +21049,14 @@ def main():
         else:
             remove_run(workdir)
 
+    after = files_of(game)
+    changed = [] if before is None or after is None else sorted(path for path in {*before, *after} if before.get(path) != after.get(path))
+
+    if changed:
+        print(f"FAILED: a test changed the game directory itself: {' '.join(changed[:5])}")
+
     print(f"{len(tests) - failed} of {len(tests)} tests passed")
-    return 1 if failed else 0
+    return 1 if failed or changed else 0
 
 
 if __name__ == "__main__":
