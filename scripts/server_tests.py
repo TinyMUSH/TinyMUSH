@@ -262,9 +262,18 @@ class Server:
         env.update(self.env)
 
         with open(os.path.join(self.dir, "output.log"), "ab") as out:
-            self.process = subprocess.Popen(
-                ["./netmush", "-d", *args, self.config],
-                cwd=self.dir, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
+            for tries in range(50, -1, -1):
+                try:
+                    self.process = subprocess.Popen(
+                        ["./netmush", "-d", *args, self.config],
+                        cwd=self.dir, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
+                    break
+                except OSError as error:
+                    # A program that another test started during our copy has this file open for a moment
+                    if error.errno != errno.ETXTBSY or not tries:
+                        raise
+
+                    time.sleep(0.1)
 
     def start(self, args=()):
         """Run the server and wait until it accepts connections."""
