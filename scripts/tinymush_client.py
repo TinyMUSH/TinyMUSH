@@ -189,6 +189,9 @@ class TinyMUSH:
 
             try:
                 data = self.sock.recv(65536)
+            except socket.timeout as error:
+                # Another error than TimeoutError before Python 3.10
+                raise TimeoutError("no message from the game") from error
             finally:
                 self.sock.settimeout(self.timeout)
 
