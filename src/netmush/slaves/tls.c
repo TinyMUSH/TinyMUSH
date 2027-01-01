@@ -192,15 +192,11 @@ static bool can_go_on(CLIENT *c, int result)
 /** @brief The client said that it sends nothing more: see if it also closed the connection, or poll() would always wake us */
 static bool is_connected(const CLIENT *c)
 {
-	char rest[256];
-	ssize_t got = 0;
+	static char rest[CLIENT_READ];
+	/* Only once: poll() wakes us again for the rest, after the other clients */
+	const ssize_t got = recv(c->client, rest, sizeof(rest), MSG_DONTWAIT);
 
-	while ((got = recv(c->client, rest, sizeof(rest), MSG_DONTWAIT)) > 0)
-	{
-		continue;
-	}
-
-	return got < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR);
+	return got > 0 || (got < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR));
 }
 
 /** @brief Send the text that waits */
