@@ -43,27 +43,6 @@
 #include <sys/resource.h>
 
 /* ---------------------------------------------------------------------------
- * Forward declarations for eval-internal helpers defined in sibling modules.
- * These functions are not part of the public API (not in prototypes.h) but
- * are shared across the eval_*.c family of translation units.
- * --------------------------------------------------------------------------- */
-
-/* eval_tcache.c */
-extern bool _eval_tcache_empty(void);
-extern void _eval_tcache_add(char *orig, char *result);
-extern void _eval_tcache_finish(dbref player);
-extern int tcache_count; /* trace cache entry count (defined in eval_tcache.c) */
-
-/* eval_gender.c */
-extern void _eval_gender_emit_pronoun(char code, int *gender, dbref cause, char *buff, char **bufc);
-
-/* eval_subst.c */
-extern void _eval_expand_percent(char **dstr, char *buff, char **bufc,
-								 dbref player, dbref caller, dbref cause, int eval,
-								 char *cargs[], int ncargs, bool *hilite_mode,
-								 int *at_space, int *ansi, int *gender, char *xtbuf);
-
-/* ---------------------------------------------------------------------------
  * Mundane-character lookup table
  *
  * Inverted logic: 1 = mundane (not special), 0 = always special,
@@ -105,9 +84,10 @@ bool too_much_cpu(void)
 		return false;
 	}
 
-	const clock_t used = clock();
+	/* A clock_t has no sign on macOS */
+	const clock_t used = clock(), none = (clock_t)-1;
 
-	return used != -1 && mushstate.cputime_base != -1 && (used - mushstate.cputime_base) / CLOCKS_PER_SEC >= limit;
+	return used != none && mushstate.cputime_base != none && (long)((used - mushstate.cputime_base) / CLOCKS_PER_SEC) >= limit;
 }
 
 /**

@@ -403,11 +403,11 @@ char *json_to_ascii(const char *text)
 
 		if (code >= 0x10000)
 		{
-			end += XSPRINTF(end, "\\u%04x", FIRST_HIGH + ((code - 0x10000) >> 10 & 0x3FF));
+			end += XSPRINTF(end, "\\u%04x", (unsigned int)(FIRST_HIGH + ((code - 0x10000) >> 10 & 0x3FF)));
 			code = FIRST_LOW + ((code - 0x10000) & 0x3FF);
 		}
 
-		end += XSPRINTF(end, "\\u%04x", code & 0xFFFF);
+		end += XSPRINTF(end, "\\u%04x", (unsigned int)(code & 0xFFFF));
 	}
 
 	*end = '\0';

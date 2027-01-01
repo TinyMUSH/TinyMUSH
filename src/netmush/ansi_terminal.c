@@ -488,7 +488,7 @@ static inline void flush_if_needed(char **p_ptr, char *buf, size_t flush_thresho
 static void level_ansi_stream_write(const char *data, size_t len, void *ctx)
 {
     LevelAnsiStreamContext *context = (LevelAnsiStreamContext *)ctx;
-    size_t copy_len = (len < (size_t)(context->end - *context->p_ptr)) ? len : (context->end - *context->p_ptr);
+    size_t copy_len = (len < (size_t)(context->end - *context->p_ptr)) ? len : (size_t)(context->end - *context->p_ptr);
     XMEMCPY(*context->p_ptr, data, copy_len);
     *context->p_ptr += copy_len;
 

@@ -508,7 +508,7 @@ static const char *help_command(int hf_num)
 	{
 		CMDENT *cmdp = (CMDENT *)hashfind((char *)(uintptr_t)name, &mushstate.command_htab);
 
-		if (cmdp && cmdp->info.handler == do_help && (cmdp->extra & ~HELP_RAWHELP) == hf_num && *name != '_')
+		if (cmdp && cmdp->info.one_arg == do_help && (cmdp->extra & ~HELP_RAWHELP) == hf_num && *name != '_')
 		{
 			return cmdp->cmdname;
 		}
@@ -861,7 +861,7 @@ void help_helper(dbref player, int hf_num, int eval, char *topic, char *buff, ch
 {
 	char *tbuf = NULL;
 	char *tname = XMALLOC(LBUF_SIZE, "tname");
-	char *p, *q, *line, *result, *str, *bp;
+	char *p, *q, *line, *result = NULL, *str, *bp;
 	struct help_entry *htab_entry;
 	int entry_offset, count;
 	FILE *fp;

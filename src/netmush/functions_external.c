@@ -430,7 +430,7 @@ static CMDENT *find_help_command(char *buff, char **bufc, dbref player, const ch
 
 	XFREE(lower);
 
-	if (!cmdp || cmdp->info.handler != do_help)
+	if (!cmdp || cmdp->info.one_arg != do_help)
 	{
 		XSAFELBSTR("#-1 NOT FOUND", buff, bufc);
 		return NULL;

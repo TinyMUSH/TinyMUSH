@@ -6,7 +6,7 @@ name: Server Tests
 # Everything runs on four builds, named "<build> (<database>)":
 #   AddressSanitizer (LMDB)  finds memory errors, with the default database
 #   Release (LMDB)           optimized, like a server in production
-#   Debug (GDBM)             the old database
+#   Debug (GDBM)             the old database, and the code compiled as C23
 #   AddressSanitizer (memory) the database entirely in memory
 
 on:
@@ -39,7 +39,7 @@ jobs:
               -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address
               -DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=address
           - name: Debug (GDBM)
-            options: -DCMAKE_BUILD_TYPE=Debug -DUSE_LMDB=OFF -DUSE_GDBM=ON
+            options: -DCMAKE_BUILD_TYPE=Debug -DUSE_LMDB=OFF -DUSE_GDBM=ON -DCMAKE_C_STANDARD=23
           - name: AddressSanitizer (memory)
             options: >-
               -DUSE_LMDB=OFF -DUSE_MEMORY=ON

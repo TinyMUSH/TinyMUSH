@@ -17,7 +17,7 @@ endif()
 
 # Base source files
 set(NETMUSH_SOURCES
-    ansi.h constants.h db_storage.h externs.h macros.h prototypes.h typedefs.h
+    ansi.h constants.h db_storage.h externs.h macros.h module.h prototypes.h typedefs.h
     core_prototypes.h conf_prototypes.h net_prototypes.h ansi_prototypes.h
     db_prototypes.h object_prototypes.h player_prototypes.h eval_prototypes.h
     functions_prototypes.h queue_prototypes.h command_prototypes.h cmd_prototypes.h

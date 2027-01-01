@@ -247,7 +247,7 @@ extern void fcache_init(void);
 extern int call_cron(dbref player, dbref thing, int attrib, char *timestr);
 extern void do_cron(dbref player, dbref cause, int key, char *objstr, char *timestr);
 extern int cron_clr(dbref thing, int attr);
-extern void do_crondel(dbref player, dbref cause, int key, char *objstr);
+extern void do_crondel(dbref player, dbref cause, int key, char *objstr, char *rest);
 extern void do_crontab(dbref player, dbref cause, int key, char *objstr);
 extern void init_timer(void);
 extern void dispatch(void);

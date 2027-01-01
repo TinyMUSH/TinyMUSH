@@ -147,7 +147,7 @@ The regression tests use the [agent module](src/modules/agent/README.md), and ta
 
 ## Code Guidelines
 
-The code is C17. It compiles without a new warning.
+The code is C17, and also compiles as C23, without a new warning. So use nothing that only C23 has, and write `(void)` for a function without arguments. To try it: `-DCMAKE_C_STANDARD=23`. The build asks for `-Wall -Wextra` and a few more: a warning is corrected, not silenced.
 
 ### Files and Functions
 
@@ -173,7 +173,7 @@ The code is C17. It compiles without a new warning.
   These programs read no file of the game: they ask it for their settings. `messages.h` describes what they say to each other. To give them a new setting, add its name there and a line to the table `settings` of `net_slaves.c`. Both sides ignore the names that they do not know, so only change `MESSAGES_VERSION` when an old program would misunderstand a message.
 
 - Use `snake_case` for functions and variables, `UPPER_CASE` for macros. The functions of commands start with `do_`, those of softcode functions with `fun_`.
-- Declare the public functions in the header of their group, such as `cmd_prototypes.h` for `cmd_look.c`, under the name of the file. `prototypes.h` includes all these headers: the `.c` files and the modules only need this one. Declare the global variables in `externs.h`, the types in `typedefs.h`, the constants in `constants.h` and the macros in `macros.h`. Make everything else `static`.
+- Declare the public functions in the header of their group, such as `cmd_prototypes.h` for `cmd_look.c`, under the name of the file. `prototypes.h` includes all these headers: the `.c` files only need this one. A module includes `module.h`, which has everything. Declare the global variables in `externs.h`, the types in `typedefs.h`, the constants in `constants.h` and the macros in `macros.h`. Make everything else `static`.
 - Headers use `#pragma once`.
 - Remove code that is no longer used: Git keeps it.
 

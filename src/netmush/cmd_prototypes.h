@@ -175,13 +175,13 @@ extern void do_lock(dbref player, dbref cause, int key, char *name, char *keytex
 extern void do_unlock(dbref player, dbref cause, int key, char *name);
 
 /* cmd_set_name.c */
-extern void do_name(dbref player, dbref cause, int key, const char *name, char *newname);
+extern void do_name(dbref player, dbref cause, int key, char *name, char *newname);
 extern void rename_object(dbref player, dbref thing, char *name);
 extern void do_alias(dbref player, dbref cause, int key, char *name, char *alias);
 extern void do_reference(dbref player, dbref cause, int key, char *ref_name, char *obj_name);
 
 /* cmd_set_owner.c */
-extern void do_chzone(dbref player, dbref cause, int key, const char *name, const char *newobj);
+extern void do_chzone(dbref player, dbref cause, int key, char *name, char *newobj);
 extern void do_chown(dbref player, dbref cause, int key, char *name, char *newown);
 extern int chown_all(dbref from_player, dbref to_player, dbref acting_player, int key);
 extern void do_chownall(dbref player, dbref cause, int key, char *from, char *to);

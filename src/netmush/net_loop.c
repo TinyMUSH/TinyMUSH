@@ -51,11 +51,6 @@ DESC *descriptor_list = NULL; /*!< Descriptor list */
  */
 static const char *DBG_SHOVECHARS = "< bsd_main_event_loop >";
 
-/* Forward declarations for functions from other modules */
-extern int bsd_socket_create(int port);
-extern int bsd_io_output_process(DESC *d);
-extern void bsd_conn_shutdown(DESC *d, int reason);
-
 /**
  * @brief Main server event loop processing network I/O and game commands
  *

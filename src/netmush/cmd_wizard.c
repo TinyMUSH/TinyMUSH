@@ -25,9 +25,6 @@
 #include <errno.h>
 #include <dlfcn.h>
 
-/* Forward declaration from player_main.c for modern password hashing */
-extern char *hash_password(const char *password);
-
 /**
  * @brief The command \@teleport
  *
@@ -681,7 +678,7 @@ void do_boot(dbref player, dbref cause, int key, char *name)
 void do_poor(dbref player, dbref cause, int key, char *arg1)
 {
 	dbref a;
-	int amt, curamt, count = 0;
+	int amt, curamt;
 
 	if (!is_number(arg1))
 	{
@@ -711,7 +708,6 @@ void do_poor(dbref player, dbref cause, int key, char *arg1)
 			if (amt < curamt)
 			{
 				s_Pennies(a, amt);
-				count++; /* Track changes (optimization for future logging) */
 			}
 		}
 	}

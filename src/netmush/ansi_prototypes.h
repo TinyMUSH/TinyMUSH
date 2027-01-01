@@ -33,7 +33,6 @@ extern void skip_esccode(char **s);
 extern char *next_link_code(const char *text);
 extern void remove_link_codes(char *text);
 extern char *translate_string_ansi(const char *str, int type);
-extern bool ansi_apply_sequence(const char **ptr, ColorState *state);
 
 /* ansi_terminal.c */
 extern void level_ansi_stream(const char *s, bool ansi, bool xterm, bool truecolors, void (*flush_fn)(const char *, size_t, void *), void *ctx);

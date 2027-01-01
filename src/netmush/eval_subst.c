@@ -28,9 +28,6 @@
 #include <ctype.h>
 #include <string.h>
 
-/* eval_gender.c */
-extern void _eval_gender_emit_pronoun(char code, int *gender, dbref cause, char *buff, char **bufc);
-
 /**
  * @brief Read the name of a `%q<name>`, `%_<name>` or `%=<name>` code.
  *

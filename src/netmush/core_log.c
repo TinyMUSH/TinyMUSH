@@ -282,14 +282,12 @@ static int count_passwords(const char *word, size_t len)
 
 	if (cmdp && !(cmdp->callseq & CS_ADDED))
 	{
-		void (*handler)() = cmdp->info.handler;
-
-		if (handler == (void (*)())do_password || handler == (void (*)())do_sshkey)
+		if (cmdp->info.two_args == do_password || cmdp->info.two_args == do_sshkey)
 		{
 			return 2;
 		}
 
-		return ((handler == (void (*)())do_newpassword) || (handler == (void (*)())create_do_pcreate)) ? 1 : 0;
+		return (cmdp->info.two_args == do_newpassword || cmdp->info.two_args == create_do_pcreate) ? 1 : 0;
 	}
 
 	/* An added command may have taken the place of the one of the server */

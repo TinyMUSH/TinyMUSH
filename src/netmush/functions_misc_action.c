@@ -25,9 +25,6 @@
 #include <sys/time.h>
 #include <time.h>
 
-static void (*handler_fun_command_no_args)(dbref, dbref, int);
-static void (*handler_fun_command_one_args)(dbref, dbref, int, char *);
-static void (*handler_fun_command_two_args)(dbref, dbref, int, char *, char *);
 
 
 /*------------------------------------------------------------------------
@@ -394,16 +391,14 @@ void fun_command(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	{
 	case CS_NO_ARGS:
 	{
-		handler_fun_command_no_args = (void (*)(dbref, dbref, int))cmdp->info.handler;
-		(*(handler_fun_command_no_args))(player, cause, key);
+		cmdp->info.no_args(player, cause, key);
 	}
 	break;
 
 	case CS_ONE_ARG:
 	{
 		tbuf1 = XMALLOC(1, "tbuf1");
-		handler_fun_command_one_args = (void (*)(dbref, dbref, int, char *))cmdp->info.handler;
-		(*(handler_fun_command_one_args))(player, cause, key, ((fargs[1]) ? (fargs[1]) : tbuf1));
+		cmdp->info.one_arg(player, cause, key, ((fargs[1]) ? (fargs[1]) : tbuf1));
 		XFREE(tbuf1);
 	}
 	break;
@@ -412,8 +407,7 @@ void fun_command(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	{
 		tbuf1 = XMALLOC(1, "tbuf1");
 		tbuf2 = XMALLOC(1, "tbuf2");
-		handler_fun_command_two_args = (void (*)(dbref, dbref, int, char *, char *))cmdp->info.handler;
-		(*(handler_fun_command_two_args))(player, cause, key, ((fargs[1]) ? (fargs[1]) : tbuf1), ((fargs[2]) ? (fargs[2]) : tbuf2));
+		cmdp->info.two_args(player, cause, key, ((fargs[1]) ? (fargs[1]) : tbuf1), ((fargs[2]) ? (fargs[2]) : tbuf2));
 		XFREE(tbuf2);
 		XFREE(tbuf1);
 	}

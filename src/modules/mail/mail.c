@@ -15,13 +15,7 @@
  *
  */
 
-#include "config.h"
-
-#include "constants.h"
-#include "typedefs.h"
-#include "macros.h"
-#include "externs.h"
-#include "prototypes.h"
+#include "module.h"
 
 #include "mail.h"
 #include "net_api_requests.h"
@@ -30,6 +24,8 @@
 #include <limits.h>
 #include <string.h>
 #include <time.h>
+
+MODULE_FUNCTIONS(mail);
 
 /* --------------------------------------------------------------------------
  * Configuration.
@@ -340,7 +336,7 @@ static void delete_mail_message(int number)
  *
  * This text should NOT be modified.
  */
-char *get_mail_message(int number)
+static char *get_mail_message(int number)
 {
     if (number < 0 || number >= mod_mail_config.mail_db_top || mod_mail_config.mail_list[number].message == NULL)
     {
@@ -422,7 +418,7 @@ static void remove_mail(struct mail *mp)
  * @param fld     Folder
  * @param newname New name, or nothing to go to the folder
  */
-void do_mail_change_folder(dbref player, char *fld, char *newname)
+static void do_mail_change_folder(dbref player, char *fld, char *newname)
 {
     int pfld;
     char *p;
@@ -487,7 +483,7 @@ void do_mail_change_folder(dbref player, char *fld, char *newname)
  * @param player  Who types it
  * @param msglist Messages
  */
-void do_mail_tag(dbref player, char *msglist)
+static void do_mail_tag(dbref player, char *msglist)
 {
     do_mail_flags(player, msglist, M_TAG, 0);
 }
@@ -498,7 +494,7 @@ void do_mail_tag(dbref player, char *msglist)
  * @param player  Who types it
  * @param msglist Messages
  */
-void do_mail_safe(dbref player, char *msglist)
+static void do_mail_safe(dbref player, char *msglist)
 {
     do_mail_flags(player, msglist, M_SAFE, 0);
 }
@@ -509,7 +505,7 @@ void do_mail_safe(dbref player, char *msglist)
  * @param player  Who types it
  * @param msglist Messages
  */
-void do_mail_clear(dbref player, char *msglist)
+static void do_mail_clear(dbref player, char *msglist)
 {
     do_mail_flags(player, msglist, M_CLEARED, 0);
 }
@@ -520,7 +516,7 @@ void do_mail_clear(dbref player, char *msglist)
  * @param player  Who types it
  * @param msglist Messages
  */
-void do_mail_untag(dbref player, char *msglist)
+static void do_mail_untag(dbref player, char *msglist)
 {
     do_mail_flags(player, msglist, M_TAG, 1);
 }
@@ -531,7 +527,7 @@ void do_mail_untag(dbref player, char *msglist)
  * @param player  Who types it
  * @param msglist Messages
  */
-void do_mail_unclear(dbref player, char *msglist)
+static void do_mail_unclear(dbref player, char *msglist)
 {
     do_mail_flags(player, msglist, M_CLEARED, 1);
 }
@@ -619,7 +615,7 @@ static void do_mail_flags(dbref player, char *msglist, mail_flag flag, int negat
  * @param msglist Messages
  * @param folder  New folder
  */
-void do_mail_file(dbref player, char *msglist, char *folder)
+static void do_mail_file(dbref player, char *msglist, char *folder)
 {
     struct mail *mp;
     struct mail_selector ms;
@@ -668,7 +664,7 @@ void do_mail_file(dbref player, char *msglist, char *folder)
 }
 
 /** @brief Print a mail message(s) */
-void do_mail_read(dbref player, char *msglist)
+static void do_mail_read(dbref player, char *msglist)
 {
     struct mail *mp;
     const char *msgtext;
@@ -741,7 +737,7 @@ void do_mail_read(dbref player, char *msglist)
  * @param name    Recipient
  * @param msglist Messages
  */
-void do_mail_retract(dbref player, char *name, char *msglist)
+static void do_mail_retract(dbref player, char *name, char *msglist)
 {
     dbref target;
     struct mail *mp, *nextp;
@@ -810,7 +806,7 @@ void do_mail_retract(dbref player, char *name, char *msglist)
  * @param name    Recipient, or `all`
  * @param msglist Messages, or nothing for a list
  */
-void do_mail_review(dbref player, char *name, char *msglist)
+static void do_mail_review(dbref player, char *name, char *msglist)
 {
     struct mail *mp;
     struct mail_selector ms;
@@ -986,7 +982,7 @@ void do_mail_review(dbref player, char *name, char *msglist)
  * @param msglist Messages
  * @param sub     Show the subjects, or else the dates
  */
-void do_mail_list(dbref player, char *msglist, int sub)
+static void do_mail_list(dbref player, char *msglist, int sub)
 {
     struct mail *mp;
     struct mail_selector ms;
@@ -1077,7 +1073,7 @@ static char *mail_list_time(char *the_time)
 }
 
 /** @brief The command \@mail/purge: remove the messages marked by \@mail/clear */
-void do_mail_purge(dbref player)
+static void do_mail_purge(dbref player)
 {
     struct mail *mp, *nextp;
 
@@ -1121,7 +1117,7 @@ static void add_mail_flags(dbref player, int flags)
  * @param msg    Number of the message
  * @param tolist Recipients
  */
-void do_mail_fwd(dbref player, char *msg, char *tolist)
+static void do_mail_fwd(dbref player, char *msg, char *tolist)
 {
     struct mail *mp;
     int num, mail_ok;
@@ -1181,7 +1177,7 @@ void do_mail_fwd(dbref player, char *msg, char *tolist)
  * @param all    Also answer to the other recipients
  * @param key    MAIL_QUOTE to put the text of the message in the answer
  */
-void do_mail_reply(dbref player, char *msg, int all, int key)
+static void do_mail_reply(dbref player, char *msg, int all, int key)
 {
     struct mail *mp;
     int num, mail_ok;
@@ -1336,7 +1332,7 @@ struct mail *mail_fetch(dbref player, int num)
  * @param ucount Those not read
  * @param ccount Those cleared
  */
-void count_mail(dbref player, int folder, int *rcount, int *ucount, int *ccount)
+static void count_mail(dbref player, int folder, int *rcount, int *ucount, int *ccount)
 {
     struct mail *mp;
     int rc, uc, cc;
@@ -1369,7 +1365,7 @@ void count_mail(dbref player, int folder, int *rcount, int *ucount, int *ccount)
  * @param folder Folder
  * @param ucount Result
  */
-void urgent_mail(dbref player, int folder, int *ucount)
+static void urgent_mail(dbref player, int folder, int *ucount)
 {
     struct mail *mp;
     int uc;
@@ -1488,7 +1484,7 @@ static void send_mail(dbref player, dbref target, char *tolist, char *cclist, ch
 }
 
 /** @brief The command \@mail/nuke: remove all the messages of the game */
-void do_mail_nuke(dbref player)
+static void do_mail_nuke(dbref player)
 {
     struct mail *mp, *nextp;
     dbref thing;
@@ -1523,7 +1519,7 @@ void do_mail_nuke(dbref player)
  * @param action `clear`, `sanity` or `fix`
  * @param victim Player
  */
-void do_mail_debug(dbref player, char *action, char *victim)
+static void do_mail_debug(dbref player, char *action, char *victim)
 {
     dbref target, thing;
     struct mail *mp, *nextp;
@@ -1597,7 +1593,7 @@ void do_mail_debug(dbref player, char *action, char *victim)
  * @param name   Player, or `all`
  * @param full   0 for the totals, 1 for the messages read and unread, 2 for their size too
  */
-void do_mail_stats(dbref player, char *name, int full)
+static void do_mail_stats(dbref player, char *name, int full)
 {
     dbref target, thing;
     int fc, fr, fu, tc, tr, tu, fchars, tchars, cchars, count;
@@ -1802,7 +1798,7 @@ void do_mail_stats(dbref player, char *name, int full)
  * @param arg1   Before the `=`
  * @param arg2   After the `=`
  */
-void do_mail_stub(dbref player, char *arg1, char *arg2)
+static void do_mail_stub(dbref player, char *arg1, char *arg2)
 {
     if (Typeof(player) != TYPE_PLAYER)
     {
@@ -1880,7 +1876,7 @@ void do_mail_stub(dbref player, char *arg1, char *arg2)
  * @param arg1   Text before `=`
  * @param arg2   Text after it
  */
-void do_mail(dbref player, dbref cause __attribute__((unused)), int key, char *arg1, char *arg2)
+static void do_mail(dbref player, dbref cause __attribute__((unused)), int key, char *arg1, char *arg2)
 {
     switch (key & ~MAIL_QUOTE)
     {
@@ -2031,7 +2027,7 @@ void mod_mail_dump_database(FILE *fp)
 {
     struct mail *mp, *mptr;
     dbref thing;
-    int count = 0, i;
+    int i;
     /* Write out version number */
     fprintf(fp, "+V6\n");
     putref(fp, mod_mail_config.mail_db_top);
@@ -2053,7 +2049,6 @@ void mod_mail_dump_database(FILE *fp)
                     putstring(fp, mp->time);
                     putstring(fp, mp->subject);
                     putref(fp, mp->read);
-                    count++;
                 }
         }
     }
@@ -2857,7 +2852,7 @@ static int parse_msglist(char *msglist, struct mail_selector *ms, dbref player)
 }
 
 /** @brief Remove the messages that are too old, except those that are safe */
-void check_mail_expiration(void)
+static void check_mail_expiration(void)
 {
     struct mail *mp, *nextp;
     struct tm then_tm;
@@ -3022,7 +3017,7 @@ static int sign(int x)
  * @param a1     Alias
  * @param a2     Its members
  */
-void do_malias_switch(dbref player, char *a1, char *a2)
+static void do_malias_switch(dbref player, char *a1, char *a2)
 {
     if ((!a2 || !*a2) && a1 && *a1)
         do_malias_list(player, a1);
@@ -3041,7 +3036,7 @@ void do_malias_switch(dbref player, char *a1, char *a2)
  * @param arg1   Text before `=`
  * @param arg2   Text after it
  */
-void do_malias(dbref player, dbref cause __attribute__((unused)), int key, char *arg1, char *arg2)
+static void do_malias(dbref player, dbref cause __attribute__((unused)), int key, char *arg1, char *arg2)
 {
     switch (key)
     {
@@ -4206,7 +4201,7 @@ static void do_expmail_abort(dbref player)
  * @param key    Not used
  * @param text   Text
  */
-void do_prepend(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *text)
+static void do_prepend(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *text)
 {
     char *oldmsg, *newmsg, *bp, *attr;
     dbref aowner;
@@ -4248,7 +4243,7 @@ void do_prepend(dbref player, dbref cause __attribute__((unused)), int key __att
  * @param key    Not used
  * @param text   Text
  */
-void do_postpend(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *text)
+static void do_postpend(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *text)
 {
     char *oldmsg, *newmsg, *bp, *attr;
     dbref aowner;
@@ -4711,7 +4706,7 @@ void do_malias_status(dbref player)
 }
 
 /** @brief mail([\<player>,][\<number>]): number of messages, or text of one of them */
-void fun_mail(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+static void fun_mail(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     /* This function can take one of three formats: 1.  mail(num)  -->
      * returns message <num> for privs. 2.  mail(player)  -->
@@ -4803,7 +4798,7 @@ void fun_mail(char *buff, char **bufc, dbref player, dbref caller __attribute__(
 }
 
 /** @brief mailfrom([\<player>,]\<number>): who sent a message */
-void fun_mailfrom(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
+static void fun_mailfrom(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs, char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     /* This function can take these formats: 1) mailfrom(<num>) 2)
      * mailfrom(<player>,<num>) It returns the dbref of the player the
@@ -5392,10 +5387,10 @@ NAMETAB malias_sw[] = {
     {NULL, 0, 0, 0}};
 
 CMDENT mod_mail_cmdtable[] = {
-    {(char *)"@mail", mail_sw, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_mail}},
-    {(char *)"@malias", malias_sw, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_malias}},
-    {(char *)"-", NULL, CA_NO_GUEST | CA_NO_SLAVE | CF_DARK, 0, CS_ONE_ARG | CS_INTERP | CS_LEADIN, NULL, NULL, NULL, {do_postpend}},
-    {(char *)"~", NULL, CA_NO_GUEST | CA_NO_SLAVE | CF_DARK, 0, CS_ONE_ARG | CS_INTERP | CS_LEADIN, NULL, NULL, NULL, {do_prepend}},
+    {(char *)"@mail", mail_sw, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {.two_args = do_mail}},
+    {(char *)"@malias", malias_sw, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {.two_args = do_malias}},
+    {(char *)"-", NULL, CA_NO_GUEST | CA_NO_SLAVE | CF_DARK, 0, CS_ONE_ARG | CS_INTERP | CS_LEADIN, NULL, NULL, NULL, {.one_arg = do_postpend}},
+    {(char *)"~", NULL, CA_NO_GUEST | CA_NO_SLAVE | CF_DARK, 0, CS_ONE_ARG | CS_INTERP | CS_LEADIN, NULL, NULL, NULL, {.one_arg = do_prepend}},
     {(char *)NULL, NULL, 0, 0, 0, NULL, NULL, NULL, {NULL}}};
 
 /**
@@ -5405,7 +5400,7 @@ CMDENT mod_mail_cmdtable[] = {
  * @param reason Why
  * @param num    Number of connections of the player
  */
-void mod_mail_announce_connect(dbref player, char *reason __attribute__((unused)), int num __attribute__((unused)))
+void mod_mail_announce_connect(dbref player, const char *reason __attribute__((unused)), int num __attribute__((unused)))
 {
     check_mail(player, 0, 0);
 
@@ -5422,7 +5417,7 @@ void mod_mail_announce_connect(dbref player, char *reason __attribute__((unused)
  * @param reason Why
  * @param num    Number of connections of the player
  */
-void mod_mail_announce_disconnect(dbref player, char *reason __attribute__((unused)), int num __attribute__((unused)))
+void mod_mail_announce_disconnect(dbref player, const char *reason __attribute__((unused)), int num __attribute__((unused)))
 {
     do_mail_purge(player);
 }

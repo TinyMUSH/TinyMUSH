@@ -22,7 +22,6 @@
 #include <string.h>
 #include <dlfcn.h>
 
-extern CMDENT *prefix_cmds[256];
 
 /**
  * @brief Give the version, the author and the addresses of the server to a module of the distribution

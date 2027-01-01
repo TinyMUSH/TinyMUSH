@@ -17,19 +17,15 @@
  * See README.md, and docs/Code/MODULES.md for the complete guide.
  */
 
-#include "config.h"
-
-#include "constants.h"
-#include "typedefs.h"
-#include "macros.h"
-#include "externs.h"
-#include "prototypes.h"
+#include "module.h"
 
 #include "skeleton.h"
 
 #include <ctype.h>
 #include <stdarg.h>
 #include <string.h>
+
+MODULE_FUNCTIONS(skeleton);
 
 /* ============================================================================
  * MODULE CONFIGURATION
@@ -101,7 +97,7 @@ CONF mod_skeleton_conftable[] = {
  * parsing style, and the handler function.
  */
 CMDENT mod_skeleton_cmdtable[] = {
-    {(char *)"skeleton", NULL, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {mod_do_skeleton_command}},
+    {(char *)"skeleton", NULL, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_ONE_ARG | CS_INTERP, NULL, NULL, NULL, {.one_arg = mod_do_skeleton_command}},
     {(char *)NULL, NULL, 0, 0, 0, NULL, NULL, NULL, {NULL}}};
 
 

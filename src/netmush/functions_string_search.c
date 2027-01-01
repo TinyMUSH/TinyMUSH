@@ -486,13 +486,16 @@ void fun_ansipos(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		charpos = (charpos < count) ? (int)utf8_offset(sequences.text, charpos) : (int)strlen(sequences.text) + charpos - count;
 	}
 
+	// A negative position is after the end
+	size_t place = (size_t)charpos;
+
 	// Find the ColorSequence that applies at the given character position
 	ColorState color_state = {0};
 
 	for (size_t i = 0; i < sequences.count; i++)
 	{
-		if (charpos >= sequences.data[i].position &&
-			(i + 1 >= sequences.count || charpos < sequences.data[i + 1].position))
+		if (place >= sequences.data[i].position &&
+			(i + 1 >= sequences.count || place < sequences.data[i + 1].position))
 		{
 			color_state = sequences.data[i].color;
 			break;

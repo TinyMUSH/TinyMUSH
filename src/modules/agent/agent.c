@@ -17,13 +17,7 @@
  * attribute AI_MODEL, which everybody can see.
  */
 
-#include "config.h"
-
-#include "constants.h"
-#include "typedefs.h"
-#include "macros.h"
-#include "externs.h"
-#include "prototypes.h"
+#include "module.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -31,6 +25,8 @@
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
+
+MODULE_FUNCTIONS(agent);
 
 #define AGENT_MODEL "AI_MODEL"   /*!< Attribute with the model of the AI, as it told it */
 #define AGENT_SOCKET_END ".sock" /*!< End of the name of the socket */

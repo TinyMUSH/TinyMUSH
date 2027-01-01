@@ -78,7 +78,7 @@ void fun_lock(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
 void fun_elock(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	dbref it = NOTHING, victim = NOTHING, aowner = NOTHING;
-	int aflags = 0, alen = 0;
+	int aflags = 0;
 	char *tbuf = NULL;
 	ATTR *attr = NULL;
 	struct boolexp *bexp = NULL;

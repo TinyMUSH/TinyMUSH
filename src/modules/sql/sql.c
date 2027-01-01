@@ -11,13 +11,7 @@
  *
  */
 
-#include "config.h"
-
-#include "constants.h"
-#include "typedefs.h"
-#include "macros.h"
-#include "externs.h"
-#include "prototypes.h"
+#include "module.h"
 #include "slaves/messages.h"
 
 #include <ctype.h>
@@ -25,6 +19,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+
+MODULE_FUNCTIONS(sql);
 
 #define SQL_MAX_REQUESTS 1000 /*!< Queries of \@sql that can wait */
 #define SQL_MAX_WAIT 5000	  /*!< Largest sql_wait: the game does nothing else meanwhile */
@@ -1104,10 +1100,10 @@ static NAMETAB sql_switches[] = {
 	{NULL, 0, 0, 0}};
 
 static CMDENT mod_sql_cmdtable[] = {
-	{(char *)"@sql", sql_switches, CA_MODULE_OK, 0, CS_ONE_ARG, NULL, NULL, NULL, {do_sql}},
-	{(char *)"@sqlinit", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_sqlconnect}},
-	{(char *)"@sqlconnect", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_sqlconnect}},
-	{(char *)"@sqldisconnect", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {do_sqldisconnect}},
+	{(char *)"@sql", sql_switches, CA_MODULE_OK, 0, CS_ONE_ARG, NULL, NULL, NULL, {.one_arg = do_sql}},
+	{(char *)"@sqlinit", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {.no_args = do_sqlconnect}},
+	{(char *)"@sqlconnect", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {.no_args = do_sqlconnect}},
+	{(char *)"@sqldisconnect", NULL, CA_WIZARD, 0, CS_NO_ARGS, NULL, NULL, NULL, {.no_args = do_sqldisconnect}},
 	{(char *)NULL, NULL, 0, 0, 0, NULL, NULL, NULL, {NULL}}};
 
 static FUN mod_sql_functable[] = {

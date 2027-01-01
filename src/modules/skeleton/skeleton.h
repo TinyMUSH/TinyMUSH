@@ -36,7 +36,6 @@ extern HASHTAB mod_skeleton_data_htab;
  * ============================================================================
  */
 
-extern MODVER mod_skeleton_version;
 
 /* ============================================================================
  * FUNCTION PROTOTYPES
@@ -44,7 +43,6 @@ extern MODVER mod_skeleton_version;
  * Declare all module functions here. Remember to use mod_skeleton_ prefix.
  */
 
-void mod_skeleton_init(void);
 void mod_do_skeleton_command(dbref, dbref, int, char *);
 void mod_do_skeleton_function(char *, char **, dbref, dbref, dbref, char *[], int, char *[], int ncargs);
 

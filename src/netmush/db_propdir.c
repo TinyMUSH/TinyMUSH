@@ -36,12 +36,6 @@
 #include <limits.h>
 
 /**
- * Check routine forward declaration.
- *
- */
-int propdir_ck(int, dbref, dbref, int, char *);
-
-/**
  * @brief Set propdir
  *
  * @param thing DBref of thing

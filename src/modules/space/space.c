@@ -14,13 +14,7 @@
  *
  */
 
-#include "config.h"
-
-#include "constants.h"
-#include "typedefs.h"
-#include "macros.h"
-#include "externs.h"
-#include "prototypes.h"
+#include "module.h"
 
 #include "space.h"
 
@@ -28,6 +22,8 @@
 #include <math.h>
 #include <string.h>
 #include <time.h>
+
+MODULE_FUNCTIONS(space);
 
 MODVER mod_space_version;
 
@@ -2799,7 +2795,7 @@ static NAMETAB space_switches[] = {
     {NULL, 0, 0, 0}};
 
 static CMDENT mod_space_cmdtable[] = {
-    {(char *)"@space", space_switches, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {do_space}},
+    {(char *)"@space", space_switches, CA_NO_SLAVE | CA_NO_GUEST, 0, CS_TWO_ARG | CS_INTERP, NULL, NULL, NULL, {.two_args = do_space}},
     {(char *)NULL, NULL, 0, 0, 0, NULL, NULL, NULL, {NULL}}};
 
 static FUN mod_space_functable[] = {

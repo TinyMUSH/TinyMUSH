@@ -776,7 +776,7 @@ int __xfree(void *ptr)
 		if (!__xmagic_ok(mtrk))
 		{
 			overrun = 1;
-			xlogalloc(LOG_MALLOC, "MEM", "TRACE", "%s[%d]%s:%s Free %ld bytes -- OVERRUN ---", mtrk->file, mtrk->line, mtrk->function, mtrk->var, mtrk->size);
+			xlogalloc(LOG_MALLOC, "MEM", "TRACE", "%s[%d]%s:%s Free %zu bytes -- OVERRUN ---", mtrk->file, mtrk->line, mtrk->function, mtrk->var, mtrk->size);
 		}
 
 		__xuntrack(mtrk);
@@ -1527,15 +1527,15 @@ void list_rawmemory(dbref player)
 
 				if (c_total < 1024)
 				{
-					raw_notify(player, "%-76.76s %6ld %8ld", s1, c_tags, c_total);
+					raw_notify(player, "%-76.76s %6zu %8zu", s1, c_tags, c_total);
 				}
 				else if (c_total < 1048576)
 				{
-					raw_notify(player, "%-76.76s %6ld %7.2fK", s1, c_tags, (float)c_total / 1024.0);
+					raw_notify(player, "%-76.76s %6zu %7.2fK", s1, c_tags, (float)c_total / 1024.0);
 				}
 				else
 				{
-					raw_notify(player, "%-76.76s %6ld %7.2fM", s1, c_tags, (float)c_total / 1048576.0);
+					raw_notify(player, "%-76.76s %6zu %7.2fM", s1, c_tags, (float)c_total / 1048576.0);
 				}
 				free(s1);
 			}
@@ -1548,15 +1548,15 @@ void list_rawmemory(dbref player)
 			s1 = XNASPRINTF("%s:%s", mushstate.raw_allocs->function, mushstate.raw_allocs->var);
 			if (total < 1024)
 			{
-				raw_notify(player, "%-76.76s %6ld %8ld", s1, n_tags, total);
+				raw_notify(player, "%-76.76s %6zu %8zu", s1, n_tags, total);
 			}
 			else if (total < 1048576)
 			{
-				raw_notify(player, "%-76.76s %6ld %7.2fK", s1, n_tags, (float)total / 1024.0);
+				raw_notify(player, "%-76.76s %6zu %7.2fK", s1, n_tags, (float)total / 1024.0);
 			}
 			else
 			{
-				raw_notify(player, "%-76.76s %6ld %7.2fM", s1, n_tags, (float)total / 1048576.0);
+				raw_notify(player, "%-76.76s %6zu %7.2fM", s1, n_tags, (float)total / 1048576.0);
 			}
 			free(s1);
 		}
@@ -1565,15 +1565,15 @@ void list_rawmemory(dbref player)
 	notify(player, "--------------------------------------------------------------------------------------------");
 	if (total < 1024)
 	{
-		raw_notify(player, "Total: %ld raw allocations in %ld unique tags, %ld bytes used.", n_tags, u_tags, total);
+		raw_notify(player, "Total: %zu raw allocations in %zu unique tags, %zu bytes used.", n_tags, u_tags, total);
 	}
 	else if (total < 1048576)
 	{
-		raw_notify(player, "Total: %ld raw allocations in %ld unique tags, %0.2fK bytes used.", n_tags, u_tags, (float)total / 1024.0);
+		raw_notify(player, "Total: %zu raw allocations in %zu unique tags, %0.2fK bytes used.", n_tags, u_tags, (float)total / 1024.0);
 	}
 	else
 	{
-		raw_notify(player, "Total: %ld raw allocations in %ld unique tags, %0.2fM bytes used.", n_tags, u_tags, (float)total / 1048576.0);
+		raw_notify(player, "Total: %zu raw allocations in %zu unique tags, %0.2fM bytes used.", n_tags, u_tags, (float)total / 1048576.0);
 	}
 }
 

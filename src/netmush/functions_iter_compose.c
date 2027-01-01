@@ -22,8 +22,6 @@
 #include <stdbool.h>
 #include <string.h>
 
-/* load_iter_attrib is defined in functions_iter.c */
-extern int load_iter_attrib(dbref player, char *farg, dbref *thing, ATTR **ap, char **atext, dbref *aowner, int *aflags, int *alen);
 
 /**
  * @brief Like map(), but it operates on a string, rather than on a

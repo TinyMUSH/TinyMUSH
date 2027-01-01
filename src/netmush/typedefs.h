@@ -649,6 +649,26 @@ typedef struct addedentry
     struct addedentry *next; /*!< Next one for this command, or NULL */
 } ADDENT;
 
+/**
+ * @brief Function of a command, or what \@addcommand gave to it
+ *
+ * `callseq` of the command says which member is used: the table of a command names the same one, so the compiler checks
+ * the arguments of the function.
+ */
+typedef union cmdfunction
+{
+    void (*any)(void);                                                                       /*!< Any function: to copy it or to compare it, never to call it */
+    void (*no_args)(dbref, dbref, int);                                                      /*!< CS_NO_ARGS */
+    void (*one_arg)(dbref, dbref, int, char *);                                              /*!< CS_ONE_ARG */
+    void (*one_arg_unparse)(dbref, char *);                                                  /*!< CS_ONE_ARG, CS_UNPARSE */
+    void (*one_arg_cmdargs)(dbref, dbref, int, char *, char *[], int);                       /*!< CS_ONE_ARG, CS_CMDARG */
+    void (*two_args)(dbref, dbref, int, char *, char *);                                     /*!< CS_TWO_ARG */
+    void (*two_args_cmdargs)(dbref, dbref, int, char *, char *, char *[], int);              /*!< CS_TWO_ARG, CS_CMDARG */
+    void (*two_args_argv)(dbref, dbref, int, char *, char *[], int);                         /*!< CS_TWO_ARG, CS_ARGV */
+    void (*two_args_argv_cmdargs)(dbref, dbref, int, char *, char *[], int, char *[], int);  /*!< CS_TWO_ARG, CS_ARGV, CS_CMDARG */
+    ADDENT *added;                                                                           /*!< Its attributes, with CS_ADDED */
+} CMDFUNCTION;
+
 /** @brief Command */
 typedef struct cmdentry
 {
@@ -660,11 +680,7 @@ typedef struct cmdentry
     HOOKENT *userperms; /*!< Attribute that says who can use it, or NULL */
     HOOKENT *pre_hook; /*!< What runs before it, or NULL */
     HOOKENT *post_hook; /*!< What runs after it, or NULL */
-    union
-    {
-        void (*handler)(); /*!< Its function */
-        ADDENT *added; /*!< Its attributes, with CS_ADDED */
-    } info; /*!< What it runs */
+    CMDFUNCTION info; /*!< What it runs */
     HOOKENT *override; /*!< $-command to run in place of the command */
     HOOKENT *extend;   /*!< $-command to run when a switch is unknown */
 } CMDENT;
@@ -928,29 +944,56 @@ typedef struct module_version_info
     char *copyright; /*!< Copyright notice */
 } MODVER;
 
+/* Types of the functions that the server calls in a module: module.h declares those of a module with them, and the server calls them with the same ones */
+
+/** @brief Something happens, without more details */
+typedef void MODULE_ACTION(void);
+/** @brief Read or write a file */
+typedef void MODULE_FILE(FILE *f);
+/** @brief An object is created or destroyed by this player */
+typedef void MODULE_OBJECT(dbref player, dbref obj);
+/** @brief A player is created */
+typedef void MODULE_CREATE_PLAYER(dbref creator, dbref player, int isrobot, int isguest);
+/** @brief A player connects or disconnects. `num` is the number of their connections */
+typedef void MODULE_ANNOUNCE(dbref player, const char *reason, int num);
+/** @brief Somebody examines an object */
+typedef void MODULE_EXAMINE(dbref player, dbref cause, dbref thing, int control, int key);
+/** @brief A line, before the commands of the server */
+typedef int MODULE_PROCESS_COMMAND(dbref player, dbref cause, int interactive, char *command, char *args[], int nargs);
+/** @brief A line that nothing understood */
+typedef int MODULE_PROCESS_NO_MATCH(dbref player, dbref cause, int interactive, char *eval_cmd, char *raw_cmd, char *args[], int nargs);
+/** @brief An object is used: see did_it() */
+typedef int MODULE_DID_IT(dbref player, dbref thing, dbref master, int what, const char *def, int owhat, const char *odef, int awhat, int ctrl_flags, char *args[], int nargs, int msg_key);
+/** @brief There are more objects */
+typedef void MODULE_GROW(int newsize, int newtop);
+/** @brief An attribute changes, or is deleted */
+typedef void MODULE_CACHE(UDB_DATA key, unsigned int type);
+/** @brief Add a file to a backup. Returns its name, or NULL */
+typedef char *MODULE_BACKUP(const char *directory, bool *failed);
+
 /** @brief Module that is loaded, and its functions that the server calls. Each can be NULL */
 typedef struct module_linked_list
 {
     char *modname; /*!< Name */
     void *handle; /*!< Library */
     struct module_linked_list *next; /*!< Next module, or NULL */
-    int (*process_command)(dbref, dbref, int, char *, char *[], int); /*!< A line, before the commands of the server. Not 0: the module ran it */
-    int (*process_no_match)(dbref, dbref, int, char *, char *, char *[], int); /*!< A line that nothing understood. Not 0: the module ran it */
-    int (*did_it)(dbref, dbref, dbref, int, const char *, int, const char *, int, int, char *[], int, int); /*!< An object is used: see did_it() */
-    void (*create_obj)(dbref, dbref); /*!< An object is created */
-    void (*destroy_obj)(dbref, dbref); /*!< An object is destroyed */
-    void (*create_player)(dbref, dbref, int, int); /*!< A player is created */
-    void (*destroy_player)(dbref, dbref); /*!< A player is destroyed */
-    void (*announce_connect)(dbref, const char *, int); /*!< A player connects */
-    void (*announce_disconnect)(dbref, const char *, int); /*!< A player disconnects */
-    void (*examine)(dbref, dbref, dbref, int, int); /*!< Somebody examines an object */
-    void (*dump_database)(FILE *); /*!< Write the data of the module to its file */
-    void (*db_write)(void); /*!< The database is written */
-    void (*db_grow)(int, int); /*!< There are more objects */
-    void (*db_write_flatfile)(FILE *); /*!< A flatfile is written */
-    void (*do_second)(void); /*!< Once per second */
-    void (*cache_put_notify)(UDB_DATA, unsigned int); /*!< An attribute changes */
-    void (*cache_del_notify)(UDB_DATA, unsigned int); /*!< An attribute is deleted */
+    MODULE_PROCESS_COMMAND *process_command; /*!< A line, before the commands of the server. Not 0: the module ran it */
+    MODULE_PROCESS_NO_MATCH *process_no_match; /*!< A line that nothing understood. Not 0: the module ran it */
+    MODULE_DID_IT *did_it; /*!< An object is used: see did_it() */
+    MODULE_OBJECT *create_obj; /*!< An object is created */
+    MODULE_OBJECT *destroy_obj; /*!< An object is destroyed */
+    MODULE_CREATE_PLAYER *create_player; /*!< A player is created */
+    MODULE_OBJECT *destroy_player; /*!< A player is destroyed */
+    MODULE_ANNOUNCE *announce_connect; /*!< A player connects */
+    MODULE_ANNOUNCE *announce_disconnect; /*!< A player disconnects */
+    MODULE_EXAMINE *examine; /*!< Somebody examines an object */
+    MODULE_FILE *dump_database; /*!< Write the data of the module to its file */
+    MODULE_ACTION *db_write; /*!< The database is written */
+    MODULE_GROW *db_grow; /*!< There are more objects */
+    MODULE_FILE *db_write_flatfile; /*!< A flatfile is written */
+    MODULE_ACTION *do_second; /*!< Once per second */
+    MODULE_CACHE *cache_put_notify; /*!< An attribute changes */
+    MODULE_CACHE *cache_del_notify; /*!< An attribute is deleted */
     /** What the module says of itself */
     MODVER(*version)
     (dbref, dbref, int);
@@ -1582,22 +1625,6 @@ typedef struct monthdays
     char *month; /*!< Name of the month */
     int day; /*!< How many days */
 } MONTHDAYS;
-
-/**
- * @brief Command handler function pointer types
- *
- * These typedefs define the various function signatures for command handlers
- * used in the command dispatch system. They allow for consistent type-safe
- * handling of commands with different argument structures.
- */
-typedef void (*handler_cs_no_args_t)(dbref, dbref, int);
-typedef void (*handler_cs_one_args_t)(dbref, dbref, int, char *);
-typedef void (*handler_cs_one_args_unparse_t)(dbref, char *);
-typedef void (*handler_cs_one_args_cmdargs_t)(dbref, dbref, int, char *, char *[], int);
-typedef void (*handler_cs_two_args_t)(dbref, dbref, int, char *, char *);
-typedef void (*handler_cs_two_args_cmdargs_t)(dbref, dbref, int, char *, char *, char *[], int);
-typedef void (*handler_cs_two_args_argv_t)(dbref, dbref, int, char *, char *[], int);
-typedef void (*handler_cs_two_args_cmdargs_argv_t)(dbref, dbref, int, char *, char *[], int, char *[], int);
 
 /** Copy of an object in a file: a destroyed object for \@recover, or a \@snapshot */
 typedef struct object_copy
