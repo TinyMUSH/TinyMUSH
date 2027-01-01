@@ -1881,10 +1881,13 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 				break;
 			}
 
-			if (mushconf.lag_check)
+			/* The command can change these settings */
+			const bool lag_check = mushconf.lag_check, lag_check_cpu = mushconf.lag_check_cpu;
+
+			if (lag_check)
 			{
 				gettimeofday(&begin_time, NULL);
-				if (mushconf.lag_check_cpu)
+				if (lag_check_cpu)
 				{
 					getrusage(RUSAGE_SELF, &b_usage);
 				}
@@ -1900,10 +1903,10 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 
 			save_poutbufc = mushstate.poutbufc;
 
-			if (mushconf.lag_check)
+			if (lag_check)
 			{
 				gettimeofday(&end_time, NULL);
-				if (mushconf.lag_check_cpu)
+				if (lag_check_cpu)
 				{
 					getrusage(RUSAGE_SELF, &e_usage);
 				}
@@ -1926,7 +1929,7 @@ void process_cmdline(dbref player, dbref cause, char *cmdline, char *args[], int
 				if (mushconf.lag_check_clk)
 				{
 					obj_time = Time_Used(player);
-					if (mushconf.lag_check_cpu)
+					if (lag_check_cpu)
 					{
 						obj_time.tv_usec += e_usage.ru_utime.tv_usec - b_usage.ru_utime.tv_usec;
 						obj_time.tv_sec += e_usage.ru_utime.tv_sec - b_usage.ru_utime.tv_sec;

@@ -18368,6 +18368,17 @@ def test_command_log(new_server, checks):
                 found = len(re.findall(rf"entered: .*{kind}-{name}-{step}", log))
                 checks.check(f"{title}: {kind} by {name}", found == expected, f"{found} times in the log, expected {expected}")
 
+    # A command that turns on the measurement of the slow commands has no start to compare with
+    for command in ("@admin lag_check=yes", "@force/now me=@admin lag_check=yes", "@trigger me/lag"):
+        wizard.run("&lag me=@admin lag_check=yes")
+        wizard.run("@admin lag_check=no")
+        wizard.run(command)
+        wizard.run("think ready")
+        wizard.run("think ready")
+
+    log = read_file(os.path.join(server.dir, "logs", "netmush.log"))
+    checks.check("lag_check turned on by a command", "command taking" not in log, str(re.findall(r".*command taking.*", log)[:3]))
+
     for client in (wizard, joe, eve, *api.values()):
         client.close()
 
