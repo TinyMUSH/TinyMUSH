@@ -2990,6 +2990,25 @@ def test_spaced_path(new_server, checks):
     server.stop()
 
 
+def test_config_examples(new_server, checks):
+    """The examples in the comments of the configuration file, all together."""
+    server = new_server("configexamples", start=False)
+    example = read_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "configs", "netmush.conf.example.in"))
+    found = re.findall(r"^# ([a-z_]+(?:\t| \t|  ).*)$", example, re.M)
+    # They need another port, a certificate or a program that is not always there
+    lines = [line for line in found if not re.match(r"(ssh|tls|api)_|module\s+sql", line)]
+    write_file(server.config, read_file(server.config) + "\n" + "\n".join(lines) + "\n")
+    server.start()
+    wizard = god(server)
+    checks.check("examples found", len(lines) > 30, repr(found))
+    checks.check("help", "Command: look" in wizard.run("help look"), wizard.run("help look"))
+    log = read_file(os.path.join(server.dir, "output.log"))
+    bad = [line for line in log.splitlines() if re.search(r"CNF/(NFND|SYNTX)|not found", line)]
+    checks.check("all accepted", not bad, "\n".join(bad))
+    wizard.close()
+    server.stop()
+
+
 def test_config_comments(new_server, checks):
     """A '#' inside a word belongs to the value, and a comment can follow the number of an object."""
     server = new_server("configcomments", start=False)
@@ -21049,6 +21068,7 @@ TESTS = {
     "slowregexps": test_slow_regexps,
     "spacedpath": test_spaced_path,
     "configcomments": test_config_comments,
+    "configexamples": test_config_examples,
     "extremesettings": test_extreme_settings,
     "fardates": test_far_dates,
     "nestedspeed": test_nested_speed,
