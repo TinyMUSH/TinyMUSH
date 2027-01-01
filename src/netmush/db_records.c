@@ -85,24 +85,25 @@ int db_read(void)
 
 			while ((s - (char *)data.dptr) < data.dsize)
 			{
-				XMEMCPY((void *)&j, (void *)s, sizeof(int));
-				s += sizeof(int);
-				XMEMCPY((void *)&vattr_flags, (void *)s, sizeof(int));
-				s += sizeof(int);
-				vattr_define(s, j, vattr_flags);
-				s = strchr(s, '\0');
+				const int left = data.dsize - (int)(s - (char *)data.dptr), header = 2 * sizeof(int);
+				const char *end = (left > header) ? memchr(s + header, '\0', left - header) : NULL;
 
-				if (!s)
+				if (end)
 				{
-
-					/**
-					 * Houston, we have a problem
-					 *
-					 */
-					log_write(LOG_ALWAYS, "DBR", "LOAD", "Error reading attribute number %d", j + ENTRY_BLOCK_STARTS(i, blksize));
+					XMEMCPY((void *)&j, (void *)s, sizeof(int));
 				}
 
-				s++;
+				/* With a wrong name or number, the next dump would damage the good ones */
+				if (!end || j < A_USER_START || j >= mushstate.attr_next)
+				{
+					log_write(LOG_ALWAYS, "DBR", "LOAD", "The names of the attributes are damaged in the database: restore the last backup.");
+					XFREE(data.dptr);
+					return -1;
+				}
+
+				XMEMCPY((void *)&vattr_flags, (void *)(s + sizeof(int)), sizeof(int));
+				vattr_define(s + header, j, vattr_flags);
+				s += end + 1 - s;
 			}
 
 			XFREE(data.dptr);
@@ -137,7 +138,20 @@ int db_read(void)
 
 			while ((s - (char *)data.dptr) < data.dsize)
 			{
-				XMEMCPY((void *)&num, (void *)s, sizeof(int));
+				num = -1;
+
+				if (data.dsize - (s - (char *)data.dptr) >= (long)(sizeof(int) + sizeof(DUMPOBJ)))
+				{
+					XMEMCPY((void *)&num, (void *)s, sizeof(int));
+				}
+
+				if (num < 0)
+				{
+					log_write(LOG_ALWAYS, "DBR", "LOAD", "The objects are damaged in the database: restore the last backup.");
+					XFREE(data.dptr);
+					return -1;
+				}
+
 				s += sizeof(int);
 				db_grow(num + 1);
 

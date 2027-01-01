@@ -20871,7 +20871,7 @@ def test_zone_loops(new_server, checks):
 
 
 def test_damaged_record(new_server, checks):
-    """The record of an object whose sizes are wrong is ignored: the server does not read outside of it."""
+    """The record of an object whose sizes are wrong is ignored: the server does not read outside of it. With wrong names of attributes, it does not start."""
     server = new_server("damagedrecord")
     client = god(server)
     client.run("@create Box")
@@ -20906,6 +20906,33 @@ def test_damaged_record(new_server, checks):
     checks.check("only this object is lost", "<|kept>" in found, found)
     log = read_file(os.path.join(server.dir, "logs", "netmush.log"))
     checks.check("in the log", "The attributes of object #2 are damaged" in log, log[-500:])
+
+    # The names of the attributes: without the end of the last one, the server cannot know which attribute is which
+    client.run("&lastname me=x")
+    client.close()
+    server.stop()
+
+    with open(path, "rb") as f:
+        good = f.read()
+
+    checks.check("name in the database", b"LASTNAME\0" in good)
+
+    for what, damaged in (("end of a name", good.replace(b"LASTNAME\0", b"LASTNAMEX")),
+                          ("number of a name", re.sub(rb"....(?=....LASTNAME\0)", b"\xff" * 4, good, flags=re.S))):
+        with open(path, "wb") as f:
+            f.write(damaged)
+
+        write_file(os.path.join(server.dir, "output.log"), "")
+        checks.check(f"{what}: refused", server.refuses_to_start([]))
+        text = read_file(os.path.join(server.dir, "output.log"))
+        checks.check(f"{what}: in the log", "The names of the attributes are damaged" in text, text[-500:])
+
+    with open(path, "wb") as f:
+        f.write(good)
+
+    server.start()
+    client = god(server)
+    checks.check("the good file works", "<x>" in client.run("think <[get(me/lastname)]>"))
     client.close()
 
 
