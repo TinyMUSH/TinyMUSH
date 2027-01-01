@@ -585,13 +585,20 @@ static void send_through_exit(const NOTICE *notice, dbref exit, const char *msg)
  */
 static void send_to_exits(const NOTICE *notice)
 {
-	for (dbref exit = Exits(notice->target); (exit != NOTHING) && (Next(exit) != exit); exit = Next(exit))
+	int count;
+	dbref *all = copy_list(Exits(notice->target), &count);
+
+	for (int i = 0; i < count; i++)
 	{
-		if (Audible(exit) && (Location(exit) != notice->target) && check_filter(exit, notice->sender, A_FILTER, notice->msg))
+		const dbref exit = all[i];
+
+		if (Exits(exit) == notice->target && Audible(exit) && (Location(exit) != notice->target) && check_filter(exit, notice->sender, A_FILTER, notice->msg))
 		{
 			send_through_exit(notice, exit, notice->msg);
 		}
 	}
+
+	XFREE(all);
 }
 
 /**
@@ -606,37 +613,47 @@ static void send_to_neighbor_exits(const NOTICE *notice)
 	/* From inside, we have to add the prefix string of the container */
 	char *prefixed = (notice->key & MSG_S_INSIDE) ? add_exit_prefix(notice, true) : NULL;
 
-	for (dbref exit = Exits(Location(notice->target)); (exit != NOTHING) && (Next(exit) != exit); exit = Next(exit))
-	{
-		dbref recip = Location(exit);
+	const dbref place = Location(notice->target);
+	int count;
+	dbref *all = copy_list(Exits(place), &count);
 
-		if (Good_obj(recip) && Audible(exit) && (recip != notice->targetloc) && (recip != notice->target) && check_filter(exit, notice->sender, A_FILTER, notice->msg))
+	for (int i = 0; i < count; i++)
+	{
+		const dbref exit = all[i], recip = Location(exit);
+
+		if (Exits(exit) == place && Good_obj(recip) && Audible(exit) && (recip != notice->targetloc) && (recip != notice->target) && check_filter(exit, notice->sender, A_FILTER, notice->msg))
 		{
 			send_through_exit(notice, exit, prefixed ? prefixed : notice->msg);
 		}
 	}
 
+	XFREE(all);
 	XFREE(prefixed);
 }
 
 /**
- * @brief Deliver a message to the objects of a list, except the target
+ * @brief Deliver a message to the contents of a place, except the target
  *
  * @param notice	Message
- * @param first		First object of the list
+ * @param place		Place
  * @param except	Another object that does not receive it, or NOTHING
  * @param flags		Flags to add
  * @param msg		Message, with its prefix
  */
-static void send_to_list(const NOTICE *notice, dbref first, dbref except, int flags, const char *msg)
+static void send_to_list(const NOTICE *notice, dbref place, dbref except, int flags, const char *msg)
 {
-	for (dbref obj = first; (obj != NOTHING) && (Next(obj) != obj); obj = Next(obj))
+	int count;
+	dbref *all = copy_list(Contents(place), &count);
+
+	for (int i = 0; i < count; i++)
 	{
-		if ((obj != notice->target) && (obj != except))
+		if (Location(all[i]) == place && (all[i] != notice->target) && (all[i] != except))
 		{
-			notify_check(obj, notice->sender, MSG_ME | MSG_F_DOWN | MSG_S_OUTSIDE | flags | notice->herekey, NULL, msg);
+			notify_check(all[i], notice->sender, MSG_ME | MSG_F_DOWN | MSG_S_OUTSIDE | flags | notice->herekey, NULL, msg);
 		}
 	}
+
+	XFREE(all);
 }
 
 /**
@@ -649,7 +666,7 @@ static void send_to_contents(const NOTICE *notice)
 	/* No prefix if the message doesn't come from outside */
 	char *prefixed = (notice->key & MSG_S_OUTSIDE) ? add_prefix(notice->target, notice->sender, A_INPREFIX, notice->msg, "") : NULL;
 
-	send_to_list(notice, Contents(notice->target), NOTHING, mushconf.have_pueblo ? (notice->key & MSG_HTML) : 0, prefixed ? prefixed : notice->msg);
+	send_to_list(notice, notice->target, NOTHING, mushconf.have_pueblo ? (notice->key & MSG_HTML) : 0, prefixed ? prefixed : notice->msg);
 	XFREE(prefixed);
 }
 
@@ -662,7 +679,7 @@ static void send_to_neighbors(const NOTICE *notice)
 {
 	char *prefixed = (notice->key & MSG_S_INSIDE) ? add_exit_prefix(notice, false) : NULL;
 
-	send_to_list(notice, Contents(notice->targetloc), notice->targetloc, 0, prefixed ? prefixed : notice->msg);
+	send_to_list(notice, notice->targetloc, notice->targetloc, 0, prefixed ? prefixed : notice->msg);
 	XFREE(prefixed);
 }
 
@@ -825,6 +842,47 @@ void notify_check(dbref target, dbref sender, int key, const char *format, ...)
 	va_end(ap);
 }
 
+/** @brief Is an object one of these? */
+static bool is_in_list(dbref thing, const dbref *list, int count)
+{
+	for (int i = 0; i < count; i++)
+	{
+		if (list[i] == thing)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * @brief Send a message to the contents of a place
+ *
+ * @param loc    Place
+ * @param player Who sends it
+ * @param except Those who do not get it
+ * @param count  How many
+ * @param flags  MSG_* to add
+ * @param msg    Text
+ */
+static void send_to_contents_except(dbref loc, dbref player, const dbref *except, int count, int flags, const char *msg)
+{
+	int total;
+	dbref *all = copy_list(Contents(loc), &total);
+
+	for (int i = 0; i < total; i++)
+	{
+		/* A message can move the next ones */
+		if (Location(all[i]) == loc && !is_in_list(all[i], except, count))
+		{
+			notify_check(all[i], player, MSG_ME | MSG_F_DOWN | MSG_S_OUTSIDE | flags, NULL, msg);
+		}
+	}
+
+	XFREE(all);
+}
+
 /**
  * @brief Send a message to a place and its contents, except to one object
  *
@@ -836,8 +894,6 @@ void notify_check(dbref target, dbref sender, int key, const char *format, ...)
  */
 void notify_except(dbref loc, dbref player, dbref exception, int flags, const char *format, ...)
 {
-	dbref first;
-
 	/* The destination of an exit may be HOME, or a variable */
 	if (!Good_obj(loc))
 	{
@@ -874,13 +930,7 @@ void notify_except(dbref loc, dbref player, dbref exception, int flags, const ch
 		notify_check(loc, player, (MSG_ME_ALL | MSG_F_UP | MSG_S_INSIDE | MSG_NBR_EXITS_A | flags), NULL, msg);
 	}
 
-	for (first = Contents(loc); (first != NOTHING) && (Next(first) != first); first = Next(first))
-	{
-		if (first != exception)
-		{
-			notify_check(first, player, (MSG_ME | MSG_F_DOWN | MSG_S_OUTSIDE | flags), NULL, msg);
-		}
-	}
+	send_to_contents_except(loc, player, (const dbref[]){exception}, 1, flags, msg);
 	XFREE(msg);
 }
 
@@ -896,8 +946,6 @@ void notify_except(dbref loc, dbref player, dbref exception, int flags, const ch
  */
 void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, const char *format, ...)
 {
-	dbref first;
-
 	/* The destination of an exit may be HOME, or a variable */
 	if (!Good_obj(loc))
 	{
@@ -934,13 +982,7 @@ void notify_except2(dbref loc, dbref player, dbref exc1, dbref exc2, int flags, 
 		notify_check(loc, player, (MSG_ME_ALL | MSG_F_UP | MSG_S_INSIDE | MSG_NBR_EXITS_A | flags), NULL, msg);
 	}
 
-	for (first = Contents(loc); (first != NOTHING) && (Next(first) != first); first = Next(first))
-	{
-		if (first != exc1 && first != exc2)
-		{
-			notify_check(first, player, (MSG_ME | MSG_F_DOWN | MSG_S_OUTSIDE | flags), NULL, msg);
-		}
-	}
+	send_to_contents_except(loc, player, (const dbref[]){exc1, exc2}, 2, flags, msg);
 	XFREE(msg);
 }
 
@@ -962,24 +1004,12 @@ void notify_except_list(dbref loc, dbref player, const dbref *except, int count,
 		return;
 	}
 
-	bool place = true;
-
-	for (dbref thing = loc, next = NOTHING; thing != NOTHING; thing = next, place = false)
+	if (!is_in_list(loc, except, count))
 	{
-		bool found = false;
-
-		next = place ? Contents(loc) : (Next(thing) != thing) ? Next(thing) : NOTHING;
-
-		for (int i = 0; i < count && !found; i++)
-		{
-			found = except[i] == thing;
-		}
-
-		if (!found)
-		{
-			notify_check(thing, player, (place ? MSG_ME_ALL | MSG_F_UP | MSG_S_INSIDE | MSG_NBR_EXITS_A : MSG_ME | MSG_F_DOWN | MSG_S_OUTSIDE) | flags, "%s", message);
-		}
+		notify_check(loc, player, MSG_ME_ALL | MSG_F_UP | MSG_S_INSIDE | MSG_NBR_EXITS_A | flags, "%s", message);
 	}
+
+	send_to_contents_except(loc, player, except, count, flags, message);
 }
 
 /**

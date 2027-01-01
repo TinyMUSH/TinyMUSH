@@ -708,22 +708,18 @@ void make_freelist(void)
 /** @brief Get rid of KEY contents of object */
 void divest_object(dbref thing)
 {
-	dbref curr, temp;
+	int count;
+	dbref *all = copy_list(Contents(thing), &count);
 
-	for (curr = Contents(thing); curr != NOTHING; curr = temp)
+	for (int i = 0; i < count; i++)
 	{
-		temp = Next(curr);
-
-		if (temp == curr)
+		if (Location(all[i]) == thing && Has_location(all[i]) && Key(all[i]) && !Controls(thing, all[i]))
 		{
-			break;
-		}
-
-		if (!Controls(thing, curr) && Has_location(curr) && Key(curr))
-		{
-			move_via_generic(curr, HOME, NOTHING, 0);
+			move_via_generic(all[i], HOME, NOTHING, 0);
 		}
 	}
+
+	XFREE(all);
 }
 
 /** @brief Send home what an object contains, and destroy its exits, before it is destroyed */

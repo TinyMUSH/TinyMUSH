@@ -173,6 +173,7 @@ extern int cf_power_access(int *vp, char *str, long extra, dbref player, char *c
 /* object_utils.c */
 extern bool can_set_home(dbref player, dbref thing, dbref home);
 extern bool is_within(dbref place, dbref thing);
+extern dbref *copy_list(dbref first, int *count);
 extern dbref way_home(dbref thing);
 extern dbref new_home(dbref player);
 extern dbref clone_home(dbref player, dbref thing);

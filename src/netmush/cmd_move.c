@@ -265,7 +265,7 @@ static void send_dropto(dbref thing, dbref player)
 /** @brief Call when an object leaves the room to see if we should empty the room */
 static void process_sticky_dropto(dbref loc, dbref player)
 {
-    dbref dropto, thing, next;
+    dbref dropto, thing;
 
     /*
      * Do nothing if checking anything but a sticky room
@@ -311,18 +311,19 @@ static void process_sticky_dropto(dbref loc, dbref player)
      */
     s_Contents(loc, reverse_list(Contents(loc)));
 
-    for (thing = Contents(loc), next = (thing == NOTHING ? NOTHING : Next(thing)); (thing != NOTHING) && (Next(thing) != thing); thing = next, next = Next(next))
+    int count;
+    dbref *all = copy_list(Contents(loc), &count);
+
+    for (int i = 0; i < count; i++)
     {
-        send_dropto(thing, player);
+        /* The messages can move the next ones */
+        if (Location(all[i]) == loc)
+        {
+            send_dropto(all[i], player);
+        }
     }
 
-    /*
-     * Check for corrupted object chain in final loop
-     */
-    if ((thing != NOTHING) && (Next(thing) == thing))
-    {
-        log_write(LOG_PROBLEMS, "BUG", "MOVE", "Corrupted object chain detected in process_sticky_dropto final loop: object #%d has Next(thing)==thing", thing);
-    }
+    XFREE(all);
 }
 
 /** @brief Check what to do when someone drops an object */

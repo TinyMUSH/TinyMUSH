@@ -87,6 +87,41 @@ bool is_within(dbref place, dbref thing)
 }
 
 /**
+ * @brief Copy a list of objects, such as the contents of a place
+ *
+ * What is done with an object of the list can move it, or another one: the list
+ * itself would then go on in another place. Check that each object is still there.
+ *
+ * @param first First object, or NOTHING
+ * @param count Gets how many
+ * @return The objects, to free with XFREE(), or NULL if there is none
+ */
+dbref *copy_list(dbref first, int *count)
+{
+	dbref *all = NULL;
+	int total = 0;
+
+	for (dbref thing = first; Good_obj(thing) && Next(thing) != thing && total < mushstate.db_top; thing = Next(thing))
+	{
+		total++;
+	}
+
+	*count = total;
+
+	if (total)
+	{
+		all = XCALLOC(total, sizeof(dbref), "all");
+
+		for (int i = 0; i < total; i++, first = Next(first))
+		{
+			all[i] = first;
+		}
+	}
+
+	return all;
+}
+
+/**
  * @brief Where an object goes when it goes home
  *
  * It can carry its home: it then goes to the home of its owner, or to the default one.

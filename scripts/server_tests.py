@@ -2690,6 +2690,39 @@ def test_place_loops(new_server, checks):
     server.stop()
 
 
+def test_moving_lists(new_server, checks):
+    """An object that moves as soon as it hears something does not take the message to the place where it goes."""
+    server = new_server("movinglists")
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Same12-pass")
+    joe = Client(server, ("Joe", "Same12-pass"))
+    number = lambda command: "#" + re.search(r"(?:number |object #)(\d+)", wizard.run(command))[1]
+    near, far = number("@dig Near"), number("@dig Far")
+    wizard.run(f"@tel *Joe={far}")
+    wizard.run(f"@tel me={near}")
+    last, mover = number("@create Last"), number("@create Mover")
+
+    for command in (f"&GOAWAY {mover}=^*:@tel me={far}", f"@set {mover}/GOAWAY=now", f"@listen {last}=*", f"@ahear {last}=&HEARD me=[add(v(heard),1)]",
+                    f"@tel/quiet {last}={near}", f"@tel/quiet {mover}={near}", f"@set {mover}=monitor"):
+        wizard.run(command)
+
+    wizard.run("think ready")
+    before = wizard.run(f"think <[first(lcon(here))] [loc({mover})]>")
+    checks.check("the object that moves is the first one", f"<{mover} {near}>" in before, before)
+    joe.run("think ready")
+    wizard.run(f"@wipe {last}/HEARD")
+    wizard.run("say a secret of Near")
+    wizard.run("think ready")
+    checks.check("it moved", f"<{far}>" in wizard.run(f"think <[loc({mover})]>"))
+    seen = joe.run("think ready")
+    checks.check("nobody hears it in the other place", "secret" not in seen, seen)
+    answer = wizard.run(f"think <[get({last}/HEARD)]>")
+    checks.check("the others hear it", "<1>" in answer, answer)
+    joe.close()
+    wizard.close()
+    server.stop()
+
+
 def test_slow_regexps(new_server, checks):
     """A regular expression that tries too many ways to fit a text does not hold the game."""
     client = god(new_server("slowregexps"))
@@ -20618,6 +20651,7 @@ TESTS = {
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
     "slowregexps": test_slow_regexps,
+    "movinglists": test_moving_lists,
     "placeloops": test_place_loops,
     "nestedlists": test_nested_lists,
     "signalinlog": test_signal_in_log,
