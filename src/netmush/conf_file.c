@@ -53,7 +53,8 @@ CF_Result cf_add_helpfile(dbref player, char *confcmd, char *str, bool is_raw)
 	newstr = XMALLOC(MBUF_SIZE, "newstr");
 	XSTRCPY(newstr, str);
 	fcmd = strtok_r(newstr, " \t=,", &tokst);
-	fpath = strtok_r(NULL, " \t=,", &tokst);
+	/* The path goes on to the end of the line: it can have spaces */
+	fpath = tokst ? tokst + strspn(tokst, " \t=,") : NULL;
 
 	if ((fcmd == NULL) || (*fcmd == '\0') || (fpath == NULL) || (*fpath == '\0'))
 	{

@@ -665,6 +665,36 @@ int backup_run(const char *command)
 }
 
 /**
+ * @brief Write a text as one word for the shell
+ *
+ * @param text Text
+ * @return The same text between quotes, to free with XFREE()
+ */
+static char *shell_word(const char *text)
+{
+	char *word = XMALLOC(strlen(text) * 4 + 3, "word");
+	char *end = word;
+
+	*end++ = '\'';
+
+	for (; *text; text++)
+	{
+		if (*text == '\'')
+		{
+			*end++ = '\'';
+			*end++ = '\\';
+			*end++ = '\'';
+		}
+
+		*end++ = *text;
+	}
+
+	*end++ = '\'';
+	*end = '\0';
+	return word;
+}
+
+/**
  * @brief Run the external command that packs the current directory
  *
  * @param backup Backup
@@ -674,7 +704,8 @@ static bool pack_files(const BACKUP *backup)
 {
 	char *ts = mktimestamp();
 	char *archive = XASPRINTF("archive", "%s/%s_%s.%s", mushconf.bakhome, mushconf.mush_shortname, ts, mushconf.backup_ext);
-	char *command = XASPRINTF("command", "%s %s %s * 2>&1", mushconf.backup_exec, mushconf.backup_compress, archive);
+	char *word = shell_word(archive);
+	char *command = XASPRINTF("command", "%s %s %s * 2>&1", mushconf.backup_exec, mushconf.backup_compress, word);
 	int status = 0;
 
 	backup_tell(backup, "RUN", "Executing external command %s", command);
@@ -699,6 +730,7 @@ static bool pack_files(const BACKUP *backup)
 
 	XFREE(ts);
 	XFREE(archive);
+	XFREE(word);
 	XFREE(command);
 	return status == 0;
 }

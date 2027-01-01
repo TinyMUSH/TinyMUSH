@@ -255,7 +255,7 @@ class Server:
     def launch(self, args=()):
         """Run the server in the foreground, without waiting for it."""
         env = dict(os.environ)
-        env["ASAN_OPTIONS"] = f"detect_leaks=0:log_path={self.dir}/asan"
+        env["ASAN_OPTIONS"] = f"detect_leaks=0:log_path=\"{self.dir}/asan\""
         env.update(self.env)
 
         with open(os.path.join(self.dir, "output.log"), "ab") as out:
@@ -2958,6 +2958,28 @@ def test_extreme_settings(new_server, checks):
 
     seen = wizard.run(f"think <[words({'(' * 100}a{')' * 100})]>")
     checks.check("a hundred parentheses", re.search(r"<\d+>", seen), seen)
+    wizard.close()
+    server.stop()
+
+
+def test_spaced_path(new_server, checks):
+    """A game in a directory whose name has spaces and a quote: its help, its logs and its backups."""
+    server = new_server("Bob's own game", start=False)
+    logs, backups = os.path.join(server.dir, "logs"), os.path.join(server.dir, "backups")
+    write_file(os.path.join(server.dir, "docs", "my help.txt"), "& help\nMine.\n& topic\nAbout my game.\n")
+    write_file(server.config, f"{read_file(server.config)}\ndivert_log create {logs}/new objects.log\nhelpfile ours {server.dir}/docs/my help\n")
+    server.start()
+    wizard = god(server)
+    checks.check("help", "Command: look" in wizard.run("help look"), wizard.run("help look"))
+    checks.check("help file", "About my game." in wizard.run("ours topic"), wizard.run("ours topic"))
+    wizard.run("@pcreate Ann=Same12-pass")
+    checks.check("log", "Ann(#" in read_file(os.path.join(logs, "new objects.log")), repr(os.listdir(logs)))
+    seen = wizard.run("@backup")
+    # The new database had its own backup when the server started
+    archives = sorted(name for name in os.listdir(backups) if re.fullmatch(r"netmush_\d+-\d+\.\w+", name))
+    checks.check("backup", "External command done" in seen and len(archives) == 2, seen + repr(archives))
+    packed = subprocess.run(["tar", "tf", os.path.join(backups, archives[-1])], capture_output=True, text=True).stdout if archives else ""
+    checks.check("archive", "netmush.db.FLAT" in packed and "netmush.conf" in packed, packed)
     wizard.close()
     server.stop()
 
@@ -15442,7 +15464,7 @@ def test_module_flatfiles(new_server, checks):
     other = new_server("unloaded", start=False)
     write_file(other.config, re.sub(r"(?m)^module\s+mail$", "", read_file(other.config)))
     other.start(["--load-flatfile", os.path.join(source.dir, "good", names[0])])
-    checks.check("module that is not loaded: named in the log", re.search(r"Not loaded: \S+netmush_mod_mail\.FLAT", read_file(os.path.join(other.dir, "logs", "netmush.log"))))
+    checks.check("module that is not loaded: named in the log", re.search(r"Not loaded: .+netmush_mod_mail\.FLAT", read_file(os.path.join(other.dir, "logs", "netmush.log"))))
     other.stop()
     path = put("pipe", {names[1]: None})
     os.mkfifo(os.path.join(source.dir, "pipe", names[1]))
@@ -21016,6 +21038,7 @@ TESTS = {
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
     "slowregexps": test_slow_regexps,
+    "spacedpath": test_spaced_path,
     "configcomments": test_config_comments,
     "extremesettings": test_extreme_settings,
     "fardates": test_far_dates,

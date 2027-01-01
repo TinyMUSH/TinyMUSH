@@ -340,9 +340,10 @@ CF_Result cf_divert_log(int *vp, char *str, long extra, dbref player, char *cmd)
 	(void)player;
 
 	type_str = strtok_r(str, " \t", &tokst);
-	file_str = strtok_r(NULL, " \t", &tokst);
+	/* The path goes on to the end of the line: it can have spaces */
+	file_str = tokst ? tokst + strspn(tokst, " \t") : NULL;
 
-	if (!type_str || !file_str)
+	if (!type_str || !file_str || !*file_str)
 	{
 		cf_log(player, "CNF", "SYNTX", cmd, "Missing pathname to log to.");
 		return CF_Failure;
