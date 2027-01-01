@@ -845,7 +845,7 @@ void perform_grep(char *buff, char **bufc, dbref player, dbref caller, dbref cau
     pcre2_match_data *match_data = NULL;
     int errorcode;
     PCRE2_SIZE erroroffset;
-    char *patbuf, *patc, *attrib, *p, *bb_p, *folded = NULL, *folded_pattern = NULL;
+    char *patbuf, *patc, *attrib, *bb_p, *folded = NULL, *folded_pattern = NULL;
     int ca, aflags, alen;
     dbref thing, aowner, it;
     Delim osep;

@@ -21,7 +21,6 @@
 
 #include <ctype.h>
 #include <string.h>
-#include <pcre2.h>
 
 /**
  * @brief Write the names that an object has in a table shared by all: its variables, structures

@@ -21,7 +21,6 @@
 
 #include <ctype.h>
 #include <string.h>
-#include <pcre2.h>
 
 /** @brief structure(\<name>,\<components>,\<types>,\<defaults>[,\<separators>]): define a structure */
 void fun_structure(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)

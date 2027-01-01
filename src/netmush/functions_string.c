@@ -24,8 +24,6 @@
 #include <ctype.h>
 #include <string.h>
 
-static const ColorState color_none = {0};
-
 /**
  * @brief Just eat the contents of the string. Handy for those times when
  *        you've output a bunch of junk in a function call and just want to

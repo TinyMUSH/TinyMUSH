@@ -20,8 +20,8 @@
 #include "prototypes.h"
 
 #include <ctype.h>
+#include <limits.h>
 #include <string.h>
-#include <pcre2.h>
 
 /**
  * @brief Read the number of a row or of a column

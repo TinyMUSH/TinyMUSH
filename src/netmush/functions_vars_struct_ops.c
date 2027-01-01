@@ -21,7 +21,6 @@
 
 #include <ctype.h>
 #include <string.h>
-#include <pcre2.h>
 
 /** @brief modify(\<instance>,\<components>,\<values>[,\<separator>]): change some values of an instance */
 void fun_modify(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)

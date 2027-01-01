@@ -191,7 +191,7 @@ void eval_expression_string(char *buff, char **bufc, dbref player, dbref caller,
 char *real_fargs[MAX_NFARGS + 1];
 char **fargs = real_fargs + 1;
 char *tstr = NULL, *tbuf = NULL, *start = NULL, *oldp = NULL;
-char *savestr = NULL, *str = NULL, *mundane = NULL, *p = NULL, *xtp = NULL;
+char *savestr = NULL, *str = NULL, *mundane = NULL, *xtp = NULL;
 char *realbuff = NULL, *realbp = NULL;
 char *xtbuf = XTEXT(SBUF_SIZE, "xtbuf");
 dbref aowner = NOTHING;

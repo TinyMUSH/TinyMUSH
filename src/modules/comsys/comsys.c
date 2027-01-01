@@ -2377,12 +2377,6 @@ void do_comtitle(dbref player, dbref cause __attribute__((unused)), int key __at
         return;
     }
 
-    if (!cap->title)
-    {
-        notify(player, "Out of memory.");
-        return;
-    }
-
     notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Title set to '%s' on channel %s.", cap->title, cap->channel->name);
 }
 
