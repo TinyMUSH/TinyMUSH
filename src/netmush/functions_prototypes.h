@@ -58,6 +58,8 @@ extern dbref match_thing(dbref player, char *name);
 extern bool check_command(dbref player, char *name, char *buff, char **bufc, char *cargs[], int ncargs);
 extern bool fn_range_check(const char *fname, int nfargs, int minargs, int maxargs, char *result, char **bufc);
 extern int delim_check(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs, int sep_arg, Delim *sep, int dflags);
+extern void copy_delim(Delim *dest, const Delim *src);
+extern bool output_delim(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs, int sep_arg, const Delim *isep, Delim *osep);
 extern bool xlate(char *arg);
 
 /* functions_json.c */

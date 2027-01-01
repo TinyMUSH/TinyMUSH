@@ -186,16 +186,9 @@ void handle_filter(char *buff, char **bufc, dbref player, dbref caller, dbref ca
         return;
     }
 
-    if (nfargs < 4)
+    if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &isep, &osep))
     {
-        XMEMCPY((&osep), (&isep), sizeof(Delim) - MAX_DELIM_LEN + 1 + (&isep)->len);
-    }
-    else
-    {
-        if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
-        {
-            return;
-        };
+        return;
     }
 
     /**
@@ -294,16 +287,9 @@ void fun_map(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
         return;
     }
 
-    if (nfargs < 4)
+    if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &isep, &osep))
     {
-        XMEMCPY((&osep), (&isep), sizeof(Delim) - MAX_DELIM_LEN + 1 + (&isep)->len);
-    }
-    else
-    {
-        if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
-        {
-            return;
-        };
+        return;
     }
 
     /**
@@ -503,16 +489,9 @@ void fun_step(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
         return;
     }
 
-    if (nfargs < 5)
+    if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 5, &isep, &osep))
     {
-        XMEMCPY((&osep), (&isep), sizeof(Delim) - MAX_DELIM_LEN + 1 + (&isep)->len);
-    }
-    else
-    {
-        if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 5, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
-        {
-            return;
-        }
+        return;
     }
 
     step_size = (int)strtol(fargs[2], (char **)NULL, 10);

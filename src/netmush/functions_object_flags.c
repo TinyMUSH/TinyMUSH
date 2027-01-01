@@ -253,11 +253,7 @@ void handle_filter_flags(char *buff, char **bufc, dbref player, dbref caller, db
 		return;
 	}
 
-	if (nfargs < 4)
-	{
-		osep = isep;
-	}
-	else if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &isep, &osep))
 	{
 		return;
 	}

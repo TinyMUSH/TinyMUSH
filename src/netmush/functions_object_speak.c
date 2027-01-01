@@ -256,16 +256,9 @@ void fun_speak(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 		}
 	}
 
-	if (nfargs < 7)
+	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 7, &isep, &osep))
 	{
-		XMEMCPY((&osep), (&isep), sizeof(Delim) - MAX_DELIM_LEN + 1 + (&isep)->len);
-	}
-	else
-	{
-		if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 7, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
-		{
-			return;
-		}
+		return;
 	}
 
 	/**

@@ -47,16 +47,9 @@ void fun_structure(char *buff, char **bufc, dbref player, dbref caller, dbref ca
         return;
     }
 
-    if (nfargs < 6)
+    if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 6, &isep, &osep))
     {
-        XMEMCPY((&osep), (&isep), sizeof(Delim) - MAX_DELIM_LEN + 1 + (&isep)->len);
-    }
-    else
-    {
-        if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 6, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
-        {
-            return;
-        }
+        return;
     }
 
     tbuf = XMALLOC(SBUF_SIZE, "tbuf");

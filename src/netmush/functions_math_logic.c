@@ -232,16 +232,9 @@ void handle_listbool(char *buff, char **bufc, dbref player, dbref caller, dbref 
     {
         return;
     }
-    if (nfargs < 3)
+    if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 3, &isep, &osep))
     {
-        XMEMCPY(&osep, &isep, sizeof(Delim) - MAX_DELIM_LEN + 1 + (&isep)->len);
-    }
-    else
-    {
-        if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 3, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
-        {
-            return;
-        }
+        return;
     }
 
     if (!fargs[0] || !*fargs[0])

@@ -23,26 +23,6 @@
 #include <string.h>
 #include <stdlib.h>
 
-/**
- * @brief Copy delimiter structure (osep = isep)
- *
- * @param dest Destination Delim structure
- * @param src Source Delim structure
- *
- * @details Safely copies the delimiter information from src to dest,
- * handling the variable-length string field.
- */
-static inline void copy_delim(Delim *dest, const Delim *src)
-{
-	if (!dest || !src)
-	{
-		return;
-	}
-
-	size_t copy_len = sizeof(Delim) - MAX_DELIM_LEN + 1 + src->len;
-	XMEMCPY(dest, src, copy_len);
-}
-
 
 /**
  * @brief qsort helper for case-sensitive string comparison.
@@ -399,16 +379,9 @@ void handle_sort(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		return;
 	}
 
-	if (nfargs < 4)
+	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &isep, &osep))
 	{
-		copy_delim(&osep, &isep);
-	}
-	else
-	{
-		if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
-		{
-			return;
-		}
+		return;
 	}
 
 	oper = Func_Mask(SORT_POS);
@@ -603,16 +576,9 @@ void fun_sortby(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		return;
 	}
 
-	if (nfargs < 4)
+	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &isep, &osep))
 	{
-		copy_delim(&osep, &isep);
-	}
-	else
-	{
-		if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
-		{
-			return;
-		}
+		return;
 	}
 
 	if (string_prefix(fargs[0], "#lambda/"))
@@ -716,11 +682,7 @@ void fun_sortkey(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		return;
 	}
 
-	if (nfargs < 5)
-	{
-		copy_delim(&osep, &isep);
-	}
-	else if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 5, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 5, &isep, &osep))
 	{
 		return;
 	}
@@ -894,11 +856,7 @@ void fun_unique(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		return;
 	}
 
-	if (nfargs < 4)
-	{
-		copy_delim(&osep, &isep);
-	}
-	else if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &isep, &osep))
 	{
 		return;
 	}

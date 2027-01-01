@@ -698,6 +698,45 @@ int delim_check(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 }
 
 /**
+ * @brief Copy a separator
+ *
+ * @param dest Destination
+ * @param src  Separator
+ */
+void copy_delim(Delim *dest, const Delim *src)
+{
+	XMEMCPY(dest, src, sizeof(Delim) - MAX_DELIM_LEN + 1 + src->len);
+}
+
+/**
+ * @brief Read the separator of the result of a function: without it, the one of its list
+ *
+ * @param buff    Output buffer
+ * @param bufc    Output buffer tracker
+ * @param player  DBref of player
+ * @param caller  DBref of caller
+ * @param cause   DBref of cause
+ * @param fargs   Function's arguments
+ * @param nfargs  Number of function's arguments
+ * @param cargs   Command's arguments
+ * @param ncargs  Number of command's arguments
+ * @param sep_arg Which argument it is
+ * @param isep    Separator of the list
+ * @param osep    Gets the separator
+ * @return false after an error, which is in the output buffer
+ */
+bool output_delim(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs, int sep_arg, const Delim *isep, Delim *osep)
+{
+	if (nfargs < sep_arg)
+	{
+		copy_delim(osep, isep);
+		return true;
+	}
+
+	return delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, sep_arg, osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF);
+}
+
+/**
  * @brief The work of xlate(), on a text without colors
  *
  * @param arg Text to test
