@@ -824,7 +824,7 @@ void freeqs(DESC *d)
 	while (cb)
 	{
 		cnext = (CBLK *)cb->hdr.nxt;
-		XFREE(cb);
+		free_command(cb);
 		cb = cnext;
 	}
 

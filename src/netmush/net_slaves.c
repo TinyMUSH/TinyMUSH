@@ -226,7 +226,7 @@ static void read_line(DESC *d, char *line)
 	case LINE_LOGIN:
 		if (d->handler->login && !(d->flags & DS_CONNECTED) && line[1])
 		{
-			XFREE(d->login_name);
+			free_secret(d->login_name);
 			d->login_name = XSTRDUP(line + 1, "d->login_name");
 			d->login_kind = LOGIN_KIND_CONNECT;
 			d->login_asked = true;
@@ -260,7 +260,7 @@ static void read_line(DESC *d, char *line)
 			}
 
 			/* A client tries all its keys: this is no error */
-			XFREE(d->login_name);
+			free_secret(d->login_name);
 			d->login_name = NULL;
 			d->login_asked = false;
 			d->handler->login(d, found);
@@ -307,6 +307,7 @@ static bool slave_input(DESC *d)
 	if (kept)
 	{
 		XMEMCPY(data, session->start, kept);
+		erase_secret(session->start, kept);
 		XFREE(session->start);
 		session->start = NULL;
 	}
@@ -327,6 +328,8 @@ static bool slave_input(DESC *d)
 		session->start = XSTRDUP(line, "session->start");
 	}
 
+	/* The lines can have a password */
+	erase_secret(data, kept + (size_t)got);
 	XFREE(data);
 	return true;
 }
@@ -1673,6 +1676,7 @@ void slaves_load(FILE *f)
 				save_command(typist, line);
 			}
 
+			erase_secret(line, strlen(line));
 			XFREE(line);
 		}
 

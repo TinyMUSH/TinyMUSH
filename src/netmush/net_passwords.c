@@ -57,7 +57,7 @@ static LOGIN_CHECK *working = NULL;	 /*!< The one that netmush-password has: onl
 static unsigned long current_turn = 0;
 
 /** @brief Erase a password, and free it */
-static void free_secret(char *secret)
+void free_secret(char *secret)
 {
 	if (secret)
 	{
@@ -406,14 +406,13 @@ static void read_login_command(DESC *d, const char *command)
 			send_request(d, NOTHING, NULL, text);
 		}
 
-		erase_secret(text, strlen(text));
-		XFREE(text);
+		free_secret(text);
 	}
 
-	erase_secret(password, strlen(password));
-	XFREE(word);
-	XFREE(user);
-	XFREE(password);
+	/* The password can be in the name, when a quote is missing */
+	free_secret(word);
+	free_secret(user);
+	free_secret(password);
 }
 
 /**

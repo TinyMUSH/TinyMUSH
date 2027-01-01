@@ -143,6 +143,14 @@ void parse_connect(const char *msg, char *command, char *user, char *pass)
 	*p = '\0';
 }
 
+/** @brief Free the three parts of a login. The password can be in the name, when the quotes or the command are wrong */
+static void free_login(char *command, char *user, char *password)
+{
+	free_secret(command);
+	free_secret(user);
+	free_secret(password);
+}
+
 /**
  * @brief Read a line of the login screen, as parse_connect(). After "cn \<name>", the line is the password
  *
@@ -175,8 +183,7 @@ void read_login(DESC *d, const char *msg, char *command, char *user, char *pass)
 
 	XSTRCPY(user, d->login_name);
 	XSTRCPY(pass, password);
-	erase_secret(password, strlen(password));
-	XFREE(password);
+	free_secret(password);
 }
 
 /**
@@ -205,12 +212,12 @@ static bool ask_password(DESC *d, const char *msg)
 	if (!*name)
 	{
 		queue_string(d, NULL, "Type \"cn <name>\". The game then asks for your password.\r\n");
-		XFREE(text);
+		free_secret(text);
 		return true;
 	}
 
 	d->login_name = XSTRDUP(name, "d->login_name");
-	XFREE(text);
+	free_secret(text);
 
 	if (Good_obj(mushconf.guest_char) && string_prefix(d->login_name, mushconf.guest_basename))
 	{
@@ -293,10 +300,7 @@ static bool ask_new_password(DESC *d, const char *msg)
 		session_prompt(d, "Password: ");
 	}
 
-	erase_secret(password, strlen(password));
-	XFREE(command);
-	XFREE(user);
-	XFREE(password);
+	free_login(command, user, password);
 	return asks;
 }
 
@@ -335,8 +339,7 @@ static bool new_password_again(DESC *d, const char *msg)
 		session_prompt(d, question);
 	}
 
-	erase_secret(password, strlen(password));
-	XFREE(password);
+	free_secret(password);
 	return !same;
 }
 
@@ -972,9 +975,7 @@ static void failconn(const char *logcode, const char *logtype, const char *logre
 		queue_write(d, "\r\n", 2);
 	}
 
-	XFREE(command);
-	XFREE(user);
-	XFREE(password);
+	free_login(command, user, password);
 	bsd_conn_shutdown(d, disconnect_reason);
 }
 
@@ -1035,7 +1036,7 @@ int check_connect(DESC *d, char *msg)
 		if (canceled)
 		{
 			queue_string(d, NULL, (d->login_kind == LOGIN_KIND_CREATE) ? "No password: no character was created.\r\n" : "No password: login canceled.\r\n");
-			XFREE(d->login_name);
+			free_secret(d->login_name);
 			d->login_name = NULL;
 			login_forget_first(d);
 			answer_login(d, false);
@@ -1056,7 +1057,7 @@ int check_connect(DESC *d, char *msg)
 	bool by_key = key != NULL;
 	dbref owner = by_key ? find_ssh_key(user, key) : NOTHING;
 	XFREE(key);
-	XFREE(d->login_name);
+	free_secret(d->login_name);
 	d->login_name = NULL;
 	login_forget_first(d);
 
@@ -1069,9 +1070,7 @@ int check_connect(DESC *d, char *msg)
 			if ((p = make_guest(d)) == NULL)
 			{
 				queue_string(d, NULL, "All guests are tied up, please try again later.\r\n");
-				XFREE(command);
-				XFREE(user);
-				XFREE(password);
+				free_login(command, user, password);
 				XFREE(mushstate.debug_cmd);
 				mushstate.debug_cmd = cmdsave;
 				return 0;
@@ -1139,9 +1138,7 @@ int check_connect(DESC *d, char *msg)
 
 			if (--(d->retries_left) <= 0)
 			{
-				XFREE(command);
-				XFREE(user);
-				XFREE(password);
+				free_login(command, user, password);
 				bsd_conn_shutdown(d, R_BADLOGIN);
 				XFREE(mushstate.debug_cmd);
 				mushstate.debug_cmd = cmdsave;
@@ -1389,9 +1386,7 @@ int check_connect(DESC *d, char *msg)
 		msg[150] = '\0';
 	}
 
-	XFREE(command);
-	XFREE(user);
-	XFREE(password);
+	free_login(command, user, password);
 	XFREE(mushstate.debug_cmd);
 	mushstate.debug_cmd = cmdsave;
 	return 1;
