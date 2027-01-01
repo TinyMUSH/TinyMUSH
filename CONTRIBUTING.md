@@ -147,7 +147,7 @@ The regression tests use the [agent module](src/modules/agent/README.md), and ta
 
 ## Code Guidelines
 
-The code is C17, and also compiles as C23, without a new warning. So use nothing that only C23 has, and write `(void)` for a function without arguments. To try it: `-DCMAKE_C_STANDARD=23`.
+The code is C17, and also compiles as C23, without a new warning. So use nothing that only C23 has, and write `(void)` for a function without arguments. To try it: `-DCMAKE_C_STANDARD=23`. The build asks for `-Wall -Wextra` and a few more: a warning is corrected, not silenced.
 
 ### Files and Functions
 

@@ -130,7 +130,13 @@ endif()
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     # Extra arguments are normal: notify() passes a NULL format and a message.
     add_compile_options(
-        -Wformat
+        -Wall
+        -Wextra
+        # The functions of a table have the same arguments, which not all of them use. The fields left out of a structure are 0.
+        -Wno-unused-parameter
+        -Wno-missing-field-initializers
+        -Wmissing-prototypes
+        -Wredundant-decls
         # () means no argument at all in C23: write (void), or the arguments.
         -Wstrict-prototypes
         -Wno-format-extra-args
@@ -141,6 +147,13 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         $<$<CONFIG:Debug>:-Og>
         $<$<CONFIG:Debug>:-g3>
     )
+endif()
+
+# "%d" for an unsigned number, "%ld" for a size. An old Clang does not have it
+include(CheckCCompilerFlag)
+check_c_compiler_flag(-Wformat-signedness HAVE_FORMAT_SIGNEDNESS)
+if(HAVE_FORMAT_SIGNEDNESS)
+    add_compile_options(-Wformat-signedness)
 endif()
 
 if(TINYMUSH_GIT_DIRTY)
