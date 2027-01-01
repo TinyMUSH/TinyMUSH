@@ -45,6 +45,10 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1707
+
+- A program that uses the public API always learns why it is disconnected. When its message was too long, the connection could be cut before it received the reason (1009).
+
 ### v4.0.0.1704
 
 - The softcode that reads many objects is faster with LMDB, the default database: the server reads one attribute without a copy of all the others. Reading 400 objects of 60 attributes takes 5 milliseconds and not 26, and `lattr()` half of the time.
