@@ -235,41 +235,13 @@ int *do_asort(char *s[], int n, int sort_type, int listpos_only)
 		break;
 
 	case NUMERIC_LIST:
-		ip = (I_RECORD *)XCALLOC(n, sizeof(I_RECORD), "ip");
-
-		for (i = 0; i < n; i++)
-		{
-			ip[i].str = s[i];
-			ip[i].data = strtol(s[i], (char **)NULL, 10);
-			ip[i].pos = i + 1;
-		}
-
-		qsort((void *)ip, n, sizeof(I_RECORD), (int (*)(const void *, const void *))i_comp);
-
-		for (i = 0; i < n; i++)
-		{
-			s[i] = ip[i].str;
-		}
-
-		if (listpos_only)
-		{
-			poslist = (int *)XCALLOC(n, sizeof(int), "l");
-			for (i = 0; i < n; i++)
-			{
-				poslist[i] = ip[i].pos;
-			}
-		}
-
-		XFREE(ip);
-		break;
-
 	case DBREF_LIST:
 		ip = (I_RECORD *)XCALLOC(n, sizeof(I_RECORD), "ip");
 
 		for (i = 0; i < n; i++)
 		{
 			ip[i].str = s[i];
-			ip[i].data = dbnum(s[i]);
+			ip[i].data = (sort_type == DBREF_LIST) ? dbnum(s[i]) : strtol(s[i], (char **)NULL, 10);
 			ip[i].pos = i + 1;
 		}
 
