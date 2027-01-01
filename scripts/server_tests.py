@@ -2880,6 +2880,21 @@ def test_too_much_money(new_server, checks):
     server.stop()
 
 
+def test_extreme_settings(new_server, checks):
+    """Settings that make no sense do not stop the server, nor the creation of players."""
+    server = new_server("extremesettings", start=False)
+    write_file(server.config, read_file(server.config) + "\nmax_command_arguments 2147483647\nhash_factor 2147483647\nplayer_name_minlength -1\n")
+    server.start()
+    wizard = god(server)
+    wizard.run("&list me=think <%0> <%2> <%9>")
+    seen = wizard.run("@trigger/now me/list=a,b,c,d,e,f,g,h,i,j") + wizard.run("think ready")
+    checks.check("a list of arguments", "<a> <c> <j>" in seen, seen)
+    seen = wizard.run("@pcreate Jo=Same12-pass")
+    checks.check("a player", "New player" in seen, seen)
+    wizard.close()
+    server.stop()
+
+
 def test_cpu_limit(new_server, checks):
     """A command stops when it has used the seconds of function_cpu_limit."""
     long = "think <[iter(lnum(4000),null(iter(lnum(4000),add(1,1))))][add(1,2)]>"
@@ -20836,6 +20851,7 @@ TESTS = {
     "fulloutput": test_full_output,
     "rawmemory": test_raw_memory,
     "slowregexps": test_slow_regexps,
+    "extremesettings": test_extreme_settings,
     "cpulimit": test_cpu_limit,
     "toomuchmoney": test_too_much_money,
     "emptymessages": test_empty_messages,

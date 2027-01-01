@@ -110,7 +110,7 @@ int ok_player_name(const char *name)
 
 	size_t length = utf8_count(name);
 
-	if (!ok_name(name) || (length > (size_t)mushconf.player_name_length) || (mushconf.player_name_min && (length < (size_t)mushconf.player_name_min)))
+	if (!ok_name(name) || (length > (size_t)mushconf.player_name_length) || ((mushconf.player_name_min > 0) && (length < (size_t)mushconf.player_name_min)))
 	{
 		return 0;
 	}

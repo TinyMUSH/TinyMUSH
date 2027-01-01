@@ -1062,6 +1062,12 @@ static void check_settings(const char *templog)
 		fprintf(stderr, "hash_factor increased to 2, fix your configuration to remove this warning.\n");
 	}
 
+	if (mushconf.hash_factor > 10000)
+	{
+		mushconf.hash_factor = 10000;
+		fprintf(stderr, "hash_factor reduced to 10000, fix your configuration to remove this warning.\n");
+	}
+
 	if (mushconf.output_block_size < 1024)
 	{
 		mushconf.output_block_size = 1024;
@@ -1072,6 +1078,13 @@ static void check_settings(const char *templog)
 	{
 		mushconf.max_command_args = 10;
 		fprintf(stderr, "max_command_arguments increased to 10, fix your configuration to remove this warning.\n");
+	}
+
+	/* Each argument has at least a comma in the text: there are never more of them, and each command reserves their places */
+	if (mushconf.max_command_args > LBUF_SIZE)
+	{
+		mushconf.max_command_args = LBUF_SIZE;
+		fprintf(stderr, "max_command_arguments reduced to %d, fix your configuration to remove this warning.\n", LBUF_SIZE);
 	}
 
 	if (mushconf.player_name_length < 22)
