@@ -119,7 +119,7 @@ int cque_qpid_next(void)
  */
 int cque_que_next(void)
 {
-	int min = 1000, this = 0;
+	time_t min = 1000, this = 0;
 	BQUE *point = NULL;
 
 	/* Player queue has highest priority - execute immediately */
@@ -172,7 +172,7 @@ int cque_que_next(void)
 		}
 	}
 
-	return min - 1;
+	return (int)min - 1;
 }
 
 /**

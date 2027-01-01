@@ -120,7 +120,7 @@ struct bque
     dbref player;            /*!< player who will do command - halt is #-1 */
     dbref cause;             /*!< player causing command (for %N) */
     int pid;                 /*!< internal process ID */
-    int waittime;            /*!< time to run command */
+    time_t waittime;         /*!< time to run command */
     dbref sem;               /*!< blocking semaphore */
     int attr;                /*!< blocking attribute */
     char *text;              /*!< buffer for comm, env, and scr text */
@@ -1447,7 +1447,7 @@ typedef struct statedata
     int mstat_ixrss[2];                  /*!< Summed shared size */
     int mstat_idrss[2];                  /*!< Summed private data size */
     int mstat_isrss[2];                  /*!< Summed private stack size */
-    int mstat_secs[2];                   /*!< Time of samples */
+    time_t mstat_secs[2];                /*!< Time of samples */
     int mstat_curr;                      /*!< Which sample is latest */
     ALIST iter_alist;                    /*!< Attribute list for iterations */
     char *mod_alist;                     /*!< Attribute list for modifying */

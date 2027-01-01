@@ -42,8 +42,7 @@ bool _cque_parse_pid_string(const char *pidstr, int *qpid);
  * - No semaphore + wait > 0: Time-sorted insertion into wait queue (mushstate.qwait)
  * - Semaphore specified: Append to semaphore queue (mushstate.qsemfirst/qsemlast)
  *
- * Wait time handling includes overflow protection: values exceeding INT_MAX/INT_MIN are
- * clamped to prevent timestamp wraparound. The wait queue is sorted by absolute execution
+ * The wait queue is sorted by absolute execution
  * time (now + wait), enabling efficient O(1) pop operations by cque_do_second().
  *
  * If CF_INTERP flag is disabled or cque_setup_que() fails (halted player, insufficient funds,
@@ -62,7 +61,6 @@ bool _cque_parse_pid_string(const char *pidstr, int *qpid);
  * @note Thread-safe: No (modifies global queue structures and calls non-thread-safe functions)
  * @note If cque_setup_que() fails, function returns silently without notification
  * @note Semaphore queue is unsorted (FIFO); wait queue is sorted by execution time
- * @attention Wait time overflow is silently clamped to INT_MAX/INT_MIN
  * @attention Requires CF_INTERP flag to be set or command is ignored
  *
  * @see cque_setup_que() for queue entry creation and validation
@@ -86,31 +84,9 @@ void cque_wait_que(dbref player, dbref cause, int wait, dbref sem, int attr, cha
 		return;
 	}
 
-	/* Set wait time, and check for integer overflow before the addition */
-	if (wait > 0)
+	if (wait)
 	{
-		time_t now = time(NULL);
-		/* Check for overflow before performing the addition */
-		if ((time_t)wait > INT_MAX - now)
-		{
-			tmp->waittime = INT_MAX;
-		}
-		else
-		{
-			tmp->waittime = now + wait;
-		}
-	}
-	else if (wait < 0)
-	{
-		time_t now = time(NULL);
-		if ((time_t)wait < INT_MIN - now)
-		{
-			tmp->waittime = INT_MIN;
-		}
-		else
-		{
-			tmp->waittime = now + wait;
-		}
+		tmp->waittime = time(NULL) + wait;
 	}
 
 	tmp->sem = sem;
@@ -155,6 +131,20 @@ void cque_wait_que(dbref player, dbref cause, int wait, dbref sem, int attr, cha
 }
 
 /**
+ * @brief Can a command wait for this time?
+ *
+ * @param val Seconds from now, or a date
+ * @param key WAIT_UNTIL when the time is a date
+ * @return true if the time left fits in an int
+ */
+static bool _cque_is_time(long val, int key)
+{
+	const long now = (key & WAIT_UNTIL) ? (long)time(NULL) : 0;
+
+	return val >= INT_MIN && val <= now + INT_MAX;
+}
+
+/**
  * @brief Adjust the wait time of a specific queue entry identified by PID.
  *
  * Validates and parses both PID and time strings, locates the queue entry, and modifies
@@ -177,9 +167,7 @@ void cque_wait_que(dbref player, dbref cause, int wait, dbref sem, int attr, cha
  * 5. Verify Controls permission on entry owner
  * 6. For semaphore entries, ensure waittime != 0 (must be timed-wait)
  *
- * Overflow protection: Time calculations check for INT_MAX/INT_MIN overflow and clamp
- * results. Negative waittimes (except from WAIT_UNTIL) are corrected to either current
- * time (if decremented) or INT_MAX (if incremented).
+ * The time left is never more than INT_MAX seconds.
  *
  * @param player  DBref of the player adjusting the wait time
  * @param key     Command flags: WAIT_UNTIL for absolute time mode
@@ -190,7 +178,6 @@ void cque_wait_que(dbref player, dbref cause, int wait, dbref sem, int attr, cha
  * @note Notifies player of all validation errors with specific error messages
  * @note Wait queue entries are automatically re-sorted after time adjustment
  * @attention Cannot adjust semaphore entries with waittime = 0 (non-timed waits)
- * @attention Time overflow is silently clamped to INT_MAX/INT_MIN
  *
  * @see cque_wait_que() for initial queue entry creation
  * @see cque_remove_waitq() for queue removal before re-threading
@@ -220,7 +207,7 @@ static void cque_do_wait_pid(dbref player, int key, char *pidstr, char *timestr)
 	errno = 0;
 	val = strtol(timestr, &endptr, 10);
 
-	if (errno == ERANGE || val > INT_MAX || val < INT_MIN || endptr == timestr || *endptr != '\0')
+	if (errno == ERANGE || !_cque_is_time(val, key) || endptr == timestr || *endptr != '\0')
 	{
 		notify(player, "That is not a valid wait time.");
 		return;
@@ -263,26 +250,23 @@ static void cque_do_wait_pid(dbref player, int key, char *pidstr, char *timestr)
 	/* Calculate new wait time based on mode */
 	if (key & WAIT_UNTIL)
 	{
-		qptr->waittime = (val < 0) ? time(NULL) : (int)val;
+		qptr->waittime = (val <= 0) ? time(NULL) : val;
 	}
 	else
 	{
-		time_t base_time = (timestr[0] == '+' || timestr[0] == '-') ? qptr->waittime : time(NULL);
+		const time_t now = time(NULL);
+		const bool change = timestr[0] == '+' || timestr[0] == '-';
 
-		/* Check for overflow before addition */
-		if ((val > 0 && base_time > INT_MAX - val) || (val < 0 && base_time < INT_MIN - val))
-		{
-			qptr->waittime = (val > 0) ? INT_MAX : INT_MIN;
-		}
-		else
-		{
-			qptr->waittime = base_time + (int)val;
-		}
+		qptr->waittime = (change ? qptr->waittime : now) + val;
 
-		/* Correct negative waittimes */
-		if (qptr->waittime < 0)
+		/* The time left is an int everywhere. 0 is for a semaphore without a time */
+		if (qptr->waittime > now + INT_MAX)
 		{
-			qptr->waittime = (timestr[0] == '-') ? time(NULL) : INT_MAX;
+			qptr->waittime = now + INT_MAX;
+		}
+		else if (qptr->waittime <= 0)
+		{
+			qptr->waittime = now;
 		}
 	}
 
@@ -317,7 +301,7 @@ static bool _cque_wait_seconds(const char *text, int key, int *secs)
 	errno = 0;
 	val = strtol(text, NULL, 10);
 
-	if (errno == ERANGE || val > INT_MAX || val < INT_MIN)
+	if (errno == ERANGE || !_cque_is_time(val, key))
 	{
 		return false;
 	}

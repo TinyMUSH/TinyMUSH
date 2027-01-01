@@ -2880,6 +2880,33 @@ def test_too_much_money(new_server, checks):
     server.stop()
 
 
+def test_far_dates(new_server, checks):
+    """A command can wait for a date after January 2038, which does not fit in 32 bits."""
+    server = new_server("fardates")
+    wizard = god(server)
+    date = 3000000000
+    left = lambda pid: date - time.time() - int((re.search(r"<(-?\d+)>", wizard.run(f"think <[pidinfo({pid},time)]>")) or [0, 0])[1])
+    wizard.run(f"@wait/until {date}=think far")
+    wizard.run("@wait 1000=think near")
+    pids = wizard.run("think <[lpids(me)]>").split("<")[1].split(">")[0].split()
+    checks.check("two commands wait", len(pids) == 2, str(pids))
+    times = [left(pid) for pid in pids]
+    checks.check("@wait/until", min(map(abs, times)) < 60, str(times))
+
+    for pid in pids:
+        wizard.run(f"@wait/pid/until {pid}={date}")
+        checks.check(f"@wait/pid/until {pid}", abs(left(pid)) < 60, str(left(pid)))
+
+    wizard.run(f"@wait/pid {pids[0]}=-5000000")
+    found = wizard.run(f"think <[pidinfo({pids[0]},time)]>")
+    wizard.run(f"@wait/pid {pids[0]}=+2147483647")
+    wizard.run(f"@wait/pid {pids[0]}=+2147483647")
+    longest = wizard.run(f"think <[pidinfo({pids[0]},time)]>")
+    checks.check("the longest time", re.search(r"<21474836[34]\d>", longest), (found, longest))
+    wizard.close()
+    server.stop()
+
+
 def test_extreme_settings(new_server, checks):
     """Settings that make no sense do not stop the server, nor the creation of players."""
     server = new_server("extremesettings", start=False)
@@ -20857,6 +20884,7 @@ TESTS = {
     "rawmemory": test_raw_memory,
     "slowregexps": test_slow_regexps,
     "extremesettings": test_extreme_settings,
+    "fardates": test_far_dates,
     "cpulimit": test_cpu_limit,
     "toomuchmoney": test_too_much_money,
     "emptymessages": test_empty_messages,
