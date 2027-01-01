@@ -2751,6 +2751,64 @@ def test_help_defaults(new_server, checks):
     checks.check("status_file", wait_for(lambda: os.path.exists(status) and "All is well" in read_file(status)))
 
 
+def test_channel_nospoof(new_server, checks):
+    """On a channel too, the flag NOSPOOF shows who made an object speak."""
+    server = new_server("channelnospoof")
+    wizard = god(server)
+
+    if "Huh?" in wizard.run("@ccreate Radio"):
+        checks.check("skipped: no module comsys", True)
+        return
+
+    wizard.run("@pcreate Joe=Same12-pass")
+    joe = Client(server, ("Joe", "Same12-pass"))
+    number = "#" + re.search(r"object #(\d+)", wizard.run("@create Speaker"))[1]
+
+    for command in ("&SPEAK Speaker=$speak:r hello", f"@set {number}=COMMANDS", "drop Speaker", f"@force {number}=addcom r=Radio", "@set me=NOSPOOF", "addcom w=Radio"):
+        wizard.run(command)
+
+    wizard.run("think ready")
+    joe.run("speak")
+    joe.run("think ready")
+    seen = wizard.run("think ready")
+    player = joe.run("think <[num(me)]>").split("<")[1].split(">")[0]
+    checks.check("who made it speak", f"[Speaker({number}){{Wizard}}<-({player})]" in seen and "hello" in seen, seen)
+    joe.close()
+    wizard.close()
+    server.stop()
+
+
+def test_old_channel_files(new_server, checks):
+    """The channels of older servers, even when the object of a channel does not exist any more."""
+    server = new_server("oldchannels")
+    wizard = god(server)
+    number = re.search(r"object #(\d+)", wizard.run("@create Holder"))[1]
+    wizard.run("@lock Holder=#1")
+    wizard.run("@desc Holder=About it")
+    wizard.close()
+    server.stop()
+    path = os.path.join(server.dir, "db", "netmush_mod_comsys.db")
+
+    if not os.path.exists(path):
+        checks.check("skipped: no module comsys", True)
+        return
+
+    start = '"Public"\n1\n{}\n5\n6\n7\n'
+    end = '<\n+V1\n1\n"Public"\n"pub"\n"Sir"\n1\n<\n*** END OF DUMP ***\n'
+    locks = "1\n-\n\n-\n\n-\n"
+
+    for name, flags, rest in (("1", 512, number + "\n"), ("1", 512, "-1\n"), ("1", 512, "99999999\n"), ("3", 1, f'"About it"\n{locks}'), ("4", 1, f'"About it"\n"[P]"\n{locks}')):
+        write_file(path, f"+V{name}\n" + start.format(flags) + rest + end)
+        server.start()
+        wizard = god(server)
+        seen = wizard.run("pub hello") + wizard.run("@clist/full") + wizard.run("think <[comdesc(Public)]>")
+        whole = rest.startswith(('"', number))
+        label = f"version {name}, {rest.split(chr(10))[0]}"
+        checks.check(label, f'{"[P]" if name == "4" else "[Public]"} Sir Wizard says, "hello"' in seen and ("J--" in seen) == whole and ("<About it>" in seen) == whole, seen)
+        wizard.close()
+        server.stop()
+
+
 def test_sticky_dropto(new_server, checks):
     """What is dropped in a sticky room goes to its dropto when the last player leaves, and a sticky object goes home."""
     server = new_server("stickydropto")
@@ -20752,6 +20810,8 @@ TESTS = {
     "cpulimit": test_cpu_limit,
     "toomuchmoney": test_too_much_money,
     "stickydropto": test_sticky_dropto,
+    "oldchannelfiles": test_old_channel_files,
+    "channelnospoof": test_channel_nospoof,
     "helpdefaults": test_help_defaults,
     "movinglists": test_moving_lists,
     "placeloops": test_place_loops,

@@ -477,7 +477,7 @@ static void com_source(dbref cause, char *buff, char **bufc)
     if (cause != mushstate.curr_enactor)
     {
         XSAFELBSTR("<-(#", buff, bufc);
-        XSAFELTOS(buff, bufc, cause, LBUF_SIZE - 1);
+        XSAFELTOS(buff, bufc, mushstate.curr_enactor, LBUF_SIZE - 1);
         XSAFELBCHR(')', buff, bufc);
     }
 
@@ -2794,6 +2794,16 @@ static void comsys_data_update(CHANNEL *chp, dbref obj)
     char *key;
     dbref aowner;
     int aflags, alen;
+
+    chp->join_lock = chp->trans_lock = chp->recv_lock = NULL;
+    chp->descrip = NULL;
+
+    /* A channel can have no object, or one that is not in the database any more */
+    if (!Good_obj(obj))
+    {
+        return;
+    }
+
     key = atr_get(obj, A_LOCK, &aowner, &aflags, &alen);
     chp->join_lock = boolexp_parse(obj, key, 1);
     XFREE(key);
@@ -2807,8 +2817,6 @@ static void comsys_data_update(CHANNEL *chp, dbref obj)
 
     if (*key)
         chp->descrip = XSTRDUP(key, "comsys_data_update.chp->descrip");
-    else
-        chp->descrip = NULL;
 
     XFREE(key);
 }
