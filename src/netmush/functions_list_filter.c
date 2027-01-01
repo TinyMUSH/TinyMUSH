@@ -64,56 +64,18 @@ static void trim_slice(long *start, long *end, long step, int nwords)
 }
 
 /**
- * @brief given a list of numbers, get corresponding elements from the list.
+ * @brief Call a function for each position of a list of positions, such as "2 4 -1 3:8:2"
  *
- * elements(ack bar eep foof yay,2 4) ==> bar foof The function takes
- * a separator, but the separator only applies to the first list.
- *
- * @param buff Output buffer
- * @param bufc Output buffer tracker
- * @param player DBref of player
- * @param caller DBref of caller
- * @param cause DBref of cause
- * @param fargs Function's arguments
- * @param nfargs Number of function's arguments
- * @param cargs Command's arguments
- * @param ncargs Number of command's arguments
+ * @param list   Positions: numbers, and ranges start:end:step
+ * @param nwords How many elements the positions are for. Those outside are left out
+ * @param use    Function to call, with the position from 0
+ * @param data   Given to the function
  */
-void fun_elements(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+static void each_position(char *list, int nwords, void (*use)(long position, void *data), void *data)
 {
-	int nwords;
 	long cur, start, end, stepn;
-	char **ptrs;
-	char *wordlist, *s, *r, *oldp;
-	char *end_p, *step_p;
-	Delim isep, osep;
+	char *s = Eat_Spaces(list), *r, *end_p, *step_p;
 
-	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, 4, 3, DELIM_STRING, &isep))
-	{
-		return;
-	}
-
-	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &isep, &osep))
-	{
-		return;
-	}
-
-	oldp = *bufc;
-
-	/**
-	 * Turn the first list into an array.
-	 *
-	 */
-	wordlist = XMALLOC(LBUF_SIZE, "wordlist");
-	XSTRCPY(wordlist, fargs[0]);
-	nwords = list2arr(&ptrs, LBUF_SIZE / 2, wordlist, &isep);
-	s = Eat_Spaces(fargs[1]);
-
-	/**
-	 * Go through the second list, grabbing the numbers and finding the
-	 * corresponding elements.
-	 *
-	 */
 	do
 	{
 		r = split_token(&s, &SPACE_DELIM);
@@ -136,14 +98,9 @@ void fun_elements(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 				cur--;
 			}
 
-			if ((cur >= 0) && (cur < nwords) && ptrs[cur])
+			if ((cur >= 0) && (cur < nwords))
 			{
-				if (oldp != *bufc)
-				{
-					print_separator(&osep, buff, bufc);
-				}
-
-				XSAFELBSTR(ptrs[cur], buff, bufc);
+				use(cur, data);
 			}
 		}
 		else
@@ -218,14 +175,9 @@ void fun_elements(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 
 					for (cur = start; cur < end; cur += stepn)
 					{
-						if ((cur >= 0) && (cur < nwords) && ptrs[cur])
+						if ((cur >= 0) && (cur < nwords))
 						{
-							if (oldp != *bufc)
-							{
-								print_separator(&osep, buff, bufc);
-							}
-
-							XSAFELBSTR(ptrs[cur], buff, bufc);
+							use(cur, data);
 						}
 					}
 				}
@@ -266,20 +218,100 @@ void fun_elements(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 
 					for (cur = start; cur >= end; cur += stepn)
 					{
-						if ((cur >= 0) && (cur < nwords) && ptrs[cur])
+						if ((cur >= 0) && (cur < nwords))
 						{
-							if (oldp != *bufc)
-							{
-								print_separator(&osep, buff, bufc);
-							}
-
-							XSAFELBSTR(ptrs[cur], buff, bufc);
+							use(cur, data);
 						}
 					}
 				}
 			}
 		}
 	} while (s);
+}
+
+/** @brief What elements() needs to write an element */
+typedef struct
+{
+	char **ptrs;	   /*!< Elements */
+	const Delim *osep; /*!< Separator of the result */
+	char *start;	   /*!< Start of the result */
+	char *buff;		   /*!< Output buffer */
+	char **bufc;	   /*!< Output buffer tracker */
+} ELEMENTS_OUTPUT;
+
+/** @brief Write an element of the list */
+static void write_element(long position, void *data)
+{
+	const ELEMENTS_OUTPUT *out = data;
+
+	if (!out->ptrs[position])
+	{
+		return;
+	}
+
+	if (out->start != *out->bufc)
+	{
+		print_separator(out->osep, out->buff, out->bufc);
+	}
+
+	XSAFELBSTR(out->ptrs[position], out->buff, out->bufc);
+}
+
+/** @brief Remember that an element is excluded */
+static void mark_element(long position, void *data)
+{
+	((int *)data)[position] = 1;
+}
+
+/**
+ * @brief given a list of numbers, get corresponding elements from the list.
+ *
+ * elements(ack bar eep foof yay,2 4) ==> bar foof The function takes
+ * a separator, but the separator only applies to the first list.
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller DBref of caller
+ * @param cause DBref of cause
+ * @param fargs Function's arguments
+ * @param nfargs Number of function's arguments
+ * @param cargs Command's arguments
+ * @param ncargs Number of command's arguments
+ */
+void fun_elements(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	int nwords;
+	char **ptrs;
+	char *wordlist, *oldp;
+	Delim isep, osep;
+
+	if (!validate_list_args(((FUN *)fargs[-1])->name, buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 2, 4, 3, DELIM_STRING, &isep))
+	{
+		return;
+	}
+
+	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &isep, &osep))
+	{
+		return;
+	}
+
+	oldp = *bufc;
+
+	/**
+	 * Turn the first list into an array.
+	 *
+	 */
+	wordlist = XMALLOC(LBUF_SIZE, "wordlist");
+	XSTRCPY(wordlist, fargs[0]);
+	nwords = list2arr(&ptrs, LBUF_SIZE / 2, wordlist, &isep);
+
+	/**
+	 * Go through the second list, grabbing the numbers and finding the
+	 * corresponding elements.
+	 *
+	 */
+	each_position(fargs[1], nwords, write_element, &(ELEMENTS_OUTPUT){ptrs, &osep, oldp, buff, bufc});
 
 	XFREE(wordlist);
 	XFREE(ptrs);
@@ -301,10 +333,8 @@ void fun_elements(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 void fun_exclude(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
 	int nwords;
-	long cur, start, end, stepn;
 	char **ptrs;
-	char *wordlist, *s, *r, *oldp;
-	char *end_p, *step_p;
+	char *wordlist, *oldp;
 	int *mapper;
 	Delim isep, osep;
 
@@ -327,7 +357,6 @@ void fun_exclude(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	wordlist = XMALLOC(LBUF_SIZE, "wordlist");
 	XSTRCPY(wordlist, fargs[0]);
 	nwords = list2arr(&ptrs, LBUF_SIZE / 2, wordlist, &isep);
-	s = Eat_Spaces(fargs[1]);
 
 	/**
 	 * Go through the second list, grabbing the numbers and mapping the
@@ -336,150 +365,9 @@ void fun_exclude(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 	 */
 	mapper = (int *)XCALLOC(nwords, sizeof(int), "mapper");
 
-	do
-	{
-		r = split_token(&s, &SPACE_DELIM);
+	each_position(fargs[1], nwords, mark_element, mapper);
 
-		if ((end_p = strchr(r, ':')) == NULL)
-		{
-			/**
-			 * Just a number. If negative, count back from end of list.
-			 *
-			 */
-			cur = (int)strtol(r, (char **)NULL, 10);
-
-			if (cur < 0)
-			{
-				cur += nwords;
-			}
-			else
-			{
-				cur--;
-			}
-
-			if ((cur >= 0) && (cur < nwords))
-			{
-				mapper[cur] = 1;
-			}
-		}
-		else
-		{
-			/**
-			 * Slicing syntax
-			 *
-			 */
-
-			/**
-			 * r points to our start
-			 *
-			 */
-			*end_p++ = '\0';
-
-			if ((step_p = strchr(end_p, ':')) != NULL)
-			{
-				*step_p++ = '\0';
-			}
-
-			if (!step_p)
-			{
-				stepn = 1;
-			}
-			else
-			{
-				stepn = (int)strtol(step_p, (char **)NULL, 10);
-			}
-
-			if (stepn > 0)
-			{
-				if (*r == '\0')
-				{
-					/**
-					 * Empty start
-					 *
-					 */
-					start = 0;
-				}
-				else
-				{
-					cur = (int)strtol(r, (char **)NULL, 10);
-					start = (cur < 0) ? (nwords + cur) : (cur - 1);
-				}
-
-				if (*end_p == '\0')
-				{
-					/**
-					 * Empty end
-					 *
-					 */
-					end = nwords;
-				}
-				else
-				{
-					cur = (int)strtol(end_p, (char **)NULL, 10);
-					end = (cur < 0) ? (nwords + cur) : (cur);
-				}
-
-				if (start <= end)
-				{
-					trim_slice(&start, &end, stepn, nwords);
-
-					for (cur = start; cur < end; cur += stepn)
-					{
-						if ((cur >= 0) && (cur < nwords))
-						{
-							mapper[cur] = 1;
-						}
-					}
-				}
-			}
-			else if (stepn < 0)
-			{
-				if (*r == '\0')
-				{
-					/**
-					 * Empty start, goes to the LAST
-					 * element
-					 *
-					 */
-					start = nwords - 1;
-				}
-				else
-				{
-					cur = (int)strtol(r, (char **)NULL, 10);
-					start = (cur < 0) ? (nwords + cur) : (cur - 1);
-				}
-
-				if (*end_p == '\0')
-				{
-					/**
-					 * Empty end
-					 *
-					 */
-					end = 0;
-				}
-				else
-				{
-					cur = (int)strtol(end_p, (char **)NULL, 10);
-					end = (cur < 0) ? (nwords + cur - 1) : (cur - 1);
-				}
-
-				if (start >= end)
-				{
-					trim_slice(&start, &end, stepn, nwords);
-
-					for (cur = start; cur >= end; cur += stepn)
-					{
-						if ((cur >= 0) && (cur < nwords))
-						{
-							mapper[cur] = 1;
-						}
-					}
-				}
-			}
-		}
-	} while (s);
-
-	for (cur = 0; cur < nwords; cur++)
+	for (int cur = 0; cur < nwords; cur++)
 	{
 		if (!mapper[cur])
 		{
