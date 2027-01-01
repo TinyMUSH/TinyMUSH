@@ -26,16 +26,6 @@
 #include <limits.h>
 
 /**
- * @brief Validate math function arguments (range check only, no delimiter)
- * @return int 1 if valid, 0 if error (already printed to buff)
- */
-static inline int
-validate_math_args(const char *func_name, int nfargs, int min_args, int max_args, char *buff, char **bufc)
-{
-    return fn_range_check(func_name, nfargs, min_args, max_args, buff, bufc);
-}
-
-/**
  * @brief Returns the square root of \<number>.
  *
  * @param buff Output buffer
@@ -404,7 +394,7 @@ void fun_log(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 {
     long double val = 0.0, base = 0.0;
 
-    if (!validate_math_args(((FUN *)fargs[-1])->name, nfargs, 1, 2, buff, bufc))
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 2, buff, bufc))
     {
         return;
     }
