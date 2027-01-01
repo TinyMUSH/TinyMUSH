@@ -16405,7 +16405,7 @@ def refused_writes(server, checks):
         server.process = subprocess.Popen(["./netmush", "-d", server.config], cwd=server.dir, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
                                           preexec_fn=lambda: signal.signal(signal.SIGXFSZ, signal.SIG_IGN), restore_signals=False)
 
-    checks.check("start", wait_for(lambda: accepts(server)))
+    checks.check("start", wait_for(lambda: accepts(server)), read_file(os.path.join(server.dir, "output.log"))[-1500:])
     client = god(server)
     client.run("&NOTE me=kept")
     client.run("think create(Handler,10)")
@@ -16474,7 +16474,7 @@ def test_full_disk(new_server, checks):
         server.process = subprocess.Popen(["./netmush", "-d", server.config], cwd=server.dir, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
                                           preexec_fn=limit, restore_signals=False)
 
-    checks.check("start with a limit", wait_for(lambda: accepts(server)))
+    checks.check("start with a limit", wait_for(lambda: accepts(server)), read_file(os.path.join(server.dir, "output.log"))[-1500:])
     client = god(server)
 
     try:
