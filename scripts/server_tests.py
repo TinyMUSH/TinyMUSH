@@ -7150,6 +7150,9 @@ def test_public_api(new_server, checks):
     checks.check("a long answer", joe.command("think [iter(lnum(10),repeat(##,7000),,%r)]") == [str(n) * 7000 for n in range(10)] or len("".join(joe.command("think [repeat(x,7900)]"))) == 7900)
     wizard.run("@pemit *Joe=Hello Joe")
     checks.check("event", "Hello Joe" in [event.get("text") for event in joe.events(1)])
+    wizard.run("@pemit *Joe=Hello again")
+    time.sleep(0.5)
+    checks.check("event already there, without waiting", "Hello again" in [event.get("text") for event in joe.events()])
     checks.check("a text outside of ASCII", joe.eval("caf\u00e9") == "caf\u00e9")
     other = TinyMUSH(url, TIMEOUT)
     answers = []
