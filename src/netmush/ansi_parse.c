@@ -564,139 +564,70 @@ bool ansi_parse_embedded_sequences(const char *input, ColorSequence *sequences)
                     }
                 }
 
-                if (contains_special)
+                // Longest first for a combined form. Shortest first for plain letters, so %xn in 'nlain' matches 'n' not 'nlain'.
+                for (size_t n = 1; n <= code_len; n++)
                 {
-                    // Try longest-first then shorten to find a valid color code prefix.
-                    for (ssize_t L = (ssize_t)code_len; L >= 1; L--)
+                    size_t L = contains_special ? code_len + 1 - n : n;
+                    char *part = XMALLOC(L + 1, "code part");
+                    if (!part)
                     {
-                        char *part = XMALLOC(L + 1, "code part");
-                        if (!part)
-                        {
-                            XFREE(full);
-                            return false;
-                        }
-                        XMEMCPY(part, full, L);
-                        part[L] = '\0';
+                        XFREE(full);
+                        return false;
+                    }
+                    XMEMCPY(part, full, L);
+                    part[L] = '\0';
 
-                        // Attempt parse on this prefix
-                        if (ansi_parse_color_from_string(&color, part, false))
+                    if (ansi_parse_color_from_string(&color, part, false))
+                    {
+                        // Ensure the parsed color actually sets something (not a noop)
+                        bool has_effect = false;
+                        if (color.foreground.is_set == ColorStatusSet || color.background.is_set == ColorStatusSet)
+                            has_effect = true;
+                        if (color.reset == ColorStatusReset || color.highlight != ColorStatusNone || color.underline != ColorStatusNone || color.flash != ColorStatusNone || color.inverse != ColorStatusNone)
+                            has_effect = true;
+                        if (!has_effect)
                         {
-                            // Ensure the parsed color actually sets something (not a noop)
-                            bool has_effect = false;
-                            if (color.foreground.is_set == ColorStatusSet || color.background.is_set == ColorStatusSet)
-                                has_effect = true;
-                            if (color.reset == ColorStatusReset || color.highlight != ColorStatusNone || color.underline != ColorStatusNone || color.flash != ColorStatusNone || color.inverse != ColorStatusNone)
-                                has_effect = true;
-                            if (!has_effect)
+                            XFREE(part);
+                            continue; // try another length
+                        }
+                        // Update current highlight state
+                        if (color.highlight == ColorStatusSet) {
+                            current_highlight = true;
+                        } else if (color.highlight == ColorStatusReset) {
+                            current_highlight = false;
+                        }
+                        if (color.reset == ColorStatusReset) {
+                            current_highlight = false;
+                        }
+                        // Apply current highlight to color changes
+                        if ((color.foreground.is_set == ColorStatusSet || color.background.is_set == ColorStatusSet) && color.highlight == ColorStatusNone) {
+                            color.highlight = current_highlight ? ColorStatusSet : ColorStatusNone;
+                        }
+
+                        // Resize array if needed
+                        if (sequences->count >= capacity)
+                        {
+                            capacity = capacity ? capacity * 2 : 4;
+                            sequences->data = XREALLOC(sequences->data, capacity * sizeof(ColorSequenceData), "sequences array");
+                            if (!sequences->data)
                             {
                                 XFREE(part);
-                                continue; // try shorter prefix
+                                XFREE(full);
+                                return false;
                             }
-                            // Update current highlight state
-                            if (color.highlight == ColorStatusSet) {
-                                current_highlight = true;
-                            } else if (color.highlight == ColorStatusReset) {
-                                current_highlight = false;
-                            }
-                            if (color.reset == ColorStatusReset) {
-                                current_highlight = false;
-                            }
-                            // Apply current highlight to color changes
-                            if ((color.foreground.is_set == ColorStatusSet || color.background.is_set == ColorStatusSet) && color.highlight == ColorStatusNone) {
-                                color.highlight = current_highlight ? ColorStatusSet : ColorStatusNone;
-                            }
-                            // Resize array if needed
-                            if (sequences->count >= capacity)
-                            {
-                                capacity = capacity ? capacity * 2 : 4;
-                                sequences->data = XREALLOC(sequences->data, capacity * sizeof(ColorSequenceData), "sequences array");
-                                if (!sequences->data)
-                                {
-                                    XFREE(part);
-                                    XFREE(full);
-                                    return -1;
-                                }
-                            }
-                            sequences->data[sequences->count].position = pos;
-                            sequences->data[sequences->count].length = 2 + (size_t)L; // %x + accepted prefix length
-                            sequences->data[sequences->count].color = color;
-                            sequences->count++;
-
-                            // advance main index to just after the accepted prefix
-                            i = code_start + (size_t)L;
-                            found = true;
-                            XFREE(part);
-                            break;
                         }
+                        sequences->data[sequences->count].position = pos;
+                        sequences->data[sequences->count].length = 2 + (size_t)L; // %x + accepted prefix length
+                        sequences->data[sequences->count].color = color;
+                        sequences->count++;
+
+                        // advance main index to just after the accepted prefix
+                        i = code_start + (size_t)L;
+                        found = true;
                         XFREE(part);
+                        break;
                     }
-                }
-                else
-                {
-                    // Prefer shortest-first for plain letter sequences so %xn in 'nlain' matches 'n' not 'nlain'.
-                    for (size_t L = 1; L <= code_len; L++)
-                    {
-                        char *part = XMALLOC(L + 1, "code part");
-                        if (!part)
-                        {
-                            XFREE(full);
-                            return false;
-                        }
-                        XMEMCPY(part, full, L);
-                        part[L] = '\0';
-
-                        if (ansi_parse_color_from_string(&color, part, false))
-                        {
-                            // Ensure the parsed color actually sets something (not a noop)
-                            bool has_effect = false;
-                            if (color.foreground.is_set == ColorStatusSet || color.background.is_set == ColorStatusSet)
-                                has_effect = true;
-                            if (color.reset == ColorStatusReset || color.highlight != ColorStatusNone || color.underline != ColorStatusNone || color.flash != ColorStatusNone || color.inverse != ColorStatusNone)
-                                has_effect = true;
-                            if (!has_effect)
-                            {
-                                XFREE(part);
-                                continue; // try next
-                            }
-                            // Update current highlight state
-                            if (color.highlight == ColorStatusSet) {
-                                current_highlight = true;
-                            } else if (color.highlight == ColorStatusReset) {
-                                current_highlight = false;
-                            }
-                            if (color.reset == ColorStatusReset) {
-                                current_highlight = false;
-                            }
-                            // Apply current highlight to color changes
-                            if ((color.foreground.is_set == ColorStatusSet || color.background.is_set == ColorStatusSet) && color.highlight == ColorStatusNone) {
-                                color.highlight = current_highlight ? ColorStatusSet : ColorStatusNone;
-                            }
-
-                            // Resize array if needed
-                            if (sequences->count >= capacity)
-                            {
-                                capacity = capacity ? capacity * 2 : 4;
-                                sequences->data = XREALLOC(sequences->data, capacity * sizeof(ColorSequenceData), "sequences array");
-                                if (!sequences->data)
-                                {
-                                    XFREE(part);
-                                    XFREE(full);
-                                    return false;
-                                }
-                            }
-                            sequences->data[sequences->count].position = pos;
-                            sequences->data[sequences->count].length = 2 + (size_t)L; // %x + accepted prefix length
-                            sequences->data[sequences->count].color = color;
-                            sequences->count++;
-
-                            // advance main index to just after the accepted prefix
-                            i = code_start + (size_t)L;
-                            found = true;
-                            XFREE(part);
-                            break;
-                        }
-                        XFREE(part);
-                    }
+                    XFREE(part);
                 }
 
                 XFREE(full);
