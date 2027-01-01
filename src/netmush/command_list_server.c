@@ -18,6 +18,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
+#include "db_storage.h"
 
 #include <dlfcn.h>
 #include <libgen.h>
@@ -659,6 +660,7 @@ static const struct
 	{"Object structures", mem_objects, true},
 	{"mushconf/mushstate", mem_settings, true},
 	{"Object pipelines", mem_pipelines, true},
+	{"Database in memory", dddb_used, false},
 	{"Name caches", mem_names, true},
 	{"Raw Memory", total_rawmemory, true},
 	{"Command table", mem_commands, true},

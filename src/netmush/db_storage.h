@@ -1,7 +1,7 @@
 /**
  * @file db_storage.h
  * @author TinyMUSH development team (https://github.com/TinyMUSH)
- * @brief Abstract database backend interface for GDBM and LMDB
+ * @brief Abstract database backend interface for LMDB, GDBM and the memory
  * @ingroup db
  * @version 4.0
  *
@@ -19,11 +19,10 @@
 /**
  * @brief Abstract database backend operations
  * 
- * This structure defines the interface that both GDBM and LMDB backends
- * must implement. It allows runtime selection of the database engine.
+ * This structure defines the interface that the backends must implement.
  */
 typedef struct db_backend {
-    const char *name;                                                   /**< Backend name (e.g., "GDBM", "LMDB") */
+    const char *name;                                                   /**< Backend name ("GDBM", "LMDB", "memory") */
     
     /* Initialization and configuration */
     void (*setsync)(int flag);                                          /**< Configure sync mode */
@@ -34,9 +33,12 @@ typedef struct db_backend {
     int (*optimize)(void);                                              /**< Optimize/reorganize database */
     int (*commit)(void);                                                /**< Commit the grouped writes, NULL if there are none */
     bool (*is_full)(void);                                              /**< Enough grouped writes to commit them now, or NULL */
+    void (*detach)(void);                                               /**< In a child process: its writes are only for itself. NULL if they go to the database of its parent */
+    size_t (*used)(void);                                               /**< Memory used by the records, NULL if they are not in memory */
     
     /* Core operations */
     UDB_DATA (*get)(UDB_DATA gamekey, unsigned int type);              /**< Fetch record */
+    bool (*peek)(UDB_DATA gamekey, unsigned int type, UDB_DATA *gamedata); /**< Record in the memory of the backend, not to free or to keep, or NULL if there is no such function */
     int (*put)(UDB_DATA gamekey, UDB_DATA gamedata, unsigned int type); /**< Store record */
     int (*del)(UDB_DATA gamekey, unsigned int type);                   /**< Delete record */
     
@@ -55,15 +57,24 @@ extern db_backend_t gdbm_backend;
 extern db_backend_t lmdb_backend;
 #endif
 
+#ifdef USE_MEMORY
+extern db_backend_t memory_backend;
+#endif
+
 /* Wrapper functions that delegate to current_backend */
 void dddb_setsync(int flag);
 int dddb_optimize(void);
 int dddb_commit(void);
 bool dddb_is_full(void);
+bool dddb_is_private(void);
+void dddb_detach(void);
+size_t dddb_used(void);
+const char *dddb_name(void);
 int dddb_init(void);
 int dddb_clear(void);
 int dddb_setfile(char *fil);
 bool dddb_close(void);
 UDB_DATA db_get(UDB_DATA gamekey, unsigned int type);
+bool db_peek(UDB_DATA gamekey, unsigned int type, UDB_DATA *gamedata);
 int db_put(UDB_DATA gamekey, UDB_DATA gamedata, unsigned int type);
 int db_del(UDB_DATA gamekey, unsigned int type);

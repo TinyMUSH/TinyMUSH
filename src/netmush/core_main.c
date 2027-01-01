@@ -1406,37 +1406,31 @@ static void load_flatfile(char *path, bool skip_modules, bool force_modules)
 	log_write(LOG_ALWAYS, "INI", "DONE", "Flatfile successfully loaded and written to database");
 }
 
-#ifdef USE_LMDB
 /**
- * @brief Tell if there is a LMDB database, a directory that contains data.mdb
+ * @brief Tell if there is a file or a directory for a database
  *
- * @param name Name of the database, without its .lmdb extension
+ * @param name   Name of the database
+ * @param suffix What an engine adds to this name
  */
-static bool lmdb_exists(const char *name)
+static bool database_file_exists(const char *name, const char *suffix)
 {
-	char *dir = XASPRINTF("dir", "%s/%s.lmdb", mushconf.dbhome, name);
-	char *data = XASPRINTF("data", "%s/data.mdb", dir);
-	bool found = fileexist(dir) || fileexist(data);
-	XFREE(data);
-	XFREE(dir);
+	char *path = XASPRINTF("path", "%s/%s%s", mushconf.dbhome, name, suffix);
+	bool found = fileexist(path);
+	XFREE(path);
 	return found;
 }
-#endif
 
 /**
- * @brief Tell if this game has a database, in any format that the server can find
+ * @brief Tell if this game has a database that this server can read
  */
 static bool database_exists(void)
 {
-	char *s = XASPRINTF("s", "%s/%s", mushconf.dbhome, mushconf.db_file);
-	bool found = fileexist(s);
-	XFREE(s);
-
-#ifdef USE_LMDB
-	if (!found)
-	{
-		found = lmdb_exists(mushconf.db_file);
-	}
+#if defined(USE_MEMORY)
+	return database_file_exists(mushconf.db_file, ".mem");
+#elif defined(USE_GDBM)
+	return database_file_exists(mushconf.db_file, "");
+#else
+	bool found = database_file_exists(mushconf.db_file, ".lmdb");
 
 	if (!found)
 	{
@@ -1447,14 +1441,31 @@ static bool database_exists(void)
 		if (dot)
 		{
 			*dot = '\0';
-			found = lmdb_exists(name);
+			found = database_file_exists(name, ".lmdb");
 		}
 
 		XFREE(name);
 	}
-#endif
 
 	return found;
+#endif
+}
+
+/**
+ * @brief Stop if the database of this game is for a server built with another engine: a new empty game must not hide it
+ */
+static void refuse_other_engine(void)
+{
+	static const char *suffixes[] = {".lmdb", ".mem", ""};
+
+	for (size_t i = 0; i < sizeof(suffixes) / sizeof(suffixes[0]); i++)
+	{
+		if (database_file_exists(mushconf.db_file, suffixes[i]))
+		{
+			log_write(LOG_ALWAYS, "INI", "FATAL", "%s/%s%s is the database of a server built with another engine than %s. Nothing was changed: see \"Change the Database\" in INSTALL.md, or use --mindb for a new game.", mushconf.dbhome, mushconf.db_file, suffixes[i], dddb_name());
+			exit(EXIT_FAILURE);
+		}
+	}
 }
 
 /**
@@ -1465,6 +1476,11 @@ static bool database_exists(void)
 static void open_database(bool mindb)
 {
 	bool new_database = !database_exists();
+
+	if (new_database && !mindb)
+	{
+		refuse_other_engine();
+	}
 
 	if (new_database)
 	{

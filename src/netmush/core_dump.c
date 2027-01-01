@@ -18,6 +18,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
+#include "db_storage.h"
 
 #include <errno.h>
 #include <string.h>
@@ -192,7 +193,8 @@ void dump_database(void)
  */
 void fork_and_dump(dbref player, dbref cause, int key)
 {
-	bool done = true;
+	/* A child cannot save the changes of its parent when the database is in memory. It can still write a flatfile */
+	bool done = true, forked = mushconf.fork_dump && ((key & DUMP_FLATFILE) || !dddb_is_private());
 
 	if (mushconf.dump_msg)
 	{
@@ -235,13 +237,14 @@ void fork_and_dump(dbref player, dbref cause, int key)
 
 	if (!key || (key & DUMP_STRUCT) || (key & DUMP_FLATFILE))
 	{
-		if (mushconf.fork_dump)
+		if (forked)
 		{
 			mushstate.dumper = fork();
 
 			if (mushstate.dumper == 0)
 			{
 				slaves_leave();
+				dddb_detach();
 			}
 		}
 		else
@@ -260,7 +263,7 @@ void fork_and_dump(dbref player, dbref cause, int key)
 				done = dump_database_internal(DUMP_DB_NORMAL) && done;
 			}
 
-			if (mushconf.fork_dump)
+			if (forked)
 			{
 				_exit(done ? EXIT_SUCCESS : EXIT_FAILURE);
 			}
@@ -287,7 +290,7 @@ void fork_and_dump(dbref player, dbref cause, int key)
 	}
 
 	/* With another process, it is not finished: see mushstate.dump_status */
-	if (!mushconf.fork_dump)
+	if (!forked)
 	{
 		if (done)
 		{

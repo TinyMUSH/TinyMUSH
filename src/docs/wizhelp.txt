@@ -408,7 +408,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
                   channels have their own files next to it. These files are
                   for this version or a later one: "dbconvert -3" writes the
                   format of TinyMUSH 3.
-     optimize   - Optimize the GDBM database store, reducing its disk usage.
+     optimize   - Optimize the database store, reducing its disk usage, with
+                  GDBM or a database in memory. LMDB does not need it.
                   This takes longer than a regular database save.
      structure  - Dump the structure portion of the database to a flat file
                   (the "numeric database").
@@ -2127,8 +2128,9 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   The changes of objects, flags and attributes are written together to the
   database every so many seconds, and also at each @dump, @restart and
   @shutdown.  A power failure or a 'kill -9' loses the changes that are not
-  written yet.  With LMDB, the default database, it never damages the
-  database, and a command is never written by half.
+  written yet.  With LMDB, the default database, and with the database in
+  memory, it never damages the database, and a command is never written by
+  half.
   With 0, each change of an attribute is written at once, and the server
   waits for the disk: this is much slower.
   Mail and channels are written at the same time, if they changed.  In a
@@ -2576,6 +2578,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
   separate process to perform the dump.  While enabling this parameter reduces
   the amount of time needed to perform the dump, it requires that the system
   have enough free swap space to hold a second copy of the running game.
+  When the whole database is in memory, only @dump/flatfile uses another
+  process: the other dumps are short, and the server does them itself.
 
 & forwardlist_limit
   Config directive: forwardlist_limit <num>.  Default: 100
@@ -3264,7 +3268,8 @@ See also: exit_attr_defaults, player_attr_defaults, room_attr_defaults,
  
   Specifies the MUSH's name as it is used in its log files. It also gives
   their names to the files of the game: with the default value, the log is
-  netmush.log and the database is netmush.db.lmdb, or netmush.db with GDBM.
+  netmush.log and the database is netmush.db.lmdb, or netmush.db with GDBM,
+  or netmush.db.mem for a database in memory.
   Do not change it in an existing game without renaming these files.
  
   See also: mush_name.

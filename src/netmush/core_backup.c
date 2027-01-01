@@ -18,6 +18,7 @@
 #include "macros.h"
 #include "externs.h"
 #include "prototypes.h"
+#include "db_storage.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -177,6 +178,7 @@ void fork_and_backup(void)
 	{
 		/* Child: do the backup and exit */
 		slaves_leave();
+		dddb_detach();
 		backup_mush(NOTHING, NOTHING, 0);
 		_exit(EXIT_SUCCESS);
 	}
@@ -545,11 +547,7 @@ static void write_server(FILE *fp)
 	strftime(date, sizeof(date), "%Y-%m-%d %H:%M:%S %z", localtime(&now));
 	uname(&os);
 	fprintf(fp, "created\t%s\ngame\t%s\nserver\t%s\nsystem\t%s %s %s\n", date, name, mushstate.version.versioninfo, os.sysname, os.release, os.machine);
-#ifdef USE_LMDB
-	fprintf(fp, "engine\tLMDB\n");
-#else
-	fprintf(fp, "engine\tGDBM\n");
-#endif
+	fprintf(fp, "engine\t%s\n", dddb_name());
 	fprintf(fp, "charset\t%s\nobjects\t%d\nmodules\t", (mushconf.charset == CHARSET_UTF8) ? "utf-8" : "legacy", mushstate.db_top);
 
 	for (MODULE *mp = mushstate.modules_list; mp != NULL; mp = mp->next)
