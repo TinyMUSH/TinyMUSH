@@ -356,14 +356,49 @@ void fun_gridset(char *buff, char **bufc, dbref player, dbref caller, dbref caus
     }
 }
 
+/** @brief Write a cell of a grid. Nothing if it is empty or outside */
+static void write_grid_cell(char *buff, char **bufc, const OBJGRID *ogp, int r, int c)
+{
+    if (r >= 0 && c >= 0 && r < ogp->rows && c < ogp->cols && ogp->data[r][c])
+    {
+        XSAFELBSTR(ogp->data[r][c], buff, bufc);
+    }
+}
+
+/**
+ * @brief Write a row of a grid
+ *
+ * @param buff    Output buffer
+ * @param bufc    Output buffer tracker
+ * @param ogp     Grid
+ * @param r       Row, from 0
+ * @param x_elems Columns to write
+ * @param n_x     How many, or -1 for all the columns of the grid
+ * @param csep    Separator
+ */
+static void write_grid_row(char *buff, char **bufc, const OBJGRID *ogp, int r, char **x_elems, int n_x, const Delim *csep)
+{
+    const int count = (n_x == -1) ? ogp->cols : n_x;
+
+    for (int i = 0; i < count && *bufc - buff < LBUF_SIZE - 1; i++)
+    {
+        if (i != 0)
+        {
+            print_separator(csep, buff, bufc);
+        }
+
+        write_grid_cell(buff, bufc, ogp, r, (n_x == -1) ? i : grid_index(x_elems[i]));
+    }
+}
+
 /** @brief grid([\<rows>[,\<columns>[,\<column separator>[,\<row separator>]]]]): read the grid, or a part of it */
 void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
     Delim csep, rsep;
     OBJGRID *ogp;
     char *xlist, *ylist;
-    int n_x, n_y, r, c, i, j;
-    char **x_elems, **y_elems;
+    int n_x, n_y, r, c, i;
+    char **x_elems = NULL, **y_elems = NULL;
 
     if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 0, 4, buff, bufc))
     {
@@ -397,10 +432,7 @@ void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
         r = grid_index(fargs[0]);
         c = grid_index(fargs[1]);
 
-        if (!((r < 0) || (c < 0) || (r >= ogp->rows) || (c >= ogp->cols) || (ogp->data[r][c] == NULL)))
-        {
-            XSAFELBSTR((ogp)->data[(r)][(c)], buff, bufc);
-        }
+        write_grid_cell(buff, bufc, ogp, r, c);
 
         return;
     }
@@ -454,79 +486,23 @@ void fun_grid(char *buff, char **bufc, dbref player, dbref caller, dbref cause, 
                 print_separator(&rsep, buff, bufc);
             }
 
-            if (n_x == -1)
-            {
-                for (c = 0; c < ogp->cols && *bufc - buff < LBUF_SIZE - 1; c++)
-                {
-                    if (c != 0)
-                    {
-                        print_separator(&csep, buff, bufc);
-                    }
-                    if (!((r < 0) || (c < 0) || (r >= ogp->rows) || (c >= ogp->cols) || (ogp->data[r][c] == NULL)))
-                    {
-                        XSAFELBSTR(ogp->data[r][c], buff, bufc);
-                    }
-                }
-            }
-            else
-            {
-                for (i = 0; i < n_x && *bufc - buff < LBUF_SIZE - 1; i++)
-                {
-                    c = grid_index(x_elems[i]);
-                    if (i != 0)
-                    {
-                        print_separator(&csep, buff, bufc);
-                    }
-                    if (!((r < 0) || (c < 0) || (r >= ogp->rows) || (c >= ogp->cols) || (ogp->data[r][c] == NULL)))
-                    {
-                        XSAFELBSTR(ogp->data[r][c], buff, bufc);
-                    }
-                }
-            }
+            write_grid_row(buff, bufc, ogp, r, x_elems, n_x, &csep);
         }
     }
     else
     {
-        for (j = 0; j < n_y && *bufc - buff < LBUF_SIZE - 1; j++)
+        for (i = 0; i < n_y && *bufc - buff < LBUF_SIZE - 1; i++)
         {
-            if (j != 0)
+            if (i != 0)
             {
                 print_separator(&rsep, buff, bufc);
             }
 
-            r = grid_index(y_elems[j]);
+            r = grid_index(y_elems[i]);
 
-            if (!((r < 0) || (r >= ogp->rows)))
+            if (r >= 0 && r < ogp->rows)
             {
-                if (n_x == -1)
-                {
-                    for (c = 0; c < ogp->cols && *bufc - buff < LBUF_SIZE - 1; c++)
-                    {
-                        if (c != 0)
-                        {
-                            print_separator(&csep, buff, bufc);
-                        }
-                        if (!((r < 0) || (c < 0) || (r >= ogp->rows) || ((c) >= ogp->cols) || (ogp->data[r][c] == NULL)))
-                        {
-                            XSAFELBSTR(ogp->data[r][c], buff, bufc);
-                        }
-                    }
-                }
-                else
-                {
-                    for (i = 0; i < n_x && *bufc - buff < LBUF_SIZE - 1; i++)
-                    {
-                        c = grid_index(x_elems[i]);
-                        if (i != 0)
-                        {
-                            print_separator(&csep, buff, bufc);
-                        }
-                        if (!((r < 0) || (c < 0) || (r >= ogp->rows) || (c >= ogp->cols) || (ogp->data[r][c] == NULL)))
-                        {
-                            XSAFELBSTR(ogp->data[r][c], buff, bufc);
-                        }
-                    }
-                }
+                write_grid_row(buff, bufc, ogp, r, x_elems, n_x, &csep);
             }
         }
     }
