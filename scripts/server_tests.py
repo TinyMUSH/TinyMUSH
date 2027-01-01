@@ -12607,7 +12607,9 @@ def test_snapshot(new_server, checks):
     joe.run(f"@destroy/instant {box}")
     wizard.run("@dbck")
     wizard.run("@dbck")
-    time.sleep(1.1)  # An object is known by its number and its date
+    # An object is known by its number and its date: wait for the clock of the game, which can be late
+    born = int(value("secs()"))
+    wait_for(lambda: int(value("secs()")) > born)
     other = "#" + re.search(r"#(\d+)", value("create(Other,10)", joe)).group(1)
     checks.check("the same number", other == box)
     says("none for the new object", joe, f"@snapshot/list {box}", "0 snapshots.")
