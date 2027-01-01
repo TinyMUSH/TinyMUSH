@@ -10239,6 +10239,27 @@ def test_destroyed_carrier(new_server, checks):
     checks.check("in the case", value(f"loc({stone})") == case == value(f"home({stone})") == value("home(*Joe)"), value(f"loc({stone}) home({stone}) home(*Joe)"))
     joe.run("@destroy/instant Case")
     checks.check("the thing of a destroyed home", value(f"type({case})") != "THING" and value(f"loc({stone})") == "#0" and stone in value("lcon(#0)").split(), value(f"loc({stone})"))
+    # The home of Joe does not exist any more
+    other = re.search(r"#\d+|number \d+", wizard.run("@dig Attic"))[0].replace("number ", "#")
+    wizard.run(f"@tel *Joe={other}")
+    joe.run("home")
+    checks.check("home after its destruction", value("loc(*Joe)") == "#0", value("loc(*Joe)"))
+
+    # A player who goes home sees the room, and its attribute moves the next thing of the box at once
+    box, first, second = (re.search(r"#\d+", wizard.run(f"@create {name}"))[0] for name in ("Box", "First", "Second"))
+    wizard.run("@desc #0=A room.")
+    wizard.run(f"@adesc #0=@tel {second}={other}")
+    wizard.run("@set #0/adesc=now")
+
+    for thing in (first, second, "*Joe"):
+        wizard.run(f"@tel {thing}={box}")
+
+    checks.check("in the box", value(f"lcon({box})") == f"{value('num(*Joe)')} {second} {first}", value(f"lcon({box})"))
+    wizard.run(f"@destroy/instant {box}")
+    places = value(f"loc(*Joe) loc({second}) loc({first})".replace(" ", "] ["))
+    checks.check("a thing that moves during the destruction", places == f"#0 {other} #0", places)
+    wizard.run("@wipe #0")
+
     log = read_file(os.path.join(server.dir, "output.log"))
     wizard.run("@dbck")
     added = read_file(os.path.join(server.dir, "output.log"))[len(log):]

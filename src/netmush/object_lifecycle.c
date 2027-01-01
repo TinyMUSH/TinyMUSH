@@ -725,47 +725,47 @@ void divest_object(dbref thing)
 /** @brief Send home what an object contains, and destroy its exits, before it is destroyed */
 void empty_obj(dbref obj)
 {
-	dbref targ, next;
+	dbref targ, next, *all;
+	int count;
 
 	/* It is not a home any more: new_home() could send back here what it contains */
 	s_Going(obj);
 
 	/*
-	 * Send the contents home
+	 * Send the contents home. The commands that run when one arrives can move the others
 	 */
-	for (targ = Contents(obj); targ != NOTHING; targ = next)
+	all = copy_list(Contents(obj), &count);
+
+	for (int i = 0; i < count; i++)
 	{
-		next = Next(targ);
+		targ = all[i];
 
-		if (next == targ)
+		if (!Good_obj(targ) || !Has_location(targ))
 		{
-			break;
+			Log_simple_err(targ, obj, "Funny object type in contents list of GOING location.");
+			continue;
 		}
 
-		if (!Has_location(targ))
+		if (Location(targ) != obj)
 		{
-			Log_simple_err(targ, obj, "Funny object type in contents list of GOING location. Flush terminated.");
-			break;
+			continue;
 		}
-		else if (Location(targ) != obj)
-		{
-			Log_header_err(targ, obj, Location(targ), 1, "Location", "indicates object really in another location during cleanup of GOING location.  Flush terminated.");
-			break;
-		}
-		else
-		{
-			s_Location(targ, NOTHING);
-			s_Next(targ, NOTHING);
 
-			if (Home(targ) == obj)
-			{
-				s_Home(targ, new_home(targ));
-			}
+		s_Contents(obj, remove_first(Contents(obj), targ));
+		s_Location(targ, NOTHING);
+		s_Next(targ, NOTHING);
 
-			move_via_generic(targ, HOME, NOTHING, 0);
-			divest_object(targ);
+		if (Home(targ) == obj)
+		{
+			s_Home(targ, new_home(targ));
 		}
+
+		move_via_generic(targ, HOME, NOTHING, 0);
+		divest_object(targ);
 	}
+
+	XFREE(all);
+
 	/*
 	 * Destroy the exits
 	 */

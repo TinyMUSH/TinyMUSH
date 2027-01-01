@@ -124,18 +124,19 @@ dbref *copy_list(dbref first, int *count)
 /**
  * @brief Where an object goes when it goes home
  *
- * It can carry its home: it then goes to the home of its owner, or to the default one.
+ * It can carry its home, or its home was just destroyed: it then goes to the home of
+ * its owner, or to the default one.
  *
  * @param thing Object
- * @return The place, or NOTHING if its home does not exist
+ * @return The place
  */
 dbref way_home(dbref thing)
 {
 	const dbref home = Home(thing), others[] = {Home(Owner(thing)), mushconf.default_home, mushconf.start_home, mushconf.start_room};
 
-	if (!Good_obj(home) || !is_within(home, thing))
+	if (Good_obj(home) && !is_within(home, thing))
 	{
-		return Good_obj(home) ? home : NOTHING;
+		return home;
 	}
 
 	for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++)
