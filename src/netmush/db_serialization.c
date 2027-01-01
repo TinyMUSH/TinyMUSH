@@ -36,6 +36,12 @@
 /* With more attributes, it is faster to keep the object in a pipeline than to search its record each time */
 #define PEEK_ATTRIBUTES 64
 
+/* An object that is read again and again also gets a pipeline: PEEK_READS times, with less than PEEK_DISTANCE reads of others
+ * in between. With more objects than pipelines, in turn, the distance is longer: they would only push each other out. */
+#define PEEK_READS 16
+#define PEEK_DISTANCE (4 * NUM_OBJPIPES)
+#define PEEK_OBJECTS 1024 /* A power of 2 */
+
 /** @brief Free an object of the cache, and its attributes */
 static void objfree(UDB_OBJECT *o)
 {
@@ -492,8 +498,39 @@ static UDB_OBJECT *get_free_objpipe(unsigned int obj)
     return mushstate.objpipes[j];
 }
 
+/** @brief Tell if an object without a pipeline is read so often that it needs one */
+static bool is_read_often(unsigned int obj)
+{
+    static struct
+    {
+        unsigned int obj;  /* Object */
+        unsigned int last; /* Value of the clock at its last read */
+        int reads;         /* Reads that were close to one another */
+    } objects[PEEK_OBJECTS], *o;
+    static unsigned int clock = 0;
+
+    o = &objects[obj & (PEEK_OBJECTS - 1)];
+    clock++;
+
+    if (o->obj != obj || clock - o->last > PEEK_DISTANCE)
+    {
+        o->obj = obj;
+        o->reads = 0;
+    }
+
+    o->last = clock;
+
+    if (++o->reads < PEEK_READS)
+    {
+        return false;
+    }
+
+    o->reads = 0;
+    return true;
+}
+
 /**
- * @brief Read an attribute in the record of its object, if the database is in memory: the other attributes are not copied
+ * @brief Read an attribute in the record of its object, if the database can show it: the other attributes are not copied
  *
  * @param anum  Attribute
  * @param obj   Object without a pipeline
@@ -508,7 +545,7 @@ static bool peek_attrib(int anum, unsigned int obj, char **value)
 
     *value = NULL;
 
-    if (!db_peek((UDB_DATA){&obj, sizeof(obj)}, DBTYPE_ATTRIBUTE, &record))
+    if (is_read_often(obj) || !db_peek((UDB_DATA){&obj, sizeof(obj)}, DBTYPE_ATTRIBUTE, &record))
     {
         return false;
     }

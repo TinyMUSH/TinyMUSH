@@ -73,15 +73,15 @@ bool dddb_is_full(void)
  */
 bool dddb_is_private(void)
 {
-    return current_backend && current_backend->detach;
+    return current_backend && current_backend->is_private;
 }
 
 /**
- * @brief In a child process: leave the database to the parent, if the backend asks for it
+ * @brief Tell the backend that this is now a child process, for a dump or a backup
  */
 void dddb_detach(void)
 {
-    if (dddb_is_private()) {
+    if (current_backend && current_backend->detach) {
         current_backend->detach();
     }
 }

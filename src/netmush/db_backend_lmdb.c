@@ -52,6 +52,8 @@ static size_t lmdb_mapsize = LMDB_DEFAULT_MAPSIZE;
  * db_commit_interval seconds. After a power failure, the database is as it was at the last commit.
  */
 static MDB_txn *lmdb_batch = NULL;    /* Transaction with the writes to commit, or NULL */
+static MDB_txn *lmdb_reader = NULL;   /* Transaction for reading, used again for each read, or NULL */
+static bool lmdb_child = false;         /* This process is a dump or a backup: its parent writes at the same time */
 static size_t lmdb_batch_size = 0;    /* Estimated size of the pages that it changed */
 
 /*
@@ -62,6 +64,7 @@ static size_t lmdb_batch_size = 0;    /* Estimated size of the pages that it cha
 #define LMDB_BATCH_FULL (64UL * 1024UL * 1024UL)
 #define LMDB_BATCH_MAX (512UL * 1024UL * 1024UL)
 #define LMDB_WRITE_COST (64UL * 1024UL)         /* Pages of the tree that a write can change, at most */
+#define LMDB_PEEK_KEY 16                        /* Longest key of lmdb_peek(), which reads objects */
 
 /*
  * LMDB is working. A fatal signal can come at that moment, and its handler also uses the database:
@@ -128,6 +131,16 @@ static void lmdb_setsync(int flag)
         {
             log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_setsync: mdb_env_sync failed: %s", mdb_strerror(rc));
         }
+    }
+}
+
+/** @brief Forget the transaction for reading */
+static void lmdb_free_reader(void)
+{
+    if (lmdb_reader)
+    {
+        mdb_txn_abort(lmdb_reader);
+        lmdb_reader = NULL;
     }
 }
 
@@ -539,6 +552,7 @@ static bool lmdb_close(void)
     else if (lmdb_env != NULL)
     {
         lmdb_commit();
+        lmdb_free_reader();
         mdb_env_sync(lmdb_env, 1); /* Closing does not do it */
         mdb_env_close(lmdb_env);
         lmdb_env = NULL;
@@ -547,6 +561,81 @@ static bool lmdb_close(void)
     lmdb_db_initted = 0;
     lmdb_mapsize = LMDB_DEFAULT_MAPSIZE;
     return true;
+}
+
+/**
+ * @brief Get a transaction to read: the shared one, which sees the writes that are not committed yet, or the one for reading
+ *
+ * @return NULL after an error
+ */
+static MDB_txn *lmdb_read_begin(void)
+{
+    int rc;
+
+    if (lmdb_batch)
+    {
+        return lmdb_batch;
+    }
+
+    rc = lmdb_reader ? mdb_txn_renew(lmdb_reader) : mdb_txn_begin(lmdb_env, NULL, MDB_RDONLY, &lmdb_reader);
+
+    if (rc != 0)
+    {
+        log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_read_begin: cannot start a transaction: %s", mdb_strerror(rc));
+        lmdb_free_reader();
+        return NULL;
+    }
+
+    return lmdb_reader;
+}
+
+/** @brief End a read. The transaction for reading is kept: a new one for each read takes longer than the read */
+static void lmdb_read_end(MDB_txn *txn)
+{
+    if (txn != lmdb_batch)
+    {
+        mdb_txn_reset(txn);
+    }
+}
+
+/**
+ * @brief Look at a record in the memory of LMDB, without a copy
+ *
+ * @param gamekey  Key
+ * @param type     DBTYPE_*
+ * @param gamedata Gets the record, or a NULL pointer if there is none. Only a commit can change these pages, and this
+ *                 process makes none before its next write
+ * @return false if the database cannot be used now
+ */
+static bool lmdb_peek(UDB_DATA gamekey, unsigned int type, UDB_DATA *gamedata)
+{
+    char keybuf[LMDB_PEEK_KEY + sizeof(unsigned int)];
+    MDB_val key = {0, keybuf}, data = {0, NULL};
+    MDB_txn *txn;
+    int rc;
+
+    /* With another process that commits, these pages could change before the caller copies them */
+    if (lmdb_child || mushstate.dumper > 0 || !lmdb_db_initted || !gamekey.dptr || gamekey.dsize < 0 || gamekey.dsize > LMDB_PEEK_KEY || !lmdb_enter())
+    {
+        return false;
+    }
+
+    XMEMCPY(keybuf, gamekey.dptr, gamekey.dsize);
+    XMEMCPY(keybuf + gamekey.dsize, &type, sizeof(type));
+    key.mv_size = (size_t)gamekey.dsize + sizeof(type);
+
+    if ((txn = lmdb_read_begin()) == NULL)
+    {
+        lmdb_leave();
+        return false;
+    }
+
+    rc = mdb_get(txn, lmdb_dbi, &key, &data);
+    lmdb_read_end(txn);
+    lmdb_leave();
+    gamedata->dptr = rc == 0 ? data.mv_data : NULL;
+    gamedata->dsize = rc == 0 ? (int)data.mv_size : 0;
+    return rc == 0 || rc == MDB_NOTFOUND;
 }
 
 /**
@@ -593,9 +682,7 @@ static UDB_DATA lmdb_get(UDB_DATA gamekey, unsigned int type)
         return gamedata;
     }
 
-    /* The shared transaction sees the writes that are not committed yet */
-    if (!(txn = lmdb_batch) && (rc = mdb_txn_begin(lmdb_env, NULL, MDB_RDONLY, &txn)) != 0) {
-        log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_get: mdb_txn_begin failed: %s", mdb_strerror(rc));
+    if ((txn = lmdb_read_begin()) == NULL) {
         lmdb_leave();
         XFREE(keybuf);
         return gamedata;
@@ -612,10 +699,7 @@ static UDB_DATA lmdb_get(UDB_DATA gamekey, unsigned int type)
         log_write(LOG_ALWAYS, "DB", "WARN", "lmdb_get: mdb_get failed: %s", mdb_strerror(rc));
     }
 
-    if (txn != lmdb_batch) {
-        mdb_txn_abort(txn);  /* Read-only, so abort is fine */
-    }
-
+    lmdb_read_end(txn);
     lmdb_leave();
     XFREE(keybuf);
     return gamedata;
@@ -718,6 +802,12 @@ static int lmdb_del(UDB_DATA gamekey, unsigned int type)
     return rc;
 }
 
+/** @brief This is now the process of a dump or of a backup */
+static void lmdb_detach(void)
+{
+    lmdb_child = true;
+}
+
 /** @brief In the same transaction as the next writes: if the server stops before they are committed, nothing is lost */
 static int lmdb_clear(void)
 {
@@ -750,6 +840,8 @@ db_backend_t lmdb_backend = {
     .commit = lmdb_commit,
     .is_full = lmdb_is_full,
     .get = lmdb_get,
+    .peek = lmdb_peek,
+    .detach = lmdb_detach,
     .put = lmdb_put,
     .del = lmdb_del,
     .private_data = NULL

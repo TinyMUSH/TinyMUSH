@@ -20,13 +20,24 @@
 #include "prototypes.h"
 
 #include <errno.h>
+#include <math.h>
 #include <string.h>
+#include <time.h>
 #include <netinet/in.h>
 #include <fcntl.h>
 #include <unistd.h>
 
-#define PORT_TRIES 100       /*!< At startup, tenths of a second to wait for the ports in use, all together */
-#define PORT_TRIES_RESTART 10 /*!< The same for the new ports of a restart: the players wait too */
+#define PORT_WAIT 10        /*!< At startup, seconds to wait for the ports in use, all together */
+#define PORT_WAIT_RESTART 1 /*!< The same for the new ports of a restart: the players wait too */
+
+/** @brief Time of a clock that nobody changes, in seconds */
+static double monotonic_seconds(void)
+{
+	struct timespec now = {0};
+
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	return (double)now.tv_sec + now.tv_nsec / 1e9;
+}
 
 /**
  * @brief Create the TCP socket of the server and reserve its port
@@ -99,19 +110,26 @@ static int _bsd_socket_create(int port, bool local)
 	int refused = bind(sock_fd, address, size);
 
 	/* The connection program of a server that was killed releases the port a moment after it, more on a busy computer */
-	static int waited = 0;
-	int limit = mushstate.restarting ? PORT_TRIES_RESTART : PORT_TRIES;
+	static double waited = 0;
+	double limit = (mushstate.restarting ? PORT_WAIT_RESTART : PORT_WAIT) - waited;
 
-	if (refused < 0 && errno == EADDRINUSE && waited < limit)
+	if (refused < 0 && errno == EADDRINUSE && limit > 0)
 	{
-		log_write(LOG_ALWAYS, "NET", "WAIT", "Port %d is in use: waiting for it, %d seconds at most.", port, (limit - waited + 9) / 10);
-		errno = EADDRINUSE;
-	}
+		double start = monotonic_seconds();
 
-	for (; refused < 0 && errno == EADDRINUSE && waited < limit; waited++)
-	{
-		usleep(100000);
-		refused = bind(sock_fd, address, size);
+		log_write(LOG_ALWAYS, "NET", "WAIT", "Port %d is in use: waiting for it, %.0f seconds at most.", port, ceil(limit));
+
+		/* A clock, and not a number of tries: some systems take a long time to refuse a port */
+		do
+		{
+			usleep(100000);
+			refused = bind(sock_fd, address, size);
+		} while (refused < 0 && errno == EADDRINUSE && monotonic_seconds() - start < limit);
+
+		int error = errno;
+
+		waited += monotonic_seconds() - start;
+		errno = error;
 	}
 
 	if (refused < 0)
