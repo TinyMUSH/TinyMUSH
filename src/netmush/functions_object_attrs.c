@@ -598,20 +598,19 @@ void fun_private(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 }
 
 /**
- * @brief This function returns the value of &lt;obj&gt;/&lt;attr&gt;, as if retrieved via
- *        the get() function, if the attribute exists and is readable by Player
+ * @brief Write an attribute, or the default text without it
  *
- * @param buff Output buffer
- * @param bufc Output buffer tracker
- * @param player DBref of player
- * @param caller DBref of caller
- * @param cause DBref of cause
- * @param fargs Function's arguments
- * @param nfargs Not used
- * @param cargs Command's arguments
- * @param ncargs Number of command's arguments
+ * @param buff     Output buffer
+ * @param bufc     Output buffer tracker
+ * @param player   DBref of player
+ * @param caller   DBref of caller
+ * @param cause    DBref of cause
+ * @param fargs    Attribute and default text, not evaluated yet
+ * @param cargs    Command's arguments
+ * @param ncargs   Number of command's arguments
+ * @param evaluate Evaluate the attribute?
  */
-void fun_default(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+static void attribute_or_default(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], char *cargs[], int ncargs, bool evaluate)
 {
 	dbref thing = NOTHING, aowner = NOTHING;
 	int attrib = 0, aflags = 0, alen = 0;
@@ -638,7 +637,16 @@ void fun_default(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 
 				if (*atr_gotten)
 				{
-					XSAFESTRNCAT(buff, bufc, atr_gotten, alen, LBUF_SIZE);
+					if (evaluate)
+					{
+						str = atr_gotten;
+						eval_expression_string(buff, bufc, thing, player, player, EV_FIGNORE | EV_EVAL, &str, (char **)NULL, 0);
+					}
+					else
+					{
+						XSAFESTRNCAT(buff, bufc, atr_gotten, alen, LBUF_SIZE);
+					}
+
 					XFREE(atr_gotten);
 					XFREE(objname);
 					return;
@@ -661,6 +669,25 @@ void fun_default(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 }
 
 /**
+ * @brief This function returns the value of &lt;obj&gt;/&lt;attr&gt;, as if retrieved via
+ *        the get() function, if the attribute exists and is readable by Player
+ *
+ * @param buff Output buffer
+ * @param bufc Output buffer tracker
+ * @param player DBref of player
+ * @param caller DBref of caller
+ * @param cause DBref of cause
+ * @param fargs Function's arguments
+ * @param nfargs Not used
+ * @param cargs Command's arguments
+ * @param ncargs Number of command's arguments
+ */
+void fun_default(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
+{
+	attribute_or_default(buff, bufc, player, caller, cause, fargs, cargs, ncargs, false);
+}
+
+/**
  * @brief This function returns the evaluated value of &lt;obj&gt;/&lt;attr&gt;, as if
  *        retrieved via the get_eval() function, if the attribute exists and
  *        is readable by you. Otherwise, it evaluates the default case, and
@@ -679,53 +706,7 @@ void fun_default(char *buff, char **bufc, dbref player, dbref caller, dbref caus
  */
 void fun_edefault(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
 {
-	dbref thing = NOTHING, aowner = NOTHING;
-	int attrib = 0, aflags = 0, alen = 0;
-	ATTR *attr = NULL;
-	char *objname = NULL, *atr_gotten = NULL, *bp = NULL, *str = fargs[0];
-
-	objname = bp = XTEXT(LBUF_SIZE, "objname");
-
-	eval_expression_string(objname, &bp, player, caller, cause, EV_EVAL | EV_STRIP | EV_FCHECK, &str, cargs, ncargs);
-
-	/**
-	 * First we check to see that the attribute exists on the object. If
-	 * so, we grab it and use it.
-	 *
-	 */
-	if (objname != NULL)
-	{
-		if (parse_attrib(player, objname, &thing, &attrib, 0) && (attrib != NOTHING))
-		{
-			attr = atr_num(attrib);
-
-			if (attr && !(attr->flags & AF_IS_LOCK))
-			{
-				atr_gotten = atr_pget(thing, attrib, &aowner, &aflags, &alen);
-
-				if (*atr_gotten)
-				{
-					str = atr_gotten;
-					eval_expression_string(buff, bufc, thing, player, player, EV_FIGNORE | EV_EVAL, &str, (char **)NULL, 0);
-					XFREE(atr_gotten);
-					XFREE(objname);
-					return;
-				}
-
-				XFREE(atr_gotten);
-			}
-		}
-
-		XFREE(objname);
-	}
-
-	/**
-	 * If we've hit this point, we've not gotten anything useful, so we
-	 * go and evaluate the default.
-	 *
-	 */
-	str = fargs[1];
-	eval_expression_string(buff, bufc, player, caller, cause, EV_EVAL | EV_STRIP | EV_FCHECK, &str, cargs, ncargs);
+	attribute_or_default(buff, bufc, player, caller, cause, fargs, cargs, ncargs, true);
 }
 
 /**
