@@ -1134,7 +1134,6 @@ int check_connect(DESC *d, char *msg)
 			size_t shown = shown_name(user, asked || quote_is_missing(msg));
 
 			log_write(LOG_LOGIN | LOG_SECURITY, "CON", "BAD", "[%d/%s] Failed connect to '%.*s%s'%s", d->descriptor, d->addr, (int)shown, user, user[shown] ? " ***" : "", wait ? " (too many wrong passwords)" : "");
-			user[3800] = '\0';
 
 			if (--(d->retries_left) <= 0)
 			{
@@ -1383,7 +1382,6 @@ int check_connect(DESC *d, char *msg)
 
 		log_write(LOG_LOGIN | LOG_SECURITY, "CON", "BAD", "[%d/%s] Failed connect: '%s'", d->descriptor, d->addr, text);
 		XFREE(text);
-		msg[150] = '\0';
 	}
 
 	free_login(command, user, password);

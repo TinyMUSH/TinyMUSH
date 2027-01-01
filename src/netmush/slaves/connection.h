@@ -37,6 +37,7 @@ typedef struct client
 	int copy;			   /*!< Copy of the end of the game, until the game received it. Then -1 */
 	bool client_ended;	   /*!< The client sends nothing more */
 	bool game_ended;	   /*!< The game sends nothing more */
+	bool game_closed;	   /*!< The game closed its end: there can still be text to read, before game_ended */
 	BUFFER to_client;	   /*!< Bytes for the client */
 	BUFFER to_game;		   /*!< Lines for the game */
 	char *text;			   /*!< Text of the game that is not complete, or NULL */

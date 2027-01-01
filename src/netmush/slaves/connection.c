@@ -862,6 +862,17 @@ static void lose_client(CLIENT *c)
  */
 static void serve(CLIENT *c, short client_events, short game_events, time_t now)
 {
+	if ((game_events & (POLLHUP | POLLERR)) && !c->game_closed)
+	{
+		/* A client that does not read keeps read_game() from seeing the end: its time starts now */
+		c->game_closed = true;
+
+		if (!c->deadline)
+		{
+			c->deadline = now + LAST_TEXT_TIME;
+		}
+	}
+
 	if (game_events && c->game >= 0 && waiting(&c->to_client) < CLIENT_WAITING)
 	{
 		read_game(c);
@@ -973,6 +984,20 @@ static struct pollfd wait_for_client(const CLIENT *c)
 	return wait_for(c->client, !c->client_ended && !waiting(&c->to_game), waiting(&c->to_client));
 }
 
+/** @brief What to wait for from the game: always its end, even when the client has too much text to take more */
+static struct pollfd wait_for_game(const CLIENT *c)
+{
+	struct pollfd wanted = wait_for(c->game, waiting(&c->to_client) < CLIENT_WAITING, waiting(&c->to_game));
+
+	if (wanted.fd < 0 && !c->game_closed)
+	{
+		/* Without events, poll() only tells that it is closed */
+		wanted.fd = c->game;
+	}
+
+	return wanted;
+}
+
 /**
  * @brief Wait for the network, and give what comes to the protocol, until the game asks to stop and the last client
  * leaves
@@ -1002,7 +1027,7 @@ static void main_loop(void)
 		for (CLIENT *c = clients; c; c = c->next)
 		{
 			list[count++] = wait_for_client(c);
-			list[count++] = wait_for(c->game, waiting(&c->to_client) < CLIENT_WAITING, waiting(&c->to_game));
+			list[count++] = wait_for_game(c);
 			wake |= c->deadline != 0 || c->opening;
 			again |= c->again && c->client >= 0 && !waiting(&c->to_game);
 

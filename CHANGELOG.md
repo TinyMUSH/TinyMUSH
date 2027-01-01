@@ -45,6 +45,11 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1696
+
+- A client that does not read its text is closed at most 30 seconds after the game disconnects it, with `@boot` for example: its network connection could stay open as long as it wanted. Its player was already out of the game.
+- `tinymush_client.py` and `tinymush_mcp.py` work with Python 3.9, the one of macOS: waiting for events without receiving any was an error.
+
 ### v4.0.0.1691
 
 - The server erases what the players type, and the passwords of the login screen, before it frees their memory: a crash can no longer write them in a file.
