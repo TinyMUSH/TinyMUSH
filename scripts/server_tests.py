@@ -2962,6 +2962,30 @@ def test_extreme_settings(new_server, checks):
     server.stop()
 
 
+def test_nested_speed(new_server, checks):
+    """Functions inside one another do not take much longer: the server keeps the memory of their texts."""
+    server = new_server("nestedspeed", start=False)
+    write_file(server.config, read_file(server.config) + "\nfunction_invocation_limit 1000000\n")
+    server.start()
+    client = god(server)
+    client.run("&f_deep me=[if(%0,[u(me/f_deep,sub(%0,1))],x)]")
+
+    def seconds(text):
+        """The best of several times: the others also count what the computer does"""
+        found = []
+
+        for _ in range(8):
+            start = time.time()
+            client.run(f"think strlen({text})")
+            found.append(time.time() - start)
+
+        return min(found)
+
+    flat, deep = seconds("iter(lnum(3000),[add(##,1)])"), seconds("iter(lnum(200),u(me/f_deep,15))")
+    # 3000 times two functions, and 3000 times three functions inside the others. Without the memory: 15 times as long
+    checks.check("15 levels", deep < flat * 8, f"{deep * 1000:.1f} ms, and {flat * 1000:.1f} ms one by one")
+
+
 def test_cpu_limit(new_server, checks):
     """A command stops when it has used the seconds of function_cpu_limit."""
     long = "think <[iter(lnum(4000),null(iter(lnum(4000),add(1,1))))][add(1,2)]>"
@@ -20959,6 +20983,7 @@ TESTS = {
     "slowregexps": test_slow_regexps,
     "extremesettings": test_extreme_settings,
     "fardates": test_far_dates,
+    "nestedspeed": test_nested_speed,
     "cpulimit": test_cpu_limit,
     "toomuchmoney": test_too_much_money,
     "emptymessages": test_empty_messages,

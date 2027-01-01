@@ -25,6 +25,9 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 /** @brief Name of a file without its directory */
 static inline const char *filename_only(const char *path)
@@ -74,6 +77,22 @@ static inline void xlogalloc(int log_level, const char *subsys, const char *even
 		log_write(log_level, subsys, event, "%s", buffer);
 		va_end(args);
 	}
+}
+
+/**
+ * @brief Keep the memory that commands use all the time
+ *
+ * A command needs a text buffer for each argument of each function that it is in. With more than 128 KB
+ * of them, glibc gives the memory back to the system after each use, and asks for it again at the next
+ * one: functions inside one another then take ten times longer. Here, it keeps 16 MB.
+ */
+void keep_memory(void)
+{
+#ifdef __GLIBC__
+	mallopt(M_TRIM_THRESHOLD, 16 * 1024 * 1024);
+	mallopt(M_TOP_PAD, 1024 * 1024);
+	mallopt(M_MMAP_THRESHOLD, 4 * 1024 * 1024);
+#endif
 }
 
 /** malloc() already gives this alignment. It is faster than aligned_alloc(), and realloc() keeps it. */
