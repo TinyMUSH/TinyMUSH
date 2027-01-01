@@ -45,6 +45,10 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1725
+
+- **Security**: with TLS, the server reads a limited part at a time of what a client sends after the end of its connection.
+
 ### v4.0.0.1722
 
 - `regedit()` does not take a group whose number is too large for another one: `$4294967297` gave the first group.
