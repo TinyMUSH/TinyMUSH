@@ -182,3 +182,45 @@ static inline bool Exit_Visible(dbref x, dbref p, int k)
 
 	return !(k & (VE_LOC_DARK | VE_BASE_DARK)) && !Dark(x);
 }
+
+/**
+ * @brief Can `p` link something to `x`?
+ *
+ * It must be able to have contents. `p` controls it, or it is LINK_OK, or `p` has the power to link anywhere, except to God.
+ */
+static inline bool Linkable(dbref p, dbref x)
+{
+	if (!Good_obj(x) || !Has_contents(x))
+	{
+		return false;
+	}
+
+	return Controls(p, x) || Link_ok(x) || (LinkToAny(p) && !God(x));
+}
+
+/** @brief Does `p` pass the LinkLock of `x`, or not need it? */
+static inline bool Passes_Linklock(dbref p, dbref x)
+{
+	return (LinkToAny(p) && !mushconf.wiz_obey_linklock) || could_doit(p, x, A_LLINK);
+}
+
+/**
+ * @brief Can `p` open exits from `x`?
+ *
+ * It must be able to have contents. `p` controls it, or it is OPEN_OK, or `p` has the power to open anywhere, except in God.
+ */
+static inline bool Openable(dbref p, dbref x)
+{
+	if (!Good_obj(x) || !Has_contents(x))
+	{
+		return false;
+	}
+
+	return Controls(p, x) || Open_ok(x) || (Open_Anywhere(p) && !God(x));
+}
+
+/** @brief Does `p` pass the OpenLock of `x`, or not need it? */
+static inline bool Passes_Openlock(dbref p, dbref x)
+{
+	return (Open_Anywhere(p) && !mushconf.wiz_obey_openlock) || could_doit(p, x, A_LOPEN);
+}
