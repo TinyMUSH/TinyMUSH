@@ -4283,7 +4283,7 @@ def test_space(new_server, checks):
     wizard.run("think [spset(Pusher,turnrate,0.1)][spset(Pusher,orientation,350 0 0)][sporder(Pusher,turn,130,0,0)]")
     wizard.run("&SPACE`DONE Pusher=&done me=%0/%1")
     passed = fly(100)
-    close("part of the turn", numbers("spget(Pusher,heading)"), [(350 + passed * 0.1) % 360], 1e-8)
+    close("part of the turn", numbers("spget(Pusher,heading)"), [(350 + min(passed * 0.1, 140)) % 360], 1e-8)  # A busy computer can let the whole turn pass
     fly(1500)
     close("the whole turn", numbers("spget(Pusher,orientation)"), [130, 0, 0], 1e-8)
     soon("event of the turn", "get(Pusher/done)", "turn/done")
@@ -4648,7 +4648,14 @@ def test_spaceorbits(new_server, checks):
     wizard.run("@space/factor Sol=300")
     until("it enters the air", "get(Capsule/air)", "/1/")
     until("it falls to the ground", "get(Capsule/fallen)", r"\d+\.\d+")
-    close("at its terminal speed", numbers("get(Capsule/fallen)"), [math.sqrt(2 * 3000 * earth / 6371000 ** 2 / (1.225 * 10))], 5e-2)
+    # The air is thinner above: it arrives a little faster than the terminal speed on the ground
+    height, squared = 30000.0, 0.0
+
+    while height > 0:
+        squared += 2 * (earth / (6371000 + height) ** 2 - 1.225 * math.exp(-height / 8500) * 10 * squared / (2 * 3000))
+        height -= 1
+
+    close("at its terminal speed", numbers("get(Capsule/fallen)"), [math.sqrt(squared)], 5e-2)
 
     # Through the high air: it comes out slower
     does("spset(Capsule,drag,1)")
@@ -4745,17 +4752,23 @@ def space_flight(new_server, checks, name):
         game.wizard.run("@space/resume Sol")
         limit = time.time() + TIMEOUT + (2 * float(plan[0]) / number("spsystem(Sol,factor)") if len(plan) == 3 else 0)
 
+        # The end is only known at the end of a step: one second of the game, more on a busy computer
+        factor = number("spsystem(Sol,factor)")
+        clock, step = start, factor
+
         while not value(f"get({ship}/done)") and time.time() < limit:
+            before, clock = clock, number("spsystem(Sol,clock)")
+            step = max(step, clock - before)
             time.sleep(0.05)
 
         game.wizard.run("@space/pause Sol")
+        step = max(step, number("spsystem(Sol,clock)") - clock)
         found = value(f"get({ship}/done)").split("/")
         checks.check(name, found[:2] == [order.split(",")[0], result], f"{found} plan {plan}")
 
         if result == "done" and len(found) > 2 and len(plan) == 3:
-            factor = number("spsystem(Sol,factor)")
             took, burnt = float(found[2]) - start, fuel - number(f"spget({ship},fuel)")
-            checks.check(f"{name}: time of the plan", abs(took - float(plan[0])) < 0.02 * took + 2 * factor, f"{took} {plan}")
+            checks.check(f"{name}: time of the plan", abs(took - float(plan[0])) < 0.02 * took + 2 * step, f"{took} {plan} {step}")
             checks.check(f"{name}: fuel of the plan", abs(burnt - float(plan[1])) < 0.05 * burnt + 5, f"{burnt} {plan}")
 
     def finished(what=""):
