@@ -24,6 +24,12 @@
 static void add_quota(dbref who, int payment, int type);
 static int type_quota(int objtype);
 
+/** @brief Is everything free for this object, or for its owner? Free_Money() also has the immortals */
+static bool pays_nothing(dbref who)
+{
+	return Wizard(who) || Wizard(Owner(who)) || Free_Money(who) || Free_Money(Owner(who));
+}
+
 /**
  * @brief Does a player have enough quota?
  *
@@ -109,7 +115,7 @@ static int pay_quota(dbref who, int cost, int objtype)
  */
 int canpayfees(dbref player, dbref who, int pennies, int quota, int objtype)
 {
-	if (!Wizard(who) && !Wizard(Owner(who)) && !Free_Money(who) && !Free_Money(Owner(who)) && (Pennies(Owner(who)) < pennies))
+	if (!pays_nothing(who) && (Pennies(Owner(who)) < pennies))
 	{
 		if (player == who)
 		{
@@ -189,7 +195,7 @@ int payfor(dbref who, dbref cost)
 {
 	dbref tmp;
 
-	if (Wizard(who) || Wizard(Owner(who)) || Free_Money(who) || Free_Money(Owner(who)) || Immortal(who) || Immortal(Owner(who)))
+	if (pays_nothing(who))
 	{
 		return 1;
 	}
@@ -264,7 +270,7 @@ static void add_quota(dbref who, int payment, int type)
  */
 void giveto(dbref who, int pennies)
 {
-	if (Wizard(who) || Wizard(Owner(who)) || Free_Money(who) || Free_Money(Owner(who)) || Immortal(who) || Immortal(Owner(who)))
+	if (pays_nothing(who))
 	{
 		return;
 	}
