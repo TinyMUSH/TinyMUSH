@@ -712,7 +712,7 @@ void scan_zone(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 		}
 	}
 
-	if (!Controls(player, it) && !WizRoy(player))
+	if (!Controls(player, it) && !See_All(player))
 	{
 		XSAFENOPERM(buff, bufc);
 		return;

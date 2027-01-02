@@ -125,6 +125,12 @@ void do_teleport(dbref player, dbref cause, int key, char *arg1, char *arg2)
 		notify_quiet(player, NOPERM_MESSAGE);
 		return;
 	}
+	else if (Fixed(victim) && victim != player && !Tel_Anything(player))
+	{
+		/* The owner of a room can remove the objects of a FIXED player, but not the player */
+		notify_quiet(player, NOPERM_MESSAGE);
+		return;
+	}
 
 	/*
 	 * Check for teleporting home. Exits don't have homes.
@@ -135,6 +141,11 @@ void do_teleport(dbref player, dbref cause, int key, char *arg1, char *arg2)
 		if (isExit(victim))
 		{
 			notify_quiet(player, NOPERM_MESSAGE);
+		}
+		else if (Is_Fixed(player) && !WizRoy(player))
+		{
+			/* As the command "home", which Tel_Anywhere() does not give back */
+			notify(player, mushconf.fixed_home_msg);
 		}
 		else
 		{

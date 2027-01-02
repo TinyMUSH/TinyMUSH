@@ -21424,6 +21424,86 @@ def test_mail_folders(new_server, checks):
     checks.check("folder of the robot", "Current folder is 0" in found, found)
 
 
+def test_fixed_players(new_server, checks):
+    """Only somebody with enough power moves a FIXED player, whatever the command."""
+    server = new_server("fixedplayers", start=False)
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\nfixed_home_message No home for you.\nfixed_tel_message No teleport for you.\n")
+    server.start()
+    wizard, ann, bob = players(server, "Ann", "Bob")
+    start = re.search(r"<(#\d+)>", wizard.run("think <[loc(*Ann)]>")).group(1)
+    bob.run("@dig Den")
+    den = bob.run("think [lastcreate(me,r)]").partition("<done")[0].strip()
+    bob.run("@dig Hall")
+    hall = bob.run("think [lastcreate(me,r)]").partition("<done")[0].strip()
+    wizard.run(f"@link *Ann={start}")
+    wizard.run(f"@set {hall}=jump_ok")
+    ann.run("@create Ball")
+
+    def moves(client, command, moved, name, place=hall, who="*Ann"):
+        """Put the object in a place, try the command, and see if it moved."""
+        wizard.run(f"@tel {who}={place}")
+        checks.check(f"{name}: ready", f"<{place}>" in wizard.run(f"think <[loc({who})]>"))
+        found = client.run(command)
+        checks.check(name, (f"<{place}>" not in wizard.run(f"think <[loc({who})]>")) == moved, found)
+        return found
+
+    # Without the flag
+    moves(ann, "home", True, "home")
+    moves(ann, "@tel me=home", True, "@tel home")
+    moves(bob, "@tel *Ann=home", True, "the owner of the room")
+
+    wizard.run("@set *Ann=FIXED")
+    checks.check("message of home", "No home for you." in moves(ann, "home", False, "fixed: home"))
+    checks.check("message of @tel", "No teleport for you." in moves(ann, "@tel me=home", False, "fixed: @tel home"))
+    moves(ann, "@dig/teleport Cave", False, "fixed: @dig/teleport")
+    moves(bob, "@tel *Ann=home", False, "fixed: the owner of the room")
+    moves(bob, f"@tel *Ann={den}", False, "fixed: the owner of both rooms")
+
+    # With tel_anywhere, every place but home, as the command "home"
+    wizard.run("@power *Ann=tel_anywhere")
+    moves(ann, "home", False, "tel_anywhere: home")
+    for command in ("@tel me=home", "@tel home", "think [tel(me,home)]"):
+        checks.check("message of home", "No home for you." in moves(ann, command, False, f"tel_anywhere: {command}"))
+    moves(ann, f"@tel me={hall}", True, "tel_anywhere: @tel", start)
+    moves(ann, "@dig/teleport Cave", True, "tel_anywhere: @dig/teleport")
+    wizard.run("@power *Ann=!tel_anywhere")
+
+    # Who has enough power to move it
+    moves(wizard, "@tel *Ann=home", True, "a wizard")
+    wizard.run("@power *Bob=tel_anything")
+    moves(bob, "@tel *Ann=home", True, "tel_anything")
+    wizard.run("@power *Bob=!tel_anything")
+    wizard.run("@set *Ann=royalty")
+    moves(ann, "home", True, "royalty: home")
+    moves(ann, "@tel me=home", True, "royalty: @tel home")
+    wizard.run("@set *Ann=!royalty")
+
+    # Somebody can still clean their rooms
+    ball = ann.run("think [num(Ball)]").partition("<done")[0].strip()
+    moves(bob, f"@tel {ball}=home", True, "an object of a fixed player", who=ball)
+
+
+def test_zone_lists(new_server, checks):
+    """The power see_all is enough for the lists of a zone, as for children()."""
+    server = new_server("zonelists")
+    wizard, ann = players(server, "Ann")
+    wizard.run("@create Zone")
+    zone = wizard.run("think [num(Zone)]").partition("<done")[0].strip()
+    wizard.run("@dig Hall")
+    hall = wizard.run("think [lastcreate(me,r)]").partition("<done")[0].strip()
+    wizard.run(f"@chzone {hall}={zone}")
+    wizard.run(f"@chzone *Ann={zone}")
+    wizard.run("@create Child")
+    wizard.run(f"@parent Child={zone}")
+    child = wizard.run("think [num(Child)]").partition("<done")[0].strip()
+    number = wizard.run("think [num(*Ann)]").partition("<done")[0].strip()
+    lists = f"think <[children({zone})]> <[inzone({zone})]> <[zwho({zone})]>"
+    checks.check("a wizard", f"<{child}> <{hall}> <{number}>" in wizard.run(lists), wizard.run(lists))
+    checks.check("a player", ann.run(lists).count("#-1 PERMISSION DENIED") == 3, ann.run(lists))
+    wizard.run("@power *Ann=see_all")
+    checks.check("see_all", f"<{child}> <{hall}> <{number}>" in ann.run(lists), ann.run(lists))
+
+
 def test_slow_module_save(new_server, checks):
     """After a write that was slow once, the modules are saved again within a minute or so."""
     server = new_server("slowsave")
@@ -21712,6 +21792,8 @@ TESTS = {
     "userfunctions": test_user_functions,
     "exitstays": test_exit_teleported_to_its_place,
     "exitopenlock": test_exit_open_lock,
+    "fixedplayers": test_fixed_players,
+    "zonelists": test_zone_lists,
     "slowmodulesave": test_slow_module_save,
     "hiddenplayers": test_hidden_players,
     "newconnectiontime": test_new_connection_time,
