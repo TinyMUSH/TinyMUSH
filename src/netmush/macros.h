@@ -85,7 +85,6 @@
 
 #define XSAFELTOS(d, p, n, s) __xsafeltos(d, p, n, s) /*!< Add a number to a buffer that has room for `s` */
 
-
 // Misc Macros
 #define XLTOS(n) __xasprintf(__FILE__, __LINE__, __func__, "XLTOS", "%ld", n) /*!< New block with a number as a text */
 
@@ -105,7 +104,6 @@
 #define ENTRY_NUM_BLOCKS(total, blksize) (int)(total / blksize) /*!< Number of the block that has this entry */
 #define ENTRY_BLOCK_STARTS(blk, blksize) (int)(blk * blksize) /*!< First entry of a block */
 #define ENTRY_BLOCK_ENDS(blk, blksize) (int)(blk * blksize) + (blksize - 1) /*!< Last entry of a block */
-
 
 #define anum_get(x) (anum_table[(x)]) /*!< Attribute of the user that has this number */
 #define anum_set(x, v) anum_table[(x)] = v /*!< Set the attribute of the user that has this number */
@@ -285,7 +283,6 @@
 /** The command `cmdp` is not for this type of object */
 #define Invalid_Objtype(x) ((Protect(CA_LOCATION) && !Has_location(x)) || (Protect(CA_CONTENTS) && !Has_contents(x)) || (Protect(CA_PLAYER) && (Typeof(x) != TYPE_PLAYER)))
 #define test_top() ((mushstate.qfirst != NULL) ? 1 : 0) /*!< Is there something in the queue? */
-#define controls(p, x) Controls(p, x) /*!< As Controls() */
 
 /**
  * @brief Flags related macros
@@ -486,23 +483,6 @@
 #define Mark(x) (mushstate.markbits[(x) >> 3] |= mushconf.markdata[(x) & 7]) /*!< Mark an object */
 #define Unmark(x) (mushstate.markbits[(x) >> 3] &= ~mushconf.markdata[(x) & 7]) /*!< Remove the mark of an object */
 #define Marked(x) (mushstate.markbits[(x) >> 3] & mushconf.markdata[(x) & 7]) /*!< Is it marked? */
-
-
-
-
-/**
- * @brief Linking.
- *
- */
-
-
-
-
-
-
-
-
-
 
 /**
  * @brief Visibility abstractions

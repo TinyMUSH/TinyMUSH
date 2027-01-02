@@ -90,7 +90,7 @@ void do_kill(dbref player, dbref cause, int key, char *what, char *costchar)
 		}
 
 		dbref victim_loc = Location(victim);
-		if ((Haven(victim_loc) && !Wizard(player)) || (controls(victim, victim_loc) && !controls(player, victim_loc)) || Unkillable(victim))
+		if ((Haven(victim_loc) && !Wizard(player)) || (Controls(victim, victim_loc) && !Controls(player, victim_loc)) || Unkillable(victim))
 		{
 			notify(player, "Sorry.");
 			break;
@@ -318,7 +318,7 @@ static void give_thing(dbref giver, dbref recipient, int key, char *what)
 	}
 
 	int thing_type = Typeof(thing);
-	if (((thing_type != TYPE_THING) && (thing_type != TYPE_PLAYER)) || !(Enter_ok(recipient) || controls(giver, recipient)))
+	if (((thing_type != TYPE_THING) && (thing_type != TYPE_PLAYER)) || !(Enter_ok(recipient) || Controls(giver, recipient)))
 	{
 		notify(giver, NOPERM_MESSAGE);
 		return;

@@ -340,9 +340,9 @@ void do_chown(dbref player, dbref cause, int key, char *name, char *newown)
 	else
 	{
 		/* Permission checks broken down for clarity */
-		int can_control_thing = controls(player, thing) || Chown_Any(player) || (Chown_ok(thing) && could_doit(player, thing, A_LCHOWN));
+		int can_control_thing = Controls(player, thing) || Chown_Any(player) || (Chown_ok(thing) && could_doit(player, thing, A_LCHOWN));
 		int thing_not_held = isThing(thing) && (Location(thing) != player) && !Chown_Any(player);
-		int can_control_owner = controls(player, owner) || Chown_Any(player);
+		int can_control_owner = Controls(player, owner) || Chown_Any(player);
 
 		if (!can_control_thing || thing_not_held || !can_control_owner || God(thing))
 		{

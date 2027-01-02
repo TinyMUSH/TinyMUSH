@@ -954,7 +954,7 @@ void do_find(dbref player, dbref cause, int key, char *name)
 
 	for (i = low_bound; i <= high_bound; i++)
 	{
-		if ((Typeof(i) != TYPE_EXIT) && controls(player, i) && (!*name || string_match(PureName(i), name)))
+		if ((Typeof(i) != TYPE_EXIT) && Controls(player, i) && (!*name || string_match(PureName(i), name)))
 		{
 			buff = unparse_object(player, i, 0);
 			notify(player, buff);

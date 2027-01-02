@@ -789,7 +789,7 @@ void do_get(dbref player, dbref cause, int key, char *what)
      * You can only pick up things in rooms and ENTER_OK objects/players
      */
 
-    if (!isRoom(playerloc) && !Enter_ok(playerloc) && !controls(player, playerloc))
+    if (!isRoom(playerloc) && !Enter_ok(playerloc) && !Controls(player, playerloc))
     {
         notify(player, NOPERM_MESSAGE);
         return;
@@ -1051,7 +1051,7 @@ void do_enter_internal(dbref player, dbref thing, int quiet)
     dbref loc;
     int oattr, aattr;
 
-    if (!Enter_ok(thing) && !controls(player, thing))
+    if (!Enter_ok(thing) && !Controls(player, thing))
     {
         oattr = quiet ? 0 : A_OEFAIL;
         aattr = quiet ? 0 : A_AEFAIL;

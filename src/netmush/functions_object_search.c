@@ -763,7 +763,7 @@ void fun_lastcreate(char *buff, char **bufc, dbref player, dbref caller, dbref c
 	char *obj_str = NULL, *p = NULL, *tokst = NULL;
 	dbref obj = match_thing(player, fargs[0]);
 
-	if (!controls(player, obj))
+	if (!Controls(player, obj))
 	{
 		/**
 		 * Automatically checks for GoodObj
