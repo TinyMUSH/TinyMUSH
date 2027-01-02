@@ -3906,7 +3906,10 @@ separated by spaces.
  
 If you are set FIXED, or your owner is set FIXED, and you are not able
 to teleport anywhere (you are not a Wizard or Royalty and you do not
-have the Tel_Anywhere power), you cannot use the @teleport command.
+have the Tel_Anywhere power), you cannot use the @teleport command, nor
+@dig/teleport. Only Wizards and Royalty can then teleport 'home', as with
+the 'home' command. To teleport another object that is set FIXED, you need
+the Tel_Anything power.
  
 Continued in 'help @teleport2'.
  
@@ -5457,7 +5460,13 @@ Example: @sex me = female
  
   If this flag is set on an object, it can neither teleport nor go 'home'.
   If this flag is set on a player, neither the player nor objects owned
-  by the player may teleport or go 'home'.
+  by the player may teleport or go 'home'. Wizards and Royalty still can,
+  and the power tel_anywhere allows every destination but 'home'.
+ 
+  Only Wizards, Royalty and those with the power tel_anything can teleport
+  somebody else who has this flag.
+ 
+  See also: @teleport, home, POWERS LIST
  
 & UNINSPECTED
   Flag: UNINSPECTED (g)
@@ -14841,7 +14850,7 @@ performed and the walk down the list stops.
   Function: children(<object>[, <odelim>])
  
   This function returns a list of objects that are parented to <object>.
-  It may only be used by Wizards or Royalty.
+  You must control <object>, or have the power see_all.
  
 & CLICKABLE()
   Function: clickable(<command>[, <text>])
@@ -15233,7 +15242,7 @@ performed and the walk down the list stops.
   Function: inzone(<object>)
  
   Returns a list of room dbrefs, in the zone defined by <object>.
-  This function can only be used by Wizards and Royalty.
+  You must control <object>, or have the power see_all.
  
 & LPARENT()
   Function: lparent(<object>[, <odelim>])
@@ -15472,7 +15481,7 @@ performed and the walk down the list stops.
   Function: zwho(<object>)
  
   Returns a list of the dbrefs of players who are in the zone defined
-  by <object>. This function can only be used by Wizards and Royalty.
+  by <object>. You must control <object>, or have the power see_all.
  
 & CHOMP()
   Function: chomp(<string>)

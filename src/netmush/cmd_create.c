@@ -637,7 +637,11 @@ void create_do_dig(dbref player, dbref cause, int key, char *name, char *args[],
     }
 
     /* The location of a room or of an exit is a destination: they stay where they are */
-    if ((key == DIG_TELEPORT) && Has_location(player))
+    if ((key == DIG_TELEPORT) && Is_Fixed(player) && !Tel_Anywhere(player))
+    {
+        notify(player, mushconf.fixed_tel_msg);
+    }
+    else if ((key == DIG_TELEPORT) && Has_location(player))
     {
         (void)move_via_teleport(player, room, cause, 0);
     }
