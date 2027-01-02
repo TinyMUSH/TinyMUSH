@@ -21476,6 +21476,48 @@ def test_restart_commands(new_server, checks):
     server.kill()
 
 
+def test_exit_open_lock(new_server, checks):
+    """@teleport of an exit needs the same rights as @open: the OpenLock, and nothing in God."""
+    server = new_server("exitopenlock")
+    wizard, joe = players(server, "Joe")
+
+    def number(expression):
+        return re.search(r"#\d+", wizard.run(f"think N[{expression}]"))[0]
+
+    wizard.run("@dig Locked place")
+    wizard.run("@dig Place of Joe")
+    locked, home = number("search(rooms=Locked place)"), number("search(rooms=Place of Joe)")
+    wizard.run(f"@chown {home}=joe")
+    wizard.run(f"@set {locked}=open_ok")
+    wizard.run(f"@tel *joe={home}")
+    joe.run("@open way")
+    way = number(f"lexits({home})")
+
+    def place(target, client=joe):
+        client.run(f"@tel {way}={home}")
+        client.run(f"@tel {way}={target}")
+        return way in wizard.run(f"think <[lexits({target})]>")
+
+    checks.check("OPEN_OK without a lock", place(locked))
+    wizard.run(f"@tel {way}={home}")
+    wizard.run(f"@lock/open {locked}=me")
+    checks.check("OPEN_OK with a lock", not place(locked))
+    checks.check("who passes the lock", place(locked, wizard))
+    wizard.run(f"@tel {way}={home}")
+    wizard.run("@power *joe=open_anywhere")
+    checks.check("the power open_anywhere", place(locked))
+    wizard.run(f"@tel {way}={home}")
+    checks.check("the power open_anywhere, in God", not place("#1"))
+    wizard.run("@admin wizard_obeys_openlock=yes")
+    checks.check("wizard_obeys_openlock", not place(locked))
+    wizard.run(f"@tel {way}={home}")
+    wizard.run(f"@lock/open {home}=#1")
+    joe.run("@dig Other place")
+    other = number("search(rooms=Other place)")
+    joe.run(f"@tel {way}={other}")
+    checks.check("a place of the player, whatever its lock", place(home))
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -21563,6 +21605,7 @@ TESTS = {
     "whilelambda": test_while_with_lambda,
     "userfunctions": test_user_functions,
     "exitstays": test_exit_teleported_to_its_place,
+    "exitopenlock": test_exit_open_lock,
     "replaceddatabase": test_replaced_database,
     "damagedrecord": test_damaged_record,
     "zoneloops": test_zone_loops,
