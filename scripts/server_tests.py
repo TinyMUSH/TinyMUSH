@@ -21476,6 +21476,27 @@ def test_restart_commands(new_server, checks):
     server.kill()
 
 
+def test_new_connection_time(new_server, checks):
+    """conn() and idle() see a player at once: -1 is for those who are not connected."""
+    server = new_server("newconnection", start=False)
+    time.sleep((0.6 - time.time()) % 1)  # The server reads the clock once per second, at the end of each one
+    server.start()
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Same12-pass")
+    found = []
+
+    for _ in range(3):
+        time.sleep((0.02 - time.time()) % 1)
+        joe = Client(server, ("Joe", "Same12-pass"))
+        joe.run("think ready")
+        found.append(re.search(r"<(.*?)>", wizard.run("think <[conn(Joe)] [idle(Joe)]>"))[1])
+        joe.close()
+
+    checks.check("a player who just connected", all("-" not in times for times in found), str(found))
+    wizard.run("think wait")
+    checks.check("not connected", "<-1 -1>" in wizard.run("think <[conn(Joe)] [idle(Joe)]>"))
+
+
 def test_hidden_players(new_server, checks):
     """No function tells that a DARK player is connected, as WHO. See_Hidden, and the player, still see it."""
     server = new_server("hiddenplayers")
@@ -21642,6 +21663,7 @@ TESTS = {
     "exitstays": test_exit_teleported_to_its_place,
     "exitopenlock": test_exit_open_lock,
     "hiddenplayers": test_hidden_players,
+    "newconnectiontime": test_new_connection_time,
     "replaceddatabase": test_replaced_database,
     "damagedrecord": test_damaged_record,
     "zoneloops": test_zone_loops,
