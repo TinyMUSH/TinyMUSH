@@ -192,12 +192,13 @@ void do_teleport(dbref player, dbref cause, int key, char *arg1, char *arg2)
 	}
 
 	/*
-	 * If this is an exit, the same privs involved as @open apply.
+	 * If this is an exit, the same privs involved as @open apply. Who controls the
+	 * destination does not need its OpenLock: they can remove it.
 	 */
 
 	if (isExit(victim))
 	{
-		if (!Has_exits(destination) || (!Controls(player, destination) && !Open_Anywhere(player) && !Open_ok(destination)))
+		if (!Has_exits(destination) || (!Controls(player, destination) && !(Openable(player, destination) && Passes_Openlock(player, destination))))
 		{
 			notify_quiet(player, NOPERM_MESSAGE);
 			return;

@@ -139,7 +139,7 @@ static bool has_flag_letters(dbref player, dbref it, const char *letters, int ty
 		{
 			/* Determine if the object has this flag once */
 			int has_flag = ((Flags(it) & fset.word1) || (Flags2(it) & fset.word2) || (Flags3(it) & fset.word3) || (Module_flags(it) & fset.module) || (Typeof(it) == p_type)) ? 1 : 0;
-			if (has_flag && (p_type == TYPE_PLAYER) && (fset.word2 == CONNECTED) && Can_Hide(it) && Hidden(it) && !See_Hidden(player))
+			if (has_flag && (fset.word2 == CONNECTED) && isPlayer(it) && hidden_from(player, it))
 			{
 				temp = 0;
 			}

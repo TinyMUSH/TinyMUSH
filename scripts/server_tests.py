@@ -4283,7 +4283,7 @@ def test_space(new_server, checks):
     wizard.run("think [spset(Pusher,turnrate,0.1)][spset(Pusher,orientation,350 0 0)][sporder(Pusher,turn,130,0,0)]")
     wizard.run("&SPACE`DONE Pusher=&done me=%0/%1")
     passed = fly(100)
-    close("part of the turn", numbers("spget(Pusher,heading)"), [(350 + passed * 0.1) % 360], 1e-8)
+    close("part of the turn", numbers("spget(Pusher,heading)"), [(350 + min(passed * 0.1, 140)) % 360], 1e-8)  # A busy computer can let the whole turn pass
     fly(1500)
     close("the whole turn", numbers("spget(Pusher,orientation)"), [130, 0, 0], 1e-8)
     soon("event of the turn", "get(Pusher/done)", "turn/done")
@@ -4648,7 +4648,14 @@ def test_spaceorbits(new_server, checks):
     wizard.run("@space/factor Sol=300")
     until("it enters the air", "get(Capsule/air)", "/1/")
     until("it falls to the ground", "get(Capsule/fallen)", r"\d+\.\d+")
-    close("at its terminal speed", numbers("get(Capsule/fallen)"), [math.sqrt(2 * 3000 * earth / 6371000 ** 2 / (1.225 * 10))], 5e-2)
+    # The air is thinner above: it arrives a little faster than the terminal speed on the ground
+    height, squared = 30000.0, 0.0
+
+    while height > 0:
+        squared += 2 * (earth / (6371000 + height) ** 2 - 1.225 * math.exp(-height / 8500) * 10 * squared / (2 * 3000))
+        height -= 1
+
+    close("at its terminal speed", numbers("get(Capsule/fallen)"), [math.sqrt(squared)], 5e-2)
 
     # Through the high air: it comes out slower
     does("spset(Capsule,drag,1)")
@@ -4745,17 +4752,23 @@ def space_flight(new_server, checks, name):
         game.wizard.run("@space/resume Sol")
         limit = time.time() + TIMEOUT + (2 * float(plan[0]) / number("spsystem(Sol,factor)") if len(plan) == 3 else 0)
 
+        # The end is only known at the end of a step: one second of the game, more on a busy computer
+        factor = number("spsystem(Sol,factor)")
+        clock, step = start, factor
+
         while not value(f"get({ship}/done)") and time.time() < limit:
+            before, clock = clock, number("spsystem(Sol,clock)")
+            step = max(step, clock - before)
             time.sleep(0.05)
 
         game.wizard.run("@space/pause Sol")
+        step = max(step, number("spsystem(Sol,clock)") - clock)
         found = value(f"get({ship}/done)").split("/")
         checks.check(name, found[:2] == [order.split(",")[0], result], f"{found} plan {plan}")
 
         if result == "done" and len(found) > 2 and len(plan) == 3:
-            factor = number("spsystem(Sol,factor)")
             took, burnt = float(found[2]) - start, fuel - number(f"spget({ship},fuel)")
-            checks.check(f"{name}: time of the plan", abs(took - float(plan[0])) < 0.02 * took + 2 * factor, f"{took} {plan}")
+            checks.check(f"{name}: time of the plan", abs(took - float(plan[0])) < 0.02 * took + 2 * step, f"{took} {plan} {step}")
             checks.check(f"{name}: fuel of the plan", abs(burnt - float(plan[1])) < 0.05 * burnt + 5, f"{burnt} {plan}")
 
     def finished(what=""):
@@ -21476,6 +21489,104 @@ def test_restart_commands(new_server, checks):
     server.kill()
 
 
+def test_new_connection_time(new_server, checks):
+    """conn() and idle() see a player at once: -1 is for those who are not connected."""
+    server = new_server("newconnection", start=False)
+    time.sleep((0.6 - time.time()) % 1)  # The server reads the clock once per second, at the end of each one
+    server.start()
+    wizard = god(server)
+    wizard.run("@pcreate Joe=Same12-pass")
+    found = []
+
+    for _ in range(3):
+        time.sleep((0.02 - time.time()) % 1)
+        joe = Client(server, ("Joe", "Same12-pass"))
+        joe.run("think ready")
+        found.append(re.search(r"<(.*?)>", wizard.run("think <[conn(Joe)] [idle(Joe)]>"))[1])
+        joe.close()
+
+    checks.check("a player who just connected", all("-" not in times for times in found), str(found))
+    wizard.run("think wait")
+    checks.check("not connected", "<-1 -1>" in wizard.run("think <[conn(Joe)] [idle(Joe)]>"))
+
+
+def test_hidden_players(new_server, checks):
+    """No function tells that a DARK player is connected, as WHO. See_Hidden, and the player, still see it."""
+    server = new_server("hiddenplayers")
+    wizard, joe, jane = players(server, "Joe", "Jane")
+    wizard.run("give *joe=10000")
+    tests = "[hasflag(*jane,connected)][andflags(*jane,c)][orflags(*jane,c)][strmatch(flags(*jane),*c*)][words(keepflags(num(*jane),c))]"
+
+    def seen(client):
+        return client.run(f"think <{tests}> conn=[gte(conn(jane),0)]")
+
+    checks.check("everybody is seen", "<11111> conn=1" in seen(joe), seen(joe))
+
+    for power in ("", "!"):
+        wizard.run(f"@power *jane={power}hide")
+        wizard.run("@set *jane=dark")
+        name = "without the power hide" if power else "with the power hide"
+        checks.check(f"a hidden player {name}", "<00000> conn=0" in seen(joe), seen(joe))
+        checks.check(f"{name}: not this flag", "<11>" in joe.run("think <[andflags(*jane,!c)][orflags(*jane,!c)]>"), "")
+        checks.check(f"{name}: for a wizard", "<11111> conn=1" in seen(wizard), seen(wizard))
+        checks.check(f"{name}: for the player", "<11111> conn=1" in seen(jane), seen(jane))
+        wizard.run("@set *jane=visual")
+        text = joe.run("examine *jane")
+        checks.check(f"{name}: examine", "Flags:" in text and "CONNECTED" not in text, text[:300])
+        wizard.run("@set *jane=!visual")
+        wizard.run("@power *joe=search")
+        text = joe.run("@search flags=c")
+        checks.check(f"{name}: @search", "Joe" in text and "Jane" not in text, text[:300])
+        wizard.run("@power *joe=!search")
+        jane.run("@lock/page me=me")
+        text = joe.run("page jane=hi")
+        checks.check(f"{name}: page", "Jane is not connected" in text, text[:300])
+        jane.run("@unlock/page me")
+        wizard.run("@set *jane=!dark")
+
+
+def test_exit_open_lock(new_server, checks):
+    """@teleport of an exit needs the same rights as @open: the OpenLock, and nothing in God."""
+    server = new_server("exitopenlock")
+    wizard, joe = players(server, "Joe")
+
+    def number(expression):
+        return re.search(r"#\d+", wizard.run(f"think N[{expression}]"))[0]
+
+    wizard.run("@dig Locked place")
+    wizard.run("@dig Place of Joe")
+    locked, home = number("search(rooms=Locked place)"), number("search(rooms=Place of Joe)")
+    wizard.run(f"@chown {home}=joe")
+    wizard.run(f"@set {locked}=open_ok")
+    wizard.run(f"@tel *joe={home}")
+    joe.run("@open way")
+    way = number(f"lexits({home})")
+
+    def place(target, client=joe):
+        client.run(f"@tel {way}={home}")
+        client.run(f"@tel {way}={target}")
+        return way in wizard.run(f"think <[lexits({target})]>")
+
+    checks.check("OPEN_OK without a lock", place(locked))
+    wizard.run(f"@tel {way}={home}")
+    wizard.run(f"@lock/open {locked}=me")
+    checks.check("OPEN_OK with a lock", not place(locked))
+    checks.check("who passes the lock", place(locked, wizard))
+    wizard.run(f"@tel {way}={home}")
+    wizard.run("@power *joe=open_anywhere")
+    checks.check("the power open_anywhere", place(locked))
+    wizard.run(f"@tel {way}={home}")
+    checks.check("the power open_anywhere, in God", not place("#1"))
+    wizard.run("@admin wizard_obeys_openlock=yes")
+    checks.check("wizard_obeys_openlock", not place(locked))
+    wizard.run(f"@tel {way}={home}")
+    wizard.run(f"@lock/open {home}=#1")
+    joe.run("@dig Other place")
+    other = number("search(rooms=Other place)")
+    joe.run(f"@tel {way}={other}")
+    checks.check("a place of the player, whatever its lock", place(home))
+
+
 def test_restart_refused(new_server, checks):
     """@restart does nothing when the program cannot be run: it must not close the database first."""
     server = new_server("restartrefused")
@@ -21563,6 +21674,9 @@ TESTS = {
     "whilelambda": test_while_with_lambda,
     "userfunctions": test_user_functions,
     "exitstays": test_exit_teleported_to_its_place,
+    "exitopenlock": test_exit_open_lock,
+    "hiddenplayers": test_hidden_players,
+    "newconnectiontime": test_new_connection_time,
     "replaceddatabase": test_replaced_database,
     "damagedrecord": test_damaged_record,
     "zoneloops": test_zone_loops,

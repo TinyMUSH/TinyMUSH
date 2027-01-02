@@ -6573,8 +6573,9 @@ exit is "linked to") is the exit's destination.
  
 You can pick up an exit that you control, or which is in a location that you
 control. You can drop an exit anywhere that you control or that has the flag
-OPEN_OK set; if you have the Open_Anywhere power, you can drop an exit anywhere.
-The source of an exit can also be changed via the @teleport command.
+OPEN_OK set, if you pass its OpenLock; if you have the Open_Anywhere power, you
+can drop an exit anywhere. The source of an exit can also be changed via the
+@teleport command, with the same conditions.
  
 If an exit is set DARK it will not show up in the list of obvious exits in
 a room.

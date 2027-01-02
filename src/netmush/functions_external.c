@@ -47,7 +47,7 @@ static void parse_port_or_player(dbref viewer, char *arg, dbref *target, int *po
 	else
 	{
 		*target = lookup_player(viewer, arg, 1);
-		if (Good_obj(*target) && Can_Hide(*target) && Hidden(*target) && !See_Hidden(viewer))
+		if (Good_obj(*target) && hidden_from(viewer, *target))
 		{
 			*target = NOTHING;
 		}

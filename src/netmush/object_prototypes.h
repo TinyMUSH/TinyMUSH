@@ -50,6 +50,7 @@ extern FLAG *flagset_word(FLAGSET *fset, const FLAGENT *fp);
 extern void display_flagtab(dbref player);
 extern void flag_set(dbref target, dbref player, char *flag, int key);
 extern char *decode_flags(dbref player, FLAGSET flagset);
+extern bool hidden_from(dbref viewer, dbref player);
 extern char *unparse_flags(dbref player, dbref thing);
 extern int has_flag(dbref player, dbref it, char *flagname);
 extern char *flag_description(dbref player, dbref target);

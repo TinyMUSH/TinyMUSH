@@ -45,6 +45,12 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
+### v4.0.0.1762
+
+- **Security**: `@teleport` of an exit checks the OpenLock of its destination, as `@open` does. Somebody could bring an exit to a place that was `OPEN_OK` and locked. The power `open_anywhere` does not put exits in God any more.
+- **Security**: nothing tells that a `DARK` player is connected, except to those who have the power `see_hidden`, to this player and to their objects. `andflags()`, `orflags()`, `keepflags()` and `@search flags=c` always told it. `flags()`, `hasflag()`, `conn()`, `examine` and `page` told it when the player did not have the power `hide`.
+- `conn()` and `idle()` see a player at once. They could answer -1, as for somebody who is not connected, during the first second.
+
 ### v4.0.0.1730
 
 - A server whose database is damaged in the names of the attributes, or in the objects, refuses to start and says it: restore the last backup. It could start with wrong names, and write them over the good ones.
