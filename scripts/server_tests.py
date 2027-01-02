@@ -21452,7 +21452,8 @@ def test_slow_module_save(new_server, checks):
 
     wizard.run("@ccreate After")
     started = time.time()
-    found = wait_for(lambda: "After" in read_file(saved), 80)
+    # On macOS, the pipe takes the name of the file until the next save: reading it would never end
+    found = wait_for(lambda: os.path.isfile(saved) and "After" in read_file(saved), 80)
     checks.check("saved soon after a slow write", found, f"{time.time() - started:.0f} s")
 
 
