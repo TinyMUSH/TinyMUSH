@@ -647,7 +647,7 @@ static int page_check(dbref player, dbref target)
 	}
 	else if (!could_doit(player, target, A_LPAGE))
 	{
-		if (Can_Hide(target) && Hidden(target) && !See_Hidden(player))
+		if (hidden_from(player, target))
 		{
 			page_return(player, target, "Away", A_AWAY, "Sorry, %s is not connected.", Name(target));
 		}

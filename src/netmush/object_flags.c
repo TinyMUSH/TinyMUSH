@@ -762,6 +762,20 @@ char *decode_flags(dbref player, FLAGSET flagset)
 }
 
 /**
+ * @brief Must nothing tell this viewer that a player is connected?
+ *
+ * The player is DARK: WHO does not show them, whether or not they have the power to hide. They see themselves, and
+ * their objects see them too.
+ *
+ * @param viewer Who looks, or an object of theirs
+ * @param player Player who can be hidden
+ */
+bool hidden_from(dbref viewer, dbref player)
+{
+    return Hidden(player) && !See_Hidden(viewer) && Owner(viewer) != player;
+}
+
+/**
  * @brief Converts a thing's flags into corresponding letters.
  *
  * @param player
@@ -806,10 +820,10 @@ char *unparse_flags(dbref player, dbref thing)
             }
 
             /**
-             *  Don't show CONNECT on dark wizards to mortals
+             *  Do not show that a hidden player is connected
              */
 
-            if ((flagtype == TYPE_PLAYER) && isConnFlag(fp) && Can_Hide(thing) && Hidden(thing) && !See_Hidden(player))
+            if ((flagtype == TYPE_PLAYER) && isConnFlag(fp) && hidden_from(player, thing))
             {
                 continue;
             }
@@ -892,9 +906,9 @@ int has_flag(dbref player, dbref it, char *flagname)
         }
 
         /*
-         * don't show CONNECT on dark wizards to mortals
+         * Do not show that a hidden player is connected
          */
-        if (isPlayer(it) && isConnFlag(fp) && Can_Hide(it) && Hidden(it) && !See_Hidden(player))
+        if (isPlayer(it) && isConnFlag(fp) && hidden_from(player, it))
         {
             return 0;
         }
@@ -951,10 +965,10 @@ char *flag_description(dbref player, dbref target)
                 }
 
                 /**
-                 * Don't show CONNECT on dark wizards to mortals
+                 * Do not show that a hidden player is connected
                  */
 
-                if (isPlayer(target) && isConnFlag(fp) && Can_Hide(target) && Hidden(target) && !See_Hidden(player))
+                if (isPlayer(target) && isConnFlag(fp) && hidden_from(player, target))
                 {
                     continue;
                 }

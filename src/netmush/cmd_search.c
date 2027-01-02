@@ -517,6 +517,11 @@ void search_perform(dbref player, dbref cause, SEARCH *parm)
 			continue;
 		}
 
+		if ((parm->s_fset.word2 & CONNECTED) && isPlayer(thing) && hidden_from(player, thing))
+		{
+			continue;
+		}
+
 		if ((thing3flags & parm->s_fset.word3) != parm->s_fset.word3)
 		{
 			continue;
