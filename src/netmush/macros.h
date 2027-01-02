@@ -352,7 +352,6 @@
 
 #define IS(thing, type, flag) ((Typeof(thing) == (type)) && (Flags(thing) & (flag))) /*!< Has this type and this flag */
 #define Typeof(x) (Flags(x) & TYPE_MASK) /*!< Type of an object, TYPE_* */
-#define God(x) ((x) == GOD) /*!< Is \#1 */
 #define Robot(x) (isPlayer(x) && ((Flags(x) & ROBOT) != 0)) /*!< Is a player with the flag ROBOT */
 #define Alive(x) (isPlayer(x) || (Puppet(x) && Has_contents(x))) /*!< Is a player, or a puppet */
 #define OwnsOthers(x) ((object_types[Typeof(x)].flags & OF_OWNER) != 0) /*!< Its type has OF_OWNER */
@@ -380,10 +379,6 @@
 #define Good_home(x) (Good_obj(x) && Home_ok(x)) /*!< Can be a home */
 #define Good_loc(x) (Good_obj(x) && Has_contents(x)) /*!< Can contain something */
 
-#define Royalty(x) ((Flags(x) & ROYALTY) != 0) /*!< Has the flag ROYALTY */
-#define WizRoy(x) (Royalty(x) || Wizard(x)) /*!< Is a wizard or royalty */
-#define Staff(x) ((Flags2(x) & STAFF) != 0) /*!< Has the flag STAFF */
-#define Head(x) ((Flags2(x) & HEAD_FLAG) != 0) /*!< Has the flag HEAD_FLAG */
 #define Fixed(x) ((Flags2(x) & FIXED) != 0) /*!< Has the flag FIXED */
 #define Ansi(x) ((Flags2(x) & ANSI) != 0) /*!< Has the flag ANSI */
 #define Color256(x) ((Flags3(x) & COLOR256) != 0) /*!< Has the flag COLOR256 */
@@ -396,7 +391,6 @@
 #define Show_cost(x) ((Flags3(x) & SHOW_COST) != 0) /*!< Has the flag COST */
 #define Navigable(x) ((Flags3(x) & NAVIGABLE) != 0) /*!< Has the flag NAVIGABLE */
 #define Open_ok(x) (((Flags3(x) & OPEN_OK) != 0) && Has_contents(x)) /*!< Has the flag OPEN_OK, and can contain something */
-#define Wizard(x) ((Flags(x) & WIZARD) || ((Flags(Owner(x)) & WIZARD) && Inherits(x))) /*!< Is a wizard: itself, or its owner if it inherits */
 /** Is dark. A player must also be a wizard or have the power to do it */
 #define Dark(x) (((Flags(x) & DARK) != 0) && (!Alive(x) || (Wizard(x) && !mushconf.visible_wizzes) || Can_Cloak(x)))
 #define DarkMover(x) ((Wizard(x) || Can_Cloak(x)) && Dark(x)) /*!< Nobody sees it move */
@@ -414,10 +408,8 @@
 #define Puppet(x) ((Flags(x) & PUPPET) != 0) /*!< Has the flag PUPPET */
 #define Chown_ok(x) ((Flags(x) & CHOWN_OK) != 0) /*!< Has the flag CHOWN_OK */
 #define Enter_ok(x) (((Flags(x) & ENTER_OK) != 0) && Has_location(x) && Has_contents(x)) /*!< Has the flag ENTER_OK, and somebody can enter it */
-#define Immortal(x) ((Flags(x) & IMMORTAL) || ((Flags(Owner(x)) & IMMORTAL) && Inherits(x))) /*!< Is immortal: itself, or its owner if it inherits */
 #define Opaque(x) ((Flags(x) & OPAQUE) != 0) /*!< Has the flag OPAQUE */
 #define Verbose(x) ((Flags(x) & VERBOSE) != 0) /*!< Has the flag VERBOSE */
-#define Inherits(x) (((Flags(x) & INHERIT) != 0) || ((Flags(Owner(x)) & INHERIT) != 0) || ((x) == Owner(x))) /*!< Has the privileges of its owner */
 #define Nospoof(x) ((Flags(x) & NOSPOOF) != 0) /*!< Has the flag NOSPOOF */
 #define Safe(x, p) (OwnsOthers(x) || (Flags(x) & SAFE) || (mushconf.safe_unowned && (Owner(x) != Owner(p)))) /*!< Must not be destroyed by accident */
 #define Control_ok(x) ((Flags2(x) & CONTROL_OK) != 0) /*!< Has the flag CONTROL_OK */
@@ -572,44 +564,6 @@
  */
 
 #define s_Guest(c) s_Powers((c), Powers(c) | POW_GUEST) /*!< Give the power POW_GUEST */
-
-#define Can_Set_Quota(c) (((Powers(c) & POW_CHG_QUOTAS) != 0) || Wizard(c)) /*!< Has the power POW_CHG_QUOTAS, or is a wizard */
-#define Chown_Any(c) (((Powers(c) & POW_CHOWN_ANY) != 0) || Wizard(c)) /*!< Has the power POW_CHOWN_ANY, or is a wizard */
-#define Announce(c) (((Powers(c) & POW_ANNOUNCE) != 0) || Wizard(c)) /*!< Has the power POW_ANNOUNCE, or is a wizard */
-#define Can_Boot(c) (((Powers(c) & POW_BOOT) != 0) || Wizard(c)) /*!< Has the power POW_BOOT, or is a wizard */
-#define Can_Halt(c) (((Powers(c) & POW_HALT) != 0) || Wizard(c)) /*!< Has the power POW_HALT, or is a wizard */
-#define Control_All(c) (((Powers(c) & POW_CONTROL_ALL) != 0) || Wizard(c)) /*!< Has the power POW_CONTROL_ALL, or is a wizard */
-#define Wizard_Who(c) (((Powers(c) & POW_WIZARD_WHO) != 0) || WizRoy(c)) /*!< Has the power POW_WIZARD_WHO, or is a wizard or royalty */
-#define See_All(c) (((Powers(c) & POW_EXAM_ALL) != 0) || WizRoy(c)) /*!< Has the power POW_EXAM_ALL, or is a wizard or royalty */
-#define Find_Unfindable(c) ((Powers(c) & POW_FIND_UNFIND) != 0) /*!< Has the power POW_FIND_UNFIND */
-#define Free_Money(c) (((Powers(c) & POW_FREE_MONEY) != 0) || Immortal(c)) /*!< Has the power POW_FREE_MONEY, or is immortal */
-#define Free_Quota(c) (((Powers(c) & POW_FREE_QUOTA) != 0) || Wizard(c)) /*!< Has the power POW_FREE_QUOTA, or is a wizard */
-#define Can_Hide(c) (((Powers(c) & POW_HIDE) != 0) || Wizard(c)) /*!< Has the power POW_HIDE, or is a wizard */
-#define Can_Idle(c) (((Powers(c) & POW_IDLE) != 0) || Wizard(c)) /*!< Has the power POW_IDLE, or is a wizard */
-#define Search(c) (((Powers(c) & POW_SEARCH) != 0) || WizRoy(c)) /*!< Has the power POW_SEARCH, or is a wizard or royalty */
-#define Long_Fingers(c) (((Powers(c) & POW_LONGFINGERS) != 0) || Wizard(c)) /*!< Has the power POW_LONGFINGERS, or is a wizard */
-#define See_Queue(c) (((Powers(c) & POW_SEE_QUEUE) != 0) || WizRoy(c)) /*!< Has the power POW_SEE_QUEUE, or is a wizard or royalty */
-#define See_Hidden(c) (((Powers(c) & POW_SEE_HIDDEN) != 0) || WizRoy(c)) /*!< Has the power POW_SEE_HIDDEN, or is a wizard or royalty */
-#define Can_Watch(c) (((Powers(c) & POW_WATCH) != 0) || Wizard(c)) /*!< Has the power POW_WATCH, or is a wizard */
-#define Can_Poll(c) (((Powers(c) & POW_POLL) != 0) || Wizard(c)) /*!< Has the power POW_POLL, or is a wizard */
-#define No_Destroy(c) (((Powers(c) & POW_NO_DESTROY) != 0) || Wizard(c)) /*!< Has the power POW_NO_DESTROY, or is a wizard */
-#define Guest(c) ((Powers(c) & POW_GUEST) != 0) /*!< Has the power POW_GUEST */
-#define Stat_Any(c) ((Powers(c) & POW_STAT_ANY) != 0) /*!< Has the power POW_STAT_ANY */
-#define Steal(c) (((Powers(c) & POW_STEAL) != 0) || Wizard(c)) /*!< Has the power POW_STEAL, or is a wizard */
-#define Tel_Anywhere(c) (((Powers(c) & POW_TEL_ANYWHR) != 0) || Tel_Anything(c)) /*!< Has the power POW_TEL_ANYWHR, or the one of Tel_Anything() */
-#define Tel_Anything(c) (((Powers(c) & POW_TEL_UNRST) != 0) || WizRoy(c)) /*!< Has the power POW_TEL_UNRST, or is a wizard or royalty */
-#define Unkillable(c) (((Powers(c) & POW_UNKILLABLE) != 0) || Immortal(c)) /*!< Has the power POW_UNKILLABLE, or is immortal */
-#define Prog(c) (((Powers(c) & POW_PROG) != 0) || Wizard(c)) /*!< Has the power POW_PROG, or is a wizard */
-#define Sees_Hidden_Attrs(c) (((Powers(c) & POW_MDARK_ATTR) != 0) || WizRoy(c)) /*!< Has the power POW_MDARK_ATTR, or is a wizard or royalty */
-#define Sets_Wiz_Attrs(c) (((Powers(c) & POW_WIZ_ATTR) != 0) || Wizard(c)) /*!< Has the power POW_WIZ_ATTR, or is a wizard */
-#define Pass_Locks(c) ((Powers(c) & POW_PASS_LOCKS) != 0) /*!< Has the power POW_PASS_LOCKS */
-#define Builder(c) (((Powers2(c) & POW_BUILDER) != 0) || WizRoy(c)) /*!< Has the power POW_BUILDER, or is a wizard or royalty */
-#define LinkVariable(c) (((Powers2(c) & POW_LINKVAR) != 0) || Wizard(c)) /*!< Has the power POW_LINKVAR, or is a wizard */
-#define LinkToAny(c) (((Powers2(c) & POW_LINKTOANY) != 0) || Wizard(c)) /*!< Has the power POW_LINKTOANY, or is a wizard */
-#define LinkAnyHome(c) (((Powers2(c) & POW_LINKHOME) != 0) || Wizard(c)) /*!< Has the power POW_LINKHOME, or is a wizard */
-#define Open_Anywhere(c) ((Powers2(c) & POW_OPENANYLOC) != 0) /*!< Has the power POW_OPENANYLOC */
-#define Can_Cloak(c) ((Powers2(c) & POW_CLOAK) != 0) /*!< Has the power POW_CLOAK */
-#define Can_Use_Module(c) can_use_sql(c) /*!< Can use the functions and commands of SQL */
 
 /**
  * @brief Cron macros

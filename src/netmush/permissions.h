@@ -20,6 +20,280 @@
 #include "macros.h"
 #include "externs.h"
 
+/* Roles */
+
+/** @brief Is it \#1, God? */
+static inline bool God(dbref x)
+{
+	return x == GOD;
+}
+
+/** @brief Does it have the privileges of its owner? It does if it or its owner has the flag INHERIT, and a player always does */
+static inline bool Inherits(dbref x)
+{
+	return (Flags(x) & INHERIT) || (Flags(Owner(x)) & INHERIT) || x == Owner(x);
+}
+
+/** @brief Is it a wizard: itself, or its owner if it inherits? */
+static inline bool Wizard(dbref x)
+{
+	return (Flags(x) & WIZARD) || ((Flags(Owner(x)) & WIZARD) && Inherits(x));
+}
+
+/** @brief Is it immortal: itself, or its owner if it inherits? */
+static inline bool Immortal(dbref x)
+{
+	return (Flags(x) & IMMORTAL) || ((Flags(Owner(x)) & IMMORTAL) && Inherits(x));
+}
+
+/** @brief Does it have the flag ROYALTY? */
+static inline bool Royalty(dbref x)
+{
+	return (Flags(x) & ROYALTY) != 0;
+}
+
+/** @brief Is it a wizard or royalty? */
+static inline bool WizRoy(dbref x)
+{
+	return Royalty(x) || Wizard(x);
+}
+
+/** @brief Does it have the flag STAFF? */
+static inline bool Staff(dbref x)
+{
+	return (Flags2(x) & STAFF) != 0;
+}
+
+/** @brief Does it have the flag HEAD? */
+static inline bool Head(dbref x)
+{
+	return (Flags2(x) & HEAD_FLAG) != 0;
+}
+
+/* Powers. Most of them also come with a role. Those of the modules are in object_module_flags.c */
+
+/** @brief Does it have the power POW_CHG_QUOTAS, or is it a wizard? */
+static inline bool Can_Set_Quota(dbref x)
+{
+	return (Powers(x) & POW_CHG_QUOTAS) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_CHOWN_ANY, or is it a wizard? */
+static inline bool Chown_Any(dbref x)
+{
+	return (Powers(x) & POW_CHOWN_ANY) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_ANNOUNCE, or is it a wizard? */
+static inline bool Announce(dbref x)
+{
+	return (Powers(x) & POW_ANNOUNCE) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_BOOT, or is it a wizard? */
+static inline bool Can_Boot(dbref x)
+{
+	return (Powers(x) & POW_BOOT) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_HALT, or is it a wizard? */
+static inline bool Can_Halt(dbref x)
+{
+	return (Powers(x) & POW_HALT) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_CONTROL_ALL, or is it a wizard? */
+static inline bool Control_All(dbref x)
+{
+	return (Powers(x) & POW_CONTROL_ALL) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_WIZARD_WHO, or is it a wizard or royalty? */
+static inline bool Wizard_Who(dbref x)
+{
+	return (Powers(x) & POW_WIZARD_WHO) || WizRoy(x);
+}
+
+/** @brief Does it have the power POW_EXAM_ALL, or is it a wizard or royalty? */
+static inline bool See_All(dbref x)
+{
+	return (Powers(x) & POW_EXAM_ALL) || WizRoy(x);
+}
+
+/** @brief Does it have the power POW_FIND_UNFIND? */
+static inline bool Find_Unfindable(dbref x)
+{
+	return (Powers(x) & POW_FIND_UNFIND) != 0;
+}
+
+/** @brief Does it have the power POW_FREE_MONEY, or is it immortal? */
+static inline bool Free_Money(dbref x)
+{
+	return (Powers(x) & POW_FREE_MONEY) || Immortal(x);
+}
+
+/** @brief Does it have the power POW_FREE_QUOTA, or is it a wizard? */
+static inline bool Free_Quota(dbref x)
+{
+	return (Powers(x) & POW_FREE_QUOTA) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_HIDE, or is it a wizard? */
+static inline bool Can_Hide(dbref x)
+{
+	return (Powers(x) & POW_HIDE) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_IDLE, or is it a wizard? */
+static inline bool Can_Idle(dbref x)
+{
+	return (Powers(x) & POW_IDLE) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_SEARCH, or is it a wizard or royalty? */
+static inline bool Search(dbref x)
+{
+	return (Powers(x) & POW_SEARCH) || WizRoy(x);
+}
+
+/** @brief Does it have the power POW_LONGFINGERS, or is it a wizard? */
+static inline bool Long_Fingers(dbref x)
+{
+	return (Powers(x) & POW_LONGFINGERS) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_SEE_QUEUE, or is it a wizard or royalty? */
+static inline bool See_Queue(dbref x)
+{
+	return (Powers(x) & POW_SEE_QUEUE) || WizRoy(x);
+}
+
+/** @brief Does it have the power POW_SEE_HIDDEN, or is it a wizard or royalty? */
+static inline bool See_Hidden(dbref x)
+{
+	return (Powers(x) & POW_SEE_HIDDEN) || WizRoy(x);
+}
+
+/** @brief Does it have the power POW_WATCH, or is it a wizard? */
+static inline bool Can_Watch(dbref x)
+{
+	return (Powers(x) & POW_WATCH) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_POLL, or is it a wizard? */
+static inline bool Can_Poll(dbref x)
+{
+	return (Powers(x) & POW_POLL) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_NO_DESTROY, or is it a wizard? */
+static inline bool No_Destroy(dbref x)
+{
+	return (Powers(x) & POW_NO_DESTROY) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_GUEST? */
+static inline bool Guest(dbref x)
+{
+	return (Powers(x) & POW_GUEST) != 0;
+}
+
+/** @brief Does it have the power POW_STAT_ANY? */
+static inline bool Stat_Any(dbref x)
+{
+	return (Powers(x) & POW_STAT_ANY) != 0;
+}
+
+/** @brief Does it have the power POW_STEAL, or is it a wizard? */
+static inline bool Steal(dbref x)
+{
+	return (Powers(x) & POW_STEAL) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_TEL_UNRST, or is it a wizard or royalty? */
+static inline bool Tel_Anything(dbref x)
+{
+	return (Powers(x) & POW_TEL_UNRST) || WizRoy(x);
+}
+
+/** @brief Does it have the power POW_TEL_ANYWHR, or the one of Tel_Anything()? */
+static inline bool Tel_Anywhere(dbref x)
+{
+	return (Powers(x) & POW_TEL_ANYWHR) || Tel_Anything(x);
+}
+
+/** @brief Does it have the power POW_UNKILLABLE, or is it immortal? */
+static inline bool Unkillable(dbref x)
+{
+	return (Powers(x) & POW_UNKILLABLE) || Immortal(x);
+}
+
+/** @brief Does it have the power POW_PROG, or is it a wizard? */
+static inline bool Prog(dbref x)
+{
+	return (Powers(x) & POW_PROG) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_MDARK_ATTR, or is it a wizard or royalty? */
+static inline bool Sees_Hidden_Attrs(dbref x)
+{
+	return (Powers(x) & POW_MDARK_ATTR) || WizRoy(x);
+}
+
+/** @brief Does it have the power POW_WIZ_ATTR, or is it a wizard? */
+static inline bool Sets_Wiz_Attrs(dbref x)
+{
+	return (Powers(x) & POW_WIZ_ATTR) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_PASS_LOCKS? */
+static inline bool Pass_Locks(dbref x)
+{
+	return (Powers(x) & POW_PASS_LOCKS) != 0;
+}
+
+/** @brief Does it have the power POW_BUILDER, or is it a wizard or royalty? */
+static inline bool Builder(dbref x)
+{
+	return (Powers2(x) & POW_BUILDER) || WizRoy(x);
+}
+
+/** @brief Does it have the power POW_LINKVAR, or is it a wizard? */
+static inline bool LinkVariable(dbref x)
+{
+	return (Powers2(x) & POW_LINKVAR) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_LINKTOANY, or is it a wizard? */
+static inline bool LinkToAny(dbref x)
+{
+	return (Powers2(x) & POW_LINKTOANY) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_LINKHOME, or is it a wizard? */
+static inline bool LinkAnyHome(dbref x)
+{
+	return (Powers2(x) & POW_LINKHOME) || Wizard(x);
+}
+
+/** @brief Does it have the power POW_OPENANYLOC? */
+static inline bool Open_Anywhere(dbref x)
+{
+	return (Powers2(x) & POW_OPENANYLOC) != 0;
+}
+
+/** @brief Does it have the power POW_CLOAK? */
+static inline bool Can_Cloak(dbref x)
+{
+	return (Powers2(x) & POW_CLOAK) != 0;
+}
+
+/** @brief Can it use the functions and commands of SQL? */
+static inline bool Can_Use_Module(dbref x)
+{
+	return can_use_sql(x);
+}
+
 /** @brief Does `p` control `x`? False if `x` does not exist */
 static inline bool Controls(dbref p, dbref x)
 {

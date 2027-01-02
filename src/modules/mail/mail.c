@@ -1593,7 +1593,7 @@ static void do_mail_stats(dbref player, char *name, int full)
 
     if (!name || (*name == '\0'))
     {
-        if Wizard (player)
+        if (Wizard(player))
             target = AMBIGUOUS;
         else
             target = player;
