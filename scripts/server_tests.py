@@ -21274,8 +21274,8 @@ def test_function_details(new_server, checks):
 def test_password_changes(new_server, checks):
     """The game goes on while passwords are created and changed, and the guests share one hash."""
     server = new_server("passwordchanges", start=False)
-    # The changes are not written during the test: a slow disk would be measured with the passwords
-    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ncommand_quota_increment 100000\nnumber_guests 30\ndb_commit_interval 600\ncreate_limit 0\n")
+    # No change and no line of the log is written during the test: a slow disk would be measured with the passwords
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ncommand_quota_increment 100000\nnumber_guests 30\ndb_commit_interval 600\ncreate_limit 0\nlog !accounting !create !logins !network !security !wizard !config_changes\n")
     server.start()
     wizard = god(server)
     wizard.run("@pcreate Visitor=Same12-pass")
