@@ -29,6 +29,33 @@
 #include <unistd.h>
 #include <libgen.h>
 
+/** @brief Does the player have one of the privileges of this mask? */
+static bool has_privilege(dbref player, int mask)
+{
+	return ((mask & CA_WIZARD) && Wizard(player)) ||
+		   ((mask & CA_ADMIN) && WizRoy(player)) ||
+		   ((mask & CA_BUILDER) && Builder(player)) ||
+		   ((mask & CA_STAFF) && Staff(player)) ||
+		   ((mask & CA_HEAD) && Head(player)) ||
+		   ((mask & CA_IMMORTAL) && Immortal(player)) ||
+		   ((mask & CA_MODULE_OK) && Can_Use_Module(player));
+}
+
+/** @brief Does the player have one of the markers of this mask? */
+static bool has_marker(dbref player, int mask)
+{
+	return ((mask & CA_MARKER0) && H_Marker0(player)) ||
+		   ((mask & CA_MARKER1) && H_Marker1(player)) ||
+		   ((mask & CA_MARKER2) && H_Marker2(player)) ||
+		   ((mask & CA_MARKER3) && H_Marker3(player)) ||
+		   ((mask & CA_MARKER4) && H_Marker4(player)) ||
+		   ((mask & CA_MARKER5) && H_Marker5(player)) ||
+		   ((mask & CA_MARKER6) && H_Marker6(player)) ||
+		   ((mask & CA_MARKER7) && H_Marker7(player)) ||
+		   ((mask & CA_MARKER8) && H_Marker8(player)) ||
+		   ((mask & CA_MARKER9) && H_Marker9(player));
+}
+
 /**
  * @brief Validate player permissions against a command's core permission mask.
  *
@@ -125,24 +152,7 @@ bool check_access(dbref player, int mask)
 	}
 
 	/* The player must have one of the privileges or of the markers of the mask, if it has any */
-	if (combined_mask &&
-		!(((mask & CA_WIZARD) && Wizard(player)) ||
-		  ((mask & CA_ADMIN) && WizRoy(player)) ||
-		  ((mask & CA_BUILDER) && Builder(player)) ||
-		  ((mask & CA_STAFF) && Staff(player)) ||
-		  ((mask & CA_HEAD) && Head(player)) ||
-		  ((mask & CA_IMMORTAL) && Immortal(player)) ||
-		  ((mask & CA_MODULE_OK) && Can_Use_Module(player)) ||
-		  ((mask & CA_MARKER0) && H_Marker0(player)) ||
-		  ((mask & CA_MARKER1) && H_Marker1(player)) ||
-		  ((mask & CA_MARKER2) && H_Marker2(player)) ||
-		  ((mask & CA_MARKER3) && H_Marker3(player)) ||
-		  ((mask & CA_MARKER4) && H_Marker4(player)) ||
-		  ((mask & CA_MARKER5) && H_Marker5(player)) ||
-		  ((mask & CA_MARKER6) && H_Marker6(player)) ||
-		  ((mask & CA_MARKER7) && H_Marker7(player)) ||
-		  ((mask & CA_MARKER8) && H_Marker8(player)) ||
-		  ((mask & CA_MARKER9) && H_Marker9(player))))
+	if (combined_mask && !has_privilege(player, mask) && !has_marker(player, mask))
 	{
 		return false;
 	}

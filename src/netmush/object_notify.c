@@ -258,9 +258,28 @@ typedef struct
  */
 static bool can_perceive(const NOTICE *notice, dbref listener)
 {
-	int key = notice->key, herekey = notice->herekey; /* Used by the macro */
+	const dbref sender = notice->sender;
+	const int key = notice->key;
 
-	return OK_To_Send(notice->sender, listener);
+	if (!notice->herekey)
+	{
+		return true;
+	}
+
+	/* An unreal sender must pass the locks of the listener for this kind of message */
+	if (Unreal(sender) &&
+		!((key & MSG_SPEECH) && Check_Heard(listener, sender)) &&
+		!((key & MSG_MOVE) && Check_Noticed(listener, sender)) &&
+		!((key & MSG_PRESENCE) && Check_Known(listener, sender)))
+	{
+		return false;
+	}
+
+	/* An unreal listener must pass those of the sender */
+	return !Unreal(listener) ||
+		   ((key & MSG_SPEECH) && Check_Hears(sender, listener)) ||
+		   ((key & MSG_MOVE) && Check_Notices(sender, listener)) ||
+		   ((key & MSG_PRESENCE) && Check_Knows(sender, listener));
 }
 
 /**

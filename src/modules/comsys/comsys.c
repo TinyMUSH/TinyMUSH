@@ -167,21 +167,6 @@ struct com_list
  * Macros.
  */
 
-#define check_owned_channel(p, c)              \
-    if (!Comm_All((p)) && ((p) != (c)->owner)) \
-    {                                          \
-        notify((p), NOPERM_MESSAGE);           \
-        return;                                \
-    }
-
-#define find_channel(d, n, p)                                  \
-    (p) = ((CHANNEL *)hashfind((n), &mod_comsys_comsys_htab)); \
-    if (!(p))                                                  \
-    {                                                          \
-        notify((d), NO_CHAN_MSG);                              \
-        return;                                                \
-    }
-
 #define lookup_channel(s) ((CHANNEL *)hashfind((s), &mod_comsys_comsys_htab))
 
 #define lookup_clist(d) \
@@ -196,12 +181,53 @@ struct com_list
 #define ok_sendchannel(d, c) \
     ok_chanperms((d), (c), CHAN_FLAG_P_TRANS, CHAN_FLAG_O_TRANS, (c)->trans_lock)
 
-/* A message evaluates locks, whose softcode can change the channels: the functions that send it still use what is removed */
-#define clear_chan_alias(n, a) \
-    XFREE_LATER((a)->alias);   \
-    XFREE_LATER((a)->title);   \
-    XFREE_LATER((a));          \
-    hashdelete((n), &mod_comsys_calias_htab)
+/**
+ * @brief Find a channel, or tell the player that it does not exist
+ *
+ * @return NULL without this channel
+ */
+static CHANNEL *find_channel(dbref player, char *name)
+{
+    CHANNEL *chp = lookup_channel(name);
+
+    if (!chp)
+    {
+        notify(player, NO_CHAN_MSG);
+    }
+
+    return chp;
+}
+
+/**
+ * @brief Find a channel that the player can change, or tell them why not
+ *
+ * @return NULL without this channel, or without the permission
+ */
+static CHANNEL *find_owned_channel(dbref player, char *name)
+{
+    CHANNEL *chp = find_channel(player, name);
+
+    if (chp && !Comm_All(player) && player != chp->owner)
+    {
+        notify(player, NOPERM_MESSAGE);
+        return NULL;
+    }
+
+    return chp;
+}
+
+/**
+ * @brief Remove an alias of a channel
+ *
+ * A message evaluates locks, whose softcode can change the channels: the functions that send it still use what is removed.
+ */
+static void clear_chan_alias(char *name, COMALIAS *alias)
+{
+    XFREE_LATER(alias->alias);
+    XFREE_LATER(alias->title);
+    XFREE_LATER(alias);
+    hashdelete(name, &mod_comsys_calias_htab);
+}
 
 /**
  * @brief Is this object a member of the channel, connected or not?
@@ -1202,7 +1228,12 @@ static void join_channel(dbref player, char *chan_name, char *alias_str, char *t
         return;
     }
 
-    find_channel(player, chan_name, chp);
+    chp = find_channel(player, chan_name);
+
+    if (!chp)
+    {
+        return;
+    }
     has_joined = is_onchannel(player, chp);
 
     if (!has_joined && !ok_joinchannel(player, chp))
@@ -1700,8 +1731,12 @@ static void do_cdestroy(dbref player, dbref cause __attribute__((unused)), int k
     HASHENT *hptr;
     int i, count;
     char *s;
-    find_channel(player, name, chp);
-    check_owned_channel(player, chp);
+    chp = find_owned_channel(player, name);
+
+    if (!chp)
+    {
+        return;
+    }
     /* We have the wonderful joy of cleaning out all the aliases
      * that are currently pointing to this channel. We begin by
      * warning everyone that it's going away, and then we obliterate
@@ -1790,8 +1825,12 @@ static void do_channel(dbref player, dbref cause __attribute__((unused)), int ke
     BOOLEXP *boolp;
     dbref new_owner;
     int c_charge, negate, flag;
-    find_channel(player, chan_name, chp);
-    check_owned_channel(player, chp);
+    chp = find_owned_channel(player, chan_name);
+
+    if (!chp)
+    {
+        return;
+    }
 
     if (!key || (key & CHANNEL_SET))
     {
@@ -2065,8 +2104,12 @@ static void do_cboot(dbref player, dbref cause __attribute__((unused)), int key,
     COMLIST *chead, *clist, *cl_ptr, *next, *prev;
     char *t, *s;
     char tbuf[SBUF_SIZE];
-    find_channel(player, name, chp);
-    check_owned_channel(player, chp);
+    chp = find_owned_channel(player, name);
+
+    if (!chp)
+    {
+        return;
+    }
     thing = match_thing(player, objstr);
 
     if (thing == NOTHING)
@@ -2147,8 +2190,12 @@ static void do_cemit(dbref player, dbref cause __attribute__((unused)), int key,
 {
     CHANNEL *chp;
     char *s;
-    find_channel(player, chan_name, chp);
-    check_owned_channel(player, chp);
+    chp = find_owned_channel(player, chan_name);
+
+    if (!chp)
+    {
+        return;
+    }
 
     const COMTEXT said = {"|", str, "", ""};
 
@@ -2180,8 +2227,12 @@ static void do_cwho(dbref player, dbref cause __attribute__((unused)), int key, 
     CHANWHO *wp;
     int i;
     int p_count, o_count;
-    find_channel(player, chan_name, chp);
-    check_owned_channel(player, chp);
+    chp = find_owned_channel(player, chan_name);
+
+    if (!chp)
+    {
+        return;
+    }
     p_count = o_count = 0;
     notify(player, "      Name                      Player?");
 
@@ -2392,8 +2443,12 @@ static void do_clist(dbref player, dbref cause __attribute__((unused)), int key,
 
     if (chan_name && *chan_name)
     {
-        find_channel(player, chan_name, chp);
-        check_owned_channel(player, chp);
+        chp = find_owned_channel(player, chan_name);
+
+        if (!chp)
+        {
+            return;
+        }
         notify(player, chp->name);
         tp = tbuf;
         XSAFELBSTR("Flags:", tbuf, &tp);
@@ -3426,34 +3481,64 @@ void mod_comsys_load_database(FILE *fp)
  * User functions.
  */
 
-#define Grab_Channel(p)                                              \
-    chp = lookup_channel(fargs[0]);                                  \
-    if (!chp)                                                        \
-    {                                                                \
-        XSAFELBSTR((char *)"#-1 CHANNEL NOT FOUND", buff, bufc);    \
-        return;                                                      \
-    }                                                                \
-    if ((!Comm_All(p) && ((p) != chp->owner)))                       \
-    {                                                                \
-        XSAFELBSTR((char *)"#-1 NO PERMISSION TO USE", buff, bufc); \
-        return;                                                      \
+/**
+ * @brief Channel of a softcode function, that the player can read
+ *
+ * @return NULL after an error, which is in the output buffer
+ */
+static CHANNEL *function_channel(dbref player, char *name, char *buff, char **bufc)
+{
+    CHANNEL *chp = lookup_channel(name);
+
+    if (!chp)
+    {
+        XSAFELBSTR("#-1 CHANNEL NOT FOUND", buff, bufc);
+        return NULL;
     }
 
-#define Comsys_User(p, t)                                            \
-    t = lookup_player(p, fargs[0], 1);                               \
-    if (!Good_obj(t) || (!Controls(p, t) && !Comm_All(p)))           \
-    {                                                                \
-        XSAFELBSTR((char *)"#-1 NO PERMISSION TO USE", buff, bufc); \
-        return;                                                      \
+    if (!Comm_All(player) && player != chp->owner)
+    {
+        XSAFELBSTR("#-1 NO PERMISSION TO USE", buff, bufc);
+        return NULL;
     }
 
-#define Grab_Alias(p, n)                                      \
-    cap = lookup_calias(p, n);                                \
-    if (!cap)                                                 \
-    {                                                         \
-        XSAFELBSTR((char *)"#-1 NO SUCH ALIAS", buff, bufc); \
-        return;                                               \
+    return chp;
+}
+
+/**
+ * @brief Player of a softcode function, whose aliases can be read
+ *
+ * @return NOTHING after an error, which is in the output buffer
+ */
+static dbref function_user(dbref player, char *name, char *buff, char **bufc)
+{
+    const dbref target = lookup_player(player, name, 1);
+
+    if (!Good_obj(target) || (!Controls(player, target) && !Comm_All(player)))
+    {
+        XSAFELBSTR("#-1 NO PERMISSION TO USE", buff, bufc);
+        return NOTHING;
     }
+
+    return target;
+}
+
+/**
+ * @brief Alias of a softcode function
+ *
+ * @return NULL after an error, which is in the output buffer
+ */
+static COMALIAS *function_alias(dbref target, char *name, char *buff, char **bufc)
+{
+    COMALIAS *cap = lookup_calias(target, name);
+
+    if (!cap)
+    {
+        XSAFELBSTR("#-1 NO SUCH ALIAS", buff, bufc);
+    }
+
+    return cap;
+}
 
 /** @brief comlist([\<separator>]): names of the public channels, and of those that the player owns */
 static void fun_comlist(char *buff, char **bufc, dbref player, dbref caller, dbref cause, char *fargs[], int nfargs, char *cargs[], int ncargs)
@@ -3497,7 +3582,12 @@ static void fun_cwho(char *buff, char **bufc, dbref player, dbref caller __attri
     CHANNEL *chp;
     char *bb_p;
     int i;
-    Grab_Channel(player);
+    chp = function_channel(player, fargs[0], buff, bufc);
+
+    if (!chp)
+    {
+        return;
+    }
     bb_p = *bufc;
 
     if (!chp->connect_who)
@@ -3528,7 +3618,12 @@ static void fun_cwhoall(char *buff, char **bufc, dbref player, dbref caller __at
     CHANNEL *chp;
     CHANWHO *wp;
     char *bb_p;
-    Grab_Channel(player);
+    chp = function_channel(player, fargs[0], buff, bufc);
+
+    if (!chp)
+    {
+        return;
+    }
     bb_p = *bufc;
 
     for (wp = chp->who; wp != NULL; wp = wp->next)
@@ -3545,7 +3640,12 @@ static void fun_cwhoall(char *buff, char **bufc, dbref player, dbref caller __at
 static void fun_comowner(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
-    Grab_Channel(player);
+    chp = function_channel(player, fargs[0], buff, bufc);
+
+    if (!chp)
+    {
+        return;
+    }
     XSAFELBCHR('#', buff, bufc);
     XSAFELTOS(buff, bufc, chp->owner, LBUF_SIZE);
 }
@@ -3554,7 +3654,12 @@ static void fun_comowner(char *buff, char **bufc, dbref player, dbref caller __a
 static void fun_comdesc(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
-    Grab_Channel(player);
+    chp = function_channel(player, fargs[0], buff, bufc);
+
+    if (!chp)
+    {
+        return;
+    }
 
     if (chp->descrip)
         XSAFELBSTR(chp->descrip, buff, bufc);
@@ -3564,7 +3669,12 @@ static void fun_comdesc(char *buff, char **bufc, dbref player, dbref caller __at
 static void fun_comheader(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
-    Grab_Channel(player);
+    chp = function_channel(player, fargs[0], buff, bufc);
+
+    if (!chp)
+    {
+        return;
+    }
 
     if (chp->header)
         XSAFELBSTR(chp->header, buff, bufc);
@@ -3576,7 +3686,12 @@ static void fun_comalias(char *buff, char **bufc, dbref player, dbref caller __a
     dbref target;
     COMLIST *clist, *cl_ptr;
     char *bb_p;
-    Comsys_User(player, target);
+    target = function_user(player, fargs[0], buff, bufc);
+
+    if (target == NOTHING)
+    {
+        return;
+    }
     clist = lookup_clist(target);
 
     if (!clist)
@@ -3602,8 +3717,19 @@ static void fun_cominfo(char *buff, char **bufc, dbref player, dbref caller __at
 {
     dbref target;
     COMALIAS *cap;
-    Comsys_User(player, target);
-    Grab_Alias(target, fargs[1]);
+    target = function_user(player, fargs[0], buff, bufc);
+
+    if (target == NOTHING)
+    {
+        return;
+    }
+
+    cap = function_alias(target, fargs[1], buff, bufc);
+
+    if (!cap)
+    {
+        return;
+    }
     if (cap->channel)
         XSAFELBSTR(cap->channel->name, buff, bufc);
     else
@@ -3615,8 +3741,19 @@ static void fun_comtitle(char *buff, char **bufc, dbref player, dbref caller __a
 {
     dbref target;
     COMALIAS *cap;
-    Comsys_User(player, target);
-    Grab_Alias(target, fargs[1]);
+    target = function_user(player, fargs[0], buff, bufc);
+
+    if (target == NOTHING)
+    {
+        return;
+    }
+
+    cap = function_alias(target, fargs[1], buff, bufc);
+
+    if (!cap)
+    {
+        return;
+    }
 
     if (cap->title)
         XSAFELBSTR(cap->title, buff, bufc);
@@ -3626,7 +3763,12 @@ static void fun_comtitle(char *buff, char **bufc, dbref player, dbref caller __a
 static void fun_cemit(char *buff, char **bufc, dbref player, dbref caller __attribute__((unused)), dbref cause __attribute__((unused)), char *fargs[], int nfargs __attribute__((unused)), char *cargs[] __attribute__((unused)), int ncargs __attribute__((unused)))
 {
     CHANNEL *chp;
-    Grab_Channel(player);
+    chp = function_channel(player, fargs[0], buff, bufc);
+
+    if (!chp)
+    {
+        return;
+    }
     const COMTEXT said = {"|", fargs[1], "", ""};
 
     say_on_channel(chp, fargs[1], player, &said);

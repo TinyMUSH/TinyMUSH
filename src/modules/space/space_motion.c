@@ -795,6 +795,26 @@ static double time_to_cross(double gap, double speed, double push)
     return (sum > 0) ? 2 * gap / sum : INFINITY;
 }
 
+/**
+ * @brief Is a ship already at a limit? If not, it can reach it after some time
+ *
+ * @param gap       Distance to the limit
+ * @param tolerance Distance where the ship is there
+ * @param faster    As time_to_cross()
+ * @param stronger  As time_to_cross()
+ * @param soonest   Becomes the time to reach the limit, if it is shorter
+ */
+static bool is_there(double gap, double tolerance, double faster, double stronger, double *soonest)
+{
+    if (gap <= tolerance)
+    {
+        return true;
+    }
+
+    *soonest = fmin(*soonest, time_to_cross(gap, faster, stronger));
+    return false;
+}
+
 /** @brief The limits of a ship: exact while it coasts, only for the present moment when its engines work */
 static SPACE_LIMITS find_limits(const SPACE_BODY *body)
 {
@@ -881,20 +901,13 @@ static double look_ahead(const SPACE_BODY *body, int64_t when, const SPACE_LIMIT
     *met = 0;
     *other = NULL;
 
-#define MEET(gap, tolerance, faster, stronger, what)                                          \
-    do                                                                                        \
-    {                                                                                         \
-        if ((gap) <= (tolerance))                                                             \
-        {                                                                                     \
-            *met = (what);                                                                    \
-            return 0;                                                                         \
-        }                                                                                     \
-        soonest = fmin(soonest, time_to_cross(gap, faster, stronger));                               \
-    } while (0)
-
     if (warp && limits->fastest > 0)
     {
-        MEET(distance - ground * mod_space_config.warp_distance, ground * 1e-3, limits->fastest, 0, HAPPENED_FIELD);
+        if (is_there(distance - ground * mod_space_config.warp_distance, ground * 1e-3, limits->fastest, 0, &soonest))
+        {
+            *met = HAPPENED_FIELD;
+            return 0;
+        }
     }
     else if (limits->nearest <= ground)
     {
@@ -907,23 +920,39 @@ static double look_ahead(const SPACE_BODY *body, int64_t when, const SPACE_LIMIT
         }
         else
         {
-            MEET(height, 0.1, speed_up, push_up, HAPPENED_GROUND);
+            if (is_there(height, 0.1, speed_up, push_up, &soonest))
+            {
+                *met = HAPPENED_GROUND;
+                return 0;
+            }
         }
     }
 
     if (body->in_air)
     {
-        MEET(top + primary->air_height * 0.1 - distance, 1, speed_up, push_up, HAPPENED_NO_AIR);
+        if (is_there(top + primary->air_height * 0.1 - distance, 1, speed_up, push_up, &soonest))
+        {
+            *met = HAPPENED_NO_AIR;
+            return 0;
+        }
     }
     else if (!warp && limits->nearest < top)
     {
-        MEET(distance - top, 1, speed_up, push_up, HAPPENED_AIR);
+        if (is_there(distance - top, 1, speed_up, push_up, &soonest))
+        {
+            *met = HAPPENED_AIR;
+            return 0;
+        }
     }
 
     /* It leaves a sphere a little farther than where it enters it: it cannot do both without end */
     if (primary->primary && limits->farthest >= primary->sphere)
     {
-        MEET(primary->sphere * 1.01 - distance, primary->sphere * 1e-4, speed_up, push_up, HAPPENED_SPHERE);
+        if (is_there(primary->sphere * 1.01 - distance, primary->sphere * 1e-4, speed_up, push_up, &soonest))
+        {
+            *met = HAPPENED_SPHERE;
+            return 0;
+        }
     }
 
     for (SPACE_BODY *child = primary->children; child; child = child->sibling)
@@ -934,7 +963,11 @@ static double look_ahead(const SPACE_BODY *body, int64_t when, const SPACE_LIMIT
 
             mod_space_near(child, when, &center, &speed);
             *other = child;
-            MEET(mod_space_length(mod_space_subtract(place, center)) - child->sphere, child->sphere * 1e-4, limits->fastest + child->fastest, limits->push, HAPPENED_SPHERE);
+            if (is_there(mod_space_length(mod_space_subtract(place, center)) - child->sphere, child->sphere * 1e-4, limits->fastest + child->fastest, limits->push, &soonest))
+            {
+                *met = HAPPENED_SPHERE;
+                return 0;
+            }
             *other = NULL;
         }
     }
