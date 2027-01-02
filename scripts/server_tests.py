@@ -8882,7 +8882,11 @@ def sql_engine_checks(server, checks, engine, database):
     checks.check("error", "nowhere" in value("SELECT a FROM nowhere") and "<#-1>" in value("SELECT a FROM nowhere"))
     checks.check("one query", "<#-1>" in value("DELETE FROM test; DELETE FROM test") and "<3>" in value("SELECT count(*) FROM test"))
     checks.check("no open transaction", "each SQL query is one" in value("BEGIN" if not mysql else "START TRANSACTION") and "touched 1 row" in ask("UPDATE test SET race='Elf' WHERE dbref_num=4"))
-    checks.check("no parameter that stays", "#-1" not in value("SET NAMES latin1" if mysql else "SET client_encoding = 'LATIN1'") and "<é>".encode().decode("latin-1") in value("SELECT 'é'".encode().decode("latin-1")))
+    start = time.time()
+    found = value("SET NAMES latin1" if mysql else "SET client_encoding = 'LATIN1'")
+    middle = time.time()
+    after = value("SELECT 'é'".encode().decode("latin-1"))
+    checks.check("no parameter that stays", "#-1" not in found and "<é>".encode().decode("latin-1") in after, f"{found} {middle - start:.3f} s, {after} {time.time() - middle:.3f} s")
     path = os.path.join(server.dir, "secret")
     write_file(path, "secret\n")
     refused = [query for query in ((f"LOAD DATA LOCAL INFILE '{path}' INTO TABLE test", f"SELECT 1 INTO OUTFILE '{path}2'") if mysql else ("COPY test TO STDOUT", "COPY test FROM STDIN", f"COPY test FROM '{path}'")) if "<#-1>" not in value(query)]
