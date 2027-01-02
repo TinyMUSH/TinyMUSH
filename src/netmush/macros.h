@@ -767,9 +767,6 @@
 #define Can_Cloak(c) ((Powers2(c) & POW_CLOAK) != 0) /*!< Has the power POW_CLOAK */
 #define Can_Use_Module(c) can_use_sql(c) /*!< Can use the functions and commands of SQL */
 
-/** Do the locks of presence let this message go from `p` to `t`? */
-#define OK_To_Send(p, t) (!herekey || ((!Unreal(p) || ((key & MSG_SPEECH) && Check_Heard((t), (p))) || ((key & MSG_MOVE) && Check_Noticed((t), (p))) || ((key & MSG_PRESENCE) && Check_Known((t), (p)))) && (!Unreal(t) || ((key & MSG_SPEECH) && Check_Hears((p), (t))) || ((key & MSG_MOVE) && Check_Notices((p), (t))) || ((key & MSG_PRESENCE) && Check_Knows((p), (t))))))
-
 /**
  * @brief Cron macros
  *
