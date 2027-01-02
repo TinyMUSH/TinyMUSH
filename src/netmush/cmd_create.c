@@ -312,7 +312,7 @@ static void _create_link_exit(dbref player, dbref exit, dbref dest)
     }
 
     /* Exit must be unlinked or controlled by you */
-    if ((Location(exit) != NOTHING) && !controls(player, exit))
+    if ((Location(exit) != NOTHING) && !Controls(player, exit))
     {
         notify_quiet(player, NOPERM_MESSAGE);
         return;

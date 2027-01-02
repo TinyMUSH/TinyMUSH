@@ -459,7 +459,7 @@ static void save_result(const SQL_REQUEST *request, const SQL_RESULT *result)
 		XFREE(rows);
 	}
 
-	if (is_there(&request->semaphore) && (controls(player, semaphore) || Link_ok(semaphore)))
+	if (is_there(&request->semaphore) && (Controls(player, semaphore) || Link_ok(semaphore)))
 	{
 		atr_pget_info(semaphore, request->counter, &owner, &flags);
 
@@ -488,7 +488,7 @@ static void give_result(SQL_REQUEST *request, const SQL_RESULT *result)
 		{
 			save_result(request, result);
 		}
-		else if (is_there(&request->object) && controls(request->player.thing, request->object.thing))
+		else if (is_there(&request->object) && Controls(request->player.thing, request->object.thing))
 		{
 			trigger_result(request, result);
 		}
@@ -812,7 +812,7 @@ static bool find_trigger(dbref player, char *name, SQL_REQUEST *request)
 
 	XFREE(mine);
 
-	if (!found || !controls(player, thing))
+	if (!found || !Controls(player, thing))
 	{
 		notify_quiet(player, found ? NOPERM_MESSAGE : "No match.");
 		return false;
@@ -894,7 +894,7 @@ static bool find_semaphore(dbref player, char *name, char *semaphore, SQL_REQUES
 		return false;
 	}
 
-	if (!controls(player, thing) && !Link_ok(thing))
+	if (!Controls(player, thing) && !Link_ok(thing))
 	{
 		notify_quiet(player, NOPERM_MESSAGE);
 		return false;

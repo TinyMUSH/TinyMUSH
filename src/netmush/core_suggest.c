@@ -235,7 +235,7 @@ static void suggest_exits(SUGGESTIONS *found, dbref player)
 
 		for (dbref exit = Exits(room); exit != NOTHING && Next(exit) != exit; exit = Next(exit))
 		{
-			if (Can_See_Exit(player, exit, Darkened(player, place)))
+			if (Can_See_Exit_In(player, exit, place))
 			{
 				char *names = ansi_strip_ansi(Name(exit)), *rest = NULL;
 

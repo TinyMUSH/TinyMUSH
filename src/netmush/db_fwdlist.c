@@ -52,7 +52,7 @@ static OBJECT_LIST *list_get(const LIST_KIND *kind, dbref thing);
 /** @brief Can this player forward messages to this object? */
 static bool can_forward_to(dbref player, dbref target)
 {
-    return God(player) || controls(player, target) || (Link_ok(target) && could_doit(player, target, A_LLINK));
+    return God(player) || Controls(player, target) || (Link_ok(target) && could_doit(player, target, A_LLINK));
 }
 
 /** @brief Can this player use this object as a parent? */

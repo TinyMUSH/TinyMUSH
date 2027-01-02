@@ -247,6 +247,18 @@ static int is_onchannel(dbref player, CHANNEL *chp)
     return 0;
 }
 
+/** @brief Is the channel in the list of this player or object, even if they are not on it? */
+static bool lists_channel(dbref player, const CHANNEL *chp)
+{
+    return (chp->flags & CHAN_FLAG_PUBLIC) || Comm_All(player) || chp->owner == player;
+}
+
+/** @brief Does this player or object know that the channel exists? Those who are on it do, and those who see it in \@clist */
+static bool sees_channel(dbref player, CHANNEL *chp)
+{
+    return lists_channel(player, chp) || is_onchannel(player, chp);
+}
+
 /**
  * @brief Is this object connected, and does it listen to the channel?
  *
@@ -2542,8 +2554,7 @@ static void do_clist(dbref player, dbref cause __attribute__((unused)), int key,
          chp != NULL;
          chp = (CHANNEL *)hash_nextentry(&mod_comsys_comsys_htab))
     {
-        if ((chp->flags & CHAN_FLAG_PUBLIC) ||
-            Comm_All(player) || (chp->owner == player))
+        if (lists_channel(player, chp))
         {
             if (key & CLIST_FULL)
             {
@@ -3563,8 +3574,7 @@ static void fun_comlist(char *buff, char **bufc, dbref player, dbref caller, dbr
          chp != NULL;
          chp = (CHANNEL *)hash_nextentry(&mod_comsys_comsys_htab))
     {
-        if ((chp->flags & CHAN_FLAG_PUBLIC) ||
-            Comm_All(player) || (chp->owner == player))
+        if (lists_channel(player, chp))
         {
             if (*bufc != bb_p)
             {
@@ -3837,7 +3847,7 @@ static void fun_cbuffer(char *buff, char **bufc, dbref player, dbref caller __at
     {
         XSAFELBSTR("#-1 CHANNEL NOT FOUND", buff, bufc);
     }
-    else if (!(chp->flags & CHAN_FLAG_PUBLIC) && !is_onchannel(player, chp) && !Comm_All(player) && player != chp->owner)
+    else if (!sees_channel(player, chp))
     {
         XSAFELBSTR("#-1 NO PERMISSION TO USE", buff, bufc);
     }
@@ -3845,12 +3855,6 @@ static void fun_cbuffer(char *buff, char **bufc, dbref player, dbref caller __at
     {
         XSAFELTOS(buff, bufc, history_size(chp), LBUF_SIZE);
     }
-}
-
-/** @brief Does this player or object know that the channel exists? Those who are on it do, and those who see it in \@clist */
-static bool sees_channel(dbref player, CHANNEL *chp)
-{
-    return (chp->flags & CHAN_FLAG_PUBLIC) || Comm_All(player) || chp->owner == player || is_onchannel(player, chp);
 }
 
 /** @brief Channel of this name. The answer has the error if there is none: a hidden channel is not told apart */

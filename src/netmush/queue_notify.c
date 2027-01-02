@@ -228,7 +228,7 @@ void cque_do_notify(dbref player, dbref cause, int key, char *what, char *count)
 		return;
 	}
 
-	if (!controls(player, thing) && !Link_ok(thing))
+	if (!Controls(player, thing) && !Link_ok(thing))
 	{
 		notify(player, NOPERM_MESSAGE);
 		return;

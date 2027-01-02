@@ -88,13 +88,13 @@ void do_verb(dbref player, dbref cause, int key, char *victim_str, char *args[],
 	 * * that * player cannot  * read from *    victim are defaulted.
 	 */
 
-	if (!controls(player, actor))
+	if (!Controls(player, actor))
 	{
 		notify_quiet(player, NOPERM_MESSAGE);
 		return;
 	}
 
-	restriction = !controls(player, victim);
+	restriction = !Controls(player, victim);
 	what = -1;
 	owhat = -1;
 	awhat = -1;

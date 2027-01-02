@@ -299,7 +299,7 @@ void do_follow(dbref player, dbref cause, int key, char *what)
 	{
 		notify(player, "You cannot follow yourself.");
 	}
-	else if (!Good_obj(Location(player)) || !Has_location(leader) || Location(leader) != Location(player) || (isPlayer(leader) && !Connected(leader)) || !Can_See(player, leader, Sees_Always(player, Location(player))))
+	else if (!Good_obj(Location(player)) || !Has_location(leader) || Location(leader) != Location(player) || (isPlayer(leader) && !Connected(leader)) || !Can_See_In(player, leader, Location(player)))
 	{
 		notify(player, "I don't see that here.");
 	}

@@ -269,7 +269,6 @@ void display_powertab(dbref player)
 {
     char *buf, *bp;
     POWERENT *fp;
-    int is_wizard, is_god;
 
     bp = buf = XTEXT(LBUF_SIZE, "buf");
     if (!buf)
@@ -278,18 +277,9 @@ void display_powertab(dbref player)
     }
     XSAFELBSTR((char *)"Powers:", buf, &bp);
 
-    /* Memoize permission checks to avoid repeated macro calls in loop */
-    is_wizard = Wizard(player);
-    is_god = God(player);
-
     for (fp = next_power(NULL); fp; fp = next_power(fp))
     {
-        if ((fp->listperm & CA_WIZARD) && !is_wizard)
-        {
-            continue;
-        }
-
-        if ((fp->listperm & CA_GOD) && !is_god)
+        if (!Sees_Listed(player, fp->listperm))
         {
             continue;
         }
@@ -514,12 +504,7 @@ int has_power(dbref player, dbref it, char *powername)
 
     if (fv & fp->powervalue)
     {
-        if ((fp->listperm & CA_WIZARD) && !Wizard(player))
-        {
-            return 0;
-        }
-
-        if ((fp->listperm & CA_GOD) && !God(player))
+        if (!Sees_Listed(player, fp->listperm))
         {
             return 0;
         }
@@ -536,7 +521,6 @@ char *power_description(dbref player, dbref target)
     char *buff, *bp;
     POWERENT *fp;
     POWER fv;
-    int is_wizard, is_god;
 
     /*
      * Allocate the return buffer
@@ -551,22 +535,13 @@ char *power_description(dbref player, dbref target)
      */
     XSAFEMBSTR((char *)"Powers:", buff, &bp);
 
-    /* Memoize permission checks for efficiency */
-    is_wizard = Wizard(player);
-    is_god = God(player);
-
     for (fp = next_power(NULL); fp; fp = next_power(fp))
     {
         fv = power_word(target, fp);
 
         if (fv & fp->powervalue)
         {
-            if ((fp->listperm & CA_WIZARD) && !is_wizard)
-            {
-                continue;
-            }
-
-            if ((fp->listperm & CA_GOD) && !is_god)
+            if (!Sees_Listed(player, fp->listperm))
             {
                 continue;
             }

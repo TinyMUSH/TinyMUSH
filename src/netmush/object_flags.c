@@ -572,12 +572,7 @@ void display_flagtab(dbref player)
 
     for (fp = next_flag(NULL); fp; fp = next_flag(fp))
     {
-        if ((fp->listperm & CA_WIZARD) && !Wizard(player))
-        {
-            continue;
-        }
-
-        if ((fp->listperm & CA_GOD) && !God(player))
+        if (!Sees_Listed(player, fp->listperm))
         {
             continue;
         }
@@ -739,12 +734,7 @@ char *decode_flags(dbref player, FLAGSET flagset)
 
         if (fv & fp->flagvalue)
         {
-            if ((fp->listperm & CA_WIZARD) && !Wizard(player))
-            {
-                continue;
-            }
-
-            if ((fp->listperm & CA_GOD) && !God(player))
+            if (!Sees_Listed(player, fp->listperm))
             {
                 continue;
             }
@@ -809,12 +799,7 @@ char *unparse_flags(dbref player, dbref thing)
 
         if (fv & fp->flagvalue)
         {
-            if ((fp->listperm & CA_WIZARD) && !Wizard(player))
-            {
-                continue;
-            }
-
-            if ((fp->listperm & CA_GOD) && !God(player))
+            if (!Sees_Listed(player, fp->listperm))
             {
                 continue;
             }
@@ -895,12 +880,7 @@ int has_flag(dbref player, dbref it, char *flagname)
 
     if (fv & fp->flagvalue)
     {
-        if ((fp->listperm & CA_WIZARD) && !Wizard(player))
-        {
-            return 0;
-        }
-
-        if ((fp->listperm & CA_GOD) && !God(player))
+        if (!Sees_Listed(player, fp->listperm))
         {
             return 0;
         }
@@ -954,12 +934,7 @@ char *flag_description(dbref player, dbref target)
 
             if (fv & fp->flagvalue)
             {
-                if ((fp->listperm & CA_WIZARD) && !Wizard(player))
-                {
-                    continue;
-                }
-
-                if ((fp->listperm & CA_GOD) && !God(player))
+                if (!Sees_Listed(player, fp->listperm))
                 {
                     continue;
                 }
@@ -1310,7 +1285,7 @@ int convert_flags(dbref player, char *flaglist, FLAGSET *fset, FLAG *p_type)
 
         for (i = 0; (i <= 7) && !handled; i++)
         {
-            if ((object_types[i].lett == *s) && !(((object_types[i].perm & CA_WIZARD) && !Wizard(player)) || ((object_types[i].perm & CA_GOD) && !God(player))))
+            if ((object_types[i].lett == *s) && Sees_Listed(player, object_types[i].perm))
             {
                 if ((type != NOTYPE) && (type != i))
                 {
@@ -1334,7 +1309,7 @@ int convert_flags(dbref player, char *flaglist, FLAGSET *fset, FLAG *p_type)
 
         for (fp = next_flag(NULL); fp && !handled; fp = next_flag(fp))
         {
-            if ((fp->flaglett == *s) && !(((fp->listperm & CA_WIZARD) && !Wizard(player)) || ((fp->listperm & CA_GOD) && !God(player))))
+            if ((fp->flaglett == *s) && Sees_Listed(player, fp->listperm))
             {
                 *flagset_word(fset, fp) |= fp->flagvalue;
                 handled = 1;
