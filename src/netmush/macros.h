@@ -483,57 +483,12 @@
 #define Html(x) ((Flags2(x) & HTML) != 0) /*!< Has the flag HTML */
 #define s_Html(x) s_Flags2((x), Flags2(x) | HTML) /*!< Set the flag HTML */
 #define c_Html(x) s_Flags2((x), Flags2(x) & ~HTML) /*!< Clear the flag HTML */
-
-#define OnControlLock(p, x) (check_zone(p, x)) /*!< Does `p` pass the control lock of the zone of `x`? */
 #define Mark(x) (mushstate.markbits[(x) >> 3] |= mushconf.markdata[(x) & 7]) /*!< Mark an object */
 #define Unmark(x) (mushstate.markbits[(x) >> 3] &= ~mushconf.markdata[(x) & 7]) /*!< Remove the mark of an object */
 #define Marked(x) (mushstate.markbits[(x) >> 3] & mushconf.markdata[(x) & 7]) /*!< Is it marked? */
 
-/**
- * @brief Visibility constraints.
- *
- */
-#define Examinable(p, x) (((Flags(x) & VISUAL) != 0) || (See_All(p)) || (Owner(p) == Owner(x)) || OnControlLock(p, x))
-/** Can `p` examine `x`, with the flag MYOPIC of `p`? */
-#define MyopicExam(p, x) (((Flags(x) & VISUAL) != 0) || (!Myopic(p) && (See_All(p) || (Owner(p) == Owner(x)) || OnControlLock(p, x))))
-
-/**
- * @brief An object is considered Darkened if: It is set Dark. It does not have a
- * DarkLock set (no HAS_DARKLOCK flag on the object; an empty lock means the
- * player would pass the DarkLock), OR the player passes the DarkLock.
- * DarkLocks only apply when we are checking if we can see something on a
- * 'look'. They are not checked when matching, when looking at lexits(), when
- * determining whether a move is seen, on \@sweep, etc.
- *
- */
-#define Darkened(p, x) (Dark(x) && (!H_Darklock(x) || could_doit(p, x, A_LDARK)))
-
-/**
- * @brief For an object in a room, don't show if all of the following apply:
- * Sleeping players should not be seen. The thing is a disconnected player.
- * The player is not a puppet. You don't see yourself or exits. If a location
- * is not dark, you see it if it's not dark or you control it. If the
- * location is dark, you see it if you control it. Seeing your own dark
- * objects is controlled by mushconf.see_own_dark. In dark locations, you also
- * see things that are LIGHT and !DARK.
- *
- */
-#define Sees(p, x) (!Darkened(p, x) || (mushconf.see_own_dark && MyopicExam(p, x)))
-#define Sees_Always(p, x) (!Darkened(p, x) || (mushconf.see_own_dark && Examinable(p, x))) /*!< As Sees(), without the flag MYOPIC of `p` */
-#define Sees_In_Dark(p, x) ((Light(x) && !Darkened(p, x)) || (mushconf.see_own_dark && MyopicExam(p, x))) /*!< Does `p` see `x` in a dark place? */
-/** Is `x` in the contents that `p` sees? `l`: the place has light */
-#define Can_See(p, x, l) (!(((p) == (x)) || isExit(x) || (mushconf.dark_sleepers && isPlayer(x) && !Connected(x) && !Puppet(x))) && ((l) ? Sees(p, x) : Sees_In_Dark(p, x)) && ((!Unreal(x) || Check_Known(p, x)) && (!Unreal(p) || Check_Knows(x, p))))
-/** Is `x` in the exits that `p` sees? `l`: the place is dark */
-#define Can_See_Exit(p, x, l) (!Darkened(p, x) && (!(l) || Light(x)) && ((!Unreal(x) || Check_Known(p, x)) && (!Unreal(p) || Check_Knows(x, p))))
 
 
-/**
- * @brief For exits visible (for lexits(), etc.), this is true if we can examine the
- * exit's location, examine the exit, or the exit is LIGHT. It is also true
- * if neither the location or base or exit is dark.
- *
- */
-#define Exit_Visible(x, p, k) (((k) & VE_LOC_XAM) || Examinable(p, x) || Light(x) || (!((k) & (VE_LOC_DARK | VE_BASE_DARK)) && !Dark(x)))
 
 /**
  * @brief Linking.

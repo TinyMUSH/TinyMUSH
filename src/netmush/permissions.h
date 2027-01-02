@@ -75,3 +75,110 @@ static inline bool Link_exit(dbref p, dbref x)
 {
 	return isExit(x) && (Location(x) == NOTHING || Controls(p, x));
 }
+
+/** @brief Can `p` examine `x`? */
+static inline bool Examinable(dbref p, dbref x)
+{
+	return (Flags(x) & VISUAL) != 0 || See_All(p) || Owner(p) == Owner(x) || check_zone(p, x);
+}
+
+/** @brief As Examinable(), but the flag MYOPIC of `p` takes its rights away */
+static inline bool MyopicExam(dbref p, dbref x)
+{
+	if ((Flags(x) & VISUAL) != 0)
+	{
+		return true;
+	}
+
+	return !Myopic(p) && (See_All(p) || Owner(p) == Owner(x) || check_zone(p, x));
+}
+
+/**
+ * @brief Is `x` dark for `p`?
+ *
+ * It is DARK, and it has no DarkLock or `p` passes it. Only the commands that show a place, such as look, use the
+ * DarkLock: not those that look for a name, lexits(), \@sweep, or the messages of a move.
+ */
+static inline bool Darkened(dbref p, dbref x)
+{
+	return Dark(x) && (!H_Darklock(x) || could_doit(p, x, A_LDARK));
+}
+
+/** @brief Does `p` see `x` in a place with light? Its own dark objects too, if the game wants it */
+static inline bool Sees(dbref p, dbref x)
+{
+	return !Darkened(p, x) || (mushconf.see_own_dark && MyopicExam(p, x));
+}
+
+/** @brief As Sees(), without the flag MYOPIC of `p` */
+static inline bool Sees_Always(dbref p, dbref x)
+{
+	return !Darkened(p, x) || (mushconf.see_own_dark && Examinable(p, x));
+}
+
+/** @brief Does `p` see `x` in a dark place? */
+static inline bool Sees_In_Dark(dbref p, dbref x)
+{
+	return (Light(x) && !Darkened(p, x)) || (mushconf.see_own_dark && MyopicExam(p, x));
+}
+
+/** @brief Do the locks of presence let `p` know that `x` is there? */
+static inline bool Knows_Presence(dbref p, dbref x)
+{
+	return (!Unreal(x) || Check_Known(p, x)) && (!Unreal(p) || Check_Knows(x, p));
+}
+
+/**
+ * @brief Can `x` be in the contents that `p` sees, if nothing hides it?
+ *
+ * Not itself, nor an exit, nor a player who sleeps if the game hides them.
+ */
+static inline bool Listed_In_Contents(dbref p, dbref x)
+{
+	if (p == x || isExit(x))
+	{
+		return false;
+	}
+
+	return !mushconf.dark_sleepers || !isPlayer(x) || Connected(x) || Puppet(x);
+}
+
+/** @brief Is `x` in the contents that `p` sees? `light`: `p` sees the place */
+static inline bool Can_See(dbref p, dbref x, bool light)
+{
+	return Listed_In_Contents(p, x) && (light ? Sees(p, x) : Sees_In_Dark(p, x)) && Knows_Presence(p, x);
+}
+
+/** @brief As Can_See(), when nobody looked yet if `p` sees the place. Its lock is only tried if it matters */
+static inline bool Can_See_In(dbref p, dbref x, dbref place)
+{
+	return Listed_In_Contents(p, x) && (Sees_Always(p, place) ? Sees(p, x) : Sees_In_Dark(p, x)) && Knows_Presence(p, x);
+}
+
+/** @brief Is `x` in the exits that `p` sees? `dark`: the place is dark */
+static inline bool Can_See_Exit(dbref p, dbref x, bool dark)
+{
+	return !Darkened(p, x) && (!dark || Light(x)) && Knows_Presence(p, x);
+}
+
+/** @brief As Can_See_Exit(), when nobody looked yet if the place is dark. Its lock is only tried if it matters */
+static inline bool Can_See_Exit_In(dbref p, dbref x, dbref place)
+{
+	return !Darkened(p, x) && (!Darkened(p, place) || Light(x)) && Knows_Presence(p, x);
+}
+
+/**
+ * @brief Is the exit `x` in lexits() and the functions like it?
+ *
+ * `k` tells about the place: VE_LOC_XAM, `p` can examine it. VE_LOC_DARK and VE_BASE_DARK, it is dark, or the object
+ * where the search started.
+ */
+static inline bool Exit_Visible(dbref x, dbref p, int k)
+{
+	if ((k & VE_LOC_XAM) || Examinable(p, x) || Light(x))
+	{
+		return true;
+	}
+
+	return !(k & (VE_LOC_DARK | VE_BASE_DARK)) && !Dark(x);
+}
