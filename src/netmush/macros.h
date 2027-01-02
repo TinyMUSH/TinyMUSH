@@ -500,53 +500,9 @@
 
 
 
-/**
- * @brief Attribute visibility and write permissions.
- *
- */
-#define AttrFlags(a, f) ((f) | (a)->flags)
-/** Is `p` near enough to read this attribute, if it is the description? */
-#define Visible_desc(p, x, a) (((a)->number != A_DESC) || mushconf.read_rem_desc || nearby(p, x))
-/** `p` cannot read this attribute because of its flags or of its object */
-#define Invisible_attr(p, x, a, o, f) ((!Examinable(p, x) && (Owner(p) != o)) || ((AttrFlags(a, f) & AF_MDARK) && !Sees_Hidden_Attrs(p)) || ((AttrFlags(a, f) & AF_DARK) && !God(p)))
-/** Can `p` read this attribute, from its flags and its object? */
-#define Visible_attr(p, x, a, o, f) (((AttrFlags(a, f) & AF_VISUAL) && Visible_desc(p, x, a)) || !Invisible_attr(p, x, a, o, f))
-/** Can `p` see this attribute in a list? Not a lock, nor one that the server hides */
-#define See_attr(p, x, a, o, f) (!((a)->flags & (AF_INTERNAL | AF_IS_LOCK)) && !(f & AF_STRUCTURE) && Visible_attr(p, x, a, o, f))
-/** Can `p` read this attribute, which can be a lock? */
-#define Read_attr(p, x, a, o, f) (!((a)->flags & AF_INTERNAL) && !(f & AF_STRUCTURE) && Visible_attr(p, x, a, o, f))
-/** As See_attr(). `y`: also for the structures */
-#define See_attr_all(p, x, a, o, f, y) (!((a)->flags & (AF_INTERNAL | AF_IS_LOCK)) && ((y) || !(f & AF_STRUCTURE)) && Visible_attr(p, x, a, o, f))
-/** As Read_attr(). `y`: also for the structures */
-#define Read_attr_all(p, x, a, o, f, y) (!((a)->flags & AF_INTERNAL) && ((y) || !(f & AF_STRUCTURE)) && Visible_attr(p, x, a, o, f))
 
-/**
- * @brief We can set it if: The (master) attribute is not internal or a lock AND
- * we're God OR we meet the following criteria: - The object is not God. -
- * The attribute on the object is not locked. - The object is not set
- * Constant. - We control the object, and the attribute and master attribute
- * do not have the Wizard or God flags, OR We are a Wizard and the attribute
- * and master attribute do not have the God flags.
- *
- */
-#define Set_attr(p, x, a, f) (!((a)->flags & (AF_INTERNAL | AF_IS_LOCK | AF_CONST)) && (God(p) || (!God(x) && !((f) & AF_LOCK) && !Constant_Attrs(x) && ((Controls(p, x) && !((a)->flags & (AF_WIZARD | AF_GOD)) && !((f) & (AF_WIZARD | AF_GOD))) || (Sets_Wiz_Attrs(p) && !((a)->flags & AF_GOD) && !((f) & AF_GOD))))))
 
-/**
- * @brief Write_attr() is only used by atr_cpy(), and thus is not subject to the
- * effects of the Constant flag.
- *
- */
-#define Write_attr(p, x, a, f) (!((a)->flags & (AF_INTERNAL | AF_NOCLONE)) && (God(p) || (!God(x) && !(f & AF_LOCK) && ((Controls(p, x) && !((a)->flags & (AF_WIZARD | AF_GOD)) && !((f) & (AF_WIZARD | AF_GOD))) || (Sets_Wiz_Attrs(p) && !((a)->flags & AF_GOD))))))
 
-/**
- * @brief We can lock/unlock it if: we're God OR we meet the following criteria: -
- * The (master) attribute is not internal or a lock AND - The object is not
- * God. - The object is not set Constant. - The master attribute does not
- * have the Wizard or God flags, OR We are a Wizard and the master attribute
- * does not have the God flag. - We are a Wizard OR we own the attribute.
- *
- */
-#define Lock_attr(p, x, a, o) (God(p) || (!God(x) && !((a)->flags & (AF_INTERNAL | AF_IS_LOCK | AF_CONST)) && !Constant_Attrs(x) && (!((a)->flags & (AF_WIZARD | AF_GOD)) || (Sets_Wiz_Attrs(p) && !((a)->flags & AF_GOD))) && (Wizard(p) || (o) == Owner(p))))
 
 /**
  * @brief Visibility abstractions

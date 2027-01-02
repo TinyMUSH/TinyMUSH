@@ -224,3 +224,165 @@ static inline bool Passes_Openlock(dbref p, dbref x)
 {
 	return (Open_Anywhere(p) && !mushconf.wiz_obey_openlock) || could_doit(p, x, A_LOPEN);
 }
+
+/*
+ * Attributes. `a` is the entry of the attribute in the table: its flags are for all the objects. On `x`, the attribute
+ * has the owner `o` and the flags `f`.
+ */
+
+/** @brief Is `p` near enough to read this attribute, if it is the description? */
+static inline bool Visible_desc(dbref p, dbref x, const ATTR *a)
+{
+	return a->number != A_DESC || mushconf.read_rem_desc || nearby(p, x);
+}
+
+/** @brief `p` cannot read this attribute because of its flags or of its object */
+static inline bool Invisible_attr(dbref p, dbref x, const ATTR *a, dbref o, int f)
+{
+	const int flags = f | a->flags;
+
+	if (!Examinable(p, x) && Owner(p) != o)
+	{
+		return true;
+	}
+
+	return ((flags & AF_MDARK) && !Sees_Hidden_Attrs(p)) || ((flags & AF_DARK) && !God(p));
+}
+
+/** @brief Can `p` read this attribute, from its flags and its object? */
+static inline bool Visible_attr(dbref p, dbref x, const ATTR *a, dbref o, int f)
+{
+	if (((f | a->flags) & AF_VISUAL) && Visible_desc(p, x, a))
+	{
+		return true;
+	}
+
+	return !Invisible_attr(p, x, a, o, f);
+}
+
+/** @brief As See_attr(). `structures`: also for the structures */
+static inline bool See_attr_all(dbref p, dbref x, const ATTR *a, dbref o, int f, bool structures)
+{
+	if ((a->flags & (AF_INTERNAL | AF_IS_LOCK)) || (!structures && (f & AF_STRUCTURE)))
+	{
+		return false;
+	}
+
+	return Visible_attr(p, x, a, o, f);
+}
+
+/** @brief Can `p` see this attribute in a list? Not a lock, nor one that the server hides */
+static inline bool See_attr(dbref p, dbref x, const ATTR *a, dbref o, int f)
+{
+	return See_attr_all(p, x, a, o, f, false);
+}
+
+/** @brief As Read_attr(). `structures`: also for the structures */
+static inline bool Read_attr_all(dbref p, dbref x, const ATTR *a, dbref o, int f, bool structures)
+{
+	if ((a->flags & AF_INTERNAL) || (!structures && (f & AF_STRUCTURE)))
+	{
+		return false;
+	}
+
+	return Visible_attr(p, x, a, o, f);
+}
+
+/** @brief Can `p` read this attribute, which can be a lock? */
+static inline bool Read_attr(dbref p, dbref x, const ATTR *a, dbref o, int f)
+{
+	return Read_attr_all(p, x, a, o, f, false);
+}
+
+/**
+ * @brief Can `p` set this attribute?
+ *
+ * - Nobody sets an internal attribute, a lock or a constant one this way.
+ * - God sets all the others.
+ * - Nobody else sets those of God, those that are locked, nor those of an object that is CONSTANT.
+ * - Who controls the object sets those that are not for wizards or God.
+ * - Who has the right to set the attributes of wizards sets all but those of God.
+ */
+static inline bool Set_attr(dbref p, dbref x, const ATTR *a, int f)
+{
+	if (a->flags & (AF_INTERNAL | AF_IS_LOCK | AF_CONST))
+	{
+		return false;
+	}
+
+	if (God(p))
+	{
+		return true;
+	}
+
+	if (God(x) || (f & AF_LOCK) || Constant_Attrs(x))
+	{
+		return false;
+	}
+
+	if (Controls(p, x) && !((a->flags | f) & (AF_WIZARD | AF_GOD)))
+	{
+		return true;
+	}
+
+	return Sets_Wiz_Attrs(p) && !((a->flags | f) & AF_GOD);
+}
+
+/**
+ * @brief Can `p` copy this attribute to `x`?
+ *
+ * As Set_attr(), with these differences: the flag CONSTANT of the object does not matter, a lock can be copied, an
+ * attribute that is never cloned cannot.
+ */
+static inline bool Write_attr(dbref p, dbref x, const ATTR *a, int f)
+{
+	if (a->flags & (AF_INTERNAL | AF_NOCLONE))
+	{
+		return false;
+	}
+
+	if (God(p))
+	{
+		return true;
+	}
+
+	if (God(x) || (f & AF_LOCK))
+	{
+		return false;
+	}
+
+	if (Controls(p, x) && !((a->flags | f) & (AF_WIZARD | AF_GOD)))
+	{
+		return true;
+	}
+
+	return Sets_Wiz_Attrs(p) && !(a->flags & AF_GOD);
+}
+
+/**
+ * @brief Can `p` lock or unlock this attribute, so that its value does not change?
+ *
+ * - God can always do it.
+ * - Nobody else, on God, on an object that is CONSTANT, or for an internal attribute, a lock or a constant one.
+ * - Those of wizards need the right to set them, and those of God are only for God.
+ * - `p` is a wizard, or owns the attribute.
+ */
+static inline bool Lock_attr(dbref p, dbref x, const ATTR *a, dbref o)
+{
+	if (God(p))
+	{
+		return true;
+	}
+
+	if (God(x) || (a->flags & (AF_INTERNAL | AF_IS_LOCK | AF_CONST)) || Constant_Attrs(x))
+	{
+		return false;
+	}
+
+	if ((a->flags & (AF_WIZARD | AF_GOD)) && (!Sets_Wiz_Attrs(p) || (a->flags & AF_GOD)))
+	{
+		return false;
+	}
+
+	return Wizard(p) || o == Owner(p);
+}
