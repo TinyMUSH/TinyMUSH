@@ -8882,7 +8882,11 @@ def sql_engine_checks(server, checks, engine, database):
     checks.check("error", "nowhere" in value("SELECT a FROM nowhere") and "<#-1>" in value("SELECT a FROM nowhere"))
     checks.check("one query", "<#-1>" in value("DELETE FROM test; DELETE FROM test") and "<3>" in value("SELECT count(*) FROM test"))
     checks.check("no open transaction", "each SQL query is one" in value("BEGIN" if not mysql else "START TRANSACTION") and "touched 1 row" in ask("UPDATE test SET race='Elf' WHERE dbref_num=4"))
-    checks.check("no parameter that stays", "#-1" not in value("SET NAMES latin1" if mysql else "SET client_encoding = 'LATIN1'") and "<é>".encode().decode("latin-1") in value("SELECT 'é'".encode().decode("latin-1")))
+    start = time.time()
+    found = value("SET NAMES latin1" if mysql else "SET client_encoding = 'LATIN1'")
+    middle = time.time()
+    after = value("SELECT 'é'".encode().decode("latin-1"))
+    checks.check("no parameter that stays", "#-1" not in found and "<é>".encode().decode("latin-1") in after, f"{found} {middle - start:.3f} s, {after} {time.time() - middle:.3f} s")
     path = os.path.join(server.dir, "secret")
     write_file(path, "secret\n")
     refused = [query for query in ((f"LOAD DATA LOCAL INFILE '{path}' INTO TABLE test", f"SELECT 1 INTO OUTFILE '{path}2'") if mysql else ("COPY test TO STDOUT", "COPY test FROM STDIN", f"COPY test FROM '{path}'")) if "<#-1>" not in value(query)]
@@ -21274,8 +21278,8 @@ def test_function_details(new_server, checks):
 def test_password_changes(new_server, checks):
     """The game goes on while passwords are created and changed, and the guests share one hash."""
     server = new_server("passwordchanges", start=False)
-    # The changes are not written during the test: a slow disk would be measured with the passwords
-    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ncommand_quota_increment 100000\nnumber_guests 30\ndb_commit_interval 600\ncreate_limit 0\n")
+    # No change and no line of the log is written during the test: a slow disk would be measured with the passwords
+    write_file(server.config, read_file(server.config) + "\ncommand_quota_max 100000\ncommand_quota_increment 100000\nnumber_guests 30\ndb_commit_interval 600\ncreate_limit 0\nlog !accounting !create !logins !network !security !wizard !config_changes\n")
     server.start()
     wizard = god(server)
     wizard.run("@pcreate Visitor=Same12-pass")
@@ -21418,6 +21422,39 @@ def test_mail_folders(new_server, checks):
     checks.check("folder of the owner", "Current folder is 3" in found, found)
     found = robot.run("@mail/folder")
     checks.check("folder of the robot", "Current folder is 0" in found, found)
+
+
+def test_slow_module_save(new_server, checks):
+    """After a write that was slow once, the modules are saved again within a minute or so."""
+    server = new_server("slowsave")
+    wizard = god(server)
+    saved = module_file(server, "comsys")
+    checks.check("first save", wait_for(lambda: os.path.exists(saved), 20))
+
+    # The server waits at this name until somebody reads
+    os.mkfifo(saved + ".save")
+    wizard.run("@ccreate Before")
+    blocked = False
+
+    for _ in range(200):
+        try:
+            wizard.send("think still here")
+            wizard.read_until(b"still here", 2)
+            time.sleep(0.05)
+        except Failure:
+            blocked = True
+            break
+
+    checks.check("the save waits", blocked)
+
+    with open(saved + ".save", "rb") as pipe:
+        pipe.read()
+
+    wizard.run("@ccreate After")
+    started = time.time()
+    # On macOS, the pipe takes the name of the file until the next save: reading it would never end
+    found = wait_for(lambda: os.path.isfile(saved) and "After" in read_file(saved), 80)
+    checks.check("saved soon after a slow write", found, f"{time.time() - started:.0f} s")
 
 
 def test_channel_walk(new_server, checks):
@@ -21675,6 +21712,7 @@ TESTS = {
     "userfunctions": test_user_functions,
     "exitstays": test_exit_teleported_to_its_place,
     "exitopenlock": test_exit_open_lock,
+    "slowmodulesave": test_slow_module_save,
     "hiddenplayers": test_hidden_players,
     "newconnectiontime": test_new_connection_time,
     "replaceddatabase": test_replaced_database,

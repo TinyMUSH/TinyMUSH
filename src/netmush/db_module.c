@@ -148,13 +148,15 @@ static bool replace_file(const MODULE *mp, const char *data, size_t size)
 	return ok;
 }
 
+#define LONGEST_SAVE_WAIT 60 /*!< Seconds between two saves of the modules, unless the configuration asks for more */
+
 /**
  * @brief Write the files of the modules whose data changed. Called often, between two commands.
  *
  * The modules do not say when their data changes: the server asks for all of
  * it, and compares its checksum. The time between two calls grows with the
- * time that this takes, so that a big game does not wait for it more than 1%
- * of the time.
+ * time that this takes, so that a big game does not often wait for it. It has a
+ * limit: a disk that is slow once must not leave the next changes without a save.
  */
 void db_module_save_changes(void)
 {
@@ -211,8 +213,9 @@ void db_module_save_changes(void)
 	clock_gettime(CLOCK_MONOTONIC, &clock);
 	next = clock.tv_sec + clock.tv_nsec / 1e9;
 	wait = (next - start) * 100;
+	wait = (wait < LONGEST_SAVE_WAIT) ? wait : LONGEST_SAVE_WAIT;
 	wait = (wait > mushconf.db_commit_interval) ? wait : mushconf.db_commit_interval;
-	wait = (failed && wait < 60) ? 60 : wait;
+	wait = (failed && wait < LONGEST_SAVE_WAIT) ? LONGEST_SAVE_WAIT : wait;
 	next += (wait > 1) ? wait : 1;
 }
 
