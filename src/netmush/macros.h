@@ -279,9 +279,6 @@
  * General macros.
  *
  */
-#define Protect(f) (cmdp->perms & f)
-/** The command `cmdp` is not for this type of object */
-#define Invalid_Objtype(x) ((Protect(CA_LOCATION) && !Has_location(x)) || (Protect(CA_CONTENTS) && !Has_contents(x)) || (Protect(CA_PLAYER) && (Typeof(x) != TYPE_PLAYER)))
 #define test_top() ((mushstate.qfirst != NULL) ? 1 : 0) /*!< Is there something in the queue? */
 
 /**

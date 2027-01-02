@@ -681,7 +681,7 @@ void do_move(dbref player, dbref cause, int key, char *direction)
 
     if (!string_compare(direction, "home"))
     { /* go home w/o stuff */
-        if (((Fixed(player)) || (Fixed(Owner(player)))) && !(WizRoy(player)))
+        if (Is_Fixed(player) && !WizRoy(player))
         {
             notify(player, mushconf.fixed_home_msg);
             return;

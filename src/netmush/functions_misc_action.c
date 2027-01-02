@@ -60,7 +60,7 @@ bool check_command(dbref player, char *name, char *buff, char **bufc, char *carg
 		 * side-effects don't trigger hooks.
 		 *
 		 */
-		if (Invalid_Objtype(player) || !check_cmd_access(player, cmdp, cargs, ncargs) || (!Builder(player) && Protect(CA_GBL_BUILD) && !(mushconf.control_flags & CF_BUILD)))
+		if (!Command_For_Type(player, cmdp) || !check_cmd_access(player, cmdp, cargs, ncargs) || !Can_Build_Now(player, cmdp))
 		{
 			XSAFENOPERM(buff, bufc);
 			return false;
@@ -369,7 +369,7 @@ void fun_command(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		return;
 	}
 
-	if (Invalid_Objtype(player) || !check_cmd_access(player, cmdp, cargs, ncargs) || (!Builder(player) && Protect(CA_GBL_BUILD) && !(mushconf.control_flags & CF_BUILD)))
+	if (!Command_For_Type(player, cmdp) || !check_cmd_access(player, cmdp, cargs, ncargs) || !Can_Build_Now(player, cmdp))
 	{
 		notify(player, NOPERM_MESSAGE);
 		return;

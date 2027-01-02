@@ -294,6 +294,39 @@ static inline bool Can_Use_Module(dbref x)
 	return can_use_sql(x);
 }
 
+/* Flags, powers and commands */
+
+/** @brief Does `p` see this flag, this power or this type, when its entry in the table has these permissions? */
+static inline bool Sees_Listed(dbref p, int permissions)
+{
+	return (!(permissions & CA_WIZARD) || Wizard(p)) && (!(permissions & CA_GOD) || God(p));
+}
+
+/** @brief Does the flag FIXED keep `p` where it is? That of its owner also does */
+static inline bool Is_Fixed(dbref p)
+{
+	return Fixed(p) || Fixed(Owner(p));
+}
+
+/** @brief Is this command for an object of the type of `p`? */
+static inline bool Command_For_Type(dbref p, const CMDENT *command)
+{
+	if (((command->perms & CA_LOCATION) && !Has_location(p)) || ((command->perms & CA_CONTENTS) && !Has_contents(p)))
+	{
+		return false;
+	}
+
+	return !(command->perms & CA_PLAYER) || isPlayer(p);
+}
+
+/** @brief Can `p` use this command now, if it builds something? Only the builders can when the game forbids it */
+static inline bool Can_Build_Now(dbref p, const CMDENT *command)
+{
+	return !(command->perms & CA_GBL_BUILD) || (mushconf.control_flags & CF_BUILD) || Builder(p);
+}
+
+/* What an object can do to another one */
+
 /** @brief Does `p` control `x`? False if `x` does not exist */
 static inline bool Controls(dbref p, dbref x)
 {
