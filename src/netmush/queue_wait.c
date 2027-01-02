@@ -406,7 +406,7 @@ void cque_do_wait(dbref player, dbref cause, int key, char *event, char *cmd, ch
 		return;
 	}
 
-	if (!controls(player, thing) && !Link_ok(thing))
+	if (!Controls(player, thing) && !Link_ok(thing))
 	{
 		notify(player, NOPERM_MESSAGE);
 		return;

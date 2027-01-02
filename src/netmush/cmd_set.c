@@ -109,7 +109,7 @@ void do_unlink(dbref player, dbref cause, int key, char *name)
 		break;
 
 	default:
-		if (!controls(player, exit))
+		if (!Controls(player, exit))
 		{
 			notify_quiet(player, NOPERM_MESSAGE);
 		}
@@ -397,7 +397,7 @@ void do_trigger(dbref player, dbref cause, int key, char *object, char *argv[], 
 	}
 	XFREE(s);
 
-	if (!controls(player, thing))
+	if (!Controls(player, thing))
 	{
 		notify_quiet(player, NOPERM_MESSAGE);
 		return;

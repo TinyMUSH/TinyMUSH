@@ -85,7 +85,6 @@
 
 #define XSAFELTOS(d, p, n, s) __xsafeltos(d, p, n, s) /*!< Add a number to a buffer that has room for `s` */
 
-
 // Misc Macros
 #define XLTOS(n) __xasprintf(__FILE__, __LINE__, __func__, "XLTOS", "%ld", n) /*!< New block with a number as a text */
 
@@ -105,7 +104,6 @@
 #define ENTRY_NUM_BLOCKS(total, blksize) (int)(total / blksize) /*!< Number of the block that has this entry */
 #define ENTRY_BLOCK_STARTS(blk, blksize) (int)(blk * blksize) /*!< First entry of a block */
 #define ENTRY_BLOCK_ENDS(blk, blksize) (int)(blk * blksize) + (blksize - 1) /*!< Last entry of a block */
-
 
 #define anum_get(x) (anum_table[(x)]) /*!< Attribute of the user that has this number */
 #define anum_set(x, v) anum_table[(x)] = v /*!< Set the attribute of the user that has this number */
@@ -140,96 +138,6 @@
 #define StructCount(t) db[t].struct_count /*!< Number of structures */
 #define InstanceCount(t) db[t].instance_count /*!< Number of instances of structures */
 #define Time_Used(t) db[t].cpu_time_used /*!< Processor time that it used */
-
-/**
- * @brief If we modify something on the db object that needs to be written at dump
- * time, set the object DIRTY
- *
- */
-#define s_Location(t, n)  \
-    db[t].location = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the zone */
-#define s_Zone(t, n)  \
-    db[t].zone = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the first object that it contains */
-#define s_Contents(t, n)  \
-    db[t].contents = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the first exit, or the place of an exit */
-#define s_Exits(t, n)  \
-    db[t].exits = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the next object in the same list */
-#define s_Next(t, n)  \
-    db[t].next = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the home */
-#define s_Link(t, n)  \
-    db[t].link = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the owner */
-#define s_Owner(t, n)  \
-    db[t].owner = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the parent */
-#define s_Parent(t, n)  \
-    db[t].parent = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the first word of flags */
-#define s_Flags(t, n)  \
-    db[t].flags = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the second word of flags */
-#define s_Flags2(t, n)  \
-    db[t].flags2 = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the third word of flags */
-#define s_Flags3(t, n)  \
-    db[t].flags3 = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the first word of powers */
-#define s_Powers(t, n)  \
-    db[t].powers = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the second word of powers */
-#define s_Powers2(t, n)  \
-    db[t].powers2 = (n); \
-    db[t].flags3 |= DIRTY
-/** Set when it was last used */
-#define s_AccessTime(t, n)   \
-    db[t].last_access = (n); \
-    db[t].flags3 |= DIRTY
-/** Set when it was last changed */
-#define s_ModTime(t, n)   \
-    db[t].last_mod = (n); \
-    db[t].flags3 |= DIRTY
-/** Set when it was created */
-#define s_CreateTime(t, n)   \
-    db[t].create_time = (n); \
-    db[t].flags3 |= DIRTY
-/** It is used now */
-#define s_Accessed(t)                  \
-    db[t].last_access = mushstate.now; \
-    db[t].flags3 |= DIRTY
-/** It is changed now */
-#define s_Modified(t)               \
-    db[t].last_mod = mushstate.now; \
-    db[t].flags3 |= DIRTY
-/** It is created now */
-#define s_Created(t)                   \
-    db[t].create_time = mushstate.now; \
-    db[t].flags3 |= DIRTY
-
-#define s_Clean(t) db[t].flags3 = db[t].flags3 & ~DIRTY /*!< It does not have to be written to the database */
-#define s_NameLen(t, n) db[t].name_length = (n) /*!< Set the length of the name */
-#define s_Home(t, n) s_Link(t, n) /*!< Set the home */
-#define s_Dropto(t, n) s_Location(t, n) /*!< Set the dropto */
-#define s_VarsCount(t, n) db[t].vars_count = n; /*!< Set the number of variables */
-#define s_StackCount(t, n) db[t].stack_count = n; /*!< Set the number of items in its stack */
-#define s_StructCount(t, n) db[t].struct_count = n; /*!< Set the number of structures */
-#define s_InstanceCount(t, n) db[t].instance_count = n; /*!< Set the number of instances */
 
 #define Dropper(thing) (Connected(Owner(thing)) && Hearer(thing)) /*!< Something with a connected owner that can hear */
 
@@ -281,11 +189,7 @@
  * General macros.
  *
  */
-#define Protect(f) (cmdp->perms & f)
-/** The command `cmdp` is not for this type of object */
-#define Invalid_Objtype(x) ((Protect(CA_LOCATION) && !Has_location(x)) || (Protect(CA_CONTENTS) && !Has_contents(x)) || (Protect(CA_PLAYER) && (Typeof(x) != TYPE_PLAYER)))
 #define test_top() ((mushstate.qfirst != NULL) ? 1 : 0) /*!< Is there something in the queue? */
-#define controls(p, x) Controls(p, x) /*!< As Controls() */
 
 /**
  * @brief Flags related macros
@@ -355,7 +259,6 @@
 
 #define IS(thing, type, flag) ((Typeof(thing) == (type)) && (Flags(thing) & (flag))) /*!< Has this type and this flag */
 #define Typeof(x) (Flags(x) & TYPE_MASK) /*!< Type of an object, TYPE_* */
-#define God(x) ((x) == GOD) /*!< Is \#1 */
 #define Robot(x) (isPlayer(x) && ((Flags(x) & ROBOT) != 0)) /*!< Is a player with the flag ROBOT */
 #define Alive(x) (isPlayer(x) || (Puppet(x) && Has_contents(x))) /*!< Is a player, or a puppet */
 #define OwnsOthers(x) ((object_types[Typeof(x)].flags & OF_OWNER) != 0) /*!< Its type has OF_OWNER */
@@ -383,10 +286,6 @@
 #define Good_home(x) (Good_obj(x) && Home_ok(x)) /*!< Can be a home */
 #define Good_loc(x) (Good_obj(x) && Has_contents(x)) /*!< Can contain something */
 
-#define Royalty(x) ((Flags(x) & ROYALTY) != 0) /*!< Has the flag ROYALTY */
-#define WizRoy(x) (Royalty(x) || Wizard(x)) /*!< Is a wizard or royalty */
-#define Staff(x) ((Flags2(x) & STAFF) != 0) /*!< Has the flag STAFF */
-#define Head(x) ((Flags2(x) & HEAD_FLAG) != 0) /*!< Has the flag HEAD_FLAG */
 #define Fixed(x) ((Flags2(x) & FIXED) != 0) /*!< Has the flag FIXED */
 #define Ansi(x) ((Flags2(x) & ANSI) != 0) /*!< Has the flag ANSI */
 #define Color256(x) ((Flags3(x) & COLOR256) != 0) /*!< Has the flag COLOR256 */
@@ -399,7 +298,6 @@
 #define Show_cost(x) ((Flags3(x) & SHOW_COST) != 0) /*!< Has the flag COST */
 #define Navigable(x) ((Flags3(x) & NAVIGABLE) != 0) /*!< Has the flag NAVIGABLE */
 #define Open_ok(x) (((Flags3(x) & OPEN_OK) != 0) && Has_contents(x)) /*!< Has the flag OPEN_OK, and can contain something */
-#define Wizard(x) ((Flags(x) & WIZARD) || ((Flags(Owner(x)) & WIZARD) && Inherits(x))) /*!< Is a wizard: itself, or its owner if it inherits */
 /** Is dark. A player must also be a wizard or have the power to do it */
 #define Dark(x) (((Flags(x) & DARK) != 0) && (!Alive(x) || (Wizard(x) && !mushconf.visible_wizzes) || Can_Cloak(x)))
 #define DarkMover(x) ((Wizard(x) || Can_Cloak(x)) && Dark(x)) /*!< Nobody sees it move */
@@ -417,10 +315,8 @@
 #define Puppet(x) ((Flags(x) & PUPPET) != 0) /*!< Has the flag PUPPET */
 #define Chown_ok(x) ((Flags(x) & CHOWN_OK) != 0) /*!< Has the flag CHOWN_OK */
 #define Enter_ok(x) (((Flags(x) & ENTER_OK) != 0) && Has_location(x) && Has_contents(x)) /*!< Has the flag ENTER_OK, and somebody can enter it */
-#define Immortal(x) ((Flags(x) & IMMORTAL) || ((Flags(Owner(x)) & IMMORTAL) && Inherits(x))) /*!< Is immortal: itself, or its owner if it inherits */
 #define Opaque(x) ((Flags(x) & OPAQUE) != 0) /*!< Has the flag OPAQUE */
 #define Verbose(x) ((Flags(x) & VERBOSE) != 0) /*!< Has the flag VERBOSE */
-#define Inherits(x) (((Flags(x) & INHERIT) != 0) || ((Flags(Owner(x)) & INHERIT) != 0) || ((x) == Owner(x))) /*!< Has the privileges of its owner */
 #define Nospoof(x) ((Flags(x) & NOSPOOF) != 0) /*!< Has the flag NOSPOOF */
 #define Safe(x, p) (OwnsOthers(x) || (Flags(x) & SAFE) || (mushconf.safe_unowned && (Owner(x) != Owner(p)))) /*!< Must not be destroyed by accident */
 #define Control_ok(x) ((Flags2(x) & CONTROL_OK) != 0) /*!< Has the flag CONTROL_OK */
@@ -470,175 +366,12 @@
 #define H_Marker9(x) ((Flags3(x) & MARK_9) != 0) /*!< Has the flag MARK_9 */
 #define isMarkerFlag(fp) (((fp)->flagflag & FLAG_WORD3) && ((fp)->flagvalue & MARK_FLAGS)) /*!< Is it one of the flags MARKER0 to MARKER9? */
 
-#define s_Halted(x) s_Flags((x), Flags(x) | HALT) /*!< Set the flag HALT */
-#define s_Going(x) s_Flags((x), Flags(x) | GOING) /*!< Set the flag GOING */
-#define s_Connected(x) s_Flags2((x), Flags2(x) | CONNECTED) /*!< A player connects */
-#define c_Connected(x) s_Flags2((x), Flags2(x) & ~CONNECTED) /*!< A player disconnects */
 #define isConnFlag(fp) (((fp)->flagflag & FLAG_WORD2) && ((fp)->flagvalue & CONNECTED)) /*!< Is it the flag CONNECTED? */
-#define s_Has_Darklock(x) s_Flags3((x), Flags3(x) | HAS_DARKLOCK) /*!< Set the flag HAS_DARKLOCK */
-#define c_Has_Darklock(x) s_Flags3((x), Flags3(x) & ~HAS_DARKLOCK) /*!< Clear the flag HAS_DARKLOCK */
-#define s_Trace(x) s_Flags((x), Flags(x) | TRACE) /*!< Set the flag TRACE */
-#define c_Trace(x) s_Flags((x), Flags(x) & ~TRACE) /*!< Clear the flag TRACE */
 
 #define Html(x) ((Flags2(x) & HTML) != 0) /*!< Has the flag HTML */
-#define s_Html(x) s_Flags2((x), Flags2(x) | HTML) /*!< Set the flag HTML */
-#define c_Html(x) s_Flags2((x), Flags2(x) & ~HTML) /*!< Clear the flag HTML */
-
-/**
- * @brief Base control-oriented predicates.
- *
- */
-#define Parentable(p, x) (Controls(p, x) || (Parent_ok(x) && could_doit(p, x, A_LPARENT)))
-#define OnControlLock(p, x) (check_zone(p, x)) /*!< Does `p` pass the control lock of the zone of `x`? */
-/** Does `p` control `x`? */
-#define Controls(p, x) (Good_obj(x) && (!(God(x) && !God(p))) && (Control_All(p) || ((Owner(p) == Owner(x)) && (Inherits(p) || !Inherits(x))) || OnControlLock(p, x)))
-/** objeval() of `p` cannot use the rights of `x` */
-#define Cannot_Objeval(p, x) ((x == NOTHING) || God(x) || (mushconf.fascist_objeval ? !Controls(p, x) : ((Owner(x) != Owner(p)) && !Wizard(p))))
 #define Mark(x) (mushstate.markbits[(x) >> 3] |= mushconf.markdata[(x) & 7]) /*!< Mark an object */
 #define Unmark(x) (mushstate.markbits[(x) >> 3] &= ~mushconf.markdata[(x) & 7]) /*!< Remove the mark of an object */
 #define Marked(x) (mushstate.markbits[(x) >> 3] & mushconf.markdata[(x) & 7]) /*!< Is it marked? */
-
-/**
- * @brief Visibility constraints.
- *
- */
-#define Examinable(p, x) (((Flags(x) & VISUAL) != 0) || (See_All(p)) || (Owner(p) == Owner(x)) || OnControlLock(p, x))
-/** Can `p` examine `x`, with the flag MYOPIC of `p`? */
-#define MyopicExam(p, x) (((Flags(x) & VISUAL) != 0) || (!Myopic(p) && (See_All(p) || (Owner(p) == Owner(x)) || OnControlLock(p, x))))
-
-/**
- * @brief An object is considered Darkened if: It is set Dark. It does not have a
- * DarkLock set (no HAS_DARKLOCK flag on the object; an empty lock means the
- * player would pass the DarkLock), OR the player passes the DarkLock.
- * DarkLocks only apply when we are checking if we can see something on a
- * 'look'. They are not checked when matching, when looking at lexits(), when
- * determining whether a move is seen, on \@sweep, etc.
- *
- */
-#define Darkened(p, x) (Dark(x) && (!H_Darklock(x) || could_doit(p, x, A_LDARK)))
-
-/**
- * @brief For an object in a room, don't show if all of the following apply:
- * Sleeping players should not be seen. The thing is a disconnected player.
- * The player is not a puppet. You don't see yourself or exits. If a location
- * is not dark, you see it if it's not dark or you control it. If the
- * location is dark, you see it if you control it. Seeing your own dark
- * objects is controlled by mushconf.see_own_dark. In dark locations, you also
- * see things that are LIGHT and !DARK.
- *
- */
-#define Sees(p, x) (!Darkened(p, x) || (mushconf.see_own_dark && MyopicExam(p, x)))
-#define Sees_Always(p, x) (!Darkened(p, x) || (mushconf.see_own_dark && Examinable(p, x))) /*!< As Sees(), without the flag MYOPIC of `p` */
-#define Sees_In_Dark(p, x) ((Light(x) && !Darkened(p, x)) || (mushconf.see_own_dark && MyopicExam(p, x))) /*!< Does `p` see `x` in a dark place? */
-/** Is `x` in the contents that `p` sees? `l`: the place has light */
-#define Can_See(p, x, l) (!(((p) == (x)) || isExit(x) || (mushconf.dark_sleepers && isPlayer(x) && !Connected(x) && !Puppet(x))) && ((l) ? Sees(p, x) : Sees_In_Dark(p, x)) && ((!Unreal(x) || Check_Known(p, x)) && (!Unreal(p) || Check_Knows(x, p))))
-/** Is `x` in the exits that `p` sees? `l`: the place is dark */
-#define Can_See_Exit(p, x, l) (!Darkened(p, x) && (!(l) || Light(x)) && ((!Unreal(x) || Check_Known(p, x)) && (!Unreal(p) || Check_Knows(x, p))))
-
-/**
- * @brief nearby_or_control: Check if player is near or controls thing
- *
- */
-#define nearby_or_control(p, t) (Good_obj(p) && Good_obj(t) && (Controls(p, t) || nearby(p, t)))
-
-/**
- * @brief For exits visible (for lexits(), etc.), this is true if we can examine the
- * exit's location, examine the exit, or the exit is LIGHT. It is also true
- * if neither the location or base or exit is dark.
- *
- */
-#define Exit_Visible(x, p, k) (((k) & VE_LOC_XAM) || Examinable(p, x) || Light(x) || (!((k) & (VE_LOC_DARK | VE_BASE_DARK)) && !Dark(x)))
-
-/**
- * @brief Linking.
- *
- */
-
-/**
- * @brief Can I link this exit to something else?
- *
- */
-#define Link_exit(p, x) ((Typeof(x) == TYPE_EXIT) && ((Location(x) == NOTHING) || Controls(p, x)))
-
-/**
- * @brief Is this something I can link to? - It must be a valid object, and be able
- * to have contents. - I must control it, or have it be Link_ok, or I must
- * the link_to_any power and not have the destination be God.
- *
- */
-#define Linkable(p, x) (Good_obj(x) && Has_contents(x) && (Controls(p, x) || Link_ok(x) || (LinkToAny(p) && !God(x))))
-
-/**
- * @brief Can I pass the linklock check on this? - I must have link_to_any (or be a
- * wizard) and wizards must ignore linklocks, OR - I must be able to pass the
- * linklock.
- *
- */
-#define Passes_Linklock(p, x) ((LinkToAny(p) && !mushconf.wiz_obey_linklock) || could_doit(p, x, A_LLINK))
-
-/**
- * @brief Is this somewhere I can open exits from? - It must be a valid object, and be able
- * to have contents. - I must control it, or have it be Open_ok, or I must have
- * the open_anywhere power and not have the location be God.
- *
- */
-#define Openable(p, x) (Good_obj(x) && Has_contents(x) && (Controls(p, x) || Open_ok(x) || (Open_Anywhere(p) && !God(x))))
-
-/**
- * @brief Can I pass the openlock check on this? - I must have open_anywhere (or be a
- * wizard) and wizards must ignore openlocks, OR - I must be able to pass the
- * openlock.
- *
- */
-#define Passes_Openlock(p, x) ((Open_Anywhere(p) && !mushconf.wiz_obey_openlock) || could_doit(p, x, A_LOPEN))
-
-/**
- * @brief Attribute visibility and write permissions.
- *
- */
-#define AttrFlags(a, f) ((f) | (a)->flags)
-/** Is `p` near enough to read this attribute, if it is the description? */
-#define Visible_desc(p, x, a) (((a)->number != A_DESC) || mushconf.read_rem_desc || nearby(p, x))
-/** `p` cannot read this attribute because of its flags or of its object */
-#define Invisible_attr(p, x, a, o, f) ((!Examinable(p, x) && (Owner(p) != o)) || ((AttrFlags(a, f) & AF_MDARK) && !Sees_Hidden_Attrs(p)) || ((AttrFlags(a, f) & AF_DARK) && !God(p)))
-/** Can `p` read this attribute, from its flags and its object? */
-#define Visible_attr(p, x, a, o, f) (((AttrFlags(a, f) & AF_VISUAL) && Visible_desc(p, x, a)) || !Invisible_attr(p, x, a, o, f))
-/** Can `p` see this attribute in a list? Not a lock, nor one that the server hides */
-#define See_attr(p, x, a, o, f) (!((a)->flags & (AF_INTERNAL | AF_IS_LOCK)) && !(f & AF_STRUCTURE) && Visible_attr(p, x, a, o, f))
-/** Can `p` read this attribute, which can be a lock? */
-#define Read_attr(p, x, a, o, f) (!((a)->flags & AF_INTERNAL) && !(f & AF_STRUCTURE) && Visible_attr(p, x, a, o, f))
-/** As See_attr(). `y`: also for the structures */
-#define See_attr_all(p, x, a, o, f, y) (!((a)->flags & (AF_INTERNAL | AF_IS_LOCK)) && ((y) || !(f & AF_STRUCTURE)) && Visible_attr(p, x, a, o, f))
-/** As Read_attr(). `y`: also for the structures */
-#define Read_attr_all(p, x, a, o, f, y) (!((a)->flags & AF_INTERNAL) && ((y) || !(f & AF_STRUCTURE)) && Visible_attr(p, x, a, o, f))
-
-/**
- * @brief We can set it if: The (master) attribute is not internal or a lock AND
- * we're God OR we meet the following criteria: - The object is not God. -
- * The attribute on the object is not locked. - The object is not set
- * Constant. - We control the object, and the attribute and master attribute
- * do not have the Wizard or God flags, OR We are a Wizard and the attribute
- * and master attribute do not have the God flags.
- *
- */
-#define Set_attr(p, x, a, f) (!((a)->flags & (AF_INTERNAL | AF_IS_LOCK | AF_CONST)) && (God(p) || (!God(x) && !((f) & AF_LOCK) && !Constant_Attrs(x) && ((Controls(p, x) && !((a)->flags & (AF_WIZARD | AF_GOD)) && !((f) & (AF_WIZARD | AF_GOD))) || (Sets_Wiz_Attrs(p) && !((a)->flags & AF_GOD) && !((f) & AF_GOD))))))
-
-/**
- * @brief Write_attr() is only used by atr_cpy(), and thus is not subject to the
- * effects of the Constant flag.
- *
- */
-#define Write_attr(p, x, a, f) (!((a)->flags & (AF_INTERNAL | AF_NOCLONE)) && (God(p) || (!God(x) && !(f & AF_LOCK) && ((Controls(p, x) && !((a)->flags & (AF_WIZARD | AF_GOD)) && !((f) & (AF_WIZARD | AF_GOD))) || (Sets_Wiz_Attrs(p) && !((a)->flags & AF_GOD))))))
-
-/**
- * @brief We can lock/unlock it if: we're God OR we meet the following criteria: -
- * The (master) attribute is not internal or a lock AND - The object is not
- * God. - The object is not set Constant. - The master attribute does not
- * have the Wizard or God flags, OR We are a Wizard and the master attribute
- * does not have the God flag. - We are a Wizard OR we own the attribute.
- *
- */
-#define Lock_attr(p, x, a, o) (God(p) || (!God(x) && !((a)->flags & (AF_INTERNAL | AF_IS_LOCK | AF_CONST)) && !Constant_Attrs(x) && (!((a)->flags & (AF_WIZARD | AF_GOD)) || (Sets_Wiz_Attrs(p) && !((a)->flags & AF_GOD))) && (Wizard(p) || (o) == Owner(p))))
 
 /**
  * @brief Visibility abstractions
@@ -726,46 +459,6 @@
  * @brief Powers macros
  *
  */
-
-#define s_Guest(c) s_Powers((c), Powers(c) | POW_GUEST) /*!< Give the power POW_GUEST */
-
-#define Can_Set_Quota(c) (((Powers(c) & POW_CHG_QUOTAS) != 0) || Wizard(c)) /*!< Has the power POW_CHG_QUOTAS, or is a wizard */
-#define Chown_Any(c) (((Powers(c) & POW_CHOWN_ANY) != 0) || Wizard(c)) /*!< Has the power POW_CHOWN_ANY, or is a wizard */
-#define Announce(c) (((Powers(c) & POW_ANNOUNCE) != 0) || Wizard(c)) /*!< Has the power POW_ANNOUNCE, or is a wizard */
-#define Can_Boot(c) (((Powers(c) & POW_BOOT) != 0) || Wizard(c)) /*!< Has the power POW_BOOT, or is a wizard */
-#define Can_Halt(c) (((Powers(c) & POW_HALT) != 0) || Wizard(c)) /*!< Has the power POW_HALT, or is a wizard */
-#define Control_All(c) (((Powers(c) & POW_CONTROL_ALL) != 0) || Wizard(c)) /*!< Has the power POW_CONTROL_ALL, or is a wizard */
-#define Wizard_Who(c) (((Powers(c) & POW_WIZARD_WHO) != 0) || WizRoy(c)) /*!< Has the power POW_WIZARD_WHO, or is a wizard or royalty */
-#define See_All(c) (((Powers(c) & POW_EXAM_ALL) != 0) || WizRoy(c)) /*!< Has the power POW_EXAM_ALL, or is a wizard or royalty */
-#define Find_Unfindable(c) ((Powers(c) & POW_FIND_UNFIND) != 0) /*!< Has the power POW_FIND_UNFIND */
-#define Free_Money(c) (((Powers(c) & POW_FREE_MONEY) != 0) || Immortal(c)) /*!< Has the power POW_FREE_MONEY, or is immortal */
-#define Free_Quota(c) (((Powers(c) & POW_FREE_QUOTA) != 0) || Wizard(c)) /*!< Has the power POW_FREE_QUOTA, or is a wizard */
-#define Can_Hide(c) (((Powers(c) & POW_HIDE) != 0) || Wizard(c)) /*!< Has the power POW_HIDE, or is a wizard */
-#define Can_Idle(c) (((Powers(c) & POW_IDLE) != 0) || Wizard(c)) /*!< Has the power POW_IDLE, or is a wizard */
-#define Search(c) (((Powers(c) & POW_SEARCH) != 0) || WizRoy(c)) /*!< Has the power POW_SEARCH, or is a wizard or royalty */
-#define Long_Fingers(c) (((Powers(c) & POW_LONGFINGERS) != 0) || Wizard(c)) /*!< Has the power POW_LONGFINGERS, or is a wizard */
-#define See_Queue(c) (((Powers(c) & POW_SEE_QUEUE) != 0) || WizRoy(c)) /*!< Has the power POW_SEE_QUEUE, or is a wizard or royalty */
-#define See_Hidden(c) (((Powers(c) & POW_SEE_HIDDEN) != 0) || WizRoy(c)) /*!< Has the power POW_SEE_HIDDEN, or is a wizard or royalty */
-#define Can_Watch(c) (((Powers(c) & POW_WATCH) != 0) || Wizard(c)) /*!< Has the power POW_WATCH, or is a wizard */
-#define Can_Poll(c) (((Powers(c) & POW_POLL) != 0) || Wizard(c)) /*!< Has the power POW_POLL, or is a wizard */
-#define No_Destroy(c) (((Powers(c) & POW_NO_DESTROY) != 0) || Wizard(c)) /*!< Has the power POW_NO_DESTROY, or is a wizard */
-#define Guest(c) ((Powers(c) & POW_GUEST) != 0) /*!< Has the power POW_GUEST */
-#define Stat_Any(c) ((Powers(c) & POW_STAT_ANY) != 0) /*!< Has the power POW_STAT_ANY */
-#define Steal(c) (((Powers(c) & POW_STEAL) != 0) || Wizard(c)) /*!< Has the power POW_STEAL, or is a wizard */
-#define Tel_Anywhere(c) (((Powers(c) & POW_TEL_ANYWHR) != 0) || Tel_Anything(c)) /*!< Has the power POW_TEL_ANYWHR, or the one of Tel_Anything() */
-#define Tel_Anything(c) (((Powers(c) & POW_TEL_UNRST) != 0) || WizRoy(c)) /*!< Has the power POW_TEL_UNRST, or is a wizard or royalty */
-#define Unkillable(c) (((Powers(c) & POW_UNKILLABLE) != 0) || Immortal(c)) /*!< Has the power POW_UNKILLABLE, or is immortal */
-#define Prog(c) (((Powers(c) & POW_PROG) != 0) || Wizard(c)) /*!< Has the power POW_PROG, or is a wizard */
-#define Sees_Hidden_Attrs(c) (((Powers(c) & POW_MDARK_ATTR) != 0) || WizRoy(c)) /*!< Has the power POW_MDARK_ATTR, or is a wizard or royalty */
-#define Sets_Wiz_Attrs(c) (((Powers(c) & POW_WIZ_ATTR) != 0) || Wizard(c)) /*!< Has the power POW_WIZ_ATTR, or is a wizard */
-#define Pass_Locks(c) ((Powers(c) & POW_PASS_LOCKS) != 0) /*!< Has the power POW_PASS_LOCKS */
-#define Builder(c) (((Powers2(c) & POW_BUILDER) != 0) || WizRoy(c)) /*!< Has the power POW_BUILDER, or is a wizard or royalty */
-#define LinkVariable(c) (((Powers2(c) & POW_LINKVAR) != 0) || Wizard(c)) /*!< Has the power POW_LINKVAR, or is a wizard */
-#define LinkToAny(c) (((Powers2(c) & POW_LINKTOANY) != 0) || Wizard(c)) /*!< Has the power POW_LINKTOANY, or is a wizard */
-#define LinkAnyHome(c) (((Powers2(c) & POW_LINKHOME) != 0) || Wizard(c)) /*!< Has the power POW_LINKHOME, or is a wizard */
-#define Open_Anywhere(c) ((Powers2(c) & POW_OPENANYLOC) != 0) /*!< Has the power POW_OPENANYLOC */
-#define Can_Cloak(c) ((Powers2(c) & POW_CLOAK) != 0) /*!< Has the power POW_CLOAK */
-#define Can_Use_Module(c) can_use_sql(c) /*!< Can use the functions and commands of SQL */
 
 /**
  * @brief Cron macros

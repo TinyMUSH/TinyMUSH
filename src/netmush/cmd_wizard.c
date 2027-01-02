@@ -64,7 +64,7 @@ void do_teleport(dbref player, dbref cause, int key, char *arg1, char *arg2)
 		return;
 	}
 
-	if (((Fixed(player)) || (Fixed(Owner(player)) && Owner(player) != NOTHING)) && !(Tel_Anywhere(player)))
+	if (Is_Fixed(player) && !Tel_Anywhere(player))
 	{
 		notify(player, mushconf.fixed_tel_msg);
 		return;

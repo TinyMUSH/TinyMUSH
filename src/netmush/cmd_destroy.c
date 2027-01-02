@@ -372,7 +372,7 @@ void create_do_destroy(dbref player, dbref cause, int key, char *what)
     thing = match_controlled_quiet(player, what);
 
     /* If you own a location, you can destroy its exits. */
-    if ((thing == NOTHING) && controls(player, Location(player)))
+    if ((thing == NOTHING) && Controls(player, Location(player)))
     {
         init_match(player, what, TYPE_EXIT);
         match_exit();

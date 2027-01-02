@@ -102,7 +102,7 @@ void do_lock(dbref player, dbref cause, int key, char *name, char *keytext)
 		return;
 
 	default:
-		if (!controls(player, thing))
+		if (!Controls(player, thing))
 		{
 			notify_quiet(player, "You can't lock that!");
 			return;

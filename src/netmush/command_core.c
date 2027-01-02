@@ -251,10 +251,10 @@ typedef struct cmdrun
  */
 static bool cmdent_allowed(const CMDRUN *run)
 {
-	CMDENT *cmdp = run->cmdp; /* Used by the macros below */
+	CMDENT *cmdp = run->cmdp;
 	dbref player = run->player;
 
-	if (Invalid_Objtype(player))
+	if (!Command_For_Type(player, cmdp))
 	{
 		notify(player, "Command incompatible with invoker type.");
 		return false;
@@ -266,13 +266,13 @@ static bool cmdent_allowed(const CMDRUN *run)
 		return false;
 	}
 
-	if (!Builder(player) && Protect(CA_GBL_BUILD) && !(mushconf.control_flags & CF_BUILD))
+	if (!Can_Build_Now(player, cmdp))
 	{
 		notify(player, "Sorry, building is not allowed now.");
 		return false;
 	}
 
-	if (Protect(CA_GBL_INTERP) && !(mushconf.control_flags & CF_INTERP))
+	if ((cmdp->perms & CA_GBL_INTERP) && !(mushconf.control_flags & CF_INTERP))
 	{
 		notify(player, "Sorry, queueing and triggering are not allowed now.");
 		return false;
@@ -1159,7 +1159,7 @@ static bool try_home(const COMMAND_CALL *call)
 		return false;
 	}
 
-	if ((Fixed(player) || Fixed(Owner(player))) && !WizRoy(player))
+	if (Is_Fixed(player) && !WizRoy(player))
 	{
 		notify(player, mushconf.fixed_home_msg);
 	}

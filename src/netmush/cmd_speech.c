@@ -37,7 +37,7 @@ static int sp_ok(dbref player)
 
 	if (!mushconf.robot_speak)
 	{
-		if (Robot(player) && !controls(player, Location(player)))
+		if (Robot(player) && !Controls(player, Location(player)))
 		{
 			notify(player, "Sorry robots may not speak in public.");
 			return 0;
