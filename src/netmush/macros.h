@@ -139,96 +139,6 @@
 #define InstanceCount(t) db[t].instance_count /*!< Number of instances of structures */
 #define Time_Used(t) db[t].cpu_time_used /*!< Processor time that it used */
 
-/**
- * @brief If we modify something on the db object that needs to be written at dump
- * time, set the object DIRTY
- *
- */
-#define s_Location(t, n)  \
-    db[t].location = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the zone */
-#define s_Zone(t, n)  \
-    db[t].zone = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the first object that it contains */
-#define s_Contents(t, n)  \
-    db[t].contents = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the first exit, or the place of an exit */
-#define s_Exits(t, n)  \
-    db[t].exits = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the next object in the same list */
-#define s_Next(t, n)  \
-    db[t].next = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the home */
-#define s_Link(t, n)  \
-    db[t].link = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the owner */
-#define s_Owner(t, n)  \
-    db[t].owner = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the parent */
-#define s_Parent(t, n)  \
-    db[t].parent = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the first word of flags */
-#define s_Flags(t, n)  \
-    db[t].flags = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the second word of flags */
-#define s_Flags2(t, n)  \
-    db[t].flags2 = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the third word of flags */
-#define s_Flags3(t, n)  \
-    db[t].flags3 = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the first word of powers */
-#define s_Powers(t, n)  \
-    db[t].powers = (n); \
-    db[t].flags3 |= DIRTY
-/** Set the second word of powers */
-#define s_Powers2(t, n)  \
-    db[t].powers2 = (n); \
-    db[t].flags3 |= DIRTY
-/** Set when it was last used */
-#define s_AccessTime(t, n)   \
-    db[t].last_access = (n); \
-    db[t].flags3 |= DIRTY
-/** Set when it was last changed */
-#define s_ModTime(t, n)   \
-    db[t].last_mod = (n); \
-    db[t].flags3 |= DIRTY
-/** Set when it was created */
-#define s_CreateTime(t, n)   \
-    db[t].create_time = (n); \
-    db[t].flags3 |= DIRTY
-/** It is used now */
-#define s_Accessed(t)                  \
-    db[t].last_access = mushstate.now; \
-    db[t].flags3 |= DIRTY
-/** It is changed now */
-#define s_Modified(t)               \
-    db[t].last_mod = mushstate.now; \
-    db[t].flags3 |= DIRTY
-/** It is created now */
-#define s_Created(t)                   \
-    db[t].create_time = mushstate.now; \
-    db[t].flags3 |= DIRTY
-
-#define s_Clean(t) db[t].flags3 = db[t].flags3 & ~DIRTY /*!< It does not have to be written to the database */
-#define s_NameLen(t, n) db[t].name_length = (n) /*!< Set the length of the name */
-#define s_Home(t, n) s_Link(t, n) /*!< Set the home */
-#define s_Dropto(t, n) s_Location(t, n) /*!< Set the dropto */
-#define s_VarsCount(t, n) db[t].vars_count = n; /*!< Set the number of variables */
-#define s_StackCount(t, n) db[t].stack_count = n; /*!< Set the number of items in its stack */
-#define s_StructCount(t, n) db[t].struct_count = n; /*!< Set the number of structures */
-#define s_InstanceCount(t, n) db[t].instance_count = n; /*!< Set the number of instances */
-
 #define Dropper(thing) (Connected(Owner(thing)) && Hearer(thing)) /*!< Something with a connected owner that can hear */
 
 /**
@@ -456,19 +366,9 @@
 #define H_Marker9(x) ((Flags3(x) & MARK_9) != 0) /*!< Has the flag MARK_9 */
 #define isMarkerFlag(fp) (((fp)->flagflag & FLAG_WORD3) && ((fp)->flagvalue & MARK_FLAGS)) /*!< Is it one of the flags MARKER0 to MARKER9? */
 
-#define s_Halted(x) s_Flags((x), Flags(x) | HALT) /*!< Set the flag HALT */
-#define s_Going(x) s_Flags((x), Flags(x) | GOING) /*!< Set the flag GOING */
-#define s_Connected(x) s_Flags2((x), Flags2(x) | CONNECTED) /*!< A player connects */
-#define c_Connected(x) s_Flags2((x), Flags2(x) & ~CONNECTED) /*!< A player disconnects */
 #define isConnFlag(fp) (((fp)->flagflag & FLAG_WORD2) && ((fp)->flagvalue & CONNECTED)) /*!< Is it the flag CONNECTED? */
-#define s_Has_Darklock(x) s_Flags3((x), Flags3(x) | HAS_DARKLOCK) /*!< Set the flag HAS_DARKLOCK */
-#define c_Has_Darklock(x) s_Flags3((x), Flags3(x) & ~HAS_DARKLOCK) /*!< Clear the flag HAS_DARKLOCK */
-#define s_Trace(x) s_Flags((x), Flags(x) | TRACE) /*!< Set the flag TRACE */
-#define c_Trace(x) s_Flags((x), Flags(x) & ~TRACE) /*!< Clear the flag TRACE */
 
 #define Html(x) ((Flags2(x) & HTML) != 0) /*!< Has the flag HTML */
-#define s_Html(x) s_Flags2((x), Flags2(x) | HTML) /*!< Set the flag HTML */
-#define c_Html(x) s_Flags2((x), Flags2(x) & ~HTML) /*!< Clear the flag HTML */
 #define Mark(x) (mushstate.markbits[(x) >> 3] |= mushconf.markdata[(x) & 7]) /*!< Mark an object */
 #define Unmark(x) (mushstate.markbits[(x) >> 3] &= ~mushconf.markdata[(x) & 7]) /*!< Remove the mark of an object */
 #define Marked(x) (mushstate.markbits[(x) >> 3] & mushconf.markdata[(x) & 7]) /*!< Is it marked? */
@@ -559,8 +459,6 @@
  * @brief Powers macros
  *
  */
-
-#define s_Guest(c) s_Powers((c), Powers(c) | POW_GUEST) /*!< Give the power POW_GUEST */
 
 /**
  * @brief Cron macros
