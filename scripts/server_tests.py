@@ -21420,6 +21420,38 @@ def test_mail_folders(new_server, checks):
     checks.check("folder of the robot", "Current folder is 0" in found, found)
 
 
+def test_slow_module_save(new_server, checks):
+    """After a write that was slow once, the modules are saved again within a minute or so."""
+    server = new_server("slowsave")
+    wizard = god(server)
+    saved = module_file(server, "comsys")
+    checks.check("first save", wait_for(lambda: os.path.exists(saved), 20))
+
+    # The server waits at this name until somebody reads
+    os.mkfifo(saved + ".save")
+    wizard.run("@ccreate Before")
+    blocked = False
+
+    for _ in range(200):
+        try:
+            wizard.send("think still here")
+            wizard.read_until(b"still here", 2)
+            time.sleep(0.05)
+        except Failure:
+            blocked = True
+            break
+
+    checks.check("the save waits", blocked)
+
+    with open(saved + ".save", "rb") as pipe:
+        pipe.read()
+
+    wizard.run("@ccreate After")
+    started = time.time()
+    found = wait_for(lambda: "After" in read_file(saved), 80)
+    checks.check("saved soon after a slow write", found, f"{time.time() - started:.0f} s")
+
+
 def test_channel_walk(new_server, checks):
     """A lock that calls comlist() does not stop the announcements of the other channels."""
     server = new_server("channelwalk")
@@ -21675,6 +21707,7 @@ TESTS = {
     "userfunctions": test_user_functions,
     "exitstays": test_exit_teleported_to_its_place,
     "exitopenlock": test_exit_open_lock,
+    "slowmodulesave": test_slow_module_save,
     "hiddenplayers": test_hidden_players,
     "newconnectiontime": test_new_connection_time,
     "replaceddatabase": test_replaced_database,
