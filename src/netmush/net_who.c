@@ -129,6 +129,17 @@ DESC *fetch_connection(dbref target, int port_num)
 }
 
 /**
+ * @brief Seconds since something happened to a connection
+ *
+ * The server reads the clock once per second. Until then, something new is in the future, and the difference is -1:
+ * for conn() and idle(), this means that the player is not connected.
+ */
+static int seconds_since(time_t moment)
+{
+	return (moment < mushstate.now) ? (int)(mushstate.now - moment) : 0;
+}
+
+/**
  * @brief Shortest time since a player typed something
  *
  * @param target   Player
@@ -145,7 +156,7 @@ int fetch_idle(dbref target, int port_num)
 	{
 		for (d = (DESC *)nhashfind((int)target, &mushstate.desc_htab); d; d = d->hashnext)
 		{
-			idletime = (mushstate.now - d->last_time);
+			idletime = seconds_since(d->last_time);
 
 			if ((result == -1) || (idletime < result))
 			{
@@ -161,7 +172,7 @@ int fetch_idle(dbref target, int port_num)
 			{
 				if (d->descriptor == port_num)
 				{
-					idletime = (mushstate.now - d->last_time);
+					idletime = seconds_since(d->last_time);
 
 					if ((result == -1) || (idletime < result))
 					{
@@ -193,7 +204,7 @@ int fetch_connect(dbref target, int port_num)
 	{
 		for (d = (DESC *)nhashfind((int)target, &mushstate.desc_htab); d; d = d->hashnext)
 		{
-			conntime = (mushstate.now - d->connected_at);
+			conntime = seconds_since(d->connected_at);
 
 			if (conntime > result)
 			{
@@ -209,7 +220,7 @@ int fetch_connect(dbref target, int port_num)
 			{
 				if (d->descriptor == port_num)
 				{
-					conntime = (mushstate.now - d->connected_at);
+					conntime = seconds_since(d->connected_at);
 
 					if (conntime > result)
 					{
