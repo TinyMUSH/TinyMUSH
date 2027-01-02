@@ -45,7 +45,7 @@ A version is `4.0.0.<number of commits>`: some numbers are missing, because only
 
 ## Versions
 
-### v4.0.0.NEXT
+### v4.0.0.1784
 
 - The channels, the mail and the board are saved again within a minute after a write that was slow. The server waited 100 times as long as this write: 17 minutes after a disk that stopped for 10 seconds.
 
