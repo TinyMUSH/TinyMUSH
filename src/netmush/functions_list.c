@@ -105,26 +105,6 @@ void fun_lrand(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 }
 
 /**
- * @brief Copy delimiter structure (osep = isep)
- *
- * @param dest Destination Delim structure
- * @param src Source Delim structure
- *
- * @details Safely copies the delimiter information from src to dest,
- * handling the variable-length string field.
- */
-static inline void copy_delim(Delim *dest, const Delim *src)
-{
-	if (!dest || !src)
-	{
-		return;
-	}
-
-	size_t copy_len = sizeof(Delim) - MAX_DELIM_LEN + 1 + src->len;
-	XMEMCPY(dest, src, copy_len);
-}
-
-/**
  * @brief Parse ANSI escape sequences and update full ColorState
  *
  * This function processes ANSI escape sequences (color codes) at the current
@@ -498,16 +478,9 @@ void fun_matchall(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 		return;
 	}
 
-	if (nfargs < 4)
+	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &isep, &osep))
 	{
-		copy_delim(&osep, &isep);
-	}
-	else
-	{
-		if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
-		{
-			return;
-		}
+		return;
 	}
 
 	flag = Func_Flags(fargs);
@@ -585,16 +558,9 @@ void fun_extract(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		return;
 	}
 
-	if (nfargs < 5)
+	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 5, &isep, &osep))
 	{
-		copy_delim(&osep, &isep);
-	}
-	else
-	{
-		if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 5, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
-		{
-			return;
-		}
+		return;
 	}
 
 	s = fargs[0];

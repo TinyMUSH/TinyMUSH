@@ -254,6 +254,52 @@ void do_listcommands(dbref player, dbref cause, int key, char *name)
 }
 
 /**
+ * @brief Remove a command that \@addcommand made, and give its name back to the command of the server
+ *
+ * @param name     Name that the player typed
+ * @param original Name of the command of the server, without "__"
+ * @param old      Command to remove
+ */
+static void remove_added_command(char *name, const char *original, CMDENT *old)
+{
+	CMDENT *cmd;
+	char *s1 = XMALLOC(MBUF_SIZE, "s1");
+
+	hashdelete(name, &mushstate.command_htab);
+	XSNPRINTF(s1, MBUF_SIZE, "__%s", original);
+
+	if ((cmd = (CMDENT *)hashfind(s1, &mushstate.command_htab)) != NULL)
+	{
+		hashadd(cmd->cmdname, (int *)cmd, &mushstate.command_htab, 0);
+
+		/*
+		 * in case we deleted by alias
+		 */
+		if (strcmp(name, cmd->cmdname))
+		{
+			hashadd(name, (int *)cmd, &mushstate.command_htab, HASH_ALIAS);
+		}
+
+		/*
+		 * the __ alias may have been temporarily
+		 * * marked as the original hash entry
+		 */
+		XSNPRINTF(s1, MBUF_SIZE, "__%s", cmd->cmdname);
+		hashdelete(s1, &mushstate.command_htab);
+		hashadd(s1, (int *)cmd, &mushstate.command_htab, HASH_ALIAS);
+		hashreplall((int *)old, (int *)cmd, &mushstate.command_htab);
+	}
+	else
+	{
+		hashdelall((int *)old, &mushstate.command_htab);
+	}
+
+	XFREE_LATER(old->cmdname);
+	XFREE_LATER(old);
+	XFREE(s1);
+}
+
+/**
  * @brief The command \@delcommand
  *
  * @param player  Who types it
@@ -264,17 +310,15 @@ void do_listcommands(dbref player, dbref cause, int key, char *name)
  */
 void do_delcommand(dbref player, dbref cause, int key, char *name, char *command)
 {
-	CMDENT *old, *cmd;
+	CMDENT *old;
 	ADDENT *prev = NULL, *nextp;
 	dbref thing;
 	int atr;
 	char *s;
-	char *s1 = XMALLOC(MBUF_SIZE, "s1");
 
 	if (!*name)
 	{
 		notify(player, "Sorry.");
-		XFREE(s1);
 		return;
 	}
 
@@ -283,7 +327,6 @@ void do_delcommand(dbref player, dbref cause, int key, char *name, char *command
 		if (!parse_attrib(player, command, &thing, &atr, 0) || (atr == NOTHING))
 		{
 			notify(player, "No such attribute.");
-			XFREE(s1);
 			return;
 		}
 	}
@@ -313,40 +356,9 @@ void do_delcommand(dbref player, dbref cause, int key, char *name, char *command
 				XFREE_LATER(prev);
 			}
 
-			hashdelete(name, &mushstate.command_htab);
-			XSNPRINTF(s1, MBUF_SIZE, "__%s", old->cmdname);
-
-			if ((cmd = (CMDENT *)hashfind(s1, &mushstate.command_htab)) != NULL)
-			{
-				hashadd(cmd->cmdname, (int *)cmd, &mushstate.command_htab, 0);
-
-				/*
-				 * in case we deleted by alias
-				 */
-				if (strcmp(name, cmd->cmdname))
-				{
-					hashadd(name, (int *)cmd, &mushstate.command_htab, HASH_ALIAS);
-				}
-
-				/*
-				 * the __ alias may have been temporarily
-				 * * marked as the original hash entry
-				 */
-				XSNPRINTF(s1, MBUF_SIZE, "__%s", cmd->cmdname);
-				hashdelete(s1, &mushstate.command_htab);
-				hashadd(s1, (int *)cmd, &mushstate.command_htab, HASH_ALIAS);
-				hashreplall((int *)old, (int *)cmd, &mushstate.command_htab);
-			}
-			else
-			{
-				hashdelall((int *)old, &mushstate.command_htab);
-			}
-
-			XFREE_LATER(old->cmdname);
-			XFREE_LATER(old);
+			remove_added_command(name, old->cmdname, old);
 			reset_prefix_cmds();
 			notify(player, "Done");
-			XFREE(s1);
 			return;
 		}
 		else
@@ -364,37 +376,7 @@ void do_delcommand(dbref player, dbref cause, int key, char *name, char *command
 					{
 						if (!nextp->next)
 						{
-							hashdelete(name, &mushstate.command_htab);
-							XSNPRINTF(s1, MBUF_SIZE, "__%s", name);
-
-							if ((cmd = (CMDENT *)hashfind(s1, &mushstate.command_htab)) != NULL)
-							{
-								hashadd(cmd->cmdname, (int *)cmd, &mushstate.command_htab, 0);
-
-								/*
-								 * in case we deleted by alias
-								 */
-								if (strcmp(name, cmd->cmdname))
-								{
-									hashadd(name, (int *)cmd, &mushstate.command_htab, HASH_ALIAS);
-								}
-
-								/*
-								 * the __ alias may have been temporarily
-								 * * marked as the original hash entry
-								 */
-								XSNPRINTF(s1, MBUF_SIZE, "__%s", cmd->cmdname);
-								hashdelete(s1, &mushstate.command_htab);
-								hashadd(s1, (int *)cmd, &mushstate.command_htab, HASH_ALIAS);
-								hashreplall((int *)old, (int *)cmd, &mushstate.command_htab);
-							}
-							else
-							{
-								hashdelall((int *)old, &mushstate.command_htab);
-							}
-
-							XFREE_LATER(old->cmdname);
-							XFREE_LATER(old);
+							remove_added_command(name, name, old);
 							XFREE_LATER(nextp);
 						}
 						else
@@ -411,8 +393,7 @@ void do_delcommand(dbref player, dbref cause, int key, char *name, char *command
 
 					reset_prefix_cmds();
 					notify(player, "Done");
-					XFREE(s1);
-					return;
+							return;
 				}
 
 				prev = nextp;
@@ -425,5 +406,4 @@ void do_delcommand(dbref player, dbref cause, int key, char *name, char *command
 	{
 		notify(player, "Command not found in command table.");
 	}
-	XFREE(s1);
 }

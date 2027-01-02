@@ -1097,7 +1097,6 @@ typedef struct confdata
     int output_block_size;     /*!< Block size of output */
     int use_global_aconn;      /*!< Do we want to use global \@aconn code? */
     int global_aconn_uselocks; /*!< global \@aconn obeys uselocks? */
-    int have_guest;            /*!< Do we wish to allow a GUEST character? */
     int guest_char;            /*!< player num of prototype GUEST character */
     int guest_nuker;           /*!< Wiz who nukes the GUEST characters. */
     int number_guests;         /*!< number of guest characters allowed */
@@ -1345,19 +1344,15 @@ typedef struct badname_struc
     struct badname_struc *next; /*!< Next one, or NULL */
 } BADNAME;
 
-/** @brief Forward list of an object */
-typedef struct forward_list
+/** @brief List of objects */
+typedef struct dbref_list
 {
     int count; /*!< How many objects */
     int *data; /*!< Objects */
-} FWDLIST;
+} OBJECT_LIST;
 
-/** @brief Property directories of an object */
-typedef struct propdir_list
-{
-    int count; /*!< How many objects */
-    int *data; /*!< Objects */
-} PROPDIR;
+typedef OBJECT_LIST FWDLIST; /*!< Forward list of an object */
+typedef OBJECT_LIST PROPDIR; /*!< Property directories of an object */
 
 /** @brief State of a version */
 typedef enum release_status

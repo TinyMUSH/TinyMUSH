@@ -800,6 +800,39 @@ static void do_mail_retract(dbref player, char *name, char *msglist)
 }
 
 /**
+ * @brief Show a message that the player sent
+ *
+ * @param player Who reads it
+ * @param mp     Message
+ * @param i      Its number in the list
+ */
+static void show_sent_message(dbref player, struct mail *mp, int i)
+{
+    char *status = status_string(mp);
+    char *names = make_namelist(player, (char *)mp->tolist);
+    char *ccnames = make_namelist(player, (char *)mp->cclist);
+    char *bccnames = make_namelist(player, (char *)mp->bcclist);
+
+    notify(player, DASH_LINE);
+    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-3d         From:  %-*s  At: %-25s\r\nFldr   : %-2d Status: %s\r\nTo     : %-*s", i, FIELD(mail_name(mp->from), mushconf.player_name_length - 6), mp->time, 0, status, FIELD(names, 65));
+
+    if (*ccnames)
+        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cc     : %-*s", FIELD(ccnames, 65));
+
+    if (*bccnames)
+        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Bcc    : %-*s", FIELD(bccnames, 65));
+
+    notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Subject: %-*s", FIELD(mp->subject, 65));
+    XFREE(status);
+    XFREE(names);
+    XFREE(ccnames);
+    XFREE(bccnames);
+    notify(player, DASH_LINE);
+    notify(player, get_mail_message(mp->number));
+    notify(player, DASH_LINE);
+}
+
+/**
  * @brief The command \@mail/review: show the messages that the player sent
  *
  * @param player  Who types it
@@ -812,7 +845,6 @@ static void do_mail_review(dbref player, char *name, char *msglist)
     struct mail_selector ms;
     int i = 0, j = 0;
     dbref target, thing;
-    char *status, *names, *ccnames, *bccnames;
     int all = 0;
 
     if (!*name || !strcmp(name, "all"))
@@ -892,31 +924,8 @@ static void do_mail_review(dbref player, char *name, char *msglist)
 
                     if (mail_match(mp, ms, i))
                     {
-                        /*
-                         * Read it
-                         */
                         j++;
-                        status = status_string(mp);
-                        names = make_namelist(player, (char *)mp->tolist);
-                        ccnames = make_namelist(player, (char *)mp->cclist);
-                        bccnames = make_namelist(player, (char *)mp->bcclist);
-                        notify(player, DASH_LINE);
-                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-3d         From:  %-*s  At: %-25s\r\nFldr   : %-2d Status: %s\r\nTo     : %-*s", i, FIELD(mail_name(mp->from), mushconf.player_name_length - 6), mp->time, 0, status, FIELD(names, 65));
-
-                        if (*ccnames)
-                            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cc     : %-*s", FIELD(ccnames, 65));
-
-                        if (*bccnames)
-                            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Bcc    : %-*s", FIELD(bccnames, 65));
-
-                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Subject: %-*s", FIELD(mp->subject, 65));
-                        XFREE(status);
-                        XFREE(names);
-                        XFREE(ccnames);
-                        XFREE(bccnames);
-                        notify(player, DASH_LINE);
-                        notify(player, get_mail_message(mp->number));
-                        notify(player, DASH_LINE);
+                        show_sent_message(player, mp, i);
                     }
                 }
             }
@@ -934,31 +943,8 @@ static void do_mail_review(dbref player, char *name, char *msglist)
 
                     if (mail_match(mp, ms, i))
                     {
-                        /*
-                         * Read it
-                         */
                         j++;
-                        status = status_string(mp);
-                        names = make_namelist(player, (char *)mp->tolist);
-                        ccnames = make_namelist(player, (char *)mp->cclist);
-                        bccnames = make_namelist(player, (char *)mp->bcclist);
-                        notify(player, DASH_LINE);
-                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "%-3d         From:  %-*s  At: %-25s\r\nFldr   : %-2d Status: %s\r\nTo     : %-*s", i, FIELD(mail_name(mp->from), mushconf.player_name_length - 6), mp->time, 0, status, FIELD(names, 65));
-
-                        if (*ccnames)
-                            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Cc     : %-*s", FIELD(ccnames, 65));
-
-                        if (*bccnames)
-                            notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Bcc    : %-*s", FIELD(bccnames, 65));
-
-                        notify_check(player, player, MSG_PUP_ALWAYS | MSG_ME_ALL | MSG_F_DOWN, "Subject: %-*s", FIELD(mp->subject, 65));
-                        XFREE(status);
-                        XFREE(names);
-                        XFREE(ccnames);
-                        XFREE(bccnames);
-                        notify(player, DASH_LINE);
-                        notify(player, get_mail_message(mp->number));
-                        notify(player, DASH_LINE);
+                        show_sent_message(player, mp, i);
                     }
                 }
             }

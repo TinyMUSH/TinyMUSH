@@ -58,6 +58,7 @@ extern char *atr_get(dbref thing, int atr, dbref *owner, int *flags, int *alen);
 extern bool atr_get_info(dbref thing, int atr, dbref *owner, int *flags);
 extern char *atr_pget_str(char *s, dbref thing, int atr, dbref *owner, int *flags, int *alen);
 extern char *atr_pget(dbref thing, int atr, dbref *owner, int *flags, int *alen);
+extern void attr_flag_letters(int flags, char *letters);
 extern int atr_pget_info(dbref thing, int atr, dbref *owner, int *flags);
 extern bool db_sync_attributes(void);
 
@@ -150,7 +151,7 @@ extern void db_free(void);
 extern void db_make_minimal(void);
 extern int init_database(char *dbfile);
 
-/* db_propdir.c */
+/* db_fwdlist.c: @propdir */
 extern void propdir_set(dbref thing, PROPDIR *ifp);
 extern void propdir_clr(dbref thing);
 extern int propdir_load(PROPDIR *fp, dbref player, char *atext);

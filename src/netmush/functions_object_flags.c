@@ -41,7 +41,7 @@ void fun_flags(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 {
 	dbref it, aowner;
 	int atr, aflags;
-	char *buff2, *xbufp;
+	char *buff2;
 
 	if (parse_attrib(player, fargs[0], &it, &atr, 1))
 	{
@@ -52,50 +52,9 @@ void fun_flags(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
 		else
 		{
 			atr_pget_info(it, atr, &aowner, &aflags);
-			char xbuf[32];
+			char xbuf[ATTR_LETTERS_SIZE];
 
-			xbufp = xbuf;
-			if (aflags & AF_LOCK)
-				*xbufp++ = '+';
-			if (aflags & AF_NOPROG)
-				*xbufp++ = '$';
-			if (aflags & AF_CASE)
-				*xbufp++ = 'C';
-			if (aflags & AF_DEFAULT)
-				*xbufp++ = 'D';
-			if (aflags & AF_HTML)
-				*xbufp++ = 'H';
-			if (aflags & AF_PRIVATE)
-				*xbufp++ = 'I';
-			if (aflags & AF_RMATCH)
-				*xbufp++ = 'M';
-			if (aflags & AF_NONAME)
-				*xbufp++ = 'N';
-			if (aflags & AF_NOPARSE)
-				*xbufp++ = 'P';
-			if (aflags & AF_NOW)
-				*xbufp++ = 'Q';
-			if (aflags & AF_REGEXP)
-				*xbufp++ = 'R';
-			if (aflags & AF_STRUCTURE)
-				*xbufp++ = 'S';
-			if (aflags & AF_TRACE)
-				*xbufp++ = 'T';
-			if (aflags & AF_VISUAL)
-				*xbufp++ = 'V';
-			if (aflags & AF_NOCLONE)
-				*xbufp++ = 'c';
-			if (aflags & AF_DARK)
-				*xbufp++ = 'd';
-			if (aflags & AF_GOD)
-				*xbufp++ = 'g';
-			if (aflags & AF_CONST)
-				*xbufp++ = 'k';
-			if (aflags & AF_MDARK)
-				*xbufp++ = 'm';
-			if (aflags & AF_WIZARD)
-				*xbufp++ = 'w';
-			*xbufp = '\0';
+			attr_flag_letters(aflags, xbuf);
 
 			XSAFELBSTR(xbuf, buff, bufc);
 		}
@@ -253,11 +212,7 @@ void handle_filter_flags(char *buff, char **bufc, dbref player, dbref caller, db
 		return;
 	}
 
-	if (nfargs < 4)
-	{
-		osep = isep;
-	}
-	else if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &isep, &osep))
 	{
 		return;
 	}

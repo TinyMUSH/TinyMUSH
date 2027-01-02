@@ -26,16 +26,6 @@
 #include <ctype.h>
 
 /**
- * @brief Validate math function arguments (range check only, no delimiter)
- * @return int 1 if valid, 0 if error (already printed to buff)
- */
-static inline int
-validate_math_args(const char *func_name, int nfargs, int min_args, int max_args, char *buff, char **bufc)
-{
-    return fn_range_check(func_name, nfargs, min_args, max_args, buff, bufc);
-}
-
-/**
  * @brief Write what is not a number, in the same way on all systems
  *
  * @param buff Output buffer
@@ -569,7 +559,7 @@ void fun_bound(char *buff, char **bufc, dbref player, dbref caller, dbref cause,
     long double min = 0.0, max = 0.0, val = 0.0;
     char *cp = NULL;
 
-    if (!validate_math_args(((FUN *)fargs[-1])->name, nfargs, 1, 3, buff, bufc))
+    if (!fn_range_check(((FUN *)fargs[-1])->name, nfargs, 1, 3, buff, bufc))
     {
         return;
     }

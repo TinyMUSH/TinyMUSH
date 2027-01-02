@@ -102,16 +102,9 @@ void handle_vector(char *buff, char **bufc, dbref player, dbref caller, dbref ca
         {
             return;
         }
-        if (nfargs < 3)
+        if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 3, &isep, &osep))
         {
-            XMEMCPY(&osep, &isep, sizeof(Delim) - MAX_DELIM_LEN + 1 + (&isep)->len);
-        }
-        else
-        {
-            if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 3, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
-            {
-                return;
-            }
+            return;
         }
     }
     else
@@ -209,16 +202,9 @@ void handle_vectors(char *buff, char **bufc, dbref player, dbref caller, dbref c
         {
             return;
         }
-        if (nfargs < 4)
+        if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &isep, &osep))
         {
-            XMEMCPY(&osep, &isep, sizeof(Delim) - MAX_DELIM_LEN + 1 + (&isep)->len);
-        }
-        else
-        {
-            if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
-            {
-                return;
-            }
+            return;
         }
     }
     else

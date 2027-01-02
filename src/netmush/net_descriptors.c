@@ -28,26 +28,6 @@
 #include <string.h>
 
 /**
- * @brief Return difference between two times as a timeval
- *
- * @param now  Later time
- * @param then Earlier time
- */
-struct timeval timeval_sub(struct timeval now, struct timeval then)
-{
-	now.tv_sec -= then.tv_sec;
-	now.tv_usec -= then.tv_usec;
-
-	if (now.tv_usec < 0)
-	{
-		now.tv_usec += 1000000;
-		now.tv_sec--;
-	}
-
-	return now;
-}
-
-/**
  * @brief Return difference between two times in milliseconds
  *
  * @param now  Later time
@@ -836,31 +816,9 @@ dbref get_programmer(dbref target)
  */
 dbref find_connected_name(dbref player, char *name)
 {
-	DESC *d, *dnext;
-	dbref found;
-	found = NOTHING;
+	const dbref found = find_connected_ambiguous(player, name);
 
-	for (d = descriptor_list, dnext = ((d != NULL) ? d->next : NULL); d; d = dnext, dnext = ((dnext != NULL) ? dnext->next : NULL))
-		if (d->flags & DS_CONNECTED)
-		{
-			if (Good_obj(player) && !See_Hidden(player) && Hidden(d->player))
-			{
-				continue;
-			}
-
-			if (!string_prefix(Name(d->player), name))
-			{
-				continue;
-			}
-
-			if ((found != NOTHING) && (found != d->player))
-			{
-				return NOTHING;
-			}
-
-			found = d->player;
-		}
-	return found;
+	return (found == AMBIGUOUS) ? NOTHING : found;
 }
 
 /**

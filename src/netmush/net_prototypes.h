@@ -31,7 +31,6 @@ extern char *bsd_conn_message_string(int reason);
 extern void bsd_conn_shutdown(DESC *d, int reason);
 
 /* net_descriptors.c */
-extern struct timeval timeval_sub(struct timeval now, struct timeval then);
 extern int msec_diff(struct timeval now, struct timeval then);
 extern struct timeval msec_add(struct timeval t, int x);
 extern struct timeval update_quotas(struct timeval last, struct timeval current);

@@ -24,26 +24,6 @@
 #include <string.h>
 
 
-/**
- * @brief Copy delimiter structure (osep = isep)
- *
- * @param dest Destination Delim structure
- * @param src Source Delim structure
- *
- * @details Safely copies the delimiter information from src to dest,
- * handling the variable-length string field.
- */
-static inline void copy_delim(Delim *dest, const Delim *src)
-{
-	if (!dest || !src)
-	{
-		return;
-	}
-
-	size_t copy_len = sizeof(Delim) - MAX_DELIM_LEN + 1 + src->len;
-	XMEMCPY(dest, src, copy_len);
-}
-
 
 /**
  * @brief Remove a single element from a delimited list.
@@ -224,16 +204,9 @@ void fun_lreplace(char *buff, char **bufc, dbref player, dbref caller, dbref cau
 		return;
 	}
 
-	if (nfargs < 5)
+	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 5, &isep, &osep))
 	{
-		copy_delim(&osep, &isep);
-	}
-	else
-	{
-		if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 5, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
-		{
-			return;
-		}
+		return;
 	}
 
 	/**
@@ -519,16 +492,9 @@ void fun_splice(char *buff, char **bufc, dbref player, dbref caller, dbref cause
 		return;
 	}
 
-	if (nfargs < 5)
+	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 5, &isep, &osep))
 	{
-		copy_delim(&osep, &isep);
-	}
-	else
-	{
-		if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 5, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
-		{
-			return;
-		}
+		return;
 	}
 
 	/**
@@ -678,9 +644,7 @@ void fun_zip(char *buff, char **bufc, dbref player, dbref caller, dbref cause, c
 		return;
 	}
 
-	copy_delim(&osep, &isep);
-
-	if (nfargs > 3 && !delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 4, &isep, &osep))
 	{
 		return;
 	}
@@ -757,11 +721,7 @@ void fun_randextract(char *buff, char **bufc, dbref player, dbref caller, dbref 
 		return;
 	}
 
-	if (nfargs < 5)
-	{
-		copy_delim(&osep, &isep);
-	}
-	else if (!delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 5, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 5, &isep, &osep))
 	{
 		return;
 	}
@@ -844,9 +804,7 @@ void fun_caplist(char *buff, char **bufc, dbref player, dbref caller, dbref caus
 		return;
 	}
 
-	copy_delim(&osep, &isep);
-
-	if (nfargs > 2 && !delim_check(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 3, &osep, DELIM_STRING | DELIM_NULL | DELIM_CRLF))
+	if (!output_delim(buff, bufc, player, caller, cause, fargs, nfargs, cargs, ncargs, 3, &isep, &osep))
 	{
 		return;
 	}
