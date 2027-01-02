@@ -484,16 +484,7 @@
 #define s_Html(x) s_Flags2((x), Flags2(x) | HTML) /*!< Set the flag HTML */
 #define c_Html(x) s_Flags2((x), Flags2(x) & ~HTML) /*!< Clear the flag HTML */
 
-/**
- * @brief Base control-oriented predicates.
- *
- */
-#define Parentable(p, x) (Controls(p, x) || (Parent_ok(x) && could_doit(p, x, A_LPARENT)))
 #define OnControlLock(p, x) (check_zone(p, x)) /*!< Does `p` pass the control lock of the zone of `x`? */
-/** Does `p` control `x`? */
-#define Controls(p, x) (Good_obj(x) && (!(God(x) && !God(p))) && (Control_All(p) || ((Owner(p) == Owner(x)) && (Inherits(p) || !Inherits(x))) || OnControlLock(p, x)))
-/** objeval() of `p` cannot use the rights of `x` */
-#define Cannot_Objeval(p, x) ((x == NOTHING) || God(x) || (mushconf.fascist_objeval ? !Controls(p, x) : ((Owner(x) != Owner(p)) && !Wizard(p))))
 #define Mark(x) (mushstate.markbits[(x) >> 3] |= mushconf.markdata[(x) & 7]) /*!< Mark an object */
 #define Unmark(x) (mushstate.markbits[(x) >> 3] &= ~mushconf.markdata[(x) & 7]) /*!< Remove the mark of an object */
 #define Marked(x) (mushstate.markbits[(x) >> 3] & mushconf.markdata[(x) & 7]) /*!< Is it marked? */
@@ -535,11 +526,6 @@
 /** Is `x` in the exits that `p` sees? `l`: the place is dark */
 #define Can_See_Exit(p, x, l) (!Darkened(p, x) && (!(l) || Light(x)) && ((!Unreal(x) || Check_Known(p, x)) && (!Unreal(p) || Check_Knows(x, p))))
 
-/**
- * @brief nearby_or_control: Check if player is near or controls thing
- *
- */
-#define nearby_or_control(p, t) (Good_obj(p) && Good_obj(t) && (Controls(p, t) || nearby(p, t)))
 
 /**
  * @brief For exits visible (for lexits(), etc.), this is true if we can examine the
@@ -554,11 +540,6 @@
  *
  */
 
-/**
- * @brief Can I link this exit to something else?
- *
- */
-#define Link_exit(p, x) ((Typeof(x) == TYPE_EXIT) && ((Location(x) == NOTHING) || Controls(p, x)))
 
 /**
  * @brief Is this something I can link to? - It must be a valid object, and be able

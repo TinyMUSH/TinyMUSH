@@ -35,3 +35,5 @@
 #include "queue_prototypes.h"
 #include "command_prototypes.h"
 #include "cmd_prototypes.h"
+
+#include "permissions.h" /* After all the others: it uses their functions */
