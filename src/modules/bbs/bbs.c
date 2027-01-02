@@ -128,7 +128,7 @@ static BBS_DRAFT *drafts = NULL;
 static BBS_SIGNATURE *signatures = NULL;
 static int default_days = 0;
 static int auto_timeout = 1;
-static bool command_running = false; /*!< See BBS_COMMAND() */
+static bool command_running = false; /*!< See UNTIL_THE_END */
 
 /** @brief Remove a permission: everybody has it then */
 static void free_lock(BBS_LOCK *lock)
@@ -691,7 +691,7 @@ static char *cut_at(char *text, char separator)
     return found;
 }
 
-/** @brief For BBS_COMMAND(): false if a command of the board is in progress */
+/** @brief A command starts: false if another one is in progress */
 static bool begin_command(dbref player)
 {
     if (command_running)
@@ -718,15 +718,14 @@ static void end_command(const bool *started)
 }
 
 /**
- * @brief First line of each command.
+ * @brief First words of the variable that keeps the result of begin_command(): end_command() runs when the function ends
  *
  * A command evaluates softcode: the locks of the groups, and those of the players who receive a text.
  * This softcode can use force(), but not to change the board under the command that evaluates it.
  */
-#define BBS_COMMAND(player) \
-    const bool command_started __attribute__((cleanup(end_command))) = begin_command(player); \
-    if (!command_started) \
-    return
+#define UNTIL_THE_END __attribute__((cleanup(end_command))) const bool
+
+#define BUSY_MESSAGE "Another command of the bulletin board is in progress." /*!< Answer of an operation that cannot start */
 
 /** @brief Only the players use the board: an object has no messages of its own */
 static bool is_reader(dbref player)
@@ -1147,7 +1146,12 @@ static void show_message(dbref player, const BBS_GROUP *group, int position)
  */
 static void do_bbread(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     char *list = NULL;
     BBS_GROUP *group = NULL;
@@ -1218,7 +1222,12 @@ static void do_bbread(dbref player, dbref cause __attribute__((unused)), int key
  */
 static void do_bbcatchup(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     char *rest = NULL;
     bool all = false;
@@ -1263,7 +1272,12 @@ static void do_bbcatchup(dbref player, dbref cause __attribute__((unused)), int 
 /** @brief The command \@bbscan: show where there are messages to read */
 static void do_bbscan(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     bool any = false;
 
@@ -1299,7 +1313,12 @@ static void do_bbscan(dbref player, dbref cause __attribute__((unused)), int key
 /** @brief The command \@bblist: show the groups, even those that the player left */
 static void do_bblist(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     if (!is_reader(player))
     {
@@ -1341,7 +1360,12 @@ static void do_bblist(dbref player, dbref cause __attribute__((unused)), int key
  */
 static void do_bbsearch(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     char *author = cut_at(arg, '/');
     BBS_GROUP *group = NULL;
@@ -1393,7 +1417,12 @@ static void set_left(dbref player, char *arg, bool left)
 /** @brief The command \@bbleave */
 static void do_bbleave(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     set_left(player, arg, true);
 }
@@ -1401,7 +1430,12 @@ static void do_bbleave(dbref player, dbref cause __attribute__((unused)), int ke
 /** @brief The command \@bbjoin */
 static void do_bbjoin(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     set_left(player, arg, false);
 }
@@ -1417,7 +1451,12 @@ static void do_bbjoin(dbref player, dbref cause __attribute__((unused)), int key
  */
 static void do_bbnotify(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     BBS_GROUP *group = NULL;
     bool on = false;
@@ -1541,7 +1580,12 @@ static char *evaluate_signature(dbref player, const char *signature)
  */
 static void do_bbsig(dbref player, dbref cause __attribute__((unused)), int key, char *text)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     BBS_SIGNATURE *signature = NULL;
     char *result = NULL;
@@ -1646,7 +1690,12 @@ static void tell_message(dbref player, const BBS_GROUP *group)
  */
 static void do_bbpost(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *text)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     BBS_DRAFT *draft = NULL;
     BBS_GROUP *group = NULL;
@@ -1741,7 +1790,12 @@ static BBS_DRAFT *own_draft(dbref player)
 /** @brief The command \@bbwrite: add text to the message being written */
 static void do_bbwrite(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *text)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     BBS_DRAFT *draft = own_draft(player);
 
@@ -1772,7 +1826,12 @@ static void do_bbwrite(dbref player, dbref cause __attribute__((unused)), int ke
 /** @brief The command \@bbproof: show the message being written */
 static void do_bbproof(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     const BBS_DRAFT *draft = own_draft(player);
     const BBS_GROUP *group = draft ? group_by_number(draft->group) : NULL;
@@ -1793,7 +1852,12 @@ static void do_bbproof(dbref player, dbref cause __attribute__((unused)), int ke
 /** @brief The command \@bbtoss: forget the message being written */
 static void do_bbtoss(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)))
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     BBS_DRAFT *draft = own_draft(player);
 
@@ -1852,7 +1916,12 @@ static bool replace_text(dbref player, char **target, char *from, char *to, bool
  */
 static void do_bbedit(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *change)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     char *to = cut_at(change, '/'), *list = NULL;
     BBS_DRAFT *draft = NULL;
@@ -1918,7 +1987,12 @@ static void do_bbedit(dbref player, dbref cause __attribute__((unused)), int key
  */
 static void do_bbremove(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     char *list = cut_at(arg, '/');
     BBS_GROUP *group = NULL;
@@ -1976,7 +2050,12 @@ static void do_bbremove(dbref player, dbref cause __attribute__((unused)), int k
  */
 static void do_bbmove(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     char *number = cut_at(arg, '/'), *target = NULL;
     BBS_GROUP *from = NULL, *to = NULL;
@@ -2063,7 +2142,12 @@ static void do_bbmove(dbref player, dbref cause __attribute__((unused)), int key
  */
 static void do_bbtimeout(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     char *list = cut_at(arg, '/');
     BBS_GROUP *group = NULL;
@@ -2163,7 +2247,12 @@ static char *group_name(dbref player, const char *text, const BBS_GROUP *renamed
 /** @brief The command \@bbnewgroup: create a group */
 static void do_bbnewgroup(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     char *name = NULL;
     int number = 1;
@@ -2200,7 +2289,12 @@ static void do_bbnewgroup(dbref player, dbref cause __attribute__((unused)), int
 /** @brief The command \@bbcleargroup: remove a group and its messages */
 static void do_bbcleargroup(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     BBS_GROUP *group = is_admin(player) ? find_group(player, arg) : NULL;
 
@@ -2330,7 +2424,12 @@ static void change_lock(dbref player, char *arg, char *value, bool write)
 /** @brief The command \@bblock: choose who can read a group */
 static void do_bblock(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     change_lock(player, arg, value, false);
 }
@@ -2338,7 +2437,12 @@ static void do_bblock(dbref player, dbref cause __attribute__((unused)), int key
 /** @brief The command \@bbwritelock: choose who can write in a group */
 static void do_bbwritelock(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     change_lock(player, arg, value, true);
 }
@@ -2366,7 +2470,12 @@ static void show_config(dbref player, const BBS_GROUP *group)
  */
 static void do_bbconfig(dbref player, dbref cause __attribute__((unused)), int key __attribute__((unused)), char *arg, char *value)
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     char *parameter = NULL, *name = NULL;
     BBS_GROUP *group = NULL;
@@ -2808,12 +2917,6 @@ static void fun_bbpost(char *buff, char **bufc, dbref player, dbref caller __att
 
 #define BBS_PAGE 100 /*!< Messages in one answer of board_list */
 
-/** @brief First line of each operation, as BBS_COMMAND() */
-#define BBS_OPERATION(player, reply) \
-    const bool command_started __attribute__((cleanup(end_command))) = begin_command(player); \
-    if (!command_started) \
-    return api_fail(reply, "busy", "Another command of the bulletin board is in progress.")
-
 /** @brief Group of a request, NULL with an error in the reply if this player cannot read it */
 static BBS_GROUP *requested_group(dbref player, const JSON_OBJECT *request, TEXT *reply)
 {
@@ -2846,7 +2949,12 @@ static int requested_message(const BBS_GROUP *group, const JSON_OBJECT *request,
 /** @brief board_groups: those that the player can read */
 static bool run_board_groups(dbref player, const JSON_OBJECT *request __attribute__((unused)), TEXT *reply)
 {
-    BBS_OPERATION(player, reply);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return api_fail(reply, "busy", BUSY_MESSAGE);
+    }
 
     bool writes = api_can_use(player, "@bbpost"), first = true;
 
@@ -2899,7 +3007,12 @@ static void describe_message(TEXT *reply, dbref player, const BBS_MESSAGE *messa
 /** @brief board_list: the messages of a group, the last ones first */
 static bool run_board_list(dbref player, const JSON_OBJECT *request, TEXT *reply)
 {
-    BBS_OPERATION(player, reply);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return api_fail(reply, "busy", BUSY_MESSAGE);
+    }
 
     long before = json_find(request, "before") ? api_read_number(request, "before", UINT_MAX) : UINT_MAX;
     const BBS_GROUP *group = requested_group(player, request, reply);
@@ -2945,7 +3058,12 @@ static bool run_board_list(dbref player, const JSON_OBJECT *request, TEXT *reply
 /** @brief board_read: a message, which is then read */
 static bool run_board_read(dbref player, const JSON_OBJECT *request, TEXT *reply)
 {
-    BBS_OPERATION(player, reply);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return api_fail(reply, "busy", BUSY_MESSAGE);
+    }
 
     BBS_GROUP *group = requested_group(player, request, reply);
     int position = group ? requested_message(group, request, reply) : -1;
@@ -2977,7 +3095,12 @@ static bool run_board_read(dbref player, const JSON_OBJECT *request, TEXT *reply
 /** @brief board_catchup: all the messages of a group are read */
 static bool run_board_catchup(dbref player, const JSON_OBJECT *request, TEXT *reply)
 {
-    BBS_OPERATION(player, reply);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return api_fail(reply, "busy", BUSY_MESSAGE);
+    }
 
     BBS_GROUP *group = requested_group(player, request, reply);
 
@@ -2993,7 +3116,12 @@ static bool run_board_catchup(dbref player, const JSON_OBJECT *request, TEXT *re
 /** @brief board_post: the text is not evaluated */
 static bool run_board_post(dbref player, const JSON_OBJECT *request, TEXT *reply)
 {
-    BBS_OPERATION(player, reply);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return api_fail(reply, "busy", BUSY_MESSAGE);
+    }
 
     const JSON_FIELD *title = json_find(request, "title"), *lines = json_find(request, "text");
     BBS_GROUP *group = requested_group(player, request, reply);
@@ -3043,7 +3171,12 @@ static bool run_board_post(dbref player, const JSON_OBJECT *request, TEXT *reply
 /** @brief board_remove: a message of this player, or any one for who administers the board */
 static bool run_board_remove(dbref player, const JSON_OBJECT *request, TEXT *reply)
 {
-    BBS_OPERATION(player, reply);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return api_fail(reply, "busy", BUSY_MESSAGE);
+    }
 
     BBS_GROUP *group = requested_group(player, request, reply);
     int position = group ? requested_message(group, request, reply) : -1;
@@ -3453,7 +3586,12 @@ void mod_bbs_do_second(void)
  */
 void mod_bbs_announce_connect(dbref player, const char *reason __attribute__((unused)), int num __attribute__((unused)))
 {
-    BBS_COMMAND(player);
+    UNTIL_THE_END started = begin_command(player);
+
+    if (!started)
+    {
+        return;
+    }
 
     int unread = 0, count = 0;
 
